@@ -1,0 +1,27 @@
+# Contributing
+
+Thank you for your interest. Before opening a pull request, read the technical notes in
+[README.md](README.md#for-developers). Issues and pull requests are welcome in English or Italian.
+
+## Set up
+
+1. Node.js 22 or later (on Windows, Microsoft Edge is needed to generate the PDF templates).
+2. From the project folder: `npm run prepara` (installs dependencies and builds).
+3. Start with `npm run start`, then open `http://localhost:3000`.
+
+To try an empty installation without touching your own data, set `APP_DATA_DIR` to a temporary folder and `PORT` to something
+other than 3000.
+
+## Before you submit
+
+- `npm run verifica` must end with `VERIFICA: TUTTO OK` (it uses only made-up data in temporary folders).
+- Every change to the database structure is a new numbered version in `server/src/db/versions.ts`, also described in
+  `server/src/db/schema.ts`.
+- New interface texts go through `tr()` and have an English entry in `web/src/i18n/en.json`.
+- No real data in commits: no databases, client documents, keys or certificates (`data/` is excluded by `.gitignore`).
+- No agency or supplier names in interface texts: they come from the settings and the catalog. Code for a specific supplier or
+  portal belongs in a private module.
+
+## Reports
+
+Use the templates under *Issues*. Do not open a public issue for a security problem: write privately to the project maintainer.

@@ -1,0 +1,161 @@
+// Dati inseriti a mano controllati al salvataggio (19/12/2026): codice fiscale, P.IVA, IBAN, POD/PDR.
+// Formati, doppioni bloccati (con la scheda esistente proposta), riservatezza tra agenti, voltura su conferma,
+// schede storiche ancora modificabili. Cartella dati temporanea: il database reale non viene toccato.
+// Uso (da app/):  node tests/identity_e2e.mjs
+import { adminSession, checker, session, startServer, tempDataDir } from './helpers.mjs';
+
+process.removeAllListeners('warning');
+const { computeCF } = await import('../shared/src/validators.ts');
+const chk = checker();
+
+const DATA = tempDataDir('identity_e2e_');
+const srv = startServer(DATA, 3412);
+try {
+  await srv.ready();
+  const admin = await adminSession(srv.base, 'IdentityE2E/1.0');
+  const cf1 = computeCF('Rossi', 'Mario', 'M', '1980-01-01', 'F205');
+  const cf2 = computeCF('Verdi', 'Giuseppe', 'M', '1980-01-01', 'H501');
+  const cf3 = computeCF('Bianchi', 'Anna', 'F', '1975-05-10', 'L736');
+
+  // Agenti
+  for (const u of ['agente1', 'agente2']) {
+    const r = await admin.call('POST', '/api/users', { username: u, password: 'AgenteProva2027', fullName: `Agente ${u}`, role: 'agent' });
+    chk.check(r.status === 201 || r.status === 200, `crea ${u}`, r.status);
+  }
+  const ag1 = session(srv.base, 'IdentityE2E/1.0'); await ag1.login('agente1', 'AgenteProva2027', 'AgenteProva2028');
+  const ag2 = session(srv.base, 'IdentityE2E/1.0'); await ag2.login('agente2', 'AgenteProva2027', 'AgenteProva2028');
+
+  // 1. Normalizzazione e creazione
+  let r = await ag1.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'Rossi', nome: 'Mario', codiceFiscale: ` ${cf1.toLowerCase().slice(0, 8)} ${cf1.toLowerCase().slice(8)} `, email: ' Mario.Rossi@Example.COM ' });
+  chk.check(r.status === 201 && r.body.client.codiceFiscale === cf1 && r.body.client.email === 'mario.rossi@example.com', 'CF e email in forma standard', JSON.stringify(r.body?.client?.codiceFiscale));
+  const c1 = r.body.client.id;
+
+  // 2. Formati non validi
+  r = await ag1.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'Errato', nome: 'Cf', codiceFiscale: cf2.slice(0, 15) + (cf2[15] === 'A' ? 'B' : 'A') });
+  chk.check(r.status === 400 && /Codice fiscale non valido/.test(r.body.error), 'CF con cifra di controllo errata rifiutato', r.status);
+  r = await ag1.call('POST', '/api/clients', { clientType: 'BUSINESS', ragioneSociale: 'Ditta Prova', partitaIva: '12345678901' });
+  chk.check(r.status === 400 && /Partita IVA non valida/.test(r.body.error), 'P.IVA errata rifiutata', r.status);
+  r = await ag1.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'Iban', nome: 'Errato', iban: 'IT60X0542811101000000123457' });
+  chk.check(r.status === 400 && /IBAN non valido/.test(r.body.error), 'IBAN errato rifiutato', r.status);
+
+  // 3. Doppione dello stesso agente: bloccato con la scheda esistente
+  r = await ag1.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'Rossi', nome: 'M.', codiceFiscale: cf1 });
+  chk.check(r.status === 409 && r.body.code === 'CLIENTE_ESISTENTE' && r.body.duplicateClientId === c1, 'CF già presente: scheda esistente proposta', JSON.stringify(r.body));
+
+  // 4. Doppione di un altro agente: bloccato senza mostrare il nome
+  r = await ag2.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'Rossi', nome: 'Mario', codiceFiscale: cf1 });
+  chk.check(r.status === 409 && r.body.code === 'CLIENTE_ALTRO_AGENTE' && !r.body.duplicateClientId && !/Rossi/i.test(r.body.error), 'CF di un altro agente: bloccato, nome non mostrato', JSON.stringify(r.body));
+  r = await admin.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'Rossi', nome: 'Mario', codiceFiscale: cf1 });
+  chk.check(r.status === 409 && r.body.duplicateClientId === c1, 'amministratore: scheda esistente proposta', r.status);
+
+  // 5. P.IVA: stessa ditta non due volte, anche se scritta con IT e spazi; CF numerico = P.IVA esistente
+  r = await ag1.call('POST', '/api/clients', { clientType: 'BUSINESS', ragioneSociale: 'Alfa Srl', partitaIva: 'IT 12345678903' });
+  chk.check(r.status === 201 && r.body.client.partitaIva === '12345678903', 'P.IVA senza IT e spazi', r.body?.client?.partitaIva);
+  r = await ag1.call('POST', '/api/clients', { clientType: 'BUSINESS', ragioneSociale: 'Alfa S.r.l.', partitaIva: '12345678903' });
+  chk.check(r.status === 409 && r.body.code === 'CLIENTE_ESISTENTE', 'P.IVA già presente bloccata', r.status);
+  r = await ag1.call('POST', '/api/clients', { clientType: 'BUSINESS', ragioneSociale: 'Alfa bis', codiceFiscale: '12345678903' });
+  chk.check(r.status === 409, 'CF numerico uguale a una P.IVA esistente bloccato', r.status);
+
+  // 6. Modifica: cambiare il CF in uno già usato è bloccato; salvare la scheda senza cambiarlo no
+  r = await ag1.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'Verdi', nome: 'Giuseppe', codiceFiscale: cf2 });
+  const c2 = r.body.client.id;
+  r = await ag1.call('PUT', `/api/clients/${c2}`, { codiceFiscale: cf1 });
+  chk.check(r.status === 409 && r.body.duplicateClientId === c1, 'modifica verso CF già usato bloccata', r.status);
+  r = await ag1.call('PUT', `/api/clients/${c2}`, { notes: 'nota' });
+  chk.check(r.status === 200, 'salvataggio senza cambiare CF consentito', r.status);
+
+  // 7. Schede storiche (doppioni e formati errati già nel DB): restano modificabili
+  const { DatabaseSync } = await import('node:sqlite');
+  const raw = new DatabaseSync(`${DATA}/wattly.db`);
+  const now = new Date().toISOString();
+  const ins = raw.prepare("INSERT INTO clients (assigned_agent_id, client_type, display_name, codice_fiscale, created_at, updated_at) VALUES ((SELECT id FROM users WHERE username='agente1'), 'PRIVATE', ?, ?, ?, ?)");
+  const h1 = Number(ins.run('STORICO UNO', cf3, now, now).lastInsertRowid);
+  ins.run('STORICO DUE', cf3, now, now);
+  const h3 = Number(ins.run('STORICO TRE', 'XXXX', now, now).lastInsertRowid);
+  raw.close();
+  r = await ag1.call('PUT', `/api/clients/${h1}`, { notes: 'aggiornata' });
+  chk.check(r.status === 200, 'scheda storica doppia ancora modificabile', r.status);
+  r = await ag1.call('PUT', `/api/clients/${h3}`, { notes: 'aggiornata' });
+  chk.check(r.status === 200, 'scheda storica con CF errato ancora modificabile', r.status);
+  r = await ag1.call('PUT', `/api/clients/${h3}`, { codiceFiscale: 'YYYY' });
+  chk.check(r.status === 400, 'ma un CF nuovo errato no', r.status);
+
+  // 8. POD/PDR
+  r = await ag1.call('POST', '/api/supply-points', { clientId: c1, commodity: 'LUCE', code: 'it001e 12345678' });
+  chk.check(r.status === 201 && r.body.supplyPoint.code === 'IT001E12345678', 'POD in forma standard', r.body?.supplyPoint?.code);
+  const sp1 = r.body.supplyPoint.id;
+  r = await ag1.call('POST', '/api/supply-points', { clientId: c1, commodity: 'LUCE', code: 'IT001X12345678' });
+  chk.check(r.status === 400 && /POD non valido/.test(r.body.error), 'POD con formato errato rifiutato', r.status);
+  r = await ag1.call('POST', '/api/supply-points', { clientId: c1, commodity: 'GAS', code: '1234' });
+  chk.check(r.status === 400 && /PDR non valido/.test(r.body.error), 'PDR con formato errato rifiutato', r.status);
+  r = await ag1.call('POST', '/api/supply-points', { clientId: c1, commodity: 'LUCE', code: 'IT001E12345678' });
+  chk.check(r.status === 409 && !r.body.code, 'stesso POD due volte nella stessa scheda bloccato', JSON.stringify(r.body));
+  r = await ag1.call('POST', '/api/supply-points', { clientId: c2, commodity: 'LUCE', code: 'IT001E12345678' });
+  chk.check(r.status === 409 && r.body.code === 'UTENZA_ALTRA_SCHEDA' && r.body.otherClientId === c1, 'POD in altra scheda: chiede conferma', JSON.stringify(r.body));
+  r = await ag1.call('POST', '/api/supply-points', { clientId: c2, commodity: 'LUCE', code: 'IT001E12345678', confermaVoltura: true });
+  chk.check(r.status === 201, 'voltura confermata: utenza aggiunta', r.status);
+  r = await ag1.call('GET', `/api/clients/${c2}`);
+  chk.check((r.body.timeline || []).some((t) => /voltura\/subentro/.test(t.title)), 'voltura annotata in cronologia');
+  r = await ag2.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'Neri', nome: 'Luca' });
+  const c4 = r.body.client.id;
+  r = await ag2.call('POST', '/api/supply-points', { clientId: c4, commodity: 'LUCE', code: 'IT001E12345678' });
+  chk.check(r.status === 409 && r.body.code === 'UTENZA_ALTRA_SCHEDA' && !r.body.otherClientId && !/Rossi|Verdi/i.test(r.body.error), 'POD di un altro agente: conferma senza nome', JSON.stringify(r.body));
+  r = await ag1.call('PUT', `/api/supply-points/${sp1}`, { code: 'IT001E12345678', notes: 'x' });
+  chk.check(r.status === 200, 'modifica utenza senza cambiare codice consentita', r.status);
+
+  // 9. (Fase 22) Il campo che ha causato l'errore viene indicato, per mostrarlo vicino al campo
+  r = await ag1.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'Rossi', nome: 'Bis', codiceFiscale: cf1 });
+  chk.check(r.body.field === 'codiceFiscale', 'doppione: campo codiceFiscale indicato', JSON.stringify(r.body));
+  r = await ag2.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'Rossi', nome: 'Ter', codiceFiscale: cf1 });
+  chk.check(r.body.field === 'codiceFiscale' && r.body.code === 'CLIENTE_ALTRO_AGENTE', 'altro agente: campo indicato', JSON.stringify(r.body));
+
+  // 10. (Fase 22) Scheda raccolta dati (PDF): POD/PDR controllati prima di salvare
+  const pdfImport = (sess, extra = {}) => sess.call('POST', '/api/pdf-forms/import', { mode: 'privati', values: { cognome: 'Gialli', nome: 'Sara', luce_pod: 'IT001E12345678' }, checkboxes: {}, ...extra });
+  const countGialli = async () => ((await ag2.call('GET', '/api/clients?q=GIALLI')).body.clients || []).length;
+  r = await ag2.call('POST', '/api/pdf-forms/import', { mode: 'privati', values: { cognome: 'Gialli', nome: 'Sara', luce_pod: 'IT001X12345678' }, checkboxes: {} });
+  chk.check(r.status === 400 && r.body.field === 'luce_pod', 'PDF con POD errato rifiutato (campo luce_pod)', JSON.stringify(r.body));
+  r = await pdfImport(ag2);
+  chk.check(r.status === 409 && r.body.code === 'UTENZA_ALTRA_SCHEDA' && !/Rossi|Verdi/i.test(r.body.error), 'PDF con POD di altra scheda: chiede conferma senza nome', JSON.stringify(r.body));
+  chk.check((await countGialli()) === 0, 'nessuna scheda creata prima della conferma');
+  r = await pdfImport(ag2, { confermaVoltura: true });
+  chk.check(r.status === 201 && (r.body.supplyPoints || []).some((s) => s.code === 'IT001E12345678'), 'PDF con voltura confermata: scheda e utenza create', r.status);
+  const gialli = r.body.client?.id;
+  r = await ag2.call('GET', `/api/clients/${gialli}`);
+  chk.check((r.body.timeline || []).some((t) => /voltura\/subentro/.test(t.title)), 'voltura da PDF annotata in cronologia');
+  r = await pdfImport(ag2, { targetClientId: gialli });
+  chk.check(r.status === 200, 'PDF reimportato sulla stessa scheda: il POD già suo non chiede conferma', r.status);
+
+  // 11. (Fase 33) La revisione dei dati letti dai documenti importati è stata tolta
+  r = await ag2.call('POST', '/api/extraction/apply', { ids: [1] });
+  chk.check(r.status === 404, 'revisione dati dai documenti non più disponibile', r.status);
+
+  // 12. (Fase 22) Oggi: primi passi su gestionale nuovo
+  r = await ag2.call('GET', '/api/dashboard/today');
+  chk.check(r.status === 200 && r.body.setup && r.body.setup.mandates === 0 && r.body.setup.clients >= 1 && typeof r.body.setup.portals === 'number', 'Oggi: dati dei primi passi', JSON.stringify(r.body.setup));
+
+  // 13. (D13) CTE e modulistica: fornitore dal catalogo, nessun elenco fisso
+  await admin.call('POST', '/api/suppliers', { name: 'Alfa Energia' });
+  const cat = (await admin.call('GET', '/api/suppliers')).body.suppliers || [];
+  const sup = cat[0];
+  chk.check(Boolean(sup?.slug), 'catalogo fornitori disponibile', cat.length);
+  if (sup) {
+    const fd = new FormData();
+    fd.append('supplierSlug', sup.slug);
+    fd.append('supplierLabel', 'NOME SCRITTO A MANO');
+    fd.append('category', 'CTE');
+    fd.append('file', new Blob([Buffer.from('%PDF-1.4\n%prova\n')], { type: 'application/pdf' }), 'cte_prova.pdf');
+    r = await admin.call('POST', '/api/modulistica/upload', fd);
+    chk.check(r.status === 201, 'caricamento documento in modulistica', r.status);
+    r = await admin.call('GET', `/api/modulistica?supplierSlug=${encodeURIComponent(sup.slug)}`);
+    const doc = (r.body.items || []).find((it) => it.fileName === 'cte_prova.pdf');
+    chk.check(doc?.supplierLabel === sup.name, 'nome del fornitore preso dal catalogo', doc?.supplierLabel);
+    chk.check((r.body.suppliers || []).some((s) => s.slug === String(sup.slug).toLowerCase()), 'elenco fornitori dell\'archivio restituito', JSON.stringify(r.body.suppliers));
+  }
+} catch (e) {
+  console.error(e);
+  chk.fail();
+} finally {
+  srv.stop();
+}
+console.log(chk.ok ? 'IDENTITA E2E: TUTTO OK' : 'IDENTITA E2E: ERRORI');
+process.exitCode = chk.ok ? 0 : 1;

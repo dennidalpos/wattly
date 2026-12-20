@@ -1,0 +1,92 @@
+// Protezioni dell'audit 19/12/2026: tipo dei file serviti, intestazioni, CORS, errori, registro attività, backup completo.
+// Cartella dati temporanea. Uso (da app/): node tests/security_e2e.mjs
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { adminSession, checker, session, startServer, tempDataDir } from './helpers.mjs';
+
+const DATA = tempDataDir('wattly_sicurezza_');
+const BACKUP = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_backup_'));
+const srv = startServer(DATA, 3393);
+const c = checker();
+const { check } = c;
+try {
+  await srv.ready();
+  const A = await adminSession(srv.base, 'SecTest/1.0');
+  const cl = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', displayName: 'PROVA SICUREZZA' })).body.client;
+
+  // Intestazioni e CORS
+  const home = await fetch(srv.base + '/', { headers: { Origin: 'http://sito-esterno.test' } });
+  check(/script-src 'self'/.test(home.headers.get('content-security-policy') || ''), 'CSP presente');
+  check(home.headers.get('x-frame-options') === 'SAMEORIGIN' && home.headers.get('x-content-type-options') === 'nosniff', 'X-Frame-Options e nosniff');
+  check(!home.headers.get('access-control-allow-origin') && !home.headers.get('x-powered-by'), 'nessun CORS né X-Powered-By');
+
+  // File HTML travestito da PDF: servito come PDF, mai come pagina
+  const fd = new FormData();
+  fd.append('clientId', String(cl.id));
+  fd.append('files', new Blob(['<html><script>alert(1)</script></html>'], { type: 'text/html' }), 'trappola.pdf');
+  const up = await A.call('POST', '/api/media/upload', fd);
+  check(up.status === 201, 'upload');
+  const v = await A.call('GET', `/api/media/${up.body.files[0].id}/view`);
+  check(v.headers.get('content-type') === 'application/pdf', 'tipo dal nome del file, non da quanto dichiarato', v.headers.get('content-type'));
+  // File Word: solo scaricamento
+  const fd2 = new FormData();
+  fd2.append('clientId', String(cl.id));
+  fd2.append('files', new Blob(['PK prova']), 'documento.docx');
+  const up2 = await A.call('POST', '/api/media/upload', fd2);
+  const v2 = await A.call('GET', `/api/media/${up2.body.files[0].id}/view`);
+  check((v2.headers.get('content-disposition') || '').startsWith('attachment'), 'formati non visualizzabili: solo scaricamento');
+  // Estensione non ammessa
+  const fd3 = new FormData();
+  fd3.append('clientId', String(cl.id));
+  fd3.append('files', new Blob(['<svg/>']), 'immagine.svg');
+  check((await A.call('POST', '/api/media/upload', fd3)).status === 400, 'estensione non ammessa: 400');
+  // Utenza di un altro cliente
+  const other = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', displayName: 'ALTRO' })).body.client;
+  const osp = (await A.call('POST', '/api/supply-points', { clientId: other.id, commodity: 'LUCE', code: 'IT001E11111111' })).body.supplyPoint;
+  const fd4 = new FormData();
+  fd4.append('clientId', String(cl.id));
+  fd4.append('supplyPointId', String(osp.id));
+  fd4.append('files', new Blob(['%PDF-1.4']), 'x.pdf');
+  const up4 = await A.call('POST', '/api/media/upload', fd4);
+  check(up4.status >= 400, 'utenza di un altro cliente rifiutata', up4.status);
+
+  // Errori
+  const bad = await A.call('POST', '/api/clients', '{rotto');
+  check(bad.status === 400 && !/Unexpected|JSON/.test(bad.body.error), 'JSON non valido: 400 senza dettagli tecnici', bad.body.error);
+
+  // Registro attività
+  const log = (await A.call('GET', '/api/audit')).body.rows;
+  check(log.some((r) => r.path === '/api/media/upload' && r.userName === 'Amministratore'), 'registro: caricamenti con utente');
+  check(log.some((r) => r.path === '/api/auth/login' && r.userName === 'admin'), 'registro: accesso con nome usato');
+  const fail = await session(srv.base, 'SecTest/1.0').call('POST', '/api/auth/login', { login: 'admin', password: 'sbagliata' });
+  check(fail.status === 401, 'login errato');
+  check((await A.call('GET', '/api/audit?errors=1')).body.rows.some((r) => r.status === 401), 'registro: tentativo fallito');
+
+  // Backup completo in una cartella esterna
+  await A.call('PUT', '/api/settings', { backupDir: BACKUP, backupKeep: 2 });
+  for (let i = 0; i < 3; i++) { const r = await A.call('POST', '/api/io/backup/run'); check(r.status === 200 && r.body.ok, `backup ${i + 1}`, r.body.error || ''); await new Promise((r) => setTimeout(r, 1100)); }
+  const snaps = fs.readdirSync(path.join(BACKUP, 'db'));
+  check(snaps.length === 2, 'rotazione: restano 2 copie del database', snaps.length);
+  const files = fs.readdirSync(path.join(BACKUP, 'file', 'uploads', String(cl.id)));
+  check(files.length >= 2, 'allegati copiati nel backup', files.length);
+  check(fs.existsSync(path.join(BACKUP, 'chiave', '.secret.key')) || !fs.existsSync(path.join(DATA, '.secret.key')), 'chiave copiata (se presente)');
+  const st = (await A.call('GET', '/api/io/backup/status')).body;
+  check(st.last?.ok && st.snapshots.length === 2, 'stato del backup');
+  check((await A.call('PUT', '/api/settings', { backupDir: path.join(DATA, 'dentro') })).status === 200 && !(await A.call('POST', '/api/io/backup/run')).body.ok, 'backup dentro la cartella dati rifiutato');
+  // Impostazioni del backup nascoste agli agenti
+  await A.call('POST', '/api/users', { username: 'agentesec', fullName: 'Agente Sec', role: 'agent', password: 'Provvisoria1' });
+  const G = session(srv.base, 'SecTest/1.0');
+  await G.login('agentesec', 'Provvisoria1', 'AgenteSec2027');
+  const gs = (await G.call('GET', '/api/settings')).body.settings;
+  check(gs.backupDir === undefined && gs.orgName, 'agente: percorso di backup non visibile');
+  check((await G.call('GET', '/api/audit')).status === 403, 'agente: registro negato');
+} catch (e) {
+  c.fail();
+  console.error(e);
+} finally {
+  srv.stop();
+  setTimeout(() => { for (const d of [DATA, BACKUP]) { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* in uso */ } } }, 1000);
+}
+console.log(c.ok ? 'SICUREZZA E2E: TUTTO OK' : 'SICUREZZA E2E: ERRORI');
+process.exitCode = c.ok ? 0 : 1;

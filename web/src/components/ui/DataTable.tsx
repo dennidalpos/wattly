@@ -1,0 +1,298 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowDown, ArrowUp } from 'lucide-react';
+import { SortableTh, useTableSort, type SortDir } from '../SortableTh';
+import { useColumns, type ColumnDef } from '../ColumnPicker';
+import { Skeleton } from './Feedback';
+import { tr } from '../../i18n';
+
+/**
+ * Tabella unica del gestionale (lotto v13, D10).
+ *
+ *   const columns = useMemo<DataColumn<Riga, 'nome' | 'stato'>[]>(() => [...], []);
+ *   const table = useDataTable({ rows, columns, rowKey: (r) => r.id, persistKey: 'pagina', defaultSort: { key: 'nome' } });
+ *   <ColumnPicker cols={table.cols} />          // dove serve, solo con persistKey
+ *   <DataTable table={table} loading={...} empty={<EmptyState …/>} selection={…} rowActions={…} />
+ *
+ * - ordinamento cliccando le intestazioni (colonne con `sortValue`), ricordato per l'utente se c'è `persistKey`;
+ * - colonne scelte e riordinate dall'utente (pulsante Colonne) se c'è `persistKey`;
+ * - righe grigie animate durante il caricamento, stato vuoto, selezione con "tutte le visualizzate";
+ * - sotto i 768 px le righe diventano schede (titolo = colonna `primary`, le altre come etichetta: valore).
+ * - nelle schede un menu "Ordina per" (con il verso) sostituisce le intestazioni cliccabili (5T.2).
+ * Le chiavi `persistKey` già usate prima del lotto v13 sono state mantenute: le scelte salvate restano valide.
+ */
+export interface DataColumn<T, K extends string = string> {
+  key: K;
+  label: string;
+  render: (row: T) => React.ReactNode;
+  /** Valore per l'ordinamento: senza, la colonna non è ordinabile. */
+  sortValue?: (row: T) => string | number | boolean | null | undefined;
+  /** Classi della cella (allineamento, larghezza, testo). */
+  className?: string;
+  align?: 'left' | 'right' | 'center';
+  /** Visibile di default (true se omesso). */
+  defaultVisible?: boolean;
+  /** Non nascondibile dall'utente. */
+  required?: boolean;
+  /** Titolo della scheda su telefono (se nessuna colonna lo è, vale la prima visibile). */
+  primary?: boolean;
+  /** Non mostrare nella scheda su telefono (es. dati già nel titolo). */
+  hideOnCard?: boolean;
+}
+
+type RowId = string | number;
+
+const NARROW_QUERY = '(max-width: 767px)';
+
+/** true sotto i 768 px (telefono): la tabella si mostra come schede. Una sola vista nel DOM, niente doppioni. */
+export function useIsNarrow(): boolean {
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia(NARROW_QUERY).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(NARROW_QUERY);
+    const on = () => setNarrow(mq.matches);
+    mq.addEventListener('change', on);
+    on();
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return narrow;
+}
+
+export function useDataTable<T, K extends string>(opts: {
+  rows: T[];
+  columns: DataColumn<T, K>[];
+  rowKey: (row: T) => RowId;
+  /** Chiave per ricordare colonne e ordinamento dell'utente; senza, niente scelta colonne. */
+  persistKey?: string;
+  /** Chiave diversa solo per l'ordinamento (tabelle che già la usavano). */
+  sortPersistKey?: string;
+  defaultSort?: { key: K; dir?: SortDir };
+}) {
+  const { rows, columns, rowKey, persistKey } = opts;
+  const defs = useMemo<ColumnDef<K>[]>(
+    () => columns.map((c) => ({ key: c.key, label: c.label, defaultVisible: c.defaultVisible, required: c.required })),
+    [columns]
+  );
+  const cols = useColumns<K>(persistKey || '_senza_preferenze', defs);
+  const visibleKeys: K[] = persistKey ? cols.visible : columns.filter((c) => c.defaultVisible !== false).map((c) => c.key);
+
+  const accessors = useMemo(() => {
+    const acc = {} as Record<K, (row: T) => string | number | boolean | null | undefined>;
+    for (const c of columns) if (c.sortValue) acc[c.key] = c.sortValue;
+    return acc;
+  }, [columns]);
+  const firstSortable = columns.find((c) => c.sortValue)?.key ?? columns[0]?.key;
+  const defaultKey = (opts.defaultSort?.key ?? firstSortable) as K;
+  const { sort, toggleSort, setSort, sorted } = useTableSort<T, K>(
+    rows,
+    accessors,
+    defaultKey,
+    opts.defaultSort?.dir ?? 'asc',
+    opts.sortPersistKey ?? persistKey
+  );
+
+  const byKey = useMemo(() => new Map(columns.map((c) => [c.key, c] as const)), [columns]);
+  const visible = visibleKeys.map((k) => byKey.get(k)).filter(Boolean) as DataColumn<T, K>[];
+  const sortable = columns.filter((c) => c.sortValue);
+  return { rows: sorted, visible, sortable, cols, sort, toggleSort, setSort, rowKey, hasPicker: Boolean(persistKey) };
+}
+
+export type DataTableState<T, K extends string> = ReturnType<typeof useDataTable<T, K>>;
+
+export interface DataTableSelection<T> {
+  selected: Set<RowId>;
+  onChange: (next: Set<RowId>) => void;
+  /** Testo per i lettori di schermo, es. (r) => `Seleziona ${r.nome}`. */
+  label?: (row: T) => string;
+}
+
+const ALIGN: Record<string, string> = { left: 'text-left', right: 'text-right', center: 'text-center' };
+
+export function DataTable<T, K extends string>({
+  table,
+  loading = false,
+  empty,
+  selection,
+  rowActions,
+  actionsLabel = tr('Azioni'),
+  rowClassName,
+  onRowClick,
+  caption,
+  uppercaseHeaders = true,
+  cards = true,
+  maxHeightClass,
+  className = ''
+}: {
+  table: DataTableState<T, K>;
+  loading?: boolean;
+  /** Contenuto quando non ci sono righe (es. <EmptyState/>). */
+  empty?: React.ReactNode;
+  selection?: DataTableSelection<T>;
+  rowActions?: (row: T) => React.ReactNode;
+  actionsLabel?: string;
+  rowClassName?: (row: T) => string;
+  onRowClick?: (row: T) => void;
+  /** Descrizione della tabella per i lettori di schermo. */
+  caption?: string;
+  uppercaseHeaders?: boolean;
+  /** false per tenere la tabella anche su telefono (tabelle molto piccole). */
+  cards?: boolean;
+  /** Altezza massima con scorrimento interno e intestazione fissa (es. 'max-h-[70vh]'). */
+  maxHeightClass?: string;
+  className?: string;
+}) {
+  const { rows, visible, sortable, sort, toggleSort, setSort, rowKey } = table;
+  const narrow = useIsNarrow();
+  const ids = rows.map(rowKey);
+  const selectedVisible = selection ? ids.filter((id) => selection.selected.has(id)) : [];
+  const allSelected = ids.length > 0 && selectedVisible.length === ids.length;
+  const toggleAll = () => selection?.onChange(allSelected ? new Set() : new Set(ids));
+  const toggleOne = (id: RowId) => {
+    if (!selection) return;
+    const n = new Set(selection.selected);
+    if (n.has(id)) n.delete(id); else n.add(id);
+    selection.onChange(n);
+  };
+  const colCount = visible.length + (selection ? 1 : 0) + (rowActions ? 1 : 0);
+  const primary = visible.find((c) => c.primary) ?? visible[0];
+
+  const rowCls = (r: T, id: RowId) => [
+    selection?.selected.has(id) ? 'bg-sky-50/60' : 'hover:bg-slate-50',
+    onRowClick ? 'cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-600' : '',
+    rowClassName?.(r) ?? ''
+  ].join(' ');
+  const clickRow = (r: T) => (e: React.MouseEvent) => {
+    if (!onRowClick) return;
+    // I clic su link, pulsanti e caselle della riga fanno la loro azione, non aprono la riga
+    if ((e.target as HTMLElement).closest('a,button,input,select,textarea,label')) return;
+    onRowClick(r);
+  };
+
+  // Righe cliccabili raggiungibili anche da tastiera (Tab, poi Invio o barra spaziatrice)
+  const rowKeyProps = (r: T) => (onRowClick ? {
+    tabIndex: 0,
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); onRowClick(r); }
+    }
+  } : {});
+
+  const tableView = () => (
+    // `relative`: i testi nascosti (sr-only) restano dentro la tabella e non allargano la pagina
+    <div className={`relative ${maxHeightClass ? `overflow-auto ${maxHeightClass}` : 'overflow-x-auto'}`}>
+      <table className="w-full text-xs">
+        {caption && <caption className="sr-only">{caption}</caption>}
+        <thead className={`bg-slate-50 text-slate-600 border-b border-slate-200 ${uppercaseHeaders ? 'uppercase' : ''} ${maxHeightClass ? 'sticky top-0 z-10' : ''}`}>
+          <tr>
+            {selection && (
+              <th className="pl-3 pr-1 py-2.5 w-6">
+                <input type="checkbox" checked={allSelected} onChange={toggleAll} disabled={ids.length === 0} aria-label={tr('Seleziona tutte le righe visualizzate')} className="cursor-pointer" />
+              </th>
+            )}
+            {visible.map((c) =>
+              c.sortValue ? (
+                <SortableTh key={c.key} label={c.label} sortKey={c.key} sort={sort} onSort={toggleSort} align={c.align} uppercase={uppercaseHeaders} />
+              ) : (
+                <th key={c.key} className={`px-3 py-2.5 font-bold ${ALIGN[c.align || 'left']} ${uppercaseHeaders ? 'tracking-wide' : 'whitespace-nowrap'}`}>{c.label}</th>
+              )
+            )}
+            {rowActions && <th className="px-3 py-2.5 text-right font-bold">{actionsLabel || <span className="sr-only">{tr('Azioni')}</span>}</th>}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {loading ? (
+            Array.from({ length: 6 }, (_, r) => (
+              <tr key={r} aria-hidden="true">
+                {Array.from({ length: colCount }, (_, c) => <td key={c} className="px-3 py-2.5"><Skeleton className="h-4 w-full" /></td>)}
+              </tr>
+            ))
+          ) : rows.length === 0 ? (
+            <tr><td colSpan={colCount}>{empty ?? <div className="px-4 py-8 text-center text-slate-500">{tr('Nessun dato.')}</div>}</td></tr>
+          ) : rows.map((r) => {
+            const id = rowKey(r);
+            return (
+              <tr key={id} className={`align-top ${rowCls(r, id)}`} onClick={clickRow(r)} {...rowKeyProps(r)}>
+                {selection && (
+                  <td className="pl-3 pr-1 py-2">
+                    <input type="checkbox" checked={selection.selected.has(id)} onChange={() => toggleOne(id)} aria-label={selection.label?.(r) ?? tr('Seleziona la riga')} className="cursor-pointer" />
+                  </td>
+                )}
+                {visible.map((c) => <td key={c.key} className={`px-3 py-2 ${ALIGN[c.align || 'left']} ${c.className || ''}`}>{c.render(r)}</td>)}
+                {rowActions && <td className="px-3 py-2 text-right whitespace-nowrap">{rowActions(r)}</td>}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+
+  if (!cards || !narrow) return <div className={className}>{tableView()}</div>;
+
+  const cardView = () => (
+    <div className="divide-y divide-slate-100 text-xs" role="list" aria-label={caption}>
+      {loading ? (
+        Array.from({ length: 4 }, (_, i) => <div key={i} className="p-3 space-y-2" aria-hidden="true"><Skeleton className="h-4 w-1/2" /><Skeleton className="h-4 w-full" /></div>)
+      ) : rows.length === 0 ? (
+        empty ?? <div className="px-4 py-8 text-center text-slate-500">{tr('Nessun dato.')}</div>
+      ) : (
+        <>
+          {selection && (
+            <label className="flex items-center gap-2 px-3 py-2 bg-slate-50 font-semibold text-slate-600">
+              <input type="checkbox" checked={allSelected} onChange={toggleAll} className="cursor-pointer" /> {tr('Seleziona tutte ({{n}})', { n: ids.length })}
+            </label>
+          )}
+          {rows.map((r) => {
+            const id = rowKey(r);
+            const rest = visible.filter((c) => c !== primary && !c.hideOnCard);
+            return (
+              <div key={id} role="listitem" className={`p-3 space-y-2 ${rowCls(r, id)}`} onClick={clickRow(r)} {...rowKeyProps(r)}>
+                <div className="flex items-start gap-2">
+                  {selection && <input type="checkbox" checked={selection.selected.has(id)} onChange={() => toggleOne(id)} aria-label={selection.label?.(r) ?? tr('Seleziona la riga')} className="mt-0.5 cursor-pointer" />}
+                  <div className="flex-1 min-w-0 text-sm">{primary?.render(r)}</div>
+                </div>
+                {rest.length > 0 && (
+                  <dl className="grid grid-cols-[minmax(84px,auto)_1fr] gap-x-3 gap-y-1">
+                    {rest.map((c) => (
+                      <React.Fragment key={c.key}>
+                        <dt className="text-slate-500 font-semibold">{c.label}</dt>
+                        <dd className="min-w-0 break-words">{c.render(r)}</dd>
+                      </React.Fragment>
+                    ))}
+                  </dl>
+                )}
+                {rowActions && <div className="flex flex-wrap justify-end gap-2">{rowActions(r)}</div>}
+              </div>
+            );
+          })}
+        </>
+      )}
+    </div>
+  );
+
+  // Ordinabili: le colonne visibili, più quella attiva anche se nascosta (così il menu dice sempre il vero)
+  const sortOptions = sortable.filter((c) => c.key === sort.key || visible.includes(c));
+  const sortBar = () => (
+    <div className="flex items-center gap-2 px-3 py-2 border-b border-slate-200 bg-slate-50 text-xs">
+      <label className="flex flex-1 min-w-0 items-center gap-2 font-semibold text-slate-600">
+        <span className="shrink-0">{tr('Ordina per')}</span>
+        <select value={sort.key} onChange={(e) => setSort({ key: e.target.value as K, dir: 'asc' })} className="flex-1 min-w-0 border border-slate-300 rounded-lg px-2 py-2 bg-white font-normal text-slate-800">
+          {sortOptions.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+        </select>
+      </label>
+      <button
+        type="button"
+        onClick={() => setSort({ key: sort.key, dir: sort.dir === 'asc' ? 'desc' : 'asc' })}
+        aria-label={sort.dir === 'asc' ? tr('Ordine crescente: passa a decrescente') : tr('Ordine decrescente: passa a crescente')}
+        className="inline-flex shrink-0 items-center gap-1 px-2.5 py-2 rounded-lg border border-slate-300 bg-white font-semibold text-slate-700 cursor-pointer"
+      >
+        {sort.dir === 'asc' ? <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" /> : <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />}
+        {sort.dir === 'asc' ? tr('Crescente') : tr('Decrescente')}
+      </button>
+    </div>
+  );
+
+  return (
+    <div className={className}>
+      {!loading && rows.length > 1 && sortOptions.length > 1 && sortBar()}
+      {cardView()}
+    </div>
+  );
+}

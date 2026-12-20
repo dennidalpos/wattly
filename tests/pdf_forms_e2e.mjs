@@ -1,0 +1,130 @@
+// Scheda raccolta dati (modulo PDF universale): andata e ritorno completo, per privati e aziende.
+// valori del modulo → import (crea cliente e utenze) → precompilazione → PDF compilato → rilettura del PDF → aggiornamento.
+// Cartella dati temporanea con i soli modelli PDF: nessun dato reale. Uso (da app/): node tests/pdf_forms_e2e.mjs [file.json]
+// Con un file come argomento salva tutte le risposte: utile per confrontare il comportamento prima e dopo una modifica.
+import fs from 'node:fs';
+import { adminSession, checker, session, startServer, tempDataDir } from './helpers.mjs';
+
+process.removeAllListeners('warning');
+const { computeCF } = await import('../shared/src/validators.ts');
+
+const dumpFile = process.argv[2];
+const DATA = tempDataDir('wattly_pdfforms_', { withTemplates: true });
+const srv = startServer(DATA, 3413);
+const c = checker();
+const { check } = c;
+const dump = {};
+
+const privati = {
+  values: {
+    cognome: 'ROSSI', nome: 'MARIO', codice_fiscale: computeCF('Rossi', 'Mario', 'M', '1980-01-01', 'F205'),
+    nascita_gg: '01', nascita_mm: '01', nascita_aaaa: '1980', luogo_nascita: 'MILANO', prov_nascita: 'MI',
+    email: 'mario@example.test', cellulare: '3331234567', telefono_fisso: '0376123456',
+    num_documento: 'CA12345AB', emesso_da: 'COMUNE', rilascio_gg: '05', rilascio_mm: '03', rilascio_aaaa: '2022', scadenza_gg: '01', scadenza_mm: '01', scadenza_aaaa: '2032',
+    residenza_via: 'VIA ROMA', residenza_civ: '10', residenza_cap: '46100', residenza_comune: 'MANTOVA', residenza_prov: 'MN',
+    iban: 'IT60X0542811101000000123456', cittadinanza: 'ITALIANA', note: 'Nota di prova',
+    fornitura_via: 'VIA VERDI', fornitura_civ: '2', fornitura_scala_int: 'A/3', fornitura_cap: '37100', fornitura_comune: 'VERONA', fornitura_prov: 'VR',
+    catasto_foglio: '12', catasto_particella: '345', catasto_subalterno: '6',
+    luce_pod: 'IT001E12345678', luce_fornitore_uscente: 'FORNITORE A', luce_potenza_imp: '3', luce_pot_disp: '3.3', luce_consumo_annuo: '2700', luce_spesa_annua: '650', luce_distributore: 'DISTRIBUTORE A',
+    gas_pdr: '00881234567890', gas_fornitore_uscente: 'FORNITORE B', gas_consumo_annuo: '900', gas_spesa_annua: '880', gas_lettura: '1234', gas_matricola: 'MAT123', gas_distributore: 'DISTRIBUTORE B', gas_remi: '34567800', gas_profilo_prelievo: 'C1A1'
+  },
+  checkboxes: {
+    fornitura_luce: true, fornitura_gas: true, sesso_m: true, doc_ci: true, pag_sdd: true, bolletta_web: true, cc_stesso_cliente: true, contatto_appuntamento: true,
+    consenso_privacy: true, consenso_marketing: true, titolo_affitto: true, luce_dom_res: true, luce_bt_230: true, luce_monofase: true, luce_mercato_libero: true,
+    gas_dom_res: true, gas_mercato_vuln: true, gas_uso_risc: true, gas_uso_cottura: true
+  }
+};
+const business = {
+  values: {
+    ragione_sociale: 'PROVA SRL', partita_iva: '12345678903', cf_azienda: '12345678903', codice_ateco: '47.11', codice_sdi: 'ABC1234', pec_aziendale: 'prova@pec.test',
+    email_amm: 'amm@example.test', tel_aziendale: '0376654321', referente_operativo: 'ANNA BIANCHI', visura_gg: '10', visura_mm: '06', visura_aaaa: '2026', rea_number: 'MN-123456',
+    rapp_cognome: 'BIANCHI', rapp_nome: 'ANNA', rapp_cf: computeCF('Bianchi', 'Anna', 'F', '1975-05-10', 'L736'), rapp_cellulare: '3337654321',
+    rapp_nascita_gg: '10', rapp_nascita_mm: '05', rapp_nascita_aaaa: '1975', rapp_luogo_nascita: 'VENEZIA', rapp_prov_nascita: 'VE', rapp_num_doc: 'AA1234567', rapp_emesso_da: 'QUESTURA',
+    sede_legale_via: 'VIA MILANO', sede_legale_civ: '5', sede_legale_cap: '46100', sede_legale_comune: 'MANTOVA', sede_legale_prov: 'MN', iban_aziendale: 'IT60X0542811101000000123456',
+    sede_forn_via: 'VIA PO', sede_forn_civ: '7', sede_forn_cap: '37100', sede_forn_comune: 'VERONA', sede_forn_prov: 'VR', catasto_fg: '1', catasto_part: '2', catasto_sub: '3',
+    luce_pod: 'IT001E87654321', luce_fornitore_uscente: 'FORNITORE A', luce_pot_imp: '10', luce_pot_disp: '11', luce_consumo_annuo: '15000', luce_spesa_annua: '4200',
+    gas_pdr: '00889876543210', gas_fornitore_uscente: 'FORNITORE B', gas_consumo_annuo: '5000', gas_matricola: 'MAT999', gas_classe_calibro: 'G6', gas_distributore_remi: 'DISTRIBUTORE B / 34567800', gas_lettura: '55', gas_profilo_prelievo: 'T2E1'
+  },
+  checkboxes: {
+    fornitura_luce: true, fornitura_gas: true, fg_srl_spa: true, accise_si: true, iva_agevolata: true, timbro_disponibile: true, qual_legale_rapp: true, rapp_sesso_f: true, rapp_doc_passaporto: true,
+    pag_sdd: true, bolletta_solo_sdi: true, cc_azienda_societa: true, contatto_cliente: true, consenso_privacy: true, titolo_locazione: true,
+    luce_utenza_bta: true, luce_bt_400: true, luce_trifase: true, luce_mercato_stg: true, gas_utenza_comm: true, gas_uso_proc: true
+  }
+};
+
+/** Campi inviati che non tornano uguali (confronto per testo). */
+const diff = (sent, got) => Object.entries(sent).filter(([k, v]) => String(got[k] ?? '') !== String(v)).map(([k, v]) => `${k}: ${v} → ${got[k]}`);
+
+try {
+  await srv.ready();
+  const A = await adminSession(srv.base, 'PdfForms/1.0');
+
+  for (const [mode, data] of Object.entries({ privati, business })) {
+    const d = (dump[mode] = {});
+    const imp = await A.call('POST', '/api/pdf-forms/import', { mode, ...data });
+    check(imp.status === 201 && imp.body.created && imp.body.supplyPoints.length === 2, `${mode}: import crea cliente e due utenze`, JSON.stringify(imp.body).slice(0, 200));
+    d.import = imp.body;
+    const id = imp.body.client.id;
+
+    const pre = (await A.call('GET', `/api/pdf-forms/prefill/${id}?supplierName=Fornitore&offerName=Offerta`)).body;
+    d.prefill = pre;
+    check(pre.mode === mode, `${mode}: tipo di modulo riconosciuto`);
+    const dv = diff(data.values, pre.values);
+    check(dv.length === 0, `${mode}: precompilazione uguale ai valori importati`, dv.join('; '));
+    const dc = diff(data.checkboxes, pre.checkboxes);
+    check(dc.length === 0, `${mode}: caselle uguali a quelle importate`, dc.join('; '));
+    check(pre.values.fornitore_destinazione === 'Fornitore' && pre.values.offerta_tariffa === 'Offerta', `${mode}: fornitore e offerta nella precompilazione`);
+
+    const gen = await A.call('POST', '/api/pdf-forms/generate', { mode, values: pre.values, checkboxes: pre.checkboxes, saveToClientId: id, attachToClient: true });
+    check(gen.status === 200 && Buffer.isBuffer(gen.body) && gen.body.subarray(0, 5).toString() === '%PDF-', `${mode}: PDF compilato`, gen.status);
+    const detail = (await A.call('GET', `/api/clients/${id}`)).body;
+    d.detail = detail;
+    check(detail.media.some((m) => m.category === 'MODULO_UNIVERSALE_PDF') && detail.supplyPoints.length === 2, `${mode}: PDF allegato, nessuna utenza doppia`);
+
+    const fd = new FormData();
+    fd.append('file', new Blob([gen.body], { type: 'application/pdf' }), 'modulo.pdf');
+    const par = await A.call('POST', '/api/pdf-forms/parse', fd);
+    d.parse = par.body;
+    check(par.status === 200 && par.body.mode === mode, `${mode}: PDF riletto`, par.status);
+    const dp = diff(data.values, par.body.values || {});
+    check(dp.length === 0, `${mode}: valori riletti dal PDF uguali`, dp.join('; '));
+    check((par.body.matchedClients || []).some((m) => m.id === id), `${mode}: cliente già presente riconosciuto`);
+
+    const upd = await A.call('POST', '/api/pdf-forms/import', { mode, values: { ...data.values, note: 'Nota aggiornata' }, checkboxes: data.checkboxes, targetClientId: id });
+    d.update = upd.body;
+    check(upd.status === 200 && !upd.body.created && upd.body.client.notes === 'Nota aggiornata' && upd.body.supplyPoints.length === 2, `${mode}: aggiornamento della scheda esistente`, JSON.stringify(upd.body).slice(0, 200));
+
+    const blank = await A.call('GET', `/api/pdf-forms/templates/${mode}/blank`);
+    check(blank.status === 200, `${mode}: modulo vuoto scaricabile`);
+  }
+
+  // Importare il file PDF stesso, senza valori: si leggono dal PDF
+  const gen2 = await A.call('POST', '/api/pdf-forms/generate', { mode: 'privati', values: { cognome: 'VERDI', nome: 'CARLA' }, checkboxes: { sesso_f: true } });
+  const fd2 = new FormData();
+  fd2.append('file', new Blob([gen2.body], { type: 'application/pdf' }), 'verdi.pdf');
+  const viaFile = await A.call('POST', '/api/pdf-forms/import', fd2);
+  check(viaFile.status === 201 && viaFile.body.client.displayName === 'VERDI CARLA' && viaFile.body.client.sesso === 'F', 'import diretto del file PDF', JSON.stringify(viaFile.body).slice(0, 200));
+  dump.viaFile = viaFile.body;
+
+  // Permessi
+  check((await session(srv.base, 'PdfForms/1.0').call('GET', '/api/pdf-forms/prefill/1')).status === 401, 'senza login: 401');
+  await A.call('POST', '/api/users', { username: 'agentepdf', fullName: 'Agente PDF', role: 'agent', password: 'Provvisoria1' });
+  const G = session(srv.base, 'PdfForms/1.0');
+  await G.login('agentepdf', 'Provvisoria1', 'AgentePdf2027');
+  check((await G.call('GET', '/api/pdf-forms/prefill/1')).status === 404, 'altro agente: precompilazione negata');
+  check((await G.call('POST', '/api/pdf-forms/generate', { mode: 'privati', values: {}, checkboxes: {}, saveToClientId: 1 })).status === 403, 'altro agente: salvataggio negato');
+  check((await G.call('PUT', '/api/pdf-forms/templates/settings', {})).status === 403, 'agente: intestazione dei modelli non modificabile');
+} catch (e) {
+  c.fail();
+  console.error(e);
+} finally {
+  srv.stop();
+  setTimeout(() => { try { fs.rmSync(DATA, { recursive: true, force: true }); } catch { /* in uso */ } }, 1000);
+}
+if (dumpFile) {
+  // Orari e nomi dei file cambiano a ogni prova: tolti, così due risultati si confrontano direttamente
+  const text = JSON.stringify(dump, null, 1).replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, 'ORA').replace(/_\d{13}|\d{13}_/g, '_N_');
+  fs.writeFileSync(dumpFile, text);
+}
+console.log(c.ok ? 'MODULO PDF E2E: TUTTO OK' : 'MODULO PDF E2E: ERRORI');
+process.exitCode = c.ok ? 0 : 1;

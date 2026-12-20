@@ -1,0 +1,112 @@
+// Strumenti comuni ai test end-to-end: server su cartella dati temporanea, chiamate API con sessione, dati di prova.
+// Nessun test usa il database reale.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+export const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const requireServer = createRequire(path.join(APP, 'server', 'package.json'));
+
+/** Cartella dati temporanea; `withTemplates` copia i modelli PDA dell'installazione (file del programma, non dati dei clienti). */
+export function tempDataDir(prefix, { withTemplates = false } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  if (withTemplates) {
+    const src = path.join(APP, 'data', 'templates');
+    if (fs.existsSync(src)) fs.cpSync(src, path.join(dir, 'templates'), { recursive: true });
+  }
+  return dir;
+}
+
+export function startServer(dataDir, port) {
+  const proc = spawn(process.execPath, [path.join(APP, 'server', 'node_modules', 'tsx', 'dist', 'cli.mjs'), 'server/src/index.ts'], {
+    cwd: APP,
+    env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', APP_DATA_DIR: dataDir },
+    stdio: 'ignore'
+  });
+  const base = `http://127.0.0.1:${port}`;
+  return {
+    proc,
+    base,
+    async ready() {
+      for (let i = 0; i < 120; i++) { try { if ((await fetch(base + '/api/health')).ok) return; } catch { /* attesa */ } await new Promise((r) => setTimeout(r, 500)); }
+      throw new Error('server non avviato');
+    },
+    stop() {
+      if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(proc.pid), '/T', '/F'], { stdio: 'ignore' });
+      else proc.kill();
+    }
+  };
+}
+
+/** Sessione API: conserva il cookie, restituisce { status, headers, body }. */
+export function session(base, userAgent = 'E2E/1.0') {
+  let cookie = '';
+  const s = {
+    get cookie() { return cookie; },
+    async call(method, url, body) {
+      const isForm = body instanceof FormData;
+      const r = await fetch(base + url, {
+        method,
+        headers: { 'User-Agent': userAgent, ...(isForm || body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(cookie ? { Cookie: cookie } : {}) },
+        body: isForm ? body : body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body)
+      });
+      const sc = r.headers.getSetCookie?.().find((c) => c.startsWith('wattly_session='));
+      if (sc) cookie = sc.split(';')[0];
+      const ct = r.headers.get('content-type') || '';
+      const out = { status: r.status, headers: r.headers };
+      if (ct.includes('json')) out.body = await r.json();
+      else if (ct.includes('text')) out.body = await r.text();
+      else out.body = Buffer.from(await r.arrayBuffer());
+      return out;
+    },
+    async login(login, password, newPassword) {
+      cookie = '';
+      const r = await s.call('POST', '/api/auth/login', { login, password });
+      if (r.status !== 200) throw new Error(`login ${login}: ${r.status}`);
+      if (newPassword) await s.call('POST', '/api/auth/change-password', { currentPassword: password, newPassword });
+      return r;
+    }
+  };
+  return s;
+}
+
+/** Primo accesso amministratore su base nuova: admin/admin → nuova password. */
+export async function adminSession(base, ua) {
+  const s = session(base, ua);
+  await s.login('admin', 'admin', 'AdminProva2027');
+  return s;
+}
+
+/** Bolletta PDF di prova con testo leggibile (nessun dato reale). */
+export async function fakeBillPdf({ name = 'MARIO ROSSI', cf = 'RSSMRA80A01F205X', pod = 'IT001E12345678', pdr = '00881234567890', via = 'VIA ROMA 10', cap = '46100', comune = 'MANTOVA', prov = 'MN' } = {}) {
+  const { PDFDocument, StandardFonts } = requireServer('pdf-lib');
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([595, 842]);
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const lines = [
+    'FATTURA - BOLLETTA DI ENERGIA ELETTRICA E GAS',
+    'Fornitore: Alfa Energia S.p.A.',
+    `Intestatario: ${name}`,
+    `Codice fiscale: ${cf}`,
+    `Indirizzo di fornitura: ${via} - ${cap} ${comune} (${prov})`,
+    `Codice POD: ${pod}`,
+    'Potenza impegnata: 3 kW   Tensione: 220 V',
+    'Consumo annuo: 2.400 kWh',
+    `Codice PDR: ${pdr}`,
+    'Consumo annuo gas: 1.100 Smc',
+    'Offerta: Prova Fissa 12 mesi',
+    'Periodo di fatturazione: 01/10/2026 - 30/11/2026',
+    'Totale da pagare: 123,45 euro   Scadenza: 15/12/2026'
+  ];
+  lines.forEach((l, i) => page.drawText(l, { x: 40, y: 800 - i * 22, size: 11, font }));
+  return Buffer.from(await doc.save());
+}
+
+export function checker() {
+  let ok = true;
+  const check = (cond, label, extra = '') => { console.log(cond ? 'OK  ' : 'ERR ', label, extra); if (!cond) ok = false; };
+  return { check, get ok() { return ok; }, fail() { ok = false; } };
+}

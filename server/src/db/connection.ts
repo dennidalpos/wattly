@@ -1,0 +1,55 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { drizzle } from 'drizzle-orm/sqlite-proxy';
+import * as schema from './schema.js';
+
+// Sorgenti: app/server/src/db → app. Compilato: app/server/dist/server/src/db → app/server/dist → app.
+const ROOT_GUESS = path.resolve(import.meta.dirname, '../../..');
+export const APP_ROOT = path.basename(ROOT_GUESS) === 'dist' ? path.resolve(ROOT_GUESS, '../..') : ROOT_GUESS;
+export const DATA_DIR = process.env.APP_DATA_DIR ? path.resolve(process.env.APP_DATA_DIR) : path.join(APP_ROOT, 'data');
+export const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
+export const MODULISTICA_DIR = path.join(DATA_DIR, 'modulistica');
+export const TEMPLATES_DIR = path.join(DATA_DIR, 'templates');
+export const PORTAL_FILES_DIR = path.join(DATA_DIR, 'portale');
+export const DB_PATH = path.join(DATA_DIR, 'wattly.db');
+
+fs.mkdirSync(DATA_DIR, { recursive: true });
+fs.mkdirSync(PORTAL_FILES_DIR, { recursive: true });
+
+fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+fs.mkdirSync(MODULISTICA_DIR, { recursive: true });
+fs.mkdirSync(TEMPLATES_DIR, { recursive: true });
+
+export const sqlite = new DatabaseSync(DB_PATH);
+sqlite.exec('PRAGMA journal_mode = WAL;');
+sqlite.exec('PRAGMA busy_timeout = 5000;');
+sqlite.exec('PRAGMA foreign_keys = ON;');
+
+export const db = drizzle(
+  async (sql, params, method) => {
+    const stmt = sqlite.prepare(sql);
+    const cleanParams = (params || []).map((p) => {
+      if (p === undefined) return null;
+      if (typeof p === 'boolean') return p ? 1 : 0;
+      return p;
+    });
+
+    if (method === 'run') {
+      const info = stmt.run(...cleanParams);
+      return { rows: [], changes: Number(info.changes), lastInsertRowid: Number(info.lastInsertRowid) } as unknown as { rows: unknown[] };
+    }
+    if (method === 'get') {
+      const row = stmt.get(...cleanParams) as Record<string, unknown> | undefined;
+      return { rows: row ? Object.values(row) : undefined } as unknown as { rows: unknown[] };
+    }
+    if (method === 'values') {
+      const rows = stmt.all(...cleanParams) as Array<Record<string, unknown>>;
+      return { rows: rows.map((r) => Object.values(r)) };
+    }
+    // method === 'all'
+    const rows = stmt.all(...cleanParams) as Array<Record<string, unknown>>;
+    return { rows: rows.map((r) => Object.values(r)) };
+  },
+  { schema }
+);

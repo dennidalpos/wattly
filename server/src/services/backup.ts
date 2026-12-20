@@ -1,0 +1,166 @@
+/**
+ * Backup automatico completo (audit 19/12/2026).
+ * Nella cartella di backup (Impostazioni → Organizzazione; predefinita `app/backup`, meglio un disco esterno o di rete):
+ *   db/wattly_<data_ora>.db   copie coerenti del database (VACUUM INTO), le più vecchie oltre il numero impostato vengono tolte
+ *   chiave/.secret.key            chiave che decifra le password del portale salvate
+ *   file/uploads|modulistica|templates|portale|https   copia speculare dei file: si copiano solo quelli nuovi o cambiati
+ *   ultimo_backup.json            esito dell'ultima esecuzione
+ * I file eliminati nel gestionale restano nella copia (prudenza): si possono togliere a mano.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { APP_ROOT, DATA_DIR, MODULISTICA_DIR, PORTAL_FILES_DIR, sqlite, TEMPLATES_DIR, UPLOADS_DIR } from '../db/connection.js';
+import { getSettings } from './settings.js';
+
+export interface BackupResult {
+  at: string;
+  ok: boolean;
+  dir: string;
+  dbFile?: string;
+  dbBytes?: number;
+  filesCopied: number;
+  filesChecked: number;
+  removedSnapshots: number;
+  durationMs: number;
+  error?: string;
+  trigger: string;
+}
+
+export function backupDir(): string {
+  const d = getSettings().backupDir.trim();
+  if (d) return path.resolve(d);
+  // Cartella dati diversa da quella standard (prove, seconda installazione): le copie le stanno accanto,
+  // così non finiscono mai nella cartella backup del gestionale vero.
+  const standardData = path.join(APP_ROOT, 'data');
+  return path.resolve(DATA_DIR) === path.resolve(standardData) ? path.join(APP_ROOT, 'backup') : `${path.resolve(DATA_DIR)}_backup`;
+}
+
+let running = false;
+
+function stamp(d = new Date()) {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+
+/** Copia speculare incrementale: copia solo se il file manca o dimensione/data sono diverse. */
+function mirror(src: string, dst: string, acc: { copied: number; checked: number }) {
+  if (!fs.existsSync(src)) return;
+  fs.mkdirSync(dst, { recursive: true });
+  for (const e of fs.readdirSync(src, { withFileTypes: true })) {
+    const s = path.join(src, e.name);
+    const d = path.join(dst, e.name);
+    if (e.isDirectory()) { mirror(s, d, acc); continue; }
+    if (!e.isFile()) continue;
+    acc.checked++;
+    const ss = fs.statSync(s);
+    let same = false;
+    try { const ds = fs.statSync(d); same = ds.size === ss.size && Math.abs(ds.mtimeMs - ss.mtimeMs) < 2000; } catch { /* manca */ }
+    if (same) continue;
+    fs.copyFileSync(s, d);
+    fs.utimesSync(d, ss.atime, ss.mtime);
+    acc.copied++;
+  }
+}
+
+/** Copia coerente del solo database (anche per lo scaricamento manuale). */
+export function snapshotDatabase(target: string) {
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  if (fs.existsSync(target)) fs.unlinkSync(target);
+  sqlite.exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
+}
+
+export function runBackup(trigger = 'manuale'): BackupResult {
+  const t0 = Date.now();
+  const dir = backupDir();
+  const result: BackupResult = { at: new Date().toISOString(), ok: false, dir, filesCopied: 0, filesChecked: 0, removedSnapshots: 0, durationMs: 0, trigger };
+  if (running) return { ...result, error: 'Backup già in corso' };
+  running = true;
+  try {
+    if (path.resolve(dir).startsWith(path.resolve(DATA_DIR) + path.sep) || path.resolve(dir) === path.resolve(DATA_DIR)) {
+      throw new Error('La cartella di backup non può stare dentro la cartella dei dati');
+    }
+    // 1. Database
+    const dbFile = path.join(dir, 'db', `wattly_${stamp()}.db`);
+    snapshotDatabase(dbFile);
+    result.dbFile = dbFile;
+    result.dbBytes = fs.statSync(dbFile).size;
+
+    // 2. Chiave di cifratura
+    const key = path.join(DATA_DIR, '.secret.key');
+    if (fs.existsSync(key)) {
+      fs.mkdirSync(path.join(dir, 'chiave'), { recursive: true });
+      fs.copyFileSync(key, path.join(dir, 'chiave', '.secret.key'));
+    }
+
+    // 3. File (copia incrementale)
+    const acc = { copied: 0, checked: 0 };
+    for (const [src, name] of [[UPLOADS_DIR, 'uploads'], [MODULISTICA_DIR, 'modulistica'], [TEMPLATES_DIR, 'templates'], [PORTAL_FILES_DIR, 'portale'], [path.join(DATA_DIR, 'https'), 'https']] as const) {
+      mirror(src, path.join(dir, 'file', name), acc);
+    }
+    result.filesCopied = acc.copied;
+    result.filesChecked = acc.checked;
+
+    // 4. Rotazione delle copie del database
+    const keep = Math.max(1, getSettings().backupKeep);
+    const snaps = fs.readdirSync(path.join(dir, 'db')).filter((f) => /^wattly_.*\.db$/.test(f)).sort();
+    for (const old of snaps.slice(0, Math.max(0, snaps.length - keep))) {
+      fs.unlinkSync(path.join(dir, 'db', old));
+      result.removedSnapshots++;
+    }
+    result.ok = true;
+  } catch (e) {
+    result.error = (e as Error).message;
+    console.error('[Backup]', result.error);
+  } finally {
+    running = false;
+    result.durationMs = Date.now() - t0;
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'ultimo_backup.json'), JSON.stringify(result, null, 2));
+    } catch { /* cartella non scrivibile: l'esito resta nel DB */ }
+    sqlite
+      .prepare("INSERT INTO app_settings (key, value, updated_at) VALUES ('_lastBackup', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
+      .run(JSON.stringify(result), result.at);
+  }
+  if (result.ok) console.log(`[Backup] completato in ${dir} (${result.filesCopied} file nuovi, ${Math.round(result.durationMs / 1000)}s)`);
+  return result;
+}
+
+export function lastBackup(): BackupResult | null {
+  const r = sqlite.prepare("SELECT value FROM app_settings WHERE key = '_lastBackup'").get() as { value: string } | undefined;
+  try { return r ? (JSON.parse(r.value) as BackupResult) : null; } catch { return null; }
+}
+
+export function listSnapshots(): Array<{ name: string; bytes: number }> {
+  const d = path.join(backupDir(), 'db');
+  if (!fs.existsSync(d)) return [];
+  return fs.readdirSync(d).filter((f) => /^wattly_.*\.db$/.test(f)).sort().reverse().map((name) => ({ name, bytes: fs.statSync(path.join(d, name)).size }));
+}
+
+/**
+ * Pianificazione: ogni giorno dopo l'ora impostata, se l'ultimo backup riuscito è di un giorno precedente.
+ * Se il PC era spento all'ora prevista, il backup parte appena il server è acceso.
+ */
+let started = false;
+export function startBackupScheduler() {
+  if (started) return;
+  started = true;
+  const tick = () => {
+    try {
+      const s = getSettings();
+      if (!s.backupEnabled) return;
+      const now = new Date();
+      if (now.getHours() < s.backupHour) return;
+      const todayAt = new Date(now.getFullYear(), now.getMonth(), now.getDate(), s.backupHour).toISOString();
+      const last = lastBackup();
+      const lastOkAt = last?.ok ? last.at : null;
+      // Dopo un errore si riprova al giro successivo, al massimo una volta l'ora
+      if (last && !last.ok && Date.now() - Date.parse(last.at) < 3600_000) return;
+      if (!lastOkAt || lastOkAt < todayAt) runBackup('automatico');
+    } catch (e) {
+      console.error('[Backup]', (e as Error).message);
+    }
+  };
+  setTimeout(tick, 60_000);
+  setInterval(tick, 10 * 60_000).unref();
+}

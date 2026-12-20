@@ -1,0 +1,159 @@
+import { Router } from 'express';
+import { asc, eq } from 'drizzle-orm';
+import { db, sqlite } from '../db/connection.js';
+import { suppliers } from '../db/schema.js';
+import { canAccessAll, requireAuth, requirePermission } from '../middleware/auth.js';
+import { checkTerritorialSellability, getTerritorialStats } from '../services/territorial.js';
+import { defaultSupplierRules, uniqueSupplierSlug } from '../services/mandates.js';
+
+export const suppliersRouter = Router();
+suppliersRouter.use(requireAuth);
+
+suppliersRouter.get('/', async (req, res, next) => {
+  try {
+    const user = req.user!;
+    const all = canAccessAll(user);
+    const list = await db.select().from(suppliers).orderBy(asc(suppliers.priorityRank));
+
+    const statsRows = sqlite
+      .prepare(
+        `SELECT supplier_id, supplier_name, COUNT(*) as total,
+           SUM(CASE WHEN status = 'KO' THEN 1 ELSE 0 END) as ko_count,
+           SUM(CASE WHEN status IN ('ATTIVO','PAGATO','DA_FATTURARE') THEN 1 ELSE 0 END) as ok_count
+         FROM contracts
+         ${all ? '' : 'WHERE assigned_agent_id = ?'}
+         GROUP BY supplier_id, supplier_name`
+      )
+      .all(...(all ? [] : [user.id])) as Array<{
+      supplier_id: number | null;
+      supplier_name: string;
+      total: number;
+      ko_count: number;
+      ok_count: number;
+    }>;
+
+    const statsMap = new Map<number, { total: number; koCount: number; okCount: number }>();
+    for (const r of statsRows) {
+      if (r.supplier_id) {
+        const cur = statsMap.get(r.supplier_id) || { total: 0, koCount: 0, okCount: 0 };
+        cur.total += r.total;
+        cur.koCount += r.ko_count;
+        cur.okCount += r.ok_count;
+        statsMap.set(r.supplier_id, cur);
+      }
+    }
+
+    // 5B.4 — CTE scadute / in scadenza (30 gg) per fornitore, calcolate sulla data di scadenza
+    const today = new Date().toISOString().slice(0, 10);
+    const in30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    const cteRows = sqlite
+      .prepare(
+        `SELECT supplier_slug as slug, SUM(expiry_date < ?) as expired, SUM(expiry_date >= ? AND expiry_date <= ?) as expiring, COUNT(*) as total
+         FROM modulistica_items WHERE category = 'CTE' AND supplier_slug IS NOT NULL AND expiry_date IS NOT NULL AND expiry_date <> ''
+         GROUP BY supplier_slug`
+      )
+      .all(today, today, in30) as unknown as Array<{ slug: string; expired: number; expiring: number; total: number }>;
+    const cteMap = new Map(cteRows.map((r) => [r.slug, { expired: Number(r.expired || 0), expiring: Number(r.expiring || 0), total: Number(r.total || 0) }]));
+
+    res.json({
+      suppliers: list.map((s) => ({
+        ...s,
+        rules: JSON.parse(s.rulesJson),
+        stats: statsMap.get(s.id) || { total: 0, koCount: 0, okCount: 0 },
+        cte: cteMap.get(s.slug) || { expired: 0, expiring: 0, total: 0 }
+      }))
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * Nuovo fornitore (lotto v7): qualsiasi utente può aggiungerlo per un mandato diretto o per un'agenzia.
+ * Nasce con regole "tutto ammesso" da completare in Regole mandanti; se il nome esiste già restituisce quello.
+ */
+suppliersRouter.post('/', (req, res) => {
+  const name = String(req.body?.name || '').trim().replace(/\s+/g, ' ');
+  if (name.length < 2) { res.status(400).json({ error: 'Nome del fornitore obbligatorio' }); return; }
+  const existing = sqlite.prepare('SELECT * FROM suppliers WHERE LOWER(TRIM(name)) = LOWER(?)').get(name) as Record<string, unknown> | undefined;
+  if (existing) { res.json({ supplier: { id: existing.id, slug: existing.slug, name: existing.name }, existing: true }); return; }
+  const slug = uniqueSupplierSlug(name);
+  const now = new Date().toISOString();
+  const info = sqlite
+    .prepare(
+      `INSERT INTO suppliers (slug, name, category, priority_rank, is_active_mandate, rules_json, notes, updated_at)
+       VALUES (?, ?, 'MANDATE_AVAILABLE', 99, 1, ?, ?, ?)`
+    )
+    .run(slug, name, JSON.stringify(defaultSupplierRules(slug, name)), `Inserito da ${req.user!.fullName}`, now);
+  res.status(201).json({ supplier: { id: Number(info.lastInsertRowid), slug, name }, existing: false });
+});
+
+suppliersRouter.put('/:id', requirePermission('suppliers.manage'), async (req, res, next) => {
+  try {
+    const id = parseInt(String(req.params.id), 10);
+    if (isNaN(id)) { res.status(400).json({ error: 'ID non valido' }); return; }
+    const { isActiveMandate, notes, rules } = req.body || {};
+    const update: Record<string, unknown> = { updatedAt: new Date().toISOString() };
+    if (typeof isActiveMandate === 'boolean') update.isActiveMandate = isActiveMandate;
+    if (typeof notes === 'string') update.notes = notes;
+    if (rules && typeof rules === 'object') update.rulesJson = JSON.stringify(rules);
+
+    await db.update(suppliers).set(update).where(eq(suppliers.id, id));
+    const updated = await db.select().from(suppliers).where(eq(suppliers.id, id)).limit(1);
+    if (updated.length === 0) { res.status(404).json({ error: 'Fornitore non trovato' }); return; }
+    res.json({ supplier: { ...updated[0], rules: JSON.parse(updated[0].rulesJson) } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * Unione di due fornitori doppi (G4, solo amministratore): es. "Alfa" inserito da un agente e "Alfa Energia" del catalogo.
+ * Pratiche, mandati, agenzie, regole territoriali e modulistica passano al fornitore che resta; il doppione viene eliminato.
+ */
+suppliersRouter.post('/:id/merge-into/:targetId', requirePermission('suppliers.manage'), (req, res) => {
+  const fromId = Number(req.params.id);
+  const toId = Number(req.params.targetId);
+  if (!fromId || !toId || fromId === toId) { res.status(400).json({ error: 'Scegliere due fornitori diversi' }); return; }
+  const from = sqlite.prepare('SELECT id, slug, name FROM suppliers WHERE id = ?').get(fromId) as { id: number; slug: string; name: string } | undefined;
+  const to = sqlite.prepare('SELECT id, slug, name FROM suppliers WHERE id = ?').get(toId) as { id: number; slug: string; name: string } | undefined;
+  if (!from || !to) { res.status(404).json({ error: 'Fornitore non trovato' }); return; }
+  const now = new Date().toISOString();
+  const counts: Record<string, number> = {};
+  sqlite.exec('BEGIN');
+  try {
+    counts.pratiche = Number(sqlite.prepare('UPDATE contracts SET supplier_id = ?, supplier_name = ?, updated_at = ? WHERE supplier_id = ? OR (supplier_id IS NULL AND LOWER(TRIM(supplier_name)) = LOWER(?))').run(to.id, to.name, now, from.id, from.name).changes);
+    counts.mandati = Number(sqlite.prepare('UPDATE agent_mandates SET supplier_id = ?, updated_at = ? WHERE supplier_id = ?').run(to.id, now, from.id).changes);
+    counts.pianiProvvigionali = Number(sqlite.prepare('UPDATE mandate_plans SET supplier_id = ?, updated_at = ? WHERE supplier_id = ?').run(to.id, now, from.id).changes);
+    sqlite.prepare('INSERT OR IGNORE INTO agency_suppliers (agency_id, supplier_id) SELECT agency_id, ? FROM agency_suppliers WHERE supplier_id = ?').run(to.id, from.id);
+    counts.agenzie = Number(sqlite.prepare('DELETE FROM agency_suppliers WHERE supplier_id = ?').run(from.id).changes);
+    counts.regoleTerritoriali = Number(sqlite.prepare('UPDATE territorial_rules SET supplier_slug = ? WHERE supplier_slug = ?').run(to.slug, from.slug).changes);
+    counts.modulistica = Number(sqlite.prepare('UPDATE modulistica_items SET supplier_slug = ?, supplier_label = ? WHERE supplier_slug = ?').run(to.slug, to.name, from.slug).changes);
+    sqlite.prepare('DELETE FROM suppliers WHERE id = ?').run(from.id);
+    sqlite.exec('COMMIT');
+  } catch (e) {
+    sqlite.exec('ROLLBACK');
+    throw e;
+  }
+  res.json({ ok: true, kept: to, removed: from, counts });
+});
+
+suppliersRouter.get('/territorial-stats', (_req, res) => {
+  res.json(getTerritorialStats());
+});
+
+suppliersRouter.get('/territorial-check', (req, res) => {
+  const supplierSlug = String(req.query.supplierSlug || '').trim();
+  const commodityRaw = String(req.query.commodity || 'LUCE').toUpperCase();
+  const commodity: 'LUCE' | 'GAS' | 'DUAL' =
+    commodityRaw === 'GAS' ? 'GAS' : commodityRaw === 'DUAL' ? 'DUAL' : 'LUCE';
+  const result = checkTerritorialSellability({
+    supplierSlug,
+    commodity,
+    comune: req.query.comune ? String(req.query.comune) : null,
+    provincia: req.query.provincia ? String(req.query.provincia) : null,
+    cap: req.query.cap ? String(req.query.cap) : null,
+    remiCode: req.query.remiCode ? String(req.query.remiCode) : null
+  });
+  res.json(result);
+});

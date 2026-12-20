@@ -1,0 +1,64 @@
+/**
+ * Database version and schema check.
+ *
+ * - `db_version` records the numbered migrations applied. Version 1 is the initial schema (schema-sql.ts); every later
+ *   change is appended to MIGRATIONS with the next number and runs once.
+ * - `checkSchema()` compares the tables described in `schema.ts` (Drizzle) with the real database: a described column
+ *   that is missing is reported at startup instead of failing while the app is in use.
+ */
+import { getTableConfig, type SQLiteTable } from 'drizzle-orm/sqlite-core';
+import { sqlite } from './connection.js';
+import * as schema from './schema.js';
+
+interface Migration { version: number; name: string; up: () => void }
+
+const BASELINE = { version: 1, name: 'Initial schema' };
+
+/** Numbered migrations after the initial schema, e.g. { version: 2, name: '…', up: () => { sqlite.exec('ALTER TABLE …'); } } */
+const MIGRATIONS: Migration[] = [];
+
+export function applyVersionedMigrations(): number {
+  sqlite.exec(`CREATE TABLE IF NOT EXISTS db_version (
+    version INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    applied_at TEXT NOT NULL
+  );`);
+  const ins = sqlite.prepare('INSERT INTO db_version (version, name, applied_at) VALUES (?, ?, ?)');
+  if (currentVersion() === 0) ins.run(BASELINE.version, BASELINE.name, new Date().toISOString());
+  const done = new Set((sqlite.prepare('SELECT version FROM db_version').all() as Array<{ version: number }>).map((r) => Number(r.version)));
+  for (const m of MIGRATIONS) {
+    if (done.has(m.version)) continue;
+    sqlite.exec('BEGIN');
+    try {
+      m.up();
+      ins.run(m.version, m.name, new Date().toISOString());
+      sqlite.exec('COMMIT');
+    } catch (e) {
+      sqlite.exec('ROLLBACK');
+      throw new Error(`Migration ${m.version} (${m.name}) failed: ${(e as Error).message}`);
+    }
+  }
+  return currentVersion();
+}
+
+export function currentVersion(): number {
+  const r = sqlite.prepare('SELECT MAX(version) as v FROM db_version').get() as { v: number | null };
+  return Number(r?.v || 0);
+}
+
+export interface SchemaIssue { table: string; column?: string; problem: 'TABELLA_MANCANTE' | 'COLONNA_MANCANTE' }
+
+/** Columns described in schema.ts but missing from the database (extra columns in the database are allowed). */
+export function checkSchema(): SchemaIssue[] {
+  const issues: SchemaIssue[] = [];
+  for (const value of Object.values(schema)) {
+    let cfg: ReturnType<typeof getTableConfig> | null = null;
+    try { cfg = getTableConfig(value as SQLiteTable); } catch { continue; }
+    if (!cfg?.name || !Array.isArray(cfg.columns)) continue;
+    const cols = sqlite.prepare(`PRAGMA table_info(${cfg.name})`).all() as Array<{ name: string }>;
+    if (cols.length === 0) { issues.push({ table: cfg.name, problem: 'TABELLA_MANCANTE' }); continue; }
+    const have = new Set(cols.map((c) => c.name));
+    for (const c of cfg.columns) if (!have.has(c.name)) issues.push({ table: cfg.name, column: c.name, problem: 'COLONNA_MANCANTE' });
+  }
+  return issues;
+}

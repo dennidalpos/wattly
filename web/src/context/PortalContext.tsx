@@ -1,0 +1,97 @@
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { api } from '../api/client';
+
+export interface SyncJobInfo {
+  status: 'running' | 'ok' | 'partial' | 'error';
+  trigger: string;
+  startedAt: string;
+  finishedAt: string | null;
+  currentStep: string;
+  log: string[];
+  result: {
+    pratiche?: { rows: number; statusChanges: number; createdContracts: number; createdClients: number; updatedContracts: number; changes: Array<{ cliente: string; gestore: string | null; da: string | null; a: string | null }> };
+    provvigioni?: { gestori: number; righe: number; pdf: number };
+    modulistica?: { files?: number; downloaded?: number; removed?: number; skipped?: string };
+    errors: string[];
+  };
+}
+
+export interface PortalInfo {
+  id: number;
+  slug: string;
+  name: string;
+  baseUrl: string;
+  account: null | {
+    username: string;
+    hasSavedPassword: boolean;
+    autoSync: boolean;
+    displayName: string | null;
+    lastLoginAt: string | null;
+    lastSyncAt: string | null;
+    lastSyncStatus: string | null;
+    lastError: string | null;
+  };
+  job: SyncJobInfo | null;
+  lastRun: null | { status: string; started_at: string; finished_at: string | null; summary: SyncJobInfo['result'] | null };
+}
+
+interface PortalCtx {
+  portals: PortalInfo[];
+  primary: PortalInfo | null;
+  running: boolean;
+  reload: () => Promise<void>;
+  sync: (portalId: number, opts?: { password?: string; steps?: string[]; forceDocuments?: boolean }) => Promise<void>;
+  lastFinishedAt: string | null; // cambia quando una sincronizzazione termina: le pagine possono ricaricare i dati
+}
+
+const Ctx = createContext<PortalCtx>({
+  portals: [],
+  primary: null,
+  running: false,
+  reload: async () => {},
+  sync: async () => {},
+  lastFinishedAt: null
+});
+
+export function PortalProvider({ children }: { children: React.ReactNode }) {
+  const [portals, setPortals] = useState<PortalInfo[]>([]);
+  const [lastFinishedAt, setLastFinishedAt] = useState<string | null>(null);
+  const wasRunning = useRef(false);
+
+  const reload = useCallback(async () => {
+    try {
+      const r = await api<{ portals: PortalInfo[] }>('/api/portal');
+      setPortals(r.portals);
+      const isRunning = r.portals.some((p) => p.job?.status === 'running');
+      if (wasRunning.current && !isRunning) setLastFinishedAt(new Date().toISOString());
+      wasRunning.current = isRunning;
+    } catch { /* offline */ }
+  }, []);
+
+  const running = portals.some((p) => p.job?.status === 'running');
+
+  useEffect(() => {
+    reload();
+    const t = setInterval(reload, running ? 2500 : 60000);
+    return () => clearInterval(t);
+  }, [reload, running]);
+
+  const sync = async (portalId: number, opts: { password?: string; steps?: string[]; forceDocuments?: boolean } = {}) => {
+    await api(`/api/portal/${portalId}/sync`, { method: 'POST', body: JSON.stringify(opts) });
+    wasRunning.current = true;
+    await reload();
+  };
+
+  return (
+    <Ctx.Provider value={{ portals, primary: portals[0] || null, running, reload, sync, lastFinishedAt }}>
+      {children}
+    </Ctx.Provider>
+  );
+}
+
+export function usePortal() {
+  return useContext(Ctx);
+}
+
+// Formati spostati in lib/format.ts (lotto v11): riesportati per le pagine che li importano da qui
+export { fmtDate, fmtDateTime, fmtEuro } from '../lib/format';

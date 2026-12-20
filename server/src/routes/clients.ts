@@ -1,0 +1,300 @@
+import { Router } from 'express';
+import { asc, desc, eq } from 'drizzle-orm';
+import { db, sqlite } from '../db/connection.js';
+import { clients, contracts, mediaFiles, supplyPoints, timelineEvents, users } from '../db/schema.js';
+import {
+  assertClientAccess, assertContractOfClient, assertSupplyPointOfClient, canAccessAll, requireAuth, requirePermission, resolveAssignee
+} from '../middleware/auth.js';
+import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow } from '../services/address.js';
+import { reassignClient } from '../services/portfolio.js';
+import { checkClientIdentity, normalizeClientFields } from '../services/client-identity.js';
+
+export const clientsRouter = Router();
+clientsRouter.use(requireAuth);
+
+type SupplySummary = { commodity: string; code: string | null; address: string };
+
+/** Utenze dei clienti indicati con l'indirizzo di fornitura effettivo (proprio o ereditato dalla residenza/sede). */
+function supplyAddressesByClient(clientIds: number[]): Map<number, SupplySummary[]> {
+  const out = new Map<number, SupplySummary[]>();
+  if (clientIds.length === 0) return out;
+  const wanted = new Set(clientIds);
+  const rows = sqlite
+    .prepare(
+      `SELECT sp.client_id as clientId, sp.commodity, sp.code, ${SUPPLY_ADDRESS_COLUMNS}
+       FROM supply_points sp JOIN clients cl ON cl.id = sp.client_id
+       ORDER BY sp.client_id, sp.id`
+    )
+    .all() as Array<Record<string, unknown>>;
+  for (const r of rows) {
+    const clientId = Number(r.clientId);
+    if (!wanted.has(clientId)) continue;
+    const list = out.get(clientId) || [];
+    list.push({ commodity: String(r.commodity), code: (r.code as string | null) ?? null, address: supplyAddressFromRow(r) });
+    out.set(clientId, list);
+  }
+  return out;
+}
+
+function computeDisplayName(b: Record<string, unknown>): string {
+  if (b.displayName && String(b.displayName).trim()) return String(b.displayName).trim().toUpperCase();
+  if (b.clientType === 'PRIVATE') {
+    const full = `${b.cognome || ''} ${b.nome || ''}`.trim();
+    return (full || 'CLIENTE PRIVATO').toUpperCase();
+  }
+  return String(b.ragioneSociale || 'AZIENDA / CONDOMINIO').trim().toUpperCase();
+}
+
+export function pickClientFields(b: Record<string, unknown>, isCreate = false) {
+  const fields: Record<string, unknown> = {};
+  const keys = [
+    'clientType', 'cognome', 'nome', 'sesso', 'birthDate', 'birthPlace', 'birthProv', 'codiceFiscale',
+    'cittadinanza', 'permessoSoggiornoNum', 'permessoSoggiornoScad', 'tesseraSanitariaFlag',
+    'vulnerabileFlag', 'vulnerabileMotivo', 'bonusSocialeFlag',
+    'ragioneSociale', 'formaGiuridica', 'partitaIva', 'cfAzienda', 'ateco', 'sdi', 'pec', 'emailAmm',
+    'telAziendale', 'referenteOperativo', 'referenteInVisura', 'regimeIva', 'acciseAgevolate',
+    'timbroDisponibile', 'visuraDate', 'reaNumber', 'condominioConAmm', 'studioAmmNome',
+    'studioAmmPiva', 'studioAmmContatti', 'numUnitaImmobiliari',
+    'rappCognome', 'rappNome', 'rappSesso', 'rappQualifica', 'rappBirthDate', 'rappBirthPlace',
+    'rappBirthProv', 'rappCf', 'rappCellulare', 'rappDocTipo', 'rappDocNumero', 'rappDocEmessoDa',
+    'rappDocRilascio', 'rappDocScadenza',
+    'email', 'cellulare', 'telefonoFisso', 'docTipo', 'docNumero', 'docEmessoDa', 'docRilascio', 'docScadenza',
+    'delegatoFlag', 'delegatoNome', 'delegatoCf', 'delegatoRelazione', 'delegatoDocNum',
+    'residenzaVia', 'residenzaCiv', 'residenzaCap', 'residenzaComune', 'residenzaProv',
+    'fatturazioneDiversa', 'fatturazioneVia', 'fatturazioneCiv', 'fatturazioneCap', 'fatturazioneComune', 'fatturazioneProv',
+    'modalitaPagamento', 'bollettaModalita', 'iban', 'ccIntestatarioTipo', 'ccIntestatarioNome', 'ccIntestatarioCf',
+    'ccSecondoIntestatarioNome', 'ccSecondoIntestatarioCf',
+    'fasciaOrariaQc', 'modalitaContatto', 'consensoPrivacy', 'consensoMarketing', 'consensoProfilazione',
+    'rinunciaRipensamento', 'consensoTerzi', 'settoreMerceologico', 'tipoAbitazione', 'tags', 'notes'
+  ];
+  for (const k of keys) {
+    if (b[k] !== undefined) {
+      if (k === 'numUnitaImmobiliari') {
+        fields[k] = b[k] === '' || b[k] === null ? null : Number(b[k]);
+      } else {
+        fields[k] = b[k] === '' ? null : b[k];
+      }
+    }
+  }
+  if (isCreate || b.displayName !== undefined || b.cognome !== undefined || b.nome !== undefined || b.ragioneSociale !== undefined) {
+    fields.displayName = computeDisplayName(b);
+  }
+  return fields;
+}
+
+clientsRouter.get('/', (req, res) => {
+  const user = req.user!;
+  const all = canAccessAll(user);
+  const q = String(req.query.q || '').trim().toLowerCase();
+  const type = String(req.query.type || '').trim();
+  const agentFilterId = req.query.agentId ? parseInt(String(req.query.agentId), 10) : null;
+
+  const whereParts: string[] = ['1=1'];
+  const params: Array<string | number | null> = [];
+
+  if (!all) {
+    whereParts.push('cl.assigned_agent_id = ?');
+    params.push(user.id);
+  } else if (agentFilterId && !isNaN(agentFilterId)) {
+    whereParts.push('cl.assigned_agent_id = ?');
+    params.push(agentFilterId);
+  }
+
+  if (type && ['PRIVATE', 'BUSINESS', 'CONDOMINIUM'].includes(type)) {
+    whereParts.push('cl.client_type = ?');
+    params.push(type);
+  }
+
+  if (q) {
+    const like = `%${q}%`;
+    whereParts.push(`(
+      LOWER(cl.display_name) LIKE ? OR LOWER(COALESCE(cl.codice_fiscale,'')) LIKE ? OR
+      LOWER(COALESCE(cl.partita_iva,'')) LIKE ? OR LOWER(COALESCE(cl.cellulare,'')) LIKE ? OR
+      LOWER(COALESCE(cl.email,'')) LIKE ? OR
+      EXISTS (SELECT 1 FROM supply_points sp WHERE sp.client_id = cl.id AND (
+        LOWER(COALESCE(sp.code,'')) LIKE ? OR LOWER(${SUPPLY_ADDRESS_SQL}) LIKE ?
+      ))
+    )`);
+    params.push(like, like, like, like, like, like, like);
+  }
+
+  const rows = sqlite
+    .prepare(
+      `SELECT cl.id, cl.assigned_agent_id as assignedAgentId, u.full_name as agentName,
+         cl.client_type as clientType, cl.display_name as displayName,
+         cl.codice_fiscale as codiceFiscale, cl.partita_iva as partitaIva,
+         cl.cellulare, cl.email, cl.pec, cl.iban,
+         CASE WHEN cl.client_type = 'PRIVATE' THEN cl.doc_scadenza ELSE cl.rapp_doc_scadenza END as docScadenza,
+         cl.tags, cl.updated_at as updatedAt,
+         (SELECT COUNT(*) FROM supply_points sp WHERE sp.client_id = cl.id) as supplyPointsCount,
+         (SELECT COUNT(*) FROM contracts c WHERE c.client_id = cl.id) as contractsCount,
+         (SELECT MIN(c.expiry_date) FROM contracts c WHERE c.client_id = cl.id AND c.expiry_date IS NOT NULL AND c.status IN ('ATTIVO','SCADUTO')) as nextExpiryDate,
+         (SELECT GROUP_CONCAT(sp.code, ', ') FROM supply_points sp WHERE sp.client_id = cl.id AND sp.code IS NOT NULL) as podPdrList
+       FROM clients cl
+       LEFT JOIN users u ON cl.assigned_agent_id = u.id
+       WHERE ${whereParts.join(' AND ')}
+       ORDER BY cl.display_name ASC`
+    )
+    .all(...params) as Array<Record<string, unknown> & { id: number }>;
+
+  const supplies = supplyAddressesByClient(rows.map((r) => Number(r.id)));
+  res.json({
+    clients: rows.map((r) => {
+      const list = supplies.get(Number(r.id)) || [];
+      const addresses = Array.from(new Set(list.map((s) => s.address).filter(Boolean)));
+      return { ...r, supplies: list, supplyAddresses: addresses };
+    })
+  });
+});
+
+clientsRouter.post('/', async (req, res, next) => {
+  try {
+    const user = req.user!;
+    const b = req.body || {};
+    const now = new Date().toISOString();
+    const assignedAgentId = resolveAssignee(user, b.assignedAgentId);
+
+    const fields = normalizeClientFields(pickClientFields(b, true));
+    checkClientIdentity(fields, { user });
+    const inserted = await db
+      .insert(clients)
+      .values({
+        assignedAgentId,
+        clientType: (fields.clientType as string) || 'PRIVATE',
+        displayName: fields.displayName as string,
+        ...fields,
+        createdAt: now,
+        updatedAt: now
+      })
+      .returning();
+
+    const created = inserted[0];
+    await db.insert(timelineEvents).values({
+      clientId: created.id,
+      eventDate: now.slice(0, 10),
+      eventType: 'NOTA',
+      title: 'Creazione scheda cliente',
+      description: `Cliente creato da ${user.fullName}`,
+      createdByUserId: user.id,
+      createdAt: now
+    });
+
+    res.status(201).json({ client: created });
+  } catch (err) {
+    next(err);
+  }
+});
+
+clientsRouter.get('/:id', async (req, res, next) => {
+  try {
+    const id = parseInt(String(req.params.id), 10);
+    if (isNaN(id)) { res.status(400).json({ error: 'ID non valido' }); return; }
+
+    const client = await assertClientAccess(id, req.user!);
+    if (!client) { res.status(404).json({ error: 'Cliente non trovato o accesso negato' }); return; }
+
+    const [agentRow, spRows, ctRows, tlRows, mdRows] = await Promise.all([
+      db.select({ id: users.id, fullName: users.fullName, email: users.email }).from(users).where(eq(users.id, client.assignedAgentId)).limit(1),
+      db.select().from(supplyPoints).where(eq(supplyPoints.clientId, id)).orderBy(asc(supplyPoints.id)),
+      db.select().from(contracts).where(eq(contracts.clientId, id)).orderBy(desc(contracts.signDate), desc(contracts.expiryDate), desc(contracts.id)),
+      db.select().from(timelineEvents).where(eq(timelineEvents.clientId, id)).orderBy(desc(timelineEvents.eventDate), desc(timelineEvents.id)),
+      db.select().from(mediaFiles).where(eq(mediaFiles.clientId, id)).orderBy(desc(mediaFiles.createdAt))
+    ]);
+
+    res.json({
+      client,
+      agent: agentRow[0] || null,
+      supplyPoints: spRows,
+      contracts: ctRows,
+      timeline: tlRows,
+      media: mdRows
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+clientsRouter.put('/:id', async (req, res, next) => {
+  try {
+    const id = parseInt(String(req.params.id), 10);
+    if (isNaN(id)) { res.status(400).json({ error: 'ID non valido' }); return; }
+    const existing = await assertClientAccess(id, req.user!);
+    if (!existing) { res.status(404).json({ error: 'Cliente non trovato o accesso negato' }); return; }
+
+    const b = req.body || {};
+    const fields = normalizeClientFields(pickClientFields({ ...existing, ...b }, false));
+    checkClientIdentity(fields, { user: req.user!, clientId: id, previous: existing as unknown as Record<string, unknown> });
+    // Il cambio assegnatario passa sempre da reassignClient (cliente + pratiche insieme)
+    const newOwner = canAccessAll(req.user!) && b.assignedAgentId ? resolveAssignee(req.user!, b.assignedAgentId) : null;
+    fields.updatedAt = new Date().toISOString();
+
+    await db.update(clients).set(fields).where(eq(clients.id, id));
+    if (newOwner && newOwner !== existing.assignedAgentId) reassignClient(id, newOwner, req.user!.id);
+    const updated = await db.select().from(clients).where(eq(clients.id, id)).limit(1);
+    res.json({ client: updated[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+clientsRouter.patch('/:id/assign', requirePermission('clients.assign'), async (req, res, next) => {
+  try {
+    const id = parseInt(String(req.params.id), 10);
+    if (isNaN(id) || !req.body?.assignedAgentId) { res.status(400).json({ error: 'Parametri non validi' }); return; }
+    const assignedAgentId = resolveAssignee(req.user!, req.body.assignedAgentId);
+    const existing = await assertClientAccess(id, req.user!);
+    if (!existing) { res.status(404).json({ error: 'Cliente non trovato' }); return; }
+    const r = reassignClient(id, assignedAgentId, req.user!.id);
+    res.json({ ok: true, ...r });
+  } catch (err) {
+    next(err);
+  }
+});
+
+clientsRouter.post('/:id/timeline', async (req, res, next) => {
+  try {
+    const id = parseInt(String(req.params.id), 10);
+    if (isNaN(id)) { res.status(400).json({ error: 'ID non valido' }); return; }
+    const existing = await assertClientAccess(id, req.user!);
+    if (!existing) { res.status(404).json({ error: 'Cliente non trovato o accesso negato' }); return; }
+
+    const b = req.body || {};
+    if (!b.title) { res.status(400).json({ error: 'Titolo evento obbligatorio' }); return; }
+    const now = new Date().toISOString();
+    const inserted = await db
+      .insert(timelineEvents)
+      .values({
+        clientId: id,
+        supplyPointId: assertSupplyPointOfClient(b.supplyPointId, id),
+        contractId: assertContractOfClient(b.contractId, id),
+        eventDate: b.eventDate || now.slice(0, 10),
+        eventType: b.eventType || 'NOTA',
+        supplierName: b.supplierName || null,
+        offerCte: b.offerCte || null,
+        title: String(b.title),
+        description: b.description || null,
+        documentRef: b.documentRef || null,
+        createdByUserId: req.user!.id,
+        createdAt: now
+      })
+      .returning();
+
+    res.status(201).json({ event: inserted[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+clientsRouter.delete('/:id', async (req, res, next) => {
+  try {
+    const id = parseInt(String(req.params.id), 10);
+    if (isNaN(id)) { res.status(400).json({ error: 'ID non valido' }); return; }
+    const existing = await assertClientAccess(id, req.user!);
+    if (!existing) { res.status(404).json({ error: 'Cliente non trovato o accesso negato' }); return; }
+
+    await db.delete(clients).where(eq(clients.id, id));
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});

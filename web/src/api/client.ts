@@ -1,0 +1,87 @@
+import { lang, tr } from '../i18n';
+export interface UserInfo {
+  id: number;
+  email: string | null;
+  username: string | null;
+  mustChangePassword: boolean;
+  fullName: string;
+  /** Profilo base allineato al ruolo: per decidere cosa mostrare usare `can(user, permesso)` */
+  role: 'admin' | 'backoffice' | 'agent';
+  roleId: number | null;
+  roleName: string | null;
+  permissions: Permission[];
+  vatNumber: string | null;
+  phone: string | null;
+}
+
+/** Permessi dei ruoli (stesso elenco del server, services/permissions.ts) */
+export type Permission =
+  | 'clients.all' | 'clients.assign' | 'mandates.manage' | 'modulistica.manage'
+  | 'suppliers.manage' | 'settings.manage' | 'users.manage' | 'backup.manage' | 'audit.view';
+
+/** Vero se il ruolo dell'utente concede il permesso. */
+export function can(user: Pick<UserInfo, 'permissions'> | null | undefined, permission: Permission): boolean {
+  return Boolean(user?.permissions?.includes(permission));
+}
+
+export class ApiError extends Error {
+  status: number;
+  /** Altri campi della risposta d'errore (es. duplicateClientId, code) */
+  data: Record<string, unknown>;
+  constructor(status: number, message: string, data: Record<string, unknown> = {}) {
+    super(message);
+    this.status = status;
+    this.data = data;
+  }
+}
+
+export async function api<T = unknown>(url: string, options: RequestInit = {}): Promise<T> {
+  const isFormData = options.body instanceof FormData;
+  const headers: Record<string, string> = { 'X-Wattly-Lang': lang, ...(isFormData ? {} : { 'Content-Type': 'application/json' }) };
+  const res = await fetch(url, {
+    credentials: 'include',
+    ...options,
+    headers: {
+      ...headers,
+      ...(options.headers as Record<string, string> | undefined)
+    }
+  });
+  if (!res.ok) {
+    let msg = tr('Errore {{status}}', { status: res.status });
+    let data: Record<string, unknown> = {};
+    try {
+      data = (await res.json()) || {};
+      if (data?.error) msg = String(data.error);
+    } catch { /* ignore */ }
+    throw new ApiError(res.status, msg, data);
+  }
+  const ct = res.headers.get('content-type') || '';
+  if (ct.includes('application/json')) return res.json() as Promise<T>;
+  return res as unknown as T;
+}
+
+export async function apiDownloadBlob(url: string, options: RequestInit = {}, defaultFilename = 'download.bin'): Promise<void> {
+  const isFormData = options.body instanceof FormData;
+  const headers: Record<string, string> = { 'X-Wattly-Lang': lang, ...(isFormData ? {} : { 'Content-Type': 'application/json' }) };
+  const res = await fetch(url, {
+    credentials: 'include',
+    ...options,
+    headers: { ...headers, ...(options.headers as Record<string, string> | undefined) }
+  });
+  if (!res.ok) {
+    let msg = tr('Errore download ({{status}})', { status: res.status });
+    let data: Record<string, unknown> = {};
+    try { data = (await res.json()) || {}; if (data?.error) msg = String(data.error); } catch { /* ignore */ }
+    throw new ApiError(res.status, msg, data);
+  }
+  const blob = await res.blob();
+  const disp = res.headers.get('content-disposition') || '';
+  const m = disp.match(/filename="?([^";]+)"?/i);
+  const filename = m ? decodeURIComponent(m[1]) : defaultFilename;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}

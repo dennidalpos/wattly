@@ -1,0 +1,220 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import ExcelJS from 'exceljs';
+import { plugin } from '../plugins/index.js';
+import { Router } from 'express';
+import multer from 'multer';
+import { DATA_DIR, sqlite } from '../db/connection.js';
+import { canAccessAll, requireAuth, requirePermission, resolveAssignee } from '../middleware/auth.js';
+import { IMPORT_FIELDS, importTable, parseTable, suggestMapping } from '../services/table-import.js';
+import { backupDir, lastBackup, listSnapshots, runBackup, snapshotDatabase } from '../services/backup.js';
+
+export const ioRouter = Router();
+ioRouter.use(requireAuth);
+
+const memUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
+
+ioRouter.get('/export/xlsx', async (req, res, next) => {
+  try {
+    const user = req.user!;
+    const all = canAccessAll(user);
+    const agentClause = all ? '' : ' WHERE c.assigned_agent_id = ?';
+    const agentParams = all ? [] : [user.id];
+
+    const contractRows = sqlite
+      .prepare(
+        `SELECT c.id, c.expiry_date, cl.display_name, cl.client_type, c.commodity, c.price_type,
+                c.supplier_name, c.offer_name, c.operation_type, c.status, c.sign_date, c.activation_date,
+                c.duration_months, c.crm_contract_code, c.commission_expected, c.commission_paid, c.payment_date,
+                sp.code as pod_pdr, u.full_name as agent_name, c.notes
+         FROM contracts c
+         INNER JOIN clients cl ON c.client_id = cl.id
+         LEFT JOIN supply_points sp ON c.supply_point_id = sp.id
+         LEFT JOIN users u ON c.assigned_agent_id = u.id
+         ${agentClause}
+         ORDER BY CASE WHEN c.expiry_date IS NULL THEN 1 ELSE 0 END, c.expiry_date ASC, c.id DESC`
+      )
+      .all(...agentParams) as Array<Record<string, unknown>>;
+
+    const clientRows = sqlite
+      .prepare(
+        `SELECT cl.id, cl.display_name, cl.client_type, cl.codice_fiscale, cl.partita_iva,
+                cl.cellulare, cl.email, cl.pec, cl.iban, cl.doc_scadenza, cl.rapp_doc_scadenza,
+                cl.residenza_comune, cl.residenza_prov, u.full_name as agent_name
+         FROM clients cl
+         LEFT JOIN users u ON cl.assigned_agent_id = u.id
+         ${all ? '' : 'WHERE cl.assigned_agent_id = ?'}
+         ORDER BY cl.display_name ASC`
+      )
+      .all(...agentParams) as Array<Record<string, unknown>>;
+
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'Wattly';
+
+    const ws1 = wb.addWorksheet('Scadenze Datate');
+    ws1.columns = [
+      { header: 'Scadenza CE', key: 'expiry_date', width: 14 },
+      { header: 'Cliente', key: 'display_name', width: 32 },
+      { header: 'Profilo', key: 'client_type', width: 13 },
+      { header: 'Utenza', key: 'commodity', width: 10 },
+      { header: 'POD / PDR', key: 'pod_pdr', width: 20 },
+      { header: 'Tipo', key: 'price_type', width: 10 },
+      { header: 'Fornitore', key: 'supplier_name', width: 20 },
+      { header: 'Offerta / CTE', key: 'offer_name', width: 26 },
+      { header: 'Stato', key: 'status', width: 16 },
+      { header: 'Agente', key: 'agent_name', width: 22 },
+      { header: 'Note', key: 'notes', width: 45 }
+    ];
+    ws1.addRows(contractRows.filter((r) => r.expiry_date));
+    ws1.getRow(1).font = { bold: true };
+    ws1.views = [{ state: 'frozen', ySplit: 1 }];
+
+    const ws2 = wb.addWorksheet('Da Attivazione & Lavorazione');
+    ws2.columns = [
+      { header: 'Stipula', key: 'sign_date', width: 14 },
+      { header: 'Cliente', key: 'display_name', width: 32 },
+      { header: 'Utenza', key: 'commodity', width: 10 },
+      { header: 'POD / PDR', key: 'pod_pdr', width: 20 },
+      { header: 'Fornitore', key: 'supplier_name', width: 20 },
+      { header: 'Offerta', key: 'offer_name', width: 26 },
+      { header: 'Durata (m)', key: 'duration_months', width: 12 },
+      { header: 'Stato', key: 'status', width: 16 },
+      { header: 'Cod. CRM', key: 'crm_contract_code', width: 18 },
+      { header: 'Provv. Attesa €', key: 'commission_expected', width: 15 },
+      { header: 'Provv. Pagata €', key: 'commission_paid', width: 15 },
+      { header: 'Data Pagamento', key: 'payment_date', width: 15 }
+    ];
+    ws2.addRows(contractRows.filter((r) => !r.expiry_date));
+    ws2.getRow(1).font = { bold: true };
+    ws2.views = [{ state: 'frozen', ySplit: 1 }];
+
+    const ws3 = wb.addWorksheet('Anagrafica Clienti');
+    ws3.columns = [
+      { header: 'ID', key: 'id', width: 8 },
+      { header: 'Cliente / Ragione Sociale', key: 'display_name', width: 34 },
+      { header: 'Profilo', key: 'client_type', width: 14 },
+      { header: 'Codice Fiscale', key: 'codice_fiscale', width: 20 },
+      { header: 'Partita IVA', key: 'partita_iva', width: 16 },
+      { header: 'Cellulare', key: 'cellulare', width: 16 },
+      { header: 'Email', key: 'email', width: 26 },
+      { header: 'PEC', key: 'pec', width: 26 },
+      { header: 'IBAN', key: 'iban', width: 30 },
+      { header: 'Comune', key: 'residenza_comune', width: 20 },
+      { header: 'Prov', key: 'residenza_prov', width: 8 },
+      { header: 'Agente', key: 'agent_name', width: 22 }
+    ];
+    ws3.addRows(clientRows);
+    ws3.getRow(1).font = { bold: true };
+    ws3.views = [{ state: 'frozen', ySplit: 1 }];
+
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="wattly_export_${new Date().toISOString().slice(0, 10)}.xlsx"`);
+    await wb.xlsx.write(res);
+    res.end();
+  } catch (err) {
+    next(err);
+  }
+});
+
+ioRouter.get('/export/csv', (req, res) => {
+  const user = req.user!;
+  const all = canAccessAll(user);
+  const rows = sqlite
+    .prepare(
+      `SELECT c.expiry_date, c.sign_date, cl.display_name, cl.client_type, c.commodity, sp.code as pod_pdr,
+              c.supplier_name, c.offer_name, c.price_type, c.status, c.crm_contract_code, c.commission_paid, c.notes
+       FROM contracts c
+       INNER JOIN clients cl ON c.client_id = cl.id
+       LEFT JOIN supply_points sp ON c.supply_point_id = sp.id
+       ${all ? '' : 'WHERE c.assigned_agent_id = ?'}
+       ORDER BY CASE WHEN c.expiry_date IS NULL THEN 1 ELSE 0 END, c.expiry_date ASC`
+    )
+    .all(...(all ? [] : [user.id])) as Array<Record<string, unknown>>;
+
+  const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const headers = ['Scadenza', 'Stipula', 'Cliente', 'Profilo', 'Utenza', 'POD_PDR', 'Fornitore', 'Offerta', 'Tipo', 'Stato', 'Cod_CRM', 'Provvigione_Pagata', 'Note'];
+  const lines = [headers.map(esc).join(';')];
+  for (const r of rows) {
+    lines.push([
+      r.expiry_date, r.sign_date, r.display_name, r.client_type, r.commodity, r.pod_pdr,
+      r.supplier_name, r.offer_name, r.price_type, r.status, r.crm_contract_code, r.commission_paid, r.notes
+    ].map(esc).join(';'));
+  }
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="wattly_scadenze_${new Date().toISOString().slice(0, 10)}.csv"`);
+  res.send('\uFEFF' + lines.join('\r\n'));
+});
+
+// Import manuale dell'export Excel "pratiche" scaricato dal portale (alternativa alla sincronizzazione automatica)
+ioRouter.post('/import/portal-export', memUpload.single('file'), async (req, res, next) => {
+  try {
+    if (!req.file) { res.status(400).json({ error: 'Carica il file Excel esportato dal portale' }); return; }
+    const portalId = Number(req.body?.portalId) || (sqlite.prepare('SELECT id FROM portals WHERE active = 1 ORDER BY id LIMIT 1').get() as { id: number } | undefined)?.id;
+    if (!portalId) { res.status(400).json({ error: 'Nessun portale configurato' }); return; }
+    if (!plugin.portal?.importContractsFile) { res.status(501).json({ error: 'Nessun connettore del portale installato' }); return; }
+    const summary = (await plugin.portal.importContractsFile(portalId, req.user!.id, req.file.buffer, `upload:${req.file.originalname}`)) as { changes?: unknown[] };
+    res.json({ ok: true, ...summary, changes: (summary.changes || []).slice(0, 100) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Import universale da Excel / CSV con colonne abbinabili (qualsiasi elenco clienti, di qualsiasi portale o gestionale).
+// Passo 1: colonne e abbinamento proposto. Passo 2: simulazione (dryRun) e poi importazione.
+ioRouter.post('/import/table/columns', memUpload.single('file'), async (req, res, next) => {
+  try {
+    if (!req.file) { res.status(400).json({ error: 'Carica un file .xlsx o .csv' }); return; }
+    const t = await parseTable(req.file.buffer, req.file.originalname);
+    res.json({ sheet: t.sheet, headers: t.headers, sample: t.rows.slice(0, 5), rows: t.rows.length, fields: IMPORT_FIELDS, mapping: suggestMapping(t.headers) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+ioRouter.post('/import/table', memUpload.single('file'), async (req, res, next) => {
+  try {
+    if (!req.file) { res.status(400).json({ error: 'Carica un file .xlsx o .csv' }); return; }
+    let mapping: Record<string, number>;
+    try { mapping = JSON.parse(String(req.body?.mapping || '{}')); } catch { res.status(400).json({ error: 'Abbinamento colonne non valido' }); return; }
+    const user = req.user!;
+    const agentId = resolveAssignee(user, req.body?.agentId);
+    const t = await parseTable(req.file.buffer, req.file.originalname);
+    const summary = importTable(t, {
+      mapping,
+      agentId,
+      mandateId: req.body?.mandateId ? Number(req.body.mandateId) : null,
+      mergeExisting: req.body?.mergeExisting !== 'false',
+      dryRun: req.body?.dryRun === 'true',
+      userId: user.id,
+      userName: user.fullName,
+      fileName: req.file.originalname.slice(0, 120)
+    });
+    res.json({ ...summary, outcomes: summary.outcomes.slice(0, 300) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+ioRouter.get('/backup/db', requirePermission('backup.manage'), (_req, res, next) => {
+  try {
+    // Copia coerente anche con scritture in corso (VACUUM INTO), poi rimossa dopo lo scaricamento
+    const backupName = `wattly_backup_${new Date().toISOString().replace(/[:.]/g, '-')}.db`;
+    const tmpBackup = path.join(DATA_DIR, backupName);
+    snapshotDatabase(tmpBackup);
+    res.download(tmpBackup, backupName, () => {
+      if (fs.existsSync(tmpBackup)) fs.unlinkSync(tmpBackup);
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Backup completo automatico: stato, esecuzione immediata
+ioRouter.get('/backup/status', requirePermission('backup.manage'), (_req, res) => {
+  res.json({ dir: backupDir(), last: lastBackup(), snapshots: listSnapshots() });
+});
+
+ioRouter.post('/backup/run', requirePermission('backup.manage'), (_req, res) => {
+  const r = runBackup('manuale');
+  res.status(r.ok ? 200 : 500).json(r);
+});

@@ -1,0 +1,195 @@
+# Wattly
+
+[English](README.md) · **Italiano**
+
+Wattly è un gestionale per team di **agenti plurimandatari** luce e gas, pensato per girare su un PC dell'ufficio e
+essere usato in rete locale (LAN). Ogni agente accede con il proprio utente, vede solo il proprio portafoglio
+e, se l'installazione ha un connettore per il portale del mandante, vi collega il proprio account per ricevere in
+automatico stato delle pratiche, provvigioni, piani provvigionali e modulistica/CTE aggiornata.
+
+L'interfaccia e i messaggi sono in **italiano e inglese**: la lingua segue il browser e si cambia dal menu laterale o
+dalla pagina di accesso; la scelta resta salvata per ogni utente. Export Excel/CSV e moduli PDF restano in italiano,
+perché riguardano il mercato italiano.
+
+Nome dell'agenzia, portali dei mandanti, orari di aggiornamento e soglie di avviso si configurano da
+**Impostazioni → Organizzazione e portali**: l'app non contiene riferimenti a percorsi del PC.
+
+## Avvio (PC server d'ufficio)
+
+1. Requisito: Node.js 22 o successivo.
+2. Doppio clic su **`avvia_app.bat`**. Al primo avvio (e dopo ogni aggiornamento dei file) installa ciò che serve
+   e prepara la versione compilata da solo: non servono altri comandi.
+3. Sul PC server: `http://localhost:3000`. Dai PC dei colleghi: `http://<IP-DEL-SERVER>:3000` (l'indirizzo è stampato all'avvio).
+   Alla prima esecuzione Windows chiede di consentire Node.js sulla rete privata: confermare.
+4. Facoltativo: `scripts/windows/avvio_automatico.ps1` registra l'avvio del gestionale all'accensione del PC (operazione pianificata di Windows).
+
+Primo accesso su un'installazione nuova: utente `admin`, password `admin` (il cambio password è obbligatorio).
+
+### Connessione cifrata (HTTPS) in rete locale
+
+Senza certificato il gestionale usa `http://`: in rete locale le password viaggiano in chiaro.
+Per cifrare: eseguire una volta `scripts/windows/crea_certificato_https.ps1` (crea `data/https/certificato.pfx`), poi riavviare.
+Da quel momento l'indirizzo è `https://<IP-DEL-SERVER>:3000`; il browser avvisa che il certificato non è
+riconosciuto: si può installare `data/https/certificato.cer` sui PC dei colleghi
+(«Autorità di certificazione radice attendibili») per togliere l'avviso. In alternativa si può indicare
+un certificato proprio con le variabili `HTTPS_PFX` e `HTTPS_PASSPHRASE`.
+
+### Copie di sicurezza e ripristino
+
+- **Automatiche**: ogni giorno dall'ora scelta (predefinita 13:00) in **Impostazioni → Copie di sicurezza**:
+  copia coerente del database, chiave di cifratura e tutti i file (documenti, modulistica, modelli).
+  Si tengono le ultime 14 copie del database; i file sono copiati solo se nuovi o modificati.
+  Cartella predefinita `backup/` accanto all'app: **conviene indicarne una su un altro disco o sincronizzata**
+  (OneDrive, Google Drive), altrimenti un guasto del PC fa perdere anche le copie.
+- **Ripristino**: a gestionale spento, `scripts/windows/ripristina_backup.ps1` (elenca le copie con `-Elenco`, sceglie l'ultima
+  se non indicata). La cartella `data` attuale non viene cancellata: è rinominata `data_prima_del_ripristino_<data>`.
+
+### Diagnostica
+
+- Registro del server: `data/logs/server_AAAA-MM-GG.log` (conservati 30 giorni).
+- Registro attività (chi ha salvato, eliminato, importato, con esito): **Impostazioni → Registro attività** (solo amministratore).
+- Al riavvio il server controlla che la struttura del database corrisponda a quella attesa e lo scrive nel registro.
+
+## Flusso di lavoro dell'agente
+
+| Voce di menu | A cosa serve |
+|---|---|
+| **Oggi** | Solo ciò che richiede un'azione: pratiche KO, cambi di stato dal portale, clienti con fornitura in scadenza, documenti d'identità in scadenza. Su un gestionale nuovo mostra i **Primi passi** (organizzazione, mandati, portale se presente, primi clienti). |
+| **Clienti** | Consultare, aggiornare e inserire clienti. Nella scheda: Anagrafica, Utenze, Pratiche, Note e cronologia, Tutti gli allegati. Nuovo cliente anche partendo da una bolletta. |
+| **Pratiche** | *Stato sul portale* (come risulta al mandante), *Scadenzario e contratti*, *Riepilogo*. |
+| **Provvigioni** | Pagate, da fatturare, in lavorazione, perse per KO; piani provvigionali per mandante con PDF. Per i mandati senza portale i piani si inseriscono a mano. |
+| **Offerte e moduli** | CTE e modulistica dei mandanti, PDA precompilate, scheda raccolta dati, regole anti-KO. |
+| **Strumenti** | Export Excel/CSV, import da qualsiasi Excel/CSV con colonne abbinabili, stati delle pratiche da un file del portale, copia del database. |
+| **Impostazioni** | Mandati e agenzie (con i codici agente: nessuno, uno o più per mandato), collegamento al portale, password personale; secondo i permessi del ruolo: utenti, ruoli e permessi, organizzazione, copie di sicurezza e registro attività. |
+
+I dati inseriti a mano sono controllati al salvataggio (codice fiscale, P.IVA, IBAN, email, POD/PDR, doppioni anche tra
+agenti): l'errore compare sotto il campo. Un POD/PDR già in un'altra scheda si aggiunge solo confermando voltura o
+subentro, e resta annotato in cronologia. Chi lascia una pagina con modifiche non salvate (menu, link o tasto
+Indietro del browser) riceve una domanda di conferma: vale per tutti i moduli (schede, nuovi clienti, Scheda
+raccolta dati, impostazioni, mandati).
+
+**Utenti, ruoli e permessi**: in *Impostazioni → Utenti* ogni utente ha una scheda con i dati anagrafici in campi
+separati (nome, cognome, C.F., P.IVA, contatti, indirizzo, IBAN…) e un ruolo. Nella linguetta *Ruoli e permessi* si
+scelgono i permessi di ogni ruolo e se ne creano di nuovi; l'Amministratore ha sempre tutti i permessi, un ruolo senza
+permessi vede solo i propri clienti. I codici agente non stanno sulla scheda utente ma nei mandati.
+
+**Scheda cliente semplice, allegati accanto ai dati**: l'Anagrafica mostra solo i dati essenziali (cliente,
+contatti e indirizzo, documento d'identità, pagamento); i dati chiesti solo da alcune PDA sono in *Altri dati*, chiusi
+finché non servono. Il file originale sta accanto ai dati a cui si riferisce: documento d'identità (o visura) accanto ai
+suoi campi, bollette accanto a ogni utenza, contratto firmato accanto a ogni pratica. *Tutti gli allegati* elenca ogni
+file e permette di collegarlo a un'utenza o a una pratica.
+
+**Provvigioni senza portale**: per i mandati diretti e le agenzie senza portale gli importi concordati si scrivono in
+*Provvigioni → Piani dei mandati senza portale* (per fornitore e, se serve, offerta, tipo cliente, fornitura e periodo).
+Nelle nuove pratiche la provvigione attesa lasciata vuota si riempie da lì, con l'importo più preciso valido alla data di
+stipula; *Applica alle pratiche senza importo* completa quelle già inserite, senza toccare importi già scritti.
+
+Le tabelle si ordinano cliccando le intestazioni; nelle principali il pulsante **Colonne** sceglie cosa mostrare e
+la scelta viene ricordata per ogni utente. Su telefono le righe diventano schede, con il menu **Ordina per** al posto delle intestazioni. In *Scadenzario e contratti*
+**Modifica** apre un pannello laterale per le modifiche rapide, senza perdere l'elenco.
+
+Il pulsante **Aggiorna dal portale** (in alto a destra) scarica subito i dati aggiornati. Se l'agente
+salva la password del portale, l'aggiornamento avviene anche in automatico ogni mattina (ora configurabile).
+
+## Sincronizzazione con il portale del mandante
+
+Richiede un **connettore** installato come modulo privato (vedi *Moduli privati*): il progetto pubblico non ne contiene.
+Senza connettore l'app funziona con i dati inseriti a mano o importati da Excel/CSV.
+
+L'accesso al gestionale e l'accesso al portale sono separati:
+
+1. l'agente entra nel gestionale con il proprio utente locale;
+2. in **Impostazioni → Portale agenzia** inserisce le proprie credenziali del portale: vengono verificate
+   subito e, se l'agente lo sceglie, salvate **cifrate** (AES-256-GCM, chiave in `data/.secret.key`
+   oppure nella variabile d'ambiente `APP_SECRET`);
+3. ogni sincronizzazione accede al portale con una sessione isolata e scarica:
+   - **pratiche**: export Excel dei report contratti (stato, esito partner, KO, provvigione, data pagamento).
+     Ogni riga è conservata con lo storico degli stati; le pratiche interne collegate (per codice contratto,
+     POD/PDR, codice fiscale) ricevono solo i campi di competenza del portale, l'anagrafica e lo storico
+     importato non vengono modificati; le pratiche presenti solo sul portale creano cliente e pratica;
+   - **piani provvigionali**: tabella importi per mandante e PDF;
+   - **modulistica e CTE**: le cartelle condivise dei mandanti pubblicate sul portale; vengono scaricati
+     solo i file nuovi o modificati nell'archivio interno (`data/modulistica`), quelli non più pubblicati
+     vengono segnati come rimossi. Le tabelle di vendibilità territoriale e REMI dei mandanti che le
+     pubblicano si aggiornano di conseguenza. I documenti si possono anche caricare a mano: il fornitore si
+     sceglie dal catalogo fornitori (*Impostazioni → Mandati e agenzie*).
+
+Percorsi delle pagine e sezioni della modulistica sono modificabili per ciascun portale.
+
+## Moduli privati
+
+Tutto ciò che riguarda un fornitore o un portale specifico sta fuori dal progetto pubblico, in cartelle escluse da Git:
+`server/src/private/` (codice), `tests/private/` (verifiche), `docs/private/` (note). Se `server/src/private/index.ts`
+esiste, viene caricato all'avvio ed esporta un oggetto `WattlyPlugin` (`server/src/plugins/types.ts`) con ciò che serve:
+fornitori iniziali, modelli PDA, indizi per leggere le bollette, connettore del portale, regole territoriali.
+Senza moduli privati il catalogo fornitori parte vuoto. `WATTLY_NO_PRIVATE=1` li disattiva.
+
+## Dati
+
+Tutto ciò che l'app usa è in `data/`:
+
+- `wattly.db` — database SQLite (clienti, forniture, pratiche, storico, utenti, impostazioni);
+- `uploads/` — documenti dei clienti;
+- `modulistica/` — archivio CTE e modulistica dei mandanti;
+- `portale/` — export pratiche e PDF provvigioni scaricati dai portali;
+- `templates/` — modelli PDF;
+- `.secret.key` — chiave di cifratura delle password dei portali (**includerla nei backup**: senza di essa
+  gli agenti devono reinserire la password del portale).
+
+Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). In data/ ci sono anche logs/ (registro del server) e https/ (certificato, se attivato).
+
+## Comandi (da questa cartella)
+
+- `npm run prepara` — installa le dipendenze e ricompila solo se qualcosa è cambiato (lo fa già `avvia_app.bat`).
+- `npm run aggiorna` — ricompila tutto in ogni caso.
+- `npm run start` — avvia il server compilato su `0.0.0.0:3000` (porta e indirizzo modificabili con `PORT` e `HOST`).
+- `npm run verifica` — **tutte le verifiche**: controllo dei tipi, test di regole e traduzioni, login e isolamento,
+  Scheda raccolta dati (PDF andata e ritorno), nuovo cliente da bolletta, sicurezza e copie, import, controlli in inserimento, piani provvigionali. Usano solo cartelle temporanee con dati inventati: il database reale
+  non viene toccato. Da eseguire dopo ogni modifica al codice. Le prove girano insieme (circa 1 minuto); con `VERIFICA_PARALLELE=1` una alla volta.
+- `npm run test:sicurezza`, `npm run test:import` — le singole verifiche.
+- `npm run build-pdf` — rigenera i modelli PDF della scheda raccolta dati.
+
+### Per chi modifica il codice
+
+- Il codice è sotto Git; `data/`, `backup/` e `documentazione/` sono esclusi (`.gitignore`): le copie di sicurezza
+  riguardano i dati, Git il codice. Struttura: `server/` (API e database), `web/` (interfaccia), `shared/` (codice comune),
+  `tests/` (verifiche), `scripts/` (preparazione e script Windows in `scripts/windows/`), `docs/`. Guida per i contributi:
+  [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Accesso ai dati**: le schermate CRUD usano Drizzle (`server/src/db/schema.ts`); SQL diretto (`sqlite.prepare`)
+  per report, aggregazioni, import di massa e operazioni in transazione. Ogni query su clienti, pratiche e allegati
+  deve passare dai controlli di `middleware/auth.ts` (`assertClientAccess`, `canAccessAll`, `assert…OfClient`).
+- **Database**: lo schema iniziale è in `db/schema-sql.ts`; ogni nuova modifica
+  di struttura va aggiunta come versione numerata in `db/versions.ts` e descritta in `schema.ts`
+  (il test «schema descritto = schema reale» lo controlla).
+- Il browser parla solo con lo stesso server (nessun CORS); le intestazioni di sicurezza e la gestione degli errori
+  sono in `middleware/security.ts`.
+- **Il server gira compilato** (`server/dist`): dopo ogni modifica al codice eseguire `npm run prepara`
+  e riavviare il gestionale; `npm run verifica` prova il codice ma non lo compila.
+- **Controlli d'identità**: tutti i salvataggi di clienti e utenze passano da `server/src/services/client-identity.ts`;
+  gli errori portano `field` (nome del campo del modulo) per mostrare il messaggio sotto il campo.
+- **Interfaccia**: componenti di base in `web/src/components/ui`. Le pagine con un modulo dichiarano
+  `useUnsavedChanges(chiave, modificato, ambito?)` oppure `useFormSnapshot(chiave, valore, { scope, enabled })`
+  (confronto con l'ultima versione caricata/salvata, `markSaved()` dopo il salvataggio); con più moduli nella stessa
+  pagina si passa anche `label`, il nome mostrato nella domanda di uscita. Gli esiti delle azioni sono notifiche (`useToast`); prima di cambiare pagina
+  dopo un salvataggio riuscito chiamare la funzione di `useAllowLeave()`. Il router è `createBrowserRouter` (serve a
+  bloccare il tasto Indietro), non tornare a `BrowserRouter`.
+- **Tabelle**: usare `useDataTable` + `DataTable` (ordinamento, colonne, selezione, caricamento, schede su telefono);
+  `persistKey` ricorda le scelte dell'utente e non va cambiata. Modifiche rapide in `SidePanel`. Testo minimo 12 px (`text-xs`).
+- **Scheda cliente**: dati comuni in `pages/ClientDetailPage.tsx`, una linguetta per file in `pages/client/`; quelle con un modulo
+  restano montate (nascoste con `hidden`), così ciò che si è scritto non si perde cambiando linguetta.
+- **PDF**: Scheda raccolta dati in `server/src/pdf/` (`scheda-to-client.ts` dal modulo alla scheda, `scheda-prefill.ts` il contrario:
+  un campo nuovo va in entrambi); i modelli PDA dei fornitori sono moduli privati (parti comuni in `server/src/pda/templates/`).
+- **Provvigioni**: `commission_plans` contiene i piani del portale, `mandate_plans` quelli inseriti a mano
+  (`server/src/services/mandate-plans.ts`, solo mandati senza portale).
+- **Lingue**: i testi dell'interfaccia si scrivono in italiano con `tr('…', { nome })` (`web/src/i18n`) e l'inglese va in
+  `web/src/i18n/en.json`; i messaggi del server restano in italiano nel codice e si traducono in `shared/src/messages-en.ts`.
+  Il test `server/test/i18n.test.ts` segnala i testi dell'interfaccia senza traduzione.
+- **Testi generici**: nessun nome di agenzia o fornitore scritto nei testi e negli elenchi dell'interfaccia
+  (vengono da impostazioni e catalogo fornitori); i mandati sono moduli configurabili. Ogni schermata va pensata
+  anche per un gestionale vuoto: per provarla avviare il server con `APP_DATA_DIR` su una cartella temporanea
+  e `PORT` diversa da 3000. La prima volta il server risponde dopo circa 20 secondi, perché prepara i modelli PDF con Edge
+  (attendere la riga "In ascolto su…"; le righe d'errore di Edge sul "pipe name" sono innocue).
+
+## Licenza
+
+[MIT](LICENSE).

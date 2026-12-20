@@ -1,0 +1,256 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { Router } from 'express';
+import multer from 'multer';
+import { MODULISTICA_DIR, sqlite } from '../db/connection.js';
+import { requireAuth, requirePermission } from '../middleware/auth.js';
+import { computeOfferStatus } from '../services/offer-status.js';
+
+export const modulisticaRouter = Router();
+modulisticaRouter.use(requireAuth);
+
+const ALLOWED_MOD_EXTS = new Set(['.pdf', '.xlsx', '.xls', '.docx', '.doc', '.csv', '.txt', '.zip']);
+
+const modStorage = multer.diskStorage({
+  destination: (req, _file, cb) => {
+    const slug = String(req.body?.supplierSlug || 'generale').replace(/[^a-zA-Z0-9._-]/g, '_');
+    const dir = path.join(MODULISTICA_DIR, slug);
+    fs.mkdirSync(dir, { recursive: true });
+    cb(null, dir);
+  },
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    const safeBase = path.basename(file.originalname, ext).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 70);
+    cb(null, `${Date.now()}_${crypto.randomBytes(3).toString('hex')}_${safeBase}${ext}`);
+  }
+});
+
+const modUpload = multer({
+  storage: modStorage,
+  limits: { fileSize: 25 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (!ALLOWED_MOD_EXTS.has(ext)) {
+      cb(new Error(`Formato documento non supportato: ${ext}`));
+      return;
+    }
+    cb(null, true);
+  }
+});
+
+interface ModulisticaDbRow {
+  id: number;
+  supplier_label: string;
+  supplier_slug: string | null;
+  folder_path: string;
+  file_name: string;
+  category: string;
+  file_type: string | null;
+  size_kb: number;
+  updated_date: string | null;
+  created_date: string | null;
+  expiry_date: string | null;
+  offer_status: string;
+  is_local: number;
+  local_path: string | null;
+  box_url: string | null;
+  synced_at: string;
+}
+
+function resolveModulisticaPath(localPath: string | null): string | null {
+  if (!localPath) return null;
+  const baseResolved = path.resolve(MODULISTICA_DIR);
+  const targetResolved = path.isAbsolute(localPath) ? path.resolve(localPath) : path.resolve(baseResolved, localPath);
+  const baseWithSep = baseResolved.endsWith(path.sep) ? baseResolved : baseResolved + path.sep;
+  if (!targetResolved.toLowerCase().startsWith(baseWithSep.toLowerCase())) return null;
+  if (!fs.existsSync(targetResolved)) return null;
+  return targetResolved;
+}
+
+modulisticaRouter.get('/', (req, res) => {
+  const supplierSlug = String(req.query.supplierSlug || '').trim().toLowerCase();
+  const category = String(req.query.category || '').trim().toUpperCase();
+  const statusFilter = String(req.query.status || '').trim().toUpperCase();
+  const fileTypeFilter = String(req.query.fileType || '').trim().toUpperCase();
+  const q = String(req.query.q || '').trim().toLowerCase();
+
+  const where: string[] = [req.query.showRemoved === '1' ? '1=1' : 'removed_at IS NULL'];
+  const params: Array<string | number> = [];
+
+  if (supplierSlug) {
+    where.push("LOWER(COALESCE(supplier_slug, '')) = ?");
+    params.push(supplierSlug);
+  }
+  if (category) {
+    where.push('category = ?');
+    params.push(category);
+  }
+  if (fileTypeFilter) {
+    where.push("UPPER(COALESCE(file_type, '')) = ?");
+    params.push(fileTypeFilter);
+  }
+  if (q) {
+    const like = `%${q}%`;
+    where.push('(LOWER(file_name) LIKE ? OR LOWER(folder_path) LIKE ? OR LOWER(supplier_label) LIKE ?)');
+    params.push(like, like, like);
+  }
+
+  const allRows = sqlite
+    .prepare(
+      `SELECT * FROM modulistica_items
+       WHERE ${where.join(' AND ')}
+       ORDER BY supplier_label ASC, category ASC, file_name ASC`
+    )
+    .all(...params) as unknown as ModulisticaDbRow[];
+
+  const mappedAll = allRows.map((r) => {
+    const dynamicStatus = computeOfferStatus(r.expiry_date, r.offer_status);
+    const hasFile = Boolean(r.local_path && !path.isAbsolute(r.local_path));
+    return {
+      id: r.id,
+      supplierLabel: r.supplier_label,
+      supplierSlug: r.supplier_slug,
+      folderPath: r.folder_path,
+      fileName: r.file_name,
+      category: r.category,
+      fileType: r.file_type,
+      sizeKb: r.size_kb,
+      updatedDate: r.updated_date,
+      createdDate: r.created_date,
+      expiryDate: r.expiry_date,
+      offerStatus: dynamicStatus,
+      isLocal: hasFile || Boolean(r.is_local),
+      boxUrl: r.box_url,
+      syncedAt: r.synced_at
+    };
+  });
+
+  const bySupplierMap = new Map<string, { supplierLabel: string; supplierSlug: string | null; total: number; expired: number; expiring30: number }>();
+  let valid = 0;
+  let expiring30 = 0;
+  let expired = 0;
+
+  for (const it of mappedAll) {
+    if (it.offerStatus === 'VALIDA') valid++;
+    else if (it.offerStatus === 'IN_SCADENZA') expiring30++;
+    else if (it.offerStatus === 'SCADUTA') expired++;
+
+    const key = it.supplierSlug || it.supplierLabel;
+    const cur = bySupplierMap.get(key) || {
+      supplierLabel: it.supplierLabel,
+      supplierSlug: it.supplierSlug,
+      total: 0,
+      expired: 0,
+      expiring30: 0
+    };
+    cur.total++;
+    if (it.offerStatus === 'SCADUTA') cur.expired++;
+    if (it.offerStatus === 'IN_SCADENZA') cur.expiring30++;
+    bySupplierMap.set(key, cur);
+  }
+
+  const items = statusFilter
+    ? mappedAll.filter((it) => it.offerStatus === statusFilter)
+    : mappedAll;
+
+  const lastLog = sqlite
+    .prepare('SELECT MAX(synced_at) as created_at FROM modulistica_items WHERE portal_id IS NOT NULL')
+    .get() as { created_at: string | null } | undefined;
+
+  // Fornitori presenti nell'archivio (senza filtri): servono al filtro dell'interfaccia insieme al catalogo
+  // fornitori, così non c'è un elenco fisso nel codice (D13, 20/12/2026).
+  const archiveSuppliers = sqlite
+    .prepare(
+      `SELECT LOWER(supplier_slug) as slug, MIN(supplier_label) as label FROM modulistica_items
+       WHERE removed_at IS NULL AND COALESCE(supplier_slug, '') <> '' GROUP BY LOWER(supplier_slug) ORDER BY 2`
+    )
+    .all() as Array<{ slug: string; label: string }>;
+
+  res.json({
+    items,
+    suppliers: archiveSuppliers,
+    summary: {
+      total: mappedAll.length,
+      valid,
+      expiring30,
+      expired,
+      bySupplier: Array.from(bySupplierMap.values())
+    },
+    lastUpdate: lastLog?.created_at || (mappedAll[0]?.syncedAt ?? null)
+  });
+});
+
+modulisticaRouter.post('/upload', requirePermission('modulistica.manage'), modUpload.single('file'), (req, res) => {
+  if (!req.file) {
+    res.status(400).json({ error: 'File obbligatorio' });
+    return;
+  }
+  const supplierSlug = String(req.body?.supplierSlug || '').trim().toLowerCase() || null;
+  // Nome dal catalogo fornitori quando il fornitore è censito (D13): niente nomi scritti nell'interfaccia
+  const catalogName = supplierSlug
+    ? (sqlite.prepare('SELECT name FROM suppliers WHERE LOWER(slug) = ?').get(supplierSlug) as { name: string } | undefined)?.name
+    : undefined;
+  const supplierLabel = catalogName || String(req.body?.supplierLabel || 'Generale').trim();
+  const category = String(req.body?.category || 'CTE').trim().toUpperCase();
+  const folderPath = String(req.body?.folderPath || category).trim();
+  const expiryDate = String(req.body?.expiryDate || '').trim() || null;
+  const offerStatus = computeOfferStatus(expiryDate);
+  const ext = path.extname(req.file.originalname).replace('.', '').toUpperCase() || 'FILE';
+  const sizeKb = Math.max(1, Math.round(req.file.size / 1024));
+  const relPath = path.relative(MODULISTICA_DIR, req.file.path);
+  const now = new Date().toISOString();
+
+  const info = sqlite
+    .prepare(
+      `INSERT INTO modulistica_items
+       (supplier_label, supplier_slug, folder_path, file_name, category, file_type, size_kb, updated_date, created_date, expiry_date, offer_status, is_local, local_path, box_url, synced_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, NULL, ?)`
+    )
+    .run(
+      supplierLabel,
+      supplierSlug,
+      folderPath,
+      req.file.originalname,
+      category,
+      ext,
+      sizeKb,
+      now.slice(0, 10),
+      now.slice(0, 10),
+      expiryDate,
+      offerStatus,
+      relPath,
+      now
+    );
+
+  res.status(201).json({ ok: true, id: Number(info.lastInsertRowid) });
+});
+
+modulisticaRouter.get('/:id/download', (req, res) => {
+  const id = parseInt(String(req.params.id), 10);
+  if (isNaN(id)) { res.status(400).json({ error: 'ID non valido' }); return; }
+
+  const row = sqlite.prepare('SELECT * FROM modulistica_items WHERE id = ? LIMIT 1').get(id) as ModulisticaDbRow | undefined;
+  if (!row) { res.status(404).json({ error: 'Documento modulistica non trovato' }); return; }
+
+  const targetResolved = resolveModulisticaPath(row.local_path);
+  if (!targetResolved) {
+    res.status(404).json({ error: 'File non presente nell\'archivio interno', boxUrl: row.box_url });
+    return;
+  }
+  res.download(targetResolved, row.file_name);
+});
+
+modulisticaRouter.delete('/:id', requirePermission('modulistica.manage'), (req, res) => {
+  const id = parseInt(String(req.params.id), 10);
+  if (isNaN(id)) { res.status(400).json({ error: 'ID non valido' }); return; }
+  const row = sqlite.prepare('SELECT * FROM modulistica_items WHERE id = ? LIMIT 1').get(id) as ModulisticaDbRow | undefined;
+  if (!row) { res.status(404).json({ error: 'Documento non trovato' }); return; }
+
+  const resolved = resolveModulisticaPath(row.local_path);
+  if (resolved && fs.existsSync(resolved)) {
+    fs.unlinkSync(resolved);
+  }
+  sqlite.prepare('DELETE FROM modulistica_items WHERE id = ?').run(id);
+  res.json({ ok: true });
+});

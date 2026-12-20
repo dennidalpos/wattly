@@ -1,0 +1,316 @@
+// Validatori condivisi (client + server) coerenti con backup-v2.0 e normative Italia ARERA/SII
+
+export interface CfResult {
+  empty: boolean;
+  ok: boolean;
+  cf?: string;
+  dd?: number;
+  mm?: number;
+  yyyy?: number;
+  sex?: 'M' | 'F';
+  belf?: string;
+}
+
+const CF_ODD: Record<string, number> = {
+  '0': 1, '1': 0, '2': 5, '3': 7, '4': 9, '5': 13, '6': 15, '7': 17, '8': 19, '9': 21,
+  'A': 1, 'B': 0, 'C': 5, 'D': 7, 'E': 9, 'F': 13, 'G': 15, 'H': 17, 'I': 19, 'J': 21,
+  'K': 2, 'L': 4, 'M': 18, 'N': 20, 'O': 11, 'P': 3, 'Q': 6, 'R': 8, 'S': 12, 'T': 14,
+  'U': 16, 'V': 10, 'W': 22, 'X': 25, 'Y': 24, 'Z': 23
+};
+
+const CF_EVEN: Record<string, number> = {
+  '0': 0, '1': 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9,
+  'A': 0, 'B': 1, 'C': 2, 'D': 3, 'E': 4, 'F': 5, 'G': 6, 'H': 7, 'I': 8, 'J': 9,
+  'K': 10, 'L': 11, 'M': 12, 'N': 13, 'O': 14, 'P': 15, 'Q': 16, 'R': 17, 'S': 18, 'T': 19,
+  'U': 20, 'V': 21, 'W': 22, 'X': 23, 'Y': 24, 'Z': 25
+};
+
+const CF_MONTHS_LIST = ['A', 'B', 'C', 'D', 'E', 'H', 'L', 'M', 'P', 'R', 'S', 'T'];
+const CF_MONTHS_MAP: Record<string, number> = { A: 1, B: 2, C: 3, D: 4, E: 5, H: 6, L: 7, M: 8, P: 9, R: 10, S: 11, T: 12 };
+const OMO_MAP: Record<string, string> = { L: '0', M: '1', N: '2', P: '3', Q: '4', R: 5 as unknown as string, S: '6', T: '7', U: '8', V: '9' };
+OMO_MAP['R'] = '5';
+
+export function normIt(s: string): string {
+  return String(s || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[ÀÁÂÃÄ]/g, 'A')
+    .replace(/[ÈÉÊË]/g, 'E')
+    .replace(/[ÌÍÎÏ]/g, 'I')
+    .replace(/[ÒÓÔÕÖ]/g, 'O')
+    .replace(/[ÙÚÛÜ]/g, 'U')
+    .replace(/['’]/g, '');
+}
+
+function cfLetters(str: string, isName: boolean): string {
+  const s = normIt(str).replace(/[^A-Z]/g, '');
+  const cons = s.replace(/[AEIOU]/g, '');
+  const vows = s.replace(/[^AEIOU]/g, '');
+  if (isName && cons.length >= 4) {
+    return cons[0] + cons[2] + cons[3];
+  }
+  return (cons + vows + 'XXX').slice(0, 3);
+}
+
+export function cfCheckDigit(cf15: string): string {
+  let sum = 0;
+  for (let i = 0; i < 15; i++) {
+    const ch = cf15[i];
+    sum += (i % 2 === 0) ? (CF_ODD[ch] ?? 0) : (CF_EVEN[ch] ?? 0);
+  }
+  return String.fromCharCode(65 + (sum % 26));
+}
+
+export function computeCF(
+  cognome: string,
+  nome: string,
+  sex: 'M' | 'F' | '',
+  birthDateIsoOrIt: string,
+  belfioreCode: string
+): string | null {
+  if (!cognome || !nome || !sex || !birthDateIsoOrIt || !belfioreCode || belfioreCode.length !== 4) {
+    return null;
+  }
+  const dt = parseDateFlexible(birthDateIsoOrIt);
+  if (!dt) return null;
+  const yy = String(dt.yyyy).slice(-2).padStart(2, '0');
+  const mmChar = CF_MONTHS_LIST[dt.mm - 1];
+  const ddNum = dt.dd + (sex === 'F' ? 40 : 0);
+  const ddStr = String(ddNum).padStart(2, '0');
+  const base = cfLetters(cognome, false) + cfLetters(nome, true) + yy + mmChar + ddStr + belfioreCode.toUpperCase();
+  if (base.length !== 15) return null;
+  return base + cfCheckDigit(base);
+}
+
+export function validateCF(v?: string | null): CfResult {
+  const cf = String(v || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!cf) return { empty: true, ok: true };
+  if (!/^[A-Z]{6}[0-9LMNPQRSTUV]{2}[ABCDEHLMPRST][0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{3}[A-Z]$/.test(cf)) {
+    return { empty: false, ok: false };
+  }
+  if (cf[15] !== cfCheckDigit(cf.slice(0, 15))) {
+    return { empty: false, ok: false };
+  }
+  const dec = (c: string) => OMO_MAP[c] || c;
+  const yy = parseInt(dec(cf[6]) + dec(cf[7]), 10);
+  const mm = CF_MONTHS_MAP[cf[8]];
+  let dd = parseInt(dec(cf[9]) + dec(cf[10]), 10);
+  const sex: 'M' | 'F' = dd > 40 ? 'F' : 'M';
+  if (dd > 40) dd -= 40;
+  if (dd < 1 || dd > 31) return { empty: false, ok: false };
+  const curY = new Date().getFullYear() % 100;
+  const yyyy = yy <= curY ? 2000 + yy : 1900 + yy;
+  return { empty: false, ok: true, cf, dd, mm, yyyy, sex, belf: cf.slice(11, 15) };
+}
+
+export function validatePIVA(v?: string | null): { empty: boolean; ok: boolean } {
+  const p = String(v || '').replace(/\s+/g, '');
+  if (!p) return { empty: true, ok: true };
+  if (!/^\d{11}$/.test(p) || p === '00000000000') return { empty: false, ok: false };
+  let s = 0;
+  for (let i = 0; i < 10; i++) {
+    const d = parseInt(p[i], 10);
+    if (i % 2 === 0) s += d;
+    else {
+      const x = d * 2;
+      s += x > 9 ? x - 9 : x;
+    }
+  }
+  const check = (10 - (s % 10)) % 10;
+  return { empty: false, ok: check === parseInt(p[10], 10) };
+}
+
+export function validateIBAN(v?: string | null): { empty: boolean; ok: boolean; normalized?: string } {
+  const ib = String(v || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!ib) return { empty: true, ok: true };
+  if (ib.startsWith('IT')) {
+    if (!/^IT\d{2}[A-Z]\d{10}[A-Z0-9]{12}$/.test(ib)) return { empty: false, ok: false };
+  } else if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(ib)) {
+    return { empty: false, ok: false };
+  }
+  const rearr = ib.slice(4) + ib.slice(0, 4);
+  let rem = 0;
+  for (let i = 0; i < rearr.length; i++) {
+    const code = rearr.charCodeAt(i);
+    if (code >= 48 && code <= 57) rem = (rem * 10 + (code - 48)) % 97;
+    else rem = (rem * 100 + (code - 55)) % 97;
+  }
+  return { empty: false, ok: rem === 1, normalized: ib };
+}
+
+export function validatePOD(v?: string | null): boolean {
+  const s = String(v || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!s) return true;
+  return /^IT\d{3}E\d{8}[A-Z0-9]?$/.test(s);
+}
+
+export function validatePDR(v?: string | null): boolean {
+  const s = String(v || '').trim().replace(/\s+/g, '');
+  if (!s) return true;
+  return /^\d{14}$/.test(s);
+}
+
+export function validateSDI(v?: string | null): boolean {
+  const s = String(v || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!s) return true;
+  return /^[A-Z0-9]{7}$/.test(s);
+}
+
+export function validateATECO(v?: string | null): boolean {
+  const s = String(v || '').trim();
+  if (!s) return true;
+  return /^\d{2}(\.\d{2}(\.\d{1,2})?)?$/.test(s);
+}
+
+export function validateCAP(v?: string | null): boolean {
+  const s = String(v || '').trim();
+  if (!s) return true;
+  return /^\d{5}$/.test(s);
+}
+
+export function validateProv(v?: string | null): boolean {
+  const s = String(v || '').trim().toUpperCase();
+  if (!s) return true;
+  return /^[A-Z]{2}$/.test(s);
+}
+
+export function validateEmail(v?: string | null): boolean {
+  const s = String(v || '').trim();
+  if (!s) return true;
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
+}
+
+export function validatePhone(v?: string | null): boolean {
+  const s = String(v || '').trim();
+  if (!s) return true;
+  if (!/^[+\d][\d\s\-\/().]{5,20}$/.test(s)) return false;
+  const digits = s.replace(/\D/g, '');
+  return digits.length >= 6 && digits.length <= 15;
+}
+
+export function validateGasProfile(v?: string | null): boolean {
+  const s = String(v || '').trim().toUpperCase();
+  if (!s) return true;
+  return /^(C[1-5]|T[1-2])[A-F][1-3]$/.test(s);
+}
+
+export function parseDateFlexible(s?: string | null): { dd: number; mm: number; yyyy: number; iso: string } | null {
+  const raw = String(s || '').trim();
+  if (!raw) return null;
+  let dd = 0, mm = 0, yyyy = 0;
+  let m = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) {
+    yyyy = parseInt(m[1], 10); mm = parseInt(m[2], 10); dd = parseInt(m[3], 10);
+  } else {
+    m = raw.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
+    if (!m) return null;
+    dd = parseInt(m[1], 10); mm = parseInt(m[2], 10); yyyy = parseInt(m[3], 10);
+  }
+  const dt = new Date(yyyy, mm - 1, dd);
+  if (dt.getFullYear() !== yyyy || dt.getMonth() !== mm - 1 || dt.getDate() !== dd) return null;
+  const iso = `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+  return { dd, mm, yyyy, iso };
+}
+
+export function calcAgeYears(birthDate?: string | null, refDate = new Date()): number | null {
+  const p = parseDateFlexible(birthDate);
+  if (!p) return null;
+  let age = refDate.getFullYear() - p.yyyy;
+  const mDiff = (refDate.getMonth() + 1) - p.mm;
+  if (mDiff < 0 || (mDiff === 0 && refDate.getDate() < p.dd)) age--;
+  return age;
+}
+
+export function monthsDiffFromToday(dateStr?: string | null, refDate = new Date()): number | null {
+  const p = parseDateFlexible(dateStr);
+  if (!p) return null;
+  const dt = new Date(p.yyyy, p.mm - 1, p.dd);
+  const diffMs = refDate.getTime() - dt.getTime();
+  return diffMs / (1000 * 60 * 60 * 24 * 30.4375);
+}
+
+export function addMonthsIso(startDateIso: string, months: number): string | null {
+  const p = parseDateFlexible(startDateIso);
+  if (!p || !months || months <= 0) return null;
+  // Utility contracts usually end on the last day of the (start + months - 1) month when starting day 1
+  const dt = new Date(p.yyyy, p.mm - 1 + months, p.dd);
+  if (p.dd === 1) {
+    dt.setDate(dt.getDate() - 1);
+  }
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, '0');
+  const d = String(dt.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export interface PdfValidationIssue {
+  field: string;
+  label: string;
+  message: string;
+}
+
+export interface PdfValidationResult {
+  validFields: Record<string, boolean>;
+  invalidFields: Record<string, boolean>;
+  issues: PdfValidationIssue[];
+}
+
+export function computePdfValidationState(
+  mode: 'privati' | 'business',
+  values: Record<string, string>
+): PdfValidationResult {
+  const validFields: Record<string, boolean> = {};
+  const invalidFields: Record<string, boolean> = {};
+  const issues: PdfValidationIssue[] = [];
+
+  const check = (field: string, label: string, ok: boolean, message: string) => {
+    const val = (values[field] || '').trim();
+    if (!val) return;
+    if (ok) {
+      validFields[field] = true;
+    } else {
+      invalidFields[field] = true;
+      issues.push({ field, label, message });
+    }
+  };
+
+  if (mode === 'privati') {
+    check('codice_fiscale', 'Codice Fiscale', validateCF(values.codice_fiscale).ok, 'Codice Fiscale formalmente non valido');
+    check('cc_intestatario_cf', 'CF Intestatario C/C', validateCF(values.cc_intestatario_cf).ok, 'CF Intestatario C/C non valido');
+    check('cc_secondo_cf', 'CF 2° Intestatario', validateCF(values.cc_secondo_cf).ok, 'CF 2° Intestatario non valido');
+    check('delegato_cf', 'CF Delegato', validateCF(values.delegato_cf).ok, 'CF Delegato non valido');
+    check('iban', 'IBAN', validateIBAN(values.iban).ok, 'IBAN non valido');
+    check('email', 'Email', validateEmail(values.email), 'Email non valida');
+    check('cellulare', 'Cellulare', validatePhone(values.cellulare), 'Numero di cellulare non valido');
+    check('telefono_fisso', 'Telefono Fisso', validatePhone(values.telefono_fisso), 'Numero di telefono non valido');
+    check('residenza_cap', 'CAP Residenza', validateCAP(values.residenza_cap), 'CAP deve avere 5 cifre');
+    check('residenza_prov', 'Prov. Residenza', validateProv(values.residenza_prov), 'Provincia deve avere 2 lettere');
+    check('prov_nascita', 'Prov. Nascita', validateProv(values.prov_nascita), 'Provincia deve avere 2 lettere');
+    check('fornitura_cap', 'CAP Fornitura', validateCAP(values.fornitura_cap), 'CAP deve avere 5 cifre');
+    check('fornitura_prov', 'Prov. Fornitura', validateProv(values.fornitura_prov), 'Provincia deve avere 2 lettere');
+  } else {
+    check('partita_iva', 'Partita IVA', validatePIVA(values.partita_iva).ok, 'Partita IVA non valida (11 cifre)');
+    check('cf_azienda', 'CF Azienda', (values.cf_azienda || '').trim().length === 11 ? validatePIVA(values.cf_azienda).ok : validateCF(values.cf_azienda).ok, 'Codice Fiscale Azienda non valido');
+    check('codice_ateco', 'Codice ATECO', validateATECO(values.codice_ateco), 'Formato ATECO atteso es. 47.11 o 47.11.10');
+    check('codice_sdi', 'Codice SDI', validateSDI(values.codice_sdi), 'SDI deve avere 7 caratteri alfanumerici');
+    check('pec_aziendale', 'PEC Aziendale', validateEmail(values.pec_aziendale), 'PEC non valida');
+    check('email_amm', 'Email Amministrazione', validateEmail(values.email_amm), 'Email non valida');
+    check('tel_aziendale', 'Telefono Aziendale', validatePhone(values.tel_aziendale), 'Telefono non valido');
+    check('rapp_cf', 'CF Legale Rapp.', validateCF(values.rapp_cf).ok, 'CF Legale Rappresentante non valido');
+    check('rapp_cellulare', 'Cellulare Leg. Rapp.', validatePhone(values.rapp_cellulare), 'Cellulare non valido');
+    check('rapp_prov_nascita', 'Prov. Nascita Rapp.', validateProv(values.rapp_prov_nascita), 'Provincia deve avere 2 lettere');
+    check('sede_legale_cap', 'CAP Sede Legale', validateCAP(values.sede_legale_cap), 'CAP deve avere 5 cifre');
+    check('sede_legale_prov', 'Prov. Sede Legale', validateProv(values.sede_legale_prov), 'Provincia deve avere 2 lettere');
+    check('sede_forn_cap', 'CAP Sede Fornitura', validateCAP(values.sede_forn_cap), 'CAP deve avere 5 cifre');
+    check('sede_forn_prov', 'Prov. Sede Fornitura', validateProv(values.sede_forn_prov), 'Provincia deve avere 2 lettere');
+    check('iban_aziendale', 'IBAN Aziendale', validateIBAN(values.iban_aziendale).ok, 'IBAN non valido');
+  }
+
+  check('fatt_cap', 'CAP Fatturazione', validateCAP(values.fatt_cap), 'CAP deve avere 5 cifre');
+  check('fatt_prov', 'Prov. Fatturazione', validateProv(values.fatt_prov), 'Provincia deve avere 2 lettere');
+  check('luce_pod', 'Codice POD', validatePOD(values.luce_pod), 'POD non valido (atteso IT + 3 cifre + E + 8/9 caratteri)');
+  check('gas_pdr', 'Codice PDR', validatePDR(values.gas_pdr), 'PDR non valido (attese 14 cifre)');
+  check('gas_profilo_prelievo', 'Profilo Prelievo Gas', validateGasProfile(values.gas_profilo_prelievo), 'Profilo prelievo 4 caratteri es. C3E1');
+
+  return { validFields, invalidFields, issues };
+}

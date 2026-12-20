@@ -1,0 +1,42 @@
+# Dati reali dei clienti: mai nel repository
+/data/
+/documentazione/
+/data_prima_del_ripristino_*/
+
+# Copie di sicurezza e copie dei sorgenti
+/backup/
+/copia_app_pre_*/
+
+# Database, chiavi e certificati (ovunque)
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+.secret.key
+*.pfx
+*.cer
+*.pem
+*.key
+.env
+.env.*
+
+# Registri
+logs/
+*.log
+
+# Dipendenze e file compilati
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Sistema ed editor
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+
+# Moduli privati dell'installazione (connettore del portale, modelli e regole dei fornitori)
+/server/src/private/
+/tests/private/
+/docs/private/

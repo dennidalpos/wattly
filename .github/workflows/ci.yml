@@ -1,0 +1,32 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    # Windows: the PDF templates are generated with Microsoft Edge
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            web/package-lock.json
+      - name: Dependencies
+        run: |
+          npm ci --prefix server
+          npm ci --prefix web
+      - name: All checks (temporary data)
+        run: npm run verifica
+      - name: Build
+        run: npm run build

@@ -1,0 +1,351 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { sqlite } from '../db/connection.js';
+import { hashPassword } from '../db/init.js';
+import { HttpError, requireAuth, requirePermission, resolveAssignee } from '../middleware/auth.js';
+import { transferPortfolio } from '../services/portfolio.js';
+import { isValidTaxCode } from '../services/client-identity.js';
+import { validateIBAN, validatePIVA } from '../../../shared/src/validators.js';
+import {
+  activeAdminsExcept,
+  ALL_PERMISSIONS,
+  baseProfileOfRole,
+  isPermission,
+  listRoles,
+  PERMISSIONS,
+  roleIdBySlug,
+  syncBaseProfiles
+} from '../services/permissions.js';
+
+export const usersRouter = Router();
+export const rolesRouter = Router();
+
+usersRouter.use(requireAuth);
+rolesRouter.use(requireAuth);
+
+/**
+ * Scheda utente (Fase 32): ogni dato identificativo ha il suo campo. Il nome mostrato (full_name) si calcola da
+ * nome + cognome, o dalla ragione sociale; i codici agente non stanno qui ma nei mandati (nessuno, uno o più).
+ */
+const PROFILE_COLS: Record<string, string> = {
+  nome: 'nome',
+  cognome: 'cognome',
+  ragioneSociale: 'ragione_sociale',
+  codiceFiscale: 'codice_fiscale',
+  vatNumber: 'vat_number',
+  email: 'email',
+  pec: 'pec',
+  phone: 'phone',
+  cellulare: 'cellulare',
+  birthDate: 'birth_date',
+  birthPlace: 'birth_place',
+  birthProv: 'birth_prov',
+  indirizzoVia: 'indirizzo_via',
+  indirizzoCiv: 'indirizzo_civ',
+  indirizzoCap: 'indirizzo_cap',
+  indirizzoComune: 'indirizzo_comune',
+  indirizzoProv: 'indirizzo_prov',
+  iban: 'iban',
+  enasarco: 'enasarco',
+  notes: 'notes'
+};
+
+const USER_SQL = `
+  SELECT u.id, u.email, u.username, u.full_name as fullName, u.role, u.role_id as roleId, r.name as roleName,
+         u.nome, u.cognome, u.ragione_sociale as ragioneSociale, u.codice_fiscale as codiceFiscale, u.vat_number as vatNumber,
+         u.pec, u.phone, u.cellulare, u.birth_date as birthDate, u.birth_place as birthPlace, u.birth_prov as birthProv,
+         u.indirizzo_via as indirizzoVia, u.indirizzo_civ as indirizzoCiv, u.indirizzo_cap as indirizzoCap,
+         u.indirizzo_comune as indirizzoComune, u.indirizzo_prov as indirizzoProv, u.iban, u.enasarco, u.notes,
+         u.active, u.must_change_password as mustChangePassword, u.created_at as createdAt,
+         (SELECT COUNT(*) FROM clients c WHERE c.assigned_agent_id = u.id) as clients,
+         (SELECT COUNT(*) FROM contracts k WHERE k.assigned_agent_id = u.id) as contracts,
+         (SELECT MAX(last_sync_at) FROM portal_accounts pa WHERE pa.user_id = u.id) as lastPortalSync,
+         (SELECT COUNT(*) FROM portal_accounts pa WHERE pa.user_id = u.id) as portalAccounts
+  FROM users u LEFT JOIN roles r ON r.id = u.role_id`;
+
+type Row = Record<string, unknown>;
+
+/** Codici agente dell'utente, presi dai suoi mandati: un elenco vuoto è normale. */
+function agentCodesOf(userId: number): Array<{ mandateId: number; mandate: string; status: string; code: string; supplierName: string | null }> {
+  return (sqlite
+    .prepare(
+      `SELECT m.id as mandateId, CASE WHEN m.kind = 'DIRETTO' THEN 'Diretto ' || IFNULL(ms.name, 'fornitore') ELSE IFNULL(a.name, 'Agenzia') END as mandate,
+              m.status, c.code, s.name as supplierName
+       FROM mandate_codes c JOIN agent_mandates m ON m.id = c.mandate_id
+       LEFT JOIN suppliers s ON s.id = c.supplier_id LEFT JOIN suppliers ms ON ms.id = m.supplier_id LEFT JOIN agencies a ON a.id = m.agency_id
+       WHERE m.user_id = ? ORDER BY m.status, mandate, s.name`
+    )
+    .all(userId) as unknown as Array<{ mandateId: number; mandate: string; status: string; code: string; supplierName: string | null }>);
+}
+
+function mandatesCount(userId: number): number {
+  return Number((sqlite.prepare("SELECT COUNT(*) as n FROM agent_mandates WHERE user_id = ? AND status <> 'CESSATO'").get(userId) as { n: number }).n);
+}
+
+function decorate(r: Row) {
+  const id = Number(r.id);
+  return {
+    ...r,
+    id,
+    active: Boolean(r.active),
+    mustChangePassword: Boolean(r.mustChangePassword),
+    clients: Number(r.clients || 0),
+    contracts: Number(r.contracts || 0),
+    portalAccounts: Number(r.portalAccounts || 0),
+    mandates: mandatesCount(id),
+    agentCodes: agentCodesOf(id)
+  };
+}
+
+function getUser(id: number) {
+  const r = sqlite.prepare(`${USER_SQL} WHERE u.id = ?`).get(id) as Row | undefined;
+  return r ? decorate(r) : null;
+}
+
+function loginTaken(value: string, exceptId?: number): boolean {
+  // Lo username è accettato come login al posto dell'email: unicità su entrambi i campi
+  const row = sqlite.prepare('SELECT id FROM users WHERE username = ? OR email = ?').get(value, value) as { id: number } | undefined;
+  return Boolean(row && row.id !== exceptId);
+}
+
+function portfolioSize(id: number): number {
+  return Number((sqlite.prepare('SELECT COUNT(*) as n FROM clients WHERE assigned_agent_id = ?').get(id) as { n: number }).n);
+}
+
+const usernameRule = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9._-]{3,40}$/, 'Username: 3-40 caratteri tra lettere, numeri, punto, trattino');
+
+const opt = z.string().optional().nullable();
+const profileSchema = z.object(Object.fromEntries(Object.keys(PROFILE_COLS).map((k) => [k, opt])) as Record<string, typeof opt>);
+
+/** Dati anagrafici puliti e controllati (solo i campi presenti nel body). */
+function profileFrom(body: Row, field: (name: string, msg: string) => never): Record<string, string | null> {
+  const parsed = profileSchema.safeParse(body);
+  if (!parsed.success) field('', 'Dati anagrafici non validi');
+  const out: Record<string, string | null> = {};
+  for (const [k, v] of Object.entries(parsed.data as Record<string, string | null | undefined>)) {
+    if (v === undefined) continue;
+    let s = v === null ? '' : String(v).trim();
+    if (['codiceFiscale', 'iban'].includes(k)) s = s.toUpperCase().replace(/\s+/g, '');
+    if (k === 'vatNumber') s = s.toUpperCase().replace(/\s+/g, '').replace(/^IT/, '');
+    if (['email', 'pec'].includes(k)) s = s.toLowerCase();
+    if (['birthProv', 'indirizzoProv'].includes(k)) s = s.toUpperCase();
+    if (['nome', 'cognome', 'ragioneSociale', 'notes', 'indirizzoVia', 'indirizzoComune', 'birthPlace'].includes(k) && s.length > 200) field(k, 'Testo troppo lungo');
+    out[k] = s === '' ? null : s;
+  }
+  if (out.codiceFiscale && !isValidTaxCode(out.codiceFiscale)) field('codiceFiscale', 'Codice fiscale non valido');
+  if (out.vatNumber && !validatePIVA(out.vatNumber).ok) field('vatNumber', 'Partita IVA non valida');
+  if (out.iban && !validateIBAN(out.iban).ok) field('iban', 'IBAN non valido');
+  for (const k of ['email', 'pec']) if (out[k] && !z.string().email().safeParse(out[k]).success) field(k, k === 'pec' ? 'PEC non valida' : 'Email non valida');
+  if (out.birthDate && !/^\d{4}-\d{2}-\d{2}$/.test(out.birthDate)) field('birthDate', 'Data di nascita non valida');
+  for (const k of ['birthProv', 'indirizzoProv']) if (out[k] && !/^[A-Z]{2}$/.test(out[k]!)) field(k, 'Provincia: due lettere (es. MN)');
+  if (out.indirizzoCap && !/^\d{5}$/.test(out.indirizzoCap)) field('indirizzoCap', 'CAP di 5 cifre');
+  return out;
+}
+
+function fieldError(name: string, msg: string): never {
+  throw new HttpError(400, msg, name ? { field: name } : undefined);
+}
+
+/** Nome mostrato: "Nome Cognome", altrimenti la ragione sociale, altrimenti il nome scritto a mano. */
+function displayName(nome: unknown, cognome: unknown, ragione: unknown, typed: unknown): string {
+  const person = [nome, cognome].map((v) => String(v ?? '').trim()).filter(Boolean).join(' ');
+  return person || String(ragione ?? '').trim() || String(typed ?? '').trim();
+}
+
+function resolveRole(body: Row): number | undefined {
+  if (body.roleId !== undefined && body.roleId !== null && body.roleId !== '') {
+    const id = Number(body.roleId);
+    if (!sqlite.prepare('SELECT 1 FROM roles WHERE id = ?').get(id)) throw new HttpError(400, 'Ruolo inesistente', { field: 'roleId' });
+    return id;
+  }
+  if (typeof body.role === 'string' && body.role) {
+    // compatibilità: profilo base al posto dell'id del ruolo
+    const id = roleIdBySlug(body.role);
+    if (!id) throw new HttpError(400, 'Ruolo inesistente', { field: 'roleId' });
+    return id;
+  }
+  return undefined;
+}
+
+function isAdminRole(roleId: number | null | undefined): boolean {
+  return Boolean(roleId) && roleId === roleIdBySlug('admin');
+}
+
+// Elenco minimo degli utenti attivi a cui assegnare clienti
+usersRouter.get('/assignable', requirePermission('clients.all', 'clients.assign', 'users.manage'), (_req, res) => {
+  const rows = sqlite.prepare('SELECT id, full_name as fullName, role FROM users WHERE active = 1 ORDER BY full_name').all();
+  res.json({ users: rows });
+});
+
+// Elenco utenti con riepilogo portafoglio, mandati, codici e collegamento portale
+usersRouter.get('/', requirePermission('clients.all', 'clients.assign', 'users.manage'), (_req, res) => {
+  const rows = sqlite.prepare(`${USER_SQL} ORDER BY u.active DESC, u.full_name`).all() as Row[];
+  res.json({ users: rows.map(decorate) });
+});
+
+usersRouter.get('/:id', requirePermission('users.manage'), (req, res) => {
+  const u = getUser(Number(req.params.id));
+  if (!u) throw new HttpError(404, 'Utente non trovato');
+  res.json({ user: u });
+});
+
+usersRouter.post('/', requirePermission('users.manage'), (req, res) => {
+  const b = (req.body || {}) as Row;
+  const username = usernameRule.safeParse(b.username);
+  if (!username.success) fieldError('username', username.error.issues[0]?.message || 'Username non valido');
+  const password = String(b.password || '');
+  if (password.length < 8) fieldError('password', 'Password provvisoria di almeno 8 caratteri');
+  const profile = profileFrom(b, fieldError);
+  const fullName = displayName(profile.nome, profile.cognome, profile.ragioneSociale, b.fullName);
+  if (fullName.length < 2) fieldError('nome', 'Scrivi nome e cognome (o la ragione sociale)');
+  if (loginTaken(username.data)) throw new HttpError(409, 'Username già in uso', { field: 'username' });
+  if (profile.email && loginTaken(profile.email)) throw new HttpError(409, 'Esiste già un utente con questa email', { field: 'email' });
+  const roleId = resolveRole(b) ?? roleIdBySlug('agent')!;
+  const cols = Object.keys(profile).map((k) => PROFILE_COLS[k]);
+  const info = sqlite
+    .prepare(
+      `INSERT INTO users (username, password_hash, must_change_password, full_name, role, role_id, active, created_at${cols.map((c) => ', ' + c).join('')})
+       VALUES (?, ?, 1, ?, ?, ?, 1, ?${cols.map(() => ', ?').join('')})`
+    )
+    .run(username.data, hashPassword(password), fullName, baseProfileOfRole(roleId), roleId, new Date().toISOString(), ...Object.values(profile));
+  res.status(201).json({ user: getUser(Number(info.lastInsertRowid)) });
+});
+
+usersRouter.patch('/:id', requirePermission('users.manage'), (req, res) => {
+  const id = parseInt(String(req.params.id), 10);
+  if (isNaN(id)) throw new HttpError(400, 'ID non valido');
+  const b = (req.body || {}) as Row;
+  const target = sqlite.prepare('SELECT * FROM users WHERE id = ?').get(id) as Row | undefined;
+  if (!target) throw new HttpError(404, 'Utente non trovato');
+
+  const set: Record<string, unknown> = {};
+  if (b.username !== undefined) {
+    const u = usernameRule.safeParse(b.username);
+    if (!u.success) fieldError('username', u.error.issues[0]?.message || 'Username non valido');
+    if (loginTaken(u.data, id)) throw new HttpError(409, 'Username già in uso', { field: 'username' });
+    set.username = u.data;
+  }
+  const profile = profileFrom(b, fieldError);
+  if (profile.email && loginTaken(profile.email, id)) throw new HttpError(409, 'Esiste già un utente con questa email', { field: 'email' });
+  for (const [k, v] of Object.entries(profile)) set[PROFILE_COLS[k]] = v;
+  const merged = { nome: target.nome, cognome: target.cognome, ragione: target.ragione_sociale, ...('nome' in profile ? { nome: profile.nome } : {}), ...('cognome' in profile ? { cognome: profile.cognome } : {}), ...('ragioneSociale' in profile ? { ragione: profile.ragioneSociale } : {}) };
+  const name = displayName(merged.nome, merged.cognome, merged.ragione, b.fullName ?? target.full_name);
+  if (name.length < 2) fieldError('nome', 'Scrivi nome e cognome (o la ragione sociale)');
+  set.full_name = name;
+
+  const newRole = resolveRole(b);
+  const active = typeof b.active === 'boolean' ? b.active : undefined;
+  const me = req.user!.id;
+  const wasAdmin = isAdminRole(Number(target.role_id)) && Boolean(target.active);
+  const losesAdmin = wasAdmin && (active === false || (newRole !== undefined && !isAdminRole(newRole)));
+  if (id === me && (active === false || losesAdmin)) throw new HttpError(400, 'Non puoi disattivare il tuo account o togliergli il ruolo Amministratore');
+  if (losesAdmin && activeAdminsExcept(id) === 0) throw new HttpError(400, 'Deve restare almeno un amministratore attivo');
+  if (newRole !== undefined) { set.role_id = newRole; set.role = baseProfileOfRole(newRole); }
+  if (active !== undefined) set.active = active ? 1 : 0;
+  if (b.newPassword !== undefined) {
+    const p = String(b.newPassword || '');
+    if (p.length < 8) fieldError('newPassword', 'Password provvisoria di almeno 8 caratteri');
+    // Password provvisoria: l'utente dovrà cambiarla al prossimo accesso
+    set.password_hash = hashPassword(p);
+    set.must_change_password = 1;
+  }
+  const keys = Object.keys(set);
+  if (keys.length) sqlite.prepare(`UPDATE users SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...(Object.values(set) as Array<string | number | null>), id);
+  // Nuova password, disattivazione o cambio ruolo: le sessioni aperte vengono chiuse (nuovo accesso con i nuovi permessi)
+  if (b.newPassword !== undefined || active === false || (newRole !== undefined && newRole !== Number(target.role_id))) {
+    sqlite.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
+  }
+  // Avviso: un utente disattivato con clienti assegnati lascia un portafoglio "orfano" da trasferire
+  const orphanClients = active === false ? portfolioSize(id) : 0;
+  res.json({ user: getUser(id), orphanClients });
+});
+
+// Trasferisce l'intero portafoglio (clienti, pratiche; a richiesta anche mandati e portale) da un utente a un altro
+usersRouter.post('/:id/transfer-portfolio', requirePermission('clients.assign'), (req, res) => {
+  const toId = parseInt(String(req.params.id), 10);
+  const fromId = Number(req.body?.fromUserId);
+  if (isNaN(toId) || !fromId || fromId === toId) throw new HttpError(400, 'Seleziona un utente di origine diverso dal destinatario');
+  const from = sqlite.prepare('SELECT id FROM users WHERE id = ?').get(fromId);
+  if (!from) throw new HttpError(404, 'Utente di origine inesistente');
+  resolveAssignee(req.user!, toId); // destinatario esistente e attivo
+  const r = transferPortfolio(fromId, toId, req.user!.id, { includeMandates: req.body?.includeMandates === true });
+  res.json({ ok: true, ...r });
+});
+
+// ---------- Ruoli e permessi ----------
+
+rolesRouter.get('/', requirePermission('users.manage'), (_req, res) => {
+  res.json({ roles: listRoles(), permissions: PERMISSIONS });
+});
+
+function roleBody(b: Row, current?: { name: string }) {
+  const name = String(b.name ?? current?.name ?? '').trim();
+  if (name.length < 2 || name.length > 60) fieldError('name', 'Nome del ruolo: da 2 a 60 caratteri');
+  const description = b.description === undefined ? undefined : String(b.description || '').trim() || null;
+  let permissions: string[] | undefined;
+  if (b.permissions !== undefined) {
+    if (!Array.isArray(b.permissions)) fieldError('permissions', 'Permessi non validi');
+    permissions = [...new Set((b.permissions as unknown[]).filter(isPermission))];
+  }
+  return { name, description, permissions };
+}
+
+function nameTaken(name: string, exceptId?: number): boolean {
+  const r = sqlite.prepare('SELECT id FROM roles WHERE LOWER(name) = LOWER(?)').get(name) as { id: number } | undefined;
+  return Boolean(r && Number(r.id) !== exceptId);
+}
+
+function writePermissions(roleId: number, permissions: string[]) {
+  sqlite.prepare('DELETE FROM role_permissions WHERE role_id = ?').run(roleId);
+  const ins = sqlite.prepare('INSERT INTO role_permissions (role_id, permission) VALUES (?, ?)');
+  for (const p of permissions) ins.run(roleId, p);
+}
+
+rolesRouter.post('/', requirePermission('users.manage'), (req, res) => {
+  const f = roleBody(req.body || {});
+  if (nameTaken(f.name)) throw new HttpError(409, 'Esiste già un ruolo con questo nome', { field: 'name' });
+  const now = new Date().toISOString();
+  const slug = `ruolo-${Date.now().toString(36)}`;
+  const id = Number(
+    sqlite.prepare('INSERT INTO roles (slug, name, description, is_system, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?)').run(slug, f.name, f.description ?? null, now, now).lastInsertRowid
+  );
+  writePermissions(id, f.permissions || []);
+  res.status(201).json({ role: listRoles().find((r) => r.id === id) });
+});
+
+rolesRouter.put('/:id', requirePermission('users.manage'), (req, res) => {
+  const id = Number(req.params.id);
+  const role = sqlite.prepare('SELECT id, slug, name, is_system FROM roles WHERE id = ?').get(id) as { id: number; slug: string; name: string; is_system: number } | undefined;
+  if (!role) throw new HttpError(404, 'Ruolo non trovato');
+  const f = roleBody(req.body || {}, role);
+  if (nameTaken(f.name, id)) throw new HttpError(409, 'Esiste già un ruolo con questo nome', { field: 'name' });
+  const isAdmin = role.slug === 'admin' && role.is_system;
+  if (isAdmin && f.permissions && f.permissions.length !== ALL_PERMISSIONS.length) {
+    throw new HttpError(400, "L'Amministratore ha sempre tutti i permessi: per limitarli crea un altro ruolo");
+  }
+  // Chi modifica i permessi non può togliere a sé stesso la gestione di utenti e ruoli
+  if (f.permissions && req.user!.roleId === id && !f.permissions.includes('users.manage')) {
+    throw new HttpError(400, 'Non puoi togliere al tuo ruolo il permesso di gestire utenti e ruoli');
+  }
+  sqlite.prepare('UPDATE roles SET name = ?, description = COALESCE(?, description), updated_at = ? WHERE id = ?').run(f.name, f.description ?? null, new Date().toISOString(), id);
+  if (f.permissions && !isAdmin) {
+    writePermissions(id, f.permissions);
+    syncBaseProfiles(id);
+  }
+  res.json({ role: listRoles().find((r) => r.id === id) });
+});
+
+rolesRouter.delete('/:id', requirePermission('users.manage'), (req, res) => {
+  const id = Number(req.params.id);
+  const role = sqlite.prepare('SELECT id, is_system FROM roles WHERE id = ?').get(id) as { id: number; is_system: number } | undefined;
+  if (!role) throw new HttpError(404, 'Ruolo non trovato');
+  if (role.is_system) throw new HttpError(400, 'I ruoli di sistema non si eliminano');
+  const n = Number((sqlite.prepare('SELECT COUNT(*) as n FROM users WHERE role_id = ?').get(id) as { n: number }).n);
+  if (n > 0) throw new HttpError(409, `Il ruolo è assegnato a ${n} utenti: assegna loro un altro ruolo prima di eliminarlo`);
+  sqlite.prepare('DELETE FROM roles WHERE id = ?').run(id);
+  res.json({ ok: true });
+});

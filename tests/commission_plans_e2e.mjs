@@ -1,0 +1,150 @@
+// Piani provvigionali inseriti a mano per i mandati senza portale (D5): controlli, scelta della riga più precisa,
+// provvigione attesa delle pratiche nuove, applicazione alle pratiche senza importo, totali, permessi.
+// Cartella dati temporanea, dati inventati. Uso (da app/): node tests/commission_plans_e2e.mjs
+import fs from 'node:fs';
+import { adminSession, checker, session, startServer, tempDataDir } from './helpers.mjs';
+
+const DATA = tempDataDir('wattly_piani_');
+const srv = startServer(DATA, 3414);
+const c = checker();
+const { check } = c;
+
+try {
+  await srv.ready();
+  const A = await adminSession(srv.base, 'PianiTest/1.0');
+  const agents = [];
+  for (const u of ['piani1', 'piani2']) {
+    await A.call('POST', '/api/users', { username: u, password: 'AgenteProva2027', fullName: `Agente ${u}`, role: 'agent' });
+    const s = session(srv.base, 'PianiTest/1.0');
+    await s.login(u, 'AgenteProva2027', 'AgenteProva2028');
+    agents.push(s);
+  }
+  const [G1, G2] = agents;
+  const supplier = async (name) => (await G1.call('POST', '/api/suppliers', { name })).body.supplier;
+  const alfa = await supplier('Fornitore Alfa');
+  const beta = await supplier('Fornitore Beta');
+  const alfaBis = await supplier('Fornitore Alfa Bis');
+
+  // Mandati: diretto, agenzia senza portale, agenzia con portale
+  const direct = (await G1.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: alfa.id })).body.mandate;
+  const agency = (await A.call('POST', '/api/mandates/agencies', { name: 'Agenzia Senza Portale' })).body.agency;
+  const viaAgency = (await G1.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: agency.id })).body.mandate;
+  const portalId = (await A.call('GET', '/api/mandates/agencies')).body.portals[0].id;
+  const withPortal = (await A.call('POST', '/api/mandates/agencies', { name: 'Agenzia Con Portale', portalId })).body.agency;
+  const portalMandate = (await G1.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: withPortal.id })).body.mandate;
+
+  const add = (body, who = G1) => who.call('POST', '/api/commission-plans', { mandateId: direct.id, supplierId: alfa.id, ...body });
+
+  // Controlli in inserimento
+  let r = await add({ amount: '' });
+  check(r.status === 400 && r.body.field === 'amount', 'importo obbligatorio', r.status);
+  r = await add({ amount: '-5' });
+  check(r.status === 400 && r.body.field === 'amount', 'importo negativo rifiutato');
+  r = await add({ amount: 50, supplierId: beta.id });
+  check(r.status === 400 && r.body.field === 'supplierId', 'fornitore fuori dal mandato diretto rifiutato');
+  r = await add({ amount: 50, validFrom: '2026-13-01' });
+  check(r.status === 400 && r.body.field === 'validFrom', 'data inesistente rifiutata');
+  r = await add({ amount: 50, validFrom: '2026-05-01', validTo: '2026-01-01' });
+  check(r.status === 400 && r.body.field === 'validTo', 'fine prima dell\'inizio rifiutata');
+  r = await G1.call('POST', '/api/commission-plans', { amount: 50, supplierId: alfa.id });
+  check(r.status === 400 && r.body.field === 'mandateId', 'mandato obbligatorio');
+  r = await add({ amount: 50, mandateId: portalMandate.id });
+  check(r.status === 409, 'mandato con portale: piano a mano rifiutato', r.status);
+
+  // Piano: generale in due periodi, aziende, offerta precisa
+  r = await add({ amount: '40,50', validTo: '2026-06-30' });
+  check(r.status === 201 && r.body.plan.amount === 40.5, 'importo con la virgola', r.body.plan?.amount);
+  const general = r.body.plan;
+  check((await add({ amount: 45 })).status === 409, 'stessi criteri con periodo sovrapposto rifiutati');
+  check((await add({ amount: 60, validFrom: '2026-07-01' })).status === 201, 'stessi criteri dal giorno dopo ammessi');
+  check((await add({ amount: 90, clientType: 'BUSINESS' })).status === 201, 'importo per le aziende');
+  check((await add({ amount: '1.120,00', offerName: 'Offerta  Top', commodity: 'LUCE' })).body.plan.amount === 1120, 'importo con migliaia e offerta');
+  r = await G1.call('POST', '/api/commission-plans', { mandateId: viaAgency.id, supplierId: beta.id, amount: 30 });
+  check(r.status === 201, 'agenzia senza elenco fornitori: ammessi tutti');
+
+  // Modifica: i propri criteri non sono una sovrapposizione
+  r = await G1.call('PUT', `/api/commission-plans/${general.id}`, { amount: '1.250' });
+  check(r.body.plan?.amount === 1250, 'punto delle migliaia senza virgola', r.body.plan?.amount);
+  r = await G1.call('PUT', `/api/commission-plans/${general.id}`, { amount: 41 });
+  check(r.status === 200 && r.body.plan.amount === 41 && r.body.plan.validTo === '2026-06-30', 'modifica dell\'importo', r.status);
+  r = await G1.call('PUT', `/api/commission-plans/${general.id}`, { validTo: '' });
+  check(r.status === 409, 'modifica che crea sovrapposizione rifiutata');
+
+  // Permessi
+  check((await G2.call('GET', '/api/commission-plans')).body.plans.length === 0, 'un agente non vede i piani degli altri');
+  check((await G2.call('PUT', `/api/commission-plans/${general.id}`, { amount: 1 })).status === 404, 'modifica del piano altrui negata');
+  check((await G2.call('DELETE', `/api/commission-plans/${general.id}`)).status === 404, 'eliminazione del piano altrui negata');
+  check((await add({ amount: 1 }, G2)).status === 404, 'inserimento nel mandato altrui negato');
+  check((await G2.call('POST', '/api/commission-plans/apply', { mandateId: direct.id })).status === 404, 'applicazione sul mandato altrui negata');
+  r = await A.call('GET', '/api/commission-plans');
+  check(r.body.plans.length === 5 && r.body.mandates.every((m) => m.id !== portalMandate.id), 'amministratore: tutti i piani, senza mandati con portale', r.body.plans.length);
+
+  // Pratiche nuove: provvigione attesa dal piano
+  const client = async (b) => (await G1.call('POST', '/api/clients', b)).body.client;
+  const priv = await client({ clientType: 'PRIVATE', cognome: 'Prova', nome: 'Anna' });
+  const biz = await client({ clientType: 'BUSINESS', ragioneSociale: 'Ditta Prova' });
+  const contract = (b) => G1.call('POST', '/api/contracts', { clientId: priv.id, supplierId: alfa.id, mandateId: direct.id, commodity: 'LUCE', signDate: '2026-03-01', commissionExpected: '', ...b });
+  const expected = async (b, value, label) => { const x = await contract(b); check(x.status === 201 && x.body.contract.commissionExpected === value, label, x.body.contract?.commissionExpected); return x.body.contract; };
+  const c1 = await expected({}, 41, 'privato, primo periodo');
+  await expected({ signDate: '2026-07-01' }, 60, 'privato, secondo periodo');
+  await expected({ clientId: biz.id }, 90, 'azienda: riga per tipo cliente');
+  await expected({ clientId: biz.id, offerName: 'offerta top' }, 1120, 'offerta precisa prima del tipo cliente');
+  await expected({ offerName: 'Offerta Top', commodity: 'GAS' }, 41, 'offerta per la luce non vale per il gas');
+  await expected({ commissionExpected: 12.5 }, 12.5, 'importo scritto a mano rispettato');
+  await expected({ commissionExpected: 0 }, 0, 'zero scritto a mano rispettato');
+  await expected({ supplierId: beta.id }, null, 'fornitore senza piano: nessun importo');
+  const noMandate = await expected({ mandateId: null }, null, 'senza mandato: nessun importo');
+  r = await G1.call('GET', `/api/commission-plans/match?clientId=${biz.id}&mandateId=${direct.id}&supplierId=${alfa.id}&commodity=GAS&signDate=2026-03-01`);
+  check(r.body.plan?.amount === 90, 'importo proposto nel modulo', r.body.plan?.amount);
+  check((await G2.call('GET', `/api/commission-plans/match?clientId=${biz.id}&mandateId=${direct.id}&supplierId=${alfa.id}`)).status === 404, 'proposta su cliente altrui negata');
+
+  // Applicazione alle pratiche senza importo
+  await G1.call('POST', '/api/contracts/bulk-mandate', { contractIds: [noMandate.id], mandateId: direct.id });
+  const ko = (await contract({ mandateId: null, status: 'KO' })).body.contract;
+  await G1.call('POST', '/api/contracts/bulk-mandate', { contractIds: [ko.id], mandateId: direct.id });
+  r = await G1.call('POST', '/api/commission-plans/apply', { mandateId: direct.id, preview: true });
+  check(r.body.missing === 2 && r.body.matched === 1 && r.body.total === 41, 'anteprima: una pratica corrisponde, KO esclusa', JSON.stringify(r.body));
+  const list = async () => (await G1.call('GET', '/api/contracts')).body.contracts;
+  check((await list()).find((x) => x.id === noMandate.id).commissionExpected === null, "l'anteprima non scrive");
+  await G1.call('POST', '/api/commission-plans/apply', { preview: false });
+  let rows = await list();
+  check(rows.find((x) => x.id === noMandate.id).commissionExpected === 41, 'importo scritto sulla pratica');
+  check(rows.find((x) => x.id === c1.id).commissionExpected === 41 && rows.find((x) => x.id === ko.id).commissionExpected === null, 'altre pratiche e KO non toccate');
+  r = await G1.call('POST', '/api/commission-plans/apply', { preview: false });
+  check(r.body.matched === 0, 'seconda applicazione senza effetti');
+
+  // Totali in Provvigioni: attese 41+60+90+1120+41+12,5+0+41, poi una pagata
+  const com = async (who) => (await who.call('GET', '/api/portal/commissions?year=2026')).body;
+  let t = await com(G1);
+  check(t.totals.inLavorazione === 1405.5 && t.totals.pagate === 0, 'attese nei totali', t.totals.inLavorazione);
+  await G1.call('PUT', `/api/contracts/${c1.id}`, { status: 'PAGATO', commissionPaid: 38, paymentDate: '2026-04-10' });
+  t = await com(G1);
+  check(t.totals.pagate === 38 && t.totals.pagateAnno === 38 && t.totals.inLavorazione === 1364.5, 'pagata con il suo importo', JSON.stringify(t.totals));
+  check(t.byMonth.length === 1 && t.byMonth[0].mese === '2026-04' && t.byMonth[0].importo === 38, 'pagamento nel mese');
+  check(t.bySupplier.find((s) => s.gestore === alfa.name)?.pagate === 38, 'riga per mandante');
+  check((await com(G2)).totals.inLavorazione === 0, 'un altro agente non vede gli importi');
+  await contract({ mandateId: portalMandate.id, commissionExpected: 500 });
+  check((await com(G1)).totals.inLavorazione === 1364.5, 'mandato con portale: conta solo il portale');
+
+  // Unione di due fornitori: il piano segue il fornitore che resta
+  await G1.call('POST', '/api/commission-plans', { mandateId: viaAgency.id, supplierId: alfaBis.id, amount: 33 });
+  r = await A.call('POST', `/api/suppliers/${alfaBis.id}/merge-into/${alfa.id}`);
+  check(r.status === 200 && r.body.counts.pianiProvvigionali === 1, 'unione fornitori: piano spostato', JSON.stringify(r.body.counts));
+
+  // Eliminazioni
+  check((await G1.call('DELETE', `/api/commission-plans/${general.id}`)).status === 200, 'importo eliminato');
+  check((await list()).find((x) => x.id === noMandate.id).commissionExpected === 41, 'le pratiche tengono il loro importo');
+  r = await G1.call('GET', '/api/mandates');
+  check(r.body.mandates.find((m) => m.id === viaAgency.id).plans === 2, 'numero di importi nel mandato');
+  check((await G1.call('DELETE', `/api/mandates/${viaAgency.id}`)).status === 200, 'mandato senza pratiche eliminato');
+  check((await A.call('GET', '/api/commission-plans')).body.plans.every((p) => p.mandateId !== viaAgency.id), 'eliminato anche il suo piano');
+} catch (e) {
+  console.error(e);
+  c.fail();
+} finally {
+  srv.stop();
+  await new Promise((res) => setTimeout(res, 500));
+  for (const d of [DATA, `${DATA}_backup`]) fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+}
+console.log(c.ok ? 'PIANI PROVVIGIONALI E2E: TUTTO OK' : 'PIANI PROVVIGIONALI E2E: ERRORI');
+process.exitCode = c.ok ? 0 : 1;

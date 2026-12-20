@@ -1,0 +1,121 @@
+/**
+ * Protezioni HTTP comuni (audit 19/12/2026): intestazioni di sicurezza, tipo dei file serviti, gestione errori,
+ * registro delle attività. Nessuna dipendenza esterna.
+ */
+import path from 'node:path';
+import type { NextFunction, Request, Response } from 'express';
+import { sqlite } from '../db/connection.js';
+import { HttpError } from './auth.js';
+
+/** Intestazioni per tutte le risposte. La CSP vale per l'interfaccia (script solo dal server stesso). */
+export function securityHeaders(req: Request, res: Response, next: NextFunction) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+  res.setHeader(
+    'Content-Security-Policy',
+    [
+      "default-src 'self'",
+      "script-src 'self'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob:",
+      "font-src 'self' data:",
+      "connect-src 'self'",
+      "frame-src 'self' blob:",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'self'"
+    ].join('; ')
+  );
+  if (req.secure) res.setHeader('Strict-Transport-Security', 'max-age=15552000');
+  next();
+}
+
+/**
+ * Tipo con cui servire un file caricato: deciso dall'estensione (lista chiusa), mai da quanto dichiarato dal browser.
+ * `inline` solo per PDF e immagini; tutto il resto si scarica.
+ */
+const SAFE_TYPES: Record<string, { type: string; inline: boolean }> = {
+  '.pdf': { type: 'application/pdf', inline: true },
+  '.jpg': { type: 'image/jpeg', inline: true },
+  '.jpeg': { type: 'image/jpeg', inline: true },
+  '.png': { type: 'image/png', inline: true },
+  '.webp': { type: 'image/webp', inline: true },
+  '.bmp': { type: 'image/bmp', inline: true },
+  '.heic': { type: 'image/heic', inline: false },
+  '.doc': { type: 'application/msword', inline: false },
+  '.docx': { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', inline: false },
+  '.xls': { type: 'application/vnd.ms-excel', inline: false },
+  '.xlsx': { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', inline: false }
+};
+
+export function safeFileType(fileName: string): { type: string; inline: boolean } {
+  return SAFE_TYPES[path.extname(fileName || '').toLowerCase()] || { type: 'application/octet-stream', inline: false };
+}
+
+/** Content-Disposition con nome file sicuro (RFC 6266/5987). */
+export function contentDisposition(kind: 'inline' | 'attachment', fileName: string): string {
+  const ascii = String(fileName || 'file').replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
+  return `${kind}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName || 'file')}`;
+}
+
+/** Errori: i messaggi delle eccezioni applicative arrivano all'utente, i dettagli tecnici restano nel registro del server. */
+export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction) {
+  if (err instanceof HttpError) {
+    res.status(err.status).json({ ...(err.details || {}), error: err.message });
+    return;
+  }
+  const e = err as { status?: number; statusCode?: number; type?: string; code?: string; message?: string };
+  const status = e?.status || e?.statusCode;
+  if (e?.type === 'entity.parse.failed') { res.status(400).json({ error: 'Dati inviati non validi' }); return; }
+  if (e?.type === 'entity.too.large' || e?.code === 'LIMIT_FILE_SIZE') { res.status(413).json({ error: 'File o dati troppo grandi' }); return; }
+  if (e?.code && String(e.code).startsWith('LIMIT_')) { res.status(400).json({ error: 'Caricamento non valido' }); return; }
+  if (status && status >= 400 && status < 500) { res.status(status).json({ error: e.message || 'Richiesta non valida' }); return; }
+  console.error(`[API ERROR] ${req.method} ${req.originalUrl}`, err);
+  res.status(500).json({ error: 'Errore interno del server: riprovare; se si ripete, avvisare l\'amministratore' });
+}
+
+// ---------------- Registro attività ----------------
+
+export function ensureAuditTable() {
+  sqlite.exec(`CREATE TABLE IF NOT EXISTS audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at TEXT NOT NULL,
+    user_id INTEGER,
+    user_name TEXT,
+    method TEXT NOT NULL,
+    path TEXT NOT NULL,
+    status INTEGER NOT NULL,
+    ip TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_audit_at ON audit_log(at);`);
+  // Conservazione: 2 anni
+  const limit = new Date(Date.now() - 730 * 86400000).toISOString();
+  sqlite.prepare('DELETE FROM audit_log WHERE at < ?').run(limit);
+}
+
+const SKIP_AUDIT = [/^\/api\/preferences/, /^\/api\/health/];
+
+/** Registra ogni operazione che modifica dati (POST/PUT/PATCH/DELETE) con utente ed esito; mai il contenuto inviato. */
+export function auditLog(req: Request, res: Response, next: NextFunction) {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS' || !req.originalUrl.startsWith('/api/')) return next();
+  const url = req.originalUrl.split('?')[0];
+  if (SKIP_AUDIT.some((r) => r.test(url))) return next();
+  res.on('finish', () => {
+    try {
+      const u = req.user;
+      let name = u?.fullName ?? null;
+      // Login: l'utente non è ancora in req.user; si registra il nome usato (mai la password)
+      if (!u && url === '/api/auth/login') name = String((req.body as { login?: string })?.login || '').slice(0, 80) || null;
+      sqlite
+        .prepare('INSERT INTO audit_log (at, user_id, user_name, method, path, status, ip) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(new Date().toISOString(), u?.id ?? null, name, req.method, url.slice(0, 300), res.statusCode, req.ip || null);
+    } catch (e) {
+      console.error('[Registro attività] scrittura non riuscita:', (e as Error).message);
+    }
+  });
+  next();
+}

@@ -1,0 +1,368 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { Router } from 'express';
+import multer from 'multer';
+import { eq } from 'drizzle-orm';
+import { db, sqlite, TEMPLATES_DIR, UPLOADS_DIR } from '../db/connection.js';
+import { clients, mediaFiles, pdfTemplateSettings, supplyPoints, timelineEvents } from '../db/schema.js';
+import { assertClientAccess, canAccessAll, requireAuth, requirePermission } from '../middleware/auth.js';
+import { extractPdfFormFields, fillPdfTemplateBytes } from '../../../shared/src/pdf-filler.js';
+import { computePdfValidationState, normIt } from '../../../shared/src/validators.js';
+// @ts-expect-error ESM mjs module
+import { buildUniversalTemplates } from '../pdf/build-moduli-v3.mjs';
+import { buildPrefill } from '../pdf/scheda-prefill.js';
+import { buildClientPayloadFromPdf, noteVolture, pdfSupplyCodes, syncSupplyPointsFromPdf } from '../pdf/scheda-to-client.js';
+import { checkClientIdentity, checkSupplyCodesForClient, normalizeClientFields } from '../services/client-identity.js';
+
+export const pdfFormsRouter = Router();
+pdfFormsRouter.use(requireAuth);
+
+const pdfMemUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
+
+function getTemplatePath(mode: 'privati' | 'business'): string {
+  return path.join(TEMPLATES_DIR, mode === 'business' ? 'modulo-business-luce-gas-v3.pdf' : 'modulo-privati-luce-gas-v3.pdf');
+}
+
+pdfFormsRouter.get('/templates/settings', async (_req, res, next) => {
+  try {
+    const rows = await db.select().from(pdfTemplateSettings).limit(1);
+    res.json({ settings: rows[0] || null });
+  } catch (err) {
+    next(err);
+  }
+});
+
+pdfFormsRouter.put('/templates/settings', requirePermission('settings.manage'), async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const cfg = {
+      agencyName: String(b.agencyName || 'WATTLY').trim(),
+      subtitle: String(b.subtitle || 'SCHEDA UNIVERSALE RACCOLTA DATI LUCE & GAS').trim(),
+      versionLabel: String(b.versionLabel || '3.0').trim(),
+      defaultFooterNote: String(b.defaultFooterNote || 'Modulo universale raccolta dati conforme ai requisiti dei mandanti Energia & Gas.').trim()
+    };
+    const buildRes = buildUniversalTemplates(cfg, TEMPLATES_DIR);
+    const now = new Date().toISOString();
+    await db
+      .update(pdfTemplateSettings)
+      .set({
+        ...cfg,
+        privatiUpdatedAt: now,
+        businessUpdatedAt: now
+      })
+      .where(eq(pdfTemplateSettings.id, 1));
+    const updated = await db.select().from(pdfTemplateSettings).limit(1);
+    res.json({ settings: updated[0], buildRes });
+  } catch (err) {
+    next(err);
+  }
+});
+
+pdfFormsRouter.get('/templates/:mode/blank', (req, res) => {
+  const mode = req.params.mode === 'business' ? 'business' : 'privati';
+  const filePath = getTemplatePath(mode);
+  if (!fs.existsSync(filePath)) {
+    res.status(404).json({ error: 'Template PDF non ancora generato' });
+    return;
+  }
+  res.download(filePath, mode === 'business' ? 'modulo-aziende-universale-v3.pdf' : 'modulo-privati-universale-v3.pdf');
+});
+
+pdfFormsRouter.get('/prefill/:clientId', async (req, res, next) => {
+  try {
+    const clientId = parseInt(req.params.clientId, 10);
+    if (isNaN(clientId)) { res.status(400).json({ error: 'ID non valido' }); return; }
+    const client = await assertClientAccess(clientId, req.user!);
+    if (!client) { res.status(404).json({ error: 'Cliente non trovato o accesso negato' }); return; }
+
+    const sps = await db.select().from(supplyPoints).where(eq(supplyPoints.clientId, clientId));
+    const luceSp = req.query.luceSpId ? sps.find((s) => s.id === Number(req.query.luceSpId)) : sps.find((s) => s.commodity === 'LUCE');
+    const gasSp = req.query.gasSpId ? sps.find((s) => s.id === Number(req.query.gasSpId)) : sps.find((s) => s.commodity === 'GAS');
+
+    const { mode, values, checkboxes } = buildPrefill(client, luceSp, gasSp, {
+      agente: req.user!.fullName,
+      supplierName: String(req.query.supplierName || ''),
+      offerName: String(req.query.offerName || '')
+    });
+    res.json({ mode, values, checkboxes, supplyPoints: sps });
+  } catch (err) {
+    next(err);
+  }
+});
+
+pdfFormsRouter.post('/generate', async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const mode: 'privati' | 'business' = b.mode === 'business' ? 'business' : 'privati';
+    const values: Record<string, string> = b.values || {};
+    const checkboxes: Record<string, boolean> = b.checkboxes || {};
+    const computedValidation = computePdfValidationState(mode, values);
+    const invalidFields: Record<string, boolean> =
+      b.invalidFields && Object.keys(b.invalidFields).length > 0 ? b.invalidFields : computedValidation.invalidFields;
+    const validFields: Record<string, boolean> =
+      b.validFields && Object.keys(b.validFields).length > 0 ? b.validFields : computedValidation.validFields;
+
+    const clientId = b.saveToClientId ? Number(b.saveToClientId) : null;
+    if (clientId) {
+      const client = await assertClientAccess(clientId, req.user!);
+      if (!client) { res.status(403).json({ error: 'Cliente non trovato o accesso negato' }); return; }
+
+      const now = new Date().toISOString();
+      const updateClient = buildClientPayloadFromPdf(mode, values, checkboxes, client);
+      delete updateClient.clientType; // Preserve existing clientType unless imported fresh
+      normalizeClientFields(updateClient as Record<string, unknown>);
+      checkClientIdentity(updateClient as Record<string, unknown>, { user: req.user!, clientId, previous: client as unknown as Record<string, unknown> });
+      const volture = checkSupplyCodesForClient(pdfSupplyCodes(values), { user: req.user!, clientId, confirmed: b.confermaVoltura === true });
+      updateClient.updatedAt = now;
+      await db.update(clients).set(updateClient).where(eq(clients.id, clientId));
+      await syncSupplyPointsFromPdf(clientId, mode, values, checkboxes, {
+        luceSpId: b.luceSpId ? Number(b.luceSpId) : null,
+        gasSpId: b.gasSpId ? Number(b.gasSpId) : null
+      });
+      await noteVolture(clientId, volture, req.user!.id, now);
+    }
+
+    const tplPath = getTemplatePath(mode);
+    if (!fs.existsSync(tplPath)) {
+      res.status(404).json({ error: 'Template PDF v3.0 non trovato su disco' });
+      return;
+    }
+    const tplBytes = new Uint8Array(fs.readFileSync(tplPath));
+    const filledBytes = fillPdfTemplateBytes(tplBytes, values, checkboxes, invalidFields, validFields);
+
+    if (clientId && b.attachToClient) {
+      const clientDir = path.join(UPLOADS_DIR, String(clientId));
+      fs.mkdirSync(clientDir, { recursive: true });
+      const fileName = `modulo_${mode}_v3_${Date.now()}.pdf`;
+      const absPath = path.join(clientDir, fileName);
+      fs.writeFileSync(absPath, filledBytes);
+      const now = new Date().toISOString();
+      await db.insert(mediaFiles).values({
+        clientId,
+        category: 'MODULO_UNIVERSALE_PDF',
+        originalName: fileName,
+        storedPath: path.relative(UPLOADS_DIR, absPath),
+        mimeType: 'application/pdf',
+        sizeBytes: filledBytes.length,
+        notes: `Generato da compilatore universale v3.0 (${values.fornitore_destinazione || 'Generico'})`,
+        uploadedByUserId: req.user!.id,
+        createdAt: now
+      });
+      await db.insert(timelineEvents).values({
+        clientId,
+        eventDate: now.slice(0, 10),
+        eventType: 'PDF_GENERATO',
+        supplierName: values.fornitore_destinazione || null,
+        offerCte: values.offerta_tariffa || null,
+        title: `Generato Modulo Universale PDF (${mode === 'business' ? 'Azienda' : 'Privato'})`,
+        documentRef: fileName,
+        createdByUserId: req.user!.id,
+        createdAt: now
+      });
+    }
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="modulo-${mode}-compilato-v3.pdf"`);
+    res.send(Buffer.from(filledBytes));
+  } catch (err) {
+    next(err);
+  }
+});
+
+pdfFormsRouter.post('/parse', pdfMemUpload.single('file'), (req, res, next) => {
+  try {
+    if (!req.file || !req.file.buffer) {
+      res.status(400).json({ error: 'Caricare un file PDF v3.0 compilato' });
+      return;
+    }
+    const parsed = extractPdfFormFields(
+      new Uint8Array(req.file.buffer),
+      (buf) => new Uint8Array(zlib.inflateSync(buf))
+    );
+    const validation = computePdfValidationState(parsed.mode, parsed.values);
+
+    // Search possible existing clients visible to this user
+    const user = req.user!;
+    const all = canAccessAll(user);
+    const cf = (parsed.values.codice_fiscale || '').trim().toUpperCase();
+    const piva = (parsed.values.partita_iva || '').trim();
+    const cfAz = (parsed.values.cf_azienda || '').trim().toUpperCase();
+    const pod = (parsed.values.luce_pod || '').trim().toUpperCase();
+    const pdr = (parsed.values.gas_pdr || '').trim();
+    const nameKey = parsed.mode === 'privati'
+      ? normIt(`${parsed.values.cognome || ''} ${parsed.values.nome || ''}`)
+      : normIt(parsed.values.ragione_sociale || '');
+
+    const matchedMap = new Map<number, { id: number; displayName: string; clientType: string; reason: string }>();
+    const agentClause = all ? '' : ' AND cl.assigned_agent_id = ?';
+    const agentArg = all ? [] : [user.id];
+
+    const addMatches = (rows: Array<{ id: number; display_name: string; client_type: string }>, reason: string) => {
+      for (const r of rows) {
+        if (!matchedMap.has(r.id)) {
+          matchedMap.set(r.id, { id: r.id, displayName: r.display_name, clientType: r.client_type, reason });
+        }
+      }
+    };
+
+    if (cf) {
+      addMatches(
+        sqlite.prepare(`SELECT id, display_name, client_type FROM clients cl WHERE UPPER(COALESCE(codice_fiscale,'')) = ?${agentClause}`).all(cf, ...agentArg) as any,
+        `Codice Fiscale ${cf}`
+      );
+    }
+    if (piva) {
+      addMatches(
+        sqlite.prepare(`SELECT id, display_name, client_type FROM clients cl WHERE COALESCE(partita_iva,'') = ?${agentClause}`).all(piva, ...agentArg) as any,
+        `Partita IVA ${piva}`
+      );
+    }
+    if (cfAz) {
+      addMatches(
+        sqlite.prepare(`SELECT id, display_name, client_type FROM clients cl WHERE UPPER(COALESCE(cf_azienda,'')) = ?${agentClause}`).all(cfAz, ...agentArg) as any,
+        `CF Azienda ${cfAz}`
+      );
+    }
+    if (pod || pdr) {
+      const codes = [pod, pdr].filter(Boolean);
+      for (const code of codes) {
+        addMatches(
+          sqlite.prepare(
+            `SELECT DISTINCT cl.id, cl.display_name, cl.client_type
+             FROM supply_points sp
+             INNER JOIN clients cl ON sp.client_id = cl.id
+             WHERE UPPER(COALESCE(sp.code,'')) = ?${agentClause}`
+          ).all(code.toUpperCase(), ...agentArg) as any,
+          `POD/PDR ${code}`
+        );
+      }
+    }
+    if (nameKey && nameKey.length >= 3) {
+      addMatches(
+        sqlite.prepare(`SELECT id, display_name, client_type FROM clients cl WHERE UPPER(display_name) LIKE ?${agentClause} LIMIT 5`).all(`%${nameKey}%`, ...agentArg) as any,
+        'Nominativo simile'
+      );
+    }
+
+    res.json({
+      ...parsed,
+      validation,
+      matchedClients: Array.from(matchedMap.values()).slice(0, 8)
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+pdfFormsRouter.post('/import', pdfMemUpload.single('file'), async (req, res, next) => {
+  try {
+    let body = req.body || {};
+    if (typeof body.payload === 'string') {
+      try {
+        body = JSON.parse(body.payload);
+      } catch {
+        res.status(400).json({ error: 'Payload JSON non valido' });
+        return;
+      }
+    }
+
+    let mode: 'privati' | 'business' = body.mode === 'business' ? 'business' : 'privati';
+    let values: Record<string, string> = body.values || {};
+    let checkboxes: Record<string, boolean> = body.checkboxes || {};
+
+    if (req.file && (!body.values || Object.keys(body.values).length === 0)) {
+      const parsed = extractPdfFormFields(
+        new Uint8Array(req.file.buffer),
+        (buf) => new Uint8Array(zlib.inflateSync(buf))
+      );
+      mode = parsed.mode;
+      values = parsed.values;
+      checkboxes = parsed.checkboxes;
+    }
+
+    const now = new Date().toISOString();
+    const targetClientId = body.targetClientId ? Number(body.targetClientId) : null;
+    let clientId: number;
+    let created = false;
+    let volture: string[] = [];
+
+    if (targetClientId) {
+      const existing = await assertClientAccess(targetClientId, req.user!);
+      if (!existing) { res.status(403).json({ error: 'Cliente non trovato o accesso negato' }); return; }
+      const updateData = buildClientPayloadFromPdf(mode, values, checkboxes, existing);
+      delete updateData.clientType;
+      normalizeClientFields(updateData as Record<string, unknown>);
+      checkClientIdentity(updateData as Record<string, unknown>, { user: req.user!, clientId: targetClientId, previous: existing as unknown as Record<string, unknown> });
+      volture = checkSupplyCodesForClient(pdfSupplyCodes(values), { user: req.user!, clientId: targetClientId, confirmed: body.confermaVoltura === true });
+      updateData.updatedAt = now;
+      await db.update(clients).set(updateData).where(eq(clients.id, targetClientId));
+      clientId = targetClientId;
+    } else {
+      const insertData = buildClientPayloadFromPdf(mode, values, checkboxes, null);
+      normalizeClientFields(insertData as Record<string, unknown>);
+      checkClientIdentity(insertData as Record<string, unknown>, { user: req.user! });
+      volture = checkSupplyCodesForClient(pdfSupplyCodes(values), { user: req.user!, clientId: null, confirmed: body.confermaVoltura === true });
+      const inserted = await db
+        .insert(clients)
+        .values({
+          ...insertData,
+          assignedAgentId: req.user!.id,
+          createdAt: now,
+          updatedAt: now
+        } as typeof clients.$inferInsert)
+        .returning();
+      clientId = inserted[0].id;
+      created = true;
+    }
+
+    await syncSupplyPointsFromPdf(clientId, mode, values, checkboxes);
+    await noteVolture(clientId, volture, req.user!.id, now);
+
+    let savedMediaName: string | null = null;
+    if (req.file && body.attachPdf !== false) {
+      const clientDir = path.join(UPLOADS_DIR, String(clientId));
+      fs.mkdirSync(clientDir, { recursive: true });
+      const origBase = path.basename(req.file.originalname || `modulo_${mode}_importato.pdf`).replace(/[^a-zA-Z0-9._-]/g, '_');
+      const fileName = `${Date.now()}_${origBase}`;
+      const absPath = path.join(clientDir, fileName);
+      fs.writeFileSync(absPath, req.file.buffer);
+      savedMediaName = req.file.originalname || fileName;
+      await db.insert(mediaFiles).values({
+        clientId,
+        category: 'MODULO_UNIVERSALE_PDF',
+        originalName: savedMediaName,
+        storedPath: path.relative(UPLOADS_DIR, absPath),
+        mimeType: 'application/pdf',
+        sizeBytes: req.file.buffer.length,
+        notes: `Importato da Modulo PDF Universale v3.0 (${values.fornitore_destinazione || 'Offline'})`,
+        uploadedByUserId: req.user!.id,
+        createdAt: now
+      });
+    }
+
+    await db.insert(timelineEvents).values({
+      clientId,
+      eventDate: now.slice(0, 10),
+      eventType: 'PDF_IMPORTATO',
+      supplierName: values.fornitore_destinazione || null,
+      offerCte: values.offerta_tariffa || null,
+      title: created
+        ? `Creato cliente da Modulo PDF v3.0 (${mode === 'business' ? 'Azienda' : 'Privato'})`
+        : `Aggiornato cliente e utenze da Modulo PDF v3.0`,
+      documentRef: savedMediaName,
+      createdByUserId: req.user!.id,
+      createdAt: now
+    });
+
+    const clientRows = await db.select().from(clients).where(eq(clients.id, clientId)).limit(1);
+    const spRows = await db.select().from(supplyPoints).where(eq(supplyPoints.clientId, clientId));
+    res.status(created ? 201 : 200).json({
+      created,
+      client: clientRows[0],
+      supplyPoints: spRows
+    });
+  } catch (err) {
+    next(err);
+  }
+});

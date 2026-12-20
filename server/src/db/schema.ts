@@ -1,0 +1,571 @@
+import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+
+export const users = sqliteTable('users', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  email: text('email').unique(), // facoltativa: l'accesso avviene con lo username
+  username: text('username'),
+  mustChangePassword: integer('must_change_password', { mode: 'boolean' }).notNull().default(false),
+  passwordHash: text('password_hash').notNull(),
+  fullName: text('full_name').notNull(), // calcolato da nome + cognome (o ragione sociale) quando presenti
+  // Profilo base, tenuto allineato al ruolo (role_id): 'admin' = ruolo Amministratore, 'backoffice' = ruolo che vede
+  // tutti i clienti, 'agent' = gli altri. I permessi veri sono quelli del ruolo (tabella role_permissions).
+  role: text('role').notNull().default('agent'),
+  vatNumber: text('vat_number'),
+  phone: text('phone'),
+  active: integer('active', { mode: 'boolean' }).notNull().default(true),
+  createdAt: text('created_at').notNull(),
+  // colonne aggiunte dalla migrazione 8 (Fase 32): ruolo e dati anagrafici separati
+  roleId: integer('role_id'),
+  nome: text('nome'),
+  cognome: text('cognome'),
+  ragioneSociale: text('ragione_sociale'),
+  codiceFiscale: text('codice_fiscale'),
+  pec: text('pec'),
+  cellulare: text('cellulare'),
+  birthDate: text('birth_date'),
+  birthPlace: text('birth_place'),
+  birthProv: text('birth_prov'),
+  indirizzoVia: text('indirizzo_via'),
+  indirizzoCiv: text('indirizzo_civ'),
+  indirizzoCap: text('indirizzo_cap'),
+  indirizzoComune: text('indirizzo_comune'),
+  indirizzoProv: text('indirizzo_prov'),
+  iban: text('iban'),
+  enasarco: text('enasarco'),
+  notes: text('notes')
+});
+
+// Ruoli e permessi (RBAC, migrazione 8): i ruoli di sistema non si eliminano; l'Amministratore ha sempre tutti i permessi
+export const roles = sqliteTable('roles', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  slug: text('slug').notNull().unique(),
+  name: text('name').notNull(),
+  description: text('description'),
+  isSystem: integer('is_system', { mode: 'boolean' }).notNull().default(false),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+});
+
+export const rolePermissions = sqliteTable(
+  'role_permissions',
+  {
+    roleId: integer('role_id').notNull().references(() => roles.id, { onDelete: 'cascade' }),
+    permission: text('permission').notNull()
+  },
+  (t) => [primaryKey({ columns: [t.roleId, t.permission] })]
+);
+
+export const sessions = sqliteTable('sessions', {
+  token: text('token').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  uaHash: text('ua_hash'),
+  lastSeenAt: text('last_seen_at'),
+  expiresAt: text('expires_at').notNull(),
+  createdAt: text('created_at').notNull()
+});
+
+export const clients = sqliteTable('clients', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  assignedAgentId: integer('assigned_agent_id').notNull().references(() => users.id),
+  clientType: text('client_type').notNull().default('PRIVATE'), // 'PRIVATE' | 'BUSINESS' | 'CONDOMINIUM'
+  displayName: text('display_name').notNull(),
+
+  // Privato
+  cognome: text('cognome'),
+  nome: text('nome'),
+  sesso: text('sesso'), // 'M' | 'F'
+  birthDate: text('birth_date'),
+  birthPlace: text('birth_place'),
+  birthProv: text('birth_prov'),
+  codiceFiscale: text('codice_fiscale'),
+  cittadinanza: text('cittadinanza'),
+  permessoSoggiornoNum: text('permesso_soggiorno_num'),
+  permessoSoggiornoScad: text('permesso_soggiorno_scad'),
+  tesseraSanitariaFlag: integer('tessera_sanitaria_flag', { mode: 'boolean' }).notNull().default(false),
+  vulnerabileFlag: integer('vulnerabile_flag', { mode: 'boolean' }).notNull().default(false),
+  vulnerabileMotivo: text('vulnerabile_motivo'),
+  bonusSocialeFlag: integer('bonus_sociale_flag', { mode: 'boolean' }).notNull().default(false),
+
+  // Azienda / Condominio
+  ragioneSociale: text('ragione_sociale'),
+  formaGiuridica: text('forma_giuridica'),
+  partitaIva: text('partita_iva'),
+  cfAzienda: text('cf_azienda'),
+  ateco: text('ateco'),
+  sdi: text('sdi'),
+  pec: text('pec'),
+  emailAmm: text('email_amm'),
+  telAziendale: text('tel_aziendale'),
+  referenteOperativo: text('referente_operativo'),
+  referenteInVisura: integer('referente_in_visura', { mode: 'boolean' }).notNull().default(false),
+  regimeIva: text('regime_iva').default('ORDINARIA_22'), // 'ORDINARIA_22' | 'AGEVOLATA_10' | 'ESENTE'
+  acciseAgevolate: integer('accise_agevolate', { mode: 'boolean' }).notNull().default(false),
+  timbroDisponibile: integer('timbro_disponibile', { mode: 'boolean' }).notNull().default(false),
+  visuraDate: text('visura_date'),
+  reaNumber: text('rea_number'),
+  condominioConAmm: integer('condominio_con_amm', { mode: 'boolean' }).notNull().default(false),
+  studioAmmNome: text('studio_amm_nome'),
+  studioAmmPiva: text('studio_amm_piva'),
+  studioAmmContatti: text('studio_amm_contatti'),
+  numUnitaImmobiliari: integer('num_unita_immobiliari'),
+
+  // Legale Rappresentante (Business / Condominio)
+  rappCognome: text('rapp_cognome'),
+  rappNome: text('rapp_nome'),
+  rappSesso: text('rapp_sesso'),
+  rappQualifica: text('rapp_qualifica'),
+  rappBirthDate: text('rapp_birth_date'),
+  rappBirthPlace: text('rapp_birth_place'),
+  rappBirthProv: text('rapp_birth_prov'),
+  rappCf: text('rapp_cf'),
+  rappCellulare: text('rapp_cellulare'),
+  rappDocTipo: text('rapp_doc_tipo'), // 'CI' | 'PATENTE' | 'PASSAPORTO'
+  rappDocNumero: text('rapp_doc_numero'),
+  rappDocEmessoDa: text('rapp_doc_emesso_da'),
+  rappDocRilascio: text('rapp_doc_rilascio'),
+  rappDocScadenza: text('rapp_doc_scadenza'),
+
+  // Contatti & Documento Privato
+  email: text('email'),
+  cellulare: text('cellulare'),
+  telefonoFisso: text('telefono_fisso'),
+  docTipo: text('doc_tipo'), // 'CI' | 'PATENTE' | 'PASSAPORTO'
+  docNumero: text('doc_numero'),
+  docEmessoDa: text('doc_emesso_da'),
+  docRilascio: text('doc_rilascio'),
+  docScadenza: text('doc_scadenza'),
+
+  // Delegato / Tutore
+  delegatoFlag: integer('delegato_flag', { mode: 'boolean' }).notNull().default(false),
+  delegatoNome: text('delegato_nome'),
+  delegatoCf: text('delegato_cf'),
+  delegatoRelazione: text('delegato_relazione'),
+  delegatoDocNum: text('delegato_doc_num'),
+
+  // Indirizzi
+  residenzaVia: text('residenza_via'),
+  residenzaCiv: text('residenza_civ'),
+  residenzaCap: text('residenza_cap'),
+  residenzaComune: text('residenza_comune'),
+  residenzaProv: text('residenza_prov'),
+  fatturazioneDiversa: integer('fatturazione_diversa', { mode: 'boolean' }).notNull().default(false),
+  fatturazioneVia: text('fatturazione_via'),
+  fatturazioneCiv: text('fatturazione_civ'),
+  fatturazioneCap: text('fatturazione_cap'),
+  fatturazioneComune: text('fatturazione_comune'),
+  fatturazioneProv: text('fatturazione_prov'),
+
+  // Pagamento & Bolletta
+  modalitaPagamento: text('modalita_pagamento').default('SDD'), // 'SDD' | 'BOLLETTINO'
+  bollettaModalita: text('bolletta_modalita').default('WEB'), // 'WEB' | 'CARTACEA' | 'SOLO_SDI'
+  iban: text('iban'),
+  ccIntestatarioTipo: text('cc_intestatario_tipo').default('STESSO'), // 'STESSO' | 'DIVERSO' | 'COINTESTATO'
+  ccIntestatarioNome: text('cc_intestatario_nome'),
+  ccIntestatarioCf: text('cc_intestatario_cf'),
+  ccSecondoIntestatarioNome: text('cc_secondo_intestatario_nome'),
+  ccSecondoIntestatarioCf: text('cc_secondo_intestatario_cf'),
+
+  // Quality Call & Consensi
+  fasciaOrariaQc: text('fascia_oraria_qc'),
+  modalitaContatto: text('modalita_contatto'), // 'APPUNTAMENTO' | 'PORTA_A_PORTA' | 'CONTATTO_CLIENTE'
+  consensoPrivacy: integer('consenso_privacy', { mode: 'boolean' }).notNull().default(true),
+  consensoMarketing: integer('consenso_marketing', { mode: 'boolean' }).notNull().default(false),
+  consensoProfilazione: integer('consenso_profilazione', { mode: 'boolean' }).notNull().default(false),
+  rinunciaRipensamento: integer('rinuncia_ripensamento', { mode: 'boolean' }).notNull().default(false),
+  // colonne aggiunte da migrate.ts (lotto v6, dati richiesti dalle PDA)
+  consensoTerzi: integer('consenso_terzi', { mode: 'boolean' }).notNull().default(false),
+  settoreMerceologico: text('settore_merceologico'),
+  tipoAbitazione: text('tipo_abitazione'), // 'CONDOMINIO' | 'CASA_INDIPENDENTE'
+
+  tags: text('tags'),
+  notes: text('notes'),
+  importRef: text('import_ref'), // colonna aggiunta da migrate.ts (lotto v8): origine dati pregressi
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+});
+
+export const supplyPoints = sqliteTable('supply_points', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  clientId: integer('client_id').notNull().references(() => clients.id, { onDelete: 'cascade' }),
+  commodity: text('commodity').notNull(), // 'LUCE' | 'GAS'
+  code: text('code'), // POD or PDR
+  indirizzoUgualePrincipale: integer('indirizzo_uguale_principale', { mode: 'boolean' }).notNull().default(true),
+  via: text('via'),
+  civico: text('civico'),
+  scalaInterno: text('scala_interno'),
+  cap: text('cap'),
+  comune: text('comune'),
+  provincia: text('provincia'),
+  titoloImmobile: text('titolo_immobile'), // 'PROPRIETARIO' | 'AFFITTO' | 'COMODATO' | 'USUFRUTTO' | 'ALTRO'
+  catastoFoglio: text('catasto_foglio'),
+  catastoParticella: text('catasto_particella'),
+  catastoSubalterno: text('catasto_subalterno'),
+  tipologiaCliente: text('tipologia_cliente'), // 'dom_res' | 'non_res' | 'pertinenza' | 'bta' | 'condominio' | 'comm' | 'ind'
+  mercatoAttuale: text('mercato_attuale'), // 'LIBERO' | 'TUTELA' | 'STG' | 'VULNERABILE' | 'SALVAGUARDIA'
+  fornitoreAttuale: text('fornitore_attuale'),
+  distributore: text('distributore'),
+  potenzaImpegnataKw: real('potenza_impegnata_kw'),
+  potenzaDisponibileKw: real('potenza_disponibile_kw'),
+  tensione: text('tensione'), // 'BT_230' | 'BT_400' | 'MT'
+  fasi: text('fasi'), // 'MONOFASE' | 'TRIFASE'
+  consumoAnnuo: real('consumo_annuo'),
+  spesaAnnua: real('spesa_annua'),
+  gasUsiJson: text('gas_usi_json'), // JSON string: { risc, cottura, acqua, tec, proc }
+  gasMatricola: text('gas_matricola'),
+  gasClasseCalibro: text('gas_classe_calibro'),
+  gasRemi: text('gas_remi'),
+  gasProfiloPrelievo: text('gas_profilo_prelievo'),
+  gasLettura: text('gas_lettura'),
+  // colonne aggiunte da migrate.ts (lotto v6, dati richiesti dalle PDA)
+  opzioneTariffaria: text('opzione_tariffaria'), // luce: 'MONORARIA' | 'BIORARIA' | 'MULTIORARIA'
+  codiceUso: text('codice_uso'), // codice/categoria d'uso indicato in bolletta
+  notes: text('notes'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+});
+
+export const suppliers = sqliteTable('suppliers', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  slug: text('slug').notNull().unique(),
+  name: text('name').notNull(),
+  category: text('category').notNull().default('MANDATE_AVAILABLE'), // 'MANDATE_ACTIVE' | 'MANDATE_AVAILABLE' | 'HISTORIC_OUTGOING'
+  priorityRank: integer('priority_rank').notNull().default(99),
+  boxShareId: text('box_share_id'),
+  isActiveMandate: integer('is_active_mandate', { mode: 'boolean' }).notNull().default(true),
+  rulesJson: text('rules_json').notNull(),
+  notes: text('notes'),
+  updatedAt: text('updated_at').notNull()
+});
+
+export const contracts = sqliteTable('contracts', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  clientId: integer('client_id').notNull().references(() => clients.id, { onDelete: 'cascade' }),
+  supplyPointId: integer('supply_point_id').references(() => supplyPoints.id, { onDelete: 'set null' }),
+  assignedAgentId: integer('assigned_agent_id').notNull().references(() => users.id),
+  supplierId: integer('supplier_id').references(() => suppliers.id, { onDelete: 'set null' }),
+  supplierName: text('supplier_name').notNull(),
+  mandateChannel: text('mandate_channel').default('Portale mandante'),
+  commodity: text('commodity').notNull(), // 'LUCE' | 'GAS' | 'DUAL'
+  operationType: text('operation_type').notNull().default('SWITCH'),
+  offerName: text('offer_name'),
+  cteCode: text('cte_code'),
+  priceType: text('price_type').default('FIX'), // 'FIX' | 'VAR' | 'MISTA' | 'TUTELA' | 'STG'
+  status: text('status').notNull().default('FIRMATO'),
+  signDate: text('sign_date'),
+  portalUploadDate: text('portal_upload_date'),
+  activationDate: text('activation_date'),
+  durationMonths: integer('duration_months'),
+  expiryDate: text('expiry_date'),
+  isIndefinite: integer('is_indefinite', { mode: 'boolean' }).notNull().default(false),
+  crmContractCode: text('crm_contract_code'),
+  partnerOutcome: text('partner_outcome'),
+  koReason: text('ko_reason'),
+  ridFlag: integer('rid_flag', { mode: 'boolean' }).notNull().default(false),
+  webFlag: integer('web_flag', { mode: 'boolean' }).notNull().default(false),
+  commissionExpected: real('commission_expected'),
+  commissionPaid: real('commission_paid'),
+  paymentDate: text('payment_date'),
+  prevHolderName: text('prev_holder_name'),
+  prevHolderCfPiva: text('prev_holder_cf_piva'),
+  sourceSection: text('source_section').default('MANUAL'),
+  legacyFileRef: text('legacy_file_ref'),
+  notes: text('notes'),
+  mandateId: integer('mandate_id'), // colonna aggiunta da migrate.ts (lotto v7) → agent_mandates.id
+  importRef: text('import_ref'), // colonna aggiunta da migrate.ts (lotto v8): origine dati pregressi
+  portalStatus: text('portal_status'), // colonna aggiunta da migrate.ts (lotto v2)
+  portalSyncedAt: text('portal_synced_at'), // colonna aggiunta da migrate.ts (lotto v2)
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+});
+
+export const timelineEvents = sqliteTable('timeline_events', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  clientId: integer('client_id').notNull().references(() => clients.id, { onDelete: 'cascade' }),
+  supplyPointId: integer('supply_point_id').references(() => supplyPoints.id, { onDelete: 'set null' }),
+  contractId: integer('contract_id').references(() => contracts.id, { onDelete: 'set null' }),
+  eventDate: text('event_date').notNull(),
+  eventType: text('event_type').notNull(),
+  supplierName: text('supplier_name'),
+  offerCte: text('offer_cte'),
+  title: text('title').notNull(),
+  description: text('description'),
+  documentRef: text('document_ref'),
+  createdByUserId: integer('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: text('created_at').notNull()
+});
+
+export const mediaFiles = sqliteTable('media_files', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  clientId: integer('client_id').notNull().references(() => clients.id, { onDelete: 'cascade' }),
+  supplyPointId: integer('supply_point_id').references(() => supplyPoints.id, { onDelete: 'set null' }),
+  contractId: integer('contract_id').references(() => contracts.id, { onDelete: 'set null' }),
+  category: text('category').notNull().default('ALTRO'),
+  originalName: text('original_name').notNull(),
+  storedPath: text('stored_path').notNull(),
+  mimeType: text('mime_type').notNull(),
+  sizeBytes: integer('size_bytes').notNull().default(0),
+  issueDate: text('issue_date'),
+  expiryDate: text('expiry_date'),
+  notes: text('notes'),
+  uploadedByUserId: integer('uploaded_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: text('created_at').notNull()
+});
+
+export const pdfTemplateSettings = sqliteTable('pdf_template_settings', {
+  id: integer('id').primaryKey(),
+  agencyName: text('agency_name').notNull(),
+  subtitle: text('subtitle').notNull(),
+  versionLabel: text('version_label').notNull(),
+  defaultFooterNote: text('default_footer_note').notNull(),
+  privatiUpdatedAt: text('privati_updated_at'),
+  businessUpdatedAt: text('business_updated_at')
+});
+
+export const territorialRules = sqliteTable('territorial_rules', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  supplierSlug: text('supplier_slug').notNull(),
+  ruleKind: text('rule_kind').notNull(), // tipo di regola, definito dai moduli privati che la usano
+  comuneNorm: text('comune_norm'),
+  comuneDisplay: text('comune_display'),
+  provincia: text('provincia'),
+  regione: text('regione'),
+  cap: text('cap'),
+  belfiore: text('belfiore'),
+  remiCode: text('remi_code'),
+  servizioEe: integer('servizio_ee'),
+  societaEe: text('societa_ee'),
+  servizioGas: integer('servizio_gas'),
+  societaGas: text('societa_gas'),
+  statoZona: text('stato_zona'),
+  distributore: text('distributore'),
+  sourceFile: text('source_file'),
+  updatedAt: text('updated_at').notNull()
+});
+
+export const modulisticaItems = sqliteTable('modulistica_items', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  supplierLabel: text('supplier_label').notNull(),
+  supplierSlug: text('supplier_slug'),
+  folderPath: text('folder_path').notNull(),
+  fileName: text('file_name').notNull(),
+  category: text('category').notNull(), // 'CTE' | 'PDA' | 'VADEMECUM' | 'QUALITY_CALL' | 'MODULISTICA' | 'PIANO_PROVVIGIONALE' | 'ESEMPI' | 'ALTRO'
+  fileType: text('file_type'),
+  sizeKb: integer('size_kb').notNull().default(0),
+  updatedDate: text('updated_date'),
+  createdDate: text('created_date'),
+  expiryDate: text('expiry_date'),
+  offerStatus: text('offer_status').notNull().default('ND'),
+  isLocal: integer('is_local', { mode: 'boolean' }).notNull().default(false),
+  localPath: text('local_path'),
+  boxUrl: text('box_url'),
+  // colonne aggiunte da migrate.ts (lotto v2)
+  remoteFileId: text('remote_file_id'),
+  removedAt: text('removed_at'),
+  portalId: integer('portal_id'),
+  syncedAt: text('synced_at').notNull()
+});
+
+
+// ---------------------------------------------------------------------------
+// Tabelle create con SQL diretto (server/src/db/migrate.ts e services/extraction.ts).
+// Le definizioni qui sotto le descrivono per Drizzle e per la futura migrazione a PostgreSQL:
+// se si modifica una colonna, aggiornare entrambi i punti.
+
+export const appSettings = sqliteTable('app_settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  updatedAt: text('updated_at').notNull()
+});
+
+export const portals = sqliteTable('portals', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  slug: text('slug').notNull().unique(),
+  name: text('name').notNull(),
+  baseUrl: text('base_url').notNull(),
+  adapter: text('adapter').notNull().default('filament-report'),
+  configJson: text('config_json').notNull().default('{}'),
+  active: integer('active', { mode: 'boolean' }).notNull().default(true),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+});
+
+export const portalAccounts = sqliteTable(
+  'portal_accounts',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    portalId: integer('portal_id').notNull().references(() => portals.id, { onDelete: 'cascade' }),
+    username: text('username').notNull(),
+    secretEnc: text('secret_enc'), // AES-256-GCM, chiave in data/.secret.key
+    autoSync: integer('auto_sync', { mode: 'boolean' }).notNull().default(true),
+    portalDisplayName: text('portal_display_name'),
+    lastLoginAt: text('last_login_at'),
+    lastSyncAt: text('last_sync_at'),
+    lastSyncStatus: text('last_sync_status'),
+    lastError: text('last_error'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull()
+  },
+  (t) => [uniqueIndex('portal_accounts_user_portal').on(t.userId, t.portalId)]
+);
+
+export const portalContracts = sqliteTable(
+  'portal_contracts',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    portalId: integer('portal_id').notNull().references(() => portals.id, { onDelete: 'cascade' }),
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    lineKey: text('line_key').notNull(),
+    sourcePage: text('source_page'),
+    contractCode: text('contract_code'),
+    dataContratto: text('data_contratto'),
+    dataInserimento: text('data_inserimento'),
+    ragioneSociale: text('ragione_sociale'),
+    cfPiva: text('cf_piva'),
+    gestore: text('gestore'),
+    profilo: text('profilo'),
+    tipologia: text('tipologia'),
+    offerta: text('offerta'),
+    podPdr: text('pod_pdr'),
+    potenza: text('potenza'),
+    stato: text('stato'),
+    note: text('note'),
+    esitoPartner: text('esito_partner'),
+    provvigione: real('provvigione'),
+    dataPagamento: text('data_pagamento'),
+    contractId: integer('contract_id').references(() => contracts.id, { onDelete: 'set null' }),
+    clientId: integer('client_id').references(() => clients.id, { onDelete: 'set null' }),
+    firstSeenAt: text('first_seen_at').notNull(),
+    lastSeenAt: text('last_seen_at').notNull(),
+    statusChangedAt: text('status_changed_at'),
+    previousStato: text('previous_stato')
+  },
+  (t) => [
+    uniqueIndex('portal_contracts_line').on(t.portalId, t.userId, t.lineKey),
+    index('idx_pc_user').on(t.userId, t.portalId),
+    index('idx_pc_pod').on(t.podPdr),
+    index('idx_pc_stato').on(t.stato)
+  ]
+);
+
+export const commissionPlans = sqliteTable(
+  'commission_plans',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    portalId: integer('portal_id').notNull().references(() => portals.id, { onDelete: 'cascade' }),
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    gestore: text('gestore').notNull(),
+    profilo: text('profilo'),
+    tipologia: text('tipologia'),
+    offerta: text('offerta'),
+    livello: text('livello'),
+    importo: real('importo'),
+    importoText: text('importo_text'),
+    pdfPath: text('pdf_path'),
+    syncedAt: text('synced_at').notNull()
+  },
+  (t) => [index('idx_cp_user').on(t.userId, t.portalId, t.gestore)]
+);
+
+// Mandati degli agenti (lotto v7): agenzie/terzisti condivisi e rapporti per agente
+export const agencies = sqliteTable('agencies', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull(),
+  partitaIva: text('partita_iva'),
+  referente: text('referente'),
+  email: text('email'),
+  telefono: text('telefono'),
+  portalId: integer('portal_id').references(() => portals.id, { onDelete: 'set null' }),
+  notes: text('notes'),
+  createdByUserId: integer('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  active: integer('active', { mode: 'boolean' }).notNull().default(true),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+});
+
+export const agencySuppliers = sqliteTable(
+  'agency_suppliers',
+  {
+    agencyId: integer('agency_id').notNull().references(() => agencies.id, { onDelete: 'cascade' }),
+    supplierId: integer('supplier_id').notNull().references(() => suppliers.id, { onDelete: 'cascade' })
+  },
+  (t) => [primaryKey({ columns: [t.agencyId, t.supplierId] })]
+);
+
+export const agentMandates = sqliteTable(
+  'agent_mandates',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(), // 'DIRETTO' | 'AGENZIA'
+    supplierId: integer('supplier_id').references(() => suppliers.id, { onDelete: 'set null' }),
+    agencyId: integer('agency_id').references(() => agencies.id, { onDelete: 'set null' }),
+    agentCode: text('agent_code'),
+    startDate: text('start_date'),
+    endDate: text('end_date'),
+    status: text('status').notNull().default('ATTIVO'), // 'ATTIVO' | 'SOSPESO' | 'CESSATO'
+    notes: text('notes'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull()
+  },
+  (t) => [index('idx_mandates_user').on(t.userId, t.status)]
+);
+
+// Codici agente di un mandato (migrazione 8): nessuno, uno o più; supplier_id vuoto = codice valido per tutto il mandato
+export const mandateCodes = sqliteTable(
+  'mandate_codes',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    mandateId: integer('mandate_id').notNull().references(() => agentMandates.id, { onDelete: 'cascade' }),
+    supplierId: integer('supplier_id').references(() => suppliers.id, { onDelete: 'set null' }),
+    code: text('code').notNull(),
+    notes: text('notes'),
+    createdAt: text('created_at').notNull()
+  },
+  (t) => [index('idx_mandate_codes_mandate').on(t.mandateId)]
+);
+
+// Piani provvigionali inseriti a mano per i mandati senza portale (D5, migrazione 7)
+export const mandatePlans = sqliteTable(
+  'mandate_plans',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    mandateId: integer('mandate_id').notNull().references(() => agentMandates.id, { onDelete: 'cascade' }),
+    supplierId: integer('supplier_id').notNull().references(() => suppliers.id, { onDelete: 'cascade' }),
+    clientType: text('client_type'), // 'PRIVATE' | 'BUSINESS' | 'CONDOMINIUM', vuoto = tutti
+    commodity: text('commodity'), // 'LUCE' | 'GAS' | 'DUAL', vuoto = tutte
+    offerName: text('offer_name'), // vuoto = tutte le offerte
+    amount: real('amount').notNull(),
+    validFrom: text('valid_from'),
+    validTo: text('valid_to'),
+    notes: text('notes'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull()
+  },
+  (t) => [index('idx_mandate_plans_mandate').on(t.mandateId, t.supplierId)]
+);
+
+export const portalSyncRuns = sqliteTable('portal_sync_runs', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  portalId: integer('portal_id').notNull(),
+  userId: integer('user_id').notNull(),
+  triggerKind: text('trigger_kind').notNull(),
+  status: text('status').notNull(),
+  startedAt: text('started_at').notNull(),
+  finishedAt: text('finished_at'),
+  summaryJson: text('summary_json'),
+  logText: text('log_text')
+});
+
+export const userPreferences = sqliteTable(
+  'user_preferences',
+  {
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    prefKey: text('pref_key').notNull(), // es. columns.<pagina>, sort.<pagina>
+    valueJson: text('value_json').notNull(),
+    updatedAt: text('updated_at').notNull()
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.prefKey] })]
+);
+
+// Possibili doppioni che l'utente ha deciso di lasciare separati (lotto v10, migrazione 6)

@@ -1,0 +1,158 @@
+/**
+ * Dati identificativi corretti fin dall'inserimento (19/12/2026).
+ * Il gestionale nasce per l'inserimento manuale: codice fiscale, P.IVA, IBAN e POD/PDR vengono messi in forma
+ * standard, controllati e confrontati con le schede esistenti PRIMA di salvare, così i doppioni non nascono.
+ * La pulizia dei dati storici resta compito dell'import (e della pagina "Possibili doppioni").
+ *
+ * Regole:
+ * - un codice fiscale o una P.IVA identifica un solo cliente: se esiste già si blocca e si propone la scheda esistente;
+ *   se la scheda è di un altro agente, l'agente non ne vede il nome e deve chiederla all'amministrazione;
+ * - lo stesso POD/PDR su un'altra scheda è normale per volture e subentri: si chiede conferma, non si blocca;
+ * - i formati si controllano solo sui valori nuovi o cambiati, così le schede storiche restano modificabili.
+ */
+import { sqlite } from '../db/connection.js';
+import { canAccessAll, HttpError, type AuthUser } from '../middleware/auth.js';
+import { validateCF, validateIBAN, validatePDR, validatePIVA, validatePOD } from '../../../shared/src/validators.js';
+
+type Fields = Record<string, unknown>;
+
+const compact = (v: unknown) => String(v ?? '').trim().toUpperCase().replace(/\s+/g, '');
+const pivaDigits = (v: unknown) => compact(v).replace(/^IT/, '');
+
+const CF_KEYS = ['codiceFiscale', 'cfAzienda', 'rappCf', 'delegatoCf', 'ccIntestatarioCf', 'ccSecondoIntestatarioCf'];
+const PIVA_KEYS = ['partitaIva', 'studioAmmPiva'];
+const UPPER_KEYS = ['birthProv', 'rappBirthProv', 'residenzaProv', 'fatturazioneProv', 'sdi'];
+const LOWER_KEYS = ['email', 'emailAmm', 'pec'];
+
+/** Forma standard dei campi identificativi (maiuscolo, senza spazi, P.IVA senza "IT", email in minuscolo). */
+export function normalizeClientFields(f: Fields): Fields {
+  const set = (k: string, v: string) => { f[k] = v === '' ? null : v; };
+  for (const k of CF_KEYS) if (typeof f[k] === 'string') set(k, compact(f[k]));
+  for (const k of PIVA_KEYS) if (typeof f[k] === 'string') set(k, pivaDigits(f[k]));
+  for (const k of UPPER_KEYS) if (typeof f[k] === 'string') set(k, String(f[k]).trim().toUpperCase());
+  for (const k of LOWER_KEYS) if (typeof f[k] === 'string') set(k, String(f[k]).trim().toLowerCase());
+  if (typeof f.iban === 'string') set('iban', compact(f.iban));
+  return f;
+}
+
+/** Codice fiscale valido: 16 caratteri di una persona oppure 11 cifre di una società. */
+export function isValidTaxCode(v: string): boolean {
+  if (/^\d{11}$/.test(v)) return validatePIVA(v).ok;
+  return validateCF(v).ok;
+}
+
+interface Owner { id: number; displayName: string; agentId: number | null }
+
+function duplicateError(user: AuthUser, what: string, other: Owner, field: string): HttpError {
+  if (canAccessAll(user) || other.agentId === user.id) {
+    return new HttpError(409, `${what} è già nella scheda «${other.displayName}». Apri quella scheda invece di crearne un'altra.`, {
+      code: 'CLIENTE_ESISTENTE',
+      field,
+      duplicateClientId: other.id,
+      duplicateName: other.displayName
+    });
+  }
+  return new HttpError(409, `${what} è già presente in una scheda di un altro agente: chiedi all'amministrazione di assegnartela.`, {
+    code: 'CLIENTE_ALTRO_AGENTE',
+    field
+  });
+}
+
+/**
+ * Controlla i campi identificativi di una scheda cliente prima del salvataggio.
+ * `previous` è la scheda com'era (null in creazione): i controlli valgono solo per i valori nuovi o cambiati.
+ */
+export function checkClientIdentity(f: Fields, opts: { user: AuthUser; clientId?: number | null; previous?: Fields | null }) {
+  const prev = opts.previous ? normalizeClientFields({ ...opts.previous }) : null;
+  const changed = (k: string) => f[k] != null && f[k] !== '' && (!prev || f[k] !== prev[k]);
+  const selfId = opts.clientId ?? 0;
+
+  for (const [k, label] of [['codiceFiscale', 'Codice fiscale'], ['rappCf', 'Codice fiscale del rappresentante'], ['delegatoCf', 'Codice fiscale del delegato'], ['cfAzienda', 'Codice fiscale dell\'azienda']] as const) {
+    if (changed(k) && !isValidTaxCode(String(f[k]))) {
+      throw new HttpError(400, `${label} non valido: controlla i caratteri (16 per una persona, 11 cifre per una società).`, { field: k });
+    }
+  }
+  for (const [k, label] of [['partitaIva', 'Partita IVA'], ['studioAmmPiva', 'Partita IVA dello studio amministratore']] as const) {
+    if (changed(k) && !validatePIVA(String(f[k])).ok) throw new HttpError(400, `${label} non valida: servono 11 cifre con la cifra di controllo corretta.`, { field: k });
+  }
+  if (changed('iban') && !validateIBAN(String(f.iban)).ok) throw new HttpError(400, 'IBAN non valido: controlla le cifre.', { field: 'iban' });
+
+  const find = (sql: string, ...p: Array<string | number>) =>
+    sqlite.prepare(`SELECT id, display_name as displayName, assigned_agent_id as agentId FROM clients WHERE id <> ? AND (${sql}) ORDER BY id LIMIT 1`).get(selfId, ...p) as Owner | undefined;
+
+  if (changed('codiceFiscale')) {
+    const cf = String(f.codiceFiscale);
+    const other = /^\d{11}$/.test(cf)
+      ? find("UPPER(REPLACE(TRIM(codice_fiscale), ' ', '')) = ? OR REPLACE(REPLACE(UPPER(TRIM(partita_iva)), ' ', ''), 'IT', '') = ?", cf, cf)
+      : find("UPPER(REPLACE(TRIM(codice_fiscale), ' ', '')) = ?", cf);
+    if (other) throw duplicateError(opts.user, 'Questo codice fiscale', other, 'codiceFiscale');
+  }
+  if (changed('partitaIva')) {
+    const piva = String(f.partitaIva);
+    const other = find("REPLACE(REPLACE(UPPER(TRIM(partita_iva)), ' ', ''), 'IT', '') = ? OR UPPER(REPLACE(TRIM(codice_fiscale), ' ', '')) = ?", piva, piva);
+    if (other) throw duplicateError(opts.user, 'Questa partita IVA', other, 'partitaIva');
+  }
+}
+
+/**
+ * Controllo del codice POD (luce) o PDR (gas) di un'utenza.
+ * Formato errato → errore. Già nella stessa scheda → errore. Già in un'altra scheda → serve la conferma
+ * (voltura o subentro): senza `confirmed` risponde 409 con code UTENZA_ALTRA_SCHEDA.
+ */
+export function checkSupplyCode(
+  rawCode: unknown,
+  commodity: string,
+  opts: { user: AuthUser; clientId: number; supplyPointId?: number | null; previousCode?: string | null; confirmed?: boolean }
+): string | null {
+  const code = compact(rawCode);
+  if (!code) return null;
+  if (opts.previousCode && compact(opts.previousCode) === code) return code;
+  const gas = commodity === 'GAS';
+  if (gas ? !validatePDR(code) : !validatePOD(code)) {
+    throw new HttpError(400, gas ? 'PDR non valido: sono 14 cifre.' : 'POD non valido: formato IT + 3 cifre + E + 8 cifre (es. IT001E12345678).', { field: 'code' });
+  }
+  const rows = sqlite
+    .prepare(`SELECT sp.id, sp.client_id as clientId, c.display_name as displayName, c.assigned_agent_id as agentId
+              FROM supply_points sp JOIN clients c ON c.id = sp.client_id
+              WHERE UPPER(REPLACE(TRIM(sp.code), ' ', '')) = ? AND sp.id <> ?`)
+    .all(code, opts.supplyPointId ?? 0) as Array<{ id: number; clientId: number; displayName: string; agentId: number | null }>;
+  if (rows.some((r) => r.clientId === opts.clientId)) throw new HttpError(409, `${gas ? 'Il PDR' : 'Il POD'} ${code} è già tra le utenze di questa scheda.`, { field: 'code' });
+  const other = rows[0];
+  if (other && !opts.confirmed) {
+    const visible = canAccessAll(opts.user) || other.agentId === opts.user.id;
+    throw new HttpError(
+      409,
+      `${gas ? 'Il PDR' : 'Il POD'} ${code} è già ${visible ? `nella scheda «${other.displayName}»` : 'in una scheda di un altro agente'}. È una voltura o un subentro?`,
+      { code: 'UTENZA_ALTRA_SCHEDA', field: 'code', ...(visible ? { otherClientId: other.clientId, otherClientName: other.displayName } : {}) }
+    );
+  }
+  return code;
+}
+
+/**
+ * Controllo in blocco dei POD/PDR che un modulo (Scheda raccolta dati, PDF compilato) sta per salvare su una scheda,
+ * da chiamare PRIMA di scrivere qualsiasi cosa. I codici già tra le utenze della scheda passano; gli altri seguono le
+ * regole di `checkSupplyCode`. Con `confirmed` restituisce i codici presenti anche in un'altra scheda (volture
+ * confermate), da annotare in cronologia dopo il salvataggio.
+ */
+export function checkSupplyCodesForClient(
+  entries: Array<{ code: unknown; commodity: 'LUCE' | 'GAS' }>,
+  opts: { user: AuthUser; clientId: number | null; confirmed?: boolean }
+): string[] {
+  const own = opts.clientId
+    ? (sqlite.prepare("SELECT code FROM supply_points WHERE client_id = ? AND code IS NOT NULL").all(opts.clientId) as Array<{ code: string }>).map((r) => compact(r.code))
+    : [];
+  const volture: string[] = [];
+  for (const e of entries) {
+    const code = compact(e.code);
+    if (!code || own.includes(code)) continue;
+    try {
+      checkSupplyCode(code, e.commodity, { user: opts.user, clientId: opts.clientId ?? 0 });
+    } catch (err) {
+      if (opts.confirmed && err instanceof HttpError && err.details?.code === 'UTENZA_ALTRA_SCHEDA') { volture.push(code); continue; }
+      if (err instanceof HttpError) err.details = { ...err.details, field: e.commodity === 'GAS' ? 'gas_pdr' : 'luce_pod' };
+      throw err;
+    }
+  }
+  return volture;
+}

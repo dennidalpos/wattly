@@ -1,0 +1,18 @@
+# Fine riga normalizzati a LF nel repository
+* text=auto eol=lf
+
+# Script Windows: CRLF anche nella copia di lavoro
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# File binari
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.xlsx binary
+*.xlsm binary
+*.docx binary
+*.db binary

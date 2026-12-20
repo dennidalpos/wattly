@@ -1,0 +1,86 @@
+// Verifica completa del gestionale: controllo dei tipi (server e interfaccia), test unitari, tutte le prove end-to-end.
+// Nessuna prova usa il database reale: ognuna avvia il server su una cartella dati temporanea e una porta dedicata.
+// Uso (dalla cartella del progetto):  npm run verifica   (oppure npm run test:e2e)
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const pdaOut = fs.mkdtempSync(path.join(os.tmpdir(), 'pda_e2e_'));
+const tsc = (dir) => [path.join(APP, dir, 'node_modules', 'typescript', 'bin', 'tsc'), '--noEmit', '-p', path.join(APP, dir)];
+const steps = [
+  { name: 'Tipi server', args: tsc('server'), expectCode: 0 },
+  { name: 'Tipi interfaccia', args: tsc('web'), expectCode: 0 },
+  { name: 'Test unitari', cwd: path.join(APP, 'server'), args: ['--import', 'tsx', '--test', 'test/regole.test.ts', 'test/i18n.test.ts'], expectCode: 0 },
+  { name: 'Login locale, mandati e isolamento', args: ['tests/auth_mandates_e2e.mjs'], expect: 'AUTH E2E: TUTTO OK' },
+  { name: 'Scheda raccolta dati (PDF andata e ritorno)', args: ['tests/pdf_forms_e2e.mjs'], expect: 'MODULO PDF E2E: TUTTO OK' },
+  { name: 'Nuovo cliente da bolletta', args: ['tests/new_client_from_bill_e2e.mjs'], expect: 'NUOVO DA BOLLETTA E2E: TUTTO OK' },
+  { name: 'Sicurezza e backup', args: ['tests/security_e2e.mjs'], expect: 'SICUREZZA E2E: TUTTO OK' },
+  { name: 'Import da Excel/CSV e fornitori doppi', args: ['tests/import_e2e.mjs'], expect: 'IMPORT E2E: TUTTO OK' },
+  { name: 'Controlli in inserimento (CF, P.IVA, POD/PDR)', args: ['tests/identity_e2e.mjs'], expect: 'IDENTITA E2E: TUTTO OK' },
+  { name: 'Piani provvigionali dei mandati senza portale', args: ['tests/commission_plans_e2e.mjs'], expect: 'PIANI PROVVIGIONALI E2E: TUTTO OK' },
+  { name: 'Utenti, ruoli e permessi, codici agente', args: ['tests/users_roles_e2e.mjs'], expect: 'RUOLI E2E: TUTTO OK' }
+];
+
+// Le verifiche pubbliche girano senza i moduli privati (come il progetto pubblicato); quelle private, se presenti, con.
+for (const s of steps) s.env = { WATTLY_NO_PRIVATE: '1' };
+const privateSteps = path.join(APP, 'tests', 'private', 'steps.mjs');
+if (fs.existsSync(privateSteps)) steps.push(...(await import(pathToFileURL(privateSteps).href)).default(pdaOut));
+
+// Ogni prova ha porta e cartella dati proprie (anche i modelli PDF, D15): si possono eseguire insieme.
+// VERIFICA_PARALLELE=1 le esegue una alla volta (utile per leggere un errore o su PC lenti).
+const PARALLEL = Math.max(1, Number(process.env.VERIFICA_PARALLELE) || Math.min(4, Math.max(1, Math.floor(os.cpus().length / 2))));
+const STEP_TIMEOUT = 10 * 60 * 1000;
+
+/** Chiude il passo e i processi avviati da lui (il server di prova), altrimenti resterebbero aperti dopo il tempo limite. */
+function killTree(child) {
+  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+  else child.kill('SIGKILL');
+}
+
+function runStep(s) {
+  return new Promise((resolve) => {
+    const t0 = Date.now();
+    const child = spawn(process.execPath, s.args, { cwd: s.cwd || APP, env: { ...process.env, ...(s.env || {}) }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const chunks = [];
+    child.stdout.on('data', (d) => chunks.push(d));
+    child.stderr.on('data', (d) => chunks.push(d));
+    const timer = setTimeout(() => { chunks.push(Buffer.from('\nTempo massimo superato')); killTree(child); }, STEP_TIMEOUT);
+    let ended = false;
+    const end = (code) => {
+      if (ended) return;
+      ended = true;
+      clearTimeout(timer);
+      const out = Buffer.concat(chunks).toString('utf8');
+      const pass = s.expect ? out.includes(s.expect) && code === 0 : code === s.expectCode;
+      console.log(`${pass ? 'OK ' : 'ERR'} ${s.name} (${Math.round((Date.now() - t0) / 1000)}s)`);
+      if (!pass) console.log(out.split('\n').slice(-30).join('\n'));
+      resolve(pass);
+    };
+    child.on('error', (e) => { chunks.push(Buffer.from(String(e))); end(-1); });
+    child.on('close', end);
+  });
+}
+
+// I modelli PDF dell'installazione non devono cambiare durante le prove (D15)
+const realTemplates = path.join(APP, 'data', 'templates');
+const templatesState = () => (fs.existsSync(realTemplates)
+  ? fs.readdirSync(realTemplates).sort().map((f) => `${f}:${fs.statSync(path.join(realTemplates, f)).mtimeMs}`).join('|')
+  : '');
+const templatesBefore = templatesState();
+
+const start = Date.now();
+let failed = 0;
+const queue = [...steps];
+await Promise.all(Array.from({ length: PARALLEL }, async () => {
+  for (let s = queue.shift(); s; s = queue.shift()) if (!(await runStep(s))) failed++;
+}));
+const templatesOk = templatesState() === templatesBefore;
+if (!templatesOk) failed++;
+console.log(`${templatesOk ? 'OK ' : 'ERR'} Modelli PDF dell'installazione non toccati`);
+fs.rmSync(pdaOut, { recursive: true, force: true });
+console.log(`Durata: ${Math.round((Date.now() - start) / 1000)}s (${PARALLEL} prove insieme)`);
+console.log(failed ? `VERIFICA: ${failed} PASSI CON ERRORI` : 'VERIFICA: TUTTO OK');
+process.exitCode = failed ? 1 : 0;

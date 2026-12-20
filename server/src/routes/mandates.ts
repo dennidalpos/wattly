@@ -1,0 +1,229 @@
+import { Router } from 'express';
+import { sqlite } from '../db/connection.js';
+import { can, HttpError, requireAuth, type AuthUser } from '../middleware/auth.js';
+import { agencySupplierList, getMandate, listMandates, MANDATE_STATUSES, setMandateCodes } from '../services/mandates.js';
+
+/**
+ * Mandati degli agenti e anagrafica agenzie / terzisti (lotto v7).
+ * - Agente: vede e gestisce i propri mandati; può inserire agenzie e modificare quelle che ha inserito.
+ * - Admin / backoffice: tutti i mandati di tutti gli agenti e tutte le agenzie; solo loro collegano un portale a un'agenzia.
+ */
+export const mandatesRouter = Router();
+mandatesRouter.use(requireAuth);
+
+const str = (v: unknown): string | null => {
+  const s = typeof v === 'string' ? v.trim() : v == null ? '' : String(v).trim();
+  return s ? s : null;
+};
+const isoDate = (v: unknown): string | null => {
+  const s = str(v);
+  if (!s) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new HttpError(400, `Data non valida: ${s}`);
+  return s;
+};
+
+function assertSupplier(id: unknown): number {
+  const n = Number(id);
+  if (!Number.isInteger(n) || !sqlite.prepare('SELECT 1 FROM suppliers WHERE id = ?').get(n)) throw new HttpError(400, 'Fornitore inesistente');
+  return n;
+}
+function assertAgency(id: unknown): number {
+  const n = Number(id);
+  if (!Number.isInteger(n) || !sqlite.prepare('SELECT 1 FROM agencies WHERE id = ?').get(n)) throw new HttpError(400, 'Agenzia inesistente');
+  return n;
+}
+function targetUser(user: AuthUser, requested: unknown): number {
+  if (!can(user, 'mandates.manage') || requested === undefined || requested === null || requested === '') return user.id;
+  const id = Number(requested);
+  const row = sqlite.prepare('SELECT id FROM users WHERE id = ?').get(id);
+  if (!row) throw new HttpError(400, 'Utente inesistente');
+  return id;
+}
+function assertMandateAccess(user: AuthUser, id: number) {
+  const m = getMandate(id);
+  if (!m || (!can(user, 'mandates.manage') && m.userId !== user.id)) throw new HttpError(404, 'Mandato non trovato');
+  return m;
+}
+
+/** Campi del mandato da body (comuni a creazione e modifica). */
+function mandateFields(b: Record<string, unknown>) {
+  const kind = b.kind === 'DIRETTO' ? 'DIRETTO' : b.kind === 'AGENZIA' ? 'AGENZIA' : null;
+  if (!kind) throw new HttpError(400, 'Tipo di mandato non valido (DIRETTO o AGENZIA)');
+  const status = MANDATE_STATUSES.includes(String(b.status || 'ATTIVO') as never) ? String(b.status || 'ATTIVO') : 'ATTIVO';
+  return {
+    kind,
+    supplierId: kind === 'DIRETTO' ? assertSupplier(b.supplierId) : null,
+    agencyId: kind === 'AGENZIA' ? assertAgency(b.agencyId) : null,
+    startDate: isoDate(b.startDate),
+    endDate: isoDate(b.endDate),
+    status,
+    notes: str(b.notes)
+  };
+}
+
+/** Codici dal body: `codes` (elenco) oppure il vecchio `agentCode` (un solo codice valido per tutto il mandato). */
+function codesFromBody(b: Record<string, unknown>): unknown {
+  if (Array.isArray(b.codes)) return b.codes;
+  if (b.agentCode !== undefined) return str(b.agentCode) ? [{ code: str(b.agentCode) }] : [];
+  return undefined;
+}
+
+mandatesRouter.get('/', (req, res) => {
+  const user = req.user!;
+  const userId = can(user, 'mandates.manage') ? (req.query.userId ? Number(req.query.userId) : null) : user.id;
+  res.json({ mandates: listMandates({ userId, activeOnly: req.query.active === '1' }) });
+});
+
+mandatesRouter.post('/', (req, res) => {
+  const user = req.user!;
+  const b = req.body || {};
+  const userId = targetUser(user, b.userId);
+  const f = mandateFields(b);
+  const dup = sqlite
+    .prepare("SELECT id FROM agent_mandates WHERE user_id = ? AND kind = ? AND COALESCE(supplier_id,0) = ? AND COALESCE(agency_id,0) = ? AND status <> 'CESSATO'")
+    .get(userId, f.kind, f.supplierId ?? 0, f.agencyId ?? 0);
+  if (dup) throw new HttpError(409, 'Esiste già un mandato attivo o sospeso con lo stesso fornitore/agenzia per questo agente');
+  const now = new Date().toISOString();
+  const id = Number(
+    sqlite
+      .prepare(
+        `INSERT INTO agent_mandates (user_id, kind, supplier_id, agency_id, start_date, end_date, status, notes, created_at, updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?)`
+      )
+      .run(userId, f.kind, f.supplierId, f.agencyId, f.startDate, f.endDate, f.status, f.notes, now, now).lastInsertRowid
+  );
+  setMandateCodes(id, codesFromBody(b));
+  res.status(201).json({ mandate: getMandate(id) });
+});
+
+mandatesRouter.put('/:id', (req, res) => {
+  const user = req.user!;
+  const m = assertMandateAccess(user, Number(req.params.id));
+  const f = mandateFields({ ...m, ...(req.body || {}) });
+  const now = new Date().toISOString();
+  sqlite
+    .prepare(
+      `UPDATE agent_mandates SET kind = ?, supplier_id = ?, agency_id = ?, start_date = ?, end_date = ?, status = ?, notes = ?, updated_at = ?
+       WHERE id = ?`
+    )
+    .run(f.kind, f.supplierId, f.agencyId, f.startDate, f.endDate, f.status, f.notes, now, m.id);
+  setMandateCodes(m.id, codesFromBody(req.body || {}));
+  const updated = getMandate(m.id)!;
+  // Le pratiche già collegate mostrano il nome aggiornato del canale
+  sqlite.prepare('UPDATE contracts SET mandate_channel = ? WHERE mandate_id = ?').run(updated.label, m.id);
+  res.json({ mandate: updated });
+});
+
+mandatesRouter.delete('/:id', (req, res) => {
+  const user = req.user!;
+  const m = assertMandateAccess(user, Number(req.params.id));
+  if (m.contracts > 0) throw new HttpError(409, `Il mandato ha ${m.contracts} pratiche collegate: impostalo come CESSATO invece di eliminarlo`);
+  sqlite.prepare('DELETE FROM agent_mandates WHERE id = ?').run(m.id);
+  res.json({ ok: true });
+});
+
+// ---------- Agenzie / terzisti ----------
+
+function agencyRows(user: AuthUser) {
+  const rows = sqlite
+    .prepare(
+      `SELECT a.id, a.name, a.partita_iva as partitaIva, a.referente, a.email, a.telefono, a.portal_id as portalId, p.name as portalName,
+              a.notes, a.active, a.created_by_user_id as createdByUserId, u.full_name as createdByName,
+              (SELECT COUNT(*) FROM agent_mandates m WHERE m.agency_id = a.id AND m.status <> 'CESSATO') as activeMandates,
+              (SELECT COUNT(*) FROM agent_mandates m WHERE m.agency_id = a.id AND m.user_id = ? AND m.status <> 'CESSATO') as myMandates
+       FROM agencies a LEFT JOIN portals p ON p.id = a.portal_id LEFT JOIN users u ON u.id = a.created_by_user_id
+       ORDER BY a.active DESC, a.name`
+    )
+    .all(user.id) as Array<Record<string, unknown>>;
+  return rows.map((r) => ({
+    ...r,
+    id: Number(r.id),
+    active: Boolean(r.active),
+    activeMandates: Number(r.activeMandates || 0),
+    myMandates: Number(r.myMandates || 0),
+    suppliers: agencySupplierList(Number(r.id)),
+    canEdit: can(user, 'mandates.manage') || Number(r.createdByUserId) === user.id
+  }));
+}
+
+function assertAgencyEdit(user: AuthUser, id: number) {
+  const row = sqlite.prepare('SELECT id, created_by_user_id as createdBy, portal_id as portalId FROM agencies WHERE id = ?').get(id) as
+    | { id: number; createdBy: number | null; portalId: number | null }
+    | undefined;
+  if (!row) throw new HttpError(404, 'Agenzia non trovata');
+  if (!can(user, 'mandates.manage') && row.createdBy !== user.id) throw new HttpError(403, "Puoi modificare solo le agenzie che hai inserito tu (le altre le gestisce l'amministrazione)");
+  return row;
+}
+
+function setAgencySuppliers(agencyId: number, ids: unknown) {
+  if (!Array.isArray(ids)) return;
+  const valid = ids.map(Number).filter((n) => Number.isInteger(n) && sqlite.prepare('SELECT 1 FROM suppliers WHERE id = ?').get(n));
+  sqlite.prepare('DELETE FROM agency_suppliers WHERE agency_id = ?').run(agencyId);
+  const ins = sqlite.prepare('INSERT OR IGNORE INTO agency_suppliers (agency_id, supplier_id) VALUES (?, ?)');
+  for (const s of valid) ins.run(agencyId, s);
+}
+
+function portalFor(user: AuthUser, v: unknown, current: number | null): number | null {
+  if (v === undefined) return current;
+  const id = v === null || v === '' ? null : Number(v);
+  if (id === current) return current;
+  if (!can(user, 'mandates.manage')) throw new HttpError(403, "Il collegamento di un portale lo imposta l'amministrazione");
+  if (id !== null && !sqlite.prepare('SELECT 1 FROM portals WHERE id = ?').get(id)) throw new HttpError(400, 'Portale inesistente');
+  return id;
+}
+
+mandatesRouter.get('/agencies', (req, res) => {
+  const portals = sqlite.prepare('SELECT id, name, active FROM portals ORDER BY name').all();
+  res.json({ agencies: agencyRows(req.user!), portals });
+});
+
+mandatesRouter.post('/agencies', (req, res) => {
+  const user = req.user!;
+  const b = req.body || {};
+  const name = str(b.name);
+  if (!name) throw new HttpError(400, "Nome dell'agenzia obbligatorio");
+  const same = sqlite.prepare('SELECT id FROM agencies WHERE LOWER(TRIM(name)) = LOWER(?)').get(name) as { id: number } | undefined;
+  if (same) throw new HttpError(409, 'Esiste già un\'agenzia con questo nome: usala nel tuo mandato');
+  const now = new Date().toISOString();
+  const portalId = portalFor(user, b.portalId ?? null, null);
+  const id = Number(
+    sqlite
+      .prepare(
+        `INSERT INTO agencies (name, partita_iva, referente, email, telefono, portal_id, notes, created_by_user_id, active, created_at, updated_at)
+         VALUES (?,?,?,?,?,?,?,?,1,?,?)`
+      )
+      .run(name, str(b.partitaIva), str(b.referente), str(b.email), str(b.telefono), portalId, str(b.notes), user.id, now, now).lastInsertRowid
+  );
+  setAgencySuppliers(id, b.supplierIds);
+  res.status(201).json({ agency: agencyRows(user).find((a) => a.id === id) });
+});
+
+mandatesRouter.put('/agencies/:id', (req, res) => {
+  const user = req.user!;
+  const row = assertAgencyEdit(user, Number(req.params.id));
+  const b = req.body || {};
+  const cur = sqlite.prepare('SELECT * FROM agencies WHERE id = ?').get(row.id) as Record<string, unknown>;
+  const pick = (k: string, col: string) => (b[k] !== undefined ? str(b[k]) : (cur[col] as string | null));
+  const name = pick('name', 'name');
+  if (!name) throw new HttpError(400, "Nome dell'agenzia obbligatorio");
+  const now = new Date().toISOString();
+  sqlite
+    .prepare(
+      `UPDATE agencies SET name = ?, partita_iva = ?, referente = ?, email = ?, telefono = ?, portal_id = ?, notes = ?, active = ?, updated_at = ? WHERE id = ?`
+    )
+    .run(name, pick('partitaIva', 'partita_iva'), pick('referente', 'referente'), pick('email', 'email'), pick('telefono', 'telefono'),
+      portalFor(user, b.portalId, row.portalId), pick('notes', 'notes'), b.active !== undefined ? (b.active ? 1 : 0) : Number(cur.active), now, row.id);
+  setAgencySuppliers(row.id, b.supplierIds);
+  // Nome del canale aggiornato sulle pratiche già collegate
+  sqlite.prepare("UPDATE contracts SET mandate_channel = ? WHERE mandate_id IN (SELECT id FROM agent_mandates WHERE agency_id = ?)").run(name, row.id);
+  res.json({ agency: agencyRows(user).find((a) => a.id === row.id) });
+});
+
+mandatesRouter.delete('/agencies/:id', (req, res) => {
+  const user = req.user!;
+  const row = assertAgencyEdit(user, Number(req.params.id));
+  const used = sqlite.prepare('SELECT COUNT(*) as n FROM agent_mandates WHERE agency_id = ?').get(row.id) as { n: number };
+  if (Number(used.n) > 0) throw new HttpError(409, `L'agenzia è usata da ${used.n} mandati: disattivala invece di eliminarla`);
+  sqlite.prepare('DELETE FROM agencies WHERE id = ?').run(row.id);
+  res.json({ ok: true });
+});

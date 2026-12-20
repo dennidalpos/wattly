@@ -1,0 +1,116 @@
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { api } from '../api/client';
+import { useAuth } from './AuthContext';
+import { applyLang, hasPendingLang, isLang, lang, LANG_PREF_KEY, type Lang } from '../i18n';
+
+/**
+ * Preferenze personali persistenti (salvate sul server per utente, con copia locale per avvio istantaneo).
+ * Ogni utente ha le proprie: cambiando utente si ricaricano.
+ */
+interface PrefsCtx {
+  ready: boolean;
+  get: <T>(key: string) => T | undefined;
+  set: (key: string, value: unknown) => void;
+  remove: (key: string) => void;
+}
+
+const PreferencesContext = createContext<PrefsCtx>({ ready: false, get: () => undefined, set: () => {}, remove: () => {} });
+
+/** Salva la lingua tra le preferenze dell'utente, poi la applica (ricarica la pagina). */
+export async function saveLanguage(next: Lang): Promise<void> {
+  try {
+    await api(`/api/preferences/${LANG_PREF_KEY}`, { method: 'PUT', body: JSON.stringify({ value: next }) });
+  } catch { /* offline: la scelta vale comunque in questo browser */ }
+  applyLang(next);
+}
+
+const localKey = (userId: number) => `prefs:u${userId}`;
+
+function readLocal(userId: number): Record<string, unknown> {
+  try { return JSON.parse(localStorage.getItem(localKey(userId)) || '{}'); } catch { return {}; }
+}
+
+export function PreferencesProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
+  const [prefs, setPrefs] = useState<Record<string, unknown>>({});
+  const [ready, setReady] = useState(false);
+  const timers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+
+  useEffect(() => {
+    // Cambio utente: annulla i salvataggi pendenti del precedente
+    for (const t of timers.current.values()) clearTimeout(t);
+    timers.current.clear();
+    if (userId == null || user?.mustChangePassword) { setPrefs({}); setReady(false); return; }
+    setPrefs(readLocal(userId));
+    setReady(true);
+    let cancelled = false;
+    api<{ preferences: Record<string, unknown> }>('/api/preferences')
+      .then((r) => {
+        if (cancelled) return;
+        const saved = r.preferences[LANG_PREF_KEY];
+        if (hasPendingLang()) void saveLanguage(lang);
+        else if (isLang(saved) && saved !== lang) { applyLang(saved); return; }
+        setPrefs(r.preferences);
+        localStorage.setItem(localKey(userId), JSON.stringify(r.preferences));
+      })
+      .catch(() => { /* offline: resta la copia locale */ });
+    return () => { cancelled = true; };
+  }, [userId, user?.mustChangePassword]);
+
+  const set = useCallback((key: string, value: unknown) => {
+    if (userId == null) return;
+    setPrefs((prev) => {
+      const next = { ...prev, [key]: value };
+      localStorage.setItem(localKey(userId), JSON.stringify(next));
+      return next;
+    });
+    const old = timers.current.get(key);
+    if (old) clearTimeout(old);
+    timers.current.set(key, setTimeout(() => {
+      timers.current.delete(key);
+      api(`/api/preferences/${encodeURIComponent(key)}`, { method: 'PUT', body: JSON.stringify({ value }) }).catch(() => {});
+    }, 500));
+  }, [userId]);
+
+  const remove = useCallback((key: string) => {
+    if (userId == null) return;
+    setPrefs((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      localStorage.setItem(localKey(userId), JSON.stringify(next));
+      return next;
+    });
+    const old = timers.current.get(key);
+    if (old) { clearTimeout(old); timers.current.delete(key); }
+    api(`/api/preferences/${encodeURIComponent(key)}`, { method: 'DELETE' }).catch(() => {});
+  }, [userId]);
+
+  const get = useCallback(<T,>(key: string) => prefs[key] as T | undefined, [prefs]);
+
+  return <PreferencesContext.Provider value={{ ready, get, set, remove }}>{children}</PreferencesContext.Provider>;
+}
+
+/** Valore persistente per l'utente corrente (come useState, ma salvato sul server). */
+export function usePreference<T>(key: string, fallback: T): [T, (v: T) => void, () => void] {
+  const { get, set, remove } = useContext(PreferencesContext);
+  const stored = get<T>(key);
+  const value = stored === undefined ? fallback : stored;
+  return [value, (v: T) => set(key, v), () => remove(key)];
+}
+
+/**
+ * Filtro di una tabella ricordato per l'utente (chiave `filter.<pagina>.<nome>`).
+ * Un valore arrivato dall'indirizzo (es. link "pratiche KO" da Oggi) vale solo per la visita corrente
+ * e non sovrascrive il filtro salvato, finché l'utente non cambia il filtro a mano.
+ */
+export function useRememberedFilter(key: string, urlValue?: string | null): [string, (v: string) => void] {
+  const [saved, setSaved] = usePreference<string>(`filter.${key}`, '');
+  const [override, setOverride] = useState<string | null>(urlValue ? urlValue : null);
+  const value = override ?? (typeof saved === 'string' ? saved : '');
+  const set = (v: string) => {
+    setOverride(null);
+    setSaved(v);
+  };
+  return [value, set];
+}

@@ -1,0 +1,92 @@
+/**
+ * Tipi condivisi per la precompilazione delle PDA originali dei fornitori.
+ *
+ * Una PDA può essere:
+ *  - 'acroform': PDF con campi compilabili veri → si scrive nei campi per nome;
+ *  - 'overlay' : PDF "piatto" (testuale o scansione) → si scrive il testo in
+ *                sovrimpressione a coordinate fisse (punti PDF, origine in basso a sinistra).
+ * Le coordinate sono calibrate sulla copia del PDF archiviata nell'app
+ * (data/templates/pda/<file>), per cui il template è "bloccato" a quella versione.
+ */
+
+export type PdaValue = string | boolean | null | undefined;
+export type PdaData = Record<string, PdaValue>;
+
+/** Sorgente del valore: chiave di PdaData oppure funzione calcolata. */
+export type PdaSource = string | ((d: PdaData) => PdaValue);
+
+export interface AcroTextSpec {
+  kind: 'acroText';
+  /** Nome completo del campo AcroForm. */
+  name: string;
+  value: PdaSource;
+  /** Numero di caselle per i campi "a pettine" senza MaxLen nel PDF. */
+  combCells?: number;
+  /** Dimensione font fissa (0 = automatica). */
+  fontSize?: number;
+}
+
+export interface AcroCheckSpec {
+  kind: 'acroCheck';
+  name: string;
+  when: PdaSource;
+  /** Valore di esportazione da selezionare (radio / checkbox con più widget). */
+  option?: string;
+}
+
+export interface OverlayTextSpec {
+  kind: 'text';
+  /** Pagina 1-based. */
+  page: number;
+  x: number;
+  y: number;
+  value: PdaSource;
+  size?: number;
+  /** Larghezza massima: il font si riduce fino a starci (min 5 pt). */
+  maxWidth?: number;
+  /** Passo fisso tra i caratteri (caselle a pettine stampate). */
+  cellPitch?: number;
+}
+
+export interface OverlayMarkSpec {
+  kind: 'mark';
+  page: number;
+  x: number;
+  y: number;
+  when: PdaSource;
+  size?: number;
+}
+
+export type PdaFieldSpec = AcroTextSpec | AcroCheckSpec | OverlayTextSpec | OverlayMarkSpec;
+
+export interface PdaTemplate {
+  id: string;
+  supplierSlug: string;
+  supplierLabel: string;
+  label: string;
+  /** Segmento cliente a cui è destinata. */
+  segment: 'privati' | 'business';
+  commodities: Array<'LUCE' | 'GAS'>;
+  mode: 'acroform' | 'overlay';
+  /** File del template dentro data/templates/pda/. */
+  file: string;
+  /** Nome file originale nell'archivio modulistica (per riferimento/aggiornamenti). */
+  sourceFileName: string;
+  /** Pagine in cui compaiono dati compilati (per l'anteprima). */
+  previewPages: number[];
+  /** Note operative mostrate all'agente. */
+  notes?: string[];
+  fields: PdaFieldSpec[];
+  /** Pagine "copia" (es. Copia Fornitore / Copia Cliente): i campi overlay della pagina chiave vengono ripetuti sulle pagine indicate. */
+  pageCopies?: Record<number, number[]>;
+  /** Pagine A3 con due copie affiancate: per pagina, offset x aggiuntivi a cui ripetere i campi. */
+  pageOffsetsX?: Record<number, number[]>;
+}
+
+export interface PdaFillResult {
+  bytes: Uint8Array;
+  filled: number;
+  skippedEmpty: number;
+  missingFields: string[];
+  warnings: string[];
+}

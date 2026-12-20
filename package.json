@@ -1,0 +1,22 @@
+{
+  "name": "wattly",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Wattly: management app for multi-mandate electricity and gas agents (clients, contracts, expiries, commissions, mandator portals)",
+  "scripts": {
+    "dev": "npm --prefix server run dev",
+    "dev:web": "npm --prefix web run dev",
+    "build:web": "npm --prefix web run build",
+    "build:server": "npm --prefix server run build",
+    "build": "npm run build:web && npm run build:server",
+    "start": "npm --prefix server run start",
+    "init-db": "npm --prefix server run init-db",
+    "build-pdf": "node server/src/pdf/build-moduli-v3.mjs",
+    "test:e2e": "node tests/run-all.mjs",
+    "verifica": "node tests/run-all.mjs",
+    "test:sicurezza": "node tests/security_e2e.mjs",
+    "test:import": "node tests/import_e2e.mjs",
+    "prepara": "node scripts/prepara-avvio.mjs",
+    "aggiorna": "node scripts/prepara-avvio.mjs --forza"
+  }
+}

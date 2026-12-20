@@ -1,0 +1,146 @@
+# Wattly
+
+**English** · [Italiano](README.it.md)
+
+Wattly is a management app for teams of **multi-mandate electricity and gas sales agents** in the Italian market. It runs
+on an office PC and is used over the local network (LAN). Each agent signs in with their own user and sees only their own
+portfolio. If the installation has a connector for the principal's portal, agents can link their portal account to receive
+contract statuses, commissions, commission plans and up-to-date forms automatically.
+
+The interface and messages are in **Italian and English**. The language follows the browser and can be changed from the
+side menu or the sign-in page; the choice is saved for each user. Excel/CSV exports and PDF forms stay in Italian, because
+they are meant for the Italian market.
+
+The agency name, portals, update times and expiry notices are set in **Settings → Organization and portals**.
+
+## Italian terms used in the app
+
+| Term | Meaning |
+|---|---|
+| POD / PDR | Identifier of an electricity / gas supply point |
+| CTE | *Condizioni tecnico-economiche*: the sheet with the price and conditions of an offer |
+| PDA | *Proposta di abbonamento*: the supplier's contract proposal form |
+| KO | A contract rejected by the supplier |
+| Principal (*mandante*) | The supplier or agency the agent sells for |
+| Mandate | The agreement between an agent and a supplier, direct or through an agency |
+| Voltura / subentro | Change of holder of an active supply / reactivation by a new holder |
+| REMI | Code of the gas delivery point that serves a municipality |
+
+## Getting started (office server PC)
+
+1. Requirements: Node.js 22 or later. Microsoft Edge is needed to generate the PDF templates.
+2. Double-click **`avvia_app.bat`**. On first start, and after every file update, it installs what is needed and builds the app.
+3. On the server PC open `http://localhost:3000`; from other PCs `http://<SERVER-IP>:3000` (the address is printed at startup).
+   The first time, Windows asks whether to allow Node.js on the private network: confirm.
+4. Optional: `scripts/windows/avvio_automatico.ps1` starts Wattly when the PC turns on (Windows scheduled task).
+
+First sign-in on a new installation: user `admin`, password `admin`. You must change the password right away.
+
+### Encrypted connection (HTTPS) on the local network
+
+Without a certificate Wattly uses `http://`, so passwords travel unencrypted over the local network. To encrypt them, run
+`scripts/windows/crea_certificato_https.ps1` once (it creates `data/https/certificato.pfx`) and restart. The address becomes
+`https://<SERVER-IP>:3000`. The browser warns that the certificate is not recognized: install `data/https/certificato.cer` on
+the other PCs ("Trusted Root Certification Authorities") to remove the warning. You can also use your own certificate with the
+`HTTPS_PFX` and `HTTPS_PASSPHRASE` variables.
+
+### Backups and restore
+
+- **Automatic**: every day from the chosen time (13:00 by default) in **Settings → Backups**: a consistent copy of the
+  database, the encryption key and all files. The last 14 database copies are kept; files are copied only if new or changed.
+  The default folder is `backup/` next to the app. **Choose one on another disk or a synced one**, otherwise a PC failure
+  takes the backups with it.
+- **Restore**: with Wattly stopped, run `scripts/windows/ripristina_backup.ps1` (`-Elenco` lists the copies; without a choice it
+  uses the latest). The current `data` folder is not deleted: it is renamed `data_prima_del_ripristino_<date>`.
+
+### Diagnostics
+
+- Server log: `data/logs/server_YYYY-MM-DD.log` (kept for 30 days).
+- Activity log (who saved, deleted or imported what, and the outcome): **Settings → Activity log**.
+- At startup the server checks that the database structure matches the expected one and writes the result to the log.
+
+## What it does
+
+| Menu item | Purpose |
+|---|---|
+| **Today** | Only what needs action: KO contracts, status changes, supplies and identity documents about to expire. On a new installation it shows the **Getting started** steps. |
+| **Clients** | View, update and add clients: details, supplies, contracts, notes and history, attachments. A new client can also be started from a bill. |
+| **Contracts** | Status on the portal, expiry schedule, summary. |
+| **Commissions** | Paid, to be invoiced, in progress, lost to a KO; commission plans by principal. For mandates without a portal, plans are entered by hand. |
+| **Offers and forms** | Principals' CTEs and forms, prefilled PDAs, data collection form, anti-KO rules. |
+| **Tools** | Excel/CSV export, import from any Excel/CSV with column mapping, contract statuses from a portal file, database copy. |
+| **Settings** | Mandates and agencies, portal connection, personal password and, depending on the role, users, roles, organization, backups and activity log. |
+
+- **Checks on entry**: tax code, VAT number, IBAN, email, POD/PDR and duplicates (also between agents) are checked on save,
+  and the error appears under the field. A POD/PDR already in another record can be added only by confirming a change of holder.
+- **Users, roles and permissions**: each user has a role; each role has its own permissions. A role without permissions sees only
+  its own clients. Agent codes belong to mandates, not to users.
+- **Attachments next to the data**: the identity document sits next to its fields, bills next to each supply, the signed
+  contract next to each contract.
+- **Commissions without a portal**: agreed amounts are entered by supplier and, if needed, by offer, client type, supply and
+  period. New contracts with no expected commission take the most specific valid amount.
+- **Tables**: click the headers to sort; **Columns** chooses what to show. On a phone, rows become cards.
+
+## Portal sync
+
+This needs a **connector** installed as a private module (see below): the public project does not include one. Without a connector,
+Wattly works with data entered by hand or imported from Excel/CSV.
+
+With a connector, each agent enters their portal credentials in **Settings → Agency portal**. They are checked immediately and,
+if the agent agrees, saved **encrypted** (AES-256-GCM, key in `data/.secret.key` or in the `APP_SECRET` variable). Each sync uses an
+isolated session and downloads contracts with their status history, commission plans and forms.
+
+## Private modules
+
+Everything specific to one supplier or portal stays out of the public project, in folders excluded from Git:
+`server/src/private/` (code), `tests/private/` (checks) and `docs/private/` (notes). If `server/src/private/index.ts` exists, it is
+loaded at startup. It exports a `WattlyPlugin` object (`server/src/plugins/types.ts`) with any of: initial suppliers, PDA templates,
+hints for reading bills, a portal connector, territorial rules. Without private modules the supplier catalog starts empty.
+`WATTLY_NO_PRIVATE=1` turns them off.
+
+## Data
+
+Everything the app uses is in `data/` (excluded from Git):
+
+- `wattly.db`: SQLite database;
+- `uploads/`: client documents;
+- `modulistica/`: archive of the principals' CTEs and forms;
+- `portale/`: files downloaded from the portals;
+- `templates/`: PDF templates;
+- `.secret.key`: encryption key for the portal passwords. **Include it in your backups**: without it, agents must enter their portal
+  password again;
+- `logs/` (server log) and `https/` (certificate, if enabled).
+
+## Commands
+
+- `npm run prepara`: installs dependencies and rebuilds only if something changed (`avvia_app.bat` already does this).
+- `npm run aggiorna`: rebuilds everything.
+- `npm run start`: starts the built server on `0.0.0.0:3000` (change with `PORT` and `HOST`).
+- `npm run verifica`: **all checks**: types, rules and translations, sign-in and isolation, PDF round trip, new client from a bill,
+  security and backups, import, entry checks, commission plans. They use only temporary folders with made-up data and take about
+  a minute. `VERIFICA_PARALLELE=1` runs them one at a time.
+- `npm run test:sicurezza`, `npm run test:import`: single checks.
+- `npm run build-pdf`: regenerates the PDF templates of the data collection form.
+
+## For developers
+
+- **Structure**: `server/` (Express API and SQLite database), `web/` (React interface), `shared/` (common code), `tests/` (end-to-end
+  checks), `scripts/` (setup and Windows scripts). See [CONTRIBUTING.md](CONTRIBUTING.md).
+- **The server runs compiled** (`server/dist`): after a code change run `npm run prepara` and restart.
+- **Data access**: CRUD screens use Drizzle (`server/src/db/schema.ts`); reports, bulk imports and transactions use direct SQL. Every
+  query on clients, contracts and attachments goes through the checks in `middleware/auth.ts`.
+- **Database**: the initial schema is in `db/schema-sql.ts`. Every later change is a new numbered version in `db/versions.ts`, also
+  described in `schema.ts` (a test compares the two).
+- **Identity checks**: every save of clients and supplies goes through `server/src/services/client-identity.ts`; errors carry `field`.
+- **Languages**: write interface texts in Italian with `tr('…', { name })` (`web/src/i18n`) and add the English to
+  `web/src/i18n/en.json`. Server messages stay in Italian in the code and are translated in `shared/src/messages-en.ts`.
+  `server/test/i18n.test.ts` reports interface texts without a translation.
+- **Interface**: base components are in `web/src/components/ui`. Forms use `useUnsavedChanges` or `useFormSnapshot`; tables use
+  `useDataTable` + `DataTable`, and their `persistKey` must not change. Minimum text size is 12 px (`text-xs`).
+- **Generic texts**: no agency or supplier names in interface texts. Every screen must also work on an empty installation: to try one,
+  start the server with `APP_DATA_DIR` on a temporary folder and a `PORT` other than 3000. The first start takes about 20 seconds
+  because the PDF templates are generated with Edge.
+
+## License
+
+[MIT](LICENSE).

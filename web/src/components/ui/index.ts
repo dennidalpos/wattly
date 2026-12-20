@@ -1,0 +1,10 @@
+// Componenti di base dell'interfaccia (lotto v11): usarli nelle pagine nuove e quando si modifica una pagina esistente.
+export { Button, ButtonLink, buttonClass, type ButtonVariant, type ButtonSize } from './Button';
+export { Card, PageHeader, SectionHeader } from './Card';
+export { Field, Input, Select, Textarea, inputClass } from './Field';
+export { ToastProvider, useToast } from './Toast';
+export { EmptyState, Notice, PageSkeleton, Skeleton, TableSkeletonRows } from './Feedback';
+export { DateText } from './DateText';
+export { DataTable, useDataTable, type DataColumn, type DataTableState, type DataTableSelection } from './DataTable';
+export { SidePanel } from './SidePanel';
+export { UnsavedChangesProvider, useUnsavedChanges, useUnsavedLabels, useConfirmLeave, useGuardedLink, useAllowLeave, useFormSnapshot } from './UnsavedChanges';
