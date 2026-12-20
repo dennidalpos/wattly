@@ -19,7 +19,7 @@ import { checkClientIdentity, checkSupplyCodesForClient, normalizeClientFields }
 export const pdfFormsRouter = Router();
 pdfFormsRouter.use(requireAuth);
 
-const pdfMemUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
+const pdfMemUpload = multer({ defParamCharset: 'utf8', storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
 
 function getTemplatePath(mode: 'privati' | 'business'): string {
   return path.join(TEMPLATES_DIR, mode === 'business' ? 'modulo-business-luce-gas-v3.pdf' : 'modulo-privati-luce-gas-v3.pdf');

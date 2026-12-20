@@ -35,10 +35,11 @@ try {
   // File Word: solo scaricamento
   const fd2 = new FormData();
   fd2.append('clientId', String(cl.id));
-  fd2.append('files', new Blob(['PK prova']), 'documento.docx');
+  fd2.append('files', new Blob(['PK prova']), 'perché è così.docx');
   const up2 = await A.call('POST', '/api/media/upload', fd2);
   const v2 = await A.call('GET', `/api/media/${up2.body.files[0].id}/view`);
   check((v2.headers.get('content-disposition') || '').startsWith('attachment'), 'formati non visualizzabili: solo scaricamento');
+  check(up2.body.files[0].originalName === 'perché è così.docx', 'nome del file con accenti conservato', up2.body.files[0].originalName);
   // Estensione non ammessa
   const fd3 = new FormData();
   fd3.append('clientId', String(cl.id));

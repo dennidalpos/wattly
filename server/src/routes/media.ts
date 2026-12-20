@@ -30,6 +30,7 @@ const storage = multer.diskStorage({
 });
 
 const upload = multer({
+  defParamCharset: 'utf8', // nomi dei file con accenti
   storage,
   limits: { fileSize: 25 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {

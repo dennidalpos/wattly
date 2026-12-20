@@ -12,7 +12,7 @@ import { backupDir, lastBackup, listSnapshots, runBackup, snapshotDatabase } fro
 export const ioRouter = Router();
 ioRouter.use(requireAuth);
 
-const memUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
+const memUpload = multer({ defParamCharset: 'utf8', storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
 
 ioRouter.get('/export/xlsx', async (req, res, next) => {
   try {

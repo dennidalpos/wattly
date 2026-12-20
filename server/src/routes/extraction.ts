@@ -16,6 +16,7 @@ export const extractionRouter = Router();
 extractionRouter.use(requireAuth);
 
 const memUpload = multer({
+  defParamCharset: 'utf8', // nomi dei file con accenti
   storage: multer.memoryStorage(),
   limits: { fileSize: 25 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
