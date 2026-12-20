@@ -84,7 +84,7 @@ export function ComuneAutocomplete({
               className="w-full text-left px-3 py-1.5 text-xs hover:bg-sky-50 flex items-center justify-between gap-2 cursor-pointer border-b border-slate-100 last:border-0"
             >
               <span className="font-semibold text-slate-900 truncate">{c.nome} ({c.prov})</span>
-              <span className="font-mono text-xs text-slate-400 shrink-0">{c.belf}</span>
+              <span className="font-mono text-xs text-slate-500 shrink-0">{c.belf}</span>
             </button>
           ))}
         </div>

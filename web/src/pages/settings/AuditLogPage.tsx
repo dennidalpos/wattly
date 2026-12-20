@@ -62,7 +62,7 @@ export function AuditLogPage() {
       <form onSubmit={(e) => { e.preventDefault(); void load(); }} className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-end gap-2">
         <label className="font-bold text-slate-600">{tr('Cerca utente o area')}
           <span className="relative block mt-1">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" aria-hidden="true" />
+            <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2.5" aria-hidden="true" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Es. clients, mario')} className="pl-8 pr-2.5 py-1.5 border border-slate-300 rounded-lg font-normal" />
           </span>
         </label>
@@ -78,7 +78,7 @@ export function AuditLogPage() {
           loading={loading && rows.length === 0}
           caption={tr('Registro attività')}
           rowClassName={(r) => (r.status >= 400 ? 'bg-rose-50/50' : '')}
-          empty={<div className="px-3 py-6 text-center text-slate-400">{tr('Nessuna attività trovata.')}</div>}
+          empty={<div className="px-3 py-6 text-center text-slate-500">{tr('Nessuna attività trovata.')}</div>}
         />
       </div>
       {rows.length >= 500 && <p className="text-slate-500">{tr('Mostrate le 500 più recenti: restringere le date per vedere le precedenti.')}</p>}

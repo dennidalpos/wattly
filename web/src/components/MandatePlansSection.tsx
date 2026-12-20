@@ -149,7 +149,7 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
     <section className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-extrabold text-slate-900">{tr('Piani dei mandati senza portale')}</h3>
+          <h2 className="text-sm font-extrabold text-slate-900">{tr('Piani dei mandati senza portale')}</h2>
           <p className="text-xs text-slate-500">{tr('Importi concordati, inseriti a mano: riempiono la provvigione attesa delle nuove pratiche.')}</p>
         </div>
         {mandates.length > 0 && (
@@ -180,7 +180,7 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
             <>
               <button type="button" onClick={() => fromPlan(p, false)} title={tr('Modifica')} aria-label={tr('Modifica importo {{supplierName}}', { supplierName: p.supplierName })} className="p-1 text-slate-500 hover:text-sky-700 cursor-pointer"><Pencil className="w-4 h-4" /></button>
               <button type="button" onClick={() => fromPlan(p, true)} title={tr('Duplica')} aria-label={tr('Duplica importo {{supplierName}}', { supplierName: p.supplierName })} className="p-1 text-slate-500 hover:text-sky-700 cursor-pointer"><Copy className="w-4 h-4" /></button>
-              <button type="button" onClick={() => remove(p)} title={tr('Elimina')} aria-label={tr('Elimina importo {{supplierName}}', { supplierName: p.supplierName })} className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"><Trash2 className="w-4 h-4" /></button>
+              <button type="button" onClick={() => remove(p)} title={tr('Elimina')} aria-label={tr('Elimina importo {{supplierName}}', { supplierName: p.supplierName })} className="p-1 text-slate-500 hover:text-rose-600 cursor-pointer"><Trash2 className="w-4 h-4" /></button>
             </>
           )}
           empty={plans.length === 0

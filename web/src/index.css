@@ -13,3 +13,23 @@
     display: none;
   }
 }
+
+/* Telefono e schermi a tocco: campi a 16 px (sotto, iPhone ingrandisce la pagina), caselle da 24 px, pulsanti più alti.
+   Fuori dai layer, così vale anche dove il campo ha la classe text-xs. */
+@media (max-width: 767px), (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    width: 1.5rem;
+    height: 1.5rem;
+    flex-shrink: 0;
+  }
+  button {
+    min-width: 1.75rem;
+    min-height: 2.25rem;
+  }
+}

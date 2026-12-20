@@ -74,7 +74,7 @@ the other PCs ("Trusted Root Certification Authorities") to remove the warning. 
 
 | Menu item | Purpose |
 |---|---|
-| **Today** | Only what needs action: KO contracts, status changes, supplies and identity documents about to expire. On a new installation it shows the **Getting started** steps. |
+| **Today** | Only what needs action: KO contracts (from the portal and entered by hand), status changes, supplies and identity documents about to expire. On a new installation it shows the **Getting started** steps. |
 | **Clients** | View, update and add clients: details, supplies, contracts, notes and history, attachments. A new client can also be started from a bill. |
 | **Contracts** | Status on the portal, expiry schedule, summary. |
 | **Commissions** | Paid, to be invoiced, in progress, lost to a KO; commission plans by principal. For mandates without a portal, plans are entered by hand. |

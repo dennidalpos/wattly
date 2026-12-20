@@ -37,10 +37,10 @@ export function ImportExportPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
-          <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+          <h2 className="font-bold text-sm text-slate-900 flex items-center gap-2">
             <FileSpreadsheet className="w-5 h-5 text-emerald-700" />
             {tr('Scarica i dati')}
-          </h3>
+          </h2>
           <p className="text-xs text-slate-600">
             {tr('Contiene i clienti e le pratiche che puoi vedere.')}
           </p>
@@ -58,10 +58,10 @@ export function ImportExportPage() {
 
         {(
           <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
-            <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+            <h2 className="font-bold text-sm text-slate-900 flex items-center gap-2">
               <Upload className="w-5 h-5 text-sky-700" />
               {tr('Stati delle pratiche da un file del portale')}
-            </h3>
+            </h2>
             <p className="text-xs text-slate-600">
               {tr('Di solito non serve:')} <strong>{tr('Aggiorna dal portale')}</strong> {tr('lo fa da solo. Usalo solo con un "Report Contratti" in Excel scaricato a mano.')}
             </p>
@@ -81,10 +81,10 @@ export function ImportExportPage() {
 
         {can(user, 'backup.manage') && (
           <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3 md:col-span-2">
-            <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+            <h2 className="font-bold text-sm text-slate-900 flex items-center gap-2">
               <Database className="w-5 h-5 text-slate-700" />
               {tr('Copia del database')}
-            </h3>
+            </h2>
             <p className="text-xs text-slate-600">
               {tr('Scarica una copia completa del database (.db).')}
             </p>

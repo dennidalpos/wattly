@@ -126,7 +126,7 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, onCha
               <button type="button" onClick={() => void remove(m)} aria-label={tr('Elimina {{originalName}}', { originalName: m.originalName })} title={tr('Elimina')} className="inline-flex items-center px-2 py-1 rounded border border-rose-200 text-rose-700 hover:bg-rose-50 cursor-pointer"><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
             </span>
           )}
-          empty={<div className="px-4 py-6 text-center text-slate-400">{tr('Nessun allegato.')}</div>}
+          empty={<div className="px-4 py-6 text-center text-slate-500">{tr('Nessun allegato.')}</div>}
         />
       </div>
       {preview && <MediaPreview item={preview} onClose={() => setPreview(null)} />}

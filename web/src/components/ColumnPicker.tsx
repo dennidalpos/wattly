@@ -107,9 +107,9 @@ export function ColumnPicker<K extends string>({ cols }: { cols: ReturnType<type
                     onChange={() => cols.toggle(k)}
                     className="cursor-pointer"
                   />
-                  <label htmlFor={`col-${k}`} className={`flex-1 cursor-pointer ${d.required ? 'text-slate-400' : 'text-slate-700'}`}>{d.label}</label>
-                  <button type="button" aria-label={tr('Sposta {{label}} su', { label: d.label })} disabled={i === 0} onClick={() => cols.move(k, -1)} className="p-0.5 rounded text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer"><ArrowUp className="w-3 h-3" /></button>
-                  <button type="button" aria-label={tr('Sposta {{label}} giù', { label: d.label })} disabled={i === cols.order.length - 1} onClick={() => cols.move(k, 1)} className="p-0.5 rounded text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer"><ArrowDown className="w-3 h-3" /></button>
+                  <label htmlFor={`col-${k}`} className={`flex-1 cursor-pointer ${d.required ? 'text-slate-500' : 'text-slate-700'}`}>{d.label}</label>
+                  <button type="button" aria-label={tr('Sposta {{label}} su', { label: d.label })} disabled={i === 0} onClick={() => cols.move(k, -1)} className="p-0.5 rounded text-slate-500 hover:text-slate-700 disabled:opacity-30 cursor-pointer"><ArrowUp className="w-3 h-3" /></button>
+                  <button type="button" aria-label={tr('Sposta {{label}} giù', { label: d.label })} disabled={i === cols.order.length - 1} onClick={() => cols.move(k, 1)} className="p-0.5 rounded text-slate-500 hover:text-slate-700 disabled:opacity-30 cursor-pointer"><ArrowDown className="w-3 h-3" /></button>
                 </li>
               );
             })}

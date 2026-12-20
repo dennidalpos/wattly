@@ -315,7 +315,7 @@ export function MandatesPage() {
       key: 'label', label: tr('Mandato'), primary: true, sortValue: (m) => m.label,
       render: (m) => <><div className="font-bold text-slate-900">{m.label}</div><div className="text-slate-500">{m.kind === 'DIRETTO' ? tr('Mandato diretto') : tr('Tramite agenzia / terzista')}</div></>
     },
-    { key: 'suppliers', label: tr('Fornitori'), className: 'max-w-xs', render: (m) => (m.suppliers.length ? m.suppliers.map((s) => s.name).join(', ') : <span className="text-slate-400">{tr('tutti')}</span>) },
+    { key: 'suppliers', label: tr('Fornitori'), className: 'max-w-xs', render: (m) => (m.suppliers.length ? m.suppliers.map((s) => s.name).join(', ') : <span className="text-slate-500">{tr('tutti')}</span>) },
     { key: 'code', label: tr('Codici'), className: 'font-mono', sortValue: (m) => m.agentCode || '', render: (m) => m.agentCode || '—' },
     { key: 'period', label: tr('Periodo'), className: 'whitespace-nowrap', sortValue: (m) => m.startDate || '', render: (m) => <>{m.startDate || '—'}{m.endDate ? ` → ${m.endDate}` : ''}</> },
     { key: 'status', label: tr('Stato'), sortValue: (m) => m.status, render: (m) => <span className={`px-2 py-0.5 rounded font-bold ${STATUS_TONE[m.status]}`}>{tr(m.status)}</span> },
@@ -348,7 +348,7 @@ export function MandatesPage() {
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="font-bold text-slate-800 text-sm flex items-center gap-1.5"><Handshake className="w-4 h-4 text-sky-700" />{canAll ? tr('Mandati degli agenti') : tr('I miei mandati')}</h3>
+          <h2 className="font-bold text-slate-800 text-sm flex items-center gap-1.5"><Handshake className="w-4 h-4 text-sky-700" />{canAll ? tr('Mandati degli agenti') : tr('I miei mandati')}</h2>
           {canAll && (
             <select value={agentFilter} onChange={(e) => setAgentFilter(e.target.value)} className="border border-slate-300 rounded-lg px-2 py-1.5">
               <option value="">{tr('Tutti gli utenti')}</option>
@@ -374,18 +374,18 @@ export function MandatesPage() {
             rowActions={(m) => (
               <>
                 <button type="button" onClick={() => setEditM(m)} title={tr('Modifica')} aria-label={tr('Modifica {{label}}', { label: m.label })} className="p-1 text-slate-500 hover:text-sky-700 cursor-pointer"><Pencil className="w-4 h-4" /></button>
-                {m.contracts === 0 && <button type="button" onClick={() => removeMandate(m)} title={tr('Elimina')} aria-label={tr('Elimina {{label}}', { label: m.label })} className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"><Trash2 className="w-4 h-4" /></button>}
+                {m.contracts === 0 && <button type="button" onClick={() => removeMandate(m)} title={tr('Elimina')} aria-label={tr('Elimina {{label}}', { label: m.label })} className="p-1 text-slate-500 hover:text-rose-600 cursor-pointer"><Trash2 className="w-4 h-4" /></button>}
               </>
             )}
             actionsLabel=""
-            empty={<div className="px-3 py-6 text-slate-400">{tr('Nessun mandato. Aggiungi i rapporti con cui lavori: agenzie / terzisti o fornitori diretti.')}</div>}
+            empty={<div className="px-3 py-6 text-slate-500">{tr('Nessun mandato. Aggiungi i rapporti con cui lavori: agenzie / terzisti o fornitori diretti.')}</div>}
           />
         </div>
       </section>
 
       <section className="space-y-3">
         <div className="flex items-center gap-2">
-          <h3 className="font-bold text-slate-800 text-sm flex items-center gap-1.5"><Building2 className="w-4 h-4 text-sky-700" />{tr('Agenzie e terzisti')}</h3>
+          <h2 className="font-bold text-slate-800 text-sm flex items-center gap-1.5"><Building2 className="w-4 h-4 text-sky-700" />{tr('Agenzie e terzisti')}</h2>
           <span className="text-slate-500">{tr('elenco condiviso: un\'agenzia inserita da un agente è disponibile anche per gli altri')}</span>
           <button onClick={() => setEditA('new')} className="ml-auto inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-sky-800 text-sky-800 font-bold cursor-pointer"><Plus className="w-4 h-4" /> {tr('Nuova agenzia')}</button>
         </div>
@@ -405,14 +405,14 @@ export function MandatesPage() {
                 {a.portalName && <span className="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-bold flex items-center gap-1"><Plug className="w-3 h-3" />{a.portalName}</span>}
                 <span className="ml-auto text-slate-500">{tr('{{activeMandates}} mandati{{v}}', { activeMandates: a.activeMandates, v: a.myMandates ? tr(' (anche tuo)') : '' })}</span>
                 {a.canEdit && <button onClick={() => setEditA(a)} title={tr('Modifica')} className="p-1 text-slate-500 hover:text-sky-700 cursor-pointer"><Pencil className="w-4 h-4" /></button>}
-                {a.canEdit && a.activeMandates === 0 && <button onClick={() => removeAgency(a)} title={tr('Elimina')} className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"><Trash2 className="w-4 h-4" /></button>}
+                {a.canEdit && a.activeMandates === 0 && <button onClick={() => removeAgency(a)} title={tr('Elimina')} className="p-1 text-slate-500 hover:text-rose-600 cursor-pointer"><Trash2 className="w-4 h-4" /></button>}
               </div>
-              <div className="text-slate-600">{tr('Fornitori:')} {a.suppliers.length ? a.suppliers.map((s) => s.name).join(', ') : <span className="text-slate-400">{tr('non indicati')}</span>}</div>
+              <div className="text-slate-600">{tr('Fornitori:')} {a.suppliers.length ? a.suppliers.map((s) => s.name).join(', ') : <span className="text-slate-500">{tr('non indicati')}</span>}</div>
               <div className="text-slate-500">{[a.partitaIva && tr('P.IVA {{partitaIva}}', { partitaIva: a.partitaIva }), a.referente, a.email, a.telefono].filter(Boolean).join(' · ') || '—'}</div>
               {a.notes && <div className="text-slate-500 italic">{a.notes}</div>}
             </div>
           ))}
-          {agencies.length === 0 && <div className="text-slate-400">{tr('Nessuna agenzia inserita.')}</div>}
+          {agencies.length === 0 && <div className="text-slate-500">{tr('Nessuna agenzia inserita.')}</div>}
         </div>
       </section>
     </div>

@@ -141,7 +141,7 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, supplyPo
         <ul className="space-y-1">
           {sorted.map((m) => (
             <li key={m.id} className="flex items-center gap-2 bg-white border border-slate-200 rounded px-2 py-1.5">
-              {isImage(m) ? <ImageIcon className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" /> : <FileText className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />}
+              {isImage(m) ? <ImageIcon className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" /> : <FileText className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />}
               <button type="button" onClick={() => setPreview(m)} className="flex-1 min-w-0 text-left truncate font-semibold text-slate-800 hover:text-sky-800 cursor-pointer" title={m.originalName}>
                 {m.originalName}
               </button>

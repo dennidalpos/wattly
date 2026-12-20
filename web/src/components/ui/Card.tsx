@@ -14,7 +14,7 @@ export function SectionHeader({ title, description, actions, className = '' }: {
   return (
     <div className={`flex flex-wrap items-start justify-between gap-2 ${className}`}>
       <div className="min-w-0">
-        <h3 className="text-sm font-extrabold text-slate-900">{title}</h3>
+        <h2 className="text-sm font-extrabold text-slate-900">{title}</h2>
         {description && <p className="text-xs text-slate-500 mt-0.5">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -27,7 +27,7 @@ export function PageHeader({ title, subtitle, actions }: { title: React.ReactNod
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <h2 className="text-xl font-extrabold text-slate-900">{title}</h2>
+        <h1 className="text-xl font-extrabold text-slate-900">{title}</h1>
         {subtitle && <p className="text-xs text-slate-500">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

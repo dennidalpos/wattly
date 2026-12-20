@@ -39,7 +39,7 @@ export function LoginPage() {
           <label className="block">
             <span className="block text-xs font-bold text-slate-700 mb-1">{tr('Utente o email')}</span>
             <div className="relative">
-              <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <User className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 autoFocus
                 required
@@ -53,7 +53,7 @@ export function LoginPage() {
           <label className="block">
             <span className="block text-xs font-bold text-slate-700 mb-1">{tr('Password')}</span>
             <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="password"
                 required

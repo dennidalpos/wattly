@@ -3,7 +3,7 @@ import { api, can } from './api/client';
 import { createBrowserRouter, RouterProvider, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { BookOpen, CalendarCheck2, Euro, LogOut, Menu, Settings, Users, Wrench, X, Zap, ClipboardList } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { PortalProvider } from './context/PortalContext';
+import { PortalProvider, usePortal } from './context/PortalContext';
 import { PreferencesProvider, saveLanguage } from './context/PreferencesContext';
 import { LoginPage } from './pages/LoginPage';
 import { TodayPage } from './pages/TodayPage';
@@ -105,11 +105,7 @@ function Shell() {
         </aside>
 
         <div className="flex-1 flex flex-col min-w-0">
-          <header className="bg-white border-b border-slate-200 px-4 py-2.5 flex items-center justify-between gap-3">
-            <button onClick={() => setNavOpen(true)} className="md:hidden p-1.5 rounded border border-slate-300" aria-label={tr('Apri menu')}><Menu className="w-5 h-5" /></button>
-            <div className="flex-1" />
-            <PortalSyncButton />
-          </header>
+          <TopBar onMenu={() => setNavOpen(true)} />
 
           <main className="flex-1 p-4 md:p-6 max-w-[1440px] w-full mx-auto">
             <ErrorBoundary resetKey={location.pathname}>
@@ -191,6 +187,18 @@ function Shell() {
         </div>
       </div>
     </PortalProvider>
+  );
+}
+
+/** Barra in alto: menu su telefono e portale. Senza portale, su schermi larghi sarebbe vuota e non compare. */
+function TopBar({ onMenu }: { onMenu: () => void }) {
+  const { primary } = usePortal();
+  return (
+    <header className={`bg-white border-b border-slate-200 px-4 py-2.5 flex items-center justify-between gap-3 ${primary ? '' : 'md:hidden'}`}>
+      <button onClick={onMenu} className="md:hidden p-1.5 rounded border border-slate-300" aria-label={tr('Apri menu')}><Menu className="w-5 h-5" /></button>
+      <div className="flex-1" />
+      <PortalSyncButton />
+    </header>
   );
 }
 

@@ -144,7 +144,7 @@ export function SuppliersRulesPage() {
         <div className="bg-white rounded-xl border border-slate-200 overflow-hidden h-fit">
           <div className="p-3 border-b border-slate-200 bg-slate-50 space-y-2 text-xs">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2.5" />
               <input
                 value={supSearch}
                 onChange={(e) => setSupSearch(e.target.value)}
@@ -203,7 +203,7 @@ export function SuppliersRulesPage() {
             <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
                 <div>
-                  <h3 className="text-lg font-extrabold text-slate-900">{selected.name}</h3>
+                  <h2 className="text-lg font-extrabold text-slate-900">{selected.name}</h2>
                   <p className="text-slate-500">{selected.notes}</p>
                 </div>
                 <div className="flex items-center gap-2">

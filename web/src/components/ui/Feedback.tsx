@@ -1,6 +1,7 @@
 import React from 'react';
-import { Inbox } from 'lucide-react';
+import { AlertTriangle, Inbox, RefreshCw } from 'lucide-react';
 import { tr } from '../../i18n';
+import { Button } from './Button';
 
 /** Blocco grigio animato al posto di un contenuto in caricamento (lotto v11). */
 export function Skeleton({ className = '' }: { className?: string }) {
@@ -46,6 +47,20 @@ export function EmptyState({ title, description, action, icon }: { title: React.
       <div className="text-sm font-bold text-slate-700">{title}</div>
       {description && <div className="text-xs text-slate-500 max-w-md">{description}</div>}
       {action && <div className="mt-1">{action}</div>}
+    </div>
+  );
+}
+
+/** Dati non caricati: dice cosa è successo e permette di riprovare, al posto di un caricamento senza fine. */
+export function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div role="alert" className="bg-white rounded-xl border border-rose-200">
+      <EmptyState
+        icon={<AlertTriangle className="w-8 h-8 text-rose-600" />}
+        title={tr('Dati non caricati')}
+        description={message}
+        action={<Button onClick={onRetry} icon={<RefreshCw className="w-3.5 h-3.5" />}>{tr('Riprova')}</Button>}
+      />
     </div>
   );
 }

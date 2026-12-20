@@ -3,6 +3,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { validateCAP, validatePDR, validatePOD, validateProv } from '@shared/validators';
 import { api, ApiError } from '../../api/client';
 import { AttachmentBox } from '../../components/Attachments';
+import { CommodityBadge } from '../../components/CommodityBadge';
 import { ComuneAutocomplete } from '../../components/ComuneAutocomplete';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { fieldToneClass, ValidationBadge } from '../../components/ValidationBadge';
@@ -182,12 +183,10 @@ export function ClientSupplyTab({ clientId, supplyPoints, media, onChanged }: { 
           <div key={sp.id} className="bg-white rounded-xl border border-slate-200 p-4 space-y-2 text-xs">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className={`px-2 py-0.5 rounded font-bold ${sp.commodity === 'LUCE' ? 'bg-amber-100 text-amber-800' : 'bg-cyan-100 text-cyan-800'}`}>
-                  {tr(sp.commodity)}
-                </span>
+                <CommodityBadge commodity={sp.commodity} />
                 <span className="font-mono font-bold text-sm text-slate-900">{sp.code || tr('Codice da inserire')}</span>
               </div>
-              <button onClick={() => handleDeleteSp(sp.id)} className="text-slate-400 hover:text-rose-600 cursor-pointer"><Trash2 className="w-4 h-4" /></button>
+              <button type="button" onClick={() => handleDeleteSp(sp.id)} title={tr('Elimina')} aria-label={tr('Elimina l\'utenza {{code}}', { code: sp.code || tr(sp.commodity) })} className="p-1 text-slate-500 hover:text-rose-600 cursor-pointer"><Trash2 className="w-4 h-4" /></button>
             </div>
             <div className="text-slate-600 grid grid-cols-2 gap-1">
               <div>{tr('Fornitore attuale:')} <span className="font-semibold text-slate-800">{sp.fornitoreAttuale || '—'}</span></div>

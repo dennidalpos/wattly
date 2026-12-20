@@ -21,7 +21,7 @@ export function TabHub({ base, title, subtitle, tabs, actions }: { base: string;
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-xl font-extrabold text-slate-900">{title}</h2>
+          <h1 className="text-xl font-extrabold text-slate-900">{title}</h1>
           {subtitle && <p className="text-xs text-slate-500">{subtitle}</p>}
         </div>
         {actions}

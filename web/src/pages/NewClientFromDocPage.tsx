@@ -212,7 +212,7 @@ export function NewClientFromDocPage() {
       <div className="flex items-center gap-3">
         <Link to="/clienti" className="p-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700"><ArrowLeft className="w-4 h-4" /></Link>
         <div>
-          <h2 className="text-xl font-extrabold text-slate-900">{tr('Nuovo cliente da bolletta')}</h2>
+          <h1 className="text-xl font-extrabold text-slate-900">{tr('Nuovo cliente da bolletta')}</h1>
           <p className="text-slate-500">{tr('Carica la bolletta in PDF: i dati leggibili vengono proposti nel modulo. Controlla, completa e salva. Per foto e scansioni il modulo resta da compilare a mano.')}</p>
         </div>
       </div>
@@ -272,7 +272,7 @@ export function NewClientFromDocPage() {
 
             <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-extrabold text-slate-900 text-sm">{tr('Anagrafica')}</h3>
+                <h2 className="font-extrabold text-slate-900 text-sm">{tr('Anagrafica')}</h2>
                 <select value={client.clientType} onChange={(e) => setC('clientType', e.target.value)} className="border border-slate-300 rounded-lg px-2 py-1.5">
                   <option value="PRIVATE">{tr('Privato')}</option>
                   <option value="BUSINESS">{tr('Azienda / P.IVA')}</option>
@@ -315,7 +315,7 @@ export function NewClientFromDocPage() {
 
             <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="font-extrabold text-slate-900 text-sm">{tr('Utenze')}</h3>
+                <h2 className="font-extrabold text-slate-900 text-sm">{tr('Utenze')}</h2>
                 <button type="button" onClick={() => setSps((p) => [...p, emptySp()])} className="inline-flex items-center gap-1 font-bold text-sky-800 hover:underline cursor-pointer"><Plus className="w-3.5 h-3.5" /> {tr('Aggiungi utenza')}</button>
               </div>
               {sps.map((s, i) => (

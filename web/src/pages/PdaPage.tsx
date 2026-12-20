@@ -237,7 +237,7 @@ export function PdaPage() {
             <div className="text-slate-500">{tr('Nessun cliente selezionato.')}</div>
           )}
           <div className="relative">
-            <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
+            <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-500" />
             <input
               value={clientQuery}
               onChange={(e) => setClientQuery(e.target.value)}

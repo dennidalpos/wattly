@@ -114,10 +114,10 @@ export function TableImportPanel() {
 
   return (
     <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4 md:col-span-2">
-      <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+      <h2 className="font-bold text-sm text-slate-900 flex items-center gap-2">
         <FileSpreadsheet className="w-5 h-5 text-sky-700" aria-hidden="true" />
         {tr('Importa clienti e pratiche da qualsiasi Excel o CSV')}
-      </h3>
+      </h2>
       <p className="text-xs text-slate-600">
         {tr('Va bene l\'export di qualsiasi portale o gestionale, o un foglio preparato a mano: una riga per cliente (o per utenza). Si sceglie quale colonna corrisponde a quale dato, si guarda la simulazione e poi si importa. I clienti già presenti non vengono duplicati.')}
       </p>

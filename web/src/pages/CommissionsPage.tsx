@@ -4,7 +4,7 @@ import { api } from '../api/client';
 import { fmtDateTime, fmtEuro, usePortal } from '../context/PortalContext';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { ColumnPicker } from '../components/ColumnPicker';
-import { DataTable, useDataTable, type DataColumn } from '../components/ui';
+import { DataTable, LoadError, PageSkeleton, useDataTable, type DataColumn } from '../components/ui';
 import { PortalEmptyHint } from '../components/PortalEmptyHint';
 import { MandatePlansSection, type ManualPlansData } from '../components/MandatePlansSection';
 import { tr } from '../i18n';
@@ -48,9 +48,10 @@ export function CommissionsPage() {
 
   // Piani dei mandati senza portale (D5): applicarli alle pratiche cambia anche gli importi qui sopra
   const [manual, setManual] = useState<ManualPlansData | null>(null);
+  const [error, setError] = useState('');
   const load = async () => {
     await Promise.all([
-      api<CommissionsData>('/api/portal/commissions').then(setData).catch(() => setData(null)),
+      api<CommissionsData>('/api/portal/commissions').then((d) => { setData(d); setError(''); }).catch((e) => setError((e as Error).message)),
       api<ManualPlansData>('/api/commission-plans').then(setManual).catch(() => setManual(null))
     ]);
   };
@@ -81,12 +82,12 @@ export function CommissionsPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-xl font-extrabold text-slate-900">{tr('Provvigioni')}</h2>
+          <h1 className="text-xl font-extrabold text-slate-900">{tr('Provvigioni')}</h1>
           <p className="text-xs text-slate-500">{tr('Importi e piani provvigionali: dal portale del mandante e, per i mandati senza portale, dalle pratiche.')}</p>
         </div>
       </div>
 
-      {!data ? <div className="text-xs text-slate-500">{tr('Caricamento…')}</div> : (
+      {error ? <LoadError message={error} onRetry={() => void load()} /> : !data ? <PageSkeleton /> : (
         <>
           {data.bySupplier.length === 0 && data.plans.length === 0 && manual && !hasManual && (
             <section className="bg-white border border-slate-200 rounded-xl">
@@ -110,8 +111,8 @@ export function CommissionsPage() {
 
           <div className="grid lg:grid-cols-2 gap-4">
             <section className="bg-white border border-slate-200 rounded-xl p-4">
-              <h3 className="text-sm font-extrabold text-slate-900 mb-3">{tr('Pagamenti per mese')}</h3>
-              {data.byMonth.length === 0 ? <p className="text-xs text-slate-400">{tr('Nessun pagamento registrato.')}</p> : (
+              <h2 className="text-sm font-extrabold text-slate-900 mb-3">{tr('Pagamenti per mese')}</h2>
+              {data.byMonth.length === 0 ? <p className="text-xs text-slate-500">{tr('Nessun pagamento registrato.')}</p> : (
                 <div className="space-y-1.5">
                   {data.byMonth.map((m) => (
                     <div key={m.mese} className="flex items-center gap-2 text-xs">
@@ -125,8 +126,8 @@ export function CommissionsPage() {
             </section>
 
             <section className="bg-white border border-slate-200 rounded-xl p-4 overflow-x-auto">
-              <h3 className="text-sm font-extrabold text-slate-900 mb-3">{tr('Per mandante')}</h3>
-              <DataTable table={supplierTable} cards={false} uppercaseHeaders={false} caption={tr('Provvigioni per mandante')} empty={<div className="py-3 text-slate-400">{tr('Nessuna pratica con provvigione.')}</div>} />
+              <h2 className="text-sm font-extrabold text-slate-900 mb-3">{tr('Per mandante')}</h2>
+              <DataTable table={supplierTable} cards={false} uppercaseHeaders={false} caption={tr('Provvigioni per mandante')} empty={<div className="py-3 text-slate-500">{tr('Nessuna pratica con provvigione.')}</div>} />
             </section>
           </div>
 
@@ -134,7 +135,7 @@ export function CommissionsPage() {
 
           {(gestori.length > 0 || !hasManual) && <section className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-extrabold text-slate-900">{tr('Piani provvigionali dal portale')}</h3>
+              <h2 className="text-sm font-extrabold text-slate-900">{tr('Piani provvigionali dal portale')}</h2>
               {gestori.length > 0 && <div className="flex flex-wrap items-center gap-2">
                 <select value={gestore} onChange={(e) => { setGestore(e.target.value); setProfiloFilter(''); }} aria-label={tr('Mandante')} className="px-2 py-1.5 border border-slate-300 rounded-lg text-xs">
                   {gestori.map((g) => <option key={g}>{g}</option>)}
@@ -146,7 +147,7 @@ export function CommissionsPage() {
                   </select>
                 )}
                 <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
                   <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Cerca offerta…')} aria-label={tr('Cerca offerta')} className="pl-8 pr-2 py-1.5 border border-slate-300 rounded-lg text-xs w-44" />
                 </div>
                 <ColumnPicker cols={planTable.cols} />
@@ -158,11 +159,11 @@ export function CommissionsPage() {
               </div>}
             </div>
             {gestori.length === 0 ? (
-              <p className="text-xs text-slate-400">{tr('Nessun piano provvigionale scaricato dal portale.')}</p>
+              <p className="text-xs text-slate-500">{tr('Nessun piano provvigionale scaricato dal portale.')}</p>
             ) : (
               <>
-                <DataTable table={planTable} caption={tr('Piani provvigionali')} empty={<div className="px-2 py-4 text-center text-slate-400">{tr('Nessuna offerta con i filtri scelti.')}</div>} />
-                <p className="text-xs text-slate-400">{tr('{{n}} offerte · aggiornato: {{syncedAt}}', { n: planTable.rows.length, syncedAt: fmtDateTime(ofGestore[0]?.syncedAt || pdfPlan?.syncedAt) })}</p>
+                <DataTable table={planTable} caption={tr('Piani provvigionali')} empty={<div className="px-2 py-4 text-center text-slate-500">{tr('Nessuna offerta con i filtri scelti.')}</div>} />
+                <p className="text-xs text-slate-500">{tr('{{n}} offerte · aggiornato: {{syncedAt}}', { n: planTable.rows.length, syncedAt: fmtDateTime(ofGestore[0]?.syncedAt || pdfPlan?.syncedAt) })}</p>
               </>
             )}
           </section>}

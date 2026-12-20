@@ -11,6 +11,7 @@ import { evaluateSupplierRules, type SupplierRulesConfig } from '../../../shared
 import { checkTerritorialSellability } from '../services/territorial.js';
 import { getMandate, resolveContractMandate } from '../services/mandates.js';
 import { findPlan } from '../services/mandate-plans.js';
+import { getSettings } from '../services/settings.js';
 
 export const contractsRouter = Router();
 contractsRouter.use(requireAuth);
@@ -25,6 +26,7 @@ contractsRouter.get('/', (req, res) => {
   const q = String(req.query.q || '').trim().toLowerCase();
   const onlyExpiring = req.query.onlyExpiring === '1';
   const onlyPending = req.query.onlyPending === '1';
+  const onlyDue = req.query.onlyDue === '1';
   const agentFilterId = req.query.agentId ? parseInt(String(req.query.agentId), 10) : null;
 
   const where: string[] = ['1=1'];
@@ -46,6 +48,11 @@ contractsRouter.get('/', (req, res) => {
   if (commodity) { where.push('c.commodity = ?'); params.push(commodity); }
   if (priceType) { where.push('c.price_type = ?'); params.push(priceType); }
   if (onlyExpiring) { where.push('c.expiry_date IS NOT NULL'); }
+  // Stesso criterio di "Clienti da ricontattare" in Oggi: scadute o in scadenza entro i giorni di preavviso
+  if (onlyDue) {
+    where.push("c.expiry_date IS NOT NULL AND c.expiry_date <= ? AND c.status IN ('ATTIVO','SCADUTO')");
+    params.push(new Date(Date.now() + getSettings().expiryWarningDays * 86400000).toISOString().slice(0, 10));
+  }
   if (onlyPending) { where.push("c.expiry_date IS NULL AND c.is_indefinite = 0 AND c.status NOT IN ('KO','CHIUSO','SUPERATO')"); }
   if (q) {
     const like = `%${q}%`;

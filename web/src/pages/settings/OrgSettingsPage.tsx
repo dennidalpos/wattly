@@ -113,7 +113,7 @@ export function OrgSettingsPage() {
   return (
     <div className="space-y-6 max-w-3xl">
       <form onSubmit={save} className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
-        <h3 className="text-sm font-extrabold text-slate-900">{tr('Organizzazione')}</h3>
+        <h2 className="text-sm font-extrabold text-slate-900">{tr('Organizzazione')}</h2>
         <div className="grid sm:grid-cols-2 gap-3">
           <label className="text-xs font-bold text-slate-700">{tr('Nome agenzia / team')}<input value={s.orgName} onChange={(e) => setS({ ...s, orgName: e.target.value })} className={`${input} mt-1`} /></label>
           <label className="text-xs font-bold text-slate-700">{tr('Sottotitolo')}<input value={s.orgSubtitle} onChange={(e) => setS({ ...s, orgSubtitle: e.target.value })} className={`${input} mt-1`} /></label>
@@ -136,7 +136,7 @@ export function OrgSettingsPage() {
 
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-extrabold text-slate-900">{tr('Portali dei mandanti')}</h3>
+          <h2 className="text-sm font-extrabold text-slate-900">{tr('Portali dei mandanti')}</h2>
           <button onClick={() => setAdding(!adding)} className="text-xs font-bold text-sky-700 underline cursor-pointer">{adding ? tr('Annulla') : tr('Aggiungi portale')}</button>
         </div>
         <p className="text-xs text-slate-500">{tr('La sincronizzazione automatica richiede un connettore del portale installato come modulo privato; senza connettore le pratiche si importano da file.')}</p>

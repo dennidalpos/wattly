@@ -102,11 +102,11 @@ export function usePreference<T>(key: string, fallback: T): [T, (v: T) => void, 
 /**
  * Filtro di una tabella ricordato per l'utente (chiave `filter.<pagina>.<nome>`).
  * Un valore arrivato dall'indirizzo (es. link "pratiche KO" da Oggi) vale solo per la visita corrente
- * e non sovrascrive il filtro salvato, finché l'utente non cambia il filtro a mano.
+ * (vuoto = nessun filtro) e non sovrascrive il filtro salvato, finché l'utente non cambia il filtro a mano.
  */
 export function useRememberedFilter(key: string, urlValue?: string | null): [string, (v: string) => void] {
   const [saved, setSaved] = usePreference<string>(`filter.${key}`, '');
-  const [override, setOverride] = useState<string | null>(urlValue ? urlValue : null);
+  const [override, setOverride] = useState<string | null>(urlValue ?? null);
   const value = override ?? (typeof saved === 'string' ? saved : '');
   const set = (v: string) => {
     setOverride(null);

@@ -62,7 +62,7 @@ function PortalCard({ p }: { p: PortalInfo }) {
     <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4 max-w-2xl">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-base font-extrabold text-slate-900">{p.name}</h3>
+          <h2 className="text-base font-extrabold text-slate-900">{p.name}</h2>
           <a href={p.baseUrl} target="_blank" rel="noreferrer" className="text-xs text-sky-700 hover:underline">{p.baseUrl}</a>
         </div>
         {p.account && !editing && (
@@ -100,10 +100,10 @@ function PortalCard({ p }: { p: PortalInfo }) {
       ) : p.account && (
         <div className="space-y-3 text-xs">
           <div className="grid sm:grid-cols-2 gap-2 text-slate-700">
-            <div><span className="text-slate-400">{tr('Utente portale:')}</span> <strong>{p.account.username}</strong></div>
-            <div><span className="text-slate-400">{tr('Password:')}</span> {p.account.hasSavedPassword ? tr('salvata (cifrata)') : tr('richiesta ad ogni aggiornamento')}</div>
-            <div><span className="text-slate-400">{tr('Ultimo aggiornamento:')}</span> {fmtDateTime(p.account.lastSyncAt)} {p.account.lastSyncStatus && `(${p.account.lastSyncStatus})`}</div>
-            <div><span className="text-slate-400">{tr('Ultimo accesso al portale:')}</span> {fmtDateTime(p.account.lastLoginAt)}</div>
+            <div><span className="text-slate-500">{tr('Utente portale:')}</span> <strong>{p.account.username}</strong></div>
+            <div><span className="text-slate-500">{tr('Password:')}</span> {p.account.hasSavedPassword ? tr('salvata (cifrata)') : tr('richiesta ad ogni aggiornamento')}</div>
+            <div><span className="text-slate-500">{tr('Ultimo aggiornamento:')}</span> {fmtDateTime(p.account.lastSyncAt)} {p.account.lastSyncStatus && `(${p.account.lastSyncStatus})`}</div>
+            <div><span className="text-slate-500">{tr('Ultimo accesso al portale:')}</span> {fmtDateTime(p.account.lastLoginAt)}</div>
           </div>
           {p.account.hasSavedPassword && (
             <label className="flex items-center gap-2"><input type="checkbox" checked={autoSync} onChange={(e) => toggleAuto(e.target.checked)} /> {tr('Aggiorna automaticamente ogni mattina')}</label>

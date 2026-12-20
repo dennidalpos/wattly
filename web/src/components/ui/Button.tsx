@@ -10,7 +10,7 @@ const VARIANT: Record<ButtonVariant, string> = {
   secondary: 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-300',
   danger: 'bg-rose-700 hover:bg-rose-800 text-white border border-rose-700',
   success: 'bg-emerald-700 hover:bg-emerald-800 text-white border border-emerald-700',
-  warning: 'bg-amber-600 hover:bg-amber-700 text-white border border-amber-600',
+  warning: 'bg-amber-700 hover:bg-amber-800 text-white border border-amber-700',
   ghost: 'bg-transparent hover:bg-slate-100 text-slate-700 border border-transparent'
 };
 const SIZE: Record<ButtonSize, string> = {

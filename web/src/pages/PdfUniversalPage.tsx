@@ -524,7 +524,7 @@ export function PdfUniversalPage() {
 
         {mode === 'privati' ? (
           <div className="space-y-4 border-t pt-4">
-            <h4 className="font-extrabold text-xs text-sky-900 uppercase">{tr('Sezione Privati (Pag. 1 + Estensione Pag. 2)')}</h4>
+            <h3 className="font-extrabold text-xs text-sky-900 uppercase">{tr('Sezione Privati (Pag. 1 + Estensione Pag. 2)')}</h3>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
               <VInput k="cognome" label={tr('Cognome')} upper />
               <VInput k="nome" label={tr('Nome')} upper />
@@ -601,7 +601,7 @@ export function PdfUniversalPage() {
           </div>
         ) : (
           <div className="space-y-4 border-t pt-4">
-            <h4 className="font-extrabold text-xs text-orange-800 uppercase">{tr('Sezione Aziende & Condomini (Pag. 1 + Estensione Pag. 2)')}</h4>
+            <h3 className="font-extrabold text-xs text-orange-800 uppercase">{tr('Sezione Aziende & Condomini (Pag. 1 + Estensione Pag. 2)')}</h3>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
               <VInput k="ragione_sociale" label={tr('Ragione Sociale / Condominio')} upper span="md:col-span-2" />
               <VInput k="partita_iva" label={tr('Partita IVA')} mono maxLength={11} />

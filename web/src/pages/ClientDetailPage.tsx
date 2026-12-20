@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, Copy, FileText } from 'lucide-react';
 import { api } from '../api/client';
+import { EmailLink, PhoneLinks } from '../components/ContactLinks';
 import { ClientTypeBadge } from '../components/StatusBadge';
-import { PageSkeleton, useGuardedLink, useUnsavedChanges, useUnsavedLabels, useToast } from '../components/ui';
+import { LoadError, PageSkeleton, useGuardedLink, useUnsavedChanges, useUnsavedLabels, useToast } from '../components/ui';
 import { fmtDate } from '../lib/format';
 import { copyText } from '../lib/clipboard';
 import { ClientAnagraficaTab } from './client/ClientAnagraficaTab';
@@ -69,9 +70,9 @@ export function ClientDetailPage() {
     setSuppliers(supRes.suppliers);
   };
 
-  useEffect(() => {
-    load();
-  }, [id]);
+  const [error, setError] = useState('');
+  const firstLoad = () => { setError(''); load().catch((e) => setError((e as Error).message)); };
+  useEffect(firstLoad, [id]);
 
   const copyForPortal = async () => {
     if (!data) return;
@@ -99,7 +100,18 @@ export function ClientDetailPage() {
   // Linguette con modifiche non salvate (D16): pallino accanto al nome; i moduli dichiarano il nome della linguetta
   const unsaved = useUnsavedLabels();
 
+  if (error) {
+    return (
+      <div className="space-y-3">
+        <LoadError message={error} onRetry={firstLoad} />
+        <Link to="/clienti" className="text-xs font-bold text-sky-800 hover:underline">{tr('Torna all\'elenco clienti')}</Link>
+      </div>
+    );
+  }
   if (!data) return <PageSkeleton label={tr('Caricamento scheda cliente…')} />;
+
+  const phone = data.client.cellulare || data.client.rappCellulare;
+  const email = data.client.email || data.client.emailAmm;
 
   return (
     <div className="space-y-5">
@@ -110,12 +122,13 @@ export function ClientDetailPage() {
           </Link>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-xl font-extrabold text-slate-900">{data.client.displayName}</h2>
+              <h1 className="text-xl font-extrabold text-slate-900">{data.client.displayName}</h1>
               <ClientTypeBadge type={data.client.clientType} />
             </div>
             <p className="text-xs text-slate-500">
               {tr('Agente titolare:')} <span className="font-semibold text-slate-700">{data.agent?.fullName || 'N/D'}</span>
             </p>
+            {(phone || email) && <p className="mt-0.5 text-xs flex flex-wrap gap-x-3 gap-y-1"><span><PhoneLinks value={phone} /></span><EmailLink value={email} /></p>}
           </div>
         </div>
 
@@ -149,7 +162,7 @@ export function ClientDetailPage() {
       </div>
 
       {/* Linguette */}
-      <div className="border-b border-slate-200 flex flex-wrap gap-1">
+      <div className="border-b border-slate-200 flex gap-1 overflow-x-auto overflow-y-hidden scrollbar-none lg:flex-wrap lg:overflow-visible">
         {[
           { key: 'anagrafica', name: tr('Anagrafica'), label: tr('Anagrafica') },
           { key: 'utenze', name: tr('Utenze'), label: tr('Utenze ({{n}})', { n: data.supplyPoints.length }) },
@@ -161,7 +174,7 @@ export function ClientDetailPage() {
             key={t.key}
             onClick={() => setTab(t.key as ClientTab)}
             aria-current={tab === t.key ? 'page' : undefined}
-            className={`px-4 py-2.5 text-xs font-bold border-b-2 transition cursor-pointer ${
+            className={`px-4 py-2.5 text-xs font-bold whitespace-nowrap shrink-0 border-b-2 transition cursor-pointer ${
               tab === t.key ? 'border-sky-800 text-sky-900 bg-white' : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >

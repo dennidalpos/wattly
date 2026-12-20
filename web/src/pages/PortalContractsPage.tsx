@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { api, can } from '../api/client';
 import { ColumnPicker } from '../components/ColumnPicker';
-import { DataTable, useDataTable, type DataColumn } from '../components/ui';
+import { DataTable, LoadError, useDataTable, type DataColumn } from '../components/ui';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { PortalEmptyHint } from '../components/PortalEmptyHint';
 
@@ -62,6 +62,8 @@ export function PortalContractsPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
   const showAgent = can(user, 'clients.all');
 
   useEffect(() => {
@@ -71,11 +73,12 @@ export function PortalContractsPage() {
       if (group) qs.set('group', group);
       if (q.trim()) qs.set('q', q.trim());
       api<{ rows: Row[]; counts: Record<string, number> }>(`/api/portal/contracts?${qs}`)
-        .then((r) => { setRows(r.rows); setCounts(r.counts || {}); })
+        .then((r) => { setRows(r.rows); setCounts(r.counts || {}); setError(''); })
+        .catch((e) => setError((e as Error).message))
         .finally(() => setLoading(false));
     }, 250);
     return () => clearTimeout(t);
-  }, [group, q, lastFinishedAt]);
+  }, [group, q, lastFinishedAt, retry]);
 
   const countFor = (k: string) => (k === '' ? counts.totale : counts[k]) ?? 0;
 
@@ -86,7 +89,7 @@ export function PortalContractsPage() {
       render: (r) => (
         <>
           {r.clientId ? <Link to={`/clienti/${r.clientId}`} className="font-bold text-sky-800 hover:underline">{r.cliente}</Link> : <span className="font-bold">{r.cliente}</span>}
-          <div className="text-xs text-slate-400">{r.contractCode || ''}{r.cfPiva ? ` · ${r.cfPiva}` : ''}</div>
+          <div className="text-xs text-slate-500">{r.contractCode || ''}{r.cfPiva ? ` · ${r.cfPiva}` : ''}</div>
         </>
       )
     },
@@ -99,14 +102,14 @@ export function PortalContractsPage() {
       render: (r) => (
         <>
           <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-bold ${statoTone(r.stato)}`}>{r.stato || '—'}</span>
-          {r.statoPrecedente && <div className="text-xs text-slate-400 mt-0.5">{tr('prima: {{statoPrecedente}} · {{v}}', { statoPrecedente: r.statoPrecedente, v: fmtDate(r.statoCambiatoIl?.slice(0, 10)) })}</div>}
+          {r.statoPrecedente && <div className="text-xs text-slate-500 mt-0.5">{tr('prima: {{statoPrecedente}} · {{v}}', { statoPrecedente: r.statoPrecedente, v: fmtDate(r.statoCambiatoIl?.slice(0, 10)) })}</div>}
         </>
       )
     },
     { key: 'esito', label: tr('Esito / note'), className: 'max-w-[260px] text-slate-600', sortValue: (r) => [r.esitoPartner, r.note].filter(Boolean).join(' '), render: (r) => [r.esitoPartner, r.note].filter(Boolean).join(' · ') || '—' },
     {
       key: 'provvigione', label: tr('Provvigione'), align: 'right', className: 'whitespace-nowrap', sortValue: (r) => r.provvigione ?? -1,
-      render: (r) => <>{fmtEuro(r.provvigione)}{r.dataPagamento && <div className="text-xs text-slate-400">{tr('pagata {{dataPagamento}}', { dataPagamento: fmtDate(r.dataPagamento) })}</div>}</>
+      render: (r) => <>{fmtEuro(r.provvigione)}{r.dataPagamento && <div className="text-xs text-slate-500">{tr('pagata {{dataPagamento}}', { dataPagamento: fmtDate(r.dataPagamento) })}</div>}</>
     },
     { key: 'agente', label: tr('Agente'), defaultVisible: showAgent, className: 'text-slate-600', sortValue: (r) => r.agente || '', render: (r) => r.agente }
   ], [showAgent]);
@@ -125,8 +128,8 @@ export function PortalContractsPage() {
           </button>
         ))}
         <div className="relative ml-auto">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Cliente, POD/PDR, codice, CF…')} className="pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs w-64" />
+          <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <input aria-label={tr('Cerca pratiche')} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Cliente, POD/PDR, codice, CF…')} className="pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs w-64" />
         </div>
         <ColumnPicker cols={table.cols} />
       </div>
@@ -136,19 +139,19 @@ export function PortalContractsPage() {
         </p>
       )}
 
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      {error ? <LoadError message={error} onRetry={() => setRetry(retry + 1)} /> : <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <DataTable
           table={table}
           loading={loading && rows.length === 0}
           uppercaseHeaders={false}
           caption={tr('Stato delle pratiche sul portale')}
           empty={group || q.trim() || (counts.totale ?? 0) > 0 ? (
-            <p className="px-3 py-6 text-center text-slate-400">{tr('Nessuna pratica con questa ricerca o in questo gruppo.')}</p>
+            <p className="px-3 py-6 text-center text-slate-500">{tr('Nessuna pratica con questa ricerca o in questo gruppo.')}</p>
           ) : (
             <PortalEmptyHint what={tr('le pratiche')} manual={<>{tr('Le pratiche inserite a mano sono in')} <Link to="/pratiche/scadenze" className="font-bold text-sky-800 underline">{tr('Scadenzario e contratti')}</Link>.</>} />
           )}
         />
-      </div>
+      </div>}
     </div>
   );
 }

@@ -64,7 +64,7 @@ export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged 
           </div>
           <div className="flex flex-wrap gap-2 text-xs">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" aria-hidden="true" />
+              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2" aria-hidden="true" />
               <input value={tlSearch} onChange={(e) => setTlSearch(e.target.value)} placeholder={tr('Filtra evento/CTE...')} aria-label={tr('Filtra eventi')} className="pl-8 pr-2.5 py-1.5 border border-slate-300 rounded-lg" />
             </div>
             <select value={tlType} onChange={(e) => setTlType(e.target.value)} aria-label={tr('Tipo di evento')} className="border border-slate-300 rounded-lg px-2 py-1.5">
@@ -102,14 +102,14 @@ export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged 
                 {ev.offerCte && <span className="px-2 py-0.5 rounded bg-sky-50 text-sky-800 font-semibold">{tr('CTE:')} {ev.offerCte}</span>}
               </div>
               {ev.description && <p className="text-xs text-slate-600 mt-1">{ev.description}</p>}
-              {ev.documentRef && <div className="text-xs text-slate-400 mt-0.5">{tr('Rif. documento:')} {ev.documentRef}</div>}
+              {ev.documentRef && <div className="text-xs text-slate-500 mt-0.5">{tr('Rif. documento:')} {ev.documentRef}</div>}
             </div>
           ))}
         </div>
       </div>
 
       <form onSubmit={handleAddTimeline} className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 h-fit text-xs">
-        <h4 className="font-bold text-sm text-slate-800">{tr('Aggiungi Evento / Nota Storica')}</h4>
+        <h3 className="font-bold text-sm text-slate-800">{tr('Aggiungi Evento / Nota Storica')}</h3>
         <label className="block font-bold text-slate-600">{tr('Data Evento')}<input type="date" required value={tlNote.eventDate} onChange={(e) => setTlNote({ ...tlNote, eventDate: e.target.value })} className="mt-1 w-full border border-slate-300 rounded-lg px-2.5 py-2 font-normal" /></label>
         <label className="block font-bold text-slate-600">{tr('Titolo *')}<input required value={tlNote.title} onChange={(e) => setTlNote({ ...tlNote, title: e.target.value })} placeholder={tr('Es. Invio disdetta / Sollecito QC')} className="mt-1 w-full border border-slate-300 rounded-lg px-2.5 py-2 font-normal" /></label>
         <label className="block font-bold text-slate-600">{tr('Fornitore / CTE')}<input value={tlNote.supplierName} onChange={(e) => setTlNote({ ...tlNote, supplierName: e.target.value })} className="mt-1 w-full border border-slate-300 rounded-lg px-2.5 py-2 font-normal" /></label>

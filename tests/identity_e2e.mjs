@@ -133,6 +133,17 @@ try {
   r = await ag2.call('GET', '/api/dashboard/today');
   chk.check(r.status === 200 && r.body.setup && r.body.setup.mandates === 0 && r.body.setup.clients >= 1 && typeof r.body.setup.portals === 'number', 'Oggi: dati dei primi passi', JSON.stringify(r.body.setup));
 
+  // 12b. Oggi: pratiche KO inserite a mano e scadenze, con gli stessi conteggi degli elenchi che si aprono
+  const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+  const own = { clientId: gialli, supplierName: 'Fornitore Prova', commodity: 'LUCE' };
+  await ag2.call('POST', '/api/contracts', { ...own, status: 'KO', koReason: 'Dati errati' });
+  await ag2.call('POST', '/api/contracts', { ...own, status: 'ATTIVO', expiryDate: day(10) });
+  await ag2.call('POST', '/api/contracts', { ...own, status: 'ATTIVO', expiryDate: day(400) });
+  r = await ag2.call('GET', '/api/dashboard/today');
+  chk.check(r.body.koCount === 1 && r.body.ko[0]?.source === 'gestionale' && r.body.ko[0]?.esito === 'Dati errati', 'Oggi: pratica KO inserita a mano', JSON.stringify(r.body.ko));
+  const due = await ag2.call('GET', '/api/contracts?onlyDue=1');
+  chk.check(r.body.expiringCount === 1 && due.body.contracts.length === 1, 'Oggi ed elenco: stesse scadenze', due.body.contracts?.length);
+
   // 13. (D13) CTE e modulistica: fornitore dal catalogo, nessun elenco fisso
   await admin.call('POST', '/api/suppliers', { name: 'Alfa Energia' });
   const cat = (await admin.call('GET', '/api/suppliers')).body.suppliers || [];

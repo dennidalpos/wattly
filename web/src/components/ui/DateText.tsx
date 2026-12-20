@@ -14,7 +14,7 @@ export function DateText({ value, relative = false, warnDays = 60, empty = '—'
   pastLabel?: string;
   className?: string;
 }) {
-  if (!value) return <span className="text-slate-400">{empty}</span>;
+  if (!value) return <span className="text-slate-500">{empty}</span>;
   const rel = relative ? fmtRelativeDays(value, pastLabel) : null;
   return (
     <span className={`inline-flex flex-col leading-tight ${className}`} title={value}>

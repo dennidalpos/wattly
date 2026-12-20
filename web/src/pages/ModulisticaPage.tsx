@@ -176,7 +176,7 @@ export function ModulisticaPage() {
           {it.offerStatus === 'VALIDA' && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold"><CheckCircle2 className="w-3 h-3" /> {tr('Valida')}</span>}
           {it.offerStatus === 'IN_SCADENZA' && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold"><AlertTriangle className="w-3 h-3" /> {tr('In scadenza')}</span>}
           {it.offerStatus === 'SCADUTA' && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold"><XCircle className="w-3 h-3" /> {tr('Scaduta')}</span>}
-          {it.offerStatus === 'ND' && <span className="text-slate-400">—</span>}
+          {it.offerStatus === 'ND' && <span className="text-slate-500">—</span>}
         </>
       )
     },
@@ -322,7 +322,7 @@ export function ModulisticaPage() {
 
         <div className="md:col-span-2 flex gap-2">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" />
+            <Search className="w-4 h-4 text-slate-500 absolute left-2.5 top-2.5" />
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}

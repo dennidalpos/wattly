@@ -386,7 +386,7 @@ export function UsersAdminPage() {
         <>
           <button type="button" onClick={() => setPanel({ user: u })} className="font-bold text-slate-900 hover:text-sky-800 hover:underline cursor-pointer text-left">{u.fullName}</button>
           <div className="text-xs text-slate-500 font-mono">{u.username}{u.codiceFiscale ? ` · ${u.codiceFiscale}` : ''}</div>
-          {u.email && <div className="text-xs text-slate-400">{u.email}</div>}
+          {u.email && <div className="text-xs text-slate-500">{u.email}</div>}
         </>
       )
     },
@@ -405,7 +405,7 @@ export function UsersAdminPage() {
       key: 'codes', label: tr('Codici agente'), className: 'text-slate-600', sortValue: (u) => u.agentCodes.map((c) => c.code).join(' '),
       render: (u) => (u.agentCodes.length
         ? <span className="font-mono">{u.agentCodes.map((c) => (c.supplierName ? `${c.code} (${c.supplierName})` : c.code)).join(', ')}</span>
-        : <span className="text-slate-400">{u.mandates ? tr('nessuno') : tr('nessun mandato')}</span>)
+        : <span className="text-slate-500">{u.mandates ? tr('nessuno') : tr('nessun mandato')}</span>)
     },
     { key: 'portfolio', label: tr('Portafoglio'), className: 'text-slate-600', sortValue: (u) => u.clients ?? 0, render: (u) => tr('{{clients}} clienti · {{contracts}} pratiche · {{mandates}} mandati', { clients: u.clients ?? 0, contracts: u.contracts ?? 0, mandates: u.mandates }) },
     { key: 'portal', label: tr('Portale'), className: 'text-slate-600', sortValue: (u) => u.lastPortalSync || '', render: (u) => (u.portalAccounts ? tr('collegato · {{lastPortalSync}}', { lastPortalSync: fmtDateTime(u.lastPortalSync) }) : '—') },
@@ -460,7 +460,7 @@ export function UsersAdminPage() {
             <div className="p-3 border-b border-slate-200 bg-slate-50">
               <div className="flex items-center justify-between gap-2">
                 <div className="relative max-w-sm flex-1">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                  <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2.5" />
                   <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr('Cerca per nome, username, C.F., codice…')} className="w-full pl-8 pr-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-xs" />
                 </div>
                 <ColumnPicker cols={table.cols} />

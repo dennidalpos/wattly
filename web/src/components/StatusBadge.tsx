@@ -15,6 +15,9 @@ const STATUS_MAP: Record<string, { label: string; cls: string }> = {
   CHIUSO: { label: tr('Chiuso'), cls: 'bg-zinc-100 text-zinc-600 border-zinc-200' }
 };
 
+/** Tutti gli stati di una pratica, nell'ordine in cui avanza. */
+export const CONTRACT_STATUSES = ['BOZZA', 'FIRMATO', 'IN_LAVORAZIONE', 'QUALITY_CALL_OTP', 'ATTIVO', 'DA_FATTURARE', 'PAGATO', 'KO', 'SCADUTO', 'SUPERATO', 'CHIUSO'];
+
 /** Testo dello stato di una pratica nella lingua scelta. */
 export const statusLabel = (status?: string | null): string => STATUS_MAP[(status || '').toUpperCase()]?.label || status || 'N/D';
 

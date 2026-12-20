@@ -84,7 +84,7 @@ export function SortableTh<K extends string>({
     align === 'right' ? 'justify-end text-right' : align === 'center' ? 'justify-center text-center' : 'justify-start text-left';
 
   return (
-    <th className={`px-3 py-2.5 select-none ${className}`}>
+    <th aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined} className={`px-3 py-2.5 select-none ${className}`}>
       <button
         type="button"
         onClick={() => onSort(sortKey)}

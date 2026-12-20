@@ -32,7 +32,7 @@ function F({ label, badge, className, children }: { label: string; badge?: React
 function Block({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="border-t border-slate-200 pt-4 first:border-t-0 first:pt-0">
-      <h4 className="font-bold text-slate-800 mb-3">{title}</h4>
+      <h3 className="font-bold text-slate-800 mb-3">{title}</h3>
       <div className={aside ? 'grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-4 items-start' : ''}>
         <div className={`grid grid-cols-1 sm:grid-cols-2 gap-3 ${aside ? '' : 'md:grid-cols-4'}`}>{children}</div>
         {aside}

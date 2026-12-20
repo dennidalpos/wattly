@@ -1,17 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Download, FileSpreadsheet, Link2, RotateCcw, Search, Unlink } from 'lucide-react';
+import { Download, FileSpreadsheet, Link2, RotateCcw, Unlink } from 'lucide-react';
 import { api, apiDownloadBlob, can } from '../api/client';
 import { useRememberedFilter } from '../context/PreferencesContext';
-import { channelLabel, operationLabel, StatusBadge, statusLabel } from '../components/StatusBadge';
+import { CommodityBadge } from '../components/CommodityBadge';
+import { channelLabel, CONTRACT_STATUSES, operationLabel, StatusBadge, statusLabel } from '../components/StatusBadge';
 import { ColumnPicker } from '../components/ColumnPicker';
 import { useConfirm } from '../components/ConfirmDialog';
 import { useAuth } from '../context/AuthContext';
-import { Button, DataTable, DateText, EmptyState, SidePanel, useDataTable, useFormSnapshot, useToast, type DataColumn } from '../components/ui';
+import { Button, DataTable, DateText, EmptyState, FilterBar, LoadError, SidePanel, useDataTable, useFormSnapshot, useToast, type DataColumn, type FilterDef } from '../components/ui';
 import { fmtDate, fmtEuro } from '../lib/format';
 import { tr } from '../i18n';
 
-const CONTRACT_STATUSES = ['BOZZA', 'FIRMATO', 'IN_LAVORAZIONE', 'QUALITY_CALL_OTP', 'ATTIVO', 'DA_FATTURARE', 'PAGATO', 'KO', 'SCADUTO', 'SUPERATO', 'CHIUSO'];
 const editInput = 'w-full border border-slate-300 rounded-lg px-2.5 py-2 font-normal focus:ring-2 focus:ring-sky-500 outline-none';
 
 interface MandateOption { id: number; userId: number; userName: string | null; label: string; status: string }
@@ -51,17 +51,21 @@ type ContractCol = 'expiryDate' | 'clientName' | 'commodity' | 'supplyAddress' |
 
 export function ContractsPage() {
   const [searchParams] = useSearchParams();
+  // Un link con filtri (es. da Oggi) mostra solo ciò che promette: i filtri salvati restano da parte per questa visita
+  const fromLink = ['status', 'filter', 'canale'].some((k) => searchParams.has(k));
+  const linked = (param?: string) => (param ? searchParams.get(param) : null) ?? (fromLink ? '' : null);
   const [contracts, setContracts] = useState<ContractRow[]>([]);
   const [q, setQ] = useState('');
-  const [status, setStatus] = useRememberedFilter('contracts.status', searchParams.get('status'));
-  const [commodity, setCommodity] = useRememberedFilter('contracts.commodity');
-  const [modeFilter, setModeFilter] = useRememberedFilter('contracts.mode', searchParams.get('filter'));
-  const [supplierFilter, setSupplierFilter] = useRememberedFilter('contracts.supplier');
-  const [priceTypeFilter, setPriceTypeFilter] = useRememberedFilter('contracts.priceType');
-  const [operationFilter, setOperationFilter] = useRememberedFilter('contracts.operation');
-  const [agentFilter, setAgentFilter] = useRememberedFilter('contracts.agent');
-  const [channelFilter, setChannelFilter] = useRememberedFilter('contracts.channel', searchParams.get('canale'));
+  const [status, setStatus] = useRememberedFilter('contracts.status', linked('status'));
+  const [commodity, setCommodity] = useRememberedFilter('contracts.commodity', linked());
+  const [modeFilter, setModeFilter] = useRememberedFilter('contracts.mode', linked('filter'));
+  const [supplierFilter, setSupplierFilter] = useRememberedFilter('contracts.supplier', linked());
+  const [priceTypeFilter, setPriceTypeFilter] = useRememberedFilter('contracts.priceType', linked());
+  const [operationFilter, setOperationFilter] = useRememberedFilter('contracts.operation', linked());
+  const [agentFilter, setAgentFilter] = useRememberedFilter('contracts.agent', linked());
+  const [channelFilter, setChannelFilter] = useRememberedFilter('contracts.channel', linked('canale'));
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [editing, setEditing] = useState<ContractRow | null>(null);
   const confirm = useConfirm();
   const toast = useToast();
@@ -85,9 +89,13 @@ export function ContractsPage() {
       if (status) qs.set('status', status);
       if (commodity) qs.set('commodity', commodity);
       if (modeFilter === 'expiring') qs.set('onlyExpiring', '1');
+      if (modeFilter === 'due') qs.set('onlyDue', '1');
       if (modeFilter === 'pending') qs.set('onlyPending', '1');
       const res = await api<{ contracts: ContractRow[] }>(`/api/contracts?${qs.toString()}`);
       setContracts(res.contracts);
+      setLoadError('');
+    } catch (e) {
+      setLoadError((e as Error).message);
     } finally {
       setLoading(false);
     }
@@ -117,6 +125,30 @@ export function ContractsPage() {
   }, [contracts]);
 
   const filtersActive = Boolean(q.trim() || status || commodity || modeFilter || supplierFilter || priceTypeFilter || operationFilter || agentFilter || channelFilter);
+  const pairs = (list: Array<[string, string]>) => list.map(([value, label]) => ({ value, label }));
+  const names = (list: string[]) => list.map((s) => ({ value: s, label: s }));
+  const filters: FilterDef[] = [
+    {
+      key: 'mode', label: tr('Categoria'), value: modeFilter, onChange: setModeFilter, allLabel: tr('Tutte le categorie'), primary: true,
+      options: pairs([['due', tr('Scadute o in scadenza')], ['expiring', tr('Solo Scadenze Datate')], ['pending', tr('Solo Da Attivazione')]])
+    },
+    { key: 'status', label: tr('Stato'), value: status, onChange: setStatus, allLabel: tr('Tutti gli stati'), primary: true, options: CONTRACT_STATUSES.map((s) => ({ value: s, label: statusLabel(s) })) },
+    { key: 'supplier', label: tr('Fornitore'), value: supplierFilter, onChange: setSupplierFilter, allLabel: tr('Tutti i fornitori'), primary: true, options: names(supplierOptions) },
+    { key: 'commodity', label: tr('Utenza'), value: commodity, onChange: setCommodity, allLabel: tr('Luce + Gas + Dual'), options: pairs([['LUCE', tr('Solo LUCE')], ['GAS', tr('Solo GAS')], ['DUAL', tr('Solo DUAL')]]) },
+    {
+      key: 'priceType', label: tr('Tipo prezzo'), value: priceTypeFilter, onChange: setPriceTypeFilter, allLabel: tr('Tutti i tipi prezzo'),
+      options: pairs([['FIX', tr('Fisso (FIX)')], ['VAR', tr('Variabile (VAR)')], ['MISTA', tr('Mista')], ['TUTELA', tr('Tutela')], ['STG', tr('STG')]])
+    },
+    {
+      key: 'operation', label: tr('Operazione'), value: operationFilter, onChange: setOperationFilter, allLabel: tr('Tutte le operazioni'),
+      options: ['SWITCH', 'VOLTURA', 'SUBENTRO', 'PRIMA_ATTIVAZIONE', 'RINNOVO'].map((o) => ({ value: o, label: operationLabel(o) }))
+    },
+    {
+      key: 'channel', label: tr('Mandato / canale'), value: channelFilter, onChange: setChannelFilter, allLabel: tr('Tutti i mandati / canali'),
+      options: [{ value: NO_MANDATE, label: tr('Senza mandato collegato') }, ...channelOptions.map((a) => ({ value: a, label: channelLabel(a) }))]
+    },
+    { key: 'agent', label: tr('Agente'), value: agentFilter, onChange: setAgentFilter, allLabel: tr('Tutti gli agenti'), options: names(agentOptions) }
+  ];
   const resetFilters = () => {
     setQ(''); setModeFilter(''); setStatus(''); setCommodity('');
     setSupplierFilter(''); setPriceTypeFilter(''); setOperationFilter(''); setAgentFilter(''); setChannelFilter('');
@@ -150,8 +182,8 @@ export function ContractsPage() {
       key: 'clientName', label: tr('Cliente'), required: true, primary: true, sortValue: (c) => c.clientName,
       render: (c) => (
         <>
-          <Link to={`/clienti/${c.clientId}`} className="font-bold text-sky-900 hover:underline">{c.clientName}</Link>
-          {c.crmContractCode && <div className="text-xs text-slate-400 font-mono">{c.crmContractCode}</div>}
+          <Link to={`/clienti/${c.clientId}`} className="inline-block max-md:py-1 font-bold text-sky-900 hover:underline">{c.clientName}</Link>
+          {c.crmContractCode && <div className="text-xs text-slate-500 font-mono">{c.crmContractCode}</div>}
         </>
       )
     },
@@ -159,12 +191,12 @@ export function ContractsPage() {
       key: 'commodity', label: tr('Utenza / POD-PDR'), sortValue: (c) => `${c.commodity} ${c.podPdr || ''}`,
       render: (c) => (
         <>
-          <span className="font-bold">{tr(c.commodity)}</span> <span className="text-slate-500">({c.priceType})</span>
+          <CommodityBadge commodity={c.commodity} /> <span className="text-slate-500">({c.priceType})</span>
           {c.podPdr && <div className="text-xs font-mono text-slate-500">{c.podPdr}</div>}
         </>
       )
     },
-    { key: 'supplyAddress', label: tr('Indirizzo fornitura'), className: 'max-w-[260px]', sortValue: (c) => c.supplyAddress || '', render: (c) => c.supplyAddress || <span className="text-slate-400">—</span> },
+    { key: 'supplyAddress', label: tr('Indirizzo fornitura'), className: 'max-w-[260px]', sortValue: (c) => c.supplyAddress || '', render: (c) => c.supplyAddress || <span className="text-slate-500">—</span> },
     {
       key: 'supplierName', label: tr('Fornitore / Offerta'), sortValue: (c) => c.supplierName,
       render: (c) => (
@@ -265,7 +297,7 @@ export function ContractsPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs text-slate-500">{tr('{{n}} pratiche visualizzate (clicca sulle intestazioni per ordinare)', { n: sorted.length })}</p>
+          <p className="text-xs text-slate-500">{tr('{{n}} pratiche trovate', { n: sorted.length })}</p>
         </div>
         <div className="flex gap-2">
           <button onClick={() => apiDownloadBlob('/api/io/export/xlsx', {}, 'wattly_export.xlsx')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer">
@@ -277,76 +309,14 @@ export function ContractsPage() {
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 p-3 space-y-2.5 text-xs">
-        <div className="grid grid-cols-1 md:grid-cols-6 gap-2.5">
-          <div className="relative md:col-span-2">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Cerca cliente, fornitore, offerta, POD/PDR, indirizzo, cod. pratica...')} className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg" />
-          </div>
-          <select value={modeFilter} onChange={(e) => setModeFilter(e.target.value)} className="border border-slate-300 rounded-lg px-2.5 py-2">
-            <option value="">{tr('Tutte le categorie')}</option>
-            <option value="expiring">{tr('Solo Scadenze Datate')}</option>
-            <option value="pending">{tr('Solo Da Attivazione')}</option>
-          </select>
-          <select value={status} onChange={(e) => setStatus(e.target.value)} className="border border-slate-300 rounded-lg px-2.5 py-2">
-            <option value="">{tr('Tutti gli stati')}</option>
-            <option value="ATTIVO">{tr('Attivo')}</option>
-            <option value="FIRMATO">{tr('Firmato')}</option>
-            <option value="IN_LAVORAZIONE">{tr('In Lavorazione')}</option>
-            <option value="DA_FATTURARE">{tr('Da Fatturare')}</option>
-            <option value="PAGATO">{tr('Pagato')}</option>
-            <option value="KO">{tr('KO')}</option>
-            <option value="SCADUTO">{tr('Scaduto')}</option>
-            <option value="SUPERATO">{tr('Superato')}</option>
-          </select>
-          <select value={commodity} onChange={(e) => setCommodity(e.target.value)} className="border border-slate-300 rounded-lg px-2.5 py-2">
-            <option value="">{tr('Luce + Gas + Dual')}</option>
-            <option value="LUCE">{tr('Solo LUCE')}</option>
-            <option value="GAS">{tr('Solo GAS')}</option>
-            <option value="DUAL">{tr('Solo DUAL')}</option>
-          </select>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-6 gap-2.5">
-          <select value={supplierFilter} onChange={(e) => setSupplierFilter(e.target.value)} className="border border-slate-300 rounded-lg px-2.5 py-2">
-            <option value="">{tr('Tutti i fornitori')}</option>
-            {supplierOptions.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-          <select value={priceTypeFilter} onChange={(e) => setPriceTypeFilter(e.target.value)} className="border border-slate-300 rounded-lg px-2.5 py-2">
-            <option value="">{tr('Tutti i tipi prezzo')}</option>
-            <option value="FIX">{tr('Fisso (FIX)')}</option>
-            <option value="VAR">{tr('Variabile (VAR)')}</option>
-            <option value="MISTA">{tr('Mista')}</option>
-            <option value="TUTELA">{tr('Tutela')}</option>
-            <option value="STG">{tr('STG')}</option>
-          </select>
-          <select value={operationFilter} onChange={(e) => setOperationFilter(e.target.value)} className="border border-slate-300 rounded-lg px-2.5 py-2">
-            <option value="">{tr('Tutte le operazioni')}</option>
-            <option value="SWITCH">{tr('Switch')}</option>
-            <option value="VOLTURA">{tr('Voltura')}</option>
-            <option value="SUBENTRO">{tr('Subentro')}</option>
-            <option value="PRIMA_ATTIVAZIONE">{tr('Prima Attivazione')}</option>
-            <option value="RINNOVO">{tr('Rinnovo')}</option>
-          </select>
-          <select value={channelFilter} onChange={(e) => setChannelFilter(e.target.value)} className="border border-slate-300 rounded-lg px-2.5 py-2">
-            <option value="">{tr('Tutti i mandati / canali')}</option>
-            <option value={NO_MANDATE}>{tr('Senza mandato collegato')}</option>
-            {channelOptions.map((a) => <option key={a} value={a}>{channelLabel(a)}</option>)}
-          </select>
-          <select value={agentFilter} onChange={(e) => setAgentFilter(e.target.value)} className="border border-slate-300 rounded-lg px-2.5 py-2">
-            <option value="">{tr('Tutti gli agenti')}</option>
-            {agentOptions.map((a) => <option key={a} value={a}>{a}</option>)}
-          </select>
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" /> {tr('Reset Filtri')}
-          </button>
-        </div>
-        <div className="flex justify-end"><ColumnPicker cols={table.cols} /></div>
-      </div>
+      <FilterBar
+        search={{ value: q, onChange: setQ, placeholder: tr('Cerca cliente, fornitore, offerta, POD/PDR, indirizzo, cod. pratica...'), label: tr('Cerca pratiche') }}
+        filters={filters}
+        resultCount={sorted.length}
+        onReset={resetFilters}
+      >
+        <ColumnPicker cols={table.cols} />
+      </FilterBar>
 
       <SidePanel
         open={editing != null}
@@ -419,7 +389,7 @@ export function ContractsPage() {
         </div>
       )}
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      {loadError ? <LoadError message={loadError} onRetry={load} /> : <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
         <DataTable
           table={table}
           loading={loading}
@@ -439,7 +409,7 @@ export function ContractsPage() {
             />
           )}
         />
-      </div>
+      </div>}
     </div>
   );
 }

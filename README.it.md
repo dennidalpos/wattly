@@ -65,7 +65,7 @@ un certificato proprio con le variabili `HTTPS_PFX` e `HTTPS_PASSPHRASE`.
 
 | Voce di menu | A cosa serve |
 |---|---|
-| **Oggi** | Solo ciò che richiede un'azione: pratiche KO, cambi di stato dal portale, clienti con fornitura in scadenza, documenti d'identità in scadenza. Su un gestionale nuovo mostra i **Primi passi** (organizzazione, mandati, portale se presente, primi clienti). |
+| **Oggi** | Solo ciò che richiede un'azione: pratiche KO (dal portale e inserite a mano), cambi di stato dal portale, clienti con fornitura in scadenza, documenti d'identità in scadenza. Su un gestionale nuovo mostra i **Primi passi** (organizzazione, mandati, portale se presente, primi clienti). |
 | **Clienti** | Consultare, aggiornare e inserire clienti. Nella scheda: Anagrafica, Utenze, Pratiche, Note e cronologia, Tutti gli allegati. Nuovo cliente anche partendo da una bolletta. |
 | **Pratiche** | *Stato sul portale* (come risulta al mandante), *Scadenzario e contratti*, *Riepilogo*. |
 | **Provvigioni** | Pagate, da fatturare, in lavorazione, perse per KO; piani provvigionali per mandante con PDF. Per i mandati senza portale i piani si inseriscono a mano. |

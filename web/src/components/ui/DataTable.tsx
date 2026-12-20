@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { SortableTh, useTableSort, type SortDir } from '../SortableTh';
 import { useColumns, type ColumnDef } from '../ColumnPicker';
+import { Button } from './Button';
 import { Skeleton } from './Feedback';
 import { tr } from '../../i18n';
 
@@ -18,6 +19,7 @@ import { tr } from '../../i18n';
  * - righe grigie animate durante il caricamento, stato vuoto, selezione con "tutte le visualizzate";
  * - sotto i 768 px le righe diventano schede (titolo = colonna `primary`, le altre come etichetta: valore).
  * - nelle schede un menu "Ordina per" (con il verso) sostituisce le intestazioni cliccabili (5T.2).
+ * - elenchi lunghi: 50 righe alla volta, con "Mostra altre" e "Mostra tutte".
  * Le chiavi `persistKey` già usate prima del lotto v13 sono state mantenute: le scelte salvate restano valide.
  */
 export interface DataColumn<T, K extends string = string> {
@@ -40,6 +42,9 @@ export interface DataColumn<T, K extends string = string> {
 }
 
 type RowId = string | number;
+
+/** Righe mostrate all'inizio e aggiunte ogni volta: gli elenchi lunghi restano veloci e scorribili. */
+const PAGE_SIZE = 50;
 
 const NARROW_QUERY = '(max-width: 767px)';
 
@@ -139,12 +144,20 @@ export function DataTable<T, K extends string>({
   maxHeightClass?: string;
   className?: string;
 }) {
-  const { rows, visible, sortable, sort, toggleSort, setSort, rowKey } = table;
+  const { rows: allRows, visible, sortable, sort, toggleSort, setSort, rowKey } = table;
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const rows = allRows.length > limit ? allRows.slice(0, limit) : allRows;
   const narrow = useIsNarrow();
   const ids = rows.map(rowKey);
   const selectedVisible = selection ? ids.filter((id) => selection.selected.has(id)) : [];
   const allSelected = ids.length > 0 && selectedVisible.length === ids.length;
-  const toggleAll = () => selection?.onChange(allSelected ? new Set() : new Set(ids));
+  // Solo le righe in vista: quelle oltre "Mostra altre" non si selezionano senza vederle
+  const toggleAll = () => {
+    if (!selection) return;
+    const n = new Set(selection.selected);
+    for (const id of ids) if (allSelected) n.delete(id); else n.add(id);
+    selection.onChange(n);
+  };
   const toggleOne = (id: RowId) => {
     if (!selection) return;
     const n = new Set(selection.selected);
@@ -224,7 +237,15 @@ export function DataTable<T, K extends string>({
     </div>
   );
 
-  if (!cards || !narrow) return <div className={className}>{tableView()}</div>;
+  const moreBar = () => !loading && allRows.length > rows.length && (
+    <div className="flex flex-wrap items-center justify-center gap-2 px-3 py-3 border-t border-slate-200 bg-slate-50 text-xs text-slate-600">
+      <span role="status">{tr('{{shown}} di {{total}}', { shown: rows.length, total: allRows.length })}</span>
+      <Button size="sm" onClick={() => setLimit(limit + PAGE_SIZE)}>{tr('Mostra altre {{n}}', { n: Math.min(PAGE_SIZE, allRows.length - rows.length) })}</Button>
+      {allRows.length - rows.length > PAGE_SIZE && <Button size="sm" variant="ghost" onClick={() => setLimit(allRows.length)}>{tr('Mostra tutte')}</Button>}
+    </div>
+  );
+
+  if (!cards || !narrow) return <div className={className}>{tableView()}{moreBar()}</div>;
 
   const cardView = () => (
     <div className="divide-y divide-slate-100 text-xs" role="list" aria-label={caption}>
@@ -293,6 +314,7 @@ export function DataTable<T, K extends string>({
     <div className={className}>
       {!loading && rows.length > 1 && sortOptions.length > 1 && sortBar()}
       {cardView()}
+      {moreBar()}
     </div>
   );
 }

@@ -138,17 +138,31 @@ dashboardRouter.get('/today', (req, res) => {
   const pScope = all ? '' : ' AND pc.user_id = ?';
   const args = all ? [] : [user.id];
 
-  // 1. Pratiche KO recenti dal portale (da ricaricare o chiudere)
-  const ko = sqlite
+  // 1. Pratiche KO (da ricaricare o chiudere): quelle recenti dal portale e tutte quelle del gestionale
+  const portalKo = sqlite
     .prepare(
       `SELECT pc.id, pc.client_id as clientId, pc.ragione_sociale as cliente, pc.gestore, pc.tipologia, pc.stato, pc.esito_partner as esito,
-              pc.data_contratto as dataContratto, pc.pod_pdr as podPdr, pc.status_changed_at as dal
+              pc.data_contratto as dataContratto, pc.pod_pdr as podPdr, pc.status_changed_at as dal,
+              pc.contract_id as contractId, 'portale' as source
        FROM portal_contracts pc
        WHERE LOWER(pc.stato) LIKE 'ko%' AND LOWER(COALESCE(pc.tipologia,'')) <> 'pay'
          AND (COALESCE(pc.data_contratto, '') >= ? OR COALESCE(pc.status_changed_at, '') >= ?)${pScope}
-       ORDER BY COALESCE(pc.status_changed_at, pc.data_contratto) DESC LIMIT 30`
+       ORDER BY COALESCE(pc.status_changed_at, pc.data_contratto) DESC`
     )
-    .all(ago120, ago7, ...args);
+    .all(ago120, ago7, ...args) as Array<{ contractId: number | null }>;
+  // Una pratica già in elenco come riga del portale non si ripete
+  const listed = new Set(portalKo.map((k) => k.contractId).filter((id) => id != null));
+  const ownKo = (sqlite
+    .prepare(
+      `SELECT c.id, c.client_id as clientId, cl.display_name as cliente, c.supplier_name as gestore, c.operation_type as tipologia, 'KO' as stato,
+              COALESCE(c.ko_reason, c.partner_outcome) as esito, c.sign_date as dataContratto, sp.code as podPdr, c.updated_at as dal,
+              c.id as contractId, 'gestionale' as source
+       FROM contracts c JOIN clients cl ON cl.id = c.client_id LEFT JOIN supply_points sp ON sp.id = c.supply_point_id
+       WHERE c.status = 'KO'${cScope}
+       ORDER BY COALESCE(c.sign_date, c.updated_at) DESC`
+    )
+    .all(...args) as Array<{ contractId: number }>).filter((k) => !listed.has(k.contractId));
+  const ko = [...portalKo, ...ownKo];
 
   // 2. Cambi di stato degli ultimi 7 giorni
   const changes = sqlite
@@ -170,6 +184,10 @@ dashboardRouter.get('/today', (req, res) => {
        ORDER BY c.expiry_date ASC LIMIT 60`
     )
     .all(horizon, ...args) as Array<{ scadenza: string }>;
+
+  const expiringCount = (sqlite
+    .prepare(`SELECT COUNT(*) as n FROM contracts c WHERE c.expiry_date IS NOT NULL AND c.expiry_date <= ? AND c.status IN ('ATTIVO','SCADUTO')${cScope}`)
+    .get(horizon, ...args) as { n: number }).n;
 
   // 4. Documenti d'identità in scadenza
   const docs = sqlite
@@ -210,9 +228,11 @@ dashboardRouter.get('/today', (req, res) => {
     today,
     setup,
     horizonDays: settings.expiryWarningDays,
-    ko,
+    ko: ko.slice(0, 30),
+    koCount: ko.length,
     changes,
     expiring,
+    expiringCount,
     expiredCount: expiring.filter((e) => e.scadenza < today).length,
     docs,
     openOnPortal: open.n,
