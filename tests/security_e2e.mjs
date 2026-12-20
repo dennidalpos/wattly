@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { adminSession, checker, session, startServer, tempDataDir } from './helpers.mjs';
 
-const DATA = tempDataDir('wattly_sicurezza_');
+// Cartella che inizia con un punto: gli scaricamenti devono funzionare anche lì (Express 5 di suo li rifiuta)
+const DATA = tempDataDir('.wattly_sicurezza_');
 const BACKUP = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_backup_'));
 const srv = startServer(DATA, 3393);
 const c = checker();
@@ -29,6 +30,8 @@ try {
   check(up.status === 201, 'upload');
   const v = await A.call('GET', `/api/media/${up.body.files[0].id}/view`);
   check(v.headers.get('content-type') === 'application/pdf', 'tipo dal nome del file, non da quanto dichiarato', v.headers.get('content-type'));
+  const dl = await A.call('GET', `/api/media/${up.body.files[0].id}/download`);
+  check(dl.status === 200 && (dl.headers.get('content-disposition') || '').startsWith('attachment') && dl.body.length > 0, 'allegato scaricato', dl.status);
   // File Word: solo scaricamento
   const fd2 = new FormData();
   fd2.append('clientId', String(cl.id));
@@ -74,6 +77,9 @@ try {
   const st = (await A.call('GET', '/api/io/backup/status')).body;
   check(st.last?.ok && st.snapshots.length === 2, 'stato del backup');
   check((await A.call('PUT', '/api/settings', { backupDir: path.join(DATA, 'dentro') })).status === 200 && !(await A.call('POST', '/api/io/backup/run')).body.ok, 'backup dentro la cartella dati rifiutato');
+  const db = await A.call('GET', '/api/io/backup/db');
+  check(db.status === 200 && db.body.subarray(0, 15).toString() === 'SQLite format 3', 'copia del database scaricata', db.status);
+  check(!fs.readdirSync(DATA).some((f) => f.startsWith('wattly_backup_')), 'copia temporanea del database rimossa');
   // Impostazioni del backup nascoste agli agenti
   await A.call('POST', '/api/users', { username: 'agentesec', fullName: 'Agente Sec', role: 'agent', password: 'Provvisoria1' });
   const G = session(srv.base, 'SecTest/1.0');

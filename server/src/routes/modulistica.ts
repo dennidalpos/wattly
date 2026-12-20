@@ -238,7 +238,7 @@ modulisticaRouter.get('/:id/download', (req, res) => {
     res.status(404).json({ error: 'File non presente nell\'archivio interno', boxUrl: row.box_url });
     return;
   }
-  res.download(targetResolved, row.file_name);
+  res.download(targetResolved, row.file_name, { dotfiles: 'allow' });
 });
 
 modulisticaRouter.delete('/:id', requirePermission('modulistica.manage'), (req, res) => {

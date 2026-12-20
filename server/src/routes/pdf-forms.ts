@@ -69,7 +69,7 @@ pdfFormsRouter.get('/templates/:mode/blank', async (req, res) => {
     res.status(404).json({ error: 'Template PDF non ancora generato' });
     return;
   }
-  res.download(filePath, mode === 'business' ? 'modulo-aziende-universale-v3.pdf' : 'modulo-privati-universale-v3.pdf');
+  res.download(filePath, mode === 'business' ? 'modulo-aziende-universale-v3.pdf' : 'modulo-privati-universale-v3.pdf', { dotfiles: 'allow' });
 });
 
 pdfFormsRouter.get('/prefill/:clientId', async (req, res, next) => {

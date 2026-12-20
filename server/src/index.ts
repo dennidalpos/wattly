@@ -99,7 +99,7 @@ async function bootstrap() {
   if (fs.existsSync(webDist)) {
     app.use(express.static(webDist));
     app.get(/^(?!\/api\/).*/, (_req, res) => {
-      res.sendFile(path.join(webDist, 'index.html'));
+      res.sendFile('index.html', { root: webDist });
     });
   }
 

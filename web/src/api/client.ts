@@ -76,7 +76,8 @@ export async function apiDownloadBlob(url: string, options: RequestInit = {}, de
   }
   const blob = await res.blob();
   const disp = res.headers.get('content-disposition') || '';
-  const m = disp.match(/filename="?([^";]+)"?/i);
+  // `filename*` porta il nome completo di accenti; `filename` può avere "?" al loro posto
+  const m = disp.match(/filename\*=UTF-8''([^;]+)/i) || disp.match(/filename="?([^";]+)"?/i);
   const filename = m ? decodeURIComponent(m[1]) : defaultFilename;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);

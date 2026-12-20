@@ -149,7 +149,7 @@ mediaRouter.get('/:id/download', async (req, res, next) => {
       return;
     }
     res.setHeader('Content-Type', safeFileType(rows[0].originalName).type);
-    res.download(filePath, rows[0].originalName);
+    res.download(filePath, rows[0].originalName, { dotfiles: 'allow' });
   } catch (err) {
     next(err);
   }

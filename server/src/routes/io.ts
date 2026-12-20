@@ -201,8 +201,10 @@ ioRouter.get('/backup/db', requirePermission('backup.manage'), (_req, res, next)
     const backupName = `wattly_backup_${new Date().toISOString().replace(/[:.]/g, '-')}.db`;
     const tmpBackup = path.join(DATA_DIR, backupName);
     snapshotDatabase(tmpBackup);
-    res.download(tmpBackup, backupName, () => {
+    // dotfiles: la cartella dati può stare in un percorso con cartelle che iniziano con un punto
+    res.download(tmpBackup, backupName, { dotfiles: 'allow' }, (err) => {
       if (fs.existsSync(tmpBackup)) fs.unlinkSync(tmpBackup);
+      if (err && !res.headersSent) next(err);
     });
   } catch (err) {
     next(err);
