@@ -20,7 +20,8 @@ const MAX_VISIBLE = 4;
 
 /**
  * Notifiche brevi in basso a destra (lotto v11, U4): sostituiscono i riquadri verdi/rossi in cima alle pagine,
- * lontani dal pulsante premuto. Con una finestra aperta stanno dentro di essa, altrimenti resterebbero coperte. Annunciate ai lettori di schermo (aria-live).
+ * lontani dal pulsante premuto. Con una finestra aperta stanno dentro di essa, altrimenti resterebbero coperte,
+ * e a sinistra (in alto su telefono), altrimenti coprirebbero i suoi pulsanti Annulla e Salva. Annunciate ai lettori di schermo (aria-live).
  */
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
@@ -43,7 +44,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      {createPortal(<div className="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 w-[min(92vw,380px)] pointer-events-none" aria-live="polite" aria-relevant="additions">
+      {createPortal(<div className={`fixed ${dialog ? 'top-4 sm:top-auto sm:bottom-4 left-4' : 'bottom-4 right-4'} z-[60] flex flex-col gap-2 w-[min(92vw,380px)] pointer-events-none`} aria-live="polite" aria-relevant="additions">
         {items.map((t) => <ToastView key={t.id} item={t} onClose={() => close(t.id)} />)}
       </div>, dialog ?? document.body)}
     </ToastContext.Provider>

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Save } from 'lucide-react';
-import { api } from '../../api/client';
+import { api, fieldErrorOf, type FieldError } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { usePortal } from '../../context/PortalContext';
 import { Button, Field, Input, Select, useFormSnapshot, useToast, CardHeader, InfoTip, cardClass } from '../../components/ui';
@@ -38,13 +38,13 @@ function PortalEditor({ p, onSaved }: { p: PortalAdmin | null; onSaved: () => vo
   });
   const [msg, setMsg] = useState('');
   const toast = useToast();
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState<FieldError | null>(null);
   const { markSaved } = useFormSnapshot(`portal-admin-${p?.id ?? 'new'}`, f);
   const list = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    setMsg(''); setErr('');
+    setMsg(''); setErr(null);
     const body = {
       name: f.name, baseUrl: f.baseUrl, adapter: 'filament-report', active: f.active,
       config: { loginPath: '/login', contractPages: list(f.contractPages), plansPage: f.plansPage, documentsPage: f.documentsPage, documentSections: list(f.documentSections) }
@@ -54,14 +54,14 @@ function PortalEditor({ p, onSaved }: { p: PortalAdmin | null; onSaved: () => vo
       markSaved();
       toast.success(tr('Portale salvato.'));
       onSaved();
-    } catch (e2) { setErr((e2 as Error).message); }
+    } catch (e2) { setErr(fieldErrorOf(e2)); }
   };
 
   return (
     <form onSubmit={save} className="border border-line rounded-xl p-4 space-y-3 bg-white">
       <div className="grid sm:grid-cols-2 gap-3">
-        <Field label={tr('Nome mandante / portale')}><Input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })}  /></Field>
-        <Field label={tr('Indirizzo del portale')}><Input required value={f.baseUrl} onChange={(e) => setF({ ...f, baseUrl: e.target.value })}  /></Field>
+        <Field label={tr('Nome mandante / portale')} error={err?.field === 'name' && err.text}><Input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })}  /></Field>
+        <Field label={tr('Indirizzo del portale')} error={err?.field === 'baseUrl' && err.text}><Input required value={f.baseUrl} onChange={(e) => setF({ ...f, baseUrl: e.target.value })}  /></Field>
       </div>
       <details className="text-xs">
         <summary className="cursor-pointer font-bold text-slate-600">{tr('Percorsi avanzati del portale')}</summary>
@@ -73,7 +73,7 @@ function PortalEditor({ p, onSaved }: { p: PortalAdmin | null; onSaved: () => vo
         </div>
       </details>
       <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> {tr('Attivo')}</label>
-      {err && <div className="text-xs text-rose-700 font-semibold">{err}</div>}
+      {err && !['name', 'baseUrl'].includes(err.field) && <div role="alert" className="text-xs text-rose-700 font-semibold">{err.text}</div>}
       {msg && <div className="text-xs text-emerald-700 font-semibold">{msg}</div>}
       <Button type="submit" variant="primary" size="sm"><Save className="w-3.5 h-3.5" /> {tr('Salva')}</Button>
     </form>
@@ -89,6 +89,8 @@ export function OrgSettingsPage() {
   const toast = useToast();
   const [adding, setAdding] = useState(false);
   const { markSaved } = useFormSnapshot('org-settings', s);
+  const [err, setErr] = useState<FieldError | null>(null);
+  const errOf = (k: string) => err?.field === k && err.text;
 
   const loadPortals = () => api<{ portals: PortalAdmin[] }>('/api/portal/admin/portals').then((r) => setPortals(r.portals));
   useEffect(() => {
@@ -99,13 +101,17 @@ export function OrgSettingsPage() {
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!s) return;
+    setErr(null);
     try {
       const r = await api<{ settings: Settings }>('/api/settings', { method: 'PUT', body: JSON.stringify(s) });
       setS(r.settings);
       markSaved(r.settings);
       toast.success(tr('Impostazioni salvate.'));
       refresh();
-    } catch (e2) { toast.error((e2 as Error).message); }
+    } catch (e2) {
+      const fe = fieldErrorOf(e2);
+      if (fe.field) setErr(fe); else toast.error(fe.text);
+    }
   };
 
   if (!s) return <div className="text-xs text-muted">{tr('Caricamento…')}</div>;
@@ -115,11 +121,11 @@ export function OrgSettingsPage() {
         <CardHeader title={tr('Organizzazione')} />
         <div className="p-4 space-y-3">
           <div className="grid sm:grid-cols-2 gap-3">
-            <Field label={tr('Nome agenzia / team')}><Input value={s.orgName} onChange={(e) => setS({ ...s, orgName: e.target.value })}  /></Field>
-            <Field label={tr('Sottotitolo')}><Input value={s.orgSubtitle} onChange={(e) => setS({ ...s, orgSubtitle: e.target.value })}  /></Field>
-            <Field className="sm:col-span-2" label={tr('Ragione sociale mandataria')} info={tr('Compare come «Nome agenzia» sulle PDA. Lasciare vuoto se non richiesto.')}><Input value={s.agencyName} onChange={(e) => setS({ ...s, agencyName: e.target.value.toUpperCase() })}  />
+            <Field label={tr('Nome agenzia / team')} error={errOf('orgName')}><Input value={s.orgName} onChange={(e) => setS({ ...s, orgName: e.target.value })}  /></Field>
+            <Field label={tr('Sottotitolo')} error={errOf('orgSubtitle')}><Input value={s.orgSubtitle} onChange={(e) => setS({ ...s, orgSubtitle: e.target.value })}  /></Field>
+            <Field className="sm:col-span-2" label={tr('Ragione sociale mandataria')} error={errOf('agencyName')} info={tr('Compare come «Nome agenzia» sulle PDA. Lasciare vuoto se non richiesto.')}><Input value={s.agencyName} onChange={(e) => setS({ ...s, agencyName: e.target.value.toUpperCase() })}  />
             </Field>
-            <Field label={tr('Avviso scadenze forniture (giorni prima)')}><Input type="number" min={15} max={365} value={s.expiryWarningDays} onChange={(e) => setS({ ...s, expiryWarningDays: Number(e.target.value) })}  />
+            <Field label={tr('Avviso scadenze forniture (giorni prima)')} error={errOf('expiryWarningDays')}><Input type="number" min={15} max={365} value={s.expiryWarningDays} onChange={(e) => setS({ ...s, expiryWarningDays: Number(e.target.value) })}  />
             </Field>
             <Field label={tr('Aggiornamento automatico dai portali (ora)')}><Select value={s.autoSyncHour} onChange={(e) => setS({ ...s, autoSyncHour: Number(e.target.value) })} >
                 {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}

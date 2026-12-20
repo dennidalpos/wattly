@@ -283,8 +283,8 @@ portalRouter.get('/admin/portals', requirePermission('settings.manage'), (_req, 
 });
 
 const portalSchema = z.object({
-  name: z.string().trim().min(2),
-  baseUrl: z.string().trim().url(),
+  name: z.string().trim().min(2, 'Nome del portale: almeno 2 caratteri'),
+  baseUrl: z.string().trim().url('Indirizzo non valido: scrivilo per intero, es. https://portale.example.com'),
   adapter: z.enum(['filament-report']).default('filament-report'),
   active: z.boolean().default(true),
   config: z
@@ -300,7 +300,7 @@ const portalSchema = z.object({
 
 portalRouter.post('/admin/portals', requirePermission('settings.manage'), (req, res) => {
   const parsed = portalSchema.safeParse(req.body);
-  if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message || 'Dati non validi' }); return; }
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message || 'Dati non validi', field: parsed.error.issues[0]?.path[0] }); return; }
   const d = parsed.data;
   const slug = d.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `portale-${Date.now()}`;
   const now = new Date().toISOString();
@@ -310,13 +310,13 @@ portalRouter.post('/admin/portals', requirePermission('settings.manage'), (req, 
       .run(slug, d.name, d.baseUrl.replace(/\/$/, ''), d.adapter, JSON.stringify(d.config), d.active ? 1 : 0, now, now);
     res.status(201).json({ id: Number(info.lastInsertRowid) });
   } catch {
-    res.status(409).json({ error: 'Esiste già un portale con questo nome' });
+    res.status(409).json({ error: 'Esiste già un portale con questo nome', field: 'name' });
   }
 });
 
 portalRouter.put('/admin/portals/:id', requirePermission('settings.manage'), (req, res) => {
   const parsed = portalSchema.safeParse(req.body);
-  if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message || 'Dati non validi' }); return; }
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message || 'Dati non validi', field: parsed.error.issues[0]?.path[0] }); return; }
   const d = parsed.data;
   sqlite
     .prepare('UPDATE portals SET name = ?, base_url = ?, adapter = ?, config_json = ?, active = ?, updated_at = ? WHERE id = ?')

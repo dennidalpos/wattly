@@ -85,3 +85,10 @@ export async function apiDownloadBlob(url: string, options: RequestInit = {}, de
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
+
+/** Errore da mostrare in un modulo: `field` è il campo indicato dal server, vuoto se riguarda tutto il modulo. */
+export interface FieldError { field: string; text: string }
+export function fieldErrorOf(ex: unknown): FieldError {
+  const field = ex instanceof ApiError && typeof ex.data.field === 'string' ? ex.data.field : '';
+  return { field, text: (ex as Error).message };
+}

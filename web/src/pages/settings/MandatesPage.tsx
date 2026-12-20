@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Building2, Handshake, Pencil, Plus, Plug, Trash2 } from 'lucide-react';
-import { api, can } from '../../api/client';
+import { api, can, fieldErrorOf, type FieldError } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { Button, DataTable, Field, IconButton, Input, Select, useDataTable, useFormSnapshot, useToast, type DataColumn, CardHeader, InfoTip, cardClass } from '../../components/ui';
@@ -54,7 +54,7 @@ function SupplierPicker({ suppliers, value, onChange, onCreated }: { suppliers: 
     return (
       <div className="space-y-1">
         <div className="flex gap-1">
-          <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={tr('Nome del nuovo fornitore')} />
+          <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void create(); } }} placeholder={tr('Nome del nuovo fornitore')} />
           <Button onClick={create} variant="primary">{tr('Aggiungi')}</Button>
           <Button onClick={() => setAdding(false)}>×</Button>
         </div>
@@ -174,7 +174,7 @@ function MandateForm({
         </Select>
       </Field>
       <Field className="md:col-span-3" label={tr('Note (provvigioni concordate, referente…)')}><Input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })}  /></Field>
-      {err && <div className="md:col-span-4 text-rose-700">{err}</div>}
+      {err && <div role="alert" className="md:col-span-4 text-rose-700">{err}</div>}
       <div className="md:col-span-4 flex justify-end gap-2">
         <Button onClick={onCancel}>{tr('Annulla')}</Button>
         <Button type="submit" disabled={busy} variant="primary">{busy ? tr('Salvataggio…') : tr('Salva mandato')}</Button>
@@ -192,7 +192,7 @@ function AgencyForm({
   });
   const [sel, setSel] = useState<Set<number>>(new Set(a?.suppliers.map((s) => s.id) || []));
   const [newSup, setNewSup] = useState('');
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState<FieldError | null>(null);
   const { markSaved } = useFormSnapshot(`agency-${a?.id ?? 'new'}`, { f, sel: [...sel].sort((x, y) => x - y), newSup });
   const toggle = (id: number) => setSel((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const addSupplier = async () => {
@@ -202,22 +202,22 @@ function AgencyForm({
       onSupplierCreated(r.supplier);
       setSel((p) => new Set(p).add(r.supplier.id));
       setNewSup('');
-    } catch (e) { setErr((e as Error).message); }
+    } catch (e) { setErr(fieldErrorOf(e)); }
   };
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErr('');
+    setErr(null);
     try {
       const body: Record<string, unknown> = { ...f, supplierIds: [...sel] };
       if (canAll) body.portalId = f.portalId ? Number(f.portalId) : null; else delete body.portalId;
       const r = await api<{ agency: Agency }>(a ? `/api/mandates/agencies/${a.id}` : '/api/mandates/agencies', { method: a ? 'PUT' : 'POST', body: JSON.stringify(body) });
       markSaved();
       onSaved(r.agency.id);
-    } catch (e2) { setErr((e2 as Error).message); }
+    } catch (e2) { setErr(fieldErrorOf(e2)); }
   };
   return (
     <form onSubmit={save} className="bg-white border border-brand rounded-xl p-4 grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-      <Field className="md:col-span-2" label={tr('Ragione sociale agenzia / terzista')}><Input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })}  /></Field>
+      <Field className="md:col-span-2" label={tr('Ragione sociale agenzia / terzista')} error={err?.field === 'name' && err.text}><Input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })}  /></Field>
       <Field label={tr('Partita IVA')}><Input value={f.partitaIva} onChange={(e) => setF({ ...f, partitaIva: e.target.value })}  /></Field>
       <Field label={tr('Referente')}><Input value={f.referente} onChange={(e) => setF({ ...f, referente: e.target.value })}  /></Field>
       <Field label={tr('Email')}><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })}  /></Field>
@@ -239,13 +239,13 @@ function AgencyForm({
             </label>
           ))}
           <span className="flex gap-1">
-            <Input value={newSup} onChange={(e) => setNewSup(e.target.value)} placeholder={tr('Altro fornitore…')} className="w-40" />
+            <Input value={newSup} onChange={(e) => setNewSup(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void addSupplier(); } }} placeholder={tr('Altro fornitore…')} className="w-40" />
             <Button onClick={addSupplier}>{tr('Aggiungi')}</Button>
           </span>
         </div>
       </div>
       <Field className="md:col-span-4" label={tr('Note')}><Input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })}  /></Field>
-      {err && <div className="md:col-span-4 text-rose-700">{err}</div>}
+      {err && err.field !== 'name' && <div role="alert" className="md:col-span-4 text-rose-700">{err.text}</div>}
       <div className="md:col-span-4 flex justify-end gap-2">
         <Button onClick={onCancel}>{tr('Annulla')}</Button>
         <Button type="submit" variant="primary">{tr('Salva agenzia')}</Button>

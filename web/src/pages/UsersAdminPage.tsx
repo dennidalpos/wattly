@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRightLeft, KeyRound, Pencil, Plus, RefreshCw, Shield, Trash2, UserPlus } from 'lucide-react';
-import { api, ApiError, type Permission } from '../api/client';
+import { api, ApiError, type Permission, fieldErrorOf } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { fmtDateTime } from '../context/PortalContext';
 import { ColumnPicker } from '../components/ColumnPicker';
@@ -202,6 +202,7 @@ function RolesSection({ roles, permissions, myRoleId, onChanged }: { roles: Role
   const confirm = useConfirm();
   const [drafts, setDrafts] = useState<Record<number, Set<Permission>>>({});
   const [newRole, setNewRole] = useState({ name: '', description: '' });
+  const [roleErr, setRoleErr] = useState('');
   const groups = useMemo(() => [...new Set(permissions.map((p) => p.group))], [permissions]);
   const draftOf = (r: RoleRow) => drafts[r.id] || new Set(r.permissions);
   const changed = (r: RoleRow) => {
@@ -226,12 +227,16 @@ function RolesSection({ roles, permissions, myRoleId, onChanged }: { roles: Role
   };
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
+    setRoleErr('');
     try {
       await api('/api/roles', { method: 'POST', body: JSON.stringify({ ...newRole, permissions: [] }) });
       setNewRole({ name: '', description: '' });
       toast.success(tr('Ruolo creato: scegli i suoi permessi.'));
       onChanged();
-    } catch (e2) { toast.error((e2 as Error).message); }
+    } catch (e2) {
+      const fe = fieldErrorOf(e2);
+      if (fe.field === 'name') setRoleErr(fe.text); else toast.error(fe.text);
+    }
   };
   const remove = async (r: RoleRow) => {
     if (!(await confirm({ title: tr('Eliminare il ruolo?'), message: tr('Il ruolo "{{name}}" verrà eliminato.', { name: r.name }), confirmLabel: tr('Elimina'), danger: true }))) return;
@@ -283,7 +288,7 @@ function RolesSection({ roles, permissions, myRoleId, onChanged }: { roles: Role
         })}
         <form onSubmit={create} className="bg-white rounded-xl border border-dashed border-field p-4 space-y-3 text-xs">
           <div className="font-bold text-sm text-slate-800 flex items-center gap-1.5"><Plus className="w-4 h-4 text-sky-700" /> {tr('Nuovo ruolo')}</div>
-          <Field label={tr('Nome *')}><Input required minLength={2} maxLength={60} value={newRole.name} onChange={(e) => setNewRole({ ...newRole, name: e.target.value })} placeholder={tr('Es. Capo area')} /></Field>
+          <Field label={tr('Nome *')} error={roleErr}><Input required minLength={2} maxLength={60} value={newRole.name} onChange={(e) => setNewRole({ ...newRole, name: e.target.value })} placeholder={tr('Es. Capo area')} /></Field>
           <Field label={tr('Descrizione')}><Input value={newRole.description} onChange={(e) => setNewRole({ ...newRole, description: e.target.value })} /></Field>
           <Button type="submit" variant="primary" size="sm">{tr('Crea ruolo')}</Button>
         </form>
@@ -477,8 +482,8 @@ export function UsersAdminPage() {
                     <option value="">{tr('Da…')}</option>
                     {users.filter((u) => u.clients > 0 || u.mandates > 0 || u.portalAccounts > 0).map((u) => <option key={u.id} value={u.id}>{u.fullName} ({u.clients})</option>)}
                   </Select>
-                  <Select required value={transfer.to} onChange={(e) => setTransfer({ ...transfer, to: e.target.value })} aria-label="A">
-                    <option value="">A…</option>
+                  <Select required value={transfer.to} onChange={(e) => setTransfer({ ...transfer, to: e.target.value })} aria-label={tr('A')}>
+                    <option value="">{tr('A…')}</option>
                     {users.filter((u) => u.active).map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
                   </Select>
                 </div>

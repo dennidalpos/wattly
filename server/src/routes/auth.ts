@@ -137,16 +137,16 @@ authRouter.post('/change-password', requireAuth, async (req, res, next) => {
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: 'La nuova password deve avere almeno 8 caratteri' });
+      res.status(400).json({ error: 'La nuova password deve avere almeno 8 caratteri', field: 'newPassword' });
       return;
     }
     if (parsed.data.currentPassword === parsed.data.newPassword) {
-      res.status(400).json({ error: 'La nuova password deve essere diversa da quella attuale' });
+      res.status(400).json({ error: 'La nuova password deve essere diversa da quella attuale', field: 'newPassword' });
       return;
     }
     const rows = await db.select().from(users).where(eq(users.id, req.user!.id)).limit(1);
     if (rows.length === 0 || !verifyPassword(parsed.data.currentPassword, rows[0].passwordHash)) {
-      res.status(400).json({ error: 'Password attuale errata' });
+      res.status(400).json({ error: 'Password attuale errata', field: 'currentPassword' });
       return;
     }
     await db

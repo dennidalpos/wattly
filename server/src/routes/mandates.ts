@@ -181,9 +181,9 @@ mandatesRouter.post('/agencies', (req, res) => {
   const user = req.user!;
   const b = req.body || {};
   const name = str(b.name);
-  if (!name) throw new HttpError(400, "Nome dell'agenzia obbligatorio");
+  if (!name) throw new HttpError(400, "Nome dell'agenzia obbligatorio", { field: 'name' });
   const same = sqlite.prepare('SELECT id FROM agencies WHERE LOWER(TRIM(name)) = LOWER(?)').get(name) as { id: number } | undefined;
-  if (same) throw new HttpError(409, 'Esiste già un\'agenzia con questo nome: usala nel tuo mandato');
+  if (same) throw new HttpError(409, 'Esiste già un\'agenzia con questo nome: usala nel tuo mandato', { field: 'name' });
   const now = new Date().toISOString();
   const portalId = portalFor(user, b.portalId ?? null, null);
   const id = Number(
@@ -205,7 +205,7 @@ mandatesRouter.put('/agencies/:id', (req, res) => {
   const cur = sqlite.prepare('SELECT * FROM agencies WHERE id = ?').get(row.id) as Record<string, unknown>;
   const pick = (k: string, col: string) => (b[k] !== undefined ? str(b[k]) : (cur[col] as string | null));
   const name = pick('name', 'name');
-  if (!name) throw new HttpError(400, "Nome dell'agenzia obbligatorio");
+  if (!name) throw new HttpError(400, "Nome dell'agenzia obbligatorio", { field: 'name' });
   const now = new Date().toISOString();
   sqlite
     .prepare(

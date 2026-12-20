@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { HardDriveDownload, Play, Save } from 'lucide-react';
-import { api, apiDownloadBlob } from '../../api/client';
+import { api, apiDownloadBlob, fieldErrorOf, type FieldError } from '../../api/client';
 import { Button, Field, Input, Select, useToast, CardHeader, cardClass } from '../../components/ui';
 import { locale, tr } from '../../i18n';
 
@@ -22,6 +22,7 @@ export function BackupSettingsPage() {
   const [msg, setMsg] = useState('');
   const toast = useToast();
   const [err, setErr] = useState('');
+  const [saveErr, setSaveErr] = useState<FieldError | null>(null);
 
   const load = async () => {
     const [st, set] = await Promise.all([
@@ -36,12 +37,12 @@ export function BackupSettingsPage() {
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!s) return;
-    setErr(''); setMsg('');
+    setSaveErr(null); setMsg('');
     try {
       await api('/api/settings', { method: 'PUT', body: JSON.stringify(s) });
       toast.success(tr('Impostazioni salvate.'));
       await load();
-    } catch (e2) { setErr((e2 as Error).message); }
+    } catch (e2) { setSaveErr(fieldErrorOf(e2)); }
   };
 
   const runNow = async () => {
@@ -102,12 +103,13 @@ export function BackupSettingsPage() {
                 {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
               </Select>
             </Field>
-            <Field label={tr('Copie del database da tenere')}><Input type="number" min={1} max={365} value={s.backupKeep} onChange={(e) => setS({ ...s, backupKeep: Number(e.target.value) })}  />
+            <Field label={tr('Copie del database da tenere')} error={saveErr?.field === 'backupKeep' && saveErr.text}><Input type="number" min={1} max={365} value={s.backupKeep} onChange={(e) => setS({ ...s, backupKeep: Number(e.target.value) })}  />
             </Field>
           </div>
-          <Field label={tr('Cartella di destinazione')} hint={tr('Vuoto = cartella «backup» accanto all\'app')} info={tr('Meglio un altro disco o una cartella sincronizzata (OneDrive, Google Drive): la copia sopravvive a un guasto del PC.')}><Input value={s.backupDir} onChange={(e) => setS({ ...s, backupDir: e.target.value })} placeholder={tr('Es. D:\\CopieGestionale oppure una cartella sincronizzata nel cloud')} className="font-mono" />
+          <Field label={tr('Cartella di destinazione')} error={saveErr?.field === 'backupDir' && saveErr.text} hint={tr('Vuoto = cartella «backup» accanto all\'app')} info={tr('Meglio un altro disco o una cartella sincronizzata (OneDrive, Google Drive): la copia sopravvive a un guasto del PC.')}><Input value={s.backupDir} onChange={(e) => setS({ ...s, backupDir: e.target.value })} placeholder={tr('Es. D:\\CopieGestionale oppure una cartella sincronizzata nel cloud')} className="font-mono" />
           </Field>
           <p className="text-slate-700">{tr('La copia contiene la chiave delle password dei portali: conservala in un posto sicuro.')}</p>
+          {saveErr && !['backupKeep', 'backupDir'].includes(saveErr.field) && <div role="alert" className="text-rose-700 font-semibold">{saveErr.text}</div>}
           <Button type="submit" variant="success">
             <Save className="w-4 h-4" aria-hidden="true" /> {tr('Salva')}
           </Button>

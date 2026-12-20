@@ -167,10 +167,13 @@ export function ClientsPage() {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setFieldErr(null);
+    // Cambiando tipologia restano scritti campi che non si vedono più: non vanno inviati
+    const { cognome, nome, codiceFiscale, ragioneSociale, partitaIva, ...common } = newForm;
+    const body = { ...common, ...(newForm.clientType === 'PRIVATE' ? { cognome, nome, codiceFiscale } : { ragioneSociale, partitaIva }) };
     try {
       const res = await api<{ client: { id: number } }>('/api/clients', {
         method: 'POST',
-        body: JSON.stringify(newForm)
+        body: JSON.stringify(body)
       });
       setShowNew(false);
       allowLeave();

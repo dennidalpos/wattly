@@ -12,6 +12,16 @@ settingsRouter.get('/', (req, res) => {
   res.json({ settings: s });
 });
 
+/** Messaggi per i limiti dei campi: quelli di zod sono in inglese. */
+const LIMITS: Record<string, string> = {
+  orgName: 'Nome agenzia: da 2 a 80 caratteri',
+  orgSubtitle: 'Sottotitolo: al massimo 120 caratteri',
+  agencyName: 'Ragione sociale: al massimo 120 caratteri',
+  expiryWarningDays: 'Avviso scadenze: da 15 a 365 giorni',
+  backupDir: 'Cartella: al massimo 400 caratteri',
+  backupKeep: 'Copie da tenere: da 1 a 365'
+};
+
 settingsRouter.put('/', requirePermission('settings.manage'), (req, res) => {
   const schema = z.object({
     orgName: z.string().trim().min(2).max(80).optional(),
@@ -27,7 +37,8 @@ settingsRouter.put('/', requirePermission('settings.manage'), (req, res) => {
   });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Impostazioni non valide' });
+    const field = String(parsed.error.issues[0]?.path[0] ?? '');
+    res.status(400).json({ error: LIMITS[field] || 'Impostazioni non valide', field: field || undefined });
     return;
   }
   res.json({ settings: saveSettings(parsed.data) });
