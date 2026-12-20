@@ -196,6 +196,8 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   un campo nuovo va in entrambi); i modelli PDA dei fornitori sono moduli privati (parti comuni in `server/src/pda/templates/`).
 - **Provvigioni**: `commission_plans` contiene i piani del portale, `mandate_plans` quelli inseriti a mano
   (`server/src/services/mandate-plans.ts`, solo mandati senza portale).
+- **Caricamenti e scaricamenti**: ogni `multer(...)` vuole `defParamCharset: 'utf8'`, altrimenti i nomi dei file con accenti si storpiano.
+  `res.download` su un percorso assoluto vuole `{ dotfiles: 'allow' }`: Express 5 rifiuta i percorsi con una cartella che inizia con un punto.
 - **Lingue**: i testi dell'interfaccia si scrivono in italiano con `tr('…', { nome })` (`web/src/i18n`) e l'inglese va in
   `web/src/i18n/en.json`; i messaggi del server restano in italiano nel codice e si traducono in `shared/src/messages-en.ts`.
   Il test `server/test/i18n.test.ts` segnala i testi dell'interfaccia senza traduzione.

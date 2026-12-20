@@ -143,6 +143,8 @@ Everything the app uses is in `data/` (excluded from Git):
 - **Database**: the initial schema is in `db/schema-sql.ts`. Every later change is a new numbered version in `db/versions.ts`, also
   described in `schema.ts` (a test compares the two).
 - **Identity checks**: every save of clients and supplies goes through `server/src/services/client-identity.ts`; errors carry `field`.
+- **Uploads and downloads**: every `multer(...)` needs `defParamCharset: 'utf8'`, or accented file names are garbled. `res.download` on an
+  absolute path needs `{ dotfiles: 'allow' }`, because Express 5 refuses paths with a folder starting with a dot.
 - **Languages**: write interface texts in Italian with `tr('…', { name })` (`web/src/i18n`) and add the English to
   `web/src/i18n/en.json`. Server messages stay in Italian in the code and are translated in `shared/src/messages-en.ts`.
   `server/test/i18n.test.ts` reports interface texts without a translation.
