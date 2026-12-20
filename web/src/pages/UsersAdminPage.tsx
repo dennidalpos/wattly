@@ -8,6 +8,7 @@ import { ColumnPicker } from '../components/ColumnPicker';
 import { Button, DataTable, Field, Input, Select, SidePanel, Textarea, useDataTable, useFormSnapshot, useToast, type DataColumn } from '../components/ui';
 import { useConfirm } from '../components/ConfirmDialog';
 import { tr } from '../i18n';
+import { channelLabel } from '../components/StatusBadge';
 
 /**
  * Utenti, ruoli e permessi (Fase 32).
@@ -181,7 +182,7 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
                 {user.agentCodes.map((c, i) => (
                   <li key={i} className="px-2.5 py-1.5 flex justify-between gap-2">
                     <span><span className="font-mono font-bold">{c.code}</span>{c.supplierName ? ` · ${c.supplierName}` : ''}</span>
-                    <span className="text-slate-500">{c.mandate}{c.status !== 'ATTIVO' ? ` (${c.status.toLowerCase()})` : ''}</span>
+                    <span className="text-slate-500">{channelLabel(c.mandate)}{c.status !== 'ATTIVO' ? ` (${tr(c.status).toLowerCase()})` : ''}</span>
                   </li>
                 ))}
               </ul>

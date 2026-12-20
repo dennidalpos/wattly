@@ -5,7 +5,7 @@ import { api } from '../../api/client';
 import { AttachmentBox } from '../../components/Attachments';
 import { ColumnPicker } from '../../components/ColumnPicker';
 import { RuleChecklistPanel, type RuleReport } from '../../components/RuleChecklistPanel';
-import { StatusBadge } from '../../components/StatusBadge';
+import { operationLabel, StatusBadge } from '../../components/StatusBadge';
 import { fmtEuro } from '../../lib/format';
 import { DataTable, DateText, useDataTable, useFormSnapshot, useToast, type DataColumn } from '../../components/ui';
 import { tr } from '../../i18n';
@@ -133,7 +133,7 @@ export function ClientContractsTab({ clientId, contracts, supplyPoints, media, s
       key: 'supplierName', label: tr('Fornitore / Offerta'), required: true, primary: true, sortValue: (c) => c.supplierName || '',
       render: (c) => <><div className="font-bold text-slate-900">{c.supplierName}</div><div className="text-xs text-slate-500">{c.offerName || '—'}</div></>
     },
-    { key: 'commodity', label: tr('Utenza / Op.'), className: 'font-semibold', sortValue: (c) => `${c.commodity || ''} ${c.operationType || ''}`, render: (c) => `${tr(c.commodity)} · ${c.operationType}` },
+    { key: 'commodity', label: tr('Utenza / Op.'), className: 'font-semibold', sortValue: (c) => `${c.commodity || ''} ${c.operationType || ''}`, render: (c) => `${tr(c.commodity)} · ${operationLabel(c.operationType)}` },
     { key: 'signDate', label: tr('Stipula'), className: 'whitespace-nowrap', sortValue: (c) => c.signDate || '', render: (c) => <DateText value={c.signDate} /> },
     {
       key: 'expiryDate', label: tr('Scadenza CE'), className: 'font-bold whitespace-nowrap', sortValue: (c) => c.expiryDate || (c.isIndefinite ? '9998-12-31' : '9999-12-31'),

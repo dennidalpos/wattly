@@ -1211,7 +1211,7 @@ function buildOne(browser, name, htmlContent, outPath, jsCode) {
   try {
     const dom = execFileSync(browser, [
       '--headless=new', '--disable-gpu', '--no-sandbox', '--virtual-time-budget=2000', '--dump-dom', fileUrl
-    ], { encoding: 'utf8', maxBuffer: 25 * 1024 * 1024 });
+    ], { encoding: 'utf8', maxBuffer: 25 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
 
     const m = dom.match(/<script id="__MEASURE_DATA__" type="application\/json">([\s\S]*?)<\/script>/);
     if (!m) throw new Error(`Impossibile estrarre coordinate DOM per ${name}`);
@@ -1231,7 +1231,9 @@ function buildOne(browser, name, htmlContent, outPath, jsCode) {
     }
 
     const finalPdf = injectAcroForm(rawPdfBuf, measureData, jsCode);
-    fs.writeFileSync(outPath, finalPdf);
+    // Written aside, then renamed: stopping halfway never leaves a truncated template
+    fs.writeFileSync(`${outPath}.tmp`, finalPdf);
+    fs.renameSync(`${outPath}.tmp`, outPath);
     return { size: finalPdf.length, widgets: measureData.items.length, pages: pageMatches.length };
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

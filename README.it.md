@@ -14,6 +14,16 @@ perché riguardano il mercato italiano.
 Nome dell'agenzia, portali dei mandanti, orari di aggiornamento e soglie di avviso si configurano da
 **Impostazioni → Organizzazione e portali**: l'app non contiene riferimenti a percorsi del PC.
 
+## Schermate
+
+Dati inventati.
+
+| Oggi | Pratiche e scadenze |
+|---|---|
+| ![Pagina Oggi: scadenze, pratiche KO e documenti d'identità](docs/images/today-it.png) | ![Tabella delle pratiche con scadenze e stati](docs/images/contracts-it.png) |
+| **Provvigioni** | **Su telefono** |
+| ![Provvigioni: totali, pagamenti per mese e piani](docs/images/commissions-it.png) | <img src="docs/images/phone-it.png" alt="Scheda cliente su telefono" width="260"> |
+
 ## Avvio (PC server d'ufficio)
 
 1. Requisiti: Node.js 22 o successivo. Microsoft Edge serve per generare i modelli PDF.
@@ -188,8 +198,8 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - **Testi generici**: nessun nome di agenzia o fornitore scritto nei testi e negli elenchi dell'interfaccia
   (vengono da impostazioni e catalogo fornitori); i mandati sono moduli configurabili. Ogni schermata va pensata
   anche per un gestionale vuoto: per provarla avviare il server con `APP_DATA_DIR` su una cartella temporanea
-  e `PORT` diversa da 3000. La prima volta il server risponde dopo circa 20 secondi, perché prepara i modelli PDF con Edge
-  (attendere la riga "In ascolto su…"; le righe d'errore di Edge sul "pipe name" sono innocue).
+  e `PORT` diversa da 3000. Al primo avvio i modelli PDF si preparano con Edge in sottofondo (circa 20 secondi);
+  il resto del programma si può usare subito.
 
 ## Licenza
 

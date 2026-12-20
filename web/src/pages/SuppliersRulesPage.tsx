@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ShieldCheck, CheckCircle2, XCircle, PhoneCall, AlertCircle, MapPin, BookOpen, Search } from 'lucide-react';
 import { api, can } from '../api/client';
 import { RuleChecklistPanel, type RuleReport } from '../components/RuleChecklistPanel';
+import { operationLabel } from '../components/StatusBadge';
 import { ComuneAutocomplete } from '../components/ComuneAutocomplete';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../components/ConfirmDialog';
@@ -235,7 +236,7 @@ export function SuppliersRulesPage() {
                 <div className="space-y-1.5">
                   <div className="font-bold text-slate-700 uppercase">{tr('Profili & Operazioni Ammesse')}</div>
                   <div>{tr('Profili:')} <span className="font-semibold">{(r.allowedProfiles || []).join(', ')}</span></div>
-                  <div>{tr('Operazioni:')} <span className="font-semibold">{(r.allowedOperations || []).join(', ')}</span></div>
+                  <div>{tr('Operazioni:')} <span className="font-semibold">{(r.allowedOperations || []).map(operationLabel).join(', ')}</span></div>
                   {r.disallowedGasProfiles?.length > 0 && (
                     <div className="text-rose-700 font-semibold flex items-center gap-1"><XCircle className="w-3.5 h-3.5" /> {tr('Gas vietato:')} {r.disallowedGasProfiles.join(', ')}</div>
                   )}
@@ -271,7 +272,7 @@ export function SuppliersRulesPage() {
                   {r.borderlineNotes.map((n: string, i: number) => (
                     <div key={i} className="text-amber-900 flex items-start gap-1.5">
                       <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-700" />
-                      <span>{n}</span>
+                      <span>{tr(n)}</span>
                     </div>
                   ))}
                 </div>
@@ -292,7 +293,7 @@ export function SuppliersRulesPage() {
                   <option value="SWITCH">{tr('Switch')}</option><option value="VOLTURA">{tr('Voltura')}</option><option value="SUBENTRO">{tr('Subentro')}</option><option value="PRIMA_ATTIVAZIONE">{tr('Prima Attivazione')}</option>
                 </select>
                 <div className="flex gap-2">
-                  <select value={simCommodity} onChange={(e) => setSimCommodity(e.target.value)} className="border border-slate-300 rounded-lg px-2 py-2">
+                  <select value={simCommodity} onChange={(e) => setSimCommodity(e.target.value)} className="flex-1 min-w-0 border border-slate-300 rounded-lg px-2 py-2">
                     <option value="LUCE">{tr('LUCE')}</option><option value="GAS">{tr('GAS')}</option><option value="DUAL">{tr('DUAL')}</option>
                   </select>
                   <button onClick={runSimulator} className="px-3.5 py-2 rounded-lg bg-sky-800 text-white font-bold cursor-pointer">{tr('Verifica')}</button>
@@ -314,7 +315,7 @@ export function SuppliersRulesPage() {
                   </span>
                 )}
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-6 gap-2.5 items-end">
+              <div className="grid grid-cols-1 md:grid-cols-7 gap-2.5 items-end">
                 <div className="md:col-span-2">
                   <label className="block font-bold text-slate-600 mb-1">{tr('Comune Fornitura')}</label>
                   <ComuneAutocomplete
@@ -336,8 +337,8 @@ export function SuppliersRulesPage() {
                   <label className="block font-bold text-slate-600 mb-1">{tr('Codice REMI (Gas)')}</label>
                   <input value={terrRemi} onChange={(e) => setTerrRemi(e.target.value.toUpperCase())} placeholder={tr('Es. 14061')} className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 font-mono" />
                 </div>
-                <div className="flex gap-1.5">
-                  <select value={terrCommodity} onChange={(e) => setTerrCommodity(e.target.value as 'LUCE' | 'GAS' | 'DUAL')} className="border border-slate-300 rounded-lg px-2 py-1.5">
+                <div className="md:col-span-2 flex gap-1.5">
+                  <select value={terrCommodity} onChange={(e) => setTerrCommodity(e.target.value as 'LUCE' | 'GAS' | 'DUAL')} className="flex-1 min-w-0 border border-slate-300 rounded-lg px-2 py-1.5">
                     <option value="LUCE">{tr('LUCE')}</option>
                     <option value="GAS">{tr('GAS')}</option>
                     <option value="DUAL">{tr('DUAL')}</option>

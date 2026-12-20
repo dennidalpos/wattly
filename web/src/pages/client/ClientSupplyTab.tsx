@@ -191,7 +191,7 @@ export function ClientSupplyTab({ clientId, supplyPoints, media, onChanged }: { 
             </div>
             <div className="text-slate-600 grid grid-cols-2 gap-1">
               <div>{tr('Fornitore attuale:')} <span className="font-semibold text-slate-800">{sp.fornitoreAttuale || '—'}</span></div>
-              <div>{tr('Mercato:')} <span className="font-semibold text-slate-800">{sp.mercatoAttuale || '—'}</span></div>
+              <div>{tr('Mercato:')} <span className="font-semibold text-slate-800">{sp.mercatoAttuale ? tr(sp.mercatoAttuale) : '—'}</span></div>
               <div>{tr('Consumo:')} <span className="font-semibold">{sp.consumoAnnuo || '—'}</span></div>
               <div>{tr('Località:')} <span className="font-semibold">{sp.comune ? `${sp.comune} (${sp.provincia || ''})` : '—'}</span></div>
             </div>

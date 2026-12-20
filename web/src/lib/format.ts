@@ -53,8 +53,8 @@ export function daysUntil(iso: string | null | undefined): number | null {
 export function fmtRelativeDays(iso: string | null | undefined, pastLabel = tr('scaduta')): string | null {
   const n = daysUntil(iso);
   if (n == null) return null;
-  if (n === 0) return 'oggi';
-  if (n === 1) return 'domani';
+  if (n === 0) return tr('oggi');
+  if (n === 1) return tr('domani');
   if (n === -1) return tr('{{pastLabel}} ieri', { pastLabel });
   return n > 0 ? tr('tra {{n}} giorni', { n }) : tr('{{pastLabel}} da {{v}} giorni', { pastLabel, v: -n });
 }

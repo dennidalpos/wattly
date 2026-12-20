@@ -318,7 +318,7 @@ export function MandatesPage() {
     { key: 'suppliers', label: tr('Fornitori'), className: 'max-w-xs', render: (m) => (m.suppliers.length ? m.suppliers.map((s) => s.name).join(', ') : <span className="text-slate-400">{tr('tutti')}</span>) },
     { key: 'code', label: tr('Codici'), className: 'font-mono', sortValue: (m) => m.agentCode || '', render: (m) => m.agentCode || '—' },
     { key: 'period', label: tr('Periodo'), className: 'whitespace-nowrap', sortValue: (m) => m.startDate || '', render: (m) => <>{m.startDate || '—'}{m.endDate ? ` → ${m.endDate}` : ''}</> },
-    { key: 'status', label: tr('Stato'), sortValue: (m) => m.status, render: (m) => <span className={`px-2 py-0.5 rounded font-bold ${STATUS_TONE[m.status]}`}>{m.status}</span> },
+    { key: 'status', label: tr('Stato'), sortValue: (m) => m.status, render: (m) => <span className={`px-2 py-0.5 rounded font-bold ${STATUS_TONE[m.status]}`}>{tr(m.status)}</span> },
     {
       key: 'modules', label: tr('Moduli'), className: 'space-y-1', sortValue: (m) => m.contracts,
       render: (m) => (

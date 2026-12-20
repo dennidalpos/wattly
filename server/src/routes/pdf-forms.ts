@@ -13,6 +13,7 @@ import { computePdfValidationState, normIt } from '../../../shared/src/validator
 import { buildUniversalTemplates } from '../pdf/build-moduli-v3.mjs';
 import { buildPrefill } from '../pdf/scheda-prefill.js';
 import { buildClientPayloadFromPdf, noteVolture, pdfSupplyCodes, syncSupplyPointsFromPdf } from '../pdf/scheda-to-client.js';
+import { templatesReady } from '../services/pdf-templates.js';
 import { checkClientIdentity, checkSupplyCodesForClient, normalizeClientFields } from '../services/client-identity.js';
 
 export const pdfFormsRouter = Router();
@@ -42,6 +43,7 @@ pdfFormsRouter.put('/templates/settings', requirePermission('settings.manage'), 
       versionLabel: String(b.versionLabel || '3.0').trim(),
       defaultFooterNote: String(b.defaultFooterNote || 'Modulo universale raccolta dati conforme ai requisiti dei mandanti Energia & Gas.').trim()
     };
+    await templatesReady();
     const buildRes = buildUniversalTemplates(cfg, TEMPLATES_DIR);
     const now = new Date().toISOString();
     await db
@@ -59,7 +61,8 @@ pdfFormsRouter.put('/templates/settings', requirePermission('settings.manage'), 
   }
 });
 
-pdfFormsRouter.get('/templates/:mode/blank', (req, res) => {
+pdfFormsRouter.get('/templates/:mode/blank', async (req, res) => {
+  await templatesReady();
   const mode = req.params.mode === 'business' ? 'business' : 'privati';
   const filePath = getTemplatePath(mode);
   if (!fs.existsSync(filePath)) {
@@ -123,6 +126,7 @@ pdfFormsRouter.post('/generate', async (req, res, next) => {
       await noteVolture(clientId, volture, req.user!.id, now);
     }
 
+    await templatesReady();
     const tplPath = getTemplatePath(mode);
     if (!fs.existsSync(tplPath)) {
       res.status(404).json({ error: 'Template PDF v3.0 non trovato su disco' });

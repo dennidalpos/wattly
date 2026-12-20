@@ -4,7 +4,7 @@ import https from 'node:https';
 import path from 'node:path';
 import cookieParser from 'cookie-parser';
 import express from 'express';
-import { APP_ROOT, DATA_DIR, TEMPLATES_DIR, sqlite } from './db/connection.js';
+import { APP_ROOT, DATA_DIR, sqlite } from './db/connection.js';
 import { installFileLogging } from './services/logging.js';
 import { initDatabase, verifyDatabase } from './db/init.js';
 import { authRouter } from './routes/auth.js';
@@ -29,11 +29,10 @@ import { responseLanguage } from './middleware/language.js';
 import { auditRouter } from './routes/audit.js';
 import { realignContractOwners } from './services/portfolio.js';
 import { plugin } from './plugins/index.js';
-// @ts-expect-error ESM mjs module
-import { buildUniversalTemplates } from './pdf/build-moduli-v3.mjs';
 import { mandatesRouter } from './routes/mandates.js';
 import { commissionPlansRouter } from './routes/commission-plans.js';
 import { startBackupScheduler } from './services/backup.js';
+import { ensureUniversalTemplates } from './services/pdf-templates.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -50,17 +49,6 @@ async function bootstrap() {
   // Pratiche sempre intestate all'assegnatario del cliente
   const realigned = realignContractOwners();
   if (realigned > 0) console.log(`[Portafogli] Riallineate ${realigned} pratiche all'assegnatario del cliente`);
-
-  // Ensure v3.0 PDF templates exist on disk
-  const privTpl = path.join(TEMPLATES_DIR, 'modulo-privati-luce-gas-v3.pdf');
-  const busTpl = path.join(TEMPLATES_DIR, 'modulo-business-luce-gas-v3.pdf');
-  if (!fs.existsSync(privTpl) || !fs.existsSync(busTpl)) {
-    try {
-      buildUniversalTemplates({}, TEMPLATES_DIR);
-    } catch (err) {
-      console.warn('Avviso rigenerazione template PDF:', (err as Error).message);
-    }
-  }
 
   const app = express();
   // Dietro un proxy/tunnel (es. Cloudflare Tunnel, reverse proxy) impostare TRUST_PROXY
@@ -128,7 +116,9 @@ async function bootstrap() {
     console.log(`[Wattly] In ascolto su ${useHttps ? 'https' : 'http'}://${HOST}:${PORT}`);
     plugin.portal?.startScheduler();
     startBackupScheduler();
-  });}
+    ensureUniversalTemplates();
+  });
+}
 
 bootstrap().catch((err) => {
   console.error('Fatal startup error:', err);

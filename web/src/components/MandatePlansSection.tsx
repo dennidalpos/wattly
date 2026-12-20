@@ -9,6 +9,7 @@ import { ColumnPicker } from './ColumnPicker';
 import { useConfirm } from './ConfirmDialog';
 import { Button, DataTable, EmptyState, Field, Input, Select, SidePanel, useDataTable, useFormSnapshot, useToast, type DataColumn } from './ui';
 import { tr } from '../i18n';
+import { channelLabel } from './StatusBadge';
 
 /** Piani provvigionali inseriti a mano per i mandati senza portale (D5). */
 export interface ManualPlan {
@@ -57,7 +58,7 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
   }, [needsCatalog]);
 
   const mandate = mandates.some((m) => String(m.id) === savedMandate) ? savedMandate : '';
-  const mandateText = (m: ManualMandate) => `${canAll && m.userName ? `${m.userName} · ` : ''}${m.label}${m.status !== 'ATTIVO' ? ` (${m.status.toLowerCase()})` : ''}`;
+  const mandateText = (m: ManualMandate) => `${canAll && m.userName ? `${m.userName} · ` : ''}${m.label}${m.status !== 'ATTIVO' ? ` (${tr(m.status).toLowerCase()})` : ''}`;
   const suppliersOf = (id: string) => {
     const m = mandates.find((x) => String(x.id) === id);
     return !m ? [] : m.suppliers.length ? m.suppliers : suppliers;
@@ -65,7 +66,7 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
   const rows = useMemo(() => plans.filter((p) => !mandate || String(p.mandateId) === mandate), [plans, mandate]);
 
   const columns = useMemo<DataColumn<ManualPlan, Col>[]>(() => [
-    { key: 'mandate', label: tr('Mandato'), sortValue: (p) => p.mandateLabel, render: (p) => p.mandateLabel },
+    { key: 'mandate', label: tr('Mandato'), sortValue: (p) => p.mandateLabel, render: (p) => channelLabel(p.mandateLabel) },
     { key: 'agent', label: tr('Agente'), defaultVisible: canAll, sortValue: (p) => p.userName || '', render: (p) => p.userName || '—' },
     { key: 'supplier', label: tr('Fornitore'), required: true, primary: true, className: 'font-bold', sortValue: (p) => p.supplierName, render: (p) => <span className="font-bold">{p.supplierName}</span> },
     { key: 'offer', label: tr('Offerta'), sortValue: (p) => p.offerName || '', render: (p) => p.offerName || <span className="text-slate-500">{tr('tutte')}</span> },

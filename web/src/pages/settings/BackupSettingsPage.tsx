@@ -62,7 +62,7 @@ export function BackupSettingsPage() {
         <h2 className="font-bold text-slate-900 flex items-center gap-2"><HardDriveDownload className="w-4 h-4 text-sky-700" aria-hidden="true" /> {tr('Ultima copia di sicurezza')}</h2>
         {last ? (
           <div className={`p-3 rounded-lg border text-xs ${last.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'}`}>
-            <div className="font-bold">{last.ok ? tr('Riuscita') : tr('Non riuscita')} · {when(last.at)} · {last.trigger}</div>
+            <div className="font-bold">{last.ok ? tr('Riuscita') : tr('Non riuscita')} · {when(last.at)} · {tr(last.trigger)}</div>
             {last.ok
               ? <div>{tr('Database {{dbBytes}} · {{filesCopied}} file copiati su {{filesChecked}} controllati', { dbBytes: mb(last.dbBytes), filesCopied: last.filesCopied, filesChecked: last.filesChecked })}</div>
               : <div>{last.error}</div>}

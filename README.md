@@ -13,6 +13,16 @@ they are meant for the Italian market.
 
 The agency name, portals, update times and expiry notices are set in **Settings → Organization and portals**.
 
+## Screenshots
+
+Made-up data.
+
+| Today | Contracts and expiries |
+|---|---|
+| ![Today page: expiries, KO contracts and identity documents](docs/images/today-en.png) | ![Contracts table with expiry dates and statuses](docs/images/contracts-en.png) |
+| **Commissions** | **On a phone** |
+| ![Commissions: totals, payments by month and plans](docs/images/commissions-en.png) | <img src="docs/images/phone-en.png" alt="Client record on a phone" width="260"> |
+
 ## Italian terms used in the app
 
 | Term | Meaning |
@@ -139,8 +149,8 @@ Everything the app uses is in `data/` (excluded from Git):
 - **Interface**: base components are in `web/src/components/ui`. Forms use `useUnsavedChanges` or `useFormSnapshot`; tables use
   `useDataTable` + `DataTable`, and their `persistKey` must not change. Minimum text size is 12 px (`text-xs`).
 - **Generic texts**: no agency or supplier names in interface texts. Every screen must also work on an empty installation: to try one,
-  start the server with `APP_DATA_DIR` on a temporary folder and a `PORT` other than 3000. The first start takes about 20 seconds
-  because the PDF templates are generated with Edge.
+  start the server with `APP_DATA_DIR` on a temporary folder and a `PORT` other than 3000. On the first start
+  the PDF templates are generated with Edge in the background (about 20 seconds); the rest of the app works right away.
 
 ## License
 

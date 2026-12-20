@@ -38,7 +38,7 @@ function SupplyAddressCell({ c }: { c: ClientListRow }) {
     <div className="space-y-0.5 max-w-[280px]">
       {shown.map((s, i) => (
         <div key={i} className="flex items-start gap-1.5" title={s.code || ''}>
-          <span className={`shrink-0 mt-px px-1 rounded text-xs font-bold ${s.commodity === 'GAS' ? 'bg-orange-100 text-orange-800' : 'bg-amber-100 text-amber-800'}`}>{s.commodity === 'GAS' ? 'GAS' : 'LUCE'}</span>
+          <span className={`shrink-0 mt-px px-1 rounded text-xs font-bold ${s.commodity === 'GAS' ? 'bg-orange-100 text-orange-800' : 'bg-amber-100 text-amber-800'}`}>{s.commodity === 'GAS' ? tr('GAS') : tr('LUCE')}</span>
           <span className={`truncate ${s.address ? 'text-slate-700' : 'text-slate-400 italic'}`}>{s.address || tr('indirizzo non indicato')}</span>
         </div>
       ))}

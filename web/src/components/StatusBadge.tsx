@@ -15,6 +15,21 @@ const STATUS_MAP: Record<string, { label: string; cls: string }> = {
   CHIUSO: { label: tr('Chiuso'), cls: 'bg-zinc-100 text-zinc-600 border-zinc-200' }
 };
 
+/** Testo dello stato di una pratica nella lingua scelta. */
+export const statusLabel = (status?: string | null): string => STATUS_MAP[(status || '').toUpperCase()]?.label || status || 'N/D';
+
+const OPERATION_MAP: Record<string, string> = {
+  SWITCH: tr('Switch'), VOLTURA: tr('Voltura'), SUBENTRO: tr('Subentro'), PRIMA_ATTIVAZIONE: tr('Prima Attivazione'), RINNOVO: tr('Rinnovo')
+};
+/** Testo del tipo di operazione nella lingua scelta; un codice sconosciuto resta com'è. */
+export const operationLabel = (code?: string | null): string => OPERATION_MAP[(code || '').toUpperCase()] || code || '—';
+
+/** Mandato scritto sulla pratica: quelli diretti sono salvati come "Diretto <fornitore>". */
+export const channelLabel = (channel?: string | null): string => {
+  const direct = /^Diretto (.+)$/.exec(channel || '');
+  return direct ? tr('Diretto {{name}}', { name: direct[1] }) : channel || '—';
+};
+
 export function StatusBadge({ status }: { status?: string | null }) {
   const s = (status || '').toUpperCase();
   const info = STATUS_MAP[s] || { label: status || 'N/D', cls: 'bg-slate-100 text-slate-700 border-slate-200' };

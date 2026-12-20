@@ -3,8 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, Copy, FileText } from 'lucide-react';
 import { api } from '../api/client';
 import { ClientTypeBadge } from '../components/StatusBadge';
-import { PageSkeleton, useGuardedLink, useUnsavedChanges, useUnsavedLabels } from '../components/ui';
+import { PageSkeleton, useGuardedLink, useUnsavedChanges, useUnsavedLabels, useToast } from '../components/ui';
 import { fmtDate } from '../lib/format';
+import { copyText } from '../lib/clipboard';
 import { ClientAnagraficaTab } from './client/ClientAnagraficaTab';
 import { ClientContractsTab, type MandateOpt, type SupplierOpt } from './client/ClientContractsTab';
 import { ClientMediaTab } from './client/ClientMediaTab';
@@ -32,6 +33,7 @@ interface ClientDetailResponse {
  */
 export function ClientDetailPage() {
   const { id, tab: tabParam } = useParams();
+  const toast = useToast();
   const clientId = Number(id);
   const navigate = useNavigate();
   const guardLink = useGuardedLink();
@@ -71,7 +73,7 @@ export function ClientDetailPage() {
     load();
   }, [id]);
 
-  const copyForPortal = () => {
+  const copyForPortal = async () => {
     if (!data) return;
     const c = form;
     const lines = [
@@ -85,7 +87,7 @@ export function ClientDetailPage() {
       tr('IBAN: {{iban}}', { iban: c.iban || '' }),
       ...data.supplyPoints.map((sp) => tr('{{commodity}}: {{code}} | Uscente: {{fornitoreAttuale}} | Consumo: {{consumoAnnuo}} | Potenza: {{potenzaImpegnataKw}}', { commodity: sp.commodity, code: sp.code || 'N/D', fornitoreAttuale: sp.fornitoreAttuale || '', consumoAnnuo: sp.consumoAnnuo || '', potenzaImpegnataKw: sp.potenzaImpegnataKw || '' }))
     ].filter(Boolean);
-    navigator.clipboard.writeText(lines.join('\n'));
+    if (!(await copyText(lines.join('\n')))) { toast.error(tr('Copia non riuscita: il browser non lo consente.')); return; }
     setCopiedCrm(true);
     setTimeout(() => setCopiedCrm(false), 2000);
   };

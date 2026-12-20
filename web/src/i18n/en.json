@@ -1243,5 +1243,18 @@
   "nuovo": "new",
   "esistente": "existing",
   "saltata": "skipped",
-  "Agenzia plurimandataria": "Multi-mandate agency"
+  "Agenzia plurimandataria": "Multi-mandate agency",
+  "oggi": "today",
+  "domani": "tomorrow",
+  "Diretto {{name}}": "Direct {{name}}",
+  "LIBERO": "FREE MARKET",
+  "TUTELA": "PROTECTED (tutela)",
+  "VULNERABILE": "VULNERABLE",
+  "ATTIVO": "ACTIVE",
+  "SOSPESO": "SUSPENDED",
+  "CESSATO": "ENDED",
+  "automatico": "automatic",
+  "manuale": "manual",
+  "Fornitore inserito da un agente: regole di vendibilità ancora da completare.": "Supplier added by an agent: eligibility rules still to be completed.",
+  "Copia non riuscita: il browser non lo consente.": "Copy failed: the browser does not allow it."
 }

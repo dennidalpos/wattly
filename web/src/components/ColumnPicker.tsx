@@ -58,9 +58,18 @@ export function useColumns<K extends string>(pageKey: string, defs: ColumnDef<K>
   return { defs, order, visible, isVisible, toggle, move, reset };
 }
 
+const PANEL_WIDTH = 256;
+
 export function ColumnPicker<K extends string>({ cols }: { cols: ReturnType<typeof useColumns<K>> }) {
   const [open, setOpen] = useState(false);
+  const [left, setLeft] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
+  /** Pannello allineato a destra del pulsante, ma sempre dentro lo schermo (su telefono il pulsante può stare a sinistra). */
+  const toggleOpen = () => {
+    const r = ref.current?.getBoundingClientRect();
+    if (r) setLeft(Math.max(8, Math.min(r.right - PANEL_WIDTH, window.innerWidth - PANEL_WIDTH - 8)) - r.left);
+    setOpen(!open);
+  };
   useEffect(() => {
     if (!open) return;
     const onDoc = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
@@ -75,7 +84,7 @@ export function ColumnPicker<K extends string>({ cols }: { cols: ReturnType<type
     <div className="relative" ref={ref}>
       <button
         type="button"
-        onClick={() => setOpen(!open)}
+        onClick={toggleOpen}
         aria-expanded={open}
         className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
         title={tr('Scegli le colonne da visualizzare')}
@@ -83,7 +92,7 @@ export function ColumnPicker<K extends string>({ cols }: { cols: ReturnType<type
         <Columns3 className="w-3.5 h-3.5" /> {tr('Colonne')}
       </button>
       {open && (
-        <div className="absolute right-0 z-30 mt-1 w-64 bg-white border border-slate-200 rounded-xl shadow-lg p-2 text-xs">
+        <div style={{ left, width: PANEL_WIDTH }} className="absolute z-30 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg p-2 text-xs">
           <div className="px-1.5 pb-1.5 text-xs text-slate-500">{tr('Le tue scelte vengono ricordate.')}</div>
           <ul className="max-h-80 overflow-y-auto">
             {cols.order.map((k, i) => {

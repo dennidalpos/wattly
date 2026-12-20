@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Download, FileSpreadsheet, Link2, RotateCcw, Search, Unlink } from 'lucide-react';
 import { api, apiDownloadBlob, can } from '../api/client';
 import { useRememberedFilter } from '../context/PreferencesContext';
-import { StatusBadge } from '../components/StatusBadge';
+import { channelLabel, operationLabel, StatusBadge, statusLabel } from '../components/StatusBadge';
 import { ColumnPicker } from '../components/ColumnPicker';
 import { useConfirm } from '../components/ConfirmDialog';
 import { useAuth } from '../context/AuthContext';
@@ -174,14 +174,14 @@ export function ContractsPage() {
         </>
       )
     },
-    { key: 'operationType', label: tr('Operazione'), defaultVisible: false, sortValue: (c) => c.operationType || '', render: (c) => c.operationType || '—' },
+    { key: 'operationType', label: tr('Operazione'), defaultVisible: false, sortValue: (c) => c.operationType || '', render: (c) => operationLabel(c.operationType) },
     { key: 'status', label: tr('Stato'), sortValue: (c) => c.status, render: (c) => <StatusBadge status={c.status} /> },
     {
       key: 'commission', label: tr('Provv.'), className: 'font-semibold text-emerald-700 whitespace-nowrap',
       sortValue: (c) => c.commissionPaid ?? c.commissionExpected ?? -1,
       render: (c) => c.commissionPaid ? fmtEuro(c.commissionPaid) : c.commissionExpected ? <span title={tr('Provvigione attesa')}>({fmtEuro(c.commissionExpected)})</span> : '—'
     },
-    { key: 'mandateChannel', label: tr('Mandato / canale'), defaultVisible: false, sortValue: (c) => c.mandateChannel || '', render: (c) => c.mandateChannel || '—' },
+    { key: 'mandateChannel', label: tr('Mandato / canale'), defaultVisible: false, sortValue: (c) => c.mandateChannel || '', render: (c) => channelLabel(c.mandateChannel) },
     { key: 'agentName', label: tr('Agente'), defaultVisible: false, className: 'text-slate-600', sortValue: (c) => c.agentName || '', render: (c) => c.agentName || '—' },
     { key: 'notes', label: tr('Note'), defaultVisible: false, className: 'text-slate-600 max-w-[240px] truncate', sortValue: (c) => c.notes || '', render: (c) => <span title={c.notes || ''}>{c.notes || '—'}</span> }
   ], []);
@@ -331,7 +331,7 @@ export function ContractsPage() {
           <select value={channelFilter} onChange={(e) => setChannelFilter(e.target.value)} className="border border-slate-300 rounded-lg px-2.5 py-2">
             <option value="">{tr('Tutti i mandati / canali')}</option>
             <option value={NO_MANDATE}>{tr('Senza mandato collegato')}</option>
-            {channelOptions.map((a) => <option key={a} value={a}>{a}</option>)}
+            {channelOptions.map((a) => <option key={a} value={a}>{channelLabel(a)}</option>)}
           </select>
           <select value={agentFilter} onChange={(e) => setAgentFilter(e.target.value)} className="border border-slate-300 rounded-lg px-2.5 py-2">
             <option value="">{tr('Tutti gli agenti')}</option>
@@ -365,7 +365,7 @@ export function ContractsPage() {
             <div className="grid grid-cols-2 gap-3">
               <label className="col-span-2 font-bold text-slate-600">{tr('Stato')}
                 <select value={editing.status} onChange={(e) => setE('status', e.target.value)} className={`${editInput} mt-1`}>
-                  {CONTRACT_STATUSES.map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
+                  {CONTRACT_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
                 </select>
               </label>
               <label className="font-bold text-slate-600">{tr('Data attivazione')}
@@ -394,7 +394,7 @@ export function ContractsPage() {
             <div className="text-slate-500 space-y-0.5 pt-2 border-t border-slate-100">
               <div>{tr(editing.commodity)} ({editing.priceType}){editing.podPdr ? ` · ${editing.podPdr}` : ''}</div>
               {editing.supplyAddress && <div>{editing.supplyAddress}</div>}
-              {editing.mandateChannel && <div>{tr('Mandato / canale: {{mandateChannel}}', { mandateChannel: editing.mandateChannel })}</div>}
+              {editing.mandateChannel && <div>{tr('Mandato / canale: {{mandateChannel}}', { mandateChannel: channelLabel(editing.mandateChannel) })}</div>}
               <Link to={`/clienti/${editing.clientId}/pratiche`} className="inline-block font-bold text-sky-800 hover:underline">{tr('Apri la scheda del cliente')}</Link>
             </div>
           </form>
