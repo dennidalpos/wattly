@@ -2,6 +2,9 @@
   "name": "wattly-web",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,8 +12,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "i18next": "^27.2.15",
-    "lucide-react": "^0.475.0",
+    "i18next": "^27.2.16",
+    "lucide-react": "^1.94.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.2.0"

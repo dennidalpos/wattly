@@ -2,6 +2,9 @@
   "name": "wattly-server",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",

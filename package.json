@@ -2,6 +2,9 @@
   "name": "wattly",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
   "description": "Wattly: management app for multi-mandate electricity and gas agents (clients, contracts, expiries, commissions, mandator portals)",
   "scripts": {
     "dev": "npm --prefix server run dev",

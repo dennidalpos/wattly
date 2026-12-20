@@ -38,7 +38,7 @@ Made-up data.
 
 ## Getting started (office server PC)
 
-1. Requirements: Node.js 22 or later. Microsoft Edge is needed to generate the PDF templates.
+1. Requirements: Node.js 22.13 or later. Microsoft Edge is needed to generate the PDF templates.
 2. Download the project (**Code → Download ZIP** on GitHub, or `git clone https://github.com/dennidalpos/wattly.git`) and
    double-click **`avvia_app.bat`** in its folder. On first start, and after every file update, it installs what is needed and builds the app.
 3. On the server PC open `http://localhost:3000`; from other PCs `http://<SERVER-IP>:3000` (the address is printed at startup).

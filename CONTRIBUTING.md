@@ -5,7 +5,7 @@ Thank you for your interest. Before opening a pull request, read the technical n
 
 ## Set up
 
-1. Node.js 22 or later (on Windows, Microsoft Edge is needed to generate the PDF templates).
+1. Node.js 22.13 or later (on Windows, Microsoft Edge is needed to generate the PDF templates).
 2. From the project folder: `npm run prepara` (installs dependencies and builds).
 3. Start with `npm run start`, then open `http://localhost:3000`.
 

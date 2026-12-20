@@ -26,7 +26,7 @@ Dati inventati.
 
 ## Avvio (PC server d'ufficio)
 
-1. Requisiti: Node.js 22 o successivo. Microsoft Edge serve per generare i modelli PDF.
+1. Requisiti: Node.js 22.13 o successivo. Microsoft Edge serve per generare i modelli PDF.
 2. Scaricare il progetto (**Code → Download ZIP** su GitHub, oppure `git clone https://github.com/dennidalpos/wattly.git`) e
    fare doppio clic su **`avvia_app.bat`** nella sua cartella. Al primo avvio (e dopo ogni aggiornamento dei file) installa ciò che serve
    e prepara la versione compilata da solo: non servono altri comandi.
