@@ -10,7 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../components/ConfirmDialog';
 import { ComuneAutocomplete, type ComuneHit } from '../components/ComuneAutocomplete';
 import { fieldToneClass, ValidationBadge } from '../components/ValidationBadge';
-import { useAllowLeave, useFormSnapshot, useToast } from '../components/ui';
+import { Button, buttonClass, Field, fieldErrorClass, Input, Select, useAllowLeave, useFormSnapshot, useToast } from '../components/ui';
 import { messageToEnglish } from '@shared/messages-en';
 import { lang, tr } from '../i18n';
 
@@ -301,34 +301,27 @@ export function PdfUniversalPage() {
 
   const isFieldValid = (k: string): boolean => !validation.invalidFields[k];
 
-  const VInput = ({
+  // Funzione e non componente: definito qui dentro, un componente verrebbe ricreato a ogni lettera e il cursore uscirebbe dal campo
+  const vInput = ({
     k, label, mono = false, upper = false, span = '', maxLength
   }: { k: string; label: string; mono?: boolean; upper?: boolean; span?: string; maxLength?: number }) => {
     const val = values[k] || '';
     const ok = isFieldValid(k);
     const hasValidationFeedback = Boolean(validation.validFields[k] || validation.invalidFields[k]);
     return (
-      <div className={span}>
-        <label className="block font-bold text-slate-600 mb-1 text-xs uppercase">
-          {label}
-          {hasValidationFeedback && <ValidationBadge value={val} isValid={ok} />}
-        </label>
-        <input
+      <Field className={span} error={errField?.key === k && errField.text} label={<>{label}{hasValidationFeedback && <ValidationBadge value={val} isValid={ok} />}</>}>
+        <Input
           value={val}
           maxLength={maxLength}
           onChange={(e) => setV(k, upper ? e.target.value.toUpperCase() : e.target.value)}
-          className={`w-full border rounded-lg px-2.5 py-1.5 text-xs ${mono ? 'font-mono' : ''} ${
-            errField?.key === k ? 'border-rose-500 bg-rose-50' : hasValidationFeedback ? fieldToneClass(val, ok) : 'border-slate-300'
-          }`}
-          aria-invalid={errField?.key === k || undefined}
+          className={`${mono ? 'font-mono' : ''} ${errField?.key === k ? fieldErrorClass : hasValidationFeedback ? fieldToneClass(val, ok) : ''}`}
         />
-        {errField?.key === k && <p role="alert" className="mt-1 text-xs font-semibold text-rose-700">{errField.text}</p>}
-      </div>
+      </Field>
     );
   };
 
-  const Chk = ({ k, label }: { k: string; label: string }) => (
-    <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-800 cursor-pointer">
+  const chk = (k: string, label: string) => (
+    <label key={k} className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-800 cursor-pointer">
       <input type="checkbox" checked={Boolean(checkboxes[k])} onChange={(e) => setC(k, e.target.checked)} />
       <span>{label}</span>
     </label>
@@ -340,38 +333,36 @@ export function PdfUniversalPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs text-slate-500">{tr('Modello universale AcroForm a 2 pagine A4 con lettura inversa offline, validazione live e sync utenze POD/PDR')}</p>
+          <p className="text-xs text-muted">{tr('Modello universale AcroForm a 2 pagine A4 con lettura inversa offline, validazione live e sync utenze POD/PDR')}</p>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <button
+          <Button
             onClick={() => apiDownloadBlob(`/api/pdf-forms/templates/${mode}/blank`, {}, `modulo-${mode}-vuoto-v3.pdf`)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer"
           >
             <Download className="w-4 h-4" /> {tr('Scarica PDF Vuoto ({{v}})', { v: mode === 'privati' ? tr('Privati') : tr('Aziende') })}
-          </button>
+          </Button>
           {can(user, 'settings.manage') && (
-            <button
+            <Button
               onClick={() => setShowTplAdmin(!showTplAdmin)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 text-white text-xs font-bold cursor-pointer"
             >
               <Settings className="w-4 h-4" /> {tr('Personalizza Template')}
-            </button>
+            </Button>
           )}
         </div>
       </div>
 
       {showTplAdmin && can(user, 'settings.manage') && (
-        <form onSubmit={rebuildTemplates} className="bg-white rounded-xl border border-slate-300 p-4 grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+        <form onSubmit={rebuildTemplates} className="bg-white rounded-xl border border-field p-4 grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
           <div className="md:col-span-4 font-bold text-sm text-slate-800">{tr('Impostazioni Intestazione & Rigenerazione Template PDF v3.0 (Admin)')}</div>
-          <div><label className="block font-bold mb-1">{tr('Nome Agenzia')}</label><input value={tplCfg.agencyName} onChange={(e) => setTplCfg({ ...tplCfg, agencyName: e.target.value })} className="w-full border border-slate-300 rounded px-2.5 py-2" /></div>
-          <div><label className="block font-bold mb-1">{tr('Sottotitolo')}</label><input value={tplCfg.subtitle} onChange={(e) => setTplCfg({ ...tplCfg, subtitle: e.target.value })} className="w-full border border-slate-300 rounded px-2.5 py-2" /></div>
-          <div><label className="block font-bold mb-1">{tr('Versione')}</label><input value={tplCfg.versionLabel} onChange={(e) => setTplCfg({ ...tplCfg, versionLabel: e.target.value })} className="w-full border border-slate-300 rounded px-2.5 py-2" /></div>
-          <div><label className="block font-bold mb-1">{tr('Nota Piè di Pagina')}</label><input value={tplCfg.defaultFooterNote} onChange={(e) => setTplCfg({ ...tplCfg, defaultFooterNote: e.target.value })} className="w-full border border-slate-300 rounded px-2.5 py-2" /></div>
+          <Field label={tr('Nome Agenzia')}><Input value={tplCfg.agencyName} onChange={(e) => setTplCfg({ ...tplCfg, agencyName: e.target.value })} /></Field>
+          <Field label={tr('Sottotitolo')}><Input value={tplCfg.subtitle} onChange={(e) => setTplCfg({ ...tplCfg, subtitle: e.target.value })} /></Field>
+          <Field label={tr('Versione')}><Input value={tplCfg.versionLabel} onChange={(e) => setTplCfg({ ...tplCfg, versionLabel: e.target.value })} /></Field>
+          <Field label={tr('Nota Piè di Pagina')}><Input value={tplCfg.defaultFooterNote} onChange={(e) => setTplCfg({ ...tplCfg, defaultFooterNote: e.target.value })} /></Field>
           <div className="md:col-span-4 flex justify-end">
-            <button type="submit" disabled={loading} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-sky-800 text-white font-bold cursor-pointer">
+            <Button type="submit" disabled={loading} variant="primary">
               <RefreshCw className="w-4 h-4" /> {tr('Salva & Rigenera Entrambi i PDF')}
-            </button>
+            </Button>
           </div>
         </form>
       )}
@@ -390,14 +381,14 @@ export function PdfUniversalPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="font-extrabold text-sm text-sky-950 flex items-center gap-1.5">
-              <FileUp className="w-4 h-4 text-sky-800" />
+              <FileUp className="w-4 h-4 text-brand" />
               {tr('Importa da Modulo PDF Universale v3.0 Compilato Offline')}
             </div>
-            <p className="text-xs text-sky-900/80">
+            <p className="text-xs text-brand-strong/80">
               {tr('Carica un PDF v3.0 compilato dal cliente o da un collega in Adobe/Edge: i campi e le spunte vengono estratti nel form sottostante per creare o aggiornare la scheda DB.')}
             </p>
           </div>
-          <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-sky-800 hover:bg-sky-900 text-white font-bold cursor-pointer shrink-0">
+          <label className={buttonClass('primary', 'md', 'shrink-0')}>
             <FileUp className="w-4 h-4" />
             {uploadedPdfFile ? tr('Sostituisci ({{name}})', { name: uploadedPdfFile.name }) : tr('Carica PDF Compilato')}
             <input
@@ -413,7 +404,7 @@ export function PdfUniversalPage() {
           <div className="bg-white rounded-lg border border-sky-200 p-3 flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <div className="font-bold text-slate-800">
-                {tr('Rilevati')} <span className="text-sky-800">{parsedSummary.fieldCount}</span> {tr('campi · Modalità:')} <span className="uppercase">{mode}</span>
+                {tr('Rilevati')} <span className="text-brand">{parsedSummary.fieldCount}</span> {tr('campi · Modalità:')} <span className="uppercase">{mode}</span>
               </div>
               {parsedSummary.matchedClients.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -425,7 +416,7 @@ export function PdfUniversalPage() {
                       onClick={() => setSelectedClientId(String(m.id))}
                       className={`px-2 py-0.5 rounded border cursor-pointer ${
                         String(m.id) === selectedClientId
-                          ? 'bg-sky-800 text-white border-sky-800'
+                          ? 'bg-brand text-white border-brand'
                           : 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
                       }`}
                     >
@@ -434,28 +425,26 @@ export function PdfUniversalPage() {
                   ))}
                 </div>
               ) : (
-                <div className="text-xs text-slate-500">{tr('Nessun cliente duplicato rilevato in anagrafica.')}</div>
+                <div className="text-xs text-muted">{tr('Nessun cliente duplicato rilevato in anagrafica.')}</div>
               )}
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
+              <Button
                 disabled={loading}
                 onClick={() => handleImportPdfToDb(null)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold cursor-pointer"
+                variant="success"
               >
                 <UserPlus className="w-4 h-4" /> {tr('Crea Nuovo Cliente & Utenze')}
-              </button>
+              </Button>
               {selectedClientId && (
-                <button
-                  type="button"
+                <Button
                   disabled={loading}
                   onClick={() => handleImportPdfToDb(Number(selectedClientId))}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-700 hover:bg-amber-800 text-white font-bold cursor-pointer"
+                  variant="warning"
                 >
                   <Save className="w-4 h-4" /> {tr('Aggiorna Cliente Selezionato')}
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -478,11 +467,11 @@ export function PdfUniversalPage() {
       )}
 
       {/* Top Controls: Switch Privati / Aziende + Carica da DB */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white rounded-xl border border-line p-4 flex flex-wrap items-center justify-between gap-4">
         <div className="inline-flex rounded-lg bg-slate-100 p-1">
           <button
             onClick={() => setMode('privati')}
-            className={`px-4 py-2 rounded-md text-xs font-extrabold cursor-pointer ${mode === 'privati' ? 'bg-sky-800 text-white shadow' : 'text-slate-600'}`}
+            className={`px-4 py-2 rounded-md text-xs font-extrabold cursor-pointer ${mode === 'privati' ? 'bg-brand text-white shadow' : 'text-slate-600'}`}
           >
             {tr('MODULO PRIVATI')}
           </button>
@@ -494,73 +483,72 @@ export function PdfUniversalPage() {
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 flex-1 max-w-xl">
-          <select
+        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-full sm:min-w-0 max-w-xl">
+          <Select
+            aria-label={tr('Cliente')}
             value={selectedClientId}
             onChange={(e) => {
               const cid = e.target.value;
               setSelectedClientId(cid);
               if (cid && !parsedSummary) loadFromClient(cid);
             }}
-            className="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-xs"
+            className="flex-1 min-w-0"
           >
             <option value="">{tr('— Seleziona cliente dal DB per precompilare o aggiornare —')}</option>
             {clients.map((c) => <option key={c.id} value={c.id}>{c.displayName} ({c.clientType})</option>)}
-          </select>
+          </Select>
         </div>
       </div>
 
       {/* Form Editor */}
-      <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-5">
+      <div className="bg-white rounded-xl border border-line p-5 space-y-5">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-          <VInput k="fornitore_destinazione" label={tr('Fornitore Destinazione')} upper />
-          <VInput k="offerta_tariffa" label={tr('Offerta / CTE Scelta')} />
-          <VInput k="codice_agente" label={tr('Codice Agente P.IVA / Canale')} upper />
+          {vInput({ k: 'fornitore_destinazione', label: tr('Fornitore Destinazione'), upper: true })}
+          {vInput({ k: 'offerta_tariffa', label: tr('Offerta / CTE Scelta') })}
+          {vInput({ k: 'codice_agente', label: tr('Codice Agente P.IVA / Canale'), upper: true })}
           <div className="flex flex-col justify-end gap-1.5">
-            <div className="flex gap-3"><Chk k="fornitura_luce" label={tr('Luce')} /><Chk k="fornitura_gas" label={tr('Gas')} /></div>
-            <div className="flex gap-3"><Chk k="op_switch" label={tr('Switch')} /><Chk k="op_voltura" label={tr('Voltura')} /><Chk k="op_subentro" label={tr('Subentro')} /></div>
+            <div className="flex gap-3">{chk('fornitura_luce', tr('Luce'))}{chk('fornitura_gas', tr('Gas'))}</div>
+            <div className="flex gap-3">{chk('op_switch', tr('Switch'))}{chk('op_voltura', tr('Voltura'))}{chk('op_subentro', tr('Subentro'))}</div>
           </div>
         </div>
 
         {mode === 'privati' ? (
           <div className="space-y-4 border-t pt-4">
-            <h3 className="font-extrabold text-xs text-sky-900 uppercase">{tr('Sezione Privati (Pag. 1 + Estensione Pag. 2)')}</h3>
+            <h3 className="font-extrabold text-xs text-brand-strong uppercase">{tr('Sezione Privati (Pag. 1 + Estensione Pag. 2)')}</h3>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-              <VInput k="cognome" label={tr('Cognome')} upper />
-              <VInput k="nome" label={tr('Nome')} upper />
+              {vInput({ k: 'cognome', label: tr('Cognome'), upper: true })}
+              {vInput({ k: 'nome', label: tr('Nome'), upper: true })}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="font-bold text-slate-600 text-xs uppercase">
+                  <label className="font-bold text-slate-600 text-xs">
                     {tr('Codice Fiscale')}
                     {(validation.validFields.codice_fiscale || validation.invalidFields.codice_fiscale) && (
                       <ValidationBadge value={values.codice_fiscale} isValid={isFieldValid('codice_fiscale')} />
                     )}
                   </label>
                   <div className="flex gap-1">
-                    <button type="button" onClick={handleComputeCf} className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200 font-bold text-xs hover:bg-sky-100 cursor-pointer"><Calculator className="w-3 h-3" /> {tr('Calcola')}</button>
+                    <button type="button" onClick={handleComputeCf} className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-sky-50 text-brand border border-sky-200 font-bold text-xs hover:bg-sky-100 cursor-pointer"><Calculator className="w-3 h-3" /> {tr('Calcola')}</button>
                     <button type="button" onClick={handleDecodeCf} className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-bold text-xs hover:bg-amber-100 cursor-pointer"><Sparkles className="w-3 h-3" /> {tr('Decodifica')}</button>
                   </div>
                 </div>
-                <input
+                <Input aria-label={tr('Codice Fiscale')}
                   value={values.codice_fiscale || ''}
                   onChange={(e) => setV('codice_fiscale', e.target.value.toUpperCase())}
-                  className={`w-full border rounded-lg px-2.5 py-1.5 text-xs font-mono ${errField?.key === 'codice_fiscale' ? 'border-rose-500 bg-rose-50' : fieldToneClass(values.codice_fiscale, isFieldValid('codice_fiscale'))}`}
+                  className={`font-mono ${errField?.key === 'codice_fiscale' ? fieldErrorClass : fieldToneClass(values.codice_fiscale, isFieldValid('codice_fiscale'))}`}
                   aria-invalid={errField?.key === 'codice_fiscale' || undefined}
                 />
                 {errField?.key === 'codice_fiscale' && <p role="alert" className="mt-1 text-xs font-semibold text-rose-700">{errField.text}</p>}
               </div>
-              <div className="flex items-end gap-3 pb-1"><Chk k="sesso_m" label="M" /><Chk k="sesso_f" label="F" /></div>
+              <div className="flex items-end gap-3 pb-1">{chk('sesso_m', 'M')}{chk('sesso_f', 'F')}</div>
 
-              <div>
-                <label className="block font-bold text-slate-600 mb-1 text-xs uppercase">{tr('Data Nascita (GG / MM / AAAA)')}</label>
+              <Field label={tr('Data Nascita (GG / MM / AAAA)')}>
                 <div className="flex gap-1">
-                  <input maxLength={2} placeholder="GG" value={values.nascita_gg || ''} onChange={(e) => setV('nascita_gg', e.target.value)} className="w-12 border border-slate-300 rounded-lg px-2 py-1.5 text-xs text-center font-mono" />
-                  <input maxLength={2} placeholder="MM" value={values.nascita_mm || ''} onChange={(e) => setV('nascita_mm', e.target.value)} className="w-12 border border-slate-300 rounded-lg px-2 py-1.5 text-xs text-center font-mono" />
-                  <input maxLength={4} placeholder="AAAA" value={values.nascita_aaaa || ''} onChange={(e) => setV('nascita_aaaa', e.target.value)} className="flex-1 border border-slate-300 rounded-lg px-2 py-1.5 text-xs text-center font-mono" />
+                  <Input aria-label={tr('Giorno')} maxLength={2} placeholder="GG" value={values.nascita_gg || ''} onChange={(e) => setV('nascita_gg', e.target.value)} className="w-12 text-center font-mono" />
+                  <Input aria-label={tr('Mese')} maxLength={2} placeholder="MM" value={values.nascita_mm || ''} onChange={(e) => setV('nascita_mm', e.target.value)} className="w-12 text-center font-mono" />
+                  <Input aria-label={tr('Anno')} maxLength={4} placeholder="AAAA" value={values.nascita_aaaa || ''} onChange={(e) => setV('nascita_aaaa', e.target.value)} className="flex-1 min-w-0 text-center font-mono" />
                 </div>
-              </div>
-              <div>
-                <label className="block font-bold text-slate-600 mb-1 text-xs uppercase">{tr('Comune Nascita')}</label>
+              </Field>
+              <Field label={tr('Comune Nascita')}>
                 <ComuneAutocomplete
                   value={values.luogo_nascita || ''}
                   onChange={(v) => { setV('luogo_nascita', v); setBirthBelfiore(''); }}
@@ -569,105 +557,102 @@ export function PdfUniversalPage() {
                     setValues((p) => ({ ...p, luogo_nascita: c.nome, prov_nascita: c.prov }));
                   }}
                 />
-              </div>
-              <VInput k="prov_nascita" label={tr('Prov. Nascita')} upper maxLength={2} />
-              <VInput k="email" label={tr('E-mail')} />
-              <VInput k="cellulare" label={tr('Cellulare (QC/OTP)')} />
-              <VInput k="num_documento" label={tr('N° Documento')} mono upper />
-              <VInput k="emesso_da" label={tr('Emesso Da')} />
-              <VInput k="cittadinanza" label={tr('Cittadinanza')} upper />
-              <VInput k="permesso_soggiorno_num" label={tr('Permesso Soggiorno')} upper />
-              <VInput k="residenza_via" label={tr('Indirizzo Residenza')} upper span="md:col-span-2" />
-              <VInput k="residenza_civ" label={tr('Civico')} />
-              <VInput k="residenza_cap" label="CAP" mono maxLength={5} />
-              <div>
-                <label className="block font-bold text-slate-600 mb-1 text-xs uppercase">{tr('Comune Residenza')}</label>
+              </Field>
+              {vInput({ k: 'prov_nascita', label: tr('Prov. Nascita'), upper: true, maxLength: 2 })}
+              {vInput({ k: 'email', label: tr('E-mail') })}
+              {vInput({ k: 'cellulare', label: tr('Cellulare (QC/OTP)') })}
+              {vInput({ k: 'num_documento', label: tr('N° Documento'), mono: true, upper: true })}
+              {vInput({ k: 'emesso_da', label: tr('Emesso Da') })}
+              {vInput({ k: 'cittadinanza', label: tr('Cittadinanza'), upper: true })}
+              {vInput({ k: 'permesso_soggiorno_num', label: tr('Permesso Soggiorno'), upper: true })}
+              {vInput({ k: 'residenza_via', label: tr('Indirizzo Residenza'), upper: true, span: 'md:col-span-2' })}
+              {vInput({ k: 'residenza_civ', label: tr('Civico') })}
+              {vInput({ k: 'residenza_cap', label: 'CAP', mono: true, maxLength: 5 })}
+              <Field label={tr('Comune Residenza')}>
                 <ComuneAutocomplete
                   value={values.residenza_comune || ''}
                   onChange={(v) => setV('residenza_comune', v)}
                   onSelect={(c) => setValues((p) => ({ ...p, residenza_comune: c.nome, residenza_prov: c.prov }))}
                 />
-              </div>
-              <VInput k="residenza_prov" label={tr('Prov.')} upper maxLength={2} />
-              <VInput k="iban" label="IBAN" mono upper span="md:col-span-2" />
+              </Field>
+              {vInput({ k: 'residenza_prov', label: tr('Prov.'), upper: true, maxLength: 2 })}
+              {vInput({ k: 'iban', label: 'IBAN', mono: true, upper: true, span: 'md:col-span-2' })}
             </div>
             <div className="flex flex-wrap gap-4 pt-1">
-              <Chk k="doc_ci" label={tr('C.I. / CIE')} /><Chk k="doc_patente" label={tr('Patente')} /><Chk k="doc_passaporto" label={tr('Passaporto')} />
-              <Chk k="tessera_sanitaria_si" label={tr('Tessera Sanitaria')} />
-              <Chk k="vulnerabile_si" label={tr('Cliente vulnerabile')} />
-              <Chk k="bonus_sociale_si" label={tr('Bonus Sociale')} />
-              <Chk k="delegato_si" label={tr('Delegato Over 80 / Tutore')} />
+              {chk('doc_ci', tr('C.I. / CIE'))}{chk('doc_patente', tr('Patente'))}{chk('doc_passaporto', tr('Passaporto'))}
+              {chk('tessera_sanitaria_si', tr('Tessera Sanitaria'))}
+              {chk('vulnerabile_si', tr('Cliente vulnerabile'))}
+              {chk('bonus_sociale_si', tr('Bonus Sociale'))}
+              {chk('delegato_si', tr('Delegato Over 80 / Tutore'))}
             </div>
           </div>
         ) : (
           <div className="space-y-4 border-t pt-4">
             <h3 className="font-extrabold text-xs text-orange-800 uppercase">{tr('Sezione Aziende & Condomini (Pag. 1 + Estensione Pag. 2)')}</h3>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-              <VInput k="ragione_sociale" label={tr('Ragione Sociale / Condominio')} upper span="md:col-span-2" />
-              <VInput k="partita_iva" label={tr('Partita IVA')} mono maxLength={11} />
-              <VInput k="cf_azienda" label={tr('Codice Fiscale Azienda')} mono upper />
-              <VInput k="codice_ateco" label={tr('Codice ATECO')} />
-              <VInput k="codice_sdi" label={tr('Codice SDI')} mono upper maxLength={7} />
-              <VInput k="pec_aziendale" label={tr('PEC Aziendale')} />
-              <VInput k="email_amm" label={tr('Email Amministrazione')} />
-              <VInput k="rapp_cognome" label={tr('Cognome Leg. Rapp.')} upper />
-              <VInput k="rapp_nome" label={tr('Nome Leg. Rapp.')} upper />
-              <VInput k="rapp_cf" label={tr('CF Leg. Rapp.')} mono upper />
-              <VInput k="rapp_cellulare" label={tr('Cellulare Leg. Rapp.')} />
-              <VInput k="sede_legale_via" label={tr('Sede Legale (Via)')} upper span="md:col-span-2" />
-              <VInput k="sede_legale_cap" label="CAP" mono maxLength={5} />
-              <div>
-                <label className="block font-bold text-slate-600 mb-1 text-xs uppercase">{tr('Comune Sede')}</label>
+              {vInput({ k: 'ragione_sociale', label: tr('Ragione Sociale / Condominio'), upper: true, span: 'md:col-span-2' })}
+              {vInput({ k: 'partita_iva', label: tr('Partita IVA'), mono: true, maxLength: 11 })}
+              {vInput({ k: 'cf_azienda', label: tr('Codice Fiscale Azienda'), mono: true, upper: true })}
+              {vInput({ k: 'codice_ateco', label: tr('Codice ATECO') })}
+              {vInput({ k: 'codice_sdi', label: tr('Codice SDI'), mono: true, upper: true, maxLength: 7 })}
+              {vInput({ k: 'pec_aziendale', label: tr('PEC Aziendale') })}
+              {vInput({ k: 'email_amm', label: tr('Email Amministrazione') })}
+              {vInput({ k: 'rapp_cognome', label: tr('Cognome Leg. Rapp.'), upper: true })}
+              {vInput({ k: 'rapp_nome', label: tr('Nome Leg. Rapp.'), upper: true })}
+              {vInput({ k: 'rapp_cf', label: tr('CF Leg. Rapp.'), mono: true, upper: true })}
+              {vInput({ k: 'rapp_cellulare', label: tr('Cellulare Leg. Rapp.') })}
+              {vInput({ k: 'sede_legale_via', label: tr('Sede Legale (Via)'), upper: true, span: 'md:col-span-2' })}
+              {vInput({ k: 'sede_legale_cap', label: 'CAP', mono: true, maxLength: 5 })}
+              <Field label={tr('Comune Sede')}>
                 <ComuneAutocomplete
                   value={values.sede_legale_comune || ''}
                   onChange={(v) => setV('sede_legale_comune', v)}
                   onSelect={(c) => setValues((p) => ({ ...p, sede_legale_comune: c.nome, sede_legale_prov: c.prov }))}
                 />
-              </div>
-              <VInput k="sede_legale_prov" label={tr('Prov. Sede')} upper maxLength={2} />
-              <VInput k="iban_aziendale" label={tr('IBAN Aziendale')} mono upper span="md:col-span-2" />
-              <VInput k="rea_number" label={tr('REA / CCIAA')} upper />
-              <VInput k="studio_amm_nome" label={tr('Studio Amm. (se Condominio)')} upper />
+              </Field>
+              {vInput({ k: 'sede_legale_prov', label: tr('Prov. Sede'), upper: true, maxLength: 2 })}
+              {vInput({ k: 'iban_aziendale', label: tr('IBAN Aziendale'), mono: true, upper: true, span: 'md:col-span-2' })}
+              {vInput({ k: 'rea_number', label: tr('REA / CCIAA'), upper: true })}
+              {vInput({ k: 'studio_amm_nome', label: tr('Studio Amm. (se Condominio)'), upper: true })}
             </div>
             <div className="flex flex-wrap gap-4 pt-1">
-              <Chk k="timbro_disponibile" label={tr('Timbro Disponibile')} />
-              <Chk k="referente_in_visura" label={tr('Referente in Visura')} />
-              <Chk k="accise_si" label={tr('Accise Agevolate')} />
-              <Chk k="iva_agevolata" label={tr('IVA 10% Agevolata')} />
-              <Chk k="condominio_con_amm" label={tr('Condominio con Amministratore')} />
+              {chk('timbro_disponibile', tr('Timbro Disponibile'))}
+              {chk('referente_in_visura', tr('Referente in Visura'))}
+              {chk('accise_si', tr('Accise Agevolate'))}
+              {chk('iva_agevolata', tr('IVA 10% Agevolata'))}
+              {chk('condominio_con_amm', tr('Condominio con Amministratore'))}
             </div>
           </div>
         )}
 
         <div className="border-t pt-4 grid grid-cols-1 md:grid-cols-4 gap-3">
-          <VInput k="luce_pod" label={tr('Codice POD (Luce)')} mono upper />
-          <VInput k="luce_fornitore_uscente" label={tr('Fornitore Uscente Luce')} />
-          <VInput k="luce_consumo_annuo" label={tr('Consumo Luce (kWh/anno)')} />
-          <VInput k="gas_pdr" label={tr('Codice PDR (Gas)')} mono maxLength={14} />
-          <VInput k="gas_fornitore_uscente" label={tr('Fornitore Uscente Gas')} />
-          <VInput k="gas_consumo_annuo" label={tr('Consumo Gas (Smc/anno)')} />
+          {vInput({ k: 'luce_pod', label: tr('Codice POD (Luce)'), mono: true, upper: true })}
+          {vInput({ k: 'luce_fornitore_uscente', label: tr('Fornitore Uscente Luce') })}
+          {vInput({ k: 'luce_consumo_annuo', label: tr('Consumo Luce (kWh/anno)') })}
+          {vInput({ k: 'gas_pdr', label: tr('Codice PDR (Gas)'), mono: true, maxLength: 14 })}
+          {vInput({ k: 'gas_fornitore_uscente', label: tr('Fornitore Uscente Gas') })}
+          {vInput({ k: 'gas_consumo_annuo', label: tr('Consumo Gas (Smc/anno)') })}
           {mode === 'privati' ? (
-            <VInput k="gas_remi" label={tr('Codice REMI Gas')} mono upper />
+            vInput({ k: 'gas_remi', label: tr('Codice REMI Gas'), mono: true, upper: true })
           ) : (
-            <VInput k="gas_distributore_remi" label={tr('Distributore / REMI Gas')} upper />
+            vInput({ k: 'gas_distributore_remi', label: tr('Distributore / REMI Gas'), upper: true })
           )}
-          <VInput k="gas_profilo_prelievo" label={tr('Profilo Prelievo Gas (4 car.)')} mono upper maxLength={4} />
-          <div>
-            <label className="block font-bold text-slate-600 mb-1 text-xs uppercase">{tr('Comune Fornitura')}</label>
+          {vInput({ k: 'gas_profilo_prelievo', label: tr('Profilo Prelievo Gas (4 car.)'), mono: true, upper: true, maxLength: 4 })}
+          <Field label={tr('Comune Fornitura')}>
             <ComuneAutocomplete
               value={values[`${fornPrefix}_comune`] || ''}
               onChange={(v) => setV(`${fornPrefix}_comune`, v)}
               onSelect={(c) => setValues((p) => ({ ...p, [`${fornPrefix}_comune`]: c.nome, [`${fornPrefix}_prov`]: c.prov }))}
             />
-          </div>
-          <VInput k={`${fornPrefix}_cap`} label={tr('CAP Fornitura')} mono maxLength={5} />
-          <VInput k={`${fornPrefix}_prov`} label={tr('Prov. Fornitura')} upper maxLength={2} />
-          <VInput k="fascia_oraria_qc" label={tr('Fascia Oraria Quality Call')} />
-          <VInput k="firma_luogo_data" label={tr('Luogo e Data Firma')} />
+          </Field>
+          {vInput({ k: `${fornPrefix}_cap`, label: tr('CAP Fornitura'), mono: true, maxLength: 5 })}
+          {vInput({ k: `${fornPrefix}_prov`, label: tr('Prov. Fornitura'), upper: true, maxLength: 2 })}
+          {vInput({ k: 'fascia_oraria_qc', label: tr('Fascia Oraria Quality Call') })}
+          {vInput({ k: 'firma_luogo_data', label: tr('Luogo e Data Firma') })}
           <div className="md:col-span-3 flex items-end gap-4 pb-1 flex-wrap">
-            <Chk k="contatto_appuntamento" label={tr('Appuntamento')} />
-            <Chk k="contatto_porta" label={tr('Porta a Porta')} />
-            <Chk k="consenso_privacy" label={tr('Consenso Privacy')} />
+            {chk('contatto_appuntamento', tr('Appuntamento'))}
+            {chk('contatto_porta', tr('Porta a Porta'))}
+            {chk('consenso_privacy', tr('Consenso Privacy'))}
           </div>
         </div>
 
@@ -687,14 +672,14 @@ export function PdfUniversalPage() {
             )}
           </div>
 
-          <button
+          <Button
             onClick={() => generatePdf()}
             disabled={loading}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-sky-800 hover:bg-sky-900 text-white text-xs font-extrabold cursor-pointer"
+            variant="primary"
           >
             <FileCheck2 className="w-4 h-4" />
             {loading ? tr('Generazione PDF...') : tr('Genera & Scarica PDF Editabile v3.0')}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

@@ -88,8 +88,8 @@ export function SortableTh<K extends string>({
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        className={`w-full inline-flex items-center gap-1 font-bold ${uppercase ? 'uppercase tracking-wide' : 'whitespace-nowrap'} hover:text-sky-800 transition cursor-pointer ${alignCls} ${
-          active ? 'text-sky-900' : 'text-slate-600'
+        className={`w-full inline-flex items-center gap-1 font-bold ${uppercase ? 'uppercase tracking-wide' : 'whitespace-nowrap'} hover:text-brand transition cursor-pointer ${alignCls} ${
+          active ? 'text-brand-strong' : 'text-slate-600'
         }`}
       >
         <span>{label}</span>

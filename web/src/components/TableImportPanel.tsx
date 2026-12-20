@@ -3,7 +3,7 @@ import { FileSpreadsheet, Upload } from 'lucide-react';
 import { api, can } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from './ConfirmDialog';
-import { useFormSnapshot } from './ui';
+import { Button, buttonClass, Field, Select, useFormSnapshot } from './ui';
 import { tr } from '../i18n';
 
 interface Field { key: string; label: string; group: string }
@@ -99,7 +99,7 @@ export function TableImportPanel() {
   }, [cols]);
 
   const summaryBox = (s: Summary, final: boolean) => (
-    <div className={`p-3 rounded-lg border text-xs space-y-2 ${final ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-sky-50 border-sky-200 text-sky-900'}`}>
+    <div className={`p-3 rounded-lg border text-xs space-y-2 ${final ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-sky-50 border-sky-200 text-brand-strong'}`}>
       <div className="font-bold">
         {tr('{{v}}: {{rows}} righe · {{newClients}} nuove schede · {{existingClients}} schede esistenti aggiornate · {{supplyPoints}} utenze · {{contracts}} pratiche · {{skipped}} saltate', { v: final ? tr('Importazione completata') : tr('Simulazione (nulla è stato salvato)'), rows: s.rows, newClients: s.newClients, existingClients: s.existingClients, supplyPoints: s.supplyPoints, contracts: s.contracts, skipped: s.skipped })}
       </div>
@@ -113,7 +113,7 @@ export function TableImportPanel() {
   );
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4 md:col-span-2">
+    <div className="bg-white rounded-xl border border-line p-5 space-y-4 md:col-span-2">
       <h2 className="font-bold text-sm text-slate-900 flex items-center gap-2">
         <FileSpreadsheet className="w-5 h-5 text-sky-700" aria-hidden="true" />
         {tr('Importa clienti e pratiche da qualsiasi Excel o CSV')}
@@ -121,7 +121,7 @@ export function TableImportPanel() {
       <p className="text-xs text-slate-600">
         {tr('Va bene l\'export di qualsiasi portale o gestionale, o un foglio preparato a mano: una riga per cliente (o per utenza). Si sceglie quale colonna corrisponde a quale dato, si guarda la simulazione e poi si importa. I clienti già presenti non vengono duplicati.')}
       </p>
-      <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-sky-800 hover:bg-sky-900 text-white text-xs font-bold cursor-pointer focus-within:ring-2 focus-within:ring-sky-400">
+      <label className={buttonClass('primary')}>
         <Upload className="w-4 h-4" aria-hidden="true" />
         {busy && !cols ? tr('Lettura file…') : file ? tr('File: {{name}}', { name: file.name }) : tr('Seleziona file (.xlsx o .csv)')}
         <input type="file" accept=".xlsx,.csv,.txt" className="sr-only" onChange={(e) => { void pickFile(e.target.files?.[0]); e.target.value = ''; }} />
@@ -132,20 +132,20 @@ export function TableImportPanel() {
         <div className="space-y-4 text-xs">
           <div className="text-slate-600">{tr('Foglio «{{sheet}}» · {{rows}} righe di dati · {{n}} colonne', { sheet: cols.sheet, rows: cols.rows, n: cols.headers.length })}</div>
           {groups.map(([group, fields]) => (
-            <fieldset key={group} className="border border-slate-200 rounded-lg p-3">
+            <fieldset key={group} className="border border-line rounded-lg p-3">
               <legend className="px-1 font-bold text-slate-700">{tr(group)}{group !== 'Cliente' ? tr(' (facoltativo)') : ''}</legend>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                 {fields.map((f) => (
-                  <label key={f.key} className="block text-slate-600">{f.label}
-                    <select
+                  <Field key={f.key} label={f.label}>
+                    <Select
                       value={mapping[f.key] ?? ''}
                       onChange={(e) => { reset(); setMapping((p) => { const n = { ...p }; if (e.target.value === '') delete n[f.key]; else n[f.key] = Number(e.target.value); return n; }); }}
-                      className={`mt-0.5 w-full border rounded-lg px-2 py-1.5 ${mapping[f.key] !== undefined ? 'border-emerald-400 bg-emerald-50' : 'border-slate-300'}`}
+                      className={mapping[f.key] !== undefined ? 'border-emerald-400 bg-emerald-50' : ''}
                     >
                       <option value="">{tr('— non presente —')}</option>
                       {cols.headers.map((h, i) => <option key={i} value={i}>{h}{cols.sample[0]?.[i] ? tr(' (es. {{v}})', { v: cols.sample[0][i].slice(0, 25) }) : ''}</option>)}
-                    </select>
-                  </label>
+                    </Select>
+                  </Field>
                 ))}
               </div>
             </fieldset>
@@ -153,18 +153,16 @@ export function TableImportPanel() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             {canAll && (
-              <label className="block font-bold text-slate-600">{tr('Portafoglio di')}
-                <select value={agentId} onChange={(e) => { reset(); setAgentId(e.target.value); }} className="mt-1 w-full border border-slate-300 rounded-lg px-2 py-1.5 font-normal">
+              <Field label={tr('Portafoglio di')}><Select value={agentId} onChange={(e) => { reset(); setAgentId(e.target.value); }} >
                   {users.map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
-                </select>
-              </label>
+                </Select>
+              </Field>
             )}
-            <label className="block font-bold text-slate-600">{tr('Mandato delle pratiche')}
-              <select value={mandateId} onChange={(e) => { reset(); setMandateId(e.target.value); }} className="mt-1 w-full border border-slate-300 rounded-lg px-2 py-1.5 font-normal">
+            <Field label={tr('Mandato delle pratiche')}><Select value={mandateId} onChange={(e) => { reset(); setMandateId(e.target.value); }} >
                 <option value="">{tr('— nessuno —')}</option>
                 {mandates.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-              </select>
-            </label>
+              </Select>
+            </Field>
             <label className="flex items-center gap-2 font-bold text-slate-600 md:pt-5">
               <input type="checkbox" checked={mergeExisting} onChange={(e) => { reset(); setMergeExisting(e.target.checked); }} />
               {tr('Clienti già presenti: aggiungere utenze e pratiche alla scheda esistente')}
@@ -172,12 +170,12 @@ export function TableImportPanel() {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <button onClick={() => void simulate()} disabled={busy} className="px-4 py-2 rounded-lg border border-sky-700 text-sky-800 font-bold cursor-pointer disabled:opacity-50">
+            <Button onClick={() => void simulate()} disabled={busy} variant="outline">
               {busy ? tr('Elaborazione…') : tr('1. Simula importazione')}
-            </button>
-            <button onClick={() => void runImport()} disabled={busy || !preview} className="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold cursor-pointer disabled:opacity-50">
+            </Button>
+            <Button onClick={() => void runImport()} disabled={busy || !preview} variant="success">
               {tr('2. Importa')}
-            </button>
+            </Button>
           </div>
           {preview && summaryBox(preview, false)}
           {done && summaryBox(done, true)}

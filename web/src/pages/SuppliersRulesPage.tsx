@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ShieldCheck, CheckCircle2, XCircle, PhoneCall, AlertCircle, MapPin, BookOpen, Search } from 'lucide-react';
+import { ShieldCheck, CheckCircle2, XCircle, PhoneCall, AlertCircle, MapPin, BookOpen } from 'lucide-react';
 import { api, can } from '../api/client';
 import { RuleChecklistPanel, type RuleReport } from '../components/RuleChecklistPanel';
 import { operationLabel } from '../components/StatusBadge';
@@ -8,6 +8,7 @@ import { ComuneAutocomplete } from '../components/ComuneAutocomplete';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../components/ConfirmDialog';
 import { locale, tr } from '../i18n';
+import { Button, Field, Input, SearchInput, Select } from '../components/ui';
 
 interface SupplierRow {
   id: number;
@@ -137,34 +138,30 @@ export function SuppliersRulesPage() {
   return (
     <div className="space-y-5">
       <div>
-        <p className="text-xs text-slate-500">{tr('Requisiti dei mandanti per caricare le pratiche senza KO')}</p>
+        <p className="text-xs text-muted">{tr('Requisiti dei mandanti per caricare le pratiche senza KO')}</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden h-fit">
-          <div className="p-3 border-b border-slate-200 bg-slate-50 space-y-2 text-xs">
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2.5" />
-              <input
+        <div className="bg-white rounded-xl border border-line overflow-hidden h-fit">
+          <div className="p-3 border-b border-line bg-slate-50 space-y-2 text-xs">
+            <SearchInput label={tr('Filtra fornitore...')}
                 value={supSearch}
                 onChange={(e) => setSupSearch(e.target.value)}
                 placeholder={tr('Filtra fornitore...')}
-                className="w-full pl-8 pr-2.5 py-1.5 border border-slate-300 rounded-lg bg-white"
               />
-            </div>
             <div className="grid grid-cols-2 gap-2">
-              <select value={supCat} onChange={(e) => setSupCat(e.target.value)} className="border border-slate-300 rounded-lg px-2 py-1.5 bg-white">
+              <Select aria-label={tr('Mandato')} value={supCat} onChange={(e) => setSupCat(e.target.value)} className="w-auto">
                 <option value="">{tr('Tutti i mandati')}</option>
                 <option value="MANDATE_ACTIVE">{tr('Mandato Prioritario')}</option>
                 <option value="MANDATE_AVAILABLE">{tr('Mandato Portale')}</option>
                 <option value="HISTORIC_OUTGOING">{tr('Storico Uscente')}</option>
-              </select>
-              <select value={supSort} onChange={(e) => setSupSort(e.target.value as typeof supSort)} className="border border-slate-300 rounded-lg px-2 py-1.5 bg-white">
+              </Select>
+              <Select aria-label={tr('Ordina per')} value={supSort} onChange={(e) => setSupSort(e.target.value as typeof supSort)} className="w-auto">
                 <option value="priority">{tr('Ordina: Priorità')}</option>
                 <option value="name">{tr('Ordina: Nome A-Z')}</option>
                 <option value="total">{tr('Ordina: Pratiche')}</option>
                 <option value="ko">{tr('Ordina: Più KO')}</option>
-              </select>
+              </Select>
             </div>
           </div>
 
@@ -174,12 +171,12 @@ export function SuppliersRulesPage() {
                 key={s.id}
                 onClick={() => { setSelected(s); setSimReport(null); setTerrResult(null); }}
                 className={`w-full text-left px-4 py-3 flex items-center justify-between hover:bg-slate-50 transition cursor-pointer ${
-                  selected?.id === s.id ? 'bg-sky-50 border-l-4 border-sky-800' : ''
+                  selected?.id === s.id ? 'bg-sky-50 border-l-4 border-brand' : ''
                 }`}
               >
                 <div>
                   <div className="font-bold text-sm text-slate-900">{s.name}</div>
-                  <div className="text-xs text-slate-500">
+                  <div className="text-xs text-muted">
                     {s.category === 'MANDATE_ACTIVE' ? tr('Mandato Attivo Prioritario') : s.category === 'MANDATE_AVAILABLE' ? tr('Mandato disponibile') : tr('Storico Uscente')}
                   </div>
                 </div>
@@ -200,16 +197,16 @@ export function SuppliersRulesPage() {
 
         {selected && (
           <div className="lg:col-span-2 space-y-5">
-            <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4 text-xs">
+            <div className="bg-white rounded-xl border border-line p-5 space-y-4 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
                 <div>
                   <h2 className="text-lg font-extrabold text-slate-900">{selected.name}</h2>
-                  <p className="text-slate-500">{selected.notes}</p>
+                  <p className="text-muted">{selected.notes}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <Link
                     to={`/offerte/modulistica?supplier=${selected.slug}`}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-900 font-bold hover:bg-sky-100"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 border border-sky-200 text-brand-strong font-bold hover:bg-sky-100"
                   >
                     <BookOpen className="w-3.5 h-3.5" /> {tr('CTE & Modulistica')}
                   </Link>
@@ -220,14 +217,13 @@ export function SuppliersRulesPage() {
               </div>
 
               {can(user, 'suppliers.manage') && (
-                <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                  <label className="font-bold text-slate-600">{tr('È un doppione? Unisci in')}
-                    <select value={mergeTarget} onChange={(e) => { setMergeTarget(e.target.value); setMergeMsg(''); }} className="ml-2 border border-slate-300 rounded-lg px-2 py-1 font-normal">
+                <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-lg bg-slate-50 border border-line">
+                  <Field label={tr('È un doppione? Unisci in')}><Select value={mergeTarget} onChange={(e) => { setMergeTarget(e.target.value); setMergeMsg(''); }} className="w-auto">
                       <option value="">{tr('— scegli il fornitore che resta —')}</option>
                       {suppliers.filter((s) => s.id !== selected.id).sort((a, b) => a.name.localeCompare(b.name, 'it')).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                    </select>
-                  </label>
-                  <button onClick={() => void mergeSupplier()} disabled={!mergeTarget} className="px-3 py-1 rounded-lg bg-rose-700 text-white font-bold cursor-pointer disabled:opacity-40">{tr('Unisci')}</button>
+                    </Select>
+                  </Field>
+                  <Button onClick={() => void mergeSupplier()} disabled={!mergeTarget} variant="danger" size="xs">{tr('Unisci')}</Button>
                   {mergeMsg && <span role="status" className="text-slate-700">{mergeMsg}</span>}
                 </div>
               )}
@@ -259,10 +255,10 @@ export function SuppliersRulesPage() {
 
               {(r.confirmationMethod || r.qcSupplierNumbers?.length > 0) && (
                 <div className="p-3 rounded-lg bg-sky-50 border border-sky-200 space-y-1">
-                  <div className="font-bold text-sky-900 flex items-center gap-1.5"><PhoneCall className="w-4 h-4" /> {tr('Flusso Quality Call & Conferma')}</div>
-                  {r.confirmationMethod && <div className="text-sky-900">{r.confirmationMethod}</div>}
-                  {r.qcSupplierNumbers?.length > 0 && <div className="font-mono text-sky-800">{tr('Numeri gestore:')} {r.qcSupplierNumbers.join(' · ')}</div>}
-                  {r.qcInternalNumbers?.length > 0 && <div className="font-mono text-sky-800">{tr('Numeri QC interna:')} {r.qcInternalNumbers.join(' · ')}</div>}
+                  <div className="font-bold text-brand-strong flex items-center gap-1.5"><PhoneCall className="w-4 h-4" /> {tr('Flusso Quality Call & Conferma')}</div>
+                  {r.confirmationMethod && <div className="text-brand-strong">{r.confirmationMethod}</div>}
+                  {r.qcSupplierNumbers?.length > 0 && <div className="font-mono text-brand">{tr('Numeri gestore:')} {r.qcSupplierNumbers.join(' · ')}</div>}
+                  {r.qcInternalNumbers?.length > 0 && <div className="font-mono text-brand">{tr('Numeri QC interna:')} {r.qcInternalNumbers.join(' · ')}</div>}
                 </div>
               )}
 
@@ -280,72 +276,68 @@ export function SuppliersRulesPage() {
             </div>
 
             {/* Live Simulator */}
-            <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 text-xs">
+            <div className="bg-white rounded-xl border border-line p-4 space-y-3 text-xs">
               <div className="font-bold text-sm text-slate-800 flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-sky-700" />
                 {tr('Simulatore Verifica Regole su Cliente Reale ({{name}})', { name: selected.name })}
               </div>
               <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
-                <select value={simClientId} onChange={(e) => setSimClientId(e.target.value)} className="md:col-span-2 border border-slate-300 rounded-lg px-2.5 py-2">
+                <Select aria-label={tr('Cliente')} value={simClientId} onChange={(e) => setSimClientId(e.target.value)} className="w-auto md:col-span-2">
                   {clients.map((c) => <option key={c.id} value={c.id}>{c.displayName} ({c.clientType})</option>)}
-                </select>
-                <select value={simOp} onChange={(e) => setSimOp(e.target.value)} className="border border-slate-300 rounded-lg px-2.5 py-2">
+                </Select>
+                <Select aria-label={tr('Operazione')} value={simOp} onChange={(e) => setSimOp(e.target.value)} className="w-auto">
                   <option value="SWITCH">{tr('Switch')}</option><option value="VOLTURA">{tr('Voltura')}</option><option value="SUBENTRO">{tr('Subentro')}</option><option value="PRIMA_ATTIVAZIONE">{tr('Prima Attivazione')}</option>
-                </select>
+                </Select>
                 <div className="flex gap-2">
-                  <select value={simCommodity} onChange={(e) => setSimCommodity(e.target.value)} className="flex-1 min-w-0 border border-slate-300 rounded-lg px-2 py-2">
+                  <Select aria-label={tr('Utenza')} value={simCommodity} onChange={(e) => setSimCommodity(e.target.value)} className="flex-1 min-w-0">
                     <option value="LUCE">{tr('LUCE')}</option><option value="GAS">{tr('GAS')}</option><option value="DUAL">{tr('DUAL')}</option>
-                  </select>
-                  <button onClick={runSimulator} className="px-3.5 py-2 rounded-lg bg-sky-800 text-white font-bold cursor-pointer">{tr('Verifica')}</button>
+                  </Select>
+                  <Button onClick={runSimulator} variant="primary">{tr('Verifica')}</Button>
                 </div>
               </div>
               <RuleChecklistPanel report={simReport} supplierName={selected.name} />
             </div>
 
             {/* Territorial / REMI Live Checker */}
-            <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 text-xs">
+            <div className="bg-white rounded-xl border border-line p-4 space-y-3 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="font-bold text-sm text-slate-800 flex items-center gap-1.5">
                   <MapPin className="w-4 h-4 text-sky-700" />
                   {tr('Verifica Vendibilità Territoriale & REMI (fornitori con tabelle caricate)')}
                 </div>
                 {terrStats && (
-                  <span className="text-xs text-slate-500">
+                  <span className="text-xs text-muted">
                     {tr('Tabelle DB:')} <span className="font-bold text-slate-700">{terrStats.total.toLocaleString(locale)}</span> {tr('zone/REMI')}
                   </span>
                 )}
               </div>
               <div className="grid grid-cols-1 md:grid-cols-7 gap-2.5 items-end">
-                <div className="md:col-span-2">
-                  <label className="block font-bold text-slate-600 mb-1">{tr('Comune Fornitura')}</label>
+                <Field className="md:col-span-2" label={tr('Comune Fornitura')}>
                   <ComuneAutocomplete
                     value={terrComune}
                     onChange={(v) => setTerrComune(v)}
                     onSelect={(c) => { setTerrComune(c.nome); setTerrProv(c.prov); }}
                     placeholder={tr('Es. ABANO TERME, CATTOLICA...')}
                   />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-600 mb-1">{tr('Prov.')}</label>
-                  <input maxLength={2} value={terrProv} onChange={(e) => setTerrProv(e.target.value.toUpperCase())} className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 uppercase" />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-600 mb-1">{tr('CAP')}</label>
-                  <input maxLength={5} value={terrCap} onChange={(e) => setTerrCap(e.target.value)} className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 font-mono" />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-600 mb-1">{tr('Codice REMI (Gas)')}</label>
-                  <input value={terrRemi} onChange={(e) => setTerrRemi(e.target.value.toUpperCase())} placeholder={tr('Es. 14061')} className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 font-mono" />
-                </div>
+                </Field>
+                <Field label={tr('Prov.')}>
+                  <Input maxLength={2} value={terrProv} onChange={(e) => setTerrProv(e.target.value.toUpperCase())} className="uppercase" />
+                </Field>
+                <Field label={tr('CAP')}>
+                  <Input maxLength={5} value={terrCap} onChange={(e) => setTerrCap(e.target.value)} className="font-mono" />
+                </Field>
+                <Field label={tr('Codice REMI (Gas)')}>
+                  <Input value={terrRemi} onChange={(e) => setTerrRemi(e.target.value.toUpperCase())} placeholder={tr('Es. 14061')} className="font-mono" />
+                </Field>
                 <div className="md:col-span-2 flex gap-1.5">
-                  <select value={terrCommodity} onChange={(e) => setTerrCommodity(e.target.value as 'LUCE' | 'GAS' | 'DUAL')} className="flex-1 min-w-0 border border-slate-300 rounded-lg px-2 py-1.5">
+                  <Select aria-label={tr('Utenza')} value={terrCommodity} onChange={(e) => setTerrCommodity(e.target.value as 'LUCE' | 'GAS' | 'DUAL')} className="flex-1 min-w-0">
                     <option value="LUCE">{tr('LUCE')}</option>
                     <option value="GAS">{tr('GAS')}</option>
                     <option value="DUAL">{tr('DUAL')}</option>
-                  </select>
-                  <button type="button" onClick={runTerritorialCheck} className="px-3 py-1.5 rounded-lg bg-sky-800 text-white font-bold cursor-pointer">
+                  </Select>
+                  <Button onClick={runTerritorialCheck} variant="primary" size="sm">
                     {tr('Controlla')}
-                  </button>
+                  </Button>
                 </div>
               </div>
 
@@ -357,7 +349,7 @@ export function SuppliersRulesPage() {
                       ? 'bg-amber-50 border-amber-200 text-amber-900'
                       : terrResult.status === 'OK'
                         ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                        : 'bg-slate-50 border-slate-200 text-slate-700'
+                        : 'bg-slate-50 border-line text-slate-700'
                 }`}>
                   {terrResult.status === 'NOT_APPLICABLE' && (
                     <div>{tr('Nessuna restrizione tabellare REMI/Comuni prevista per')} <strong>{selected.name}</strong> ({terrCommodity}).</div>

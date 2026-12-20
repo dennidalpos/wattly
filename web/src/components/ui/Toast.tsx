@@ -1,6 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
 import { tr } from '../../i18n';
+import { useTopDialog } from './Dialog';
 
 export type ToastKind = 'success' | 'error' | 'info';
 interface ToastItem { id: number; kind: ToastKind; text: string }
@@ -18,11 +20,12 @@ const MAX_VISIBLE = 4;
 
 /**
  * Notifiche brevi in basso a destra (lotto v11, U4): sostituiscono i riquadri verdi/rossi in cima alle pagine,
- * lontani dal pulsante premuto. Annunciate ai lettori di schermo (aria-live).
+ * lontani dal pulsante premuto. Con una finestra aperta stanno dentro di essa, altrimenti resterebbero coperte. Annunciate ai lettori di schermo (aria-live).
  */
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const seq = useRef(0);
+  const dialog = useTopDialog();
 
   const close = useCallback((id: number) => setItems((prev) => prev.filter((t) => t.id !== id)), []);
   const push = useCallback((kind: ToastKind, text: string) => {
@@ -40,9 +43,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <div className="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 w-[min(92vw,380px)] pointer-events-none" aria-live="polite" aria-relevant="additions">
+      {createPortal(<div className="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 w-[min(92vw,380px)] pointer-events-none" aria-live="polite" aria-relevant="additions">
         {items.map((t) => <ToastView key={t.id} item={t} onClose={() => close(t.id)} />)}
-      </div>
+      </div>, dialog ?? document.body)}
     </ToastContext.Provider>
   );
 }
@@ -56,7 +59,7 @@ function ToastView({ item, onClose }: { item: ToastItem; onClose: () => void }) 
   const tone =
     item.kind === 'success' ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
       : item.kind === 'error' ? 'bg-rose-50 border-rose-300 text-rose-900'
-        : 'bg-sky-50 border-sky-300 text-sky-900';
+        : 'bg-sky-50 border-sky-300 text-brand-strong';
   const Icon = item.kind === 'success' ? CheckCircle2 : item.kind === 'error' ? AlertTriangle : Info;
   return (
     <div role={item.kind === 'error' ? 'alert' : 'status'} className={`pointer-events-auto flex items-start gap-2 p-3 rounded-xl border shadow-lg text-sm ${tone}`}>

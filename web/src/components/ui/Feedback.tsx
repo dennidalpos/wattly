@@ -17,7 +17,7 @@ export function PageSkeleton({ rows = 6, label = tr('Caricamento…') }: { rows?
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-16 rounded-xl" />)}
       </div>
-      <div className="bg-white rounded-xl border border-slate-200 p-3 space-y-2">
+      <div className="bg-white rounded-xl border border-line p-3 space-y-2">
         {Array.from({ length: rows }, (_, i) => <Skeleton key={i} className="h-5 w-full" />)}
       </div>
     </div>
@@ -45,7 +45,7 @@ export function EmptyState({ title, description, action, icon }: { title: React.
     <div className="flex flex-col items-center justify-center text-center py-8 px-4 gap-2">
       <div className="text-slate-300">{icon || <Inbox className="w-8 h-8" />}</div>
       <div className="text-sm font-bold text-slate-700">{title}</div>
-      {description && <div className="text-xs text-slate-500 max-w-md">{description}</div>}
+      {description && <div className="text-xs text-muted max-w-md">{description}</div>}
       {action && <div className="mt-1">{action}</div>}
     </div>
   );
@@ -68,7 +68,7 @@ export function LoadError({ message, onRetry }: { message: string; onRetry: () =
 /** Messaggio fisso dentro la pagina (avvisi che devono restare visibili, non le notifiche di esito). */
 export function Notice({ tone = 'info', children, className = '' }: { tone?: 'info' | 'success' | 'warning' | 'error'; children: React.ReactNode; className?: string }) {
   const cls = {
-    info: 'bg-sky-50 border-sky-200 text-sky-900',
+    info: 'bg-sky-50 border-sky-200 text-brand-strong',
     success: 'bg-emerald-50 border-emerald-200 text-emerald-900',
     warning: 'bg-amber-50 border-amber-200 text-amber-900',
     error: 'bg-rose-50 border-rose-200 text-rose-800'

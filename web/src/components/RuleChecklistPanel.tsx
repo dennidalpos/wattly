@@ -28,7 +28,7 @@ export function RuleChecklistPanel({ report, supplierName }: { report: RuleRepor
         : tr('CONFORME ALLE REGOLE {{supplierName}}', { supplierName: supplierName || '' });
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white overflow-hidden">
+    <div className="rounded-lg border border-line bg-white overflow-hidden">
       <div className={`px-3.5 py-2.5 border-b flex items-center gap-2 font-bold text-sm ${headerCls}`}>
         {report.status === 'BLOCKED' ? <AlertCircle className="w-4 h-4 shrink-0" /> :
           report.status === 'WARNING' ? <AlertTriangle className="w-4 h-4 shrink-0" /> :
@@ -66,7 +66,7 @@ export function RuleChecklistPanel({ report, supplierName }: { report: RuleRepor
                   <span className={`mt-0.5 w-2 h-2 rounded-full shrink-0 ${d.present ? 'bg-emerald-500' : 'bg-rose-500'}`} />
                   <div>
                     <span className={d.present ? 'text-slate-800 font-medium' : 'text-rose-800 font-semibold'}>{d.label}</span>
-                    {d.note && <span className="text-slate-500 ml-1">— {d.note}</span>}
+                    {d.note && <span className="text-muted ml-1">— {d.note}</span>}
                   </div>
                 </div>
               ))}
@@ -75,11 +75,11 @@ export function RuleChecklistPanel({ report, supplierName }: { report: RuleRepor
         )}
 
         {report.info.map((inf, i) => (
-          <div key={i} className="flex gap-2 p-2 rounded bg-sky-50 border border-sky-200 text-sky-900">
+          <div key={i} className="flex gap-2 p-2 rounded bg-sky-50 border border-sky-200 text-brand-strong">
             <Info className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
             <div>
               <div className="font-bold">{inf.title}</div>
-              <div className="text-sky-800">{inf.detail}</div>
+              <div className="text-brand">{inf.detail}</div>
             </div>
           </div>
         ))}

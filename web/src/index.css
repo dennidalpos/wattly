@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+/* Colori che danno il carattere all'app: cambiarli qui li cambia ovunque (bg-brand, text-muted, border-line…). */
+@theme {
+  --color-brand: var(--color-sky-800); /* pulsanti principali, link, voce attiva */
+  --color-brand-strong: var(--color-sky-900); /* passaggio del mouse e testo su fondo azzurro */
+  --color-muted: var(--color-slate-500); /* testi secondari: contrasto 4,5:1 su bianco, non più chiaro */
+  --color-field: var(--color-slate-300); /* bordo di campi e pulsanti */
+  --color-line: var(--color-slate-200); /* bordo di riquadri e righe */
+}
+
 @layer base {
   body {
     font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;

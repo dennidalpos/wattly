@@ -1,6 +1,8 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useId } from 'react';
 import { X } from 'lucide-react';
 import { tr } from '../../i18n';
+import { IconButton } from './Button';
+import { Dialog } from './Dialog';
 
 /**
  * Pannello laterale (lotto v13): si apre da destra sopra la pagina, per modifiche rapide senza perdere l'elenco.
@@ -24,39 +26,21 @@ export function SidePanel({
   children: React.ReactNode;
   width?: string;
 }) {
-  const panelRef = useRef<HTMLDivElement>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-
-  useEffect(() => {
-    if (!open) return;
-    const previous = document.activeElement as HTMLElement | null;
-    const onKey = (e: KeyboardEvent) => {
-      // Con una finestra di conferma aperta sopra il pannello, Esc chiude solo quella
-      if (e.key === 'Escape' && !document.querySelector('[role="alertdialog"]')) onCloseRef.current();
-    };
-    document.addEventListener('keydown', onKey);
-    // Primo campo del pannello pronto per scrivere
-    window.setTimeout(() => panelRef.current?.querySelector<HTMLElement>('input,select,textarea,button')?.focus(), 0);
-    return () => { document.removeEventListener('keydown', onKey); previous?.focus?.(); };
-  }, [open]);
-
+  const titleId = useId();
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-40 flex justify-end" role="presentation">
-      <div className="absolute inset-0 bg-slate-900/30" onClick={() => onCloseRef.current()} aria-hidden="true" />
-      <div ref={panelRef} role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined}
-        className={`relative w-full ${width} h-full bg-white shadow-2xl flex flex-col`}>
-        <div className="flex items-start gap-3 px-5 py-4 border-b border-slate-200">
+    <Dialog onClose={onClose} aria-labelledby={titleId} className={`ml-auto w-full ${width} h-dvh max-h-none bg-white text-slate-900 shadow-2xl backdrop:bg-slate-900/30`}>
+      <div className="h-full flex flex-col">
+        <div className="flex items-start gap-3 px-5 py-4 border-b border-line">
           <div className="flex-1 min-w-0">
-            <h2 className="text-base font-extrabold text-slate-900">{title}</h2>
-            {subtitle && <div className="text-xs text-slate-500 mt-0.5">{subtitle}</div>}
+            <h2 id={titleId} className="text-base font-extrabold text-slate-900">{title}</h2>
+            {subtitle && <div className="text-xs text-muted mt-0.5">{subtitle}</div>}
           </div>
-          <button type="button" onClick={() => onCloseRef.current()} aria-label={tr('Chiudi')} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"><X className="w-4 h-4" /></button>
+          <IconButton label={tr('Chiudi')} onClick={onClose}><X className="w-4 h-4" /></IconButton>
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4 text-xs">{children}</div>
-        {footer && <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex flex-wrap justify-end gap-2">{footer}</div>}
+        {footer && <div className="px-5 py-3 border-t border-line bg-slate-50 flex flex-wrap justify-end gap-2">{footer}</div>}
       </div>
-    </div>
+    </Dialog>
   );
 }

@@ -7,7 +7,7 @@ import { useRememberedFilter } from '../context/PreferencesContext';
 import { fmtDate, fmtEuro } from '../lib/format';
 import { ColumnPicker } from './ColumnPicker';
 import { useConfirm } from './ConfirmDialog';
-import { Button, DataTable, EmptyState, Field, Input, Select, SidePanel, useDataTable, useFormSnapshot, useToast, type DataColumn } from './ui';
+import { Button, DataTable, EmptyState, Field, IconButton, Input, Select, SidePanel, useDataTable, useFormSnapshot, useToast, type DataColumn } from './ui';
 import { tr } from '../i18n';
 import { channelLabel } from './StatusBadge';
 
@@ -69,9 +69,9 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
     { key: 'mandate', label: tr('Mandato'), sortValue: (p) => p.mandateLabel, render: (p) => channelLabel(p.mandateLabel) },
     { key: 'agent', label: tr('Agente'), defaultVisible: canAll, sortValue: (p) => p.userName || '', render: (p) => p.userName || '—' },
     { key: 'supplier', label: tr('Fornitore'), required: true, primary: true, className: 'font-bold', sortValue: (p) => p.supplierName, render: (p) => <span className="font-bold">{p.supplierName}</span> },
-    { key: 'offer', label: tr('Offerta'), sortValue: (p) => p.offerName || '', render: (p) => p.offerName || <span className="text-slate-500">{tr('tutte')}</span> },
-    { key: 'clientType', label: tr('Clienti'), sortValue: (p) => p.clientType || '', render: (p) => (p.clientType ? CLIENT_TYPES[p.clientType] : <span className="text-slate-500">{tr('tutti')}</span>) },
-    { key: 'commodity', label: tr('Fornitura'), sortValue: (p) => p.commodity || '', render: (p) => (p.commodity ? COMMODITIES[p.commodity] : <span className="text-slate-500">{tr('tutte')}</span>) },
+    { key: 'offer', label: tr('Offerta'), sortValue: (p) => p.offerName || '', render: (p) => p.offerName || <span className="text-muted">{tr('tutte')}</span> },
+    { key: 'clientType', label: tr('Clienti'), sortValue: (p) => p.clientType || '', render: (p) => (p.clientType ? CLIENT_TYPES[p.clientType] : <span className="text-muted">{tr('tutti')}</span>) },
+    { key: 'commodity', label: tr('Fornitura'), sortValue: (p) => p.commodity || '', render: (p) => (p.commodity ? COMMODITIES[p.commodity] : <span className="text-muted">{tr('tutte')}</span>) },
     { key: 'amount', label: tr('Importo'), align: 'right', className: 'font-bold whitespace-nowrap', sortValue: (p) => p.amount, render: (p) => fmtEuro(p.amount) },
     { key: 'validity', label: tr('Validità'), className: 'whitespace-nowrap', sortValue: (p) => p.validFrom || '', render: validity },
     { key: 'notes', label: tr('Note'), defaultVisible: false, className: 'text-slate-600 max-w-xs', sortValue: (p) => p.notes || '', render: (p) => p.notes || '—' }
@@ -146,19 +146,19 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
 
   const formSuppliers = form ? suppliersOf(form.mandateId) : [];
   return (
-    <section className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+    <section className="bg-white border border-line rounded-xl p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-extrabold text-slate-900">{tr('Piani dei mandati senza portale')}</h2>
-          <p className="text-xs text-slate-500">{tr('Importi concordati, inseriti a mano: riempiono la provvigione attesa delle nuove pratiche.')}</p>
+          <p className="text-xs text-muted">{tr('Importi concordati, inseriti a mano: riempiono la provvigione attesa delle nuove pratiche.')}</p>
         </div>
         {mandates.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             {mandates.length > 1 && (
-              <select value={mandate} onChange={(e) => setMandate(e.target.value)} aria-label={tr('Mandato senza portale')} className="px-2 py-1.5 border border-slate-300 rounded-lg text-xs max-w-[240px]">
+              <Select value={mandate} onChange={(e) => setMandate(e.target.value)} aria-label={tr('Mandato senza portale')} className="w-auto max-w-[240px]">
                 <option value="">{tr('Tutti i mandati')}</option>
                 {mandates.map((m) => <option key={m.id} value={m.id}>{mandateText(m)}</option>)}
-              </select>
+              </Select>
             )}
             {plans.length > 0 && <ColumnPicker cols={table.cols} />}
             {rows.length > 0 && <Button size="sm" onClick={apply} loading={applying} icon={<Wand2 className="w-3.5 h-3.5" />}>{tr('Applica alle pratiche senza importo')}</Button>}
@@ -168,8 +168,8 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
       </div>
 
       {mandates.length === 0 ? (
-        <p className="text-xs text-slate-500">
-          {tr('Nessun mandato senza portale. I mandati diretti e le agenzie senza portale si aggiungono in')} <Link to="/impostazioni/mandati" className="font-bold text-sky-800 underline">{tr('Impostazioni → Mandati e agenzie')}</Link>.
+        <p className="text-xs text-muted">
+          {tr('Nessun mandato senza portale. I mandati diretti e le agenzie senza portale si aggiungono in')} <Link to="/impostazioni/mandati" className="font-bold text-brand underline">{tr('Impostazioni → Mandati e agenzie')}</Link>.
         </p>
       ) : (
         <DataTable
@@ -178,9 +178,9 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
           actionsLabel=""
           rowActions={(p) => (
             <>
-              <button type="button" onClick={() => fromPlan(p, false)} title={tr('Modifica')} aria-label={tr('Modifica importo {{supplierName}}', { supplierName: p.supplierName })} className="p-1 text-slate-500 hover:text-sky-700 cursor-pointer"><Pencil className="w-4 h-4" /></button>
-              <button type="button" onClick={() => fromPlan(p, true)} title={tr('Duplica')} aria-label={tr('Duplica importo {{supplierName}}', { supplierName: p.supplierName })} className="p-1 text-slate-500 hover:text-sky-700 cursor-pointer"><Copy className="w-4 h-4" /></button>
-              <button type="button" onClick={() => remove(p)} title={tr('Elimina')} aria-label={tr('Elimina importo {{supplierName}}', { supplierName: p.supplierName })} className="p-1 text-slate-500 hover:text-rose-600 cursor-pointer"><Trash2 className="w-4 h-4" /></button>
+              <IconButton onClick={() => fromPlan(p, false)} title={tr('Modifica')} label={tr('Modifica importo {{supplierName}}', { supplierName: p.supplierName })}><Pencil className="w-4 h-4" /></IconButton>
+              <IconButton onClick={() => fromPlan(p, true)} title={tr('Duplica')} label={tr('Duplica importo {{supplierName}}', { supplierName: p.supplierName })}><Copy className="w-4 h-4" /></IconButton>
+              <IconButton onClick={() => remove(p)} title={tr('Elimina')} label={tr('Elimina importo {{supplierName}}', { supplierName: p.supplierName })} danger><Trash2 className="w-4 h-4" /></IconButton>
             </>
           )}
           empty={plans.length === 0
@@ -238,7 +238,7 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
             </Field>
             <Field label={tr('Valido dal')} error={errors.validFrom}><Input type="date" value={form.validFrom} onChange={(e) => set({ validFrom: e.target.value })} /></Field>
             <Field label={tr('Valido fino al')} error={errors.validTo}><Input type="date" value={form.validTo} onChange={(e) => set({ validTo: e.target.value })} /></Field>
-            <p className="col-span-2 text-slate-500">{tr('Conta la data di stipula della pratica. Senza date l\'importo vale sempre.')}</p>
+            <p className="col-span-2 text-muted">{tr('Conta la data di stipula della pratica. Senza date l\'importo vale sempre.')}</p>
             <Field label={tr('Note')} className="col-span-2"><Input value={form.notes} onChange={(e) => set({ notes: e.target.value })} /></Field>
           </form>
         )}

@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowLeft, FileUp, Loader2, Plus, Save, Trash2 } from 'l
 import { api, ApiError, can } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { validateCF, validateIBAN, validatePIVA } from '@shared/validators';
-import { useAllowLeave, useToast, useUnsavedChanges } from '../components/ui';
+import { Button, Field, fieldErrorClass, IconButton, Input, Select, useAllowLeave, useToast, useUnsavedChanges } from '../components/ui';
 import { tr } from '../i18n';
 
 interface SpDraft {
@@ -184,43 +184,39 @@ export function NewClientFromDocPage() {
   };
 
   const inp = (k: string, label: string, opts: { bad?: boolean; type?: string; w?: string } = {}) => (
-    <div className={opts.w || ''}>
-      <label className="block font-bold text-slate-600 mb-1">
-        {label}
+    <Field className={opts.w || ''} error={errField === k && err} label={<>{label}
         {conf[k] !== undefined && client[k] && <span className={`ml-1 text-xs font-semibold ${conf[k] >= 85 ? 'text-emerald-700' : 'text-amber-700'}`}>{tr('letto')}</span>}
-      </label>
-      <input
+      </>}>
+      <Input
         type={opts.type || 'text'}
         value={client[k] || ''}
         onChange={(e) => setC(k, e.target.value)}
-        className={`w-full border rounded-lg px-2.5 py-1.5 ${opts.bad || errField === k ? 'border-rose-400 bg-rose-50' : conf[k] !== undefined && client[k] ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-300'}`}
+        className={opts.bad || errField === k ? fieldErrorClass : conf[k] !== undefined && client[k] ? 'border-emerald-300 bg-emerald-50/40' : ''}
         aria-invalid={opts.bad || errField === k || undefined}
       />
-      {errField === k && err && <p role="alert" className="mt-1 text-xs font-semibold text-rose-700">{err}</p>}
-    </div>
+    </Field>
   );
 
   const spInp = (i: number, k: keyof SpDraft, label: string, w = '') => (
-    <div className={w}>
-      <label className="block font-bold text-slate-600 mb-1">{label}</label>
-      <input value={sps[i][k]} onChange={(e) => setSp(i, k, e.target.value)} className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
-    </div>
+    <Field className={w} label={label}>
+      <Input value={sps[i][k]} onChange={(e) => setSp(i, k, e.target.value)} />
+    </Field>
   );
 
   return (
     <div className="space-y-5 text-xs">
       <div className="flex items-center gap-3">
-        <Link to="/clienti" className="p-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700"><ArrowLeft className="w-4 h-4" /></Link>
+        <Link to="/clienti" className="p-2 rounded-lg border border-field bg-white hover:bg-slate-50 text-slate-700"><ArrowLeft className="w-4 h-4" /></Link>
         <div>
           <h1 className="text-xl font-extrabold text-slate-900">{tr('Nuovo cliente da bolletta')}</h1>
-          <p className="text-slate-500">{tr('Carica la bolletta in PDF: i dati leggibili vengono proposti nel modulo. Controlla, completa e salva. Per foto e scansioni il modulo resta da compilare a mano.')}</p>
+          <p className="text-muted">{tr('Carica la bolletta in PDF: i dati leggibili vengono proposti nel modulo. Controlla, completa e salva. Per foto e scansioni il modulo resta da compilare a mano.')}</p>
         </div>
       </div>
 
       <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-xl border-2 border-dashed border-sky-300 bg-sky-50/50 hover:bg-sky-50 cursor-pointer">
         {busy && !res ? <Loader2 className="w-6 h-6 text-sky-700 animate-spin" /> : <FileUp className="w-6 h-6 text-sky-700" />}
-        <span className="font-bold text-sky-900">{file ? file.name : tr('Scegli la bolletta (PDF) o la foto del documento')}</span>
-        <span className="text-slate-500">{tr('PDF, JPG, PNG fino a 25 MB')}</span>
+        <span className="font-bold text-brand-strong">{file ? file.name : tr('Scegli la bolletta (PDF) o la foto del documento')}</span>
+        <span className="text-muted">{tr('PDF, JPG, PNG fino a 25 MB')}</span>
         <input type="file" accept=".pdf,.jpg,.jpeg,.png,.heic,.bmp,.webp" className="hidden" onChange={(e) => onFile(e.target.files?.[0] || null)} />
       </label>
 
@@ -229,7 +225,7 @@ export function NewClientFromDocPage() {
           <span>{err}</span>
           {dupId && (
             <>
-              <Link to={`/clienti/${dupId}`} className="font-bold text-sky-800 hover:underline">{tr('Apri la scheda esistente')}</Link>
+              <Link to={`/clienti/${dupId}`} className="font-bold text-brand hover:underline">{tr('Apri la scheda esistente')}</Link>
               {file && (
                 <button type="button" disabled={busy} onClick={() => attachTo(dupId)} className="font-bold text-emerald-800 hover:underline cursor-pointer">
                   {tr('Allega il documento a quella scheda')}
@@ -259,7 +255,7 @@ export function NewClientFromDocPage() {
                     <span><b>{d.displayName}</b> — {d.reason}</span>
                     {d.clientId && (
                       <>
-                        <Link to={`/clienti/${d.clientId}`} className="font-bold text-sky-800 hover:underline">{tr('Apri scheda')}</Link>
+                        <Link to={`/clienti/${d.clientId}`} className="font-bold text-brand hover:underline">{tr('Apri scheda')}</Link>
                         <button type="button" disabled={busy} onClick={() => attachTo(d.clientId!)} className="font-bold text-emerald-800 hover:underline cursor-pointer">
                           {tr('Allega il documento a questa scheda')}
                         </button>
@@ -270,14 +266,14 @@ export function NewClientFromDocPage() {
               </div>
             )}
 
-            <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+            <div className="bg-white rounded-xl border border-line p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-extrabold text-slate-900 text-sm">{tr('Anagrafica')}</h2>
-                <select value={client.clientType} onChange={(e) => setC('clientType', e.target.value)} className="border border-slate-300 rounded-lg px-2 py-1.5">
+                <Select value={client.clientType} onChange={(e) => setC('clientType', e.target.value)} className="w-auto">
                   <option value="PRIVATE">{tr('Privato')}</option>
                   <option value="BUSINESS">{tr('Azienda / P.IVA')}</option>
                   <option value="CONDOMINIUM">{tr('Condominio')}</option>
-                </select>
+                </Select>
               </div>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 {isPriv ? (
@@ -309,24 +305,24 @@ export function NewClientFromDocPage() {
                 {inp('residenzaProv', tr('Prov.'))}
               </div>
               {conf.residenzaVia !== undefined && (
-                <p className="text-xs text-slate-500">{tr('L\'indirizzo di residenza è proposto dall\'indirizzo di recapito della bolletta: verificarlo con il cliente.')}</p>
+                <p className="text-xs text-muted">{tr('L\'indirizzo di residenza è proposto dall\'indirizzo di recapito della bolletta: verificarlo con il cliente.')}</p>
               )}
             </div>
 
-            <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+            <div className="bg-white rounded-xl border border-line p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="font-extrabold text-slate-900 text-sm">{tr('Utenze')}</h2>
-                <button type="button" onClick={() => setSps((p) => [...p, emptySp()])} className="inline-flex items-center gap-1 font-bold text-sky-800 hover:underline cursor-pointer"><Plus className="w-3.5 h-3.5" /> {tr('Aggiungi utenza')}</button>
+                <button type="button" onClick={() => setSps((p) => [...p, emptySp()])} className="inline-flex items-center gap-1 font-bold text-brand hover:underline cursor-pointer"><Plus className="w-3.5 h-3.5" /> {tr('Aggiungi utenza')}</button>
               </div>
               {sps.map((s, i) => (
-                <div key={i} className="border border-slate-200 rounded-lg p-3 space-y-2">
+                <div key={i} className="border border-line rounded-lg p-3 space-y-2">
                   <div className="flex items-center gap-2">
-                    <select value={s.commodity} onChange={(e) => setSp(i, 'commodity', e.target.value)} className="border border-slate-300 rounded-lg px-2 py-1.5 font-bold">
+                    <Select value={s.commodity} onChange={(e) => setSp(i, 'commodity', e.target.value)} className="w-auto font-bold">
                       <option value="LUCE">{tr('Luce (POD)')}</option>
                       <option value="GAS">{tr('Gas (PDR)')}</option>
-                    </select>
-                    <input value={s.code} onChange={(e) => setSp(i, 'code', e.target.value.toUpperCase())} placeholder={s.commodity === 'LUCE' ? tr('IT001E…') : tr('PDR 14 cifre')} className="flex-1 border border-slate-300 rounded-lg px-2.5 py-1.5 font-mono" />
-                    <button type="button" onClick={() => setSps((p) => p.filter((_, j) => j !== i))} className="p-1.5 text-rose-700 cursor-pointer" title={tr('Rimuovi')}><Trash2 className="w-4 h-4" /></button>
+                    </Select>
+                    <Input value={s.code} onChange={(e) => setSp(i, 'code', e.target.value.toUpperCase())} placeholder={s.commodity === 'LUCE' ? tr('IT001E…') : tr('PDR 14 cifre')} className="flex-1 font-mono" />
+                    <IconButton onClick={() => setSps((p) => p.filter((_, j) => j !== i))} danger label={tr('Rimuovi')}><Trash2 className="w-4 h-4" /></IconButton>
                   </div>
                   <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
                     {spInp(i, 'via', tr('Via'), 'col-span-2 md:col-span-3')}
@@ -346,18 +342,18 @@ export function NewClientFromDocPage() {
 
             <div className="flex flex-wrap items-center justify-end gap-3">
               {canAll && agents.length > 0 && (
-                <select value={agentId} onChange={(e) => setAgentId(e.target.value)} className="border border-slate-300 rounded-lg px-2 py-2">
+                <Select value={agentId} onChange={(e) => setAgentId(e.target.value)} className="w-auto">
                   <option value="">{tr('Assegna a me')}</option>
                   {agents.map((a) => <option key={a.id} value={a.id}>{a.fullName} ({a.role})</option>)}
-                </select>
+                </Select>
               )}
-              <button type="button" disabled={busy} onClick={save} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold cursor-pointer disabled:opacity-50">
+              <Button disabled={busy} onClick={save} variant="success">
                 {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} {tr('Crea cliente e archivia il documento')}
-              </button>
+              </Button>
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden min-h-[480px] xl:sticky xl:top-4 self-start">
+          <div className="bg-white rounded-xl border border-line overflow-hidden min-h-[480px] xl:sticky xl:top-4 self-start">
             {preview && file?.type === 'application/pdf' ? (
               <iframe title={tr('Anteprima documento')} src={preview} className="w-full h-[80vh]" />
             ) : preview ? (

@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { fmtDate, fmtDateTime, usePortal } from '../context/PortalContext';
 import { isPhone, phoneNumbers, telHref } from '../components/ContactLinks';
 import { operationLabel } from '../components/StatusBadge';
-import { LoadError, PageSkeleton } from '../components/ui';
+import { buttonClass, LoadError, PageSkeleton, StatCard } from '../components/ui';
 import { locale, tr } from '../i18n';
 
 interface SetupInfo {
@@ -34,16 +34,16 @@ interface TodayData {
 
 function Section({ icon, title, count, tone, children, link }: { icon: React.ReactNode; title: string; count: number; tone: string; children: React.ReactNode; link?: { to: string; label: string } }) {
   return (
-    <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+    <section className="bg-white border border-line rounded-xl overflow-hidden">
       <header className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
           <span className={`p-1.5 rounded-lg ${tone}`}>{icon}</span>
           <h2 className="text-sm font-extrabold text-slate-900">{title}</h2>
-          <span className="text-xs font-bold text-slate-500" aria-label={tr('{{n}} elementi', { n: count })}>{count}</span>
+          <span className="text-xs font-bold text-muted" aria-label={tr('{{n}} elementi', { n: count })}>{count}</span>
         </div>
         {link && <Link to={link.to} className="shrink-0 text-xs font-bold text-sky-700 hover:underline inline-flex items-center gap-1"> {link.label} <ArrowRight className="w-3 h-3" /></Link>}
       </header>
-      {count === 0 ? <p className="px-4 py-5 text-xs text-slate-500">{tr('Niente da fare qui.')}</p> : <div className="divide-y divide-slate-100 max-h-[360px] overflow-y-auto">{children}</div>}
+      {count === 0 ? <p className="px-4 py-5 text-xs text-muted">{tr('Niente da fare qui.')}</p> : <div className="divide-y divide-slate-100 max-h-[360px] overflow-y-auto">{children}</div>}
     </section>
   );
 }
@@ -53,7 +53,7 @@ function Row({ to, title, meta, badge, badgeTone, phone }: { phone?: string | nu
     <div className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50">
       <div className="min-w-0">
         <div className="text-xs font-bold text-slate-900 truncate">{title}</div>
-        <div className="text-xs text-slate-500 truncate">{meta}</div>
+        <div className="text-xs text-muted truncate">{meta}</div>
       </div>
       {badge && <span className={`shrink-0 text-xs font-bold px-2 py-0.5 rounded-full ${badgeTone || 'bg-slate-100 text-slate-700'}`}>{badge}</span>}
     </div>
@@ -64,7 +64,7 @@ function Row({ to, title, meta, badge, badgeTone, phone }: { phone?: string | nu
   return (
     <div className="flex items-center hover:bg-slate-50">
       <div className="flex-1 min-w-0">{main}</div>
-      <a href={telHref(number)} title={tr('Chiama {{phone}}', { phone: number })} aria-label={tr('Chiama {{title}}: {{phone}}', { title, phone: number })} className="shrink-0 mr-3 p-2 rounded-lg border border-slate-300 bg-white text-sky-800 hover:bg-sky-50">
+      <a href={telHref(number)} title={tr('Chiama {{phone}}', { phone: number })} aria-label={tr('Chiama {{title}}: {{phone}}', { title, phone: number })} className="shrink-0 mr-3 p-2 rounded-lg border border-field bg-white text-brand hover:bg-sky-50">
         <Phone className="w-4 h-4" aria-hidden="true" />
       </a>
     </div>
@@ -96,9 +96,9 @@ function GettingStarted({ setup, user }: { setup: SetupInfo; user: UserInfo }) {
       <header className="px-4 py-3 border-b border-sky-100 bg-sky-50/60 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 id="primi-passi" className="text-sm font-extrabold text-sky-950">{tr('Primi passi')}</h2>
-          <p className="text-xs text-sky-900/80">{tr('{{doneCount}} di {{n}} fatti · puoi riprendere in qualsiasi momento da qui.', { doneCount, n: steps.length })}</p>
+          <p className="text-xs text-brand-strong/80">{tr('{{doneCount}} di {{n}} fatti · puoi riprendere in qualsiasi momento da qui.', { doneCount, n: steps.length })}</p>
         </div>
-        <button type="button" onClick={() => { localStorage.setItem(SETUP_HIDDEN_KEY, '1'); setHidden(true); }} className="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer">
+        <button type="button" onClick={() => { localStorage.setItem(SETUP_HIDDEN_KEY, '1'); setHidden(true); }} className="text-xs font-bold text-muted hover:text-slate-800 cursor-pointer">
           {tr('Nascondi')}
         </button>
       </header>
@@ -109,15 +109,15 @@ function GettingStarted({ setup, user }: { setup: SetupInfo; user: UserInfo }) {
               {s.done ? <CheckCircle2 className="w-4 h-4" /> : i + 1}
             </span>
             <div className="min-w-0 flex-1">
-              <div className={`text-xs font-bold ${s.done ? 'text-slate-500 line-through' : 'text-slate-900'}`}>{s.title}{s.done && <span className="sr-only"> {tr('(fatto)')}</span>}</div>
-              <div className="text-xs text-slate-500">{s.text}</div>
+              <div className={`text-xs font-bold ${s.done ? 'text-muted line-through' : 'text-slate-900'}`}>{s.title}{s.done && <span className="sr-only"> {tr('(fatto)')}</span>}</div>
+              <div className="text-xs text-muted">{s.text}</div>
             </div>
             {!s.done && (
               <div className="flex flex-wrap gap-2">
                 {'extra' in s && s.extra && (
-                  <Link to={s.extra.to} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700">{s.extra.label}</Link>
+                  <Link to={s.extra.to} className={buttonClass('secondary', 'sm')}>{s.extra.label}</Link>
                 )}
-                <Link to={s.to} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-800 hover:bg-sky-900 text-white text-xs font-bold">{s.cta} <ArrowRight className="w-3 h-3" /></Link>
+                <Link to={s.to} className={buttonClass('primary', 'sm')}>{s.cta} <ArrowRight className="w-3 h-3" /></Link>
               </div>
             )}
           </li>
@@ -151,13 +151,13 @@ export function TodayPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-extrabold text-slate-900">{greeting}{firstName ? `, ${firstName}` : ''}</h1>
-          <p className="text-xs text-slate-500">{tr('Ecco cosa richiede attenzione oggi, {{v}}.', { v: new Date().toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' }) })}</p>
+          <p className="text-xs text-muted">{tr('Ecco cosa richiede attenzione oggi, {{v}}.', { v: new Date().toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' }) })}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Link to="/clienti/nuovo-da-documento" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700">
+          <Link to="/clienti/nuovo-da-documento" className={buttonClass('secondary')}>
             <FileUp className="w-3.5 h-3.5" /> {tr('Da bolletta')}
           </Link>
-          <Link to="/clienti?nuovo=1" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-sky-800 hover:bg-sky-900 text-xs font-bold text-white">
+          <Link to="/clienti?nuovo=1" className={buttonClass('primary')}>
             <UserPlus className="w-3.5 h-3.5" /> {tr('Nuovo cliente')}
           </Link>
         </div>
@@ -173,7 +173,7 @@ export function TodayPage() {
       )}
 
       {lastJob?.result.pratiche && (lastJob.result.pratiche.statusChanges > 0 || lastJob.result.pratiche.createdContracts > 0) && (
-        <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-xs flex items-center gap-2">
+        <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 text-brand-strong text-xs flex items-center gap-2">
           <Sparkles className="w-4 h-4" />
           {tr('Ultimo aggiornamento ({{finishedAt}}):', { finishedAt: fmtDateTime(lastJob.finishedAt) })} <strong>{lastJob.result.pratiche.statusChanges}</strong> {tr('cambi di stato,')}{' '}
           <strong>{lastJob.result.pratiche.createdContracts}</strong> {tr('nuove pratiche dal portale.')}
@@ -184,23 +184,20 @@ export function TodayPage() {
         <>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {[
-              { label: tr('Pratiche KO da gestire'), value: data.koCount, tone: 'text-red-700', to: koLink },
-              { label: tr('Aperte sul portale'), value: data.openOnPortal, tone: 'text-sky-800', to: '/pratiche/portale?gruppo=lavorazione' },
+              { label: tr('Pratiche KO da gestire'), value: data.koCount, tone: 'text-rose-700', to: koLink },
+              { label: tr('Aperte sul portale'), value: data.openOnPortal, tone: 'text-brand', to: '/pratiche/portale?gruppo=lavorazione' },
               { label: tr('Scadenze entro {{horizonDays}} gg', { horizonDays: data.horizonDays }), value: data.expiringCount, tone: 'text-amber-700', to: '/pratiche/scadenze?filter=due' },
               { label: tr('CTE in scadenza (30 gg)'), value: data.cteExpiring, tone: 'text-slate-800', to: '/offerte/modulistica' }
             ].map((k) => (
-              <Link key={k.label} to={k.to} className="bg-white border border-slate-200 rounded-xl p-3 hover:border-sky-300">
-                <div className={`text-2xl font-extrabold ${k.tone}`}>{k.value}</div>
-                <div className="text-xs font-semibold text-slate-500">{k.label}</div>
-              </Link>
+              <StatCard key={k.label} to={k.to} label={k.label} value={k.value} tone={k.tone} />
             ))}
           </div>
 
           <div className="grid lg:grid-cols-2 items-start gap-4">
-            <Section icon={<AlertOctagon className="w-4 h-4 text-red-700" />} tone="bg-red-50" title={tr('Pratiche KO')} count={data.koCount} link={{ to: koLink, label: tr('Tutte') }}>
+            <Section icon={<AlertOctagon className="w-4 h-4 text-rose-700" />} tone="bg-rose-50" title={tr('Pratiche KO')} count={data.koCount} link={{ to: koLink, label: tr('Tutte') }}>
               {data.ko.map((k) => (
                 <Row key={`${k.source}-${k.id}`} to={k.clientId ? `/clienti/${k.clientId}/pratiche` : null} title={k.cliente}
-                  meta={`${k.gestore} · ${k.source === 'gestionale' ? operationLabel(k.tipologia) : k.tipologia} · ${fmtDate(k.dataContratto)}${k.esito ? ` · ${k.esito}` : ''}`} badge={k.stato} badgeTone="bg-red-100 text-red-800" />
+                  meta={`${k.gestore} · ${k.source === 'gestionale' ? operationLabel(k.tipologia) : k.tipologia} · ${fmtDate(k.dataContratto)}${k.esito ? ` · ${k.esito}` : ''}`} badge={k.stato} badgeTone="bg-rose-100 text-rose-800" />
               ))}
             </Section>
 
@@ -209,7 +206,7 @@ export function TodayPage() {
                 <Row key={e.id} to={`/clienti/${e.clientId}`} title={e.cliente} phone={e.cellulare}
                   meta={`${tr(e.commodity)} ${e.fornitore}${e.offerta ? ` · ${e.offerta}` : ''}`}
                   badge={e.scadenza < data.today ? tr('scaduta {{scadenza}}', { scadenza: fmtDate(e.scadenza) }) : fmtDate(e.scadenza)}
-                  badgeTone={e.scadenza < data.today ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'} />
+                  badgeTone={e.scadenza < data.today ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'} />
               ))}
             </Section>
 
@@ -223,7 +220,7 @@ export function TodayPage() {
             <Section icon={<IdCard className="w-4 h-4 text-violet-700" />} tone="bg-violet-50" title={tr('Documenti d\'identità in scadenza')} count={data.docs.length}>
               {data.docs.map((d) => (
                 <Row key={d.clientId} to={`/clienti/${d.clientId}`} title={d.cliente} meta={tr('Aggiorna il documento nella scheda cliente')}
-                  badge={fmtDate(d.scadenza)} badgeTone={d.scadenza < data.today ? 'bg-red-100 text-red-800' : 'bg-violet-100 text-violet-800'} />
+                  badge={fmtDate(d.scadenza)} badgeTone={d.scadenza < data.today ? 'bg-rose-100 text-rose-800' : 'bg-violet-100 text-violet-800'} />
               ))}
             </Section>
           </div>

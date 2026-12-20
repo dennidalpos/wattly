@@ -4,14 +4,14 @@ import { tr } from '../i18n';
 const STATUS_MAP: Record<string, { label: string; cls: string }> = {
   ATTIVO: { label: tr('Attivo'), cls: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
   PAGATO: { label: tr('Pagato'), cls: 'bg-teal-100 text-teal-800 border-teal-200' },
-  DA_FATTURARE: { label: tr('Da Fatturare'), cls: 'bg-sky-100 text-sky-800 border-sky-200' },
-  IN_LAVORAZIONE: { label: tr('In Lavorazione'), cls: 'bg-indigo-100 text-indigo-800 border-indigo-200' },
+  DA_FATTURARE: { label: tr('Da Fatturare'), cls: 'bg-sky-100 text-brand border-sky-200' },
+  IN_LAVORAZIONE: { label: tr('In Lavorazione'), cls: 'bg-sky-100 text-brand border-sky-200' },
   QUALITY_CALL_OTP: { label: tr('Quality Call / OTP'), cls: 'bg-amber-100 text-amber-800 border-amber-200' },
-  FIRMATO: { label: tr('Firmato'), cls: 'bg-blue-100 text-blue-800 border-blue-200' },
-  BOZZA: { label: tr('Bozza'), cls: 'bg-slate-100 text-slate-700 border-slate-200' },
+  FIRMATO: { label: tr('Firmato'), cls: 'bg-sky-100 text-brand border-sky-200' },
+  BOZZA: { label: tr('Bozza'), cls: 'bg-slate-100 text-slate-700 border-line' },
   KO: { label: tr('KO / Annullato'), cls: 'bg-rose-100 text-rose-800 border-rose-200' },
-  SCADUTO: { label: tr('Scaduto'), cls: 'bg-red-100 text-red-800 border-red-200' },
-  SUPERATO: { label: tr('Superato'), cls: 'bg-slate-100 text-slate-600 border-slate-200' },
+  SCADUTO: { label: tr('Scaduto'), cls: 'bg-rose-100 text-rose-800 border-rose-200' },
+  SUPERATO: { label: tr('Superato'), cls: 'bg-slate-100 text-slate-600 border-line' },
   CHIUSO: { label: tr('Chiuso'), cls: 'bg-zinc-100 text-zinc-600 border-zinc-200' }
 };
 
@@ -35,7 +35,7 @@ export const channelLabel = (channel?: string | null): string => {
 
 export function StatusBadge({ status }: { status?: string | null }) {
   const s = (status || '').toUpperCase();
-  const info = STATUS_MAP[s] || { label: status || 'N/D', cls: 'bg-slate-100 text-slate-700 border-slate-200' };
+  const info = STATUS_MAP[s] || { label: status || 'N/D', cls: 'bg-slate-100 text-slate-700 border-line' };
   return (
     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border ${info.cls}`}>
       {info.label}
@@ -50,5 +50,5 @@ export function ClientTypeBadge({ type }: { type?: string | null }) {
   if (type === 'CONDOMINIUM') {
     return <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-purple-100 text-purple-800">{tr('Condominio')}</span>;
   }
-  return <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-sky-100 text-sky-800">{tr('Privato')}</span>;
+  return <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-sky-100 text-brand">{tr('Privato')}</span>;
 }

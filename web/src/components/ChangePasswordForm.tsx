@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { KeyRound } from 'lucide-react';
 import { api } from '../api/client';
 import { tr } from '../i18n';
+import { Button, Field, Input } from './ui';
 
 export function ChangePasswordForm({ onDone, compact = false }: { onDone?: () => void; compact?: boolean }) {
   const [current, setCurrent] = useState('');
@@ -30,23 +31,19 @@ export function ChangePasswordForm({ onDone, compact = false }: { onDone?: () =>
     }
   };
 
-  const input = 'w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-sky-500 outline-none';
   return (
     <form onSubmit={submit} className={`space-y-3 ${compact ? 'max-w-sm' : ''}`}>
-      <label className="block text-xs font-bold text-slate-700">{tr('Password attuale')}
-        <input type="password" required autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} className={`${input} mt-1`} />
-      </label>
-      <label className="block text-xs font-bold text-slate-700">{tr('Nuova password (min. 8 caratteri)')}
-        <input type="password" required autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} className={`${input} mt-1`} />
-      </label>
-      <label className="block text-xs font-bold text-slate-700">{tr('Ripeti nuova password')}
-        <input type="password" required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={`${input} mt-1`} />
-      </label>
-      {err && <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">{err}</div>}
+      <Field label={tr('Password attuale')}><Input type="password" required autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)}  />
+      </Field>
+      <Field label={tr('Nuova password (min. 8 caratteri)')}><Input type="password" required autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)}  />
+      </Field>
+      <Field label={tr('Ripeti nuova password')}><Input type="password" required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)}  />
+      </Field>
+      {err && <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">{err}</div>}
       {msg && <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">{msg}</div>}
-      <button disabled={busy} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-sky-800 hover:bg-sky-900 disabled:opacity-60 text-white text-xs font-bold cursor-pointer">
+      <Button type="submit" disabled={busy} variant="primary">
         <KeyRound className="w-3.5 h-3.5" /> {busy ? tr('Salvataggio…') : tr('Cambia password')}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -54,13 +51,13 @@ export function ChangePasswordForm({ onDone, compact = false }: { onDone?: () =>
 export function ForcedPasswordChange({ onDone, onLogout, name }: { onDone: () => void; onLogout: () => void; name: string }) {
   return (
     <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200 p-6 space-y-4">
+      <div className="w-full max-w-sm bg-white rounded-2xl shadow-xl border border-line p-6 space-y-4">
         <div>
           <h1 className="text-lg font-extrabold text-slate-900">{tr('Benvenuto, {{name}}', { name })}</h1>
-          <p className="text-xs text-slate-500 mt-1">{tr('Al primo accesso (o dopo un reset) scegli una password personale.')}</p>
+          <p className="text-xs text-muted mt-1">{tr('Al primo accesso (o dopo un reset) scegli una password personale.')}</p>
         </div>
         <ChangePasswordForm onDone={onDone} />
-        <button onClick={onLogout} className="text-xs text-slate-500 underline cursor-pointer">{tr('Esci')}</button>
+        <button onClick={onLogout} className="text-xs text-muted underline cursor-pointer">{tr('Esci')}</button>
       </div>
     </div>
   );

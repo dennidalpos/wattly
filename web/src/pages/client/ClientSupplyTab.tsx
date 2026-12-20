@@ -7,7 +7,7 @@ import { CommodityBadge } from '../../components/CommodityBadge';
 import { ComuneAutocomplete } from '../../components/ComuneAutocomplete';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { fieldToneClass, ValidationBadge } from '../../components/ValidationBadge';
-import { useFormSnapshot, useToast } from '../../components/ui';
+import { Button, Field, fieldErrorClass, IconButton, Input, Select, useFormSnapshot, useToast } from '../../components/ui';
 import { tr } from '../../i18n';
 
 type Row = Record<string, any>;
@@ -46,7 +46,7 @@ function SupplyPdaFields({ sp, onSaved }: { sp: Record<string, any>; onSaved: ()
   if (!open) {
     return (
       <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
-        <span className="text-slate-500">{summary || tr('Dati per le PDA non indicati')}</span>
+        <span className="text-muted">{summary || tr('Dati per le PDA non indicati')}</span>
         <button type="button" onClick={() => { setV(saved()); setOpen(true); }} className="text-sky-700 font-bold hover:underline cursor-pointer">{tr('Dati per le PDA')}</button>
       </div>
     );
@@ -54,23 +54,20 @@ function SupplyPdaFields({ sp, onSaved }: { sp: Record<string, any>; onSaved: ()
   return (
     <form onSubmit={save} className="pt-2 border-t border-slate-100 grid grid-cols-2 gap-2">
       {isLuce ? (
-        <label className="font-bold text-slate-600">{tr('Opzione tariffaria')}
-          <select value={v.opzioneTariffaria} onChange={(e) => setV({ ...v, opzioneTariffaria: e.target.value })} className="mt-1 w-full border border-slate-300 rounded-lg px-2 py-1.5 font-normal">
+        <Field label={tr('Opzione tariffaria')}><Select value={v.opzioneTariffaria} onChange={(e) => setV({ ...v, opzioneTariffaria: e.target.value })} >
             <option value="">—</option><option value="MONORARIA">{tr('Monoraria')}</option><option value="BIORARIA">{tr('Bioraria')}</option><option value="MULTIORARIA">{tr('Multioraria (fasce)')}</option>
-          </select>
-        </label>
+          </Select>
+        </Field>
       ) : (
-        <label className="font-bold text-slate-600">{tr('Classe contatore')}
-          <input value={v.gasClasseCalibro} onChange={(e) => setV({ ...v, gasClasseCalibro: e.target.value })} placeholder={tr('Es. G4')} className="mt-1 w-full border border-slate-300 rounded-lg px-2 py-1.5 font-normal" />
-        </label>
+        <Field label={tr('Classe contatore')}><Input value={v.gasClasseCalibro} onChange={(e) => setV({ ...v, gasClasseCalibro: e.target.value })} placeholder={tr('Es. G4')}  />
+        </Field>
       )}
-      <label className="font-bold text-slate-600">{tr('Codice / categoria d\'uso')}
-        <input value={v.codiceUso} onChange={(e) => setV({ ...v, codiceUso: e.target.value })} placeholder={isLuce ? tr('Dalla bolletta') : tr('Es. C1')} className="mt-1 w-full border border-slate-300 rounded-lg px-2 py-1.5 font-normal" />
-      </label>
+      <Field label={tr('Codice / categoria d\'uso')}><Input value={v.codiceUso} onChange={(e) => setV({ ...v, codiceUso: e.target.value })} placeholder={isLuce ? tr('Dalla bolletta') : tr('Es. C1')}  />
+      </Field>
       {err && <div className="col-span-2 text-rose-700">{err}</div>}
       <div className="col-span-2 flex justify-end gap-2">
-        <button type="button" onClick={() => setOpen(false)} className="px-2.5 py-1 rounded border border-slate-300">{tr('Annulla')}</button>
-        <button disabled={busy} className="px-3 py-1 rounded bg-sky-800 text-white font-bold cursor-pointer">{busy ? tr('Salvataggio…') : tr('Salva')}</button>
+        <Button onClick={() => setOpen(false)} size="xs">{tr('Annulla')}</Button>
+        <Button type="submit" disabled={busy} variant="primary" size="xs">{busy ? tr('Salvataggio…') : tr('Salva')}</Button>
       </div>
     </form>
   );
@@ -123,70 +120,61 @@ export function ClientSupplyTab({ clientId, supplyPoints, media, onChanged }: { 
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <button onClick={() => setShowSpForm(!showSpForm)} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-sky-800 text-white text-xs font-bold cursor-pointer">
+        <Button onClick={() => setShowSpForm(!showSpForm)} variant="primary">
           <Plus className="w-4 h-4" /> {tr('Aggiungi utenza')}
-        </button>
+        </Button>
       </div>
 
       {showSpForm && (
         <form onSubmit={handleAddSp} className="bg-white rounded-xl border border-sky-200 p-4 grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-          <div>
-            <label className="block font-bold text-slate-600 mb-1">{tr('Utenza')}</label>
-            <select value={spForm.commodity} onChange={(e) => setSpForm({ ...spForm, commodity: e.target.value })} className="w-full border border-slate-300 rounded-lg px-2.5 py-2">
+          <Field label={tr('Utenza')}>
+            <Select value={spForm.commodity} onChange={(e) => setSpForm({ ...spForm, commodity: e.target.value })}>
               <option value="LUCE">{tr('LUCE (POD)')}</option><option value="GAS">{tr('GAS (PDR)')}</option>
-            </select>
-          </div>
-          <div>
-            <label className="block font-bold text-slate-600 mb-1">
-              {tr('Codice POD / PDR')}
+            </Select>
+          </Field>
+          <Field label={<>{tr('Codice POD / PDR')}
               <ValidationBadge
                 value={spForm.code}
                 isValid={spForm.commodity === 'LUCE' ? validatePOD(spForm.code) : validatePDR(spForm.code)}
-              />
-            </label>
-            <input
+              /></>} error={spCodeErr}>
+            <Input
               value={spForm.code}
               onChange={(e) => { setSpForm({ ...spForm, code: e.target.value.toUpperCase() }); setSpCodeErr(''); }}
-              aria-invalid={spCodeErr ? true : undefined}
-              aria-describedby={spCodeErr ? 'sp-code-err' : undefined}
-              className={`w-full border rounded-lg px-2.5 py-2 font-mono ${spCodeErr ? 'border-rose-400 bg-rose-50' : fieldToneClass(spForm.code, spForm.commodity === 'LUCE' ? validatePOD(spForm.code) : validatePDR(spForm.code))}`}
+
+              className={`font-mono ${spCodeErr ? fieldErrorClass : fieldToneClass(spForm.code, spForm.commodity === 'LUCE' ? validatePOD(spForm.code) : validatePDR(spForm.code))}`}
             />
-            {spCodeErr && <p id="sp-code-err" role="alert" className="mt-1 text-xs font-semibold text-rose-700">{spCodeErr}</p>}
-          </div>
-          <div><label className="block font-bold text-slate-600 mb-1">{tr('Fornitore attuale')}</label><input value={spForm.fornitoreAttuale} onChange={(e) => setSpForm({ ...spForm, fornitoreAttuale: e.target.value })} className="w-full border border-slate-300 rounded-lg px-2.5 py-2" /></div>
-          <div><label className="block font-bold text-slate-600 mb-1">{tr('Consumo annuo (kWh/Smc)')}</label><input type="number" value={spForm.consumoAnnuo || ''} onChange={(e) => setSpForm({ ...spForm, consumoAnnuo: e.target.value })} className="w-full border border-slate-300 rounded-lg px-2.5 py-2" /></div>
-          <div>
-            <label className="block font-bold text-slate-600 mb-1">{tr('Comune fornitura')}</label>
+          </Field>
+          <Field label={tr('Fornitore attuale')}><Input value={spForm.fornitoreAttuale} onChange={(e) => setSpForm({ ...spForm, fornitoreAttuale: e.target.value })} /></Field>
+          <Field label={tr('Consumo annuo (kWh/Smc)')}><Input type="number" value={spForm.consumoAnnuo || ''} onChange={(e) => setSpForm({ ...spForm, consumoAnnuo: e.target.value })} /></Field>
+          <Field label={tr('Comune fornitura')}>
             <ComuneAutocomplete
               value={spForm.comune || ''}
               onChange={(v) => setSpForm({ ...spForm, comune: v })}
               onSelect={(c) => setSpForm({ ...spForm, comune: c.nome, provincia: c.prov })}
-              className="py-2"
             />
-          </div>
-          <div><label className="block font-bold text-slate-600 mb-1">{tr('CAP / Prov')}<ValidationBadge value={spForm.cap} isValid={validateCAP(spForm.cap)} /></label><div className="flex gap-1"><input maxLength={5} value={spForm.cap || ''} onChange={(e) => setSpForm({ ...spForm, cap: e.target.value })} placeholder="CAP" className={`w-full border rounded-lg px-2 py-2 ${fieldToneClass(spForm.cap, validateCAP(spForm.cap))}`} /><input maxLength={2} value={spForm.provincia || ''} onChange={(e) => setSpForm({ ...spForm, provincia: e.target.value.toUpperCase() })} placeholder="PR" className={`w-14 border rounded-lg px-2 py-2 text-center ${fieldToneClass(spForm.provincia, validateProv(spForm.provincia))}`} /></div></div>
-          <div>
-            <label className="block font-bold text-slate-600 mb-1">{tr('Tipologia / Uso')}</label>
-            <select value={spForm.tipologiaCliente} onChange={(e) => setSpForm({ ...spForm, tipologiaCliente: e.target.value })} className="w-full border border-slate-300 rounded-lg px-2.5 py-2">
+          </Field>
+          <Field label={<>{tr('CAP / Prov')}<ValidationBadge value={spForm.cap} isValid={validateCAP(spForm.cap)} /></>}><div className="flex gap-1"><Input aria-label="CAP" maxLength={5} value={spForm.cap || ''} onChange={(e) => setSpForm({ ...spForm, cap: e.target.value })} placeholder="CAP" className={fieldToneClass(spForm.cap, validateCAP(spForm.cap))} /><Input aria-label={tr('Provincia')} maxLength={2} value={spForm.provincia || ''} onChange={(e) => setSpForm({ ...spForm, provincia: e.target.value.toUpperCase() })} placeholder="PR" className={`w-14 text-center ${fieldToneClass(spForm.provincia, validateProv(spForm.provincia))}`} /></div></Field>
+          <Field label={tr('Tipologia / Uso')}>
+            <Select value={spForm.tipologiaCliente} onChange={(e) => setSpForm({ ...spForm, tipologiaCliente: e.target.value })}>
               <option value="dom_res">{tr('Domestico Residente')}</option><option value="non_res">{tr('Domestico Non Residente')}</option><option value="pertinenza">{tr('Pertinenza / Altri Usi CF')}</option><option value="bta">{tr('Business BTA / Altri Usi')}</option><option value="condominio">{tr('Condominio')}</option><option value="comm">{tr('Gas Commerciale')}</option><option value="ind">{tr('Gas Industriale')}</option>
-            </select>
-          </div>
+            </Select>
+          </Field>
           <div className="flex items-end justify-end gap-2">
-            <button type="button" onClick={closeSpForm} className="px-3 py-2 rounded-lg border border-slate-300">{tr('Annulla')}</button>
-            <button type="submit" className="px-4 py-2 rounded-lg bg-sky-800 text-white font-bold cursor-pointer">{tr('Salva utenza')}</button>
+            <Button onClick={closeSpForm}>{tr('Annulla')}</Button>
+            <Button type="submit" variant="primary">{tr('Salva utenza')}</Button>
           </div>
         </form>
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {supplyPoints.map((sp) => (
-          <div key={sp.id} className="bg-white rounded-xl border border-slate-200 p-4 space-y-2 text-xs">
+          <div key={sp.id} className="bg-white rounded-xl border border-line p-4 space-y-2 text-xs">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <CommodityBadge commodity={sp.commodity} />
                 <span className="font-mono font-bold text-sm text-slate-900">{sp.code || tr('Codice da inserire')}</span>
               </div>
-              <button type="button" onClick={() => handleDeleteSp(sp.id)} title={tr('Elimina')} aria-label={tr('Elimina l\'utenza {{code}}', { code: sp.code || tr(sp.commodity) })} className="p-1 text-slate-500 hover:text-rose-600 cursor-pointer"><Trash2 className="w-4 h-4" /></button>
+              <IconButton onClick={() => handleDeleteSp(sp.id)} title={tr('Elimina')} label={tr('Elimina l\'utenza {{code}}', { code: sp.code || tr(sp.commodity) })} danger><Trash2 className="w-4 h-4" /></IconButton>
             </div>
             <div className="text-slate-600 grid grid-cols-2 gap-1">
               <div>{tr('Fornitore attuale:')} <span className="font-semibold text-slate-800">{sp.fornitoreAttuale || '—'}</span></div>
@@ -194,7 +182,7 @@ export function ClientSupplyTab({ clientId, supplyPoints, media, onChanged }: { 
               <div>{tr('Consumo:')} <span className="font-semibold">{sp.consumoAnnuo || '—'}</span></div>
               <div>{tr('Località:')} <span className="font-semibold">{sp.comune ? `${sp.comune} (${sp.provincia || ''})` : '—'}</span></div>
             </div>
-            {sp.notes && <div className="text-slate-500 italic">{sp.notes}</div>}
+            {sp.notes && <div className="text-muted italic">{sp.notes}</div>}
             <SupplyPdaFields sp={sp} onSaved={onChanged} />
             <AttachmentBox clientId={clientId} title={tr('Bollette')} items={media.filter((m) => m.supplyPointId === sp.id)} uploadCategory={sp.commodity === 'GAS' ? 'BOLLETTA_GAS' : 'BOLLETTA_LUCE'} supplyPointId={sp.id} onChanged={onChanged} />
           </div>

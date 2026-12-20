@@ -9,7 +9,7 @@ import { CommodityBadge } from '../components/CommodityBadge';
 import { EmailLink, PhoneLinks } from '../components/ContactLinks';
 import { ColumnPicker } from '../components/ColumnPicker';
 import { useAuth } from '../context/AuthContext';
-import { DataTable, DateText, EmptyState, FilterBar, LoadError, useAllowLeave, useDataTable, useFormSnapshot, useToast, type DataColumn, type FilterDef } from '../components/ui';
+import { Button, buttonClass, DataTable, DateText, EmptyState, Field, fieldErrorClass, FilterBar, Input, LoadError, Select, useAllowLeave, useDataTable, useFormSnapshot, useToast, type DataColumn, type FilterDef } from '../components/ui';
 import { tr } from '../i18n';
 
 interface ClientListRow {
@@ -34,17 +34,17 @@ type ClientCol = 'displayName' | 'clientType' | 'cfPiva' | 'supplyAddress' | 'po
 
 /** Utenze con indirizzo di fornitura: distingue più forniture dello stesso cliente. */
 function SupplyAddressCell({ c }: { c: ClientListRow }) {
-  if (!c.supplies?.length) return <span className="text-slate-500">—</span>;
+  if (!c.supplies?.length) return <span className="text-muted">—</span>;
   const shown = c.supplies.slice(0, 3);
   return (
     <div className="space-y-0.5 max-w-[280px] md:max-w-42 2xl:max-w-72">
       {shown.map((s, i) => (
         <div key={i} className="flex items-start gap-1.5" title={s.code || ''}>
           <CommodityBadge commodity={s.commodity} />
-          <span className={`truncate ${s.address ? 'text-slate-700' : 'text-slate-500 italic'}`}>{s.address || tr('indirizzo non indicato')}</span>
+          <span className={`truncate ${s.address ? 'text-slate-700' : 'text-muted italic'}`}>{s.address || tr('indirizzo non indicato')}</span>
         </div>
       ))}
-      {c.supplies.length > shown.length && <div className="text-xs text-slate-500">{tr('+{{n}} altre utenze', { n: c.supplies.length - shown.length })}</div>}
+      {c.supplies.length > shown.length && <div className="text-xs text-muted">{tr('+{{n}} altre utenze', { n: c.supplies.length - shown.length })}</div>}
     </div>
   );
 }
@@ -129,8 +129,8 @@ export function ClientsPage() {
       key: 'displayName', label: tr('Cliente'), required: true, primary: true, className: 'md:min-w-40', sortValue: (c) => c.displayName,
       render: (c) => (
         <>
-          <Link to={`/clienti/${c.id}`} className="inline-block max-md:py-1 font-bold text-sky-900 hover:underline">{c.displayName}</Link>
-          <div className="text-xs text-slate-500">{tr('{{supplyPointsCount}} utenze · {{contractsCount}} pratiche', { supplyPointsCount: c.supplyPointsCount, contractsCount: c.contractsCount })}</div>
+          <Link to={`/clienti/${c.id}`} className="inline-block max-md:py-1 font-bold text-brand-strong hover:underline">{c.displayName}</Link>
+          <div className="text-xs text-muted">{tr('{{supplyPointsCount}} utenze · {{contractsCount}} pratiche', { supplyPointsCount: c.supplyPointsCount, contractsCount: c.contractsCount })}</div>
         </>
       )
     },
@@ -148,7 +148,7 @@ export function ClientsPage() {
     { key: 'supplyAddress', label: tr('Indirizzo fornitura'), sortValue: (c) => c.supplyAddresses?.[0] || '', render: (c) => <SupplyAddressCell c={c} /> },
     {
       key: 'podPdrList', label: tr('POD / PDR'), defaultVisible: false, className: 'font-mono max-w-[200px] truncate', sortValue: (c) => c.podPdrList || '',
-      render: (c) => <span title={c.podPdrList || ''}>{c.podPdrList || <span className="text-slate-500">—</span>}</span>
+      render: (c) => <span title={c.podPdrList || ''}>{c.podPdrList || <span className="text-muted">—</span>}</span>
     },
     {
       key: 'contacts', label: tr('Contatti'), sortValue: (c) => c.cellulare || c.email || '',
@@ -197,10 +197,8 @@ export function ClientsPage() {
     setNewForm((f) => ({ ...f, [k]: v }));
     if (fieldErr?.field === k) setFieldErr(null);
   };
-  const errorFor = (k: string) =>
-    fieldErr?.field === k ? <p role="alert" className="mt-1 text-xs font-semibold text-rose-700">{fieldErr.text}</p> : null;
   const inputCls = (k: string, extra = '') =>
-    `w-full border rounded-lg px-2.5 py-2 ${extra} ${fieldErr?.field === k ? 'border-rose-500 bg-rose-50' : 'border-slate-300'}`;
+    `${extra} ${fieldErr?.field === k ? fieldErrorClass : ''}`;
 
   const filtersActive = Boolean(q.trim() || type || agentFilter || expiryFilter);
   const filters: FilterDef[] = [
@@ -227,85 +225,73 @@ export function ClientsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-extrabold text-slate-900">{tr('Anagrafica Clienti')}</h1>
-          <p className="text-xs text-slate-500">{tr('Privati, Aziende P.IVA e Condomini ({{n}} visibili)', { n: table.rows.length })}</p>
+          <p className="text-xs text-muted">{tr('Privati, Aziende P.IVA e Condomini ({{n}} visibili)', { n: table.rows.length })}</p>
         </div>
         <div className="flex flex-wrap gap-2">
         <Link
           to="/clienti/nuovo-da-documento"
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-sky-300 hover:bg-sky-50 text-sky-900 text-xs font-bold"
+          className={buttonClass('outline')}
         >
           <FileUp className="w-4 h-4" />
           {tr('Nuovo cliente da bolletta')}
         </Link>
-        <button
+        <Button
           onClick={() => setShowNew(!showNew)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-sky-800 hover:bg-sky-900 text-white text-xs font-bold cursor-pointer"
+          variant="primary"
         >
           <UserPlus className="w-4 h-4" />
           {tr('Nuovo Cliente')}
-        </button>
+        </Button>
         </div>
       </div>
 
       {showNew && (
         <form onSubmit={handleCreate} className="bg-white rounded-xl border border-sky-200 p-4 space-y-3 shadow-sm">
-          <div className="font-bold text-sm text-sky-900">{tr('Creazione Rapida Cliente')}</div>
+          <div className="font-bold text-sm text-brand-strong">{tr('Creazione Rapida Cliente')}</div>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-            <div>
-              <label className="block font-bold text-slate-600 mb-1">{tr('Tipologia')}</label>
-              <select
+            <Field label={tr('Tipologia')}>
+              <Select
                 value={newForm.clientType}
                 onChange={(e) => setNewForm({ ...newForm, clientType: e.target.value })}
-                className="w-full border border-slate-300 rounded-lg px-2.5 py-2"
               >
                 <option value="PRIVATE">{tr('Privato (Domestico / Altri Usi)')}</option>
                 <option value="BUSINESS">{tr('Azienda / Partita IVA')}</option>
                 <option value="CONDOMINIUM">{tr('Condominio')}</option>
-              </select>
-            </div>
+              </Select>
+            </Field>
             {newForm.clientType === 'PRIVATE' ? (
               <>
-                <div>
-                  <label className="block font-bold text-slate-600 mb-1">{tr('Cognome *')}</label>
-                  <input required value={newForm.cognome} onChange={(e) => setNewForm({ ...newForm, cognome: e.target.value.toUpperCase() })} className="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-600 mb-1">{tr('Nome *')}</label>
-                  <input required value={newForm.nome} onChange={(e) => setNewForm({ ...newForm, nome: e.target.value.toUpperCase() })} className="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-600 mb-1">{tr('Codice Fiscale')}</label>
-                  <input value={newForm.codiceFiscale} onChange={(e) => setNew('codiceFiscale', e.target.value.toUpperCase())} aria-invalid={fieldErr?.field === 'codiceFiscale' || undefined} className={inputCls('codiceFiscale', 'font-mono')} />
-                  {errorFor('codiceFiscale')}
-                </div>
+                <Field label={tr('Cognome *')}>
+                  <Input required value={newForm.cognome} onChange={(e) => setNewForm({ ...newForm, cognome: e.target.value.toUpperCase() })} />
+                </Field>
+                <Field label={tr('Nome *')}>
+                  <Input required value={newForm.nome} onChange={(e) => setNewForm({ ...newForm, nome: e.target.value.toUpperCase() })} />
+                </Field>
+                <Field label={tr('Codice Fiscale')} error={fieldErr?.field === 'codiceFiscale' && fieldErr.text}>
+                  <Input value={newForm.codiceFiscale} onChange={(e) => setNew('codiceFiscale', e.target.value.toUpperCase())} className={inputCls('codiceFiscale', 'font-mono')} />
+                </Field>
               </>
             ) : (
               <>
-                <div className="md:col-span-2">
-                  <label className="block font-bold text-slate-600 mb-1">{tr('Ragione Sociale / Denominazione *')}</label>
-                  <input required value={newForm.ragioneSociale} onChange={(e) => setNewForm({ ...newForm, ragioneSociale: e.target.value.toUpperCase() })} className="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-600 mb-1">{tr('Partita IVA')}</label>
-                  <input value={newForm.partitaIva} onChange={(e) => setNew('partitaIva', e.target.value)} aria-invalid={fieldErr?.field === 'partitaIva' || undefined} className={inputCls('partitaIva', 'font-mono')} />
-                  {errorFor('partitaIva')}
-                </div>
+                <Field className="md:col-span-2" label={tr('Ragione Sociale / Denominazione *')}>
+                  <Input required value={newForm.ragioneSociale} onChange={(e) => setNewForm({ ...newForm, ragioneSociale: e.target.value.toUpperCase() })} />
+                </Field>
+                <Field label={tr('Partita IVA')} error={fieldErr?.field === 'partitaIva' && fieldErr.text}>
+                  <Input value={newForm.partitaIva} onChange={(e) => setNew('partitaIva', e.target.value)} className={inputCls('partitaIva', 'font-mono')} />
+                </Field>
               </>
             )}
-            <div>
-              <label className="block font-bold text-slate-600 mb-1">{tr('Cellulare')}</label>
-              <input value={newForm.cellulare} onChange={(e) => setNewForm({ ...newForm, cellulare: e.target.value })} className="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
-            </div>
-            <div>
-              <label className="block font-bold text-slate-600 mb-1">{tr('Email')}</label>
-              <input type="email" value={newForm.email} onChange={(e) => setNew('email', e.target.value)} className={inputCls('email')} />
-              {errorFor('email')}
-            </div>
+            <Field label={tr('Cellulare')}>
+              <Input value={newForm.cellulare} onChange={(e) => setNewForm({ ...newForm, cellulare: e.target.value })} />
+            </Field>
+            <Field label={tr('Email')} error={fieldErr?.field === 'email' && fieldErr.text}>
+                  <Input type="email" value={newForm.email} onChange={(e) => setNew('email', e.target.value)} className={inputCls('email')} />
+                </Field>
             <div className="md:col-span-2 flex items-end justify-end gap-2">
-              <button type="button" onClick={cancelNew} className="px-3 py-2 rounded-lg border border-slate-300 text-slate-600 font-semibold cursor-pointer">{tr('Annulla')}</button>
-              <button type="submit" className="px-4 py-2 rounded-lg bg-sky-800 text-white font-bold cursor-pointer inline-flex items-center gap-1">
+              <Button onClick={cancelNew}>{tr('Annulla')}</Button>
+              <Button type="submit" variant="primary">
                 <Plus className="w-4 h-4" /> {tr('Crea e Apri Scheda')}
-              </button>
+              </Button>
             </div>
           </div>
         </form>
@@ -320,7 +306,7 @@ export function ClientsPage() {
         <ColumnPicker cols={table.cols} />
       </FilterBar>
 
-      {loadError ? <LoadError message={loadError} onRetry={load} /> : <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      {loadError ? <LoadError message={loadError} onRetry={load} /> : <div className="bg-white rounded-xl border border-line overflow-hidden">
         <DataTable
           table={table}
           loading={loading}
@@ -328,7 +314,7 @@ export function ClientsPage() {
           empty={filtersActive ? (
             <EmptyState
               title={tr('Nessun cliente con questa ricerca o questi filtri')}
-              action={<button type="button" onClick={resetFilters} className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold cursor-pointer"><RotateCcw className="w-3.5 h-3.5" /> {tr('Togli i filtri')}</button>}
+              action={<Button onClick={resetFilters}><RotateCcw className="w-3.5 h-3.5" /> {tr('Togli i filtri')}</Button>}
             />
           ) : (
             <EmptyState
@@ -337,9 +323,9 @@ export function ClientsPage() {
               description={tr('Crea la prima scheda a mano, leggila da una bolletta oppure importa l\'elenco che usavi finora (Excel o CSV).')}
               action={
                 <div className="flex flex-wrap justify-center gap-2">
-                  <button type="button" onClick={() => setShowNew(true)} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-sky-800 hover:bg-sky-900 text-white font-bold cursor-pointer"><UserPlus className="w-4 h-4" /> {tr('Nuovo cliente')}</button>
-                  <Link to="/clienti/nuovo-da-documento" className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-sky-300 hover:bg-sky-50 text-sky-900 font-bold"><FileUp className="w-4 h-4" /> {tr('Da bolletta')}</Link>
-                  <Link to="/strumenti/import-export" className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold"><FileSpreadsheet className="w-4 h-4" /> {tr('Importa da Excel/CSV')}</Link>
+                  <Button onClick={() => setShowNew(true)} variant="primary"><UserPlus className="w-4 h-4" /> {tr('Nuovo cliente')}</Button>
+                  <Link to="/clienti/nuovo-da-documento" className={buttonClass('outline')}><FileUp className="w-4 h-4" /> {tr('Da bolletta')}</Link>
+                  <Link to="/strumenti/import-export" className={buttonClass('secondary')}><FileSpreadsheet className="w-4 h-4" /> {tr('Importa da Excel/CSV')}</Link>
                 </div>
               }
             />

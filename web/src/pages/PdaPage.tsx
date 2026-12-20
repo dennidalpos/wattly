@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, Download, Eye, RotateCcw, Save, Search } from 'lucide-react';
+import { AlertTriangle, Download, Eye, RotateCcw, Save } from 'lucide-react';
 import { api } from '../api/client';
-import { useToast } from '../components/ui';
+import { Button, Field, Input, SearchInput, Select, useToast } from '../components/ui';
 import { messageToEnglish } from '@shared/messages-en';
 import { lang, tr } from '../i18n';
 
@@ -214,42 +214,41 @@ export function PdaPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs text-slate-500">{tr('Compila in automatico le proposte di contratto originali dei fornitori con i dati del cliente già presenti nel gestionale.')}</p>
+          <p className="text-xs text-muted">{tr('Compila in automatico le proposte di contratto originali dei fornitori con i dati del cliente già presenti nel gestionale.')}</p>
         </div>
-        <div className="text-xs text-slate-500">{tr('{{n}} PDA disponibili · {{n2}} con campi compilabili', { n: templates.length, n2: templates.filter((t) => t.mode === 'acroform').length })}</div>
+        <div className="text-xs text-muted">{tr('{{n}} PDA disponibili · {{n2}} con campi compilabili', { n: templates.length, n2: templates.filter((t) => t.mode === 'acroform').length })}</div>
       </div>
 
       {err && <div className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">{err}</div>}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Cliente */}
-        <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 text-xs">
+        <div className="bg-white rounded-xl border border-line p-4 space-y-3 text-xs">
           <div className="font-extrabold text-slate-800 uppercase tracking-wide text-xs">{tr('1 · Cliente')}</div>
           {ctx ? (
             <div className="flex items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2">
               <div>
                 <div className="font-bold text-slate-900">{ctx.client.displayName}</div>
-                <div className="text-xs text-slate-500">{tr('{{v}} · {{n}} utenze', { v: ctx.client.clientType === 'PRIVATE' ? tr('Privato') : ctx.client.clientType === 'CONDOMINIUM' ? tr('Condominio') : tr('Azienda'), n: ctx.supplyPoints.length })}</div>
+                <div className="text-xs text-muted">{tr('{{v}} · {{n}} utenze', { v: ctx.client.clientType === 'PRIVATE' ? tr('Privato') : ctx.client.clientType === 'CONDOMINIUM' ? tr('Condominio') : tr('Azienda'), n: ctx.supplyPoints.length })}</div>
               </div>
               <Link to={`/clienti/${ctx.client.id}`} className="text-sky-700 font-bold hover:underline">{tr('Scheda')}</Link>
             </div>
           ) : (
-            <div className="text-slate-500">{tr('Nessun cliente selezionato.')}</div>
+            <div className="text-muted">{tr('Nessun cliente selezionato.')}</div>
           )}
           <div className="relative">
-            <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-500" />
-            <input
+            <SearchInput
+              label={tr('Cerca clienti')}
               value={clientQuery}
               onChange={(e) => setClientQuery(e.target.value)}
               placeholder={tr('Cerca per nome, CF, P.IVA, POD/PDR...')}
-              className="w-full pl-8 pr-3 py-2 rounded-lg border border-slate-300"
             />
             {clientHits.length > 0 && (
-              <div className="absolute z-20 mt-1 w-full max-h-72 overflow-auto rounded-lg border border-slate-200 bg-white shadow-lg">
+              <div className="absolute z-20 mt-1 w-full max-h-72 overflow-auto rounded-lg border border-line bg-white shadow-lg">
                 {clientHits.map((c) => (
                   <button key={c.id} type="button" onClick={() => selectClient(c)} className="block w-full text-left px-3 py-2 hover:bg-sky-50 cursor-pointer">
                     <div className="font-bold text-slate-800">{c.displayName}</div>
-                    <div className="text-xs text-slate-500 truncate">{c.codiceFiscale || c.partitaIva || ''} {c.podPdrList ? `· ${c.podPdrList}` : ''}</div>
+                    <div className="text-xs text-muted truncate">{c.codiceFiscale || c.partitaIva || ''} {c.podPdrList ? `· ${c.podPdrList}` : ''}</div>
                   </button>
                 ))}
               </div>
@@ -257,33 +256,30 @@ export function PdaPage() {
           </div>
 
           {ctx && (
-            <div className="space-y-2 pt-1">
-              <label className="block">
+            <Field className="space-y-2 pt-1" label={<>
                 <span className="font-bold text-slate-600">{tr('Utenza luce')}</span>
-                <select value={luceSpId} onChange={(e) => setLuceSpId(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5">
+                <Select value={luceSpId} onChange={(e) => setLuceSpId(e.target.value)} className="mt-1">
                   <option value="auto">{tr('Automatica (prima utenza luce con POD)')}</option>
                   <option value="none">{tr('Nessuna')}</option>
                   {spOptions('LUCE').map((s) => <option key={s.id} value={s.id}>{s.code || tr('POD mancante')} {s.comune ? `· ${s.comune}` : ''}</option>)}
-                </select>
-              </label>
-              <label className="block">
-                <span className="font-bold text-slate-600">{tr('Utenza gas')}</span>
-                <select value={gasSpId} onChange={(e) => setGasSpId(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5">
+                </Select>
+              </>}>
+              <Field label={<><span className="font-bold text-slate-600">{tr('Utenza gas')}</span></>}><Select value={gasSpId} onChange={(e) => setGasSpId(e.target.value)} >
                   <option value="auto">{tr('Automatica (prima utenza gas con PDR)')}</option>
                   <option value="none">{tr('Nessuna')}</option>
                   {spOptions('GAS').map((s) => <option key={s.id} value={s.id}>{s.code || tr('PDR mancante')} {s.comune ? `· ${s.comune}` : ''}</option>)}
-                </select>
-              </label>
-            </div>
+                </Select>
+              </Field>
+            </Field>
           )}
         </div>
 
         {/* PDA */}
-        <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 text-xs lg:col-span-2">
+        <div className="bg-white rounded-xl border border-line p-4 space-y-3 text-xs lg:col-span-2">
           <div className="font-extrabold text-slate-800 uppercase tracking-wide text-xs">{tr('2 · PDA del fornitore')}</div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
             {bySupplier.map(([supplier, list]) => (
-              <div key={supplier} className="rounded-lg border border-slate-200 p-2">
+              <div key={supplier} className="rounded-lg border border-line p-2">
                 <div className="font-bold text-slate-700 mb-1">{supplier}</div>
                 <div className="space-y-1">
                   {list.map((t) => {
@@ -293,7 +289,7 @@ export function PdaPage() {
                         <input type="radio" name="pda" checked={templateId === t.id} disabled={!t.available} onChange={() => setTemplateId(t.id)} className="mt-0.5" />
                         <span>
                           <span className="font-semibold text-slate-800">{t.label.replace(`${t.supplierLabel} – `, '').replace(/^.* – /, '')}</span>
-                          <span className="ml-1.5 text-xs text-slate-500">{t.segment === 'privati' ? tr('Privati') : tr('Business')} · {t.commodities.join('+')}</span>
+                          <span className="ml-1.5 text-xs text-muted">{t.segment === 'privati' ? tr('Privati') : tr('Business')} · {t.commodities.join('+')}</span>
                           {mismatch && <span className="ml-1.5 text-xs font-bold text-amber-700">{tr('segmento diverso')}</span>}
                           {!t.available && <span className="ml-1.5 text-xs font-bold text-rose-700">{tr('PDF assente')}</span>}
                           {t.available && t.version && VERSION_WARN.has(t.version.status) && (
@@ -310,7 +306,7 @@ export function PdaPage() {
             ))}
           </div>
           {template && (
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 space-y-1">
+            <div className="rounded-lg border border-line bg-slate-50 px-3 py-2 space-y-1">
               <div className="text-xs text-slate-600">
                 <span className="font-bold">{template.mode === 'acroform' ? tr('PDF con campi compilabili') : tr('PDF stampato: testo in sovrimpressione')}</span> {tr('· file originale «{{sourceFileName}}»', { sourceFileName: template.sourceFileName })}
               </div>
@@ -320,7 +316,7 @@ export function PdaPage() {
                   <span>{template.version.message}</span>
                 </div>
               )}
-              {template.notes.map((n) => <div key={n} className="text-xs text-slate-500">• {n}</div>)}
+              {template.notes.map((n) => <div key={n} className="text-xs text-muted">• {n}</div>)}
             </div>
           )}
         </div>
@@ -328,7 +324,7 @@ export function PdaPage() {
 
       {/* Dati */}
       {ctx && template && (
-        <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-4 text-xs">
+        <div className="bg-white rounded-xl border border-line p-4 space-y-4 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="font-extrabold text-slate-800 uppercase tracking-wide text-xs">{tr('3 · Dati da riportare')}</div>
             <div className="flex items-center gap-3">
@@ -337,7 +333,7 @@ export function PdaPage() {
                   <RotateCcw className="w-3.5 h-3.5" /> {tr('Ripristina dati del gestionale')}
                 </button>
               )}
-              <span className="text-xs text-slate-500">{tr('Le modifiche valgono solo per questa PDA: la scheda cliente non cambia.')}</span>
+              <span className="text-xs text-muted">{tr('Le modifiche valgono solo per questa PDA: la scheda cliente non cambia.')}</span>
             </div>
           </div>
 
@@ -350,7 +346,7 @@ export function PdaPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {grouped.map(({ group, fields }) => (
-              <div key={group} className="rounded-lg border border-slate-200 p-3 space-y-2">
+              <div key={group} className="rounded-lg border border-line p-3 space-y-2">
                 <div className="font-bold text-slate-700">{tr(group)}</div>
                 {fields.map((f) => {
                   const v = merged[f.key];
@@ -359,40 +355,39 @@ export function PdaPage() {
                     return (
                       <label key={f.key} className="flex items-center gap-2">
                         <input type="checkbox" checked={Boolean(v)} onChange={(e) => setField(f.key, e.target.checked)} />
-                        <span className={changed ? 'font-bold text-sky-800' : 'text-slate-700'}>{f.label}</span>
+                        <span className={changed ? 'font-bold text-brand' : 'text-slate-700'}>{f.label}</span>
                       </label>
                     );
                   }
                   return (
-                    <label key={f.key} className="block">
-                      <span className={`text-xs ${changed ? 'font-bold text-sky-800' : 'text-slate-500'}`}>{f.label}{changed ? tr(' · modificato') : ''}</span>
-                      <input
+                    <Field key={f.key} label={<span className={`${changed ? 'font-bold text-brand' : 'text-muted'}`}>{f.label}{changed ? tr(' · modificato') : ''}</span>}>
+                      <Input
                         value={String(v ?? '')}
                         onChange={(e) => setField(f.key, e.target.value)}
-                        className={`mt-0.5 w-full rounded border px-2 py-1 ${!String(v ?? '').trim() ? 'border-amber-300 bg-amber-50/40' : 'border-slate-300'}`}
+                        className={!String(v ?? '').trim() ? 'border-amber-300 bg-amber-50/40' : ''}
                       />
-                    </label>
+                    </Field>
                   );
                 })}
               </div>
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
             <label className="flex items-center gap-2 text-slate-600">
               <input type="checkbox" checked={flatten} onChange={(e) => setFlatten(e.target.checked)} disabled={template.mode !== 'acroform'} />
               {tr('Blocca i campi (PDF non più modificabile){{v}}', { v: template.mode !== 'acroform' ? tr(' – non necessario per questa PDA') : '' })}
             </label>
             <div className="flex flex-wrap gap-2">
-              <button type="button" disabled={busy} onClick={() => fill('preview')} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 font-bold text-slate-700 cursor-pointer disabled:opacity-50">
+              <Button disabled={busy} onClick={() => fill('preview')}>
                 <Eye className="w-4 h-4" /> {tr('Anteprima')}
-              </button>
-              <button type="button" disabled={busy} onClick={() => fill('download')} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 font-bold text-slate-700 cursor-pointer disabled:opacity-50">
+              </Button>
+              <Button disabled={busy} onClick={() => fill('download')}>
                 <Download className="w-4 h-4" /> {tr('Scarica PDF')}
-              </button>
-              <button type="button" disabled={busy} onClick={() => fill('save')} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-sky-800 hover:bg-sky-900 text-white font-bold cursor-pointer disabled:opacity-50">
+              </Button>
+              <Button disabled={busy} onClick={() => fill('save')} variant="primary">
                 <Save className="w-4 h-4" /> {tr('Salva nel fascicolo cliente')}
-              </button>
+              </Button>
             </div>
           </div>
 

@@ -7,7 +7,7 @@ const digits = (phone: string): string => phone.replace(/[^\d+]/g, '');
 export const isPhone = (phone: string): boolean => digits(phone).length >= 6;
 export const telHref = (phone: string): string => `tel:${digits(phone)}`;
 
-const LINK = 'inline-block max-md:py-1 text-sky-800 hover:underline';
+const LINK = 'inline-block max-md:py-1 text-brand hover:underline';
 
 export function PhoneLinks({ value }: { value?: string | null }) {
   return (

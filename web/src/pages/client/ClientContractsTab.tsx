@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, ShieldCheck, Zap } from 'lucide-react';
+import { ShieldCheck, Zap } from 'lucide-react';
 import { api } from '../../api/client';
 import { AttachmentBox } from '../../components/Attachments';
 import { CommodityBadge } from '../../components/CommodityBadge';
@@ -8,7 +8,7 @@ import { ColumnPicker } from '../../components/ColumnPicker';
 import { RuleChecklistPanel, type RuleReport } from '../../components/RuleChecklistPanel';
 import { CONTRACT_STATUSES, operationLabel, StatusBadge, statusLabel } from '../../components/StatusBadge';
 import { fmtEuro } from '../../lib/format';
-import { DataTable, DateText, useDataTable, useFormSnapshot, useToast, type DataColumn } from '../../components/ui';
+import { Button, DataTable, DateText, Field, Input, SearchInput, Select, useDataTable, useFormSnapshot, useToast, type DataColumn } from '../../components/ui';
 import { tr } from '../../i18n';
 
 type Row = Record<string, any>;
@@ -132,7 +132,7 @@ export function ClientContractsTab({ clientId, contracts, supplyPoints, media, s
   const ctColumns = useMemo<DataColumn<Record<string, any>, CtCol>[]>(() => [
     {
       key: 'supplierName', label: tr('Fornitore / Offerta'), required: true, primary: true, sortValue: (c) => c.supplierName || '',
-      render: (c) => <><div className="font-bold text-slate-900">{c.supplierName}</div><div className="text-xs text-slate-500">{c.offerName || '—'}</div></>
+      render: (c) => <><div className="font-bold text-slate-900">{c.supplierName}</div><div className="text-xs text-muted">{c.offerName || '—'}</div></>
     },
     { key: 'commodity', label: tr('Utenza / Op.'), className: 'font-semibold', sortValue: (c) => `${c.commodity || ''} ${c.operationType || ''}`, render: (c) => <span className="inline-flex items-center gap-1.5"><CommodityBadge commodity={c.commodity} /> {operationLabel(c.operationType)}</span> },
     { key: 'signDate', label: tr('Stipula'), className: 'whitespace-nowrap', sortValue: (c) => c.signDate || '', render: (c) => <DateText value={c.signDate} /> },
@@ -162,17 +162,17 @@ export function ClientContractsTab({ clientId, contracts, supplyPoints, media, s
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <button onClick={() => setShowCtForm(!showCtForm)} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-sky-800 text-white text-xs font-bold cursor-pointer">
+        <Button onClick={() => setShowCtForm(!showCtForm)} variant="primary">
           <Zap className="w-4 h-4" /> {tr('Nuova pratica')}
-        </button>
+        </Button>
       </div>
 
       {showCtForm && (
         <div className="bg-white rounded-xl border border-sky-200 p-4 space-y-4">
           <form onSubmit={handleCreateContract} className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
             <div>
-              <label className="block font-bold text-slate-600 mb-1">{tr('Mandato')}</label>
-              <select
+              <Field label={tr('Mandato')}>
+              <Select
                 value={ctForm.mandateId || ''}
                 onChange={(e) => {
                   const m = mandates.find((x) => String(x.id) === e.target.value);
@@ -180,80 +180,73 @@ export function ClientContractsTab({ clientId, contracts, supplyPoints, media, s
                   const keep = !m || m.suppliers.length === 0 || m.suppliers.some((s) => String(s.id) === String(ctForm.supplierId));
                   setCtForm({ ...ctForm, mandateId: e.target.value, supplierId: keep ? ctForm.supplierId : String(m!.suppliers[0].id) });
                 }}
-                className="w-full border border-slate-300 rounded-lg px-2.5 py-2"
               >
                 <option value="">{mandates.length ? tr('— Nessun mandato —') : tr('Nessun mandato attivo')}</option>
                 {mandates.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-              </select>
+              </Select>
+              </Field>
               {mandates.length === 0 && <Link to="/impostazioni/mandati" className="text-sky-700 hover:underline">{tr('Aggiungi i mandati dell\'agente')}</Link>}
             </div>
-            <div>
-              <label className="block font-bold text-slate-600 mb-1">{tr('Fornitore')}</label>
-              <select value={ctForm.supplierId} onChange={(e) => setCtForm({ ...ctForm, supplierId: e.target.value })} className="w-full border border-slate-300 rounded-lg px-2.5 py-2">
+            <Field label={tr('Fornitore')}>
+              <Select value={ctForm.supplierId} onChange={(e) => setCtForm({ ...ctForm, supplierId: e.target.value })}>
                 {(() => {
                   const m = mandates.find((x) => String(x.id) === String(ctForm.mandateId));
                   const list = m && m.suppliers.length ? suppliers.filter((s) => m.suppliers.some((ms) => ms.id === s.id)) : suppliers;
                   return list.map((s) => <option key={s.id} value={s.id}>{s.name}</option>);
                 })()}
-              </select>
-            </div>
-            <div>
-              <label className="block font-bold text-slate-600 mb-1">{tr('Utenza POD/PDR')}</label>
-              <select value={ctForm.supplyPointId} onChange={(e) => setCtForm({ ...ctForm, supplyPointId: e.target.value })} className="w-full border border-slate-300 rounded-lg px-2.5 py-2">
+              </Select>
+            </Field>
+            <Field label={tr('Utenza POD/PDR')}>
+              <Select value={ctForm.supplyPointId} onChange={(e) => setCtForm({ ...ctForm, supplyPointId: e.target.value })}>
                 <option value="">{tr('— Generica / Dual —')}</option>
                 {supplyPoints.map((sp) => <option key={sp.id} value={sp.id}>{tr(sp.commodity)} - {sp.code || sp.notes || `#${sp.id}`}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block font-bold text-slate-600 mb-1">{tr('Operazione')}</label>
-              <select value={ctForm.operationType} onChange={(e) => setCtForm({ ...ctForm, operationType: e.target.value })} className="w-full border border-slate-300 rounded-lg px-2.5 py-2">
+              </Select>
+            </Field>
+            <Field label={tr('Operazione')}>
+              <Select value={ctForm.operationType} onChange={(e) => setCtForm({ ...ctForm, operationType: e.target.value })}>
                 <option value="SWITCH">{tr('Switch')}</option><option value="VOLTURA">{tr('Voltura')}</option><option value="SUBENTRO">{tr('Subentro')}</option><option value="PRIMA_ATTIVAZIONE">{tr('Prima Attivazione')}</option><option value="RINNOVO">{tr('Rinnovo')}</option>
-              </select>
-            </div>
-            <div>
-              <label className="block font-bold text-slate-600 mb-1">{tr('Commodity')}</label>
-              <select value={ctForm.commodity} onChange={(e) => setCtForm({ ...ctForm, commodity: e.target.value })} className="w-full border border-slate-300 rounded-lg px-2.5 py-2">
+              </Select>
+            </Field>
+            <Field label={tr('Commodity')}>
+              <Select value={ctForm.commodity} onChange={(e) => setCtForm({ ...ctForm, commodity: e.target.value })}>
                 <option value="LUCE">{tr('LUCE')}</option><option value="GAS">{tr('GAS')}</option><option value="DUAL">{tr('DUAL (Luce+Gas)')}</option>
-              </select>
-            </div>
-            <div><label className="block font-bold text-slate-600 mb-1">{tr('Offerta / CTE')}</label><input value={ctForm.offerName} onChange={(e) => setCtForm({ ...ctForm, offerName: e.target.value })} className="w-full border border-slate-300 rounded-lg px-2.5 py-2" /></div>
-            <div><label className="block font-bold text-slate-600 mb-1">{tr('Durata (mesi)')}</label><input type="number" value={ctForm.durationMonths} onChange={(e) => setCtForm({ ...ctForm, durationMonths: Number(e.target.value) })} className="w-full border border-slate-300 rounded-lg px-2.5 py-2" /></div>
-            <div><label className="block font-bold text-slate-600 mb-1">{tr('Data firma')}</label><input type="date" value={ctForm.signDate} onChange={(e) => setCtForm({ ...ctForm, signDate: e.target.value })} className="w-full border border-slate-300 rounded-lg px-2.5 py-2" /></div>
+              </Select>
+            </Field>
+            <Field label={tr('Offerta / CTE')}><Input value={ctForm.offerName} onChange={(e) => setCtForm({ ...ctForm, offerName: e.target.value })} /></Field>
+            <Field label={tr('Durata (mesi)')}><Input type="number" value={ctForm.durationMonths} onChange={(e) => setCtForm({ ...ctForm, durationMonths: Number(e.target.value) })} /></Field>
+            <Field label={tr('Data firma')}><Input type="date" value={ctForm.signDate} onChange={(e) => setCtForm({ ...ctForm, signDate: e.target.value })} /></Field>
             <div>
               <label htmlFor="ct-commission" className="block font-bold text-slate-600 mb-1">{tr('Provvigione attesa €')}</label>
-              <input id="ct-commission" type="number" step="0.01" min={0} value={ctForm.commissionExpected} onChange={(e) => setCtForm({ ...ctForm, commissionExpected: e.target.value })} aria-describedby="ct-commission-hint" className="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+              <Input id="ct-commission" type="number" step="0.01" min={0} value={ctForm.commissionExpected} onChange={(e) => setCtForm({ ...ctForm, commissionExpected: e.target.value })} aria-describedby="ct-commission-hint" />
               {planAmount != null && <p id="ct-commission-hint" className="mt-1 text-slate-600">{ctForm.commissionExpected === '' ? tr('Vuoto: si usa il piano del mandato, {{planAmount}}', { planAmount: fmtEuro(planAmount) }) : tr('Il piano del mandato prevede {{planAmount}}', { planAmount: fmtEuro(planAmount) })}</p>}
             </div>
-            <div className="flex items-end gap-2">
-              <button type="button" onClick={runRuleCheck} className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-amber-700 hover:bg-amber-800 text-white font-bold cursor-pointer">
+            <div className="md:col-span-2 flex flex-wrap items-end gap-2">
+              <Button onClick={runRuleCheck} variant="warning">
                 <ShieldCheck className="w-4 h-4" /> {tr('Verifica Regole')}
-              </button>
-              <button type="submit" disabled={creating} className="px-4 py-2 rounded-lg bg-sky-800 text-white font-bold cursor-pointer disabled:opacity-50">{tr('Crea pratica')}</button>
+              </Button>
+              <Button type="submit" disabled={creating} variant="primary">{tr('Crea pratica')}</Button>
             </div>
           </form>
           <RuleChecklistPanel report={ruleReport} supplierName={ruleSupplierName} />
         </div>
       )}
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="p-3 border-b border-slate-200 bg-slate-50 grid grid-cols-1 md:grid-cols-4 gap-2.5 text-xs">
-          <div className="relative md:col-span-2">
-            <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2.5" />
-            <input aria-label={tr('Cerca pratiche')} value={ctSearch} onChange={(e) => setCtSearch(e.target.value)} placeholder={tr('Filtra fornitore, offerta, note, CRM...')} className="w-full pl-8 pr-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
-          </div>
-          <select aria-label={tr('Utenza')} value={ctCommFilter} onChange={(e) => setCtCommFilter(e.target.value)} className="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white">
+      <div className="bg-white rounded-xl border border-line overflow-hidden">
+        <div className="p-3 border-b border-line bg-slate-50 grid grid-cols-1 md:grid-cols-4 gap-2.5 text-xs">
+          <SearchInput className="md:col-span-2" label={tr('Cerca pratiche')} value={ctSearch} onChange={(e) => setCtSearch(e.target.value)} placeholder={tr('Filtra fornitore, offerta, note, CRM...')} />
+          <Select aria-label={tr('Utenza')} value={ctCommFilter} onChange={(e) => setCtCommFilter(e.target.value)} className="w-auto">
             <option value="">{tr('Tutte le utenze')}</option>
             <option value="LUCE">{tr('LUCE')}</option>
             <option value="GAS">{tr('GAS')}</option>
             <option value="DUAL">{tr('DUAL')}</option>
-          </select>
-          <select aria-label={tr('Stato')} value={ctStatusFilter} onChange={(e) => setCtStatusFilter(e.target.value)} className="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white">
+          </Select>
+          <Select aria-label={tr('Stato')} value={ctStatusFilter} onChange={(e) => setCtStatusFilter(e.target.value)} className="w-auto">
             <option value="">{tr('Tutti gli stati')}</option>
             {CONTRACT_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
-          </select>
+          </Select>
           <div className="md:col-span-4 flex justify-end"><ColumnPicker cols={ctTable.cols} /></div>
         </div>
-        <DataTable table={ctTable} caption={tr('Pratiche del cliente')} empty={<div className="px-4 py-6 text-center text-slate-500">{tr('Nessuna pratica trovata.')}</div>} />
+        <DataTable table={ctTable} caption={tr('Pratiche del cliente')} empty={<div className="px-4 py-6 text-center text-muted">{tr('Nessuna pratica trovata.')}</div>} />
       </div>
     </div>
   );

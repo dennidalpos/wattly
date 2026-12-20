@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { FileText, Search } from 'lucide-react';
+import { FileText } from 'lucide-react';
 import { api } from '../api/client';
 import { fmtDateTime, fmtEuro, usePortal } from '../context/PortalContext';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { ColumnPicker } from '../components/ColumnPicker';
-import { DataTable, LoadError, PageSkeleton, useDataTable, type DataColumn } from '../components/ui';
+import { buttonClass, DataTable, LoadError, PageSkeleton, SearchInput, Select, StatCard, useDataTable, type DataColumn } from '../components/ui';
 import { PortalEmptyHint } from '../components/PortalEmptyHint';
 import { MandatePlansSection, type ManualPlansData } from '../components/MandatePlansSection';
 import { locale, tr } from '../i18n';
@@ -25,7 +25,7 @@ const PLAN_COLUMNS: DataColumn<Plan, PlanCol>[] = [
   { key: 'profilo', label: tr('Profilo'), sortValue: (p) => p.profilo || '', render: (p) => p.profilo },
   { key: 'tipologia', label: tr('Tipologia'), sortValue: (p) => p.tipologia || '', render: (p) => p.tipologia },
   { key: 'offerta', label: tr('Offerta'), required: true, primary: true, className: 'font-semibold', sortValue: (p) => p.offerta || '', render: (p) => p.offerta },
-  { key: 'livello', label: tr('Livello'), className: 'text-slate-500', sortValue: (p) => p.livello || '', render: (p) => p.livello },
+  { key: 'livello', label: tr('Livello'), className: 'text-muted', sortValue: (p) => p.livello || '', render: (p) => p.livello },
   { key: 'importo', label: tr('Importo'), align: 'right', className: 'font-bold', sortValue: (p) => p.importo ?? -1, render: (p) => (p.importo != null ? fmtEuro(p.importo) : p.importoText) }
 ];
 const SUPPLIER_COLUMNS: DataColumn<Supplier, 'gestore' | 'pagate' | 'daFatturare' | 'inLavorazione'>[] = [
@@ -86,14 +86,14 @@ export function CommissionsPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-extrabold text-slate-900">{tr('Provvigioni')}</h1>
-          <p className="text-xs text-slate-500">{tr('Importi e piani provvigionali: dal portale del mandante e, per i mandati senza portale, dalle pratiche.')}</p>
+          <p className="text-xs text-muted">{tr('Importi e piani provvigionali: dal portale del mandante e, per i mandati senza portale, dalle pratiche.')}</p>
         </div>
       </div>
 
       {error ? <LoadError message={error} onRetry={() => void load()} /> : !data ? <PageSkeleton /> : (
         <>
           {data.bySupplier.length === 0 && data.plans.length === 0 && manual && !hasManual && (
-            <section className="bg-white border border-slate-200 rounded-xl">
+            <section className="bg-white border border-line rounded-xl">
               <PortalEmptyHint what={tr('importi e piani provvigionali')} manual={tr('Per i mandati senza portale gli importi si inseriscono a mano qui sotto.')} />
             </section>
           )}
@@ -102,20 +102,17 @@ export function CommissionsPage() {
               { l: tr('Pagate nel {{year}}', { year: data.year }), v: data.totals.pagateAnno, t: 'text-emerald-700' },
               { l: tr('Pagate (totale)'), v: data.totals.pagate, t: 'text-emerald-800' },
               { l: tr('Da fatturare'), v: data.totals.daFatturare, t: 'text-violet-700' },
-              { l: tr('In lavorazione (attese)'), v: data.totals.inLavorazione, t: 'text-sky-800' },
-              { l: tr('Non maturate (KO)'), v: data.totals.perseKo, t: 'text-red-700' }
+              { l: tr('In lavorazione (attese)'), v: data.totals.inLavorazione, t: 'text-brand' },
+              { l: tr('Non maturate (KO)'), v: data.totals.perseKo, t: 'text-rose-700' }
             ].map((k) => (
-              <div key={k.l} className="bg-white border border-slate-200 rounded-xl p-3">
-                <div className={`text-lg font-extrabold ${k.t}`}>{fmtEuro(k.v)}</div>
-                <div className="text-xs font-semibold text-slate-500">{k.l}</div>
-              </div>
+              <StatCard key={k.l} label={k.l} value={fmtEuro(k.v)} tone={k.t} />
             ))}
           </div>
 
           <div className="grid lg:grid-cols-2 gap-4">
-            <section className="bg-white border border-slate-200 rounded-xl p-4">
+            <section className="bg-white border border-line rounded-xl p-4">
               <h2 className="text-sm font-extrabold text-slate-900 mb-3">{tr('Pagamenti per mese')}</h2>
-              {data.byMonth.length === 0 ? <p className="text-xs text-slate-500">{tr('Nessun pagamento registrato.')}</p> : (
+              {data.byMonth.length === 0 ? <p className="text-xs text-muted">{tr('Nessun pagamento registrato.')}</p> : (
                 <div className="space-y-1.5">
                   {data.byMonth.map((m) => (
                     <div key={m.mese} className="flex items-center gap-2 text-xs">
@@ -128,45 +125,42 @@ export function CommissionsPage() {
               )}
             </section>
 
-            <section className="bg-white border border-slate-200 rounded-xl p-4 overflow-x-auto">
+            <section className="bg-white border border-line rounded-xl p-4 overflow-x-auto">
               <h2 className="text-sm font-extrabold text-slate-900 mb-3">{tr('Per mandante')}</h2>
-              <DataTable table={supplierTable} cards={false} uppercaseHeaders={false} caption={tr('Provvigioni per mandante')} empty={<div className="py-3 text-slate-500">{tr('Nessuna pratica con provvigione.')}</div>} />
+              <DataTable table={supplierTable} cards={false} uppercaseHeaders={false} caption={tr('Provvigioni per mandante')} empty={<div className="py-3 text-muted">{tr('Nessuna pratica con provvigione.')}</div>} />
             </section>
           </div>
 
           {manual && <MandatePlansSection data={manual} onChanged={load} />}
 
-          {(gestori.length > 0 || !hasManual) && <section className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+          {(gestori.length > 0 || !hasManual) && <section className="bg-white border border-line rounded-xl p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-extrabold text-slate-900">{tr('Piani provvigionali dal portale')}</h2>
               {gestori.length > 0 && <div className="flex flex-wrap items-center gap-2">
-                <select value={gestore} onChange={(e) => { setGestore(e.target.value); setProfiloFilter(''); }} aria-label={tr('Mandante')} className="px-2 py-1.5 border border-slate-300 rounded-lg text-xs">
+                <Select value={gestore} onChange={(e) => { setGestore(e.target.value); setProfiloFilter(''); }} aria-label={tr('Mandante')} className="w-auto">
                   {gestori.map((g) => <option key={g}>{g}</option>)}
-                </select>
+                </Select>
                 {profili.length > 1 && (
-                  <select value={profiloFilter} onChange={(e) => setProfiloFilter(e.target.value)} aria-label={tr('Profilo')} className="px-2 py-1.5 border border-slate-300 rounded-lg text-xs">
+                  <Select value={profiloFilter} onChange={(e) => setProfiloFilter(e.target.value)} aria-label={tr('Profilo')} className="w-auto">
                     <option value="">{tr('Tutti i profili')}</option>
                     {profili.map((p) => <option key={p}>{p}</option>)}
-                  </select>
+                  </Select>
                 )}
-                <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                  <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Cerca offerta…')} aria-label={tr('Cerca offerta')} className="pl-8 pr-2 py-1.5 border border-slate-300 rounded-lg text-xs w-44" />
-                </div>
+                <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Cerca offerta…')} label={tr('Cerca offerta')} />
                 <ColumnPicker cols={planTable.cols} />
                 {pdfPlan && (
-                  <a href={`/api/portal/plans/${pdfPlan.id}/pdf`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50">
+                  <a href={`/api/portal/plans/${pdfPlan.id}/pdf`} target="_blank" rel="noreferrer" className={buttonClass('secondary', 'sm')}>
                     <FileText className="w-3.5 h-3.5" /> {tr('PDF')}
                   </a>
                 )}
               </div>}
             </div>
             {gestori.length === 0 ? (
-              <p className="text-xs text-slate-500">{tr('Nessun piano provvigionale scaricato dal portale.')}</p>
+              <p className="text-xs text-muted">{tr('Nessun piano provvigionale scaricato dal portale.')}</p>
             ) : (
               <>
-                <DataTable table={planTable} caption={tr('Piani provvigionali')} empty={<div className="px-2 py-4 text-center text-slate-500">{tr('Nessuna offerta con i filtri scelti.')}</div>} />
-                <p className="text-xs text-slate-500">{tr('{{n}} offerte · aggiornato: {{syncedAt}}', { n: planTable.rows.length, syncedAt: fmtDateTime(ofGestore[0]?.syncedAt || pdfPlan?.syncedAt) })}</p>
+                <DataTable table={planTable} caption={tr('Piani provvigionali')} empty={<div className="px-2 py-4 text-center text-muted">{tr('Nessuna offerta con i filtri scelti.')}</div>} />
+                <p className="text-xs text-muted">{tr('{{n}} offerte · aggiornato: {{syncedAt}}', { n: planTable.rows.length, syncedAt: fmtDateTime(ofGestore[0]?.syncedAt || pdfPlan?.syncedAt) })}</p>
               </>
             )}
           </section>}

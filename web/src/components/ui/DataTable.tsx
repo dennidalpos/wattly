@@ -192,7 +192,7 @@ export function DataTable<T, K extends string>({
     <div className={`relative ${maxHeightClass ? `overflow-auto ${maxHeightClass}` : 'overflow-x-auto'}`}>
       <table className="w-full text-xs">
         {caption && <caption className="sr-only">{caption}</caption>}
-        <thead className={`bg-slate-50 text-slate-600 border-b border-slate-200 ${uppercaseHeaders ? 'uppercase' : ''} ${maxHeightClass ? 'sticky top-0 z-10' : ''}`}>
+        <thead className={`bg-slate-50 text-slate-600 border-b border-line ${uppercaseHeaders ? 'uppercase' : ''} ${maxHeightClass ? 'sticky top-0 z-10' : ''}`}>
           <tr>
             {selection && (
               <th className="pl-3 pr-1 py-2.5 w-6">
@@ -217,7 +217,7 @@ export function DataTable<T, K extends string>({
               </tr>
             ))
           ) : rows.length === 0 ? (
-            <tr><td colSpan={colCount}>{empty ?? <div className="px-4 py-8 text-center text-slate-500">{tr('Nessun dato.')}</div>}</td></tr>
+            <tr><td colSpan={colCount}>{empty ?? <div className="px-4 py-8 text-center text-muted">{tr('Nessun dato.')}</div>}</td></tr>
           ) : rows.map((r) => {
             const id = rowKey(r);
             return (
@@ -238,7 +238,7 @@ export function DataTable<T, K extends string>({
   );
 
   const moreBar = () => !loading && allRows.length > rows.length && (
-    <div className="flex flex-wrap items-center justify-center gap-2 px-3 py-3 border-t border-slate-200 bg-slate-50 text-xs text-slate-600">
+    <div className="flex flex-wrap items-center justify-center gap-2 px-3 py-3 border-t border-line bg-slate-50 text-xs text-slate-600">
       <span role="status">{tr('{{shown}} di {{total}}', { shown: rows.length, total: allRows.length })}</span>
       <Button size="sm" onClick={() => setLimit(limit + PAGE_SIZE)}>{tr('Mostra altre {{n}}', { n: Math.min(PAGE_SIZE, allRows.length - rows.length) })}</Button>
       {allRows.length - rows.length > PAGE_SIZE && <Button size="sm" variant="ghost" onClick={() => setLimit(allRows.length)}>{tr('Mostra tutte')}</Button>}
@@ -252,7 +252,7 @@ export function DataTable<T, K extends string>({
       {loading ? (
         Array.from({ length: 4 }, (_, i) => <div key={i} className="p-3 space-y-2" aria-hidden="true"><Skeleton className="h-4 w-1/2" /><Skeleton className="h-4 w-full" /></div>)
       ) : rows.length === 0 ? (
-        empty ?? <div className="px-4 py-8 text-center text-slate-500">{tr('Nessun dato.')}</div>
+        empty ?? <div className="px-4 py-8 text-center text-muted">{tr('Nessun dato.')}</div>
       ) : (
         <>
           {selection && (
@@ -273,7 +273,7 @@ export function DataTable<T, K extends string>({
                   <dl className="grid grid-cols-[minmax(84px,auto)_1fr] gap-x-3 gap-y-1">
                     {rest.map((c) => (
                       <React.Fragment key={c.key}>
-                        <dt className="text-slate-500 font-semibold">{c.label}</dt>
+                        <dt className="text-muted font-semibold">{c.label}</dt>
                         <dd className="min-w-0 break-words">{c.render(r)}</dd>
                       </React.Fragment>
                     ))}
@@ -291,10 +291,10 @@ export function DataTable<T, K extends string>({
   // Ordinabili: le colonne visibili, più quella attiva anche se nascosta (così il menu dice sempre il vero)
   const sortOptions = sortable.filter((c) => c.key === sort.key || visible.includes(c));
   const sortBar = () => (
-    <div className="flex items-center gap-2 px-3 py-2 border-b border-slate-200 bg-slate-50 text-xs">
+    <div className="flex items-center gap-2 px-3 py-2 border-b border-line bg-slate-50 text-xs">
       <label className="flex flex-1 min-w-0 items-center gap-2 font-semibold text-slate-600">
         <span className="shrink-0">{tr('Ordina per')}</span>
-        <select value={sort.key} onChange={(e) => setSort({ key: e.target.value as K, dir: 'asc' })} className="flex-1 min-w-0 border border-slate-300 rounded-lg px-2 py-2 bg-white font-normal text-slate-800">
+        <select value={sort.key} onChange={(e) => setSort({ key: e.target.value as K, dir: 'asc' })} className="flex-1 min-w-0 border border-field rounded-lg px-2 py-2 bg-white font-normal text-slate-800">
           {sortOptions.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
         </select>
       </label>
@@ -302,7 +302,7 @@ export function DataTable<T, K extends string>({
         type="button"
         onClick={() => setSort({ key: sort.key, dir: sort.dir === 'asc' ? 'desc' : 'asc' })}
         aria-label={sort.dir === 'asc' ? tr('Ordine crescente: passa a decrescente') : tr('Ordine decrescente: passa a crescente')}
-        className="inline-flex shrink-0 items-center gap-1 px-2.5 py-2 rounded-lg border border-slate-300 bg-white font-semibold text-slate-700 cursor-pointer"
+        className="inline-flex shrink-0 items-center gap-1 px-2.5 py-2 rounded-lg border border-field bg-white font-semibold text-slate-700 cursor-pointer"
       >
         {sort.dir === 'asc' ? <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" /> : <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />}
         {sort.dir === 'asc' ? tr('Crescente') : tr('Decrescente')}

@@ -4,7 +4,7 @@ import { Building2, Handshake, Pencil, Plus, Plug, Trash2 } from 'lucide-react';
 import { api, can } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useConfirm } from '../../components/ConfirmDialog';
-import { DataTable, useDataTable, useFormSnapshot, useToast, type DataColumn } from '../../components/ui';
+import { Button, DataTable, Field, IconButton, Input, Select, useDataTable, useFormSnapshot, useToast, type DataColumn } from '../../components/ui';
 import { tr } from '../../i18n';
 
 /**
@@ -29,7 +29,6 @@ interface Agency {
 interface PortalOpt { id: number; name: string; active: number }
 interface UserOpt { id: number; fullName: string; role: string }
 
-const input = 'w-full px-2.5 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-sky-500 outline-none';
 const STATUS_TONE: Record<string, string> = {
   ATTIVO: 'bg-emerald-100 text-emerald-800',
   SOSPESO: 'bg-amber-100 text-amber-800',
@@ -55,9 +54,9 @@ function SupplierPicker({ suppliers, value, onChange, onCreated }: { suppliers: 
     return (
       <div className="space-y-1">
         <div className="flex gap-1">
-          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={tr('Nome del nuovo fornitore')} className={input} />
-          <button type="button" onClick={create} className="px-2.5 rounded-lg bg-sky-800 text-white font-bold cursor-pointer">{tr('Aggiungi')}</button>
-          <button type="button" onClick={() => setAdding(false)} className="px-2 rounded-lg border border-slate-300 cursor-pointer">×</button>
+          <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={tr('Nome del nuovo fornitore')} />
+          <Button onClick={create} variant="primary">{tr('Aggiungi')}</Button>
+          <Button onClick={() => setAdding(false)}>×</Button>
         </div>
         {err && <div className="text-rose-700">{err}</div>}
       </div>
@@ -65,11 +64,11 @@ function SupplierPicker({ suppliers, value, onChange, onCreated }: { suppliers: 
   }
   return (
     <div className="flex gap-1">
-      <select required value={value} onChange={(e) => onChange(e.target.value)} className={input}>
+      <Select required value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">{tr('— scegli —')}</option>
         {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-      </select>
-      <button type="button" onClick={() => setAdding(true)} title={tr('Fornitore non in elenco')} className="px-2 rounded-lg border border-slate-300 whitespace-nowrap cursor-pointer">{tr('+ Nuovo')}</button>
+      </Select>
+      <Button onClick={() => setAdding(true)} title={tr('Fornitore non in elenco')} className="whitespace-nowrap">{tr('+ Nuovo')}</Button>
     </div>
   );
 }
@@ -115,17 +114,16 @@ function MandateForm({
   return (
     <form onSubmit={save} className="bg-white border border-sky-200 rounded-xl p-4 grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
       {canAll && (
-        <label className="font-bold text-slate-600">{tr('Agente')}
-          <select value={f.userId} onChange={(e) => setF({ ...f, userId: e.target.value })} className={`${input} mt-1 font-normal`}>
+        <Field label={tr('Agente')}><Select value={f.userId} onChange={(e) => setF({ ...f, userId: e.target.value })} >
             {users.map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
-          </select>
-        </label>
+          </Select>
+        </Field>
       )}
       <div className="font-bold text-slate-600">{tr('Tipo di mandato')}
         <div className="mt-1 flex gap-1">
           {(['AGENZIA', 'DIRETTO'] as const).map((k) => (
             <button type="button" key={k} onClick={() => setF({ ...f, kind: k })}
-              className={`flex-1 px-2 py-2 rounded-lg border font-bold cursor-pointer ${f.kind === k ? 'bg-sky-800 text-white border-sky-800' : 'border-slate-300 bg-white'}`}>
+              className={`flex-1 px-2 py-2 rounded-lg border font-bold cursor-pointer ${f.kind === k ? 'bg-brand text-white border-brand' : 'border-field bg-white'}`}>
               {k === 'AGENZIA' ? tr('Tramite agenzia') : tr('Diretto con fornitore')}
             </button>
           ))}
@@ -134,14 +132,14 @@ function MandateForm({
       {f.kind === 'AGENZIA' ? (
         <div className="font-bold text-slate-600 md:col-span-2">{tr('Agenzia / terzista')}
           <div className="mt-1 flex gap-1">
-            <select required value={f.agencyId} onChange={(e) => setF({ ...f, agencyId: e.target.value })} className={`${input} font-normal`}>
+            <Select required value={f.agencyId} onChange={(e) => setF({ ...f, agencyId: e.target.value })}>
               <option value="">{tr('— scegli —')}</option>
               {agencies.filter((a) => a.active || String(a.id) === f.agencyId).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </select>
-            <button type="button" onClick={onNewAgency} className="px-2 rounded-lg border border-slate-300 whitespace-nowrap cursor-pointer">{tr('+ Nuova agenzia')}</button>
+            </Select>
+            <Button onClick={onNewAgency} className="whitespace-nowrap">{tr('+ Nuova agenzia')}</Button>
           </div>
           {agency && (
-            <div className="mt-1 font-normal text-slate-500">
+            <div className="mt-1 font-normal text-muted">
               {tr('Fornitori: {{v}}{{v2}}', { v: agency.suppliers.length ? agency.suppliers.map((s) => s.name).join(', ') : tr('non indicati (tutti selezionabili)'), v2: agency.portalName ? tr(' · Portale: {{portalName}}', { portalName: agency.portalName }) : '' })}
             </div>
           )}
@@ -152,35 +150,34 @@ function MandateForm({
         </div>
       )}
       <div className="font-bold text-slate-600 md:col-span-4">{tr('Codici agente / venditore')}
-        <span className="font-normal text-slate-500"> {tr('· facoltativi: nessuno, uno valido per tutto il mandato o uno per fornitore')}</span>
+        <span className="font-normal text-muted"> {tr('· facoltativi: nessuno, uno valido per tutto il mandato o uno per fornitore')}</span>
         <div className="mt-1 space-y-1 font-normal">
           {codes.map((c, i) => (
             <div key={i} className="flex flex-wrap gap-1 items-center">
-              <input value={c.code} onChange={(e) => setCode(i, { code: e.target.value })} placeholder={tr('Codice')} aria-label={tr('Codice {{i}}', { i: i + 1 })} className={`${input} max-w-[14rem] font-mono`} />
+              <Input value={c.code} onChange={(e) => setCode(i, { code: e.target.value })} placeholder={tr('Codice')} aria-label={tr('Codice {{i}}', { i: i + 1 })} className="max-w-[14rem] font-mono" />
               {f.kind === 'AGENZIA' && (
-                <select value={c.supplierId} onChange={(e) => setCode(i, { supplierId: e.target.value })} aria-label={tr('Fornitore del codice {{i}}', { i: i + 1 })} className={`${input} max-w-[16rem]`}>
+                <Select value={c.supplierId} onChange={(e) => setCode(i, { supplierId: e.target.value })} aria-label={tr('Fornitore del codice {{i}}', { i: i + 1 })} className="max-w-[16rem]">
                   <option value="">{tr('Tutti i fornitori del mandato')}</option>
                   {codeSuppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
+                </Select>
               )}
-              <button type="button" onClick={() => setCodes((p) => p.filter((_, j) => j !== i))} aria-label={tr('Togli il codice {{i}}', { i: i + 1 })} className="p-2 rounded-lg border border-slate-300 hover:bg-rose-50 cursor-pointer"><Trash2 className="w-3.5 h-3.5 text-rose-700" /></button>
+              <IconButton onClick={() => setCodes((p) => p.filter((_, j) => j !== i))} label={tr('Togli il codice {{i}}', { i: i + 1 })} outlined danger><Trash2 className="w-3.5 h-3.5 text-rose-700" /></IconButton>
             </div>
           ))}
-          <button type="button" onClick={() => setCodes((p) => [...p, { supplierId: '', code: '' }])} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 font-semibold cursor-pointer"><Plus className="w-3.5 h-3.5" /> {tr('Aggiungi codice')}</button>
+          <Button onClick={() => setCodes((p) => [...p, { supplierId: '', code: '' }])} size="sm"><Plus className="w-3.5 h-3.5" /> {tr('Aggiungi codice')}</Button>
         </div>
       </div>
-      <label className="font-bold text-slate-600">{tr('Dal')}<input type="date" value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} className={`${input} mt-1 font-normal`} /></label>
-      <label className="font-bold text-slate-600">{tr('Al (se cessato)')}<input type="date" value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} className={`${input} mt-1 font-normal`} /></label>
-      <label className="font-bold text-slate-600">{tr('Stato')}
-        <select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as Mandate['status'] })} className={`${input} mt-1 font-normal`}>
+      <Field label={tr('Dal')}><Input type="date" value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })}  /></Field>
+      <Field label={tr('Al (se cessato)')}><Input type="date" value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })}  /></Field>
+      <Field label={tr('Stato')}><Select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as Mandate['status'] })} >
           <option value="ATTIVO">{tr('Attivo')}</option><option value="SOSPESO">{tr('Sospeso')}</option><option value="CESSATO">{tr('Cessato')}</option>
-        </select>
-      </label>
-      <label className="font-bold text-slate-600 md:col-span-3">{tr('Note (provvigioni concordate, referente…)')}<input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} className={`${input} mt-1 font-normal`} /></label>
+        </Select>
+      </Field>
+      <Field className="md:col-span-3" label={tr('Note (provvigioni concordate, referente…)')}><Input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })}  /></Field>
       {err && <div className="md:col-span-4 text-rose-700">{err}</div>}
       <div className="md:col-span-4 flex justify-end gap-2">
-        <button type="button" onClick={onCancel} className="px-3 py-2 rounded-lg border border-slate-300 cursor-pointer">{tr('Annulla')}</button>
-        <button disabled={busy} className="px-4 py-2 rounded-lg bg-sky-800 text-white font-bold cursor-pointer">{busy ? tr('Salvataggio…') : tr('Salva mandato')}</button>
+        <Button onClick={onCancel}>{tr('Annulla')}</Button>
+        <Button type="submit" disabled={busy} variant="primary">{busy ? tr('Salvataggio…') : tr('Salva mandato')}</Button>
       </div>
     </form>
   );
@@ -220,38 +217,38 @@ function AgencyForm({
   };
   return (
     <form onSubmit={save} className="bg-white border border-sky-200 rounded-xl p-4 grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-      <label className="font-bold text-slate-600 md:col-span-2">{tr('Ragione sociale agenzia / terzista')}<input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className={`${input} mt-1 font-normal`} /></label>
-      <label className="font-bold text-slate-600">{tr('Partita IVA')}<input value={f.partitaIva} onChange={(e) => setF({ ...f, partitaIva: e.target.value })} className={`${input} mt-1 font-normal`} /></label>
-      <label className="font-bold text-slate-600">{tr('Referente')}<input value={f.referente} onChange={(e) => setF({ ...f, referente: e.target.value })} className={`${input} mt-1 font-normal`} /></label>
-      <label className="font-bold text-slate-600">{tr('Email')}<input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} className={`${input} mt-1 font-normal`} /></label>
-      <label className="font-bold text-slate-600">{tr('Telefono')}<input value={f.telefono} onChange={(e) => setF({ ...f, telefono: e.target.value })} className={`${input} mt-1 font-normal`} /></label>
+      <Field className="md:col-span-2" label={tr('Ragione sociale agenzia / terzista')}><Input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })}  /></Field>
+      <Field label={tr('Partita IVA')}><Input value={f.partitaIva} onChange={(e) => setF({ ...f, partitaIva: e.target.value })}  /></Field>
+      <Field label={tr('Referente')}><Input value={f.referente} onChange={(e) => setF({ ...f, referente: e.target.value })}  /></Field>
+      <Field label={tr('Email')}><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })}  /></Field>
+      <Field label={tr('Telefono')}><Input value={f.telefono} onChange={(e) => setF({ ...f, telefono: e.target.value })}  /></Field>
       <label className="font-bold text-slate-600">{tr('Modulo portale')}
-        <select disabled={!canAll} value={f.portalId} onChange={(e) => setF({ ...f, portalId: e.target.value })} className={`${input} mt-1 font-normal disabled:bg-slate-100`}>
+        <Select disabled={!canAll} value={f.portalId} onChange={(e) => setF({ ...f, portalId: e.target.value })} className="mt-1">
           <option value="">{tr('Nessun portale (pratiche gestite a mano)')}</option>
           {portals.map((p) => <option key={p.id} value={p.id}>{p.name}{p.active ? '' : tr(' (non attivo)')}</option>)}
-        </select>
-        {!canAll && <span className="block font-normal text-slate-500 mt-0.5">{tr('Il collegamento al portale lo imposta l\'amministrazione.')}</span>}
+        </Select>
+        {!canAll && <span className="block font-normal text-muted mt-0.5">{tr('Il collegamento al portale lo imposta l\'amministrazione.')}</span>}
       </label>
       <label className="flex items-center gap-2 font-bold text-slate-600 pt-5"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> {tr('Agenzia attiva')}</label>
       <div className="md:col-span-4">
         <div className="font-bold text-slate-600 mb-1">{tr('Fornitori offerti dall\'agenzia')}</div>
         <div className="flex flex-wrap gap-1.5">
           {suppliers.map((s) => (
-            <label key={s.id} className={`px-2 py-1 rounded-lg border cursor-pointer ${sel.has(s.id) ? 'bg-sky-50 border-sky-400 text-sky-900 font-semibold' : 'border-slate-300'}`}>
+            <label key={s.id} className={`px-2 py-1 rounded-lg border cursor-pointer ${sel.has(s.id) ? 'bg-sky-50 border-sky-400 text-brand-strong font-semibold' : 'border-field'}`}>
               <input type="checkbox" className="mr-1" checked={sel.has(s.id)} onChange={() => toggle(s.id)} />{s.name}
             </label>
           ))}
           <span className="flex gap-1">
-            <input value={newSup} onChange={(e) => setNewSup(e.target.value)} placeholder={tr('Altro fornitore…')} className="px-2 py-1 border border-slate-300 rounded-lg w-40" />
-            <button type="button" onClick={addSupplier} className="px-2 rounded-lg border border-slate-300 cursor-pointer">{tr('Aggiungi')}</button>
+            <Input value={newSup} onChange={(e) => setNewSup(e.target.value)} placeholder={tr('Altro fornitore…')} className="w-40" />
+            <Button onClick={addSupplier}>{tr('Aggiungi')}</Button>
           </span>
         </div>
       </div>
-      <label className="font-bold text-slate-600 md:col-span-4">{tr('Note')}<input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} className={`${input} mt-1 font-normal`} /></label>
+      <Field className="md:col-span-4" label={tr('Note')}><Input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })}  /></Field>
       {err && <div className="md:col-span-4 text-rose-700">{err}</div>}
       <div className="md:col-span-4 flex justify-end gap-2">
-        <button type="button" onClick={onCancel} className="px-3 py-2 rounded-lg border border-slate-300 cursor-pointer">{tr('Annulla')}</button>
-        <button className="px-4 py-2 rounded-lg bg-sky-800 text-white font-bold cursor-pointer">{tr('Salva agenzia')}</button>
+        <Button onClick={onCancel}>{tr('Annulla')}</Button>
+        <Button type="submit" variant="primary">{tr('Salva agenzia')}</Button>
       </div>
     </form>
   );
@@ -313,9 +310,9 @@ export function MandatesPage() {
     { key: 'agent', label: tr('Agente'), defaultVisible: canAll, className: 'font-semibold', sortValue: (m) => m.userName || '', render: (m) => m.userName },
     {
       key: 'label', label: tr('Mandato'), primary: true, sortValue: (m) => m.label,
-      render: (m) => <><div className="font-bold text-slate-900">{m.label}</div><div className="text-slate-500">{m.kind === 'DIRETTO' ? tr('Mandato diretto') : tr('Tramite agenzia / terzista')}</div></>
+      render: (m) => <><div className="font-bold text-slate-900">{m.label}</div><div className="text-muted">{m.kind === 'DIRETTO' ? tr('Mandato diretto') : tr('Tramite agenzia / terzista')}</div></>
     },
-    { key: 'suppliers', label: tr('Fornitori'), className: 'max-w-xs', render: (m) => (m.suppliers.length ? m.suppliers.map((s) => s.name).join(', ') : <span className="text-slate-500">{tr('tutti')}</span>) },
+    { key: 'suppliers', label: tr('Fornitori'), className: 'max-w-xs', render: (m) => (m.suppliers.length ? m.suppliers.map((s) => s.name).join(', ') : <span className="text-muted">{tr('tutti')}</span>) },
     { key: 'code', label: tr('Codici'), className: 'font-mono', sortValue: (m) => m.agentCode || '', render: (m) => m.agentCode || '—' },
     { key: 'period', label: tr('Periodo'), className: 'whitespace-nowrap', sortValue: (m) => m.startDate || '', render: (m) => <>{m.startDate || '—'}{m.endDate ? ` → ${m.endDate}` : ''}</> },
     { key: 'status', label: tr('Stato'), sortValue: (m) => m.status, render: (m) => <span className={`px-2 py-0.5 rounded font-bold ${STATUS_TONE[m.status]}`}>{tr(m.status)}</span> },
@@ -323,14 +320,14 @@ export function MandatesPage() {
       key: 'modules', label: tr('Moduli'), className: 'space-y-1', sortValue: (m) => m.contracts,
       render: (m) => (
         <>
-          <Link to={`/pratiche/scadenze?canale=${encodeURIComponent(m.label)}`} className="block text-sky-800 hover:underline">{tr('{{contracts}} pratiche', { contracts: m.contracts })}</Link>
-          {!m.portalId && m.status !== 'CESSATO' && <Link to="/provvigioni" className="block text-sky-800 hover:underline">{m.plans ? tr('Piano provvigionale ({{plans}})', { plans: m.plans }) : tr('Aggiungi il piano provvigionale')}</Link>}
+          <Link to={`/pratiche/scadenze?canale=${encodeURIComponent(m.label)}`} className="block text-brand hover:underline">{tr('{{contracts}} pratiche', { contracts: m.contracts })}</Link>
+          {!m.portalId && m.status !== 'CESSATO' && <Link to="/provvigioni" className="block text-brand hover:underline">{m.plans ? tr('Piano provvigionale ({{plans}})', { plans: m.plans }) : tr('Aggiungi il piano provvigionale')}</Link>}
           {m.portalId && (
             m.portalLinked
               ? <span className="flex items-center gap-1 text-emerald-700"><Plug className="w-3.5 h-3.5" /> {tr('Portale collegato')}</span>
               : m.userId === user?.id
                 ? <Link to="/impostazioni/portale" className="flex items-center gap-1 text-amber-700 hover:underline"><Plug className="w-3.5 h-3.5" /> {tr('Collega il portale')}</Link>
-                : <span className="flex items-center gap-1 text-slate-500"><Plug className="w-3.5 h-3.5" /> {tr('Portale non collegato')}</span>
+                : <span className="flex items-center gap-1 text-muted"><Plug className="w-3.5 h-3.5" /> {tr('Portale non collegato')}</span>
           )}
         </>
       )
@@ -341,7 +338,7 @@ export function MandatesPage() {
   if (!user) return null;
   return (
     <div className="space-y-6 text-xs">
-      <p className="text-slate-500 text-sm">
+      <p className="text-muted text-sm">
         {tr('Ogni agente lavora con uno o più mandati:')} <b>{tr('diretti')}</b> {tr('con un fornitore oppure')} <b>{tr('tramite un\'agenzia / terzista')}</b> {tr('che offre più fornitori. Le pratiche si collegano al mandato con cui sono state firmate; se l\'agenzia ha un portale, la sincronizzazione porta le pratiche nel mandato giusto.')}
       </p>
       {err && <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800">{err} <button onClick={() => setErr('')} className="ml-2 underline">{tr('chiudi')}</button></div>}
@@ -350,13 +347,13 @@ export function MandatesPage() {
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="font-bold text-slate-800 text-sm flex items-center gap-1.5"><Handshake className="w-4 h-4 text-sky-700" />{canAll ? tr('Mandati degli agenti') : tr('I miei mandati')}</h2>
           {canAll && (
-            <select value={agentFilter} onChange={(e) => setAgentFilter(e.target.value)} className="border border-slate-300 rounded-lg px-2 py-1.5">
+            <Select aria-label={tr('Agente')} value={agentFilter} onChange={(e) => setAgentFilter(e.target.value)} className="w-auto">
               <option value="">{tr('Tutti gli utenti')}</option>
               {users.map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
-            </select>
+            </Select>
           )}
           <label className="flex items-center gap-1 text-slate-600"><input type="checkbox" checked={showCeased} onChange={(e) => setShowCeased(e.target.checked)} /> {tr('mostra cessati')}</label>
-          <button onClick={() => setEditM('new')} className="ml-auto inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-sky-800 text-white font-bold cursor-pointer"><Plus className="w-4 h-4" /> {tr('Nuovo mandato')}</button>
+          <Button onClick={() => setEditM('new')} variant="primary" className="ml-auto"><Plus className="w-4 h-4" /> {tr('Nuovo mandato')}</Button>
         </div>
         {editM && (
           <MandateForm
@@ -366,19 +363,19 @@ export function MandatesPage() {
             onNewAgency={() => setEditA('new')}
           />
         )}
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div className="bg-white rounded-xl border border-line overflow-hidden">
           <DataTable
             table={mandateTable}
             uppercaseHeaders={false}
             caption={tr('Mandati')}
             rowActions={(m) => (
               <>
-                <button type="button" onClick={() => setEditM(m)} title={tr('Modifica')} aria-label={tr('Modifica {{label}}', { label: m.label })} className="p-1 text-slate-500 hover:text-sky-700 cursor-pointer"><Pencil className="w-4 h-4" /></button>
-                {m.contracts === 0 && <button type="button" onClick={() => removeMandate(m)} title={tr('Elimina')} aria-label={tr('Elimina {{label}}', { label: m.label })} className="p-1 text-slate-500 hover:text-rose-600 cursor-pointer"><Trash2 className="w-4 h-4" /></button>}
+                <IconButton onClick={() => setEditM(m)} title={tr('Modifica')} label={tr('Modifica {{label}}', { label: m.label })}><Pencil className="w-4 h-4" /></IconButton>
+                {m.contracts === 0 && <IconButton onClick={() => removeMandate(m)} title={tr('Elimina')} label={tr('Elimina {{label}}', { label: m.label })} danger><Trash2 className="w-4 h-4" /></IconButton>}
               </>
             )}
             actionsLabel=""
-            empty={<div className="px-3 py-6 text-slate-500">{tr('Nessun mandato. Aggiungi i rapporti con cui lavori: agenzie / terzisti o fornitori diretti.')}</div>}
+            empty={<div className="px-3 py-6 text-muted">{tr('Nessun mandato. Aggiungi i rapporti con cui lavori: agenzie / terzisti o fornitori diretti.')}</div>}
           />
         </div>
       </section>
@@ -386,8 +383,8 @@ export function MandatesPage() {
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <h2 className="font-bold text-slate-800 text-sm flex items-center gap-1.5"><Building2 className="w-4 h-4 text-sky-700" />{tr('Agenzie e terzisti')}</h2>
-          <span className="text-slate-500">{tr('elenco condiviso: un\'agenzia inserita da un agente è disponibile anche per gli altri')}</span>
-          <button onClick={() => setEditA('new')} className="ml-auto inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-sky-800 text-sky-800 font-bold cursor-pointer"><Plus className="w-4 h-4" /> {tr('Nuova agenzia')}</button>
+          <span className="text-muted">{tr('elenco condiviso: un\'agenzia inserita da un agente è disponibile anche per gli altri')}</span>
+          <Button onClick={() => setEditA('new')} variant="outline" className="ml-auto"><Plus className="w-4 h-4" /> {tr('Nuova agenzia')}</Button>
         </div>
         {editA && (
           <AgencyForm
@@ -398,21 +395,21 @@ export function MandatesPage() {
         )}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
           {agencies.map((a) => (
-            <div key={a.id} className={`bg-white rounded-xl border p-3 space-y-1.5 ${a.active ? 'border-slate-200' : 'border-slate-200 opacity-60'}`}>
+            <div key={a.id} className={`bg-white rounded-xl border p-3 space-y-1.5 ${a.active ? 'border-line' : 'border-line opacity-60'}`}>
               <div className="flex items-center gap-2">
                 <span className="font-bold text-sm text-slate-900">{a.name}</span>
                 {!a.active && <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-bold">{tr('non attiva')}</span>}
-                {a.portalName && <span className="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-bold flex items-center gap-1"><Plug className="w-3 h-3" />{a.portalName}</span>}
-                <span className="ml-auto text-slate-500">{tr('{{activeMandates}} mandati{{v}}', { activeMandates: a.activeMandates, v: a.myMandates ? tr(' (anche tuo)') : '' })}</span>
-                {a.canEdit && <button onClick={() => setEditA(a)} title={tr('Modifica')} className="p-1 text-slate-500 hover:text-sky-700 cursor-pointer"><Pencil className="w-4 h-4" /></button>}
-                {a.canEdit && a.activeMandates === 0 && <button onClick={() => removeAgency(a)} title={tr('Elimina')} className="p-1 text-slate-500 hover:text-rose-600 cursor-pointer"><Trash2 className="w-4 h-4" /></button>}
+                {a.portalName && <span className="px-1.5 py-0.5 rounded bg-sky-100 text-brand font-bold flex items-center gap-1"><Plug className="w-3 h-3" />{a.portalName}</span>}
+                <span className="ml-auto text-muted">{tr('{{activeMandates}} mandati{{v}}', { activeMandates: a.activeMandates, v: a.myMandates ? tr(' (anche tuo)') : '' })}</span>
+                {a.canEdit && <IconButton onClick={() => setEditA(a)} label={tr('Modifica')}><Pencil className="w-4 h-4" /></IconButton>}
+                {a.canEdit && a.activeMandates === 0 && <IconButton onClick={() => removeAgency(a)} label={tr('Elimina')} danger><Trash2 className="w-4 h-4" /></IconButton>}
               </div>
-              <div className="text-slate-600">{tr('Fornitori:')} {a.suppliers.length ? a.suppliers.map((s) => s.name).join(', ') : <span className="text-slate-500">{tr('non indicati')}</span>}</div>
-              <div className="text-slate-500">{[a.partitaIva && tr('P.IVA {{partitaIva}}', { partitaIva: a.partitaIva }), a.referente, a.email, a.telefono].filter(Boolean).join(' · ') || '—'}</div>
-              {a.notes && <div className="text-slate-500 italic">{a.notes}</div>}
+              <div className="text-slate-600">{tr('Fornitori:')} {a.suppliers.length ? a.suppliers.map((s) => s.name).join(', ') : <span className="text-muted">{tr('non indicati')}</span>}</div>
+              <div className="text-muted">{[a.partitaIva && tr('P.IVA {{partitaIva}}', { partitaIva: a.partitaIva }), a.referente, a.email, a.telefono].filter(Boolean).join(' · ') || '—'}</div>
+              {a.notes && <div className="text-muted italic">{a.notes}</div>}
             </div>
           ))}
-          {agencies.length === 0 && <div className="text-slate-500">{tr('Nessuna agenzia inserita.')}</div>}
+          {agencies.length === 0 && <div className="text-muted">{tr('Nessuna agenzia inserita.')}</div>}
         </div>
       </section>
     </div>

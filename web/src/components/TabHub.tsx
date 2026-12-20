@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { TabBar, tabClass } from './ui/Tabs';
 import { useGuardedLink } from './ui/UnsavedChanges';
 
 export interface HubTab {
@@ -22,28 +23,21 @@ export function TabHub({ base, title, subtitle, tabs, actions }: { base: string;
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-extrabold text-slate-900">{title}</h1>
-          {subtitle && <p className="text-xs text-slate-500">{subtitle}</p>}
+          {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
         </div>
         {actions}
       </div>
       {visible.length > 1 && (
-        <div className="flex gap-1 border-b border-slate-200 overflow-x-auto overflow-y-hidden scrollbar-none lg:flex-wrap lg:overflow-visible" aria-label={title}>
-          {visible.map((t) => (
-            <Link
+        <TabBar role="navigation" aria-label={title}>
+          {visible.map((t) => {
+            const active = pathname === `${base}/${t.path}` || pathname.startsWith(`${base}/${t.path}/`);
+            return <Link
               key={t.path}
               to={`${base}/${t.path}`}
               onClick={(e) => guardLink(e, `${base}/${t.path}`)}
-              aria-current={pathname === `${base}/${t.path}` || pathname.startsWith(`${base}/${t.path}/`) ? 'page' : undefined}
-              className={`px-3.5 py-2 text-xs font-bold whitespace-nowrap border-b-2 -mb-px transition ${
-                pathname === `${base}/${t.path}` || pathname.startsWith(`${base}/${t.path}/`)
-                  ? 'border-sky-700 text-sky-900'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              {t.label}
-            </Link>
-          ))}
-        </div>
+              aria-current={active ? 'page' : undefined} className={tabClass(active)}>{t.label}</Link>;
+          })}
+        </TabBar>
       )}
       <Routes>
         {routable.map((t) => (

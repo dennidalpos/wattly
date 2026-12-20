@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Columns3, RotateCcw } from 'lucide-react';
 import { usePreference } from '../context/PreferencesContext';
 import { tr } from '../i18n';
+import { Button, IconButton } from './ui';
 
 export interface ColumnDef<K extends string = string> {
   key: K;
@@ -82,18 +83,16 @@ export function ColumnPicker<K extends string>({ cols }: { cols: ReturnType<type
 
   return (
     <div className="relative" ref={ref}>
-      <button
-        type="button"
+      <Button
         onClick={toggleOpen}
         aria-expanded={open}
-        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
         title={tr('Scegli le colonne da visualizzare')}
       >
         <Columns3 className="w-3.5 h-3.5" /> {tr('Colonne')}
-      </button>
+      </Button>
       {open && (
-        <div style={{ left, width: PANEL_WIDTH }} className="absolute z-30 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg p-2 text-xs">
-          <div className="px-1.5 pb-1.5 text-xs text-slate-500">{tr('Le tue scelte vengono ricordate.')}</div>
+        <div style={{ left, width: PANEL_WIDTH }} className="absolute z-30 mt-1 bg-white border border-line rounded-xl shadow-lg p-2 text-xs">
+          <div className="px-1.5 pb-1.5 text-xs text-muted">{tr('Le tue scelte vengono ricordate.')}</div>
           <ul className="max-h-80 overflow-y-auto">
             {cols.order.map((k, i) => {
               const d = byKey.get(k)!;
@@ -107,14 +106,14 @@ export function ColumnPicker<K extends string>({ cols }: { cols: ReturnType<type
                     onChange={() => cols.toggle(k)}
                     className="cursor-pointer"
                   />
-                  <label htmlFor={`col-${k}`} className={`flex-1 cursor-pointer ${d.required ? 'text-slate-500' : 'text-slate-700'}`}>{d.label}</label>
-                  <button type="button" aria-label={tr('Sposta {{label}} su', { label: d.label })} disabled={i === 0} onClick={() => cols.move(k, -1)} className="p-0.5 rounded text-slate-500 hover:text-slate-700 disabled:opacity-30 cursor-pointer"><ArrowUp className="w-3 h-3" /></button>
-                  <button type="button" aria-label={tr('Sposta {{label}} giù', { label: d.label })} disabled={i === cols.order.length - 1} onClick={() => cols.move(k, 1)} className="p-0.5 rounded text-slate-500 hover:text-slate-700 disabled:opacity-30 cursor-pointer"><ArrowDown className="w-3 h-3" /></button>
+                  <label htmlFor={`col-${k}`} className={`flex-1 cursor-pointer ${d.required ? 'text-muted' : 'text-slate-700'}`}>{d.label}</label>
+                  <IconButton label={tr('Sposta {{label}} su', { label: d.label })} disabled={i === 0} onClick={() => cols.move(k, -1)}><ArrowUp className="w-3 h-3" /></IconButton>
+                  <IconButton label={tr('Sposta {{label}} giù', { label: d.label })} disabled={i === cols.order.length - 1} onClick={() => cols.move(k, 1)}><ArrowDown className="w-3 h-3" /></IconButton>
                 </li>
               );
             })}
           </ul>
-          <button type="button" onClick={() => cols.reset()} className="mt-1 w-full inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold cursor-pointer">
+          <button type="button" onClick={() => cols.reset()} className="mt-1 w-full inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border border-line text-slate-600 hover:bg-slate-50 font-semibold cursor-pointer">
             <RotateCcw className="w-3 h-3" /> {tr('Ripristina predefinite')}
           </button>
         </div>

@@ -4,6 +4,7 @@ import { api, apiDownloadBlob, can } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { TableImportPanel } from '../components/TableImportPanel';
 import { tr } from '../i18n';
+import { Button, buttonClass } from '../components/ui';
 
 export function ImportExportPage() {
   const { user } = useAuth();
@@ -33,10 +34,10 @@ export function ImportExportPage() {
 
   return (
     <div className="space-y-6">
-      <p className="text-xs text-slate-500">{tr('Scarica i tuoi dati in Excel o CSV. Le copie di sicurezza automatiche sono in Impostazioni → Copie di sicurezza.')}</p>
+      <p className="text-xs text-muted">{tr('Scarica i tuoi dati in Excel o CSV. Le copie di sicurezza automatiche sono in Impostazioni → Copie di sicurezza.')}</p>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+        <div className="bg-white rounded-xl border border-line p-5 space-y-4">
           <h2 className="font-bold text-sm text-slate-900 flex items-center gap-2">
             <FileSpreadsheet className="w-5 h-5 text-emerald-700" />
             {tr('Scarica i dati')}
@@ -45,19 +46,19 @@ export function ImportExportPage() {
             {tr('Contiene i clienti e le pratiche che puoi vedere.')}
           </p>
           <div className="flex flex-wrap gap-3">
-            <button onClick={() => apiDownloadBlob('/api/io/export/xlsx', {}, 'wattly_export.xlsx')} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer">
+            <Button onClick={() => apiDownloadBlob('/api/io/export/xlsx', {}, 'wattly_export.xlsx')} variant="success">
               <FileSpreadsheet className="w-4 h-4" /> {tr('Excel (.xlsx)')}
-            </button>
-            <button onClick={() => apiDownloadBlob('/api/io/export/csv', {}, 'wattly_scadenze.csv')} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer">
+            </Button>
+            <Button onClick={() => apiDownloadBlob('/api/io/export/csv', {}, 'wattly_scadenze.csv')}>
               <Download className="w-4 h-4" /> {tr('CSV')}
-            </button>
+            </Button>
           </div>
         </div>
 
         <TableImportPanel />
 
         {(
-          <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+          <div className="bg-white rounded-xl border border-line p-5 space-y-4">
             <h2 className="font-bold text-sm text-slate-900 flex items-center gap-2">
               <Upload className="w-5 h-5 text-sky-700" />
               {tr('Stati delle pratiche da un file del portale')}
@@ -65,7 +66,7 @@ export function ImportExportPage() {
             <p className="text-xs text-slate-600">
               {tr('Di solito non serve:')} <strong>{tr('Aggiorna dal portale')}</strong> {tr('lo fa da solo. Usalo solo con un "Report Contratti" in Excel scaricato a mano.')}
             </p>
-            <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-sky-800 hover:bg-sky-900 text-white text-xs font-bold cursor-pointer">
+            <label className={buttonClass('primary')}>
               <Upload className="w-4 h-4" />
               {importing ? tr('Elaborazione…') : tr('Scegli il file Excel')}
               <input type="file" accept=".xlsx" className="hidden" onChange={(e) => handleImportCrm(e.target.files?.[0])} />
@@ -80,7 +81,7 @@ export function ImportExportPage() {
         )}
 
         {can(user, 'backup.manage') && (
-          <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3 md:col-span-2">
+          <div className="bg-white rounded-xl border border-line p-5 space-y-3 md:col-span-2">
             <h2 className="font-bold text-sm text-slate-900 flex items-center gap-2">
               <Database className="w-5 h-5 text-slate-700" />
               {tr('Copia del database')}
@@ -88,9 +89,9 @@ export function ImportExportPage() {
             <p className="text-xs text-slate-600">
               {tr('Scarica una copia completa del database (.db).')}
             </p>
-            <button onClick={() => apiDownloadBlob('/api/io/backup/db', {}, 'wattly_backup.db')} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer">
+            <Button onClick={() => apiDownloadBlob('/api/io/backup/db', {}, 'wattly_backup.db')}>
               <Download className="w-4 h-4" /> {tr('Scarica la copia')}
-            </button>
+            </Button>
           </div>
         )}
       </div>

@@ -2,14 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle, CheckCircle2, Download, ExternalLink, RotateCcw,
-  Search, Trash2, Upload, XCircle
+  Trash2, Upload, XCircle
 } from 'lucide-react';
 import { api, apiDownloadBlob, can } from '../api/client';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { useAuth } from '../context/AuthContext';
 import { ColumnPicker } from '../components/ColumnPicker';
 import { useConfirm } from '../components/ConfirmDialog';
-import { DataTable, DateText, EmptyState, useDataTable, useFormSnapshot, useToast, type DataColumn } from '../components/ui';
+import { Button, buttonClass, DataTable, DateText, EmptyState, Field, Input, SearchInput, Select, StatCard, useDataTable, useFormSnapshot, useToast, type DataColumn } from '../components/ui';
 import { tr } from '../i18n';
 
 type ModCol = 'supplierLabel' | 'category' | 'fileName' | 'sizeKb' | 'expiryDate' | 'offerStatus' | 'actions';
@@ -165,7 +165,7 @@ export function ModulisticaPage() {
     { key: 'category', label: tr('Categoria'), className: 'whitespace-nowrap', sortValue: (it) => it.category, render: (it) => <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">{it.category}</span> },
     {
       key: 'fileName', label: tr('Documento'), required: true, primary: true, sortValue: (it) => it.fileName,
-      render: (it) => <><div className="font-semibold text-slate-900 break-all">{it.fileName}</div><div className="text-xs text-slate-500">{it.folderPath || tr('Archivio')} · {it.fileType || 'FILE'}</div></>
+      render: (it) => <><div className="font-semibold text-slate-900 break-all">{it.fileName}</div><div className="text-xs text-muted">{it.folderPath || tr('Archivio')} · {it.fileType || 'FILE'}</div></>
     },
     { key: 'sizeKb', label: tr('Dim.'), align: 'right', className: 'font-mono text-slate-600 whitespace-nowrap', sortValue: (it) => it.sizeKb, render: (it) => tr('{{sizeKb}} KB', { sizeKb: it.sizeKb }) },
     { key: 'expiryDate', label: tr('Scadenza'), className: 'whitespace-nowrap', sortValue: (it) => it.expiryDate || '9999-12-31', render: (it) => <DateText value={it.expiryDate} relative warnDays={30} /> },
@@ -176,7 +176,7 @@ export function ModulisticaPage() {
           {it.offerStatus === 'VALIDA' && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold"><CheckCircle2 className="w-3 h-3" /> {tr('Valida')}</span>}
           {it.offerStatus === 'IN_SCADENZA' && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold"><AlertTriangle className="w-3 h-3" /> {tr('In scadenza')}</span>}
           {it.offerStatus === 'SCADUTA' && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold"><XCircle className="w-3 h-3" /> {tr('Scaduta')}</span>}
-          {it.offerStatus === 'ND' && <span className="text-slate-500">—</span>}
+          {it.offerStatus === 'ND' && <span className="text-muted">—</span>}
         </>
       )
     },
@@ -185,19 +185,19 @@ export function ModulisticaPage() {
       render: (it) => (
         <>
           {it.isLocal && (
-            <button type="button" onClick={() => apiDownloadBlob(`/api/modulistica/${it.id}/download`, {}, it.fileName)} className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 hover:bg-slate-100 font-semibold cursor-pointer">
+            <Button onClick={() => apiDownloadBlob(`/api/modulistica/${it.id}/download`, {}, it.fileName)} size="xs">
               <Download className="w-3.5 h-3.5" /> {tr('Scarica')}
-            </button>
+            </Button>
           )}
           {it.boxUrl && (
-            <a href={it.boxUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-sky-200 text-sky-800 hover:bg-sky-50 font-semibold">
+            <a href={it.boxUrl} target="_blank" rel="noreferrer" className={buttonClass('outline', 'xs')}>
               <ExternalLink className="w-3.5 h-3.5" /> {tr('Portale')}
             </a>
           )}
           {canManage && (
-            <button type="button" onClick={() => handleDelete(it)} className="inline-flex items-center gap-1 px-2 py-1 rounded border border-rose-200 text-rose-700 hover:bg-rose-50 cursor-pointer" title={tr('Elimina documento')} aria-label={tr('Elimina {{fileName}}', { fileName: it.fileName })}>
+            <Button onClick={() => handleDelete(it)} variant="dangerOutline" size="xs" title={tr('Elimina documento')} aria-label={tr('Elimina {{fileName}}', { fileName: it.fileName })}>
               <Trash2 className="w-3.5 h-3.5" />
-            </button>
+            </Button>
           )}
         </>
       )
@@ -209,47 +209,45 @@ export function ModulisticaPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted">
             {tr('Archivio interno documenti dei mandanti ({{v}})', { v: data?.lastUpdate ? tr('aggiornato al {{v}}', { v: data.lastUpdate.slice(0, 16).replace('T', ' ') }) : tr('database interno') })}
           </p>
         </div>
 
         {canManage && (
-          <button
-            type="button"
+          <Button
             onClick={() => setShowUpload(!showUpload)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-sky-800 hover:bg-sky-900 text-white text-xs font-bold cursor-pointer"
+            variant="primary"
           >
             <Upload className="w-4 h-4" />
             {tr('Carica Documento / CTE')}
-          </button>
+          </Button>
         )}
       </div>
 
       {showUpload && canManage && (
         <div className="bg-white rounded-xl border border-sky-200 p-4 grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
           <div>
-            <label className="block font-bold text-slate-600 mb-1">{tr('Fornitore')}</label>
-            <select value={upSupplierSlug} onChange={(e) => setUpSupplierSlug(e.target.value)} className="w-full border border-slate-300 rounded-lg px-2.5 py-2">
+            <Field label={tr('Fornitore')}>
+            <Select value={upSupplierSlug} onChange={(e) => setUpSupplierSlug(e.target.value)}>
               <option value={GENERAL_SLUG}>{tr('Generale (nessun fornitore)')}</option>
               {supplierOptions.filter((s) => s.slug !== GENERAL_SLUG).map((s) => <option key={s.slug} value={s.slug}>{s.label}</option>)}
-            </select>
+            </Select>
+            </Field>
             {catalog.length === 0 && (
-              <p className="mt-1 text-xs text-slate-500">{tr('Catalogo fornitori vuoto: aggiungili in')} <Link to="/impostazioni/mandati" className="font-bold text-sky-800 underline">{tr('Mandati e agenzie')}</Link>.</p>
+              <p className="mt-1 text-xs text-muted">{tr('Catalogo fornitori vuoto: aggiungili in')} <Link to="/impostazioni/mandati" className="font-bold text-brand underline">{tr('Mandati e agenzie')}</Link>.</p>
             )}
           </div>
-          <div>
-            <label className="block font-bold text-slate-600 mb-1">{tr('Categoria')}</label>
-            <select value={upCategory} onChange={(e) => setUpCategory(e.target.value)} className="w-full border border-slate-300 rounded-lg px-2.5 py-2">
+          <Field label={tr('Categoria')}>
+            <Select value={upCategory} onChange={(e) => setUpCategory(e.target.value)}>
               {CATEGORIES.filter((c) => c.value).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block font-bold text-slate-600 mb-1">{tr('Scadenza CTE (opzionale)')}</label>
-            <input type="date" value={upExpiry} onChange={(e) => setUpExpiry(e.target.value)} className="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
-          </div>
+            </Select>
+          </Field>
+          <Field label={tr('Scadenza CTE (opzionale)')}>
+            <Input type="date" value={upExpiry} onChange={(e) => setUpExpiry(e.target.value)} />
+          </Field>
           <div className="flex items-end">
-            <label className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold cursor-pointer">
+            <label className={buttonClass('success', 'md', 'w-full')}>
               <Upload className="w-4 h-4" />
               {uploading ? tr('Caricamento...') : tr('Seleziona File')}
               <input type="file" accept=".pdf,.xlsx,.xls,.docx,.doc,.csv,.zip" className="hidden" onChange={(e) => { void handleUploadDoc(e.target.files?.[0] || null); e.target.value = ''; }} />
@@ -260,91 +258,77 @@ export function ModulisticaPage() {
 
       {data && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div className="bg-white rounded-xl border border-slate-200 p-3.5">
-            <div className="text-xs font-bold text-slate-500 uppercase">{tr('Documenti in Archivio')}</div>
-            <div className="text-2xl font-extrabold text-slate-900 mt-1">{data.summary.total}</div>
-          </div>
-          <div className="bg-white rounded-xl border border-emerald-200 p-3.5">
-            <div className="text-xs font-bold text-emerald-700 uppercase">{tr('CTE Valide (con scad.)')}</div>
-            <div className="text-2xl font-extrabold text-emerald-700 mt-1">{data.summary.valid}</div>
-          </div>
-          <div className="bg-white rounded-xl border border-amber-200 p-3.5">
-            <div className="text-xs font-bold text-amber-700 uppercase">{tr('In Scadenza (≤ 30 gg)')}</div>
-            <div className="text-2xl font-extrabold text-amber-700 mt-1">{data.summary.expiring30}</div>
-          </div>
-          <div className="bg-white rounded-xl border border-rose-200 p-3.5">
-            <div className="text-xs font-bold text-rose-700 uppercase">{tr('Offerte Scadute')}</div>
-            <div className="text-2xl font-extrabold text-rose-700 mt-1">{data.summary.expired}</div>
-          </div>
+          <StatCard label={tr('Documenti in Archivio')} value={data.summary.total} />
+          <StatCard label={tr('CTE Valide (con scad.)')} value={data.summary.valid} tone="text-emerald-700" />
+          <StatCard label={tr('In Scadenza (≤ 30 gg)')} value={data.summary.expiring30} tone="text-amber-700" />
+          <StatCard label={tr('Offerte Scadute')} value={data.summary.expired} tone="text-rose-700" />
         </div>
       )}
 
       {/* Filtri */}
-      <form onSubmit={handleSearch} className="bg-white rounded-xl border border-slate-200 p-4 grid grid-cols-1 md:grid-cols-6 gap-2.5 text-xs">
-        <select
+      <form onSubmit={handleSearch} className="bg-white rounded-xl border border-line p-4 grid grid-cols-1 md:grid-cols-6 gap-2.5 text-xs">
+        <Select
+          aria-label={tr('Fornitore')}
           value={supplierSlug}
           onChange={(e) => setSupplierSlug(e.target.value)}
-          className="border border-slate-300 rounded-lg px-2.5 py-2"
+          className="w-auto"
         >
           <option value="">{tr('Tutti i fornitori')}</option>
           {supplierOptions.map((s) => <option key={s.slug} value={s.slug}>{s.label}</option>)}
           {supplierSlug && !supplierOptions.some((s) => s.slug === supplierSlug) && <option value={supplierSlug}>{supplierSlug}</option>}
-        </select>
+        </Select>
 
-        <select
+        <Select
+          aria-label={tr('Categoria')}
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          className="border border-slate-300 rounded-lg px-2.5 py-2"
+          className="w-auto"
         >
           {CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-        </select>
+        </Select>
 
-        <select
+        <Select
+          aria-label={tr('Scadenza')}
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="border border-slate-300 rounded-lg px-2.5 py-2"
+          className="w-auto"
         >
           <option value="">{tr('Tutti gli stati scadenza')}</option>
           <option value="VALIDA">{tr('Solo Valide')}</option>
           <option value="IN_SCADENZA">{tr('In scadenza (≤ 30 gg)')}</option>
           <option value="SCADUTA">{tr('Scadute')}</option>
           <option value="ND">{tr('Senza scadenza esplicita')}</option>
-        </select>
+        </Select>
 
-        <select
+        <Select
+          aria-label={tr('Formato')}
           value={fileTypeFilter}
           onChange={(e) => setFileTypeFilter(e.target.value)}
-          className="border border-slate-300 rounded-lg px-2.5 py-2"
+          className="w-auto"
         >
           <option value="">{tr('Tutti i formati')}</option>
           {fileTypes.map((ft) => <option key={ft} value={ft}>{ft}</option>)}
-        </select>
+        </Select>
 
         <div className="md:col-span-2 flex gap-2">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-500 absolute left-2.5 top-2.5" />
-            <input
+          <SearchInput label={tr('Cerca nome CTE, codice, cartella...')} className="flex-1"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={tr('Cerca nome CTE, codice, cartella...')}
-              className="w-full border border-slate-300 rounded-lg pl-8 pr-3 py-2"
             />
-          </div>
-          <button type="submit" className="px-3.5 py-2 rounded-lg bg-sky-800 text-white font-bold cursor-pointer">{tr('Cerca')}</button>
-          <button
-            type="button"
+          <Button type="submit" variant="primary">{tr('Cerca')}</Button>
+          <Button
             onClick={resetFilters}
-            className="px-2.5 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold cursor-pointer"
             title={tr('Reset filtri')}
           >
             <RotateCcw className="w-3.5 h-3.5" />
-          </button>
+          </Button>
         </div>
       </form>
 
       {/* Tabella */}
       <div className="flex justify-end"><ColumnPicker cols={table.cols} /></div>
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div className="bg-white rounded-xl border border-line overflow-hidden">
         <DataTable
           table={table}
           loading={!data}
@@ -352,7 +336,7 @@ export function ModulisticaPage() {
           empty={supplierSlug || category || statusFilter || fileTypeFilter || q.trim() ? (
             <EmptyState
               title={tr('Nessun documento con questa ricerca o questi filtri')}
-              action={<button type="button" onClick={resetFilters} className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold cursor-pointer"><RotateCcw className="w-3.5 h-3.5" /> {tr('Togli i filtri')}</button>}
+              action={<Button onClick={resetFilters}><RotateCcw className="w-3.5 h-3.5" /> {tr('Togli i filtri')}</Button>}
             />
           ) : (
             <EmptyState
@@ -362,7 +346,7 @@ export function ModulisticaPage() {
                   ? tr('Carica qui le CTE e i moduli dei mandanti con "Carica Documento / CTE", oppure collega il portale dell\'agenzia (se ne ha uno) per scaricarli in automatico.')
                   : tr('L\'ufficio non ha ancora caricato CTE e moduli dei mandanti. Se la tua agenzia ha un portale, collegalo per scaricarli in automatico.')
               }
-              action={<Link to="/impostazioni/portale" className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold">{tr('Portale agenzia')}</Link>}
+              action={<Link to="/impostazioni/portale" className={buttonClass('secondary')}>{tr('Portale agenzia')}</Link>}
             />
           )}
         />

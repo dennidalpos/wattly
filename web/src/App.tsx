@@ -82,7 +82,7 @@ function Shell() {
                   end={l.to === '/'}
                   onClick={(e) => { setNavOpen(false); guardLink(e, l.to); }}
                   className={({ isActive }) =>
-                    `flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-bold transition ${isActive ? 'bg-sky-800 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}`
+                    `flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-bold transition ${isActive ? 'bg-brand text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}`
                   }
                 >
                   <Icon className="w-4 h-4 shrink-0" />

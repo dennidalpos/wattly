@@ -8,11 +8,9 @@ import { channelLabel, CONTRACT_STATUSES, operationLabel, StatusBadge, statusLab
 import { ColumnPicker } from '../components/ColumnPicker';
 import { useConfirm } from '../components/ConfirmDialog';
 import { useAuth } from '../context/AuthContext';
-import { Button, DataTable, DateText, EmptyState, FilterBar, LoadError, SidePanel, useDataTable, useFormSnapshot, useToast, type DataColumn, type FilterDef } from '../components/ui';
+import { Button, buttonClass, DataTable, DateText, EmptyState, Field, FilterBar, Input, LoadError, Select, SidePanel, Textarea, useDataTable, useFormSnapshot, useToast, type DataColumn, type FilterDef } from '../components/ui';
 import { fmtDate, fmtEuro } from '../lib/format';
 import { tr } from '../i18n';
-
-const editInput = 'w-full border border-slate-300 rounded-lg px-2.5 py-2 font-normal focus:ring-2 focus:ring-sky-500 outline-none';
 
 interface MandateOption { id: number; userId: number; userName: string | null; label: string; status: string }
 
@@ -174,7 +172,7 @@ export function ContractsPage() {
       render: (c) => (
         <>
           <div className="font-bold text-slate-900">{c.expiryDate ? <DateText value={c.expiryDate} relative={['ATTIVO', 'SCADUTO'].includes(c.status)} /> : (c.isIndefinite ? tr('Indeterminato') : tr('Da attivazione'))}</div>
-          {c.signDate && <div className="text-xs text-slate-500">{tr('Stipula: {{signDate}}', { signDate: fmtDate(c.signDate) })}</div>}
+          {c.signDate && <div className="text-xs text-muted">{tr('Stipula: {{signDate}}', { signDate: fmtDate(c.signDate) })}</div>}
         </>
       )
     },
@@ -182,8 +180,8 @@ export function ContractsPage() {
       key: 'clientName', label: tr('Cliente'), required: true, primary: true, sortValue: (c) => c.clientName,
       render: (c) => (
         <>
-          <Link to={`/clienti/${c.clientId}`} className="inline-block max-md:py-1 font-bold text-sky-900 hover:underline">{c.clientName}</Link>
-          {c.crmContractCode && <div className="text-xs text-slate-500 font-mono">{c.crmContractCode}</div>}
+          <Link to={`/clienti/${c.clientId}`} className="inline-block max-md:py-1 font-bold text-brand-strong hover:underline">{c.clientName}</Link>
+          {c.crmContractCode && <div className="text-xs text-muted font-mono">{c.crmContractCode}</div>}
         </>
       )
     },
@@ -191,18 +189,18 @@ export function ContractsPage() {
       key: 'commodity', label: tr('Utenza / POD-PDR'), sortValue: (c) => `${c.commodity} ${c.podPdr || ''}`,
       render: (c) => (
         <>
-          <CommodityBadge commodity={c.commodity} /> <span className="text-slate-500">({c.priceType})</span>
-          {c.podPdr && <div className="text-xs font-mono text-slate-500">{c.podPdr}</div>}
+          <CommodityBadge commodity={c.commodity} /> <span className="text-muted">({c.priceType})</span>
+          {c.podPdr && <div className="text-xs font-mono text-muted">{c.podPdr}</div>}
         </>
       )
     },
-    { key: 'supplyAddress', label: tr('Indirizzo fornitura'), className: 'max-w-[260px]', sortValue: (c) => c.supplyAddress || '', render: (c) => c.supplyAddress || <span className="text-slate-500">—</span> },
+    { key: 'supplyAddress', label: tr('Indirizzo fornitura'), className: 'max-w-[260px]', sortValue: (c) => c.supplyAddress || '', render: (c) => c.supplyAddress || <span className="text-muted">—</span> },
     {
       key: 'supplierName', label: tr('Fornitore / Offerta'), sortValue: (c) => c.supplierName,
       render: (c) => (
         <>
           <div className="font-semibold text-slate-800">{c.supplierName}</div>
-          <div className="text-xs text-slate-500 max-w-[200px] truncate">{c.offerName || '—'}</div>
+          <div className="text-xs text-muted max-w-[200px] truncate">{c.offerName || '—'}</div>
         </>
       )
     },
@@ -297,15 +295,15 @@ export function ContractsPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs text-slate-500">{tr('{{n}} pratiche trovate', { n: sorted.length })}</p>
+          <p className="text-xs text-muted">{tr('{{n}} pratiche trovate', { n: sorted.length })}</p>
         </div>
         <div className="flex gap-2">
-          <button onClick={() => apiDownloadBlob('/api/io/export/xlsx', {}, 'wattly_export.xlsx')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer">
+          <Button onClick={() => apiDownloadBlob('/api/io/export/xlsx', {}, 'wattly_export.xlsx')} variant="success">
             <FileSpreadsheet className="w-4 h-4" /> {tr('Export Excel (.xlsx)')}
-          </button>
-          <button onClick={() => apiDownloadBlob('/api/io/export/csv', {}, 'wattly_scadenze.csv')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer">
+          </Button>
+          <Button onClick={() => apiDownloadBlob('/api/io/export/csv', {}, 'wattly_scadenze.csv')}>
             <Download className="w-4 h-4" /> {tr('Export CSV')}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -333,39 +331,31 @@ export function ContractsPage() {
         {editing && (
           <form id="contract-quick-edit" onSubmit={handleSaveEdit} className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
-              <label className="col-span-2 font-bold text-slate-600">{tr('Stato')}
-                <select value={editing.status} onChange={(e) => setE('status', e.target.value)} className={`${editInput} mt-1`}>
+              <Field className="col-span-2" label={tr('Stato')}><Select value={editing.status} onChange={(e) => setE('status', e.target.value)} >
                   {CONTRACT_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
-                </select>
-              </label>
-              <label className="font-bold text-slate-600">{tr('Data attivazione')}
-                <input type="date" value={editing.activationDate || ''} onChange={(e) => setE('activationDate', e.target.value || null)} className={`${editInput} mt-1`} />
-              </label>
-              <label className="font-bold text-slate-600">{tr('Durata (mesi)')}
-                <input type="number" min={0} value={editing.durationMonths ?? ''} onChange={(e) => setE('durationMonths', e.target.value ? Number(e.target.value) : null)} className={`${editInput} mt-1`} />
-              </label>
-              <label className="font-bold text-slate-600">{tr('Scadenza CE')}
-                <input type="date" value={editing.expiryDate || ''} onChange={(e) => setE('expiryDate', e.target.value || null)} className={`${editInput} mt-1`} />
-              </label>
+                </Select>
+              </Field>
+              <Field label={tr('Data attivazione')}><Input type="date" value={editing.activationDate || ''} onChange={(e) => setE('activationDate', e.target.value || null)}  />
+              </Field>
+              <Field label={tr('Durata (mesi)')}><Input type="number" min={0} value={editing.durationMonths ?? ''} onChange={(e) => setE('durationMonths', e.target.value ? Number(e.target.value) : null)}  />
+              </Field>
+              <Field label={tr('Scadenza CE')}><Input type="date" value={editing.expiryDate || ''} onChange={(e) => setE('expiryDate', e.target.value || null)}  />
+              </Field>
               <div />
-              <label className="font-bold text-slate-600">{tr('Provvigione attesa €')}
-                <input type="number" step="0.01" value={editing.commissionExpected ?? ''} onChange={(e) => setE('commissionExpected', e.target.value ? Number(e.target.value) : null)} className={`${editInput} mt-1`} />
-              </label>
-              <label className="font-bold text-slate-600">{tr('Provvigione pagata €')}
-                <input type="number" step="0.01" value={editing.commissionPaid ?? ''} onChange={(e) => setE('commissionPaid', e.target.value ? Number(e.target.value) : null)} className={`${editInput} mt-1`} />
-              </label>
-              <label className="font-bold text-slate-600">{tr('Data pagamento')}
-                <input type="date" value={editing.paymentDate || ''} onChange={(e) => setE('paymentDate', e.target.value || null)} className={`${editInput} mt-1`} />
-              </label>
-              <label className="col-span-2 font-bold text-slate-600">{tr('Note')}
-                <textarea rows={4} value={editing.notes || ''} onChange={(e) => setE('notes', e.target.value)} className={`${editInput} mt-1 font-normal`} />
-              </label>
+              <Field label={tr('Provvigione attesa €')}><Input type="number" step="0.01" value={editing.commissionExpected ?? ''} onChange={(e) => setE('commissionExpected', e.target.value ? Number(e.target.value) : null)}  />
+              </Field>
+              <Field label={tr('Provvigione pagata €')}><Input type="number" step="0.01" value={editing.commissionPaid ?? ''} onChange={(e) => setE('commissionPaid', e.target.value ? Number(e.target.value) : null)}  />
+              </Field>
+              <Field label={tr('Data pagamento')}><Input type="date" value={editing.paymentDate || ''} onChange={(e) => setE('paymentDate', e.target.value || null)}  />
+              </Field>
+              <Field className="col-span-2" label={tr('Note')}><Textarea rows={4} value={editing.notes || ''} onChange={(e) => setE('notes', e.target.value)}  />
+              </Field>
             </div>
-            <div className="text-slate-500 space-y-0.5 pt-2 border-t border-slate-100">
+            <div className="text-muted space-y-0.5 pt-2 border-t border-slate-100">
               <div>{tr(editing.commodity)} ({editing.priceType}){editing.podPdr ? ` · ${editing.podPdr}` : ''}</div>
               {editing.supplyAddress && <div>{editing.supplyAddress}</div>}
               {editing.mandateChannel && <div>{tr('Mandato / canale: {{mandateChannel}}', { mandateChannel: channelLabel(editing.mandateChannel) })}</div>}
-              <Link to={`/clienti/${editing.clientId}/pratiche`} className="inline-block font-bold text-sky-800 hover:underline">{tr('Apri la scheda del cliente')}</Link>
+              <Link to={`/clienti/${editing.clientId}/pratiche`} className="inline-block font-bold text-brand hover:underline">{tr('Apri la scheda del cliente')}</Link>
             </div>
           </form>
         )}
@@ -373,39 +363,39 @@ export function ContractsPage() {
 
       {selectedVisible.length > 0 && (
         <div className="sticky top-0 z-20 bg-sky-50 border border-sky-200 rounded-xl p-3 flex flex-wrap items-center gap-2 text-xs shadow-sm">
-          <span className="font-bold text-sky-900">{tr('{{n}} pratiche selezionate', { n: selectedVisible.length })}</span>
-          <select value={bulkMandate} onChange={(e) => setBulkMandate(e.target.value)} aria-label={tr('Mandato a cui collegare')} className="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white min-w-[220px]">
+          <span className="font-bold text-brand-strong">{tr('{{n}} pratiche selezionate', { n: selectedVisible.length })}</span>
+          <Select value={bulkMandate} onChange={(e) => setBulkMandate(e.target.value)} aria-label={tr('Mandato a cui collegare')} className="w-auto min-w-[220px]">
             <option value="">{tr('Scegli il mandato…')}</option>
             {mandates.map((m) => <option key={m.id} value={m.id}>{mandateText(m)}</option>)}
-          </select>
-          <button type="button" disabled={bulkBusy || !bulkMandate} onClick={() => runBulk(false)} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-800 hover:bg-sky-900 disabled:bg-slate-300 text-white font-bold cursor-pointer">
+          </Select>
+          <Button disabled={bulkBusy || !bulkMandate} onClick={() => runBulk(false)} variant="primary" size="sm">
             <Link2 className="w-3.5 h-3.5" /> {tr('Collega al mandato')}
-          </button>
-          <button type="button" disabled={bulkBusy} onClick={() => runBulk(true)} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 font-bold text-slate-700 cursor-pointer">
+          </Button>
+          <Button disabled={bulkBusy} onClick={() => runBulk(true)} size="sm">
             <Unlink className="w-3.5 h-3.5" /> {tr('Scollega')}
-          </button>
+          </Button>
           <button type="button" onClick={() => setSelected(new Set())} className="ml-auto px-3 py-1.5 rounded-lg text-slate-600 hover:underline cursor-pointer">{tr('Annulla selezione')}</button>
-          {mandates.length === 0 && <span className="w-full text-slate-600">{tr('Nessun mandato attivo: aggiungilo in')} <Link to="/impostazioni/mandati" className="font-bold text-sky-800 underline">{tr('Impostazioni → Mandati e agenzie')}</Link>.</span>}
+          {mandates.length === 0 && <span className="w-full text-slate-600">{tr('Nessun mandato attivo: aggiungilo in')} <Link to="/impostazioni/mandati" className="font-bold text-brand underline">{tr('Impostazioni → Mandati e agenzie')}</Link>.</span>}
         </div>
       )}
 
-      {loadError ? <LoadError message={loadError} onRetry={load} /> : <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      {loadError ? <LoadError message={loadError} onRetry={load} /> : <div className="bg-white rounded-xl border border-line overflow-hidden">
         <DataTable
           table={table}
           loading={loading}
           caption={tr('Pratiche')}
           selection={{ selected, onChange: (s) => setSelected(s as Set<number>), label: (c) => tr('Seleziona la pratica di {{clientName}}', { clientName: c.clientName }) }}
-          rowActions={(c) => <button type="button" onClick={() => setEditing(c)} className="px-2.5 py-1 rounded border border-slate-300 hover:bg-slate-100 font-semibold cursor-pointer">{tr('Modifica')}</button>}
+          rowActions={(c) => <Button onClick={() => setEditing(c)} size="xs">{tr('Modifica')}</Button>}
           empty={filtersActive ? (
             <EmptyState
               title={tr('Nessuna pratica con questa ricerca o questi filtri')}
-              action={<button type="button" onClick={resetFilters} className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold cursor-pointer"><RotateCcw className="w-3.5 h-3.5" /> {tr('Togli i filtri')}</button>}
+              action={<Button onClick={resetFilters}><RotateCcw className="w-3.5 h-3.5" /> {tr('Togli i filtri')}</Button>}
             />
           ) : (
             <EmptyState
               title={tr('Ancora nessuna pratica')}
               description={tr('Le pratiche si aggiungono dalla scheda del cliente (scheda Pratiche), arrivano dall\'import Excel/CSV oppure dal portale dell\'agenzia, se collegato.')}
-              action={<Link to="/clienti" className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-sky-800 hover:bg-sky-900 text-white font-bold">{tr('Vai ai clienti')}</Link>}
+              action={<Link to="/clienti" className={buttonClass('primary')}>{tr('Vai ai clienti')}</Link>}
             />
           )}
         />

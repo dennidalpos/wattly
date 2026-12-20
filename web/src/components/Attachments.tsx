@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Download, Eye, FileText, Image as ImageIcon, Paperclip, Upload } from 'lucide-react';
 import { api, apiDownloadBlob } from '../api/client';
-import { useToast } from './ui';
+import { Button, Dialog, IconButton, useToast } from './ui';
 import { tr } from '../i18n';
 
 type Row = Record<string, any>;
@@ -36,13 +36,13 @@ const isImage = (m: Row) => /\.(jpe?g|png|webp|bmp)$/i.test(String(m.originalNam
 /** Finestra di anteprima di un allegato (PDF o immagine). */
 export function MediaPreview({ item, onClose }: { item: Row; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={tr('Anteprima {{originalName}}', { originalName: item.originalName })} className="bg-white rounded-xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
+    <Dialog onClose={onClose} aria-label={tr('Anteprima {{originalName}}', { originalName: item.originalName })} className="m-auto w-[calc(100%-2rem)] max-w-4xl max-h-[90dvh] bg-white text-slate-900 rounded-xl overflow-hidden backdrop:bg-black/70">
+      <div className="max-h-[90dvh] flex flex-col">
         <div className="px-4 py-3 border-b flex items-center justify-between gap-2">
           <span className="font-bold text-sm break-all">{item.originalName}</span>
           <div className="flex gap-2 shrink-0">
-            <button type="button" onClick={() => apiDownloadBlob(`/api/media/${item.id}/download`, {}, item.originalName)} className="px-3 py-1 rounded bg-slate-100 text-xs font-bold cursor-pointer">{tr('Scarica')}</button>
-            <button type="button" onClick={onClose} className="px-3 py-1 rounded bg-slate-100 text-xs font-bold cursor-pointer">{tr('Chiudi')}</button>
+            <Button onClick={() => apiDownloadBlob(`/api/media/${item.id}/download`, {}, item.originalName)} size="xs">{tr('Scarica')}</Button>
+            <Button onClick={onClose} size="xs">{tr('Chiudi')}</Button>
           </div>
         </div>
         <div className="flex-1 overflow-auto bg-slate-100 p-4 flex items-center justify-center">
@@ -55,7 +55,7 @@ export function MediaPreview({ item, onClose }: { item: Row; onClose: () => void
           )}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -103,7 +103,7 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, supplyPo
   };
 
   const picker = (
-    <input ref={input} type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.bmp" className="sr-only" tabIndex={-1}
+    <input ref={input} type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.bmp" className="sr-only" tabIndex={-1} aria-hidden="true"
       onChange={(e) => { void upload(e.target.files); e.target.value = ''; }} />
   );
 
@@ -112,12 +112,12 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, supplyPo
       <span className="inline-flex flex-wrap items-center gap-1">
         {sorted.map((m) => (
           <button key={m.id} type="button" onClick={() => setPreview(m)} title={m.originalName} aria-label={tr('Apri {{originalName}}', { originalName: m.originalName })}
-            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-slate-300 hover:bg-slate-100 cursor-pointer">
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-field hover:bg-slate-100 cursor-pointer">
             <FileText className="w-3.5 h-3.5" aria-hidden="true" /> {categoryLabel(m.category)}
           </button>
         ))}
         <button type="button" disabled={busy} onClick={() => input.current?.click()} title={tr('Carica: {{title}}', { title })} aria-label={tr('Carica: {{title}}', { title })}
-          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-dashed border-slate-300 text-slate-500 hover:text-sky-800 hover:border-sky-400 cursor-pointer">
+          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-dashed border-field text-muted hover:text-brand hover:border-sky-400 cursor-pointer">
           <Upload className="w-3.5 h-3.5" aria-hidden="true" />{sorted.length === 0 && tr(' Carica')}
         </button>
         {picker}
@@ -127,26 +127,26 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, supplyPo
   }
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs space-y-2">
+    <div className="rounded-lg border border-line bg-slate-50 p-3 text-xs space-y-2">
       <div className="flex items-center justify-between gap-2">
         <span className="font-bold text-slate-700 inline-flex items-center gap-1"><Paperclip className="w-3.5 h-3.5" aria-hidden="true" /> {title}</span>
-        <button type="button" disabled={busy} onClick={() => input.current?.click()} className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white border border-slate-300 font-bold text-sky-800 hover:bg-sky-50 cursor-pointer disabled:opacity-50">
+        <Button disabled={busy} onClick={() => input.current?.click()} variant="outline" size="xs">
           <Upload className="w-3.5 h-3.5" aria-hidden="true" /> {busy ? tr('Caricamento…') : tr('Carica')}
-        </button>
+        </Button>
         {picker}
       </div>
       {sorted.length === 0 ? (
-        <p className="text-slate-500">{tr('Nessun file. Carica la scansione o la foto dell\'originale.')}</p>
+        <p className="text-muted">{tr('Nessun file. Carica la scansione o la foto dell\'originale.')}</p>
       ) : (
         <ul className="space-y-1">
           {sorted.map((m) => (
-            <li key={m.id} className="flex items-center gap-2 bg-white border border-slate-200 rounded px-2 py-1.5">
-              {isImage(m) ? <ImageIcon className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" /> : <FileText className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />}
-              <button type="button" onClick={() => setPreview(m)} className="flex-1 min-w-0 text-left truncate font-semibold text-slate-800 hover:text-sky-800 cursor-pointer" title={m.originalName}>
+            <li key={m.id} className="flex items-center gap-2 bg-white border border-line rounded px-2 py-1.5">
+              {isImage(m) ? <ImageIcon className="w-4 h-4 text-muted shrink-0" aria-hidden="true" /> : <FileText className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />}
+              <button type="button" onClick={() => setPreview(m)} className="flex-1 min-w-0 text-left truncate font-semibold text-slate-800 hover:text-brand cursor-pointer" title={m.originalName}>
                 {m.originalName}
               </button>
-              <button type="button" onClick={() => setPreview(m)} aria-label={tr('Anteprima {{originalName}}', { originalName: m.originalName })} title={tr('Anteprima')} className="text-slate-500 hover:text-sky-800 cursor-pointer"><Eye className="w-3.5 h-3.5" /></button>
-              <button type="button" onClick={() => apiDownloadBlob(`/api/media/${m.id}/download`, {}, m.originalName)} aria-label={tr('Scarica {{originalName}}', { originalName: m.originalName })} title={tr('Scarica')} className="text-slate-500 hover:text-sky-800 cursor-pointer"><Download className="w-3.5 h-3.5" /></button>
+              <IconButton onClick={() => setPreview(m)} label={tr('Anteprima {{originalName}}', { originalName: m.originalName })} title={tr('Anteprima')}><Eye className="w-3.5 h-3.5" /></IconButton>
+              <IconButton onClick={() => apiDownloadBlob(`/api/media/${m.id}/download`, {}, m.originalName)} label={tr('Scarica {{originalName}}', { originalName: m.originalName })} title={tr('Scarica')}><Download className="w-3.5 h-3.5" /></IconButton>
             </li>
           ))}
         </ul>

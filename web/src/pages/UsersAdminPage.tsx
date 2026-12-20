@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRightLeft, KeyRound, Pencil, Plus, RefreshCw, Search, Shield, Trash2, UserPlus } from 'lucide-react';
+import { ArrowRightLeft, KeyRound, Pencil, Plus, RefreshCw, Shield, Trash2, UserPlus } from 'lucide-react';
 import { api, ApiError, type Permission } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { fmtDateTime } from '../context/PortalContext';
 import { ColumnPicker } from '../components/ColumnPicker';
-import { Button, DataTable, Field, Input, Select, SidePanel, Textarea, useDataTable, useFormSnapshot, useToast, type DataColumn } from '../components/ui';
+import { Button, DataTable, Field, IconButton, Input, SearchInput, Select, SidePanel, tabClass, Textarea, useDataTable, useFormSnapshot, useToast, type DataColumn } from '../components/ui';
 import { useConfirm } from '../components/ConfirmDialog';
 import { tr } from '../i18n';
 import { channelLabel } from '../components/StatusBadge';
@@ -176,20 +176,20 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
         {user && (
           <div className="space-y-1.5">
             <div className="font-bold text-sm text-slate-800">{tr('Codici agente')}</div>
-            <p className="text-slate-500">{tr('Dipendono dai mandati: un agente può non averne, o averne uno per ogni mandato o fornitore.')}</p>
+            <p className="text-muted">{tr('Dipendono dai mandati: un agente può non averne, o averne uno per ogni mandato o fornitore.')}</p>
             {user.agentCodes.length ? (
-              <ul className="divide-y divide-slate-100 border border-slate-200 rounded-lg">
+              <ul className="divide-y divide-slate-100 border border-line rounded-lg">
                 {user.agentCodes.map((c, i) => (
                   <li key={i} className="px-2.5 py-1.5 flex justify-between gap-2">
                     <span><span className="font-mono font-bold">{c.code}</span>{c.supplierName ? ` · ${c.supplierName}` : ''}</span>
-                    <span className="text-slate-500">{channelLabel(c.mandate)}{c.status !== 'ATTIVO' ? ` (${tr(c.status).toLowerCase()})` : ''}</span>
+                    <span className="text-muted">{channelLabel(c.mandate)}{c.status !== 'ATTIVO' ? ` (${tr(c.status).toLowerCase()})` : ''}</span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <div className="text-slate-500 italic">{tr('Nessun codice agente{{v}}.', { v: user.mandates ? tr(' nei suoi mandati') : tr(' (nessun mandato)') })}</div>
+              <div className="text-muted italic">{tr('Nessun codice agente{{v}}.', { v: user.mandates ? tr(' nei suoi mandati') : tr(' (nessun mandato)') })}</div>
             )}
-            <Link to="/impostazioni/mandati" className="inline-block font-semibold text-sky-800 hover:underline">{tr('Gestisci mandati e codici →')}</Link>
+            <Link to="/impostazioni/mandati" className="inline-block font-semibold text-brand hover:underline">{tr('Gestisci mandati e codici →')}</Link>
           </div>
         )}
       </form>
@@ -245,20 +245,20 @@ function RolesSection({ roles, permissions, myRoleId, onChanged }: { roles: Role
 
   return (
     <div className="space-y-4">
-      <p className="text-xs text-slate-500 max-w-3xl">{tr('Ogni utente ha un ruolo. Senza permessi un ruolo vede e gestisce solo i propri clienti, mandati e collegamenti al portale. L\'Amministratore ha sempre tutti i permessi; gli altri ruoli si possono modificare e se ne possono creare di nuovi.')}</p>
+      <p className="text-xs text-muted max-w-3xl">{tr('Ogni utente ha un ruolo. Senza permessi un ruolo vede e gestisce solo i propri clienti, mandati e collegamenti al portale. L\'Amministratore ha sempre tutti i permessi; gli altri ruoli si possono modificare e se ne possono creare di nuovi.')}</p>
       <div className="grid xl:grid-cols-3 lg:grid-cols-2 gap-4">
         {roles.map((r) => {
           const locked = r.slug === 'admin' && r.isSystem;
           const d = draftOf(r);
           return (
-            <div key={r.id} className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 text-xs">
+            <div key={r.id} className="bg-white rounded-xl border border-line p-4 space-y-3 text-xs">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="font-bold text-sm text-slate-900 flex items-center gap-1.5"><Shield className="w-4 h-4 text-sky-700" /> {r.isSystem ? tr(r.name) : r.name}</div>
-                  <div className="text-slate-500">{r.description || (r.isSystem ? tr('Ruolo di sistema') : tr('Ruolo personalizzato'))} · {r.users} {r.users === 1 ? tr('utente') : tr('utenti')}</div>
+                  <div className="text-muted">{r.description || (r.isSystem ? tr('Ruolo di sistema') : tr('Ruolo personalizzato'))} · {r.users} {r.users === 1 ? tr('utente') : tr('utenti')}</div>
                 </div>
                 {!r.isSystem && (
-                  <button type="button" onClick={() => remove(r)} aria-label={tr('Elimina il ruolo {{name}}', { name: r.name })} className="p-1.5 rounded border border-slate-300 hover:bg-rose-50 cursor-pointer"><Trash2 className="w-3.5 h-3.5 text-rose-700" /></button>
+                  <IconButton onClick={() => remove(r)} label={tr('Elimina il ruolo {{name}}', { name: r.name })} outlined danger><Trash2 className="w-3.5 h-3.5 text-rose-700" /></IconButton>
                 )}
               </div>
               {groups.map((g) => (
@@ -267,7 +267,7 @@ function RolesSection({ roles, permissions, myRoleId, onChanged }: { roles: Role
                   {permissions.filter((p) => p.group === g).map((p) => {
                     const selfLock = !locked && r.id === myRoleId && p.key === 'users.manage';
                     return (
-                      <label key={p.key} className={`flex items-start gap-2 ${locked || selfLock ? 'text-slate-500' : 'cursor-pointer'}`}>
+                      <label key={p.key} className={`flex items-start gap-2 ${locked || selfLock ? 'text-muted' : 'cursor-pointer'}`}>
                         <input type="checkbox" className="mt-0.5" checked={locked || d.has(p.key)} disabled={locked || selfLock} onChange={() => toggle(r, p.key)} />
                         <span>{p.label}{selfLock ? tr(' (non puoi toglierlo al tuo ruolo)') : ''}</span>
                       </label>
@@ -283,7 +283,7 @@ function RolesSection({ roles, permissions, myRoleId, onChanged }: { roles: Role
             </div>
           );
         })}
-        <form onSubmit={create} className="bg-white rounded-xl border border-dashed border-slate-300 p-4 space-y-3 text-xs">
+        <form onSubmit={create} className="bg-white rounded-xl border border-dashed border-field p-4 space-y-3 text-xs">
           <div className="font-bold text-sm text-slate-800 flex items-center gap-1.5"><Plus className="w-4 h-4 text-sky-700" /> {tr('Nuovo ruolo')}</div>
           <Field label={tr('Nome *')}><Input required minLength={2} maxLength={60} value={newRole.name} onChange={(e) => setNewRole({ ...newRole, name: e.target.value })} placeholder={tr('Es. Capo area')} /></Field>
           <Field label={tr('Descrizione')}><Input value={newRole.description} onChange={(e) => setNewRole({ ...newRole, description: e.target.value })} /></Field>
@@ -376,7 +376,6 @@ export function UsersAdminPage() {
   };
 
   const assignable = clients.filter((c) => !assign.filter.trim() || `${c.displayName} ${c.agentName || ''}`.toLowerCase().includes(assign.filter.toLowerCase()));
-  const inp = 'w-full border border-slate-300 rounded-lg px-2.5 py-2';
 
   // Tabella unica (lotto v13): chiave 'users' mantenuta per colonne e ordinamento salvati
   const columns: DataColumn<UserRow, UserCol>[] = [
@@ -384,9 +383,9 @@ export function UsersAdminPage() {
       key: 'user', label: tr('Utente'), required: true, primary: true, sortValue: (u) => u.fullName,
       render: (u) => (
         <>
-          <button type="button" onClick={() => setPanel({ user: u })} className="font-bold text-slate-900 hover:text-sky-800 hover:underline cursor-pointer text-left">{u.fullName}</button>
-          <div className="text-xs text-slate-500 font-mono">{u.username}{u.codiceFiscale ? ` · ${u.codiceFiscale}` : ''}</div>
-          {u.email && <div className="text-xs text-slate-500">{u.email}</div>}
+          <button type="button" onClick={() => setPanel({ user: u })} className="font-bold text-slate-900 hover:text-brand hover:underline cursor-pointer text-left">{u.fullName}</button>
+          <div className="text-xs text-muted font-mono">{u.username}{u.codiceFiscale ? ` · ${u.codiceFiscale}` : ''}</div>
+          {u.email && <div className="text-xs text-muted">{u.email}</div>}
         </>
       )
     },
@@ -395,9 +394,9 @@ export function UsersAdminPage() {
       render: (u) => (
         <div className="inline-flex items-center gap-1">
           <Shield className="w-3.5 h-3.5 text-sky-700" />
-          <select value={u.roleId ?? ''} disabled={u.id === me?.id} aria-label={tr('Ruolo di {{fullName}}', { fullName: u.fullName })} onChange={(e) => patch(u, { roleId: Number(e.target.value) }, tr('Ruolo di {{fullName}} aggiornato.', { fullName: u.fullName }))} className="border border-slate-200 rounded px-1.5 py-0.5 text-xs bg-white">
+          <Select value={u.roleId ?? ''} disabled={u.id === me?.id} aria-label={tr('Ruolo di {{fullName}}', { fullName: u.fullName })} onChange={(e) => patch(u, { roleId: Number(e.target.value) }, tr('Ruolo di {{fullName}} aggiornato.', { fullName: u.fullName }))} className="w-auto py-1">
             {roles.map((r) => <option key={r.id} value={r.id}>{r.isSystem ? tr(r.name) : r.name}</option>)}
-          </select>
+          </Select>
         </div>
       )
     },
@@ -405,7 +404,7 @@ export function UsersAdminPage() {
       key: 'codes', label: tr('Codici agente'), className: 'text-slate-600', sortValue: (u) => u.agentCodes.map((c) => c.code).join(' '),
       render: (u) => (u.agentCodes.length
         ? <span className="font-mono">{u.agentCodes.map((c) => (c.supplierName ? `${c.code} (${c.supplierName})` : c.code)).join(', ')}</span>
-        : <span className="text-slate-500">{u.mandates ? tr('nessuno') : tr('nessun mandato')}</span>)
+        : <span className="text-muted">{u.mandates ? tr('nessuno') : tr('nessun mandato')}</span>)
     },
     { key: 'portfolio', label: tr('Portafoglio'), className: 'text-slate-600', sortValue: (u) => u.clients ?? 0, render: (u) => tr('{{clients}} clienti · {{contracts}} pratiche · {{mandates}} mandati', { clients: u.clients ?? 0, contracts: u.contracts ?? 0, mandates: u.mandates }) },
     { key: 'portal', label: tr('Portale'), className: 'text-slate-600', sortValue: (u) => u.lastPortalSync || '', render: (u) => (u.portalAccounts ? tr('collegato · {{lastPortalSync}}', { lastPortalSync: fmtDateTime(u.lastPortalSync) }) : '—') },
@@ -422,29 +421,28 @@ export function UsersAdminPage() {
       key: 'actions', label: tr('Azioni'), required: true, align: 'right', className: 'whitespace-nowrap space-x-1',
       render: (u) => (
         <>
-          <button type="button" onClick={() => setPanel({ user: u })} className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-300 hover:bg-slate-100 font-semibold cursor-pointer"><Pencil className="w-3 h-3" /> {tr('Scheda')}</button>
-          <button type="button" onClick={() => resetPassword(u)} className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-300 hover:bg-slate-100 font-semibold cursor-pointer"><KeyRound className="w-3 h-3" /> {tr('Reset password')}</button>
+          <Button onClick={() => setPanel({ user: u })} size="xs"><Pencil className="w-3 h-3" /> {tr('Scheda')}</Button>
+          <Button onClick={() => resetPassword(u)} size="xs"><KeyRound className="w-3 h-3" /> {tr('Reset password')}</Button>
           {u.id !== me?.id && (
-            <button type="button" onClick={() => patch(u, { active: !u.active }, u.active ? tr('Utente disattivato.') : tr('Utente riattivato.'))} className="px-2 py-1 rounded border border-slate-300 hover:bg-slate-100 font-semibold cursor-pointer">
+            <Button onClick={() => patch(u, { active: !u.active }, u.active ? tr('Utente disattivato.') : tr('Utente riattivato.'))} size="xs">
               {u.active ? tr('Disattiva') : tr('Riattiva')}
-            </button>
+            </Button>
           )}
         </>
       )
     }
   ];
   const table = useDataTable({ rows: filtered, columns, rowKey: (u) => u.id, persistKey: 'users', defaultSort: { key: 'status' } });
-  const tabCls = (v: string) => `px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${view === v ? 'bg-sky-800 text-white' : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`;
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex gap-1" role="tablist" aria-label={tr('Utenti e ruoli')}>
-          <button type="button" role="tab" aria-selected={view === 'users'} onClick={() => setView('users')} className={tabCls('users')}>{tr('Utenti ({{n}})', { n: users.length })}</button>
-          <button type="button" role="tab" aria-selected={view === 'roles'} onClick={() => setView('roles')} className={tabCls('roles')}>{tr('Ruoli e permessi ({{n}})', { n: roles.length })}</button>
+          <button type="button" role="tab" aria-selected={view === 'users'} onClick={() => setView('users')} className={tabClass(view === 'users')}>{tr('Utenti ({{n}})', { n: users.length })}</button>
+          <button type="button" role="tab" aria-selected={view === 'roles'} onClick={() => setView('roles')} className={tabClass(view === 'roles')}>{tr('Ruoli e permessi ({{n}})', { n: roles.length })}</button>
         </div>
         {view === 'users' && (
-          <button onClick={() => setPanel({ user: null })} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-sky-800 text-white text-xs font-bold cursor-pointer"><UserPlus className="w-3.5 h-3.5" /> {tr('Nuovo utente')}</button>
+          <Button onClick={() => setPanel({ user: null })} variant="primary"><UserPlus className="w-3.5 h-3.5" /> {tr('Nuovo utente')}</Button>
         )}
       </div>
 
@@ -455,14 +453,11 @@ export function UsersAdminPage() {
         <RolesSection roles={roles} permissions={permissions} myRoleId={me?.roleId ?? null} onChanged={load} />
       ) : (
         <>
-          <p className="text-xs text-slate-500 max-w-3xl">{tr('Ogni agente accede con il proprio utente. Cosa vede e cosa può fare dipende dal ruolo (linguetta')} <em>{tr('Ruoli e permessi')}</em>{tr('). I codici agente dipendono dai mandati: si inseriscono in Impostazioni → Mandati e agenzie. Il collegamento al portale lo fa ciascun agente da Impostazioni → Portale.')}</p>
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-            <div className="p-3 border-b border-slate-200 bg-slate-50">
+          <p className="text-xs text-muted max-w-3xl">{tr('Ogni agente accede con il proprio utente. Cosa vede e cosa può fare dipende dal ruolo (linguetta')} <em>{tr('Ruoli e permessi')}</em>{tr('). I codici agente dipendono dai mandati: si inseriscono in Impostazioni → Mandati e agenzie. Il collegamento al portale lo fa ciascun agente da Impostazioni → Portale.')}</p>
+          <div className="bg-white rounded-xl border border-line overflow-hidden">
+            <div className="p-3 border-b border-line bg-slate-50">
               <div className="flex items-center justify-between gap-2">
-                <div className="relative max-w-sm flex-1">
-                  <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2.5" />
-                  <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr('Cerca per nome, username, C.F., codice…')} className="w-full pl-8 pr-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-xs" />
-                </div>
+                <SearchInput label={tr('Cerca per nome, username, C.F., codice…')} className="max-w-sm flex-1" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr('Cerca per nome, username, C.F., codice…')} />
                 <ColumnPicker cols={table.cols} />
               </div>
             </div>
@@ -470,40 +465,40 @@ export function UsersAdminPage() {
           </div>
 
           <div className="grid lg:grid-cols-2 gap-4">
-            <form onSubmit={doTransfer} className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 text-xs">
+            <form onSubmit={doTransfer} className="bg-white rounded-xl border border-line p-4 space-y-3 text-xs">
               <div className="font-bold text-sm text-slate-800 flex items-center gap-1.5"><ArrowRightLeft className="w-4 h-4 text-sky-700" /> {tr('Trasferisci tutto il portafoglio')}</div>
-              <p className="text-slate-500">{tr('Utile per assegnare a un agente i clienti caricati da un altro utente, o quando un agente lascia il team.')}</p>
+              <p className="text-muted">{tr('Utile per assegnare a un agente i clienti caricati da un altro utente, o quando un agente lascia il team.')}</p>
               <div className="grid grid-cols-2 gap-2">
-                <select required value={transfer.from} onChange={(e) => setTransfer({ ...transfer, from: e.target.value })} className={inp} aria-label={tr('Da')}>
+                <Select required value={transfer.from} onChange={(e) => setTransfer({ ...transfer, from: e.target.value })} aria-label={tr('Da')}>
                   <option value="">{tr('Da…')}</option>
                   {users.filter((u) => u.clients > 0 || u.mandates > 0 || u.portalAccounts > 0).map((u) => <option key={u.id} value={u.id}>{u.fullName} ({u.clients})</option>)}
-                </select>
-                <select required value={transfer.to} onChange={(e) => setTransfer({ ...transfer, to: e.target.value })} className={inp} aria-label="A">
+                </Select>
+                <Select required value={transfer.to} onChange={(e) => setTransfer({ ...transfer, to: e.target.value })} aria-label="A">
                   <option value="">A…</option>
                   {users.filter((u) => u.active).map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
-                </select>
+                </Select>
               </div>
               <label className="flex items-start gap-2 cursor-pointer">
                 <input type="checkbox" className="mt-0.5" checked={transfer.includeMandates} onChange={(e) => setTransfer({ ...transfer, includeMandates: e.target.checked })} />
-                <span>{tr('Anche mandati (con codici e piani provvigionali), collegamenti al portale e dati scaricati dal portale.')} <span className="text-slate-500">{tr('Da usare quando lo stesso lavoro cambia intestatario; non quando un agente lascia il team.')}</span></span>
+                <span>{tr('Anche mandati (con codici e piani provvigionali), collegamenti al portale e dati scaricati dal portale.')} <span className="text-muted">{tr('Da usare quando lo stesso lavoro cambia intestatario; non quando un agente lascia il team.')}</span></span>
               </label>
-              <button className="px-3 py-2 rounded-lg bg-slate-800 text-white font-bold cursor-pointer">{tr('Trasferisci')}</button>
+              <Button type="submit">{tr('Trasferisci')}</Button>
             </form>
 
-            <form onSubmit={doAssign} className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 text-xs">
+            <form onSubmit={doAssign} className="bg-white rounded-xl border border-line p-4 space-y-3 text-xs">
               <div className="font-bold text-sm text-slate-800 flex items-center gap-1.5"><RefreshCw className="w-4 h-4 text-sky-700" /> {tr('Riassegna un singolo cliente')}</div>
-              <input value={assign.filter} onChange={(e) => setAssign({ ...assign, filter: e.target.value })} placeholder={tr('Cerca cliente…')} className={inp} />
+              <Input value={assign.filter} onChange={(e) => setAssign({ ...assign, filter: e.target.value })} placeholder={tr('Cerca cliente…')} aria-label={tr('Cerca clienti')} />
               <div className="grid grid-cols-2 gap-2">
-                <select required value={assign.clientId} onChange={(e) => setAssign({ ...assign, clientId: e.target.value })} className={inp} aria-label={tr('Cliente')}>
+                <Select required value={assign.clientId} onChange={(e) => setAssign({ ...assign, clientId: e.target.value })} aria-label={tr('Cliente')}>
                   <option value="">{tr('Cliente…')}</option>
                   {assignable.slice(0, 300).map((c) => <option key={c.id} value={c.id}>{c.displayName} ({c.agentName || 'n/d'})</option>)}
-                </select>
-                <select required value={assign.agentId} onChange={(e) => setAssign({ ...assign, agentId: e.target.value })} className={inp} aria-label={tr('Agente')}>
+                </Select>
+                <Select required value={assign.agentId} onChange={(e) => setAssign({ ...assign, agentId: e.target.value })} aria-label={tr('Agente')}>
                   <option value="">{tr('Agente…')}</option>
                   {users.filter((u) => u.active).map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
-                </select>
+                </Select>
               </div>
-              <button className="px-3 py-2 rounded-lg bg-slate-800 text-white font-bold cursor-pointer">{tr('Riassegna cliente e pratiche')}</button>
+              <Button type="submit">{tr('Riassegna cliente e pratiche')}</Button>
             </form>
           </div>
         </>

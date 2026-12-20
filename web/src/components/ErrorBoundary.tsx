@@ -33,10 +33,10 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode; 
             ? tr('Il gestionale è stato aggiornato mentre era aperto: ricaricare la pagina per usare la versione nuova.')
             : tr('Si è verificato un errore imprevisto. Ricaricare la pagina; se il problema si ripete, avvisare l\'amministratore indicando cosa si stava facendo.')}
         </p>
-        <details className="text-xs text-slate-500"><summary className="cursor-pointer">{tr('Dettaglio tecnico')}</summary>{this.state.error.message}</details>
+        <details className="text-xs text-muted"><summary className="cursor-pointer">{tr('Dettaglio tecnico')}</summary>{this.state.error.message}</details>
         <div className="flex gap-2">
-          <button onClick={() => window.location.reload()} className="px-4 py-2 rounded-lg bg-sky-800 text-white font-bold cursor-pointer">{tr('Ricarica')}</button>
-          <button onClick={() => { window.location.href = '/'; }} className="px-4 py-2 rounded-lg border border-slate-300 font-bold cursor-pointer">{tr('Torna a Oggi')}</button>
+          <button onClick={() => window.location.reload()} className="px-4 py-2 rounded-lg bg-brand text-white font-bold cursor-pointer">{tr('Ricarica')}</button>
+          <button onClick={() => { window.location.href = '/'; }} className="px-4 py-2 rounded-lg border border-field font-bold cursor-pointer">{tr('Torna a Oggi')}</button>
         </div>
       </div>
     );

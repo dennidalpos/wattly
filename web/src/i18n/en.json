@@ -1270,5 +1270,11 @@
   "{{n}} pratiche trovate": "{{n}} contracts found",
   "Scadute o in scadenza": "Expired or expiring",
   "Situazione": "Situation",
-  "Tipo prezzo": "Price type"
+  "Tipo prezzo": "Price type",
+  "Comuni trovati": "Municipalities found",
+  "Scheda cliente": "Client record",
+  "Giorno": "Day",
+  "Mese": "Month",
+  "Anno": "Year",
+  "Formato": "Format"
 }

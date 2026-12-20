@@ -4,7 +4,7 @@ import { tr } from '../i18n';
 
 export function fieldToneClass(value: string | null | undefined, isValid: boolean): string {
   const hasVal = String(value || '').trim().length > 0;
-  if (!hasVal) return 'border-slate-300';
+  if (!hasVal) return 'border-field';
   return isValid
     ? 'border-emerald-500 bg-emerald-50/30 focus:border-emerald-600'
     : 'border-rose-500 bg-rose-50/40 focus:border-rose-600';

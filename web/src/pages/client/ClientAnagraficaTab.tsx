@@ -10,28 +10,22 @@ import { AttachmentBox, ID_DOC_CATEGORIES, ID_DOC_CATEGORY_OF } from '../../comp
 import { ComuneAutocomplete, type ComuneHit } from '../../components/ComuneAutocomplete';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { fieldToneClass, ValidationBadge } from '../../components/ValidationBadge';
-import { Button, useAllowLeave, useToast } from '../../components/ui';
+import { Button, Field, fieldErrorClass, Input, Select, Textarea, useAllowLeave, useToast } from '../../components/ui';
 import { fmtDate } from '../../lib/format';
 import { tr } from '../../i18n';
 
 type Row = Record<string, any>;
 
-const INPUT = 'w-full border border-slate-300 rounded-lg px-2.5 py-2';
 
 /** Campo con etichetta (eventuale indicatore di validità accanto). */
-function F({ label, badge, className, children }: { label: string; badge?: React.ReactNode; className?: string; children: React.ReactNode }) {
-  return (
-    <div className={className}>
-      <label className="block font-bold text-slate-600 mb-1">{label}{badge}</label>
-      {children}
-    </div>
-  );
+function F({ label, badge, error, className, children }: { label: string; badge?: React.ReactNode; error?: React.ReactNode; className?: string; children: React.ReactElement<Record<string, unknown>> }) {
+  return <Field label={badge ? <>{label}{badge}</> : label} error={error} className={className}>{children}</Field>;
 }
 
 /** Blocco della scheda: titolo, campi e (se c'è) l'allegato originale affiancato. */
 function Block({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="border-t border-slate-200 pt-4 first:border-t-0 first:pt-0">
+    <section className="border-t border-line pt-4 first:border-t-0 first:pt-0">
       <h3 className="font-bold text-slate-800 mb-3">{title}</h3>
       <div className={aside ? 'grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-4 items-start' : ''}>
         <div className={`grid grid-cols-1 sm:grid-cols-2 gap-3 ${aside ? '' : 'md:grid-cols-4'}`}>{children}</div>
@@ -69,11 +63,10 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
     setForm((prev) => ({ ...prev, [k]: v }));
     setFieldErr((fe) => (fe?.field === k ? null : fe));
   };
-  const fieldError = (k: string) =>
-    fieldErr?.field === k ? <p role="alert" className="mt-1 text-xs font-semibold text-rose-700">{fieldErr.text}</p> : null;
+  const errorOf = (k: string) => fieldErr?.field === k && fieldErr.text;
   /** Classe del campo: rosso se il server l'ha rifiutato, altrimenti colore di validità. */
   const tone = (k: string, value: unknown, ok: boolean) =>
-    `w-full border rounded-lg px-2.5 py-2 ${fieldErr?.field === k ? 'border-rose-500 bg-rose-50' : fieldToneClass(value as string, ok)}`;
+    fieldErr?.field === k ? fieldErrorClass : fieldToneClass(value as string, ok);
 
   const handleComputeCf = async () => {
     let belf = birthBelfiore;
@@ -158,52 +151,50 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
   );
 
   return (
-    <form onSubmit={saveClient} className="bg-white rounded-xl border border-slate-200 p-5 space-y-5 text-xs">
+    <form onSubmit={saveClient} className="bg-white rounded-xl border border-line p-5 space-y-5 text-xs">
       <Block title={isPriv ? tr('Cliente') : tr('Azienda')}>
         <F label={tr('Tipo cliente')}>
-          <select value={form.clientType || 'PRIVATE'} onChange={(e) => setF('clientType', e.target.value)} className={INPUT}>
+          <Select value={form.clientType || 'PRIVATE'} onChange={(e) => setF('clientType', e.target.value)}>
             <option value="PRIVATE">{tr('Privato')}</option>
             <option value="BUSINESS">{tr('Azienda / P.IVA')}</option>
             <option value="CONDOMINIUM">{tr('Condominio')}</option>
-          </select>
+          </Select>
         </F>
         {isPriv ? (
           <>
-            <F label={tr('Cognome')}><input value={form.cognome || ''} onChange={(e) => setF('cognome', e.target.value.toUpperCase())} className={INPUT} /></F>
-            <F label={tr('Nome')}><input value={form.nome || ''} onChange={(e) => setF('nome', e.target.value.toUpperCase())} className={INPUT} /></F>
+            <F label={tr('Cognome')}><Input value={form.cognome || ''} onChange={(e) => setF('cognome', e.target.value.toUpperCase())} /></F>
+            <F label={tr('Nome')}><Input value={form.nome || ''} onChange={(e) => setF('nome', e.target.value.toUpperCase())} /></F>
             <div>
-              <label className="block font-bold text-slate-600 mb-1">{tr('Codice fiscale')}<ValidationBadge value={form.codiceFiscale} isValid={validateCF(form.codiceFiscale).ok} /></label>
-              <input value={form.codiceFiscale || ''} onChange={(e) => setF('codiceFiscale', e.target.value.toUpperCase())} aria-invalid={fieldErr?.field === 'codiceFiscale' || undefined} className={`${tone('codiceFiscale', form.codiceFiscale, validateCF(form.codiceFiscale).ok)} font-mono`} />
-              {fieldError('codiceFiscale')}
+              <F label={tr('Codice fiscale')} badge={<ValidationBadge value={form.codiceFiscale} isValid={validateCF(form.codiceFiscale).ok} />} error={errorOf('codiceFiscale')}>
+              <Input value={form.codiceFiscale || ''} onChange={(e) => setF('codiceFiscale', e.target.value.toUpperCase())} className={`${tone('codiceFiscale', form.codiceFiscale, validateCF(form.codiceFiscale).ok)} font-mono`} />
+              </F>
               <div className="mt-1 flex gap-3">
-                <button type="button" onClick={handleComputeCf} title={tr('Calcola dal nome e dai dati di nascita')} className="inline-flex items-center gap-0.5 font-bold text-sky-800 hover:underline cursor-pointer"><Calculator className="w-3 h-3" /> {tr('Calcola')}</button>
+                <button type="button" onClick={handleComputeCf} title={tr('Calcola dal nome e dai dati di nascita')} className="inline-flex items-center gap-0.5 font-bold text-brand hover:underline cursor-pointer"><Calculator className="w-3 h-3" /> {tr('Calcola')}</button>
                 <button type="button" onClick={handleDecodeCf} title={tr('Ricava data, sesso e comune di nascita dal codice')} className="inline-flex items-center gap-0.5 font-bold text-amber-800 hover:underline cursor-pointer"><Sparkles className="w-3 h-3" /> {tr('Ricava i dati di nascita')}</button>
               </div>
             </div>
-            <F label={tr('Data di nascita')}><input type="date" value={form.birthDate || ''} onChange={(e) => setF('birthDate', e.target.value)} className={INPUT} /></F>
+            <F label={tr('Data di nascita')}><Input type="date" value={form.birthDate || ''} onChange={(e) => setF('birthDate', e.target.value)} /></F>
             <F label={tr('Comune di nascita')}>
               <ComuneAutocomplete
                 value={form.birthPlace || ''}
                 onChange={(v) => { setF('birthPlace', v); setBirthBelfiore(''); }}
                 onSelect={(c) => { setBirthBelfiore(c.belf); setForm((p) => ({ ...p, birthPlace: c.nome, birthProv: c.prov })); }}
-                className="py-2"
               />
             </F>
             <F label={tr('Prov. nascita')} badge={<ValidationBadge value={form.birthProv} isValid={validateProv(form.birthProv)} />}>
-              <input maxLength={2} value={form.birthProv || ''} onChange={(e) => setF('birthProv', e.target.value.toUpperCase())} className={tone('birthProv', form.birthProv, validateProv(form.birthProv))} />
+              <Input maxLength={2} value={form.birthProv || ''} onChange={(e) => setF('birthProv', e.target.value.toUpperCase())} className={tone('birthProv', form.birthProv, validateProv(form.birthProv))} />
             </F>
             <F label={tr('Sesso')}>
-              <select value={form.sesso || ''} onChange={(e) => setF('sesso', e.target.value)} className={INPUT}>
+              <Select value={form.sesso || ''} onChange={(e) => setF('sesso', e.target.value)}>
                 <option value="">—</option><option value="M">M</option><option value="F">F</option>
-              </select>
+              </Select>
             </F>
           </>
         ) : (
           <>
-            <F label={tr('Ragione sociale')} className="md:col-span-2"><input value={form.ragioneSociale || form.displayName || ''} onChange={(e) => setF('ragioneSociale', e.target.value.toUpperCase())} className={INPUT} /></F>
-            <F label={tr('Partita IVA')} badge={<ValidationBadge value={form.partitaIva} isValid={validatePIVA(form.partitaIva).ok} />}>
-              <input value={form.partitaIva || ''} onChange={(e) => setF('partitaIva', e.target.value)} aria-invalid={fieldErr?.field === 'partitaIva' || undefined} className={`${tone('partitaIva', form.partitaIva, validatePIVA(form.partitaIva).ok)} font-mono`} />
-              {fieldError('partitaIva')}
+            <F label={tr('Ragione sociale')} className="md:col-span-2"><Input value={form.ragioneSociale || form.displayName || ''} onChange={(e) => setF('ragioneSociale', e.target.value.toUpperCase())} /></F>
+            <F label={tr('Partita IVA')} badge={<ValidationBadge value={form.partitaIva} isValid={validatePIVA(form.partitaIva).ok} />} error={errorOf('partitaIva')}>
+              <Input value={form.partitaIva || ''} onChange={(e) => setF('partitaIva', e.target.value)} className={`${tone('partitaIva', form.partitaIva, validatePIVA(form.partitaIva).ok)} font-mono`} />
             </F>
           </>
         )}
@@ -211,22 +202,22 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
 
       <Block title={tr('Contatti e indirizzo')}>
         <F label={tr('Cellulare')} badge={<ValidationBadge value={cellVal} isValid={validatePhone(cellVal)} />}>
-          <input value={(isPriv ? form.cellulare : (form.rappCellulare || form.cellulare)) || ''} onChange={(e) => setF(k.cell, e.target.value)} className={tone(k.cell, cellVal, validatePhone(cellVal))} />
+          <Input value={(isPriv ? form.cellulare : (form.rappCellulare || form.cellulare)) || ''} onChange={(e) => setF(k.cell, e.target.value)} className={tone(k.cell, cellVal, validatePhone(cellVal))} />
         </F>
         <F label={tr('Email')} badge={<ValidationBadge value={emailVal} isValid={validateEmail(emailVal)} />}>
-          <input type="email" value={emailVal || ''} onChange={(e) => setF(k.email, e.target.value)} className={tone(k.email, emailVal, validateEmail(emailVal))} />
+          <Input type="email" value={emailVal || ''} onChange={(e) => setF(k.email, e.target.value)} className={tone(k.email, emailVal, validateEmail(emailVal))} />
         </F>
-        <F label={isPriv ? tr('Via di residenza') : tr('Via sede legale')} className="md:col-span-2"><input value={form.residenzaVia || ''} onChange={(e) => setF('residenzaVia', e.target.value.toUpperCase())} className={INPUT} /></F>
-        <F label={tr('Civico')}><input value={form.residenzaCiv || ''} onChange={(e) => setF('residenzaCiv', e.target.value)} className={INPUT} /></F>
+        <F label={isPriv ? tr('Via di residenza') : tr('Via sede legale')} className="md:col-span-2"><Input value={form.residenzaVia || ''} onChange={(e) => setF('residenzaVia', e.target.value.toUpperCase())} /></F>
+        <F label={tr('Civico')}><Input value={form.residenzaCiv || ''} onChange={(e) => setF('residenzaCiv', e.target.value)} /></F>
         <F label="CAP" badge={<ValidationBadge value={form.residenzaCap} isValid={validateCAP(form.residenzaCap)} />}>
-          <input maxLength={5} value={form.residenzaCap || ''} onChange={(e) => setF('residenzaCap', e.target.value)} className={`${tone('residenzaCap', form.residenzaCap, validateCAP(form.residenzaCap))} font-mono`} />
+          <Input maxLength={5} value={form.residenzaCap || ''} onChange={(e) => setF('residenzaCap', e.target.value)} className={`${tone('residenzaCap', form.residenzaCap, validateCAP(form.residenzaCap))} font-mono`} />
         </F>
         <F label={tr('Comune e provincia')} badge={<ValidationBadge value={form.residenzaProv} isValid={validateProv(form.residenzaProv)} />} className="md:col-span-2">
           <div className="flex gap-1">
             <div className="flex-1">
-              <ComuneAutocomplete value={form.residenzaComune || ''} onChange={(v) => setF('residenzaComune', v)} onSelect={(c) => setForm((p) => ({ ...p, residenzaComune: c.nome, residenzaProv: c.prov }))} className="py-2" />
+              <ComuneAutocomplete aria-label={tr('Comune')} value={form.residenzaComune || ''} onChange={(v) => setF('residenzaComune', v)} onSelect={(c) => setForm((p) => ({ ...p, residenzaComune: c.nome, residenzaProv: c.prov }))} />
             </div>
-            <input maxLength={2} aria-label={tr('Provincia')} value={form.residenzaProv || ''} onChange={(e) => setF('residenzaProv', e.target.value.toUpperCase())} className={`w-14 border rounded-lg px-2 py-2 text-center ${fieldToneClass(form.residenzaProv, validateProv(form.residenzaProv))}`} />
+            <Input maxLength={2} aria-label={tr('Provincia')} value={form.residenzaProv || ''} onChange={(e) => setF('residenzaProv', e.target.value.toUpperCase())} className={`w-14 text-center ${fieldToneClass(form.residenzaProv, validateProv(form.residenzaProv))}`} />
           </div>
         </F>
       </Block>
@@ -237,100 +228,98 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
       >
         {!isPriv && (
           <>
-            <F label={tr('Cognome')}><input value={form.rappCognome || ''} onChange={(e) => setF('rappCognome', e.target.value.toUpperCase())} className={INPUT} /></F>
-            <F label={tr('Nome')}><input value={form.rappNome || ''} onChange={(e) => setF('rappNome', e.target.value.toUpperCase())} className={INPUT} /></F>
-            <F label={tr('Codice fiscale')} badge={<ValidationBadge value={form.rappCf} isValid={validateCF(form.rappCf).ok} />} className="md:col-span-2">
-              <input value={form.rappCf || ''} onChange={(e) => setF('rappCf', e.target.value.toUpperCase())} aria-invalid={fieldErr?.field === 'rappCf' || undefined} className={`${tone('rappCf', form.rappCf, validateCF(form.rappCf).ok)} font-mono`} />
-              {fieldError('rappCf')}
+            <F label={tr('Cognome')}><Input value={form.rappCognome || ''} onChange={(e) => setF('rappCognome', e.target.value.toUpperCase())} /></F>
+            <F label={tr('Nome')}><Input value={form.rappNome || ''} onChange={(e) => setF('rappNome', e.target.value.toUpperCase())} /></F>
+            <F label={tr('Codice fiscale')} badge={<ValidationBadge value={form.rappCf} isValid={validateCF(form.rappCf).ok} />} className="md:col-span-2" error={errorOf('rappCf')}>
+              <Input value={form.rappCf || ''} onChange={(e) => setF('rappCf', e.target.value.toUpperCase())} className={`${tone('rappCf', form.rappCf, validateCF(form.rappCf).ok)} font-mono`} />
             </F>
           </>
         )}
         <F label={tr('Tipo')}>
-          <select value={docTipo} onChange={(e) => setF(k.docTipo, e.target.value)} className={INPUT}>
+          <Select value={docTipo} onChange={(e) => setF(k.docTipo, e.target.value)}>
             <option value="CI">{tr('Carta d\'identità')}</option><option value="PATENTE">{tr('Patente')}</option><option value="PASSAPORTO">{tr('Passaporto')}</option>
-          </select>
+          </Select>
         </F>
-        <F label={tr('Numero')}><input value={form[k.docNumero] || ''} onChange={(e) => setF(k.docNumero, e.target.value.toUpperCase())} className={`${INPUT} font-mono`} /></F>
-        <F label={tr('Rilasciato il')}><input type="date" value={form[k.docRilascio] || ''} onChange={(e) => setF(k.docRilascio, e.target.value)} className={INPUT} /></F>
-        <F label={tr('Scade il')}><input type="date" value={form[k.docScadenza] || ''} onChange={(e) => setF(k.docScadenza, e.target.value)} className={INPUT} /></F>
+        <F label={tr('Numero')}><Input value={form[k.docNumero] || ''} onChange={(e) => setF(k.docNumero, e.target.value.toUpperCase())} className="font-mono" /></F>
+        <F label={tr('Rilasciato il')}><Input type="date" value={form[k.docRilascio] || ''} onChange={(e) => setF(k.docRilascio, e.target.value)} /></F>
+        <F label={tr('Scade il')}><Input type="date" value={form[k.docScadenza] || ''} onChange={(e) => setF(k.docScadenza, e.target.value)} /></F>
       </Block>
 
       {!isPriv && (
         <Block title={tr('Visura camerale')} aside={<AttachmentBox clientId={clientId} title={tr('Visura originale')} items={visure} uploadCategory="VISURA_CAMERALE" onChanged={onMediaChanged} />}>
-          <F label={tr('Data della visura')}><input type="date" value={form.visuraDate || ''} onChange={(e) => setF('visuraDate', e.target.value)} className={INPUT} /></F>
+          <F label={tr('Data della visura')}><Input type="date" value={form.visuraDate || ''} onChange={(e) => setF('visuraDate', e.target.value)} /></F>
           <div className="md:col-span-3 flex items-end pb-2">{check(tr('Il referente compare in visura'), 'referenteInVisura')}</div>
         </Block>
       )}
 
       <Block title={tr('Pagamento')}>
         <F label={tr('Modalità')}>
-          <select value={form.modalitaPagamento || 'SDD'} onChange={(e) => setF('modalitaPagamento', e.target.value)} className={INPUT}>
+          <Select value={form.modalitaPagamento || 'SDD'} onChange={(e) => setF('modalitaPagamento', e.target.value)}>
             <option value="SDD">{tr('Addebito su conto (SDD)')}</option><option value="BOLLETTINO">{tr('Bollettino')}</option>
-          </select>
+          </Select>
         </F>
-        <F label="IBAN" badge={<ValidationBadge value={form.iban} isValid={validateIBAN(form.iban).ok} />} className="md:col-span-3">
-          <input value={form.iban || ''} onChange={(e) => setF('iban', e.target.value.toUpperCase())} aria-invalid={fieldErr?.field === 'iban' || undefined} className={`${tone('iban', form.iban, validateIBAN(form.iban).ok)} font-mono`} />
-          {fieldError('iban')}
+        <F label="IBAN" badge={<ValidationBadge value={form.iban} isValid={validateIBAN(form.iban).ok} />} error={errorOf('iban')} className="md:col-span-3">
+          <Input value={form.iban || ''} onChange={(e) => setF('iban', e.target.value.toUpperCase())} className={`${tone('iban', form.iban, validateIBAN(form.iban).ok)} font-mono`} />
         </F>
       </Block>
 
       {/* Dati chiesti solo da alcune PDA: chiusi finché non servono */}
-      <details className="group border-t border-slate-200 pt-4">
+      <details className="group border-t border-line pt-4">
         <summary className="cursor-pointer list-none font-bold text-slate-800 inline-flex items-center gap-1">
           <ChevronDown className="w-4 h-4 transition group-open:rotate-180" aria-hidden="true" /> {tr('Altri dati (richiesti da alcune PDA)')}
         </summary>
         <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
           <F label={tr('Telefono fisso')} badge={<ValidationBadge value={form[k.tel]} isValid={validatePhone(form[k.tel])} />}>
-            <input value={form[k.tel] || ''} onChange={(e) => setF(k.tel, e.target.value)} className={tone(k.tel, form[k.tel], validatePhone(form[k.tel]))} />
+            <Input value={form[k.tel] || ''} onChange={(e) => setF(k.tel, e.target.value)} className={tone(k.tel, form[k.tel], validatePhone(form[k.tel]))} />
           </F>
           <F label="PEC" badge={<ValidationBadge value={form.pec} isValid={validateEmail(form.pec)} />}>
-            <input type="email" value={form.pec || ''} onChange={(e) => setF('pec', e.target.value)} className={tone('pec', form.pec, validateEmail(form.pec))} />
+            <Input type="email" value={form.pec || ''} onChange={(e) => setF('pec', e.target.value)} className={tone('pec', form.pec, validateEmail(form.pec))} />
           </F>
           <F label={tr('Come è stato contattato')}>
-            <select value={form.modalitaContatto || ''} onChange={(e) => setF('modalitaContatto', e.target.value)} className={INPUT}>
+            <Select value={form.modalitaContatto || ''} onChange={(e) => setF('modalitaContatto', e.target.value)}>
               <option value="">—</option><option value="APPUNTAMENTO">{tr('Appuntamento')}</option><option value="PORTA_A_PORTA">{tr('Porta a porta')}</option><option value="CONTATTO_CLIENTE">{tr('Contattato dal cliente')}</option>
-            </select>
+            </Select>
           </F>
           <F label={tr('Orario per la telefonata di conferma')}>
-            <select value={form.fasciaOrariaQc || ''} onChange={(e) => setF('fasciaOrariaQc', e.target.value)} className={INPUT}>
+            <Select value={form.fasciaOrariaQc || ''} onChange={(e) => setF('fasciaOrariaQc', e.target.value)}>
               <option value="">—</option>
               <option value="MATTINA">{tr('Lun-ven fino alle 12')}</option>
               <option value="CENTRALE">{tr('Lun-ven dalle 12 alle 16')}</option>
               <option value="POMERIGGIO">{tr('Lun-ven dopo le 16')}</option>
               {form.fasciaOrariaQc && !['MATTINA', 'CENTRALE', 'POMERIGGIO'].includes(form.fasciaOrariaQc) && <option value={form.fasciaOrariaQc}>{form.fasciaOrariaQc}</option>}
-            </select>
+            </Select>
           </F>
           {isPriv ? (
             <>
               <F label={tr('Tipo di abitazione')}>
-                <select value={form.tipoAbitazione || ''} onChange={(e) => setF('tipoAbitazione', e.target.value)} className={INPUT}>
+                <Select value={form.tipoAbitazione || ''} onChange={(e) => setF('tipoAbitazione', e.target.value)}>
                   <option value="">—</option><option value="CONDOMINIO">{tr('In condominio')}</option><option value="CASA_INDIPENDENTE">{tr('Casa indipendente')}</option>
-                </select>
+                </Select>
               </F>
-              <F label={tr('Cittadinanza')}><input value={form.cittadinanza || ''} onChange={(e) => setF('cittadinanza', e.target.value.toUpperCase())} className={INPUT} /></F>
-              <F label={tr('N. permesso di soggiorno')}><input value={form.permessoSoggiornoNum || ''} onChange={(e) => setF('permessoSoggiornoNum', e.target.value)} className={INPUT} /></F>
+              <F label={tr('Cittadinanza')}><Input value={form.cittadinanza || ''} onChange={(e) => setF('cittadinanza', e.target.value.toUpperCase())} /></F>
+              <F label={tr('N. permesso di soggiorno')}><Input value={form.permessoSoggiornoNum || ''} onChange={(e) => setF('permessoSoggiornoNum', e.target.value)} /></F>
             </>
           ) : (
             <>
               <F label={tr('Forma giuridica')}>
-                <select value={form.formaGiuridica || ''} onChange={(e) => setF('formaGiuridica', e.target.value)} className={INPUT}>
+                <Select value={form.formaGiuridica || ''} onChange={(e) => setF('formaGiuridica', e.target.value)}>
                   <option value="">—</option><option value="DITTA_IND">{tr('Ditta individuale')}</option><option value="SRL_SPA">{tr('SRL / SPA')}</option><option value="SNC_SAS">{tr('SNC / SAS')}</option><option value="CONDOMINIO">{tr('Condominio')}</option><option value="ASS_ENTE">{tr('Associazione / Ente')}</option>
-                </select>
+                </Select>
               </F>
               <F label={tr('C.F. azienda')} badge={<ValidationBadge value={form.cfAzienda} isValid={(form.cfAzienda || '').trim().length === 11 ? validatePIVA(form.cfAzienda).ok : validateCF(form.cfAzienda).ok} />}>
-                <input value={form.cfAzienda || ''} onChange={(e) => setF('cfAzienda', e.target.value.toUpperCase())} className={`${tone('cfAzienda', form.cfAzienda, (form.cfAzienda || '').trim().length === 11 ? validatePIVA(form.cfAzienda).ok : validateCF(form.cfAzienda).ok)} font-mono`} />
+                <Input value={form.cfAzienda || ''} onChange={(e) => setF('cfAzienda', e.target.value.toUpperCase())} className={`${tone('cfAzienda', form.cfAzienda, (form.cfAzienda || '').trim().length === 11 ? validatePIVA(form.cfAzienda).ok : validateCF(form.cfAzienda).ok)} font-mono`} />
               </F>
               <F label={tr('Codice ATECO')} badge={<ValidationBadge value={form.ateco} isValid={validateATECO(form.ateco)} />}>
-                <input value={form.ateco || ''} onChange={(e) => setF('ateco', e.target.value)} className={tone('ateco', form.ateco, validateATECO(form.ateco))} />
+                <Input value={form.ateco || ''} onChange={(e) => setF('ateco', e.target.value)} className={tone('ateco', form.ateco, validateATECO(form.ateco))} />
               </F>
               <F label={tr('Codice SDI')} badge={<ValidationBadge value={form.sdi} isValid={validateSDI(form.sdi)} />}>
-                <input maxLength={7} value={form.sdi || ''} onChange={(e) => setF('sdi', e.target.value.toUpperCase())} className={`${tone('sdi', form.sdi, validateSDI(form.sdi))} font-mono`} />
+                <Input maxLength={7} value={form.sdi || ''} onChange={(e) => setF('sdi', e.target.value.toUpperCase())} className={`${tone('sdi', form.sdi, validateSDI(form.sdi))} font-mono`} />
               </F>
-              <F label={tr('Settore / attività')}><input value={form.settoreMerceologico || ''} onChange={(e) => setF('settoreMerceologico', e.target.value)} className={INPUT} /></F>
+              <F label={tr('Settore / attività')}><Input value={form.settoreMerceologico || ''} onChange={(e) => setF('settoreMerceologico', e.target.value)} /></F>
               <F label={tr('Regime IVA')}>
-                <select value={form.regimeIva || 'ORDINARIA_22'} onChange={(e) => setF('regimeIva', e.target.value)} className={INPUT}>
+                <Select value={form.regimeIva || 'ORDINARIA_22'} onChange={(e) => setF('regimeIva', e.target.value)}>
                   <option value="ORDINARIA_22">{tr('Ordinaria 22%')}</option><option value="AGEVOLATA_10">{tr('Agevolata 10%')}</option><option value="ESENTE">{tr('Esente')}</option>
-                </select>
+                </Select>
               </F>
             </>
           )}
@@ -353,10 +342,9 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
         </div>
       </details>
 
-      <div className="border-t border-slate-200 pt-4">
-        <label className="block font-bold text-slate-600 mb-1">{tr('Note')}</label>
-        <textarea rows={2} value={form.notes || ''} onChange={(e) => setF('notes', e.target.value)} className={INPUT} />
-      </div>
+      <Field className="border-t border-line pt-4" label={tr('Note')}>
+        <Textarea rows={2} value={form.notes || ''} onChange={(e) => setF('notes', e.target.value)} />
+      </Field>
 
       {/* Barra di salvataggio sempre visibile in fondo quando ci sono modifiche */}
       <div className={`sticky bottom-0 -mx-5 -mb-5 px-5 py-3 rounded-b-xl border-t flex flex-wrap items-center justify-end gap-2 ${dirty ? 'bg-amber-50 border-amber-200' : 'bg-white border-slate-100'}`}>

@@ -4,7 +4,7 @@ import { ArrowLeft, Check, Copy, FileText } from 'lucide-react';
 import { api } from '../api/client';
 import { EmailLink, PhoneLinks } from '../components/ContactLinks';
 import { ClientTypeBadge } from '../components/StatusBadge';
-import { LoadError, PageSkeleton, useGuardedLink, useUnsavedChanges, useUnsavedLabels, useToast } from '../components/ui';
+import { Button, buttonClass, LoadError, PageSkeleton, TabBar, tabClass, useGuardedLink, useToast, useUnsavedChanges, useUnsavedLabels } from '../components/ui';
 import { fmtDate } from '../lib/format';
 import { copyText } from '../lib/clipboard';
 import { ClientAnagraficaTab } from './client/ClientAnagraficaTab';
@@ -104,7 +104,7 @@ export function ClientDetailPage() {
     return (
       <div className="space-y-3">
         <LoadError message={error} onRetry={firstLoad} />
-        <Link to="/clienti" className="text-xs font-bold text-sky-800 hover:underline">{tr('Torna all\'elenco clienti')}</Link>
+        <Link to="/clienti" className="text-xs font-bold text-brand hover:underline">{tr('Torna all\'elenco clienti')}</Link>
       </div>
     );
   }
@@ -117,7 +117,7 @@ export function ClientDetailPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Link to="/clienti" onClick={(e) => guardLink(e, '/clienti')} aria-label={tr('Torna all\'elenco clienti')} title={tr('Torna all\'elenco clienti')} className="p-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700">
+          <Link to="/clienti" onClick={(e) => guardLink(e, '/clienti')} aria-label={tr('Torna all\'elenco clienti')} title={tr('Torna all\'elenco clienti')} className="p-2 rounded-lg border border-field bg-white hover:bg-slate-50 text-slate-700">
             <ArrowLeft className="w-4 h-4" />
           </Link>
           <div>
@@ -125,7 +125,7 @@ export function ClientDetailPage() {
               <h1 className="text-xl font-extrabold text-slate-900">{data.client.displayName}</h1>
               <ClientTypeBadge type={data.client.clientType} />
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted">
               {tr('Agente titolare:')} <span className="font-semibold text-slate-700">{data.agent?.fullName || 'N/D'}</span>
             </p>
             {(phone || email) && <p className="mt-0.5 text-xs flex flex-wrap gap-x-3 gap-y-1"><span><PhoneLinks value={phone} /></span><EmailLink value={email} /></p>}
@@ -133,19 +133,17 @@ export function ClientDetailPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
+          <Button
             onClick={copyForPortal}
             title={tr('Copia i dati principali per incollarli nel portale del fornitore')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer"
           >
             {copiedCrm ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
             {copiedCrm ? tr('Copiato') : tr('Copia dati')}
-          </button>
+          </Button>
           <Link
             to={`/offerte/pda?clientId=${id}`}
             onClick={(e) => guardLink(e, `/offerte/pda?clientId=${id}`)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold"
+            className={buttonClass('success')}
           >
             <FileText className="w-4 h-4" />
             {tr('Compila PDA')}
@@ -153,7 +151,7 @@ export function ClientDetailPage() {
           <Link
             to={`/offerte/modulo?clientId=${id}`}
             onClick={(e) => guardLink(e, `/offerte/modulo?clientId=${id}`)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold"
+            className={buttonClass('secondary')}
           >
             <FileText className="w-4 h-4" />
             {tr('Scheda raccolta dati')}
@@ -162,7 +160,7 @@ export function ClientDetailPage() {
       </div>
 
       {/* Linguette */}
-      <div className="border-b border-slate-200 flex gap-1 overflow-x-auto overflow-y-hidden scrollbar-none lg:flex-wrap lg:overflow-visible">
+      <TabBar role="navigation" aria-label={tr('Scheda cliente')}>
         {[
           { key: 'anagrafica', name: tr('Anagrafica'), label: tr('Anagrafica') },
           { key: 'utenze', name: tr('Utenze'), label: tr('Utenze ({{n}})', { n: data.supplyPoints.length }) },
@@ -174,15 +172,13 @@ export function ClientDetailPage() {
             key={t.key}
             onClick={() => setTab(t.key as ClientTab)}
             aria-current={tab === t.key ? 'page' : undefined}
-            className={`px-4 py-2.5 text-xs font-bold whitespace-nowrap shrink-0 border-b-2 transition cursor-pointer ${
-              tab === t.key ? 'border-sky-800 text-sky-900 bg-white' : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
+            className={tabClass(tab === t.key)}
           >
             {t.label}
             {unsaved.has(t.name) && <span title={tr('Modifiche non salvate')}><span aria-hidden="true"> •</span><span className="sr-only"> {tr('(modifiche non salvate)')}</span></span>}
           </button>
         ))}
-      </div>
+      </TabBar>
 
       <div hidden={tab !== 'anagrafica'}>
         <ClientAnagraficaTab
