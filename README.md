@@ -146,7 +146,10 @@ Everything the app uses is in `data/` (excluded from Git):
 - **Languages**: write interface texts in Italian with `tr('…', { name })` (`web/src/i18n`) and add the English to
   `web/src/i18n/en.json`. Server messages stay in Italian in the code and are translated in `shared/src/messages-en.ts`.
   `server/test/i18n.test.ts` reports interface texts without a translation.
-- **Interface**: base components are in `web/src/components/ui`. Forms use `useUnsavedChanges` or `useFormSnapshot`; tables use
+- **Interface**: use the shared components in `web/src/components/ui` (buttons, fields, search boxes, tabs, figure cards) instead of
+  hand-made ones. Every window and side panel is built on `Dialog.tsx` (native `<dialog>`). The main colours (`brand`, `muted`, `line`,
+  `field`) are defined once in `web/src/index.css`. Do not define a component inside a page component: its fields would lose focus at
+  every letter. Forms use `useUnsavedChanges` or `useFormSnapshot`; tables use
   `useDataTable` + `DataTable`, and their `persistKey` must not change. Minimum text size is 12 px (`text-xs`).
 - **Stored codes and clipboard**: show statuses, operations and mandates with `statusLabel`, `operationLabel` and `channelLabel`
   (`web/src/components/StatusBadge.tsx`), never the raw code. Copy text with `copyText` (`web/src/lib/clipboard.ts`): over `http://`

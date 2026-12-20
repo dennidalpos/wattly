@@ -178,7 +178,10 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   e riavviare il gestionale; `npm run verifica` prova il codice ma non lo compila.
 - **Controlli d'identità**: tutti i salvataggi di clienti e utenze passano da `server/src/services/client-identity.ts`;
   gli errori portano `field` (nome del campo del modulo) per mostrare il messaggio sotto il campo.
-- **Interfaccia**: componenti di base in `web/src/components/ui`. Le pagine con un modulo dichiarano
+- **Interfaccia**: usare i componenti condivisi di `web/src/components/ui` (pulsanti, campi, ricerche, linguette, riquadri numerici),
+  non versioni fatte a mano. Finestre e pannelli si basano su `Dialog.tsx` (`<dialog>` nativo). I colori principali (`brand`, `muted`,
+  `line`, `field`) sono definiti una volta sola in `web/src/index.css`. Non definire un componente dentro una pagina: i suoi campi
+  perderebbero il cursore a ogni lettera. Le pagine con un modulo dichiarano
   `useUnsavedChanges(chiave, modificato, ambito?)` oppure `useFormSnapshot(chiave, valore, { scope, enabled })`
   (confronto con l'ultima versione caricata/salvata, `markSaved()` dopo il salvataggio); con più moduli nella stessa
   pagina si passa anche `label`, il nome mostrato nella domanda di uscita. Gli esiti delle azioni sono notifiche (`useToast`); prima di cambiare pagina
