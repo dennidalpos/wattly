@@ -66,7 +66,8 @@ export async function extractPdfText(data: Uint8Array, maxPages = 8): Promise<Pd
 /** Lettura nel processo principale (riserva se il thread non si avvia). */
 async function extractInProcess(data: Uint8Array, maxPages: number): Promise<PdfTextResult> {
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const doc = await getDocument({ data: new Uint8Array(data), verbosity: 0, isEvalSupported: false, useSystemFonts: false }).promise;
+  const task = getDocument({ data: new Uint8Array(data), verbosity: 0, useSystemFonts: false });
+  const doc = await task.promise;
   try {
     const parts: string[] = [];
     const n = Math.min(doc.numPages, maxPages);
@@ -91,6 +92,6 @@ async function extractInProcess(data: Uint8Array, maxPages: number): Promise<Pdf
     const text = parts.join('\n');
     return { text, pages: doc.numPages, chars: text.replace(/=== PAG \d+ ===|\s/g, '').length };
   } finally {
-    await doc.destroy();
+    await task.destroy();
   }
 }

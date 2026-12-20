@@ -4,7 +4,9 @@ import { parentPort } from 'node:worker_threads';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 async function extract(data, maxPages) {
-  const doc = await getDocument({ data, verbosity: 0, isEvalSupported: false, useSystemFonts: false }).promise;
+  // pdfjs 5+ non usa più eval (opzione isEvalSupported tolta); si chiude il caricamento, non il documento (doc.destroy tolto nella 6)
+  const task = getDocument({ data, verbosity: 0, useSystemFonts: false });
+  const doc = await task.promise;
   try {
     const parts = [];
     const n = Math.min(doc.numPages, maxPages);
@@ -29,7 +31,7 @@ async function extract(data, maxPages) {
     const text = parts.join('\n');
     return { text, pages: doc.numPages, chars: text.replace(/=== PAG \d+ ===|\s/g, '').length };
   } finally {
-    await doc.destroy();
+    await task.destroy();
   }
 }
 
