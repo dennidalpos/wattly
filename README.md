@@ -61,7 +61,7 @@ the other PCs ("Trusted Root Certification Authorities") to remove the warning. 
   database, the encryption key and all files. The last 14 database copies are kept; files are copied only if new or changed.
   The default folder is `backup/` next to the app. **Choose one on another disk or a synced one**, otherwise a PC failure
   takes the backups with it.
-- **Restore**: with Wattly stopped, run `scripts/windows/ripristina_backup.ps1` (`-Elenco` lists the copies; without a choice it
+- **Restore**: with Wattly stopped, run `scripts/windows/ripristina_backup.ps1 -Backup "<backup folder>"` (`-Elenco` lists the copies; without a choice it
   uses the latest). The current `data` folder is not deleted: it is renamed `data_prima_del_ripristino_<date>`.
 
 ### Diagnostics
@@ -148,6 +148,9 @@ Everything the app uses is in `data/` (excluded from Git):
   `server/test/i18n.test.ts` reports interface texts without a translation.
 - **Interface**: base components are in `web/src/components/ui`. Forms use `useUnsavedChanges` or `useFormSnapshot`; tables use
   `useDataTable` + `DataTable`, and their `persistKey` must not change. Minimum text size is 12 px (`text-xs`).
+- **Stored codes and clipboard**: show statuses, operations and mandates with `statusLabel`, `operationLabel` and `channelLabel`
+  (`web/src/components/StatusBadge.tsx`), never the raw code. Copy text with `copyText` (`web/src/lib/clipboard.ts`): over `http://`
+  on the local network the browser has no clipboard API.
 - **Generic texts**: no agency or supplier names in interface texts. Every screen must also work on an empty installation: to try one,
   start the server with `APP_DATA_DIR` on a temporary folder and a `PORT` other than 3000. On the first start
   the PDF templates are generated with Edge in the background (about 20 seconds); the rest of the app works right away.

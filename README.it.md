@@ -52,7 +52,7 @@ un certificato proprio con le variabili `HTTPS_PFX` e `HTTPS_PASSPHRASE`.
   Si tengono le ultime 14 copie del database; i file sono copiati solo se nuovi o modificati.
   Cartella predefinita `backup/` accanto all'app: **conviene indicarne una su un altro disco o sincronizzata**
   (OneDrive, Google Drive), altrimenti un guasto del PC fa perdere anche le copie.
-- **Ripristino**: a gestionale spento, `scripts/windows/ripristina_backup.ps1` (elenca le copie con `-Elenco`, sceglie l'ultima
+- **Ripristino**: a gestionale spento, `scripts/windows/ripristina_backup.ps1 -Backup "<cartella delle copie>"` (elenca le copie con `-Elenco`, sceglie l'ultima
   se non indicata). La cartella `data` attuale non viene cancellata: è rinominata `data_prima_del_ripristino_<data>`.
 
 ### Diagnostica
@@ -195,6 +195,9 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - **Lingue**: i testi dell'interfaccia si scrivono in italiano con `tr('…', { nome })` (`web/src/i18n`) e l'inglese va in
   `web/src/i18n/en.json`; i messaggi del server restano in italiano nel codice e si traducono in `shared/src/messages-en.ts`.
   Il test `server/test/i18n.test.ts` segnala i testi dell'interfaccia senza traduzione.
+- **Codici salvati e appunti**: stati, operazioni e mandati si mostrano con `statusLabel`, `operationLabel` e `channelLabel`
+  (`web/src/components/StatusBadge.tsx`), mai con il codice. Per copiare un testo usare `copyText` (`web/src/lib/clipboard.ts`):
+  in `http://` sulla rete locale il browser non offre gli appunti.
 - **Testi generici**: nessun nome di agenzia o fornitore scritto nei testi e negli elenchi dell'interfaccia
   (vengono da impostazioni e catalogo fornitori); i mandati sono moduli configurabili. Ogni schermata va pensata
   anche per un gestionale vuoto: per provarla avviare il server con `APP_DATA_DIR` su una cartella temporanea
