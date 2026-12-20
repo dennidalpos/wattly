@@ -26,7 +26,8 @@ jobs:
         run: |
           npm ci --prefix server
           npm ci --prefix web
-      - name: All checks (temporary data)
-        run: npm run verifica
+      # Before the checks: the security check opens the built home page
       - name: Build
         run: npm run build
+      - name: All checks (temporary data)
+        run: npm run verifica

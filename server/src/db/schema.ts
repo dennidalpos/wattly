@@ -172,14 +172,14 @@ export const clients = sqliteTable('clients', {
   consensoMarketing: integer('consenso_marketing', { mode: 'boolean' }).notNull().default(false),
   consensoProfilazione: integer('consenso_profilazione', { mode: 'boolean' }).notNull().default(false),
   rinunciaRipensamento: integer('rinuncia_ripensamento', { mode: 'boolean' }).notNull().default(false),
-  // colonne aggiunte da migrate.ts (lotto v6, dati richiesti dalle PDA)
+  // dati richiesti dalle PDA
   consensoTerzi: integer('consenso_terzi', { mode: 'boolean' }).notNull().default(false),
   settoreMerceologico: text('settore_merceologico'),
   tipoAbitazione: text('tipo_abitazione'), // 'CONDOMINIO' | 'CASA_INDIPENDENTE'
 
   tags: text('tags'),
   notes: text('notes'),
-  importRef: text('import_ref'), // colonna aggiunta da migrate.ts (lotto v8): origine dati pregressi
+  importRef: text('import_ref'), // origine dati pregressi
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 });
@@ -216,7 +216,7 @@ export const supplyPoints = sqliteTable('supply_points', {
   gasRemi: text('gas_remi'),
   gasProfiloPrelievo: text('gas_profilo_prelievo'),
   gasLettura: text('gas_lettura'),
-  // colonne aggiunte da migrate.ts (lotto v6, dati richiesti dalle PDA)
+  // dati richiesti dalle PDA
   opzioneTariffaria: text('opzione_tariffaria'), // luce: 'MONORARIA' | 'BIORARIA' | 'MULTIORARIA'
   codiceUso: text('codice_uso'), // codice/categoria d'uso indicato in bolletta
   notes: text('notes'),
@@ -270,10 +270,10 @@ export const contracts = sqliteTable('contracts', {
   sourceSection: text('source_section').default('MANUAL'),
   legacyFileRef: text('legacy_file_ref'),
   notes: text('notes'),
-  mandateId: integer('mandate_id'), // colonna aggiunta da migrate.ts (lotto v7) → agent_mandates.id
-  importRef: text('import_ref'), // colonna aggiunta da migrate.ts (lotto v8): origine dati pregressi
-  portalStatus: text('portal_status'), // colonna aggiunta da migrate.ts (lotto v2)
-  portalSyncedAt: text('portal_synced_at'), // colonna aggiunta da migrate.ts (lotto v2)
+  mandateId: integer('mandate_id'), // → agent_mandates.id
+  importRef: text('import_ref'), // origine dati pregressi
+  portalStatus: text('portal_status'),
+  portalSyncedAt: text('portal_synced_at'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 });
@@ -358,7 +358,6 @@ export const modulisticaItems = sqliteTable('modulistica_items', {
   isLocal: integer('is_local', { mode: 'boolean' }).notNull().default(false),
   localPath: text('local_path'),
   boxUrl: text('box_url'),
-  // colonne aggiunte da migrate.ts (lotto v2)
   remoteFileId: text('remote_file_id'),
   removedAt: text('removed_at'),
   portalId: integer('portal_id'),
@@ -367,7 +366,7 @@ export const modulisticaItems = sqliteTable('modulistica_items', {
 
 
 // ---------------------------------------------------------------------------
-// Tabelle create con SQL diretto (server/src/db/migrate.ts e services/extraction.ts).
+// Tabelle create con SQL diretto (server/src/db/schema-sql.ts).
 // Le definizioni qui sotto le descrivono per Drizzle e per la futura migrazione a PostgreSQL:
 // se si modifica una colonna, aggiornare entrambi i punti.
 

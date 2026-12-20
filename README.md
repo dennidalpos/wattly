@@ -29,7 +29,8 @@ The agency name, portals, update times and expiry notices are set in **Settings 
 ## Getting started (office server PC)
 
 1. Requirements: Node.js 22 or later. Microsoft Edge is needed to generate the PDF templates.
-2. Double-click **`avvia_app.bat`**. On first start, and after every file update, it installs what is needed and builds the app.
+2. Download the project (**Code → Download ZIP** on GitHub, or `git clone https://github.com/dennidalpos/wattly.git`) and
+   double-click **`avvia_app.bat`** in its folder. On first start, and after every file update, it installs what is needed and builds the app.
 3. On the server PC open `http://localhost:3000`; from other PCs `http://<SERVER-IP>:3000` (the address is printed at startup).
    The first time, Windows asks whether to allow Node.js on the private network: confirm.
 4. Optional: `scripts/windows/avvio_automatico.ps1` starts Wattly when the PC turns on (Windows scheduled task).
@@ -117,7 +118,7 @@ Everything the app uses is in `data/` (excluded from Git):
 - `npm run aggiorna`: rebuilds everything.
 - `npm run start`: starts the built server on `0.0.0.0:3000` (change with `PORT` and `HOST`).
 - `npm run verifica`: **all checks**: types, rules and translations, sign-in and isolation, PDF round trip, new client from a bill,
-  security and backups, import, entry checks, commission plans. They use only temporary folders with made-up data and take about
+  security and backups, import, entry checks, commission plans. Run `npm run build` first. They use only temporary folders with made-up data and take about
   a minute. `VERIFICA_PARALLELE=1` runs them one at a time.
 - `npm run test:sicurezza`, `npm run test:import`: single checks.
 - `npm run build-pdf`: regenerates the PDF templates of the data collection form.

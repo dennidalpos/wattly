@@ -16,8 +16,9 @@ Nome dell'agenzia, portali dei mandanti, orari di aggiornamento e soglie di avvi
 
 ## Avvio (PC server d'ufficio)
 
-1. Requisito: Node.js 22 o successivo.
-2. Doppio clic su **`avvia_app.bat`**. Al primo avvio (e dopo ogni aggiornamento dei file) installa ciò che serve
+1. Requisiti: Node.js 22 o successivo. Microsoft Edge serve per generare i modelli PDF.
+2. Scaricare il progetto (**Code → Download ZIP** su GitHub, oppure `git clone https://github.com/dennidalpos/wattly.git`) e
+   fare doppio clic su **`avvia_app.bat`** nella sua cartella. Al primo avvio (e dopo ogni aggiornamento dei file) installa ciò che serve
    e prepara la versione compilata da solo: non servono altri comandi.
 3. Sul PC server: `http://localhost:3000`. Dai PC dei colleghi: `http://<IP-DEL-SERVER>:3000` (l'indirizzo è stampato all'avvio).
    Alla prima esecuzione Windows chiede di consentire Node.js sulla rete privata: confermare.
@@ -143,7 +144,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - `npm run prepara` — installa le dipendenze e ricompila solo se qualcosa è cambiato (lo fa già `avvia_app.bat`).
 - `npm run aggiorna` — ricompila tutto in ogni caso.
 - `npm run start` — avvia il server compilato su `0.0.0.0:3000` (porta e indirizzo modificabili con `PORT` e `HOST`).
-- `npm run verifica` — **tutte le verifiche**: controllo dei tipi, test di regole e traduzioni, login e isolamento,
+- `npm run verifica` (dopo `npm run build`) — **tutte le verifiche**: controllo dei tipi, test di regole e traduzioni, login e isolamento,
   Scheda raccolta dati (PDF andata e ritorno), nuovo cliente da bolletta, sicurezza e copie, import, controlli in inserimento, piani provvigionali. Usano solo cartelle temporanee con dati inventati: il database reale
   non viene toccato. Da eseguire dopo ogni modifica al codice. Le prove girano insieme (circa 1 minuto); con `VERIFICA_PARALLELE=1` una alla volta.
 - `npm run test:sicurezza`, `npm run test:import` — le singole verifiche.
