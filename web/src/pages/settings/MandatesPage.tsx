@@ -4,7 +4,7 @@ import { Building2, Handshake, Pencil, Plus, Plug, Trash2 } from 'lucide-react';
 import { api, can, fieldErrorOf, type FieldError } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useConfirm } from '../../components/ConfirmDialog';
-import { Button, DataTable, Field, IconButton, Input, Select, useDataTable, useFormSnapshot, useToast, type DataColumn, CardHeader, InfoTip, cardClass } from '../../components/ui';
+import { Button, DataTable, Field, IconButton, Input, Select, useDataTable, useFormSnapshot, useToast, type DataColumn, CardHeader, InfoTip, cardClass, fieldErrorClass } from '../../components/ui';
 import { tr } from '../../i18n';
 
 /**
@@ -36,7 +36,7 @@ const STATUS_TONE: Record<string, string> = {
 };
 
 /** Selettore fornitore con inserimento di un fornitore nuovo (disponibile a tutti gli utenti). */
-function SupplierPicker({ suppliers, value, onChange, onCreated }: { suppliers: Sup[]; value: string; onChange: (v: string) => void; onCreated: (s: Sup) => void }) {
+function SupplierPicker({ suppliers, value, onChange, onCreated, error }: { suppliers: Sup[]; value: string; onChange: (v: string) => void; onCreated: (s: Sup) => void; error?: string }) {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [err, setErr] = useState('');
@@ -64,7 +64,7 @@ function SupplierPicker({ suppliers, value, onChange, onCreated }: { suppliers: 
   }
   return (
     <div className="flex gap-1">
-      <Select required value={value} onChange={(e) => onChange(e.target.value)}>
+      <Select required value={value} onChange={(e) => onChange(e.target.value)} aria-label={tr('Fornitore')} aria-invalid={error ? true : undefined} aria-describedby={error ? 'mandate-supplier-error' : undefined} className={error ? fieldErrorClass : ''}>
         <option value="">{tr('— scegli —')}</option>
         {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
       </Select>
@@ -90,12 +90,12 @@ function MandateForm({
     notes: m?.notes || ''
   });
   const [codes, setCodes] = useState<Array<{ supplierId: string; code: string }>>(() => (m?.codes || []).map((c) => ({ supplierId: c.supplierId ? String(c.supplierId) : '', code: c.code })));
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState<FieldError | null>(null);
   const [busy, setBusy] = useState(false);
   const { markSaved } = useFormSnapshot(`mandate-${m?.id ?? 'new'}`, { f, codes });
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    setBusy(true); setErr('');
+    setBusy(true); setErr(null);
     try {
       const body = {
         ...f,
@@ -105,9 +105,11 @@ function MandateForm({
       await api(m ? `/api/mandates/${m.id}` : '/api/mandates', { method: m ? 'PUT' : 'POST', body: JSON.stringify(body) });
       markSaved();
       onSaved();
-    } catch (e2) { setErr((e2 as Error).message); } finally { setBusy(false); }
+    } catch (e2) { setErr(fieldErrorOf(e2)); } finally { setBusy(false); }
   };
   const agency = agencies.find((a) => String(a.id) === f.agencyId);
+  const agencyErr = err?.field === 'agencyId' ? err.text : '';
+  const supplierErr = err?.field === 'supplierId' ? err.text : '';
   // Fornitori a cui legare un codice: quelli dell'agenzia (tutti se non indicati); nel mandato diretto il codice vale per il fornitore
   const codeSuppliers = f.kind === 'AGENZIA' ? (agency?.suppliers.length ? agency.suppliers : suppliers) : [];
   const setCode = (i: number, patch: Partial<{ supplierId: string; code: string }>) => setCodes((p) => p.map((c, j) => (j === i ? { ...c, ...patch } : c)));
@@ -132,12 +134,14 @@ function MandateForm({
       {f.kind === 'AGENZIA' ? (
         <div className="font-bold text-slate-600 md:col-span-2">{tr('Agenzia / terzista')}
           <div className="mt-1 flex gap-1">
-            <Select required value={f.agencyId} onChange={(e) => setF({ ...f, agencyId: e.target.value })}>
+            <Select required value={f.agencyId} onChange={(e) => setF({ ...f, agencyId: e.target.value })} aria-label={tr('Agenzia / terzista')}
+              aria-invalid={agencyErr ? true : undefined} aria-describedby={agencyErr ? 'mandate-agency-error' : undefined} className={agencyErr ? fieldErrorClass : ''}>
               <option value="">{tr('— scegli —')}</option>
               {agencies.filter((a) => a.active || String(a.id) === f.agencyId).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </Select>
             <Button onClick={onNewAgency} className="whitespace-nowrap">{tr('+ Nuova agenzia')}</Button>
           </div>
+          {agencyErr && <p id="mandate-agency-error" role="alert" className="mt-1 text-xs text-rose-700 font-semibold">{agencyErr}</p>}
           {agency && (
             <div className="mt-1 font-normal text-muted">
               {tr('Fornitori: {{v}}{{v2}}', { v: agency.suppliers.length ? agency.suppliers.map((s) => s.name).join(', ') : tr('non indicati (tutti selezionabili)'), v2: agency.portalName ? tr(' · Portale: {{portalName}}', { portalName: agency.portalName }) : '' })}
@@ -146,7 +150,8 @@ function MandateForm({
         </div>
       ) : (
         <div className="font-bold text-slate-600 md:col-span-2">{tr('Fornitore')}
-          <div className="mt-1 font-normal"><SupplierPicker suppliers={suppliers} value={f.supplierId} onChange={(v) => setF({ ...f, supplierId: v })} onCreated={onSupplierCreated} /></div>
+          <div className="mt-1 font-normal"><SupplierPicker suppliers={suppliers} value={f.supplierId} onChange={(v) => setF({ ...f, supplierId: v })} onCreated={onSupplierCreated} error={supplierErr} /></div>
+          {supplierErr && <p id="mandate-supplier-error" role="alert" className="mt-1 text-xs text-rose-700 font-semibold">{supplierErr}</p>}
         </div>
       )}
       <div className="font-bold text-slate-600 md:col-span-4">{tr('Codici agente / venditore (facoltativi)')}
@@ -174,7 +179,7 @@ function MandateForm({
         </Select>
       </Field>
       <Field className="md:col-span-3" label={tr('Note (provvigioni concordate, referente…)')}><Input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })}  /></Field>
-      {err && <div role="alert" className="md:col-span-4 text-rose-700">{err}</div>}
+      {err && !agencyErr && !supplierErr && <div role="alert" className="md:col-span-4 text-rose-700">{err.text}</div>}
       <div className="md:col-span-4 flex justify-end gap-2">
         <Button onClick={onCancel}>{tr('Annulla')}</Button>
         <Button type="submit" disabled={busy} variant="primary">{busy ? tr('Salvataggio…') : tr('Salva mandato')}</Button>

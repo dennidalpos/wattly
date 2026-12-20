@@ -535,6 +535,9 @@ const PATTERNS: Pattern[] = Object.entries(MESSAGES)
     return { re: new RegExp(`^${body}$`), order, target };
   });
 
+/** Testi italiani in elenco, per il test che controlla che ogni messaggio del server abbia l'inglese. */
+export const messageSources = (): string[] => Object.keys(MESSAGES);
+
 const own = (text: string): string | undefined =>
   Object.prototype.hasOwnProperty.call(MESSAGES, text) ? MESSAGES[text] : undefined;
 

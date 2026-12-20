@@ -6,15 +6,66 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { Request, Response } from 'express';
 import { responseLanguage } from '../src/middleware/language.js';
-import { messageToEnglish } from '../../shared/src/messages-en.js';
+import { messageSources, messageToEnglish } from '../../shared/src/messages-en.js';
 
-const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'web', 'src');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const WEB = path.join(ROOT, 'web', 'src');
 const en = JSON.parse(fs.readFileSync(path.join(WEB, 'i18n', 'en.json'), 'utf8')) as Record<string, string>;
 const placeholders = (s: string) => (s.match(/\{\{\w+\}\}/g) || []).sort().join();
 
-function sources(dir: string): string[] {
+function sources(dir: string, ext = /\.tsx?$/): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? sources(path.join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [path.join(dir, e.name)] : []);
+    e.name === 'private' ? [] : e.isDirectory() ? sources(path.join(dir, e.name), ext) : ext.test(e.name) ? [path.join(dir, e.name)] : []);
+}
+
+const HOLE = '\u0000';
+
+/** Legge la stringa che inizia in `src[i]` ('…', "…" o `…`); le parti `${…}` diventano HOLE. Restituisce testo e fine. */
+function readLiteral(src: string, i: number): { text: string; end: number } {
+  const q = src[i];
+  let text = '';
+  let j = i + 1;
+  while (j < src.length && src[j] !== q) {
+    if (src[j] === '\\') { text += src[j + 1]; j += 2; continue; }
+    if (q === '`' && src.startsWith('${', j)) {
+      j += 2;
+      for (let depth = 1; j < src.length && depth > 0;) {
+        const c = src[j];
+        if (c === "'" || c === '"' || c === '`') { j = readLiteral(src, j).end; continue; }
+        if (c === '{') depth++;
+        if (c === '}') depth--;
+        j++;
+      }
+      text += HOLE;
+      continue;
+    }
+    text += src[j++];
+  }
+  return { text, end: j + 1 };
+}
+
+/** Messaggi di errore e di avviso scritti nel codice del server e nelle regole condivise (moduli privati esclusi). */
+function serverMessages(): Array<{ where: string; text: string }> {
+  const out: Array<{ where: string; text: string }> = [];
+  const starts = /(?:new HttpError\(\s*\d+\s*,|(?<=[{,]\s*)(?:error|message|detail|reason|warnings?)\s*:)\s*(?=['"`])/g;
+  for (const file of [...sources(path.join(ROOT, 'server', 'src'), /\.(ts|mjs)$/), ...sources(path.join(ROOT, 'shared', 'src'))]) {
+    if (file.endsWith('messages-en.ts')) continue;
+    const src = fs.readFileSync(file, 'utf8');
+    for (const m of src.matchAll(starts)) {
+      const { text } = readLiteral(src, m.index + m[0].length);
+      if (/[a-zàèéìòù]{3}/i.test(text.replaceAll(HOLE, ''))) out.push({ where: `${path.basename(file)}:${src.slice(0, m.index).split('\n').length}`, text });
+    }
+  }
+  return out;
+}
+
+/** Un messaggio ha l'inglese se si traduce così com'è o, con parti variabili, se ricalca un testo in elenco. */
+function hasEnglish(text: string): boolean {
+  if (!text.includes(HOLE)) return messageToEnglish(text) !== text;
+  const sample = text.replaceAll(HOLE, '7');
+  if (messageToEnglish(sample) !== sample) return true;
+  const shape = new RegExp(`^${text.split(HOLE).map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s\\S]*?')}$`);
+  return messageSources().some((source) => shape.test(source.replace(/\{\d\}/g, '7')));
 }
 
 test('ogni testo passato a tr() è nel dizionario inglese', () => {
@@ -46,6 +97,21 @@ test('messaggi del server: fissi, con parti variabili, annidati, sconosciuti', (
   assert.equal(messageToEnglish('nuova scheda · LUCE IT001E12345678'), 'new record · LUCE IT001E12345678');
   assert.equal(messageToEnglish('ROSSI MARIO'), 'ROSSI MARIO');
   assert.equal(messageToEnglish('constructor'), 'constructor');
+});
+
+test('ogni messaggio del server ha l\'inglese in shared/src/messages-en.ts', () => {
+  const all = serverMessages();
+  assert.ok(all.length > 200, `messaggi trovati: ${all.length}`);
+  assert.deepEqual(all.filter((m) => !hasEnglish(m.text)).map((m) => `${m.where}: ${m.text.replaceAll(HOLE, '${…}')}`), []);
+});
+
+test('il controllo dei messaggi riconosce quelli senza inglese', () => {
+  assert.equal(hasEnglish('Cliente non trovato'), true);
+  assert.equal(hasEnglish(`Il POD ${HOLE} è già tra le utenze di questa scheda.`), true);
+  assert.equal(hasEnglish(`${HOLE} ${HOLE} è già tra le utenze di questa scheda.`), true);
+  assert.equal(hasEnglish('Messaggio di prova senza traduzione'), false);
+  assert.equal(hasEnglish(`Messaggio di prova ${HOLE} senza traduzione`), false);
+  assert.equal(readLiteral("x = `A ${b ? `c ${d}` : 'e}'} f` + 1", 4).text, `A ${HOLE} f`);
 });
 
 test('la risposta si traduce solo su richiesta e senza toccare i dati salvati', () => {

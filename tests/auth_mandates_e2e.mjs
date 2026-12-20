@@ -39,13 +39,31 @@ try {
   check((await M.call('POST', '/api/suppliers', { name: 'fornitore diretto test' })).body.existing === true, 'duplicate supplier recognised');
   const dir = await M.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: sup.body.supplier.id, agentCode: 'D-01' });
   check(dir.status === 201 && dir.body.mandate.label === 'Diretto Fornitore Diretto Test', 'direct mandate', JSON.stringify(dir.body));
-  check((await M.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: sup.body.supplier.id })).status === 409, 'duplicate mandate rejected');
+  let r = await M.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: sup.body.supplier.id });
+  check(r.status === 409 && r.body.field === 'supplierId', 'duplicate mandate rejected, error on the supplier', JSON.stringify(r.body));
 
   // Agency entered by the agent (no portal)
   const ag = await M.call('POST', '/api/mandates/agencies', { name: 'Terzista Prova', supplierIds: [sup.body.supplier.id] });
   check(ag.status === 201 && ag.body.agency.suppliers.length === 1, 'agency with its suppliers', JSON.stringify(ag.body));
   const agMandate = await M.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: ag.body.agency.id });
   check(agMandate.status === 201, 'agency mandate');
+
+  // Editing cannot create duplicates: agency names, active mandates with the same agency
+  const ag2 = await M.call('POST', '/api/mandates/agencies', { name: 'Terzista Due' });
+  check(ag2.status === 201, 'second agency', JSON.stringify(ag2.body));
+  r = await M.call('PUT', `/api/mandates/agencies/${ag2.body.agency.id}`, { name: ' terzista prova ' });
+  check(r.status === 409 && r.body.field === 'name', 'agency renamed to an existing name: rejected on the name', JSON.stringify(r.body));
+  r = await M.call('PUT', `/api/mandates/agencies/${ag2.body.agency.id}`, { name: 'TERZISTA DUE', referente: 'Anna' });
+  check(r.status === 200 && r.body.agency.name === 'TERZISTA DUE', 'agency saved with its own name', JSON.stringify(r.body));
+  const ag2Mandate = await M.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: ag2.body.agency.id });
+  check(ag2Mandate.status === 201, 'mandate with the second agency');
+  r = await M.call('PUT', `/api/mandates/${ag2Mandate.body.mandate.id}`, { agencyId: ag.body.agency.id });
+  check(r.status === 409 && r.body.field === 'agencyId', 'mandate moved to an agency already in use: rejected on the agency', JSON.stringify(r.body));
+  r = await M.call('PUT', `/api/mandates/${ag2Mandate.body.mandate.id}`, { notes: 'Nota' });
+  check(r.status === 200, 'mandate saved without changing its agency', JSON.stringify(r.body));
+  check((await M.call('PUT', `/api/mandates/${ag2Mandate.body.mandate.id}`, { status: 'CESSATO', agencyId: ag.body.agency.id })).status === 200, 'ended mandate may share the agency');
+  r = await M.call('PUT', `/api/mandates/${ag2Mandate.body.mandate.id}`, { status: 'ATTIVO' });
+  check(r.status === 409 && r.body.field === 'agencyId', 'ended duplicate cannot be reactivated', JSON.stringify(r.body));
 
   // Manual contract on the direct mandate
   const cl = await M.call('POST', '/api/clients', { clientType: 'PRIVATE', displayName: 'ROSSI MARIO', cognome: 'Rossi', nome: 'Mario', codiceFiscale: 'RSSMRA80A01F205X' });

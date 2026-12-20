@@ -61,6 +61,17 @@ function mandateFields(b: Record<string, unknown>) {
   };
 }
 
+/** Un agente ha un solo mandato attivo o sospeso per fornitore (diretto) o agenzia; `exceptId` è il mandato in modifica. */
+function assertNoDuplicateMandate(userId: number, f: ReturnType<typeof mandateFields>, exceptId = 0) {
+  if (f.status === 'CESSATO') return;
+  const dup = sqlite
+    .prepare("SELECT id FROM agent_mandates WHERE user_id = ? AND kind = ? AND COALESCE(supplier_id,0) = ? AND COALESCE(agency_id,0) = ? AND status <> 'CESSATO' AND id <> ?")
+    .get(userId, f.kind, f.supplierId ?? 0, f.agencyId ?? 0, exceptId);
+  if (dup) {
+    throw new HttpError(409, 'Esiste già un mandato attivo o sospeso con lo stesso fornitore/agenzia per questo agente', { field: f.kind === 'DIRETTO' ? 'supplierId' : 'agencyId' });
+  }
+}
+
 /** Codici dal body: `codes` (elenco) oppure il vecchio `agentCode` (un solo codice valido per tutto il mandato). */
 function codesFromBody(b: Record<string, unknown>): unknown {
   if (Array.isArray(b.codes)) return b.codes;
@@ -79,10 +90,7 @@ mandatesRouter.post('/', (req, res) => {
   const b = req.body || {};
   const userId = targetUser(user, b.userId);
   const f = mandateFields(b);
-  const dup = sqlite
-    .prepare("SELECT id FROM agent_mandates WHERE user_id = ? AND kind = ? AND COALESCE(supplier_id,0) = ? AND COALESCE(agency_id,0) = ? AND status <> 'CESSATO'")
-    .get(userId, f.kind, f.supplierId ?? 0, f.agencyId ?? 0);
-  if (dup) throw new HttpError(409, 'Esiste già un mandato attivo o sospeso con lo stesso fornitore/agenzia per questo agente');
+  assertNoDuplicateMandate(userId, f);
   const now = new Date().toISOString();
   const id = Number(
     sqlite
@@ -100,6 +108,7 @@ mandatesRouter.put('/:id', (req, res) => {
   const user = req.user!;
   const m = assertMandateAccess(user, Number(req.params.id));
   const f = mandateFields({ ...m, ...(req.body || {}) });
+  assertNoDuplicateMandate(m.userId, f, m.id);
   const now = new Date().toISOString();
   sqlite
     .prepare(
@@ -155,6 +164,12 @@ function assertAgencyEdit(user: AuthUser, id: number) {
   return row;
 }
 
+/** Il nome di un'agenzia è unico (maiuscole e spazi ai lati non contano); `exceptId` è l'agenzia in modifica. */
+function assertAgencyNameFree(name: string, exceptId = 0) {
+  const same = sqlite.prepare('SELECT id FROM agencies WHERE LOWER(TRIM(name)) = LOWER(?) AND id <> ?').get(name, exceptId);
+  if (same) throw new HttpError(409, 'Esiste già un\'agenzia con questo nome: usala nel tuo mandato', { field: 'name' });
+}
+
 function setAgencySuppliers(agencyId: number, ids: unknown) {
   if (!Array.isArray(ids)) return;
   const valid = ids.map(Number).filter((n) => Number.isInteger(n) && sqlite.prepare('SELECT 1 FROM suppliers WHERE id = ?').get(n));
@@ -182,8 +197,7 @@ mandatesRouter.post('/agencies', (req, res) => {
   const b = req.body || {};
   const name = str(b.name);
   if (!name) throw new HttpError(400, "Nome dell'agenzia obbligatorio", { field: 'name' });
-  const same = sqlite.prepare('SELECT id FROM agencies WHERE LOWER(TRIM(name)) = LOWER(?)').get(name) as { id: number } | undefined;
-  if (same) throw new HttpError(409, 'Esiste già un\'agenzia con questo nome: usala nel tuo mandato', { field: 'name' });
+  assertAgencyNameFree(name);
   const now = new Date().toISOString();
   const portalId = portalFor(user, b.portalId ?? null, null);
   const id = Number(
@@ -206,6 +220,7 @@ mandatesRouter.put('/agencies/:id', (req, res) => {
   const pick = (k: string, col: string) => (b[k] !== undefined ? str(b[k]) : (cur[col] as string | null));
   const name = pick('name', 'name');
   if (!name) throw new HttpError(400, "Nome dell'agenzia obbligatorio", { field: 'name' });
+  assertAgencyNameFree(name, row.id);
   const now = new Date().toISOString();
   sqlite
     .prepare(
