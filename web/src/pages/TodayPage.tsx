@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { fmtDate, fmtDateTime, usePortal } from '../context/PortalContext';
 import { isPhone, phoneNumbers, telHref } from '../components/ContactLinks';
 import { operationLabel } from '../components/StatusBadge';
-import { buttonClass, LoadError, PageSkeleton, StatCard } from '../components/ui';
+import { buttonClass, LoadError, PageSkeleton, StatCard, CardHeader, PageHeader, cardClass } from '../components/ui';
 import { locale, tr } from '../i18n';
 
 interface SetupInfo {
@@ -32,28 +32,22 @@ interface TodayData {
   cteExpiring: number;
 }
 
-function Section({ icon, title, count, tone, children, link }: { icon: React.ReactNode; title: string; count: number; tone: string; children: React.ReactNode; link?: { to: string; label: string } }) {
+function Section({ icon, title, count, children, link }: { icon: React.ReactNode; title: string; count: number; children: React.ReactNode; link?: { to: string; label: string } }) {
   return (
-    <section className="bg-white border border-line rounded-xl overflow-hidden">
-      <header className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className={`p-1.5 rounded-lg ${tone}`}>{icon}</span>
-          <h2 className="text-sm font-extrabold text-slate-900">{title}</h2>
-          <span className="text-xs font-bold text-muted" aria-label={tr('{{n}} elementi', { n: count })}>{count}</span>
-        </div>
-        {link && <Link to={link.to} className="shrink-0 text-xs font-bold text-sky-700 hover:underline inline-flex items-center gap-1"> {link.label} <ArrowRight className="w-3 h-3" /></Link>}
-      </header>
-      {count === 0 ? <p className="px-4 py-5 text-xs text-muted">{tr('Niente da fare qui.')}</p> : <div className="divide-y divide-slate-100 max-h-[360px] overflow-y-auto">{children}</div>}
+    <section className={`${cardClass} overflow-hidden`}>
+      <CardHeader icon={icon} title={title} count={count}
+        actions={link && <Link to={link.to} className="text-xs font-bold text-brand hover:underline inline-flex items-center gap-1">{link.label} <ArrowRight className="w-3 h-3" /></Link>} />
+      {count === 0 ? <p className="px-4 py-5 text-xs text-muted">{tr('Niente da fare qui.')}</p> : <div className="divide-y divide-slate-200 max-h-[360px] overflow-y-auto">{children}</div>}
     </section>
   );
 }
 
-function Row({ to, title, meta, badge, badgeTone, phone }: { phone?: string | null; to?: string | null; title: string; meta: string; badge?: string; badgeTone?: string }) {
+function Row({ to, title, meta, badge, badgeTone, phone }: { phone?: string | null; to?: string | null; title: string; meta?: string; badge?: string; badgeTone?: string }) {
   const body = (
     <div className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50">
       <div className="min-w-0">
         <div className="text-xs font-bold text-slate-900 truncate">{title}</div>
-        <div className="text-xs text-muted truncate">{meta}</div>
+        {meta && <div className="text-xs text-muted truncate">{meta}</div>}
       </div>
       {badge && <span className={`shrink-0 text-xs font-bold px-2 py-0.5 rounded-full ${badgeTone || 'bg-slate-100 text-slate-700'}`}>{badge}</span>}
     </div>
@@ -92,17 +86,17 @@ function GettingStarted({ setup, user }: { setup: SetupInfo; user: UserInfo }) {
   if (!essentialMissing || hidden) return null;
   const doneCount = steps.filter((s) => s.done).length;
   return (
-    <section className="bg-white border border-sky-200 rounded-xl overflow-hidden" aria-labelledby="primi-passi">
-      <header className="px-4 py-3 border-b border-sky-100 bg-sky-50/60 flex flex-wrap items-center justify-between gap-2">
+    <section className="bg-white border border-brand rounded-xl overflow-hidden" aria-labelledby="primi-passi">
+      <header className="px-4 py-3 border-b border-sky-200 bg-sky-100 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 id="primi-passi" className="text-sm font-extrabold text-sky-950">{tr('Primi passi')}</h2>
-          <p className="text-xs text-brand-strong/80">{tr('{{doneCount}} di {{n}} fatti · puoi riprendere in qualsiasi momento da qui.', { doneCount, n: steps.length })}</p>
+          <p className="text-xs text-brand-strong/80">{tr('{{doneCount}} di {{n}} fatti', { doneCount, n: steps.length })}</p>
         </div>
         <button type="button" onClick={() => { localStorage.setItem(SETUP_HIDDEN_KEY, '1'); setHidden(true); }} className="text-xs font-bold text-muted hover:text-slate-800 cursor-pointer">
           {tr('Nascondi')}
         </button>
       </header>
-      <ol className="divide-y divide-slate-100">
+      <ol className="divide-y divide-slate-200">
         {steps.map((s, i) => (
           <li key={s.title} className="px-4 py-3 flex flex-wrap items-center gap-3">
             <span className={`shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-xs font-extrabold ${s.done ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}`} aria-hidden="true">
@@ -148,20 +142,20 @@ export function TodayPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-extrabold text-slate-900">{greeting}{firstName ? `, ${firstName}` : ''}</h1>
-          <p className="text-xs text-muted">{tr('Ecco cosa richiede attenzione oggi, {{v}}.', { v: new Date().toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' }) })}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link to="/clienti/nuovo-da-documento" className={buttonClass('secondary')}>
-            <FileUp className="w-3.5 h-3.5" /> {tr('Da bolletta')}
-          </Link>
-          <Link to="/clienti?nuovo=1" className={buttonClass('primary')}>
-            <UserPlus className="w-3.5 h-3.5" /> {tr('Nuovo cliente')}
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        title={`${greeting}${firstName ? `, ${firstName}` : ''}`}
+        subtitle={<span className="inline-block first-letter:uppercase">{new Date().toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}</span>}
+        actions={
+          <>
+            <Link to="/clienti/nuovo-da-documento" className={buttonClass('secondary')}>
+              <FileUp className="w-3.5 h-3.5" /> {tr('Da bolletta')}
+            </Link>
+            <Link to="/clienti?nuovo=1" className={buttonClass('primary')}>
+              <UserPlus className="w-3.5 h-3.5" /> {tr('Nuovo cliente')}
+            </Link>
+          </>
+        }
+      />
 
       {data?.setup && user && <GettingStarted setup={data.setup} user={user} />}
 
@@ -194,14 +188,14 @@ export function TodayPage() {
           </div>
 
           <div className="grid lg:grid-cols-2 items-start gap-4">
-            <Section icon={<AlertOctagon className="w-4 h-4 text-rose-700" />} tone="bg-rose-50" title={tr('Pratiche KO')} count={data.koCount} link={{ to: koLink, label: tr('Tutte') }}>
+            <Section icon={<AlertOctagon className="w-4 h-4 text-rose-700" />} title={tr('Pratiche KO')} count={data.koCount} link={{ to: koLink, label: tr('Tutte') }}>
               {data.ko.map((k) => (
                 <Row key={`${k.source}-${k.id}`} to={k.clientId ? `/clienti/${k.clientId}/pratiche` : null} title={k.cliente}
                   meta={`${k.gestore} · ${k.source === 'gestionale' ? operationLabel(k.tipologia) : k.tipologia} · ${fmtDate(k.dataContratto)}${k.esito ? ` · ${k.esito}` : ''}`} badge={k.stato} badgeTone="bg-rose-100 text-rose-800" />
               ))}
             </Section>
 
-            <Section icon={<CalendarClock className="w-4 h-4 text-amber-700" />} tone="bg-amber-50" title={tr('Clienti da ricontattare (scadenze)')} count={data.expiringCount} link={{ to: '/pratiche/scadenze?filter=due', label: tr('Scadenzario') }}>
+            <Section icon={<CalendarClock className="w-4 h-4 text-amber-700" />} title={tr('Clienti da ricontattare (scadenze)')} count={data.expiringCount} link={{ to: '/pratiche/scadenze?filter=due', label: tr('Scadenzario') }}>
               {data.expiring.map((e) => (
                 <Row key={e.id} to={`/clienti/${e.clientId}`} title={e.cliente} phone={e.cellulare}
                   meta={`${tr(e.commodity)} ${e.fornitore}${e.offerta ? ` · ${e.offerta}` : ''}`}
@@ -210,16 +204,16 @@ export function TodayPage() {
               ))}
             </Section>
 
-            <Section icon={<RefreshCw className="w-4 h-4 text-sky-700" />} tone="bg-sky-50" title={tr('Cambi di stato (ultimi 7 giorni)')} count={data.changes.length} link={{ to: '/pratiche/portale', label: tr('Stato pratiche') }}>
+            <Section icon={<RefreshCw className="w-4 h-4 text-sky-700" />} title={tr('Cambi di stato (ultimi 7 giorni)')} count={data.changes.length} link={{ to: '/pratiche/portale', label: tr('Stato pratiche') }}>
               {data.changes.map((c) => (
                 <Row key={c.id} to={c.clientId ? `/clienti/${c.clientId}` : null} title={c.cliente}
                   meta={`${c.gestore} · ${c.tipologia} · ${c.da} → ${c.a}`} badge={fmtDate(c.quando?.slice(0, 10))} />
               ))}
             </Section>
 
-            <Section icon={<IdCard className="w-4 h-4 text-violet-700" />} tone="bg-violet-50" title={tr('Documenti d\'identità in scadenza')} count={data.docs.length}>
+            <Section icon={<IdCard className="w-4 h-4 text-violet-700" />} title={tr('Documenti d\'identità in scadenza')} count={data.docs.length}>
               {data.docs.map((d) => (
-                <Row key={d.clientId} to={`/clienti/${d.clientId}`} title={d.cliente} meta={tr('Aggiorna il documento nella scheda cliente')}
+                <Row key={d.clientId} to={`/clienti/${d.clientId}`} title={d.cliente}
                   badge={fmtDate(d.scadenza)} badgeTone={d.scadenza < data.today ? 'bg-rose-100 text-rose-800' : 'bg-violet-100 text-violet-800'} />
               ))}
             </Section>

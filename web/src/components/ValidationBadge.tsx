@@ -6,7 +6,7 @@ export function fieldToneClass(value: string | null | undefined, isValid: boolea
   const hasVal = String(value || '').trim().length > 0;
   if (!hasVal) return 'border-field';
   return isValid
-    ? 'border-emerald-500 bg-emerald-50/30 focus:border-emerald-600'
+    ? 'border-emerald-600 bg-emerald-50/30 focus:border-emerald-700'
     : 'border-rose-500 bg-rose-50/40 focus:border-rose-600';
 }
 

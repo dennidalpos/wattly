@@ -9,7 +9,7 @@ import { useRememberedFilter } from '../context/PreferencesContext';
 import { useAuth } from '../context/AuthContext';
 import { ColumnPicker } from '../components/ColumnPicker';
 import { useConfirm } from '../components/ConfirmDialog';
-import { Button, buttonClass, DataTable, DateText, EmptyState, Field, Input, SearchInput, Select, StatCard, useDataTable, useFormSnapshot, useToast, type DataColumn } from '../components/ui';
+import { Button, buttonClass, DataTable, DateText, EmptyState, Field, Input, SearchInput, Select, StatCard, useDataTable, useFormSnapshot, useToast, type DataColumn, cardClass } from '../components/ui';
 import { tr } from '../i18n';
 
 type ModCol = 'supplierLabel' | 'category' | 'fileName' | 'sizeKb' | 'expiryDate' | 'offerStatus' | 'actions';
@@ -210,7 +210,7 @@ export function ModulisticaPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs text-muted">
-            {tr('Archivio interno documenti dei mandanti ({{v}})', { v: data?.lastUpdate ? tr('aggiornato al {{v}}', { v: data.lastUpdate.slice(0, 16).replace('T', ' ') }) : tr('database interno') })}
+            {data?.lastUpdate && tr('Aggiornato al {{v}}', { v: data.lastUpdate.slice(0, 16).replace('T', ' ') })}
           </p>
         </div>
 
@@ -226,7 +226,7 @@ export function ModulisticaPage() {
       </div>
 
       {showUpload && canManage && (
-        <div className="bg-white rounded-xl border border-sky-200 p-4 grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+        <div className="bg-white rounded-xl border border-brand p-4 grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
           <div>
             <Field label={tr('Fornitore')}>
             <Select value={upSupplierSlug} onChange={(e) => setUpSupplierSlug(e.target.value)}>
@@ -266,7 +266,7 @@ export function ModulisticaPage() {
       )}
 
       {/* Filtri */}
-      <form onSubmit={handleSearch} className="bg-white rounded-xl border border-line p-4 grid grid-cols-1 md:grid-cols-6 gap-2.5 text-xs">
+      <form onSubmit={handleSearch} className={`${cardClass} p-4 grid grid-cols-1 md:grid-cols-6 gap-2.5 text-xs`}>
         <Select
           aria-label={tr('Fornitore')}
           value={supplierSlug}
@@ -328,7 +328,7 @@ export function ModulisticaPage() {
 
       {/* Tabella */}
       <div className="flex justify-end"><ColumnPicker cols={table.cols} /></div>
-      <div className="bg-white rounded-xl border border-line overflow-hidden">
+      <div className={`${cardClass} overflow-hidden`}>
         <DataTable
           table={table}
           loading={!data}
@@ -343,8 +343,8 @@ export function ModulisticaPage() {
               title={tr('Archivio CTE e modulistica vuoto')}
               description={
                 canManage
-                  ? tr('Carica qui le CTE e i moduli dei mandanti con "Carica Documento / CTE", oppure collega il portale dell\'agenzia (se ne ha uno) per scaricarli in automatico.')
-                  : tr('L\'ufficio non ha ancora caricato CTE e moduli dei mandanti. Se la tua agenzia ha un portale, collegalo per scaricarli in automatico.')
+                  ? tr('Caricali con «Carica Documento / CTE» oppure collega il portale dell\'agenzia.')
+                  : tr('L\'ufficio non ha ancora caricato documenti. Se la tua agenzia ha un portale, collegalo.')
               }
               action={<Link to="/impostazioni/portale" className={buttonClass('secondary')}>{tr('Portale agenzia')}</Link>}
             />

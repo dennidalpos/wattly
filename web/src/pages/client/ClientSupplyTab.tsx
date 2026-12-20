@@ -7,7 +7,7 @@ import { CommodityBadge } from '../../components/CommodityBadge';
 import { ComuneAutocomplete } from '../../components/ComuneAutocomplete';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { fieldToneClass, ValidationBadge } from '../../components/ValidationBadge';
-import { Button, Field, fieldErrorClass, IconButton, Input, Select, useFormSnapshot, useToast } from '../../components/ui';
+import { Button, Field, fieldErrorClass, IconButton, Input, Select, useFormSnapshot, useToast, cardClass } from '../../components/ui';
 import { tr } from '../../i18n';
 
 type Row = Record<string, any>;
@@ -45,14 +45,14 @@ function SupplyPdaFields({ sp, onSaved }: { sp: Record<string, any>; onSaved: ()
   };
   if (!open) {
     return (
-      <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
+      <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200">
         <span className="text-muted">{summary || tr('Dati per le PDA non indicati')}</span>
         <button type="button" onClick={() => { setV(saved()); setOpen(true); }} className="text-sky-700 font-bold hover:underline cursor-pointer">{tr('Dati per le PDA')}</button>
       </div>
     );
   }
   return (
-    <form onSubmit={save} className="pt-2 border-t border-slate-100 grid grid-cols-2 gap-2">
+    <form onSubmit={save} className="pt-2 border-t border-slate-200 grid grid-cols-2 gap-2">
       {isLuce ? (
         <Field label={tr('Opzione tariffaria')}><Select value={v.opzioneTariffaria} onChange={(e) => setV({ ...v, opzioneTariffaria: e.target.value })} >
             <option value="">—</option><option value="MONORARIA">{tr('Monoraria')}</option><option value="BIORARIA">{tr('Bioraria')}</option><option value="MULTIORARIA">{tr('Multioraria (fasce)')}</option>
@@ -126,7 +126,7 @@ export function ClientSupplyTab({ clientId, supplyPoints, media, onChanged }: { 
       </div>
 
       {showSpForm && (
-        <form onSubmit={handleAddSp} className="bg-white rounded-xl border border-sky-200 p-4 grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+        <form onSubmit={handleAddSp} className="bg-white rounded-xl border border-brand p-4 grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
           <Field label={tr('Utenza')}>
             <Select value={spForm.commodity} onChange={(e) => setSpForm({ ...spForm, commodity: e.target.value })}>
               <option value="LUCE">{tr('LUCE (POD)')}</option><option value="GAS">{tr('GAS (PDR)')}</option>
@@ -168,8 +168,8 @@ export function ClientSupplyTab({ clientId, supplyPoints, media, onChanged }: { 
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {supplyPoints.map((sp) => (
-          <div key={sp.id} className="bg-white rounded-xl border border-line p-4 space-y-2 text-xs">
-            <div className="flex items-center justify-between">
+          <div key={sp.id} className={`${cardClass} px-4 pb-4 space-y-2 text-xs`}>
+            <div className="flex items-center justify-between -mx-4 mb-3 px-4 py-2 bg-head border-b border-line rounded-t-[11px]">
               <div className="flex items-center gap-2">
                 <CommodityBadge commodity={sp.commodity} />
                 <span className="font-mono font-bold text-sm text-slate-900">{sp.code || tr('Codice da inserire')}</span>

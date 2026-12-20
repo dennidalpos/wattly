@@ -4,7 +4,7 @@ import { api, apiDownloadBlob, can } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { TableImportPanel } from '../components/TableImportPanel';
 import { tr } from '../i18n';
-import { Button, buttonClass } from '../components/ui';
+import { Button, buttonClass, CardHeader, cardClass } from '../components/ui';
 
 export function ImportExportPage() {
   const { user } = useAuth();
@@ -34,38 +34,28 @@ export function ImportExportPage() {
 
   return (
     <div className="space-y-6">
-      <p className="text-xs text-muted">{tr('Scarica i tuoi dati in Excel o CSV. Le copie di sicurezza automatiche sono in Impostazioni → Copie di sicurezza.')}</p>
-
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="bg-white rounded-xl border border-line p-5 space-y-4">
-          <h2 className="font-bold text-sm text-slate-900 flex items-center gap-2">
-            <FileSpreadsheet className="w-5 h-5 text-emerald-700" />
-            {tr('Scarica i dati')}
-          </h2>
-          <p className="text-xs text-slate-600">
-            {tr('Contiene i clienti e le pratiche che puoi vedere.')}
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <Button onClick={() => apiDownloadBlob('/api/io/export/xlsx', {}, 'wattly_export.xlsx')} variant="success">
-              <FileSpreadsheet className="w-4 h-4" /> {tr('Excel (.xlsx)')}
-            </Button>
-            <Button onClick={() => apiDownloadBlob('/api/io/export/csv', {}, 'wattly_scadenze.csv')}>
-              <Download className="w-4 h-4" /> {tr('CSV')}
-            </Button>
+        <div className={cardClass}>
+          <CardHeader icon={<FileSpreadsheet className="w-4 h-4 text-emerald-700" aria-hidden="true" />} title={tr('Scarica i dati')} info={tr('Contiene i clienti e le pratiche che puoi vedere.')} />
+          <div className="p-4">
+            <div className="flex flex-wrap gap-3">
+              <Button onClick={() => apiDownloadBlob('/api/io/export/xlsx', {}, 'wattly_export.xlsx')} variant="success">
+                <FileSpreadsheet className="w-4 h-4" /> {tr('Excel (.xlsx)')}
+              </Button>
+              <Button onClick={() => apiDownloadBlob('/api/io/export/csv', {}, 'wattly_scadenze.csv')}>
+                <Download className="w-4 h-4" /> {tr('CSV')}
+              </Button>
+            </div>
           </div>
         </div>
 
-        <TableImportPanel />
-
-        {(
-          <div className="bg-white rounded-xl border border-line p-5 space-y-4">
-            <h2 className="font-bold text-sm text-slate-900 flex items-center gap-2">
-              <Upload className="w-5 h-5 text-sky-700" />
-              {tr('Stati delle pratiche da un file del portale')}
-            </h2>
-            <p className="text-xs text-slate-600">
-              {tr('Di solito non serve:')} <strong>{tr('Aggiorna dal portale')}</strong> {tr('lo fa da solo. Usalo solo con un "Report Contratti" in Excel scaricato a mano.')}
-            </p>
+        <div className={cardClass}>
+          <CardHeader
+            icon={<Upload className="w-4 h-4 text-brand" aria-hidden="true" />}
+            title={tr('Stati delle pratiche da un file del portale')}
+            info={tr('Di solito ci pensa «Aggiorna dal portale». Serve solo con un «Report Contratti» in Excel scaricato a mano.')}
+          />
+          <div className="p-4 space-y-4">
             <label className={buttonClass('primary')}>
               <Upload className="w-4 h-4" />
               {importing ? tr('Elaborazione…') : tr('Scegli il file Excel')}
@@ -78,20 +68,18 @@ export function ImportExportPage() {
               </div>
             )}
           </div>
-        )}
+        </div>
+
+        <TableImportPanel />
 
         {can(user, 'backup.manage') && (
-          <div className="bg-white rounded-xl border border-line p-5 space-y-3 md:col-span-2">
-            <h2 className="font-bold text-sm text-slate-900 flex items-center gap-2">
-              <Database className="w-5 h-5 text-slate-700" />
-              {tr('Copia del database')}
-            </h2>
-            <p className="text-xs text-slate-600">
-              {tr('Scarica una copia completa del database (.db).')}
-            </p>
-            <Button onClick={() => apiDownloadBlob('/api/io/backup/db', {}, 'wattly_backup.db')}>
-              <Download className="w-4 h-4" /> {tr('Scarica la copia')}
-            </Button>
+          <div className={`${cardClass} md:col-span-2`}>
+            <CardHeader icon={<Database className="w-4 h-4 text-slate-700" aria-hidden="true" />} title={tr('Copia del database')} info={tr('Le copie automatiche sono in Impostazioni → Copie di sicurezza.')} />
+            <div className="p-4">
+              <Button onClick={() => apiDownloadBlob('/api/io/backup/db', {}, 'wattly_backup.db')}>
+                <Download className="w-4 h-4" /> {tr('Scarica la copia')}
+              </Button>
+            </div>
           </div>
         )}
       </div>

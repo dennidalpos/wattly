@@ -23,7 +23,7 @@ export function PortalEmptyHint({ what, manual }: { what: string; manual?: React
       <EmptyState
         icon={<PlugZap className="w-8 h-8" />}
         title={tr('Nessun portale d\'agenzia configurato')}
-        description={<>{tr('Qui compaiono {{what}} scaricati dal portale dell\'agenzia o del mandante, se ne ha uno. {{v}}', { what, v: isAdmin ? tr('Puoi configurarlo in Impostazioni → Organizzazione e portali.') : tr('Chiedi all\'amministratore se ce n\'è uno da configurare.') })} {manual}</>}
+        description={<>{tr('Qui compaiono {{what}} scaricati dal portale dell\'agenzia o del mandante.', { what })} {!isAdmin && tr('Chiedi all\'amministratore se ce n\'è uno da configurare.')} {manual}</>}
         action={isAdmin ? <Link to="/impostazioni/organizzazione" className={linkCls}>{tr('Configura un portale')}</Link> : undefined}
       />
     );

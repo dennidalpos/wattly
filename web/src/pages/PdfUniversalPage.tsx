@@ -10,7 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../components/ConfirmDialog';
 import { ComuneAutocomplete, type ComuneHit } from '../components/ComuneAutocomplete';
 import { fieldToneClass, ValidationBadge } from '../components/ValidationBadge';
-import { Button, buttonClass, Field, fieldErrorClass, Input, Select, useAllowLeave, useFormSnapshot, useToast } from '../components/ui';
+import { Button, buttonClass, Field, fieldErrorClass, Input, Select, useAllowLeave, useFormSnapshot, useToast, CardHeader, cardClass } from '../components/ui';
 import { messageToEnglish } from '@shared/messages-en';
 import { lang, tr } from '../i18n';
 
@@ -331,30 +331,24 @@ export function PdfUniversalPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-xs text-muted">{tr('Modello universale AcroForm a 2 pagine A4 con lettura inversa offline, validazione live e sync utenze POD/PDR')}</p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button
+          onClick={() => apiDownloadBlob(`/api/pdf-forms/templates/${mode}/blank`, {}, `modulo-${mode}-vuoto-v3.pdf`)}
+        >
+          <Download className="w-4 h-4" /> {tr('Scarica PDF Vuoto ({{v}})', { v: mode === 'privati' ? tr('Privati') : tr('Aziende') })}
+        </Button>
+        {can(user, 'settings.manage') && (
           <Button
-            onClick={() => apiDownloadBlob(`/api/pdf-forms/templates/${mode}/blank`, {}, `modulo-${mode}-vuoto-v3.pdf`)}
+            onClick={() => setShowTplAdmin(!showTplAdmin)}
           >
-            <Download className="w-4 h-4" /> {tr('Scarica PDF Vuoto ({{v}})', { v: mode === 'privati' ? tr('Privati') : tr('Aziende') })}
+            <Settings className="w-4 h-4" /> {tr('Personalizza Template')}
           </Button>
-          {can(user, 'settings.manage') && (
-            <Button
-              onClick={() => setShowTplAdmin(!showTplAdmin)}
-            >
-              <Settings className="w-4 h-4" /> {tr('Personalizza Template')}
-            </Button>
-          )}
-        </div>
+        )}
       </div>
 
       {showTplAdmin && can(user, 'settings.manage') && (
         <form onSubmit={rebuildTemplates} className="bg-white rounded-xl border border-field p-4 grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-          <div className="md:col-span-4 font-bold text-sm text-slate-800">{tr('Impostazioni Intestazione & Rigenerazione Template PDF v3.0 (Admin)')}</div>
+          <div className="md:col-span-4 font-bold text-sm text-slate-800">{tr('Intestazione dei PDF')}</div>
           <Field label={tr('Nome Agenzia')}><Input value={tplCfg.agencyName} onChange={(e) => setTplCfg({ ...tplCfg, agencyName: e.target.value })} /></Field>
           <Field label={tr('Sottotitolo')}><Input value={tplCfg.subtitle} onChange={(e) => setTplCfg({ ...tplCfg, subtitle: e.target.value })} /></Field>
           <Field label={tr('Versione')}><Input value={tplCfg.versionLabel} onChange={(e) => setTplCfg({ ...tplCfg, versionLabel: e.target.value })} /></Field>
@@ -377,78 +371,72 @@ export function PdfUniversalPage() {
       )}
 
       {/* Lettura Inversa da PDF compilato offline */}
-      <div className="bg-sky-50/70 rounded-xl border border-sky-200 p-4 space-y-3 text-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="font-extrabold text-sm text-sky-950 flex items-center gap-1.5">
-              <FileUp className="w-4 h-4 text-brand" />
-              {tr('Importa da Modulo PDF Universale v3.0 Compilato Offline')}
-            </div>
-            <p className="text-xs text-brand-strong/80">
-              {tr('Carica un PDF v3.0 compilato dal cliente o da un collega in Adobe/Edge: i campi e le spunte vengono estratti nel form sottostante per creare o aggiornare la scheda DB.')}
-            </p>
+      <div className={cardClass}>
+        <CardHeader icon={<FileUp className="w-4 h-4 text-brand" aria-hidden="true" />} title={tr('Importa un modulo già compilato')} info={tr('Carica il PDF compilato in Adobe o Edge: campi e spunte riempiono il modulo qui sotto.')} />
+        <div className="p-4 space-y-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label className={buttonClass('primary', 'md', 'shrink-0')}>
+              <FileUp className="w-4 h-4" />
+              {uploadedPdfFile ? tr('Sostituisci ({{name}})', { name: uploadedPdfFile.name }) : tr('Carica PDF Compilato')}
+              <input
+                type="file"
+                accept=".pdf,application/pdf"
+                className="hidden"
+                onChange={(e) => handleParseUploadedPdf(e.target.files?.[0] || null)}
+              />
+            </label>
           </div>
-          <label className={buttonClass('primary', 'md', 'shrink-0')}>
-            <FileUp className="w-4 h-4" />
-            {uploadedPdfFile ? tr('Sostituisci ({{name}})', { name: uploadedPdfFile.name }) : tr('Carica PDF Compilato')}
-            <input
-              type="file"
-              accept=".pdf,application/pdf"
-              className="hidden"
-              onChange={(e) => handleParseUploadedPdf(e.target.files?.[0] || null)}
-            />
-          </label>
-        </div>
 
-        {parsedSummary && (
-          <div className="bg-white rounded-lg border border-sky-200 p-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-1">
-              <div className="font-bold text-slate-800">
-                {tr('Rilevati')} <span className="text-brand">{parsedSummary.fieldCount}</span> {tr('campi · Modalità:')} <span className="uppercase">{mode}</span>
-              </div>
-              {parsedSummary.matchedClients.length > 0 ? (
-                <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                  <span className="font-semibold text-amber-800">{tr('Possibili clienti già in DB:')}</span>
-                  {parsedSummary.matchedClients.map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => setSelectedClientId(String(m.id))}
-                      className={`px-2 py-0.5 rounded border cursor-pointer ${
-                        String(m.id) === selectedClientId
-                          ? 'bg-brand text-white border-brand'
-                          : 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
-                      }`}
-                    >
-                      {m.displayName} ({m.reason})
-                    </button>
-                  ))}
+          {parsedSummary && (
+            <div className="bg-white rounded-lg border border-sky-200 p-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="font-bold text-slate-800">
+                  {tr('Rilevati')} <span className="text-brand">{parsedSummary.fieldCount}</span> {tr('campi · Modalità:')} <span className="uppercase">{mode}</span>
                 </div>
-              ) : (
-                <div className="text-xs text-muted">{tr('Nessun cliente duplicato rilevato in anagrafica.')}</div>
-              )}
-            </div>
+                {parsedSummary.matchedClients.length > 0 ? (
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="font-semibold text-amber-800">{tr('Possibili clienti già in DB:')}</span>
+                    {parsedSummary.matchedClients.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setSelectedClientId(String(m.id))}
+                        className={`px-2 py-0.5 rounded border cursor-pointer ${
+                          String(m.id) === selectedClientId
+                            ? 'bg-brand text-white border-brand'
+                            : 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
+                        }`}
+                      >
+                        {m.displayName} ({m.reason})
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-xs text-muted">{tr('Nessun cliente duplicato rilevato in anagrafica.')}</div>
+                )}
+              </div>
 
-            <div className="flex flex-wrap gap-2">
-              <Button
-                disabled={loading}
-                onClick={() => handleImportPdfToDb(null)}
-                variant="success"
-              >
-                <UserPlus className="w-4 h-4" /> {tr('Crea Nuovo Cliente & Utenze')}
-              </Button>
-              {selectedClientId && (
+              <div className="flex flex-wrap gap-2">
                 <Button
                   disabled={loading}
-                  onClick={() => handleImportPdfToDb(Number(selectedClientId))}
-                  variant="warning"
+                  onClick={() => handleImportPdfToDb(null)}
+                  variant="success"
                 >
-                  <Save className="w-4 h-4" /> {tr('Aggiorna Cliente Selezionato')}
+                  <UserPlus className="w-4 h-4" /> {tr('Crea Nuovo Cliente & Utenze')}
                 </Button>
-              )}
+                {selectedClientId && (
+                  <Button
+                    disabled={loading}
+                    onClick={() => handleImportPdfToDb(Number(selectedClientId))}
+                    variant="warning"
+                  >
+                    <Save className="w-4 h-4" /> {tr('Aggiorna Cliente Selezionato')}
+                  </Button>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Warning banner live validation issues */}
@@ -467,7 +455,7 @@ export function PdfUniversalPage() {
       )}
 
       {/* Top Controls: Switch Privati / Aziende + Carica da DB */}
-      <div className="bg-white rounded-xl border border-line p-4 flex flex-wrap items-center justify-between gap-4">
+      <div className={`${cardClass} p-4 flex flex-wrap items-center justify-between gap-4`}>
         <div className="inline-flex rounded-lg bg-slate-100 p-1">
           <button
             onClick={() => setMode('privati')}
@@ -494,14 +482,14 @@ export function PdfUniversalPage() {
             }}
             className="flex-1 min-w-0"
           >
-            <option value="">{tr('— Seleziona cliente dal DB per precompilare o aggiornare —')}</option>
+            <option value="">{tr('— Scegli un cliente —')}</option>
             {clients.map((c) => <option key={c.id} value={c.id}>{c.displayName} ({c.clientType})</option>)}
           </Select>
         </div>
       </div>
 
       {/* Form Editor */}
-      <div className="bg-white rounded-xl border border-line p-5 space-y-5">
+      <div className={`${cardClass} p-5 space-y-5`}>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
           {vInput({ k: 'fornitore_destinazione', label: tr('Fornitore Destinazione'), upper: true })}
           {vInput({ k: 'offerta_tariffa', label: tr('Offerta / CTE Scelta') })}
@@ -513,8 +501,8 @@ export function PdfUniversalPage() {
         </div>
 
         {mode === 'privati' ? (
-          <div className="space-y-4 border-t pt-4">
-            <h3 className="font-extrabold text-xs text-brand-strong uppercase">{tr('Sezione Privati (Pag. 1 + Estensione Pag. 2)')}</h3>
+          <div className="space-y-4 border-t border-line pt-4">
+            <h3 className="font-extrabold text-xs text-brand-strong uppercase">{tr('Cliente privato')}</h3>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
               {vInput({ k: 'cognome', label: tr('Cognome'), upper: true })}
               {vInput({ k: 'nome', label: tr('Nome'), upper: true })}
@@ -587,8 +575,8 @@ export function PdfUniversalPage() {
             </div>
           </div>
         ) : (
-          <div className="space-y-4 border-t pt-4">
-            <h3 className="font-extrabold text-xs text-orange-800 uppercase">{tr('Sezione Aziende & Condomini (Pag. 1 + Estensione Pag. 2)')}</h3>
+          <div className="space-y-4 border-t border-line pt-4">
+            <h3 className="font-extrabold text-xs text-orange-800 uppercase">{tr('Azienda o condominio')}</h3>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
               {vInput({ k: 'ragione_sociale', label: tr('Ragione Sociale / Condominio'), upper: true, span: 'md:col-span-2' })}
               {vInput({ k: 'partita_iva', label: tr('Partita IVA'), mono: true, maxLength: 11 })}
@@ -625,7 +613,7 @@ export function PdfUniversalPage() {
           </div>
         )}
 
-        <div className="border-t pt-4 grid grid-cols-1 md:grid-cols-4 gap-3">
+        <div className="border-t border-line pt-4 grid grid-cols-1 md:grid-cols-4 gap-3">
           {vInput({ k: 'luce_pod', label: tr('Codice POD (Luce)'), mono: true, upper: true })}
           {vInput({ k: 'luce_fornitore_uscente', label: tr('Fornitore Uscente Luce') })}
           {vInput({ k: 'luce_consumo_annuo', label: tr('Consumo Luce (kWh/anno)') })}
@@ -656,7 +644,7 @@ export function PdfUniversalPage() {
           </div>
         </div>
 
-        <div className="border-t pt-4 flex flex-wrap items-center justify-between gap-4">
+        <div className="border-t border-line pt-4 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap gap-4 text-xs">
             {selectedClientId && (
               <>
@@ -678,7 +666,7 @@ export function PdfUniversalPage() {
             variant="primary"
           >
             <FileCheck2 className="w-4 h-4" />
-            {loading ? tr('Generazione PDF...') : tr('Genera & Scarica PDF Editabile v3.0')}
+            {loading ? tr('Generazione PDF...') : tr('Genera e scarica il PDF')}
           </Button>
         </div>
       </div>

@@ -8,7 +8,7 @@ import { channelLabel, CONTRACT_STATUSES, operationLabel, StatusBadge, statusLab
 import { ColumnPicker } from '../components/ColumnPicker';
 import { useConfirm } from '../components/ConfirmDialog';
 import { useAuth } from '../context/AuthContext';
-import { Button, buttonClass, DataTable, DateText, EmptyState, Field, FilterBar, Input, LoadError, Select, SidePanel, Textarea, useDataTable, useFormSnapshot, useToast, type DataColumn, type FilterDef } from '../components/ui';
+import { Button, buttonClass, DataTable, DateText, EmptyState, Field, FilterBar, Input, LoadError, Select, SidePanel, Textarea, useDataTable, useFormSnapshot, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
 import { fmtDate, fmtEuro } from '../lib/format';
 import { tr } from '../i18n';
 
@@ -351,7 +351,7 @@ export function ContractsPage() {
               <Field className="col-span-2" label={tr('Note')}><Textarea rows={4} value={editing.notes || ''} onChange={(e) => setE('notes', e.target.value)}  />
               </Field>
             </div>
-            <div className="text-muted space-y-0.5 pt-2 border-t border-slate-100">
+            <div className="text-muted space-y-0.5 pt-2 border-t border-slate-200">
               <div>{tr(editing.commodity)} ({editing.priceType}){editing.podPdr ? ` · ${editing.podPdr}` : ''}</div>
               {editing.supplyAddress && <div>{editing.supplyAddress}</div>}
               {editing.mandateChannel && <div>{tr('Mandato / canale: {{mandateChannel}}', { mandateChannel: channelLabel(editing.mandateChannel) })}</div>}
@@ -379,7 +379,7 @@ export function ContractsPage() {
         </div>
       )}
 
-      {loadError ? <LoadError message={loadError} onRetry={load} /> : <div className="bg-white rounded-xl border border-line overflow-hidden">
+      {loadError ? <LoadError message={loadError} onRetry={load} /> : <div className={`${cardClass} overflow-hidden`}>
         <DataTable
           table={table}
           loading={loading}

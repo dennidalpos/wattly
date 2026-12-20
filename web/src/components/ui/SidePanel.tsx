@@ -39,7 +39,7 @@ export function SidePanel({
           <IconButton label={tr('Chiudi')} onClick={onClose}><X className="w-4 h-4" /></IconButton>
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4 text-xs">{children}</div>
-        {footer && <div className="px-5 py-3 border-t border-line bg-slate-50 flex flex-wrap justify-end gap-2">{footer}</div>}
+        {footer && <div className="px-5 py-3 border-t border-line bg-head flex flex-wrap justify-end gap-2">{footer}</div>}
       </div>
     </Dialog>
   );

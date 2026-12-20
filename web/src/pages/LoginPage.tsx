@@ -76,7 +76,7 @@ export function LoginPage() {
             {loading ? tr('Accesso…') : tr('Accedi')}
           </Button>
           <p className="text-xs text-muted leading-relaxed">
-            {tr('Usa le credenziali del gestionale fornite dall\'amministratore. Se la tua agenzia ha un portale, lo colleghi dopo l\'accesso da')} <strong>{tr('Impostazioni → Portale agenzia')}</strong>.
+            {tr('Le credenziali le fornisce l\'amministratore.')}
           </p>
           <LanguageSelect onPick={pickLangBeforeLogin} className="text-muted" />
         </form>

@@ -5,7 +5,7 @@ import { api, ApiError, type Permission } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { fmtDateTime } from '../context/PortalContext';
 import { ColumnPicker } from '../components/ColumnPicker';
-import { Button, DataTable, Field, IconButton, Input, SearchInput, Select, SidePanel, tabClass, Textarea, useDataTable, useFormSnapshot, useToast, type DataColumn } from '../components/ui';
+import { Button, DataTable, Field, IconButton, Input, SearchInput, Select, SidePanel, Textarea, useDataTable, useFormSnapshot, useToast, type DataColumn, CardHeader, InfoTip, cardClass, subTabClass, TabBar } from '../components/ui';
 import { useConfirm } from '../components/ConfirmDialog';
 import { tr } from '../i18n';
 import { channelLabel } from '../components/StatusBadge';
@@ -107,7 +107,7 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
       open
       width="max-w-2xl"
       title={user ? tr('Scheda di {{fullName}}', { fullName: user.fullName }) : tr('Nuovo utente')}
-      subtitle={user ? tr('{{roleName}} · {{clients}} clienti · {{mandates}} mandati', { roleName: user.roleName || '', clients: user.clients, mandates: user.mandates }) : tr('Accesso al gestionale e dati anagrafici')}
+      subtitle={user ? tr('{{roleName}} · {{clients}} clienti · {{mandates}} mandati', { roleName: user.roleName || '', clients: user.clients, mandates: user.mandates }) : undefined}
       onClose={close}
       footer={
         <div className="flex justify-end gap-2">
@@ -176,9 +176,8 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
         {user && (
           <div className="space-y-1.5">
             <div className="font-bold text-sm text-slate-800">{tr('Codici agente')}</div>
-            <p className="text-muted">{tr('Dipendono dai mandati: un agente può non averne, o averne uno per ogni mandato o fornitore.')}</p>
             {user.agentCodes.length ? (
-              <ul className="divide-y divide-slate-100 border border-line rounded-lg">
+              <ul className="divide-y divide-slate-200 border border-line rounded-lg">
                 {user.agentCodes.map((c, i) => (
                   <li key={i} className="px-2.5 py-1.5 flex justify-between gap-2">
                     <span><span className="font-mono font-bold">{c.code}</span>{c.supplierName ? ` · ${c.supplierName}` : ''}</span>
@@ -245,41 +244,40 @@ function RolesSection({ roles, permissions, myRoleId, onChanged }: { roles: Role
 
   return (
     <div className="space-y-4">
-      <p className="text-xs text-muted max-w-3xl">{tr('Ogni utente ha un ruolo. Senza permessi un ruolo vede e gestisce solo i propri clienti, mandati e collegamenti al portale. L\'Amministratore ha sempre tutti i permessi; gli altri ruoli si possono modificare e se ne possono creare di nuovi.')}</p>
       <div className="grid xl:grid-cols-3 lg:grid-cols-2 gap-4">
         {roles.map((r) => {
           const locked = r.slug === 'admin' && r.isSystem;
           const d = draftOf(r);
           return (
-            <div key={r.id} className="bg-white rounded-xl border border-line p-4 space-y-3 text-xs">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="font-bold text-sm text-slate-900 flex items-center gap-1.5"><Shield className="w-4 h-4 text-sky-700" /> {r.isSystem ? tr(r.name) : r.name}</div>
-                  <div className="text-muted">{r.description || (r.isSystem ? tr('Ruolo di sistema') : tr('Ruolo personalizzato'))} · {r.users} {r.users === 1 ? tr('utente') : tr('utenti')}</div>
-                </div>
-                {!r.isSystem && (
-                  <IconButton onClick={() => remove(r)} label={tr('Elimina il ruolo {{name}}', { name: r.name })} outlined danger><Trash2 className="w-3.5 h-3.5 text-rose-700" /></IconButton>
+            <div key={r.id} className={cardClass}>
+              <CardHeader
+                icon={<Shield className="w-4 h-4 text-brand" aria-hidden="true" />}
+                title={r.isSystem ? tr(r.name) : r.name}
+                count={`${r.users} ${r.users === 1 ? tr('utente') : tr('utenti')}`}
+                info={r.description}
+                actions={!r.isSystem && <IconButton onClick={() => remove(r)} label={tr('Elimina il ruolo {{name}}', { name: r.name })} outlined danger><Trash2 className="w-3.5 h-3.5 text-rose-700" /></IconButton>}
+              />
+              <div className="p-4 space-y-3 text-xs">
+                {groups.map((g) => (
+                  <fieldset key={g} className="space-y-1">
+                    <legend className="font-bold text-slate-600">{tr(g)}</legend>
+                    {permissions.filter((p) => p.group === g).map((p) => {
+                      const selfLock = !locked && r.id === myRoleId && p.key === 'users.manage';
+                      return (
+                        <label key={p.key} className={`flex items-start gap-2 ${locked || selfLock ? 'text-muted' : 'cursor-pointer'}`}>
+                          <input type="checkbox" className="mt-0.5" checked={locked || d.has(p.key)} disabled={locked || selfLock} onChange={() => toggle(r, p.key)} />
+                          <span>{p.label}{selfLock ? tr(' (non puoi toglierlo al tuo ruolo)') : ''}</span>
+                        </label>
+                      );
+                    })}
+                  </fieldset>
+                ))}
+                {!locked && (
+                  <div className="flex justify-end">
+                    <Button size="sm" variant="primary" disabled={!changed(r)} onClick={() => save(r)}>{tr('Salva permessi')}</Button>
+                  </div>
                 )}
               </div>
-              {groups.map((g) => (
-                <fieldset key={g} className="space-y-1">
-                  <legend className="font-bold text-slate-600">{tr(g)}</legend>
-                  {permissions.filter((p) => p.group === g).map((p) => {
-                    const selfLock = !locked && r.id === myRoleId && p.key === 'users.manage';
-                    return (
-                      <label key={p.key} className={`flex items-start gap-2 ${locked || selfLock ? 'text-muted' : 'cursor-pointer'}`}>
-                        <input type="checkbox" className="mt-0.5" checked={locked || d.has(p.key)} disabled={locked || selfLock} onChange={() => toggle(r, p.key)} />
-                        <span>{p.label}{selfLock ? tr(' (non puoi toglierlo al tuo ruolo)') : ''}</span>
-                      </label>
-                    );
-                  })}
-                </fieldset>
-              ))}
-              {!locked && (
-                <div className="flex justify-end">
-                  <Button size="sm" variant="primary" disabled={!changed(r)} onClick={() => save(r)}>{tr('Salva permessi')}</Button>
-                </div>
-              )}
             </div>
           );
         })}
@@ -437,9 +435,12 @@ export function UsersAdminPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-1" role="tablist" aria-label={tr('Utenti e ruoli')}>
-          <button type="button" role="tab" aria-selected={view === 'users'} onClick={() => setView('users')} className={tabClass(view === 'users')}>{tr('Utenti ({{n}})', { n: users.length })}</button>
-          <button type="button" role="tab" aria-selected={view === 'roles'} onClick={() => setView('roles')} className={tabClass(view === 'roles')}>{tr('Ruoli e permessi ({{n}})', { n: roles.length })}</button>
+        <div className="flex items-center gap-1">
+          <TabBar role="tablist" aria-label={tr('Utenti e ruoli')}>
+            <button type="button" role="tab" aria-selected={view === 'users'} onClick={() => setView('users')} className={subTabClass(view === 'users')}>{tr('Utenti ({{n}})', { n: users.length })}</button>
+            <button type="button" role="tab" aria-selected={view === 'roles'} onClick={() => setView('roles')} className={subTabClass(view === 'roles')}>{tr('Ruoli e permessi ({{n}})', { n: roles.length })}</button>
+          </TabBar>
+          {view === 'roles' && <InfoTip about={tr('Ruoli e permessi')}>{tr('Senza permessi un ruolo vede e gestisce solo i propri clienti, mandati e collegamenti al portale. L\'Amministratore li ha sempre tutti.')}</InfoTip>}
         </div>
         {view === 'users' && (
           <Button onClick={() => setPanel({ user: null })} variant="primary"><UserPlus className="w-3.5 h-3.5" /> {tr('Nuovo utente')}</Button>
@@ -453,52 +454,58 @@ export function UsersAdminPage() {
         <RolesSection roles={roles} permissions={permissions} myRoleId={me?.roleId ?? null} onChanged={load} />
       ) : (
         <>
-          <p className="text-xs text-muted max-w-3xl">{tr('Ogni agente accede con il proprio utente. Cosa vede e cosa può fare dipende dal ruolo (linguetta')} <em>{tr('Ruoli e permessi')}</em>{tr('). I codici agente dipendono dai mandati: si inseriscono in Impostazioni → Mandati e agenzie. Il collegamento al portale lo fa ciascun agente da Impostazioni → Portale.')}</p>
-          <div className="bg-white rounded-xl border border-line overflow-hidden">
-            <div className="p-3 border-b border-line bg-slate-50">
-              <div className="flex items-center justify-between gap-2">
-                <SearchInput label={tr('Cerca per nome, username, C.F., codice…')} className="max-w-sm flex-1" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr('Cerca per nome, username, C.F., codice…')} />
-                <ColumnPicker cols={table.cols} />
-              </div>
-            </div>
+          <div className={`${cardClass} overflow-hidden`}>
+            <CardHeader
+              title={tr('Utenti')}
+              info={tr('Cosa vede e può fare un utente dipende dal ruolo. I codici agente si inseriscono in Mandati e agenzie; il portale lo collega ciascun agente.')}
+              actions={
+                <>
+                  <SearchInput label={tr('Cerca per nome, username, C.F., codice…')} className="w-72 max-w-full" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr('Cerca per nome, username, C.F., codice…')} />
+                  <ColumnPicker cols={table.cols} />
+                </>
+              }
+            />
             <DataTable table={table} uppercaseHeaders={false} caption={tr('Utenti')} rowClassName={(u) => (u.active ? '' : 'opacity-60')} />
           </div>
 
           <div className="grid lg:grid-cols-2 gap-4">
-            <form onSubmit={doTransfer} className="bg-white rounded-xl border border-line p-4 space-y-3 text-xs">
-              <div className="font-bold text-sm text-slate-800 flex items-center gap-1.5"><ArrowRightLeft className="w-4 h-4 text-sky-700" /> {tr('Trasferisci tutto il portafoglio')}</div>
-              <p className="text-muted">{tr('Utile per assegnare a un agente i clienti caricati da un altro utente, o quando un agente lascia il team.')}</p>
-              <div className="grid grid-cols-2 gap-2">
-                <Select required value={transfer.from} onChange={(e) => setTransfer({ ...transfer, from: e.target.value })} aria-label={tr('Da')}>
-                  <option value="">{tr('Da…')}</option>
-                  {users.filter((u) => u.clients > 0 || u.mandates > 0 || u.portalAccounts > 0).map((u) => <option key={u.id} value={u.id}>{u.fullName} ({u.clients})</option>)}
-                </Select>
-                <Select required value={transfer.to} onChange={(e) => setTransfer({ ...transfer, to: e.target.value })} aria-label="A">
-                  <option value="">A…</option>
-                  {users.filter((u) => u.active).map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
-                </Select>
+            <form onSubmit={doTransfer} className={cardClass}>
+              <CardHeader icon={<ArrowRightLeft className="w-4 h-4 text-brand" aria-hidden="true" />} title={tr('Trasferisci tutto il portafoglio')} info={tr('Quando un agente lascia il team o i suoi clienti li ha caricati un altro utente.')} />
+              <div className="p-4 space-y-3 text-xs">
+                <div className="grid grid-cols-2 gap-2">
+                  <Select required value={transfer.from} onChange={(e) => setTransfer({ ...transfer, from: e.target.value })} aria-label={tr('Da')}>
+                    <option value="">{tr('Da…')}</option>
+                    {users.filter((u) => u.clients > 0 || u.mandates > 0 || u.portalAccounts > 0).map((u) => <option key={u.id} value={u.id}>{u.fullName} ({u.clients})</option>)}
+                  </Select>
+                  <Select required value={transfer.to} onChange={(e) => setTransfer({ ...transfer, to: e.target.value })} aria-label="A">
+                    <option value="">A…</option>
+                    {users.filter((u) => u.active).map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
+                  </Select>
+                </div>
+                <label className="flex items-start gap-2 cursor-pointer">
+                  <input type="checkbox" className="mt-0.5" checked={transfer.includeMandates} onChange={(e) => setTransfer({ ...transfer, includeMandates: e.target.checked })} />
+                  <span>{tr('Anche mandati, codici, piani provvigionali, collegamenti e dati del portale. Non quando un agente lascia il team.')}</span>
+                </label>
+                <Button type="submit">{tr('Trasferisci')}</Button>
               </div>
-              <label className="flex items-start gap-2 cursor-pointer">
-                <input type="checkbox" className="mt-0.5" checked={transfer.includeMandates} onChange={(e) => setTransfer({ ...transfer, includeMandates: e.target.checked })} />
-                <span>{tr('Anche mandati (con codici e piani provvigionali), collegamenti al portale e dati scaricati dal portale.')} <span className="text-muted">{tr('Da usare quando lo stesso lavoro cambia intestatario; non quando un agente lascia il team.')}</span></span>
-              </label>
-              <Button type="submit">{tr('Trasferisci')}</Button>
             </form>
 
-            <form onSubmit={doAssign} className="bg-white rounded-xl border border-line p-4 space-y-3 text-xs">
-              <div className="font-bold text-sm text-slate-800 flex items-center gap-1.5"><RefreshCw className="w-4 h-4 text-sky-700" /> {tr('Riassegna un singolo cliente')}</div>
-              <Input value={assign.filter} onChange={(e) => setAssign({ ...assign, filter: e.target.value })} placeholder={tr('Cerca cliente…')} aria-label={tr('Cerca clienti')} />
-              <div className="grid grid-cols-2 gap-2">
-                <Select required value={assign.clientId} onChange={(e) => setAssign({ ...assign, clientId: e.target.value })} aria-label={tr('Cliente')}>
-                  <option value="">{tr('Cliente…')}</option>
-                  {assignable.slice(0, 300).map((c) => <option key={c.id} value={c.id}>{c.displayName} ({c.agentName || 'n/d'})</option>)}
-                </Select>
-                <Select required value={assign.agentId} onChange={(e) => setAssign({ ...assign, agentId: e.target.value })} aria-label={tr('Agente')}>
-                  <option value="">{tr('Agente…')}</option>
-                  {users.filter((u) => u.active).map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
-                </Select>
+            <form onSubmit={doAssign} className={cardClass}>
+              <CardHeader icon={<RefreshCw className="w-4 h-4 text-brand" aria-hidden="true" />} title={tr('Riassegna un singolo cliente')} />
+              <div className="p-4 space-y-3 text-xs">
+                <Input value={assign.filter} onChange={(e) => setAssign({ ...assign, filter: e.target.value })} placeholder={tr('Cerca cliente…')} aria-label={tr('Cerca clienti')} />
+                <div className="grid grid-cols-2 gap-2">
+                  <Select required value={assign.clientId} onChange={(e) => setAssign({ ...assign, clientId: e.target.value })} aria-label={tr('Cliente')}>
+                    <option value="">{tr('Cliente…')}</option>
+                    {assignable.slice(0, 300).map((c) => <option key={c.id} value={c.id}>{c.displayName} ({c.agentName || 'n/d'})</option>)}
+                  </Select>
+                  <Select required value={assign.agentId} onChange={(e) => setAssign({ ...assign, agentId: e.target.value })} aria-label={tr('Agente')}>
+                    <option value="">{tr('Agente…')}</option>
+                    {users.filter((u) => u.active).map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
+                  </Select>
+                </div>
+                <Button type="submit">{tr('Riassegna cliente e pratiche')}</Button>
               </div>
-              <Button type="submit">{tr('Riassegna cliente e pratiche')}</Button>
             </form>
           </div>
         </>

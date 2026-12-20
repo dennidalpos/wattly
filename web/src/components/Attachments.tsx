@@ -127,7 +127,7 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, supplyPo
   }
 
   return (
-    <div className="rounded-lg border border-line bg-slate-50 p-3 text-xs space-y-2">
+    <div className="rounded-lg border border-line bg-head p-3 text-xs space-y-2">
       <div className="flex items-center justify-between gap-2">
         <span className="font-bold text-slate-700 inline-flex items-center gap-1"><Paperclip className="w-3.5 h-3.5" aria-hidden="true" /> {title}</span>
         <Button disabled={busy} onClick={() => input.current?.click()} variant="outline" size="xs">
@@ -136,7 +136,7 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, supplyPo
         {picker}
       </div>
       {sorted.length === 0 ? (
-        <p className="text-muted">{tr('Nessun file. Carica la scansione o la foto dell\'originale.')}</p>
+        <p className="text-muted">{tr('Nessun file.')}</p>
       ) : (
         <ul className="space-y-1">
           {sorted.map((m) => (

@@ -50,11 +50,11 @@ export function ChangePasswordForm({ onDone, compact = false }: { onDone?: () =>
 
 export function ForcedPasswordChange({ onDone, onLogout, name }: { onDone: () => void; onLogout: () => void; name: string }) {
   return (
-    <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-page flex items-center justify-center p-4">
       <div className="w-full max-w-sm bg-white rounded-2xl shadow-xl border border-line p-6 space-y-4">
         <div>
           <h1 className="text-lg font-extrabold text-slate-900">{tr('Benvenuto, {{name}}', { name })}</h1>
-          <p className="text-xs text-muted mt-1">{tr('Al primo accesso (o dopo un reset) scegli una password personale.')}</p>
+          <p className="text-xs text-muted mt-1">{tr('Scegli una password personale.')}</p>
         </div>
         <ChangePasswordForm onDone={onDone} />
         <button onClick={onLogout} className="text-xs text-muted underline cursor-pointer">{tr('Esci')}</button>

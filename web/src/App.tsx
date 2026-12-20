@@ -31,7 +31,7 @@ import { PortalSyncButton } from './components/PortalSyncButton';
 import { ConfirmProvider } from './components/ConfirmDialog';
 import { LanguageSelect } from './components/LanguageSelect';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { PageSkeleton, ToastProvider, UnsavedChangesProvider, useGuardedLink } from './components/ui';
+import { PageSkeleton, ToastProvider, UnsavedChangesProvider, useGuardedLink, cardClass } from './components/ui';
 import { tr } from './i18n';
 
 const ROLE_LABEL: Record<string, string> = { agent: tr('Agente'), backoffice: tr('Backoffice'), admin: tr('Amministratore') };
@@ -58,7 +58,7 @@ function Shell() {
 
   return (
     <PortalProvider>
-      <div className="min-h-screen flex bg-slate-50">
+      <div className="min-h-screen flex bg-page">
         {navOpen && <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setNavOpen(false)} aria-hidden="true" />}
         <aside className={`fixed inset-y-0 left-0 z-40 w-56 bg-slate-900 text-slate-100 flex flex-col transition-transform md:sticky md:top-0 md:h-screen md:shrink-0 md:translate-x-0 ${navOpen ? 'translate-x-0' : '-translate-x-full'}`}>
           <div className="px-4 py-4 border-b border-slate-800 flex items-center justify-between">
@@ -122,7 +122,6 @@ function Shell() {
                   <TabHub
                     base="/pratiche"
                     title={tr('Pratiche')}
-                    subtitle={tr('Stato aggiornato dal portale e scadenzario delle forniture')}
                     tabs={[
                       { path: 'portale', label: tr('Stato sul portale'), element: <PortalContractsPage /> },
                       { path: 'scadenze', label: tr('Scadenzario e contratti'), element: <ContractsPage /> },
@@ -138,7 +137,6 @@ function Shell() {
                   <TabHub
                     base="/offerte"
                     title={tr('Offerte e moduli')}
-                    subtitle={tr('CTE e modulistica dei mandanti, PDA precompilate e regole anti-KO')}
                     tabs={[
                       { path: 'modulistica', label: tr('CTE e modulistica'), element: <ModulisticaPage /> },
                       { path: 'pda', label: tr('PDA mandanti'), element: <PdaPage /> },
@@ -165,7 +163,7 @@ function Shell() {
                         path: 'account',
                         label: tr('Il mio account'),
                         element: (
-                          <div className="bg-white border border-slate-200 rounded-xl p-5 max-w-md space-y-3">
+                          <div className={`${cardClass} p-5 max-w-md space-y-3`}>
                             <div className="text-xs text-slate-600">{tr('Utente:')} <strong className="font-mono">{user.username}</strong> · {user.roleName || ROLE_LABEL[user.role]}</div>
                             <ChangePasswordForm />
                           </div>
@@ -194,8 +192,8 @@ function Shell() {
 function TopBar({ onMenu }: { onMenu: () => void }) {
   const { primary } = usePortal();
   return (
-    <header className={`bg-white border-b border-slate-200 px-4 py-2.5 flex items-center justify-between gap-3 ${primary ? '' : 'md:hidden'}`}>
-      <button onClick={onMenu} className="md:hidden p-1.5 rounded border border-slate-300" aria-label={tr('Apri menu')}><Menu className="w-5 h-5" /></button>
+    <header className={`bg-white border-b border-line px-4 py-2.5 flex items-center justify-between gap-3 ${primary ? '' : 'md:hidden'}`}>
+      <button onClick={onMenu} className="md:hidden p-1.5 rounded border border-field" aria-label={tr('Apri menu')}><Menu className="w-5 h-5" /></button>
       <div className="flex-1" />
       <PortalSyncButton />
     </header>

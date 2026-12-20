@@ -148,7 +148,8 @@ Everything the app uses is in `data/` (excluded from Git):
   `server/test/i18n.test.ts` reports interface texts without a translation.
 - **Interface**: use the shared components in `web/src/components/ui` (buttons, fields, search boxes, tabs, figure cards) instead of
   hand-made ones. Every window and side panel is built on `Dialog.tsx` (native `<dialog>`). The main colours (`brand`, `muted`, `line`,
-  `field`) are defined once in `web/src/index.css`. Do not define a component inside a page component: its fields would lose focus at
+  `field`, `page`, `head`) are defined once in `web/src/index.css`. A box is a `Card` (or `cardClass`) with a `CardHeader`. Explanations go in
+  `InfoTip`, the ⓘ next to the title or label; errors, warnings and limits stay visible. Do not define a component inside a page component: its fields would lose focus at
   every letter. Forms use `useUnsavedChanges` or `useFormSnapshot`; tables use
   `useDataTable` + `DataTable`, and their `persistKey` must not change. Minimum text size is 12 px (`text-xs`).
 - **Stored codes and clipboard**: show statuses, operations and mandates with `statusLabel`, `operationLabel` and `channelLabel`

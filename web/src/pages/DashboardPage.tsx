@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, BookOpen, CalendarClock, Euro, FileWarning, Users, XCircle } from 'lucide-react';
-import { api, can } from '../api/client';
-import { useAuth } from '../context/AuthContext';
+import { api } from '../api/client';
 import { ClientTypeBadge, StatusBadge } from '../components/StatusBadge';
-import { buttonClass, DataTable, DateText, LoadError, PageSkeleton, SearchInput, Select, StatCard, useDataTable, type DataColumn } from '../components/ui';
+import { buttonClass, DataTable, DateText, LoadError, PageSkeleton, SearchInput, Select, StatCard, useDataTable, type DataColumn, CardHeader, cardClass } from '../components/ui';
 import { ColumnPicker } from '../components/ColumnPicker';
 import { fmtDate } from '../lib/format';
 import { locale, tr } from '../i18n';
@@ -82,7 +81,6 @@ const SUP_COLUMNS: DataColumn<SupRow, 'supplier_name' | 'total' | 'ko' | 'provvi
 ];
 
 export function DashboardPage() {
-  const { user } = useAuth();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -126,22 +124,9 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-xs text-muted">
-            {!can(user, 'clients.all')
-              ? tr('Portafoglio personale agente: {{fullName}}', { fullName: user?.fullName ?? '' })
-              : tr('Portafoglio complessivo · Monitoraggio scadenze CE, pratiche, documenti e provvigioni')}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Link to="/offerte/modulo" className={buttonClass('primary')}>
-            {tr('Compila Modulo Universale PDF')}
-          </Link>
-          <Link to="/pratiche/scadenze" className={buttonClass('secondary')}>
-            {tr('Vedi Tutte le Pratiche')}
-          </Link>
-        </div>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Link to="/offerte/modulo" className={buttonClass('primary')}>{tr('Scheda raccolta dati')}</Link>
+        <Link to="/pratiche/scadenze" className={buttonClass('secondary')}>{tr('Vedi Tutte le Pratiche')}</Link>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
@@ -151,8 +136,7 @@ export function DashboardPage() {
           detail={tr('{{expiredActiveCount}} scaduti · {{expiring30}} entro 30gg · {{expiring90}} entro 90gg', { expiredActiveCount: kpis.expiredActiveCount, expiring30: kpis.expiring30, expiring90: kpis.expiring90 })} />
         <StatCard to="/pratiche/scadenze?filter=pending" label={tr('Da Attivazione')} value={kpis.pendingActivationCount} tone="text-brand" icon={<AlertTriangle className="w-4 h-4" />}
           detail={tr('{{inLavorazioneCount}} in lavorazione / firmate', { inLavorazioneCount: kpis.inLavorazioneCount })} />
-        <StatCard to="/pratiche/scadenze?status=KO" label={tr('Pratiche KO')} value={kpis.koCount} tone="text-rose-700" icon={<XCircle className="w-4 h-4" />}
-          detail={tr('Verifica regole fornitore anti-KO')} />
+        <StatCard to="/pratiche/scadenze?status=KO" label={tr('Pratiche KO')} value={kpis.koCount} tone="text-rose-700" icon={<XCircle className="w-4 h-4" />} />
         <StatCard label={tr('Provvigioni')} value={`€ ${kpis.commissionPaid.toLocaleString(locale)}`} tone="text-emerald-800" icon={<Euro className="w-4 h-4" />}
           detail={tr('€ {{v}} in maturazione', { v: kpis.commissionExpected.toLocaleString(locale) })} />
       </div>
@@ -169,17 +153,23 @@ export function DashboardPage() {
             <div><span className="text-2xl font-black text-amber-700">{data.cte?.expiring ?? 0}</span> <span className="text-xs text-muted">{tr('in scadenza 30gg')}</span></div>
             <div><span className="text-2xl font-black text-emerald-700">{data.cte?.valid ?? 0}</span> <span className="text-xs text-muted">{tr('valide')}</span></div>
           </div>
-          <div className="text-xs text-muted mt-1">{tr('Su {{total}} CTE con data di scadenza · non proporre offerte con CTE scaduta', { total: data.cte?.total ?? 0 })}</div>
+          <div className="text-xs text-muted mt-1">{tr('Su {{total}} CTE con data di scadenza', { total: data.cte?.total ?? 0 })}</div>
         </Link>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-white rounded-xl border border-line overflow-hidden">
-          <div className="px-4 py-3 border-b border-line flex flex-wrap items-center justify-between gap-2 bg-slate-50">
-            <h2 className="font-bold text-sm text-slate-800">{tr('Prossime Scadenze & Scaduti Attivi ({{n}})', { n: expTable.rows.length })}</h2>
-            <div className="flex items-center gap-2"><ColumnPicker cols={expTable.cols} /><Link to="/pratiche/scadenze?filter=expiring" className="text-xs font-bold text-sky-700 hover:underline">{tr('Apri scadenzario →')}</Link></div>
-          </div>
-          <div className="p-3 border-b border-slate-100 grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+        <div className={`lg:col-span-2 ${cardClass} overflow-hidden`}>
+          <CardHeader
+            title={tr('Scadute e in scadenza')}
+            count={expTable.rows.length}
+            actions={
+              <>
+                <ColumnPicker cols={expTable.cols} />
+                <Link to="/pratiche/scadenze?filter=expiring" className="text-xs font-bold text-brand hover:underline">{tr('Apri scadenzario →')}</Link>
+              </>
+            }
+          />
+          <div className="p-3 border-b border-slate-200 grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
             <SearchInput className="sm:col-span-2"
                 label={tr('Cerca pratiche')}
                 value={expSearch}
@@ -202,12 +192,9 @@ export function DashboardPage() {
         </div>
 
         <div className="space-y-6">
-          <div className="bg-white rounded-xl border border-line overflow-hidden">
-            <div className="px-4 py-3 border-b border-line flex items-center gap-2 bg-slate-50">
-              <FileWarning className="w-4 h-4 text-amber-600" />
-              <h2 className="font-bold text-sm text-slate-800">{tr('Alert Documenti d\'Identità')}</h2>
-            </div>
-            <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto">
+          <div className={`${cardClass} overflow-hidden`}>
+            <CardHeader icon={<FileWarning className="w-4 h-4 text-amber-700" aria-hidden="true" />} title={tr('Documenti d\'identità in scadenza')} />
+            <div className="divide-y divide-slate-200 max-h-64 overflow-y-auto">
               {data.docAlerts.length === 0 ? (
                 <div className="p-4 text-xs text-muted">{tr('Nessun documento scaduto o in scadenza entro 30gg.')}</div>
               ) : data.docAlerts.map((d) => (
@@ -224,10 +211,8 @@ export function DashboardPage() {
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-line overflow-hidden">
-            <div className="px-4 py-3 border-b border-line bg-slate-50">
-              <h2 className="font-bold text-sm text-slate-800">{tr('Volumi per Fornitore')}</h2>
-            </div>
+          <div className={`${cardClass} overflow-hidden`}>
+            <CardHeader title={tr('Volumi per fornitore')} />
             <DataTable table={supTable} cards={false} uppercaseHeaders={false} caption={tr('Volumi per fornitore')} empty={<div className="px-4 py-4 text-center text-muted">{tr('Nessuna pratica presente.')}</div>} />
           </div>
         </div>

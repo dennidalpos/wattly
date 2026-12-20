@@ -4,9 +4,11 @@
 @theme {
   --color-brand: var(--color-sky-800); /* pulsanti principali, link, voce attiva */
   --color-brand-strong: var(--color-sky-900); /* passaggio del mouse e testo su fondo azzurro */
-  --color-muted: var(--color-slate-500); /* testi secondari: contrasto 4,5:1 su bianco, non più chiaro */
-  --color-field: var(--color-slate-300); /* bordo di campi e pulsanti */
-  --color-line: var(--color-slate-200); /* bordo di riquadri e righe */
+  --color-page: var(--color-slate-200); /* sfondo della pagina, dietro i riquadri bianchi */
+  --color-head: var(--color-slate-100); /* testate di riquadri e tabelle */
+  --color-muted: var(--color-slate-600); /* testi secondari: almeno 4,5:1 anche su `page`, non più chiaro */
+  --color-field: #8290a5; /* bordo di campi e pulsanti: almeno 3:1 su bianco */
+  --color-line: var(--color-slate-300); /* bordo di riquadri e testate */
 }
 
 @layer base {

@@ -8,7 +8,7 @@ import { ComuneAutocomplete } from '../components/ComuneAutocomplete';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../components/ConfirmDialog';
 import { locale, tr } from '../i18n';
-import { Button, Field, Input, SearchInput, Select } from '../components/ui';
+import { Button, Field, Input, SearchInput, Select, CardHeader, cardClass, buttonClass } from '../components/ui';
 
 interface SupplierRow {
   id: number;
@@ -137,13 +137,9 @@ export function SuppliersRulesPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <p className="text-xs text-muted">{tr('Requisiti dei mandanti per caricare le pratiche senza KO')}</p>
-      </div>
-
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="bg-white rounded-xl border border-line overflow-hidden h-fit">
-          <div className="p-3 border-b border-line bg-slate-50 space-y-2 text-xs">
+        <div className={`${cardClass} overflow-hidden h-fit`}>
+          <div className="p-3 border-b border-line bg-head space-y-2 text-xs">
             <SearchInput label={tr('Filtra fornitore...')}
                 value={supSearch}
                 onChange={(e) => setSupSearch(e.target.value)}
@@ -165,7 +161,7 @@ export function SuppliersRulesPage() {
             </div>
           </div>
 
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-slate-200">
             {filteredSuppliers.map((s) => (
               <button
                 key={s.id}
@@ -182,7 +178,7 @@ export function SuppliersRulesPage() {
                 </div>
                 <div className="text-right text-xs">
                   <div className="font-bold text-slate-800">{tr('{{total}} prat.', { total: s.stats.total })}</div>
-                  {s.stats.koCount > 0 && <div className="text-xs text-rose-600 font-semibold">{tr('{{koCount}} KO', { koCount: s.stats.koCount })}</div>}
+                  {s.stats.koCount > 0 && <div className="text-xs text-rose-700 font-semibold">{tr('{{koCount}} KO', { koCount: s.stats.koCount })}</div>}
                   {s.cte && s.cte.expired > 0 && (
                     <div title={tr('CTE scadute in Modulistica')} className="mt-0.5 inline-block px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-xs font-bold">{tr('{{expired}} CTE scadute', { expired: s.cte.expired })}</div>
                   )}
@@ -197,183 +193,172 @@ export function SuppliersRulesPage() {
 
         {selected && (
           <div className="lg:col-span-2 space-y-5">
-            <div className="bg-white rounded-xl border border-line p-5 space-y-4 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
-                <div>
-                  <h2 className="text-lg font-extrabold text-slate-900">{selected.name}</h2>
-                  <p className="text-muted">{selected.notes}</p>
+            <div className={cardClass}>
+              <CardHeader
+                title={selected.name}
+                actions={
+                  <>
+                    <Link to={`/offerte/modulistica?supplier=${selected.slug}`} className={buttonClass('outline', 'xs')}>
+                      <BookOpen className="w-3.5 h-3.5" /> {tr('CTE & Modulistica')}
+                    </Link>
+                    <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${selected.isActiveMandate ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}`}>
+                      {selected.isActiveMandate ? tr('Mandato attivo') : tr('Storico')}
+                    </span>
+                  </>
+                }
+              />
+              <div className="p-4 space-y-4 text-xs">
+                {selected.notes && <p className="text-muted">{selected.notes}</p>}
+                {can(user, 'suppliers.manage') && (
+                  <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-lg bg-head border border-line">
+                    <Field label={tr('È un doppione? Unisci in')}><Select value={mergeTarget} onChange={(e) => { setMergeTarget(e.target.value); setMergeMsg(''); }} className="w-auto">
+                        <option value="">{tr('— scegli il fornitore che resta —')}</option>
+                        {suppliers.filter((s) => s.id !== selected.id).sort((a, b) => a.name.localeCompare(b.name, 'it')).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                      </Select>
+                    </Field>
+                    <Button onClick={() => void mergeSupplier()} disabled={!mergeTarget} variant="danger" size="xs">{tr('Unisci')}</Button>
+                    {mergeMsg && <span role="status" className="text-slate-700">{mergeMsg}</span>}
+                  </div>
+                )}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <div className="font-bold text-slate-700 uppercase">{tr('Profili & Operazioni Ammesse')}</div>
+                    <div>{tr('Profili:')} <span className="font-semibold">{(r.allowedProfiles || []).join(', ')}</span></div>
+                    <div>{tr('Operazioni:')} <span className="font-semibold">{(r.allowedOperations || []).map(operationLabel).join(', ')}</span></div>
+                    {r.disallowedGasProfiles?.length > 0 && (
+                      <div className="text-rose-700 font-semibold flex items-center gap-1"><XCircle className="w-3.5 h-3.5" /> {tr('Gas vietato:')} {r.disallowedGasProfiles.join(', ')}</div>
+                    )}
+                    {r.volturaOnlyLuce && <div className="text-amber-700 font-semibold">{tr('Voltura ammessa SOLO per Luce')}</div>}
+                    <div>{tr('Deleghe:')} <span className="font-semibold">{r.allowDelegation || tr('Standard')}</span></div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="font-bold text-slate-700 uppercase">{tr('Requisiti Pagamento, Età & Territorio')}</div>
+                    <div>{tr('RID obbligatorio:')} <span className="font-semibold">{r.requireRidFor?.length ? r.requireRidFor.join(', ') : (r.requireRidAboveKwh ? tr('Sopra {{requireRidAboveKwh}} kWh / {{requireRidAboveSmc}} Smc', { requireRidAboveKwh: r.requireRidAboveKwh, requireRidAboveSmc: r.requireRidAboveSmc }) : tr('Non obbligatorio'))}</span></div>
+                    {r.maxAgeYears && <div>{tr('Età max:')} <span className="font-semibold">{r.maxAgeYears} {tr('anni')}</span></div>}
+                    {r.minBirthYearResidential && <div>{tr('Anno nascita min (Res):')} <span className="font-semibold">{r.minBirthYearResidential}</span></div>}
+                    {r.excludedRegions?.length > 0 && <div className="text-rose-700 font-semibold">{tr('Regioni escluse:')} {r.excludedRegions.join(', ')}</div>}
+                    {r.excludedCaps?.length > 0 && <div className="text-rose-700 font-semibold">{tr('CAP esclusi:')} {r.excludedCaps.join(', ')}</div>}
+                    {(r.maxBusinessKwh || r.maxBusinessSmc) && (
+                      <div>{tr('Soglie Bus:')} <span className="font-semibold">{r.maxBusinessKwh ? tr('<= {{maxBusinessKwh}} kWh', { maxBusinessKwh: r.maxBusinessKwh }) : ''} {r.maxBusinessSmc ? `/ <= ${r.maxBusinessSmc} Smc` : ''}</span></div>
+                    )}
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Link
-                    to={`/offerte/modulistica?supplier=${selected.slug}`}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 border border-sky-200 text-brand-strong font-bold hover:bg-sky-100"
-                  >
-                    <BookOpen className="w-3.5 h-3.5" /> {tr('CTE & Modulistica')}
-                  </Link>
-                  <span className={`px-2.5 py-1 rounded-full font-bold ${selected.isActiveMandate ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'}`}>
-                    {selected.isActiveMandate ? tr('Mandato attivo') : tr('Storico')}
-                  </span>
-                </div>
+                {(r.confirmationMethod || r.qcSupplierNumbers?.length > 0) && (
+                  <div className="p-3 rounded-lg bg-sky-50 border border-sky-200 space-y-1">
+                    <div className="font-bold text-brand-strong flex items-center gap-1.5"><PhoneCall className="w-4 h-4" /> {tr('Flusso Quality Call & Conferma')}</div>
+                    {r.confirmationMethod && <div className="text-brand-strong">{r.confirmationMethod}</div>}
+                    {r.qcSupplierNumbers?.length > 0 && <div className="font-mono text-brand">{tr('Numeri gestore:')} {r.qcSupplierNumbers.join(' · ')}</div>}
+                    {r.qcInternalNumbers?.length > 0 && <div className="font-mono text-brand">{tr('Numeri QC interna:')} {r.qcInternalNumbers.join(' · ')}</div>}
+                  </div>
+                )}
+                {r.borderlineNotes?.length > 0 && (
+                  <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 space-y-1">
+                    <div className="font-bold text-amber-900 flex items-center gap-1.5"><AlertCircle className="w-4 h-4" /> {tr('Casi Borderline & Note Compilazione')}</div>
+                    {r.borderlineNotes.map((n: string, i: number) => (
+                      <div key={i} className="text-amber-900 flex items-start gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-700" />
+                        <span>{tr(n)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-
-              {can(user, 'suppliers.manage') && (
-                <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-lg bg-slate-50 border border-line">
-                  <Field label={tr('È un doppione? Unisci in')}><Select value={mergeTarget} onChange={(e) => { setMergeTarget(e.target.value); setMergeMsg(''); }} className="w-auto">
-                      <option value="">{tr('— scegli il fornitore che resta —')}</option>
-                      {suppliers.filter((s) => s.id !== selected.id).sort((a, b) => a.name.localeCompare(b.name, 'it')).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                    </Select>
-                  </Field>
-                  <Button onClick={() => void mergeSupplier()} disabled={!mergeTarget} variant="danger" size="xs">{tr('Unisci')}</Button>
-                  {mergeMsg && <span role="status" className="text-slate-700">{mergeMsg}</span>}
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <div className="font-bold text-slate-700 uppercase">{tr('Profili & Operazioni Ammesse')}</div>
-                  <div>{tr('Profili:')} <span className="font-semibold">{(r.allowedProfiles || []).join(', ')}</span></div>
-                  <div>{tr('Operazioni:')} <span className="font-semibold">{(r.allowedOperations || []).map(operationLabel).join(', ')}</span></div>
-                  {r.disallowedGasProfiles?.length > 0 && (
-                    <div className="text-rose-700 font-semibold flex items-center gap-1"><XCircle className="w-3.5 h-3.5" /> {tr('Gas vietato:')} {r.disallowedGasProfiles.join(', ')}</div>
-                  )}
-                  {r.volturaOnlyLuce && <div className="text-amber-700 font-semibold">{tr('Voltura ammessa SOLO per Luce')}</div>}
-                  <div>{tr('Deleghe:')} <span className="font-semibold">{r.allowDelegation || tr('Standard')}</span></div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <div className="font-bold text-slate-700 uppercase">{tr('Requisiti Pagamento, Età & Territorio')}</div>
-                  <div>{tr('RID obbligatorio:')} <span className="font-semibold">{r.requireRidFor?.length ? r.requireRidFor.join(', ') : (r.requireRidAboveKwh ? tr('Sopra {{requireRidAboveKwh}} kWh / {{requireRidAboveSmc}} Smc', { requireRidAboveKwh: r.requireRidAboveKwh, requireRidAboveSmc: r.requireRidAboveSmc }) : tr('Non obbligatorio'))}</span></div>
-                  {r.maxAgeYears && <div>{tr('Età max:')} <span className="font-semibold">{r.maxAgeYears} {tr('anni')}</span></div>}
-                  {r.minBirthYearResidential && <div>{tr('Anno nascita min (Res):')} <span className="font-semibold">{r.minBirthYearResidential}</span></div>}
-                  {r.excludedRegions?.length > 0 && <div className="text-rose-700 font-semibold">{tr('Regioni escluse:')} {r.excludedRegions.join(', ')}</div>}
-                  {r.excludedCaps?.length > 0 && <div className="text-rose-700 font-semibold">{tr('CAP esclusi:')} {r.excludedCaps.join(', ')}</div>}
-                  {(r.maxBusinessKwh || r.maxBusinessSmc) && (
-                    <div>{tr('Soglie Bus:')} <span className="font-semibold">{r.maxBusinessKwh ? tr('<= {{maxBusinessKwh}} kWh', { maxBusinessKwh: r.maxBusinessKwh }) : ''} {r.maxBusinessSmc ? `/ <= ${r.maxBusinessSmc} Smc` : ''}</span></div>
-                  )}
-                </div>
-              </div>
-
-              {(r.confirmationMethod || r.qcSupplierNumbers?.length > 0) && (
-                <div className="p-3 rounded-lg bg-sky-50 border border-sky-200 space-y-1">
-                  <div className="font-bold text-brand-strong flex items-center gap-1.5"><PhoneCall className="w-4 h-4" /> {tr('Flusso Quality Call & Conferma')}</div>
-                  {r.confirmationMethod && <div className="text-brand-strong">{r.confirmationMethod}</div>}
-                  {r.qcSupplierNumbers?.length > 0 && <div className="font-mono text-brand">{tr('Numeri gestore:')} {r.qcSupplierNumbers.join(' · ')}</div>}
-                  {r.qcInternalNumbers?.length > 0 && <div className="font-mono text-brand">{tr('Numeri QC interna:')} {r.qcInternalNumbers.join(' · ')}</div>}
-                </div>
-              )}
-
-              {r.borderlineNotes?.length > 0 && (
-                <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 space-y-1">
-                  <div className="font-bold text-amber-900 flex items-center gap-1.5"><AlertCircle className="w-4 h-4" /> {tr('Casi Borderline & Note Compilazione')}</div>
-                  {r.borderlineNotes.map((n: string, i: number) => (
-                    <div key={i} className="text-amber-900 flex items-start gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-700" />
-                      <span>{tr(n)}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
 
             {/* Live Simulator */}
-            <div className="bg-white rounded-xl border border-line p-4 space-y-3 text-xs">
-              <div className="font-bold text-sm text-slate-800 flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-sky-700" />
-                {tr('Simulatore Verifica Regole su Cliente Reale ({{name}})', { name: selected.name })}
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
-                <Select aria-label={tr('Cliente')} value={simClientId} onChange={(e) => setSimClientId(e.target.value)} className="w-auto md:col-span-2">
-                  {clients.map((c) => <option key={c.id} value={c.id}>{c.displayName} ({c.clientType})</option>)}
-                </Select>
-                <Select aria-label={tr('Operazione')} value={simOp} onChange={(e) => setSimOp(e.target.value)} className="w-auto">
-                  <option value="SWITCH">{tr('Switch')}</option><option value="VOLTURA">{tr('Voltura')}</option><option value="SUBENTRO">{tr('Subentro')}</option><option value="PRIMA_ATTIVAZIONE">{tr('Prima Attivazione')}</option>
-                </Select>
-                <div className="flex gap-2">
-                  <Select aria-label={tr('Utenza')} value={simCommodity} onChange={(e) => setSimCommodity(e.target.value)} className="flex-1 min-w-0">
-                    <option value="LUCE">{tr('LUCE')}</option><option value="GAS">{tr('GAS')}</option><option value="DUAL">{tr('DUAL')}</option>
+            <div className={cardClass}>
+              <CardHeader icon={<ShieldCheck className="w-4 h-4 text-brand" aria-hidden="true" />} title={tr('Verifica le regole su un cliente')} />
+              <div className="p-4 space-y-3 text-xs">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
+                  <Select aria-label={tr('Cliente')} value={simClientId} onChange={(e) => setSimClientId(e.target.value)} className="w-auto md:col-span-2">
+                    {clients.map((c) => <option key={c.id} value={c.id}>{c.displayName} ({c.clientType})</option>)}
                   </Select>
-                  <Button onClick={runSimulator} variant="primary">{tr('Verifica')}</Button>
+                  <Select aria-label={tr('Operazione')} value={simOp} onChange={(e) => setSimOp(e.target.value)} className="w-auto">
+                    <option value="SWITCH">{tr('Switch')}</option><option value="VOLTURA">{tr('Voltura')}</option><option value="SUBENTRO">{tr('Subentro')}</option><option value="PRIMA_ATTIVAZIONE">{tr('Prima Attivazione')}</option>
+                  </Select>
+                  <div className="flex gap-2">
+                    <Select aria-label={tr('Utenza')} value={simCommodity} onChange={(e) => setSimCommodity(e.target.value)} className="flex-1 min-w-0">
+                      <option value="LUCE">{tr('LUCE')}</option><option value="GAS">{tr('GAS')}</option><option value="DUAL">{tr('DUAL')}</option>
+                    </Select>
+                    <Button onClick={runSimulator} variant="primary">{tr('Verifica')}</Button>
+                  </div>
                 </div>
+                <RuleChecklistPanel report={simReport} supplierName={selected.name} />
               </div>
-              <RuleChecklistPanel report={simReport} supplierName={selected.name} />
             </div>
 
             {/* Territorial / REMI Live Checker */}
-            <div className="bg-white rounded-xl border border-line p-4 space-y-3 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="font-bold text-sm text-slate-800 flex items-center gap-1.5">
-                  <MapPin className="w-4 h-4 text-sky-700" />
-                  {tr('Verifica Vendibilità Territoriale & REMI (fornitori con tabelle caricate)')}
+            <div className={cardClass}>
+              <CardHeader
+                icon={<MapPin className="w-4 h-4 text-brand" aria-hidden="true" />}
+                title={tr('Verifica territorio e REMI')}
+                info={tr('Vale per i fornitori con le tabelle dei comuni e dei REMI caricate.')}
+                actions={terrStats && <span className="text-xs text-muted">{terrStats.total.toLocaleString(locale)} {tr('zone/REMI')}</span>}
+              />
+              <div className="p-4 space-y-3 text-xs">
+                <div className="grid grid-cols-1 md:grid-cols-7 gap-2.5 items-end">
+                  <Field className="md:col-span-2" label={tr('Comune Fornitura')}>
+                    <ComuneAutocomplete
+                      value={terrComune}
+                      onChange={(v) => setTerrComune(v)}
+                      onSelect={(c) => { setTerrComune(c.nome); setTerrProv(c.prov); }}
+                      placeholder={tr('Es. ABANO TERME, CATTOLICA...')}
+                    />
+                  </Field>
+                  <Field label={tr('Prov.')}>
+                    <Input maxLength={2} value={terrProv} onChange={(e) => setTerrProv(e.target.value.toUpperCase())} className="uppercase" />
+                  </Field>
+                  <Field label={tr('CAP')}>
+                    <Input maxLength={5} value={terrCap} onChange={(e) => setTerrCap(e.target.value)} className="font-mono" />
+                  </Field>
+                  <Field label={tr('Codice REMI (Gas)')}>
+                    <Input value={terrRemi} onChange={(e) => setTerrRemi(e.target.value.toUpperCase())} placeholder={tr('Es. 14061')} className="font-mono" />
+                  </Field>
+                  <div className="md:col-span-2 flex gap-1.5">
+                    <Select aria-label={tr('Utenza')} value={terrCommodity} onChange={(e) => setTerrCommodity(e.target.value as 'LUCE' | 'GAS' | 'DUAL')} className="flex-1 min-w-0">
+                      <option value="LUCE">{tr('LUCE')}</option>
+                      <option value="GAS">{tr('GAS')}</option>
+                      <option value="DUAL">{tr('DUAL')}</option>
+                    </Select>
+                    <Button onClick={runTerritorialCheck} variant="primary" size="sm">
+                      {tr('Controlla')}
+                    </Button>
+                  </div>
                 </div>
-                {terrStats && (
-                  <span className="text-xs text-muted">
-                    {tr('Tabelle DB:')} <span className="font-bold text-slate-700">{terrStats.total.toLocaleString(locale)}</span> {tr('zone/REMI')}
-                  </span>
+                {terrResult && (
+                  <div className={`p-3 rounded-lg border space-y-1 ${
+                    terrResult.status === 'BLOCKED'
+                      ? 'bg-rose-50 border-rose-200 text-rose-900'
+                      : terrResult.status === 'WARNING'
+                        ? 'bg-amber-50 border-amber-200 text-amber-900'
+                        : terrResult.status === 'OK'
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                          : 'bg-head border-line text-slate-700'
+                  }`}>
+                    {terrResult.status === 'NOT_APPLICABLE' && (
+                      <div>{tr('Nessuna restrizione tabellare REMI/Comuni prevista per')} <strong>{selected.name}</strong> ({terrCommodity}).</div>
+                    )}
+                    {terrResult.blockers.map((b, i) => (
+                      <div key={`b-${i}`} className="font-semibold flex items-start gap-1.5">
+                        <XCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-700" />
+                        <div><div>{b.title}</div><div className="text-xs font-normal">{b.detail}</div></div>
+                      </div>
+                    ))}
+                    {terrResult.warnings.map((w, i) => (
+                      <div key={`w-${i}`} className="font-semibold flex items-start gap-1.5">
+                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+                        <div><div>{w.title}</div><div className="text-xs font-normal">{w.detail}</div></div>
+                      </div>
+                    ))}
+                    {terrResult.info.map((inf, i) => (
+                      <div key={`i-${i}`} className="font-semibold flex items-start gap-1.5">
+                        <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-700" />
+                        <div><div>{inf.title}</div><div className="text-xs font-normal">{inf.detail}</div></div>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-7 gap-2.5 items-end">
-                <Field className="md:col-span-2" label={tr('Comune Fornitura')}>
-                  <ComuneAutocomplete
-                    value={terrComune}
-                    onChange={(v) => setTerrComune(v)}
-                    onSelect={(c) => { setTerrComune(c.nome); setTerrProv(c.prov); }}
-                    placeholder={tr('Es. ABANO TERME, CATTOLICA...')}
-                  />
-                </Field>
-                <Field label={tr('Prov.')}>
-                  <Input maxLength={2} value={terrProv} onChange={(e) => setTerrProv(e.target.value.toUpperCase())} className="uppercase" />
-                </Field>
-                <Field label={tr('CAP')}>
-                  <Input maxLength={5} value={terrCap} onChange={(e) => setTerrCap(e.target.value)} className="font-mono" />
-                </Field>
-                <Field label={tr('Codice REMI (Gas)')}>
-                  <Input value={terrRemi} onChange={(e) => setTerrRemi(e.target.value.toUpperCase())} placeholder={tr('Es. 14061')} className="font-mono" />
-                </Field>
-                <div className="md:col-span-2 flex gap-1.5">
-                  <Select aria-label={tr('Utenza')} value={terrCommodity} onChange={(e) => setTerrCommodity(e.target.value as 'LUCE' | 'GAS' | 'DUAL')} className="flex-1 min-w-0">
-                    <option value="LUCE">{tr('LUCE')}</option>
-                    <option value="GAS">{tr('GAS')}</option>
-                    <option value="DUAL">{tr('DUAL')}</option>
-                  </Select>
-                  <Button onClick={runTerritorialCheck} variant="primary" size="sm">
-                    {tr('Controlla')}
-                  </Button>
-                </div>
-              </div>
-
-              {terrResult && (
-                <div className={`p-3 rounded-lg border space-y-1 ${
-                  terrResult.status === 'BLOCKED'
-                    ? 'bg-rose-50 border-rose-200 text-rose-900'
-                    : terrResult.status === 'WARNING'
-                      ? 'bg-amber-50 border-amber-200 text-amber-900'
-                      : terrResult.status === 'OK'
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                        : 'bg-slate-50 border-line text-slate-700'
-                }`}>
-                  {terrResult.status === 'NOT_APPLICABLE' && (
-                    <div>{tr('Nessuna restrizione tabellare REMI/Comuni prevista per')} <strong>{selected.name}</strong> ({terrCommodity}).</div>
-                  )}
-                  {terrResult.blockers.map((b, i) => (
-                    <div key={`b-${i}`} className="font-semibold flex items-start gap-1.5">
-                      <XCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-700" />
-                      <div><div>{b.title}</div><div className="text-xs font-normal">{b.detail}</div></div>
-                    </div>
-                  ))}
-                  {terrResult.warnings.map((w, i) => (
-                    <div key={`w-${i}`} className="font-semibold flex items-start gap-1.5">
-                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
-                      <div><div>{w.title}</div><div className="text-xs font-normal">{w.detail}</div></div>
-                    </div>
-                  ))}
-                  {terrResult.info.map((inf, i) => (
-                    <div key={`i-${i}`} className="font-semibold flex items-start gap-1.5">
-                      <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-700" />
-                      <div><div>{inf.title}</div><div className="text-xs font-normal">{inf.detail}</div></div>
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
           </div>
         )}

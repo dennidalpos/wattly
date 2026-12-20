@@ -2,6 +2,7 @@ import React from 'react';
 import { AlertTriangle, Inbox, RefreshCw } from 'lucide-react';
 import { tr } from '../../i18n';
 import { Button } from './Button';
+import { cardClass } from './Card';
 
 /** Blocco grigio animato al posto di un contenuto in caricamento (lotto v11). */
 export function Skeleton({ className = '' }: { className?: string }) {
@@ -17,7 +18,7 @@ export function PageSkeleton({ rows = 6, label = tr('Caricamento…') }: { rows?
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-16 rounded-xl" />)}
       </div>
-      <div className="bg-white rounded-xl border border-line p-3 space-y-2">
+      <div className={`${cardClass} p-3 space-y-2`}>
         {Array.from({ length: rows }, (_, i) => <Skeleton key={i} className="h-5 w-full" />)}
       </div>
     </div>

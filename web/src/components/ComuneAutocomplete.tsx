@@ -107,7 +107,7 @@ export function ComuneAutocomplete({
               // mousedown: il campo non perde il focus prima della scelta
               onMouseDown={(e) => { e.preventDefault(); choose(c); }}
               onMouseEnter={() => setActive(i)}
-              className={`px-3 py-1.5 max-md:py-2.5 text-xs flex items-center justify-between gap-2 cursor-pointer border-b border-slate-100 last:border-0 ${i === active ? 'bg-sky-100' : ''}`}
+              className={`px-3 py-1.5 max-md:py-2.5 text-xs flex items-center justify-between gap-2 cursor-pointer border-b border-slate-200 last:border-0 ${i === active ? 'bg-sky-100' : ''}`}
             >
               <span className="font-semibold text-slate-900 truncate">{c.nome} ({c.prov})</span>
               <span className="font-mono text-xs text-muted shrink-0">{c.belf}</span>

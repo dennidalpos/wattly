@@ -6,6 +6,7 @@ import { Field, Select } from './Field';
 import { SearchInput } from './SearchInput';
 import { SidePanel } from './SidePanel';
 import { useIsNarrow } from './DataTable';
+import { cardClass } from './Card';
 
 export interface FilterDef {
   key: string;
@@ -48,7 +49,7 @@ export function FilterBar({ search, filters, resultCount, onReset, children }: {
   );
 
   return (
-    <div className="bg-white rounded-xl border border-line p-3 space-y-2.5 text-xs">
+    <div className={`${cardClass} p-3 space-y-2.5 text-xs`}>
       <div className="flex flex-wrap items-center gap-2.5">
         <SearchInput
           label={search.label}

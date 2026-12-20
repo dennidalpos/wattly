@@ -9,7 +9,7 @@ import { CommodityBadge } from '../components/CommodityBadge';
 import { EmailLink, PhoneLinks } from '../components/ContactLinks';
 import { ColumnPicker } from '../components/ColumnPicker';
 import { useAuth } from '../context/AuthContext';
-import { Button, buttonClass, DataTable, DateText, EmptyState, Field, fieldErrorClass, FilterBar, Input, LoadError, Select, useAllowLeave, useDataTable, useFormSnapshot, useToast, type DataColumn, type FilterDef } from '../components/ui';
+import { Button, buttonClass, DataTable, DateText, EmptyState, Field, fieldErrorClass, FilterBar, Input, LoadError, Select, useAllowLeave, useDataTable, useFormSnapshot, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
 import { tr } from '../i18n';
 
 interface ClientListRow {
@@ -225,7 +225,7 @@ export function ClientsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-extrabold text-slate-900">{tr('Anagrafica Clienti')}</h1>
-          <p className="text-xs text-muted">{tr('Privati, Aziende P.IVA e Condomini ({{n}} visibili)', { n: table.rows.length })}</p>
+          <p className="text-xs text-muted">{tr('{{n}} clienti', { n: table.rows.length })}</p>
         </div>
         <div className="flex flex-wrap gap-2">
         <Link
@@ -246,7 +246,7 @@ export function ClientsPage() {
       </div>
 
       {showNew && (
-        <form onSubmit={handleCreate} className="bg-white rounded-xl border border-sky-200 p-4 space-y-3 shadow-sm">
+        <form onSubmit={handleCreate} className="bg-white rounded-xl border border-brand p-4 space-y-3 shadow-sm">
           <div className="font-bold text-sm text-brand-strong">{tr('Creazione Rapida Cliente')}</div>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
             <Field label={tr('Tipologia')}>
@@ -306,7 +306,7 @@ export function ClientsPage() {
         <ColumnPicker cols={table.cols} />
       </FilterBar>
 
-      {loadError ? <LoadError message={loadError} onRetry={load} /> : <div className="bg-white rounded-xl border border-line overflow-hidden">
+      {loadError ? <LoadError message={loadError} onRetry={load} /> : <div className={`${cardClass} overflow-hidden`}>
         <DataTable
           table={table}
           loading={loading}

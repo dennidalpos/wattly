@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, can } from '../api/client';
 import { ColumnPicker } from '../components/ColumnPicker';
-import { DataTable, LoadError, SearchInput, useDataTable, type DataColumn } from '../components/ui';
+import { DataTable, LoadError, SearchInput, useDataTable, type DataColumn, InfoTip, cardClass } from '../components/ui';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { PortalEmptyHint } from '../components/PortalEmptyHint';
 
@@ -130,12 +130,13 @@ export function PortalContractsPage() {
         <ColumnPicker cols={table.cols} />
       </div>
       {primary?.account && (
-        <p className="text-xs text-muted">
-          {tr('Stato delle pratiche come risulta sul portale {{name}} (ultimo aggiornamento: {{lastSyncAt}}). Le righe di sola domiciliazione (Pay) sono nascoste.', { name: primary.name, lastSyncAt: fmtDateTime(primary.account.lastSyncAt) })}
-        </p>
+        <div className="text-xs text-muted flex items-center gap-1">
+          {tr('Ultimo aggiornamento:')} {fmtDateTime(primary.account.lastSyncAt)}
+          <InfoTip about={tr('Stato sul portale')}>{tr('Lo stato è quello del portale. Le righe di sola domiciliazione (Pay) sono nascoste.')}</InfoTip>
+        </div>
       )}
 
-      {error ? <LoadError message={error} onRetry={() => setRetry(retry + 1)} /> : <div className="bg-white border border-line rounded-xl overflow-hidden">
+      {error ? <LoadError message={error} onRetry={() => setRetry(retry + 1)} /> : <div className={`${cardClass} overflow-hidden`}>
         <DataTable
           table={table}
           loading={loading && rows.length === 0}

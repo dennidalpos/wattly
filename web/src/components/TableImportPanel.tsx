@@ -3,7 +3,7 @@ import { FileSpreadsheet, Upload } from 'lucide-react';
 import { api, can } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from './ConfirmDialog';
-import { Button, buttonClass, Field, Select, useFormSnapshot } from './ui';
+import { Button, buttonClass, Field, Select, useFormSnapshot, CardHeader, cardClass } from './ui';
 import { tr } from '../i18n';
 
 interface Field { key: string; label: string; group: string }
@@ -113,74 +113,71 @@ export function TableImportPanel() {
   );
 
   return (
-    <div className="bg-white rounded-xl border border-line p-5 space-y-4 md:col-span-2">
-      <h2 className="font-bold text-sm text-slate-900 flex items-center gap-2">
-        <FileSpreadsheet className="w-5 h-5 text-sky-700" aria-hidden="true" />
-        {tr('Importa clienti e pratiche da qualsiasi Excel o CSV')}
-      </h2>
-      <p className="text-xs text-slate-600">
-        {tr('Va bene l\'export di qualsiasi portale o gestionale, o un foglio preparato a mano: una riga per cliente (o per utenza). Si sceglie quale colonna corrisponde a quale dato, si guarda la simulazione e poi si importa. I clienti già presenti non vengono duplicati.')}
-      </p>
-      <label className={buttonClass('primary')}>
-        <Upload className="w-4 h-4" aria-hidden="true" />
-        {busy && !cols ? tr('Lettura file…') : file ? tr('File: {{name}}', { name: file.name }) : tr('Seleziona file (.xlsx o .csv)')}
-        <input type="file" accept=".xlsx,.csv,.txt" className="sr-only" onChange={(e) => { void pickFile(e.target.files?.[0]); e.target.value = ''; }} />
-      </label>
-      {err && <div role="alert" className="p-2.5 rounded bg-rose-50 text-rose-800 text-xs font-semibold">{err}</div>}
-
-      {cols && (
-        <div className="space-y-4 text-xs">
-          <div className="text-slate-600">{tr('Foglio «{{sheet}}» · {{rows}} righe di dati · {{n}} colonne', { sheet: cols.sheet, rows: cols.rows, n: cols.headers.length })}</div>
-          {groups.map(([group, fields]) => (
-            <fieldset key={group} className="border border-line rounded-lg p-3">
-              <legend className="px-1 font-bold text-slate-700">{tr(group)}{group !== 'Cliente' ? tr(' (facoltativo)') : ''}</legend>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                {fields.map((f) => (
-                  <Field key={f.key} label={f.label}>
-                    <Select
-                      value={mapping[f.key] ?? ''}
-                      onChange={(e) => { reset(); setMapping((p) => { const n = { ...p }; if (e.target.value === '') delete n[f.key]; else n[f.key] = Number(e.target.value); return n; }); }}
-                      className={mapping[f.key] !== undefined ? 'border-emerald-400 bg-emerald-50' : ''}
-                    >
-                      <option value="">{tr('— non presente —')}</option>
-                      {cols.headers.map((h, i) => <option key={i} value={i}>{h}{cols.sample[0]?.[i] ? tr(' (es. {{v}})', { v: cols.sample[0][i].slice(0, 25) }) : ''}</option>)}
-                    </Select>
-                  </Field>
-                ))}
-              </div>
-            </fieldset>
-          ))}
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {canAll && (
-              <Field label={tr('Portafoglio di')}><Select value={agentId} onChange={(e) => { reset(); setAgentId(e.target.value); }} >
-                  {users.map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
+    <div className={`${cardClass} md:col-span-2`}>
+      <CardHeader
+        icon={<FileSpreadsheet className="w-4 h-4 text-brand" aria-hidden="true" />}
+        title={tr('Importa clienti e pratiche da Excel o CSV')}
+        info={tr('Va bene qualsiasi foglio con una riga per cliente o per utenza. Scegli le colonne, guarda la simulazione, poi importa. I clienti già presenti non vengono duplicati.')}
+      />
+      <div className="p-4 space-y-4">
+        <label className={buttonClass('primary')}>
+          <Upload className="w-4 h-4" aria-hidden="true" />
+          {busy && !cols ? tr('Lettura file…') : file ? tr('File: {{name}}', { name: file.name }) : tr('Seleziona file (.xlsx o .csv)')}
+          <input type="file" accept=".xlsx,.csv,.txt" className="sr-only" onChange={(e) => { void pickFile(e.target.files?.[0]); e.target.value = ''; }} />
+        </label>
+        {err && <div role="alert" className="p-2.5 rounded bg-rose-50 text-rose-800 text-xs font-semibold">{err}</div>}
+        {cols && (
+          <div className="space-y-4 text-xs">
+            <div className="text-slate-600">{tr('Foglio «{{sheet}}» · {{rows}} righe di dati · {{n}} colonne', { sheet: cols.sheet, rows: cols.rows, n: cols.headers.length })}</div>
+            {groups.map(([group, fields]) => (
+              <fieldset key={group} className="border border-line rounded-lg p-3">
+                <legend className="px-1 font-bold text-slate-700">{tr(group)}{group !== 'Cliente' ? tr(' (facoltativo)') : ''}</legend>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {fields.map((f) => (
+                    <Field key={f.key} label={f.label}>
+                      <Select
+                        value={mapping[f.key] ?? ''}
+                        onChange={(e) => { reset(); setMapping((p) => { const n = { ...p }; if (e.target.value === '') delete n[f.key]; else n[f.key] = Number(e.target.value); return n; }); }}
+                        className={mapping[f.key] !== undefined ? 'border-emerald-400 bg-emerald-50' : ''}
+                      >
+                        <option value="">{tr('— non presente —')}</option>
+                        {cols.headers.map((h, i) => <option key={i} value={i}>{h}{cols.sample[0]?.[i] ? tr(' (es. {{v}})', { v: cols.sample[0][i].slice(0, 25) }) : ''}</option>)}
+                      </Select>
+                    </Field>
+                  ))}
+                </div>
+              </fieldset>
+            ))}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {canAll && (
+                <Field label={tr('Portafoglio di')}><Select value={agentId} onChange={(e) => { reset(); setAgentId(e.target.value); }} >
+                    {users.map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
+                  </Select>
+                </Field>
+              )}
+              <Field label={tr('Mandato delle pratiche')}><Select value={mandateId} onChange={(e) => { reset(); setMandateId(e.target.value); }} >
+                  <option value="">{tr('— nessuno —')}</option>
+                  {mandates.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
                 </Select>
               </Field>
-            )}
-            <Field label={tr('Mandato delle pratiche')}><Select value={mandateId} onChange={(e) => { reset(); setMandateId(e.target.value); }} >
-                <option value="">{tr('— nessuno —')}</option>
-                {mandates.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-              </Select>
-            </Field>
-            <label className="flex items-center gap-2 font-bold text-slate-600 md:pt-5">
-              <input type="checkbox" checked={mergeExisting} onChange={(e) => { reset(); setMergeExisting(e.target.checked); }} />
-              {tr('Clienti già presenti: aggiungere utenze e pratiche alla scheda esistente')}
-            </label>
+              <label className="flex items-center gap-2 font-bold text-slate-600 md:pt-5">
+                <input type="checkbox" checked={mergeExisting} onChange={(e) => { reset(); setMergeExisting(e.target.checked); }} />
+                {tr('Clienti già presenti: aggiungere utenze e pratiche alla scheda esistente')}
+              </label>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => void simulate()} disabled={busy} variant="outline">
+                {busy ? tr('Elaborazione…') : tr('1. Simula importazione')}
+              </Button>
+              <Button onClick={() => void runImport()} disabled={busy || !preview} variant="success">
+                {tr('2. Importa')}
+              </Button>
+            </div>
+            {preview && summaryBox(preview, false)}
+            {done && summaryBox(done, true)}
           </div>
-
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => void simulate()} disabled={busy} variant="outline">
-              {busy ? tr('Elaborazione…') : tr('1. Simula importazione')}
-            </Button>
-            <Button onClick={() => void runImport()} disabled={busy || !preview} variant="success">
-              {tr('2. Importa')}
-            </Button>
-          </div>
-          {preview && summaryBox(preview, false)}
-          {done && summaryBox(done, true)}
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

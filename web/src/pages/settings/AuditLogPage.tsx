@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../api/client';
-import { Button, DataTable, Field, Input, useDataTable, type DataColumn } from '../../components/ui';
+import { Button, DataTable, Field, Input, useDataTable, type DataColumn, CardHeader, cardClass } from '../../components/ui';
 import { locale, tr } from '../../i18n';
 
 interface AuditRow { id: number; at: string; userId: number | null; userName: string | null; method: string; path: string; status: number; ip: string | null }
@@ -57,8 +57,7 @@ export function AuditLogPage() {
 
   return (
     <div className="space-y-3 text-xs">
-      <p className="text-slate-600">{tr('Ogni salvataggio, eliminazione, accesso e importazione viene registrato con utente, ora ed esito. Le registrazioni più vecchie di due anni vengono eliminate. Le password non vengono mai registrate.')}</p>
-      <form onSubmit={(e) => { e.preventDefault(); void load(); }} className="bg-white border border-line rounded-xl p-3 flex flex-wrap items-end gap-2">
+      <form onSubmit={(e) => { e.preventDefault(); void load(); }} className={`${cardClass} p-3 flex flex-wrap items-end gap-2`}>
         <Field label={tr('Cerca utente o area')}><Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Es. clients, mario')} className="w-auto" /></Field>
         <Field label={tr('Dal')}><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-auto" /></Field>
         <Field label={tr('Al')}><Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-auto" /></Field>
@@ -66,7 +65,8 @@ export function AuditLogPage() {
         <Button type="submit" variant="primary">{tr('Cerca')}</Button>
       </form>
       {err && <div role="alert" className="p-2 rounded bg-rose-50 border border-rose-200 text-rose-800">{err}</div>}
-      <div className="bg-white border border-line rounded-xl overflow-hidden">
+      <div className={`${cardClass} overflow-hidden`}>
+        <CardHeader title={tr('Registro attività')} info={tr('Salvataggi, eliminazioni, accessi e importazioni degli ultimi due anni. Le password non vengono mai registrate.')} />
         <DataTable
           table={table}
           loading={loading && rows.length === 0}

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Columns3, RotateCcw } from 'lucide-react';
 import { usePreference } from '../context/PreferencesContext';
 import { tr } from '../i18n';
-import { Button, IconButton } from './ui';
+import { Button, IconButton, cardClass } from './ui';
 
 export interface ColumnDef<K extends string = string> {
   key: K;
@@ -91,8 +91,7 @@ export function ColumnPicker<K extends string>({ cols }: { cols: ReturnType<type
         <Columns3 className="w-3.5 h-3.5" /> {tr('Colonne')}
       </Button>
       {open && (
-        <div style={{ left, width: PANEL_WIDTH }} className="absolute z-30 mt-1 bg-white border border-line rounded-xl shadow-lg p-2 text-xs">
-          <div className="px-1.5 pb-1.5 text-xs text-muted">{tr('Le tue scelte vengono ricordate.')}</div>
+        <div style={{ left, width: PANEL_WIDTH }} className={`absolute z-30 mt-1 ${cardClass} shadow-lg p-2 text-xs`}>
           <ul className="max-h-80 overflow-y-auto">
             {cols.order.map((k, i) => {
               const d = byKey.get(k)!;

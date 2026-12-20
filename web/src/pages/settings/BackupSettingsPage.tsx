@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { HardDriveDownload, Play, Save } from 'lucide-react';
 import { api, apiDownloadBlob } from '../../api/client';
-import { Button, Field, Input, Select, useToast } from '../../components/ui';
+import { Button, Field, Input, Select, useToast, CardHeader, cardClass } from '../../components/ui';
 import { locale, tr } from '../../i18n';
 
 interface BackupResult {
@@ -58,58 +58,60 @@ export function BackupSettingsPage() {
 
   return (
     <div className="space-y-5 max-w-3xl text-sm">
-      <section className="bg-white border border-line rounded-xl p-5 space-y-3">
-        <h2 className="font-bold text-slate-900 flex items-center gap-2"><HardDriveDownload className="w-4 h-4 text-sky-700" aria-hidden="true" /> {tr('Ultima copia di sicurezza')}</h2>
-        {last ? (
-          <div className={`p-3 rounded-lg border text-xs ${last.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'}`}>
-            <div className="font-bold">{last.ok ? tr('Riuscita') : tr('Non riuscita')} · {when(last.at)} · {tr(last.trigger)}</div>
-            {last.ok
-              ? <div>{tr('Database {{dbBytes}} · {{filesCopied}} file copiati su {{filesChecked}} controllati', { dbBytes: mb(last.dbBytes), filesCopied: last.filesCopied, filesChecked: last.filesChecked })}</div>
-              : <div>{last.error}</div>}
+      <section className={cardClass}>
+        <CardHeader icon={<HardDriveDownload className="w-4 h-4 text-brand" aria-hidden="true" />} title={tr('Ultima copia di sicurezza')} info={tr('Per ripristinare una copia usa ripristina_backup.ps1 a gestionale spento.')} />
+        <div className="p-4 space-y-3">
+          {last ? (
+            <div className={`p-3 rounded-lg border text-xs ${last.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'}`}>
+              <div className="font-bold">{last.ok ? tr('Riuscita') : tr('Non riuscita')} · {when(last.at)} · {tr(last.trigger)}</div>
+              {last.ok
+                ? <div>{tr('Database {{dbBytes}} · {{filesCopied}} file copiati su {{filesChecked}} controllati', { dbBytes: mb(last.dbBytes), filesCopied: last.filesCopied, filesChecked: last.filesChecked })}</div>
+                : <div>{last.error}</div>}
+            </div>
+          ) : <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded p-2">{tr('Nessuna copia eseguita finora.')}</p>}
+          <div className="text-xs text-slate-600">{tr('Cartella:')} <span className="font-mono break-all">{status.dir}</span></div>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => void runNow()} disabled={busy} variant="primary">
+              <Play className="w-4 h-4" aria-hidden="true" /> {busy ? tr('Copia in corso…') : tr('Esegui copia ora')}
+            </Button>
+            <Button onClick={() => apiDownloadBlob('/api/io/backup/db', {}, 'wattly.db')}>
+              {tr('Scarica il database su questo PC')}
+            </Button>
           </div>
-        ) : <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded p-2">{tr('Nessuna copia eseguita finora.')}</p>}
-        <div className="text-xs text-slate-600">{tr('Cartella:')} <span className="font-mono break-all">{status.dir}</span></div>
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={() => void runNow()} disabled={busy} variant="primary">
-            <Play className="w-4 h-4" aria-hidden="true" /> {busy ? tr('Copia in corso…') : tr('Esegui copia ora')}
-          </Button>
-          <Button onClick={() => apiDownloadBlob('/api/io/backup/db', {}, 'wattly.db')}>
-            {tr('Scarica il database su questo PC')}
-          </Button>
+            {err && <div role="alert" className="text-xs text-rose-800">{err}</div>}
+          {status.snapshots.length > 0 && (
+            <details className="text-xs">
+              <summary className="cursor-pointer font-bold text-slate-700">{tr('Copie del database conservate ({{n}})', { n: status.snapshots.length })}</summary>
+              <ul className="mt-2 space-y-0.5 font-mono text-slate-600">
+                {status.snapshots.map((x) => <li key={x.name}>{x.name} · {mb(x.bytes)}</li>)}
+              </ul>
+            </details>
+          )}
         </div>
-          {err && <div role="alert" className="text-xs text-rose-800">{err}</div>}
-        {status.snapshots.length > 0 && (
-          <details className="text-xs">
-            <summary className="cursor-pointer font-bold text-slate-700">{tr('Copie del database conservate ({{n}})', { n: status.snapshots.length })}</summary>
-            <ul className="mt-2 space-y-0.5 font-mono text-slate-600">
-              {status.snapshots.map((x) => <li key={x.name}>{x.name} · {mb(x.bytes)}</li>)}
-            </ul>
-          </details>
-        )}
       </section>
 
-      <form onSubmit={save} className="bg-white border border-line rounded-xl p-5 space-y-3 text-xs">
-        <h2 className="font-bold text-sm text-slate-900">{tr('Copia automatica')}</h2>
-        <label className="flex items-center gap-2 font-bold text-slate-700">
-          <input type="checkbox" checked={s.backupEnabled} onChange={(e) => setS({ ...s, backupEnabled: e.target.checked })} />
-          {tr('Esegui una copia ogni giorno')}
-        </label>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <Field label={tr('Dalle ore')}><Select value={s.backupHour} onChange={(e) => setS({ ...s, backupHour: Number(e.target.value) })} >
-              {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
-            </Select>
+      <form onSubmit={save} className={cardClass}>
+        <CardHeader title={tr('Copia automatica')} />
+        <div className="p-4 space-y-3 text-xs">
+          <label className="flex items-center gap-2 font-bold text-slate-700">
+            <input type="checkbox" checked={s.backupEnabled} onChange={(e) => setS({ ...s, backupEnabled: e.target.checked })} />
+            {tr('Esegui una copia ogni giorno')}
+          </label>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <Field label={tr('Dalle ore')}><Select value={s.backupHour} onChange={(e) => setS({ ...s, backupHour: Number(e.target.value) })} >
+                {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
+              </Select>
+            </Field>
+            <Field label={tr('Copie del database da tenere')}><Input type="number" min={1} max={365} value={s.backupKeep} onChange={(e) => setS({ ...s, backupKeep: Number(e.target.value) })}  />
+            </Field>
+          </div>
+          <Field label={tr('Cartella di destinazione')} hint={tr('Vuoto = cartella «backup» accanto all\'app')} info={tr('Meglio un altro disco o una cartella sincronizzata (OneDrive, Google Drive): la copia sopravvive a un guasto del PC.')}><Input value={s.backupDir} onChange={(e) => setS({ ...s, backupDir: e.target.value })} placeholder={tr('Es. D:\\CopieGestionale oppure una cartella sincronizzata nel cloud')} className="font-mono" />
           </Field>
-          <Field label={tr('Copie del database da tenere')}><Input type="number" min={1} max={365} value={s.backupKeep} onChange={(e) => setS({ ...s, backupKeep: Number(e.target.value) })}  />
-          </Field>
+          <p className="text-slate-700">{tr('La copia contiene la chiave delle password dei portali: conservala in un posto sicuro.')}</p>
+          <Button type="submit" variant="success">
+            <Save className="w-4 h-4" aria-hidden="true" /> {tr('Salva')}
+          </Button>
         </div>
-        <Field label={tr('Cartella di destinazione (vuoto = cartella «backup» accanto all\'app)')}><Input value={s.backupDir} onChange={(e) => setS({ ...s, backupDir: e.target.value })} placeholder={tr('Es. D:\\CopieGestionale oppure una cartella sincronizzata nel cloud')} className="font-mono" />
-        </Field>
-        <p className="text-muted">
-          {tr('Consigliato: una cartella su un altro disco o sincronizzata (OneDrive, Google Drive) così la copia sopravvive a un guasto del PC. La copia contiene anche la chiave che protegge le password dei portali: conservarla in un posto sicuro. Per ripristinare una copia usare')} <span className="font-mono">{tr('ripristina_backup.ps1')}</span> {tr('a gestionale spento.')}
-        </p>
-        <Button type="submit" variant="success">
-          <Save className="w-4 h-4" aria-hidden="true" /> {tr('Salva')}
-        </Button>
       </form>
     </div>
   );

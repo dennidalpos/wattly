@@ -3,7 +3,7 @@ import { Save } from 'lucide-react';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { usePortal } from '../../context/PortalContext';
-import { Button, Field, Input, Select, useFormSnapshot, useToast } from '../../components/ui';
+import { Button, Field, Input, Select, useFormSnapshot, useToast, CardHeader, InfoTip, cardClass } from '../../components/ui';
 import { tr } from '../../i18n';
 
 interface Settings {
@@ -111,31 +111,35 @@ export function OrgSettingsPage() {
   if (!s) return <div className="text-xs text-muted">{tr('Caricamento…')}</div>;
   return (
     <div className="space-y-6 max-w-3xl">
-      <form onSubmit={save} className="bg-white border border-line rounded-xl p-5 space-y-3">
-        <h2 className="text-sm font-extrabold text-slate-900">{tr('Organizzazione')}</h2>
-        <div className="grid sm:grid-cols-2 gap-3">
-          <Field label={tr('Nome agenzia / team')}><Input value={s.orgName} onChange={(e) => setS({ ...s, orgName: e.target.value })}  /></Field>
-          <Field label={tr('Sottotitolo')}><Input value={s.orgSubtitle} onChange={(e) => setS({ ...s, orgSubtitle: e.target.value })}  /></Field>
-          <Field className="sm:col-span-2" label={tr('Ragione sociale mandataria (campo "Nome agenzia" sulle PDA)')}><Input value={s.agencyName} onChange={(e) => setS({ ...s, agencyName: e.target.value.toUpperCase() })} placeholder={tr('Lasciare vuoto se non richiesto')}  />
-          </Field>
-          <Field label={tr('Avviso scadenze forniture (giorni prima)')}><Input type="number" min={15} max={365} value={s.expiryWarningDays} onChange={(e) => setS({ ...s, expiryWarningDays: Number(e.target.value) })}  />
-          </Field>
-          <Field label={tr('Aggiornamento automatico dai portali (ora)')}><Select value={s.autoSyncHour} onChange={(e) => setS({ ...s, autoSyncHour: Number(e.target.value) })} >
-              {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
-            </Select>
-          </Field>
+      <form onSubmit={save} className={cardClass}>
+        <CardHeader title={tr('Organizzazione')} />
+        <div className="p-4 space-y-3">
+          <div className="grid sm:grid-cols-2 gap-3">
+            <Field label={tr('Nome agenzia / team')}><Input value={s.orgName} onChange={(e) => setS({ ...s, orgName: e.target.value })}  /></Field>
+            <Field label={tr('Sottotitolo')}><Input value={s.orgSubtitle} onChange={(e) => setS({ ...s, orgSubtitle: e.target.value })}  /></Field>
+            <Field className="sm:col-span-2" label={tr('Ragione sociale mandataria')} info={tr('Compare come «Nome agenzia» sulle PDA. Lasciare vuoto se non richiesto.')}><Input value={s.agencyName} onChange={(e) => setS({ ...s, agencyName: e.target.value.toUpperCase() })}  />
+            </Field>
+            <Field label={tr('Avviso scadenze forniture (giorni prima)')}><Input type="number" min={15} max={365} value={s.expiryWarningDays} onChange={(e) => setS({ ...s, expiryWarningDays: Number(e.target.value) })}  />
+            </Field>
+            <Field label={tr('Aggiornamento automatico dai portali (ora)')}><Select value={s.autoSyncHour} onChange={(e) => setS({ ...s, autoSyncHour: Number(e.target.value) })} >
+                {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
+              </Select>
+            </Field>
+          </div>
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={s.autoSyncEnabled} onChange={(e) => setS({ ...s, autoSyncEnabled: e.target.checked })} /> {tr('Aggiorna ogni giorno gli agenti con password salvata (a server acceso)')}</label>
+          {msg && <div className="text-xs text-emerald-700 font-semibold">{msg}</div>}
+          <Button type="submit" variant="primary" size="sm"><Save className="w-3.5 h-3.5" /> {tr('Salva')}</Button>
         </div>
-        <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={s.autoSyncEnabled} onChange={(e) => setS({ ...s, autoSyncEnabled: e.target.checked })} /> {tr('Aggiorna automaticamente ogni giorno gli agenti con password salvata (il server deve essere acceso)')}</label>
-        {msg && <div className="text-xs text-emerald-700 font-semibold">{msg}</div>}
-        <Button type="submit" variant="primary" size="sm"><Save className="w-3.5 h-3.5" /> {tr('Salva')}</Button>
       </form>
 
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-extrabold text-slate-900">{tr('Portali dei mandanti')}</h2>
+          <div className="flex items-center gap-1">
+            <h2 className="text-sm font-extrabold text-slate-900">{tr('Portali dei mandanti')}</h2>
+            <InfoTip about={tr('Portali dei mandanti')}>{tr('L\'aggiornamento automatico richiede un modulo privato per quel portale. Senza, le pratiche si importano da file.')}</InfoTip>
+          </div>
           <button onClick={() => setAdding(!adding)} className="text-xs font-bold text-sky-700 underline cursor-pointer">{adding ? tr('Annulla') : tr('Aggiungi portale')}</button>
         </div>
-        <p className="text-xs text-muted">{tr('La sincronizzazione automatica richiede un connettore del portale installato come modulo privato; senza connettore le pratiche si importano da file.')}</p>
         {adding && <PortalEditor p={null} onSaved={() => { setAdding(false); loadPortals(); reload(); }} />}
         {portals.map((p) => (
           <div key={p.id} className="space-y-1">

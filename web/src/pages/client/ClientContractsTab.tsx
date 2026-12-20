@@ -8,7 +8,7 @@ import { ColumnPicker } from '../../components/ColumnPicker';
 import { RuleChecklistPanel, type RuleReport } from '../../components/RuleChecklistPanel';
 import { CONTRACT_STATUSES, operationLabel, StatusBadge, statusLabel } from '../../components/StatusBadge';
 import { fmtEuro } from '../../lib/format';
-import { Button, DataTable, DateText, Field, Input, SearchInput, Select, useDataTable, useFormSnapshot, useToast, type DataColumn } from '../../components/ui';
+import { Button, DataTable, DateText, Field, Input, SearchInput, Select, useDataTable, useFormSnapshot, useToast, type DataColumn, cardClass } from '../../components/ui';
 import { tr } from '../../i18n';
 
 type Row = Record<string, any>;
@@ -168,7 +168,7 @@ export function ClientContractsTab({ clientId, contracts, supplyPoints, media, s
       </div>
 
       {showCtForm && (
-        <div className="bg-white rounded-xl border border-sky-200 p-4 space-y-4">
+        <div className="bg-white rounded-xl border border-brand p-4 space-y-4">
           <form onSubmit={handleCreateContract} className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
             <div>
               <Field label={tr('Mandato')}>
@@ -231,8 +231,8 @@ export function ClientContractsTab({ clientId, contracts, supplyPoints, media, s
         </div>
       )}
 
-      <div className="bg-white rounded-xl border border-line overflow-hidden">
-        <div className="p-3 border-b border-line bg-slate-50 grid grid-cols-1 md:grid-cols-4 gap-2.5 text-xs">
+      <div className={`${cardClass} overflow-hidden`}>
+        <div className="p-3 border-b border-line bg-head grid grid-cols-1 md:grid-cols-4 gap-2.5 text-xs">
           <SearchInput className="md:col-span-2" label={tr('Cerca pratiche')} value={ctSearch} onChange={(e) => setCtSearch(e.target.value)} placeholder={tr('Filtra fornitore, offerta, note, CRM...')} />
           <Select aria-label={tr('Utenza')} value={ctCommFilter} onChange={(e) => setCtCommFilter(e.target.value)} className="w-auto">
             <option value="">{tr('Tutte le utenze')}</option>

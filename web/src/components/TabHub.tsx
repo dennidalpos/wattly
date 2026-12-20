@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { TabBar, tabClass } from './ui/Tabs';
 import { useGuardedLink } from './ui/UnsavedChanges';
+import { PageHeader } from './ui';
 
 export interface HubTab {
   path: string; // segmento relativo, es. "scadenze"
@@ -13,20 +14,14 @@ export interface HubTab {
 }
 
 /** Sezione con schede: ogni scheda ha il proprio indirizzo (/sezione/scheda). */
-export function TabHub({ base, title, subtitle, tabs, actions }: { base: string; title: string; subtitle?: string; tabs: HubTab[]; actions?: React.ReactNode }) {
+export function TabHub({ base, title, tabs, actions }: { base: string; title: string; tabs: HubTab[]; actions?: React.ReactNode }) {
   const routable = tabs.filter((t) => !t.hidden);
   const visible = routable.filter((t) => !t.offBar);
   const { pathname } = useLocation();
   const guardLink = useGuardedLink();
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-extrabold text-slate-900">{title}</h1>
-          {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
-        </div>
-        {actions}
-      </div>
+      <PageHeader title={title} actions={actions} />
       {visible.length > 1 && (
         <TabBar role="navigation" aria-label={title}>
           {visible.map((t) => {

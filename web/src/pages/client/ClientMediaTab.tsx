@@ -3,7 +3,7 @@ import { Download, Eye, FileArchive, Trash2, Upload } from 'lucide-react';
 import { api, apiDownloadBlob } from '../../api/client';
 import { categoryLabel, MEDIA_CATEGORIES, MediaPreview } from '../../components/Attachments';
 import { useConfirm } from '../../components/ConfirmDialog';
-import { Button, buttonClass, DataTable, DateText, Field, Select, useDataTable, useToast, type DataColumn } from '../../components/ui';
+import { Button, buttonClass, DataTable, DateText, Field, Select, useDataTable, useToast, type DataColumn, cardClass } from '../../components/ui';
 import { tr } from '../../i18n';
 
 type Row = Record<string, any>;
@@ -95,7 +95,7 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, onCha
 
   return (
     <div className="space-y-4">
-      <div className="bg-white rounded-xl border border-line p-4 flex flex-wrap items-end gap-3 text-xs">
+      <div className={`${cardClass} p-4 flex flex-wrap items-end gap-3 text-xs`}>
         <Field label={tr('Tipo di documento')}><Select value={category} onChange={(e) => setCategory(e.target.value)} className="w-auto ">
             {MEDIA_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
           </Select>
@@ -114,7 +114,7 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, onCha
         </Button>
       </div>
 
-      <div className="bg-white rounded-xl border border-line overflow-hidden">
+      <div className={`${cardClass} overflow-hidden`}>
         <DataTable
           table={table}
           caption={tr('Allegati del cliente')}

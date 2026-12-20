@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowLeft, FileUp, Loader2, Plus, Save, Trash2 } from 'l
 import { api, ApiError, can } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { validateCF, validateIBAN, validatePIVA } from '@shared/validators';
-import { Button, Field, fieldErrorClass, IconButton, Input, Select, useAllowLeave, useToast, useUnsavedChanges } from '../components/ui';
+import { Button, Field, fieldErrorClass, IconButton, Input, Select, useAllowLeave, useToast, useUnsavedChanges, CardHeader, PageHeader, cardClass } from '../components/ui';
 import { tr } from '../i18n';
 
 interface SpDraft {
@@ -207,13 +207,10 @@ export function NewClientFromDocPage() {
     <div className="space-y-5 text-xs">
       <div className="flex items-center gap-3">
         <Link to="/clienti" className="p-2 rounded-lg border border-field bg-white hover:bg-slate-50 text-slate-700"><ArrowLeft className="w-4 h-4" /></Link>
-        <div>
-          <h1 className="text-xl font-extrabold text-slate-900">{tr('Nuovo cliente da bolletta')}</h1>
-          <p className="text-muted">{tr('Carica la bolletta in PDF: i dati leggibili vengono proposti nel modulo. Controlla, completa e salva. Per foto e scansioni il modulo resta da compilare a mano.')}</p>
-        </div>
+        <PageHeader title={tr('Nuovo cliente da bolletta')} info={tr('I dati leggibili del PDF riempiono il modulo: controllali e salva. Con foto e scansioni si compila a mano.')} />
       </div>
 
-      <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-xl border-2 border-dashed border-sky-300 bg-sky-50/50 hover:bg-sky-50 cursor-pointer">
+      <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-xl border-2 border-dashed border-brand bg-white hover:bg-sky-50 cursor-pointer">
         {busy && !res ? <Loader2 className="w-6 h-6 text-sky-700 animate-spin" /> : <FileUp className="w-6 h-6 text-sky-700" />}
         <span className="font-bold text-brand-strong">{file ? file.name : tr('Scegli la bolletta (PDF) o la foto del documento')}</span>
         <span className="text-muted">{tr('PDF, JPG, PNG fino a 25 MB')}</span>
@@ -266,78 +263,86 @@ export function NewClientFromDocPage() {
               </div>
             )}
 
-            <div className="bg-white rounded-xl border border-line p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-extrabold text-slate-900 text-sm">{tr('Anagrafica')}</h2>
-                <Select value={client.clientType} onChange={(e) => setC('clientType', e.target.value)} className="w-auto">
-                  <option value="PRIVATE">{tr('Privato')}</option>
-                  <option value="BUSINESS">{tr('Azienda / P.IVA')}</option>
-                  <option value="CONDOMINIUM">{tr('Condominio')}</option>
-                </Select>
-              </div>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                {isPriv ? (
-                  <>
-                    {inp('cognome', tr('Cognome'), { w: 'col-span-2' })}
-                    {inp('nome', tr('Nome'), { w: 'col-span-2' })}
-                  </>
-                ) : (
-                  inp('ragioneSociale', tr('Ragione sociale'), { w: 'col-span-4' })
+            <div className={cardClass}>
+              <CardHeader
+                title={tr('Anagrafica')}
+                actions={
+                  <Select aria-label={tr('Tipo cliente')} value={client.clientType} onChange={(e) => setC('clientType', e.target.value)} className="w-auto">
+                    <option value="PRIVATE">{tr('Privato')}</option>
+                    <option value="BUSINESS">{tr('Azienda / P.IVA')}</option>
+                    <option value="CONDOMINIUM">{tr('Condominio')}</option>
+                  </Select>
+                }
+              />
+              <div className="p-4 space-y-3">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  {isPriv ? (
+                    <>
+                      {inp('cognome', tr('Cognome'), { w: 'col-span-2' })}
+                      {inp('nome', tr('Nome'), { w: 'col-span-2' })}
+                    </>
+                  ) : (
+                    inp('ragioneSociale', tr('Ragione sociale'), { w: 'col-span-4' })
+                  )}
+                  {inp('codiceFiscale', tr('Codice fiscale'), { bad: !checks.cf, w: 'col-span-2' })}
+                  {inp('partitaIva', tr('Partita IVA'), { bad: !checks.piva, w: 'col-span-2' })}
+                  {isPriv && (
+                    <>
+                      {inp('sesso', tr('Sesso (M/F)'))}
+                      {inp('birthDate', tr('Data di nascita'), { type: 'date' })}
+                      {inp('birthPlace', tr('Luogo di nascita'))}
+                      {inp('birthProv', tr('Prov.'))}
+                    </>
+                  )}
+                  {inp('email', tr('Email'), { w: 'col-span-2' })}
+                  {inp('cellulare', tr('Cellulare'))}
+                  {inp('pec', 'PEC')}
+                  {inp('iban', 'IBAN', { bad: !checks.iban, w: 'col-span-4' })}
+                  {inp('residenzaVia', tr('Residenza: via'), { w: 'col-span-2' })}
+                  {inp('residenzaCiv', tr('Civico'))}
+                  {inp('residenzaCap', 'CAP')}
+                  {inp('residenzaComune', tr('Comune'), { w: 'col-span-3' })}
+                  {inp('residenzaProv', tr('Prov.'))}
+                </div>
+                {conf.residenzaVia !== undefined && (
+                  <p className="text-xs text-muted">{tr('Residenza presa dal recapito della bolletta: verificala con il cliente.')}</p>
                 )}
-                {inp('codiceFiscale', tr('Codice fiscale'), { bad: !checks.cf, w: 'col-span-2' })}
-                {inp('partitaIva', tr('Partita IVA'), { bad: !checks.piva, w: 'col-span-2' })}
-                {isPriv && (
-                  <>
-                    {inp('sesso', tr('Sesso (M/F)'))}
-                    {inp('birthDate', tr('Data di nascita'), { type: 'date' })}
-                    {inp('birthPlace', tr('Luogo di nascita'))}
-                    {inp('birthProv', tr('Prov.'))}
-                  </>
-                )}
-                {inp('email', tr('Email'), { w: 'col-span-2' })}
-                {inp('cellulare', tr('Cellulare'))}
-                {inp('pec', 'PEC')}
-                {inp('iban', 'IBAN', { bad: !checks.iban, w: 'col-span-4' })}
-                {inp('residenzaVia', tr('Residenza: via'), { w: 'col-span-2' })}
-                {inp('residenzaCiv', tr('Civico'))}
-                {inp('residenzaCap', 'CAP')}
-                {inp('residenzaComune', tr('Comune'), { w: 'col-span-3' })}
-                {inp('residenzaProv', tr('Prov.'))}
               </div>
-              {conf.residenzaVia !== undefined && (
-                <p className="text-xs text-muted">{tr('L\'indirizzo di residenza è proposto dall\'indirizzo di recapito della bolletta: verificarlo con il cliente.')}</p>
-              )}
             </div>
 
-            <div className="bg-white rounded-xl border border-line p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="font-extrabold text-slate-900 text-sm">{tr('Utenze')}</h2>
-                <button type="button" onClick={() => setSps((p) => [...p, emptySp()])} className="inline-flex items-center gap-1 font-bold text-brand hover:underline cursor-pointer"><Plus className="w-3.5 h-3.5" /> {tr('Aggiungi utenza')}</button>
+            <div className={cardClass}>
+              <CardHeader
+                title={tr('Utenze')}
+                actions={
+                  <button type="button" onClick={() => setSps((p) => [...p, emptySp()])} className="inline-flex items-center gap-1 font-bold text-brand hover:underline cursor-pointer"><Plus className="w-3.5 h-3.5" /> {tr('Aggiungi utenza')}</button>
+                }
+              />
+              <div className="p-4 space-y-3">
+                {sps.map((s, i) => (
+                  <div key={i} className="border border-line rounded-lg p-3 space-y-2">
+                    <div className="flex items-center gap-2">
+                      <Select value={s.commodity} onChange={(e) => setSp(i, 'commodity', e.target.value)} className="w-auto font-bold">
+                        <option value="LUCE">{tr('Luce (POD)')}</option>
+                        <option value="GAS">{tr('Gas (PDR)')}</option>
+                      </Select>
+                      <Input value={s.code} onChange={(e) => setSp(i, 'code', e.target.value.toUpperCase())} placeholder={s.commodity === 'LUCE' ? tr('IT001E…') : tr('PDR 14 cifre')} className="flex-1 font-mono" />
+                      <IconButton onClick={() => setSps((p) => p.filter((_, j) => j !== i))} danger label={tr('Rimuovi')}><Trash2 className="w-4 h-4" /></IconButton>
+                    </div>
+                    <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
+                      {spInp(i, 'via', tr('Via'), 'col-span-2 md:col-span-3')}
+                      {spInp(i, 'civico', tr('Civico'))}
+                      {spInp(i, 'cap', 'CAP')}
+                      {spInp(i, 'provincia', tr('Prov.'))}
+                      {spInp(i, 'comune', tr('Comune'), 'col-span-2 md:col-span-3')}
+                      {spInp(i, 'fornitoreAttuale', tr('Fornitore attuale'), 'col-span-2 md:col-span-3')}
+                      {s.commodity === 'LUCE' ? spInp(i, 'potenzaImpegnataKw', tr('Potenza kW')) : spInp(i, 'gasRemi', 'REMI')}
+                      {spInp(i, 'consumoAnnuo', s.commodity === 'LUCE' ? tr('Consumo kWh/anno') : tr('Consumo Smc/anno'))}
+                      {s.commodity === 'GAS' && spInp(i, 'gasMatricola', tr('Matricola'), 'col-span-2')}
+                      {s.commodity === 'GAS' && spInp(i, 'gasClasseCalibro', tr('Classe'))}
+                    </div>
+                  </div>
+                ))}
               </div>
-              {sps.map((s, i) => (
-                <div key={i} className="border border-line rounded-lg p-3 space-y-2">
-                  <div className="flex items-center gap-2">
-                    <Select value={s.commodity} onChange={(e) => setSp(i, 'commodity', e.target.value)} className="w-auto font-bold">
-                      <option value="LUCE">{tr('Luce (POD)')}</option>
-                      <option value="GAS">{tr('Gas (PDR)')}</option>
-                    </Select>
-                    <Input value={s.code} onChange={(e) => setSp(i, 'code', e.target.value.toUpperCase())} placeholder={s.commodity === 'LUCE' ? tr('IT001E…') : tr('PDR 14 cifre')} className="flex-1 font-mono" />
-                    <IconButton onClick={() => setSps((p) => p.filter((_, j) => j !== i))} danger label={tr('Rimuovi')}><Trash2 className="w-4 h-4" /></IconButton>
-                  </div>
-                  <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
-                    {spInp(i, 'via', tr('Via'), 'col-span-2 md:col-span-3')}
-                    {spInp(i, 'civico', tr('Civico'))}
-                    {spInp(i, 'cap', 'CAP')}
-                    {spInp(i, 'provincia', tr('Prov.'))}
-                    {spInp(i, 'comune', tr('Comune'), 'col-span-2 md:col-span-3')}
-                    {spInp(i, 'fornitoreAttuale', tr('Fornitore attuale'), 'col-span-2 md:col-span-3')}
-                    {s.commodity === 'LUCE' ? spInp(i, 'potenzaImpegnataKw', tr('Potenza kW')) : spInp(i, 'gasRemi', 'REMI')}
-                    {spInp(i, 'consumoAnnuo', s.commodity === 'LUCE' ? tr('Consumo kWh/anno') : tr('Consumo Smc/anno'))}
-                    {s.commodity === 'GAS' && spInp(i, 'gasMatricola', tr('Matricola'), 'col-span-2')}
-                    {s.commodity === 'GAS' && spInp(i, 'gasClasseCalibro', tr('Classe'))}
-                  </div>
-                </div>
-              ))}
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-3">
@@ -353,7 +358,7 @@ export function NewClientFromDocPage() {
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-line overflow-hidden min-h-[480px] xl:sticky xl:top-4 self-start">
+          <div className={`${cardClass} overflow-hidden min-h-[480px] xl:sticky xl:top-4 self-start`}>
             {preview && file?.type === 'application/pdf' ? (
               <iframe title={tr('Anteprima documento')} src={preview} className="w-full h-[80vh]" />
             ) : preview ? (
