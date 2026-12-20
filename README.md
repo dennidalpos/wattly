@@ -150,7 +150,7 @@ Everything the app uses is in `data/` (excluded from Git):
   hand-made ones. Every window and side panel is built on `Dialog.tsx` (native `<dialog>`). The main colours (`brand`, `muted`, `line`,
   `field`, `page`, `head`) are defined once in `web/src/index.css`. A box is a `Card` (or `cardClass`) with a `CardHeader`. Explanations go in
   `InfoTip`, the ⓘ next to the title or label; errors, warnings and limits stay visible. Do not define a component inside a page component: its fields would lose focus at
-  every letter. Forms use `useUnsavedChanges` or `useFormSnapshot`; tables use
+  every letter. Forms use `useUnsavedChanges` or `useFormSnapshot` and show a server error under the `field` it names, with `fieldErrorOf` and the `error` of `Field`; tables use
   `useDataTable` + `DataTable`, and their `persistKey` must not change. Minimum text size is 12 px (`text-xs`).
 - **Stored codes and clipboard**: show statuses, operations and mandates with `statusLabel`, `operationLabel` and `channelLabel`
   (`web/src/components/StatusBadge.tsx`), never the raw code. Copy text with `copyText` (`web/src/lib/clipboard.ts`): over `http://`

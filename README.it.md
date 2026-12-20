@@ -185,7 +185,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   perderebbero il cursore a ogni lettera. Le pagine con un modulo dichiarano
   `useUnsavedChanges(chiave, modificato, ambito?)` oppure `useFormSnapshot(chiave, valore, { scope, enabled })`
   (confronto con l'ultima versione caricata/salvata, `markSaved()` dopo il salvataggio); con più moduli nella stessa
-  pagina si passa anche `label`, il nome mostrato nella domanda di uscita. Gli esiti delle azioni sono notifiche (`useToast`); prima di cambiare pagina
+  pagina si passa anche `label`, il nome mostrato nella domanda di uscita. Gli errori del server indicano il campo (`field`): si mostrano sotto con `fieldErrorOf` e `error` di `Field`. Gli esiti delle azioni sono notifiche (`useToast`); prima di cambiare pagina
   dopo un salvataggio riuscito chiamare la funzione di `useAllowLeave()`. Il router è `createBrowserRouter` (serve a
   bloccare il tasto Indietro), non tornare a `BrowserRouter`.
 - **Tabelle**: usare `useDataTable` + `DataTable` (ordinamento, colonne, selezione, caricamento, schede su telefono);
