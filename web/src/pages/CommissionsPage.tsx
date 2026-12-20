@@ -7,7 +7,7 @@ import { ColumnPicker } from '../components/ColumnPicker';
 import { DataTable, LoadError, PageSkeleton, useDataTable, type DataColumn } from '../components/ui';
 import { PortalEmptyHint } from '../components/PortalEmptyHint';
 import { MandatePlansSection, type ManualPlansData } from '../components/MandatePlansSection';
-import { tr } from '../i18n';
+import { locale, tr } from '../i18n';
 
 interface CommissionsData {
   year: string;
@@ -35,8 +35,11 @@ const SUPPLIER_COLUMNS: DataColumn<Supplier, 'gestore' | 'pagate' | 'daFatturare
   { key: 'inLavorazione', label: tr('In lavorazione'), align: 'right', sortValue: (s) => s.inLavorazione || 0, render: (s) => fmtEuro(s.inLavorazione) }
 ];
 
-const MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
-const fmtMese = (m: string) => { const [y, mm] = m.split('-'); return `${MESI[Number(mm) - 1] || mm} ${y}`; };
+/** "2026-11" → "nov 2026", nella lingua scelta. */
+const fmtMese = (m: string) => {
+  const [y, mm] = m.split('-').map(Number);
+  return y && mm ? new Date(y, mm - 1, 1).toLocaleDateString(locale, { month: 'short', year: 'numeric' }) : m;
+};
 
 export function CommissionsPage() {
   const { lastFinishedAt } = usePortal();
