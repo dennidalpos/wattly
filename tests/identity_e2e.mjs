@@ -67,6 +67,7 @@ try {
   // 7. Schede storiche (doppioni e formati errati già nel DB): restano modificabili
   const { DatabaseSync } = await import('node:sqlite');
   const raw = new DatabaseSync(`${DATA}/wattly.db`);
+  raw.exec('PRAGMA busy_timeout = 5000;'); // il server può scrivere nello stesso momento
   const now = new Date().toISOString();
   const ins = raw.prepare("INSERT INTO clients (assigned_agent_id, client_type, display_name, codice_fiscale, created_at, updated_at) VALUES ((SELECT id FROM users WHERE username='agente1'), 'PRIVATE', ?, ?, ?, ?)");
   const h1 = Number(ins.run('STORICO UNO', cf3, now, now).lastInsertRowid);
