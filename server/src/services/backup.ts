@@ -50,6 +50,15 @@ function privateRoot(): string | null {
   return path.resolve(DATA_DIR) === path.resolve(APP_ROOT, 'data') ? APP_ROOT : null;
 }
 
+/** Motivo per cui una cartella non va bene per le copie, o null. */
+export function backupDirProblem(dir: string): string | null {
+  if (!path.isAbsolute(dir)) return 'Cartella di backup: serve il percorso completo, disco compreso (es. D:\\CopieGestionale)';
+  // path.relative segue le regole del sistema: su Windows maiuscole e minuscole non contano
+  const rel = path.relative(path.resolve(DATA_DIR), path.resolve(dir));
+  const inside = rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
+  return inside ? 'La cartella di backup non può stare dentro la cartella dei dati' : null;
+}
+
 let running = false;
 
 function stamp(d = new Date()) {
@@ -62,8 +71,10 @@ function sameFile(s: string, d: string): boolean {
   try { const ds = fs.statSync(d); return ds.size === ss.size && Math.abs(ds.mtimeMs - ss.mtimeMs) < 2000; } catch { return false; /* manca */ }
 }
 
-/** Copia speculare incrementale: copia solo se il file manca o dimensione/data sono diverse. */
-function mirror(src: string, dst: string, acc: { copied: number; checked: number }) {
+interface Copied { copied: number; checked: number; failed: string[] }
+
+/** Copia speculare incrementale: copia solo se il file manca o dimensione/data sono diverse. Un file che non si legge non ferma gli altri. */
+function mirror(src: string, dst: string, acc: Copied) {
   if (!fs.existsSync(src)) return;
   fs.mkdirSync(dst, { recursive: true });
   for (const e of fs.readdirSync(src, { withFileTypes: true })) {
@@ -72,16 +83,21 @@ function mirror(src: string, dst: string, acc: { copied: number; checked: number
     if (e.isDirectory()) { mirror(s, d, acc); continue; }
     if (!e.isFile()) continue;
     acc.checked++;
-    if (sameFile(s, d)) continue;
-    const ss = fs.statSync(s);
-    fs.copyFileSync(s, d);
-    fs.utimesSync(d, ss.atime, ss.mtime);
-    acc.copied++;
+    try {
+      if (sameFile(s, d)) continue;
+      const ss = fs.statSync(s);
+      fs.copyFileSync(s, d);
+      fs.utimesSync(d, ss.atime, ss.mtime);
+      acc.copied++;
+    } catch (err) {
+      console.error('[Backup]', (err as Error).message);
+      acc.failed.push(e.name);
+    }
   }
 }
 
 /** Copia datata delle cartelle private, solo se qualcosa è cambiato rispetto all'ultima. */
-function backupPrivateFolders(dir: string, acc: { copied: number; checked: number }) {
+function backupPrivateFolders(dir: string, acc: Copied) {
   const root = privateRoot();
   if (!root) return;
   const folders = PRIVATE_FOLDERS.filter((f) => fs.existsSync(path.join(root, f)));
@@ -111,14 +127,18 @@ export function runBackup(trigger = 'manuale'): BackupResult {
   if (running) return { ...result, error: 'Backup già in corso' };
   running = true;
   try {
-    if (path.resolve(dir).startsWith(path.resolve(DATA_DIR) + path.sep) || path.resolve(dir) === path.resolve(DATA_DIR)) {
-      throw new Error('La cartella di backup non può stare dentro la cartella dei dati');
-    }
+    const problem = backupDirProblem(dir);
+    if (problem) throw new Error(problem);
     // 1. Database
     const dbFile = path.join(dir, 'db', `wattly_${stamp()}.db`);
     snapshotDatabase(dbFile);
     result.dbFile = dbFile;
     result.dbBytes = fs.statSync(dbFile).size;
+    // I tentativi automatici ripetuti dopo un errore lasciano una sola copia del database: non devono scalzare quelle dei giorni prima
+    const prev = lastBackup();
+    if (trigger === 'automatico' && prev && !prev.ok && prev.trigger === trigger && prev.dbFile && prev.dbFile !== dbFile && path.dirname(prev.dbFile) === path.dirname(dbFile)) {
+      fs.rmSync(prev.dbFile, { force: true });
+    }
 
     // 2. Chiave di cifratura
     const key = path.join(DATA_DIR, '.secret.key');
@@ -128,7 +148,7 @@ export function runBackup(trigger = 'manuale'): BackupResult {
     }
 
     // 3. File (copia incrementale)
-    const acc = { copied: 0, checked: 0 };
+    const acc: Copied = { copied: 0, checked: 0, failed: [] };
     for (const [src, name] of [[UPLOADS_DIR, 'uploads'], [MODULISTICA_DIR, 'modulistica'], [TEMPLATES_DIR, 'templates'], [PORTAL_FILES_DIR, 'portale'], [path.join(DATA_DIR, 'https'), 'https']] as const) {
       mirror(src, path.join(dir, 'file', name), acc);
     }
@@ -143,6 +163,7 @@ export function runBackup(trigger = 'manuale'): BackupResult {
       fs.unlinkSync(path.join(dir, 'db', old));
       result.removedSnapshots++;
     }
+    if (acc.failed.length) throw new Error(`Database copiato, ma ${acc.failed.length} file non si leggono: ${acc.failed.slice(0, 5).join(', ')}`);
     result.ok = true;
   } catch (e) {
     result.error = (e as Error).message;

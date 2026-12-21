@@ -439,3 +439,48 @@ describe('regole dei fornitori: casi particolari luce e gas', async () => {
     assert.equal(blocked(undefined, 'LUCE'), false);
   });
 });
+
+describe('importazione da Excel e CSV: lettura dei valori', async () => {
+  const t = await import('../src/services/table-import.js');
+  const ExcelJS = (await import('exceljs')).default;
+
+  test('numeri e codici di Excel senza perdere decimali e zeri iniziali', async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Dati');
+    ws.addRow(['Nome', 'Consumo', 'PDR', 'Email']);
+    ws.addRow([]);
+    ws.addRow(['A', 2700.5, 881234567890, { text: { richText: [{ text: 'a@' }, { text: 'example.com' }] }, hyperlink: 'mailto:a@example.com' }]);
+    const p = await t.parseTable(Buffer.from(await wb.xlsx.writeBuffer()), 'x.xlsx');
+    assert.deepEqual(p.rowNumbers, [3], 'riga del foglio, comprese quelle vuote');
+    assert.equal(t.toConsumption(p.rows[0][1]), 2700.5);
+    assert.equal(t.readSupplyCode(p.rows[0][2]), '00881234567890');
+    assert.equal(p.rows[0][3], 'a@example.com');
+  });
+  test('consumi', () => {
+    const cases: Array<[string, number | null]> = [['2.700', 2700], ['2.700,5', 2700.5], ['2700,5', 2700.5], ['2700.5', 2700.5], ['1,234.5', 1234.5], ['2.700 kWh/anno', 2700], ['350 Smc', 350], ['3 MWh', null], ['0', null], ['circa', null]];
+    for (const [text, n] of cases) assert.equal(t.toConsumption(text), n, text);
+  });
+  test('province', () => {
+    for (const [text, p] of [['ct', 'CT'], ['Catania', 'CT'], ['(NA)', 'NA'], ['Reggio Emilia', 'RE'], ['Forlì-Cesena', 'FC'], ["L'Aquila", 'AQ'], ['Atlantide', null]] as const) assert.equal(t.toProvince(text), p, text);
+  });
+  test('stati', () => {
+    const cases: Array<[string, string | null]> = [['Attivo', 'ATTIVO'], ['In attivazione', 'IN_LAVORAZIONE'], ['Da attivare', 'IN_LAVORAZIONE'], ['Attesa di attivazione', 'IN_LAVORAZIONE'], ['Non attivo', null], ['Disattivato', 'CHIUSO'],
+      ['Pagato', 'PAGATO'], ['Non pagato', null], ['Da fatturare', 'DA_FATTURARE'], ['Contratto KO', 'KO'], ['Superato', 'SUPERATO'], ['', 'FIRMATO'], ['boh', null]];
+    for (const [text, s] of cases) assert.equal(t.toStatus(text), s, text);
+  });
+  test('date', () => {
+    for (const [text, d] of [['31/02/2026', null], ['2026-02-31', null], ['1-3-26', '2026-03-01'], ['01/03/2026 10:30', '2026-03-01'], ['2026-03-01T00:00:00', '2026-03-01'], ['46082,5', '2026-03-01'], ['marzo', null]] as const) assert.equal(t.toIsoDate(text), d, text);
+  });
+  test('codici fiscali e partite IVA', () => {
+    assert.equal(t.readTaxCode('rss mra 80a01 h501u'), 'RSSMRA80A01H501U');
+    for (const x of ['N.D.', '-', '0', 'IN ARRIVO']) assert.equal(t.readTaxCode(x), null, x);
+    assert.equal(t.readVatNumber('IT 12345678903'), '12345678903');
+    const short = '0' + '1234567' + '000';
+    const full = [...Array(10).keys()].map((i) => short.slice(0, 10) + i).find((x) => v.validatePIVA(x).ok)!;
+    assert.equal(t.readVatNumber(full.slice(1)), full, 'zero iniziale tolto da Excel');
+  });
+  test('fornitori del catalogo', () => {
+    const list = ['Eni', 'Alfa Energia', 'Beta Luce', 'Beta Gas'].map((name) => ({ name }));
+    for (const [text, name] of [['Eni', 'Eni'], ['Genial Energia', undefined], ['Alfa', 'Alfa Energia'], ['ALFA ENERGIA SPA', 'Alfa Energia'], ['Beta Gas srl', 'Beta Gas'], ['Beta', undefined], ['Energia', undefined]] as const) assert.equal(t.matchSupplier(list, text)?.name, name, text);
+  });
+});

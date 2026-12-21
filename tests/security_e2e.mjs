@@ -97,7 +97,20 @@ try {
   check(fs.existsSync(path.join(BACKUP, 'chiave', '.secret.key')) || !fs.existsSync(path.join(DATA, '.secret.key')), 'chiave copiata (se presente)');
   const st = (await A.call('GET', '/api/io/backup/status')).body;
   check(st.last?.ok && st.snapshots.length === 2, 'stato del backup');
-  check((await A.call('PUT', '/api/settings', { backupDir: path.join(DATA, 'dentro') })).status === 200 && !(await A.call('POST', '/api/io/backup/run')).body.ok, 'backup dentro la cartella dati rifiutato');
+  const badDirs = [path.join(DATA, 'dentro'), 'copie', ...(process.platform === 'win32' ? [DATA.toUpperCase()] : [])];
+  for (const backupDir of badDirs) {
+    const r = await A.call('PUT', '/api/settings', { backupDir });
+    check(r.status === 400 && r.body.field === 'backupDir', `cartella di backup rifiutata: ${backupDir === 'copie' ? 'percorso non completo' : 'dentro i dati'}`, r.body.error);
+  }
+  // Un file che non si copia (al suo posto c'è una cartella): gli altri si copiano, la rotazione avviene, l'esito lo dice
+  const upDir = path.join(DATA, 'uploads', String(cl.id));
+  fs.writeFileSync(path.join(upDir, 'a_bloccato.txt'), 'x');
+  fs.writeFileSync(path.join(upDir, 'z_dopo.txt'), 'x');
+  fs.mkdirSync(path.join(BACKUP, 'file', 'uploads', String(cl.id), 'a_bloccato.txt'));
+  await new Promise((r) => setTimeout(r, 1100));
+  const partial = (await A.call('POST', '/api/io/backup/run')).body;
+  check(!partial.ok && /1 file non si leggono: a_bloccato\.txt/.test(partial.error) && fs.existsSync(path.join(BACKUP, 'file', 'uploads', String(cl.id), 'z_dopo.txt')), 'un file non copiabile: segnalato, gli altri copiati', partial.error);
+  check(fs.readdirSync(path.join(BACKUP, 'db')).filter((f) => /^wattly_\d/.test(f)).length === 2, 'rotazione anche con un file non copiato');
   const db = await A.call('GET', '/api/io/backup/db');
   check(db.status === 200 && db.body.subarray(0, 15).toString() === 'SQLite format 3', 'copia del database scaricata', db.status);
   // Il server la toglie appena finito l'invio, cioè un attimo dopo che il client ha ricevuto tutto: attesa massima 3 s

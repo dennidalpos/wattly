@@ -174,6 +174,47 @@ try {
   check(rs.newClients === 2 && rs.supplyPoints === 3 && rs.contracts === 3, 'codici ripetuti: simulazione con 2 clienti, 3 utenze, 3 pratiche', JSON.stringify(rs));
   check(JSON.stringify(rs) === JSON.stringify(rr), 'codici ripetuti: simulazione e importazione identiche', JSON.stringify(rr));
 
+  // Codici mancanti o sbagliati: clienti diversi restano diversi; condominio; stessa pratica senza codice non ripetuta
+  const oddCsv = ['Nominativo;Codice Fiscale;P.IVA;POD/PDR;Provincia;Consumo;Fornitore;Offerta;Stato;Data firma',
+    'PRIMO CLIENTE;N.D.;-;N.D.;Catania;;Alfa Energia;Base;In attivazione;01/02/2026',
+    '',
+    'SECONDO CLIENTE;N.D.;-;N.D.;Atlantide;;Alfa Energia;Base;non attivo;31/02/2026',
+    'TERZO CLIENTE;IN ARRIVO;;IT001E77777771;MN;2.700,5;;;;',
+    'CONDOMINIO PROVA;;;;MN;;;;;'].join('\r\n');
+  const oddImport = async () => {
+    const file = () => { const fd = new FormData(); fd.append('file', new Blob([oddCsv], { type: 'text/csv' }), 'strani.csv'); return fd; };
+    const fd = file();
+    fd.append('mapping', JSON.stringify((await A.call('POST', '/api/io/import/table/columns', file())).body.mapping));
+    return (await A.call('POST', '/api/io/import/table', fd)).body;
+  };
+  const odd = await oddImport();
+  check(odd.newClients === 4 && odd.contracts === 2 && odd.supplyPoints === 1, 'codici «N.D.»: quattro clienti distinti, nessuna utenza inventata', JSON.stringify(odd));
+  check(odd.outcomes.map((x) => x.row).join() === '2,4,5,6', 'numeri di riga del file, comprese le righe vuote', odd.outcomes.map((x) => x.row).join());
+  check(/Stato non valido nel file: non attivo/.test(odd.outcomes[1].detail) && /Data firma non valido nel file: 31\/02\/2026/.test(odd.outcomes[1].detail) && /Provincia non valido nel file: Atlantide/.test(odd.outcomes[1].detail), 'valori non riconosciuti detti nell\'esito', odd.outcomes[1].detail);
+  const all4 = (await A.call('GET', '/api/clients')).body.clients;
+  const full = async (name) => (await A.call('GET', `/api/clients/${all4.find((x) => x.displayName === name).id}`)).body;
+  const [one, three, condo] = [await full('PRIMO CLIENTE'), await full('TERZO CLIENTE'), await full('CONDOMINIO PROVA')];
+  check(one.client.residenzaProv === 'CT' && one.client.codiceFiscale === null && one.contracts[0].status === 'IN_LAVORAZIONE', 'provincia per esteso e stato «in attivazione»', `${one.client.residenzaProv} ${one.contracts[0].status}`);
+  check(three.client.notes === 'Codice fiscale non valido nel file: IN ARRIVO' && three.supplyPoints[0].consumoAnnuo === 2700.5, 'codice non valido nelle note, consumo con i decimali', JSON.stringify([three.client.notes, three.supplyPoints[0].consumoAnnuo]));
+  check(condo.client.clientType === 'CONDOMINIUM', 'condominio riconosciuto dal nome', condo.client.clientType);
+  const cfRow = ['Nominativo;Codice Fiscale;POD/PDR;Fornitore;Offerta;Data firma', `ROSSI MARIO;${cfp};IT001E88888881;Alfa Energia;Base;01/02/2026`].join('\r\n');
+  const once = async () => {
+    const file = () => { const fd = new FormData(); fd.append('file', new Blob([cfRow], { type: 'text/csv' }), 'senza.csv'); return fd; };
+    const fd = file();
+    fd.append('mapping', JSON.stringify((await A.call('POST', '/api/io/import/table/columns', file())).body.mapping));
+    return (await A.call('POST', '/api/io/import/table', fd)).body;
+  };
+  check((await once()).contracts === 1 && (await once()).contracts === 0, 'pratica senza codice: importata una volta sola');
+  const long = new FormData();
+  long.append('file', new Blob([['Nominativo', ...Array.from({ length: 5001 }, (_, i) => `Cliente ${i}`)].join('\n')]), 'lungo.csv');
+  const lr = await A.call('POST', '/api/io/import/table/columns', long);
+  check(lr.status === 400 && /5001/.test(lr.body.error), 'oltre 5000 righe: errore chiaro, niente righe perse in silenzio', lr.body.error);
+
+  // Esportazione CSV: importi con la virgola, formule rese innocue
+  await A.call('POST', '/api/contracts', { clientId: bianchi.id, supplierId: (await A.call('GET', '/api/suppliers')).body.suppliers[0].id, commodity: 'LUCE', commissionPaid: 12.5, notes: '=1+1' });
+  const csvOut = String((await A.call('GET', '/api/io/export/csv')).body);
+  check(csvOut.includes('"12,5"') && csvOut.includes('"\'=1+1"'), 'CSV: 12,5 con la virgola e testo «=1+1» non eseguibile');
+
   // Unione fornitori doppi
   const sups = (await A.call('GET', '/api/suppliers')).body.suppliers;
   const nuovo = sups.find((s) => s.name === 'Fornitore Nuovo Spa');

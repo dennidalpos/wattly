@@ -131,7 +131,12 @@ ioRouter.get('/export/csv', (req, res) => {
     )
     .all(...(all ? [] : [user.id])) as Array<Record<string, unknown>>;
 
-  const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  // Importi con la virgola (Excel in italiano legge "12.5" come una data); un testo che Excel eseguirebbe come formula resta testo
+  const esc = (v: unknown) => {
+    const s = typeof v === 'number' ? String(v).replace('.', ',') : String(v ?? '');
+    const formula = typeof v !== 'number' && (/^[=@\t]/.test(s) || (/^[+-]/.test(s) && !/^[+-][\d\s.,/()-]*$/.test(s)));
+    return `"${formula ? "'" : ''}${s.replace(/"/g, '""')}"`;
+  };
   const headers = ['Scadenza', 'Stipula', 'Cliente', 'Profilo', 'Utenza', 'POD_PDR', 'Fornitore', 'Offerta', 'Tipo', 'Stato', 'Cod_CRM', 'Provvigione_Pagata', 'Note'];
   const lines = [headers.map(esc).join(';')];
   for (const r of rows) {

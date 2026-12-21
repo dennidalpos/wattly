@@ -100,6 +100,15 @@ try {
   r = await A.call('GET', `/api/clients/${cl.id}`);
   check(r.body.client.assignedAgentId === titolare.id, 'cliente ora del titolare');
 
+  // Mandato che il destinatario ha già: resta all'origine, la pratica passa al suo
+  const twin = (await A.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: s2.id })).body.mandate;
+  const cl3 = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'Doppio', nome: 'Mandato', assignedAgentId: me.id })).body.client;
+  await A.call('POST', '/api/contracts', { clientId: cl3.id, supplierId: s2.id, commodity: 'LUCE', mandateId: twin.id });
+  r = await A.call('POST', `/api/users/${titolare.id}/transfer-portfolio`, { fromUserId: me.id, includeMandates: true });
+  check(r.body.mandates === 0 && r.body.clients === 1, 'trasferimento: nessun mandato doppio', JSON.stringify(r.body));
+  check((await A.call('GET', `/api/clients/${cl3.id}`)).body.contracts[0].mandateId === adminMandate.id, 'trasferimento: pratica sul mandato che il destinatario aveva');
+  await A.call('DELETE', `/api/mandates/${twin.id}`);
+
   // Cambio di agente: le pratiche passano al suo mandato equivalente, o restano senza
   const mk = async (who, x) => (await A.call('POST', '/api/mandates', { userId: who, ...x })).body.mandate;
   const [mineAg, mineDir] = [await mk(me.id, { kind: 'AGENZIA', agencyId: agency.id }), await mk(me.id, { kind: 'DIRETTO', supplierId: s1.id })];

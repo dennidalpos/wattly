@@ -1,6 +1,7 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { requireAuth, requirePermission, can } from '../middleware/auth.js';
+import { backupDirProblem } from '../services/backup.js';
 import { ADMIN_ONLY_SETTINGS, getSettings, saveSettings, LOGO_DATA_URL_RE, LOGO_MAX_BYTES } from '../services/settings.js';
 
 export const settingsRouter = Router();
@@ -49,6 +50,8 @@ settingsRouter.put('/', requirePermission('settings.manage'), (req, res) => {
     res.status(400).json({ error: LIMITS[field] || 'Impostazioni non valide', field: field || undefined });
     return;
   }
+  const problem = parsed.data.backupDir && parsed.data.backupDir !== getSettings().backupDir ? backupDirProblem(parsed.data.backupDir) : null;
+  if (problem) { res.status(400).json({ error: problem, field: 'backupDir' }); return; }
   saveSettings(parsed.data);
   res.json({ settings: publicSettings(req) });
 });

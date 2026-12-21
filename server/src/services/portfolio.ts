@@ -71,7 +71,8 @@ export function reassignClient(clientId: number, toUserId: number, byUserId: num
  * Trasferisce l'intero portafoglio di un utente a un altro.
  * Con `includeMandates` passano anche mandati (con codici e piani), collegamenti ai portali e dati scaricati dai
  * portali: serve quando lo stesso lavoro cambia intestatario (es. i dati caricati da un utente tecnico). Un
- * collegamento allo stesso portale che il destinatario ha già resta all'origine.
+ * collegamento allo stesso portale, o un mandato con lo stesso fornitore o la stessa agenzia, che il destinatario ha già
+ * resta all'origine: le pratiche passano al suo.
  */
 export function transferPortfolio(
   fromUserId: number,
@@ -83,7 +84,11 @@ export function transferPortfolio(
     let mandates = 0;
     let portalAccounts = 0;
     if (opts.includeMandates) {
-      mandates = Number(sqlite.prepare('UPDATE agent_mandates SET user_id = ? WHERE user_id = ?').run(toUserId, fromUserId).changes);
+      mandates = Number(sqlite.prepare(
+        `UPDATE agent_mandates SET user_id = ? WHERE user_id = ? AND (status = 'CESSATO' OR NOT EXISTS (
+           SELECT 1 FROM agent_mandates n WHERE n.user_id = ? AND n.kind = agent_mandates.kind AND n.status <> 'CESSATO'
+             AND n.supplier_id IS agent_mandates.supplier_id AND n.agency_id IS agent_mandates.agency_id))`
+      ).run(toUserId, fromUserId, toUserId).changes);
       const accounts = sqlite.prepare('SELECT id, portal_id FROM portal_accounts WHERE user_id = ?').all(fromUserId) as Array<{ id: number; portal_id: number }>;
       for (const a of accounts) {
         if (sqlite.prepare('SELECT 1 FROM portal_accounts WHERE user_id = ? AND portal_id = ?').get(toUserId, a.portal_id)) continue;

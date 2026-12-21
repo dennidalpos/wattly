@@ -5,7 +5,8 @@ import ExcelJS from 'exceljs';
 import { sqlite } from '../db/connection.js';
 import { HttpError } from '../middleware/auth.js';
 import { resolveContractMandate } from './mandates.js';
-import { addMonthsIso } from '../../../shared/src/validators.js';
+import { getComuniList } from '../../../shared/src/comuni-belfiore.js';
+import { addMonthsIso, parseDateFlexible, validateCAP, validateCF, validateIBAN, validatePDR, validatePIVA, validatePOD } from '../../../shared/src/validators.js';
 
 export interface ImportField { key: string; label: string; group: 'Cliente' | 'Utenza' | 'Pratica'; hints: string[] }
 
@@ -44,27 +45,33 @@ export const IMPORT_FIELDS: ImportField[] = [
 ];
 const FIELD_KEYS = new Set(IMPORT_FIELDS.map((f) => f.key));
 
-export interface ParsedTable { sheet: string; headers: string[]; rows: string[][] }
+/** `rowNumbers`: riga del foglio di ogni riga di dati (le righe vuote si saltano ma contano). */
+export interface ParsedTable { sheet: string; headers: string[]; rows: string[][]; rowNumbers: number[] }
+interface GridRow { n: number; cells: string[] }
+const MAX_ROWS = 5000;
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[_\-.]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 function cellText(v: ExcelJS.CellValue): string {
   if (v == null) return '';
   if (v instanceof Date) return v.toISOString().slice(0, 10);
+  // Virgola decimale come nel testo italiano: il punto si leggerebbe come separatore delle migliaia
+  if (typeof v === 'number') return String(v).replace('.', ',');
   if (typeof v === 'object') {
-    if ('text' in v && typeof v.text === 'string') return v.text;
+    if ('text' in v && v.text) return cellText(v.text as ExcelJS.CellValue);
     if ('result' in v) return cellText(v.result as ExcelJS.CellValue);
     if ('richText' in v && Array.isArray(v.richText)) return v.richText.map((r) => r.text).join('');
-    if ('hyperlink' in v) return String((v as { hyperlink: string }).hyperlink);
+    if ('hyperlink' in v) return String((v as { hyperlink: string }).hyperlink).replace(/^mailto:/i, '');
     return '';
   }
   return String(v).trim();
 }
 
-function parseCsv(text: string): string[][] {
+function parseCsv(text: string): GridRow[] {
   const first = text.split(/\r?\n/, 1)[0] || '';
   const sep = (first.match(/;/g) || []).length >= (first.match(/,/g) || []).length ? ';' : ',';
-  const rows: string[][] = [];
+  const rows: GridRow[] = [];
+  let n = 1;
   let row: string[] = [];
   let cur = '';
   let q = false;
@@ -77,19 +84,20 @@ function parseCsv(text: string): string[][] {
     else if (ch === '\n' || ch === '\r') {
       if (ch === '\r' && text[i + 1] === '\n') i++;
       row.push(cur.trim()); cur = '';
-      if (row.some((c) => c)) rows.push(row);
+      if (row.some((c) => c)) rows.push({ n, cells: row });
+      n++;
       row = [];
     } else cur += ch;
   }
   row.push(cur.trim());
-  if (row.some((c) => c)) rows.push(row);
+  if (row.some((c) => c)) rows.push({ n, cells: row });
   return rows;
 }
 
 /** Legge il primo foglio con dati (o il CSV): intestazioni = prima riga non vuota. */
 export async function parseTable(buf: Buffer, fileName: string): Promise<ParsedTable> {
   let sheet = 'CSV';
-  let grid: string[][];
+  let grid: GridRow[];
   if (/\.csv$/i.test(fileName) || /\.txt$/i.test(fileName)) {
     let text = buf.toString('utf8');
     if (text.includes('\uFFFD')) text = buf.toString('latin1');
@@ -102,18 +110,19 @@ export async function parseTable(buf: Buffer, fileName: string): Promise<ParsedT
     sheet = ws.name;
     grid = [];
     const width = ws.columnCount;
-    ws.eachRow({ includeEmpty: false }, (r) => {
+    ws.eachRow({ includeEmpty: false }, (r, n) => {
       const out: string[] = [];
       for (let c = 1; c <= width; c++) out.push(cellText(r.getCell(c).value));
-      if (out.some((x) => x)) grid.push(out);
+      if (out.some((x) => x)) grid.push({ n, cells: out });
     });
   } else {
     throw new HttpError(400, 'Formato non supportato: usare .xlsx o .csv (i vecchi .xls vanno salvati come .xlsx)');
   }
   if (grid.length < 2) throw new HttpError(400, 'Il file non contiene righe di dati sotto le intestazioni');
-  const headers = grid[0].map((h, i) => h || `Colonna ${i + 1}`);
-  const rows = grid.slice(1, 5001).map((r) => headers.map((_, i) => (r[i] ?? '').trim()));
-  return { sheet, headers, rows };
+  if (grid.length - 1 > MAX_ROWS) throw new HttpError(400, `Il file ha ${grid.length - 1} righe di dati: il massimo è ${MAX_ROWS} per volta, dividerlo in più file`);
+  const headers = grid[0].cells.map((h, i) => h || `Colonna ${i + 1}`);
+  const data = grid.slice(1);
+  return { sheet, headers, rows: data.map((r) => headers.map((_, i) => (r.cells[i] ?? '').trim())), rowNumbers: data.map((r) => r.n) };
 }
 
 /** Abbinamento proposto: intestazione uguale (o contenuta) in uno dei sinonimi del campo. */
@@ -137,60 +146,129 @@ export function suggestMapping(headers: string[]): Record<string, number> {
 
 // ---- conversione dei valori -------------------------------------------------------------------
 
-/** Date: 2026-03-01, 01/03/2026, 1-3-26, numero seriale Excel. */
+/** Scritture usate al posto di un dato mancante: valgono come cella vuota ("NA" no: è la provincia di Napoli). */
+const MISSING_RE = /^(?:-+|\.+|\/+|\?+|x{3,}|n\.d\.?|n\/d|nd|n\.a\.?|n\/a|#n\/[ad]|null|none|nan|assente|nessuno|non disponibile|non presente|sconosciut[oa])$/i;
+
+/** Date: 2026-03-01, 01/03/2026, 1-3-26 (anche con l'ora), numero seriale Excel. Una data che non esiste non vale. */
 export function toIsoDate(v: string): string | null {
-  const s = v.trim();
+  const s = v.trim().replace(/[T\s]+\d{1,2}:\d{2}.*$/, '');
   if (!s) return null;
-  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
-  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
-  m = /^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})$/.exec(s);
-  if (m) {
-    const y = m[3].length === 2 ? `20${m[3]}` : m[3];
-    const d = Number(m[1]); const mo = Number(m[2]);
-    if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
-    return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-  }
-  if (/^\d{5}(\.\d+)?$/.test(s)) {
-    const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(Number(s)) * 86400000);
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
+  if (m) return parseDateFlexible(`${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`)?.iso ?? null;
+  m = /^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2}|\d{4})$/.exec(s);
+  if (m) return parseDateFlexible(`${m[1]}/${m[2]}/${m[3].length === 2 ? `20${m[3]}` : m[3]}`)?.iso ?? null;
+  if (/^\d{5}([.,]\d+)?$/.test(s)) {
+    const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(Number(s.replace(',', '.'))) * 86400000);
     return d.toISOString().slice(0, 10);
   }
   return null;
 }
 
-function toCommodity(v: string, code: string): 'LUCE' | 'GAS' {
-  const n = norm(v);
-  if (/gas|pdr|metano/.test(n)) return 'GAS';
-  if (/luce|ele|energia|pod|power/.test(n)) return 'LUCE';
-  if (/^IT\d{3}E/i.test(code)) return 'LUCE';
-  if (/^\d{14}$/.test(code)) return 'GAS';
-  return 'LUCE';
+/** Consumo: "2.700", "2.700,5", "2700,5", "2700.5", anche con l'unità ("2.700 kWh/anno"). null se non è un numero maggiore di zero. */
+export function toConsumption(v: string): number | null {
+  let s = v.replace(/\s|kwh|smc|mc|m3|\/?ann[oi]|annui/gi, '');
+  if (/,\d{3}\.\d+$/.test(s)) s = s.replace(/,/g, '');
+  else if (s.includes(',') || /^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+  const n = /^\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
+  return n > 0 ? n : null;
 }
 
-const STATUS_WORDS: Array<[RegExp, string]> = [
+/** Province il cui nome non è anche quello di un comune. */
+const PROVINCES: Record<string, string> = {
+  'reggio calabria': 'RC', 'reggio emilia': 'RE', 'forli cesena': 'FC', 'monza e brianza': 'MB', 'monza e della brianza': 'MB', 'monza brianza': 'MB',
+  'massa carrara': 'MS', 'pesaro e urbino': 'PU', 'pesaro urbino': 'PU', 'verbano cusio ossola': 'VB', 'barletta andria trani': 'BT',
+  'valle d aosta': 'AO', bolzano: 'BZ', 'sud sardegna': 'SU'
+};
+let provinceOfComune: Map<string, string> | null = null;
+
+/** Sigla della provincia da "CT", "(CT)" o "Catania"; null se non si riconosce. */
+export function toProvince(v: string): string | null {
+  const s = v.replace(/[()]/g, '').trim();
+  if (/^[a-z]{2}$/i.test(s)) return s.toUpperCase();
+  const key = norm(s.replace(/['’]/g, ' ')).replace(/^provincia (di |del |della )?/, '');
+  provinceOfComune ??= new Map(getComuniList().map((c) => [norm(c.nome.replace(/['’]/g, ' ')), c.prov]));
+  return PROVINCES[key] || provinceOfComune.get(key) || null;
+}
+
+function toCommodity(v: string, code: string): 'LUCE' | 'GAS' {
+  // Il codice dice già la fornitura; la colonna serve quando manca
+  if (/^IT\d{3}E/i.test(code)) return 'LUCE';
+  if (/^\d{14}$/.test(code)) return 'GAS';
+  return /gas|pdr|metano/.test(norm(v)) ? 'GAS' : 'LUCE';
+}
+
+/** Dal caso più particolare al più generico: "in attivazione" non è ancora attivo, "non attivo" non è attivo. */
+const STATUS_WORDS: Array<[RegExp, string | null]> = [
+  [/disattiv/, 'CHIUSO'],
+  [/\bnon\b/, null],
+  [/fattur|da pagare|attesa (di )?pagament/, 'DA_FATTURARE'],
   [/pagat/, 'PAGATO'],
-  [/fattur/, 'DA_FATTURARE'],
-  [/^ko\b|annullat|respint|scartat|rifiut|recess/, 'KO'],
+  [/\bko\b|annullat|respint|scartat|rifiut|recess/, 'KO'],
+  [/da attivar|in attivazion|attesa|attivazione in corso/, 'IN_LAVORAZIONE'],
+  [/superat|sostituit/, 'SUPERATO'],
   [/scadut/, 'SCADUTO'],
   [/cessat|chius|disdett/, 'CHIUSO'],
   [/attiv|in fornitura|switch ok|completat/, 'ATTIVO'],
-  [/caricat|inserit|lavorazion|attesa|sospes|accettat/, 'IN_LAVORAZIONE'],
+  [/caricat|inserit|lavorazion|sospes|accettat/, 'IN_LAVORAZIONE'],
   [/firmat|nuov|bozz/, 'FIRMATO']
 ];
-function toStatus(v: string): string {
+/** Stato della pratica; null se scritto in un modo che non si riconosce. */
+export function toStatus(v: string): string | null {
   const n = norm(v);
   if (!n) return 'FIRMATO';
-  for (const [re, s] of STATUS_WORDS) if (re.test(n)) return s;
-  return 'FIRMATO';
+  return STATUS_WORDS.find(([re]) => re.test(n))?.[1] ?? null;
 }
 
-/** Tipo cliente indicato dalla riga (colonna, P.IVA o forma societaria nel nome); null se non si capisce. */
-function toClientType(v: string, piva: string, name: string): 'PRIVATE' | 'BUSINESS' | null {
+/** Tipo cliente indicato dalla riga (colonna, forma societaria nel nome o P.IVA); null se non si capisce. */
+function toClientType(v: string, piva: string, name: string): 'PRIVATE' | 'BUSINESS' | 'CONDOMINIUM' | null {
   const n = norm(v);
-  if (/business|azienda|societ|impresa|condomin|p iva|piva|altri usi|micro|pmi/.test(n)) return 'BUSINESS';
+  if (/condomin/.test(n)) return 'CONDOMINIUM';
+  if (/business|aziend|societ|impresa|p iva|piva|altri usi|micro|pmi|non domestic|non residenz/.test(n)) return 'BUSINESS';
   if (/privat|domestic|residenz|consumer|famigl/.test(n)) return 'PRIVATE';
+  if (/^cond(ominio|\.)?\s/i.test(name)) return 'CONDOMINIUM';
   if (piva) return 'BUSINESS';
-  if (/\b(s\.?r\.?l|s\.?p\.?a|s\.?n\.?c|s\.?a\.?s|snc|sas|srls|coop|condominio)\b/i.test(name)) return 'BUSINESS';
+  if (/\b(s\.?r\.?l|s\.?p\.?a|s\.?n\.?c|s\.?a\.?s|srls|coop)\b/i.test(name)) return 'BUSINESS';
   return null;
+}
+
+/** Codice fiscale nella forma giusta (la cifra di controllo si segnala a parte); null se la scrittura non può esserlo. */
+export function readTaxCode(v: string): string | null {
+  const s = v.toUpperCase().replace(/\s/g, '');
+  if (/^[A-Z]{6}[0-9LMNPQRSTUV]{2}[A-EHLMPRST][0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{3}[A-Z]$/.test(s)) return s;
+  return readVatNumber(s);
+}
+/** Partita IVA di 11 cifre; Excel toglie gli zeri iniziali: si rimettono se il numero torna valido. */
+export function readVatNumber(v: string): string | null {
+  const s = v.toUpperCase().replace(/[\s.]/g, '').replace(/^IT/, '');
+  if (/^\d{11}$/.test(s)) return /^0+$/.test(s) ? null : s;
+  if (/^\d{7,10}$/.test(s) && validatePIVA(s.padStart(11, '0')).ok) return s.padStart(11, '0');
+  return null;
+}
+/** POD o PDR; un PDR salvato come numero perde gli zeri iniziali. */
+export function readSupplyCode(v: string): string | null {
+  const s = v.toUpperCase().replace(/\s/g, '');
+  if (/^\d{11,13}$/.test(s)) return s.padStart(14, '0');
+  return s && (validatePOD(s) || validatePDR(s)) ? s : null;
+}
+
+/** Parole che non distinguono un fornitore dall'altro. */
+const COMMON_WORDS = new Set(['energia', 'energy', 'energie', 'luce', 'gas', 'power', 'italia', 'servizi', 'gruppo', 'group', 'mercato', 'libero', 'spa', 'srl', 'srls', 's', 'p', 'a', 'r', 'l', 'e', 'di', 'del', 'della', 'il', 'la', 'the']);
+const words = (v: string) => norm(v).split(/[^a-z0-9]+/).filter(Boolean);
+
+/** Fornitore del catalogo dal nome scritto nel file: nome uguale, oppure la sua prima parola distintiva intera. Due candidati alla pari: nessuno. */
+export function matchSupplier<T extends { name: string }>(suppliers: T[], name: string): T | null {
+  const n = norm(name);
+  if (!n) return null;
+  const same = suppliers.find((s) => norm(s.name) === n);
+  if (same) return same;
+  const written = new Set(words(name));
+  const found = suppliers.flatMap((s) => {
+    const own = words(s.name);
+    const first = own.find((w) => !COMMON_WORDS.has(w));
+    if (!first || !written.has(first)) return [];
+    return [{ s, score: own.filter((w) => written.has(w)).length - own.filter((w) => !written.has(w)).length / 10 }];
+  }).sort((a, b) => b.score - a.score);
+  return found.length && found[0].score !== found[1]?.score ? found[0].s : null;
 }
 
 // ---- importazione ---------------------------------------------------------------------------------
@@ -225,19 +303,18 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
   }
   const mandate = o.mandateId ? resolveContractMandate(o.mandateId, o.agentId) : null;
   const suppliers = sqlite.prepare('SELECT id, name FROM suppliers').all() as Array<{ id: number; name: string }>;
-  const supplierByName = (name: string) => {
-    const n = norm(name);
-    if (!n) return null;
-    return suppliers.find((s) => norm(s.name) === n) || suppliers.find((s) => n.includes(norm(s.name).split(' ')[0]) && norm(s.name).split(' ')[0].length > 2) || null;
-  };
 
-  const get = (r: string[], k: string) => (m[k] !== undefined ? (r[m[k]] ?? '').trim() : '');
+  const get = (r: string[], k: string) => {
+    const v = m[k] !== undefined ? (r[m[k]] ?? '').trim() : '';
+    return MISSING_RE.test(v) ? '' : v;
+  };
   const sum: ImportSummary = { rows: table.rows.length, newClients: 0, existingClients: 0, supplyPoints: 0, contracts: 0, skipped: 0, outcomes: [] };
   const now = new Date().toISOString();
   const today = now.slice(0, 10);
   const ref = `import:${o.fileName}:${today}`;
   // Clienti creati in questo file (stesso cliente su più righe = più utenze)
   const createdByKey = new Map<string, number>();
+  const matched = new Set<number>();
 
   // Una persona può avere una scheda privata e una aziendale con lo stesso codice fiscale: se la riga dice il tipo
   // si usa la scheda di quel tipo. Il POD/PDR già su una delle due schede ha la precedenza (niente utenze doppie).
@@ -266,13 +343,24 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
 
   const run = () => {
     table.rows.forEach((r, i) => {
-      const rowNo = i + 2;
+      const rowNo = table.rowNumbers[i];
+      const details: string[] = [];
+      // Valori che non si possono salvare al loro posto: detti nell'esito e tenuti nelle note della scheda nuova
+      const setAside: string[] = [];
+      const read = <T>(k: string, label: string, parse: (v: string) => T | null): T | null => {
+        const raw = get(r, k);
+        const v = raw ? parse(raw) : null;
+        if (raw && v === null) setAside.push(`${label} non valido nel file: ${raw}`);
+        return v;
+      };
       const cognome = get(r, 'cognome');
       const nome = get(r, 'nome');
-      const cf = get(r, 'codiceFiscale').toUpperCase().replace(/\s/g, '');
-      const piva = get(r, 'partitaIva').replace(/\s|^IT/gi, '');
+      const cf = read('codiceFiscale', 'Codice fiscale', readTaxCode) || '';
+      const piva = read('partitaIva', 'P.IVA', readVatNumber) || '';
       let name = get(r, 'displayName') || [cognome, nome].filter(Boolean).join(' ');
-      const code = get(r, 'spCode').toUpperCase().replace(/\s/g, '');
+      const code = read('spCode', 'POD/PDR', readSupplyCode) || '';
+      if (cf && !(cf.length === 11 ? validatePIVA(cf).ok : validateCF(cf).ok)) details.push('codice fiscale da controllare');
+      if (piva && !validatePIVA(piva).ok) details.push('P.IVA da controllare');
       if (!name) name = cf || piva;
       if (!name) { sum.skipped++; sum.outcomes.push({ row: rowNo, name: '—', action: 'saltata', detail: 'riga senza nome, codice fiscale o P.IVA' }); return; }
 
@@ -294,23 +382,27 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
         const existing = findExisting(cf, piva, code, rowType);
         if (existing) {
           if (!o.mergeExisting) { sum.skipped++; sum.outcomes.push({ row: rowNo, name, action: 'saltata', detail: 'cliente già presente (stesso CF, P.IVA o POD/PDR)' }); return; }
-          clientId = existing; action = 'esistente'; sum.existingClients++;
+          clientId = existing; action = 'esistente';
+          matched.add(existing); sum.existingClients = matched.size;
         }
       }
-      const details: string[] = [];
       if (!clientId) {
         const clientType = rowType || 'PRIVATE';
         sum.newClients++;
+        const cap = read('residenzaCap', 'CAP', (v) => { const x = /^\d{3,4}$/.test(v) ? v.padStart(5, '0') : v; return validateCAP(x) ? x : null; });
+        const prov = read('residenzaProv', 'Provincia', toProvince);
+        const iban = read('iban', 'IBAN', (v) => validateIBAN(v).normalized && validateIBAN(v).ok ? validateIBAN(v).normalized! : null);
+        const notes = [get(r, 'clientNotes'), ...setAside].filter(Boolean).join('\n') || null;
         clientId = Number(sqlite.prepare(
           `INSERT INTO clients (assigned_agent_id, client_type, display_name, cognome, nome, codice_fiscale, partita_iva, ragione_sociale,
              email, pec, cellulare, telefono_fisso, residenza_via, residenza_civ, residenza_cap, residenza_comune, residenza_prov, iban, notes,
              import_ref, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
         ).run(
-          o.agentId, clientType, name, cognome || null, nome || null, cf || null, piva || null, clientType === 'BUSINESS' ? name : null,
+          o.agentId, clientType, name, cognome || null, nome || null, cf || null, piva || null, clientType === 'PRIVATE' ? null : name,
           get(r, 'email') || null, get(r, 'pec') || null, get(r, 'cellulare') || null, get(r, 'telefonoFisso') || null,
-          get(r, 'residenzaVia') || null, get(r, 'residenzaCiv') || null, get(r, 'residenzaCap') || null, get(r, 'residenzaComune') || null,
-          get(r, 'residenzaProv').toUpperCase().slice(0, 2) || null, get(r, 'iban').replace(/\s/g, '').toUpperCase() || null,
-          get(r, 'clientNotes') || null, ref, now, now
+          get(r, 'residenzaVia') || null, get(r, 'residenzaCiv') || null, cap, get(r, 'residenzaComune') || null,
+          prov, iban,
+          notes, ref, now, now
         ).lastInsertRowid);
         sqlite.prepare("INSERT INTO timeline_events (client_id, event_date, event_type, title, description, created_by_user_id, created_at) VALUES (?, ?, 'NOTA', ?, ?, ?, ?)")
           .run(clientId, today, 'Scheda creata da importazione', `Importata da ${o.userName} dal file "${o.fileName}" (riga ${rowNo})`, o.userId, now);
@@ -331,40 +423,50 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
         else {
           sum.supplyPoints++;
           details.push(`${commodity} ${code}`);
-          const consumo = Number(get(r, 'spConsumo').replace(/\./g, '').replace(',', '.'));
+          const consumo = read('spConsumo', 'Consumo', toConsumption);
           spId = Number(sqlite.prepare(
             'INSERT INTO supply_points (client_id, commodity, code, fornitore_attuale, consumo_annuo, created_at, updated_at) VALUES (?,?,?,?,?,?,?)'
-          ).run(clientId, commodity, code, get(r, 'spFornitoreAttuale') || null, Number.isFinite(consumo) && consumo > 0 ? consumo : null, now, now).lastInsertRowid);
+          ).run(clientId, commodity, code, get(r, 'spFornitoreAttuale') || null, consumo, now, now).lastInsertRowid);
         }
       }
 
       // Pratica (se c'è almeno il fornitore)
       const supplierName = get(r, 'ctSupplier');
       if (supplierName) {
-        const sup = supplierByName(supplierName);
-        const signDate = toIsoDate(get(r, 'ctSignDate'));
-        const activationDate = toIsoDate(get(r, 'ctActivationDate'));
-        const duration = Number(get(r, 'ctDurationMonths')) || null;
-        let expiryDate = toIsoDate(get(r, 'ctExpiryDate'));
+        const sup = matchSupplier(suppliers, supplierName);
+        const asideBefore = setAside.length;
+        const signDate = read('ctSignDate', 'Data firma', toIsoDate);
+        const activationDate = read('ctActivationDate', 'Data attivazione', toIsoDate);
+        const duration = read('ctDurationMonths', 'Durata', (v) => { const n = Number(/^(\d{1,3})(\s*mesi)?$/i.exec(v)?.[1]); return n > 0 ? n : null; });
+        let expiryDate = read('ctExpiryDate', 'Data scadenza', toIsoDate);
         if (!expiryDate && activationDate && duration) expiryDate = addMonthsIso(activationDate, duration);
         const crm = get(r, 'ctCode') || null;
-        const dup = crm ? sqlite.prepare('SELECT id FROM contracts WHERE client_id = ? AND crm_contract_code = ?').get(clientId, crm) : undefined;
-        if (dup) details.push(`pratica ${crm} già presente`);
+        const status = read('ctStatus', 'Stato', toStatus) || 'FIRMATO';
+        const offer = get(r, 'ctOffer') || null;
+        const finalName = sup?.name || supplierName;
+        // Senza codice pratica è la stessa se coincidono utenza, fornitore, offerta e data firma (senza firma: anche attivazione e scadenza, se il file le ha)
+        const dup = crm
+          ? sqlite.prepare('SELECT id FROM contracts WHERE client_id = ? AND crm_contract_code = ?').get(clientId, crm)
+          : sqlite.prepare(
+            `SELECT id FROM contracts WHERE client_id = ? AND supply_point_id IS ? AND commodity = ? AND LOWER(supplier_name) = LOWER(?) AND LOWER(COALESCE(offer_name, '')) = LOWER(?)
+               AND sign_date IS ? AND (sign_date IS NOT NULL OR (activation_date IS COALESCE(?, activation_date) AND expiry_date IS COALESCE(?, expiry_date)))`
+          ).get(clientId, spId, commodity, finalName, offer || '', signDate, activationDate, expiryDate);
+        if (dup) details.push(crm ? `pratica ${crm} già presente` : 'pratica già presente');
         else {
           sum.contracts++;
-          details.push(`pratica ${sup?.name || supplierName}${expiryDate ? ` scad. ${expiryDate}` : ''}`);
+          details.push(`pratica ${finalName}${expiryDate ? ` scad. ${expiryDate}` : ''}`);
           sqlite.prepare(
             `INSERT INTO contracts (client_id, supply_point_id, assigned_agent_id, supplier_id, supplier_name, mandate_id, mandate_channel,
                commodity, operation_type, offer_name, status, sign_date, activation_date, duration_months, expiry_date, crm_contract_code,
                source_section, notes, import_ref, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?, 'SWITCH', ?,?,?,?,?,?,?, 'IMPORT', ?,?,?,?)`
           ).run(
-            clientId, spId, o.agentId, sup?.id ?? null, sup?.name || supplierName, mandate?.id ?? null, mandate?.label || 'Importazione',
-            commodity, get(r, 'ctOffer') || null, toStatus(get(r, 'ctStatus')), signDate, activationDate, duration, expiryDate, crm,
-            get(r, 'ctNotes') || null, ref, now, now
+            clientId, spId, o.agentId, sup?.id ?? null, finalName, mandate?.id ?? null, mandate?.label || 'Importazione',
+            commodity, offer, status, signDate, activationDate, duration, expiryDate, crm,
+            [get(r, 'ctNotes'), ...setAside.slice(asideBefore)].filter(Boolean).join('\n') || null, ref, now, now
           );
         }
       }
-      sum.outcomes.push({ row: rowNo, name, action, detail: details.join(' · ') || 'nessun dato nuovo' });
+      sum.outcomes.push({ row: rowNo, name, action, detail: [...details, ...setAside].join(' · ') || 'nessun dato nuovo' });
     });
   };
 
