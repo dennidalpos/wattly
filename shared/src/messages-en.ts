@@ -393,6 +393,8 @@ const MESSAGES: Record<string, string> = {
   'Cellulare Leg. Rapp.': 'Legal rep.\'s mobile',
   'Cellulare non valido': 'Mobile not valid',
   'Prov. Nascita Rapp.': 'Rep.\'s birth prov.',
+  'CAP Residenza Rapp.': 'Rep.\'s residence postcode',
+  'Prov. Residenza Rapp.': 'Rep.\'s residence prov.',
   'CAP Sede Legale': 'Registered office postcode',
   'Prov. Sede Legale': 'Registered office prov.',
   'CAP Sede Fornitura': 'Supply site postcode',

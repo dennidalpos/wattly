@@ -599,6 +599,17 @@ export function PdfUniversalPage() {
               {vInput({ k: 'rapp_nome', label: tr('Nome Leg. Rapp.'), upper: true })}
               {vInput({ k: 'rapp_cf', label: tr('CF Leg. Rapp.'), mono: true, upper: true })}
               {vInput({ k: 'rapp_cellulare', label: tr('Cellulare Leg. Rapp.') })}
+              {vInput({ k: 'rapp_res_via', label: tr('Residenza del rappresentante: via'), upper: true, span: 'md:col-span-2' })}
+              {vInput({ k: 'rapp_res_civ', label: tr('Residenza del rappresentante: civico') })}
+              {vInput({ k: 'rapp_res_cap', label: tr('Residenza del rappresentante: CAP'), mono: true, maxLength: 5 })}
+              <Field label={tr('Residenza del rappresentante: comune')}>
+                <ComuneAutocomplete
+                  value={values.rapp_res_comune || ''}
+                  onChange={(v) => setV('rapp_res_comune', v)}
+                  onSelect={(c) => setValues((p) => ({ ...p, rapp_res_comune: c.nome, rapp_res_prov: c.prov }))}
+                />
+              </Field>
+              {vInput({ k: 'rapp_res_prov', label: tr('Residenza del rappresentante: provincia'), upper: true, maxLength: 2 })}
               {vInput({ k: 'sede_legale_via', label: tr('Sede Legale (Via)'), upper: true, span: 'md:col-span-2' })}
               {vInput({ k: 'sede_legale_cap', label: 'CAP', mono: true, maxLength: 5 })}
               <Field label={tr('Comune Sede')}>

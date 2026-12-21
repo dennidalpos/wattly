@@ -297,6 +297,8 @@
   "Residenza del rappresentante: via": "Representative's residence: street",
   "Residenza del rappresentante: civico": "Representative's residence: number",
   "Residenza del rappresentante: CAP": "Representative's residence: postcode",
+  "Residenza del rappresentante: comune": "Representative's residence: town",
+  "Residenza del rappresentante: provincia": "Representative's residence: province",
   "Residenza del rappresentante: comune e provincia": "Representative's residence: town and province",
   "Settore / attività": "Sector / activity",
   "Regime IVA": "VAT regime",

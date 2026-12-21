@@ -301,6 +301,8 @@ export function computePdfValidationState(
     check('rapp_cf', 'CF Legale Rapp.', validateCF(values.rapp_cf).ok, 'CF Legale Rappresentante non valido');
     check('rapp_cellulare', 'Cellulare Leg. Rapp.', validatePhone(values.rapp_cellulare), 'Cellulare non valido');
     check('rapp_prov_nascita', 'Prov. Nascita Rapp.', validateProv(values.rapp_prov_nascita), 'Provincia deve avere 2 lettere');
+    check('rapp_res_cap', 'CAP Residenza Rapp.', validateCAP(values.rapp_res_cap), 'CAP deve avere 5 cifre');
+    check('rapp_res_prov', 'Prov. Residenza Rapp.', validateProv(values.rapp_res_prov), 'Provincia deve avere 2 lettere');
     check('sede_legale_cap', 'CAP Sede Legale', validateCAP(values.sede_legale_cap), 'CAP deve avere 5 cifre');
     check('sede_legale_prov', 'Prov. Sede Legale', validateProv(values.sede_legale_prov), 'Provincia deve avere 2 lettere');
     check('sede_forn_cap', 'CAP Sede Fornitura', validateCAP(values.sede_forn_cap), 'CAP deve avere 5 cifre');

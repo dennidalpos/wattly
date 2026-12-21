@@ -40,6 +40,7 @@ const business = {
     email_amm: 'amm@example.test', tel_aziendale: '0376654321', referente_operativo: 'ANNA BIANCHI', visura_gg: '10', visura_mm: '06', visura_aaaa: '2026', rea_number: 'MN-123456',
     rapp_cognome: 'BIANCHI', rapp_nome: 'ANNA', rapp_cf: computeCF('Bianchi', 'Anna', 'F', '1975-05-10', 'L736'), rapp_cellulare: '3337654321',
     rapp_nascita_gg: '10', rapp_nascita_mm: '05', rapp_nascita_aaaa: '1975', rapp_luogo_nascita: 'VENEZIA', rapp_prov_nascita: 'VE', rapp_num_doc: 'AA1234567', rapp_emesso_da: 'QUESTURA',
+    rapp_res_via: 'VIA DEI MILLE', rapp_res_civ: '12/B', rapp_res_cap: '30121', rapp_res_comune: 'VENEZIA', rapp_res_prov: 'VE',
     sede_legale_via: 'VIA MILANO', sede_legale_civ: '5', sede_legale_cap: '46100', sede_legale_comune: 'MANTOVA', sede_legale_prov: 'MN', iban_aziendale: 'IT60X0542811101000000123456',
     sede_forn_via: 'VIA PO', sede_forn_civ: '7', sede_forn_cap: '37100', sede_forn_comune: 'VERONA', sede_forn_prov: 'VR', catasto_fg: '1', catasto_part: '2', catasto_sub: '3',
     luce_pod: 'IT001E87654321', luce_fornitore_uscente: 'FORNITORE A', luce_pot_imp: '10', luce_pot_disp: '11', luce_consumo_annuo: '15000', luce_spesa_annua: '4200',
@@ -97,6 +98,13 @@ try {
     const blank = await A.call('GET', `/api/pdf-forms/templates/${mode}/blank`);
     check(blank.status === 200, `${mode}: modulo vuoto scaricabile`);
   }
+
+  // Un modulo stampato prima della riga di residenza del rappresentante non ha quei campi: la residenza in scheda resta
+  const company = dump.business.import.client;
+  const oldValues = Object.fromEntries(Object.entries(business.values).filter(([k]) => !k.startsWith('rapp_res_')));
+  const fromOld = (await A.call('POST', '/api/pdf-forms/import', { mode: 'business', values: oldValues, checkboxes: business.checkboxes, targetClientId: company.id })).body.client;
+  const home = (x) => [x.rappResVia, x.rappResCiv, x.rappResCap, x.rappResComune, x.rappResProv].join('|');
+  check(home(company) === 'VIA DEI MILLE|12/B|30121|VENEZIA|VE' && home(fromOld) === home(company), 'residenza del rappresentante: salvata, e tenuta con un modulo di prima', `${home(company)} → ${home(fromOld)}`);
 
   // Importare il file PDF stesso, senza valori: si leggono dal PDF
   const gen2 = await A.call('POST', '/api/pdf-forms/generate', { mode: 'privati', values: { cognome: 'VERDI', nome: 'CARLA' }, checkboxes: { sesso_f: true } });

@@ -198,7 +198,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - `npm run test:sicurezza`, `npm run test:import`, `npm run test:interfaccia` — le singole verifiche.
 - `npm run demo` — apre il gestionale con dati inventati su `http://localhost:3100`, in una cartella temporanea cancellata alla chiusura.
 - `npm run schermate` — rifà le schermate del README sugli stessi dati inventati.
-- `npm run build-pdf` — rigenera i modelli PDF della scheda raccolta dati.
+- `npm run build-pdf` — rigenera i modelli PDF della scheda raccolta dati (serve una volta sulle installazioni esistenti per avere i campi aggiunti dopo, come la residenza del legale rappresentante di un'azienda; salvare l'intestazione della scheda nel gestionale fa lo stesso).
 
 ### Per chi modifica il codice
 

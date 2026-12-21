@@ -225,7 +225,7 @@ function _syncBirthFromCF(res, prefix) {
 function _onAutoFill(sourceName, newVal) {
   if (_autoSyncing) return; _autoSyncing = true;
   try {
-    var comProvMap = { 'luogo_nascita':'prov_nascita','residenza_comune':'residenza_prov','fornitura_comune':'fornitura_prov','rapp_luogo_nascita':'rapp_prov_nascita','sede_legale_comune':'sede_legale_prov','sede_forn_comune':'sede_forn_prov','fatt_comune':'fatt_prov' };
+    var comProvMap = { 'luogo_nascita':'prov_nascita','residenza_comune':'residenza_prov','fornitura_comune':'fornitura_prov','rapp_luogo_nascita':'rapp_prov_nascita','rapp_res_comune':'rapp_res_prov','sede_legale_comune':'sede_legale_prov','sede_forn_comune':'sede_forn_prov','fatt_comune':'fatt_prov' };
     if (comProvMap[sourceName] && newVal) { var cm = _findComune(newVal); if (cm && cm.p) _setIfEmpty.call(this, comProvMap[sourceName], cm.p); }
     if (['cognome','nome','luogo_nascita','nascita_gg','nascita_mm','nascita_aaaa'].indexOf(sourceName) !== -1) _tryAutoCFPriv.call(this, sourceName, newVal);
     if (['rapp_cognome','rapp_nome','rapp_luogo_nascita','rapp_nascita_gg','rapp_nascita_mm','rapp_nascita_aaaa'].indexOf(sourceName) !== -1) _tryAutoCFBus.call(this, sourceName, newVal);
@@ -838,7 +838,14 @@ function buildBusinessHtml(cfg) {
       <div class="row" style="grid-template-columns: 1fr 47mm 47mm;">
         <div class="f"><div class="f-head"><span class="lbl">EMESSO DA</span></div>${textHtml('rapp_emesso_da', 'Emesso da', '', '')}</div>
         <div class="f"><div class="f-head"><span class="lbl">DATA RILASCIO</span>${hintHtml('rapp_rilascio_aaaa', true)}</div>${dateCombHtml('rapp_rilascio', 'Data rilascio', 'rapp_scadenza_gg')}</div>
-        <div class="f"><div class="f-head"><span class="lbl">DATA SCADENZA</span>${hintHtml('rapp_scadenza_aaaa', true)}</div>${dateCombHtml('rapp_scadenza', 'Data scadenza', 'sede_legale_via')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">DATA SCADENZA</span>${hintHtml('rapp_scadenza_aaaa', true)}</div>${dateCombHtml('rapp_scadenza', 'Data scadenza', 'rapp_res_via')}</div>
+      </div>
+      <div class="row" style="grid-template-columns: 1fr 16mm 25mm 46mm 13mm;">
+        <div class="f"><div class="f-head"><span class="lbl">RESIDENZA DEL RAPPRESENTANTE (VIA / PIAZZA)</span></div>${textHtml('rapp_res_via', 'Residenza rappresentante via', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">N° CIV.</span></div>${textHtml('rapp_res_civ', 'Civico residenza rappresentante', '', '')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">CAP</span>${hintHtml('rapp_res_cap', true)}</div>${combHtml('rapp_res_cap', 5, 'CAP residenza rappresentante', 'digits', 'rapp_res_comune', 'cap')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">COMUNE</span></div>${textHtml('rapp_res_comune', 'Comune residenza rappresentante', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">PROV.</span>${hintHtml('rapp_res_prov', true)}</div>${combHtml('rapp_res_prov', 2, 'Provincia residenza rappresentante', 'alpha_upper', 'sede_legale_via', 'prov')}</div>
       </div>
     </div>
   </div>
