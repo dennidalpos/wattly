@@ -64,6 +64,20 @@ try {
   r = await ag1.call('PUT', `/api/clients/${c2}`, { notes: 'nota' });
   chk.check(r.status === 200, 'salvataggio senza cambiare CF consentito', r.status);
 
+  // 6b. Stessa persona: al massimo una scheda privata e una aziendale, dello stesso agente
+  const azienda = { clientType: 'BUSINESS', ragioneSociale: 'Ditta Rossi Mario', codiceFiscale: cf1 };
+  r = await ag2.call('POST', '/api/clients', azienda);
+  chk.check(r.status === 409 && r.body.code === 'CLIENTE_ALTRO_AGENTE', 'scheda aziendale di una persona di un altro agente: bloccata', JSON.stringify(r.body));
+  r = await ag1.call('POST', '/api/clients', azienda);
+  chk.check(r.status === 201, 'scheda aziendale con il CF della scheda privata: ammessa', JSON.stringify(r.body));
+  const c1b = r.body.client?.id;
+  r = await ag1.call('POST', '/api/clients', { ...azienda, ragioneSociale: 'Ditta Rossi bis' });
+  chk.check(r.status === 409 && r.body.duplicateClientId === c1b, 'seconda scheda aziendale: bloccata, proposta quella aziendale', JSON.stringify(r.body));
+  r = await ag1.call('PUT', `/api/clients/${c1b}`, { clientType: 'PRIVATE' });
+  chk.check(r.status === 409 && r.body.duplicateClientId === c1, 'cambio di tipo che crea un doppione: bloccato', r.status);
+  r = await ag1.call('PUT', `/api/clients/${c1b}`, { codiceFiscale: cf1, notes: 'nota' });
+  chk.check(r.status === 200, 'scheda aziendale modificabile', r.status);
+
   // 7. Schede storiche (doppioni e formati errati già nel DB): restano modificabili
   const { DatabaseSync } = await import('node:sqlite');
   const raw = new DatabaseSync(`${DATA}/wattly.db`);

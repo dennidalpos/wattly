@@ -102,7 +102,7 @@ the other PCs ("Trusted Root Certification Authorities") to remove the warning. 
 | **Settings** | Personal password, personal preferences, about and credits and, depending on the role, organization and logo, users, roles, transfers, backups and activity log. |
 
 - **Checks on entry**: tax code, VAT number, IBAN, email, POD/PDR and duplicates (also between agents) are checked on save,
-  and the error appears under the field. A POD/PDR already in another record can be added only by confirming a change of holder.
+  and the error appears under the field. The same person can have one private and one business record with the same tax code, no more. A POD/PDR already in another record can be added only by confirming a change of holder.
 - **Users, roles and permissions**: each user has a role; each role has its own permissions. A role without permissions sees only
   its own clients. Agent codes belong to mandates, not to users.
 - **Attachments next to the data**: the identity document sits next to its fields, bills next to each supply, the signed

@@ -93,7 +93,8 @@ un certificato proprio con le variabili `HTTPS_PFX` e `HTTPS_PASSPHRASE`.
 | **Impostazioni** | Password personale, preferenze personali, informazioni e crediti; secondo i permessi del ruolo: organizzazione e logo, utenti, ruoli e permessi, trasferimenti, copie di sicurezza e registro attività. |
 
 I dati inseriti a mano sono controllati al salvataggio (codice fiscale, P.IVA, IBAN, email, POD/PDR, doppioni anche tra
-agenti): l'errore compare sotto il campo. Un POD/PDR già in un'altra scheda si aggiunge solo confermando voltura o
+agenti): l'errore compare sotto il campo. La stessa persona può avere
+una scheda privata e una aziendale con lo stesso codice fiscale, non di più. Un POD/PDR già in un'altra scheda si aggiunge solo confermando voltura o
 subentro, e resta annotato in cronologia. Chi lascia una pagina con modifiche non salvate (menu, link o tasto
 Indietro del browser) riceve una domanda di conferma: vale per tutti i moduli (schede, nuovi clienti, Scheda
 raccolta dati, impostazioni, mandati).

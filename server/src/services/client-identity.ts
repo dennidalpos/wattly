@@ -6,6 +6,7 @@
  *
  * Regole:
  * - un codice fiscale o una P.IVA identifica un solo cliente: se esiste già si blocca e si propone la scheda esistente;
+ *   il codice fiscale di una persona può stare al massimo su due schede dello stesso agente, una privata e una aziendale;
  *   se la scheda è di un altro agente, l'agente non ne vede il nome e deve chiederla all'amministrazione;
  * - lo stesso POD/PDR su un'altra scheda è normale per volture e subentri: si chiede conferma, non si blocca;
  * - i formati si controllano solo sui valori nuovi o cambiati, così le schede storiche restano modificabili.
@@ -80,11 +81,15 @@ export function checkClientIdentity(f: Fields, opts: { user: AuthUser; clientId?
   const find = (sql: string, ...p: Array<string | number>) =>
     sqlite.prepare(`SELECT id, display_name as displayName, assigned_agent_id as agentId FROM clients WHERE id <> ? AND (${sql}) ORDER BY id LIMIT 1`).get(selfId, ...p) as Owner | undefined;
 
-  if (changed('codiceFiscale')) {
-    const cf = String(f.codiceFiscale);
+  // Anche il cambio di tipo (privato/azienda) può creare un doppione
+  if (changed('codiceFiscale') || (changed('clientType') && (f.codiceFiscale ?? prev?.codiceFiscale) && f.codiceFiscale !== null)) {
+    const cf = String(f.codiceFiscale ?? prev?.codiceFiscale);
+    const isPrivate = (f.clientType ?? prev?.clientType ?? 'PRIVATE') === 'PRIVATE';
+    // Scheda dell'altro tipo ammessa, ma non se è di un altro agente (la vede e la assegna l'amministrazione)
+    const blocks = "(client_type = 'PRIVATE') = ?" + (canAccessAll(opts.user) ? '' : ' OR assigned_agent_id IS NOT ?');
     const other = /^\d{11}$/.test(cf)
       ? find("UPPER(REPLACE(TRIM(codice_fiscale), ' ', '')) = ? OR REPLACE(REPLACE(UPPER(TRIM(partita_iva)), ' ', ''), 'IT', '') = ?", cf, cf)
-      : find("UPPER(REPLACE(TRIM(codice_fiscale), ' ', '')) = ?", cf);
+      : find(`UPPER(REPLACE(TRIM(codice_fiscale), ' ', '')) = ? AND (${blocks})`, cf, isPrivate ? 1 : 0, ...(canAccessAll(opts.user) ? [] : [opts.user.id]));
     if (other) throw duplicateError(opts.user, 'Questo codice fiscale', other, 'codiceFiscale');
   }
   if (changed('partitaIva')) {
