@@ -3,7 +3,7 @@ import type { PdaTemplate } from './pda-types.js';
 /*
  * Chiavi disponibili in PdaData (costruite dal server a partire da cliente, utenze, contratto e agente):
  *
- *  Generali   : oggi, oggiOra, agenteNome, agenteCodice, agenzia, isBusiness
+ *  Generali   : oggi, oggiOra, agenteNome, agenteCodice, agenzia, isBusiness, isCondominio, vulnerabile
  *  Persona    : nome, cognome, nomeCognome, cognomeNome, cf, sesso, nascitaData, nascitaComune, nascitaProv,
  *               docTipo, docNumero, docEmessoDa, docRilascio, docScadenza
  *  Contatti   : email, cellulare, telefono, pec
@@ -15,9 +15,9 @@ import type { PdaTemplate } from './pda-types.js';
  *               sepaNome, sepaCf, sepaCointNome, sepaCointCf, bollettaWeb
  *  Luce       : haLuce, pod, luceVia, luceCivico, luceIndirizzo, luceCap, luceComune, luceProv, luceIndirizzoCompleto,
  *               luceConsumo, lucePotenza, lucePotDisp, luceTensioneV, luceFornitore, luceDistributore,
- *               luceMercatoLibero, luceMercatoTutela, luceResidente, luceSpesa, luceTitolo, offertaLuce, cteLuce
+ *               luceMercatoLibero, luceMercatoTutela, luceResidente, luceUso (RESIDENTE, NON_RESIDENTE, ALTRI, CONDOMINIO), luceSpesa, luceTitolo, offertaLuce, cteLuce
  *  Gas        : haGas, pdr, gasVia, gasCivico, gasIndirizzo, gasCap, gasComune, gasProv, gasIndirizzoCompleto,
- *               gasConsumo, gasFornitore, gasRemi, gasMatricola, gasResidente, gasSpesa, gasTitolo,
+ *               gasConsumo, gasFornitore, gasRemi, gasMatricola, gasResidente, gasUso (come luceUso), gasMercatoLibero, gasMercatoTutela, gasSpesa, gasTitolo,
  *               gasUsoRisc, gasUsoCottura, gasUsoAcqua, gasUsoTec, offertaGas, cteGas
  *  Fornitura  : fornVia, fornCivico, fornCap, fornComune, fornProv, fornIndirizzoCompleto (moduli con un solo indirizzo, da segnare
  *               con singleSupplyAddress: luce o, se manca, gas; fornDa = 'gas' se in revisione si sceglie il gas)

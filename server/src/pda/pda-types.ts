@@ -24,6 +24,8 @@ export interface AcroTextSpec {
   combCells?: number;
   /** Dimensione font fissa (0 = automatica). */
   fontSize?: number;
+  /** Riduce il font finché il testo sta nella larghezza del campo (min 5 pt). */
+  fit?: boolean;
 }
 
 export interface AcroCheckSpec {
@@ -46,6 +48,8 @@ export interface OverlayTextSpec {
   maxWidth?: number;
   /** Passo fisso tra i caratteri (caselle a pettine stampate). */
   cellPitch?: number;
+  /** Testo in verticale, dal basso verso l'alto (righe stampate sul margine). */
+  vertical?: boolean;
 }
 
 export interface OverlayMarkSpec {
@@ -79,6 +83,8 @@ export interface PdaTemplate {
   /** Note operative mostrate all'agente. */
   notes?: string[];
   fields: PdaFieldSpec[];
+  /** Campi già valorizzati nel PDF vuoto: si azzerano prima di compilare, così non resta una scelta che nessuno ha fatto. */
+  clearFields?: string[];
   /** Pagine "copia" (es. Copia Fornitore / Copia Cliente): i campi overlay della pagina chiave vengono ripetuti sulle pagine indicate. */
   pageCopies?: Record<number, number[]>;
   /** Pagine A3 con due copie affiancate: per pagina, offset x aggiuntivi a cui ripetere i campi. */

@@ -172,6 +172,60 @@ describe('Scheda raccolta dati', async () => {
   });
 });
 
+describe('PDA: compilazione del PDF', async () => {
+  const { PDFDocument } = await import('pdf-lib');
+  const { fillPdaTemplate } = await import('../src/pda/pda-engine.js');
+  const { natoInItalia, titoloUnico } = await import('../src/pda/templates/common.js');
+  type Template = Parameters<typeof fillPdaTemplate>[0];
+
+  test('scelte già segnate nel PDF vuoto, menu e testo che si riduce', async () => {
+    const pdf = await PDFDocument.create();
+    const page = pdf.addPage([400, 400]);
+    const form = pdf.getForm();
+    const radio = form.createRadioGroup('titolo');
+    radio.addOptionToPage('Proprietario', page, { x: 10, y: 10, width: 10, height: 10 });
+    radio.addOptionToPage('Inquilino', page, { x: 30, y: 10, width: 10, height: 10 });
+    radio.select('Inquilino');
+    const sesso = form.createDropdown('sesso');
+    sesso.setOptions(['M', 'F']);
+    sesso.select('F');
+    sesso.addToPage(page, { x: 10, y: 40, width: 40, height: 14 });
+    form.createTextField('stretto').addToPage(page, { x: 10, y: 80, width: 100, height: 14 });
+    const template = {
+      id: 'prova', mode: 'acroform', clearFields: ['titolo', 'sesso'],
+      fields: [
+        { kind: 'acroCheck', name: 'titolo', option: '0', when: 'proprietario' }, // pdf-lib numera le opzioni che crea
+        { kind: 'acroText', name: 'sesso', value: 'sesso' },
+        { kind: 'acroText', name: 'stretto', value: 'testo', fit: true }
+      ]
+    } as unknown as Template;
+    const bytes = await pdf.save();
+    const fill = async (data: Record<string, unknown>) => {
+      const r = await fillPdaTemplate(template, bytes, data as never);
+      return { r, form: (await PDFDocument.load(r.bytes)).getForm() };
+    };
+    const vuoto = await fill({});
+    assert.equal(vuoto.form.getRadioGroup('titolo').getSelected(), undefined);
+    assert.deepEqual(vuoto.form.getDropdown('sesso').getSelected(), []);
+    const pieno = await fill({ proprietario: true, sesso: 'M', testo: 'CARTA DI IDENTITA CA12345XY MANTOVA' });
+    assert.equal(pieno.form.getRadioGroup('titolo').getSelected(), 'Proprietario');
+    assert.deepEqual(pieno.form.getDropdown('sesso').getSelected(), ['M']);
+    const size = Number(/([\d.]+) Tf/.exec(pieno.form.getTextField('stretto').acroField.getDefaultAppearance() || '')?.[1]);
+    assert.ok(size >= 5 && size < 9, `font ridotto (${size})`);
+    assert.equal((await fill({ sesso: 'X' })).r.warnings.length, 1, 'opzione che non esiste: avviso');
+  });
+
+  test('titolo unico e nascita in Italia', () => {
+    const titolo = (d: Record<string, unknown>) => titoloUnico(d as never);
+    assert.equal(titolo({}), '');
+    assert.equal(titolo({ haLuce: true, haGas: true, luceTitolo: 'AFFITTO', gasTitolo: 'AFFITTO' }), 'AFFITTO');
+    assert.equal(titolo({ haLuce: true, haGas: true, luceTitolo: 'AFFITTO', gasTitolo: '' }), '');
+    assert.equal(natoInItalia('RSSMRA80A01F205X'), true);
+    assert.equal(natoInItalia('RSSMRA80A01Z404X'), false);
+    assert.equal(natoInItalia(''), false);
+  });
+});
+
 describe('PDA: dati e correzioni in revisione', async () => {
   const { applyOverrides, buildPdaData, legalForm } = await import('../src/pda/pda-data.js');
   const user = { id: 1, fullName: 'Agente Prova', role: 'agent' } as unknown as Parameters<typeof buildPdaData>[2];

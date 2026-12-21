@@ -200,6 +200,16 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
   const residente = (sp: Row | undefined): boolean | undefined =>
     !sp || !sp.tipologia_cliente ? undefined : sp.tipologia_cliente === 'dom_res';
 
+  // Uso della fornitura: per un cliente privato vale solo la tipologia scritta nell'utenza
+  const isCondominio = c.client_type === 'CONDOMINIUM';
+  const uso = (sp: Row | undefined): string => {
+    if (!sp) return '';
+    if (isCondominio) return 'CONDOMINIO';
+    if (isBusiness) return 'ALTRI';
+    const t = String(sp.tipologia_cliente || '');
+    return t === 'dom_res' ? 'RESIDENTE' : t === 'non_res' ? 'NON_RESIDENTE' : t === 'condominio' ? 'CONDOMINIO' : t ? 'ALTRI' : '';
+  };
+
   const fascia = fasciaKey(c.fascia_oraria_qc);
   return withSupplyAddress({
     // Generali
@@ -210,6 +220,8 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
     agenteCodice: up(agentCodeFor(agentOf(c, user).id, opts.template?.supplierSlug)),
     agenzia: pdaAgencyName(),
     isBusiness,
+    isCondominio,
+    vulnerabile: !isBusiness && Boolean(c.vulnerabile_flag),
     // Persona
     nome,
     cognome,
@@ -311,6 +323,7 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
     luceMercatoLibero: Boolean(luce) && mercato(luce) === 'LIBERO',
     luceMercatoTutela: Boolean(luce) && ['TUTELA', 'STG', 'VULNERABILE'].includes(mercato(luce)),
     luceResidente: residente(luce),
+    luceUso: uso(luce),
     luceSpesa: fmtNum(luce?.spesa_annua),
     luceTitolo: up(luce?.titolo_immobile),
     offertaLuce: luce ? luceOffer.offer : '',
@@ -332,6 +345,9 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
     gasClasseContatore: up(gas?.gas_classe_calibro),
     gasCodiceUso: up(gas?.codice_uso),
     gasResidente: residente(gas),
+    gasUso: uso(gas),
+    gasMercatoLibero: Boolean(gas) && mercato(gas) === 'LIBERO',
+    gasMercatoTutela: Boolean(gas) && ['TUTELA', 'STG', 'VULNERABILE'].includes(mercato(gas)),
     gasSpesa: fmtNum(gas?.spesa_annua),
     gasTitolo: up(gas?.titolo_immobile),
     gasUsoRisc: usi.risc,

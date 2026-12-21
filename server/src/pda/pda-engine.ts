@@ -2,6 +2,7 @@ import {
   PDFCheckBox,
   PDFDict,
   PDFDocument,
+  PDFDropdown,
   PDFFont,
   PDFName,
   PDFRadioGroup,
@@ -87,9 +88,9 @@ function visualToUser(page: PDFPage, vx: number, vy: number): { x: number; y: nu
   return { x: box.x + vx, y: box.y + vy, rotate: 0 };
 }
 
-function drawVisualText(page: PDFPage, text: string, vx: number, vy: number, size: number, font: PDFFont): void {
+function drawVisualText(page: PDFPage, text: string, vx: number, vy: number, size: number, font: PDFFont, vertical = false): void {
   const p = visualToUser(page, vx, vy);
-  page.drawText(text, { x: p.x, y: p.y, size, font, color: rgb(0.05, 0.1, 0.45), rotate: degrees(p.rotate) });
+  page.drawText(text, { x: p.x, y: p.y, size, font, color: rgb(0.05, 0.1, 0.45), rotate: degrees(p.rotate + (vertical ? 90 : 0)) });
 }
 
 function fitSize(font: PDFFont, text: string, size: number, maxWidth?: number): number {
@@ -116,6 +117,14 @@ export async function fillPdaTemplate(
     return [page, ...(template.pageCopies?.[page] || [])];
   };
 
+  for (const name of template.clearFields || []) {
+    const field = form?.getFieldMaybe(name);
+    if (field instanceof PDFCheckBox || field instanceof PDFRadioGroup) setButtonState(field, undefined, false);
+    else if (field instanceof PDFDropdown) field.clear();
+    else if (field instanceof PDFTextField) field.setText('');
+    else result.missingFields.push(name);
+  }
+
   for (const spec of template.fields as PdaFieldSpec[]) {
     if (spec.kind === 'acroText' || spec.kind === 'acroCheck') {
       if (!form) continue;
@@ -127,6 +136,11 @@ export async function fillPdaTemplate(
       if (spec.kind === 'acroText') {
         const text = sanitizeForFont(asText(resolvePdaSource(spec.value, data)), font);
         if (!text) { result.skippedEmpty++; continue; }
+        if (field instanceof PDFDropdown) {
+          if (field.getOptions().includes(text)) { field.select(text); result.filled++; }
+          else result.warnings.push(`"${spec.name}": opzione "${text}" non trovata`);
+          continue;
+        }
         if (!(field instanceof PDFTextField)) {
           result.warnings.push(`Il campo "${spec.name}" non è un campo di testo`);
           continue;
@@ -148,7 +162,10 @@ export async function fillPdaTemplate(
           value = value.slice(0, max);
         }
         field.setText(value);
-        if (spec.fontSize) field.setFontSize(spec.fontSize);
+        if (spec.fit) {
+          const width = field.acroField.getWidgets()[0]?.getRectangle().width;
+          field.setFontSize(fitSize(font, value, spec.fontSize ?? 9, width && width - 6));
+        } else if (spec.fontSize) field.setFontSize(spec.fontSize);
         result.filled++;
       } else {
         const on = asBool(resolvePdaSource(spec.when, data));
@@ -188,7 +205,7 @@ export async function fillPdaTemplate(
           });
         } else {
           const s = fitSize(font, raw, size, spec.maxWidth);
-          drawVisualText(page, raw, spec.x + dx, spec.y, s, font);
+          drawVisualText(page, raw, spec.x + dx, spec.y, s, font, spec.vertical);
         }
         result.filled++;
       }
