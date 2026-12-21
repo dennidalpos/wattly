@@ -66,7 +66,9 @@ versions and licenses.
    The first time, Windows asks whether to allow Node.js on the private network: confirm.
 4. Optional: `scripts/windows/avvio_automatico.ps1` starts Wattly when the PC turns on (Windows scheduled task).
 
-First sign-in on a new installation: user `admin`, password `admin`. You must change the password right away.
+First sign-in on a new installation: user `admin`, password `admin`. Until you change it you can only
+choose a new password or sign out, from any PC; the server refuses everything else. This also applies to existing installations
+that still use the initial password, from the next start.
 
 ### Encrypted connection (HTTPS) on the local network
 

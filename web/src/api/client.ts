@@ -39,6 +39,21 @@ export class ApiError extends Error {
 export const DATA_CHANGED_EVENT = 'wattly:data-changed';
 const CHANGES_DATA = /^\/api\/(clients|contracts|supply-points|io|settings)\b/;
 
+/** Evento della finestra quando il server chiede prima il cambio password (es. pagina già aperta durante l'aggiornamento). */
+export const PASSWORD_CHANGE_EVENT = 'wattly:password-change';
+
+/** Errore della risposta con il messaggio del server, se c'è. */
+async function errorOf(res: Response, fallback: string): Promise<ApiError> {
+  let msg = fallback;
+  let data: Record<string, unknown> = {};
+  try {
+    data = (await res.json()) || {};
+    if (data?.error) msg = String(data.error);
+  } catch { /* ignore */ }
+  if (data.code === 'PASSWORD_CHANGE_REQUIRED') window.dispatchEvent(new Event(PASSWORD_CHANGE_EVENT));
+  return new ApiError(res.status, msg, data);
+}
+
 export async function api<T = unknown>(url: string, options: RequestInit = {}): Promise<T> {
   const isFormData = options.body instanceof FormData;
   const headers: Record<string, string> = { 'X-Wattly-Lang': lang, ...(isFormData ? {} : { 'Content-Type': 'application/json' }) };
@@ -50,15 +65,7 @@ export async function api<T = unknown>(url: string, options: RequestInit = {}): 
       ...(options.headers as Record<string, string> | undefined)
     }
   });
-  if (!res.ok) {
-    let msg = tr('Errore {{status}}', { status: res.status });
-    let data: Record<string, unknown> = {};
-    try {
-      data = (await res.json()) || {};
-      if (data?.error) msg = String(data.error);
-    } catch { /* ignore */ }
-    throw new ApiError(res.status, msg, data);
-  }
+  if (!res.ok) throw await errorOf(res, tr('Errore {{status}}', { status: res.status }));
   if ((options.method || 'GET') !== 'GET' && CHANGES_DATA.test(url)) window.dispatchEvent(new Event(DATA_CHANGED_EVENT));
   const ct = res.headers.get('content-type') || '';
   if (ct.includes('application/json')) return res.json() as Promise<T>;
@@ -73,12 +80,7 @@ export async function apiDownloadBlob(url: string, options: RequestInit = {}, de
     ...options,
     headers: { ...headers, ...(options.headers as Record<string, string> | undefined) }
   });
-  if (!res.ok) {
-    let msg = tr('Errore download ({{status}})', { status: res.status });
-    let data: Record<string, unknown> = {};
-    try { data = (await res.json()) || {}; if (data?.error) msg = String(data.error); } catch { /* ignore */ }
-    throw new ApiError(res.status, msg, data);
-  }
+  if (!res.ok) throw await errorOf(res, tr('Errore download ({{status}})', { status: res.status }));
   const blob = await res.blob();
   const disp = res.headers.get('content-disposition') || '';
   // `filename*` porta il nome completo di accenti; `filename` può avere "?" al loro posto

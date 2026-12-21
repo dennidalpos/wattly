@@ -1164,7 +1164,7 @@
   "Ragione sociale mandataria": "Agency company name",
   "Residenza presa dal recapito della bolletta: verificala con il cliente.": "Home address taken from the bill's delivery address: check it with the client.",
   "Salvataggi, eliminazioni, accessi e importazioni degli ultimi due anni. Le password non vengono mai registrate.": "Saves, deletions, sign-ins and imports of the last two years. Passwords are never recorded.",
-  "Scegli una password personale.": "Choose a personal password.",
+  "Scegli una password personale per continuare: quella iniziale o provvisoria serve solo per il primo accesso.": "Choose a personal password to continue: the initial or temporary one is only for the first sign-in.",
   "Se più importi vanno bene, vale il più preciso.": "If several amounts match, the most specific one applies.",
   "Senza permessi un ruolo vede e gestisce solo i propri clienti, mandati e collegamenti al portale. L'Amministratore li ha sempre tutti.": "Without permissions, a role sees and manages only its own clients, mandates and portal connections. The Administrator always has them all.",
   "Su {{total}} CTE con data di scadenza": "Out of {{total}} CTEs with an expiry date",

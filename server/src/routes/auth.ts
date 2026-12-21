@@ -3,7 +3,7 @@ import { and, eq, lte, ne, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, sqlite } from '../db/connection.js';
 import { sessions, users } from '../db/schema.js';
-import { hashPassword, verifyPassword } from '../db/init.js';
+import { hashPassword, INITIAL_PASSWORD, verifyPassword } from '../db/init.js';
 import { createSession, deleteSession, requireAuth, SESSION_COOKIE_NAME } from '../middleware/auth.js';
 import { getOrgLogo, getSettings } from '../services/settings.js';
 import { permissionsOfRole } from '../services/permissions.js';
@@ -149,6 +149,10 @@ authRouter.post('/change-password', requireAuth, async (req, res, next) => {
       currentPassword: z.string().min(1),
       newPassword: z.string().min(8)
     });
+    if (req.body?.newPassword === INITIAL_PASSWORD) {
+      res.status(400).json({ error: 'La nuova password non può essere quella iniziale', field: 'newPassword' });
+      return;
+    }
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'La nuova password deve avere almeno 8 caratteri', field: 'newPassword' });

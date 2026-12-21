@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { api, type UserInfo } from '../api/client';
+import { api, PASSWORD_CHANGE_EVENT, type UserInfo } from '../api/client';
 import { tr } from '../i18n';
 
 
@@ -65,6 +65,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     loadOrg();
     refresh();
+    window.addEventListener(PASSWORD_CHANGE_EVENT, refresh);
+    return () => window.removeEventListener(PASSWORD_CHANGE_EVENT, refresh);
   }, []);
 
   const login = async (loginName: string, password: string) => {

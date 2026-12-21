@@ -107,6 +107,7 @@ const MESSAGES: Record<string, string> = {
   'Utente disabilitato: contatta l\'amministratore': 'User disabled: contact the administrator',
   'La nuova password deve avere almeno 8 caratteri': 'The new password must have at least 8 characters',
   'La nuova password deve essere diversa da quella attuale': 'The new password must be different from the current one',
+  'La nuova password non può essere quella iniziale': 'The new password cannot be the initial one',
   'Password attuale errata': 'Wrong current password',
   'ID non valido': 'ID not valid',
   'Cliente non trovato o accesso negato': 'Client not found or access denied',

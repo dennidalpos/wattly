@@ -145,6 +145,18 @@ try {
       await p.until("!!document.querySelector('.app-sidebar nav')", 'accesso dopo il cambio password');
       check(true, 'primo accesso: cambio password obbligatorio');
       await p.settled();
+      // Password tornata provvisoria a pagina aperta: alla prima richiesta rifiutata compare il cambio password
+      const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
+      db.exec('PRAGMA busy_timeout = 5000;');
+      const must = db.prepare("UPDATE users SET must_change_password = ? WHERE username = 'agente'");
+      must.run(1);
+      await p.click('link', 'Clienti');
+      await p.see('Scegli una password personale');
+      check(await p.eval("!document.querySelector('.app-sidebar') && document.body.innerText.includes('Esci')"), 'pagina già aperta: resta solo il cambio password o l\'uscita');
+      must.run(0);
+      db.close();
+      await p.goto(srv.base);
+      await p.settled();
       check(await p.eval("!__t.link('Utenti') && !__t.link('Copie di sicurezza') && !!__t.link('Preferenze')"), 'agente: niente voci di amministrazione');
       await p.goto(`${srv.base}/clienti`);
       await p.see('Ancora nessun cliente');

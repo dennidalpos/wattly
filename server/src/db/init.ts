@@ -7,6 +7,9 @@ import { applyVersionedMigrations, checkSchema, currentVersion } from './version
 import { plugin } from '../plugins/index.js';
 import { ensureRoles } from '../services/permissions.js';
 
+/** Password of the first administrator, published in the README: whoever still has it can only change it. */
+export const INITIAL_PASSWORD = 'admin';
+
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
   const hash = crypto.scryptSync(password, salt, 64).toString('hex');
@@ -20,6 +23,16 @@ export function verifyPassword(password: string, stored: string): boolean {
   const keyBuf = Buffer.from(key, 'hex');
   if (hashBuf.length !== keyBuf.length) return false;
   return crypto.timingSafeEqual(hashBuf, keyBuf);
+}
+
+/**
+ * Existing installations still on the published initial password: the change becomes mandatory, for open sessions too.
+ * Runs at every start, so a restored old backup is covered as well.
+ */
+function requireInitialPasswordChange(): void {
+  const rows = sqlite.prepare('SELECT id, password_hash FROM users WHERE must_change_password = 0').all() as Array<{ id: number; password_hash: string }>;
+  const flag = sqlite.prepare('UPDATE users SET must_change_password = 1 WHERE id = ?');
+  for (const u of rows) if (verifyPassword(INITIAL_PASSWORD, u.password_hash)) flag.run(u.id);
 }
 
 /** Creates the schema (idempotent), applies the numbered migrations and the first-start data. */
@@ -67,8 +80,9 @@ export async function initDatabase(): Promise<void> {
         `INSERT INTO users (email, username, password_hash, must_change_password, full_name, role, role_id, active, created_at)
          VALUES (NULL, 'admin', ?, 1, 'Amministratore', 'admin', (SELECT id FROM roles WHERE slug = 'admin'), 1, ?)`
       )
-      .run(hashPassword('admin'), now);
+      .run(hashPassword(INITIAL_PASSWORD), now);
   }
+  requireInitialPasswordChange();
 
   // Data collection sheet (PDF): default header
   if ((await db.select().from(pdfTemplateSettings).limit(1)).length === 0) {

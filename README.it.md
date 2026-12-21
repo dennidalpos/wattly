@@ -54,7 +54,9 @@ open source usate, con versione e licenza.
    Alla prima esecuzione Windows chiede di consentire Node.js sulla rete privata: confermare.
 4. Facoltativo: `scripts/windows/avvio_automatico.ps1` registra l'avvio del gestionale all'accensione del PC (operazione pianificata di Windows).
 
-Primo accesso su un'installazione nuova: utente `admin`, password `admin` (il cambio password è obbligatorio).
+Primo accesso su un'installazione nuova: utente `admin`, password `admin`. Finché non la si cambia si può solo
+scegliere la nuova password o uscire, da qualunque PC: il server rifiuta tutto il resto. Vale anche per un'installazione esistente
+che usa ancora la password iniziale, dal prossimo avvio.
 
 ### Connessione cifrata (HTTPS) in rete locale
 

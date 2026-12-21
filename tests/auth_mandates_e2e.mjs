@@ -1,11 +1,18 @@
 // Local login with mandatory password change, agents, direct mandates and agencies, manual contracts,
 // portfolio isolation between agents. Runs without private modules: the portal connector is absent.
 // Temporary data folder, made-up data. Usage: node tests/auth_mandates_e2e.mjs
-import { checker, removeData, session, startServer, tempDataDir } from './helpers.mjs';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { APP, checker, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
 const DATA = tempDataDir('wattly_auth_');
-const srv = startServer(DATA, 3420);
+let srv = startServer(DATA, 3420);
 const c = checker();
+
+/** Same format as the server (salt:scrypt). */
+const hashOf = (p) => { const salt = crypto.randomBytes(16).toString('hex'); return `${salt}:${crypto.scryptSync(p, salt, 64).toString('hex')}`; };
 const { check } = c;
 
 try {
@@ -16,9 +23,47 @@ try {
   check((await A.call('POST', '/api/auth/login', { login: 'admin', password: 'wrong' })).status === 401, 'wrong password rejected');
   const l = await A.call('POST', '/api/auth/login', { login: 'admin', password: 'admin' });
   check(l.status === 200 && l.body.user.mustChangePassword === true, 'first login: password change required');
-  check((await A.call('GET', '/api/dashboard/today')).status === 403, 'API blocked until the password is changed');
+
+  // Every API mounted by the server, called directly: only the account pages answer
+  const mounted = [...fs.readFileSync(path.join(APP, 'server', 'src', 'index.ts'), 'utf8').matchAll(/app\.use\('(\/api\/[\w-]+)', \w+Router\)/g)].map((m) => m[1]).filter((p) => p !== '/api/auth');
+  const blocked = async (who, label) => {
+    const open = [];
+    for (const p of [...mounted, '/api/dashboard/today', '/API/clients', '/api/clients/']) {
+      for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']) {
+        const r = await who.call(method, p, method === 'GET' ? undefined : {});
+        if (r.status !== 403 || r.body.code !== 'PASSWORD_CHANGE_REQUIRED') open.push(`${method} ${p} ${r.status}`);
+      }
+    }
+    check(mounted.length > 20 && open.length === 0, label, open.join(', '));
+  };
+  await blocked(A, `initial password: ${mounted.length} API groups refused`);
+  check((await A.call('GET', '/api/auth/me')).body.user?.mustChangePassword === true, 'initial password: own account readable');
+  const same = await A.call('POST', '/api/auth/change-password', { currentPassword: 'admin', newPassword: 'admin' });
+  check(same.status === 400 && same.body.field === 'newPassword' && /iniziale/.test(same.body.error), 'the initial password cannot be chosen again', JSON.stringify(same.body));
+  check((await A.call('POST', '/api/auth/logout')).status === 200 && (await A.call('GET', '/api/auth/me')).status === 401, 'initial password: sign-out allowed');
+  await A.login('admin', 'admin');
   check((await A.call('POST', '/api/auth/change-password', { currentPassword: 'admin', newPassword: 'NuovaPass2027' })).status === 200, 'password changed');
   check((await A.call('GET', '/api/dashboard/today')).status === 200, 'API available after the change');
+
+  // Existing installation still on the initial password, with a session already open: blocked from the next start.
+  // Whoever already changed the password notices nothing.
+  await A.call('POST', '/api/users', { username: 'cambiata', fullName: 'Password Cambiata', role: 'admin', password: 'Provvisoria1' });
+  const K = session(srv.base, 'AuthTest/1.0');
+  await K.login('cambiata', 'Provvisoria1', 'CambiataPass2027');
+  const stopped = new Promise((r) => srv.proc.once('exit', r));
+  srv.stop();
+  await stopped;
+  const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
+  db.prepare("UPDATE users SET password_hash = ?, must_change_password = 0 WHERE username = 'admin'").run(hashOf('admin'));
+  db.close();
+  srv = startServer(DATA, 3420);
+  await srv.ready();
+  await blocked(A, 'existing installation: open session refused');
+  const again = await session(srv.base, 'AltroPC/1.0').call('POST', '/api/auth/login', { login: 'admin', password: 'admin' });
+  check(again.status === 200 && again.body.user.mustChangePassword === true, 'existing installation: change required at sign-in');
+  check((await K.call('GET', '/api/auth/me')).body.user?.mustChangePassword === false && (await K.call('GET', '/api/dashboard/today')).status === 200, 'password already changed: session still open, nothing asked');
+  check((await A.call('POST', '/api/auth/change-password', { currentPassword: 'admin', newPassword: 'NuovaPass2027' })).status === 200
+    && (await A.call('GET', '/api/dashboard/today')).status === 200, 'existing installation: normal work after the change');
 
   // Agent with a temporary password
   const u = await A.call('POST', '/api/users', { username: 'mario', fullName: 'Mario Agente', role: 'agent', password: 'Provvisoria1' });
