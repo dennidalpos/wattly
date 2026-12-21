@@ -172,6 +172,26 @@ try {
   const supSum = dash.bySupplier.reduce((n, s) => n + s.provvigioni, 0);
   check(supSum === 144 && dash.bySupplier.find((s) => s.supplier_name === linkedName)?.provvigioni >= 106, 'Riepilogo: importi per fornitore con il nome del catalogo', JSON.stringify(dash.bySupplier.map((s) => [s.supplier_name, s.provvigioni])));
 
+  // Pratiche senza mandato: contano solo con un importo scritto a mano, e non se sono già una riga del portale
+  await contract({ mandateId: null });
+  let same = await com(G1);
+  check(JSON.stringify([same.totals, same.bySupplier, same.byMonth]) === JSON.stringify([t.totals, t.bySupplier, t.byMonth]), 'senza mandato e senza importo: niente da contare');
+  const loose = (await contract({ mandateId: null, commissionExpected: 25 })).body.contract;
+  same = await com(G1);
+  check(same.totals.inLavorazione === t.totals.inLavorazione + 25, 'senza mandato con importo: attesa contata', same.totals.inLavorazione);
+  await G1.call('PUT', `/api/contracts/${loose.id}`, { status: 'PAGATO', commissionPaid: 20, paymentDate: '2026-05-10' });
+  same = await com(G1);
+  let sum = (await G1.call('GET', '/api/dashboard')).body.kpis;
+  check(same.totals.pagate === 164 && same.totals.inLavorazione === t.totals.inLavorazione, 'senza mandato: pagata con il suo importo', JSON.stringify(same.totals));
+  check(sum.commissionPaid === 164 && sum.commissionExpected === same.totals.daFatturare + same.totals.inLavorazione, 'senza mandato: Riepilogo uguale a Importi', `${sum.commissionPaid} ${sum.commissionExpected}`);
+  const db2 = new DatabaseSync(path.join(DATA, 'wattly.db'));
+  db2.exec('PRAGMA busy_timeout = 5000');
+  db2.prepare("UPDATE portal_contracts SET contract_id = ? WHERE line_key = 'riga-5'").run(loose.id);
+  db2.close();
+  same = await com(G1);
+  sum = (await G1.call('GET', '/api/dashboard')).body.kpis;
+  check(same.totals.pagate === 144 && sum.commissionPaid === 144, 'senza mandato ma collegata al portale: non si conta due volte', same.totals.pagate);
+
   // Unione di due fornitori: il piano segue il fornitore che resta
   await G1.call('POST', '/api/commission-plans', { mandateId: viaAgency.id, supplierId: alfaBis.id, amount: 33 });
   r = await A.call('POST', `/api/suppliers/${alfaBis.id}/merge-into/${alfa.id}`);
