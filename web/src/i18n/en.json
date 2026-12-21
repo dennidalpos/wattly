@@ -1304,6 +1304,8 @@
   "Salvaguardia / ultima istanza": "Safeguard / last resort supply",
   "P.IVA con uso domestico residente": "VAT no. with resident domestic use",
   "Non gestibile": "Cannot be handled",
+  "Non gestibile per il gas": "Cannot be handled for gas",
+  "Non gestibile per la luce": "Cannot be handled for electricity",
   "consumi oltre {{v}}": "consumption over {{v}}",
   "media tensione": "medium voltage",
   "RID obbligatorio per": "Direct debit required for",

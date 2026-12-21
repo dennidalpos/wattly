@@ -45,7 +45,7 @@ export function describeRules(r: Partial<SupplierRulesConfig>): RuleSection[] {
   add(stop, tr('Consumi aziende'), (r.maxBusinessKwh || r.maxBusinessSmc) && tr('oltre {{v}} all\'anno', { v: limits(r.maxBusinessKwh, r.maxBusinessSmc) }), 'stop');
   add(stop, tr('Media tensione'), r.allowMediumVoltage === false && tr('Non ammessa'), 'stop');
   add(stop, tr('Fornitore attuale'), [...(r.excludedOutgoingSuppliers || []), ...(r.excludeSalvaguardia ? [tr('Salvaguardia / ultima istanza')] : [])].join(', '), 'stop');
-  add(stop, tr('P.IVA con uso domestico residente'), r.blockVatNumberDomesticUse && tr('Non gestibile'), 'stop');
+  add(stop, tr('P.IVA con uso domestico residente'), r.blockVatNumberDomesticUse && (r.blockVatNumberDomesticUse === true ? tr('Non gestibile') : r.blockVatNumberDomesticUse === 'LUCE' ? tr('Non gestibile per la luce') : tr('Non gestibile per il gas')), 'stop');
 
   const pay: RuleLine[] = [];
   const rid = [

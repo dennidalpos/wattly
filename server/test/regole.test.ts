@@ -155,3 +155,37 @@ describe('fonti delle regole dei fornitori', () => {
     assert.equal(on('CESSATO', null, null), 'CESSATO');
   });
 });
+
+describe('regole dei fornitori: casi particolari luce e gas', async () => {
+  const { evaluateSupplierRules } = await import('../../shared/src/supplier-rules-engine.js');
+  type Input = Parameters<typeof evaluateSupplierRules>[0];
+  const check = (rules: Partial<Input['supplierRules']>, business: boolean, commodity: 'LUCE' | 'GAS' | 'DUAL') => evaluateSupplierRules({
+    supplierSlug: 'alfa',
+    supplierRules: { slug: 'alfa', name: 'Alfa', priorityRank: 1, isActiveMandate: true, allowedProfiles: ['PRIVATE', 'BUSINESS'], allowedOperations: ['SWITCH'], ...rules },
+    client: { clientType: business ? 'BUSINESS' : 'PRIVATE', partitaIva: business ? '12345678903' : null },
+    supplyPoint: { commodity: commodity === 'GAS' ? 'GAS' : 'LUCE', tipologiaCliente: business ? 'dom_res' : 'bta' },
+    contract: { commodity, operationType: 'SWITCH' }
+  });
+  const note = (notes: string[], business: boolean, commodity: 'LUCE' | 'GAS' | 'DUAL') =>
+    check({ borderlineNotes: notes }, business, commodity).warnings.find((w) => w.code.startsWith('BORDERLINE'))?.detail;
+  const notes = ['Luce CF: L1', 'Luce P.IVA: L2', 'Gas CF: G1', 'Gas P.IVA: G2'];
+
+  test('la nota segue la fornitura del contratto', () => {
+    assert.equal(note(notes, false, 'LUCE'), 'Luce CF: L1');
+    assert.equal(note(notes, false, 'GAS'), 'Gas CF: G1');
+    assert.equal(note(notes, true, 'GAS'), 'Gas P.IVA: G2');
+    assert.equal(note(notes, true, 'DUAL'), 'Luce P.IVA: L2 Gas P.IVA: G2');
+  });
+  test('nota generale per tutti; una nota solo luce non vale per il gas', () => {
+    assert.equal(note(['CF: generale'], false, 'GAS'), 'CF: generale');
+    assert.equal(note(['CF: generale', 'Gas CF: G1'], false, 'GAS'), 'Gas CF: G1');
+    assert.match(note(['Luce CF: L1'], false, 'GAS') || '', /^Verifica/);
+  });
+  test('blocco P.IVA + uso domestico: per tutti o solo per una fornitura', () => {
+    const blocked = (rule: boolean | 'LUCE' | 'GAS' | undefined, c: 'LUCE' | 'GAS' | 'DUAL') =>
+      check({ blockVatNumberDomesticUse: rule }, true, c).blockers.some((b) => b.code === 'BORDERLINE_PIVA_DOMESTICO_BLOCKED');
+    assert.deepEqual([blocked(true, 'LUCE'), blocked(true, 'GAS')], [true, true]);
+    assert.deepEqual([blocked('LUCE', 'LUCE'), blocked('LUCE', 'GAS'), blocked('LUCE', 'DUAL')], [true, false, true]);
+    assert.equal(blocked(undefined, 'LUCE'), false);
+  });
+});

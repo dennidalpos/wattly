@@ -69,8 +69,8 @@ export interface SupplierRulesConfig {
   requireGasReadingOnVoltura?: boolean;
   /** Clienti provenienti da Salvaguardia / Ultima istanza non acquisibili. */
   excludeSalvaguardia?: boolean;
-  /** P.IVA con uso domestico residente: non gestibile. */
-  blockVatNumberDomesticUse?: boolean;
+  /** P.IVA con uso domestico residente: non gestibile (true = luce e gas, altrimenti solo la fornitura indicata). */
+  blockVatNumberDomesticUse?: boolean | 'LUCE' | 'GAS';
   /** Addebito SDD obbligatorio per le forniture in media tensione. */
   requireRidForMediumVoltage?: boolean;
 }
@@ -162,6 +162,18 @@ export interface RuleValidationReport {
 }
 
 const CAMPANIA_PROVS = new Set(['NA', 'SA', 'CE', 'AV', 'BN']);
+
+/**
+ * Nota del fornitore che contiene `word`. Le note che iniziano con "Luce" o "Gas" valgono solo per quella fornitura
+ * e hanno la precedenza su quelle generali; con un contratto luce + gas si riportano entrambe.
+ */
+function supplierNote(notes: string[] | undefined, word: string, commodity: 'LUCE' | 'GAS' | 'DUAL'): string | undefined {
+  const hits = (notes || []).filter((x) => x.toLowerCase().includes(word));
+  const noteFor = (x: string) => x.match(/^\s*(luce|gas)\b/i)?.[1].toUpperCase();
+  const specific = hits.filter((x) => { const c = noteFor(x); return c && (commodity === 'DUAL' || c === commodity); });
+  if (specific.length) return commodity === 'DUAL' ? specific.join(' ') : specific[0];
+  return hits.find((x) => !noteFor(x));
+}
 
 export function evaluateSupplierRules(input: RuleCheckInput): RuleValidationReport {
   const { supplierRules: r, client: c, supplyPoint: sp, contract: ct } = input;
@@ -394,11 +406,12 @@ export function evaluateSupplierRules(input: RuleCheckInput): RuleValidationRepo
       severity: 'WARNING',
       code: 'BORDERLINE_CF_ALTRI_USI',
       title: 'Caso Borderline: Codice Fiscale + Altri Usi/Pertinenza',
-      detail: r.borderlineNotes?.find((x) => x.toLowerCase().includes('cf')) || 'Verifica abbinamento PDA/CTE per CF + altri usi.'
+      detail: supplierNote(r.borderlineNotes, 'cf', ct.commodity) || 'Verifica abbinamento PDA/CTE per CF + altri usi.'
     });
   }
   if (isBus && hasPiva && tipoUt === 'dom_res') {
-    if (r.blockVatNumberDomesticUse) {
+    const vatBlock = r.blockVatNumberDomesticUse;
+    if (vatBlock === true || (vatBlock && (ct.commodity === 'DUAL' || ct.commodity === vatBlock))) {
       blockers.push({
         severity: 'BLOCKER',
         code: 'BORDERLINE_PIVA_DOMESTICO_BLOCKED',
@@ -410,7 +423,7 @@ export function evaluateSupplierRules(input: RuleCheckInput): RuleValidationRepo
         severity: 'WARNING',
         code: 'BORDERLINE_PIVA_DOMESTICO',
         title: 'Caso Borderline: P.IVA + Uso Domestico',
-        detail: r.borderlineNotes?.find((x) => x.toLowerCase().includes('p.iva')) || 'Verifica regola PDA/CTE e RID obbligatorio.'
+        detail: supplierNote(r.borderlineNotes, 'p.iva', ct.commodity) || 'Verifica regola PDA/CTE e RID obbligatorio.'
       });
     }
   }
