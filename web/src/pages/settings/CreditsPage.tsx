@@ -27,6 +27,12 @@ const ABOUT: Record<string, { what: string; url: string }> = {
   archiver: { what: tr('Archivi ZIP delle copie di sicurezza'), url: 'https://github.com/archiverjs/node-archiver' },
   'pdf-lib': { what: tr('Compilazione dei moduli PDF'), url: 'https://pdf-lib.js.org' },
   'pdfjs-dist': { what: tr('Lettura del testo dei PDF'), url: 'https://mozilla.github.io/pdf.js/' },
+  'tesseract.js': { what: tr('Lettura del testo da foto e scansioni'), url: 'https://github.com/naptha/tesseract.js' },
+  '@tesseract.js-data/ita': { what: tr('Dati per leggere i testi in italiano'), url: 'https://github.com/naptha/tessdata' },
+  '@napi-rs/canvas': { what: tr('Preparazione delle immagini da leggere'), url: 'https://github.com/Brooooooklyn/canvas' },
+  'heic-decode': { what: tr('Apertura delle foto HEIC'), url: 'https://github.com/catdad-experiments/heic-decode' },
+  'libheif-js': { what: tr('Apertura delle foto HEIC'), url: 'https://github.com/catdad-experiments/libheif-js' },
+  nodemailer: { what: tr('Invio delle email di avviso'), url: 'https://nodemailer.com' },
   tsx: { what: tr('Avvio del server dai sorgenti'), url: 'https://tsx.is' }
 };
 
@@ -110,7 +116,7 @@ export function CreditsPage() {
         <CardHeader
           title={tr('Librerie open source')}
           count={rows.length}
-          info={tr('Le librerie usate direttamente, con la versione installata e la licenza del pacchetto. Ognuna porta con sé altre librerie minori, elencate nei file package-lock.json del codice sorgente.')}
+          info={tr('Le librerie usate direttamente (e quelle indirette che chiedono di essere citate), con la versione installata e la licenza del pacchetto. Ognuna porta con sé altre librerie minori, elencate nei file package-lock.json del codice sorgente.')}
         />
         <DataTable table={table} caption={tr('Librerie open source')} uppercaseHeaders={false} />
       </section>

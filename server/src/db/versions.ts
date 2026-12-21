@@ -25,6 +25,21 @@ const MIGRATIONS: Migration[] = [
         if (!have.has(c)) sqlite.exec(`ALTER TABLE clients ADD COLUMN ${c} TEXT`);
       }
     }
+  },
+  {
+    version: 3,
+    name: 'Expiry notices already sent by email',
+    up: () => {
+      sqlite.exec(`CREATE TABLE IF NOT EXISTS deadline_notices (
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL,
+        ref_id INTEGER NOT NULL,
+        expiry_date TEXT NOT NULL,
+        stage INTEGER NOT NULL,
+        sent_at TEXT NOT NULL,
+        PRIMARY KEY (user_id, kind, ref_id, expiry_date, stage)
+      )`);
+    }
   }
 ];
 

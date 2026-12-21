@@ -46,7 +46,7 @@ const PAGES = [
   '/offerte/modulistica', '/offerte/pda', '/offerte/modulo', '/offerte/modelli', '/offerte/regole', '/offerte/verifica',
   '/mandati/agenzie', '/mandati/portali', '/mandati/mandati', '/mandati/accessi',
   '/strumenti/importa', '/strumenti/stati', '/strumenti/esporta',
-  '/impostazioni/account', '/impostazioni/preferenze', '/impostazioni/organizzazione', '/impostazioni/utenti', '/impostazioni/ruoli',
+  '/impostazioni/account', '/impostazioni/preferenze', '/impostazioni/organizzazione', '/impostazioni/avvisi', '/impostazioni/utenti', '/impostazioni/ruoli',
   '/impostazioni/trasferimenti', '/impostazioni/copie', '/impostazioni/registro', '/impostazioni/crediti'
 ];
 

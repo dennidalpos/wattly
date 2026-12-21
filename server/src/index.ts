@@ -32,6 +32,8 @@ import { realignContractOwners } from './services/portfolio.js';
 import { plugin } from './plugins/index.js';
 import { mandatesRouter } from './routes/mandates.js';
 import { commissionPlansRouter } from './routes/commission-plans.js';
+import { remindersRouter } from './routes/reminders.js';
+import { startReminderScheduler } from './services/reminders.js';
 import { startBackupScheduler } from './services/backup.js';
 import { ensureUniversalTemplates } from './services/pdf-templates.js';
 
@@ -93,6 +95,7 @@ async function bootstrap() {
   app.use('/api/preferences', preferencesRouter);
   app.use('/api/mandates', mandatesRouter);
   app.use('/api/commission-plans', commissionPlansRouter);
+  app.use('/api/reminders', remindersRouter);
   app.use('/api/audit', auditRouter);
   app.use('/api', (_req, res) => { res.status(404).json({ error: 'Risorsa API inesistente' }); });
 
@@ -118,6 +121,7 @@ async function bootstrap() {
     console.log(`[Wattly] In ascolto su ${useHttps ? 'https' : 'http'}://${HOST}:${PORT}`);
     plugin.portal?.startScheduler();
     startBackupScheduler();
+    startReminderScheduler();
     ensureUniversalTemplates();
   });
 }

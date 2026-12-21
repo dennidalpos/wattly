@@ -72,8 +72,17 @@ un certificato proprio con le variabili `HTTPS_PFX` e `HTTPS_PASSPHRASE`.
   Si tengono le ultime 14 copie del database; i file sono copiati solo se nuovi o modificati.
   Cartella predefinita `backup/` accanto all'app: **conviene indicarne una su un altro disco o sincronizzata**
   (OneDrive, Google Drive), altrimenti un guasto del PC fa perdere anche le copie.
+  I database messi a mano nella sua cartella `db` non si contano e non vengono tolti. Se l'installazione ha cartelle private fuori da Git
+  (`server/src/private`, `tests/private`, `docs/private`, `documentazione`), vengono copiate in `privato/<data>` nei giorni in cui cambiano.
 - **Ripristino**: a gestionale spento, `scripts/windows/ripristina_backup.ps1 -Backup "<cartella delle copie>"` (elenca le copie con `-Elenco`, sceglie l'ultima
   se non indicata). La cartella `data` attuale non viene cancellata: è rinominata `data_prima_del_ripristino_<data>`.
+
+### Avvisi delle scadenze per email
+
+In **Impostazioni → Avvisi email**, spenti finché non si attivano. Si indica la casella (server SMTP, porta, cifratura, utente, password, mittente) e si manda una prova.
+Ogni agente riceve poi al massimo un'email al giorno, all'indirizzo della sua scheda utente, con le forniture e i documenti d'identità dei propri clienti che
+scadono entro 60 o 30 giorni; ogni scadenza è segnalata una volta a 60 giorni e una a 30. Ai clienti non viene scritto nulla. I messaggi contengono nomi dei
+clienti e codici delle forniture. La password della casella è cifrata e va riscritta se cambiano il server o l'utente.
 
 ### Diagnostica
 
@@ -92,7 +101,7 @@ un certificato proprio con le variabili `HTTPS_PFX` e `HTTPS_PASSPHRASE`.
 | **Offerte e moduli** | CTE e modulistica dei mandanti, PDA precompilate, scheda raccolta dati e suoi modelli PDF, regole dei mandanti, verifica di fattibilità. |
 | **Mandati e portali** | I passi per iniziare, in ordine: *Agenzie*, *Portali*, *Mandati* (con i codici agente: nessuno, uno o più per mandato), *I miei accessi*. In alto si vede cosa è fatto e qual è il prossimo passo. |
 | **Strumenti** | *Importa clienti* da qualsiasi Excel/CSV con colonne abbinabili, *Stati da file* del portale, *Esporta* in Excel/CSV e copia del database. |
-| **Impostazioni** | Password personale, preferenze personali, informazioni e crediti; secondo i permessi del ruolo: organizzazione e logo, utenti, ruoli e permessi, trasferimenti, copie di sicurezza e registro attività. |
+| **Impostazioni** | Password personale, preferenze personali, informazioni e crediti; secondo i permessi del ruolo: organizzazione e logo, avvisi email, utenti, ruoli e permessi, trasferimenti, copie di sicurezza e registro attività. |
 
 I dati inseriti a mano sono controllati al salvataggio (codice fiscale, P.IVA, IBAN, email, POD/PDR, doppioni anche tra
 agenti): l'errore compare sotto il campo. La stessa persona può avere una scheda privata e una aziendale con lo stesso

@@ -37,6 +37,7 @@ const ModulisticaPage = lazy(() => import('./pages/ModulisticaPage').then((m) =>
 const UsersAdminPage = lazy(() => import('./pages/UsersAdminPage').then((m) => ({ default: m.UsersAdminPage })));
 const NewClientFromDocPage = lazy(() => import('./pages/NewClientFromDocPage').then((m) => ({ default: m.NewClientFromDocPage })));
 const OrgSettingsPage = lazy(() => import('./pages/settings/OrgSettingsPage').then((m) => ({ default: m.OrgSettingsPage })));
+const RemindersPage = lazy(() => import('./pages/settings/RemindersPage').then((m) => ({ default: m.RemindersPage })));
 const BackupSettingsPage = lazy(() => import('./pages/settings/BackupSettingsPage').then((m) => ({ default: m.BackupSettingsPage })));
 const AuditLogPage = lazy(() => import('./pages/settings/AuditLogPage').then((m) => ({ default: m.AuditLogPage })));
 const PreferencesPage = lazy(() => import('./pages/settings/PreferencesPage').then((m) => ({ default: m.PreferencesPage })));
@@ -125,6 +126,7 @@ function Shell() {
     },
     { path: 'preferenze', label: tr('Preferenze'), element: <PreferencesPage /> },
     { path: 'organizzazione', label: tr('Organizzazione'), element: <OrgSettingsPage />, hidden: !can(user, 'settings.manage') },
+    { path: 'avvisi', label: tr('Avvisi email'), element: <RemindersPage />, hidden: !can(user, 'settings.manage') },
     { path: 'utenti', label: tr('Utenti'), element: <UsersAdminPage />, hidden: !can(user, 'users.manage') },
     { path: 'ruoli', label: tr('Ruoli e permessi'), element: <RolesPage />, hidden: !can(user, 'users.manage') },
     { path: 'trasferimenti', label: tr('Trasferimenti'), element: <TransfersPage />, hidden: !can(user, 'users.manage') },

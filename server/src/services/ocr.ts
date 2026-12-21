@@ -23,7 +23,7 @@ const WORKER_FILE = path.join(import.meta.dirname, 'ocr-worker.mjs');
 const TIMEOUT_MS = 180_000;
 const IDLE_MS = 3 * 60_000;
 const MAX_WAITING = 10;
-/** In a scanned bill the client and supply data are on the first pages. */
+/** The client and supply data are on the first pages: in a sample of long scans no code appeared only after the fourth, and each page takes 5-10 s. */
 const MAX_PAGES = 4;
 
 const waiting: Job[] = [];

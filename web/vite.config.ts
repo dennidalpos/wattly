@@ -29,6 +29,11 @@ function credits() {
       }
     }
   }
+  // Libreria indiretta (usata da heic-decode) con licenza LGPL, che chiede di essere citata
+  try {
+    const { version, license } = readJson(here('../server/node_modules/libheif-js/package.json'));
+    out.push({ name: 'libheif-js', version, license, part: 'server', dev: false });
+  } catch { /* non installata qui */ }
   return out;
 }
 

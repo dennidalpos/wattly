@@ -18,6 +18,7 @@ const steps = [
   { name: 'Scheda raccolta dati (PDF andata e ritorno)', args: ['tests/pdf_forms_e2e.mjs'], expect: 'MODULO PDF E2E: TUTTO OK' },
   { name: 'Nuovo cliente da bolletta', args: ['tests/new_client_from_bill_e2e.mjs'], expect: 'NUOVO DA BOLLETTA E2E: TUTTO OK' },
   { name: 'Sicurezza e backup', args: ['tests/security_e2e.mjs'], expect: 'SICUREZZA E2E: TUTTO OK' },
+  { name: 'Avvisi email delle scadenze', args: ['tests/reminders_e2e.mjs'], expect: 'AVVISI E2E: TUTTO OK' },
   { name: 'Import da Excel/CSV e fornitori doppi', args: ['tests/import_e2e.mjs'], expect: 'IMPORT E2E: TUTTO OK' },
   { name: 'Controlli in inserimento (CF, P.IVA, POD/PDR)', args: ['tests/identity_e2e.mjs'], expect: 'IDENTITA E2E: TUTTO OK' },
   { name: 'Clienti e pratiche dopo le modifiche', args: ['tests/clients_contracts_e2e.mjs'], expect: 'CLIENTI E PRATICHE E2E: TUTTO OK' },

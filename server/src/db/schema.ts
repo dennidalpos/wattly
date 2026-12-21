@@ -381,6 +381,20 @@ export const appSettings = sqliteTable('app_settings', {
   updatedAt: text('updated_at').notNull()
 });
 
+/** Scadenze già avvisate per email (versions.ts, versione 3): `kind` CONTRACT o DOC, `stage` 60 o 30 giorni. */
+export const deadlineNotices = sqliteTable(
+  'deadline_notices',
+  {
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    refId: integer('ref_id').notNull(),
+    expiryDate: text('expiry_date').notNull(),
+    stage: integer('stage').notNull(),
+    sentAt: text('sent_at').notNull()
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.kind, t.refId, t.expiryDate, t.stage] })]
+);
+
 export const portals = sqliteTable('portals', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   slug: text('slug').notNull().unique(),

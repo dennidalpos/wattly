@@ -81,9 +81,17 @@ the other PCs ("Trusted Root Certification Authorities") to remove the warning. 
 - **Automatic**: every day from the chosen time (13:00 by default) in **Settings → Backups**: a consistent copy of the
   database, the encryption key and all files. The last 14 database copies are kept; files are copied only if new or changed.
   The default folder is `backup/` next to the app. **Choose one on another disk or a synced one**, otherwise a PC failure
-  takes the backups with it.
+  takes the backups with it. Database files you put in its `db` folder yourself are neither counted nor removed. If the installation has
+  private folders outside Git (`server/src/private`, `tests/private`, `docs/private`, `documentazione`), they are copied to `privato/<date>` on the days they change.
 - **Restore**: with Wattly stopped, run `scripts/windows/ripristina_backup.ps1 -Backup "<backup folder>"` (`-Elenco` lists the copies; without a choice it
   uses the latest). The current `data` folder is not deleted: it is renamed `data_prima_del_ripristino_<date>`.
+
+### Expiry notices by email
+
+In **Settings → Email notices**, off until you turn them on. Enter your mailbox (SMTP server, port, encryption, user, password, sender) and send a test.
+Each agent then gets at most one email a day, at the address in their user record, with their own clients' supplies and identity documents expiring within
+60 or 30 days; each expiry is reported once at 60 days and once at 30. Nothing is sent to clients. The messages contain client names and
+supply codes. The mailbox password is stored encrypted and must be entered again when the server or the user changes.
 
 ### Diagnostics
 
@@ -102,7 +110,7 @@ the other PCs ("Trusted Root Certification Authorities") to remove the warning. 
 | **Offers and forms** | Principals' CTEs and forms, prefilled PDAs, data collection form and its PDF templates, principals' rules, feasibility check. |
 | **Mandates and portals** | The setup steps in order: *Agencies*, *Portals*, *Mandates*, *My sign-ins*. The bar at the top shows what is done and the next step. |
 | **Tools** | *Import clients* from any Excel/CSV with column mapping, *Statuses from file*, *Export* to Excel/CSV and database copy. |
-| **Settings** | Personal password, personal preferences, about and credits and, depending on the role, organization and logo, users, roles, transfers, backups and activity log. |
+| **Settings** | Personal password, personal preferences, about and credits and, depending on the role, organization and logo, email notices, users, roles, transfers, backups and activity log. |
 
 - **Checks on entry**: tax code, VAT number, IBAN, email, POD/PDR and duplicates (also between agents) are checked on save,
   and the error appears under the field. The same person can have one private and one business record with the same tax code,
