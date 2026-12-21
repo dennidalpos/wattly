@@ -108,8 +108,8 @@ scelgono i permessi di ogni ruolo e se ne creano di nuovi; l'Amministratore ha s
 permessi vede solo i propri clienti. I codici agente non stanno sulla scheda utente ma nei mandati.
 
 **Scheda cliente semplice, allegati accanto ai dati**: l'Anagrafica mostra solo i dati essenziali (cliente,
-contatti e indirizzo, documento d'identità, pagamento); i dati chiesti solo da alcune PDA sono in *Altri dati*, chiusi
-finché non servono. Il file originale sta accanto ai dati a cui si riferisce: documento d'identità (o visura) accanto ai
+contatti e indirizzo, documento d'identità, pagamento); i dati chiesti solo da alcune PDA (per esempio la
+residenza del legale rappresentante di un'azienda) sono in *Altri dati*, chiusi finché non servono. Il file originale sta accanto ai dati a cui si riferisce: documento d'identità (o visura) accanto ai
 suoi campi, bollette accanto a ogni utenza, contratto firmato accanto a ogni pratica. *Tutti gli allegati* elenca ogni
 file e permette di collegarlo a un'utenza o a una pratica.
 

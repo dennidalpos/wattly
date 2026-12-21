@@ -118,7 +118,8 @@ the other PCs ("Trusted Root Certification Authorities") to remove the warning. 
 - **Technical data read from a bill**: voltage, phases, hourly price option and gas use category (C1, C2, C3…) are proposed only when the
   bill states them in full. "BT" without the volts, or a gas use cut short, is left for you to choose.
 - **Attachments next to the data**: the identity document sits next to its fields, bills next to each supply, the signed
-  contract next to each contract.
+  contract next to each contract. Data that only some supplier forms ask for, such as the residence of a company's legal
+  representative, is under *Other details*.
 - **Commissions without a portal**: agreed amounts are entered by supplier and, if needed, by offer, client type, supply and
   period. New contracts with no expected commission take the most specific valid amount.
 - **Tables**: click the headers to sort; **Columns** chooses what to show. On a phone, rows become cards.
