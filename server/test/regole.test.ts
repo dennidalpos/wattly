@@ -11,7 +11,7 @@ const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_unit_'));
 process.env.APP_DATA_DIR = DATA;
 
 const v = await import('../../shared/src/validators.js');
-const { analyzeText, fixOcrCodes } = await import('../src/services/doc-extract.js');
+const { analyzeText, fixOcrCodes, gasUseCategory } = await import('../src/services/doc-extract.js');
 const { sqlite } = await import('../src/db/connection.js');
 const { safeFileType, contentDisposition } = await import('../src/middleware/security.js');
 
@@ -109,6 +109,10 @@ describe('lettura bollette', () => {
     assert.equal(fixOcrCodes('POD: 1T001E12345678 e ITO01E1234S67B'), 'POD: IT001E12345678 e IT001E12345678');
     assert.equal(fixOcrCodes('IT 001 E 12345678 9'), 'IT001E12345678 9');
     assert.equal(fixOcrCodes('IT001E123456789 ITALIA ENERGIA 12'), 'IT001E12345678 ITALIA ENERGIA 12');
+    const use = (rows: string[]) => gasUseCategory(rows, rows.findIndex((r) => /^Tipologia d'uso/.test(r)), true);
+    assert.equal(use(['Riscaldamento + uso cottura cibi e/', "Tipologia d'uso i i e", 'porog o produzione di acqua calda sanitaria']), 'C3');
+    assert.equal(use(['Altro', "Tipologia d'uso i i e", 'porog o produzione di acqua calda sanitaria']), null);
+    assert.equal(use(["Tipologia d'uso: Uso cottura cibi"]), 'C2');
     const a = analyzeText('BOLLETTA\nPOD: 1T001E12345678\nPotenza impegnata: 3 kW\nIndirizzo di fornitura: VIA ROMA 10 - 46100 MANTOVA (MN)', { ocr: true });
     assert.deepEqual(a.codes, [{ commodity: 'LUCE', code: 'IT001E12345678' }]);
     assert.ok(a.candidates.length > 3 && a.candidates.every((c) => c.confidence <= 70));

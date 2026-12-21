@@ -327,7 +327,7 @@ function tariffOption(lines: string[], idx: number): string | null {
  * Categoria d'uso del gas (C1 riscaldamento, C2 cottura e/o acqua calda, C3 tutte e due, C4 e C5 condizionamento,
  * T1 e T2 tecnologico) dalla descrizione in bolletta; null se la descrizione è tagliata o lascia la scelta aperta.
  */
-export function gasUseCategory(lines: string[], idx: number): string | null {
+export function gasUseCategory(lines: string[], idx: number, ocr = false): string | null {
   const m = lines[idx].match(/(?:tipologia (?:d['’]|di )?\s?uso(?: del gas)?|tipo uso|^uso)\s*(?::|(?=\s|$))\s*(.*)$/i);
   if (!m) return null;
   let v = m[1].trim();
@@ -336,6 +336,12 @@ export function gasUseCategory(lines: string[], idx: number): string | null {
     // Il testo continua sotto se la riga è vuota, se riprende in minuscolo o se quella prima finisce a metà
     if (v && !/^[a-zàèéìòù]/.test(next)) break;
     v = /[a-z]-$/.test(v) ? v.slice(0, -1) + next : `${v} ${next}`.trim();
+  }
+  if (ocr) {
+    // Letta da un'immagine, l'etichetta può finire a metà di una descrizione su due righe: l'inizio è sulla riga sopra
+    const above = [lines[idx - 1], lines[idx - 2]].find((l) => /\brisc\w*\s*\+/i.test(l || ''));
+    if (above) v = `${above.slice(above.search(/\brisc/i))} ${v}`;
+    else if (!/^(?:uso\s+)?(?:risc|cott|prod|acqua|cond|tecn)/i.test(v)) return null; // inizio illeggibile: poteva dire altro
   }
   // Moduli con tutte le caselle C1…C5, oppure "riscaldamento e/o cottura": non dicono quale vale
   if (/\(C\d\)/.test(v) || /^(?:uso\s+)?risc[a-z.]*\s+e\/o/i.test(v)) return null;
@@ -661,7 +667,7 @@ export function analyzeText(textIn: string, ctx: ExtractContext = {}): DocAnalys
     if (volt.fasi) spAdd(idx, 'fasi', volt.fasi, 85, win, 'LUCE');
     const option = tariffOption(lines, idx);
     if (option && nearestCode(idx)?.commodity === 'LUCE') spAdd(idx, 'opzioneTariffaria', option, 75, win, 'LUCE');
-    const use = gasUseCategory(lines, idx);
+    const use = gasUseCategory(lines, idx, ctx.ocr);
     if (use) spAdd(idx, 'codiceUso', use, 80, win, 'GAS');
     m = win.match(/classe (?:del )?(?:misuratore|contatore)[:\s]*(?:classe\s*)?G\s?0*(\d{1,4})\b/i);
     if (m && /classe/i.test(l)) spAdd(idx, 'gasClasseCalibro', `G${m[1]}`, 85, win, 'GAS');
