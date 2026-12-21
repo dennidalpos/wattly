@@ -26,6 +26,7 @@ interface ClientDetailResponse {
   contracts: Array<Record<string, any>>;
   timeline: Array<Record<string, any>>;
   media: Array<Record<string, any>>;
+  expiryWarningDays?: number;
 }
 
 /**
@@ -200,7 +201,7 @@ export function ClientDetailPage() {
         <ClientSupplyTab key={clientId} clientId={clientId} supplyPoints={data.supplyPoints} media={data.media} onChanged={load} />
       </div>
       <div hidden={tab !== 'pratiche'}>
-        <ClientContractsTab key={clientId} clientId={clientId} contracts={data.contracts} supplyPoints={data.supplyPoints} media={data.media} suppliers={suppliers} mandates={mandates} onChanged={load} />
+        <ClientContractsTab key={clientId} clientId={clientId} clientName={data.client.displayName} contracts={data.contracts} supplyPoints={data.supplyPoints} media={data.media} suppliers={suppliers} mandates={mandates} onChanged={load} />
       </div>
       <div hidden={tab !== 'cronologia'}>
         <ClientTimelineTab key={clientId} clientId={clientId} timeline={data.timeline} supplyPoints={data.supplyPoints} onChanged={load} />

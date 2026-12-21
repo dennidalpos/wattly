@@ -82,7 +82,7 @@ un certificato proprio con le variabili `HTTPS_PFX` e `HTTPS_PASSPHRASE`.
 | Voce di menu | A cosa serve |
 |---|---|
 | **Oggi** | Solo ciò che richiede un'azione: pratiche KO (dal portale e inserite a mano), cambi di stato dal portale, clienti con fornitura in scadenza, documenti d'identità in scadenza. Su un gestionale nuovo mostra i **Primi passi** (organizzazione, mandati, portale se presente, primi clienti). |
-| **Clienti** | Consultare, aggiornare e inserire clienti. In cima alla scheda il percorso della pratica (dati, utenza, verifica, PDA, pratica, esito) mostra cosa manca. Nella scheda: Anagrafica, Utenze, Pratiche, Note e cronologia, Tutti gli allegati. Nuovo cliente anche partendo da una bolletta. |
+| **Clienti** | Consultare, aggiornare e inserire clienti. In cima alla scheda il percorso della pratica (dati, utenza, verifica, PDA, pratica, esito) evidenzia il passo successivo in base alla situazione: pratica nuova, KO, rinnovo in scadenza, firmata da caricare, in attesa di esito, documento scaduto. Nella scheda: Anagrafica, Utenze, Pratiche, Note e cronologia, Tutti gli allegati. Nuovo cliente anche partendo da una bolletta. |
 | **Pratiche** | *Scadenzario* (solo forniture con una scadenza, la più vicina in alto; le già scadute in fondo), *Contratti* (tutti), *Stato sul portale* (come risulta al mandante), *Riepilogo*. |
 | **Provvigioni** | *Importi* (pagate, da fatturare, in lavorazione, perse per KO), *Piani dal portale* con PDF, *Piani dei mandati* inseriti a mano per chi non ha un portale collegato. |
 | **Offerte e moduli** | CTE e modulistica dei mandanti, PDA precompilate, scheda raccolta dati e suoi modelli PDF, regole dei mandanti, verifica di fattibilità. |

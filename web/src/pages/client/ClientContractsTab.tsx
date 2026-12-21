@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ShieldCheck, Zap } from 'lucide-react';
 import { api } from '../../api/client';
 import { AttachmentBox } from '../../components/Attachments';
@@ -10,6 +10,7 @@ import { RuleChecklistPanel, type RuleReport } from '../../components/RuleCheckl
 import { CONTRACT_STATUSES, operationLabel, StatusBadge, statusLabel } from '../../components/StatusBadge';
 import { fmtEuro } from '../../lib/format';
 import { Button, DataTable, DateText, Field, Input, SearchInput, Select, SidePanel, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, cardClass } from '../../components/ui';
+import { ContractEditPanel, type ContractRow } from '../contracts/shared';
 import { tr } from '../../i18n';
 
 type Row = Record<string, any>;
@@ -17,8 +18,9 @@ export interface MandateOpt { id: number; label: string; kind: 'DIRETTO' | 'AGEN
 export interface SupplierOpt { id: number; slug: string; name: string }
 
 /** Scheda cliente → Pratiche: elenco con filtri e nuova pratica con verifica delle regole. */
-export function ClientContractsTab({ clientId, contracts, supplyPoints, media, suppliers, mandates, onChanged }: {
+export function ClientContractsTab({ clientId, clientName, contracts, supplyPoints, media, suppliers, mandates, onChanged }: {
   clientId: number;
+  clientName: string;
   contracts: Row[];
   supplyPoints: Row[];
   media: Row[];
@@ -50,6 +52,25 @@ export function ClientContractsTab({ clientId, contracts, supplyPoints, media, s
   }, [suppliers]);
   // D14: "Nuova pratica" aperta con dati scritti e non salvati (confronto con il modulo proposto o con l'ultima pratica creata)
   const ctSnap = useFormSnapshot(`client-${clientId}-new-ct`, ctForm, { enabled: showCtForm, scope: `/clienti/${clientId}`, label: tr('Pratiche') });
+  // Pulsanti del percorso in alto: ?pratica=ID apre la modifica, ?nuova=1 una pratica nuova (con ?da=ID stessa utenza)
+  const [editing, setEditing] = useState<ContractRow | null>(null);
+  const openEdit = (c: Row) => {
+    const sp = supplyPoints.find((s) => s.id === c.supplyPointId);
+    setEditing({ ...c, clientName, podPdr: sp?.code || null, supplyAddress: sp?.comune || '' } as ContractRow);
+  };
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    const edit = contracts.find((c) => String(c.id) === params.get('pratica'));
+    const isNew = params.get('nuova') === '1';
+    if (!edit && !isNew) return;
+    if (edit) openEdit(edit);
+    else {
+      const from = contracts.find((c) => String(c.id) === params.get('da'));
+      if (from) setCtForm((f) => ({ ...f, commodity: from.commodity, supplyPointId: from.supplyPointId ? String(from.supplyPointId) : '' }));
+      setShowCtForm(true);
+    }
+    setParams({}, { replace: true });
+  }, [params]);
   const closeCt = usePanelClose(ctSnap.dirty, () => { setShowCtForm(false); setRuleReport(null); if (ctSaved.current) setCtForm(ctSaved.current); });
 
   // Importo previsto dal piano del mandato (D5): se il campo resta vuoto lo scrive il server al salvataggio
@@ -262,8 +283,9 @@ export function ClientContractsTab({ clientId, contracts, supplyPoints, media, s
           </Select>
           <div className="md:col-span-4 flex justify-end"><ColumnPicker cols={ctTable.cols} /></div>
         </div>
-        <DataTable table={ctTable} caption={tr('Pratiche del cliente')} empty={<div className="px-4 py-6 text-center text-muted">{tr('Nessuna pratica trovata.')}</div>} />
+        <DataTable table={ctTable} rowActions={(c) => <Button size="sm" onClick={() => openEdit(c)}>{tr('Modifica')}</Button>} caption={tr('Pratiche del cliente')} empty={<div className="px-4 py-6 text-center text-muted">{tr('Nessuna pratica trovata.')}</div>} />
       </div>
+      <ContractEditPanel contract={editing} onClose={() => setEditing(null)} onSaved={() => onChanged()} />
     </div>
   );
 }

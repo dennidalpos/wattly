@@ -91,7 +91,7 @@ the other PCs ("Trusted Root Certification Authorities") to remove the warning. 
 | Menu item | Purpose |
 |---|---|
 | **Today** | Only what needs action: KO contracts (from the portal and entered by hand), status changes, supplies and identity documents about to expire. On a new installation it shows the **Getting started** steps. |
-| **Clients** | View, update and add clients. The steps at the top of each record (details, supply, check, PDA, contract, outcome) show what is missing. Tabs: details, supplies, contracts, notes and history, attachments. A new client can also be started from a bill. |
+| **Clients** | View, update and add clients. The steps at the top of each record (details, supply, check, PDA, contract, outcome) highlight the next one for the client's situation: new contract, KO, renewal due, signed and to be uploaded, waiting for the outcome, expired document. Tabs: details, supplies, contracts, notes and history, attachments. A new client can also be started from a bill. |
 | **Contracts** | *Expiry schedule* (only supplies with an expiry date, nearest first; already expired at the bottom), *Contracts* (all), *Status on the portal*, *Summary*. |
 | **Commissions** | *Amounts* (paid, to be invoiced, in progress, lost to a KO), *Plans from the portal*, *Mandate plans* entered by hand when no portal is connected. |
 | **Offers and forms** | Principals' CTEs and forms, prefilled PDAs, data collection form and its PDF templates, principals' rules, feasibility check. |

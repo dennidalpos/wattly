@@ -67,15 +67,15 @@ function MandateSteps() {
   ];
 
   const NEXT: Record<string, { text: string; cta: string }> = {
-    agenzie: { text: tr('Prossimo passo: inserisci un\'agenzia'), cta: tr('Vai alle agenzie') },
-    portali: { text: tr('Prossimo passo: abbina il portale alla sua agenzia'), cta: tr('Vai ai portali') },
-    mandati: { text: tr('Prossimo passo: aggiungi un mandato'), cta: tr('Vai ai mandati') },
-    accessi: { text: tr('Prossimo passo: collega il tuo accesso'), cta: tr('Vai ai miei accessi') }
+    agenzie: { text: tr('Inserisci un\'agenzia'), cta: tr('Vai alle agenzie') },
+    portali: { text: tr('Abbina il portale alla sua agenzia'), cta: tr('Vai ai portali') },
+    mandati: { text: tr('Aggiungi un mandato'), cta: tr('Vai ai mandati') },
+    accessi: { text: tr('Collega il tuo accesso'), cta: tr('Vai ai miei accessi') }
   };
   const todo = steps.find((s) => s.state === 'todo');
-  // Sulla pagina del passo da fare il pulsante è già lì: qui basta la spiegazione
-  const next = loading || todo?.key === current ? null
-    : todo ? { ...NEXT[todo.key], to: todo.to }
+  const next = loading ? null
+    // Sulla pagina del passo da fare il pulsante è già lì
+    : todo ? { text: NEXT[todo.key].text, cta: todo.key === current ? undefined : NEXT[todo.key].cta, key: todo.key, to: todo.to }
       : { text: tr('Tutto pronto.'), cta: tr('Vai ai clienti'), to: '/clienti' };
   return <StepBar label={tr('Passi da seguire')} steps={loading ? steps.map((s) => ({ ...s, state: 'neutral', status: '…' })) : steps} current={current} next={next} intro={INTRO[current]} />;
 }

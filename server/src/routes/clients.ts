@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { asc, desc, eq } from 'drizzle-orm';
 import { db, sqlite } from '../db/connection.js';
+import { getSettings } from '../services/settings.js';
 import { clients, contracts, mediaFiles, supplyPoints, timelineEvents, users } from '../db/schema.js';
 import {
   assertClientAccess, assertContractOfClient, assertSupplyPointOfClient, canAccessAll, requireAuth, requirePermission, resolveAssignee
@@ -207,7 +208,8 @@ clientsRouter.get('/:id', async (req, res, next) => {
       supplyPoints: spRows,
       contracts: ctRows,
       timeline: tlRows,
-      media: mdRows
+      media: mdRows,
+      expiryWarningDays: getSettings().expiryWarningDays
     });
   } catch (err) {
     next(err);
