@@ -80,7 +80,10 @@ try {
   check((await A.call('PUT', '/api/settings', { backupDir: path.join(DATA, 'dentro') })).status === 200 && !(await A.call('POST', '/api/io/backup/run')).body.ok, 'backup dentro la cartella dati rifiutato');
   const db = await A.call('GET', '/api/io/backup/db');
   check(db.status === 200 && db.body.subarray(0, 15).toString() === 'SQLite format 3', 'copia del database scaricata', db.status);
-  check(!fs.readdirSync(DATA).some((f) => f.startsWith('wattly_backup_')), 'copia temporanea del database rimossa');
+  // Il server la toglie appena finito l'invio, cioè un attimo dopo che il client ha ricevuto tutto: attesa massima 3 s
+  const leftover = () => fs.readdirSync(DATA).some((f) => f.startsWith('wattly_backup_'));
+  for (let i = 0; i < 30 && leftover(); i++) await new Promise((r) => setTimeout(r, 100));
+  check(!leftover(), 'copia temporanea del database rimossa');
   // Impostazioni del backup nascoste agli agenti
   await A.call('POST', '/api/users', { username: 'agentesec', fullName: 'Agente Sec', role: 'agent', password: 'Provvisoria1' });
   const G = session(srv.base, 'SecTest/1.0');
