@@ -109,7 +109,7 @@ agenti): l'errore compare sotto il campo. La stessa persona può avere una sched
 codice fiscale, non di più. *Importa clienti* segue la stessa regola: conta prima la scheda che ha già il POD/PDR, poi il
 tipo indicato dalla riga (colonna del tipo cliente, P.IVA o forma societaria); senza tipo la riga va sulla scheda privata.
 I valori del file che non si riconoscono (codici, date, stati, province) non vengono indovinati: l'esito della riga li elenca e, per le schede
-nuove, restano nelle note. Conviene sempre partire dalla simulazione. Al massimo 5000 righe per file.
+nuove, restano nelle note. Una riga senza codici va sulla scheda con lo stesso nome solo se è una sola e non ha codice fiscale né P.IVA: l'esito lo dice. Conviene sempre partire dalla simulazione. Al massimo 5000 righe per file.
 Un POD/PDR già in un'altra scheda si aggiunge a mano solo confermando voltura o subentro, e resta annotato in cronologia. Chi lascia una pagina con modifiche non salvate (menu, link o tasto
 Indietro del browser) riceve una domanda di conferma: vale per tutti i moduli (schede, nuovi clienti, Scheda
 raccolta dati, impostazioni, mandati).
@@ -148,7 +148,8 @@ conta quello in vigore alla data di stipula, e cambiarlo non modifica le pratich
 *Copia da un altro mandato* riporta gli importi di un piano, saltando quelli già presenti e i fornitori che il mandato di arrivo non ha.
 
 **Verifica delle regole**: il documento d'identità vale fino al giorno della scadenza compreso; per aziende e condomini conta quello di chi li rappresenta.
-La data della bolletta allegata non viene letta: se il fornitore ne chiede una recente, va controllata a mano.
+Se il fornitore chiede una bolletta recente, la data si legge dai PDF allegati all'utenza e una troppo vecchia dà un avviso, mai un blocco.
+Con foto, scansioni o date che non si trovano, la verifica chiede di guardarla a mano.
 
 Le tabelle si ordinano cliccando le intestazioni; nelle principali il pulsante **Colonne** sceglie cosa mostrare e
 la scelta viene ricordata per ogni utente. Su telefono le righe diventano schede, con il menu **Ordina per** al posto delle intestazioni. In *Scadenzario* e *Contratti*

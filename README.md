@@ -116,7 +116,8 @@ supply codes. The mailbox password is stored encrypted and must be entered again
   and the error appears under the field. The same person can have one private and one business record with the same tax code,
   no more. *Import clients* follows the same rule: the record that already has the POD/PDR comes first, then the type given by
   the row (client type column, VAT number or company form); without a type the row goes to the private record. Values that are not
-  recognized (codes, dates, statuses, provinces) are not guessed: the row outcome lists them. By hand, a
+  recognized (codes, dates, statuses, provinces) are not guessed: the row outcome lists them. A row without codes goes to the record
+  with the same name only if there is just one and it has no tax code or VAT number, and the outcome says so. By hand, a
   POD/PDR already in another record can be added only by confirming a change of holder.
 - **Users, roles and permissions**: each user has a role; each role has its own permissions. A role without permissions sees only
   its own clients. Agent codes belong to mandates, not to users.
@@ -137,7 +138,8 @@ supply codes. The mailbox password is stored encrypted and must be entered again
   the mandate, for all suppliers or one by one, with its start date: the level in force on the signing date counts, and changing it does not
   touch contracts already entered. An amount without a level applies to all. *Copy from another mandate* copies the amounts of a plan.
 - **Rule checks**: an identity document is valid through its expiry date; for companies and condominiums the representative's document counts.
-  The date of an attached bill is not read: when a supplier asks for a recent one, check it yourself.
+  When a supplier asks for a recent bill, the date is read from the PDFs attached to the supply: one that is too old gives a warning, never
+  a block. With photos, scans or dates that cannot be found, the check asks you to look at it yourself.
 - **Tables**: click the headers to sort; **Columns** chooses what to show. On a phone, rows become cards.
 
 ## Portal sync
