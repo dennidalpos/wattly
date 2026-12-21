@@ -249,7 +249,11 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
               </Select>
             </Field>
             <Field label={tr('Utenza POD/PDR')}>
-              <Select value={ctForm.supplyPointId} onChange={(e) => setCtForm({ ...ctForm, supplyPointId: e.target.value })}>
+              <Select value={ctForm.supplyPointId} onChange={(e) => {
+                const sp = supplyPoints.find((x) => String(x.id) === e.target.value);
+                // Luce con un POD, gas con un PDR; una pratica dual resta dual
+                setCtForm({ ...ctForm, supplyPointId: e.target.value, commodity: sp && ctForm.commodity !== 'DUAL' ? sp.commodity : ctForm.commodity });
+              }}>
                 <option value="">{tr('— Generica / Dual —')}</option>
                 {supplyPoints.map((sp) => <option key={sp.id} value={sp.id}>{tr(sp.commodity)} - {sp.code || sp.notes || `#${sp.id}`}</option>)}
               </Select>
@@ -260,7 +264,11 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
               </Select>
             </Field>
             <Field label={tr('Commodity')}>
-              <Select value={ctForm.commodity} onChange={(e) => setCtForm({ ...ctForm, commodity: e.target.value })}>
+              <Select value={ctForm.commodity} onChange={(e) => {
+                const sp = supplyPoints.find((x) => String(x.id) === String(ctForm.supplyPointId));
+                const fits = !sp || e.target.value === 'DUAL' || sp.commodity === e.target.value;
+                setCtForm({ ...ctForm, commodity: e.target.value, supplyPointId: fits ? ctForm.supplyPointId : '' });
+              }}>
                 <option value="LUCE">{tr('LUCE')}</option><option value="GAS">{tr('GAS')}</option><option value="DUAL">{tr('DUAL (Luce+Gas)')}</option>
               </Select>
             </Field>

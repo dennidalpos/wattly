@@ -87,18 +87,21 @@ export function PdaPage() {
     return () => clearTimeout(h);
   }, [clientQuery]);
 
-  // Contesto cliente (utenze, contratti)
+  // Contesto cliente (utenze, contratti). Con un cliente nuovo spariscono subito dati e correzioni di quello di prima
   useEffect(() => {
-    if (!clientId) { setCtx(null); return; }
+    let stale = false;
+    setCtx(null);
+    setBaseData({});
+    setOverrides({});
+    setLuceSpId('auto');
+    setGasSpId('auto');
+    setWarnings([]);
+    if (!clientId) return;
     setErr('');
     api<PdaContextResponse>(`/api/pda/context/${clientId}`)
-      .then((r) => {
-        setCtx(r);
-        setLuceSpId('auto');
-        setGasSpId('auto');
-        setOverrides({});
-      })
-      .catch((e) => { setErr(e.message); setCtx(null); });
+      .then((r) => { if (!stale) setCtx(r); })
+      .catch((e) => { if (!stale) setErr(e.message); });
+    return () => { stale = true; };
   }, [clientId]);
 
   const segment: 'privati' | 'business' | null = ctx ? (ctx.client.clientType === 'PRIVATE' ? 'privati' : 'business') : null;
@@ -115,17 +118,26 @@ export function PdaPage() {
 
   // Dati base dal gestionale
   useEffect(() => {
-    if (!clientId || !templateId) { setBaseData({}); return; }
+    if (!clientId || !templateId || ctx?.client.id !== clientId) { setBaseData({}); return; }
+    let stale = false;
     api<{ data: Record<string, PdaValue>; labels: FieldLabel[] }>('/api/pda/data', {
       method: 'POST',
       body: JSON.stringify({ clientId, templateId, luceSpId, gasSpId })
     })
-      .then((r) => { setBaseData(r.data); setLabels(r.labels); })
-      .catch((e) => setErr(e.message));
-  }, [clientId, templateId, luceSpId, gasSpId]);
+      .then((r) => { if (!stale) { setBaseData(r.data); setLabels(r.labels); } })
+      .catch((e) => { if (!stale) setErr(e.message); });
+    return () => { stale = true; };
+  }, [clientId, templateId, luceSpId, gasSpId, ctx]);
+  /** Dati arrivati per il cliente e il modulo scelti: prima non si compila. */
+  const ready = 'isBusiness' in baseData;
 
   const template = templates.find((t) => t.id === templateId);
-  const merged = useMemo(() => ({ ...baseData, ...overrides }), [baseData, overrides]);
+  const merged = useMemo(() => {
+    const m: Record<string, PdaValue> = { ...baseData, ...overrides };
+    // Come sul server: l'addebito scelto nella scheda vale appena c'è l'IBAN, anche se scritto qui
+    if (!('pagamentoSdd' in overrides)) m.pagamentoSdd = !m.pagamentoBollettino && Boolean(String(m.iban ?? '').trim());
+    return m;
+  }, [baseData, overrides]);
   const grouped = useMemo(() => {
     const isBusiness = Boolean(baseData.isBusiness);
     const out: Array<{ group: string; fields: FieldLabel[] }> = [];
@@ -145,14 +157,20 @@ export function PdaPage() {
   };
   const essentialMissing = useMemo(() => {
     if (!template) return [] as string[];
-    const keys = baseData.isBusiness ? ['ragioneSociale', 'piva', 'rappNomeCognome', 'email'] : ['nomeCognome', 'cf', 'email', 'cellulare'];
+    const keys = baseData.isBusiness ? ['ragioneSociale', 'piva', 'rappNomeCognome', 'email'] : ['cognome', 'nome', 'cf', 'email', 'cellulare'];
     if (template.commodities.includes('LUCE') && (merged.haLuce || merged.pod)) keys.push('pod');
     if (template.commodities.includes('GAS') && (merged.haGas || merged.pdr)) keys.push('pdr');
-    if (merged.pagamentoSdd) keys.push('iban');
+    if (!merged.pagamentoBollettino && overrides.pagamentoSdd !== false) keys.push('iban');
     return keys.filter(missingKey).map((k) => labels.find((l) => l.key === k)?.label || k);
-  }, [template, merged, labels]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [template, merged, labels, overrides]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const setField = (k: string, v: PdaValue) => setOverrides((o) => ({ ...o, [k]: v }));
+  const setField = (k: string, v: PdaValue) => setOverrides((o) => ({
+    ...o,
+    [k]: v,
+    // Addebito e bollettino si escludono
+    ...(k === 'pagamentoSdd' && v ? { pagamentoBollettino: false } : {}),
+    ...(k === 'pagamentoBollettino' && v ? { pagamentoSdd: false } : {})
+  }));
 
   const selectClient = (c: ClientRow) => {
     setClientId(c.id);
@@ -336,7 +354,7 @@ export function PdaPage() {
             }
           />
           <div className="p-4 space-y-4 text-xs">
-            {essentialMissing.length > 0 && (
+            {ready && essentialMissing.length > 0 && (
               <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span><b>{tr('Dati importanti mancanti:')}</b> {tr('{{v}}. Puoi completarli qui sotto o nella scheda cliente.', { v: essentialMissing.join(', ') })}</span>
@@ -376,13 +394,13 @@ export function PdaPage() {
                 {tr('Blocca i campi (PDF non più modificabile){{v}}', { v: template.mode !== 'acroform' ? tr(' – non necessario per questa PDA') : '' })}
               </label>
               <div className="flex flex-wrap gap-2">
-                <Button disabled={busy} onClick={() => fill('preview')}>
+                <Button disabled={busy || !ready} onClick={() => fill('preview')}>
                   <Eye className="w-4 h-4" /> {tr('Anteprima')}
                 </Button>
-                <Button disabled={busy} onClick={() => fill('download')}>
+                <Button disabled={busy || !ready} onClick={() => fill('download')}>
                   <Download className="w-4 h-4" /> {tr('Scarica PDF')}
                 </Button>
-                <Button disabled={busy} onClick={() => fill('save')} variant="primary">
+                <Button disabled={busy || !ready} onClick={() => fill('save')} variant="primary">
                   <Save className="w-4 h-4" /> {tr('Salva nel fascicolo cliente')}
                 </Button>
               </div>

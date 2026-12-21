@@ -233,7 +233,9 @@ export function addMonthsIso(startDateIso: string, months: number): string | nul
   const p = parseDateFlexible(startDateIso);
   if (!p || !months || months <= 0) return null;
   // Utility contracts usually end on the last day of the (start + months - 1) month when starting day 1
-  const dt = new Date(p.yyyy, p.mm - 1 + months, p.dd);
+  // Il giorno che nel mese di arrivo non esiste (31 gennaio + 1 mese) diventa l'ultimo del mese, senza passare al successivo
+  const lastDay = new Date(p.yyyy, p.mm + months, 0).getDate();
+  const dt = new Date(p.yyyy, p.mm - 1 + months, Math.min(p.dd, lastDay));
   if (p.dd === 1) {
     dt.setDate(dt.getDate() - 1);
   }

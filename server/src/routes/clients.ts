@@ -8,7 +8,7 @@ import {
 } from '../middleware/auth.js';
 import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow } from '../services/address.js';
 import { reassignClient } from '../services/portfolio.js';
-import { checkClientIdentity, normalizeClientFields } from '../services/client-identity.js';
+import { checkClientIdentity, displayNameAfterEdit, normalizeClientFields } from '../services/client-identity.js';
 
 export const clientsRouter = Router();
 clientsRouter.use(requireAuth);
@@ -224,7 +224,7 @@ clientsRouter.put('/:id', async (req, res, next) => {
     if (!existing) { res.status(404).json({ error: 'Cliente non trovato o accesso negato' }); return; }
 
     const b = req.body || {};
-    const fields = normalizeClientFields(pickClientFields({ ...existing, ...b }, false));
+    const fields = normalizeClientFields(pickClientFields({ ...existing, ...b, displayName: displayNameAfterEdit(existing, b) }, false));
     checkClientIdentity(fields, { user: req.user!, clientId: id, previous: existing as unknown as Record<string, unknown> });
     // Il cambio assegnatario passa sempre da reassignClient (cliente + pratiche insieme)
     const newOwner = canAccessAll(req.user!) && b.assignedAgentId ? resolveAssignee(req.user!, b.assignedAgentId) : null;

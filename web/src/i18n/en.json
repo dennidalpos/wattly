@@ -1581,5 +1581,9 @@
   "Nessun risultato per «{{q}}».": "No results for “{{q}}”.",
   "Cliente, POD/PDR, indirizzo, codice pratica, pagina…": "Client, POD/PDR, address, contract code, page…",
   "Pratiche KO: {{n}}": "KO contracts: {{n}}",
-  "Forniture da ricontattare: {{n}}": "Supplies to contact again: {{n}}"
+  "Forniture da ricontattare: {{n}}": "Supplies to contact again: {{n}}",
+  "Fornitura allo stesso indirizzo di residenza": "Supply at the home address",
+  "Fornitura allo stesso indirizzo della sede legale": "Supply at the registered office address",
+  "Indirizzo Fornitura": "Supply address",
+  "Civico Fornitura": "Supply street no."
 }

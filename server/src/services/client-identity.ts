@@ -36,6 +36,22 @@ export function normalizeClientFields(f: Fields): Fields {
   return f;
 }
 
+/**
+ * Nome in elenco dopo una modifica: se cambiano cognome, nome o ragione sociale (o il tipo di cliente) si ricalcola,
+ * nello stesso ordine di prima ("NOME COGNOME" nelle schede importate). Un nome in elenco scritto apposta resta.
+ */
+export function displayNameAfterEdit(existing: Record<string, unknown>, b: Record<string, unknown>): string | undefined {
+  const n = (v: unknown) => String(v ?? '').trim().toUpperCase();
+  if (b.displayName !== undefined && n(b.displayName) !== n(existing.displayName)) return b.displayName as string;
+  const next = { ...existing, ...b };
+  const isPrivate = next.clientType === 'PRIVATE';
+  const keys = isPrivate ? ['cognome', 'nome'] : ['ragioneSociale'];
+  if (next.clientType === existing.clientType && keys.every((k) => n(next[k]) === n(existing[k]))) return existing.displayName as string;
+  if (keys.every((k) => !n(next[k]))) return existing.displayName as string;
+  const nameFirst = isPrivate && n(existing.cognome) && n(existing.nome) && n(existing.displayName) === `${n(existing.nome)} ${n(existing.cognome)}`;
+  return nameFirst ? `${n(next.nome)} ${n(next.cognome)}`.trim() : undefined;
+}
+
 /** Codice fiscale valido: 16 caratteri di una persona oppure 11 cifre di una società. */
 export function isValidTaxCode(v: string): boolean {
   if (/^\d{11}$/.test(v)) return validatePIVA(v).ok;

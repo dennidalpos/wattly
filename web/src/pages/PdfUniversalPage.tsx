@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle, Calculator, Download, FileCheck2, FileUp,
@@ -21,6 +21,40 @@ interface ParsedMatch {
   displayName: string;
   clientType: string;
   reason: string;
+}
+
+/** Caselle del modulo che si escludono: spuntarne una toglie le altre. */
+const EXCLUSIVE = [
+  ['sesso_m', 'sesso_f'],
+  ['doc_ci', 'doc_patente', 'doc_passaporto'],
+  ['op_switch', 'op_voltura', 'op_subentro'],
+  ['contatto_appuntamento', 'contatto_porta', 'contatto_cliente'],
+  ['accise_si', 'accise_no'],
+  ['iva_ordinaria', 'iva_agevolata', 'iva_esente'],
+  ['condominio_con_amm', 'condominio_senza_amm']
+];
+
+type Form = { mode: 'privati' | 'business'; values: Record<string, string>; checkboxes: Record<string, boolean> };
+const PLACE_PARTS = ['via', 'civ', 'cap', 'comune', 'prov'];
+/** Nomi dei campi dell'indirizzo di fornitura e della casella "uguale alla residenza / sede legale" nei due moduli. */
+const placeOf = (mode: Form['mode']) => mode === 'privati'
+  ? { supply: 'fornitura', main: 'residenza', same: 'fornitura_uguale_res' }
+  : { supply: 'sede_forn', main: 'sede_legale', same: 'sede_forn_uguale' };
+
+/** Con "uguale alla residenza" l'indirizzo di fornitura è sempre quello di residenza com'è adesso nel modulo. */
+function withSupplyPlace({ mode, values, checkboxes }: Form): Record<string, string> {
+  const p = placeOf(mode);
+  if (!checkboxes[p.same]) return values;
+  return { ...values, ...Object.fromEntries(PLACE_PARTS.map((k) => [`${p.supply}_${k}`, values[`${p.main}_${k}`] || ''])) };
+}
+
+/** Modulo letto da un PDF: la casella "uguale" spuntata accanto a un indirizzo diverso non vale, conta l'indirizzo scritto. */
+function readCheckboxes({ mode, values, checkboxes }: Form): Record<string, boolean> {
+  const p = placeOf(mode);
+  const norm = (v?: string) => (v || '').trim().toUpperCase();
+  const written = values[`${p.supply}_via`] || values[`${p.supply}_comune`];
+  const differs = ['via', 'civ', 'comune'].some((k) => norm(values[`${p.supply}_${k}`]) !== norm(values[`${p.main}_${k}`]));
+  return checkboxes[p.same] && written && differs ? { ...checkboxes, [p.same]: false } : checkboxes;
 }
 
 export function PdfUniversalPage() {
@@ -61,8 +95,12 @@ export function PdfUniversalPage() {
     loadClientsList();
   }, []);
 
+  /** Ultimo caricamento chiesto (scheda o PDF): le risposte più vecchie si scartano. */
+  const loadSeq = useRef(0);
+
   const loadFromClient = async (cid: string) => {
     if (!cid) return;
+    const seq = ++loadSeq.current;
     setSelectedClientId(cid);
     setParsedSummary(null);
     setImported(null);
@@ -70,9 +108,13 @@ export function PdfUniversalPage() {
     try {
       res = await api(`/api/pdf-forms/prefill/${cid}`);
     } catch (e) {
+      if (seq !== loadSeq.current) return;
+      // Senza i suoi dati il modulo mostrerebbe ancora quelli di prima: il cliente non resta scelto
+      setSelectedClientId('');
       toast.error(tr('Dati del cliente non caricati: {{message}}', { message: (e as Error).message }));
       return;
     }
+    if (seq !== loadSeq.current) return;
     setMode(res.mode);
     setValues(res.values || {});
     setCheckboxes(res.checkboxes || {});
@@ -122,12 +164,18 @@ export function PdfUniversalPage() {
     toast.error(message);
     return false;
   };
-  const setC = (k: string, val: boolean) => setCheckboxes((p) => ({ ...p, [k]: val }));
+  const setC = (k: string, val: boolean) => setCheckboxes((p) => {
+    const others = val ? (EXCLUSIVE.find((g) => g.includes(k)) || []).filter((x) => x !== k) : [];
+    return { ...p, ...Object.fromEntries(others.map((x) => [x, false])), [k]: val };
+  });
 
-  const validation = useMemo(() => computePdfValidationState(mode, values), [mode, values]);
+  /** Valori da stampare e salvare: quelli scritti, con l'indirizzo di fornitura già risolto. */
+  const formValues = useMemo(() => withSupplyPlace({ mode, values, checkboxes }), [mode, values, checkboxes]);
+  const validation = useMemo(() => computePdfValidationState(mode, formValues), [mode, formValues]);
 
   const handleParseUploadedPdf = async (file: File | null) => {
     if (!file) return;
+    const seq = ++loadSeq.current;
     setLoading(true);
     setImported(null);
     try {
@@ -140,14 +188,15 @@ export function PdfUniversalPage() {
         fieldCount: number;
         matchedClients: ParsedMatch[];
       }>('/api/pdf-forms/parse', { method: 'POST', body: fd });
+      if (seq !== loadSeq.current) return;
       setUploadedPdfFile(file);
       setMode(res.mode);
       setValues(res.values || {});
-      setCheckboxes(res.checkboxes || {});
+      setCheckboxes(readCheckboxes({ mode: res.mode, values: res.values || {}, checkboxes: res.checkboxes || {} }));
       setParsedSummary({ fieldCount: res.fieldCount, matchedClients: res.matchedClients || [] });
-      if (res.matchedClients?.length === 1) {
-        setSelectedClientId(String(res.matchedClients[0].id));
-      }
+      // Il cliente scelto prima non c'entra con questo PDF: resta scelto solo quello riconosciuto con certezza
+      const only = res.matchedClients?.length === 1 ? res.matchedClients[0] : null;
+      setSelectedClientId(only && (only.clientType === 'PRIVATE') === (res.mode === 'privati') ? String(only.id) : '');
       toast.success(tr('PDF letto con successo ({{fieldCount}} campi AcroForm rilevati). Controlla i dati e scegli se creare o aggiornare il cliente.', { fieldCount: res.fieldCount }));
     } catch (e) {
       toast.error(tr('PDF non letto: {{message}}', { message: (e as Error).message }));
@@ -167,7 +216,7 @@ export function PdfUniversalPage() {
         'payload',
         JSON.stringify({
           mode,
-          values,
+          values: formValues,
           checkboxes,
           targetClientId,
           attachPdf: true,
@@ -254,12 +303,13 @@ export function PdfUniversalPage() {
           method: 'POST',
           body: JSON.stringify({
             mode,
-            values,
+            values: formValues,
             checkboxes,
             validFields: validation.validFields,
             invalidFields: validation.invalidFields,
             saveToClientId: saveToDb && selectedClientId ? Number(selectedClientId) : null,
             attachToClient: attachToClient && selectedClientId ? true : false,
+            attachClientId: selectedClientId ? Number(selectedClientId) : null,
             confermaVoltura
           })
         },
@@ -283,9 +333,9 @@ export function PdfUniversalPage() {
 
   // Funzione e non componente: definito qui dentro, un componente verrebbe ricreato a ogni lettera e il cursore uscirebbe dal campo
   const vInput = ({
-    k, label, mono = false, upper = false, span = '', maxLength
-  }: { k: string; label: string; mono?: boolean; upper?: boolean; span?: string; maxLength?: number }) => {
-    const val = values[k] || '';
+    k, label, mono = false, upper = false, span = '', maxLength, disabled = false
+  }: { k: string; label: string; mono?: boolean; upper?: boolean; span?: string; maxLength?: number; disabled?: boolean }) => {
+    const val = formValues[k] || '';
     const ok = isFieldValid(k);
     const hasValidationFeedback = Boolean(validation.validFields[k] || validation.invalidFields[k]);
     return (
@@ -293,6 +343,7 @@ export function PdfUniversalPage() {
         <Input
           value={val}
           maxLength={maxLength}
+          disabled={disabled}
           onChange={(e) => setV(k, upper ? e.target.value.toUpperCase() : e.target.value)}
           className={`${mono ? 'font-mono' : ''} ${errField?.key === k ? fieldErrorClass : hasValidationFeedback ? fieldToneClass(val, ok) : ''}`}
         />
@@ -307,7 +358,8 @@ export function PdfUniversalPage() {
     </label>
   );
 
-  const fornPrefix = mode === 'privati' ? 'fornitura' : 'sede_forn';
+  const { supply: fornPrefix, same: sameKey } = placeOf(mode);
+  const sameAsMain = Boolean(checkboxes[sameKey]);
 
   return (
     <div className="space-y-5">
@@ -584,15 +636,22 @@ export function PdfUniversalPage() {
             vInput({ k: 'gas_distributore_remi', label: tr('Distributore / REMI Gas'), upper: true })
           )}
           {vInput({ k: 'gas_profilo_prelievo', label: tr('Profilo Prelievo Gas (4 car.)'), mono: true, upper: true, maxLength: 4 })}
-          <Field label={tr('Comune Fornitura')}>
-            <ComuneAutocomplete
-              value={values[`${fornPrefix}_comune`] || ''}
-              onChange={(v) => setV(`${fornPrefix}_comune`, v)}
-              onSelect={(c) => setValues((p) => ({ ...p, [`${fornPrefix}_comune`]: c.nome, [`${fornPrefix}_prov`]: c.prov }))}
-            />
-          </Field>
-          {vInput({ k: `${fornPrefix}_cap`, label: tr('CAP Fornitura'), mono: true, maxLength: 5 })}
-          {vInput({ k: `${fornPrefix}_prov`, label: tr('Prov. Fornitura'), upper: true, maxLength: 2 })}
+          <div className="md:col-span-4 pt-1">{chk(sameKey, mode === 'privati' ? tr('Fornitura allo stesso indirizzo di residenza') : tr('Fornitura allo stesso indirizzo della sede legale'))}</div>
+          {vInput({ k: `${fornPrefix}_via`, label: tr('Indirizzo Fornitura'), upper: true, disabled: sameAsMain })}
+          {vInput({ k: `${fornPrefix}_civ`, label: tr('Civico Fornitura'), disabled: sameAsMain })}
+          {sameAsMain
+            ? vInput({ k: `${fornPrefix}_comune`, label: tr('Comune Fornitura'), disabled: true })
+            : (
+              <Field label={tr('Comune Fornitura')}>
+                <ComuneAutocomplete
+                  value={values[`${fornPrefix}_comune`] || ''}
+                  onChange={(v) => setV(`${fornPrefix}_comune`, v)}
+                  onSelect={(c) => setValues((p) => ({ ...p, [`${fornPrefix}_comune`]: c.nome, [`${fornPrefix}_prov`]: c.prov }))}
+                />
+              </Field>
+            )}
+          {vInput({ k: `${fornPrefix}_cap`, label: tr('CAP Fornitura'), mono: true, maxLength: 5, disabled: sameAsMain })}
+          {vInput({ k: `${fornPrefix}_prov`, label: tr('Prov. Fornitura'), upper: true, maxLength: 2, disabled: sameAsMain })}
           {vInput({ k: 'fascia_oraria_qc', label: tr('Fascia Oraria Quality Call') })}
           {vInput({ k: 'firma_luogo_data', label: tr('Luogo e Data Firma') })}
           <div className="md:col-span-3 flex items-end gap-4 pb-1 flex-wrap">

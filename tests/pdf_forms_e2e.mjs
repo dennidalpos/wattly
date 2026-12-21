@@ -106,6 +106,51 @@ try {
   check(viaFile.status === 201 && viaFile.body.client.displayName === 'VERDI CARLA' && viaFile.body.client.sesso === 'F', 'import diretto del file PDF', JSON.stringify(viaFile.body).slice(0, 200));
   dump.viaFile = viaFile.body;
 
+  // Audit 21/12/2026: salvare la scheda dal modulo non deve rovinare dati già presenti
+  const save = (id, mode, values, checkboxes = {}, extra = {}) => A.call('POST', '/api/pdf-forms/generate', { mode, values, checkboxes, saveToClientId: id, ...extra });
+  const detailOf = async (id) => (await A.call('GET', `/api/clients/${id}`)).body;
+  const supply = (d, commodity) => d.supplyPoints.filter((s) => s.commodity === commodity);
+  const place = (s) => [s.via, s.civico, s.cap, s.comune].map((x) => x || '').join('|');
+  const cid = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'NERI', nome: 'LUCIA', residenzaVia: 'VIA ROMA', residenzaCiv: '10', residenzaCap: '46100', residenzaComune: 'MANTOVA', residenzaProv: 'MN' })).body.client.id;
+  await A.call('POST', '/api/supply-points', { clientId: cid, commodity: 'LUCE', code: 'IT001E11112222', indirizzoUgualePrincipale: true, mercatoAttuale: 'STG' });
+  await A.call('POST', '/api/supply-points', { clientId: cid, commodity: 'GAS', code: '00881111222233', indirizzoUgualePrincipale: false, via: 'VIA PO', civico: '7', cap: '20100', comune: 'MILANO', provincia: 'MI', mercatoAttuale: 'TUTELA' });
+  let pf = (await A.call('GET', `/api/pdf-forms/prefill/${cid}`)).body;
+  check(pf.checkboxes.fornitura_uguale_res && pf.values.fornitura_via === 'VIA ROMA', 'fornitura uguale alla residenza nella precompilazione');
+  const special = 'Dall’ufficio – “prova” 5 € $& $1 (x)';
+  const g1 = await save(cid, 'privati', { ...pf.values, luce_consumo_annuo: '3.200', luce_spesa_annua: '1.234,50', luce_potenza_imp: '4,5', note: special }, pf.checkboxes);
+  let det = await detailOf(cid);
+  let [L, G1] = [supply(det, 'LUCE'), supply(det, 'GAS')];
+  check(place(G1[0]) === 'VIA PO|7|20100|MILANO', 'il gas a un altro indirizzo resta al suo posto', place(G1[0]));
+  check(L[0].indirizzoUgualePrincipale && !L[0].via, 'uguale alla residenza: indirizzo non copiato sull\'utenza', place(L[0]));
+  check(L[0].consumoAnnuo === 3200 && L[0].spesaAnnua === 1234.5 && L[0].potenzaImpegnataKw === 4.5, 'numeri scritti all\'italiana', [L[0].consumoAnnuo, L[0].spesaAnnua, L[0].potenzaImpegnataKw]);
+  check(L[0].mercatoAttuale === 'STG' && G1[0].mercatoAttuale === 'TUTELA', 'mercato STG e tutela non cambiano da soli', `${L[0].mercatoAttuale} ${G1[0].mercatoAttuale}`);
+  const fd3 = new FormData();
+  fd3.append('file', new Blob([g1.body], { type: 'application/pdf' }), 'note.pdf');
+  const back = (await A.call('POST', '/api/pdf-forms/parse', fd3)).body;
+  check(back.values.note === special, 'caratteri tipografici e $ nel PDF', back.values.note);
+  await A.call('PUT', `/api/clients/${cid}`, { residenzaVia: 'VIA NUOVA' });
+  pf = (await A.call('GET', `/api/pdf-forms/prefill/${cid}`)).body;
+  check(pf.values.fornitura_via === 'VIA NUOVA', 'la fornitura segue la residenza cambiata', pf.values.fornitura_via);
+
+  await save(cid, 'privati', { ...pf.values, luce_pod: 'IT001E33334444', fornitura_via: 'VIA GARDA', fornitura_civ: '3', fornitura_cap: '37100', fornitura_comune: 'VERONA', fornitura_prov: 'VR' }, { ...pf.checkboxes, fornitura_uguale_res: false });
+  det = await detailOf(cid);
+  L = supply(det, 'LUCE');
+  check(L.length === 2 && L[0].code === 'IT001E11112222' && !L[0].via && L[1].code === 'IT001E33334444' && place(L[1]) === 'VIA GARDA|3|37100|VERONA', 'un POD diverso è un\'utenza in più, quella di prima resta', L.map((s) => `${s.code} ${place(s)}`).join(' / '));
+
+  const rev = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'GALLI', nome: 'ANNA', displayName: 'ANNA GALLI' })).body.client;
+  const pr = (await A.call('GET', `/api/pdf-forms/prefill/${rev.id}`)).body;
+  await save(rev.id, 'privati', pr.values, pr.checkboxes);
+  const same = (await detailOf(rev.id)).client;
+  check(same.displayName === 'ANNA GALLI' && !same.ccIntestatarioNome, 'salvare senza modifiche non cambia il nome in elenco', `${same.displayName} ${same.ccIntestatarioNome}`);
+
+  const wrong = await save(cid, 'business', { ragione_sociale: 'ALTRA SRL' });
+  check(wrong.status === 400 && /cliente privato/.test(wrong.body.error), 'modulo aziende su un cliente privato: rifiutato', JSON.stringify(wrong.body).slice(0, 160));
+  check((await A.call('POST', '/api/pdf-forms/import', { mode: 'business', values: { ragione_sociale: 'ALTRA SRL' }, checkboxes: {}, targetClientId: cid })).status === 400, 'anche dall\'import');
+  const before = (await detailOf(cid));
+  const only = await A.call('POST', '/api/pdf-forms/generate', { mode: 'privati', values: { cognome: 'ALTRO' }, checkboxes: {}, attachToClient: true, attachClientId: cid });
+  const after = await detailOf(cid);
+  check(only.status === 200 && after.media.length === before.media.length + 1 && after.client.cognome === 'NERI', 'copia tra gli allegati senza aggiornare la scheda');
+
   // Permessi
   check((await session(srv.base, 'PdfForms/1.0').call('GET', '/api/pdf-forms/prefill/1')).status === 401, 'senza login: 401');
   await A.call('POST', '/api/users', { username: 'agentepdf', fullName: 'Agente PDF', role: 'agent', password: 'Provvisoria1' });
@@ -113,6 +158,7 @@ try {
   await G.login('agentepdf', 'Provvisoria1', 'AgentePdf2027');
   check((await G.call('GET', '/api/pdf-forms/prefill/1')).status === 404, 'altro agente: precompilazione negata');
   check((await G.call('POST', '/api/pdf-forms/generate', { mode: 'privati', values: {}, checkboxes: {}, saveToClientId: 1 })).status === 403, 'altro agente: salvataggio negato');
+  check((await G.call('POST', '/api/pdf-forms/generate', { mode: 'privati', values: {}, checkboxes: {}, attachToClient: true, attachClientId: 1 })).status === 403, 'altro agente: allegato negato');
   check((await G.call('PUT', '/api/pdf-forms/templates/settings', {})).status === 403, 'agente: intestazione dei modelli non modificabile');
 } catch (e) {
   c.fail();

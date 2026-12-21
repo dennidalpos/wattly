@@ -131,7 +131,10 @@ function toHandle(user: AuthUser) {
   const expiringCount = (sqlite
     .prepare(`SELECT COUNT(*) as n FROM contracts c WHERE c.expiry_date IS NOT NULL AND c.expiry_date <= ? AND c.status IN ('ATTIVO','SCADUTO')${cScope}`)
     .get(horizon, ...args) as { n: number }).n;
-  return { ko: [...portalKo, ...ownKo], expiringCount, horizon };
+  const expiredCount = (sqlite
+    .prepare(`SELECT COUNT(*) as n FROM contracts c WHERE c.expiry_date IS NOT NULL AND c.expiry_date < ? AND c.status IN ('ATTIVO','SCADUTO')${cScope}`)
+    .get(new Date().toISOString().slice(0, 10), ...args) as { n: number }).n;
+  return { ko: [...portalKo, ...ownKo], expiringCount, expiredCount, horizon };
 }
 
 /** Contatori del menu: gli stessi numeri di Oggi. */
@@ -155,7 +158,7 @@ dashboardRouter.get('/today', (req, res) => {
   const args = all ? [] : [user.id];
 
   // 1. Pratiche KO e quante forniture da ricontattare
-  const { ko, expiringCount, horizon } = toHandle(user);
+  const { ko, expiringCount, expiredCount, horizon } = toHandle(user);
 
   // 2. Cambi di stato degli ultimi 7 giorni
   const changes = sqlite
@@ -222,7 +225,7 @@ dashboardRouter.get('/today', (req, res) => {
     changes,
     expiring,
     expiringCount,
-    expiredCount: expiring.filter((e) => e.scadenza < today).length,
+    expiredCount,
     docs,
     openOnPortal: open.n,
     cteExpiring: cte.n

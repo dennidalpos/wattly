@@ -17,17 +17,32 @@ export function formatAddress(a: AddressParts): string {
   return parts.join(', ');
 }
 
+const sameTown = (a: string | null, b: string | null) => (a || '').trim().toUpperCase() === (b || '').trim().toUpperCase();
+
 /**
- * Indirizzo di fornitura effettivo: quello dell'utenza se compilato, altrimenti
- * (utenza "uguale all'indirizzo principale") la residenza/sede del cliente.
+ * Indirizzo di fornitura effettivo, sempre preso in blocco da una sola parte (mai via di uno e CAP dell'altro):
+ * quello dell'utenza se ha la via, o se è in un comune diverso dalla residenza/sede; altrimenti, per un'utenza
+ * "uguale all'indirizzo principale", la residenza/sede del cliente.
  */
+export function supplyAddressParts(
+  sp: AddressParts & { sameAsMain: number | boolean | null },
+  main: AddressParts
+): AddressParts {
+  const elsewhere = Boolean((sp.comune || '').trim()) && !sameTown(sp.comune, main.comune);
+  return !sp.sameAsMain || (sp.via || '').trim() || elsewhere ? sp : main;
+}
+
+/** Stesso indirizzo: via, civico e comune uguali senza badare a maiuscole e spazi. */
+export function sameAddress(a: AddressParts, b: AddressParts): boolean {
+  const n = (v: string | null) => (v || '').toUpperCase().replace(/[^A-Z0-9À-Ú]+/g, '');
+  return n(a.via) === n(b.via) && n(a.civico) === n(b.civico) && n(a.comune) === n(b.comune);
+}
+
 export function supplyAddress(
   sp: AddressParts & { sameAsMain: number | boolean | null },
   main: AddressParts
 ): string {
-  const own = formatAddress(sp);
-  if (own) return own;
-  return sp.sameAsMain ? formatAddress(main) : '';
+  return formatAddress(supplyAddressParts(sp, main));
 }
 
 /** Colonne SQL da selezionare con alias `sp` (supply_points) e `cl` (clients) per usare supplyAddressFromRow. */
@@ -46,7 +61,8 @@ export function supplyAddressFromRow(r: Record<string, unknown>): string {
 
 /** Espressione SQL testuale (per LIKE) dell'indirizzo di fornitura; alias `sp` e `cl`. */
 export const SUPPLY_ADDRESS_SQL = `(CASE
-  WHEN COALESCE(sp.via,'') <> '' OR COALESCE(sp.comune,'') <> '' THEN
+  WHEN COALESCE(sp.via,'') <> '' OR sp.indirizzo_uguale_principale = 0
+    OR (COALESCE(sp.comune,'') <> '' AND UPPER(TRIM(sp.comune)) <> UPPER(TRIM(COALESCE(cl.residenza_comune,'')))) THEN
     COALESCE(sp.via,'') || ' ' || COALESCE(sp.civico,'') || ' ' || COALESCE(sp.cap,'') || ' ' || COALESCE(sp.comune,'') || ' ' || COALESCE(sp.provincia,'')
   WHEN sp.indirizzo_uguale_principale = 1 THEN
     COALESCE(cl.residenza_via,'') || ' ' || COALESCE(cl.residenza_civ,'') || ' ' || COALESCE(cl.residenza_cap,'') || ' ' || COALESCE(cl.residenza_comune,'') || ' ' || COALESCE(cl.residenza_prov,'')

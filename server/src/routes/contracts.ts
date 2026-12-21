@@ -2,8 +2,8 @@ import { Router } from 'express';
 import { eq } from 'drizzle-orm';
 import { db, sqlite } from '../db/connection.js';
 import { contracts, mediaFiles, suppliers, supplyPoints, timelineEvents } from '../db/schema.js';
-import { assertClientAccess, assertSupplyPointOfClient, canAccessAll, requireAuth } from '../middleware/auth.js';
-import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow } from '../services/address.js';
+import { assertClientAccess, assertSupplyPointOfClient, canAccessAll, HttpError, requireAuth } from '../middleware/auth.js';
+import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow, supplyAddressParts } from '../services/address.js';
 
 export const DEFAULT_MANDATE_CHANNEL = 'Portale mandante';
 import { addMonthsIso } from '../../../shared/src/validators.js';
@@ -13,6 +13,17 @@ import { getMandate, resolveContractMandate } from '../services/mandates.js';
 import { ruleSourcesInfo } from '../services/supplier-info.js';
 import { findPlan } from '../services/mandate-plans.js';
 import { getSettings } from '../services/settings.js';
+
+/** Utenza della pratica: del cliente, e luce con luce, gas con gas (una pratica dual può stare su entrambe). */
+function supplyPointForContract(supplyPointId: unknown, clientId: number, commodity: string): number | null {
+  const id = assertSupplyPointOfClient(supplyPointId, clientId);
+  if (!id || commodity === 'DUAL') return id;
+  const sp = sqlite.prepare('SELECT commodity FROM supply_points WHERE id = ?').get(id) as { commodity: string };
+  if (sp.commodity === commodity) return id;
+  throw new HttpError(400, commodity === 'GAS'
+    ? 'La pratica è per il gas ma l\'utenza scelta è un POD luce: scegli un PDR o cambia la commodity.'
+    : 'La pratica è per la luce ma l\'utenza scelta è un PDR gas: scegli un POD o cambia la commodity.', { field: 'supplyPointId' });
+}
 
 export const contractsRouter = Router();
 contractsRouter.use(requireAuth);
@@ -163,12 +174,15 @@ contractsRouter.post('/validate-rules', async (req, res, next) => {
       latestBillDate: b.latestBillDate || null
     });
 
+    const main = { via: clientObj.residenzaVia || null, civico: clientObj.residenzaCiv || null, cap: clientObj.residenzaCap || null, comune: clientObj.residenzaComune || null, provincia: clientObj.residenzaProv || null };
+    // Comune, provincia e CAP dallo stesso indirizzo: quello dell'utenza o, se non ne ha uno suo, la residenza
+    const place = spObj && (spObj.via || spObj.comune || spObj.cap) ? supplyAddressParts({ ...spObj, sameAsMain: spObj.indirizzoUgualePrincipale ?? false }, main) : main;
     const terr = checkTerritorialSellability({
       supplierSlug: supRow.slug,
       commodity,
-      comune: spObj?.comune || clientObj.residenzaComune || null,
-      provincia: spObj?.provincia || clientObj.residenzaProv || null,
-      cap: spObj?.cap || clientObj.residenzaCap || null,
+      comune: place.comune || null,
+      provincia: place.provincia || null,
+      cap: place.cap || null,
       remiCode: spObj?.gasRemi || null
     });
     if (terr.status !== 'NOT_APPLICABLE') {
@@ -221,7 +235,7 @@ contractsRouter.post('/', async (req, res, next) => {
       .insert(contracts)
       .values({
         clientId,
-        supplyPointId: assertSupplyPointOfClient(b.supplyPointId, clientId),
+        supplyPointId: supplyPointForContract(b.supplyPointId, clientId, b.commodity || 'LUCE'),
         // La pratica appartiene sempre all'assegnatario del cliente
         assignedAgentId: client.assignedAgentId,
         supplierId,
@@ -336,25 +350,32 @@ contractsRouter.put('/:id', async (req, res, next) => {
     const durationMonths = b.durationMonths !== undefined ? (b.durationMonths ? Number(b.durationMonths) : null) : existing.durationMonths;
     const isIndefinite = b.isIndefinite !== undefined ? Boolean(b.isIndefinite) : existing.isIndefinite;
     let expiryDate = b.expiryDate !== undefined ? (b.expiryDate || null) : existing.expiryDate;
-    if (!expiryDate && activationDate && durationMonths && !isIndefinite) {
+    const termChanged = activationDate !== existing.activationDate || durationMonths !== existing.durationMonths;
+    // Scadenza calcolata dall'app e non ritoccata a mano: segue attivazione e durata corrette
+    const autoExpiry = existing.activationDate && existing.durationMonths ? addMonthsIso(existing.activationDate, existing.durationMonths) : null;
+    const followsTerm = termChanged && Boolean(expiryDate) && expiryDate === existing.expiryDate && expiryDate === autoExpiry;
+    if ((!expiryDate || followsTerm) && activationDate && durationMonths && !isIndefinite) {
       expiryDate = addMonthsIso(activationDate, durationMonths);
     }
 
     const now = new Date().toISOString();
     const newStatus = b.status ?? existing.status;
+    const newCommodity = b.commodity ?? existing.commodity;
+    const spChanged = (b.supplyPointId !== undefined && Number(b.supplyPointId || 0) !== Number(existing.supplyPointId || 0)) || newCommodity !== existing.commodity;
+    const newSupplyPointId = spChanged ? supplyPointForContract(b.supplyPointId !== undefined ? b.supplyPointId : existing.supplyPointId, existing.clientId, newCommodity) : existing.supplyPointId;
     // Mandato: se indicato deve essere dell'agente che ha in carico il cliente; '' / null lo scollega
     const mandate = b.mandateId !== undefined ? resolveContractMandate(b.mandateId, client.assignedAgentId) : undefined;
 
     await db
       .update(contracts)
       .set({
-        supplyPointId: b.supplyPointId !== undefined ? assertSupplyPointOfClient(b.supplyPointId, existing.clientId) : existing.supplyPointId,
+        supplyPointId: newSupplyPointId,
         assignedAgentId: client.assignedAgentId,
         supplierId: b.supplierId !== undefined ? (b.supplierId ? Number(b.supplierId) : null) : existing.supplierId,
         supplierName: b.supplierName ?? existing.supplierName,
         mandateId: mandate === undefined ? existing.mandateId : mandate?.id ?? null,
         mandateChannel: mandate ? mandate.label : b.mandateChannel ?? existing.mandateChannel,
-        commodity: b.commodity ?? existing.commodity,
+        commodity: newCommodity,
         operationType: b.operationType ?? existing.operationType,
         offerName: b.offerName !== undefined ? b.offerName : existing.offerName,
         cteCode: b.cteCode !== undefined ? b.cteCode : existing.cteCode,
@@ -384,9 +405,10 @@ contractsRouter.put('/:id', async (req, res, next) => {
     if (newStatus !== existing.status || (activationDate && activationDate !== existing.activationDate)) {
       await db.insert(timelineEvents).values({
         clientId: existing.clientId,
-        supplyPointId: existing.supplyPointId,
+        supplyPointId: newSupplyPointId,
         contractId: id,
-        eventDate: activationDate || now.slice(0, 10),
+        // La data di attivazione vale per l'attivazione; ogni altro cambio di stato è di oggi
+        eventDate: activationDate && (activationDate !== existing.activationDate || newStatus === 'ATTIVO') ? activationDate : now.slice(0, 10),
         eventType: newStatus === 'KO' ? 'KO' : newStatus === 'PAGATO' ? 'PAGAMENTO' : newStatus === 'ATTIVO' ? 'ATTIVAZIONE' : 'NOTA',
         supplierName: b.supplierName ?? existing.supplierName,
         offerCte: b.offerName ?? existing.offerName,

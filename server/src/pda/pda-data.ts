@@ -1,5 +1,6 @@
 import { sqlite } from '../db/connection.js';
 import { getSettings } from '../services/settings.js';
+import { supplyAddressParts } from '../services/address.js';
 import { agentCodeFor } from '../services/mandates.js';
 import type { AuthUser } from '../middleware/auth.js';
 import type { PdaData, PdaTemplate } from './pda-types.js';
@@ -41,6 +42,26 @@ const fullAddr = (via: string, civ: string, cap: string, comune: string, prov: s
 };
 
 const DOC_LABELS: Record<string, string> = { CI: "CARTA D'IDENTITÀ", PATENTE: 'PATENTE', PASSAPORTO: 'PASSAPORTO' };
+/** Codice del tipo di documento da un testo scritto a mano ("Carta d'identità", "patente"…); '' se non riconosciuto. */
+function docCode(v: unknown): string {
+  const s = up(v);
+  if (/^C\.?\s*I\.?$|IDENTIT/.test(s)) return 'CI';
+  if (s.startsWith('PATENTE')) return 'PATENTE';
+  if (s.startsWith('PASSAPORTO')) return 'PASSAPORTO';
+  return '';
+}
+
+/** Forma giuridica stampabile: i codici doppi della scheda (SRL/SPA, SNC/SAS) si sciolgono con la ragione sociale. */
+export function legalForm(code: unknown, companyName: unknown): string {
+  const c = up(code);
+  const name = ` ${up(companyName).replace(/\./g, '').replace(/[^A-Z0-9]+/g, ' ')} `;
+  if (c === 'SRL_SPA') return name.includes(' SRLS ') ? 'SRLS' : name.includes(' SRL ') ? 'SRL' : name.includes(' SPA ') ? 'SPA' : 'SRL / SPA';
+  if (c === 'SNC_SAS') return name.includes(' SNC ') ? 'SNC' : name.includes(' SAS ') ? 'SAS' : 'SNC / SAS';
+  if (c === 'DITTA_IND') return 'DITTA INDIVIDUALE';
+  if (c === 'ASS_ENTE') return 'ASSOCIAZIONE / ENTE';
+  return c;
+}
+
 const TENSION: Record<string, string> = { BT_230: '230', BT_400: '400', MT: 'MT' };
 
 /**
@@ -103,13 +124,12 @@ export function loadPdaContext(clientId: number): PdaContext {
   return { client, supplyPoints, contracts };
 }
 
-/** Offerta proposta: contratto più recente con lo stesso fornitore sull'utenza, poi qualunque contratto del fornitore. */
+/** Offerta proposta: contratto più recente con lo stesso fornitore sull'utenza, poi qualunque contratto del fornitore; i KO per ultimi. */
 function pickOffer(contracts: Row[], spId: number | null | undefined, commodity: 'LUCE' | 'GAS', supplierSlug?: string): { offer: string; cte: string } {
   const sameCommodity = (c: Row) => c.commodity === commodity || c.commodity === 'DUAL';
   const bySupplier = supplierSlug ? contracts.filter((c) => c.supplier_slug === supplierSlug && sameCommodity(c)) : [];
-  const pick =
-    bySupplier.find((c) => spId && c.supply_point_id === spId) ||
-    bySupplier[0];
+  const best = (list: Row[]) => list.find((c) => spId && c.supply_point_id === spId) || list[0];
+  const pick = best(bySupplier.filter((c) => c.status !== 'KO')) || best(bySupplier);
   return { offer: up(pick?.offer_name), cte: up(pick?.cte_code) };
 }
 
@@ -151,16 +171,25 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
   const fattProv = fattDiversa ? up(c.fatturazione_prov) : resProv;
 
   const intestatario = isBusiness ? up(c.ragione_sociale || c.display_name) : [nome, cognome].filter(Boolean).join(' ') || up(c.display_name);
-  const sameHolder = (c.cc_intestatario_tipo || 'STESSO') === 'STESSO';
-  const sepaNome = sameHolder ? intestatario : up(c.cc_intestatario_nome);
-  const sepaCf = sameHolder ? up(isBusiness ? c.partita_iva || c.cf_azienda : c.codice_fiscale) : up(c.cc_intestatario_cf);
+  // Intestatario del conto: chi è scritto nella scheda. Se manca: il cliente (stesso intestatario o cointestato),
+  // la persona del titolare (ditta con conto personale); per un intestatario diverso resta da completare
+  const ccTipo = String(c.cc_intestatario_tipo || 'STESSO');
+  const holderIsClient = ccTipo === 'STESSO' || ccTipo === 'COINTESTATO';
+  const holderIsOwner = ccTipo === 'DITTA_PF';
+  const holderCf = up(isBusiness ? c.partita_iva || c.cf_azienda : c.codice_fiscale);
+  const sepaNome = (ccTipo === 'STESSO' ? '' : up(c.cc_intestatario_nome)) || (holderIsClient ? intestatario : holderIsOwner ? rappNome || [nome, cognome].filter(Boolean).join(' ') : '');
+  const sepaCf = (ccTipo === 'STESSO' ? '' : up(c.cc_intestatario_cf)) || (holderIsClient ? holderCf : holderIsOwner ? up(c.rapp_cf || c.codice_fiscale) : '');
+  const bollettino = c.modalita_pagamento === 'BOLLETTINO';
+  // I contatti di un'azienda si aggiornano in Anagrafica come email amministrativa e cellulare del referente
+  const cellulare = raw(isBusiness ? c.rapp_cellulare || c.cellulare : c.cellulare || c.rapp_cellulare).replace(/\s+/g, '');
 
   const spAddr = (sp: Row | undefined) => {
     if (!sp) return { via: '', civ: '', cap: '', comune: '', prov: '' };
-    const same = Boolean(sp.indirizzo_uguale_principale) && !sp.via;
-    return same
-      ? { via: resVia, civ: resCivico, cap: resCap, comune: resComune, prov: resProv }
-      : { via: up(sp.via), civ: up(sp.civico), cap: raw(sp.cap), comune: up(sp.comune), prov: up(sp.provincia) };
+    const a = supplyAddressParts(
+      { sameAsMain: Number(sp.indirizzo_uguale_principale), via: sp.via, civico: sp.civico, cap: sp.cap, comune: sp.comune, provincia: sp.provincia },
+      { via: c.residenza_via, civico: c.residenza_civ, cap: c.residenza_cap, comune: c.residenza_comune, provincia: c.residenza_prov }
+    );
+    return { via: up(a.via), civ: up(a.civico), cap: raw(a.cap), comune: up(a.comune), prov: up(a.provincia) };
   };
   const la = spAddr(luce);
   const ga = spAddr(gas);
@@ -172,7 +201,7 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
     !sp || !sp.tipologia_cliente ? undefined : sp.tipologia_cliente === 'dom_res';
 
   const fascia = fasciaKey(c.fascia_oraria_qc);
-  return {
+  return withSupplyAddress({
     // Generali
     oggi,
     oggiOra: `${oggi} ${pad(now.getHours())}:${pad(now.getMinutes())}`,
@@ -199,8 +228,8 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
     docRilascio: fmtDate(c.doc_rilascio),
     docScadenza: fmtDate(c.doc_scadenza),
     // Contatti
-    email: low(c.email || c.email_amm),
-    cellulare: raw(c.cellulare || c.rapp_cellulare).replace(/\s+/g, ''),
+    email: low(isBusiness ? c.email_amm || c.email : c.email || c.email_amm),
+    cellulare,
     telefono: raw(c.telefono_fisso).replace(/\s+/g, ''),
     // Fascia di contatto telefonico (quality call): valore libero o MATTINA / CENTRALE / POMERIGGIO
     fasciaContatto: raw(c.fascia_oraria_qc),
@@ -215,7 +244,7 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
     ragioneSociale: isBusiness ? up(c.ragione_sociale || c.display_name) : '',
     piva: up(c.partita_iva),
     cfAzienda: up(c.cf_azienda || c.partita_iva),
-    formaGiuridica: up(c.forma_giuridica),
+    formaGiuridica: legalForm(c.forma_giuridica, c.ragione_sociale || c.display_name),
     sdi: up(c.sdi),
     ateco: raw(c.ateco),
     settoreMerceologico: up(c.settore_merceologico),
@@ -249,8 +278,10 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
     fattIndirizzo: joinAddr(fattVia, fattCivico),
     fattIndirizzoCompleto: fullAddr(fattVia, fattCivico, fattCap, fattComune, fattProv),
     // Pagamento
-    pagamentoSdd: (c.modalita_pagamento || 'SDD') !== 'BOLLETTINO' && Boolean(c.iban),
-    pagamentoLabel: (c.modalita_pagamento || 'SDD') === 'BOLLETTINO' ? 'BOLLETTINO' : 'SDD',
+    // Con l'addebito scelto ma senza IBAN non si segna né l'uno né l'altro: il dato manca, non è un bollettino
+    pagamentoSdd: !bollettino && Boolean(raw(c.iban)),
+    pagamentoBollettino: bollettino,
+    pagamentoLabel: bollettino ? 'BOLLETTINO' : 'SDD',
     ...splitIban(raw(c.iban)),
     sepaNome,
     sepaCf,
@@ -314,12 +345,19 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
     consProfilazione: Boolean(c.consenso_profilazione),
     consTerzi: Boolean(c.consenso_terzi),
     rinunciaRipensamento: Boolean(c.rinuncia_ripensamento)
-  };
+  });
+}
+
+/** Indirizzo dei moduli con un solo indirizzo di fornitura: tutto quello della luce o, se manca, tutto quello del gas. */
+function withSupplyAddress(d: PdaData): PdaData {
+  const from = d.luceVia || d.luceComune ? 'luce' : 'gas';
+  return { ...d, fornVia: d[`${from}Via`], fornCivico: d[`${from}Civico`], fornCap: d[`${from}Cap`], fornComune: d[`${from}Comune`], fornProv: d[`${from}Prov`] };
 }
 
 /** Etichette e gruppi dei dati mostrati nella revisione prima della compilazione. */
 export const PDA_FIELD_LABELS: Array<{ key: string; label: string; group: string; kind?: 'bool' }> = [
-  { key: 'nomeCognome', label: 'Nome e cognome', group: 'Intestatario' },
+  { key: 'cognome', label: 'Cognome', group: 'Intestatario' },
+  { key: 'nome', label: 'Nome', group: 'Intestatario' },
   { key: 'cf', label: 'Codice fiscale', group: 'Intestatario' },
   { key: 'sesso', label: 'Sesso (M/F)', group: 'Intestatario' },
   { key: 'nascitaData', label: 'Data di nascita', group: 'Intestatario' },
@@ -339,6 +377,10 @@ export const PDA_FIELD_LABELS: Array<{ key: string; label: string; group: string
   { key: 'rea', label: 'Numero REA', group: 'Azienda' },
   { key: 'rappNomeCognome', label: 'Legale rappresentante', group: 'Azienda' },
   { key: 'rappCf', label: 'CF legale rappresentante', group: 'Azienda' },
+  { key: 'rappDocTipo', label: 'Documento del rappresentante: tipo', group: 'Azienda' },
+  { key: 'rappDocNumero', label: 'Documento del rappresentante: numero', group: 'Azienda' },
+  { key: 'rappDocEmessoDa', label: 'Documento del rappresentante: emesso da', group: 'Azienda' },
+  { key: 'rappDocRilascio', label: 'Documento del rappresentante: data rilascio', group: 'Azienda' },
   { key: 'email', label: 'Email', group: 'Contatti' },
   { key: 'pec', label: 'PEC', group: 'Contatti' },
   { key: 'cellulare', label: 'Cellulare', group: 'Contatti' },
@@ -356,11 +398,15 @@ export const PDA_FIELD_LABELS: Array<{ key: string; label: string; group: string
   { key: 'sepaNome', label: 'Intestatario conto', group: 'Pagamento' },
   { key: 'sepaCf', label: 'CF / P.IVA intestatario conto', group: 'Pagamento' },
   { key: 'pagamentoSdd', label: 'Addebito diretto SDD', group: 'Pagamento', kind: 'bool' },
+  { key: 'pagamentoBollettino', label: 'Bollettino postale', group: 'Pagamento', kind: 'bool' },
   { key: 'bollettaWeb', label: 'Bolletta digitale', group: 'Pagamento', kind: 'bool' },
   { key: 'pod', label: 'POD', group: 'Luce' },
   { key: 'offertaLuce', label: 'Offerta luce', group: 'Luce' },
-  { key: 'luceIndirizzo', label: 'Indirizzo fornitura luce', group: 'Luce' },
+  { key: 'luceVia', label: 'Via fornitura luce', group: 'Luce' },
+  { key: 'luceCivico', label: 'Civico fornitura luce', group: 'Luce' },
+  { key: 'luceCap', label: 'CAP fornitura luce', group: 'Luce' },
   { key: 'luceComune', label: 'Comune fornitura luce', group: 'Luce' },
+  { key: 'luceProv', label: 'Provincia fornitura luce', group: 'Luce' },
   { key: 'luceConsumo', label: 'Consumo annuo (kWh)', group: 'Luce' },
   { key: 'lucePotenza', label: 'Potenza impegnata (kW)', group: 'Luce' },
   { key: 'luceFornitore', label: 'Fornitore attuale luce', group: 'Luce' },
@@ -370,8 +416,11 @@ export const PDA_FIELD_LABELS: Array<{ key: string; label: string; group: string
   { key: 'luceBioraria', label: 'Opzione bioraria', group: 'Luce', kind: 'bool' },
   { key: 'pdr', label: 'PDR', group: 'Gas' },
   { key: 'offertaGas', label: 'Offerta gas', group: 'Gas' },
-  { key: 'gasIndirizzo', label: 'Indirizzo fornitura gas', group: 'Gas' },
+  { key: 'gasVia', label: 'Via fornitura gas', group: 'Gas' },
+  { key: 'gasCivico', label: 'Civico fornitura gas', group: 'Gas' },
+  { key: 'gasCap', label: 'CAP fornitura gas', group: 'Gas' },
   { key: 'gasComune', label: 'Comune fornitura gas', group: 'Gas' },
+  { key: 'gasProv', label: 'Provincia fornitura gas', group: 'Gas' },
   { key: 'gasConsumo', label: 'Consumo annuo (Smc)', group: 'Gas' },
   { key: 'gasFornitore', label: 'Fornitore attuale gas', group: 'Gas' },
   { key: 'gasRemi', label: 'REMI', group: 'Gas' },
@@ -397,8 +446,27 @@ export function applyOverrides(base: PdaData, overrides: Record<string, unknown>
     else d[k] = v === null || v === undefined ? '' : String(v);
   }
   if ('iban' in overrides) Object.assign(d, splitIban(String(d.iban || '')));
-  if ('nomeCognome' in overrides && !d.isBusiness) d.intestatario = d.nomeCognome;
-  if ('ragioneSociale' in overrides && d.isBusiness) d.intestatario = d.ragioneSociale;
+  const t = (k: string) => String(d[k] || '').trim();
+  const changed = (...keys: string[]) => keys.some((k) => k in overrides);
+  if (changed('nome', 'cognome')) {
+    d.nomeCognome = [t('nome'), t('cognome')].filter(Boolean).join(' ');
+    d.cognomeNome = [t('cognome'), t('nome')].filter(Boolean).join(' ');
+  }
+  else if (changed('nomeCognome')) d.cognomeNome = d.nomeCognome;
+  if (changed('nome', 'cognome', 'nomeCognome') && !d.isBusiness) d.intestatario = d.nomeCognome;
+  if (changed('ragioneSociale') && d.isBusiness) d.intestatario = d.ragioneSociale;
+  // Il conto intestato al cliente segue le correzioni dell'intestatario
+  if (!changed('sepaNome') && base.sepaNome === base.intestatario) d.sepaNome = d.intestatario;
+  const holderCf = (x: PdaData) => (x.isBusiness ? x.piva || x.cfAzienda : x.cf);
+  if (!changed('sepaCf') && base.sepaCf === holderCf(base)) d.sepaCf = holderCf(d);
+  // Addebito: vale la spunta dell'agente, altrimenti la scelta della scheda con l'IBAN (anche scritto adesso)
+  if (changed('pagamentoSdd') && d.pagamentoSdd) d.pagamentoBollettino = false;
+  else if (changed('pagamentoBollettino') && d.pagamentoBollettino) d.pagamentoSdd = false;
+  else if (!changed('pagamentoSdd')) d.pagamentoSdd = !d.pagamentoBollettino && Boolean(t('iban'));
+  d.pagamentoLabel = d.pagamentoBollettino ? 'BOLLETTINO' : 'SDD';
+  if (changed('docTipo')) d.docTipoCodice = docCode(d.docTipo);
+  if (changed('rappDocTipo')) d.rappDocTipoCodice = docCode(d.rappDocTipo);
+  if (changed('cellulare') && d.isBusiness) d.rappCellulare = d.cellulare;
   d.resIndirizzo = joinAddr(String(d.resVia || ''), String(d.resCivico || ''));
   d.resIndirizzoCompleto = fullAddr(String(d.resVia || ''), String(d.resCivico || ''), String(d.resCap || ''), String(d.resComune || ''), String(d.resProv || ''));
   if (!d.fattDiversa) {
@@ -407,21 +475,17 @@ export function applyOverrides(base: PdaData, overrides: Record<string, unknown>
       fattIndirizzo: d.resIndirizzo, fattIndirizzoCompleto: d.resIndirizzoCompleto
     });
   }
-  if ('luceIndirizzo' in overrides) {
-    d.luceVia = d.luceIndirizzo;
-    d.luceCivico = '';
-  }
-  if ('gasIndirizzo' in overrides) {
-    d.gasVia = d.gasIndirizzo;
-    d.gasCivico = '';
-  }
-  if ('luceComune' in overrides || 'luceIndirizzo' in overrides) {
-    d.luceIndirizzoCompleto = fullAddr(String(d.luceIndirizzo || ''), '', String(d.luceCap || ''), String(d.luceComune || ''), String(d.luceProv || ''));
-  }
-  if ('gasComune' in overrides || 'gasIndirizzo' in overrides) {
-    d.gasIndirizzoCompleto = fullAddr(String(d.gasIndirizzo || ''), '', String(d.gasCap || ''), String(d.gasComune || ''), String(d.gasProv || ''));
+  for (const s of ['luce', 'gas']) {
+    if (changed(`${s}Indirizzo`)) {
+      d[`${s}Via`] = d[`${s}Indirizzo`];
+      d[`${s}Civico`] = '';
+    }
+    if (['Indirizzo', 'Via', 'Civico', 'Cap', 'Comune', 'Prov'].some((k) => changed(`${s}${k}`))) {
+      d[`${s}Indirizzo`] = joinAddr(t(`${s}Via`), t(`${s}Civico`));
+      d[`${s}IndirizzoCompleto`] = fullAddr(t(`${s}Via`), t(`${s}Civico`), t(`${s}Cap`), t(`${s}Comune`), t(`${s}Prov`));
+    }
   }
   if ('pod' in overrides) d.haLuce = Boolean(d.pod) || Boolean(base.haLuce);
   if ('pdr' in overrides) d.haGas = Boolean(d.pdr) || Boolean(base.haGas);
-  return d;
+  return withSupplyAddress(d);
 }

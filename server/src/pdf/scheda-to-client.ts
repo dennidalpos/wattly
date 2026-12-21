@@ -1,6 +1,10 @@
 import { eq } from 'drizzle-orm';
 import { db } from '../db/connection.js';
 import { clients, supplyPoints, timelineEvents } from '../db/schema.js';
+import { HttpError } from '../middleware/auth.js';
+import { displayNameAfterEdit } from '../services/client-identity.js';
+import { sameAddress, supplyAddressParts, type AddressParts } from '../services/address.js';
+import { validatePDR, validatePOD } from '../../../shared/src/validators.js';
 import { joinDateParts } from './date-parts.js';
 
 /* Dalla Scheda raccolta dati al gestionale: i valori del modulo diventano scheda cliente e utenze.
@@ -26,11 +30,33 @@ export async function noteVolture(clientId: number, codes: string[], userId: num
   }
 }
 
-function parseNumOrNull(val?: string): number | null {
-  const s = String(val || '').trim().replace(',', '.');
-  if (!s) return null;
+/**
+ * Numero scritto all'italiana su un modulo: "1.234,5", "2700 kWh", "€ 650". Un solo punto seguito da tre cifre è un
+ * separatore delle migliaia per consumi e spese ("3.200" = 3200) e un decimale per le potenze ("3.300" = 3,3 kW).
+ */
+export function parseItalianNumber(val: string | null | undefined, opts?: { decimalPoint?: boolean }): number | null {
+  let s = String(val || '').trim().replace(/^€\s*/, '').replace(/\s*(€|[a-z][a-z/³]*)$/i, '').replace(/\s+/g, '');
+  if (!/^\d[\d.,]*$/.test(s)) return null;
+  const comma = s.lastIndexOf(',');
+  const dot = s.lastIndexOf('.');
+  if (comma >= 0 && dot >= 0) s = comma > dot ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+  else if (comma >= 0) s = s.replace(',', '.');
+  else if (!opts?.decimalPoint && /^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
   const n = Number(s);
-  return isNaN(n) ? null : n;
+  return Number.isNaN(n) ? null : n;
+}
+
+/** Una casella del modulo può valere più voci del gestionale: se quella già salvata è tra queste, resta. */
+const keepIfSameBox = (current: string | null | undefined, chosen: string | null, sameBox: string[]) =>
+  chosen && current && sameBox.includes(chosen) && sameBox.includes(current) ? current : chosen;
+
+/** Il modulo per privati va su una scheda privata, quello per aziende su un'azienda o un condominio. */
+export function assertFormMatchesClient(mode: 'privati' | 'business', client: { clientType: string; displayName: string }) {
+  const isPrivate = client.clientType === 'PRIVATE';
+  if (isPrivate === (mode === 'privati')) return;
+  throw new HttpError(400, isPrivate
+    ? `Questo è il modulo per aziende, ma «${client.displayName}» è un cliente privato: scegli un altro cliente o usa il modulo per privati.`
+    : `Questo è il modulo per privati, ma «${client.displayName}» è un'azienda o un condominio: scegli un altro cliente o usa il modulo per aziende.`);
 }
 
 export function buildClientPayloadFromPdf(
@@ -66,7 +92,7 @@ export function buildClientPayloadFromPdf(
   if (mode === 'privati') {
     const cognome = values.cognome || existing?.cognome || '';
     const nome = values.nome || existing?.nome || '';
-    const displayName = `${cognome} ${nome}`.trim().toUpperCase() || existing?.displayName || 'NUOVO CLIENTE PDF';
+    const displayName = (existing && displayNameAfterEdit(existing, { cognome, nome })) || `${cognome} ${nome}`.trim().toUpperCase() || existing?.displayName || 'NUOVO CLIENTE PDF';
     Object.assign(payload, {
       clientType: 'PRIVATE',
       cognome: cognome || null,
@@ -92,8 +118,9 @@ export function buildClientPayloadFromPdf(
       residenzaProv: values.residenza_prov || existing?.residenzaProv || null,
       iban: values.iban ? values.iban.toUpperCase().replace(/\s+/g, '') : (existing?.iban || null),
       ccIntestatarioTipo: checkboxes.cc_cointestato ? 'COINTESTATO' : checkboxes.cc_diverso ? 'DIVERSO' : checkboxes.cc_stesso_cliente ? 'STESSO' : (existing?.ccIntestatarioTipo || 'STESSO'),
-      ccIntestatarioNome: values.cc_intestatario_nome || existing?.ccIntestatarioNome || null,
-      ccIntestatarioCf: values.cc_intestatario_cf || existing?.ccIntestatarioCf || null,
+      // Conto del cliente stesso: il nome è quello della scheda, non se ne salva una copia che poi resterebbe vecchia
+      ccIntestatarioNome: (!checkboxes.cc_stesso_cliente && values.cc_intestatario_nome) || existing?.ccIntestatarioNome || null,
+      ccIntestatarioCf: (!checkboxes.cc_stesso_cliente && values.cc_intestatario_cf) || existing?.ccIntestatarioCf || null,
       cittadinanza: values.cittadinanza || existing?.cittadinanza || null,
       permessoSoggiornoNum: values.permesso_soggiorno_num || existing?.permessoSoggiornoNum || null,
       permessoSoggiornoScad: joinDateParts(values.permesso_scad_gg, values.permesso_scad_mm, values.permesso_scad_aaaa) || existing?.permessoSoggiornoScad || null,
@@ -114,7 +141,7 @@ export function buildClientPayloadFromPdf(
     Object.assign(payload, {
       clientType: isCond ? 'CONDOMINIUM' : 'BUSINESS',
       ragioneSociale: ragSoc.toUpperCase(),
-      displayName: ragSoc.toUpperCase(),
+      displayName: (existing?.ragioneSociale && displayNameAfterEdit(existing, { ragioneSociale: ragSoc })) || ragSoc.toUpperCase(),
       formaGiuridica: checkboxes.fg_condominio
         ? 'CONDOMINIO'
         : checkboxes.fg_ditta_ind
@@ -144,7 +171,7 @@ export function buildClientPayloadFromPdf(
       studioAmmNome: values.studio_amm_nome || existing?.studioAmmNome || null,
       studioAmmPiva: values.studio_amm_piva || existing?.studioAmmPiva || null,
       studioAmmContatti: values.studio_amm_contatti || existing?.studioAmmContatti || null,
-      numUnitaImmobiliari: parseNumOrNull(values.num_unita) ?? existing?.numUnitaImmobiliari ?? null,
+      numUnitaImmobiliari: parseItalianNumber(values.num_unita) ?? existing?.numUnitaImmobiliari ?? null,
       rappCognome: values.rapp_cognome || existing?.rappCognome || null,
       rappNome: values.rapp_nome || existing?.rappNome || null,
       rappSesso: checkboxes.rapp_sesso_f ? 'F' : checkboxes.rapp_sesso_m ? 'M' : (existing?.rappSesso || null),
@@ -165,7 +192,11 @@ export function buildClientPayloadFromPdf(
       residenzaComune: values.sede_legale_comune || existing?.residenzaComune || null,
       residenzaProv: values.sede_legale_prov || existing?.residenzaProv || null,
       iban: values.iban_aziendale ? values.iban_aziendale.toUpperCase().replace(/\s+/g, '') : (existing?.iban || null),
-      ccIntestatarioTipo: checkboxes.cc_ditta_pf ? 'DITTA_PF' : (checkboxes.cc_azienda_societa ? 'STESSO' : (existing?.ccIntestatarioTipo || 'STESSO'))
+      ccIntestatarioTipo: checkboxes.cc_ditta_pf
+        ? 'DITTA_PF'
+        : checkboxes.cc_azienda_societa
+          ? keepIfSameBox(existing?.ccIntestatarioTipo, 'STESSO', ['STESSO', 'DIVERSO', 'COINTESTATO'])
+          : (existing?.ccIntestatarioTipo || 'STESSO')
     });
   }
   return payload;
@@ -176,14 +207,15 @@ export async function syncSupplyPointsFromPdf(
   mode: 'privati' | 'business',
   values: Record<string, string>,
   checkboxes: Record<string, boolean>,
-  opts?: { luceSpId?: number | null; gasSpId?: number | null }
+  opts?: { luceSpId?: number | null; gasSpId?: number | null; previous?: typeof clients.$inferSelect | null }
 ) {
   const now = new Date().toISOString();
   const existingSps = await db.select().from(supplyPoints).where(eq(supplyPoints.clientId, clientId));
 
-  const commonSp = mode === 'privati'
+  // Il modulo ha un solo indirizzo di fornitura, titolo e catasto: di norma valgono per luce e gas
+  const form = mode === 'privati'
     ? {
-        indirizzoUgualePrincipale: Boolean(checkboxes.fornitura_uguale_res),
+        same: Boolean(checkboxes.fornitura_uguale_res),
         via: values.fornitura_via || null,
         civico: values.fornitura_civ || null,
         scalaInterno: values.fornitura_scala_int || null,
@@ -206,7 +238,7 @@ export async function syncSupplyPointsFromPdf(
         catastoSubalterno: values.catasto_subalterno || null
       }
     : {
-        indirizzoUgualePrincipale: Boolean(checkboxes.sede_forn_uguale),
+        same: Boolean(checkboxes.sede_forn_uguale),
         via: values.sede_forn_via || null,
         civico: values.sede_forn_civ || null,
         scalaInterno: null,
@@ -225,42 +257,65 @@ export async function syncSupplyPointsFromPdf(
         catastoSubalterno: values.catasto_sub || null
       };
 
+  const { same, via, civico, scalaInterno, cap, comune, provincia, ...property } = form;
+  const formAddress: AddressParts = { via, civico, cap, comune, provincia };
+  const clientRow = (await db.select().from(clients).where(eq(clients.id, clientId)).limit(1))[0];
+  const mainOf = (c: typeof clients.$inferSelect): AddressParts => ({ via: c.residenzaVia, civico: c.residenzaCiv, cap: c.residenzaCap, comune: c.residenzaComune, provincia: c.residenzaProv });
+  const effective = (sp: typeof supplyPoints.$inferSelect) => supplyAddressParts({ ...sp, sameAsMain: sp.indirizzoUgualePrincipale }, mainOf(opts?.previous || clientRow));
+  const isBlank = !via && !comune;
+  // "Uguale alla residenza": non si copia l'indirizzo sull'utenza, così segue la residenza anche quando cambia.
+  // Se la casella è spuntata ma l'indirizzo scritto è un altro, vale quello scritto
+  const followsMain = same && (isBlank || sameAddress(formAddress, mainOf(clientRow)) || Boolean(opts?.previous && sameAddress(formAddress, mainOf(opts.previous))));
+
+  /** Indirizzo da salvare: sempre il blocco intero, mai pezzi del vecchio e del nuovo. */
+  const addressFor = (target: typeof supplyPoints.$inferSelect | undefined): Record<string, unknown> => {
+    if (followsMain) return { indirizzoUgualePrincipale: true, via: null, civico: null, cap: null, comune: null, provincia: null, ...(scalaInterno ? { scalaInterno } : {}) };
+    if (isBlank) return target ? {} : { indirizzoUgualePrincipale: false };
+    if (target && sameAddress(formAddress, target)) {
+      return { indirizzoUgualePrincipale: false, cap: cap || target.cap, provincia: provincia || target.provincia, scalaInterno: scalaInterno || target.scalaInterno };
+    }
+    return { indirizzoUgualePrincipale: false, ...formAddress, scalaInterno };
+  };
+
+  /**
+   * Utenza a cui si riferisce il modulo: quella con lo stesso codice, quella indicata, oppure una senza codice (o con un
+   * codice scritto male, che il modulo corregge). Un POD/PDR diverso da quelli validi della scheda è un'utenza in più.
+   */
+  const findTarget = (commodity: 'LUCE' | 'GAS', preferredId: number | null | undefined, code: string) => {
+    const ofType = existingSps.filter((s) => s.commodity === commodity);
+    const codeOf = (s: (typeof ofType)[number]) => (s.code || '').replace(/\s+/g, '').toUpperCase();
+    const isValid = commodity === 'GAS' ? validatePDR : validatePOD;
+    return (
+      (code ? ofType.find((s) => codeOf(s) === code) : undefined) ||
+      (preferredId ? ofType.find((s) => s.id === preferredId) : undefined) ||
+      ofType.find((s) => !codeOf(s)) ||
+      (ofType.length === 1 && (!code || !isValid(codeOf(ofType[0]))) ? ofType[0] : undefined)
+    );
+  };
+
   const upsertSp = async (
     commodity: 'LUCE' | 'GAS',
-    preferredId: number | null | undefined,
-    codeVal: string,
-    data: Record<string, unknown>
+    target: typeof supplyPoints.$inferSelect | undefined,
+    data: Record<string, unknown>,
+    keep: { place?: boolean; property?: boolean } = {}
   ) => {
-    const cleanCode = codeVal.trim().toUpperCase();
-    const ofType = existingSps.filter((s) => s.commodity === commodity);
-    let target = preferredId ? ofType.find((s) => s.id === preferredId) : undefined;
-    if (!target && cleanCode) {
-      target = ofType.find((s) => (s.code || '').trim().toUpperCase() === cleanCode);
-    }
-    if (!target) {
-      target = ofType.find((s) => !s.code) || (ofType.length === 1 ? ofType[0] : undefined);
-    }
-
+    const place = keep.place ? {} : addressFor(target);
+    const fields = keep.property ? data : { ...data, ...property };
     if (target) {
-      const merged: Record<string, unknown> = { updatedAt: now };
-      for (const [k, v] of Object.entries(data)) {
-        if (v !== null && v !== undefined && v !== '') merged[k] = v;
-        else if (k === 'indirizzoUgualePrincipale') merged[k] = v;
-      }
+      const merged: Record<string, unknown> = { ...place, updatedAt: now };
+      for (const [k, v] of Object.entries(fields)) if (v !== null && v !== undefined && v !== '') merged[k] = v;
       await db.update(supplyPoints).set(merged).where(eq(supplyPoints.id, target.id));
     } else {
-      await db.insert(supplyPoints).values({
-        clientId,
-        commodity,
-        ...data,
-        createdAt: now,
-        updatedAt: now
-      });
+      await db.insert(supplyPoints).values({ clientId, commodity, ...fields, ...place, createdAt: now, updatedAt: now });
     }
   };
 
-  // LUCE
   const pod = (values.luce_pod || '').replace(/\s+/g, '').toUpperCase();
+  const pdr = (values.gas_pdr || '').replace(/\s+/g, '');
+  const luceTarget = findTarget('LUCE', opts?.luceSpId, pod);
+  const gasTarget = findTarget('GAS', opts?.gasSpId, pdr);
+
+  // LUCE
   const hasLuceData = Boolean(
     pod ||
       checkboxes.fornitura_luce ||
@@ -278,24 +333,22 @@ export async function syncSupplyPointsFromPdf(
       : (checkboxes.luce_mercato_tutela || checkboxes.luce_mercato_stg)
         ? (mode === 'business' ? 'STG' : 'TUTELA')
         : null;
-    await upsertSp('LUCE', opts?.luceSpId, pod, {
-      ...commonSp,
+    await upsertSp('LUCE', luceTarget, {
       code: pod || null,
       fornitoreAttuale: values.luce_fornitore_uscente || null,
       distributore: values.luce_distributore || null,
-      tipologiaCliente: luceTipo,
-      mercatoAttuale: luceMercato,
-      potenzaImpegnataKw: parseNumOrNull(mode === 'privati' ? values.luce_potenza_imp : values.luce_pot_imp),
-      potenzaDisponibileKw: parseNumOrNull(values.luce_pot_disp),
-      consumoAnnuo: parseNumOrNull(values.luce_consumo_annuo),
-      spesaAnnua: parseNumOrNull(values.luce_spesa_annua),
+      tipologiaCliente: mode === 'business' ? keepIfSameBox(luceTarget?.tipologiaCliente, luceTipo, ['bta', 'dom_res', 'non_res', 'pertinenza']) : luceTipo,
+      mercatoAttuale: keepIfSameBox(luceTarget?.mercatoAttuale, luceMercato, ['STG', 'TUTELA']),
+      potenzaImpegnataKw: parseItalianNumber(mode === 'privati' ? values.luce_potenza_imp : values.luce_pot_imp, { decimalPoint: true }),
+      potenzaDisponibileKw: parseItalianNumber(values.luce_pot_disp, { decimalPoint: true }),
+      consumoAnnuo: parseItalianNumber(values.luce_consumo_annuo),
+      spesaAnnua: parseItalianNumber(values.luce_spesa_annua),
       tensione: checkboxes.luce_mt ? 'MT' : checkboxes.luce_bt_400 ? 'BT_400' : checkboxes.luce_bt_230 ? 'BT_230' : null,
       fasi: checkboxes.luce_trifase ? 'TRIFASE' : checkboxes.luce_monofase ? 'MONOFASE' : null
     });
   }
 
   // GAS
-  const pdr = (values.gas_pdr || '').replace(/\s+/g, '');
   const hasGasData = Boolean(
     pdr ||
       checkboxes.fornitura_gas ||
@@ -335,21 +388,24 @@ export async function syncSupplyPointsFromPdf(
       }
     }
 
-    await upsertSp('GAS', opts?.gasSpId, pdr, {
-      ...commonSp,
+    // Luce e gas già registrati a indirizzi diversi: quello del modulo è della luce, il gas resta dov'è
+    const gasPlaced = Boolean(hasLuceData && luceTarget && gasTarget && effective(gasTarget).via);
+    const gasElsewhere = gasPlaced && !sameAddress(effective(luceTarget!), effective(gasTarget!));
+    const unchanged = gasPlaced && sameAddress(formAddress, effective(luceTarget!));
+    await upsertSp('GAS', gasTarget, {
       code: pdr || null,
       fornitoreAttuale: values.gas_fornitore_uscente || null,
       distributore: gasDist,
       gasRemi,
       tipologiaCliente: gasTipo,
-      mercatoAttuale: gasMercato,
-      consumoAnnuo: parseNumOrNull(values.gas_consumo_annuo),
-      spesaAnnua: parseNumOrNull(values.gas_spesa_annua),
+      mercatoAttuale: keepIfSameBox(gasTarget?.mercatoAttuale, gasMercato, ['VULNERABILE', 'TUTELA']),
+      consumoAnnuo: parseItalianNumber(values.gas_consumo_annuo),
+      spesaAnnua: parseItalianNumber(values.gas_spesa_annua),
       gasLettura: values.gas_lettura || null,
       gasMatricola: values.gas_matricola || null,
       gasClasseCalibro: values.gas_classe_calibro || null,
       gasProfiloPrelievo: values.gas_profilo_prelievo ? values.gas_profilo_prelievo.toUpperCase() : null,
       gasUsiJson: usiJson
-    });
+    }, { place: gasElsewhere || (gasPlaced && unchanged), property: gasElsewhere });
   }
 }

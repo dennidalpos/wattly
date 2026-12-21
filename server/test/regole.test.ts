@@ -75,6 +75,10 @@ describe('date', () => {
   test('scadenza a mesi', () => {
     assert.equal(v.addMonthsIso('2026-03-15', 12), '2027-03-15');
     assert.equal(v.addMonthsIso('2026-03-15', 24), '2028-03-15');
+    assert.equal(v.addMonthsIso('2026-03-01', 12), '2027-02-28', 'dal primo del mese: fino alla vigilia');
+    assert.equal(v.addMonthsIso('2026-01-31', 1), '2026-02-28', 'giorno inesistente: ultimo del mese');
+    assert.equal(v.addMonthsIso('2026-08-31', 6), '2027-02-28');
+    assert.equal(v.addMonthsIso('2024-02-29', 12), '2025-02-28');
   });
   test('età', () => {
     assert.equal(v.calcAgeYears('1980-01-01', new Date('2026-12-19')), 46);
@@ -115,6 +119,91 @@ describe('database', () => {
     ensureAuditTable();
     assert.deepEqual(checkSchema(), []);
     assert.ok(currentVersion() >= 1);
+  });
+});
+
+describe('indirizzo di fornitura', async () => {
+  const { sameAddress, supplyAddress, supplyAddressParts } = await import('../src/services/address.js');
+  const home = { via: 'VIA ROMA', civico: '10', cap: '46100', comune: 'MANTOVA', provincia: 'MN' };
+  const none = { via: null, civico: null, cap: null, comune: null, provincia: null };
+  test('tutto dell\'utenza o tutto della residenza, mai un misto', () => {
+    assert.equal(supplyAddressParts({ ...none, sameAsMain: 1 }, home), home);
+    assert.equal(supplyAddressParts({ ...none, comune: 'mantova', sameAsMain: 1 }, home), home, 'stesso comune: residenza');
+    assert.equal(supplyAddress({ ...none, cap: '37100', comune: 'VERONA', provincia: 'VR', sameAsMain: 1 }, home), '37100 VERONA (VR)');
+    assert.equal(supplyAddress({ ...none, via: 'VIA PO', comune: 'VERONA', sameAsMain: 1 }, home), 'VIA PO, VERONA');
+    assert.equal(supplyAddress({ ...none, sameAsMain: 0 }, home), '');
+  });
+  test('confronto senza badare a maiuscole e punteggiatura', () => {
+    assert.ok(sameAddress(home, { ...home, via: 'Via  Roma,', comune: 'Mantova ' }));
+    assert.ok(!sameAddress(home, { ...home, civico: '12' }));
+  });
+});
+
+describe('Scheda raccolta dati', async () => {
+  const { parseItalianNumber } = await import('../src/pdf/scheda-to-client.js');
+  test('numeri scritti all\'italiana', () => {
+    assert.equal(parseItalianNumber('3.200'), 3200);
+    assert.equal(parseItalianNumber('1.234.567'), 1234567);
+    assert.equal(parseItalianNumber('1.234,5'), 1234.5);
+    assert.equal(parseItalianNumber('650,40'), 650.4);
+    assert.equal(parseItalianNumber('650.4'), 650.4);
+    assert.equal(parseItalianNumber('2700 kWh'), 2700);
+    assert.equal(parseItalianNumber('€ 1.200,00'), 1200);
+    assert.equal(parseItalianNumber('3.300', { decimalPoint: true }), 3.3, 'potenza in kW');
+    assert.equal(parseItalianNumber('4,5', { decimalPoint: true }), 4.5);
+    for (const s of ['', '  ', 'circa', '10/12', undefined]) assert.equal(parseItalianNumber(s), null);
+  });
+});
+
+describe('PDA: dati e correzioni in revisione', async () => {
+  const { applyOverrides, buildPdaData, legalForm } = await import('../src/pda/pda-data.js');
+  const user = { id: 1, fullName: 'Agente Prova', role: 'agent' } as unknown as Parameters<typeof buildPdaData>[2];
+  const person = { id: 1, client_type: 'PRIVATE', assigned_agent_id: 1, cognome: 'Rossi', nome: 'Mario', display_name: 'ROSSI MARIO', codice_fiscale: 'RSSMRA80A01F205X', residenza_via: 'Via Roma', residenza_civ: '10', residenza_cap: '46100', residenza_comune: 'Mantova', residenza_prov: 'MN', modalita_pagamento: 'SDD', doc_tipo: 'CI' };
+  const luce = { id: 1, commodity: 'LUCE', code: 'IT001E12345678', indirizzo_uguale_principale: 1 };
+  const gas = { id: 2, commodity: 'GAS', code: '00881234567890', indirizzo_uguale_principale: 0, via: 'Via Po', civico: '7', cap: '20100', comune: 'Milano', provincia: 'MI' };
+  const build = (client: Record<string, unknown>, supplyPoints: Array<Record<string, unknown>> = [luce, gas], contracts: Array<Record<string, unknown>> = [], supplierSlug?: string) =>
+    buildPdaData({ client, supplyPoints, contracts }, { clientId: 1, template: supplierSlug ? { supplierSlug } as never : undefined }, user);
+  const IBAN = 'IT60X0542811101000000123456';
+
+  test('nome corretto: segue ovunque, anche nell\'intestatario del conto', () => {
+    const d = applyOverrides(build(person), { cognome: 'BIANCHI', cf: 'BNCMRA80A01F205D' });
+    assert.deepEqual([d.nomeCognome, d.cognomeNome, d.intestatario, d.sepaNome, d.sepaCf], ['MARIO BIANCHI', 'BIANCHI MARIO', 'MARIO BIANCHI', 'MARIO BIANCHI', 'BNCMRA80A01F205D']);
+    assert.equal(applyOverrides(build(person), { cognome: 'BIANCHI', sepaNome: 'ANNA VERDI' }).sepaNome, 'ANNA VERDI');
+  });
+  test('pagamento: l\'IBAN scritto in revisione attiva l\'addebito; senza IBAN non diventa bollettino', () => {
+    const base = build(person);
+    assert.deepEqual([base.pagamentoSdd, base.pagamentoBollettino], [false, false]);
+    const typed = applyOverrides(base, { iban: IBAN });
+    assert.deepEqual([typed.pagamentoSdd, typed.pagamentoBollettino, typed.ibanAbi], [true, false, '05428']);
+    assert.equal(applyOverrides(base, { iban: IBAN, pagamentoSdd: false }).pagamentoSdd, false);
+    const slip = applyOverrides(build({ ...person, iban: IBAN }), { pagamentoBollettino: true });
+    assert.deepEqual([slip.pagamentoSdd, slip.pagamentoLabel], [false, 'BOLLETTINO']);
+    assert.equal(applyOverrides(build({ ...person, modalita_pagamento: 'BOLLETTINO' }), { iban: IBAN }).pagamentoSdd, false);
+  });
+  test('indirizzo unico: tutto luce o tutto gas, anche dopo una correzione', () => {
+    const d = applyOverrides(build(person), { luceVia: 'VIA NUOVA', luceCivico: '', luceComune: 'TORINO', luceCap: '10100', luceProv: 'TO' });
+    assert.deepEqual([d.fornVia, d.fornCivico, d.fornCap, d.fornComune, d.fornProv], ['VIA NUOVA', '', '10100', 'TORINO', 'TO']);
+    assert.equal(d.luceIndirizzoCompleto, 'VIA NUOVA - 10100 TORINO (TO)');
+    const g = build(person, [gas]);
+    assert.deepEqual([g.fornVia, g.fornCivico, g.fornComune], ['VIA PO', '7', 'MILANO']);
+  });
+  test('tipo di documento corretto a mano: cambia anche la casella', () => {
+    const code = (docTipo: string) => applyOverrides(build(person), { docTipo }).docTipoCodice;
+    assert.deepEqual([code('patente'), code("Carta d'identità"), code('CI'), code('Passaporto'), code('altro')], ['PATENTE', 'CI', 'CI', 'PASSAPORTO', '']);
+  });
+  test('azienda: contatti aggiornati in Anagrafica, forma giuridica leggibile, conto del titolare', () => {
+    const company = { client_type: 'BUSINESS', assigned_agent_id: 1, ragione_sociale: 'Prova S.r.l.', display_name: 'PROVA S.R.L.', forma_giuridica: 'SRL_SPA', partita_iva: '12345678903', email: 'vecchia@example.com', email_amm: 'nuova@example.com', cellulare: '3330000000', rapp_cellulare: '3339999999', rapp_nome: 'Anna', rapp_cognome: 'Bianchi', rapp_cf: 'BNCNNA75E50L736X', cc_intestatario_tipo: 'DITTA_PF' };
+    const d = build(company);
+    assert.deepEqual([d.email, d.cellulare, d.formaGiuridica, d.sepaNome, d.sepaCf], ['nuova@example.com', '3339999999', 'SRL', 'ANNA BIANCHI', 'BNCNNA75E50L736X']);
+    assert.equal(applyOverrides(d, { cellulare: '3331112222' }).rappCellulare, '3331112222');
+    assert.deepEqual(['ALFA SPA', 'ALFA', 'ALFA SRLS'].map((n) => legalForm('SRL_SPA', n)), ['SPA', 'SRL / SPA', 'SRLS']);
+    assert.deepEqual([legalForm('SNC_SAS', 'ROSSI S.A.S.'), legalForm('DITTA_IND', ''), legalForm(null, 'X')], ['SAS', 'DITTA INDIVIDUALE', '']);
+  });
+  test('offerta proposta: un KO solo se non c\'è altro', () => {
+    const ko = { supplier_slug: 'alfa', commodity: 'LUCE', status: 'KO', supply_point_id: 1, offer_name: 'Rifiutata' };
+    const ok = { supplier_slug: 'alfa', commodity: 'LUCE', status: 'ATTIVO', supply_point_id: null, offer_name: 'Buona' };
+    assert.equal(build(person, [luce], [ko, ok], 'alfa').offertaLuce, 'BUONA');
+    assert.equal(build(person, [luce], [ko], 'alfa').offertaLuce, 'RIFIUTATA');
   });
 });
 

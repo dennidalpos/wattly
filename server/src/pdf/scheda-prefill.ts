@@ -1,4 +1,5 @@
 import type { clients, supplyPoints } from '../db/schema.js';
+import { sameAddress, supplyAddressParts, type AddressParts } from '../services/address.js';
 import { splitDateParts } from './date-parts.js';
 
 /* Dal gestionale alla Scheda raccolta dati: cliente e utenze diventano i valori precompilati del modulo.
@@ -8,10 +9,28 @@ type Client = typeof clients.$inferSelect;
 type SupplyPoint = typeof supplyPoints.$inferSelect;
 
 export interface PrefillOptions {
-  /** Codice agente o, in mancanza, nome. */
+  /** Agente del cliente. */
   agente: string;
   supplierName: string;
   offerName: string;
+}
+
+/** Indirizzo di fornitura per il modulo, tutto dell'utenza o tutto della residenza, e casella "uguale alla residenza". */
+function supplyBlock(client: Client, sp: SupplyPoint): { address: AddressParts; same: boolean } {
+  const main = { via: client.residenzaVia, civico: client.residenzaCiv, cap: client.residenzaCap, comune: client.residenzaComune, provincia: client.residenzaProv };
+  const address = supplyAddressParts({ ...sp, sameAsMain: sp.indirizzoUgualePrincipale }, main);
+  return { address, same: Boolean(sp.indirizzoUgualePrincipale) && sameAddress(address, main) };
+}
+
+/** Consumi e spese all'italiana (virgola per i decimali): così "1.200" riletto vale sempre milleduecento. */
+const amount = (v: number | null) => (v != null ? String(v).replace('.', ',') : '');
+
+function gasUses(json: string | null): Record<string, unknown> {
+  try {
+    return (JSON.parse(json || '{}') as Record<string, unknown>) || {};
+  } catch {
+    return {};
+  }
 }
 
 export function buildPrefill(
@@ -84,8 +103,8 @@ export function buildPrefill(
       residenza_comune: client.residenzaComune || '',
       residenza_prov: client.residenzaProv || '',
       iban: client.iban || '',
-      cc_intestatario_nome: client.ccIntestatarioNome || (client.ccIntestatarioTipo === 'STESSO' ? client.displayName : ''),
-      cc_intestatario_cf: client.ccIntestatarioCf || (client.ccIntestatarioTipo === 'STESSO' ? (client.codiceFiscale || '') : ''),
+      cc_intestatario_nome: client.ccIntestatarioTipo === 'STESSO' ? client.displayName : client.ccIntestatarioNome || '',
+      cc_intestatario_cf: client.ccIntestatarioTipo === 'STESSO' ? client.codiceFiscale || '' : client.ccIntestatarioCf || '',
       cittadinanza: client.cittadinanza || '',
       permesso_soggiorno_num: client.permessoSoggiornoNum || '',
       permesso_scad_gg: pScad.gg, permesso_scad_mm: pScad.mm, permesso_scad_aaaa: pScad.aaaa,
@@ -112,18 +131,19 @@ export function buildPrefill(
     });
     if (luceSp || gasSp) {
       const refSp = luceSp || gasSp!;
+      const { address, same } = supplyBlock(client, refSp);
       Object.assign(vals, {
-        fornitura_via: refSp.via || client.residenzaVia || '',
-        fornitura_civ: refSp.civico || client.residenzaCiv || '',
+        fornitura_via: address.via || '',
+        fornitura_civ: address.civico || '',
         fornitura_scala_int: refSp.scalaInterno || '',
-        fornitura_cap: refSp.cap || client.residenzaCap || '',
-        fornitura_comune: refSp.comune || client.residenzaComune || '',
-        fornitura_prov: refSp.provincia || client.residenzaProv || '',
+        fornitura_cap: address.cap || '',
+        fornitura_comune: address.comune || '',
+        fornitura_prov: address.provincia || '',
         catasto_foglio: refSp.catastoFoglio || '',
         catasto_particella: refSp.catastoParticella || '',
         catasto_subalterno: refSp.catastoSubalterno || ''
       });
-      chks.fornitura_uguale_res = Boolean(refSp.indirizzoUgualePrincipale);
+      chks.fornitura_uguale_res = same;
       chks.titolo_proprietario = refSp.titoloImmobile === 'PROPRIETARIO';
       chks.titolo_affitto = refSp.titoloImmobile === 'AFFITTO';
       chks.titolo_comodato = refSp.titoloImmobile === 'COMODATO';
@@ -136,8 +156,8 @@ export function buildPrefill(
         luce_fornitore_uscente: luceSp.fornitoreAttuale || '',
         luce_potenza_imp: luceSp.potenzaImpegnataKw != null ? String(luceSp.potenzaImpegnataKw) : '',
         luce_pot_disp: luceSp.potenzaDisponibileKw != null ? String(luceSp.potenzaDisponibileKw) : '',
-        luce_consumo_annuo: luceSp.consumoAnnuo != null ? String(luceSp.consumoAnnuo) : '',
-        luce_spesa_annua: luceSp.spesaAnnua != null ? String(luceSp.spesaAnnua) : '',
+        luce_consumo_annuo: amount(luceSp.consumoAnnuo),
+        luce_spesa_annua: amount(luceSp.spesaAnnua),
         luce_distributore: luceSp.distributore || ''
       });
       Object.assign(chks, {
@@ -154,12 +174,12 @@ export function buildPrefill(
       });
     }
     if (gasSp) {
-      const usi = gasSp.gasUsiJson ? JSON.parse(gasSp.gasUsiJson) : {};
+      const usi = gasUses(gasSp.gasUsiJson);
       Object.assign(vals, {
         gas_pdr: gasSp.code || '',
         gas_fornitore_uscente: gasSp.fornitoreAttuale || '',
-        gas_consumo_annuo: gasSp.consumoAnnuo != null ? String(gasSp.consumoAnnuo) : '',
-        gas_spesa_annua: gasSp.spesaAnnua != null ? String(gasSp.spesaAnnua) : '',
+        gas_consumo_annuo: amount(gasSp.consumoAnnuo),
+        gas_spesa_annua: amount(gasSp.spesaAnnua),
         gas_lettura: gasSp.gasLettura || '',
         gas_matricola: gasSp.gasMatricola || '',
         gas_distributore: gasSp.distributore || '',
@@ -245,17 +265,18 @@ export function buildPrefill(
     });
     if (luceSp || gasSp) {
       const refSp = luceSp || gasSp!;
+      const { address, same } = supplyBlock(client, refSp);
       Object.assign(vals, {
-        sede_forn_via: refSp.via || client.residenzaVia || '',
-        sede_forn_civ: refSp.civico || client.residenzaCiv || '',
-        sede_forn_cap: refSp.cap || client.residenzaCap || '',
-        sede_forn_comune: refSp.comune || client.residenzaComune || '',
-        sede_forn_prov: refSp.provincia || client.residenzaProv || '',
+        sede_forn_via: address.via || '',
+        sede_forn_civ: address.civico || '',
+        sede_forn_cap: address.cap || '',
+        sede_forn_comune: address.comune || '',
+        sede_forn_prov: address.provincia || '',
         catasto_fg: refSp.catastoFoglio || '',
         catasto_part: refSp.catastoParticella || '',
         catasto_sub: refSp.catastoSubalterno || ''
       });
-      chks.sede_forn_uguale = Boolean(refSp.indirizzoUgualePrincipale);
+      chks.sede_forn_uguale = same;
       chks.titolo_proprieta = refSp.titoloImmobile === 'PROPRIETARIO';
       chks.titolo_locazione = refSp.titoloImmobile === 'AFFITTO';
       chks.titolo_comodato = refSp.titoloImmobile === 'COMODATO';
@@ -266,8 +287,8 @@ export function buildPrefill(
         luce_fornitore_uscente: luceSp.fornitoreAttuale || '',
         luce_pot_imp: luceSp.potenzaImpegnataKw != null ? String(luceSp.potenzaImpegnataKw) : '',
         luce_pot_disp: luceSp.potenzaDisponibileKw != null ? String(luceSp.potenzaDisponibileKw) : '',
-        luce_consumo_annuo: luceSp.consumoAnnuo != null ? String(luceSp.consumoAnnuo) : '',
-        luce_spesa_annua: luceSp.spesaAnnua != null ? String(luceSp.spesaAnnua) : '',
+        luce_consumo_annuo: amount(luceSp.consumoAnnuo),
+        luce_spesa_annua: amount(luceSp.spesaAnnua),
         luce_distributore: luceSp.distributore || ''
       });
       Object.assign(chks, {
@@ -283,12 +304,12 @@ export function buildPrefill(
       });
     }
     if (gasSp) {
-      const usi = gasSp.gasUsiJson ? JSON.parse(gasSp.gasUsiJson) : {};
+      const usi = gasUses(gasSp.gasUsiJson);
       Object.assign(vals, {
         gas_pdr: gasSp.code || '',
         gas_fornitore_uscente: gasSp.fornitoreAttuale || '',
-        gas_consumo_annuo: gasSp.consumoAnnuo != null ? String(gasSp.consumoAnnuo) : '',
-        gas_spesa_annua: gasSp.spesaAnnua != null ? String(gasSp.spesaAnnua) : '',
+        gas_consumo_annuo: amount(gasSp.consumoAnnuo),
+        gas_spesa_annua: amount(gasSp.spesaAnnua),
         gas_matricola: gasSp.gasMatricola || '',
         gas_classe_calibro: gasSp.gasClasseCalibro || '',
         gas_distributore_remi: [gasSp.distributore, gasSp.gasRemi].filter(Boolean).join(' / '),

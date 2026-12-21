@@ -102,12 +102,13 @@ export function agentCodeFor(userId: number, supplierSlug?: string | null): stri
   if (!supplierSlug) return rows.length === 1 ? rows[0].code : '';
   const exact = rows.find((r) => r.codeSlug === supplierSlug);
   if (exact) return exact.code;
-  const general = rows.find((r) => {
-    if (r.sid !== null) return false;
-    if (r.mandateSlug) return r.mandateSlug === supplierSlug;
-    return Boolean(r.agencyId) && agencySupplierList(Number(r.agencyId)).some((s) => s.slug === supplierSlug);
-  });
-  return general?.code || '';
+  const general = rows.filter((r) => r.sid === null);
+  const named = general.find((r) =>
+    r.mandateSlug ? r.mandateSlug === supplierSlug : Boolean(r.agencyId) && agencySupplierList(Number(r.agencyId)).some((s) => s.slug === supplierSlug)
+  );
+  // Un'agenzia senza elenco fornitori vale per tutti, come nella scelta del mandato sulle pratiche
+  const anySupplier = () => general.find((r) => !r.mandateSlug && Boolean(r.agencyId) && agencySupplierList(Number(r.agencyId)).length === 0);
+  return (named || anySupplier())?.code || '';
 }
 
 const MANDATE_SQL = `

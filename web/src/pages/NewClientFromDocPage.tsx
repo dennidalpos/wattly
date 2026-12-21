@@ -175,7 +175,7 @@ export function NewClientFromDocPage() {
       await api('/api/media/upload', { method: 'POST', body: fd });
       toast.success(tr('Documento allegato alla scheda esistente.'));
       allowLeave();
-      navigate(`/clienti/${clientId}?tab=documenti`);
+      navigate(`/clienti/${clientId}/allegati`);
     } catch (e) {
       setErr((e as Error).message);
     } finally {

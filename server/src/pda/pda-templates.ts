@@ -11,7 +11,7 @@ import type { PdaTemplate } from './pda-types.js';
  *               rappNomeCognome, rappCf, rappCellulare
  *  Residenza/sede: resVia, resCivico, resCap, resComune, resProv, resIndirizzo, resIndirizzoCompleto
  *  Recapito fatture: fattVia, fattCivico, fattCap, fattComune, fattProv, fattIndirizzoCompleto, fattDiversa
- *  Pagamento  : pagamentoSdd, pagamentoLabel, iban, ibanPaese, ibanCheck, ibanCin, ibanAbi, ibanCab, ibanConto,
+ *  Pagamento  : pagamentoSdd, pagamentoBollettino, pagamentoLabel, iban, ibanPaese, ibanCheck, ibanCin, ibanAbi, ibanCab, ibanConto,
  *               sepaNome, sepaCf, sepaCointNome, sepaCointCf, bollettaWeb
  *  Luce       : haLuce, pod, luceVia, luceCivico, luceIndirizzo, luceCap, luceComune, luceProv, luceIndirizzoCompleto,
  *               luceConsumo, lucePotenza, lucePotDisp, luceTensioneV, luceFornitore, luceDistributore,
@@ -19,6 +19,7 @@ import type { PdaTemplate } from './pda-types.js';
  *  Gas        : haGas, pdr, gasVia, gasCivico, gasIndirizzo, gasCap, gasComune, gasProv, gasIndirizzoCompleto,
  *               gasConsumo, gasFornitore, gasRemi, gasMatricola, gasResidente, gasSpesa, gasTitolo,
  *               gasUsoRisc, gasUsoCottura, gasUsoAcqua, gasUsoTec, offertaGas, cteGas
+ *  Fornitura  : fornVia, fornCivico, fornCap, fornComune, fornProv (moduli con un solo indirizzo: luce o, se manca, gas)
  *  Consensi   : consMarketing, consProfilazione, consTerzi, rinunciaRipensamento
  *  Lotto v6   : settoreMerceologico, fasciaContatto, fasciaMattina/Centrale/Pomeriggio, tipoAbitazione,
  *               abitazioneCondominio, abitazioneIndipendente, luceOpzione, luceMonoraria, luceBioraria,

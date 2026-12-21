@@ -5,14 +5,14 @@ import { Router } from 'express';
 import multer from 'multer';
 import { eq } from 'drizzle-orm';
 import { db, sqlite, TEMPLATES_DIR, UPLOADS_DIR } from '../db/connection.js';
-import { clients, mediaFiles, pdfTemplateSettings, supplyPoints, timelineEvents } from '../db/schema.js';
+import { clients, mediaFiles, pdfTemplateSettings, supplyPoints, timelineEvents, users } from '../db/schema.js';
 import { assertClientAccess, canAccessAll, requireAuth, requirePermission } from '../middleware/auth.js';
 import { extractPdfFormFields, fillPdfTemplateBytes } from '../../../shared/src/pdf-filler.js';
 import { computePdfValidationState, normIt } from '../../../shared/src/validators.js';
 // @ts-expect-error ESM mjs module
 import { buildUniversalTemplates } from '../pdf/build-moduli-v3.mjs';
 import { buildPrefill } from '../pdf/scheda-prefill.js';
-import { buildClientPayloadFromPdf, noteVolture, pdfSupplyCodes, syncSupplyPointsFromPdf } from '../pdf/scheda-to-client.js';
+import { assertFormMatchesClient, buildClientPayloadFromPdf, noteVolture, pdfSupplyCodes, syncSupplyPointsFromPdf } from '../pdf/scheda-to-client.js';
 import { templatesReady } from '../services/pdf-templates.js';
 import { checkClientIdentity, checkSupplyCodesForClient, normalizeClientFields } from '../services/client-identity.js';
 
@@ -83,8 +83,10 @@ pdfFormsRouter.get('/prefill/:clientId', async (req, res, next) => {
     const luceSp = req.query.luceSpId ? sps.find((s) => s.id === Number(req.query.luceSpId)) : sps.find((s) => s.commodity === 'LUCE');
     const gasSp = req.query.gasSpId ? sps.find((s) => s.id === Number(req.query.gasSpId)) : sps.find((s) => s.commodity === 'GAS');
 
+    const agent = (await db.select({ fullName: users.fullName }).from(users).where(eq(users.id, client.assignedAgentId)).limit(1))[0];
     const { mode, values, checkboxes } = buildPrefill(client, luceSp, gasSp, {
-      agente: req.user!.fullName,
+      // Agente del cliente, non chi stampa (come nelle PDA)
+      agente: agent?.fullName || req.user!.fullName,
       supplierName: String(req.query.supplierName || ''),
       offerName: String(req.query.offerName || '')
     });
@@ -107,9 +109,16 @@ pdfFormsRouter.post('/generate', async (req, res, next) => {
       b.validFields && Object.keys(b.validFields).length > 0 ? b.validFields : computedValidation.validFields;
 
     const clientId = b.saveToClientId ? Number(b.saveToClientId) : null;
+    // La copia tra gli allegati si può chiedere anche senza aggiornare la scheda
+    const attachClientId = b.attachToClient ? clientId || Number(b.attachClientId) || null : null;
+    if (attachClientId && attachClientId !== clientId && !(await assertClientAccess(attachClientId, req.user!))) {
+      res.status(403).json({ error: 'Cliente non trovato o accesso negato' });
+      return;
+    }
     if (clientId) {
       const client = await assertClientAccess(clientId, req.user!);
       if (!client) { res.status(403).json({ error: 'Cliente non trovato o accesso negato' }); return; }
+      assertFormMatchesClient(mode, client);
 
       const now = new Date().toISOString();
       const updateClient = buildClientPayloadFromPdf(mode, values, checkboxes, client);
@@ -121,7 +130,8 @@ pdfFormsRouter.post('/generate', async (req, res, next) => {
       await db.update(clients).set(updateClient).where(eq(clients.id, clientId));
       await syncSupplyPointsFromPdf(clientId, mode, values, checkboxes, {
         luceSpId: b.luceSpId ? Number(b.luceSpId) : null,
-        gasSpId: b.gasSpId ? Number(b.gasSpId) : null
+        gasSpId: b.gasSpId ? Number(b.gasSpId) : null,
+        previous: client
       });
       await noteVolture(clientId, volture, req.user!.id, now);
     }
@@ -135,15 +145,15 @@ pdfFormsRouter.post('/generate', async (req, res, next) => {
     const tplBytes = new Uint8Array(fs.readFileSync(tplPath));
     const filledBytes = fillPdfTemplateBytes(tplBytes, values, checkboxes, invalidFields, validFields);
 
-    if (clientId && b.attachToClient) {
-      const clientDir = path.join(UPLOADS_DIR, String(clientId));
+    if (attachClientId) {
+      const clientDir = path.join(UPLOADS_DIR, String(attachClientId));
       fs.mkdirSync(clientDir, { recursive: true });
       const fileName = `modulo_${mode}_v3_${Date.now()}.pdf`;
       const absPath = path.join(clientDir, fileName);
       fs.writeFileSync(absPath, filledBytes);
       const now = new Date().toISOString();
       await db.insert(mediaFiles).values({
-        clientId,
+        clientId: attachClientId,
         category: 'MODULO_UNIVERSALE_PDF',
         originalName: fileName,
         storedPath: path.relative(UPLOADS_DIR, absPath),
@@ -154,7 +164,7 @@ pdfFormsRouter.post('/generate', async (req, res, next) => {
         createdAt: now
       });
       await db.insert(timelineEvents).values({
-        clientId,
+        clientId: attachClientId,
         eventDate: now.slice(0, 10),
         eventType: 'PDF_GENERATO',
         supplierName: values.fornitore_destinazione || null,
@@ -189,11 +199,12 @@ pdfFormsRouter.post('/parse', pdfMemUpload.single('file'), (req, res, next) => {
     // Search possible existing clients visible to this user
     const user = req.user!;
     const all = canAccessAll(user);
-    const cf = (parsed.values.codice_fiscale || '').trim().toUpperCase();
-    const piva = (parsed.values.partita_iva || '').trim();
-    const cfAz = (parsed.values.cf_azienda || '').trim().toUpperCase();
-    const pod = (parsed.values.luce_pod || '').trim().toUpperCase();
-    const pdr = (parsed.values.gas_pdr || '').trim();
+    const compact = (v: string | undefined) => (v || '').replace(/\s+/g, '').toUpperCase();
+    const cf = compact(parsed.values.codice_fiscale);
+    const piva = compact(parsed.values.partita_iva).replace(/^IT/, '');
+    const cfAz = compact(parsed.values.cf_azienda);
+    const pod = compact(parsed.values.luce_pod);
+    const pdr = compact(parsed.values.gas_pdr);
     const nameKey = parsed.mode === 'privati'
       ? normIt(`${parsed.values.cognome || ''} ${parsed.values.nome || ''}`)
       : normIt(parsed.values.ragione_sociale || '');
@@ -212,19 +223,19 @@ pdfFormsRouter.post('/parse', pdfMemUpload.single('file'), (req, res, next) => {
 
     if (cf) {
       addMatches(
-        sqlite.prepare(`SELECT id, display_name, client_type FROM clients cl WHERE UPPER(COALESCE(codice_fiscale,'')) = ?${agentClause}`).all(cf, ...agentArg) as any,
+        sqlite.prepare(`SELECT id, display_name, client_type FROM clients cl WHERE UPPER(REPLACE(COALESCE(codice_fiscale,''),' ','')) = ?${agentClause}`).all(cf, ...agentArg) as any,
         `Codice Fiscale ${cf}`
       );
     }
     if (piva) {
       addMatches(
-        sqlite.prepare(`SELECT id, display_name, client_type FROM clients cl WHERE COALESCE(partita_iva,'') = ?${agentClause}`).all(piva, ...agentArg) as any,
+        sqlite.prepare(`SELECT id, display_name, client_type FROM clients cl WHERE REPLACE(REPLACE(UPPER(COALESCE(partita_iva,'')),' ',''),'IT','') = ?${agentClause}`).all(piva, ...agentArg) as any,
         `Partita IVA ${piva}`
       );
     }
     if (cfAz) {
       addMatches(
-        sqlite.prepare(`SELECT id, display_name, client_type FROM clients cl WHERE UPPER(COALESCE(cf_azienda,'')) = ?${agentClause}`).all(cfAz, ...agentArg) as any,
+        sqlite.prepare(`SELECT id, display_name, client_type FROM clients cl WHERE UPPER(REPLACE(COALESCE(cf_azienda,''),' ','')) = ?${agentClause}`).all(cfAz, ...agentArg) as any,
         `CF Azienda ${cfAz}`
       );
     }
@@ -236,8 +247,8 @@ pdfFormsRouter.post('/parse', pdfMemUpload.single('file'), (req, res, next) => {
             `SELECT DISTINCT cl.id, cl.display_name, cl.client_type
              FROM supply_points sp
              INNER JOIN clients cl ON sp.client_id = cl.id
-             WHERE UPPER(COALESCE(sp.code,'')) = ?${agentClause}`
-          ).all(code.toUpperCase(), ...agentArg) as any,
+             WHERE UPPER(REPLACE(COALESCE(sp.code,''),' ','')) = ?${agentClause}`
+          ).all(code, ...agentArg) as any,
           `POD/PDR ${code}`
         );
       }
@@ -290,10 +301,13 @@ pdfFormsRouter.post('/import', pdfMemUpload.single('file'), async (req, res, nex
     let clientId: number;
     let created = false;
     let volture: string[] = [];
+    let previous: typeof clients.$inferSelect | null = null;
 
     if (targetClientId) {
       const existing = await assertClientAccess(targetClientId, req.user!);
       if (!existing) { res.status(403).json({ error: 'Cliente non trovato o accesso negato' }); return; }
+      assertFormMatchesClient(mode, existing);
+      previous = existing;
       const updateData = buildClientPayloadFromPdf(mode, values, checkboxes, existing);
       delete updateData.clientType;
       normalizeClientFields(updateData as Record<string, unknown>);
@@ -320,7 +334,7 @@ pdfFormsRouter.post('/import', pdfMemUpload.single('file'), async (req, res, nex
       created = true;
     }
 
-    await syncSupplyPointsFromPdf(clientId, mode, values, checkboxes);
+    await syncSupplyPointsFromPdf(clientId, mode, values, checkboxes, { previous });
     await noteVolture(clientId, volture, req.user!.id, now);
 
     let savedMediaName: string | null = null;

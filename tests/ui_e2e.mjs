@@ -236,6 +236,40 @@ try {
       check(p.errors.length === 0, 'nuovo cliente da bolletta: POD letto e proposto', p.errors[0]);
     }),
 
+    group('Scheda raccolta dati', async () => {
+      const p = await browser.newPage();
+      await p.signIn(srv.base, 'admin', PASSWORD);
+      const [one, two] = clients.filter((x) => x.clientType === 'PRIVATE').slice(3, 5);
+      await p.goto(`${srv.base}/offerte/modulo?clientId=${one.id}`);
+      const value = (label) => p.eval(`__t.field(${JSON.stringify(label)})?.value`);
+      // Per nome si troverebbe la casella "Cliente vulnerabile"
+      const list = `document.querySelector('select[aria-label="Cliente"]')`;
+      const chosen = () => p.eval(`${list}.value`);
+      check((await value('Cognome')) === one.cognome, 'modulo: dati del cliente caricati', await value('Cognome'));
+      // Fornitura uguale alla residenza: segue la residenza scritta nel modulo, poi si può cambiare
+      const same = 'Fornitura allo stesso indirizzo di residenza';
+      if (!(await p.eval(`__t.field('${same}').checked`))) await p.eval(`__t.field('${same}').click()`);
+      await p.fill('Indirizzo Residenza', 'VIA DI PROVA');
+      check((await value('Indirizzo Fornitura')) === 'VIA DI PROVA' && await p.eval("__t.field('Indirizzo Fornitura').disabled"), 'modulo: fornitura uguale alla residenza', await value('Indirizzo Fornitura'));
+      await p.eval("__t.field('F').click()");
+      await p.eval("__t.field('M').click()");
+      check(await p.eval("__t.field('M').checked && !__t.field('F').checked"), 'modulo: M e F si escludono');
+      // PDF di un'altra persona: il cliente scelto prima non resta selezionato
+      const pdf = path.join(DATA, 'scheda-altra-persona.pdf');
+      fs.writeFileSync(pdf, (await A.call('POST', '/api/pdf-forms/generate', { mode: 'privati', values: { cognome: 'SCONOSCIUTI', nome: 'ZENO' }, checkboxes: { sesso_m: true } })).body);
+      await p.upload('main input[type=file]', [pdf]);
+      await p.until("__t.field('Cognome')?.value === 'SCONOSCIUTI'", 'PDF letto', 60000);
+      check((await chosen()) === '' && !(await p.eval("!!__t.button('Aggiorna Cliente Selezionato')")), 'modulo: con il PDF di un altro il cliente di prima non resta scelto', await chosen());
+      // Due clienti scelti di fila: restano i dati dell'ultimo
+      await p.goto(`${srv.base}/offerte/modulo`);
+      await p.until(`[...(${list}?.options || [])].some((o) => o.value === '${two.id}')`, 'elenco clienti');
+      await p.eval(`__t.choose(${list}, '${one.id}')`);
+      await p.eval(`__t.choose(${list}, '${two.id}')`);
+      await p.settled();
+      check((await value('Cognome')) === two.cognome && (await chosen()) === String(two.id), 'modulo: due clienti di fila, dati dell\'ultimo', await value('Cognome'));
+      check(p.errors.length === 0, 'modulo: nessun errore JavaScript', p.errors[0]);
+    }),
+
     group('Colori', async () => {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'colori', PASSWORD);
