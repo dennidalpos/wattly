@@ -32,6 +32,19 @@ try {
   const sp = async (commodity, code) => (await A.call('POST', '/api/supply-points', { clientId: p.id, commodity, code })).body.supplyPoint.id;
   const pod = await sp('LUCE', 'IT001E12345678');
   const pdr = await sp('GAS', '00881234567890');
+  // Modifica di un'utenza: cambiano solo i campi mandati, con gli stessi controlli dell'inserimento
+  const editSp = (id, x) => A.call('PUT', `/api/supply-points/${id}`, x);
+  let u = (await editSp(pod, { via: ' VIA PO ', civico: '3', cap: '46100', comune: 'MANTOVA', provincia: 'mn', indirizzoUgualePrincipale: false, potenzaImpegnataKw: '4.5', consumoAnnuo: '3200', notes: 'x' })).body.supplyPoint;
+  check(u.via === 'VIA PO' && u.provincia === 'MN' && u.potenzaImpegnataKw === 4.5 && u.consumoAnnuo === 3200 && !u.indirizzoUgualePrincipale, 'utenza modificata: indirizzo, potenza e consumo', JSON.stringify(u));
+  u = (await editSp(pod, { consumoAnnuo: '', code: 'IT001E87654321' })).body.supplyPoint;
+  check(u.consumoAnnuo === null && u.code === 'IT001E87654321' && u.via === 'VIA PO' && u.notes === 'x', 'utenza modificata: gli altri campi restano', JSON.stringify(u));
+  for (const [bad, field] of [[{ code: 'IT001X1' }, 'code'], [{ cap: '46' }, 'cap'], [{ provincia: 'M1' }, 'provincia'], [{ consumoAnnuo: 'tanti' }, 'consumoAnnuo'], [{ potenzaImpegnataKw: -3 }, 'potenzaImpegnataKw'], [{ gasProfiloPrelievo: 'Z9' }, 'gasProfiloPrelievo'], [{ commodity: 'GAS' }, 'commodity']]) {
+    const r = await editSp(pod, bad);
+    check(r.status === 400 && r.body.field === field, `utenza modificata: ${field} sbagliato rifiutato`, `${r.status} ${JSON.stringify(r.body)}`);
+  }
+  await A.call('POST', '/api/supply-points', { clientId: q.id, commodity: 'LUCE', code: 'IT001E55556666' });
+  check((await editSp(pod, { code: 'IT001E55556666' })).body.code === 'UTENZA_ALTRA_SCHEDA', 'codice di un\'altra scheda: chiede conferma');
+  check((await editSp(pod, { code: 'IT001E55556666', confermaVoltura: true })).status === 200, 'codice di un\'altra scheda: ammesso con la conferma');
   const contract = (x) => A.call('POST', '/api/contracts', { clientId: p.id, supplierName: 'FORNITORE A', ...x });
   check((await contract({ supplyPointId: pdr, commodity: 'LUCE' })).status === 400, 'pratica luce su un PDR: rifiutata');
   check((await contract({ supplyPointId: pdr, commodity: 'DUAL' })).status === 201, 'pratica dual su un PDR: ammessa');

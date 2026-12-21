@@ -3,10 +3,50 @@ import { eq } from 'drizzle-orm';
 import { db } from '../db/connection.js';
 import { supplyPoints, timelineEvents } from '../db/schema.js';
 import { checkSupplyCode } from '../services/client-identity.js';
-import { assertClientAccess, requireAuth } from '../middleware/auth.js';
+import { assertClientAccess, HttpError, requireAuth } from '../middleware/auth.js';
+import { validateCAP, validateGasProfile, validateProv } from '../../../shared/src/validators.js';
 
 export const supplyPointsRouter = Router();
 supplyPointsRouter.use(requireAuth);
+
+const TEXT_KEYS = ['via', 'civico', 'scalaInterno', 'cap', 'comune', 'provincia', 'titoloImmobile', 'catastoFoglio', 'catastoParticella', 'catastoSubalterno',
+  'tipologiaCliente', 'mercatoAttuale', 'fornitoreAttuale', 'distributore', 'tensione', 'fasi', 'gasUsiJson', 'gasMatricola', 'gasClasseCalibro', 'gasRemi',
+  'gasProfiloPrelievo', 'gasLettura', 'opzioneTariffaria', 'codiceUso', 'notes'] as const;
+const UPPER_KEYS: readonly string[] = ['provincia', 'gasProfiloPrelievo', 'codiceUso'];
+const NUMBER_KEYS = { potenzaImpegnataKw: 'Potenza impegnata', potenzaDisponibileKw: 'Potenza disponibile', consumoAnnuo: 'Consumo annuo', spesaAnnua: 'Spesa annua' } as const;
+const FORMATS = [
+  ['cap', validateCAP, 'CAP non valido: sono 5 cifre.'],
+  ['provincia', validateProv, 'Provincia non valida: due lettere (es. MN).'],
+  ['gasProfiloPrelievo', validateGasProfile, 'Profilo di prelievo non valido (es. C3E1).']
+] as const;
+
+type SupplyFields = Partial<Record<(typeof TEXT_KEYS)[number], string | null> & Record<keyof typeof NUMBER_KEYS, number | null> & { indirizzoUgualePrincipale: boolean }>;
+
+/**
+ * Campi dell'utenza presenti nella richiesta, in forma standard; quelli assenti non si toccano.
+ * Come in client-identity.ts, i formati si controllano solo sui valori nuovi o cambiati.
+ */
+function readSupplyFields(b: Record<string, unknown>, previous: Record<string, unknown> | null): SupplyFields {
+  const out: SupplyFields = {};
+  for (const k of TEXT_KEYS) {
+    if (b[k] === undefined) continue;
+    const v = String(b[k] ?? '').trim();
+    out[k] = (UPPER_KEYS.includes(k) ? v.toUpperCase() : v) || null;
+  }
+  if (b.gasUsi !== undefined) out.gasUsiJson = b.gasUsi ? JSON.stringify(b.gasUsi) : null;
+  for (const [k, label] of Object.entries(NUMBER_KEYS) as Array<[keyof typeof NUMBER_KEYS, string]>) {
+    if (b[k] === undefined) continue;
+    const raw = String(b[k] ?? '').trim();
+    const n = Number(raw);
+    if (raw && (!Number.isFinite(n) || n < 0)) throw new HttpError(400, `${label}: serve un numero, zero o più.`, { field: k });
+    out[k] = raw ? n : null;
+  }
+  for (const [k, valid, message] of FORMATS) {
+    if (out[k] && out[k] !== previous?.[k] && !valid(out[k])) throw new HttpError(400, message, { field: k });
+  }
+  if (b.indirizzoUgualePrincipale != null) out.indirizzoUgualePrincipale = Boolean(b.indirizzoUgualePrincipale);
+  return out;
+}
 
 supplyPointsRouter.post('/', async (req, res, next) => {
   try {
@@ -18,6 +58,7 @@ supplyPointsRouter.post('/', async (req, res, next) => {
 
     const now = new Date().toISOString();
     const commodity = body.commodity === 'GAS' ? 'GAS' : 'LUCE';
+    const fields = readSupplyFields(body, null);
     const code = checkSupplyCode(body.code, commodity, { user: req.user!, clientId, confirmed: body.confermaVoltura === true });
     const inserted = await db
       .insert(supplyPoints)
@@ -25,36 +66,8 @@ supplyPointsRouter.post('/', async (req, res, next) => {
         clientId,
         commodity,
         code,
-        indirizzoUgualePrincipale: body.indirizzoUgualePrincipale ?? true,
-        via: body.via || null,
-        civico: body.civico || null,
-        scalaInterno: body.scalaInterno || null,
-        cap: body.cap || null,
-        comune: body.comune || null,
-        provincia: body.provincia ? String(body.provincia).toUpperCase() : null,
-        titoloImmobile: body.titoloImmobile || null,
-        catastoFoglio: body.catastoFoglio || null,
-        catastoParticella: body.catastoParticella || null,
-        catastoSubalterno: body.catastoSubalterno || null,
-        tipologiaCliente: body.tipologiaCliente || null,
-        mercatoAttuale: body.mercatoAttuale || 'LIBERO',
-        fornitoreAttuale: body.fornitoreAttuale || null,
-        distributore: body.distributore || null,
-        potenzaImpegnataKw: body.potenzaImpegnataKw !== '' && body.potenzaImpegnataKw != null ? Number(body.potenzaImpegnataKw) : null,
-        potenzaDisponibileKw: body.potenzaDisponibileKw !== '' && body.potenzaDisponibileKw != null ? Number(body.potenzaDisponibileKw) : null,
-        tensione: body.tensione || null,
-        fasi: body.fasi || null,
-        consumoAnnuo: body.consumoAnnuo !== '' && body.consumoAnnuo != null ? Number(body.consumoAnnuo) : null,
-        spesaAnnua: body.spesaAnnua !== '' && body.spesaAnnua != null ? Number(body.spesaAnnua) : null,
-        gasUsiJson: body.gasUsi ? JSON.stringify(body.gasUsi) : (body.gasUsiJson || null),
-        gasMatricola: body.gasMatricola || null,
-        gasClasseCalibro: body.gasClasseCalibro || null,
-        gasRemi: body.gasRemi || null,
-        gasProfiloPrelievo: body.gasProfiloPrelievo ? String(body.gasProfiloPrelievo).toUpperCase() : null,
-        gasLettura: body.gasLettura || null,
-        opzioneTariffaria: body.opzioneTariffaria || null,
-        codiceUso: body.codiceUso ? String(body.codiceUso).trim().toUpperCase() : null,
-        notes: body.notes || null,
+        ...fields,
+        mercatoAttuale: fields.mercatoAttuale || 'LIBERO',
         createdAt: now,
         updatedAt: now
       })
@@ -78,45 +91,18 @@ supplyPointsRouter.put('/:id', async (req, res, next) => {
     if (!client) { res.status(403).json({ error: 'Accesso negato' }); return; }
 
     const b = req.body || {};
-    const commodity = b.commodity ?? existing[0].commodity;
+    const commodity = existing[0].commodity;
+    // Le pratiche collegate sono di questa commodity: per l'altra serve un'utenza nuova
+    if (b.commodity !== undefined && b.commodity !== commodity) throw new HttpError(400, 'Un\'utenza luce non può diventare gas, e viceversa: aggiungi una nuova utenza.', { field: 'commodity' });
+    const fields = readSupplyFields(b, existing[0]);
     const code = b.code !== undefined
       ? checkSupplyCode(b.code, commodity, { user: req.user!, clientId: existing[0].clientId, supplyPointId: id, previousCode: existing[0].code, confirmed: b.confermaVoltura === true })
       : existing[0].code;
     await db
       .update(supplyPoints)
       .set({
-        commodity,
         code,
-        indirizzoUgualePrincipale: b.indirizzoUgualePrincipale ?? existing[0].indirizzoUgualePrincipale,
-        via: b.via !== undefined ? b.via : existing[0].via,
-        civico: b.civico !== undefined ? b.civico : existing[0].civico,
-        scalaInterno: b.scalaInterno !== undefined ? b.scalaInterno : existing[0].scalaInterno,
-        cap: b.cap !== undefined ? b.cap : existing[0].cap,
-        comune: b.comune !== undefined ? b.comune : existing[0].comune,
-        provincia: b.provincia !== undefined ? (b.provincia ? String(b.provincia).toUpperCase() : null) : existing[0].provincia,
-        titoloImmobile: b.titoloImmobile !== undefined ? b.titoloImmobile : existing[0].titoloImmobile,
-        catastoFoglio: b.catastoFoglio !== undefined ? b.catastoFoglio : existing[0].catastoFoglio,
-        catastoParticella: b.catastoParticella !== undefined ? b.catastoParticella : existing[0].catastoParticella,
-        catastoSubalterno: b.catastoSubalterno !== undefined ? b.catastoSubalterno : existing[0].catastoSubalterno,
-        tipologiaCliente: b.tipologiaCliente !== undefined ? b.tipologiaCliente : existing[0].tipologiaCliente,
-        mercatoAttuale: b.mercatoAttuale !== undefined ? b.mercatoAttuale : existing[0].mercatoAttuale,
-        fornitoreAttuale: b.fornitoreAttuale !== undefined ? b.fornitoreAttuale : existing[0].fornitoreAttuale,
-        distributore: b.distributore !== undefined ? b.distributore : existing[0].distributore,
-        potenzaImpegnataKw: b.potenzaImpegnataKw !== undefined ? (b.potenzaImpegnataKw === '' || b.potenzaImpegnataKw === null ? null : Number(b.potenzaImpegnataKw)) : existing[0].potenzaImpegnataKw,
-        potenzaDisponibileKw: b.potenzaDisponibileKw !== undefined ? (b.potenzaDisponibileKw === '' || b.potenzaDisponibileKw === null ? null : Number(b.potenzaDisponibileKw)) : existing[0].potenzaDisponibileKw,
-        tensione: b.tensione !== undefined ? b.tensione : existing[0].tensione,
-        fasi: b.fasi !== undefined ? b.fasi : existing[0].fasi,
-        consumoAnnuo: b.consumoAnnuo !== undefined ? (b.consumoAnnuo === '' || b.consumoAnnuo === null ? null : Number(b.consumoAnnuo)) : existing[0].consumoAnnuo,
-        spesaAnnua: b.spesaAnnua !== undefined ? (b.spesaAnnua === '' || b.spesaAnnua === null ? null : Number(b.spesaAnnua)) : existing[0].spesaAnnua,
-        gasUsiJson: b.gasUsi !== undefined ? JSON.stringify(b.gasUsi) : (b.gasUsiJson !== undefined ? b.gasUsiJson : existing[0].gasUsiJson),
-        gasMatricola: b.gasMatricola !== undefined ? b.gasMatricola : existing[0].gasMatricola,
-        gasClasseCalibro: b.gasClasseCalibro !== undefined ? b.gasClasseCalibro : existing[0].gasClasseCalibro,
-        gasRemi: b.gasRemi !== undefined ? b.gasRemi : existing[0].gasRemi,
-        gasProfiloPrelievo: b.gasProfiloPrelievo !== undefined ? (b.gasProfiloPrelievo ? String(b.gasProfiloPrelievo).toUpperCase() : null) : existing[0].gasProfiloPrelievo,
-        gasLettura: b.gasLettura !== undefined ? b.gasLettura : existing[0].gasLettura,
-        opzioneTariffaria: b.opzioneTariffaria !== undefined ? (b.opzioneTariffaria || null) : existing[0].opzioneTariffaria,
-        codiceUso: b.codiceUso !== undefined ? (b.codiceUso ? String(b.codiceUso).trim().toUpperCase() : null) : existing[0].codiceUso,
-        notes: b.notes !== undefined ? b.notes : existing[0].notes,
+        ...fields,
         updatedAt: new Date().toISOString()
       })
       .where(eq(supplyPoints.id, id));

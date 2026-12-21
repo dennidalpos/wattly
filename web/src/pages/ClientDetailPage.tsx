@@ -198,7 +198,7 @@ export function ClientDetailPage() {
         />
       </div>
       <div hidden={tab !== 'utenze'}>
-        <ClientSupplyTab key={clientId} clientId={clientId} supplyPoints={data.supplyPoints} media={data.media} onChanged={load} />
+        <ClientSupplyTab key={clientId} client={data.client} supplyPoints={data.supplyPoints} media={data.media} onChanged={load} />
       </div>
       <div hidden={tab !== 'pratiche'}>
         <ClientContractsTab key={clientId} clientId={clientId} clientName={data.client.displayName} contracts={data.contracts} supplyPoints={data.supplyPoints} media={data.media} suppliers={suppliers} mandates={mandates} onChanged={load} />

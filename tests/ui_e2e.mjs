@@ -270,6 +270,50 @@ try {
       check(p.errors.length === 0, 'modulo: nessun errore JavaScript', p.errors[0]);
     }),
 
+    group('Utenze', async () => {
+      const p = await browser.newPage();
+      await p.signIn(srv.base, 'admin', PASSWORD);
+      const cl = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'UTENZE', nome: 'PROVA', residenzaVia: 'VIA ROMA', residenzaCiv: '1', residenzaCap: '46100', residenzaComune: 'MANTOVA', residenzaProv: 'MN' })).body.client;
+      const supplies = async () => (await A.call('GET', `/api/clients/${cl.id}`)).body.supplyPoints;
+      const same = 'Fornitura allo stesso indirizzo di residenza';
+      const closed = () => p.until("!document.querySelector('#supply-form')", 'pannello chiuso');
+      await p.goto(`${srv.base}/clienti/${cl.id}/utenze`);
+      await p.click('button', 'Aggiungi utenza');
+      check(await p.eval(`__t.field('${same}').checked && !__t.field('Civico')?.closest('#supply-form')`), 'utenza nuova: indirizzo della residenza già scelto');
+      await p.eval(`__t.field('${same}').click()`);
+      await p.fill('Codice POD / PDR', 'IT001E99998888');
+      const inForm = (label, value) => p.eval(`(() => { const l = [...document.querySelectorAll('#supply-form label')].find((x) => x.textContent.trim() === ${JSON.stringify(label)}); const el = document.getElementById(l.htmlFor); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+      await inForm('Via', 'VIA PO');
+      await inForm('Civico', '12');
+      await inForm('Comune fornitura', 'GOITO');
+      await p.click('button', 'Salva utenza');
+      await closed();
+      let [s] = await supplies();
+      check(s.via === 'VIA PO' && s.civico === '12' && s.comune === 'GOITO' && !s.indirizzoUgualePrincipale, 'utenza nuova: via e civico salvati', JSON.stringify(s));
+      await p.see('VIA PO 12, GOITO');
+      await p.click('button', 'Modifica l\'utenza IT001E99998888');
+      check(await p.eval(`!__t.field('${same}').checked && !!document.querySelector('#supply-form')`), 'modifica: il pannello mostra i dati salvati');
+      await inForm('Potenza impegnata (kW)', '4.5');
+      await inForm('Consumo annuo (kWh)', '3200');
+      await inForm('CAP', '46');
+      await p.click('button', 'Salva utenza');
+      await p.see('CAP non valido: sono 5 cifre.');
+      check((await supplies())[0].potenzaImpegnataKw === null, 'modifica: con un errore non si salva nulla e il pannello resta aperto');
+      await inForm('CAP', '46044');
+      await p.click('button', 'Salva utenza');
+      await closed();
+      [s] = await supplies();
+      check(s.potenzaImpegnataKw === 4.5 && s.consumoAnnuo === 3200 && s.cap === '46044' && s.via === 'VIA PO' && s.tensione === 'BT_230', 'modifica: potenza, consumo e CAP salvati', JSON.stringify(s));
+      await p.click('button', 'Modifica l\'utenza IT001E99998888');
+      await p.eval(`__t.field('${same}').click()`);
+      await p.click('button', 'Salva utenza');
+      await closed();
+      [s] = await supplies();
+      check(s.indirizzoUgualePrincipale && !s.via && !s.comune && s.consumoAnnuo === 3200, 'modifica: di nuovo all\'indirizzo di residenza', JSON.stringify(s));
+      await p.see('VIA ROMA 1, MANTOVA (MN)');
+      check(p.errors.length === 0, 'utenze: nessun errore JavaScript', p.errors[0]);
+    }),
+
     group('Colori', async () => {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'colori', PASSWORD);

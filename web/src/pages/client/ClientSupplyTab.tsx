@@ -1,18 +1,57 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
-import { validateCAP, validatePDR, validatePOD, validateProv } from '@shared/validators';
-import { api, ApiError } from '../../api/client';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { validateCAP, validateGasProfile, validatePDR, validatePOD, validateProv } from '@shared/validators';
+import { api, ApiError, fieldErrorOf, type FieldError } from '../../api/client';
 import { AttachmentBox } from '../../components/Attachments';
 import { CommodityBadge } from '../../components/CommodityBadge';
 import { ComuneAutocomplete } from '../../components/ComuneAutocomplete';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { fieldToneClass, ValidationBadge } from '../../components/ValidationBadge';
-import { Button, EmptyState, Field, fieldErrorClass, IconButton, Input, Select, SidePanel, useFormSnapshot, usePanelClose, useToast, cardClass } from '../../components/ui';
+import { Button, EmptyState, Field, fieldErrorClass, IconButton, Input, Select, SidePanel, Textarea, useFormSnapshot, usePanelClose, useToast, cardClass } from '../../components/ui';
 import { tr } from '../../i18n';
 
 type Row = Record<string, any>;
 
-const EMPTY_SUPPLY: Row = { commodity: 'LUCE', code: '', fornitoreAttuale: '', tipologiaCliente: 'dom_res', mercatoAttuale: 'LIBERO', tensione: 'BT_230', fasi: 'MONOFASE', titoloImmobile: 'PROPRIETARIO', indirizzoUgualePrincipale: true };
+/** Campi del modulo: quelli comuni e quelli della sola luce o del solo gas. */
+const COMMON_KEYS = ['code', 'fornitoreAttuale', 'mercatoAttuale', 'tipologiaCliente', 'consumoAnnuo', 'spesaAnnua', 'distributore', 'titoloImmobile', 'catastoFoglio', 'catastoParticella', 'catastoSubalterno', 'notes'];
+const LUCE_KEYS = ['potenzaImpegnataKw', 'potenzaDisponibileKw', 'tensione', 'fasi'];
+const GAS_KEYS = ['gasRemi', 'gasMatricola', 'gasProfiloPrelievo', 'gasLettura'];
+const ADDRESS_KEYS = ['via', 'civico', 'scalaInterno', 'cap', 'comune', 'provincia'];
+const BLANK: Row = Object.fromEntries([...COMMON_KEYS, ...LUCE_KEYS, ...GAS_KEYS, ...ADDRESS_KEYS].map((k) => [k, '']));
+const EMPTY_SUPPLY: Row = { ...BLANK, commodity: 'LUCE', tipologiaCliente: 'dom_res', mercatoAttuale: 'LIBERO', tensione: 'BT_230', fasi: 'MONOFASE', titoloImmobile: 'PROPRIETARIO', sameAddress: true };
+
+/** Stessa regola del server (services/address.ts): un'utenza con una sua via, o in un altro comune, non segue la residenza. */
+const followsMain = (sp: Row, client: Row) =>
+  Boolean(sp.indirizzoUgualePrincipale) && !(sp.via || '').trim() && (!(sp.comune || '').trim() || sp.comune.trim().toUpperCase() === (client.residenzaComune || '').trim().toUpperCase());
+
+const toForm = (sp: Row, client: Row): Row => ({
+  ...Object.fromEntries(Object.keys(BLANK).map((k) => [k, sp[k] ?? ''])), commodity: sp.commodity, sameAddress: followsMain(sp, client)
+});
+
+/** Dati da salvare: solo i campi della commodity; con l'indirizzo della residenza non se ne tiene una copia che resterebbe vecchia. */
+const toPayload = (f: Row): Row => ({
+  ...Object.fromEntries([...COMMON_KEYS, ...(f.commodity === 'LUCE' ? LUCE_KEYS : GAS_KEYS)].map((k) => [k, f[k]])),
+  indirizzoUgualePrincipale: f.sameAddress,
+  ...(f.sameAddress ? { via: '', civico: '', cap: '', comune: '', provincia: '' } : Object.fromEntries(ADDRESS_KEYS.map((k) => [k, f[k]])))
+});
+
+const addressOf = (sp: Row, client: Row) => {
+  const [via, civico, comune, prov] = followsMain(sp, client)
+    ? [client.residenzaVia, client.residenzaCiv, client.residenzaComune, client.residenzaProv]
+    : [sp.via, sp.civico, sp.comune, sp.provincia];
+  return [[via, civico].filter(Boolean).join(' '), comune ? `${comune}${prov ? ` (${prov})` : ''}` : ''].filter(Boolean).join(', ');
+};
+
+/** Menu a scelta fissa: un valore fuori elenco (dati importati) resta visibile e non si perde salvando. */
+function Choice({ value, options, ...rest }: Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'value'> & { value: string; options: Array<[string, string]> }) {
+  return (
+    <Select {...rest} value={value}>
+      {!options.some(([v]) => v === value) && <option value={value}>{value || '—'}</option>}
+      {options.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+    </Select>
+  );
+}
+
 /** Dati tecnici dell'utenza richiesti da alcune PDA (opzione tariffaria, codice d'uso, classe contatore). */
 function SupplyPdaFields({ sp, onSaved }: { sp: Record<string, any>; onSaved: () => void | Promise<void> }) {
   const [open, setOpen] = useState(false);
@@ -73,37 +112,66 @@ function SupplyPdaFields({ sp, onSaved }: { sp: Record<string, any>; onSaved: ()
   );
 }
 
-/** Scheda cliente → Utenze POD / PDR: elenco con le bollette accanto, nuova utenza, dati per le PDA. */
-export function ClientSupplyTab({ clientId, supplyPoints, media, onChanged }: { clientId: number; supplyPoints: Row[]; media: Row[]; onChanged: () => Promise<void> | void }) {
+/** Scheda cliente → Utenze POD / PDR: elenco con le bollette accanto, utenza nuova o da modificare, dati per le PDA. */
+export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { client: Row; supplyPoints: Row[]; media: Row[]; onChanged: () => Promise<void> | void }) {
   const toast = useToast();
   const confirm = useConfirm();
-  const [spCodeErr, setSpCodeErr] = useState('');
+  const clientId = Number(client.id);
+  const [err, setErr] = useState<FieldError | null>(null);
   const [spForm, setSpForm] = useState<Row>(EMPTY_SUPPLY);
-  const [showSpForm, setShowSpForm] = useState(false);
-  // D14: "Aggiungi utenza" aperto con dati scritti e non salvati (confronto con il modulo vuoto)
-  const closeSpForm = () => { setShowSpForm(false); setSpForm(EMPTY_SUPPLY); setSpCodeErr(''); };
-  const { dirty } = useFormSnapshot(`client-${clientId}-new-sp`, spForm, { enabled: showSpForm, scope: `/clienti/${clientId}`, label: tr('Utenze') });
-  const askClose = usePanelClose(dirty, closeSpForm);
+  const [panel, setPanel] = useState<'new' | number | null>(null);
+  const [busy, setBusy] = useState(false);
+  // D14: pannello aperto con dati scritti e non salvati (confronto con il modulo com'era all'apertura)
+  const { dirty, markSaved } = useFormSnapshot(`client-${clientId}-sp`, spForm, { enabled: panel !== null, scope: `/clienti/${clientId}`, label: tr('Utenze') });
+  const openPanel = (sp: Row | null) => {
+    const f = sp ? toForm(sp, client) : EMPTY_SUPPLY;
+    setSpForm(f);
+    markSaved(f);
+    setErr(null);
+    setPanel(sp ? sp.id : 'new');
+  };
+  const closePanel = () => { setPanel(null); setErr(null); };
+  const askClose = usePanelClose(dirty, closePanel);
+  const set = (patch: Row) => { setSpForm((f) => ({ ...f, ...patch })); setErr(null); };
+  const errOf = (field: string) => (err?.field === field ? err.text : undefined);
+  const isLuce = spForm.commodity === 'LUCE';
+  const codeOk = isLuce ? validatePOD(spForm.code) : validatePDR(spForm.code);
+  const text = (key: string, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <Field label={label} error={errOf(key)}><Input {...props} value={spForm[key]} onChange={(e) => set({ [key]: e.target.value })} className={errOf(key) ? fieldErrorClass : props.className} /></Field>
+  );
+  const number = (key: string, label: string) => text(key, label, { type: 'number', min: 0, step: 'any' });
+  const choice = (key: string, label: string, options: Array<[string, string]>) => (
+    <Field label={label} error={errOf(key)}><Choice value={spForm[key]} options={options} onChange={(e) => set({ [key]: e.target.value })} /></Field>
+  );
 
-  const handleAddSp = async (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    const send = (confermaVoltura: boolean) =>
-      api('/api/supply-points', { method: 'POST', body: JSON.stringify({ ...spForm, clientId, confermaVoltura }) });
-    // Errore sul codice POD/PDR: sotto il campo (D12, 5Q.2); gli altri restano come notifica
-    const showError = (ex: unknown) => {
-      if (ex instanceof ApiError && ex.data.field === 'code') setSpCodeErr(ex.message);
-      else toast.error(tr('Utenza non aggiunta: {{message}}', { message: (ex as Error).message }));
+    if (busy) return;
+    const isNew = panel === 'new';
+    const send = (confermaVoltura: boolean) => {
+      const body = { ...toPayload(spForm), confermaVoltura };
+      return isNew
+        ? api('/api/supply-points', { method: 'POST', body: JSON.stringify({ ...body, commodity: spForm.commodity, clientId }) })
+        : api(`/api/supply-points/${panel}`, { method: 'PUT', body: JSON.stringify(body) });
     };
-    setSpCodeErr('');
+    setErr(null);
+    setBusy(true);
     try {
-      await send(false);
+      try {
+        await send(false);
+      } catch (ex) {
+        if (!(ex instanceof ApiError && ex.data.code === 'UTENZA_ALTRA_SCHEDA')) throw ex;
+        if (!(await confirm({ title: tr('Utenza già in un\'altra scheda'), message: tr('{{message}} Se sì, viene aggiunta anche qui e annotata in cronologia.', { message: ex.message }), confirmLabel: tr('Sì, voltura o subentro') }))) throw ex;
+        await send(true);
+      }
     } catch (ex) {
-      if (!(ex instanceof ApiError && ex.data.code === 'UTENZA_ALTRA_SCHEDA')) { showError(ex); return; }
-      if (!(await confirm({ title: tr('Utenza già in un\'altra scheda'), message: tr('{{message}} Se sì, viene aggiunta anche qui e annotata in cronologia.', { message: ex.message }), confirmLabel: tr('Sì, voltura o subentro') }))) { setSpCodeErr(ex.message); return; }
-      try { await send(true); } catch (ex2) { showError(ex2); return; }
+      setErr(fieldErrorOf(ex));
+      return;
+    } finally {
+      setBusy(false);
     }
-    toast.success(tr('Utenza aggiunta.'));
-    closeSpForm();
+    toast.success(isNew ? tr('Utenza aggiunta.') : tr('Utenza aggiornata.'));
+    closePanel();
     await onChanged();
   };
 
@@ -121,55 +189,97 @@ export function ClientSupplyTab({ clientId, supplyPoints, media, onChanged }: { 
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <Button onClick={() => setShowSpForm(true)} variant="primary">
+        <Button onClick={() => openPanel(null)} variant="primary">
           <Plus className="w-4 h-4" /> {tr('Aggiungi utenza')}
         </Button>
       </div>
 
       <SidePanel
-        open={showSpForm}
-        title={tr('Nuova utenza')}
+        open={panel !== null}
+        width="max-w-2xl"
+        title={panel === 'new' ? tr('Nuova utenza') : tr('Modifica utenza')}
         onClose={askClose}
         footer={
           <>
             <Button onClick={askClose}>{tr('Annulla')}</Button>
-            <Button type="submit" form="new-supply" variant="primary">{tr('Salva utenza')}</Button>
+            <Button type="submit" form="supply-form" variant="primary" disabled={busy}>{busy ? tr('Salvataggio…') : tr('Salva utenza')}</Button>
           </>
         }
       >
-        <form id="new-supply" onSubmit={handleAddSp} className="space-y-3 text-xs">
-          <Field label={tr('Utenza')}>
-            <Select value={spForm.commodity} onChange={(e) => setSpForm({ ...spForm, commodity: e.target.value })}>
-              <option value="LUCE">{tr('LUCE (POD)')}</option><option value="GAS">{tr('GAS (PDR)')}</option>
-            </Select>
-          </Field>
-          <Field label={<>{tr('Codice POD / PDR')}
-              <ValidationBadge
-                value={spForm.code}
-                isValid={spForm.commodity === 'LUCE' ? validatePOD(spForm.code) : validatePDR(spForm.code)}
-              /></>} error={spCodeErr}>
-            <Input
-              value={spForm.code}
-              onChange={(e) => { setSpForm({ ...spForm, code: e.target.value.toUpperCase() }); setSpCodeErr(''); }}
+        <form id="supply-form" onSubmit={handleSave} className="space-y-5 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {panel === 'new' && (
+              <Field label={tr('Utenza')}>
+                <Select value={spForm.commodity} onChange={(e) => set({ commodity: e.target.value })}>
+                  <option value="LUCE">{tr('LUCE (POD)')}</option><option value="GAS">{tr('GAS (PDR)')}</option>
+                </Select>
+              </Field>
+            )}
+            <Field label={<>{panel === 'new' ? tr('Codice POD / PDR') : isLuce ? tr('Codice POD') : tr('Codice PDR')}<ValidationBadge value={spForm.code} isValid={codeOk} /></>} error={errOf('code')}>
+              <Input value={spForm.code} onChange={(e) => set({ code: e.target.value.toUpperCase() })} className={`font-mono ${errOf('code') ? fieldErrorClass : fieldToneClass(spForm.code, codeOk)}`} />
+            </Field>
+            {text('fornitoreAttuale', tr('Fornitore attuale'))}
+            {choice('mercatoAttuale', tr('Mercato'), ['LIBERO', 'TUTELA', 'STG', 'VULNERABILE', 'SALVAGUARDIA'].map((v) => [v, tr(v)]))}
+            {choice('tipologiaCliente', tr('Tipologia / Uso'), [['dom_res', tr('Domestico Residente')], ['non_res', tr('Domestico Non Residente')], ['pertinenza', tr('Pertinenza / Altri Usi CF')], ['bta', tr('Business BTA / Altri Usi')], ['condominio', tr('Condominio')], ['comm', tr('Gas Commerciale')], ['ind', tr('Gas Industriale')]])}
+            {number('consumoAnnuo', isLuce ? tr('Consumo annuo (kWh)') : tr('Consumo annuo (Smc)'))}
+            {number('spesaAnnua', tr('Spesa annua (€)'))}
+          </div>
 
-              className={`font-mono ${spCodeErr ? fieldErrorClass : fieldToneClass(spForm.code, spForm.commodity === 'LUCE' ? validatePOD(spForm.code) : validatePDR(spForm.code))}`}
-            />
-          </Field>
-          <Field label={tr('Fornitore attuale')}><Input value={spForm.fornitoreAttuale} onChange={(e) => setSpForm({ ...spForm, fornitoreAttuale: e.target.value })} /></Field>
-          <Field label={tr('Consumo annuo (kWh/Smc)')}><Input type="number" value={spForm.consumoAnnuo || ''} onChange={(e) => setSpForm({ ...spForm, consumoAnnuo: e.target.value })} /></Field>
-          <Field label={tr('Comune fornitura')}>
-            <ComuneAutocomplete
-              value={spForm.comune || ''}
-              onChange={(v) => setSpForm({ ...spForm, comune: v })}
-              onSelect={(c) => setSpForm({ ...spForm, comune: c.nome, provincia: c.prov })}
-            />
-          </Field>
-          <Field label={<>{tr('CAP / Prov')}<ValidationBadge value={spForm.cap} isValid={validateCAP(spForm.cap)} /></>}><div className="flex gap-1"><Input aria-label="CAP" maxLength={5} value={spForm.cap || ''} onChange={(e) => setSpForm({ ...spForm, cap: e.target.value })} placeholder="CAP" className={fieldToneClass(spForm.cap, validateCAP(spForm.cap))} /><Input aria-label={tr('Provincia')} maxLength={2} value={spForm.provincia || ''} onChange={(e) => setSpForm({ ...spForm, provincia: e.target.value.toUpperCase() })} placeholder="PR" className={`w-14 text-center ${fieldToneClass(spForm.provincia, validateProv(spForm.provincia))}`} /></div></Field>
-          <Field label={tr('Tipologia / Uso')}>
-            <Select value={spForm.tipologiaCliente} onChange={(e) => setSpForm({ ...spForm, tipologiaCliente: e.target.value })}>
-              <option value="dom_res">{tr('Domestico Residente')}</option><option value="non_res">{tr('Domestico Non Residente')}</option><option value="pertinenza">{tr('Pertinenza / Altri Usi CF')}</option><option value="bta">{tr('Business BTA / Altri Usi')}</option><option value="condominio">{tr('Condominio')}</option><option value="comm">{tr('Gas Commerciale')}</option><option value="ind">{tr('Gas Industriale')}</option>
-            </Select>
-          </Field>
+          <fieldset className="space-y-3">
+            <legend className="text-sm font-extrabold text-slate-900 mb-2">{tr('Indirizzo di fornitura')}</legend>
+            <label className="flex items-center gap-2 font-semibold text-slate-700">
+              <input type="checkbox" checked={spForm.sameAddress} onChange={(e) => set({ sameAddress: e.target.checked })} />
+              {client.clientType === 'PRIVATE' ? tr('Fornitura allo stesso indirizzo di residenza') : tr('Fornitura allo stesso indirizzo della sede legale')}
+            </label>
+            {!spForm.sameAddress && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {text('via', tr('Via'))}
+                {text('civico', tr('Civico'))}
+                {text('scalaInterno', tr('Scala / interno'))}
+                <Field label={tr('Comune fornitura')}>
+                  <ComuneAutocomplete value={spForm.comune} onChange={(v) => set({ comune: v })} onSelect={(c) => set({ comune: c.nome, provincia: c.prov })} />
+                </Field>
+                {text('cap', 'CAP', { maxLength: 5, className: fieldToneClass(spForm.cap, validateCAP(spForm.cap)) })}
+                {text('provincia', tr('Provincia'), { maxLength: 2, className: `uppercase ${fieldToneClass(spForm.provincia, validateProv(spForm.provincia))}` })}
+              </div>
+            )}
+          </fieldset>
+
+          <fieldset>
+            <legend className="text-sm font-extrabold text-slate-900 mb-2">{tr('Dati tecnici')}</legend>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {text('distributore', tr('Distributore'))}
+              {isLuce ? (
+                <>
+                  {number('potenzaImpegnataKw', tr('Potenza impegnata (kW)'))}
+                  {number('potenzaDisponibileKw', tr('Potenza disponibile (kW)'))}
+                  {choice('tensione', tr('Tensione'), [['', '—'], ['BT_230', tr('Bassa tensione 230 V')], ['BT_400', tr('Bassa tensione 400 V')], ['MT', tr('Media tensione')]])}
+                  {choice('fasi', tr('Fasi'), [['', '—'], ['MONOFASE', tr('Monofase')], ['TRIFASE', tr('Trifase')]])}
+                </>
+              ) : (
+                <>
+                  {text('gasRemi', tr('Codice REMI'))}
+                  {text('gasMatricola', tr('Matricola contatore'))}
+                  {text('gasProfiloPrelievo', tr('Profilo di prelievo'), { placeholder: tr('Es. C3E1'), className: `uppercase ${fieldToneClass(spForm.gasProfiloPrelievo, validateGasProfile(spForm.gasProfiloPrelievo))}` })}
+                  {text('gasLettura', tr('Lettura contatore'))}
+                </>
+              )}
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend className="text-sm font-extrabold text-slate-900 mb-2">{tr('Immobile e catasto')}</legend>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {choice('titoloImmobile', tr('Titolo sull\'immobile'), [['', '—'], ['PROPRIETARIO', tr('Proprietario')], ['AFFITTO', tr('Affitto')], ['COMODATO', tr('Comodato')], ['USUFRUTTO', tr('Usufrutto')], ['ALTRO', tr('Altro')]])}
+              {text('catastoFoglio', tr('Foglio'))}
+              {text('catastoParticella', tr('Particella'))}
+              {text('catastoSubalterno', tr('Subalterno'))}
+            </div>
+          </fieldset>
+
+          <Field label={tr('Note')}><Textarea rows={2} value={spForm.notes} onChange={(e) => set({ notes: e.target.value })} /></Field>
+          {/* In fondo, vicino al pulsante: anche quando il campo indicato è più su e non si vede */}
+          {err && <div role="alert" className="text-rose-700 font-semibold">{err.text}</div>}
         </form>
       </SidePanel>
 
@@ -184,13 +294,16 @@ export function ClientSupplyTab({ clientId, supplyPoints, media, onChanged }: { 
                 <CommodityBadge commodity={sp.commodity} />
                 <span className="font-mono font-bold text-sm text-slate-900">{sp.code || tr('Codice da inserire')}</span>
               </div>
+              <div className="flex items-center gap-1">
+              <IconButton onClick={() => openPanel(sp)} title={tr('Modifica')} label={tr('Modifica l\'utenza {{code}}', { code: sp.code || tr(sp.commodity) })}><Pencil className="w-4 h-4" /></IconButton>
               <IconButton onClick={() => handleDeleteSp(sp.id)} title={tr('Elimina')} label={tr('Elimina l\'utenza {{code}}', { code: sp.code || tr(sp.commodity) })} danger><Trash2 className="w-4 h-4" /></IconButton>
+              </div>
             </div>
             <div className="text-slate-600 grid grid-cols-2 gap-1">
               <div>{tr('Fornitore attuale:')} <span className="font-semibold text-slate-800">{sp.fornitoreAttuale || '—'}</span></div>
               <div>{tr('Mercato:')} <span className="font-semibold text-slate-800">{sp.mercatoAttuale ? tr(sp.mercatoAttuale) : '—'}</span></div>
               <div>{tr('Consumo:')} <span className="font-semibold">{sp.consumoAnnuo || '—'}</span></div>
-              <div>{tr('Località:')} <span className="font-semibold">{sp.comune ? `${sp.comune} (${sp.provincia || ''})` : '—'}</span></div>
+              <div>{tr('Indirizzo:')} <span className="font-semibold">{addressOf(sp, client) || '—'}</span></div>
             </div>
             {sp.notes && <div className="text-muted italic">{sp.notes}</div>}
             <SupplyPdaFields sp={sp} onSaved={onChanged} />
