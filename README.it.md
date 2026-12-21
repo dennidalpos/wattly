@@ -21,6 +21,8 @@ Dati inventati.
 | Oggi | Pratiche e scadenze |
 |---|---|
 | ![Pagina Oggi: scadenze, pratiche KO e documenti d'identità](docs/images/today-it.png) | ![Tabella delle pratiche con scadenze e stati](docs/images/contracts-it.png) |
+| **Passo successivo per ogni cliente** | **Mandati e portali, passo per passo** |
+| ![Scheda cliente: passi numerati con il prossimo in evidenza](docs/images/client-it.png) | ![Mandati e portali: agenzie, portali, mandati e accessi in ordine](docs/images/mandates-it.png) |
 | **Provvigioni** | **Su telefono** |
 | ![Provvigioni: totali, pagamenti per mese e piani](docs/images/commissions-it.png) | <img src="docs/images/phone-it.png" alt="Scheda cliente su telefono" width="260"> |
 | **Preferenze (tema scuro)** | **Informazioni e crediti** |

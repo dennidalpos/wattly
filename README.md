@@ -20,6 +20,8 @@ Made-up data.
 | Today | Contracts and expiries |
 |---|---|
 | ![Today page: expiries, KO contracts and identity documents](docs/images/today-en.png) | ![Contracts table with expiry dates and statuses](docs/images/contracts-en.png) |
+| **Next step for each client** | **Mandates and portals, step by step** |
+| ![Client record: numbered steps with the next one highlighted](docs/images/client-en.png) | ![Mandates and portals: agencies, portals, mandates and sign-ins in order](docs/images/mandates-en.png) |
 | **Commissions** | **On a phone** |
 | ![Commissions: totals, payments by month and plans](docs/images/commissions-en.png) | <img src="docs/images/phone-en.png" alt="Client record on a phone" width="260"> |
 | **Preferences (dark theme)** | **About and credits** |
@@ -175,6 +177,9 @@ Everything the app uses is in `data/` (excluded from Git):
   `InfoTip`, the ⓘ next to the title or label; errors, warnings and limits stay visible. Do not define a component inside a page component: its fields would lose focus at
   every letter. Forms use `useUnsavedChanges` or `useFormSnapshot` and show a server error under the `field` it names, with `fieldErrorOf` and the `error` of `Field`; tables use
   `useDataTable` + `DataTable`, and their `persistKey` must not change. Minimum text size is 12 px (`text-xs`).
+- **Step bars**: `StepBar` shows numbered steps and the next one in a highlighted box. The client's next step is worked out in
+  `shared/src/client-journey.ts` (tested in `server/test/journey.test.ts`); change the rules there and the texts in `ClientSteps.tsx`. New and edit forms open in a
+  `SidePanel` with `usePanelClose`, not elsewhere on the page.
 - **Scrolling boxes and appearance**: `DataTable` sits in a scrolling box when the user prefers it (`scroll={false}` for tables of a few
   rows); other long lists go in `ScrollBox`. `web/src/lib/ui-prefs.ts` (keys `ui.*`) sets theme, accent, text size and density as
   attributes of `<html>`; theme colours live in `web/src/theme-prefs.css` (dark: Tailwind scales are reversed, solid fills stay dark).
