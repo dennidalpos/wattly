@@ -111,6 +111,10 @@ the other PCs ("Trusted Root Certification Authorities") to remove the warning. 
   POD/PDR already in another record can be added only by confirming a change of holder.
 - **Users, roles and permissions**: each user has a role; each role has its own permissions. A role without permissions sees only
   its own clients. Agent codes belong to mandates, not to users.
+- **Supplies**: the pencil next to a POD/PDR changes its code, address, consumption, power, meter and land registry data. A supply is
+  either at the client's own address or at its own complete one, and that is the address printed on forms. Electricity and gas cannot be swapped.
+- **Consumption read from a bill**: it is proposed only if it covers about a year. In the first months some bills call "annual" the
+  consumption since the supply started: the field then stays empty, to be filled in by hand.
 - **Attachments next to the data**: the identity document sits next to its fields, bills next to each supply, the signed
   contract next to each contract.
 - **Commissions without a portal**: agreed amounts are entered by supplier and, if needed, by offer, client type, supply and
@@ -157,7 +161,7 @@ Everything the app uses is in `data/` (excluded from Git):
 - `npm run aggiorna`: rebuilds everything.
 - `npm run start`: starts the built server on `0.0.0.0:3000` (change with `PORT` and `HOST`).
 - `npm run verifica`: **all checks**: types, rules and translations, sign-in and isolation, PDF round trip, new client from a bill,
-  security and backups, import, entry checks, commission plans, screens opened in a real browser (Edge or Chrome, without a window). Run `npm run build` first. They use only temporary folders with made-up data and take less than
+  security and backups, import, entry checks, clients and contracts after a change, commission plans, screens opened in a real browser (Edge or Chrome, without a window). Run `npm run build` first. They use only temporary folders with made-up data and take less than
   a minute. `VERIFICA_PARALLELE=1` runs them one at a time.
 - `npm run test:sicurezza`, `npm run test:import`, `npm run test:interfaccia`: single checks.
 - `npm run demo`: opens the app on made-up data at `http://localhost:3100`, in a temporary folder deleted when you close it.

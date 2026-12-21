@@ -113,6 +113,12 @@ finché non servono. Il file originale sta accanto ai dati a cui si riferisce: d
 suoi campi, bollette accanto a ogni utenza, contratto firmato accanto a ogni pratica. *Tutti gli allegati* elenca ogni
 file e permette di collegarlo a un'utenza o a una pratica.
 
+**Utenze**: la matita accanto a un POD/PDR modifica codice, indirizzo, consumo, potenza, contatore e dati catastali. L'utenza è
+all'indirizzo del cliente oppure a un suo indirizzo completo, ed è quello che finisce sui moduli. Luce e gas non si scambiano.
+
+**Consumo letto dalla bolletta**: viene proposto solo se copre circa un anno. Nei primi mesi alcune bollette chiamano "annuo" il
+consumo dall'inizio della fornitura: in quel caso il campo resta vuoto e si compila a mano.
+
 **Provvigioni senza portale**: per i mandati diretti e le agenzie senza portale gli importi concordati si scrivono in
 *Provvigioni → Piani dei mandati* (per fornitore e, se serve, offerta, tipo cliente, fornitura e periodo).
 Nelle nuove pratiche la provvigione attesa lasciata vuota si riempie da lì, con l'importo più preciso valido alla data di
@@ -184,7 +190,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - `npm run aggiorna` — ricompila tutto in ogni caso.
 - `npm run start` — avvia il server compilato su `0.0.0.0:3000` (porta e indirizzo modificabili con `PORT` e `HOST`).
 - `npm run verifica` (dopo `npm run build`) — **tutte le verifiche**: controllo dei tipi, test di regole e traduzioni, login e isolamento,
-  Scheda raccolta dati (PDF andata e ritorno), nuovo cliente da bolletta, sicurezza e copie, import, controlli in inserimento, piani provvigionali, schermate aperte in un browser vero (Edge o Chrome, senza finestra). Usano solo cartelle temporanee con dati inventati: il database reale
+  Scheda raccolta dati (PDF andata e ritorno), nuovo cliente da bolletta, sicurezza e copie, import, controlli in inserimento, clienti e pratiche dopo le modifiche, piani provvigionali, schermate aperte in un browser vero (Edge o Chrome, senza finestra). Usano solo cartelle temporanee con dati inventati: il database reale
   non viene toccato. Da eseguire dopo ogni modifica al codice. Le prove girano insieme (meno di un minuto); con `VERIFICA_PARALLELE=1` una alla volta.
 - `npm run test:sicurezza`, `npm run test:import`, `npm run test:interfaccia` — le singole verifiche.
 - `npm run demo` — apre il gestionale con dati inventati su `http://localhost:3100`, in una cartella temporanea cancellata alla chiusura.
