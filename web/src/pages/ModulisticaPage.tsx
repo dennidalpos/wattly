@@ -9,7 +9,7 @@ import { useRememberedFilter } from '../context/PreferencesContext';
 import { useAuth } from '../context/AuthContext';
 import { ColumnPicker } from '../components/ColumnPicker';
 import { useConfirm } from '../components/ConfirmDialog';
-import { Button, buttonClass, DataTable, DateText, EmptyState, Field, Input, SearchInput, Select, StatCard, useDataTable, useFormSnapshot, useToast, type DataColumn, cardClass } from '../components/ui';
+import { Button, buttonClass, DataTable, DateText, EmptyState, Field, Input, SearchInput, Select, SidePanel, StatCard, useDataTable, useFormSnapshot, useToast, type DataColumn, cardClass } from '../components/ui';
 import { fmtDate } from '../lib/format';
 import { tr } from '../i18n';
 
@@ -88,6 +88,8 @@ export function ModulisticaPage() {
   // 5S.4: caricamento aperto con fornitore, categoria o scadenza già scelti e file non ancora caricato
   const upSnap = useFormSnapshot('modulistica-upload', { upSupplierSlug, upCategory, upExpiry }, { enabled: showUpload });
   const toast = useToast();
+  // Le scelte restano pronte per il documento successivo: chiudere il pannello non perde nulla
+  const closeUpload = () => setShowUpload(false);
 
   const load = async () => {
     const qs = new URLSearchParams();
@@ -221,7 +223,7 @@ export function ModulisticaPage() {
 
         {canManage && (
           <Button
-            onClick={() => setShowUpload(!showUpload)}
+            onClick={() => { upSnap.markSaved(); setShowUpload(true); }}
             variant="primary"
           >
             <Upload className="w-4 h-4" />
@@ -230,8 +232,8 @@ export function ModulisticaPage() {
         )}
       </div>
 
-      {showUpload && canManage && (
-        <div className="bg-white rounded-xl border border-brand p-4 grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+      <SidePanel open={showUpload && canManage} title={tr('Carica un documento')} subtitle={tr('Scegli di chi è e che cos\'è, poi il file: si carica subito.')} onClose={closeUpload}>
+        <div className="space-y-3">
           <div>
             <Field label={tr('Fornitore')}>
             <Select value={upSupplierSlug} onChange={(e) => setUpSupplierSlug(e.target.value)}>
@@ -240,7 +242,7 @@ export function ModulisticaPage() {
             </Select>
             </Field>
             {catalog.length === 0 && (
-              <p className="mt-1 text-xs text-muted">{tr('Catalogo fornitori vuoto: aggiungili in')} <Link to="/impostazioni/mandati" className="font-bold text-brand underline">{tr('Mandati e agenzie')}</Link>.</p>
+              <p className="mt-1 text-xs text-muted">{tr('Catalogo fornitori vuoto: aggiungili in')} <Link to="/mandati/mandati" className="font-bold text-brand underline">{tr('Mandati e portali')}</Link>.</p>
             )}
           </div>
           <Field label={tr('Categoria')}>
@@ -251,15 +253,13 @@ export function ModulisticaPage() {
           <Field label={tr('Scadenza CTE (opzionale)')}>
             <Input type="date" value={upExpiry} onChange={(e) => setUpExpiry(e.target.value)} />
           </Field>
-          <div className="flex items-end">
-            <label className={buttonClass('success', 'md', 'w-full')}>
-              <Upload className="w-4 h-4" />
-              {uploading ? tr('Caricamento...') : tr('Seleziona File')}
-              <input type="file" accept=".pdf,.xlsx,.xls,.docx,.doc,.csv,.zip" className="hidden" onChange={(e) => { void handleUploadDoc(e.target.files?.[0] || null); e.target.value = ''; }} />
-            </label>
-          </div>
+          <label className={buttonClass('success', 'md', 'w-full')}>
+            <Upload className="w-4 h-4" />
+            {uploading ? tr('Caricamento...') : tr('Seleziona File')}
+            <input type="file" disabled={uploading} accept=".pdf,.xlsx,.xls,.docx,.doc,.csv,.zip" className="hidden" onChange={(e) => { void handleUploadDoc(e.target.files?.[0] || null); e.target.value = ''; }} />
+          </label>
         </div>
-      )}
+      </SidePanel>
 
       {data && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -351,7 +351,7 @@ export function ModulisticaPage() {
                   ? tr('Caricali con «Carica Documento / CTE» oppure collega il portale dell\'agenzia.')
                   : tr('L\'ufficio non ha ancora caricato documenti. Se la tua agenzia ha un portale, collegalo.')
               }
-              action={<Link to="/impostazioni/portale" className={buttonClass('secondary')}>{tr('Portale agenzia')}</Link>}
+              action={<Link to="/mandati/accessi" className={buttonClass('secondary')}>{tr('I miei accessi')}</Link>}
             />
           )}
         />

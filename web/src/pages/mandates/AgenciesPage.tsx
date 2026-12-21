@@ -1,0 +1,53 @@
+import React, { useState } from 'react';
+import { Building2, Pencil, Plug, Plus, Trash2 } from 'lucide-react';
+import { api } from '../../api/client';
+import { useConfirm } from '../../components/ConfirmDialog';
+import { Button, CardHeader, cardClass, EmptyState, IconButton, PageSkeleton, useToast } from '../../components/ui';
+import { AgencyPanel } from './forms';
+import { useMandateData, type Agency } from './data';
+import { tr } from '../../i18n';
+
+/** Mandati e portali → Agenzie: elenco condiviso di agenzie e terzisti con i fornitori che offrono. */
+export function AgenciesPage() {
+  const confirm = useConfirm();
+  const toast = useToast();
+  const { agencies, loading, reload } = useMandateData();
+  const [edit, setEdit] = useState<Agency | 'new' | null>(null);
+  const remove = async (a: Agency) => {
+    if (!(await confirm({ title: tr('Eliminare l\'agenzia "{{name}}"?', { name: a.name }), confirmLabel: tr('Elimina'), danger: true }))) return;
+    try { await api(`/api/mandates/agencies/${a.id}`, { method: 'DELETE' }); await reload(); } catch (e) { toast.error((e as Error).message); }
+  };
+  if (loading) return <PageSkeleton />;
+  const add = <Button onClick={() => setEdit('new')} variant="primary"><Plus className="w-4 h-4" /> {tr('Nuova agenzia')}</Button>;
+  return (
+    <div className={`${cardClass} text-xs`}>
+      <CardHeader
+        icon={<Building2 className="w-4 h-4 text-brand" aria-hidden="true" />}
+        title={tr('Agenzie e terzisti')}
+        count={agencies.length}
+        info={tr('Elenco condiviso: un\'agenzia inserita da un agente è disponibile per tutti.')}
+        actions={agencies.length > 0 && add}
+      />
+      {agencies.length === 0 ? <EmptyState title={tr('Nessuna agenzia inserita.')} description={tr('Serve solo se lavori tramite un\'agenzia o un terzista.')} action={add} /> : (
+        <div className="p-4 grid grid-cols-1 lg:grid-cols-2 gap-3">
+          {agencies.map((a) => (
+            <div key={a.id} className={`rounded-lg border border-line p-3 space-y-1.5 ${a.active ? '' : 'opacity-60'}`}>
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-sm text-slate-900">{a.name}</span>
+                {!a.active && <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-bold">{tr('non attiva')}</span>}
+                {a.portalName && <span className="px-1.5 py-0.5 rounded bg-sky-100 text-brand font-bold flex items-center gap-1"><Plug className="w-3 h-3" aria-hidden="true" />{a.portalName}</span>}
+                <span className="ml-auto text-muted">{tr('{{activeMandates}} mandati{{v}}', { activeMandates: a.activeMandates, v: a.myMandates ? tr(' (anche tuo)') : '' })}</span>
+                {a.canEdit && <IconButton onClick={() => setEdit(a)} title={tr('Modifica')} label={tr('Modifica {{label}}', { label: a.name })}><Pencil className="w-4 h-4" /></IconButton>}
+                {a.canEdit && a.activeMandates === 0 && <IconButton onClick={() => remove(a)} title={tr('Elimina')} label={tr('Elimina {{label}}', { label: a.name })} danger><Trash2 className="w-4 h-4" /></IconButton>}
+              </div>
+              <div className="text-slate-600">{tr('Fornitori:')} {a.suppliers.length ? a.suppliers.map((s) => s.name).join(', ') : <span className="text-muted">{tr('non indicati')}</span>}</div>
+              <div className="text-muted">{[a.partitaIva && tr('P.IVA {{partitaIva}}', { partitaIva: a.partitaIva }), a.referente, a.email, a.telefono].filter(Boolean).join(' · ') || '—'}</div>
+              {a.notes && <div className="text-muted italic">{a.notes}</div>}
+            </div>
+          ))}
+        </div>
+      )}
+      {edit && <AgencyPanel key={edit === 'new' ? 'new' : edit.id} a={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
+    </div>
+  );
+}

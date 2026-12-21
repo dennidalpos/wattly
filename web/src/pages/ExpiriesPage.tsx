@@ -1,0 +1,151 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { RotateCcw } from 'lucide-react';
+import { api, can } from '../api/client';
+import { useAuth } from '../context/AuthContext';
+import { useRememberedFilter } from '../context/PreferencesContext';
+import { ColumnPicker } from '../components/ColumnPicker';
+import { Button, buttonClass, DataTable, EmptyState, FilterBar, LoadError, useDataTable, type FilterDef, cardClass } from '../components/ui';
+import { daysUntil } from '../lib/format';
+import { CONTRACT_COLUMNS, ContractEditPanel, type ContractRow } from './contracts/shared';
+import { tr } from '../i18n';
+
+/**
+ * Ordine delle scadenze: da oggi in avanti la più vicina in alto; quelle già passate in fondo,
+ * dalla più recente alla più vecchia.
+ */
+const expiryOrder = (c: ContractRow) => {
+  const days = daysUntil(c.expiryDate) ?? 0;
+  return days >= 0 ? days : 100000 - days;
+};
+const COLUMNS = ['expiryDate', 'clientName', 'commodity', 'supplierName', 'supplyAddress', 'status', 'signDate', 'operationType', 'mandateChannel', 'agentName', 'notes'].map((k) => {
+  const col = CONTRACT_COLUMNS.find((c) => c.key === k)!;
+  if (k === 'expiryDate') return { ...col, sortValue: expiryOrder };
+  return k === 'signDate' ? { ...col, defaultVisible: false } : col;
+});
+
+type Range = '' | 'due' | '30' | '90' | 'expired';
+
+/** Scadenzario. I vecchi link con stato, mandato o "da attivazione" riguardano tutte le pratiche: passano a Contratti. */
+export function ExpiriesPage() {
+  const [params] = useSearchParams();
+  const old = params.has('status') || params.has('canale') || params.get('filter') === 'pending';
+  return old ? <Navigate to={`/pratiche/contratti?${params}`} replace /> : <Expiries />;
+}
+
+/** Solo le forniture attive o scadute con una data di scadenza. Il resto sta in Contratti. */
+function Expiries() {
+  const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const asked = searchParams.get('filter') || '';
+  const range = (['due', '30', '90', 'expired'].includes(asked) ? asked : '') as Range;
+  const setRange = (r: Range) => setSearchParams(r ? { filter: r } : {}, { replace: true });
+
+  const [contracts, setContracts] = useState<ContractRow[]>([]);
+  const [warnDays, setWarnDays] = useState(60);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [editing, setEditing] = useState<ContractRow | null>(null);
+  const [q, setQ] = useState('');
+  // Da un link di Oggi si vede tutto ciò che promette: i filtri ricordati restano da parte per questa visita
+  const [fromLink] = useState(asked ? '' : null);
+  const [supplier, setSupplier] = useRememberedFilter('expiries.supplier', fromLink);
+  const [commodity, setCommodity] = useRememberedFilter('expiries.commodity', fromLink);
+  const [agent, setAgent] = useRememberedFilter('expiries.agent', fromLink);
+
+  const load = async () => {
+    try {
+      const r = await api<{ contracts: ContractRow[]; expiryWarningDays: number }>('/api/contracts?onlySchedule=1');
+      setContracts(r.contracts);
+      setWarnDays(r.expiryWarningDays);
+      setLoadError('');
+    } catch (e) {
+      setLoadError((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+  useEffect(() => { void load(); }, []);
+
+  const names = (pick: (c: ContractRow) => string | null) =>
+    [...new Set(contracts.map(pick).filter((v): v is string => Boolean(v)))].sort((a, b) => a.localeCompare(b, 'it')).map((v) => ({ value: v, label: v }));
+  const filters: FilterDef[] = [
+    { key: 'supplier', label: tr('Fornitore'), value: supplier, onChange: setSupplier, allLabel: tr('Tutti i fornitori'), primary: true, options: names((c) => c.supplierName) },
+    { key: 'commodity', label: tr('Utenza'), value: commodity, onChange: setCommodity, allLabel: tr('Luce + Gas + Dual'), primary: true, options: [{ value: 'LUCE', label: tr('Solo LUCE') }, { value: 'GAS', label: tr('Solo GAS') }, { value: 'DUAL', label: tr('Solo DUAL') }] },
+    ...(can(user, 'clients.all') || agent ? [{ key: 'agent', label: tr('Agente'), value: agent, onChange: setAgent, allLabel: tr('Tutti gli agenti'), options: names((c) => c.agentName) }] : [])
+  ];
+
+  const found = useMemo(() => {
+    const n = q.trim().toLowerCase();
+    return contracts.filter((c) =>
+      (!supplier || c.supplierName === supplier) && (!commodity || c.commodity === commodity) && (!agent || c.agentName === agent) &&
+      (!n || [c.clientName, c.supplierName, c.offerName, c.podPdr, c.supplyAddress, c.crmContractCode].some((v) => (v || '').toLowerCase().includes(n))));
+  }, [contracts, q, supplier, commodity, agent]);
+
+  const inRange = (c: ContractRow, r: Range) => {
+    const d = daysUntil(c.expiryDate) ?? 0;
+    return r === '' ? true : r === 'expired' ? d < 0 : r === 'due' ? d <= warnDays : d >= 0 && d <= Number(r);
+  };
+  const rows = useMemo(() => found.filter((c) => inRange(c, range)), [found, range, warnDays]);
+  const ranges: Array<{ key: Range; label: string }> = [
+    { key: '', label: tr('Tutte') },
+    { key: 'due', label: tr('Da ricontattare') },
+    { key: '30', label: tr('Entro 30 giorni') },
+    { key: '90', label: tr('Entro 90 giorni') },
+    { key: 'expired', label: tr('Già scadute') }
+  ];
+
+  const table = useDataTable({ rows, columns: COLUMNS, rowKey: (c) => c.id, persistKey: 'expiries', defaultSort: { key: 'expiryDate' } });
+  const reset = () => { setQ(''); setSupplier(''); setCommodity(''); setAgent(''); setRange(''); };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={tr('Periodo di scadenza')}>
+        {ranges.map((r) => (
+          <button
+            key={r.key || 'all'}
+            type="button"
+            aria-pressed={range === r.key}
+            title={r.key === 'due' ? tr('Già scadute o in scadenza entro {{n}} giorni', { n: warnDays }) : undefined}
+            onClick={() => setRange(r.key)}
+            className={`px-3 py-1.5 rounded-full border text-xs font-bold cursor-pointer transition ${range === r.key ? 'bg-brand border-brand text-white' : 'bg-white border-field text-slate-700 hover:border-brand'}`}
+          >
+            {r.label} <span className={range === r.key ? '' : r.key === 'expired' ? 'text-rose-700' : 'text-muted'}>{found.filter((c) => inRange(c, r.key)).length}</span>
+          </button>
+        ))}
+      </div>
+
+      <FilterBar
+        search={{ value: q, onChange: setQ, placeholder: tr('Cerca cliente, fornitore, offerta, POD/PDR, indirizzo, cod. pratica...'), label: tr('Cerca scadenze') }}
+        filters={filters}
+        resultCount={rows.length}
+        onReset={reset}
+      >
+        <ColumnPicker cols={table.cols} />
+      </FilterBar>
+
+      <ContractEditPanel contract={editing} onClose={() => setEditing(null)} onSaved={load} />
+
+      {loadError ? <LoadError message={loadError} onRetry={() => void load()} /> : <div className={`${cardClass} overflow-hidden`}>
+        <DataTable
+          table={table}
+          loading={loading}
+          caption={tr('Scadenze')}
+          rowActions={(c) => <Button onClick={() => setEditing(c)} size="xs">{tr('Modifica')}</Button>}
+          empty={contracts.length > 0 ? (
+            <EmptyState
+              title={tr('Nessuna scadenza con questa ricerca o questi filtri')}
+              action={<Button onClick={reset}><RotateCcw className="w-3.5 h-3.5" /> {tr('Togli i filtri')}</Button>}
+            />
+          ) : (
+            <EmptyState
+              title={tr('Nessuna scadenza')}
+              description={tr('Qui compaiono le forniture attive o scadute con una data di scadenza. Le altre pratiche sono in Contratti.')}
+              action={<Link to="/pratiche/contratti" className={buttonClass('primary')}>{tr('Vai ai contratti')}</Link>}
+            />
+          )}
+        />
+      </div>}
+    </div>
+  );
+}

@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRightLeft, KeyRound, Pencil, Plus, RefreshCw, Shield, Trash2, UserPlus } from 'lucide-react';
+import { KeyRound, Pencil, Plus, Shield, Trash2, UserPlus, X } from 'lucide-react';
 import { api, ApiError, type Permission, fieldErrorOf } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { fmtDateTime } from '../context/PortalContext';
 import { ColumnPicker } from '../components/ColumnPicker';
-import { Button, DataTable, Field, IconButton, Input, SearchInput, Select, SidePanel, Textarea, useDataTable, useFormSnapshot, useToast, type DataColumn, CardHeader, InfoTip, cardClass, subTabClass, TabBar } from '../components/ui';
+import { Button, DataTable, Field, IconButton, Input, SearchInput, Select, SidePanel, Textarea, useDataTable, useFormSnapshot, useToast, type DataColumn, CardHeader, cardClass, LoadError, PageSkeleton } from '../components/ui';
 import { useConfirm } from '../components/ConfirmDialog';
 import { tr } from '../i18n';
 import { channelLabel } from '../components/StatusBadge';
@@ -14,7 +14,7 @@ import { channelLabel } from '../components/StatusBadge';
  * Utenti, ruoli e permessi (Fase 32).
  * - Ogni dato identificativo dell'utente ha il suo campo; il nome mostrato si calcola da nome e cognome.
  * - I codici agente non stanno sulla scheda utente: dipendono dai mandati (nessuno, uno o più) e si gestiscono
- *   in Impostazioni → Mandati e agenzie.
+ *   in Mandati e portali → Mandati.
  * - Ogni utente ha un ruolo; i permessi dei ruoli si scelgono qui sotto (l'Amministratore li ha sempre tutti).
  */
 
@@ -188,7 +188,7 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
             ) : (
               <div className="text-muted italic">{tr('Nessun codice agente{{v}}.', { v: user.mandates ? tr(' nei suoi mandati') : tr(' (nessun mandato)') })}</div>
             )}
-            <Link to="/impostazioni/mandati" className="inline-block font-semibold text-brand hover:underline">{tr('Gestisci mandati e codici →')}</Link>
+            <Link to="/mandati/mandati" className="inline-block font-semibold text-brand hover:underline">{tr('Gestisci mandati e codici →')}</Link>
           </div>
         )}
       </form>
@@ -297,35 +297,48 @@ function RolesSection({ roles, permissions, myRoleId, onChanged }: { roles: Role
   );
 }
 
+/** Impostazioni → Ruoli e permessi. */
+export function RolesPage() {
+  const { user: me } = useAuth();
+  const [data, setData] = useState<{ roles: RoleRow[]; permissions: PermissionDef[] } | null>(null);
+  const [error, setError] = useState('');
+  const load = () => {
+    api<{ roles: RoleRow[]; permissions: PermissionDef[] }>('/api/roles').then((r) => { setData(r); setError(''); }).catch((e) => setError((e as Error).message));
+  };
+  useEffect(load, []);
+  if (error) return <LoadError message={error} onRetry={load} />;
+  if (!data) return <PageSkeleton />;
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-muted">{tr('Senza permessi un ruolo vede e gestisce solo i propri clienti, mandati e collegamenti al portale. L\'Amministratore li ha sempre tutti.')}</p>
+      <RolesSection roles={data.roles} permissions={data.permissions} myRoleId={me?.roleId ?? null} onChanged={load} />
+    </div>
+  );
+}
+
+/** Impostazioni → Utenti. */
 export function UsersAdminPage() {
   const confirm = useConfirm();
   const { user: me } = useAuth();
   const [users, setUsers] = useState<UserRow[]>([]);
   const [roles, setRoles] = useState<RoleRow[]>([]);
-  const [permissions, setPermissions] = useState<PermissionDef[]>([]);
-  const [clients, setClients] = useState<Array<{ id: number; displayName: string; agentName: string | null }>>([]);
-  const [view, setView] = useState<'users' | 'roles'>('users');
   const [panel, setPanel] = useState<{ user: UserRow | null } | null>(null);
   const [search, setSearch] = useState('');
   const [msg, setMsg] = useState('');
+  /** Utente disattivato con clienti ancora assegnati: l'avviso porta a Trasferimenti */
+  const [orphanOf, setOrphanOf] = useState<number | null>(null);
   const [err, setErr] = useState('');
-  const [transfer, setTransfer] = useState({ from: '', to: '', includeMandates: false });
-  const [assign, setAssign] = useState({ filter: '', clientId: '', agentId: '' });
 
   const load = async () => {
-    const [u, c, r] = await Promise.all([
-      api<{ users: UserRow[] }>('/api/users'),
-      api<{ clients: Array<{ id: number; displayName: string; agentName: string | null }> }>('/api/clients'),
-      api<{ roles: RoleRow[]; permissions: PermissionDef[] }>('/api/roles')
-    ]);
-    setUsers(u.users);
-    setClients(c.clients);
-    setRoles(r.roles);
-    setPermissions(r.permissions);
+    try {
+      const [u, r] = await Promise.all([api<{ users: UserRow[] }>('/api/users'), api<{ roles: RoleRow[] }>('/api/roles')]);
+      setUsers(u.users);
+      setRoles(r.roles);
+    } catch (e) { flash((e as Error).message, true); }
   };
   useEffect(() => { load(); }, []);
 
-  const flash = (m: string, isErr = false) => { setMsg(isErr ? '' : m); setErr(isErr ? m : ''); };
+  const flash = (m: string, isErr = false) => { setMsg(isErr ? '' : m); setErr(isErr ? m : ''); setOrphanOf(null); };
 
   const filtered = useMemo(() => {
     const n = search.trim().toLowerCase();
@@ -338,9 +351,9 @@ export function UsersAdminPage() {
     try {
       const r = await api<{ orphanClients?: number }>(`/api/users/${u.id}`, { method: 'PATCH', body: JSON.stringify(body) });
       flash(r.orphanClients
-        ? tr('{{okMsg}} Attenzione: ha ancora {{orphanClients}} clienti assegnati, visibili solo a chi vede tutti i clienti. Trasferiscili con "Trasferisci tutto il portafoglio".', { okMsg, orphanClients: r.orphanClients })
+        ? tr('{{okMsg}} Attenzione: ha ancora {{orphanClients}} clienti assegnati, visibili solo a chi vede tutti i clienti.', { okMsg, orphanClients: r.orphanClients })
         : okMsg);
-      if (r.orphanClients) setTransfer({ from: String(u.id), to: '', includeMandates: false });
+      if (r.orphanClients) setOrphanOf(u.id);
       await load();
     } catch (e2) { flash((e2 as Error).message, true); }
   };
@@ -351,34 +364,6 @@ export function UsersAdminPage() {
     patch(u, { newPassword: pwd }, tr('Nuova password provvisoria per {{username}}: {{pwd}} (da cambiare al primo accesso).', { username: u.username, pwd }));
   };
 
-  const doTransfer = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!transfer.from || !transfer.to) return;
-    const from = users.find((u) => u.id === Number(transfer.from));
-    const to = users.find((u) => u.id === Number(transfer.to));
-    const what = transfer.includeMandates ? tr('tutti i clienti, le pratiche, i mandati e i collegamenti al portale') : tr('tutti i clienti e le pratiche');
-    if (!(await confirm(tr('Spostare {{what}} di {{fullName}} a {{fullName2}}?', { what, fullName: from?.fullName, fullName2: to?.fullName })))) return;
-    try {
-      const r = await api<{ clients: number; contracts: number; mandates: number; portalAccounts: number }>(`/api/users/${transfer.to}/transfer-portfolio`, {
-        method: 'POST', body: JSON.stringify({ fromUserId: Number(transfer.from), includeMandates: transfer.includeMandates })
-      });
-      flash(tr('Trasferiti {{clients}} clienti e {{contracts}} pratiche{{v}}.', { clients: r.clients, contracts: r.contracts, v: transfer.includeMandates ? tr(', {{mandates}} mandati e {{portalAccounts}} collegamenti al portale', { mandates: r.mandates, portalAccounts: r.portalAccounts }) : '' }));
-      await load();
-    } catch (e2) { flash((e2 as Error).message, true); }
-  };
-
-  const doAssign = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!assign.clientId || !assign.agentId) return;
-    try {
-      const r = await api<{ contracts: number }>(`/api/clients/${assign.clientId}/assign`, { method: 'PATCH', body: JSON.stringify({ assignedAgentId: Number(assign.agentId) }) });
-      flash(tr('Cliente riassegnato insieme a {{contracts}} pratiche.', { contracts: r.contracts }));
-      setAssign({ ...assign, clientId: '' });
-      await load();
-    } catch (e2) { flash((e2 as Error).message, true); }
-  };
-
-  const assignable = clients.filter((c) => !assign.filter.trim() || `${c.displayName} ${c.agentName || ''}`.toLowerCase().includes(assign.filter.toLowerCase()));
 
   // Tabella unica (lotto v13): chiave 'users' mantenuta per colonne e ordinamento salvati
   const columns: DataColumn<UserRow, UserCol>[] = [
@@ -439,82 +424,30 @@ export function UsersAdminPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1">
-          <TabBar role="tablist" aria-label={tr('Utenti e ruoli')}>
-            <button type="button" role="tab" aria-selected={view === 'users'} onClick={() => setView('users')} className={subTabClass(view === 'users')}>{tr('Utenti ({{n}})', { n: users.length })}</button>
-            <button type="button" role="tab" aria-selected={view === 'roles'} onClick={() => setView('roles')} className={subTabClass(view === 'roles')}>{tr('Ruoli e permessi ({{n}})', { n: roles.length })}</button>
-          </TabBar>
-          {view === 'roles' && <InfoTip about={tr('Ruoli e permessi')}>{tr('Senza permessi un ruolo vede e gestisce solo i propri clienti, mandati e collegamenti al portale. L\'Amministratore li ha sempre tutti.')}</InfoTip>}
+      {/* Resta in vista scorrendo: contiene la password provvisoria da comunicare */}
+      {(msg || err) && (
+        <div role="status" className={`sticky top-2 z-20 p-3 rounded-lg border text-xs font-semibold shadow-sm flex items-start gap-3 ${err ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800'}`}>
+          <span className="flex-1 select-all">{err || msg}</span>
+          {orphanOf != null && <Link to={`/impostazioni/trasferimenti?da=${orphanOf}`} className="underline">{tr('Trasferisci i clienti')}</Link>}
+          <button type="button" onClick={() => flash('')} aria-label={tr('Chiudi')} className="cursor-pointer"><X className="w-4 h-4" /></button>
         </div>
-        {view === 'users' && (
-          <Button onClick={() => setPanel({ user: null })} variant="primary"><UserPlus className="w-3.5 h-3.5" /> {tr('Nuovo utente')}</Button>
-        )}
-      </div>
+      )}
 
-      {msg && <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold select-all">{msg}</div>}
-      {err && <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">{err}</div>}
-
-      {view === 'roles' ? (
-        <RolesSection roles={roles} permissions={permissions} myRoleId={me?.roleId ?? null} onChanged={load} />
-      ) : (
-        <>
           <div className={`${cardClass} overflow-hidden`}>
             <CardHeader
               title={tr('Utenti')}
-              info={tr('Cosa vede e può fare un utente dipende dal ruolo. I codici agente si inseriscono in Mandati e agenzie; il portale lo collega ciascun agente.')}
+              info={tr('Cosa vede e può fare un utente dipende dal ruolo. I codici agente si inseriscono in Mandati e portali → Mandati; il portale lo collega ciascun agente.')}
               actions={
                 <>
                   <SearchInput label={tr('Cerca per nome, username, C.F., codice…')} className="w-72 max-w-full" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr('Cerca per nome, username, C.F., codice…')} />
                   <ColumnPicker cols={table.cols} />
+                  <Button onClick={() => setPanel({ user: null })} variant="primary"><UserPlus className="w-3.5 h-3.5" /> {tr('Nuovo utente')}</Button>
                 </>
               }
             />
             <DataTable table={table} uppercaseHeaders={false} caption={tr('Utenti')} rowClassName={(u) => (u.active ? '' : 'opacity-60')} />
           </div>
 
-          <div className="grid lg:grid-cols-2 gap-4">
-            <form onSubmit={doTransfer} className={cardClass}>
-              <CardHeader icon={<ArrowRightLeft className="w-4 h-4 text-brand" aria-hidden="true" />} title={tr('Trasferisci tutto il portafoglio')} info={tr('Quando un agente lascia il team o i suoi clienti li ha caricati un altro utente.')} />
-              <div className="p-4 space-y-3 text-xs">
-                <div className="grid grid-cols-2 gap-2">
-                  <Select required value={transfer.from} onChange={(e) => setTransfer({ ...transfer, from: e.target.value })} aria-label={tr('Da')}>
-                    <option value="">{tr('Da…')}</option>
-                    {users.filter((u) => u.clients > 0 || u.mandates > 0 || u.portalAccounts > 0).map((u) => <option key={u.id} value={u.id}>{u.fullName} ({u.clients})</option>)}
-                  </Select>
-                  <Select required value={transfer.to} onChange={(e) => setTransfer({ ...transfer, to: e.target.value })} aria-label={tr('A')}>
-                    <option value="">{tr('A…')}</option>
-                    {users.filter((u) => u.active).map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
-                  </Select>
-                </div>
-                <label className="flex items-start gap-2 cursor-pointer">
-                  <input type="checkbox" className="mt-0.5" checked={transfer.includeMandates} onChange={(e) => setTransfer({ ...transfer, includeMandates: e.target.checked })} />
-                  <span>{tr('Anche mandati, codici, piani provvigionali, collegamenti e dati del portale. Non quando un agente lascia il team.')}</span>
-                </label>
-                <Button type="submit">{tr('Trasferisci')}</Button>
-              </div>
-            </form>
-
-            <form onSubmit={doAssign} className={cardClass}>
-              <CardHeader icon={<RefreshCw className="w-4 h-4 text-brand" aria-hidden="true" />} title={tr('Riassegna un singolo cliente')} />
-              <div className="p-4 space-y-3 text-xs">
-                <Input value={assign.filter} onChange={(e) => setAssign({ ...assign, filter: e.target.value })} placeholder={tr('Cerca cliente…')} aria-label={tr('Cerca clienti')} />
-                <div className="grid grid-cols-2 gap-2">
-                  <Select required value={assign.clientId} onChange={(e) => setAssign({ ...assign, clientId: e.target.value })} aria-label={tr('Cliente')}>
-                    <option value="">{tr('Cliente…')}</option>
-                    {assignable.slice(0, 300).map((c) => <option key={c.id} value={c.id}>{c.displayName} ({c.agentName || 'n/d'})</option>)}
-                  </Select>
-                  <Select required value={assign.agentId} onChange={(e) => setAssign({ ...assign, agentId: e.target.value })} aria-label={tr('Agente')}>
-                    <option value="">{tr('Agente…')}</option>
-                    {users.filter((u) => u.active).map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
-                  </Select>
-                </div>
-                <Button type="submit">{tr('Riassegna cliente e pratiche')}</Button>
-              </div>
-            </form>
-          </div>
-        </>
-      )}
 
       {panel && roles.length > 0 && (
         <UserPanel

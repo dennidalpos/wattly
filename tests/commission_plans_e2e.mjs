@@ -51,6 +51,22 @@ try {
   r = await add({ amount: 50, mandateId: portalMandate.id });
   check(r.status === 409, 'mandato con portale: piano a mano rifiutato', r.status);
 
+  // Portale "solo collegamento": indirizzo da aprire nel browser, nessun accesso salvato, piani e stati a mano
+  const crm = { name: 'CRM di prova', baseUrl: 'https://crm.example.com', adapter: 'solo-link' };
+  check((await A.call('POST', '/api/portal/admin/portals', { ...crm, baseUrl: 'javascript:alert(1)' })).status === 400, 'indirizzo che non è http(s) rifiutato');
+  check((await G1.call('POST', '/api/portal/admin/portals', crm)).status === 403, 'un agente non registra portali');
+  r = await A.call('POST', '/api/portal/admin/portals', crm);
+  check(r.status < 300, 'portale solo collegamento registrato', r.status);
+  const link = (await G1.call('GET', '/api/portal')).body.portals.find((p) => p.name === crm.name);
+  check(Boolean(link?.linkOnly), 'segnato come solo collegamento');
+  r = await G1.call('PUT', `/api/portal/${link.id}/account`, { username: 'prova', password: 'prova' });
+  check(r.status === 409, 'solo collegamento: nessuna credenziale accettata', r.status);
+  const viaCrm = (await A.call('POST', '/api/mandates/agencies', { name: 'Agenzia Con CRM', portalId: link.id })).body.agency;
+  const crmMandate = (await G2.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: viaCrm.id })).body.mandate;
+  r = await add({ amount: 20, mandateId: crmMandate.id }, G2);
+  check(r.status === 201, 'solo collegamento: piano a mano ammesso', r.status);
+  await G2.call('DELETE', `/api/commission-plans/${r.body.plan?.id}`);
+
   // Piano: generale in due periodi, aziende, offerta precisa
   r = await add({ amount: '40,50', validTo: '2026-06-30' });
   check(r.status === 201 && r.body.plan.amount === 40.5, 'importo con la virgola', r.body.plan?.amount);

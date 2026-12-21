@@ -21,6 +21,8 @@ export interface PortalInfo {
   slug: string;
   name: string;
   baseUrl: string;
+  /** Si apre solo nel browser: il gestionale non vi accede */
+  linkOnly: boolean;
   account: null | {
     username: string;
     hasSavedPassword: boolean;
@@ -37,7 +39,10 @@ export interface PortalInfo {
 
 interface PortalCtx {
   portals: PortalInfo[];
+  /** Primo portale che il gestionale sa leggere (non quelli di solo collegamento) */
   primary: PortalInfo | null;
+  /** Modulo di collegamento installato sul server */
+  connector: boolean;
   running: boolean;
   reload: () => Promise<void>;
   sync: (portalId: number, opts?: { password?: string; steps?: string[]; forceDocuments?: boolean }) => Promise<void>;
@@ -47,6 +52,7 @@ interface PortalCtx {
 const Ctx = createContext<PortalCtx>({
   portals: [],
   primary: null,
+  connector: false,
   running: false,
   reload: async () => {},
   sync: async () => {},
@@ -55,13 +61,15 @@ const Ctx = createContext<PortalCtx>({
 
 export function PortalProvider({ children }: { children: React.ReactNode }) {
   const [portals, setPortals] = useState<PortalInfo[]>([]);
+  const [connector, setConnector] = useState(false);
   const [lastFinishedAt, setLastFinishedAt] = useState<string | null>(null);
   const wasRunning = useRef(false);
 
   const reload = useCallback(async () => {
     try {
-      const r = await api<{ portals: PortalInfo[] }>('/api/portal');
+      const r = await api<{ portals: PortalInfo[]; connector: boolean }>('/api/portal');
       setPortals(r.portals);
+      setConnector(r.connector);
       const isRunning = r.portals.some((p) => p.job?.status === 'running');
       if (wasRunning.current && !isRunning) setLastFinishedAt(new Date().toISOString());
       wasRunning.current = isRunning;
@@ -83,7 +91,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <Ctx.Provider value={{ portals, primary: portals[0] || null, running, reload, sync, lastFinishedAt }}>
+    <Ctx.Provider value={{ portals, primary: portals.find((p) => !p.linkOnly) || null, connector, running, reload, sync, lastFinishedAt }}>
       {children}
     </Ctx.Provider>
   );

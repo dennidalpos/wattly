@@ -78,9 +78,9 @@ function GettingStarted({ setup, user }: { setup: SetupInfo; user: UserInfo }) {
   const needsMandates = isAdmin || !can(user, 'clients.all');
   const steps = [
     ...(isAdmin ? [{ done: setup.orgNameSet, title: tr('Dati dell\'organizzazione'), text: tr('Nome e ragione sociale della mandataria, riportati sulle PDA.'), to: '/impostazioni/organizzazione', cta: tr('Apri Organizzazione') }] : []),
-    ...(needsMandates ? [{ done: setup.mandates > 0, title: tr('I tuoi mandati'), text: tr('Con quali fornitori o agenzie lavori: diretto con un fornitore oppure tramite agenzia.'), to: '/impostazioni/mandati', cta: tr('Aggiungi un mandato') }] : []),
-    ...(setup.portals > 0 ? [{ done: setup.portalAccounts > 0, title: tr('Portale dell\'agenzia (facoltativo)'), text: tr('Se la tua agenzia ha un portale, collegalo per ricevere stato delle pratiche, provvigioni e modulistica.'), to: '/impostazioni/portale', cta: tr('Collega il portale') }] : []),
-    { done: setup.clients > 0, title: tr('I tuoi clienti'), text: tr('Importa l\'elenco che usavi finora (Excel o CSV), oppure crea le schede a mano o da una bolletta.'), to: '/clienti?nuovo=1', cta: tr('Nuovo cliente'), extra: { to: '/strumenti/import-export', label: tr('Importa da Excel/CSV') } }
+    ...(needsMandates ? [{ done: setup.mandates > 0, title: tr('I tuoi mandati'), text: tr('Con quali fornitori o agenzie lavori: diretto con un fornitore oppure tramite agenzia.'), to: '/mandati/mandati', cta: tr('Aggiungi un mandato') }] : []),
+    ...(setup.portals > 0 ? [{ done: setup.portalAccounts > 0, title: tr('Portale dell\'agenzia (facoltativo)'), text: tr('Se la tua agenzia ha un portale, collegalo per ricevere stato delle pratiche, provvigioni e modulistica.'), to: '/mandati/accessi', cta: tr('Collega il portale') }] : []),
+    { done: setup.clients > 0, title: tr('I tuoi clienti'), text: tr('Importa l\'elenco che usavi finora (Excel o CSV), oppure crea le schede a mano o da una bolletta.'), to: '/clienti?nuovo=1', cta: tr('Nuovo cliente'), extra: { to: '/strumenti/importa', label: tr('Importa da Excel/CSV') } }
   ];
   const essentialMissing = (needsMandates && setup.mandates === 0) || setup.clients === 0;
   if (!essentialMissing || hidden) return null;
@@ -138,7 +138,7 @@ export function TodayPage() {
   const lastJob = primary?.job && primary.job.status !== 'running' ? primary.job : null;
 
   // Con sole righe del portale si apre il portale; altrimenti l'elenco delle pratiche, che le comprende
-  const koLink = data && data.ko.length > 0 && data.ko.every((k) => k.source === 'portale') ? '/pratiche/portale?gruppo=ko' : '/pratiche/scadenze?status=KO';
+  const koLink = data && data.ko.length > 0 && data.ko.every((k) => k.source === 'portale') ? '/pratiche/portale?gruppo=ko' : '/pratiche/contratti?status=KO';
 
   return (
     <div className="space-y-5">
@@ -162,7 +162,7 @@ export function TodayPage() {
       {primary && !primary.account && (!data?.setup || (data.setup.clients > 0 && data.setup.mandates > 0)) && (
         <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
           <strong>{tr('Collega il tuo account {{name}}', { name: primary.name })}</strong> {tr('per ricevere automaticamente stato delle pratiche, provvigioni e modulistica aggiornata.')}{' '}
-          <Link to="/impostazioni/portale" className="font-bold underline">{tr('Collega ora')}</Link>
+          <Link to="/mandati/accessi" className="font-bold underline">{tr('Collega ora')}</Link>
         </div>
       )}
 

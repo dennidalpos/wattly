@@ -24,7 +24,7 @@ export function PortalEmptyHint({ what, manual }: { what: string; manual?: React
         icon={<PlugZap className="w-8 h-8" />}
         title={tr('Nessun portale d\'agenzia configurato')}
         description={<>{tr('Qui compaiono {{what}} scaricati dal portale dell\'agenzia o del mandante.', { what })} {!isAdmin && tr('Chiedi all\'amministratore se ce n\'è uno da configurare.')} {manual}</>}
-        action={isAdmin ? <Link to="/impostazioni/organizzazione" className={linkCls}>{tr('Configura un portale')}</Link> : undefined}
+        action={isAdmin ? <Link to="/mandati/portali" className={linkCls}>{tr('Configura un portale')}</Link> : undefined}
       />
     );
   }
@@ -34,7 +34,7 @@ export function PortalEmptyHint({ what, manual }: { what: string; manual?: React
         icon={<PlugZap className="w-8 h-8" />}
         title={tr('Collega il tuo account {{name}}', { name: primary.name })}
         description={<>{tr('Dopo il collegamento {{what}} arrivano da soli, insieme allo stato delle pratiche e alla modulistica.', { what })} {manual}</>}
-        action={<Link to="/impostazioni/portale" className={linkCls}>{tr('Collega il portale')}</Link>}
+        action={<Link to="/mandati/accessi" className={linkCls}>{tr('Collega il portale')}</Link>}
       />
     );
   }

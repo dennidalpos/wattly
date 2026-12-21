@@ -3,13 +3,12 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Download, FileSpreadsheet, Link2, RotateCcw, Unlink } from 'lucide-react';
 import { api, apiDownloadBlob, can } from '../api/client';
 import { useRememberedFilter } from '../context/PreferencesContext';
-import { CommodityBadge } from '../components/CommodityBadge';
-import { channelLabel, CONTRACT_STATUSES, operationLabel, StatusBadge, statusLabel } from '../components/StatusBadge';
+import { channelLabel, CONTRACT_STATUSES, operationLabel, statusLabel } from '../components/StatusBadge';
 import { ColumnPicker } from '../components/ColumnPicker';
 import { useConfirm } from '../components/ConfirmDialog';
 import { useAuth } from '../context/AuthContext';
-import { Button, buttonClass, DataTable, DateText, EmptyState, Field, FilterBar, Input, LoadError, Select, SidePanel, Textarea, useDataTable, useFormSnapshot, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
-import { fmtDate, fmtEuro } from '../lib/format';
+import { Button, buttonClass, DataTable, EmptyState, FilterBar, LoadError, Select, useDataTable, useToast, type FilterDef, cardClass } from '../components/ui';
+import { CONTRACT_COLUMNS, ContractEditPanel, type ContractRow } from './contracts/shared';
 import { tr } from '../i18n';
 
 interface MandateOption { id: number; userId: number; userName: string | null; label: string; status: string }
@@ -17,36 +16,11 @@ interface MandateOption { id: number; userId: number; userName: string | null; l
 /** Valore del filtro mandato per le pratiche non ancora collegate a un mandato. */
 const NO_MANDATE = '__senza__';
 
-interface ContractRow {
-  id: number;
-  clientId: number;
-  clientName: string;
-  clientType: string;
-  podPdr: string | null;
-  supplierName: string;
-  offerName: string | null;
-  commodity: string;
-  priceType: string;
-  operationType: string;
-  status: string;
-  signDate: string | null;
-  activationDate: string | null;
-  durationMonths: number | null;
-  expiryDate: string | null;
-  isIndefinite: boolean;
-  crmContractCode: string | null;
-  commissionPaid: number | null;
-  commissionExpected: number | null;
-  paymentDate: string | null;
-  agentName: string | null;
-  mandateChannel: string | null;
-  mandateId: number | null;
-  notes: string | null;
-  supplyAddress: string;
-}
+/** Colonne visibili in partenza: qui conta la data di stipula. */
+const COLUMNS = ['signDate', 'clientName', 'commodity', 'supplyAddress', 'supplierName', 'operationType', 'status', 'expiryDate', 'commission', 'mandateChannel', 'agentName', 'notes']
+  .map((k) => CONTRACT_COLUMNS.find((c) => c.key === k)!);
 
-type ContractCol = 'expiryDate' | 'clientName' | 'commodity' | 'supplyAddress' | 'supplierName' | 'operationType' | 'status' | 'commission' | 'mandateChannel' | 'agentName' | 'notes';
-
+/** Contratti: tutte le pratiche in archivio, dalla più recente. Le scadenze hanno la loro pagina (ExpiriesPage). */
 export function ContractsPage() {
   const [searchParams] = useSearchParams();
   // Un link con filtri (es. da Oggi) mostra solo ciò che promette: i filtri salvati restano da parte per questa visita
@@ -56,7 +30,9 @@ export function ContractsPage() {
   const [q, setQ] = useState('');
   const [status, setStatus] = useRememberedFilter('contracts.status', linked('status'));
   const [commodity, setCommodity] = useRememberedFilter('contracts.commodity', linked());
-  const [modeFilter, setModeFilter] = useRememberedFilter('contracts.mode', linked('filter'));
+  const [savedMode, setModeFilter] = useRememberedFilter('contracts.mode', linked('filter'));
+  // Le vecchie categorie per scadenza ricordate dall'utente ora stanno nello Scadenzario
+  const modeFilter = savedMode === 'pending' ? 'pending' : '';
   const [supplierFilter, setSupplierFilter] = useRememberedFilter('contracts.supplier', linked());
   const [priceTypeFilter, setPriceTypeFilter] = useRememberedFilter('contracts.priceType', linked());
   const [operationFilter, setOperationFilter] = useRememberedFilter('contracts.operation', linked());
@@ -86,8 +62,6 @@ export function ContractsPage() {
       if (q.trim()) qs.set('q', q.trim());
       if (status) qs.set('status', status);
       if (commodity) qs.set('commodity', commodity);
-      if (modeFilter === 'expiring') qs.set('onlyExpiring', '1');
-      if (modeFilter === 'due') qs.set('onlyDue', '1');
       if (modeFilter === 'pending') qs.set('onlyPending', '1');
       const res = await api<{ contracts: ContractRow[] }>(`/api/contracts?${qs.toString()}`);
       setContracts(res.contracts);
@@ -127,8 +101,8 @@ export function ContractsPage() {
   const names = (list: string[]) => list.map((s) => ({ value: s, label: s }));
   const filters: FilterDef[] = [
     {
-      key: 'mode', label: tr('Categoria'), value: modeFilter, onChange: setModeFilter, allLabel: tr('Tutte le categorie'), primary: true,
-      options: pairs([['due', tr('Scadute o in scadenza')], ['expiring', tr('Solo Scadenze Datate')], ['pending', tr('Solo Da Attivazione')]])
+      key: 'mode', label: tr('Attivazione'), value: modeFilter, onChange: setModeFilter, allLabel: tr('Attivate e non'), primary: true,
+      options: pairs([['pending', tr('In attesa di attivazione')]])
     },
     { key: 'status', label: tr('Stato'), value: status, onChange: setStatus, allLabel: tr('Tutti gli stati'), primary: true, options: CONTRACT_STATUSES.map((s) => ({ value: s, label: statusLabel(s) })) },
     { key: 'supplier', label: tr('Fornitore'), value: supplierFilter, onChange: setSupplierFilter, allLabel: tr('Tutti i fornitori'), primary: true, options: names(supplierOptions) },
@@ -164,98 +138,8 @@ export function ContractsPage() {
     });
   }, [contracts, supplierFilter, priceTypeFilter, operationFilter, agentFilter, channelFilter]);
 
-  // Tabella unica (lotto v13): chiavi 'contracts' mantenute, colonne e ordinamento salvati restano validi
-  const columns = useMemo<DataColumn<ContractRow, ContractCol>[]>(() => [
-    {
-      key: 'expiryDate', label: tr('Scadenza / Stipula'), className: 'whitespace-nowrap',
-      sortValue: (c) => c.expiryDate || (c.isIndefinite ? '9998-12-31' : '9999-12-31'),
-      render: (c) => (
-        <>
-          <div className="font-bold text-slate-900">{c.expiryDate ? <DateText value={c.expiryDate} relative={['ATTIVO', 'SCADUTO'].includes(c.status)} /> : (c.isIndefinite ? tr('Indeterminato') : tr('Da attivazione'))}</div>
-          {c.signDate && <div className="text-xs text-muted">{tr('Stipula: {{signDate}}', { signDate: fmtDate(c.signDate) })}</div>}
-        </>
-      )
-    },
-    {
-      key: 'clientName', label: tr('Cliente'), required: true, primary: true, sortValue: (c) => c.clientName,
-      render: (c) => (
-        <>
-          <Link to={`/clienti/${c.clientId}`} className="inline-block max-md:py-1 font-bold text-brand-strong hover:underline">{c.clientName}</Link>
-          {c.crmContractCode && <div className="text-xs text-muted font-mono">{c.crmContractCode}</div>}
-        </>
-      )
-    },
-    {
-      key: 'commodity', label: tr('Utenza / POD-PDR'), sortValue: (c) => `${c.commodity} ${c.podPdr || ''}`,
-      render: (c) => (
-        <>
-          <CommodityBadge commodity={c.commodity} /> <span className="text-muted">({c.priceType})</span>
-          {c.podPdr && <div className="text-xs font-mono text-muted">{c.podPdr}</div>}
-        </>
-      )
-    },
-    { key: 'supplyAddress', label: tr('Indirizzo fornitura'), className: 'max-w-[260px]', sortValue: (c) => c.supplyAddress || '', render: (c) => c.supplyAddress || <span className="text-muted">—</span> },
-    {
-      key: 'supplierName', label: tr('Fornitore / Offerta'), sortValue: (c) => c.supplierName,
-      render: (c) => (
-        <>
-          <div className="font-semibold text-slate-800">{c.supplierName}</div>
-          <div className="text-xs text-muted max-w-[200px] truncate">{c.offerName || '—'}</div>
-        </>
-      )
-    },
-    { key: 'operationType', label: tr('Operazione'), defaultVisible: false, sortValue: (c) => c.operationType || '', render: (c) => operationLabel(c.operationType) },
-    { key: 'status', label: tr('Stato'), sortValue: (c) => c.status, render: (c) => <StatusBadge status={c.status} /> },
-    {
-      key: 'commission', label: tr('Provv.'), className: 'font-semibold text-emerald-700 whitespace-nowrap',
-      sortValue: (c) => c.commissionPaid ?? c.commissionExpected ?? -1,
-      render: (c) => c.commissionPaid ? fmtEuro(c.commissionPaid) : c.commissionExpected ? <span title={tr('Provvigione attesa')}>({fmtEuro(c.commissionExpected)})</span> : '—'
-    },
-    { key: 'mandateChannel', label: tr('Mandato / canale'), defaultVisible: false, sortValue: (c) => c.mandateChannel || '', render: (c) => channelLabel(c.mandateChannel) },
-    { key: 'agentName', label: tr('Agente'), defaultVisible: false, className: 'text-slate-600', sortValue: (c) => c.agentName || '', render: (c) => c.agentName || '—' },
-    { key: 'notes', label: tr('Note'), defaultVisible: false, className: 'text-slate-600 max-w-[240px] truncate', sortValue: (c) => c.notes || '', render: (c) => <span title={c.notes || ''}>{c.notes || '—'}</span> }
-  ], []);
-  const table = useDataTable({ rows: filtered, columns, rowKey: (c) => c.id, persistKey: 'contracts', defaultSort: { key: 'expiryDate' } });
+  const table = useDataTable({ rows: filtered, columns: COLUMNS, rowKey: (c) => c.id, persistKey: 'contracts', defaultSort: { key: 'signDate', dir: 'desc' } });
   const sorted = table.rows;
-
-  // Modifica rapida nel pannello laterale (lotto v13): l'elenco resta visibile e filtrato sotto
-  const [savingEdit, setSavingEdit] = useState(false);
-  const editSnap = useFormSnapshot('contract-quick-edit', editing, { enabled: editing != null });
-  useEffect(() => { if (editing) editSnap.markSaved(); }, [editing?.id]);
-  const closeEdit = async () => {
-    if (editSnap.dirty && !(await confirm({ title: tr('Modifiche non salvate'), message: tr('Chiudendo il pannello le modifiche alla pratica vanno perse.'), confirmLabel: tr('Chiudi senza salvare'), danger: true }))) return;
-    setEditing(null);
-  };
-  const setE = <F extends keyof ContractRow>(k: F, v: ContractRow[F]) => setEditing((p) => (p ? { ...p, [k]: v } : p));
-
-  const handleSaveEdit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editing) return;
-    setSavingEdit(true);
-    try {
-      await api(`/api/contracts/${editing.id}`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          status: editing.status,
-          activationDate: editing.activationDate,
-          durationMonths: editing.durationMonths,
-          expiryDate: editing.expiryDate,
-          commissionPaid: editing.commissionPaid,
-          commissionExpected: editing.commissionExpected,
-          paymentDate: editing.paymentDate,
-          notes: editing.notes
-        })
-      });
-      editSnap.markSaved();
-      setEditing(null);
-      toast.success(tr('Pratica aggiornata.'));
-      await load();
-    } catch (ex) {
-      toast.error(tr('Pratica non salvata: {{message}}', { message: (ex as Error).message }));
-    } finally {
-      setSavingEdit(false);
-    }
-  };
 
   // Solo le pratiche selezionate ancora visibili con i filtri correnti
   const visibleIds = useMemo(() => sorted.map((c) => c.id), [sorted]);
@@ -294,9 +178,7 @@ export function ContractsPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-xs text-muted">{tr('{{n}} pratiche trovate', { n: sorted.length })}</p>
-        </div>
+        <p className="text-xs text-muted">{tr('{{n}} pratiche trovate', { n: sorted.length })}</p>
         <div className="flex gap-2">
           <Button onClick={() => apiDownloadBlob('/api/io/export/xlsx', {}, 'wattly_export.xlsx')} variant="success">
             <FileSpreadsheet className="w-4 h-4" /> {tr('Export Excel (.xlsx)')}
@@ -316,50 +198,7 @@ export function ContractsPage() {
         <ColumnPicker cols={table.cols} />
       </FilterBar>
 
-      <SidePanel
-        open={editing != null}
-        title={tr('Modifica rapida pratica')}
-        subtitle={editing ? `${editing.clientName} — ${editing.supplierName}${editing.offerName ? ` · ${editing.offerName}` : ''}` : undefined}
-        onClose={closeEdit}
-        footer={
-          <>
-            <Button onClick={closeEdit} disabled={savingEdit}>{tr('Annulla')}</Button>
-            <Button type="submit" form="contract-quick-edit" variant="primary" loading={savingEdit} disabled={!editSnap.dirty}>{tr('Salva')}</Button>
-          </>
-        }
-      >
-        {editing && (
-          <form id="contract-quick-edit" onSubmit={handleSaveEdit} className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <Field className="col-span-2" label={tr('Stato')}><Select value={editing.status} onChange={(e) => setE('status', e.target.value)} >
-                  {CONTRACT_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
-                </Select>
-              </Field>
-              <Field label={tr('Data attivazione')}><Input type="date" value={editing.activationDate || ''} onChange={(e) => setE('activationDate', e.target.value || null)}  />
-              </Field>
-              <Field label={tr('Durata (mesi)')}><Input type="number" min={0} value={editing.durationMonths ?? ''} onChange={(e) => setE('durationMonths', e.target.value ? Number(e.target.value) : null)}  />
-              </Field>
-              <Field label={tr('Scadenza CE')}><Input type="date" value={editing.expiryDate || ''} onChange={(e) => setE('expiryDate', e.target.value || null)}  />
-              </Field>
-              <div />
-              <Field label={tr('Provvigione attesa €')}><Input type="number" step="0.01" value={editing.commissionExpected ?? ''} onChange={(e) => setE('commissionExpected', e.target.value ? Number(e.target.value) : null)}  />
-              </Field>
-              <Field label={tr('Provvigione pagata €')}><Input type="number" step="0.01" value={editing.commissionPaid ?? ''} onChange={(e) => setE('commissionPaid', e.target.value ? Number(e.target.value) : null)}  />
-              </Field>
-              <Field label={tr('Data pagamento')}><Input type="date" value={editing.paymentDate || ''} onChange={(e) => setE('paymentDate', e.target.value || null)}  />
-              </Field>
-              <Field className="col-span-2" label={tr('Note')}><Textarea rows={4} value={editing.notes || ''} onChange={(e) => setE('notes', e.target.value)}  />
-              </Field>
-            </div>
-            <div className="text-muted space-y-0.5 pt-2 border-t border-slate-200">
-              <div>{tr(editing.commodity)} ({editing.priceType}){editing.podPdr ? ` · ${editing.podPdr}` : ''}</div>
-              {editing.supplyAddress && <div>{editing.supplyAddress}</div>}
-              {editing.mandateChannel && <div>{tr('Mandato / canale: {{mandateChannel}}', { mandateChannel: channelLabel(editing.mandateChannel) })}</div>}
-              <Link to={`/clienti/${editing.clientId}/pratiche`} className="inline-block font-bold text-brand hover:underline">{tr('Apri la scheda del cliente')}</Link>
-            </div>
-          </form>
-        )}
-      </SidePanel>
+      <ContractEditPanel contract={editing} onClose={() => setEditing(null)} onSaved={load} />
 
       {selectedVisible.length > 0 && (
         <div className="sticky top-0 z-20 bg-sky-50 border border-sky-200 rounded-xl p-3 flex flex-wrap items-center gap-2 text-xs shadow-sm">
@@ -375,7 +214,7 @@ export function ContractsPage() {
             <Unlink className="w-3.5 h-3.5" /> {tr('Scollega')}
           </Button>
           <button type="button" onClick={() => setSelected(new Set())} className="ml-auto px-3 py-1.5 rounded-lg text-slate-600 hover:underline cursor-pointer">{tr('Annulla selezione')}</button>
-          {mandates.length === 0 && <span className="w-full text-slate-600">{tr('Nessun mandato attivo: aggiungilo in')} <Link to="/impostazioni/mandati" className="font-bold text-brand underline">{tr('Impostazioni → Mandati e agenzie')}</Link>.</span>}
+          {mandates.length === 0 && <span className="w-full text-slate-600">{tr('Nessun mandato attivo: aggiungilo in')} <Link to="/mandati/mandati" className="font-bold text-brand underline">{tr('Mandati e portali → Mandati')}</Link>.</span>}
         </div>
       )}
 

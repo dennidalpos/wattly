@@ -56,16 +56,6 @@ dashboardRouter.get('/', (req, res) => {
     `SELECT COALESCE(SUM(commission_paid),0) as paid, COALESCE(SUM(commission_expected),0) as expected FROM contracts WHERE 1=1${agentFilter}`
   ).get(...agentParams) as { paid: number; expected: number };
 
-  const expiringList = sqlite.prepare(
-    `SELECT c.id, c.client_id, cl.display_name as client_name, cl.client_type, c.supplier_name, c.offer_name, c.commodity, c.price_type, c.status, c.expiry_date, sp.code as pod_pdr
-     FROM contracts c
-     INNER JOIN clients cl ON c.client_id = cl.id
-     LEFT JOIN supply_points sp ON c.supply_point_id = sp.id
-     WHERE c.expiry_date IS NOT NULL AND c.status IN ('ATTIVO','SCADUTO')${all ? '' : ' AND c.assigned_agent_id = ?'}
-     ORDER BY c.expiry_date ASC
-     LIMIT 25`
-  ).all(...agentParams);
-
   const docAlerts = sqlite.prepare(
     `SELECT id, display_name, client_type,
       CASE WHEN client_type = 'PRIVATE' THEN doc_scadenza ELSE rapp_doc_scadenza END as doc_scadenza,
@@ -116,7 +106,6 @@ dashboardRouter.get('/', (req, res) => {
       commissionPaid: Math.round(commSums.paid * 100) / 100,
       commissionExpected: Math.round(commSums.expected * 100) / 100
     },
-    expiringList,
     docAlerts,
     bySupplier
   });
@@ -219,7 +208,7 @@ dashboardRouter.get('/today', (req, res) => {
   const setup = {
     clients: count(`SELECT COUNT(*) as n FROM clients c WHERE 1=1${cScope}`, ...args),
     mandates: count(`SELECT COUNT(*) as n FROM agent_mandates WHERE user_id = ?`, user.id),
-    portals: count(`SELECT COUNT(*) as n FROM portals WHERE active = 1`),
+    portals: count(`SELECT COUNT(*) as n FROM portals WHERE active = 1 AND adapter <> 'solo-link'`),
     portalAccounts: count(`SELECT COUNT(*) as n FROM portal_accounts WHERE user_id = ?`, user.id),
     orgNameSet: Boolean(settings.agencyName.trim())
   };

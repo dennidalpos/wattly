@@ -6,7 +6,7 @@ import { PORTAL_FILES_DIR, sqlite } from '../db/connection.js';
 import { canAccessAll, requireAuth, requirePermission } from '../middleware/auth.js';
 import { encryptSecret } from '../services/secrets.js';
 import { plugin } from '../plugins/index.js';
-import { getAccount, getPortal, lastRun, listPortals } from '../services/portal-accounts.js';
+import { getAccount, getPortal, lastRun, LINK_ONLY, listPortals } from '../services/portal-accounts.js';
 import { ensurePortalMandate } from '../services/mandates.js';
 
 export const portalRouter = Router();
@@ -37,6 +37,7 @@ portalRouter.get('/', (req, res) => {
       slug: p.slug,
       name: p.name,
       baseUrl: p.base_url,
+      linkOnly: p.adapter === LINK_ONLY,
       account: a
         ? {
             username: a.username,
@@ -69,6 +70,7 @@ portalRouter.put('/:portalId/account', async (req, res, next) => {
     const portalId = Number(req.params.portalId);
     const portal = getPortal(portalId);
     if (!portal || !portal.active) { res.status(404).json({ error: 'Portale non trovato' }); return; }
+    if (portal.adapter === LINK_ONLY) { res.status(409).json({ error: 'Portale di solo collegamento: si apre dal browser, il gestionale non salva le credenziali' }); return; }
     const parsed = accountSchema.safeParse(req.body);
     if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message || 'Dati non validi' }); return; }
     const d = parsed.data;
@@ -115,7 +117,7 @@ portalRouter.delete('/:portalId/account', (req, res) => {
 portalRouter.post('/:portalId/sync', (req, res) => {
   const portalId = Number(req.params.portalId);
   const a = getAccount(req.user!.id, portalId);
-  if (!a) { res.status(400).json({ error: 'Collega prima il tuo account del portale (Impostazioni → Portale)' }); return; }
+  if (!a) { res.status(400).json({ error: 'Collega prima il tuo account del portale (Mandati e portali → I miei accessi)' }); return; }
   const password = typeof req.body?.password === 'string' && req.body.password ? String(req.body.password) : undefined;
   if (!a.secret_enc && !password) { res.status(400).json({ error: 'Password del portale richiesta', code: 'PASSWORD_REQUIRED' }); return; }
   const steps = Array.isArray(req.body?.steps) ? req.body.steps : undefined;
@@ -203,7 +205,8 @@ const COMMISSION_ROWS = `
     FROM contracts c
     JOIN agent_mandates m ON m.id = c.mandate_id
     LEFT JOIN agencies a ON a.id = m.agency_id
-    WHERE a.portal_id IS NULL AND c.status <> 'BOZZA'
+    LEFT JOIN portals p ON p.id = a.portal_id
+    WHERE (p.id IS NULL OR p.adapter = 'solo-link') AND c.status <> 'BOZZA'
       AND NOT EXISTS (SELECT 1 FROM portal_contracts pc WHERE pc.contract_id = c.id)
   )`;
 
@@ -284,8 +287,9 @@ portalRouter.get('/admin/portals', requirePermission('settings.manage'), (_req, 
 
 const portalSchema = z.object({
   name: z.string().trim().min(2, 'Nome del portale: almeno 2 caratteri'),
-  baseUrl: z.string().trim().url('Indirizzo non valido: scrivilo per intero, es. https://portale.example.com'),
-  adapter: z.enum(['filament-report']).default('filament-report'),
+  baseUrl: z.string().trim().url('Indirizzo non valido: scrivilo per intero, es. https://portale.example.com')
+    .refine((v) => /^https?:\/\//i.test(v), 'Indirizzo non valido: scrivilo per intero, es. https://portale.example.com'),
+  adapter: z.enum(['filament-report', LINK_ONLY]).default('filament-report'),
   active: z.boolean().default(true),
   config: z
     .object({
@@ -318,8 +322,14 @@ portalRouter.put('/admin/portals/:id', requirePermission('settings.manage'), (re
   const parsed = portalSchema.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message || 'Dati non validi', field: parsed.error.issues[0]?.path[0] }); return; }
   const d = parsed.data;
+  const id = Number(req.params.id);
+  const linked = (sqlite.prepare('SELECT COUNT(*) as c FROM portal_accounts WHERE portal_id = ?').get(id) as { c: number }).c;
+  if (d.adapter === LINK_ONLY && linked > 0) {
+    res.status(409).json({ error: 'Ci sono agenti collegati a questo portale: prima devono scollegare il loro accesso', field: 'adapter' });
+    return;
+  }
   sqlite
     .prepare('UPDATE portals SET name = ?, base_url = ?, adapter = ?, config_json = ?, active = ?, updated_at = ? WHERE id = ?')
-    .run(d.name, d.baseUrl.replace(/\/$/, ''), d.adapter, JSON.stringify(d.config), d.active ? 1 : 0, new Date().toISOString(), Number(req.params.id));
+    .run(d.name, d.baseUrl.replace(/\/$/, ''), d.adapter, JSON.stringify(d.config), d.active ? 1 : 0, new Date().toISOString(), id);
   res.json({ ok: true });
 });

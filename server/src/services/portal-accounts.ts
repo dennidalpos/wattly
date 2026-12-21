@@ -11,6 +11,9 @@ export interface PortalRow {
   active: number;
 }
 
+/** Portale o CRM di solo collegamento: si apre dal browser, il gestionale non vi accede e non salva password. */
+export const LINK_ONLY = 'solo-link';
+
 export interface PortalAccountRow {
   id: number;
   user_id: number;

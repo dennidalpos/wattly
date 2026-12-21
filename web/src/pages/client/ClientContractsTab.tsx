@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ShieldCheck, Zap } from 'lucide-react';
 import { api } from '../../api/client';
@@ -9,7 +9,7 @@ import type { RuleSourcesInfo } from '../../components/RuleSources';
 import { RuleChecklistPanel, type RuleReport } from '../../components/RuleChecklistPanel';
 import { CONTRACT_STATUSES, operationLabel, StatusBadge, statusLabel } from '../../components/StatusBadge';
 import { fmtEuro } from '../../lib/format';
-import { Button, DataTable, DateText, Field, Input, SearchInput, Select, useDataTable, useFormSnapshot, useToast, type DataColumn, cardClass } from '../../components/ui';
+import { Button, DataTable, DateText, Field, Input, SearchInput, Select, SidePanel, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, cardClass } from '../../components/ui';
 import { tr } from '../../i18n';
 
 type Row = Record<string, any>;
@@ -32,6 +32,8 @@ export function ClientContractsTab({ clientId, contracts, supplyPoints, media, s
   const [ctCommFilter, setCtCommFilter] = useState('');
   const [showCtForm, setShowCtForm] = useState(false);
   const [ctForm, setCtForm] = useState<Record<string, any>>({ supplierId: '', supplierName: '', commodity: 'LUCE', operationType: 'SWITCH', priceType: 'FIX', offerName: '', status: 'FIRMATO', durationMonths: 12, signDate: new Date().toISOString().slice(0, 10), supplyPointId: '', commissionExpected: '', ridFlag: true });
+  /** Modulo come proposto all'apertura: ci si torna chiudendo senza salvare */
+  const ctSaved = useRef<Record<string, any> | null>(null);
   const [planAmount, setPlanAmount] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
   const [ruleReport, setRuleReport] = useState<RuleReport | null>(null);
@@ -44,9 +46,11 @@ export function ClientContractsTab({ clientId, contracts, supplyPoints, media, s
     const next = { ...ctForm, supplierId: String(suppliers[0].id), supplierName: suppliers[0].name };
     setCtForm(next);
     ctSnap.markSaved(next);
+    ctSaved.current = next;
   }, [suppliers]);
   // D14: "Nuova pratica" aperta con dati scritti e non salvati (confronto con il modulo proposto o con l'ultima pratica creata)
   const ctSnap = useFormSnapshot(`client-${clientId}-new-ct`, ctForm, { enabled: showCtForm, scope: `/clienti/${clientId}`, label: tr('Pratiche') });
+  const closeCt = usePanelClose(ctSnap.dirty, () => { setShowCtForm(false); setRuleReport(null); if (ctSaved.current) setCtForm(ctSaved.current); });
 
   // Importo previsto dal piano del mandato (D5): se il campo resta vuoto lo scrive il server al salvataggio
   useEffect(() => {
@@ -107,6 +111,7 @@ export function ClientContractsTab({ clientId, contracts, supplyPoints, media, s
       const next = { ...ctForm, commissionExpected: '' };
       setCtForm(next);
       ctSnap.markSaved(next);
+      ctSaved.current = next;
       setShowCtForm(false);
       setRuleReport(null);
       await onChanged();
@@ -165,15 +170,30 @@ export function ClientContractsTab({ clientId, contracts, supplyPoints, media, s
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <Button onClick={() => setShowCtForm(!showCtForm)} variant="primary">
+        <Button onClick={() => setShowCtForm(true)} variant="primary">
           <Zap className="w-4 h-4" /> {tr('Nuova pratica')}
         </Button>
       </div>
 
-      {showCtForm && (
-        <div className="bg-white rounded-xl border border-brand p-4 space-y-4">
-          <form onSubmit={handleCreateContract} className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-            <div>
+      <SidePanel
+        open={showCtForm}
+        width="max-w-lg"
+        title={tr('Nuova pratica')}
+        subtitle={tr('Verifica le regole del fornitore prima di crearla.')}
+        onClose={closeCt}
+        footer={
+          <>
+            <Button onClick={closeCt} disabled={creating}>{tr('Annulla')}</Button>
+            <Button onClick={runRuleCheck} variant="warning" icon={<ShieldCheck className="w-4 h-4" />}>{tr('Verifica Regole')}</Button>
+            <Button type="submit" form="new-contract" loading={creating} variant="primary">{tr('Crea pratica')}</Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {/* L'esito della verifica sta in alto: si vede appena arriva, senza scorrere */}
+          {ruleReport && <RuleChecklistPanel report={ruleReport} supplierName={ruleSupplierName} sources={ruleSources} />}
+          <form id="new-contract" onSubmit={handleCreateContract} className="grid grid-cols-2 gap-3 text-xs">
+            <div className="col-span-2">
               <Field label={tr('Mandato')}>
               <Select
                 value={ctForm.mandateId || ''}
@@ -188,7 +208,7 @@ export function ClientContractsTab({ clientId, contracts, supplyPoints, media, s
                 {mandates.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
               </Select>
               </Field>
-              {mandates.length === 0 && <Link to="/impostazioni/mandati" className="text-sky-700 hover:underline">{tr('Aggiungi i mandati dell\'agente')}</Link>}
+              {mandates.length === 0 && <Link to="/mandati/mandati" className="text-sky-700 hover:underline">{tr('Aggiungi i mandati dell\'agente')}</Link>}
             </div>
             <Field label={tr('Fornitore')}>
               <Select value={ctForm.supplierId} onChange={(e) => setCtForm({ ...ctForm, supplierId: e.target.value })}>
@@ -215,7 +235,7 @@ export function ClientContractsTab({ clientId, contracts, supplyPoints, media, s
                 <option value="LUCE">{tr('LUCE')}</option><option value="GAS">{tr('GAS')}</option><option value="DUAL">{tr('DUAL (Luce+Gas)')}</option>
               </Select>
             </Field>
-            <Field label={tr('Offerta / CTE')}><Input value={ctForm.offerName} onChange={(e) => setCtForm({ ...ctForm, offerName: e.target.value })} /></Field>
+            <Field className="col-span-2" label={tr('Offerta / CTE')}><Input value={ctForm.offerName} onChange={(e) => setCtForm({ ...ctForm, offerName: e.target.value })} /></Field>
             <Field label={tr('Durata (mesi)')}><Input type="number" value={ctForm.durationMonths} onChange={(e) => setCtForm({ ...ctForm, durationMonths: Number(e.target.value) })} /></Field>
             <Field label={tr('Data firma')}><Input type="date" value={ctForm.signDate} onChange={(e) => setCtForm({ ...ctForm, signDate: e.target.value })} /></Field>
             <div>
@@ -223,16 +243,9 @@ export function ClientContractsTab({ clientId, contracts, supplyPoints, media, s
               <Input id="ct-commission" type="number" step="0.01" min={0} value={ctForm.commissionExpected} onChange={(e) => setCtForm({ ...ctForm, commissionExpected: e.target.value })} aria-describedby="ct-commission-hint" />
               {planAmount != null && <p id="ct-commission-hint" className="mt-1 text-slate-600">{ctForm.commissionExpected === '' ? tr('Vuoto: si usa il piano del mandato, {{planAmount}}', { planAmount: fmtEuro(planAmount) }) : tr('Il piano del mandato prevede {{planAmount}}', { planAmount: fmtEuro(planAmount) })}</p>}
             </div>
-            <div className="md:col-span-2 flex flex-wrap items-end gap-2">
-              <Button onClick={runRuleCheck} variant="warning">
-                <ShieldCheck className="w-4 h-4" /> {tr('Verifica Regole')}
-              </Button>
-              <Button type="submit" disabled={creating} variant="primary">{tr('Crea pratica')}</Button>
-            </div>
           </form>
-          <RuleChecklistPanel report={ruleReport} supplierName={ruleSupplierName} sources={ruleSources} />
         </div>
-      )}
+      </SidePanel>
 
       <div className={`${cardClass} overflow-hidden`}>
         <div className="p-3 border-b border-line bg-head grid grid-cols-1 md:grid-cols-4 gap-2.5 text-xs">

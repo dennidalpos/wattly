@@ -2,11 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle, Calculator, Download, FileCheck2, FileUp,
-  RefreshCw, Save, Settings, Sparkles, UserPlus
+  Save, Sparkles, UserPlus
 } from 'lucide-react';
 import { computeCF, computePdfValidationState, validateCF } from '@shared/validators';
-import { api, apiDownloadBlob, ApiError, can } from '../api/client';
-import { useAuth } from '../context/AuthContext';
+import { api, apiDownloadBlob, ApiError } from '../api/client';
 import { useConfirm } from '../components/ConfirmDialog';
 import { ComuneAutocomplete, type ComuneHit } from '../components/ComuneAutocomplete';
 import { fieldToneClass, ValidationBadge } from '../components/ValidationBadge';
@@ -25,7 +24,6 @@ interface ParsedMatch {
 }
 
 export function PdfUniversalPage() {
-  const { user } = useAuth();
   const nav = useNavigate();
   const confirm = useConfirm();
   const [searchParams] = useSearchParams();
@@ -49,8 +47,6 @@ export function PdfUniversalPage() {
   const [imported, setImported] = useState<{ clientId: number; text: string } | null>(null);
 
   // Admin template settings
-  const [showTplAdmin, setShowTplAdmin] = useState(false);
-  const [tplCfg, setTplCfg] = useState({ agencyName: '', subtitle: '', versionLabel: '', defaultFooterNote: '' });
 
   // D14: dati del modulo diversi dall'ultimo caricamento/salvataggio (scheda cliente, import PDF o PDF generato).
   const { markSaved } = useFormSnapshot('scheda-raccolta-dati', { mode, values, checkboxes });
@@ -63,9 +59,6 @@ export function PdfUniversalPage() {
 
   useEffect(() => {
     loadClientsList();
-    api<{ settings: any }>('/api/pdf-forms/templates/settings').then((res) => {
-      if (res.settings) setTplCfg(res.settings);
-    });
   }, []);
 
   const loadFromClient = async (cid: string) => {
@@ -286,19 +279,6 @@ export function PdfUniversalPage() {
     if (retry) await generatePdf(true);
   };
 
-  const rebuildTemplates = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    try {
-      await api('/api/pdf-forms/templates/settings', { method: 'PUT', body: JSON.stringify(tplCfg) });
-      toast.success(tr('Modelli PDF rigenerati.'));
-    } catch (e2) {
-      toast.error(tr('Modelli PDF non rigenerati: {{message}}', { message: (e2 as Error).message }));
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const isFieldValid = (k: string): boolean => !validation.invalidFields[k];
 
   // Funzione e non componente: definito qui dentro, un componente verrebbe ricreato a ogni lettera e il cursore uscirebbe dal campo
@@ -337,29 +317,7 @@ export function PdfUniversalPage() {
         >
           <Download className="w-4 h-4" /> {tr('Scarica PDF Vuoto ({{v}})', { v: mode === 'privati' ? tr('Privati') : tr('Aziende') })}
         </Button>
-        {can(user, 'settings.manage') && (
-          <Button
-            onClick={() => setShowTplAdmin(!showTplAdmin)}
-          >
-            <Settings className="w-4 h-4" /> {tr('Personalizza Template')}
-          </Button>
-        )}
       </div>
-
-      {showTplAdmin && can(user, 'settings.manage') && (
-        <form onSubmit={rebuildTemplates} className="bg-white rounded-xl border border-field p-4 grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-          <div className="md:col-span-4 font-bold text-sm text-slate-800">{tr('Intestazione dei PDF')}</div>
-          <Field label={tr('Nome Agenzia')}><Input value={tplCfg.agencyName} onChange={(e) => setTplCfg({ ...tplCfg, agencyName: e.target.value })} /></Field>
-          <Field label={tr('Sottotitolo')}><Input value={tplCfg.subtitle} onChange={(e) => setTplCfg({ ...tplCfg, subtitle: e.target.value })} /></Field>
-          <Field label={tr('Versione')}><Input value={tplCfg.versionLabel} onChange={(e) => setTplCfg({ ...tplCfg, versionLabel: e.target.value })} /></Field>
-          <Field label={tr('Nota Piè di Pagina')}><Input value={tplCfg.defaultFooterNote} onChange={(e) => setTplCfg({ ...tplCfg, defaultFooterNote: e.target.value })} /></Field>
-          <div className="md:col-span-4 flex justify-end">
-            <Button type="submit" disabled={loading} variant="primary">
-              <RefreshCw className="w-4 h-4" /> {tr('Salva & Rigenera Entrambi i PDF')}
-            </Button>
-          </div>
-        </form>
-      )}
 
       {imported && (
         <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex flex-wrap items-center justify-between gap-2">

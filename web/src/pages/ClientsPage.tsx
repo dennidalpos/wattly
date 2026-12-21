@@ -9,7 +9,7 @@ import { CommodityBadge } from '../components/CommodityBadge';
 import { EmailLink, PhoneLinks } from '../components/ContactLinks';
 import { ColumnPicker } from '../components/ColumnPicker';
 import { useAuth } from '../context/AuthContext';
-import { Button, buttonClass, DataTable, DateText, EmptyState, Field, fieldErrorClass, FilterBar, Input, LoadError, Select, useAllowLeave, useDataTable, useFormSnapshot, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
+import { Button, buttonClass, DataTable, DateText, EmptyState, Field, fieldErrorClass, FilterBar, Input, LoadError, Select, SidePanel, useAllowLeave, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
 import { tr } from '../i18n';
 
 interface ClientListRow {
@@ -79,10 +79,10 @@ export function ClientsPage() {
 
   const [newForm, setNewForm] = useState(EMPTY_CLIENT);
   // D14: nuovo cliente rapido aperto con dati scritti e non salvati.
-  useFormSnapshot('new-client-quick', newForm, { enabled: showNew });
+  const { dirty: newDirty } = useFormSnapshot('new-client-quick', newForm, { enabled: showNew });
   const allowLeave = useAllowLeave();
   /** Annulla: chiude e svuota il modulo, così riaprendolo non restano i dati di prima (5S.3). */
-  const cancelNew = () => { setShowNew(false); setNewForm(EMPTY_CLIENT); setFieldErr(null); };
+  const closeNew = usePanelClose(newDirty, () => { setShowNew(false); setNewForm(EMPTY_CLIENT); setFieldErr(null); });
 
   const load = async () => {
     setLoading(true);
@@ -239,7 +239,7 @@ export function ClientsPage() {
           {tr('Nuovo cliente da bolletta')}
         </Link>
         <Button
-          onClick={() => setShowNew(!showNew)}
+          onClick={() => setShowNew(true)}
           variant="primary"
         >
           <UserPlus className="w-4 h-4" />
@@ -248,11 +248,20 @@ export function ClientsPage() {
         </div>
       </div>
 
-      {showNew && (
-        <form onSubmit={handleCreate} className="bg-white rounded-xl border border-brand p-4 space-y-3 shadow-sm">
-          <div className="font-bold text-sm text-brand-strong">{tr('Creazione Rapida Cliente')}</div>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-            <Field label={tr('Tipologia')}>
+      <SidePanel
+        open={showNew}
+        title={tr('Nuovo cliente')}
+        subtitle={tr('Il resto dei dati si completa nella scheda.')}
+        onClose={closeNew}
+        footer={
+          <>
+            <Button onClick={closeNew}>{tr('Annulla')}</Button>
+            <Button type="submit" form="new-client" variant="primary"><Plus className="w-4 h-4" /> {tr('Crea e Apri Scheda')}</Button>
+          </>
+        }
+      >
+        <form id="new-client" onSubmit={handleCreate} className="grid grid-cols-2 gap-3 text-xs">
+            <Field className="col-span-2" label={tr('Tipologia')}>
               <Select
                 value={newForm.clientType}
                 onChange={(e) => setNewForm({ ...newForm, clientType: e.target.value })}
@@ -270,16 +279,16 @@ export function ClientsPage() {
                 <Field label={tr('Nome *')}>
                   <Input required value={newForm.nome} onChange={(e) => setNewForm({ ...newForm, nome: e.target.value.toUpperCase() })} />
                 </Field>
-                <Field label={tr('Codice Fiscale')} error={fieldErr?.field === 'codiceFiscale' && fieldErr.text}>
+                <Field className="col-span-2" label={tr('Codice Fiscale')} error={fieldErr?.field === 'codiceFiscale' && fieldErr.text}>
                   <Input value={newForm.codiceFiscale} onChange={(e) => setNew('codiceFiscale', e.target.value.toUpperCase())} className={inputCls('codiceFiscale', 'font-mono')} />
                 </Field>
               </>
             ) : (
               <>
-                <Field className="md:col-span-2" label={tr('Ragione Sociale / Denominazione *')}>
+                <Field className="col-span-2" label={tr('Ragione Sociale / Denominazione *')}>
                   <Input required value={newForm.ragioneSociale} onChange={(e) => setNewForm({ ...newForm, ragioneSociale: e.target.value.toUpperCase() })} />
                 </Field>
-                <Field label={tr('Partita IVA')} error={fieldErr?.field === 'partitaIva' && fieldErr.text}>
+                <Field className="col-span-2" label={tr('Partita IVA')} error={fieldErr?.field === 'partitaIva' && fieldErr.text}>
                   <Input value={newForm.partitaIva} onChange={(e) => setNew('partitaIva', e.target.value)} className={inputCls('partitaIva', 'font-mono')} />
                 </Field>
               </>
@@ -290,15 +299,8 @@ export function ClientsPage() {
             <Field label={tr('Email')} error={fieldErr?.field === 'email' && fieldErr.text}>
                   <Input type="email" value={newForm.email} onChange={(e) => setNew('email', e.target.value)} className={inputCls('email')} />
                 </Field>
-            <div className="md:col-span-2 flex items-end justify-end gap-2">
-              <Button onClick={cancelNew}>{tr('Annulla')}</Button>
-              <Button type="submit" variant="primary">
-                <Plus className="w-4 h-4" /> {tr('Crea e Apri Scheda')}
-              </Button>
-            </div>
-          </div>
         </form>
-      )}
+      </SidePanel>
 
       <FilterBar
         search={{ value: q, onChange: setQ, placeholder: tr('Cerca per nome, CF, P.IVA, POD/PDR, indirizzo fornitura, cellulare...'), label: tr('Cerca clienti') }}
@@ -328,7 +330,7 @@ export function ClientsPage() {
                 <div className="flex flex-wrap justify-center gap-2">
                   <Button onClick={() => setShowNew(true)} variant="primary"><UserPlus className="w-4 h-4" /> {tr('Nuovo cliente')}</Button>
                   <Link to="/clienti/nuovo-da-documento" className={buttonClass('outline')}><FileUp className="w-4 h-4" /> {tr('Da bolletta')}</Link>
-                  <Link to="/strumenti/import-export" className={buttonClass('secondary')}><FileSpreadsheet className="w-4 h-4" /> {tr('Importa da Excel/CSV')}</Link>
+                  <Link to="/strumenti/importa" className={buttonClass('secondary')}><FileSpreadsheet className="w-4 h-4" /> {tr('Importa da Excel/CSV')}</Link>
                 </div>
               }
             />

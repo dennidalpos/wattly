@@ -91,12 +91,13 @@ the other PCs ("Trusted Root Certification Authorities") to remove the warning. 
 | Menu item | Purpose |
 |---|---|
 | **Today** | Only what needs action: KO contracts (from the portal and entered by hand), status changes, supplies and identity documents about to expire. On a new installation it shows the **Getting started** steps. |
-| **Clients** | View, update and add clients: details, supplies, contracts, notes and history, attachments. A new client can also be started from a bill. |
-| **Contracts** | Status on the portal, expiry schedule, summary. |
-| **Commissions** | Paid, to be invoiced, in progress, lost to a KO; commission plans by principal. For mandates without a portal, plans are entered by hand. |
-| **Offers and forms** | Principals' CTEs and forms, prefilled PDAs, data collection form, anti-KO rules. |
-| **Tools** | Excel/CSV export, import from any Excel/CSV with column mapping, contract statuses from a portal file, database copy. |
-| **Settings** | Mandates and agencies, portal connection, personal password, personal preferences, about and credits and, depending on the role, users, roles, organization and logo, backups and activity log. |
+| **Clients** | View, update and add clients. The steps at the top of each record (details, supply, check, PDA, contract, outcome) show what is missing. Tabs: details, supplies, contracts, notes and history, attachments. A new client can also be started from a bill. |
+| **Contracts** | *Expiry schedule* (only supplies with an expiry date, nearest first; already expired at the bottom), *Contracts* (all), *Status on the portal*, *Summary*. |
+| **Commissions** | *Amounts* (paid, to be invoiced, in progress, lost to a KO), *Plans from the portal*, *Mandate plans* entered by hand when no portal is connected. |
+| **Offers and forms** | Principals' CTEs and forms, prefilled PDAs, data collection form and its PDF templates, principals' rules, feasibility check. |
+| **Mandates and portals** | The setup steps in order: *Agencies*, *Portals*, *Mandates*, *My sign-ins*. The bar at the top shows what is done and the next step. |
+| **Tools** | *Import clients* from any Excel/CSV with column mapping, *Statuses from file*, *Export* to Excel/CSV and database copy. |
+| **Settings** | Personal password, personal preferences, about and credits and, depending on the role, organization and logo, users, roles, transfers, backups and activity log. |
 
 - **Checks on entry**: tax code, VAT number, IBAN, email, POD/PDR and duplicates (also between agents) are checked on save,
   and the error appears under the field. A POD/PDR already in another record can be added only by confirming a change of holder.
@@ -113,9 +114,13 @@ the other PCs ("Trusted Root Certification Authorities") to remove the warning. 
 This needs a **connector** installed as a private module (see below): the public project does not include one. Without a connector,
 Wattly works with data entered by hand or imported from Excel/CSV.
 
-With a connector, each agent enters their portal credentials in **Settings → Agency portal**. They are checked immediately and,
+With a connector, each agent enters their portal credentials in **Mandates and portals → My sign-ins**. They are checked immediately and,
 if the agent agrees, saved **encrypted** (AES-256-GCM, key in `data/.secret.key` or in the `APP_SECRET` variable). Each sync uses an
-isolated session and downloads contracts with their status history, commission plans and forms.
+isolated session and downloads contracts with their status history, commission plans and forms. It **only reads**: it never submits
+contracts or changes anything on the portal. Sign-ins with a verification code (2FA) are not supported.
+
+**Other portals and CRMs** are registered as *Link only*: Wattly keeps the address and opens it in the browser, where agents sign in
+with their own credentials. It saves no password and reads no data, so statuses and commissions are entered by hand.
 
 ## Private modules
 

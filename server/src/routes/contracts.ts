@@ -28,6 +28,7 @@ contractsRouter.get('/', (req, res) => {
   const onlyExpiring = req.query.onlyExpiring === '1';
   const onlyPending = req.query.onlyPending === '1';
   const onlyDue = req.query.onlyDue === '1';
+  const onlySchedule = req.query.onlySchedule === '1';
   const agentFilterId = req.query.agentId ? parseInt(String(req.query.agentId), 10) : null;
 
   const where: string[] = ['1=1'];
@@ -54,6 +55,8 @@ contractsRouter.get('/', (req, res) => {
     where.push("c.expiry_date IS NOT NULL AND c.expiry_date <= ? AND c.status IN ('ATTIVO','SCADUTO')");
     params.push(new Date(Date.now() + getSettings().expiryWarningDays * 86400000).toISOString().slice(0, 10));
   }
+  // Scadenzario: solo forniture in corso o scadute con una data di scadenza
+  if (onlySchedule) where.push("c.expiry_date IS NOT NULL AND c.status IN ('ATTIVO','SCADUTO')");
   if (onlyPending) { where.push("c.expiry_date IS NULL AND c.is_indefinite = 0 AND c.status NOT IN ('KO','CHIUSO','SUPERATO')"); }
   if (q) {
     const like = `%${q}%`;
@@ -88,6 +91,7 @@ contractsRouter.get('/', (req, res) => {
     .all(...params) as Array<Record<string, unknown>>;
 
   res.json({
+    expiryWarningDays: getSettings().expiryWarningDays,
     contracts: rows.map((r) => {
       const out: Record<string, unknown> = { supplyAddress: supplyAddressFromRow(r) };
       for (const [k, v] of Object.entries(r)) if (!/^(sp|cl)[A-Z]/.test(k)) out[k] = v;

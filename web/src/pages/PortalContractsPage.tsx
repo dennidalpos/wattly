@@ -145,7 +145,7 @@ export function PortalContractsPage() {
           empty={group || q.trim() || (counts.totale ?? 0) > 0 ? (
             <p className="px-3 py-6 text-center text-muted">{tr('Nessuna pratica con questa ricerca o in questo gruppo.')}</p>
           ) : (
-            <PortalEmptyHint what={tr('le pratiche')} manual={<>{tr('Le pratiche inserite a mano sono in')} <Link to="/pratiche/scadenze" className="font-bold text-brand underline">{tr('Scadenzario e contratti')}</Link>.</>} />
+            <PortalEmptyHint what={tr('le pratiche')} manual={<>{tr('Le pratiche inserite a mano sono in')} <Link to="/pratiche/contratti" className="font-bold text-brand underline">{tr('Contratti')}</Link>.</>} />
           )}
         />
       </div>}

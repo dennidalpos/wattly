@@ -149,7 +149,7 @@ ioRouter.get('/export/csv', (req, res) => {
 ioRouter.post('/import/portal-export', memUpload.single('file'), async (req, res, next) => {
   try {
     if (!req.file) { res.status(400).json({ error: 'Carica il file Excel esportato dal portale' }); return; }
-    const portalId = Number(req.body?.portalId) || (sqlite.prepare('SELECT id FROM portals WHERE active = 1 ORDER BY id LIMIT 1').get() as { id: number } | undefined)?.id;
+    const portalId = Number(req.body?.portalId) || (sqlite.prepare("SELECT id FROM portals WHERE active = 1 AND adapter <> 'solo-link' ORDER BY id LIMIT 1").get() as { id: number } | undefined)?.id;
     if (!portalId) { res.status(400).json({ error: 'Nessun portale configurato' }); return; }
     if (!plugin.portal?.importContractsFile) { res.status(501).json({ error: 'Nessun connettore del portale installato' }); return; }
     const summary = (await plugin.portal.importContractsFile(portalId, req.user!.id, req.file.buffer, `upload:${req.file.originalname}`)) as { changes?: unknown[] };

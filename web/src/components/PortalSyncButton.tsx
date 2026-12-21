@@ -34,7 +34,7 @@ export function PortalSyncButton({ variant = 'bar' }: { variant?: 'bar' | 'card'
   if (!acc) {
     return (
       <button
-        onClick={() => navigate('/impostazioni/portale')}
+        onClick={() => navigate('/mandati/accessi')}
         className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold cursor-pointer"
       >
         <Link2 className="w-3.5 h-3.5" /> {tr('Collega {{name}}', { name: primary.name })}

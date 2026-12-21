@@ -1,0 +1,59 @@
+import React, { useEffect, useState } from 'react';
+import { Download, RefreshCw } from 'lucide-react';
+import { api, apiDownloadBlob } from '../api/client';
+import { Button, CardHeader, cardClass, Field, Input, LoadError, PageSkeleton, useFormSnapshot, useToast } from '../components/ui';
+import { tr } from '../i18n';
+
+interface TemplateSettings { agencyName: string; subtitle: string; versionLabel: string; defaultFooterNote: string }
+
+/** Modelli PDF: intestazione e piè di pagina delle schede di raccolta dati (privati e aziende). */
+export function PdfTemplatesPage() {
+  const [f, setF] = useState<TemplateSettings | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const { markSaved } = useFormSnapshot('pdf-templates', f, { enabled: f != null });
+  const load = () => {
+    setError('');
+    api<{ settings: TemplateSettings | null }>('/api/pdf-forms/templates/settings')
+      .then((r) => { const v = r.settings || { agencyName: '', subtitle: '', versionLabel: '', defaultFooterNote: '' }; setF(v); markSaved(v); })
+      .catch((e) => setError((e as Error).message));
+  };
+  useEffect(load, []);
+  if (error) return <LoadError message={error} onRetry={load} />;
+  if (!f) return <PageSkeleton />;
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await api('/api/pdf-forms/templates/settings', { method: 'PUT', body: JSON.stringify(f) });
+      markSaved();
+      toast.success(tr('Modelli PDF rigenerati.'));
+    } catch (e2) {
+      toast.error(tr('Modelli PDF non rigenerati: {{message}}', { message: (e2 as Error).message }));
+    } finally { setBusy(false); }
+  };
+  const field = (k: keyof TemplateSettings, label: string) => <Field label={label}><Input value={f[k] || ''} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></Field>;
+  return (
+    <form onSubmit={save} className={`${cardClass} max-w-3xl`}>
+      <CardHeader title={tr('Intestazione dei PDF')} info={tr('Vale per la scheda raccolta dati, versione privati e versione aziende. Salvando si rigenerano tutte e due.')} />
+      <div className="p-4 space-y-4 text-xs">
+        <div className="grid sm:grid-cols-2 gap-3">
+          {field('agencyName', tr('Nome Agenzia'))}
+          {field('subtitle', tr('Sottotitolo'))}
+          {field('versionLabel', tr('Versione'))}
+          {field('defaultFooterNote', tr('Nota Piè di Pagina'))}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" loading={busy} variant="primary" icon={<RefreshCw className="w-4 h-4" />}>{tr('Salva & Rigenera Entrambi i PDF')}</Button>
+          {(['privati', 'aziende'] as const).map((m) => (
+            <Button key={m} onClick={() => apiDownloadBlob(`/api/pdf-forms/templates/${m}/blank`, {}, `modulo-${m}-vuoto-v3.pdf`)} icon={<Download className="w-4 h-4" />}>
+              {tr('Scarica PDF Vuoto ({{v}})', { v: m === 'privati' ? tr('Privati') : tr('Aziende') })}
+            </Button>
+          ))}
+        </div>
+      </div>
+    </form>
+  );
+}

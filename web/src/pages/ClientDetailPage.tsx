@@ -12,6 +12,7 @@ import { ClientContractsTab, type MandateOpt, type SupplierOpt } from './client/
 import { ClientMediaTab } from './client/ClientMediaTab';
 import { ClientSupplyTab } from './client/ClientSupplyTab';
 import { ClientTimelineTab } from './client/ClientTimelineTab';
+import { ClientSteps } from './client/ClientSteps';
 import { tr } from '../i18n';
 
 /** Linguette della scheda cliente e segmento dell'indirizzo (/clienti/12/pratiche); l'anagrafica non ha segmento. */
@@ -158,6 +159,8 @@ export function ClientDetailPage() {
           </Link>
         </div>
       </div>
+
+      <ClientSteps clientId={clientId} data={data} tab={tab} />
 
       {/* Linguette */}
       <TabBar role="navigation" aria-label={tr('Scheda cliente')}>

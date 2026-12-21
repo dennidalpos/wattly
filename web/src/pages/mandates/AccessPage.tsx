@@ -1,15 +1,31 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Link2, Loader2, Unlink } from 'lucide-react';
-import { api } from '../../api/client';
+import { Link } from 'react-router-dom';
+import { CheckCircle2, ExternalLink, Link2, Loader2, Unlink } from 'lucide-react';
+import { api, can } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 import { fmtDateTime, type PortalInfo, usePortal } from '../../context/PortalContext';
 import { useConfirm } from '../../components/ConfirmDialog';
-import { Button, Field, Input, useToast, useUnsavedChanges, CardHeader, cardClass } from '../../components/ui';
-import { PortalEmptyHint } from '../../components/PortalEmptyHint';
+import { Button, buttonClass, EmptyState, Field, Input, Notice, useToast, useUnsavedChanges, CardHeader, cardClass } from '../../components/ui';
+import { useMandateData } from './data';
 import { tr } from '../../i18n';
 
-function PortalCard({ p }: { p: PortalInfo }) {
+/** Portale o CRM che il gestionale non legge: solo il pulsante per aprirlo nel browser. */
+function LinkCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
+  return (
+    <section className={cardClass}>
+      <CardHeader title={p.name} actions={<span className="text-xs font-bold text-slate-700 bg-slate-200 px-2 py-1 rounded-full">{tr('Solo collegamento')}</span>} />
+      <div className="p-4 space-y-3 text-xs">
+        {usedBy && <div className="text-muted">{usedBy}</div>}
+        <p className="text-slate-700">{tr('Si apre in una nuova scheda: entri con le tue credenziali, che il gestionale non conosce. Stati e provvigioni si aggiornano a mano.')}</p>
+        <a href={p.baseUrl} target="_blank" rel="noreferrer" className={buttonClass('primary')}><ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Apri {{name}}', { name: p.name })}</a>
+      </div>
+    </section>
+  );
+}
+
+function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
   const confirm = useConfirm();
-  const { reload, sync } = usePortal();
+  const { reload, sync, connector } = usePortal();
   const [username, setUsername] = useState(p.account?.username || '');
   const [password, setPassword] = useState('');
   const [savePassword, setSavePassword] = useState(p.account ? p.account.hasSavedPassword : true);
@@ -58,7 +74,7 @@ function PortalCard({ p }: { p: PortalInfo }) {
   const job = p.job;
 
   return (
-    <section className={`${cardClass} max-w-2xl`}>
+    <section className={`${cardClass}`}>
       <CardHeader
         title={p.name}
         info={tr('Ogni agente collega il proprio account. I dati scaricati restano nel suo portafoglio.')}
@@ -69,8 +85,13 @@ function PortalCard({ p }: { p: PortalInfo }) {
         )}
       />
       <div className="p-4 space-y-4">
-        <a href={p.baseUrl} target="_blank" rel="noreferrer" className="inline-block text-xs text-brand hover:underline">{p.baseUrl}</a>
-        {editing ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="text-muted">{usedBy || p.baseUrl}</span>
+          <a href={p.baseUrl} target="_blank" rel="noreferrer" className={buttonClass('secondary', 'sm')}><ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Apri nel browser')}</a>
+        </div>
+        {!connector && !p.account ? (
+          <Notice tone="warning">{tr('Il modulo di collegamento non è installato su questo server. Gli stati si aggiornano da Strumenti → Stati da file.')}</Notice>
+        ) : editing ? (
           <form onSubmit={connect} className="space-y-3">
             <Field label={tr('Nome utente del portale')}><Input required autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)}  />
             </Field>
@@ -84,12 +105,12 @@ function PortalCard({ p }: { p: PortalInfo }) {
                 <input type="checkbox" checked={autoSync} onChange={(e) => setAutoSync(e.target.checked)} /> {tr('Aggiorna automaticamente ogni mattina')}
               </label>
             )}
-            {err && <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">{err}</div>}
+            {err && <Notice tone="error">{err}</Notice>}
             <div className="flex items-center gap-2">
               <Button type="submit" disabled={busy} variant="primary">
                 {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Link2 className="w-3.5 h-3.5" />} {busy ? tr('Verifica sul portale…') : tr('Verifica e collega')}
               </Button>
-              {p.account && <button type="button" onClick={() => { setEditing(false); setPassword(''); setUsername(p.account?.username || ''); }}className="text-xs text-muted underline cursor-pointer">{tr('Annulla')}</button>}
+              {p.account && <button type="button" onClick={() => { setEditing(false); setPassword(''); setUsername(p.account?.username || ''); }} className="text-xs text-muted underline cursor-pointer">{tr('Annulla')}</button>}
             </div>
           </form>
         ) : p.account && (
@@ -132,18 +153,44 @@ function PortalCard({ p }: { p: PortalInfo }) {
   );
 }
 
-export function PortalSettingsPage() {
+/** Mandati e portali → I miei accessi: ogni agente collega il proprio account; qui è scritto cosa fa il gestionale una volta entrato. */
+export function AccessPage() {
   const { portals } = usePortal();
-  if (portals.length === 0) {
-    return (
-      <div className={cardClass}>
-        <PortalEmptyHint what={tr('stato delle pratiche, provvigioni e modulistica')} manual={tr('Il portale è facoltativo: senza, il gestionale funziona con i dati inseriti a mano o importati.')} />
-      </div>
-    );
-  }
+  const { user } = useAuth();
+  const { mandates } = useMandateData();
+  const usedBy = (id: number) => {
+    const names = mandates.filter((m) => m.userId === user?.id && m.portalId === id && m.status !== 'CESSATO').map((m) => m.label);
+    return names.length ? tr('Usato dai tuoi mandati: {{names}}', { names: [...new Set(names)].join(', ') }) : tr('Nessun tuo mandato usa questo portale.');
+  };
+  const how: Array<[string, string]> = [
+    [tr('Come entra'), tr('Con il nome utente e la password che hai sul portale. Il gestionale fa l\'accesso dal server dell\'ufficio, separato dal tuo browser: ogni agente entra con il suo account.')],
+    [tr('Cosa legge'), tr('Stati delle pratiche, provvigioni, piani provvigionali, CTE e moduli. Ogni agente riceve solo quello che vede sul portale con il suo accesso.')],
+    [tr('Cosa non fa'), tr('Non inserisce contratti e non modifica nulla sul portale. Una pratica nuova la carichi tu: «Copia dati» nella scheda del cliente prepara i dati da incollare.')],
+    [tr('Dove sta la password'), tr('Se la fai ricordare resta cifrata sul server e serve per l\'aggiornamento automatico. Altrimenti viene chiesta a ogni aggiornamento. Gli accessi con codice di verifica non sono supportati.')],
+    [tr('Un altro portale o CRM'), tr('L\'amministrazione lo aggiunge in Portali come «Solo collegamento» e lo abbina all\'agenzia: da qui lo apri nel browser. Per leggerne i dati da soli serve un modulo fatto per quel portale.')]
+  ];
   return (
-    <div className="space-y-4">
-      {portals.map((p) => <PortalCard key={p.id} p={p} />)}
+    <div className="grid lg:grid-cols-[3fr_2fr] items-start gap-4">
+      <div className="space-y-4 min-w-0">
+        {portals.length === 0 && (
+          <div className={cardClass}>
+            <EmptyState
+              title={tr('Nessun portale da collegare')}
+              description={can(user, 'settings.manage')
+                ? tr('È facoltativo. Se un\'agenzia ha un portale o un CRM, registralo e abbinalo a lei.')
+                : tr('È facoltativo. Se la tua agenzia ha un portale o un CRM, chiedi all\'amministrazione di registrarlo.')}
+              action={can(user, 'settings.manage') ? <Link to="/mandati/portali" className={buttonClass('primary')}>{tr('Vai ai portali')}</Link> : undefined}
+            />
+          </div>
+        )}
+        {portals.map((p) => (p.linkOnly ? <LinkCard key={p.id} p={p} usedBy={usedBy(p.id)} /> : <PortalCard key={p.id} p={p} usedBy={usedBy(p.id)} />))}
+      </div>
+      <section className={cardClass}>
+        <CardHeader title={tr('Come funziona il collegamento')} />
+        <dl className="p-4 space-y-3 text-xs">
+          {how.map(([t, d]) => <div key={t}><dt className="font-bold text-slate-900">{t}</dt><dd className="text-slate-700">{d}</dd></div>)}
+        </dl>
+      </section>
     </div>
   );
 }

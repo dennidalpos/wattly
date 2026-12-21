@@ -13,8 +13,8 @@ export interface HubTab {
   offBar?: boolean;
 }
 
-/** Sezione con schede: ogni scheda ha il proprio indirizzo (/sezione/scheda). */
-export function TabHub({ base, title, tabs, actions }: { base: string; title: string; tabs: HubTab[]; actions?: React.ReactNode }) {
+/** Sezione con schede: ogni scheda ha il proprio indirizzo (/sezione/scheda). `nav` sostituisce le linguette (es. barra dei passi). */
+export function TabHub({ base, title, tabs, actions, nav }: { base: string; title: string; tabs: HubTab[]; actions?: React.ReactNode; nav?: React.ReactNode }) {
   const routable = tabs.filter((t) => !t.hidden);
   const visible = routable.filter((t) => !t.offBar);
   const { pathname } = useLocation();
@@ -22,7 +22,7 @@ export function TabHub({ base, title, tabs, actions }: { base: string; title: st
   return (
     <div className="space-y-4">
       <PageHeader title={title} actions={actions} />
-      {visible.length > 1 && (
+      {nav ?? (visible.length > 1 && (
         <TabBar role="navigation" aria-label={title}>
           {visible.map((t) => {
             const active = pathname === `${base}/${t.path}` || pathname.startsWith(`${base}/${t.path}/`);
@@ -33,7 +33,7 @@ export function TabHub({ base, title, tabs, actions }: { base: string; title: st
               aria-current={active ? 'page' : undefined} className={tabClass(active)}>{t.label}</Link>;
           })}
         </TabBar>
-      )}
+      ))}
       <Routes>
         {routable.map((t) => (
           <Route key={t.path} path={`${t.path}/*`} element={<div className="hub-tab">{t.element}</div>} />

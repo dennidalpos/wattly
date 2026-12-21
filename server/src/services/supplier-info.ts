@@ -54,7 +54,7 @@ export function mandateStatusOn(m: Pick<MandateRow, 'status' | 'startDate' | 'en
   return 'ATTIVO';
 }
 
-/** Per ogni fornitore il mandato più favorevole tra quelli registrati in Mandati e agenzie (tutti gli agenti senza `userId`). */
+/** Per ogni fornitore il mandato più favorevole tra quelli registrati in Mandati e portali (tutti gli agenti senza `userId`). */
 export function supplierMandates(userId: number | null): Map<number, SupplierMandateInfo> {
   const today = new Date().toISOString().slice(0, 10);
   const best = new Map<number, SupplierMandateInfo>();

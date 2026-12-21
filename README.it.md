@@ -82,12 +82,13 @@ un certificato proprio con le variabili `HTTPS_PFX` e `HTTPS_PASSPHRASE`.
 | Voce di menu | A cosa serve |
 |---|---|
 | **Oggi** | Solo ciò che richiede un'azione: pratiche KO (dal portale e inserite a mano), cambi di stato dal portale, clienti con fornitura in scadenza, documenti d'identità in scadenza. Su un gestionale nuovo mostra i **Primi passi** (organizzazione, mandati, portale se presente, primi clienti). |
-| **Clienti** | Consultare, aggiornare e inserire clienti. Nella scheda: Anagrafica, Utenze, Pratiche, Note e cronologia, Tutti gli allegati. Nuovo cliente anche partendo da una bolletta. |
-| **Pratiche** | *Stato sul portale* (come risulta al mandante), *Scadenzario e contratti*, *Riepilogo*. |
-| **Provvigioni** | Pagate, da fatturare, in lavorazione, perse per KO; piani provvigionali per mandante con PDF. Per i mandati senza portale i piani si inseriscono a mano. |
-| **Offerte e moduli** | CTE e modulistica dei mandanti, PDA precompilate, scheda raccolta dati, regole anti-KO. |
-| **Strumenti** | Export Excel/CSV, import da qualsiasi Excel/CSV con colonne abbinabili, stati delle pratiche da un file del portale, copia del database. |
-| **Impostazioni** | Mandati e agenzie (con i codici agente: nessuno, uno o più per mandato), collegamento al portale, password personale, preferenze personali, informazioni e crediti; secondo i permessi del ruolo: utenti, ruoli e permessi, organizzazione e logo, copie di sicurezza e registro attività. |
+| **Clienti** | Consultare, aggiornare e inserire clienti. In cima alla scheda il percorso della pratica (dati, utenza, verifica, PDA, pratica, esito) mostra cosa manca. Nella scheda: Anagrafica, Utenze, Pratiche, Note e cronologia, Tutti gli allegati. Nuovo cliente anche partendo da una bolletta. |
+| **Pratiche** | *Scadenzario* (solo forniture con una scadenza, la più vicina in alto; le già scadute in fondo), *Contratti* (tutti), *Stato sul portale* (come risulta al mandante), *Riepilogo*. |
+| **Provvigioni** | *Importi* (pagate, da fatturare, in lavorazione, perse per KO), *Piani dal portale* con PDF, *Piani dei mandati* inseriti a mano per chi non ha un portale collegato. |
+| **Offerte e moduli** | CTE e modulistica dei mandanti, PDA precompilate, scheda raccolta dati e suoi modelli PDF, regole dei mandanti, verifica di fattibilità. |
+| **Mandati e portali** | I passi per iniziare, in ordine: *Agenzie*, *Portali*, *Mandati* (con i codici agente: nessuno, uno o più per mandato), *I miei accessi*. In alto si vede cosa è fatto e qual è il prossimo passo. |
+| **Strumenti** | *Importa clienti* da qualsiasi Excel/CSV con colonne abbinabili, *Stati da file* del portale, *Esporta* in Excel/CSV e copia del database. |
+| **Impostazioni** | Password personale, preferenze personali, informazioni e crediti; secondo i permessi del ruolo: organizzazione e logo, utenti, ruoli e permessi, trasferimenti, copie di sicurezza e registro attività. |
 
 I dati inseriti a mano sono controllati al salvataggio (codice fiscale, P.IVA, IBAN, email, POD/PDR, doppioni anche tra
 agenti): l'errore compare sotto il campo. Un POD/PDR già in un'altra scheda si aggiunge solo confermando voltura o
@@ -96,7 +97,7 @@ Indietro del browser) riceve una domanda di conferma: vale per tutti i moduli (s
 raccolta dati, impostazioni, mandati).
 
 **Utenti, ruoli e permessi**: in *Impostazioni → Utenti* ogni utente ha una scheda con i dati anagrafici in campi
-separati (nome, cognome, C.F., P.IVA, contatti, indirizzo, IBAN…) e un ruolo. Nella linguetta *Ruoli e permessi* si
+separati (nome, cognome, C.F., P.IVA, contatti, indirizzo, IBAN…) e un ruolo. In *Impostazioni → Ruoli e permessi* si
 scelgono i permessi di ogni ruolo e se ne creano di nuovi; l'Amministratore ha sempre tutti i permessi, un ruolo senza
 permessi vede solo i propri clienti. I codici agente non stanno sulla scheda utente ma nei mandati.
 
@@ -107,12 +108,12 @@ suoi campi, bollette accanto a ogni utenza, contratto firmato accanto a ogni pra
 file e permette di collegarlo a un'utenza o a una pratica.
 
 **Provvigioni senza portale**: per i mandati diretti e le agenzie senza portale gli importi concordati si scrivono in
-*Provvigioni → Piani dei mandati senza portale* (per fornitore e, se serve, offerta, tipo cliente, fornitura e periodo).
+*Provvigioni → Piani dei mandati* (per fornitore e, se serve, offerta, tipo cliente, fornitura e periodo).
 Nelle nuove pratiche la provvigione attesa lasciata vuota si riempie da lì, con l'importo più preciso valido alla data di
 stipula; *Applica alle pratiche senza importo* completa quelle già inserite, senza toccare importi già scritti.
 
 Le tabelle si ordinano cliccando le intestazioni; nelle principali il pulsante **Colonne** sceglie cosa mostrare e
-la scelta viene ricordata per ogni utente. Su telefono le righe diventano schede, con il menu **Ordina per** al posto delle intestazioni. In *Scadenzario e contratti*
+la scelta viene ricordata per ogni utente. Su telefono le righe diventano schede, con il menu **Ordina per** al posto delle intestazioni. In *Scadenzario* e *Contratti*
 **Modifica** apre un pannello laterale per le modifiche rapide, senza perdere l'elenco.
 
 Il pulsante **Aggiorna dal portale** (in alto a destra) scarica subito i dati aggiornati. Se l'agente
@@ -126,7 +127,7 @@ Senza connettore l'app funziona con i dati inseriti a mano o importati da Excel/
 L'accesso al gestionale e l'accesso al portale sono separati:
 
 1. l'agente entra nel gestionale con il proprio utente locale;
-2. in **Impostazioni → Portale agenzia** inserisce le proprie credenziali del portale: vengono verificate
+2. in **Mandati e portali → I miei accessi** inserisce le proprie credenziali del portale: vengono verificate
    subito e, se l'agente lo sceglie, salvate **cifrate** (AES-256-GCM, chiave in `data/.secret.key`
    oppure nella variabile d'ambiente `APP_SECRET`);
 3. ogni sincronizzazione accede al portale con una sessione isolata e scarica:
@@ -139,9 +140,15 @@ L'accesso al gestionale e l'accesso al portale sono separati:
      solo i file nuovi o modificati nell'archivio interno (`data/modulistica`), quelli non più pubblicati
      vengono segnati come rimossi. Le tabelle di vendibilità territoriale e REMI dei mandanti che le
      pubblicano si aggiornano di conseguenza. I documenti si possono anche caricare a mano: il fornitore si
-     sceglie dal catalogo fornitori (*Impostazioni → Mandati e agenzie*).
+     sceglie dal catalogo fornitori (*Mandati e portali → Agenzie*).
 
-Percorsi delle pagine e sezioni della modulistica sono modificabili per ciascun portale.
+Percorsi delle pagine e sezioni della modulistica sono modificabili per ciascun portale (*Mandati e portali → Portali*).
+
+La sincronizzazione **legge soltanto**: non inserisce contratti e non modifica nulla sul portale. Gli accessi con codice di
+verifica (2FA) non sono supportati.
+
+**Altri portali e CRM**: si registrano come *Solo collegamento*. Wattly tiene l'indirizzo e lo apre nel browser, dove l'agente
+entra con le sue credenziali; non salva password e non legge dati, quindi provvigioni e stati si inseriscono a mano.
 
 ## Moduli privati
 

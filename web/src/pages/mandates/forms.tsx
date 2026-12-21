@@ -1,0 +1,397 @@
+import React, { useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
+import { api, can, fieldErrorOf, type FieldError } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
+import { usePortal } from '../../context/PortalContext';
+import { Button, Field, fieldErrorClass, IconButton, InfoTip, Input, Notice, Select, SidePanel, useFormSnapshot, usePanelClose, useToast } from '../../components/ui';
+import { useMandateData, type Agency, type Mandate, type Sup } from './data';
+import { tr } from '../../i18n';
+
+/** Selettore fornitore con inserimento di un fornitore nuovo (disponibile a tutti gli utenti). */
+function SupplierPicker({ value, onChange, error }: { value: string; onChange: (v: string) => void; error?: string }) {
+  const { suppliers, addSupplier } = useMandateData();
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState('');
+  const [err, setErr] = useState('');
+  const create = async () => {
+    setErr('');
+    try {
+      const r = await api<{ supplier: Sup }>('/api/suppliers', { method: 'POST', body: JSON.stringify({ name }) });
+      addSupplier(r.supplier);
+      onChange(String(r.supplier.id));
+      setAdding(false);
+      setName('');
+    } catch (e) { setErr((e as Error).message); }
+  };
+  if (adding) {
+    return (
+      <div className="space-y-1">
+        <div className="flex gap-1">
+          <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void create(); } }} placeholder={tr('Nome del nuovo fornitore')} aria-label={tr('Nome del nuovo fornitore')} />
+          <Button onClick={create} variant="primary">{tr('Aggiungi')}</Button>
+          <Button onClick={() => setAdding(false)} aria-label={tr('Annulla')}>×</Button>
+        </div>
+        {err && <div role="alert" className="text-rose-700">{err}</div>}
+      </div>
+    );
+  }
+  return (
+    <div className="flex gap-1">
+      <Select required value={value} onChange={(e) => onChange(e.target.value)} aria-label={tr('Fornitore')} aria-invalid={error ? true : undefined} aria-describedby={error ? 'mandate-supplier-error' : undefined} className={error ? fieldErrorClass : ''}>
+        <option value="">{tr('— scegli —')}</option>
+        {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+      </Select>
+      <Button onClick={() => setAdding(true)} title={tr('Fornitore non in elenco')} className="whitespace-nowrap">{tr('+ Nuovo')}</Button>
+    </div>
+  );
+}
+
+/** Nuovo mandato o modifica, nel pannello laterale. Una nuova agenzia si crea da qui, in un secondo pannello, e resta scelta. */
+export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () => void }) {
+  const { user } = useAuth();
+  const canAll = can(user, 'mandates.manage');
+  const { agencies, suppliers, users, reload } = useMandateData();
+  const toast = useToast();
+  const [f, setF] = useState({
+    userId: String(m?.userId ?? user?.id ?? ''),
+    kind: m?.kind ?? 'AGENZIA',
+    agencyId: m?.agencyId ? String(m.agencyId) : '',
+    supplierId: m?.supplierId ? String(m.supplierId) : '',
+    startDate: m?.startDate || '',
+    endDate: m?.endDate || '',
+    status: m?.status || 'ATTIVO',
+    notes: m?.notes || ''
+  });
+  const [codes, setCodes] = useState<Array<{ supplierId: string; code: string }>>(() => (m?.codes || []).map((c) => ({ supplierId: c.supplierId ? String(c.supplierId) : '', code: c.code })));
+  const [err, setErr] = useState<FieldError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [newAgency, setNewAgency] = useState(false);
+  const { dirty, markSaved } = useFormSnapshot(`mandate-${m?.id ?? 'new'}`, { f, codes });
+  const close = usePanelClose(dirty, onClose);
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true); setErr(null);
+    try {
+      const body = {
+        ...f,
+        userId: canAll ? Number(f.userId) : undefined,
+        codes: codes.filter((c) => c.code.trim()).map((c) => ({ code: c.code.trim(), supplierId: c.supplierId ? Number(c.supplierId) : null }))
+      };
+      await api(m ? `/api/mandates/${m.id}` : '/api/mandates', { method: m ? 'PUT' : 'POST', body: JSON.stringify(body) });
+      markSaved();
+      toast.success(tr('Mandato salvato.'));
+      onClose();
+      await reload();
+    } catch (e2) { setErr(fieldErrorOf(e2)); } finally { setBusy(false); }
+  };
+  const agency = agencies.find((a) => String(a.id) === f.agencyId);
+  const agencyErr = err?.field === 'agencyId' ? err.text : '';
+  const supplierErr = err?.field === 'supplierId' ? err.text : '';
+  // Fornitori a cui legare un codice: quelli dell'agenzia (tutti se non indicati); nel mandato diretto il codice vale per il fornitore
+  const codeSuppliers = f.kind === 'AGENZIA' ? (agency?.suppliers.length ? agency.suppliers : suppliers) : [];
+  const setCode = (i: number, patch: Partial<{ supplierId: string; code: string }>) => setCodes((p) => p.map((c, j) => (j === i ? { ...c, ...patch } : c)));
+  return (
+    <>
+      <SidePanel
+        open
+        width="max-w-lg"
+        title={m ? tr('Modifica mandato') : tr('Nuovo mandato')}
+        subtitle={m?.label}
+        onClose={close}
+        footer={
+          <>
+            <Button onClick={close} disabled={busy}>{tr('Annulla')}</Button>
+            <Button type="submit" form="mandate-form" loading={busy} variant="primary">{tr('Salva mandato')}</Button>
+          </>
+        }
+      >
+        <form id="mandate-form" onSubmit={save} className="grid grid-cols-2 gap-3 text-xs">
+          {canAll && (
+            <Field className="col-span-2" label={tr('Agente')}><Select value={f.userId} onChange={(e) => setF({ ...f, userId: e.target.value })}>
+                {users.map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
+              </Select>
+            </Field>
+          )}
+          <div className="col-span-2 font-bold text-slate-600">{tr('Tipo di mandato')}
+            <div className="mt-1 flex gap-1">
+              {(['AGENZIA', 'DIRETTO'] as const).map((k) => (
+                <button type="button" key={k} aria-pressed={f.kind === k} onClick={() => setF({ ...f, kind: k })}
+                  className={`flex-1 px-2 py-2 rounded-lg border font-bold cursor-pointer ${f.kind === k ? 'bg-brand text-white border-brand' : 'border-field bg-white'}`}>
+                  {k === 'AGENZIA' ? tr('Tramite agenzia') : tr('Diretto con fornitore')}
+                </button>
+              ))}
+            </div>
+          </div>
+          {f.kind === 'AGENZIA' ? (
+            <div className="col-span-2 font-bold text-slate-600">{tr('Agenzia / terzista')}
+              <div className="mt-1 flex gap-1">
+                <Select required value={f.agencyId} onChange={(e) => setF({ ...f, agencyId: e.target.value })} aria-label={tr('Agenzia / terzista')}
+                  aria-invalid={agencyErr ? true : undefined} aria-describedby={agencyErr ? 'mandate-agency-error' : undefined} className={agencyErr ? fieldErrorClass : ''}>
+                  <option value="">{tr('— scegli —')}</option>
+                  {agencies.filter((a) => a.active || String(a.id) === f.agencyId).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                </Select>
+                <Button onClick={() => setNewAgency(true)} aria-haspopup="dialog" className="whitespace-nowrap">{tr('+ Nuova agenzia')}</Button>
+              </div>
+              {agencyErr && <p id="mandate-agency-error" role="alert" className="mt-1 text-xs text-rose-700 font-semibold">{agencyErr}</p>}
+              {agency && (
+                <div className="mt-1 font-normal text-muted">
+                  {tr('Fornitori: {{v}}{{v2}}', { v: agency.suppliers.length ? agency.suppliers.map((s) => s.name).join(', ') : tr('non indicati (tutti selezionabili)'), v2: agency.portalName ? tr(' · Portale: {{portalName}}', { portalName: agency.portalName }) : '' })}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="col-span-2 font-bold text-slate-600">{tr('Fornitore')}
+              <div className="mt-1 font-normal"><SupplierPicker value={f.supplierId} onChange={(v) => setF({ ...f, supplierId: v })} error={supplierErr} /></div>
+              {supplierErr && <p id="mandate-supplier-error" role="alert" className="mt-1 text-xs text-rose-700 font-semibold">{supplierErr}</p>}
+            </div>
+          )}
+          <div className="col-span-2 font-bold text-slate-600">{tr('Codici agente / venditore (facoltativi)')}
+            <InfoTip about={tr('Codici agente / venditore (facoltativi)')}>{tr('Uno valido per tutto il mandato oppure uno per fornitore.')}</InfoTip>
+            <div className="mt-1 space-y-1 font-normal">
+              {codes.map((c, i) => (
+                <div key={i} className="flex gap-1 items-center">
+                  <Input value={c.code} onChange={(e) => setCode(i, { code: e.target.value })} placeholder={tr('Codice')} aria-label={tr('Codice {{i}}', { i: i + 1 })} className="flex-1 min-w-0 font-mono" />
+                  {f.kind === 'AGENZIA' && (
+                    <Select value={c.supplierId} onChange={(e) => setCode(i, { supplierId: e.target.value })} aria-label={tr('Fornitore del codice {{i}}', { i: i + 1 })} className="flex-1 min-w-0">
+                      <option value="">{tr('Tutti i fornitori del mandato')}</option>
+                      {codeSuppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    </Select>
+                  )}
+                  <IconButton onClick={() => setCodes((p) => p.filter((_, j) => j !== i))} label={tr('Togli il codice {{i}}', { i: i + 1 })} outlined danger><Trash2 className="w-3.5 h-3.5 text-rose-700" /></IconButton>
+                </div>
+              ))}
+              <Button onClick={() => setCodes((p) => [...p, { supplierId: '', code: '' }])} size="sm"><Plus className="w-3.5 h-3.5" /> {tr('Aggiungi codice')}</Button>
+            </div>
+          </div>
+          <Field label={tr('Dal')}><Input type="date" value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} /></Field>
+          <Field label={tr('Al (se cessato)')}><Input type="date" value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} /></Field>
+          <Field className="col-span-2" label={tr('Stato')}><Select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as Mandate['status'] })}>
+              <option value="ATTIVO">{tr('Attivo')}</option><option value="SOSPESO">{tr('Sospeso')}</option><option value="CESSATO">{tr('Cessato')}</option>
+            </Select>
+          </Field>
+          <Field className="col-span-2" label={tr('Note (provvigioni concordate, referente…)')}><Input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
+          {err && !agencyErr && !supplierErr && <div role="alert" className="col-span-2 text-rose-700 font-semibold">{err.text}</div>}
+        </form>
+      </SidePanel>
+      {newAgency && <AgencyPanel a={null} onClose={() => setNewAgency(false)} onSaved={(id) => setF((p) => ({ ...p, agencyId: String(id) }))} />}
+    </>
+  );
+}
+
+/** Nuova agenzia o modifica, nel pannello laterale. */
+export function AgencyPanel({ a, onClose, onSaved }: { a: Agency | null; onClose: () => void; onSaved?: (id: number) => void }) {
+  const { user } = useAuth();
+  const canAll = can(user, 'mandates.manage');
+  const { suppliers, portals, addSupplier: supplierAdded, reload } = useMandateData();
+  const toast = useToast();
+  const [f, setF] = useState({
+    name: a?.name || '', partitaIva: a?.partitaIva || '', referente: a?.referente || '', email: a?.email || '', telefono: a?.telefono || '',
+    portalId: a?.portalId ? String(a.portalId) : '', notes: a?.notes || '', active: a?.active ?? true
+  });
+  const [sel, setSel] = useState<Set<number>>(new Set(a?.suppliers.map((s) => s.id) || []));
+  const [newSup, setNewSup] = useState('');
+  const [err, setErr] = useState<FieldError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const { dirty, markSaved } = useFormSnapshot(`agency-${a?.id ?? 'new'}`, { f, sel: [...sel].sort((x, y) => x - y), newSup });
+  const close = usePanelClose(dirty, onClose);
+  const toggle = (id: number) => setSel((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const addSupplier = async () => {
+    if (!newSup.trim()) return;
+    setErr(null);
+    try {
+      const r = await api<{ supplier: Sup }>('/api/suppliers', { method: 'POST', body: JSON.stringify({ name: newSup }) });
+      supplierAdded(r.supplier);
+      setSel((p) => new Set(p).add(r.supplier.id));
+      setNewSup('');
+    } catch (e) { setErr({ field: 'supplier', text: (e as Error).message }); }
+  };
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErr(null); setBusy(true);
+    try {
+      const body: Record<string, unknown> = { ...f, supplierIds: [...sel] };
+      if (canAll) body.portalId = f.portalId ? Number(f.portalId) : null; else delete body.portalId;
+      const r = await api<{ agency: Agency }>(a ? `/api/mandates/agencies/${a.id}` : '/api/mandates/agencies', { method: a ? 'PUT' : 'POST', body: JSON.stringify(body) });
+      markSaved();
+      toast.success(tr('Agenzia salvata.'));
+      await reload();
+      onSaved?.(r.agency.id);
+      onClose();
+    } catch (e2) { setErr(fieldErrorOf(e2)); } finally { setBusy(false); }
+  };
+  return (
+    <SidePanel
+      open
+      width="max-w-lg"
+      title={a ? tr('Modifica agenzia') : tr('Nuova agenzia')}
+      subtitle={a?.name}
+      onClose={close}
+      footer={
+        <>
+          <Button onClick={close} disabled={busy}>{tr('Annulla')}</Button>
+          <Button type="submit" form="agency-form" loading={busy} variant="primary">{tr('Salva agenzia')}</Button>
+        </>
+      }
+    >
+      <form id="agency-form" onSubmit={save} className="grid grid-cols-2 gap-3 text-xs">
+        <Field className="col-span-2" label={tr('Ragione sociale agenzia / terzista')} error={err?.field === 'name' && err.text}><Input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+        <div className="col-span-2">
+          <div className="font-bold text-slate-600 mb-1">{tr('Fornitori offerti dall\'agenzia')}</div>
+          <div className="flex flex-wrap gap-1.5">
+            {suppliers.map((s) => (
+              <label key={s.id} className={`px-2 py-1 rounded-lg border cursor-pointer ${sel.has(s.id) ? 'bg-sky-50 border-sky-400 text-brand-strong font-semibold' : 'border-field'}`}>
+                <input type="checkbox" className="mr-1" checked={sel.has(s.id)} onChange={() => toggle(s.id)} />{s.name}
+              </label>
+            ))}
+          </div>
+          <div className="mt-1.5 flex gap-1">
+            <Input value={newSup} onChange={(e) => setNewSup(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void addSupplier(); } }} placeholder={tr('Altro fornitore…')} aria-label={tr('Altro fornitore…')} />
+            <Button onClick={addSupplier}>{tr('Aggiungi')}</Button>
+          </div>
+          {err?.field === 'supplier' && <p role="alert" className="mt-1 text-rose-700 font-semibold">{err.text}</p>}
+        </div>
+        <Field className="col-span-2" label={tr('Portale o CRM')} hint={canAll ? undefined : tr('Il collegamento al portale lo imposta l\'amministrazione.')}>
+          <Select disabled={!canAll} value={f.portalId} onChange={(e) => setF({ ...f, portalId: e.target.value })}>
+            <option value="">{tr('Nessun portale (pratiche gestite a mano)')}</option>
+            {portals.map((p) => <option key={p.id} value={p.id}>{p.name}{p.linkOnly ? tr(' (solo collegamento)') : ''}{p.active ? '' : tr(' (non attivo)')}</option>)}
+          </Select>
+        </Field>
+        <Field label={tr('Partita IVA')}><Input value={f.partitaIva} onChange={(e) => setF({ ...f, partitaIva: e.target.value })} /></Field>
+        <Field label={tr('Referente')}><Input value={f.referente} onChange={(e) => setF({ ...f, referente: e.target.value })} /></Field>
+        <Field label={tr('Email')}><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
+        <Field label={tr('Telefono')}><Input value={f.telefono} onChange={(e) => setF({ ...f, telefono: e.target.value })} /></Field>
+        <Field className="col-span-2" label={tr('Note')}><Input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
+        {a && <label className="col-span-2 flex items-center gap-2 font-bold text-slate-600"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> {tr('Agenzia attiva')}</label>}
+        {err && !['name', 'supplier'].includes(err.field) && <div role="alert" className="col-span-2 text-rose-700 font-semibold">{err.text}</div>}
+      </form>
+    </SidePanel>
+  );
+}
+
+export interface PortalAdmin {
+  id: number;
+  name: string;
+  baseUrl: string;
+  adapter: string;
+  active: boolean;
+  config: { loginPath?: string; contractPages?: string[]; plansPage?: string; documentsPage?: string; documentSections?: string[] };
+  accounts: number;
+}
+export const LINK_ONLY = 'solo-link';
+const SYNC = 'filament-report';
+
+/** Nuovo portale o modifica: tipo, indirizzo e agenzie che lo usano. */
+export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; onClose: () => void; onSaved: () => void }) {
+  const { user } = useAuth();
+  const canMatch = can(user, 'mandates.manage');
+  const { connector } = usePortal();
+  const { agencies } = useMandateData();
+  const toast = useToast();
+  const [f, setF] = useState({
+    name: p?.name || '',
+    baseUrl: p?.baseUrl || 'https://',
+    adapter: p?.adapter || (connector ? SYNC : LINK_ONLY),
+    active: p?.active ?? true,
+    contractPages: (p?.config.contractPages || ['/report-contratti-agenti', '/archivio-contratti']).join(', '),
+    plansPage: p?.config.plansPage || '/piani-provvigionali',
+    documentsPage: p?.config.documentsPage || '/modulistica',
+    documentSections: (p?.config.documentSections || ['energia']).join(', ')
+  });
+  const [used, setUsed] = useState<number[]>(() => (p ? agencies.filter((a) => a.portalId === p.id).map((a) => a.id) : []));
+  // Portale già creato ma abbinamento non riuscito: il secondo tentativo lo aggiorna invece di crearlo di nuovo
+  const [savedId, setSavedId] = useState<number | null>(p?.id ?? null);
+  const [err, setErr] = useState<FieldError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const { dirty, markSaved } = useFormSnapshot(`portal-admin-${p?.id ?? 'new'}`, { f, used: [...used].sort((a, b) => a - b) });
+  const close = usePanelClose(dirty, () => { if (savedId && !p) onSaved(); onClose(); });
+  const list = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
+  const errOf = (k: string) => err?.field === k && err.text;
+  const sync = f.adapter !== LINK_ONLY;
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErr(null); setBusy(true);
+    const body = {
+      name: f.name, baseUrl: f.baseUrl, adapter: f.adapter, active: f.active,
+      config: sync ? { loginPath: p?.config.loginPath || '/login', contractPages: list(f.contractPages), plansPage: f.plansPage, documentsPage: f.documentsPage, documentSections: list(f.documentSections) } : (p?.config || {})
+    };
+    try {
+      const r = await api<{ id?: number }>(savedId ? `/api/portal/admin/portals/${savedId}` : '/api/portal/admin/portals', { method: savedId ? 'PUT' : 'POST', body: JSON.stringify(body) });
+      const id = savedId ?? r.id!;
+      setSavedId(id);
+      if (canMatch) {
+        for (const a of agencies) {
+          const want = used.includes(a.id);
+          if (want !== (a.portalId === id)) await api(`/api/mandates/agencies/${a.id}`, { method: 'PUT', body: JSON.stringify({ portalId: want ? id : null }) });
+        }
+      }
+      markSaved();
+      toast.success(tr('Portale salvato.'));
+      onSaved();
+      onClose();
+    } catch (e2) { setErr(fieldErrorOf(e2)); } finally { setBusy(false); }
+  };
+
+  return (
+    <SidePanel
+      open
+      width="max-w-lg"
+      title={p ? tr('Modifica portale') : tr('Nuovo portale')}
+      subtitle={p?.name}
+      onClose={close}
+      footer={
+        <>
+          <Button onClick={close} disabled={busy}>{tr('Annulla')}</Button>
+          <Button type="submit" form="portal-form" loading={busy} variant="primary">{tr('Salva portale')}</Button>
+        </>
+      }
+    >
+      <form id="portal-form" onSubmit={save} className="space-y-4 text-xs">
+        <fieldset className="space-y-2">
+          <legend className="font-bold text-slate-600 mb-1">{tr('Che cosa deve fare il gestionale')}</legend>
+          {[
+            { v: SYNC, t: tr('Aggiornamento automatico'), d: tr('Entra con l\'accesso di ogni agente e legge stati, provvigioni e moduli. Funziona solo con i portali per cui c\'è un modulo di collegamento.') },
+            { v: LINK_ONLY, t: tr('Solo collegamento'), d: tr('Tiene l\'indirizzo e apre il portale o il CRM nel browser. Non legge dati e non salva password.') }
+          ].map((o) => (
+            <label key={o.v} className={`flex items-start gap-2 p-2.5 rounded-lg border cursor-pointer ${f.adapter === o.v ? 'border-brand bg-sky-50' : 'border-field'}`}>
+              <input type="radio" name="portal-adapter" className="mt-0.5" checked={f.adapter === o.v} onChange={() => setF({ ...f, adapter: o.v })} />
+              <span><span className="block font-bold text-slate-900">{o.t}</span><span className="text-slate-600">{o.d}</span></span>
+            </label>
+          ))}
+          {errOf('adapter') && <p role="alert" className="text-rose-700 font-semibold">{errOf('adapter')}</p>}
+          {sync && !connector && <Notice tone="warning">{tr('Su questo server il modulo di collegamento non è installato: gli agenti non potranno collegarsi.')}</Notice>}
+        </fieldset>
+        <Field label={tr('Nome del portale')} error={errOf('name')}><Input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+        <Field label={tr('Indirizzo del portale')} error={errOf('baseUrl')}><Input required value={f.baseUrl} onChange={(e) => setF({ ...f, baseUrl: e.target.value })} /></Field>
+        {canMatch && (
+          <div>
+            <div className="font-bold text-slate-600 mb-1">{tr('Agenzie che lo usano')}</div>
+            {agencies.length === 0 ? <p className="text-muted">{tr('Nessuna agenzia inserita.')}</p> : (
+              <div className="flex flex-wrap gap-1.5">
+                {agencies.map((a) => (
+                  <label key={a.id} className={`px-2 py-1 rounded-lg border cursor-pointer ${used.includes(a.id) ? 'bg-sky-50 border-sky-400 text-brand-strong font-semibold' : 'border-field'}`}>
+                    <input type="checkbox" className="mr-1" checked={used.includes(a.id)} onChange={() => setUsed((u) => (u.includes(a.id) ? u.filter((x) => x !== a.id) : [...u, a.id]))} />
+                    {a.name}{a.portalId && a.portalId !== savedId ? tr(' (ora: {{name}})', { name: a.portalName || '' }) : ''}
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        {sync && (
+          <details>
+            <summary className="cursor-pointer font-bold text-slate-600">{tr('Percorsi avanzati del portale')}</summary>
+            <div className="space-y-3 mt-2">
+              <Field label={tr('Pagine report pratiche (separate da virgola)')}><Input value={f.contractPages} onChange={(e) => setF({ ...f, contractPages: e.target.value })} /></Field>
+              <Field label={tr('Pagina piani provvigionali')}><Input value={f.plansPage} onChange={(e) => setF({ ...f, plansPage: e.target.value })} /></Field>
+              <Field label={tr('Pagina modulistica')}><Input value={f.documentsPage} onChange={(e) => setF({ ...f, documentsPage: e.target.value })} /></Field>
+              <Field label={tr('Sezioni modulistica da scaricare')}><Input value={f.documentSections} onChange={(e) => setF({ ...f, documentSections: e.target.value })} /></Field>
+            </div>
+          </details>
+        )}
+        <label className="flex items-center gap-2 font-bold text-slate-600"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> {tr('Attivo')}</label>
+        {err && !['name', 'baseUrl', 'adapter'].includes(err.field) && <div role="alert" className="text-rose-700 font-semibold">{err.text}</div>}
+      </form>
+    </SidePanel>
+  );
+}

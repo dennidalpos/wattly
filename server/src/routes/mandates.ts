@@ -188,7 +188,7 @@ function portalFor(user: AuthUser, v: unknown, current: number | null): number |
 }
 
 mandatesRouter.get('/agencies', (req, res) => {
-  const portals = sqlite.prepare('SELECT id, name, active FROM portals ORDER BY name').all();
+  const portals = sqlite.prepare("SELECT id, name, active, base_url as baseUrl, adapter = 'solo-link' as linkOnly FROM portals ORDER BY name").all();
   res.json({ agencies: agencyRows(req.user!), portals });
 });
 

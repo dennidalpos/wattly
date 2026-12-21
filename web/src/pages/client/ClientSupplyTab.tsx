@@ -7,7 +7,7 @@ import { CommodityBadge } from '../../components/CommodityBadge';
 import { ComuneAutocomplete } from '../../components/ComuneAutocomplete';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { fieldToneClass, ValidationBadge } from '../../components/ValidationBadge';
-import { Button, Field, fieldErrorClass, IconButton, Input, Select, useFormSnapshot, useToast, cardClass } from '../../components/ui';
+import { Button, EmptyState, Field, fieldErrorClass, IconButton, Input, Select, SidePanel, useFormSnapshot, usePanelClose, useToast, cardClass } from '../../components/ui';
 import { tr } from '../../i18n';
 
 type Row = Record<string, any>;
@@ -82,7 +82,8 @@ export function ClientSupplyTab({ clientId, supplyPoints, media, onChanged }: { 
   const [showSpForm, setShowSpForm] = useState(false);
   // D14: "Aggiungi utenza" aperto con dati scritti e non salvati (confronto con il modulo vuoto)
   const closeSpForm = () => { setShowSpForm(false); setSpForm(EMPTY_SUPPLY); setSpCodeErr(''); };
-  useFormSnapshot(`client-${clientId}-new-sp`, spForm, { enabled: showSpForm, scope: `/clienti/${clientId}`, label: tr('Utenze') });
+  const { dirty } = useFormSnapshot(`client-${clientId}-new-sp`, spForm, { enabled: showSpForm, scope: `/clienti/${clientId}`, label: tr('Utenze') });
+  const askClose = usePanelClose(dirty, closeSpForm);
 
   const handleAddSp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -120,13 +121,23 @@ export function ClientSupplyTab({ clientId, supplyPoints, media, onChanged }: { 
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <Button onClick={() => setShowSpForm(!showSpForm)} variant="primary">
+        <Button onClick={() => setShowSpForm(true)} variant="primary">
           <Plus className="w-4 h-4" /> {tr('Aggiungi utenza')}
         </Button>
       </div>
 
-      {showSpForm && (
-        <form onSubmit={handleAddSp} className="bg-white rounded-xl border border-brand p-4 grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+      <SidePanel
+        open={showSpForm}
+        title={tr('Nuova utenza')}
+        onClose={askClose}
+        footer={
+          <>
+            <Button onClick={askClose}>{tr('Annulla')}</Button>
+            <Button type="submit" form="new-supply" variant="primary">{tr('Salva utenza')}</Button>
+          </>
+        }
+      >
+        <form id="new-supply" onSubmit={handleAddSp} className="space-y-3 text-xs">
           <Field label={tr('Utenza')}>
             <Select value={spForm.commodity} onChange={(e) => setSpForm({ ...spForm, commodity: e.target.value })}>
               <option value="LUCE">{tr('LUCE (POD)')}</option><option value="GAS">{tr('GAS (PDR)')}</option>
@@ -159,13 +170,12 @@ export function ClientSupplyTab({ clientId, supplyPoints, media, onChanged }: { 
               <option value="dom_res">{tr('Domestico Residente')}</option><option value="non_res">{tr('Domestico Non Residente')}</option><option value="pertinenza">{tr('Pertinenza / Altri Usi CF')}</option><option value="bta">{tr('Business BTA / Altri Usi')}</option><option value="condominio">{tr('Condominio')}</option><option value="comm">{tr('Gas Commerciale')}</option><option value="ind">{tr('Gas Industriale')}</option>
             </Select>
           </Field>
-          <div className="flex items-end justify-end gap-2">
-            <Button onClick={closeSpForm}>{tr('Annulla')}</Button>
-            <Button type="submit" variant="primary">{tr('Salva utenza')}</Button>
-          </div>
         </form>
-      )}
+      </SidePanel>
 
+      {supplyPoints.length === 0 && (
+        <div className={cardClass}><EmptyState title={tr('Ancora nessuna utenza')} description={tr('Aggiungi il POD o il PDR: serve per la PDA e per la pratica.')} /></div>
+      )}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {supplyPoints.map((sp) => (
           <div key={sp.id} className={`${cardClass} px-4 pb-4 space-y-2 text-xs`}>

@@ -1,5 +1,6 @@
 import { sqlite } from '../db/connection.js';
 import { HttpError } from '../middleware/auth.js';
+import { LINK_ONLY } from './portal-accounts.js';
 
 /**
  * Mandati degli agenti (lotto v7). Un mandato è il "modulo" con cui un agente lavora:
@@ -20,6 +21,8 @@ export interface MandateRow {
   agencyName: string | null;
   portalId: number | null;
   portalName: string | null;
+  /** Il portale manda dati al gestionale; falso senza portale o con un portale di solo collegamento */
+  portalSync: boolean;
   /** Codici dell'agente in questo mandato, separati da virgola (testo pronto da mostrare) */
   agentCode: string | null;
   /** Nessuno, uno o più codici; supplierId vuoto = valido per tutto il mandato */
@@ -109,7 +112,7 @@ export function agentCodeFor(userId: number, supplierSlug?: string | null): stri
 
 const MANDATE_SQL = `
   SELECT m.id, m.user_id as userId, u.full_name as userName, m.kind, m.supplier_id as supplierId, s.name as supplierName,
-         m.agency_id as agencyId, a.name as agencyName, a.portal_id as portalId, p.name as portalName,
+         m.agency_id as agencyId, a.name as agencyName, a.portal_id as portalId, p.name as portalName, p.adapter as portalAdapter,
          m.agent_code as agentCode, m.start_date as startDate, m.end_date as endDate, m.status, m.notes,
          (SELECT COUNT(*) FROM contracts c WHERE c.mandate_id = m.id) as contracts,
          (SELECT COUNT(*) FROM mandate_plans mp WHERE mp.mandate_id = m.id) as plans,
@@ -144,7 +147,9 @@ function decorate(r: Record<string, unknown>): MandateRow {
         ? agencySupplierList(Number(row.agencyId))
         : [];
   const codes = mandateCodes(Number(row.id));
-  return { ...row, codes, agentCode: codesText(codes), contracts: Number(row.contracts || 0), plans: Number(row.plans || 0), portalLinked: Boolean(row.portalId) && Number(r.portalLinked || 0) > 0, label: mandateLabel(row), suppliers };
+  const { portalAdapter, ...clean } = r;
+  const portalSync = Boolean(row.portalId) && portalAdapter !== LINK_ONLY;
+  return { ...(clean as unknown as MandateRow), portalSync, codes, agentCode: codesText(codes), contracts: Number(row.contracts || 0), plans: Number(row.plans || 0), portalLinked: Boolean(row.portalId) && Number(r.portalLinked || 0) > 0, label: mandateLabel(row), suppliers };
 }
 
 export function listMandates(filter: { userId?: number | null; activeOnly?: boolean }): MandateRow[] {
@@ -183,7 +188,7 @@ export function ensurePortalMandate(userId: number, portalId: number, create = t
   let agency = sqlite.prepare('SELECT id, name FROM agencies WHERE portal_id = ? ORDER BY active DESC, id LIMIT 1').get(portalId) as { id: number; name: string } | undefined;
   if (!agency) {
     if (!create) return null;
-    // Portale senza agenzia (base nuova): l'agenzia nasce con il nome del portale, rinominabile da Mandati e agenzie
+    // Portale senza agenzia (base nuova): l'agenzia nasce con il nome del portale, rinominabile da Mandati e portali
     const p = sqlite.prepare('SELECT name FROM portals WHERE id = ?').get(portalId) as { name: string } | undefined;
     if (!p) return null;
     const ts = new Date().toISOString();

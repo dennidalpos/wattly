@@ -152,3 +152,12 @@ export function useConfirmLeave(): () => Promise<boolean> {
     return ok;
   }, [confirm, allowNext]);
 }
+
+/** Chiusura di un pannello con un modulo: se ci sono modifiche non salvate chiede conferma prima di perderle. */
+export function usePanelClose(dirty: boolean, onClose: () => void): () => Promise<void> {
+  const confirm = useConfirm();
+  return async () => {
+    if (dirty && !(await confirm({ title: tr('Modifiche non salvate'), message: tr('Chiudendo il pannello le modifiche vanno perse.'), confirmLabel: tr('Chiudi senza salvare'), danger: true }))) return;
+    onClose();
+  };
+}

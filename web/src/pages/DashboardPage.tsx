@@ -2,9 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, BookOpen, CalendarClock, Euro, FileWarning, Users, XCircle } from 'lucide-react';
 import { api } from '../api/client';
-import { ClientTypeBadge, StatusBadge } from '../components/StatusBadge';
-import { buttonClass, DataTable, DateText, LoadError, PageSkeleton, SearchInput, Select, StatCard, useDataTable, type DataColumn, CardHeader, cardClass, ScrollBox } from '../components/ui';
-import { ColumnPicker } from '../components/ColumnPicker';
+import { ClientTypeBadge } from '../components/StatusBadge';
+import { DataTable, LoadError, PageSkeleton, StatCard, useDataTable, type DataColumn, CardHeader, cardClass, ScrollBox } from '../components/ui';
 import { fmtDate } from '../lib/format';
 import { locale, tr } from '../i18n';
 
@@ -23,19 +22,6 @@ interface DashboardData {
     commissionPaid: number;
     commissionExpected: number;
   };
-  expiringList: Array<{
-    id: number;
-    client_id: number;
-    client_name: string;
-    client_type: string;
-    supplier_name: string;
-    offer_name: string;
-    commodity: string;
-    price_type: string;
-    status: string;
-    expiry_date: string;
-    pod_pdr: string | null;
-  }>;
   docAlerts: Array<{
     id: number;
     display_name: string;
@@ -53,22 +39,7 @@ interface DashboardData {
   }>;
 }
 
-type ExpRow = DashboardData['expiringList'][number];
 type SupRow = DashboardData['bySupplier'][number];
-
-const EXP_COLUMNS: DataColumn<ExpRow, 'expiry_date' | 'client_name' | 'commodity' | 'supplier_name' | 'status'>[] = [
-  { key: 'expiry_date', label: tr('Scadenza'), className: 'font-bold whitespace-nowrap text-slate-800', sortValue: (r) => r.expiry_date, render: (r) => <DateText value={r.expiry_date} relative /> },
-  { key: 'client_name', label: tr('Cliente'), primary: true, required: true, sortValue: (r) => r.client_name, render: (r) => <Link to={`/clienti/${r.client_id}`} className="font-semibold text-brand hover:underline">{r.client_name}</Link> },
-  {
-    key: 'commodity', label: tr('Utenza / POD-PDR'), sortValue: (r) => `${r.commodity} ${r.pod_pdr || ''}`,
-    render: (r) => <><span className="font-bold">{tr(r.commodity)}</span>{r.pod_pdr && <div className="text-xs text-muted font-mono">{r.pod_pdr}</div>}</>
-  },
-  {
-    key: 'supplier_name', label: tr('Fornitore'), sortValue: (r) => r.supplier_name,
-    render: (r) => <><div className="font-medium">{r.supplier_name}</div>{r.offer_name && <div className="text-xs text-muted truncate max-w-[180px]">{r.offer_name}</div>}</>
-  },
-  { key: 'status', label: tr('Stato'), sortValue: (r) => r.status, render: (r) => <StatusBadge status={r.status} /> }
-];
 
 const SUP_COLUMNS: DataColumn<SupRow, 'supplier_name' | 'total' | 'ko' | 'provvigioni'>[] = [
   {
@@ -84,10 +55,6 @@ export function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const [expSearch, setExpSearch] = useState('');
-  const [expCommodity, setExpCommodity] = useState('');
-  const [expStatus, setExpStatus] = useState('');
-
   const [error, setError] = useState('');
   const load = () => {
     setLoading(true);
@@ -98,22 +65,6 @@ export function DashboardPage() {
   };
   useEffect(load, []);
 
-  const filteredExpiring = useMemo(() => {
-    const list = data?.expiringList || [];
-    return list.filter((row) => {
-      if (expCommodity && row.commodity !== expCommodity) return false;
-      if (expStatus && row.status !== expStatus) return false;
-      if (expSearch.trim()) {
-        const needle = expSearch.trim().toLowerCase();
-        const hay = `${row.client_name} ${row.supplier_name} ${row.offer_name || ''} ${row.pod_pdr || ''}`.toLowerCase();
-        if (!hay.includes(needle)) return false;
-      }
-      return true;
-    });
-  }, [data?.expiringList, expCommodity, expStatus, expSearch]);
-
-  // Tabelle uniche (lotto v13): chiavi di ordinamento già salvate mantenute
-  const expTable = useDataTable({ rows: filteredExpiring, columns: EXP_COLUMNS, rowKey: (r) => r.id, persistKey: 'dashboard-expiring', defaultSort: { key: 'expiry_date' } });
   const supRows = useMemo(() => data?.bySupplier || [], [data]);
   const supTable = useDataTable({ rows: supRows, columns: SUP_COLUMNS, rowKey: (s) => s.supplier_name, sortPersistKey: 'dashboard-suppliers', defaultSort: { key: 'total', dir: 'desc' } });
 
@@ -124,20 +75,15 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap justify-end gap-2">
-        <Link to="/offerte/modulo" className={buttonClass('primary')}>{tr('Scheda raccolta dati')}</Link>
-        <Link to="/pratiche/scadenze" className={buttonClass('secondary')}>{tr('Vedi Tutte le Pratiche')}</Link>
-      </div>
-
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <StatCard to="/clienti" label={tr('Clienti / Utenze')} value={kpis.clientsCount} icon={<Users className="w-4 h-4" />}
           detail={tr('{{supplyPointsCount}} POD/PDR censiti', { supplyPointsCount: kpis.supplyPointsCount })} />
         <StatCard to="/pratiche/scadenze?filter=due" label={tr('Scaduti / 60gg')} value={kpis.expiredActiveCount + kpis.expiring60} tone="text-amber-700" icon={<CalendarClock className="w-4 h-4" />}
           detail={tr('{{expiredActiveCount}} scaduti · {{expiring30}} entro 30gg · {{expiring90}} entro 90gg', { expiredActiveCount: kpis.expiredActiveCount, expiring30: kpis.expiring30, expiring90: kpis.expiring90 })} />
-        <StatCard to="/pratiche/scadenze?filter=pending" label={tr('Da Attivazione')} value={kpis.pendingActivationCount} tone="text-brand" icon={<AlertTriangle className="w-4 h-4" />}
+        <StatCard to="/pratiche/contratti?filter=pending" label={tr('Da Attivazione')} value={kpis.pendingActivationCount} tone="text-brand" icon={<AlertTriangle className="w-4 h-4" />}
           detail={tr('{{inLavorazioneCount}} in lavorazione / firmate', { inLavorazioneCount: kpis.inLavorazioneCount })} />
-        <StatCard to="/pratiche/scadenze?status=KO" label={tr('Pratiche KO')} value={kpis.koCount} tone="text-rose-700" icon={<XCircle className="w-4 h-4" />} />
-        <StatCard label={tr('Provvigioni')} value={`€ ${kpis.commissionPaid.toLocaleString(locale)}`} tone="text-emerald-800" icon={<Euro className="w-4 h-4" />}
+        <StatCard to="/pratiche/contratti?status=KO" label={tr('Pratiche KO')} value={kpis.koCount} tone="text-rose-700" icon={<XCircle className="w-4 h-4" />} />
+        <StatCard to="/provvigioni/importi" label={tr('Provvigioni')} value={`€ ${kpis.commissionPaid.toLocaleString(locale)}`} tone="text-emerald-800" icon={<Euro className="w-4 h-4" />}
           detail={tr('€ {{v}} in maturazione', { v: kpis.commissionExpected.toLocaleString(locale) })} />
       </div>
 
@@ -157,41 +103,7 @@ export function DashboardPage() {
         </Link>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className={`lg:col-span-2 ${cardClass} overflow-hidden`}>
-          <CardHeader
-            title={tr('Scadute e in scadenza')}
-            count={expTable.rows.length}
-            actions={
-              <>
-                <ColumnPicker cols={expTable.cols} />
-                <Link to="/pratiche/scadenze?filter=expiring" className="text-xs font-bold text-brand hover:underline">{tr('Apri scadenzario →')}</Link>
-              </>
-            }
-          />
-          <div className="p-3 border-b border-slate-200 grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
-            <SearchInput className="sm:col-span-2"
-                label={tr('Cerca pratiche')}
-                value={expSearch}
-                onChange={(e) => setExpSearch(e.target.value)}
-                placeholder={tr('Filtra cliente, POD/PDR, fornitore...')}
-              />
-            <Select aria-label={tr('Utenza')} value={expCommodity} onChange={(e) => setExpCommodity(e.target.value)} className="w-auto">
-              <option value="">{tr('Tutte le utenze')}</option>
-              <option value="LUCE">{tr('Solo LUCE')}</option>
-              <option value="GAS">{tr('Solo GAS')}</option>
-              <option value="DUAL">{tr('Solo DUAL')}</option>
-            </Select>
-            <Select aria-label={tr('Stato')} value={expStatus} onChange={(e) => setExpStatus(e.target.value)} className="w-auto">
-              <option value="">{tr('Tutti gli stati')}</option>
-              <option value="ATTIVO">{tr('Attivo')}</option>
-              <option value="SCADUTO">{tr('Scaduto')}</option>
-            </Select>
-          </div>
-          <DataTable table={expTable} caption={tr('Prossime scadenze')} empty={<div className="px-4 py-6 text-center text-muted">{tr('Nessuna scadenza attiva trovata.')}</div>} />
-        </div>
-
-        <div className="space-y-6">
+      <div className="grid lg:grid-cols-2 items-start gap-6">
           <div className={`${cardClass} overflow-hidden`}>
             <CardHeader icon={<FileWarning className="w-4 h-4 text-amber-700" aria-hidden="true" />} title={tr('Documenti d\'identità in scadenza')} />
             <ScrollBox height="sm" className="divide-y divide-slate-200">
@@ -215,7 +127,6 @@ export function DashboardPage() {
             <CardHeader title={tr('Volumi per fornitore')} />
             <DataTable table={supTable} scroll={false} cards={false} uppercaseHeaders={false} caption={tr('Volumi per fornitore')} empty={<div className="px-4 py-4 text-center text-muted">{tr('Nessuna pratica presente.')}</div>} />
           </div>
-        </div>
       </div>
     </div>
   );

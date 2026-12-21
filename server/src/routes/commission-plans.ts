@@ -23,7 +23,7 @@ function assertPlan(user: AuthUser, id: unknown) {
 }
 /** Mandati senza portale visibili all'utente. */
 function manualMandates(user: AuthUser): MandateRow[] {
-  return listMandates({ userId: can(user, 'mandates.manage') ? null : user.id }).filter((m) => !m.portalId);
+  return listMandates({ userId: can(user, 'mandates.manage') ? null : user.id }).filter((m) => !m.portalSync);
 }
 
 commissionPlansRouter.get('/', (req, res) => {

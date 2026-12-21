@@ -77,7 +77,7 @@ function amountField(v: unknown): number {
 
 /** Controlla i dati scritti dall'utente prima di salvare una riga del piano. */
 export function validatePlan(mandate: MandateRow, b: Record<string, unknown>, planId: number | null): MandatePlanFields {
-  if (mandate.portalId) throw new HttpError(409, 'Questo mandato ha un portale: i piani provvigionali arrivano dalla sincronizzazione');
+  if (mandate.portalSync) throw new HttpError(409, 'Questo mandato ha un portale: i piani provvigionali arrivano dalla sincronizzazione');
   const supplierId = Number(b.supplierId);
   if (!Number.isInteger(supplierId) || !sqlite.prepare('SELECT 1 FROM suppliers WHERE id = ?').get(supplierId)) {
     throw new HttpError(400, 'Scegli il fornitore', { field: 'supplierId' });
@@ -133,7 +133,7 @@ export function pickPlan(plans: MandatePlanRow[], q: PlanQuery): MandatePlanRow 
 
 export function findPlan(mandateId: number, q: PlanQuery): MandatePlanRow | null {
   const m = getMandate(mandateId);
-  return m && !m.portalId ? pickPlan(plansOfMandate(mandateId), q) : null;
+  return m && !m.portalSync ? pickPlan(plansOfMandate(mandateId), q) : null;
 }
 
 /**
@@ -152,7 +152,7 @@ export function applyPlansToMissing(mandates: MandateRow[], preview: boolean): {
   sqlite.exec('BEGIN IMMEDIATE');
   try {
     for (const m of mandates) {
-      if (m.portalId) continue;
+      if (m.portalSync) continue;
       const plans = plansOfMandate(m.id);
       for (const r of rowsOf.all(m.id) as unknown as Array<PlanQuery & { id: number }>) {
         out.missing++;

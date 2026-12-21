@@ -113,7 +113,7 @@ export function TableImportPanel() {
   );
 
   return (
-    <div className={`${cardClass} md:col-span-2`}>
+    <div className={cardClass}>
       <CardHeader
         icon={<FileSpreadsheet className="w-4 h-4 text-brand" aria-hidden="true" />}
         title={tr('Importa clienti e pratiche da Excel o CSV')}
