@@ -15,7 +15,18 @@ interface Migration { version: number; name: string; up: () => void }
 const BASELINE = { version: 1, name: 'Initial schema' };
 
 /** Numbered migrations after the initial schema, e.g. { version: 2, name: '…', up: () => { sqlite.exec('ALTER TABLE …'); } } */
-const MIGRATIONS: Migration[] = [];
+const MIGRATIONS: Migration[] = [
+  {
+    version: 2,
+    name: 'Representative residence address',
+    up: () => {
+      const have = new Set((sqlite.prepare('PRAGMA table_info(clients)').all() as Array<{ name: string }>).map((c) => c.name));
+      for (const c of ['rapp_res_via', 'rapp_res_civ', 'rapp_res_cap', 'rapp_res_comune', 'rapp_res_prov']) {
+        if (!have.has(c)) sqlite.exec(`ALTER TABLE clients ADD COLUMN ${c} TEXT`);
+      }
+    }
+  }
+];
 
 export function applyVersionedMigrations(): number {
   sqlite.exec(`CREATE TABLE IF NOT EXISTS db_version (

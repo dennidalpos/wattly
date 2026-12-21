@@ -266,6 +266,10 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
     rappNome: up(c.rapp_nome),
     rappCognome: up(c.rapp_cognome),
     rappCf: up(c.rapp_cf),
+    rappResIndirizzo: joinAddr(up(c.rapp_res_via), up(c.rapp_res_civ)),
+    rappResCap: raw(c.rapp_res_cap),
+    rappResComune: up(c.rapp_res_comune),
+    rappResProv: up(c.rapp_res_prov),
     rappCellulare: raw(c.rapp_cellulare).replace(/\s+/g, ''),
     rappNascitaComune: [up(c.rapp_birth_place), c.rapp_birth_prov ? `(${up(c.rapp_birth_prov)})` : ''].filter(Boolean).join(' '),
     rappNascitaData: fmtDate(c.rapp_birth_date),
@@ -352,10 +356,9 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
     gasMercatoTutela: Boolean(gas) && ['TUTELA', 'STG', 'VULNERABILE'].includes(mercato(gas)),
     gasSpesa: fmtNum(gas?.spesa_annua),
     gasTitolo: up(gas?.titolo_immobile),
-    gasUsoRisc: usi.risc,
     gasUsoCottura: usi.cottura,
     gasUsoAcqua: usi.acqua,
-    gasUsoTec: usi.tec,
+    ...gasUses(usi, up(gas?.codice_uso)),
     offertaGas: gas ? gasOffer.offer : '',
     cteGas: gas ? gasOffer.cte : '',
     // Utenza dell'indirizzo nei moduli che ne hanno uno solo: vuoto = automatica, 'gas' = scelta in revisione
@@ -398,6 +401,10 @@ export const PDA_FIELD_LABELS: Array<{ key: string; label: string; group: string
   { key: 'rea', label: 'Numero REA', group: 'Azienda' },
   { key: 'rappNomeCognome', label: 'Legale rappresentante', group: 'Azienda' },
   { key: 'rappCf', label: 'CF legale rappresentante', group: 'Azienda' },
+  { key: 'rappResIndirizzo', label: 'Residenza del rappresentante: via e civico', group: 'Azienda' },
+  { key: 'rappResCap', label: 'Residenza del rappresentante: CAP', group: 'Azienda' },
+  { key: 'rappResComune', label: 'Residenza del rappresentante: comune', group: 'Azienda' },
+  { key: 'rappResProv', label: 'Residenza del rappresentante: provincia', group: 'Azienda' },
   { key: 'rappDocTipo', label: 'Documento del rappresentante: tipo', group: 'Azienda' },
   { key: 'rappDocNumero', label: 'Documento del rappresentante: numero', group: 'Azienda' },
   { key: 'rappDocEmessoDa', label: 'Documento del rappresentante: emesso da', group: 'Azienda' },
@@ -457,6 +464,16 @@ export const PDA_FIELD_LABELS: Array<{ key: string; label: string; group: string
   { key: 'agenzia', label: 'Agenzia', group: 'Agente' }
 ];
 
+/**
+ * Usi del gas per i moduli: quelli spuntati nell'utenza oppure, se non ce ne sono, la categoria letta in bolletta.
+ * C2 e C3 dicono "cottura e/o acqua calda" senza distinguere: vale solo per i moduli con la casella unica (gasUsoCottAcqua).
+ */
+function gasUses(u: { risc: boolean; cottura: boolean; acqua: boolean; tec: boolean }, code: string): Pick<PdaData, string> {
+  const ticked = u.risc || u.cottura || u.acqua || u.tec;
+  const cat = ticked ? '' : code.match(/^(C[123]|T1)(?!\d)/)?.[1] || '';
+  return { gasUsoRisc: u.risc || cat === 'C1' || cat === 'C3', gasUsoTec: u.tec || cat === 'T1', gasUsoCottAcqua: u.cottura || u.acqua || cat === 'C2' || cat === 'C3' };
+}
+
 /** Ricalcola i campi derivati dopo le modifiche manuali dell'agente. */
 export function applyOverrides(base: PdaData, overrides: Record<string, unknown> | undefined): PdaData {
   const d: PdaData = { ...base };
@@ -508,6 +525,7 @@ export function applyOverrides(base: PdaData, overrides: Record<string, unknown>
       d[`${s}IndirizzoCompleto`] = fullAddr(t(`${s}Via`), t(`${s}Civico`), t(`${s}Cap`), t(`${s}Comune`), t(`${s}Prov`));
     }
   }
+  if (changed('gasCodiceUso') && !base.gasUsoCottura && !base.gasUsoAcqua) Object.assign(d, gasUses({ risc: false, cottura: false, acqua: false, tec: false }, up(d.gasCodiceUso)));
   if ('pod' in overrides) d.haLuce = Boolean(d.pod) || Boolean(base.haLuce);
   if ('pdr' in overrides) d.haGas = Boolean(d.pdr) || Boolean(base.haGas);
   return withSupplyAddress(d);

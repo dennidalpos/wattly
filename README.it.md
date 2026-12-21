@@ -119,6 +119,9 @@ all'indirizzo del cliente oppure a un suo indirizzo completo, ed è quello che f
 **Consumo letto dalla bolletta**: viene proposto solo se copre circa un anno. Nei primi mesi alcune bollette chiamano "annuo" il
 consumo dall'inizio della fornitura: in quel caso il campo resta vuoto e si compila a mano.
 
+**Dati tecnici letti dalla bolletta**: tensione, fasi, opzione oraria e categoria d'uso del gas (C1, C2, C3…) vengono proposti solo se la
+bolletta li riporta per intero. "BT" senza i volt, o un uso del gas tagliato, resta da scegliere a mano.
+
 **Provvigioni senza portale**: per i mandati diretti e le agenzie senza portale gli importi concordati si scrivono in
 *Provvigioni → Piani dei mandati* (per fornitore e, se serve, offerta, tipo cliente, fornitura e periodo).
 Nelle nuove pratiche la provvigione attesa lasciata vuota si riempie da lì, con l'importo più preciso valido alla data di

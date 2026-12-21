@@ -79,7 +79,11 @@ export const FIELD_LABELS: Record<string, string> = {
   tipologiaCliente: 'Tipologia cliente',
   gasRemi: 'Codice REMI',
   gasMatricola: 'Matricola contatore',
-  gasClasseCalibro: 'Classe contatore gas'
+  gasClasseCalibro: 'Classe contatore gas',
+  tensione: 'Tensione',
+  fasi: 'Fasi',
+  opzioneTariffaria: 'Opzione tariffaria',
+  codiceUso: 'Categoria d\'uso'
 };
 
 
@@ -286,6 +290,63 @@ function annualConsumption(lines: string[], idx: number): { num: string; unit: s
   // "consumo annuo oltre 2.200 kWh": è una soglia dell'offerta, non il consumo del cliente
   const m = win.match(new RegExp(`consumo annu[oa]([^\\n]{0,90}?)${CONSUMPTION}`, 'i'));
   return m && !/\b(oltre|fino a|superior[ei]|inferior[ei]|maggior[ei]|minor[ei]|tra|entro)\b/i.test(m[1]) ? { num: m[2], unit: m[3] } : null;
+}
+
+/** Tensione e fasi scritte in bolletta. "BT" senza i volt non basta: 230 e 400 V sono scelte diverse. */
+function supplyVoltage(lines: string[], idx: number): { tensione: string | null; fasi: string | null } {
+  const l = lines[idx];
+  if (!/^tensione(?: nominale| di fornitura| di alimentazione)*\s*(?::|$|BT\b|MT\b|\d)/i.test(l)) return { tensione: null, fasi: null };
+  // Etichetta sola: il valore è sulla riga sotto
+  const v = l.replace(/^tensione(?: nominale| di fornitura| di alimentazione)*\s*:?\s*/i, '') || lines[idx + 1] || '';
+  const volt = v.match(/\b(220|230|380|400)\s*(?:V|Volt)?\b/i)?.[1];
+  return {
+    tensione: /^(MT\b|media tensione)/i.test(v) ? 'MT' : volt ? (Number(volt) < 300 ? 'BT_230' : 'BT_400') : null,
+    fasi: /\bmonofase\b/i.test(v) ? 'MONOFASE' : /\btrifase\b/i.test(v) ? 'TRIFASE' : null
+  };
+}
+
+/** Prezzo a una, due o più fasce dell'offerta luce in corso, null se la riga non lo dice (o parla del gas). */
+function tariffOption(lines: string[], idx: number): string | null {
+  const l = lines[idx];
+  let v = '';
+  if (/^tariffa (?:mono|bio|multio|trio)raria$/i.test(l)) v = l;
+  else {
+    const m = l.match(/^tipologia (?:di )?prezzo\s*:?\s*(.*)$/i);
+    if (!m) return null;
+    v = m[1] || lines[idx + 1] || '';
+  }
+  if (/\bgas\b/i.test(v)) return null;
+  if (/\bmonoraria\b/i.test(v)) return 'MONORARIA';
+  if (/\bbioraria\b/i.test(v)) return 'BIORARIA';
+  return /\b(?:multi|tri)oraria\b|\bper fasce orarie\b/i.test(v) ? 'MULTIORARIA' : null;
+}
+
+/**
+ * Categoria d'uso del gas (C1 riscaldamento, C2 cottura e/o acqua calda, C3 tutte e due, C4 e C5 condizionamento,
+ * T1 e T2 tecnologico) dalla descrizione in bolletta; null se la descrizione è tagliata o lascia la scelta aperta.
+ */
+export function gasUseCategory(lines: string[], idx: number): string | null {
+  const m = lines[idx].match(/(?:tipologia (?:d['’]|di )?\s?uso(?: del gas)?|tipo uso|^uso)\s*(?::|(?=\s|$))\s*(.*)$/i);
+  if (!m) return null;
+  let v = m[1].trim();
+  for (let k = 1; k <= 2; k++) {
+    const next = lines[idx + k] || '';
+    // Il testo continua sotto se la riga è vuota, se riprende in minuscolo o se quella prima finisce a metà
+    if (v && !/^[a-zàèéìòù]/.test(next)) break;
+    v = /[a-z]-$/.test(v) ? v.slice(0, -1) + next : `${v} ${next}`.trim();
+  }
+  // Moduli con tutte le caselle C1…C5, oppure "riscaldamento e/o cottura": non dicono quale vale
+  if (/\(C\d\)/.test(v) || /^(?:uso\s+)?risc[a-z.]*\s+e\/o/i.test(v)) return null;
+  const risc = /\brisc/i.test(v);
+  const cott = /\bcott|\bacqua\b/i.test(v);
+  const cond = /\bcondiz/i.test(v);
+  const tec = /\btecnol/i.test(v);
+  if (tec) return cott || cond ? null : risc ? 'T2' : 'T1';
+  if (cond) return cott ? null : risc ? 'C5' : 'C4';
+  if (risc) return cott ? 'C3' : /[+,]\s*$|\be$/i.test(v) ? null : 'C1';
+  // Descrizione tagliata ("…ACQUA CALDA SANI"): dopo poteva esserci il riscaldamento
+  if (!cott || /[+,/]\s*$|\b(?:e|s|sa|san|sani|calda)$/i.test(v)) return null;
+  return 'C2';
 }
 
 export function analyzeText(textIn: string, ctx: ExtractContext = {}): DocAnalysis {
@@ -578,6 +639,13 @@ export function analyzeText(textIn: string, ctx: ExtractContext = {}): DocAnalys
       const m2 = (lines[idx + 1] || '').match(/\b([A-Z]{2,5}\d{8,16})\b/);
       if (m2) spAdd(idx, 'gasMatricola', m2[1], 70, `${l} ${lines[idx + 1]}`, 'GAS');
     }
+    const volt = supplyVoltage(lines, idx);
+    if (volt.tensione) spAdd(idx, 'tensione', volt.tensione, 85, win, 'LUCE');
+    if (volt.fasi) spAdd(idx, 'fasi', volt.fasi, 85, win, 'LUCE');
+    const option = tariffOption(lines, idx);
+    if (option && nearestCode(idx)?.commodity === 'LUCE') spAdd(idx, 'opzioneTariffaria', option, 75, win, 'LUCE');
+    const use = gasUseCategory(lines, idx);
+    if (use) spAdd(idx, 'codiceUso', use, 80, win, 'GAS');
     m = win.match(/classe (?:del )?(?:misuratore|contatore)[:\s]*(?:classe\s*)?G\s?0*(\d{1,4})\b/i);
     if (m && /classe/i.test(l)) spAdd(idx, 'gasClasseCalibro', `G${m[1]}`, 85, win, 'GAS');
     if (/tipologia (di )?cliente|tipologia d['’]uso|tipo cliente/i.test(l)) {

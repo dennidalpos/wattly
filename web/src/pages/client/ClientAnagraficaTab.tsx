@@ -315,6 +315,19 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
               <F label={tr('Codice SDI')} badge={<ValidationBadge value={form.sdi} isValid={validateSDI(form.sdi)} />}>
                 <Input maxLength={7} value={form.sdi || ''} onChange={(e) => setF('sdi', e.target.value.toUpperCase())} className={`${tone('sdi', form.sdi, validateSDI(form.sdi))} font-mono`} />
               </F>
+              <F label={tr('Residenza del rappresentante: via')} className="md:col-span-2"><Input value={form.rappResVia || ''} onChange={(e) => setF('rappResVia', e.target.value.toUpperCase())} /></F>
+              <F label={tr('Residenza del rappresentante: civico')}><Input value={form.rappResCiv || ''} onChange={(e) => setF('rappResCiv', e.target.value)} /></F>
+              <F label={tr('Residenza del rappresentante: CAP')} badge={<ValidationBadge value={form.rappResCap} isValid={validateCAP(form.rappResCap)} />}>
+                <Input maxLength={5} value={form.rappResCap || ''} onChange={(e) => setF('rappResCap', e.target.value)} className={`${tone('rappResCap', form.rappResCap, validateCAP(form.rappResCap))} font-mono`} />
+              </F>
+              <F label={tr('Residenza del rappresentante: comune e provincia')} badge={<ValidationBadge value={form.rappResProv} isValid={validateProv(form.rappResProv)} />} className="md:col-span-2">
+                <div className="flex gap-1">
+                  <div className="flex-1">
+                    <ComuneAutocomplete aria-label={tr('Comune')} value={form.rappResComune || ''} onChange={(v) => setF('rappResComune', v)} onSelect={(c) => setForm((p) => ({ ...p, rappResComune: c.nome, rappResProv: c.prov }))} />
+                  </div>
+                  <Input maxLength={2} aria-label={tr('Provincia')} value={form.rappResProv || ''} onChange={(e) => setF('rappResProv', e.target.value.toUpperCase())} className={`w-14 text-center ${fieldToneClass(form.rappResProv, validateProv(form.rappResProv))}`} />
+                </div>
+              </F>
               <F label={tr('Settore / attività')}><Input value={form.settoreMerceologico || ''} onChange={(e) => setF('settoreMerceologico', e.target.value)} /></F>
               <F label={tr('Regime IVA')}>
                 <Select value={form.regimeIva || 'ORDINARIA_22'} onChange={(e) => setF('regimeIva', e.target.value)}>

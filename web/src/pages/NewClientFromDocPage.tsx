@@ -24,6 +24,10 @@ interface SpDraft {
   gasRemi: string;
   gasMatricola: string;
   gasClasseCalibro: string;
+  tensione: string;
+  fasi: string;
+  opzioneTariffaria: string;
+  codiceUso: string;
 }
 
 interface AnalyzeResponse {
@@ -45,7 +49,8 @@ const EMPTY_CLIENT: Record<string, string> = {
 
 const emptySp = (commodity: 'LUCE' | 'GAS' = 'LUCE'): SpDraft => ({
   commodity, code: '', via: '', civico: '', cap: '', comune: '', provincia: '', fornitoreAttuale: '', distributore: '', mercatoAttuale: 'LIBERO',
-  tipologiaCliente: '', potenzaImpegnataKw: '', consumoAnnuo: '', gasRemi: '', gasMatricola: '', gasClasseCalibro: ''
+  tipologiaCliente: '', potenzaImpegnataKw: '', consumoAnnuo: '', gasRemi: '', gasMatricola: '', gasClasseCalibro: '',
+  tensione: '', fasi: '', opzioneTariffaria: '', codiceUso: ''
 });
 
 function fmtDate(iso: string | null | undefined) {
@@ -203,6 +208,15 @@ export function NewClientFromDocPage() {
     </Field>
   );
 
+  const spSel = (i: number, k: keyof SpDraft, label: string, options: Array<[string, string]>, w = 'col-span-2') => (
+    <Field className={w} label={label}>
+      <Select value={sps[i][k]} onChange={(e) => setSp(i, k, e.target.value)}>
+        <option value="">—</option>
+        {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
+      </Select>
+    </Field>
+  );
+
   return (
     <div className="space-y-5 text-xs">
       <div className="flex items-center gap-3">
@@ -339,6 +353,10 @@ export function NewClientFromDocPage() {
                       {spInp(i, 'consumoAnnuo', s.commodity === 'LUCE' ? tr('Consumo kWh/anno') : tr('Consumo Smc/anno'))}
                       {s.commodity === 'GAS' && spInp(i, 'gasMatricola', tr('Matricola'), 'col-span-2')}
                       {s.commodity === 'GAS' && spInp(i, 'gasClasseCalibro', tr('Classe'))}
+                      {s.commodity === 'GAS' && spInp(i, 'codiceUso', tr('Codice / categoria d\'uso'), 'col-span-2')}
+                      {s.commodity === 'LUCE' && spSel(i, 'tensione', tr('Tensione'), [['BT_230', tr('Bassa tensione 230 V')], ['BT_400', tr('Bassa tensione 400 V')], ['MT', tr('Media tensione')]], 'col-span-2 md:col-span-4')}
+                      {s.commodity === 'LUCE' && spSel(i, 'fasi', tr('Fasi'), [['MONOFASE', tr('Monofase')], ['TRIFASE', tr('Trifase')]])}
+                      {s.commodity === 'LUCE' && spSel(i, 'opzioneTariffaria', tr('Opzione tariffaria'), [['MONORARIA', tr('Monoraria')], ['BIORARIA', tr('Bioraria')], ['MULTIORARIA', tr('Multioraria (fasce)')]])}
                     </div>
                   </div>
                 ))}

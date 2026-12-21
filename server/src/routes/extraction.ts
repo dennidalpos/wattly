@@ -100,19 +100,23 @@ extractionRouter.post('/create-client', memUpload.single('file'), async (req, re
       for (const sp of payload.supplyPoints || []) {
         const code = String(sp.code || '').replace(/\s+/g, '').toUpperCase();
         if (!code) continue;
+        const oneOf = (v: unknown, values: string[]) => (values.includes(String(v)) ? String(v) : null);
         const num = (v: unknown) => (v === '' || v === null || v === undefined || isNaN(Number(v)) ? null : Number(v));
         const r = sqlite
           .prepare(
             `INSERT INTO supply_points (client_id, commodity, code, indirizzo_uguale_principale, via, civico, cap, comune, provincia, tipologia_cliente, mercato_attuale,
-               fornitore_attuale, distributore, potenza_impegnata_kw, potenza_disponibile_kw, consumo_annuo, gas_remi, gas_matricola, gas_classe_calibro, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+               fornitore_attuale, distributore, potenza_impegnata_kw, potenza_disponibile_kw, consumo_annuo, gas_remi, gas_matricola, gas_classe_calibro,
+               tensione, fasi, opzione_tariffaria, codice_uso, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .run(
             clientId, sp.commodity === 'GAS' ? 'GAS' : 'LUCE', code, sp.via ? 0 : 1, (sp.via as string) || null, (sp.civico as string) || null,
             (sp.cap as string) || null, (sp.comune as string) || null, sp.provincia ? String(sp.provincia).toUpperCase() : null,
             (sp.tipologiaCliente as string) || null, (sp.mercatoAttuale as string) || 'LIBERO', (sp.fornitoreAttuale as string) || null,
             (sp.distributore as string) || null, num(sp.potenzaImpegnataKw), num(sp.potenzaDisponibileKw), num(sp.consumoAnnuo),
-            (sp.gasRemi as string) || null, (sp.gasMatricola as string) || null, (sp.gasClasseCalibro as string) || null, now, now
+            (sp.gasRemi as string) || null, (sp.gasMatricola as string) || null, (sp.gasClasseCalibro as string) || null,
+            oneOf(sp.tensione, ['BT_230', 'BT_400', 'MT']), oneOf(sp.fasi, ['MONOFASE', 'TRIFASE']),
+            oneOf(sp.opzioneTariffaria, ['MONORARIA', 'BIORARIA', 'MULTIORARIA']), String(sp.codiceUso || '').trim().toUpperCase() || null, now, now
           );
         spCreated.push(Number(r.lastInsertRowid));
       }

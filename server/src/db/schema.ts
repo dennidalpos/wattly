@@ -119,6 +119,11 @@ export const clients = sqliteTable('clients', {
   rappBirthProv: text('rapp_birth_prov'),
   rappCf: text('rapp_cf'),
   rappCellulare: text('rapp_cellulare'),
+  rappResVia: text('rapp_res_via'),
+  rappResCiv: text('rapp_res_civ'),
+  rappResCap: text('rapp_res_cap'),
+  rappResComune: text('rapp_res_comune'),
+  rappResProv: text('rapp_res_prov'),
   rappDocTipo: text('rapp_doc_tipo'), // 'CI' | 'PATENTE' | 'PASSAPORTO'
   rappDocNumero: text('rapp_doc_numero'),
   rappDocEmessoDa: text('rapp_doc_emesso_da'),

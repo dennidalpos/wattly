@@ -127,6 +127,39 @@ describe('consumo annuo in bolletta', () => {
   });
 });
 
+describe('dati tecnici in bolletta', () => {
+  const letti = (field: string, ...rows: string[]) =>
+    analyzeText(['BOLLETTA DI PROVA', 'POD: IT001E12345678', ...rows, 'PDR: 00881234567890', 'Testo di prova '.repeat(20)].join('\n'), {})
+      .candidates.filter((x) => x.field === field).map((x) => `${x.commodity} ${x.value}`);
+  test('tensione e fasi: solo se scritte per intero', () => {
+    assert.deepEqual(letti('tensione', 'Tensione di alimentazione BT MONOFASE 220 V'), ['LUCE BT_230']);
+    assert.deepEqual(letti('fasi', 'Tensione di alimentazione BT MONOFASE 220 V'), ['LUCE MONOFASE']);
+    assert.deepEqual(letti('tensione', 'Tensione nominale di alimentazione: 380 Volt - BT'), ['LUCE BT_400']);
+    assert.deepEqual(letti('tensione', 'Tensione di fornitura', '230 V - monofase'), ['LUCE BT_230']);
+    assert.deepEqual(letti('tensione', 'Tensione: MT'), ['LUCE MT']);
+    assert.deepEqual(letti('tensione', 'Tensione: BT', 'LETTURE 230'), []);
+    assert.deepEqual(letti('tensione', 'tensione (BT);', 'connessi in bassa tensione (BT) e media tensione (MT);'), []);
+  });
+  test('opzione oraria: dall\'offerta luce, mai da quella del gas', () => {
+    assert.deepEqual(letti('opzioneTariffaria', 'Tipologia di prezzo:', 'Monoraria'), ['LUCE MONORARIA']);
+    assert.deepEqual(letti('opzioneTariffaria', 'Tariffa bioraria'), ['LUCE BIORARIA']);
+    assert.deepEqual(letti('opzioneTariffaria', 'Tipologia prezzo', 'Offerta per fasce orarie di'), ['LUCE MULTIORARIA']);
+    assert.deepEqual(letti('opzioneTariffaria', 'Tipologia di prezzo: offerta monoraria gas'), []);
+    assert.deepEqual(letti('opzioneTariffaria', 'DISPACCIAMENTO LUG26 MONORARIA 0,011551'), []);
+  });
+  test('uso del gas: categoria standard, niente se la descrizione è tagliata o aperta', () => {
+    const uso = (...rows: string[]) => letti('codiceUso', ...rows).join();
+    assert.equal(uso("Tipologia d'uso", 'Riscaldamento + uso cottura cibi e/', 'o produzione di acqua calda sanitaria'), 'GAS C3');
+    assert.equal(uso("Tipologia d'uso: Uso cottura cibi e/o produzione di acqua", 'calda sanitaria e riscaldamento'), 'GAS C3');
+    assert.equal(uso("Tipologia d'uso: Cottura cibi e/o prod. acqua calda sanitaria", 'PCS: 0,03 GJ/Smc'), 'GAS C2');
+    assert.equal(uso('Tipologia uso: Riscaldamento', 'Classe misuratore: G4'), 'GAS C1');
+    assert.equal(uso("Tipologia d'uso Uso tecnologico + riscaldamento"), 'GAS T2');
+    assert.equal(uso('Tipologia uso USO COTT. CIBI E/O PROD. DI ACQUA CALDA SANI', 'Data attivazione 01/01/2020'), '');
+    assert.equal(uso('Tipologia di uso: Riscaldamento e/o uso cottura cibi e/o pro-', 'duzione di acqua calda sanitaria'), '');
+    assert.equal(uso("Tipologia d'uso: Domestico Residente"), '');
+  });
+});
+
 describe('database', () => {
   test('base nuova: schema descritto = schema reale, versione registrata', async () => {
     const { initDatabase } = await import('../src/db/init.js');
@@ -136,6 +169,19 @@ describe('database', () => {
     ensureAuditTable();
     assert.deepEqual(checkSchema(), []);
     assert.ok(currentVersion() >= 1);
+  });
+  test('base alla versione 1: l\'aggiornamento aggiunge la residenza del rappresentante e tiene i dati', async () => {
+    const { applyVersionedMigrations, checkSchema, currentVersion } = await import('../src/db/versions.js');
+    const { sqlite } = await import('../src/db/connection.js');
+    const cols = ['via', 'civ', 'cap', 'comune', 'prov'].map((c) => `rapp_res_${c}`);
+    for (const c of cols) sqlite.exec(`ALTER TABLE clients DROP COLUMN ${c}`);
+    sqlite.exec('DELETE FROM db_version WHERE version >= 2');
+    const before = sqlite.prepare('SELECT * FROM users ORDER BY id').all();
+    assert.equal(checkSchema().length, cols.length);
+    applyVersionedMigrations();
+    assert.deepEqual(checkSchema(), []);
+    assert.ok(currentVersion() >= 2);
+    assert.deepEqual(sqlite.prepare('SELECT * FROM users ORDER BY id').all(), before);
   });
 });
 
@@ -269,6 +315,17 @@ describe('PDA: dati e correzioni in revisione', async () => {
     assert.equal(applyOverrides(d, { cellulare: '3331112222' }).rappCellulare, '3331112222');
     assert.deepEqual(['ALFA SPA', 'ALFA', 'ALFA SRLS'].map((n) => legalForm('SRL_SPA', n)), ['SPA', 'SRL / SPA', 'SRLS']);
     assert.deepEqual([legalForm('SNC_SAS', 'ROSSI S.A.S.'), legalForm('DITTA_IND', ''), legalForm(null, 'X')], ['SAS', 'DITTA INDIVIDUALE', '']);
+  });
+  test('uso del gas: gli usi spuntati, altrimenti la categoria letta in bolletta', () => {
+    const usi = (g: Record<string, unknown>, over?: Record<string, unknown>) => {
+      const d = applyOverrides(build(person, [{ ...gas, ...g }]), over);
+      return [d.gasUsoRisc, d.gasUsoCottAcqua, d.gasUsoCottura, d.gasUsoTec];
+    };
+    assert.deepEqual(usi({ codice_uso: 'C3' }), [true, true, false, false]);
+    assert.deepEqual(usi({ codice_uso: 'C2' }), [false, true, false, false]);
+    assert.deepEqual(usi({ codice_uso: 'C5' }), [false, false, false, false]);
+    assert.deepEqual(usi({ codice_uso: 'C3', gas_usi_json: '{"cottura":true}' }), [false, true, true, false]);
+    assert.deepEqual(usi({}, { gasCodiceUso: 'C1' }), [true, false, false, false]);
   });
   test('offerta proposta: un KO solo se non c\'è altro', () => {
     const ko = { supplier_slug: 'alfa', commodity: 'LUCE', status: 'KO', supply_point_id: 1, offer_name: 'Rifiutata' };

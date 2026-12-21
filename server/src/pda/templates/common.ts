@@ -8,7 +8,7 @@ export const offertaUnica = (d: PdaData) => [d.offertaLuce, d.offertaGas].filter
 
 export const usoGas = (d: PdaData): 'C1' | 'C2' | 'C3' | undefined => {
   const risc = Boolean(d.gasUsoRisc);
-  const cott = Boolean(d.gasUsoCottura || d.gasUsoAcqua);
+  const cott = Boolean(d.gasUsoCottAcqua);
   if (risc && cott) return 'C3';
   if (risc) return 'C1';
   if (cott) return 'C2';
@@ -40,6 +40,7 @@ export const usoGasLabel = (d: PdaData): string => {
   if (d.gasUsoRisc) parts.push('RISCALDAMENTO');
   if (d.gasUsoCottura) parts.push('COTTURA');
   if (d.gasUsoAcqua) parts.push('ACQUA CALDA');
+  if (d.gasUsoCottAcqua && !d.gasUsoCottura && !d.gasUsoAcqua) parts.push('COTTURA E/O ACQUA CALDA');
   if (d.gasUsoTec) parts.push('TECNOLOGICO');
   return parts.join(' + ');
 };

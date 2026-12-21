@@ -8,7 +8,7 @@ import type { PdaTemplate } from './pda-types.js';
  *               docTipo, docNumero, docEmessoDa, docRilascio, docScadenza
  *  Contatti   : email, cellulare, telefono, pec
  *  Azienda    : ragioneSociale, intestatario, piva, cfAzienda, formaGiuridica, sdi, ateco, telAziendale,
- *               rappNomeCognome, rappNome, rappCognome, rappCf, rappCellulare
+ *               rappNomeCognome, rappNome, rappCognome, rappCf, rappCellulare, rappResIndirizzo, rappResCap, rappResComune, rappResProv
  *  Residenza/sede: resVia, resCivico, resCap, resComune, resProv, resIndirizzo, resIndirizzoCompleto
  *  Recapito fatture: fattVia, fattCivico, fattCap, fattComune, fattProv, fattIndirizzoCompleto, fattDiversa
  *  Pagamento  : pagamentoSdd, pagamentoBollettino, pagamentoLabel, iban, ibanPaese, ibanCheck, ibanCin, ibanAbi, ibanCab, ibanConto,
@@ -18,7 +18,7 @@ import type { PdaTemplate } from './pda-types.js';
  *               luceMercatoLibero, luceMercatoTutela, luceResidente, luceUso (RESIDENTE, NON_RESIDENTE, ALTRI, CONDOMINIO), luceSpesa, luceTitolo, offertaLuce, cteLuce
  *  Gas        : haGas, pdr, gasVia, gasCivico, gasIndirizzo, gasCap, gasComune, gasProv, gasIndirizzoCompleto,
  *               gasConsumo, gasFornitore, gasRemi, gasMatricola, gasResidente, gasUso (come luceUso), gasMercatoLibero, gasMercatoTutela, gasSpesa, gasTitolo,
- *               gasUsoRisc, gasUsoCottura, gasUsoAcqua, gasUsoTec, offertaGas, cteGas
+ *               gasUsoRisc, gasUsoCottura, gasUsoAcqua, gasUsoCottAcqua (cottura e/o acqua calda), gasUsoTec, offertaGas, cteGas
  *  Fornitura  : fornVia, fornCivico, fornCap, fornComune, fornProv, fornIndirizzoCompleto (moduli con un solo indirizzo, da segnare
  *               con singleSupplyAddress: luce o, se manca, gas; fornDa = 'gas' se in revisione si sceglie il gas)
  *  Consensi   : consMarketing, consProfilazione, consTerzi, rinunciaRipensamento

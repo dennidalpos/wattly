@@ -59,7 +59,7 @@ export function pickClientFields(b: Record<string, unknown>, isCreate = false) {
     'studioAmmPiva', 'studioAmmContatti', 'numUnitaImmobiliari',
     'rappCognome', 'rappNome', 'rappSesso', 'rappQualifica', 'rappBirthDate', 'rappBirthPlace',
     'rappBirthProv', 'rappCf', 'rappCellulare', 'rappDocTipo', 'rappDocNumero', 'rappDocEmessoDa',
-    'rappDocRilascio', 'rappDocScadenza',
+    'rappDocRilascio', 'rappDocScadenza', 'rappResVia', 'rappResCiv', 'rappResCap', 'rappResComune', 'rappResProv',
     'email', 'cellulare', 'telefonoFisso', 'docTipo', 'docNumero', 'docEmessoDa', 'docRilascio', 'docScadenza',
     'delegatoFlag', 'delegatoNome', 'delegatoCf', 'delegatoRelazione', 'delegatoDocNum',
     'residenzaVia', 'residenzaCiv', 'residenzaCap', 'residenzaComune', 'residenzaProv',

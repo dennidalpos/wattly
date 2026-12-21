@@ -26,17 +26,20 @@ try {
   const an = (await A.call('POST', '/api/extraction/analyze', fd)).body;
   const codes = an.suggestion?.supplyPoints?.map((s) => s.code) || [];
   check(an.isScan === false && codes.includes('IT001E12345678'), 'lettura: POD letto', JSON.stringify(codes));
+  const [luce, gas] = ['LUCE', 'GAS'].map((x) => an.suggestion?.supplyPoints?.find((s) => s.commodity === x)?.fields || {});
+  check(luce.tensione === 'BT_230' && luce.fasi === 'MONOFASE' && luce.opzioneTariffaria === 'MONORARIA' && gas.codiceUso === 'C3', 'lettura: tensione, opzione oraria e uso del gas', JSON.stringify({ luce, gas }));
   check(an.duplicates.length > 0, 'lettura: cliente esistente segnalato', an.duplicates[0]?.reason);
 
   // 2. Nuova scheda dalla bolletta
   const fd2 = new FormData();
   fd2.append('file', new Blob([bill], { type: 'application/pdf' }), 'bolletta.pdf');
-  fd2.append('data', JSON.stringify({ client: { clientType: 'PRIVATE', cognome: 'ZZTEST', nome: 'BOLLETTA', email: 'test.bolletta@example.test' }, supplyPoints: [{ commodity: 'LUCE', code: 'IT999E99999999', comune: 'Mantova', provincia: 'mn' }] }));
+  fd2.append('data', JSON.stringify({ client: { clientType: 'PRIVATE', cognome: 'ZZTEST', nome: 'BOLLETTA', email: 'test.bolletta@example.test' }, supplyPoints: [{ commodity: 'LUCE', code: 'IT999E99999999', comune: 'Mantova', provincia: 'mn', tensione: 'BT_230', fasi: 'MONOFASE', opzioneTariffaria: 'QUALSIASI', codiceUso: 'abc' }] }));
   const cr = await A.call('POST', '/api/extraction/create-client', fd2);
   const clientId = cr.body.clientId;
   check(cr.status === 201 && clientId && cr.body.mediaId, 'scheda creata', JSON.stringify(cr.body));
   const sp = db.prepare('SELECT * FROM supply_points WHERE client_id = ?').all(clientId);
   check(sp.length === 1 && sp[0].provincia === 'MN', 'utenza creata (provincia normalizzata)');
+  check(sp[0].tensione === 'BT_230' && sp[0].fasi === 'MONOFASE' && sp[0].opzione_tariffaria === null && sp[0].codice_uso === 'ABC', 'dati tecnici salvati, valori sconosciuti scartati');
   const m = db.prepare('SELECT supply_point_id FROM media_files WHERE id = ?').get(cr.body.mediaId);
   check(m?.supply_point_id === sp[0].id, 'bolletta allegata all\'utenza');
 

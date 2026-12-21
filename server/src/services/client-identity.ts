@@ -22,7 +22,7 @@ const pivaDigits = (v: unknown) => compact(v).replace(/^IT/, '');
 
 const CF_KEYS = ['codiceFiscale', 'cfAzienda', 'rappCf', 'delegatoCf', 'ccIntestatarioCf', 'ccSecondoIntestatarioCf'];
 const PIVA_KEYS = ['partitaIva', 'studioAmmPiva'];
-const UPPER_KEYS = ['birthProv', 'rappBirthProv', 'residenzaProv', 'fatturazioneProv', 'sdi'];
+const UPPER_KEYS = ['birthProv', 'rappBirthProv', 'rappResProv', 'residenzaProv', 'fatturazioneProv', 'sdi'];
 const LOWER_KEYS = ['email', 'emailAmm', 'pec'];
 
 /** Forma standard dei campi identificativi (maiuscolo, senza spazi, P.IVA senza "IT", email in minuscolo). */
