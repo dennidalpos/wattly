@@ -20,7 +20,8 @@ export const UI_KEYS = {
   width: 'ui.width',
   scrollBoxes: 'ui.scrollBoxes',
   startPage: 'ui.startPage',
-  pageSize: 'ui.pageSize'
+  pageSize: 'ui.pageSize',
+  closedMenus: 'ui.closedMenus'
 } as const;
 
 export const THEMES: Array<{ value: Theme; label: string }> = [
@@ -86,6 +87,16 @@ export function useUiPrefs() {
     scrollBoxes: scrollBoxes !== false, setScrollBoxes,
     startPage: typeof startPage === 'string' && startPage.startsWith('/') ? startPage : '/', setStartPage,
     pageSize: (PAGE_SIZES as readonly number[]).includes(pageSize) ? pageSize : 50, setPageSize
+  };
+}
+
+/** Sezioni del menu laterale chiuse dall'utente (indirizzo della sezione); in partenza sono tutte aperte. */
+export function useClosedMenus(): { isClosed: (section: string) => boolean; toggle: (section: string) => void } {
+  const [saved, setSaved] = usePreference<string[]>(UI_KEYS.closedMenus, []);
+  const closed = Array.isArray(saved) ? saved : [];
+  return {
+    isClosed: (section) => closed.includes(section),
+    toggle: (section) => setSaved(closed.includes(section) ? closed.filter((s) => s !== section) : [...closed, section])
   };
 }
 

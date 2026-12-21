@@ -1,4 +1,7 @@
 {
+  "Sottovoci di {{v}}": "Sub-pages of {{v}}",
+  "Chiudi le sottovoci": "Hide sub-pages",
+  "Mostra le sottovoci": "Show sub-pages",
   "Errore {{status}}": "Error {{status}}",
   "Errore download ({{status}})": "Download error ({{status}})",
   "Agente": "Agent",
@@ -581,7 +584,7 @@
   "Da Attivazione": "From activation",
   "{{inLavorazioneCount}} in lavorazione / firmate": "{{inLavorazioneCount}} in progress / signed",
   "Pratiche KO": "KO contracts",
-  "€ {{v}} in maturazione": "€ {{v}} accruing",
+  "{{v}} in maturazione": "{{v}} accruing",
   "CTE fornitori (Modulistica)": "Supplier CTEs (Forms)",
   "scadute": "expired",
   "in scadenza 30gg": "expiring in 30 days",

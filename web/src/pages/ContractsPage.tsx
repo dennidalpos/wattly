@@ -190,6 +190,7 @@ export function ContractsPage() {
       </div>
 
       <FilterBar
+        compact
         search={{ value: q, onChange: setQ, placeholder: tr('Cerca cliente, fornitore, offerta, POD/PDR, indirizzo, cod. pratica...'), label: tr('Cerca pratiche') }}
         filters={filters}
         resultCount={sorted.length}

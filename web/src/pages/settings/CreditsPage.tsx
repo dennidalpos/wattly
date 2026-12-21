@@ -36,11 +36,12 @@ const PLATFORM = [
   { name: 'SQLite', what: tr('Database (incluso in Node.js)'), license: tr('Pubblico dominio'), url: 'https://sqlite.org' }
 ];
 
-interface Row { name: string; version: string; license: string; what: string; url: string; where: string }
+interface Row { name: string; version: string; license: string; what: string; url: string; where: string; platform?: boolean }
 
 const columns: DataColumn<Row, 'name' | 'what' | 'where' | 'version' | 'license'>[] = [
   {
-    key: 'name', label: tr('Libreria'), primary: true, sortValue: (r) => r.name.toLowerCase(),
+    // Node.js e SQLite prima delle librerie
+    key: 'name', label: tr('Libreria'), primary: true, sortValue: (r) => `${r.platform ? 0 : 1}${r.name.toLowerCase()}`,
     render: (r) => r.url
       ? <a href={r.url} target="_blank" rel="noreferrer" className="font-bold text-brand hover:underline inline-flex items-center gap-1">{r.name} <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>
       : <span className="font-bold">{r.name}</span>
@@ -72,7 +73,7 @@ export function CreditsPage() {
         where: c.dev ? tr('{{part}}, solo per compilare', { part: WHERE[c.part] }) : WHERE[c.part]
       });
     }
-    return [...PLATFORM.map((p) => ({ ...p, version: '', where: tr('Piattaforma') })), ...libs];
+    return [...PLATFORM.map((p) => ({ ...p, version: '', where: tr('Piattaforma'), platform: true })), ...libs];
   }, []);
   const table = useDataTable({ rows, columns, rowKey: (r) => `${r.name}|${r.where}` });
 

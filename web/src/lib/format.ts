@@ -19,10 +19,10 @@ export function fmtDateTime(iso: string | null | undefined): string {
   return d.toLocaleString(locale, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
-/** "€ 1.234,50"; vuoto → "—". */
+/** "1.234,50 €", sempre con il punto delle migliaia (il formato italiano del browser lo mette solo da 10.000); vuoto → "—". */
 export function fmtEuro(v: number | null | undefined): string {
   if (v == null || Number.isNaN(Number(v))) return '—';
-  return Number(v).toLocaleString(locale, { style: 'currency', currency: 'EUR' });
+  return Number(v).toLocaleString(locale, { style: 'currency', currency: 'EUR', useGrouping: 'always' });
 }
 
 /** Numero con separatori italiani: 12345.6 → "12.345,6". */

@@ -116,6 +116,7 @@ function Expiries() {
       </div>
 
       <FilterBar
+        compact
         search={{ value: q, onChange: setQ, placeholder: tr('Cerca cliente, fornitore, offerta, POD/PDR, indirizzo, cod. pratica...'), label: tr('Cerca scadenze') }}
         filters={filters}
         resultCount={rows.length}

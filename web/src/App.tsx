@@ -1,11 +1,11 @@
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { api, can } from './api/client';
 import { createBrowserRouter, RouterProvider, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, CalendarCheck2, Euro, Handshake, LogOut, Menu, Settings, Users, Wrench, X, ClipboardList } from 'lucide-react';
+import { BookOpen, CalendarCheck2, ChevronDown, Euro, Handshake, LogOut, Menu, Settings, Users, Wrench, X, ClipboardList } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { PortalProvider, usePortal } from './context/PortalContext';
 import { PreferencesProvider, saveLanguage, usePreferencesReady } from './context/PreferencesContext';
-import { clearLook, useApplyUiPrefs, useUiPrefs, WIDTH_CLASS } from './lib/ui-prefs';
+import { clearLook, useApplyUiPrefs, useClosedMenus, useUiPrefs, WIDTH_CLASS } from './lib/ui-prefs';
 import { OrgLogo } from './components/OrgLogo';
 import { LoginPage } from './pages/LoginPage';
 import { TodayPage } from './pages/TodayPage';
@@ -66,6 +66,7 @@ function Shell() {
   }, [location.pathname, user?.id]);
   const [navOpen, setNavOpen] = useState(false);
   const guardLink = useGuardedLink();
+  const menus = useClosedMenus();
 
   // Pagina di accesso e cambio password obbligatorio: aspetto di base
   const inside = Boolean(user && !user.mustChangePassword);
@@ -158,23 +159,41 @@ function Shell() {
           <nav ref={menuRef} className="flex-1 overflow-y-auto scroll-box p-3 space-y-1" aria-label={tr('Menu principale')}>
             {links.map((l) => {
               const Icon = l.icon;
-              // Sottomenu sempre aperti: le linguette della sezione, una per riga (solo se sono più di una)
+              // Sottomenu: le linguette della sezione, una per riga (solo se sono più di una); ogni utente può chiuderli
               const subs = (l.tabs ?? []).filter((t) => !t.hidden && !t.offBar);
+              const hasSubs = subs.length > 1;
+              const open = hasSubs && !menus.isClosed(l.to);
+              const subsId = `menu${l.to.replace('/', '-')}`;
               return (
                 <div key={l.to}>
-                  <NavLink
-                    to={l.to}
-                    end={l.to === '/'}
-                    onClick={(e) => { setNavOpen(false); guardLink(e, l.to); }}
-                    className={({ isActive }) =>
-                      `flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-bold transition ${isActive ? (subs.length > 1 ? 'bg-slate-800 text-white' : 'bg-brand text-white') : 'text-slate-300 hover:bg-slate-800 hover:text-white'}`
-                    }
-                  >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span>{l.label}</span>
-                  </NavLink>
-                  {subs.length > 1 && (
-                    <ul className="mt-0.5 mb-1 ml-5 pl-2 border-l border-slate-700 space-y-0.5">
+                  <div className="relative">
+                    <NavLink
+                      to={l.to}
+                      end={l.to === '/'}
+                      onClick={(e) => { setNavOpen(false); guardLink(e, l.to); }}
+                      className={({ isActive }) =>
+                        `flex items-center gap-2.5 pl-3 py-2.5 rounded-lg text-sm font-bold transition ${hasSubs ? 'pr-7' : 'pr-3'} ${isActive ? (open ? 'bg-slate-800 text-white' : 'bg-brand text-white') : 'text-slate-300 hover:bg-slate-800 hover:text-white'}`
+                      }
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span>{l.label}</span>
+                    </NavLink>
+                    {hasSubs && (
+                      <button
+                        type="button"
+                        onClick={() => menus.toggle(l.to)}
+                        aria-expanded={open}
+                        aria-controls={open ? subsId : undefined}
+                        aria-label={tr('Sottovoci di {{v}}', { v: l.label })}
+                        title={open ? tr('Chiudi le sottovoci') : tr('Mostra le sottovoci')}
+                        className="absolute right-0 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer"
+                      >
+                        <ChevronDown className={`w-4 h-4 transition-transform ${open ? '' : '-rotate-90'}`} aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                  {open && (
+                    <ul id={subsId} className="mt-0.5 mb-1 ml-5 pl-2 border-l border-slate-700 space-y-0.5">
                       {subs.map((t) => {
                         const to = `${l.to}/${t.path}`;
                         return (

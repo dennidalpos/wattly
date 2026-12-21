@@ -4,8 +4,8 @@ import { AlertTriangle, BookOpen, CalendarClock, Euro, FileWarning, Users, XCirc
 import { api } from '../api/client';
 import { ClientTypeBadge } from '../components/StatusBadge';
 import { DataTable, LoadError, PageSkeleton, StatCard, useDataTable, type DataColumn, CardHeader, cardClass, ScrollBox } from '../components/ui';
-import { fmtDate } from '../lib/format';
-import { locale, tr } from '../i18n';
+import { fmtDate, fmtEuro } from '../lib/format';
+import { tr } from '../i18n';
 
 interface DashboardData {
   cte?: { expired: number; expiring: number; valid: number; total: number };
@@ -48,7 +48,7 @@ const SUP_COLUMNS: DataColumn<SupRow, 'supplier_name' | 'total' | 'ko' | 'provvi
   },
   { key: 'total', label: tr('Prat.'), align: 'right', className: 'font-extrabold text-slate-900', sortValue: (s) => s.total, render: (s) => s.total },
   { key: 'ko', label: 'KO', align: 'right', className: 'font-semibold text-rose-600', sortValue: (s) => s.ko, render: (s) => s.ko || '—' },
-  { key: 'provvigioni', label: tr('Provv.'), align: 'right', className: 'font-semibold text-emerald-700 whitespace-nowrap', sortValue: (s) => s.provvigioni, render: (s) => (s.provvigioni > 0 ? `€ ${s.provvigioni}` : '—') }
+  { key: 'provvigioni', label: tr('Provv.'), align: 'right', className: 'font-semibold text-emerald-700 whitespace-nowrap', sortValue: (s) => s.provvigioni, render: (s) => (s.provvigioni > 0 ? fmtEuro(s.provvigioni) : '—') }
 ];
 
 export function DashboardPage() {
@@ -83,8 +83,8 @@ export function DashboardPage() {
         <StatCard to="/pratiche/contratti?filter=pending" label={tr('Da Attivazione')} value={kpis.pendingActivationCount} tone="text-brand" icon={<AlertTriangle className="w-4 h-4" />}
           detail={tr('{{inLavorazioneCount}} in lavorazione / firmate', { inLavorazioneCount: kpis.inLavorazioneCount })} />
         <StatCard to="/pratiche/contratti?status=KO" label={tr('Pratiche KO')} value={kpis.koCount} tone="text-rose-700" icon={<XCircle className="w-4 h-4" />} />
-        <StatCard to="/provvigioni/importi" label={tr('Provvigioni')} value={`€ ${kpis.commissionPaid.toLocaleString(locale)}`} tone="text-emerald-800" icon={<Euro className="w-4 h-4" />}
-          detail={tr('€ {{v}} in maturazione', { v: kpis.commissionExpected.toLocaleString(locale) })} />
+        <StatCard to="/provvigioni/importi" label={tr('Provvigioni')} value={fmtEuro(kpis.commissionPaid)} tone="text-emerald-800" icon={<Euro className="w-4 h-4" />}
+          detail={tr('{{v}} in maturazione', { v: fmtEuro(kpis.commissionExpected) })} />
       </div>
 
       {/* 5B.4 — CTE Modulistica e dati letti dai documenti */}
