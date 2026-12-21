@@ -291,6 +291,12 @@ function annualConsumption(lines: string[], idx: number): { num: string; unit: s
   if (/periodo:?\s*consumo da inizio fornitura/i.test(win)) return null;
   // "consumo annuo oltre 2.200 kWh": è una soglia dell'offerta, non il consumo del cliente
   const m = win.match(new RegExp(`consumo annu[oa]([^\\n]{0,90}?)${CONSUMPTION}`, 'i'));
+  if (m && /\bF3\s+tot/i.test(m[1])) {
+    // Riga con le fasce e il totale in fondo: vale il totale, se la somma torna
+    const row = [...win.slice(m.index! + m[0].length - m[2].length - m[3].length - 1).matchAll(new RegExp(CONSUMPTION, 'gi'))].slice(0, 4);
+    const [f1, f2, f3, tot] = row.map((x) => parseNumberIt(x[1]) ?? NaN);
+    return Math.abs(f1 + f2 + f3 - tot) <= 2 ? { num: row[3][1], unit: row[3][2] } : null;
+  }
   return m && !/\b(oltre|fino a|superior[ei]|inferior[ei]|maggior[ei]|minor[ei]|tra|entro)\b/i.test(m[1]) ? { num: m[2], unit: m[3] } : null;
 }
 

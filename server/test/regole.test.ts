@@ -109,6 +109,9 @@ describe('lettura bollette', () => {
     assert.equal(fixOcrCodes('POD: 1T001E12345678 e ITO01E1234S67B'), 'POD: IT001E12345678 e IT001E12345678');
     assert.equal(fixOcrCodes('IT 001 E 12345678 9'), 'IT001E12345678 9');
     assert.equal(fixOcrCodes('IT001E123456789 ITALIA ENERGIA 12'), 'IT001E12345678 ITALIA ENERGIA 12');
+    const year = (row: string) => analyzeText(`BOLLETTA\nPOD: IT001E12345678\nConsumo annuo (dal 01.03.2025 al 28.02.2026) F1 F2 F3 Tot. consumo\n${row}`, { ocr: true }).candidates.find((c) => c.field === 'consumoAnnuo')?.value;
+    assert.equal(year('1.165 kWh 1.083 kWh 1.985 kWh 4.233 kWh'), '4233');
+    assert.equal(year('1.165 kWh 1.083 kWh 1.985 kWh 4.733 kWh'), undefined);
     const use = (rows: string[]) => gasUseCategory(rows, rows.findIndex((r) => /^Tipologia d'uso/.test(r)), true);
     assert.equal(use(['Riscaldamento + uso cottura cibi e/', "Tipologia d'uso i i e", 'porog o produzione di acqua calda sanitaria']), 'C3');
     assert.equal(use(['Altro', "Tipologia d'uso i i e", 'porog o produzione di acqua calda sanitaria']), null);
