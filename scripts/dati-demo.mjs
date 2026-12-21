@@ -1,7 +1,7 @@
 // Dati inventati per provare il gestionale e per le schermate del README: clienti, utenze, pratiche, provvigioni, mandati.
 // Le date partono da oggi, così scadenze e avvisi sono sempre attuali.
 // Uso (dalla cartella del progetto, dopo `npm run build`):  npm run demo   → http://localhost:3100, dati in una cartella
-// temporanea cancellata alla chiusura (Ctrl+C). Porta diversa: PORT=3200 npm run demo
+// temporanea cancellata alla chiusura (Ctrl+C o chiusura della finestra). Porta diversa: PORT=3200 npm run demo
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -97,8 +97,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     for (const d of [dir, `${dir}_backup`]) fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
     process.exit();
   };
-  process.on('SIGINT', stop);
-  process.on('SIGTERM', stop);
+  // Ctrl+C, chiusura della finestra (SIGHUP), Ctrl+Interr
+  for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(s, stop);
   try {
     await srv.ready();
     await createDemoData(await adminSession(srv.base, 'Demo/1.0'));

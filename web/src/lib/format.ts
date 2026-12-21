@@ -25,10 +25,10 @@ export function fmtEuro(v: number | null | undefined): string {
   return Number(v).toLocaleString(locale, { style: 'currency', currency: 'EUR', useGrouping: 'always' });
 }
 
-/** Numero con separatori italiani: 12345.6 → "12.345,6". */
+/** Numero con il punto delle migliaia, come gli importi: 2400 → "2.400", 12345.6 → "12.346". */
 export function fmtNumber(v: number | null | undefined, decimals = 0): string {
   if (v == null || Number.isNaN(Number(v))) return '—';
-  return Number(v).toLocaleString(locale, { maximumFractionDigits: decimals });
+  return Number(v).toLocaleString(locale, { maximumFractionDigits: decimals, useGrouping: 'always' });
 }
 
 const DAY = 86400000;

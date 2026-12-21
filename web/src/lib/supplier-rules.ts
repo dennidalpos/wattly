@@ -1,6 +1,7 @@
 import type { SupplierRulesConfig } from '../../../shared/src/supplier-rules-engine';
 import { operationLabel } from '../components/StatusBadge';
-import { locale, tr } from '../i18n';
+import { tr } from '../i18n';
+import { fmtNumber } from './format';
 
 export interface RuleLine { label: string; value: string; tone?: 'stop' }
 export interface RuleSection { title: string; lines: RuleLine[] }
@@ -14,10 +15,9 @@ const DELEGATIONS: Record<string, string> = {
 const REGIONS: Record<string, string> = { CAMPANIA: 'Campania' };
 
 const profiles = (list: string[]) => list.map((p) => PROFILES[p] || p).join(', ');
-const num = (n: number) => n.toLocaleString(locale);
 
 /** Soglia in kWh e Smc, per la parte indicata. */
-const limits = (kwh?: number, smc?: number) => [kwh ? `${num(kwh)} kWh` : '', smc ? `${num(smc)} Smc` : ''].filter(Boolean).join(' / ');
+const limits = (kwh?: number, smc?: number) => [kwh ? `${fmtNumber(kwh)} kWh` : '', smc ? `${fmtNumber(smc)} Smc` : ''].filter(Boolean).join(' / ');
 
 /** Regole di un fornitore in parole semplici: solo le voci davvero presenti, divise per argomento. */
 export function describeRules(r: Partial<SupplierRulesConfig>): RuleSection[] {
@@ -70,7 +70,7 @@ export function describeRules(r: Partial<SupplierRulesConfig>): RuleSection[] {
   add(docs, tr('Timbro'), r.requireStampForBusiness && tr('Obbligatorio per le aziende'));
   add(docs, tr('Modalità di contatto'), r.requireContactModeDeclaration && tr('Dichiarazione obbligatoria'));
   add(docs, tr('Profilo di prelievo gas'), r.requireGasProfileCode4 && tr('4 caratteri'));
-  add(docs, tr('Nati all\'estero'), r.foreignBornMustOwnOrDepositEur && tr('Casa di proprietà o deposito di {{n}} €', { n: r.foreignBornMustOwnOrDepositEur }));
+  add(docs, tr('Nati all\'estero'), r.foreignBornMustOwnOrDepositEur && tr('Casa di proprietà o deposito di {{n}} €', { n: fmtNumber(r.foreignBornMustOwnOrDepositEur) }));
   add(docs, tr('IVA e accise agevolate'), r.allowVatExemptionAtSignup === false && tr('Le chiede il cliente dopo l\'attivazione'));
   add(docs, tr('Contratti originali'), r.originalDocsDeadline);
   add(docs, tr('Provvigione luce aziende'), r.minBusinessLuceKwhForCommission && tr('Solo sopra {{v}} all\'anno', { v: limits(r.minBusinessLuceKwhForCommission) }));
