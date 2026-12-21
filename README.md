@@ -175,7 +175,7 @@ Everything the app uses is in `data/` (excluded from Git):
 - `npm run aggiorna`: rebuilds everything.
 - `npm run start`: starts the built server on `0.0.0.0:3000` (change with `PORT` and `HOST`).
 - `npm run verifica`: **all checks**: types, rules and translations, sign-in and isolation, PDF round trip, new client from a bill,
-  security and backups, import, entry checks, clients and contracts after a change, commission plans, screens opened in a real browser (Edge or Chrome, without a window). Run `npm run build` first. They use only temporary folders with made-up data and take less than
+  security and backups, email notices (with a fake mail server), import, entry checks, clients and contracts after a change, commission plans, screens opened in a real browser (Edge or Chrome, without a window). Run `npm run build` first. They use only temporary folders with made-up data and take less than
   a minute. `VERIFICA_PARALLELE=1` runs them one at a time.
 - `npm run test:sicurezza`, `npm run test:import`, `npm run test:interfaccia`: single checks.
 - `npm run demo`: opens the app on made-up data at `http://localhost:3100`, in a temporary folder deleted when you close it.
@@ -196,6 +196,10 @@ Everything the app uses is in `data/` (excluded from Git):
 - **Commissions**: totals are worked out only in `server/src/services/commissions.ts`, used by both *Amounts* and *Summary*: portal rows,
   contracts of mandates without a portal and contracts without a mandate that have a typed amount. Do not add up amounts from the `contracts` table: portal rows without a contract (such as
   direct debits) would be missing.
+- **Email notices**: `server/src/services/reminders.ts`; expiries already reported are in the `deadline_notices` table. The encrypted mailbox password
+  never goes back to the interface and is dropped when server, port, encryption or user change.
+- **Second copy of the data** (tests on real data): before starting it, turn off backups, portal sync and email notices in its database and empty the
+  backup folder, or it will write to the real ones.
 - **Uploads and downloads**: every `multer(...)` needs `defParamCharset: 'utf8'`, or accented file names are garbled. `res.download` on an
   absolute path needs `{ dotfiles: 'allow' }`, because Express 5 refuses paths with a folder starting with a dot.
 - **Languages**: write interface texts in Italian with `tr('…', { name })` (`web/src/i18n`) and add the English to

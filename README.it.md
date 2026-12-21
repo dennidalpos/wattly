@@ -207,7 +207,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - `npm run aggiorna` — ricompila tutto in ogni caso.
 - `npm run start` — avvia il server compilato su `0.0.0.0:3000` (porta e indirizzo modificabili con `PORT` e `HOST`).
 - `npm run verifica` (dopo `npm run build`) — **tutte le verifiche**: controllo dei tipi, test di regole e traduzioni, login e isolamento,
-  Scheda raccolta dati (PDF andata e ritorno), nuovo cliente da bolletta, sicurezza e copie, import, controlli in inserimento, clienti e pratiche dopo le modifiche, piani provvigionali, schermate aperte in un browser vero (Edge o Chrome, senza finestra). Usano solo cartelle temporanee con dati inventati: il database reale
+  Scheda raccolta dati (PDF andata e ritorno), nuovo cliente da bolletta, sicurezza e copie, avvisi email (con un server di posta finto), import, controlli in inserimento, clienti e pratiche dopo le modifiche, piani provvigionali, schermate aperte in un browser vero (Edge o Chrome, senza finestra). Usano solo cartelle temporanee con dati inventati: il database reale
   non viene toccato. Da eseguire dopo ogni modifica al codice. Le prove girano insieme (meno di un minuto); con `VERIFICA_PARALLELE=1` una alla volta.
 - `npm run test:sicurezza`, `npm run test:import`, `npm run test:interfaccia` — le singole verifiche.
 - `npm run demo` — apre il gestionale con dati inventati su `http://localhost:3100`, in una cartella temporanea cancellata alla chiusura.
@@ -227,6 +227,10 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - **Database**: lo schema iniziale è in `db/schema-sql.ts`; ogni nuova modifica
   di struttura va aggiunta come versione numerata in `db/versions.ts` e descritta in `schema.ts`
   (il test «schema descritto = schema reale» lo controlla).
+- **Avvisi email**: `server/src/services/reminders.ts`; le scadenze già segnalate sono nella tabella `deadline_notices`. La password
+  cifrata della casella non torna mai all'interfaccia e si toglie se cambiano server, porta, cifratura o utente.
+- **Seconda copia dei dati** (prove su dati veri): prima di avviarla spegnere nel suo database copie di sicurezza, aggiornamento dal portale e
+  avvisi email e svuotare la cartella delle copie, altrimenti scrive in quelle vere.
 - Il browser parla solo con lo stesso server (nessun CORS); le intestazioni di sicurezza e la gestione degli errori
   sono in `middleware/security.ts`.
 - **Il server gira compilato** (`server/dist`): dopo ogni modifica al codice eseguire `npm run prepara`
