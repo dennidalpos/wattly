@@ -109,7 +109,8 @@ permessi vede solo i propri clienti. I codici agente non stanno sulla scheda ute
 
 **Scheda cliente semplice, allegati accanto ai dati**: l'Anagrafica mostra solo i dati essenziali (cliente,
 contatti e indirizzo, documento d'identità, pagamento); i dati chiesti solo da alcune PDA (per esempio la
-residenza del legale rappresentante di un'azienda) sono in *Altri dati*, chiusi finché non servono. Il file originale sta accanto ai dati a cui si riferisce: documento d'identità (o visura) accanto ai
+residenza del legale rappresentante di un'azienda) sono in *Altri dati*, chiusi finché non servono; quella residenza
+è anche nella Scheda raccolta dati per aziende. Il file originale sta accanto ai dati a cui si riferisce: documento d'identità (o visura) accanto ai
 suoi campi, bollette accanto a ogni utenza, contratto firmato accanto a ogni pratica. *Tutti gli allegati* elenca ogni
 file e permette di collegarlo a un'utenza o a una pratica.
 
@@ -198,7 +199,8 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - `npm run test:sicurezza`, `npm run test:import`, `npm run test:interfaccia` — le singole verifiche.
 - `npm run demo` — apre il gestionale con dati inventati su `http://localhost:3100`, in una cartella temporanea cancellata alla chiusura.
 - `npm run schermate` — rifà le schermate del README sugli stessi dati inventati.
-- `npm run build-pdf` — rigenera i modelli PDF della scheda raccolta dati (serve una volta sulle installazioni esistenti per avere i campi aggiunti dopo, come la residenza del legale rappresentante di un'azienda; salvare l'intestazione della scheda nel gestionale fa lo stesso).
+- `npm run build-pdf` — rigenera i modelli PDF della scheda raccolta dati con l'intestazione standard. Un'installazione esistente tiene i
+  modelli vecchi: per avere i campi aggiunti dopo, salvare l'intestazione della scheda nel gestionale, che li rigenera con la propria intestazione.
 
 ### Per chi modifica il codice
 
@@ -237,7 +239,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - **Scheda cliente**: dati comuni in `pages/ClientDetailPage.tsx`, una linguetta per file in `pages/client/`; quelle con un modulo
   restano montate (nascoste con `hidden`), così ciò che si è scritto non si perde cambiando linguetta.
 - **PDF**: Scheda raccolta dati in `server/src/pdf/` (`scheda-to-client.ts` dal modulo alla scheda, `scheda-prefill.ts` il contrario:
-  un campo nuovo va in entrambi); i modelli PDA dei fornitori sono moduli privati (parti comuni in `server/src/pda/templates/`).
+  un campo nuovo va in entrambi, nel modello `build-moduli-v3.mjs`, in `PdfUniversalPage.tsx` e in `tests/pdf_forms_e2e.mjs`); i modelli PDA dei fornitori sono moduli privati (parti comuni in `server/src/pda/templates/`).
   Un modello (`pda-types.ts`) riempie i campi del PDF (`acroform`) o scrive a coordinate (`overlay`). Le scelte già segnate nel PDF vuoto
   vanno in `clearFields`; `fit` riduce il testo che non sta nel campo. Una casella si segna solo se il dato è nella scheda.
 - **Provvigioni**: `commission_plans` contiene i piani del portale, `mandate_plans` quelli inseriti a mano

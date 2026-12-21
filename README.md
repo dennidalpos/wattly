@@ -119,7 +119,7 @@ the other PCs ("Trusted Root Certification Authorities") to remove the warning. 
   bill states them in full. "BT" without the volts, or a gas use cut short, is left for you to choose.
 - **Attachments next to the data**: the identity document sits next to its fields, bills next to each supply, the signed
   contract next to each contract. Data that only some supplier forms ask for, such as the residence of a company's legal
-  representative, is under *Other details*.
+  representative, is under *Other details*; that residence is also on the company data collection form.
 - **Commissions without a portal**: agreed amounts are entered by supplier and, if needed, by offer, client type, supply and
   period. New contracts with no expected commission take the most specific valid amount.
 - **Tables**: click the headers to sort; **Columns** chooses what to show. On a phone, rows become cards.
@@ -169,7 +169,8 @@ Everything the app uses is in `data/` (excluded from Git):
 - `npm run test:sicurezza`, `npm run test:import`, `npm run test:interfaccia`: single checks.
 - `npm run demo`: opens the app on made-up data at `http://localhost:3100`, in a temporary folder deleted when you close it.
 - `npm run schermate`: retakes the README screenshots on the same made-up data.
-- `npm run build-pdf`: regenerates the PDF templates of the data collection form (needed once on an existing installation to get fields added later, such as the residence of a company's legal representative; saving the form header in the app does the same).
+- `npm run build-pdf`: regenerates the PDF templates of the data collection form with the standard header. An existing installation
+  keeps its old templates: to get fields added later, save the form header in the app instead, which rebuilds them with your own header.
 
 ## For developers
 
