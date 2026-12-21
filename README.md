@@ -202,6 +202,9 @@ Everything the app uses is in `data/` (excluded from Git):
 - **Stored codes and clipboard**: show statuses, operations and mandates with `statusLabel`, `operationLabel` and `channelLabel`
   (`web/src/components/StatusBadge.tsx`), never the raw code. Copy text with `copyText` (`web/src/lib/clipboard.ts`): over `http://`
   on the local network the browser has no clipboard API.
+- **Supplier forms (PDA)**: templates are private modules; the shared parts are in `server/src/pda/`. A template (`pda-types.ts`) fills the
+  fields of the PDF (`acroform`) or writes at coordinates (`overlay`). Choices already selected in the blank PDF go in `clearFields`; `fit`
+  shrinks text that does not fit its field. Tick a box only when the datum is in the client record.
 - **Generic texts**: no agency or supplier names in interface texts. Every screen must also work on an empty installation: to try one,
   start the server with `APP_DATA_DIR` on a temporary folder and a `PORT` other than 3000. On the first start
   the PDF templates are generated with Edge in the background (about 20 seconds); the rest of the app works right away.

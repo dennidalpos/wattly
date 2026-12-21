@@ -235,6 +235,8 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   restano montate (nascoste con `hidden`), così ciò che si è scritto non si perde cambiando linguetta.
 - **PDF**: Scheda raccolta dati in `server/src/pdf/` (`scheda-to-client.ts` dal modulo alla scheda, `scheda-prefill.ts` il contrario:
   un campo nuovo va in entrambi); i modelli PDA dei fornitori sono moduli privati (parti comuni in `server/src/pda/templates/`).
+  Un modello (`pda-types.ts`) riempie i campi del PDF (`acroform`) o scrive a coordinate (`overlay`). Le scelte già segnate nel PDF vuoto
+  vanno in `clearFields`; `fit` riduce il testo che non sta nel campo. Una casella si segna solo se il dato è nella scheda.
 - **Provvigioni**: `commission_plans` contiene i piani del portale, `mandate_plans` quelli inseriti a mano
   (`server/src/services/mandate-plans.ts`, solo mandati senza portale). I totali si calcolano solo in
   `server/src/services/commissions.ts`, usato da *Importi* e *Riepilogo*: righe del portale, pratiche dei mandati senza portale e pratiche senza mandato con un importo scritto a mano.
