@@ -616,12 +616,18 @@ export function evaluateSupplierRules(input: RuleCheckInput): RuleValidationRepo
   }
 
   const needBill = r.requireBillForAll || (isBus && r.requireBillForBusiness);
-  const billTooOld = input.latestBillDate && r.maxBillAgeMonths ? (monthsDiffFromToday(input.latestBillDate) ?? 0) > r.maxBillAgeMonths : false;
+  const hasBill = media.has('BOLLETTA_LUCE') || media.has('BOLLETTA_GAS');
+  const billDay = hasBill && r.maxBillAgeMonths && input.latestBillDate ? input.latestBillDate.split('-').reverse().join('/') : null;
+  // La data si legge dal documento e può essere sbagliata: avvisa, non blocca
+  const billTooOld = billDay ? (monthsDiffFromToday(input.latestBillDate) ?? 0) > r.maxBillAgeMonths! : false;
   reqDocs.push({
     label: r.maxBillAgeMonths ? `Bolletta recente (< ${r.maxBillAgeMonths} mesi)` : 'Bolletta recente',
-    present: (media.has('BOLLETTA_LUCE') || media.has('BOLLETTA_GAS')) && !billTooOld,
-    note: billTooOld ? `Bolletta in archivio più vecchia di ${r.maxBillAgeMonths} mesi` : (r.maxBillAgeMonths && !input.latestBillDate ? 'Controllare la data della bolletta: non viene letta in automatico' : needBill ? 'Obbligatoria per questo fornitore' : 'Consigliata')
+    present: hasBill && !billTooOld,
+    note: billDay ? `Bolletta allegata emessa il ${billDay}` : hasBill && r.maxBillAgeMonths ? 'Controllare la data della bolletta: non si è potuta leggere dal documento' : needBill ? 'Obbligatoria per questo fornitore' : 'Consigliata'
   });
+  if (billTooOld) {
+    warnings.push({ severity: 'WARNING', code: 'BILL_OLD', title: `Bolletta allegata più vecchia di ${r.maxBillAgeMonths} mesi (emessa il ${billDay})`, detail: 'Data letta dal documento: controllarla e, se è giusta, allegare una bolletta più recente.' });
+  }
 
   if (isBus && (r.requireVisuraForBusiness || c.regimeIva === 'AGEVOLATA_10' || c.acciseAgevolate)) {
     const visuraMonths = c.visuraDate ? monthsDiffFromToday(c.visuraDate) : null;

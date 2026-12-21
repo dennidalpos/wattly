@@ -125,6 +125,24 @@ describe('lettura bollette', () => {
   });
 });
 
+describe('data della bolletta', () => {
+  const date = (...rows: string[]) => analyzeText(['BOLLETTA DI PROVA', 'POD: IT001E12345678', ...rows, 'Testo di prova '.repeat(20)].join('\n'), {}).docDate;
+  test('data di emissione, anche sulla riga dopo o nel numero della fattura', () => {
+    assert.equal(date('Data di emissione 15/02/2026'), '2026-02-15');
+    assert.equal(date('n° 1234567 emessa il 19 gennaio 2026'), '2026-01-19');
+    assert.equal(date('Data di emissione:', '12 gennaio 2026'), '2026-01-12');
+    assert.equal(date('Bolletta sintetica riferita alla fattura elettronica n. 1234567 del 13/05/2026 valida ai fini fiscali'), '2026-05-13');
+    assert.equal(date('Fattura: 100/MM/1234567 del 17/08/2026'), '2026-08-17');
+  });
+  test('la bolletta successiva, una data futura e un decreto non contano', () => {
+    assert.equal(date('La prossima bolletta sarà', 'emessa il 18/01/2026. Le ricordiamo che la consegna'), null);
+    assert.equal(date("L'emissione della prossima bolletta è prevista il 04.02.2026"), null);
+    assert.equal(date('Data di emissione 15/02/2090'), null);
+    assert.equal(date('Documento esente da bollo ai sensi del D.P.R. del 26.10.1972 n. 642'), null);
+    assert.equal(date('La prossima bolletta sarà', 'emessa il 18/01/2026.', 'Bolletta N° 77 del 20/11/2025'), '2025-11-20');
+  });
+});
+
 describe('consumo annuo in bolletta', () => {
   const consumo = (...rows: string[]) =>
     analyzeText(['BOLLETTA DI PROVA', 'POD: IT001E12345678', 'PDR: 00881234567890', ...rows, 'Testo di prova '.repeat(20)].join('\n'), {})

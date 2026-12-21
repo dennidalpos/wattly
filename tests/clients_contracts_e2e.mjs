@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { adminSession, checker, removeData, startServer, tempDataDir } from './helpers.mjs';
+import { adminSession, checker, fakeBillPdf, removeData, startServer, tempDataDir } from './helpers.mjs';
 
 process.removeAllListeners('warning');
 const DATA = tempDataDir('wattly_pratiche_');
@@ -102,6 +102,46 @@ try {
   const totals = (await A.call('GET', '/api/dashboard')).body.cte;
   const bySup = (await A.call('GET', '/api/suppliers')).body.suppliers.find((s) => s.slug === sup.slug).cte;
   check(totals.expired === 1 && bySup.expired === 1, 'CTE tolte non contate', `${JSON.stringify(totals)} ${JSON.stringify(bySup)}`);
+
+  // Verifica Regole: data della bolletta allegata letta dal PDF; se è vecchia avvisa, non blocca
+  const dbr = new DatabaseSync(path.join(DATA, 'wattly.db'));
+  dbr.exec('PRAGMA busy_timeout = 5000;');
+  const setRules = (x) => dbr.prepare('UPDATE suppliers SET rules_json = json_patch(rules_json, ?) WHERE id = ?').run(JSON.stringify(x), sup.id);
+  setRules({ maxBillAgeMonths: 4 });
+  const h = await newClient({ clientType: 'PRIVATE', cognome: 'VIOLA', nome: 'ADA' });
+  const hSp = async (commodity, code) => (await A.call('POST', '/api/supply-points', { clientId: h.id, commodity, code })).body.supplyPoint.id;
+  const [hPod, hPod2, hPdr] = [await hSp('LUCE', 'IT001E10101011'), await hSp('LUCE', 'IT001E10101012'), await hSp('GAS', '00881000000001')];
+  const itDate = (months) => { const d = new Date(Date.now() - months * 30.4375 * 86400000).toISOString().slice(0, 10); return d.split('-').reverse().join('/'); };
+  const addBill = async (supplyPointId, commodity, issued, name = 'bolletta.pdf') => {
+    const fd = new FormData();
+    fd.append('clientId', String(h.id));
+    fd.append('category', `BOLLETTA_${commodity}`);
+    if (supplyPointId) fd.append('supplyPointId', String(supplyPointId));
+    fd.append('files', new Blob([name.endsWith('.pdf') ? await fakeBillPdf({ issued }) : 'x']), name);
+    check((await A.call('POST', '/api/media/upload', fd)).status === 201, `bolletta allegata: ${commodity} ${issued || 'senza data'}`);
+  };
+  const verify = async (supplyPointId, commodity = 'LUCE') => {
+    const r = (await A.call('POST', '/api/contracts/validate-rules', { clientId: h.id, supplierId: sup.id, supplyPointId, commodity })).body.report;
+    return { doc: r.requiredDocuments.find((d) => d.label.startsWith('Bolletta recente')), old: r.warnings.find((w) => w.code === 'BILL_OLD'), blocked: r.blockers.some((x) => /olletta/.test(x.title)) };
+  };
+  const show = (v) => JSON.stringify(v);
+  let v = await verify(hPod);
+  check(!v.doc.present && !v.old && v.doc.note === 'Consigliata', 'nessuna bolletta: niente da controllare', show(v));
+  await addBill(hPod, 'LUCE', itDate(8));
+  v = await verify(hPod);
+  check(v.old?.title.includes(itDate(8)) && !v.blocked && !v.doc.present, 'bolletta vecchia: avviso con la data, nessun blocco', show(v));
+  check(!(await verify(hPod2)).old, 'la bolletta di un\'altra utenza non conta');
+  await addBill(hPod, 'LUCE', itDate(1));
+  v = await verify(hPod);
+  check(v.doc.present && !v.old && v.doc.note.includes(itDate(1)), 'bolletta recente: conta la più recente, con la data', show(v));
+  await addBill(hPdr, 'GAS', itDate(8));
+  check((await verify(null, 'DUAL')).old?.title.includes(itDate(8)), 'luce e gas insieme: conta la bolletta più vecchia');
+  await addBill(hPdr, 'GAS', '', 'foto.jpg');
+  v = await verify(hPdr, 'GAS');
+  check(!v.old && v.doc.present && /non si è potuta leggere/.test(v.doc.note), 'foto accanto a una vecchia: si chiede di guardarla a mano', show(v));
+  setRules({ maxBillAgeMonths: null });
+  check(!(await verify(hPod)).doc.note.includes('emessa'), 'fornitore senza limite: data non cercata');
+  dbr.close();
 } catch (e) {
   c.fail();
   console.error(e);

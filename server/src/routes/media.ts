@@ -9,6 +9,7 @@ import { db, UPLOADS_DIR } from '../db/connection.js';
 import { mediaFiles } from '../db/schema.js';
 import { assertClientAccess, assertContractOfClient, assertSupplyPointOfClient, HttpError, requireAuth } from '../middleware/auth.js';
 import { contentDisposition, safeFileType } from '../middleware/security.js';
+import { resolveStoredFile } from '../services/stored-files.js';
 
 export const mediaRouter = Router();
 mediaRouter.use(requireAuth);
@@ -99,15 +100,6 @@ mediaRouter.post('/upload', upload.array('files', 15), async (req, res, next) =>
     next(err);
   }
 });
-
-function resolveStoredFile(row: typeof mediaFiles.$inferSelect): string | null {
-  if (!row.storedPath || path.isAbsolute(row.storedPath)) return null;
-  const base = path.resolve(UPLOADS_DIR);
-  const target = path.resolve(base, row.storedPath);
-  if (!target.startsWith(base + path.sep)) return null;
-  if (!fs.existsSync(target)) return null;
-  return target;
-}
 
 mediaRouter.get('/:id/view', async (req, res, next) => {
   try {

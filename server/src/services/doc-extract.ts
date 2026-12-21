@@ -413,19 +413,31 @@ export function analyzeText(textIn: string, ctx: ExtractContext = {}): DocAnalys
 
   // --- Fornitore e data documento
   out.supplier = out.docKind === 'BOLLETTA' ? detectSupplier(text, ctx.supplierPatterns) : null;
-  for (const l of lines.slice(0, 400)) {
-    const m = l.match(/(emess[ao]|emissione|data (di )?emissione)[^\d]{0,25}(\d{1,2}[./-]\d{1,2}[./-]\d{4}|\d{1,2}\s+[a-z]+\s+\d{4})/i);
-    if (m) { out.docDate = parseItDate(m[3]); if (out.docDate) break; }
-  }
+  // Una data futura o della bolletta successiva ("La prossima bolletta sarà" / "emessa il 18/01/2027") non è quella del documento
+  const today = new Date().toISOString().slice(0, 10);
+  const issued = (re: RegExp): string | null => {
+    for (let i = 0; i < Math.min(lines.length, 400); i++) {
+      const m = lines[i].match(re);
+      if (!m) continue;
+      const before = lines[i].slice(0, m.index);
+      if (/prossim|previst/i.test(`${before.trim() ? before : lines[i - 1] || ''} ${m[0]}`)) continue;
+      const d = parseItDate(m.at(-1)!);
+      if (d && d <= today) return d;
+    }
+    return null;
+  };
+  out.docDate = issued(/(?:emess[ao]|emissione)[^\d]{0,25}(\d{1,2}[./-]\d{1,2}[./-]\d{4}|\d{1,2}\s+[a-z]+\s+\d{4})/i);
   if (!out.docDate) {
     // etichetta su una riga e data sulla successiva ("Emessa il" / "12 gennaio 2026")
     for (let i = 0; i < lines.length - 1; i++) {
       if (/^(emess[ao]( il| in data)?|data (di )?emissione):?$/i.test(lines[i])) {
         const d = parseItDate(lines[i + 1]);
-        if (d) { out.docDate = d; break; }
+        if (d && d <= today) { out.docDate = d; break; }
       }
     }
   }
+  // "Bolletta n. 123 del 18/08/2026", "Fattura: 100/123 del 17/08/2026"
+  out.docDate ??= issued(/\b(?:bolletta|fattura|documento)\b[^\d]{0,40}?(?:\bn\s*[°º.]|\bnumero\b|:).{0,40}?\bdel\s+(\d{1,2}[./-]\d{1,2}[./-]\d{4}|\d{1,2}\s+[a-z]+\s+\d{4})/i);
 
   // --- Offerta e scadenza condizioni economiche (solo informative)
   for (let i = 0; i < lines.length; i++) {

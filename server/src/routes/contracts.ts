@@ -13,6 +13,7 @@ import { getMandate, resolveContractMandate } from '../services/mandates.js';
 import { ruleSourcesInfo } from '../services/supplier-info.js';
 import { findPlan } from '../services/mandate-plans.js';
 import { getSettings } from '../services/settings.js';
+import { latestBillDate } from '../services/bill-date.js';
 
 /** Utenza della pratica: del cliente, e luce con luce, gas con gas (una pratica dual può stare su entrambe). */
 function supplyPointForContract(supplyPointId: unknown, clientId: number, commodity: string): number | null {
@@ -158,6 +159,7 @@ contractsRouter.post('/validate-rules', async (req, res, next) => {
 
     const rules = JSON.parse(supRow.rulesJson) as SupplierRulesConfig;
     const commodity = b.commodity || spObj?.commodity || 'LUCE';
+    const billDate = b.latestBillDate || (clientId && rules.maxBillAgeMonths ? await latestBillDate(clientId, commodity, spObj?.id ?? null, rules.maxBillAgeMonths) : null);
     const report = evaluateSupplierRules({
       supplierSlug: supRow.slug,
       supplierRules: rules,
@@ -171,7 +173,7 @@ contractsRouter.post('/validate-rules', async (req, res, next) => {
         multisiteCount: b.multisiteCount ? Number(b.multisiteCount) : 1
       },
       mediaCategories: mediaCats,
-      latestBillDate: b.latestBillDate || null
+      latestBillDate: billDate
     });
 
     const main = { via: clientObj.residenzaVia || null, civico: clientObj.residenzaCiv || null, cap: clientObj.residenzaCap || null, comune: clientObj.residenzaComune || null, provincia: clientObj.residenzaProv || null };

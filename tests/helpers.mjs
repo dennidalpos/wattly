@@ -95,10 +95,11 @@ export async function adminSession(base, ua) {
 }
 
 /** Testo della bolletta di prova (nessun dato reale). */
-function fakeBillLines({ name = 'MARIO ROSSI', cf = 'RSSMRA80A01F205X', pod = 'IT001E12345678', pdr = '00881234567890', via = 'VIA ROMA 10', cap = '46100', comune = 'MANTOVA', prov = 'MN' } = {}) {
+function fakeBillLines({ name = 'MARIO ROSSI', cf = 'RSSMRA80A01F205X', pod = 'IT001E12345678', pdr = '00881234567890', via = 'VIA ROMA 10', cap = '46100', comune = 'MANTOVA', prov = 'MN', issued } = {}) {
   return [
     'FATTURA - BOLLETTA DI ENERGIA ELETTRICA E GAS',
     'Fornitore: Alfa Energia S.p.A.',
+    ...(issued ? [`Data di emissione: ${issued}`] : []),
     `Intestatario: ${name}`,
     `Codice fiscale: ${cf}`,
     `Indirizzo di fornitura: ${via} - ${cap} ${comune} (${prov})`,
