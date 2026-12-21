@@ -81,7 +81,7 @@ the other PCs ("Trusted Root Certification Authorities") to remove the warning. 
 - **Automatic**: every day from the chosen time (13:00 by default) in **Settings → Backups**: a consistent copy of the
   database, the encryption key and all files. The last 14 database copies are kept; files are copied only if new or changed.
   The default folder is `backup/` next to the app. **Choose one on another disk or a synced one**, otherwise a PC failure
-  takes the backups with it. Database files you put in its `db` folder yourself are neither counted nor removed. If the installation has
+  takes the backups with it. It must be a full path outside the data folder. A file that cannot be read is reported and does not stop the others from being copied. Database files you put in its `db` folder yourself are neither counted nor removed. If the installation has
   private folders outside Git (`server/src/private`, `tests/private`, `docs/private`, `documentazione`), they are copied to `privato/<date>` on the days they change.
 - **Restore**: with Wattly stopped, run `scripts/windows/ripristina_backup.ps1 -Backup "<backup folder>"` (`-Elenco` lists the copies; without a choice it
   uses the latest). The current `data` folder is not deleted: it is renamed `data_prima_del_ripristino_<date>`.
@@ -136,6 +136,8 @@ supply codes. The mailbox password is stored encrypted and must be entered again
   period. New contracts with no expected commission take the most specific valid amount. The agent's **commission level** (e.g. 4.5) is set in
   the mandate, for all suppliers or one by one, with its start date: the level in force on the signing date counts, and changing it does not
   touch contracts already entered. An amount without a level applies to all. *Copy from another mandate* copies the amounts of a plan.
+- **Rule checks**: an identity document is valid through its expiry date; for companies and condominiums the representative's document counts.
+  The date of an attached bill is not read: when a supplier asks for a recent one, check it yourself.
 - **Tables**: click the headers to sort; **Columns** chooses what to show. On a phone, rows become cards.
 
 ## Portal sync

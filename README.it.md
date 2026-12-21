@@ -71,7 +71,8 @@ un certificato proprio con le variabili `HTTPS_PFX` e `HTTPS_PASSPHRASE`.
   copia coerente del database, chiave di cifratura e tutti i file (documenti, modulistica, modelli).
   Si tengono le ultime 14 copie del database; i file sono copiati solo se nuovi o modificati.
   Cartella predefinita `backup/` accanto all'app: **conviene indicarne una su un altro disco o sincronizzata**
-  (OneDrive, Google Drive), altrimenti un guasto del PC fa perdere anche le copie.
+  (OneDrive, Google Drive), altrimenti un guasto del PC fa perdere anche le copie. Serve un percorso completo, fuori dalla cartella dei dati.
+  Un file che non si riesce a leggere viene segnalato e non ferma la copia degli altri.
   I database messi a mano nella sua cartella `db` non si contano e non vengono tolti. Se l'installazione ha cartelle private fuori da Git
   (`server/src/private`, `tests/private`, `docs/private`, `documentazione`), vengono copiate in `privato/<data>` nei giorni in cui cambiano.
 - **Ripristino**: a gestionale spento, `scripts/windows/ripristina_backup.ps1 -Backup "<cartella delle copie>"` (elenca le copie con `-Elenco`, sceglie l'ultima
@@ -145,6 +146,9 @@ stipula; *Applica alle pratiche senza importo* completa quelle già inserite, se
 Il **livello provvigionale** dell'agente (es. 4,5) si scrive nel mandato, uguale per tutti i fornitori o diverso per ognuno, con il giorno da cui vale:
 conta quello in vigore alla data di stipula, e cambiarlo non modifica le pratiche già inserite. Un importo senza livello vale per tutti.
 *Copia da un altro mandato* riporta gli importi di un piano, saltando quelli già presenti e i fornitori che il mandato di arrivo non ha.
+
+**Verifica delle regole**: il documento d'identità vale fino al giorno della scadenza compreso; per aziende e condomini conta quello di chi li rappresenta.
+La data della bolletta allegata non viene letta: se il fornitore ne chiede una recente, va controllata a mano.
 
 Le tabelle si ordinano cliccando le intestazioni; nelle principali il pulsante **Colonne** sceglie cosa mostrare e
 la scelta viene ricordata per ogni utente. Su telefono le righe diventano schede, con il menu **Ordina per** al posto delle intestazioni. In *Scadenzario* e *Contratti*
