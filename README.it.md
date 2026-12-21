@@ -85,7 +85,7 @@ un certificato proprio con le variabili `HTTPS_PFX` e `HTTPS_PASSPHRASE`.
 |---|---|
 | **Oggi** | Solo ciò che richiede un'azione: pratiche KO (dal portale e inserite a mano), cambi di stato dal portale, clienti con fornitura in scadenza, documenti d'identità in scadenza. Su un gestionale nuovo mostra i **Primi passi** (organizzazione, mandati, portale se presente, primi clienti). |
 | **Clienti** | Consultare, aggiornare e inserire clienti. In cima alla scheda il percorso della pratica (dati, utenza, verifica, PDA, pratica, esito) evidenzia il passo successivo in base alla situazione: pratica nuova, KO, rinnovo in scadenza, firmata da caricare, in attesa di esito, documento scaduto. Nella scheda: Anagrafica, Utenze, Pratiche, Note e cronologia, Tutti gli allegati. Nuovo cliente anche partendo da una bolletta. |
-| **Pratiche** | *Scadenzario* (solo forniture con una scadenza, la più vicina in alto; le già scadute in fondo), *Contratti* (tutti), *Stato sul portale* (come risulta al mandante), *Riepilogo*. |
+| **Pratiche** | *Scadenzario* (solo forniture con una scadenza, la più vicina in alto; le già scadute in fondo), *Contratti* (tutti), *Stato sul portale* (come risulta al mandante), *Riepilogo* (totali di clienti, scadenze e pratiche; provvigioni con le stesse cifre di *Importi*). |
 | **Provvigioni** | *Importi* (pagate, da fatturare, in lavorazione, perse per KO; con un portale collegato, anche i totali contati come nella sua dashboard), *Piani dal portale* con PDF, *Piani dei mandati* inseriti a mano per chi non ha un portale collegato. |
 | **Offerte e moduli** | CTE e modulistica dei mandanti, PDA precompilate, scheda raccolta dati e suoi modelli PDF, regole dei mandanti, verifica di fattibilità. |
 | **Mandati e portali** | I passi per iniziare, in ordine: *Agenzie*, *Portali*, *Mandati* (con i codici agente: nessuno, uno o più per mandato), *I miei accessi*. In alto si vede cosa è fatto e qual è il prossimo passo. |
@@ -183,7 +183,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - `npm run start` — avvia il server compilato su `0.0.0.0:3000` (porta e indirizzo modificabili con `PORT` e `HOST`).
 - `npm run verifica` (dopo `npm run build`) — **tutte le verifiche**: controllo dei tipi, test di regole e traduzioni, login e isolamento,
   Scheda raccolta dati (PDF andata e ritorno), nuovo cliente da bolletta, sicurezza e copie, import, controlli in inserimento, piani provvigionali. Usano solo cartelle temporanee con dati inventati: il database reale
-  non viene toccato. Da eseguire dopo ogni modifica al codice. Le prove girano insieme (circa 1 minuto); con `VERIFICA_PARALLELE=1` una alla volta.
+  non viene toccato. Da eseguire dopo ogni modifica al codice. Le prove girano insieme (meno di un minuto); con `VERIFICA_PARALLELE=1` una alla volta.
 - `npm run test:sicurezza`, `npm run test:import` — le singole verifiche.
 - `npm run build-pdf` — rigenera i modelli PDF della scheda raccolta dati.
 
@@ -226,7 +226,9 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - **PDF**: Scheda raccolta dati in `server/src/pdf/` (`scheda-to-client.ts` dal modulo alla scheda, `scheda-prefill.ts` il contrario:
   un campo nuovo va in entrambi); i modelli PDA dei fornitori sono moduli privati (parti comuni in `server/src/pda/templates/`).
 - **Provvigioni**: `commission_plans` contiene i piani del portale, `mandate_plans` quelli inseriti a mano
-  (`server/src/services/mandate-plans.ts`, solo mandati senza portale).
+  (`server/src/services/mandate-plans.ts`, solo mandati senza portale). I totali si calcolano solo in
+  `server/src/services/commissions.ts`, usato da *Importi* e *Riepilogo*: righe del portale più pratiche dei mandati senza portale.
+  Non sommare gli importi dalla tabella `contracts`: mancherebbero le righe del portale senza pratica (es. domiciliazioni).
 - **Caricamenti e scaricamenti**: ogni `multer(...)` vuole `defParamCharset: 'utf8'`, altrimenti i nomi dei file con accenti si storpiano.
   `res.download` su un percorso assoluto vuole `{ dotfiles: 'allow' }`: Express 5 rifiuta i percorsi con una cartella che inizia con un punto.
 - **Lingue**: i testi dell'interfaccia si scrivono in italiano con `tr('…', { nome })` (`web/src/i18n`) e l'inglese va in

@@ -94,7 +94,7 @@ the other PCs ("Trusted Root Certification Authorities") to remove the warning. 
 |---|---|
 | **Today** | Only what needs action: KO contracts (from the portal and entered by hand), status changes, supplies and identity documents about to expire. On a new installation it shows the **Getting started** steps. |
 | **Clients** | View, update and add clients. The steps at the top of each record (details, supply, check, PDA, contract, outcome) highlight the next one for the client's situation: new contract, KO, renewal due, signed and to be uploaded, waiting for the outcome, expired document. Tabs: details, supplies, contracts, notes and history, attachments. A new client can also be started from a bill. |
-| **Contracts** | *Expiry schedule* (only supplies with an expiry date, nearest first; already expired at the bottom), *Contracts* (all), *Status on the portal*, *Summary*. |
+| **Contracts** | *Expiry schedule* (only supplies with an expiry date, nearest first; already expired at the bottom), *Contracts* (all), *Status on the portal*, *Summary* (totals of clients, expiries and contracts; commissions with the same figures as *Amounts*). |
 | **Commissions** | *Amounts* (paid, to be invoiced, in progress, lost to a KO; with a portal connected, also the totals counted as on its dashboard), *Plans from the portal*, *Mandate plans* entered by hand when no portal is connected. |
 | **Offers and forms** | Principals' CTEs and forms, prefilled PDAs, data collection form and its PDF templates, principals' rules, feasibility check. |
 | **Mandates and portals** | The setup steps in order: *Agencies*, *Portals*, *Mandates*, *My sign-ins*. The bar at the top shows what is done and the next step. |
@@ -154,7 +154,7 @@ Everything the app uses is in `data/` (excluded from Git):
 - `npm run aggiorna`: rebuilds everything.
 - `npm run start`: starts the built server on `0.0.0.0:3000` (change with `PORT` and `HOST`).
 - `npm run verifica`: **all checks**: types, rules and translations, sign-in and isolation, PDF round trip, new client from a bill,
-  security and backups, import, entry checks, commission plans. Run `npm run build` first. They use only temporary folders with made-up data and take about
+  security and backups, import, entry checks, commission plans. Run `npm run build` first. They use only temporary folders with made-up data and take less than
   a minute. `VERIFICA_PARALLELE=1` runs them one at a time.
 - `npm run test:sicurezza`, `npm run test:import`: single checks.
 - `npm run build-pdf`: regenerates the PDF templates of the data collection form.
@@ -169,6 +169,9 @@ Everything the app uses is in `data/` (excluded from Git):
 - **Database**: the initial schema is in `db/schema-sql.ts`. Every later change is a new numbered version in `db/versions.ts`, also
   described in `schema.ts` (a test compares the two).
 - **Identity checks**: every save of clients and supplies goes through `server/src/services/client-identity.ts`; errors carry `field`.
+- **Commissions**: totals are worked out only in `server/src/services/commissions.ts`, used by both *Amounts* and *Summary*: portal rows
+  plus contracts of mandates without a portal. Do not add up amounts from the `contracts` table: portal rows without a contract (such as
+  direct debits) would be missing.
 - **Uploads and downloads**: every `multer(...)` needs `defParamCharset: 'utf8'`, or accented file names are garbled. `res.download` on an
   absolute path needs `{ dotfiles: 'allow' }`, because Express 5 refuses paths with a folder starting with a dot.
 - **Languages**: write interface texts in Italian with `tr('…', { name })` (`web/src/i18n`) and add the English to
