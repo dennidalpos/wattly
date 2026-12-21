@@ -21,6 +21,10 @@ export interface SupplierRulesConfig {
   allowVolturaGasWithBonusSociale?: boolean;
   volturaOnlyLuce?: boolean;
   volturaOnlySameProfile?: boolean;
+  /** Voltura non ammessa in media tensione. */
+  blockVolturaMediumVoltage?: boolean;
+  /** Voltura non ammessa da azienda a privato: il vecchio intestatario non è registrato, quindi è un avviso da controllare. */
+  blockVolturaBusinessToPrivate?: boolean;
   requireRidFor?: Array<'PRIVATE' | 'BUSINESS' | 'CONDOMINIUM' | 'ALTRI_USI_CF'>;
   requireRidAboveKwh?: number;
   requireRidAboveSmc?: number;
@@ -233,6 +237,22 @@ export function evaluateSupplierRules(input: RuleCheckInput): RuleValidationRepo
         code: 'VOLTURA_BONUS_SOCIALE',
         title: 'Voltura Gas bloccata per Bonus Sociale attivo',
         detail: 'Non è possibile effettuare volture gas se il cliente usufruisce di bonus sociale.'
+      });
+    }
+    if (r.blockVolturaMediumVoltage && sp?.tensione === 'MT') {
+      blockers.push({
+        severity: 'BLOCKER',
+        code: 'VOLTURA_MT_BLOCKED',
+        title: `${r.name}: voltura non ammessa in Media Tensione`,
+        detail: 'Il vademecum esclude la voltura per le forniture in Media Tensione.'
+      });
+    }
+    if (r.blockVolturaBusinessToPrivate && isPriv) {
+      warnings.push({
+        severity: 'WARNING',
+        code: 'VOLTURA_BUSINESS_TO_PRIVATE',
+        title: `${r.name}: voltura da azienda a privato non ammessa`,
+        detail: 'Verificare che il vecchio intestatario non sia un\'azienda.'
       });
     }
     if (r.requireGasReadingOnVoltura && (ct.commodity === 'GAS' || ct.commodity === 'DUAL') && !sp?.gasLettura) {

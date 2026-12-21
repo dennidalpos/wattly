@@ -31,6 +31,8 @@ export function describeRules(r: Partial<SupplierRulesConfig>): RuleSection[] {
     r.volturaOnlyLuce && tr('solo luce'),
     r.volturaOnlySameProfile && tr('solo tra clienti dello stesso tipo'),
     r.requireGasReadingOnVoltura && tr('per il gas serve la lettura del contatore'),
+    r.blockVolturaMediumVoltage && tr('non in media tensione'),
+    r.blockVolturaBusinessToPrivate && tr('non da azienda a privato'),
     !r.volturaOnlyLuce && r.allowVolturaGasWithBonusSociale === false && tr('gas non ammesso con bonus sociale')
   ].filter(Boolean).join('; '));
   add(who, tr('Deleghe'), r.allowDelegation && DELEGATIONS[r.allowDelegation]);

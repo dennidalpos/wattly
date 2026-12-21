@@ -1573,5 +1573,7 @@
   "{{n}} contratti": "{{n}} contracts",
   "Energia": "Energy",
   "{{n}} contratti: {{luce}} luce, {{gas}} gas": "{{n}} contracts: {{luce}} electricity, {{gas}} gas",
-  "Archivio (fuori dal totale)": "Archive (not in the total)"
+  "Archivio (fuori dal totale)": "Archive (not in the total)",
+  "non in media tensione": "not in medium voltage",
+  "non da azienda a privato": "not from business to private"
 }

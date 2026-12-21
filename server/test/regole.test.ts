@@ -181,6 +181,20 @@ describe('regole dei fornitori: casi particolari luce e gas', async () => {
     assert.equal(note(['CF: generale', 'Gas CF: G1'], false, 'GAS'), 'Gas CF: G1');
     assert.match(note(['Luce CF: L1'], false, 'GAS') || '', /^Verifica/);
   });
+  test('voltura: blocco in media tensione, avviso da azienda a privato', () => {
+    const codes = (clientType: 'PRIVATE' | 'BUSINESS', operationType: 'VOLTURA' | 'SWITCH', tensione: string | null, on = true) => {
+      const r = evaluateSupplierRules({
+        supplierSlug: 'alfa',
+        supplierRules: { slug: 'alfa', name: 'Alfa', priorityRank: 1, isActiveMandate: true, allowedProfiles: ['PRIVATE', 'BUSINESS'], allowedOperations: ['SWITCH', 'VOLTURA'], blockVolturaMediumVoltage: on, blockVolturaBusinessToPrivate: on },
+        client: { clientType }, supplyPoint: { commodity: 'LUCE', tensione }, contract: { commodity: 'LUCE', operationType }
+      });
+      return [r.blockers.some((b) => b.code === 'VOLTURA_MT_BLOCKED'), r.warnings.some((w) => w.code === 'VOLTURA_BUSINESS_TO_PRIVATE')];
+    };
+    assert.deepEqual(codes('BUSINESS', 'VOLTURA', 'MT'), [true, false]);
+    assert.deepEqual(codes('PRIVATE', 'VOLTURA', null), [false, true]);
+    assert.deepEqual(codes('PRIVATE', 'SWITCH', 'MT'), [false, false], 'solo per le volture');
+    assert.deepEqual(codes('PRIVATE', 'VOLTURA', 'MT', false), [false, false], 'solo se la regola è attiva');
+  });
   test('blocco P.IVA + uso domestico: per tutti o solo per una fornitura', () => {
     const blocked = (rule: boolean | 'LUCE' | 'GAS' | undefined, c: 'LUCE' | 'GAS' | 'DUAL') =>
       check({ blockVatNumberDomesticUse: rule }, true, c).blockers.some((b) => b.code === 'BORDERLINE_PIVA_DOMESTICO_BLOCKED');
