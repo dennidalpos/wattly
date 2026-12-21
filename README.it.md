@@ -199,8 +199,8 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - `npm run test:sicurezza`, `npm run test:import`, `npm run test:interfaccia` — le singole verifiche.
 - `npm run demo` — apre il gestionale con dati inventati su `http://localhost:3100`, in una cartella temporanea cancellata alla chiusura.
 - `npm run schermate` — rifà le schermate del README sugli stessi dati inventati.
-- `npm run build-pdf` — rigenera i modelli PDF della scheda raccolta dati con l'intestazione standard. Un'installazione esistente tiene i
-  modelli vecchi: per avere i campi aggiunti dopo, salvare l'intestazione della scheda nel gestionale, che li rigenera con la propria intestazione.
+- `npm run build-pdf` — rigenera i modelli PDF della scheda raccolta dati con l'intestazione salvata nel gestionale. Di solito non serve:
+  all'avvio Wattly riconosce i modelli di una versione precedente e li rigenera da solo.
 
 ### Per chi modifica il codice
 

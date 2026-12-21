@@ -4,11 +4,13 @@
  * Genera i due moduli PDF universali compilabili v3.0 (Privati e Aziende/Condomini) in formato A4 (2 pagine),
  * compatibili al 100% con tutti i campi di backup-v2.0 + estensioni autorevoli per gli 11 fornitori a mandato.
  */
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { execFileSync } from 'node:child_process';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1023,7 +1025,7 @@ function pdfEscape(str) {
   return String(str).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
 }
 
-function injectAcroForm(pdfBuf, measureData, jsCode) {
+function injectAcroForm(pdfBuf, measureData, jsCode, mark = '') {
   const raw = pdfBuf.toString('latin1');
   const sxIdx = raw.lastIndexOf('startxref');
   const sxMatch = raw.substring(sxIdx).match(/startxref\s+(\d+)/);
@@ -1191,6 +1193,7 @@ function injectAcroForm(pdfBuf, measureData, jsCode) {
   let pos = 0;
   const pushBuf = (b) => { chunks.push(b); pos += b.length; };
   pushBuf(Buffer.from([0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34, 0x0A, 0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A]));
+  if (mark) pushBuf(Buffer.from(`${MARK_PREFIX}${mark}\n`, 'latin1'));
   const totalObjs = nextId;
   const offsets = new Array(totalObjs).fill(0);
   for (let id = 1; id < totalObjs; id++) {
@@ -1208,7 +1211,7 @@ function injectAcroForm(pdfBuf, measureData, jsCode) {
   return Buffer.concat(chunks);
 }
 
-function buildOne(browser, name, htmlContent, outPath, jsCode) {
+function buildOne(browser, name, htmlContent, outPath, jsCode, mark) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'moduli-v3-'));
   const htmlPath = path.join(tmpDir, `${name}.html`);
   const rawPdfPath = path.join(tmpDir, `${name}-raw.pdf`);
@@ -1237,7 +1240,7 @@ function buildOne(browser, name, htmlContent, outPath, jsCode) {
       throw new Error(`ERRORE PAGINE in ${name}: attese 2 pagine A4, trovate ${pageMatches ? pageMatches.length : 0}`);
     }
 
-    const finalPdf = injectAcroForm(rawPdfBuf, measureData, jsCode);
+    const finalPdf = injectAcroForm(rawPdfBuf, measureData, jsCode, mark);
     // Written aside, then renamed: stopping halfway never leaves a truncated template
     fs.writeFileSync(`${outPath}.tmp`, finalPdf);
     fs.renameSync(`${outPath}.tmp`, outPath);
@@ -1247,26 +1250,69 @@ function buildOne(browser, name, htmlContent, outPath, jsCode) {
   }
 }
 
+const DEFAULT_CONFIG = {
+  agencyName: 'WATTLY',
+  subtitle: 'SCHEDA UNIVERSALE RACCOLTA DATI LUCE & GAS',
+  versionLabel: '3.0',
+  defaultFooterNote: 'Modulo universale raccolta dati conforme ai requisiti dei mandanti Energia & Gas.'
+};
+
+/** PDF comment that says which version of this program made the template. */
+const MARK_PREFIX = '%WattlyForm ';
+
+/**
+ * Fingerprint of the form made by this version of the program (fields, layout, scripts). The header is not part of it:
+ * changing the header does not make a template old, changing the program does.
+ */
+export function formFingerprint() {
+  const parts = [buildPrivatiHtml(DEFAULT_CONFIG), buildBusinessHtml(DEFAULT_CONFIG), buildPdfValidationJs(getBelfioreTableString()), injectAcroForm.toString()];
+  return crypto.createHash('sha256').update(parts.join('\n').replace(/\r\n/g, '\n')).digest('hex').slice(0, 16);
+}
+
+/** Fingerprint written in a template; empty when the file is missing or was made before fingerprints existed. */
+export function templateFingerprint(filePath) {
+  let fd;
+  try { fd = fs.openSync(filePath, 'r'); } catch { return ''; }
+  try {
+    const head = Buffer.alloc(256);
+    const n = fs.readSync(fd, head, 0, head.length, 0);
+    return head.toString('latin1', 0, n).match(/%WattlyForm ([0-9a-f]{16})/)?.[1] || '';
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+/** Header saved in Settings; empty without a database (the standard header is used). */
+function savedConfig() {
+  const file = path.join(DATA_DIR, 'wattly.db');
+  if (!fs.existsSync(file)) return {};
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    db.exec('PRAGMA busy_timeout = 5000;');
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'pdf_template_settings'").get()) return {};
+    return db.prepare(`SELECT agency_name AS agencyName, subtitle, version_label AS versionLabel, default_footer_note AS defaultFooterNote
+      FROM pdf_template_settings LIMIT 1`).get() || {};
+  } finally {
+    db.close();
+  }
+}
+
 export function buildUniversalTemplates(customConfig = {}, templatesDir = TEMPLATES_DIR) {
   fs.mkdirSync(templatesDir, { recursive: true });
-  const cfg = {
-    agencyName: customConfig.agencyName || 'WATTLY',
-    subtitle: customConfig.subtitle || 'SCHEDA UNIVERSALE RACCOLTA DATI LUCE & GAS',
-    versionLabel: customConfig.versionLabel || '3.0',
-    defaultFooterNote: customConfig.defaultFooterNote || 'Modulo universale raccolta dati conforme ai requisiti dei mandanti Energia & Gas.'
-  };
+  const cfg = Object.fromEntries(Object.entries(DEFAULT_CONFIG).map(([k, v]) => [k, customConfig[k] || v]));
   const browser = findBrowser();
   const belfTable = getBelfioreTableString();
   const jsCode = buildPdfValidationJs(belfTable);
+  const mark = formFingerprint();
   const privOut = path.join(templatesDir, 'modulo-privati-luce-gas-v3.pdf');
   const busOut = path.join(templatesDir, 'modulo-business-luce-gas-v3.pdf');
 
-  const privInfo = buildOne(browser, 'privati-v3', buildPrivatiHtml(cfg), privOut, jsCode);
-  const busInfo = buildOne(browser, 'business-v3', buildBusinessHtml(cfg), busOut, jsCode);
+  const privInfo = buildOne(browser, 'privati-v3', buildPrivatiHtml(cfg), privOut, jsCode, mark);
+  const busInfo = buildOne(browser, 'business-v3', buildBusinessHtml(cfg), busOut, jsCode, mark);
   return { privOut, busOut, privInfo, busInfo };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename)) {
-  const res = buildUniversalTemplates();
+  const res = buildUniversalTemplates(savedConfig());
   console.log('[OK] Template PDF v3.0 generati:', JSON.stringify(res));
 }

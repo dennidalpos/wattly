@@ -30,7 +30,6 @@ function failAll(err: Error) {
 function getWorker(): Worker {
   if (worker) return worker;
   const w = new Worker(WORKER_FILE);
-  w.unref();
   w.on('message', (m: { id: number; ok: boolean; result?: PdfTextResult; error?: string }) => {
     const p = pending.get(m.id);
     if (!p) return;
@@ -41,6 +40,7 @@ function getWorker(): Worker {
   });
   w.on('error', (e) => { failAll(e); worker = null; });
   w.on('exit', () => { failAll(new Error('Lettura PDF interrotta')); worker = null; });
+  w.unref(); // dopo i gestori: aggiungerne uno terrebbe aperto il processo
   worker = w;
   return w;
 }

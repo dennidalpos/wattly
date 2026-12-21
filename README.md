@@ -169,8 +169,8 @@ Everything the app uses is in `data/` (excluded from Git):
 - `npm run test:sicurezza`, `npm run test:import`, `npm run test:interfaccia`: single checks.
 - `npm run demo`: opens the app on made-up data at `http://localhost:3100`, in a temporary folder deleted when you close it.
 - `npm run schermate`: retakes the README screenshots on the same made-up data.
-- `npm run build-pdf`: regenerates the PDF templates of the data collection form with the standard header. An existing installation
-  keeps its old templates: to get fields added later, save the form header in the app instead, which rebuilds them with your own header.
+- `npm run build-pdf`: regenerates the PDF templates of the data collection form with the header saved in the app. Rarely needed:
+  at startup Wattly recognises templates made by an earlier version and rebuilds them by itself.
 
 ## For developers
 

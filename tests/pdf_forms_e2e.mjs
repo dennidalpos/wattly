@@ -2,15 +2,17 @@
 // valori del modulo → import (crea cliente e utenze) → precompilazione → PDF compilato → rilettura del PDF → aggiornamento.
 // Cartella dati temporanea con i soli modelli PDF: nessun dato reale. Uso (da app/): node tests/pdf_forms_e2e.mjs [file.json]
 // Con un file come argomento salva tutte le risposte: utile per confrontare il comportamento prima e dopo una modifica.
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import { adminSession, checker, removeData, session, startServer, tempDataDir } from './helpers.mjs';
+import path from 'node:path';
+import { adminSession, APP, checker, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
 process.removeAllListeners('warning');
 const { computeCF } = await import('../shared/src/validators.ts');
 
 const dumpFile = process.argv[2];
 const DATA = tempDataDir('wattly_pdfforms_', { withTemplates: true });
-const srv = startServer(DATA, 3413);
+let srv = startServer(DATA, 3413);
 const c = checker();
 const { check } = c;
 const dump = {};
@@ -168,6 +170,32 @@ try {
   check((await G.call('POST', '/api/pdf-forms/generate', { mode: 'privati', values: {}, checkboxes: {}, saveToClientId: 1 })).status === 403, 'altro agente: salvataggio negato');
   check((await G.call('POST', '/api/pdf-forms/generate', { mode: 'privati', values: {}, checkboxes: {}, attachToClient: true, attachClientId: 1 })).status === 403, 'altro agente: allegato negato');
   check((await G.call('PUT', '/api/pdf-forms/templates/settings', {})).status === 403, 'agente: intestazione dei modelli non modificabile');
+
+  // Un modello di una versione precedente si rigenera all'avvio con l'intestazione salvata; uno aggiornato non si tocca
+  const files = ['privati', 'business'].map((m) => path.join(DATA, 'templates', `modulo-${m}-luce-gas-v3.pdf`));
+  const marks = () => files.map((f) => fs.readFileSync(f).toString('latin1', 0, 256).match(/%WattlyForm (\w+)/)?.[1] || '');
+  const saved = await A.call('PUT', '/api/pdf-forms/templates/settings', { agencyName: 'AGENZIA PROVA', subtitle: 'SOTTOTITOLO PROVA', versionLabel: '9.7', defaultFooterNote: 'Nota di prova.' });
+  const good = marks();
+  check(saved.status === 200 && good[0] && good[0] === good[1], 'i modelli portano il segno della versione', good.join(' '));
+  const headerOf = async (f) => {
+    const { extractPdfText } = await import('../server/src/services/pdf-text.ts');
+    return (await extractPdfText(new Uint8Array(fs.readFileSync(f)))).text;
+  };
+  const restart = async () => { srv.stop(); await new Promise((r) => setTimeout(r, 500)); srv = startServer(DATA, 3413); await srv.ready(); };
+  const times = () => files.map((f) => fs.statSync(f).mtimeMs).join('|');
+  const t0 = times();
+  await restart();
+  await A.call('GET', '/api/pdf-forms/templates/privati/blank');
+  check(times() === t0, 'riavvio: i modelli aggiornati non si rigenerano');
+  // Modello vecchio: senza segno e con un campo in meno
+  for (const f of files) fs.writeFileSync(f, Buffer.from(fs.readFileSync(f).toString('latin1').replace(/%WattlyForm \w+/, (x) => '%'.padEnd(x.length, '-')).replace('(rapp_res_via)', '(rapp_res_old)'), 'latin1'));
+  check(marks().join('') === '', 'modello vecchio preparato');
+  await restart();
+  const fresh = await A.call('GET', '/api/pdf-forms/templates/business/blank');
+  check(fresh.status === 200 && fresh.body.includes('(rapp_res_via)') && marks().join() === good.join(), 'riavvio: il modello vecchio è sostituito', marks().join(' '));
+  check((await Promise.all(files.map(headerOf))).every((t) => t.includes('AGENZIA PROVA') && t.includes('9.7')), 'l\'intestazione salvata resta');
+  const cli = spawnSync(process.execPath, ['server/src/pdf/build-moduli-v3.mjs'], { cwd: APP, env: { ...process.env, APP_DATA_DIR: DATA }, encoding: 'utf8' });
+  check(cli.status === 0 && (await headerOf(files[0])).includes('AGENZIA PROVA'), 'npm run build-pdf tiene l\'intestazione', cli.stderr.slice(0, 200));
 } catch (e) {
   c.fail();
   console.error(e);
