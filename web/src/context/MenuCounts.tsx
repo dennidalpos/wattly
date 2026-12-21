@@ -1,0 +1,42 @@
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { api, DATA_CHANGED_EVENT } from '../api/client';
+import { tr } from '../i18n';
+import { usePortal } from './PortalContext';
+
+interface Counts { expiring: number; ko: number }
+const Ctx = createContext<Counts | null>(null);
+
+/** Contatori del menu: gli stessi numeri di Oggi. Si aggiornano cambiando pagina, dopo un salvataggio e dopo il portale. */
+export function MenuCountsProvider({ children }: { children: React.ReactNode }) {
+  const { pathname } = useLocation();
+  const { lastFinishedAt } = usePortal();
+  const [counts, setCounts] = useState<Counts | null>(null);
+  useEffect(() => {
+    let timer: number | undefined;
+    let seq = 0;
+    const load = () => {
+      const mine = ++seq;
+      api<Counts>('/api/dashboard/counts').then((r) => { if (mine === seq) setCounts(r); }).catch(() => { /* restano gli ultimi numeri */ });
+    };
+    const later = () => { window.clearTimeout(timer); timer = window.setTimeout(load, 300); };
+    load();
+    window.addEventListener(DATA_CHANGED_EVENT, later);
+    return () => { seq++; window.clearTimeout(timer); window.removeEventListener(DATA_CHANGED_EVENT, later); };
+  }, [pathname, lastFinishedAt]);
+  return <Ctx.Provider value={counts}>{children}</Ctx.Provider>;
+}
+
+/** Numero accanto a una voce del menu; con zero non compare nulla. */
+export function MenuCount({ to }: { to: string }) {
+  const counts = useContext(Ctx);
+  const n = to === '/pratiche/scadenze' ? counts?.expiring : to === '/pratiche/contratti' ? counts?.ko : 0;
+  if (!n) return null;
+  const ko = to === '/pratiche/contratti';
+  const label = ko ? tr('Pratiche KO: {{n}}', { n }) : tr('Forniture da ricontattare: {{n}}', { n });
+  return (
+    <span title={label} className={`shrink-0 rounded-full px-1.5 text-xs font-bold tabular-nums text-white ${ko ? 'bg-rose-800' : 'bg-amber-800'}`}>
+      <span aria-hidden="true">{n}</span><span className="sr-only">{label}</span>
+    </span>
+  );
+}

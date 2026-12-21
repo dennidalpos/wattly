@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { ExternalLink, Handshake, Pencil, Plug, Plus, Trash2 } from 'lucide-react';
 import { api, can } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import { useRememberedFilter } from '../../context/PreferencesContext';
+import { ColumnPicker } from '../../components/ColumnPicker';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { Button, CardHeader, cardClass, DataTable, EmptyState, IconButton, Select, useDataTable, useToast, type DataColumn } from '../../components/ui';
 import { MandatePanel } from './forms';
@@ -24,8 +26,11 @@ export function MandatesPage() {
   const { user } = useAuth();
   const canAll = can(user, 'mandates.manage');
   const { mandates, portals, users, loading, reload } = useMandateData();
-  const [agentFilter, setAgentFilter] = useState('');
-  const [showCeased, setShowCeased] = useState(false);
+  const [savedAgent, setAgentFilter] = useRememberedFilter('mandates.agent');
+  const [ceasedPref, setCeasedPref] = useRememberedFilter('mandates.ceased');
+  const showCeased = ceasedPref === '1';
+  // Un agente ricordato ma non più in elenco non deve nascondere i mandati senza dirlo
+  const agentFilter = canAll && users.length > 1 && users.some((u) => String(u.id) === savedAgent) ? savedAgent : '';
   const [edit, setEdit] = useState<Mandate | 'new' | null>(null);
 
   const visible = useMemo(
@@ -55,7 +60,7 @@ export function MandatesPage() {
   const columns: DataColumn<Mandate, MCol>[] = [
     { key: 'agent', label: tr('Agente'), defaultVisible: canAll, className: 'font-semibold', sortValue: (m) => m.userName || '', render: (m) => m.userName },
     {
-      key: 'label', label: tr('Mandato'), primary: true, sortValue: (m) => m.label,
+      key: 'label', label: tr('Mandato'), primary: true, required: true, sortValue: (m) => m.label,
       render: (m) => <><div className="font-bold text-slate-900">{m.label}</div><div className="text-muted">{m.kind === 'DIRETTO' ? tr('Mandato diretto') : tr('Tramite agenzia / terzista')}</div></>
     },
     { key: 'suppliers', label: tr('Fornitori'), className: 'max-w-xs', render: (m) => (m.suppliers.length ? m.suppliers.map((s) => s.name).join(', ') : <span className="text-muted">{tr('tutti')}</span>) },
@@ -73,7 +78,7 @@ export function MandatesPage() {
       )
     }
   ];
-  const table = useDataTable({ rows: visible, columns, rowKey: (m) => m.id, defaultSort: { key: canAll ? 'agent' : 'label' } });
+  const table = useDataTable({ rows: visible, columns, rowKey: (m) => m.id, persistKey: 'mandates', defaultSort: { key: canAll ? 'agent' : 'label' } });
   const add = <Button onClick={() => setEdit('new')} variant="primary"><Plus className="w-4 h-4" /> {tr('Nuovo mandato')}</Button>;
 
   return (
@@ -90,7 +95,8 @@ export function MandatesPage() {
                 {users.map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
               </Select>
             )}
-            {ceased > 0 && <label className="flex items-center gap-1 text-slate-600"><input type="checkbox" checked={showCeased} onChange={(e) => setShowCeased(e.target.checked)} /> {tr('mostra cessati')} ({ceased})</label>}
+            {ceased > 0 && <label className="flex items-center gap-1 text-slate-600"><input type="checkbox" checked={showCeased} onChange={(e) => setCeasedPref(e.target.checked ? '1' : '')} /> {tr('mostra cessati')} ({ceased})</label>}
+            {visible.length > 0 && <ColumnPicker cols={table.cols} />}
             {visible.length > 0 && add}
           </>
         }

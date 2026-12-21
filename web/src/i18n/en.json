@@ -589,8 +589,6 @@
   "scadute": "expired",
   "in scadenza 30gg": "expiring in 30 days",
   "valide": "valid",
-  "Nessun documento scaduto o in scadenza entro 30gg.": "No document expired or expiring within 30 days.",
-  "Scadenza doc: {{v}}": "Document expiry: {{v}}",
   "Volumi per fornitore": "Volumes by supplier",
   "Nessuna pratica presente.": "No contracts.",
   "Scarica i dati": "Download data",
@@ -1575,5 +1573,13 @@
   "{{n}} contratti: {{luce}} luce, {{gas}} gas": "{{n}} contracts: {{luce}} electricity, {{gas}} gas",
   "Archivio (fuori dal totale)": "Archive (not in the total)",
   "non in media tensione": "not in medium voltage",
-  "non da azienda a privato": "not from business to private"
+  "non da azienda a privato": "not from business to private",
+  "Cerca nel gestionale": "Search the app",
+  "Pagine": "Pages",
+  "Risultati": "Results",
+  "Ricerca in corso…": "Searching…",
+  "Nessun risultato per «{{q}}».": "No results for “{{q}}”.",
+  "Cliente, POD/PDR, indirizzo, codice pratica, pagina…": "Client, POD/PDR, address, contract code, page…",
+  "Pratiche KO: {{n}}": "KO contracts: {{n}}",
+  "Forniture da ricontattare: {{n}}": "Supplies to contact again: {{n}}"
 }

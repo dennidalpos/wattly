@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, BookOpen, CalendarClock, Euro, FileWarning, Users, XCircle } from 'lucide-react';
+import { AlertTriangle, BookOpen, CalendarClock, Euro, Users, XCircle } from 'lucide-react';
 import { api } from '../api/client';
-import { ClientTypeBadge } from '../components/StatusBadge';
-import { DataTable, LoadError, PageSkeleton, StatCard, useDataTable, type DataColumn, CardHeader, cardClass, ScrollBox } from '../components/ui';
-import { fmtDate, fmtEuro } from '../lib/format';
+import { DataTable, LoadError, PageSkeleton, StatCard, useDataTable, type DataColumn, CardHeader, cardClass } from '../components/ui';
+import { fmtEuro } from '../lib/format';
 import { tr } from '../i18n';
 
 interface DashboardData {
@@ -22,13 +21,6 @@ interface DashboardData {
     commissionPaid: number;
     commissionExpected: number;
   };
-  docAlerts: Array<{
-    id: number;
-    display_name: string;
-    client_type: string;
-    doc_scadenza: string | null;
-    visura_date: string | null;
-  }>;
   bySupplier: Array<{
     supplier_name: string;
     total: number;
@@ -103,30 +95,9 @@ export function DashboardPage() {
         </Link>
       </div>
 
-      <div className="grid lg:grid-cols-2 items-start gap-6">
-          <div className={`${cardClass} overflow-hidden`}>
-            <CardHeader icon={<FileWarning className="w-4 h-4 text-amber-700" aria-hidden="true" />} title={tr('Documenti d\'identità in scadenza')} />
-            <ScrollBox height="sm" className="divide-y divide-slate-200">
-              {data.docAlerts.length === 0 ? (
-                <div className="p-4 text-xs text-muted">{tr('Nessun documento scaduto o in scadenza entro 30gg.')}</div>
-              ) : data.docAlerts.map((d) => (
-                <Link key={d.id} to={`/clienti/${d.id}`} className="block px-4 py-2.5 hover:bg-slate-50">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-slate-800">{d.display_name}</span>
-                    <ClientTypeBadge type={d.client_type} />
-                  </div>
-                  <div className="text-xs text-rose-700 font-semibold mt-0.5">
-                    {tr('Scadenza doc: {{v}}', { v: d.doc_scadenza ? fmtDate(d.doc_scadenza) : 'N/D' })}
-                  </div>
-                </Link>
-              ))}
-            </ScrollBox>
-          </div>
-
-          <div className={`${cardClass} overflow-hidden`}>
-            <CardHeader title={tr('Volumi per fornitore')} />
-            <DataTable table={supTable} scroll={false} cards={false} uppercaseHeaders={false} caption={tr('Volumi per fornitore')} empty={<div className="px-4 py-4 text-center text-muted">{tr('Nessuna pratica presente.')}</div>} />
-          </div>
+      <div className={`${cardClass} overflow-hidden`}>
+        <CardHeader title={tr('Volumi per fornitore')} />
+        <DataTable table={supTable} scroll={false} cards={false} uppercaseHeaders={false} caption={tr('Volumi per fornitore')} empty={<div className="px-4 py-4 text-center text-muted">{tr('Nessuna pratica presente.')}</div>} />
       </div>
     </div>
   );

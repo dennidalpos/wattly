@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { sqlite } from '../db/connection.js';
-import { canAccessAll, requireAuth } from '../middleware/auth.js';
+import { canAccessAll, requireAuth, type AuthUser } from '../middleware/auth.js';
 import { getSettings } from '../services/settings.js';
 import { commissionSummary } from '../services/commissions.js';
 
@@ -56,20 +56,6 @@ dashboardRouter.get('/', (req, res) => {
   // Stesse righe di Provvigioni → Importi, così le due pagine coincidono
   const commissions = commissionSummary(all ? null : user.id);
 
-  const docAlerts = sqlite.prepare(
-    `SELECT id, display_name, client_type,
-      CASE WHEN client_type = 'PRIVATE' THEN doc_scadenza ELSE rapp_doc_scadenza END as doc_scadenza,
-      visura_date
-     FROM clients
-     WHERE 1=1${agentFilter}
-       AND (
-         (doc_scadenza IS NOT NULL AND doc_scadenza <= ?)
-         OR (rapp_doc_scadenza IS NOT NULL AND rapp_doc_scadenza <= ?)
-       )
-     ORDER BY COALESCE(doc_scadenza, rapp_doc_scadenza) ASC
-     LIMIT 20`
-  ).all(...agentParams, in30, in30);
-
   const bySupplier = sqlite.prepare(
     // Raggruppa per fornitore censito (supplier_id) quando presente, così le varianti del nome
     // ("Alfa"/"ALFA", "Alfa"/"Alfa Energia") finiscono nella stessa riga.
@@ -105,28 +91,20 @@ dashboardRouter.get('/', (req, res) => {
       commissionPaid: Math.round(commissions.paid * 100) / 100,
       commissionExpected: Math.round(commissions.expected * 100) / 100
     },
-    docAlerts,
     bySupplier: bySupplier.map((s) => ({ ...s, provvigioni: Math.round((commissions.paidBySupplier.get(String(s.supplier_name)) || 0) * 100) / 100 }))
   });
 });
 
-/**
- * "Oggi": solo ciò su cui l'agente deve agire, in ordine di urgenza.
- */
-dashboardRouter.get('/today', (req, res) => {
-  const user = req.user!;
+/** Pratiche KO da gestire (recenti dal portale e tutte quelle del gestionale) e forniture da ricontattare: Oggi e contatori del menu. */
+function toHandle(user: AuthUser) {
   const all = canAccessAll(user);
-  const settings = getSettings();
-  const today = new Date().toISOString().slice(0, 10);
-  const horizon = new Date(Date.now() + settings.expiryWarningDays * 86400000).toISOString().slice(0, 10);
-  const in30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+  const horizon = new Date(Date.now() + getSettings().expiryWarningDays * 86400000).toISOString().slice(0, 10);
   const ago7 = new Date(Date.now() - 7 * 86400000).toISOString();
   const ago120 = new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10);
   const cScope = all ? '' : ' AND c.assigned_agent_id = ?';
   const pScope = all ? '' : ' AND pc.user_id = ?';
   const args = all ? [] : [user.id];
 
-  // 1. Pratiche KO (da ricaricare o chiudere): quelle recenti dal portale e tutte quelle del gestionale
   const portalKo = sqlite
     .prepare(
       `SELECT pc.id, pc.client_id as clientId, pc.ragione_sociale as cliente, pc.gestore, pc.tipologia, pc.stato, pc.esito_partner as esito,
@@ -150,7 +128,34 @@ dashboardRouter.get('/today', (req, res) => {
        ORDER BY COALESCE(c.sign_date, c.updated_at) DESC`
     )
     .all(...args) as Array<{ contractId: number }>).filter((k) => !listed.has(k.contractId));
-  const ko = [...portalKo, ...ownKo];
+  const expiringCount = (sqlite
+    .prepare(`SELECT COUNT(*) as n FROM contracts c WHERE c.expiry_date IS NOT NULL AND c.expiry_date <= ? AND c.status IN ('ATTIVO','SCADUTO')${cScope}`)
+    .get(horizon, ...args) as { n: number }).n;
+  return { ko: [...portalKo, ...ownKo], expiringCount, horizon };
+}
+
+/** Contatori del menu: gli stessi numeri di Oggi. */
+dashboardRouter.get('/counts', (req, res) => {
+  const { ko, expiringCount } = toHandle(req.user!);
+  res.json({ expiring: expiringCount, ko: ko.length });
+});
+
+/**
+ * "Oggi": solo ciò su cui l'agente deve agire, in ordine di urgenza.
+ */
+dashboardRouter.get('/today', (req, res) => {
+  const user = req.user!;
+  const all = canAccessAll(user);
+  const settings = getSettings();
+  const today = new Date().toISOString().slice(0, 10);
+  const in30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+  const ago7 = new Date(Date.now() - 7 * 86400000).toISOString();
+  const cScope = all ? '' : ' AND c.assigned_agent_id = ?';
+  const pScope = all ? '' : ' AND pc.user_id = ?';
+  const args = all ? [] : [user.id];
+
+  // 1. Pratiche KO e quante forniture da ricontattare
+  const { ko, expiringCount, horizon } = toHandle(user);
 
   // 2. Cambi di stato degli ultimi 7 giorni
   const changes = sqlite
@@ -172,10 +177,6 @@ dashboardRouter.get('/today', (req, res) => {
        ORDER BY c.expiry_date ASC LIMIT 60`
     )
     .all(horizon, ...args) as Array<{ scadenza: string }>;
-
-  const expiringCount = (sqlite
-    .prepare(`SELECT COUNT(*) as n FROM contracts c WHERE c.expiry_date IS NOT NULL AND c.expiry_date <= ? AND c.status IN ('ATTIVO','SCADUTO')${cScope}`)
-    .get(horizon, ...args) as { n: number }).n;
 
   // 4. Documenti d'identità in scadenza
   const docs = sqlite

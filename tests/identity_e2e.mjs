@@ -162,6 +162,20 @@ try {
   chk.check(typeof schedule.expiryWarningDays === 'number', 'Scadenzario: giorni di preavviso nella risposta');
   chk.check(r.body.expiringCount === 1 && due.body.contracts.length === 1, 'Oggi ed elenco: stesse scadenze', due.body.contracts?.length);
 
+  const counts = (await ag2.call('GET', '/api/dashboard/counts')).body;
+  chk.check(counts.ko === r.body.koCount && counts.expiring === r.body.expiringCount, 'contatori del menu uguali a Oggi', JSON.stringify(counts));
+
+  // 12c. Ricerca globale: parole in qualsiasi ordine, solo il proprio portafoglio, caratteri jolly come testo
+  const search = async (who, q) => (await who.call('GET', `/api/search?q=${encodeURIComponent(q)}`)).body;
+  let found = await search(ag2, 'sara gialli');
+  chk.check(found.clients.length === 1 && found.clients[0].id === gialli && found.contracts.length === 3, 'ricerca: cliente per nome e le sue pratiche', JSON.stringify(found));
+  found = await search(ag2, 'it001e12345678');
+  chk.check(found.supplies.length === 1 && found.supplies[0].clientId === gialli, 'ricerca: utenza per POD, solo la propria', JSON.stringify(found.supplies));
+  found = await search(ag1, 'gialli');
+  chk.check(Object.values(found).every((x) => x.length === 0), 'ricerca: niente clienti di un altro agente', JSON.stringify(found));
+  found = [await search(ag2, '%%'), await search(ag2, '__'), await search(ag2, 'g')];
+  chk.check(found.every((x) => Object.values(x).every((y) => y.length === 0)), 'ricerca: % e _ cercati come testo, una lettera sola non basta');
+
   // 13. (D13) CTE e modulistica: fornitore dal catalogo, nessun elenco fisso
   await admin.call('POST', '/api/suppliers', { name: 'Alfa Energia' });
   const cat = (await admin.call('GET', '/api/suppliers')).body.suppliers || [];

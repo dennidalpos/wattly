@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { ColumnPicker } from '../../components/ColumnPicker';
 import { PortalEmptyHint } from '../../components/PortalEmptyHint';
 import { CardHeader, cardClass, DataTable, LoadError, PageSkeleton, StatCard, useDataTable, type DataColumn } from '../../components/ui';
 import { fmtDate, fmtEuro } from '../../lib/format';
@@ -9,7 +10,7 @@ import { useCommissions, type CommissionsData } from './data';
 type Supplier = CommissionsData['bySupplier'][number];
 
 const SUPPLIER_COLUMNS: DataColumn<Supplier, 'gestore' | 'pagate' | 'daFatturare' | 'inLavorazione'>[] = [
-  { key: 'gestore', label: tr('Mandante'), primary: true, className: 'font-bold', sortValue: (s) => s.gestore, render: (s) => s.gestore },
+  { key: 'gestore', label: tr('Mandante'), primary: true, required: true, className: 'font-bold', sortValue: (s) => s.gestore, render: (s) => s.gestore },
   { key: 'pagate', label: tr('Pagate'), align: 'right', sortValue: (s) => s.pagate || 0, render: (s) => fmtEuro(s.pagate) },
   { key: 'daFatturare', label: tr('Da fatturare'), align: 'right', sortValue: (s) => s.daFatturare || 0, render: (s) => fmtEuro(s.daFatturare) },
   { key: 'inLavorazione', label: tr('In lavorazione'), align: 'right', sortValue: (s) => s.inLavorazione || 0, render: (s) => fmtEuro(s.inLavorazione) }
@@ -25,7 +26,7 @@ const fmtMese = (m: string) => {
 export function CommissionAmountsPage() {
   const { data, error, load } = useCommissions();
   const rows = useMemo(() => data?.bySupplier || [], [data]);
-  const supplierTable = useDataTable({ rows, columns: SUPPLIER_COLUMNS, rowKey: (s) => s.gestore, sortPersistKey: 'commissions-suppliers', defaultSort: { key: 'pagate', dir: 'desc' } });
+  const supplierTable = useDataTable({ rows, columns: SUPPLIER_COLUMNS, rowKey: (s) => s.gestore, persistKey: 'commissions-suppliers', defaultSort: { key: 'pagate', dir: 'desc' } });
   if (error) return <LoadError message={error} onRetry={load} />;
   if (!data) return <PageSkeleton />;
   const maxMonth = Math.max(1, ...data.byMonth.map((m) => m.importo || 0));
@@ -87,7 +88,7 @@ export function CommissionAmountsPage() {
             </section>
 
             <section className={cardClass}>
-              <CardHeader title={tr('Per mandante')} />
+              <CardHeader title={tr('Per mandante')} actions={rows.length > 0 && <ColumnPicker cols={supplierTable.cols} />} />
               <div className="overflow-x-auto">
                 <DataTable table={supplierTable} scroll={false} cards={false} uppercaseHeaders={false} caption={tr('Provvigioni per mandante')} empty={<div className="p-4 text-muted">{tr('Nessuna pratica con provvigione.')}</div>} />
               </div>

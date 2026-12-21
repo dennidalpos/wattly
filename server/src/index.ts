@@ -11,6 +11,7 @@ import { authRouter } from './routes/auth.js';
 import { clientsRouter } from './routes/clients.js';
 import { contractsRouter } from './routes/contracts.js';
 import { dashboardRouter } from './routes/dashboard.js';
+import { searchRouter } from './routes/search.js';
 import { ioRouter } from './routes/io.js';
 import { mediaRouter } from './routes/media.js';
 import { modulisticaRouter } from './routes/modulistica.js';
@@ -75,6 +76,7 @@ async function bootstrap() {
   app.use('/api/users', usersRouter);
   app.use('/api/roles', rolesRouter);
   app.use('/api/dashboard', dashboardRouter);
+  app.use('/api/search', searchRouter);
   app.use('/api/clients', clientsRouter);
   app.use('/api/supply-points', supplyPointsRouter);
   app.use('/api/contracts', contractsRouter);

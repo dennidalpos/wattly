@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { api, can } from './api/client';
-import { createBrowserRouter, RouterProvider, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, CalendarCheck2, ChevronDown, Euro, Handshake, LogOut, Menu, Settings, Users, Wrench, X, ClipboardList } from 'lucide-react';
+import { createBrowserRouter, RouterProvider, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { BookOpen, CalendarCheck2, ChevronDown, Euro, Handshake, LogOut, Menu, Search, Settings, Users, Wrench, X, ClipboardList } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { PortalProvider, usePortal } from './context/PortalContext';
 import { PreferencesProvider, saveLanguage, usePreferencesReady } from './context/PreferencesContext';
@@ -47,6 +47,8 @@ import { PortalSyncButton } from './components/PortalSyncButton';
 import { ConfirmProvider } from './components/ConfirmDialog';
 import { LanguageSelect } from './components/LanguageSelect';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { GlobalSearch, useSearchShortcut, type PageLink } from './components/GlobalSearch';
+import { MenuCount, MenuCountsProvider } from './context/MenuCounts';
 import { PageSkeleton, ToastProvider, UnsavedChangesProvider, useGuardedLink, cardClass } from './components/ui';
 import { tr } from './i18n';
 
@@ -67,10 +69,13 @@ function Shell() {
   const [navOpen, setNavOpen] = useState(false);
   const guardLink = useGuardedLink();
   const menus = useClosedMenus();
+  const [searchOpen, setSearchOpen] = useState(false);
 
   // Pagina di accesso e cambio password obbligatorio: aspetto di base
   const inside = Boolean(user && !user.mustChangePassword);
   useEffect(() => { if (!loading && !inside) clearLook(); }, [loading, inside]);
+  useSearchShortcut(() => { if (inside) { setNavOpen(false); setSearchOpen(true); } });
+  useEffect(() => { if (!inside) setSearchOpen(false); }, [inside]);
 
   if (loading) return <div className="min-h-screen flex items-center justify-center text-slate-500 text-sm">{tr('Avvio…')}</div>;
   if (!user) return <LoginPage />;
@@ -139,9 +144,16 @@ function Shell() {
     { to: '/impostazioni', label: tr('Impostazioni'), icon: Settings, tabs: impostazioniTabs }
   ];
 
+  const pages: PageLink[] = links.flatMap((l) => [
+    { to: l.to, label: l.label },
+    ...(l.tabs ?? []).filter((t) => !t.hidden && !t.offBar).map((t) => ({ to: `${l.to}/${t.path}`, label: t.label, section: l.label }))
+  ]);
+
   return (
     <PortalProvider>
+    <MenuCountsProvider>
       <UiPrefsEffects />
+      {searchOpen && <GlobalSearch pages={pages} onClose={() => setSearchOpen(false)} />}
       <div className="min-h-screen flex bg-page">
         {navOpen && <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setNavOpen(false)} aria-hidden="true" />}
         <aside className={`app-sidebar fixed inset-y-0 left-0 z-40 w-60 bg-slate-900 text-slate-100 flex flex-col transition-transform md:sticky md:top-0 md:h-screen md:shrink-0 md:translate-x-0 ${navOpen ? 'translate-x-0' : '-translate-x-full'}`}>
@@ -154,6 +166,20 @@ function Shell() {
               </div>
             </div>
             <button onClick={() => setNavOpen(false)} className="md:hidden text-slate-400" aria-label={tr('Chiudi menu')}><X className="w-5 h-5" /></button>
+          </div>
+
+          <div className="px-3 pt-3">
+            <button
+              type="button"
+              onClick={() => { setNavOpen(false); setSearchOpen(true); }}
+              aria-haspopup="dialog"
+              aria-keyshortcuts="Control+K"
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg border border-slate-700 bg-slate-800 text-sm text-slate-300 hover:text-white hover:border-slate-500 cursor-pointer"
+            >
+              <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="flex-1 text-left">{tr('Cerca')}</span>
+              <kbd className="font-sans text-xs text-slate-400 max-md:hidden" aria-hidden="true">Ctrl K</kbd>
+            </button>
           </div>
 
           <nav ref={menuRef} className="flex-1 overflow-y-auto scroll-box p-3 space-y-1" aria-label={tr('Menu principale')}>
@@ -202,10 +228,11 @@ function Shell() {
                               to={to}
                               onClick={(e) => { setNavOpen(false); guardLink(e, to); }}
                               className={({ isActive }) =>
-                                `block px-2.5 py-1.5 rounded-md text-xs font-semibold transition ${isActive ? 'bg-brand text-white' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`
+                                `flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-semibold transition ${isActive ? 'bg-brand text-white' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`
                               }
                             >
-                              {t.label}
+                              <span>{t.label}</span>
+                              <MenuCount to={to} />
                             </NavLink>
                           </li>
                         );
@@ -229,7 +256,7 @@ function Shell() {
         </aside>
 
         <div className="flex-1 flex flex-col min-w-0">
-          <TopBar onMenu={() => setNavOpen(true)} />
+          <TopBar onMenu={() => setNavOpen(true)} onSearch={() => setSearchOpen(true)} />
 
           <MainArea>
             <ErrorBoundary resetKey={location.pathname}>
@@ -238,7 +265,7 @@ function Shell() {
               <Route path="/" element={<TodayPage />} />
               <Route path="/clienti" element={<ClientsPage />} />
               <Route path="/clienti/nuovo-da-documento" element={<NewClientFromDocPage />} />
-              <Route path="/clienti/:id/:tab?" element={<ClientDetailPage />} />
+              <Route path="/clienti/:id/:tab?" element={<ClientRoute />} />
 
               {/* Indirizzi di prima della divisione delle pagine: segnalibri e link salvati continuano a funzionare */}
               <Route path="/impostazioni/mandati" element={<Navigate to="/mandati/mandati" replace />} />
@@ -258,8 +285,15 @@ function Shell() {
           </MainArea>
         </div>
       </div>
+    </MenuCountsProvider>
     </PortalProvider>
   );
+}
+
+/** Una scheda nuova per ogni cliente: passando dall'uno all'altro (ricerca) moduli e dati del primo non restano aperti. */
+function ClientRoute() {
+  const { id } = useParams();
+  return <ClientDetailPage key={id} />;
 }
 
 /** Area del contenuto, larga quanto scelto in Preferenze. */
@@ -283,12 +317,13 @@ function UiPrefsEffects() {
   return null;
 }
 
-/** Barra in alto: menu su telefono e portale. Senza portale, su schermi larghi sarebbe vuota e non compare. */
-function TopBar({ onMenu }: { onMenu: () => void }) {
+/** Barra in alto: menu e ricerca su telefono, portale. Senza portale, su schermi larghi sarebbe vuota e non compare. */
+function TopBar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () => void }) {
   const { primary } = usePortal();
   return (
     <header className={`bg-white border-b border-line px-4 py-2.5 flex items-center justify-between gap-3 ${primary ? '' : 'md:hidden'}`}>
       <button onClick={onMenu} className="md:hidden p-1.5 rounded border border-field" aria-label={tr('Apri menu')}><Menu className="w-5 h-5" /></button>
+      <button onClick={onSearch} className="md:hidden p-1.5 rounded border border-field" aria-label={tr('Cerca')} aria-haspopup="dialog"><Search className="w-5 h-5" /></button>
       <div className="flex-1" />
       <PortalSyncButton />
     </header>

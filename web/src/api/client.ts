@@ -35,6 +35,10 @@ export class ApiError extends Error {
   }
 }
 
+/** Evento della finestra dopo ogni salvataggio riuscito di clienti, utenze o pratiche (contatori del menu). */
+export const DATA_CHANGED_EVENT = 'wattly:data-changed';
+const CHANGES_DATA = /^\/api\/(clients|contracts|supply-points|io|settings)\b/;
+
 export async function api<T = unknown>(url: string, options: RequestInit = {}): Promise<T> {
   const isFormData = options.body instanceof FormData;
   const headers: Record<string, string> = { 'X-Wattly-Lang': lang, ...(isFormData ? {} : { 'Content-Type': 'application/json' }) };
@@ -55,6 +59,7 @@ export async function api<T = unknown>(url: string, options: RequestInit = {}): 
     } catch { /* ignore */ }
     throw new ApiError(res.status, msg, data);
   }
+  if ((options.method || 'GET') !== 'GET' && CHANGES_DATA.test(url)) window.dispatchEvent(new Event(DATA_CHANGED_EVENT));
   const ct = res.headers.get('content-type') || '';
   if (ct.includes('application/json')) return res.json() as Promise<T>;
   return res as unknown as T;

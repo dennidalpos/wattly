@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../api/client';
+import { ColumnPicker } from '../../components/ColumnPicker';
+import { useRememberedFilter } from '../../context/PreferencesContext';
 import { Button, DataTable, Field, Input, useDataTable, type DataColumn, CardHeader, cardClass } from '../../components/ui';
 import { locale, tr } from '../../i18n';
 
@@ -24,7 +26,7 @@ const esito = (s: number) => (s < 400 ? 'OK' : s === 401 || s === 403 ? tr('Nega
 
 // Tabella unica (lotto v13): ordinabile per colonna, schede su telefono
 const AUDIT_COLUMNS: DataColumn<AuditRow, 'at' | 'user' | 'method' | 'path' | 'status'>[] = [
-  { key: 'at', label: tr('Quando'), primary: true, className: 'whitespace-nowrap font-mono', sortValue: (r) => r.at, render: (r) => new Date(r.at).toLocaleString(locale) },
+  { key: 'at', label: tr('Quando'), primary: true, required: true, className: 'whitespace-nowrap font-mono', sortValue: (r) => r.at, render: (r) => new Date(r.at).toLocaleString(locale) },
   { key: 'user', label: tr('Utente'), sortValue: (r) => r.userName || '', render: (r) => r.userName || '—' },
   { key: 'method', label: tr('Azione'), sortValue: (r) => METHOD_LABEL[r.method] || r.method, render: (r) => METHOD_LABEL[r.method] || r.method },
   { key: 'path', label: tr('Dove'), sortValue: (r) => describe(r.path), render: (r) => <span title={r.path}>{describe(r.path)}</span> },
@@ -35,7 +37,8 @@ const AUDIT_COLUMNS: DataColumn<AuditRow, 'at' | 'user' | 'method' | 'path' | 's
 export function AuditLogPage() {
   const [rows, setRows] = useState<AuditRow[]>([]);
   const [q, setQ] = useState('');
-  const [errorsOnly, setErrorsOnly] = useState(false);
+  const [errorsPref, setErrorsPref] = useRememberedFilter('audit.errors');
+  const errorsOnly = errorsPref === '1';
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [err, setErr] = useState('');
@@ -53,7 +56,7 @@ export function AuditLogPage() {
     finally { setLoading(false); }
   };
   useEffect(() => { void load(); }, [errorsOnly, from, to]); // eslint-disable-line react-hooks/exhaustive-deps
-  const table = useDataTable({ rows, columns: AUDIT_COLUMNS, rowKey: (r) => r.id, defaultSort: { key: 'at', dir: 'desc' } });
+  const table = useDataTable({ rows, columns: AUDIT_COLUMNS, rowKey: (r) => r.id, persistKey: 'audit', defaultSort: { key: 'at', dir: 'desc' } });
 
   return (
     <div className="space-y-3 text-xs">
@@ -61,12 +64,12 @@ export function AuditLogPage() {
         <Field label={tr('Cerca utente o area')}><Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Es. clients, mario')} className="w-auto" /></Field>
         <Field label={tr('Dal')}><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-auto" /></Field>
         <Field label={tr('Al')}><Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-auto" /></Field>
-        <label className="flex items-center gap-1.5 font-bold text-slate-600 pb-2"><input type="checkbox" checked={errorsOnly} onChange={(e) => setErrorsOnly(e.target.checked)} /> {tr('Solo errori e accessi negati')}</label>
+        <label className="flex items-center gap-1.5 font-bold text-slate-600 pb-2"><input type="checkbox" checked={errorsOnly} onChange={(e) => setErrorsPref(e.target.checked ? '1' : '')} /> {tr('Solo errori e accessi negati')}</label>
         <Button type="submit" variant="primary">{tr('Cerca')}</Button>
       </form>
       {err && <div role="alert" className="p-2 rounded bg-rose-50 border border-rose-200 text-rose-800">{err}</div>}
       <div className={`${cardClass} overflow-hidden`}>
-        <CardHeader title={tr('Registro attività')} info={tr('Salvataggi, eliminazioni, accessi e importazioni degli ultimi due anni. Le password non vengono mai registrate.')} />
+        <CardHeader title={tr('Registro attività')} info={tr('Salvataggi, eliminazioni, accessi e importazioni degli ultimi due anni. Le password non vengono mai registrate.')} actions={<ColumnPicker cols={table.cols} />} />
         <DataTable
           table={table}
           loading={loading && rows.length === 0}
