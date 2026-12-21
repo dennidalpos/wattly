@@ -134,13 +134,20 @@ export async function openBrowser() {
     const cmd = (method, params) => send(method, params, sessionId);
     /** Errori JavaScript non gestiti e scritti in console da quando la pagina è aperta. */
     const errors = [];
+    /** Richieste al server ancora senza risposta. */
+    const pending = new Map();
     listeners.set(sessionId, ({ method, params }) => {
+      // Una pagina nuova annulla le richieste di quella prima, non sempre con un avviso
+      if (method === 'Network.requestWillBeSent' && params.type === 'Document') pending.clear();
+      if (method === 'Network.requestWillBeSent' && params.request.url.startsWith('http')) pending.set(params.requestId, params.request.url);
+      if (method === 'Network.loadingFinished' || method === 'Network.loadingFailed') pending.delete(params.requestId);
       if (method === 'Runtime.exceptionThrown') errors.push(params.exceptionDetails.exception?.description || params.exceptionDetails.text);
       if (method === 'Runtime.consoleAPICalled' && params.type === 'error') errors.push(params.args.map((a) => a.value ?? a.description ?? '').join(' '));
       // Avviso del browser "uscire senza salvare?": la prova che ricarica la pagina ha già deciso
       if (method === 'Page.javascriptDialogOpening') void cmd('Page.handleJavaScriptDialog', { accept: true });
     });
     await cmd('Page.enable');
+    await cmd('Network.enable');
     await cmd('Runtime.enable');
     await cmd('Page.addScriptToEvaluateOnNewDocument', { source: `(${pageHelpers})()` });
 
@@ -175,13 +182,13 @@ export async function openBrowser() {
         await sleep(100);
         await page.settled();
       },
-      /** Pagina caricata, dati arrivati (nessuna riga animata) e contenuto fermo. */
+      /** Pagina caricata (oltre la schermata di avvio), risposte arrivate, nessuna riga animata e contenuto fermo, anche se il server è lento. */
       async settled() {
-        await page.until("document.readyState === 'complete' && window.__t && document.querySelector('#root')?.children.length > 0 && !document.querySelector('.animate-pulse')", 'pagina caricata');
+        await page.until("document.readyState === 'complete' && window.__t && document.querySelector('#root')?.children.length > 0 && !document.querySelector('.animate-pulse') && !/^(Avvio|Starting)…$/.test(document.querySelector('#root').innerText.trim())", 'pagina caricata');
         let before = '';
-        for (let i = 0; i < 40; i++) {
-          const now = await page.eval('location.href + document.body.innerHTML.length');
-          if (now === before) return;
+        for (const end = Date.now() + 15000; Date.now() < end;) {
+          const now = await page.eval("location.href + document.body.innerHTML.length + !!document.querySelector('.animate-pulse')");
+          if (now === before && !pending.size && now.endsWith('false')) return;
           before = now;
           await sleep(120);
         }
