@@ -93,6 +93,17 @@ function drawVisualText(page: PDFPage, text: string, vx: number, vy: number, siz
   page.drawText(text, { x: p.x, y: p.y, size, font, color: rgb(0.05, 0.1, 0.45), rotate: degrees(p.rotate + (vertical ? 90 : 0)) });
 }
 
+/** Dimensione del testo di un campo. Alcuni PDF hanno l'aspetto (/DA) solo sui riquadri delle copie: senza quello del campo pdf-lib si ferma, e quello dei riquadri ha la precedenza. */
+function setFieldFontSize(field: PDFTextField, size: number): void {
+  const acro = field.acroField;
+  if (!acro.getDefaultAppearance()) acro.setDefaultAppearance('/Helv 0 Tf 0 g');
+  field.setFontSize(size);
+  for (const w of acro.getWidgets()) {
+    const da = w.getDefaultAppearance();
+    if (da) w.setDefaultAppearance(da.replace(/\S+(\s+Tf)/, `${size}$1`));
+  }
+}
+
 function fitSize(font: PDFFont, text: string, size: number, maxWidth?: number): number {
   if (!maxWidth) return size;
   let s = size;
@@ -164,8 +175,8 @@ export async function fillPdaTemplate(
         field.setText(value);
         if (spec.fit) {
           const width = field.acroField.getWidgets()[0]?.getRectangle().width;
-          field.setFontSize(fitSize(font, value, spec.fontSize ?? 9, width && width - 6));
-        } else if (spec.fontSize) field.setFontSize(spec.fontSize);
+          setFieldFontSize(field, fitSize(font, value, spec.fontSize ?? 9, width && width - 6));
+        } else if (spec.fontSize) setFieldFontSize(field, spec.fontSize);
         result.filled++;
       } else {
         const on = asBool(resolvePdaSource(spec.when, data));

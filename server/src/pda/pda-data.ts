@@ -263,6 +263,8 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
     rea: up(c.rea_number),
     telAziendale: raw(c.tel_aziendale).replace(/\s+/g, ''),
     rappNomeCognome: rappNome,
+    rappNome: up(c.rapp_nome),
+    rappCognome: up(c.rapp_cognome),
     rappCf: up(c.rapp_cf),
     rappCellulare: raw(c.rapp_cellulare).replace(/\s+/g, ''),
     rappNascitaComune: [up(c.rapp_birth_place), c.rapp_birth_prov ? `(${up(c.rapp_birth_prov)})` : ''].filter(Boolean).join(' '),
@@ -473,6 +475,8 @@ export function applyOverrides(base: PdaData, overrides: Record<string, unknown>
   }
   else if (changed('nomeCognome')) d.cognomeNome = d.nomeCognome;
   if (changed('nome', 'cognome', 'nomeCognome') && !d.isBusiness) d.intestatario = d.nomeCognome;
+  // Nome e cognome corretti insieme in revisione: non si indovina dove dividerli, vanno interi nel primo dei due campi
+  if (changed('rappNomeCognome') && d.rappNomeCognome !== base.rappNomeCognome) Object.assign(d, { rappCognome: d.rappNomeCognome, rappNome: '' });
   if (changed('ragioneSociale') && d.isBusiness) d.intestatario = d.ragioneSociale;
   // Il conto intestato al cliente segue le correzioni dell'intestatario
   if (!changed('sepaNome') && base.sepaNome === base.intestatario) d.sepaNome = d.intestatario;

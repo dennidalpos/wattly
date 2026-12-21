@@ -8,7 +8,7 @@ import type { PdaTemplate } from './pda-types.js';
  *               docTipo, docNumero, docEmessoDa, docRilascio, docScadenza
  *  Contatti   : email, cellulare, telefono, pec
  *  Azienda    : ragioneSociale, intestatario, piva, cfAzienda, formaGiuridica, sdi, ateco, telAziendale,
- *               rappNomeCognome, rappCf, rappCellulare
+ *               rappNomeCognome, rappNome, rappCognome, rappCf, rappCellulare
  *  Residenza/sede: resVia, resCivico, resCap, resComune, resProv, resIndirizzo, resIndirizzoCompleto
  *  Recapito fatture: fattVia, fattCivico, fattCap, fattComune, fattProv, fattIndirizzoCompleto, fattDiversa
  *  Pagamento  : pagamentoSdd, pagamentoBollettino, pagamentoLabel, iban, ibanPaese, ibanCheck, ibanCin, ibanAbi, ibanCab, ibanConto,
