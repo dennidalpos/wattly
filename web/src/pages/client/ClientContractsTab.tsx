@@ -58,6 +58,7 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
     const sp = supplyPoints.find((s) => s.id === c.supplyPointId);
     setEditing({ ...c, clientName, podPdr: sp?.code || null, supplyAddress: sp?.comune || '' } as ContractRow);
   };
+  const prefilled = useRef(false);
   const [params, setParams] = useSearchParams();
   useEffect(() => {
     const edit = contracts.find((c) => String(c.id) === params.get('pratica'));
@@ -66,12 +67,19 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
     if (edit) openEdit(edit);
     else {
       const from = contracts.find((c) => String(c.id) === params.get('da'));
+      prefilled.current = Boolean(from);
       if (from) setCtForm((f) => ({ ...f, commodity: from.commodity, supplyPointId: from.supplyPointId ? String(from.supplyPointId) : '' }));
       setShowCtForm(true);
     }
     setParams({}, { replace: true });
   }, [params]);
-  const closeCt = usePanelClose(ctSnap.dirty, () => { setShowCtForm(false); setRuleReport(null); if (ctSaved.current) setCtForm(ctSaved.current); });
+  // I dati ripresi dalla pratica di partenza sono la proposta, non modifiche dell'utente
+  useEffect(() => {
+    if (!prefilled.current || !showCtForm) return;
+    prefilled.current = false;
+    ctSnap.markSaved();
+  }, [showCtForm, ctForm]);
+  const closeCt = usePanelClose(ctSnap.dirty, () => { setShowCtForm(false); setRuleReport(null); if (ctSaved.current) { setCtForm(ctSaved.current); ctSnap.markSaved(ctSaved.current); } });
 
   // Importo previsto dal piano del mandato (D5): se il campo resta vuoto lo scrive il server al salvataggio
   useEffect(() => {

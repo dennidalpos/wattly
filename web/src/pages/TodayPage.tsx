@@ -90,9 +90,9 @@ function GettingStarted({ setup, user }: { setup: SetupInfo; user: UserInfo }) {
       <header className="px-4 py-3 border-b border-sky-200 bg-sky-100 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 id="primi-passi" className="text-sm font-extrabold text-sky-950">{tr('Primi passi')}</h2>
-          <p className="text-xs text-brand-strong/80">{tr('{{doneCount}} di {{n}} fatti', { doneCount, n: steps.length })}</p>
+          <p className="text-xs text-brand-strong">{tr('{{doneCount}} di {{n}} fatti', { doneCount, n: steps.length })}</p>
         </div>
-        <button type="button" onClick={() => { localStorage.setItem(SETUP_HIDDEN_KEY, '1'); setHidden(true); }} className="text-xs font-bold text-muted hover:text-slate-800 cursor-pointer">
+        <button type="button" onClick={() => { localStorage.setItem(SETUP_HIDDEN_KEY, '1'); setHidden(true); }} className="text-xs font-bold text-brand-strong hover:underline cursor-pointer">
           {tr('Nascondi')}
         </button>
       </header>

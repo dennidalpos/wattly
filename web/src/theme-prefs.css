@@ -379,8 +379,8 @@ html[data-theme='dark'] {
   --color-indigo-950: var(--wl-indigo-50);
   --color-brand: var(--wl-sky-400);
   --color-brand-strong: var(--wl-sky-300);
-  --brand-fill: var(--wl-sky-600);
-  --brand-fill-strong: var(--wl-sky-700);
+  --brand-fill: var(--wl-sky-700);
+  --brand-fill-strong: var(--wl-sky-800);
   --color-page: var(--wl-slate-950);
   --color-head: var(--wl-slate-800);
   --color-muted: var(--wl-slate-400);
@@ -408,8 +408,8 @@ html[data-theme='dark'][data-accent='teal'] {
   --fill-sky-950: var(--wl-teal-950);
   --color-brand: var(--wl-teal-400);
   --color-brand-strong: var(--wl-teal-300);
-  --brand-fill: var(--wl-teal-600);
-  --brand-fill-strong: var(--wl-teal-700);
+  --brand-fill: var(--wl-teal-700);
+  --brand-fill-strong: var(--wl-teal-800);
 }
 html[data-theme='dark'][data-accent='emerald'] {
   --color-sky-50: var(--wl-emerald-950);
@@ -431,8 +431,8 @@ html[data-theme='dark'][data-accent='emerald'] {
   --fill-sky-950: var(--wl-emerald-950);
   --color-brand: var(--wl-emerald-400);
   --color-brand-strong: var(--wl-emerald-300);
-  --brand-fill: var(--wl-emerald-600);
-  --brand-fill-strong: var(--wl-emerald-700);
+  --brand-fill: var(--wl-emerald-700);
+  --brand-fill-strong: var(--wl-emerald-800);
 }
 html[data-theme='dark'][data-accent='indigo'] {
   --color-sky-50: var(--wl-indigo-950);
@@ -454,8 +454,8 @@ html[data-theme='dark'][data-accent='indigo'] {
   --fill-sky-950: var(--wl-indigo-950);
   --color-brand: var(--wl-indigo-400);
   --color-brand-strong: var(--wl-indigo-300);
-  --brand-fill: var(--wl-indigo-600);
-  --brand-fill-strong: var(--wl-indigo-700);
+  --brand-fill: var(--wl-indigo-700);
+  --brand-fill-strong: var(--wl-indigo-800);
 }
 html[data-theme='dark'][data-accent='violet'] {
   --color-sky-50: var(--wl-violet-950);
@@ -477,8 +477,8 @@ html[data-theme='dark'][data-accent='violet'] {
   --fill-sky-950: var(--wl-violet-950);
   --color-brand: var(--wl-violet-400);
   --color-brand-strong: var(--wl-violet-300);
-  --brand-fill: var(--wl-violet-600);
-  --brand-fill-strong: var(--wl-violet-700);
+  --brand-fill: var(--wl-violet-700);
+  --brand-fill-strong: var(--wl-violet-800);
 }
 html[data-theme='dark'][data-accent='rose'] {
   --color-sky-50: var(--wl-rose-950);
@@ -500,8 +500,8 @@ html[data-theme='dark'][data-accent='rose'] {
   --fill-sky-950: var(--wl-rose-950);
   --color-brand: var(--wl-rose-400);
   --color-brand-strong: var(--wl-rose-300);
-  --brand-fill: var(--wl-rose-600);
-  --brand-fill-strong: var(--wl-rose-700);
+  --brand-fill: var(--wl-rose-700);
+  --brand-fill-strong: var(--wl-rose-800);
 }
 html[data-theme='dark'][data-accent='orange'] {
   --color-sky-50: var(--wl-orange-950);
@@ -523,8 +523,8 @@ html[data-theme='dark'][data-accent='orange'] {
   --fill-sky-950: var(--wl-orange-950);
   --color-brand: var(--wl-orange-400);
   --color-brand-strong: var(--wl-orange-300);
-  --brand-fill: var(--wl-orange-600);
-  --brand-fill-strong: var(--wl-orange-700);
+  --brand-fill: var(--wl-orange-700);
+  --brand-fill-strong: var(--wl-orange-800);
 }
 
 /* Fondi pieni scuri (pulsanti, etichette piene, avvisi): restano scuri col testo bianco, non si rovesciano */
@@ -623,6 +623,8 @@ html[data-theme='dark'] .border-white { border-color: var(--color-surface); }
 /* Pulsanti pieni: il colore principale scuro, il testo bianco resta leggibile (testi e link usano la tinta chiara) */
 html[data-theme='dark'] .bg-brand { background-color: var(--brand-fill); }
 html[data-theme='dark'] .bg-brand-strong, html[data-theme='dark'] .hover\:bg-brand-strong:hover { background-color: var(--brand-fill-strong); }
+/* Etichette sul fondo tenue del colore principale: tinta più chiara, altrimenti sotto 4,5:1 */
+html[data-theme='dark'] .bg-sky-100.text-brand { color: var(--color-brand-strong); }
 html[data-theme='dark'] img:not(.keep-colors) { filter: brightness(0.92); }
 
 /* Barra laterale: scura già nel tema chiaro, nel tema scuro tiene i suoi colori originali */

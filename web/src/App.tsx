@@ -5,7 +5,7 @@ import { BookOpen, CalendarCheck2, Euro, Handshake, LogOut, Menu, Settings, User
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { PortalProvider, usePortal } from './context/PortalContext';
 import { PreferencesProvider, saveLanguage, usePreferencesReady } from './context/PreferencesContext';
-import { useApplyUiPrefs, useUiPrefs, WIDTH_CLASS } from './lib/ui-prefs';
+import { clearLook, useApplyUiPrefs, useUiPrefs, WIDTH_CLASS } from './lib/ui-prefs';
 import { OrgLogo } from './components/OrgLogo';
 import { LoginPage } from './pages/LoginPage';
 import { TodayPage } from './pages/TodayPage';
@@ -66,6 +66,10 @@ function Shell() {
   }, [location.pathname, user?.id]);
   const [navOpen, setNavOpen] = useState(false);
   const guardLink = useGuardedLink();
+
+  // Pagina di accesso e cambio password obbligatorio: aspetto di base
+  const inside = Boolean(user && !user.mustChangePassword);
+  useEffect(() => { if (!loading && !inside) clearLook(); }, [loading, inside]);
 
   if (loading) return <div className="min-h-screen flex items-center justify-center text-slate-500 text-sm">{tr('Avvio…')}</div>;
   if (!user) return <LoginPage />;

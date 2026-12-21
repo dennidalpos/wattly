@@ -47,6 +47,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         logoUrl: info.logoVersion ? `/api/auth/org-logo?v=${encodeURIComponent(info.logoVersion)}` : null
       });
       document.title = info.orgName;
+      document.querySelector('link[rel="icon"]')?.setAttribute('href', info.logoVersion ? `/api/auth/org-logo?v=${encodeURIComponent(info.logoVersion)}` : '/favicon.svg');
     } catch { /* default */ }
   };
 

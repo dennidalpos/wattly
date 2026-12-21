@@ -43,6 +43,14 @@ export default defineConfig({
       '@shared': here('../shared/src')
     }
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        // Librerie di base in un file proprio: cambiano di rado e restano nella memoria del browser tra un aggiornamento e l'altro
+        codeSplitting: { groups: [{ name: 'vendor', test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler|i18next)[\\/]/ }] }
+      }
+    }
+  },
   server: {
     port: 5173,
     proxy: {

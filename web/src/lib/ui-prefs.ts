@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { usePreference } from '../context/PreferencesContext';
+import { usePreference, usePreferencesReady } from '../context/PreferencesContext';
 import { tr } from '../i18n';
 
 /**
@@ -103,18 +103,29 @@ function useSystemDark(enabled: boolean): boolean {
   return enabled && get();
 }
 
+const LOOK_ATTRS = ['data-theme', 'data-accent', 'data-density', 'data-text'] as const;
+/** Ultimo aspetto usato in questo browser: lo legge `public/theme-boot.js` prima che parta l'interfaccia. */
+const BOOT_KEY = 'ui.boot';
+
+/** Torna all'aspetto di base (pagina di accesso) e lo ricorda per il prossimo caricamento. */
+export function clearLook(): void {
+  for (const k of LOOK_ATTRS) document.documentElement.removeAttribute(k);
+  try { localStorage.removeItem(BOOT_KEY); } catch { /* memoria del browser non disponibile */ }
+}
+
 /**
  * Applica tema, colore, testo e densità a <html> mentre l'utente è dentro il gestionale.
- * All'uscita (pagina di accesso) torna l'aspetto di base.
+ * Finché le preferenze non ci sono resta l'aspetto messo da `theme-boot.js`; all'uscita ci pensa `clearLook`.
  */
 export function useApplyUiPrefs(): void {
   const p = useUiPrefs();
+  const ready = usePreferencesReady();
   const systemDark = useSystemDark(p.theme === 'system');
   const effective = p.theme === 'system' ? (systemDark ? 'dark' : 'light') : p.theme;
   useEffect(() => {
-    const el = document.documentElement;
-    const attrs: Record<string, string> = { 'data-theme': effective, 'data-accent': p.accent, 'data-density': p.density, 'data-text': p.text };
-    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
-    return () => { for (const k of Object.keys(attrs)) el.removeAttribute(k); };
-  }, [effective, p.accent, p.density, p.text]);
+    if (!ready) return;
+    const attrs: Record<(typeof LOOK_ATTRS)[number], string> = { 'data-theme': effective, 'data-accent': p.accent, 'data-density': p.density, 'data-text': p.text };
+    for (const [k, v] of Object.entries(attrs)) document.documentElement.setAttribute(k, v);
+    try { localStorage.setItem(BOOT_KEY, JSON.stringify({ ...attrs, system: p.theme === 'system' })); } catch { /* memoria del browser non disponibile */ }
+  }, [ready, effective, p.theme, p.accent, p.density, p.text]);
 }
