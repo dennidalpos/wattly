@@ -11,7 +11,7 @@ const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_unit_'));
 process.env.APP_DATA_DIR = DATA;
 
 const v = await import('../../shared/src/validators.js');
-const { analyzeText } = await import('../src/services/doc-extract.js');
+const { analyzeText, fixOcrCodes } = await import('../src/services/doc-extract.js');
 const { sqlite } = await import('../src/db/connection.js');
 const { safeFileType, contentDisposition } = await import('../src/middleware/security.js');
 
@@ -104,6 +104,14 @@ describe('lettura bollette', () => {
     const cf = a.candidates.find((c) => c.field === 'codiceFiscale');
     assert.equal(cf?.value, 'RSSMRA80A01H501U');
     assert.ok((cf?.confidence ?? 0) >= 90);
+  });
+  test('testo da un\'immagine: codici ripuliti, proposte sempre da verificare', () => {
+    assert.equal(fixOcrCodes('POD: 1T001E12345678 e ITO01E1234S67B'), 'POD: IT001E12345678 e IT001E12345678');
+    assert.equal(fixOcrCodes('IT 001 E 12345678 9'), 'IT001E12345678 9');
+    assert.equal(fixOcrCodes('IT001E123456789 ITALIA ENERGIA 12'), 'IT001E12345678 ITALIA ENERGIA 12');
+    const a = analyzeText('BOLLETTA\nPOD: 1T001E12345678\nPotenza impegnata: 3 kW\nIndirizzo di fornitura: VIA ROMA 10 - 46100 MANTOVA (MN)', { ocr: true });
+    assert.deepEqual(a.codes, [{ commodity: 'LUCE', code: 'IT001E12345678' }]);
+    assert.ok(a.candidates.length > 3 && a.candidates.every((c) => c.confidence <= 70));
   });
   test('testo troppo corto = scansione', () => {
     assert.equal(analyzeText('poco testo').isScan, true);

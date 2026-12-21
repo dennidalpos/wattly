@@ -3,7 +3,7 @@
 // Bolletta generata al volo e cartella dati temporanea: nessun dato reale. Uso (da app/): node tests/new_client_from_bill_e2e.mjs
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { adminSession, checker, fakeBillPdf, removeData, session, startServer, tempDataDir } from './helpers.mjs';
+import { adminSession, checker, fakeBillImages, fakeBillPdf, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
 const DATA = tempDataDir('wattly_nuovo_da_bolletta_');
 const srv = startServer(DATA, 3296);
@@ -29,6 +29,24 @@ try {
   const [luce, gas] = ['LUCE', 'GAS'].map((x) => an.suggestion?.supplyPoints?.find((s) => s.commodity === x)?.fields || {});
   check(luce.tensione === 'BT_230' && luce.fasi === 'MONOFASE' && luce.opzioneTariffaria === 'MONORARIA' && gas.codiceUso === 'C3', 'lettura: tensione, opzione oraria e uso del gas', JSON.stringify({ luce, gas }));
   check(an.duplicates.length > 0, 'lettura: cliente esistente segnalato', an.duplicates[0]?.reason);
+
+  // Foto e scansioni: stessi dati, letti dall'immagine e segnalati come da verificare
+  const images = await fakeBillImages();
+  const read = async (buf, name) => {
+    const form = new FormData();
+    form.append('file', new Blob([buf]), name);
+    return (await A.call('POST', '/api/extraction/analyze', form)).body;
+  };
+  const results = await Promise.all([read(images.png, 'foto.png'), read(images.turnedJpeg, 'girata.jpg'), read(images.scanPdf, 'scansione.pdf')]);
+  for (const [i, label] of ['foto', 'foto girata', 'PDF scansionato'].entries()) {
+    const r = results[i];
+    const byKind = Object.fromEntries((r.suggestion?.supplyPoints || []).map((s) => [s.commodity, s]));
+    check(!r.isScan && r.analysis.ocr && byKind.LUCE?.code === 'IT001E12345678' && byKind.GAS?.code === '00881234567890' && byKind.LUCE.fields.tensione === 'BT_230' && r.suggestion.client.codiceFiscale === 'RSSMRA80A01F205X',
+      `lettura da ${label}: POD, PDR, codice fiscale e tensione`, JSON.stringify(r.suggestion || r).slice(0, 300));
+    check(Object.values(r.suggestion?.confidence || { x: 100 }).every((n) => n <= 70), `lettura da ${label}: dati segnalati come da verificare`);
+  }
+  const broken = await read(Buffer.from('non è una foto'), 'rotta.png');
+  check(broken.isScan === true && !broken.suggestion, 'foto non leggibile: si compila a mano', JSON.stringify(broken).slice(0, 160));
 
   // 2. Nuova scheda dalla bolletta
   const fd2 = new FormData();

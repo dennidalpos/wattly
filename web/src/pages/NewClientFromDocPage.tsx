@@ -33,7 +33,7 @@ interface SpDraft {
 interface AnalyzeResponse {
   isScan: boolean;
   message?: string;
-  analysis: { supplier: string | null; docDate: string | null; offerName: string | null; ceExpiry: string | null; holderName: string | null } | null;
+  analysis: { ocr?: boolean; supplier: string | null; docDate: string | null; offerName: string | null; ceExpiry: string | null; holderName: string | null } | null;
   suggestion: {
     client: Record<string, string>;
     supplyPoints: Array<{ commodity: 'LUCE' | 'GAS'; code: string; fields: Record<string, string> }>;
@@ -221,13 +221,13 @@ export function NewClientFromDocPage() {
     <div className="space-y-5 text-xs">
       <div className="flex items-center gap-3">
         <Link to="/clienti" className="p-2 rounded-lg border border-field bg-white hover:bg-slate-50 text-slate-700"><ArrowLeft className="w-4 h-4" /></Link>
-        <PageHeader title={tr('Nuovo cliente da bolletta')} info={tr('I dati leggibili del PDF riempiono il modulo: controllali e salva. Con foto e scansioni si compila a mano.')} />
+        <PageHeader title={tr('Nuovo cliente da bolletta')} info={tr('I dati letti dal documento riempiono il modulo: controllali e salva. Con foto e scansioni qualche carattere può essere sbagliato.')} />
       </div>
 
       <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-xl border-2 border-dashed border-brand bg-white hover:bg-sky-50 cursor-pointer">
         {busy && !res ? <Loader2 className="w-6 h-6 text-sky-700 animate-spin" /> : <FileUp className="w-6 h-6 text-sky-700" />}
         <span className="font-bold text-brand-strong">{file ? file.name : tr('Scegli la bolletta (PDF) o la foto del documento')}</span>
-        <span className="text-muted">{tr('PDF, JPG, PNG fino a 25 MB')}</span>
+        <span className="text-muted">{busy && !res ? tr('Lettura in corso: con foto e scansioni può servire un minuto') : tr('PDF, JPG, PNG, HEIC, BMP fino a 25 MB')}</span>
         <input type="file" accept=".pdf,.jpg,.jpeg,.png,.heic,.bmp,.webp" className="hidden" onChange={(e) => onFile(e.target.files?.[0] || null)} />
       </label>
 
@@ -238,9 +238,9 @@ export function NewClientFromDocPage() {
             <>
               <Link to={`/clienti/${dupId}`} className="font-bold text-brand hover:underline">{tr('Apri la scheda esistente')}</Link>
               {file && (
-                <button type="button" disabled={busy} onClick={() => attachTo(dupId)} className="font-bold text-emerald-800 hover:underline cursor-pointer">
+                <Button variant="link" disabled={busy} onClick={() => attachTo(dupId)} className="text-emerald-800">
                   {tr('Allega il documento a quella scheda')}
-                </button>
+                </Button>
               )}
             </>
           )}
@@ -258,6 +258,10 @@ export function NewClientFromDocPage() {
               </div>
             )}
 
+            {!res.isScan && res.analysis?.ocr && (
+              <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 font-semibold">{tr('Dati letti da una foto o scansione: confronta con il documento ogni cifra, soprattutto POD, PDR e codice fiscale.')}</div>
+            )}
+
             {res.duplicates.length > 0 && (
               <div className="p-3 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 space-y-1.5">
                 <div className="font-extrabold flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" /> {tr('Possibile cliente già presente')}</div>
@@ -267,9 +271,9 @@ export function NewClientFromDocPage() {
                     {d.clientId && (
                       <>
                         <Link to={`/clienti/${d.clientId}`} className="font-bold text-brand hover:underline">{tr('Apri scheda')}</Link>
-                        <button type="button" disabled={busy} onClick={() => attachTo(d.clientId!)} className="font-bold text-emerald-800 hover:underline cursor-pointer">
+                        <Button variant="link" disabled={busy} onClick={() => attachTo(d.clientId!)} className="text-emerald-800">
                           {tr('Allega il documento a questa scheda')}
-                        </button>
+                        </Button>
                       </>
                     )}
                   </div>
@@ -328,7 +332,7 @@ export function NewClientFromDocPage() {
               <CardHeader
                 title={tr('Utenze')}
                 actions={
-                  <button type="button" onClick={() => setSps((p) => [...p, emptySp()])} className="inline-flex items-center gap-1 font-bold text-brand hover:underline cursor-pointer"><Plus className="w-3.5 h-3.5" /> {tr('Aggiungi utenza')}</button>
+                  <Button variant="link" onClick={() => setSps((p) => [...p, emptySp()])}><Plus className="w-3.5 h-3.5" /> {tr('Aggiungi utenza')}</Button>
                 }
               />
               <div className="p-4 space-y-3">

@@ -37,6 +37,8 @@ export interface ExtractContext {
   /** Fornitori da riconoscere sulle bollette (nome canonico + parole chiave). */
   supplierPatterns?: Array<{ name: string; re: RegExp }>;
   billHints?: BillHints;
+  /** Testo letto da un'immagine: codici da ripulire e proposte sempre da verificare. */
+  ocr?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -349,14 +351,28 @@ export function gasUseCategory(lines: string[], idx: number): string | null {
   return 'C2';
 }
 
+/** Affidabilità massima di un dato letto da un'immagine: sotto la soglia dei dati "sicuri", una cifra può essere sbagliata. */
+const OCR_MAX_CONFIDENCE = 70;
+
+/** Cifra al posto della lettera che le somiglia (O → 0, I → 1…). */
+const ocrDigits = (s: string) => s.replace(/[OQD]/g, '0').replace(/[Il|]/g, '1').replace(/S/g, '5').replace(/B/g, '8');
+
+/** POD letti da un'immagine ("1T001E…", "ITO01E…", spazi, carattere di controllo in coda) riportati alla forma normale. */
+export function fixOcrCodes(text: string): string {
+  return text.replace(
+    /(?<![A-Za-z0-9])[I1l|]\s?[T7]7?\s?([0-9OQDIl|]{3})\s?E\s?([0-9OQDIl|SB]{8})[0-9A-Z]?(?![A-Za-z0-9])/g,
+    (_m, area: string, num: string) => `IT${ocrDigits(area)}E${ocrDigits(num)}`
+  );
+}
+
 export function analyzeText(textIn: string, ctx: ExtractContext = {}): DocAnalysis {
   useHints(ctx.billHints);
-  const text = textIn.replace(/\r/g, '');
+  const text = (ctx.ocr ? fixOcrCodes(textIn) : textIn).replace(/\r/g, '');
   const lines = text.split('\n').map((l) => l.trim()).filter((l) => l && !/^=== PAG \d+ ===$/.test(l));
   const textChars = text.replace(/=== PAG \d+ ===|\s/g, '').length;
   const out: DocAnalysis = {
     textChars,
-    isScan: textChars < 200,
+    isScan: textChars < (ctx.ocr ? 60 : 200), // una tessera fotografata ha poco testo
     docKind: 'ALTRO',
     supplier: null,
     docDate: null,
@@ -371,6 +387,7 @@ export function analyzeText(textIn: string, ctx: ExtractContext = {}): DocAnalys
   const add = (c: ExtractCandidate) => {
     const v = c.value.trim();
     if (!v) return;
+    if (ctx.ocr) c = { ...c, confidence: Math.min(c.confidence, OCR_MAX_CONFIDENCE) };
     const dup = out.candidates.find((x) => x.target === c.target && x.field === c.field && x.value === v && (x.code || null) === (c.code || null));
     if (dup) { dup.confidence = Math.max(dup.confidence, c.confidence); return; }
     out.candidates.push({ ...c, value: v });

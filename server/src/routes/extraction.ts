@@ -8,7 +8,7 @@ import multer from 'multer';
 import { sqlite, UPLOADS_DIR } from '../db/connection.js';
 import { canAccessAll, requireAuth, resolveAssignee } from '../middleware/auth.js';
 import { FIELD_LABELS } from '../services/doc-extract.js';
-import { analyzePdfBuffer, findDuplicates, suggestFromAnalysis } from '../services/extraction.js';
+import { analyzeDocument, findDuplicates, suggestFromAnalysis } from '../services/extraction.js';
 import { pickClientFields } from './clients.js';
 import { checkClientIdentity, checkSupplyCode, normalizeClientFields } from '../services/client-identity.js';
 
@@ -34,14 +34,17 @@ extractionRouter.post('/analyze', memUpload.single('file'), async (req, res, nex
   try {
     const f = req.file;
     if (!f) { res.status(400).json({ error: 'File mancante' }); return; }
-    const isPdf = path.extname(f.originalname).toLowerCase() === '.pdf';
-    if (!isPdf) {
-      res.json({ isScan: true, analysis: null, suggestion: null, duplicates: [], message: 'Immagine: il testo non è leggibile in automatico. Compilare i dati a mano guardando il documento.' });
-      return;
+    const ext = path.extname(f.originalname).toLowerCase();
+    let analysis: Awaited<ReturnType<typeof analyzeDocument>> | null = null;
+    try {
+      analysis = await analyzeDocument(new Uint8Array(f.buffer), ext);
+    } catch (e) {
+      // PDF difettoso: errore come prima. Una foto che non si legge si può comunque archiviare compilando a mano
+      if (ext === '.pdf') throw e;
+      console.warn('[OCR] Document not read:', (e as Error).message);
     }
-    const analysis = await analyzePdfBuffer(new Uint8Array(f.buffer));
-    if (analysis.isScan) {
-      res.json({ isScan: true, analysis, suggestion: null, duplicates: [], message: 'PDF scansionato (senza testo): compilare i dati a mano guardando il documento.' });
+    if (!analysis || analysis.isScan) {
+      res.json({ isScan: true, analysis, suggestion: null, duplicates: [], message: 'Il testo non si legge: compilare i dati a mano guardando il documento, o riprovare con una foto più nitida.' });
       return;
     }
     const suggestion = suggestFromAnalysis(analysis);

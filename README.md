@@ -115,6 +115,8 @@ the other PCs ("Trusted Root Certification Authorities") to remove the warning. 
   either at the client's own address or at its own complete one, and that is the address printed on forms. Electricity and gas cannot be swapped.
 - **Consumption read from a bill**: it is proposed only if it covers about a year. In the first months some bills call "annual" the
   consumption since the supply started: the field then stays empty, to be filled in by hand.
+- **Photos and scans**: "New client from a bill" also reads photos (JPG, PNG, HEIC, BMP, WEBP, turned ones too) and scanned PDFs. They are read
+  on your PC, with no online service, in up to a minute. Some digits may be wrong: always check the data against the document.
 - **Technical data read from a bill**: voltage, phases, hourly price option and gas use category (C1, C2, C3…) are proposed only when the
   bill states them in full. "BT" without the volts, or a gas use cut short, is left for you to choose.
 - **Attachments next to the data**: the identity document sits next to its fields, bills next to each supply, the signed

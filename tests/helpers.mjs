@@ -94,13 +94,9 @@ export async function adminSession(base, ua) {
   return s;
 }
 
-/** Bolletta PDF di prova con testo leggibile (nessun dato reale). */
-export async function fakeBillPdf({ name = 'MARIO ROSSI', cf = 'RSSMRA80A01F205X', pod = 'IT001E12345678', pdr = '00881234567890', via = 'VIA ROMA 10', cap = '46100', comune = 'MANTOVA', prov = 'MN' } = {}) {
-  const { PDFDocument, StandardFonts } = requireServer('pdf-lib');
-  const doc = await PDFDocument.create();
-  const page = doc.addPage([595, 842]);
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const lines = [
+/** Testo della bolletta di prova (nessun dato reale). */
+function fakeBillLines({ name = 'MARIO ROSSI', cf = 'RSSMRA80A01F205X', pod = 'IT001E12345678', pdr = '00881234567890', via = 'VIA ROMA 10', cap = '46100', comune = 'MANTOVA', prov = 'MN' } = {}) {
+  return [
     'FATTURA - BOLLETTA DI ENERGIA ELETTRICA E GAS',
     'Fornitore: Alfa Energia S.p.A.',
     `Intestatario: ${name}`,
@@ -118,8 +114,38 @@ export async function fakeBillPdf({ name = 'MARIO ROSSI', cf = 'RSSMRA80A01F205X
     'Periodo di fatturazione: 01/10/2026 - 30/11/2026',
     'Totale da pagare: 123,45 euro   Scadenza: 15/12/2026'
   ];
-  lines.forEach((l, i) => page.drawText(l, { x: 40, y: 800 - i * 22, size: 11, font }));
+}
+
+/** Bolletta PDF di prova con testo leggibile. */
+export async function fakeBillPdf(data) {
+  const { PDFDocument, StandardFonts } = requireServer('pdf-lib');
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([595, 842]);
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  fakeBillLines(data).forEach((l, i) => page.drawText(l, { x: 40, y: 800 - i * 22, size: 11, font }));
   return Buffer.from(await doc.save());
+}
+
+/** La stessa bolletta come foto: PNG diritta, JPEG girata di un quarto, PDF scansionato (solo immagine). */
+export async function fakeBillImages(data) {
+  const { createCanvas } = requireServer('@napi-rs/canvas');
+  const { PDFDocument } = requireServer('pdf-lib');
+  const page = createCanvas(1240, 1754);
+  const g = page.getContext('2d');
+  g.fillStyle = '#f4f2ee';
+  g.fillRect(0, 0, 1240, 1754);
+  g.fillStyle = '#222222';
+  g.font = '24px Arial, Helvetica, sans-serif';
+  fakeBillLines(data).forEach((l, i) => g.fillText(l, 80, 120 + i * 50));
+  const turned = createCanvas(1754, 1240);
+  const t = turned.getContext('2d');
+  t.translate(1754, 0);
+  t.rotate(Math.PI / 2);
+  t.drawImage(page, 0, 0);
+  const png = page.toBuffer('image/png');
+  const doc = await PDFDocument.create();
+  doc.addPage([595, 842]).drawImage(await doc.embedPng(png), { x: 0, y: 0, width: 595, height: 842 });
+  return { png, turnedJpeg: turned.toBuffer('image/jpeg'), scanPdf: Buffer.from(await doc.save()) };
 }
 
 export function checker() {
