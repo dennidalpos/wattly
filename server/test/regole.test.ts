@@ -110,6 +110,23 @@ describe('lettura bollette', () => {
   });
 });
 
+describe('consumo annuo in bolletta', () => {
+  const consumo = (...rows: string[]) =>
+    analyzeText(['BOLLETTA DI PROVA', 'POD: IT001E12345678', 'PDR: 00881234567890', ...rows, 'Testo di prova '.repeat(20)].join('\n'), {})
+      .candidates.filter((x) => x.field === 'consumoAnnuo').map((x) => `${x.commodity} ${x.value}`);
+  test('dall\'inizio della fornitura: solo se il periodo è di un anno', () => {
+    assert.deepEqual(consumo('CONSUMO GAS CONSUMO ANNUO', '16 smc', '16 smc', 'Consumo da inizio fornitura dal 01/05/2026 al 31/05/2026: 16 smc'), []);
+    assert.deepEqual(consumo('CONSUMO ELETTRICO CONSUMO ANNUO', '13 kWh', 'F1: 2,171 kWh', 'Consumo da inizio fornitura dal 01/04/2026 al 30/04/2026: 13,041', 'kWh'), []);
+    assert.deepEqual(consumo('CONSUMO ELETTRICO CONSUMO ANNUO', '210 kWh', 'F1: 70 kWh', 'Consumo da inizio fornitura dal 01/04/2025 al 31/03/2026:', '2.607,4 kWh', 'F1 800 kWh'), ['LUCE 2607']);
+    assert.deepEqual(consumo('Consumo annuo aggiornato: 675 kWh', 'Periodo: Consumo da inizio Fornitura'), []);
+  });
+  test('valore annuo normale letto, soglia di un\'offerta no', () => {
+    assert.deepEqual(consumo('Consumo annuo aggiornato', '1.078,00 Smc'), ['GAS 1078']);
+    assert.deepEqual(consumo('Consumo annuo aggiornato: 988,00 kWh - dal 01/09/2025 al 31/08/2026'), ['LUCE 988']);
+    assert.deepEqual(consumo('- consumo annuo oltre 2.200 kWh.'), []);
+  });
+});
+
 describe('database', () => {
   test('base nuova: schema descritto = schema reale, versione registrata', async () => {
     const { initDatabase } = await import('../src/db/init.js');

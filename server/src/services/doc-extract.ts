@@ -258,6 +258,36 @@ export function detectSupplier(text: string, patterns: Array<{ name: string; re:
   return best && best.score >= 2 ? best.name : null;
 }
 
+const CONSUMPTION = '(\\d{1,3}(?:\\.\\d{3})+(?:,\\d+)?|\\d+(?:,\\d+)?)\\s*(kWh|Smc|mc|Sm3)\\b';
+
+/**
+ * Consumo annuo scritto alla riga `idx` di una bolletta, null se non è di un anno intero.
+ * Nei primi mesi alcune bollette chiamano "consumo annuo" quello dall'inizio della fornitura: con le date si accetta
+ * solo un periodo di circa un anno; senza date la durata non si conosce e non si propone nulla.
+ */
+function annualConsumption(lines: string[], idx: number): { num: string; unit: string } | null {
+  const win = lines.slice(idx, idx + 3).join(' ');
+  const found = (m: RegExpMatchArray | null) => (m ? { num: m[1], unit: m[2] } : null);
+  if (/consumo (gas|elettrico)\s+consumo annuo/i.test(lines[idx])) {
+    // Due colonne: l'ordine dei due valori nel testo cambia da bolletta a bolletta, fa fede la riga con le date
+    const DATE = '(\\d{2}/\\d{2}/\\d{4})';
+    const rest = lines.slice(idx).join(' ');
+    const start = rest.match(new RegExp(`consumo da inizio fornitura\\s+dal ${DATE} al ${DATE}`, 'i'));
+    if (start) {
+      const days = (Date.parse(parseItDate(start[2]) || '') - Date.parse(parseItDate(start[1]) || '')) / 86_400_000 + 1;
+      if (!(days >= 360 && days <= 370)) return null;
+      return found(rest.slice(start.index! + start[0].length).match(new RegExp(`^[:\\s]*${CONSUMPTION}`, 'i')));
+    }
+    // Mai il valore di una sola fascia (F1: …)
+    const m = win.replace(new RegExp(`F\\d:?\\s*${CONSUMPTION}`, 'gi'), '').match(new RegExp(`consumo annuo[^\\n]{0,40}?${CONSUMPTION}[^\\n]{0,20}?${CONSUMPTION}`, 'i'));
+    return m ? { num: m[3], unit: m[4] } : null;
+  }
+  if (/periodo:?\s*consumo da inizio fornitura/i.test(win)) return null;
+  // "consumo annuo oltre 2.200 kWh": è una soglia dell'offerta, non il consumo del cliente
+  const m = win.match(new RegExp(`consumo annu[oa]([^\\n]{0,90}?)${CONSUMPTION}`, 'i'));
+  return m && !/\b(oltre|fino a|superior[ei]|inferior[ei]|maggior[ei]|minor[ei]|tra|entro)\b/i.test(m[1]) ? { num: m[2], unit: m[3] } : null;
+}
+
 export function analyzeText(textIn: string, ctx: ExtractContext = {}): DocAnalysis {
   useHints(ctx.billHints);
   const text = textIn.replace(/\r/g, '');
@@ -533,22 +563,9 @@ export function analyzeText(textIn: string, ctx: ExtractContext = {}): DocAnalys
       if (n && n > 0 && n < 1000) spAdd(idx, 'potenzaDisponibileKw', String(n), 85, win, 'LUCE');
     }
     if (/consumo annuo|consumo annuale|il tuo consumo annuo/i.test(l) && !/per fascia/i.test(l)) {
-      const NUM = '(\\d{1,3}(?:\\.\\d{3})+(?:,\\d+)?|\\d+(?:,\\d+)?)\\s*(kWh|Smc|smc|mc|Sm3)\\b';
-      // Alcune bollette: "CONSUMO GAS CONSUMO ANNUO" su due colonne → il secondo valore è quello annuo
-      const twoCol = /consumo (gas|elettrico)\s+consumo annuo/i.test(l);
-      let mm: { num: string; unit: string } | null = null;
-      if (twoCol) {
-        const r = win.match(new RegExp(`consumo annuo[^\\n]{0,40}?${NUM}[^\\n]{0,20}?${NUM}`, 'i'));
-        if (r) mm = { num: r[3], unit: r[4] };
-      } else {
-        const r = win.match(new RegExp(`consumo annu[oa][^\\n]{0,90}?${NUM}`, 'i'));
-        if (r) mm = { num: r[1], unit: r[2] };
-      }
-      if (mm) {
-        const n = parseNumberIt(mm.num);
-        const commodity = /kwh/i.test(mm.unit) ? 'LUCE' : 'GAS';
-        if (n && n > 0 && n < 5_000_000) spAdd(idx, 'consumoAnnuo', String(Math.round(n)), 80, win, commodity);
-      }
+      const mm = annualConsumption(lines, idx);
+      const n = mm && parseNumberIt(mm.num);
+      if (mm && n && n > 0 && n < 5_000_000) spAdd(idx, 'consumoAnnuo', String(Math.round(n)), 80, win, /kwh/i.test(mm.unit) ? 'LUCE' : 'GAS');
     }
     m = win.match(/(?:codice\s+)?re\.?\s?mi[:\s]*(?:n\.?\s*)?(\d{8})(?!\d)/i);
     if (m && /re\.?\s?mi/i.test(l)) spAdd(idx, 'gasRemi', m[1], 85, win, 'GAS');
