@@ -10,6 +10,7 @@ import { addMonthsIso } from '../../../shared/src/validators.js';
 import { evaluateSupplierRules, type SupplierRulesConfig } from '../../../shared/src/supplier-rules-engine.js';
 import { checkTerritorialSellability } from '../services/territorial.js';
 import { getMandate, resolveContractMandate } from '../services/mandates.js';
+import { ruleSourcesInfo } from '../services/supplier-info.js';
 import { findPlan } from '../services/mandate-plans.js';
 import { getSettings } from '../services/settings.js';
 
@@ -173,7 +174,7 @@ contractsRouter.post('/validate-rules', async (req, res, next) => {
       report.status = report.blockers.length > 0 ? 'BLOCKED' : report.warnings.length > 0 ? 'WARNING' : 'OK';
     }
 
-    res.json({ supplier: { id: supRow.id, name: supRow.name, slug: supRow.slug }, report, territorial: terr });
+    res.json({ supplier: { id: supRow.id, name: supRow.name, slug: supRow.slug }, report, territorial: terr, sources: ruleSourcesInfo(supRow.slug, rules) });
   } catch (err) {
     next(err);
   }

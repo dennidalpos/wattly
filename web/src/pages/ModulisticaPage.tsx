@@ -10,9 +10,10 @@ import { useAuth } from '../context/AuthContext';
 import { ColumnPicker } from '../components/ColumnPicker';
 import { useConfirm } from '../components/ConfirmDialog';
 import { Button, buttonClass, DataTable, DateText, EmptyState, Field, Input, SearchInput, Select, StatCard, useDataTable, useFormSnapshot, useToast, type DataColumn, cardClass } from '../components/ui';
+import { fmtDate } from '../lib/format';
 import { tr } from '../i18n';
 
-type ModCol = 'supplierLabel' | 'category' | 'fileName' | 'sizeKb' | 'expiryDate' | 'offerStatus' | 'actions';
+type ModCol = 'supplierLabel' | 'category' | 'fileName' | 'updatedDate' | 'origin' | 'sizeKb' | 'expiryDate' | 'offerStatus' | 'actions';
 interface ModulisticaItem {
   id: number;
   supplierLabel: string;
@@ -28,6 +29,8 @@ interface ModulisticaItem {
   offerStatus: 'VALIDA' | 'IN_SCADENZA' | 'SCADUTA' | 'ND';
   isLocal: boolean;
   boxUrl: string | null;
+  fromPortal: boolean;
+  syncedAt: string;
 }
 
 interface ModulisticaResponse {
@@ -167,6 +170,8 @@ export function ModulisticaPage() {
       key: 'fileName', label: tr('Documento'), required: true, primary: true, sortValue: (it) => it.fileName,
       render: (it) => <><div className="font-semibold text-slate-900 break-all">{it.fileName}</div><div className="text-xs text-muted">{it.folderPath || tr('Archivio')} · {it.fileType || 'FILE'}</div></>
     },
+    { key: 'updatedDate', label: tr('Data documento'), className: 'whitespace-nowrap', sortValue: (it) => it.updatedDate || '', render: (it) => <DateText value={it.updatedDate} /> },
+    { key: 'origin', label: tr('Origine'), className: 'whitespace-nowrap', sortValue: (it) => (it.fromPortal ? 0 : 1), render: (it) => <><div>{it.fromPortal ? tr('Portale agenzia') : tr('Archivio interno')}</div><div className="text-xs text-muted">{it.fromPortal ? tr('sincronizzato il {{date}}', { date: fmtDate(it.syncedAt.slice(0, 10)) }) : tr('caricato il {{date}}', { date: fmtDate(it.syncedAt.slice(0, 10)) })}</div></> },
     { key: 'sizeKb', label: tr('Dim.'), align: 'right', className: 'font-mono text-slate-600 whitespace-nowrap', sortValue: (it) => it.sizeKb, render: (it) => tr('{{sizeKb}} KB', { sizeKb: it.sizeKb }) },
     { key: 'expiryDate', label: tr('Scadenza'), className: 'whitespace-nowrap', sortValue: (it) => it.expiryDate || '9999-12-31', render: (it) => <DateText value={it.expiryDate} relative warnDays={30} /> },
     {

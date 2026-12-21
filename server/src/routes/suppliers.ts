@@ -2,8 +2,9 @@ import { Router } from 'express';
 import { asc, eq } from 'drizzle-orm';
 import { db, sqlite } from '../db/connection.js';
 import { suppliers } from '../db/schema.js';
-import { canAccessAll, requireAuth, requirePermission } from '../middleware/auth.js';
+import { can, canAccessAll, requireAuth, requirePermission } from '../middleware/auth.js';
 import { checkTerritorialSellability, getTerritorialStats } from '../services/territorial.js';
+import { ruleSourcesInfo, supplierMandates, territorialSources } from '../services/supplier-info.js';
 import { defaultSupplierRules, uniqueSupplierSlug } from '../services/mandates.js';
 
 export const suppliersRouter = Router();
@@ -55,10 +56,17 @@ suppliersRouter.get('/', async (req, res, next) => {
       .all(today, today, in30) as unknown as Array<{ slug: string; expired: number; expiring: number; total: number }>;
     const cteMap = new Map(cteRows.map((r) => [r.slug, { expired: Number(r.expired || 0), expiring: Number(r.expiring || 0), total: Number(r.total || 0) }]));
 
+    // Stato del mandato dai mandati registrati: tutti per chi li gestisce, solo i propri per gli altri
+    const mandates = supplierMandates(can(user, 'mandates.manage') ? null : user.id);
+    const territorial = territorialSources();
+
     res.json({
       suppliers: list.map((s) => ({
         ...s,
         rules: JSON.parse(s.rulesJson),
+        sources: ruleSourcesInfo(s.slug, JSON.parse(s.rulesJson)),
+        mandate: mandates.get(s.id) || null,
+        territorialSources: territorial.get(s.slug) || [],
         stats: statsMap.get(s.id) || { total: 0, koCount: 0, okCount: 0 },
         cte: cteMap.get(s.slug) || { expired: 0, expiring: 0, total: 0 }
       }))

@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertCircle, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
+import { RuleSources, type RuleSourcesInfo } from './RuleSources';
 import { tr } from '../i18n';
 
 export interface RuleReport {
@@ -10,7 +11,7 @@ export interface RuleReport {
   requiredDocuments: Array<{ label: string; present: boolean; note?: string }>;
 }
 
-export function RuleChecklistPanel({ report, supplierName }: { report: RuleReport | null; supplierName?: string }) {
+export function RuleChecklistPanel({ report, supplierName, sources }: { report: RuleReport | null; supplierName?: string; /** Da dove vengono le regole: omettere se già in pagina. */ sources?: RuleSourcesInfo | null }) {
   if (!report) return null;
 
   const headerCls =
@@ -83,6 +84,7 @@ export function RuleChecklistPanel({ report, supplierName }: { report: RuleRepor
             </div>
           </div>
         ))}
+        {sources && <div className="pt-2 border-t border-line"><RuleSources sources={sources} /></div>}
       </div>
     </div>
   );

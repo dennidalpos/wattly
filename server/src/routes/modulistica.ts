@@ -56,6 +56,7 @@ interface ModulisticaDbRow {
   is_local: number;
   local_path: string | null;
   box_url: string | null;
+  portal_id: number | null;
   synced_at: string;
 }
 
@@ -123,6 +124,7 @@ modulisticaRouter.get('/', (req, res) => {
       offerStatus: dynamicStatus,
       isLocal: hasFile || Boolean(r.is_local),
       boxUrl: r.box_url,
+      fromPortal: Boolean(r.portal_id || r.box_url),
       syncedAt: r.synced_at
     };
   });

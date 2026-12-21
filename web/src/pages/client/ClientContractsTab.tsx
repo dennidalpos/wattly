@@ -5,6 +5,7 @@ import { api } from '../../api/client';
 import { AttachmentBox } from '../../components/Attachments';
 import { CommodityBadge } from '../../components/CommodityBadge';
 import { ColumnPicker } from '../../components/ColumnPicker';
+import type { RuleSourcesInfo } from '../../components/RuleSources';
 import { RuleChecklistPanel, type RuleReport } from '../../components/RuleChecklistPanel';
 import { CONTRACT_STATUSES, operationLabel, StatusBadge, statusLabel } from '../../components/StatusBadge';
 import { fmtEuro } from '../../lib/format';
@@ -34,6 +35,7 @@ export function ClientContractsTab({ clientId, contracts, supplyPoints, media, s
   const [planAmount, setPlanAmount] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
   const [ruleReport, setRuleReport] = useState<RuleReport | null>(null);
+  const [ruleSources, setRuleSources] = useState<RuleSourcesInfo | null>(null);
   const [ruleSupplierName, setRuleSupplierName] = useState('');
 
   // Fornitore proposto: il primo del catalogo
@@ -64,7 +66,7 @@ export function ClientContractsTab({ clientId, contracts, supplyPoints, media, s
   const runRuleCheck = async () => {
     if (!ctForm.supplierId) return;
     try {
-      const res = await api<{ supplier: { name: string }; report: RuleReport }>('/api/contracts/validate-rules', {
+      const res = await api<{ supplier: { name: string }; report: RuleReport; sources: RuleSourcesInfo }>('/api/contracts/validate-rules', {
         method: 'POST',
         body: JSON.stringify({
           clientId,
@@ -77,6 +79,7 @@ export function ClientContractsTab({ clientId, contracts, supplyPoints, media, s
         })
       });
       setRuleReport(res.report);
+      setRuleSources(res.sources);
       setRuleSupplierName(res.supplier.name);
     } catch (ex) {
       toast.error(tr('Verifica non riuscita: {{message}}', { message: (ex as Error).message }));
@@ -227,7 +230,7 @@ export function ClientContractsTab({ clientId, contracts, supplyPoints, media, s
               <Button type="submit" disabled={creating} variant="primary">{tr('Crea pratica')}</Button>
             </div>
           </form>
-          <RuleChecklistPanel report={ruleReport} supplierName={ruleSupplierName} />
+          <RuleChecklistPanel report={ruleReport} supplierName={ruleSupplierName} sources={ruleSources} />
         </div>
       )}
 

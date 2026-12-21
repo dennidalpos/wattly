@@ -1,38 +1,59 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ShieldCheck, CheckCircle2, XCircle, PhoneCall, AlertCircle, MapPin, BookOpen } from 'lucide-react';
-import { api, can } from '../api/client';
+import { ShieldCheck, CheckCircle2, XCircle, AlertCircle, BookOpen } from 'lucide-react';
+import { api } from '../api/client';
 import { RuleChecklistPanel, type RuleReport } from '../components/RuleChecklistPanel';
-import { operationLabel } from '../components/StatusBadge';
+import { RuleSources, type RuleSourcesInfo } from '../components/RuleSources';
 import { ComuneAutocomplete } from '../components/ComuneAutocomplete';
-import { useAuth } from '../context/AuthContext';
-import { useConfirm } from '../components/ConfirmDialog';
-import { locale, tr } from '../i18n';
-import { Button, Field, Input, SearchInput, Select, CardHeader, cardClass, buttonClass, ScrollBox } from '../components/ui';
+import { fmtDate } from '../lib/format';
+import { describeRules } from '../lib/supplier-rules';
+import { tr } from '../i18n';
+import { Button, Field, Input, SearchInput, Select, CardHeader, cardClass, buttonClass, ScrollBox, TabBar, subTabClass } from '../components/ui';
+
+type MandateStatus = 'ATTIVO' | 'NON_INIZIATO' | 'SOSPESO' | 'SCADUTO' | 'CESSATO';
+interface SupplierMandate { status: MandateStatus; agencyName: string | null; userName: string | null; startDate: string | null; endDate: string | null }
 
 interface SupplierRow {
   id: number;
   slug: string;
   name: string;
-  category: string;
-  priorityRank: number;
-  isActiveMandate: boolean;
+  /** Dal mandato registrato in Mandati e agenzie; null se non c'è. */
+  mandate: SupplierMandate | null;
+  sources: RuleSourcesInfo;
+  territorialSources: Array<{ file: string; date: string }>;
   notes: string | null;
   rules: Record<string, any>;
   stats: { total: number; koCount: number; okCount: number };
   cte?: { expired: number; expiring: number; total: number };
 }
 
+const MANDATE_LABELS: Record<MandateStatus, string> = {
+  ATTIVO: tr('Mandato attivo'),
+  NON_INIZIATO: tr('Mandato non ancora iniziato'),
+  SOSPESO: tr('Mandato sospeso'),
+  SCADUTO: tr('Mandato scaduto'),
+  CESSATO: tr('Mandato cessato')
+};
+const mandateLabel = (m: SupplierMandate | null) => (m ? MANDATE_LABELS[m.status] : tr('Nessun mandato'));
+const mandateTone = (m: SupplierMandate | null) => (m?.status === 'ATTIVO' ? 'bg-emerald-100 text-emerald-800' : m && m.status !== 'CESSATO' ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-700');
+
+/** Con chi e in quali date vale il mandato. */
+function mandateDetail(m: SupplierMandate): string {
+  return [
+    m.agencyName ? tr('Tramite {{name}}', { name: m.agencyName }) : tr('Diretto con il fornitore'),
+    m.userName,
+    m.startDate && tr('dal {{date}}', { date: fmtDate(m.startDate) }),
+    m.endDate ? tr('fino al {{date}}', { date: fmtDate(m.endDate) }) : tr('senza scadenza indicata')
+  ].filter(Boolean).join(' · ');
+}
+
 export function SuppliersRulesPage() {
-  const { user } = useAuth();
-  const confirm = useConfirm();
-  const [mergeTarget, setMergeTarget] = useState('');
-  const [mergeMsg, setMergeMsg] = useState('');
   const [suppliers, setSuppliers] = useState<SupplierRow[]>([]);
   const [selected, setSelected] = useState<SupplierRow | null>(null);
   const [supSearch, setSupSearch] = useState('');
-  const [supCat, setSupCat] = useState('');
-  const [supSort, setSupSort] = useState<'priority' | 'name' | 'total' | 'ko'>('priority');
+  const [supMandate, setSupMandate] = useState('');
+  const [supSort, setSupSort] = useState<'name' | 'total' | 'ko'>('total');
+  const [checkTab, setCheckTab] = useState<'client' | 'territory'>('client');
 
   const [clients, setClients] = useState<Array<{ id: number; displayName: string; clientType: string }>>([]);
   const [simClientId, setSimClientId] = useState('');
@@ -40,8 +61,7 @@ export function SuppliersRulesPage() {
   const [simCommodity, setSimCommodity] = useState('LUCE');
   const [simReport, setSimReport] = useState<RuleReport | null>(null);
 
-  // Territorial / REMI check
-  const [terrStats, setTerrStats] = useState<{ counts: Record<string, number>; total: number; lastUpdatedAt: string | null } | null>(null);
+  // Verifica di comuni e REMI
   const [terrComune, setTerrComune] = useState('');
   const [terrProv, setTerrProv] = useState('');
   const [terrCap, setTerrCap] = useState('');
@@ -54,56 +74,31 @@ export function SuppliersRulesPage() {
     info: Array<{ title: string; detail: string }>;
   } | null>(null);
 
-  const mergeSupplier = async () => {
-    if (!selected || !mergeTarget) return;
-    const target = suppliers.find((s) => String(s.id) === mergeTarget);
-    if (!target) return;
-    const ok = await confirm({
-      title: tr('Unire "{{name}}" in "{{name2}}"?', { name: selected.name, name2: target.name }),
-      message: tr('Le {{total}} pratiche, i mandati, le agenzie, le regole territoriali e la modulistica di "{{name}}" passano a "{{name2}}". Poi "{{name}}" viene eliminato. L\'operazione non si può annullare (se non da una copia di sicurezza).', { total: selected.stats.total, name: selected.name, name2: target.name }),
-      confirmLabel: tr('Unisci'),
-      danger: true
-    });
-    if (!ok) return;
-    try {
-      const r = await api<{ counts: Record<string, number> }>(`/api/suppliers/${selected.id}/merge-into/${target.id}`, { method: 'POST' });
-      const sRes = await api<{ suppliers: SupplierRow[] }>('/api/suppliers');
-      setSuppliers(sRes.suppliers);
-      setSelected(sRes.suppliers.find((s) => s.id === target.id) || sRes.suppliers[0] || null);
-      setMergeTarget('');
-      setMergeMsg(tr('Unione completata: {{pratiche}} pratiche e {{mandati}} mandati spostati.', { pratiche: r.counts.pratiche, mandati: r.counts.mandati }));
-    } catch (e) {
-      setMergeMsg((e as Error).message);
-    }
-  };
-
   useEffect(() => {
     Promise.all([
       api<{ suppliers: SupplierRow[] }>('/api/suppliers'),
-      api<{ clients: Array<{ id: number; displayName: string; clientType: string }> }>('/api/clients'),
-      api<{ counts: Record<string, number>; total: number; lastUpdatedAt: string | null }>('/api/suppliers/territorial-stats')
-    ]).then(([sRes, cRes, tRes]) => {
+      api<{ clients: Array<{ id: number; displayName: string; clientType: string }> }>('/api/clients')
+    ]).then(([sRes, cRes]) => {
       setSuppliers(sRes.suppliers);
-      setSelected(sRes.suppliers[0] || null);
+      // Apre il primo dell'elenco come ordinato in pagina: quello con più pratiche
+      setSelected([...sRes.suppliers].sort((a, b) => b.stats.total - a.stats.total)[0] || null);
       setClients(cRes.clients);
       if (cRes.clients[0]) setSimClientId(String(cRes.clients[0].id));
-      setTerrStats(tRes);
     });
   }, []);
 
   const filteredSuppliers = useMemo(() => {
     const list = suppliers.filter((s) => {
-      if (supCat && s.category !== supCat) return false;
+      if (supMandate && (s.mandate?.status === 'ATTIVO') !== (supMandate === 'active')) return false;
       if (supSearch.trim() && !s.name.toLowerCase().includes(supSearch.trim().toLowerCase())) return false;
       return true;
     });
     return [...list].sort((a, b) => {
       if (supSort === 'name') return a.name.localeCompare(b.name, 'it');
-      if (supSort === 'total') return b.stats.total - a.stats.total;
       if (supSort === 'ko') return b.stats.koCount - a.stats.koCount;
-      return a.priorityRank - b.priorityRank;
+      return b.stats.total - a.stats.total;
     });
-  }, [suppliers, supCat, supSearch, supSort]);
+  }, [suppliers, supMandate, supSearch, supSort]);
 
   const runTerritorialCheck = async () => {
     if (!selected) return;
@@ -134,6 +129,8 @@ export function SuppliersRulesPage() {
   };
 
   const r = selected?.rules || {};
+  const hasTerritory = Boolean(selected?.territorialSources.length);
+  const tab = hasTerritory ? checkTab : 'client';
 
   return (
     <div className="space-y-5">
@@ -146,16 +143,14 @@ export function SuppliersRulesPage() {
                 placeholder={tr('Filtra fornitore...')}
               />
             <div className="grid grid-cols-2 gap-2">
-              <Select aria-label={tr('Mandato')} value={supCat} onChange={(e) => setSupCat(e.target.value)} className="w-auto">
-                <option value="">{tr('Tutti i mandati')}</option>
-                <option value="MANDATE_ACTIVE">{tr('Mandato Prioritario')}</option>
-                <option value="MANDATE_AVAILABLE">{tr('Mandato Portale')}</option>
-                <option value="HISTORIC_OUTGOING">{tr('Storico Uscente')}</option>
+              <Select aria-label={tr('Mandato')} value={supMandate} onChange={(e) => setSupMandate(e.target.value)} className="w-auto">
+                <option value="">{tr('Tutti i fornitori')}</option>
+                <option value="active">{tr('Con mandato attivo')}</option>
+                <option value="none">{tr('Senza mandato attivo')}</option>
               </Select>
               <Select aria-label={tr('Ordina per')} value={supSort} onChange={(e) => setSupSort(e.target.value as typeof supSort)} className="w-auto">
-                <option value="priority">{tr('Ordina: Priorità')}</option>
-                <option value="name">{tr('Ordina: Nome A-Z')}</option>
                 <option value="total">{tr('Ordina: Pratiche')}</option>
+                <option value="name">{tr('Ordina: Nome A-Z')}</option>
                 <option value="ko">{tr('Ordina: Più KO')}</option>
               </Select>
             </div>
@@ -172,9 +167,8 @@ export function SuppliersRulesPage() {
               >
                 <div>
                   <div className="font-bold text-sm text-slate-900">{s.name}</div>
-                  <div className="text-xs text-muted">
-                    {s.category === 'MANDATE_ACTIVE' ? tr('Mandato Attivo Prioritario') : s.category === 'MANDATE_AVAILABLE' ? tr('Mandato disponibile') : tr('Storico Uscente')}
-                  </div>
+                  <div className="text-xs text-muted">{mandateLabel(s.mandate)}</div>
+                  {s.sources.newer && <div className="text-xs font-semibold text-amber-800">{tr('Regole da ricontrollare')}</div>}
                 </div>
                 <div className="text-right text-xs">
                   <div className="font-bold text-slate-800">{tr('{{total}} prat.', { total: s.stats.total })}</div>
@@ -201,77 +195,57 @@ export function SuppliersRulesPage() {
                     <Link to={`/offerte/modulistica?supplier=${selected.slug}`} className={buttonClass('outline', 'xs')}>
                       <BookOpen className="w-3.5 h-3.5" /> {tr('CTE & Modulistica')}
                     </Link>
-                    <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${selected.isActiveMandate ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}`}>
-                      {selected.isActiveMandate ? tr('Mandato attivo') : tr('Storico')}
-                    </span>
+                    <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${mandateTone(selected.mandate)}`}>{mandateLabel(selected.mandate)}</span>
                   </>
                 }
               />
               <div className="p-4 space-y-4 text-xs">
-                {selected.notes && <p className="text-muted">{selected.notes}</p>}
-                {can(user, 'suppliers.manage') && (
-                  <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-lg bg-head border border-line">
-                    <Field label={tr('È un doppione? Unisci in')}><Select value={mergeTarget} onChange={(e) => { setMergeTarget(e.target.value); setMergeMsg(''); }} className="w-auto">
-                        <option value="">{tr('— scegli il fornitore che resta —')}</option>
-                        {suppliers.filter((s) => s.id !== selected.id).sort((a, b) => a.name.localeCompare(b.name, 'it')).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                      </Select>
-                    </Field>
-                    <Button onClick={() => void mergeSupplier()} disabled={!mergeTarget} variant="danger" size="xs">{tr('Unisci')}</Button>
-                    {mergeMsg && <span role="status" className="text-slate-700">{mergeMsg}</span>}
-                  </div>
-                )}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <div className="font-bold text-slate-700 uppercase">{tr('Profili & Operazioni Ammesse')}</div>
-                    <div>{tr('Profili:')} <span className="font-semibold">{(r.allowedProfiles || []).join(', ')}</span></div>
-                    <div>{tr('Operazioni:')} <span className="font-semibold">{(r.allowedOperations || []).map(operationLabel).join(', ')}</span></div>
-                    {r.disallowedGasProfiles?.length > 0 && (
-                      <div className="text-rose-700 font-semibold flex items-center gap-1"><XCircle className="w-3.5 h-3.5" /> {tr('Gas vietato:')} {r.disallowedGasProfiles.join(', ')}</div>
-                    )}
-                    {r.volturaOnlyLuce && <div className="text-amber-700 font-semibold">{tr('Voltura ammessa SOLO per Luce')}</div>}
-                    <div>{tr('Deleghe:')} <span className="font-semibold">{r.allowDelegation || tr('Standard')}</span></div>
-                  </div>
-                  <div className="space-y-1.5">
-                    <div className="font-bold text-slate-700 uppercase">{tr('Requisiti Pagamento, Età & Territorio')}</div>
-                    <div>{tr('RID obbligatorio:')} <span className="font-semibold">{r.requireRidFor?.length ? r.requireRidFor.join(', ') : (r.requireRidAboveKwh ? tr('Sopra {{requireRidAboveKwh}} kWh / {{requireRidAboveSmc}} Smc', { requireRidAboveKwh: r.requireRidAboveKwh, requireRidAboveSmc: r.requireRidAboveSmc }) : tr('Non obbligatorio'))}</span></div>
-                    {r.maxAgeYears && <div>{tr('Età max:')} <span className="font-semibold">{r.maxAgeYears} {tr('anni')}</span></div>}
-                    {r.minBirthYearResidential && <div>{tr('Anno nascita min (Res):')} <span className="font-semibold">{r.minBirthYearResidential}</span></div>}
-                    {r.excludedRegions?.length > 0 && <div className="text-rose-700 font-semibold">{tr('Regioni escluse:')} {r.excludedRegions.join(', ')}</div>}
-                    {r.excludedCaps?.length > 0 && <div className="text-rose-700 font-semibold">{tr('CAP esclusi:')} {r.excludedCaps.join(', ')}</div>}
-                    {(r.maxBusinessKwh || r.maxBusinessSmc) && (
-                      <div>{tr('Soglie Bus:')} <span className="font-semibold">{r.maxBusinessKwh ? tr('<= {{maxBusinessKwh}} kWh', { maxBusinessKwh: r.maxBusinessKwh }) : ''} {r.maxBusinessSmc ? `/ <= ${r.maxBusinessSmc} Smc` : ''}</span></div>
-                    )}
-                  </div>
+                <div className="space-y-2 pb-3 border-b border-line">
+                  <RuleSources sources={selected.sources} />
+                  <p className="text-slate-700">
+                    {selected.mandate ? mandateDetail(selected.mandate) : tr('Nessun mandato registrato per questo fornitore.')}{' '}
+                    <Link to="/impostazioni/mandati" className="font-bold text-brand underline">{tr('Mandati e agenzie')}</Link>
+                  </p>
                 </div>
-                {(r.confirmationMethod || r.qcSupplierNumbers?.length > 0) && (
-                  <div className="p-3 rounded-lg bg-sky-50 border border-sky-200 space-y-1">
-                    <div className="font-bold text-brand-strong flex items-center gap-1.5"><PhoneCall className="w-4 h-4" /> {tr('Flusso Quality Call & Conferma')}</div>
-                    {r.confirmationMethod && <div className="text-brand-strong">{r.confirmationMethod}</div>}
-                    {r.qcSupplierNumbers?.length > 0 && <div className="font-mono text-brand">{tr('Numeri gestore:')} {r.qcSupplierNumbers.join(' · ')}</div>}
-                    {r.qcInternalNumbers?.length > 0 && <div className="font-mono text-brand">{tr('Numeri QC interna:')} {r.qcInternalNumbers.join(' · ')}</div>}
-                  </div>
-                )}
-                {r.borderlineNotes?.length > 0 && (
-                  <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 space-y-1">
-                    <div className="font-bold text-amber-900 flex items-center gap-1.5"><AlertCircle className="w-4 h-4" /> {tr('Casi Borderline & Note Compilazione')}</div>
-                    {r.borderlineNotes.map((n: string, i: number) => (
-                      <div key={i} className="text-amber-900 flex items-start gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-700" />
-                        <span>{tr(n)}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <div className="grid grid-cols-1 xl:grid-cols-2 gap-x-6 gap-y-4">
+                  {describeRules(r).map((sec) => (
+                    <section key={sec.title}>
+                      <h3 className="font-bold text-slate-900 mb-1">{sec.title}</h3>
+                      <dl className="divide-y divide-slate-200">
+                        {sec.lines.map((l) => (
+                          <div key={l.label} className="grid grid-cols-[9.5rem_1fr] gap-2 py-1">
+                            <dt className="text-muted">{l.label}</dt>
+                            <dd className={`font-semibold break-words ${l.tone === 'stop' ? 'text-rose-700' : 'text-slate-800'}`}>{l.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </section>
+                  ))}
+                  {(r.borderlineNotes?.length > 0 || selected.notes) && (
+                    <section>
+                      <h3 className="font-bold text-slate-900 mb-1">{tr('Casi particolari e note')}</h3>
+                      <ul className="list-disc pl-4 space-y-1 text-slate-800">
+                        {(r.borderlineNotes || []).map((n: string) => <li key={n}>{tr(n).replaceAll('->', '→')}</li>)}
+                        {selected.notes && <li>{selected.notes}</li>}
+                      </ul>
+                    </section>
+                  )}
+                </div>
               </div>
             </div>
 
-            {/* Live Simulator */}
             <div className={cardClass}>
-              <CardHeader icon={<ShieldCheck className="w-4 h-4 text-brand" aria-hidden="true" />} title={tr('Verifica le regole su un cliente')} />
-              <div className="p-4 space-y-3 text-xs">
+              <CardHeader icon={<ShieldCheck className="w-4 h-4 text-brand" aria-hidden="true" />} title={tr('Verifica')} />
+              {hasTerritory && (
+                <TabBar role="tablist" className="px-4 pt-1">
+                  <button type="button" role="tab" aria-selected={tab === 'client'} onClick={() => setCheckTab('client')} className={subTabClass(tab === 'client')}>{tr('Su un cliente')}</button>
+                  <button type="button" role="tab" aria-selected={tab === 'territory'} onClick={() => setCheckTab('territory')} className={subTabClass(tab === 'territory')}>{tr('Su un comune o REMI')}</button>
+                </TabBar>
+              )}
+              {tab === 'client' && <div className="p-4 space-y-3 text-xs">
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
                   <Select aria-label={tr('Cliente')} value={simClientId} onChange={(e) => setSimClientId(e.target.value)} className="w-auto md:col-span-2">
-                    {clients.map((c) => <option key={c.id} value={c.id}>{c.displayName} ({c.clientType})</option>)}
+                    {clients.map((c) => <option key={c.id} value={c.id}>{c.displayName}</option>)}
                   </Select>
                   <Select aria-label={tr('Operazione')} value={simOp} onChange={(e) => setSimOp(e.target.value)} className="w-auto">
                     <option value="SWITCH">{tr('Switch')}</option><option value="VOLTURA">{tr('Voltura')}</option><option value="SUBENTRO">{tr('Subentro')}</option><option value="PRIMA_ATTIVAZIONE">{tr('Prima Attivazione')}</option>
@@ -284,18 +258,9 @@ export function SuppliersRulesPage() {
                   </div>
                 </div>
                 <RuleChecklistPanel report={simReport} supplierName={selected.name} />
-              </div>
-            </div>
-
-            {/* Territorial / REMI Live Checker */}
-            <div className={cardClass}>
-              <CardHeader
-                icon={<MapPin className="w-4 h-4 text-brand" aria-hidden="true" />}
-                title={tr('Verifica territorio e REMI')}
-                info={tr('Vale per i fornitori con le tabelle dei comuni e dei REMI caricate.')}
-                actions={terrStats && <span className="text-xs text-muted">{terrStats.total.toLocaleString(locale)} {tr('zone/REMI')}</span>}
-              />
-              <div className="p-4 space-y-3 text-xs">
+              </div>}
+              {tab === 'territory' && <div className="p-4 space-y-3 text-xs">
+                <p className="text-muted">{tr('Fonte:')} {selected.territorialSources.map((t) => tr('{{file}} del {{date}}', { file: t.file, date: fmtDate(t.date) })).join(' · ')}</p>
                 <div className="grid grid-cols-1 md:grid-cols-7 gap-2.5 items-end">
                   <Field className="md:col-span-2" label={tr('Comune Fornitura')}>
                     <ComuneAutocomplete
@@ -358,7 +323,7 @@ export function SuppliersRulesPage() {
                     ))}
                   </div>
                 )}
-              </div>
+              </div>}
             </div>
           </div>
         )}

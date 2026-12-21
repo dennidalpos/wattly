@@ -127,3 +127,31 @@ describe('file serviti', () => {
     assert.ok(h.includes("filename*=UTF-8''Bolletta%20%22%C3%A8%22.pdf"));
   });
 });
+
+describe('fonti delle regole dei fornitori', () => {
+  test('documento collegato e avviso quando ne arriva uno più recente', async () => {
+    const { initDatabase } = await import('../src/db/init.js');
+    const { sqlite } = await import('../src/db/connection.js');
+    const { ruleSourcesInfo } = await import('../src/services/supplier-info.js');
+    await initDatabase();
+    const add = (file: string, category: string, date: string) => Number(sqlite
+      .prepare("INSERT INTO modulistica_items (supplier_label, supplier_slug, folder_path, file_name, category, updated_date, synced_at) VALUES ('Alfa', 'alfa', '', ?, ?, ?, ?)")
+      .run(file, category, date, date).lastInsertRowid);
+    const rules = { sources: [{ file: 'Vademecum Alfa.pdf', docDate: '2026-03-01', readAt: '2026-04-10' }] };
+    const id = add('Vademecum Alfa.pdf', 'VADEMECUM', '2026-03-01');
+    add('CTE Alfa.pdf', 'CTE', '2026-06-01');
+    assert.deepEqual(ruleSourcesInfo('alfa', rules), { items: [{ ...rules.sources[0], documentId: id }], newer: null }, 'una CTE nuova non cambia le regole');
+    const id2 = add('Vademecum Alfa 2.pdf', 'VADEMECUM', '2026-05-02');
+    assert.deepEqual(ruleSourcesInfo('alfa', rules).newer, { documentId: id2, file: 'Vademecum Alfa 2.pdf', date: '2026-05-02' });
+    assert.deepEqual(ruleSourcesInfo('alfa', {}), { items: [], newer: null }, 'senza fonte registrata');
+  });
+  test('stato del mandato in base alle date', async () => {
+    const { mandateStatusOn } = await import('../src/services/supplier-info.js');
+    const on = (status: string, startDate: string | null, endDate: string | null) => mandateStatusOn({ status, startDate, endDate }, '2026-12-21');
+    assert.equal(on('ATTIVO', null, null), 'ATTIVO');
+    assert.equal(on('ATTIVO', '2026-12-21', '2026-12-21'), 'ATTIVO');
+    assert.equal(on('ATTIVO', null, '2026-12-20'), 'SCADUTO');
+    assert.equal(on('ATTIVO', '2027-01-01', null), 'NON_INIZIATO');
+    assert.equal(on('CESSATO', null, null), 'CESSATO');
+  });
+});

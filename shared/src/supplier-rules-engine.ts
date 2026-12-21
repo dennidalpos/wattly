@@ -1,5 +1,15 @@
 import { calcAgeYears, monthsDiffFromToday, validateCF, validateGasProfile, validateIBAN, validatePIVA, validatePOD, validatePDR, validateSDI } from './validators.js';
 
+/** Documento da cui sono state ricavate le regole di un fornitore. */
+export interface RuleSource {
+  /** Nome del file nell'archivio Modulistica. */
+  file: string;
+  /** Data del documento (AAAA-MM-GG). */
+  docDate: string;
+  /** Giorno in cui le regole sono state confrontate con il documento (AAAA-MM-GG). */
+  readAt: string;
+}
+
 export interface SupplierRulesConfig {
   slug: string;
   name: string;
@@ -54,6 +64,7 @@ export interface SupplierRulesConfig {
   confirmationMethod?: string;
   originalDocsDeadline?: string;
   borderlineNotes?: string[];
+  sources?: RuleSource[];
   /** Voltura gas: lettura del contatore obbligatoria. */
   requireGasReadingOnVoltura?: boolean;
   /** Clienti provenienti da Salvaguardia / Ultima istanza non acquisibili. */

@@ -43,6 +43,18 @@ try {
   check(r.status === 409 && r.body.field === 'supplierId', 'duplicate mandate rejected, error on the supplier', JSON.stringify(r.body));
 
   // Agency entered by the agent (no portal)
+  // Rules page: the mandate state comes from the registered mandates and their dates
+  const mandateOf = async (who, id) => (await who.call('GET', '/api/suppliers')).body.suppliers.find((s) => s.id === id).mandate;
+  const dirId = dir.body.mandate.id;
+  check((await mandateOf(M, sup.body.supplier.id))?.status === 'ATTIVO', 'supplier with a registered mandate: active');
+  await M.call('PUT', `/api/mandates/${dirId}`, { endDate: '2020-01-31' });
+  check((await mandateOf(M, sup.body.supplier.id))?.status === 'SCADUTO', 'mandate past its end date: expired');
+  await M.call('PUT', `/api/mandates/${dirId}`, { endDate: '', status: 'SOSPESO' });
+  check((await mandateOf(M, sup.body.supplier.id))?.status === 'SOSPESO', 'suspended mandate');
+  await M.call('PUT', `/api/mandates/${dirId}`, { status: 'ATTIVO' });
+  const noMandate = await M.call('POST', '/api/suppliers', { name: 'Fornitore Senza Mandato' });
+  check((await mandateOf(M, noMandate.body.supplier.id)) === null, 'supplier without mandates');
+
   const ag = await M.call('POST', '/api/mandates/agencies', { name: 'Terzista Prova', supplierIds: [sup.body.supplier.id] });
   check(ag.status === 201 && ag.body.agency.suppliers.length === 1, 'agency with its suppliers', JSON.stringify(ag.body));
   const agMandate = await M.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: ag.body.agency.id });

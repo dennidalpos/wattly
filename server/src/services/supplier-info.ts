@@ -1,0 +1,90 @@
+import { sqlite } from '../db/connection.js';
+import type { RuleSource } from '../../../shared/src/supplier-rules-engine.js';
+import { listMandates, type MandateRow } from './mandates.js';
+
+export interface RuleSourcesInfo {
+  /** Documenti da cui vengono le regole; `documentId` è il file in Modulistica, se c'è ancora. */
+  items: Array<RuleSource & { documentId: number | null }>;
+  /** Documento arrivato in Modulistica dopo la lettura delle regole: vanno ricontrollate. */
+  newer: { documentId: number; file: string; date: string } | null;
+}
+
+interface DocRow { id: number; file: string; category: string; date: string | null }
+
+/** Fonti delle regole di un fornitore, confrontate con i documenti presenti in Modulistica. */
+export function ruleSourcesInfo(slug: string, rules: { sources?: RuleSource[] }): RuleSourcesInfo {
+  const sources = Array.isArray(rules.sources) ? rules.sources : [];
+  if (!sources.length) return { items: [], newer: null };
+  const docs = sqlite
+    .prepare(
+      `SELECT id, file_name as file, category, updated_date as date FROM modulistica_items
+       WHERE LOWER(supplier_slug) = LOWER(?) AND removed_at IS NULL ORDER BY updated_date DESC, id DESC`
+    )
+    .all(slug) as unknown as DocRow[];
+  const same = (d: DocRow, s: RuleSource) => d.file.toLowerCase() === s.file.toLowerCase();
+  const lastRead = sources.map((s) => s.readAt).sort().at(-1)!;
+  // Una nuova versione può avere lo stesso nome oppure essere un altro vademecum arrivato dopo la lettura
+  const newer = docs.find((d) => d.date && (
+    sources.some((s) => same(d, s) && d.date! > s.docDate) ||
+    (d.category === 'VADEMECUM' && /vademecum/i.test(d.file) && d.date > lastRead)
+  ));
+  return {
+    items: sources.map((s) => ({ ...s, documentId: docs.find((d) => same(d, s))?.id ?? null })),
+    newer: newer ? { documentId: newer.id, file: newer.file, date: newer.date! } : null
+  };
+}
+
+export type SupplierMandateStatus = 'ATTIVO' | 'NON_INIZIATO' | 'SOSPESO' | 'SCADUTO' | 'CESSATO';
+const MANDATE_ORDER: SupplierMandateStatus[] = ['ATTIVO', 'NON_INIZIATO', 'SOSPESO', 'SCADUTO', 'CESSATO'];
+
+export interface SupplierMandateInfo {
+  status: SupplierMandateStatus;
+  /** Agenzia del mandato; vuoto se diretto con il fornitore. */
+  agencyName: string | null;
+  userName: string | null;
+  startDate: string | null;
+  endDate: string | null;
+}
+
+/** Stato di un mandato a una certa data: "attivo" vale solo tra la data di inizio e quella di fine. */
+export function mandateStatusOn(m: Pick<MandateRow, 'status' | 'startDate' | 'endDate'>, today: string): SupplierMandateStatus {
+  if (m.status !== 'ATTIVO') return m.status as SupplierMandateStatus;
+  if (m.endDate && m.endDate < today) return 'SCADUTO';
+  if (m.startDate && m.startDate > today) return 'NON_INIZIATO';
+  return 'ATTIVO';
+}
+
+/** Per ogni fornitore il mandato più favorevole tra quelli registrati in Mandati e agenzie (tutti gli agenti senza `userId`). */
+export function supplierMandates(userId: number | null): Map<number, SupplierMandateInfo> {
+  const today = new Date().toISOString().slice(0, 10);
+  const best = new Map<number, SupplierMandateInfo>();
+  for (const m of listMandates({ userId })) {
+    const info: SupplierMandateInfo = {
+      status: mandateStatusOn(m, today),
+      agencyName: m.kind === 'AGENZIA' ? m.agencyName : null,
+      userName: m.userName,
+      startDate: m.startDate,
+      endDate: m.endDate
+    };
+    for (const s of m.suppliers) {
+      const cur = best.get(s.id);
+      if (!cur || MANDATE_ORDER.indexOf(info.status) < MANDATE_ORDER.indexOf(cur.status)) best.set(s.id, info);
+    }
+  }
+  return best;
+}
+
+/** Tabelle di comuni e REMI caricate per i fornitori, con il file di origine e la data. */
+export function territorialSources(): Map<string, Array<{ file: string; date: string }>> {
+  const rows = sqlite
+    .prepare(
+      `SELECT t.supplier_slug as slug, t.source_file as file, MAX(t.updated_at) as loadedAt,
+              (SELECT MAX(m.updated_date) FROM modulistica_items m
+               WHERE m.supplier_slug = t.supplier_slug AND m.file_name = t.source_file AND m.removed_at IS NULL) as docDate
+       FROM territorial_rules t GROUP BY t.supplier_slug, t.source_file ORDER BY t.source_file`
+    )
+    .all() as Array<{ slug: string; file: string | null; loadedAt: string; docDate: string | null }>;
+  const out = new Map<string, Array<{ file: string; date: string }>>();
+  for (const r of rows) out.set(r.slug, [...(out.get(r.slug) || []), { file: r.file || '', date: r.docDate || r.loadedAt.slice(0, 10) }]);
+  return out;
+}

@@ -31,8 +31,15 @@ export async function initDatabase(): Promise<void> {
 
   // Suppliers provided by the installation's private modules (the public project starts with an empty catalog)
   for (const s of plugin.suppliers || []) {
-    const found = await db.select({ id: suppliers.id }).from(suppliers).where(eq(suppliers.slug, s.slug)).limit(1);
-    if (found.length > 0) continue;
+    const found = await db.select({ id: suppliers.id, rulesJson: suppliers.rulesJson }).from(suppliers).where(eq(suppliers.slug, s.slug)).limit(1);
+    if (found.length > 0) {
+      // Existing suppliers keep their rules: only the missing document sources are added
+      const rules = JSON.parse(found[0].rulesJson) as Record<string, unknown>;
+      if (s.rules.sources?.length && !rules.sources) {
+        await db.update(suppliers).set({ rulesJson: JSON.stringify({ ...rules, sources: s.rules.sources }) }).where(eq(suppliers.id, found[0].id));
+      }
+      continue;
+    }
     await db.insert(suppliers).values({
       slug: s.slug,
       name: s.name,
