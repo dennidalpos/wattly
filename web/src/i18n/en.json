@@ -1562,5 +1562,13 @@
   "altre {{n}} pratiche richiedono attenzione": "{{n}} more contracts need attention",
   "Inserisci un'agenzia": "Add an agency",
   "Abbina il portale alla sua agenzia": "Assign the portal to its agency",
-  "Collega il tuo accesso": "Connect your sign-in"
+  "Collega il tuo accesso": "Connect your sign-in",
+  "Come sul portale: {{name}}": "As on the portal: {{name}}",
+  "Contati come nella dashboard del portale: pagato e da fatturare insieme, senza KO. L'archivio lì è una pagina a parte.": "Counted as on the portal dashboard: paid and to be invoiced together, KO excluded. There, the archive is a separate page.",
+  "Contratti dal {{dal}} al {{al}}.": "Contracts from {{dal}} to {{al}}.",
+  "Totale": "Total",
+  "{{n}} contratti": "{{n}} contracts",
+  "Energia": "Energy",
+  "{{n}} contratti: {{luce}} luce, {{gas}} gas": "{{n}} contracts: {{luce}} electricity, {{gas}} gas",
+  "Archivio (fuori dal totale)": "Archive (not in the total)"
 }

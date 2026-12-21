@@ -2,6 +2,7 @@
 // provvigione attesa delle pratiche nuove, applicazione alle pratiche senza importo, totali, permessi.
 // Cartella dati temporanea, dati inventati. Uso (da app/): node tests/commission_plans_e2e.mjs
 import fs from 'node:fs';
+import path from 'node:path';
 import { adminSession, checker, session, startServer, tempDataDir } from './helpers.mjs';
 
 const DATA = tempDataDir('wattly_piani_');
@@ -141,6 +142,35 @@ try {
   check((await com(G2)).totals.inLavorazione === 0, 'un altro agente non vede gli importi');
   await contract({ mandateId: portalMandate.id, commissionExpected: 500 });
   check((await com(G1)).totals.inLavorazione === 1364.5, 'mandato con portale: conta solo il portale');
+
+  // Righe del portale scritte direttamente nel database di prova (il connettore è un modulo privato)
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
+  db.exec('PRAGMA busy_timeout = 5000');
+  const ownerId = db.prepare('SELECT assigned_agent_id as id FROM contracts WHERE id = ?').get(c1.id).id;
+  const addLine = db.prepare(`INSERT INTO portal_contracts (portal_id, user_id, line_key, source_page, gestore, tipologia, stato, provvigione, data_contratto, data_pagamento, contract_id, first_seen_at, last_seen_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,'2026-05-01','2026-05-01')`);
+  const linked = (await contract({ mandateId: portalMandate.id, commissionExpected: 80, commissionPaid: 70, status: 'PAGATO' })).body.contract;
+  [
+    ['report', 'Power', 'Pagato', 70, '2026-01-10', '2026-03-01', linked.id],
+    ['report', 'Pay', 'Pagato', 6, '2026-01-10', '2026-03-01', null],
+    ['report', 'Gas', 'Da Fatturare', 50, '2026-02-10', null, null],
+    ['report', 'Gas', 'In Lavorazione', null, '2026-04-10', null, null],
+    ['report', 'Gas', 'Ko', null, '2026-05-10', null, null],
+    ['archivio', 'Power', 'Pagato', 30, '2025-10-10', '2025-12-01', null]
+  ].forEach(([page, type, state, amount, date, paidOn, ct], i) => addLine.run(portalId, ownerId, `riga-${i}`, `/${page}`, 'ALFA PORTALE', type, state, amount, date, paidOn, ct));
+  db.close();
+  t = await com(G1);
+  const p = t.portals[0];
+  check(t.portals.length === 1 && p.importo === 126 && p.contratti === 4 && p.energiaImporto === 120 && p.luce === 1 && p.gas === 2 && p.ridImporto === 6 && p.rid === 1, 'totali come sul portale: senza KO e senza archivio', JSON.stringify(p));
+  check(p.archivioImporto === 30 && p.archivio === 1 && p.altro === 0 && p.dal === '2026-01-10' && p.al === '2026-04-10', 'archivio a parte e periodo dei contratti');
+  check((await com(G2)).portals.length === 0, 'un altro agente non vede i totali del portale');
+  const dash = (await G1.call('GET', '/api/dashboard')).body;
+  check(dash.kpis.commissionPaid === t.totals.pagate && t.totals.pagate === 144, 'Riepilogo: pagate uguali a Importi, RID e archivio compresi', `${dash.kpis.commissionPaid} ${t.totals.pagate}`);
+  check(dash.kpis.commissionExpected === t.totals.daFatturare + t.totals.inLavorazione && dash.kpis.commissionExpected === 1414.5, 'Riepilogo: in arrivo senza pagate e KO', dash.kpis.commissionExpected);
+  const linkedName = (await list()).find((x) => x.id === linked.id).supplierName;
+  const supSum = dash.bySupplier.reduce((n, s) => n + s.provvigioni, 0);
+  check(supSum === 144 && dash.bySupplier.find((s) => s.supplier_name === linkedName)?.provvigioni >= 106, 'Riepilogo: importi per fornitore con il nome del catalogo', JSON.stringify(dash.bySupplier.map((s) => [s.supplier_name, s.provvigioni])));
 
   // Unione di due fornitori: il piano segue il fornitore che resta
   await G1.call('POST', '/api/commission-plans', { mandateId: viaAgency.id, supplierId: alfaBis.id, amount: 33 });

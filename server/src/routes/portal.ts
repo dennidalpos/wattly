@@ -8,6 +8,7 @@ import { encryptSecret } from '../services/secrets.js';
 import { plugin } from '../plugins/index.js';
 import { getAccount, getPortal, lastRun, LINK_ONLY, listPortals } from '../services/portal-accounts.js';
 import { ensurePortalMandate } from '../services/mandates.js';
+import { COMMISSION_ROWS, portalTotals } from '../services/commissions.js';
 
 export const portalRouter = Router();
 portalRouter.use(requireAuth);
@@ -179,37 +180,6 @@ portalRouter.get('/contracts', (req, res) => {
 
 // ---------------- Provvigioni ----------------
 
-/**
- * Righe con provvigione: quelle del portale più le pratiche dei mandati senza portale (D5).
- * Una pratica già presente tra le righe del portale non si conta due volte; le bozze sono escluse.
- */
-const COMMISSION_ROWS = `
-  WITH righe AS (
-    SELECT user_id, gestore, provvigione as importo, data_pagamento,
-           CASE WHEN stato IS NULL THEN NULL
-                WHEN LOWER(stato) LIKE 'ko%' THEN 'ko'
-                WHEN LOWER(stato) LIKE '%pagat%' THEN 'pagato'
-                WHEN LOWER(stato) LIKE '%fattur%' THEN 'fatturare'
-                ELSE 'lavorazione' END as gruppo
-    FROM portal_contracts
-    UNION ALL
-    SELECT c.assigned_agent_id, c.supplier_name,
-           CASE WHEN c.status = 'PAGATO' THEN COALESCE(c.commission_paid, c.commission_expected)
-                WHEN c.status <> 'KO' AND c.commission_paid > 0 THEN c.commission_paid
-                ELSE c.commission_expected END,
-           c.payment_date,
-           CASE WHEN c.status = 'KO' THEN 'ko'
-                WHEN c.status = 'PAGATO' OR c.commission_paid > 0 THEN 'pagato'
-                WHEN c.status = 'DA_FATTURARE' THEN 'fatturare'
-                ELSE 'lavorazione' END
-    FROM contracts c
-    JOIN agent_mandates m ON m.id = c.mandate_id
-    LEFT JOIN agencies a ON a.id = m.agency_id
-    LEFT JOIN portals p ON p.id = a.portal_id
-    WHERE (p.id IS NULL OR p.adapter = 'solo-link') AND c.status <> 'BOZZA'
-      AND NOT EXISTS (SELECT 1 FROM portal_contracts pc WHERE pc.contract_id = c.id)
-  )`;
-
 portalRouter.get('/commissions', (req, res) => {
   const user = req.user!;
   const all = canAccessAll(user);
@@ -254,7 +224,7 @@ portalRouter.get('/commissions', (req, res) => {
        FROM commission_plans WHERE user_id = ? ORDER BY gestore, profilo, tipologia, offerta`
     )
     .all(agent && all ? agent : user.id);
-  res.json({ year, totals, byMonth, bySupplier, plans });
+  res.json({ year, totals, byMonth, bySupplier, plans, portals: portalTotals(all ? agent || null : user.id) });
 });
 
 portalRouter.get('/plans/:id/pdf', (req, res) => {

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { sqlite } from '../db/connection.js';
 import { canAccessAll, requireAuth } from '../middleware/auth.js';
 import { getSettings } from '../services/settings.js';
+import { commissionSummary } from '../services/commissions.js';
 
 export const dashboardRouter = Router();
 dashboardRouter.use(requireAuth);
@@ -52,9 +53,8 @@ dashboardRouter.get('/', (req, res) => {
     `SELECT COUNT(*) as c FROM contracts WHERE status IN ('IN_LAVORAZIONE','QUALITY_CALL_OTP','FIRMATO')${agentFilter}`
   ).get(...agentParams) as { c: number }).c;
 
-  const commSums = sqlite.prepare(
-    `SELECT COALESCE(SUM(commission_paid),0) as paid, COALESCE(SUM(commission_expected),0) as expected FROM contracts WHERE 1=1${agentFilter}`
-  ).get(...agentParams) as { paid: number; expected: number };
+  // Stesse righe di Provvigioni → Importi, così le due pagine coincidono
+  const commissions = commissionSummary(all ? null : user.id);
 
   const docAlerts = sqlite.prepare(
     `SELECT id, display_name, client_type,
@@ -76,8 +76,7 @@ dashboardRouter.get('/', (req, res) => {
     `SELECT COALESCE(s.name, c.supplier_name) as supplier_name, COUNT(*) as total,
       SUM(CASE WHEN c.status = 'ATTIVO' THEN 1 ELSE 0 END) as attivi,
       SUM(CASE WHEN c.status = 'PAGATO' THEN 1 ELSE 0 END) as pagati,
-      SUM(CASE WHEN c.status = 'KO' THEN 1 ELSE 0 END) as ko,
-      COALESCE(SUM(c.commission_paid),0) as provvigioni
+      SUM(CASE WHEN c.status = 'KO' THEN 1 ELSE 0 END) as ko
      FROM contracts c LEFT JOIN suppliers s ON s.id = c.supplier_id
      WHERE 1=1${all ? '' : ' AND c.assigned_agent_id = ?'}
      GROUP BY COALESCE(s.name, c.supplier_name)
@@ -103,11 +102,11 @@ dashboardRouter.get('/', (req, res) => {
       pendingActivationCount,
       koCount,
       inLavorazioneCount,
-      commissionPaid: Math.round(commSums.paid * 100) / 100,
-      commissionExpected: Math.round(commSums.expected * 100) / 100
+      commissionPaid: Math.round(commissions.paid * 100) / 100,
+      commissionExpected: Math.round(commissions.expected * 100) / 100
     },
     docAlerts,
-    bySupplier
+    bySupplier: bySupplier.map((s) => ({ ...s, provvigioni: Math.round((commissions.paidBySupplier.get(String(s.supplier_name)) || 0) * 100) / 100 }))
   });
 });
 

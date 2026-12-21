@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { PortalEmptyHint } from '../../components/PortalEmptyHint';
 import { CardHeader, cardClass, DataTable, LoadError, PageSkeleton, StatCard, useDataTable, type DataColumn } from '../../components/ui';
-import { fmtEuro } from '../../lib/format';
+import { fmtDate, fmtEuro } from '../../lib/format';
 import { locale, tr } from '../../i18n';
 import { useCommissions, type CommissionsData } from './data';
 
@@ -48,6 +48,25 @@ export function CommissionAmountsPage() {
               <StatCard key={k.l} label={k.l} value={fmtEuro(k.v)} tone={k.t} />
             ))}
           </div>
+
+          {data.portals.map((p) => (
+            <section key={p.portale} className={cardClass}>
+              <CardHeader title={tr('Come sul portale: {{name}}', { name: p.portale })} />
+              <div className="p-4 space-y-3">
+                <p className="text-xs text-muted">
+                  {tr('Contati come nella dashboard del portale: pagato e da fatturare insieme, senza KO. L\'archivio lì è una pagina a parte.')}
+                  {p.dal && p.al && <> {tr('Contratti dal {{dal}} al {{al}}.', { dal: fmtDate(p.dal), al: fmtDate(p.al) })}</>}
+                </p>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <StatCard label={tr('Totale')} value={fmtEuro(p.importo)} detail={tr('{{n}} contratti', { n: p.contratti })} />
+                  <StatCard label={tr('Energia')} value={fmtEuro(p.energiaImporto)} detail={tr('{{n}} contratti: {{luce}} luce, {{gas}} gas', { n: p.energia, luce: p.luce, gas: p.gas })} />
+                  <StatCard label="RID" value={fmtEuro(p.ridImporto)} detail={tr('{{n}} contratti', { n: p.rid })} />
+                  {p.altro > 0 && <StatCard label={tr('Altro')} value={fmtEuro(p.altroImporto)} detail={tr('{{n}} contratti', { n: p.altro })} />}
+                  <StatCard label={tr('Archivio (fuori dal totale)')} value={fmtEuro(p.archivioImporto)} detail={tr('{{n}} contratti', { n: p.archivio })} />
+                </div>
+              </div>
+            </section>
+          ))}
 
           <div className="grid lg:grid-cols-2 gap-4 *:min-w-0">
             <section className={cardClass}>
