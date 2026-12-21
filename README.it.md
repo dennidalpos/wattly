@@ -107,6 +107,8 @@ I dati inseriti a mano sono controllati al salvataggio (codice fiscale, P.IVA, I
 agenti): l'errore compare sotto il campo. La stessa persona può avere una scheda privata e una aziendale con lo stesso
 codice fiscale, non di più. *Importa clienti* segue la stessa regola: conta prima la scheda che ha già il POD/PDR, poi il
 tipo indicato dalla riga (colonna del tipo cliente, P.IVA o forma societaria); senza tipo la riga va sulla scheda privata.
+I valori del file che non si riconoscono (codici, date, stati, province) non vengono indovinati: l'esito della riga li elenca e, per le schede
+nuove, restano nelle note. Conviene sempre partire dalla simulazione. Al massimo 5000 righe per file.
 Un POD/PDR già in un'altra scheda si aggiunge a mano solo confermando voltura o subentro, e resta annotato in cronologia. Chi lascia una pagina con modifiche non salvate (menu, link o tasto
 Indietro del browser) riceve una domanda di conferma: vale per tutti i moduli (schede, nuovi clienti, Scheda
 raccolta dati, impostazioni, mandati).
@@ -131,15 +133,18 @@ consumo dall'inizio della fornitura: in quel caso il campo resta vuoto e si comp
 Se la bolletta divide il consumo per fasce, viene proposto il totale.
 
 **Foto e scansioni**: "Nuovo cliente da bolletta" legge anche foto (JPG, PNG, HEIC, BMP, WEBP, pure girate) e PDF scansionati. La lettura
-avviene sul PC, senza servizi online, e può richiedere fino a un minuto. Dei PDF scansionati si leggono le prime 4 pagine. Qualche cifra può essere sbagliata: i dati vanno sempre confrontati con il documento.
+avviene sul PC, senza servizi online, e può richiedere fino a un minuto. Dei PDF scansionati si leggono le prime 4 pagine; la pagina dice a che punto è la lettura, che si ferma se scegli un altro file o esci. Qualche cifra può essere sbagliata: i dati vanno sempre confrontati con il documento.
 
 **Dati tecnici letti dalla bolletta**: tensione, fasi, opzione oraria e categoria d'uso del gas (C1, C2, C3…) vengono proposti solo se la
 bolletta li riporta per intero. "BT" senza i volt, o un uso del gas tagliato, resta da scegliere a mano.
 
 **Provvigioni senza portale**: per i mandati diretti e le agenzie senza portale gli importi concordati si scrivono in
-*Provvigioni → Piani dei mandati* (per fornitore e, se serve, offerta, tipo cliente, fornitura e periodo).
+*Provvigioni → Piani dei mandati* (per fornitore e, se serve, offerta, livello, tipo cliente, fornitura e periodo).
 Nelle nuove pratiche la provvigione attesa lasciata vuota si riempie da lì, con l'importo più preciso valido alla data di
 stipula; *Applica alle pratiche senza importo* completa quelle già inserite, senza toccare importi già scritti.
+Il **livello provvigionale** dell'agente (es. 4,5) si scrive nel mandato, uguale per tutti i fornitori o diverso per ognuno, con il giorno da cui vale:
+conta quello in vigore alla data di stipula, e cambiarlo non modifica le pratiche già inserite. Un importo senza livello vale per tutti.
+*Copia da un altro mandato* riporta gli importi di un piano, saltando quelli già presenti e i fornitori che il mandato di arrivo non ha.
 
 Le tabelle si ordinano cliccando le intestazioni; nelle principali il pulsante **Colonne** sceglie cosa mostrare e
 la scelta viene ricordata per ogni utente. Su telefono le righe diventano schede, con il menu **Ordina per** al posto delle intestazioni. In *Scadenzario* e *Contratti*
