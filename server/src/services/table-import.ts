@@ -183,13 +183,14 @@ function toStatus(v: string): string {
   return 'FIRMATO';
 }
 
-function toClientType(v: string, piva: string, name: string): 'PRIVATE' | 'BUSINESS' {
+/** Tipo cliente indicato dalla riga (colonna, P.IVA o forma societaria nel nome); null se non si capisce. */
+function toClientType(v: string, piva: string, name: string): 'PRIVATE' | 'BUSINESS' | null {
   const n = norm(v);
   if (/business|azienda|societ|impresa|condomin|p iva|piva|altri usi|micro|pmi/.test(n)) return 'BUSINESS';
   if (/privat|domestic|residenz|consumer|famigl/.test(n)) return 'PRIVATE';
   if (piva) return 'BUSINESS';
   if (/\b(s\.?r\.?l|s\.?p\.?a|s\.?n\.?c|s\.?a\.?s|snc|sas|srls|coop|condominio)\b/i.test(name)) return 'BUSINESS';
-  return 'PRIVATE';
+  return null;
 }
 
 // ---- importazione ---------------------------------------------------------------------------------
@@ -238,12 +239,30 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
   // Clienti creati in questo file (stesso cliente su più righe = più utenze)
   const createdByKey = new Map<string, number>();
 
-  const findExisting = (cf: string, piva: string, code: string): number | null => {
-    if (cf) { const r = sqlite.prepare('SELECT id FROM clients WHERE assigned_agent_id = ? AND UPPER(codice_fiscale) = ? LIMIT 1').get(o.agentId, cf) as { id: number } | undefined; if (r) return r.id; }
+  // Una persona può avere una scheda privata e una aziendale con lo stesso codice fiscale: se la riga dice il tipo
+  // si usa la scheda di quel tipo. Il POD/PDR già su una delle due schede ha la precedenza (niente utenze doppie).
+  const findExisting = (cf: string, piva: string, code: string, type: string | null): number | null => {
+    let otherCard = false;
+    if (cf) {
+      const cards = sqlite.prepare("SELECT id, client_type = 'PRIVATE' as priv FROM clients WHERE assigned_agent_id = ? AND UPPER(codice_fiscale) = ? ORDER BY priv DESC, id")
+        .all(o.agentId, cf) as Array<{ id: number; priv: number }>;
+      const same = cards.find((x) => !type || !isPersonCf(cf) || Boolean(x.priv) === (type === 'PRIVATE'));
+      if (isPersonCf(cf) && code) {
+        const withCode = cards.filter((x) => sqlite.prepare('SELECT 1 FROM supply_points WHERE client_id = ? AND UPPER(code) = ?').get(x.id, code));
+        if (withCode.length) return (withCode.find((x) => x === same) || withCode[0]).id;
+      }
+      if (same) return same.id;
+      otherCard = cards.length > 0;
+    }
     if (piva) { const r = sqlite.prepare('SELECT id FROM clients WHERE assigned_agent_id = ? AND partita_iva = ? LIMIT 1').get(o.agentId, piva) as { id: number } | undefined; if (r) return r.id; }
-    if (code) { const r = sqlite.prepare('SELECT c.id FROM supply_points sp JOIN clients c ON c.id = sp.client_id WHERE c.assigned_agent_id = ? AND UPPER(sp.code) = ? LIMIT 1').get(o.agentId, code) as { id: number } | undefined; if (r) return r.id; }
+    if (code && !otherCard) { const r = sqlite.prepare('SELECT c.id FROM supply_points sp JOIN clients c ON c.id = sp.client_id WHERE c.assigned_agent_id = ? AND UPPER(sp.code) = ? LIMIT 1').get(o.agentId, code) as { id: number } | undefined; if (r) return r.id; }
     return null;
   };
+
+  const isPersonCf = (v: string) => /^[A-Z0-9]{16}$/.test(v);
+
+  const savedWithCode = sqlite.prepare('SELECT 1 FROM supply_points sp JOIN clients c ON c.id = sp.client_id WHERE c.assigned_agent_id = ? AND UPPER(c.codice_fiscale) = ? AND UPPER(sp.code) = ?');
+  const savedPrivate = sqlite.prepare("SELECT 1 FROM clients WHERE assigned_agent_id = ? AND UPPER(codice_fiscale) = ? AND client_type = 'PRIVATE'");
 
   const run = () => {
     table.rows.forEach((r, i) => {
@@ -258,11 +277,21 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
       if (!name) { sum.skipped++; sum.outcomes.push({ row: rowNo, name: '—', action: 'saltata', detail: 'riga senza nome, codice fiscale o P.IVA' }); return; }
 
       const key = cf || piva || norm(name);
-      let clientId = createdByKey.get(key) ?? null;
+      const rowType = toClientType(get(r, 'clientType'), piva, name);
+      const person = isPersonCf(cf);
+      // Nel file valgono le stesse regole di findExisting (anche in simulazione, quando nulla è salvato)
+      const fileKeys = (type: string) => (person ? [...(code ? [`${cf}|${code}`] : []), `${cf}|${type}`, ...(piva ? [`${cf}|${piva}`] : [])] : [key]);
+      const known = fileKeys(rowType || 'PRIVATE');
+      // POD/PDR già su una scheda salvata della persona: vale quella, non la scheda creata da questo file
+      if (person && code && !createdByKey.has(`${cf}|${code}`) && savedWithCode.get(o.agentId, cf, code)) known.length = 0;
+      // Riga senza tipo: scheda privata se c'è (nel file o già salvata), altrimenti quella aziendale
+      if (known.length && person && !rowType && !savedPrivate.get(o.agentId, cf)) known.push(`${cf}|BUSINESS`);
+      let clientId = known.map((k) => createdByKey.get(k)).find((x) => x !== undefined) ?? null;
+      const fromFile = clientId !== null;
       let action: RowOutcome['action'] = 'nuovo';
       if (clientId) action = 'esistente';
       else {
-        const existing = findExisting(cf, piva, code);
+        const existing = findExisting(cf, piva, code, rowType);
         if (existing) {
           if (!o.mergeExisting) { sum.skipped++; sum.outcomes.push({ row: rowNo, name, action: 'saltata', detail: 'cliente già presente (stesso CF, P.IVA o POD/PDR)' }); return; }
           clientId = existing; action = 'esistente'; sum.existingClients++;
@@ -270,7 +299,7 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
       }
       const details: string[] = [];
       if (!clientId) {
-        const clientType = toClientType(get(r, 'clientType'), piva, name);
+        const clientType = rowType || 'PRIVATE';
         sum.newClients++;
         if (!o.dryRun) {
           clientId = Number(sqlite.prepare(
@@ -287,8 +316,12 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
           sqlite.prepare("INSERT INTO timeline_events (client_id, event_date, event_type, title, description, created_by_user_id, created_at) VALUES (?, ?, 'NOTA', ?, ?, ?, ?)")
             .run(clientId, today, 'Scheda creata da importazione', `Importata da ${o.userName} dal file "${o.fileName}" (riga ${rowNo})`, o.userId, now);
         } else clientId = -(i + 1);
-        createdByKey.set(key, clientId);
+        createdByKey.set(person ? `${cf}|${clientType}` : key, clientId);
         details.push('nuova scheda');
+      }
+      // Codici della riga ricordati per le righe successive della stessa persona
+      if (person && (fromFile || action === 'nuovo')) {
+        for (const c of [code, piva]) if (c && !createdByKey.has(`${cf}|${c}`)) createdByKey.set(`${cf}|${c}`, clientId);
       }
 
       // Utenza

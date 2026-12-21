@@ -105,6 +105,51 @@ try {
   check(gi.status === 200 && gi.body.newClients === 2, 'agente: i clienti dell\'admin non contano come esistenti');
   check((await G.call('GET', '/api/clients')).body.clients.length === 2, 'agente: clienti nel proprio portafoglio');
 
+  // Stessa persona: una scheda privata e una aziendale con lo stesso codice fiscale
+  const cfp = 'RSSMRA80A01H501U';
+  const importRows = async (rows, dryRun, extra = {}) => {
+    const text = ['Nominativo;Codice Fiscale;Tipo cliente;P.IVA;POD/PDR', ...rows].join('\r\n');
+    const file = () => { const fd = new FormData(); fd.append('file', new Blob([text], { type: 'text/csv' }), 'tipi.csv'); return fd; };
+    const fd = file();
+    fd.append('mapping', JSON.stringify((await A.call('POST', '/api/io/import/table/columns', file())).body.mapping));
+    fd.append('dryRun', String(dryRun));
+    for (const [k, v] of Object.entries(extra)) fd.append(k, v);
+    return (await A.call('POST', '/api/io/import/table', fd)).body;
+  };
+  const cardsOf = async (cf) => (await A.call('GET', '/api/clients')).body.clients.filter((x) => x.codiceFiscale === cf && x.assignedAgentId === rossi.assignedAgentId);
+  const podsOf = async (id) => (await A.call('GET', `/api/clients/${id}`)).body.supplyPoints.map((s) => s.code);
+  const typed = [
+    `ROSSI MARIO;${cfp};Azienda;;IT001E33333331`,
+    `ROSSI MARIO;${cfp};Azienda;;IT001E33333332`,
+    `ROSSI MARIO;${cfp};Privato;;IT001E33333333`,
+    `ROSSI MARIO;${cfp};;;IT001E33333334`,
+    `ROSSI MARIO;${cfp};Azienda;;IT001E11111111`
+  ];
+  const ts = await importRows(typed, true);
+  check(ts.newClients === 1, 'simulazione: una sola scheda aziendale nuova', JSON.stringify(ts.outcomes));
+  const ti = await importRows(typed, false);
+  check(ti.newClients === 1, 'una sola scheda aziendale nuova', JSON.stringify(ti.outcomes));
+  const cards = await cardsOf(cfp);
+  const biz = cards.find((x) => x.clientType === 'BUSINESS');
+  check(cards.length === 2 && biz, 'due schede: privata e aziendale', cards.length);
+  check((await podsOf(biz?.id)).sort().join() === 'IT001E33333331,IT001E33333332', 'righe aziendali sulla scheda aziendale');
+  const priv = await podsOf(rossi.id);
+  check(['IT001E33333333', 'IT001E33333334'].every((x) => priv.includes(x)), 'righe private o senza tipo sulla scheda privata');
+  check(priv.filter((x) => x === 'IT001E11111111').length === 1, 'POD già sulla scheda privata: la riga aziendale resta lì');
+  check((await importRows(typed, false)).newClients === 0 && (await cardsOf(cfp)).length === 2, 'reimportazione: nessuna scheda in più');
+
+  // Persona nuova con entrambe le schede nello stesso file: simulazione e importazione uguali
+  const cfn = 'VRDGPP80A01H501W';
+  const both = [`VERDI GIUSEPPE;${cfn};Azienda;;IT001E44444441`, `VERDI GIUSEPPE;${cfn};Privato;;IT001E44444442`, `VERDI GIUSEPPE;${cfn};Privato;;IT001E44444441`, `VERDI GIUSEPPE;${cfn};;;IT001E44444443`];
+  const count = (x) => JSON.stringify([x.newClients, x.skipped, x.outcomes.map((o) => o.action)]);
+  const solo = ['NERI LUCA;NRELCU80A01H501X;Azienda;;IT001E55555551', 'NERI LUCA;NRELCU80A01H501X;;;IT001E55555552'];
+  const ss = await importRows(solo, true);
+  const si = await importRows(solo, false);
+  check(ss.newClients === 1 && si.newClients === 1, 'riga senza tipo di chi ha solo la scheda aziendale: nessuna scheda in più', JSON.stringify(si.outcomes));
+  const bs = count(await importRows(both, true, { mergeExisting: 'false' }));
+  const bi = count(await importRows(both, false, { mergeExisting: 'false' }));
+  check(bs === bi && (await cardsOf(cfn)).length === 2, 'privata e aziendale nello stesso file: stesse schede in simulazione e importazione', `${bs} ${bi}`);
+
   // Unione fornitori doppi
   const sups = (await A.call('GET', '/api/suppliers')).body.suppliers;
   const nuovo = sups.find((s) => s.name === 'Fornitore Nuovo Spa');
