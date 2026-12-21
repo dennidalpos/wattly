@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { AlertTriangle, BookOpen, CalendarClock, Euro, FileWarning, Users, XCircle } from 'lucide-react';
 import { api } from '../api/client';
 import { ClientTypeBadge, StatusBadge } from '../components/StatusBadge';
-import { buttonClass, DataTable, DateText, LoadError, PageSkeleton, SearchInput, Select, StatCard, useDataTable, type DataColumn, CardHeader, cardClass } from '../components/ui';
+import { buttonClass, DataTable, DateText, LoadError, PageSkeleton, SearchInput, Select, StatCard, useDataTable, type DataColumn, CardHeader, cardClass, ScrollBox } from '../components/ui';
 import { ColumnPicker } from '../components/ColumnPicker';
 import { fmtDate } from '../lib/format';
 import { locale, tr } from '../i18n';
@@ -194,7 +194,7 @@ export function DashboardPage() {
         <div className="space-y-6">
           <div className={`${cardClass} overflow-hidden`}>
             <CardHeader icon={<FileWarning className="w-4 h-4 text-amber-700" aria-hidden="true" />} title={tr('Documenti d\'identità in scadenza')} />
-            <div className="divide-y divide-slate-200 max-h-64 overflow-y-auto">
+            <ScrollBox height="sm" className="divide-y divide-slate-200">
               {data.docAlerts.length === 0 ? (
                 <div className="p-4 text-xs text-muted">{tr('Nessun documento scaduto o in scadenza entro 30gg.')}</div>
               ) : data.docAlerts.map((d) => (
@@ -208,12 +208,12 @@ export function DashboardPage() {
                   </div>
                 </Link>
               ))}
-            </div>
+            </ScrollBox>
           </div>
 
           <div className={`${cardClass} overflow-hidden`}>
             <CardHeader title={tr('Volumi per fornitore')} />
-            <DataTable table={supTable} cards={false} uppercaseHeaders={false} caption={tr('Volumi per fornitore')} empty={<div className="px-4 py-4 text-center text-muted">{tr('Nessuna pratica presente.')}</div>} />
+            <DataTable table={supTable} scroll={false} cards={false} uppercaseHeaders={false} caption={tr('Volumi per fornitore')} empty={<div className="px-4 py-4 text-center text-muted">{tr('Nessuna pratica presente.')}</div>} />
           </div>
         </div>
       </div>

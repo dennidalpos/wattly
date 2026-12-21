@@ -5,7 +5,7 @@ import { db, sqlite } from '../db/connection.js';
 import { sessions, users } from '../db/schema.js';
 import { hashPassword, verifyPassword } from '../db/init.js';
 import { createSession, deleteSession, requireAuth, SESSION_COOKIE_NAME } from '../middleware/auth.js';
-import { getSettings } from '../services/settings.js';
+import { getOrgLogo, getSettings } from '../services/settings.js';
 import { permissionsOfRole } from '../services/permissions.js';
 
 export const authRouter = Router();
@@ -45,10 +45,24 @@ function registerFailure(key: string): void {
   }
 }
 
-// Dati pubblici per la schermata di accesso (nome organizzazione)
+// Dati pubblici per la schermata di accesso (nome organizzazione, versione del logo se c'è)
 authRouter.get('/public-info', (_req, res) => {
   const s = getSettings();
-  res.json({ orgName: s.orgName, orgSubtitle: s.orgSubtitle });
+  res.json({ orgName: s.orgName, orgSubtitle: s.orgSubtitle, logoVersion: getOrgLogo()?.version ?? null });
+});
+
+/**
+ * Logo dell'organizzazione, pubblico come il nome (serve alla pagina di accesso).
+ * Un SVG aperto da solo non può eseguire script: CSP sandbox e nessuna risorsa esterna.
+ */
+authRouter.get('/org-logo', (_req, res) => {
+  const logo = getOrgLogo();
+  if (!logo) { res.status(404).json({ error: 'Nessun logo impostato' }); return; }
+  res.setHeader('Content-Type', logo.type);
+  res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox");
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'private, max-age=86400');
+  res.send(logo.data);
 });
 
 /**

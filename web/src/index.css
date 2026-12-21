@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./theme-prefs.css";
 
 /* Colori che danno il carattere all'app: cambiarli qui li cambia ovunque (bg-brand, text-muted, border-line…). */
 @theme {
@@ -43,4 +44,22 @@
     min-width: 1.75rem;
     min-height: 2.25rem;
   }
+}
+
+/* Preferenze di aspetto (Impostazioni → Preferenze): dimensione del testo e spazio delle righe di tabelle ed elenchi.
+   Tutto è in rem, quindi la dimensione del testo ingrandisce o rimpicciolisce l'intera interfaccia. */
+html[data-text='sm'] { font-size: 87.5%; }
+html[data-text='lg'] { font-size: 112.5%; }
+html[data-text='xl'] { font-size: 125%; }
+html[data-density='compact'] main td,
+html[data-density='compact'] main th { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+html[data-density='compact'] .scroll-box.divide-y > * { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+html[data-density='comfortable'] main td,
+html[data-density='comfortable'] main th { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+
+/* Riquadri a scorrimento interno: barra sottile, visibile, che segue i colori del tema. */
+.scroll-box {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-field) transparent;
+  overscroll-behavior: contain;
 }

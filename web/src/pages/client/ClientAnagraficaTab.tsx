@@ -264,7 +264,7 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
       </Block>
 
       {/* Dati chiesti solo da alcune PDA: chiusi finché non servono */}
-      <details className="group border-t border-line">
+      <details open className="group border-t border-line">
         <summary className="cursor-pointer list-none px-4 py-2.5 bg-head text-sm font-extrabold text-slate-900 flex items-center gap-1 group-open:border-b group-open:border-line">
           <ChevronDown className="w-4 h-4 transition group-open:rotate-180" aria-hidden="true" /> {tr('Altri dati (richiesti da alcune PDA)')}
         </summary>

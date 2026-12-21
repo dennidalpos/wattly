@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { fmtDate, fmtDateTime, usePortal } from '../context/PortalContext';
 import { isPhone, phoneNumbers, telHref } from '../components/ContactLinks';
 import { operationLabel } from '../components/StatusBadge';
-import { buttonClass, LoadError, PageSkeleton, StatCard, CardHeader, PageHeader, cardClass } from '../components/ui';
+import { buttonClass, LoadError, PageSkeleton, StatCard, CardHeader, PageHeader, cardClass, ScrollBox } from '../components/ui';
 import { locale, tr } from '../i18n';
 
 interface SetupInfo {
@@ -37,7 +37,7 @@ function Section({ icon, title, count, children, link }: { icon: React.ReactNode
     <section className={`${cardClass} overflow-hidden`}>
       <CardHeader icon={icon} title={title} count={count}
         actions={link && <Link to={link.to} className="text-xs font-bold text-brand hover:underline inline-flex items-center gap-1">{link.label} <ArrowRight className="w-3 h-3" /></Link>} />
-      {count === 0 ? <p className="px-4 py-5 text-xs text-muted">{tr('Niente da fare qui.')}</p> : <div className="divide-y divide-slate-200 max-h-[360px] overflow-y-auto">{children}</div>}
+      {count === 0 ? <p className="px-4 py-5 text-xs text-muted">{tr('Niente da fare qui.')}</p> : <ScrollBox className="divide-y divide-slate-200">{children}</ScrollBox>}
     </section>
   );
 }

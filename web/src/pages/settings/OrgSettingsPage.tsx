@@ -63,7 +63,7 @@ function PortalEditor({ p, onSaved }: { p: PortalAdmin | null; onSaved: () => vo
         <Field label={tr('Nome mandante / portale')} error={err?.field === 'name' && err.text}><Input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })}  /></Field>
         <Field label={tr('Indirizzo del portale')} error={err?.field === 'baseUrl' && err.text}><Input required value={f.baseUrl} onChange={(e) => setF({ ...f, baseUrl: e.target.value })}  /></Field>
       </div>
-      <details className="text-xs">
+      <details open className="text-xs">
         <summary className="cursor-pointer font-bold text-slate-600">{tr('Percorsi avanzati del portale')}</summary>
         <div className="grid sm:grid-cols-2 gap-3 mt-2">
           <Field label={tr('Pagine report pratiche (separate da virgola)')}><Input value={f.contractPages} onChange={(e) => setF({ ...f, contractPages: e.target.value })}  /></Field>

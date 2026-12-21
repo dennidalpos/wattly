@@ -1,12 +1,46 @@
+import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
+const readJson = (p: string) => JSON.parse(fs.readFileSync(p, 'utf8'));
+
+/**
+ * Librerie usate da interfaccia e server, per Impostazioni → Informazioni e crediti: versione installata
+ * (o, se la cartella node_modules manca, quella richiesta in package.json) e licenza dichiarata dal pacchetto.
+ */
+function credits() {
+  const out: Array<{ name: string; version: string; license: string; part: 'web' | 'server'; dev: boolean }> = [];
+  for (const part of ['web', 'server'] as const) {
+    const dir = here(part === 'web' ? './' : '../server/');
+    const pkg = readJson(`${dir}package.json`);
+    for (const [deps, dev] of [[pkg.dependencies ?? {}, false], [pkg.devDependencies ?? {}, true]] as const) {
+      for (const [name, range] of Object.entries(deps as Record<string, string>)) {
+        if (name.startsWith('@types/')) continue;
+        let version = String(range).replace(/^[\^~>=]+/, '');
+        let license = '';
+        try {
+          const installed = readJson(`${dir}node_modules/${name}/package.json`);
+          version = installed.version;
+          license = typeof installed.license === 'string' ? installed.license : '';
+        } catch { /* non installato qui: resta la versione richiesta */ }
+        out.push({ name, version, license, part, dev });
+      }
+    }
+  }
+  return out;
+}
+
 export default defineConfig({
   plugins: [react()],
+  define: {
+    __WATTLY_VERSION__: JSON.stringify(readJson(here('../package.json')).version),
+    __WATTLY_CREDITS__: JSON.stringify(credits())
+  },
   resolve: {
     alias: {
-      '@shared': fileURLToPath(new URL('../shared/src', import.meta.url))
+      '@shared': here('../shared/src')
     }
   },
   server: {

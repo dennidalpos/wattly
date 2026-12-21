@@ -22,6 +22,22 @@ Made-up data.
 | ![Today page: expiries, KO contracts and identity documents](docs/images/today-en.png) | ![Contracts table with expiry dates and statuses](docs/images/contracts-en.png) |
 | **Commissions** | **On a phone** |
 | ![Commissions: totals, payments by month and plans](docs/images/commissions-en.png) | <img src="docs/images/phone-en.png" alt="Client record on a phone" width="260"> |
+| **Preferences (dark theme)** | **About and credits** |
+| ![Preferences: theme, accent color, text size, density, width, lists and filters](docs/images/preferences-en.png) | ![About and credits: developer, license and open source libraries](docs/images/credits-en.png) |
+
+## Preferences and customization
+
+In **Settings → Preferences** each user chooses, for themselves and on every PC they sign in from:
+
+- a **light, dark, high-contrast or system theme** and an **accent color** (blue, teal, green, indigo, violet, rose, orange);
+- **text size**, **row spacing** in tables and lists, and **page width**;
+- **scrolling boxes**: long tables and lists scroll inside their box with a fixed header, instead of making the page longer;
+- the **page after sign-in**, the **rows shown at a time** in tables, and buttons to remove remembered filters and restore columns and sorting.
+
+Users who manage settings can also upload the **organization logo** (PNG, JPEG, WebP or SVG up to 512 KB), shown in the side menu and on
+the sign-in page. The side menu always shows each section's sub-pages; list filters are all in view (on a phone they sit in the
+*Filters* panel). **Settings → About and credits** shows the version, developer, license and the open source libraries used, with their
+versions and licenses.
 
 ## Italian terms used in the app
 
@@ -80,7 +96,7 @@ the other PCs ("Trusted Root Certification Authorities") to remove the warning. 
 | **Commissions** | Paid, to be invoiced, in progress, lost to a KO; commission plans by principal. For mandates without a portal, plans are entered by hand. |
 | **Offers and forms** | Principals' CTEs and forms, prefilled PDAs, data collection form, anti-KO rules. |
 | **Tools** | Excel/CSV export, import from any Excel/CSV with column mapping, contract statuses from a portal file, database copy. |
-| **Settings** | Mandates and agencies, portal connection, personal password and, depending on the role, users, roles, organization, backups and activity log. |
+| **Settings** | Mandates and agencies, portal connection, personal password, personal preferences, about and credits and, depending on the role, users, roles, organization and logo, backups and activity log. |
 
 - **Checks on entry**: tax code, VAT number, IBAN, email, POD/PDR and duplicates (also between agents) are checked on save,
   and the error appears under the field. A POD/PDR already in another record can be added only by confirming a change of holder.
@@ -154,6 +170,10 @@ Everything the app uses is in `data/` (excluded from Git):
   `InfoTip`, the ⓘ next to the title or label; errors, warnings and limits stay visible. Do not define a component inside a page component: its fields would lose focus at
   every letter. Forms use `useUnsavedChanges` or `useFormSnapshot` and show a server error under the `field` it names, with `fieldErrorOf` and the `error` of `Field`; tables use
   `useDataTable` + `DataTable`, and their `persistKey` must not change. Minimum text size is 12 px (`text-xs`).
+- **Scrolling boxes and appearance**: `DataTable` sits in a scrolling box when the user prefers it (`scroll={false}` for tables of a few
+  rows); other long lists go in `ScrollBox`. `web/src/lib/ui-prefs.ts` (keys `ui.*`) sets theme, accent, text size and density as
+  attributes of `<html>`; theme colours live in `web/src/theme-prefs.css` (dark: Tailwind scales are reversed, solid fills stay dark).
+  Use Tailwind colour classes and `brand`, `muted`… rather than hand-written colour values, so every theme applies.
 - **Stored codes and clipboard**: show statuses, operations and mandates with `statusLabel`, `operationLabel` and `channelLabel`
   (`web/src/components/StatusBadge.tsx`), never the raw code. Copy text with `copyText` (`web/src/lib/clipboard.ts`): over `http://`
   on the local network the browser has no clipboard API.

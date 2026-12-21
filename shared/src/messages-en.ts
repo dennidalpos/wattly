@@ -180,6 +180,8 @@ const MESSAGES: Record<string, string> = {
   'Indirizzo non valido: scrivilo per intero, es. https://portale.example.com': 'Invalid address: write it in full, e.g. https://portal.example.com',
   'Nome agenzia: da 2 a 80 caratteri': 'Agency name: 2 to 80 characters',
   'Sottotitolo: al massimo 120 caratteri': 'Subtitle: at most 120 characters',
+  'Logo: immagine PNG, JPEG, WebP o SVG fino a 512 KB': 'Logo: PNG, JPEG, WebP or SVG image up to 512 KB',
+  'Nessun logo impostato': 'No logo set',
   'Ragione sociale: al massimo 120 caratteri': 'Company name: at most 120 characters',
   'Avviso scadenze: da 15 a 365 giorni': 'Expiry warning: 15 to 365 days',
   'Cartella: al massimo 400 caratteri': 'Folder: at most 400 characters',

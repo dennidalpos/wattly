@@ -16,13 +16,13 @@ export interface FilterDef {
   /** Testo dell'opzione senza filtro, es. "Tutti gli stati". */
   allLabel: string;
   options: Array<{ value: string; label: string }>;
-  /** Sempre in vista su schermi larghi; gli altri stanno nel pannello "Filtri". */
+  /** Prima degli altri nella barra. Su schermi larghi tutti i filtri sono in vista; su telefono stanno nel pannello "Filtri". */
   primary?: boolean;
 }
 
 /**
- * Barra dei filtri di un elenco: ricerca sempre in vista, filtri principali accanto (solo su schermi larghi),
- * gli altri nel pannello laterale. Un filtro attivo non in vista compare come etichetta da togliere con un clic.
+ * Barra dei filtri di un elenco: ricerca sempre in vista e, su schermi larghi, tutti i filtri accanto (prima i principali).
+ * Su telefono i filtri stanno nel pannello laterale; un filtro attivo non in vista compare come etichetta da togliere.
  */
 export function FilterBar({ search, filters, resultCount, onReset, children }: {
   search: { value: string; onChange: (v: string) => void; placeholder: string; label: string };
@@ -34,7 +34,7 @@ export function FilterBar({ search, filters, resultCount, onReset, children }: {
 }) {
   const [open, setOpen] = useState(false);
   const narrow = useIsNarrow();
-  const inline = narrow ? [] : filters.filter((f) => f.primary);
+  const inline = narrow ? [] : [...filters.filter((f) => f.primary), ...filters.filter((f) => !f.primary)];
   const inPanel = filters.filter((f) => !inline.includes(f));
   const chips = inPanel.filter((f) => f.value);
   const anyActive = Boolean(search.value.trim()) || filters.some((f) => f.value);

@@ -103,7 +103,7 @@ export function TableImportPanel() {
       <div className="font-bold">
         {tr('{{v}}: {{rows}} righe · {{newClients}} nuove schede · {{existingClients}} schede esistenti aggiornate · {{supplyPoints}} utenze · {{contracts}} pratiche · {{skipped}} saltate', { v: final ? tr('Importazione completata') : tr('Simulazione (nulla è stato salvato)'), rows: s.rows, newClients: s.newClients, existingClients: s.existingClients, supplyPoints: s.supplyPoints, contracts: s.contracts, skipped: s.skipped })}
       </div>
-      <details>
+      <details open>
         <summary className="cursor-pointer">{tr('Dettaglio per riga')}</summary>
         <ul className="mt-1 max-h-60 overflow-auto font-mono text-xs space-y-0.5">
           {s.outcomes.map((o) => <li key={o.row} className={o.action === 'saltata' ? 'text-rose-700' : ''}>{tr('riga {{row}}: {{name}} — {{action}}{{v}}', { row: o.row, name: o.name, action: tr(o.action), v: o.detail ? ` (${o.detail})` : '' })}</li>)}

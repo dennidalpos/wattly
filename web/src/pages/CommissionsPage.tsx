@@ -125,7 +125,7 @@ export function CommissionsPage() {
             <section className={cardClass}>
               <CardHeader title={tr('Per mandante')} />
               <div className="overflow-x-auto">
-                <DataTable table={supplierTable} cards={false} uppercaseHeaders={false} caption={tr('Provvigioni per mandante')} empty={<div className="p-4 text-muted">{tr('Nessuna pratica con provvigione.')}</div>} />
+                <DataTable table={supplierTable} scroll={false} cards={false} uppercaseHeaders={false} caption={tr('Provvigioni per mandante')} empty={<div className="p-4 text-muted">{tr('Nessuna pratica con provvigione.')}</div>} />
               </div>
             </section>
           </div>

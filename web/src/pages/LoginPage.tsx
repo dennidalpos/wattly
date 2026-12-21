@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Lock, User, Zap } from 'lucide-react';
+import { Lock, User } from 'lucide-react';
+import { OrgLogo } from '../components/OrgLogo';
 import { useAuth } from '../context/AuthContext';
 import { LanguageSelect, pickLangBeforeLogin } from '../components/LanguageSelect';
 import { tr } from '../i18n';
@@ -29,7 +30,7 @@ export function LoginPage() {
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-sky-950 to-slate-900 flex items-center justify-center p-4">
       <div className="w-full max-w-sm bg-white rounded-2xl shadow-2xl overflow-hidden">
         <div className="bg-brand-strong text-white px-6 py-6 flex items-center gap-3">
-          <div className="p-2.5 bg-sky-700 rounded-xl"><Zap className="w-6 h-6 text-amber-300" /></div>
+          <OrgLogo size="lg" />
           <div>
             <h1 className="text-lg font-extrabold tracking-tight leading-tight">{org.orgName}</h1>
             {org.orgSubtitle && <p className="text-xs text-sky-200">{org.orgSubtitle}</p>}

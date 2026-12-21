@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { History } from 'lucide-react';
 import { api } from '../../api/client';
 import { fmtDate } from '../../lib/format';
-import { Button, Field, Input, SearchInput, Select, Textarea, useFormSnapshot, useToast, CardHeader, cardClass } from '../../components/ui';
+import { Button, Field, Input, SearchInput, Select, Textarea, useFormSnapshot, useToast, CardHeader, cardClass, ScrollBox } from '../../components/ui';
 import { tr } from '../../i18n';
 
 type Row = Record<string, any>;
@@ -85,7 +85,7 @@ export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged 
             </>
           }
         />
-        <div className="p-5">
+        <ScrollBox height="lg" className="p-5">
           <div className="relative pl-6 border-l-2 border-line space-y-5">
             {filteredTimeline.map((ev) => (
               <div key={ev.id} className="relative">
@@ -104,7 +104,7 @@ export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged 
               </div>
             ))}
           </div>
-        </div>
+        </ScrollBox>
       </div>
 
       <form onSubmit={handleAddTimeline} className={`${cardClass} h-fit`}>

@@ -1,0 +1,120 @@
+import React, { useMemo } from 'react';
+import { Code2, ExternalLink, Heart, Scale } from 'lucide-react';
+import { CardHeader, DataTable, cardClass, useDataTable, type DataColumn } from '../../components/ui';
+import { tr } from '../../i18n';
+
+const REPO_URL = 'https://github.com/dennidalpos/wattly';
+const DEVELOPER = { name: 'Danny Perondi', url: 'https://github.com/dennidalpos' };
+
+/** Descrizione e sito delle librerie usate; versione e licenza vengono dai pacchetti installati (vite.config.ts). */
+const ABOUT: Record<string, { what: string; url: string }> = {
+  react: { what: tr('Interfaccia a componenti'), url: 'https://react.dev' },
+  'react-dom': { what: tr('React per il browser'), url: 'https://react.dev' },
+  'react-router-dom': { what: tr('Pagine e indirizzi'), url: 'https://reactrouter.com' },
+  i18next: { what: tr('Traduzioni italiano / inglese'), url: 'https://www.i18next.com' },
+  'lucide-react': { what: tr('Icone'), url: 'https://lucide.dev' },
+  tailwindcss: { what: tr('Stili e colori'), url: 'https://tailwindcss.com' },
+  '@tailwindcss/postcss': { what: tr('Stili e colori'), url: 'https://tailwindcss.com' },
+  vite: { what: tr('Compilazione dell\'interfaccia'), url: 'https://vite.dev' },
+  '@vitejs/plugin-react': { what: tr('Compilazione dell\'interfaccia'), url: 'https://github.com/vitejs/vite-plugin-react' },
+  typescript: { what: tr('Linguaggio con i tipi'), url: 'https://www.typescriptlang.org' },
+  express: { what: tr('Server web'), url: 'https://expressjs.com' },
+  'cookie-parser': { what: tr('Sessioni di accesso'), url: 'https://github.com/expressjs/cookie-parser' },
+  multer: { what: tr('Caricamento dei file'), url: 'https://github.com/expressjs/multer' },
+  'drizzle-orm': { what: tr('Accesso al database'), url: 'https://orm.drizzle.team' },
+  zod: { what: tr('Controllo dei dati ricevuti'), url: 'https://zod.dev' },
+  exceljs: { what: tr('Import ed export Excel'), url: 'https://github.com/exceljs/exceljs' },
+  archiver: { what: tr('Archivi ZIP delle copie di sicurezza'), url: 'https://github.com/archiverjs/node-archiver' },
+  'pdf-lib': { what: tr('Compilazione dei moduli PDF'), url: 'https://pdf-lib.js.org' },
+  'pdfjs-dist': { what: tr('Lettura del testo dei PDF'), url: 'https://mozilla.github.io/pdf.js/' },
+  tsx: { what: tr('Avvio del server dai sorgenti'), url: 'https://tsx.is' }
+};
+
+/** Componenti di base che non sono pacchetti npm. */
+const PLATFORM = [
+  { name: 'Node.js', what: tr('Esegue il server'), license: 'MIT', url: 'https://nodejs.org' },
+  { name: 'SQLite', what: tr('Database (incluso in Node.js)'), license: tr('Pubblico dominio'), url: 'https://sqlite.org' }
+];
+
+interface Row { name: string; version: string; license: string; what: string; url: string; where: string }
+
+const columns: DataColumn<Row, 'name' | 'what' | 'where' | 'version' | 'license'>[] = [
+  {
+    key: 'name', label: tr('Libreria'), primary: true, sortValue: (r) => r.name.toLowerCase(),
+    render: (r) => r.url
+      ? <a href={r.url} target="_blank" rel="noreferrer" className="font-bold text-brand hover:underline inline-flex items-center gap-1">{r.name} <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>
+      : <span className="font-bold">{r.name}</span>
+  },
+  { key: 'what', label: tr('A cosa serve'), render: (r) => r.what, sortValue: (r) => r.what },
+  { key: 'where', label: tr('Dove'), render: (r) => r.where, sortValue: (r) => r.where },
+  { key: 'version', label: tr('Versione'), render: (r) => <span className="font-mono">{r.version}</span> },
+  { key: 'license', label: tr('Licenza'), render: (r) => <span className="font-semibold">{r.license || '—'}</span>, sortValue: (r) => r.license }
+];
+
+const WHERE = { web: tr('Interfaccia'), server: tr('Server') };
+
+/** Informazioni sul gestionale: versione, sviluppatore, licenza e librerie open source usate con le loro licenze. */
+export function CreditsPage() {
+  const rows = useMemo<Row[]>(() => {
+    const seen = new Set<string>();
+    const libs: Row[] = [];
+    for (const c of __WATTLY_CREDITS__) {
+      const key = `${c.name}|${c.part}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const about = ABOUT[c.name];
+      libs.push({
+        name: c.name,
+        version: c.version,
+        license: c.license,
+        what: about?.what ?? '',
+        url: about?.url ?? `https://www.npmjs.com/package/${c.name}`,
+        where: c.dev ? tr('{{part}}, solo per compilare', { part: WHERE[c.part] }) : WHERE[c.part]
+      });
+    }
+    return [...PLATFORM.map((p) => ({ ...p, version: '', where: tr('Piattaforma') })), ...libs];
+  }, []);
+  const table = useDataTable({ rows, columns, rowKey: (r) => `${r.name}|${r.where}` });
+
+  return (
+    <div className="space-y-4 max-w-5xl">
+      <div className="grid md:grid-cols-3 gap-4">
+        <section className={cardClass}>
+          <CardHeader title="Wattly" icon={<Heart className="w-4 h-4 text-rose-600" aria-hidden="true" />} />
+          <div className="p-4 text-xs space-y-1.5">
+            <p>{tr('Gestionale per agenti plurimandatari di luce e gas: clienti, utenze, pratiche, scadenze, provvigioni, moduli.')}</p>
+            <p>{tr('Versione')} <strong className="font-mono">{__WATTLY_VERSION__}</strong></p>
+            <a href={REPO_URL} target="_blank" rel="noreferrer" className="font-bold text-brand hover:underline inline-flex items-center gap-1">{tr('Codice sorgente su GitHub')} <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>
+          </div>
+        </section>
+        <section className={cardClass}>
+          <CardHeader title={tr('Sviluppo')} icon={<Code2 className="w-4 h-4 text-brand" aria-hidden="true" />} />
+          <div className="p-4 text-xs space-y-1.5">
+            <p className="text-sm font-extrabold text-slate-900">{DEVELOPER.name}</p>
+            <p className="text-muted">{tr('Ideazione, sviluppo e manutenzione')}</p>
+            <a href={DEVELOPER.url} target="_blank" rel="noreferrer" className="font-bold text-brand hover:underline inline-flex items-center gap-1">github.com/dennidalpos <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>
+          </div>
+        </section>
+        <section className={cardClass}>
+          <CardHeader title={tr('Licenza')} icon={<Scale className="w-4 h-4 text-slate-600" aria-hidden="true" />} />
+          <div className="p-4 text-xs space-y-1.5">
+            <p><strong>MIT</strong> · © 2026 {DEVELOPER.name}</p>
+            <p className="text-muted">{tr('Si può usare, modificare e distribuire liberamente, mantenendo l\'avviso di copyright. Nessuna garanzia.')}</p>
+            <a href={`${REPO_URL}/blob/main/LICENSE`} target="_blank" rel="noreferrer" className="font-bold text-brand hover:underline inline-flex items-center gap-1">{tr('Testo della licenza')} <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>
+          </div>
+        </section>
+      </div>
+
+      <section className={`${cardClass} overflow-hidden`}>
+        <CardHeader
+          title={tr('Librerie open source')}
+          count={rows.length}
+          info={tr('Le librerie usate direttamente, con la versione installata e la licenza del pacchetto. Ognuna porta con sé altre librerie minori, elencate nei file package-lock.json del codice sorgente.')}
+        />
+        <DataTable table={table} caption={tr('Librerie open source')} uppercaseHeaders={false} />
+      </section>
+
+      <p className="text-xs text-muted">{tr('Grazie a chi sviluppa e mantiene queste librerie.')}</p>
+    </div>
+  );
+}

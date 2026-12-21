@@ -23,6 +23,22 @@ Dati inventati.
 | ![Pagina Oggi: scadenze, pratiche KO e documenti d'identità](docs/images/today-it.png) | ![Tabella delle pratiche con scadenze e stati](docs/images/contracts-it.png) |
 | **Provvigioni** | **Su telefono** |
 | ![Provvigioni: totali, pagamenti per mese e piani](docs/images/commissions-it.png) | <img src="docs/images/phone-it.png" alt="Scheda cliente su telefono" width="260"> |
+| **Preferenze (tema scuro)** | **Informazioni e crediti** |
+| ![Preferenze: tema, colore principale, testo, densità, larghezza, elenchi e filtri](docs/images/preferences-it.png) | ![Informazioni e crediti: sviluppatore, licenza e librerie open source](docs/images/credits-it.png) |
+
+## Preferenze e personalizzazione
+
+In **Impostazioni → Preferenze** ogni utente sceglie, per sé e su ogni PC da cui entra:
+
+- **tema** chiaro, scuro, ad alto contrasto o come il sistema, e **colore principale** (azzurro, verde acqua, verde, indaco, viola, rosa, arancio);
+- **dimensione del testo**, **spazio tra le righe** di tabelle ed elenchi, **larghezza delle pagine**;
+- **riquadri a scorrimento**: tabelle ed elenchi lunghi scorrono dentro il loro riquadro con l'intestazione fissa, invece di allungare la pagina;
+- **pagina all'accesso**, **righe mostrate per volta** nelle tabelle, e due pulsanti per togliere i filtri ricordati e ripristinare colonne e ordinamenti.
+
+Chi gestisce le impostazioni carica anche il **logo dell'organizzazione** (PNG, JPEG, WebP o SVG fino a 512 KB), che compare nel menu
+laterale e nella pagina di accesso. Il menu laterale mostra sempre le sottovoci di ogni sezione; nelle liste tutti i filtri sono in vista
+(su telefono stanno nel pannello *Filtri*). **Impostazioni → Informazioni e crediti** riporta versione, sviluppatore, licenza e le librerie
+open source usate, con versione e licenza.
 
 ## Avvio (PC server d'ufficio)
 
@@ -71,7 +87,7 @@ un certificato proprio con le variabili `HTTPS_PFX` e `HTTPS_PASSPHRASE`.
 | **Provvigioni** | Pagate, da fatturare, in lavorazione, perse per KO; piani provvigionali per mandante con PDF. Per i mandati senza portale i piani si inseriscono a mano. |
 | **Offerte e moduli** | CTE e modulistica dei mandanti, PDA precompilate, scheda raccolta dati, regole anti-KO. |
 | **Strumenti** | Export Excel/CSV, import da qualsiasi Excel/CSV con colonne abbinabili, stati delle pratiche da un file del portale, copia del database. |
-| **Impostazioni** | Mandati e agenzie (con i codici agente: nessuno, uno o più per mandato), collegamento al portale, password personale; secondo i permessi del ruolo: utenti, ruoli e permessi, organizzazione, copie di sicurezza e registro attività. |
+| **Impostazioni** | Mandati e agenzie (con i codici agente: nessuno, uno o più per mandato), collegamento al portale, password personale, preferenze personali, informazioni e crediti; secondo i permessi del ruolo: utenti, ruoli e permessi, organizzazione e logo, copie di sicurezza e registro attività. |
 
 I dati inseriti a mano sono controllati al salvataggio (codice fiscale, P.IVA, IBAN, email, POD/PDR, doppioni anche tra
 agenti): l'errore compare sotto il campo. Un POD/PDR già in un'altra scheda si aggiunge solo confermando voltura o
@@ -189,7 +205,11 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   dopo un salvataggio riuscito chiamare la funzione di `useAllowLeave()`. Il router è `createBrowserRouter` (serve a
   bloccare il tasto Indietro), non tornare a `BrowserRouter`.
 - **Tabelle**: usare `useDataTable` + `DataTable` (ordinamento, colonne, selezione, caricamento, schede su telefono);
-  `persistKey` ricorda le scelte dell'utente e non va cambiata. Modifiche rapide in `SidePanel`. Testo minimo 12 px (`text-xs`).
+  `persistKey` ricorda le scelte dell'utente e non va cambiata. `DataTable` sta in un riquadro a scorrimento se l'utente lo preferisce
+  (`scroll={false}` per le tabelle di poche righe); gli altri elenchi lunghi vanno in `ScrollBox`.
+- **Preferenze di aspetto**: `web/src/lib/ui-prefs.ts` (chiavi `ui.*`) mette tema, colore, testo e densità come attributi di `<html>`;
+  i colori dei temi sono in `web/src/theme-prefs.css` (scuro: le scale Tailwind si rovesciano, i fondi pieni restano scuri). Usare le
+  classi di colore di Tailwind e i colori `brand`, `muted`… senza valori scritti a mano, così valgono in tutti i temi. Modifiche rapide in `SidePanel`. Testo minimo 12 px (`text-xs`).
 - **Scheda cliente**: dati comuni in `pages/ClientDetailPage.tsx`, una linguetta per file in `pages/client/`; quelle con un modulo
   restano montate (nascoste con `hidden`), così ciò che si è scritto non si perde cambiando linguetta.
 - **PDF**: Scheda raccolta dati in `server/src/pdf/` (`scheda-to-client.ts` dal modulo alla scheda, `scheda-prefill.ts` il contrario:

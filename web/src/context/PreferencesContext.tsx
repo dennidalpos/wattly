@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { useAuth } from './AuthContext';
 import { applyLang, hasPendingLang, isLang, lang, LANG_PREF_KEY, type Lang } from '../i18n';
@@ -12,9 +12,10 @@ interface PrefsCtx {
   get: <T>(key: string) => T | undefined;
   set: (key: string, value: unknown) => void;
   remove: (key: string) => void;
+  keys: string[];
 }
 
-const PreferencesContext = createContext<PrefsCtx>({ ready: false, get: () => undefined, set: () => {}, remove: () => {} });
+const PreferencesContext = createContext<PrefsCtx>({ ready: false, get: () => undefined, set: () => {}, remove: () => {}, keys: [] });
 
 /** Salva la lingua tra le preferenze dell'utente, poi la applica (ricarica la pagina). */
 export async function saveLanguage(next: Lang): Promise<void> {
@@ -36,11 +37,28 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
   const [prefs, setPrefs] = useState<Record<string, unknown>>({});
   const [ready, setReady] = useState(false);
   const timers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  // Valori in attesa di salvataggio: se si lascia la pagina prima dei 500 ms partono subito (keepalive), non si perdono
+  const pending = useRef<Map<string, unknown>>(new Map());
+
+  useEffect(() => {
+    const flush = () => {
+      for (const [key, value] of pending.current) {
+        const t = timers.current.get(key);
+        if (t) clearTimeout(t);
+        timers.current.delete(key);
+        void api(`/api/preferences/${encodeURIComponent(key)}`, { method: 'PUT', body: JSON.stringify({ value }), keepalive: true }).catch(() => {});
+      }
+      pending.current.clear();
+    };
+    window.addEventListener('pagehide', flush);
+    return () => window.removeEventListener('pagehide', flush);
+  }, []);
 
   useEffect(() => {
     // Cambio utente: annulla i salvataggi pendenti del precedente
     for (const t of timers.current.values()) clearTimeout(t);
     timers.current.clear();
+    pending.current.clear();
     if (userId == null || user?.mustChangePassword) { setPrefs({}); setReady(false); return; }
     setPrefs(readLocal(userId));
     setReady(true);
@@ -67,8 +85,10 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     });
     const old = timers.current.get(key);
     if (old) clearTimeout(old);
+    pending.current.set(key, value);
     timers.current.set(key, setTimeout(() => {
       timers.current.delete(key);
+      pending.current.delete(key);
       api(`/api/preferences/${encodeURIComponent(key)}`, { method: 'PUT', body: JSON.stringify({ value }) }).catch(() => {});
     }, 500));
   }, [userId]);
@@ -83,12 +103,32 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     });
     const old = timers.current.get(key);
     if (old) { clearTimeout(old); timers.current.delete(key); }
+    pending.current.delete(key);
     api(`/api/preferences/${encodeURIComponent(key)}`, { method: 'DELETE' }).catch(() => {});
   }, [userId]);
 
   const get = useCallback(<T,>(key: string) => prefs[key] as T | undefined, [prefs]);
 
-  return <PreferencesContext.Provider value={{ ready, get, set, remove }}>{children}</PreferencesContext.Provider>;
+  const keys = useMemo(() => Object.keys(prefs), [prefs]);
+  return <PreferencesContext.Provider value={{ ready, get, set, remove, keys }}>{children}</PreferencesContext.Provider>;
+}
+
+/** true quando le preferenze dell'utente sono caricate (almeno la copia locale). */
+export function usePreferencesReady(): boolean {
+  return useContext(PreferencesContext).ready;
+}
+
+/** Chiavi salvate e cancellazione in blocco (Preferenze → azzera filtri, colonne, ordinamenti). */
+export function usePreferenceKeys(): { keys: string[]; removeWhere: (test: (key: string) => boolean) => number } {
+  const { keys, remove } = useContext(PreferencesContext);
+  return {
+    keys,
+    removeWhere: (test) => {
+      const hit = keys.filter(test);
+      for (const k of hit) remove(k);
+      return hit.length;
+    }
+  };
 }
 
 /** Valore persistente per l'utente corrente (come useState, ma salvato sul server). */

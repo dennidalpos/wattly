@@ -6,6 +6,8 @@ import { tr } from '../i18n';
 interface OrgInfo {
   orgName: string;
   orgSubtitle: string;
+  /** Indirizzo del logo dell'organizzazione (cambia quando cambia il logo), null senza logo. */
+  logoUrl: string | null;
 }
 
 interface AuthCtx {
@@ -15,9 +17,11 @@ interface AuthCtx {
   login: (login: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
+  /** Rilegge nome e logo dell'organizzazione (dopo averli cambiati). */
+  reloadOrg: () => Promise<void>;
 }
 
-const DEFAULT_ORG: OrgInfo = { orgName: 'Wattly', orgSubtitle: '' };
+const DEFAULT_ORG: OrgInfo = { orgName: 'Wattly', orgSubtitle: '', logoUrl: null };
 
 const AuthContext = createContext<AuthCtx>({
   user: null,
@@ -25,7 +29,8 @@ const AuthContext = createContext<AuthCtx>({
   loading: true,
   login: async () => {},
   logout: async () => {},
-  refresh: async () => {}
+  refresh: async () => {},
+  reloadOrg: async () => {}
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -35,8 +40,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const loadOrg = async () => {
     try {
-      const info = await api<OrgInfo>('/api/auth/public-info');
-      setOrg({ ...info, orgSubtitle: tr(info.orgSubtitle) });
+      const info = await api<{ orgName: string; orgSubtitle: string; logoVersion: string | null }>('/api/auth/public-info');
+      setOrg({
+        orgName: info.orgName,
+        orgSubtitle: tr(info.orgSubtitle),
+        logoUrl: info.logoVersion ? `/api/auth/org-logo?v=${encodeURIComponent(info.logoVersion)}` : null
+      });
       document.title = info.orgName;
     } catch { /* default */ }
   };
@@ -71,7 +80,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, org, loading, login, logout, refresh: async () => { await loadOrg(); await refresh(); } }}>
+    <AuthContext.Provider value={{ user, org, loading, login, logout, refresh: async () => { await loadOrg(); await refresh(); }, reloadOrg: loadOrg }}>
       {children}
     </AuthContext.Provider>
   );

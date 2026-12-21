@@ -13,6 +13,8 @@ export interface AppSettings {
   backupHour: number;
   backupDir: string;
   backupKeep: number;
+  /** Logo dell'organizzazione come data URL (PNG, JPEG, WebP o SVG, al massimo 512 KB); vuoto = icona di Wattly. */
+  orgLogo: string;
 }
 
 const DEFAULTS: AppSettings = {
@@ -25,7 +27,8 @@ const DEFAULTS: AppSettings = {
   backupEnabled: true,
   backupHour: 13,
   backupDir: '',
-  backupKeep: 14
+  backupKeep: 14,
+  orgLogo: ''
 };
 
 /** Impostazioni che vedono solo gli amministratori (percorsi del server). */
@@ -53,4 +56,18 @@ export function saveSettings(patch: Partial<AppSettings>): AppSettings {
     stmt.run(k, JSON.stringify(v), now);
   }
   return getSettings();
+}
+
+/** Tipi di immagine accettati per il logo, con la loro intestazione data URL. */
+export const LOGO_DATA_URL_RE = /^data:(image\/(?:png|jpeg|webp|svg\+xml));base64,([A-Za-z0-9+/]+={0,2})$/;
+export const LOGO_MAX_BYTES = 512 * 1024;
+
+/** Logo salvato come byte e tipo, oppure null. Una versione breve serve al browser per ricaricarlo solo quando cambia. */
+export function getOrgLogo(): { type: string; data: Buffer; version: string } | null {
+  const m = LOGO_DATA_URL_RE.exec(getSettings().orgLogo || '');
+  if (!m) return null;
+  const data = Buffer.from(m[2], 'base64');
+  let h = 0;
+  for (let i = 0; i < data.length; i += 97) h = (h * 31 + data[i]) >>> 0;
+  return { type: m[1], data, version: `${data.length.toString(36)}${h.toString(36)}` };
 }

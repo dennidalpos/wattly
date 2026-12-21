@@ -1,15 +1,21 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { requireAuth, requirePermission, can } from '../middleware/auth.js';
-import { ADMIN_ONLY_SETTINGS, getSettings, saveSettings } from '../services/settings.js';
+import { ADMIN_ONLY_SETTINGS, getSettings, saveSettings, LOGO_DATA_URL_RE, LOGO_MAX_BYTES } from '../services/settings.js';
 
 export const settingsRouter = Router();
 settingsRouter.use(requireAuth);
 
-settingsRouter.get('/', (req, res) => {
-  const s: Record<string, unknown> = { ...getSettings() };
+/** Il logo non viaggia con le impostazioni (è grande): si legge da /api/auth/org-logo, qui basta sapere se c'è. */
+function publicSettings(req: Request) {
+  const { orgLogo, ...rest } = getSettings();
+  const s: Record<string, unknown> = { ...rest, hasLogo: Boolean(orgLogo) };
   if (!can(req.user, 'settings.manage')) for (const k of ADMIN_ONLY_SETTINGS) delete s[k];
-  res.json({ settings: s });
+  return s;
+}
+
+settingsRouter.get('/', (req, res) => {
+  res.json({ settings: publicSettings(req) });
 });
 
 /** Messaggi per i limiti dei campi: quelli di zod sono in inglese. */
@@ -19,7 +25,8 @@ const LIMITS: Record<string, string> = {
   agencyName: 'Ragione sociale: al massimo 120 caratteri',
   expiryWarningDays: 'Avviso scadenze: da 15 a 365 giorni',
   backupDir: 'Cartella: al massimo 400 caratteri',
-  backupKeep: 'Copie da tenere: da 1 a 365'
+  backupKeep: 'Copie da tenere: da 1 a 365',
+  orgLogo: 'Logo: immagine PNG, JPEG, WebP o SVG fino a 512 KB'
 };
 
 settingsRouter.put('/', requirePermission('settings.manage'), (req, res) => {
@@ -33,7 +40,8 @@ settingsRouter.put('/', requirePermission('settings.manage'), (req, res) => {
     backupEnabled: z.boolean().optional(),
     backupHour: z.number().int().min(0).max(23).optional(),
     backupDir: z.string().trim().max(400).optional(),
-    backupKeep: z.number().int().min(1).max(365).optional()
+    backupKeep: z.number().int().min(1).max(365).optional(),
+    orgLogo: z.string().max(Math.ceil(LOGO_MAX_BYTES * 4 / 3) + 64).refine((v) => v === '' || LOGO_DATA_URL_RE.test(v)).optional()
   });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) {
@@ -41,5 +49,6 @@ settingsRouter.put('/', requirePermission('settings.manage'), (req, res) => {
     res.status(400).json({ error: LIMITS[field] || 'Impostazioni non valide', field: field || undefined });
     return;
   }
-  res.json({ settings: saveSettings(parsed.data) });
+  saveSettings(parsed.data);
+  res.json({ settings: publicSettings(req) });
 });

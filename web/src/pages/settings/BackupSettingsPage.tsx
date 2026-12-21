@@ -81,7 +81,7 @@ export function BackupSettingsPage() {
           </div>
             {err && <div role="alert" className="text-xs text-rose-800">{err}</div>}
           {status.snapshots.length > 0 && (
-            <details className="text-xs">
+            <details open className="text-xs">
               <summary className="cursor-pointer font-bold text-slate-700">{tr('Copie del database conservate ({{n}})', { n: status.snapshots.length })}</summary>
               <ul className="mt-2 space-y-0.5 font-mono text-slate-600">
                 {status.snapshots.map((x) => <li key={x.name}>{x.name} · {mb(x.bytes)}</li>)}

@@ -8,7 +8,7 @@ import { ComuneAutocomplete } from '../components/ComuneAutocomplete';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../components/ConfirmDialog';
 import { locale, tr } from '../i18n';
-import { Button, Field, Input, SearchInput, Select, CardHeader, cardClass, buttonClass } from '../components/ui';
+import { Button, Field, Input, SearchInput, Select, CardHeader, cardClass, buttonClass, ScrollBox } from '../components/ui';
 
 interface SupplierRow {
   id: number;
@@ -161,7 +161,7 @@ export function SuppliersRulesPage() {
             </div>
           </div>
 
-          <div className="divide-y divide-slate-200">
+          <ScrollBox height="screen" className="divide-y divide-slate-200">
             {filteredSuppliers.map((s) => (
               <button
                 key={s.id}
@@ -188,7 +188,7 @@ export function SuppliersRulesPage() {
                 </div>
               </button>
             ))}
-          </div>
+          </ScrollBox>
         </div>
 
         {selected && (

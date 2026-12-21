@@ -5,6 +5,8 @@ import { useColumns, type ColumnDef } from '../ColumnPicker';
 import { Button } from './Button';
 import { Skeleton } from './Feedback';
 import { tr } from '../../i18n';
+import { useUiPrefs } from '../../lib/ui-prefs';
+import { SCROLL_BOX_TABLE } from './ScrollBox';
 
 /**
  * Tabella unica del gestionale (lotto v13, D10).
@@ -19,7 +21,9 @@ import { tr } from '../../i18n';
  * - righe grigie animate durante il caricamento, stato vuoto, selezione con "tutte le visualizzate";
  * - sotto i 768 px le righe diventano schede (titolo = colonna `primary`, le altre come etichetta: valore).
  * - nelle schede un menu "Ordina per" (con il verso) sostituisce le intestazioni cliccabili (5T.2).
- * - elenchi lunghi: 50 righe alla volta, con "Mostra altre" e "Mostra tutte".
+ * - elenchi lunghi: 50 righe alla volta (o quante scelte in Preferenze), con "Mostra altre" e "Mostra tutte";
+ * - su schermi larghi la tabella sta in un riquadro alto quanto lo schermo, con scorrimento interno e intestazione fissa
+ *   (Preferenze → "Riquadri a scorrimento"; `scroll={false}` per le tabelle piccole).
  * Le chiavi `persistKey` già usate prima del lotto v13 sono state mantenute: le scelte salvate restano valide.
  */
 export interface DataColumn<T, K extends string = string> {
@@ -42,9 +46,6 @@ export interface DataColumn<T, K extends string = string> {
 }
 
 type RowId = string | number;
-
-/** Righe mostrate all'inizio e aggiunte ogni volta: gli elenchi lunghi restano veloci e scorribili. */
-const PAGE_SIZE = 50;
 
 const NARROW_QUERY = '(max-width: 767px)';
 
@@ -124,6 +125,7 @@ export function DataTable<T, K extends string>({
   uppercaseHeaders = true,
   cards = true,
   maxHeightClass,
+  scroll = true,
   className = ''
 }: {
   table: DataTableState<T, K>;
@@ -142,10 +144,15 @@ export function DataTable<T, K extends string>({
   cards?: boolean;
   /** Altezza massima con scorrimento interno e intestazione fissa (es. 'max-h-[70vh]'). */
   maxHeightClass?: string;
+  /** false: niente riquadro a scorrimento interno anche se l'utente lo preferisce (tabelle di poche righe). */
+  scroll?: boolean;
   className?: string;
 }) {
   const { rows: allRows, visible, sortable, sort, toggleSort, setSort, rowKey } = table;
-  const [limit, setLimit] = useState(PAGE_SIZE);
+  // Righe mostrate all'inizio e aggiunte ogni volta: gli elenchi lunghi restano veloci e scorribili
+  const { pageSize, scrollBoxes } = useUiPrefs();
+  const [limit, setLimit] = useState(pageSize);
+  useEffect(() => { setLimit(pageSize); }, [pageSize]);
   const rows = allRows.length > limit ? allRows.slice(0, limit) : allRows;
   const narrow = useIsNarrow();
   const ids = rows.map(rowKey);
@@ -187,12 +194,13 @@ export function DataTable<T, K extends string>({
     }
   } : {});
 
+  const boxClass = maxHeightClass || (scroll && scrollBoxes ? SCROLL_BOX_TABLE : '');
   const tableView = () => (
     // `relative`: i testi nascosti (sr-only) restano dentro la tabella e non allargano la pagina
-    <div className={`relative ${maxHeightClass ? `overflow-auto ${maxHeightClass}` : 'overflow-x-auto'}`}>
+    <div className={`relative ${boxClass ? `overflow-auto scroll-box ${boxClass}` : 'overflow-x-auto'}`}>
       <table className="w-full text-xs">
         {caption && <caption className="sr-only">{caption}</caption>}
-        <thead className={`bg-head text-slate-600 border-b border-line ${uppercaseHeaders ? 'uppercase' : ''} ${maxHeightClass ? 'sticky top-0 z-10' : ''}`}>
+        <thead className={`bg-head text-slate-600 border-b border-line ${uppercaseHeaders ? 'uppercase' : ''} ${boxClass ? 'sticky top-0 z-10' : ''}`}>
           <tr>
             {selection && (
               <th className="pl-3 pr-1 py-2.5 w-6">
@@ -240,8 +248,8 @@ export function DataTable<T, K extends string>({
   const moreBar = () => !loading && allRows.length > rows.length && (
     <div className="flex flex-wrap items-center justify-center gap-2 px-3 py-3 border-t border-line bg-head text-xs text-slate-600">
       <span role="status">{tr('{{shown}} di {{total}}', { shown: rows.length, total: allRows.length })}</span>
-      <Button size="sm" onClick={() => setLimit(limit + PAGE_SIZE)}>{tr('Mostra altre {{n}}', { n: Math.min(PAGE_SIZE, allRows.length - rows.length) })}</Button>
-      {allRows.length - rows.length > PAGE_SIZE && <Button size="sm" variant="ghost" onClick={() => setLimit(allRows.length)}>{tr('Mostra tutte')}</Button>}
+      <Button size="sm" onClick={() => setLimit(limit + pageSize)}>{tr('Mostra altre {{n}}', { n: Math.min(pageSize, allRows.length - rows.length) })}</Button>
+      {allRows.length - rows.length > pageSize && <Button size="sm" variant="ghost" onClick={() => setLimit(allRows.length)}>{tr('Mostra tutte')}</Button>}
     </div>
   );
 
