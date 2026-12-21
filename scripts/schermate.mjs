@@ -33,5 +33,5 @@ try {
 } finally {
   await browser?.close();
   srv.stop();
-  for (const d of [dir, `${dir}_backup`]) fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  for (const d of [dir, `${dir}_backup`, `${dir}_tmp`]) fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
 }

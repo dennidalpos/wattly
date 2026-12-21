@@ -12,9 +12,13 @@ process.env.APP_DATA_DIR = DATA;
 
 const v = await import('../../shared/src/validators.js');
 const { analyzeText } = await import('../src/services/doc-extract.js');
+const { sqlite } = await import('../src/db/connection.js');
 const { safeFileType, contentDisposition } = await import('../src/middleware/security.js');
 
-after(() => { try { fs.rmSync(DATA, { recursive: true, force: true }); } catch { /* DB aperto */ } });
+after(() => {
+  sqlite.close();
+  fs.rmSync(DATA, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+});
 
 describe('luogo di nascita dal codice fiscale', () => {
   test('Stati esteri', async () => {

@@ -1,10 +1,9 @@
 // "Nuovo cliente da bolletta": lettura di una bolletta, avviso di cliente già presente, creazione della scheda con
 // la bolletta allegata all'utenza. Fase 33: il caricamento di un allegato non crea più proposte da rivedere.
 // Bolletta generata al volo e cartella dati temporanea: nessun dato reale. Uso (da app/): node tests/new_client_from_bill_e2e.mjs
-import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { adminSession, checker, fakeBillPdf, session, startServer, tempDataDir } from './helpers.mjs';
+import { adminSession, checker, fakeBillPdf, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
 const DATA = tempDataDir('wattly_nuovo_da_bolletta_');
 const srv = startServer(DATA, 3296);
@@ -49,7 +48,7 @@ try {
   console.error(e);
 } finally {
   srv.stop();
-  setTimeout(() => { try { fs.rmSync(DATA, { recursive: true, force: true }); } catch { /* in uso */ } }, 1000);
+  await removeData(DATA);
 }
 console.log(c.ok ? 'NUOVO DA BOLLETTA E2E: TUTTO OK' : 'NUOVO DA BOLLETTA E2E: ERRORI');
 process.exitCode = c.ok ? 0 : 1;

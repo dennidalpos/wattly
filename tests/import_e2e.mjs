@@ -1,7 +1,6 @@
 // Import universale da CSV/Excel con colonne abbinabili, unione fornitori doppi.
 // Cartella dati temporanea, dati inventati. Uso (da app/): node tests/import_e2e.mjs
-import fs from 'node:fs';
-import { adminSession, checker, requireServer, session, startServer, tempDataDir } from './helpers.mjs';
+import { adminSession, checker, removeData, requireServer, session, startServer, tempDataDir } from './helpers.mjs';
 
 const ExcelJS = requireServer('exceljs');
 const DATA = tempDataDir('wattly_import_');
@@ -195,7 +194,7 @@ try {
   console.error(e);
 } finally {
   srv.stop();
-  setTimeout(() => { try { fs.rmSync(DATA, { recursive: true, force: true }); } catch { /* in uso */ } }, 1000);
+  await removeData(DATA);
 }
 console.log(c.ok ? 'IMPORT E2E: TUTTO OK' : 'IMPORT E2E: ERRORI');
 process.exitCode = c.ok ? 0 : 1;

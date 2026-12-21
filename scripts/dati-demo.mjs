@@ -94,7 +94,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const srv = startServer(dir, Number(process.env.PORT) || 3100);
   const stop = () => {
     srv.stop();
-    for (const d of [dir, `${dir}_backup`]) fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+    for (const d of [dir, `${dir}_backup`, `${dir}_tmp`]) fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
     process.exit();
   };
   // Ctrl+C, chiusura della finestra (SIGHUP), Ctrl+Interr

@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { adminSession, checker, session, startServer, tempDataDir } from './helpers.mjs';
+import { adminSession, checker, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
 // Cartella che inizia con un punto: gli scaricamenti devono funzionare anche lì (Express 5 di suo li rifiuta)
 const DATA = tempDataDir('.wattly_sicurezza_');
@@ -96,7 +96,7 @@ try {
   console.error(e);
 } finally {
   srv.stop();
-  setTimeout(() => { for (const d of [DATA, BACKUP]) { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* in uso */ } } }, 1000);
+  await removeData(DATA, BACKUP);
 }
 console.log(c.ok ? 'SICUREZZA E2E: TUTTO OK' : 'SICUREZZA E2E: ERRORI');
 process.exitCode = c.ok ? 0 : 1;

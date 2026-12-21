@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createDemoData } from '../scripts/dati-demo.mjs';
 import { openBrowser } from './browser.mjs';
-import { adminSession, APP, checker, fakeBillPdf, session, startServer, tempDataDir } from './helpers.mjs';
+import { adminSession, APP, checker, fakeBillPdf, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
 const PASSWORD = 'AdminProva2027';
 const DATA = tempDataDir('wattly_ui_');
@@ -310,8 +310,7 @@ try {
 } finally {
   await browser?.close();
   srv.stop();
-  await new Promise((res) => setTimeout(res, 500));
-  for (const d of [DATA, `${DATA}_backup`]) fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+  await removeData(DATA);
 }
 console.log(c.ok ? 'INTERFACCIA E2E: TUTTO OK' : 'INTERFACCIA E2E: ERRORI');
 process.exitCode = c.ok ? 0 : 1;

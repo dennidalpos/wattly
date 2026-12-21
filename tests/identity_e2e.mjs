@@ -2,7 +2,7 @@
 // Formati, doppioni bloccati (con la scheda esistente proposta), riservatezza tra agenti, voltura su conferma,
 // schede storiche ancora modificabili. Cartella dati temporanea: il database reale non viene toccato.
 // Uso (da app/):  node tests/identity_e2e.mjs
-import { adminSession, checker, session, startServer, tempDataDir } from './helpers.mjs';
+import { adminSession, checker, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
 process.removeAllListeners('warning');
 const { computeCF } = await import('../shared/src/validators.ts');
@@ -199,6 +199,7 @@ try {
   chk.fail();
 } finally {
   srv.stop();
+  await removeData(DATA);
 }
 console.log(chk.ok ? 'IDENTITA E2E: TUTTO OK' : 'IDENTITA E2E: ERRORI');
 process.exitCode = chk.ok ? 0 : 1;

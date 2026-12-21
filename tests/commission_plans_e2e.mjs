@@ -1,9 +1,8 @@
 // Piani provvigionali inseriti a mano per i mandati senza portale (D5): controlli, scelta della riga più precisa,
 // provvigione attesa delle pratiche nuove, applicazione alle pratiche senza importo, totali, permessi.
 // Cartella dati temporanea, dati inventati. Uso (da app/): node tests/commission_plans_e2e.mjs
-import fs from 'node:fs';
 import path from 'node:path';
-import { adminSession, checker, session, startServer, tempDataDir } from './helpers.mjs';
+import { adminSession, checker, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
 const DATA = tempDataDir('wattly_piani_');
 const srv = startServer(DATA, 3414);
@@ -209,8 +208,7 @@ try {
   c.fail();
 } finally {
   srv.stop();
-  await new Promise((res) => setTimeout(res, 500));
-  for (const d of [DATA, `${DATA}_backup`]) fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+  await removeData(DATA);
 }
 console.log(c.ok ? 'PIANI PROVVIGIONALI E2E: TUTTO OK' : 'PIANI PROVVIGIONALI E2E: ERRORI');
 process.exitCode = c.ok ? 0 : 1;

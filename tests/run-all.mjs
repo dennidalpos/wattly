@@ -72,6 +72,10 @@ const templatesState = () => (fs.existsSync(realTemplates)
   : '');
 const templatesBefore = templatesState();
 
+// Le prove eliminano le loro cartelle temporanee (demo e schermate possono essere aperte nel frattempo)
+const tempDirs = () => fs.readdirSync(os.tmpdir()).filter((f) => /^(\.?wattly_(?!demo_|schermate_)|identity_e2e_|moduli-v3-)/.test(f));
+const tempBefore = new Set(tempDirs());
+
 const start = Date.now();
 let failed = 0;
 const queue = [...steps];
@@ -81,6 +85,9 @@ await Promise.all(Array.from({ length: PARALLEL }, async () => {
 const templatesOk = templatesState() === templatesBefore;
 if (!templatesOk) failed++;
 console.log(`${templatesOk ? 'OK ' : 'ERR'} Modelli PDF dell'installazione non toccati`);
+const leftDirs = tempDirs().filter((f) => !tempBefore.has(f));
+if (leftDirs.length) failed++;
+console.log(`${leftDirs.length ? 'ERR' : 'OK '} Cartelle temporanee eliminate${leftDirs.length ? `: restano ${leftDirs.join(', ')}` : ''}`);
 fs.rmSync(pdaOut, { recursive: true, force: true });
 console.log(`Durata: ${Math.round((Date.now() - start) / 1000)}s (${PARALLEL} prove insieme)`);
 console.log(failed ? `VERIFICA: ${failed} PASSI CON ERRORI` : 'VERIFICA: TUTTO OK');

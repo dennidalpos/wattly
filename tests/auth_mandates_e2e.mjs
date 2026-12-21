@@ -1,8 +1,7 @@
 // Local login with mandatory password change, agents, direct mandates and agencies, manual contracts,
 // portfolio isolation between agents. Runs without private modules: the portal connector is absent.
 // Temporary data folder, made-up data. Usage: node tests/auth_mandates_e2e.mjs
-import fs from 'node:fs';
-import { checker, session, startServer, tempDataDir } from './helpers.mjs';
+import { checker, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
 const DATA = tempDataDir('wattly_auth_');
 const srv = startServer(DATA, 3420);
@@ -116,5 +115,5 @@ try {
   process.exitCode = 1;
 } finally {
   srv.stop();
-  setTimeout(() => { try { fs.rmSync(DATA, { recursive: true, force: true }); } catch { /* in use */ } process.exit(process.exitCode || 0); }, 1500);
+  await removeData(DATA);
 }

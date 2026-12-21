@@ -1,8 +1,7 @@
 // Utenti, ruoli e permessi (Fase 32): schede utente con campi separati, ruoli personalizzati e permessi, codici agente
 // per mandato (nessuno, uno o più), trasferimento con mandati, completamento delle schede dai documenti (livello esteso).
 // Cartella dati temporanea, dati inventati. Uso (da app/): node tests/users_roles_e2e.mjs
-import fs from 'node:fs';
-import { adminSession, checker, fakeBillPdf, session, startServer, tempDataDir } from './helpers.mjs';
+import { adminSession, checker, fakeBillPdf, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
 const DATA = tempDataDir('wattly_ruoli_');
 const srv = startServer(DATA, 3415);
@@ -125,8 +124,7 @@ try {
   c.fail();
 } finally {
   srv.stop();
-  await new Promise((res) => setTimeout(res, 500));
-  for (const d of [DATA, `${DATA}_backup`]) fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+  await removeData(DATA);
 }
 console.log(c.ok ? 'RUOLI E2E: TUTTO OK' : 'RUOLI E2E: ERRORI');
 process.exitCode = c.ok ? 0 : 1;

@@ -3,7 +3,7 @@
 // Cartella dati temporanea con i soli modelli PDF: nessun dato reale. Uso (da app/): node tests/pdf_forms_e2e.mjs [file.json]
 // Con un file come argomento salva tutte le risposte: utile per confrontare il comportamento prima e dopo una modifica.
 import fs from 'node:fs';
-import { adminSession, checker, session, startServer, tempDataDir } from './helpers.mjs';
+import { adminSession, checker, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
 process.removeAllListeners('warning');
 const { computeCF } = await import('../shared/src/validators.ts');
@@ -119,7 +119,7 @@ try {
   console.error(e);
 } finally {
   srv.stop();
-  setTimeout(() => { try { fs.rmSync(DATA, { recursive: true, force: true }); } catch { /* in uso */ } }, 1000);
+  await removeData(DATA);
 }
 if (dumpFile) {
   // Orari e nomi dei file cambiano a ogni prova: tolti, così due risultati si confrontano direttamente

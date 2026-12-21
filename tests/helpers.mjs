@@ -20,10 +20,24 @@ export function tempDataDir(prefix, { withTemplates = false } = {}) {
   return dir;
 }
 
+/** Cartella temporanea del server di prova: se viene chiuso mentre prepara i modelli PDF, i suoi file si tolgono con i dati. */
+export function serverTempEnv(dataDir) {
+  const tmp = `${dataDir}_tmp`;
+  fs.mkdirSync(tmp, { recursive: true });
+  return { TEMP: tmp, TMP: tmp, TMPDIR: tmp };
+}
+
+/** Elimina le cartelle di prova con la copia di sicurezza e i file temporanei accanto; a server appena chiuso i file possono essere ancora in uso, quindi riprova. */
+export async function removeData(...dirs) {
+  for (const d of dirs.flatMap((x) => [x, `${x}_backup`, `${x}_tmp`])) {
+    try { await fs.promises.rm(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch (e) { console.error('Cartella di prova non eliminata:', d, e.message); }
+  }
+}
+
 export function startServer(dataDir, port) {
   const proc = spawn(process.execPath, [path.join(APP, 'server', 'node_modules', 'tsx', 'dist', 'cli.mjs'), 'server/src/index.ts'], {
     cwd: APP,
-    env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', APP_DATA_DIR: dataDir },
+    env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', APP_DATA_DIR: dataDir, ...serverTempEnv(dataDir) },
     stdio: 'ignore'
   });
   const base = `http://127.0.0.1:${port}`;
