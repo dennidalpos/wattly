@@ -9,6 +9,8 @@ Thank you for your interest. Before opening a pull request, read the technical n
 2. From the project folder: `npm run prepara` (installs dependencies and builds).
 3. Start with `npm run start`, then open `http://localhost:3000`.
 
+To try the app on made-up data, run `npm run demo` after a build.
+
 To try an empty installation without touching your own data, set `APP_DATA_DIR` to a temporary folder and `PORT` to something
 other than 3000.
 
@@ -18,7 +20,7 @@ other than 3000.
 - Every change to the database structure is a new numbered version in `server/src/db/versions.ts`, also described in
   `server/src/db/schema.ts`.
 - New interface texts go through `tr()` and have an English entry in `web/src/i18n/en.json`.
-- README screenshots are in `docs/images`: retake them, with made-up data only, when a screen shown there changes noticeably.
+- README screenshots are in `docs/images`: retake them with `npm run schermate` (made-up data only) when a screen shown there changes noticeably.
 - No real data in commits: no databases, client documents, keys or certificates (`data/` is excluded by `.gitignore`).
 - No agency or supplier names in interface texts: they come from the settings and the catalog. Code for a specific supplier or
   portal belongs in a private module.

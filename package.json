@@ -19,6 +19,9 @@
     "verifica": "node tests/run-all.mjs",
     "test:sicurezza": "node tests/security_e2e.mjs",
     "test:import": "node tests/import_e2e.mjs",
+    "test:interfaccia": "node tests/ui_e2e.mjs",
+    "demo": "node scripts/dati-demo.mjs",
+    "schermate": "node scripts/schermate.mjs",
     "prepara": "node scripts/prepara-avvio.mjs",
     "aggiorna": "node scripts/prepara-avvio.mjs --forza"
   }

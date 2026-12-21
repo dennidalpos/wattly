@@ -1,0 +1,37 @@
+// Schermate del README (docs/images), in italiano e in inglese, su dati inventati in una cartella temporanea.
+// Uso (dalla cartella del progetto, dopo `npm run build`):  npm run schermate   [cartella di destinazione]
+import fs from 'node:fs';
+import path from 'node:path';
+import { openBrowser } from '../tests/browser.mjs';
+import { adminSession, APP, startServer, tempDataDir } from '../tests/helpers.mjs';
+import { createDemoData } from './dati-demo.mjs';
+
+process.env.WATTLY_NO_PRIVATE = '1';
+const out = path.resolve(process.argv[2] || path.join(APP, 'docs', 'images'));
+fs.mkdirSync(out, { recursive: true });
+const dir = tempDataDir('wattly_schermate_');
+const srv = startServer(dir, 3101);
+let browser;
+try {
+  await srv.ready();
+  const { clients } = await createDemoData(await adminSession(srv.base, 'Schermate/1.0'));
+  const client = `/clienti/${clients[0].id}`;
+  const shots = { today: '/', contracts: '/pratiche/scadenze', client, mandates: '/mandati/agenzie', commissions: '/provvigioni/importi', preferences: '/impostazioni/preferenze', credits: '/impostazioni/crediti' };
+  browser = await openBrowser();
+  for (const lang of ['it', 'en']) {
+    const page = await browser.newPage();
+    await page.signIn(srv.base, 'admin', 'AdminProva2027', lang);
+    for (const [name, url] of Object.entries(shots)) {
+      await page.goto(srv.base + url);
+      await page.screenshot(path.join(out, `${name}-${lang}.png`));
+    }
+    await page.size(390, 780, 1.5, true);
+    await page.goto(srv.base + client);
+    await page.screenshot(path.join(out, `phone-${lang}.png`));
+    console.log(`Schermate ${lang}: fatte`);
+  }
+} finally {
+  await browser?.close();
+  srv.stop();
+  for (const d of [dir, `${dir}_backup`]) fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+}

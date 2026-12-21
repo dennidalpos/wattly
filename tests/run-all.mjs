@@ -13,7 +13,7 @@ const tsc = (dir) => [path.join(APP, dir, 'node_modules', 'typescript', 'bin', '
 const steps = [
   { name: 'Tipi server', args: tsc('server'), expectCode: 0 },
   { name: 'Tipi interfaccia', args: tsc('web'), expectCode: 0 },
-  { name: 'Test unitari', cwd: path.join(APP, 'server'), args: ['--import', 'tsx', '--test', 'test/regole.test.ts', 'test/i18n.test.ts'], expectCode: 0 },
+  { name: 'Test unitari', cwd: path.join(APP, 'server'), args: ['--import', 'tsx', '--test', 'test/regole.test.ts', 'test/i18n.test.ts', 'test/journey.test.ts'], expectCode: 0 },
   { name: 'Login locale, mandati e isolamento', args: ['tests/auth_mandates_e2e.mjs'], expect: 'AUTH E2E: TUTTO OK' },
   { name: 'Scheda raccolta dati (PDF andata e ritorno)', args: ['tests/pdf_forms_e2e.mjs'], expect: 'MODULO PDF E2E: TUTTO OK' },
   { name: 'Nuovo cliente da bolletta', args: ['tests/new_client_from_bill_e2e.mjs'], expect: 'NUOVO DA BOLLETTA E2E: TUTTO OK' },
@@ -21,7 +21,8 @@ const steps = [
   { name: 'Import da Excel/CSV e fornitori doppi', args: ['tests/import_e2e.mjs'], expect: 'IMPORT E2E: TUTTO OK' },
   { name: 'Controlli in inserimento (CF, P.IVA, POD/PDR)', args: ['tests/identity_e2e.mjs'], expect: 'IDENTITA E2E: TUTTO OK' },
   { name: 'Piani provvigionali dei mandati senza portale', args: ['tests/commission_plans_e2e.mjs'], expect: 'PIANI PROVVIGIONALI E2E: TUTTO OK' },
-  { name: 'Utenti, ruoli e permessi, codici agente', args: ['tests/users_roles_e2e.mjs'], expect: 'RUOLI E2E: TUTTO OK' }
+  { name: 'Utenti, ruoli e permessi, codici agente', args: ['tests/users_roles_e2e.mjs'], expect: 'RUOLI E2E: TUTTO OK' },
+  { name: 'Interfaccia nel browser', args: ['tests/ui_e2e.mjs'], expect: 'INTERFACCIA E2E: TUTTO OK' }
 ];
 
 // Le verifiche pubbliche girano senza i moduli privati (come il progetto pubblicato); quelle private, se presenti, con.

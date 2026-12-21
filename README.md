@@ -37,8 +37,9 @@ In **Settings → Preferences** each user chooses, for themselves and on every P
 - the **page after sign-in**, the **rows shown at a time** in tables, and buttons to remove remembered filters and restore columns and sorting.
 
 Users who manage settings can also upload the **organization logo** (PNG, JPEG, WebP or SVG up to 512 KB), shown in the side menu and on
-the sign-in page. The side menu always shows each section's sub-pages; list filters are all in view (on a phone they sit in the
-*Filters* panel). **Settings → About and credits** shows the version, developer, license and the open source libraries used, with their
+the sign-in page. The side menu shows each section's sub-pages, and the arrow beside a section hides them (the choice is remembered).
+Contracts and the expiry schedule keep the main filters in view and the others in the *Filters* panel, where all filters sit on a phone.
+**Settings → About and credits** shows the version, developer, license and the open source libraries used, with their
 versions and licenses.
 
 ## Italian terms used in the app
@@ -154,9 +155,11 @@ Everything the app uses is in `data/` (excluded from Git):
 - `npm run aggiorna`: rebuilds everything.
 - `npm run start`: starts the built server on `0.0.0.0:3000` (change with `PORT` and `HOST`).
 - `npm run verifica`: **all checks**: types, rules and translations, sign-in and isolation, PDF round trip, new client from a bill,
-  security and backups, import, entry checks, commission plans. Run `npm run build` first. They use only temporary folders with made-up data and take less than
+  security and backups, import, entry checks, commission plans, screens opened in a real browser (Edge or Chrome, without a window). Run `npm run build` first. They use only temporary folders with made-up data and take less than
   a minute. `VERIFICA_PARALLELE=1` runs them one at a time.
-- `npm run test:sicurezza`, `npm run test:import`: single checks.
+- `npm run test:sicurezza`, `npm run test:import`, `npm run test:interfaccia`: single checks.
+- `npm run demo`: opens the app on made-up data at `http://localhost:3100`, in a temporary folder deleted when you close it.
+- `npm run schermate`: retakes the README screenshots on the same made-up data.
 - `npm run build-pdf`: regenerates the PDF templates of the data collection form.
 
 ## For developers
@@ -169,8 +172,8 @@ Everything the app uses is in `data/` (excluded from Git):
 - **Database**: the initial schema is in `db/schema-sql.ts`. Every later change is a new numbered version in `db/versions.ts`, also
   described in `schema.ts` (a test compares the two).
 - **Identity checks**: every save of clients and supplies goes through `server/src/services/client-identity.ts`; errors carry `field`.
-- **Commissions**: totals are worked out only in `server/src/services/commissions.ts`, used by both *Amounts* and *Summary*: portal rows
-  plus contracts of mandates without a portal. Do not add up amounts from the `contracts` table: portal rows without a contract (such as
+- **Commissions**: totals are worked out only in `server/src/services/commissions.ts`, used by both *Amounts* and *Summary*: portal rows,
+  contracts of mandates without a portal and contracts without a mandate that have a typed amount. Do not add up amounts from the `contracts` table: portal rows without a contract (such as
   direct debits) would be missing.
 - **Uploads and downloads**: every `multer(...)` needs `defParamCharset: 'utf8'`, or accented file names are garbled. `res.download` on an
   absolute path needs `{ dotfiles: 'allow' }`, because Express 5 refuses paths with a folder starting with a dot.

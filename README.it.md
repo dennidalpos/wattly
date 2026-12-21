@@ -38,8 +38,8 @@ In **Impostazioni → Preferenze** ogni utente sceglie, per sé e su ogni PC da 
 - **pagina all'accesso**, **righe mostrate per volta** nelle tabelle, e due pulsanti per togliere i filtri ricordati e ripristinare colonne e ordinamenti.
 
 Chi gestisce le impostazioni carica anche il **logo dell'organizzazione** (PNG, JPEG, WebP o SVG fino a 512 KB), che compare nel menu
-laterale e nella pagina di accesso. Il menu laterale mostra sempre le sottovoci di ogni sezione; nelle liste tutti i filtri sono in vista
-(su telefono stanno nel pannello *Filtri*). **Impostazioni → Informazioni e crediti** riporta versione, sviluppatore, licenza e le librerie
+laterale e nella pagina di accesso. Il menu laterale mostra le sottovoci di ogni sezione e la freccia accanto le nasconde (la scelta resta ricordata).
+Contratti e Scadenzario tengono in vista i filtri principali e gli altri nel pannello *Filtri*, dove su telefono stanno tutti. **Impostazioni → Informazioni e crediti** riporta versione, sviluppatore, licenza e le librerie
 open source usate, con versione e licenza.
 
 ## Avvio (PC server d'ufficio)
@@ -182,9 +182,11 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - `npm run aggiorna` — ricompila tutto in ogni caso.
 - `npm run start` — avvia il server compilato su `0.0.0.0:3000` (porta e indirizzo modificabili con `PORT` e `HOST`).
 - `npm run verifica` (dopo `npm run build`) — **tutte le verifiche**: controllo dei tipi, test di regole e traduzioni, login e isolamento,
-  Scheda raccolta dati (PDF andata e ritorno), nuovo cliente da bolletta, sicurezza e copie, import, controlli in inserimento, piani provvigionali. Usano solo cartelle temporanee con dati inventati: il database reale
+  Scheda raccolta dati (PDF andata e ritorno), nuovo cliente da bolletta, sicurezza e copie, import, controlli in inserimento, piani provvigionali, schermate aperte in un browser vero (Edge o Chrome, senza finestra). Usano solo cartelle temporanee con dati inventati: il database reale
   non viene toccato. Da eseguire dopo ogni modifica al codice. Le prove girano insieme (meno di un minuto); con `VERIFICA_PARALLELE=1` una alla volta.
-- `npm run test:sicurezza`, `npm run test:import` — le singole verifiche.
+- `npm run test:sicurezza`, `npm run test:import`, `npm run test:interfaccia` — le singole verifiche.
+- `npm run demo` — apre il gestionale con dati inventati su `http://localhost:3100`, in una cartella temporanea cancellata alla chiusura.
+- `npm run schermate` — rifà le schermate del README sugli stessi dati inventati.
 - `npm run build-pdf` — rigenera i modelli PDF della scheda raccolta dati.
 
 ### Per chi modifica il codice
@@ -227,7 +229,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   un campo nuovo va in entrambi); i modelli PDA dei fornitori sono moduli privati (parti comuni in `server/src/pda/templates/`).
 - **Provvigioni**: `commission_plans` contiene i piani del portale, `mandate_plans` quelli inseriti a mano
   (`server/src/services/mandate-plans.ts`, solo mandati senza portale). I totali si calcolano solo in
-  `server/src/services/commissions.ts`, usato da *Importi* e *Riepilogo*: righe del portale più pratiche dei mandati senza portale.
+  `server/src/services/commissions.ts`, usato da *Importi* e *Riepilogo*: righe del portale, pratiche dei mandati senza portale e pratiche senza mandato con un importo scritto a mano.
   Non sommare gli importi dalla tabella `contracts`: mancherebbero le righe del portale senza pratica (es. domiciliazioni).
 - **Caricamenti e scaricamenti**: ogni `multer(...)` vuole `defParamCharset: 'utf8'`, altrimenti i nomi dei file con accenti si storpiano.
   `res.download` su un percorso assoluto vuole `{ dotfiles: 'allow' }`: Express 5 rifiuta i percorsi con una cartella che inizia con un punto.
