@@ -31,6 +31,45 @@ function pageHelpers() {
       const r = el.getBoundingClientRect();
       return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
     },
+    /** Testi visibili sotto il contrasto minimo (4,5:1; 3:1 se grandi), con il fondo vero dietro a ognuno. */
+    lowContrast: () => {
+      const ctx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+      const cache = new Map();
+      const rgba = (color) => {
+        if (!cache.has(color)) {
+          ctx.clearRect(0, 0, 1, 1);
+          ctx.fillStyle = color;
+          ctx.fillRect(0, 0, 1, 1);
+          const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+          cache.set(color, [r, g, b, a / 255]);
+        }
+        return cache.get(color);
+      };
+      const over = (top, under) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat(1);
+      const light = (c) => [0.2126, 0.7152, 0.0722].reduce((s, w, i) => { const v = c[i] / 255; return s + w * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); }, 0);
+      const bad = new Map();
+      for (const el of all('*')) {
+        if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) || el.closest('svg, .sr-only, :disabled, option')) continue;
+        const layers = [];
+        let skip = false;
+        for (let e = el; e; e = e.parentElement) {
+          const s = getComputedStyle(e);
+          // Fondi con immagini e parti sbiadite di proposito non si misurano così
+          if (s.backgroundImage !== 'none' || Number(s.opacity) < 1) { skip = true; break; }
+          layers.push(rgba(s.backgroundColor));
+          if (layers.at(-1)[3] === 1) break;
+        }
+        if (skip) continue;
+        const back = layers.reduceRight((under, top) => over(top, under), [255, 255, 255, 1]);
+        const style = getComputedStyle(el);
+        const [a, b] = [light(over(rgba(style.color), back)), light(back)].sort((x, y) => y - x);
+        const ratio = (a + 0.05) / (b + 0.05);
+        const size = parseFloat(style.fontSize);
+        const min = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700) ? 3 : 4.5;
+        if (ratio < min - 0.02) bad.set(`${el.className}`, `"${norm(el.textContent).slice(0, 30)}" ${ratio.toFixed(1)}:1 (${el.className})`);
+      }
+      return [...bad.values()];
+    },
     choose: (el, value) => {
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(el, value);
       el.dispatchEvent(new Event('change', { bubbles: true }));
@@ -175,9 +214,15 @@ export async function openBrowser() {
         await page.until(`!!${find}`, `scelta "${label}"`);
         await page.eval(`__t.choose(${find}, ${JSON.stringify(value)})`);
       },
-      async press(key) {
-        const code = { Enter: 13, Escape: 27, Delete: 46 }[key];
-        const base = { key, code: key, windowsVirtualKeyCode: code };
+      /** Sceglie file veri in un campo di caricamento, anche nascosto dietro un pulsante. */
+      async upload(selector, files) {
+        const { result } = await cmd('Runtime.evaluate', { expression: `document.querySelector(${JSON.stringify(selector)})` });
+        if (!result.objectId) throw new Error(`campo file non trovato: ${selector}`);
+        await cmd('DOM.setFileInputFiles', { objectId: result.objectId, files });
+      },
+      async press(key, { ctrl = false } = {}) {
+        const code = { Enter: 13, Escape: 27, Delete: 46, ArrowDown: 40 }[key] ?? key.toUpperCase().charCodeAt(0);
+        const base = { key, code: key.length === 1 ? `Key${key.toUpperCase()}` : key, windowsVirtualKeyCode: code, modifiers: ctrl ? 2 : 0 };
         await cmd('Input.dispatchKeyEvent', { type: 'keyDown', ...base, ...(key === 'Enter' ? { text: '\r' } : {}) });
         await cmd('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
       },

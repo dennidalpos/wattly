@@ -1,12 +1,13 @@
 // Interfaccia provata in un browser vero (Edge o Chrome senza finestra): tutte le pagine si aprono senza errori,
-// moduli salvati con Invio e con un clic, errori sotto il campo, menu, filtri, tema, telefono, inglese, permessi.
+// moduli salvati con Invio e con un clic, errori sotto il campo, menu, ricerca, filtri, allegati, contrasto dei colori
+// nei tre temi, telefono, inglese, permessi.
 // Serve l'interfaccia compilata (npm run build). Cartella dati temporanea, dati inventati.
 // Uso (dalla cartella del progetto): node tests/ui_e2e.mjs
 import fs from 'node:fs';
 import path from 'node:path';
 import { createDemoData } from '../scripts/dati-demo.mjs';
 import { openBrowser } from './browser.mjs';
-import { adminSession, APP, checker, session, startServer, tempDataDir } from './helpers.mjs';
+import { adminSession, APP, checker, fakeBillPdf, session, startServer, tempDataDir } from './helpers.mjs';
 
 const PASSWORD = 'AdminProva2027';
 const DATA = tempDataDir('wattly_ui_');
@@ -47,6 +48,18 @@ async function tour(page, pages, label) {
   check(bad.length === 0, `${label}: ${pages.length} pagine senza errori`, bad.join('; '));
 }
 
+/** Contrasto dei testi nelle pagine con più colori, con il tema già scelto. */
+async function contrast(page, pages, label) {
+  const bad = [];
+  for (const url of pages) {
+    await page.goto(srv.base + url);
+    // Le transizioni di colore dopo il caricamento darebbero valori intermedi
+    await page.eval('Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))).then(() => true)');
+    for (const b of await page.eval('__t.lowContrast()')) bad.push(`${url} ${b}`);
+  }
+  check(bad.length === 0, `contrasto dei testi, tema ${label}: ${pages.length} pagine`, bad.slice(0, 12).join('\n     '));
+}
+
 /** Ogni gruppo ha la sua pagina con cookie propri: girano insieme e un errore in uno non ferma gli altri. */
 async function group(name, run) {
   try { await run(); } catch (e) { check(false, `${name}: interrotto`, e.message); }
@@ -56,11 +69,13 @@ try {
   if (!fs.existsSync(path.join(APP, 'web', 'dist', 'index.html'))) throw new Error('Interfaccia non compilata: eseguire prima npm run build');
   await srv.ready();
   const A = await adminSession(srv.base, 'UiTest/1.0');
-  const { clients } = await createDemoData(A);
+  const { clients, suppliers } = await createDemoData(A);
   await A.call('POST', '/api/users', { username: 'agente', password: 'AgenteProva2027', fullName: 'Agente Prova', role: 'agent' });
   // Utente a parte per le preferenze, così i gruppi non si cambiano menu e filtri a vicenda
   await A.call('POST', '/api/users', { username: 'aspetto', password: 'AgenteProva2027', fullName: 'Aspetto Prova', role: 'admin' });
   await session(srv.base, 'UiTest/1.0').login('aspetto', 'AgenteProva2027', PASSWORD);
+  await A.call('POST', '/api/users', { username: 'colori', password: 'AgenteProva2027', fullName: 'Colori Prova', role: 'admin' });
+  await session(srv.base, 'UiTest/1.0').login('colori', 'AgenteProva2027', PASSWORD);
   browser = await openBrowser();
   const contracts = async () => (await A.call('GET', '/api/contracts')).body.contracts;
 
@@ -164,6 +179,75 @@ try {
       check(p.errors.length === 0, 'moduli: nessun errore JavaScript', p.errors[0]);
     }),
 
+    group('Ricerca e contatori', async () => {
+      const p = await browser.newPage();
+      await p.signIn(srv.base, 'admin', PASSWORD);
+      const today = (await A.call('GET', '/api/dashboard/today')).body;
+      const badge = (path) => p.eval(`document.querySelector('.app-sidebar a[href="${path}"] [title]')?.title`);
+      await p.until("!!document.querySelector('.app-sidebar a[href=\"/pratiche/scadenze\"] [title]')", 'contatori nel menu');
+      const shown = [await badge('/pratiche/scadenze'), await badge('/pratiche/contratti')];
+      check(shown[0] === `Forniture da ricontattare: ${today.expiringCount}` && shown[1] === `Pratiche KO: ${today.koCount}`, 'menu: contatori uguali a Oggi', shown.join(', '));
+      // Ctrl+K, parole in ordine inverso, Invio sul primo risultato
+      const target = clients.find((x) => x.clientType === 'PRIVATE');
+      await p.press('k', { ctrl: true });
+      await p.fill('Cerca nel gestionale', `${target.nome} ${target.cognome}`);
+      await p.until(`document.querySelector('dialog [role=option]')?.textContent.includes(${JSON.stringify(target.displayName)})`, 'cliente trovato');
+      await p.press('Enter');
+      await p.until(`location.pathname === '/clienti/${target.id}' && !document.querySelector('dialog[open]')`, 'scheda aperta dalla ricerca');
+      check(true, 'ricerca con Ctrl+K: cliente aperto con Invio');
+      // Dalla scheda di un cliente alla pratica di un altro: si apre la pratica giusta
+      const other = (await contracts()).find((x) => x.clientId !== target.id && x.clientType === 'BUSINESS');
+      await p.settled();
+      await p.click('button', 'Cerca');
+      await p.fill('Cerca nel gestionale', other.clientName);
+      await p.until("document.querySelectorAll('dialog [role=group]').length >= 2", 'pratiche trovate');
+      await p.eval(`[...document.querySelectorAll('dialog [role=group]')].find((g) => g.getAttribute('aria-label') === 'Pratiche').querySelector('[role=option]').click()`);
+      await p.until(`location.pathname === '/clienti/${other.clientId}/pratiche' && document.querySelector('dialog[open]')?.textContent.includes(${JSON.stringify(other.clientName)})`, 'pratica aperta');
+      check(true, 'ricerca: da un cliente alla pratica di un altro');
+      await p.press('Escape');
+      await p.until("!document.querySelector('dialog[open]')", 'pannello chiuso');
+      // Pagine, e nessun risultato
+      await p.press('k', { ctrl: true });
+      await p.fill('Cerca nel gestionale', 'registro');
+      await p.until("document.querySelector('dialog [role=option]')?.textContent.startsWith('Registro attività')", 'pagina trovata');
+      await p.fill('Cerca nel gestionale', 'zzz niente');
+      await p.see('Nessun risultato per «zzz niente».');
+      check(p.errors.length === 0, 'ricerca: pagine del gestionale, nessun risultato spiegato', p.errors[0]);
+    }),
+
+    group('Allegati', async () => {
+      const p = await browser.newPage();
+      await p.signIn(srv.base, 'admin', PASSWORD);
+      const bill = path.join(DATA, 'Bolletta perché è di prova.pdf');
+      fs.writeFileSync(bill, await fakeBillPdf({ name: 'ADA ALLEGATI', cf: '', pod: 'IT001E99887766', pdr: '00889988776655' }));
+      const id = clients[2].id;
+      await p.goto(`${srv.base}/clienti/${id}/allegati`);
+      await p.upload('main input[type=file][accept*=xlsx]', [bill]);
+      await p.until("__t.text().includes('Bolletta perché è di prova.pdf')", 'allegato in elenco');
+      const { media } = (await A.call('GET', `/api/clients/${id}`)).body;
+      check(media.some((m) => m.originalName === 'Bolletta perché è di prova.pdf'), 'allegato caricato, nome con accenti intatto');
+      await p.click('button', 'Anteprima Bolletta');
+      const type = await p.eval("fetch(document.querySelector('dialog iframe').src).then((r) => r.status + ' ' + r.headers.get('content-type'))");
+      check(type === '200 application/pdf', 'anteprima PDF: finestra aperta e file servito', type);
+      await p.press('Escape');
+      await p.goto(`${srv.base}/clienti/nuovo-da-documento`);
+      await p.upload('main input[type=file]', [bill]);
+      await p.until("[...document.querySelectorAll('main input')].some((e) => e.value === 'IT001E99887766')", 'POD letto dalla bolletta', 60000);
+      check(p.errors.length === 0, 'nuovo cliente da bolletta: POD letto e proposto', p.errors[0]);
+    }),
+
+    group('Colori', async () => {
+      const p = await browser.newPage();
+      await p.signIn(srv.base, 'colori', PASSWORD);
+      const pages = ['/', '/clienti', '/pratiche/scadenze', '/pratiche/contratti', '/pratiche/riepilogo', '/provvigioni/importi', '/mandati/mandati', '/offerte/regole', '/impostazioni/preferenze', '/impostazioni/registro', `/clienti/${clients[0].id}`, `/clienti/${clients[0].id}/pratiche`];
+      for (const [theme, label] of [['light', 'chiaro'], ['dark', 'scuro'], ['contrast', 'alto contrasto']]) {
+        await p.eval(`fetch('/api/preferences/ui.theme', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value: '${theme}' }) }).then((r) => r.status)`);
+        await p.goto(srv.base);
+        await p.until(`document.documentElement.dataset.theme === '${theme}'`, `tema ${label}`);
+        await contrast(p, pages, label);
+      }
+    }),
+
     group('Aspetto', async () => {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'aspetto', PASSWORD);
@@ -192,6 +276,20 @@ try {
       await p.click('button', 'Tipo prezzo: Variabile');
       await p.until(`document.querySelectorAll('main tbody tr').length === ${total}`, 'filtro tolto');
       check(true, 'filtro tolto dalla sua etichetta');
+      // Registro e mandati: scelte ricordate dopo il ricaricamento
+      await p.goto(`${srv.base}/impostazioni/registro`);
+      await p.eval("document.querySelector('main input[type=checkbox]').click()");
+      await p.reload();
+      check(await p.eval("document.querySelector('main input[type=checkbox]').checked"), 'Registro: «solo errori» ricordato');
+      check(await p.eval("!!__t.button('Colonne')"), 'Registro: colonne da scegliere');
+      // Regole dei fornitori: migliaia con il punto
+      const rules = { slug: 'x', name: 'x', priorityRank: 1, isActiveMandate: true, allowedProfiles: ['BUSINESS'], allowedOperations: ['SWITCH'], maxBusinessKwh: 2400 };
+      await A.call('PUT', `/api/suppliers/${suppliers[0].id}`, { rules });
+      await p.goto(`${srv.base}/offerte/regole`);
+      const seen = await p.eval("__t.text().includes('2.400 kWh')");
+      if (!seen) await p.click('button', suppliers[0].name);
+      await p.see('2.400 kWh');
+      check(true, 'Regole mandanti: 2.400 kWh con il punto delle migliaia');
       // Tema scuro ricordato, crediti
       await p.goto(`${srv.base}/impostazioni/preferenze`);
       await p.click('button', 'Scuro');
