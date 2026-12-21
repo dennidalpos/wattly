@@ -16,7 +16,10 @@ if (-not (Test-Path $dbDir)) { Write-Host "Cartella non valida: manca $dbDir" -F
 $copie = Get-ChildItem $dbDir -Filter 'wattly_*.db' | Sort-Object Name -Descending
 if ($Elenco) { $copie | Select-Object Name, @{ n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } } | Format-Table -AutoSize; exit 0 }
 if (-not $copie) { Write-Host 'Nessuna copia del database nel backup' -ForegroundColor Red; exit 1 }
-$scelta = if ($Copia) { $copie | Where-Object Name -eq $Copia } else { $copie[0] }
+# Senza -Copia si prende l'ultima copia automatica: i file .db messi a mano nella cartella si usano solo indicandoli
+$automatiche = @($copie | Where-Object Name -match '^wattly_\d{4}-\d{2}-\d{2}_\d{6}\.db$')
+$scelta = if ($Copia) { $copie | Where-Object Name -eq $Copia } else { $automatiche | Select-Object -First 1 }
+if (-not $scelta -and -not $Copia) { Write-Host 'Nessuna copia automatica: indicare quale usare con -Copia (elenco con -Elenco)' -ForegroundColor Red; exit 1 }
 if (-not $scelta) { Write-Host "Copia $Copia non trovata (usa -Elenco)" -ForegroundColor Red; exit 1 }
 
 if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) {
@@ -38,4 +41,5 @@ foreach ($n in 'uploads', 'modulistica', 'templates', 'portale', 'https') {
   $src = Join-Path $Backup "file\$n"
   if (Test-Path $src) { Copy-Item $src (Join-Path $data $n) -Recurse; Write-Host "Ripristinati i file: $n" }
 }
+if (Test-Path (Join-Path $Backup 'privato')) { Write-Host "Le cartelle private si ricopiano a mano da: $(Join-Path $Backup 'privato')" }
 Write-Host 'Ripristino completato. Avviare Wattly con avvia_app.bat.' -ForegroundColor Green

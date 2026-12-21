@@ -8,7 +8,11 @@ import { adminSession, checker, removeData, session, startServer, tempDataDir } 
 // Cartella che inizia con un punto: gli scaricamenti devono funzionare anche lì (Express 5 di suo li rifiuta)
 const DATA = tempDataDir('.wattly_sicurezza_');
 const BACKUP = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_backup_'));
-const srv = startServer(DATA, 3393);
+// Cartelle private finte: il backup le copia con la data del giorno
+const PRIVATE = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_privato_'));
+fs.mkdirSync(path.join(PRIVATE, 'documentazione', 'strumenti'), { recursive: true });
+fs.writeFileSync(path.join(PRIVATE, 'documentazione', 'strumenti', 'note.md'), 'prima');
+const srv = startServer(DATA, 3393, { WATTLY_PRIVATE_ROOT: PRIVATE });
 const c = checker();
 const { check } = c;
 try {
@@ -69,9 +73,25 @@ try {
 
   // Backup completo in una cartella esterna
   await A.call('PUT', '/api/settings', { backupDir: BACKUP, backupKeep: 2 });
+  // Copie messe a mano nella stessa cartella: non contano nella rotazione
+  fs.mkdirSync(path.join(BACKUP, 'db'));
+  for (const n of ['wattly_prima_prova.db', 'wattly_prima_prova_2.db']) fs.writeFileSync(path.join(BACKUP, 'db', n), 'x');
   for (let i = 0; i < 3; i++) { const r = await A.call('POST', '/api/io/backup/run'); check(r.status === 200 && r.body.ok, `backup ${i + 1}`, r.body.error || ''); await new Promise((r) => setTimeout(r, 1100)); }
-  const snaps = fs.readdirSync(path.join(BACKUP, 'db'));
-  check(snaps.length === 2, 'rotazione: restano 2 copie del database', snaps.length);
+  const inDb = fs.readdirSync(path.join(BACKUP, 'db'));
+  const snaps = inDb.filter((f) => /^wattly_\d/.test(f));
+  check(snaps.length === 2 && inDb.length === 4, 'rotazione: restano 2 copie automatiche e quelle messe a mano', inDb.join(' '));
+  // Cartelle private: copia datata, una nuova solo se qualcosa è cambiato
+  const privBase = path.join(BACKUP, 'privato');
+  const [today] = fs.readdirSync(privBase);
+  const note = (d) => fs.readFileSync(path.join(privBase, d, 'documentazione', 'strumenti', 'note.md'), 'utf8');
+  check(/^\d{4}-\d{2}-\d{2}$/.test(today) && note(today) === 'prima', 'cartelle private copiate', today);
+  fs.renameSync(path.join(privBase, today), path.join(privBase, '2020-01-01'));
+  await A.call('POST', '/api/io/backup/run');
+  check(fs.readdirSync(privBase).length === 1, 'cartelle private non cambiate: nessuna copia nuova');
+  fs.writeFileSync(path.join(PRIVATE, 'documentazione', 'strumenti', 'note.md'), 'seconda');
+  await A.call('POST', '/api/io/backup/run');
+  const dates = fs.readdirSync(privBase).sort();
+  check(dates.length === 2 && note(dates[0]) === 'prima' && note(dates[1]) === 'seconda', 'cartelle private cambiate: copia nuova, la precedente resta', dates.join(' '));
   const files = fs.readdirSync(path.join(BACKUP, 'file', 'uploads', String(cl.id)));
   check(files.length >= 2, 'allegati copiati nel backup', files.length);
   check(fs.existsSync(path.join(BACKUP, 'chiave', '.secret.key')) || !fs.existsSync(path.join(DATA, '.secret.key')), 'chiave copiata (se presente)');
@@ -96,7 +116,7 @@ try {
   console.error(e);
 } finally {
   srv.stop();
-  await removeData(DATA, BACKUP);
+  await removeData(DATA, BACKUP, PRIVATE);
 }
 console.log(c.ok ? 'SICUREZZA E2E: TUTTO OK' : 'SICUREZZA E2E: ERRORI');
 process.exitCode = c.ok ? 0 : 1;

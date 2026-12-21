@@ -34,10 +34,10 @@ export async function removeData(...dirs) {
   }
 }
 
-export function startServer(dataDir, port) {
+export function startServer(dataDir, port, env = {}) {
   const proc = spawn(process.execPath, [path.join(APP, 'server', 'node_modules', 'tsx', 'dist', 'cli.mjs'), 'server/src/index.ts'], {
     cwd: APP,
-    env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', APP_DATA_DIR: dataDir, ...serverTempEnv(dataDir) },
+    env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', APP_DATA_DIR: dataDir, ...serverTempEnv(dataDir), ...env },
     stdio: 'ignore'
   });
   const base = `http://127.0.0.1:${port}`;

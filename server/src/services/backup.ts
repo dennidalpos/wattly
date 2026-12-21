@@ -4,7 +4,10 @@
  *   db/wattly_<data_ora>.db   copie coerenti del database (VACUUM INTO), le più vecchie oltre il numero impostato vengono tolte
  *   chiave/.secret.key            chiave che decifra le password del portale salvate
  *   file/uploads|modulistica|templates|portale|https   copia speculare dei file: si copiano solo quelli nuovi o cambiati
+ *   privato/<data>/               cartelle private dell'installazione (codice e note fuori da Git), se ci sono: una copia
+ *                                 datata solo nei giorni in cui sono cambiate, così resta anche la versione precedente
  *   ultimo_backup.json            esito dell'ultima esecuzione
+ * La rotazione toglie solo le copie automatiche: un file .db messo a mano nella cartella `db` non si conta e non si tocca.
  * I file eliminati nel gestionale restano nella copia (prudenza): si possono togliere a mano.
  */
 import fs from 'node:fs';
@@ -35,11 +38,28 @@ export function backupDir(): string {
   return path.resolve(DATA_DIR) === path.resolve(standardData) ? path.join(APP_ROOT, 'backup') : `${path.resolve(DATA_DIR)}_backup`;
 }
 
+/** Nome delle copie automatiche del database: le altre nella stessa cartella sono dell'utente. */
+const SNAPSHOT_RE = /^wattly_\d{4}-\d{2}-\d{2}_\d{6}\.db$/;
+
+/** Cartelle private dell'installazione, escluse da Git: senza questa copia un guasto del disco le perderebbe. */
+const PRIVATE_FOLDERS = ['server/src/private', 'tests/private', 'docs/private', 'documentazione'];
+
+/** Le cartelle private seguono solo i dati veri, non una seconda installazione o una prova (che possono indicarle con WATTLY_PRIVATE_ROOT). */
+function privateRoot(): string | null {
+  if (process.env.WATTLY_PRIVATE_ROOT) return path.resolve(process.env.WATTLY_PRIVATE_ROOT);
+  return path.resolve(DATA_DIR) === path.resolve(APP_ROOT, 'data') ? APP_ROOT : null;
+}
+
 let running = false;
 
 function stamp(d = new Date()) {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+
+function sameFile(s: string, d: string): boolean {
+  const ss = fs.statSync(s);
+  try { const ds = fs.statSync(d); return ds.size === ss.size && Math.abs(ds.mtimeMs - ss.mtimeMs) < 2000; } catch { return false; /* manca */ }
 }
 
 /** Copia speculare incrementale: copia solo se il file manca o dimensione/data sono diverse. */
@@ -52,14 +72,29 @@ function mirror(src: string, dst: string, acc: { copied: number; checked: number
     if (e.isDirectory()) { mirror(s, d, acc); continue; }
     if (!e.isFile()) continue;
     acc.checked++;
+    if (sameFile(s, d)) continue;
     const ss = fs.statSync(s);
-    let same = false;
-    try { const ds = fs.statSync(d); same = ds.size === ss.size && Math.abs(ds.mtimeMs - ss.mtimeMs) < 2000; } catch { /* manca */ }
-    if (same) continue;
     fs.copyFileSync(s, d);
     fs.utimesSync(d, ss.atime, ss.mtime);
     acc.copied++;
   }
+}
+
+/** Copia datata delle cartelle private, solo se qualcosa è cambiato rispetto all'ultima. */
+function backupPrivateFolders(dir: string, acc: { copied: number; checked: number }) {
+  const root = privateRoot();
+  if (!root) return;
+  const folders = PRIVATE_FOLDERS.filter((f) => fs.existsSync(path.join(root, f)));
+  if (!folders.length) return;
+  const base = path.join(dir, 'privato');
+  const last = fs.existsSync(base) ? fs.readdirSync(base).filter((f) => /^\d{4}-\d{2}-\d{2}$/.test(f)).sort().at(-1) : undefined;
+  const files = folders.flatMap((f) => (fs.readdirSync(path.join(root, f), { recursive: true }) as string[]).map((x) => path.join(f, x)))
+    .filter((f) => fs.statSync(path.join(root, f)).isFile());
+  if (last && files.every((f) => sameFile(path.join(root, f), path.join(base, last, f)))) {
+    acc.checked += files.length;
+    return;
+  }
+  for (const f of folders) mirror(path.join(root, f), path.join(base, stamp().slice(0, 10), f), acc);
 }
 
 /** Copia coerente del solo database (anche per lo scaricamento manuale). */
@@ -97,12 +132,13 @@ export function runBackup(trigger = 'manuale'): BackupResult {
     for (const [src, name] of [[UPLOADS_DIR, 'uploads'], [MODULISTICA_DIR, 'modulistica'], [TEMPLATES_DIR, 'templates'], [PORTAL_FILES_DIR, 'portale'], [path.join(DATA_DIR, 'https'), 'https']] as const) {
       mirror(src, path.join(dir, 'file', name), acc);
     }
+    backupPrivateFolders(dir, acc);
     result.filesCopied = acc.copied;
     result.filesChecked = acc.checked;
 
     // 4. Rotazione delle copie del database
     const keep = Math.max(1, getSettings().backupKeep);
-    const snaps = fs.readdirSync(path.join(dir, 'db')).filter((f) => /^wattly_.*\.db$/.test(f)).sort();
+    const snaps = fs.readdirSync(path.join(dir, 'db')).filter((f) => SNAPSHOT_RE.test(f)).sort();
     for (const old of snaps.slice(0, Math.max(0, snaps.length - keep))) {
       fs.unlinkSync(path.join(dir, 'db', old));
       result.removedSnapshots++;
@@ -134,7 +170,7 @@ export function lastBackup(): BackupResult | null {
 export function listSnapshots(): Array<{ name: string; bytes: number }> {
   const d = path.join(backupDir(), 'db');
   if (!fs.existsSync(d)) return [];
-  return fs.readdirSync(d).filter((f) => /^wattly_.*\.db$/.test(f)).sort().reverse().map((name) => ({ name, bytes: fs.statSync(path.join(d, name)).size }));
+  return fs.readdirSync(d).filter((f) => SNAPSHOT_RE.test(f)).sort().reverse().map((name) => ({ name, bytes: fs.statSync(path.join(d, name)).size }));
 }
 
 /**
