@@ -1,6 +1,6 @@
 // Import universale da Excel / CSV (G1): qualsiasi elenco clienti (export di un portale, di un altro gestionale,
 // foglio dell'agente) con abbinamento delle colonne scelto dall'utente. Una riga = un cliente, con utenza e
-// pratica facoltative. Prima l'anteprima (nessuna scrittura), poi l'importazione in un'unica transazione.
+// pratica facoltative. Prima l'anteprima, poi l'importazione: stesso codice in un'unica transazione, che l'anteprima annulla.
 import ExcelJS from 'exceljs';
 import { sqlite } from '../db/connection.js';
 import { HttpError } from '../middleware/auth.js';
@@ -279,7 +279,7 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
       const key = cf || piva || norm(name);
       const rowType = toClientType(get(r, 'clientType'), piva, name);
       const person = isPersonCf(cf);
-      // Nel file valgono le stesse regole di findExisting (anche in simulazione, quando nulla è salvato)
+      // Nel file valgono le stesse regole di findExisting
       const fileKeys = (type: string) => (person ? [...(code ? [`${cf}|${code}`] : []), `${cf}|${type}`, ...(piva ? [`${cf}|${piva}`] : [])] : [key]);
       const known = fileKeys(rowType || 'PRIVATE');
       // POD/PDR già su una scheda salvata della persona: vale quella, non la scheda creata da questo file
@@ -301,21 +301,19 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
       if (!clientId) {
         const clientType = rowType || 'PRIVATE';
         sum.newClients++;
-        if (!o.dryRun) {
-          clientId = Number(sqlite.prepare(
-            `INSERT INTO clients (assigned_agent_id, client_type, display_name, cognome, nome, codice_fiscale, partita_iva, ragione_sociale,
-               email, pec, cellulare, telefono_fisso, residenza_via, residenza_civ, residenza_cap, residenza_comune, residenza_prov, iban, notes,
-               import_ref, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
-          ).run(
-            o.agentId, clientType, name, cognome || null, nome || null, cf || null, piva || null, clientType === 'BUSINESS' ? name : null,
-            get(r, 'email') || null, get(r, 'pec') || null, get(r, 'cellulare') || null, get(r, 'telefonoFisso') || null,
-            get(r, 'residenzaVia') || null, get(r, 'residenzaCiv') || null, get(r, 'residenzaCap') || null, get(r, 'residenzaComune') || null,
-            get(r, 'residenzaProv').toUpperCase().slice(0, 2) || null, get(r, 'iban').replace(/\s/g, '').toUpperCase() || null,
-            get(r, 'clientNotes') || null, ref, now, now
-          ).lastInsertRowid);
-          sqlite.prepare("INSERT INTO timeline_events (client_id, event_date, event_type, title, description, created_by_user_id, created_at) VALUES (?, ?, 'NOTA', ?, ?, ?, ?)")
-            .run(clientId, today, 'Scheda creata da importazione', `Importata da ${o.userName} dal file "${o.fileName}" (riga ${rowNo})`, o.userId, now);
-        } else clientId = -(i + 1);
+        clientId = Number(sqlite.prepare(
+          `INSERT INTO clients (assigned_agent_id, client_type, display_name, cognome, nome, codice_fiscale, partita_iva, ragione_sociale,
+             email, pec, cellulare, telefono_fisso, residenza_via, residenza_civ, residenza_cap, residenza_comune, residenza_prov, iban, notes,
+             import_ref, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+        ).run(
+          o.agentId, clientType, name, cognome || null, nome || null, cf || null, piva || null, clientType === 'BUSINESS' ? name : null,
+          get(r, 'email') || null, get(r, 'pec') || null, get(r, 'cellulare') || null, get(r, 'telefonoFisso') || null,
+          get(r, 'residenzaVia') || null, get(r, 'residenzaCiv') || null, get(r, 'residenzaCap') || null, get(r, 'residenzaComune') || null,
+          get(r, 'residenzaProv').toUpperCase().slice(0, 2) || null, get(r, 'iban').replace(/\s/g, '').toUpperCase() || null,
+          get(r, 'clientNotes') || null, ref, now, now
+        ).lastInsertRowid);
+        sqlite.prepare("INSERT INTO timeline_events (client_id, event_date, event_type, title, description, created_by_user_id, created_at) VALUES (?, ?, 'NOTA', ?, ?, ?, ?)")
+          .run(clientId, today, 'Scheda creata da importazione', `Importata da ${o.userName} dal file "${o.fileName}" (riga ${rowNo})`, o.userId, now);
         createdByKey.set(person ? `${cf}|${clientType}` : key, clientId);
         details.push('nuova scheda');
       }
@@ -328,17 +326,15 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
       let spId: number | null = null;
       const commodity = toCommodity(get(r, 'spCommodity'), code);
       if (code) {
-        const ex = clientId > 0 ? sqlite.prepare('SELECT id FROM supply_points WHERE client_id = ? AND UPPER(code) = ?').get(clientId, code) as { id: number } | undefined : undefined;
+        const ex = sqlite.prepare('SELECT id FROM supply_points WHERE client_id = ? AND UPPER(code) = ?').get(clientId, code) as { id: number } | undefined;
         if (ex) spId = ex.id;
         else {
           sum.supplyPoints++;
           details.push(`${commodity} ${code}`);
-          if (!o.dryRun) {
-            const consumo = Number(get(r, 'spConsumo').replace(/\./g, '').replace(',', '.'));
-            spId = Number(sqlite.prepare(
-              'INSERT INTO supply_points (client_id, commodity, code, fornitore_attuale, consumo_annuo, created_at, updated_at) VALUES (?,?,?,?,?,?,?)'
-            ).run(clientId, commodity, code, get(r, 'spFornitoreAttuale') || null, Number.isFinite(consumo) && consumo > 0 ? consumo : null, now, now).lastInsertRowid);
-          }
+          const consumo = Number(get(r, 'spConsumo').replace(/\./g, '').replace(',', '.'));
+          spId = Number(sqlite.prepare(
+            'INSERT INTO supply_points (client_id, commodity, code, fornitore_attuale, consumo_annuo, created_at, updated_at) VALUES (?,?,?,?,?,?,?)'
+          ).run(clientId, commodity, code, get(r, 'spFornitoreAttuale') || null, Number.isFinite(consumo) && consumo > 0 ? consumo : null, now, now).lastInsertRowid);
         }
       }
 
@@ -352,32 +348,28 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
         let expiryDate = toIsoDate(get(r, 'ctExpiryDate'));
         if (!expiryDate && activationDate && duration) expiryDate = addMonthsIso(activationDate, duration);
         const crm = get(r, 'ctCode') || null;
-        const dup = crm && clientId > 0 ? sqlite.prepare('SELECT id FROM contracts WHERE client_id = ? AND crm_contract_code = ?').get(clientId, crm) : undefined;
+        const dup = crm ? sqlite.prepare('SELECT id FROM contracts WHERE client_id = ? AND crm_contract_code = ?').get(clientId, crm) : undefined;
         if (dup) details.push(`pratica ${crm} già presente`);
         else {
           sum.contracts++;
           details.push(`pratica ${sup?.name || supplierName}${expiryDate ? ` scad. ${expiryDate}` : ''}`);
-          if (!o.dryRun) {
-            sqlite.prepare(
-              `INSERT INTO contracts (client_id, supply_point_id, assigned_agent_id, supplier_id, supplier_name, mandate_id, mandate_channel,
-                 commodity, operation_type, offer_name, status, sign_date, activation_date, duration_months, expiry_date, crm_contract_code,
-                 source_section, notes, import_ref, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?, 'SWITCH', ?,?,?,?,?,?,?, 'IMPORT', ?,?,?,?)`
-            ).run(
-              clientId, spId, o.agentId, sup?.id ?? null, sup?.name || supplierName, mandate?.id ?? null, mandate?.label || 'Importazione',
-              commodity, get(r, 'ctOffer') || null, toStatus(get(r, 'ctStatus')), signDate, activationDate, duration, expiryDate, crm,
-              get(r, 'ctNotes') || null, ref, now, now
-            );
-          }
+          sqlite.prepare(
+            `INSERT INTO contracts (client_id, supply_point_id, assigned_agent_id, supplier_id, supplier_name, mandate_id, mandate_channel,
+               commodity, operation_type, offer_name, status, sign_date, activation_date, duration_months, expiry_date, crm_contract_code,
+               source_section, notes, import_ref, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?, 'SWITCH', ?,?,?,?,?,?,?, 'IMPORT', ?,?,?,?)`
+          ).run(
+            clientId, spId, o.agentId, sup?.id ?? null, sup?.name || supplierName, mandate?.id ?? null, mandate?.label || 'Importazione',
+            commodity, get(r, 'ctOffer') || null, toStatus(get(r, 'ctStatus')), signDate, activationDate, duration, expiryDate, crm,
+            get(r, 'ctNotes') || null, ref, now, now
+          );
         }
       }
       sum.outcomes.push({ row: rowNo, name, action, detail: details.join(' · ') || 'nessun dato nuovo' });
     });
   };
 
-  if (o.dryRun) run();
-  else {
-    sqlite.exec('BEGIN');
-    try { run(); sqlite.exec('COMMIT'); } catch (e) { sqlite.exec('ROLLBACK'); throw e; }
-  }
+  // La simulazione scrive come l'importazione vera e poi annulla tutto: i numeri sono gli stessi per costruzione
+  sqlite.exec('BEGIN');
+  try { run(); sqlite.exec(o.dryRun ? 'ROLLBACK' : 'COMMIT'); } catch (e) { sqlite.exec('ROLLBACK'); throw e; }
   return sum;
 }

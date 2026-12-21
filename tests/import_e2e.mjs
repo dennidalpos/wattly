@@ -150,6 +150,31 @@ try {
   const bi = count(await importRows(both, false, { mergeExisting: 'false' }));
   check(bs === bi && (await cardsOf(cfn)).length === 2, 'privata e aziendale nello stesso file: stesse schede in simulazione e importazione', `${bs} ${bi}`);
 
+  // POD/PDR e codice contratto ripetuti nel file: la simulazione dà gli stessi numeri dell'importazione (#41)
+  const repHead = 'Nominativo;Codice Fiscale;P.IVA;POD/PDR;Fornitore;Codice contratto';
+  const repRows = [
+    'GALLI ANNA;GLLNNA80A41H501A;;IT001E66666661;Alfa Energia;R-1',
+    'GALLI ANNA;GLLNNA80A41H501A;;IT001E66666661;Alfa Energia;R-1',
+    'GALLI ANNA;GLLNNA80A41H501A;;IT001E66666661;Alfa Energia;R-2',
+    `ROSSI MARIO;${cfp};;IT001E66666662;Alfa Energia;R-3`,
+    `ROSSI MARIO;${cfp};;IT001E66666662;Alfa Energia;R-3`,
+    'DITTA UNO;;;IT001E66666663;;',
+    'DITTA UNO SRL;;;IT001E66666663;;'
+  ];
+  const repImport = async (dryRun) => {
+    const file = () => { const fd = new FormData(); fd.append('file', new Blob([[repHead, ...repRows].join('\r\n')], { type: 'text/csv' }), 'ripetuti.csv'); return fd; };
+    const fd = file();
+    fd.append('mapping', JSON.stringify((await A.call('POST', '/api/io/import/table/columns', file())).body.mapping));
+    fd.append('dryRun', String(dryRun));
+    return (await A.call('POST', '/api/io/import/table', fd)).body;
+  };
+  const before = (await A.call('GET', '/api/clients')).body.clients.length;
+  const rs = await repImport(true);
+  check((await A.call('GET', '/api/clients')).body.clients.length === before, 'codici ripetuti: la simulazione non salva nulla');
+  const rr = await repImport(false);
+  check(rs.newClients === 2 && rs.supplyPoints === 3 && rs.contracts === 3, 'codici ripetuti: simulazione con 2 clienti, 3 utenze, 3 pratiche', JSON.stringify(rs));
+  check(JSON.stringify(rs) === JSON.stringify(rr), 'codici ripetuti: simulazione e importazione identiche', JSON.stringify(rr));
+
   // Unione fornitori doppi
   const sups = (await A.call('GET', '/api/suppliers')).body.suppliers;
   const nuovo = sups.find((s) => s.name === 'Fornitore Nuovo Spa');
