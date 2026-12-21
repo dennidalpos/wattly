@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Download, Eye, RotateCcw, Save } from 'lucide-react';
 import { api } from '../api/client';
-import { Button, Field, Input, SearchInput, Select, useToast, CardHeader, cardClass } from '../components/ui';
+import { Checkbox, Button, Field, Input, SearchInput, Select, useToast, CardHeader, cardClass } from '../components/ui';
 import { messageToEnglish } from '@shared/messages-en';
 import { lang, tr } from '../i18n';
 
@@ -355,9 +355,9 @@ export function PdaPage() {
             actions={
               <>
                 {Object.keys(overrides).length > 0 && (
-                  <button type="button" onClick={() => setOverrides({})} className="inline-flex items-center gap-1 text-xs text-slate-600 font-bold hover:text-slate-900 cursor-pointer">
+                  <Button variant="link" onClick={() => setOverrides({})} className="text-xs text-slate-600">
                     <RotateCcw className="w-3.5 h-3.5" /> {tr('Ripristina dati del gestionale')}
-                  </button>
+                  </Button>
                 )}
                 <span className="text-xs text-muted">{tr('La scheda cliente non cambia.')}</span>
               </>
@@ -391,10 +391,9 @@ export function PdaPage() {
                     const changed = f.key in overrides;
                     if (f.kind === 'bool' || typeof baseData[f.key] === 'boolean') {
                       return (
-                        <label key={f.key} className="flex items-center gap-2">
-                          <input type="checkbox" checked={Boolean(v)} onChange={(e) => setField(f.key, e.target.checked)} />
+                        <Checkbox key={f.key} checked={Boolean(v)} onChange={(e) => setField(f.key, e.target.checked)}>
                           <span className={changed ? 'font-bold text-brand' : 'text-slate-700'}>{f.label}</span>
-                        </label>
+                        </Checkbox>
                       );
                     }
                     return (
@@ -411,10 +410,9 @@ export function PdaPage() {
               ))}
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
-              <label className="flex items-center gap-2 text-slate-600">
-                <input type="checkbox" checked={flatten} onChange={(e) => setFlatten(e.target.checked)} disabled={template.mode !== 'acroform'} />
+              <Checkbox checked={flatten} onChange={(e) => setFlatten(e.target.checked)} disabled={template.mode !== 'acroform'} className="text-slate-600">
                 {tr('Blocca i campi (PDF non più modificabile){{v}}', { v: template.mode !== 'acroform' ? tr(' – non necessario per questa PDA') : '' })}
-              </label>
+              </Checkbox>
               <div className="flex flex-wrap gap-2">
                 <Button disabled={busy || !ready} onClick={() => fill('preview')}>
                   <Eye className="w-4 h-4" /> {tr('Anteprima')}

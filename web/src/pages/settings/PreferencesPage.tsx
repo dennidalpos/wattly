@@ -3,7 +3,7 @@ import { Check, RotateCcw } from 'lucide-react';
 import { saveLanguage, usePreferenceKeys } from '../../context/PreferencesContext';
 import { LanguageSelect } from '../../components/LanguageSelect';
 import { useConfirm } from '../../components/ConfirmDialog';
-import { Button, CardHeader, Field, Select, cardClass, useToast } from '../../components/ui';
+import { Checkbox, Button, CardHeader, Field, Select, cardClass, useToast } from '../../components/ui';
 import { ACCENTS, DENSITIES, PAGE_SIZES, TEXT_SIZES, THEMES, WIDTHS, useUiPrefs } from '../../lib/ui-prefs';
 import { tr } from '../../i18n';
 
@@ -105,13 +105,12 @@ export function PreferencesPage() {
       <section className={cardClass}>
         <CardHeader title={tr('Elenchi e filtri')} />
         <div className="p-4 space-y-4">
-          <label className="flex items-start gap-2 text-xs">
-            <input type="checkbox" checked={p.scrollBoxes} onChange={(e) => p.setScrollBoxes(e.target.checked)} className="mt-0.5 cursor-pointer" />
+          <Checkbox checked={p.scrollBoxes} onChange={(e) => p.setScrollBoxes(e.target.checked)} className="items-start text-xs">
             <span>
               <span className="font-bold text-slate-800">{tr('Riquadri a scorrimento')}</span>
               <span className="block text-muted">{tr('Tabelle ed elenchi lunghi scorrono dentro il loro riquadro, con l\'intestazione sempre in vista, invece di allungare la pagina.')}</span>
             </span>
-          </label>
+          </Checkbox>
           <div className="grid sm:grid-cols-2 gap-3">
             <Field label={tr('Pagina all\'accesso')}>
               <Select value={p.startPage} onChange={(e) => p.setStartPage(e.target.value)}>

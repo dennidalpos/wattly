@@ -57,3 +57,15 @@ export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
 export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea {...props} className={fieldClass(props.className)} />;
 }
+
+/** Casella con il suo testo a destra: tutta la riga è cliccabile. `items-start` per i testi su più righe. */
+export function Checkbox({ children, className = '', ...input }: Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'> & { children: React.ReactNode }) {
+  const top = /\bitems-start\b/.test(className);
+  const base = [/\binline-flex\b/.test(className) ? '' : 'flex', top ? '' : 'items-center', /\bgap-/.test(className) ? '' : 'gap-2', input.disabled ? '' : 'cursor-pointer'].filter(Boolean).join(' ');
+  return (
+    <label className={`${base} ${className}`}>
+      <input {...input} type="checkbox" className={top ? 'mt-0.5' : undefined} />
+      {children}
+    </label>
+  );
+}

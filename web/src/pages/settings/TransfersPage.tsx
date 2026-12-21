@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { ArrowRightLeft, RefreshCw } from 'lucide-react';
 import { api } from '../../api/client';
 import { useConfirm } from '../../components/ConfirmDialog';
-import { Button, CardHeader, cardClass, Input, LoadError, PageSkeleton, Select, useToast } from '../../components/ui';
+import { Checkbox, Button, CardHeader, cardClass, Input, LoadError, PageSkeleton, Select, useToast } from '../../components/ui';
 import { tr } from '../../i18n';
 
 interface TransferUser { id: number; fullName: string; active: boolean; clients: number; mandates: number; portalAccounts: number }
@@ -77,10 +77,9 @@ export function TransfersPage() {
               {users.filter((u) => u.active).map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
             </Select>
           </div>
-          <label className="flex items-start gap-2 cursor-pointer">
-            <input type="checkbox" className="mt-0.5" checked={transfer.includeMandates} onChange={(e) => setTransfer({ ...transfer, includeMandates: e.target.checked })} />
+          <Checkbox checked={transfer.includeMandates} onChange={(e) => setTransfer({ ...transfer, includeMandates: e.target.checked })} className="items-start">
             <span>{tr('Anche mandati, codici, piani provvigionali, collegamenti e dati del portale. Non quando un agente lascia il team.')}</span>
-          </label>
+          </Checkbox>
           <Button type="submit">{tr('Trasferisci')}</Button>
         </div>
       </form>

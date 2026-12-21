@@ -214,7 +214,7 @@ export function ContractsPage() {
           <Button disabled={bulkBusy} onClick={() => runBulk(true)} size="sm">
             <Unlink className="w-3.5 h-3.5" /> {tr('Scollega')}
           </Button>
-          <button type="button" onClick={() => setSelected(new Set())} className="ml-auto px-3 py-1.5 rounded-lg text-slate-600 hover:underline cursor-pointer">{tr('Annulla selezione')}</button>
+          <Button variant="link" onClick={() => setSelected(new Set())} className="ml-auto px-3 py-1.5 text-slate-600">{tr('Annulla selezione')}</Button>
           {mandates.length === 0 && <span className="w-full text-slate-600">{tr('Nessun mandato attivo: aggiungilo in')} <Link to="/mandati/mandati" className="font-bold text-brand underline">{tr('Mandati e portali → Mandati')}</Link>.</span>}
         </div>
       )}

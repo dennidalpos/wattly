@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { HardDriveDownload, Play, Save } from 'lucide-react';
 import { api, apiDownloadBlob, fieldErrorOf, type FieldError } from '../../api/client';
-import { Button, Field, Input, Select, useToast, CardHeader, cardClass } from '../../components/ui';
+import { Checkbox, Button, Field, Input, Select, useToast, CardHeader, cardClass } from '../../components/ui';
 import { locale, tr } from '../../i18n';
 
 interface BackupResult {
@@ -94,10 +94,9 @@ export function BackupSettingsPage() {
       <form onSubmit={save} className={cardClass}>
         <CardHeader title={tr('Copia automatica')} />
         <div className="p-4 space-y-3 text-xs">
-          <label className="flex items-center gap-2 font-bold text-slate-700">
-            <input type="checkbox" checked={s.backupEnabled} onChange={(e) => setS({ ...s, backupEnabled: e.target.checked })} />
+          <Checkbox checked={s.backupEnabled} onChange={(e) => setS({ ...s, backupEnabled: e.target.checked })} className="font-bold text-slate-700">
             {tr('Esegui una copia ogni giorno')}
-          </label>
+          </Checkbox>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <Field label={tr('Dalle ore')}><Select value={s.backupHour} onChange={(e) => setS({ ...s, backupHour: Number(e.target.value) })} >
                 {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}

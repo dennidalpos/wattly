@@ -5,7 +5,7 @@ import { api, ApiError, type Permission, fieldErrorOf } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { fmtDateTime } from '../context/PortalContext';
 import { ColumnPicker } from '../components/ColumnPicker';
-import { Button, DataTable, Field, IconButton, Input, SearchInput, Select, SidePanel, Textarea, useDataTable, useFormSnapshot, useToast, type DataColumn, CardHeader, cardClass, LoadError, PageSkeleton } from '../components/ui';
+import { Checkbox, Button, DataTable, Field, IconButton, Input, SearchInput, Select, SidePanel, Textarea, useDataTable, useFormSnapshot, useToast, type DataColumn, CardHeader, cardClass, LoadError, PageSkeleton } from '../components/ui';
 import { useConfirm } from '../components/ConfirmDialog';
 import { tr } from '../i18n';
 import { channelLabel } from '../components/StatusBadge';
@@ -269,10 +269,9 @@ function RolesSection({ roles, permissions, myRoleId, onChanged }: { roles: Role
                     {permissions.filter((p) => p.group === g).map((p) => {
                       const selfLock = !locked && r.id === myRoleId && p.key === 'users.manage';
                       return (
-                        <label key={p.key} className={`flex items-start gap-2 ${locked || selfLock ? 'text-muted' : 'cursor-pointer'}`}>
-                          <input type="checkbox" className="mt-0.5" checked={locked || d.has(p.key)} disabled={locked || selfLock} onChange={() => toggle(r, p.key)} />
+                        <Checkbox key={p.key} checked={locked || d.has(p.key)} disabled={locked || selfLock} onChange={() => toggle(r, p.key)} className={`items-start ${locked || selfLock ? 'text-muted' : ''}`}>
                           <span>{p.label}{selfLock ? tr(' (non puoi toglierlo al tuo ruolo)') : ''}</span>
-                        </label>
+                        </Checkbox>
                       );
                     })}
                   </fieldset>
@@ -371,7 +370,7 @@ export function UsersAdminPage() {
       key: 'user', label: tr('Utente'), required: true, primary: true, sortValue: (u) => u.fullName,
       render: (u) => (
         <>
-          <button type="button" onClick={() => setPanel({ user: u })} className="font-bold text-slate-900 hover:text-brand hover:underline cursor-pointer text-left">{u.fullName}</button>
+          <Button variant="link" onClick={() => setPanel({ user: u })} className="text-slate-900 hover:text-brand text-left">{u.fullName}</Button>
           <div className="text-xs text-muted font-mono">{u.username}{u.codiceFiscale ? ` · ${u.codiceFiscale}` : ''}</div>
           {u.email && <div className="text-xs text-muted">{u.email}</div>}
         </>
@@ -429,7 +428,7 @@ export function UsersAdminPage() {
         <div role="status" className={`sticky top-2 z-20 p-3 rounded-lg border text-xs font-semibold shadow-sm flex items-start gap-3 ${err ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800'}`}>
           <span className="flex-1 select-all">{err || msg}</span>
           {orphanOf != null && <Link to={`/impostazioni/trasferimenti?da=${orphanOf}`} className="underline">{tr('Trasferisci i clienti')}</Link>}
-          <button type="button" onClick={() => flash('')} aria-label={tr('Chiudi')} className="cursor-pointer"><X className="w-4 h-4" /></button>
+          <IconButton label={tr('Chiudi')} onClick={() => flash('')}><X className="w-4 h-4" /></IconButton>
         </div>
       )}
 

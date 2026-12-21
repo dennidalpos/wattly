@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'danger' | 'dangerOutline' | 'success' | 'warning' | 'ghost';
+export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'danger' | 'dangerOutline' | 'success' | 'warning' | 'ghost' | 'link';
 export type ButtonSize = 'xs' | 'sm' | 'md';
 
 const VARIANT: Record<ButtonVariant, string> = {
@@ -13,7 +13,9 @@ const VARIANT: Record<ButtonVariant, string> = {
   danger: 'bg-rose-700 hover:bg-rose-800 text-white border border-rose-700',
   success: 'bg-emerald-700 hover:bg-emerald-800 text-white border border-emerald-700',
   warning: 'bg-amber-700 hover:bg-amber-800 text-white border border-amber-700',
-  ghost: 'bg-transparent hover:bg-slate-100 text-slate-700 border border-transparent'
+  ghost: 'bg-transparent hover:bg-slate-100 text-slate-700 border border-transparent',
+  /** Azione dentro un testo o accanto a un titolo: senza riquadro. Un colore diverso si indica in `className`. */
+  link: 'hover:underline'
 };
 const SIZE: Record<ButtonSize, string> = {
   xs: 'px-2 py-1 text-xs gap-1',
@@ -23,6 +25,10 @@ const SIZE: Record<ButtonSize, string> = {
 
 /** Classi del pulsante, utili anche per link che devono sembrare pulsanti. */
 export function buttonClass(variant: ButtonVariant = 'secondary', size: ButtonSize = 'md', extra = ''): string {
+  if (variant === 'link') {
+    const color = /(^|\s)text-(?!xs|sm|left)/.test(extra) ? '' : 'text-brand';
+    return `inline-flex items-center gap-1 rounded font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${VARIANT.link} ${color} ${extra}`;
+  }
   return `inline-flex items-center justify-center rounded-lg font-bold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${VARIANT[variant]} ${SIZE[size]} ${extra}`;
 }
 

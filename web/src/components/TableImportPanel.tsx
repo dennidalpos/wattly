@@ -3,7 +3,7 @@ import { FileSpreadsheet, Upload } from 'lucide-react';
 import { api, can } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from './ConfirmDialog';
-import { Button, buttonClass, Field, Select, useFormSnapshot, CardHeader, cardClass } from './ui';
+import { Checkbox, Button, buttonClass, Field, Select, useFormSnapshot, CardHeader, cardClass } from './ui';
 import { tr } from '../i18n';
 
 interface Field { key: string; label: string; group: string }
@@ -160,10 +160,9 @@ export function TableImportPanel() {
                   {mandates.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
                 </Select>
               </Field>
-              <label className="flex items-center gap-2 font-bold text-slate-600 md:pt-5">
-                <input type="checkbox" checked={mergeExisting} onChange={(e) => { reset(); setMergeExisting(e.target.checked); }} />
+              <Checkbox checked={mergeExisting} onChange={(e) => { reset(); setMergeExisting(e.target.checked); }} className="font-bold text-slate-600 md:pt-5">
                 {tr('Clienti già presenti: aggiungere utenze e pratiche alla scheda esistente')}
-              </label>
+              </Checkbox>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => void simulate()} disabled={busy} variant="outline">

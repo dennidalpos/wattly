@@ -5,6 +5,7 @@
 // Uso (dalla cartella del progetto): node tests/ui_e2e.mjs
 import fs from 'node:fs';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { createDemoData } from '../scripts/dati-demo.mjs';
 import { openBrowser } from './browser.mjs';
 import { adminSession, APP, checker, fakeBillPdf, removeData, session, startServer, tempDataDir } from './helpers.mjs';
@@ -15,6 +16,28 @@ const srv = startServer(DATA, 3430);
 const c = checker();
 const { check } = c;
 let browser;
+
+/** Righe inventate come se le avesse scaricate un collegamento (i portali veri stanno nei moduli privati): le pagine si provano piene. */
+function portalData(clients) {
+  const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
+  db.exec('PRAGMA busy_timeout = 5000;');
+  const portal = db.prepare('SELECT id FROM portals ORDER BY id LIMIT 1').get().id;
+  const user = db.prepare("SELECT id FROM users WHERE username = 'admin'").get().id;
+  const now = new Date().toISOString();
+  const row = db.prepare(`INSERT INTO portal_contracts (portal_id, user_id, line_key, contract_code, data_contratto, ragione_sociale, cf_piva, gestore, profilo, tipologia,
+    offerta, pod_pdr, stato, note, provvigione, data_pagamento, client_id, first_seen_at, last_seen_at, status_changed_at, previous_stato) VALUES (${Array(21).fill('?').join(', ')})`);
+  const states = ['In lavorazione', 'KO', 'Da fatturare', 'Pagato'];
+  for (let i = 0; i < 60; i++) {
+    const cl = clients[i % clients.length];
+    const state = states[i % 4];
+    row.run(portal, user, `riga-${i}`, `PRT-${1000 + i}`, `2026-${String(1 + (i % 12)).padStart(2, '0')}-15`, cl.displayName, null, `Mandante ${i % 2 ? 'Uno' : 'Due'}`, 'Residenziale',
+      i % 3 ? 'Luce' : 'Gas', 'Offerta di prova con un nome piuttosto lungo', `IT001E${String(50000000 + i)}`, state, state === 'KO' ? 'Documento non leggibile, da rimandare' : null,
+      state === 'KO' ? null : 1234.5 + i, state === 'Pagato' ? '2026-12-01' : null, i % 5 ? cl.id : null, now, now, state === 'KO' ? now : null, state === 'KO' ? 'In lavorazione' : null);
+  }
+  const plan = db.prepare('INSERT INTO commission_plans (portal_id, user_id, gestore, profilo, tipologia, offerta, livello, importo, importo_text, synced_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  for (let i = 0; i < 12; i++) plan.run(portal, user, `Mandante ${i % 2 ? 'Uno' : 'Due'}`, i % 4 < 2 ? 'Residenziale' : 'Business', 'Luce', `Offerta ${i + 1}`, 'Base', i % 5 ? 40 + i : null, i % 5 ? null : 'da concordare', now);
+  db.close();
+}
 
 const PAGES = [
   '/', '/clienti', '/clienti/nuovo-da-documento',
@@ -70,6 +93,7 @@ try {
   await srv.ready();
   const A = await adminSession(srv.base, 'UiTest/1.0');
   const { clients, suppliers } = await createDemoData(A);
+  portalData(clients);
   await A.call('POST', '/api/users', { username: 'agente', password: 'AgenteProva2027', fullName: 'Agente Prova', role: 'agent' });
   // Utente a parte per le preferenze, così i gruppi non si cambiano menu e filtri a vicenda
   await A.call('POST', '/api/users', { username: 'aspetto', password: 'AgenteProva2027', fullName: 'Aspetto Prova', role: 'admin' });
@@ -213,6 +237,34 @@ try {
       await p.fill('Cerca nel gestionale', 'zzz niente');
       await p.see('Nessun risultato per «zzz niente».');
       check(p.errors.length === 0, 'ricerca: pagine del gestionale, nessun risultato spiegato', p.errors[0]);
+    }),
+
+    group('Dati del portale', async () => {
+      const p = await browser.newPage();
+      await p.signIn(srv.base, 'admin', PASSWORD);
+      await p.goto(`${srv.base}/pratiche/portale`);
+      const rows = () => p.eval("document.querySelectorAll('main tbody tr td:first-child .font-bold').length");
+      await p.until("document.querySelectorAll('main tbody tr td:first-child .font-bold').length === 50", 'prime 50 righe del portale');
+      await p.click('button', 'KO');
+      await p.until("document.querySelectorAll('main tbody tr td:first-child .font-bold').length === 15", 'solo le KO');
+      check(await p.eval("__t.text().includes('prima: In lavorazione')"), 'pratiche del portale: elenco, filtro KO e stato precedente', await rows());
+      await p.goto(`${srv.base}/provvigioni/portale`);
+      const mandante = `document.querySelector('select[aria-label="Mandante"]')`;
+      await p.until(`!!${mandante}`, 'mandanti dei piani');
+      await p.eval(`__t.choose(${mandante}, 'Mandante Uno')`);
+      await p.see('Offerta 2');
+      check(await p.eval("!__t.text().includes('Offerta 1 ')") && p.errors.length === 0, 'piani dal portale: offerte del mandante scelto', p.errors[0]);
+      // Tabelle interne: le colonne scelte restano dopo il ricaricamento
+      await p.goto(`${srv.base}/pratiche/riepilogo`);
+      const heads = () => p.eval("[...document.querySelectorAll('main table th')].map((x) => x.textContent.trim()).join('|')");
+      const before = await heads();
+      await p.click('button', 'Colonne');
+      await p.eval("document.getElementById('col-ko').click()");
+      await p.until("![...document.querySelectorAll('main table th')].some((x) => x.textContent.trim() === 'KO')", 'colonna tolta');
+      await p.settled();
+      await p.goto(`${srv.base}/pratiche/riepilogo`);
+      const after = await heads();
+      check(before.includes('KO') && !after.includes('KO') && after.includes('Fornitore'), 'Riepilogo: colonne scelte ricordate', `${before} → ${after}`);
     }),
 
     group('Allegati', async () => {

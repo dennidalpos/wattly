@@ -7,7 +7,7 @@ import { CommodityBadge } from '../../components/CommodityBadge';
 import { ComuneAutocomplete } from '../../components/ComuneAutocomplete';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { fieldToneClass, ValidationBadge } from '../../components/ValidationBadge';
-import { Button, EmptyState, Field, fieldErrorClass, IconButton, Input, Select, SidePanel, Textarea, useFormSnapshot, usePanelClose, useToast, cardClass } from '../../components/ui';
+import { Checkbox, Button, EmptyState, Field, fieldErrorClass, IconButton, Input, Select, SidePanel, Textarea, useFormSnapshot, usePanelClose, useToast, cardClass } from '../../components/ui';
 import { tr } from '../../i18n';
 
 type Row = Record<string, any>;
@@ -94,7 +94,7 @@ function SupplyPdaFields({ sp, onSaved }: { sp: Record<string, any>; onSaved: ()
     return (
       <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200">
         <span className="text-muted">{summary || tr('Dati per le PDA non indicati')}</span>
-        <button type="button" onClick={() => { setV(saved()); setOpen(true); }} className="text-sky-700 font-bold hover:underline cursor-pointer">{tr('Dati per le PDA')}</button>
+        <Button variant="link" onClick={() => { setV(saved()); setOpen(true); }} className="text-sky-700">{tr('Dati per le PDA')}</Button>
       </div>
     );
   }
@@ -235,10 +235,9 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
 
           <fieldset className="space-y-3">
             <legend className="text-sm font-extrabold text-slate-900 mb-2">{tr('Indirizzo di fornitura')}</legend>
-            <label className="flex items-center gap-2 font-semibold text-slate-700">
-              <input type="checkbox" checked={spForm.sameAddress} onChange={(e) => set({ sameAddress: e.target.checked })} />
+            <Checkbox checked={spForm.sameAddress} onChange={(e) => set({ sameAddress: e.target.checked })} className="font-semibold text-slate-700">
               {client.clientType === 'PRIVATE' ? tr('Fornitura allo stesso indirizzo di residenza') : tr('Fornitura allo stesso indirizzo della sede legale')}
-            </label>
+            </Checkbox>
             {!spForm.sameAddress && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {text('via', tr('Via'))}
@@ -277,10 +276,9 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
               <div role="group" aria-label={tr('Usi del gas')} className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
                 <span className="font-semibold text-slate-700">{tr('Usi del gas')}</span>
                 {GAS_USES.map(([k, label]) => (
-                  <label key={k} className="flex items-center gap-2 text-slate-700">
-                    <input type="checkbox" checked={spForm.gasUsi[k]} onChange={(e) => set({ gasUsi: { ...spForm.gasUsi, [k]: e.target.checked } })} />
+                  <Checkbox key={k} checked={spForm.gasUsi[k]} onChange={(e) => set({ gasUsi: { ...spForm.gasUsi, [k]: e.target.checked } })} className="text-slate-700">
                     {label}
-                  </label>
+                  </Checkbox>
                 ))}
               </div>
             )}

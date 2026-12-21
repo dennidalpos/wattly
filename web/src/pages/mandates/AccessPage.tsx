@@ -5,7 +5,7 @@ import { api, can } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { fmtDateTime, type PortalInfo, usePortal } from '../../context/PortalContext';
 import { useConfirm } from '../../components/ConfirmDialog';
-import { Button, buttonClass, EmptyState, Field, Input, Notice, useToast, useUnsavedChanges, CardHeader, cardClass } from '../../components/ui';
+import { Checkbox, Button, buttonClass, EmptyState, Field, Input, Notice, useToast, useUnsavedChanges, CardHeader, cardClass } from '../../components/ui';
 import { useMandateData } from './data';
 import { tr } from '../../i18n';
 
@@ -97,20 +97,20 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
             </Field>
             <Field label={tr('Password del portale')} info={tr('Viene verificata subito. Se la salvi, resta cifrata sul server dell\'ufficio.')}><Input required type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)}  />
             </Field>
-            <label className="flex items-center gap-2 text-xs text-slate-700">
-              <input type="checkbox" checked={savePassword} onChange={(e) => setSavePassword(e.target.checked)} /> {tr('Ricorda la password (necessario per l\'aggiornamento automatico)')}
-            </label>
+            <Checkbox checked={savePassword} onChange={(e) => setSavePassword(e.target.checked)} className="text-xs text-slate-700">
+              {tr('Ricorda la password (necessario per l\'aggiornamento automatico)')}
+            </Checkbox>
             {savePassword && (
-              <label className="flex items-center gap-2 text-xs text-slate-700">
-                <input type="checkbox" checked={autoSync} onChange={(e) => setAutoSync(e.target.checked)} /> {tr('Aggiorna automaticamente ogni mattina')}
-              </label>
+              <Checkbox checked={autoSync} onChange={(e) => setAutoSync(e.target.checked)} className="text-xs text-slate-700">
+                {tr('Aggiorna automaticamente ogni mattina')}
+              </Checkbox>
             )}
             {err && <Notice tone="error">{err}</Notice>}
             <div className="flex items-center gap-2">
               <Button type="submit" disabled={busy} variant="primary">
                 {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Link2 className="w-3.5 h-3.5" />} {busy ? tr('Verifica sul portale…') : tr('Verifica e collega')}
               </Button>
-              {p.account && <button type="button" onClick={() => { setEditing(false); setPassword(''); setUsername(p.account?.username || ''); }} className="text-xs text-muted underline cursor-pointer">{tr('Annulla')}</button>}
+              {p.account && <Button variant="link" onClick={() => { setEditing(false); setPassword(''); setUsername(p.account?.username || ''); }} className="text-slate-600">{tr('Annulla')}</Button>}
             </div>
           </form>
         ) : p.account && (
@@ -122,7 +122,7 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
               <div><span className="text-muted">{tr('Ultimo accesso al portale:')}</span> {fmtDateTime(p.account.lastLoginAt)}</div>
             </div>
             {p.account.hasSavedPassword && (
-              <label className="flex items-center gap-2"><input type="checkbox" checked={autoSync} onChange={(e) => toggleAuto(e.target.checked)} /> {tr('Aggiorna automaticamente ogni mattina')}</label>
+              <Checkbox checked={autoSync} onChange={(e) => toggleAuto(e.target.checked)}>{tr('Aggiorna automaticamente ogni mattina')}</Checkbox>
             )}
             {p.account.lastError && <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800">{p.account.lastError}</div>}
             <div className="flex flex-wrap gap-2">

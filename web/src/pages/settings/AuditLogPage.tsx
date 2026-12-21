@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import { ColumnPicker } from '../../components/ColumnPicker';
 import { useRememberedFilter } from '../../context/PreferencesContext';
-import { Button, DataTable, Field, Input, useDataTable, type DataColumn, CardHeader, cardClass } from '../../components/ui';
+import { Checkbox, Button, DataTable, Field, Input, useDataTable, type DataColumn, CardHeader, cardClass } from '../../components/ui';
 import { locale, tr } from '../../i18n';
 
 interface AuditRow { id: number; at: string; userId: number | null; userName: string | null; method: string; path: string; status: number; ip: string | null }
@@ -64,7 +64,7 @@ export function AuditLogPage() {
         <Field label={tr('Cerca utente o area')}><Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Es. clients, mario')} className="w-auto" /></Field>
         <Field label={tr('Dal')}><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-auto" /></Field>
         <Field label={tr('Al')}><Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-auto" /></Field>
-        <label className="flex items-center gap-1.5 font-bold text-slate-600 pb-2"><input type="checkbox" checked={errorsOnly} onChange={(e) => setErrorsPref(e.target.checked ? '1' : '')} /> {tr('Solo errori e accessi negati')}</label>
+        <Checkbox checked={errorsOnly} onChange={(e) => setErrorsPref(e.target.checked ? '1' : '')} className="gap-1.5 font-bold text-slate-600 pb-2">{tr('Solo errori e accessi negati')}</Checkbox>
         <Button type="submit" variant="primary">{tr('Cerca')}</Button>
       </form>
       {err && <div role="alert" className="p-2 rounded bg-rose-50 border border-rose-200 text-rose-800">{err}</div>}

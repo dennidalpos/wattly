@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { fmtDate, fmtDateTime, usePortal } from '../context/PortalContext';
 import { isPhone, phoneNumbers, telHref } from '../components/ContactLinks';
 import { operationLabel } from '../components/StatusBadge';
-import { buttonClass, LoadError, PageSkeleton, StatCard, CardHeader, PageHeader, cardClass, ScrollBox } from '../components/ui';
+import { Button, buttonClass, LoadError, PageSkeleton, StatCard, CardHeader, PageHeader, cardClass, ScrollBox } from '../components/ui';
 import { locale, tr } from '../i18n';
 
 interface SetupInfo {
@@ -92,9 +92,9 @@ function GettingStarted({ setup, user }: { setup: SetupInfo; user: UserInfo }) {
           <h2 id="primi-passi" className="text-sm font-extrabold text-sky-950">{tr('Primi passi')}</h2>
           <p className="text-xs text-brand-strong">{tr('{{doneCount}} di {{n}} fatti', { doneCount, n: steps.length })}</p>
         </div>
-        <button type="button" onClick={() => { localStorage.setItem(SETUP_HIDDEN_KEY, '1'); setHidden(true); }} className="text-xs font-bold text-brand-strong hover:underline cursor-pointer">
+        <Button variant="link" onClick={() => { localStorage.setItem(SETUP_HIDDEN_KEY, '1'); setHidden(true); }} className="text-xs text-brand-strong">
           {tr('Nascondi')}
-        </button>
+        </Button>
       </header>
       <ol className="divide-y divide-slate-200">
         {steps.map((s, i) => (

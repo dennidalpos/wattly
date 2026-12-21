@@ -9,7 +9,7 @@ import { api, apiDownloadBlob, ApiError } from '../api/client';
 import { useConfirm } from '../components/ConfirmDialog';
 import { ComuneAutocomplete, type ComuneHit } from '../components/ComuneAutocomplete';
 import { fieldToneClass, ValidationBadge } from '../components/ValidationBadge';
-import { Button, buttonClass, Field, fieldErrorClass, Input, Select, useAllowLeave, useFormSnapshot, useToast, CardHeader, cardClass } from '../components/ui';
+import { Checkbox, Button, buttonClass, Field, fieldErrorClass, Input, Select, useAllowLeave, useFormSnapshot, useToast, CardHeader, cardClass } from '../components/ui';
 import { messageToEnglish } from '@shared/messages-en';
 import { lang, tr } from '../i18n';
 
@@ -352,10 +352,9 @@ export function PdfUniversalPage() {
   };
 
   const chk = (k: string, label: string) => (
-    <label key={k} className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-800 cursor-pointer">
-      <input type="checkbox" checked={Boolean(checkboxes[k])} onChange={(e) => setC(k, e.target.checked)} />
+    <Checkbox key={k} checked={Boolean(checkboxes[k])} onChange={(e) => setC(k, e.target.checked)} className="inline-flex gap-1.5 text-xs font-medium text-slate-800">
       <span>{label}</span>
-    </label>
+    </Checkbox>
   );
 
   const { supply: fornPrefix, same: sameKey } = placeOf(mode);
@@ -676,14 +675,12 @@ export function PdfUniversalPage() {
           <div className="flex flex-wrap gap-4 text-xs">
             {selectedClientId && (
               <>
-                <label className="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
-                  <input type="checkbox" checked={saveToDb} onChange={(e) => setSaveToDb(e.target.checked)} />
+                <Checkbox checked={saveToDb} onChange={(e) => setSaveToDb(e.target.checked)} className="inline-flex gap-1.5 font-semibold text-slate-700">
                   <Save className="w-3.5 h-3.5" /> {tr('Aggiorna scheda cliente e utenze nel DB')}
-                </label>
-                <label className="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
-                  <input type="checkbox" checked={attachToClient} onChange={(e) => setAttachToClient(e.target.checked)} />
+                </Checkbox>
+                <Checkbox checked={attachToClient} onChange={(e) => setAttachToClient(e.target.checked)} className="inline-flex gap-1.5 font-semibold text-slate-700">
                   {tr('Salva copia nei Media allegati del cliente')}
-                </label>
+                </Checkbox>
               </>
             )}
           </div>

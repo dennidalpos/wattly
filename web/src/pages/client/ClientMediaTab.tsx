@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Download, Eye, FileArchive, Trash2, Upload } from 'lucide-react';
 import { api, apiDownloadBlob } from '../../api/client';
 import { categoryLabel, MEDIA_CATEGORIES, MediaPreview } from '../../components/Attachments';
+import { ColumnPicker } from '../../components/ColumnPicker';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { Button, buttonClass, DataTable, DateText, Field, Select, useDataTable, useToast, type DataColumn, cardClass } from '../../components/ui';
 import { tr } from '../../i18n';
@@ -76,7 +77,7 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, onCha
   const columns: DataColumn<Row, 'category' | 'originalName' | 'link' | 'createdAt'>[] = [
     { key: 'category', label: tr('Tipo'), className: 'font-bold text-slate-700 whitespace-nowrap', sortValue: (m) => categoryLabel(m.category), render: (m) => categoryLabel(m.category) },
     {
-      key: 'originalName', label: tr('File'), primary: true, sortValue: (m) => m.originalName || '',
+      key: 'originalName', label: tr('File'), required: true, primary: true, sortValue: (m) => m.originalName || '',
       render: (m) => <button type="button" onClick={() => setPreview(m)} className="text-left font-semibold text-slate-900 hover:text-brand break-all cursor-pointer">{m.originalName}</button>
     },
     {
@@ -91,7 +92,7 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, onCha
     },
     { key: 'createdAt', label: tr('Caricato'), className: 'whitespace-nowrap', sortValue: (m) => m.createdAt || '', render: (m) => <DateText value={String(m.createdAt || '').slice(0, 10)} /> }
   ];
-  const table = useDataTable({ rows, columns, rowKey: (m) => m.id, sortPersistKey: 'client-media-v2', defaultSort: { key: 'createdAt', dir: 'desc' } });
+  const table = useDataTable({ rows, columns, rowKey: (m) => m.id, persistKey: 'client-media-v2', defaultSort: { key: 'createdAt', dir: 'desc' } });
 
   return (
     <div className="space-y-4">
@@ -109,6 +110,7 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, onCha
           <option value="">{tr('Tutti i tipi')}</option>
           {MEDIA_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
         </Select>
+        <ColumnPicker cols={table.cols} />
         <Button onClick={() => apiDownloadBlob(`/api/media/client/${clientId}/bundle.zip`, {}, `Fascicolo_${clientId}.zip`)}>
           <FileArchive className="w-4 h-4" aria-hidden="true" /> {tr('Scarica tutto (ZIP)')}
         </Button>

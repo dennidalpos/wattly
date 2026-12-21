@@ -3,7 +3,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { api, can, fieldErrorOf, type FieldError } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { usePortal } from '../../context/PortalContext';
-import { Button, Field, fieldErrorClass, IconButton, InfoTip, Input, Notice, Select, SidePanel, useFormSnapshot, usePanelClose, useToast } from '../../components/ui';
+import { Checkbox, Button, Field, fieldErrorClass, IconButton, InfoTip, Input, Notice, Select, SidePanel, useFormSnapshot, usePanelClose, useToast } from '../../components/ui';
 import { useMandateData, type Agency, type Mandate, type Sup } from './data';
 import { tr } from '../../i18n';
 
@@ -261,7 +261,7 @@ export function AgencyPanel({ a, onClose, onSaved }: { a: Agency | null; onClose
         <Field label={tr('Email')}><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
         <Field label={tr('Telefono')}><Input value={f.telefono} onChange={(e) => setF({ ...f, telefono: e.target.value })} /></Field>
         <Field className="col-span-2" label={tr('Note')}><Input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
-        {a && <label className="col-span-2 flex items-center gap-2 font-bold text-slate-600"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> {tr('Agenzia attiva')}</label>}
+        {a && <Checkbox checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} className="col-span-2 font-bold text-slate-600">{tr('Agenzia attiva')}</Checkbox>}
         {err && !['name', 'supplier'].includes(err.field) && <div role="alert" className="col-span-2 text-rose-700 font-semibold">{err.text}</div>}
       </form>
     </SidePanel>
@@ -389,7 +389,7 @@ export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; on
             </div>
           </details>
         )}
-        <label className="flex items-center gap-2 font-bold text-slate-600"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> {tr('Attivo')}</label>
+        <Checkbox checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} className="font-bold text-slate-600">{tr('Attivo')}</Checkbox>
         {err && !['name', 'baseUrl', 'adapter'].includes(err.field) && <div role="alert" className="text-rose-700 font-semibold">{err.text}</div>}
       </form>
     </SidePanel>

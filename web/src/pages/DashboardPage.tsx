@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, BookOpen, CalendarClock, Euro, Users, XCircle } from 'lucide-react';
 import { api } from '../api/client';
+import { ColumnPicker } from '../components/ColumnPicker';
 import { DataTable, LoadError, PageSkeleton, StatCard, useDataTable, type DataColumn, CardHeader, cardClass } from '../components/ui';
 import { fmtEuro } from '../lib/format';
 import { tr } from '../i18n';
@@ -35,7 +36,7 @@ type SupRow = DashboardData['bySupplier'][number];
 
 const SUP_COLUMNS: DataColumn<SupRow, 'supplier_name' | 'total' | 'ko' | 'provvigioni'>[] = [
   {
-    key: 'supplier_name', label: tr('Fornitore'), primary: true, sortValue: (s) => s.supplier_name,
+    key: 'supplier_name', label: tr('Fornitore'), required: true, primary: true, sortValue: (s) => s.supplier_name,
     render: (s) => <><div className="font-bold text-slate-800">{s.supplier_name}</div><div className="text-xs text-muted">{tr('{{attivi}} attivi · {{pagati}} pagati', { attivi: s.attivi, pagati: s.pagati })}</div></>
   },
   { key: 'total', label: tr('Prat.'), align: 'right', className: 'font-extrabold text-slate-900', sortValue: (s) => s.total, render: (s) => s.total },
@@ -58,7 +59,7 @@ export function DashboardPage() {
   useEffect(load, []);
 
   const supRows = useMemo(() => data?.bySupplier || [], [data]);
-  const supTable = useDataTable({ rows: supRows, columns: SUP_COLUMNS, rowKey: (s) => s.supplier_name, sortPersistKey: 'dashboard-suppliers', defaultSort: { key: 'total', dir: 'desc' } });
+  const supTable = useDataTable({ rows: supRows, columns: SUP_COLUMNS, rowKey: (s) => s.supplier_name, persistKey: 'dashboard-suppliers', defaultSort: { key: 'total', dir: 'desc' } });
 
   if (loading) return <PageSkeleton />;
   if (!data) return <LoadError message={error} onRetry={load} />;
@@ -96,7 +97,7 @@ export function DashboardPage() {
       </div>
 
       <div className={`${cardClass} overflow-hidden`}>
-        <CardHeader title={tr('Volumi per fornitore')} />
+        <CardHeader title={tr('Volumi per fornitore')} actions={supRows.length > 0 && <ColumnPicker cols={supTable.cols} />} />
         <DataTable table={supTable} scroll={false} cards={false} uppercaseHeaders={false} caption={tr('Volumi per fornitore')} empty={<div className="px-4 py-4 text-center text-muted">{tr('Nessuna pratica presente.')}</div>} />
       </div>
     </div>

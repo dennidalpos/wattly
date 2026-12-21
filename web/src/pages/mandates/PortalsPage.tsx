@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ExternalLink, Pencil, Plug, Plus, RefreshCw } from 'lucide-react';
 import { api } from '../../api/client';
 import { usePortal } from '../../context/PortalContext';
-import { Button, buttonClass, CardHeader, cardClass, EmptyState, IconButton, LoadError, Notice, PageSkeleton, Select, useFormSnapshot, useToast } from '../../components/ui';
+import { Checkbox, Button, buttonClass, CardHeader, cardClass, EmptyState, IconButton, LoadError, Notice, PageSkeleton, Select, useFormSnapshot, useToast } from '../../components/ui';
 import { LINK_ONLY, PortalPanel, type PortalAdmin } from './forms';
 import { useMandateData } from './data';
 import { tr } from '../../i18n';
@@ -35,7 +35,7 @@ function AutoSyncCard() {
     <form onSubmit={save} className={cardClass}>
       <CardHeader icon={<RefreshCw className="w-4 h-4 text-brand" aria-hidden="true" />} title={tr('Aggiornamento automatico')} info={tr('Riguarda solo gli agenti che hanno fatto ricordare la password. Il server deve essere acceso.')} />
       <div className="p-4 flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2"><input type="checkbox" checked={s.autoSyncEnabled} onChange={(e) => setS({ ...s, autoSyncEnabled: e.target.checked })} /> {tr('Leggi i portali ogni giorno')}</label>
+        <Checkbox checked={s.autoSyncEnabled} onChange={(e) => setS({ ...s, autoSyncEnabled: e.target.checked })}>{tr('Leggi i portali ogni giorno')}</Checkbox>
         <label className="flex items-center gap-2">{tr('dalle ore')}
           <Select disabled={!s.autoSyncEnabled} value={s.autoSyncHour} onChange={(e) => setS({ ...s, autoSyncHour: Number(e.target.value) })} className="w-auto">
             {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}

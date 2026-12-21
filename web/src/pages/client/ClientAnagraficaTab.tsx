@@ -10,7 +10,7 @@ import { AttachmentBox, ID_DOC_CATEGORIES, ID_DOC_CATEGORY_OF } from '../../comp
 import { ComuneAutocomplete, type ComuneHit } from '../../components/ComuneAutocomplete';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { fieldToneClass, ValidationBadge } from '../../components/ValidationBadge';
-import { Button, Field, fieldErrorClass, Input, Select, Textarea, useAllowLeave, useToast, cardClass } from '../../components/ui';
+import { Checkbox, Button, Field, fieldErrorClass, Input, Select, Textarea, useAllowLeave, useToast, cardClass } from '../../components/ui';
 import { fmtDate } from '../../lib/format';
 import { tr } from '../../i18n';
 
@@ -147,7 +147,7 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
   const idDocs = media.filter((m) => ID_DOC_CATEGORIES.includes(m.category));
   const visure = media.filter((m) => m.category === 'VISURA_CAMERALE');
   const check = (label: string, key: string) => (
-    <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={Boolean(form[key])} onChange={(e) => setF(key, e.target.checked)} /> {label}</label>
+    <Checkbox checked={Boolean(form[key])} onChange={(e) => setF(key, e.target.checked)} className="font-semibold">{label}</Checkbox>
   );
 
   return (
@@ -169,8 +169,8 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
               <Input value={form.codiceFiscale || ''} onChange={(e) => setF('codiceFiscale', e.target.value.toUpperCase())} className={`${tone('codiceFiscale', form.codiceFiscale, validateCF(form.codiceFiscale).ok)} font-mono`} />
               </F>
               <div className="mt-1 flex gap-3">
-                <button type="button" onClick={handleComputeCf} title={tr('Calcola dal nome e dai dati di nascita')} className="inline-flex items-center gap-0.5 font-bold text-brand hover:underline cursor-pointer"><Calculator className="w-3 h-3" /> {tr('Calcola')}</button>
-                <button type="button" onClick={handleDecodeCf} title={tr('Ricava data, sesso e comune di nascita dal codice')} className="inline-flex items-center gap-0.5 font-bold text-amber-800 hover:underline cursor-pointer"><Sparkles className="w-3 h-3" /> {tr('Ricava i dati di nascita')}</button>
+                <Button variant="link" onClick={handleComputeCf} title={tr('Calcola dal nome e dai dati di nascita')}><Calculator className="w-3 h-3" /> {tr('Calcola')}</Button>
+                <Button variant="link" onClick={handleDecodeCf} title={tr('Ricava data, sesso e comune di nascita dal codice')} className="text-amber-800"><Sparkles className="w-3 h-3" /> {tr('Ricava i dati di nascita')}</Button>
               </div>
             </div>
             <F label={tr('Data di nascita')}><Input type="date" value={form.birthDate || ''} onChange={(e) => setF('birthDate', e.target.value)} /></F>
