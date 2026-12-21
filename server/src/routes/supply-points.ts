@@ -24,11 +24,17 @@ const FORMATS = [
 
 type SupplyFields = Partial<Record<(typeof TEXT_KEYS)[number], string | null> & Record<keyof typeof NUMBER_KEYS, number | null> & { indirizzoUgualePrincipale: boolean }>;
 
+/** Numero scritto all'italiana: "3,5", "1.250,5". Per consumo e spesa anche "2.700" è duemilasettecento; per le potenze il punto è decimale. */
+function italianNumber(raw: string, thousands: boolean): number {
+  if (raw.includes(',') || (thousands && /^\d{1,3}(\.\d{3})+$/.test(raw))) return Number(raw.replace(/\./g, '').replace(',', '.'));
+  return Number(raw);
+}
+
 /**
  * Campi dell'utenza presenti nella richiesta, in forma standard; quelli assenti non si toccano.
  * Come in client-identity.ts, i formati si controllano solo sui valori nuovi o cambiati.
  */
-function readSupplyFields(b: Record<string, unknown>, previous: Record<string, unknown> | null): SupplyFields {
+export function readSupplyFields(b: Record<string, unknown>, previous: Record<string, unknown> | null): SupplyFields {
   const out: SupplyFields = {};
   for (const k of TEXT_KEYS) {
     if (b[k] === undefined) continue;
@@ -42,7 +48,8 @@ function readSupplyFields(b: Record<string, unknown>, previous: Record<string, u
   for (const [k, label] of Object.entries(NUMBER_KEYS) as Array<[keyof typeof NUMBER_KEYS, string]>) {
     if (b[k] === undefined) continue;
     const raw = String(b[k] ?? '').trim();
-    const n = Number(raw);
+    // Il valore già salvato torna uguale (125,125 arriva come "125.125")
+    const n = previous?.[k] === Number(raw) ? Number(raw) : italianNumber(raw, k === 'consumoAnnuo' || k === 'spesaAnnua');
     if (raw && (!Number.isFinite(n) || n < 0)) throw new HttpError(400, `${label}: serve un numero, zero o più.`, { field: k });
     out[k] = raw ? n : null;
   }

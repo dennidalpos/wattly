@@ -11,7 +11,22 @@ export interface OcrResult {
   confidence: number;
 }
 
+export interface OcrProgress {
+  /** Documents to finish before this one; 0 = being read. */
+  ahead: number;
+  /** Page being read and pages that will be read; 0 until the document is open. */
+  page: number;
+  pages: number;
+}
+
+export interface OcrOptions {
+  onProgress?: (p: OcrProgress) => void;
+  /** The reader left: a waiting document leaves the queue, the one being read is stopped. */
+  signal?: AbortSignal;
+}
+
 interface Job {
+  onProgress?: (p: OcrProgress) => void;
   data: Uint8Array;
   ext: string;
   resolve: (r: OcrResult) => void;
@@ -51,8 +66,9 @@ function getWorker(): Worker {
   const w = new Worker(WORKER_FILE, { stdout: true, stderr: true }); // engine messages stay out of the server log
   w.stdout.resume();
   w.stderr.resume();
-  w.on('message', (m: { id: number; ok: boolean; result?: OcrResult; error?: string }) => {
-    if (w !== worker || m.id !== seq) return;
+  w.on('message', (m: { id: number; ok: boolean; result?: OcrResult; error?: string; page?: number; pages?: number }) => {
+    if (w !== worker || m.id !== seq || !current) return;
+    if (m.page) { current.onProgress?.({ ahead: 0, page: m.page, pages: m.pages || m.page }); return; }
     finish((job) => (m.ok && m.result ? job.resolve(m.result) : job.reject(new Error(m.error || 'Lettura non riuscita'))));
   });
   const lost = (e: Error) => {
@@ -75,6 +91,8 @@ function next(): void {
     timer.unref();
     return;
   }
+  current.onProgress?.({ ahead: 0, page: 0, pages: 0 });
+  tellQueue();
   clearTimeout(timer);
   timer = setTimeout(() => {
     stopWorker();
@@ -83,11 +101,30 @@ function next(): void {
   getWorker().postMessage({ id: ++seq, data: current.data, ext: current.ext, maxPages: MAX_PAGES });
 }
 
+const tellQueue = () => waiting.forEach((j, i) => j.onProgress?.({ ahead: i + 1, page: 0, pages: 0 }));
+
+function cancel(job: Job): void {
+  if (job === current) {
+    stopWorker();
+    finish((j) => j.reject(new Error('Lettura annullata')));
+    return;
+  }
+  const i = waiting.indexOf(job);
+  if (i < 0) return;
+  waiting.splice(i, 1);
+  job.reject(new Error('Lettura annullata'));
+  tellQueue();
+}
+
 /** Reads a photo or a scanned PDF; `ext` is the lowercase extension with the dot. */
-export function ocrDocument(data: Uint8Array, ext: string): Promise<OcrResult> {
+export function ocrDocument(data: Uint8Array, ext: string, { onProgress, signal }: OcrOptions = {}): Promise<OcrResult> {
+  if (signal?.aborted) return Promise.reject(new Error('Lettura annullata'));
   if (waiting.length >= MAX_WAITING) return Promise.reject(new Error('Troppi documenti in lettura'));
   return new Promise((resolve, reject) => {
-    waiting.push({ data: new Uint8Array(data), ext, resolve, reject });
+    const job: Job = { data: new Uint8Array(data), ext, onProgress, resolve, reject };
+    signal?.addEventListener('abort', () => cancel(job), { once: true });
+    waiting.push(job);
+    tellQueue();
     next();
   });
 }

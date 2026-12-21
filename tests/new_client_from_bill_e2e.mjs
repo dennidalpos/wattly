@@ -48,6 +48,25 @@ try {
   const broken = await read(Buffer.from('non è una foto'), 'rotta.png');
   check(broken.isScan === true && !broken.suggestion, 'foto non leggibile: si compila a mano', JSON.stringify(broken).slice(0, 160));
 
+  // Avanzamento e lettura annullata: chi se ne va non fa aspettare gli altri
+  const start = (readId, buf, name, signal) => {
+    const form = new FormData();
+    form.append('readId', readId);
+    form.append('file', new Blob([buf]), name);
+    return fetch(`${srv.base}/api/extraction/analyze`, { method: 'POST', body: form, headers: { 'User-Agent': UA, Cookie: A.cookie }, signal });
+  };
+  const progressOf = async (id, who = A) => (await who.call('GET', `/api/extraction/progress/${id}`)).body.progress;
+  const until = async (fn, ms = 20_000) => { for (const t0 = Date.now(); Date.now() - t0 < ms;) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 30)); } return false; };
+  const leave = new AbortController();
+  const firstRead = start('lettura-1', images.scanPdf, 'uno.pdf', leave.signal).catch((e) => e.name);
+  check(await until(async () => (await progressOf('lettura-1'))?.page === 1), 'avanzamento: pagina in lettura', JSON.stringify(await progressOf('lettura-1')));
+  const secondRead = start('lettura-2', images.png, 'due.png');
+  check(await until(async () => (await progressOf('lettura-2'))?.ahead === 1), 'avanzamento: un documento prima', JSON.stringify(await progressOf('lettura-2')));
+  leave.abort();
+  check((await firstRead) === 'AbortError' && await until(async () => (await progressOf('lettura-1')) === null), 'lettura annullata quando si lascia la pagina');
+  const second = await (await secondRead).json();
+  check(second.isScan === false && (await progressOf('lettura-2')) === null, 'il documento dopo si legge comunque');
+
   // 2. Nuova scheda dalla bolletta
   const fd2 = new FormData();
   fd2.append('file', new Blob([bill], { type: 'application/pdf' }), 'bolletta.pdf');
@@ -60,6 +79,21 @@ try {
   check(sp[0].tensione === 'BT_230' && sp[0].fasi === 'MONOFASE' && sp[0].opzione_tariffaria === null && sp[0].codice_uso === 'ABC', 'dati tecnici salvati, valori sconosciuti scartati');
   const m = db.prepare('SELECT supply_point_id FROM media_files WHERE id = ?').get(cr.body.mediaId);
   check(m?.supply_point_id === sp[0].id, 'bolletta allegata all\'utenza');
+
+  // Numeri scritti all'italiana, utenza senza codice tenuta, dati sbagliati rifiutati senza lasciare schede o file
+  const create = (supplyPoints, client = {}) => {
+    const form = new FormData();
+    form.append('file', new Blob([bill], { type: 'application/pdf' }), 'bolletta.pdf');
+    form.append('data', JSON.stringify({ client: { clientType: 'PRIVATE', cognome: 'ZZTEST', nome: 'NUMERI', ...client }, supplyPoints }));
+    return A.call('POST', '/api/extraction/create-client', form);
+  };
+  const nr = await create([{ commodity: 'LUCE', code: '', potenzaImpegnataKw: '3,5', consumoAnnuo: '2.700' }, { commodity: 'GAS', code: '00881234567899', consumoAnnuo: '1.250,5' }]);
+  const nsp = db.prepare('SELECT code, potenza_impegnata_kw as kw, consumo_annuo as c, indirizzo_uguale_principale as same FROM supply_points WHERE client_id = ? ORDER BY id').all(nr.body.clientId ?? 0);
+  check(nr.status === 201 && nsp[0]?.kw === 3.5 && nsp[0].c === 2700 && nsp[0].code === null && nsp[0].same === 1 && nsp[1].c === 1250.5, 'virgola e migliaia salvate giuste, utenza senza POD tenuta', JSON.stringify(nsp));
+  const before = db.prepare('SELECT COUNT(*) as n FROM clients').get().n;
+  const badCap = await create([{ commodity: 'LUCE', code: '', cap: '4610' }]);
+  const badNum = await create([{ commodity: 'LUCE', code: '', consumoAnnuo: 'tanto' }]);
+  check(badCap.status === 400 && /^Utenza 1: CAP/.test(badCap.body.error) && badNum.status === 400 && db.prepare('SELECT COUNT(*) as n FROM clients').get().n === before, 'CAP e numero non validi: errore e nessuna scheda', JSON.stringify([badCap.body, badNum.body]));
 
   // 3. Permessi
   check((await session(srv.base, UA).call('POST', '/api/extraction/analyze', new FormData())).status === 401, 'senza login: 401');

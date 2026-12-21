@@ -6,10 +6,12 @@ import path from 'node:path';
 import { Router } from 'express';
 import multer from 'multer';
 import { sqlite, UPLOADS_DIR } from '../db/connection.js';
-import { canAccessAll, requireAuth, resolveAssignee } from '../middleware/auth.js';
+import { canAccessAll, HttpError, requireAuth, resolveAssignee } from '../middleware/auth.js';
 import { FIELD_LABELS } from '../services/doc-extract.js';
 import { analyzeDocument, findDuplicates, suggestFromAnalysis } from '../services/extraction.js';
+import type { OcrProgress } from '../services/ocr.js';
 import { pickClientFields } from './clients.js';
+import { readSupplyFields } from './supply-points.js';
 import { checkClientIdentity, checkSupplyCode, normalizeClientFields } from '../services/client-identity.js';
 
 export const extractionRouter = Router();
@@ -29,16 +31,29 @@ const memUpload = multer({
   }
 });
 
+/** Letture in corso, per dire a chi aspetta a che punto sono: chiave = utente e codice scelto dalla pagina. */
+const readings = new Map<string, OcrProgress>();
+const readingKey = (userId: number, id: unknown) => `${userId}:${String(id || '').slice(0, 64)}`;
+
+extractionRouter.get('/progress/:id', (req, res) => {
+  res.json({ progress: readings.get(readingKey(req.user!.id, req.params.id)) || null });
+});
+
 // 5B.2 — lettura di una bolletta (o C.I.) caricata, senza salvare nulla
 extractionRouter.post('/analyze', memUpload.single('file'), async (req, res, next) => {
+  const key = req.body?.readId ? readingKey(req.user!.id, req.body.readId) : null;
+  // Pagina chiusa o altro file scelto: la lettura si ferma e non fa aspettare i documenti degli altri
+  const gone = new AbortController();
+  res.on('close', () => { if (!res.writableFinished) gone.abort(); });
   try {
     const f = req.file;
     if (!f) { res.status(400).json({ error: 'File mancante' }); return; }
     const ext = path.extname(f.originalname).toLowerCase();
     let analysis: Awaited<ReturnType<typeof analyzeDocument>> | null = null;
     try {
-      analysis = await analyzeDocument(new Uint8Array(f.buffer), ext);
+      analysis = await analyzeDocument(new Uint8Array(f.buffer), ext, {}, { signal: gone.signal, onProgress: (p) => { if (key) readings.set(key, p); } });
     } catch (e) {
+      if (gone.signal.aborted) return;
       // PDF difettoso: errore come prima. Una foto che non si legge si può comunque archiviare compilando a mano
       if (ext === '.pdf') throw e;
       console.warn('[OCR] Document not read:', (e as Error).message);
@@ -56,6 +71,8 @@ extractionRouter.post('/analyze', memUpload.single('file'), async (req, res, nex
     res.json({ isScan: false, analysis, suggestion, duplicates: dups, labels: FIELD_LABELS });
   } catch (err) {
     next(err);
+  } finally {
+    if (key) readings.delete(key);
   }
 });
 
@@ -87,12 +104,31 @@ extractionRouter.post('/create-client', memUpload.single('file'), async (req, re
       vals.push(typeof v === 'boolean' ? (v ? 1 : 0) : (v as string | number | null));
     }
 
-    // POD/PDR: formato controllato prima di creare la scheda. Un codice già in un'altra scheda è ammesso
+    // Utenze controllate come nella scheda, prima di scrivere. Un codice già in un'altra scheda è ammesso
     // (voltura/subentro): la pagina mostra già i possibili doppioni prima del salvataggio.
-    for (const sp of payload.supplyPoints || []) checkSupplyCode(sp.code, sp.commodity === 'GAS' ? 'GAS' : 'LUCE', { user, clientId: 0, confirmed: true });
+    const oneOf = (v: unknown, values: string[]) => (values.includes(String(v)) ? String(v) : null);
+    const supplies = (payload.supplyPoints || []).map((sp, i) => {
+      try {
+        const commodity = sp.commodity === 'GAS' ? 'GAS' : 'LUCE';
+        const code = checkSupplyCode(sp.code, commodity, { user, clientId: 0, confirmed: true });
+        const read = readSupplyFields(sp, null) as Record<string, string | number | boolean | null>;
+        return {
+          ...read, commodity, code,
+          mercatoAttuale: read.mercatoAttuale || 'LIBERO',
+          tensione: oneOf(read.tensione, ['BT_230', 'BT_400', 'MT']),
+          fasi: oneOf(read.fasi, ['MONOFASE', 'TRIFASE']),
+          opzioneTariffaria: oneOf(read.opzioneTariffaria, ['MONORARIA', 'BIORARIA', 'MULTIORARIA']),
+          indirizzoUgualePrincipale: !read.via
+        } as Record<string, string | number | boolean | null>;
+      } catch (e) {
+        if (e instanceof HttpError) throw new HttpError(e.status, `Utenza ${i + 1}: ${e.message}`, { ...e.details, field: 'supplyPoints' });
+        throw e;
+      }
+    });
 
     let clientId = 0;
     let mediaId: number | null = null;
+    let stored = '';
     const spCreated: number[] = [];
     sqlite.exec('BEGIN');
     try {
@@ -100,27 +136,11 @@ extractionRouter.post('/create-client', memUpload.single('file'), async (req, re
         .prepare(`INSERT INTO clients (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`)
         .run(...(vals as Array<string | number | null>));
       clientId = Number(info.lastInsertRowid);
-      for (const sp of payload.supplyPoints || []) {
-        const code = String(sp.code || '').replace(/\s+/g, '').toUpperCase();
-        if (!code) continue;
-        const oneOf = (v: unknown, values: string[]) => (values.includes(String(v)) ? String(v) : null);
-        const num = (v: unknown) => (v === '' || v === null || v === undefined || isNaN(Number(v)) ? null : Number(v));
+      for (const sp of supplies) {
+        const keys = Object.keys(sp);
         const r = sqlite
-          .prepare(
-            `INSERT INTO supply_points (client_id, commodity, code, indirizzo_uguale_principale, via, civico, cap, comune, provincia, tipologia_cliente, mercato_attuale,
-               fornitore_attuale, distributore, potenza_impegnata_kw, potenza_disponibile_kw, consumo_annuo, gas_remi, gas_matricola, gas_classe_calibro,
-               tensione, fasi, opzione_tariffaria, codice_uso, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-          )
-          .run(
-            clientId, sp.commodity === 'GAS' ? 'GAS' : 'LUCE', code, sp.via ? 0 : 1, (sp.via as string) || null, (sp.civico as string) || null,
-            (sp.cap as string) || null, (sp.comune as string) || null, sp.provincia ? String(sp.provincia).toUpperCase() : null,
-            (sp.tipologiaCliente as string) || null, (sp.mercatoAttuale as string) || 'LIBERO', (sp.fornitoreAttuale as string) || null,
-            (sp.distributore as string) || null, num(sp.potenzaImpegnataKw), num(sp.potenzaDisponibileKw), num(sp.consumoAnnuo),
-            (sp.gasRemi as string) || null, (sp.gasMatricola as string) || null, (sp.gasClasseCalibro as string) || null,
-            oneOf(sp.tensione, ['BT_230', 'BT_400', 'MT']), oneOf(sp.fasi, ['MONOFASE', 'TRIFASE']),
-            oneOf(sp.opzioneTariffaria, ['MONORARIA', 'BIORARIA', 'MULTIORARIA']), String(sp.codiceUso || '').trim().toUpperCase() || null, now, now
-          );
+          .prepare(`INSERT INTO supply_points (client_id, ${keys.map(snake).join(', ')}, created_at, updated_at) VALUES (${Array(keys.length + 3).fill('?').join(', ')})`)
+          .run(clientId, ...keys.map((k) => (typeof sp[k] === 'boolean' ? Number(sp[k]) : (sp[k] as string | number | null))), now, now);
         spCreated.push(Number(r.lastInsertRowid));
       }
       if (req.file) {
@@ -128,7 +148,7 @@ extractionRouter.post('/create-client', memUpload.single('file'), async (req, re
         fs.mkdirSync(dir, { recursive: true });
         const ext = path.extname(req.file.originalname).toLowerCase();
         const safeBase = path.basename(req.file.originalname, ext).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 60);
-        const stored = path.join(dir, `${Date.now()}_${crypto.randomBytes(4).toString('hex')}_${safeBase}${ext}`);
+        stored = path.join(dir, `${Date.now()}_${crypto.randomBytes(4).toString('hex')}_${safeBase}${ext}`);
         fs.writeFileSync(stored, req.file.buffer);
         const commodities = new Set((payload.supplyPoints || []).map((s) => (s.commodity === 'GAS' ? 'GAS' : 'LUCE')));
         const category = String(req.body?.category || (commodities.size === 1 && commodities.has('GAS') ? 'BOLLETTA_GAS' : commodities.size ? 'BOLLETTA_LUCE' : 'ALTRO'));
@@ -146,6 +166,7 @@ extractionRouter.post('/create-client', memUpload.single('file'), async (req, re
       sqlite.exec('COMMIT');
     } catch (e) {
       sqlite.exec('ROLLBACK');
+      if (stored) fs.rmSync(stored, { force: true });
       throw e;
     }
     res.status(201).json({ clientId, supplyPoints: spCreated.length, mediaId });

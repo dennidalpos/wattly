@@ -30,6 +30,8 @@ interface SpDraft {
   codiceUso: string;
 }
 
+interface ReadProgress { ahead: number; page: number; pages: number }
+
 interface AnalyzeResponse {
   isScan: boolean;
   message?: string;
@@ -52,6 +54,15 @@ const emptySp = (commodity: 'LUCE' | 'GAS' = 'LUCE'): SpDraft => ({
   tipologiaCliente: '', potenzaImpegnataKw: '', consumoAnnuo: '', gasRemi: '', gasMatricola: '', gasClasseCalibro: '',
   tensione: '', fasi: '', opzioneTariffaria: '', codiceUso: ''
 });
+
+/** Vero se nell'utenza c'è almeno un dato, anche senza POD o PDR (il codice si può aggiungere dopo). */
+const hasData = (s: SpDraft) => Object.entries(s).some(([k, v]) => !['commodity', 'mercatoAttuale'].includes(k) && v.trim());
+
+function progressText(p: ReadProgress | null): string {
+  if (p && p.ahead > 0) return tr('In attesa: documenti da leggere prima di questo: {{ahead}}', { ahead: p.ahead });
+  if (p && p.pages > 1) return tr('Lettura della pagina {{page}} di {{pages}}…', { page: p.page, pages: p.pages });
+  return tr('Lettura in corso: con foto e scansioni può servire un minuto');
+}
 
 function fmtDate(iso: string | null | undefined) {
   if (!iso) return '';
@@ -95,18 +106,36 @@ export function NewClientFromDocPage() {
 
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
+  /** A che punto è la lettura; il server la ferma se si sceglie un altro file o si lascia la pagina. */
+  const [progress, setProgress] = useState<ReadProgress | null>(null);
+  const reading = useRef<AbortController | null>(null);
+  useEffect(() => () => reading.current?.abort(), []);
+
   const onFile = async (f: File | null) => {
+    reading.current?.abort();
+    reading.current = null;
     setErr('');
     setRes(null);
+    setProgress(null);
     setFile(f);
     if (preview) URL.revokeObjectURL(preview);
     setPreview(f ? URL.createObjectURL(f) : null);
-    if (!f) return;
+    if (!f) { setBusy(false); return; }
     setBusy(true);
+    const mine = new AbortController();
+    reading.current = mine;
+    const readId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const timer = window.setInterval(() => {
+      api<{ progress: ReadProgress | null }>(`/api/extraction/progress/${readId}`, { signal: mine.signal })
+        .then((p) => { if (reading.current === mine) setProgress(p.progress); })
+        .catch(() => undefined);
+    }, 1500);
     try {
       const fd = new FormData();
+      fd.append('readId', readId);
       fd.append('file', f);
-      const r = await api<AnalyzeResponse>('/api/extraction/analyze', { method: 'POST', body: fd });
+      const r = await api<AnalyzeResponse>('/api/extraction/analyze', { method: 'POST', body: fd, signal: mine.signal });
+      if (reading.current !== mine) return;
       setRes(r);
       const s = r.suggestion;
       setClient({ ...EMPTY_CLIENT, ...(s?.client || {}) });
@@ -117,9 +146,10 @@ export function NewClientFromDocPage() {
           : [emptySp()]
       );
     } catch (e) {
-      setErr((e as Error).message);
+      if (reading.current === mine) setErr((e as Error).message);
     } finally {
-      setBusy(false);
+      window.clearInterval(timer);
+      if (reading.current === mine) { reading.current = null; setBusy(false); }
     }
   };
 
@@ -152,7 +182,7 @@ export function NewClientFromDocPage() {
       const body: Record<string, string> = {};
       for (const [k, v] of Object.entries(client)) if (v !== '') body[k] = v;
       if (!isPriv) { delete body.cognome; delete body.nome; }
-      fd.append('data', JSON.stringify({ client: body, supplyPoints: sps.filter((s) => s.code.trim()), assignedAgentId: agentId ? Number(agentId) : undefined }));
+      fd.append('data', JSON.stringify({ client: body, supplyPoints: sps.filter(hasData), assignedAgentId: agentId ? Number(agentId) : undefined }));
       const r = await api<{ clientId: number }>('/api/extraction/create-client', { method: 'POST', body: fd });
       toast.success(tr('Cliente creato.'));
       allowLeave();
@@ -161,7 +191,7 @@ export function NewClientFromDocPage() {
       setErr((e as Error).message);
       if (e instanceof ApiError) {
         setDupId(Number(e.data.duplicateClientId) || null);
-        if (typeof e.data.field === 'string' && e.data.field !== 'code') setErrField(e.data.field);
+        if (typeof e.data.field === 'string' && e.data.field !== 'supplyPoints') setErrField(e.data.field);
       }
     } finally {
       setBusy(false);
@@ -227,7 +257,7 @@ export function NewClientFromDocPage() {
       <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-xl border-2 border-dashed border-brand bg-white hover:bg-sky-50 cursor-pointer">
         {busy && !res ? <Loader2 className="w-6 h-6 text-sky-700 animate-spin" /> : <FileUp className="w-6 h-6 text-sky-700" />}
         <span className="font-bold text-brand-strong">{file ? file.name : tr('Scegli la bolletta (PDF) o la foto del documento')}</span>
-        <span className="text-muted">{busy && !res ? tr('Lettura in corso: con foto e scansioni può servire un minuto') : tr('PDF, JPG, PNG, HEIC, BMP fino a 25 MB')}</span>
+        <span className="text-muted" aria-live="polite">{busy && !res ? progressText(progress) : tr('PDF, JPG, PNG, HEIC, BMP fino a 25 MB')}</span>
         <input type="file" accept=".pdf,.jpg,.jpeg,.png,.heic,.bmp,.webp" className="hidden" onChange={(e) => onFile(e.target.files?.[0] || null)} />
       </label>
 

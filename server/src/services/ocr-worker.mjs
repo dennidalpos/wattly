@@ -87,13 +87,15 @@ async function readPage(canvas) {
   return readCanvas(toCanvas(canvas, canvas.width, canvas.height, best.turns));
 }
 
-async function readPdf(buf, maxPages) {
+async function readPdf(buf, maxPages, onPage) {
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const task = getDocument({ data: new Uint8Array(buf), verbosity: 0, useSystemFonts: false });
   try {
     const doc = await task.promise;
     const pages = [];
-    for (let i = 1; i <= Math.min(doc.numPages, maxPages); i++) {
+    const count = Math.min(doc.numPages, maxPages);
+    for (let i = 1; i <= count; i++) {
+      onPage(i, count);
       const page = await doc.getPage(i);
       const base = page.getViewport({ scale: 1 });
       const viewport = page.getViewport({ scale: LONG_SIDE / Math.max(base.width, base.height) });
@@ -108,9 +110,9 @@ async function readPdf(buf, maxPages) {
   }
 }
 
-async function read(data, ext, maxPages) {
+async function read(data, ext, maxPages, onPage) {
   const buf = Buffer.from(data);
-  const { pages, total } = ext === '.pdf' ? await readPdf(buf, maxPages) : { pages: [await readPage(await decodeImage(buf, ext))], total: 1 };
+  const { pages, total } = ext === '.pdf' ? await readPdf(buf, maxPages, onPage) : { pages: [await readPage(await decodeImage(buf, ext))], total: 1 };
   const chars = pages.reduce((n, p) => n + p.chars, 0);
   return {
     text: pages.map((p, i) => `=== PAG ${i + 1} ===\n${p.text}`).join('\n'),
@@ -121,7 +123,7 @@ async function read(data, ext, maxPages) {
 
 parentPort.on('message', async ({ id, data, ext, maxPages }) => {
   try {
-    parentPort.postMessage({ id, ok: true, result: await read(data, ext, maxPages) });
+    parentPort.postMessage({ id, ok: true, result: await read(data, ext, maxPages, (page, pages) => parentPort.postMessage({ id, page, pages })) });
   } catch (e) {
     parentPort.postMessage({ id, ok: false, error: e instanceof Error ? e.message : String(e) });
   }

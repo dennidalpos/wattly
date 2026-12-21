@@ -4,7 +4,7 @@
 
 import { sqlite } from '../db/connection.js';
 import { analyzeText, FIELD_LABELS, type DocAnalysis, type ExtractCandidate } from './doc-extract.js';
-import { ocrDocument } from './ocr.js';
+import { ocrDocument, type OcrOptions } from './ocr.js';
 import { extractPdfText } from './pdf-text.js';
 import { plugin } from '../plugins/index.js';
 
@@ -24,14 +24,14 @@ export function supplierPatterns(): Array<{ name: string; re: RegExp }> {
 }
 
 /** Legge un documento in memoria: PDF con testo, oppure foto e PDF scansionati (`ocr`: testo letto dall'immagine). */
-export async function analyzeDocument(buf: Uint8Array, ext: string, ctx: { displayName?: string | null; clientType?: string | null } = {}): Promise<DocAnalysis & { pages: number; ocr: boolean }> {
+export async function analyzeDocument(buf: Uint8Array, ext: string, ctx: { displayName?: string | null; clientType?: string | null } = {}, ocr: OcrOptions = {}): Promise<DocAnalysis & { pages: number; ocr: boolean }> {
   const full = { ...ctx, supplierPatterns: supplierPatterns(), billHints: plugin.billHints };
   if (ext === '.pdf') {
     const t = await extractPdfText(buf);
     const a = analyzeText(t.text, full);
     if (!a.isScan) return { ...a, pages: t.pages, ocr: false };
   }
-  const r = await ocrDocument(buf, ext);
+  const r = await ocrDocument(buf, ext, ocr);
   return { ...analyzeText(r.text, { ...full, ocr: true }), pages: r.pages, ocr: true };
 }
 

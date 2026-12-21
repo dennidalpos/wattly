@@ -3,7 +3,7 @@
 // Regola d'oro: si propone solo ciò che è scritto nel documento; la conferma è sempre umana.
 
 import { findComuneByBelfiore, findComuneByName } from '../../../shared/src/comuni-belfiore.js';
-import { normIt, validateCF, validateIBAN, validatePIVA } from '../../../shared/src/validators.js';
+import { normIt, parseDateFlexible, validateCF, validateIBAN, validatePIVA } from '../../../shared/src/validators.js';
 
 export type ExtractTarget = 'CLIENT' | 'SUPPLY_POINT' | 'NEW_SUPPLY_POINT';
 
@@ -128,8 +128,7 @@ export function parseItDate(s: string): string | null {
 }
 
 function isoOf(y: number, mo: number, d: number): string | null {
-  if (y < 1900 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31) return null;
-  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  return y < 1900 || y > 2100 ? null : parseDateFlexible(`${d}/${mo}/${y}`)?.iso ?? null;
 }
 
 function parseNumberIt(s: string): number | null {
@@ -616,7 +615,7 @@ export function analyzeText(textIn: string, ctx: ExtractContext = {}): DocAnalys
         }
       }
     }
-    if (recapito && !supplyAddrIdx.some(() => false)) {
+    if (recapito) {
       const sameAsSupply = out.candidates.some((c) => c.field === 'via' && c.value === recapito!.addr.via);
       const conf = (recapito.addr.verified ? 65 : 45) + (sameAsSupply ? 10 : 0);
       const note = `${recapito.how}${sameAsSupply ? ' (coincide con l\'indirizzo di fornitura)' : ''}`;
