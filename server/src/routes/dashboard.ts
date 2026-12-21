@@ -73,7 +73,7 @@ dashboardRouter.get('/', (req, res) => {
   // 5B.4 — CTE della Modulistica: stato calcolato sulla data di scadenza (non sul valore salvato al sync)
   const cte = sqlite.prepare(
     `SELECT SUM(expiry_date < ?) as expired, SUM(expiry_date >= ? AND expiry_date <= ?) as expiring, SUM(expiry_date > ?) as valid, COUNT(*) as total
-     FROM modulistica_items WHERE category = 'CTE' AND expiry_date IS NOT NULL AND expiry_date <> ''`
+     FROM modulistica_items WHERE category = 'CTE' AND removed_at IS NULL AND expiry_date IS NOT NULL AND expiry_date <> ''`
   ).get(today, today, in30, in30) as { expired: number | null; expiring: number | null; valid: number | null; total: number };
 
   res.json({

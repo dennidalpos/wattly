@@ -10,7 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { ColumnPicker } from '../components/ColumnPicker';
 import { useConfirm } from '../components/ConfirmDialog';
 import { Button, buttonClass, DataTable, DateText, EmptyState, Field, Input, SearchInput, Select, SidePanel, StatCard, useDataTable, useFormSnapshot, useToast, type DataColumn, cardClass } from '../components/ui';
-import { fmtDate } from '../lib/format';
+import { fmtDate, fmtDateTime } from '../lib/format';
 import { tr } from '../i18n';
 
 type ModCol = 'supplierLabel' | 'category' | 'fileName' | 'updatedDate' | 'origin' | 'sizeKb' | 'expiryDate' | 'offerStatus' | 'actions';
@@ -217,7 +217,7 @@ export function ModulisticaPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs text-muted">
-            {data?.lastUpdate && tr('Aggiornato al {{v}}', { v: data.lastUpdate.slice(0, 16).replace('T', ' ') })}
+            {data?.lastUpdate && tr('Aggiornato al {{v}}', { v: fmtDateTime(data.lastUpdate) })}
           </p>
         </div>
 

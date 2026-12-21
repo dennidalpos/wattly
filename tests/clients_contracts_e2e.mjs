@@ -2,6 +2,7 @@
 // Cartella dati temporanea: nessun dato reale. Uso:  node tests/clients_contracts_e2e.mjs
 import fs from 'node:fs';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { adminSession, checker, removeData, startServer, tempDataDir } from './helpers.mjs';
 
 process.removeAllListeners('warning');
@@ -88,6 +89,19 @@ try {
   for (let i = 0; i < 65; i++) await contract({ supplyPointId: pod, commodity: 'LUCE', status: 'ATTIVO', activationDate: '2025-01-01', durationMonths: 12 });
   const t = (await A.call('GET', '/api/dashboard/today')).body;
   check(t.expiredCount === 65 && t.expiringCount >= 65, 'forniture scadute contate tutte', `${t.expiredCount}/${t.expiringCount}`);
+
+  // CTE tolte dall'archivio: fuori dai conteggi di Riepilogo e Regole mandanti, come in CTE e modulistica
+  const made = (await A.call('POST', '/api/suppliers', { name: 'Fornitore CTE' })).body;
+  const sup = (await A.call('GET', '/api/suppliers')).body.suppliers.find((s) => s.id === (made.supplier?.id ?? made.id));
+  const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
+  db.exec('PRAGMA busy_timeout = 5000;');
+  const cte = db.prepare("INSERT INTO modulistica_items (supplier_label, supplier_slug, folder_path, file_name, category, expiry_date, synced_at, removed_at) VALUES ('Prova', ?, 'CTE', ?, 'CTE', '2020-01-01', ?, ?)");
+  cte.run(sup.slug, 'presente.pdf', today, null);
+  cte.run(sup.slug, 'tolta.pdf', today, today);
+  db.close();
+  const totals = (await A.call('GET', '/api/dashboard')).body.cte;
+  const bySup = (await A.call('GET', '/api/suppliers')).body.suppliers.find((s) => s.slug === sup.slug).cte;
+  check(totals.expired === 1 && bySup.expired === 1, 'CTE tolte non contate', `${JSON.stringify(totals)} ${JSON.stringify(bySup)}`);
 } catch (e) {
   c.fail();
   console.error(e);

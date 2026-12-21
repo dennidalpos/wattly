@@ -88,7 +88,7 @@ export function PortalContractsPage() {
       render: (r) => (
         <>
           {r.clientId ? <Link to={`/clienti/${r.clientId}`} className="font-bold text-brand hover:underline">{r.cliente}</Link> : <span className="font-bold">{r.cliente}</span>}
-          <div className="text-xs text-muted">{r.contractCode || ''}{r.cfPiva ? ` · ${r.cfPiva}` : ''}</div>
+          <div className="text-xs text-muted">{[r.contractCode, r.cfPiva].filter(Boolean).join(' · ')}</div>
         </>
       )
     },

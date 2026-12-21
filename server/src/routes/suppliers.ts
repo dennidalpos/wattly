@@ -50,7 +50,7 @@ suppliersRouter.get('/', async (req, res, next) => {
     const cteRows = sqlite
       .prepare(
         `SELECT supplier_slug as slug, SUM(expiry_date < ?) as expired, SUM(expiry_date >= ? AND expiry_date <= ?) as expiring, COUNT(*) as total
-         FROM modulistica_items WHERE category = 'CTE' AND supplier_slug IS NOT NULL AND expiry_date IS NOT NULL AND expiry_date <> ''
+         FROM modulistica_items WHERE category = 'CTE' AND removed_at IS NULL AND supplier_slug IS NOT NULL AND expiry_date IS NOT NULL AND expiry_date <> ''
          GROUP BY supplier_slug`
       )
       .all(today, today, in30) as unknown as Array<{ slug: string; expired: number; expiring: number; total: number }>;
