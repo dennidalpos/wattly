@@ -183,6 +183,16 @@ try {
   let sum = (await G1.call('GET', '/api/dashboard')).body.kpis;
   check(same.totals.pagate === 164 && same.totals.inLavorazione === t.totals.inLavorazione, 'senza mandato: pagata con il suo importo', JSON.stringify(same.totals));
   check(sum.commissionPaid === 164 && sum.commissionExpected === same.totals.daFatturare + same.totals.inLavorazione, 'senza mandato: Riepilogo uguale a Importi', `${sum.commissionPaid} ${sum.commissionExpected}`);
+  // Chiusa o superata: l'attesa mai pagata non è più in arrivo, il pagato resta
+  const over = (await contract({ mandateId: null, commissionExpected: 25 })).body.contract;
+  for (const status of ['CHIUSO', 'SUPERATO']) {
+    await G1.call('PUT', `/api/contracts/${over.id}`, { status });
+    const x = (await com(G1)).totals;
+    check(x.inLavorazione === same.totals.inLavorazione && x.pagate === 164, `pratica ${status}: attesa non contata`, JSON.stringify(x));
+  }
+  await G1.call('PUT', `/api/contracts/${over.id}`, { status: 'SUPERATO', commissionPaid: 9 });
+  check((await com(G1)).totals.pagate === 173, 'pratica superata ma pagata: contata');
+  await G1.call('PUT', `/api/contracts/${over.id}`, { status: 'KO', commissionPaid: '' });
   const db2 = new DatabaseSync(path.join(DATA, 'wattly.db'));
   db2.exec('PRAGMA busy_timeout = 5000');
   db2.prepare("UPDATE portal_contracts SET contract_id = ? WHERE line_key = 'riga-5'").run(loose.id);

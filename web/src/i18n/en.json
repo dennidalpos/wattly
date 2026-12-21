@@ -1618,5 +1618,13 @@
   "Foglio": "Sheet",
   "Particella": "Parcel",
   "Subalterno": "Sub-unit",
-  "Indirizzo:": "Address:"
+  "Indirizzo:": "Address:",
+  "Indirizzo di fornitura da stampare": "Supply address to print",
+  "Luce e gas sono a indirizzi diversi, ma il modulo ne ha uno solo: scegli quale stampare.": "Electricity and gas are at different addresses, but the form has only one: choose which to print.",
+  "Usi del gas": "Gas uses",
+  "Riscaldamento": "Heating",
+  "Cottura": "Cooking",
+  "Acqua calda": "Hot water",
+  "Uso tecnologico": "Technological use",
+  "Processo produttivo": "Production process"
 }

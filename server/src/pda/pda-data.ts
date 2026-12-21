@@ -340,6 +340,8 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
     gasUsoTec: usi.tec,
     offertaGas: gas ? gasOffer.offer : '',
     cteGas: gas ? gasOffer.cte : '',
+    // Utenza dell'indirizzo nei moduli che ne hanno uno solo: vuoto = automatica, 'gas' = scelta in revisione
+    fornDa: '',
     // Consensi
     consMarketing: Boolean(c.consenso_marketing),
     consProfilazione: Boolean(c.consenso_profilazione),
@@ -348,10 +350,11 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
   });
 }
 
-/** Indirizzo dei moduli con un solo indirizzo di fornitura: tutto quello della luce o, se manca, tutto quello del gas. */
+/** Indirizzo dei moduli con un solo indirizzo di fornitura, tutto dalla stessa utenza: la luce o, se manca o se è scelto in revisione, il gas. */
 function withSupplyAddress(d: PdaData): PdaData {
-  const from = d.luceVia || d.luceComune ? 'luce' : 'gas';
-  return { ...d, fornVia: d[`${from}Via`], fornCivico: d[`${from}Civico`], fornCap: d[`${from}Cap`], fornComune: d[`${from}Comune`], fornProv: d[`${from}Prov`] };
+  const has = (s: string) => Boolean(d[`${s}Via`] || d[`${s}Comune`]);
+  const from = has('luce') && !(d.fornDa === 'gas' && has('gas')) ? 'luce' : 'gas';
+  return { ...d, fornIndirizzoCompleto: d[`${from}IndirizzoCompleto`], fornVia: d[`${from}Via`], fornCivico: d[`${from}Civico`], fornCap: d[`${from}Cap`], fornComune: d[`${from}Comune`], fornProv: d[`${from}Prov`] };
 }
 
 /** Etichette e gruppi dei dati mostrati nella revisione prima della compilazione. */

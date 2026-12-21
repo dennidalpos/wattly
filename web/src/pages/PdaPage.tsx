@@ -14,6 +14,7 @@ interface PdaTemplateMeta {
   segment: 'privati' | 'business';
   commodities: Array<'LUCE' | 'GAS'>;
   mode: 'acroform' | 'overlay';
+  singleSupplyAddress?: boolean;
   notes: string[];
   sourceFileName: string;
   available: boolean;
@@ -163,6 +164,15 @@ export function PdaPage() {
     if (!merged.pagamentoBollettino && overrides.pagamentoSdd !== false) keys.push('iban');
     return keys.filter(missingKey).map((k) => labels.find((l) => l.key === k)?.label || k);
   }, [template, merged, labels, overrides]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Modulo con un solo indirizzo di fornitura e luce e gas in posti diversi: quale stampare lo sceglie l'agente. */
+  const twoAddresses = useMemo(() => {
+    if (!template?.singleSupplyAddress) return null;
+    const text = (s: string) => [[merged[`${s}Via`], merged[`${s}Civico`]].filter(Boolean).join(' '), merged[`${s}Comune`]].filter(Boolean).join(', ');
+    const [luce, gas] = [text('luce'), text('gas')];
+    const plain = (v: string) => v.toUpperCase().replace(/[^A-Z0-9À-Ú]+/g, '');
+    return luce && gas && plain(luce) !== plain(gas) ? { luce, gas } : null;
+  }, [template, merged]);
 
   const setField = (k: string, v: PdaValue) => setOverrides((o) => ({
     ...o,
@@ -359,6 +369,18 @@ export function PdaPage() {
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span><b>{tr('Dati importanti mancanti:')}</b> {tr('{{v}}. Puoi completarli qui sotto o nella scheda cliente.', { v: essentialMissing.join(', ') })}</span>
               </div>
+            )}
+            {ready && twoAddresses && (
+              <fieldset className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900 space-y-1">
+                <legend className="sr-only">{tr('Indirizzo di fornitura da stampare')}</legend>
+                <div className="font-bold">{tr('Luce e gas sono a indirizzi diversi, ma il modulo ne ha uno solo: scegli quale stampare.')}</div>
+                {(['luce', 'gas'] as const).map((s) => (
+                  <label key={s} className="flex items-center gap-2 cursor-pointer">
+                    <input type="radio" name="fornDa" checked={(merged.fornDa === 'gas' ? 'gas' : 'luce') === s} onChange={() => setField('fornDa', s)} />
+                    <span><b>{s === 'luce' ? tr('Luce') : tr('Gas')}</b>: {twoAddresses[s]}</span>
+                  </label>
+                ))}
+              </fieldset>
             )}
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {grouped.map(({ group, fields }) => (

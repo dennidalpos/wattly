@@ -4,7 +4,8 @@ import { sqlite } from '../db/connection.js';
  * Righe con provvigione: quelle del portale, le pratiche dei mandati senza portale (D5) e quelle senza mandato
  * con un importo scritto a mano.
  * Le usano sia Provvigioni → Importi sia Pratiche → Riepilogo, che così mostrano le stesse cifre.
- * Una pratica già presente tra le righe del portale non si conta due volte; le bozze sono escluse.
+ * Una pratica già presente tra le righe del portale non si conta due volte; le bozze sono escluse, e così le pratiche
+ * chiuse o superate mai pagate: quell'importo non arriverà più.
  */
 export const COMMISSION_ROWS = `
   WITH righe AS (
@@ -30,6 +31,7 @@ export const COMMISSION_ROWS = `
     LEFT JOIN agencies a ON a.id = m.agency_id
     LEFT JOIN portals p ON p.id = a.portal_id
     WHERE (p.id IS NULL OR p.adapter = 'solo-link') AND c.status <> 'BOZZA'
+      AND NOT (c.status IN ('CHIUSO', 'SUPERATO') AND COALESCE(c.commission_paid, 0) <= 0)
       AND (m.id IS NOT NULL OR c.commission_paid IS NOT NULL OR c.commission_expected IS NOT NULL)
       AND NOT EXISTS (SELECT 1 FROM portal_contracts pc WHERE pc.contract_id = c.id)
   )`;

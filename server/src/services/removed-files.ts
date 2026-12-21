@@ -1,0 +1,37 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { sqlite, UPLOADS_DIR } from '../db/connection.js';
+
+/** Cartella, dentro gli allegati (e quindi nella copia di sicurezza), con i file dei clienti eliminati. */
+export const REMOVED_DIR = '_eliminati';
+
+/** Allegati registrati di un cliente: da leggere prima di eliminarlo. */
+export function storedFilesOf(clientId: number): string[] {
+  return (sqlite.prepare('SELECT stored_path p FROM media_files WHERE client_id = ?').all(clientId) as Array<{ p: string }>).map((r) => r.p);
+}
+
+/**
+ * Sposta in `_eliminati` i file di un cliente già eliminato, con lo stesso percorso di prima: si recuperano a mano.
+ * Un file usato ancora da un altro cliente resta al suo posto. Il cliente è già eliminato: un errore non blocca, si annota.
+ */
+export function setAsideFiles(storedPaths: string[]): number {
+  const base = path.resolve(UPLOADS_DIR);
+  let moved = 0;
+  for (const stored of new Set(storedPaths)) {
+    if (!stored || path.isAbsolute(stored)) continue;
+    const from = path.resolve(base, stored);
+    if (!from.startsWith(base + path.sep) || !fs.existsSync(from)) continue;
+    if (sqlite.prepare('SELECT 1 FROM media_files WHERE stored_path = ? LIMIT 1').get(stored)) continue;
+    try {
+      const to = path.join(base, REMOVED_DIR, path.relative(base, from));
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      fs.renameSync(from, to);
+      moved++;
+      const dir = path.dirname(from);
+      if (dir !== base && fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
+    } catch (e) {
+      console.error('[Allegati] file di un cliente eliminato non spostato:', stored, (e as Error).message);
+    }
+  }
+  return moved;
+}

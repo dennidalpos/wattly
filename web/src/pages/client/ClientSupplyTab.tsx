@@ -16,21 +16,29 @@ type Row = Record<string, any>;
 const COMMON_KEYS = ['code', 'fornitoreAttuale', 'mercatoAttuale', 'tipologiaCliente', 'consumoAnnuo', 'spesaAnnua', 'distributore', 'titoloImmobile', 'catastoFoglio', 'catastoParticella', 'catastoSubalterno', 'notes'];
 const LUCE_KEYS = ['potenzaImpegnataKw', 'potenzaDisponibileKw', 'tensione', 'fasi'];
 const GAS_KEYS = ['gasRemi', 'gasMatricola', 'gasProfiloPrelievo', 'gasLettura'];
+/** Usi del gas, con le stesse voci della Scheda raccolta dati. */
+const GAS_USES: Array<[string, string]> = [['risc', tr('Riscaldamento')], ['cottura', tr('Cottura')], ['acqua', tr('Acqua calda')], ['tec', tr('Uso tecnologico')], ['proc', tr('Processo produttivo')]];
+const gasUsesOf = (json: unknown): Row => {
+  let saved: Row = {};
+  try { saved = JSON.parse(String(json || '{}')) || {}; } catch { /* valore illeggibile: nessun uso */ }
+  return Object.fromEntries(GAS_USES.map(([k]) => [k, Boolean(saved[k])]));
+};
 const ADDRESS_KEYS = ['via', 'civico', 'scalaInterno', 'cap', 'comune', 'provincia'];
 const BLANK: Row = Object.fromEntries([...COMMON_KEYS, ...LUCE_KEYS, ...GAS_KEYS, ...ADDRESS_KEYS].map((k) => [k, '']));
-const EMPTY_SUPPLY: Row = { ...BLANK, commodity: 'LUCE', tipologiaCliente: 'dom_res', mercatoAttuale: 'LIBERO', tensione: 'BT_230', fasi: 'MONOFASE', titoloImmobile: 'PROPRIETARIO', sameAddress: true };
+const EMPTY_SUPPLY: Row = { ...BLANK, commodity: 'LUCE', tipologiaCliente: 'dom_res', mercatoAttuale: 'LIBERO', tensione: 'BT_230', fasi: 'MONOFASE', titoloImmobile: 'PROPRIETARIO', sameAddress: true, gasUsi: gasUsesOf(null) };
 
 /** Stessa regola del server (services/address.ts): un'utenza con una sua via, o in un altro comune, non segue la residenza. */
 const followsMain = (sp: Row, client: Row) =>
   Boolean(sp.indirizzoUgualePrincipale) && !(sp.via || '').trim() && (!(sp.comune || '').trim() || sp.comune.trim().toUpperCase() === (client.residenzaComune || '').trim().toUpperCase());
 
 const toForm = (sp: Row, client: Row): Row => ({
-  ...Object.fromEntries(Object.keys(BLANK).map((k) => [k, sp[k] ?? ''])), commodity: sp.commodity, sameAddress: followsMain(sp, client)
+  ...Object.fromEntries(Object.keys(BLANK).map((k) => [k, sp[k] ?? ''])), commodity: sp.commodity, sameAddress: followsMain(sp, client), gasUsi: gasUsesOf(sp.gasUsiJson)
 });
 
 /** Dati da salvare: solo i campi della commodity; con l'indirizzo della residenza non se ne tiene una copia che resterebbe vecchia. */
 const toPayload = (f: Row): Row => ({
   ...Object.fromEntries([...COMMON_KEYS, ...(f.commodity === 'LUCE' ? LUCE_KEYS : GAS_KEYS)].map((k) => [k, f[k]])),
+  ...(f.commodity === 'GAS' ? { gasUsi: f.gasUsi } : {}),
   indirizzoUgualePrincipale: f.sameAddress,
   ...(f.sameAddress ? { via: '', civico: '', cap: '', comune: '', provincia: '' } : Object.fromEntries(ADDRESS_KEYS.map((k) => [k, f[k]])))
 });
@@ -265,6 +273,17 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
                 </>
               )}
             </div>
+            {!isLuce && (
+              <div role="group" aria-label={tr('Usi del gas')} className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <span className="font-semibold text-slate-700">{tr('Usi del gas')}</span>
+                {GAS_USES.map(([k, label]) => (
+                  <label key={k} className="flex items-center gap-2 text-slate-700">
+                    <input type="checkbox" checked={spForm.gasUsi[k]} onChange={(e) => set({ gasUsi: { ...spForm.gasUsi, [k]: e.target.checked } })} />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            )}
           </fieldset>
 
           <fieldset>

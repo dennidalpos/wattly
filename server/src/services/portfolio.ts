@@ -31,6 +31,23 @@ function logReassign(clientId: number, fromId: number, toId: number, byUserId: n
     .run(clientId, now.slice(0, 10), 'Cambio assegnatario', `Da ${userName(fromId)} a ${userName(toId)}`, byUserId, now);
 }
 
+/**
+ * Le pratiche di un agente collegate al mandato di un altro passano al suo mandato attivo equivalente (stessa agenzia,
+ * o stesso fornitore per un mandato diretto); se non ne ha uno restano senza mandato, da collegare a mano.
+ */
+function followMandates(agentId: number, clientId: number | null = null): void {
+  sqlite
+    .prepare(
+      `UPDATE contracts SET mandate_id = (
+         SELECT n.id FROM agent_mandates o JOIN agent_mandates n ON n.kind = o.kind AND n.status = 'ATTIVO'
+           AND (CASE o.kind WHEN 'DIRETTO' THEN n.supplier_id = o.supplier_id ELSE n.agency_id = o.agency_id END)
+         WHERE o.id = contracts.mandate_id AND n.user_id = ? ORDER BY n.id LIMIT 1)
+       WHERE assigned_agent_id = ? AND (? IS NULL OR client_id = ?)
+         AND mandate_id IN (SELECT id FROM agent_mandates WHERE user_id <> ?)`
+    )
+    .run(agentId, agentId, clientId, clientId, agentId);
+}
+
 /** Riassegna un cliente (e le sue pratiche) a un altro utente. Ritorna il numero di pratiche spostate. */
 export function reassignClient(clientId: number, toUserId: number, byUserId: number): { changed: boolean; contracts: number } {
   return inTransaction(() => {
@@ -45,6 +62,7 @@ export function reassignClient(clientId: number, toUserId: number, byUserId: num
     const k = sqlite
       .prepare('UPDATE contracts SET assigned_agent_id = ?, updated_at = ? WHERE client_id = ? AND assigned_agent_id <> ?')
       .run(toUserId, now, clientId, toUserId);
+    followMandates(toUserId, clientId);
     return { changed: cur.a !== toUserId, contracts: Number(k.changes) };
   });
 }
@@ -95,6 +113,7 @@ function movePortfolio(fromUserId: number, toUserId: number, byUserId: number): 
          WHERE client_id IN (SELECT id FROM clients WHERE assigned_agent_id = ?) AND assigned_agent_id <> ?`
       )
       .run(toUserId, now, toUserId, toUserId);
+    followMandates(toUserId);
     return { clients: Number(c.changes), contracts: Number(k.changes) };
   }
 }

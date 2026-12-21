@@ -68,6 +68,8 @@ export interface PdaTemplate {
   segment: 'privati' | 'business';
   commodities: Array<'LUCE' | 'GAS'>;
   mode: 'acroform' | 'overlay';
+  /** Il modulo ha un solo indirizzo di fornitura (forn*): se luce e gas sono in posti diversi si sceglie in revisione. */
+  singleSupplyAddress?: boolean;
   /** File del template dentro data/templates/pda/. */
   file: string;
   /** Nome file originale nell'archivio modulistica (per riferimento/aggiornamenti). */

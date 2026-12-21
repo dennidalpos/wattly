@@ -311,6 +311,13 @@ try {
       [s] = await supplies();
       check(s.indirizzoUgualePrincipale && !s.via && !s.comune && s.consumoAnnuo === 3200, 'modifica: di nuovo all\'indirizzo di residenza', JSON.stringify(s));
       await p.see('VIA ROMA 1, MANTOVA (MN)');
+      await A.call('POST', '/api/supply-points', { clientId: cl.id, commodity: 'GAS', code: '00889999888877' });
+      await p.goto(`${srv.base}/clienti/${cl.id}/utenze`);
+      await p.click('button', 'Modifica l\'utenza 00889999888877');
+      await p.eval(`__t.field('Cottura').click()`);
+      await p.click('button', 'Salva utenza');
+      await closed();
+      check(JSON.parse((await supplies()).find((x) => x.commodity === 'GAS').gasUsiJson || '{}').cottura === true, 'modifica: usi del gas salvati');
       check(p.errors.length === 0, 'utenze: nessun errore JavaScript', p.errors[0]);
     }),
 

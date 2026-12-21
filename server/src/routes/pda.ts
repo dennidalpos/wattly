@@ -122,6 +122,7 @@ function templateMeta(t: PdaTemplate) {
     segment: t.segment,
     commodities: t.commodities,
     mode: t.mode,
+    singleSupplyAddress: Boolean(t.singleSupplyAddress),
     notes: t.notes || [],
     sourceFileName: t.sourceFileName,
     available: Boolean(resolvePdaTemplateFile(t)),

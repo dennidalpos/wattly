@@ -8,6 +8,7 @@ import {
 } from '../middleware/auth.js';
 import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow } from '../services/address.js';
 import { reassignClient } from '../services/portfolio.js';
+import { setAsideFiles, storedFilesOf } from '../services/removed-files.js';
 import { checkClientIdentity, displayNameAfterEdit, normalizeClientFields } from '../services/client-identity.js';
 
 export const clientsRouter = Router();
@@ -294,7 +295,9 @@ clientsRouter.delete('/:id', async (req, res, next) => {
     const existing = await assertClientAccess(id, req.user!);
     if (!existing) { res.status(404).json({ error: 'Cliente non trovato o accesso negato' }); return; }
 
+    const files = storedFilesOf(id);
     await db.delete(clients).where(eq(clients.id, id));
+    setAsideFiles(files);
     res.json({ ok: true });
   } catch (err) {
     next(err);

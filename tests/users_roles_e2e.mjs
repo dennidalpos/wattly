@@ -100,6 +100,18 @@ try {
   r = await A.call('GET', `/api/clients/${cl.id}`);
   check(r.body.client.assignedAgentId === titolare.id, 'cliente ora del titolare');
 
+  // Cambio di agente: le pratiche passano al suo mandato equivalente, o restano senza
+  const mk = async (who, x) => (await A.call('POST', '/api/mandates', { userId: who, ...x })).body.mandate;
+  const [mineAg, mineDir] = [await mk(me.id, { kind: 'AGENZIA', agencyId: agency.id }), await mk(me.id, { kind: 'DIRETTO', supplierId: s1.id })];
+  const hisAg = await mk(titolare.id, { kind: 'AGENZIA', agencyId: agency.id });
+  const moved = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'Passa', nome: 'Mano', assignedAgentId: me.id })).body.client;
+  const pr = async (mandateId) => (await A.call('POST', '/api/contracts', { clientId: moved.id, supplierId: s1.id, commodity: 'LUCE', mandateId })).body.contract.id;
+  const [viaAg, viaDir] = [await pr(mineAg.id), await pr(mineDir.id)];
+  r = await A.call('PATCH', `/api/clients/${moved.id}/assign`, { assignedAgentId: titolare.id });
+  const after = (await A.call('GET', `/api/clients/${moved.id}`)).body.contracts;
+  check(r.status === 200 && after.find((x) => x.id === viaAg).mandateId === hisAg.id, 'cambio di agente: stesso mandato di agenzia del nuovo agente', JSON.stringify(after.map((x) => [x.id, x.mandateId])));
+  check(after.find((x) => x.id === viaDir).mandateId === null, 'cambio di agente: senza un mandato equivalente resta da collegare');
+
   // Fase 33: allegati accanto ai dati (bolletta collegata all'utenza) e niente più revisione dei dati letti dai documenti
   const cl2 = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', displayName: 'ROSSI MARIO', cognome: 'Rossi', nome: 'Mario' })).body.client;
   r = await A.call('POST', '/api/supply-points', { clientId: cl2.id, commodity: 'LUCE' });

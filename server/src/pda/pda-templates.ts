@@ -19,7 +19,8 @@ import type { PdaTemplate } from './pda-types.js';
  *  Gas        : haGas, pdr, gasVia, gasCivico, gasIndirizzo, gasCap, gasComune, gasProv, gasIndirizzoCompleto,
  *               gasConsumo, gasFornitore, gasRemi, gasMatricola, gasResidente, gasSpesa, gasTitolo,
  *               gasUsoRisc, gasUsoCottura, gasUsoAcqua, gasUsoTec, offertaGas, cteGas
- *  Fornitura  : fornVia, fornCivico, fornCap, fornComune, fornProv (moduli con un solo indirizzo: luce o, se manca, gas)
+ *  Fornitura  : fornVia, fornCivico, fornCap, fornComune, fornProv, fornIndirizzoCompleto (moduli con un solo indirizzo, da segnare
+ *               con singleSupplyAddress: luce o, se manca, gas; fornDa = 'gas' se in revisione si sceglie il gas)
  *  Consensi   : consMarketing, consProfilazione, consTerzi, rinunciaRipensamento
  *  Lotto v6   : settoreMerceologico, fasciaContatto, fasciaMattina/Centrale/Pomeriggio, tipoAbitazione,
  *               abitazioneCondominio, abitazioneIndipendente, luceOpzione, luceMonoraria, luceBioraria,

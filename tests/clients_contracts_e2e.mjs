@@ -1,5 +1,7 @@
 // Clienti e pratiche dopo le modifiche: nome in elenco, scadenze, date in cronologia, utenza e commodity.
 // Cartella dati temporanea: nessun dato reale. Uso:  node tests/clients_contracts_e2e.mjs
+import fs from 'node:fs';
+import path from 'node:path';
 import { adminSession, checker, removeData, startServer, tempDataDir } from './helpers.mjs';
 
 process.removeAllListeners('warning');
@@ -61,6 +63,26 @@ try {
   await put({ status: 'KO', activationDate: k.activationDate });
   const timeline = (await A.call('GET', `/api/clients/${p.id}`)).body.timeline;
   check(timeline.find((t) => t.eventType === 'KO')?.eventDate === today, 'il KO in cronologia è di oggi, non della vecchia attivazione', timeline.find((t) => t.eventType === 'KO')?.eventDate);
+
+  // Usi del gas dal pannello dell'utenza
+  const uses = async (gasUsi) => JSON.parse((await editSp(pdr, { gasUsi })).body.supplyPoint.gasUsiJson || 'null');
+  check(JSON.stringify(await uses({ cottura: true, altro: true })) === JSON.stringify({ risc: false, cottura: true, acqua: false, tec: false, proc: false }), 'usi del gas salvati, voci sconosciute ignorate');
+  await editSp(pdr, { notes: 'x' });
+  check((await A.call('GET', `/api/clients/${p.id}`)).body.supplyPoints.find((s) => s.id === pdr).gasUsiJson.includes('"cottura":true'), 'usi del gas: una modifica di altro non li tocca');
+  check((await uses({ risc: false })) === null, 'usi del gas tolti tutti: campo vuoto');
+
+  // Cliente eliminato: i suoi allegati passano nella cartella degli eliminati, quelli degli altri restano
+  const attach = async (clientId) => {
+    const fd = new FormData();
+    fd.append('clientId', String(clientId));
+    fd.append('files', new Blob(['%PDF-1.4 prova'], { type: 'application/pdf' }), 'prova.pdf');
+    return (await A.call('POST', '/api/media/upload', fd)).body.files[0].storedPath;
+  };
+  const [gone, kept] = [await attach(b.id), await attach(q.id)];
+  const uploads = path.join(DATA, 'uploads');
+  check((await A.call('DELETE', `/api/clients/${b.id}`)).status === 200, 'cliente eliminato');
+  check(!fs.existsSync(path.join(uploads, gone)) && fs.existsSync(path.join(uploads, '_eliminati', gone)), 'cliente eliminato: allegato messo da parte', gone);
+  check(fs.existsSync(path.join(uploads, kept)), 'gli allegati degli altri clienti restano');
 
   // Oggi: le scadute si contano tutte, anche oltre le 60 in elenco
   for (let i = 0; i < 65; i++) await contract({ supplyPointId: pod, commodity: 'LUCE', status: 'ATTIVO', activationDate: '2025-01-01', durationMonths: 12 });

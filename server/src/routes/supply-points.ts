@@ -14,6 +14,8 @@ const TEXT_KEYS = ['via', 'civico', 'scalaInterno', 'cap', 'comune', 'provincia'
   'gasProfiloPrelievo', 'gasLettura', 'opzioneTariffaria', 'codiceUso', 'notes'] as const;
 const UPPER_KEYS: readonly string[] = ['provincia', 'gasProfiloPrelievo', 'codiceUso'];
 const NUMBER_KEYS = { potenzaImpegnataKw: 'Potenza impegnata', potenzaDisponibileKw: 'Potenza disponibile', consumoAnnuo: 'Consumo annuo', spesaAnnua: 'Spesa annua' } as const;
+/** Usi del gas: riscaldamento, cottura, acqua calda, tecnologico, processo produttivo (come nella Scheda raccolta dati). */
+const GAS_USES = ['risc', 'cottura', 'acqua', 'tec', 'proc'] as const;
 const FORMATS = [
   ['cap', validateCAP, 'CAP non valido: sono 5 cifre.'],
   ['provincia', validateProv, 'Provincia non valida: due lettere (es. MN).'],
@@ -33,7 +35,10 @@ function readSupplyFields(b: Record<string, unknown>, previous: Record<string, u
     const v = String(b[k] ?? '').trim();
     out[k] = (UPPER_KEYS.includes(k) ? v.toUpperCase() : v) || null;
   }
-  if (b.gasUsi !== undefined) out.gasUsiJson = b.gasUsi ? JSON.stringify(b.gasUsi) : null;
+  if (b.gasUsi !== undefined) {
+    const uses = (b.gasUsi || {}) as Record<string, unknown>;
+    out.gasUsiJson = GAS_USES.some((k) => uses[k]) ? JSON.stringify(Object.fromEntries(GAS_USES.map((k) => [k, Boolean(uses[k])]))) : null;
+  }
   for (const [k, label] of Object.entries(NUMBER_KEYS) as Array<[keyof typeof NUMBER_KEYS, string]>) {
     if (b[k] === undefined) continue;
     const raw = String(b[k] ?? '').trim();
