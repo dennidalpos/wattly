@@ -1,7 +1,10 @@
 // Import universale da CSV/Excel con colonne abbinabili, unione fornitori doppi.
 // Cartella dati temporanea, dati inventati. Uso (da app/): node tests/import_e2e.mjs
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { adminSession, checker, removeData, requireServer, session, startServer, tempDataDir } from './helpers.mjs';
 
+process.removeAllListeners('warning');
 const ExcelJS = requireServer('exceljs');
 const DATA = tempDataDir('wattly_import_');
 const srv = startServer(DATA, 3395);
@@ -205,6 +208,51 @@ try {
     return (await A.call('POST', '/api/io/import/table', fd)).body;
   };
   check((await once()).contracts === 1 && (await once()).contracts === 0, 'pratica senza codice: importata una volta sola');
+
+  // Reimportazione di pratiche salvate senza POD/PDR, luce e gas insieme, schede con il solo nome (#61)
+  const importText = async (text, dryRun = false, extra = {}) => {
+    const file = () => { const fd = new FormData(); fd.append('file', new Blob([text], { type: 'text/csv' }), 'righe.csv'); return fd; };
+    const fd = file();
+    fd.append('mapping', JSON.stringify((await A.call('POST', '/api/io/import/table/columns', file())).body.mapping));
+    fd.append('dryRun', String(dryRun));
+    for (const [k, v] of Object.entries(extra)) fd.append(k, v);
+    return (await A.call('POST', '/api/io/import/table', fd)).body;
+  };
+  const mk = async (b) => (await A.call('POST', '/api/clients', b)).body.client;
+  const mkSp = async (b) => (await A.call('POST', '/api/supply-points', b)).body.supplyPoint;
+  const mkCt = (b) => A.call('POST', '/api/contracts', { supplierName: 'Alfa Energia', ...b });
+  const noCode = await mk({ clientType: 'PRIVATE', cognome: 'BLU', nome: 'CARLA' });
+  const spNoCode = await mkSp({ clientId: noCode.id, commodity: 'GAS' });
+  await mkCt({ clientId: noCode.id, supplyPointId: spNoCode.id, commodity: 'GAS', offerName: 'Gas Casa', expiryDate: '2027-03-31' });
+  await mkCt({ clientId: noCode.id, commodity: 'DUAL', offerName: 'Doppia', signDate: '2026-02-01' });
+  const twin = 'IT001E99999991';
+  const spL = await mkSp({ clientId: noCode.id, commodity: 'LUCE', code: twin });
+  const dbw = new DatabaseSync(path.join(DATA, 'wattly.db'));
+  // Come nei dati arrivati da altri archivi: stesso codice su luce e gas, e un codice scritto male
+  dbw.prepare("INSERT INTO supply_points (client_id, commodity, code, created_at, updated_at) SELECT client_id, 'GAS', code, created_at, updated_at FROM supply_points WHERE id = ?").run(spL.id);
+  dbw.prepare("UPDATE supply_points SET id = id + 1000 WHERE id = ?").run(spL.id);
+  const odd1 = dbw.prepare("INSERT INTO supply_points (client_id, commodity, code, created_at, updated_at) VALUES (?, 'LUCE', 'IT47C010305786', '', '')").run(noCode.id).lastInsertRowid;
+  dbw.prepare("UPDATE contracts SET sign_date = NULL WHERE client_id = ? AND offer_name = 'Gas Casa'").run(noCode.id);
+  dbw.close();
+  await mkCt({ clientId: noCode.id, supplyPointId: spL.id + 1000, commodity: 'LUCE', offerName: 'Luce Casa', signDate: '2026-02-01' });
+  await mkCt({ clientId: noCode.id, supplyPointId: Number(odd1), commodity: 'LUCE', offerName: 'Luce Male', signDate: '2026-02-01' });
+  const back = ['Nominativo;Fornitura;POD/PDR;Fornitore;Offerta;Data firma;Data scadenza',
+    'BLU CARLA;GAS;;Alfa Energia;Gas Casa;;31/03/2027',
+    'BLU CARLA;DUAL;;Alfa Energia;Doppia;01/02/2026;',
+    `BLU CARLA;LUCE;${twin};Alfa Energia;Luce Casa;01/02/2026;`,
+    'BLU CARLA;LUCE;IT47C010305786;Alfa Energia;Luce Male;01/02/2026;'];
+  const bk = await importText(back.join('\r\n'));
+  check(bk.newClients === 0 && bk.contracts === 0 && bk.supplyPoints === 0, 'reimportazione senza codici: scheda, utenze e pratiche riconosciute', JSON.stringify(bk));
+  check(bk.outcomes[0].action === 'esistente' && /riconosciuto dal nome/.test(bk.outcomes[0].detail), 'scheda con il solo nome: riconoscimento detto nell\'esito', bk.outcomes[0].detail);
+  const other = await importText([back[0], 'BLU CARLA;GAS;;Alfa Energia;Gas Casa;;30/04/2028', 'BLU CARLA;Luce e gas;;Alfa Energia;Doppia;02/02/2026;'].join('\r\n'));
+  check(other.newClients === 0 && other.contracts === 2, 'altra scadenza o altra firma: pratica nuova', JSON.stringify(other));
+  const dualRow = (await A.call('GET', `/api/clients/${noCode.id}`)).body.contracts.find((x) => x.signDate === '2026-02-02');
+  check(dualRow?.commodity === 'DUAL', '«Luce e gas» senza POD/PDR: pratica dual', dualRow?.commodity);
+  check((await importText(back.join('\r\n'), true, { mergeExisting: 'false' })).skipped === 4, 'schede esistenti saltate anche se riconosciute dal nome');
+  await mk({ clientType: 'PRIVATE', cognome: 'BLU', nome: 'CARLA' });
+  check((await importText(back.slice(0, 2).join('\r\n'), true)).newClients === 1, 'due schede con lo stesso nome: nessuna scelta a caso');
+  check((await importText('Nominativo;Codice Fiscale\r\nROSSI MARIO;', true)).newClients === 1, 'il nome non basta se la scheda ha il codice fiscale');
+
   const long = new FormData();
   long.append('file', new Blob([['Nominativo', ...Array.from({ length: 5001 }, (_, i) => `Cliente ${i}`)].join('\n')]), 'lungo.csv');
   const lr = await A.call('POST', '/api/io/import/table/columns', long);

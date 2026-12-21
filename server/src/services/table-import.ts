@@ -196,6 +196,8 @@ function toCommodity(v: string, code: string): 'LUCE' | 'GAS' {
   if (/^\d{14}$/.test(code)) return 'GAS';
   return /gas|pdr|metano/.test(norm(v)) ? 'GAS' : 'LUCE';
 }
+/** Fornitura unica luce e gas: "DUAL", "luce e gas", "Luce+Gas". */
+const isDual = (v: string) => /\bdual\b|(luce|elettric|energia).*gas|gas.*(luce|elettric|energia)/.test(norm(v));
 
 /** Dal caso più particolare al più generico: "in attivazione" non è ancora attivo, "non attivo" non è attivo. */
 const STATUS_WORDS: Array<[RegExp, string | null]> = [
@@ -315,6 +317,11 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
   // Clienti creati in questo file (stesso cliente su più righe = più utenze)
   const createdByKey = new Map<string, number>();
   const matched = new Set<number>();
+  // Schede salvate senza codice fiscale né P.IVA: si riconoscono solo dal nome, se è di una scheda sola
+  const uncoded = new Map<string, number[]>();
+  for (const x of sqlite.prepare("SELECT id, display_name as name FROM clients WHERE assigned_agent_id = ? AND COALESCE(codice_fiscale, '') = '' AND COALESCE(partita_iva, '') = ''").all(o.agentId) as Array<{ id: number; name: string }>) {
+    uncoded.set(norm(x.name), [...(uncoded.get(norm(x.name)) || []), x.id]);
+  }
 
   // Una persona può avere una scheda privata e una aziendale con lo stesso codice fiscale: se la riga dice il tipo
   // si usa la scheda di quel tipo. Il POD/PDR già su una delle due schede ha la precedenza (niente utenze doppie).
@@ -379,10 +386,13 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
       let action: RowOutcome['action'] = 'nuovo';
       if (clientId) action = 'esistente';
       else {
-        const existing = findExisting(cf, piva, code, rowType);
+        const sameName = !cf && !piva && !code ? uncoded.get(norm(name)) || [] : [];
+        const byName = sameName.length === 1 ? sameName[0] : null;
+        const existing = findExisting(cf, piva, code, rowType) ?? byName;
         if (existing) {
-          if (!o.mergeExisting) { sum.skipped++; sum.outcomes.push({ row: rowNo, name, action: 'saltata', detail: 'cliente già presente (stesso CF, P.IVA o POD/PDR)' }); return; }
+          if (!o.mergeExisting) { sum.skipped++; sum.outcomes.push({ row: rowNo, name, action: 'saltata', detail: byName ? 'cliente già presente (stesso nome, scheda senza codici)' : 'cliente già presente (stesso CF, P.IVA o POD/PDR)' }); return; }
           clientId = existing; action = 'esistente';
+          if (byName) { createdByKey.set(key, existing); details.push('riconosciuto dal nome'); }
           matched.add(existing); sum.existingClients = matched.size;
         }
       }
@@ -417,10 +427,12 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
       // Utenza
       let spId: number | null = null;
       const commodity = toCommodity(get(r, 'spCommodity'), code);
-      if (code) {
-        const ex = sqlite.prepare('SELECT id FROM supply_points WHERE client_id = ? AND UPPER(code) = ?').get(clientId, code) as { id: number } | undefined;
+      // Anche un codice non valido può essere già sulla scheda, scritto uguale. Lo stesso codice su luce e gas: vale l'utenza della fornitura giusta
+      const writtenCode = code || get(r, 'spCode').toUpperCase().replace(/\s/g, '');
+      if (writtenCode) {
+        const ex = sqlite.prepare("SELECT id FROM supply_points WHERE client_id = ? AND UPPER(REPLACE(code, ' ', '')) = ? ORDER BY commodity = ? DESC, id").get(clientId, writtenCode, commodity) as { id: number } | undefined;
         if (ex) spId = ex.id;
-        else {
+        else if (code) {
           sum.supplyPoints++;
           details.push(`${commodity} ${code}`);
           const consumo = read('spConsumo', 'Consumo', toConsumption);
@@ -444,13 +456,16 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
         const status = read('ctStatus', 'Stato', toStatus) || 'FIRMATO';
         const offer = get(r, 'ctOffer') || null;
         const finalName = sup?.name || supplierName;
-        // Senza codice pratica è la stessa se coincidono utenza, fornitore, offerta e data firma (senza firma: anche attivazione e scadenza, se il file le ha)
+        // Senza POD/PDR la riga può essere una pratica luce e gas insieme
+        const contractCommodity = !spId && isDual(get(r, 'spCommodity')) ? 'DUAL' : commodity;
+        // Senza codice pratica è la stessa se coincidono utenza (o nessuna delle due ha un codice), fornitore, offerta e data firma (senza firma: anche attivazione e scadenza, se il file le ha)
         const dup = crm
           ? sqlite.prepare('SELECT id FROM contracts WHERE client_id = ? AND crm_contract_code = ?').get(clientId, crm)
           : sqlite.prepare(
-            `SELECT id FROM contracts WHERE client_id = ? AND supply_point_id IS ? AND commodity = ? AND LOWER(supplier_name) = LOWER(?) AND LOWER(COALESCE(offer_name, '')) = LOWER(?)
+            `SELECT id FROM contracts WHERE client_id = ? AND commodity = ? AND (supply_point_id IS ? OR (? IS NULL AND EXISTS (SELECT 1 FROM supply_points sp WHERE sp.id = supply_point_id AND COALESCE(TRIM(sp.code), '') = '')))
+               AND LOWER(supplier_name) = LOWER(?) AND LOWER(COALESCE(offer_name, '')) = LOWER(?)
                AND sign_date IS ? AND (sign_date IS NOT NULL OR (activation_date IS COALESCE(?, activation_date) AND expiry_date IS COALESCE(?, expiry_date)))`
-          ).get(clientId, spId, commodity, finalName, offer || '', signDate, activationDate, expiryDate);
+          ).get(clientId, contractCommodity, spId, spId, finalName, offer || '', signDate, activationDate, expiryDate);
         if (dup) details.push(crm ? `pratica ${crm} già presente` : 'pratica già presente');
         else {
           sum.contracts++;
@@ -461,7 +476,7 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
                source_section, notes, import_ref, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?, 'SWITCH', ?,?,?,?,?,?,?, 'IMPORT', ?,?,?,?)`
           ).run(
             clientId, spId, o.agentId, sup?.id ?? null, finalName, mandate?.id ?? null, mandate?.label || 'Importazione',
-            commodity, offer, status, signDate, activationDate, duration, expiryDate, crm,
+            contractCommodity, offer, status, signDate, activationDate, duration, expiryDate, crm,
             [get(r, 'ctNotes'), ...setAside.slice(asideBefore)].filter(Boolean).join('\n') || null, ref, now, now
           );
         }
