@@ -420,7 +420,6 @@ export function evaluateSupplierRules(input: RuleCheckInput): RuleValidationRepo
   const tipoUt = (sp?.tipologiaCliente || '').toLowerCase();
   const hasPiva = !!(c.partitaIva && c.partitaIva.trim());
   const isAltriUsi = tipoUt.includes('non_res') || tipoUt.includes('bta') || tipoUt.includes('pertinenza') || tipoUt.includes('comm') || tipoUt.includes('ind');
-  const isUsoDomestico = tipoUt.includes('dom_res') || tipoUt.includes('non_res_dom');
   if (isPriv && !hasPiva && isAltriUsi) {
     warnings.push({
       severity: 'WARNING',
@@ -502,7 +501,7 @@ export function evaluateSupplierRules(input: RuleCheckInput): RuleValidationRepo
       detail: 'Inserire un indirizzo email valido del cliente.'
     });
   }
-  if (r.requireMobileForAll && !(isBus ? (c.rappCellulare || c.cellulare) : c.cellulare)) {
+  if (r.requireMobileForAll && !(isPriv ? c.cellulare : (c.rappCellulare || c.cellulare))) {
     blockers.push({
       severity: 'BLOCKER',
       code: 'MOBILE_REQUIRED',
@@ -573,8 +572,10 @@ export function evaluateSupplierRules(input: RuleCheckInput): RuleValidationRepo
   }
 
   // 10. Checklist Documenti & Scadenze
-  const docScad = isBus ? c.rappDocScadenza : c.docScadenza;
-  const docExpired = docScad ? (monthsDiffFromToday(docScad) ?? -1) > 0 : false;
+  // Aziende e condomini: il documento è quello del rappresentante o dell'amministratore
+  const docScad = isPriv ? c.docScadenza : c.rappDocScadenza || c.docScadenza;
+  // Il giorno della scadenza il documento vale ancora
+  const docExpired = docScad ? (monthsDiffFromToday(docScad) ?? -1) >= 1 / 30.4375 : false;
   const hasIdMedia = media.has('CI_FRONTE_RETRO') || media.has('PATENTE') || media.has('PASSAPORTO');
   reqDocs.push({
     label: r.requireColorId ? 'Documento d\'identità a colori nitido e valido' : 'Documento d\'identità valido',
@@ -599,7 +600,7 @@ export function evaluateSupplierRules(input: RuleCheckInput): RuleValidationRepo
   }
 
   const citt = (c.cittadinanza || '').trim().toUpperCase();
-  const isForeign = citt && !['IT', 'ITALIA', 'ITALIANA'].includes(citt);
+  const isForeign = citt && !['IT', 'ITA', 'ITALIA', 'ITALIANA', 'ITALIANO'].includes(citt);
   if (isForeign) {
     if (r.requireItalianDocForForeigners && (c.docTipo === 'PASSAPORTO' || !c.docNumero)) {
       warnings.push({ severity: 'WARNING', code: 'FOREIGN_ITALIAN_DOC', title: `${r.name}: richiesto documento italiano per cittadini stranieri`, detail: 'Verifica C.I. italiana.' });
@@ -619,7 +620,7 @@ export function evaluateSupplierRules(input: RuleCheckInput): RuleValidationRepo
   reqDocs.push({
     label: r.maxBillAgeMonths ? `Bolletta recente (< ${r.maxBillAgeMonths} mesi)` : 'Bolletta recente',
     present: (media.has('BOLLETTA_LUCE') || media.has('BOLLETTA_GAS')) && !billTooOld,
-    note: billTooOld ? `Bolletta in archivio più vecchia di ${r.maxBillAgeMonths} mesi` : (needBill ? 'Obbligatoria per questo fornitore' : 'Consigliata')
+    note: billTooOld ? `Bolletta in archivio più vecchia di ${r.maxBillAgeMonths} mesi` : (r.maxBillAgeMonths && !input.latestBillDate ? 'Controllare la data della bolletta: non viene letta in automatico' : needBill ? 'Obbligatoria per questo fornitore' : 'Consigliata')
   });
 
   if (isBus && (r.requireVisuraForBusiness || c.regimeIva === 'AGEVOLATA_10' || c.acciseAgevolate)) {

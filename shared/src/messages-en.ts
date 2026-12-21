@@ -542,6 +542,7 @@ const MESSAGES: Record<string, string> = {
   'Bolletta in archivio più vecchia di {0} mesi': 'Archived bill older than {0} months',
   'Obbligatoria per questo fornitore': 'Required for this supplier',
   'Consigliata': 'Recommended',
+  'Controllare la data della bolletta: non viene letta in automatico': 'Check the date of the bill: it is not read automatically',
   'Visura Camerale (< {0} mesi)': 'Company registration extract (< {0} months)',
   'Visura Camerale': 'Company registration extract',
   'Visura datata {0} (> {1} mesi)': 'Extract dated {0} (> {1} months)',

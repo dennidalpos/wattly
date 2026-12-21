@@ -431,6 +431,19 @@ describe('regole dei fornitori: casi particolari luce e gas', async () => {
     assert.deepEqual(codes('PRIVATE', 'SWITCH', 'MT'), [false, false], 'solo per le volture');
     assert.deepEqual(codes('PRIVATE', 'VOLTURA', 'MT', false), [false, false], 'solo se la regola è attiva');
   });
+  test('documento: vale fino al giorno della scadenza, anche quello di chi rappresenta un condominio', () => {
+    const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    const run = (client: Partial<Input['client']>, rules: Partial<Input['supplierRules']> = {}) => evaluateSupplierRules({
+      supplierSlug: 'alfa',
+      supplierRules: { slug: 'alfa', name: 'Alfa', priorityRank: 1, isActiveMandate: true, allowedProfiles: ['PRIVATE', 'BUSINESS', 'CONDOMINIUM'], allowedOperations: ['SWITCH'], ...rules },
+      client: { clientType: 'PRIVATE', ...client }, supplyPoint: null, contract: { commodity: 'LUCE', operationType: 'SWITCH' }
+    });
+    const expired = (c: Partial<Input['client']>) => run(c).blockers.some((b) => b.code === 'ID_EXPIRED');
+    assert.deepEqual([expired({ docScadenza: day(-1) }), expired({ docScadenza: day(0) }), expired({ docScadenza: day(1) })], [true, false, false]);
+    assert.equal(expired({ clientType: 'CONDOMINIUM', rappDocScadenza: day(-5) }), true);
+    assert.equal(expired({ clientType: 'BUSINESS', rappDocScadenza: day(5), docScadenza: day(-5) }), false);
+    assert.equal(run({ clientType: 'CONDOMINIUM', rappCellulare: '3331234567' }, { requireMobileForAll: true }).blockers.some((b) => b.code === 'MOBILE_REQUIRED'), false);
+  });
   test('blocco P.IVA + uso domestico: per tutti o solo per una fornitura', () => {
     const blocked = (rule: boolean | 'LUCE' | 'GAS' | undefined, c: 'LUCE' | 'GAS' | 'DUAL') =>
       check({ blockVatNumberDomesticUse: rule }, true, c).blockers.some((b) => b.code === 'BORDERLINE_PIVA_DOMESTICO_BLOCKED');

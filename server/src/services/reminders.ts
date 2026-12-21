@@ -114,8 +114,8 @@ function pendingItems(agentId: number): Item[] {
          FROM contracts c JOIN clients cl ON cl.id = c.client_id LEFT JOIN supply_points sp ON sp.id = c.supply_point_id
         WHERE cl.assigned_agent_id = ? AND c.status IN ('ATTIVO','SCADUTO') AND c.expiry_date BETWEEN ? AND ?
        UNION ALL
-       SELECT 'DOC', cl.id, cl.id, cl.display_name, COALESCE(cl.doc_scadenza, cl.rapp_doc_scadenza), NULL, NULL, NULL
-         FROM clients cl WHERE cl.assigned_agent_id = ? AND COALESCE(cl.doc_scadenza, cl.rapp_doc_scadenza) BETWEEN ? AND ?
+       SELECT 'DOC', cl.id, cl.id, cl.display_name, CASE WHEN cl.client_type = 'PRIVATE' THEN cl.doc_scadenza ELSE COALESCE(cl.rapp_doc_scadenza, cl.doc_scadenza) END, NULL, NULL, NULL
+         FROM clients cl WHERE cl.assigned_agent_id = ? AND CASE WHEN cl.client_type = 'PRIVATE' THEN cl.doc_scadenza ELSE COALESCE(cl.rapp_doc_scadenza, cl.doc_scadenza) END BETWEEN ? AND ?
        ORDER BY expiry, client`
     )
     .all(agentId, today, dayFrom(60), agentId, today, dayFrom(60)) as Array<{ kind: Item['kind']; id: number; clientId: number; client: string; expiry: string; commodity: string | null; supplier: string | null; code: string | null }>;

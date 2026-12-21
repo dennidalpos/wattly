@@ -184,8 +184,8 @@ dashboardRouter.get('/today', (req, res) => {
   // 4. Documenti d'identità in scadenza
   const docs = sqlite
     .prepare(
-      `SELECT c.id as clientId, c.display_name as cliente, COALESCE(c.doc_scadenza, c.rapp_doc_scadenza) as scadenza
-       FROM clients c WHERE COALESCE(c.doc_scadenza, c.rapp_doc_scadenza) IS NOT NULL AND COALESCE(c.doc_scadenza, c.rapp_doc_scadenza) <= ?${cScope}
+      `SELECT c.id as clientId, c.display_name as cliente, CASE WHEN c.client_type = 'PRIVATE' THEN c.doc_scadenza ELSE COALESCE(c.rapp_doc_scadenza, c.doc_scadenza) END as scadenza
+       FROM clients c WHERE CASE WHEN c.client_type = 'PRIVATE' THEN c.doc_scadenza ELSE COALESCE(c.rapp_doc_scadenza, c.doc_scadenza) END IS NOT NULL AND CASE WHEN c.client_type = 'PRIVATE' THEN c.doc_scadenza ELSE COALESCE(c.rapp_doc_scadenza, c.doc_scadenza) END <= ?${cScope}
        ORDER BY 3 ASC LIMIT 20`
     )
     .all(in30, ...args);
