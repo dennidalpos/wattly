@@ -5,7 +5,7 @@ import { suppliers } from '../db/schema.js';
 import { can, canAccessAll, requireAuth, requirePermission } from '../middleware/auth.js';
 import { checkTerritorialSellability, getTerritorialStats } from '../services/territorial.js';
 import { ruleSourcesInfo, supplierMandates, territorialSources } from '../services/supplier-info.js';
-import { defaultSupplierRules, uniqueSupplierSlug } from '../services/mandates.js';
+import { defaultSupplierRules, refreshCodesText, uniqueSupplierSlug } from '../services/mandates.js';
 
 export const suppliersRouter = Router();
 suppliersRouter.use(requireAuth);
@@ -133,6 +133,13 @@ suppliersRouter.post('/:id/merge-into/:targetId', requirePermission('suppliers.m
     counts.pratiche = Number(sqlite.prepare('UPDATE contracts SET supplier_id = ?, supplier_name = ?, updated_at = ? WHERE supplier_id = ? OR (supplier_id IS NULL AND LOWER(TRIM(supplier_name)) = LOWER(?))').run(to.id, to.name, now, from.id, from.name).changes);
     counts.mandati = Number(sqlite.prepare('UPDATE agent_mandates SET supplier_id = ?, updated_at = ? WHERE supplier_id = ?').run(to.id, now, from.id).changes);
     counts.pianiProvvigionali = Number(sqlite.prepare('UPDATE mandate_plans SET supplier_id = ?, updated_at = ? WHERE supplier_id = ?').run(to.id, now, from.id).changes);
+    // Codici e livelli dell'agente per il fornitore tolto; se per lo stesso giorno c'è già un livello vale quello
+    const coded = sqlite.prepare('SELECT DISTINCT mandate_id as id FROM mandate_codes WHERE supplier_id IN (?, ?)').all(from.id, to.id) as Array<{ id: number }>;
+    sqlite.prepare('UPDATE mandate_codes SET supplier_id = ? WHERE supplier_id = ?').run(to.id, from.id);
+    sqlite.prepare(`DELETE FROM mandate_levels WHERE supplier_id = ? AND EXISTS (SELECT 1 FROM mandate_levels k
+      WHERE k.mandate_id = mandate_levels.mandate_id AND k.supplier_id = ? AND k.valid_from IS mandate_levels.valid_from)`).run(from.id, to.id);
+    sqlite.prepare('UPDATE mandate_levels SET supplier_id = ? WHERE supplier_id = ?').run(to.id, from.id);
+    for (const c of coded) refreshCodesText(Number(c.id));
     sqlite.prepare('INSERT OR IGNORE INTO agency_suppliers (agency_id, supplier_id) SELECT agency_id, ? FROM agency_suppliers WHERE supplier_id = ?').run(to.id, from.id);
     counts.agenzie = Number(sqlite.prepare('DELETE FROM agency_suppliers WHERE supplier_id = ?').run(from.id).changes);
     counts.regoleTerritoriali = Number(sqlite.prepare('UPDATE territorial_rules SET supplier_slug = ? WHERE supplier_slug = ?').run(to.slug, from.slug).changes);

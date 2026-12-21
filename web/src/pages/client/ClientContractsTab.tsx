@@ -37,6 +37,7 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
   /** Modulo come proposto all'apertura: ci si torna chiudendo senza salvare */
   const ctSaved = useRef<Record<string, any> | null>(null);
   const [planAmount, setPlanAmount] = useState<number | null>(null);
+  const [levelMissing, setLevelMissing] = useState(false);
   const [creating, setCreating] = useState(false);
   const [ruleReport, setRuleReport] = useState<RuleReport | null>(null);
   const [ruleSources, setRuleSources] = useState<RuleSourcesInfo | null>(null);
@@ -83,7 +84,7 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
 
   // Importo previsto dal piano del mandato (D5): se il campo resta vuoto lo scrive il server al salvataggio
   useEffect(() => {
-    setPlanAmount(null);
+    setPlanAmount(null); setLevelMissing(false);
     if (!showCtForm || !ctForm.mandateId || !ctForm.supplierId) return;
     let stale = false;
     const t = window.setTimeout(() => {
@@ -91,7 +92,7 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
         clientId: String(clientId), mandateId: String(ctForm.mandateId), supplierId: String(ctForm.supplierId),
         commodity: ctForm.commodity, offerName: ctForm.offerName || '', signDate: ctForm.signDate || ''
       });
-      api<{ plan: { amount: number } | null }>(`/api/commission-plans/match?${qs}`).then((r) => { if (!stale) setPlanAmount(r.plan?.amount ?? null); }).catch(() => {});
+      api<{ plan: { amount: number } | null; levelMissing: boolean }>(`/api/commission-plans/match?${qs}`).then((r) => { if (!stale) { setPlanAmount(r.plan?.amount ?? null); setLevelMissing(r.levelMissing); } }).catch(() => {});
     }, 250);
     return () => { stale = true; window.clearTimeout(t); };
   }, [showCtForm, clientId, ctForm.mandateId, ctForm.supplierId, ctForm.commodity, ctForm.offerName, ctForm.signDate]);
@@ -278,6 +279,7 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
             <div>
               <label htmlFor="ct-commission" className="block font-bold text-slate-600 mb-1">{tr('Provvigione attesa €')}</label>
               <Input id="ct-commission" type="number" step="0.01" min={0} value={ctForm.commissionExpected} onChange={(e) => setCtForm({ ...ctForm, commissionExpected: e.target.value })} aria-describedby="ct-commission-hint" />
+              {levelMissing && <p className="mt-1 text-amber-800">{tr('Il piano ha importi per livello: scrivi il livello nel mandato.')}</p>}
               {planAmount != null && <p id="ct-commission-hint" className="mt-1 text-slate-600">{ctForm.commissionExpected === '' ? tr('Vuoto: si usa il piano del mandato, {{planAmount}}', { planAmount: fmtEuro(planAmount) }) : tr('Il piano del mandato prevede {{planAmount}}', { planAmount: fmtEuro(planAmount) })}</p>}
             </div>
           </form>

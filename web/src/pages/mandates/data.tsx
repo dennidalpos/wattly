@@ -9,13 +9,14 @@ import { useAuth } from '../../context/AuthContext';
  */
 export interface Sup { id: number; name: string; slug: string }
 export interface MandateCode { id?: number; supplierId: number | null; supplierName?: string | null; code: string; notes?: string | null }
+export interface MandateLevel { supplierId: number | null; supplierName: string | null; level: string; validFrom: string | null }
 export interface Mandate {
   id: number; userId: number; userName: string | null; kind: 'DIRETTO' | 'AGENZIA';
   supplierId: number | null; supplierName: string | null; agencyId: number | null; agencyName: string | null;
   portalId: number | null; portalName: string | null;
   /** Il portale manda dati al gestionale; falso senza portale o con un portale di solo collegamento */
   portalSync: boolean;
-  agentCode: string | null; codes: MandateCode[]; startDate: string | null; endDate: string | null;
+  agentCode: string | null; codes: MandateCode[]; levels: MandateLevel[]; startDate: string | null; endDate: string | null;
   status: 'ATTIVO' | 'SOSPESO' | 'CESSATO'; notes: string | null; label: string; suppliers: Sup[]; contracts: number; plans: number; portalLinked: boolean;
 }
 export interface Agency {

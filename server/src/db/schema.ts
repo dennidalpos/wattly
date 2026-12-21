@@ -543,6 +543,20 @@ export const mandateCodes = sqliteTable(
   (t) => [index('idx_mandate_codes_mandate').on(t.mandateId)]
 );
 
+// Livello provvigionale dell'agente in un mandato (versione 4): supplier_id vuoto = per tutto il mandato, valid_from vuoto = da sempre
+export const mandateLevels = sqliteTable(
+  'mandate_levels',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    mandateId: integer('mandate_id').notNull().references(() => agentMandates.id, { onDelete: 'cascade' }),
+    supplierId: integer('supplier_id').references(() => suppliers.id, { onDelete: 'cascade' }),
+    level: text('level').notNull(),
+    validFrom: text('valid_from'),
+    createdAt: text('created_at').notNull()
+  },
+  (t) => [index('idx_mandate_levels_mandate').on(t.mandateId)]
+);
+
 // Piani provvigionali inseriti a mano per i mandati senza portale (D5, migrazione 7)
 export const mandatePlans = sqliteTable(
   'mandate_plans',
@@ -553,6 +567,7 @@ export const mandatePlans = sqliteTable(
     clientType: text('client_type'), // 'PRIVATE' | 'BUSINESS' | 'CONDOMINIUM', vuoto = tutti
     commodity: text('commodity'), // 'LUCE' | 'GAS' | 'DUAL', vuoto = tutte
     offerName: text('offer_name'), // vuoto = tutte le offerte
+    level: text('level'), // livello provvigionale dell'agente, vuoto = tutti
     amount: real('amount').notNull(),
     validFrom: text('valid_from'),
     validTo: text('valid_to'),

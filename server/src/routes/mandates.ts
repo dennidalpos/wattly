@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { sqlite } from '../db/connection.js';
+import { parseDateFlexible } from '../../../shared/src/validators.js';
 import { can, HttpError, requireAuth, type AuthUser } from '../middleware/auth.js';
-import { agencySupplierList, getMandate, listMandates, MANDATE_STATUSES, setMandateCodes } from '../services/mandates.js';
+import { agencySupplierList, getMandate, listMandates, MANDATE_STATUSES, setMandateCodes, setMandateLevels } from '../services/mandates.js';
 
 /**
  * Mandati degli agenti e anagrafica agenzie / terzisti (lotto v7).
@@ -15,12 +16,24 @@ const str = (v: unknown): string | null => {
   const s = typeof v === 'string' ? v.trim() : v == null ? '' : String(v).trim();
   return s ? s : null;
 };
-const isoDate = (v: unknown): string | null => {
+const isoDate = (v: unknown, field: string): string | null => {
   const s = str(v);
   if (!s) return null;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new HttpError(400, `Data non valida: ${s}`);
+  if (parseDateFlexible(s)?.iso !== s) throw new HttpError(400, `Data non valida: ${s}`, { field });
   return s;
 };
+/** Mandato, codici e livelli si salvano insieme: con un errore nei codici o nei livelli non resta nulla a metà. */
+function inTransaction<T>(fn: () => T): T {
+  sqlite.exec('BEGIN IMMEDIATE');
+  try {
+    const out = fn();
+    sqlite.exec('COMMIT');
+    return out;
+  } catch (e) {
+    sqlite.exec('ROLLBACK');
+    throw e;
+  }
+}
 
 function assertSupplier(id: unknown): number {
   const n = Number(id);
@@ -50,12 +63,14 @@ function mandateFields(b: Record<string, unknown>) {
   const kind = b.kind === 'DIRETTO' ? 'DIRETTO' : b.kind === 'AGENZIA' ? 'AGENZIA' : null;
   if (!kind) throw new HttpError(400, 'Tipo di mandato non valido (DIRETTO o AGENZIA)');
   const status = MANDATE_STATUSES.includes(String(b.status || 'ATTIVO') as never) ? String(b.status || 'ATTIVO') : 'ATTIVO';
+  const [startDate, endDate] = [isoDate(b.startDate, 'startDate'), isoDate(b.endDate, 'endDate')];
+  if (startDate && endDate && endDate < startDate) throw new HttpError(400, 'La fine del mandato è prima dell\'inizio', { field: 'endDate' });
   return {
     kind,
     supplierId: kind === 'DIRETTO' ? assertSupplier(b.supplierId) : null,
     agencyId: kind === 'AGENZIA' ? assertAgency(b.agencyId) : null,
-    startDate: isoDate(b.startDate),
-    endDate: isoDate(b.endDate),
+    startDate,
+    endDate,
     status,
     notes: str(b.notes)
   };
@@ -92,15 +107,17 @@ mandatesRouter.post('/', (req, res) => {
   const f = mandateFields(b);
   assertNoDuplicateMandate(userId, f);
   const now = new Date().toISOString();
-  const id = Number(
-    sqlite
+  const id = inTransaction(() => {
+    const newId = Number(sqlite
       .prepare(
         `INSERT INTO agent_mandates (user_id, kind, supplier_id, agency_id, start_date, end_date, status, notes, created_at, updated_at)
          VALUES (?,?,?,?,?,?,?,?,?,?)`
       )
-      .run(userId, f.kind, f.supplierId, f.agencyId, f.startDate, f.endDate, f.status, f.notes, now, now).lastInsertRowid
-  );
-  setMandateCodes(id, codesFromBody(b));
+      .run(userId, f.kind, f.supplierId, f.agencyId, f.startDate, f.endDate, f.status, f.notes, now, now).lastInsertRowid);
+    setMandateCodes(newId, codesFromBody(b));
+    setMandateLevels(newId, b.levels);
+    return newId;
+  });
   res.status(201).json({ mandate: getMandate(id) });
 });
 
@@ -110,16 +127,20 @@ mandatesRouter.put('/:id', (req, res) => {
   const f = mandateFields({ ...m, ...(req.body || {}) });
   assertNoDuplicateMandate(m.userId, f, m.id);
   const now = new Date().toISOString();
-  sqlite
-    .prepare(
-      `UPDATE agent_mandates SET kind = ?, supplier_id = ?, agency_id = ?, start_date = ?, end_date = ?, status = ?, notes = ?, updated_at = ?
-       WHERE id = ?`
-    )
-    .run(f.kind, f.supplierId, f.agencyId, f.startDate, f.endDate, f.status, f.notes, now, m.id);
-  setMandateCodes(m.id, codesFromBody(req.body || {}));
-  const updated = getMandate(m.id)!;
-  // Le pratiche già collegate mostrano il nome aggiornato del canale
-  sqlite.prepare('UPDATE contracts SET mandate_channel = ? WHERE mandate_id = ?').run(updated.label, m.id);
+  const updated = inTransaction(() => {
+    sqlite
+      .prepare(
+        `UPDATE agent_mandates SET kind = ?, supplier_id = ?, agency_id = ?, start_date = ?, end_date = ?, status = ?, notes = ?, updated_at = ?
+         WHERE id = ?`
+      )
+      .run(f.kind, f.supplierId, f.agencyId, f.startDate, f.endDate, f.status, f.notes, now, m.id);
+    setMandateCodes(m.id, codesFromBody(req.body || {}));
+    setMandateLevels(m.id, req.body?.levels);
+    const after = getMandate(m.id)!;
+    // Le pratiche già collegate mostrano il nome aggiornato del canale
+    sqlite.prepare('UPDATE contracts SET mandate_channel = ? WHERE mandate_id = ?').run(after.label, m.id);
+    return after;
+  });
   res.json({ mandate: updated });
 });
 

@@ -1,6 +1,7 @@
 import { sqlite } from '../db/connection.js';
 import { HttpError } from '../middleware/auth.js';
 import { LINK_ONLY } from './portal-accounts.js';
+import { parseDateFlexible } from '../../../shared/src/validators.js';
 
 /**
  * Mandati degli agenti (lotto v7). Un mandato è il "modulo" con cui un agente lavora:
@@ -27,6 +28,8 @@ export interface MandateRow {
   agentCode: string | null;
   /** Nessuno, uno o più codici; supplierId vuoto = valido per tutto il mandato */
   codes: MandateCode[];
+  /** Livelli provvigionali dell'agente, dal più recente; supplierId vuoto = valido per tutto il mandato */
+  levels: MandateLevel[];
   startDate: string | null;
   endDate: string | null;
   status: string;
@@ -39,6 +42,65 @@ export interface MandateRow {
 }
 
 export interface MandateCode { id: number; supplierId: number | null; supplierName: string | null; code: string; notes: string | null }
+
+/** `validFrom` vuoto = da sempre: il livello vale per le pratiche firmate da quel giorno, fino al livello successivo. */
+export interface MandateLevel { id: number; supplierId: number | null; supplierName: string | null; level: string; validFrom: string | null }
+
+/** Livello in forma unica: "Livello 4.50" e "4,5" sono lo stesso. */
+export function levelText(v: unknown): string | null {
+  const s = String(v ?? '').trim().replace(/\s+/g, ' ').replace(/^(livello|level|liv\.?)\s*(?=\S)/i, '');
+  if (!s) return null;
+  if (s.length > 40) throw new HttpError(400, 'Livello troppo lungo (massimo 40 caratteri)', { field: 'level' });
+  return /^\d+([.,]\d+)?$/.test(s) ? String(Number(s.replace(',', '.'))).replace('.', ',') : s;
+}
+
+export function mandateLevels(mandateId: number): MandateLevel[] {
+  return sqlite
+    .prepare(
+      `SELECT l.id, l.supplier_id as supplierId, s.name as supplierName, l.level, l.valid_from as validFrom FROM mandate_levels l
+       LEFT JOIN suppliers s ON s.id = l.supplier_id WHERE l.mandate_id = ? ORDER BY s.name IS NOT NULL, s.name, COALESCE(l.valid_from, '') DESC, l.id DESC`
+    )
+    .all(mandateId) as unknown as MandateLevel[];
+}
+
+/** Livello dell'agente per un fornitore in un giorno: quello del fornitore, altrimenti quello di tutto il mandato. */
+export function levelAt(levels: MandateLevel[], supplierId: number | null, date: string): string | null {
+  // L'elenco è dal più recente: il primo già iniziato è quello in vigore
+  const inForce = (sid: number | null) => levels.find((l) => l.supplierId === sid && (l.validFrom || '') <= date);
+  return ((supplierId !== null && inForce(supplierId)) || inForce(null))?.level ?? null;
+}
+
+function mandateSupplier(m: MandateRow, v: unknown, error: string, field: string): number | null {
+  if (v === undefined || v === null || v === '') return null;
+  const sid = Number(v);
+  // agenzia senza fornitori indicati: tutti selezionabili (come nelle pratiche)
+  if (m.suppliers.length ? !m.suppliers.some((s) => s.id === sid) : !sqlite.prepare('SELECT 1 FROM suppliers WHERE id = ?').get(sid)) throw new HttpError(400, error, { field });
+  return sid;
+}
+
+/** Sostituisce i livelli di un mandato. Le pratiche già inserite non cambiano. */
+export function setMandateLevels(mandateId: number, input: unknown): void {
+  if (!Array.isArray(input)) return;
+  const m = getMandate(mandateId);
+  if (!m) throw new HttpError(404, 'Mandato non trovato');
+  const seen = new Set<string>();
+  const rows: Array<[number | null, string, string | null]> = [];
+  for (const raw of input as Array<Record<string, unknown>>) {
+    const level = levelText(raw?.level);
+    if (!level) continue;
+    const sid = mandateSupplier(m, raw.supplierId, 'Il fornitore del livello non è tra quelli del mandato', 'levels');
+    const from = String(raw.validFrom ?? '').trim() || null;
+    if (from && parseDateFlexible(from)?.iso !== from) throw new HttpError(400, `Data non valida: ${from}`, { field: 'levels' });
+    const key = `${sid ?? ''}|${from ?? ''}`;
+    if (seen.has(key)) throw new HttpError(400, 'Due livelli dello stesso fornitore iniziano lo stesso giorno: tienine uno', { field: 'levels' });
+    seen.add(key);
+    rows.push([sid, level, from]);
+  }
+  const now = new Date().toISOString();
+  sqlite.prepare('DELETE FROM mandate_levels WHERE mandate_id = ?').run(mandateId);
+  const ins = sqlite.prepare('INSERT INTO mandate_levels (mandate_id, supplier_id, level, valid_from, created_at) VALUES (?, ?, ?, ?, ?)');
+  for (const r of rows) ins.run(mandateId, ...r, now);
+}
 
 export function mandateCodes(mandateId: number): MandateCode[] {
   return (sqlite
@@ -62,16 +124,13 @@ export function setMandateCodes(mandateId: number, input: unknown): void {
   if (!Array.isArray(input)) return;
   const m = getMandate(mandateId);
   if (!m) throw new HttpError(404, 'Mandato non trovato');
-  const allowed = new Set(m.suppliers.map((s) => s.id));
   const seen = new Set<string>();
   const rows: Array<{ supplierId: number | null; code: string; notes: string | null }> = [];
   for (const raw of input as Array<Record<string, unknown>>) {
     const code = String(raw?.code ?? '').trim();
     if (!code) continue;
     if (code.length > 60) throw new HttpError(400, 'Codice agente troppo lungo (massimo 60 caratteri)');
-    const sid = raw?.supplierId === undefined || raw?.supplierId === null || raw?.supplierId === '' ? null : Number(raw.supplierId);
-    // agenzia senza fornitori indicati: tutti selezionabili (come nelle pratiche)
-    if (sid !== null && (allowed.size ? !allowed.has(sid) : !sqlite.prepare('SELECT 1 FROM suppliers WHERE id = ?').get(sid))) throw new HttpError(400, 'Il fornitore del codice non è tra quelli del mandato');
+    const sid = mandateSupplier(m, raw?.supplierId, 'Il fornitore del codice non è tra quelli del mandato', 'codes');
     const key = `${sid ?? ''}|${code.toUpperCase()}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -82,6 +141,11 @@ export function setMandateCodes(mandateId: number, input: unknown): void {
   sqlite.prepare('DELETE FROM mandate_codes WHERE mandate_id = ?').run(mandateId);
   const ins = sqlite.prepare('INSERT INTO mandate_codes (mandate_id, supplier_id, code, notes, created_at) VALUES (?, ?, ?, ?, ?)');
   for (const r of rows) ins.run(mandateId, r.supplierId, r.code, r.notes, now);
+  refreshCodesText(mandateId);
+}
+
+/** Riscrive il testo riassuntivo dei codici (agent_mandates.agent_code). */
+export function refreshCodesText(mandateId: number): void {
   sqlite.prepare('UPDATE agent_mandates SET agent_code = ? WHERE id = ?').run(codesText(mandateCodes(mandateId)), mandateId);
 }
 
@@ -150,7 +214,7 @@ function decorate(r: Record<string, unknown>): MandateRow {
   const codes = mandateCodes(Number(row.id));
   const { portalAdapter, ...clean } = r;
   const portalSync = Boolean(row.portalId) && portalAdapter !== LINK_ONLY;
-  return { ...(clean as unknown as MandateRow), portalSync, codes, agentCode: codesText(codes), contracts: Number(row.contracts || 0), plans: Number(row.plans || 0), portalLinked: Boolean(row.portalId) && Number(r.portalLinked || 0) > 0, label: mandateLabel(row), suppliers };
+  return { ...(clean as unknown as MandateRow), portalSync, codes, levels: mandateLevels(Number(row.id)), agentCode: codesText(codes), contracts: Number(row.contracts || 0), plans: Number(row.plans || 0), portalLinked: Boolean(row.portalId) && Number(r.portalLinked || 0) > 0, label: mandateLabel(row), suppliers };
 }
 
 export function listMandates(filter: { userId?: number | null; activeOnly?: boolean }): MandateRow[] {

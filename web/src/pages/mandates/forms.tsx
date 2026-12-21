@@ -47,10 +47,12 @@ function SupplierPicker({ value, onChange, error }: { value: string; onChange: (
 }
 
 /** Nuovo mandato o modifica, nel pannello laterale. Una nuova agenzia si crea da qui, in un secondo pannello, e resta scelta. */
+interface LevelRow { supplierId: string; level: string; validFrom: string }
+
 export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () => void }) {
   const { user } = useAuth();
   const canAll = can(user, 'mandates.manage');
-  const { agencies, suppliers, users, reload } = useMandateData();
+  const { agencies, suppliers, users, portals, reload } = useMandateData();
   const toast = useToast();
   const [f, setF] = useState({
     userId: String(m?.userId ?? user?.id ?? ''),
@@ -63,11 +65,13 @@ export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () =>
     notes: m?.notes || ''
   });
   const [codes, setCodes] = useState<Array<{ supplierId: string; code: string }>>(() => (m?.codes || []).map((c) => ({ supplierId: c.supplierId ? String(c.supplierId) : '', code: c.code })));
+  const [levels, setLevels] = useState<LevelRow[]>(() => (m?.levels || []).map((l) => ({ supplierId: l.supplierId ? String(l.supplierId) : '', level: l.level, validFrom: l.validFrom || '' })));
   const [err, setErr] = useState<FieldError | null>(null);
   const [busy, setBusy] = useState(false);
   const [newAgency, setNewAgency] = useState(false);
-  const { dirty, markSaved } = useFormSnapshot(`mandate-${m?.id ?? 'new'}`, { f, codes });
+  const { dirty, markSaved } = useFormSnapshot(`mandate-${m?.id ?? 'new'}`, { f, codes, levels });
   const close = usePanelClose(dirty, onClose);
+  const agencyKind = f.kind === 'AGENZIA';
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); setErr(null);
@@ -75,7 +79,8 @@ export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () =>
       const body = {
         ...f,
         userId: canAll ? Number(f.userId) : undefined,
-        codes: codes.filter((c) => c.code.trim()).map((c) => ({ code: c.code.trim(), supplierId: c.supplierId ? Number(c.supplierId) : null }))
+        codes: codes.filter((c) => c.code.trim()).map((c) => ({ code: c.code.trim(), supplierId: agencyKind && c.supplierId ? Number(c.supplierId) : null })),
+        levels: levels.filter((l) => l.level.trim()).map((l) => ({ level: l.level.trim(), supplierId: agencyKind && l.supplierId ? Number(l.supplierId) : null, validFrom: l.validFrom || null }))
       };
       await api(m ? `/api/mandates/${m.id}` : '/api/mandates', { method: m ? 'PUT' : 'POST', body: JSON.stringify(body) });
       markSaved();
@@ -89,6 +94,11 @@ export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () =>
   const supplierErr = err?.field === 'supplierId' ? err.text : '';
   // Fornitori a cui legare un codice: quelli dell'agenzia (tutti se non indicati); nel mandato diretto il codice vale per il fornitore
   const codeSuppliers = f.kind === 'AGENZIA' ? (agency?.suppliers.length ? agency.suppliers : suppliers) : [];
+  // Con un portale che manda i dati gli importi arrivano da lì: il livello non serve
+  const portal = agencyKind ? portals.find((p) => p.id === agency?.portalId) : undefined;
+  const manual = !portal || Boolean(portal.linkOnly);
+  const levelErr = err?.field === 'levels' || err?.field === 'level' ? err.text : '';
+  const setLevel = (i: number, patch: Partial<LevelRow>) => setLevels((p) => p.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const setCode = (i: number, patch: Partial<{ supplierId: string; code: string }>) => setCodes((p) => p.map((c, j) => (j === i ? { ...c, ...patch } : c)));
   return (
     <>
@@ -163,14 +173,37 @@ export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () =>
               <Button onClick={() => setCodes((p) => [...p, { supplierId: '', code: '' }])} size="sm"><Plus className="w-3.5 h-3.5" /> {tr('Aggiungi codice')}</Button>
             </div>
           </div>
-          <Field label={tr('Dal')}><Input type="date" value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} /></Field>
-          <Field label={tr('Al (se cessato)')}><Input type="date" value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} /></Field>
+          {(manual || levels.length > 0) && (
+            <div className="col-span-2 font-bold text-slate-600">{tr('Livello provvigionale (facoltativo)')}
+              <InfoTip about={tr('Livello provvigionale (facoltativo)')}>{tr('Sceglie gli importi del piano. Vale per le pratiche firmate dal giorno indicato; quelle già inserite non cambiano.')}</InfoTip>
+              <div className="mt-1 space-y-1 font-normal">
+                {levels.map((l, i) => (
+                  <div key={i} className="flex flex-wrap gap-1 items-center">
+                    <Input value={l.level} onChange={(e) => setLevel(i, { level: e.target.value })} placeholder={tr('es. 4,5')} aria-label={tr('Livello {{i}}', { i: i + 1 })} className="w-24" />
+                    {agencyKind && (
+                      <Select value={l.supplierId} onChange={(e) => setLevel(i, { supplierId: e.target.value })} aria-label={tr('Fornitore del livello {{i}}', { i: i + 1 })} className="flex-1 min-w-[9rem]">
+                        <option value="">{tr('Tutti i fornitori del mandato')}</option>
+                        {codeSuppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                      </Select>
+                    )}
+                    <span>{tr('dal')}</span>
+                    <Input type="date" value={l.validFrom} onChange={(e) => setLevel(i, { validFrom: e.target.value })} aria-label={tr('Livello {{i}}: valido dal', { i: i + 1 })} className="w-36" />
+                    <IconButton onClick={() => setLevels((p) => p.filter((_, j) => j !== i))} label={tr('Togli il livello {{i}}', { i: i + 1 })} outlined danger><Trash2 className="w-3.5 h-3.5 text-rose-700" /></IconButton>
+                  </div>
+                ))}
+                {levelErr && <p role="alert" className="text-xs text-rose-700 font-semibold">{levelErr}</p>}
+                <Button onClick={() => setLevels((p) => [...p, { supplierId: '', level: '', validFrom: '' }])} size="sm"><Plus className="w-3.5 h-3.5" /> {tr('Aggiungi livello')}</Button>
+              </div>
+            </div>
+          )}
+          <Field label={tr('Dal')} error={err?.field === 'startDate' && err.text}><Input type="date" value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} /></Field>
+          <Field label={tr('Al (se cessato)')} error={err?.field === 'endDate' && err.text}><Input type="date" value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} /></Field>
           <Field className="col-span-2" label={tr('Stato')}><Select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as Mandate['status'] })}>
               <option value="ATTIVO">{tr('Attivo')}</option><option value="SOSPESO">{tr('Sospeso')}</option><option value="CESSATO">{tr('Cessato')}</option>
             </Select>
           </Field>
           <Field className="col-span-2" label={tr('Note (provvigioni concordate, referente…)')}><Input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
-          {err && !agencyErr && !supplierErr && <div role="alert" className="col-span-2 text-rose-700 font-semibold">{err.text}</div>}
+          {err && !agencyErr && !supplierErr && !levelErr && !['startDate', 'endDate'].includes(err.field) && <div role="alert" className="col-span-2 text-rose-700 font-semibold">{err.text}</div>}
         </form>
       </SidePanel>
       {newAgency && <AgencyPanel a={null} onClose={() => setNewAgency(false)} onSaved={(id) => setF((p) => ({ ...p, agencyId: String(id) }))} />}

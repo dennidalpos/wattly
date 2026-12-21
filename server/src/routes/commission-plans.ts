@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { sqlite } from '../db/connection.js';
 import { assertClientAccess, can, HttpError, requireAuth, type AuthUser } from '../middleware/auth.js';
 import { getMandate, listMandates, type MandateRow } from '../services/mandates.js';
-import { applyPlansToMissing, findPlan, getPlan, plansOfMandate, validatePlan } from '../services/mandate-plans.js';
+import { applyPlansToMissing, copyPlans, findPlan, getPlan, insertPlan, isLevelMissing, plansOfMandate, validatePlan } from '../services/mandate-plans.js';
 
 /**
  * Piani provvigionali dei mandati senza portale (D5). L'agente gestisce quelli dei propri mandati,
@@ -45,16 +45,16 @@ commissionPlansRouter.get('/match', async (req, res, next) => {
     if (!client) { res.status(404).json({ error: 'Cliente non trovato o accesso negato' }); return; }
     const mandate = getMandate(Number(q.mandateId));
     // Il mandato di una pratica è sempre dell'agente che ha in carico il cliente
-    const plan = mandate && mandate.userId === client.assignedAgentId
-      ? findPlan(mandate.id, {
-          supplierId: Number(q.supplierId) || null,
-          commodity: String(q.commodity || 'LUCE'),
-          offerName: String(q.offerName || '') || null,
-          clientType: client.clientType,
-          signDate: String(q.signDate || '') || null
-        })
-      : null;
-    res.json({ plan });
+    if (!mandate || mandate.userId !== client.assignedAgentId) { res.json({ plan: null, levelMissing: false }); return; }
+    const query = {
+      supplierId: Number(q.supplierId) || null,
+      commodity: String(q.commodity || 'LUCE'),
+      offerName: String(q.offerName || '') || null,
+      clientType: client.clientType,
+      signDate: String(q.signDate || '') || null
+    };
+    const plan = findPlan(mandate.id, query);
+    res.json({ plan, levelMissing: !plan && isLevelMissing(mandate.id, query) });
   } catch (err) {
     next(err);
   }
@@ -65,16 +65,18 @@ commissionPlansRouter.post('/', (req, res) => {
   if (!b.mandateId) throw new HttpError(400, 'Scegli il mandato', { field: 'mandateId' });
   const m = assertMandate(req.user!, b.mandateId);
   const f = validatePlan(m, b, null);
-  const now = new Date().toISOString();
-  const id = Number(
-    sqlite
-      .prepare(
-        `INSERT INTO mandate_plans (mandate_id, supplier_id, client_type, commodity, offer_name, amount, valid_from, valid_to, notes, created_at, updated_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?)`
-      )
-      .run(m.id, f.supplierId, f.clientType, f.commodity, f.offerName, f.amount, f.validFrom, f.validTo, f.notes, now, now).lastInsertRowid
-  );
+  const id = insertPlan(m.id, f);
   res.status(201).json({ plan: getPlan(id) });
+});
+
+/** Copia gli importi da un mandato a un altro, tra quelli che l'utente può gestire. */
+commissionPlansRouter.post('/copy', (req, res) => {
+  const b = req.body || {};
+  if (!b.fromMandateId) throw new HttpError(400, 'Scegli il mandato', { field: 'fromMandateId' });
+  if (!b.toMandateId) throw new HttpError(400, 'Scegli il mandato', { field: 'toMandateId' });
+  const [from, to] = [assertMandate(req.user!, b.fromMandateId), assertMandate(req.user!, b.toMandateId)];
+  if (to.portalSync) throw new HttpError(409, 'Questo mandato ha un portale: i piani provvigionali arrivano dalla sincronizzazione', { field: 'toMandateId' });
+  res.json(copyPlans(from, to));
 });
 
 /** Applica i piani alle pratiche senza importo: un mandato, oppure tutti quelli visibili. `preview` conta senza scrivere. */
@@ -89,10 +91,10 @@ commissionPlansRouter.put('/:id', (req, res) => {
   const f = validatePlan(mandate, { ...plan, ...(req.body || {}) }, plan.id);
   sqlite
     .prepare(
-      `UPDATE mandate_plans SET supplier_id = ?, client_type = ?, commodity = ?, offer_name = ?, amount = ?, valid_from = ?, valid_to = ?, notes = ?, updated_at = ?
+      `UPDATE mandate_plans SET supplier_id = ?, client_type = ?, commodity = ?, offer_name = ?, level = ?, amount = ?, valid_from = ?, valid_to = ?, notes = ?, updated_at = ?
        WHERE id = ?`
     )
-    .run(f.supplierId, f.clientType, f.commodity, f.offerName, f.amount, f.validFrom, f.validTo, f.notes, new Date().toISOString(), plan.id);
+    .run(f.supplierId, f.clientType, f.commodity, f.offerName, f.level, f.amount, f.validFrom, f.validTo, f.notes, new Date().toISOString(), plan.id);
   res.json({ plan: getPlan(plan.id) });
 });
 

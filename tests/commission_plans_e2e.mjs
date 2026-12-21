@@ -206,6 +206,64 @@ try {
   r = await A.call('POST', `/api/suppliers/${alfaBis.id}/merge-into/${alfa.id}`);
   check(r.status === 200 && r.body.counts.pianiProvvigionali === 1, 'unione fornitori: piano spostato', JSON.stringify(r.body.counts));
 
+  // Livelli (#58): importi per livello, livello per fornitore nel mandato, dal giorno indicato
+  const three = (await A.call('POST', '/api/suppliers', { name: 'Fornitore Livelli' })).body.supplier;
+  const lvMandate = async (who, levels) => (await who.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: three.id, levels }));
+  r = await lvMandate(G1, [{ level: 'Livello 4.50', validFrom: '2026-01-01' }, { level: '5', validFrom: '2026-06-01' }]);
+  const lm = r.body.mandate;
+  check(r.status === 201 && lm.levels.map((l) => l.level).join('|') === '5|4,5', 'livelli del mandato, «Livello 4.50» uguale a 4,5', JSON.stringify(lm?.levels));
+  const lv = (b, who = G1, mandateId = lm.id) => who.call('POST', '/api/commission-plans', { mandateId, supplierId: three.id, ...b });
+  check((await lv({ amount: 10, level: '4,5' })).status === 201 && (await lv({ amount: 20, level: '5' })).status === 201, 'stessi criteri con livelli diversi ammessi');
+  check((await lv({ amount: 11, level: 'liv. 4.5' })).status === 409, 'stesso livello scritto in un altro modo: sovrapposizione rifiutata');
+  const lvc = (signDate) => expected({ supplierId: three.id, mandateId: lm.id, signDate }, signDate < '2026-06-01' ? 10 : 20, `pratica del ${signDate}: importo del livello di quel giorno`);
+  const oldContract = await lvc('2026-05-31');
+  await lvc('2026-06-01');
+  await expected({ supplierId: three.id, mandateId: lm.id, signDate: '2025-12-31' }, null, 'prima del primo livello: nessun importo');
+  const match = async (signDate) => (await G1.call('GET', `/api/commission-plans/match?clientId=${priv.id}&mandateId=${lm.id}&supplierId=${three.id}&signDate=${signDate}`)).body;
+  check((await match('2025-12-31')).levelMissing === true && (await match('2026-07-01')).levelMissing === false, 'livello mancante segnalato');
+  await lv({ amount: 7 });
+  await expected({ supplierId: three.id, mandateId: lm.id, signDate: '2025-12-31' }, 7, 'riga senza livello: vale per tutti');
+  await expected({ supplierId: three.id, mandateId: lm.id, signDate: '2026-07-01' }, 20, 'il livello giusto vince sulla riga per tutti');
+  // Cambio di livello: le pratiche già inserite restano com'erano
+  r = await G1.call('PUT', `/api/mandates/${lm.id}`, { levels: [{ level: '5' }] });
+  check(r.status === 200 && (await list()).find((x) => x.id === oldContract.id).commissionExpected === 10, 'cambio di livello: pratiche già inserite invariate');
+  // Errori: nulla resta a metà
+  r = await G1.call('PUT', `/api/mandates/${lm.id}`, { notes: 'non deve restare', levels: [{ level: '5' }, { level: '7' }] });
+  const kept = (await G1.call('GET', '/api/mandates')).body.mandates.find((m) => m.id === lm.id);
+  check(r.status === 400 && r.body.field === 'levels' && kept.notes === null && kept.levels.length === 1, 'due livelli dallo stesso giorno rifiutati, mandato intatto', JSON.stringify(r.body));
+  check((await G1.call('PUT', `/api/mandates/${lm.id}`, { levels: [{ level: '5', supplierId: beta.id }] })).status === 400, 'livello di un fornitore fuori dal mandato rifiutato');
+  check((await G1.call('PUT', `/api/mandates/${lm.id}`, { startDate: '2026-05-01', endDate: '2026-04-01' })).body.field === 'endDate', 'fine del mandato prima dell\'inizio rifiutata');
+  check((await G1.call('PUT', `/api/mandates/${lm.id}`, { startDate: '2026-02-31' })).status === 400, 'data inesistente nel mandato rifiutata');
+  // Livello per tutto il mandato e per un solo fornitore
+  r = await G1.call('PUT', `/api/mandates/${viaAgency.id}`, { levels: [{ level: '3' }, { level: '5', supplierId: three.id }] });
+  await lv({ amount: 3, level: '3' }, G1, viaAgency.id);
+  await lv({ amount: 5, level: '5' }, G1, viaAgency.id);
+  await G1.call('POST', '/api/commission-plans', { mandateId: viaAgency.id, supplierId: beta.id, amount: 103, level: '3', clientType: 'PRIVATE' });
+  await expected({ supplierId: three.id, mandateId: viaAgency.id }, 5, 'livello del fornitore prima di quello del mandato');
+  await expected({ supplierId: beta.id, mandateId: viaAgency.id }, 103, 'livello del mandato per gli altri fornitori');
+
+  // Copia del piano da un altro mandato
+  const copy = (from, to, who = G1) => who.call('POST', '/api/commission-plans/copy', { fromMandateId: from, toMandateId: to });
+  const g2m = (await lvMandate(G2, [])).body.mandate;
+  check((await copy(lm.id, g2m.id)).status === 404 && (await copy(lm.id, g2m.id, G2)).status === 404, 'copia tra mandati di agenti diversi negata agli agenti');
+  check((await copy(lm.id, portalMandate.id)).status === 409 && (await copy(lm.id, lm.id)).status === 400, 'copia verso un portale o sullo stesso mandato rifiutata');
+  r = await copy(lm.id, g2m.id, A);
+  check(r.status === 200 && r.body.copied === 3 && r.body.existing === 0, 'amministratore: piano copiato con i livelli', JSON.stringify(r.body));
+  r = await copy(lm.id, g2m.id, A);
+  check(r.body.copied === 0 && r.body.existing === 3, 'seconda copia: niente doppioni', JSON.stringify(r.body));
+  r = await copy(lm.id, direct.id);
+  check(r.body.copied === 0 && r.body.otherSuppliers === 3, 'fornitori fuori dal mandato di arrivo saltati', JSON.stringify(r.body));
+
+  // Unione di fornitori: codici e livelli passano al fornitore che resta
+  const four = (await A.call('POST', '/api/suppliers', { name: 'Fornitore Doppio' })).body.supplier;
+  await G2.call('PUT', `/api/mandates/${crmMandate.id}`, { codes: [{ code: 'D-1', supplierId: four.id }], levels: [{ level: '9', supplierId: four.id }] });
+  await A.call('POST', `/api/suppliers/${four.id}/merge-into/${beta.id}`);
+  const afterMerge = (await G2.call('GET', '/api/mandates')).body.mandates.find((m) => m.id === crmMandate.id);
+  check(afterMerge.codes[0]?.supplierId === beta.id && afterMerge.levels[0]?.supplierId === beta.id, 'unione fornitori: codice e livello seguono', JSON.stringify([afterMerge.codes, afterMerge.levels]));
+  await G1.call('PUT', `/api/mandates/${viaAgency.id}`, { levels: [] });
+  for (const x of (await list()).filter((x) => x.mandateId === viaAgency.id)) await A.call('DELETE', `/api/contracts/${x.id}`);
+  for (const p of (await G1.call('GET', '/api/commission-plans')).body.plans.filter((p) => p.mandateId === viaAgency.id && p.level)) await G1.call('DELETE', `/api/commission-plans/${p.id}`);
+
   // Eliminazioni
   check((await G1.call('DELETE', `/api/commission-plans/${general.id}`)).status === 200, 'importo eliminato');
   check((await list()).find((x) => x.id === noMandate.id).commissionExpected === 41, 'le pratiche tengono il loro importo');

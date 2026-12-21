@@ -40,6 +40,24 @@ const MIGRATIONS: Migration[] = [
         PRIMARY KEY (user_id, kind, ref_id, expiry_date, stage)
       )`);
     }
+  },
+  {
+    version: 4,
+    name: 'Commission levels of the mandates',
+    up: () => {
+      if (!(sqlite.prepare('PRAGMA table_info(mandate_plans)').all() as Array<{ name: string }>).some((c) => c.name === 'level')) {
+        sqlite.exec('ALTER TABLE mandate_plans ADD COLUMN level TEXT');
+      }
+      sqlite.exec(`CREATE TABLE IF NOT EXISTS mandate_levels (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        mandate_id INTEGER NOT NULL REFERENCES agent_mandates(id) ON DELETE CASCADE,
+        supplier_id INTEGER REFERENCES suppliers(id) ON DELETE CASCADE,
+        level TEXT NOT NULL,
+        valid_from TEXT,
+        created_at TEXT NOT NULL
+      )`);
+      sqlite.exec('CREATE INDEX IF NOT EXISTS idx_mandate_levels_mandate ON mandate_levels(mandate_id)');
+    }
   }
 ];
 

@@ -8,7 +8,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createDemoData } from '../scripts/dati-demo.mjs';
 import { openBrowser } from './browser.mjs';
-import { adminSession, APP, checker, fakeBillPdf, removeData, session, startServer, tempDataDir } from './helpers.mjs';
+import { adminSession, APP, checker, fakeBillImages, fakeBillPdf, removeData, requireServer, session, startServer, tempDataDir } from './helpers.mjs';
 
 const PASSWORD = 'AdminProva2027';
 const DATA = tempDataDir('wattly_ui_');
@@ -373,6 +373,56 @@ try {
       check(p.errors.length === 0, 'utenze: nessun errore JavaScript', p.errors[0]);
     }),
 
+    group('Livelli e lettura', async () => {
+      const p = await browser.newPage();
+      await p.signIn(srv.base, 'aspetto', PASSWORD);
+      const row = (name) => `[...document.querySelectorAll('main tbody tr')].find((r) => r.textContent.includes(${JSON.stringify(name)}))`;
+      // Livello nel mandato diretto
+      await p.goto(`${srv.base}/mandati/mandati`);
+      await p.eval(`${row('Mandato diretto')}.querySelector('button').click()`);
+      await p.click('button', 'Aggiungi livello');
+      await p.fill('Livello 1', '4.5');
+      await p.click('button', 'Salva mandato');
+      await p.see('Mandato salvato.');
+      const direct = (await A.call('GET', '/api/mandates')).body.mandates.find((m) => m.kind === 'DIRETTO');
+      check(direct.levels[0]?.level === '4,5', 'livello scritto nel mandato', JSON.stringify(direct.levels));
+      // Importo per quel livello, poi copia in un altro mandato dello stesso fornitore
+      await p.goto(`${srv.base}/provvigioni/mandati`);
+      await p.click('button', 'Nuovo importo');
+      await p.choose('Mandato', String(direct.id));
+      await p.fill('Importo per pratica €', '77');
+      await p.fill('Livello', '4,5');
+      await p.press('Enter');
+      await p.see('Importo aggiunto al piano.');
+      check(await p.eval(`!!${row('4,5')}`), 'livello nella tabella dei piani');
+      const twin = (await A.call('POST', '/api/mandates', { userId: (await A.call('GET', '/api/users')).body.users.find((u) => u.username === 'colori').id, kind: 'DIRETTO', supplierId: direct.supplierId })).body.mandate;
+      await p.reload();
+      await p.click('button', 'Copia da un altro mandato');
+      await p.choose('Copia da', String(direct.id));
+      await p.choose('Nel mandato', String(twin.id));
+      await p.click('button', 'Copia gli importi');
+      await p.see('Importi copiati: 1');
+      check(true, 'piano copiato in un altro mandato');
+      await A.call('DELETE', `/api/mandates/${twin.id}`);
+      // Lettura di una scansione: a che punto è; un altro file scelto nel frattempo la sostituisce
+      const images = await fakeBillImages();
+      const [scan, pdf] = [path.join(DATA, 'scansione.pdf'), path.join(DATA, 'con-testo.pdf')];
+      const { PDFDocument } = requireServer('pdf-lib');
+      const three = await PDFDocument.create();
+      const src = await PDFDocument.load(images.scanPdf);
+      for (let i = 0; i < 3; i++) three.addPage((await three.copyPages(src, [0]))[0]);
+      fs.writeFileSync(scan, await three.save());
+      fs.writeFileSync(pdf, await fakeBillPdf({ name: 'ANNA VERDI', cf: 'VRDNNA85A41F205X' }));
+      await p.goto(`${srv.base}/clienti/nuovo-da-documento`);
+      await p.upload('main input[type=file]', [scan]);
+      await p.until("/Lettura della pagina \\d di 3/.test(__t.text())", 'pagina in lettura');
+      check(true, 'lettura di una scansione: pagina X di 3');
+      await p.upload('main input[type=file]', [pdf]);
+      await p.see('Documento letto');
+      check(await p.eval("[...document.querySelectorAll('main input')].some((i) => /VERDI/i.test(i.value))"), 'altro file scelto durante la lettura: compaiono i suoi dati');
+      check(p.errors.length === 0, 'livelli e lettura: nessun errore JavaScript', p.errors[0]);
+    }),
+
     group('Colori', async () => {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'colori', PASSWORD);
@@ -402,6 +452,8 @@ try {
       await p.until("!!document.querySelector('.app-sidebar a[href=\"/pratiche/scadenze\"]')", 'sezione riaperta');
       // Filtri: tre in vista, gli altri nel pannello, etichetta da togliere
       await p.goto(`${srv.base}/pratiche/contratti`);
+      const cut = await p.eval(`(() => { const b = document.querySelector('main tbody tr td:last-child button, main tbody tr td:last-child a'); const r = b.getBoundingClientRect(); return { right: Math.round(r.right), width: innerWidth, hit: b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }; })()`);
+      check(cut.right <= cut.width && cut.hit, 'Contratti: comandi della riga visibili senza scorrere di lato', JSON.stringify(cut));
       const total = await p.eval("document.querySelectorAll('main tbody tr').length");
       check(await p.eval("document.querySelectorAll('main select').length") === 3, 'Contratti: tre filtri in vista');
       await p.click('button', 'Filtri');
