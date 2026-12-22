@@ -2,6 +2,7 @@ import { sqlite } from '../db/connection.js';
 import { getSettings } from '../services/settings.js';
 import { supplyAddressParts } from '../services/address.js';
 import { agencyNameFor, agentCodeFor } from '../services/mandates.js';
+import { hasCompanyForm } from '../../../shared/src/validators.js';
 import type { AuthUser } from '../middleware/auth.js';
 import type { PdaData, PdaTemplate } from './pda-types.js';
 
@@ -63,6 +64,14 @@ export function legalForm(code: unknown, companyName: unknown): string {
   if (c === 'DITTA_IND') return 'DITTA INDIVIDUALE';
   if (c === 'ASS_ENTE') return 'ASSOCIAZIONE / ENTE';
   return c;
+}
+
+/** Business tax code: the one on the card; for a sole trader the owner's (saved with the card); otherwise the VAT number. */
+function companyTaxCode(c: Row): string {
+  const own = up(c.codice_fiscale);
+  const soleTrader = c.client_type === 'BUSINESS' && /^[A-Z0-9]{16}$/.test(own)
+    && (c.forma_giuridica ? up(c.forma_giuridica) === 'DITTA_IND' : !hasCompanyForm(c.ragione_sociale || c.display_name));
+  return up(c.cf_azienda) || (soleTrader ? own : '') || up(c.partita_iva);
 }
 
 const TENSION: Record<string, string> = { BT_230: '230', BT_400: '400', MT: 'MT' };
@@ -258,7 +267,7 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
     // Azienda
     ragioneSociale: isBusiness ? up(c.ragione_sociale || c.display_name) : '',
     piva: up(c.partita_iva),
-    cfAzienda: up(c.cf_azienda || c.partita_iva),
+    cfAzienda: companyTaxCode(c),
     formaGiuridica: legalForm(c.forma_giuridica, c.ragione_sociale || c.display_name),
     sdi: up(c.sdi),
     ateco: raw(c.ateco),

@@ -82,6 +82,38 @@ export function computeCF(
   return base + cfCheckDigit(base);
 }
 
+/** Company name without the "(P.IVA)" mark that lists use to tell a business row from the private one. */
+export function cleanCompanyName(name: string): string {
+  return name.replace(/\s*\(\s*P\.?\s*IVA\.?\s*\)/gi, ' ').replace(/\s+/g, ' ').trim() || name.trim();
+}
+
+/** True when the name contains a company form (SRL, SNC, SOC. AGRICOLA...): its tax code is not the owner's. */
+export function hasCompanyForm(name?: string | null): boolean {
+  const n = ` ${normIt(name || '').replace(/\./g, '').replace(/[^A-Z0-9]+/g, ' ')} `;
+  return / (S ?R ?L ?S?|S ?P ?A|S ?N ?C|S ?A ?S|S S|SS|SAPA|SCARL|SCRL|SOC|SOCIETA|COOP|COOPERATIVA|ASSOCIAZIONE|CONSORZIO) /.test(n);
+}
+
+/**
+ * Surname and first name of the owner, read in a business name such as "BAR SPORT DI ROSSI MARIO": the words that give
+ * the first six letters of the tax code. Null when none or more than one reading fits.
+ */
+export function ownerFromBusinessName(name: string, cf: string): { cognome: string; nome: string } | null {
+  if (!cf || !validateCF(cf).ok) return null;
+  const letters = cf.trim().toUpperCase().slice(0, 6);
+  const words = cleanCompanyName(name).toUpperCase().split(' ').filter((w) => /[A-ZÀ-Ü]/.test(w));
+  const found = new Map<string, { cognome: string; nome: string; words: number }>();
+  for (let i = 0; i < words.length; i++) for (let j = i + 1; j < words.length; j++) for (let k = j + 1; k <= words.length; k++) {
+    const [a, b] = [words.slice(i, j).join(' '), words.slice(j, k).join(' ')];
+    for (const [cognome, nome] of [[a, b], [b, a]]) {
+      if (cfLetters(cognome, false) + cfLetters(nome, true) === letters) found.set(`${cognome}|${nome}`, { cognome, nome, words: k - i });
+    }
+  }
+  const all = [...found.values()];
+  const whole = all.filter((x) => x.words === words.length);
+  const pick = whole.length ? whole : all;
+  return pick.length === 1 ? { cognome: pick[0].cognome, nome: pick[0].nome } : null;
+}
+
 export function validateCF(v?: string | null): CfResult {
   const cf = String(v || '').trim().toUpperCase().replace(/\s+/g, '');
   if (!cf) return { empty: true, ok: true };

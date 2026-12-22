@@ -7,7 +7,7 @@ import { HttpError } from '../middleware/auth.js';
 import { resolveContractMandate } from './mandates.js';
 import { toPriceType } from './price-type.js';
 import { getComuniList } from '../../../shared/src/comuni-belfiore.js';
-import { addMonthsIso, parseDateFlexible, validateCAP, validateCF, validateIBAN, validatePDR, validatePIVA, validatePOD } from '../../../shared/src/validators.js';
+import { addMonthsIso, cleanCompanyName, ownerFromBusinessName, parseDateFlexible, validateCAP, validateCF, validateIBAN, validatePDR, validatePIVA, validatePOD } from '../../../shared/src/validators.js';
 
 export interface ImportField { key: string; label: string; group: 'Cliente' | 'Utenza' | 'Pratica'; hints: string[]; /** Sinonimi validi solo se sono tutta l'intestazione */ exact?: string[] }
 
@@ -429,13 +429,17 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
         const cap = read('residenzaCap', 'CAP', (v) => { const x = /^\d{3,4}$/.test(v) ? v.padStart(5, '0') : v; return validateCAP(x) ? x : null; });
         const prov = read('residenzaProv', 'Provincia', toProvince);
         const iban = read('iban', 'IBAN', (v) => validateIBAN(v).normalized && validateIBAN(v).ok ? validateIBAN(v).normalized! : null);
+        // Azienda: la scheda e le PDA leggono il titolare dai campi del legale rappresentante
+        const isBusiness = clientType === 'BUSINESS';
+        const owner = !isBusiness ? null : cognome && nome ? { cognome, nome } : person ? ownerFromBusinessName(name, cf) : null;
         const notes = [get(r, 'clientNotes'), ...setAside].filter(Boolean).join('\n') || null;
         clientId = Number(sqlite.prepare(
-          `INSERT INTO clients (assigned_agent_id, client_type, display_name, cognome, nome, codice_fiscale, partita_iva, ragione_sociale,
+          `INSERT INTO clients (assigned_agent_id, client_type, display_name, cognome, nome, codice_fiscale, partita_iva, ragione_sociale, rapp_cognome, rapp_nome, rapp_cf,
              email, pec, cellulare, telefono_fisso, residenza_via, residenza_civ, residenza_cap, residenza_comune, residenza_prov, iban, notes,
-             import_ref, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+             import_ref, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
         ).run(
-          o.agentId, clientType, name, cognome || null, nome || null, cf || null, piva || null, clientType === 'PRIVATE' ? null : name,
+          o.agentId, clientType, name, cognome || null, nome || null, cf || null, piva || null, clientType === 'PRIVATE' ? null : cleanCompanyName(name),
+          owner?.cognome ?? null, owner?.nome ?? null, isBusiness && person ? cf : null,
           get(r, 'email') || null, get(r, 'pec') || null, get(r, 'cellulare') || null, get(r, 'telefonoFisso') || null,
           get(r, 'residenzaVia') || null, get(r, 'residenzaCiv') || null, cap, get(r, 'residenzaComune') || null,
           prov, iban,

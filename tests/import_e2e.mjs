@@ -151,6 +151,13 @@ try {
   check(priv.filter((x) => x === 'IT001E11111111').length === 1, 'POD già sulla scheda privata: la riga aziendale resta lì');
   check((await importRows(typed, false)).newClients === 0 && (await cardsOf(cfp)).length === 2, 'reimportazione: nessuna scheda in più');
 
+  // Azienda importata: titolare nei campi del legale rappresentante, ragione sociale senza "(P.IVA)"
+  const ownerRows = await importRows(['BAR PROVA DI VIOLA PIETRO (P.IVA);VLIPTR80A01F205Z;Azienda;;IT001E77777791'], false);
+  const ownId = (await cardsOf('VLIPTR80A01F205Z'))[0]?.id;
+  const oc = ownId ? (await A.call('GET', `/api/clients/${ownId}`)).body.client : {};
+  const ownGot = [oc.rappCognome, oc.rappNome, oc.rappCf, oc.ragioneSociale].join('|');
+  check(ownerRows.newClients === 1 && ownGot === 'VIOLA|PIETRO|VLIPTR80A01F205Z|BAR PROVA DI VIOLA PIETRO', 'azienda importata: legale rappresentante compilato', ownGot);
+
   // Persona nuova con entrambe le schede nello stesso file: simulazione e importazione uguali
   const cfn = 'VRDGPP80A01H501W';
   const both = [`VERDI GIUSEPPE;${cfn};Azienda;;IT001E44444441`, `VERDI GIUSEPPE;${cfn};Privato;;IT001E44444442`, `VERDI GIUSEPPE;${cfn};Privato;;IT001E44444441`, `VERDI GIUSEPPE;${cfn};;;IT001E44444443`];

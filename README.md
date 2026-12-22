@@ -164,8 +164,8 @@ supply codes. The mailbox password is stored encrypted and must be entered again
   When the bill splits consumption by time band, the total is proposed.
 - **Names and price types on import**: a row with only the name that creates a record with a name already in use, also with its words in another order, gives a warning, never a block.
   Hybrid and fixed/variable prices are saved as *Mixed*; a price type that is not recognised is listed in the outcome and kept in the notes.
-- **Businesses on import**: the owner's name and tax code in a business row are saved, but do not fill in the legal representative yet.
-  Enter them in the record before preparing a form, and check the company name: forms print it as written.
+- **Businesses on import**: the owner's tax code in a business row also fills in the legal representative, with the name when the file gives it
+  or when it can be read in the company name. "(P.IVA)" is left out of the company name. For sole traders without a business tax code, forms print the owner's.
 - **Photos and scans**: "New client from a bill" also reads photos (JPG, PNG, HEIC, BMP, WEBP, turned ones too) and scanned PDFs. They are read
   on your PC, with no online service, in up to a minute. Only the first 4 pages of a scanned PDF are read; the page shows the progress, and the reading stops if you choose another file or leave. A HEIC photo is shown next to the data as a converted copy, which is not saved. Some digits may be wrong: always check the data against the document.
 - **Technical data read from a bill**: voltage, phases, hourly price option and gas use category (C1, C2, C3…) are proposed only when the

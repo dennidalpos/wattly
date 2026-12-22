@@ -20,6 +20,16 @@ after(() => {
   fs.rmSync(DATA, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
+test('titolare letto nella ragione sociale con il codice fiscale', () => {
+  const cf = 'RSSMRA80A01F205X';
+  const read = (name: string, code = cf) => { const o = v.ownerFromBusinessName(name, code); return o && `${o.cognome}|${o.nome}`; };
+  for (const name of ['ROSSI MARIO', 'Mario Rossi (P.IVA)', 'BAR SPORT DI ROSSI MARIO', 'LA PROVA DI MARIO ROSSI']) assert.equal(read(name), 'ROSSI|MARIO', name);
+  assert.equal(read('BAR SPORT'), null);
+  assert.equal(read('BAR DI ROSSI MARIO E RUSSI MARA'), null, 'due letture possibili');
+  assert.equal(read('ROSSI MARIO', 'RSSMRA80A01F205A'), null, 'codice fiscale errato');
+  assert.deepEqual(['PROVA (P.IVA)', 'PROVA ( p iva )', 'PROVA SRL', '(P.IVA)'].map(v.cleanCompanyName), ['PROVA', 'PROVA', 'PROVA SRL', '(P.IVA)']);
+});
+
 describe('luogo di nascita dal codice fiscale', () => {
   test('Stati esteri', async () => {
     const { STATI_ESTERI } = await import('../../shared/src/stati-esteri.js');
@@ -348,6 +358,15 @@ describe('PDA: dati e correzioni in revisione', async () => {
     assert.equal(applyOverrides(d, { cellulare: '3331112222' }).rappCellulare, '3331112222');
     assert.deepEqual(['ALFA SPA', 'ALFA', 'ALFA SRLS'].map((n) => legalForm('SRL_SPA', n)), ['SPA', 'SRL / SPA', 'SRLS']);
     assert.deepEqual([legalForm('SNC_SAS', 'ROSSI S.A.S.'), legalForm('DITTA_IND', ''), legalForm(null, 'X')], ['SAS', 'DITTA INDIVIDUALE', '']);
+  });
+  test('codice fiscale azienda: del titolare solo per le ditte individuali', () => {
+    const cf = (o: Record<string, unknown>) => build({ client_type: 'BUSINESS', assigned_agent_id: 1, ragione_sociale: 'BAR DI ROSSI MARIO', partita_iva: '12345678903', codice_fiscale: 'RSSMRA80A01F205X', ...o }).cfAzienda;
+    assert.equal(cf({}), 'RSSMRA80A01F205X');
+    assert.equal(cf({ cf_azienda: '00743110157' }), '00743110157', 'vale quello scritto in scheda');
+    assert.equal(cf({ codice_fiscale: null, rapp_cf: 'RSSMRA80A01F205X' }), '12345678903', 'il solo rappresentante non basta');
+    for (const s of ['PROVA SRL', 'PROVA S.N.C. DI ROSSI MARIO', 'ROSSI S.S. SOC. AGRICOLA', 'PROVA S. R. L.']) assert.equal(cf({ ragione_sociale: s }), '12345678903', s);
+    assert.equal(cf({ forma_giuridica: 'SNC_SAS' }), '12345678903');
+    assert.equal(cf({ forma_giuridica: 'DITTA_IND' }), 'RSSMRA80A01F205X');
   });
   test('uso del gas: gli usi spuntati, altrimenti la categoria letta in bolletta', () => {
     const usi = (g: Record<string, unknown>, over?: Record<string, unknown>) => {
