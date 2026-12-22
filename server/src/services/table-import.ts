@@ -106,7 +106,8 @@ export async function parseTable(buf: Buffer, fileName: string, wanted = ''): Pr
   let sheet = 'CSV';
   let sheets: string[] = [];
   let grid: GridRow[];
-  if (/\.csv$/i.test(fileName) || /\.txt$/i.test(fileName)) {
+  const csv = /\.(csv|txt)$/i.test(fileName);
+  if (csv) {
     let text = buf.toString('utf8');
     if (text.includes('\uFFFD')) text = buf.toString('latin1');
     grid = parseCsv(text.replace(/^\uFEFF/, ''));
@@ -129,8 +130,13 @@ export async function parseTable(buf: Buffer, fileName: string, wanted = ''): Pr
     throw new HttpError(400, 'Formato non supportato: usare .xlsx o .csv (i vecchi .xls vanno salvati come .xlsx)');
   }
   const choice = sheets.length ? { sheet, sheets } : undefined;
-  if (grid.length < 2) throw new HttpError(400, 'Il file non contiene righe di dati sotto le intestazioni', choice);
-  if (grid.length - 1 > MAX_ROWS) throw new HttpError(400, `Il file ha ${grid.length - 1} righe di dati: il massimo è ${MAX_ROWS} per volta, dividerlo in più file`, choice);
+  // Di un file Excel si legge un foglio solo: il messaggio parla del foglio
+  if (grid.length < 2) throw new HttpError(400, csv ? 'Il file non contiene righe di dati sotto le intestazioni' : 'Il foglio non contiene righe di dati sotto le intestazioni', choice);
+  if (grid.length - 1 > MAX_ROWS) {
+    throw new HttpError(400, csv
+      ? `Il file ha ${grid.length - 1} righe di dati: il massimo è ${MAX_ROWS} per volta, dividerlo in più file`
+      : `Il foglio ha ${grid.length - 1} righe di dati: il massimo è ${MAX_ROWS} per volta, dividerlo in più file`, choice);
+  }
   const headers = grid[0].cells.map((h, i) => h || `Colonna ${i + 1}`);
   const data = grid.slice(1);
   return { sheet, sheets, headers, rows: data.map((r) => headers.map((_, i) => (r.cells[i] ?? '').trim())), rowNumbers: data.map((r) => r.n) };
@@ -444,9 +450,15 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
         // Prima il nome scritto uguale, poi le stesse parole in un altro ordine
         const homonym = written !== undefined ? written : sameWords;
         if (nameOnly && homonym !== undefined) {
-          warnings.push(homonym === null
-            ? 'stesso nome di una scheda già presente: controllare che non sia un doppione'
-            : `stesso nome della scheda creata alla riga ${homonym}: controllare che non sia un doppione`);
+          if (written !== undefined) {
+            warnings.push(homonym === null
+              ? 'stesso nome di una scheda già presente: controllare che non sia un doppione'
+              : `stesso nome della scheda creata alla riga ${homonym}: controllare che non sia un doppione`);
+          } else {
+            warnings.push(homonym === null
+              ? 'nome con le stesse parole di una scheda già presente: controllare che non sia un doppione'
+              : `nome con le stesse parole della scheda creata alla riga ${homonym}: controllare che non sia un doppione`);
+          }
         }
         if (written === undefined) usedNames.set(norm(name), rowNo);
         if (sameWords === undefined) usedWords.set(anyOrder(name), rowNo);

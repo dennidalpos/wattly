@@ -351,7 +351,7 @@ try {
       const xlsxLong = path.join(DATA, 'fogli-lungo.xlsx');
       await wbLong.xlsx.writeFile(xlsxLong);
       await p.upload('main input[type=file]', [xlsxLong]);
-      await p.see('Il file ha 5001 righe di dati');
+      await p.see('Il foglio ha 5001 righe di dati');
       await p.see('Il foglio «Archivio» non si può importare');
       check(await p.eval("__t.field('Foglio da importare').value === 'Archivio' && !__t.button('1. Simula importazione')"), 'importazione: primo foglio troppo lungo, motivo e scelta del foglio');
       await p.choose('Foglio da importare', 'Pochi');

@@ -43,3 +43,13 @@ test('dimensione minima: sotto quella leggibile il testo resta intero e la revis
   assert.equal(lungo.warnings.length, 1);
   assert.match(lungo.warnings[0], /OFFERTA PROVA DAL NOME LUNGO/);
 });
+
+test('dimensione minima: un testo diviso su più righe è segnalato una volta sola, intero', async () => {
+  const riga = (y: number, value: (d: Record<string, unknown>) => string) => ({ kind: 'text', page: 1, x: X, y, maxWidth: 100, size: 8, minSize: 6, warnText: 'codice', value });
+  const nome = 'PRIMA RIGA DAL NOME MOLTO LUNGO / SECONDA RIGA DAL NOME MOLTO LUNGO';
+  const model = { mode: 'overlay', fields: [riga(100, (d) => String(d.codice).split(' / ')[0]), riga(80, (d) => String(d.codice).split(' / ')[1])] } as unknown as PdaTemplate;
+  const { count, warnings } = await written(nome, model);
+  assert.equal(count, 2);
+  assert.equal(warnings.length, 1);
+  assert.ok(warnings[0].includes(`"${nome}"`), warnings[0]);
+});

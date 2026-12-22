@@ -48,6 +48,8 @@ export interface OverlayTextSpec {
   maxWidth?: number;
   /** Dimensione minima leggibile: se per starci in maxWidth il testo deve scendere sotto, la revisione lo segnala. */
   minSize?: number;
+  /** Testo citato nella segnalazione di minSize, se il valore è solo una riga di un testo diviso: più righe, un avviso solo. */
+  warnText?: PdaSource;
   /** Passo fisso tra i caratteri (caselle a pettine stampate). */
   cellPitch?: number;
   /** Quante caselle ha il pettine: un testo più lungo si scrive di seguito, rimpicciolito, nello stesso spazio. */

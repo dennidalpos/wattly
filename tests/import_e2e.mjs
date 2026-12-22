@@ -278,9 +278,9 @@ try {
   const homi = await importText(hom.join('\r\n'));
   check(JSON.stringify(homs) === JSON.stringify(homi), 'omonimi: stesso esito in simulazione e importazione', JSON.stringify([homs, homi]));
   const warn = homi.outcomes.map((x) => (x.warnings || []).join());
-  check(/creata alla riga 2:/.test(warn[1]) && homi.outcomes[1].action === 'nuovo', 'omonimo di una scheda creata prima nel file: avviso con la riga, scheda creata', JSON.stringify(homi.outcomes[1]));
+  check(/^stesso nome .*creata alla riga 2:/.test(warn[1]) && homi.outcomes[1].action === 'nuovo', 'omonimo di una scheda creata prima nel file: avviso con la riga, scheda creata', JSON.stringify(homi.outcomes[1]));
   check(homi.outcomes[2].action === 'esistente' && !warn[2], 'stesso nome senza codici nel file: scheda riusata, nessun avviso', JSON.stringify(homi.outcomes[2]));
-  check([3, 4].every((i) => /scheda già presente/.test(warn[i]) && homi.outcomes[i].action === 'nuovo'), 'omonimo di una scheda salvata, con codici o doppia: avviso, scheda creata', JSON.stringify(homi.outcomes.slice(3, 5)));
+  check([3, 4].every((i) => /^stesso nome .*scheda già presente/.test(warn[i]) && homi.outcomes[i].action === 'nuovo'), 'omonimo di una scheda salvata, con codici o doppia: avviso, scheda creata', JSON.stringify(homi.outcomes.slice(3, 5)));
   check(!warn[0] && !warn[5] && !warn[6], 'nome nuovo o riga con un codice: nessun avviso', JSON.stringify(warn));
   check(homi.skipped === 0, 'omonimi: nessuna riga bloccata', homi.skipped);
   const single = (await importText('Nominativo\r\nNOME MAI VISTO')).outcomes[0];
@@ -307,19 +307,19 @@ try {
   const saved = await mk({ clientType: 'PRIVATE', cognome: 'GIALLI', nome: 'PIERO' });
   // riga del file, esito atteso (uguale con e senza avviso), avviso atteso
   const inv = [
-    ['PIERO GIALLI;', 'nuovo', /scheda già presente/],
+    ['PIERO GIALLI;', 'nuovo', /^nome con le stesse parole .*scheda già presente/],
     ['GIALLI PIERO;', 'esistente'],
     ['VIOLA ADA;', 'nuovo'],
-    ['Ada  Viola;', 'nuovo', /creata alla riga 4:/],
+    ['Ada  Viola;', 'nuovo', /^nome con le stesse parole .*creata alla riga 4:/],
     ['VIOLA ADA;', 'esistente'],
-    ['Viola, Àda;', 'nuovo', /creata alla riga 4:/],
+    ['Viola, Àda;', 'nuovo', /^nome con le stesse parole .*creata alla riga 4:/],
     ['VIOLA ADA ADA;', 'nuovo'],
     ['ADA MARIA VIOLA;', 'nuovo'],
     ['ADA VIOLANTE;', 'nuovo'],
     ['TURCHESE SERVIZI SRL;', 'nuovo'],
     ['TURCHESE SERVIZI SPA;', 'nuovo'],
     ['TURCHESE IMPIANTI SRL;', 'nuovo'],
-    ['SERVIZI TURCHESE SRL;', 'nuovo', /creata alla riga 11:/],
+    ['SERVIZI TURCHESE SRL;', 'nuovo', /^nome con le stesse parole .*creata alla riga 11:/],
     ['IMPIANTI TURCHESE SRL;IT001E13131313', 'nuovo']
   ];
   const invText = ['Nominativo;POD/PDR', ...inv.map((x) => x[0])].join('\r\n');
@@ -365,19 +365,19 @@ try {
   const long = new FormData();
   long.append('file', new Blob([['Nominativo', ...Array.from({ length: 5001 }, (_, i) => `Cliente ${i}`)].join('\n')]), 'lungo.csv');
   const lr = await A.call('POST', '/api/io/import/table/columns', long);
-  check(lr.status === 400 && /5001/.test(lr.body.error), 'oltre 5000 righe: errore chiaro, niente righe perse in silenzio', lr.body.error);
+  check(lr.status === 400 && /^Il file ha 5001 /.test(lr.body.error), 'oltre 5000 righe: errore chiaro, niente righe perse in silenzio', lr.body.error);
   check(!('sheets' in lr.body), 'CSV oltre 5000 righe: nessun foglio da scegliere', JSON.stringify(lr.body));
 
   // Foglio predefinito che non si legge: motivo ed elenco dei fogli, un altro si importa (#85)
   const tooLong = await book([['Archivio', [['Cliente'], ...Array.from({ length: 5001 }, (_, i) => [`Cliente ${i}`])]], ['Pochi', [['Note', 'Cliente'], ['x', 'FOGLIO SCELTO']]]]);
   for (const extra of [undefined, { mapping: '{"displayName":0}', dryRun: 'false' }]) {
     const r = await sheetCall(tooLong, '', extra);
-    check(r.status === 400 && /5001/.test(r.body.error) && r.body.sheet === 'Archivio' && r.body.sheets?.join() === 'Archivio,Pochi', `primo foglio oltre 5000 righe: motivo ed elenco dei fogli (${extra ? 'importazione' : 'colonne'})`, JSON.stringify(r.body));
+    check(r.status === 400 && /^Il foglio ha 5001 /.test(r.body.error) && r.body.sheet === 'Archivio' && r.body.sheets?.join() === 'Archivio,Pochi', `primo foglio oltre 5000 righe: motivo ed elenco dei fogli (${extra ? 'importazione' : 'colonne'})`, JSON.stringify(r.body));
   }
   const few = (await sheetCall(tooLong, 'Pochi')).body;
   check(few.sheet === 'Pochi' && few.mapping?.displayName === 1 && names(await sheetCall(tooLong, 'Pochi', { mapping: JSON.stringify(few.mapping), dryRun: 'false' })) === 'FOGLIO SCELTO', 'primo foglio oltre 5000 righe: un altro foglio si importa', JSON.stringify([few.sheet, few.mapping]));
   const blank = (await sheetCall(await book([['Vuoto', [['Cliente'], [' '], [' ']]], ['Pieno', [['Cliente'], ['FOGLIO PIENO']]]]))).body;
-  check(/righe di dati/.test(blank.error) && blank.sheets?.join() === 'Vuoto,Pieno', 'primo foglio con sole celle vuote: motivo ed elenco dei fogli', JSON.stringify(blank));
+  check(/^Il foglio non contiene righe di dati/.test(blank.error) && blank.sheets?.join() === 'Vuoto,Pieno', 'primo foglio con sole celle vuote: motivo ed elenco dei fogli', JSON.stringify(blank));
   const broken = await sheetCall(Buffer.from('non è un file Excel'));
   check(broken.status === 400 && /non leggibile/.test(broken.body.error) && !('sheets' in broken.body), 'file che non si apre: solo l\'errore', JSON.stringify(broken.body));
 

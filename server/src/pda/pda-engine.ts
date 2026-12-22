@@ -218,7 +218,8 @@ export async function fillPdaTemplate(
           // Più lettere che caselle: tutto il testo, rimpicciolito, nello spazio del pettine
           const s = fitSize(font, raw, size, spec.cellPitch ? spec.cellPitch * spec.combCells! : spec.maxWidth);
           if (spec.minSize && s < spec.minSize) {
-            const warning = `Testo troppo lungo per lo spazio sul modulo, stampato molto piccolo: "${raw}". Abbreviarlo o controllare la pagina`;
+            const cited = spec.warnText ? asText(resolvePdaSource(spec.warnText, data)) : raw;
+            const warning = `Testo troppo lungo per lo spazio sul modulo, stampato molto piccolo: "${cited}". Abbreviarlo o controllare la pagina`;
             if (!result.warnings.includes(warning)) result.warnings.push(warning);
           }
           drawVisualText(page, raw, spec.x + dx, spec.y, s, font, spec.vertical);

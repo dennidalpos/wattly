@@ -101,6 +101,14 @@ test('messaggi del server: fissi, con parti variabili, annidati, sconosciuti', (
     'same name as the record created from row 12: check that it is not a duplicate'
   );
   assert.equal(
+    messageToEnglish('nome con le stesse parole della scheda creata alla riga 12: controllare che non sia un doppione'),
+    'name with the same words as the record created from row 12: check that it is not a duplicate'
+  );
+  assert.equal(
+    messageToEnglish('Il foglio ha 5001 righe di dati: il massimo è 5000 per volta, dividerlo in più file'),
+    'The sheet has 5001 data rows: the maximum is 5000 at a time, split it into several files'
+  );
+  assert.equal(
     messageToEnglish('Testo troppo lungo per lo spazio sul modulo, stampato molto piccolo: "OFFERTA PROVA + LUCE". Abbreviarlo o controllare la pagina'),
     'Text too long for the space on the form, printed very small: "OFFERTA PROVA + LUCE". Shorten it or check the page'
   );
