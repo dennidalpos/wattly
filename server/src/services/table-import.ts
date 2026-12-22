@@ -429,13 +429,13 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
         const cap = read('residenzaCap', 'CAP', (v) => { const x = /^\d{3,4}$/.test(v) ? v.padStart(5, '0') : v; return validateCAP(x) ? x : null; });
         const prov = read('residenzaProv', 'Provincia', toProvince);
         const iban = read('iban', 'IBAN', (v) => validateIBAN(v).normalized && validateIBAN(v).ok ? validateIBAN(v).normalized! : null);
-        // Azienda: la scheda e le PDA leggono il titolare dai campi del legale rappresentante
+        // Azienda: la scheda e le PDA leggono il titolare dai campi del legale rappresentante, il fisso dal telefono aziendale
         const isBusiness = clientType === 'BUSINESS';
         const owner = !isBusiness ? null : cognome && nome ? { cognome, nome } : person ? ownerFromBusinessName(name, cf) : null;
         const notes = [get(r, 'clientNotes'), ...setAside].filter(Boolean).join('\n') || null;
         clientId = Number(sqlite.prepare(
           `INSERT INTO clients (assigned_agent_id, client_type, display_name, cognome, nome, codice_fiscale, partita_iva, ragione_sociale, rapp_cognome, rapp_nome, rapp_cf,
-             email, pec, cellulare, telefono_fisso, residenza_via, residenza_civ, residenza_cap, residenza_comune, residenza_prov, iban, notes,
+             email, pec, cellulare, ${clientType === 'PRIVATE' ? 'telefono_fisso' : 'tel_aziendale'}, residenza_via, residenza_civ, residenza_cap, residenza_comune, residenza_prov, iban, notes,
              import_ref, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
         ).run(
           o.agentId, clientType, name, cognome || null, nome || null, cf || null, piva || null, clientType === 'PRIVATE' ? null : cleanCompanyName(name),

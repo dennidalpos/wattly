@@ -97,6 +97,8 @@ export interface RuleCheckInput {
     sdi?: string | null;
     cellulare?: string | null;
     telefonoFisso?: string | null;
+    /** Businesses: the landline shown on the card */
+    telAziendale?: string | null;
     rappCellulare?: string | null;
     docTipo?: string | null;
     docNumero?: string | null;
@@ -529,7 +531,7 @@ export function evaluateSupplierRules(input: RuleCheckInput): RuleValidationRepo
     if (c.sdi && !validateSDI(c.sdi)) {
       blockers.push({ severity: 'BLOCKER', code: 'SDI_INVALID', title: 'Codice SDI non valido', detail: 'Deve avere esattamente 7 caratteri alfanumerici.' });
     }
-    if (r.requireLandlineAboveKwh && consumo !== null && consumo > r.requireLandlineAboveKwh && !c.telefonoFisso) {
+    if (r.requireLandlineAboveKwh && consumo !== null && consumo > r.requireLandlineAboveKwh && !c.telefonoFisso && !c.telAziendale) {
       warnings.push({
         severity: 'WARNING',
         code: 'LANDLINE_REQUIRED',

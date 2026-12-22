@@ -510,6 +510,14 @@ describe('regole dei fornitori: casi particolari luce e gas', async () => {
     assert.equal(expired({ clientType: 'BUSINESS', rappDocScadenza: day(5), docScadenza: day(-5) }), false);
     assert.equal(run({ clientType: 'CONDOMINIUM', rappCellulare: '3331234567' }, { requireMobileForAll: true }).blockers.some((b) => b.code === 'MOBILE_REQUIRED'), false);
   });
+  test('telefono fisso obbligatorio: vale anche il telefono aziendale', () => {
+    const warned = (client: Partial<Input['client']>) => evaluateSupplierRules({
+      supplierSlug: 'alfa',
+      supplierRules: { slug: 'alfa', name: 'Alfa', priorityRank: 1, isActiveMandate: true, allowedProfiles: ['BUSINESS'], allowedOperations: ['SWITCH'], requireLandlineAboveKwh: 1000 },
+      client: { clientType: 'BUSINESS', partitaIva: '12345678903', ...client }, supplyPoint: { commodity: 'LUCE', consumoAnnuo: 2000 }, contract: { commodity: 'LUCE', operationType: 'SWITCH' }
+    }).warnings.some((w) => w.code === 'LANDLINE_REQUIRED');
+    assert.deepEqual([warned({}), warned({ telAziendale: '0376111222' }), warned({ telefonoFisso: '0376111222' })], [true, false, false]);
+  });
   test('blocco P.IVA + uso domestico: per tutti o solo per una fornitura', () => {
     const blocked = (rule: boolean | 'LUCE' | 'GAS' | undefined, c: 'LUCE' | 'GAS' | 'DUAL') =>
       check({ blockVatNumberDomesticUse: rule }, true, c).blockers.some((b) => b.code === 'BORDERLINE_PIVA_DOMESTICO_BLOCKED');

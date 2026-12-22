@@ -158,6 +158,20 @@ try {
   const ownGot = [oc.rappCognome, oc.rappNome, oc.rappCf, oc.ragioneSociale].join('|');
   check(ownerRows.newClients === 1 && ownGot === 'VIOLA|PIETRO|VLIPTR80A01F205Z|BAR PROVA DI VIOLA PIETRO', 'azienda importata: legale rappresentante compilato', ownGot);
 
+  // Telefono fisso: su una scheda aziendale è il telefono aziendale, su una privata il telefono fisso
+  const phones = async () => {
+    const text = ['Nominativo;Tipo cliente;P.IVA;Telefono fisso;POD/PDR', 'TELEFONI PROVA SRL;Azienda;98765432103;0376111222;IT001E77777792', 'TELEFONI ADA;Privato;;0376333444;IT001E77777793'].join('\r\n');
+    const file = () => { const fd = new FormData(); fd.append('file', new Blob([text], { type: 'text/csv' }), 'telefoni.csv'); return fd; };
+    const fd = file();
+    fd.append('mapping', JSON.stringify((await A.call('POST', '/api/io/import/table/columns', file())).body.mapping));
+    fd.append('dryRun', 'false');
+    await A.call('POST', '/api/io/import/table', fd);
+    const list = (await A.call('GET', '/api/clients')).body.clients.filter((x) => /^TELEFONI/.test(x.displayName)).sort((x, y) => y.displayName.localeCompare(x.displayName));
+    return Promise.all(list.map(async (x) => { const c = (await A.call('GET', `/api/clients/${x.id}`)).body.client; return [c.telAziendale, c.telefonoFisso]; }));
+  };
+  const phoneGot = JSON.stringify(await phones());
+  check(phoneGot === '[["0376111222",null],[null,"0376333444"]]', 'telefono fisso importato nel campo che la scheda mostra', phoneGot);
+
   // Persona nuova con entrambe le schede nello stesso file: simulazione e importazione uguali
   const cfn = 'VRDGPP80A01H501W';
   const both = [`VERDI GIUSEPPE;${cfn};Azienda;;IT001E44444441`, `VERDI GIUSEPPE;${cfn};Privato;;IT001E44444442`, `VERDI GIUSEPPE;${cfn};Privato;;IT001E44444441`, `VERDI GIUSEPPE;${cfn};;;IT001E44444443`];
