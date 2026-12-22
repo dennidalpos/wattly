@@ -469,6 +469,8 @@ try {
       await p.fill('Livello', '4,5');
       await p.press('Enter');
       await p.see('Importo aggiunto al piano.');
+      // L'avviso arriva prima della tabella riletta dal server
+      await p.settled();
       check(await p.eval(`!!${row('4,5')}`), 'livello nella tabella dei piani');
       const twin = (await A.call('POST', '/api/mandates', { userId: (await A.call('GET', '/api/users')).body.users.find((u) => u.username === 'colori').id, kind: 'DIRETTO', supplierId: direct.supplierId })).body.mandate;
       await p.reload();
