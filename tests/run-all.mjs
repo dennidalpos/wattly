@@ -60,7 +60,11 @@ function runStep(s) {
       const out = Buffer.concat(chunks).toString('utf8');
       const pass = s.expect ? out.includes(s.expect) && code === 0 : code === s.expectCode;
       console.log(`${pass ? 'OK ' : 'ERR'} ${s.name} (${Math.round((Date.now() - t0) / 1000)}s)`);
-      if (!pass) console.log(out.split('\n').slice(-30).join('\n'));
+      if (!pass) {
+        // Le prove di un passo girano insieme: l'errore può stare molto prima delle ultime righe
+        const lines = out.split('\n');
+        console.log([...lines.slice(0, -30).filter((l) => l.startsWith('ERR')), ...lines.slice(-30)].join('\n'));
+      }
       resolve(pass);
     };
     child.on('error', (e) => { chunks.push(Buffer.from(String(e))); end(-1); });
