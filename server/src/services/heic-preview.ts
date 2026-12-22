@@ -37,9 +37,16 @@ export async function heicPreview(photo: string | Buffer, { signal, timeout = TI
   if ((typeof photo === 'string' ? (await fs.promises.stat(photo)).size : photo.length) > MAX_BYTES) {
     throw new HttpError(413, 'Anteprima non disponibile: la foto è troppo grande. Il file originale si può scaricare.');
   }
+  signal?.throwIfAborted();
   if (busy) {
     if (waiting.length >= MAX_WAITING) throw new HttpError(503, 'Troppe anteprime in preparazione: riprovare tra poco.');
-    await new Promise<void>((resolve) => { waiting.push(resolve); }); // the place passes from one to the next: busy stays true
+    // The place passes from one to the next: busy stays true. Whoever leaves while waiting frees the place in the queue at once
+    await new Promise<void>((resolve, reject) => {
+      const leave = () => { waiting.splice(waiting.indexOf(go), 1); reject(signal!.reason); };
+      const go = () => { signal?.removeEventListener('abort', leave); resolve(); };
+      waiting.push(go);
+      signal?.addEventListener('abort', leave, { once: true });
+    });
   }
   busy = true;
   try {
