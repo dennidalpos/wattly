@@ -24,13 +24,15 @@ const PLAN_COLUMNS: DataColumn<Plan, PlanCol>[] = [
 export function PortalPlansPage() {
   const { data, error, load } = useCommissions();
   const [savedGestore, setGestore] = useRememberedFilter('commissions.gestore');
-  const [profiloFilter, setProfiloFilter] = useRememberedFilter('commissions.profilo');
+  const [savedProfilo, setProfiloFilter] = useRememberedFilter('commissions.profilo');
   const [q, setQ] = useState('');
   const gestori = useMemo(() => [...new Set((data?.plans || []).map((p) => p.gestore))], [data]);
   // Mandante salvato non più presente (es. piano tolto dal portale): si mostra il primo disponibile
   const gestore = gestori.includes(savedGestore) ? savedGestore : gestori[0] || '';
   const ofGestore = useMemo(() => (data?.plans || []).filter((p) => p.gestore === gestore && p.offerta), [data, gestore]);
   const profili = useMemo(() => [...new Set(ofGestore.map((p) => p.profilo).filter(Boolean) as string[])].sort(), [ofGestore]);
+  // Come per il mandante: un profilo salvato che questo piano non ha non deve svuotare la tabella
+  const profiloFilter = profili.includes(savedProfilo) ? savedProfilo : '';
   const plans = useMemo(() => {
     const n = q.trim().toLowerCase();
     return ofGestore.filter(

@@ -9,6 +9,7 @@ import { plugin } from '../plugins/index.js';
 import { getAccount, getPortal, lastRun, LINK_ONLY, listPortals } from '../services/portal-accounts.js';
 import { ensurePortalMandate } from '../services/mandates.js';
 import { COMMISSION_ROWS, portalTotals } from '../services/commissions.js';
+import { portalPlansOf } from '../services/portal-plans.js';
 
 export const portalRouter = Router();
 portalRouter.use(requireAuth);
@@ -218,12 +219,7 @@ portalRouter.get('/commissions', (req, res) => {
        FROM righe WHERE ${scope} GROUP BY gestore ORDER BY pagate DESC`
     )
     .all(...args);
-  const plans = sqlite
-    .prepare(
-      `SELECT id, gestore, profilo, tipologia, offerta, livello, importo, importo_text as importoText, pdf_path IS NOT NULL as hasPdf, synced_at as syncedAt
-       FROM commission_plans WHERE user_id = ? ORDER BY gestore, profilo, tipologia, offerta`
-    )
-    .all(agent && all ? agent : user.id);
+  const plans = portalPlansOf(agent && all ? agent : user.id, plugin.portal);
   res.json({ year, totals, byMonth, bySupplier, plans, portals: portalTotals(all ? agent || null : user.id) });
 });
 

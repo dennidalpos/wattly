@@ -557,3 +557,31 @@ describe('importazione da Excel e CSV: lettura dei valori', async () => {
     for (const [text, name] of [['Eni', 'Eni'], ['Genial Energia', undefined], ['Alfa', 'Alfa Energia'], ['ALFA ENERGIA SPA', 'Alfa Energia'], ['Beta Gas srl', 'Beta Gas'], ['Beta', undefined], ['Energia', undefined]] as const) assert.equal(t.matchSupplier(list, text)?.name, name, text);
   });
 });
+
+describe('piani del portale', () => {
+  test('voci nascoste dal connettore: fuori dalle pagine, sempre nel database', async () => {
+    const { portalPlansOf } = await import('../src/services/portal-plans.js');
+    await (await import('../src/db/init.js')).initDatabase();
+    const now = '2026-01-01T00:00:00.000Z';
+    const user = Number(sqlite.prepare("INSERT INTO users (username, email, password_hash, full_name, role, created_at) VALUES ('piani', 'piani@example.com', 'x', 'Prova Piani', 'agent', ?)").run(now).lastInsertRowid);
+    const portal = (slug: string) => Number(sqlite.prepare("INSERT INTO portals (slug, name, base_url, adapter, created_at, updated_at) VALUES (?, ?, 'https://portale.example.com', 'prova', ?, ?)").run(slug, slug, now, now).lastInsertRowid);
+    const [one, two] = [portal('prova-uno'), portal('prova-due')];
+    const add = sqlite.prepare("INSERT INTO commission_plans (portal_id, user_id, gestore, tipologia, offerta, importo, pdf_path, synced_at) VALUES (?, ?, ?, ?, ?, 10, 'piano.pdf', ?)");
+    for (const [p, g, tip, off] of [[one, 'Alfa', 'Da nascondere', 'A1'], [one, 'Alfa', 'Luce', 'A2'], [two, 'Alfa', 'Da nascondere', 'A3'], [one, 'Beta', null, 'B1'], [one, 'Gamma', 'Mai vista', 'G1']] as const) add.run(p, user, g, tip, off, now);
+    const calls: string[] = [];
+    const offers = (connector?: Parameters<typeof portalPlansOf>[1]) => portalPlansOf(user, connector).map((r) => r.offerta).sort().join('|');
+    const hiddenPlans = (entries: Array<{ tipologia: string | null; offerta: string | null }>) => {
+      calls.push(entries.map((e) => e.offerta).sort().join('+'));
+      return entries.map((e) => e.tipologia === 'Da nascondere');
+    };
+    assert.equal(offers({ hiddenPlans }), 'A2|B1|G1', 'vuote e sconosciute visibili');
+    assert.deepEqual(calls.sort(), ['A1+A2', 'A3', 'B1', 'G1'], 'valutate per portale e gestore');
+    assert.equal(offers(undefined), 'A1|A2|A3|B1|G1', 'senza moduli privati si vede tutto');
+    assert.equal(offers({}), 'A1|A2|A3|B1|G1', 'connettore che non nasconde nulla');
+    assert.equal(offers({ hiddenPlans: () => [] }), 'A1|A2|A3|B1|G1', 'risposta incompleta: la voce resta visibile');
+    assert.equal((sqlite.prepare("SELECT COUNT(*) as c FROM commission_plans WHERE user_id = ? AND pdf_path = 'piano.pdf'").get(user) as { c: number }).c, 5);
+    const row = portalPlansOf(user, { hiddenPlans })[0] as unknown as Record<string, unknown>;
+    assert.equal(row.hasPdf, 1);
+    assert.ok(!('portalId' in row));
+  });
+});

@@ -267,6 +267,14 @@ try {
       await p.eval(`__t.choose(${mandante}, 'Mandante Uno')`);
       await p.see('Offerta 2');
       check(await p.eval("!__t.text().includes('Offerta 1 ')") && p.errors.length === 0, 'piani dal portale: offerte del mandante scelto', p.errors[0]);
+      // Scelte ricordate di un mandante non più mostrato: si apre il primo con tutte le sue offerte
+      // (uscendo dalla pagina si salvano le scelte in attesa: le si cambia dopo)
+      await p.goto(`${srv.base}/pratiche/riepilogo`);
+      await p.eval(`Promise.all([['gestore', 'Mandante Sparito'], ['profilo', 'Profilo Sparito']].map(([k, value]) =>
+        fetch('/api/preferences/filter.commissions.' + k, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value }) })))`);
+      await p.goto(`${srv.base}/provvigioni/portale`);
+      await p.until(`${mandante}?.value === 'Mandante Due'`, 'primo mandante al posto di quello sparito');
+      check(await p.eval(`document.querySelector('select[aria-label="Profilo"]').value === '' && __t.text().includes('Offerta 3')`), 'piani dal portale: mandante e profilo ricordati ma spariti non svuotano la tabella');
       // Tabelle interne: le colonne scelte restano dopo il ricaricamento
       await p.goto(`${srv.base}/pratiche/riepilogo`);
       const heads = () => p.eval("[...document.querySelectorAll('main table th')].map((x) => x.textContent.trim()).join('|')");

@@ -51,6 +51,11 @@ export interface PortalConnector {
   startScheduler(): void;
   /** Contract status file exported from the portal (Tools → contract status from a portal file). */
   importContractsFile?(portalId: number, userId: number, file: Buffer, source: string): Promise<unknown>;
+  /**
+   * Downloaded commission plans not to show (they stay in the database): receives all the entries of one supplier,
+   * returns one flag per entry. When in doubt the entry must stay visible.
+   */
+  hiddenPlans?(entries: Array<{ tipologia: string | null; offerta: string | null }>): boolean[];
 }
 
 export interface TerritorialCheckParams {
