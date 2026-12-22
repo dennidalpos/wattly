@@ -54,6 +54,18 @@ try {
   const B = await adminSession(base).catch(() => null);
   t.check(B === null, 'password iniziale non più valida dopo il riavvio');
   t.check((await close(srv)).ok && (await srv.exited) === 0, 'seconda chiusura');
+
+  // Avvio dai sorgenti (avvia_app.bat): Ctrl+C chiude allo stesso modo. Il segnale si simula dentro il processo:
+  // su Windows un altro programma non può mandarlo, `kill` lo terminerebbe di colpo.
+  const data = path.join(ROOT, 'sorgenti');
+  const ctrlC = "data:text/javascript,process.on('message',()=>process.emit('SIGINT'))";
+  const proc = spawn(process.execPath, ['--import', ctrlC, 'dist/server/src/index.js'], {
+    cwd: path.join(APP, 'server'), env: { ...env, APP_DATA_DIR: data }, stdio: ['ignore', 'ignore', 'ignore', 'ipc']
+  });
+  srv = { proc, exited: new Promise((resolve) => { proc.once('exit', resolve); }) };
+  await ready();
+  proc.send('ctrl+c');
+  t.check((await srv.exited) === 0 && !fs.existsSync(path.join(data, 'wattly.db-wal')), 'avvio dai sorgenti: Ctrl+C chiude il database');
 } catch (e) {
   t.check(false, 'prova interrotta', e.message);
 } finally {
