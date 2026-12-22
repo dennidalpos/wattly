@@ -142,7 +142,7 @@ supply codes. The mailbox password is stored encrypted and must be entered again
 | **Commissions** | *Amounts* (paid, to be invoiced, in progress, lost to a KO; with a portal connected, also the totals counted as on its dashboard), *Plans from the portal*, *Mandate plans* entered by hand when no portal is connected. |
 | **Offers and forms** | Principals' CTEs and forms, prefilled PDAs, data collection form and its PDF templates, principals' rules, feasibility check. |
 | **Mandates and portals** | The setup steps in order: *Agencies*, *Portals*, *Mandates*, *My sign-ins*. The bar at the top shows what is done and the next step. |
-| **Tools** | *Import clients* from any Excel/CSV with column mapping, *Statuses from file*, *Export* to Excel/CSV and database copy. |
+| **Tools** | *Import clients* from any Excel/CSV with column mapping and choice of the sheet, *Statuses from file*, *Export* to Excel/CSV and database copy. |
 | **Settings** | Personal password, personal preferences, about and credits and, depending on the role, organization and logo, email notices, users, roles, transfers, backups and activity log. |
 
 - **Checks on entry**: tax code, VAT number, IBAN, email, POD/PDR and duplicates (also between agents) are checked on save,
@@ -159,12 +159,14 @@ supply codes. The mailbox password is stored encrypted and must be entered again
 - **Consumption read from a bill**: it is proposed only if it covers about a year. In the first months some bills call "annual" the
   consumption since the supply started: the field then stays empty, to be filled in by hand.
   When the bill splits consumption by time band, the total is proposed.
+- **Names and price types on import**: a row with only the name that creates a record with a name already in use gives a warning, never a block.
+  Hybrid and fixed/variable prices are saved as *Mixed*; a price type that is not recognised is listed in the outcome and kept in the notes.
 - **Photos and scans**: "New client from a bill" also reads photos (JPG, PNG, HEIC, BMP, WEBP, turned ones too) and scanned PDFs. They are read
   on your PC, with no online service, in up to a minute. Only the first 4 pages of a scanned PDF are read; the page shows the progress, and the reading stops if you choose another file or leave. Some digits may be wrong: always check the data against the document.
 - **Technical data read from a bill**: voltage, phases, hourly price option and gas use category (C1, C2, C3…) are proposed only when the
   bill states them in full. "BT" without the volts, or a gas use cut short, is left for you to choose.
 - **Attachments next to the data**: the identity document sits next to its fields, bills next to each supply, the signed
-  contract next to each contract. Data that only some supplier forms ask for, such as the residence of a company's legal
+  contract next to each contract. HEIC photos from an iPhone are shown too: the preview is a converted copy, the original file does not change. Data that only some supplier forms ask for, such as the residence of a company's legal
   representative, is under *Other details*; that residence is also on the company data collection form.
 - **Commissions without a portal**: agreed amounts are entered by supplier and, if needed, by offer, level, client type, supply and
   period. New contracts with no expected commission take the most specific valid amount. The agent's **commission level** (e.g. 4.5) is set in

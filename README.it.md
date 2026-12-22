@@ -134,7 +134,7 @@ clienti e codici delle forniture. La password della casella è cifrata e va risc
 | **Provvigioni** | *Importi* (pagate, da fatturare, in lavorazione, perse per KO; con un portale collegato, anche i totali contati come nella sua dashboard), *Piani dal portale* con PDF, *Piani dei mandati* inseriti a mano per chi non ha un portale collegato. |
 | **Offerte e moduli** | CTE e modulistica dei mandanti, PDA precompilate, scheda raccolta dati e suoi modelli PDF, regole dei mandanti, verifica di fattibilità. |
 | **Mandati e portali** | I passi per iniziare, in ordine: *Agenzie*, *Portali*, *Mandati* (con i codici agente: nessuno, uno o più per mandato), *I miei accessi*. In alto si vede cosa è fatto e qual è il prossimo passo. |
-| **Strumenti** | *Importa clienti* da qualsiasi Excel/CSV con colonne abbinabili, *Stati da file* del portale, *Esporta* in Excel/CSV e copia del database. |
+| **Strumenti** | *Importa clienti* da qualsiasi Excel/CSV con colonne abbinabili e scelta del foglio, *Stati da file* del portale, *Esporta* in Excel/CSV e copia del database. |
 | **Impostazioni** | Password personale, preferenze personali, informazioni e crediti; secondo i permessi del ruolo: organizzazione e logo, avvisi email, utenti, ruoli e permessi, trasferimenti, copie di sicurezza e registro attività. |
 
 I dati inseriti a mano sono controllati al salvataggio (codice fiscale, P.IVA, IBAN, email, POD/PDR, doppioni anche tra
@@ -157,7 +157,7 @@ contatti e indirizzo, documento d'identità, pagamento); i dati chiesti solo da 
 residenza del legale rappresentante di un'azienda) sono in *Altri dati*, chiusi finché non servono; quella residenza
 è anche nella Scheda raccolta dati per aziende. Il file originale sta accanto ai dati a cui si riferisce: documento d'identità (o visura) accanto ai
 suoi campi, bollette accanto a ogni utenza, contratto firmato accanto a ogni pratica. *Tutti gli allegati* elenca ogni
-file e permette di collegarlo a un'utenza o a una pratica.
+file e permette di collegarlo a un'utenza o a una pratica. Si vedono anche le foto HEIC dell'iPhone: l'anteprima è una copia convertita, il file originale non cambia.
 
 **Utenze**: la matita accanto a un POD/PDR modifica codice, indirizzo, consumo, potenza, contatore e dati catastali. L'utenza è
 all'indirizzo del cliente oppure a un suo indirizzo completo, ed è quello che finisce sui moduli. Luce e gas non si scambiano.
@@ -165,6 +165,9 @@ all'indirizzo del cliente oppure a un suo indirizzo completo, ed è quello che f
 **Consumo letto dalla bolletta**: viene proposto solo se copre circa un anno. Nei primi mesi alcune bollette chiamano "annuo" il
 consumo dall'inizio della fornitura: in quel caso il campo resta vuoto e si compila a mano.
 Se la bolletta divide il consumo per fasce, viene proposto il totale.
+
+**Nomi e tipi prezzo in importazione**: una riga con il solo nome che crea una scheda omonima dà un avviso, mai un blocco.
+I prezzi ibridi e fisso/variabile diventano *Mista*; un tipo prezzo non riconosciuto è detto nell'esito e resta nelle note.
 
 **Foto e scansioni**: "Nuovo cliente da bolletta" legge anche foto (JPG, PNG, HEIC, BMP, WEBP, pure girate) e PDF scansionati. La lettura
 avviene sul PC, senza servizi online, e può richiedere fino a un minuto. Dei PDF scansionati si leggono le prime 4 pagine; la pagina dice a che punto è la lettura, che si ferma se scegli un altro file o esci. Qualche cifra può essere sbagliata: i dati vanno sempre confrontati con il documento.
