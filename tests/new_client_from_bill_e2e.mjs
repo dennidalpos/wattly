@@ -134,6 +134,20 @@ try {
   const badNum = await create([{ commodity: 'LUCE', code: '', consumoAnnuo: 'tanto' }]);
   check(badCap.status === 400 && /^Utenza 1: CAP/.test(badCap.body.error) && badNum.status === 400 && db.prepare('SELECT COUNT(*) as n FROM clients').get().n === before, 'CAP e numero non validi: errore e nessuna scheda', JSON.stringify([badCap.body, badNum.body]));
 
+  // Formato non previsto, inviato senza passare dalla pagina: 400 con il motivo e nulla di salvato
+  const saved = () => JSON.stringify([files().sort(), ...['clients', 'supply_points', 'media_files'].map((t) => db.prepare(`SELECT COUNT(*) as n FROM ${t}`).get().n)]);
+  const savedBefore = saved();
+  for (const route of ['analyze', 'create-client']) {
+    for (const [name, shownExt] of [['bolletta.TXT', '.txt'], ['bolletta', 'senza estensione']]) {
+      const form = new FormData();
+      form.append('data', JSON.stringify({ client: { clientType: 'PRIVATE', cognome: 'ZZTEST', nome: 'FORMATO' }, supplyPoints: [{ commodity: 'LUCE', code: '' }] }));
+      form.append('file', new Blob([bill]), name);
+      const r = await A.call('POST', `/api/extraction/${route}`, form);
+      check(r.status === 400 && r.body.error === `Formato non supportato: ${shownExt}`, `${route}, file ${shownExt}: 400 con il motivo`, `${r.status} ${JSON.stringify(r.body)}`);
+    }
+  }
+  check(saved() === savedBefore, 'formato non previsto: nessuna scheda, utenza o file salvato');
+
   // 3. Permessi
   check((await session(srv.base, UA).call('POST', '/api/extraction/analyze', new FormData())).status === 401, 'senza login: 401');
   db.close();

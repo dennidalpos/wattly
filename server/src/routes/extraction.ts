@@ -27,7 +27,7 @@ const memUpload = multer({
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
     if (!['.pdf', '.jpg', '.jpeg', '.png', '.heic', '.bmp', '.webp'].includes(ext)) {
-      cb(new Error(`Formato non supportato: ${ext}`));
+      cb(new HttpError(400, `Formato non supportato: ${ext || 'senza estensione'}`));
       return;
     }
     cb(null, true);
