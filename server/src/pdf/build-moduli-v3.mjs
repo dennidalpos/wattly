@@ -1214,6 +1214,9 @@ function injectAcroForm(pdfBuf, measureData, jsCode, mark = '') {
   return Buffer.concat(chunks);
 }
 
+// Da un prompt amministratore Edge e Chrome si rilanciano senza quei diritti e l'output andrebbe perso
+const BROWSER_ARGS = ['--do-not-de-elevate', '--headless=new', '--disable-gpu', '--no-sandbox'];
+
 function buildOne(browser, name, htmlContent, outPath, jsCode, mark) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'moduli-v3-'));
   const htmlPath = path.join(tmpDir, `${name}.html`);
@@ -1223,7 +1226,7 @@ function buildOne(browser, name, htmlContent, outPath, jsCode, mark) {
 
   try {
     const dom = execFileSync(browser, [
-      '--headless=new', '--disable-gpu', '--no-sandbox', '--virtual-time-budget=2000', '--dump-dom', fileUrl
+      ...BROWSER_ARGS, '--virtual-time-budget=2000', '--dump-dom', fileUrl
     ], { encoding: 'utf8', maxBuffer: 25 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
 
     const m = dom.match(/<script id="__MEASURE_DATA__" type="application\/json">([\s\S]*?)<\/script>/);
@@ -1234,7 +1237,7 @@ function buildOne(browser, name, htmlContent, outPath, jsCode, mark) {
     }
 
     execFileSync(browser, [
-      '--headless=new', '--disable-gpu', '--no-sandbox', '--no-pdf-header-footer', `--print-to-pdf=${rawPdfPath}`, fileUrl
+      ...BROWSER_ARGS, '--no-pdf-header-footer', `--print-to-pdf=${rawPdfPath}`, fileUrl
     ], { stdio: 'pipe' });
 
     const rawPdfBuf = fs.readFileSync(rawPdfPath);

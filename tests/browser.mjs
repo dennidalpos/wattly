@@ -79,8 +79,9 @@ function pageHelpers() {
 
 export async function openBrowser() {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_browser_'));
+  // Da un prompt amministratore Edge e Chrome si rilanciano senza quei diritti: il processo avviato qui finirebbe subito e la pulizia non troverebbe l'altro
   const proc = spawn(findBrowser(), [
-    '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check',
+    '--do-not-de-elevate', '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check',
     '--disable-gpu', '--disable-extensions', '--disable-background-networking', '--disable-sync', '--hide-scrollbars', '--lang=it-IT', 'about:blank'
   ], { stdio: 'ignore' });
   const cleanup = async () => {
