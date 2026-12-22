@@ -159,7 +159,7 @@ supply codes. The mailbox password is stored encrypted and must be entered again
 - **Consumption read from a bill**: it is proposed only if it covers about a year. In the first months some bills call "annual" the
   consumption since the supply started: the field then stays empty, to be filled in by hand.
   When the bill splits consumption by time band, the total is proposed.
-- **Names and price types on import**: a row with only the name that creates a record with a name already in use gives a warning, never a block.
+- **Names and price types on import**: a row with only the name that creates a record with a name already in use, also with its words in another order, gives a warning, never a block.
   Hybrid and fixed/variable prices are saved as *Mixed*; a price type that is not recognised is listed in the outcome and kept in the notes.
 - **Photos and scans**: "New client from a bill" also reads photos (JPG, PNG, HEIC, BMP, WEBP, turned ones too) and scanned PDFs. They are read
   on your PC, with no online service, in up to a minute. Only the first 4 pages of a scanned PDF are read; the page shows the progress, and the reading stops if you choose another file or leave. Some digits may be wrong: always check the data against the document.

@@ -52,6 +52,8 @@ export interface ParsedTable { sheet: string; /** Fogli con dati tra cui sceglie
 interface GridRow { n: number; cells: string[] }
 const MAX_ROWS = 5000;
 
+/** Nome senza l'ordine delle parole ("ROSSI MARIO" = "Mario Rossi"): solo per l'avviso di omonimia, mai per scegliere la scheda. */
+const anyOrder = (name: string) => norm(name).split(/[\s,]+/).filter(Boolean).sort().join(' ');
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[_\-.]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 function cellText(v: ExcelJS.CellValue): string {
@@ -332,8 +334,11 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
   const uncoded = new Map<string, number[]>();
   // Nomi già usati nel portafoglio di destinazione (mai in quelli di altri agenti): null se la scheda c'era già, altrimenti la riga che l'ha creata
   const usedNames = new Map<string, number | null>();
+  // Gli stessi nomi senza l'ordine delle parole
+  const usedWords = new Map<string, number | null>();
   for (const x of sqlite.prepare("SELECT id, display_name as name, COALESCE(codice_fiscale, '') = '' AND COALESCE(partita_iva, '') = '' as uncoded FROM clients WHERE assigned_agent_id = ?").all(o.agentId) as Array<{ id: number; name: string; uncoded: number }>) {
     usedNames.set(norm(x.name), null);
+    usedWords.set(anyOrder(x.name), null);
     if (x.uncoded) uncoded.set(norm(x.name), [...(uncoded.get(norm(x.name)) || []), x.id]);
   }
 
@@ -434,13 +439,17 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
           .run(clientId, today, 'Scheda creata da importazione', `Importata da ${o.userName} dal file "${o.fileName}" (riga ${rowNo})`, o.userId, now);
         createdByKey.set(person ? `${cf}|${clientType}` : key, clientId);
         details.push('nuova scheda');
-        const homonym = usedNames.get(norm(name));
+        const sameWords = usedWords.get(anyOrder(name));
+        const written = usedNames.get(norm(name));
+        // Prima il nome scritto uguale, poi le stesse parole in un altro ordine
+        const homonym = written !== undefined ? written : sameWords;
         if (nameOnly && homonym !== undefined) {
           warnings.push(homonym === null
             ? 'stesso nome di una scheda già presente: controllare che non sia un doppione'
             : `stesso nome della scheda creata alla riga ${homonym}: controllare che non sia un doppione`);
         }
-        if (homonym === undefined) usedNames.set(norm(name), rowNo);
+        if (written === undefined) usedNames.set(norm(name), rowNo);
+        if (sameWords === undefined) usedWords.set(anyOrder(name), rowNo);
       }
       // Codici della riga ricordati per le righe successive della stessa persona
       if (person && (fromFile || action === 'nuovo')) {

@@ -303,6 +303,37 @@ try {
   const ga = await homG(A, { agentId: String(gid) });
   check(!ga[0].warnings && ga[1].warnings?.length === 1, 'admin per conto dell\'agente: conta il portafoglio di destinazione', JSON.stringify(ga));
 
+  // Stesse parole in un altro ordine: solo un avviso, la scheda della riga è quella di prima (#86)
+  const saved = await mk({ clientType: 'PRIVATE', cognome: 'GIALLI', nome: 'PIERO' });
+  // riga del file, esito atteso (uguale con e senza avviso), avviso atteso
+  const inv = [
+    ['PIERO GIALLI;', 'nuovo', /scheda già presente/],
+    ['GIALLI PIERO;', 'esistente'],
+    ['VIOLA ADA;', 'nuovo'],
+    ['Ada  Viola;', 'nuovo', /creata alla riga 4:/],
+    ['VIOLA ADA;', 'esistente'],
+    ['Viola, Àda;', 'nuovo', /creata alla riga 4:/],
+    ['VIOLA ADA ADA;', 'nuovo'],
+    ['ADA MARIA VIOLA;', 'nuovo'],
+    ['ADA VIOLANTE;', 'nuovo'],
+    ['TURCHESE SERVIZI SRL;', 'nuovo'],
+    ['TURCHESE SERVIZI SPA;', 'nuovo'],
+    ['TURCHESE IMPIANTI SRL;', 'nuovo'],
+    ['SERVIZI TURCHESE SRL;', 'nuovo', /creata alla riga 11:/],
+    ['IMPIANTI TURCHESE SRL;IT001E13131313', 'nuovo']
+  ];
+  const invText = ['Nominativo;POD/PDR', ...inv.map((x) => x[0])].join('\r\n');
+  const invs = await importText(invText, true);
+  const invi = await importText(invText);
+  check(JSON.stringify(invs) === JSON.stringify(invi), 'nomi invertiti: stesso esito in simulazione e importazione', JSON.stringify([invs, invi]));
+  check(inv.every((x, i) => invi.outcomes[i].action === x[1]) && invi.newClients === 12 && invi.existingClients === 1 && invi.skipped === 0, 'nomi invertiti: schede create e riusate come senza avviso', JSON.stringify(invi));
+  const invw = invi.outcomes.map((x) => x.warnings || []);
+  check(inv.every((x, i) => !x[2] || (invw[i].length === 1 && x[2].test(invw[i][0]))), 'nomi invertiti: avviso con schede salvate e tra righe del file', JSON.stringify(invw));
+  check(inv.every((x, i) => x[2] || !invw[i].length), 'nomi solo simili, di persone e aziende: nessun avviso', JSON.stringify(invw));
+  check(/riconosciuto dal nome/.test(invi.outcomes[1].detail), 'nome scritto uguale: vale la scheda salvata, non quella invertita', invi.outcomes[1].detail);
+  const gialli = (await A.call('GET', '/api/clients')).body.clients.filter((x) => /GIALLI/.test(x.displayName));
+  check(gialli.length === 2 && gialli.some((x) => x.id === saved.id && x.displayName === 'GIALLI PIERO') && gialli.some((x) => x.displayName === 'PIERO GIALLI'), 'nomi invertiti: due schede separate, quella salvata non cambia', JSON.stringify(gialli.map((x) => x.displayName)));
+
   // File Excel con più fogli: scelta del foglio, predefinito il primo con dati (#73)
   const book = async (sheets) => {
     const w = new ExcelJS.Workbook();

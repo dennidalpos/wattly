@@ -166,7 +166,7 @@ all'indirizzo del cliente oppure a un suo indirizzo completo, ed è quello che f
 consumo dall'inizio della fornitura: in quel caso il campo resta vuoto e si compila a mano.
 Se la bolletta divide il consumo per fasce, viene proposto il totale.
 
-**Nomi e tipi prezzo in importazione**: una riga con il solo nome che crea una scheda omonima dà un avviso, mai un blocco.
+**Nomi e tipi prezzo in importazione**: una riga con il solo nome che crea una scheda omonima, anche con le parole in un altro ordine, dà un avviso, mai un blocco.
 I prezzi ibridi e fisso/variabile diventano *Mista*; un tipo prezzo non riconosciuto è detto nell'esito e resta nelle note.
 
 **Foto e scansioni**: "Nuovo cliente da bolletta" legge anche foto (JPG, PNG, HEIC, BMP, WEBP, pure girate) e PDF scansionati. La lettura
