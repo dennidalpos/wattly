@@ -59,7 +59,9 @@ try {
   check(broken.isScan === true && !broken.suggestion, 'foto non leggibile: si compila a mano', JSON.stringify(broken).slice(0, 160));
 
   // Foto HEIC appena scelta: anteprima JPEG, senza salvare nulla
-  const files = () => fs.readdirSync(DATA, { recursive: true }).filter((f) => !/\.db(-\w+)?$|\.log$/.test(f)).sort().join('|');
+  // Al primo avvio il server prepara i modelli PDF in <dati>/templates: questa risposta arriva quando ha finito, così non compaiono durante il confronto
+  await A.call('GET', '/api/pdf-forms/templates/privati/blank');
+  const files = () => fs.readdirSync(DATA, { recursive: true }).filter((f) => !/^wattly\.db(-\w+)?$|^logs[\\/]/.test(f));
   const rows = () => db.prepare('SELECT COUNT(*) as n FROM media_files').get().n;
   const [filesBefore, rowsBefore] = [files(), rows()];
   const show = (buf, name, who = A) => {
@@ -81,7 +83,9 @@ try {
   }
   check((await A.call('POST', '/api/extraction/preview', new FormData())).status === 400, 'anteprima HEIC senza file: 400');
   check((await show(heic, 'foto.heic', session(srv.base, UA))).status === 401, 'anteprima HEIC senza accesso: 401');
-  check(files() === filesBefore && rows() === rowsBefore, 'anteprima HEIC: nessun file e nessun allegato salvato');
+  const filesAfter = files();
+  const changed = [...filesAfter.filter((f) => !filesBefore.includes(f)).map((f) => `+${f}`), ...filesBefore.filter((f) => !filesAfter.includes(f)).map((f) => `-${f}`)];
+  check(changed.length === 0 && rows() === rowsBefore, 'anteprima HEIC: nessun file e nessun allegato salvato', changed.join(' '));
 
   // Avanzamento e lettura annullata: chi se ne va non fa aspettare gli altri
   const start = (readId, buf, name, signal) => {
