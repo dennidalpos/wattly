@@ -14,6 +14,7 @@ try {
   await srv.ready();
   const A = await adminSession(srv.base, UA);
   const db = new DatabaseSync(path.join(DATA, 'wattly.db'), { readOnly: true });
+  db.exec('PRAGMA busy_timeout = 5000;'); // il server può scrivere nello stesso momento
   const bill = await fakeBillPdf();
 
   // Un cliente già presente con lo stesso POD: deve essere segnalato

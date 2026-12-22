@@ -54,6 +54,7 @@ try {
   srv.stop();
   await stopped;
   const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
+  db.exec('PRAGMA busy_timeout = 5000;'); // il server può scrivere nello stesso momento
   db.prepare("UPDATE users SET password_hash = ?, must_change_password = 0 WHERE username = 'admin'").run(hashOf('admin'));
   db.close();
   srv = startServer(DATA, 3420);

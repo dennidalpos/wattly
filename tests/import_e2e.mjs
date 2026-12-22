@@ -239,6 +239,7 @@ try {
   const twin = 'IT001E99999991';
   const spL = await mkSp({ clientId: noCode.id, commodity: 'LUCE', code: twin });
   const dbw = new DatabaseSync(path.join(DATA, 'wattly.db'));
+  dbw.exec('PRAGMA busy_timeout = 5000;'); // il server può scrivere nello stesso momento
   // Come nei dati arrivati da altri archivi: stesso codice su luce e gas, e un codice scritto male
   dbw.prepare("INSERT INTO supply_points (client_id, commodity, code, created_at, updated_at) SELECT client_id, 'GAS', code, created_at, updated_at FROM supply_points WHERE id = ?").run(spL.id);
   dbw.prepare("UPDATE supply_points SET id = id + 1000 WHERE id = ?").run(spL.id);
