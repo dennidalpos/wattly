@@ -96,7 +96,10 @@ function parseCsv(text: string): GridRow[] {
   return rows;
 }
 
-/** Legge il foglio chiesto, altrimenti il primo con dati (o il CSV): intestazioni = prima riga non vuota. */
+/**
+ * Legge il foglio chiesto, altrimenti il primo con dati (o il CSV): intestazioni = prima riga non vuota.
+ * Se il foglio non va bene, l'errore porta `sheet` e `sheets`: la pagina può farne scegliere un altro.
+ */
 export async function parseTable(buf: Buffer, fileName: string, wanted = ''): Promise<ParsedTable> {
   let sheet = 'CSV';
   let sheets: string[] = [];
@@ -123,8 +126,9 @@ export async function parseTable(buf: Buffer, fileName: string, wanted = ''): Pr
   } else {
     throw new HttpError(400, 'Formato non supportato: usare .xlsx o .csv (i vecchi .xls vanno salvati come .xlsx)');
   }
-  if (grid.length < 2) throw new HttpError(400, 'Il file non contiene righe di dati sotto le intestazioni');
-  if (grid.length - 1 > MAX_ROWS) throw new HttpError(400, `Il file ha ${grid.length - 1} righe di dati: il massimo è ${MAX_ROWS} per volta, dividerlo in più file`);
+  const choice = sheets.length ? { sheet, sheets } : undefined;
+  if (grid.length < 2) throw new HttpError(400, 'Il file non contiene righe di dati sotto le intestazioni', choice);
+  if (grid.length - 1 > MAX_ROWS) throw new HttpError(400, `Il file ha ${grid.length - 1} righe di dati: il massimo è ${MAX_ROWS} per volta, dividerlo in più file`, choice);
   const headers = grid[0].cells.map((h, i) => h || `Colonna ${i + 1}`);
   const data = grid.slice(1);
   return { sheet, sheets, headers, rows: data.map((r) => headers.map((_, i) => (r.cells[i] ?? '').trim())), rowNumbers: data.map((r) => r.n) };

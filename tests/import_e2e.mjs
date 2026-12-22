@@ -335,6 +335,20 @@ try {
   long.append('file', new Blob([['Nominativo', ...Array.from({ length: 5001 }, (_, i) => `Cliente ${i}`)].join('\n')]), 'lungo.csv');
   const lr = await A.call('POST', '/api/io/import/table/columns', long);
   check(lr.status === 400 && /5001/.test(lr.body.error), 'oltre 5000 righe: errore chiaro, niente righe perse in silenzio', lr.body.error);
+  check(!('sheets' in lr.body), 'CSV oltre 5000 righe: nessun foglio da scegliere', JSON.stringify(lr.body));
+
+  // Foglio predefinito che non si legge: motivo ed elenco dei fogli, un altro si importa (#85)
+  const tooLong = await book([['Archivio', [['Cliente'], ...Array.from({ length: 5001 }, (_, i) => [`Cliente ${i}`])]], ['Pochi', [['Note', 'Cliente'], ['x', 'FOGLIO SCELTO']]]]);
+  for (const extra of [undefined, { mapping: '{"displayName":0}', dryRun: 'false' }]) {
+    const r = await sheetCall(tooLong, '', extra);
+    check(r.status === 400 && /5001/.test(r.body.error) && r.body.sheet === 'Archivio' && r.body.sheets?.join() === 'Archivio,Pochi', `primo foglio oltre 5000 righe: motivo ed elenco dei fogli (${extra ? 'importazione' : 'colonne'})`, JSON.stringify(r.body));
+  }
+  const few = (await sheetCall(tooLong, 'Pochi')).body;
+  check(few.sheet === 'Pochi' && few.mapping?.displayName === 1 && names(await sheetCall(tooLong, 'Pochi', { mapping: JSON.stringify(few.mapping), dryRun: 'false' })) === 'FOGLIO SCELTO', 'primo foglio oltre 5000 righe: un altro foglio si importa', JSON.stringify([few.sheet, few.mapping]));
+  const blank = (await sheetCall(await book([['Vuoto', [['Cliente'], [' '], [' ']]], ['Pieno', [['Cliente'], ['FOGLIO PIENO']]]]))).body;
+  check(/righe di dati/.test(blank.error) && blank.sheets?.join() === 'Vuoto,Pieno', 'primo foglio con sole celle vuote: motivo ed elenco dei fogli', JSON.stringify(blank));
+  const broken = await sheetCall(Buffer.from('non è un file Excel'));
+  check(broken.status === 400 && /non leggibile/.test(broken.body.error) && !('sheets' in broken.body), 'file che non si apre: solo l\'errore', JSON.stringify(broken.body));
 
   // Esportazione CSV: importi con la virgola, formule rese innocue
   await A.call('POST', '/api/contracts', { clientId: bianchi.id, supplierId: (await A.call('GET', '/api/suppliers')).body.suppliers[0].id, commodity: 'LUCE', commissionPaid: 12.5, notes: '=1+1' });

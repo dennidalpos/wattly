@@ -336,6 +336,26 @@ try {
       await p.click('button', '1. Simula importazione');
       await p.see('Attenzione: stesso nome della scheda creata alla riga 2');
       check(p.errors.length === 0, 'importazione: avviso di omonimia nella simulazione, nessun errore JavaScript', p.errors[0]);
+      // Primo foglio oltre il limite: si vede il motivo e se ne importa un altro (#85)
+      const wbLong = new ExcelJS.Workbook();
+      wbLong.addWorksheet('Archivio').addRows([['Cliente'], ...Array.from({ length: 5001 }, (_, i) => [`Cliente ${i}`])]);
+      wbLong.addWorksheet('Pochi').addRows([['Note', 'Cliente'], ['x', 'FOGLIO SCELTO']]);
+      const xlsxLong = path.join(DATA, 'fogli-lungo.xlsx');
+      await wbLong.xlsx.writeFile(xlsxLong);
+      await p.upload('main input[type=file]', [xlsxLong]);
+      await p.see('Il file ha 5001 righe di dati');
+      await p.see('Il foglio «Archivio» non si può importare');
+      check(await p.eval("__t.field('Foglio da importare').value === 'Archivio' && !__t.button('1. Simula importazione')"), 'importazione: primo foglio troppo lungo, motivo e scelta del foglio');
+      await p.choose('Foglio da importare', 'Pochi');
+      await p.see('Foglio «Pochi»');
+      check(await p.eval("!document.querySelector('main [role=alert]') && __t.field('Nome completo / Ragione sociale').value === '1'"), 'importazione: scelto un altro foglio, errore sparito e colonne abbinate');
+      await p.click('button', '1. Simula importazione');
+      await p.see('Simulazione (nulla è stato salvato): 1 righe');
+      await p.click('button', '2. Importa');
+      await p.see('Importare i dati?');
+      await p.click('button', 'Importa');
+      await p.see('Importazione completata: 1 righe');
+      check(p.errors.length === 0, 'importazione: foglio scelto importato, nessun errore JavaScript', p.errors[0]);
     }),
     group('Scheda raccolta dati', async () => {
       const p = await browser.newPage();

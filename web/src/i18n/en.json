@@ -203,6 +203,7 @@
   "Mandato delle pratiche": "Contracts' mandate",
   "Foglio da importare": "Sheet to import",
   "Cambiando foglio le colonne si abbinano di nuovo.": "Changing sheet maps the columns again.",
+  "Il foglio «{{sheet}}» non si può importare: sceglierne un altro.": "The sheet “{{sheet}}” cannot be imported: choose another one.",
   "Attenzione: {{v}}": "Warning: {{v}}",
   "— nessuno —": "— none —",
   "Clienti già presenti: aggiungere utenze e pratiche alla scheda esistente": "Clients already on record: add supplies and contracts to the existing record",

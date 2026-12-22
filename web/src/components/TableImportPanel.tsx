@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FileSpreadsheet, Upload } from 'lucide-react';
-import { api, can } from '../api/client';
+import { api, ApiError, can } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from './ConfirmDialog';
 import { Checkbox, Button, buttonClass, Field, Select, useFormSnapshot, CardHeader, cardClass } from './ui';
@@ -23,6 +23,8 @@ export function TableImportPanel() {
   const canAll = can(user, 'clients.all');
   const [file, setFile] = useState<File | null>(null);
   const [cols, setCols] = useState<Columns | null>(null);
+  /** Foglio predefinito che non si legge: si mostrano i fogli del file per sceglierne un altro */
+  const [unread, setUnread] = useState<Pick<Columns, 'sheet' | 'sheets'> | null>(null);
   const [mapping, setMapping] = useState<Record<string, number>>({});
   const [users, setUsers] = useState<UserOpt[]>([]);
   const [agentId, setAgentId] = useState<string>(user ? String(user.id) : '');
@@ -57,16 +59,20 @@ export function TableImportPanel() {
       fd.append('file', f);
       if (sheet) fd.append('sheet', sheet);
       const r = await api<Columns>('/api/io/import/table/columns', { method: 'POST', body: fd });
-      setCols(r);
+      setCols(r); setUnread(null);
       setMapping(r.mapping);
       mapSnap.markSaved(r.mapping);
-    } catch (e) { setErr((e as Error).message); }
+    } catch (e) {
+      setErr((e as Error).message);
+      const d = e instanceof ApiError ? e.data : {};
+      if (Array.isArray(d.sheets)) setUnread({ sheet: String(d.sheet), sheets: d.sheets.map(String) });
+    }
     finally { setBusy(false); }
   };
 
   const pickFile = async (f: File | undefined) => {
     if (!f) return;
-    setCols(null); setFile(f);
+    setCols(null); setUnread(null); setFile(f);
     await readColumns(f);
   };
 
@@ -99,6 +105,14 @@ export function TableImportPanel() {
     setBusy(true); setErr('');
     try { setDone((await send(false)) || null); setPreview(null); mapSnap.markSaved(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
+
+  const sheetSelect = (c: Pick<Columns, 'sheet' | 'sheets'>, hint: string) => file && c.sheets.length > 1 && (
+    <Field label={tr('Foglio da importare')} hint={hint} className="max-w-sm">
+      <Select value={c.sheet} disabled={busy} onChange={(e) => void readColumns(file, e.target.value)}>
+        {c.sheets.map((s) => <option key={s} value={s}>{s}</option>)}
+      </Select>
+    </Field>
+  );
 
   const groups = useMemo(() => {
     const g = new Map<string, Field[]>();
@@ -134,16 +148,11 @@ export function TableImportPanel() {
           <input type="file" accept=".xlsx,.csv,.txt" className="sr-only" onChange={(e) => { void pickFile(e.target.files?.[0]); e.target.value = ''; }} />
         </label>
         {err && <div role="alert" className="p-2.5 rounded bg-rose-50 text-rose-800 text-xs font-semibold">{err}</div>}
+        {!cols && unread && sheetSelect(unread, tr('Il foglio «{{sheet}}» non si può importare: sceglierne un altro.', { sheet: unread.sheet }))}
         {cols && (
           <div className="space-y-4 text-xs">
             <div className="text-slate-600">{tr('Foglio «{{sheet}}» · {{rows}} righe di dati · {{n}} colonne', { sheet: cols.sheet, rows: cols.rows, n: cols.headers.length })}</div>
-            {file && cols.sheets.length > 1 && (
-              <Field label={tr('Foglio da importare')} hint={tr('Cambiando foglio le colonne si abbinano di nuovo.')} className="max-w-sm">
-                <Select value={cols.sheet} disabled={busy} onChange={(e) => void readColumns(file, e.target.value)}>
-                  {cols.sheets.map((s) => <option key={s} value={s}>{s}</option>)}
-                </Select>
-              </Field>
-            )}
+            {sheetSelect(cols, tr('Cambiando foglio le colonne si abbinano di nuovo.'))}
             {groups.map(([group, fields]) => (
               <fieldset key={group} className="border border-line rounded-lg p-3">
                 <legend className="px-1 font-bold text-slate-700">{tr(group)}{group !== 'Cliente' ? tr(' (facoltativo)') : ''}</legend>
