@@ -75,6 +75,7 @@ ioRouter.get('/export/xlsx', async (req, res, next) => {
       { header: 'Cliente', key: 'display_name', width: 32 },
       { header: 'Utenza', key: 'commodity', width: 10 },
       { header: 'POD / PDR', key: 'pod_pdr', width: 20 },
+      { header: 'Tipo', key: 'price_type', width: 10 },
       { header: 'Fornitore', key: 'supplier_name', width: 20 },
       { header: 'Offerta', key: 'offer_name', width: 26 },
       { header: 'Durata (m)', key: 'duration_months', width: 12 },

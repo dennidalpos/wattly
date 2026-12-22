@@ -360,6 +360,16 @@ try {
   await importText(exported, false, { agentId: String(gid) });
   const kg = await kindContracts(G);
   check(kg.map((x) => x.priceType).join() === kinds.map(([, p]) => p).join(), 'esportazione reimportata: tipi prezzo uguali', kg.map((x) => x.priceType).join());
+  // Anche dal foglio Excel delle pratiche senza scadenza (#84)
+  const undated = [['FIX', 'DA-0'], ['VAR', 'DA-1'], ['MISTA', 'DA-2']];
+  await importText(['Nominativo;Fornitore;Tipo prezzo;Codice contratto', ...undated.map(([p, code]) => `SENZA SCADENZA SRL;Alfa Energia;${p};${code}`)].join('\r\n'));
+  const xlsxOut = (await A.call('GET', '/api/io/export/xlsx')).body;
+  const undatedSheet = 'Da Attivazione & Lavorazione';
+  const uc = (await sheetCall(xlsxOut, undatedSheet)).body;
+  check(uc.headers?.[uc.mapping?.ctPriceType] === 'Tipo', 'foglio senza scadenza: colonna del tipo prezzo abbinata', JSON.stringify([uc.headers, uc.mapping]));
+  await sheetCall(xlsxOut, undatedSheet, { mapping: JSON.stringify(uc.mapping), dryRun: 'false', agentId: String(gid) });
+  const ug = (await G.call('GET', '/api/contracts')).body.contracts.filter((x) => /^DA-/.test(x.crmContractCode || '')).map((x) => `${x.priceType} ${x.crmContractCode}`).sort();
+  check(ug.join() === undated.map((x) => x.join(' ')).sort().join(), 'foglio senza scadenza reimportato: FIX, VAR e MISTA uguali', ug.join());
   // Le stesse regole quando la pratica si salva dall'app o da un altro programma
   const kNew = await A.call('POST', '/api/contracts', { clientId: bianchi.id, supplierName: 'Alfa Energia', commodity: 'LUCE', priceType: 'HYBRID' });
   check(kNew.status === 201 && kNew.body.contract.priceType === 'MISTA', 'pratica salvata: HYBRID diventa MISTA', JSON.stringify(kNew.body));
