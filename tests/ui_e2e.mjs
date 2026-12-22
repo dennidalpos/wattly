@@ -221,7 +221,8 @@ try {
       await p.click('button', 'Annulla');
       check(await p.eval(`location.pathname === '/clienti/${id}' && __t.field('Cellulare').value === '3337654321'`), 'uscita annullata: la modifica resta');
       await p.click('button', 'Salva');
-      await p.until("__t.button('Salva')?.disabled", 'scheda salvata');
+      // Il pulsante è spento anche mentre salva: si aspetta che abbia finito
+      await p.until("(b => b?.disabled && !b.hasAttribute('aria-busy'))(__t.button('Salva'))", 'scheda salvata');
       check((await saved()).cellulare === '3337654321', 'scheda cliente: salvata con un clic');
       // Modifica rapida di una pratica dallo Scadenzario
       await p.goto(`${srv.base}/pratiche/scadenze`);
