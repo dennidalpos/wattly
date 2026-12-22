@@ -2,6 +2,7 @@
 // un solo server alla volta, chiusura ordinata. L'installatore vero si prova nel workflow di rilascio (installer/prova_installatore.ps1).
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { adminSession, APP, checker, removeData, serverTempEnv } from './helpers.mjs';
@@ -55,17 +56,31 @@ try {
   t.check(B === null, 'password iniziale non più valida dopo il riavvio');
   t.check((await close(srv)).ok && (await srv.exited) === 0, 'seconda chiusura');
 
-  // Avvio dai sorgenti (avvia_app.bat): Ctrl+C chiude allo stesso modo. Il segnale si simula dentro il processo:
-  // su Windows un altro programma non può mandarlo, `kill` lo terminerebbe di colpo.
+  // Avvio dai sorgenti (avvia_app.bat): Ctrl+C e la X della finestra chiudono allo stesso modo. Il segnale si simula dentro
+  // il processo: su Windows un altro programma non può mandarlo, `kill` lo terminerebbe di colpo.
   const data = path.join(ROOT, 'sorgenti');
-  const ctrlC = "data:text/javascript,process.on('message',()=>process.emit('SIGINT'))";
-  const proc = spawn(process.execPath, ['--import', ctrlC, 'dist/server/src/index.js'], {
-    cwd: path.join(APP, 'server'), env: { ...env, APP_DATA_DIR: data }, stdio: ['ignore', 'ignore', 'ignore', 'ipc']
-  });
-  srv = { proc, exited: new Promise((resolve) => { proc.once('exit', resolve); }) };
-  await ready();
-  proc.send('ctrl+c');
-  t.check((await srv.exited) === 0 && !fs.existsSync(path.join(data, 'wattly.db-wal')), 'avvio dai sorgenti: Ctrl+C chiude il database');
+  const signals = "data:text/javascript,process.on('message',(s)=>process.emit(s))";
+  const launchSource = async () => {
+    const proc = spawn(process.execPath, ['--import', signals, 'dist/server/src/index.js'], {
+      cwd: path.join(APP, 'server'), env: { ...env, APP_DATA_DIR: data }, stdio: ['ignore', 'ignore', 'ignore', 'ipc']
+    });
+    srv = { proc, exited: new Promise((resolve) => { proc.once('exit', resolve); }) };
+    await ready();
+  };
+  const closed = async () => (await srv.exited) === 0 && !fs.existsSync(path.join(data, 'wattly.db-wal'));
+  await launchSource();
+  srv.proc.send('SIGINT');
+  t.check(await closed(), 'avvio dai sorgenti: Ctrl+C chiude il database');
+  // Con una richiesta lasciata a metà si aspetterebbero 10 secondi: Windows ne concede circa 5
+  await launchSource();
+  const half = net.connect(PORT, '127.0.0.1');
+  half.on('error', () => undefined);
+  await new Promise((resolve) => { half.write('POST /api/auth/login HTTP/1.1\r\nHost: x\r\nContent-Length: 10\r\n\r\n', resolve); });
+  await new Promise((r) => { setTimeout(r, 300); });
+  const t0 = Date.now();
+  srv.proc.send('SIGHUP');
+  t.check(await closed() && Date.now() - t0 < 4000, 'avvio dai sorgenti: la X della finestra chiude il database in tempo', `${Date.now() - t0} ms`);
+  half.destroy();
 } catch (e) {
   t.check(false, 'prova interrotta', e.message);
 } finally {

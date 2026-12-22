@@ -127,21 +127,25 @@ async function bootstrap() {
 
   // Chiusura ordinata, con Ctrl+C o chiesta dall'avvio della versione installata (scripts/windows/avvia_installato.mjs,
   // che a Ctrl+C manda anche SIGTERM): si finiscono le richieste e i modelli PDF in corso, poi si chiude il database.
+  // Se si chiude la finestra (SIGHUP) Windows termina il processo dopo pochi secondi: si aspetta al massimo 2 secondi.
   let closing = false;
+  let hurry = () => {};
+  const hurried = new Promise<void>((resolve) => { hurry = resolve; });
   const shutdown = async () => {
     if (closing) return;
     closing = true;
     console.log('[Wattly] Chiusura in corso');
     const wait = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
-    await Promise.race([new Promise<void>((resolve) => { server.close(() => resolve()); }), wait(10_000)]);
+    await Promise.race([new Promise<void>((resolve) => { server.close(() => resolve()); }), wait(10_000), hurried]);
     server.closeAllConnections();
-    await Promise.race([templatesReady(), wait(40_000)]);
+    await Promise.race([templatesReady(), wait(40_000), hurried]);
     sqlite.close();
     console.log('[Wattly] Chiuso');
     process.exit(0);
   };
   process.once('SIGTERM', shutdown);
   process.once('SIGINT', shutdown);
+  process.once('SIGHUP', () => { setTimeout(hurry, 2_000); void shutdown(); });
 }
 
 bootstrap().catch((err) => {
