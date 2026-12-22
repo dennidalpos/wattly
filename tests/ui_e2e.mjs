@@ -498,12 +498,17 @@ try {
       // Su un PC carico il motore di lettura impiega più dei 15 s di attesa normali
       await p.until("__t.text().includes('Documento letto')", 'documento letto', 60000);
       check(await p.eval("[...document.querySelectorAll('main input')].some((i) => /VERDI/i.test(i.value))"), 'altro file scelto durante la lettura: compaiono i suoi dati');
-      // Foto HEIC: il browser non la disegna, al posto dell'immagine rotta c'è una spiegazione
+      // Foto HEIC: si vede la copia convertita; se non si converte la lettura va avanti e c'è una spiegazione
+      const seen = path.join(DATA, 'vista.heic');
+      fs.writeFileSync(seen, fakeHeic());
+      await p.upload('main input[type=file]', [seen]);
+      await p.until("document.querySelector('main img[alt=\"Anteprima documento\"]')?.naturalWidth === 160", 'foto HEIC disegnata', 90000);
+      check(true, 'nuovo cliente da bolletta: foto HEIC appena scelta visibile');
       const heic = path.join(DATA, 'foto.heic');
       fs.writeFileSync(heic, Buffer.from('non una foto vera'));
       await p.upload('main input[type=file]', [heic]);
-      await p.until("__t.text().includes('Il browser non mostra questo formato')", 'spiegazione al posto dell\'anteprima', 60000);
-      check(!(await p.eval("!!document.querySelector('main img[alt=\"Anteprima documento\"]')")), 'foto HEIC: niente immagine rotta');
+      await p.until("__t.text().includes('La foto HEIC non si può mostrare') && __t.text().includes('Il testo non si legge')", 'spiegazione al posto dell\'anteprima', 60000);
+      check(!(await p.eval("!!document.querySelector('main img[alt=\"Anteprima documento\"]')")), 'foto HEIC non convertibile: spiegazione, lettura conclusa, niente immagine rotta');
       check(p.errors.length === 0, 'livelli e lettura: nessun errore JavaScript', p.errors[0]);
     }),
 

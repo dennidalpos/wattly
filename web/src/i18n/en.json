@@ -692,6 +692,7 @@
   "Assegna a me": "Assign to me",
   "Crea cliente e archivia il documento": "Create client and archive the document",
   "Il browser non mostra questo formato: aprire la foto dal PC per confrontare i dati.": "The browser cannot show this format: open the photo on the PC to compare the data.",
+  "La foto HEIC non si può mostrare: aprirla dal PC per confrontare i dati.": "The HEIC photo cannot be shown: open it on the PC to compare the data.",
   "Anteprima documento": "Document preview",
   "Campo non trovato: {{f}}": "Field not found: {{f}}",
   "Salvata nel fascicolo del cliente: {{fileName}} ({{filled}} campi compilati).": "Saved in the client's file: {{fileName}} ({{filled}} fields filled in).",

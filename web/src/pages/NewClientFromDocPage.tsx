@@ -77,8 +77,8 @@ export function NewClientFromDocPage() {
   const canAll = can(user, 'clients.all');
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
-  /** Anteprima che il browser non sa disegnare (foto HEIC dell'iPhone). */
-  const [unseen, setUnseen] = useState<string | null>(null);
+  /** Perché l'anteprima non si vede: formato che il browser non disegna, o foto HEIC che il server non converte. */
+  const [unseen, setUnseen] = useState('');
   const [res, setRes] = useState<AnalyzeResponse | null>(null);
   const [client, setClient] = useState<Record<string, string>>(EMPTY_CLIENT);
   const [conf, setConf] = useState<Record<string, number>>({});
@@ -106,7 +106,28 @@ export function NewClientFromDocPage() {
       .catch(() => undefined);
   }, [canAll]);
 
-  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  // Anteprima del file scelto. Le foto HEIC non si vedono nel browser: il server ne prepara una copia JPEG, mentre la lettura prosegue
+  useEffect(() => {
+    setPreview(null);
+    setUnseen('');
+    if (!file) return;
+    const left = new AbortController();
+    let url = '';
+    const show = (b: Blob) => {
+      if (left.signal.aborted) return;
+      url = URL.createObjectURL(b);
+      setPreview(url);
+    };
+    if (/\.heic$/i.test(file.name)) {
+      const fd = new FormData();
+      fd.append('file', file);
+      api<Response>('/api/extraction/preview', { method: 'POST', body: fd, signal: left.signal })
+        .then((r) => r.blob())
+        .then(show)
+        .catch(() => { if (!left.signal.aborted) setUnseen(tr('La foto HEIC non si può mostrare: aprirla dal PC per confrontare i dati.')); });
+    } else show(file);
+    return () => { left.abort(); if (url) URL.revokeObjectURL(url); };
+  }, [file]);
 
   /** A che punto è la lettura; il server la ferma se si sceglie un altro file o si lascia la pagina. */
   const [progress, setProgress] = useState<ReadProgress | null>(null);
@@ -120,8 +141,6 @@ export function NewClientFromDocPage() {
     setRes(null);
     setProgress(null);
     setFile(f);
-    if (preview) URL.revokeObjectURL(preview);
-    setPreview(f ? URL.createObjectURL(f) : null);
     if (!f) { setBusy(false); return; }
     setBusy(true);
     const mine = new AbortController();
@@ -413,12 +432,14 @@ export function NewClientFromDocPage() {
           </div>
 
           <div className={`${cardClass} overflow-hidden min-h-[480px] xl:sticky xl:top-4 self-start`}>
-            {preview && file?.type === 'application/pdf' ? (
+            {unseen ? (
+              <div role="status" className="p-4 text-slate-600">{unseen}</div>
+            ) : preview && file?.type === 'application/pdf' ? (
               <iframe title={tr('Anteprima documento')} src={preview} className="w-full h-[80vh]" />
-            ) : preview && unseen === preview ? (
-              <div className="p-4 text-slate-600">{tr('Il browser non mostra questo formato: aprire la foto dal PC per confrontare i dati.')}</div>
             ) : preview ? (
-              <img src={preview} onError={() => setUnseen(preview)} alt={tr('Anteprima documento')} className="w-full object-contain max-h-[80vh]" />
+              <img src={preview} onError={() => setUnseen(tr('Il browser non mostra questo formato: aprire la foto dal PC per confrontare i dati.'))} alt={tr('Anteprima documento')} className="w-full object-contain max-h-[80vh]" />
+            ) : file ? (
+              <div role="status" className="p-4 text-slate-600">{tr('Preparazione dell\'anteprima…')}</div>
             ) : null}
           </div>
         </div>

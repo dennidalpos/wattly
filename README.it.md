@@ -170,7 +170,7 @@ Se la bolletta divide il consumo per fasce, viene proposto il totale.
 I prezzi ibridi e fisso/variabile diventano *Mista*; un tipo prezzo non riconosciuto è detto nell'esito e resta nelle note.
 
 **Foto e scansioni**: "Nuovo cliente da bolletta" legge anche foto (JPG, PNG, HEIC, BMP, WEBP, pure girate) e PDF scansionati. La lettura
-avviene sul PC, senza servizi online, e può richiedere fino a un minuto. Dei PDF scansionati si leggono le prime 4 pagine; la pagina dice a che punto è la lettura, che si ferma se scegli un altro file o esci. Qualche cifra può essere sbagliata: i dati vanno sempre confrontati con il documento.
+avviene sul PC, senza servizi online, e può richiedere fino a un minuto. Dei PDF scansionati si leggono le prime 4 pagine; la pagina dice a che punto è la lettura, che si ferma se scegli un altro file o esci. Una foto HEIC si vede accanto ai dati come copia convertita, che non viene salvata. Qualche cifra può essere sbagliata: i dati vanno sempre confrontati con il documento.
 
 **Dati tecnici letti dalla bolletta**: tensione, fasi, opzione oraria e categoria d'uso del gas (C1, C2, C3…) vengono proposti solo se la
 bolletta li riporta per intero. "BT" senza i volt, o un uso del gas tagliato, resta da scegliere a mano.

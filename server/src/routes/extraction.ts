@@ -8,6 +8,7 @@ import multer from 'multer';
 import { sqlite, UPLOADS_DIR } from '../db/connection.js';
 import { canAccessAll, HttpError, requireAuth, resolveAssignee } from '../middleware/auth.js';
 import { FIELD_LABELS } from '../services/doc-extract.js';
+import { heicPreview } from '../services/heic-preview.js';
 import { analyzeDocument, findDuplicates, suggestFromAnalysis } from '../services/extraction.js';
 import type { OcrProgress } from '../services/ocr.js';
 import { pickClientFields } from './clients.js';
@@ -17,10 +18,12 @@ import { checkClientIdentity, checkSupplyCode, normalizeClientFields } from '../
 export const extractionRouter = Router();
 extractionRouter.use(requireAuth);
 
+const MAX_FILE_BYTES = 25 * 1024 * 1024;
+
 const memUpload = multer({
   defParamCharset: 'utf8', // nomi dei file con accenti
   storage: multer.memoryStorage(),
-  limits: { fileSize: 25 * 1024 * 1024 },
+  limits: { fileSize: MAX_FILE_BYTES },
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
     if (!['.pdf', '.jpg', '.jpeg', '.png', '.heic', '.bmp', '.webp'].includes(ext)) {
@@ -28,6 +31,16 @@ const memUpload = multer({
       return;
     }
     cb(null, true);
+  }
+});
+
+/** Solo foto HEIC, rifiutate le altre prima di riceverle; che lo siano davvero lo controlla la conversione. */
+const heicUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_FILE_BYTES, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    if (path.extname(file.originalname).toLowerCase() !== '.heic') cb(new HttpError(415, 'Anteprima convertita solo per le foto HEIC'));
+    else cb(null, true);
   }
 });
 
@@ -73,6 +86,22 @@ extractionRouter.post('/analyze', memUpload.single('file'), async (req, res, nex
     next(err);
   } finally {
     if (key) readings.delete(key);
+  }
+});
+
+/** Foto HEIC appena scelta, non ancora archiviata: JPEG da mostrare accanto ai dati letti. Non si salva nulla. */
+extractionRouter.post('/preview', heicUpload.single('file'), async (req, res, next) => {
+  const left = new AbortController();
+  res.on('close', () => left.abort());
+  try {
+    if (!req.file) { res.status(400).json({ error: 'File mancante' }); return; }
+    const jpeg = await heicPreview(req.file.buffer, { signal: left.signal });
+    res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Content-Disposition', 'inline; filename="anteprima.jpg"');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.end(jpeg);
+  } catch (err) {
+    if (!left.signal.aborted) next(err); // pagina chiusa o altro file scelto: nessuno a cui rispondere
   }
 });
 

@@ -1,5 +1,5 @@
 // Turns a HEIC photo into a JPEG for the screen. Run by heic-preview.ts in a process of its own:
-//   node heic-preview.mjs <file>      JPEG on the standard output; exit code 2 = too large, 3 = damaged or not HEIC
+//   node heic-preview.mjs [file]      without a file the photo comes from the standard input; JPEG on the standard output; exit code 2 = too large, 3 = damaged or not HEIC
 // Plain JavaScript (.mjs), so it works the same from the sources and from the compiled version.
 import fs from 'node:fs';
 import { createCanvas, ImageData } from '@napi-rs/canvas';
@@ -9,7 +9,7 @@ import { decodeHeic, ImageTooLarge } from './heic.mjs';
 const MAX_PIXELS = 64_000_000;
 const LONG_SIDE = 2000;
 
-const buffer = fs.readFileSync(process.argv[2]);
+const buffer = process.argv[2] ? fs.readFileSync(process.argv[2]) : Buffer.concat(await process.stdin.toArray());
 let photo = null;
 try {
   photo = await decodeHeic(buffer, MAX_PIXELS);

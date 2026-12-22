@@ -42,6 +42,16 @@ test('anteprima abbandonata: la conversione si ferma e la coda prosegue', async 
   assert.ok(isJpeg(await second));
 });
 
+test('foto in memoria: stessa anteprima del file, danneggiata o non HEIC rifiutata', async () => {
+  const content = fs.readFileSync(photo);
+  assert.deepEqual(await heicPreview(content), await heicPreview(photo));
+  const jpeg = await heicPreview(content);
+  // The last one is larger than the pipe: the process stops before reading it all
+  for (const bad of [Buffer.alloc(0), content.subarray(0, 300), jpeg, Buffer.alloc(5_000_000, 'x')]) await assert.rejects(heicPreview(bad), { status: 422 });
+  await assert.rejects(heicPreview(content, { timeout: 1 }), { status: 504 });
+  await assert.rejects(heicPreview(Buffer.alloc(25 * 1024 * 1024 + 1)), { status: 413 });
+});
+
 test('file oltre il limite di dimensione: rifiutato senza aprirlo', async () => {
   const large = path.join(dir, 'grande.heic');
   fs.writeFileSync(large, '');

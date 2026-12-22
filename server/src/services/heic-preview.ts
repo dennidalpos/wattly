@@ -1,5 +1,6 @@
 // Preview of the HEIC photos, which browsers do not draw: a JPEG made on request by a separate process (heic-preview.mjs),
 // one at a time, with a time limit. The original file is only read and the JPEG is not saved.
+// A photo not archived yet stays in memory: it reaches the process through its standard input, never through a file.
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,9 +15,9 @@ const MAX_WAITING = 10;
 let busy = false;
 const waiting: Array<() => void> = [];
 
-function convert(file: string, timeout: number, signal?: AbortSignal): Promise<Buffer> {
+function convert(photo: string | Buffer, timeout: number, signal?: AbortSignal): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    execFile(process.execPath, [SCRIPT, file], { encoding: 'buffer', timeout, killSignal: 'SIGKILL', maxBuffer: MAX_BYTES, windowsHide: true, signal }, (err, stdout, stderr) => {
+    const child = execFile(process.execPath, typeof photo === 'string' ? [SCRIPT, photo] : [SCRIPT], { encoding: 'buffer', timeout, killSignal: 'SIGKILL', maxBuffer: MAX_BYTES, windowsHide: true, signal }, (err, stdout, stderr) => {
       if (!err) { resolve(stdout); return; }
       if (signal?.aborted) reject(err);
       else if (err.killed) reject(new HttpError(504, 'Anteprima non disponibile: la conversione della foto richiede troppo tempo. Il file originale si può scaricare.'));
@@ -25,12 +26,15 @@ function convert(file: string, timeout: number, signal?: AbortSignal): Promise<B
       else if (err.code === 1 || typeof err.code === 'string') reject(new Error(`Conversione HEIC non avviata: ${stderr.toString('utf8').slice(0, 2000) || err.code}`));
       else reject(new HttpError(422, 'Anteprima non disponibile: la foto è danneggiata o non è un vero file HEIC. Il file originale si può scaricare.'));
     });
+    // A process that stops before reading everything closes the pipe: the answer above already says why
+    child.stdin?.on('error', () => undefined);
+    child.stdin?.end(typeof photo === 'string' ? undefined : photo);
   });
 }
 
-/** JPEG of a HEIC photo, long side 2000 pixels at most. `signal`: whoever asked has left, the conversion stops. */
-export async function heicPreview(file: string, { signal, timeout = TIMEOUT_MS }: { signal?: AbortSignal; timeout?: number } = {}): Promise<Buffer> {
-  if ((await fs.promises.stat(file)).size > MAX_BYTES) {
+/** JPEG of a HEIC photo (path of the file, or its content), long side 2000 pixels at most. `signal`: whoever asked has left, the conversion stops. */
+export async function heicPreview(photo: string | Buffer, { signal, timeout = TIMEOUT_MS }: { signal?: AbortSignal; timeout?: number } = {}): Promise<Buffer> {
+  if ((typeof photo === 'string' ? (await fs.promises.stat(photo)).size : photo.length) > MAX_BYTES) {
     throw new HttpError(413, 'Anteprima non disponibile: la foto è troppo grande. Il file originale si può scaricare.');
   }
   if (busy) {
@@ -40,7 +44,7 @@ export async function heicPreview(file: string, { signal, timeout = TIMEOUT_MS }
   busy = true;
   try {
     signal?.throwIfAborted();
-    return await convert(file, timeout, signal);
+    return await convert(photo, timeout, signal);
   } finally {
     const next = waiting.shift();
     if (next) next(); else busy = false;

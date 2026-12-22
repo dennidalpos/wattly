@@ -1,6 +1,7 @@
 // "Nuovo cliente da bolletta": lettura di una bolletta, avviso di cliente già presente, creazione della scheda con
 // la bolletta allegata all'utenza. Fase 33: il caricamento di un allegato non crea più proposte da rivedere.
 // Bolletta generata al volo e cartella dati temporanea: nessun dato reale. Uso (da app/): node tests/new_client_from_bill_e2e.mjs
+import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { adminSession, checker, fakeBillImages, fakeBillPdf, removeData, session, startServer, tempDataDir, requireServer } from './helpers.mjs';
@@ -56,6 +57,31 @@ try {
   }
   const broken = await read(Buffer.from('non è una foto'), 'rotta.png');
   check(broken.isScan === true && !broken.suggestion, 'foto non leggibile: si compila a mano', JSON.stringify(broken).slice(0, 160));
+
+  // Foto HEIC appena scelta: anteprima JPEG, senza salvare nulla
+  const files = () => fs.readdirSync(DATA, { recursive: true }).filter((f) => !/\.db(-\w+)?$|\.log$/.test(f)).sort().join('|');
+  const rows = () => db.prepare('SELECT COUNT(*) as n FROM media_files').get().n;
+  const [filesBefore, rowsBefore] = [files(), rows()];
+  const show = (buf, name, who = A) => {
+    const form = new FormData();
+    form.append('file', new Blob([buf]), name);
+    return who.call('POST', '/api/extraction/preview', form);
+  };
+  const shown = await show(heic, 'Bolletta Rossi.HEIC');
+  check(shown.status === 200 && shown.headers.get('content-type') === 'image/jpeg' && shown.headers.get('x-content-type-options') === 'nosniff' && shown.headers.get('cache-control') === 'private, no-store',
+    'anteprima HEIC: JPEG, mai tenuto in memoria dal browser', shown.status);
+  const drawn = await loadImage(shown.body);
+  check(drawn.width === 1248 && drawn.height === 1760, 'anteprima HEIC: foto intera', `${drawn.width}x${drawn.height}`);
+  for (const [label, buf, name, status] of [
+    ['danneggiata', heic.subarray(0, 300), 'rotta.heic', 422], ['PNG con nome HEIC', images.png, 'finta.heic', 422], ['troppi pixel', fakeHeic({ declared: [20000, 20000] }), 'enorme.heic', 413],
+    ['oltre 25 MB', Buffer.alloc(25 * 1024 * 1024 + 1), 'pesante.heic', 413], ['PNG', images.png, 'foto.png', 415], ['PDF', bill, 'bolletta.pdf', 415]
+  ]) {
+    const r = await show(buf, name);
+    check(r.status === status && !!r.body.error, `anteprima HEIC, ${label}: ${status}`, JSON.stringify(r.body).slice(0, 160));
+  }
+  check((await A.call('POST', '/api/extraction/preview', new FormData())).status === 400, 'anteprima HEIC senza file: 400');
+  check((await show(heic, 'foto.heic', session(srv.base, UA))).status === 401, 'anteprima HEIC senza accesso: 401');
+  check(files() === filesBefore && rows() === rowsBefore, 'anteprima HEIC: nessun file e nessun allegato salvato');
 
   // Avanzamento e lettura annullata: chi se ne va non fa aspettare gli altri
   const start = (readId, buf, name, signal) => {
