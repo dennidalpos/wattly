@@ -263,7 +263,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
   `SidePanel` with `usePanelClose`, not elsewhere on the page.
 - **Scrolling boxes and appearance**: `DataTable` sits in a scrolling box when the user prefers it (`scroll={false}` for tables of a few
   rows); other long lists go in `ScrollBox`. `web/src/lib/ui-prefs.ts` (keys `ui.*`) sets theme, accent, text size and density as
-  attributes of `<html>`; theme colours live in `web/src/theme-prefs.css` (dark: Tailwind scales are reversed, solid fills stay dark).
+  attributes of `<html>` (on sign-out `clearLook` keeps only the accent and sets the dark theme for the sign-in page); theme colours live in `web/src/theme-prefs.css` (dark: Tailwind scales are reversed, solid fills stay dark).
   Use Tailwind colour classes and `brand`, `muted`… rather than hand-written colour values, so every theme applies.
 - **Stored codes and clipboard**: show statuses, operations and mandates with `statusLabel`, `operationLabel` and `channelLabel`
   (`web/src/components/StatusBadge.tsx`), never the raw code. Copy text with `copyText` (`web/src/lib/clipboard.ts`): over `http://`

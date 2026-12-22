@@ -299,7 +299,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - **Tabelle**: usare `useDataTable` + `DataTable` (ordinamento, colonne, selezione, caricamento, schede su telefono);
   `persistKey` ricorda le scelte dell'utente e non va cambiata. `DataTable` sta in un riquadro a scorrimento se l'utente lo preferisce
   (`scroll={false}` per le tabelle di poche righe); gli altri elenchi lunghi vanno in `ScrollBox`.
-- **Preferenze di aspetto**: `web/src/lib/ui-prefs.ts` (chiavi `ui.*`) mette tema, colore, testo e densità come attributi di `<html>`;
+- **Preferenze di aspetto**: `web/src/lib/ui-prefs.ts` (chiavi `ui.*`) mette tema, colore, testo e densità come attributi di `<html>` (all'uscita `clearLook` tiene solo il colore e mette il tema scuro per la pagina di accesso);
   i colori dei temi sono in `web/src/theme-prefs.css` (scuro: le scale Tailwind si rovesciano, i fondi pieni restano scuri). Usare le
   classi di colore di Tailwind e i colori `brand`, `muted`… senza valori scritti a mano, così valgono in tutti i temi. Modifiche rapide in `SidePanel`. Testo minimo 12 px (`text-xs`).
 - **Scheda cliente**: dati comuni in `pages/ClientDetailPage.tsx`, una linguetta per file in `pages/client/`; quelle con un modulo
