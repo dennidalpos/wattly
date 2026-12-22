@@ -134,7 +134,7 @@ clienti e codici delle forniture. La password della casella è cifrata e va risc
 | **Provvigioni** | *Importi* (pagate, da fatturare, in lavorazione, perse per KO; con un portale collegato, anche i totali contati come nella sua dashboard), *Piani dal portale* con PDF, *Piani dei mandati* inseriti a mano per chi non ha un portale collegato. |
 | **Offerte e moduli** | CTE e modulistica dei mandanti, PDA precompilate, scheda raccolta dati e suoi modelli PDF, regole dei mandanti, verifica di fattibilità. |
 | **Mandati e portali** | I passi per iniziare, in ordine: *Agenzie*, *Portali*, *Mandati* (con i codici agente: nessuno, uno o più per mandato), *I miei accessi*. In alto si vede cosa è fatto e qual è il prossimo passo. |
-| **Strumenti** | *Importa clienti* da qualsiasi Excel/CSV con colonne abbinabili e scelta del foglio, *Stati da file* del portale, *Esporta* in Excel/CSV e copia del database. |
+| **Strumenti** | *Importa clienti* da qualsiasi Excel/CSV con colonne abbinabili e scelta del foglio, anche quando il primo non si legge, *Stati da file* del portale, *Esporta* in Excel/CSV e copia del database. |
 | **Impostazioni** | Password personale, preferenze personali, informazioni e crediti; secondo i permessi del ruolo: organizzazione e logo, avvisi email, utenti, ruoli e permessi, trasferimenti, copie di sicurezza e registro attività. |
 
 I dati inseriti a mano sono controllati al salvataggio (codice fiscale, P.IVA, IBAN, email, POD/PDR, doppioni anche tra
@@ -210,7 +210,7 @@ L'accesso al gestionale e l'accesso al portale sono separati:
      Ogni riga è conservata con lo storico degli stati; le pratiche interne collegate (per codice contratto,
      POD/PDR, codice fiscale) ricevono solo i campi di competenza del portale, l'anagrafica e lo storico
      importato non vengono modificati; le pratiche presenti solo sul portale creano cliente e pratica;
-   - **piani provvigionali**: tabella importi per mandante e PDF, solo per l'energia: i piani di telefonia e intrattenimento si saltano;
+   - **piani provvigionali**: tabella importi per mandante e PDF, solo per l'energia: i piani di telefonia e intrattenimento si saltano e quelli già scaricati non si mostrano più;
    - **modulistica e CTE**: le cartelle condivise dei mandanti pubblicate sul portale; vengono scaricati
      solo i file nuovi o modificati nell'archivio interno (`data/modulistica`), quelli non più pubblicati
      vengono segnati come rimossi. Le tabelle di vendibilità territoriale e REMI dei mandanti che le
