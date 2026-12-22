@@ -46,6 +46,25 @@ open source usate, con versione e licenza.
 
 ## Avvio (PC server d'ufficio)
 
+### Con l'installatore (Windows)
+
+1. Scaricare `Wattly-<versione>-Setup.exe` dall'[ultima versione pubblicata](https://github.com/dennidalpos/wattly/releases/latest) ed eseguirlo.
+   Servono Windows 10 o 11 a 64 bit e nessun diritto di amministratore; Node.js è incluso.
+2. L'installatore non ha un certificato a pagamento, quindi Windows può mostrare «PC protetto da Windows» con **autore sconosciuto**: scegliere
+   **Ulteriori informazioni → Esegui comunque**. Scaricarlo solo da questa pagina; per controllare il file, confrontare il risultato di
+   `Get-FileHash .\Wattly-<versione>-Setup.exe` (PowerShell) con il file `.sha256` accanto.
+3. Wattly parte in una finestra ridotta a icona e apre il browser su `http://localhost:3000`; dai PC dei colleghi `http://<IP-DEL-SERVER>:3000`.
+   La prima volta Windows chiede di consentire Node.js sulla rete privata: confermare.
+4. Nel menu Start ci sono *Wattly*, *Chiudi Wattly* e *Dati di Wattly*. Anche chiudendo la finestra ridotta a icona Wattly si spegne. Per farlo partire
+   da solo all'accesso a Windows, spuntare la casella nell'installatore (per cambiare idea basta eseguirlo di nuovo).
+
+Il programma è in `%LOCALAPPDATA%\Programs\Wattly`, i dati in `%LOCALAPPDATA%\Wattly\data`. **Per aggiornare** si esegue il Setup della versione nuova,
+che prima chiude Wattly in modo ordinato. Aggiornamento e disinstallazione non toccano i dati: per eliminarli si cancella a mano `%LOCALAPPDATA%\Wattly`.
+Ogni utente di Windows ha la propria installazione e i propri dati. Per passare da una copia dei sorgenti, chiudere Wattly e copiare il contenuto della sua
+cartella `data` in `%LOCALAPPDATA%\Wattly\data`; l'installatore non contiene [moduli privati](#moduli-privati).
+
+### Dai sorgenti
+
 1. Requisiti: Node.js 22.13 o successivo. Microsoft Edge serve per generare i modelli PDF.
 2. Scaricare il progetto (**Code → Download ZIP** su GitHub, oppure `git clone https://github.com/dennidalpos/wattly.git`) e
    fare doppio clic su **`avvia_app.bat`** nella sua cartella. Al primo avvio (e dopo ogni aggiornamento dei file) installa ciò che serve
@@ -54,7 +73,9 @@ open source usate, con versione e licenza.
    Alla prima esecuzione Windows chiede di consentire Node.js sulla rete privata: confermare.
 4. Facoltativo: `scripts/windows/avvio_automatico.ps1` registra l'avvio del gestionale all'accensione del PC (operazione pianificata di Windows).
 
-Primo accesso su un'installazione nuova: utente `admin`, password `admin`. Finché non la si cambia si può solo
+### Primo accesso
+
+Su un'installazione nuova: utente `admin`, password `admin`. Finché non la si cambia si può solo
 scegliere la nuova password o uscire, da qualunque PC: il server rifiuta tutto il resto. Vale anche per un'installazione esistente
 che usa ancora la password iniziale, dal prossimo avvio.
 
@@ -66,19 +87,29 @@ Da quel momento l'indirizzo è `https://<IP-DEL-SERVER>:3000`; il browser avvisa
 riconosciuto: si può installare `data/https/certificato.cer` sui PC dei colleghi
 («Autorità di certificazione radice attendibili») per togliere l'avviso. In alternativa si può indicare
 un certificato proprio con le variabili `HTTPS_PFX` e `HTTPS_PASSPHRASE`.
+Nella versione installata il certificato va in `%LOCALAPPDATA%\Wattly\data\https` e lo script si esegue così:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scripts\windows\crea_certificato_https.ps1"
+```
 
 ### Copie di sicurezza e ripristino
 
 - **Automatiche**: ogni giorno dall'ora scelta (predefinita 13:00) in **Impostazioni → Copie di sicurezza**:
   copia coerente del database, chiave di cifratura e tutti i file (documenti, modulistica, modelli).
   Si tengono le ultime 14 copie del database; i file sono copiati solo se nuovi o modificati.
-  Cartella predefinita `backup/` accanto all'app: **conviene indicarne una su un altro disco o sincronizzata**
+  Cartella predefinita `backup/` accanto all'app (`%LOCALAPPDATA%\Wattly\data_backup` nella versione installata): **conviene indicarne una su un altro disco o sincronizzata**
   (OneDrive, Google Drive), altrimenti un guasto del PC fa perdere anche le copie. Serve un percorso completo, fuori dalla cartella dei dati.
   Un file che non si riesce a leggere viene segnalato e non ferma la copia degli altri.
   I database messi a mano nella sua cartella `db` non si contano e non vengono tolti. Se l'installazione ha cartelle private fuori da Git
   (`server/src/private`, `tests/private`, `docs/private`, `documentazione`), vengono copiate in `privato/<data>` nei giorni in cui cambiano.
 - **Ripristino**: a gestionale spento, `scripts/windows/ripristina_backup.ps1 -Backup "<cartella delle copie>"` (elenca le copie con `-Elenco`, sceglie l'ultima
   se non indicata). La cartella `data` attuale non viene cancellata: è rinominata `data_prima_del_ripristino_<data>`.
+  Nella versione installata, chiudere Wattly dal menu Start ed eseguire:
+
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scripts\windows\ripristina_backup.ps1" -Backup "$env:LOCALAPPDATA\Wattly\data_backup"
+  ```
 
 ### Avvisi delle scadenze per email
 
@@ -203,7 +234,7 @@ non se ne registra uno in **Mandati e portali**. I fornitori già nel database t
 
 ## Dati
 
-Tutto ciò che l'app usa è in `data/`:
+Tutto ciò che l'app usa è in `data/`, o in `%LOCALAPPDATA%\Wattly\data` nella versione installata:
 
 - `wattly.db` — database SQLite (clienti, forniture, pratiche, storico, utenti, impostazioni);
 - `uploads/` — documenti dei clienti;

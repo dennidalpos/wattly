@@ -25,6 +25,12 @@ other than 3000.
 - No agency or supplier names in interface texts: they come from the settings and the catalog. Code for a specific supplier or
   portal belongs in a private module.
 
+## Releases
+
+`.github/workflows/release.yml` builds the Windows installer (`installer/`), tries it on a clean runner and, only on a `v*` tag, publishes it with its
+SHA256. Set the new version in the three `package.json` files (and lockfiles), write `docs/releases/v<version>.md`, start the workflow by hand
+as a trial, then push the tag.
+
 ## Reports
 
 Use the templates under *Issues*. Do not open a public issue for a security problem: write privately to the project maintainer.

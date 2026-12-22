@@ -59,6 +59,25 @@ versions and licenses.
 
 ## Getting started (office server PC)
 
+### With the installer (Windows)
+
+1. Download `Wattly-<version>-Setup.exe` from the [latest release](https://github.com/dennidalpos/wattly/releases/latest) and run it. It needs
+   64-bit Windows 10 or 11 and no administrator rights; Node.js is included.
+2. The installer has no paid certificate, so Windows may show "Windows protected your PC" with an **unknown publisher**: choose
+   **More info → Run anyway**. Download it only from this page; to check the file, compare the result of
+   `Get-FileHash .\Wattly-<version>-Setup.exe` (PowerShell) with the `.sha256` file next to it.
+3. Wattly starts in a minimized window and opens the browser at `http://localhost:3000`; from other PCs use `http://<SERVER-IP>:3000`.
+   The first time, Windows asks whether to allow Node.js on the private network: confirm.
+4. The Start menu has *Wattly*, *Close Wattly* and *Wattly data*. Closing the minimized window stops Wattly too. To start it by itself when you
+   sign in to Windows, tick the box in the installer (run it again to change your mind).
+
+The program is in `%LOCALAPPDATA%\Programs\Wattly`, your data in `%LOCALAPPDATA%\Wattly\data`. **Updating** means running the setup of the new version:
+it closes Wattly properly first. Neither updating nor uninstalling touches the data; to delete it, remove `%LOCALAPPDATA%\Wattly` by hand.
+Each Windows user has a separate installation and data. To move from a source copy, close Wattly and copy the contents of its `data` folder
+to `%LOCALAPPDATA%\Wattly\data`; the installer does not include [private modules](#private-modules).
+
+### From source
+
 1. Requirements: Node.js 22.13 or later. Microsoft Edge is needed to generate the PDF templates.
 2. Download the project (**Code → Download ZIP** on GitHub, or `git clone https://github.com/dennidalpos/wattly.git`) and
    double-click **`avvia_app.bat`** in its folder. On first start, and after every file update, it installs what is needed and builds the app.
@@ -66,7 +85,9 @@ versions and licenses.
    The first time, Windows asks whether to allow Node.js on the private network: confirm.
 4. Optional: `scripts/windows/avvio_automatico.ps1` starts Wattly when the PC turns on (Windows scheduled task).
 
-First sign-in on a new installation: user `admin`, password `admin`. Until you change it you can only
+### First sign-in
+
+On a new installation: user `admin`, password `admin`. Until you change it you can only
 choose a new password or sign out, from any PC; the server refuses everything else. This also applies to existing installations
 that still use the initial password, from the next start.
 
@@ -77,16 +98,26 @@ Without a certificate Wattly uses `http://`, so passwords travel unencrypted ove
 `https://<SERVER-IP>:3000`. The browser warns that the certificate is not recognized: install `data/https/certificato.cer` on
 the other PCs ("Trusted Root Certification Authorities") to remove the warning. You can also use your own certificate with the
 `HTTPS_PFX` and `HTTPS_PASSPHRASE` variables.
+In the installed version the certificate goes in `%LOCALAPPDATA%\Wattly\data\https`; run the script like this:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scripts\windows\crea_certificato_https.ps1"
+```
 
 ### Backups and restore
 
 - **Automatic**: every day from the chosen time (13:00 by default) in **Settings → Backups**: a consistent copy of the
   database, the encryption key and all files. The last 14 database copies are kept; files are copied only if new or changed.
-  The default folder is `backup/` next to the app. **Choose one on another disk or a synced one**, otherwise a PC failure
+  The default folder is `backup/` next to the app (`%LOCALAPPDATA%\Wattly\data_backup` in the installed version). **Choose one on another disk or a synced one**, otherwise a PC failure
   takes the backups with it. It must be a full path outside the data folder. A file that cannot be read is reported and does not stop the others from being copied. Database files you put in its `db` folder yourself are neither counted nor removed. If the installation has
   private folders outside Git (`server/src/private`, `tests/private`, `docs/private`, `documentazione`), they are copied to `privato/<date>` on the days they change.
 - **Restore**: with Wattly stopped, run `scripts/windows/ripristina_backup.ps1 -Backup "<backup folder>"` (`-Elenco` lists the copies; without a choice it
   uses the latest). The current `data` folder is not deleted: it is renamed `data_prima_del_ripristino_<date>`.
+  In the installed version, close Wattly from the Start menu and run:
+
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scripts\windows\ripristina_backup.ps1" -Backup "$env:LOCALAPPDATA\Wattly\data_backup"
+  ```
 
 ### Expiry notices by email
 
@@ -169,7 +200,7 @@ recorded in **Mandates and portals**. Suppliers already in the database keep the
 
 ## Data
 
-Everything the app uses is in `data/` (excluded from Git):
+Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%\Wattly\data` in the installed version:
 
 - `wattly.db`: SQLite database;
 - `uploads/`: client documents;

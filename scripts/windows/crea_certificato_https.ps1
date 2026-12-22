@@ -6,7 +6,9 @@
 # Con un tunnel (es. Cloudflare) il certificato pubblico è gestito dal tunnel e questo passaggio non serve.
 param([string[]]$Nomi = @('localhost'))
 $ErrorActionPreference = 'Stop'
-$dir = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'data\https'
+$app = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+# Versione installata (Node nella propria cartella): i dati stanno in %LOCALAPPDATA%\Wattly\data
+$dir = if (Test-Path (Join-Path $app 'node\node.exe')) { Join-Path $env:LOCALAPPDATA 'Wattly\data\https' } else { Join-Path $app 'data\https' }
 New-Item -ItemType Directory -Force $dir | Out-Null
 $ips = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '169.*' }).IPAddress
 $tutti = @($Nomi + $ips + 'localhost' | Select-Object -Unique)

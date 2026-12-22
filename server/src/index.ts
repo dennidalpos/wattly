@@ -35,7 +35,7 @@ import { commissionPlansRouter } from './routes/commission-plans.js';
 import { remindersRouter } from './routes/reminders.js';
 import { startReminderScheduler } from './services/reminders.js';
 import { startBackupScheduler } from './services/backup.js';
-import { ensureUniversalTemplates } from './services/pdf-templates.js';
+import { ensureUniversalTemplates, templatesReady } from './services/pdf-templates.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -123,6 +123,19 @@ async function bootstrap() {
     startBackupScheduler();
     startReminderScheduler();
     ensureUniversalTemplates();
+  });
+
+  // Chiusura ordinata, chiesta dall'avvio della versione installata (scripts/windows/avvia_installato.mjs):
+  // si finiscono le richieste e i modelli PDF in corso, poi si chiude il database.
+  process.once('SIGTERM', async () => {
+    console.log('[Wattly] Chiusura in corso');
+    const wait = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
+    await Promise.race([new Promise<void>((resolve) => { server.close(() => resolve()); }), wait(10_000)]);
+    server.closeAllConnections();
+    await Promise.race([templatesReady(), wait(40_000)]);
+    sqlite.close();
+    console.log('[Wattly] Chiuso');
+    process.exit(0);
   });
 }
 

@@ -3,6 +3,7 @@
 #   .\scripts\windows\ripristina_backup.ps1 -Backup "D:\backup_wattly"                 -> usa la copia del database più recente
 #   .\scripts\windows\ripristina_backup.ps1 -Backup "D:\backup_wattly" -Copia wattly_2027-01-10_130000.db
 #   .\scripts\windows\ripristina_backup.ps1 -Backup "D:\backup_wattly" -Elenco         -> mostra le copie disponibili
+# Versione installata (Setup.exe): lo script è in %LOCALAPPDATA%\Programs\Wattly\scripts\windows e ripristina %LOCALAPPDATA%\Wattly\data.
 # La cartella dati attuale non viene cancellata: viene rinominata in data_prima_del_ripristino_<data>.
 param(
   [Parameter(Mandatory = $true)][string]$Backup,
@@ -26,7 +27,9 @@ if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyCont
   Write-Host 'Wattly è in esecuzione (porta 3000): chiuderlo prima del ripristino.' -ForegroundColor Red; exit 1
 }
 
-$data = Join-Path $app 'data'
+# Solo la versione installata ha Node nella propria cartella: i suoi dati stanno fuori dal programma
+$installata = Test-Path (Join-Path $app 'node\node.exe')
+$data = if ($installata) { Join-Path $env:LOCALAPPDATA 'Wattly\data' } else { Join-Path $app 'data' }
 $stamp = Get-Date -Format 'yyyy-MM-dd_HHmmss'
 Write-Host "Ripristino da: $($scelta.FullName)"
 $ok = Read-Host 'Confermi? La cartella dati attuale verrà rinominata (non cancellata). Scrivi SI'
@@ -42,4 +45,5 @@ foreach ($n in 'uploads', 'modulistica', 'templates', 'portale', 'https') {
   if (Test-Path $src) { Copy-Item $src (Join-Path $data $n) -Recurse; Write-Host "Ripristinati i file: $n" }
 }
 if (Test-Path (Join-Path $Backup 'privato')) { Write-Host "Le cartelle private si ricopiano a mano da: $(Join-Path $Backup 'privato')" }
-Write-Host 'Ripristino completato. Avviare Wattly con avvia_app.bat.' -ForegroundColor Green
+$avvio = if ($installata) { 'dal menu Start' } else { 'con avvia_app.bat' }
+Write-Host "Ripristino completato. Avviare Wattly $avvio." -ForegroundColor Green
