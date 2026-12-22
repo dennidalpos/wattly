@@ -46,6 +46,8 @@ export interface OverlayTextSpec {
   size?: number;
   /** Larghezza massima: il font si riduce fino a starci (min 5 pt). */
   maxWidth?: number;
+  /** Dimensione minima leggibile: se per starci in maxWidth il testo deve scendere sotto, la revisione lo segnala. */
+  minSize?: number;
   /** Passo fisso tra i caratteri (caselle a pettine stampate). */
   cellPitch?: number;
   /** Quante caselle ha il pettine: un testo più lungo si scrive di seguito, rimpicciolito, nello stesso spazio. */

@@ -100,6 +100,10 @@ test('messaggi del server: fissi, con parti variabili, annidati, sconosciuti', (
     messageToEnglish('stesso nome della scheda creata alla riga 12: controllare che non sia un doppione'),
     'same name as the record created from row 12: check that it is not a duplicate'
   );
+  assert.equal(
+    messageToEnglish('Testo troppo lungo per lo spazio sul modulo, stampato molto piccolo: "OFFERTA PROVA + LUCE". Abbreviarlo o controllare la pagina'),
+    'Text too long for the space on the form, printed very small: "OFFERTA PROVA + LUCE". Shorten it or check the page'
+  );
   assert.equal(messageToEnglish('ROSSI MARIO'), 'ROSSI MARIO');
   assert.equal(messageToEnglish('constructor'), 'constructor');
 });

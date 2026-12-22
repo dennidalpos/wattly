@@ -14,13 +14,13 @@ const template = {
   fields: [{ kind: 'text', page: 1, x: X, y: 100, cellPitch: PITCH, combCells: CELLS, size: 8.5, value: 'codice' }]
 } as unknown as PdaTemplate;
 
-async function written(codice: string): Promise<{ text: string; count: number; right: number }> {
+async function written(codice: string, model = template): Promise<{ text: string; count: number; right: number; warnings: string[] }> {
   const blank = await PDFDocument.create();
   blank.addPage([300, 200]);
-  const { bytes } = await fillPdaTemplate(template, await blank.save(), { codice });
+  const { bytes, warnings } = await fillPdaTemplate(model, await blank.save(), { codice });
   const page = await (await pdfjs.getDocument({ data: new Uint8Array(bytes), verbosity: 0 }).promise).getPage(1);
   const items = ((await page.getTextContent()).items as Array<{ str: string; width: number; transform: number[] }>).filter((i) => i.str.trim());
-  return { text: items.map((i) => i.str).join('').replace(/\s/g, ''), count: items.length, right: Math.max(...items.map((i) => i.transform[4] + i.width)) };
+  return { text: items.map((i) => i.str).join('').replace(/\s/g, ''), count: items.length, right: Math.max(...items.map((i) => i.transform[4] + i.width)), warnings };
 }
 
 test('pettine: una lettera per casella se ci stanno tutte', async () => {
@@ -33,4 +33,13 @@ test('pettine: un testo più lungo resta intero dentro lo spazio delle caselle',
   const w = await written('ABCDE12345FGHIJ67890XYZ');
   assert.equal(w.text, 'ABCDE12345FGHIJ67890XYZ');
   assert.ok(w.right <= X + PITCH * CELLS + 0.5, String(w.right));
+});
+
+test('dimensione minima: sotto quella leggibile il testo resta intero e la revisione lo segnala', async () => {
+  const model = { mode: 'overlay', fields: [{ kind: 'text', page: 1, x: X, y: 100, maxWidth: 100, size: 8, minSize: 6, value: 'codice' }] } as unknown as PdaTemplate;
+  assert.deepEqual((await written('OFFERTA CORTA', model)).warnings, []);
+  const lungo = await written('OFFERTA PROVA DAL NOME LUNGO', model);
+  assert.equal(lungo.text, 'OFFERTAPROVADALNOMELUNGO');
+  assert.equal(lungo.warnings.length, 1);
+  assert.match(lungo.warnings[0], /OFFERTA PROVA DAL NOME LUNGO/);
 });

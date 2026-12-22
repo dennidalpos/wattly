@@ -102,6 +102,7 @@ const MESSAGES: Record<string, string> = {
   '"{0}": testo troncato a {1} caratteri': '"{0}": text cut to {1} characters',
   '"{0}": opzione "{1}" non trovata': '"{0}": option "{1}" not found',
   'Pagina {0} inesistente': 'Page {0} does not exist',
+  'Testo troppo lungo per lo spazio sul modulo, stampato molto piccolo: "{0}". Abbreviarlo o controllare la pagina': 'Text too long for the space on the form, printed very small: "{0}". Shorten it or check the page',
   'Inserisci utente e password': 'Enter username and password',
   'Troppi tentativi falliti: riprova tra {0} minuti': 'Too many failed attempts: try again in {0} minutes',
   'Utente o password non corretti': 'Wrong username or password',
