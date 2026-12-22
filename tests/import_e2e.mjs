@@ -341,6 +341,32 @@ try {
   const csvOut = String((await A.call('GET', '/api/io/export/csv')).body);
   check(csvOut.includes('"12,5"') && csvOut.includes('"\'=1+1"'), 'CSV: 12,5 con la virgola e testo «=1+1» non eseguibile');
 
+  // Tipo prezzo: ibrido e fisso/variabile diventano MISTA, un valore sconosciuto non si indovina (#74)
+  const kinds = [['HYBRID', 'MISTA'], ['ibrido', 'MISTA'], ['FIX / VAR', 'MISTA'], ['VAR', 'VAR'], ['STG', 'STG'], ['', 'FIX'], ['A sorpresa', 'FIX']];
+  const kindCsv = ['Nominativo;P.IVA;Fornitore;Tipo prezzo;Codice contratto', ...kinds.map(([v], i) => `PREZZI SRL;00743110157;Alfa Energia;${v};TP-${i}`)].join('\r\n');
+  const kindSim = await importText(kindCsv, true);
+  const kindImp = await importText(kindCsv);
+  check(kindImp.contracts === kinds.length && JSON.stringify(kindSim) === JSON.stringify(kindImp), 'tipo prezzo: stesso esito in simulazione e importazione', JSON.stringify(kindImp));
+  const kindContracts = async (who = A) => (await who.call('GET', '/api/contracts')).body.contracts.filter((x) => /^TP-/.test(x.crmContractCode || '')).sort((a, b) => a.crmContractCode.localeCompare(b.crmContractCode));
+  const kc = await kindContracts();
+  check(kc.map((x) => x.priceType).join() === kinds.map(([, p]) => p).join(), 'tipo prezzo importato', kc.map((x) => x.priceType).join());
+  const kindNotes = 'Tipo prezzo non valido nel file: A sorpresa';
+  check(kindImp.outcomes.filter((x) => /Tipo prezzo non valido/.test(x.detail)).length === 1 && kindImp.outcomes[6].detail.includes(kindNotes), 'tipo prezzo sconosciuto detto nell\'esito', kindImp.outcomes[6].detail);
+  const kindClient = (await A.call('GET', `/api/clients/${kc[0].clientId}`)).body;
+  check(kindClient.contracts.filter((x) => x.notes).length === 1 && kindClient.contracts.find((x) => x.crmContractCode === 'TP-6').notes === kindNotes, 'tipo prezzo sconosciuto tenuto nelle note della pratica');
+  check((await A.call('GET', '/api/contracts?priceType=MISTA')).body.contracts.filter((x) => /^TP-/.test(x.crmContractCode || '')).length === 3, 'filtro MISTA: trova le pratiche ibride');
+  // Esportata e reimportata nel portafoglio dell'agente: stessi tipi prezzo
+  const exported = String((await A.call('GET', '/api/io/export/csv')).body);
+  await importText(exported, false, { agentId: String(gid) });
+  const kg = await kindContracts(G);
+  check(kg.map((x) => x.priceType).join() === kinds.map(([, p]) => p).join(), 'esportazione reimportata: tipi prezzo uguali', kg.map((x) => x.priceType).join());
+  // Le stesse regole quando la pratica si salva dall'app o da un altro programma
+  const kNew = await A.call('POST', '/api/contracts', { clientId: bianchi.id, supplierName: 'Alfa Energia', commodity: 'LUCE', priceType: 'HYBRID' });
+  check(kNew.status === 201 && kNew.body.contract.priceType === 'MISTA', 'pratica salvata: HYBRID diventa MISTA', JSON.stringify(kNew.body));
+  const kPut = (priceType) => A.call('PUT', `/api/contracts/${kNew.body.contract?.id}`, { priceType });
+  check((await kPut('VAR')).body.contract?.priceType === 'VAR' && (await kPut('FIX/VAR')).body.contract?.priceType === 'MISTA', 'pratica modificata: FIX/VAR diventa MISTA');
+  check((await kPut('A sorpresa')).status === 400 && (await A.call('POST', '/api/contracts', { clientId: bianchi.id, supplierName: 'Alfa Energia', priceType: 'A sorpresa' })).status === 400, 'tipo prezzo sconosciuto: errore chiaro, niente salvato');
+
   // Unione fornitori doppi
   const sups = (await A.call('GET', '/api/suppliers')).body.suppliers;
   const nuovo = sups.find((s) => s.name === 'Fornitore Nuovo Spa');

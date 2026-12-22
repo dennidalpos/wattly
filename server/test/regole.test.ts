@@ -523,6 +523,19 @@ describe('importazione da Excel e CSV: lettura dei valori', async () => {
   test('province', () => {
     for (const [text, p] of [['ct', 'CT'], ['Catania', 'CT'], ['(NA)', 'NA'], ['Reggio Emilia', 'RE'], ['Forlì-Cesena', 'FC'], ["L'Aquila", 'AQ'], ['Atlantide', null]] as const) assert.equal(t.toProvince(text), p, text);
   });
+  test('tipi prezzo', async () => {
+    const { toPriceType } = await import('../src/services/price-type.js');
+    const cases: Array<[string, string | null]> = [['FIX', 'FIX'], ['var', 'VAR'], ['MISTA', 'MISTA'], ['TUTELA', 'TUTELA'], ['STG', 'STG'],
+      ['HYBRID', 'MISTA'], ['Ibrido', 'MISTA'], ['FIX / VAR', 'MISTA'], ['fix/var', 'MISTA'], ['VAR+FIX', 'MISTA'], ['FIX-VAR', 'MISTA'], ['Fisso e variabile', 'MISTA'], ['Ibrido (FIX/VAR)', 'MISTA'],
+      ['Prezzo fisso', 'FIX'], ['Variabile (VAR)', 'VAR'], ['Maggior tutela', 'TUTELA'], ['Tutele graduali', 'STG'],
+      ['', null], ['prezzo', null], ['Azienda', null], ['non fisso', null], ['FIX / TUTELA', null], ['constructor', null]];
+    for (const [text, p] of cases) assert.equal(toPriceType(text), p, text);
+  });
+  test('colonna «Tipo»: tipo prezzo solo se i dati lo sono', () => {
+    assert.equal(t.suggestMapping(['Cliente', 'Tipo'], [['A', 'boh'], ['B', 'FIX / VAR']]).ctPriceType, 1);
+    assert.equal(t.suggestMapping(['Cliente', 'Tipo'], [['A', 'Azienda'], ['B', 'Privato']]).ctPriceType, undefined);
+    assert.equal(t.suggestMapping(['Cliente', 'Tipo prezzo'], [['A', 'boh']]).ctPriceType, 1);
+  });
   test('stati', () => {
     const cases: Array<[string, string | null]> = [['Attivo', 'ATTIVO'], ['In attivazione', 'IN_LAVORAZIONE'], ['Da attivare', 'IN_LAVORAZIONE'], ['Attesa di attivazione', 'IN_LAVORAZIONE'], ['Non attivo', null], ['Disattivato', 'CHIUSO'],
       ['Pagato', 'PAGATO'], ['Non pagato', null], ['Da fatturare', 'DA_FATTURARE'], ['Contratto KO', 'KO'], ['Superato', 'SUPERATO'], ['', 'FIRMATO'], ['boh', null]];

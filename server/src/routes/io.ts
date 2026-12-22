@@ -170,7 +170,7 @@ ioRouter.post('/import/table/columns', memUpload.single('file'), async (req, res
   try {
     if (!req.file) { res.status(400).json({ error: 'Carica un file .xlsx o .csv' }); return; }
     const t = await parseTable(req.file.buffer, req.file.originalname, String(req.body?.sheet || ''));
-    res.json({ sheet: t.sheet, sheets: t.sheets, headers: t.headers, sample: t.rows.slice(0, 5), rows: t.rows.length, fields: IMPORT_FIELDS, mapping: suggestMapping(t.headers) });
+    res.json({ sheet: t.sheet, sheets: t.sheets, headers: t.headers, sample: t.rows.slice(0, 5), rows: t.rows.length, fields: IMPORT_FIELDS, mapping: suggestMapping(t.headers, t.rows) });
   } catch (err) {
     next(err);
   }

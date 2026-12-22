@@ -5,6 +5,7 @@ import ExcelJS from 'exceljs';
 import { sqlite } from '../db/connection.js';
 import { HttpError } from '../middleware/auth.js';
 import { resolveContractMandate } from './mandates.js';
+import { toPriceType } from './price-type.js';
 import { getComuniList } from '../../../shared/src/comuni-belfiore.js';
 import { addMonthsIso, parseDateFlexible, validateCAP, validateCF, validateIBAN, validatePDR, validatePIVA, validatePOD } from '../../../shared/src/validators.js';
 
@@ -35,6 +36,7 @@ export const IMPORT_FIELDS: ImportField[] = [
   { key: 'spFornitoreAttuale', label: 'Fornitore uscente', group: 'Utenza', hints: ['fornitore uscente', 'fornitore attuale', 'vecchio fornitore'] },
   { key: 'ctSupplier', label: 'Fornitore della pratica', group: 'Pratica', hints: ['fornitore', 'mandante', 'venditore', 'compagnia', 'brand'] },
   { key: 'ctOffer', label: 'Offerta', group: 'Pratica', hints: ['offerta', 'nome offerta', 'prodotto', 'listino'] },
+  { key: 'ctPriceType', label: 'Tipo prezzo', group: 'Pratica', hints: ['tipo prezzo', 'tipo di prezzo', 'tipologia prezzo', 'tipo tariffa', 'price type'], exact: ['tipo'] },
   { key: 'ctStatus', label: 'Stato pratica', group: 'Pratica', hints: ['stato', 'stato pratica', 'esito'] },
   { key: 'ctSignDate', label: 'Data firma', group: 'Pratica', hints: ['data firma', 'stipula', 'data contratto', 'data sottoscrizione', 'data inserimento'] },
   { key: 'ctActivationDate', label: 'Data attivazione', group: 'Pratica', hints: ['data attivazione', 'attivazione', 'data inizio fornitura', 'inizio fornitura'] },
@@ -129,7 +131,7 @@ export async function parseTable(buf: Buffer, fileName: string, wanted = ''): Pr
 }
 
 /** Abbinamento proposto: intestazione uguale a uno dei sinonimi del campo, o che lo contiene; quelli di 4 lettere solo come parola intera ("prov" non è "provvigione"). */
-export function suggestMapping(headers: string[]): Record<string, number> {
+export function suggestMapping(headers: string[], rows: string[][] = []): Record<string, number> {
   const out: Record<string, number> = {};
   const used = new Set<number>();
   // Prima i riconoscimenti esatti, poi quelli parziali
@@ -141,6 +143,8 @@ export function suggestMapping(headers: string[]): Record<string, number> {
         const n = norm(h);
         return (exact && f.exact?.includes(n)) || f.hints.some((x) => (exact ? n === norm(x) : norm(x).length > 4 ? n.includes(norm(x)) : norm(x).length === 4 && words(h).includes(norm(x))));
       });
+      // "Tipo" da solo (come nelle nostre esportazioni) può essere altro, per esempio privato o azienda: valgono i dati
+      if (idx >= 0 && f.key === 'ctPriceType' && norm(headers[idx]) === 'tipo' && !rows.some((r) => toPriceType(r[idx] ?? ''))) continue;
       if (idx >= 0) { out[f.key] = idx; used.add(idx); }
     }
   }
@@ -469,6 +473,7 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
         if (!expiryDate && activationDate && duration) expiryDate = addMonthsIso(activationDate, duration);
         const crm = get(r, 'ctCode') || null;
         const status = read('ctStatus', 'Stato', toStatus) || 'FIRMATO';
+        const priceType = read('ctPriceType', 'Tipo prezzo', toPriceType) || 'FIX';
         const offer = get(r, 'ctOffer') || null;
         const finalName = sup?.name || supplierName;
         // Senza POD/PDR la riga può essere una pratica luce e gas insieme
@@ -487,11 +492,11 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
           details.push(`pratica ${finalName}${expiryDate ? ` scad. ${expiryDate}` : ''}`);
           sqlite.prepare(
             `INSERT INTO contracts (client_id, supply_point_id, assigned_agent_id, supplier_id, supplier_name, mandate_id, mandate_channel,
-               commodity, operation_type, offer_name, status, sign_date, activation_date, duration_months, expiry_date, crm_contract_code,
-               source_section, notes, import_ref, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?, 'SWITCH', ?,?,?,?,?,?,?, 'IMPORT', ?,?,?,?)`
+               commodity, operation_type, offer_name, price_type, status, sign_date, activation_date, duration_months, expiry_date, crm_contract_code,
+               source_section, notes, import_ref, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?, 'SWITCH', ?,?,?,?,?,?,?,?, 'IMPORT', ?,?,?,?)`
           ).run(
             clientId, spId, o.agentId, sup?.id ?? null, finalName, mandate?.id ?? null, mandate?.label || 'Importazione',
-            contractCommodity, offer, status, signDate, activationDate, duration, expiryDate, crm,
+            contractCommodity, offer, priceType, status, signDate, activationDate, duration, expiryDate, crm,
             [get(r, 'ctNotes'), ...setAside.slice(asideBefore)].filter(Boolean).join('\n') || null, ref, now, now
           );
         }

@@ -14,6 +14,14 @@ import { ruleSourcesInfo } from '../services/supplier-info.js';
 import { findPlan } from '../services/mandate-plans.js';
 import { getSettings } from '../services/settings.js';
 import { latestBillDate } from '../services/bill-date.js';
+import { toPriceType } from '../services/price-type.js';
+
+/** Tipo prezzo da salvare; un valore non previsto si rifiuta, perché i filtri non lo troverebbero. */
+function priceTypeForContract(v: unknown): string {
+  const type = toPriceType(String(v));
+  if (!type) throw new HttpError(400, 'Tipo prezzo non valido: usare FIX, VAR, MISTA, TUTELA o STG', { field: 'priceType' });
+  return type;
+}
 
 /** Utenza della pratica: del cliente, e luce con luce, gas con gas (una pratica dual può stare su entrambe). */
 function supplyPointForContract(supplyPointId: unknown, clientId: number, commodity: string): number | null {
@@ -248,7 +256,7 @@ contractsRouter.post('/', async (req, res, next) => {
         operationType: b.operationType || 'SWITCH',
         offerName: b.offerName || null,
         cteCode: b.cteCode || null,
-        priceType: b.priceType || 'FIX',
+        priceType: b.priceType ? priceTypeForContract(b.priceType) : 'FIX',
         status: b.status || 'FIRMATO',
         signDate,
         portalUploadDate: b.portalUploadDate || null,
@@ -381,7 +389,7 @@ contractsRouter.put('/:id', async (req, res, next) => {
         operationType: b.operationType ?? existing.operationType,
         offerName: b.offerName !== undefined ? b.offerName : existing.offerName,
         cteCode: b.cteCode !== undefined ? b.cteCode : existing.cteCode,
-        priceType: b.priceType ?? existing.priceType,
+        priceType: b.priceType && b.priceType !== existing.priceType ? priceTypeForContract(b.priceType) : existing.priceType,
         status: newStatus,
         signDate: b.signDate !== undefined ? (b.signDate || null) : existing.signDate,
         portalUploadDate: b.portalUploadDate !== undefined ? (b.portalUploadDate || null) : existing.portalUploadDate,
