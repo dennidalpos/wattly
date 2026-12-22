@@ -52,7 +52,7 @@ export function OrgSettingsPage() {
           <div className="grid sm:grid-cols-2 gap-3">
             <Field label={tr('Nome agenzia / team')} error={errOf('orgName')}><Input value={s.orgName} onChange={(e) => setS({ ...s, orgName: e.target.value })} /></Field>
             <Field label={tr('Sottotitolo')} error={errOf('orgSubtitle')}><Input value={s.orgSubtitle} onChange={(e) => setS({ ...s, orgSubtitle: e.target.value })} /></Field>
-            <Field className="sm:col-span-2" label={tr('Ragione sociale mandataria')} error={errOf('agencyName')} info={tr('Compare come «Nome agenzia» sulle PDA. Lasciare vuoto se non richiesto.')}><Input value={s.agencyName} onChange={(e) => setS({ ...s, agencyName: e.target.value.toUpperCase() })} /></Field>
+            <Field className="sm:col-span-2" label={tr('Ragione sociale mandataria')} error={errOf('agencyName')} info={tr('Sulle PDA compare l\'agenzia del mandato dell\'agente per quel fornitore. Questo nome vale solo se l\'agente non ha un mandato con un\'agenzia.')}><Input value={s.agencyName} onChange={(e) => setS({ ...s, agencyName: e.target.value.toUpperCase() })} /></Field>
             <Field label={tr('Avviso scadenze forniture (giorni prima)')} error={errOf('expiryWarningDays')} info={tr('Vale per Oggi e per «Da ricontattare» nello Scadenzario.')}><Input type="number" min={15} max={365} value={s.expiryWarningDays} onChange={(e) => setS({ ...s, expiryWarningDays: Number(e.target.value) })} /></Field>
           </div>
           <Button type="submit" variant="primary" size="sm" loading={busy} icon={<Save className="w-3.5 h-3.5" />}>{tr('Salva')}</Button>

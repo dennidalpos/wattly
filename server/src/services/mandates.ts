@@ -175,6 +175,27 @@ export function agentCodeFor(userId: number, supplierSlug?: string | null): stri
   return (named || anySupplier())?.code || '';
 }
 
+/**
+ * Agency through which a user sells a supplier (e.g. on the PDAs), from the active mandates: agencies that list the supplier
+ * first, then those without a list, which count for all. Null when there is no agency; empty when the choice is not certain
+ * (several agencies, or an agency and a direct mandate), so nobody prints the wrong name.
+ */
+export function agencyNameFor(userId: number, supplierSlug?: string | null): string | null {
+  const rows = sqlite
+    .prepare(
+      `SELECT m.kind, m.agency_id as agencyId, a.name, s.slug FROM agent_mandates m
+       LEFT JOIN agencies a ON a.id = m.agency_id LEFT JOIN suppliers s ON s.id = m.supplier_id
+       WHERE m.user_id = ? AND m.status = 'ATTIVO' ORDER BY m.id`
+    )
+    .all(userId) as Array<{ kind: string; agencyId: number | null; name: string | null; slug: string | null }>;
+  const agencies = rows.filter((r) => r.agencyId && r.name).map((r) => ({ name: r.name!.trim(), suppliers: agencySupplierList(Number(r.agencyId)) }));
+  const listed = supplierSlug ? agencies.filter((a) => a.suppliers.some((s) => s.slug === supplierSlug)) : agencies;
+  const found = listed.length ? listed : agencies.filter((a) => !a.suppliers.length);
+  if (!found.length) return null;
+  const direct = Boolean(supplierSlug) && rows.some((r) => r.kind === 'DIRETTO' && r.slug === supplierSlug);
+  return !direct && new Set(found.map((a) => a.name)).size === 1 ? found[0].name : '';
+}
+
 const MANDATE_SQL = `
   SELECT m.id, m.user_id as userId, u.full_name as userName, m.kind, m.supplier_id as supplierId, s.name as supplierName,
          m.agency_id as agencyId, a.name as agencyName, a.portal_id as portalId, p.name as portalName, p.adapter as portalAdapter,

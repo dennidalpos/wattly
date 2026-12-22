@@ -12,7 +12,8 @@ dalla pagina di accesso; la scelta resta salvata per ogni utente. Export Excel/C
 perché riguardano il mercato italiano.
 
 Nome dell'agenzia, portali dei mandanti, orari di aggiornamento e soglie di avviso si configurano da
-**Impostazioni → Organizzazione e portali**: l'app non contiene riferimenti a percorsi del PC.
+**Impostazioni → Organizzazione e portali**: l'app non contiene riferimenti a percorsi del PC. Si possono gestire più
+agenzie: sulle PDA compare quella del mandato dell'agente per il fornitore scelto (*Mandati e portali*).
 
 ## Schermate
 

@@ -11,7 +11,9 @@ The interface and messages are in **Italian and English**. The language follows 
 side menu or the sign-in page; the choice is saved for each user. Excel/CSV exports and PDF forms stay in Italian, because
 they are meant for the Italian market.
 
-The agency name, portals, update times and expiry notices are set in **Settings → Organization and portals**.
+The agency name, portals, update times and expiry notices are set in **Settings → Organization and portals**. Several
+agencies can be managed: the PDAs (supplier contract forms) show the agency of the agent's mandate for the chosen supplier
+(*Mandates and portals*).
 
 ## Screenshots
 

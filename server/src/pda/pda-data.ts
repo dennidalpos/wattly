@@ -1,13 +1,16 @@
 import { sqlite } from '../db/connection.js';
 import { getSettings } from '../services/settings.js';
 import { supplyAddressParts } from '../services/address.js';
-import { agentCodeFor } from '../services/mandates.js';
+import { agencyNameFor, agentCodeFor } from '../services/mandates.js';
 import type { AuthUser } from '../middleware/auth.js';
 import type { PdaData, PdaTemplate } from './pda-types.js';
 
-/** Nome dell'agenzia mandataria riportato sulle PDA (campo "Nome agenzia"): Impostazioni → Organizzazione. */
-function pdaAgencyName(): string {
-  return (process.env.PDA_AGENCY_NAME || getSettings().agencyName || '').trim().toUpperCase();
+/**
+ * Agency name on the PDAs ("Nome agenzia"): the agency of the agent's mandate for that supplier. The single name in
+ * Settings → Organization is used only when the agent has no agency; empty when several are possible (written in the review).
+ */
+function pdaAgencyName(agentId: number, supplierSlug?: string): string {
+  return (agencyNameFor(agentId, supplierSlug) ?? (process.env.PDA_AGENCY_NAME || getSettings().agencyName || '')).trim().toUpperCase();
 }
 
 type Row = Record<string, any>;
@@ -218,7 +221,7 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
     // Agente del cliente (non chi stampa): nome e codice del suo mandato per il fornitore del modulo, se ne ha uno
     agenteNome: up(agentOf(c, user).fullName),
     agenteCodice: up(agentCodeFor(agentOf(c, user).id, opts.template?.supplierSlug)),
-    agenzia: pdaAgencyName(),
+    agenzia: pdaAgencyName(agentOf(c, user).id, opts.template?.supplierSlug),
     isBusiness,
     isCondominio,
     vulnerabile: !isBusiness && Boolean(c.vulnerabile_flag),

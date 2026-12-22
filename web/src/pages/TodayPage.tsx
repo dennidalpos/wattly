@@ -77,7 +77,7 @@ function GettingStarted({ setup, user }: { setup: SetupInfo; user: UserInfo }) {
   // chi lavora su tutti i clienti senza essere amministratore (backoffice) di solito non ha mandati propri
   const needsMandates = isAdmin || !can(user, 'clients.all');
   const steps = [
-    ...(isAdmin ? [{ done: setup.orgNameSet, title: tr('Dati dell\'organizzazione'), text: tr('Nome e ragione sociale della mandataria, riportati sulle PDA.'), to: '/impostazioni/organizzazione', cta: tr('Apri Organizzazione') }] : []),
+    ...(isAdmin ? [{ done: setup.orgNameSet, title: tr('Dati dell\'organizzazione'), text: tr('Nome mostrato nel gestionale e nome di riserva per le PDA.'), to: '/impostazioni/organizzazione', cta: tr('Apri Organizzazione') }] : []),
     ...(needsMandates ? [{ done: setup.mandates > 0, title: tr('I tuoi mandati'), text: tr('Con quali fornitori o agenzie lavori: diretto con un fornitore oppure tramite agenzia.'), to: '/mandati/mandati', cta: tr('Aggiungi un mandato') }] : []),
     ...(setup.portals > 0 ? [{ done: setup.portalAccounts > 0, title: tr('Portale dell\'agenzia (facoltativo)'), text: tr('Se la tua agenzia ha un portale, collegalo per ricevere stato delle pratiche, provvigioni e modulistica.'), to: '/mandati/accessi', cta: tr('Collega il portale') }] : []),
     { done: setup.clients > 0, title: tr('I tuoi clienti'), text: tr('Importa l\'elenco che usavi finora (Excel o CSV), oppure crea le schede a mano o da una bolletta.'), to: '/clienti?nuovo=1', cta: tr('Nuovo cliente'), extra: { to: '/strumenti/importa', label: tr('Importa da Excel/CSV') } }
