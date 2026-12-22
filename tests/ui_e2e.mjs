@@ -132,8 +132,11 @@ try {
       const motion = (value) => p.cmd('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] });
       await motion('no-preference');
       await p.goto(srv.base);
-      const light = () => p.eval("(() => { const c = document.querySelector('canvas'); const k = c.width / c.clientWidth; const d = c.getContext('2d').getImageData(40 * k, 40 * k, 240 * k, 240 * k).data; let s = 0; for (let i = 3; i < d.length; i += 4) s += d[i]; return s; })()");
-      const dim = await light();
+      const lightSum = "(() => { const c = document.querySelector('canvas'); const k = c.width / c.clientWidth; const d = c.getContext('2d').getImageData(40 * k, 40 * k, 240 * k, 240 * k).data; let s = 0; for (let i = 3; i < d.length; i += 4) s += d[i]; return s; })()";
+      const light = () => p.eval(lightSum);
+      // La rete si disegna al primo fotogramma, che dopo il caricamento può non essere ancora arrivato: prima di allora la tela è vuota
+      const drawn = () => p.until(lightSum, 'rete disegnata sulla pagina di accesso');
+      const dim = await drawn();
       await p.cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 160, y: 160 });
       let bright = 0;
       for (const end = Date.now() + 10000; bright <= dim * 1.5 && Date.now() < end;) {
@@ -148,10 +151,11 @@ try {
       check(await p.eval("(({ theme, accent, text }) => theme === 'dark' && accent === 'violet' && !text)(document.documentElement.dataset)"), 'accesso: pagina scura con il colore principale ricordato');
       const faint = await p.eval('__t.lowContrast()');
       check(faint.length === 0, 'accesso: contrasto dei testi', faint.join('\n     '));
-      const fixed = await light();
+      const fixed = await drawn();
       await p.cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 170, y: 170 });
       await new Promise((r) => { setTimeout(r, 400); });
-      check(fixed > 0 && await light() === fixed, 'accesso: con «riduci movimento» la rete resta ferma');
+      const later = await light();
+      check(fixed > 0 && later === fixed, 'accesso: con «riduci movimento» la rete resta ferma', `${fixed} → ${later}`);
       await p.cmd('Emulation.setEmulatedMedia', { features: [] });
       await p.fill('Utente o email', 'agente');
       await p.fill('Password', 'sbagliata');
