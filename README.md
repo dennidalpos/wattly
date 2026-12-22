@@ -225,8 +225,8 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
 - `npm run aggiorna`: rebuilds everything.
 - `npm run start`: starts the built server on `0.0.0.0:3000` (change with `PORT` and `HOST`).
 - `npm run verifica`: **all checks**: types, rules and translations, sign-in and isolation, PDF round trip, new client from a bill,
-  security and backups, email notices (with a fake mail server), import, entry checks, clients and contracts after a change, commission plans, screens opened in a real browser (Edge or Chrome, without a window). Run `npm run build` first. They use only temporary folders with made-up data and take less than
-  a minute. `VERIFICA_PARALLELE=1` runs them one at a time.
+  security and backups, email notices (with a fake mail server), import, entry checks, clients and contracts after a change, commission plans, screens opened in a real browser (Edge or Chrome, without a window). Run `npm run build` first. They use only temporary folders with made-up data and take one to
+  two minutes. `VERIFICA_PARALLELE=1` runs them one at a time.
 - `npm run test:sicurezza`, `npm run test:import`, `npm run test:interfaccia`: single checks.
 - `npm run demo`: opens the app on made-up data at `http://localhost:3100`, in a temporary folder deleted when you close it.
 - `npm run schermate`: retakes the README screenshots on the same made-up data.
