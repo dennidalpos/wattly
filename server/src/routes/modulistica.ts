@@ -4,7 +4,7 @@ import path from 'node:path';
 import { Router } from 'express';
 import multer from 'multer';
 import { MODULISTICA_DIR, sqlite } from '../db/connection.js';
-import { requireAuth, requirePermission } from '../middleware/auth.js';
+import { HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
 import { computeOfferStatus } from '../services/offer-status.js';
 
 export const modulisticaRouter = Router();
@@ -33,7 +33,7 @@ const modUpload = multer({
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
     if (!ALLOWED_MOD_EXTS.has(ext)) {
-      cb(new Error(`Formato documento non supportato: ${ext}`));
+      cb(new HttpError(400, `Formato documento non supportato: ${ext || 'senza estensione'}`));
       return;
     }
     cb(null, true);

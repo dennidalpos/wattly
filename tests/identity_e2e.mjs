@@ -2,6 +2,8 @@
 // Formati, doppioni bloccati (con la scheda esistente proposta), riservatezza tra agenti, voltura su conferma,
 // schede storiche ancora modificabili. Cartella dati temporanea: il database reale non viene toccato.
 // Uso (da app/):  node tests/identity_e2e.mjs
+import fs from 'node:fs';
+import path from 'node:path';
 import { adminSession, checker, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
 process.removeAllListeners('warning');
@@ -193,6 +195,21 @@ try {
     const doc = (r.body.items || []).find((it) => it.fileName === 'cte_prova.pdf');
     chk.check(doc?.supplierLabel === sup.name, 'nome del fornitore preso dal catalogo', doc?.supplierLabel);
     chk.check((r.body.suppliers || []).some((s) => s.slug === String(sup.slug).toLowerCase()), 'elenco fornitori dell\'archivio restituito', JSON.stringify(r.body.suppliers));
+
+    // Formato non previsto, inviato senza passare dalla pagina: 400 con il motivo e nulla di salvato
+    const saved = async () => JSON.stringify([fs.readdirSync(path.join(DATA, 'modulistica'), { recursive: true }).sort(), (await admin.call('GET', '/api/modulistica?showRemoved=1')).body.items.map((it) => it.fileName)]);
+    const savedBefore = await saved();
+    chk.check(savedBefore.split('cte_prova.pdf').length === 3, 'modulo valido presente su disco e in archivio', savedBefore);
+    for (const [name, shownExt] of [['modulo.EXE', '.exe'], ['modulo', 'senza estensione']]) {
+      const form = new FormData();
+      form.append('supplierSlug', sup.slug);
+      form.append('category', 'CTE');
+      form.append('file', new Blob(['prova']), name);
+      r = await admin.call('POST', '/api/modulistica/upload', form);
+      chk.check(r.status === 400 && r.body.error === `Formato documento non supportato: ${shownExt}`, `modulo, file ${shownExt}: 400 con il motivo`, `${r.status} ${JSON.stringify(r.body)}`);
+    }
+    const savedAfter = await saved();
+    chk.check(savedAfter === savedBefore, 'formato non previsto: nessun modulo o file salvato', savedAfter);
   }
 } catch (e) {
   console.error(e);
