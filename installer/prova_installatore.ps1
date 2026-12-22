@@ -10,7 +10,7 @@ $root = "$env:LOCALAPPDATA\Wattly"
 $data = "$root\data"
 $menu = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Wattly"
 $startup = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\Wattly.lnk"
-$base = 'http://localhost:3000'
+$base = 'http://127.0.0.1:3000' # non localhost: Windows prova prima IPv6 e perde 2 secondi a richiesta
 $checker = Join-Path $PSScriptRoot 'controlla_pacchetto.mjs'
 $ua = 'ProvaInstallatore/1.0'
 
