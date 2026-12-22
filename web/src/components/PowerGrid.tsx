@@ -2,12 +2,17 @@ import { useEffect, useRef } from 'react';
 
 /** Nodo della rete: posizione di riposo, spostamento verso il puntatore, luce residua, linee che partono da qui. */
 interface Node { x: number; y: number; dx: number; dy: number; glow: number; lines: number[] }
-/** Impulso di corrente che percorre una linea da un nodo all'altro. */
-interface Pulse { from: number; to: number; t: number; speed: number; hops: number; out: boolean }
+/** Scarica che salta da un nodo all'altro lungo la rete. */
+interface Spark { at: number; before: number; hops: number; wait: number }
+type Point = [number, number];
+/** Un tratto di fulmine: punti con la partenza in 0,0 e l'arrivo in 1,0; `from` dice quando nasce, per i rami. */
+interface Trace { points: Point[]; width: number; from: number }
+/** Fulmine fra due punti che possono muoversi: cresce in `grow` secondi, poi si spegne; `again` è il secondo lampo. */
+interface Bolt { a: () => Point; b: () => Point; traces: Trace[]; age: number; grow: number; fade: number; again: number }
 
 const REACH = 240; // raggio, in pixel, entro cui il puntatore accende la rete
 const PULL = 16; // spostamento massimo dei nodi verso il puntatore
-const MAX_PULSES = 70;
+const MAX_BOLTS = 48;
 const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
 
 /** Griglia irregolare di nodi, collegati ai vicini come una rete di distribuzione. */
@@ -34,9 +39,46 @@ function buildGrid(w: number, h: number): Node[] {
   return nodes;
 }
 
+/** Linea spezzata: ogni metà si sposta di lato in proporzione alla sua lunghezza, come il canale di un fulmine vero. */
+function jagged(a: Point, b: Point, rough: number, levels: number): Point[] {
+  let points = [a, b];
+  for (let k = 0; k < levels; k++) {
+    points = points.flatMap((p, i): Point[] => {
+      if (!i) return [p];
+      const q = points[i - 1];
+      const side = (Math.random() - 0.5) * rough;
+      const half = 0.5 + (Math.random() - 0.5) * 0.3;
+      return [[q[0] + (p[0] - q[0]) * half - (p[1] - q[1]) * side, q[1] + (p[1] - q[1]) * half + (p[0] - q[0]) * side], p];
+    });
+  }
+  return points;
+}
+
+/** Canale principale e rami, che partono in avanti, sono più sottili e finiscono nel vuoto. */
+function buildTraces(length: number, width: number, rough: number, branches: number): Trace[] {
+  const levels = (part: number) => Math.max(1, Math.min(7, Math.round(Math.log2((length * part) / 7))));
+  const main: Trace = { points: jagged([0, 0], [1, 0], rough, levels(1)), width, from: 0 };
+  const traces = [main];
+  const fork = (parent: Trace, reach: number, depth: number) => {
+    const at = 0.1 + Math.random() * 0.65;
+    const [x, y] = parent.points[Math.floor(at * parent.points.length)];
+    const [ex, ey] = parent.points[parent.points.length - 1];
+    const angle = Math.atan2(ey - y, ex - x) + (Math.random() < 0.5 ? -1 : 1) * (0.3 + Math.random() * 0.55);
+    const long = reach * (0.2 + Math.random() * 0.35);
+    const branch: Trace = {
+      points: jagged([x, y], [x + Math.cos(angle) * long, y + Math.sin(angle) * long], rough * 1.2, levels(long)),
+      width: parent.width * 0.5, from: parent.from + (1 - parent.from) * at,
+    };
+    traces.push(branch);
+    if (depth && Math.random() < 0.6) fork(branch, long, depth - 1);
+  };
+  for (let i = 0; i < branches; i++) fork(main, 1, 1);
+  return traces;
+}
+
 /**
- * Sfondo della pagina di accesso: una rete elettrica che segue il puntatore. Gli impulsi corrono verso il nodo più vicino,
- * un clic o un tocco li manda in fuori. Con «riduci movimento» nel sistema la rete resta disegnata e ferma.
+ * Sfondo della pagina di accesso: una rete elettrica che segue il puntatore. Le scariche saltano di nodo in nodo
+ * verso il puntatore, che lancia archi sui nodi vicini; un clic o un tocco fa partire fulmini ramificati. Con «riduci movimento» nel sistema la rete resta disegnata e ferma.
  */
 export function PowerGrid() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -47,7 +89,8 @@ export function PowerGrid() {
     if (!canvas || !ctx) return;
     const css = getComputedStyle(document.documentElement);
     const wire = css.getPropertyValue('--color-sky-500'); // segue il colore principale scelto
-    const spark = css.getPropertyValue('--wl-amber-300'); // il giallo del fulmine
+    const halo = '#7aa2ff'; // l'aria attorno al fulmine: azzurro tendente al viola
+    const core = '#f4f7ff'; // il canale, quasi bianco
     const still = matchMedia('(prefers-reduced-motion: reduce)');
 
     let w = 0;
@@ -56,10 +99,12 @@ export function PowerGrid() {
     let nodes: Node[] = [];
     let hops: number[] = []; // distanza di ogni nodo da `target`, in linee
     let target = -1;
-    let pulses: Pulse[] = [];
+    let sparks: Spark[] = [];
+    let bolts: Bolt[] = [];
     let waves: Array<{ x: number; y: number; r: number }> = [];
     const mouse = { x: 0, y: 0, toX: 0, toY: 0, on: false, power: 0 };
-    let nextPulse = 0;
+    let nextSpark = 0;
+    let nextArc = 0;
     let last = 0;
     let frame = 0;
 
@@ -80,16 +125,18 @@ export function PowerGrid() {
       nodes.forEach((n, i) => { const d = Math.hypot(n.x - x, n.y - y); if (d < min && n.lines.length) { min = d; best = i; } });
       return best;
     };
-    const launch = (from: number, out: boolean) => {
-      const to = nextNode(from, -1, out);
-      if (to >= 0 && pulses.length < MAX_PULSES) pulses.push({ from, to, t: 0, speed: out ? 5 : 2.6 + Math.random() * 1.6, hops: out ? 5 : 14, out });
+    const place = (i: number) => (): Point => [nodes[i].x + nodes[i].dx, nodes[i].y + nodes[i].dy];
+    const pointer = (): Point => [mouse.x, mouse.y];
+    const strike = (a: () => Point, b: () => Point, look: { width: number; rough: number; branches: number; grow: number; fade: number; again?: number }) => {
+      if (bolts.length >= MAX_BOLTS) return;
+      const [x, y] = a();
+      const [ex, ey] = b();
+      bolts.push({ a, b, traces: buildTraces(Math.hypot(ex - x, ey - y), look.width, look.rough, look.branches), age: 0, grow: look.grow, fade: look.fade, again: look.again ?? 0 });
     };
-    /** Prossimo nodo: verso il puntatore, in fuori dopo un clic, a caso quando il puntatore non c'è. */
-    const nextNode = (at: number, before: number, out: boolean) => {
-      const ways = nodes[at].lines.filter((n) => n !== before);
-      if (!out && !mouse.on) return ways.length ? pick(ways) : -1;
-      const good = ways.filter((n) => (out ? hops[n] > hops[at] : hops[n] < hops[at]));
-      return good.length ? pick(good) : -1;
+    /** Prossimo nodo: verso il puntatore, a caso quando il puntatore non c'è. */
+    const nextNode = (at: number, before: number) => {
+      const ways = nodes[at].lines.filter((n) => n !== before && (!mouse.on || hops[n] < hops[at]));
+      return ways.length ? pick(ways) : -1;
     };
 
     const update = (dt: number) => {
@@ -110,24 +157,35 @@ export function PowerGrid() {
         for (const wave of waves) if (Math.abs(Math.hypot(n.x - wave.x, n.y - wave.y) - wave.r) < 26) n.glow = Math.max(n.glow, 1 - wave.r / 700);
       }
       if (mouse.on) aim(nearest(mouse.x, mouse.y));
-      nextPulse -= dt;
-      if (nextPulse <= 0) {
-        nextPulse = mouse.on ? 0.07 : 0.3;
+      nextSpark -= dt;
+      if (nextSpark <= 0) {
+        nextSpark = mouse.on ? 0.16 : 0.5;
         // Verso il puntatore partono da qualche linea di distanza, così si vedono arrivare
         const start = Math.floor(Math.random() * nodes.length);
-        if (!mouse.on || (hops[start] > 2 && hops[start] < 9)) launch(start, false);
+        if (!mouse.on || (hops[start] > 2 && hops[start] < 9)) sparks.push({ at: start, before: -1, hops: mouse.on ? 9 : 5, wait: 0 });
       }
-      pulses = pulses.filter((p) => {
-        p.t += dt * p.speed;
-        if (p.t < 1) return true;
-        nodes[p.to].glow = Math.min(1, nodes[p.to].glow + 0.45);
-        const next = --p.hops > 0 ? nextNode(p.to, p.from, p.out) : -1;
+      sparks = sparks.filter((s) => {
+        s.wait -= dt;
+        if (s.wait > 0) return true;
+        if (s.before >= 0) nodes[s.at].glow = Math.min(1, nodes[s.at].glow + 0.45);
+        const next = s.hops-- > 0 ? nextNode(s.at, s.before) : -1;
         if (next < 0) return false;
-        p.from = p.to;
-        p.to = next;
-        p.t -= 1;
+        s.wait = 0.07 + Math.random() * 0.06;
+        strike(place(s.at), place(next), { width: 1.3, rough: 0.4, branches: Math.random() < 0.4 ? 1 : 0, grow: s.wait, fade: 0.16 });
+        s.before = s.at;
+        s.at = next;
         return true;
       });
+      // Archi fra il puntatore e i nodi vicini: ognuno dura poco e il successivo prende un'altra strada
+      nextArc -= dt;
+      if (mouse.on && nextArc <= 0) {
+        nextArc = 0.05 + Math.random() * 0.09;
+        const to = pick([target, target, ...nodes[target].lines]);
+        strike(pointer, place(to), { width: 1.4, rough: 0.6, branches: Math.random() < 0.6 ? 1 : 0, grow: 0.03, fade: 0.13 });
+        nodes[to].glow = Math.max(nodes[to].glow, 0.6);
+      }
+      for (const bolt of bolts) bolt.age += dt;
+      bolts = bolts.filter((bolt) => bolt.age < bolt.grow + bolt.again + bolt.fade * 4);
     };
 
     const lit = (x: number, y: number) => Math.max(0, 1 - Math.hypot(x - mouse.x, y - mouse.y) / REACH) * mouse.power;
@@ -144,6 +202,51 @@ export function PowerGrid() {
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
+    };
+
+    /** Alone di luce attorno a un punto. */
+    const shine = (x: number, y: number, r: number, alpha: number) => {
+      const light = ctx.createRadialGradient(x, y, 0, x, y, r);
+      light.addColorStop(0, halo);
+      light.addColorStop(1, 'transparent');
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = light;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    };
+    const drawBolt = (bolt: Bolt) => {
+      const [ax, ay] = bolt.a();
+      const [bx, by] = bolt.b();
+      const vx = bx - ax;
+      const vy = by - ay;
+      const front = Math.min(1, bolt.age / bolt.grow);
+      const since = bolt.age - bolt.grow;
+      const first = since < 0 ? 0.65 : Math.exp(-since / bolt.fade);
+      // Il secondo lampo ripercorre solo il canale principale, i rami restano spenti
+      const second = bolt.again && since > bolt.again ? 0.8 * Math.exp(-(since - bolt.again) / bolt.fade) : 0;
+      ctx.lineJoin = 'round';
+      bolt.traces.forEach((trace, i) => {
+        const shown = i ? Math.min(1, (front - trace.from) / (1 - trace.from)) : front;
+        const power = i ? first * 0.75 : Math.max(first, second);
+        const count = Math.ceil(shown * (trace.points.length - 1));
+        if (count < 1 || power < 0.02) return;
+        ctx.beginPath();
+        for (let k = 0; k <= count; k++) {
+          const [u, v] = trace.points[k];
+          ctx.lineTo(ax + vx * u - vy * v, ay + vy * u + vx * v);
+        }
+        ctx.strokeStyle = halo;
+        for (const [size, alpha] of [[14, 0.06], [7, 0.13], [3, 0.4]]) {
+          ctx.lineWidth = trace.width * size;
+          ctx.globalAlpha = alpha * power;
+          ctx.stroke();
+        }
+        ctx.strokeStyle = core;
+        ctx.lineWidth = trace.width * (0.6 + power * 0.4);
+        ctx.globalAlpha = Math.min(1, power * 1.3);
+        ctx.stroke();
+      });
+      const size = bolt.traces[0].width * 16;
+      if (since >= 0) shine(bx, by, size, 0.6 * Math.max(first, second));
     };
 
     const draw = () => {
@@ -163,27 +266,14 @@ export function PowerGrid() {
         const light = Math.min(1, lit(x, y) + n.glow);
         dot(x, y, 1.8 + light * 2.2, 0.4 + light * 0.6);
       });
-      ctx.strokeStyle = spark;
-      ctx.fillStyle = spark;
-      // Il puntatore è un nodo della rete: si collega ai tre più vicini
-      if (mouse.power > 0.02 && target >= 0) {
-        for (const i of [target, ...nodes[target].lines].slice(0, 3)) {
-          const n = nodes[i];
-          line(mouse.x, mouse.y, n.x + n.dx, n.y + n.dy, 0.55 * mouse.power, 1.2);
-        }
-        dot(mouse.x, mouse.y, 12, 0.14 * mouse.power);
-        dot(mouse.x, mouse.y, 3.5, mouse.power);
+      ctx.globalCompositeOperation = 'lighter'; // la luce si somma dove i fulmini si incrociano
+      for (const bolt of bolts) drawBolt(bolt);
+      if (mouse.power > 0.02) {
+        shine(mouse.x, mouse.y, 46, 0.5 * mouse.power);
+        ctx.fillStyle = core;
+        dot(mouse.x, mouse.y, 2.6, mouse.power);
       }
-      for (const p of pulses) {
-        const a = nodes[p.from];
-        const b = nodes[p.to];
-        const at = (t: number): [number, number] => [a.x + a.dx + (b.x + b.dx - a.x - a.dx) * t, a.y + a.dy + (b.y + b.dy - a.y - a.dy) * t];
-        const [x, y] = at(p.t);
-        const [tx, ty] = at(Math.max(0, p.t - 0.4));
-        line(tx, ty, x, y, 0.22, 6);
-        line(tx, ty, x, y, 0.9, 1.8);
-        dot(x, y, 2.4, 1);
-      }
+      ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
     };
 
@@ -195,7 +285,7 @@ export function PowerGrid() {
     };
     const run = () => {
       cancelAnimationFrame(frame);
-      if (still.matches) { pulses = []; waves = []; mouse.on = false; mouse.power = 0; draw(); return; }
+      if (still.matches) { sparks = []; bolts = []; waves = []; mouse.on = false; mouse.power = 0; draw(); return; }
       last = performance.now();
       frame = requestAnimationFrame(tick);
     };
@@ -211,7 +301,8 @@ export function PowerGrid() {
       if (!sameGrid) {
         nodes = buildGrid(w, h);
         gridHeight = h;
-        pulses = [];
+        sparks = [];
+        bolts = [];
         target = -1;
       }
       run();
@@ -231,7 +322,18 @@ export function PowerGrid() {
       move(e);
       aim(nearest(e.clientX, e.clientY));
       waves.push({ x: e.clientX, y: e.clientY, r: 0 });
-      for (let i = 0; i < 12; i++) launch(target, true);
+      // Fulmini in direzioni diverse, verso nodi abbastanza lontani da far vedere i rami
+      const from: Point = [e.clientX, e.clientY];
+      const turn = Math.random() * Math.PI * 2;
+      const count = 5;
+      for (let i = 0; i < count; i++) {
+        const angle = turn + ((i + Math.random() * 0.6) / count) * Math.PI * 2;
+        const far = 220 + Math.random() * 240;
+        const to = nearest(from[0] + Math.cos(angle) * far, from[1] + Math.sin(angle) * far);
+        if (to === target) continue;
+        strike(() => from, place(to), { width: 2.2, rough: 0.5, branches: 5, grow: 0.06 + Math.random() * 0.05, fade: 0.17, again: 0.12 + Math.random() * 0.12 });
+        nodes[to].glow = 1;
+      }
     };
     const release = (e: PointerEvent) => { if (e.pointerType !== 'mouse') leave(); };
 
