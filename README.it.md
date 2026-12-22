@@ -210,7 +210,7 @@ L'accesso al gestionale e l'accesso al portale sono separati:
      Ogni riga è conservata con lo storico degli stati; le pratiche interne collegate (per codice contratto,
      POD/PDR, codice fiscale) ricevono solo i campi di competenza del portale, l'anagrafica e lo storico
      importato non vengono modificati; le pratiche presenti solo sul portale creano cliente e pratica;
-   - **piani provvigionali**: tabella importi per mandante e PDF;
+   - **piani provvigionali**: tabella importi per mandante e PDF, solo per l'energia: i piani di telefonia e intrattenimento si saltano;
    - **modulistica e CTE**: le cartelle condivise dei mandanti pubblicate sul portale; vengono scaricati
      solo i file nuovi o modificati nell'archivio interno (`data/modulistica`), quelli non più pubblicati
      vengono segnati come rimossi. Le tabelle di vendibilità territoriale e REMI dei mandanti che le

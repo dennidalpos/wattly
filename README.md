@@ -184,7 +184,7 @@ Wattly works with data entered by hand or imported from Excel/CSV.
 
 With a connector, each agent enters their portal credentials in **Mandates and portals → My sign-ins**. They are checked immediately and,
 if the agent agrees, saved **encrypted** (AES-256-GCM, key in `data/.secret.key` or in the `APP_SECRET` variable). Each sync uses an
-isolated session and downloads contracts with their status history, commission plans and forms. It **only reads**: it never submits
+isolated session and downloads contracts with their status history, commission plans (energy only, not telephony or entertainment) and forms. It **only reads**: it never submits
 contracts or changes anything on the portal. Sign-ins with a verification code (2FA) are not supported.
 
 **Other portals and CRMs** are registered as *Link only*: Wattly keeps the address and opens it in the browser, where agents sign in
