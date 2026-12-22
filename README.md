@@ -163,6 +163,8 @@ Everything specific to one supplier or portal stays out of the public project, i
 `server/src/private/` (code), `tests/private/` (checks) and `docs/private/` (notes). If `server/src/private/index.ts` exists, it is
 loaded at startup. It exports a `WattlyPlugin` object (`server/src/plugins/types.ts`) with any of: initial suppliers, PDA templates,
 hints for reading bills, a portal connector, territorial rules. Without private modules the supplier catalog starts empty.
+Initial suppliers carry only a name and rules: on a new installation their mandate is *to be configured*, with no priority or notes, until one is
+recorded in **Mandates and portals**. Suppliers already in the database keep their rules, priority and notes.
 `WATTLY_NO_PRIVATE=1` turns them off.
 
 ## Data

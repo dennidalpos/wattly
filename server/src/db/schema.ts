@@ -233,7 +233,7 @@ export const suppliers = sqliteTable('suppliers', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   slug: text('slug').notNull().unique(),
   name: text('name').notNull(),
-  category: text('category').notNull().default('MANDATE_AVAILABLE'), // 'MANDATE_ACTIVE' | 'MANDATE_AVAILABLE' | 'HISTORIC_OUTGOING'
+  category: text('category').notNull().default('MANDATE_AVAILABLE'), // 'MANDATE_TO_CONFIGURE' (initial catalog) | 'MANDATE_AVAILABLE' | older installations: 'MANDATE_ACTIVE', 'HISTORIC_OUTGOING'
   priorityRank: integer('priority_rank').notNull().default(99),
   boxShareId: text('box_share_id'),
   isActiveMandate: integer('is_active_mandate', { mode: 'boolean' }).notNull().default(true),

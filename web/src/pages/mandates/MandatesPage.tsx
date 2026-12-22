@@ -25,7 +25,7 @@ export function MandatesPage() {
   const toast = useToast();
   const { user } = useAuth();
   const canAll = can(user, 'mandates.manage');
-  const { mandates, portals, users, loading, reload } = useMandateData();
+  const { mandates, portals, suppliers, users, loading, reload } = useMandateData();
   const [savedAgent, setAgentFilter] = useRememberedFilter('mandates.agent');
   const [ceasedPref, setCeasedPref] = useRememberedFilter('mandates.ceased');
   const showCeased = ceasedPref === '1';
@@ -37,6 +37,7 @@ export function MandatesPage() {
     () => mandates.filter((m) => (showCeased || m.status !== 'CESSATO') && (!agentFilter || String(m.userId) === agentFilter)),
     [mandates, showCeased, agentFilter]
   );
+  const toConfigure = suppliers.filter((s) => s.mandateToConfigure).map((s) => s.name);
   const ceased = mandates.filter((m) => m.status === 'CESSATO').length;
 
   const remove = async (m: Mandate) => {
@@ -115,6 +116,9 @@ export function MandatesPage() {
         actionsLabel=""
         empty={<EmptyState title={tr('Nessun mandato')} description={tr('Aggiungi le agenzie o i fornitori con cui lavori.')} action={add} />}
       />
+      {!loading && toConfigure.length > 0 && (
+        <p className="px-4 py-3 border-t border-line text-slate-700"><span className="font-bold">{tr('Fornitori con mandato da configurare:')}</span> {toConfigure.join(', ')}</p>
+      )}
       {edit && <MandatePanel key={edit === 'new' ? 'new' : edit.id} m={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
     </div>
   );

@@ -410,6 +410,35 @@ describe('fonti delle regole dei fornitori', () => {
   });
 });
 
+describe('fornitori precaricati', () => {
+  test('nuovi: solo nome e regole, mandato da configurare; già presenti: righe identiche', async () => {
+    const { initDatabase, seedSuppliers } = await import('../src/db/init.js');
+    const { MANDATE_TO_CONFIGURE } = await import('../src/services/supplier-info.js');
+    await initDatabase();
+    const rows = () => sqlite.prepare("SELECT * FROM suppliers WHERE slug LIKE 'pre-%' ORDER BY id").all() as Array<Record<string, any>>;
+    // Installazione esistente: mandato, priorità, note e regole già scelti
+    sqlite.prepare(`INSERT INTO suppliers (slug, name, category, priority_rank, is_active_mandate, rules_json, notes, updated_at)
+      VALUES ('pre-c', 'Vecchio nome', 'MANDATE_ACTIVE', 1, 1, ?, 'Nota dell''agenzia', '2026-01-01')`)
+      .run(JSON.stringify({ slug: 'pre-c', qcInternalNumbers: ['000111'], sources: [{ file: 'Vecchio.pdf', docDate: '2025-01-01', readAt: '2025-01-02' }] }));
+    const old = rows();
+    const source = { file: 'Vademecum.pdf', docDate: '2026-01-01', readAt: '2026-02-01' };
+    const seed = (slug: string, name: string) => ({ slug, name, rules: { allowedProfiles: ['PRIVATE' as const], allowedOperations: ['SWITCH' as const], maxAgeYears: 80, sources: [source] } });
+    const list = [seed('pre-b', 'Beta'), seed('pre-c', 'Gamma'), seed('pre-a', 'Alfa')];
+    seedSuppliers(list, '2026-12-22');
+    const [kept, ...added] = rows();
+    assert.deepEqual(kept, old[0], 'il fornitore già presente non cambia');
+    assert.deepEqual(added.map((r) => r.name), ['Alfa', 'Beta'], 'in ordine alfabetico, non di priorità');
+    for (const r of added) {
+      assert.deepEqual([r.category, r.priority_rank, r.is_active_mandate, r.notes, r.box_share_id], [MANDATE_TO_CONFIGURE, 99, 0, null, null]);
+      assert.deepEqual(JSON.parse(r.rules_json), { ...list[0].rules, slug: r.slug, name: r.name, priorityRank: 99, isActiveMandate: false });
+    }
+    const before = rows();
+    seedSuppliers(list, '2027-01-01');
+    assert.deepEqual(rows(), before, 'un altro avvio non cambia nulla');
+    sqlite.exec("DELETE FROM suppliers WHERE slug LIKE 'pre-%'");
+  });
+});
+
 describe('regole dei fornitori: casi particolari luce e gas', async () => {
   const { evaluateSupplierRules } = await import('../../shared/src/supplier-rules-engine.js');
   type Input = Parameters<typeof evaluateSupplierRules>[0];

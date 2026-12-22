@@ -1,10 +1,10 @@
 import crypto from 'node:crypto';
-import { eq } from 'drizzle-orm';
 import { db, sqlite } from './connection.js';
-import { pdfTemplateSettings, suppliers } from './schema.js';
+import { pdfTemplateSettings } from './schema.js';
 import { SCHEMA_SQL } from './schema-sql.js';
 import { applyVersionedMigrations, checkSchema, currentVersion } from './versions.js';
-import { plugin } from '../plugins/index.js';
+import { plugin, type SeedSupplier } from '../plugins/index.js';
+import { MANDATE_TO_CONFIGURE } from '../services/supplier-info.js';
 import { ensureRoles } from '../services/permissions.js';
 
 /** Password of the first administrator, published in the README: whoever still has it can only change it. */
@@ -35,6 +35,28 @@ function requireInitialPasswordChange(): void {
   for (const u of rows) if (verifyPassword(INITIAL_PASSWORD, u.password_hash)) flag.run(u.id);
 }
 
+/**
+ * Adds the missing suppliers of the initial catalog, in alphabetical order, with no mandate, priority or notes.
+ * Suppliers already in the database are left as they are: only the missing document sources of the rules are added.
+ */
+export function seedSuppliers(list: SeedSupplier[], now: string): void {
+  const find = sqlite.prepare('SELECT id, rules_json as rulesJson FROM suppliers WHERE slug = ?');
+  const setRules = sqlite.prepare('UPDATE suppliers SET rules_json = ? WHERE id = ?');
+  const insert = sqlite.prepare(
+    `INSERT INTO suppliers (slug, name, category, priority_rank, is_active_mandate, rules_json, notes, updated_at)
+     VALUES (?, ?, ?, 99, 0, ?, NULL, ?)`
+  );
+  for (const s of [...list].sort((a, b) => a.name.localeCompare(b.name, 'it'))) {
+    const found = find.get(s.slug) as { id: number; rulesJson: string } | undefined;
+    if (!found) {
+      insert.run(s.slug, s.name, MANDATE_TO_CONFIGURE, JSON.stringify({ ...s.rules, slug: s.slug, name: s.name, priorityRank: 99, isActiveMandate: false }), now);
+      continue;
+    }
+    const rules = JSON.parse(found.rulesJson) as Record<string, unknown>;
+    if (s.rules.sources?.length && !rules.sources) setRules.run(JSON.stringify({ ...rules, sources: s.rules.sources }), found.id);
+  }
+}
+
 /** Creates the schema (idempotent), applies the numbered migrations and the first-start data. */
 export async function initDatabase(): Promise<void> {
   sqlite.exec(SCHEMA_SQL);
@@ -43,28 +65,7 @@ export async function initDatabase(): Promise<void> {
   const now = new Date().toISOString();
 
   // Suppliers provided by the installation's private modules (the public project starts with an empty catalog)
-  for (const s of plugin.suppliers || []) {
-    const found = await db.select({ id: suppliers.id, rulesJson: suppliers.rulesJson }).from(suppliers).where(eq(suppliers.slug, s.slug)).limit(1);
-    if (found.length > 0) {
-      // Existing suppliers keep their rules: only the missing document sources are added
-      const rules = JSON.parse(found[0].rulesJson) as Record<string, unknown>;
-      if (s.rules.sources?.length && !rules.sources) {
-        await db.update(suppliers).set({ rulesJson: JSON.stringify({ ...rules, sources: s.rules.sources }) }).where(eq(suppliers.id, found[0].id));
-      }
-      continue;
-    }
-    await db.insert(suppliers).values({
-      slug: s.slug,
-      name: s.name,
-      category: s.category,
-      priorityRank: s.priorityRank,
-      boxShareId: null,
-      isActiveMandate: s.isActiveMandate,
-      rulesJson: JSON.stringify(s.rules),
-      notes: s.notes,
-      updatedAt: now
-    });
-  }
+  seedSuppliers(plugin.suppliers || [], now);
 
   // Mandator portal, created inactive: the administrator sets name, address and connector from Settings
   if (!sqlite.prepare('SELECT id FROM portals LIMIT 1').get()) {

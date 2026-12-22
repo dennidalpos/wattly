@@ -4,7 +4,7 @@ import { db, sqlite } from '../db/connection.js';
 import { suppliers } from '../db/schema.js';
 import { can, canAccessAll, requireAuth, requirePermission } from '../middleware/auth.js';
 import { checkTerritorialSellability, getTerritorialStats } from '../services/territorial.js';
-import { ruleSourcesInfo, supplierMandates, territorialSources } from '../services/supplier-info.js';
+import { MANDATE_TO_CONFIGURE, ruleSourcesInfo, supplierMandates, territorialSources } from '../services/supplier-info.js';
 import { defaultSupplierRules, refreshCodesText, uniqueSupplierSlug } from '../services/mandates.js';
 
 export const suppliersRouter = Router();
@@ -66,6 +66,7 @@ suppliersRouter.get('/', async (req, res, next) => {
         rules: JSON.parse(s.rulesJson),
         sources: ruleSourcesInfo(s.slug, JSON.parse(s.rulesJson)),
         mandate: mandates.get(s.id) || null,
+        mandateToConfigure: s.category === MANDATE_TO_CONFIGURE && !mandates.has(s.id),
         territorialSources: territorial.get(s.slug) || [],
         stats: statsMap.get(s.id) || { total: 0, koCount: 0, okCount: 0 },
         cte: cteMap.get(s.slug) || { expired: 0, expiring: 0, total: 0 }

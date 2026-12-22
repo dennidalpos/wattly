@@ -34,6 +34,9 @@ export function ruleSourcesInfo(slug: string, rules: { sources?: RuleSource[] })
   };
 }
 
+/** Categoria dei fornitori precaricati su un'installazione nuova: finché non si registra un mandato è "da configurare". */
+export const MANDATE_TO_CONFIGURE = 'MANDATE_TO_CONFIGURE';
+
 export type SupplierMandateStatus = 'ATTIVO' | 'NON_INIZIATO' | 'SOSPESO' | 'SCADUTO' | 'CESSATO';
 const MANDATE_ORDER: SupplierMandateStatus[] = ['ATTIVO', 'NON_INIZIATO', 'SOSPESO', 'SCADUTO', 'CESSATO'];
 

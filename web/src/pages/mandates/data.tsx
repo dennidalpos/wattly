@@ -7,7 +7,7 @@ import { useAuth } from '../../context/AuthContext';
  * Ogni agente lavora con uno o più mandati: diretti con un fornitore, oppure tramite un'agenzia che offre
  * più fornitori e può avere un portale.
  */
-export interface Sup { id: number; name: string; slug: string }
+export interface Sup { id: number; name: string; slug: string; mandateToConfigure?: boolean }
 export interface MandateCode { id?: number; supplierId: number | null; supplierName?: string | null; code: string; notes?: string | null }
 export interface MandateLevel { supplierId: number | null; supplierName: string | null; level: string; validFrom: string | null }
 export interface Mandate {

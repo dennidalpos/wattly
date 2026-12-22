@@ -198,6 +198,8 @@ Tutto ciò che riguarda un fornitore o un portale specifico sta fuori dal proget
 esiste, viene caricato all'avvio ed esporta un oggetto `WattlyPlugin` (`server/src/plugins/types.ts`) con ciò che serve:
 fornitori iniziali, modelli PDA, indizi per leggere le bollette, connettore del portale, regole territoriali.
 Senza moduli privati il catalogo fornitori parte vuoto. `WATTLY_NO_PRIVATE=1` li disattiva.
+I fornitori iniziali portano solo nome e regole: su un'installazione nuova il mandato è *da configurare*, senza priorità né note, finché
+non se ne registra uno in **Mandati e portali**. I fornitori già nel database tengono regole, priorità e note.
 
 ## Dati
 

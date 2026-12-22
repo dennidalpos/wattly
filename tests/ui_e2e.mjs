@@ -491,6 +491,27 @@ try {
       if (!seen) await p.click('button', suppliers[0].name);
       await p.see('2.400 kWh');
       check(true, 'Regole mandanti: 2.400 kWh con il punto delle migliaia');
+      // Fornitore precaricato di un'installazione nuova: mandato da configurare finché non se ne registra uno
+      const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
+      db.exec('PRAGMA busy_timeout = 5000;');
+      const preset = Number(db.prepare(`INSERT INTO suppliers (slug, name, category, priority_rank, is_active_mandate, rules_json, notes, updated_at)
+        VALUES ('precaricato', 'Omega Precaricata', 'MANDATE_TO_CONFIGURE', 99, 0, ?, NULL, ?)`).run(JSON.stringify({ ...rules, slug: 'precaricato', name: 'Omega Precaricata' }), new Date().toISOString()).lastInsertRowid);
+      db.close();
+      await p.goto(`${srv.base}/offerte/regole`);
+      await p.click('button', 'Omega Precaricata');
+      await p.see('registra il mandato');
+      check(await p.eval("__t.text().includes('Mandato da configurare')"), 'Regole mandanti: mandato da configurare');
+      await p.goto(`${srv.base}/mandati/mandati`);
+      check(await p.eval("/mandato da configurare: .*Omega Precaricata/.test(__t.text())"), 'Mandati: elenco dei fornitori da configurare');
+      await p.goto(`${srv.base}/offerte/verifica?supplier=precaricato`);
+      check(await p.eval("[...document.querySelectorAll('main select')][0].selectedOptions[0].textContent === 'Omega Precaricata'"), 'Verifica Regole: fornitore da configurare selezionabile');
+      const presetMandate = await A.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: preset });
+      check(presetMandate.status === 201, 'mandato registrato per il fornitore precaricato', JSON.stringify(presetMandate.body));
+      await p.goto(`${srv.base}/mandati/mandati`);
+      check(!(await p.eval("/mandato da configurare: .*Omega Precaricata/.test(__t.text())")), 'Mandati: con il mandato non è più da configurare');
+      const listed = (await A.call('GET', '/api/suppliers')).body.suppliers.find((s) => s.id === preset);
+      check(listed.mandate?.status === 'ATTIVO' && listed.mandateToConfigure === false, 'fornitore precaricato con mandato attivo');
+      await A.call('DELETE', `/api/mandates/${presetMandate.body.mandate?.id}`);
       // Tema scuro ricordato, crediti
       await p.goto(`${srv.base}/impostazioni/preferenze`);
       await p.click('button', 'Scuro');

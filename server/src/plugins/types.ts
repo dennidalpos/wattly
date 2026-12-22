@@ -7,15 +7,14 @@ import type { PdaTemplate } from '../pda/pda-types.js';
 import type { PortalRow } from '../services/portal-accounts.js';
 import type { BillHints } from '../services/doc-extract.js';
 
+/**
+ * Supplier of the initial catalog: only its name and the rules of its documents. Mandate, priority, notes and the
+ * agency's own phone numbers depend on who installs Wattly, so they start "to be configured".
+ */
 export interface SeedSupplier {
   slug: string;
   name: string;
-  category: 'MANDATE_ACTIVE' | 'MANDATE_AVAILABLE' | 'HISTORIC_OUTGOING';
-  priorityRank: number;
-  boxShareId?: string;
-  isActiveMandate: boolean;
-  notes: string;
-  rules: SupplierRulesConfig;
+  rules: Omit<SupplierRulesConfig, 'slug' | 'name' | 'priorityRank' | 'isActiveMandate' | 'qcInternalNumbers'>;
 }
 
 export interface PortalLoginResult {
@@ -78,7 +77,7 @@ export interface TerritorialRules {
 
 export interface WattlyPlugin {
   name: string;
-  /** Suppliers added to the catalog on first start (and when missing). */
+  /** Suppliers added to the catalog on first start (and when missing), with the mandate to be configured. */
   suppliers?: SeedSupplier[];
   /** PDA (contract proposal) templates, one per supplier PDF. */
   pdaTemplates?: PdaTemplate[];

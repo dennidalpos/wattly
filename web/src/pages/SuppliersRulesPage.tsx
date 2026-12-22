@@ -17,6 +17,8 @@ interface SupplierRow {
   name: string;
   /** Dal mandato registrato in Mandati e portali; null se non c'è. */
   mandate: SupplierMandate | null;
+  /** Fornitore precaricato per cui non è ancora stato registrato un mandato. */
+  mandateToConfigure: boolean;
   sources: RuleSourcesInfo;
   territorialSources: Array<{ file: string; date: string }>;
   notes: string | null;
@@ -32,8 +34,8 @@ const MANDATE_LABELS: Record<MandateStatus, string> = {
   SCADUTO: tr('Mandato scaduto'),
   CESSATO: tr('Mandato cessato')
 };
-const mandateLabel = (m: SupplierMandate | null) => (m ? MANDATE_LABELS[m.status] : tr('Nessun mandato'));
-const mandateTone = (m: SupplierMandate | null) => (m?.status === 'ATTIVO' ? 'bg-emerald-100 text-emerald-800' : m && m.status !== 'CESSATO' ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-700');
+const mandateLabel = ({ mandate: m, mandateToConfigure }: SupplierRow) => (m ? MANDATE_LABELS[m.status] : mandateToConfigure ? tr('Mandato da configurare') : tr('Nessun mandato'));
+const mandateTone = ({ mandate: m }: SupplierRow) => (m?.status === 'ATTIVO' ? 'bg-emerald-100 text-emerald-800' : m && m.status !== 'CESSATO' ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-700');
 
 /** Con chi e in quali date vale il mandato. */
 function mandateDetail(m: SupplierMandate): string {
@@ -113,7 +115,7 @@ export function SuppliersRulesPage() {
               >
                 <div>
                   <div className="font-bold text-sm text-slate-900">{s.name}</div>
-                  <div className="text-xs text-muted">{mandateLabel(s.mandate)}</div>
+                  <div className="text-xs text-muted">{mandateLabel(s)}</div>
                   {s.sources.newer && <div className="text-xs font-semibold text-amber-800">{tr('Regole da ricontrollare')}</div>}
                 </div>
                 <div className="text-right text-xs">
@@ -144,7 +146,7 @@ export function SuppliersRulesPage() {
                     <Link to={`/offerte/verifica?supplier=${selected.slug}`} className={buttonClass('outline', 'xs')}>
                       <ShieldCheck className="w-3.5 h-3.5" /> {tr('Verifica fattibilità')}
                     </Link>
-                    <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${mandateTone(selected.mandate)}`}>{mandateLabel(selected.mandate)}</span>
+                    <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${mandateTone(selected)}`}>{mandateLabel(selected)}</span>
                   </>
                 }
               />
@@ -152,7 +154,7 @@ export function SuppliersRulesPage() {
                 <div className="space-y-2 pb-3 border-b border-line">
                   <RuleSources sources={selected.sources} />
                   <p className="text-slate-700">
-                    {selected.mandate ? mandateDetail(selected.mandate) : tr('Nessun mandato registrato per questo fornitore.')}{' '}
+                    {selected.mandate ? mandateDetail(selected.mandate) : selected.mandateToConfigure ? tr('Le regole ci sono già: per lavorare con questo fornitore registra il mandato.') : tr('Nessun mandato registrato per questo fornitore.')}{' '}
                     <Link to="/mandati/mandati" className="font-bold text-brand underline">{tr('Apri i mandati')}</Link>
                   </p>
                 </div>
