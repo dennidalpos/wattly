@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Download, Eye, FileText, Image as ImageIcon, Paperclip, Upload } from 'lucide-react';
 import { api, apiDownloadBlob } from '../api/client';
 import { Button, Dialog, IconButton, useToast } from './ui';
@@ -32,6 +32,31 @@ export const ID_DOC_CATEGORY_OF: Record<string, string> = { CI: 'CI_FRONTE_RETRO
 
 const isPdf = (m: Row) => /\.pdf$/i.test(String(m.originalName || '')) || String(m.mimeType || '').includes('pdf');
 const isImage = (m: Row) => /\.(jpe?g|png|webp|bmp)$/i.test(String(m.originalName || ''));
+const isHeic = (m: Row) => /\.heic$/i.test(String(m.originalName || ''));
+
+/** Foto HEIC: i browser non la disegnano, il server ne prepara una copia JPEG (qualche secondo) o spiega perché non può. */
+function HeicImage({ item }: { item: Row }) {
+  const [src, setSrc] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const left = new AbortController();
+    let url = '';
+    setSrc('');
+    setError('');
+    api<Response>(`/api/media/${item.id}/preview`, { signal: left.signal })
+      .then((r) => r.blob())
+      .then((b) => {
+        if (left.signal.aborted) return;
+        url = URL.createObjectURL(b);
+        setSrc(url);
+      })
+      .catch((e) => { if (!left.signal.aborted) setError((e as Error).message); });
+    return () => { left.abort(); if (url) URL.revokeObjectURL(url); };
+  }, [item.id]);
+  if (error) return <div role="alert" className="text-sm text-slate-600">{error}</div>;
+  if (!src) return <div role="status" className="text-sm text-slate-600">{tr('Preparazione dell\'anteprima…')}</div>;
+  return <img src={src} alt={item.originalName} className="max-h-[75vh] object-contain rounded shadow" />;
+}
 
 /** Finestra di anteprima di un allegato (PDF o immagine). */
 export function MediaPreview({ item, onClose }: { item: Row; onClose: () => void }) {
@@ -50,6 +75,8 @@ export function MediaPreview({ item, onClose }: { item: Row; onClose: () => void
             <iframe src={`/api/media/${item.id}/view`} className="w-full h-[75vh] bg-white rounded" title={tr('Anteprima PDF')} />
           ) : isImage(item) ? (
             <img src={`/api/media/${item.id}/view`} alt={item.originalName} className="max-h-[75vh] object-contain rounded shadow" />
+          ) : isHeic(item) ? (
+            <HeicImage item={item} />
           ) : (
             <div className="text-sm text-slate-600">{tr('Anteprima non disponibile per questo formato: usa Scarica.')}</div>
           )}
@@ -141,7 +168,7 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, supplyPo
         <ul className="space-y-1">
           {sorted.map((m) => (
             <li key={m.id} className="flex items-center gap-2 bg-white border border-line rounded px-2 py-1.5">
-              {isImage(m) ? <ImageIcon className="w-4 h-4 text-muted shrink-0" aria-hidden="true" /> : <FileText className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />}
+              {isImage(m) || isHeic(m) ? <ImageIcon className="w-4 h-4 text-muted shrink-0" aria-hidden="true" /> : <FileText className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />}
               <button type="button" onClick={() => setPreview(m)} className="flex-1 min-w-0 text-left truncate font-semibold text-slate-800 hover:text-brand cursor-pointer" title={m.originalName}>
                 {m.originalName}
               </button>

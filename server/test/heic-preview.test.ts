@@ -1,0 +1,50 @@
+// HEIC photos: conversion in a separate process with a time limit, one at a time.
+// Temporary data folder, made-up photos.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test, { after } from 'node:test';
+// @ts-expect-error plain JavaScript shared with the end-to-end tests
+import { fakeHeic } from '../../tests/heic.mjs';
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_heic_'));
+process.env.APP_DATA_DIR = path.join(dir, 'data'); // before the server modules, which open the database
+const { sqlite } = await import('../src/db/connection.js');
+const { heicPreview } = await import('../src/services/heic-preview.js');
+after(() => {
+  sqlite.close();
+  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+});
+
+const photo = path.join(dir, 'foto.heic');
+fs.writeFileSync(photo, fakeHeic());
+const isJpeg = (b: Buffer) => b.subarray(0, 3).toString('hex') === 'ffd8ff';
+
+test('conversione troppo lunga: interrotta con un messaggio, la successiva riesce', async () => {
+  await assert.rejects(heicPreview(photo, { timeout: 1 }), { status: 504 });
+  assert.ok(isJpeg(await heicPreview(photo)));
+});
+
+test('più anteprime insieme: una alla volta, oltre dieci in attesa si rifiuta', async () => {
+  const all = await Promise.allSettled(Array.from({ length: 13 }, () => heicPreview(photo)));
+  const refused = all.filter((r) => r.status === 'rejected');
+  assert.equal(all.length - refused.length, 11);
+  assert.ok(refused.every((r) => r.reason.status === 503));
+});
+
+test('anteprima abbandonata: la conversione si ferma e la coda prosegue', async () => {
+  const left = new AbortController();
+  const first = heicPreview(photo, { signal: left.signal });
+  const second = heicPreview(photo);
+  left.abort();
+  await assert.rejects(first, { name: 'AbortError' });
+  assert.ok(isJpeg(await second));
+});
+
+test('file oltre il limite di dimensione: rifiutato senza aprirlo', async () => {
+  const large = path.join(dir, 'grande.heic');
+  fs.writeFileSync(large, '');
+  fs.truncateSync(large, 25 * 1024 * 1024 + 1);
+  await assert.rejects(heicPreview(large), { status: 413 });
+});

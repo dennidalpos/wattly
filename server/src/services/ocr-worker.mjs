@@ -1,5 +1,5 @@
 // Text of photos and scanned PDFs, read on this computer in a separate thread (no online service, nothing downloaded).
-// Engine: tesseract.js with the Italian data installed from npm; images are decoded by @napi-rs/canvas, HEIC by heic-decode.
+// Engine: tesseract.js with the Italian data installed from npm; images are decoded by @napi-rs/canvas, HEIC by heic.mjs.
 // Plain JavaScript (.mjs), so it works the same from the sources and from the compiled version.
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -50,9 +50,8 @@ function toCanvas(src, w, h, turns = 0, side = LONG_SIDE) {
 
 async function decodeImage(buf, ext) {
   if (ext === '.heic' || /^ftyp(heic|heix|hevc|mif1|msf1)/.test(buf.toString('latin1', 4, 12))) {
-    const { default: decode } = await import('heic-decode');
-    const { width, height, data } = await decode({ buffer: buf });
-    checkSize(width, height);
+    const { decodeHeic } = await import('./heic.mjs');
+    const { width, height, data } = await decodeHeic(buf, MAX_PIXELS);
     const c = createCanvas(width, height);
     c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data), width, height), 0, 0);
     return toCanvas(c, width, height);

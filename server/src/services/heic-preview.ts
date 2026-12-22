@@ -1,0 +1,48 @@
+// Preview of the HEIC photos, which browsers do not draw: a JPEG made on request by a separate process (heic-preview.mjs),
+// one at a time, with a time limit. The original file is only read and the JPEG is not saved.
+import { execFile } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { HttpError } from '../middleware/auth.js';
+
+const SCRIPT = path.join(import.meta.dirname, 'heic-preview.mjs');
+const TIMEOUT_MS = 60_000;
+/** Same limit as the uploads: files put in the archive another way can be larger. */
+const MAX_BYTES = 25 * 1024 * 1024;
+const MAX_WAITING = 10;
+
+let busy = false;
+const waiting: Array<() => void> = [];
+
+function convert(file: string, timeout: number, signal?: AbortSignal): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    execFile(process.execPath, [SCRIPT, file], { encoding: 'buffer', timeout, killSignal: 'SIGKILL', maxBuffer: MAX_BYTES, windowsHide: true, signal }, (err, stdout, stderr) => {
+      if (!err) { resolve(stdout); return; }
+      if (signal?.aborted) reject(err);
+      else if (err.killed) reject(new HttpError(504, 'Anteprima non disponibile: la conversione della foto richiede troppo tempo. Il file originale si può scaricare.'));
+      else if (err.code === 2) reject(new HttpError(413, 'Anteprima non disponibile: la foto è troppo grande. Il file originale si può scaricare.'));
+      // 1 = the converter itself does not work; anything else = it stopped on this file
+      else if (err.code === 1 || typeof err.code === 'string') reject(new Error(`Conversione HEIC non avviata: ${stderr.toString('utf8').slice(0, 2000) || err.code}`));
+      else reject(new HttpError(422, 'Anteprima non disponibile: la foto è danneggiata o non è un vero file HEIC. Il file originale si può scaricare.'));
+    });
+  });
+}
+
+/** JPEG of a HEIC photo, long side 2000 pixels at most. `signal`: whoever asked has left, the conversion stops. */
+export async function heicPreview(file: string, { signal, timeout = TIMEOUT_MS }: { signal?: AbortSignal; timeout?: number } = {}): Promise<Buffer> {
+  if ((await fs.promises.stat(file)).size > MAX_BYTES) {
+    throw new HttpError(413, 'Anteprima non disponibile: la foto è troppo grande. Il file originale si può scaricare.');
+  }
+  if (busy) {
+    if (waiting.length >= MAX_WAITING) throw new HttpError(503, 'Troppe anteprime in preparazione: riprovare tra poco.');
+    await new Promise<void>((resolve) => { waiting.push(resolve); }); // the place passes from one to the next: busy stays true
+  }
+  busy = true;
+  try {
+    signal?.throwIfAborted();
+    return await convert(file, timeout, signal);
+  } finally {
+    const next = waiting.shift();
+    if (next) next(); else busy = false;
+  }
+}

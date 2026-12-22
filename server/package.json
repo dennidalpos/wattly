@@ -13,7 +13,7 @@
     "init-db": "tsx src/db/init.ts",
     "start:sorgenti": "tsx src/index.ts",
     "typecheck": "tsc --noEmit",
-    "test:unit": "node --import tsx --test test/regole.test.ts test/i18n.test.ts test/journey.test.ts test/pda-engine.test.ts"
+    "test:unit": "node --import tsx --test test/regole.test.ts test/i18n.test.ts test/journey.test.ts test/pda-engine.test.ts test/heic-preview.test.ts"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",

@@ -9,6 +9,7 @@ import { db, UPLOADS_DIR } from '../db/connection.js';
 import { mediaFiles } from '../db/schema.js';
 import { assertClientAccess, assertContractOfClient, assertSupplyPointOfClient, HttpError, requireAuth } from '../middleware/auth.js';
 import { contentDisposition, safeFileType } from '../middleware/security.js';
+import { heicPreview } from '../services/heic-preview.js';
 import { resolveStoredFile } from '../services/stored-files.js';
 
 export const mediaRouter = Router();
@@ -123,6 +124,36 @@ mediaRouter.get('/:id/view', async (req, res, next) => {
     fs.createReadStream(filePath).pipe(res);
   } catch (err) {
     next(err);
+  }
+});
+
+/** Foto HEIC convertita in JPEG per la finestra di anteprima; stessi permessi del file, che resta com'è. */
+mediaRouter.get('/:id/preview', async (req, res, next) => {
+  const left = new AbortController();
+  res.on('close', () => left.abort());
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) { res.status(400).json({ error: 'ID non valido' }); return; }
+    const rows = await db.select().from(mediaFiles).where(eq(mediaFiles.id, id)).limit(1);
+    if (rows.length === 0) { res.status(404).json({ error: 'File non trovato' }); return; }
+
+    const client = await assertClientAccess(rows[0].clientId, req.user!);
+    if (!client) { res.status(403).json({ error: 'Accesso negato' }); return; }
+
+    const name = rows[0].originalName;
+    if (path.extname(name).toLowerCase() !== '.heic') { res.status(415).json({ error: 'Anteprima convertita solo per le foto HEIC' }); return; }
+    const filePath = resolveStoredFile(rows[0]);
+    if (!filePath) {
+      res.status(404).json({ error: 'File allegato non trovato nell\'archivio interno' });
+      return;
+    }
+    const jpeg = await heicPreview(filePath, { signal: left.signal });
+    res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Content-Disposition', contentDisposition('inline', `${path.basename(name, path.extname(name))}.jpg`));
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.end(jpeg);
+  } catch (err) {
+    if (!left.signal.aborted) next(err); // finestra chiusa durante la conversione: nessuno a cui rispondere
   }
 });
 

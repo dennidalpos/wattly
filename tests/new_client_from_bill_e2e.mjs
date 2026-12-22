@@ -3,7 +3,8 @@
 // Bolletta generata al volo e cartella dati temporanea: nessun dato reale. Uso (da app/): node tests/new_client_from_bill_e2e.mjs
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { adminSession, checker, fakeBillImages, fakeBillPdf, removeData, session, startServer, tempDataDir } from './helpers.mjs';
+import { adminSession, checker, fakeBillImages, fakeBillPdf, removeData, session, startServer, tempDataDir, requireServer } from './helpers.mjs';
+import { fakeHeic } from './heic.mjs';
 
 const DATA = tempDataDir('wattly_nuovo_da_bolletta_');
 const srv = startServer(DATA, 3296);
@@ -38,8 +39,15 @@ try {
     form.append('file', new Blob([buf]), name);
     return (await A.call('POST', '/api/extraction/analyze', form)).body;
   };
-  const results = await Promise.all([read(images.png, 'foto.png'), read(images.turnedJpeg, 'girata.jpg'), read(images.scanPdf, 'scansione.pdf')]);
-  for (const [i, label] of ['foto', 'foto girata', 'PDF scansionato'].entries()) {
+  const { createCanvas, loadImage } = requireServer('@napi-rs/canvas');
+  const page = createCanvas(1248, 1760).getContext('2d');
+  page.fillStyle = '#ffffff';
+  page.fillRect(0, 0, 1248, 1760);
+  page.drawImage(await loadImage(images.png), 0, 0);
+  const pixels = page.getImageData(0, 0, 1248, 1760).data;
+  const heic = fakeHeic({ width: 1248, height: 1760, gray: (x, y) => pixels[(y * 1248 + x) * 4] });
+  const results = await Promise.all([read(images.png, 'foto.png'), read(images.turnedJpeg, 'girata.jpg'), read(images.scanPdf, 'scansione.pdf'), read(heic, 'iphone.heic')]);
+  for (const [i, label] of ['foto', 'foto girata', 'PDF scansionato', 'foto HEIC'].entries()) {
     const r = results[i];
     const byKind = Object.fromEntries((r.suggestion?.supplyPoints || []).map((s) => [s.commodity, s]));
     check(!r.isScan && r.analysis.ocr && byKind.LUCE?.code === 'IT001E12345678' && byKind.GAS?.code === '00881234567890' && byKind.LUCE.fields.tensione === 'BT_230' && r.suggestion.client.codiceFiscale === 'RSSMRA80A01F205X',

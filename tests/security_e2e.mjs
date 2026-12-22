@@ -3,7 +3,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { adminSession, checker, removeData, session, startServer, tempDataDir } from './helpers.mjs';
+import { adminSession, checker, removeData, requireServer, session, startServer, tempDataDir } from './helpers.mjs';
+import { fakeHeic } from './heic.mjs';
 
 // Cartella che inizia con un punto: gli scaricamenti devono funzionare anche lì (Express 5 di suo li rifiuta)
 const DATA = tempDataDir('.wattly_sicurezza_');
@@ -58,6 +59,40 @@ try {
   fd4.append('files', new Blob(['%PDF-1.4']), 'x.pdf');
   const up4 = await A.call('POST', '/api/media/upload', fd4);
   check(up4.status >= 400, 'utenza di un altro cliente rifiutata', up4.status);
+
+  // Foto HEIC: anteprima JPEG con gli stessi permessi del file, originale intatto
+  const addPhoto = async (name, data) => {
+    const f = new FormData();
+    f.append('clientId', String(cl.id));
+    f.append('files', new Blob([data]), name);
+    return (await A.call('POST', '/api/media/upload', f)).body.files[0];
+  };
+  const photo = fakeHeic({ turned: true });
+  const heic = await addPhoto('città.HEIC', photo);
+  const stored = path.join(DATA, 'uploads', heic.storedPath);
+  const pv = await A.call('GET', `/api/media/${heic.id}/preview`);
+  check(pv.status === 200 && pv.headers.get('content-type') === 'image/jpeg' && pv.headers.get('x-content-type-options') === 'nosniff', 'foto HEIC: anteprima JPEG', pv.status);
+  const { createCanvas, loadImage } = requireServer('@napi-rs/canvas');
+  const img = await loadImage(pv.body);
+  const g = createCanvas(img.width, img.height).getContext('2d');
+  g.drawImage(img, 0, 0);
+  const [top, bottom] = [g.getImageData(48, 10, 1, 1).data, g.getImageData(48, 150, 1, 1).data];
+  check(img.width === 96 && img.height === 160 && top[2] > 200 && top[0] < 50 && bottom[0] > 200 && bottom[2] < 50, 'foto HEIC: colori giusti e già girata', `${img.width}x${img.height} ${top} ${bottom}`);
+  const original = await A.call('GET', `/api/media/${heic.id}/download`);
+  check(original.body.equals(photo) && fs.readFileSync(stored).equals(photo) && fs.readdirSync(path.dirname(stored)).filter((f) => /citt/.test(f)).length === 1, 'foto HEIC: originale intatto e scaricabile, nessuna copia salvata');
+  await A.call('POST', '/api/users', { username: 'altroagente', fullName: 'Altro Agente', role: 'agent', password: 'Provvisoria1' });
+  const other2 = session(srv.base, 'SecTest/1.0');
+  await other2.login('altroagente', 'Provvisoria1', 'AgenteProva2027');
+  for (const what of ['view', 'preview']) check((await other2.call('GET', `/api/media/${heic.id}/${what}`)).status === 403, `foto HEIC di un altro agente: ${what} negato`);
+  check((await session(srv.base, 'SecTest/1.0').call('GET', `/api/media/${heic.id}/preview`)).status === 401, 'foto HEIC senza accesso: 401');
+  for (const [label, data, status] of [['finta', 'non una foto vera', 422], ['troncata', photo.subarray(0, 300), 422], ['vuota', '', 422], ['enorme', fakeHeic({ declared: [20000, 20000] }), 413]]) {
+    const r = await A.call('GET', `/api/media/${(await addPhoto(`${label}.heic`, data)).id}/preview`);
+    check(r.status === status && /^Anteprima non disponibile: la foto/.test(r.body.error), `foto HEIC ${label}: ${status} con spiegazione`, JSON.stringify(r.body));
+  }
+  check((await A.call('GET', `/api/media/${up.body.files[0].id}/preview`)).status === 415, 'anteprima convertita solo per HEIC');
+  fs.rmSync(stored);
+  check((await A.call('GET', `/api/media/${heic.id}/preview`)).status === 404, 'foto HEIC mancante sul disco: 404');
+  await A.call('DELETE', `/api/media/${heic.id}`);
 
   // Errori
   const bad = await A.call('POST', '/api/clients', '{rotto');

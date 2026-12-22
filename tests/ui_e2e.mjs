@@ -9,6 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createDemoData } from '../scripts/dati-demo.mjs';
 import { openBrowser } from './browser.mjs';
 import { adminSession, APP, checker, fakeBillImages, fakeBillPdf, removeData, requireServer, session, startServer, tempDataDir } from './helpers.mjs';
+import { fakeHeic } from './heic.mjs';
 
 const PASSWORD = 'AdminProva2027';
 const DATA = tempDataDir('wattly_ui_');
@@ -293,6 +294,22 @@ try {
       await p.click('button', 'Anteprima Bolletta');
       const type = await p.eval("fetch(document.querySelector('dialog iframe').src).then((r) => r.status + ' ' + r.headers.get('content-type'))");
       check(type === '200 application/pdf', 'anteprima PDF: finestra aperta e file servito', type);
+      await p.press('Escape');
+      // Foto HEIC: al posto dell'immagine che il browser non disegna, quella convertita; se è danneggiata, il motivo.
+      // Attese lunghe: su un PC lento la conversione aspetta il suo turno
+      const [photo, broken] = [path.join(DATA, 'Foto di prova.heic'), path.join(DATA, 'Rotta di prova.heic')];
+      fs.writeFileSync(photo, fakeHeic());
+      fs.writeFileSync(broken, 'non una foto vera');
+      await p.upload('main input[type=file][accept*=xlsx]', [photo, broken]);
+      await p.until("__t.text().includes('Foto di prova.heic') && __t.text().includes('Rotta di prova.heic')", 'foto HEIC in elenco');
+      await p.click('button', 'Anteprima Foto di prova.heic');
+      await p.until("document.querySelector('dialog img')?.naturalWidth === 160", 'foto HEIC disegnata', 90000);
+      check(true, 'foto HEIC: anteprima disegnata nella finestra');
+      await p.press('Escape');
+      await p.until("!document.querySelector('dialog[open]')", 'anteprima chiusa');
+      await p.click('button', 'Anteprima Rotta di prova.heic');
+      await p.until("document.querySelector('dialog [role=alert]')?.textContent.includes('danneggiata')", 'spiegazione della foto danneggiata', 90000);
+      check(!(await p.eval("!!document.querySelector('dialog img')")), 'foto HEIC danneggiata: spiegazione, niente immagine rotta');
       await p.press('Escape');
       await p.goto(`${srv.base}/clienti/nuovo-da-documento`);
       await p.upload('main input[type=file]', [bill]);
