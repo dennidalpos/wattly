@@ -331,9 +331,11 @@ try {
       const chosen = () => p.eval(`${list}.value`);
       check((await value('Cognome')) === one.cognome, 'modulo: dati del cliente caricati', await value('Cognome'));
       // La notifica "Dati caricati" può stare sopra il pulsante in fondo: il clic deve arrivargli lo stesso
-      await p.until("!!document.querySelector('[role=status] button')", 'notifica dei dati caricati');
-      const under = await p.eval("(() => { const t = document.querySelector('[role=status] button').parentElement.getBoundingClientRect(); return !!document.elementFromPoint(t.x + t.width / 2, t.y + t.height / 2)?.closest('[role=status]'); })()");
-      check(!under, 'notifica: non blocca i pulsanti che copre');
+      // Su un PC lento la prima notifica può essere già sparita: si ricarica il cliente e si misura appena la si vede
+      for (const x of [two, one]) await p.eval(`__t.choose(${list}, '${x.id}')`);
+      const toast = await p.until("(() => { const b = document.querySelector('[role=status] button'); if (!b) return ''; const t = b.parentElement.getBoundingClientRect(); return document.elementFromPoint(t.x + t.width / 2, t.y + t.height / 2)?.closest('[role=status]') ? 'blocca' : 'libera'; })()", 'notifica dei dati caricati');
+      check(toast === 'libera', 'notifica: non blocca i pulsanti che copre');
+      await p.settled();
       // Fornitura uguale alla residenza: segue la residenza scritta nel modulo, poi si può cambiare
       const same = 'Fornitura allo stesso indirizzo di residenza';
       if (!(await p.eval(`__t.field('${same}').checked`))) await p.eval(`__t.field('${same}').click()`);
