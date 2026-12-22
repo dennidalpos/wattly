@@ -118,10 +118,17 @@ const LOOK_ATTRS = ['data-theme', 'data-accent', 'data-density', 'data-text'] as
 /** Ultimo aspetto usato in questo browser: lo legge `public/theme-boot.js` prima che parta l'interfaccia. */
 const BOOT_KEY = 'ui.boot';
 
-/** Torna all'aspetto di base (pagina di accesso) e lo ricorda per il prossimo caricamento. */
-export function clearLook(): void {
-  for (const k of LOOK_ATTRS) document.documentElement.removeAttribute(k);
-  try { localStorage.removeItem(BOOT_KEY); } catch { /* memoria del browser non disponibile */ }
+/**
+ * Aspetto di base, fuori dal gestionale: resta solo l'ultimo colore principale usato in questo browser.
+ * La pagina di accesso è sempre scura, come il suo sfondo. Si ricorda per il prossimo caricamento.
+ */
+export function clearLook(login: boolean): void {
+  const root = document.documentElement;
+  const accent = root.getAttribute('data-accent');
+  for (const k of LOOK_ATTRS) if (k !== 'data-accent') root.removeAttribute(k);
+  if (login) root.setAttribute('data-theme', 'dark');
+  const look = { ...(login ? { 'data-theme': 'dark' } : {}), ...(accent ? { 'data-accent': accent } : {}) };
+  try { localStorage.setItem(BOOT_KEY, JSON.stringify(look)); } catch { /* memoria del browser non disponibile */ }
 }
 
 /**

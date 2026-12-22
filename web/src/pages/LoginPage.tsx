@@ -30,7 +30,8 @@ export function LoginPage() {
   return (
     <div className="min-h-screen bg-(--wl-slate-950) flex items-center justify-center p-4">
       <PowerGrid />
-      <div className="relative w-full max-w-sm bg-white rounded-lg border border-line">
+      {/* Vetro scuro: i testi secondari sono più chiari del solito, restano leggibili anche con un fulmine dietro */}
+      <div className="relative w-full max-w-sm rounded-lg border border-brand/40 bg-(--wl-slate-950)/55 backdrop-blur-sm contrast-more:bg-(--wl-slate-950) [--color-muted:var(--wl-slate-300)]">
         <div className="px-6 pt-6 flex items-center gap-3">
           <OrgLogo size="lg" />
           <div>
@@ -45,7 +46,7 @@ export function LoginPage() {
             <div className="relative">
               <User className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
               <Input
-                className="pl-9"
+                className="pl-9 bg-(--wl-slate-950)/60"
                 autoFocus
                 required
                 autoComplete="username"
@@ -59,7 +60,7 @@ export function LoginPage() {
             <div className="relative">
               <Lock className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
               <Input
-                className="pl-9"
+                className="pl-9 bg-(--wl-slate-950)/60"
                 type="password"
                 required
                 autoComplete="current-password"

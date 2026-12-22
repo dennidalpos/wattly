@@ -141,8 +141,13 @@ try {
         bright = await light();
       }
       check(dim > 0 && bright > dim * 1.5, 'accesso: la rete si accende attorno al puntatore', `${dim} → ${bright}`);
+      // Sempre scura come lo sfondo, con l'ultimo colore principale usato in questo browser
+      await p.eval("localStorage.setItem('ui.boot', JSON.stringify({ 'data-theme': 'light', 'data-accent': 'violet', 'data-text': 'xl' }))");
       await motion('reduce');
       await p.reload();
+      check(await p.eval("(({ theme, accent, text }) => theme === 'dark' && accent === 'violet' && !text)(document.documentElement.dataset)"), 'accesso: pagina scura con il colore principale ricordato');
+      const faint = await p.eval('__t.lowContrast()');
+      check(faint.length === 0, 'accesso: contrasto dei testi', faint.join('\n     '));
       const fixed = await light();
       await p.cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 170, y: 170 });
       await new Promise((r) => { setTimeout(r, 400); });
@@ -165,6 +170,7 @@ try {
       await p.press('Enter');
       await p.until("!!document.querySelector('.app-sidebar nav')", 'accesso dopo il cambio password');
       check(true, 'primo accesso: cambio password obbligatorio');
+      await p.until("document.documentElement.dataset.theme === 'light' && document.documentElement.dataset.accent === 'sky'", 'aspetto dell\'utente dopo la pagina di accesso scura');
       await p.settled();
       // Password tornata provvisoria a pagina aperta: alla prima richiesta rifiutata compare il cambio password
       const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
@@ -646,6 +652,13 @@ try {
       await p.eval("__t.choose([...document.querySelectorAll('.app-sidebar select')][0], 'en')");
       await p.until("document.documentElement.lang === 'en' && !!__t.link('Clients')", 'interfaccia in inglese');
       check(true, 'lingua cambiata dal menu');
+      // Uscita: la pagina di accesso prende il colore principale dell'ultimo utente
+      await p.goto(`${srv.base}/impostazioni/preferenze`);
+      await p.click('button', 'Violet');
+      await p.until("document.documentElement.dataset.accent === 'violet'", 'colore principale viola');
+      await p.click('button', 'Sign out');
+      await p.until("!!document.querySelector('canvas') && document.documentElement.dataset.theme === 'dark'", 'pagina di accesso dopo l\'uscita');
+      check(await p.eval("document.documentElement.dataset.accent === 'violet'"), 'uscita: la pagina di accesso tiene il colore principale scelto');
       check(p.errors.length === 0, 'aspetto: nessun errore JavaScript', p.errors[0]);
     })
   ]);

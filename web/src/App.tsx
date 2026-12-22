@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, can } from './api/client';
 import { createBrowserRouter, RouterProvider, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { BookOpen, CalendarCheck2, ChevronDown, Euro, Handshake, LogOut, Menu, Search, Settings, Users, Wrench, X, ClipboardList } from 'lucide-react';
@@ -72,9 +72,15 @@ function Shell() {
   const menus = useClosedMenus();
   const [searchOpen, setSearchOpen] = useState(false);
 
-  // Pagina di accesso e cambio password obbligatorio: aspetto di base
+  // Pagina di accesso (scura) e cambio password obbligatorio: aspetto di base, messo prima di disegnare la pagina
   const inside = Boolean(user && !user.mustChangePassword);
-  useEffect(() => { if (!loading && !inside) clearLook(); }, [loading, inside]);
+  const login = !loading && !user;
+  useLayoutEffect(() => {
+    if (loading || inside) return;
+    clearLook(login);
+    // Entrando il tema scuro si toglie: poi arriva quello scelto dall'utente
+    return () => { if (login) document.documentElement.removeAttribute('data-theme'); };
+  }, [loading, inside, login]);
   useSearchShortcut(() => { if (inside) { setNavOpen(false); setSearchOpen(true); } });
   useEffect(() => { if (!inside) setSearchOpen(false); }, [inside]);
 

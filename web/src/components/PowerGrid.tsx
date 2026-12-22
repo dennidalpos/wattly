@@ -89,8 +89,8 @@ export function PowerGrid() {
     if (!canvas || !ctx) return;
     const css = getComputedStyle(document.documentElement);
     const wire = css.getPropertyValue('--color-sky-500'); // segue il colore principale scelto
-    const halo = '#7aa2ff'; // l'aria attorno al fulmine: azzurro tendente al viola
-    const core = '#f4f7ff'; // il canale, quasi bianco
+    const halo = css.getPropertyValue('--color-brand'); // l'aria attorno al fulmine: lo stesso colore, più chiaro
+    const core = '#fafafa'; // il canale, quasi bianco
     const still = matchMedia('(prefers-reduced-motion: reduce)');
 
     let w = 0;
