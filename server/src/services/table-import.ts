@@ -8,7 +8,7 @@ import { resolveContractMandate } from './mandates.js';
 import { getComuniList } from '../../../shared/src/comuni-belfiore.js';
 import { addMonthsIso, parseDateFlexible, validateCAP, validateCF, validateIBAN, validatePDR, validatePIVA, validatePOD } from '../../../shared/src/validators.js';
 
-export interface ImportField { key: string; label: string; group: 'Cliente' | 'Utenza' | 'Pratica'; hints: string[] }
+export interface ImportField { key: string; label: string; group: 'Cliente' | 'Utenza' | 'Pratica'; hints: string[]; /** Sinonimi validi solo se sono tutta l'intestazione */ exact?: string[] }
 
 /** Campi che si possono abbinare a una colonna, con le intestazioni riconosciute in automatico. */
 export const IMPORT_FIELDS: ImportField[] = [
@@ -29,18 +29,18 @@ export const IMPORT_FIELDS: ImportField[] = [
   { key: 'residenzaProv', label: 'Provincia', group: 'Cliente', hints: ['provincia', 'prov', 'pr'] },
   { key: 'iban', label: 'IBAN', group: 'Cliente', hints: ['iban'] },
   { key: 'clientNotes', label: 'Note cliente', group: 'Cliente', hints: ['note', 'note cliente'] },
-  { key: 'spCode', label: 'POD / PDR', group: 'Utenza', hints: ['pod', 'pdr', 'pod/pdr', 'pod pdr', 'codice pod', 'codice pdr', 'punto di prelievo', 'punto di fornitura'] },
-  { key: 'spCommodity', label: 'Luce o gas', group: 'Utenza', hints: ['commodity', 'fornitura', 'tipo fornitura', 'servizio', 'vettore'] },
+  { key: 'spCode', label: 'POD / PDR', group: 'Utenza', hints: ['pod', 'pdr', 'pod/pdr', 'pod / pdr', 'pod pdr', 'codice pod', 'codice pdr', 'punto di prelievo', 'punto di fornitura'] },
+  { key: 'spCommodity', label: 'Luce o gas', group: 'Utenza', hints: ['commodity', 'fornitura', 'tipo fornitura', 'servizio', 'vettore'], exact: ['utenza'] },
   { key: 'spConsumo', label: 'Consumo annuo', group: 'Utenza', hints: ['consumo', 'consumo annuo', 'kwh', 'smc'] },
   { key: 'spFornitoreAttuale', label: 'Fornitore uscente', group: 'Utenza', hints: ['fornitore uscente', 'fornitore attuale', 'vecchio fornitore'] },
   { key: 'ctSupplier', label: 'Fornitore della pratica', group: 'Pratica', hints: ['fornitore', 'mandante', 'venditore', 'compagnia', 'brand'] },
   { key: 'ctOffer', label: 'Offerta', group: 'Pratica', hints: ['offerta', 'nome offerta', 'prodotto', 'listino'] },
   { key: 'ctStatus', label: 'Stato pratica', group: 'Pratica', hints: ['stato', 'stato pratica', 'esito'] },
-  { key: 'ctSignDate', label: 'Data firma', group: 'Pratica', hints: ['data firma', 'data contratto', 'data sottoscrizione', 'data inserimento'] },
+  { key: 'ctSignDate', label: 'Data firma', group: 'Pratica', hints: ['data firma', 'stipula', 'data contratto', 'data sottoscrizione', 'data inserimento'] },
   { key: 'ctActivationDate', label: 'Data attivazione', group: 'Pratica', hints: ['data attivazione', 'attivazione', 'data inizio fornitura', 'inizio fornitura'] },
   { key: 'ctExpiryDate', label: 'Data scadenza', group: 'Pratica', hints: ['scadenza', 'data scadenza', 'fine fornitura', 'data fine'] },
-  { key: 'ctDurationMonths', label: 'Durata (mesi)', group: 'Pratica', hints: ['durata', 'durata mesi', 'mesi'] },
-  { key: 'ctCode', label: 'Codice pratica / contratto', group: 'Pratica', hints: ['codice contratto', 'id contratto', 'numero contratto', 'codice pratica', 'id pratica'] },
+  { key: 'ctDurationMonths', label: 'Durata (mesi)', group: 'Pratica', hints: ['durata', 'durata mesi', 'durata (m)', 'mesi'] },
+  { key: 'ctCode', label: 'Codice pratica / contratto', group: 'Pratica', hints: ['codice contratto', 'id contratto', 'numero contratto', 'codice pratica', 'id pratica', 'cod crm', 'codice crm'] },
   { key: 'ctNotes', label: 'Note pratica', group: 'Pratica', hints: ['note pratica'] }
 ];
 const FIELD_KEYS = new Set(IMPORT_FIELDS.map((f) => f.key));
@@ -125,7 +125,7 @@ export async function parseTable(buf: Buffer, fileName: string): Promise<ParsedT
   return { sheet, headers, rows: data.map((r) => headers.map((_, i) => (r.cells[i] ?? '').trim())), rowNumbers: data.map((r) => r.n) };
 }
 
-/** Abbinamento proposto: intestazione uguale (o contenuta) in uno dei sinonimi del campo. */
+/** Abbinamento proposto: intestazione uguale a uno dei sinonimi del campo, o che lo contiene; quelli di 4 lettere solo come parola intera ("prov" non è "provvigione"). */
 export function suggestMapping(headers: string[]): Record<string, number> {
   const out: Record<string, number> = {};
   const used = new Set<number>();
@@ -136,7 +136,7 @@ export function suggestMapping(headers: string[]): Record<string, number> {
       const idx = headers.findIndex((h, i) => {
         if (used.has(i)) return false;
         const n = norm(h);
-        return f.hints.some((x) => (exact ? n === norm(x) : norm(x).length > 3 && n.includes(norm(x))));
+        return (exact && f.exact?.includes(n)) || f.hints.some((x) => (exact ? n === norm(x) : norm(x).length > 4 ? n.includes(norm(x)) : norm(x).length === 4 && words(h).includes(norm(x))));
       });
       if (idx >= 0) { out[f.key] = idx; used.add(idx); }
     }

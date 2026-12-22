@@ -21,7 +21,8 @@ const MAX_VISIBLE = 4;
 /**
  * Notifiche brevi in basso a destra (lotto v11, U4): sostituiscono i riquadri verdi/rossi in cima alle pagine,
  * lontani dal pulsante premuto. Con una finestra aperta stanno dentro di essa, altrimenti resterebbero coperte,
- * e a sinistra (in alto su telefono), altrimenti coprirebbero i suoi pulsanti Annulla e Salva. Annunciate ai lettori di schermo (aria-live).
+ * e a sinistra (in alto su telefono), altrimenti coprirebbero i suoi pulsanti Annulla e Salva. Quelle che si chiudono da sole
+ * lasciano passare il clic al pulsante che hanno sotto (es. "Genera e scarica il PDF"). Annunciate ai lettori di schermo (aria-live).
  */
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
@@ -63,10 +64,10 @@ function ToastView({ item, onClose }: { item: ToastItem; onClose: () => void }) 
         : 'bg-sky-50 border-sky-300 text-brand-strong';
   const Icon = item.kind === 'success' ? CheckCircle2 : item.kind === 'error' ? AlertTriangle : Info;
   return (
-    <div role={item.kind === 'error' ? 'alert' : 'status'} className={`pointer-events-auto flex items-start gap-2 p-3 rounded-xl border shadow-lg text-sm ${tone}`}>
+    <div role={item.kind === 'error' ? 'alert' : 'status'} className={`${item.kind === 'error' ? 'pointer-events-auto ' : ''}flex items-start gap-2 p-3 rounded-xl border shadow-lg text-sm ${tone}`}>
       <Icon className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
       <div className="flex-1 whitespace-pre-line break-words">{item.text}</div>
-      <button type="button" onClick={onClose} aria-label={tr('Chiudi notifica')} className="p-0.5 rounded hover:bg-black/5 cursor-pointer">
+      <button type="button" onClick={onClose} aria-label={tr('Chiudi notifica')} className="pointer-events-auto p-0.5 rounded hover:bg-black/5 cursor-pointer">
         <X className="w-4 h-4" />
       </button>
     </div>

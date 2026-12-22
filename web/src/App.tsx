@@ -4,7 +4,7 @@ import { createBrowserRouter, RouterProvider, Navigate, NavLink, Route, Routes, 
 import { BookOpen, CalendarCheck2, ChevronDown, Euro, Handshake, LogOut, Menu, Search, Settings, Users, Wrench, X, ClipboardList } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { PortalProvider, usePortal } from './context/PortalContext';
-import { PreferencesProvider, saveLanguage, usePreferencesReady } from './context/PreferencesContext';
+import { PreferencesProvider, saveLanguage, usePreferencesReady, usePreferencesSynced } from './context/PreferencesContext';
 import { clearLook, useApplyUiPrefs, useClosedMenus, useUiPrefs, WIDTH_CLASS } from './lib/ui-prefs';
 import { OrgLogo } from './components/OrgLogo';
 import { LoginPage } from './pages/LoginPage';
@@ -308,14 +308,17 @@ function MainArea({ children }: { children: React.ReactNode }) {
 function UiPrefsEffects() {
   useApplyUiPrefs();
   const ready = usePreferencesReady();
+  const synced = usePreferencesSynced();
   const { startPage } = useUiPrefs();
   const location = useLocation();
   const navigate = useNavigate();
   useEffect(() => {
     if (!ready || sessionStorage.getItem(START_DONE_KEY)) return;
+    // Su un PC nuovo la scelta arriva dal server: "Oggi" non è ancora la risposta
+    if (startPage === '/' && !synced) return;
     sessionStorage.setItem(START_DONE_KEY, '1');
     if (location.pathname === '/' && startPage !== '/') navigate(startPage, { replace: true });
-  }, [ready, startPage, location.pathname, navigate]);
+  }, [ready, synced, startPage, location.pathname, navigate]);
   return null;
 }
 

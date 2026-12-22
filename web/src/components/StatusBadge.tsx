@@ -22,7 +22,8 @@ export const CONTRACT_STATUSES = ['BOZZA', 'FIRMATO', 'IN_LAVORAZIONE', 'QUALITY
 export const statusLabel = (status?: string | null): string => STATUS_MAP[(status || '').toUpperCase()]?.label || status || 'N/D';
 
 const OPERATION_MAP: Record<string, string> = {
-  SWITCH: tr('Switch'), VOLTURA: tr('Voltura'), SUBENTRO: tr('Subentro'), PRIMA_ATTIVAZIONE: tr('Prima Attivazione'), RINNOVO: tr('Rinnovo')
+  SWITCH: tr('Switch'), VOLTURA: tr('Voltura'), SUBENTRO: tr('Subentro'), PRIMA_ATTIVAZIONE: tr('Prima Attivazione'), RINNOVO: tr('Rinnovo'),
+  STORICO_BOLLETTA: tr('Storico da bolletta')
 };
 /** Testo del tipo di operazione nella lingua scelta; un codice sconosciuto resta com'è. */
 export const operationLabel = (code?: string | null): string => OPERATION_MAP[(code || '').toUpperCase()] || code || '—';

@@ -48,6 +48,8 @@ export interface OverlayTextSpec {
   maxWidth?: number;
   /** Passo fisso tra i caratteri (caselle a pettine stampate). */
   cellPitch?: number;
+  /** Quante caselle ha il pettine: un testo più lungo si scrive di seguito, rimpicciolito, nello stesso spazio. */
+  combCells?: number;
   /** Testo in verticale, dal basso verso l'alto (righe stampate sul margine). */
   vertical?: boolean;
 }

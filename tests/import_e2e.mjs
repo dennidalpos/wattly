@@ -79,6 +79,17 @@ try {
   fdx.append('file', new Blob([buf]), 'altro.xlsx');
   const cx = (await A.call('POST', '/api/io/import/table/columns', fdx)).body;
   check(cx.mapping.cognome === 0 && cx.mapping.nome === 1 && cx.mapping.ctExpiryDate === 3, 'Excel: intestazioni riconosciute', JSON.stringify(cx.mapping));
+  // Le esportazioni del gestionale si riconoscono da sole; una colonna di provvigioni non è la provincia
+  const columnsOf = async (headers) => {
+    const fd = new FormData();
+    fd.append('file', new Blob([`${headers.join(';')}\r\n${headers.map(() => 'x').join(';')}`]), 'intestazioni.csv');
+    const { mapping } = (await A.call('POST', '/api/io/import/table/columns', fd)).body;
+    return Object.fromEntries(Object.entries(mapping).map(([k, i]) => [headers[i], k]));
+  };
+  const own = await columnsOf(['Scadenza', 'Stipula', 'Cliente', 'Profilo', 'Utenza', 'POD_PDR', 'Fornitore', 'Offerta', 'Tipo', 'Stato', 'Cod_CRM', 'Provvigione_Pagata', 'Note']);
+  check(own.POD_PDR === 'spCode' && own.Utenza === 'spCommodity' && own.Stipula === 'ctSignDate' && own.Cod_CRM === 'ctCode' && !own.Provvigione_Pagata, 'CSV esportato dal gestionale: colonne riconosciute', JSON.stringify(own));
+  const ownXlsx = await columnsOf(['Scadenza CE', 'Cliente', 'POD / PDR', 'Consumo utenza', 'Durata (m)', 'Cod. CRM', 'Prov. residenza']);
+  check(ownXlsx['POD / PDR'] === 'spCode' && ownXlsx['Consumo utenza'] === 'spConsumo' && ownXlsx['Durata (m)'] === 'ctDurationMonths' && ownXlsx['Cod. CRM'] === 'ctCode' && ownXlsx['Prov. residenza'] === 'residenzaProv', 'Excel esportato dal gestionale: colonne riconosciute', JSON.stringify(ownXlsx));
   const fdx2 = new FormData();
   fdx2.append('file', new Blob([buf]), 'altro.xlsx');
   fdx2.append('mapping', JSON.stringify(cx.mapping));

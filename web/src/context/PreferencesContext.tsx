@@ -9,13 +9,15 @@ import { applyLang, hasPendingLang, isLang, lang, LANG_PREF_KEY, type Lang } fro
  */
 interface PrefsCtx {
   ready: boolean;
+  /** Il server ha risposto (o non risponde): prima può esserci solo la copia di questo browser, vuota su un PC nuovo. */
+  synced: boolean;
   get: <T>(key: string) => T | undefined;
   set: (key: string, value: unknown) => void;
   remove: (key: string) => void;
   keys: string[];
 }
 
-const PreferencesContext = createContext<PrefsCtx>({ ready: false, get: () => undefined, set: () => {}, remove: () => {}, keys: [] });
+const PreferencesContext = createContext<PrefsCtx>({ ready: false, synced: false, get: () => undefined, set: () => {}, remove: () => {}, keys: [] });
 
 /** Salva la lingua tra le preferenze dell'utente, poi la applica (ricarica la pagina). */
 export async function saveLanguage(next: Lang): Promise<void> {
@@ -36,6 +38,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
   const userId = user?.id ?? null;
   const [prefs, setPrefs] = useState<Record<string, unknown>>({});
   const [ready, setReady] = useState(false);
+  const [synced, setSynced] = useState(false);
   const timers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   // Valori in attesa di salvataggio: se si lascia la pagina prima dei 500 ms partono subito (keepalive), non si perdono
   const pending = useRef<Map<string, unknown>>(new Map());
@@ -59,6 +62,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     for (const t of timers.current.values()) clearTimeout(t);
     timers.current.clear();
     pending.current.clear();
+    setSynced(false);
     if (userId == null || user?.mustChangePassword) { setPrefs({}); setReady(false); return; }
     setPrefs(readLocal(userId));
     setReady(true);
@@ -70,9 +74,10 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
         if (hasPendingLang()) void saveLanguage(lang);
         else if (isLang(saved) && saved !== lang) { applyLang(saved); return; }
         setPrefs(r.preferences);
+        setSynced(true);
         localStorage.setItem(localKey(userId), JSON.stringify(r.preferences));
       })
-      .catch(() => { /* offline: resta la copia locale */ });
+      .catch(() => { if (!cancelled) setSynced(true); /* offline: resta la copia locale */ });
     return () => { cancelled = true; };
   }, [userId, user?.mustChangePassword]);
 
@@ -110,12 +115,17 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
   const get = useCallback(<T,>(key: string) => prefs[key] as T | undefined, [prefs]);
 
   const keys = useMemo(() => Object.keys(prefs), [prefs]);
-  return <PreferencesContext.Provider value={{ ready, get, set, remove, keys }}>{children}</PreferencesContext.Provider>;
+  return <PreferencesContext.Provider value={{ ready, synced, get, set, remove, keys }}>{children}</PreferencesContext.Provider>;
 }
 
 /** true quando le preferenze dell'utente sono caricate (almeno la copia locale). */
 export function usePreferencesReady(): boolean {
   return useContext(PreferencesContext).ready;
+}
+
+/** true quando le preferenze sono quelle salvate sul server, non solo la copia di questo browser. */
+export function usePreferencesSynced(): boolean {
+  return useContext(PreferencesContext).synced;
 }
 
 /** Chiavi salvate e cancellazione in blocco (Preferenze → azzera filtri, colonne, ordinamenti). */

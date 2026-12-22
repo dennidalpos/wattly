@@ -367,6 +367,9 @@ function sharedCss(isBusiness) {
     .hdr-ver { display: inline-block; font-size: 6pt; font-weight: 800; letter-spacing: 0.4pt; color: ${accentBg}; background: ${accentSoft}; border: 0.6pt solid ${accentBg}; border-radius: 0.8mm; padding: 0.35mm 1.6mm; }
     .hdr-badge { display: inline-flex; align-items: center; background: ${accentBg}; color: #fff; border: 0.7pt solid ${accentBorder}; border-radius: 1.2mm; padding: 1.4mm 3.0mm; }
     .hdr-badge-title { font-size: 13pt; font-weight: 900; letter-spacing: 0.4pt; line-height: 1.05; white-space: nowrap; }
+    /* Titoli lunghi: interi nella colonna di sinistra */
+    .hdr-badge-title.medium { font-size: 11.5pt; }
+    .hdr-badge-title.long { font-size: 9.6pt; line-height: 1.42; }
     .hdr-sub { font-size: 6.4pt; font-weight: 700; color: #334155; letter-spacing: 0.4pt; }
     .hdr-right { flex: 1; display: flex; flex-direction: column; gap: 1mm; max-width: 108mm; }
     .hdr-top-row { display: grid; grid-template-columns: 44mm 61mm; gap: 3mm; }
@@ -439,7 +442,7 @@ function measureScript() {
             y2: (r.bottom - pr.top) / pr.height
           });
         });
-        page.querySelectorAll('.chk-box, .strip, .card-hdr, .f-head, .card').forEach(el => {
+        page.querySelectorAll('.hdr-badge, .chk-box, .strip, .card-hdr, .f-head, .card').forEach(el => {
           if (el.scrollWidth > el.clientWidth + 1.5) {
             issues.push('OVERFLOW-X P' + (pageIndex+1) + ' [' + el.className + ']: "' + el.textContent.trim().slice(0, 50) + '"');
           }
@@ -647,7 +650,7 @@ function buildPrivatiHtml(cfg) {
   <div class="hdr">
     <div class="hdr-left">
       <div class="hdr-ver-row"><span class="hdr-ver">VERSIONE ${cfg.versionLabel} · ${cfg.agencyName}</span></div>
-      <div class="hdr-badge"><span class="hdr-badge-title">MODULO PRIVATO — ALLEGATO ESTESO</span></div>
+      <div class="hdr-badge"><span class="hdr-badge-title long">MODULO PRIVATO — ALLEGATO ESTESO</span></div>
       <span class="hdr-sub">REQUISITI SPECIFICI FORNITORI, DELEGHE, QUALITY CALL &amp; FIRME · PAG. 2/2</span>
     </div>
     <div class="hdr-right">
@@ -765,7 +768,7 @@ function buildBusinessHtml(cfg) {
   <div class="hdr">
     <div class="hdr-left">
       <div class="hdr-ver-row"><span class="hdr-ver">VERSIONE ${cfg.versionLabel} · ${cfg.agencyName}</span></div>
-      <div class="hdr-badge"><span class="hdr-badge-title">MODULO AZIENDE &amp; CONDOMINI</span></div>
+      <div class="hdr-badge"><span class="hdr-badge-title medium">MODULO AZIENDE &amp; CONDOMINI</span></div>
       <span class="hdr-sub">${cfg.subtitle} · PAG. 1/2</span>
     </div>
     <div class="hdr-right">
@@ -937,7 +940,7 @@ function buildBusinessHtml(cfg) {
   <div class="hdr">
     <div class="hdr-left">
       <div class="hdr-ver-row"><span class="hdr-ver">VERSIONE ${cfg.versionLabel} · ${cfg.agencyName}</span></div>
-      <div class="hdr-badge"><span class="hdr-badge-title">MODULO AZIENDE — ALLEGATO ESTESO</span></div>
+      <div class="hdr-badge"><span class="hdr-badge-title long">MODULO AZIENDE — ALLEGATO ESTESO</span></div>
       <span class="hdr-sub">VISURA, CONDOMINI, COMPLIANCE MULTIFORNITORE &amp; FIRME · PAG. 2/2</span>
     </div>
     <div class="hdr-right">

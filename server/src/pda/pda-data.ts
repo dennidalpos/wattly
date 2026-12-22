@@ -278,6 +278,7 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
     rappDocNumero: up(c.rapp_doc_numero),
     rappDocEmessoDa: up(c.rapp_doc_emesso_da),
     rappDocRilascio: fmtDate(c.rapp_doc_rilascio),
+    rappDocScadenza: fmtDate(c.rapp_doc_scadenza),
     // Residenza / sede legale
     resVia,
     resCivico,
@@ -409,6 +410,7 @@ export const PDA_FIELD_LABELS: Array<{ key: string; label: string; group: string
   { key: 'rappDocNumero', label: 'Documento del rappresentante: numero', group: 'Azienda' },
   { key: 'rappDocEmessoDa', label: 'Documento del rappresentante: emesso da', group: 'Azienda' },
   { key: 'rappDocRilascio', label: 'Documento del rappresentante: data rilascio', group: 'Azienda' },
+  { key: 'rappDocScadenza', label: 'Documento del rappresentante: scadenza', group: 'Azienda' },
   { key: 'email', label: 'Email', group: 'Contatti' },
   { key: 'pec', label: 'PEC', group: 'Contatti' },
   { key: 'cellulare', label: 'Cellulare', group: 'Contatti' },

@@ -1,0 +1,36 @@
+// Compilazione dei moduli PDF: caselle a pettine. Modulo vuoto e dati inventati, nessun database.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { PDFDocument } from 'pdf-lib';
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { fillPdaTemplate } from '../src/pda/pda-engine.js';
+import type { PdaTemplate } from '../src/pda/pda-types.js';
+
+const X = 50;
+const PITCH = 11;
+const CELLS = 10;
+const template = {
+  mode: 'overlay',
+  fields: [{ kind: 'text', page: 1, x: X, y: 100, cellPitch: PITCH, combCells: CELLS, size: 8.5, value: 'codice' }]
+} as unknown as PdaTemplate;
+
+async function written(codice: string): Promise<{ text: string; count: number; right: number }> {
+  const blank = await PDFDocument.create();
+  blank.addPage([300, 200]);
+  const { bytes } = await fillPdaTemplate(template, await blank.save(), { codice });
+  const page = await (await pdfjs.getDocument({ data: new Uint8Array(bytes), verbosity: 0 }).promise).getPage(1);
+  const items = ((await page.getTextContent()).items as Array<{ str: string; width: number; transform: number[] }>).filter((i) => i.str.trim());
+  return { text: items.map((i) => i.str).join('').replace(/\s/g, ''), count: items.length, right: Math.max(...items.map((i) => i.transform[4] + i.width)) };
+}
+
+test('pettine: una lettera per casella se ci stanno tutte', async () => {
+  const w = await written('ABCDE12345');
+  assert.equal(w.text, 'ABCDE12345');
+  assert.ok(w.right > X + PITCH * (CELLS - 1) && w.right <= X + PITCH * CELLS, String(w.right));
+});
+
+test('pettine: un testo più lungo resta intero dentro lo spazio delle caselle', async () => {
+  const w = await written('ABCDE12345FGHIJ67890XYZ');
+  assert.equal(w.text, 'ABCDE12345FGHIJ67890XYZ');
+  assert.ok(w.right <= X + PITCH * CELLS + 0.5, String(w.right));
+});

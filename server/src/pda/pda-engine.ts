@@ -209,13 +209,14 @@ export async function fillPdaTemplate(
         const raw = sanitizeForFont(asText(resolvePdaSource(spec.value, data)), font);
         if (!raw) { result.skippedEmpty++; continue; }
         const size = spec.size ?? 8.5;
-        if (spec.cellPitch) {
+        if (spec.cellPitch && raw.length <= (spec.combCells ?? Infinity)) {
           [...raw].forEach((ch, i) => {
             const w = font.widthOfTextAtSize(ch, size);
             drawVisualText(page, ch, spec.x + dx + i * spec.cellPitch! + (spec.cellPitch! - w) / 2, spec.y, size, font);
           });
         } else {
-          const s = fitSize(font, raw, size, spec.maxWidth);
+          // Più lettere che caselle: tutto il testo, rimpicciolito, nello spazio del pettine
+          const s = fitSize(font, raw, size, spec.cellPitch ? spec.cellPitch * spec.combCells! : spec.maxWidth);
           drawVisualText(page, raw, spec.x + dx, spec.y, s, font, spec.vertical);
         }
         result.filled++;

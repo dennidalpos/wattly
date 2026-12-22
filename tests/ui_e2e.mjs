@@ -310,6 +310,10 @@ try {
       const list = `document.querySelector('select[aria-label="Cliente"]')`;
       const chosen = () => p.eval(`${list}.value`);
       check((await value('Cognome')) === one.cognome, 'modulo: dati del cliente caricati', await value('Cognome'));
+      // La notifica "Dati caricati" può stare sopra il pulsante in fondo: il clic deve arrivargli lo stesso
+      await p.until("!!document.querySelector('[role=status] button')", 'notifica dei dati caricati');
+      const under = await p.eval("(() => { const t = document.querySelector('[role=status] button').parentElement.getBoundingClientRect(); return !!document.elementFromPoint(t.x + t.width / 2, t.y + t.height / 2)?.closest('[role=status]'); })()");
+      check(!under, 'notifica: non blocca i pulsanti che copre');
       // Fornitura uguale alla residenza: segue la residenza scritta nel modulo, poi si può cambiare
       const same = 'Fornitura allo stesso indirizzo di residenza';
       if (!(await p.eval(`__t.field('${same}').checked`))) await p.eval(`__t.field('${same}').click()`);
@@ -427,11 +431,18 @@ try {
       fs.writeFileSync(pdf, await fakeBillPdf({ name: 'ANNA VERDI', cf: 'VRDNNA85A41F205X' }));
       await p.goto(`${srv.base}/clienti/nuovo-da-documento`);
       await p.upload('main input[type=file]', [scan]);
-      await p.until("/Lettura della pagina \\d di 3/.test(__t.text())", 'pagina in lettura');
+      await p.until("/Lettura della pagina \\d di 3/.test(__t.text())", 'pagina in lettura', 60000);
       check(true, 'lettura di una scansione: pagina X di 3');
       await p.upload('main input[type=file]', [pdf]);
-      await p.see('Documento letto');
+      // Su un PC carico il motore di lettura impiega più dei 15 s di attesa normali
+      await p.until("__t.text().includes('Documento letto')", 'documento letto', 60000);
       check(await p.eval("[...document.querySelectorAll('main input')].some((i) => /VERDI/i.test(i.value))"), 'altro file scelto durante la lettura: compaiono i suoi dati');
+      // Foto HEIC: il browser non la disegna, al posto dell'immagine rotta c'è una spiegazione
+      const heic = path.join(DATA, 'foto.heic');
+      fs.writeFileSync(heic, Buffer.from('non una foto vera'));
+      await p.upload('main input[type=file]', [heic]);
+      await p.until("__t.text().includes('Il browser non mostra questo formato')", 'spiegazione al posto dell\'anteprima', 60000);
+      check(!(await p.eval("!!document.querySelector('main img[alt=\"Anteprima documento\"]')")), 'foto HEIC: niente immagine rotta');
       check(p.errors.length === 0, 'livelli e lettura: nessun errore JavaScript', p.errors[0]);
     }),
 
@@ -445,6 +456,24 @@ try {
         await p.until(`document.documentElement.dataset.theme === '${theme}'`, `tema ${label}`);
         await contrast(p, pages, label);
       }
+    }),
+
+    group('Pagina iniziale', async () => {
+      // Scelta su un altro PC: vale già al primo accesso da un browser senza copia delle preferenze
+      const own = await session(srv.base, 'UiTest/1.0');
+      await A.call('POST', '/api/users', { username: 'avvio', password: 'AgenteProva2027', fullName: 'Avvio Prova', role: 'admin' });
+      await own.login('avvio', 'AgenteProva2027', PASSWORD);
+      await own.call('PUT', '/api/preferences/ui.startPage', { value: '/pratiche/contratti' });
+      const p = await browser.newPage();
+      await p.signIn(srv.base, 'avvio', PASSWORD);
+      await p.until("location.pathname === '/pratiche/contratti'", 'pagina iniziale scelta');
+      check(true, 'pagina iniziale: vale anche al primo accesso da un altro browser');
+      // Pratica creata dalla lettura di una bolletta vecchia: il tipo di operazione ha un nome, non il codice
+      const old = (await A.call('POST', '/api/contracts', { clientId: clients[0].id, supplierName: 'Storico Prova', commodity: 'LUCE', operationType: 'STORICO_BOLLETTA', status: 'CHIUSO' })).body.contract;
+      await p.goto(`${srv.base}/clienti/${clients[0].id}/pratiche`);
+      check(await p.eval("__t.text().includes('Storico da bolletta') && !__t.text().includes('STORICO_BOLLETTA')"), 'operazione «Storico da bolletta»: nome leggibile');
+      await A.call('DELETE', `/api/contracts/${old.id}`);
+      check(p.errors.length === 0, 'pagina iniziale: nessun errore JavaScript', p.errors[0]);
     }),
 
     group('Aspetto', async () => {
