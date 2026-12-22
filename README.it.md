@@ -142,7 +142,7 @@ agenti): l'errore compare sotto il campo. La stessa persona può avere una sched
 codice fiscale, non di più. *Importa clienti* segue la stessa regola: conta prima la scheda che ha già il POD/PDR, poi il
 tipo indicato dalla riga (colonna del tipo cliente, P.IVA o forma societaria); senza tipo la riga va sulla scheda privata.
 I valori del file che non si riconoscono (codici, date, stati, province) non vengono indovinati: l'esito della riga li elenca e, per le schede
-nuove, restano nelle note. Una riga senza codici va sulla scheda con lo stesso nome solo se è una sola e non ha codice fiscale né P.IVA: l'esito lo dice. Conviene sempre partire dalla simulazione. Al massimo 5000 righe per file.
+nuove, restano nelle note. Una riga senza codici va sulla scheda con lo stesso nome solo se è una sola e non ha codice fiscale né P.IVA: l'esito lo dice. Una scheda nuova con lo stesso nome di un'altra, o con le stesse parole in un altro ordine, viene creata con un avviso di possibile doppione. Conviene sempre partire dalla simulazione. Al massimo 5000 righe per file.
 Un POD/PDR già in un'altra scheda si aggiunge a mano solo confermando voltura o subentro, e resta annotato in cronologia. Chi lascia una pagina con modifiche non salvate (menu, link o tasto
 Indietro del browser) riceve una domanda di conferma: vale per tutti i moduli (schede, nuovi clienti, Scheda
 raccolta dati, impostazioni, mandati).

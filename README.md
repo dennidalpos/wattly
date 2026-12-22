@@ -150,7 +150,8 @@ supply codes. The mailbox password is stored encrypted and must be entered again
   no more. *Import clients* follows the same rule: the record that already has the POD/PDR comes first, then the type given by
   the row (client type column, VAT number or company form); without a type the row goes to the private record. Values that are not
   recognized (codes, dates, statuses, provinces) are not guessed: the row outcome lists them. A row without codes goes to the record
-  with the same name only if there is just one and it has no tax code or VAT number, and the outcome says so. By hand, a
+  with the same name only if there is just one and it has no tax code or VAT number, and the outcome says so. A new record
+  with the same name as another one, or the same words in another order, is created with a possible duplicate warning. By hand, a
   POD/PDR already in another record can be added only by confirming a change of holder.
 - **Users, roles and permissions**: each user has a role; each role has its own permissions. A role without permissions sees only
   its own clients. Agent codes belong to mandates, not to users.
