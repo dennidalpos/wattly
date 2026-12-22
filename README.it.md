@@ -39,7 +39,7 @@ In **Impostazioni → Preferenze** ogni utente sceglie, per sé e su ogni PC da 
 - **pagina all'accesso**, **righe mostrate per volta** nelle tabelle, e due pulsanti per togliere i filtri ricordati e ripristinare colonne e ordinamenti.
 
 Chi gestisce le impostazioni carica anche il **logo dell'organizzazione** (PNG, JPEG, WebP o SVG fino a 512 KB), che compare nel menu
-laterale e nella pagina di accesso. Il menu laterale mostra le sottovoci di ogni sezione e la freccia accanto le nasconde (la scelta resta ricordata).
+laterale e nella pagina di accesso, dove una rete elettrica animata segue il puntatore (ferma se nel sistema è attivo «riduci movimento»). Il menu laterale mostra le sottovoci di ogni sezione e la freccia accanto le nasconde (la scelta resta ricordata).
 I numeri accanto a *Scadenzario* e *Contratti* sono le forniture da ricontattare e le pratiche KO, gli stessi di *Oggi*. **Cerca** (`Ctrl+K`)
 trova clienti, utenze, pratiche e pagine da qualsiasi punto, tra ciò che l'utente può vedere.
 Contratti e Scadenzario tengono in vista i filtri principali e gli altri nel pannello *Filtri*, dove su telefono stanno tutti. **Impostazioni → Informazioni e crediti** riporta versione, sviluppatore, licenza e le librerie

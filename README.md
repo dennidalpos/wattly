@@ -39,7 +39,7 @@ In **Settings → Preferences** each user chooses, for themselves and on every P
 - the **page after sign-in**, the **rows shown at a time** in tables, and buttons to remove remembered filters and restore columns and sorting.
 
 Users who manage settings can also upload the **organization logo** (PNG, JPEG, WebP or SVG up to 512 KB), shown in the side menu and on
-the sign-in page. The side menu shows each section's sub-pages, and the arrow beside a section hides them (the choice is remembered). The numbers next to
+the sign-in page, where an animated power grid follows the pointer (still when the system asks for reduced motion). The side menu shows each section's sub-pages, and the arrow beside a section hides them (the choice is remembered). The numbers next to
 *Expiry schedule* and *Contracts* are the supplies to recontact and the KO contracts, as on *Today*. **Search** (`Ctrl+K`) finds clients,
 supplies, contracts and pages from anywhere, within what the user can see.
 Contracts and the expiry schedule keep the main filters in view and the others in the *Filters* panel, where all filters sit on a phone.

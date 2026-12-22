@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Lock, User } from 'lucide-react';
 import { OrgLogo } from '../components/OrgLogo';
+import { PowerGrid } from '../components/PowerGrid';
 import { useAuth } from '../context/AuthContext';
 import { LanguageSelect, pickLangBeforeLogin } from '../components/LanguageSelect';
 import { tr } from '../i18n';
@@ -27,8 +28,9 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-page flex items-center justify-center p-4">
-      <div className="w-full max-w-sm bg-white rounded-lg border border-line">
+    <div className="min-h-screen bg-(--wl-slate-950) flex items-center justify-center p-4">
+      <PowerGrid />
+      <div className="relative w-full max-w-sm bg-white rounded-lg border border-line">
         <div className="px-6 pt-6 flex items-center gap-3">
           <OrgLogo size="lg" />
           <div>

@@ -128,6 +128,20 @@ try {
     group('Accesso e permessi', async () => {
       const p = await browser.newPage();
       await p.goto(srv.base);
+      // Sfondo della pagina di accesso: si accende attorno al puntatore, resta fermo con «riduci movimento»
+      const light = () => p.eval("(() => { const c = document.querySelector('canvas'); const k = c.width / c.clientWidth; const d = c.getContext('2d').getImageData(40 * k, 40 * k, 240 * k, 240 * k).data; let s = 0; for (let i = 3; i < d.length; i += 4) s += d[i]; return s; })()");
+      const dim = await light();
+      await p.cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 160, y: 160 });
+      await new Promise((r) => { setTimeout(r, 1000); });
+      const bright = await light();
+      check(dim > 0 && bright > dim * 1.5, 'accesso: la rete si accende attorno al puntatore', `${dim} → ${bright}`);
+      await p.cmd('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+      await p.reload();
+      const fixed = await light();
+      await p.cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 170, y: 170 });
+      await new Promise((r) => { setTimeout(r, 400); });
+      check(fixed > 0 && await light() === fixed, 'accesso: con «riduci movimento» la rete resta ferma');
+      await p.cmd('Emulation.setEmulatedMedia', { features: [] });
       await p.fill('Utente o email', 'agente');
       await p.fill('Password', 'sbagliata');
       await p.click('button', 'Accedi');
