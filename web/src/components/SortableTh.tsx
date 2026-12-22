@@ -67,8 +67,7 @@ export function SortableTh<K extends string>({
   sort,
   onSort,
   align = 'left',
-  className = '',
-  uppercase = true
+  className = ''
 }: {
   label: string;
   sortKey: K;
@@ -76,8 +75,6 @@ export function SortableTh<K extends string>({
   onSort: (k: K) => void;
   align?: 'left' | 'right' | 'center';
   className?: string;
-  /** false per tabelle piccole: intestazioni in minuscolo, che occupano meno spazio */
-  uppercase?: boolean;
 }) {
   const active = sort.key === sortKey;
   const alignCls =
@@ -88,7 +85,7 @@ export function SortableTh<K extends string>({
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        className={`w-full inline-flex items-center gap-1 font-bold ${uppercase ? 'uppercase tracking-wide' : 'whitespace-nowrap'} hover:text-brand transition cursor-pointer ${alignCls} ${
+        className={`w-full inline-flex items-center gap-1 group font-medium hover:text-brand transition cursor-pointer ${alignCls} ${
           active ? 'text-brand-strong' : 'text-slate-600'
         }`}
       >
@@ -100,7 +97,7 @@ export function SortableTh<K extends string>({
             <ArrowDown className="w-3.5 h-3.5 shrink-0 text-sky-700" />
           )
         ) : (
-          <ArrowUpDown className="w-3 h-3 shrink-0 opacity-40" />
+          <ArrowUpDown className="w-3 h-3 shrink-0 opacity-0 group-hover:opacity-60 group-focus-visible:opacity-60" aria-hidden="true" />
         )}
       </button>
     </th>

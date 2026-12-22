@@ -240,7 +240,7 @@ export function PdaPage() {
 
   return (
     <div className="space-y-5">
-      {err && <div className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">{err}</div>}
+      {err && <div className="rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">{err}</div>}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Cliente */}
@@ -248,12 +248,12 @@ export function PdaPage() {
           <CardHeader title={tr('1. Cliente')} />
           <div className="p-4 space-y-3 text-xs">
             {ctx ? (
-              <div className="flex items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2">
+              <div className="flex items-center justify-between gap-2 rounded-md border border-sky-200 bg-sky-50 px-3 py-2">
                 <div>
-                  <div className="font-bold text-slate-900">{ctx.client.displayName}</div>
+                  <div className="font-semibold text-slate-900">{ctx.client.displayName}</div>
                   <div className="text-xs text-muted">{tr('{{v}} · {{n}} utenze', { v: ctx.client.clientType === 'PRIVATE' ? tr('Privato') : ctx.client.clientType === 'CONDOMINIUM' ? tr('Condominio') : tr('Azienda'), n: ctx.supplyPoints.length })}</div>
                 </div>
-                <Link to={`/clienti/${ctx.client.id}`} className="text-sky-700 font-bold hover:underline">{tr('Scheda')}</Link>
+                <Link to={`/clienti/${ctx.client.id}`} className="text-sky-700 font-semibold hover:underline">{tr('Scheda')}</Link>
               </div>
             ) : (
               <div className="text-muted">{tr('Nessun cliente selezionato.')}</div>
@@ -266,10 +266,10 @@ export function PdaPage() {
                 placeholder={tr('Cerca per nome, CF, P.IVA, POD/PDR...')}
               />
               {clientHits.length > 0 && (
-                <div className="absolute z-20 mt-1 w-full max-h-72 overflow-auto rounded-lg border border-line bg-white shadow-lg">
+                <div className="absolute z-20 mt-1 w-full max-h-72 overflow-auto rounded-md border border-line bg-white shadow-lg">
                   {clientHits.map((c) => (
                     <button key={c.id} type="button" onClick={() => selectClient(c)} className="block w-full text-left px-3 py-2 hover:bg-sky-50 cursor-pointer">
-                      <div className="font-bold text-slate-800">{c.displayName}</div>
+                      <div className="font-semibold text-slate-800">{c.displayName}</div>
                       <div className="text-xs text-muted truncate">{c.codiceFiscale || c.partitaIva || ''} {c.podPdrList ? `· ${c.podPdrList}` : ''}</div>
                     </button>
                   ))}
@@ -278,14 +278,14 @@ export function PdaPage() {
             </div>
             {ctx && (
               <Field className="space-y-2 pt-1" label={<>
-                  <span className="font-bold text-slate-600">{tr('Utenza luce')}</span>
+                  <span className="font-semibold text-slate-600">{tr('Utenza luce')}</span>
                   <Select value={luceSpId} onChange={(e) => setLuceSpId(e.target.value)} className="mt-1">
                     <option value="auto">{tr('Automatica (prima utenza luce con POD)')}</option>
                     <option value="none">{tr('Nessuna')}</option>
                     {spOptions('LUCE').map((s) => <option key={s.id} value={s.id}>{s.code || tr('POD mancante')} {s.comune ? `· ${s.comune}` : ''}</option>)}
                   </Select>
                 </>}>
-                <Field label={<><span className="font-bold text-slate-600">{tr('Utenza gas')}</span></>}><Select value={gasSpId} onChange={(e) => setGasSpId(e.target.value)} >
+                <Field label={<><span className="font-semibold text-slate-600">{tr('Utenza gas')}</span></>}><Select value={gasSpId} onChange={(e) => setGasSpId(e.target.value)} >
                     <option value="auto">{tr('Automatica (prima utenza gas con PDR)')}</option>
                     <option value="none">{tr('Nessuna')}</option>
                     {spOptions('GAS').map((s) => <option key={s.id} value={s.id}>{s.code || tr('PDR mancante')} {s.comune ? `· ${s.comune}` : ''}</option>)}
@@ -303,8 +303,8 @@ export function PdaPage() {
             {templates.length === 0 && <p className="text-muted">{tr('Nessuna PDA disponibile.')}</p>}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               {bySupplier.map(([supplier, list]) => (
-                <div key={supplier} className="rounded-lg border border-line p-2">
-                  <div className="font-bold text-slate-700 mb-1">{supplier}</div>
+                <div key={supplier} className="rounded-md border border-line p-2">
+                  <div className="font-semibold text-slate-700 mb-1">{supplier}</div>
                   <div className="space-y-1">
                     {list.map((t) => {
                       const mismatch = segment && t.segment !== segment;
@@ -312,12 +312,12 @@ export function PdaPage() {
                         <label key={t.id} className={`flex items-start gap-2 rounded px-1.5 py-1 cursor-pointer ${templateId === t.id ? 'bg-sky-50' : 'hover:bg-slate-50'} ${!t.available ? 'opacity-50' : ''}`}>
                           <input type="radio" name="pda" checked={templateId === t.id} disabled={!t.available} onChange={() => setTemplateId(t.id)} className="mt-0.5" />
                           <span>
-                            <span className="font-semibold text-slate-800">{t.label.replace(`${t.supplierLabel} – `, '').replace(/^.* – /, '')}</span>
+                            <span className="font-medium text-slate-800">{t.label.replace(`${t.supplierLabel} – `, '').replace(/^.* – /, '')}</span>
                             <span className="ml-1.5 text-xs text-muted">{t.segment === 'privati' ? tr('Privati') : tr('Business')} · {t.commodities.join('+')}</span>
-                            {mismatch && <span className="ml-1.5 text-xs font-bold text-amber-700">{tr('segmento diverso')}</span>}
-                            {!t.available && <span className="ml-1.5 text-xs font-bold text-rose-700">{tr('PDF assente')}</span>}
+                            {mismatch && <span className="ml-1.5 text-xs font-semibold text-amber-700">{tr('segmento diverso')}</span>}
+                            {!t.available && <span className="ml-1.5 text-xs font-semibold text-rose-700">{tr('PDF assente')}</span>}
                             {t.available && t.version && VERSION_WARN.has(t.version.status) && (
-                              <span className="ml-1.5 text-xs font-bold text-amber-700" title={t.version.message}>
+                              <span className="ml-1.5 text-xs font-semibold text-amber-700" title={t.version.message}>
                                 {t.version.status === 'NON_PUBBLICATA' ? tr('non più pubblicata') : tr('nuova versione')}
                               </span>
                             )}
@@ -330,9 +330,9 @@ export function PdaPage() {
               ))}
             </div>
             {template && (
-              <div className="rounded-lg border border-line bg-head px-3 py-2 space-y-1">
+              <div className="rounded-md border border-line bg-head px-3 py-2 space-y-1">
                 <div className="text-xs text-slate-600">
-                  <span className="font-bold">{template.mode === 'acroform' ? tr('PDF con campi compilabili') : tr('PDF stampato: testo in sovrimpressione')}</span> {tr('· file originale «{{sourceFileName}}»', { sourceFileName: template.sourceFileName })}
+                  <span className="font-semibold">{template.mode === 'acroform' ? tr('PDF con campi compilabili') : tr('PDF stampato: testo in sovrimpressione')}</span> {tr('· file originale «{{sourceFileName}}»', { sourceFileName: template.sourceFileName })}
                 </div>
                 {template.version && VERSION_WARN.has(template.version.status) && (
                   <div className="flex items-start gap-1.5 rounded border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
@@ -365,15 +365,15 @@ export function PdaPage() {
           />
           <div className="p-4 space-y-4 text-xs">
             {ready && essentialMissing.length > 0 && (
-              <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900">
+              <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span><b>{tr('Dati importanti mancanti:')}</b> {tr('{{v}}. Puoi completarli qui sotto o nella scheda cliente.', { v: essentialMissing.join(', ') })}</span>
               </div>
             )}
             {ready && twoAddresses && (
-              <fieldset className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900 space-y-1">
+              <fieldset className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900 space-y-1">
                 <legend className="sr-only">{tr('Indirizzo di fornitura da stampare')}</legend>
-                <div className="font-bold">{tr('Luce e gas sono a indirizzi diversi, ma il modulo ne ha uno solo: scegli quale stampare.')}</div>
+                <div className="font-semibold">{tr('Luce e gas sono a indirizzi diversi, ma il modulo ne ha uno solo: scegli quale stampare.')}</div>
                 {(['luce', 'gas'] as const).map((s) => (
                   <label key={s} className="flex items-center gap-2 cursor-pointer">
                     <input type="radio" name="fornDa" checked={(merged.fornDa === 'gas' ? 'gas' : 'luce') === s} onChange={() => setField('fornDa', s)} />
@@ -384,20 +384,20 @@ export function PdaPage() {
             )}
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {grouped.map(({ group, fields }) => (
-                <div key={group} className="rounded-lg border border-line p-3 space-y-2">
-                  <div className="font-bold text-slate-700">{tr(group)}</div>
+                <div key={group} className="rounded-md border border-line p-3 space-y-2">
+                  <div className="font-semibold text-slate-700">{tr(group)}</div>
                   {fields.map((f) => {
                     const v = merged[f.key];
                     const changed = f.key in overrides;
                     if (f.kind === 'bool' || typeof baseData[f.key] === 'boolean') {
                       return (
                         <Checkbox key={f.key} checked={Boolean(v)} onChange={(e) => setField(f.key, e.target.checked)}>
-                          <span className={changed ? 'font-bold text-brand' : 'text-slate-700'}>{f.label}</span>
+                          <span className={changed ? 'font-semibold text-brand' : 'text-slate-700'}>{f.label}</span>
                         </Checkbox>
                       );
                     }
                     return (
-                      <Field key={f.key} label={<span className={`${changed ? 'font-bold text-brand' : 'text-muted'}`}>{f.label}{changed ? tr(' · modificato') : ''}</span>}>
+                      <Field key={f.key} label={<span className={`${changed ? 'font-semibold text-brand' : 'text-muted'}`}>{f.label}{changed ? tr(' · modificato') : ''}</span>}>
                         <Input
                           value={String(v ?? '')}
                           onChange={(e) => setField(f.key, e.target.value)}
@@ -426,7 +426,7 @@ export function PdaPage() {
               </div>
             </div>
             {warnings.length > 0 && (
-              <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900 space-y-0.5">
+              <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900 space-y-0.5">
                 {warnings.map((w) => <div key={w}>• {w}</div>)}
               </div>
             )}

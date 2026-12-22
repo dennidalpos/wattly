@@ -7,6 +7,7 @@ import { fmtDateTime } from '../context/PortalContext';
 import { ColumnPicker } from '../components/ColumnPicker';
 import { Checkbox, Button, DataTable, Field, IconButton, Input, SearchInput, Select, SidePanel, Textarea, useDataTable, useFormSnapshot, useToast, type DataColumn, CardHeader, cardClass, LoadError, PageSkeleton } from '../components/ui';
 import { useConfirm } from '../components/ConfirmDialog';
+import { countClients, countContracts, countMandates } from '../lib/format';
 import { tr } from '../i18n';
 import { channelLabel } from '../components/StatusBadge';
 
@@ -107,7 +108,7 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
       open
       width="max-w-2xl"
       title={user ? tr('Scheda di {{fullName}}', { fullName: user.fullName }) : tr('Nuovo utente')}
-      subtitle={user ? tr('{{roleName}} · {{clients}} clienti · {{mandates}} mandati', { roleName: user.roleName || '', clients: user.clients, mandates: user.mandates }) : undefined}
+      subtitle={user ? [user.roleName, countClients(user.clients ?? 0), countMandates(user.mandates ?? 0)].filter(Boolean).join(' · ') : undefined}
       onClose={close}
       footer={
         <div className="flex justify-end gap-2">
@@ -117,9 +118,9 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
       }
     >
       <form id="user-form" onSubmit={save} className="space-y-5 text-xs">
-        {err && !err.field && <div role="alert" className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 font-semibold">{err.text}</div>}
+        {err && !err.field && <div role="alert" className="p-2.5 rounded-md bg-rose-50 border border-rose-200 text-rose-800 font-medium">{err.text}</div>}
         <fieldset className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <legend className="font-bold text-sm text-slate-800 mb-2">{tr('Accesso')}</legend>
+          <legend className="font-semibold text-sm text-slate-800 mb-2">{tr('Accesso')}</legend>
           <Field label={tr('Username (per l\'accesso) *')} error={errOf('username')}>
             <Input required pattern="[a-zA-Z0-9._\-]{3,40}" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value.toLowerCase() })} className="font-mono" />
           </Field>
@@ -137,7 +138,7 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
         </fieldset>
 
         <fieldset className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <legend className="font-bold text-sm text-slate-800 mb-2">{tr('Anagrafica')}</legend>
+          <legend className="font-semibold text-sm text-slate-800 mb-2">{tr('Anagrafica')}</legend>
           {txt('nome', tr('Nome'))}
           {txt('cognome', tr('Cognome'))}
           {txt('ragioneSociale', tr('Ragione sociale (se lavora come ditta o società)'), {}, 'sm:col-span-2')}
@@ -151,14 +152,14 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
         </fieldset>
 
         <fieldset className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <legend className="font-bold text-sm text-slate-800 mb-2">{tr('Contatti')}</legend>
+          <legend className="font-semibold text-sm text-slate-800 mb-2">{tr('Contatti')}</legend>
           {txt('cellulare', tr('Cellulare'), { type: 'tel' })}
           {txt('phone', tr('Telefono'), { type: 'tel' })}
           {txt('pec', 'PEC', { type: 'email' })}
         </fieldset>
 
         <fieldset className="grid grid-cols-2 sm:grid-cols-6 gap-3">
-          <legend className="font-bold text-sm text-slate-800 mb-2">{tr('Indirizzo')}</legend>
+          <legend className="font-semibold text-sm text-slate-800 mb-2">{tr('Indirizzo')}</legend>
           {txt('indirizzoVia', tr('Via / piazza'), {}, 'col-span-2 sm:col-span-4')}
           {txt('indirizzoCiv', tr('Civico'), {}, 'sm:col-span-2')}
           {txt('indirizzoCap', 'CAP', { inputMode: 'numeric', maxLength: 5 }, 'sm:col-span-1')}
@@ -167,7 +168,7 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
         </fieldset>
 
         <fieldset className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <legend className="font-bold text-sm text-slate-800 mb-2">{tr('Altri dati')}</legend>
+          <legend className="font-semibold text-sm text-slate-800 mb-2">{tr('Altri dati')}</legend>
           {txt('iban', tr('IBAN (per le provvigioni)'), { className: 'font-mono uppercase' })}
           {txt('enasarco', tr('Posizione Enasarco'))}
           <Field label={tr('Note')} className="sm:col-span-2" error={errOf('notes')}><Textarea rows={2} value={f.notes} onChange={set('notes')} /></Field>
@@ -175,12 +176,12 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
 
         {user && (
           <div className="space-y-1.5">
-            <div className="font-bold text-sm text-slate-800">{tr('Codici agente')}</div>
+            <div className="font-semibold text-sm text-slate-800">{tr('Codici agente')}</div>
             {user.agentCodes.length ? (
-              <ul className="divide-y divide-slate-200 border border-line rounded-lg">
+              <ul className="divide-y divide-line border border-line rounded-md">
                 {user.agentCodes.map((c, i) => (
                   <li key={i} className="px-2.5 py-1.5 flex justify-between gap-2">
-                    <span><span className="font-mono font-bold">{c.code}</span>{c.supplierName ? ` · ${c.supplierName}` : ''}</span>
+                    <span><span className="font-mono font-semibold">{c.code}</span>{c.supplierName ? ` · ${c.supplierName}` : ''}</span>
                     <span className="text-muted">{channelLabel(c.mandate)}{c.status !== 'ATTIVO' ? ` (${tr(c.status).toLowerCase()})` : ''}</span>
                   </li>
                 ))}
@@ -188,7 +189,7 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
             ) : (
               <div className="text-muted italic">{tr('Nessun codice agente{{v}}.', { v: user.mandates ? tr(' nei suoi mandati') : tr(' (nessun mandato)') })}</div>
             )}
-            <Link to="/mandati/mandati" className="inline-block font-semibold text-brand hover:underline">{tr('Gestisci mandati e codici →')}</Link>
+            <Link to="/mandati/mandati" className="inline-block font-medium text-brand hover:underline">{tr('Gestisci mandati e codici →')}</Link>
           </div>
         )}
       </form>
@@ -265,7 +266,7 @@ function RolesSection({ roles, permissions, myRoleId, onChanged }: { roles: Role
               <div className="p-4 space-y-3 text-xs">
                 {groups.map((g) => (
                   <fieldset key={g} className="space-y-1">
-                    <legend className="font-bold text-slate-600">{tr(g)}</legend>
+                    <legend className="font-semibold text-slate-600">{tr(g)}</legend>
                     {permissions.filter((p) => p.group === g).map((p) => {
                       const selfLock = !locked && r.id === myRoleId && p.key === 'users.manage';
                       return (
@@ -285,8 +286,8 @@ function RolesSection({ roles, permissions, myRoleId, onChanged }: { roles: Role
             </div>
           );
         })}
-        <form onSubmit={create} className="bg-white rounded-xl border border-dashed border-field p-4 space-y-3 text-xs">
-          <div className="font-bold text-sm text-slate-800 flex items-center gap-1.5"><Plus className="w-4 h-4 text-sky-700" /> {tr('Nuovo ruolo')}</div>
+        <form onSubmit={create} className="bg-white rounded-lg border border-dashed border-field p-4 space-y-3 text-xs">
+          <div className="font-semibold text-sm text-slate-800 flex items-center gap-1.5"><Plus className="w-4 h-4 text-sky-700" /> {tr('Nuovo ruolo')}</div>
           <Field label={tr('Nome *')} error={roleErr}><Input required minLength={2} maxLength={60} value={newRole.name} onChange={(e) => setNewRole({ ...newRole, name: e.target.value })} placeholder={tr('Es. Capo area')} /></Field>
           <Field label={tr('Descrizione')}><Input value={newRole.description} onChange={(e) => setNewRole({ ...newRole, description: e.target.value })} /></Field>
           <Button type="submit" variant="primary" size="sm">{tr('Crea ruolo')}</Button>
@@ -393,13 +394,13 @@ export function UsersAdminPage() {
         ? <span className="font-mono">{u.agentCodes.map((c) => (c.supplierName ? `${c.code} (${c.supplierName})` : c.code)).join(', ')}</span>
         : <span className="text-muted">{u.mandates ? tr('nessuno') : tr('nessun mandato')}</span>)
     },
-    { key: 'portfolio', label: tr('Portafoglio'), className: 'text-slate-600', sortValue: (u) => u.clients ?? 0, render: (u) => tr('{{clients}} clienti · {{contracts}} pratiche · {{mandates}} mandati', { clients: u.clients ?? 0, contracts: u.contracts ?? 0, mandates: u.mandates }) },
+    { key: 'portfolio', label: tr('Portafoglio'), className: 'text-slate-600', sortValue: (u) => u.clients ?? 0, render: (u) => [countClients(u.clients ?? 0), countContracts(u.contracts ?? 0), countMandates(u.mandates ?? 0)].join(', ') },
     { key: 'portal', label: tr('Portale'), className: 'text-slate-600', sortValue: (u) => u.lastPortalSync || '', render: (u) => (u.portalAccounts ? tr('collegato · {{lastPortalSync}}', { lastPortalSync: fmtDateTime(u.lastPortalSync) }) : '—') },
     {
       key: 'status', label: tr('Stato'), sortValue: (u) => (u.active ? 0 : 1),
       render: (u) => (
         <>
-          <span className={`px-2 py-0.5 rounded-full font-bold ${u.active ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>{u.active ? tr('Attivo') : tr('Disattivato')}</span>
+          <span className={`px-2 py-0.5 rounded font-semibold ${u.active ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>{u.active ? tr('Attivo') : tr('Disattivato')}</span>
           {u.mustChangePassword && <div className="text-xs text-amber-700 mt-0.5">{tr('password provvisoria')}</div>}
         </>
       )
@@ -425,7 +426,7 @@ export function UsersAdminPage() {
     <div className="space-y-5">
       {/* Resta in vista scorrendo: contiene la password provvisoria da comunicare */}
       {(msg || err) && (
-        <div role="status" className={`sticky top-2 z-20 p-3 rounded-lg border text-xs font-semibold shadow-sm flex items-start gap-3 ${err ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800'}`}>
+        <div role="status" className={`sticky top-2 z-20 p-3 rounded-md border text-xs font-medium shadow-sm flex items-start gap-3 ${err ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800'}`}>
           <span className="flex-1 select-all">{err || msg}</span>
           {orphanOf != null && <Link to={`/impostazioni/trasferimenti?da=${orphanOf}`} className="underline">{tr('Trasferisci i clienti')}</Link>}
           <IconButton label={tr('Chiudi')} onClick={() => flash('')}><X className="w-4 h-4" /></IconButton>
@@ -434,7 +435,7 @@ export function UsersAdminPage() {
 
           <div className={`${cardClass} overflow-hidden`}>
             <CardHeader
-              title={tr('Utenti')}
+              title={tr('Utenti del gestionale')}
               info={tr('Cosa vede e può fare un utente dipende dal ruolo. I codici agente si inseriscono in Mandati e portali → Mandati; il portale lo collega ciascun agente.')}
               actions={
                 <>
@@ -444,7 +445,7 @@ export function UsersAdminPage() {
                 </>
               }
             />
-            <DataTable table={table} uppercaseHeaders={false} caption={tr('Utenti')} rowClassName={(u) => (u.active ? '' : 'opacity-60')} />
+            <DataTable table={table} caption={tr('Utenti')} rowClassName={(u) => (u.active ? '' : 'opacity-60')} />
           </div>
 
 

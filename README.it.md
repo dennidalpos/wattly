@@ -23,7 +23,7 @@ Dati inventati.
 |---|---|
 | ![Pagina Oggi: scadenze, pratiche KO e documenti d'identità](docs/images/today-it.png) | ![Tabella delle pratiche con scadenze e stati](docs/images/contracts-it.png) |
 | **Passo successivo per ogni cliente** | **Mandati e portali, passo per passo** |
-| ![Scheda cliente: passi numerati con il prossimo in evidenza](docs/images/client-it.png) | ![Mandati e portali: agenzie, portali, mandati e accessi in ordine](docs/images/mandates-it.png) |
+| ![Scheda cliente: passi numerati con il prossimo in evidenza](docs/images/client-it.png) | ![Mandati e portali: un'agenzia con i suoi fornitori, il portale e i mandati](docs/images/mandates-it.png) |
 | **Provvigioni** | **Su telefono** |
 | ![Provvigioni: totali, pagamenti per mese e piani](docs/images/commissions-it.png) | <img src="docs/images/phone-it.png" alt="Scheda cliente su telefono" width="260"> |
 | **Preferenze (tema scuro)** | **Informazioni e crediti** |
@@ -134,7 +134,7 @@ clienti e codici delle forniture. La password della casella è cifrata e va risc
 | **Pratiche** | *Scadenzario* (solo forniture con una scadenza, la più vicina in alto; le già scadute in fondo), *Contratti* (tutti), *Stato sul portale* (come risulta al mandante), *Riepilogo* (totali di clienti, scadenze e pratiche; provvigioni con le stesse cifre di *Importi*). |
 | **Provvigioni** | *Importi* (pagate, da fatturare, in lavorazione, perse per KO; con un portale collegato, anche i totali contati come nella sua dashboard), *Piani dal portale* con PDF, *Piani dei mandati* inseriti a mano per chi non ha un portale collegato. |
 | **Offerte e moduli** | CTE e modulistica dei mandanti, PDA precompilate, scheda raccolta dati e suoi modelli PDF, regole dei mandanti, verifica di fattibilità. |
-| **Mandati e portali** | I passi per iniziare, in ordine: *Agenzie*, *Portali*, *Mandati* (con i codici agente: nessuno, uno o più per mandato), *I miei accessi*. In alto si vede cosa è fatto e qual è il prossimo passo. |
+| **Mandati e portali** | I passi per iniziare, in ordine: *Agenzie*, *Portali*, *Mandati* (con i codici agente: nessuno, uno o più per mandato), *I miei accessi*. Finché manca qualcosa, in alto si vede cosa è fatto e qual è il prossimo passo. |
 | **Strumenti** | *Importa clienti* da qualsiasi Excel/CSV con colonne abbinabili e scelta del foglio, anche quando il primo non si legge, *Stati da file* del portale, *Esporta* in Excel/CSV e copia del database. |
 | **Impostazioni** | Password personale, preferenze personali, informazioni e crediti; secondo i permessi del ruolo: organizzazione e logo, avvisi email, utenti, ruoli e permessi, trasferimenti, copie di sicurezza e registro attività. |
 
@@ -289,7 +289,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - **Interfaccia**: usare i componenti condivisi di `web/src/components/ui` (pulsanti, campi, ricerche, linguette, riquadri numerici),
   non versioni fatte a mano. Finestre e pannelli si basano su `Dialog.tsx` (`<dialog>` nativo). I colori principali (`brand`, `muted`,
   `line`, `field`, `page`, `head`) sono definiti una volta sola in `web/src/index.css`. Un riquadro è un `Card` (o `cardClass`) con
-  `CardHeader`. Le spiegazioni vanno in `InfoTip`, la ⓘ accanto al titolo o all'etichetta; errori, avvisi e limiti restano visibili. Non definire un componente dentro una pagina: i suoi campi
+  `CardHeader`; i numeri in cima a una pagina sono una `StatRow`. Un solo pulsante `primary` per vista; rosso e ambra solo per ciò che richiede attenzione. Su PC il titolo è la pagina aperta e le pagine si scelgono dal menu, le linguette di sezione (`TabHub`) ci sono solo su telefono. Le spiegazioni vanno in `InfoTip`, la ⓘ accanto al titolo o all'etichetta; errori, avvisi e limiti restano visibili. Non definire un componente dentro una pagina: i suoi campi
   perderebbero il cursore a ogni lettera. Le pagine con un modulo dichiarano
   `useUnsavedChanges(chiave, modificato, ambito?)` oppure `useFormSnapshot(chiave, valore, { scope, enabled })`
   (confronto con l'ultima versione caricata/salvata, `markSaved()` dopo il salvataggio); con più moduli nella stessa

@@ -43,14 +43,14 @@ export const CONTRACT_COLUMNS: DataColumn<ContractRow, ContractCol>[] = ([
     {
       key: 'expiryDate', label: tr('Scadenza'), className: 'whitespace-nowrap',
       sortValue: (c) => c.expiryDate || (c.isIndefinite ? '9998-12-31' : '9999-12-31'),
-      render: (c) => <span className="font-bold text-slate-900">{c.expiryDate ? <DateText value={c.expiryDate} relative={['ATTIVO', 'SCADUTO'].includes(c.status)} /> : (c.isIndefinite ? tr('Indeterminato') : tr('Da attivazione'))}</span>
+      render: (c) => <span className="text-slate-900">{c.expiryDate ? <DateText value={c.expiryDate} relative={['ATTIVO', 'SCADUTO'].includes(c.status)} /> : (c.isIndefinite ? tr('Indeterminato') : tr('Da attivazione'))}</span>
     },
     { key: 'signDate', label: tr('Stipula'), className: 'whitespace-nowrap', sortValue: (c) => c.signDate || '', render: (c) => fmtDate(c.signDate) },
     {
       key: 'clientName', label: tr('Cliente'), required: true, primary: true, sortValue: (c) => c.clientName,
       render: (c) => (
         <>
-          <Link to={`/clienti/${c.clientId}`} className="inline-block max-md:py-1 font-bold text-brand-strong hover:underline">{c.clientName}</Link>
+          <Link to={`/clienti/${c.clientId}`} className="inline-block max-md:py-1 font-semibold text-brand-strong hover:underline">{c.clientName}</Link>
           {c.crmContractCode && <div className="text-xs text-muted font-mono">{c.crmContractCode}</div>}
         </>
       )
@@ -69,7 +69,7 @@ export const CONTRACT_COLUMNS: DataColumn<ContractRow, ContractCol>[] = ([
       key: 'supplierName', label: tr('Fornitore / Offerta'), sortValue: (c) => c.supplierName,
       render: (c) => (
         <>
-          <div className="font-semibold text-slate-800">{c.supplierName}</div>
+          <div className="font-medium text-slate-800">{c.supplierName}</div>
           <div className="text-xs text-muted max-w-[200px] truncate">{c.offerName || '—'}</div>
         </>
       )
@@ -77,7 +77,7 @@ export const CONTRACT_COLUMNS: DataColumn<ContractRow, ContractCol>[] = ([
     { key: 'operationType', label: tr('Operazione'), defaultVisible: false, sortValue: (c) => c.operationType || '', render: (c) => operationLabel(c.operationType) },
     { key: 'status', label: tr('Stato'), sortValue: (c) => c.status, render: (c) => <StatusBadge status={c.status} /> },
     {
-      key: 'commission', label: tr('Provv.'), className: 'font-semibold text-emerald-700 whitespace-nowrap',
+      key: 'commission', label: tr('Provv.'), className: 'tabular-nums whitespace-nowrap',
       sortValue: (c) => c.commissionPaid ?? c.commissionExpected ?? -1,
       render: (c) => c.commissionPaid ? fmtEuro(c.commissionPaid) : c.commissionExpected ? <span title={tr('Provvigione attesa')}>({fmtEuro(c.commissionExpected)})</span> : '—'
     },
@@ -129,7 +129,7 @@ export function ContractEditPanel({ contract, onClose, onSaved }: { contract: Co
     <SidePanel
       open={editing != null}
       title={tr('Modifica rapida pratica')}
-      subtitle={editing ? `${editing.clientName} — ${editing.supplierName}${editing.offerName ? ` · ${editing.offerName}` : ''}` : undefined}
+      subtitle={editing ? `${editing.clientName} · ${editing.supplierName}${editing.offerName ? ` · ${editing.offerName}` : ''}` : undefined}
       onClose={close}
       footer={
         <>
@@ -161,11 +161,11 @@ export function ContractEditPanel({ contract, onClose, onSaved }: { contract: Co
               <Field className="col-span-2" label={tr('Note')}><Textarea rows={4} value={editing.notes || ''} onChange={(e) => setE('notes', e.target.value)}  />
               </Field>
             </div>
-            <div className="text-muted space-y-0.5 pt-2 border-t border-slate-200">
+            <div className="text-muted space-y-0.5 pt-2 border-t border-line">
               <div>{tr(editing.commodity)} ({editing.priceType}){editing.podPdr ? ` · ${editing.podPdr}` : ''}</div>
               {editing.supplyAddress && <div>{editing.supplyAddress}</div>}
               {editing.mandateChannel && <div>{tr('Mandato / canale: {{mandateChannel}}', { mandateChannel: channelLabel(editing.mandateChannel) })}</div>}
-              <Link to={`/clienti/${editing.clientId}/pratiche`} className="inline-block font-bold text-brand hover:underline">{tr('Apri la scheda del cliente')}</Link>
+              <Link to={`/clienti/${editing.clientId}/pratiche`} className="inline-block font-semibold text-brand hover:underline">{tr('Apri la scheda del cliente')}</Link>
             </div>
           </form>
       )}

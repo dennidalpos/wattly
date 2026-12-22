@@ -63,8 +63,8 @@ export function BackupSettingsPage() {
         <CardHeader icon={<HardDriveDownload className="w-4 h-4 text-brand" aria-hidden="true" />} title={tr('Ultima copia di sicurezza')} info={tr('Per ripristinare una copia usa ripristina_backup.ps1 a gestionale spento.')} />
         <div className="p-4 space-y-3">
           {last ? (
-            <div className={`p-3 rounded-lg border text-xs ${last.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'}`}>
-              <div className="font-bold">{last.ok ? tr('Riuscita') : tr('Non riuscita')} · {when(last.at)} · {tr(last.trigger)}</div>
+            <div className={`p-3 rounded-md border text-xs ${last.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'}`}>
+              <div className="font-semibold">{last.ok ? tr('Riuscita') : tr('Non riuscita')} · {when(last.at)} · {tr(last.trigger)}</div>
               {last.ok
                 ? <div>{tr('Database {{dbBytes}} · {{filesCopied}} file copiati su {{filesChecked}} controllati', { dbBytes: mb(last.dbBytes), filesCopied: last.filesCopied, filesChecked: last.filesChecked })}</div>
                 : <div>{last.error}</div>}
@@ -82,7 +82,7 @@ export function BackupSettingsPage() {
             {err && <div role="alert" className="text-xs text-rose-800">{err}</div>}
           {status.snapshots.length > 0 && (
             <details open className="text-xs">
-              <summary className="cursor-pointer font-bold text-slate-700">{tr('Copie del database conservate ({{n}})', { n: status.snapshots.length })}</summary>
+              <summary className="cursor-pointer font-semibold text-slate-700">{tr('Copie del database conservate ({{n}})', { n: status.snapshots.length })}</summary>
               <ul className="mt-2 space-y-0.5 font-mono text-slate-600">
                 {status.snapshots.map((x) => <li key={x.name}>{x.name} · {mb(x.bytes)}</li>)}
               </ul>
@@ -94,7 +94,7 @@ export function BackupSettingsPage() {
       <form onSubmit={save} className={cardClass}>
         <CardHeader title={tr('Copia automatica')} />
         <div className="p-4 space-y-3 text-xs">
-          <Checkbox checked={s.backupEnabled} onChange={(e) => setS({ ...s, backupEnabled: e.target.checked })} className="font-bold text-slate-700">
+          <Checkbox checked={s.backupEnabled} onChange={(e) => setS({ ...s, backupEnabled: e.target.checked })} className="font-semibold text-slate-700">
             {tr('Esegui una copia ogni giorno')}
           </Checkbox>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -108,8 +108,8 @@ export function BackupSettingsPage() {
           <Field label={tr('Cartella di destinazione')} error={saveErr?.field === 'backupDir' && saveErr.text} hint={tr('Vuoto = cartella «backup» accanto all\'app; nella versione installata, «data_backup» accanto ai dati')} info={tr('Meglio un altro disco o una cartella sincronizzata (OneDrive, Google Drive): la copia sopravvive a un guasto del PC.')}><Input value={s.backupDir} onChange={(e) => setS({ ...s, backupDir: e.target.value })} placeholder={tr('Es. D:\\CopieGestionale oppure una cartella sincronizzata nel cloud')} className="font-mono" />
           </Field>
           <p className="text-slate-700">{tr('La copia contiene la chiave delle password dei portali: conservala in un posto sicuro.')}</p>
-          {saveErr && !['backupKeep', 'backupDir'].includes(saveErr.field) && <div role="alert" className="text-rose-700 font-semibold">{saveErr.text}</div>}
-          <Button type="submit" variant="success">
+          {saveErr && !['backupKeep', 'backupDir'].includes(saveErr.field) && <div role="alert" className="text-rose-700 font-medium">{saveErr.text}</div>}
+          <Button type="submit" variant="primary">
             <Save className="w-4 h-4" aria-hidden="true" /> {tr('Salva')}
           </Button>
         </div>

@@ -104,28 +104,28 @@ export function SuppliersRulesPage() {
             </div>
           </div>
 
-          <ScrollBox height="screen" className="divide-y divide-slate-200">
+          <ScrollBox height="screen" className="divide-y divide-line">
             {filteredSuppliers.map((s) => (
               <button
                 key={s.id}
                 onClick={() => { setSelected(s); }}
                 className={`w-full text-left px-4 py-3 flex items-center justify-between hover:bg-slate-50 transition cursor-pointer ${
-                  selected?.id === s.id ? 'bg-sky-50 border-l-4 border-brand' : ''
+                  selected?.id === s.id ? 'bg-sky-50 shadow-[inset_3px_0_0_var(--color-brand)]' : ''
                 }`}
               >
                 <div>
-                  <div className="font-bold text-sm text-slate-900">{s.name}</div>
+                  <div className="font-semibold text-sm text-slate-900">{s.name}</div>
                   <div className="text-xs text-muted">{mandateLabel(s)}</div>
-                  {s.sources.newer && <div className="text-xs font-semibold text-amber-800">{tr('Regole da ricontrollare')}</div>}
+                  {s.sources.newer && <div className="text-xs font-medium text-amber-800">{tr('Regole da ricontrollare')}</div>}
                 </div>
                 <div className="text-right text-xs">
-                  <div className="font-bold text-slate-800">{tr('{{total}} prat.', { total: s.stats.total })}</div>
-                  {s.stats.koCount > 0 && <div className="text-xs text-rose-700 font-semibold">{tr('{{koCount}} KO', { koCount: s.stats.koCount })}</div>}
+                  <div className="font-semibold text-slate-800">{tr('{{total}} prat.', { total: s.stats.total })}</div>
+                  {s.stats.koCount > 0 && <div className="text-xs text-rose-700 font-medium">{tr('{{koCount}} KO', { koCount: s.stats.koCount })}</div>}
                   {s.cte && s.cte.expired > 0 && (
-                    <div title={tr('CTE scadute in Modulistica')} className="mt-0.5 inline-block px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-xs font-bold">{tr('{{expired}} CTE scadute', { expired: s.cte.expired })}</div>
+                    <div title={tr('CTE scadute in Modulistica')} className="mt-0.5 inline-block px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-xs font-semibold">{tr('{{expired}} CTE scadute', { expired: s.cte.expired })}</div>
                   )}
                   {s.cte && s.cte.expiring > 0 && (
-                    <div title={tr('CTE in scadenza entro 30 giorni')} className="mt-0.5 inline-block px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-xs font-bold">{tr('{{expiring}} in scadenza', { expiring: s.cte.expiring })}</div>
+                    <div title={tr('CTE in scadenza entro 30 giorni')} className="mt-0.5 inline-block px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-xs font-semibold">{tr('{{expiring}} in scadenza', { expiring: s.cte.expiring })}</div>
                   )}
                 </div>
               </button>
@@ -140,13 +140,13 @@ export function SuppliersRulesPage() {
                 title={selected.name}
                 actions={
                   <>
-                    <Link to={`/offerte/modulistica?supplier=${selected.slug}`} className={buttonClass('outline', 'xs')}>
-                      <BookOpen className="w-3.5 h-3.5" /> {tr('CTE & Modulistica')}
+                    <Link to={`/offerte/modulistica?supplier=${selected.slug}`} className={buttonClass('secondary', 'xs')}>
+                      <BookOpen className="w-3.5 h-3.5" /> {tr('CTE e modulistica')}
                     </Link>
-                    <Link to={`/offerte/verifica?supplier=${selected.slug}`} className={buttonClass('outline', 'xs')}>
+                    <Link to={`/offerte/verifica?supplier=${selected.slug}`} className={buttonClass('secondary', 'xs')}>
                       <ShieldCheck className="w-3.5 h-3.5" /> {tr('Verifica fattibilità')}
                     </Link>
-                    <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${mandateTone(selected)}`}>{mandateLabel(selected)}</span>
+                    <span className={`px-2.5 py-1 rounded text-xs font-semibold ${mandateTone(selected)}`}>{mandateLabel(selected)}</span>
                   </>
                 }
               />
@@ -155,18 +155,18 @@ export function SuppliersRulesPage() {
                   <RuleSources sources={selected.sources} />
                   <p className="text-slate-700">
                     {selected.mandate ? mandateDetail(selected.mandate) : selected.mandateToConfigure ? tr('Le regole ci sono già: per lavorare con questo fornitore registra il mandato.') : tr('Nessun mandato registrato per questo fornitore.')}{' '}
-                    <Link to="/mandati/mandati" className="font-bold text-brand underline">{tr('Apri i mandati')}</Link>
+                    <Link to="/mandati/mandati" className="font-semibold text-brand underline">{tr('Apri i mandati')}</Link>
                   </p>
                 </div>
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-x-6 gap-y-4">
                   {describeRules(r).map((sec) => (
                     <section key={sec.title}>
-                      <h3 className="font-bold text-slate-900 mb-1">{sec.title}</h3>
-                      <dl className="divide-y divide-slate-200">
+                      <h3 className="font-semibold text-slate-900 mb-1">{sec.title}</h3>
+                      <dl className="divide-y divide-line">
                         {sec.lines.map((l) => (
                           <div key={l.label} className="grid grid-cols-[9.5rem_1fr] gap-2 py-1">
                             <dt className="text-muted">{l.label}</dt>
-                            <dd className={`font-semibold break-words ${l.tone === 'stop' ? 'text-rose-700' : 'text-slate-800'}`}>{l.value}</dd>
+                            <dd className={`font-medium break-words ${l.tone === 'stop' ? 'text-rose-700' : 'text-slate-800'}`}>{l.value}</dd>
                           </div>
                         ))}
                       </dl>
@@ -174,7 +174,7 @@ export function SuppliersRulesPage() {
                   ))}
                   {(r.borderlineNotes?.length > 0 || selected.notes) && (
                     <section>
-                      <h3 className="font-bold text-slate-900 mb-1">{tr('Casi particolari e note')}</h3>
+                      <h3 className="font-semibold text-slate-900 mb-1">{tr('Casi particolari e note')}</h3>
                       <ul className="list-disc pl-4 space-y-1 text-slate-800">
                         {(r.borderlineNotes || []).map((n: string) => <li key={n}>{tr(n).replaceAll('->', '→')}</li>)}
                         {selected.notes && <li>{selected.notes}</li>}

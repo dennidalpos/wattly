@@ -112,7 +112,7 @@ export function ColumnPicker<K extends string>({ cols }: { cols: ReturnType<type
               );
             })}
           </ul>
-          <button type="button" onClick={() => cols.reset()} className="mt-1 w-full inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border border-line text-slate-600 hover:bg-slate-50 font-semibold cursor-pointer">
+          <button type="button" onClick={() => cols.reset()} className="mt-1 w-full inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-md border border-line text-slate-600 hover:bg-slate-50 font-medium cursor-pointer">
             <RotateCcw className="w-3 h-3" /> {tr('Ripristina predefinite')}
           </button>
         </div>

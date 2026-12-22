@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Calculator, ChevronDown, Save, Sparkles } from 'lucide-react';
+import { ChevronDown, Save } from 'lucide-react';
 import {
   computeCF, validateATECO, validateCAP, validateCF, validateEmail,
   validateIBAN, validatePIVA, validatePhone, validateProv, validateSDI
@@ -26,7 +26,7 @@ function F({ label, badge, error, className, children }: { label: string; badge?
 function Block({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="group">
-      <h3 className="px-4 py-2.5 bg-head border-y border-line text-sm font-extrabold text-slate-900 group-first:border-t-0 group-first:rounded-t-[11px]">{title}</h3>
+      <h3 className="px-4 py-2.5 bg-head border-y border-line text-sm font-semibold text-slate-900 group-first:border-t-0 group-first:rounded-t-[7px]">{title}</h3>
       <div className={`p-4 ${aside ? 'grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-4 items-start' : ''}`}>
         <div className={`grid grid-cols-1 sm:grid-cols-2 gap-3 ${aside ? '' : 'md:grid-cols-4'}`}>{children}</div>
         {aside}
@@ -147,7 +147,7 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
   const idDocs = media.filter((m) => ID_DOC_CATEGORIES.includes(m.category));
   const visure = media.filter((m) => m.category === 'VISURA_CAMERALE');
   const check = (label: string, key: string) => (
-    <Checkbox checked={Boolean(form[key])} onChange={(e) => setF(key, e.target.checked)} className="font-semibold">{label}</Checkbox>
+    <Checkbox checked={Boolean(form[key])} onChange={(e) => setF(key, e.target.checked)} className="font-medium">{label}</Checkbox>
   );
 
   return (
@@ -169,8 +169,8 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
               <Input value={form.codiceFiscale || ''} onChange={(e) => setF('codiceFiscale', e.target.value.toUpperCase())} className={`${tone('codiceFiscale', form.codiceFiscale, validateCF(form.codiceFiscale).ok)} font-mono`} />
               </F>
               <div className="mt-1 flex gap-3">
-                <Button variant="link" onClick={handleComputeCf} title={tr('Calcola dal nome e dai dati di nascita')}><Calculator className="w-3 h-3" /> {tr('Calcola')}</Button>
-                <Button variant="link" onClick={handleDecodeCf} title={tr('Ricava data, sesso e comune di nascita dal codice')} className="text-amber-800"><Sparkles className="w-3 h-3" /> {tr('Ricava i dati di nascita')}</Button>
+                <Button variant="link" onClick={handleComputeCf} title={tr('Calcola dal nome e dai dati di nascita')}>{tr('Calcola')}</Button>
+                <Button variant="link" onClick={handleDecodeCf} title={tr('Ricava data, sesso e comune di nascita dal codice')}>{tr('Ricava i dati di nascita')}</Button>
               </div>
             </div>
             <F label={tr('Data di nascita')}><Input type="date" value={form.birthDate || ''} onChange={(e) => setF('birthDate', e.target.value)} /></F>
@@ -265,7 +265,7 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
 
       {/* Dati chiesti solo da alcune PDA: chiusi finché non servono */}
       <details open className="group border-t border-line">
-        <summary className="cursor-pointer list-none px-4 py-2.5 bg-head text-sm font-extrabold text-slate-900 flex items-center gap-1 group-open:border-b group-open:border-line">
+        <summary className="cursor-pointer list-none px-4 py-2.5 bg-head text-sm font-semibold text-slate-900 flex items-center gap-1 group-open:border-b group-open:border-line">
           <ChevronDown className="w-4 h-4 transition group-open:rotate-180" aria-hidden="true" /> {tr('Altri dati (richiesti da alcune PDA)')}
         </summary>
         <div className="p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
@@ -360,8 +360,8 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
       </Field>
 
       {/* Barra di salvataggio sempre visibile in fondo quando ci sono modifiche */}
-      <div className={`sticky bottom-0 px-4 py-3 rounded-b-[11px] border-t flex flex-wrap items-center justify-end gap-2 ${dirty ? 'bg-amber-50 border-amber-200' : 'bg-white border-line'}`}>
-        {dirty && <span className="mr-auto text-amber-900 font-semibold">{tr('Modifiche non salvate')}</span>}
+      <div className={`sticky bottom-0 px-4 py-3 rounded-b-[7px] border-t flex flex-wrap items-center justify-end gap-2 ${dirty ? 'bg-amber-50 border-amber-200' : 'bg-white border-line'}`}>
+        {dirty && <span className="mr-auto text-amber-900 font-medium">{tr('Modifiche non salvate')}</span>}
         {dirty && <Button onClick={onReset} disabled={saving}>{tr('Annulla modifiche')}</Button>}
         <Button type="submit" variant="primary" loading={saving} disabled={!dirty} icon={<Save className="w-4 h-4" />}>
           {saving ? tr('Salvataggio…') : tr('Salva')}

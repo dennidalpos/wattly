@@ -33,7 +33,7 @@ export function SidePanel({
       <div className="h-full flex flex-col">
         <div className="flex items-start gap-3 px-5 py-4 border-b border-line">
           <div className="flex-1 min-w-0">
-            <h2 id={titleId} className="text-base font-extrabold text-slate-900">{title}</h2>
+            <h2 id={titleId} className="text-base font-semibold text-slate-900">{title}</h2>
             {subtitle && <div className="text-xs text-muted mt-0.5">{subtitle}</div>}
           </div>
           <IconButton label={tr('Chiudi')} onClick={onClose}><X className="w-4 h-4" /></IconButton>

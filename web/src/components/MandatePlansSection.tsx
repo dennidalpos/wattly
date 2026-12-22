@@ -68,12 +68,12 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
   const columns = useMemo<DataColumn<ManualPlan, Col>[]>(() => [
     { key: 'mandate', label: tr('Mandato'), sortValue: (p) => p.mandateLabel, render: (p) => channelLabel(p.mandateLabel) },
     { key: 'agent', label: tr('Agente'), defaultVisible: canAll, sortValue: (p) => p.userName || '', render: (p) => p.userName || '—' },
-    { key: 'supplier', label: tr('Fornitore'), required: true, primary: true, className: 'font-bold', sortValue: (p) => p.supplierName, render: (p) => <span className="font-bold">{p.supplierName}</span> },
+    { key: 'supplier', label: tr('Fornitore'), required: true, primary: true, className: 'font-semibold', sortValue: (p) => p.supplierName, render: (p) => <span className="font-semibold">{p.supplierName}</span> },
     { key: 'offer', label: tr('Offerta'), sortValue: (p) => p.offerName || '', render: (p) => p.offerName || <span className="text-muted">{tr('tutte')}</span> },
     { key: 'level', label: tr('Livello'), sortValue: (p) => p.level || '', render: (p) => p.level || <span className="text-muted">{tr('tutti')}</span> },
     { key: 'clientType', label: tr('Clienti'), sortValue: (p) => p.clientType || '', render: (p) => (p.clientType ? CLIENT_TYPES[p.clientType] : <span className="text-muted">{tr('tutti')}</span>) },
     { key: 'commodity', label: tr('Fornitura'), sortValue: (p) => p.commodity || '', render: (p) => (p.commodity ? COMMODITIES[p.commodity] : <span className="text-muted">{tr('tutte')}</span>) },
-    { key: 'amount', label: tr('Importo'), align: 'right', className: 'font-bold whitespace-nowrap', sortValue: (p) => p.amount, render: (p) => fmtEuro(p.amount) },
+    { key: 'amount', label: tr('Importo'), align: 'right', className: 'font-semibold whitespace-nowrap', sortValue: (p) => p.amount, render: (p) => fmtEuro(p.amount) },
     { key: 'validity', label: tr('Validità'), className: 'whitespace-nowrap', sortValue: (p) => p.validFrom || '', render: validity },
     { key: 'notes', label: tr('Note'), defaultVisible: false, className: 'text-slate-600 max-w-xs', sortValue: (p) => p.notes || '', render: (p) => p.notes || '—' }
   ], [canAll]);
@@ -196,7 +196,7 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
       <div className="overflow-x-auto">
         {mandates.length === 0 ? (
           <p className="p-4 text-xs text-muted">
-            {tr('Nessun mandato senza portale. I mandati diretti e le agenzie senza portale si aggiungono in')} <Link to="/mandati/mandati" className="font-bold text-brand underline">{tr('Mandati e portali → Mandati')}</Link>.
+            {tr('Nessun mandato senza portale. I mandati diretti e le agenzie senza portale si aggiungono in')} <Link to="/mandati/mandati" className="font-semibold text-brand underline">{tr('Mandati e portali → Mandati')}</Link>.
           </p>
         ) : (
           <DataTable

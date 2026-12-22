@@ -4,12 +4,13 @@ import { FileSpreadsheet, FileUp, Plus, RotateCcw, UserPlus, Users } from 'lucid
 import { api, ApiError, can } from '../api/client';
 import { useConfirm } from '../components/ConfirmDialog';
 import { useRememberedFilter } from '../context/PreferencesContext';
-import { ClientTypeBadge } from '../components/StatusBadge';
+import { ClientTypeLabel } from '../components/StatusBadge';
 import { CommodityBadge } from '../components/CommodityBadge';
 import { EmailLink, PhoneLinks } from '../components/ContactLinks';
 import { ColumnPicker } from '../components/ColumnPicker';
 import { useAuth } from '../context/AuthContext';
-import { Button, buttonClass, DataTable, DateText, EmptyState, Field, fieldErrorClass, FilterBar, Input, LoadError, Select, SidePanel, useAllowLeave, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
+import { Button, buttonClass, DataTable, DateText, EmptyState, Field, fieldErrorClass, FilterBar, Input, LoadError, PageHeader, Select, SidePanel, useAllowLeave, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
+import { countClients, countContracts, countSupplies } from '../lib/format';
 import { tr } from '../i18n';
 
 interface ClientListRow {
@@ -129,19 +130,19 @@ export function ClientsPage() {
       key: 'displayName', label: tr('Cliente'), required: true, primary: true, className: 'md:min-w-40', sortValue: (c) => c.displayName,
       render: (c) => (
         <>
-          <Link to={`/clienti/${c.id}`} className="inline-block max-md:py-1 font-bold text-brand-strong hover:underline">{c.displayName}</Link>
-          <div className="text-xs text-muted">{tr('{{supplyPointsCount}} utenze · {{contractsCount}} pratiche', { supplyPointsCount: c.supplyPointsCount, contractsCount: c.contractsCount })}</div>
+          <Link to={`/clienti/${c.id}`} className="inline-block max-md:py-1 font-semibold text-brand-strong hover:underline">{c.displayName}</Link>
+          <div className="text-xs text-muted">{countSupplies(c.supplyPointsCount)}, {countContracts(c.contractsCount)}</div>
         </>
       )
     },
-    { key: 'nextExpiryDate', label: tr('Pross. scadenza'), className: 'font-semibold whitespace-nowrap', sortValue: (c) => c.nextExpiryDate || '', render: (c) => <DateText value={c.nextExpiryDate} relative /> },
-    { key: 'clientType', label: tr('Profilo'), sortValue: (c) => c.clientType, render: (c) => <ClientTypeBadge type={c.clientType} /> },
+    { key: 'nextExpiryDate', label: tr('Pross. scadenza'), className: 'whitespace-nowrap', sortValue: (c) => c.nextExpiryDate || '', render: (c) => <DateText value={c.nextExpiryDate} relative /> },
+    { key: 'clientType', label: tr('Profilo'), sortValue: (c) => c.clientType, render: (c) => <ClientTypeLabel type={c.clientType} /> },
     {
       key: 'cfPiva', label: tr('CF / P.IVA'), className: 'font-mono', sortValue: (c) => c.codiceFiscale || c.partitaIva || '',
       render: (c) => (
         <>
           {c.codiceFiscale && <div>{c.codiceFiscale}</div>}
-          {c.partitaIva && <div className="text-orange-700">{tr('P.IVA {{partitaIva}}', { partitaIva: c.partitaIva })}</div>}
+          {c.partitaIva && <div>{tr('P.IVA {{partitaIva}}', { partitaIva: c.partitaIva })}</div>}
         </>
       )
     },
@@ -207,7 +208,7 @@ export function ClientsPage() {
   const filters: FilterDef[] = [
     {
       key: 'type', label: tr('Profilo'), value: type, onChange: setType, allLabel: tr('Tutti i profili'), primary: true,
-      options: [{ value: 'PRIVATE', label: tr('Solo Privati') }, { value: 'BUSINESS', label: tr('Solo Aziende / P.IVA') }, { value: 'CONDOMINIUM', label: tr('Solo Condomini') }]
+      options: [{ value: 'PRIVATE', label: tr('Solo privati') }, { value: 'BUSINESS', label: tr('Solo aziende e P.IVA') }, { value: 'CONDOMINIUM', label: tr('Solo condomini') }]
     },
     {
       key: 'expiry', label: tr('Situazione'), value: expiryFilter, onChange: setExpiryFilter, allLabel: tr('Tutte le situazioni'), primary: true,
@@ -225,28 +226,16 @@ export function ClientsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-extrabold text-slate-900">{tr('Anagrafica Clienti')}</h1>
-          <p className="text-xs text-muted">{tr('{{n}} clienti', { n: table.rows.length })}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-        <Link
-          to="/clienti/nuovo-da-documento"
-          className={buttonClass('outline')}
-        >
-          <FileUp className="w-4 h-4" />
-          {tr('Nuovo cliente da bolletta')}
-        </Link>
-        <Button
-          onClick={() => setShowNew(true)}
-          variant="primary"
-        >
-          <UserPlus className="w-4 h-4" />
-          {tr('Nuovo Cliente')}
-        </Button>
-        </div>
-      </div>
+      <PageHeader
+        title={tr('Clienti')}
+        subtitle={countClients(table.rows.length)}
+        actions={
+          <>
+            <Link to="/clienti/nuovo-da-documento" className={buttonClass('secondary')}><FileUp className="w-3.5 h-3.5" /> {tr('Da bolletta')}</Link>
+            <Button onClick={() => setShowNew(true)} variant="primary"><UserPlus className="w-3.5 h-3.5" /> {tr('Nuovo cliente')}</Button>
+          </>
+        }
+      />
 
       <SidePanel
         open={showNew}
@@ -256,7 +245,7 @@ export function ClientsPage() {
         footer={
           <>
             <Button onClick={closeNew}>{tr('Annulla')}</Button>
-            <Button type="submit" form="new-client" variant="primary"><Plus className="w-4 h-4" /> {tr('Crea e Apri Scheda')}</Button>
+            <Button type="submit" form="new-client" variant="primary"><Plus className="w-4 h-4" /> {tr('Crea e apri la scheda')}</Button>
           </>
         }
       >
@@ -266,7 +255,7 @@ export function ClientsPage() {
                 value={newForm.clientType}
                 onChange={(e) => setNewForm({ ...newForm, clientType: e.target.value })}
               >
-                <option value="PRIVATE">{tr('Privato (Domestico / Altri Usi)')}</option>
+                <option value="PRIVATE">{tr('Privato (domestico o altri usi)')}</option>
                 <option value="BUSINESS">{tr('Azienda / Partita IVA')}</option>
                 <option value="CONDOMINIUM">{tr('Condominio')}</option>
               </Select>
@@ -279,13 +268,13 @@ export function ClientsPage() {
                 <Field label={tr('Nome *')}>
                   <Input required value={newForm.nome} onChange={(e) => setNewForm({ ...newForm, nome: e.target.value.toUpperCase() })} />
                 </Field>
-                <Field className="col-span-2" label={tr('Codice Fiscale')} error={fieldErr?.field === 'codiceFiscale' && fieldErr.text}>
+                <Field className="col-span-2" label={tr('Codice fiscale')} error={fieldErr?.field === 'codiceFiscale' && fieldErr.text}>
                   <Input value={newForm.codiceFiscale} onChange={(e) => setNew('codiceFiscale', e.target.value.toUpperCase())} className={inputCls('codiceFiscale', 'font-mono')} />
                 </Field>
               </>
             ) : (
               <>
-                <Field className="col-span-2" label={tr('Ragione Sociale / Denominazione *')}>
+                <Field className="col-span-2" label={tr('Ragione sociale o denominazione *')}>
                   <Input required value={newForm.ragioneSociale} onChange={(e) => setNewForm({ ...newForm, ragioneSociale: e.target.value.toUpperCase() })} />
                 </Field>
                 <Field className="col-span-2" label={tr('Partita IVA')} error={fieldErr?.field === 'partitaIva' && fieldErr.text}>
@@ -329,7 +318,7 @@ export function ClientsPage() {
               action={
                 <div className="flex flex-wrap justify-center gap-2">
                   <Button onClick={() => setShowNew(true)} variant="primary"><UserPlus className="w-4 h-4" /> {tr('Nuovo cliente')}</Button>
-                  <Link to="/clienti/nuovo-da-documento" className={buttonClass('outline')}><FileUp className="w-4 h-4" /> {tr('Da bolletta')}</Link>
+                  <Link to="/clienti/nuovo-da-documento" className={buttonClass('secondary')}><FileUp className="w-4 h-4" /> {tr('Da bolletta')}</Link>
                   <Link to="/strumenti/importa" className={buttonClass('secondary')}><FileSpreadsheet className="w-4 h-4" /> {tr('Importa da Excel/CSV')}</Link>
                 </div>
               }

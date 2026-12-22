@@ -16,7 +16,7 @@ export function PageSkeleton({ rows = 6, label = tr('Caricamento…') }: { rows?
       <span className="sr-only">{label}</span>
       <Skeleton className="h-6 w-64" />
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-16 rounded-xl" />)}
+        {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-16 rounded-lg" />)}
       </div>
       <div className={`${cardClass} p-3 space-y-2`}>
         {Array.from({ length: rows }, (_, i) => <Skeleton key={i} className="h-5 w-full" />)}
@@ -45,7 +45,7 @@ export function EmptyState({ title, description, action, icon }: { title: React.
   return (
     <div className="flex flex-col items-center justify-center text-center py-8 px-4 gap-2">
       <div className="text-slate-300">{icon || <Inbox className="w-8 h-8" />}</div>
-      <div className="text-sm font-bold text-slate-700">{title}</div>
+      <div className="text-sm font-semibold text-slate-700">{title}</div>
       {description && <div className="text-xs text-muted max-w-md">{description}</div>}
       {action && <div className="mt-1">{action}</div>}
     </div>
@@ -55,7 +55,7 @@ export function EmptyState({ title, description, action, icon }: { title: React.
 /** Dati non caricati: dice cosa è successo e permette di riprovare, al posto di un caricamento senza fine. */
 export function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <div role="alert" className="bg-white rounded-xl border border-rose-200">
+    <div role="alert" className="bg-white rounded-lg border border-rose-200">
       <EmptyState
         icon={<AlertTriangle className="w-8 h-8 text-rose-600" />}
         title={tr('Dati non caricati')}
@@ -74,5 +74,5 @@ export function Notice({ tone = 'info', children, className = '' }: { tone?: 'in
     warning: 'bg-amber-50 border-amber-200 text-amber-900',
     error: 'bg-rose-50 border-rose-200 text-rose-800'
   }[tone];
-  return <div role={tone === 'error' ? 'alert' : undefined} className={`p-3 rounded-lg border text-xs font-semibold ${cls} ${className}`}>{children}</div>;
+  return <div role={tone === 'error' ? 'alert' : undefined} className={`p-3 rounded-md border text-xs font-medium ${cls} ${className}`}>{children}</div>;
 }

@@ -92,14 +92,14 @@ function SupplyPdaFields({ sp, onSaved }: { sp: Record<string, any>; onSaved: ()
   };
   if (!open) {
     return (
-      <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200">
+      <div className="flex items-center justify-between gap-2 pt-1 border-t border-line">
         <span className="text-muted">{summary || tr('Dati per le PDA non indicati')}</span>
         <Button variant="link" onClick={() => { setV(saved()); setOpen(true); }} className="text-sky-700">{tr('Dati per le PDA')}</Button>
       </div>
     );
   }
   return (
-    <form onSubmit={save} className="pt-2 border-t border-slate-200 grid grid-cols-2 gap-2">
+    <form onSubmit={save} className="pt-2 border-t border-line grid grid-cols-2 gap-2">
       {isLuce ? (
         <Field label={tr('Opzione tariffaria')}><Select value={v.opzioneTariffaria} onChange={(e) => setV({ ...v, opzioneTariffaria: e.target.value })} >
             <option value="">—</option><option value="MONORARIA">{tr('Monoraria')}</option><option value="BIORARIA">{tr('Bioraria')}</option><option value="MULTIORARIA">{tr('Multioraria (fasce)')}</option>
@@ -228,14 +228,14 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
             </Field>
             {text('fornitoreAttuale', tr('Fornitore attuale'))}
             {choice('mercatoAttuale', tr('Mercato'), ['LIBERO', 'TUTELA', 'STG', 'VULNERABILE', 'SALVAGUARDIA'].map((v) => [v, tr(v)]))}
-            {choice('tipologiaCliente', tr('Tipologia / Uso'), [['dom_res', tr('Domestico Residente')], ['non_res', tr('Domestico Non Residente')], ['pertinenza', tr('Pertinenza / Altri Usi CF')], ['bta', tr('Business BTA / Altri Usi')], ['condominio', tr('Condominio')], ['comm', tr('Gas Commerciale')], ['ind', tr('Gas Industriale')]])}
+            {choice('tipologiaCliente', tr('Tipologia / Uso'), [['dom_res', tr('Domestico residente')], ['non_res', tr('Domestico non residente')], ['pertinenza', tr('Pertinenza o altri usi CF')], ['bta', tr('Business BTA o altri usi')], ['condominio', tr('Condominio')], ['comm', tr('Gas commerciale')], ['ind', tr('Gas industriale')]])}
             {number('consumoAnnuo', isLuce ? tr('Consumo annuo (kWh)') : tr('Consumo annuo (Smc)'))}
             {number('spesaAnnua', tr('Spesa annua (€)'))}
           </div>
 
           <fieldset className="space-y-3">
-            <legend className="text-sm font-extrabold text-slate-900 mb-2">{tr('Indirizzo di fornitura')}</legend>
-            <Checkbox checked={spForm.sameAddress} onChange={(e) => set({ sameAddress: e.target.checked })} className="font-semibold text-slate-700">
+            <legend className="text-sm font-semibold text-slate-900 mb-2">{tr('Indirizzo di fornitura')}</legend>
+            <Checkbox checked={spForm.sameAddress} onChange={(e) => set({ sameAddress: e.target.checked })} className="font-medium text-slate-700">
               {client.clientType === 'PRIVATE' ? tr('Fornitura allo stesso indirizzo di residenza') : tr('Fornitura allo stesso indirizzo della sede legale')}
             </Checkbox>
             {!spForm.sameAddress && (
@@ -253,7 +253,7 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
           </fieldset>
 
           <fieldset>
-            <legend className="text-sm font-extrabold text-slate-900 mb-2">{tr('Dati tecnici')}</legend>
+            <legend className="text-sm font-semibold text-slate-900 mb-2">{tr('Dati tecnici')}</legend>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {text('distributore', tr('Distributore'))}
               {isLuce ? (
@@ -274,7 +274,7 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
             </div>
             {!isLuce && (
               <div role="group" aria-label={tr('Usi del gas')} className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-                <span className="font-semibold text-slate-700">{tr('Usi del gas')}</span>
+                <span className="font-medium text-slate-700">{tr('Usi del gas')}</span>
                 {GAS_USES.map(([k, label]) => (
                   <Checkbox key={k} checked={spForm.gasUsi[k]} onChange={(e) => set({ gasUsi: { ...spForm.gasUsi, [k]: e.target.checked } })} className="text-slate-700">
                     {label}
@@ -285,7 +285,7 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
           </fieldset>
 
           <fieldset>
-            <legend className="text-sm font-extrabold text-slate-900 mb-2">{tr('Immobile e catasto')}</legend>
+            <legend className="text-sm font-semibold text-slate-900 mb-2">{tr('Immobile e catasto')}</legend>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {choice('titoloImmobile', tr('Titolo sull\'immobile'), [['', '—'], ['PROPRIETARIO', tr('Proprietario')], ['AFFITTO', tr('Affitto')], ['COMODATO', tr('Comodato')], ['USUFRUTTO', tr('Usufrutto')], ['ALTRO', tr('Altro')]])}
               {text('catastoFoglio', tr('Foglio'))}
@@ -296,7 +296,7 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
 
           <Field label={tr('Note')}><Textarea rows={2} value={spForm.notes} onChange={(e) => set({ notes: e.target.value })} /></Field>
           {/* In fondo, vicino al pulsante: anche quando il campo indicato è più su e non si vede */}
-          {err && <div role="alert" className="text-rose-700 font-semibold">{err.text}</div>}
+          {err && <div role="alert" className="text-rose-700 font-medium">{err.text}</div>}
         </form>
       </SidePanel>
 
@@ -306,10 +306,10 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {supplyPoints.map((sp) => (
           <div key={sp.id} className={`${cardClass} px-4 pb-4 space-y-2 text-xs`}>
-            <div className="flex items-center justify-between -mx-4 mb-3 px-4 py-2 bg-head border-b border-line rounded-t-[11px]">
+            <div className="flex items-center justify-between -mx-4 mb-3 px-4 py-2 bg-head border-b border-line rounded-t-[7px]">
               <div className="flex items-center gap-2">
                 <CommodityBadge commodity={sp.commodity} />
-                <span className="font-mono font-bold text-sm text-slate-900">{sp.code || tr('Codice da inserire')}</span>
+                <span className="font-mono font-semibold text-sm text-slate-900">{sp.code || tr('Codice da inserire')}</span>
               </div>
               <div className="flex items-center gap-1">
               <IconButton onClick={() => openPanel(sp)} title={tr('Modifica')} label={tr('Modifica l\'utenza {{code}}', { code: sp.code || tr(sp.commodity) })}><Pencil className="w-4 h-4" /></IconButton>
@@ -317,10 +317,10 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
               </div>
             </div>
             <div className="text-slate-600 grid grid-cols-2 gap-1">
-              <div>{tr('Fornitore attuale:')} <span className="font-semibold text-slate-800">{sp.fornitoreAttuale || '—'}</span></div>
-              <div>{tr('Mercato:')} <span className="font-semibold text-slate-800">{sp.mercatoAttuale ? tr(sp.mercatoAttuale) : '—'}</span></div>
-              <div>{tr('Consumo:')} <span className="font-semibold">{sp.consumoAnnuo || '—'}</span></div>
-              <div>{tr('Indirizzo:')} <span className="font-semibold">{addressOf(sp, client) || '—'}</span></div>
+              <div>{tr('Fornitore attuale:')} <span className="font-medium text-slate-800">{sp.fornitoreAttuale || '—'}</span></div>
+              <div>{tr('Mercato:')} <span className="font-medium text-slate-800">{sp.mercatoAttuale ? tr(sp.mercatoAttuale) : '—'}</span></div>
+              <div>{tr('Consumo:')} <span className="font-medium">{sp.consumoAnnuo || '—'}</span></div>
+              <div>{tr('Indirizzo:')} <span className="font-medium">{addressOf(sp, client) || '—'}</span></div>
             </div>
             {sp.notes && <div className="text-muted italic">{sp.notes}</div>}
             <SupplyPdaFields sp={sp} onSaved={onChanged} />

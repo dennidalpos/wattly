@@ -122,18 +122,18 @@ export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () =>
               </Select>
             </Field>
           )}
-          <div className="col-span-2 font-bold text-slate-600">{tr('Tipo di mandato')}
+          <div className="col-span-2 font-semibold text-slate-600">{tr('Tipo di mandato')}
             <div className="mt-1 flex gap-1">
               {(['AGENZIA', 'DIRETTO'] as const).map((k) => (
                 <button type="button" key={k} aria-pressed={f.kind === k} onClick={() => setF({ ...f, kind: k })}
-                  className={`flex-1 px-2 py-2 rounded-lg border font-bold cursor-pointer ${f.kind === k ? 'bg-brand text-white border-brand' : 'border-field bg-white'}`}>
+                  className={`flex-1 px-2 py-2 rounded-md border font-semibold cursor-pointer ${f.kind === k ? 'bg-brand text-white border-brand' : 'border-field bg-white'}`}>
                   {k === 'AGENZIA' ? tr('Tramite agenzia') : tr('Diretto con fornitore')}
                 </button>
               ))}
             </div>
           </div>
           {f.kind === 'AGENZIA' ? (
-            <div className="col-span-2 font-bold text-slate-600">{tr('Agenzia / terzista')}
+            <div className="col-span-2 font-semibold text-slate-600">{tr('Agenzia / terzista')}
               <div className="mt-1 flex gap-1">
                 <Select required value={f.agencyId} onChange={(e) => setF({ ...f, agencyId: e.target.value })} aria-label={tr('Agenzia / terzista')}
                   aria-invalid={agencyErr ? true : undefined} aria-describedby={agencyErr ? 'mandate-agency-error' : undefined} className={agencyErr ? fieldErrorClass : ''}>
@@ -142,7 +142,7 @@ export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () =>
                 </Select>
                 <Button onClick={() => setNewAgency(true)} aria-haspopup="dialog" className="whitespace-nowrap">{tr('+ Nuova agenzia')}</Button>
               </div>
-              {agencyErr && <p id="mandate-agency-error" role="alert" className="mt-1 text-xs text-rose-700 font-semibold">{agencyErr}</p>}
+              {agencyErr && <p id="mandate-agency-error" role="alert" className="mt-1 text-xs text-rose-700 font-medium">{agencyErr}</p>}
               {agency && (
                 <div className="mt-1 font-normal text-muted">
                   {tr('Fornitori: {{v}}{{v2}}', { v: agency.suppliers.length ? agency.suppliers.map((s) => s.name).join(', ') : tr('non indicati (tutti selezionabili)'), v2: agency.portalName ? tr(' · Portale: {{portalName}}', { portalName: agency.portalName }) : '' })}
@@ -150,12 +150,12 @@ export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () =>
               )}
             </div>
           ) : (
-            <div className="col-span-2 font-bold text-slate-600">{tr('Fornitore')}
+            <div className="col-span-2 font-semibold text-slate-600">{tr('Fornitore')}
               <div className="mt-1 font-normal"><SupplierPicker value={f.supplierId} onChange={(v) => setF({ ...f, supplierId: v })} error={supplierErr} /></div>
-              {supplierErr && <p id="mandate-supplier-error" role="alert" className="mt-1 text-xs text-rose-700 font-semibold">{supplierErr}</p>}
+              {supplierErr && <p id="mandate-supplier-error" role="alert" className="mt-1 text-xs text-rose-700 font-medium">{supplierErr}</p>}
             </div>
           )}
-          <div className="col-span-2 font-bold text-slate-600">{tr('Codici agente / venditore (facoltativi)')}
+          <div className="col-span-2 font-semibold text-slate-600">{tr('Codici agente / venditore (facoltativi)')}
             <InfoTip about={tr('Codici agente / venditore (facoltativi)')}>{tr('Uno valido per tutto il mandato oppure uno per fornitore.')}</InfoTip>
             <div className="mt-1 space-y-1 font-normal">
               {codes.map((c, i) => (
@@ -174,7 +174,7 @@ export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () =>
             </div>
           </div>
           {(manual || levels.length > 0) && (
-            <div className="col-span-2 font-bold text-slate-600">{tr('Livello provvigionale (facoltativo)')}
+            <div className="col-span-2 font-semibold text-slate-600">{tr('Livello provvigionale (facoltativo)')}
               <InfoTip about={tr('Livello provvigionale (facoltativo)')}>{tr('Sceglie gli importi del piano. Vale per le pratiche firmate dal giorno indicato; quelle già inserite non cambiano.')}</InfoTip>
               <div className="mt-1 space-y-1 font-normal">
                 {levels.map((l, i) => (
@@ -191,7 +191,7 @@ export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () =>
                     <IconButton onClick={() => setLevels((p) => p.filter((_, j) => j !== i))} label={tr('Togli il livello {{i}}', { i: i + 1 })} outlined danger><Trash2 className="w-3.5 h-3.5 text-rose-700" /></IconButton>
                   </div>
                 ))}
-                {levelErr && <p role="alert" className="text-xs text-rose-700 font-semibold">{levelErr}</p>}
+                {levelErr && <p role="alert" className="text-xs text-rose-700 font-medium">{levelErr}</p>}
                 <Button onClick={() => setLevels((p) => [...p, { supplierId: '', level: '', validFrom: '' }])} size="sm"><Plus className="w-3.5 h-3.5" /> {tr('Aggiungi livello')}</Button>
               </div>
             </div>
@@ -203,7 +203,7 @@ export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () =>
             </Select>
           </Field>
           <Field className="col-span-2" label={tr('Note (provvigioni concordate, referente…)')}><Input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
-          {err && !agencyErr && !supplierErr && !levelErr && !['startDate', 'endDate'].includes(err.field) && <div role="alert" className="col-span-2 text-rose-700 font-semibold">{err.text}</div>}
+          {err && !agencyErr && !supplierErr && !levelErr && !['startDate', 'endDate'].includes(err.field) && <div role="alert" className="col-span-2 text-rose-700 font-medium">{err.text}</div>}
         </form>
       </SidePanel>
       {newAgency && <AgencyPanel a={null} onClose={() => setNewAgency(false)} onSaved={(id) => setF((p) => ({ ...p, agencyId: String(id) }))} />}
@@ -269,10 +269,10 @@ export function AgencyPanel({ a, onClose, onSaved }: { a: Agency | null; onClose
       <form id="agency-form" onSubmit={save} className="grid grid-cols-2 gap-3 text-xs">
         <Field className="col-span-2" label={tr('Ragione sociale agenzia / terzista')} error={err?.field === 'name' && err.text}><Input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <div className="col-span-2">
-          <div className="font-bold text-slate-600 mb-1">{tr('Fornitori offerti dall\'agenzia')}</div>
+          <div className="font-semibold text-slate-600 mb-1">{tr('Fornitori offerti dall\'agenzia')}</div>
           <div className="flex flex-wrap gap-1.5">
             {suppliers.map((s) => (
-              <label key={s.id} className={`px-2 py-1 rounded-lg border cursor-pointer ${sel.has(s.id) ? 'bg-sky-50 border-sky-400 text-brand-strong font-semibold' : 'border-field'}`}>
+              <label key={s.id} className={`px-2 py-1 rounded-md border cursor-pointer ${sel.has(s.id) ? 'bg-sky-50 border-sky-400 text-brand-strong font-medium' : 'border-field'}`}>
                 <input type="checkbox" className="mr-1" checked={sel.has(s.id)} onChange={() => toggle(s.id)} />{s.name}
               </label>
             ))}
@@ -281,7 +281,7 @@ export function AgencyPanel({ a, onClose, onSaved }: { a: Agency | null; onClose
             <Input value={newSup} onChange={(e) => setNewSup(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void addSupplier(); } }} placeholder={tr('Altro fornitore…')} aria-label={tr('Altro fornitore…')} />
             <Button onClick={addSupplier}>{tr('Aggiungi')}</Button>
           </div>
-          {err?.field === 'supplier' && <p role="alert" className="mt-1 text-rose-700 font-semibold">{err.text}</p>}
+          {err?.field === 'supplier' && <p role="alert" className="mt-1 text-rose-700 font-medium">{err.text}</p>}
         </div>
         <Field className="col-span-2" label={tr('Portale o CRM')} hint={canAll ? undefined : tr('Il collegamento al portale lo imposta l\'amministrazione.')}>
           <Select disabled={!canAll} value={f.portalId} onChange={(e) => setF({ ...f, portalId: e.target.value })}>
@@ -294,8 +294,8 @@ export function AgencyPanel({ a, onClose, onSaved }: { a: Agency | null; onClose
         <Field label={tr('Email')}><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
         <Field label={tr('Telefono')}><Input value={f.telefono} onChange={(e) => setF({ ...f, telefono: e.target.value })} /></Field>
         <Field className="col-span-2" label={tr('Note')}><Input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
-        {a && <Checkbox checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} className="col-span-2 font-bold text-slate-600">{tr('Agenzia attiva')}</Checkbox>}
-        {err && !['name', 'supplier'].includes(err.field) && <div role="alert" className="col-span-2 text-rose-700 font-semibold">{err.text}</div>}
+        {a && <Checkbox checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} className="col-span-2 font-semibold text-slate-600">{tr('Agenzia attiva')}</Checkbox>}
+        {err && !['name', 'supplier'].includes(err.field) && <div role="alert" className="col-span-2 text-rose-700 font-medium">{err.text}</div>}
       </form>
     </SidePanel>
   );
@@ -381,28 +381,28 @@ export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; on
     >
       <form id="portal-form" onSubmit={save} className="space-y-4 text-xs">
         <fieldset className="space-y-2">
-          <legend className="font-bold text-slate-600 mb-1">{tr('Che cosa deve fare il gestionale')}</legend>
+          <legend className="font-semibold text-slate-600 mb-1">{tr('Che cosa deve fare il gestionale')}</legend>
           {[
             { v: SYNC, t: tr('Aggiornamento automatico'), d: tr('Entra con l\'accesso di ogni agente e legge stati, provvigioni e moduli. Funziona solo con i portali per cui c\'è un modulo di collegamento.') },
             { v: LINK_ONLY, t: tr('Solo collegamento'), d: tr('Tiene l\'indirizzo e apre il portale o il CRM nel browser. Non legge dati e non salva password.') }
           ].map((o) => (
-            <label key={o.v} className={`flex items-start gap-2 p-2.5 rounded-lg border cursor-pointer ${f.adapter === o.v ? 'border-brand bg-sky-50' : 'border-field'}`}>
+            <label key={o.v} className={`flex items-start gap-2 p-2.5 rounded-md border cursor-pointer ${f.adapter === o.v ? 'border-brand bg-sky-50' : 'border-field'}`}>
               <input type="radio" name="portal-adapter" className="mt-0.5" checked={f.adapter === o.v} onChange={() => setF({ ...f, adapter: o.v })} />
-              <span><span className="block font-bold text-slate-900">{o.t}</span><span className="text-slate-600">{o.d}</span></span>
+              <span><span className="block font-semibold text-slate-900">{o.t}</span><span className="text-slate-600">{o.d}</span></span>
             </label>
           ))}
-          {errOf('adapter') && <p role="alert" className="text-rose-700 font-semibold">{errOf('adapter')}</p>}
+          {errOf('adapter') && <p role="alert" className="text-rose-700 font-medium">{errOf('adapter')}</p>}
           {sync && !connector && <Notice tone="warning">{tr('Su questo server il modulo di collegamento non è installato: gli agenti non potranno collegarsi.')}</Notice>}
         </fieldset>
         <Field label={tr('Nome del portale')} error={errOf('name')}><Input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <Field label={tr('Indirizzo del portale')} error={errOf('baseUrl')}><Input required value={f.baseUrl} onChange={(e) => setF({ ...f, baseUrl: e.target.value })} /></Field>
         {canMatch && (
           <div>
-            <div className="font-bold text-slate-600 mb-1">{tr('Agenzie che lo usano')}</div>
+            <div className="font-semibold text-slate-600 mb-1">{tr('Agenzie che lo usano')}</div>
             {agencies.length === 0 ? <p className="text-muted">{tr('Nessuna agenzia inserita.')}</p> : (
               <div className="flex flex-wrap gap-1.5">
                 {agencies.map((a) => (
-                  <label key={a.id} className={`px-2 py-1 rounded-lg border cursor-pointer ${used.includes(a.id) ? 'bg-sky-50 border-sky-400 text-brand-strong font-semibold' : 'border-field'}`}>
+                  <label key={a.id} className={`px-2 py-1 rounded-md border cursor-pointer ${used.includes(a.id) ? 'bg-sky-50 border-sky-400 text-brand-strong font-medium' : 'border-field'}`}>
                     <input type="checkbox" className="mr-1" checked={used.includes(a.id)} onChange={() => setUsed((u) => (u.includes(a.id) ? u.filter((x) => x !== a.id) : [...u, a.id]))} />
                     {a.name}{a.portalId && a.portalId !== savedId ? tr(' (ora: {{name}})', { name: a.portalName || '' }) : ''}
                   </label>
@@ -413,7 +413,7 @@ export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; on
         )}
         {sync && (
           <details>
-            <summary className="cursor-pointer font-bold text-slate-600">{tr('Percorsi avanzati del portale')}</summary>
+            <summary className="cursor-pointer font-semibold text-slate-600">{tr('Percorsi avanzati del portale')}</summary>
             <div className="space-y-3 mt-2">
               <Field label={tr('Pagine report pratiche (separate da virgola)')}><Input value={f.contractPages} onChange={(e) => setF({ ...f, contractPages: e.target.value })} /></Field>
               <Field label={tr('Pagina piani provvigionali')}><Input value={f.plansPage} onChange={(e) => setF({ ...f, plansPage: e.target.value })} /></Field>
@@ -422,8 +422,8 @@ export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; on
             </div>
           </details>
         )}
-        <Checkbox checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} className="font-bold text-slate-600">{tr('Attivo')}</Checkbox>
-        {err && !['name', 'baseUrl', 'adapter'].includes(err.field) && <div role="alert" className="text-rose-700 font-semibold">{err.text}</div>}
+        <Checkbox checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} className="font-semibold text-slate-600">{tr('Attivo')}</Checkbox>
+        {err && !['name', 'baseUrl', 'adapter'].includes(err.field) && <div role="alert" className="text-rose-700 font-medium">{err.text}</div>}
       </form>
     </SidePanel>
   );

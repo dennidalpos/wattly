@@ -140,7 +140,6 @@ export function DataTable<T, K extends string>({
   rowClassName,
   onRowClick,
   caption,
-  uppercaseHeaders = true,
   cards = true,
   maxHeightClass,
   scroll = true,
@@ -157,7 +156,6 @@ export function DataTable<T, K extends string>({
   onRowClick?: (row: T) => void;
   /** Descrizione della tabella per i lettori di schermo. */
   caption?: string;
-  uppercaseHeaders?: boolean;
   /** false per tenere la tabella anche su telefono (tabelle molto piccole). */
   cards?: boolean;
   /** Altezza massima con scorrimento interno e intestazione fissa (es. 'max-h-[70vh]'). */
@@ -220,7 +218,7 @@ export function DataTable<T, K extends string>({
     <div ref={boxRef} className={`relative ${boxClass ? `overflow-auto scroll-box ${boxClass}` : 'overflow-x-auto'}`}>
       <table className="w-full text-xs">
         {caption && <caption className="sr-only">{caption}</caption>}
-        <thead className={`bg-head text-slate-600 border-b border-line ${uppercaseHeaders ? 'uppercase' : ''} ${boxClass ? 'sticky top-0 z-10' : ''}`}>
+        <thead className={`bg-head text-slate-600 border-b border-line ${boxClass ? 'sticky top-0 z-10' : ''}`}>
           <tr>
             {selection && (
               <th className="pl-3 pr-1 py-2.5 w-6">
@@ -229,15 +227,15 @@ export function DataTable<T, K extends string>({
             )}
             {visible.map((c) =>
               c.sortValue ? (
-                <SortableTh key={c.key} label={c.label} sortKey={c.key} sort={sort} onSort={toggleSort} align={c.align} uppercase={uppercaseHeaders} />
+                <SortableTh key={c.key} label={c.label} sortKey={c.key} sort={sort} onSort={toggleSort} align={c.align} />
               ) : (
-                <th key={c.key} className={`px-3 py-2.5 font-bold ${ALIGN[c.align || 'left']} ${uppercaseHeaders ? 'tracking-wide' : 'whitespace-nowrap'}`}>{c.label}</th>
+                <th key={c.key} className={`px-3 py-2.5 font-medium ${ALIGN[c.align || 'left']}`}>{c.label}</th>
               )
             )}
-            {rowActions && <th className={`px-3 py-2.5 text-right font-bold ${wide ? `${pinned} bg-head` : ''}`}>{actionsLabel || <span className="sr-only">{tr('Azioni')}</span>}</th>}
+            {rowActions && <th className={`px-3 py-2.5 text-right font-medium ${wide ? `${pinned} bg-head` : ''}`}>{actionsLabel || <span className="sr-only">{tr('Azioni')}</span>}</th>}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-200">
+        <tbody className="divide-y divide-line">
           {loading ? (
             Array.from({ length: 6 }, (_, r) => (
               <tr key={r} aria-hidden="true">
@@ -276,7 +274,7 @@ export function DataTable<T, K extends string>({
   if (!cards || !narrow) return <div className={className}>{tableView()}{moreBar()}</div>;
 
   const cardView = () => (
-    <div className="divide-y divide-slate-200 text-xs" role="list" aria-label={caption}>
+    <div className="divide-y divide-line text-xs" role="list" aria-label={caption}>
       {loading ? (
         Array.from({ length: 4 }, (_, i) => <div key={i} className="p-3 space-y-2" aria-hidden="true"><Skeleton className="h-4 w-1/2" /><Skeleton className="h-4 w-full" /></div>)
       ) : rows.length === 0 ? (
@@ -284,7 +282,7 @@ export function DataTable<T, K extends string>({
       ) : (
         <>
           {selection && (
-            <label className="flex items-center gap-2 px-3 py-2 bg-head font-semibold text-slate-600">
+            <label className="flex items-center gap-2 px-3 py-2 bg-head font-medium text-slate-600">
               <input type="checkbox" checked={allSelected} onChange={toggleAll} className="cursor-pointer" /> {tr('Seleziona tutte ({{n}})', { n: ids.length })}
             </label>
           )}
@@ -301,7 +299,7 @@ export function DataTable<T, K extends string>({
                   <dl className="grid grid-cols-[minmax(84px,auto)_1fr] gap-x-3 gap-y-1">
                     {rest.map((c) => (
                       <React.Fragment key={c.key}>
-                        <dt className="text-muted font-semibold">{c.label}</dt>
+                        <dt className="text-muted font-medium">{c.label}</dt>
                         <dd className="min-w-0 break-words">{c.render(r)}</dd>
                       </React.Fragment>
                     ))}
@@ -320,9 +318,9 @@ export function DataTable<T, K extends string>({
   const sortOptions = sortable.filter((c) => c.key === sort.key || visible.includes(c));
   const sortBar = () => (
     <div className="flex items-center gap-2 px-3 py-2 border-b border-line bg-head text-xs">
-      <label className="flex flex-1 min-w-0 items-center gap-2 font-semibold text-slate-600">
+      <label className="flex flex-1 min-w-0 items-center gap-2 font-medium text-slate-600">
         <span className="shrink-0">{tr('Ordina per')}</span>
-        <select value={sort.key} onChange={(e) => setSort({ key: e.target.value as K, dir: 'asc' })} className="flex-1 min-w-0 border border-field rounded-lg px-2 py-2 bg-white font-normal text-slate-800">
+        <select value={sort.key} onChange={(e) => setSort({ key: e.target.value as K, dir: 'asc' })} className="flex-1 min-w-0 border border-field rounded-md px-2 py-2 bg-white font-normal text-slate-800">
           {sortOptions.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
         </select>
       </label>
@@ -330,7 +328,7 @@ export function DataTable<T, K extends string>({
         type="button"
         onClick={() => setSort({ key: sort.key, dir: sort.dir === 'asc' ? 'desc' : 'asc' })}
         aria-label={sort.dir === 'asc' ? tr('Ordine crescente: passa a decrescente') : tr('Ordine decrescente: passa a crescente')}
-        className="inline-flex shrink-0 items-center gap-1 px-2.5 py-2 rounded-lg border border-field bg-white font-semibold text-slate-700 cursor-pointer"
+        className="inline-flex shrink-0 items-center gap-1 px-2.5 py-2 rounded-md border border-field bg-white font-medium text-slate-700 cursor-pointer"
       >
         {sort.dir === 'asc' ? <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" /> : <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />}
         {sort.dir === 'asc' ? tr('Crescente') : tr('Decrescente')}

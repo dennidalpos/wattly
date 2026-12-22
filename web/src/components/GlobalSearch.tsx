@@ -103,7 +103,7 @@ export function GlobalSearch({ pages, onClose }: { pages: PageLink[]; onClose: (
 
   let n = -1;
   return (
-    <Dialog onClose={onClose} aria-label={tr('Cerca nel gestionale')} className="mx-auto mt-[8dvh] w-[calc(100%-2rem)] max-w-xl max-h-[80dvh] rounded-xl bg-white text-slate-900 shadow-2xl backdrop:bg-slate-900/40">
+    <Dialog onClose={onClose} aria-label={tr('Cerca nel gestionale')} className="mx-auto mt-[8dvh] w-[calc(100%-2rem)] max-w-xl max-h-[80dvh] rounded-lg bg-white text-slate-900 shadow-2xl backdrop:bg-slate-900/40">
       <div className="flex max-h-[80dvh] flex-col">
         <div className="flex items-center gap-2 border-b border-line px-4 py-3">
           <Search className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />
@@ -128,7 +128,7 @@ export function GlobalSearch({ pages, onClose }: { pages: PageLink[]; onClose: (
         <div id={listId} role="listbox" aria-label={tr('Risultati')} className="overflow-y-auto p-2 text-xs">
           {groups.map((g) => (
             <div key={g.title} role="group" aria-label={g.title} className="pb-1">
-              <div className="px-2 py-1.5 font-bold text-muted" aria-hidden="true">{g.title}</div>
+              <div className="px-2 py-1.5 font-semibold text-muted" aria-hidden="true">{g.title}</div>
               {g.items.map((item) => {
                 const i = ++n;
                 return (
@@ -139,11 +139,11 @@ export function GlobalSearch({ pages, onClose }: { pages: PageLink[]; onClose: (
                     aria-selected={i === current}
                     onMouseMove={() => setActive(i)}
                     onClick={() => go(item)}
-                    className={`flex items-center gap-2.5 rounded-lg px-2 py-2 max-md:py-2.5 cursor-pointer ${i === current ? 'bg-sky-100' : ''}`}
+                    className={`flex items-center gap-2.5 rounded-md px-2 py-2 max-md:py-2.5 cursor-pointer ${i === current ? 'bg-sky-100' : ''}`}
                   >
                     <g.icon className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />
                     <div className="min-w-0">
-                      <div className="truncate font-bold">{item.title}</div>
+                      <div className="truncate font-semibold">{item.title}</div>
                       {item.detail && <div className="truncate text-muted">{item.detail}</div>}
                     </div>
                   </div>
@@ -153,7 +153,7 @@ export function GlobalSearch({ pages, onClose }: { pages: PageLink[]; onClose: (
           ))}
         </div>
         <div role="status" className="px-4 pb-3 text-xs text-muted empty:hidden">
-          {error ? <span className="text-rose-700 font-semibold">{error}</span>
+          {error ? <span className="text-rose-700 font-medium">{error}</span>
             : searching ? tr('Ricerca in corso…')
             : ask && items.length === 0 ? tr('Nessun risultato per «{{q}}».', { q: text }) : null}
         </div>

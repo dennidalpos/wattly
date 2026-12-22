@@ -49,13 +49,13 @@ const columns: DataColumn<Row, 'name' | 'what' | 'where' | 'version' | 'license'
     // Node.js e SQLite prima delle librerie
     key: 'name', label: tr('Libreria'), primary: true, sortValue: (r) => `${r.platform ? 0 : 1}${r.name.toLowerCase()}`,
     render: (r) => r.url
-      ? <a href={r.url} target="_blank" rel="noreferrer" className="font-bold text-brand hover:underline inline-flex items-center gap-1">{r.name} <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>
-      : <span className="font-bold">{r.name}</span>
+      ? <a href={r.url} target="_blank" rel="noreferrer" className="font-semibold text-brand hover:underline inline-flex items-center gap-1">{r.name} <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>
+      : <span className="font-semibold">{r.name}</span>
   },
   { key: 'what', label: tr('A cosa serve'), render: (r) => r.what, sortValue: (r) => r.what },
   { key: 'where', label: tr('Dove'), render: (r) => r.where, sortValue: (r) => r.where },
   { key: 'version', label: tr('Versione'), render: (r) => <span className="font-mono">{r.version}</span> },
-  { key: 'license', label: tr('Licenza'), render: (r) => <span className="font-semibold">{r.license || '—'}</span>, sortValue: (r) => r.license }
+  { key: 'license', label: tr('Licenza'), render: (r) => <span className="font-medium">{r.license || '—'}</span>, sortValue: (r) => r.license }
 ];
 
 const WHERE = { web: tr('Interfaccia'), server: tr('Server') };
@@ -91,15 +91,15 @@ export function CreditsPage() {
           <div className="p-4 text-xs space-y-1.5">
             <p>{tr('Gestionale per agenti plurimandatari di luce e gas: clienti, utenze, pratiche, scadenze, provvigioni, moduli.')}</p>
             <p>{tr('Versione')} <strong className="font-mono">{__WATTLY_VERSION__}</strong></p>
-            <a href={REPO_URL} target="_blank" rel="noreferrer" className="font-bold text-brand hover:underline inline-flex items-center gap-1">{tr('Codice sorgente su GitHub')} <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>
+            <a href={REPO_URL} target="_blank" rel="noreferrer" className="font-semibold text-brand hover:underline inline-flex items-center gap-1">{tr('Codice sorgente su GitHub')} <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>
           </div>
         </section>
         <section className={cardClass}>
           <CardHeader title={tr('Sviluppo')} icon={<Code2 className="w-4 h-4 text-brand" aria-hidden="true" />} />
           <div className="p-4 text-xs space-y-1.5">
-            <p className="text-sm font-extrabold text-slate-900">{DEVELOPER.name}</p>
+            <p className="text-sm font-semibold text-slate-900">{DEVELOPER.name}</p>
             <p className="text-muted">{tr('Ideazione, sviluppo e manutenzione')}</p>
-            <a href={DEVELOPER.url} target="_blank" rel="noreferrer" className="font-bold text-brand hover:underline inline-flex items-center gap-1">github.com/dennidalpos <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>
+            <a href={DEVELOPER.url} target="_blank" rel="noreferrer" className="font-semibold text-brand hover:underline inline-flex items-center gap-1">github.com/dennidalpos <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>
           </div>
         </section>
         <section className={cardClass}>
@@ -107,7 +107,7 @@ export function CreditsPage() {
           <div className="p-4 text-xs space-y-1.5">
             <p><strong>MIT</strong> · © 2026 {DEVELOPER.name}</p>
             <p className="text-muted">{tr('Si può usare, modificare e distribuire liberamente, mantenendo l\'avviso di copyright. Nessuna garanzia.')}</p>
-            <a href={`${REPO_URL}/blob/main/LICENSE`} target="_blank" rel="noreferrer" className="font-bold text-brand hover:underline inline-flex items-center gap-1">{tr('Testo della licenza')} <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>
+            <a href={`${REPO_URL}/blob/main/LICENSE`} target="_blank" rel="noreferrer" className="font-semibold text-brand hover:underline inline-flex items-center gap-1">{tr('Testo della licenza')} <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>
           </div>
         </section>
       </div>
@@ -118,7 +118,7 @@ export function CreditsPage() {
           count={rows.length}
           info={tr('Le librerie usate direttamente (e quelle indirette che chiedono di essere citate), con la versione installata e la licenza del pacchetto. Ognuna porta con sé altre librerie minori, elencate nei file package-lock.json del codice sorgente.')}
         />
-        <DataTable table={table} caption={tr('Librerie open source')} uppercaseHeaders={false} />
+        <DataTable table={table} caption={tr('Librerie open source')} />
       </section>
 
       <p className="text-xs text-muted">{tr('Grazie a chi sviluppa e mantiene queste librerie.')}</p>

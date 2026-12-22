@@ -15,9 +15,9 @@ type PlanCol = 'profilo' | 'tipologia' | 'offerta' | 'livello' | 'importo';
 const PLAN_COLUMNS: DataColumn<Plan, PlanCol>[] = [
   { key: 'profilo', label: tr('Profilo'), sortValue: (p) => p.profilo || '', render: (p) => p.profilo },
   { key: 'tipologia', label: tr('Tipologia'), sortValue: (p) => p.tipologia || '', render: (p) => p.tipologia },
-  { key: 'offerta', label: tr('Offerta'), required: true, primary: true, className: 'font-semibold', sortValue: (p) => p.offerta || '', render: (p) => p.offerta },
+  { key: 'offerta', label: tr('Offerta'), required: true, primary: true, className: 'font-medium', sortValue: (p) => p.offerta || '', render: (p) => p.offerta },
   { key: 'livello', label: tr('Livello'), className: 'text-muted', sortValue: (p) => p.livello || '', render: (p) => p.livello },
-  { key: 'importo', label: tr('Importo'), align: 'right', className: 'font-bold', sortValue: (p) => p.importo ?? -1, render: (p) => (p.importo != null ? fmtEuro(p.importo) : p.importoText) }
+  { key: 'importo', label: tr('Importo'), align: 'right', className: 'font-semibold', sortValue: (p) => p.importo ?? -1, render: (p) => (p.importo != null ? fmtEuro(p.importo) : p.importoText) }
 ];
 
 /** Provvigioni → Piani dal portale: sola consultazione di quanto scaricato dal portale dell'agenzia. */

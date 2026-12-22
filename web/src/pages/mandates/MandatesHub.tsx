@@ -4,7 +4,7 @@ import { can } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { usePortal } from '../../context/PortalContext';
 import { StepBar, type Step } from '../../components/StepBar';
-import { TabHub, type HubTab } from '../../components/TabHub';
+import { HubTabs, TabHub, type HubTab } from '../../components/TabHub';
 import { LoadError } from '../../components/ui';
 import { MandateDataProvider, useMandateData } from './data';
 import { tr } from '../../i18n';
@@ -19,8 +19,8 @@ const INTRO: Record<string, string> = {
   accessi: tr('Ogni agente collega qui il proprio accesso ai portali delle sue agenzie. Da quel momento stati, provvigioni e moduli arrivano da soli.')
 };
 
-/** Barra dei passi: sostituisce le linguette e calcola a che punto si è dai dati registrati. */
-function MandateSteps() {
+/** Finché manca qualcosa mostra i passi, calcolati dai dati registrati; quando è tutto fatto resta solo la spiegazione della pagina. */
+function MandateSteps({ title, tabs }: { title: string; tabs: HubTab[] }) {
   const { user } = useAuth();
   const { portals: myPortals, connector } = usePortal();
   const { mandates, agencies, portals, loading, error, reload } = useMandateData();
@@ -73,17 +73,23 @@ function MandateSteps() {
     accessi: { text: tr('Collega il tuo accesso'), cta: tr('Vai ai miei accessi') }
   };
   const todo = steps.find((s) => s.state === 'todo');
-  const next = loading ? null
-    // Sulla pagina del passo da fare il pulsante è già lì
-    : todo ? { text: NEXT[todo.key].text, cta: todo.key === current ? undefined : NEXT[todo.key].cta, key: todo.key, to: todo.to }
-      : { text: tr('Tutto pronto.'), cta: tr('Vai ai clienti'), to: '/clienti' };
-  return <StepBar label={tr('Passi da seguire')} steps={loading ? steps.map((s) => ({ ...s, state: 'neutral', status: '…' })) : steps} current={current} next={next} intro={INTRO[current]} />;
+  if (loading || !todo) {
+    return (
+      <>
+        <HubTabs base={BASE} title={title} tabs={tabs} />
+        {INTRO[current] && <p className="max-w-3xl text-xs text-muted">{INTRO[current]}</p>}
+      </>
+    );
+  }
+  // Sulla pagina del passo da fare il pulsante è già lì
+  const next = { text: NEXT[todo.key].text, cta: todo.key === current ? undefined : NEXT[todo.key].cta, key: todo.key, to: todo.to };
+  return <StepBar label={tr('Passi da seguire')} steps={steps} current={current} next={next} intro={INTRO[current]} />;
 }
 
 export function MandatesHub({ title, tabs }: { title: string; tabs: HubTab[] }) {
   return (
     <MandateDataProvider>
-      <TabHub base={BASE} title={title} tabs={tabs} nav={<MandateSteps />} />
+      <TabHub base={BASE} title={title} tabs={tabs} nav={<MandateSteps title={title} tabs={tabs} />} />
     </MandateDataProvider>
   );
 }

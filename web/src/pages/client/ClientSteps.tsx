@@ -61,7 +61,7 @@ export function ClientSteps({ clientId, data, tab }: {
       default: return j.situation === 'ko'
         ? { text: tr('Risolvi il KO'), detail: c?.koReason ? tr('Motivo: {{reason}}. Correggi e aggiorna lo stato, oppure crea una pratica nuova.', { reason: c.koReason }) : tr('Correggi il problema e aggiorna lo stato, oppure crea una pratica nuova.'), to: editTo, cta: tr('Aggiorna la pratica'), extra: { to: newTo, label: tr('Nuova pratica') } }
         : j.situation === 'invio'
-          ? { text: tr('Carica la pratica sul portale del mandante'), detail: tr('«Copia dati», qui sopra, prepara i dati da incollare. Poi imposta lo stato In Lavorazione.'), to: editTo, cta: tr('Aggiorna la pratica') }
+          ? { text: tr('Carica la pratica sul portale del mandante'), detail: tr('«Copia dati», qui sopra, prepara i dati da incollare. Poi imposta lo stato In lavorazione.'), to: editTo, cta: tr('Aggiorna la pratica') }
           : j.situation === 'attesa'
             ? { text: tr('Attendi l\'esito e aggiorna lo stato'), detail: tr('Quando la fornitura parte, imposta Attivo e la data di attivazione.'), to: editTo, cta: tr('Aggiorna la pratica') }
             : { text: tr('Inserisci la data di scadenza'), detail: tr('La fornitura è attiva ma senza scadenza non compare nello Scadenzario.'), to: editTo, cta: tr('Aggiorna la pratica') };

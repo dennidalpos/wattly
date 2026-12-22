@@ -3,7 +3,7 @@
  * dalla tavolozza di Tailwind 4 e poi mantenuto a mano.
  * - --wl-<colore>-<n>: i colori originali, fissi (servono perché sotto si ridefiniscono le --color-*).
  * - Scuro: ogni scala si rovescia (50 <-> 950, 100 <-> 900, ...), così "fondo chiaro + testo scuro" diventa il contrario
- *   in tutte le pagine senza toccare le classi. bg-white diventa la superficie scura; la barra laterale resta com'era.
+ *   in tutte le pagine senza toccare le classi. bg-white diventa la superficie scura.
  * - Colore principale: la scala sky (usata per pulsanti, link, voci attive) prende i valori del colore scelto.
  * Fuori dai layer di Tailwind: vince sulle sue variabili e utility.
  */
@@ -627,21 +627,6 @@ html[data-theme='dark'] .bg-brand-strong, html[data-theme='dark'] .hover\:bg-bra
 html[data-theme='dark'] .bg-sky-100.text-brand { color: var(--color-brand-strong); }
 html[data-theme='dark'] img:not(.keep-colors) { filter: brightness(0.92); }
 
-/* Barra laterale: scura già nel tema chiaro, nel tema scuro tiene i suoi colori originali */
-html[data-theme='dark'] .app-sidebar {
-  --color-slate-50: var(--wl-slate-50);
-  --color-slate-100: var(--wl-slate-100);
-  --color-slate-200: var(--wl-slate-200);
-  --color-slate-300: var(--wl-slate-300);
-  --color-slate-400: var(--wl-slate-400);
-  --color-slate-500: var(--wl-slate-500);
-  --color-slate-600: var(--wl-slate-600);
-  --color-slate-700: var(--wl-slate-700);
-  --color-slate-800: var(--wl-slate-800);
-  --color-slate-900: var(--wl-slate-900);
-  --color-slate-950: var(--wl-slate-950);
-}
-
 /* Alto contrasto: testi secondari e bordi più scuri */
 html[data-theme='contrast'] {
   --color-slate-300: var(--wl-slate-500);
@@ -653,12 +638,5 @@ html[data-theme='contrast'] {
   --color-field: var(--wl-slate-700);
   --color-line: var(--wl-slate-500);
   --color-page: var(--wl-slate-300);
-}
-html[data-theme='contrast'] .app-sidebar {
-  --color-slate-300: var(--wl-slate-300);
-  --color-slate-400: var(--wl-slate-400);
-  --color-slate-500: var(--wl-slate-500);
-  --color-slate-600: var(--wl-slate-600);
-  --color-slate-700: var(--wl-slate-700);
 }
 html[data-theme='contrast'] :focus-visible { outline: 3px solid var(--wl-amber-500); outline-offset: 2px; }

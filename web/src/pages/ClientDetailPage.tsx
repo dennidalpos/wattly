@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, Copy, FileText } from 'lucide-react';
 import { api } from '../api/client';
 import { EmailLink, PhoneLinks } from '../components/ContactLinks';
-import { ClientTypeBadge } from '../components/StatusBadge';
+import { ClientTypeLabel } from '../components/StatusBadge';
 import { Button, buttonClass, LoadError, PageSkeleton, TabBar, tabClass, useGuardedLink, useToast, useUnsavedChanges, useUnsavedLabels } from '../components/ui';
 import { fmtDate } from '../lib/format';
 import { copyText } from '../lib/clipboard';
@@ -106,7 +106,7 @@ export function ClientDetailPage() {
     return (
       <div className="space-y-3">
         <LoadError message={error} onRetry={firstLoad} />
-        <Link to="/clienti" className="text-xs font-bold text-brand hover:underline">{tr('Torna all\'elenco clienti')}</Link>
+        <Link to="/clienti" className="text-xs font-semibold text-brand hover:underline">{tr('Torna all\'elenco clienti')}</Link>
       </div>
     );
   }
@@ -119,16 +119,15 @@ export function ClientDetailPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Link to="/clienti" onClick={(e) => guardLink(e, '/clienti')} aria-label={tr('Torna all\'elenco clienti')} title={tr('Torna all\'elenco clienti')} className="p-2 rounded-lg border border-field bg-white hover:bg-slate-50 text-slate-700">
+          <Link to="/clienti" onClick={(e) => guardLink(e, '/clienti')} aria-label={tr('Torna all\'elenco clienti')} title={tr('Torna all\'elenco clienti')} className="p-2 rounded-md border border-field bg-white hover:bg-slate-50 text-slate-700">
             <ArrowLeft className="w-4 h-4" />
           </Link>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl font-extrabold text-slate-900">{data.client.displayName}</h1>
-              <ClientTypeBadge type={data.client.clientType} />
+              <h1 className="text-xl font-semibold text-slate-900">{data.client.displayName}</h1>
             </div>
             <p className="text-xs text-muted">
-              {tr('Agente titolare:')} <span className="font-semibold text-slate-700">{data.agent?.fullName || 'N/D'}</span>
+              <ClientTypeLabel type={data.client.clientType} /> · {tr('Agente titolare:')} {data.agent?.fullName || 'N/D'}
             </p>
             {(phone || email) && <p className="mt-0.5 text-xs flex flex-wrap gap-x-3 gap-y-1"><span><PhoneLinks value={phone} /></span><EmailLink value={email} /></p>}
           </div>
@@ -145,7 +144,7 @@ export function ClientDetailPage() {
           <Link
             to={`/offerte/pda?clientId=${id}`}
             onClick={(e) => guardLink(e, `/offerte/pda?clientId=${id}`)}
-            className={buttonClass('success')}
+            className={buttonClass('secondary')}
           >
             <FileText className="w-4 h-4" />
             {tr('Compila PDA')}

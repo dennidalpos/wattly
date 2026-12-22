@@ -27,19 +27,19 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-sky-950 to-slate-900 flex items-center justify-center p-4">
-      <div className="w-full max-w-sm bg-white rounded-2xl shadow-2xl overflow-hidden">
-        <div className="bg-brand-strong text-white px-6 py-6 flex items-center gap-3">
+    <div className="min-h-screen bg-page flex items-center justify-center p-4">
+      <div className="w-full max-w-sm bg-white rounded-lg border border-line">
+        <div className="px-6 pt-6 flex items-center gap-3">
           <OrgLogo size="lg" />
           <div>
-            <h1 className="text-lg font-extrabold tracking-tight leading-tight">{org.orgName}</h1>
-            {org.orgSubtitle && <p className="text-xs text-sky-200">{org.orgSubtitle}</p>}
+            <h1 className="text-lg font-semibold leading-tight text-slate-900">{org.orgName}</h1>
+            {org.orgSubtitle && <p className="text-xs text-muted">{org.orgSubtitle}</p>}
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <label className="block">
-            <span className="block text-xs font-bold text-slate-700 mb-1">{tr('Utente o email')}</span>
+            <span className="block text-xs font-medium text-slate-700 mb-1">{tr('Utente o email')}</span>
             <div className="relative">
               <User className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
               <Input
@@ -53,7 +53,7 @@ export function LoginPage() {
             </div>
           </label>
           <label className="block">
-            <span className="block text-xs font-bold text-slate-700 mb-1">{tr('Password')}</span>
+            <span className="block text-xs font-medium text-slate-700 mb-1">{tr('Password')}</span>
             <div className="relative">
               <Lock className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
               <Input
@@ -67,7 +67,7 @@ export function LoginPage() {
             </div>
           </label>
 
-          {error && <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">{error}</div>}
+          {error && <div className="p-3 rounded-md bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">{error}</div>}
 
           <Button
             type="submit"

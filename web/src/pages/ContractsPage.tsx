@@ -9,6 +9,7 @@ import { useConfirm } from '../components/ConfirmDialog';
 import { useAuth } from '../context/AuthContext';
 import { Button, buttonClass, DataTable, EmptyState, FilterBar, LoadError, Select, useDataTable, useToast, type FilterDef, cardClass } from '../components/ui';
 import { CONTRACT_COLUMNS, ContractEditPanel, type ContractRow } from './contracts/shared';
+import { countContracts } from '../lib/format';
 import { tr } from '../i18n';
 
 interface MandateOption { id: number; userId: number; userName: string | null; label: string; status: string }
@@ -178,13 +179,13 @@ export function ContractsPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-muted">{tr('{{n}} pratiche trovate', { n: sorted.length })}</p>
+        <p className="text-xs text-muted">{countContracts(sorted.length)}</p>
         <div className="flex gap-2">
-          <Button onClick={() => apiDownloadBlob('/api/io/export/xlsx', {}, 'wattly_export.xlsx')} variant="success">
-            <FileSpreadsheet className="w-4 h-4" /> {tr('Export Excel (.xlsx)')}
+          <Button onClick={() => apiDownloadBlob('/api/io/export/xlsx', {}, 'wattly_export.xlsx')}>
+            <FileSpreadsheet className="w-4 h-4" /> {tr('Esporta in Excel')}
           </Button>
           <Button onClick={() => apiDownloadBlob('/api/io/export/csv', {}, 'wattly_scadenze.csv')}>
-            <Download className="w-4 h-4" /> {tr('Export CSV')}
+            <Download className="w-4 h-4" /> {tr('Esporta in CSV')}
           </Button>
         </div>
       </div>
@@ -202,8 +203,8 @@ export function ContractsPage() {
       <ContractEditPanel contract={editing} onClose={() => setEditing(null)} onSaved={load} />
 
       {selectedVisible.length > 0 && (
-        <div className="sticky top-0 z-20 bg-sky-50 border border-sky-200 rounded-xl p-3 flex flex-wrap items-center gap-2 text-xs shadow-sm">
-          <span className="font-bold text-brand-strong">{tr('{{n}} pratiche selezionate', { n: selectedVisible.length })}</span>
+        <div className="sticky top-0 z-20 bg-white border border-brand rounded-lg p-3 flex flex-wrap items-center gap-2 text-xs shadow-sm">
+          <span className="font-semibold text-brand-strong">{selectedVisible.length === 1 ? tr('1 pratica selezionata') : tr('{{n}} pratiche selezionate', { n: selectedVisible.length })}</span>
           <Select value={bulkMandate} onChange={(e) => setBulkMandate(e.target.value)} aria-label={tr('Mandato a cui collegare')} className="w-auto min-w-[220px]">
             <option value="">{tr('Scegli il mandato…')}</option>
             {mandates.map((m) => <option key={m.id} value={m.id}>{mandateText(m)}</option>)}
@@ -215,7 +216,7 @@ export function ContractsPage() {
             <Unlink className="w-3.5 h-3.5" /> {tr('Scollega')}
           </Button>
           <Button variant="link" onClick={() => setSelected(new Set())} className="ml-auto px-3 py-1.5 text-slate-600">{tr('Annulla selezione')}</Button>
-          {mandates.length === 0 && <span className="w-full text-slate-600">{tr('Nessun mandato attivo: aggiungilo in')} <Link to="/mandati/mandati" className="font-bold text-brand underline">{tr('Mandati e portali → Mandati')}</Link>.</span>}
+          {mandates.length === 0 && <span className="w-full text-slate-600">{tr('Nessun mandato attivo: aggiungilo in')} <Link to="/mandati/mandati" className="font-semibold text-brand underline">{tr('Mandati e portali → Mandati')}</Link>.</span>}
         </div>
       )}
 
@@ -225,7 +226,7 @@ export function ContractsPage() {
           loading={loading}
           caption={tr('Pratiche')}
           selection={{ selected, onChange: (s) => setSelected(s as Set<number>), label: (c) => tr('Seleziona la pratica di {{clientName}}', { clientName: c.clientName }) }}
-          rowActions={(c) => <Button onClick={() => setEditing(c)} size="xs">{tr('Modifica')}</Button>}
+          rowActions={(c) => <Button onClick={() => setEditing(c)} variant="link" className="max-md:p-2">{tr('Modifica')}</Button>}
           empty={filtersActive ? (
             <EmptyState
               title={tr('Nessuna pratica con questa ricerca o questi filtri')}

@@ -75,16 +75,16 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, onCha
 
   const rows = useMemo(() => media.filter((m) => !catFilter || m.category === catFilter), [media, catFilter]);
   const columns: DataColumn<Row, 'category' | 'originalName' | 'link' | 'createdAt'>[] = [
-    { key: 'category', label: tr('Tipo'), className: 'font-bold text-slate-700 whitespace-nowrap', sortValue: (m) => categoryLabel(m.category), render: (m) => categoryLabel(m.category) },
+    { key: 'category', label: tr('Tipo'), className: 'font-semibold text-slate-700 whitespace-nowrap', sortValue: (m) => categoryLabel(m.category), render: (m) => categoryLabel(m.category) },
     {
       key: 'originalName', label: tr('File'), required: true, primary: true, sortValue: (m) => m.originalName || '',
-      render: (m) => <button type="button" onClick={() => setPreview(m)} className="text-left font-semibold text-slate-900 hover:text-brand break-all cursor-pointer">{m.originalName}</button>
+      render: (m) => <button type="button" onClick={() => setPreview(m)} className="text-left font-medium text-slate-900 hover:text-brand break-all cursor-pointer">{m.originalName}</button>
     },
     {
       key: 'link', label: tr('Collegato a'), sortValue: (m) => linkValue(m),
       render: (m) => (
         <Select value={linkValue(m)} onChange={(e) => void link(m, e.target.value)} aria-label={tr('Collega {{originalName}}', { originalName: m.originalName })} className="w-auto max-w-[16rem]">
-          <option value="">{tr('— Solo cliente —')}</option>
+          <option value="">{tr('Solo cliente')}</option>
           {supplyPoints.length > 0 && <optgroup label={tr('Utenze')}>{supplyPoints.map((sp) => <option key={sp.id} value={`sp:${sp.id}`}>{spName(sp)}</option>)}</optgroup>}
           {contracts.length > 0 && <optgroup label={tr('Pratiche')}>{contracts.map((c) => <option key={c.id} value={`ct:${c.id}`}>{ctName(c)}</option>)}</optgroup>}
         </Select>

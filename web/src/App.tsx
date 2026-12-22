@@ -50,7 +50,7 @@ import { LanguageSelect } from './components/LanguageSelect';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GlobalSearch, useSearchShortcut, type PageLink } from './components/GlobalSearch';
 import { MenuCount, MenuCountsProvider } from './context/MenuCounts';
-import { PageSkeleton, ToastProvider, UnsavedChangesProvider, useGuardedLink, cardClass } from './components/ui';
+import { Button, PageSkeleton, ToastProvider, UnsavedChangesProvider, useGuardedLink, cardClass } from './components/ui';
 import { tr } from './i18n';
 
 const ROLE_LABEL: Record<string, string> = { agent: tr('Agente'), backoffice: tr('Backoffice'), admin: tr('Amministratore') };
@@ -135,6 +135,7 @@ function Shell() {
     { path: 'crediti', label: tr('Informazioni e crediti'), element: <CreditsPage /> }
   ];
 
+  const roleName = user.roleName || ROLE_LABEL[user.role];
   const links: Array<{ to: string; label: string; icon: typeof Users; tabs?: HubTab[] }> = [
     { to: '/', label: tr('Oggi'), icon: CalendarCheck2 },
     { to: '/clienti', label: tr('Clienti'), icon: Users },
@@ -158,16 +159,16 @@ function Shell() {
       {searchOpen && <GlobalSearch pages={pages} onClose={() => setSearchOpen(false)} />}
       <div className="min-h-screen flex bg-page">
         {navOpen && <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setNavOpen(false)} aria-hidden="true" />}
-        <aside className={`app-sidebar fixed inset-y-0 left-0 z-40 w-60 bg-slate-900 text-slate-100 flex flex-col transition-transform md:sticky md:top-0 md:h-screen md:shrink-0 md:translate-x-0 ${navOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-          <div className="px-4 py-4 border-b border-slate-800 flex items-center justify-between">
+        <aside className={`app-sidebar fixed inset-y-0 left-0 z-40 w-60 bg-white border-r border-line text-slate-700 flex flex-col transition-transform md:sticky md:top-0 md:h-screen md:shrink-0 md:translate-x-0 ${navOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+          <div className="px-4 pt-4 pb-1 flex items-center justify-between">
             <div className="flex items-center gap-2.5 min-w-0">
               <OrgLogo />
               <div className="min-w-0">
-                <div className="font-extrabold text-sm tracking-tight leading-tight truncate">{org.orgName}</div>
-                {org.orgSubtitle && <div className="text-xs text-slate-400 mt-0.5 truncate">{org.orgSubtitle}</div>}
+                <div className="font-semibold text-sm leading-tight text-slate-900 truncate">{org.orgName}</div>
+                {org.orgSubtitle && <div className="text-xs text-muted mt-0.5 truncate">{org.orgSubtitle}</div>}
               </div>
             </div>
-            <button onClick={() => setNavOpen(false)} className="md:hidden text-slate-400" aria-label={tr('Chiudi menu')}><X className="w-5 h-5" /></button>
+            <button onClick={() => setNavOpen(false)} className="md:hidden p-1 text-muted" aria-label={tr('Chiudi menu')}><X className="w-5 h-5" /></button>
           </div>
 
           <div className="px-3 pt-3">
@@ -176,15 +177,15 @@ function Shell() {
               onClick={() => { setNavOpen(false); setSearchOpen(true); }}
               aria-haspopup="dialog"
               aria-keyshortcuts="Control+K"
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg border border-slate-700 bg-slate-800 text-sm text-slate-300 hover:text-white hover:border-slate-500 cursor-pointer"
+              className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-md border border-line bg-page text-xs text-muted hover:text-slate-900 hover:border-field transition-colors cursor-pointer"
             >
               <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span className="flex-1 text-left">{tr('Cerca')}</span>
-              <kbd className="font-sans text-xs text-slate-400 max-md:hidden" aria-hidden="true">Ctrl K</kbd>
+              <kbd className="font-sans text-xs text-muted max-md:hidden" aria-hidden="true">Ctrl K</kbd>
             </button>
           </div>
 
-          <nav ref={menuRef} className="flex-1 overflow-y-auto scroll-box p-3 space-y-1" aria-label={tr('Menu principale')}>
+          <nav ref={menuRef} className="flex-1 overflow-y-auto scroll-box p-3 space-y-0.5" aria-label={tr('Menu principale')}>
             {links.map((l) => {
               const Icon = l.icon;
               // Sottomenu: le linguette della sezione, una per riga (solo se sono più di una); ogni utente può chiuderli
@@ -200,7 +201,7 @@ function Shell() {
                       end={l.to === '/'}
                       onClick={(e) => { setNavOpen(false); guardLink(e, l.to); }}
                       className={({ isActive }) =>
-                        `flex items-center gap-2.5 pl-3 py-2.5 rounded-lg text-sm font-bold transition ${hasSubs ? 'pr-7' : 'pr-3'} ${isActive ? (open ? 'bg-slate-800 text-white' : 'bg-brand text-white') : 'text-slate-300 hover:bg-slate-800 hover:text-white'}`
+                        `flex items-center gap-2.5 pl-3 py-2 rounded-md text-sm transition-colors ${hasSubs ? 'pr-7' : 'pr-3'} ${isActive ? (open ? 'font-semibold text-slate-900' : 'bg-sky-100 font-semibold text-brand-strong') : 'font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900'}`
                       }
                     >
                       <Icon className="w-4 h-4 shrink-0" />
@@ -214,14 +215,14 @@ function Shell() {
                         aria-controls={open ? subsId : undefined}
                         aria-label={tr('Sottovoci di {{v}}', { v: l.label })}
                         title={open ? tr('Chiudi le sottovoci') : tr('Mostra le sottovoci')}
-                        className="absolute right-0 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer"
+                        className="absolute right-0 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-muted hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
                       >
                         <ChevronDown className={`w-4 h-4 transition-transform ${open ? '' : '-rotate-90'}`} aria-hidden="true" />
                       </button>
                     )}
                   </div>
                   {open && (
-                    <ul id={subsId} className="mt-0.5 mb-1 ml-5 pl-2 border-l border-slate-700 space-y-0.5">
+                    <ul id={subsId} className="mb-2 ml-5 pl-2 border-l border-line">
                       {subs.map((t) => {
                         const to = `${l.to}/${t.path}`;
                         return (
@@ -230,7 +231,7 @@ function Shell() {
                               to={to}
                               onClick={(e) => { setNavOpen(false); guardLink(e, to); }}
                               className={({ isActive }) =>
-                                `flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-semibold transition ${isActive ? 'bg-brand text-white' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`
+                                `flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs transition-colors ${isActive ? 'bg-sky-100 font-medium text-brand-strong' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'}`
                               }
                             >
                               <span>{t.label}</span>
@@ -245,15 +246,15 @@ function Shell() {
               );
             })}
           </nav>
-          <div className="p-3 border-t border-slate-800 text-xs space-y-2">
-            <div className="px-2">
-              <div className="font-bold text-white truncate">{user.fullName}</div>
-              <div className="text-xs text-slate-400">{user.roleName || ROLE_LABEL[user.role]}</div>
+          <div className="px-4 py-3 border-t border-line text-xs space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-medium text-slate-900 truncate">{user.fullName}</div>
+                {roleName !== user.fullName && <div className="text-muted truncate">{roleName}</div>}
+              </div>
+              <Button variant="ghost" size="sm" onClick={logout} icon={<LogOut className="w-3.5 h-3.5" aria-hidden="true" />}>{tr('Esci')}</Button>
             </div>
-            <LanguageSelect onPick={saveLanguage} className="px-2 text-slate-300" />
-            <button onClick={logout} className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold cursor-pointer">
-              <LogOut className="w-3.5 h-3.5" /> {tr('Esci')}
-            </button>
+            <LanguageSelect onPick={saveLanguage} className="text-muted" />
           </div>
         </aside>
 
@@ -326,7 +327,7 @@ function UiPrefsEffects() {
 function TopBar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () => void }) {
   const { primary } = usePortal();
   return (
-    <header className={`bg-white border-b border-line px-4 py-2.5 flex items-center justify-between gap-3 ${primary ? '' : 'md:hidden'}`}>
+    <header className={`bg-white border-b border-line px-4 py-2 flex items-center justify-between gap-3 ${primary ? '' : 'md:hidden'}`}>
       <button onClick={onMenu} className="md:hidden p-1.5 rounded border border-field" aria-label={tr('Apri menu')}><Menu className="w-5 h-5" /></button>
       <button onClick={onSearch} className="md:hidden p-1.5 rounded border border-field" aria-label={tr('Cerca')} aria-haspopup="dialog"><Search className="w-5 h-5" /></button>
       <div className="flex-1" />

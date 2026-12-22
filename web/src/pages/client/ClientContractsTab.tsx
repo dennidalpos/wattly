@@ -170,12 +170,12 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
   const ctColumns = useMemo<DataColumn<Record<string, any>, CtCol>[]>(() => [
     {
       key: 'supplierName', label: tr('Fornitore / Offerta'), required: true, primary: true, sortValue: (c) => c.supplierName || '',
-      render: (c) => <><div className="font-bold text-slate-900">{c.supplierName}</div><div className="text-xs text-muted">{c.offerName || '—'}</div></>
+      render: (c) => <><div className="font-semibold text-slate-900">{c.supplierName}</div><div className="text-xs text-muted">{c.offerName || '—'}</div></>
     },
-    { key: 'commodity', label: tr('Utenza / Op.'), className: 'font-semibold', sortValue: (c) => `${c.commodity || ''} ${c.operationType || ''}`, render: (c) => <span className="inline-flex items-center gap-1.5"><CommodityBadge commodity={c.commodity} /> {operationLabel(c.operationType)}</span> },
+    { key: 'commodity', label: tr('Utenza / Op.'), className: 'font-medium', sortValue: (c) => `${c.commodity || ''} ${c.operationType || ''}`, render: (c) => <span className="inline-flex items-center gap-1.5"><CommodityBadge commodity={c.commodity} /> {operationLabel(c.operationType)}</span> },
     { key: 'signDate', label: tr('Stipula'), className: 'whitespace-nowrap', sortValue: (c) => c.signDate || '', render: (c) => <DateText value={c.signDate} /> },
     {
-      key: 'expiryDate', label: tr('Scadenza CE'), className: 'font-bold whitespace-nowrap', sortValue: (c) => c.expiryDate || (c.isIndefinite ? '9998-12-31' : '9999-12-31'),
+      key: 'expiryDate', label: tr('Scadenza CE'), className: 'font-semibold whitespace-nowrap', sortValue: (c) => c.expiryDate || (c.isIndefinite ? '9998-12-31' : '9999-12-31'),
       render: (c) => (c.expiryDate ? <DateText value={c.expiryDate} relative={['ATTIVO', 'SCADUTO'].includes(c.status)} /> : (c.isIndefinite ? tr('Indeterminato') : tr('Da attivazione')))
     },
     { key: 'status', label: tr('Stato'), sortValue: (c) => c.status || '', render: (c) => <StatusBadge status={c.status} /> },
@@ -214,7 +214,7 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
         footer={
           <>
             <Button onClick={closeCt} disabled={creating}>{tr('Annulla')}</Button>
-            <Button onClick={runRuleCheck} variant="warning" icon={<ShieldCheck className="w-4 h-4" />}>{tr('Verifica Regole')}</Button>
+            <Button onClick={runRuleCheck} variant="secondary" icon={<ShieldCheck className="w-4 h-4" />}>{tr('Verifica regole')}</Button>
             <Button type="submit" form="new-contract" loading={creating} variant="primary">{tr('Crea pratica')}</Button>
           </>
         }
@@ -234,7 +234,7 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
                   setCtForm({ ...ctForm, mandateId: e.target.value, supplierId: keep ? ctForm.supplierId : String(m!.suppliers[0].id) });
                 }}
               >
-                <option value="">{mandates.length ? tr('— Nessun mandato —') : tr('Nessun mandato attivo')}</option>
+                <option value="">{mandates.length ? tr('Nessun mandato') : tr('Nessun mandato attivo')}</option>
                 {mandates.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
               </Select>
               </Field>
@@ -255,13 +255,13 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
                 // Luce con un POD, gas con un PDR; una pratica dual resta dual
                 setCtForm({ ...ctForm, supplyPointId: e.target.value, commodity: sp && ctForm.commodity !== 'DUAL' ? sp.commodity : ctForm.commodity });
               }}>
-                <option value="">{tr('— Generica / Dual —')}</option>
+                <option value="">{tr('Generica o dual')}</option>
                 {supplyPoints.map((sp) => <option key={sp.id} value={sp.id}>{tr(sp.commodity)} - {sp.code || sp.notes || `#${sp.id}`}</option>)}
               </Select>
             </Field>
             <Field label={tr('Operazione')}>
               <Select value={ctForm.operationType} onChange={(e) => setCtForm({ ...ctForm, operationType: e.target.value })}>
-                <option value="SWITCH">{tr('Switch')}</option><option value="VOLTURA">{tr('Voltura')}</option><option value="SUBENTRO">{tr('Subentro')}</option><option value="PRIMA_ATTIVAZIONE">{tr('Prima Attivazione')}</option><option value="RINNOVO">{tr('Rinnovo')}</option>
+                <option value="SWITCH">{tr('Switch')}</option><option value="VOLTURA">{tr('Voltura')}</option><option value="SUBENTRO">{tr('Subentro')}</option><option value="PRIMA_ATTIVAZIONE">{tr('Prima attivazione')}</option><option value="RINNOVO">{tr('Rinnovo')}</option>
               </Select>
             </Field>
             <Field label={tr('Commodity')}>
@@ -277,7 +277,7 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
             <Field label={tr('Durata (mesi)')}><Input type="number" value={ctForm.durationMonths} onChange={(e) => setCtForm({ ...ctForm, durationMonths: Number(e.target.value) })} /></Field>
             <Field label={tr('Data firma')}><Input type="date" value={ctForm.signDate} onChange={(e) => setCtForm({ ...ctForm, signDate: e.target.value })} /></Field>
             <div>
-              <label htmlFor="ct-commission" className="block font-bold text-slate-600 mb-1">{tr('Provvigione attesa €')}</label>
+              <label htmlFor="ct-commission" className="block font-semibold text-slate-600 mb-1">{tr('Provvigione attesa €')}</label>
               <Input id="ct-commission" type="number" step="0.01" min={0} value={ctForm.commissionExpected} onChange={(e) => setCtForm({ ...ctForm, commissionExpected: e.target.value })} aria-describedby="ct-commission-hint" />
               {levelMissing && <p className="mt-1 text-amber-800">{tr('Il piano ha importi per livello: scrivi il livello nel mandato.')}</p>}
               {planAmount != null && <p id="ct-commission-hint" className="mt-1 text-slate-600">{ctForm.commissionExpected === '' ? tr('Vuoto: si usa il piano del mandato, {{planAmount}}', { planAmount: fmtEuro(planAmount) }) : tr('Il piano del mandato prevede {{planAmount}}', { planAmount: fmtEuro(planAmount) })}</p>}
@@ -301,7 +301,7 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
           </Select>
           <div className="md:col-span-4 flex justify-end"><ColumnPicker cols={ctTable.cols} /></div>
         </div>
-        <DataTable table={ctTable} rowActions={(c) => <Button size="sm" onClick={() => openEdit(c)}>{tr('Modifica')}</Button>} caption={tr('Pratiche del cliente')} empty={<div className="px-4 py-6 text-center text-muted">{tr('Nessuna pratica trovata.')}</div>} />
+        <DataTable table={ctTable} rowActions={(c) => <Button variant="link" className="max-md:p-2" onClick={() => openEdit(c)}>{tr('Modifica')}</Button>} caption={tr('Pratiche del cliente')} empty={<div className="px-4 py-6 text-center text-muted">{tr('Nessuna pratica trovata.')}</div>} />
       </div>
       <ContractEditPanel contract={editing} onClose={() => setEditing(null)} onSaved={() => onChanged()} />
     </div>

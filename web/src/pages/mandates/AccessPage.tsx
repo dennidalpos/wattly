@@ -13,7 +13,7 @@ import { tr } from '../../i18n';
 function LinkCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
   return (
     <section className={cardClass}>
-      <CardHeader title={p.name} actions={<span className="text-xs font-bold text-slate-700 bg-slate-200 px-2 py-1 rounded-full">{tr('Solo collegamento')}</span>} />
+      <CardHeader title={p.name} actions={<span className="text-xs font-semibold text-slate-700 bg-slate-200 px-2 py-1 rounded">{tr('Solo collegamento')}</span>} />
       <div className="p-4 space-y-3 text-xs">
         {usedBy && <div className="text-muted">{usedBy}</div>}
         <p className="text-slate-700">{tr('Si apre in una nuova scheda: entri con le tue credenziali, che il gestionale non conosce. Stati e provvigioni si aggiornano a mano.')}</p>
@@ -79,7 +79,7 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
         title={p.name}
         info={tr('Ogni agente collega il proprio account. I dati scaricati restano nel suo portafoglio.')}
         actions={p.account && !editing && (
-          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800 bg-emerald-100 px-2 py-1 rounded-full">
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 bg-emerald-100 px-2 py-1 rounded">
             <CheckCircle2 className="w-3.5 h-3.5" /> {tr('Collegato{{v}}', { v: p.account.displayName ? ` · ${p.account.displayName}` : '' })}
           </span>
         )}
@@ -124,7 +124,7 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
             {p.account.hasSavedPassword && (
               <Checkbox checked={autoSync} onChange={(e) => toggleAuto(e.target.checked)}>{tr('Aggiorna automaticamente ogni mattina')}</Checkbox>
             )}
-            {p.account.lastError && <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800">{p.account.lastError}</div>}
+            {p.account.lastError && <div className="p-2.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800">{p.account.lastError}</div>}
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => setEditing(true)} size="sm">{tr('Cambia credenziali')}</Button>
               <Button onClick={() => sync(p.id, { forceDocuments: true }).catch((e2) => setErr((e2 as Error).message))} disabled={job?.status === 'running'}
@@ -133,19 +133,19 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
               </Button>
               <Button onClick={disconnect} variant="dangerOutline" size="sm"><Unlink className="w-3.5 h-3.5" /> {tr('Scollega')}</Button>
             </div>
-            {err && <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-semibold">{err}</div>}
+            {err && <div className="p-2.5 rounded-md bg-rose-50 border border-rose-200 text-rose-700 font-medium">{err}</div>}
           </div>
         )}
         {job && (
-          <div className="border-t border-slate-200 pt-3 space-y-2">
-            <div className="text-xs font-bold text-slate-700 flex items-center gap-2">
+          <div className="border-t border-line pt-3 space-y-2">
+            <div className="text-xs font-semibold text-slate-700 flex items-center gap-2">
               {job.status === 'running' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               {job.status === 'running' ? job.currentStep : tr('Ultima esecuzione: {{v}} ({{finishedAt}})', { v: job.status === 'ok' ? tr('completata') : job.status === 'partial' ? tr('completata con avvisi') : tr('non riuscita'), finishedAt: fmtDateTime(job.finishedAt) })}
             </div>
             {job.result.errors.length > 0 && job.status !== 'running' && (
               <ul className="text-xs text-amber-800 list-disc pl-4">{job.result.errors.slice(0, 8).map((e, i) => <li key={i}>{e}</li>)}</ul>
             )}
-            <pre className="bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-3 max-h-48 overflow-y-auto whitespace-pre-wrap">{job.log.join('\n') || '…'}</pre>
+            <pre className="bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-md p-3 max-h-48 overflow-y-auto whitespace-pre-wrap">{job.log.join('\n') || '…'}</pre>
           </div>
         )}
       </div>
@@ -188,7 +188,7 @@ export function AccessPage() {
       <section className={cardClass}>
         <CardHeader title={tr('Come funziona il collegamento')} />
         <dl className="p-4 space-y-3 text-xs">
-          {how.map(([t, d]) => <div key={t}><dt className="font-bold text-slate-900">{t}</dt><dd className="text-slate-700">{d}</dd></div>)}
+          {how.map(([t, d]) => <div key={t}><dt className="font-semibold text-slate-900">{t}</dt><dd className="text-slate-700">{d}</dd></div>)}
         </dl>
       </section>
     </div>

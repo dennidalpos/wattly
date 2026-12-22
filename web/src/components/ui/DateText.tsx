@@ -19,7 +19,7 @@ export function DateText({ value, relative = false, warnDays = 60, empty = '—'
   return (
     <span className={`inline-flex flex-col leading-tight ${className}`} title={value}>
       <span className={relative ? expiryTone(value, warnDays) : ''}>{fmtDate(value)}</span>
-      {rel && <span className={`text-xs font-semibold ${expiryTone(value, warnDays)}`}>{rel}</span>}
+      {rel && <span className={`text-xs font-medium ${expiryTone(value, warnDays)}`}>{rel}</span>}
     </span>
   );
 }

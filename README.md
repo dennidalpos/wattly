@@ -23,7 +23,7 @@ Made-up data.
 |---|---|
 | ![Today page: expiries, KO contracts and identity documents](docs/images/today-en.png) | ![Contracts table with expiry dates and statuses](docs/images/contracts-en.png) |
 | **Next step for each client** | **Mandates and portals, step by step** |
-| ![Client record: numbered steps with the next one highlighted](docs/images/client-en.png) | ![Mandates and portals: agencies, portals, mandates and sign-ins in order](docs/images/mandates-en.png) |
+| ![Client record: numbered steps with the next one highlighted](docs/images/client-en.png) | ![Mandates and portals: an agency with its suppliers, portal and mandates](docs/images/mandates-en.png) |
 | **Commissions** | **On a phone** |
 | ![Commissions: totals, payments by month and plans](docs/images/commissions-en.png) | <img src="docs/images/phone-en.png" alt="Client record on a phone" width="260"> |
 | **Preferences (dark theme)** | **About and credits** |
@@ -143,7 +143,7 @@ supply codes. The mailbox password is stored encrypted and must be entered again
 | **Contracts** | *Expiry schedule* (only supplies with an expiry date, nearest first; already expired at the bottom), *Contracts* (all), *Status on the portal*, *Summary* (totals of clients, expiries and contracts; commissions with the same figures as *Amounts*). |
 | **Commissions** | *Amounts* (paid, to be invoiced, in progress, lost to a KO; with a portal connected, also the totals counted as on its dashboard), *Plans from the portal*, *Mandate plans* entered by hand when no portal is connected. |
 | **Offers and forms** | Principals' CTEs and forms, prefilled PDAs, data collection form and its PDF templates, principals' rules, feasibility check. |
-| **Mandates and portals** | The setup steps in order: *Agencies*, *Portals*, *Mandates*, *My sign-ins*. The bar at the top shows what is done and the next step. |
+| **Mandates and portals** | The setup steps in order: *Agencies*, *Portals*, *Mandates*, *My sign-ins*. While something is missing, the bar at the top shows what is done and the next step. |
 | **Tools** | *Import clients* from any Excel/CSV with column mapping and choice of the sheet, also when the first one cannot be read, *Statuses from file*, *Export* to Excel/CSV and database copy. |
 | **Settings** | Personal password, personal preferences, about and credits and, depending on the role, organization and logo, email notices, users, roles, transfers, backups and activity log. |
 
@@ -254,7 +254,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
   `server/test/i18n.test.ts` reports interface texts without a translation.
 - **Interface**: use the shared components in `web/src/components/ui` (buttons, fields, search boxes, tabs, figure cards) instead of
   hand-made ones. Every window and side panel is built on `Dialog.tsx` (native `<dialog>`). The main colours (`brand`, `muted`, `line`,
-  `field`, `page`, `head`) are defined once in `web/src/index.css`. A box is a `Card` (or `cardClass`) with a `CardHeader`. Explanations go in
+  `field`, `page`, `head`) are defined once in `web/src/index.css`. A box is a `Card` (or `cardClass`) with a `CardHeader`; the figures at the top of a page are a `StatRow`. One `primary` button per view; red and amber only for what needs attention. On a PC the title is the open page and pages are chosen from the menu; section tabs (`TabHub`) are only on phones. Explanations go in
   `InfoTip`, the ⓘ next to the title or label; errors, warnings and limits stay visible. Do not define a component inside a page component: its fields would lose focus at
   every letter. Forms use `useUnsavedChanges` or `useFormSnapshot` and show a server error under the `field` it names, with `fieldErrorOf` and the `error` of `Field`; tables use
   `useDataTable` + `DataTable`, and their `persistKey` must not change. Minimum text size is 12 px (`text-xs`).

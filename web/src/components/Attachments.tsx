@@ -61,10 +61,10 @@ function HeicImage({ item }: { item: Row }) {
 /** Finestra di anteprima di un allegato (PDF o immagine). */
 export function MediaPreview({ item, onClose }: { item: Row; onClose: () => void }) {
   return (
-    <Dialog onClose={onClose} aria-label={tr('Anteprima {{originalName}}', { originalName: item.originalName })} className="m-auto w-[calc(100%-2rem)] max-w-4xl max-h-[90dvh] bg-white text-slate-900 rounded-xl overflow-hidden backdrop:bg-black/70">
+    <Dialog onClose={onClose} aria-label={tr('Anteprima {{originalName}}', { originalName: item.originalName })} className="m-auto w-[calc(100%-2rem)] max-w-4xl max-h-[90dvh] bg-white text-slate-900 rounded-lg overflow-hidden backdrop:bg-black/70">
       <div className="max-h-[90dvh] flex flex-col">
         <div className="px-4 py-3 border-b flex items-center justify-between gap-2">
-          <span className="font-bold text-sm break-all">{item.originalName}</span>
+          <span className="font-semibold text-sm break-all">{item.originalName}</span>
           <div className="flex gap-2 shrink-0">
             <Button onClick={() => apiDownloadBlob(`/api/media/${item.id}/download`, {}, item.originalName)} size="xs">{tr('Scarica')}</Button>
             <Button onClick={onClose} size="xs">{tr('Chiudi')}</Button>
@@ -154,10 +154,10 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, supplyPo
   }
 
   return (
-    <div className="rounded-lg border border-line bg-head p-3 text-xs space-y-2">
+    <div className="rounded-md border border-line bg-head p-3 text-xs space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-bold text-slate-700 inline-flex items-center gap-1"><Paperclip className="w-3.5 h-3.5" aria-hidden="true" /> {title}</span>
-        <Button disabled={busy} onClick={() => input.current?.click()} variant="outline" size="xs">
+        <span className="font-semibold text-slate-700 inline-flex items-center gap-1"><Paperclip className="w-3.5 h-3.5" aria-hidden="true" /> {title}</span>
+        <Button disabled={busy} onClick={() => input.current?.click()} variant="secondary" size="xs">
           <Upload className="w-3.5 h-3.5" aria-hidden="true" /> {busy ? tr('Caricamento…') : tr('Carica')}
         </Button>
         {picker}
@@ -169,7 +169,7 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, supplyPo
           {sorted.map((m) => (
             <li key={m.id} className="flex items-center gap-2 bg-white border border-line rounded px-2 py-1.5">
               {isImage(m) || isHeic(m) ? <ImageIcon className="w-4 h-4 text-muted shrink-0" aria-hidden="true" /> : <FileText className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />}
-              <button type="button" onClick={() => setPreview(m)} className="flex-1 min-w-0 text-left truncate font-semibold text-slate-800 hover:text-brand cursor-pointer" title={m.originalName}>
+              <button type="button" onClick={() => setPreview(m)} className="flex-1 min-w-0 text-left truncate font-medium text-slate-800 hover:text-brand cursor-pointer" title={m.originalName}>
                 {m.originalName}
               </button>
               <IconButton onClick={() => setPreview(m)} label={tr('Anteprima {{originalName}}', { originalName: m.originalName })} title={tr('Anteprima')}><Eye className="w-3.5 h-3.5" /></IconButton>

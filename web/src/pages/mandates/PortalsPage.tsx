@@ -78,12 +78,12 @@ export function PortalsPage() {
                 <li key={p.id} className={`p-4 flex flex-wrap items-center gap-3 ${p.active ? '' : 'opacity-60'}`}>
                   <div className="min-w-0 flex-1 basis-64 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-sm text-slate-900">{p.name}</span>
-                      <span className={`px-1.5 py-0.5 rounded font-bold ${link ? 'bg-slate-200 text-slate-700' : 'bg-sky-100 text-brand'}`}>{link ? tr('Solo collegamento') : tr('Aggiornamento automatico')}</span>
-                      {!p.active && <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-bold">{tr('non attivo')}</span>}
+                      <span className="font-semibold text-sm text-slate-900">{p.name}</span>
+                      <span className={`px-1.5 py-0.5 rounded font-semibold ${link ? 'bg-slate-200 text-slate-700' : 'bg-sky-100 text-brand'}`}>{link ? tr('Solo collegamento') : tr('Aggiornamento automatico')}</span>
+                      {!p.active && <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-semibold">{tr('non attivo')}</span>}
                     </div>
                     <div className="text-muted break-all">{hasAddress ? p.baseUrl : tr('Indirizzo da inserire')}</div>
-                    <div className={users.length || !p.active ? 'text-slate-600' : 'text-amber-800 font-semibold'}>
+                    <div className={users.length || !p.active ? 'text-slate-600' : 'text-amber-800 font-medium'}>
                       {users.length ? tr('Agenzie: {{names}}', { names: users.map((a) => a.name).join(', ') }) : tr('Non ancora abbinato a un\'agenzia: apri Modifica e scegli chi lo usa.')}
                       {!link && ` · ${tr('{{accounts}} agenti collegati', { accounts: p.accounts })}`}
                     </div>

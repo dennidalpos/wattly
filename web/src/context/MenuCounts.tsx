@@ -35,7 +35,7 @@ export function MenuCount({ to }: { to: string }) {
   const ko = to === '/pratiche/contratti';
   const label = ko ? tr('Pratiche KO: {{n}}', { n }) : tr('Forniture da ricontattare: {{n}}', { n });
   return (
-    <span title={label} className={`shrink-0 rounded-full px-1.5 text-xs font-bold tabular-nums text-white ${ko ? 'bg-rose-800' : 'bg-amber-800'}`}>
+    <span title={label} className={`shrink-0 rounded px-1.5 text-xs font-medium tabular-nums ${ko ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-900'}`}>
       <span aria-hidden="true">{n}</span><span className="sr-only">{label}</span>
     </span>
   );

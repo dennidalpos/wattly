@@ -30,7 +30,7 @@ const AUDIT_COLUMNS: DataColumn<AuditRow, 'at' | 'user' | 'method' | 'path' | 's
   { key: 'user', label: tr('Utente'), sortValue: (r) => r.userName || '', render: (r) => r.userName || '—' },
   { key: 'method', label: tr('Azione'), sortValue: (r) => METHOD_LABEL[r.method] || r.method, render: (r) => METHOD_LABEL[r.method] || r.method },
   { key: 'path', label: tr('Dove'), sortValue: (r) => describe(r.path), render: (r) => <span title={r.path}>{describe(r.path)}</span> },
-  { key: 'status', label: tr('Esito'), sortValue: (r) => r.status, render: (r) => <span className={`font-bold ${r.status >= 400 ? 'text-rose-700' : 'text-emerald-700'}`}>{esito(r.status)}</span> }
+  { key: 'status', label: tr('Esito'), sortValue: (r) => r.status, render: (r) => <span className={`font-semibold ${r.status >= 400 ? 'text-rose-700' : 'text-emerald-700'}`}>{esito(r.status)}</span> }
 ];
 
 /** Impostazioni → Registro attività (solo amministratore): ogni modifica fatta nel gestionale, con utente ed esito. */
@@ -64,12 +64,12 @@ export function AuditLogPage() {
         <Field label={tr('Cerca utente o area')}><Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Es. clients, mario')} className="w-auto" /></Field>
         <Field label={tr('Dal')}><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-auto" /></Field>
         <Field label={tr('Al')}><Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-auto" /></Field>
-        <Checkbox checked={errorsOnly} onChange={(e) => setErrorsPref(e.target.checked ? '1' : '')} className="gap-1.5 font-bold text-slate-600 pb-2">{tr('Solo errori e accessi negati')}</Checkbox>
+        <Checkbox checked={errorsOnly} onChange={(e) => setErrorsPref(e.target.checked ? '1' : '')} className="gap-1.5 font-semibold text-slate-600 pb-2">{tr('Solo errori e accessi negati')}</Checkbox>
         <Button type="submit" variant="primary">{tr('Cerca')}</Button>
       </form>
       {err && <div role="alert" className="p-2 rounded bg-rose-50 border border-rose-200 text-rose-800">{err}</div>}
       <div className={`${cardClass} overflow-hidden`}>
-        <CardHeader title={tr('Registro attività')} info={tr('Salvataggi, eliminazioni, accessi e importazioni degli ultimi due anni. Le password non vengono mai registrate.')} actions={<ColumnPicker cols={table.cols} />} />
+        <CardHeader title={tr('Eventi registrati')} info={tr('Salvataggi, eliminazioni, accessi e importazioni degli ultimi due anni. Le password non vengono mai registrate.')} actions={<ColumnPicker cols={table.cols} />} />
         <DataTable
           table={table}
           loading={loading && rows.length === 0}

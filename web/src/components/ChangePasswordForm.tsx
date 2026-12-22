@@ -40,8 +40,8 @@ export function ChangePasswordForm({ onDone, compact = false }: { onDone?: () =>
       </Field>
       <Field label={tr('Ripeti nuova password')} error={errOf('confirm')}><Input type="password" required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)}  />
       </Field>
-      {err && !err.field && <div role="alert" className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">{err.text}</div>}
-      {msg && <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">{msg}</div>}
+      {err && !err.field && <div role="alert" className="p-2.5 rounded-md bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">{err.text}</div>}
+      {msg && <div className="p-2.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium">{msg}</div>}
       <Button type="submit" disabled={busy} variant="primary">
         <KeyRound className="w-3.5 h-3.5" /> {busy ? tr('Salvataggio…') : tr('Cambia password')}
       </Button>
@@ -52,9 +52,9 @@ export function ChangePasswordForm({ onDone, compact = false }: { onDone?: () =>
 export function ForcedPasswordChange({ onDone, onLogout, name }: { onDone: () => void; onLogout: () => void; name: string }) {
   return (
     <div className="min-h-screen bg-page flex items-center justify-center p-4">
-      <div className="w-full max-w-sm bg-white rounded-2xl shadow-xl border border-line p-6 space-y-4">
+      <div className="w-full max-w-sm bg-white rounded-lg border border-line p-6 space-y-4">
         <div>
-          <h1 className="text-lg font-extrabold text-slate-900">{tr('Benvenuto, {{name}}', { name })}</h1>
+          <h1 className="text-lg font-semibold text-slate-900">{tr('Benvenuto, {{name}}', { name })}</h1>
           <p className="text-xs text-muted mt-1">{tr('Scegli una password personale per continuare: quella iniziale o provvisoria serve solo per il primo accesso.')}</p>
         </div>
         <ChangePasswordForm onDone={onDone} />

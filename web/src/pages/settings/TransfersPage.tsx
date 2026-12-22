@@ -4,6 +4,7 @@ import { ArrowRightLeft, RefreshCw } from 'lucide-react';
 import { api } from '../../api/client';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { Checkbox, Button, CardHeader, cardClass, Input, LoadError, PageSkeleton, Select, useToast } from '../../components/ui';
+import { countClients, countContracts } from '../../lib/format';
 import { tr } from '../../i18n';
 
 interface TransferUser { id: number; fullName: string; active: boolean; clients: number; mandates: number; portalAccounts: number }
@@ -43,7 +44,7 @@ export function TransfersPage() {
       const r = await api<{ clients: number; contracts: number; mandates: number; portalAccounts: number }>(`/api/users/${transfer.to}/transfer-portfolio`, {
         method: 'POST', body: JSON.stringify({ fromUserId: Number(transfer.from), includeMandates: transfer.includeMandates })
       });
-      flash(tr('Trasferiti {{clients}} clienti e {{contracts}} pratiche{{v}}.', { clients: r.clients, contracts: r.contracts, v: transfer.includeMandates ? tr(', {{mandates}} mandati e {{portalAccounts}} collegamenti al portale', { mandates: r.mandates, portalAccounts: r.portalAccounts }) : '' }));
+      flash(tr('Trasferiti: {{clients}}, {{contracts}}{{v}}.', { clients: countClients(r.clients), contracts: countContracts(r.contracts), v: transfer.includeMandates ? tr(', {{mandates}} mandati e {{portalAccounts}} collegamenti al portale', { mandates: r.mandates, portalAccounts: r.portalAccounts }) : '' }));
       setTransfer({ from: '', to: '', includeMandates: false });
       await load();
     } catch (e2) { flash((e2 as Error).message, true); }
@@ -54,7 +55,7 @@ export function TransfersPage() {
     if (!assign.clientId || !assign.agentId) return;
     try {
       const r = await api<{ contracts: number }>(`/api/clients/${assign.clientId}/assign`, { method: 'PATCH', body: JSON.stringify({ assignedAgentId: Number(assign.agentId) }) });
-      flash(tr('Cliente riassegnato insieme a {{contracts}} pratiche.', { contracts: r.contracts }));
+      flash(tr('Cliente riassegnato, con {{contracts}}.', { contracts: countContracts(r.contracts) }));
       setAssign({ ...assign, clientId: '' });
       await load();
     } catch (e2) { flash((e2 as Error).message, true); }

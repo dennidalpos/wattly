@@ -35,12 +35,12 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     <ConfirmContext.Provider value={confirm}>
       {children}
       {state && (
-        <Dialog onClose={() => close(false)} role="alertdialog" aria-labelledby="confirm-title" className="m-auto w-[calc(100%-2rem)] max-w-md max-h-[90dvh] bg-white text-slate-900 rounded-xl shadow-xl backdrop:bg-black/50">
+        <Dialog onClose={() => close(false)} role="alertdialog" aria-labelledby="confirm-title" className="m-auto w-[calc(100%-2rem)] max-w-md max-h-[90dvh] bg-white text-slate-900 rounded-lg shadow-xl backdrop:bg-black/50">
           <div className="p-5 space-y-4 text-sm">
             <div className="flex items-start gap-3">
               {state.danger && <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />}
               <div className="space-y-2">
-                <h2 id="confirm-title" className="font-bold text-slate-900">{state.title}</h2>
+                <h2 id="confirm-title" className="font-semibold text-slate-900">{state.title}</h2>
                 {state.message && <div className="text-slate-600 text-xs whitespace-pre-line">{state.message}</div>}
               </div>
             </div>

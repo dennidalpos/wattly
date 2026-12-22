@@ -23,7 +23,7 @@ const START_PAGES = [
 function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: Array<{ value: T; label: string }>; onChange: (v: T) => void }) {
   return (
     <fieldset>
-      <legend className="block text-xs font-bold text-slate-600 mb-1">{label}</legend>
+      <legend className="block text-xs font-semibold text-slate-600 mb-1">{label}</legend>
       <div className="flex flex-wrap gap-1.5">
         {options.map((o) => {
           const active = o.value === value;
@@ -33,7 +33,7 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
               type="button"
               aria-pressed={active}
               onClick={() => onChange(o.value)}
-              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition ${active ? 'bg-brand border-brand text-white' : 'bg-white border-field text-slate-700 hover:bg-slate-100'}`}
+              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md border text-xs font-semibold cursor-pointer transition ${active ? 'bg-brand border-brand text-white' : 'bg-white border-field text-slate-700 hover:bg-slate-100'}`}
             >
               {active && <Check className="w-3.5 h-3.5" aria-hidden="true" />}
               {o.label}
@@ -75,7 +75,7 @@ export function PreferencesPage() {
         <div className="p-4 space-y-4">
           <Choice label={tr('Tema')} value={p.theme} options={THEMES} onChange={p.setTheme} />
           <fieldset>
-            <legend className="block text-xs font-bold text-slate-600 mb-1">{tr('Colore principale')}</legend>
+            <legend className="block text-xs font-semibold text-slate-600 mb-1">{tr('Colore principale')}</legend>
             <div className="flex flex-wrap gap-2">
               {ACCENTS.map((a) => {
                 const active = a.value === p.accent;
@@ -85,7 +85,7 @@ export function PreferencesPage() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => p.setAccent(a.value)}
-                    className={`inline-flex items-center gap-2 pl-1.5 pr-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition ${active ? 'border-brand ring-2 ring-brand/40 bg-white text-slate-900' : 'border-field bg-white text-slate-700 hover:bg-slate-100'}`}
+                    className={`inline-flex items-center gap-2 pl-1.5 pr-3 py-1.5 rounded-md border text-xs font-semibold cursor-pointer transition ${active ? 'border-brand ring-2 ring-brand/40 bg-white text-slate-900' : 'border-field bg-white text-slate-700 hover:bg-slate-100'}`}
                   >
                     <span className="w-5 h-5 rounded-md flex items-center justify-center" style={{ background: a.swatch }} aria-hidden="true">
                       {active && <Check className="w-3.5 h-3.5 text-white" />}
@@ -107,7 +107,7 @@ export function PreferencesPage() {
         <div className="p-4 space-y-4">
           <Checkbox checked={p.scrollBoxes} onChange={(e) => p.setScrollBoxes(e.target.checked)} className="items-start text-xs">
             <span>
-              <span className="font-bold text-slate-800">{tr('Riquadri a scorrimento')}</span>
+              <span className="font-semibold text-slate-800">{tr('Riquadri a scorrimento')}</span>
               <span className="block text-muted">{tr('Tabelle ed elenchi lunghi scorrono dentro il loro riquadro, con l\'intestazione sempre in vista, invece di allungare la pagina.')}</span>
             </span>
           </Checkbox>

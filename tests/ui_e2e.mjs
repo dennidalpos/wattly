@@ -169,14 +169,14 @@ try {
       await p.signIn(srv.base, 'admin', PASSWORD);
       // Cliente nuovo: errore sotto il campo, poi salvato con Invio
       await p.goto(`${srv.base}/clienti`);
-      await p.click('button', 'Nuovo Cliente');
+      await p.click('button', 'Nuovo cliente');
       await p.fill('Cognome *', 'Collaudo');
       await p.fill('Nome *', 'Ada');
-      await p.fill('Codice Fiscale', 'RSSMRA80A01F205A');
+      await p.fill('Codice fiscale', 'RSSMRA80A01F205A');
       await p.press('Enter');
-      await p.until("__t.field('Codice Fiscale')?.getAttribute('aria-invalid') === 'true'", 'errore sotto il codice fiscale');
+      await p.until("__t.field('Codice fiscale')?.getAttribute('aria-invalid') === 'true'", 'errore sotto il codice fiscale');
       check(true, 'cliente nuovo: codice fiscale sbagliato segnalato sotto il campo');
-      await p.fill('Codice Fiscale', '');
+      await p.fill('Codice fiscale', '');
       await p.fill('Cellulare', '3331234567');
       await p.press('Enter');
       await p.until("/^\\/clienti\\/\\d+$/.test(location.pathname)", 'scheda aperta');
@@ -256,10 +256,10 @@ try {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'admin', PASSWORD);
       await p.goto(`${srv.base}/pratiche/portale`);
-      const rows = () => p.eval("document.querySelectorAll('main tbody tr td:first-child .font-bold').length");
-      await p.until("document.querySelectorAll('main tbody tr td:first-child .font-bold').length === 50", 'prime 50 righe del portale');
+      const rows = () => p.eval("document.querySelectorAll('main tbody tr td:first-child .font-semibold').length");
+      await p.until("document.querySelectorAll('main tbody tr td:first-child .font-semibold').length === 50", 'prime 50 righe del portale');
       await p.click('button', 'KO');
-      await p.until("document.querySelectorAll('main tbody tr td:first-child .font-bold').length === 15", 'solo le KO');
+      await p.until("document.querySelectorAll('main tbody tr td:first-child .font-semibold').length === 15", 'solo le KO');
       check(await p.eval("__t.text().includes('prima: In lavorazione')"), 'pratiche del portale: elenco, filtro KO e stato precedente', await rows());
       await p.goto(`${srv.base}/provvigioni/portale`);
       const mandante = `document.querySelector('select[aria-label="Mandante"]')`;
@@ -384,8 +384,8 @@ try {
       // Fornitura uguale alla residenza: segue la residenza scritta nel modulo, poi si può cambiare
       const same = 'Fornitura allo stesso indirizzo di residenza';
       if (!(await p.eval(`__t.field('${same}').checked`))) await p.eval(`__t.field('${same}').click()`);
-      await p.fill('Indirizzo Residenza', 'VIA DI PROVA');
-      check((await value('Indirizzo Fornitura')) === 'VIA DI PROVA' && await p.eval("__t.field('Indirizzo Fornitura').disabled"), 'modulo: fornitura uguale alla residenza', await value('Indirizzo Fornitura'));
+      await p.fill('Indirizzo di residenza', 'VIA DI PROVA');
+      check((await value('Indirizzo di fornitura')) === 'VIA DI PROVA' && await p.eval("__t.field('Indirizzo di fornitura').disabled"), 'modulo: fornitura uguale alla residenza', await value('Indirizzo di fornitura'));
       await p.eval("__t.field('F').click()");
       await p.eval("__t.field('M').click()");
       check(await p.eval("__t.field('M').checked && !__t.field('F').checked"), 'modulo: M e F si escludono');
@@ -394,7 +394,7 @@ try {
       fs.writeFileSync(pdf, (await A.call('POST', '/api/pdf-forms/generate', { mode: 'privati', values: { cognome: 'SCONOSCIUTI', nome: 'ZENO' }, checkboxes: { sesso_m: true } })).body);
       await p.upload('main input[type=file]', [pdf]);
       await p.until("__t.field('Cognome')?.value === 'SCONOSCIUTI'", 'PDF letto', 60000);
-      check((await chosen()) === '' && !(await p.eval("!!__t.button('Aggiorna Cliente Selezionato')")), 'modulo: con il PDF di un altro il cliente di prima non resta scelto', await chosen());
+      check((await chosen()) === '' && !(await p.eval("!!__t.button('Aggiorna il cliente scelto')")), 'modulo: con il PDF di un altro il cliente di prima non resta scelto', await chosen());
       // Due clienti scelti di fila: restano i dati dell'ultimo
       await p.goto(`${srv.base}/offerte/modulo`);
       await p.until(`[...(${list}?.options || [])].some((o) => o.value === '${two.id}')`, 'elenco clienti');
@@ -560,7 +560,7 @@ try {
       const menu = await p.eval("({ closed: !document.querySelector('.app-sidebar a[href=\"/pratiche/scadenze\"]'), others: !!document.querySelector('.app-sidebar a[href=\"/provvigioni/importi\"]') })");
       check(menu.closed && menu.others, 'menu: sezione chiusa ricordata, le altre aperte', JSON.stringify(menu));
       await p.goto(`${srv.base}/pratiche/riepilogo`);
-      check(await p.eval("document.querySelector('.app-sidebar a[href=\"/pratiche\"]').className.includes('bg-brand')"), 'menu: la sezione chiusa resta evidenziata nelle sue pagine');
+      check(await p.eval("document.querySelector('.app-sidebar a[href=\"/pratiche\"]').className.includes('bg-sky-100')"), 'menu: la sezione chiusa resta evidenziata nelle sue pagine');
       const amounts = await p.eval("fetch('/api/dashboard').then((r) => r.json()).then((d) => d.kpis.commissionPaid.toLocaleString('it-IT', { style: 'currency', currency: 'EUR', useGrouping: 'always' }))");
       check(await p.eval(`__t.text().includes(${JSON.stringify(amounts)}.replace(/\\s/g, ' '))`), 'Riepilogo: provvigioni nello stesso formato di Importi', amounts);
       await p.click('button', 'Sottovoci di Pratiche');

@@ -57,7 +57,7 @@ export function InfoTip({ about, children }: { about: string; children: React.Re
         id={id}
         role="tooltip"
         popover="manual"
-        className="fixed inset-auto m-0 w-max max-w-72 rounded-lg bg-slate-900 px-3 py-2 text-xs font-normal text-left whitespace-normal text-white shadow-lg"
+        className="fixed inset-auto m-0 w-max max-w-72 rounded-md bg-slate-900 px-3 py-2 text-xs font-normal text-left whitespace-normal text-white shadow-lg"
       >
         {children}
       </span>

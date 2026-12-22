@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, can } from '../api/client';
 import { ColumnPicker } from '../components/ColumnPicker';
-import { DataTable, LoadError, SearchInput, useDataTable, type DataColumn, InfoTip, cardClass } from '../components/ui';
+import { choiceClass, DataTable, LoadError, SearchInput, useDataTable, type DataColumn, InfoTip, cardClass } from '../components/ui';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { PortalEmptyHint } from '../components/PortalEmptyHint';
 
@@ -46,7 +46,7 @@ export function statoTone(stato: string | null): string {
   const s = (stato || '').toLowerCase();
   if (s.startsWith('ko')) return 'bg-rose-100 text-rose-800';
   if (s.includes('pagat')) return 'bg-emerald-100 text-emerald-800';
-  if (s.includes('fattur')) return 'bg-violet-100 text-violet-800';
+  if (s.includes('fattur')) return 'bg-sky-100 text-brand';
   return 'bg-sky-100 text-brand';
 }
 
@@ -87,7 +87,7 @@ export function PortalContractsPage() {
       key: 'cliente', label: tr('Cliente'), required: true, primary: true, sortValue: (r) => r.cliente || '',
       render: (r) => (
         <>
-          {r.clientId ? <Link to={`/clienti/${r.clientId}`} className="font-bold text-brand hover:underline">{r.cliente}</Link> : <span className="font-bold">{r.cliente}</span>}
+          {r.clientId ? <Link to={`/clienti/${r.clientId}`} className="font-semibold text-brand hover:underline">{r.cliente}</Link> : <span className="font-semibold">{r.cliente}</span>}
           <div className="text-xs text-muted">{[r.contractCode, r.cfPiva].filter(Boolean).join(' · ')}</div>
         </>
       )
@@ -100,7 +100,7 @@ export function PortalContractsPage() {
       key: 'stato', label: tr('Stato'), sortValue: (r) => r.stato || '',
       render: (r) => (
         <>
-          <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-bold ${statoTone(r.stato)}`}>{r.stato || '—'}</span>
+          <span className={`inline-block px-2 py-0.5 rounded text-xs font-semibold ${statoTone(r.stato)}`}>{r.stato || '—'}</span>
           {r.statoPrecedente && <div className="text-xs text-muted mt-0.5">{tr('prima: {{statoPrecedente}} · {{v}}', { statoPrecedente: r.statoPrecedente, v: fmtDate(r.statoCambiatoIl?.slice(0, 10)) })}</div>}
         </>
       )
@@ -121,9 +121,10 @@ export function PortalContractsPage() {
           <button
             key={g.key}
             onClick={() => setGroup(g.key)}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer border ${group === g.key ? 'bg-brand border-brand text-white' : 'bg-white border-field text-slate-700 hover:bg-slate-50'}`}
+            className={choiceClass(group === g.key)}
+            aria-pressed={group === g.key}
           >
-            {g.label} <span className="opacity-70">{countFor(g.key)}</span>
+            {g.label} <span className="ml-1 font-normal tabular-nums">{countFor(g.key)}</span>
           </button>
         ))}
         <SearchInput className="ml-auto" label={tr('Cerca pratiche')} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Cliente, POD/PDR, codice, CF…')} />
@@ -140,12 +141,11 @@ export function PortalContractsPage() {
         <DataTable
           table={table}
           loading={loading && rows.length === 0}
-          uppercaseHeaders={false}
           caption={tr('Stato delle pratiche sul portale')}
           empty={group || q.trim() || (counts.totale ?? 0) > 0 ? (
             <p className="px-3 py-6 text-center text-muted">{tr('Nessuna pratica con questa ricerca o in questo gruppo.')}</p>
           ) : (
-            <PortalEmptyHint what={tr('le pratiche')} manual={<>{tr('Le pratiche inserite a mano sono in')} <Link to="/pratiche/contratti" className="font-bold text-brand underline">{tr('Contratti')}</Link>.</>} />
+            <PortalEmptyHint what={tr('le pratiche')} manual={<>{tr('Le pratiche inserite a mano sono in')} <Link to="/pratiche/contratti" className="font-semibold text-brand underline">{tr('Contratti')}</Link>.</>} />
           )}
         />
       </div>}

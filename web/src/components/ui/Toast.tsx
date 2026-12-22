@@ -64,7 +64,7 @@ function ToastView({ item, onClose }: { item: ToastItem; onClose: () => void }) 
         : 'bg-sky-50 border-sky-300 text-brand-strong';
   const Icon = item.kind === 'success' ? CheckCircle2 : item.kind === 'error' ? AlertTriangle : Info;
   return (
-    <div role={item.kind === 'error' ? 'alert' : 'status'} className={`${item.kind === 'error' ? 'pointer-events-auto ' : ''}flex items-start gap-2 p-3 rounded-xl border shadow-lg text-sm ${tone}`}>
+    <div role={item.kind === 'error' ? 'alert' : 'status'} className={`${item.kind === 'error' ? 'pointer-events-auto ' : ''}flex items-start gap-2 p-3 rounded-lg border shadow-lg text-sm ${tone}`}>
       <Icon className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
       <div className="flex-1 whitespace-pre-line break-words">{item.text}</div>
       <button type="button" onClick={onClose} aria-label={tr('Chiudi notifica')} className="pointer-events-auto p-0.5 rounded hover:bg-black/5 cursor-pointer">

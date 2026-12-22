@@ -11,7 +11,7 @@ export function LanguageSelect({ onPick, className = '' }: { onPick: (next: 'it'
       <select
         value={lang}
         onChange={(e) => { if (isLang(e.target.value)) void onPick(e.target.value); }}
-        className="bg-transparent border border-current/30 rounded px-1.5 py-1 font-semibold cursor-pointer"
+        className="bg-transparent border border-current/30 rounded px-1.5 py-1 font-medium cursor-pointer"
       >
         {LANGS.map((l) => <option key={l.code} value={l.code} className="text-slate-900">{l.label}</option>)}
       </select>

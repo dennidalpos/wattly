@@ -78,7 +78,7 @@ export function RemindersPage() {
           info={tr('Ogni agente riceve al massimo un\'email al giorno, con le forniture e i documenti d\'identità dei propri clienti che scadono entro 60 o 30 giorni. Ogni scadenza è segnalata una volta a 60 giorni e una a 30. Ai clienti non viene scritto nulla.')}
         />
         <div className="p-4 space-y-3 text-xs">
-          <Checkbox checked={s.enabled} onChange={(e) => setS({ ...s, enabled: e.target.checked })} className="font-bold text-slate-700">
+          <Checkbox checked={s.enabled} onChange={(e) => setS({ ...s, enabled: e.target.checked })} className="font-semibold text-slate-700">
             {tr('Manda gli avvisi ogni giorno')}
           </Checkbox>
           <div className="grid sm:grid-cols-2 gap-3">
@@ -121,13 +121,13 @@ export function RemindersPage() {
             <Button size="sm" onClick={() => void test()} loading={busy === 'test'} disabled={!ready || !to || busy !== ''} icon={<Send className="w-3.5 h-3.5" />}>{tr('Invia la prova')}</Button>
           </div>
           {last && (
-            <div className={`p-3 rounded-lg border ${last.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'}`}>
-              <div className="font-bold">{tr('Ultimo invio')}: {new Date(last.at).toLocaleString(locale)}</div>
+            <div className={`p-3 rounded-md border ${last.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'}`}>
+              <div className="font-semibold">{tr('Ultimo invio')}: {new Date(last.at).toLocaleString(locale)}</div>
               <div>{tr('Email inviate: {{sent}} · scadenze segnalate: {{items}}', { sent: last.sent, items: last.items })}</div>
               {last.error && <div>{tr(last.error)}</div>}
             </div>
           )}
-          <div className="font-bold text-slate-700">{tr('Da segnalare adesso')}</div>
+          <div className="font-semibold text-slate-700">{tr('Da segnalare adesso')}</div>
           {preview.length === 0
             ? <p className="text-muted">{tr('Nessuna scadenza nuova.')}</p>
             : (

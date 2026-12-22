@@ -2,17 +2,17 @@ import React from 'react';
 import { tr } from '../i18n';
 
 const STATUS_MAP: Record<string, { label: string; cls: string }> = {
-  ATTIVO: { label: tr('Attivo'), cls: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
-  PAGATO: { label: tr('Pagato'), cls: 'bg-teal-100 text-teal-800 border-teal-200' },
-  DA_FATTURARE: { label: tr('Da Fatturare'), cls: 'bg-sky-100 text-brand border-sky-200' },
-  IN_LAVORAZIONE: { label: tr('In Lavorazione'), cls: 'bg-sky-100 text-brand border-sky-200' },
-  QUALITY_CALL_OTP: { label: tr('Quality Call / OTP'), cls: 'bg-amber-100 text-amber-800 border-amber-200' },
-  FIRMATO: { label: tr('Firmato'), cls: 'bg-sky-100 text-brand border-sky-200' },
-  BOZZA: { label: tr('Bozza'), cls: 'bg-slate-100 text-slate-700 border-line' },
-  KO: { label: tr('KO / Annullato'), cls: 'bg-rose-100 text-rose-800 border-rose-200' },
-  SCADUTO: { label: tr('Scaduto'), cls: 'bg-rose-100 text-rose-800 border-rose-200' },
-  SUPERATO: { label: tr('Superato'), cls: 'bg-slate-100 text-slate-600 border-line' },
-  CHIUSO: { label: tr('Chiuso'), cls: 'bg-zinc-100 text-zinc-600 border-zinc-200' }
+  ATTIVO: { label: tr('Attivo'), cls: 'bg-emerald-100 text-emerald-800' },
+  PAGATO: { label: tr('Pagato'), cls: 'bg-emerald-100 text-emerald-800' },
+  DA_FATTURARE: { label: tr('Da fatturare'), cls: 'bg-sky-100 text-brand' },
+  IN_LAVORAZIONE: { label: tr('In lavorazione'), cls: 'bg-sky-100 text-brand' },
+  QUALITY_CALL_OTP: { label: tr('Quality Call / OTP'), cls: 'bg-amber-100 text-amber-800' },
+  FIRMATO: { label: tr('Firmato'), cls: 'bg-sky-100 text-brand' },
+  BOZZA: { label: tr('Bozza'), cls: 'bg-slate-100 text-slate-700' },
+  KO: { label: tr('KO o annullato'), cls: 'bg-rose-100 text-rose-800' },
+  SCADUTO: { label: tr('Scaduto'), cls: 'bg-rose-100 text-rose-800' },
+  SUPERATO: { label: tr('Superato'), cls: 'bg-slate-100 text-slate-600' },
+  CHIUSO: { label: tr('Chiuso'), cls: 'bg-slate-100 text-slate-600' }
 };
 
 /** Tutti gli stati di una pratica, nell'ordine in cui avanza. */
@@ -22,7 +22,7 @@ export const CONTRACT_STATUSES = ['BOZZA', 'FIRMATO', 'IN_LAVORAZIONE', 'QUALITY
 export const statusLabel = (status?: string | null): string => STATUS_MAP[(status || '').toUpperCase()]?.label || status || 'N/D';
 
 const OPERATION_MAP: Record<string, string> = {
-  SWITCH: tr('Switch'), VOLTURA: tr('Voltura'), SUBENTRO: tr('Subentro'), PRIMA_ATTIVAZIONE: tr('Prima Attivazione'), RINNOVO: tr('Rinnovo'),
+  SWITCH: tr('Switch'), VOLTURA: tr('Voltura'), SUBENTRO: tr('Subentro'), PRIMA_ATTIVAZIONE: tr('Prima attivazione'), RINNOVO: tr('Rinnovo'),
   STORICO_BOLLETTA: tr('Storico da bolletta')
 };
 /** Testo del tipo di operazione nella lingua scelta; un codice sconosciuto resta com'è. */
@@ -36,20 +36,15 @@ export const channelLabel = (channel?: string | null): string => {
 
 export function StatusBadge({ status }: { status?: string | null }) {
   const s = (status || '').toUpperCase();
-  const info = STATUS_MAP[s] || { label: status || 'N/D', cls: 'bg-slate-100 text-slate-700 border-line' };
+  const info = STATUS_MAP[s] || { label: status || 'N/D', cls: 'bg-slate-100 text-slate-700' };
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border ${info.cls}`}>
+    <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium whitespace-nowrap ${info.cls}`}>
       {info.label}
     </span>
   );
 }
 
-export function ClientTypeBadge({ type }: { type?: string | null }) {
-  if (type === 'BUSINESS') {
-    return <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-orange-100 text-orange-800">{tr('Azienda / P.IVA')}</span>;
-  }
-  if (type === 'CONDOMINIUM') {
-    return <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-purple-100 text-purple-800">{tr('Condominio')}</span>;
-  }
-  return <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-sky-100 text-brand">{tr('Privato')}</span>;
+/** Privato, azienda o condominio: un dato, non uno stato, quindi senza colore. */
+export function ClientTypeLabel({ type }: { type?: string | null }) {
+  return <span className="text-slate-700">{type === 'BUSINESS' ? tr('Azienda / P.IVA') : type === 'CONDOMINIUM' ? tr('Condominio') : tr('Privato')}</span>;
 }

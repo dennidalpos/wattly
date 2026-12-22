@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, BookOpen, CalendarClock, Euro, Users, XCircle } from 'lucide-react';
 import { api } from '../api/client';
 import { ColumnPicker } from '../components/ColumnPicker';
-import { DataTable, LoadError, PageSkeleton, StatCard, useDataTable, type DataColumn, CardHeader, cardClass } from '../components/ui';
-import { fmtEuro } from '../lib/format';
+import { DataTable, LoadError, PageSkeleton, Stat, StatRow, useDataTable, type DataColumn, CardHeader, cardClass } from '../components/ui';
+import { countSupplies, fmtEuro } from '../lib/format';
 import { tr } from '../i18n';
 
 interface DashboardData {
@@ -37,11 +36,11 @@ type SupRow = DashboardData['bySupplier'][number];
 const SUP_COLUMNS: DataColumn<SupRow, 'supplier_name' | 'total' | 'ko' | 'provvigioni'>[] = [
   {
     key: 'supplier_name', label: tr('Fornitore'), required: true, primary: true, sortValue: (s) => s.supplier_name,
-    render: (s) => <><div className="font-bold text-slate-800">{s.supplier_name}</div><div className="text-xs text-muted">{tr('{{attivi}} attivi · {{pagati}} pagati', { attivi: s.attivi, pagati: s.pagati })}</div></>
+    render: (s) => <><div className="font-semibold text-slate-800">{s.supplier_name}</div><div className="text-xs text-muted">{tr('{{attivi}} attivi · {{pagati}} pagati', { attivi: s.attivi, pagati: s.pagati })}</div></>
   },
-  { key: 'total', label: tr('Prat.'), align: 'right', className: 'font-extrabold text-slate-900', sortValue: (s) => s.total, render: (s) => s.total },
-  { key: 'ko', label: 'KO', align: 'right', className: 'font-semibold text-rose-600', sortValue: (s) => s.ko, render: (s) => s.ko || '—' },
-  { key: 'provvigioni', label: tr('Provv.'), align: 'right', className: 'font-semibold text-emerald-700 whitespace-nowrap', sortValue: (s) => s.provvigioni, render: (s) => (s.provvigioni > 0 ? fmtEuro(s.provvigioni) : '—') }
+  { key: 'total', label: tr('Pratiche'), align: 'right', className: 'tabular-nums', sortValue: (s) => s.total, render: (s) => s.total },
+  { key: 'ko', label: 'KO', align: 'right', className: 'tabular-nums text-rose-700', sortValue: (s) => s.ko, render: (s) => s.ko || <span className="text-muted">0</span> },
+  { key: 'provvigioni', label: tr('Provv.'), align: 'right', className: 'tabular-nums whitespace-nowrap', sortValue: (s) => s.provvigioni, render: (s) => (s.provvigioni > 0 ? fmtEuro(s.provvigioni) : '—') }
 ];
 
 export function DashboardPage() {
@@ -68,37 +67,29 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <StatCard to="/clienti" label={tr('Clienti / Utenze')} value={kpis.clientsCount} icon={<Users className="w-4 h-4" />}
-          detail={tr('{{supplyPointsCount}} POD/PDR censiti', { supplyPointsCount: kpis.supplyPointsCount })} />
-        <StatCard to="/pratiche/scadenze?filter=due" label={tr('Scaduti / 60gg')} value={kpis.expiredActiveCount + kpis.expiring60} tone="text-amber-700" icon={<CalendarClock className="w-4 h-4" />}
-          detail={tr('{{expiredActiveCount}} scaduti · {{expiring30}} entro 30gg · {{expiring90}} entro 90gg', { expiredActiveCount: kpis.expiredActiveCount, expiring30: kpis.expiring30, expiring90: kpis.expiring90 })} />
-        <StatCard to="/pratiche/contratti?filter=pending" label={tr('Da Attivazione')} value={kpis.pendingActivationCount} tone="text-brand" icon={<AlertTriangle className="w-4 h-4" />}
-          detail={tr('{{inLavorazioneCount}} in lavorazione / firmate', { inLavorazioneCount: kpis.inLavorazioneCount })} />
-        <StatCard to="/pratiche/contratti?status=KO" label={tr('Pratiche KO')} value={kpis.koCount} tone="text-rose-700" icon={<XCircle className="w-4 h-4" />} />
-        <StatCard to="/provvigioni/importi" label={tr('Provvigioni')} value={fmtEuro(kpis.commissionPaid)} tone="text-emerald-800" icon={<Euro className="w-4 h-4" />}
-          detail={tr('{{v}} in maturazione', { v: fmtEuro(kpis.commissionExpected) })} />
-      </div>
+      <StatRow>
+        <Stat to="/clienti" label={tr('Clienti')} value={kpis.clientsCount} detail={countSupplies(kpis.supplyPointsCount)} />
+        <Stat to="/pratiche/scadenze?filter=due" label={tr('Scadute o entro 60 giorni')} value={kpis.expiredActiveCount + kpis.expiring60} alert={kpis.expiredActiveCount + kpis.expiring60 > 0 && 'amber'}
+          detail={tr('{{expired}} scadute, {{soon}} entro 30 giorni', { expired: kpis.expiredActiveCount, soon: kpis.expiring30 })} />
+        <Stat to="/pratiche/contratti?filter=pending" label={tr('Da attivare')} value={kpis.pendingActivationCount} detail={tr('{{n}} firmate o in lavorazione', { n: kpis.inLavorazioneCount })} />
+        <Stat to="/pratiche/contratti?status=KO" label={tr('Pratiche KO')} value={kpis.koCount} alert={kpis.koCount > 0 && 'red'} />
+        <Stat to="/provvigioni/importi" label={tr('Provvigioni')} value={fmtEuro(kpis.commissionPaid)} detail={tr('{{v}} in maturazione', { v: fmtEuro(kpis.commissionExpected) })} />
+      </StatRow>
 
-      {/* 5B.4 — CTE Modulistica e dati letti dai documenti */}
-      <div className="grid grid-cols-1 gap-4">
-        <Link to="/offerte/modulistica" className={`bg-white rounded-xl border p-4 transition ${data.cte && data.cte.expired > 0 ? 'border-rose-200 hover:border-rose-400' : 'border-line hover:border-sky-400'}`}>
-          <div className="flex items-center justify-between text-muted text-xs font-bold uppercase">
-            <span>{tr('CTE fornitori (Modulistica)')}</span>
-            <BookOpen className="w-4 h-4 text-sky-700" />
-          </div>
-          <div className="mt-2 flex items-baseline gap-4">
-            <div><span className="text-2xl font-black text-rose-700">{data.cte?.expired ?? 0}</span> <span className="text-xs text-muted">{tr('scadute')}</span></div>
-            <div><span className="text-2xl font-black text-amber-700">{data.cte?.expiring ?? 0}</span> <span className="text-xs text-muted">{tr('in scadenza 30gg')}</span></div>
-            <div><span className="text-2xl font-black text-emerald-700">{data.cte?.valid ?? 0}</span> <span className="text-xs text-muted">{tr('valide')}</span></div>
-          </div>
-          <div className="text-xs text-muted mt-1">{tr('Su {{total}} CTE con data di scadenza', { total: data.cte?.total ?? 0 })}</div>
-        </Link>
-      </div>
+      {data.cte && data.cte.total > 0 && (
+        <section className="space-y-2">
+          <h2 className="text-sm font-semibold text-slate-900">{tr('CTE dei fornitori')}</h2>
+          <StatRow>
+            <Stat to="/offerte/modulistica" label={tr('Scadute')} value={data.cte.expired} alert={data.cte.expired > 0 && 'red'} />
+            <Stat to="/offerte/modulistica" label={tr('In scadenza entro 30 giorni')} value={data.cte.expiring} alert={data.cte.expiring > 0 && 'amber'} />
+            <Stat to="/offerte/modulistica" label={tr('Valide')} value={data.cte.valid} />
+          </StatRow>
+        </section>
+      )}
 
       <div className={`${cardClass} overflow-hidden`}>
         <CardHeader title={tr('Volumi per fornitore')} actions={supRows.length > 0 && <ColumnPicker cols={supTable.cols} />} />
-        <DataTable table={supTable} scroll={false} cards={false} uppercaseHeaders={false} caption={tr('Volumi per fornitore')} empty={<div className="px-4 py-4 text-center text-muted">{tr('Nessuna pratica presente.')}</div>} />
+        <DataTable table={supTable} scroll={false} cards={false} caption={tr('Volumi per fornitore')} empty={<div className="px-4 py-4 text-center text-muted">{tr('Nessuna pratica presente.')}</div>} />
       </div>
     </div>
   );

@@ -97,7 +97,7 @@ export function ComuneAutocomplete({
         onFocus={() => { if (results.length > 0) setOpen(true); }}
       />
       {expanded && (
-        <div id={listId} role="listbox" aria-label={tr('Comuni trovati')} className="absolute z-40 left-0 right-0 mt-1 bg-white border border-field rounded-lg shadow-lg max-h-52 overflow-y-auto">
+        <div id={listId} role="listbox" aria-label={tr('Comuni trovati')} className="absolute z-40 left-0 right-0 mt-1 bg-white border border-field rounded-md shadow-lg max-h-52 overflow-y-auto">
           {results.map((c, i) => (
             <div
               key={`${c.belf}-${c.nome}`}
@@ -107,9 +107,9 @@ export function ComuneAutocomplete({
               // mousedown: il campo non perde il focus prima della scelta
               onMouseDown={(e) => { e.preventDefault(); choose(c); }}
               onMouseEnter={() => setActive(i)}
-              className={`px-3 py-1.5 max-md:py-2.5 text-xs flex items-center justify-between gap-2 cursor-pointer border-b border-slate-200 last:border-0 ${i === active ? 'bg-sky-100' : ''}`}
+              className={`px-3 py-1.5 max-md:py-2.5 text-xs flex items-center justify-between gap-2 cursor-pointer border-b border-line last:border-0 ${i === active ? 'bg-sky-100' : ''}`}
             >
-              <span className="font-semibold text-slate-900 truncate">{c.nome} ({c.prov})</span>
+              <span className="font-medium text-slate-900 truncate">{c.nome} ({c.prov})</span>
               <span className="font-mono text-xs text-muted shrink-0">{c.belf}</span>
             </div>
           ))}

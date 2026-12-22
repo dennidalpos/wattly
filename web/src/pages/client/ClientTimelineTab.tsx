@@ -66,7 +66,7 @@ export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged 
               <SearchInput value={tlSearch} onChange={(e) => setTlSearch(e.target.value)} placeholder={tr('Filtra evento/CTE...')} label={tr('Filtra eventi')} />
               <Select value={tlType} onChange={(e) => setTlType(e.target.value)} aria-label={tr('Tipo di evento')} className="w-auto">
                 <option value="">{tr('Tutti gli eventi')}</option>
-                <option value="SWITCH_FIRMATO">{tr('Switch Firmato')}</option>
+                <option value="SWITCH_FIRMATO">{tr('Switch firmato')}</option>
                 <option value="ATTIVAZIONE">{tr('Attivazione')}</option>
                 <option value="PAGAMENTO">{tr('Pagamento')}</option>
                 <option value="KO">{tr('KO')}</option>
@@ -95,9 +95,9 @@ export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged 
                   ev.eventType === 'SWITCH_FIRMATO' ? 'bg-sky-600' : 'bg-slate-400'
                 }`} />
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="font-mono font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">{fmtDate(ev.eventDate)}</span>
-                  <span className="font-bold text-slate-900">{ev.title}</span>
-                  {ev.offerCte && <span className="px-2 py-0.5 rounded bg-sky-50 text-brand font-semibold">{tr('CTE:')} {ev.offerCte}</span>}
+                  <span className="font-mono font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">{fmtDate(ev.eventDate)}</span>
+                  <span className="font-semibold text-slate-900">{ev.title}</span>
+                  {ev.offerCte && <span className="px-2 py-0.5 rounded bg-sky-50 text-brand font-medium">{tr('CTE:')} {ev.offerCte}</span>}
                 </div>
                 {ev.description && <p className="text-xs text-slate-600 mt-1">{ev.description}</p>}
                 {ev.documentRef && <div className="text-xs text-muted mt-0.5">{tr('Rif. documento:')} {ev.documentRef}</div>}
@@ -110,11 +110,11 @@ export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged 
       <form onSubmit={handleAddTimeline} className={`${cardClass} h-fit`}>
         <CardHeader title={tr('Aggiungi un evento o una nota')} />
         <div className="p-4 space-y-3 text-xs">
-          <Field label={tr('Data Evento')}><Input type="date" required value={tlNote.eventDate} onChange={(e) => setTlNote({ ...tlNote, eventDate: e.target.value })}  /></Field>
+          <Field label={tr('Data evento')}><Input type="date" required value={tlNote.eventDate} onChange={(e) => setTlNote({ ...tlNote, eventDate: e.target.value })}  /></Field>
           <Field label={tr('Titolo *')}><Input required value={tlNote.title} onChange={(e) => setTlNote({ ...tlNote, title: e.target.value })} placeholder={tr('Es. Invio disdetta / Sollecito QC')}  /></Field>
           <Field label={tr('Fornitore / CTE')}><Input value={tlNote.supplierName} onChange={(e) => setTlNote({ ...tlNote, supplierName: e.target.value })}  /></Field>
           <Field label={tr('Descrizione')}><Textarea rows={3} value={tlNote.description} onChange={(e) => setTlNote({ ...tlNote, description: e.target.value })}  /></Field>
-          <Button type="submit" disabled={saving} variant="primary" className="w-full">{tr('Registra nella Timeline')}</Button>
+          <Button type="submit" disabled={saving} variant="primary" className="w-full">{tr('Aggiungi alla cronologia')}</Button>
         </div>
       </form>
     </div>

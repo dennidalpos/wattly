@@ -9,9 +9,10 @@ import { useConfirm } from '../../components/ConfirmDialog';
 import { Checkbox, Button, CardHeader, cardClass, DataTable, EmptyState, IconButton, Select, useDataTable, useToast, type DataColumn } from '../../components/ui';
 import { MandatePanel } from './forms';
 import { useMandateData, type Mandate } from './data';
-import { fmtDate } from '../../lib/format';
+import { countContracts, fmtDate } from '../../lib/format';
 import { tr } from '../../i18n';
 
+const STATUS_LABEL: Record<string, string> = { ATTIVO: tr('Attivo'), SOSPESO: tr('Sospeso'), CESSATO: tr('Cessato') };
 const STATUS_TONE: Record<string, string> = {
   ATTIVO: 'bg-emerald-100 text-emerald-800',
   SOSPESO: 'bg-amber-100 text-amber-800',
@@ -59,20 +60,20 @@ export function MandatesPage() {
   };
 
   const columns: DataColumn<Mandate, MCol>[] = [
-    { key: 'agent', label: tr('Agente'), defaultVisible: canAll, className: 'font-semibold', sortValue: (m) => m.userName || '', render: (m) => m.userName },
+    { key: 'agent', label: tr('Agente'), defaultVisible: canAll, className: 'font-medium', sortValue: (m) => m.userName || '', render: (m) => m.userName },
     {
       key: 'label', label: tr('Mandato'), primary: true, required: true, sortValue: (m) => m.label,
-      render: (m) => <><div className="font-bold text-slate-900">{m.label}</div><div className="text-muted">{m.kind === 'DIRETTO' ? tr('Mandato diretto') : tr('Tramite agenzia / terzista')}</div></>
+      render: (m) => <><div className="font-semibold text-slate-900">{m.label}</div><div className="text-muted">{m.kind === 'DIRETTO' ? tr('Mandato diretto') : tr('Tramite agenzia / terzista')}</div></>
     },
     { key: 'suppliers', label: tr('Fornitori'), className: 'max-w-xs', render: (m) => (m.suppliers.length ? m.suppliers.map((s) => s.name).join(', ') : <span className="text-muted">{tr('tutti')}</span>) },
     { key: 'code', label: tr('Codici'), className: 'font-mono', sortValue: (m) => m.agentCode || '', render: (m) => m.agentCode || '—' },
     { key: 'period', label: tr('Periodo'), className: 'whitespace-nowrap', sortValue: (m) => m.startDate || '', render: (m) => <>{fmtDate(m.startDate)}{m.endDate ? ` → ${fmtDate(m.endDate)}` : ''}</> },
-    { key: 'status', label: tr('Stato'), sortValue: (m) => m.status, render: (m) => <span className={`px-2 py-0.5 rounded font-bold ${STATUS_TONE[m.status]}`}>{tr(m.status)}</span> },
+    { key: 'status', label: tr('Stato'), sortValue: (m) => m.status, render: (m) => <span className={`px-2 py-0.5 rounded text-xs font-medium ${STATUS_TONE[m.status]}`}>{STATUS_LABEL[m.status]}</span> },
     {
       key: 'modules', label: tr('Collegati'), className: 'space-y-1', sortValue: (m) => m.contracts,
       render: (m) => (
         <>
-          <Link to={`/pratiche/contratti?canale=${encodeURIComponent(m.label)}`} className="block text-brand hover:underline">{tr('{{contracts}} pratiche', { contracts: m.contracts })}</Link>
+          <Link to={`/pratiche/contratti?canale=${encodeURIComponent(m.label)}`} className="block text-brand hover:underline">{countContracts(m.contracts)}</Link>
           {!m.portalSync && m.status !== 'CESSATO' && <Link to="/provvigioni/mandati" className="block text-brand hover:underline">{m.plans ? tr('Piano provvigionale ({{plans}})', { plans: m.plans }) : tr('Aggiungi il piano provvigionale')}</Link>}
           {m.portalId && portalLink(m)}
         </>
@@ -105,7 +106,6 @@ export function MandatesPage() {
       <DataTable
         table={table}
         loading={loading}
-        uppercaseHeaders={false}
         caption={tr('Mandati')}
         rowActions={(m) => (
           <>
@@ -117,7 +117,7 @@ export function MandatesPage() {
         empty={<EmptyState title={tr('Nessun mandato')} description={tr('Aggiungi le agenzie o i fornitori con cui lavori.')} action={add} />}
       />
       {!loading && toConfigure.length > 0 && (
-        <p className="px-4 py-3 border-t border-line text-slate-700"><span className="font-bold">{tr('Fornitori con mandato da configurare:')}</span> {toConfigure.join(', ')}</p>
+        <p className="px-4 py-3 border-t border-line text-slate-700"><span className="font-semibold">{tr('Fornitori con mandato da configurare:')}</span> {toConfigure.join(', ')}</p>
       )}
       {edit && <MandatePanel key={edit === 'new' ? 'new' : edit.id} m={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
     </div>

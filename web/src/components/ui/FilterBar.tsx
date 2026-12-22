@@ -6,7 +6,6 @@ import { Field, Select } from './Field';
 import { SearchInput } from './SearchInput';
 import { SidePanel } from './SidePanel';
 import { useIsNarrow } from './DataTable';
-import { cardClass } from './Card';
 
 export interface FilterDef {
   key: string;
@@ -51,7 +50,7 @@ export function FilterBar({ search, filters, resultCount, onReset, compact = fal
   );
 
   return (
-    <div className={`${cardClass} p-3 space-y-2.5 text-xs`}>
+    <div className="space-y-2.5 text-xs">
       <div className="flex flex-wrap items-center gap-2.5">
         <SearchInput
           label={search.label}
@@ -81,7 +80,7 @@ export function FilterBar({ search, filters, resultCount, onReset, compact = fal
               type="button"
               onClick={() => f.onChange('')}
               title={tr('Togli il filtro {{label}}', { label: f.label })}
-              className="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-brand-strong font-semibold hover:bg-sky-100 cursor-pointer"
+              className="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1 rounded-md bg-sky-100 text-brand-strong font-medium hover:bg-sky-100 cursor-pointer"
             >
               {f.label}: {f.options.find((o) => o.value === f.value)?.label ?? f.value} <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>

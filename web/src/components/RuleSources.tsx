@@ -10,9 +10,9 @@ export interface RuleSourcesInfo {
 }
 
 function DocLink({ id, file }: { id: number | null; file: string }) {
-  if (!id) return <span className="font-semibold break-all">{file}</span>;
+  if (!id) return <span className="font-medium break-all">{file}</span>;
   return (
-    <button type="button" onClick={() => void apiDownloadBlob(`/api/modulistica/${id}/download`, {}, file)} title={tr('Scarica il documento')} className="font-semibold text-brand underline break-all text-left cursor-pointer">
+    <button type="button" onClick={() => void apiDownloadBlob(`/api/modulistica/${id}/download`, {}, file)} title={tr('Scarica il documento')} className="font-medium text-brand underline break-all text-left cursor-pointer">
       {file}
     </button>
   );
@@ -32,7 +32,7 @@ export function RuleSources({ sources }: { sources: RuleSourcesInfo }) {
         </p>
       ))}
       {sources.newer && (
-        <p role="status" className="flex items-start gap-1.5 p-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-900">
+        <p role="status" className="flex items-start gap-1.5 p-2 rounded-md bg-amber-50 border border-amber-200 text-amber-900">
           <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span><strong>{tr('Regole da ricontrollare')}</strong>: {tr('in Modulistica c\'è un documento più recente,')} <DocLink id={sources.newer.documentId} file={sources.newer.file} /> ({fmtDate(sources.newer.date)}).</span>
         </p>

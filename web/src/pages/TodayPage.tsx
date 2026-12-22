@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertOctagon, ArrowRight, CalendarClock, CheckCircle2, FileUp, IdCard, Phone, RefreshCw, Sparkles, UserPlus } from 'lucide-react';
+import { Check, FileUp, Phone, UserPlus } from 'lucide-react';
 import { api, can, type UserInfo } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { fmtDate, fmtDateTime, usePortal } from '../context/PortalContext';
 import { isPhone, phoneNumbers, telHref } from '../components/ContactLinks';
 import { operationLabel } from '../components/StatusBadge';
-import { Button, buttonClass, LoadError, PageSkeleton, StatCard, CardHeader, PageHeader, cardClass, ScrollBox } from '../components/ui';
+import { Button, buttonClass, LoadError, PageSkeleton, Stat, StatRow, CardHeader, PageHeader, cardClass, ScrollBox } from '../components/ui';
 import { locale, tr } from '../i18n';
 
 interface SetupInfo {
@@ -32,35 +32,36 @@ interface TodayData {
   cteExpiring: number;
 }
 
-function Section({ icon, title, count, children, link }: { icon: React.ReactNode; title: string; count: number; children: React.ReactNode; link?: { to: string; label: string } }) {
+function Section({ title, count, empty, children, link }: { title: string; count: number; empty: string; children: React.ReactNode; link?: { to: string; label: string } }) {
   return (
     <section className={`${cardClass} overflow-hidden`}>
-      <CardHeader icon={icon} title={title} count={count}
-        actions={link && <Link to={link.to} className="text-xs font-bold text-brand hover:underline inline-flex items-center gap-1">{link.label} <ArrowRight className="w-3 h-3" /></Link>} />
-      {count === 0 ? <p className="px-4 py-5 text-xs text-muted">{tr('Niente da fare qui.')}</p> : <ScrollBox className="divide-y divide-slate-200">{children}</ScrollBox>}
+      <CardHeader title={title} count={count || undefined}
+        actions={link && count > 0 && <Link to={link.to} className="text-xs font-medium text-brand hover:underline">{link.label}</Link>} />
+      {count === 0 ? <p className="px-4 py-3 text-xs text-muted">{empty}</p> : <ScrollBox className="divide-y divide-line">{children}</ScrollBox>}
     </section>
   );
 }
 
-function Row({ to, title, meta, badge, badgeTone, phone }: { phone?: string | null; to?: string | null; title: string; meta?: string; badge?: string; badgeTone?: string }) {
+function Row({ to, title, meta, note, tone = 'text-muted', phone }: { phone?: string | null; to?: string | null; title: string; meta?: string; note?: string; tone?: string }) {
   const body = (
-    <div className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50">
+    <div className="px-4 py-2 flex items-center justify-between gap-3">
       <div className="min-w-0">
-        <div className="text-xs font-bold text-slate-900 truncate">{title}</div>
+        <div className="text-xs font-medium text-slate-900 truncate">{title}</div>
         {meta && <div className="text-xs text-muted truncate">{meta}</div>}
       </div>
-      {badge && <span className={`shrink-0 text-xs font-bold px-2 py-0.5 rounded-full ${badgeTone || 'bg-slate-100 text-slate-700'}`}>{badge}</span>}
+      {note && <span className={`shrink-0 text-xs tabular-nums ${tone}`}>{note}</span>}
     </div>
   );
-  const main = to ? <Link to={to} className="block">{body}</Link> : body;
+  const main = to ? <Link to={to} className="block focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-600">{body}</Link> : body;
   const number = phoneNumbers(phone).find(isPhone);
-  if (!number) return main;
   return (
     <div className="flex items-center hover:bg-slate-50">
       <div className="flex-1 min-w-0">{main}</div>
-      <a href={telHref(number)} title={tr('Chiama {{phone}}', { phone: number })} aria-label={tr('Chiama {{title}}: {{phone}}', { title, phone: number })} className="shrink-0 mr-3 p-2 rounded-lg border border-field bg-white text-brand hover:bg-sky-50">
-        <Phone className="w-4 h-4" aria-hidden="true" />
-      </a>
+      {number && (
+        <a href={telHref(number)} title={tr('Chiama {{phone}}', { phone: number })} aria-label={tr('Chiama {{title}}: {{phone}}', { title, phone: number })} className="shrink-0 mr-2 p-2 rounded-md text-brand hover:bg-sky-100">
+          <Phone className="w-4 h-4" aria-hidden="true" />
+        </a>
+      )}
     </div>
   );
 }
@@ -86,24 +87,24 @@ function GettingStarted({ setup, user }: { setup: SetupInfo; user: UserInfo }) {
   if (!essentialMissing || hidden) return null;
   const doneCount = steps.filter((s) => s.done).length;
   return (
-    <section className="bg-white border border-brand rounded-xl overflow-hidden" aria-labelledby="primi-passi">
-      <header className="px-4 py-3 border-b border-sky-200 bg-sky-100 flex flex-wrap items-center justify-between gap-2">
+    <section className="bg-white border border-line rounded-lg overflow-hidden" aria-labelledby="primi-passi">
+      <header className="px-4 py-3 border-b border-line flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 id="primi-passi" className="text-sm font-extrabold text-sky-950">{tr('Primi passi')}</h2>
-          <p className="text-xs text-brand-strong">{tr('{{doneCount}} di {{n}} fatti', { doneCount, n: steps.length })}</p>
+          <h2 id="primi-passi" className="text-sm font-semibold text-slate-900">{tr('Primi passi')}</h2>
+          <p className="text-xs text-muted">{tr('{{doneCount}} di {{n}} fatti', { doneCount, n: steps.length })}</p>
         </div>
         <Button variant="link" onClick={() => { localStorage.setItem(SETUP_HIDDEN_KEY, '1'); setHidden(true); }} className="text-xs text-brand-strong">
           {tr('Nascondi')}
         </Button>
       </header>
-      <ol className="divide-y divide-slate-200">
+      <ol className="divide-y divide-line">
         {steps.map((s, i) => (
           <li key={s.title} className="px-4 py-3 flex flex-wrap items-center gap-3">
-            <span className={`shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-xs font-extrabold ${s.done ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}`} aria-hidden="true">
-              {s.done ? <CheckCircle2 className="w-4 h-4" /> : i + 1}
+            <span className={`shrink-0 w-6 h-6 rounded-full border flex items-center justify-center text-xs font-medium ${s.done ? 'border-transparent text-emerald-700' : 'border-line text-muted'}`} aria-hidden="true">
+              {s.done ? <Check className="w-4 h-4" /> : i + 1}
             </span>
             <div className="min-w-0 flex-1">
-              <div className={`text-xs font-bold ${s.done ? 'text-muted line-through' : 'text-slate-900'}`}>{s.title}{s.done && <span className="sr-only"> {tr('(fatto)')}</span>}</div>
+              <div className={`text-xs font-semibold ${s.done ? 'text-muted' : 'text-slate-900'}`}>{s.title}{s.done && <span className="sr-only"> {tr('(fatto)')}</span>}</div>
               <div className="text-xs text-muted">{s.text}</div>
             </div>
             {!s.done && (
@@ -111,7 +112,7 @@ function GettingStarted({ setup, user }: { setup: SetupInfo; user: UserInfo }) {
                 {'extra' in s && s.extra && (
                   <Link to={s.extra.to} className={buttonClass('secondary', 'sm')}>{s.extra.label}</Link>
                 )}
-                <Link to={s.to} className={buttonClass('primary', 'sm')}>{s.cta} <ArrowRight className="w-3 h-3" /></Link>
+                <Link to={s.to} className={buttonClass(i === steps.findIndex((x) => !x.done) ? 'primary' : 'secondary', 'sm')}>{s.cta}</Link>
               </div>
             )}
           </li>
@@ -133,8 +134,6 @@ export function TodayPage() {
   };
   useEffect(load, [lastFinishedAt]);
 
-  const greeting = new Date().getHours() < 13 ? tr('Buongiorno') : tr('Buonasera');
-  const firstName = user?.fullName.split(' ')[0] || '';
   const lastJob = primary?.job && primary.job.status !== 'running' ? primary.job : null;
 
   // Con sole righe del portale si apre il portale; altrimenti l'elenco delle pratiche, che le comprende
@@ -143,7 +142,7 @@ export function TodayPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title={`${greeting}${firstName ? `, ${firstName}` : ''}`}
+        title={tr('Oggi')}
         subtitle={<span className="inline-block first-letter:uppercase">{new Date().toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}</span>}
         actions={
           <>
@@ -160,15 +159,14 @@ export function TodayPage() {
       {data?.setup && user && <GettingStarted setup={data.setup} user={user} />}
 
       {primary && !primary.account && (!data?.setup || (data.setup.clients > 0 && data.setup.mandates > 0)) && (
-        <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
+        <div className="p-4 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs">
           <strong>{tr('Collega il tuo account {{name}}', { name: primary.name })}</strong> {tr('per ricevere automaticamente stato delle pratiche, provvigioni e modulistica aggiornata.')}{' '}
-          <Link to="/mandati/accessi" className="font-bold underline">{tr('Collega ora')}</Link>
+          <Link to="/mandati/accessi" className="font-semibold underline">{tr('Collega ora')}</Link>
         </div>
       )}
 
       {lastJob?.result.pratiche && (lastJob.result.pratiche.statusChanges > 0 || lastJob.result.pratiche.createdContracts > 0) && (
-        <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 text-brand-strong text-xs flex items-center gap-2">
-          <Sparkles className="w-4 h-4" />
+        <div className="p-3 rounded-lg bg-sky-50 border border-sky-200 text-brand-strong text-xs">
           {tr('Ultimo aggiornamento ({{finishedAt}}):', { finishedAt: fmtDateTime(lastJob.finishedAt) })} <strong>{lastJob.result.pratiche.statusChanges}</strong> {tr('cambi di stato,')}{' '}
           <strong>{lastJob.result.pratiche.createdContracts}</strong> {tr('nuove pratiche dal portale.')}
         </div>
@@ -176,47 +174,45 @@ export function TodayPage() {
 
       {error ? <LoadError message={error} onRetry={load} /> : !data ? <PageSkeleton /> : (
         <>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            {[
-              { label: tr('Pratiche KO da gestire'), value: data.koCount, tone: 'text-rose-700', to: koLink },
-              { label: tr('Aperte sul portale'), value: data.openOnPortal, tone: 'text-brand', to: '/pratiche/portale?gruppo=lavorazione' },
-              { label: tr('Scadenze entro {{horizonDays}} gg', { horizonDays: data.horizonDays }), value: data.expiringCount, tone: 'text-amber-700', to: '/pratiche/scadenze?filter=due' },
-              { label: tr('CTE in scadenza (30 gg)'), value: data.cteExpiring, tone: 'text-slate-800', to: '/offerte/modulistica' }
-            ].map((k) => (
-              <StatCard key={k.label} to={k.to} label={k.label} value={k.value} tone={k.tone} />
-            ))}
-          </div>
+          <StatRow>
+            <Stat to={koLink} label={tr('Pratiche KO da gestire')} value={data.koCount} alert={data.koCount > 0 && 'red'} />
+            <Stat to="/pratiche/scadenze?filter=due" label={tr('Scadenze entro {{horizonDays}} giorni', { horizonDays: data.horizonDays })} value={data.expiringCount} alert={data.expiringCount > 0 && 'amber'} />
+            <Stat to="/pratiche/portale?gruppo=lavorazione" label={tr('Aperte sul portale')} value={data.openOnPortal} />
+            <Stat to="/offerte/modulistica" label={tr('CTE in scadenza entro 30 giorni')} value={data.cteExpiring} alert={data.cteExpiring > 0 && 'amber'} />
+          </StatRow>
 
-          <div className="grid lg:grid-cols-2 items-start gap-4">
-            <Section icon={<AlertOctagon className="w-4 h-4 text-rose-700" />} title={tr('Pratiche KO')} count={data.koCount} link={{ to: koLink, label: tr('Tutte') }}>
-              {data.ko.map((k) => (
-                <Row key={`${k.source}-${k.id}`} to={k.clientId ? `/clienti/${k.clientId}/pratiche` : null} title={k.cliente}
-                  meta={`${k.gestore} · ${k.source === 'gestionale' ? operationLabel(k.tipologia) : k.tipologia} · ${fmtDate(k.dataContratto)}${k.esito ? ` · ${k.esito}` : ''}`} badge={k.stato} badgeTone="bg-rose-100 text-rose-800" />
-              ))}
-            </Section>
-
-            <Section icon={<CalendarClock className="w-4 h-4 text-amber-700" />} title={tr('Clienti da ricontattare (scadenze)')} count={data.expiringCount} link={{ to: '/pratiche/scadenze?filter=due', label: tr('Scadenzario') }}>
+          <div className="grid lg:grid-cols-2 items-start gap-4 *:min-w-0">
+            <Section title={tr('Da ricontattare')} count={data.expiringCount} empty={tr('Nessuna fornitura in scadenza.')} link={{ to: '/pratiche/scadenze?filter=due', label: tr('Apri lo Scadenzario') }}>
               {data.expiring.map((e) => (
                 <Row key={e.id} to={`/clienti/${e.clientId}`} title={e.cliente} phone={e.cellulare}
                   meta={`${tr(e.commodity)} ${e.fornitore}${e.offerta ? ` · ${e.offerta}` : ''}`}
-                  badge={e.scadenza < data.today ? tr('scaduta {{scadenza}}', { scadenza: fmtDate(e.scadenza) }) : fmtDate(e.scadenza)}
-                  badgeTone={e.scadenza < data.today ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'} />
+                  note={e.scadenza < data.today ? tr('scaduta {{scadenza}}', { scadenza: fmtDate(e.scadenza) }) : fmtDate(e.scadenza)}
+                  tone={e.scadenza < data.today ? 'font-medium text-rose-700' : 'text-slate-700'} />
               ))}
             </Section>
 
-            <Section icon={<RefreshCw className="w-4 h-4 text-sky-700" />} title={tr('Cambi di stato (ultimi 7 giorni)')} count={data.changes.length} link={{ to: '/pratiche/portale', label: tr('Stato pratiche') }}>
-              {data.changes.map((c) => (
-                <Row key={c.id} to={c.clientId ? `/clienti/${c.clientId}` : null} title={c.cliente}
-                  meta={`${c.gestore} · ${c.tipologia} · ${c.da} → ${c.a}`} badge={fmtDate(c.quando?.slice(0, 10))} />
-              ))}
-            </Section>
+            <div className="space-y-4">
+              <Section title={tr('Pratiche KO')} count={data.koCount} empty={tr('Nessuna pratica KO.')} link={{ to: koLink, label: tr('Vedi tutte') }}>
+                {data.ko.map((k) => (
+                  <Row key={`${k.source}-${k.id}`} to={k.clientId ? `/clienti/${k.clientId}/pratiche` : null} title={k.cliente}
+                    meta={`${k.gestore} · ${k.source === 'gestionale' ? operationLabel(k.tipologia) : k.tipologia}${k.esito ? ` · ${k.esito}` : ''}`} note={fmtDate(k.dataContratto)} />
+                ))}
+              </Section>
 
-            <Section icon={<IdCard className="w-4 h-4 text-violet-700" />} title={tr('Documenti d\'identità in scadenza')} count={data.docs.length}>
-              {data.docs.map((d) => (
-                <Row key={d.clientId} to={`/clienti/${d.clientId}`} title={d.cliente}
-                  badge={fmtDate(d.scadenza)} badgeTone={d.scadenza < data.today ? 'bg-rose-100 text-rose-800' : 'bg-violet-100 text-violet-800'} />
-              ))}
-            </Section>
+              <Section title={tr('Documenti d\'identità in scadenza')} count={data.docs.length} empty={tr('Nessun documento in scadenza.')}>
+                {data.docs.map((d) => (
+                  <Row key={d.clientId} to={`/clienti/${d.clientId}`} title={d.cliente}
+                    note={d.scadenza < data.today ? tr('scaduto {{scadenza}}', { scadenza: fmtDate(d.scadenza) }) : fmtDate(d.scadenza)} tone={d.scadenza < data.today ? 'font-medium text-rose-700' : 'text-slate-700'} />
+                ))}
+              </Section>
+
+              <Section title={tr('Cambi di stato, ultimi 7 giorni')} count={data.changes.length} empty={tr('Nessun cambio di stato dal portale.')} link={{ to: '/pratiche/portale', label: tr('Stato sul portale') }}>
+                {data.changes.map((c) => (
+                  <Row key={c.id} to={c.clientId ? `/clienti/${c.clientId}` : null} title={c.cliente}
+                    meta={`${c.gestore} · ${c.tipologia} · ${c.da} → ${c.a}`} note={fmtDate(c.quando?.slice(0, 10))} />
+                ))}
+              </Section>
+            </div>
           </div>
         </>
       )}

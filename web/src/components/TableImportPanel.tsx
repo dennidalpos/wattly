@@ -121,14 +121,14 @@ export function TableImportPanel() {
   }, [cols]);
 
   const summaryBox = (s: Summary, final: boolean) => (
-    <div className={`p-3 rounded-lg border text-xs space-y-2 ${final ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-sky-50 border-sky-200 text-brand-strong'}`}>
-      <div className="font-bold">
+    <div className={`p-3 rounded-md border text-xs space-y-2 ${final ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-sky-50 border-sky-200 text-brand-strong'}`}>
+      <div className="font-semibold">
         {tr('{{v}}: {{rows}} righe · {{newClients}} nuove schede · {{existingClients}} schede esistenti aggiornate · {{supplyPoints}} utenze · {{contracts}} pratiche · {{skipped}} saltate', { v: final ? tr('Importazione completata') : tr('Simulazione (nulla è stato salvato)'), rows: s.rows, newClients: s.newClients, existingClients: s.existingClients, supplyPoints: s.supplyPoints, contracts: s.contracts, skipped: s.skipped })}
       </div>
       <details open>
         <summary className="cursor-pointer">{tr('Dettaglio per riga')}</summary>
         <ul className="mt-1 max-h-60 overflow-auto font-mono text-xs space-y-0.5">
-          {s.outcomes.map((o) => <li key={o.row} className={o.action === 'saltata' ? 'text-rose-700' : ''}>{tr('riga {{row}}: {{name}} — {{action}}{{v}}', { row: o.row, name: o.name, action: tr(o.action), v: o.detail ? ` (${o.detail})` : '' })}{o.warnings?.map((w) => <span key={w} className="block pl-4 font-bold text-amber-800">{tr('Attenzione: {{v}}', { v: w })}</span>)}</li>)}
+          {s.outcomes.map((o) => <li key={o.row} className={o.action === 'saltata' ? 'text-rose-700' : ''}>{tr('riga {{row}}: {{name}} — {{action}}{{v}}', { row: o.row, name: o.name, action: tr(o.action), v: o.detail ? ` (${o.detail})` : '' })}{o.warnings?.map((w) => <span key={w} className="block pl-4 font-semibold text-amber-800">{tr('Attenzione: {{v}}', { v: w })}</span>)}</li>)}
         </ul>
       </details>
     </div>
@@ -147,15 +147,15 @@ export function TableImportPanel() {
           {busy && !cols ? tr('Lettura file…') : file ? tr('File: {{name}}', { name: file.name }) : tr('Seleziona file (.xlsx o .csv)')}
           <input type="file" accept=".xlsx,.csv,.txt" className="sr-only" onChange={(e) => { void pickFile(e.target.files?.[0]); e.target.value = ''; }} />
         </label>
-        {err && <div role="alert" className="p-2.5 rounded bg-rose-50 text-rose-800 text-xs font-semibold">{err}</div>}
+        {err && <div role="alert" className="p-2.5 rounded bg-rose-50 text-rose-800 text-xs font-medium">{err}</div>}
         {!cols && unread && sheetSelect(unread, tr('Il foglio «{{sheet}}» non si può importare: sceglierne un altro.', { sheet: unread.sheet }))}
         {cols && (
           <div className="space-y-4 text-xs">
             <div className="text-slate-600">{tr('Foglio «{{sheet}}» · {{rows}} righe di dati · {{n}} colonne', { sheet: cols.sheet, rows: cols.rows, n: cols.headers.length })}</div>
             {sheetSelect(cols, tr('Cambiando foglio le colonne si abbinano di nuovo.'))}
             {groups.map(([group, fields]) => (
-              <fieldset key={group} className="border border-line rounded-lg p-3">
-                <legend className="px-1 font-bold text-slate-700">{tr(group)}{group !== 'Cliente' ? tr(' (facoltativo)') : ''}</legend>
+              <fieldset key={group} className="border border-line rounded-md p-3">
+                <legend className="px-1 font-semibold text-slate-700">{tr(group)}{group !== 'Cliente' ? tr(' (facoltativo)') : ''}</legend>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                   {fields.map((f) => (
                     <Field key={f.key} label={f.label}>
@@ -184,15 +184,15 @@ export function TableImportPanel() {
                   {mandates.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
                 </Select>
               </Field>
-              <Checkbox checked={mergeExisting} onChange={(e) => { reset(); setMergeExisting(e.target.checked); }} className="font-bold text-slate-600 md:pt-5">
+              <Checkbox checked={mergeExisting} onChange={(e) => { reset(); setMergeExisting(e.target.checked); }} className="font-semibold text-slate-600 md:pt-5">
                 {tr('Clienti già presenti: aggiungere utenze e pratiche alla scheda esistente')}
               </Checkbox>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button onClick={() => void simulate()} disabled={busy} variant="outline">
+              <Button onClick={() => void simulate()} disabled={busy} variant="secondary">
                 {busy ? tr('Elaborazione…') : tr('1. Simula importazione')}
               </Button>
-              <Button onClick={() => void runImport()} disabled={busy || !preview} variant="success">
+              <Button onClick={() => void runImport()} disabled={busy || !preview} variant="primary">
                 {tr('2. Importa')}
               </Button>
             </div>

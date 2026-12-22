@@ -2,7 +2,7 @@ import React, { useId } from 'react';
 import { InfoTip } from './InfoTip';
 
 /** Classi comuni dei campi: stesso bordo, altezza e focus ovunque (lotto v11). */
-export const inputClass = 'w-full border border-field rounded-lg px-2.5 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-sky-600/40 focus:border-sky-600 disabled:bg-slate-100';
+export const inputClass = 'w-full border border-field rounded-md px-2.5 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-sky-600/40 focus:border-sky-600 disabled:bg-slate-100';
 
 /**
  * Etichetta + campo + suggerimento/errore. Il campo figlio riceve `id` e `aria-describedby`
@@ -15,7 +15,7 @@ export function Field({ label, hint, info, error, className = '', children }: { 
   const id = (children.props.id as string | undefined) || autoId;
   const descId = hint || error ? `${id}-desc` : undefined;
   const group = typeof children.type === 'string' && !['input', 'select', 'textarea'].includes(children.type);
-  const labelClass = `block text-xs font-bold text-slate-600 ${info ? '' : 'mb-1'}`;
+  const labelClass = `block text-xs font-medium text-slate-700 ${info ? '' : 'mb-1'}`;
   const child = React.cloneElement(children, {
     ...(group ? { role: 'group', 'aria-labelledby': `${id}-label` } : { id }),
     ...(descId ? { 'aria-describedby': descId } : {}),
@@ -27,7 +27,7 @@ export function Field({ label, hint, info, error, className = '', children }: { 
       {info ? <div className="flex items-center gap-1">{labelEl}<InfoTip about={typeof label === 'string' ? label : ''}>{info}</InfoTip></div> : labelEl}
       {child}
       {(hint || error) && (
-        <p id={descId} role={error ? 'alert' : undefined} className={`mt-1 text-xs ${error ? 'text-rose-700 font-semibold' : 'text-muted'}`}>{error || hint}</p>
+        <p id={descId} role={error ? 'alert' : undefined} className={`mt-1 text-xs ${error ? 'text-rose-700 font-medium' : 'text-muted'}`}>{error || hint}</p>
       )}
     </div>
   );

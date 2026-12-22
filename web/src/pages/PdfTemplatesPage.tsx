@@ -40,16 +40,16 @@ export function PdfTemplatesPage() {
       <CardHeader title={tr('Intestazione dei PDF')} info={tr('Vale per la scheda raccolta dati, versione privati e versione aziende. Salvando si rigenerano tutte e due.')} />
       <div className="p-4 space-y-4 text-xs">
         <div className="grid sm:grid-cols-2 gap-3">
-          {field('agencyName', tr('Nome Agenzia'))}
+          {field('agencyName', tr('Nome agenzia'))}
           {field('subtitle', tr('Sottotitolo'))}
           {field('versionLabel', tr('Versione'))}
-          {field('defaultFooterNote', tr('Nota Piè di Pagina'))}
+          {field('defaultFooterNote', tr('Nota a piè di pagina'))}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" loading={busy} variant="primary" icon={<RefreshCw className="w-4 h-4" />}>{tr('Salva & Rigenera Entrambi i PDF')}</Button>
+          <Button type="submit" loading={busy} variant="primary" icon={<RefreshCw className="w-4 h-4" />}>{tr('Salva e rigenera i due PDF')}</Button>
           {(['privati', 'aziende'] as const).map((m) => (
             <Button key={m} onClick={() => apiDownloadBlob(`/api/pdf-forms/templates/${m}/blank`, {}, `modulo-${m}-vuoto-v3.pdf`)} icon={<Download className="w-4 h-4" />}>
-              {tr('Scarica PDF Vuoto ({{v}})', { v: m === 'privati' ? tr('Privati') : tr('Aziende') })}
+              {tr('Scarica PDF vuoto ({{v}})', { v: m === 'privati' ? tr('Privati') : tr('Aziende') })}
             </Button>
           ))}
         </div>

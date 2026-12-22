@@ -5,7 +5,7 @@ import { api, can } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { ColumnPicker } from '../components/ColumnPicker';
-import { Button, buttonClass, DataTable, EmptyState, FilterBar, LoadError, useDataTable, type FilterDef, cardClass } from '../components/ui';
+import { Button, choiceClass, buttonClass, DataTable, EmptyState, FilterBar, LoadError, useDataTable, type FilterDef, cardClass } from '../components/ui';
 import { daysUntil } from '../lib/format';
 import { CONTRACT_COLUMNS, ContractEditPanel, type ContractRow } from './contracts/shared';
 import { tr } from '../i18n';
@@ -108,9 +108,9 @@ function Expiries() {
             aria-pressed={range === r.key}
             title={r.key === 'due' ? tr('Già scadute o in scadenza entro {{n}} giorni', { n: warnDays }) : undefined}
             onClick={() => setRange(r.key)}
-            className={`px-3 py-1.5 rounded-full border text-xs font-bold cursor-pointer transition ${range === r.key ? 'bg-brand border-brand text-white' : 'bg-white border-field text-slate-700 hover:border-brand'}`}
+            className={choiceClass(range === r.key)}
           >
-            {r.label} <span className={range === r.key ? '' : r.key === 'expired' ? 'text-rose-700' : 'text-muted'}>{found.filter((c) => inRange(c, r.key)).length}</span>
+            {r.label} <span className="ml-1 font-normal tabular-nums">{found.filter((c) => inRange(c, r.key)).length}</span>
           </button>
         ))}
       </div>
@@ -132,7 +132,7 @@ function Expiries() {
           table={table}
           loading={loading}
           caption={tr('Scadenze')}
-          rowActions={(c) => <Button onClick={() => setEditing(c)} size="xs">{tr('Modifica')}</Button>}
+          rowActions={(c) => <Button onClick={() => setEditing(c)} variant="link" className="max-md:p-2">{tr('Modifica')}</Button>}
           empty={contracts.length > 0 ? (
             <EmptyState
               title={tr('Nessuna scadenza con questa ricerca o questi filtri')}

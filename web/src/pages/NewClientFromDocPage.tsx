@@ -241,7 +241,7 @@ export function NewClientFromDocPage() {
 
   const inp = (k: string, label: string, opts: { bad?: boolean; type?: string; w?: string } = {}) => (
     <Field className={opts.w || ''} error={errField === k && err} label={<>{label}
-        {conf[k] !== undefined && client[k] && <span className={`ml-1 text-xs font-semibold ${conf[k] >= 85 ? 'text-emerald-700' : 'text-amber-700'}`}>{tr('letto')}</span>}
+        {conf[k] !== undefined && client[k] && <span className={`ml-1 text-xs font-medium ${conf[k] >= 85 ? 'text-emerald-700' : 'text-amber-700'}`}>{tr('letto')}</span>}
       </>}>
       <Input
         type={opts.type || 'text'}
@@ -271,23 +271,23 @@ export function NewClientFromDocPage() {
   return (
     <div className="space-y-5 text-xs">
       <div className="flex items-center gap-3">
-        <Link to="/clienti" className="p-2 rounded-lg border border-field bg-white hover:bg-slate-50 text-slate-700"><ArrowLeft className="w-4 h-4" /></Link>
+        <Link to="/clienti" className="p-2 rounded-md border border-field bg-white hover:bg-slate-50 text-slate-700"><ArrowLeft className="w-4 h-4" /></Link>
         <PageHeader title={tr('Nuovo cliente da bolletta')} info={tr('I dati letti dal documento riempiono il modulo: controllali e salva. Con foto e scansioni qualche carattere può essere sbagliato.')} />
       </div>
 
-      <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-xl border-2 border-dashed border-brand bg-white hover:bg-sky-50 cursor-pointer">
+      <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-lg border-2 border-dashed border-brand bg-white hover:bg-sky-50 cursor-pointer">
         {busy && !res ? <Loader2 className="w-6 h-6 text-sky-700 animate-spin" /> : <FileUp className="w-6 h-6 text-sky-700" />}
-        <span className="font-bold text-brand-strong">{file ? file.name : tr('Scegli la bolletta (PDF) o la foto del documento')}</span>
+        <span className="font-semibold text-brand-strong">{file ? file.name : tr('Scegli la bolletta (PDF) o la foto del documento')}</span>
         <span className="text-muted" aria-live="polite">{busy && !res ? progressText(progress) : tr('PDF, JPG, PNG, HEIC, BMP fino a 25 MB')}</span>
         <input type="file" accept=".pdf,.jpg,.jpeg,.png,.heic,.bmp,.webp" className="hidden" onChange={(e) => onFile(e.target.files?.[0] || null)} />
       </label>
 
       {err && (
-        <div ref={errRef} role="alert" className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 font-semibold flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <div ref={errRef} role="alert" className="p-3 rounded-md bg-rose-50 border border-rose-200 text-rose-800 font-medium flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <span>{err}</span>
           {dupId && (
             <>
-              <Link to={`/clienti/${dupId}`} className="font-bold text-brand hover:underline">{tr('Apri la scheda esistente')}</Link>
+              <Link to={`/clienti/${dupId}`} className="font-semibold text-brand hover:underline">{tr('Apri la scheda esistente')}</Link>
               {file && (
                 <Button variant="link" disabled={busy} onClick={() => attachTo(dupId)} className="text-emerald-800">
                   {tr('Allega il documento a quella scheda')}
@@ -302,26 +302,26 @@ export function NewClientFromDocPage() {
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
           <div className="space-y-4">
             {res.isScan ? (
-              <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 font-semibold">{res.message}</div>
+              <div className="p-3 rounded-md bg-amber-50 border border-amber-200 text-amber-900 font-medium">{res.message}</div>
             ) : (
-              <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900">
+              <div className="p-3 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-900">
                 {tr('Documento letto{{v}}{{v2}}{{v3}}{{v4}}. I campi in verde sono stati letti dal documento.', { v: res.analysis?.supplier ? ` · ${res.analysis.supplier}` : '', v2: res.analysis?.docDate ? tr(' · emesso il {{docDate}}', { docDate: fmtDate(res.analysis.docDate) }) : '', v3: res.analysis?.offerName ? tr(' · offerta {{offerName}}', { offerName: res.analysis.offerName }) : '', v4: res.analysis?.ceExpiry ? tr(' · condizioni economiche fino al {{ceExpiry}}', { ceExpiry: fmtDate(res.analysis.ceExpiry) }) : '' })}
               </div>
             )}
 
             {!res.isScan && res.analysis?.ocr && (
-              <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 font-semibold">{tr('Dati letti da una foto o scansione: confronta con il documento ogni cifra, soprattutto POD, PDR e codice fiscale.')}</div>
+              <div className="p-3 rounded-md bg-amber-50 border border-amber-200 text-amber-900 font-medium">{tr('Dati letti da una foto o scansione: confronta con il documento ogni cifra, soprattutto POD, PDR e codice fiscale.')}</div>
             )}
 
             {res.duplicates.length > 0 && (
-              <div className="p-3 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 space-y-1.5">
-                <div className="font-extrabold flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" /> {tr('Possibile cliente già presente')}</div>
+              <div className="p-3 rounded-md bg-amber-50 border border-amber-300 text-amber-900 space-y-1.5">
+                <div className="font-semibold flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" /> {tr('Possibile cliente già presente')}</div>
                 {res.duplicates.map((d, i) => (
                   <div key={i} className="flex flex-wrap items-center gap-2">
                     <span><b>{d.displayName}</b> — {d.reason}</span>
                     {d.clientId && (
                       <>
-                        <Link to={`/clienti/${d.clientId}`} className="font-bold text-brand hover:underline">{tr('Apri scheda')}</Link>
+                        <Link to={`/clienti/${d.clientId}`} className="font-semibold text-brand hover:underline">{tr('Apri scheda')}</Link>
                         <Button variant="link" disabled={busy} onClick={() => attachTo(d.clientId!)} className="text-emerald-800">
                           {tr('Allega il documento a questa scheda')}
                         </Button>
@@ -388,9 +388,9 @@ export function NewClientFromDocPage() {
               />
               <div className="p-4 space-y-3">
                 {sps.map((s, i) => (
-                  <div key={i} className="border border-line rounded-lg p-3 space-y-2">
+                  <div key={i} className="border border-line rounded-md p-3 space-y-2">
                     <div className="flex items-center gap-2">
-                      <Select value={s.commodity} onChange={(e) => setSp(i, 'commodity', e.target.value)} className="w-auto font-bold">
+                      <Select value={s.commodity} onChange={(e) => setSp(i, 'commodity', e.target.value)} className="w-auto font-semibold">
                         <option value="LUCE">{tr('Luce (POD)')}</option>
                         <option value="GAS">{tr('Gas (PDR)')}</option>
                       </Select>
@@ -425,7 +425,7 @@ export function NewClientFromDocPage() {
                   {agents.map((a) => <option key={a.id} value={a.id}>{a.fullName} ({a.role})</option>)}
                 </Select>
               )}
-              <Button disabled={busy} onClick={save} variant="success">
+              <Button disabled={busy} onClick={save} variant="primary">
                 {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} {tr('Crea cliente e archivia il documento')}
               </Button>
             </div>

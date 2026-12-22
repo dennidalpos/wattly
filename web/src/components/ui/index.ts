@@ -1,6 +1,6 @@
 // Componenti di base dell'interfaccia (lotto v11): usarli nelle pagine nuove e quando si modifica una pagina esistente.
 export { Button, ButtonLink, IconButton, buttonClass, type ButtonVariant, type ButtonSize } from './Button';
-export { Card, CardHeader, PageHeader, StatCard, cardClass } from './Card';
+export { Card, CardHeader, PageHeader, Stat, StatRow, cardClass } from './Card';
 export { InfoTip } from './InfoTip';
 export { Checkbox, Field, Input, Select, Textarea, fieldErrorClass, inputClass } from './Field';
 export { ToastProvider, useToast } from './Toast';
@@ -9,7 +9,7 @@ export { DateText } from './DateText';
 export { DataTable, useDataTable, type DataColumn, type DataTableState, type DataTableSelection } from './DataTable';
 export { Dialog } from './Dialog';
 export { SearchInput } from './SearchInput';
-export { TabBar, subTabClass, tabClass } from './Tabs';
+export { TabBar, choiceClass, tabClass } from './Tabs';
 export { SidePanel } from './SidePanel';
 export { ScrollBox, SCROLL_BOX_TABLE } from './ScrollBox';
 export { FilterBar, type FilterDef } from './FilterBar';

@@ -61,11 +61,11 @@ export function LogoSection() {
     <section className={cardClass}>
       <CardHeader title={tr('Logo dell\'organizzazione')} info={tr('Compare nel menu laterale e nella pagina di accesso, per tutti gli utenti. Nome e sottotitolo si cambiano qui sopra.')} />
       <div className="p-4 flex flex-wrap items-center gap-4">
-        <div className="flex items-center gap-3 rounded-xl bg-slate-900 px-4 py-3 text-slate-100 app-sidebar">
+        <div className="flex items-center gap-3 rounded-md border border-line px-4 py-3">
           <OrgLogo size="lg" />
           <div className="min-w-0">
-            <div className="font-extrabold text-sm truncate">{org.orgName}</div>
-            {org.orgSubtitle && <div className="text-xs text-slate-400 truncate">{org.orgSubtitle}</div>}
+            <div className="font-semibold text-sm truncate">{org.orgName}</div>
+            {org.orgSubtitle && <div className="text-xs text-muted truncate">{org.orgSubtitle}</div>}
           </div>
         </div>
         <div className="space-y-2">
@@ -77,7 +77,7 @@ export function LogoSection() {
             {org.logoUrl && <Button variant="dangerOutline" disabled={busy} onClick={remove} icon={<Trash2 className="w-3.5 h-3.5" />}>{tr('Togli il logo')}</Button>}
           </div>
           <p className="text-xs text-muted">{tr('PNG, JPEG, WebP o SVG fino a 512 KB; meglio quadrato e su fondo trasparente.')}</p>
-          {error && <p role="alert" className="text-xs font-semibold text-rose-700">{error}</p>}
+          {error && <p role="alert" className="text-xs font-medium text-rose-700">{error}</p>}
         </div>
       </div>
     </section>

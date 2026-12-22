@@ -16,7 +16,7 @@ export function PortalEmptyHint({ what, manual }: { what: string; manual?: React
   const { user } = useAuth();
   const { primary } = usePortal();
   const isAdmin = can(user, 'settings.manage');
-  const linkCls = 'inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-brand hover:bg-brand-strong text-white text-xs font-bold';
+  const linkCls = 'inline-flex items-center gap-1 px-3 py-2 rounded-md bg-brand hover:bg-brand-strong text-white text-xs font-semibold';
 
   if (!primary) {
     return (

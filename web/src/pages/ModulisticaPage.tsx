@@ -9,7 +9,7 @@ import { useRememberedFilter } from '../context/PreferencesContext';
 import { useAuth } from '../context/AuthContext';
 import { ColumnPicker } from '../components/ColumnPicker';
 import { useConfirm } from '../components/ConfirmDialog';
-import { Button, buttonClass, DataTable, DateText, EmptyState, Field, Input, SearchInput, Select, SidePanel, StatCard, useDataTable, useFormSnapshot, useToast, type DataColumn, cardClass } from '../components/ui';
+import { Button, buttonClass, DataTable, DateText, EmptyState, Field, Input, SearchInput, Select, SidePanel, Stat, StatRow, useDataTable, useFormSnapshot, useToast, type DataColumn, cardClass } from '../components/ui';
 import { fmtDate, fmtDateTime } from '../lib/format';
 import { tr } from '../i18n';
 
@@ -48,13 +48,13 @@ interface ModulisticaResponse {
 
 const CATEGORIES = [
   { value: '', label: tr('Tutte le categorie') },
-  { value: 'CTE', label: tr('CTE & Offerte') },
+  { value: 'CTE', label: tr('CTE e offerte') },
   { value: 'PDA', label: tr('PDA / Contratti') },
   { value: 'VADEMECUM', label: tr('Vademecum / Zone / REMI') },
   { value: 'QUALITY_CALL', label: tr('Quality Call') },
-  { value: 'MODULISTICA', label: tr('Modulistica Aggiuntiva / IVA / GDPR') },
-  { value: 'PIANO_PROVVIGIONALE', label: tr('Piani Provvigionali') },
-  { value: 'ESEMPI', label: tr('Esempi Compilazione') },
+  { value: 'MODULISTICA', label: tr('Modulistica aggiuntiva, IVA, GDPR') },
+  { value: 'PIANO_PROVVIGIONALE', label: tr('Piani provvigionali') },
+  { value: 'ESEMPI', label: tr('Esempi di compilazione') },
   { value: 'ALTRO', label: tr('Altro') }
 ];
 
@@ -166,11 +166,11 @@ export function ModulisticaPage() {
 
   // Tabella unica (lotto v13): chiave 'modulistica' mantenuta (anche la colonna Azioni, già nelle preferenze salvate)
   const columns = useMemo<DataColumn<ModulisticaItem, ModCol>[]>(() => [
-    { key: 'supplierLabel', label: tr('Fornitore'), className: 'font-bold text-slate-800 whitespace-nowrap', sortValue: (it) => it.supplierLabel, render: (it) => it.supplierLabel },
-    { key: 'category', label: tr('Categoria'), className: 'whitespace-nowrap', sortValue: (it) => it.category, render: (it) => <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">{it.category}</span> },
+    { key: 'supplierLabel', label: tr('Fornitore'), className: 'font-semibold text-slate-800 whitespace-nowrap', sortValue: (it) => it.supplierLabel, render: (it) => it.supplierLabel },
+    { key: 'category', label: tr('Categoria'), className: 'whitespace-nowrap', sortValue: (it) => it.category, render: (it) => it.category },
     {
       key: 'fileName', label: tr('Documento'), required: true, primary: true, sortValue: (it) => it.fileName,
-      render: (it) => <><div className="font-semibold text-slate-900 break-all">{it.fileName}</div><div className="text-xs text-muted">{it.folderPath || tr('Archivio')} · {it.fileType || 'FILE'}</div></>
+      render: (it) => <><div className="font-medium text-slate-900 break-all">{it.fileName}</div><div className="text-xs text-muted">{it.folderPath || tr('Archivio')} · {it.fileType || 'FILE'}</div></>
     },
     { key: 'updatedDate', label: tr('Data documento'), className: 'whitespace-nowrap', sortValue: (it) => it.updatedDate || '', render: (it) => <DateText value={it.updatedDate} /> },
     { key: 'origin', label: tr('Origine'), className: 'whitespace-nowrap', sortValue: (it) => (it.fromPortal ? 0 : 1), render: (it) => <><div>{it.fromPortal ? tr('Portale agenzia') : tr('Archivio interno')}</div><div className="text-xs text-muted">{it.fromPortal ? tr('sincronizzato il {{date}}', { date: fmtDate(it.syncedAt.slice(0, 10)) }) : tr('caricato il {{date}}', { date: fmtDate(it.syncedAt.slice(0, 10)) })}</div></> },
@@ -180,9 +180,9 @@ export function ModulisticaPage() {
       key: 'offerStatus', label: tr('Stato'), className: 'whitespace-nowrap', sortValue: (it) => it.offerStatus,
       render: (it) => (
         <>
-          {it.offerStatus === 'VALIDA' && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold"><CheckCircle2 className="w-3 h-3" /> {tr('Valida')}</span>}
-          {it.offerStatus === 'IN_SCADENZA' && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold"><AlertTriangle className="w-3 h-3" /> {tr('In scadenza')}</span>}
-          {it.offerStatus === 'SCADUTA' && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold"><XCircle className="w-3 h-3" /> {tr('Scaduta')}</span>}
+          {it.offerStatus === 'VALIDA' && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold"><CheckCircle2 className="w-3 h-3" /> {tr('Valida')}</span>}
+          {it.offerStatus === 'IN_SCADENZA' && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold"><AlertTriangle className="w-3 h-3" /> {tr('In scadenza')}</span>}
+          {it.offerStatus === 'SCADUTA' && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-semibold"><XCircle className="w-3 h-3" /> {tr('Scaduta')}</span>}
           {it.offerStatus === 'ND' && <span className="text-muted">—</span>}
         </>
       )
@@ -197,7 +197,7 @@ export function ModulisticaPage() {
             </Button>
           )}
           {it.boxUrl && (
-            <a href={it.boxUrl} target="_blank" rel="noreferrer" className={buttonClass('outline', 'xs')}>
+            <a href={it.boxUrl} target="_blank" rel="noreferrer" className={buttonClass('secondary', 'xs')}>
               <ExternalLink className="w-3.5 h-3.5" /> {tr('Portale')}
             </a>
           )}
@@ -227,7 +227,7 @@ export function ModulisticaPage() {
             variant="primary"
           >
             <Upload className="w-4 h-4" />
-            {tr('Carica Documento / CTE')}
+            {tr('Carica documento o CTE')}
           </Button>
         )}
       </div>
@@ -242,7 +242,7 @@ export function ModulisticaPage() {
             </Select>
             </Field>
             {catalog.length === 0 && (
-              <p className="mt-1 text-xs text-muted">{tr('Catalogo fornitori vuoto: aggiungili in')} <Link to="/mandati/mandati" className="font-bold text-brand underline">{tr('Mandati e portali')}</Link>.</p>
+              <p className="mt-1 text-xs text-muted">{tr('Catalogo fornitori vuoto: aggiungili in')} <Link to="/mandati/mandati" className="font-semibold text-brand underline">{tr('Mandati e portali')}</Link>.</p>
             )}
           </div>
           <Field label={tr('Categoria')}>
@@ -253,30 +253,30 @@ export function ModulisticaPage() {
           <Field label={tr('Scadenza CTE (opzionale)')}>
             <Input type="date" value={upExpiry} onChange={(e) => setUpExpiry(e.target.value)} />
           </Field>
-          <label className={buttonClass('success', 'md', 'w-full')}>
+          <label className={buttonClass('primary', 'md', 'w-full')}>
             <Upload className="w-4 h-4" />
-            {uploading ? tr('Caricamento...') : tr('Seleziona File')}
+            {uploading ? tr('Caricamento...') : tr('Scegli il file')}
             <input type="file" disabled={uploading} accept=".pdf,.xlsx,.xls,.docx,.doc,.csv,.zip" className="hidden" onChange={(e) => { void handleUploadDoc(e.target.files?.[0] || null); e.target.value = ''; }} />
           </label>
         </div>
       </SidePanel>
 
-      {data && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <StatCard label={tr('Documenti in Archivio')} value={data.summary.total} />
-          <StatCard label={tr('CTE Valide (con scad.)')} value={data.summary.valid} tone="text-emerald-700" />
-          <StatCard label={tr('In Scadenza (≤ 30 gg)')} value={data.summary.expiring30} tone="text-amber-700" />
-          <StatCard label={tr('Offerte Scadute')} value={data.summary.expired} tone="text-rose-700" />
-        </div>
+      {data && data.summary.total > 0 && (
+        <StatRow>
+          <Stat label={tr('Documenti in archivio')} value={data.summary.total} />
+          <Stat label={tr('CTE valide')} value={data.summary.valid} />
+          <Stat label={tr('In scadenza entro 30 giorni')} value={data.summary.expiring30} alert={data.summary.expiring30 > 0 && 'amber'} />
+          <Stat label={tr('Offerte scadute')} value={data.summary.expired} alert={data.summary.expired > 0 && 'red'} />
+        </StatRow>
       )}
 
       {/* Filtri */}
-      <form onSubmit={handleSearch} className={`${cardClass} p-4 grid grid-cols-1 md:grid-cols-6 gap-2.5 text-xs`}>
+      <form onSubmit={handleSearch} className="flex flex-wrap items-center gap-2.5 text-xs">
         <Select
           aria-label={tr('Fornitore')}
           value={supplierSlug}
           onChange={(e) => setSupplierSlug(e.target.value)}
-          className="w-auto"
+          className="w-full md:w-40"
         >
           <option value="">{tr('Tutti i fornitori')}</option>
           {supplierOptions.map((s) => <option key={s.slug} value={s.slug}>{s.label}</option>)}
@@ -287,7 +287,7 @@ export function ModulisticaPage() {
           aria-label={tr('Categoria')}
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          className="w-auto"
+          className="w-full md:w-40"
         >
           {CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
         </Select>
@@ -296,10 +296,10 @@ export function ModulisticaPage() {
           aria-label={tr('Scadenza')}
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="w-auto"
+          className="w-full md:w-40"
         >
           <option value="">{tr('Tutti gli stati scadenza')}</option>
-          <option value="VALIDA">{tr('Solo Valide')}</option>
+          <option value="VALIDA">{tr('Solo valide')}</option>
           <option value="IN_SCADENZA">{tr('In scadenza (≤ 30 gg)')}</option>
           <option value="SCADUTA">{tr('Scadute')}</option>
           <option value="ND">{tr('Senza scadenza esplicita')}</option>
@@ -309,30 +309,30 @@ export function ModulisticaPage() {
           aria-label={tr('Formato')}
           value={fileTypeFilter}
           onChange={(e) => setFileTypeFilter(e.target.value)}
-          className="w-auto"
+          className="w-full md:w-40"
         >
           <option value="">{tr('Tutti i formati')}</option>
           {fileTypes.map((ft) => <option key={ft} value={ft}>{ft}</option>)}
         </Select>
 
-        <div className="md:col-span-2 flex gap-2">
+        <div className="flex flex-1 basis-96 gap-2.5">
           <SearchInput label={tr('Cerca nome CTE, codice, cartella...')} className="flex-1"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={tr('Cerca nome CTE, codice, cartella...')}
             />
-          <Button type="submit" variant="primary">{tr('Cerca')}</Button>
+          <Button type="submit">{tr('Cerca')}</Button>
           <Button
             onClick={resetFilters}
             title={tr('Reset filtri')}
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </Button>
+          <ColumnPicker cols={table.cols} />
         </div>
       </form>
 
       {/* Tabella */}
-      <div className="flex justify-end"><ColumnPicker cols={table.cols} /></div>
       <div className={`${cardClass} overflow-hidden`}>
         <DataTable
           table={table}
@@ -348,7 +348,7 @@ export function ModulisticaPage() {
               title={tr('Archivio CTE e modulistica vuoto')}
               description={
                 canManage
-                  ? tr('Caricali con «Carica Documento / CTE» oppure collega il portale dell\'agenzia.')
+                  ? tr('Caricali con «Carica documento o CTE» oppure collega il portale dell\'agenzia.')
                   : tr('L\'ufficio non ha ancora caricato documenti. Se la tua agenzia ha un portale, collegalo.')
               }
               action={<Link to="/mandati/accessi" className={buttonClass('secondary')}>{tr('I miei accessi')}</Link>}

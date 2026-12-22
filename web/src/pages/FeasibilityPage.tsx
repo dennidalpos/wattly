@@ -100,9 +100,9 @@ export function FeasibilityPage() {
             {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </Select>
         </Field>
-        <Link to="/offerte/regole" className="text-xs font-bold text-brand hover:underline pb-2">{tr('Leggi le regole dei mandanti')}</Link>
+        <Link to="/offerte/regole" className="text-xs font-semibold text-brand hover:underline pb-2">{tr('Leggi le regole dei mandanti')}</Link>
       </div>
-      {checkError && <div role="alert" className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">{checkError}</div>}
+      {checkError && <div role="alert" className="p-3 rounded-md bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">{checkError}</div>}
       {selected && (
         <>
           <section className={cardClass}>
@@ -114,7 +114,7 @@ export function FeasibilityPage() {
                     {clients.map((c) => <option key={c.id} value={c.id}>{c.displayName}</option>)}
                   </Select>
                   <Select aria-label={tr('Operazione')} value={simOp} onChange={(e) => { setSimOp(e.target.value); setSimReport(null); }} className="w-auto">
-                    <option value="SWITCH">{tr('Switch')}</option><option value="VOLTURA">{tr('Voltura')}</option><option value="SUBENTRO">{tr('Subentro')}</option><option value="PRIMA_ATTIVAZIONE">{tr('Prima Attivazione')}</option>
+                    <option value="SWITCH">{tr('Switch')}</option><option value="VOLTURA">{tr('Voltura')}</option><option value="SUBENTRO">{tr('Subentro')}</option><option value="PRIMA_ATTIVAZIONE">{tr('Prima attivazione')}</option>
                   </Select>
                   <div className="flex gap-2">
                     <Select aria-label={tr('Utenza')} value={simCommodity} onChange={(e) => { setSimCommodity(e.target.value); setSimReport(null); }} className="flex-1 min-w-0">
@@ -132,7 +132,7 @@ export function FeasibilityPage() {
               <div className="p-4 space-y-3 text-xs">
                 <p className="text-muted">{tr('Fonte:')} {selected.territorialSources.map((t) => tr('{{file}} del {{date}}', { file: t.file, date: fmtDate(t.date) })).join(' · ')}</p>
                 <div className="grid grid-cols-1 md:grid-cols-7 gap-2.5 items-end">
-                  <Field className="md:col-span-2" label={tr('Comune Fornitura')}>
+                  <Field className="md:col-span-2" label={tr('Comune di fornitura')}>
                     <ComuneAutocomplete
                       value={terrComune}
                       onChange={(v) => setTerrComune(v)}
@@ -161,7 +161,7 @@ export function FeasibilityPage() {
                   </div>
                 </div>
                 {terrResult && (
-                  <div className={`p-3 rounded-lg border space-y-1 ${
+                  <div className={`p-3 rounded-md border space-y-1 ${
                     terrResult.status === 'BLOCKED'
                       ? 'bg-rose-50 border-rose-200 text-rose-900'
                       : terrResult.status === 'WARNING'
@@ -174,19 +174,19 @@ export function FeasibilityPage() {
                       <div>{tr('Nessuna restrizione tabellare REMI/Comuni prevista per')} <strong>{selected.name}</strong> ({terrCommodity}).</div>
                     )}
                     {terrResult.blockers.map((b, i) => (
-                      <div key={`b-${i}`} className="font-semibold flex items-start gap-1.5">
+                      <div key={`b-${i}`} className="font-medium flex items-start gap-1.5">
                         <XCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-700" />
                         <div><div>{b.title}</div><div className="text-xs font-normal">{b.detail}</div></div>
                       </div>
                     ))}
                     {terrResult.warnings.map((w, i) => (
-                      <div key={`w-${i}`} className="font-semibold flex items-start gap-1.5">
+                      <div key={`w-${i}`} className="font-medium flex items-start gap-1.5">
                         <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
                         <div><div>{w.title}</div><div className="text-xs font-normal">{w.detail}</div></div>
                       </div>
                     ))}
                     {terrResult.info.map((inf, i) => (
-                      <div key={`i-${i}`} className="font-semibold flex items-start gap-1.5">
+                      <div key={`i-${i}`} className="font-medium flex items-start gap-1.5">
                         <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-700" />
                         <div><div>{inf.title}</div><div className="text-xs font-normal">{inf.detail}</div></div>
                       </div>

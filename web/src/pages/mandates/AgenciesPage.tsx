@@ -5,6 +5,7 @@ import { useConfirm } from '../../components/ConfirmDialog';
 import { Button, CardHeader, cardClass, EmptyState, IconButton, PageSkeleton, useToast } from '../../components/ui';
 import { AgencyPanel } from './forms';
 import { useMandateData, type Agency } from './data';
+import { countMandates } from '../../lib/format';
 import { tr } from '../../i18n';
 
 /** Mandati e portali → Agenzie: elenco condiviso di agenzie e terzisti con i fornitori che offrono. */
@@ -31,12 +32,12 @@ export function AgenciesPage() {
       {agencies.length === 0 ? <EmptyState title={tr('Nessuna agenzia inserita.')} description={tr('Serve solo se lavori tramite un\'agenzia o un terzista.')} action={add} /> : (
         <div className="p-4 grid grid-cols-1 lg:grid-cols-2 gap-3">
           {agencies.map((a) => (
-            <div key={a.id} className={`rounded-lg border border-line p-3 space-y-1.5 ${a.active ? '' : 'opacity-60'}`}>
+            <div key={a.id} className={`rounded-md border border-line p-3 space-y-1.5 ${a.active ? '' : 'opacity-60'}`}>
               <div className="flex items-center gap-2">
-                <span className="font-bold text-sm text-slate-900">{a.name}</span>
-                {!a.active && <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-bold">{tr('non attiva')}</span>}
-                {a.portalName && <span className="px-1.5 py-0.5 rounded bg-sky-100 text-brand font-bold flex items-center gap-1"><Plug className="w-3 h-3" aria-hidden="true" />{a.portalName}</span>}
-                <span className="ml-auto text-muted">{tr('{{activeMandates}} mandati{{v}}', { activeMandates: a.activeMandates, v: a.myMandates ? tr(' (anche tuo)') : '' })}</span>
+                <span className="font-semibold text-sm text-slate-900">{a.name}</span>
+                {!a.active && <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-semibold">{tr('non attiva')}</span>}
+                {a.portalName && <span className="px-1.5 py-0.5 rounded bg-sky-100 text-brand font-semibold flex items-center gap-1"><Plug className="w-3 h-3" aria-hidden="true" />{a.portalName}</span>}
+                <span className="ml-auto text-muted">{countMandates(a.activeMandates)}{a.myMandates ? tr(' (anche tuo)') : ''}</span>
                 {a.canEdit && <IconButton onClick={() => setEdit(a)} title={tr('Modifica')} label={tr('Modifica {{label}}', { label: a.name })}><Pencil className="w-4 h-4" /></IconButton>}
                 {a.canEdit && a.activeMandates === 0 && <IconButton onClick={() => remove(a)} title={tr('Elimina')} label={tr('Elimina {{label}}', { label: a.name })} danger><Trash2 className="w-4 h-4" /></IconButton>}
               </div>
