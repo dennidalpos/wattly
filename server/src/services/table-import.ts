@@ -46,7 +46,7 @@ export const IMPORT_FIELDS: ImportField[] = [
 const FIELD_KEYS = new Set(IMPORT_FIELDS.map((f) => f.key));
 
 /** `rowNumbers`: riga del foglio di ogni riga di dati (le righe vuote si saltano ma contano). */
-export interface ParsedTable { sheet: string; headers: string[]; rows: string[][]; rowNumbers: number[] }
+export interface ParsedTable { sheet: string; /** Fogli con dati tra cui scegliere (vuoto per i CSV) */ sheets: string[]; headers: string[]; rows: string[][]; rowNumbers: number[] }
 interface GridRow { n: number; cells: string[] }
 const MAX_ROWS = 5000;
 
@@ -94,9 +94,10 @@ function parseCsv(text: string): GridRow[] {
   return rows;
 }
 
-/** Legge il primo foglio con dati (o il CSV): intestazioni = prima riga non vuota. */
-export async function parseTable(buf: Buffer, fileName: string): Promise<ParsedTable> {
+/** Legge il foglio chiesto, altrimenti il primo con dati (o il CSV): intestazioni = prima riga non vuota. */
+export async function parseTable(buf: Buffer, fileName: string, wanted = ''): Promise<ParsedTable> {
   let sheet = 'CSV';
+  let sheets: string[] = [];
   let grid: GridRow[];
   if (/\.csv$/i.test(fileName) || /\.txt$/i.test(fileName)) {
     let text = buf.toString('utf8');
@@ -105,8 +106,10 @@ export async function parseTable(buf: Buffer, fileName: string): Promise<ParsedT
   } else if (/\.xlsx$/i.test(fileName)) {
     const wb = new ExcelJS.Workbook();
     try { await wb.xlsx.load(buf as unknown as ArrayBuffer); } catch { throw new HttpError(400, 'File Excel non leggibile: salvarlo di nuovo come .xlsx'); }
-    const ws = wb.worksheets.find((w) => w.actualRowCount > 1) || wb.worksheets[0];
-    if (!ws) throw new HttpError(400, 'Il file non contiene fogli');
+    const withData = wb.worksheets.filter((w) => w.actualRowCount > 1);
+    sheets = withData.map((w) => w.name);
+    const ws = wanted ? wb.worksheets.find((w) => w.name === wanted) : withData[0] || wb.worksheets[0];
+    if (!ws) throw new HttpError(400, wanted ? `Il file non contiene il foglio «${wanted}»` : 'Il file non contiene fogli');
     sheet = ws.name;
     grid = [];
     const width = ws.columnCount;
@@ -122,7 +125,7 @@ export async function parseTable(buf: Buffer, fileName: string): Promise<ParsedT
   if (grid.length - 1 > MAX_ROWS) throw new HttpError(400, `Il file ha ${grid.length - 1} righe di dati: il massimo è ${MAX_ROWS} per volta, dividerlo in più file`);
   const headers = grid[0].cells.map((h, i) => h || `Colonna ${i + 1}`);
   const data = grid.slice(1);
-  return { sheet, headers, rows: data.map((r) => headers.map((_, i) => (r.cells[i] ?? '').trim())), rowNumbers: data.map((r) => r.n) };
+  return { sheet, sheets, headers, rows: data.map((r) => headers.map((_, i) => (r.cells[i] ?? '').trim())), rowNumbers: data.map((r) => r.n) };
 }
 
 /** Abbinamento proposto: intestazione uguale a uno dei sinonimi del campo, o che lo contiene; quelli di 4 lettere solo come parola intera ("prov" non è "provvigione"). */
@@ -287,7 +290,7 @@ export interface ImportOptions {
   fileName: string;
 }
 
-export interface RowOutcome { row: number; name: string; action: 'nuovo' | 'esistente' | 'saltata'; detail: string }
+export interface RowOutcome { row: number; name: string; action: 'nuovo' | 'esistente' | 'saltata'; detail: string; /** Da controllare: la riga è stata importata lo stesso */ warnings?: string[] }
 export interface ImportSummary {
   rows: number; newClients: number; existingClients: number; supplyPoints: number; contracts: number; skipped: number;
   outcomes: RowOutcome[];
@@ -319,8 +322,11 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
   const matched = new Set<number>();
   // Schede salvate senza codice fiscale né P.IVA: si riconoscono solo dal nome, se è di una scheda sola
   const uncoded = new Map<string, number[]>();
-  for (const x of sqlite.prepare("SELECT id, display_name as name FROM clients WHERE assigned_agent_id = ? AND COALESCE(codice_fiscale, '') = '' AND COALESCE(partita_iva, '') = ''").all(o.agentId) as Array<{ id: number; name: string }>) {
-    uncoded.set(norm(x.name), [...(uncoded.get(norm(x.name)) || []), x.id]);
+  // Nomi già usati nel portafoglio di destinazione (mai in quelli di altri agenti): null se la scheda c'era già, altrimenti la riga che l'ha creata
+  const usedNames = new Map<string, number | null>();
+  for (const x of sqlite.prepare("SELECT id, display_name as name, COALESCE(codice_fiscale, '') = '' AND COALESCE(partita_iva, '') = '' as uncoded FROM clients WHERE assigned_agent_id = ?").all(o.agentId) as Array<{ id: number; name: string; uncoded: number }>) {
+    usedNames.set(norm(x.name), null);
+    if (x.uncoded) uncoded.set(norm(x.name), [...(uncoded.get(norm(x.name)) || []), x.id]);
   }
 
   // Una persona può avere una scheda privata e una aziendale con lo stesso codice fiscale: se la riga dice il tipo
@@ -352,6 +358,7 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
     table.rows.forEach((r, i) => {
       const rowNo = table.rowNumbers[i];
       const details: string[] = [];
+      const warnings: string[] = [];
       // Valori che non si possono salvare al loro posto: detti nell'esito e tenuti nelle note della scheda nuova
       const setAside: string[] = [];
       const read = <T>(k: string, label: string, parse: (v: string) => T | null): T | null => {
@@ -372,6 +379,7 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
       if (!name) { sum.skipped++; sum.outcomes.push({ row: rowNo, name: '—', action: 'saltata', detail: 'riga senza nome, codice fiscale o P.IVA' }); return; }
 
       const key = cf || piva || norm(name);
+      const nameOnly = !cf && !piva && !code;
       const rowType = toClientType(get(r, 'clientType'), piva, name);
       const person = isPersonCf(cf);
       // Nel file valgono le stesse regole di findExisting
@@ -386,7 +394,7 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
       let action: RowOutcome['action'] = 'nuovo';
       if (clientId) action = 'esistente';
       else {
-        const sameName = !cf && !piva && !code ? uncoded.get(norm(name)) || [] : [];
+        const sameName = nameOnly ? uncoded.get(norm(name)) || [] : [];
         const byName = sameName.length === 1 ? sameName[0] : null;
         const existing = findExisting(cf, piva, code, rowType) ?? byName;
         if (existing) {
@@ -418,6 +426,13 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
           .run(clientId, today, 'Scheda creata da importazione', `Importata da ${o.userName} dal file "${o.fileName}" (riga ${rowNo})`, o.userId, now);
         createdByKey.set(person ? `${cf}|${clientType}` : key, clientId);
         details.push('nuova scheda');
+        const homonym = usedNames.get(norm(name));
+        if (nameOnly && homonym !== undefined) {
+          warnings.push(homonym === null
+            ? 'stesso nome di una scheda già presente: controllare che non sia un doppione'
+            : `stesso nome della scheda creata alla riga ${homonym}: controllare che non sia un doppione`);
+        }
+        if (homonym === undefined) usedNames.set(norm(name), rowNo);
       }
       // Codici della riga ricordati per le righe successive della stessa persona
       if (person && (fromFile || action === 'nuovo')) {
@@ -481,7 +496,7 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
           );
         }
       }
-      sum.outcomes.push({ row: rowNo, name, action, detail: [...details, ...setAside].join(' · ') || 'nessun dato nuovo' });
+      sum.outcomes.push({ row: rowNo, name, action, detail: [...details, ...setAside].join(' · ') || 'nessun dato nuovo', ...(warnings.length ? { warnings } : {}) });
     });
   };
 

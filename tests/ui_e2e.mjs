@@ -300,6 +300,26 @@ try {
       check(p.errors.length === 0, 'nuovo cliente da bolletta: POD letto e proposto', p.errors[0]);
     }),
 
+    group('Importazione da Excel', async () => {
+      const ExcelJS = requireServer('exceljs');
+      const wb = new ExcelJS.Workbook();
+      wb.addWorksheet('Primo').addRows([['Cliente'], ['FOGLIO PRIMO']]);
+      wb.addWorksheet('Secondo').addRows([['Note', 'Cliente', 'P.IVA'], ['x', 'OMONIMA PROVA', '00743110157'], ['', 'OMONIMA PROVA', '']]);
+      const xlsx = path.join(DATA, 'fogli.xlsx');
+      await wb.xlsx.writeFile(xlsx);
+      const p = await browser.newPage();
+      await p.signIn(srv.base, 'admin', PASSWORD);
+      await p.goto(`${srv.base}/strumenti/importa`);
+      await p.upload('main input[type=file]', [xlsx]);
+      await p.see('Foglio «Primo»');
+      check(await p.eval("__t.field('Nome completo / Ragione sociale').value === '0'"), 'importazione: foglio predefinito, colonne abbinate');
+      await p.choose('Foglio da importare', 'Secondo');
+      await p.see('Foglio «Secondo»');
+      check(await p.eval("__t.field('Nome completo / Ragione sociale').value === '1' && __t.field('Partita IVA').value === '2'"), 'importazione: altro foglio, colonne abbinate di nuovo');
+      await p.click('button', '1. Simula importazione');
+      await p.see('Attenzione: stesso nome della scheda creata alla riga 2');
+      check(p.errors.length === 0, 'importazione: avviso di omonimia nella simulazione, nessun errore JavaScript', p.errors[0]);
+    }),
     group('Scheda raccolta dati', async () => {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'admin', PASSWORD);

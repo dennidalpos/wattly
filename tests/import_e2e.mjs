@@ -265,6 +265,72 @@ try {
   check((await importText(back.slice(0, 2).join('\r\n'), true)).newClients === 1, 'due schede con lo stesso nome: nessuna scelta a caso');
   check((await importText('Nominativo;Codice Fiscale\r\nROSSI MARIO;', true)).newClients === 1, 'il nome non basta se la scheda ha il codice fiscale');
 
+  // Riga con il solo nome che crea una scheda omonima: avviso nell'esito, mai un blocco (#73)
+  const hom = ['Nominativo;Codice Fiscale;P.IVA;POD/PDR',
+    'OMONIMO SRL;;00743110157;',
+    'Omonimo  Srl;;;',
+    'OMONIMO SRL;;;',
+    'ROSSI MARIO;;;',
+    'BLU CARLA;;;',
+    'NOME MAI VISTO;;;',
+    'ROSSI MARIO;;;IT001E12121212'];
+  const homs = await importText(hom.join('\r\n'), true);
+  const homi = await importText(hom.join('\r\n'));
+  check(JSON.stringify(homs) === JSON.stringify(homi), 'omonimi: stesso esito in simulazione e importazione', JSON.stringify([homs, homi]));
+  const warn = homi.outcomes.map((x) => (x.warnings || []).join());
+  check(/creata alla riga 2:/.test(warn[1]) && homi.outcomes[1].action === 'nuovo', 'omonimo di una scheda creata prima nel file: avviso con la riga, scheda creata', JSON.stringify(homi.outcomes[1]));
+  check(homi.outcomes[2].action === 'esistente' && !warn[2], 'stesso nome senza codici nel file: scheda riusata, nessun avviso', JSON.stringify(homi.outcomes[2]));
+  check([3, 4].every((i) => /scheda già presente/.test(warn[i]) && homi.outcomes[i].action === 'nuovo'), 'omonimo di una scheda salvata, con codici o doppia: avviso, scheda creata', JSON.stringify(homi.outcomes.slice(3, 5)));
+  check(!warn[0] && !warn[5] && !warn[6], 'nome nuovo o riga con un codice: nessun avviso', JSON.stringify(warn));
+  check(homi.skipped === 0, 'omonimi: nessuna riga bloccata', homi.skipped);
+  const single = (await importText('Nominativo\r\nNOME MAI VISTO')).outcomes[0];
+  check(single.action === 'esistente' && !single.warnings, 'unica scheda omonima senza codici: riusata senza avviso', JSON.stringify(single));
+  const late = (await importText(['Nominativo', ...Array.from({ length: 320 }, (_, i) => `Riga ${i}`), 'BLU CARLA'].join('\r\n'), true)).outcomes;
+  check(late.length === 301 && late.at(-1).row === 322 && late.at(-1).warnings?.length === 1, 'avviso visibile anche oltre le prime 300 righe', late.length);
+  // Isolamento: l'agente non viene a sapere degli omonimi negli altri portafogli
+  const homG = async (who, extra = {}) => {
+    const fd = new FormData();
+    fd.append('file', new Blob(['Nominativo\r\nNOME MAI VISTO\r\nBIANCHI SRL'], { type: 'text/csv' }), 'agente.csv');
+    fd.append('mapping', '{"displayName":0}');
+    fd.append('dryRun', 'true');
+    for (const [k, v] of Object.entries(extra)) fd.append(k, v);
+    return (await who.call('POST', '/api/io/import/table', fd)).body.outcomes;
+  };
+  const gh = await homG(G, { agentId: '1' });
+  check(gh[0].action === 'nuovo' && !gh[0].warnings, 'agente: nessun avviso per la scheda di un altro portafoglio', JSON.stringify(gh[0]));
+  check(gh[1].warnings?.length === 1, 'agente: avviso per la scheda del proprio portafoglio', JSON.stringify(gh[1]));
+  const gid = (await A.call('GET', '/api/users/assignable')).body.users.find((u) => u.fullName === 'Agente Import').id;
+  const ga = await homG(A, { agentId: String(gid) });
+  check(!ga[0].warnings && ga[1].warnings?.length === 1, 'admin per conto dell\'agente: conta il portafoglio di destinazione', JSON.stringify(ga));
+
+  // File Excel con più fogli: scelta del foglio, predefinito il primo con dati (#73)
+  const book = async (sheets) => {
+    const w = new ExcelJS.Workbook();
+    for (const [name, rows] of sheets) w.addWorksheet(name).addRows(rows);
+    return w.xlsx.writeBuffer();
+  };
+  const many = await book([['Copertina', [['Elenco inventato']]], ['Luce', [['Cliente', 'POD'], ['FOGLIO UNO', 'IT001E13131313']]], ['Gas & più', [['Note', 'PDR', 'Ragione sociale'], ['x', '00881111111119', 'FOGLIO DUE'], ['y', '', 'FOGLIO TRE']]]]);
+  const sheetCall = async (data, sheet, extra, name = 'fogli.xlsx') => {
+    const fd = new FormData();
+    fd.append('file', new Blob([data]), name);
+    if (sheet) fd.append('sheet', sheet);
+    for (const [k, v] of Object.entries(extra || {})) fd.append(k, v);
+    return A.call('POST', `/api/io/import/table${extra ? '' : '/columns'}`, fd);
+  };
+  const s1 = (await sheetCall(many)).body;
+  check(s1.sheet === 'Luce' && s1.sheets.join() === 'Luce,Gas & più' && s1.mapping.displayName === 0, 'più fogli: predefinito il primo con dati, elenco dei fogli con dati', JSON.stringify([s1.sheet, s1.sheets]));
+  const s2 = (await sheetCall(many, 'Gas & più')).body;
+  check(s2.sheet === 'Gas & più' && s2.rows === 2 && s2.mapping.displayName === 2 && s2.mapping.spCode === 1, 'altro foglio: colonne abbinate di nuovo', JSON.stringify([s2.sheet, s2.rows, s2.mapping]));
+  const names = (r) => r.body.outcomes.map((x) => x.name).join();
+  check(names(await sheetCall(many, '', { mapping: JSON.stringify(s1.mapping), dryRun: 'true' })) === 'FOGLIO UNO', 'senza foglio indicato si importa quello predefinito');
+  check(names(await sheetCall(many, 'Gas & più', { mapping: JSON.stringify(s2.mapping), dryRun: 'false' })) === 'FOGLIO DUE,FOGLIO TRE', 'importato il foglio scelto');
+  for (const extra of [undefined, { mapping: JSON.stringify(s1.mapping) }]) {
+    const no = await sheetCall(many, 'Inesistente', extra);
+    check(no.status === 400 && no.body.error === 'Il file non contiene il foglio «Inesistente»', `foglio inesistente: errore chiaro (${extra ? 'importazione' : 'colonne'})`, JSON.stringify(no.body));
+  }
+  check((await sheetCall(many, 'Copertina')).status === 400, 'foglio senza righe di dati: errore');
+  check(cx.sheet === 'Clienti' && cx.sheets.length === 1 && cols.body.sheet === 'CSV' && cols.body.sheets.length === 0, 'un solo foglio o CSV: nessuna scelta', JSON.stringify([cx.sheets, cols.body.sheets]));
+
   const long = new FormData();
   long.append('file', new Blob([['Nominativo', ...Array.from({ length: 5001 }, (_, i) => `Cliente ${i}`)].join('\n')]), 'lungo.csv');
   const lr = await A.call('POST', '/api/io/import/table/columns', long);

@@ -95,6 +95,11 @@ test('messaggi del server: fissi, con parti variabili, annidati, sconosciuti', (
     'The POD IT001E12345678 is already in the record “ROSSI MARIO”. Is it a change of holder or a takeover?'
   );
   assert.equal(messageToEnglish('nuova scheda · LUCE IT001E12345678'), 'new record · LUCE IT001E12345678');
+  assert.equal(messageToEnglish('Il file non contiene il foglio «Luce 2026»'), 'The file has no sheet named “Luce 2026”');
+  assert.equal(
+    messageToEnglish('stesso nome della scheda creata alla riga 12: controllare che non sia un doppione'),
+    'same name as the record created from row 12: check that it is not a duplicate'
+  );
   assert.equal(messageToEnglish('ROSSI MARIO'), 'ROSSI MARIO');
   assert.equal(messageToEnglish('constructor'), 'constructor');
 });

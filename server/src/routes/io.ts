@@ -169,8 +169,8 @@ ioRouter.post('/import/portal-export', memUpload.single('file'), async (req, res
 ioRouter.post('/import/table/columns', memUpload.single('file'), async (req, res, next) => {
   try {
     if (!req.file) { res.status(400).json({ error: 'Carica un file .xlsx o .csv' }); return; }
-    const t = await parseTable(req.file.buffer, req.file.originalname);
-    res.json({ sheet: t.sheet, headers: t.headers, sample: t.rows.slice(0, 5), rows: t.rows.length, fields: IMPORT_FIELDS, mapping: suggestMapping(t.headers) });
+    const t = await parseTable(req.file.buffer, req.file.originalname, String(req.body?.sheet || ''));
+    res.json({ sheet: t.sheet, sheets: t.sheets, headers: t.headers, sample: t.rows.slice(0, 5), rows: t.rows.length, fields: IMPORT_FIELDS, mapping: suggestMapping(t.headers) });
   } catch (err) {
     next(err);
   }
@@ -183,7 +183,7 @@ ioRouter.post('/import/table', memUpload.single('file'), async (req, res, next) 
     try { mapping = JSON.parse(String(req.body?.mapping || '{}')); } catch { res.status(400).json({ error: 'Abbinamento colonne non valido' }); return; }
     const user = req.user!;
     const agentId = resolveAssignee(user, req.body?.agentId);
-    const t = await parseTable(req.file.buffer, req.file.originalname);
+    const t = await parseTable(req.file.buffer, req.file.originalname, String(req.body?.sheet || ''));
     const summary = importTable(t, {
       mapping,
       agentId,
@@ -194,7 +194,7 @@ ioRouter.post('/import/table', memUpload.single('file'), async (req, res, next) 
       userName: user.fullName,
       fileName: req.file.originalname.slice(0, 120)
     });
-    res.json({ ...summary, outcomes: summary.outcomes.slice(0, 300) });
+    res.json({ ...summary, outcomes: summary.outcomes.filter((x, i) => i < 300 || x.warnings) });
   } catch (err) {
     next(err);
   }

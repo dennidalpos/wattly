@@ -7,8 +7,8 @@ import { Checkbox, Button, buttonClass, Field, Select, useFormSnapshot, CardHead
 import { tr } from '../i18n';
 
 interface Field { key: string; label: string; group: string }
-interface Columns { sheet: string; headers: string[]; sample: string[][]; rows: number; fields: Field[]; mapping: Record<string, number> }
-interface Outcome { row: number; name: string; action: 'nuovo' | 'esistente' | 'saltata'; detail: string }
+interface Columns { sheet: string; /** Fogli con dati (vuoto per i CSV) */ sheets: string[]; headers: string[]; sample: string[][]; rows: number; fields: Field[]; mapping: Record<string, number> }
+interface Outcome { row: number; name: string; action: 'nuovo' | 'esistente' | 'saltata'; detail: string; warnings?: string[] }
 interface Summary { rows: number; newClients: number; existingClients: number; supplyPoints: number; contracts: number; skipped: number; outcomes: Outcome[] }
 interface UserOpt { id: number; fullName: string }
 interface MandateOpt { id: number; label: string; status?: string }
@@ -49,12 +49,13 @@ export function TableImportPanel() {
 
   const reset = () => { setPreview(null); setDone(null); setErr(''); };
 
-  const pickFile = async (f: File | undefined) => {
-    if (!f) return;
-    reset(); setCols(null); setFile(f); setBusy(true);
+  /** Legge le colonne; con `sheet` si cambia foglio nello stesso file e, se non si legge, resta quello di prima. */
+  const readColumns = async (f: File, sheet?: string) => {
+    reset(); setBusy(true);
     try {
       const fd = new FormData();
       fd.append('file', f);
+      if (sheet) fd.append('sheet', sheet);
       const r = await api<Columns>('/api/io/import/table/columns', { method: 'POST', body: fd });
       setCols(r);
       setMapping(r.mapping);
@@ -63,10 +64,17 @@ export function TableImportPanel() {
     finally { setBusy(false); }
   };
 
+  const pickFile = async (f: File | undefined) => {
+    if (!f) return;
+    setCols(null); setFile(f);
+    await readColumns(f);
+  };
+
   const send = async (dryRun: boolean) => {
     if (!file) return;
     const fd = new FormData();
     fd.append('file', file);
+    if (cols && cols.sheets.length > 1) fd.append('sheet', cols.sheet);
     fd.append('mapping', JSON.stringify(mapping));
     fd.append('agentId', agentId);
     if (mandateId) fd.append('mandateId', mandateId);
@@ -106,7 +114,7 @@ export function TableImportPanel() {
       <details open>
         <summary className="cursor-pointer">{tr('Dettaglio per riga')}</summary>
         <ul className="mt-1 max-h-60 overflow-auto font-mono text-xs space-y-0.5">
-          {s.outcomes.map((o) => <li key={o.row} className={o.action === 'saltata' ? 'text-rose-700' : ''}>{tr('riga {{row}}: {{name}} — {{action}}{{v}}', { row: o.row, name: o.name, action: tr(o.action), v: o.detail ? ` (${o.detail})` : '' })}</li>)}
+          {s.outcomes.map((o) => <li key={o.row} className={o.action === 'saltata' ? 'text-rose-700' : ''}>{tr('riga {{row}}: {{name}} — {{action}}{{v}}', { row: o.row, name: o.name, action: tr(o.action), v: o.detail ? ` (${o.detail})` : '' })}{o.warnings?.map((w) => <span key={w} className="block pl-4 font-bold text-amber-800">{tr('Attenzione: {{v}}', { v: w })}</span>)}</li>)}
         </ul>
       </details>
     </div>
@@ -129,6 +137,13 @@ export function TableImportPanel() {
         {cols && (
           <div className="space-y-4 text-xs">
             <div className="text-slate-600">{tr('Foglio «{{sheet}}» · {{rows}} righe di dati · {{n}} colonne', { sheet: cols.sheet, rows: cols.rows, n: cols.headers.length })}</div>
+            {file && cols.sheets.length > 1 && (
+              <Field label={tr('Foglio da importare')} hint={tr('Cambiando foglio le colonne si abbinano di nuovo.')} className="max-w-sm">
+                <Select value={cols.sheet} disabled={busy} onChange={(e) => void readColumns(file, e.target.value)}>
+                  {cols.sheets.map((s) => <option key={s} value={s}>{s}</option>)}
+                </Select>
+              </Field>
+            )}
             {groups.map(([group, fields]) => (
               <fieldset key={group} className="border border-line rounded-lg p-3">
                 <legend className="px-1 font-bold text-slate-700">{tr(group)}{group !== 'Cliente' ? tr(' (facoltativo)') : ''}</legend>
