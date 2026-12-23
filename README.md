@@ -183,6 +183,20 @@ supply codes. The mailbox password is stored encrypted and must be entered again
   a block. With photos, scans or dates that cannot be found, the check asks you to look at it yourself.
 - **Tables**: click the headers to sort; **Columns** chooses what to show. On a phone, rows become cards.
 
+**Missing data**: clients, supplies, contracts, PDAs and data collection forms can be saved incomplete. Wattly first lists what is missing and asks for
+confirmation; the client record keeps pointing it out. Wrong codes and duplicate clients stay blocked. A contract always needs a client and a supplier.
+
+**CTEs and forms**: the thumbnail and the name open the document inside Wattly, from the copy already downloaded; from there it can be downloaded or
+opened at its original web address. Excel and Word files are download only. Each supplier shows its **logo**, uploaded in *Principals' rules* or taken from
+the portal connector when it provides one: the uploaded one always wins. Without a logo the initials are shown.
+
+**Contacting clients**: *Call*, *WhatsApp*, *Telegram* and *Email* are on the client record, the client list, *Today* and the *Expiry schedule*. The message
+(offer, expiry reminder, missing documents or free text) opens already written and can be edited; files are downloaded and attached by hand.
+Wattly never sends anything by itself; afterwards it asks whether to note the contact in the history.
+
+**Several mandates and portals**: with at least two sources a selector appears at the top: all, an agency, a direct mandate, a portal without an agency, or
+*Without a mandate*. It filters Today, contracts, commission amounts, forms and the contracts export, and is remembered. Clients are always all visible.
+
 ## Portal sync
 
 This needs a **connector** installed as a private module (see below): the public project does not include one. Without a connector,

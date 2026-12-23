@@ -178,6 +178,20 @@ avviene sul PC, senza servizi online, e può richiedere fino a un minuto. Dei PD
 **Dati tecnici letti dalla bolletta**: tensione, fasi, opzione oraria e categoria d'uso del gas (C1, C2, C3…) vengono proposti solo se la
 bolletta li riporta per intero. "BT" senza i volt, o un uso del gas tagliato, resta da scegliere a mano.
 
+**Dati mancanti**: clienti, utenze, pratiche, PDA e schede raccolta dati si salvano anche incompleti. Prima Wattly elenca ciò che manca e chiede
+conferma; la scheda continua a segnalarlo. Restano bloccati i codici sbagliati e i clienti doppi. Una pratica richiede sempre cliente e fornitore.
+
+**CTE e modulistica**: miniatura e nome aprono il documento dentro Wattly, dalla copia già scaricata; da lì si scarica o si apre l'originale sul web.
+Excel e Word si scaricano soltanto. Accanto al fornitore compare il suo **logo**, caricato in *Regole mandanti* o preso dal connettore del portale,
+se lo fornisce: quello caricato a mano vale sempre. Senza logo si vedono le iniziali.
+
+**Contattare i clienti**: *Chiama*, *WhatsApp*, *Telegram* e *Mail* sono nella scheda, nell'elenco clienti, in *Oggi* e nello *Scadenzario*. Il messaggio
+(proposta, memo scadenza, documenti mancanti o testo libero) si apre già scritto e si può modificare; i file si scaricano e si allegano a mano.
+Wattly non invia nulla da solo; dopo l'apertura chiede se annotare il contatto in cronologia.
+
+**Più mandati e portali**: con almeno due provenienze, in alto compare il selettore: tutti, un'agenzia, un mandato diretto, un portale senza agenzia o
+*Senza mandato*. Filtra Oggi, pratiche, provvigioni (importi), modulistica ed esportazione delle pratiche, e resta ricordato. I clienti si vedono sempre tutti.
+
 **Provvigioni senza portale**: per i mandati diretti e le agenzie senza portale gli importi concordati si scrivono in
 *Provvigioni → Piani dei mandati* (per fornitore e, se serve, offerta, livello, tipo cliente, fornitura e periodo).
 Nelle nuove pratiche la provvigione attesa lasciata vuota si riempie da lì, con l'importo più preciso valido alla data di

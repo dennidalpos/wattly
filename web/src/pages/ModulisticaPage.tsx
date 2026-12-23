@@ -206,8 +206,8 @@ export function ModulisticaPage() {
         const body = (
           <>
             <Thumb it={it} />
-            <span className="min-w-0">
-              <span className={`block font-medium break-all ${opens ? 'text-brand-strong group-hover:underline' : 'text-slate-900'}`}>{it.fileName}</span>
+            <span className="min-w-0 md:min-w-44">
+              <span className={`block font-medium wrap-anywhere ${opens ? 'text-brand-strong group-hover:underline' : 'text-slate-900'}`}>{it.fileName}</span>
               <span className="block text-xs text-muted">{it.folderPath || tr('Archivio')} · {it.fileType || 'FILE'}</span>
             </span>
           </>
