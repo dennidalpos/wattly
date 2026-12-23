@@ -69,7 +69,8 @@ function SupplyPdaFields({ sp, onSaved }: { sp: Record<string, any>; onSaved: ()
   const [err, setErr] = useState('');
   // D14: la fotografia si prende all'apertura, così dopo un salvataggio la riapertura non risulta modificata.
   const pdaSnap = useFormSnapshot(`sp-pda-${sp.id}`, v, { enabled: open, scope: `/clienti/${sp.clientId}`, label: tr('Utenze') });
-  useEffect(() => { if (open) pdaSnap.markSaved(); }, [open]);
+  const { markSaved } = pdaSnap;
+  useEffect(() => { if (open) markSaved(); }, [open, markSaved]);
   const isLuce = sp.commodity === 'LUCE';
   const summary = [
     isLuce && sp.opzioneTariffaria ? tr('Opzione {{toLowerCase}}', { toLowerCase: String(sp.opzioneTariffaria).toLowerCase() }) : '',

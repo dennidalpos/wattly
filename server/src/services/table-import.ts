@@ -174,7 +174,7 @@ export function toIsoDate(v: string): string | null {
   if (!s) return null;
   let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
   if (m) return parseDateFlexible(`${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`)?.iso ?? null;
-  m = /^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2}|\d{4})$/.exec(s);
+  m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})$/.exec(s);
   if (m) return parseDateFlexible(`${m[1]}/${m[2]}/${m[3].length === 2 ? `20${m[3]}` : m[3]}`)?.iso ?? null;
   if (/^\d{5}([.,]\d+)?$/.test(s)) {
     const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(Number(s.replace(',', '.'))) * 86400000);

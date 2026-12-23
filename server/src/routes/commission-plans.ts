@@ -88,7 +88,7 @@ commissionPlansRouter.post('/apply', (req, res) => {
 
 commissionPlansRouter.put('/:id', (req, res) => {
   const { plan, mandate } = assertPlan(req.user!, req.params.id);
-  const f = validatePlan(mandate, { ...plan, ...(req.body || {}) }, plan.id);
+  const f = validatePlan(mandate, { ...plan, ...req.body }, plan.id);
   sqlite
     .prepare(
       `UPDATE mandate_plans SET supplier_id = ?, client_type = ?, commodity = ?, offer_name = ?, level = ?, amount = ?, valid_from = ?, valid_to = ?, notes = ?, updated_at = ?

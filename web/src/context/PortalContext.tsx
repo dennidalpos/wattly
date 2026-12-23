@@ -83,7 +83,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   const running = portals.some((p) => p.job?.status === 'running');
 
   useEffect(() => {
-    reload();
+    void reload();
     const t = setInterval(reload, running ? 2500 : 60000);
     return () => clearInterval(t);
   }, [reload, running]);

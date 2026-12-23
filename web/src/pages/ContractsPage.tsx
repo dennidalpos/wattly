@@ -75,7 +75,7 @@ export function ContractsPage() {
   useEffect(() => {
     const t = setTimeout(load, 200);
     return () => clearTimeout(t);
-  }, [q, status, commodity, modeFilter]);
+  }, [q, status, commodity, modeFilter]); // eslint-disable-line react-hooks/exhaustive-deps -- load legge solo questi filtri
 
   const supplierOptions = useMemo(() => {
     const s = new Set<string>();

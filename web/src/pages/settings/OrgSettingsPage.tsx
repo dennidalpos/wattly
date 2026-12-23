@@ -24,7 +24,7 @@ export function OrgSettingsPage() {
     setLoadError('');
     api<{ settings: OrgSettings }>('/api/settings').then((r) => { const v = pick(r.settings); setS(v); markSaved(v); }).catch((e) => setLoadError((e as Error).message));
   };
-  useEffect(load, []);
+  useEffect(load, [markSaved]);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,7 +35,7 @@ export function OrgSettingsPage() {
       const v = pick(r.settings);
       setS(v); markSaved(v);
       toast.success(tr('Impostazioni salvate.'));
-      refresh();
+      void refresh();
     } catch (e2) {
       const fe = fieldErrorOf(e2);
       if (fe.field) setErr(fe); else toast.error(fe.text);

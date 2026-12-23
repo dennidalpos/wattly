@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { RotateCcw } from 'lucide-react';
 import { api, can } from '../api/client';
@@ -75,11 +75,11 @@ export function ExpiriesPage() {
       (!n || [c.clientName, c.supplierName, c.offerName, c.podPdr, c.supplyAddress, c.crmContractCode].some((v) => (v || '').toLowerCase().includes(n))));
   }, [contracts, q, supplier, commodity, agent]);
 
-  const inRange = (c: ContractRow, r: Range) => {
+  const inRange = useCallback((c: ContractRow, r: Range) => {
     const d = daysUntil(c.expiryDate) ?? 0;
     return r === '' ? true : r === 'expired' ? d < 0 : r === 'due' ? d <= warnDays : d >= 0 && d <= Number(r);
-  };
-  const rows = useMemo(() => found.filter((c) => inRange(c, range)), [found, range, warnDays]);
+  }, [warnDays]);
+  const rows = useMemo(() => found.filter((c) => inRange(c, range)), [found, range, inRange]);
   const ranges: Array<{ key: Range; label: string }> = [
     { key: '', label: tr('Tutte') },
     { key: 'due', label: tr('Da ricontattare') },

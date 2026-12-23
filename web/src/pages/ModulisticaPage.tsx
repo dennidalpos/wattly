@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle, CheckCircle2, Download, ExternalLink, RotateCcw,
@@ -95,7 +95,7 @@ export function ModulisticaPage() {
   /** Ultima ricerca chiesta: le risposte più vecchie si scartano. */
   const loadSeq = useRef(0);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     const seq = ++loadSeq.current;
     const qs = new URLSearchParams();
     if (supplierSlug) qs.set('supplierSlug', supplierSlug);
@@ -111,11 +111,11 @@ export function ModulisticaPage() {
     } catch (e) {
       if (seq === loadSeq.current) setLoadError((e as Error).message);
     }
-  };
+  }, [supplierSlug, category, statusFilter, fileTypeFilter, q]);
 
   useEffect(() => {
     void load();
-  }, [supplierSlug, category, statusFilter, fileTypeFilter]);
+  }, [supplierSlug, category, statusFilter, fileTypeFilter]); // eslint-disable-line react-hooks/exhaustive-deps -- il testo si cerca con «Cerca», non a ogni lettera
 
   /** Catalogo + fornitori trovati nei documenti (es. scaricati dal portale), senza doppioni, in ordine alfabetico. */
   const supplierOptions = useMemo(() => {
@@ -161,7 +161,7 @@ export function ModulisticaPage() {
     }
   };
 
-  const handleDelete = async (it: ModulisticaItem) => {
+  const handleDelete = useCallback(async (it: ModulisticaItem) => {
     if (!(await confirm(tr('Eliminare "{{fileName}}" dall\'archivio interno?', { fileName: it.fileName })))) return;
     try {
       await api(`/api/modulistica/${it.id}`, { method: 'DELETE' });
@@ -170,7 +170,7 @@ export function ModulisticaPage() {
     } catch (e) {
       toast.error(tr('Documento non rimosso: {{message}}', { message: (e as Error).message }));
     }
-  };
+  }, [confirm, toast, load]);
 
   const canManage = can(user, 'modulistica.manage');
   const resetFilters = () => { setSupplierSlug(''); setCategory(''); setStatusFilter(''); setFileTypeFilter(''); setQ(''); };
@@ -220,7 +220,7 @@ export function ModulisticaPage() {
         </>
       )
     }
-  ], [canManage]);
+  ], [canManage, handleDelete]);
   const table = useDataTable({ rows: data?.items || [], columns, rowKey: (it) => it.id, persistKey: 'modulistica', defaultSort: { key: 'supplierLabel' } });
 
   return (

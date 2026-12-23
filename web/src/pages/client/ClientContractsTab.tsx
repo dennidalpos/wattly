@@ -50,9 +50,10 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
     setCtForm(next);
     ctSnap.markSaved(next);
     ctSaved.current = next;
-  }, [suppliers]);
+  }, [suppliers]); // eslint-disable-line react-hooks/exhaustive-deps -- proposta solo all'arrivo del catalogo, non a ogni modifica del modulo
   // D14: "Nuova pratica" aperta con dati scritti e non salvati (confronto con il modulo proposto o con l'ultima pratica creata)
   const ctSnap = useFormSnapshot(`client-${clientId}-new-ct`, ctForm, { enabled: showCtForm, scope: `/clienti/${clientId}`, label: tr('Pratiche') });
+  const { markSaved: markCtSaved } = ctSnap;
   // Pulsanti del percorso in alto: ?pratica=ID apre la modifica, ?nuova=1 una pratica nuova (con ?da=ID stessa utenza)
   const [editing, setEditing] = useState<ContractRow | null>(null);
   const openEdit = (c: Row) => {
@@ -73,13 +74,13 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
       setShowCtForm(true);
     }
     setParams({}, { replace: true });
-  }, [params]);
+  }, [params]); // eslint-disable-line react-hooks/exhaustive-deps -- il comando nell'indirizzo si esegue una volta sola
   // I dati ripresi dalla pratica di partenza sono la proposta, non modifiche dell'utente
   useEffect(() => {
     if (!prefilled.current || !showCtForm) return;
     prefilled.current = false;
-    ctSnap.markSaved();
-  }, [showCtForm, ctForm]);
+    markCtSaved();
+  }, [showCtForm, ctForm, markCtSaved]);
   const closeCt = usePanelClose(ctSnap.dirty, () => { setShowCtForm(false); setRuleReport(null); if (ctSaved.current) { setCtForm(ctSaved.current); ctSnap.markSaved(ctSaved.current); } });
 
   // Importo previsto dal piano del mandato (D5): se il campo resta vuoto lo scrive il server al salvataggio
@@ -194,7 +195,7 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
         return <span className="line-clamp-2" title={t}>{t}</span>;
       }
     }
-  ], [media, clientId]);
+  ], [media, clientId, onChanged]);
   const ctTable = useDataTable({ rows: filteredContracts, columns: ctColumns, rowKey: (c) => c.id, persistKey: 'client-contracts', defaultSort: { key: 'expiryDate' } });
 
   return (

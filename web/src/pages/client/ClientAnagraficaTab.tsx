@@ -121,7 +121,7 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
       setFieldErr(errFieldName ? { field: errFieldName, text: (ex as Error).message } : null);
       const dupId = ex instanceof ApiError ? Number(ex.data.duplicateClientId) || 0 : 0;
       if (dupId) {
-        if (await confirm({ title: tr('Anagrafica non salvata'), message: tr('{{message}} Le modifiche fatte qui non vengono salvate.', { message: (ex as Error).message }), confirmLabel: tr('Apri la scheda esistente') })) { allowLeave(); navigate(`/clienti/${dupId}`); }
+        if (await confirm({ title: tr('Anagrafica non salvata'), message: tr('{{message}} Le modifiche fatte qui non vengono salvate.', { message: (ex as Error).message }), confirmLabel: tr('Apri la scheda esistente') })) { allowLeave(); void navigate(`/clienti/${dupId}`); }
       } else {
         toast.error(tr('Anagrafica non salvata: {{message}}', { message: (ex as Error).message }));
       }

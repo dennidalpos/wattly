@@ -20,10 +20,12 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: |
+            package-lock.json
             server/package-lock.json
             web/package-lock.json
       - name: Dependencies
         run: |
+          npm ci
           npm ci --prefix server
           npm ci --prefix web
       # Before the checks: the security check opens the built home page

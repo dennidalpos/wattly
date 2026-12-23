@@ -197,7 +197,7 @@ try {
     chk.check((r.body.suppliers || []).some((s) => s.slug === String(sup.slug).toLowerCase()), 'elenco fornitori dell\'archivio restituito', JSON.stringify(r.body.suppliers));
 
     // Formato non previsto, inviato senza passare dalla pagina: 400 con il motivo e nulla di salvato
-    const saved = async () => JSON.stringify([fs.readdirSync(path.join(DATA, 'modulistica'), { recursive: true }).sort(), (await admin.call('GET', '/api/modulistica?showRemoved=1')).body.items.map((it) => it.fileName)]);
+    const saved = async () => JSON.stringify([fs.readdirSync(path.join(DATA, 'modulistica'), { recursive: true }).map(String).sort(), (await admin.call('GET', '/api/modulistica?showRemoved=1')).body.items.map((it) => it.fileName)]);
     const savedBefore = await saved();
     chk.check(savedBefore.split('cte_prova.pdf').length === 3, 'modulo valido presente su disco e in archivio', savedBefore);
     for (const [name, shownExt] of [['modulo.EXE', '.exe'], ['modulo', 'senza estensione']]) {

@@ -130,8 +130,8 @@ export function PdfUniversalPage() {
 
   useEffect(() => {
     const cid = searchParams.get('clientId');
-    if (cid) loadFromClient(cid);
-  }, []);
+    if (cid) void loadFromClient(cid);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- solo il cliente indicato nell'indirizzo all'apertura
 
   const setV = (k: string, val: string) => {
     setValues((p) => ({ ...p, [k]: val }));
@@ -162,7 +162,7 @@ export function PdfUniversalPage() {
     if (dupId) {
       if (await confirm({ title: tr('Cliente già presente'), message, confirmLabel: tr('Apri la scheda esistente') })) {
         allowLeave();
-        nav(`/clienti/${dupId}`);
+        void nav(`/clienti/${dupId}`);
         return false;
       }
     }
@@ -497,7 +497,7 @@ export function PdfUniversalPage() {
             onChange={(e) => {
               const cid = e.target.value;
               setSelectedClientId(cid);
-              if (cid && !parsedSummary) loadFromClient(cid);
+              if (cid && !parsedSummary) void loadFromClient(cid);
             }}
             className="flex-1 min-w-0"
           >

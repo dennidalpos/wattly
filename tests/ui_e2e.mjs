@@ -568,7 +568,7 @@ try {
 
     group('Pagina iniziale', async () => {
       // Scelta su un altro PC: vale già al primo accesso da un browser senza copia delle preferenze
-      const own = await session(srv.base, 'UiTest/1.0');
+      const own = session(srv.base, 'UiTest/1.0');
       await A.call('POST', '/api/users', { username: 'avvio', password: 'AgenteProva2027', fullName: 'Avvio Prova', roleId: await roleId(A, 'admin') });
       await own.login('avvio', 'AgenteProva2027', PASSWORD);
       await own.call('PUT', '/api/preferences/ui.startPage', { value: '/pratiche/contratti' });
@@ -602,6 +602,21 @@ try {
       await p.click('button', 'Riprova');
       await p.until(`${noAlert} && !!document.querySelector('main table')`, 'Modulistica caricata con Riprova');
       check(true, 'modulistica: errore di caricamento visibile, Riprova carica i documenti');
+      // Eliminando un documento l'elenco si ricarica con i filtri scelti adesso, non con quelli dell'apertura
+      const doc = new FormData();
+      for (const [k, v] of Object.entries({ supplierSlug: 'generale', supplierLabel: 'Generale', category: 'CTE' })) doc.append(k, v);
+      doc.append('file', new Blob(['prova']), 'da-eliminare.csv');
+      const up = await A.call('POST', '/api/modulistica/upload', doc);
+      check(up.status < 300, 'modulistica: documento di prova caricato', JSON.stringify(up.body));
+      await p.choose('Categoria', 'CTE');
+      await p.see('da-eliminare.csv');
+      await p.eval("(() => { const f = window.fetch; window.__lists = []; window.fetch = (u, o) => { if (/modulistica\\?/.test(String(u))) window.__lists.push(String(u)); return f(u, o); }; })()");
+      await p.click('button', 'Elimina da-eliminare.csv');
+      await p.click('button', 'Conferma');
+      await p.until('window.__lists.length > 0', 'elenco ricaricato dopo l\'eliminazione');
+      const asked = await p.eval('window.__lists.at(-1)');
+      check(asked.includes('category=CTE'), 'modulistica: dopo un\'eliminazione restano i filtri scelti', asked);
+      await p.choose('Categoria', '');
       await p.eval('window.__fail = /modulistica/');
       await p.eval("document.querySelector('main form').requestSubmit()");
       await p.until(failed('Dati non caricati'), 'errore nella ricerca');

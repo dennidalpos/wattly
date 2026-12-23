@@ -336,7 +336,7 @@ export function UsersAdminPage() {
       setRoles(r.roles);
     } catch (e) { flash((e as Error).message, true); }
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => { void load(); }, []);
 
   const flash = (m: string, isErr = false) => { setMsg(isErr ? '' : m); setErr(isErr ? m : ''); setOrphanOf(null); };
 
@@ -361,7 +361,7 @@ export function UsersAdminPage() {
   const resetPassword = async (u: UserRow) => {
     const pwd = tempPassword();
     if (!(await confirm(tr('Generare una nuova password provvisoria per {{fullName}}? Le sue sessioni aperte verranno chiuse.', { fullName: u.fullName })))) return;
-    patch(u, { newPassword: pwd }, tr('Nuova password provvisoria per {{username}}: {{pwd}} (da cambiare al primo accesso).', { username: u.username, pwd }));
+    await patch(u, { newPassword: pwd }, tr('Nuova password provvisoria per {{username}}: {{pwd}} (da cambiare al primo accesso).', { username: u.username, pwd }));
   };
 
 

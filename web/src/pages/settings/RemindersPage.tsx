@@ -32,7 +32,7 @@ export function RemindersPage() {
     setLoadError('');
     api<Status>('/api/reminders').then(show).catch((e) => setLoadError((e as Error).message));
   };
-  useEffect(load, []);
+  useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps -- solo all'apertura della pagina
 
   const act = async (kind: 'save' | 'test' | 'run', fn: () => Promise<void>) => {
     setErr(null); setBusy(kind);

@@ -147,7 +147,7 @@ contractsRouter.post('/validate-rules', async (req, res, next) => {
     if (clientId) {
       const client = await assertClientAccess(clientId, req.user!);
       if (!client) { res.status(404).json({ error: 'Cliente non trovato o accesso negato' }); return; }
-      clientObj = { ...client, ...(b.clientOverride || {}) };
+      clientObj = { ...client, ...b.clientOverride };
 
       const mRows = await db.select({ category: mediaFiles.category }).from(mediaFiles).where(eq(mediaFiles.clientId, clientId));
       mediaCats = mRows.map((m) => m.category);
@@ -155,7 +155,7 @@ contractsRouter.post('/validate-rules', async (req, res, next) => {
       if (b.supplyPointId) {
         const spRows = await db.select().from(supplyPoints).where(eq(supplyPoints.id, Number(b.supplyPointId))).limit(1);
         if (spRows[0] && spRows[0].clientId === clientId) {
-          spObj = { ...spRows[0], ...(b.supplyPointOverride || {}) };
+          spObj = { ...spRows[0], ...b.supplyPointOverride };
         }
       }
     }

@@ -143,7 +143,7 @@ export function fillPdfTemplateBytes(
 
   pushBytes(new Uint8Array([37, 80, 68, 70, 45, 49, 46, 52, 10, 37, 0xE2, 0xE3, 0xCF, 0xD3, 10]));
 
-  const offsets = new Array<number>(maxId + 1).fill(0);
+  const offsets = Array.from({ length: maxId + 1 }, () => 0);
   for (let id = 1; id <= maxId; id++) {
     if (objects[id]) {
       offsets[id] = pos;
@@ -261,7 +261,7 @@ function parseTopLevelPdfDict(objBody: string): Record<string, PdfDictVal> {
     let name = '';
     while (i < n) {
       const c = head[i];
-      if (/[\s<>()\[\]{}\/]/.test(c)) break;
+      if (/[\s<>()[\]{}/]/.test(c)) break;
       name += c;
       i++;
     }

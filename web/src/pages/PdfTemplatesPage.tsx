@@ -19,7 +19,7 @@ export function PdfTemplatesPage() {
       .then((r) => { const v = r.settings || { agencyName: '', subtitle: '', versionLabel: '', defaultFooterNote: '' }; setF(v); markSaved(v); })
       .catch((e) => setError((e as Error).message));
   };
-  useEffect(load, []);
+  useEffect(load, [markSaved]);
   if (error) return <LoadError message={error} onRetry={load} />;
   if (!f) return <PageSkeleton />;
 

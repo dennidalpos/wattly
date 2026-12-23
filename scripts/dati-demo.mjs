@@ -12,7 +12,7 @@ const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10
 /** Partita IVA con la cifra di controllo giusta. */
 function vatNumber(n) {
   const d = String(n).padStart(10, '0');
-  const sum = [...d].reduce((s, c, i) => { const x = Number(c) * (i % 2 ? 2 : 1); return s + (x > 9 ? x - 9 : x); }, 0);
+  const sum = Array.from(d).reduce((s, c, i) => { const x = Number(c) * (i % 2 ? 2 : 1); return s + (x > 9 ? x - 9 : x); }, 0);
   return d + ((10 - (sum % 10)) % 10);
 }
 

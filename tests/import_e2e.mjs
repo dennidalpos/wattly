@@ -166,7 +166,7 @@ try {
     fd.append('mapping', JSON.stringify((await A.call('POST', '/api/io/import/table/columns', file())).body.mapping));
     fd.append('dryRun', 'false');
     await A.call('POST', '/api/io/import/table', fd);
-    const list = (await A.call('GET', '/api/clients')).body.clients.filter((x) => /^TELEFONI/.test(x.displayName)).sort((x, y) => y.displayName.localeCompare(x.displayName));
+    const list = (await A.call('GET', '/api/clients')).body.clients.filter((x) => String(x.displayName).startsWith('TELEFONI')).sort((x, y) => y.displayName.localeCompare(x.displayName));
     return Promise.all(list.map(async (x) => { const c = (await A.call('GET', `/api/clients/${x.id}`)).body.client; return [c.telAziendale, c.telefonoFisso]; }));
   };
   const phoneGot = JSON.stringify(await phones());
@@ -386,19 +386,19 @@ try {
   const long = new FormData();
   long.append('file', new Blob([['Nominativo', ...Array.from({ length: 5001 }, (_, i) => `Cliente ${i}`)].join('\n')]), 'lungo.csv');
   const lr = await A.call('POST', '/api/io/import/table/columns', long);
-  check(lr.status === 400 && /^Il file ha 5001 /.test(lr.body.error), 'oltre 5000 righe: errore chiaro, niente righe perse in silenzio', lr.body.error);
+  check(lr.status === 400 && String(lr.body.error).startsWith('Il file ha 5001 '), 'oltre 5000 righe: errore chiaro, niente righe perse in silenzio', lr.body.error);
   check(!('sheets' in lr.body), 'CSV oltre 5000 righe: nessun foglio da scegliere', JSON.stringify(lr.body));
 
   // Foglio predefinito che non si legge: motivo ed elenco dei fogli, un altro si importa (#85)
   const tooLong = await book([['Archivio', [['Cliente'], ...Array.from({ length: 5001 }, (_, i) => [`Cliente ${i}`])]], ['Pochi', [['Note', 'Cliente'], ['x', 'FOGLIO SCELTO']]]]);
   for (const extra of [undefined, { mapping: '{"displayName":0}', dryRun: 'false' }]) {
     const r = await sheetCall(tooLong, '', extra);
-    check(r.status === 400 && /^Il foglio ha 5001 /.test(r.body.error) && r.body.sheet === 'Archivio' && r.body.sheets?.join() === 'Archivio,Pochi', `primo foglio oltre 5000 righe: motivo ed elenco dei fogli (${extra ? 'importazione' : 'colonne'})`, JSON.stringify(r.body));
+    check(r.status === 400 && String(r.body.error).startsWith('Il foglio ha 5001 ') && r.body.sheet === 'Archivio' && r.body.sheets?.join() === 'Archivio,Pochi', `primo foglio oltre 5000 righe: motivo ed elenco dei fogli (${extra ? 'importazione' : 'colonne'})`, JSON.stringify(r.body));
   }
   const few = (await sheetCall(tooLong, 'Pochi')).body;
   check(few.sheet === 'Pochi' && few.mapping?.displayName === 1 && names(await sheetCall(tooLong, 'Pochi', { mapping: JSON.stringify(few.mapping), dryRun: 'false' })) === 'FOGLIO SCELTO', 'primo foglio oltre 5000 righe: un altro foglio si importa', JSON.stringify([few.sheet, few.mapping]));
   const blank = (await sheetCall(await book([['Vuoto', [['Cliente'], [' '], [' ']]], ['Pieno', [['Cliente'], ['FOGLIO PIENO']]]]))).body;
-  check(/^Il foglio non contiene righe di dati/.test(blank.error) && blank.sheets?.join() === 'Vuoto,Pieno', 'primo foglio con sole celle vuote: motivo ed elenco dei fogli', JSON.stringify(blank));
+  check(String(blank.error).startsWith('Il foglio non contiene righe di dati') && blank.sheets?.join() === 'Vuoto,Pieno', 'primo foglio con sole celle vuote: motivo ed elenco dei fogli', JSON.stringify(blank));
   const broken = await sheetCall(Buffer.from('non è un file Excel'));
   check(broken.status === 400 && /non leggibile/.test(broken.body.error) && !('sheets' in broken.body), 'file che non si apre: solo l\'errore', JSON.stringify(broken.body));
 
@@ -413,14 +413,14 @@ try {
   const kindSim = await importText(kindCsv, true);
   const kindImp = await importText(kindCsv);
   check(kindImp.contracts === kinds.length && JSON.stringify(kindSim) === JSON.stringify(kindImp), 'tipo prezzo: stesso esito in simulazione e importazione', JSON.stringify(kindImp));
-  const kindContracts = async (who = A) => (await who.call('GET', '/api/contracts')).body.contracts.filter((x) => /^TP-/.test(x.crmContractCode || '')).sort((a, b) => a.crmContractCode.localeCompare(b.crmContractCode));
+  const kindContracts = async (who = A) => (await who.call('GET', '/api/contracts')).body.contracts.filter((x) => (x.crmContractCode || '').startsWith('TP-')).sort((a, b) => a.crmContractCode.localeCompare(b.crmContractCode));
   const kc = await kindContracts();
   check(kc.map((x) => x.priceType).join() === kinds.map(([, p]) => p).join(), 'tipo prezzo importato', kc.map((x) => x.priceType).join());
   const kindNotes = 'Tipo prezzo non valido nel file: A sorpresa';
   check(kindImp.outcomes.filter((x) => /Tipo prezzo non valido/.test(x.detail)).length === 1 && kindImp.outcomes[6].detail.includes(kindNotes), 'tipo prezzo sconosciuto detto nell\'esito', kindImp.outcomes[6].detail);
   const kindClient = (await A.call('GET', `/api/clients/${kc[0].clientId}`)).body;
   check(kindClient.contracts.filter((x) => x.notes).length === 1 && kindClient.contracts.find((x) => x.crmContractCode === 'TP-6').notes === kindNotes, 'tipo prezzo sconosciuto tenuto nelle note della pratica');
-  check((await A.call('GET', '/api/contracts?priceType=MISTA')).body.contracts.filter((x) => /^TP-/.test(x.crmContractCode || '')).length === 3, 'filtro MISTA: trova le pratiche ibride');
+  check((await A.call('GET', '/api/contracts?priceType=MISTA')).body.contracts.filter((x) => (x.crmContractCode || '').startsWith('TP-')).length === 3, 'filtro MISTA: trova le pratiche ibride');
   // Esportata e reimportata nel portafoglio dell'agente: stessi tipi prezzo
   const exported = String((await A.call('GET', '/api/io/export/csv')).body);
   await importText(exported, false, { agentId: String(gid) });
@@ -434,7 +434,7 @@ try {
   const uc = (await sheetCall(xlsxOut, undatedSheet)).body;
   check(uc.headers?.[uc.mapping?.ctPriceType] === 'Tipo', 'foglio senza scadenza: colonna del tipo prezzo abbinata', JSON.stringify([uc.headers, uc.mapping]));
   await sheetCall(xlsxOut, undatedSheet, { mapping: JSON.stringify(uc.mapping), dryRun: 'false', agentId: String(gid) });
-  const ug = (await G.call('GET', '/api/contracts')).body.contracts.filter((x) => /^DA-/.test(x.crmContractCode || '')).map((x) => `${x.priceType} ${x.crmContractCode}`).sort();
+  const ug = (await G.call('GET', '/api/contracts')).body.contracts.filter((x) => (x.crmContractCode || '').startsWith('DA-')).map((x) => `${x.priceType} ${x.crmContractCode}`).sort();
   check(ug.join() === undated.map((x) => x.join(' ')).sort().join(), 'foglio senza scadenza reimportato: FIX, VAR e MISTA uguali', ug.join());
   // Le stesse regole quando la pratica si salva dall'app o da un altro programma
   const kNew = await A.call('POST', '/api/contracts', { clientId: bianchi.id, supplierName: 'Alfa Energia', commodity: 'LUCE', priceType: 'HYBRID' });

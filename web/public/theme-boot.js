@@ -9,5 +9,5 @@
     ['data-theme', 'data-accent', 'data-density', 'data-text'].forEach(function (k) {
       if (typeof saved[k] === 'string') document.documentElement.setAttribute(k, saved[k]);
     });
-  } catch (e) { /* copia locale assente o illeggibile: aspetto di base */ }
+  } catch { /* copia locale assente o illeggibile: aspetto di base */ }
 })();

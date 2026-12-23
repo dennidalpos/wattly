@@ -5,7 +5,13 @@
   "rules": {
     // Values from requests and database rows are `unknown` and go through String() on purpose
     "typescript/no-base-to-string": "off",
-    "typescript/restrict-template-expressions": "off"
+    "typescript/restrict-template-expressions": "off",
+    // React Compiler rules: the compiler is not used, and pages load their data in an effect
+    "react/set-state-in-effect": "off",
+    "react/refs": "off",
+    "react/purity": "off",
+    "react/immutability": "off",
+    "react/no-did-update-set-state": "off"
   },
   "overrides": [
     {
@@ -14,5 +20,5 @@
       "rules": { "typescript/no-floating-promises": "off" }
     }
   ],
-  "ignorePatterns": ["**/dist/**", "documentazione/**", "data/**"]
+  "ignorePatterns": ["**/dist/**", "documentazione/**", "data/**", "server/src/private/**", "tests/private/**"]
 }

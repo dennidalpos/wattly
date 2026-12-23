@@ -48,7 +48,8 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
   // `open` cambia a ogni apertura del pannello: la fotografia del modulo riparte anche riaprendo la stessa riga
   const [open, setOpen] = useState(0);
   const snap = useFormSnapshot('mandate-plan', form, { enabled: form != null });
-  useEffect(() => { if (open) snap.markSaved(); }, [open]);
+  const { markSaved } = snap;
+  useEffect(() => { if (open) markSaved(); }, [open, markSaved]);
 
   const { plans, mandates } = data;
   // Un'agenzia senza elenco fornitori li ammette tutti: serve il catalogo

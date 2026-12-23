@@ -122,7 +122,7 @@ describe('lettura bollette', () => {
     const year = (row: string) => analyzeText(`BOLLETTA\nPOD: IT001E12345678\nConsumo annuo (dal 01.03.2025 al 28.02.2026) F1 F2 F3 Tot. consumo\n${row}`, { ocr: true }).candidates.find((c) => c.field === 'consumoAnnuo')?.value;
     assert.equal(year('1.165 kWh 1.083 kWh 1.985 kWh 4.233 kWh'), '4233');
     assert.equal(year('1.165 kWh 1.083 kWh 1.985 kWh 4.733 kWh'), undefined);
-    const use = (rows: string[]) => gasUseCategory(rows, rows.findIndex((r) => /^Tipologia d'uso/.test(r)), true);
+    const use = (rows: string[]) => gasUseCategory(rows, rows.findIndex((r) => r.startsWith("Tipologia d'uso")), true);
     assert.equal(use(['Riscaldamento + uso cottura cibi e/', "Tipologia d'uso i i e", 'porog o produzione di acqua calda sanitaria']), 'C3');
     assert.equal(use(['Altro', "Tipologia d'uso i i e", 'porog o produzione di acqua calda sanitaria']), null);
     assert.equal(use(["Tipologia d'uso: Uso cottura cibi"]), 'C2');
@@ -596,9 +596,9 @@ describe('piani del portale', () => {
     const add = sqlite.prepare("INSERT INTO commission_plans (portal_id, user_id, gestore, tipologia, offerta, importo, pdf_path, synced_at) VALUES (?, ?, ?, ?, ?, 10, 'piano.pdf', ?)");
     for (const [p, g, tip, off] of [[one, 'Alfa', 'Da nascondere', 'A1'], [one, 'Alfa', 'Luce', 'A2'], [two, 'Alfa', 'Da nascondere', 'A3'], [one, 'Beta', null, 'B1'], [one, 'Gamma', 'Mai vista', 'G1']] as const) add.run(p, user, g, tip, off, now);
     const calls: string[] = [];
-    const offers = (connector?: Parameters<typeof portalPlansOf>[1]) => portalPlansOf(user, connector).map((r) => r.offerta).sort().join('|');
+    const offers = (connector?: Parameters<typeof portalPlansOf>[1]) => portalPlansOf(user, connector).map((r) => String(r.offerta)).sort().join('|');
     const hiddenPlans = (entries: Array<{ tipologia: string | null; offerta: string | null }>) => {
-      calls.push(entries.map((e) => e.offerta).sort().join('+'));
+      calls.push(entries.map((e) => String(e.offerta)).sort().join('+'));
       return entries.map((e) => e.tipologia === 'Da nascondere');
     };
     assert.equal(offers({ hiddenPlans }), 'A2|B1|G1', 'vuote e sconosciute visibili');

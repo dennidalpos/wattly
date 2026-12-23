@@ -74,7 +74,7 @@ export function ClientDetailPage() {
 
   const [error, setError] = useState('');
   const firstLoad = () => { setError(''); load().catch((e) => setError((e as Error).message)); };
-  useEffect(firstLoad, [id]);
+  useEffect(firstLoad, [id]); // eslint-disable-line react-hooks/exhaustive-deps -- si ricarica solo cambiando cliente
 
   const copyForPortal = async () => {
     if (!data) return;

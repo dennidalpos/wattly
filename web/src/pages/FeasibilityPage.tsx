@@ -52,7 +52,7 @@ export function FeasibilityPage() {
       if (c.clients.some((x) => String(x.id) === client)) setSimClientId(client!);
     }).catch((e) => setError((e as Error).message));
   };
-  useEffect(load, []);
+  useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps -- solo all'apertura: l'indirizzo dà la scelta iniziale
   const selected = suppliers?.find((s) => String(s.id) === supplierId) || null;
 
   const attempt = async (run: () => Promise<void>) => {

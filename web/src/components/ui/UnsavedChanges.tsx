@@ -130,7 +130,7 @@ export function useGuardedLink(): (e: React.MouseEvent, to: string) => void {
   return useCallback((e: React.MouseEvent, to: string) => {
     if (!dirty || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
-    void confirmLeave().then((ok) => { if (ok) navigate(to); });
+    void confirmLeave().then((ok) => { if (ok) void navigate(to); });
   }, [dirty, confirmLeave, navigate]);
 }
 

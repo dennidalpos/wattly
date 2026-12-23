@@ -1,4 +1,4 @@
-// Verifica completa del gestionale: controllo dei tipi (server e interfaccia), test unitari, tutte le prove end-to-end.
+// Verifica completa del gestionale: lint, controllo dei tipi (server e interfaccia), test unitari, tutte le prove end-to-end.
 // Nessuna prova usa il database reale: ognuna avvia il server su una cartella dati temporanea e una porta dedicata.
 // Uso (dalla cartella del progetto):  npm run verifica   (oppure npm run test:e2e)
 import { spawn, spawnSync } from 'node:child_process';
@@ -11,6 +11,7 @@ const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pdaOut = fs.mkdtempSync(path.join(os.tmpdir(), 'pda_e2e_'));
 const tsc = (dir) => [path.join(APP, dir, 'node_modules', 'typescript', 'bin', 'tsc'), '--noEmit', '-p', path.join(APP, dir)];
 const steps = [
+  { name: 'Lint', args: [path.join(APP, 'node_modules', 'oxlint', 'bin', 'oxlint'), '--type-aware', '--max-warnings=0'], expectCode: 0 },
   { name: 'Tipi server', args: tsc('server'), expectCode: 0 },
   { name: 'Tipi interfaccia', args: tsc('web'), expectCode: 0 },
   { name: 'Test unitari', cwd: path.join(APP, 'server'), args: ['--import', 'tsx', '--test', 'test/regole.test.ts', 'test/i18n.test.ts', 'test/journey.test.ts', 'test/pda-engine.test.ts', 'test/heic-preview.test.ts', 'test/agency-name.test.ts', 'test/portal-schedule.test.ts'], expectCode: 0 },
@@ -47,7 +48,7 @@ function killTree(child) {
 function runStep(s) {
   return new Promise((resolve) => {
     const t0 = Date.now();
-    const child = spawn(process.execPath, s.args, { cwd: s.cwd || APP, env: { ...process.env, ...(s.env || {}) }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, s.args, { cwd: s.cwd || APP, env: { ...process.env, ...s.env }, stdio: ['ignore', 'pipe', 'pipe'] });
     const chunks = [];
     child.stdout.on('data', (d) => chunks.push(d));
     child.stderr.on('data', (d) => chunks.push(d));

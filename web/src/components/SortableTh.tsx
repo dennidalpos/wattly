@@ -56,7 +56,7 @@ export function useTableSort<T, K extends string>(
       return sort.dir === 'asc' ? cmp : -cmp;
     });
     return copy;
-  }, [rows, sort, accessors]);
+  }, [rows, sort.key, sort.dir, accessors]);
 
   return { sort, toggleSort, setSort, sorted };
 }

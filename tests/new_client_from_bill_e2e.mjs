@@ -132,10 +132,10 @@ try {
   const before = db.prepare('SELECT COUNT(*) as n FROM clients').get().n;
   const badCap = await create([{ commodity: 'LUCE', code: '', cap: '4610' }]);
   const badNum = await create([{ commodity: 'LUCE', code: '', consumoAnnuo: 'tanto' }]);
-  check(badCap.status === 400 && /^Utenza 1: CAP/.test(badCap.body.error) && badNum.status === 400 && db.prepare('SELECT COUNT(*) as n FROM clients').get().n === before, 'CAP e numero non validi: errore e nessuna scheda', JSON.stringify([badCap.body, badNum.body]));
+  check(badCap.status === 400 && String(badCap.body.error).startsWith('Utenza 1: CAP') && badNum.status === 400 && db.prepare('SELECT COUNT(*) as n FROM clients').get().n === before, 'CAP e numero non validi: errore e nessuna scheda', JSON.stringify([badCap.body, badNum.body]));
 
   // Formato non previsto, inviato senza passare dalla pagina: 400 con il motivo e nulla di salvato
-  const saved = () => JSON.stringify([files().sort(), ...['clients', 'supply_points', 'media_files'].map((t) => db.prepare(`SELECT COUNT(*) as n FROM ${t}`).get().n)]);
+  const saved = () => JSON.stringify([files().map(String).sort(), ...['clients', 'supply_points', 'media_files'].map((t) => db.prepare(`SELECT COUNT(*) as n FROM ${t}`).get().n)]);
   const savedBefore = saved();
   for (const route of ['analyze', 'create-client']) {
     for (const [name, shownExt] of [['bolletta.TXT', '.txt'], ['bolletta', 'senza estensione']]) {

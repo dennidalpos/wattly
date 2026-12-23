@@ -215,7 +215,7 @@ export function validateEmail(v?: string | null): boolean {
 export function validatePhone(v?: string | null): boolean {
   const s = String(v || '').trim();
   if (!s) return true;
-  if (!/^[+\d][\d\s\-\/().]{5,20}$/.test(s)) return false;
+  if (!/^[+\d][\d\s\-/().]{5,20}$/.test(s)) return false;
   const digits = s.replace(/\D/g, '');
   return digits.length >= 6 && digits.length <= 15;
 }
@@ -234,7 +234,7 @@ export function parseDateFlexible(s?: string | null): { dd: number; mm: number; 
   if (m) {
     yyyy = parseInt(m[1], 10); mm = parseInt(m[2], 10); dd = parseInt(m[3], 10);
   } else {
-    m = raw.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
+    m = raw.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
     if (!m) return null;
     dd = parseInt(m[1], 10); mm = parseInt(m[2], 10); yyyy = parseInt(m[3], 10);
   }

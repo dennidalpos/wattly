@@ -159,7 +159,7 @@ export function NewClientFromDocPage() {
       if (reading.current !== mine) return;
       setRes(r);
       const s = r.suggestion;
-      setClient({ ...EMPTY_CLIENT, ...(s?.client || {}) });
+      setClient({ ...EMPTY_CLIENT, ...s?.client });
       setConf(s?.confidence || {});
       setSps(
         s && s.supplyPoints.length
@@ -207,7 +207,7 @@ export function NewClientFromDocPage() {
       const r = await api<{ clientId: number }>('/api/extraction/create-client', { method: 'POST', body: fd });
       toast.success(tr('Cliente creato.'));
       allowLeave();
-      navigate(`/clienti/${r.clientId}`);
+      void navigate(`/clienti/${r.clientId}`);
     } catch (e) {
       setErr((e as Error).message);
       if (e instanceof ApiError) {
@@ -231,7 +231,7 @@ export function NewClientFromDocPage() {
       await api('/api/media/upload', { method: 'POST', body: fd });
       toast.success(tr('Documento allegato alla scheda esistente.'));
       allowLeave();
-      navigate(`/clienti/${clientId}/allegati`);
+      void navigate(`/clienti/${clientId}/allegati`);
     } catch (e) {
       setErr((e as Error).message);
     } finally {

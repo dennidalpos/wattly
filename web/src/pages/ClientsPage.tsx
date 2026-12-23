@@ -76,7 +76,7 @@ export function ClientsPage() {
       next.delete('nuovo');
       setSearchParams(next, { replace: true });
     }
-  }, [searchParams]);
+  }, [searchParams, setSearchParams]);
 
   const [newForm, setNewForm] = useState(EMPTY_CLIENT);
   // D14: nuovo cliente rapido aperto con dati scritti e non salvati.
@@ -104,7 +104,7 @@ export function ClientsPage() {
   useEffect(() => {
     const t = setTimeout(load, 200);
     return () => clearTimeout(t);
-  }, [q, type]);
+  }, [q, type]); // eslint-disable-line react-hooks/exhaustive-deps -- load legge solo questi filtri
 
   const agentsList = useMemo(() => {
     const s = new Set<string>();
@@ -178,13 +178,13 @@ export function ClientsPage() {
       });
       setShowNew(false);
       allowLeave();
-      nav(`/clienti/${res.client.id}`);
+      void nav(`/clienti/${res.client.id}`);
     } catch (ex) {
       const dupId = ex instanceof ApiError ? Number(ex.data.duplicateClientId) || 0 : 0;
       if (dupId && (await confirm({ title: tr('Cliente già presente'), message: (ex as Error).message, confirmLabel: tr('Apri la scheda esistente') }))) {
         setShowNew(false);
         allowLeave();
-        nav(`/clienti/${dupId}`);
+        void nav(`/clienti/${dupId}`);
         return;
       }
       if (dupId) return;

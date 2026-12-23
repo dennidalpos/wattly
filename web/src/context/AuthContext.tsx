@@ -63,8 +63,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    loadOrg();
-    refresh();
+    void loadOrg();
+    void refresh();
     window.addEventListener(PASSWORD_CHANGE_EVENT, refresh);
     return () => window.removeEventListener(PASSWORD_CHANGE_EVENT, refresh);
   }, []);

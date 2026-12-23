@@ -91,7 +91,7 @@ export function GlobalSearch({ pages, onClose }: { pages: PageLink[]; onClose: (
   const go = (item: Item | undefined) => {
     if (!item) return;
     onClose();
-    navigate(item.to);
+    void navigate(item.to);
   };
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (items.length === 0) return;

@@ -92,7 +92,8 @@ export function ContractEditPanel({ contract, onClose, onSaved }: { contract: Co
   const [saving, setSaving] = useState(false);
   const toast = useToast();
   const snap = useFormSnapshot('contract-quick-edit', editing, { enabled: editing != null });
-  useEffect(() => { setEditing(contract); snap.markSaved(contract); }, [contract]);
+  const { markSaved } = snap;
+  useEffect(() => { setEditing(contract); markSaved(contract); }, [contract, markSaved]);
   const close = usePanelClose(snap.dirty, onClose);
   const setE = <F extends keyof ContractRow>(k: F, v: ContractRow[F]) => setEditing((p) => (p ? { ...p, [k]: v } : p));
 

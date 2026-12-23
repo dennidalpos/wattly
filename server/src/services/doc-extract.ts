@@ -213,7 +213,7 @@ export function parseAddress(raw: string): ParsedAddress | null {
   );
   const m = s.match(re);
   if (!m) return null;
-  let via = m[1].trim().replace(/[,\-]+$/, '').trim();
+  let via = m[1].trim().replace(/[,-]+$/, '').trim();
   let civico = (m[2] || '').replace(/\s+/g, '') || null;
   if (!civico) {
     const mv = via.match(/^(.*?\D)\s+(\d+[A-Z]?)$/);

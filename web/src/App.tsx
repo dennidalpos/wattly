@@ -302,7 +302,7 @@ function UiPrefsEffects() {
     // Su un PC nuovo la scelta arriva dal server: "Oggi" non è ancora la risposta
     if (startPage === '/' && !synced) return;
     sessionStorage.setItem(START_DONE_KEY, '1');
-    if (location.pathname === '/' && startPage !== '/') navigate(startPage, { replace: true });
+    if (location.pathname === '/' && startPage !== '/') void navigate(startPage, { replace: true });
   }, [ready, synced, startPage, location.pathname, navigate]);
   return null;
 }

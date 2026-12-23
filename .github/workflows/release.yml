@@ -32,6 +32,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
+      - run: npm ci
       - run: npm ci --prefix server
       - run: npm ci --prefix web
       - run: npm run build

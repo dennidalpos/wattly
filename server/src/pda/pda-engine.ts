@@ -210,7 +210,7 @@ export async function fillPdaTemplate(
         if (!raw) { result.skippedEmpty++; continue; }
         const size = spec.size ?? 8.5;
         if (spec.cellPitch && raw.length <= (spec.combCells ?? Infinity)) {
-          [...raw].forEach((ch, i) => {
+          Array.from(raw).forEach((ch, i) => {
             const w = font.widthOfTextAtSize(ch, size);
             drawVisualText(page, ch, spec.x + dx + i * spec.cellPitch! + (spec.cellPitch! - w) / 2, spec.y, size, font);
           });

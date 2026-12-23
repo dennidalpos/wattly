@@ -117,7 +117,7 @@ mandatesRouter.post('/', (req, res) => {
 mandatesRouter.put('/:id', (req, res) => {
   const user = req.user!;
   const m = assertMandateAccess(user, Number(req.params.id));
-  const f = mandateFields({ ...m, ...(req.body || {}) });
+  const f = mandateFields({ ...m, ...req.body });
   assertNoDuplicateMandate(m.userId, f, m.id);
   const now = new Date().toISOString();
   const updated = inTransaction(() => {

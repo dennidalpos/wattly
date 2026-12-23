@@ -65,7 +65,7 @@ export function contentDisposition(kind: 'inline' | 'attachment', fileName: stri
 /** Errori: i messaggi delle eccezioni applicative arrivano all'utente, i dettagli tecnici restano nel registro del server. */
 export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction) {
   if (err instanceof HttpError) {
-    res.status(err.status).json({ ...(err.details || {}), error: err.message });
+    res.status(err.status).json({ ...err.details, error: err.message });
     return;
   }
   const e = err as { status?: number; statusCode?: number; type?: string; code?: string; message?: string };

@@ -87,7 +87,7 @@ try {
   check((await session(srv.base, 'SecTest/1.0').call('GET', `/api/media/${heic.id}/preview`)).status === 401, 'foto HEIC senza accesso: 401');
   for (const [label, data, status] of [['finta', 'non una foto vera', 422], ['troncata', photo.subarray(0, 300), 422], ['vuota', '', 422], ['enorme', fakeHeic({ declared: [20000, 20000] }), 413]]) {
     const r = await A.call('GET', `/api/media/${(await addPhoto(`${label}.heic`, data)).id}/preview`);
-    check(r.status === status && /^Anteprima non disponibile: la foto/.test(r.body.error), `foto HEIC ${label}: ${status} con spiegazione`, JSON.stringify(r.body));
+    check(r.status === status && String(r.body.error).startsWith('Anteprima non disponibile: la foto'), `foto HEIC ${label}: ${status} con spiegazione`, JSON.stringify(r.body));
   }
   check((await A.call('GET', `/api/media/${up.body.files[0].id}/preview`)).status === 415, 'anteprima convertita solo per HEIC');
   fs.rmSync(stored);
