@@ -12,7 +12,9 @@ const PAUSE_MS = process.env.WATTLY_GEOCODER_URL ? 0 : 1100;
 /** Un indirizzo non trovato si può cercare di nuovo dopo un mese. */
 const RETRY_MS = 30 * 86400000;
 
-export interface Position { lat: number; lon: number; approx: boolean }
+/** Che cosa indica il punto; null = trovato prima che si distinguesse tra civico e via. */
+export type Precision = 'civico' | 'via' | 'comune';
+export interface Position { lat: number; lon: number; precision: Precision | null }
 interface Place { street: string; postalcode: string; city: string; prov: string }
 
 /** Da "Via Roma 1 (scala B), 46100 Mantova (MN)" alle sole parti da cercare; null se manca il comune. */
@@ -31,15 +33,21 @@ export const placeKey = (p: Place): string => [p.street, p.city, p.prov].join('|
 
 /** Posizione già cercata: undefined = mai cercata (o da riprovare), null = non trovata. */
 export function knownPosition(p: Place): Position | null | undefined {
-  const r = sqlite.prepare('SELECT lat, lon, approx, updated_at FROM address_positions WHERE address_key = ?').get(placeKey(p)) as { lat: number | null; lon: number | null; approx: number; updated_at: string } | undefined;
+  const r = sqlite.prepare('SELECT lat, lon, precision, updated_at FROM address_positions WHERE address_key = ?').get(placeKey(p)) as { lat: number | null; lon: number | null; precision: Precision | null; updated_at: string } | undefined;
   if (!r) return undefined;
   if (r.lat == null || r.lon == null) return Date.now() - Date.parse(r.updated_at) > RETRY_MS ? undefined : null;
-  return { lat: r.lat, lon: r.lon, approx: Boolean(r.approx) };
+  return { lat: r.lat, lon: r.lon, precision: r.precision };
 }
+
+/** Il punto è sul civico solo se il servizio ha trovato proprio quel numero; altrimenti è un punto qualunque della via. */
+const sameNumber = (street: string, found?: string): boolean => {
+  const n = /\d+/.exec(found || '')?.[0];
+  return Boolean(n) && (street.match(/\d+/g) || []).some((x) => Number(x) === Number(n));
+};
 
 let queue: Promise<unknown> = Promise.resolve();
 /** Una richiesta alla volta per tutto il server, distanziate come chiede il servizio. */
-function ask(params: Record<string, string>, prov: string): Promise<{ lat: number; lon: number } | null> {
+function ask(params: Record<string, string>, prov: string): Promise<{ lat: number; lon: number; number?: string } | null> {
   const run = queue.then(async () => {
     const url = `${GEOCODER}?${new URLSearchParams({ format: 'jsonv2', limit: '5', addressdetails: '1', countrycodes: 'it', ...params })}`;
     try {
@@ -50,7 +58,7 @@ function ask(params: Record<string, string>, prov: string): Promise<{ lat: numbe
       const provOf = (h: (typeof hits)[number]) => h.address?.['ISO3166-2-lvl6'];
       const hit = hits.find((h) => !prov || !provOf(h) || provOf(h) === `IT-${prov}`);
       const lat = Number(hit?.lat), lon = Number(hit?.lon);
-      return hit && Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
+      return hit && Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon, number: hit.address?.house_number } : null;
     } catch (e) {
       console.error('[Mappa] ricerca non riuscita:', (e as Error).message);
       throw new HttpError(502, 'OpenStreetMap non risponde: controlla la connessione e riprova tra poco');
@@ -60,18 +68,24 @@ function ask(params: Record<string, string>, prov: string): Promise<{ lat: numbe
   return run;
 }
 
-/** Posizione di un indirizzo: prima quella conservata, poi la via, infine il solo comune (segnata come approssimata). */
+/** Posizione di un indirizzo: prima quella conservata, poi la via, infine il solo comune. */
 export async function locate(address: string): Promise<Position | null> {
   if (!getSettings().mapsEnabled) throw new HttpError(403, 'La mappa è spenta in Impostazioni → Organizzazione');
   const p = placeOf(address);
   if (!p) throw new HttpError(400, 'Indirizzo senza comune: completalo per vederlo sulla mappa');
   const known = knownPosition(p);
-  if (known !== undefined) return known;
-  let hit = p.street ? await ask({ street: p.street, city: p.city, ...(p.postalcode ? { postalcode: p.postalcode } : {}) }, p.prov) : null;
-  const approx = !hit;
-  hit ||= await ask({ city: p.city }, p.prov);
-  sqlite.prepare(`INSERT INTO address_positions (address_key, lat, lon, approx, updated_at) VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT(address_key) DO UPDATE SET lat = excluded.lat, lon = excluded.lon, approx = excluded.approx, updated_at = excluded.updated_at`)
-    .run(placeKey(p), hit?.lat ?? null, hit?.lon ?? null, approx ? 1 : 0, new Date().toISOString());
-  return hit ? { ...hit, approx } : null;
+  if (known === null || known?.precision) return known;
+  const hit = p.street ? await ask({ street: p.street, city: p.city, ...(p.postalcode ? { postalcode: p.postalcode } : {}) }, p.prov) : null;
+  let pos: Position | null = null;
+  if (hit) pos = { lat: hit.lat, lon: hit.lon, precision: sameNumber(p.street, hit.number) ? 'civico' : 'via' };
+  // Cercato di nuovo solo per la precisione e non più trovato: il punto di prima resta buono
+  else if (known) pos = { ...known, precision: 'via' };
+  else {
+    const town = await ask({ city: p.city }, p.prov);
+    if (town) pos = { lat: town.lat, lon: town.lon, precision: 'comune' };
+  }
+  sqlite.prepare(`INSERT INTO address_positions (address_key, lat, lon, precision, updated_at) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(address_key) DO UPDATE SET lat = excluded.lat, lon = excluded.lon, precision = excluded.precision, updated_at = excluded.updated_at`)
+    .run(placeKey(p), pos?.lat ?? null, pos?.lon ?? null, pos?.precision ?? null, new Date().toISOString());
+  return pos;
 }

@@ -140,7 +140,7 @@ supply codes. The mailbox password is stored encrypted and must be entered again
 |---|---|
 | **Today** | Only what needs action: KO contracts (from the portal and entered by hand), status changes, supplies and identity documents about to expire. On a new installation it shows the **Getting started** steps. |
 | **Clients** | View, update and add clients. The steps at the top of each record (details, supply, check, PDA, contract, outcome) highlight the next one for the client's situation: new contract, KO, renewal due, signed and to be uploaded, waiting for the outcome, expired document. Tabs: details, supplies, contracts, notes and history, attachments. A new client can also be started from a bill. |
-| **To fix** | Everything wrong or missing in the records, in three levels: *To correct* (invalid codes, possible duplicates, expired contracts still open), *To complete* (contacts, addresses, POD/PDR, mandate) and *Optional*. |
+| **To fix** | Everything wrong or missing in the records, in three levels: *To correct* (invalid codes, possible duplicates, expired contracts to renew or close), *To complete* (contacts, addresses, POD/PDR, mandate) and *Optional*. |
 | **Map** | The clients' supplies on an OpenStreetMap map. |
 | **Contracts** | *Expiry schedule* (only supplies with an expiry date, nearest first; already expired at the bottom), *Contracts* (all), *Status on the portal*, *Summary* (totals of clients, expiries and contracts; commissions with the same figures as *Amounts*). |
 | **Commissions** | *Amounts* (paid, to be invoiced, in progress, lost to a KO; with a portal connected, also the totals counted as on its dashboard), *Plans from the portal*, *Mandate plans* entered by hand when no portal is connected. |
@@ -198,7 +198,7 @@ and are never part of this repository.
 the value changes and is still wrong. The client record shows the same notice. Past supplies read from a bill are not asked for a mandate or signature date.
 
 **Map**: the icon beside an address shows it on a map ([Leaflet](https://leafletjs.com), © OpenStreetMap contributors). Only the address is sent to OpenStreetMap,
-never names or codes, and the position found is saved. The **Map** page sends the addresses not looked up yet, one per second, only after you confirm. Map images
+never names or codes, and the position found is saved. Markers tell house number, street only and town only apart. The **Map** page sends the addresses not looked up yet, one per second, only after you confirm. Map images
 come from OpenStreetMap too. Switch it all off in **Settings → Organisation**.
 
 **Contacting clients**: *Call*, *WhatsApp*, *Telegram* and *Email* are on the client record, the client list, *Today* and the *Expiry schedule*. The message

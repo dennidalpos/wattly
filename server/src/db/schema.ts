@@ -605,12 +605,12 @@ export const acceptedIssues = sqliteTable(
   (t) => [primaryKey({ columns: [t.clientId, t.issueKey] })]
 );
 
-/** Posizione degli indirizzi già cercati: lat NULL = non trovato; approx = solo il comune. */
+/** Posizione degli indirizzi già cercati: lat NULL = non trovato; precision NULL = cercato prima che si distinguesse. */
 export const addressPositions = sqliteTable('address_positions', {
   addressKey: text('address_key').primaryKey(),
   lat: real('lat'),
   lon: real('lon'),
-  approx: integer('approx').notNull().default(0),
+  precision: text('precision'), // civico | via | comune
   updatedAt: text('updated_at').notNull()
 });
 

@@ -21,7 +21,7 @@ export interface IssueGroup {
 const WRONG: Record<WrongKey, string> = {
   cfErrato: tr('Codice fiscale errato'), pivaErrata: tr('Partita IVA errata'), ibanErrato: tr('IBAN errato'), telefonoErrato: tr('Telefono errato'),
   emailErrata: tr('Email errata'), capErrato: tr('CAP errato'), provinciaErrata: tr('Provincia errata'), codiceUtenzaErrato: tr('POD / PDR errato'),
-  clienteDoppio: tr('Possibile cliente doppio'), utenzaDoppia: tr('POD / PDR anche in un\'altra scheda'), praticaScaduta: tr('Contratto scaduto ancora aperto')
+  clienteDoppio: tr('Possibile cliente doppio'), utenzaDoppia: tr('POD / PDR anche in un\'altra scheda'), praticaScaduta: tr('Contratto scaduto: da rinnovare o chiudere')
 };
 
 export const issueLabel = (code: IssueCode): string => (code in WRONG ? WRONG[code as WrongKey] : MISSING_LABEL[code as keyof typeof MISSING_LABEL]);

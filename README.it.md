@@ -131,7 +131,7 @@ clienti e codici delle forniture. La password della casella è cifrata e va risc
 |---|---|
 | **Oggi** | Solo ciò che richiede un'azione: pratiche KO (dal portale e inserite a mano), cambi di stato dal portale, clienti con fornitura in scadenza, documenti d'identità in scadenza. Su un gestionale nuovo mostra i **Primi passi** (organizzazione, mandati, portale se presente, primi clienti). |
 | **Clienti** | Consultare, aggiornare e inserire clienti. In cima alla scheda il percorso della pratica (dati, utenza, verifica, PDA, pratica, esito) evidenzia il passo successivo in base alla situazione: pratica nuova, KO, rinnovo in scadenza, firmata da caricare, in attesa di esito, documento scaduto. Nella scheda: Anagrafica, Utenze, Pratiche, Note e cronologia, Tutti gli allegati. Nuovo cliente anche partendo da una bolletta. |
-| **Da sanare** | Tutto ciò che è sbagliato o manca nelle schede, in tre livelli: *Da correggere* (codici errati, possibili doppioni, contratti scaduti ancora aperti), *Da completare* (contatti, indirizzi, POD/PDR, mandato) e *Facoltativi*. |
+| **Da sanare** | Tutto ciò che è sbagliato o manca nelle schede, in tre livelli: *Da correggere* (codici errati, possibili doppioni, contratti scaduti da rinnovare o chiudere), *Da completare* (contatti, indirizzi, POD/PDR, mandato) e *Facoltativi*. |
 | **Mappa** | Le forniture dei clienti su una mappa OpenStreetMap. |
 | **Pratiche** | *Scadenzario* (solo forniture con una scadenza, la più vicina in alto; le già scadute in fondo), *Contratti* (tutti), *Stato sul portale* (come risulta al mandante), *Riepilogo* (totali di clienti, scadenze e pratiche; provvigioni con le stesse cifre di *Importi*). |
 | **Provvigioni** | *Importi* (pagate, da fatturare, in lavorazione, perse per KO; con un portale collegato, anche i totali contati come nella sua dashboard), *Piani dal portale* con PDF, *Piani dei mandati* inseriti a mano per chi non ha un portale collegato. |
@@ -192,7 +192,7 @@ automatico. Senza logo si vedono le iniziali. I loghi appartengono ai rispettivi
 il dato cambia ed è ancora sbagliato. Lo stesso avviso compare nella scheda cliente. Alle forniture passate lette da una bolletta non si chiedono mandato e data firma.
 
 **Mappa**: l'icona accanto a un indirizzo lo mostra su una mappa ([Leaflet](https://leafletjs.com), © OpenStreetMap contributors). A OpenStreetMap si invia solo
-l'indirizzo, mai nomi o codici, e la posizione trovata resta salvata. La pagina **Mappa** invia gli indirizzi mai cercati, uno al secondo, solo dopo la conferma.
+l'indirizzo, mai nomi o codici, e la posizione trovata resta salvata. I segni distinguono civico, sola via e solo comune. La pagina **Mappa** invia gli indirizzi mai cercati, uno al secondo, solo dopo la conferma.
 Anche le immagini della mappa arrivano da OpenStreetMap. Si spegne tutto in **Impostazioni → Organizzazione**.
 
 **Contattare i clienti**: *Chiama*, *WhatsApp*, *Telegram* e *Mail* sono nella scheda, nell'elenco clienti, in *Oggi* e nello *Scadenzario*. Il messaggio

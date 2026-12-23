@@ -13,10 +13,10 @@ const asked: string[] = [];
 const fake = http.createServer((req, res) => {
   const q = new URL(req.url!, 'http://localhost').searchParams;
   asked.push(req.url!);
-  const hit = (lat: string, prov: string) => ({ lat, lon: '10.5', address: { 'ISO3166-2-lvl6': `IT-${prov}` } });
+  const hit = (lat: string, prov: string, house_number?: string) => ({ lat, lon: '10.5', address: { 'ISO3166-2-lvl6': `IT-${prov}`, house_number } });
   res.setHeader('Content-Type', 'application/json');
   if (q.get('city') === 'GUASTO') { res.statusCode = 503; res.end('[]'); return; }
-  res.end(JSON.stringify(q.get('street')?.startsWith('VIA ROMA') ? [hit('45.1', 'MN')] : q.get('street') || q.get('city') === 'NESSUNO' ? [] : [hit('41.0', 'RM'), hit('45.2', 'MN')]));
+  res.end(JSON.stringify(q.get('street')?.startsWith('VIA ROMA') ? [hit('45.1', 'MN', q.get('street') === 'VIA ROMA 99' ? undefined : '10')] : q.get('street') || q.get('city') === 'NESSUNO' ? [] : [hit('41.0', 'RM'), hit('45.2', 'MN')]));
 });
 await new Promise<void>((r) => fake.listen(0, '127.0.0.1', r));
 process.env.WATTLY_GEOCODER_URL = `http://127.0.0.1:${(fake.address() as AddressInfo).port}/search`;
@@ -37,15 +37,24 @@ test('dall\'indirizzo si tolgono interni, scale e presso', () => {
   assert.equal(placeOf(''), null);
 });
 test('posizione: una sola richiesta per indirizzo, poi il solo comune della provincia giusta', async () => {
-  assert.deepEqual(await locate('VIA ROMA 10, 46100 MANTOVA (MN)'), { lat: 45.1, lon: 10.5, approx: false });
+  assert.deepEqual(await locate('VIA ROMA 10, 46100 MANTOVA (MN)'), { lat: 45.1, lon: 10.5, precision: 'civico' });
   assert.equal(asked.length, 1);
-  assert.deepEqual(await locate('Via Roma 10 (int. 2), Mantova (MN)'), { lat: 45.1, lon: 10.5, approx: false });
+  assert.deepEqual(await locate('Via Roma 10 (int. 2), Mantova (MN)'), { lat: 45.1, lon: 10.5, precision: 'civico' });
   assert.equal(asked.length, 1, 'già conservata');
-  assert.deepEqual(await locate('VIA INVENTATA 1, MANTOVA (MN)'), { lat: 45.2, lon: 10.5, approx: true });
+  assert.deepEqual(await locate('VIA INVENTATA 1, MANTOVA (MN)'), { lat: 45.2, lon: 10.5, precision: 'comune' });
+  assert.equal((await locate('VIA ROMA 99, MANTOVA (MN)'))?.precision, 'via', 'numero non trovato');
+  assert.equal((await locate('VIA ROMA 12, MANTOVA (MN)'))?.precision, 'via', 'trovato un altro numero');
   assert.equal(await locate('VIA INVENTATA 1, NESSUNO (MN)'), null);
   const n = asked.length;
   assert.equal(await locate('VIA INVENTATA 1, NESSUNO (MN)'), null);
   assert.equal(asked.length, n, 'non trovato: non si richiede subito');
+});
+test('posizioni di prima senza precisione: si cercano di nuovo e, se non si trovano più, restano', async () => {
+  sqlite.exec("UPDATE address_positions SET precision = NULL WHERE address_key LIKE 'VIA ROMA 10|%'; INSERT INTO address_positions VALUES ('VIA PERSA 1|MANTOVA|MN', 45.3, 10.6, '2026-12-01', NULL)");
+  assert.equal((await locate('VIA ROMA 10, MANTOVA (MN)'))?.precision, 'civico');
+  const n = asked.length;
+  assert.deepEqual(await locate('VIA PERSA 1, MANTOVA (MN)'), { lat: 45.3, lon: 10.6, precision: 'via' });
+  assert.equal(asked.length, n + 1, 'una sola richiesta: il comune non serve');
 });
 test('servizio fermo o mappa spenta: errore chiaro, nulla di conservato e nessuna richiesta', async () => {
   await assert.rejects(locate('VIA X 1, GUASTO (MN)'), { status: 502 });

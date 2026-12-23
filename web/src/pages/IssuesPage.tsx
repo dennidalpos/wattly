@@ -10,7 +10,7 @@ import { acceptIssue, issueDetail, issueLabel, issueTo, type IssueGroup } from '
 import { tr } from '../i18n';
 
 const LEVELS: Array<{ key: IssueLevel; title: string; hint: string; tone: string }> = [
-  { key: 'correggere', title: tr('Da correggere'), hint: tr('Codici sbagliati, possibili doppioni, contratti scaduti ancora aperti.'), tone: 'bg-rose-100 text-rose-800' },
+  { key: 'correggere', title: tr('Da correggere'), hint: tr('Codici sbagliati, possibili doppioni, contratti scaduti da rinnovare o chiudere.'), tone: 'bg-rose-100 text-rose-800' },
   { key: 'completare', title: tr('Da completare'), hint: tr('Dati che servono per seguire il cliente: contatti, indirizzi, POD/PDR, mandato.'), tone: 'bg-amber-100 text-amber-900' },
   { key: 'facoltativi', title: tr('Facoltativi'), hint: tr('Utili ma non indispensabili: documento, IBAN, consumo, data firma.'), tone: 'bg-slate-100 text-slate-700' }
 ];

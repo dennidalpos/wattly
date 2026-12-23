@@ -105,6 +105,18 @@ const MIGRATIONS: Migration[] = [
         updated_at TEXT NOT NULL
       )`);
     }
+  },
+  {
+    version: 7,
+    name: 'Address positions: house number, street or town only',
+    up: () => {
+      const cols = sqlite.prepare('PRAGMA table_info(address_positions)').all() as Array<{ name: string }>;
+      if (!cols.some((c) => c.name === 'approx')) return;
+      // Dei punti già trovati si sa solo se valgono per il comune: gli altri restano senza precisione finché non si cercano di nuovo
+      sqlite.exec(`ALTER TABLE address_positions ADD COLUMN precision TEXT;
+      UPDATE address_positions SET precision = 'comune' WHERE approx = 1 AND lat IS NOT NULL;
+      ALTER TABLE address_positions DROP COLUMN approx`);
+    }
   }
 ];
 

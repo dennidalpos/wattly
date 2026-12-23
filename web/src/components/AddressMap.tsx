@@ -7,7 +7,7 @@ import { tr } from '../i18n';
 
 const LeafletMap = lazy(() => import('./LeafletMap'));
 
-export interface Position { lat: number; lon: number; approx: boolean }
+export interface Position { lat: number; lon: number; precision: 'civico' | 'via' | 'comune' | null }
 export const locateAddress = (address: string): Promise<Position | null> =>
   api<{ position: Position | null }>('/api/map/locate', { method: 'POST', body: JSON.stringify({ address }) }).then((r) => r.position);
 
@@ -43,7 +43,8 @@ function AddressMapDialog({ address, onClose }: { address: string; onClose: () =
             : pos === null ? <Notice tone="warning">{tr('OpenStreetMap non trova questo indirizzo: controlla via e comune.')}</Notice>
               : (
                 <>
-                  {pos.approx && <Notice tone="warning">{tr('La via non è stata trovata: il punto indica solo il comune.')}</Notice>}
+                  {pos.precision === 'comune' && <Notice tone="warning">{tr('La via non è stata trovata: il punto indica solo il comune.')}</Notice>}
+                  {pos.precision === 'via' && <Notice>{tr('Il civico non è stato trovato: il punto indica solo la via.')}</Notice>}
                   <Suspense fallback={<PageSkeleton />}><LeafletMap points={points} className="h-[min(26rem,60vh)] rounded-md border border-line" /></Suspense>
                   <a href={`https://www.openstreetmap.org/?mlat=${pos.lat}&mlon=${pos.lon}#map=17/${pos.lat}/${pos.lon}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-brand underline">{tr('Apri in OpenStreetMap')} <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>
                 </>

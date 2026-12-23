@@ -44,7 +44,9 @@ export function MapPage() {
     const at = new Map<string, Place[]>();
     for (const p of shown) if (p.state === 'trovato') { const k = `${p.lat},${p.lon}`; at.set(k, [...(at.get(k) || []), p]); }
     return [...at].map(([key, list]) => ({
-      key, lat: list[0].lat!, lon: list[0].lon!, approx: list.every((p) => p.approx),
+      key, lat: list[0].lat!, lon: list[0].lon!, count: list.length,
+      // Più indirizzi insieme: vale il meno preciso
+      precision: (['comune', 'via', 'civico'] as const).find((x) => list.some((p) => (p.precision ?? 'via') === x)),
       label: list.length > 1 ? tr('{{n}} indirizzi', { n: list.length }) : list[0].address,
       popup: () => {
         const el = document.createElement('div');
@@ -52,6 +54,11 @@ export function MapPage() {
           const title = el.appendChild(document.createElement('div'));
           title.className = 'map-address';
           title.textContent = p.address;
+          if (p.precision !== 'civico') {
+            const where = el.appendChild(document.createElement('div'));
+            where.className = 'map-place';
+            where.textContent = p.precision === 'comune' ? tr('Punto sul comune: via non trovata') : tr('Punto sulla via: civico non trovato');
+          }
           for (const s of p.supplies) {
             const a = el.appendChild(document.createElement('a'));
             a.className = 'map-client';
@@ -69,7 +76,10 @@ export function MapPage() {
   if (error) return <LoadError message={error} onRetry={load} />;
   if (!places) return <PageSkeleton />;
 
-  const todo = places.filter((p) => p.state === 'da_cercare');
+  const never = places.filter((p) => p.state === 'da_cercare');
+  // Trovati prima che si distinguesse tra civico e via
+  const again = places.filter((p) => p.state === 'trovato' && !p.precision);
+  const todo = [...never, ...again];
   const absent = shown.filter((p) => p.state === 'assente');
   const searchAll = async () => {
     const ok = await confirm({
@@ -92,7 +102,7 @@ export function MapPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={tr('Mappa')} info={tr('Le forniture dei tuoi clienti. Il segno vuoto indica che si conosce solo il comune.')} subtitle={tr('{{n}} indirizzi sulla mappa', { n: shown.filter((p) => p.state === 'trovato').length })} />
+      <PageHeader title={tr('Mappa')} info={tr('Le forniture dei tuoi clienti. Il numero dice quanti indirizzi stanno nello stesso punto.')} subtitle={tr('{{n}} indirizzi sulla mappa', { n: shown.filter((p) => p.state === 'trovato').length })} />
       {places.length === 0 ? (
         <EmptyState title={tr('Nessuna fornitura con un indirizzo')} description={tr('Qui compaiono le utenze dei clienti con almeno il comune di fornitura.')} action={<Link to="/clienti" className={buttonClass('primary')}>{tr('Vai ai clienti')}</Link>} />
       ) : (
@@ -105,13 +115,21 @@ export function MapPage() {
             </div>
           ) : todo.length > 0 && (
             <Notice className="flex flex-wrap items-center justify-between gap-3">
-              <span>{tr('{{n}} indirizzi non sono ancora stati cercati.', { n: todo.length })}</span>
+              <span>
+                {never.length > 0 && tr('{{n}} indirizzi non sono ancora stati cercati.', { n: never.length })}{never.length > 0 && again.length > 0 && ' '}
+                {again.length > 0 && tr('Per {{n}} indirizzi non si sa se il punto è il civico o solo la via: vanno cercati di nuovo.', { n: again.length })}
+              </span>
               <Button size="xs" variant="primary" onClick={() => void searchAll()} icon={<MapPinned className="w-3.5 h-3.5" />}>{tr('Cerca gli indirizzi')}</Button>
             </Notice>
           )}
           {searchError && <Notice tone="error">{searchError}</Notice>}
           <div className="max-w-md"><SearchInput label={tr('Cerca sulla mappa')} placeholder={tr('Cerca cliente, POD/PDR, indirizzo...')} value={q} onChange={(e) => setQ(e.target.value)} /></div>
-          <Suspense fallback={<PageSkeleton />}><LeafletMap points={points} className="h-[65vh] min-h-80 rounded-lg border border-line" /></Suspense>
+          <Suspense fallback={<PageSkeleton />}><LeafletMap points={points} focus={!q.trim()} className="h-[65vh] min-h-80 rounded-lg border border-line" /></Suspense>
+          <ul className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted">
+            {([['civico', tr('Civico')], ['via', tr('Solo la via')], ['comune', tr('Solo il comune')]] as const).map(([k, label]) => (
+              <li key={k} className="inline-flex items-center gap-2"><span aria-hidden="true" className={`keep-colors map-dot map-dot-${k}`} />{label}</li>
+            ))}
+          </ul>
           {(absent.length > 0 || without > 0) && (
             <details className={`${cardClass} text-xs`}>
               <summary className="cursor-pointer px-4 py-2.5 font-medium">{tr('Fuori dalla mappa: {{n}}', { n: absent.length + without })}</summary>

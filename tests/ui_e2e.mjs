@@ -21,7 +21,7 @@ const mapServer = http.createServer((req, res) => {
   askedMap.push(req.url);
   const inMantova = (q.get('city') || '').toUpperCase() === 'MANTOVA';
   res.setHeader('Content-Type', 'application/json');
-  res.end(JSON.stringify(q.get('street') && !inMantova ? [] : [{ lat: String(inMantova ? 45.15 + askedMap.length / 1000 : 45.4), lon: inMantova ? '10.79' : '10.99' }]));
+  res.end(JSON.stringify(q.get('street') && !inMantova ? [] : [{ lat: String(inMantova ? 45.15 + askedMap.length / 1000 : 45.4), lon: inMantova ? '10.79' : '10.99', address: q.get('street') ? { house_number: /\d+/.exec(q.get('street'))?.[0] } : {} }]));
 });
 await new Promise((ok) => mapServer.listen(3431, '127.0.0.1', ok));
 const srv = startServer(DATA, 3430, { WATTLY_GEOCODER_URL: 'http://127.0.0.1:3431/search' });
@@ -656,8 +656,9 @@ try {
       await p.until("document.querySelector('dialog[open]')?.textContent.includes('OpenStreetMap')", 'conferma');
       check(askedMap.length === 0, 'mappa: prima della conferma non parte nulla');
       await p.eval("[...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent.includes('Cerca gli indirizzi')).click()");
-      await p.until("!document.querySelector('main progress') && !__t.text().includes('non sono ancora stati cercati') && document.querySelectorAll('.map-dot').length > 1", 'indirizzi sulla mappa', 60000);
-      check(await p.eval("document.querySelectorAll('.map-dot-approx').length") > 0, 'mappa: chi ha solo il comune è segnato come approssimato');
+      await p.until("!document.querySelector('main progress') && !__t.text().includes('non sono ancora stati cercati') && document.querySelectorAll('.leaflet-container .map-dot').length > 1", 'indirizzi sulla mappa', 60000);
+      check(await p.eval("document.querySelectorAll('.leaflet-container .map-dot-comune').length") > 0 && await p.eval("document.querySelectorAll('.leaflet-container .map-dot-civico').length") > 0, 'mappa: civico e solo comune hanno segni diversi');
+      check(await p.eval("[...document.querySelectorAll('.map-dot-many')].every((x) => Number(x.textContent) > 1)"), 'mappa: il segno dice quanti indirizzi contiene');
       check(askedMap.every((u) => !/PRT|IT001E|cognome|SRL/i.test(decodeURIComponent(u))), 'mappa: escono solo gli indirizzi', askedMap[0]);
       const n = askedMap.length;
       await p.eval("document.querySelector('.leaflet-marker-icon').click()");

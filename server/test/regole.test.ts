@@ -246,6 +246,18 @@ describe('database', () => {
       { slug: 'due', origin: 'PORTALE', version: 'v2', vuoto: 1 }, { slug: 'uno', origin: 'PORTALE', version: 'v1', vuoto: 0 }]);
     sqlite.exec('DELETE FROM supplier_logos');
   });
+  test('base alla versione 6: le posizioni restano, la precisione si conosce solo per il comune', async () => {
+    const { applyVersionedMigrations, checkSchema } = await import('../src/db/versions.js');
+    const { sqlite } = await import('../src/db/connection.js');
+    sqlite.exec(`DROP TABLE address_positions; DELETE FROM db_version WHERE version >= 7;
+      CREATE TABLE address_positions (address_key TEXT PRIMARY KEY, lat REAL, lon REAL, approx INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL);
+      INSERT INTO address_positions VALUES ('A', 45, 10, 0, 'x'), ('B', 45, 11, 1, 'x'), ('C', NULL, NULL, 1, 'x')`);
+    applyVersionedMigrations();
+    assert.deepEqual(checkSchema(), []);
+    assert.deepEqual(sqlite.prepare('SELECT address_key AS k, lat, precision FROM address_positions ORDER BY 1').all().map((r) => ({ ...r })), [
+      { k: 'A', lat: 45, precision: null }, { k: 'B', lat: 45, precision: 'comune' }, { k: 'C', lat: null, precision: null }]);
+    sqlite.exec('DELETE FROM address_positions');
+  });
   test('loghi: portale, poi sito, poi a mano; quello tolto dal portale non torna, l\'unione li conserva', async () => {
     const L = await import('../src/services/supplier-logos.js');
     const png = (n: number) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20, n)]);
