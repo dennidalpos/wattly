@@ -6,6 +6,7 @@ import { api, ApiError, fieldErrorOf, type FieldError } from '../../api/client';
 import { MapButton } from '../../components/AddressMap';
 import { AttachmentBox } from '../../components/Attachments';
 import { CommodityBadge } from '../../components/CommodityBadge';
+import { AddressSearch } from '../../components/AddressSearch';
 import { ComuneAutocomplete } from '../../components/ComuneAutocomplete';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { missingLabels, useConfirmMissing } from '../../components/useConfirmMissing';
@@ -146,7 +147,7 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
   };
   const closePanel = () => { setPanel(null); setErr(null); };
   const askClose = usePanelClose(dirty, closePanel);
-  const set = (patch: Row) => { setSpForm((f) => ({ ...f, ...patch })); setErr(null); };
+  const set = (patch: object) => { setSpForm((f) => ({ ...f, ...patch })); setErr(null); };
   const errOf = (field: string) => (err?.field === field ? err.text : undefined);
   const isLuce = spForm.commodity === 'LUCE';
   const codeOk = isLuce ? validatePOD(spForm.code) : validatePDR(spForm.code);
@@ -246,7 +247,9 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
             </Checkbox>
             {!spForm.sameAddress && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {text('via', tr('Via'), { placeholder: EXAMPLE.via })}
+                <Field label={tr('Via')} error={errOf('via')} className="sm:col-span-2">
+                  <AddressSearch placeholder={EXAMPLE.via} value={{ via: spForm.via, civico: spForm.civico, cap: spForm.cap, comune: spForm.comune, provincia: spForm.provincia }} onVia={(via) => set({ via })} onPick={set} />
+                </Field>
                 {text('civico', tr('Civico'), { placeholder: EXAMPLE.civico })}
                 {text('scalaInterno', tr('Scala / interno'), { placeholder: EXAMPLE.scalaInterno })}
                 <Field label={tr('Comune fornitura')}>

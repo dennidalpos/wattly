@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, FileUp, Loader2, Plus, Save, Trash2 } from 'lucide-react';
+import { AddressSearch } from '../components/AddressSearch';
 import { api, ApiError, can } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { missingClient, type MissingKey } from '@shared/missing-data';
@@ -374,7 +375,10 @@ export function NewClientFromDocPage() {
                   {inp('cellulare', tr('Cellulare'), { ex: EXAMPLE.cellulare })}
                   {inp('pec', 'PEC', { ex: EXAMPLE.pec })}
                   {inp('iban', 'IBAN', { ex: EXAMPLE.iban, bad: !checks.iban, w: 'col-span-4' })}
-                  {inp('residenzaVia', tr('Residenza: via'), { ex: EXAMPLE.via, w: 'col-span-2' })}
+                  <Field className="col-span-2 md:col-span-4" label={tr('Residenza: via')}>
+                    <AddressSearch placeholder={EXAMPLE.via} value={{ via: client.residenzaVia, civico: client.residenzaCiv, cap: client.residenzaCap, comune: client.residenzaComune, provincia: client.residenzaProv }} onVia={(v) => setC('residenzaVia', v)}
+                      onPick={(a) => setClient((p) => ({ ...p, residenzaVia: a.via, residenzaCiv: a.civico, residenzaCap: a.cap, residenzaComune: a.comune, residenzaProv: a.provincia }))} />
+                  </Field>
                   {inp('residenzaCiv', tr('Civico'), { ex: EXAMPLE.civico })}
                   {inp('residenzaCap', 'CAP', { ex: EXAMPLE.cap })}
                   {inp('residenzaComune', tr('Comune'), { ex: EXAMPLE.comune, w: 'col-span-3' })}
@@ -405,7 +409,9 @@ export function NewClientFromDocPage() {
                       <IconButton onClick={() => setSps((p) => p.filter((_, j) => j !== i))} danger label={tr('Rimuovi')}><Trash2 className="w-4 h-4" /></IconButton>
                     </div>
                     <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
-                      {spInp(i, 'via', tr('Via'), 'col-span-2 md:col-span-3', EXAMPLE.via)}
+                      <Field className="col-span-2 md:col-span-6" label={tr('Via')}>
+                        <AddressSearch placeholder={EXAMPLE.via} value={s} onVia={(v) => setSp(i, 'via', v)} onPick={(a) => setSps((p) => p.map((x, j) => (j === i ? { ...x, ...a } : x)))} />
+                      </Field>
                       {spInp(i, 'civico', tr('Civico'), '', EXAMPLE.civico)}
                       {spInp(i, 'cap', 'CAP', '', EXAMPLE.cap)}
                       {spInp(i, 'provincia', tr('Prov.'), '', EXAMPLE.provincia)}

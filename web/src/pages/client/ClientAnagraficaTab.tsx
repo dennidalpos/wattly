@@ -9,6 +9,7 @@ import { companyName, missingClient } from '@shared/missing-data';
 import { api, ApiError } from '../../api/client';
 import { MapButton } from '../../components/AddressMap';
 import { AttachmentBox, ID_DOC_CATEGORIES, ID_DOC_CATEGORY_OF } from '../../components/Attachments';
+import { AddressSearch, type AddressValue } from '../../components/AddressSearch';
 import { ComuneAutocomplete, type ComuneHit } from '../../components/ComuneAutocomplete';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { missingLabels, useConfirmMissing } from '../../components/useConfirmMissing';
@@ -213,7 +214,10 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
         <F label={tr('Email')} badge={<ValidationBadge value={emailVal} isValid={validateEmail(emailVal)} />}>
           <Input type="email" placeholder={EXAMPLE.email} value={emailVal || ''} onChange={(e) => setF(k.email, e.target.value)} className={tone(k.email, emailVal, validateEmail(emailVal))} />
         </F>
-        <F label={isPriv ? tr('Via di residenza') : tr('Via sede legale')} className="md:col-span-2"><Input placeholder={EXAMPLE.via} value={form.residenzaVia || ''} onChange={(e) => setF('residenzaVia', e.target.value.toUpperCase())} /></F>
+        <F label={isPriv ? tr('Via di residenza') : tr('Via sede legale')} className="md:col-span-2">
+          <AddressSearch placeholder={EXAMPLE.via} value={{ via: form.residenzaVia, civico: form.residenzaCiv, cap: form.residenzaCap, comune: form.residenzaComune, provincia: form.residenzaProv }} onVia={(v) => setF('residenzaVia', v)}
+            onPick={(a: AddressValue) => setForm((p) => ({ ...p, residenzaVia: a.via, residenzaCiv: a.civico, residenzaCap: a.cap, residenzaComune: a.comune, residenzaProv: a.provincia }))} />
+        </F>
         <F label={tr('Civico')}><Input placeholder={EXAMPLE.civico} value={form.residenzaCiv || ''} onChange={(e) => setF('residenzaCiv', e.target.value)} /></F>
         <F label="CAP" badge={<ValidationBadge value={form.residenzaCap} isValid={validateCAP(form.residenzaCap)} />}>
           <Input maxLength={5} placeholder={EXAMPLE.cap} value={form.residenzaCap || ''} onChange={(e) => setF('residenzaCap', e.target.value)} className={`${tone('residenzaCap', form.residenzaCap, validateCAP(form.residenzaCap))} font-mono`} />
@@ -321,7 +325,10 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
               <F label={tr('Codice SDI')} badge={<ValidationBadge value={form.sdi} isValid={validateSDI(form.sdi)} />}>
                 <Input maxLength={7} placeholder={EXAMPLE.sdi} value={form.sdi || ''} onChange={(e) => setF('sdi', e.target.value.toUpperCase())} className={`${tone('sdi', form.sdi, validateSDI(form.sdi))} font-mono`} />
               </F>
-              <F label={tr('Residenza del rappresentante: via')} className="md:col-span-2"><Input placeholder={EXAMPLE.via} value={form.rappResVia || ''} onChange={(e) => setF('rappResVia', e.target.value.toUpperCase())} /></F>
+              <F label={tr('Residenza del rappresentante: via')} className="md:col-span-2">
+                <AddressSearch placeholder={EXAMPLE.via} value={{ via: form.rappResVia, civico: form.rappResCiv, cap: form.rappResCap, comune: form.rappResComune, provincia: form.rappResProv }} onVia={(v) => setF('rappResVia', v)}
+                  onPick={(a: AddressValue) => setForm((p) => ({ ...p, rappResVia: a.via, rappResCiv: a.civico, rappResCap: a.cap, rappResComune: a.comune, rappResProv: a.provincia }))} />
+              </F>
               <F label={tr('Residenza del rappresentante: civico')}><Input placeholder={EXAMPLE.civico} value={form.rappResCiv || ''} onChange={(e) => setF('rappResCiv', e.target.value)} /></F>
               <F label={tr('Residenza del rappresentante: CAP')} badge={<ValidationBadge value={form.rappResCap} isValid={validateCAP(form.rappResCap)} />}>
                 <Input maxLength={5} placeholder={EXAMPLE.cap} value={form.rappResCap || ''} onChange={(e) => setF('rappResCap', e.target.value)} className={`${tone('rappResCap', form.rappResCap, validateCAP(form.rappResCap))} font-mono`} />

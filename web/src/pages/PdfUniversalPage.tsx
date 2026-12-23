@@ -10,6 +10,7 @@ import { api, apiDownloadBlob, ApiError } from '../api/client';
 import { useConfirm } from '../components/ConfirmDialog';
 import { missingLabels, useConfirmMissing } from '../components/useConfirmMissing';
 import { clientTypeLabel } from '../components/StatusBadge';
+import { AddressSearch } from '../components/AddressSearch';
 import { ComuneAutocomplete, type ComuneHit } from '../components/ComuneAutocomplete';
 import { fieldToneClass, ValidationBadge } from '../components/ValidationBadge';
 import { Checkbox, choiceClass, Button, buttonClass, Field, fieldErrorClass, Input, Notice, Select, useAllowLeave, useFormSnapshot, useToast, CardHeader, cardClass } from '../components/ui';
@@ -370,6 +371,21 @@ export function PdfUniversalPage() {
   const isFieldValid = (k: string): boolean => !validation.invalidFields[k];
 
   // Funzione e non componente: definito qui dentro, un componente verrebbe ricreato a ogni lettera e il cursore uscirebbe dal campo
+  /** Via con ricerca dell'indirizzo; la sede legale ha via e civico in un campo solo. */
+  const street = (prefix: string, label: string) => (
+    <Field className="md:col-span-2" label={label}>
+      <AddressSearch
+        placeholder={EXAMPLE.via}
+        disabled={prefix === fornPrefix && sameAsMain}
+        value={{ via: formValues[`${prefix}_via`] || '', civico: prefix === 'sede_legale' ? '' : formValues[`${prefix}_civ`] || '', cap: formValues[`${prefix}_cap`] || '', comune: formValues[`${prefix}_comune`] || '', provincia: formValues[`${prefix}_prov`] || '' }}
+        onVia={(v) => setV(`${prefix}_via`, v)}
+        onPick={(a) => setValues((p) => ({
+          ...p, [`${prefix}_cap`]: a.cap, [`${prefix}_comune`]: a.comune, [`${prefix}_prov`]: a.provincia,
+          ...(prefix === 'sede_legale' ? { sede_legale_via: [a.via, a.civico].filter(Boolean).join(' ') } : { [`${prefix}_via`]: a.via, [`${prefix}_civ`]: a.civico })
+        }))}
+      />
+    </Field>
+  );
   const vInput = ({
     k, label, mono = false, upper = false, span = '', maxLength, disabled = false
   }: { k: string; label: string; mono?: boolean; upper?: boolean; span?: string; maxLength?: number; disabled?: boolean }) => {
@@ -606,7 +622,7 @@ export function PdfUniversalPage() {
               {vInput({ k: 'emesso_da', label: tr('Emesso da') })}
               {vInput({ k: 'cittadinanza', label: tr('Cittadinanza'), upper: true })}
               {vInput({ k: 'permesso_soggiorno_num', label: tr('Permesso di soggiorno'), upper: true })}
-              {vInput({ k: 'residenza_via', label: tr('Indirizzo di residenza'), upper: true, span: 'md:col-span-2' })}
+              {street('residenza', tr('Indirizzo di residenza'))}
               {vInput({ k: 'residenza_civ', label: tr('Civico') })}
               {vInput({ k: 'residenza_cap', label: 'CAP', mono: true, maxLength: 5 })}
               <Field label={tr('Comune di residenza')}>
@@ -642,7 +658,7 @@ export function PdfUniversalPage() {
               {vInput({ k: 'rapp_nome', label: tr('Nome leg. rapp.'), upper: true })}
               {vInput({ k: 'rapp_cf', label: tr('CF leg. rapp.'), mono: true, upper: true })}
               {vInput({ k: 'rapp_cellulare', label: tr('Cellulare leg. rapp.') })}
-              {vInput({ k: 'rapp_res_via', label: tr('Residenza del rappresentante: via'), upper: true, span: 'md:col-span-2' })}
+              {street('rapp_res', tr('Residenza del rappresentante: via'))}
               {vInput({ k: 'rapp_res_civ', label: tr('Residenza del rappresentante: civico') })}
               {vInput({ k: 'rapp_res_cap', label: tr('Residenza del rappresentante: CAP'), mono: true, maxLength: 5 })}
               <Field label={tr('Residenza del rappresentante: comune')}>
@@ -653,7 +669,7 @@ export function PdfUniversalPage() {
                 />
               </Field>
               {vInput({ k: 'rapp_res_prov', label: tr('Residenza del rappresentante: provincia'), upper: true, maxLength: 2 })}
-              {vInput({ k: 'sede_legale_via', label: tr('Sede legale (via)'), upper: true, span: 'md:col-span-2' })}
+              {street('sede_legale', tr('Sede legale (via)'))}
               {vInput({ k: 'sede_legale_cap', label: 'CAP', mono: true, maxLength: 5 })}
               <Field label={tr('Comune della sede')}>
                 <ComuneAutocomplete
@@ -691,7 +707,7 @@ export function PdfUniversalPage() {
           )}
           {vInput({ k: 'gas_profilo_prelievo', label: tr('Profilo di prelievo gas (4 car.)'), mono: true, upper: true, maxLength: 4 })}
           <div className="md:col-span-4 pt-1">{chk(sameKey, mode === 'privati' ? tr('Fornitura allo stesso indirizzo di residenza') : tr('Fornitura allo stesso indirizzo della sede legale'))}</div>
-          {vInput({ k: `${fornPrefix}_via`, label: tr('Indirizzo di fornitura'), upper: true, disabled: sameAsMain })}
+          {street(fornPrefix, tr('Indirizzo di fornitura'))}
           {vInput({ k: `${fornPrefix}_civ`, label: tr('Civico di fornitura'), disabled: sameAsMain })}
           {sameAsMain
             ? vInput({ k: `${fornPrefix}_comune`, label: tr('Comune di fornitura'), disabled: true })
