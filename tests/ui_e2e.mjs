@@ -971,7 +971,8 @@ try {
       await p.click('button', 'Avvisi');
       await p.eval("[...document.querySelectorAll('.app-topbar [popover]:popover-open a')].find((a) => a.textContent.includes('Portale Beta')).click()");
       await p.until("location.pathname === '/mandati/accessi' && !document.querySelector('[popover]:popover-open')", 'pagina degli accessi dagli avvisi');
-      await p.settled();
+      // L'indirizzo cambia prima che la pagina sia disegnata
+      await p.until(`[${alfa}, ${beta}].every((id) => document.querySelector('[data-portal="' + id + '"]'))`, 'riquadri dei portali');
       const strip = (id) => p.eval(`document.querySelector('[data-portal="${id}"]')?.innerText.replace(/\\s+/g, ' ')`);
       const [a, b] = [await strip(alfa), await strip(beta)];
       check(a?.includes('Aggiornato') && b?.includes('Aggiornamento non riuscito') && [a, b].every((t) => t.includes('Prossimo automatico:') && t.includes('Aggiorna ora')), 'accessi: stato, prossimo giro e pulsante per ogni portale', `${a} | ${b}`);
