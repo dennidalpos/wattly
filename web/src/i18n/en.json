@@ -1811,5 +1811,13 @@
   "Mostra tutti": "Show all",
   "Senza mandato": "Without a mandate",
   "Agenzia": "Agency",
-  "Originale": "Original"
+  "Originale": "Original",
+  "Menu laterale a icone": "Icon-only side menu",
+  "Il menu a sinistra mostra solo le icone e lascia più spazio alle pagine.": "The menu on the left shows icons only and leaves more room for the pages.",
+  "Ripristina aspetto": "Reset appearance",
+  "Tutte le preferenze": "All preferences",
+  "Spazio tra le righe": "Row spacing",
+  "Allarga il menu": "Expand the menu",
+  "Riduci il menu": "Collapse the menu",
+  "Riduci il menu a icone": "Collapse the menu to icons"
 }

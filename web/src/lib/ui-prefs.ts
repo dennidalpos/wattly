@@ -21,8 +21,12 @@ export const UI_KEYS = {
   scrollBoxes: 'ui.scrollBoxes',
   startPage: 'ui.startPage',
   pageSize: 'ui.pageSize',
-  openMenus: 'ui.openMenus'
+  openMenus: 'ui.openMenus',
+  navMini: 'ui.navMini'
 } as const;
+
+/** Le scelte del menu Aspetto: «Ripristina aspetto» toglie queste. */
+export const LOOK_KEYS: readonly string[] = [UI_KEYS.theme, UI_KEYS.accent, UI_KEYS.density, UI_KEYS.text, UI_KEYS.width];
 
 export const THEMES: Array<{ value: Theme; label: string }> = [
   { value: 'light', label: tr('Chiaro') },
@@ -78,6 +82,7 @@ export function useUiPrefs() {
   const [scrollBoxes, setScrollBoxes] = usePreference<boolean>(UI_KEYS.scrollBoxes, true);
   const [startPage, setStartPage] = usePreference<string>(UI_KEYS.startPage, '/');
   const [pageSize, setPageSize] = usePreference<number>(UI_KEYS.pageSize, 50);
+  const [navMini, setNavMini] = usePreference<boolean>(UI_KEYS.navMini, false);
   return {
     theme: pick(theme, THEMES, 'light'), setTheme,
     accent: pick(accent, ACCENTS, 'sky'), setAccent,
@@ -86,7 +91,8 @@ export function useUiPrefs() {
     width: pick(width, WIDTHS, 'normal'), setWidth,
     scrollBoxes: scrollBoxes !== false, setScrollBoxes,
     startPage: typeof startPage === 'string' && startPage.startsWith('/') ? startPage : '/', setStartPage,
-    pageSize: (PAGE_SIZES as readonly number[]).includes(pageSize) ? pageSize : 50, setPageSize
+    pageSize: (PAGE_SIZES as readonly number[]).includes(pageSize) ? pageSize : 50, setPageSize,
+    navMini: navMini === true, setNavMini
   };
 }
 

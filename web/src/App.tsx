@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { can } from './api/client';
 import { createBrowserRouter, RouterProvider, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { BookOpen, CalendarCheck2, ChevronDown, Euro, Handshake, Settings, Users, Wrench, X, ClipboardList } from 'lucide-react';
+import { BookOpen, CalendarCheck2, ChevronDown, Euro, Handshake, PanelLeftClose, PanelLeftOpen, Settings, Users, Wrench, X, ClipboardList } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { PortalProvider } from './context/PortalContext';
 import { PreferencesProvider, usePreferencesReady, usePreferencesSynced } from './context/PreferencesContext';
@@ -51,7 +51,8 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { GlobalSearch, useSearchShortcut, type PageLink } from './components/GlobalSearch';
 import { ScopeNotice, ScopeProvider, useScope } from './context/ScopeContext';
 import { MenuCount, MenuCountsProvider } from './context/MenuCounts';
-import { PageSkeleton, ToastProvider, UnsavedChangesProvider, useGuardedLink, cardClass } from './components/ui';
+import { Menu, menuItemClass, PageSkeleton, ToastProvider, UnsavedChangesProvider, useGuardedLink, cardClass } from './components/ui';
+import { useIsNarrow } from './components/ui/DataTable';
 import { tr } from './i18n';
 
 const ROLE_LABEL: Record<string, string> = { agent: tr('Agente'), backoffice: tr('Backoffice'), admin: tr('Amministratore') };
@@ -75,6 +76,9 @@ function Shell() {
   const [navOpen, setNavOpen] = useState(false);
   const guardLink = useGuardedLink();
   const menus = useOpenMenus();
+  const { navMini, setNavMini } = useUiPrefs();
+  // Solo icone: su telefono il menu si apre sopra la pagina e resta intero
+  const mini = !useIsNarrow() && navMini;
   const [searchOpen, setSearchOpen] = useState(false);
 
   // Pagina di accesso (scura) e cambio password obbligatorio: aspetto di base, messo prima di disegnare la pagina
@@ -171,11 +175,11 @@ function Shell() {
       {searchOpen && <GlobalSearch pages={pages} onClose={() => setSearchOpen(false)} />}
       <div className="min-h-screen flex bg-page">
         {navOpen && <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setNavOpen(false)} aria-hidden="true" />}
-        <aside className={`app-sidebar fixed inset-y-0 left-0 z-40 w-60 bg-white border-r border-line text-slate-700 flex flex-col transition-transform md:sticky md:top-0 md:h-screen md:shrink-0 md:translate-x-0 ${navOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+        <aside className={`app-sidebar fixed inset-y-0 left-0 z-40 ${mini ? 'w-16' : 'w-60'} bg-white border-r border-line text-slate-700 flex flex-col transition-transform md:sticky md:top-0 md:h-screen md:shrink-0 md:translate-x-0 ${navOpen ? 'translate-x-0' : '-translate-x-full'}`}>
           <div className="px-4 pt-4 pb-1 flex items-center justify-between">
             <div className="flex items-center gap-2.5 min-w-0">
               <OrgLogo />
-              <div className="min-w-0">
+              <div className={mini ? 'sr-only' : 'min-w-0'}>
                 <div className="font-semibold text-sm leading-tight text-slate-900 truncate">{org.orgName}</div>
                 {org.orgSubtitle && <div className="text-xs text-muted mt-0.5 truncate">{org.orgSubtitle}</div>}
               </div>
@@ -192,6 +196,20 @@ function Shell() {
               const open = hasSubs && menus.isOpen(l.to);
               const here = location.pathname === l.to || location.pathname.startsWith(`${l.to}/`);
               const subsId = `menu${l.to.replace('/', '-')}`;
+              if (mini && hasSubs) return (
+                <Menu key={l.to} label={l.label} side="right" current={here} className={`${rowClass(here, false)} w-full cursor-pointer`} trigger={<Icon className="w-4 h-4 shrink-0" aria-hidden="true" />}>
+                  <div className="px-3 py-1.5 text-xs font-semibold text-slate-900">{l.label}</div>
+                  {subs.map((t) => {
+                    const to = `${l.to}/${t.path}`;
+                    return (
+                      <NavLink key={t.path} to={to} onClick={(e) => guardLink(e, to)} className={({ isActive }) => `${menuItemClass} justify-between ${isActive ? 'bg-sky-100 font-medium text-brand-strong' : ''}`}>
+                        <span>{t.label}</span>
+                        <MenuCount to={to} />
+                      </NavLink>
+                    );
+                  })}
+                </Menu>
+              );
               return (
                 <div key={l.to}>
                   {hasSubs ? (
@@ -211,11 +229,12 @@ function Shell() {
                     <NavLink
                       to={l.to}
                       end={l.to === '/'}
+                      title={mini ? l.label : undefined}
                       onClick={(e) => { setNavOpen(false); guardLink(e, l.to); }}
                       className={({ isActive }) => rowClass(isActive, false)}
                     >
                       <Icon className="w-4 h-4 shrink-0" />
-                      <span>{l.label}</span>
+                      <span className={mini ? 'sr-only' : undefined}>{l.label}</span>
                     </NavLink>
                   )}
                   {open && (
@@ -243,6 +262,11 @@ function Shell() {
               );
             })}
           </nav>
+          <div className="max-md:hidden border-t border-line p-3">
+            <button type="button" onClick={() => setNavMini(!mini)} aria-label={mini ? tr('Allarga il menu') : tr('Riduci il menu a icone')} title={mini ? tr('Allarga il menu') : undefined} className={`${rowClass(false, false)} w-full cursor-pointer`}>
+              {mini ? <PanelLeftOpen className="w-4 h-4 shrink-0" aria-hidden="true" /> : <><PanelLeftClose className="w-4 h-4 shrink-0" aria-hidden="true" /> {tr('Riduci il menu')}</>}
+            </button>
+          </div>
         </aside>
 
         <div className="flex-1 flex flex-col min-w-0">

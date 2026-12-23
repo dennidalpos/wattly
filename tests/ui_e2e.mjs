@@ -610,6 +610,48 @@ try {
       }
     }),
 
+    group('Aspetto e menu a icone', async () => {
+      const own = session(srv.base, 'UiTest/1.0');
+      await A.call('POST', '/api/users', { username: 'icone', password: 'AgenteProva2027', fullName: 'Icone Prova', roleId: await roleId(A, 'admin') });
+      await own.login('icone', 'AgenteProva2027', PASSWORD);
+      const p = await browser.newPage({ width: 1280, height: 800 });
+      await p.signIn(srv.base, 'icone', PASSWORD);
+      const root = 'document.documentElement.dataset';
+      const pick = (text) => p.eval(`[...document.querySelectorAll('.app-topbar [popover]:popover-open button')].find((b) => (b.getAttribute('aria-label') || b.textContent.trim()) === '${text}').click()`);
+      await p.click('button', 'Aspetto');
+      await p.until("!!document.querySelector('.app-topbar [popover]:popover-open fieldset')", 'menu Aspetto aperto');
+      check(await p.eval("[...document.querySelectorAll('.app-topbar [popover]:popover-open button')].find((b) => b.textContent.includes('Ripristina aspetto')).disabled"), 'aspetto: niente da ripristinare in partenza');
+      await pick('Scuro'); await pick('Viola'); await pick('Grande'); await pick('Compatta');
+      await p.until(`${root}.theme === 'dark' && ${root}.accent === 'violet' && ${root}.text === 'lg' && ${root}.density === 'compact'`, 'aspetto applicato subito');
+      check(await p.eval("!!document.querySelector('.app-topbar [popover]:popover-open')"), 'aspetto: il menu resta aperto mentre si prova');
+      let saved = {};
+      for (let i = 0; i < 20 && saved['ui.density'] !== 'compact'; i++) { await new Promise((ok) => setTimeout(ok, 200)); saved = (await own.call('GET', '/api/preferences')).body.preferences; }
+      check(saved['ui.theme'] === 'dark' && saved['ui.accent'] === 'violet' && saved['ui.density'] === 'compact', 'aspetto: scelte salvate per l\'utente', JSON.stringify(saved));
+      await pick('Ripristina aspetto');
+      await p.until(`${root}.theme === 'light' && ${root}.accent === 'sky' && ${root}.text === 'md' && ${root}.density === 'normal'`, 'aspetto di partenza');
+      check(true, 'aspetto: colori e disposizione cambiano subito e si ripristinano');
+      await p.press('Escape');
+
+      const width = "document.querySelector('.app-sidebar').offsetWidth";
+      const before = await p.eval(width);
+      await p.click('button', 'Riduci il menu a icone');
+      await p.until(`${width} < 80`, 'menu ridotto');
+      check(before > 200, 'menu a icone: più stretto', String(before));
+      await p.eval("document.querySelector('.app-sidebar button[aria-label=\"Impostazioni\"]').click()");
+      await p.until("document.querySelector('.app-sidebar [popover]:popover-open')?.textContent.includes('Preferenze')", 'sottovoci di fianco');
+      const box = await p.eval("(() => { const b = document.querySelector('.app-sidebar [popover]:popover-open').getBoundingClientRect(); return { l: b.left, t: b.top, b: b.bottom, h: innerHeight }; })()");
+      check(box.l >= 60 && box.t >= 0 && box.b <= box.h, 'menu a icone: sottovoci di fianco e dentro lo schermo', JSON.stringify(box));
+      await p.eval("[...document.querySelectorAll('.app-sidebar [popover]:popover-open a')].find((a) => a.textContent.includes('Preferenze')).click()");
+      await p.until("location.pathname === '/impostazioni/preferenze' && !document.querySelector('[popover]:popover-open')", 'pagina aperta dal menu a icone');
+      await p.settled();
+      check(await p.eval("document.querySelector('.app-sidebar button[aria-label=\"Impostazioni\"]').getAttribute('aria-current') === 'true'"), 'menu a icone: sezione corrente segnata');
+      await contrast(p, ['/', '/impostazioni/preferenze'], 'menu a icone');
+      check(await p.eval(`${width} < 80`), 'menu a icone: resta dopo il ricaricamento');
+      await p.click('button', 'Allarga il menu');
+      await p.until(`${width} > 200`, 'menu intero');
+      check(p.errors.length === 0, 'aspetto e menu: nessun errore JavaScript', p.errors[0]);
+    }),
+
     group('Pagina iniziale', async () => {
       // Scelta su un altro PC: vale già al primo accesso da un browser senza copia delle preferenze
       const own = session(srv.base, 'UiTest/1.0');

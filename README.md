@@ -26,7 +26,7 @@ Made-up data.
 | ![Client record: numbered steps with the next one highlighted](docs/images/client-en.png) | ![Mandates and portals: an agency with its suppliers, portal and mandates](docs/images/mandates-en.png) |
 | **Commissions** | **On a phone** |
 | ![Commissions: totals, payments by month and plans](docs/images/commissions-en.png) | <img src="docs/images/phone-en.png" alt="Client record on a phone" width="260"> |
-| **Preferences (dark theme)** | **About and credits** |
+| **Preferences** | **About and credits** |
 | ![Preferences: theme, accent color, text size, density, width, lists and filters](docs/images/preferences-en.png) | ![About and credits: developer, license and open source libraries](docs/images/credits-en.png) |
 
 ## Preferences and customization
@@ -39,8 +39,8 @@ In **Settings → Preferences** each user chooses, for themselves and on every P
 - the **page after sign-in**, the **rows shown at a time** in tables, and buttons to remove remembered filters and restore columns and sorting.
 
 Users who manage settings can also upload the **organization logo** (PNG, JPEG, WebP or SVG up to 512 KB), shown in the side menu and on
-the sign-in page, where an animated power grid with branching lightning follows the pointer and reacts to clicks (still when the system asks for reduced motion). The sign-in page is always dark and keeps the last accent color used in that browser. Sections in the side menu start closed: a click on the name shows or hides the sub-pages (the choice is remembered). The numbers next to
-*Expiry schedule* and *Contracts*, visible when their section is open, are the supplies to recontact and the KO contracts, as on *Today*. The top bar keeps search, **New** (client, also from a bill), **Alerts** (supplies to recontact, KO contracts, portals whose last update failed) and the user menu (account, preferences, language, sign out) at hand. **Search** (`Ctrl+K`) finds clients,
+the sign-in page, where an animated power grid with branching lightning follows the pointer and reacts to clicks (still when the system asks for reduced motion). The sign-in page is always dark and keeps the last accent color used in that browser. Sections in the side menu start closed: a click on the name shows or hides the sub-pages (the choice is remembered). **Collapse the menu**, at the bottom, shrinks it to icons: the sub-pages open beside it. The numbers next to
+*Expiry schedule* and *Contracts*, visible when their section is open, are the supplies to recontact and the KO contracts, as on *Today*. The top bar keeps search, **New** (client, also from a bill), **Appearance** (theme, color, text, rows and width, with reset), **Alerts** (supplies to recontact, KO contracts, portals whose last update failed) and the user menu (account, preferences, language, sign out) at hand. **Search** (`Ctrl+K`) finds clients,
 supplies, contracts and pages from anywhere, within what the user can see.
 Contracts and the expiry schedule keep the main filters in view and the others in the *Filters* panel, where all filters sit on a phone.
 **Settings → About and credits** shows the version, developer, license and the open source libraries used, with their

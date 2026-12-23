@@ -26,7 +26,7 @@ Dati inventati.
 | ![Scheda cliente: passi numerati con il prossimo in evidenza](docs/images/client-it.png) | ![Mandati e portali: un'agenzia con i suoi fornitori, il portale e i mandati](docs/images/mandates-it.png) |
 | **Provvigioni** | **Su telefono** |
 | ![Provvigioni: totali, pagamenti per mese e piani](docs/images/commissions-it.png) | <img src="docs/images/phone-it.png" alt="Scheda cliente su telefono" width="260"> |
-| **Preferenze (tema scuro)** | **Informazioni e crediti** |
+| **Preferenze** | **Informazioni e crediti** |
 | ![Preferenze: tema, colore principale, testo, densità, larghezza, elenchi e filtri](docs/images/preferences-it.png) | ![Informazioni e crediti: sviluppatore, licenza e librerie open source](docs/images/credits-it.png) |
 
 ## Preferenze e personalizzazione
@@ -39,8 +39,8 @@ In **Impostazioni → Preferenze** ogni utente sceglie, per sé e su ogni PC da 
 - **pagina all'accesso**, **righe mostrate per volta** nelle tabelle, e due pulsanti per togliere i filtri ricordati e ripristinare colonne e ordinamenti.
 
 Chi gestisce le impostazioni carica anche il **logo dell'organizzazione** (PNG, JPEG, WebP o SVG fino a 512 KB), che compare nel menu
-laterale e nella pagina di accesso, dove una rete elettrica animata con fulmini ramificati segue il puntatore e risponde al clic (ferma se nel sistema è attivo «riduci movimento»). La pagina di accesso è sempre scura e riprende l'ultimo colore principale usato in quel browser. Nel menu laterale le sezioni partono chiuse: un clic sul nome mostra o nasconde le sottovoci (la scelta resta ricordata).
-I numeri accanto a *Scadenzario* e *Contratti*, visibili con la sezione *Pratiche* aperta, sono le forniture da ricontattare e le pratiche KO, gli stessi di *Oggi*. La barra in alto tiene a portata di mano la ricerca, **Nuovo** (cliente, anche da bolletta), gli **Avvisi** (forniture da ricontattare, pratiche KO, portali con l'ultimo aggiornamento non riuscito) e il menu dell'utente (account, preferenze, lingua, uscita). **Cerca** (`Ctrl+K`)
+laterale e nella pagina di accesso, dove una rete elettrica animata con fulmini ramificati segue il puntatore e risponde al clic (ferma se nel sistema è attivo «riduci movimento»). La pagina di accesso è sempre scura e riprende l'ultimo colore principale usato in quel browser. Nel menu laterale le sezioni partono chiuse: un clic sul nome mostra o nasconde le sottovoci (la scelta resta ricordata). **Riduci il menu**, in basso, lo stringe alle sole icone: le sottovoci si aprono di fianco.
+I numeri accanto a *Scadenzario* e *Contratti*, visibili con la sezione *Pratiche* aperta, sono le forniture da ricontattare e le pratiche KO, gli stessi di *Oggi*. La barra in alto tiene a portata di mano la ricerca, **Nuovo** (cliente, anche da bolletta), **Aspetto** (tema, colore, testo, righe e larghezza, con ripristino), gli **Avvisi** (forniture da ricontattare, pratiche KO, portali con l'ultimo aggiornamento non riuscito) e il menu dell'utente (account, preferenze, lingua, uscita). **Cerca** (`Ctrl+K`)
 trova clienti, utenze, pratiche e pagine da qualsiasi punto, tra ciò che l'utente può vedere.
 Contratti e Scadenzario tengono in vista i filtri principali e gli altri nel pannello *Filtri*, dove su telefono stanno tutti. **Impostazioni → Informazioni e crediti** riporta versione, sviluppatore, licenza e le librerie
 open source usate, con versione e licenza.

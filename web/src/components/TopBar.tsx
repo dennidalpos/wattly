@@ -1,12 +1,14 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Bell, CalendarClock, CircleUserRound, CircleX, FileUp, LogOut, Menu as MenuIcon, Plus, Search, SlidersHorizontal, UserPlus, UserRound } from 'lucide-react';
+import { AlertTriangle, Bell, CalendarClock, CircleUserRound, CircleX, FileUp, LogOut, Menu as MenuIcon, Palette, Plus, RotateCcw, Search, SlidersHorizontal, UserPlus, UserRound } from 'lucide-react';
 import { useMenuCounts } from '../context/MenuCounts';
 import { usePortal } from '../context/PortalContext';
 import { ScopeMenu } from '../context/ScopeContext';
-import { saveLanguage } from '../context/PreferencesContext';
+import { saveLanguage, usePreferenceKeys } from '../context/PreferencesContext';
+import { LOOK_KEYS } from '../lib/ui-prefs';
 import { tr } from '../i18n';
 import { LanguageSelect } from './LanguageSelect';
+import { LookControls } from './LookControls';
 import { Menu, menuItemClass, useGuardedLink } from './ui';
 
 /** Link di un menu: con modifiche non salvate chiede conferma, come il menu laterale. */
@@ -49,7 +51,25 @@ function AlertsMenu() {
   );
 }
 
-/** Barra in alto: ricerca, cosa creare, avvisi e utente. Su telefono apre anche il menu laterale. */
+/** Colori e disposizione da qualsiasi pagina: gli stessi comandi di Preferenze, si vedono e si salvano subito. */
+function LookMenu() {
+  const { keys, removeWhere } = usePreferenceKeys();
+  const isLook = (k: string) => LOOK_KEYS.includes(k);
+  const changed = keys.some(isLook);
+  return (
+    <Menu label={tr('Aspetto')} wide trigger={<Palette className="w-4 h-4" aria-hidden="true" />}>
+      <div className="px-2 pt-1.5 pb-2.5 space-y-2.5"><LookControls compact /></div>
+      <div className="border-t border-line pt-1">
+        <button type="button" onClick={() => removeWhere(isLook)} disabled={!changed} className={`${menuItemClass} disabled:cursor-not-allowed disabled:opacity-60`}>
+          <RotateCcw className="w-4 h-4 shrink-0 text-muted" aria-hidden="true" /> {tr('Ripristina aspetto')}
+        </button>
+        <Item to="/impostazioni/preferenze" icon={SlidersHorizontal}>{tr('Tutte le preferenze')}</Item>
+      </div>
+    </Menu>
+  );
+}
+
+/** Barra in alto: ricerca, cosa creare, aspetto, avvisi e utente. Su telefono apre anche il menu laterale. */
 export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: string; role: string }; onMenu: () => void; onSearch: () => void; onLogout: () => void }) {
   const square = 'md:hidden p-1.5 rounded border border-field cursor-pointer';
   return (
@@ -74,6 +94,7 @@ export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: str
           <Item to="/clienti?nuovo=1" icon={UserPlus}>{tr('Cliente')}</Item>
           <Item to="/clienti/nuovo-da-documento" icon={FileUp}>{tr('Cliente da bolletta')}</Item>
         </Menu>
+        <LookMenu />
         <AlertsMenu />
         <Menu label={tr('Utente: {{name}}', { name: user.name })} trigger={<><CircleUserRound className="w-4 h-4" aria-hidden="true" /> <span className="max-md:hidden max-w-40 truncate">{user.name}</span></>}>
           <div className="px-3 py-2 mb-1 border-b border-line text-xs">

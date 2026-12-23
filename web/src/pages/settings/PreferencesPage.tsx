@@ -1,9 +1,10 @@
-import { Check, RotateCcw } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { saveLanguage, usePreferenceKeys } from '../../context/PreferencesContext';
 import { LanguageSelect } from '../../components/LanguageSelect';
+import { LookControls } from '../../components/LookControls';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { Checkbox, Button, CardHeader, Field, Select, cardClass, useToast } from '../../components/ui';
-import { ACCENTS, DENSITIES, PAGE_SIZES, TEXT_SIZES, THEMES, WIDTHS, useUiPrefs } from '../../lib/ui-prefs';
+import { PAGE_SIZES, useUiPrefs } from '../../lib/ui-prefs';
 import { tr } from '../../i18n';
 
 /** Pagine che si possono aprire all'accesso. */
@@ -17,32 +18,6 @@ const START_PAGES = [
   { value: '/provvigioni/importi', label: tr('Provvigioni') },
   { value: '/offerte/modulistica', label: tr('Offerte e moduli → CTE e modulistica') }
 ];
-
-/** Scelta a pulsanti (uno solo attivo), per opzioni brevi da vedere tutte insieme. */
-function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: Array<{ value: T; label: string }>; onChange: (v: T) => void }) {
-  return (
-    <fieldset>
-      <legend className="block text-xs font-semibold text-slate-600 mb-1">{label}</legend>
-      <div className="flex flex-wrap gap-1.5">
-        {options.map((o) => {
-          const active = o.value === value;
-          return (
-            <button
-              key={o.value}
-              type="button"
-              aria-pressed={active}
-              onClick={() => onChange(o.value)}
-              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md border text-xs font-semibold cursor-pointer transition ${active ? 'bg-brand border-brand text-white' : 'bg-white border-field text-slate-700 hover:bg-slate-100'}`}
-            >
-              {active && <Check className="w-3.5 h-3.5" aria-hidden="true" />}
-              {o.label}
-            </button>
-          );
-        })}
-      </div>
-    </fieldset>
-  );
-}
 
 /**
  * Preferenze dell'utente: aspetto (tema, colore, testo, densità, larghezza), elenchi e filtri, lingua.
@@ -72,32 +47,13 @@ export function PreferencesPage() {
       <section className={cardClass}>
         <CardHeader title={tr('Aspetto')} info={tr('Valgono solo per te, su ogni PC da cui entri, e si salvano appena le scegli.')} />
         <div className="p-4 space-y-4">
-          <Choice label={tr('Tema')} value={p.theme} options={THEMES} onChange={p.setTheme} />
-          <fieldset>
-            <legend className="block text-xs font-semibold text-slate-600 mb-1">{tr('Colore principale')}</legend>
-            <div className="flex flex-wrap gap-2">
-              {ACCENTS.map((a) => {
-                const active = a.value === p.accent;
-                return (
-                  <button
-                    key={a.value}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => p.setAccent(a.value)}
-                    className={`inline-flex items-center gap-2 pl-1.5 pr-3 py-1.5 rounded-md border text-xs font-semibold cursor-pointer transition ${active ? 'border-brand ring-2 ring-brand/40 bg-white text-slate-900' : 'border-field bg-white text-slate-700 hover:bg-slate-100'}`}
-                  >
-                    <span className="w-5 h-5 rounded-md flex items-center justify-center" style={{ background: a.swatch }} aria-hidden="true">
-                      {active && <Check className="w-3.5 h-3.5 text-white" />}
-                    </span>
-                    {a.label}
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
-          <Choice label={tr('Dimensione del testo')} value={p.text} options={TEXT_SIZES} onChange={p.setText} />
-          <Choice label={tr('Spazio tra le righe di tabelle ed elenchi')} value={p.density} options={DENSITIES} onChange={p.setDensity} />
-          <Choice label={tr('Larghezza delle pagine')} value={p.width} options={WIDTHS} onChange={p.setWidth} />
+          <LookControls />
+          <Checkbox checked={p.navMini} onChange={(e) => p.setNavMini(e.target.checked)} className="items-start text-xs max-md:hidden">
+            <span>
+              <span className="font-semibold text-slate-800">{tr('Menu laterale a icone')}</span>
+              <span className="block text-muted">{tr('Il menu a sinistra mostra solo le icone e lascia più spazio alle pagine.')}</span>
+            </span>
+          </Checkbox>
         </div>
       </section>
 
