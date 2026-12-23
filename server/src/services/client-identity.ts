@@ -130,7 +130,7 @@ export function checkSupplyCode(
   if (opts.previousCode && compact(opts.previousCode) === code) return code;
   const gas = commodity === 'GAS';
   if (gas ? !validatePDR(code) : !validatePOD(code)) {
-    throw new HttpError(400, gas ? 'PDR non valido: sono 14 cifre.' : 'POD non valido: formato IT + 3 cifre + E + 8 cifre (es. IT001E12345678).', { field: 'code' });
+    throw new HttpError(400, gas ? 'PDR non valido: sono 14 cifre.' : 'POD non valido: formato IT + 3 cifre + E + 8 cifre (es. IT001E12345678); per Areti (Roma) IT002E + 7 cifre + una lettera.', { field: 'code' });
   }
   const rows = sqlite
     .prepare(`SELECT sp.id, sp.client_id as clientId, c.display_name as displayName, c.assigned_agent_id as agentId

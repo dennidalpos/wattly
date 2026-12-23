@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import type { Request, Response } from 'express';
 import { responseLanguage } from '../src/middleware/language.js';
 import { messageSources, messageToEnglish } from '../../shared/src/messages-en.js';
+import { computePdfValidationState } from '../../shared/src/validators.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const WEB = path.join(ROOT, 'web', 'src');
@@ -85,6 +86,12 @@ test('ogni testo passato a tr() è nel dizionario inglese', () => {
 test('i segnaposto di originale e traduzione coincidono', () => {
   const wrong = Object.entries(en).filter(([k, v]) => placeholders(k) !== placeholders(v)).map(([k]) => k);
   assert.deepEqual(wrong, []);
+});
+
+test('POD errato: il messaggio cita i due formati ammessi, in italiano e in inglese', () => {
+  const [issue] = computePdfValidationState('privati', { luce_pod: 'IT001X12345678' }).issues;
+  assert.match(issue.message, /8 cifre.*IT002E \+ 7 cifre \+ una lettera/);
+  assert.match(messageToEnglish(issue.message), /8 digits.*IT002E \+ 7 digits \+ a letter/);
 });
 
 test('messaggi del server: fissi, con parti variabili, annidati, sconosciuti', () => {

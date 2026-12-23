@@ -345,7 +345,7 @@ export function computePdfValidationState(
 
   check('fatt_cap', 'CAP Fatturazione', validateCAP(values.fatt_cap), 'CAP deve avere 5 cifre');
   check('fatt_prov', 'Prov. Fatturazione', validateProv(values.fatt_prov), 'Provincia deve avere 2 lettere');
-  check('luce_pod', 'Codice POD', validatePOD(values.luce_pod), 'POD non valido (atteso IT + 3 cifre + E + 8/9 caratteri)');
+  check('luce_pod', 'Codice POD', validatePOD(values.luce_pod), 'POD non valido: formato IT + 3 cifre + E + 8 cifre (es. IT001E12345678); per Areti (Roma) IT002E + 7 cifre + una lettera.');
   check('gas_pdr', 'Codice PDR', validatePDR(values.gas_pdr), 'PDR non valido (attese 14 cifre)');
   check('gas_profilo_prelievo', 'Profilo Prelievo Gas', validateGasProfile(values.gas_profilo_prelievo), 'Profilo prelievo 4 caratteri es. C3E1');
 

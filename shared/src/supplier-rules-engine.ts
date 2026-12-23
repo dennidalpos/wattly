@@ -558,7 +558,7 @@ export function evaluateSupplierRules(input: RuleCheckInput): RuleValidationRepo
   }
   if (sp?.code) {
     if (sp.commodity === 'LUCE' && !validatePOD(sp.code)) {
-      blockers.push({ severity: 'BLOCKER', code: 'POD_INVALID', title: 'Codice POD non valido', detail: 'Formato atteso: IT + 3 cifre + E + 8/9 caratteri.' });
+      blockers.push({ severity: 'BLOCKER', code: 'POD_INVALID', title: 'Codice POD non valido', detail: 'Formato atteso: IT + 3 cifre + E + 8 cifre (es. IT001E12345678); per Areti (Roma) IT002E + 7 cifre + una lettera.' });
     }
     if (sp.commodity === 'GAS' && !validatePDR(sp.code)) {
       blockers.push({ severity: 'BLOCKER', code: 'PDR_INVALID', title: 'Codice PDR non valido', detail: 'Formato atteso: 14 cifre numeriche.' });

@@ -102,7 +102,7 @@ try {
   chk.check(r.status === 201 && r.body.supplyPoint.code === 'IT001E12345678', 'POD in forma standard', r.body?.supplyPoint?.code);
   const sp1 = r.body.supplyPoint.id;
   r = await ag1.call('POST', '/api/supply-points', { clientId: c1, commodity: 'LUCE', code: 'IT001X12345678' });
-  chk.check(r.status === 400 && /POD non valido/.test(r.body.error), 'POD con formato errato rifiutato', r.status);
+  chk.check(r.status === 400 && /POD non valido.*8 cifre.*IT002E \+ 7 cifre/.test(r.body.error), 'POD con formato errato rifiutato, con i due formati ammessi', r.status);
   r = await ag1.call('POST', '/api/supply-points', { clientId: c1, commodity: 'GAS', code: '1234' });
   chk.check(r.status === 400 && /PDR non valido/.test(r.body.error), 'PDR con formato errato rifiutato', r.status);
   r = await ag1.call('POST', '/api/supply-points', { clientId: c1, commodity: 'LUCE', code: 'IT001E12345678' });
