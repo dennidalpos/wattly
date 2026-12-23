@@ -99,6 +99,8 @@ try {
   check(bad.status === 400 && !/Unexpected|JSON/.test(bad.body.error), 'JSON non valido: 400 senza dettagli tecnici', bad.body.error);
 
   // Registro attività
+  const mapSearch = await A.call('POST', '/api/map/locate', { address: '' });
+  check(mapSearch.status === 400 && !(await A.call('GET', '/api/audit')).body.rows.some((r) => r.path.startsWith('/api/map')), 'registro: le ricerche sulla mappa non compaiono', String(mapSearch.status));
   const log = (await A.call('GET', '/api/audit')).body.rows;
   check(log.some((r) => r.path === '/api/media/upload' && r.userName === 'Amministratore'), 'registro: caricamenti con utente');
   check(log.some((r) => r.path === '/api/auth/login' && r.userName === 'admin'), 'registro: accesso con nome usato');

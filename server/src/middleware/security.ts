@@ -98,7 +98,8 @@ export function ensureAuditTable() {
   sqlite.prepare('DELETE FROM audit_log WHERE at < ?').run(limit);
 }
 
-const SKIP_AUDIT = [/^\/api\/preferences/, /^\/api\/health/];
+// La ricerca di una posizione sulla mappa non modifica dati dell'agenzia: una riga per indirizzo coprirebbe le altre
+const SKIP_AUDIT = [/^\/api\/preferences/, /^\/api\/health/, /^\/api\/map\/locate$/];
 
 /** Registra ogni operazione che modifica dati (POST/PUT/PATCH/DELETE) con utente ed esito; mai il contenuto inviato. */
 export function auditLog(req: Request, res: Response, next: NextFunction) {
