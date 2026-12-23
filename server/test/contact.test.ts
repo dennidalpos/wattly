@@ -28,6 +28,8 @@ test('testi: nome, scadenza e documenti presi dalla scheda', () => {
   assert.match(clientMessage('proposta', base).text, /^Buongiorno Maria D'Amico,[\s\S]*Anna Prova\nStudio Prova$/);
   assert.match(clientMessage('proposta', { ...base, client: { clientType: 'COMPANY', displayName: CLIENT_TO_COMPLETE } }).text, /^Buongiorno,\n/);
   const contracts = [{ status: 'ATTIVO', expiryDate: '2027-02-01', commodity: 'GAS', supplierName: 'Beta' }, { status: 'ATTIVO', expiryDate: '2026-12-01', commodity: 'LUCE', supplierName: 'Alfa' }, { status: 'KO', expiryDate: '2020-01-01' }];
+  // L'etichetta interna del nome ("P.IVA") non deve arrivare al cliente
+  assert.match(clientMessage('proposta', { ...base, client: { clientType: 'COMPANY', displayName: 'BAR PROVA (P.IVA)', ragioneSociale: 'BAR PROVA' } }).text, /^Buongiorno BAR PROVA,\n/);
   assert.match(clientMessage('scadenza', { ...base, contracts }).text, /fornitura luce con Alfa sono scadute il 01\/12\/2026/);
   assert.match(clientMessage('scadenza', base).text, /sono in scadenza/);
 });

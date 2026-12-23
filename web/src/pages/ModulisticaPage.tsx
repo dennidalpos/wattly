@@ -218,7 +218,7 @@ export function ModulisticaPage() {
       }
     },
     { key: 'updatedDate', label: tr('Data documento'), className: 'whitespace-nowrap', sortValue: (it) => it.updatedDate || '', render: (it) => <DateText value={it.updatedDate} /> },
-    { key: 'origin', label: tr('Origine'), className: 'whitespace-nowrap', sortValue: (it) => (it.fromPortal ? 0 : 1), render: (it) => <><div>{it.fromPortal ? tr('Portale agenzia') : tr('Archivio interno')}</div><OriginTag origin={it.origin} /><div className="text-xs text-muted">{it.fromPortal ? tr('sincronizzato il {{date}}', { date: fmtDate(it.syncedAt.slice(0, 10)) }) : tr('caricato il {{date}}', { date: fmtDate(it.syncedAt.slice(0, 10)) })}</div></> },
+    { key: 'origin', label: tr('Origine'), className: 'md:max-w-32', sortValue: (it) => (it.fromPortal ? 0 : 1), render: (it) => <><div>{it.fromPortal ? tr('Portale agenzia') : tr('Archivio interno')}</div><OriginTag origin={it.origin} /><div className="text-xs text-muted">{it.fromPortal ? tr('sincronizzato il {{date}}', { date: fmtDate(it.syncedAt.slice(0, 10)) }) : tr('caricato il {{date}}', { date: fmtDate(it.syncedAt.slice(0, 10)) })}</div></> },
     { key: 'sizeKb', label: tr('Dim.'), align: 'right', className: 'font-mono text-slate-600 whitespace-nowrap', sortValue: (it) => it.sizeKb, render: (it) => tr('{{sizeKb}} KB', { sizeKb: it.sizeKb }) },
     { key: 'expiryDate', label: tr('Scadenza'), className: 'whitespace-nowrap', sortValue: (it) => it.expiryDate || '9999-12-31', render: (it) => <DateText value={it.expiryDate} relative warnDays={30} /> },
     {
@@ -242,8 +242,8 @@ export function ModulisticaPage() {
             </Button>
           )}
           {it.boxUrl && (
-            <a href={it.boxUrl} target="_blank" rel="noreferrer" className={buttonClass('secondary', 'xs')}>
-              <ExternalLink className="w-3.5 h-3.5" /> {tr('Originale sul web')}
+            <a href={it.boxUrl} target="_blank" rel="noreferrer" title={tr('Originale sul web')} aria-label={tr('Originale sul web')} className={buttonClass('secondary', 'xs')}>
+              <ExternalLink className="w-3.5 h-3.5" /> {tr('Originale')}
             </a>
           )}
           {canManage && (

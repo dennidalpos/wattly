@@ -159,11 +159,11 @@ export function ClientsPage() {
       render: (c) => <span title={c.podPdrList || ''}>{c.podPdrList || <span className="text-muted">—</span>}</span>
     },
     {
-      key: 'contacts', label: tr('Contatti'), sortValue: (c) => c.cellulare || c.email || '',
+      key: 'contacts', label: tr('Contatti'), sortValue: (c) => c.contactPhone || c.contactEmail || '',
       render: (c) => (
         <>
-          <div className="md:max-w-32">{c.cellulare ? <PhoneLinks value={c.cellulare} /> : '—'}</div>
-          {c.email && <div className="md:max-w-32"><EmailLink value={c.email} /></div>}
+          <div className="md:max-w-32">{c.contactPhone ? <PhoneLinks value={c.contactPhone} /> : '—'}</div>
+          {c.contactEmail && <div className="md:max-w-32"><EmailLink value={c.contactEmail} /></div>}
           <div className="-ml-1.5"><ContactBar compact clientId={c.id} name={c.displayName} phone={c.contactPhone} email={c.contactEmail} /></div>
         </>
       )

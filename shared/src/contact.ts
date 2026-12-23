@@ -72,7 +72,7 @@ export function documentsToAsk(client: Row, media: Row[], supplyPoints: Row[], t
 /** Testo pronto da rileggere e modificare. Sempre in italiano, anche con l'interfaccia in inglese: lo legge il cliente. */
 export function clientMessage(kind: MessageKind, d: { client: Row; contracts: Row[]; supplyPoints: Row[]; media: Row[]; agent?: string; org?: string; today: string }): { subject: string; text: string } {
   const { client } = d;
-  const raw = client.clientType === 'PRIVATE' && client.nome ? `${client.nome} ${client.cognome || ''}` : client.displayName;
+  const raw = client.clientType === 'PRIVATE' && client.nome ? `${client.nome} ${client.cognome || ''}` : (client.clientType !== 'PRIVATE' && String(client.ragioneSociale || '').trim()) || client.displayName;
   const name = !raw || raw === CLIENT_TO_COMPLETE ? '' : client.clientType === 'PRIVATE' ? capital(String(raw).trim()) : String(raw).trim();
   const hello = name ? `Buongiorno ${name},` : 'Buongiorno,';
   const sign = [d.agent, d.org].filter(Boolean).join('\n');

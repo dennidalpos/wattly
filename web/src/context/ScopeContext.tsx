@@ -13,7 +13,7 @@ export const useScope = () => useContext(Ctx);
 
 const nameOf = (c: ScopeChoice) => (c.kind === 'nessuno' ? tr('Senza mandato') : c.name);
 const detailOf = (c: ScopeChoice) => ({
-  agenzia: c.portal && c.portal !== c.name ? tr('Agenzia · portale {{name}}', { name: c.portal }) : tr('Agenzia'),
+  agenzia: c.portal && c.portal !== c.name ? (/^portal/i.test(c.portal) ? `${tr('Agenzia')} · ${c.portal}` : tr('Agenzia · portale {{name}}', { name: c.portal })) : tr('Agenzia'),
   diretto: tr('Mandato diretto'), portale: tr('Portale senza agenzia'), nessuno: tr('Pratiche da collegare a un mandato')
 })[c.kind];
 
