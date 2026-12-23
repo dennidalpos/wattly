@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ShieldCheck, Zap } from 'lucide-react';
+import { missingContract } from '@shared/missing-data';
 import { api } from '../../api/client';
 import { AttachmentBox } from '../../components/Attachments';
 import { CommodityBadge } from '../../components/CommodityBadge';
@@ -8,6 +9,8 @@ import { ColumnPicker } from '../../components/ColumnPicker';
 import type { RuleSourcesInfo } from '../../components/RuleSources';
 import { RuleChecklistPanel, type RuleReport } from '../../components/RuleChecklistPanel';
 import { CONTRACT_STATUSES, operationLabel, StatusBadge, statusLabel } from '../../components/StatusBadge';
+import { missingLabels, useConfirmMissing } from '../../components/useConfirmMissing';
+import { EXAMPLE } from '../../lib/examples';
 import { fmtEuro } from '../../lib/format';
 import { Button, DataTable, DateText, Field, Input, SearchInput, Select, SidePanel, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, cardClass } from '../../components/ui';
 import { ContractEditPanel, type ContractRow } from '../contracts/shared';
@@ -16,6 +19,9 @@ import { tr } from '../../i18n';
 type Row = Record<string, any>;
 export interface MandateOpt { id: number; label: string; kind: 'DIRETTO' | 'AGENZIA'; suppliers: Array<{ id: number; name: string }> }
 export interface SupplierOpt { id: number; slug: string; name: string }
+
+/** Pratica nuova: fornitore e stato si scelgono, non si propongono, così non si salvano per sbaglio. */
+const emptyContract = (): Row => ({ supplierId: '', mandateId: '', commodity: 'LUCE', operationType: 'SWITCH', priceType: 'FIX', offerName: '', status: '', durationMonths: 12, signDate: new Date().toISOString().slice(0, 10), supplyPointId: '', commissionExpected: '', ridFlag: true });
 
 /** Scheda cliente → Pratiche: elenco con filtri e nuova pratica con verifica delle regole. */
 export function ClientContractsTab({ clientId, clientName, contracts, supplyPoints, media, suppliers, mandates, onChanged }: {
@@ -29,13 +35,14 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
   onChanged: () => Promise<void> | void;
 }) {
   const toast = useToast();
+  const confirmMissing = useConfirmMissing();
   const [ctSearch, setCtSearch] = useState('');
   const [ctStatusFilter, setCtStatusFilter] = useState('');
   const [ctCommFilter, setCtCommFilter] = useState('');
   const [showCtForm, setShowCtForm] = useState(false);
-  const [ctForm, setCtForm] = useState<Record<string, any>>({ supplierId: '', supplierName: '', commodity: 'LUCE', operationType: 'SWITCH', priceType: 'FIX', offerName: '', status: 'FIRMATO', durationMonths: 12, signDate: new Date().toISOString().slice(0, 10), supplyPointId: '', commissionExpected: '', ridFlag: true });
+  const [ctForm, setCtForm] = useState<Record<string, any>>(emptyContract);
   /** Modulo come proposto all'apertura: ci si torna chiudendo senza salvare */
-  const ctSaved = useRef<Record<string, any> | null>(null);
+  const ctSaved = useRef(ctForm);
   const [planAmount, setPlanAmount] = useState<number | null>(null);
   const [levelMissing, setLevelMissing] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -43,14 +50,6 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
   const [ruleSources, setRuleSources] = useState<RuleSourcesInfo | null>(null);
   const [ruleSupplierName, setRuleSupplierName] = useState('');
 
-  // Fornitore proposto: il primo del catalogo
-  useEffect(() => {
-    if (suppliers.length === 0 || ctForm.supplierId) return;
-    const next = { ...ctForm, supplierId: String(suppliers[0].id), supplierName: suppliers[0].name };
-    setCtForm(next);
-    ctSnap.markSaved(next);
-    ctSaved.current = next;
-  }, [suppliers]); // eslint-disable-line react-hooks/exhaustive-deps -- proposta solo all'arrivo del catalogo, non a ogni modifica del modulo
   // D14: "Nuova pratica" aperta con dati scritti e non salvati (confronto con il modulo proposto o con l'ultima pratica creata)
   const ctSnap = useFormSnapshot(`client-${clientId}-new-ct`, ctForm, { enabled: showCtForm, scope: `/clienti/${clientId}`, label: tr('Pratiche') });
   const { markSaved: markCtSaved } = ctSnap;
@@ -81,7 +80,7 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
     prefilled.current = false;
     markCtSaved();
   }, [showCtForm, ctForm, markCtSaved]);
-  const closeCt = usePanelClose(ctSnap.dirty, () => { setShowCtForm(false); setRuleReport(null); if (ctSaved.current) { setCtForm(ctSaved.current); ctSnap.markSaved(ctSaved.current); } });
+  const closeCt = usePanelClose(ctSnap.dirty, () => { setShowCtForm(false); setRuleReport(null); setCtForm(ctSaved.current); ctSnap.markSaved(ctSaved.current); });
 
   // Importo previsto dal piano del mandato (D5): se il campo resta vuoto lo scrive il server al salvataggio
   useEffect(() => {
@@ -99,7 +98,7 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
   }, [showCtForm, clientId, ctForm.mandateId, ctForm.supplierId, ctForm.commodity, ctForm.offerName, ctForm.signDate]);
 
   const runRuleCheck = async () => {
-    if (!ctForm.supplierId) return;
+    if (!ctForm.supplierId) { toast.error(tr('Scegli prima il fornitore.')); return; }
     try {
       const res = await api<{ supplier: { name: string }; report: RuleReport; sources: RuleSourcesInfo }>('/api/contracts/validate-rules', {
         method: 'POST',
@@ -124,6 +123,8 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
   const handleCreateContract = async (e: React.FormEvent) => {
     e.preventDefault();
     const sup = suppliers.find((s) => String(s.id) === String(ctForm.supplierId));
+    if (!sup) { toast.error(tr('Scegli prima il fornitore.')); return; }
+    if (!(await confirmMissing(missingLabels(missingContract(ctForm))))) return;
     setCreating(true);
     try {
       const res = await api<{ commissionFromPlan: number | null }>('/api/contracts', {
@@ -131,15 +132,15 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
         body: JSON.stringify({
           ...ctForm,
           clientId,
-          supplierId: ctForm.supplierId ? Number(ctForm.supplierId) : null,
-          supplierName: sup?.name || ctForm.supplierName,
+          supplierId: sup.id,
+          supplierName: sup.name,
+          status: ctForm.status || 'BOZZA',
           mandateId: ctForm.mandateId ? Number(ctForm.mandateId) : null,
           supplyPointId: ctForm.supplyPointId ? Number(ctForm.supplyPointId) : null
         })
       });
       toast.success(res.commissionFromPlan != null ? tr('Pratica creata. Provvigione attesa {{commissionFromPlan}}, dal piano del mandato.', { commissionFromPlan: fmtEuro(res.commissionFromPlan) }) : tr('Pratica creata.'));
-      // L'importo scritto a mano vale solo per questa pratica
-      const next = { ...ctForm, commissionExpected: '' };
+      const next = emptyContract();
       setCtForm(next);
       ctSnap.markSaved(next);
       ctSaved.current = next;
@@ -232,7 +233,7 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
                   const m = mandates.find((x) => String(x.id) === e.target.value);
                   // Il fornitore deve essere tra quelli del mandato (se il mandato li elenca)
                   const keep = !m || m.suppliers.length === 0 || m.suppliers.some((s) => String(s.id) === String(ctForm.supplierId));
-                  setCtForm({ ...ctForm, mandateId: e.target.value, supplierId: keep ? ctForm.supplierId : String(m!.suppliers[0].id) });
+                  setCtForm({ ...ctForm, mandateId: e.target.value, supplierId: keep ? ctForm.supplierId : '' });
                 }}
               >
                 <option value="">{mandates.length ? tr('Nessun mandato') : tr('Nessun mandato attivo')}</option>
@@ -242,7 +243,8 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
               {mandates.length === 0 && <Link to="/mandati/mandati" className="text-sky-700 hover:underline">{tr('Aggiungi i mandati dell\'agente')}</Link>}
             </div>
             <Field label={tr('Fornitore')}>
-              <Select value={ctForm.supplierId} onChange={(e) => setCtForm({ ...ctForm, supplierId: e.target.value })}>
+              <Select required value={ctForm.supplierId} onChange={(e) => setCtForm({ ...ctForm, supplierId: e.target.value })}>
+                <option value="">{tr('Scegli il fornitore')}</option>
                 {(() => {
                   const m = mandates.find((x) => String(x.id) === String(ctForm.mandateId));
                   const list = m && m.suppliers.length ? suppliers.filter((s) => m.suppliers.some((ms) => ms.id === s.id)) : suppliers;
@@ -274,12 +276,18 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
                 <option value="LUCE">{tr('LUCE')}</option><option value="GAS">{tr('GAS')}</option><option value="DUAL">{tr('DUAL (Luce+Gas)')}</option>
               </Select>
             </Field>
-            <Field className="col-span-2" label={tr('Offerta / CTE')}><Input value={ctForm.offerName} onChange={(e) => setCtForm({ ...ctForm, offerName: e.target.value })} /></Field>
-            <Field label={tr('Durata (mesi)')}><Input type="number" value={ctForm.durationMonths} onChange={(e) => setCtForm({ ...ctForm, durationMonths: Number(e.target.value) })} /></Field>
+            <Field className="col-span-2" label={tr('Stato')}>
+              <Select value={ctForm.status} onChange={(e) => setCtForm({ ...ctForm, status: e.target.value })}>
+                <option value="">{tr('Scegli lo stato')}</option>
+                {CONTRACT_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
+              </Select>
+            </Field>
+            <Field className="col-span-2" label={tr('Offerta / CTE')}><Input placeholder={EXAMPLE.offerta} value={ctForm.offerName} onChange={(e) => setCtForm({ ...ctForm, offerName: e.target.value })} /></Field>
+            <Field label={tr('Durata (mesi)')}><Input type="number" placeholder={EXAMPLE.durata} value={ctForm.durationMonths} onChange={(e) => setCtForm({ ...ctForm, durationMonths: e.target.value ? Number(e.target.value) : '' })} /></Field>
             <Field label={tr('Data firma')}><Input type="date" value={ctForm.signDate} onChange={(e) => setCtForm({ ...ctForm, signDate: e.target.value })} /></Field>
             <div>
               <label htmlFor="ct-commission" className="block font-semibold text-slate-600 mb-1">{tr('Provvigione attesa €')}</label>
-              <Input id="ct-commission" type="number" step="0.01" min={0} value={ctForm.commissionExpected} onChange={(e) => setCtForm({ ...ctForm, commissionExpected: e.target.value })} aria-describedby="ct-commission-hint" />
+              <Input id="ct-commission" placeholder={EXAMPLE.importo} type="number" step="0.01" min={0} value={ctForm.commissionExpected} onChange={(e) => setCtForm({ ...ctForm, commissionExpected: e.target.value })} aria-describedby="ct-commission-hint" />
               {levelMissing && <p className="mt-1 text-amber-800">{tr('Il piano ha importi per livello: scrivi il livello nel mandato.')}</p>}
               {planAmount != null && <p id="ct-commission-hint" className="mt-1 text-slate-600">{ctForm.commissionExpected === '' ? tr('Vuoto: si usa il piano del mandato, {{planAmount}}', { planAmount: fmtEuro(planAmount) }) : tr('Il piano del mandato prevede {{planAmount}}', { planAmount: fmtEuro(planAmount) })}</p>}
             </div>

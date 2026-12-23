@@ -9,6 +9,7 @@ import {
 import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow } from '../services/address.js';
 import { reassignClient } from '../services/portfolio.js';
 import { setAsideFiles, storedFilesOf } from '../services/removed-files.js';
+import { CLIENT_TO_COMPLETE } from '../../../shared/src/missing-data.js';
 import { checkClientIdentity, displayNameAfterEdit, normalizeClientFields } from '../services/client-identity.js';
 
 export const clientsRouter = Router();
@@ -42,9 +43,9 @@ function computeDisplayName(b: Record<string, unknown>): string {
   if (b.displayName && String(b.displayName).trim()) return String(b.displayName).trim().toUpperCase();
   if (b.clientType === 'PRIVATE') {
     const full = `${b.cognome || ''} ${b.nome || ''}`.trim();
-    return (full || 'CLIENTE PRIVATO').toUpperCase();
+    return (full || CLIENT_TO_COMPLETE).toUpperCase();
   }
-  return String(b.ragioneSociale || 'AZIENDA / CONDOMINIO').trim().toUpperCase();
+  return (String(b.ragioneSociale || '').trim() || CLIENT_TO_COMPLETE).toUpperCase();
 }
 
 export function pickClientFields(b: Record<string, unknown>, isCreate = false) {

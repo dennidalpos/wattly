@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Download, Eye, RotateCcw, Save } from 'lucide-react';
+import { missingPda } from '@shared/missing-data';
 import { api } from '../api/client';
+import { useConfirmMissing } from '../components/useConfirmMissing';
+import { EXAMPLE } from '../lib/examples';
 import { Checkbox, Button, Field, Input, SearchInput, Select, useToast, CardHeader, cardClass } from '../components/ui';
 import { messageToEnglish } from '@shared/messages-en';
 import { lang, tr } from '../i18n';
@@ -43,6 +46,18 @@ interface FieldLabel { key: string; label: string; group: string; kind?: 'bool' 
 
 const GROUP_ORDER = ['Intestatario', 'Azienda', 'Contatti', 'Indirizzo', 'Pagamento', 'Luce', 'Gas', 'Consensi', 'Agente'];
 
+/** Esempi per i dati della PDA (nomi di `PDA_FIELD_LABELS` sul server). */
+const PDA_EXAMPLE: Record<string, string> = {
+  cognome: EXAMPLE.cognome, nome: EXAMPLE.nome, cf: EXAMPLE.codiceFiscale, sesso: EXAMPLE.sesso, nascitaComune: EXAMPLE.comune, nascitaProv: EXAMPLE.provincia,
+  docNumero: EXAMPLE.documento, docEmessoDa: EXAMPLE.emessoDa, ragioneSociale: EXAMPLE.ragioneSociale, piva: EXAMPLE.partitaIva, cfAzienda: EXAMPLE.cfAzienda,
+  sdi: EXAMPLE.sdi, ateco: EXAMPLE.ateco, settoreMerceologico: EXAMPLE.settore, rea: EXAMPLE.rea, rappCf: EXAMPLE.rappCf,
+  rappResCap: EXAMPLE.cap, rappResComune: EXAMPLE.comune, rappResProv: EXAMPLE.provincia, rappDocNumero: EXAMPLE.documento, rappDocEmessoDa: EXAMPLE.emessoDa,
+  email: EXAMPLE.email, pec: EXAMPLE.pec, cellulare: EXAMPLE.cellulare, telefono: EXAMPLE.telefono, telAziendale: EXAMPLE.telefono,
+  resVia: EXAMPLE.via, resCivico: EXAMPLE.civico, resCap: EXAMPLE.cap, resComune: EXAMPLE.comune, resProv: EXAMPLE.provincia, iban: EXAMPLE.iban, sepaCf: EXAMPLE.codiceFiscale,
+  pod: EXAMPLE.pod, offertaLuce: EXAMPLE.offerta, luceVia: EXAMPLE.via, luceCivico: EXAMPLE.civico, luceCap: EXAMPLE.cap, luceComune: EXAMPLE.comune, luceProv: EXAMPLE.provincia,
+  pdr: EXAMPLE.pdr, offertaGas: EXAMPLE.offerta, gasVia: EXAMPLE.via, gasCivico: EXAMPLE.civico, gasCap: EXAMPLE.cap, gasComune: EXAMPLE.comune, gasProv: EXAMPLE.provincia
+};
+
 function readWarnings(res: Response): string[] {
   try {
     const h = res.headers.get('X-Pda-Warnings');
@@ -68,6 +83,7 @@ export function PdaPage() {
   const [flatten, setFlatten] = useState(false);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
+  const confirmMissing = useConfirmMissing();
   /** Errori di caricamento dei dati; gli esiti di anteprima, scarico e salvataggio sono notifiche. */
   const [err, setErr] = useState('');
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -152,18 +168,10 @@ export function PdaPage() {
     return out;
   }, [labels, baseData.isBusiness, template]);
 
-  const missingKey = (k: string) => {
-    const v = merged[k];
-    return typeof v !== 'boolean' && !String(v ?? '').trim();
-  };
-  const essentialMissing = useMemo(() => {
-    if (!template) return [] as string[];
-    const keys = baseData.isBusiness ? ['ragioneSociale', 'piva', 'rappNomeCognome', 'email'] : ['cognome', 'nome', 'cf', 'email', 'cellulare'];
-    if (template.commodities.includes('LUCE') && (merged.haLuce || merged.pod)) keys.push('pod');
-    if (template.commodities.includes('GAS') && (merged.haGas || merged.pdr)) keys.push('pdr');
-    if (!merged.pagamentoBollettino && overrides.pagamentoSdd !== false) keys.push('iban');
-    return keys.filter(missingKey).map((k) => labels.find((l) => l.key === k)?.label || k);
-  }, [template, merged, labels, overrides]); // eslint-disable-line react-hooks/exhaustive-deps
+  const essentialMissing = useMemo(
+    () => (template ? missingPda(merged, template.commodities, overrides.pagamentoSdd === false).map((k) => labels.find((l) => l.key === k)?.label || k) : []),
+    [template, merged, labels, overrides]
+  );
 
   /** Modulo con un solo indirizzo di fornitura e luce e gas in posti diversi: quale stampare lo sceglie l'agente. */
   const twoAddresses = useMemo(() => {
@@ -191,6 +199,7 @@ export function PdaPage() {
 
   const fill = async (action: 'preview' | 'download' | 'save') => {
     if (!clientId || !template) return;
+    if (!(await confirmMissing(essentialMissing, { confirmLabel: tr('Genera comunque'), note: tr('Sul modulo questi spazi restano vuoti.'), once: `${clientId} ${templateId}` }))) return;
     setBusy(true); setWarnings([]);
     try {
       const body = JSON.stringify({ clientId, templateId, luceSpId, gasSpId, overrides, flatten, save: action === 'save' });
@@ -277,21 +286,22 @@ export function PdaPage() {
               )}
             </div>
             {ctx && (
-              <Field className="space-y-2 pt-1" label={<>
-                  <span className="font-semibold text-slate-600">{tr('Utenza luce')}</span>
-                  <Select value={luceSpId} onChange={(e) => setLuceSpId(e.target.value)} className="mt-1">
+              <div className="space-y-2 pt-1">
+                <Field label={tr('Utenza luce')}>
+                  <Select value={luceSpId} onChange={(e) => setLuceSpId(e.target.value)}>
                     <option value="auto">{tr('Automatica (prima utenza luce con POD)')}</option>
                     <option value="none">{tr('Nessuna')}</option>
                     {spOptions('LUCE').map((s) => <option key={s.id} value={s.id}>{s.code || tr('POD mancante')} {s.comune ? `· ${s.comune}` : ''}</option>)}
                   </Select>
-                </>}>
-                <Field label={<><span className="font-semibold text-slate-600">{tr('Utenza gas')}</span></>}><Select value={gasSpId} onChange={(e) => setGasSpId(e.target.value)} >
+                </Field>
+                <Field label={tr('Utenza gas')}>
+                  <Select value={gasSpId} onChange={(e) => setGasSpId(e.target.value)}>
                     <option value="auto">{tr('Automatica (prima utenza gas con PDR)')}</option>
                     <option value="none">{tr('Nessuna')}</option>
                     {spOptions('GAS').map((s) => <option key={s.id} value={s.id}>{s.code || tr('PDR mancante')} {s.comune ? `· ${s.comune}` : ''}</option>)}
                   </Select>
                 </Field>
-              </Field>
+              </div>
             )}
           </div>
         </div>
@@ -399,6 +409,7 @@ export function PdaPage() {
                     return (
                       <Field key={f.key} label={<span className={`${changed ? 'font-semibold text-brand' : 'text-muted'}`}>{f.label}{changed ? tr(' · modificato') : ''}</span>}>
                         <Input
+                          placeholder={PDA_EXAMPLE[f.key]}
                           value={String(v ?? '')}
                           onChange={(e) => setField(f.key, e.target.value)}
                           className={!String(v ?? '').trim() ? 'border-amber-300 bg-amber-50/40' : ''}

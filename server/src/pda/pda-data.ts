@@ -3,6 +3,7 @@ import { getSettings } from '../services/settings.js';
 import { supplyAddressParts } from '../services/address.js';
 import { agencyNameFor, agentCodeFor } from '../services/mandates.js';
 import { hasCompanyForm } from '../../../shared/src/validators.js';
+import { CLIENT_TO_COMPLETE } from '../../../shared/src/missing-data.js';
 import type { AuthUser } from '../middleware/auth.js';
 import type { PdaData, PdaTemplate } from './pda-types.js';
 
@@ -19,6 +20,8 @@ type Row = Record<string, any>;
 const up = (v: unknown): string => (v === null || v === undefined ? '' : String(v).trim().toUpperCase());
 const raw = (v: unknown): string => (v === null || v === undefined ? '' : String(v).trim());
 const low = (v: unknown): string => raw(v).toLowerCase();
+/** Nome in elenco; quello provvisorio di una scheda da completare non va stampato. */
+const clientName = (c: Row): string => (c.display_name === CLIENT_TO_COMPLETE ? '' : up(c.display_name));
 
 /** "2026-12-18" / "18/12/2026" → "18/12/2026". */
 export function fmtDate(v: unknown): string {
@@ -182,7 +185,7 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
   const fattComune = fattDiversa ? up(c.fatturazione_comune) : resComune;
   const fattProv = fattDiversa ? up(c.fatturazione_prov) : resProv;
 
-  const intestatario = isBusiness ? up(c.ragione_sociale || c.display_name) : [nome, cognome].filter(Boolean).join(' ') || up(c.display_name);
+  const intestatario = isBusiness ? up(c.ragione_sociale) || clientName(c) : [nome, cognome].filter(Boolean).join(' ') || clientName(c);
   // Intestatario del conto: chi è scritto nella scheda. Se manca: il cliente (stesso intestatario o cointestato),
   // la persona del titolare (ditta con conto personale); per un intestatario diverso resta da completare
   const ccTipo = String(c.cc_intestatario_tipo || 'STESSO');
@@ -265,7 +268,7 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
     abitazioneIndipendente: c.tipo_abitazione === 'CASA_INDIPENDENTE',
     pec: low(c.pec),
     // Azienda
-    ragioneSociale: isBusiness ? up(c.ragione_sociale || c.display_name) : '',
+    ragioneSociale: isBusiness ? up(c.ragione_sociale) || clientName(c) : '',
     piva: up(c.partita_iva),
     cfAzienda: companyTaxCode(c),
     formaGiuridica: legalForm(c.forma_giuridica, c.ragione_sociale || c.display_name),

@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { FileSpreadsheet, FileUp, Plus, RotateCcw, UserPlus, Users } from 'lucide-react';
+import { missingIdentity } from '@shared/missing-data';
 import { api, ApiError, can } from '../api/client';
 import { useConfirm } from '../components/ConfirmDialog';
+import { missingLabels, useConfirmMissing } from '../components/useConfirmMissing';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { ClientTypeLabel } from '../components/StatusBadge';
 import { CommodityBadge } from '../components/CommodityBadge';
@@ -10,6 +12,7 @@ import { EmailLink, PhoneLinks } from '../components/ContactLinks';
 import { ColumnPicker } from '../components/ColumnPicker';
 import { useAuth } from '../context/AuthContext';
 import { Button, buttonClass, DataTable, DateText, EmptyState, Field, fieldErrorClass, FilterBar, Input, LoadError, PageHeader, Select, SidePanel, useAllowLeave, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
+import { EXAMPLE } from '../lib/examples';
 import { countClients, countContracts, countSupplies } from '../lib/format';
 import { tr } from '../i18n';
 
@@ -55,6 +58,7 @@ const EMPTY_CLIENT = { clientType: 'PRIVATE', cognome: '', nome: '', ragioneSoci
 export function ClientsPage() {
   const nav = useNavigate();
   const confirm = useConfirm();
+  const confirmMissing = useConfirmMissing();
   const toast = useToast();
   const { user } = useAuth();
   const [clients, setClients] = useState<ClientListRow[]>([]);
@@ -170,6 +174,7 @@ export function ClientsPage() {
     setFieldErr(null);
     // Cambiando tipologia restano scritti campi che non si vedono più: non vanno inviati
     const { cognome, nome, codiceFiscale, ragioneSociale, partitaIva, ...common } = newForm;
+    if (!(await confirmMissing(missingLabels(missingIdentity(newForm)), { note: tr('Senza nome la scheda si chiama «Cliente da completare».') }))) return;
     const body = { ...common, ...(newForm.clientType === 'PRIVATE' ? { cognome, nome, codiceFiscale } : { ragioneSociale, partitaIva }) };
     try {
       const res = await api<{ client: { id: number } }>('/api/clients', {
@@ -262,31 +267,31 @@ export function ClientsPage() {
             </Field>
             {newForm.clientType === 'PRIVATE' ? (
               <>
-                <Field label={tr('Cognome *')}>
-                  <Input required value={newForm.cognome} onChange={(e) => setNewForm({ ...newForm, cognome: e.target.value.toUpperCase() })} />
+                <Field label={tr('Cognome')}>
+                  <Input placeholder={EXAMPLE.cognome} value={newForm.cognome} onChange={(e) => setNewForm({ ...newForm, cognome: e.target.value.toUpperCase() })} />
                 </Field>
-                <Field label={tr('Nome *')}>
-                  <Input required value={newForm.nome} onChange={(e) => setNewForm({ ...newForm, nome: e.target.value.toUpperCase() })} />
+                <Field label={tr('Nome')}>
+                  <Input placeholder={EXAMPLE.nome} value={newForm.nome} onChange={(e) => setNewForm({ ...newForm, nome: e.target.value.toUpperCase() })} />
                 </Field>
                 <Field className="col-span-2" label={tr('Codice fiscale')} error={fieldErr?.field === 'codiceFiscale' && fieldErr.text}>
-                  <Input value={newForm.codiceFiscale} onChange={(e) => setNew('codiceFiscale', e.target.value.toUpperCase())} className={inputCls('codiceFiscale', 'font-mono')} />
+                  <Input placeholder={EXAMPLE.codiceFiscale} value={newForm.codiceFiscale} onChange={(e) => setNew('codiceFiscale', e.target.value.toUpperCase())} className={inputCls('codiceFiscale', 'font-mono')} />
                 </Field>
               </>
             ) : (
               <>
-                <Field className="col-span-2" label={tr('Ragione sociale o denominazione *')}>
-                  <Input required value={newForm.ragioneSociale} onChange={(e) => setNewForm({ ...newForm, ragioneSociale: e.target.value.toUpperCase() })} />
+                <Field className="col-span-2" label={tr('Ragione sociale o denominazione')}>
+                  <Input placeholder={EXAMPLE.ragioneSociale} value={newForm.ragioneSociale} onChange={(e) => setNewForm({ ...newForm, ragioneSociale: e.target.value.toUpperCase() })} />
                 </Field>
                 <Field className="col-span-2" label={tr('Partita IVA')} error={fieldErr?.field === 'partitaIva' && fieldErr.text}>
-                  <Input value={newForm.partitaIva} onChange={(e) => setNew('partitaIva', e.target.value)} className={inputCls('partitaIva', 'font-mono')} />
+                  <Input placeholder={EXAMPLE.partitaIva} value={newForm.partitaIva} onChange={(e) => setNew('partitaIva', e.target.value)} className={inputCls('partitaIva', 'font-mono')} />
                 </Field>
               </>
             )}
             <Field label={tr('Cellulare')}>
-              <Input value={newForm.cellulare} onChange={(e) => setNewForm({ ...newForm, cellulare: e.target.value })} />
+              <Input placeholder={EXAMPLE.cellulare} value={newForm.cellulare} onChange={(e) => setNewForm({ ...newForm, cellulare: e.target.value })} />
             </Field>
             <Field label={tr('Email')} error={fieldErr?.field === 'email' && fieldErr.text}>
-                  <Input type="email" value={newForm.email} onChange={(e) => setNew('email', e.target.value)} className={inputCls('email')} />
+                  <Input type="email" placeholder={EXAMPLE.email} value={newForm.email} onChange={(e) => setNew('email', e.target.value)} className={inputCls('email')} />
                 </Field>
         </form>
       </SidePanel>

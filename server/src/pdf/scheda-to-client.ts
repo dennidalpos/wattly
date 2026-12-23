@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '../db/connection.js';
 import { clients, supplyPoints, timelineEvents } from '../db/schema.js';
 import { HttpError } from '../middleware/auth.js';
+import { CLIENT_TO_COMPLETE, companyName } from '../../../shared/src/missing-data.js';
 import { displayNameAfterEdit } from '../services/client-identity.js';
 import { sameAddress, supplyAddressParts, type AddressParts } from '../services/address.js';
 import { validatePDR, validatePOD } from '../../../shared/src/validators.js';
@@ -92,7 +93,7 @@ export function buildClientPayloadFromPdf(
   if (mode === 'privati') {
     const cognome = values.cognome || existing?.cognome || '';
     const nome = values.nome || existing?.nome || '';
-    const displayName = (existing && displayNameAfterEdit(existing, { cognome, nome })) || `${cognome} ${nome}`.trim().toUpperCase() || existing?.displayName || 'NUOVO CLIENTE PDF';
+    const displayName = (existing && displayNameAfterEdit(existing, { cognome, nome })) || `${cognome} ${nome}`.trim().toUpperCase() || existing?.displayName || CLIENT_TO_COMPLETE;
     Object.assign(payload, {
       clientType: 'PRIVATE',
       cognome: cognome || null,
@@ -136,12 +137,12 @@ export function buildClientPayloadFromPdf(
       ccSecondoIntestatarioCf: values.cc_secondo_cf || existing?.ccSecondoIntestatarioCf || null
     });
   } else {
-    const ragSoc = (values.ragione_sociale || existing?.ragioneSociale || existing?.displayName || 'NUOVA AZIENDA PDF').trim();
+    const ragSoc = (values.ragione_sociale || companyName(existing || {})).trim();
     const isCond = Boolean(checkboxes.fg_condominio) || existing?.clientType === 'CONDOMINIUM';
     Object.assign(payload, {
       clientType: isCond ? 'CONDOMINIUM' : 'BUSINESS',
-      ragioneSociale: ragSoc.toUpperCase(),
-      displayName: (existing?.ragioneSociale && displayNameAfterEdit(existing, { ragioneSociale: ragSoc })) || ragSoc.toUpperCase(),
+      ragioneSociale: ragSoc.toUpperCase() || null,
+      displayName: (existing?.ragioneSociale && displayNameAfterEdit(existing, { ragioneSociale: ragSoc })) || ragSoc.toUpperCase() || CLIENT_TO_COMPLETE,
       formaGiuridica: checkboxes.fg_condominio
         ? 'CONDOMINIO'
         : checkboxes.fg_ditta_ind

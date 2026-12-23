@@ -117,8 +117,6 @@ extractionRouter.post('/create-client', memUpload.single('file'), async (req, re
       return;
     }
     const body = payload.client || {};
-    const hasName = String(body.cognome || '').trim() || String(body.ragioneSociale || '').trim() || String(body.displayName || '').trim();
-    if (!hasName) { res.status(400).json({ error: 'Indicare almeno cognome/nome o ragione sociale' }); return; }
     const now = new Date().toISOString();
     const assignedAgentId = resolveAssignee(user, payload.assignedAgentId);
     const fields = normalizeClientFields(pickClientFields(body, true));

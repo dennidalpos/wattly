@@ -32,7 +32,7 @@ export function ClientSteps({ clientId, data, tab }: {
   const steps: Step[] = [
     {
       key: 'dati', to: base, label: tr('Dati cliente'), state: j.steps.dati,
-      status: j.missing === 'identita' ? tr('Manca CF o P.IVA') : j.missing === 'contatto' ? tr('Manca un contatto') : j.missing === 'documento' ? tr('Documento scaduto') : tr('Completi')
+      status: j.missing === 'nome' ? tr('Manca il nome') : j.missing === 'identita' ? tr('Manca CF o P.IVA') : j.missing === 'contatto' ? tr('Manca un contatto') : j.missing === 'documento' ? tr('Documento scaduto') : tr('Completi')
     },
     { key: 'utenza', to: `${base}/utenze`, label: tr('Utenza'), state: j.steps.utenza, status: supplyPoints.length === 0 ? tr('Da inserire') : supplyPoints.length === 1 ? tr('1 utenza') : tr('{{n}} utenze', { n: supplyPoints.length }) },
     { key: 'verifica', to: checkTo, label: tr('Verifica regole'), state: j.steps.verifica, status: tr('Prima di ogni pratica') },
@@ -42,6 +42,7 @@ export function ClientSteps({ clientId, data, tab }: {
   ];
 
   const data1: Record<string, Omit<NextStep, 'key'>> = {
+    nome: { text: tr('Completa i dati del cliente'), detail: tr('Serve il nome o la ragione sociale.'), to: base, cta: tr('Apri anagrafica') },
     identita: { text: tr('Completa i dati del cliente'), detail: tr('Serve il codice fiscale o la partita IVA.'), to: base, cta: tr('Apri anagrafica') },
     contatto: { text: tr('Completa i dati del cliente'), detail: tr('Serve almeno un cellulare o un\'email.'), to: base, cta: tr('Apri anagrafica') },
     documento: { text: tr('Aggiorna il documento d\'identità'), detail: tr('Quello registrato è scaduto: per la PDA serve un documento valido.'), to: base, cta: tr('Apri anagrafica') }

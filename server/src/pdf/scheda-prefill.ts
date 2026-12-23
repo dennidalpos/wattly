@@ -1,4 +1,5 @@
 import type { clients, supplyPoints } from '../db/schema.js';
+import { CLIENT_TO_COMPLETE, companyName } from '../../../shared/src/missing-data.js';
 import { sameAddress, supplyAddressParts, type AddressParts } from '../services/address.js';
 import { splitDateParts } from './date-parts.js';
 
@@ -103,7 +104,7 @@ export function buildPrefill(
       residenza_comune: client.residenzaComune || '',
       residenza_prov: client.residenzaProv || '',
       iban: client.iban || '',
-      cc_intestatario_nome: client.ccIntestatarioTipo === 'STESSO' ? client.displayName : client.ccIntestatarioNome || '',
+      cc_intestatario_nome: client.ccIntestatarioTipo === 'STESSO' ? (client.displayName === CLIENT_TO_COMPLETE ? '' : client.displayName) : client.ccIntestatarioNome || '',
       cc_intestatario_cf: client.ccIntestatarioTipo === 'STESSO' ? client.codiceFiscale || '' : client.ccIntestatarioCf || '',
       cittadinanza: client.cittadinanza || '',
       permesso_soggiorno_num: client.permessoSoggiornoNum || '',
@@ -204,7 +205,7 @@ export function buildPrefill(
     const rScad = splitDateParts(client.rappDocScadenza);
     const vis = splitDateParts(client.visuraDate);
     Object.assign(vals, {
-      ragione_sociale: client.ragioneSociale || client.displayName || '',
+      ragione_sociale: companyName(client),
       partita_iva: client.partitaIva || '',
       cf_azienda: client.cfAzienda || client.codiceFiscale || '',
       codice_ateco: client.ateco || '',

@@ -17,7 +17,7 @@ export function ComuneAutocomplete({
   value,
   onChange,
   onSelect,
-  placeholder = tr('Digita comune...'),
+  placeholder = tr('Es. VERONA'),
   ...rest
 }: Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'onSelect'> & {
   value: string;

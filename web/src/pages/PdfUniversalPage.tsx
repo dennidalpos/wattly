@@ -4,13 +4,17 @@ import {
   AlertTriangle, Download, FileCheck2, FileUp,
   Save, UserPlus
 } from 'lucide-react';
+import { missingDataForm } from '@shared/missing-data';
 import { computeCF, computePdfValidationState, validateCF } from '@shared/validators';
 import { api, apiDownloadBlob, ApiError } from '../api/client';
 import { useConfirm } from '../components/ConfirmDialog';
+import { missingLabels, useConfirmMissing } from '../components/useConfirmMissing';
+import { clientTypeLabel } from '../components/StatusBadge';
 import { ComuneAutocomplete, type ComuneHit } from '../components/ComuneAutocomplete';
 import { fieldToneClass, ValidationBadge } from '../components/ValidationBadge';
 import { Checkbox, choiceClass, Button, buttonClass, Field, fieldErrorClass, Input, Notice, Select, useAllowLeave, useFormSnapshot, useToast, CardHeader, cardClass } from '../components/ui';
 import { messageToEnglish } from '@shared/messages-en';
+import { EXAMPLE } from '../lib/examples';
 import { lang, tr } from '../i18n';
 
 /** Messaggi dei controlli condivisi nella lingua scelta. */
@@ -33,6 +37,22 @@ const EXCLUSIVE = [
   ['iva_ordinaria', 'iva_agevolata', 'iva_esente'],
   ['condominio_con_amm', 'condominio_senza_amm']
 ];
+
+/** Esempi nei campi del modulo (nomi dei campi del PDF). */
+const FORM_EXAMPLE: Record<string, string> = {
+  fornitore_destinazione: EXAMPLE.fornitore, offerta_tariffa: EXAMPLE.offerta, codice_agente: EXAMPLE.agente, cognome: EXAMPLE.cognome, nome: EXAMPLE.nome,
+  prov_nascita: EXAMPLE.provincia, email: EXAMPLE.email, cellulare: EXAMPLE.cellulare, num_documento: EXAMPLE.documento, emesso_da: EXAMPLE.emessoDa,
+  cittadinanza: EXAMPLE.cittadinanza, permesso_soggiorno_num: EXAMPLE.permesso, residenza_via: EXAMPLE.via, residenza_civ: EXAMPLE.civico, residenza_cap: EXAMPLE.cap,
+  residenza_prov: EXAMPLE.provincia, iban: EXAMPLE.iban, ragione_sociale: EXAMPLE.ragioneSociale, partita_iva: EXAMPLE.partitaIva, cf_azienda: EXAMPLE.cfAzienda,
+  codice_ateco: EXAMPLE.ateco, codice_sdi: EXAMPLE.sdi, pec_aziendale: EXAMPLE.pec, email_amm: EXAMPLE.email, rapp_cognome: EXAMPLE.cognome, rapp_nome: EXAMPLE.nome,
+  rapp_cf: EXAMPLE.rappCf, rapp_cellulare: EXAMPLE.cellulare, rapp_res_via: EXAMPLE.via, rapp_res_civ: EXAMPLE.civico, rapp_res_cap: EXAMPLE.cap, rapp_res_prov: EXAMPLE.provincia,
+  sede_legale_via: EXAMPLE.via, sede_legale_cap: EXAMPLE.cap, sede_legale_prov: EXAMPLE.provincia, iban_aziendale: EXAMPLE.iban, rea_number: EXAMPLE.rea, studio_amm_nome: EXAMPLE.studio,
+  luce_pod: EXAMPLE.pod, luce_fornitore_uscente: EXAMPLE.fornitore, luce_consumo_annuo: EXAMPLE.consumoLuce, gas_pdr: EXAMPLE.pdr, gas_fornitore_uscente: EXAMPLE.fornitore,
+  gas_consumo_annuo: EXAMPLE.consumoGas, gas_remi: EXAMPLE.remi, gas_distributore_remi: EXAMPLE.distributore, gas_profilo_prelievo: EXAMPLE.profilo,
+  fornitura_via: EXAMPLE.via, fornitura_civ: EXAMPLE.civico, fornitura_cap: EXAMPLE.cap, fornitura_prov: EXAMPLE.provincia,
+  sede_forn_via: EXAMPLE.via, sede_forn_civ: EXAMPLE.civico, sede_forn_cap: EXAMPLE.cap, sede_forn_prov: EXAMPLE.provincia,
+  fascia_oraria_qc: EXAMPLE.fascia, firma_luogo_data: EXAMPLE.luogoData
+};
 
 type Form = { mode: 'privati' | 'business'; values: Record<string, string>; checkboxes: Record<string, boolean> };
 const PLACE_PARTS = ['via', 'civ', 'cap', 'comune', 'prov'];
@@ -60,6 +80,7 @@ function readCheckboxes({ mode, values, checkboxes }: Form): Record<string, bool
 export function PdfUniversalPage() {
   const nav = useNavigate();
   const confirm = useConfirm();
+  const confirmMissing = useConfirmMissing();
   const [searchParams] = useSearchParams();
   /** Campo del modulo segnalato dal server (Fase 22): l'errore compare anche sotto quel campo. */
   const [errField, setErrField] = useState<{ key: string; text: string } | null>(null);
@@ -179,6 +200,9 @@ export function PdfUniversalPage() {
   const formValues = useMemo(() => withSupplyPlace({ mode, values, checkboxes }), [mode, values, checkboxes]);
   const validation = useMemo(() => computePdfValidationState(mode, formValues), [mode, formValues]);
 
+  /** Dati mancanti: si elencano e si va avanti solo su conferma. */
+  const missing = () => missingLabels(missingDataForm(mode, formValues, checkboxes));
+
   const handleParseUploadedPdf = async (file: File | null) => {
     if (!file) return;
     const seq = ++loadSeq.current;
@@ -212,6 +236,7 @@ export function PdfUniversalPage() {
   };
 
   const handleImportPdfToDb = async (targetClientId: number | null, confermaVoltura = false): Promise<void> => {
+    if (!confermaVoltura && !(await confirmMissing(missing()))) return;
     setLoading(true);
     setErrField(null);
     let retry = false;
@@ -299,6 +324,7 @@ export function PdfUniversalPage() {
   };
 
   const generatePdf = async (confermaVoltura = false): Promise<void> => {
+    if (!confermaVoltura && !(await confirmMissing(missing(), { confirmLabel: tr('Genera comunque'), note: tr('Sul modulo questi spazi restano vuoti.') }))) return;
     setLoading(true);
     setErrField(null);
     let retry = false;
@@ -347,6 +373,7 @@ export function PdfUniversalPage() {
     return (
       <Field className={span} error={errField?.key === k && errField.text} label={<>{label}{hasValidationFeedback && <ValidationBadge value={val} isValid={ok} />}</>}>
         <Input
+          placeholder={disabled ? undefined : FORM_EXAMPLE[k]}
           value={val}
           maxLength={maxLength}
           disabled={disabled}
@@ -502,7 +529,7 @@ export function PdfUniversalPage() {
             className="flex-1 min-w-0"
           >
             <option value="">{tr('Scegli un cliente')}</option>
-            {clients.map((c) => <option key={c.id} value={c.id}>{c.displayName} ({c.clientType})</option>)}
+            {clients.map((c) => <option key={c.id} value={c.id}>{c.displayName} ({clientTypeLabel(c.clientType)})</option>)}
           </Select>
           {clientsError && (
             <Notice tone="error" className="w-full flex flex-wrap items-center justify-between gap-2">
@@ -532,21 +559,14 @@ export function PdfUniversalPage() {
               {vInput({ k: 'cognome', label: tr('Cognome'), upper: true })}
               {vInput({ k: 'nome', label: tr('Nome'), upper: true })}
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="font-medium text-slate-700 text-xs">
-                    {tr('Codice fiscale')}
-                    {(validation.validFields.codice_fiscale || validation.invalidFields.codice_fiscale) && (
-                      <ValidationBadge value={values.codice_fiscale} isValid={isFieldValid('codice_fiscale')} />
-                    )}
-                  </label>
-                </div>
-                <Input aria-label={tr('Codice fiscale')}
-                  value={values.codice_fiscale || ''}
-                  onChange={(e) => setV('codice_fiscale', e.target.value.toUpperCase())}
-                  className={`font-mono ${errField?.key === 'codice_fiscale' ? fieldErrorClass : fieldToneClass(values.codice_fiscale, isFieldValid('codice_fiscale'))}`}
-                  aria-invalid={errField?.key === 'codice_fiscale' || undefined}
-                />
-                {errField?.key === 'codice_fiscale' && <p role="alert" className="mt-1 text-xs font-medium text-rose-700">{errField.text}</p>}
+                <Field error={errField?.key === 'codice_fiscale' && errField.text} label={<>{tr('Codice fiscale')}{(validation.validFields.codice_fiscale || validation.invalidFields.codice_fiscale) && <ValidationBadge value={values.codice_fiscale} isValid={isFieldValid('codice_fiscale')} />}</>}>
+                  <Input
+                    placeholder={EXAMPLE.codiceFiscale}
+                    value={values.codice_fiscale || ''}
+                    onChange={(e) => setV('codice_fiscale', e.target.value.toUpperCase())}
+                    className={`font-mono ${errField?.key === 'codice_fiscale' ? fieldErrorClass : fieldToneClass(values.codice_fiscale, isFieldValid('codice_fiscale'))}`}
+                  />
+                </Field>
                 <div className="mt-1 flex gap-3 text-xs">
                   <Button variant="link" onClick={handleComputeCf} title={tr('Calcola dal nome e dai dati di nascita')}>{tr('Calcola')}</Button>
                   <Button variant="link" onClick={handleDecodeCf} title={tr('Ricava data, sesso e comune di nascita dal codice')}>{tr('Ricava i dati di nascita')}</Button>

@@ -202,15 +202,23 @@ try {
       // Cliente nuovo: errore sotto il campo, poi salvato con Invio
       await p.goto(`${srv.base}/clienti`);
       await p.click('button', 'Nuovo cliente');
-      await p.fill('Cognome *', 'Collaudo');
-      await p.fill('Nome *', 'Ada');
+      check(await p.eval("__t.field('Cognome').placeholder.startsWith('Es. ')"), 'cliente nuovo: esempio nel campo vuoto');
+      await p.fill('Cognome', 'Collaudo');
+      await p.fill('Nome', 'Ada');
+      await p.fill('Cellulare', '3331234567');
       await p.fill('Codice fiscale', 'RSSMRA80A01F205A');
       await p.press('Enter');
       await p.until("__t.field('Codice fiscale')?.getAttribute('aria-invalid') === 'true'", 'errore sotto il codice fiscale');
       check(true, 'cliente nuovo: codice fiscale sbagliato segnalato sotto il campo');
       await p.fill('Codice fiscale', '');
-      await p.fill('Cellulare', '3331234567');
       await p.press('Enter');
+      // Dato mancante: si può tornare indietro o andare avanti
+      await p.see('Mancano alcuni dati');
+      check(await p.eval("[...document.querySelectorAll('dialog[role=alertdialog] li')].map((x) => x.textContent).join() === 'Codice fiscale'"), 'cliente nuovo: elenco di ciò che manca');
+      await p.click('button', 'Torna a completare');
+      check(await p.eval("__t.field('Cognome')?.value === 'COLLAUDO'"), 'cliente nuovo: tornando a completare i dati restano');
+      await p.press('Enter');
+      await p.click('button', 'Salva comunque');
       await p.until("/^\\/clienti\\/\\d+$/.test(location.pathname)", 'scheda aperta');
       const id = await p.eval("Number(location.pathname.split('/').pop())");
       const saved = async () => (await A.call('GET', `/api/clients/${id}`)).body.client;
@@ -223,9 +231,42 @@ try {
       await p.click('button', 'Annulla');
       check(await p.eval(`location.pathname === '/clienti/${id}' && __t.field('Cellulare').value === '3337654321'`), 'uscita annullata: la modifica resta');
       await p.click('button', 'Salva');
+      await p.click('button', 'Salva comunque');
       // Il pulsante è spento anche mentre salva: si aspetta che abbia finito
       await p.until("(b => b?.disabled && !b.hasAttribute('aria-busy'))(__t.button('Salva'))", 'scheda salvata');
-      check((await saved()).cellulare === '3337654321', 'scheda cliente: salvata con un clic');
+      check((await saved()).cellulare === '3337654321', 'scheda cliente: salvata con i dati mancanti confermati');
+      check(await p.eval("__t.field('Tipo').value === ''"), 'scheda cliente: tipo di documento vuoto finché non si sceglie');
+      await p.fill('Cellulare', '3337654322');
+      await p.click('button', 'Salva');
+      await p.until("(b => b?.disabled && !b.hasAttribute('aria-busy'))(__t.button('Salva'))", 'scheda salvata di nuovo');
+      check((await saved()).cellulare === '3337654322', 'scheda cliente: stessi dati mancanti, la domanda non si ripete');
+      // Passi: il numero resta anche quando il passo è fatto
+      check(await p.eval("[...document.querySelectorAll('nav[aria-label] ol li a > span:first-child')].map((x) => x.textContent.trim()).join() === '1,2,3,4,5,6'"), 'passi della scheda: numeri sempre visibili');
+      // Pratica nuova: fornitore da scegliere, stato vuoto salvato come bozza
+      await p.goto(`${srv.base}/clienti/${id}/pratiche`);
+      await p.click('button', 'Nuova pratica');
+      check(await p.eval("__t.field('Fornitore').value === '' && __t.field('Stato').value === ''"), 'pratica nuova: fornitore e stato da scegliere');
+      await p.click('button', 'Crea pratica');
+      check((await contracts()).every((x) => x.clientId !== id), 'pratica nuova: senza fornitore non si salva');
+      await p.choose('Fornitore', String(suppliers[0].id));
+      await p.click('button', 'Crea pratica');
+      await p.see('Mancano alcuni dati');
+      await p.click('button', 'Salva comunque');
+      await p.see('Pratica creata.');
+      const draft = (await contracts()).find((x) => x.clientId === id);
+      check(draft?.status === 'BOZZA' && draft.supplierName === suppliers[0].name, 'pratica nuova: dati mancanti confermati, salvata come bozza', JSON.stringify(draft));
+      // Senza alcun nome: scheda da completare, segnalata nei passi
+      await p.goto(`${srv.base}/clienti`);
+      await p.click('button', 'Nuovo cliente');
+      await p.click('button', 'Crea e apri la scheda');
+      await p.click('button', 'Salva comunque');
+      await p.until(`/^\\/clienti\\/\\d+$/.test(location.pathname) && location.pathname !== '/clienti/${id}'`, 'scheda senza nome aperta');
+      await p.see('CLIENTE DA COMPLETARE');
+      await p.see('Manca il nome');
+      const blank = await p.eval("Number(location.pathname.split('/').pop())");
+      const named = (await A.call('PUT', `/api/clients/${blank}`, { cognome: 'Trovato', nome: 'Dopo' })).body.client;
+      check(named.displayName === 'TROVATO DOPO', 'scheda senza nome: il nome scritto dopo sostituisce quello provvisorio', named.displayName);
+      await A.call('DELETE', `/api/clients/${blank}`);
       // Modifica rapida di una pratica dallo Scadenzario
       await p.goto(`${srv.base}/pratiche/scadenze`);
       const first = await p.eval("document.querySelector('main tbody a').textContent");
@@ -456,6 +497,8 @@ try {
       await inForm('Civico', '12');
       await inForm('Comune fornitura', 'GOITO');
       await p.click('button', 'Salva utenza');
+      await p.see('Mancano alcuni dati');
+      await p.click('button', 'Salva comunque');
       await closed();
       let [s] = await supplies();
       check(s.via === 'VIA PO' && s.civico === '12' && s.comune === 'GOITO' && !s.indirizzoUgualePrincipale, 'utenza nuova: via e civico salvati', JSON.stringify(s));
@@ -464,6 +507,7 @@ try {
       check(await p.eval(`!__t.field('${same}').checked && !!document.querySelector('#supply-form')`), 'modifica: il pannello mostra i dati salvati');
       await inForm('Potenza impegnata (kW)', '4.5');
       await inForm('Consumo annuo (kWh)', '3200');
+      await inForm('Fornitore attuale', 'Prova Energia');
       await inForm('CAP', '46');
       await p.click('button', 'Salva utenza');
       await p.see('CAP non valido: sono 5 cifre.');
@@ -480,7 +524,7 @@ try {
       [s] = await supplies();
       check(s.indirizzoUgualePrincipale && !s.via && !s.comune && s.consumoAnnuo === 3200, 'modifica: di nuovo all\'indirizzo di residenza', JSON.stringify(s));
       await p.see('VIA ROMA 1, MANTOVA (MN)');
-      await A.call('POST', '/api/supply-points', { clientId: cl.id, commodity: 'GAS', code: '00889999888877' });
+      await A.call('POST', '/api/supply-points', { clientId: cl.id, commodity: 'GAS', code: '00889999888877', fornitoreAttuale: 'Prova Gas', consumoAnnuo: 900 });
       await p.goto(`${srv.base}/clienti/${cl.id}/utenze`);
       await p.click('button', 'Modifica l\'utenza 00889999888877');
       await p.eval(`__t.field('Cottura').click()`);

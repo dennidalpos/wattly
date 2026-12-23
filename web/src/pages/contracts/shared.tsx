@@ -4,6 +4,7 @@ import { api } from '../../api/client';
 import { CommodityBadge } from '../../components/CommodityBadge';
 import { channelLabel, CONTRACT_STATUSES, operationLabel, StatusBadge, statusLabel } from '../../components/StatusBadge';
 import { Button, DateText, Field, Input, Select, SidePanel, Textarea, useFormSnapshot, usePanelClose, useToast, type DataColumn } from '../../components/ui';
+import { EXAMPLE } from '../../lib/examples';
 import { fmtDate, fmtEuro } from '../../lib/format';
 import { tr } from '../../i18n';
 
@@ -148,18 +149,18 @@ export function ContractEditPanel({ contract, onClose, onSaved }: { contract: Co
               </Field>
               <Field label={tr('Data attivazione')}><Input type="date" value={editing.activationDate || ''} onChange={(e) => setE('activationDate', e.target.value || null)}  />
               </Field>
-              <Field label={tr('Durata (mesi)')}><Input type="number" min={0} value={editing.durationMonths ?? ''} onChange={(e) => setE('durationMonths', e.target.value ? Number(e.target.value) : null)}  />
+              <Field label={tr('Durata (mesi)')}><Input type="number" min={0} placeholder={EXAMPLE.durata} value={editing.durationMonths ?? ''} onChange={(e) => setE('durationMonths', e.target.value ? Number(e.target.value) : null)}  />
               </Field>
               <Field label={tr('Scadenza CE')}><Input type="date" value={editing.expiryDate || ''} onChange={(e) => setE('expiryDate', e.target.value || null)}  />
               </Field>
               <div />
-              <Field label={tr('Provvigione attesa €')}><Input type="number" step="0.01" value={editing.commissionExpected ?? ''} onChange={(e) => setE('commissionExpected', e.target.value ? Number(e.target.value) : null)}  />
+              <Field label={tr('Provvigione attesa €')}><Input type="number" step="0.01" placeholder={EXAMPLE.importo} value={editing.commissionExpected ?? ''} onChange={(e) => setE('commissionExpected', e.target.value ? Number(e.target.value) : null)}  />
               </Field>
-              <Field label={tr('Provvigione pagata €')}><Input type="number" step="0.01" value={editing.commissionPaid ?? ''} onChange={(e) => setE('commissionPaid', e.target.value ? Number(e.target.value) : null)}  />
+              <Field label={tr('Provvigione pagata €')}><Input type="number" step="0.01" placeholder={EXAMPLE.importo} value={editing.commissionPaid ?? ''} onChange={(e) => setE('commissionPaid', e.target.value ? Number(e.target.value) : null)}  />
               </Field>
               <Field label={tr('Data pagamento')}><Input type="date" value={editing.paymentDate || ''} onChange={(e) => setE('paymentDate', e.target.value || null)}  />
               </Field>
-              <Field className="col-span-2" label={tr('Note')}><Textarea rows={4} value={editing.notes || ''} onChange={(e) => setE('notes', e.target.value)}  />
+              <Field className="col-span-2" label={tr('Note')}><Textarea rows={4} placeholder={EXAMPLE.note} value={editing.notes || ''} onChange={(e) => setE('notes', e.target.value)}  />
               </Field>
             </div>
             <div className="text-muted space-y-0.5 pt-2 border-t border-line">

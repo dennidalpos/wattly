@@ -43,7 +43,9 @@ export function StatusBadge({ status }: { status?: string | null }) {
   );
 }
 
+export const clientTypeLabel = (type?: string | null): string => (type === 'BUSINESS' ? tr('Azienda / P.IVA') : type === 'CONDOMINIUM' ? tr('Condominio') : tr('Privato'));
+
 /** Privato, azienda o condominio: un dato, non uno stato, quindi senza colore. */
 export function ClientTypeLabel({ type }: { type?: string | null }) {
-  return <span className="text-slate-700">{type === 'BUSINESS' ? tr('Azienda / P.IVA') : type === 'CONDOMINIUM' ? tr('Condominio') : tr('Privato')}</span>;
+  return <span className="text-slate-700">{clientTypeLabel(type)}</span>;
 }

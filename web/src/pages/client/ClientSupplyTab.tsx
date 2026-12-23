@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { validateCAP, validateGasProfile, validatePDR, validatePOD, validateProv } from '@shared/validators';
+import { missingSupply } from '@shared/missing-data';
 import { api, ApiError, fieldErrorOf, type FieldError } from '../../api/client';
 import { AttachmentBox } from '../../components/Attachments';
 import { CommodityBadge } from '../../components/CommodityBadge';
 import { ComuneAutocomplete } from '../../components/ComuneAutocomplete';
 import { useConfirm } from '../../components/ConfirmDialog';
+import { missingLabels, useConfirmMissing } from '../../components/useConfirmMissing';
 import { fieldToneClass, ValidationBadge } from '../../components/ValidationBadge';
 import { Checkbox, Button, EmptyState, Field, fieldErrorClass, IconButton, Input, Select, SidePanel, Textarea, useFormSnapshot, usePanelClose, useToast, cardClass } from '../../components/ui';
+import { EXAMPLE } from '../../lib/examples';
 import { tr } from '../../i18n';
 
 type Row = Record<string, any>;
@@ -107,10 +110,10 @@ function SupplyPdaFields({ sp, onSaved }: { sp: Record<string, any>; onSaved: ()
           </Select>
         </Field>
       ) : (
-        <Field label={tr('Classe contatore')}><Input value={v.gasClasseCalibro} onChange={(e) => setV({ ...v, gasClasseCalibro: e.target.value })} placeholder={tr('Es. G4')}  />
+        <Field label={tr('Classe contatore')}><Input value={v.gasClasseCalibro} onChange={(e) => setV({ ...v, gasClasseCalibro: e.target.value })} placeholder={EXAMPLE.classe}  />
         </Field>
       )}
-      <Field label={tr('Codice / categoria d\'uso')}><Input value={v.codiceUso} onChange={(e) => setV({ ...v, codiceUso: e.target.value })} placeholder={isLuce ? tr('Dalla bolletta') : tr('Es. C1')}  />
+      <Field label={tr('Codice / categoria d\'uso')}><Input value={v.codiceUso} onChange={(e) => setV({ ...v, codiceUso: e.target.value })} placeholder={isLuce ? tr('Dalla bolletta') : EXAMPLE.codiceUso}  />
       </Field>
       {err && <div className="col-span-2 text-rose-700">{err}</div>}
       <div className="col-span-2 flex justify-end gap-2">
@@ -125,6 +128,7 @@ function SupplyPdaFields({ sp, onSaved }: { sp: Record<string, any>; onSaved: ()
 export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { client: Row; supplyPoints: Row[]; media: Row[]; onChanged: () => Promise<void> | void }) {
   const toast = useToast();
   const confirm = useConfirm();
+  const confirmMissing = useConfirmMissing();
   const clientId = Number(client.id);
   const [err, setErr] = useState<FieldError | null>(null);
   const [spForm, setSpForm] = useState<Row>(EMPTY_SUPPLY);
@@ -148,14 +152,14 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
   const text = (key: string, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <Field label={label} error={errOf(key)}><Input {...props} value={spForm[key]} onChange={(e) => set({ [key]: e.target.value })} className={errOf(key) ? fieldErrorClass : props.className} /></Field>
   );
-  const number = (key: string, label: string) => text(key, label, { type: 'number', min: 0, step: 'any' });
+  const number = (key: string, label: string, placeholder: string) => text(key, label, { type: 'number', min: 0, step: 'any', placeholder });
   const choice = (key: string, label: string, options: Array<[string, string]>) => (
     <Field label={label} error={errOf(key)}><Choice value={spForm[key]} options={options} onChange={(e) => set({ [key]: e.target.value })} /></Field>
   );
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (busy) return;
+    if (busy || !(await confirmMissing(missingLabels(missingSupply(spForm, client, spForm.sameAddress))))) return;
     const isNew = panel === 'new';
     const send = (confermaVoltura: boolean) => {
       const body = { ...toPayload(spForm), confermaVoltura };
@@ -225,13 +229,13 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
               </Field>
             )}
             <Field label={<>{panel === 'new' ? tr('Codice POD / PDR') : isLuce ? tr('Codice POD') : tr('Codice PDR')}<ValidationBadge value={spForm.code} isValid={codeOk} /></>} error={errOf('code')}>
-              <Input value={spForm.code} onChange={(e) => set({ code: e.target.value.toUpperCase() })} className={`font-mono ${errOf('code') ? fieldErrorClass : fieldToneClass(spForm.code, codeOk)}`} />
+              <Input placeholder={isLuce ? EXAMPLE.pod : EXAMPLE.pdr} value={spForm.code} onChange={(e) => set({ code: e.target.value.toUpperCase() })} className={`font-mono ${errOf('code') ? fieldErrorClass : fieldToneClass(spForm.code, codeOk)}`} />
             </Field>
-            {text('fornitoreAttuale', tr('Fornitore attuale'))}
+            {text('fornitoreAttuale', tr('Fornitore attuale'), { placeholder: EXAMPLE.fornitore })}
             {choice('mercatoAttuale', tr('Mercato'), ['LIBERO', 'TUTELA', 'STG', 'VULNERABILE', 'SALVAGUARDIA'].map((v) => [v, tr(v)]))}
             {choice('tipologiaCliente', tr('Tipologia / Uso'), [['dom_res', tr('Domestico residente')], ['non_res', tr('Domestico non residente')], ['pertinenza', tr('Pertinenza o altri usi CF')], ['bta', tr('Business BTA o altri usi')], ['condominio', tr('Condominio')], ['comm', tr('Gas commerciale')], ['ind', tr('Gas industriale')]])}
-            {number('consumoAnnuo', isLuce ? tr('Consumo annuo (kWh)') : tr('Consumo annuo (Smc)'))}
-            {number('spesaAnnua', tr('Spesa annua (€)'))}
+            {number('consumoAnnuo', isLuce ? tr('Consumo annuo (kWh)') : tr('Consumo annuo (Smc)'), isLuce ? EXAMPLE.consumoLuce : EXAMPLE.consumoGas)}
+            {number('spesaAnnua', tr('Spesa annua (€)'), EXAMPLE.spesa)}
           </div>
 
           <fieldset className="space-y-3">
@@ -241,14 +245,14 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
             </Checkbox>
             {!spForm.sameAddress && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {text('via', tr('Via'))}
-                {text('civico', tr('Civico'))}
-                {text('scalaInterno', tr('Scala / interno'))}
+                {text('via', tr('Via'), { placeholder: EXAMPLE.via })}
+                {text('civico', tr('Civico'), { placeholder: EXAMPLE.civico })}
+                {text('scalaInterno', tr('Scala / interno'), { placeholder: EXAMPLE.scalaInterno })}
                 <Field label={tr('Comune fornitura')}>
                   <ComuneAutocomplete value={spForm.comune} onChange={(v) => set({ comune: v })} onSelect={(c) => set({ comune: c.nome, provincia: c.prov })} />
                 </Field>
-                {text('cap', 'CAP', { maxLength: 5, className: fieldToneClass(spForm.cap, validateCAP(spForm.cap)) })}
-                {text('provincia', tr('Provincia'), { maxLength: 2, className: `uppercase ${fieldToneClass(spForm.provincia, validateProv(spForm.provincia))}` })}
+                {text('cap', 'CAP', { placeholder: EXAMPLE.cap, maxLength: 5, className: fieldToneClass(spForm.cap, validateCAP(spForm.cap)) })}
+                {text('provincia', tr('Provincia'), { placeholder: EXAMPLE.provincia, maxLength: 2, className: `uppercase ${fieldToneClass(spForm.provincia, validateProv(spForm.provincia))}` })}
               </div>
             )}
           </fieldset>
@@ -256,20 +260,20 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
           <fieldset>
             <legend className="text-sm font-semibold text-slate-900 mb-2">{tr('Dati tecnici')}</legend>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {text('distributore', tr('Distributore'))}
+              {text('distributore', tr('Distributore'), { placeholder: EXAMPLE.distributore })}
               {isLuce ? (
                 <>
-                  {number('potenzaImpegnataKw', tr('Potenza impegnata (kW)'))}
-                  {number('potenzaDisponibileKw', tr('Potenza disponibile (kW)'))}
+                  {number('potenzaImpegnataKw', tr('Potenza impegnata (kW)'), EXAMPLE.potenza)}
+                  {number('potenzaDisponibileKw', tr('Potenza disponibile (kW)'), EXAMPLE.potenzaDisponibile)}
                   {choice('tensione', tr('Tensione'), [['', '—'], ['BT_230', tr('Bassa tensione 230 V')], ['BT_400', tr('Bassa tensione 400 V')], ['MT', tr('Media tensione')]])}
                   {choice('fasi', tr('Fasi'), [['', '—'], ['MONOFASE', tr('Monofase')], ['TRIFASE', tr('Trifase')]])}
                 </>
               ) : (
                 <>
-                  {text('gasRemi', tr('Codice REMI'))}
-                  {text('gasMatricola', tr('Matricola contatore'))}
-                  {text('gasProfiloPrelievo', tr('Profilo di prelievo'), { placeholder: tr('Es. C3E1'), className: `uppercase ${fieldToneClass(spForm.gasProfiloPrelievo, validateGasProfile(spForm.gasProfiloPrelievo))}` })}
-                  {text('gasLettura', tr('Lettura contatore'))}
+                  {text('gasRemi', tr('Codice REMI'), { placeholder: EXAMPLE.remi })}
+                  {text('gasMatricola', tr('Matricola contatore'), { placeholder: EXAMPLE.matricola })}
+                  {text('gasProfiloPrelievo', tr('Profilo di prelievo'), { placeholder: EXAMPLE.profilo, className: `uppercase ${fieldToneClass(spForm.gasProfiloPrelievo, validateGasProfile(spForm.gasProfiloPrelievo))}` })}
+                  {text('gasLettura', tr('Lettura contatore'), { placeholder: EXAMPLE.lettura })}
                 </>
               )}
             </div>
@@ -289,13 +293,13 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
             <legend className="text-sm font-semibold text-slate-900 mb-2">{tr('Immobile e catasto')}</legend>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {choice('titoloImmobile', tr('Titolo sull\'immobile'), [['', '—'], ['PROPRIETARIO', tr('Proprietario')], ['AFFITTO', tr('Affitto')], ['COMODATO', tr('Comodato')], ['USUFRUTTO', tr('Usufrutto')], ['ALTRO', tr('Altro')]])}
-              {text('catastoFoglio', tr('Foglio'))}
-              {text('catastoParticella', tr('Particella'))}
-              {text('catastoSubalterno', tr('Subalterno'))}
+              {text('catastoFoglio', tr('Foglio'), { placeholder: EXAMPLE.foglio })}
+              {text('catastoParticella', tr('Particella'), { placeholder: EXAMPLE.particella })}
+              {text('catastoSubalterno', tr('Subalterno'), { placeholder: EXAMPLE.subalterno })}
             </div>
           </fieldset>
 
-          <Field label={tr('Note')}><Textarea rows={2} value={spForm.notes} onChange={(e) => set({ notes: e.target.value })} /></Field>
+          <Field label={tr('Note')}><Textarea rows={2} placeholder={EXAMPLE.note} value={spForm.notes} onChange={(e) => set({ notes: e.target.value })} /></Field>
           {/* In fondo, vicino al pulsante: anche quando il campo indicato è più su e non si vede */}
           {err && <div role="alert" className="text-rose-700 font-medium">{err.text}</div>}
         </form>

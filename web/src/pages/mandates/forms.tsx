@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { usePortal } from '../../context/PortalContext';
 import { Checkbox, Button, Field, fieldErrorClass, IconButton, InfoTip, Input, Notice, Select, SidePanel, useFormSnapshot, usePanelClose, useToast } from '../../components/ui';
 import { useMandateData, type Agency, type Mandate, type Sup } from './data';
+import { EXAMPLE } from '../../lib/examples';
 import { tr } from '../../i18n';
 
 /** Selettore fornitore con inserimento di un fornitore nuovo (disponibile a tutti gli utenti). */
@@ -160,7 +161,7 @@ export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () =>
             <div className="mt-1 space-y-1 font-normal">
               {codes.map((c, i) => (
                 <div key={i} className="flex gap-1 items-center">
-                  <Input value={c.code} onChange={(e) => setCode(i, { code: e.target.value })} placeholder={tr('Codice')} aria-label={tr('Codice {{i}}', { i: i + 1 })} className="flex-1 min-w-0 font-mono" />
+                  <Input value={c.code} onChange={(e) => setCode(i, { code: e.target.value })} placeholder={EXAMPLE.agente} aria-label={tr('Codice {{i}}', { i: i + 1 })} className="flex-1 min-w-0 font-mono" />
                   {f.kind === 'AGENZIA' && (
                     <Select value={c.supplierId} onChange={(e) => setCode(i, { supplierId: e.target.value })} aria-label={tr('Fornitore del codice {{i}}', { i: i + 1 })} className="flex-1 min-w-0">
                       <option value="">{tr('Tutti i fornitori del mandato')}</option>
@@ -202,7 +203,7 @@ export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () =>
               <option value="ATTIVO">{tr('Attivo')}</option><option value="SOSPESO">{tr('Sospeso')}</option><option value="CESSATO">{tr('Cessato')}</option>
             </Select>
           </Field>
-          <Field className="col-span-2" label={tr('Note (provvigioni concordate, referente…)')}><Input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
+          <Field className="col-span-2" label={tr('Note (provvigioni concordate, referente…)')}><Input placeholder={EXAMPLE.note} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
           {err && !agencyErr && !supplierErr && !levelErr && !['startDate', 'endDate'].includes(err.field) && <div role="alert" className="col-span-2 text-rose-700 font-medium">{err.text}</div>}
         </form>
       </SidePanel>
@@ -267,7 +268,7 @@ export function AgencyPanel({ a, onClose, onSaved }: { a: Agency | null; onClose
       }
     >
       <form id="agency-form" onSubmit={save} className="grid grid-cols-2 gap-3 text-xs">
-        <Field className="col-span-2" label={tr('Ragione sociale agenzia / terzista')} error={err?.field === 'name' && err.text}><Input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+        <Field className="col-span-2" label={tr('Ragione sociale agenzia / terzista')} error={err?.field === 'name' && err.text}><Input required placeholder={tr('Es. Agenzia Prova Srl')} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <div className="col-span-2">
           <div className="font-semibold text-slate-600 mb-1">{tr('Fornitori offerti dall\'agenzia')}</div>
           <div className="flex flex-wrap gap-1.5">
@@ -289,11 +290,11 @@ export function AgencyPanel({ a, onClose, onSaved }: { a: Agency | null; onClose
             {portals.map((p) => <option key={p.id} value={p.id}>{p.name}{p.linkOnly ? tr(' (solo collegamento)') : ''}{p.active ? '' : tr(' (non attivo)')}</option>)}
           </Select>
         </Field>
-        <Field label={tr('Partita IVA')}><Input value={f.partitaIva} onChange={(e) => setF({ ...f, partitaIva: e.target.value })} /></Field>
-        <Field label={tr('Referente')}><Input value={f.referente} onChange={(e) => setF({ ...f, referente: e.target.value })} /></Field>
-        <Field label={tr('Email')}><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
-        <Field label={tr('Telefono')}><Input value={f.telefono} onChange={(e) => setF({ ...f, telefono: e.target.value })} /></Field>
-        <Field className="col-span-2" label={tr('Note')}><Input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
+        <Field label={tr('Partita IVA')}><Input placeholder={EXAMPLE.partitaIva} value={f.partitaIva} onChange={(e) => setF({ ...f, partitaIva: e.target.value })} /></Field>
+        <Field label={tr('Referente')}><Input placeholder={tr('Es. Mario Rossi')} value={f.referente} onChange={(e) => setF({ ...f, referente: e.target.value })} /></Field>
+        <Field label={tr('Email')}><Input type="email" placeholder={EXAMPLE.email} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
+        <Field label={tr('Telefono')}><Input placeholder={EXAMPLE.telefono} value={f.telefono} onChange={(e) => setF({ ...f, telefono: e.target.value })} /></Field>
+        <Field className="col-span-2" label={tr('Note')}><Input placeholder={EXAMPLE.note} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
         {a && <Checkbox checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} className="col-span-2 font-semibold text-slate-600">{tr('Agenzia attiva')}</Checkbox>}
         {err && !['name', 'supplier'].includes(err.field) && <div role="alert" className="col-span-2 text-rose-700 font-medium">{err.text}</div>}
       </form>
@@ -398,8 +399,8 @@ export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; on
           {errOf('adapter') && <p role="alert" className="text-rose-700 font-medium">{errOf('adapter')}</p>}
           {sync && !connector && <Notice tone="warning">{tr('Su questo server il modulo di collegamento non è installato: gli agenti non potranno collegarsi.')}</Notice>}
         </fieldset>
-        <Field label={tr('Nome del portale')} error={errOf('name')}><Input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-        <Field label={tr('Indirizzo del portale')} error={errOf('baseUrl')}><Input required value={f.baseUrl} onChange={(e) => setF({ ...f, baseUrl: e.target.value })} /></Field>
+        <Field label={tr('Nome del portale')} error={errOf('name')}><Input required placeholder={tr('Es. CRM Agenzia')} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+        <Field label={tr('Indirizzo del portale')} error={errOf('baseUrl')}><Input required placeholder={tr('Es. https://crm.example.com')} value={f.baseUrl} onChange={(e) => setF({ ...f, baseUrl: e.target.value })} /></Field>
         {sync && (
           <fieldset className="space-y-2">
             <legend className="font-semibold text-slate-600 mb-1">{tr('Aggiornamento automatico')}</legend>

@@ -2,6 +2,8 @@
  * Percorso di lavoro di un cliente: dalla situazione attuale (dati, utenze, pratiche, allegati) ricava
  * a che punto sono i sei passi e qual è il prossimo. Solo fatti registrati: nessun testo, nessun accesso al database.
  */
+import { CLIENT_TO_COMPLETE } from './missing-data.js';
+
 type Row = Record<string, any>;
 
 export type JourneyStep = 'dati' | 'utenza' | 'verifica' | 'pda' | 'pratica' | 'esito';
@@ -11,7 +13,7 @@ export type JourneyState = 'done' | 'todo' | 'neutral';
  * attesa: esito non ancora arrivato · scadenza: attiva senza data di scadenza · ok: niente da fare
  */
 export type JourneySituation = 'nuova' | 'ko' | 'rinnovo' | 'bozza' | 'invio' | 'attesa' | 'scadenza' | 'ok';
-export type JourneyMissing = 'identita' | 'contatto' | 'documento' | null;
+export type JourneyMissing = 'nome' | 'identita' | 'contatto' | 'documento' | null;
 
 export interface ClientJourney {
   situation: JourneySituation;
@@ -55,7 +57,7 @@ export function clientJourney(data: { client: Row; supplyPoints: Row[]; contract
   const { client, supplyPoints, contracts, media } = data;
   const priv = client.clientType === 'PRIVATE';
   const docExpiry = priv ? client.docScadenza : client.rappDocScadenza;
-  const missing: JourneyMissing = !(priv ? client.codiceFiscale : client.partitaIva || client.codiceFiscale) ? 'identita'
+  const missing: JourneyMissing = client.displayName === CLIENT_TO_COMPLETE ? 'nome' : !(priv ? client.codiceFiscale : client.partitaIva || client.codiceFiscale) ? 'identita'
     : !(client.cellulare || client.email || client.rappCellulare || client.emailAmm) ? 'contatto'
       : docExpiry && docExpiry < today ? 'documento' : null;
 

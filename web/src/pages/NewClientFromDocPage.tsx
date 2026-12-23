@@ -3,8 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, FileUp, Loader2, Plus, Save, Trash2 } from 'lucide-react';
 import { api, ApiError, can } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { missingClient, type MissingKey } from '@shared/missing-data';
 import { validateCF, validateIBAN, validatePIVA } from '@shared/validators';
+import { missingLabels, useConfirmMissing } from '../components/useConfirmMissing';
 import { Button, Field, fieldErrorClass, IconButton, Input, Select, useAllowLeave, useToast, useUnsavedChanges, CardHeader, PageHeader, cardClass } from '../components/ui';
+import { EXAMPLE } from '../lib/examples';
 import { tr } from '../i18n';
 
 interface SpDraft {
@@ -92,6 +95,7 @@ export function NewClientFromDocPage() {
   const [errField, setErrField] = useState('');
   const allowLeave = useAllowLeave();
   const toast = useToast();
+  const confirmMissing = useConfirmMissing();
   // Il riquadro dell'errore (con i link alla scheda esistente) è in alto, "Salva" in fondo: si porta in vista
   const errRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (err) errRef.current?.scrollIntoView({ block: 'center' }); }, [err]);
@@ -193,9 +197,11 @@ export function NewClientFromDocPage() {
     setErr('');
     setDupId(null);
     setErrField('');
-    if (isPriv && !client.cognome.trim()) { setErr(tr('Inserire almeno il cognome')); return; }
-    if (!isPriv && !client.ragioneSociale.trim()) { setErr(tr('Inserire la ragione sociale')); return; }
     if (!checks.cf || !checks.piva || !checks.iban) { setErr(tr('Correggere i campi segnalati in rosso prima di salvare')); return; }
+    // Il documento d'identità non è in questo modulo: si chiede nella scheda
+    const missing: MissingKey[] = missingClient(client).filter((k) => k !== 'documento' && k !== 'rappresentante');
+    if (!sps.some(hasData) || sps.some((s) => hasData(s) && !s.code.trim())) missing.push('codiceUtenza');
+    if (!(await confirmMissing(missingLabels(missing), { note: tr('Senza nome la scheda si chiama «Cliente da completare».') }))) return;
     setBusy(true);
     try {
       const fd = new FormData();
@@ -239,12 +245,13 @@ export function NewClientFromDocPage() {
     }
   };
 
-  const inp = (k: string, label: string, opts: { bad?: boolean; type?: string; w?: string } = {}) => (
+  const inp = (k: string, label: string, opts: { bad?: boolean; type?: string; w?: string; ex?: string } = {}) => (
     <Field className={opts.w || ''} error={errField === k && err} label={<>{label}
         {conf[k] !== undefined && client[k] && <span className={`ml-1 text-xs font-medium ${conf[k] >= 85 ? 'text-emerald-700' : 'text-amber-700'}`}>{tr('letto')}</span>}
       </>}>
       <Input
         type={opts.type || 'text'}
+        placeholder={opts.ex}
         value={client[k] || ''}
         onChange={(e) => setC(k, e.target.value)}
         className={opts.bad || errField === k ? fieldErrorClass : conf[k] !== undefined && client[k] ? 'border-emerald-300 bg-emerald-50/40' : ''}
@@ -253,9 +260,9 @@ export function NewClientFromDocPage() {
     </Field>
   );
 
-  const spInp = (i: number, k: keyof SpDraft, label: string, w = '') => (
+  const spInp = (i: number, k: keyof SpDraft, label: string, w = '', ex?: string) => (
     <Field className={w} label={label}>
-      <Input value={sps[i][k]} onChange={(e) => setSp(i, k, e.target.value)} />
+      <Input placeholder={ex} value={sps[i][k]} onChange={(e) => setSp(i, k, e.target.value)} />
     </Field>
   );
 
@@ -271,7 +278,7 @@ export function NewClientFromDocPage() {
   return (
     <div className="space-y-5 text-xs">
       <div className="flex items-center gap-3">
-        <Link to="/clienti" className="p-2 rounded-md border border-field bg-white hover:bg-slate-50 text-slate-700"><ArrowLeft className="w-4 h-4" /></Link>
+        <Link to="/clienti" aria-label={tr('Torna all\'elenco clienti')} title={tr('Torna all\'elenco clienti')} className="p-2 rounded-md border border-field bg-white hover:bg-slate-50 text-slate-700"><ArrowLeft className="w-4 h-4" /></Link>
         <PageHeader title={tr('Nuovo cliente da bolletta')} info={tr('I dati letti dal documento riempiono il modulo: controllali e salva. Con foto e scansioni qualche carattere può essere sbagliato.')} />
       </div>
 
@@ -347,31 +354,31 @@ export function NewClientFromDocPage() {
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                   {isPriv ? (
                     <>
-                      {inp('cognome', tr('Cognome'), { w: 'col-span-2' })}
-                      {inp('nome', tr('Nome'), { w: 'col-span-2' })}
+                      {inp('cognome', tr('Cognome'), { ex: EXAMPLE.cognome, w: 'col-span-2' })}
+                      {inp('nome', tr('Nome'), { ex: EXAMPLE.nome, w: 'col-span-2' })}
                     </>
                   ) : (
-                    inp('ragioneSociale', tr('Ragione sociale'), { w: 'col-span-4' })
+                    inp('ragioneSociale', tr('Ragione sociale'), { ex: EXAMPLE.ragioneSociale, w: 'col-span-4' })
                   )}
-                  {inp('codiceFiscale', tr('Codice fiscale'), { bad: !checks.cf, w: 'col-span-2' })}
-                  {inp('partitaIva', tr('Partita IVA'), { bad: !checks.piva, w: 'col-span-2' })}
+                  {inp('codiceFiscale', tr('Codice fiscale'), { ex: EXAMPLE.codiceFiscale, bad: !checks.cf, w: 'col-span-2' })}
+                  {inp('partitaIva', tr('Partita IVA'), { ex: EXAMPLE.partitaIva, bad: !checks.piva, w: 'col-span-2' })}
                   {isPriv && (
                     <>
-                      {inp('sesso', tr('Sesso (M/F)'))}
+                      {inp('sesso', tr('Sesso (M/F)'), { ex: EXAMPLE.sesso })}
                       {inp('birthDate', tr('Data di nascita'), { type: 'date' })}
-                      {inp('birthPlace', tr('Luogo di nascita'))}
-                      {inp('birthProv', tr('Prov.'))}
+                      {inp('birthPlace', tr('Luogo di nascita'), { ex: EXAMPLE.comune })}
+                      {inp('birthProv', tr('Prov.'), { ex: EXAMPLE.provincia })}
                     </>
                   )}
-                  {inp('email', tr('Email'), { w: 'col-span-2' })}
-                  {inp('cellulare', tr('Cellulare'))}
-                  {inp('pec', 'PEC')}
-                  {inp('iban', 'IBAN', { bad: !checks.iban, w: 'col-span-4' })}
-                  {inp('residenzaVia', tr('Residenza: via'), { w: 'col-span-2' })}
-                  {inp('residenzaCiv', tr('Civico'))}
-                  {inp('residenzaCap', 'CAP')}
-                  {inp('residenzaComune', tr('Comune'), { w: 'col-span-3' })}
-                  {inp('residenzaProv', tr('Prov.'))}
+                  {inp('email', tr('Email'), { ex: EXAMPLE.email, w: 'col-span-2' })}
+                  {inp('cellulare', tr('Cellulare'), { ex: EXAMPLE.cellulare })}
+                  {inp('pec', 'PEC', { ex: EXAMPLE.pec })}
+                  {inp('iban', 'IBAN', { ex: EXAMPLE.iban, bad: !checks.iban, w: 'col-span-4' })}
+                  {inp('residenzaVia', tr('Residenza: via'), { ex: EXAMPLE.via, w: 'col-span-2' })}
+                  {inp('residenzaCiv', tr('Civico'), { ex: EXAMPLE.civico })}
+                  {inp('residenzaCap', 'CAP', { ex: EXAMPLE.cap })}
+                  {inp('residenzaComune', tr('Comune'), { ex: EXAMPLE.comune, w: 'col-span-3' })}
+                  {inp('residenzaProv', tr('Prov.'), { ex: EXAMPLE.provincia })}
                 </div>
                 {conf.residenzaVia !== undefined && (
                   <p className="text-xs text-muted">{tr('Residenza presa dal recapito della bolletta: verificala con il cliente.')}</p>
@@ -390,25 +397,25 @@ export function NewClientFromDocPage() {
                 {sps.map((s, i) => (
                   <div key={i} className="border border-line rounded-md p-3 space-y-2">
                     <div className="flex items-center gap-2">
-                      <Select value={s.commodity} onChange={(e) => setSp(i, 'commodity', e.target.value)} className="w-auto font-semibold">
+                      <Select aria-label={tr('Utenza {{n}}: luce o gas', { n: i + 1 })} value={s.commodity} onChange={(e) => setSp(i, 'commodity', e.target.value)} className="w-auto font-semibold">
                         <option value="LUCE">{tr('Luce (POD)')}</option>
                         <option value="GAS">{tr('Gas (PDR)')}</option>
                       </Select>
-                      <Input value={s.code} onChange={(e) => setSp(i, 'code', e.target.value.toUpperCase())} placeholder={s.commodity === 'LUCE' ? tr('IT001E…') : tr('PDR 14 cifre')} className="flex-1 font-mono" />
+                      <Input aria-label={tr('Utenza {{n}}: codice', { n: i + 1 })} value={s.code} onChange={(e) => setSp(i, 'code', e.target.value.toUpperCase())} placeholder={s.commodity === 'LUCE' ? EXAMPLE.pod : EXAMPLE.pdr} className="flex-1 font-mono" />
                       <IconButton onClick={() => setSps((p) => p.filter((_, j) => j !== i))} danger label={tr('Rimuovi')}><Trash2 className="w-4 h-4" /></IconButton>
                     </div>
                     <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
-                      {spInp(i, 'via', tr('Via'), 'col-span-2 md:col-span-3')}
-                      {spInp(i, 'civico', tr('Civico'))}
-                      {spInp(i, 'cap', 'CAP')}
-                      {spInp(i, 'provincia', tr('Prov.'))}
-                      {spInp(i, 'comune', tr('Comune'), 'col-span-2 md:col-span-3')}
-                      {spInp(i, 'fornitoreAttuale', tr('Fornitore attuale'), 'col-span-2 md:col-span-3')}
-                      {s.commodity === 'LUCE' ? spInp(i, 'potenzaImpegnataKw', tr('Potenza kW')) : spInp(i, 'gasRemi', 'REMI')}
-                      {spInp(i, 'consumoAnnuo', s.commodity === 'LUCE' ? tr('Consumo kWh/anno') : tr('Consumo Smc/anno'))}
-                      {s.commodity === 'GAS' && spInp(i, 'gasMatricola', tr('Matricola'), 'col-span-2')}
-                      {s.commodity === 'GAS' && spInp(i, 'gasClasseCalibro', tr('Classe'))}
-                      {s.commodity === 'GAS' && spInp(i, 'codiceUso', tr('Codice / categoria d\'uso'), 'col-span-2')}
+                      {spInp(i, 'via', tr('Via'), 'col-span-2 md:col-span-3', EXAMPLE.via)}
+                      {spInp(i, 'civico', tr('Civico'), '', EXAMPLE.civico)}
+                      {spInp(i, 'cap', 'CAP', '', EXAMPLE.cap)}
+                      {spInp(i, 'provincia', tr('Prov.'), '', EXAMPLE.provincia)}
+                      {spInp(i, 'comune', tr('Comune'), 'col-span-2 md:col-span-3', EXAMPLE.comune)}
+                      {spInp(i, 'fornitoreAttuale', tr('Fornitore attuale'), 'col-span-2 md:col-span-3', EXAMPLE.fornitore)}
+                      {s.commodity === 'LUCE' ? spInp(i, 'potenzaImpegnataKw', tr('Potenza kW'), '', EXAMPLE.potenza) : spInp(i, 'gasRemi', 'REMI', '', EXAMPLE.remi)}
+                      {spInp(i, 'consumoAnnuo', s.commodity === 'LUCE' ? tr('Consumo kWh/anno') : tr('Consumo Smc/anno'), '', s.commodity === 'LUCE' ? EXAMPLE.consumoLuce : EXAMPLE.consumoGas)}
+                      {s.commodity === 'GAS' && spInp(i, 'gasMatricola', tr('Matricola'), 'col-span-2', EXAMPLE.matricola)}
+                      {s.commodity === 'GAS' && spInp(i, 'gasClasseCalibro', tr('Classe'), '', EXAMPLE.classe)}
+                      {s.commodity === 'GAS' && spInp(i, 'codiceUso', tr('Codice / categoria d\'uso'), 'col-span-2', EXAMPLE.codiceUso)}
                       {s.commodity === 'LUCE' && spSel(i, 'tensione', tr('Tensione'), [['BT_230', tr('Bassa tensione 230 V')], ['BT_400', tr('Bassa tensione 400 V')], ['MT', tr('Media tensione')]], 'col-span-2 md:col-span-4')}
                       {s.commodity === 'LUCE' && spSel(i, 'fasi', tr('Fasi'), [['MONOFASE', tr('Monofase')], ['TRIFASE', tr('Trifase')]])}
                       {s.commodity === 'LUCE' && spSel(i, 'opzioneTariffaria', tr('Opzione tariffaria'), [['MONORARIA', tr('Monoraria')], ['BIORARIA', tr('Bioraria')], ['MULTIORARIA', tr('Multioraria (fasce)')]])}
@@ -420,7 +427,7 @@ export function NewClientFromDocPage() {
 
             <div className="flex flex-wrap items-center justify-end gap-3">
               {canAll && agents.length > 0 && (
-                <Select value={agentId} onChange={(e) => setAgentId(e.target.value)} className="w-auto">
+                <Select aria-label={tr('Agente')} value={agentId} onChange={(e) => setAgentId(e.target.value)} className="w-auto">
                   <option value="">{tr('Assegna a me')}</option>
                   {agents.map((a) => <option key={a.id} value={a.id}>{a.fullName} ({a.role})</option>)}
                 </Select>

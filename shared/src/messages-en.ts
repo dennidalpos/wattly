@@ -134,7 +134,6 @@ const MESSAGES: Record<string, string> = {
   'Il testo non si legge: compilare i dati a mano guardando il documento, o riprovare con una foto più nitida.': 'The text cannot be read: fill in the data by hand while looking at the document, or try again with a sharper photo.',
   'Cliente di un altro agente': 'Another agent\'s client',
   'Dati non validi': 'Data not valid',
-  'Indicare almeno cognome/nome o ragione sociale': 'Enter at least last name/first name or company name',
   'Creazione scheda cliente da documento': 'Client record created from a document',
   'Cliente creato da {0} con la lettura assistita del documento{1} ({2} utenze).': 'Client created by {0} with assisted reading of the document{1} ({2} supplies).',
   'Carica il file Excel esportato dal portale': 'Upload the Excel file exported from the portal',

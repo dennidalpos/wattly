@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, FileUp, Phone, UserPlus } from 'lucide-react';
+import { FileUp, Phone, UserPlus } from 'lucide-react';
 import { api, can, type UserInfo } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { fmtDate, fmtDateTime, usePortal } from '../context/PortalContext';
 import { isPhone, phoneNumbers, telHref } from '../components/ContactLinks';
+import { StepCircle } from '../components/StepCircle';
 import { operationLabel } from '../components/StatusBadge';
 import { Button, buttonClass, LoadError, PageSkeleton, Stat, StatRow, CardHeader, PageHeader, cardClass, ScrollBox } from '../components/ui';
 import { locale, tr } from '../i18n';
@@ -100,9 +101,7 @@ function GettingStarted({ setup, user }: { setup: SetupInfo; user: UserInfo }) {
       <ol className="divide-y divide-line">
         {steps.map((s, i) => (
           <li key={s.title} className="px-4 py-3 flex flex-wrap items-center gap-3">
-            <span className={`shrink-0 w-6 h-6 rounded-full border flex items-center justify-center text-xs font-medium ${s.done ? 'border-transparent text-emerald-700' : 'border-line text-muted'}`} aria-hidden="true">
-              {s.done ? <Check className="w-4 h-4" /> : i + 1}
-            </span>
+            <StepCircle n={i + 1} done={s.done} current={i === steps.findIndex((x) => !x.done)} />
             <div className="min-w-0 flex-1">
               <div className={`text-xs font-semibold ${s.done ? 'text-muted' : 'text-slate-900'}`}>{s.title}{s.done && <span className="sr-only"> {tr('(fatto)')}</span>}</div>
               <div className="text-xs text-muted">{s.text}</div>
