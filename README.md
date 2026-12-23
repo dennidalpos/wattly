@@ -131,7 +131,7 @@ supply codes. The mailbox password is stored encrypted and must be entered again
 ### Diagnostics
 
 - Server log: `data/logs/server_YYYY-MM-DD.log` (kept for 30 days).
-- Activity log (who saved, deleted or imported what, and the outcome): **Settings → Activity log**.
+- Activity log (who saved, deleted or imported what, and the outcome): **Settings → Activity log**. Map searches are not listed.
 - At startup the server checks that the database structure matches the expected one and writes the result to the log.
 
 ## What it does
@@ -198,8 +198,9 @@ and are never part of this repository.
 the value changes and is still wrong. The client record shows the same notice. Past supplies read from a bill are not asked for a mandate or signature date.
 
 **Map**: the icon beside an address shows it on a map ([Leaflet](https://leafletjs.com), © OpenStreetMap contributors). Only the address is sent to OpenStreetMap,
-never names or codes, and the position found is saved. Markers tell house number, street only and town only apart. The **Map** page sends the addresses not looked up yet, one per second, only after you confirm. Map images
-come from OpenStreetMap too. Switch it all off in **Settings → Organisation**.
+never names or codes, and the position found is saved. The **Map** page opens on the area with most supplies
+(*Show all* widens it) and sends the addresses not looked up yet, one per second, only after you confirm. Markers tell house number, street only and town only apart; the number says how many
+addresses share the point. House numbers are found only where OpenStreetMap has them: for double ones (345/7) the main number may be used. Map images come from OpenStreetMap too. Switch it all off in **Settings → Organisation**.
 
 **Contacting clients**: *Call*, *WhatsApp*, *Telegram* and *Email* are on the client record, the client list, *Today* and the *Expiry schedule*. The message
 (offer, expiry reminder, missing documents or free text) opens already written and can be edited; files are downloaded and attached by hand.

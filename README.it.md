@@ -122,7 +122,7 @@ clienti e codici delle forniture. La password della casella è cifrata e va risc
 ### Diagnostica
 
 - Registro del server: `data/logs/server_AAAA-MM-GG.log` (conservati 30 giorni).
-- Registro attività (chi ha salvato, eliminato, importato, con esito): **Impostazioni → Registro attività** (solo amministratore).
+- Registro attività (chi ha salvato, eliminato, importato, con esito): **Impostazioni → Registro attività** (solo amministratore). Le ricerche sulla mappa non vi compaiono.
 - Al riavvio il server controlla che la struttura del database corrisponda a quella attesa e lo scrive nel registro.
 
 ## Flusso di lavoro dell'agente
@@ -192,8 +192,9 @@ automatico. Senza logo si vedono le iniziali. I loghi appartengono ai rispettivi
 il dato cambia ed è ancora sbagliato. Lo stesso avviso compare nella scheda cliente. Alle forniture passate lette da una bolletta non si chiedono mandato e data firma.
 
 **Mappa**: l'icona accanto a un indirizzo lo mostra su una mappa ([Leaflet](https://leafletjs.com), © OpenStreetMap contributors). A OpenStreetMap si invia solo
-l'indirizzo, mai nomi o codici, e la posizione trovata resta salvata. I segni distinguono civico, sola via e solo comune. La pagina **Mappa** invia gli indirizzi mai cercati, uno al secondo, solo dopo la conferma.
-Anche le immagini della mappa arrivano da OpenStreetMap. Si spegne tutto in **Impostazioni → Organizzazione**.
+l'indirizzo, mai nomi o codici, e la posizione trovata resta salvata. La pagina **Mappa** si apre
+sulla zona con più forniture (*Mostra tutti* allarga alle altre) e invia gli indirizzi mai cercati, uno al secondo, solo dopo la conferma. I segni distinguono civico, sola via e solo comune;
+il numero dice quanti indirizzi stanno nello stesso punto. Il civico si trova solo dove OpenStreetMap lo conosce: per quelli doppi (345/7) può valere il numero principale. Anche le immagini della mappa arrivano da OpenStreetMap. Si spegne tutto in **Impostazioni → Organizzazione**.
 
 **Contattare i clienti**: *Chiama*, *WhatsApp*, *Telegram* e *Mail* sono nella scheda, nell'elenco clienti, in *Oggi* e nello *Scadenzario*. Il messaggio
 (proposta, memo scadenza, documenti mancanti o testo libero) si apre già scritto e si può modificare; i file si scaricano e si allegano a mano.
