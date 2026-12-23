@@ -115,7 +115,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
 - **Automatic**: every day from the chosen time (13:00 by default) in **Settings → Backups**: a consistent copy of the
   database, the encryption key and all files. The last 14 database copies are kept; files are copied only if new or changed.
   The default folder is `backup/` next to the app (`%LOCALAPPDATA%\Wattly\data_backup` in the installed version). **Choose one on another disk or a synced one**, otherwise a PC failure
-  takes the backups with it. It must be a full path outside the data folder. A file that cannot be read is reported and does not stop the others from being copied. Database files you put in its `db` folder yourself are neither counted nor removed. If the installation has
+  takes the backups with it. It must be a full path outside the data folder. A file that cannot be read is reported and does not stop the others from being copied. A database copy interrupted halfway does not count and does not remove the good ones. Database files you put in its `db` folder yourself are neither counted nor removed. If the installation has
   private folders outside Git (`server/src/private`, `tests/private`, `docs/private`, `documentazione`), they are copied to `privato/<date>` on the days they change.
 - **Restore**: with Wattly stopped, run `scripts/windows/ripristina_backup.ps1 -Backup "<backup folder>"` (`-Elenco` lists the copies; without a choice it
   uses the latest). The current `data` folder is not deleted: it is renamed `data_prima_del_ripristino_<date>`,
@@ -202,18 +202,19 @@ and are never part of this repository.
 
 **To fix**: the menu shows how many things are wrong. There is one row per client with everything to fix; each problem opens the right tab of the client. *Accept as is* takes that problem off the list, and it comes back if
 the value changes and is still wrong. The client record shows the same notice. Past supplies read from a bill are not asked for a mandate or signature date.
+A new contract saved without a signature date stays without one and is listed here.
 
 **Addresses**: while you type a street, addresses already in Wattly are suggested; **Search** or Enter asks OpenStreetMap, and the result you pick fills in everything.
 If it is not found, type it by hand. There is no search at every letter because OpenStreetMap's rules forbid it.
 
 **Supply map**: it opens on all the points; the icon beside an address also shows it on a map ([Leaflet](https://leafletjs.com), © OpenStreetMap contributors). Only the address is sent to OpenStreetMap,
-never names or codes, and the position found is saved. The **quick update** looks up new addresses and inexact ones older than 30 days; the **full update** checks them all again. Both run, one per second, only after you confirm.
+never the client's name or code fields (so do not write names in the street field), and the position found is saved. The **quick update** looks up new addresses and inexact ones older than 30 days; the **full update** checks them all again. Both run, one per second, only after you confirm.
 Colours tell private clients from businesses and condominiums; a full marker is the house number, a light one the street only, an empty one the town only; the number says how many addresses share the point. House numbers are found only where OpenStreetMap has them.
 *Move the marker* places a point by hand, and no search changes it afterwards. Addresses not found exactly are listed in *To fix*. Map images come from OpenStreetMap too. Switch it all off in **Settings → Organization**.
 
 **Contacting clients**: *Call*, *WhatsApp*, *Telegram* and *Email* are icons on the client record, the client list, *Today* and the *Expiry schedule*. The message
 (offer, expiry reminder, missing documents or free text) opens already written and can be edited; files are downloaded and attached by hand.
-Wattly never sends anything by itself; afterwards it asks whether to note the contact in the history.
+An edited text is not closed or replaced without asking. Wattly never sends anything by itself; afterwards it asks whether to note the contact in the history.
 
 **Several mandates and portals**: with at least two sources a selector appears at the top: all, an agency, a direct mandate, a portal without an agency, or
 *Without a mandate*. It filters Today, contracts, commission amounts, forms and the contracts export, and is remembered. Clients are always all visible.
@@ -266,8 +267,8 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
 - `npm run aggiorna`: rebuilds everything. Close Wattly first: both commands stop if its port is in use.
 - `npm run start`: starts the built server on `0.0.0.0:3000` (change with `PORT` and `HOST`).
 - `npm run verifica`: **all checks**: lint, types, rules and translations, sign-in and isolation, PDF round trip, new client from a bill,
-  security and backups, email notices (with a fake mail server), import, entry checks, clients and contracts after a change, commission plans, screens opened in a real browser (Edge or Chrome, without a window). Run `npm install` once and `npm run build` first. They use only temporary folders with made-up data and take one to
-  two minutes. `VERIFICA_PARALLELE=1` runs them one at a time.
+  security and backups, email notices (with a fake mail server), import, entry checks, clients and contracts after a change, commission plans, start from the source code and of the installed version, screens opened in a real browser (Edge or Chrome, without a window). Run `npm install` once and `npm run build` first. They use only temporary folders with made-up data and take two to
+  four minutes. `VERIFICA_PARALLELE=1` runs them one at a time.
 - `npm run lint`: code check with Oxlint only; any warning makes it fail.
 - `npm run test:sicurezza`, `npm run test:import`, `npm run test:interfaccia`: single checks.
 - `npm run demo`: opens the app on made-up data at `http://localhost:3100`, in a temporary folder deleted when you close it.
@@ -312,6 +313,8 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
   `shared/src/client-journey.ts` (tested in `server/test/journey.test.ts`); change the rules there and the texts in `ClientSteps.tsx`. New and edit forms open in a
   `SidePanel` with `usePanelClose`, not elsewhere on the page.
 - **Menu**: items and groups are in `web/src/App.tsx` (`daily`, `groups`), and the `Ctrl+K` search reads them from there. Page addresses stay the same when an item changes name or group (`to` in `HubTab`).
+  A page that reads filters from its address takes `linkFilters` in `HubTab`, so a link with filters applies even when the page is already open; when the page itself changes them it passes `state: OWN_FILTERS`.
+- **Saving and downloads**: download files with `useDownload`, which reports a failure. After a save, reload the list outside the `try` of the save: a failed reload must not look like a failed save.
 - **Getting started**: the rules are in `shared/src/first-steps.ts` (tested in `server/test/first-steps.test.ts`), the texts in `web/src/components/FirstSteps.tsx`. They guide, they never block.
 - **Addresses and map**: every request to OpenStreetMap goes through the queue in `server/src/services/geocoding.ts`, one per second at most and never at every letter. Address fields use `AddressSearch`.
   Tests use a fake service (`WATTLY_GEOCODER_URL`), never the real one.

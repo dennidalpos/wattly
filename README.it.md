@@ -105,7 +105,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
   Si tengono le ultime 14 copie del database; i file sono copiati solo se nuovi o modificati.
   Cartella predefinita `backup/` accanto all'app (`%LOCALAPPDATA%\Wattly\data_backup` nella versione installata): **conviene indicarne una su un altro disco o sincronizzata**
   (OneDrive, Google Drive), altrimenti un guasto del PC fa perdere anche le copie. Serve un percorso completo, fuori dalla cartella dei dati.
-  Un file che non si riesce a leggere viene segnalato e non ferma la copia degli altri.
+  Un file che non si riesce a leggere viene segnalato e non ferma la copia degli altri. Una copia del database interrotta a metà non conta e non toglie quelle buone.
   I database messi a mano nella sua cartella `db` non si contano e non vengono tolti. Se l'installazione ha cartelle private fuori da Git
   (`server/src/private`, `tests/private`, `docs/private`, `documentazione`), vengono copiate in `privato/<data>` nei giorni in cui cambiano.
 - **Ripristino**: a gestionale spento, `scripts/windows/ripristina_backup.ps1 -Backup "<cartella delle copie>"` (elenca le copie con `-Elenco`, sceglie l'ultima
@@ -196,18 +196,19 @@ automatico. Senza logo si vedono le iniziali. I loghi appartengono ai rispettivi
 
 **Da sanare**: il menu mostra quante cose sono sbagliate. C'è una riga per cliente con tutto ciò che va sistemato; ogni problema apre la linguetta giusta del cliente. *Va bene così* toglie quel problema dall'elenco, e torna a vedersi se
 il dato cambia ed è ancora sbagliato. Lo stesso avviso compare nella scheda cliente. Alle forniture passate lette da una bolletta non si chiedono mandato e data firma.
+Una pratica nuova salvata senza data firma resta senza data e compare qui.
 
 **Indirizzi**: nel campo della via compaiono mentre si scrive gli indirizzi già presenti in Wattly; **Cerca** o Invio chiede a OpenStreetMap e la proposta scelta compila tutto.
 Se non si trova, si scrive a mano. La ricerca a ogni lettera non c'è perché le regole di OpenStreetMap la vietano.
 
 **Mappa forniture**: si apre su tutti i punti; anche l'icona accanto a un indirizzo lo mostra su una mappa ([Leaflet](https://leafletjs.com), © OpenStreetMap contributors). A OpenStreetMap si invia solo
-l'indirizzo, mai nomi o codici, e la posizione trovata resta salvata. L'**aggiornamento veloce** cerca gli indirizzi nuovi e quelli non esatti fermi da oltre 30 giorni; il **completo** li ricontrolla tutti. Partono, uno al secondo, solo dopo la conferma.
+l'indirizzo, mai i campi con nome e codici del cliente (per questo nella via non vanno scritti nomi), e la posizione trovata resta salvata. L'**aggiornamento veloce** cerca gli indirizzi nuovi e quelli non esatti fermi da oltre 30 giorni; il **completo** li ricontrolla tutti. Partono, uno al secondo, solo dopo la conferma.
 Il colore distingue privati, aziende e condomini; pieno è il civico, chiaro la sola via, vuoto il solo comune; il numero dice quanti indirizzi stanno nello stesso punto. Il civico si trova solo dove OpenStreetMap lo conosce.
 Con *Sposta il segno* si mette il punto a mano, e nessuna ricerca lo cambia più. Gli indirizzi non trovati con esattezza sono in *Da sanare*. Anche le immagini della mappa arrivano da OpenStreetMap. Si spegne tutto in **Impostazioni → Organizzazione**.
 
 **Contattare i clienti**: *Chiama*, *WhatsApp*, *Telegram* e *Mail* sono icone nella scheda, nell'elenco clienti, in *Oggi* e nello *Scadenzario*. Il messaggio
 (proposta, memo scadenza, documenti mancanti o testo libero) si apre già scritto e si può modificare; i file si scaricano e si allegano a mano.
-Wattly non invia nulla da solo; dopo l'apertura chiede se annotare il contatto in cronologia.
+Un testo modificato non si chiude e non si sostituisce senza conferma. Wattly non invia nulla da solo; dopo l'apertura chiede se annotare il contatto in cronologia.
 
 **Più mandati e portali**: con almeno due provenienze, in alto compare il selettore: tutti, un'agenzia, un mandato diretto, un portale senza agenzia o
 *Senza mandato*. Filtra Oggi, pratiche, provvigioni (importi), modulistica ed esportazione delle pratiche, e resta ricordato. I clienti si vedono sempre tutti.
@@ -295,8 +296,8 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - `npm run aggiorna` — ricompila tutto in ogni caso. Chiudere prima Wattly: i due comandi si fermano se la sua porta è in uso.
 - `npm run start` — avvia il server compilato su `0.0.0.0:3000` (porta e indirizzo modificabili con `PORT` e `HOST`).
 - `npm run verifica` (dopo `npm install`, una volta sola, e `npm run build`) — **tutte le verifiche**: lint, controllo dei tipi, test di regole e traduzioni, login e isolamento,
-  Scheda raccolta dati (PDF andata e ritorno), nuovo cliente da bolletta, sicurezza e copie, avvisi email (con un server di posta finto), import, controlli in inserimento, clienti e pratiche dopo le modifiche, piani provvigionali, schermate aperte in un browser vero (Edge o Chrome, senza finestra). Usano solo cartelle temporanee con dati inventati: il database reale
-  non viene toccato. Da eseguire dopo ogni modifica al codice. Le prove girano insieme (uno o due minuti); con `VERIFICA_PARALLELE=1` una alla volta.
+  Scheda raccolta dati (PDF andata e ritorno), nuovo cliente da bolletta, sicurezza e copie, avvisi email (con un server di posta finto), import, controlli in inserimento, clienti e pratiche dopo le modifiche, piani provvigionali, avvio dai sorgenti e della versione installata, schermate aperte in un browser vero (Edge o Chrome, senza finestra). Usano solo cartelle temporanee con dati inventati: il database reale
+  non viene toccato. Da eseguire dopo ogni modifica al codice. Le prove girano insieme (da due a quattro minuti); con `VERIFICA_PARALLELE=1` una alla volta.
 - `npm run lint` — solo il controllo del codice con Oxlint: un avviso basta a farlo fallire.
 - `npm run test:sicurezza`, `npm run test:import`, `npm run test:interfaccia` — le singole verifiche.
 - `npm run demo` — apre il gestionale con dati inventati su `http://localhost:3100`, in una cartella temporanea cancellata alla chiusura.
@@ -339,6 +340,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   dopo un salvataggio riuscito chiamare la funzione di `useAllowLeave()`. Il router è `createBrowserRouter` (serve a
   bloccare il tasto Indietro), non tornare a `BrowserRouter`.
 - **Menu**: voci e gruppi sono in `web/src/App.tsx` (`daily`, `groups`); la ricerca `Ctrl+K` li legge da lì. Gli indirizzi delle pagine non cambiano quando una voce cambia nome o gruppo (`to` in `HubTab`).
+  Una pagina che legge filtri dall'indirizzo prende `linkFilters` in `HubTab`, così un link con filtri vale anche se è già aperta; quando è lei a cambiarli passa `state: OWN_FILTERS`.
 - **Primi passi**: le regole sono in `shared/src/first-steps.ts` (prove in `server/test/first-steps.test.ts`), i testi in `web/src/components/FirstSteps.tsx`. Guidano, non bloccano.
 - **Indirizzi e mappa**: tutte le richieste a OpenStreetMap passano dalla coda di `server/src/services/geocoding.ts`, al massimo una al secondo e mai a ogni lettera. I campi indirizzo usano `AddressSearch`.
   Le prove usano un servizio finto (`WATTLY_GEOCODER_URL`), mai quello vero.
@@ -360,6 +362,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   Non sommare gli importi dalla tabella `contracts`: mancherebbero le righe del portale senza pratica (es. domiciliazioni).
 - **Caricamenti e scaricamenti**: ogni `multer(...)` vuole `defParamCharset: 'utf8'`, altrimenti i nomi dei file con accenti si storpiano.
   `res.download` su un percorso assoluto vuole `{ dotfiles: 'allow' }`: Express 5 rifiuta i percorsi con una cartella che inizia con un punto.
+  Nelle pagine un file si scarica con `useDownload`, che avvisa se non riesce. Dopo un salvataggio l'elenco si rilegge fuori dal `try` del salvataggio: una rilettura fallita non deve sembrare un salvataggio fallito.
 - **Lint**: Oxlint con le regole basate sui tipi (`.oxlintrc.json`); il codice inutilizzato è un errore di TypeScript. Un'eccezione voluta si scrive sulla riga con il motivo
   (`// eslint-disable-line regola -- motivo`); una promessa non attesa di proposito si segna con `void`.
 - **Caricamento dei dati**: se una pagina non riesce a caricarli mostra `LoadError` con «Riprova», mai un'attesa senza fine o i risultati di prima.
