@@ -1,12 +1,16 @@
 // Prepara Wattly prima dell'avvio (usato da avvia_app.bat):
-// installa i componenti se mancano e ricompila interfaccia e server se i sorgenti sono più recenti della versione compilata.
+// installa i componenti e ricompila interfaccia e server se mancano o se i file da cui dipendono sono cambiati.
+// Con Wattly acceso si ferma: ricompilerebbe i file che il server sta usando.
 // Uso (dalla cartella del progetto):  node scripts/prepara-avvio.mjs   [--forza  per ricompilare tutto]
 import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PORT = Number(process.env.PORT || 3000);
 const force = process.argv.includes('--forza');
 const run = (args, cwd = APP) => {
   // Su Windows npm è un file .cmd e richiede la shell: comando in un'unica stringa (gli argomenti sono fissi, scritti qui sotto)
@@ -15,37 +19,66 @@ const run = (args, cwd = APP) => {
     : spawnSync('npm', args, { cwd, stdio: 'inherit' });
   if (r.status !== 0) { console.error(`Comando non riuscito: npm ${args.join(' ')}`); process.exit(r.status || 1); }
 };
-function newest(dir) {
-  let t = 0;
-  if (!fs.existsSync(dir)) return 0;
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (e.name === 'node_modules' || e.name === 'dist') continue;
-    const p = path.join(dir, e.name);
-    t = Math.max(t, e.isDirectory() ? newest(p) : fs.statSync(p).mtimeMs);
-  }
-  return t;
+const portBusy = () => new Promise((resolve) => {
+  const s = net.connect(PORT, '127.0.0.1');
+  s.once('connect', () => { s.destroy(); resolve(true); });
+  s.once('error', () => resolve(false));
+});
+
+/** File di una cartella (o il file stesso), relativi ad APP; ciò che non esiste non conta. */
+function filesIn(rel) {
+  const stat = fs.statSync(path.join(APP, rel), { throwIfNoEntry: false });
+  if (!stat) return [];
+  return stat.isDirectory() ? fs.readdirSync(path.join(APP, rel)).flatMap((name) => filesIn(`${rel}/${name}`)) : [rel];
 }
-const mtime = (p) => (fs.existsSync(p) ? fs.statSync(p).mtimeMs : 0);
+/** Impronta di percorsi e contenuti: le date non bastano, i file estratti da uno ZIP di GitHub hanno quella del commit. */
+function fingerprint(paths) {
+  const hash = crypto.createHash('sha256');
+  for (const f of paths.flatMap(filesIn).sort()) {
+    hash.update(`${f}\0${crypto.createHash('sha256').update(fs.readFileSync(path.join(APP, f))).digest('hex')}\n`);
+  }
+  return hash.digest('hex');
+}
+const readJson = (p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return {}; } };
+/**
+ * Esegue `action` se l'impronta di `paths` non è quella salvata in `file`, e la salva solo se è riuscita (altrimenti `run` esce).
+ * Il file sta con ciò che descrive: `npm run build` lo elimina, e il primo avvio dopo ripete il passo una volta.
+ */
+function step(file, paths, message, action, always = false) {
+  const target = path.join(APP, file);
+  const before = fingerprint(paths);
+  if (!always && readJson(target).impronta === before) return;
+  console.log(message);
+  // Un passo interrotto a metà va ripetuto, anche se poi i sorgenti tornano quelli di prima
+  if (fs.existsSync(target)) fs.writeFileSync(target, JSON.stringify({ ...readJson(target), impronta: undefined }));
+  action();
+  fs.writeFileSync(target, JSON.stringify({ ...readJson(target), impronta: before }));
+}
+
+/** Componenti installati nelle versioni richieste. npm scrive l'elenco di ciò che ha installato alla fine; quelli facoltativi (altri sistemi) possono mancare. */
+function installed(part) {
+  const wanted = readJson(path.join(APP, part, 'package-lock.json')).packages;
+  const present = readJson(path.join(APP, part, 'node_modules', '.package-lock.json')).packages;
+  return Boolean(wanted && present) && Object.entries(wanted).every(([name, p]) => !name
+    || (present[name] ? present[name].version === p.version && present[name].integrity === p.integrity : p.optional || p.devOptional));
+}
+
+if (await portBusy()) {
+  console.error(`La porta ${PORT} è già in uso: Wattly è già acceso, oppure la usa un altro programma.`);
+  console.error('Chiudere prima Wattly (Ctrl+C nella sua finestra) o l\'altro programma, poi riprovare. Non è stato modificato nulla.');
+  process.exit(1);
+}
 
 for (const part of ['server', 'web']) {
-  const lock = path.join(APP, part, 'package-lock.json');
-  const installed = path.join(APP, part, 'node_modules', '.package-lock.json');
-  if (!fs.existsSync(installed) || mtime(lock) > mtime(installed)) {
-    console.log(`Installo i componenti (${part})...`);
-    run(['install', '--no-audit', '--no-fund'], path.join(APP, part));
-  }
+  if (installed(part)) continue;
+  console.log(`Installo i componenti (${part})...`);
+  run(['install', '--no-audit', '--no-fund'], path.join(APP, part));
 }
-const shared = newest(path.join(APP, 'shared', 'src'));
 // La pagina contiene anche la versione di Wattly e l'elenco delle librerie (vite.config.ts): contano anche i file che li dichiarano
-const webFiles = ['package.json', 'server/package-lock.json', 'web/package-lock.json', 'web/index.html', 'web/vite.config.ts', 'web/postcss.config.js'];
-const webSrc = Math.max(newest(path.join(APP, 'web', 'src')), newest(path.join(APP, 'web', 'public')), shared, ...webFiles.map((f) => mtime(path.join(APP, f))));
-if (force || mtime(path.join(APP, 'web', 'dist', 'index.html')) < webSrc) {
-  console.log("Compilo l'interfaccia...");
-  run(['--prefix', 'web', 'run', 'build']);
-}
-const serverSrc = Math.max(newest(path.join(APP, 'server', 'src')), shared);
-if (force || mtime(path.join(APP, 'server', 'dist', 'build.json')) < serverSrc) {
-  console.log('Compilo il server...');
-  run(['--prefix', 'server', 'run', 'build']);
-}
+step('web/dist/.wattly.json', ['web/src', 'web/public', 'shared/src', 'package.json', 'server/package-lock.json', 'web/package-lock.json',
+  'web/index.html', 'web/vite.config.ts', 'web/postcss.config.js', 'web/tsconfig.json'], "Compilo l'interfaccia...",
+() => run(['--prefix', 'web', 'run', 'build']), force);
+// L'impronta del server sta in build.json, scritto da server/scripts/build.mjs alla fine della compilazione
+step('server/dist/build.json', ['server/src', 'shared/src', 'server/package-lock.json', 'server/tsconfig.json', 'server/tsconfig.build.json',
+  'server/scripts/build.mjs'], 'Compilo il server...', () => run(['--prefix', 'server', 'run', 'build']), force);
 console.log('Wattly pronto.');

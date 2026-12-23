@@ -33,6 +33,14 @@ async function ready() {
   for (let i = 0; i < 120; i++) { try { if ((await fetch(`${base}/api/health`)).ok) return; } catch { /* attesa */ } await new Promise((r) => { setTimeout(r, 500); }); }
   throw new Error('server non avviato');
 }
+/** Richiesta lasciata a metà: il server la aspetta prima di chiudersi. */
+async function halfRequest() {
+  const s = net.connect(PORT, '127.0.0.1');
+  s.on('error', () => undefined);
+  await new Promise((resolve) => { s.write('POST /api/auth/login HTTP/1.1\r\nHost: x\r\nContent-Length: 10\r\n\r\n', resolve); });
+  await new Promise((r) => { setTimeout(r, 300); });
+  return s;
+}
 
 let srv;
 try {
@@ -56,10 +64,31 @@ try {
   t.check(B === null, 'password iniziale non più valida dopo il riavvio');
   t.check((await close(srv)).ok && (await srv.exited) === 0, 'seconda chiusura');
 
+  // Una richiesta lasciata a metà tiene aperta la chiusura: la seconda non deve interromperla
+  const closedLines = () => fs.readdirSync(path.join(DATA, 'logs')).map((f) => fs.readFileSync(path.join(DATA, 'logs', f), 'utf8')).join('').split('[Wattly] Chiuso').length;
+  srv = launch();
+  await ready();
+  const linesBefore = closedLines();
+  const pending = await halfRequest();
+  const closing = close(srv);
+  await new Promise((r) => { setTimeout(r, 1500); });
+  t.check(srv.proc.exitCode === null, 'chiusura in corso con una richiesta a metà');
+  const again = run('--chiudi');
+  t.check(again.status === 0 && (await closing).ok && (await srv.exited) === 0, 'chiusura chiesta due volte: i comandi finiscono con il server');
+  t.check(closedLines() === linesBefore + 1 && !fs.existsSync(path.join(DATA, 'wattly.db-wal')), 'chiusura chiesta due volte: arriva in fondo');
+  pending.destroy();
+
+  // Chiusura chiesta appena si apre il canale, prima che il server risponda
+  const early = spawn(process.execPath, [SCRIPT, '--senza-browser'], { env, stdio: ['ignore', 'pipe', 'ignore'] });
+  srv = { proc: early, exited: new Promise((resolve) => { early.once('exit', resolve); }) };
+  await new Promise((resolve) => { early.stdout.once('data', resolve); });
+  t.check((await close(srv)).ok && (await srv.exited) === 0, 'chiusura chiesta durante l\'avvio');
+
   // Avvio dai sorgenti (avvia_app.bat): Ctrl+C e la X della finestra chiudono allo stesso modo. Il segnale si simula dentro
-  // il processo: su Windows un altro programma non può mandarlo, `kill` lo terminerebbe di colpo.
+  // il processo: su Windows un altro programma non può mandarlo, `kill` lo terminerebbe di colpo. Se nessuno lo ascolta il
+  // processo finisce, come farebbe Windows.
   const data = path.join(ROOT, 'sorgenti');
-  const signals = "data:text/javascript,process.on('message',(s)=>process.emit(s))";
+  const signals = "data:text/javascript,process.on('message',(s)=>{if(!process.emit(s))process.exit(3)})";
   const launchSource = async () => {
     const proc = spawn(process.execPath, ['--import', signals, 'dist/server/src/index.js'], {
       cwd: path.join(APP, 'server'), env: { ...env, APP_DATA_DIR: data }, stdio: ['ignore', 'ignore', 'ignore', 'ipc']
@@ -71,12 +100,16 @@ try {
   await launchSource();
   srv.proc.send('SIGINT');
   t.check(await closed(), 'avvio dai sorgenti: Ctrl+C chiude il database');
+  await launchSource();
+  const slow = await halfRequest();
+  srv.proc.send('SIGINT');
+  await new Promise((r) => { setTimeout(r, 300); });
+  srv.proc.send('SIGINT');
+  t.check(await closed(), 'avvio dai sorgenti: un secondo Ctrl+C non interrompe la chiusura', String(srv.proc.exitCode));
+  slow.destroy();
   // Con una richiesta lasciata a metà si aspetterebbero 10 secondi: Windows ne concede circa 5
   await launchSource();
-  const half = net.connect(PORT, '127.0.0.1');
-  half.on('error', () => undefined);
-  await new Promise((resolve) => { half.write('POST /api/auth/login HTTP/1.1\r\nHost: x\r\nContent-Length: 10\r\n\r\n', resolve); });
-  await new Promise((r) => { setTimeout(r, 300); });
+  const half = await halfRequest();
   const t0 = Date.now();
   srv.proc.send('SIGHUP');
   t.check(await closed() && Date.now() - t0 < 4000, 'avvio dai sorgenti: la X della finestra chiude il database in tempo', `${Date.now() - t0} ms`);

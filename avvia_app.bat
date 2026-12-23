@@ -21,5 +21,6 @@ echo   Accesso locale:          %PROTO%://localhost:3000
 echo   Registro del server:     data\logs
 echo.
 start "" %PROTO%://localhost:3000
-npm run start
+rem npm e' un file .cmd: senza call questa finestra si chiuderebbe con lui, senza mostrare l'errore
+call npm run start
 pause

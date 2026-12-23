@@ -70,6 +70,7 @@ cartella `data` in `%LOCALAPPDATA%\Wattly\data`; l'installatore non contiene [mo
 2. Scaricare il progetto (**Code → Download ZIP** su GitHub, oppure `git clone https://github.com/dennidalpos/wattly.git`) e
    fare doppio clic su **`avvia_app.bat`** nella sua cartella. Al primo avvio (e dopo ogni aggiornamento dei file) installa ciò che serve
    e prepara la versione compilata da solo: non servono altri comandi.
+   **Per aggiornare**: chiudere prima Wattly (`Ctrl+C` nella sua finestra), poi sostituire i file ed eseguire di nuovo `avvia_app.bat`. Con Wattly acceso si ferma senza modificare nulla.
 3. Sul PC server: `http://localhost:3000`. Dai PC dei colleghi: `http://<IP-DEL-SERVER>:3000` (l'indirizzo è stampato all'avvio).
    Alla prima esecuzione Windows chiede di consentire Node.js sulla rete privata: confermare.
 4. Lasciare aperta la finestra che compare: chiudendola Wattly si spegne. Dopo un riavvio del PC eseguire di nuovo `avvia_app.bat`.
@@ -291,7 +292,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 ## Comandi (da questa cartella)
 
 - `npm run prepara` — installa le dipendenze e ricompila solo se qualcosa è cambiato, compresa la versione (lo fa già `avvia_app.bat`).
-- `npm run aggiorna` — ricompila tutto in ogni caso.
+- `npm run aggiorna` — ricompila tutto in ogni caso. Chiudere prima Wattly: i due comandi si fermano se la sua porta è in uso.
 - `npm run start` — avvia il server compilato su `0.0.0.0:3000` (porta e indirizzo modificabili con `PORT` e `HOST`).
 - `npm run verifica` (dopo `npm install`, una volta sola, e `npm run build`) — **tutte le verifiche**: lint, controllo dei tipi, test di regole e traduzioni, login e isolamento,
   Scheda raccolta dati (PDF andata e ritorno), nuovo cliente da bolletta, sicurezza e copie, avvisi email (con un server di posta finto), import, controlli in inserimento, clienti e pratiche dopo le modifiche, piani provvigionali, schermate aperte in un browser vero (Edge o Chrome, senza finestra). Usano solo cartelle temporanee con dati inventati: il database reale
@@ -323,8 +324,8 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   avvisi email e svuotare la cartella delle copie, altrimenti scrive in quelle vere.
 - Il browser parla solo con lo stesso server (nessun CORS); le intestazioni di sicurezza e la gestione degli errori
   sono in `middleware/security.ts`.
-- **Il server gira compilato** (`server/dist`): dopo ogni modifica al codice eseguire `npm run prepara`
-  e riavviare il gestionale; `npm run verifica` prova il codice ma non lo compila.
+- **Il server gira compilato** (`server/dist`): dopo ogni modifica al codice chiudere Wattly, eseguire `npm run prepara`
+  e riavviarlo; `npm run verifica` prova il codice ma non lo compila.
 - **Controlli d'identità**: tutti i salvataggi di clienti e forniture passano da `server/src/services/client-identity.ts`;
   gli errori portano `field` (nome del campo del modulo) per mostrare il messaggio sotto il campo.
 - **Interfaccia**: usare i componenti condivisi di `web/src/components/ui` (pulsanti, campi, ricerche, linguette, riquadri numerici),

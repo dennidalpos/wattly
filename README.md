@@ -83,6 +83,7 @@ to `%LOCALAPPDATA%\Wattly\data`; the installer does not include [private modules
 1. Requirements: Node.js 22.13 or later. Microsoft Edge is needed to generate the PDF templates.
 2. Download the project (**Code → Download ZIP** on GitHub, or `git clone https://github.com/dennidalpos/wattly.git`) and
    double-click **`avvia_app.bat`** in its folder. On first start, and after every file update, it installs what is needed and builds the app.
+   **Updating**: close Wattly first (`Ctrl+C` in its window), then replace the files and run `avvia_app.bat` again. While Wattly is running it stops without changing anything.
 3. On the server PC open `http://localhost:3000`; from other PCs `http://<SERVER-IP>:3000` (the address is printed at startup).
    The first time, Windows asks whether to allow Node.js on the private network: confirm.
 4. Keep the window it opens: closing it stops Wattly. After the PC restarts, run `avvia_app.bat` again.
@@ -262,7 +263,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
 ## Commands
 
 - `npm run prepara`: installs dependencies and rebuilds only if something changed, the version included (`avvia_app.bat` already does this).
-- `npm run aggiorna`: rebuilds everything.
+- `npm run aggiorna`: rebuilds everything. Close Wattly first: both commands stop if its port is in use.
 - `npm run start`: starts the built server on `0.0.0.0:3000` (change with `PORT` and `HOST`).
 - `npm run verifica`: **all checks**: lint, types, rules and translations, sign-in and isolation, PDF round trip, new client from a bill,
   security and backups, email notices (with a fake mail server), import, entry checks, clients and contracts after a change, commission plans, screens opened in a real browser (Edge or Chrome, without a window). Run `npm install` once and `npm run build` first. They use only temporary folders with made-up data and take one to
@@ -278,7 +279,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
 
 - **Structure**: `server/` (Express API and SQLite database), `web/` (React interface), `shared/` (common code), `tests/` (end-to-end
   checks), `scripts/` (setup and Windows scripts). See [CONTRIBUTING.md](CONTRIBUTING.md).
-- **The server runs compiled** (`server/dist`): after a code change run `npm run prepara` and restart.
+- **The server runs compiled** (`server/dist`): after a code change close Wattly, run `npm run prepara` and start it again.
 - **Data access**: CRUD screens use Drizzle (`server/src/db/schema.ts`); reports, bulk imports and transactions use direct SQL. Every
   query on clients, contracts and attachments goes through the checks in `middleware/auth.ts`.
 - **Database**: the initial schema is in `db/schema-sql.ts`. Every later change is a new numbered version in `db/versions.ts`, also

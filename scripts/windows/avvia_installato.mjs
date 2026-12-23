@@ -44,7 +44,8 @@ function warn(message) {
 }
 
 async function openBrowser() {
-  for (let i = 0; i < 240 && !(await portBusy()); i++) await wait(250);
+  // Prima si aspetta: all'avvio il server apre e richiude la porta per prova, e non risponde ancora
+  for (let i = 0; i < 240; i++) { await wait(250); if (await portBusy()) break; }
   if (quiet) return;
   const proto = fs.existsSync(path.join(DATA, 'https', 'certificato.pfx')) ? 'https' : 'http';
   spawn('cmd.exe', ['/c', 'start', '""', `${proto}://localhost:${PORT}`], { windowsHide: true, stdio: 'ignore', windowsVerbatimArguments: true });
@@ -81,6 +82,7 @@ async function start() {
     process.exitCode = 1;
     return;
   }
+  // Prima che il server sia pronto nessuno ascolta SIGTERM e il processo finisce subito; dopo, index.ts lo ascolta fino alla fine della chiusura
   const stop = () => { if (!process.emit('SIGTERM')) process.exit(0); };
   const control = net.createServer((s) => {
     s.on('error', () => undefined);

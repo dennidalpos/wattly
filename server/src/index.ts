@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
+import net from 'node:net';
 import path from 'node:path';
 import cookieParser from 'cookie-parser';
 import express from 'express';
@@ -43,8 +44,21 @@ import { ensureUniversalTemplates, templatesReady } from './services/pdf-templat
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
 
+function fatal(err: unknown) {
+  console.error('Fatal startup error:', err);
+  process.exit(1);
+}
+
+/** Apre e richiude la porta: se non si può, l'avvio si ferma prima di toccare il database (che può essere in uso da un altro Wattly). */
+const checkPort = () => new Promise<void>((resolve, reject) => {
+  const probe = net.createServer((s) => { s.destroy(); });
+  probe.once('error', reject);
+  probe.listen(PORT, HOST, () => { probe.close(() => resolve()); });
+});
+
 async function bootstrap() {
   installFileLogging();
+  await checkPort();
   await initDatabase();
   ensureAuditTable();
   verifyDatabase();
@@ -123,7 +137,10 @@ async function bootstrap() {
   const passphrase = process.env.HTTPS_PASSPHRASE ?? (fs.existsSync(passFile) ? fs.readFileSync(passFile, 'utf8').trim() : undefined);
   const useHttps = fs.existsSync(pfxPath);
   const server = useHttps ? https.createServer({ pfx: fs.readFileSync(pfxPath), passphrase }, app) : http.createServer(app);
+  // Senza questo l'errore finirebbe tra quelli non gestiti (logging.ts), e il processo uscirebbe come se fosse andato tutto bene
+  server.once('error', fatal);
   server.listen(PORT, HOST, () => {
+    server.off('error', fatal);
     console.log(`[Wattly] In ascolto su ${useHttps ? 'https' : 'http'}://${HOST}:${PORT}`);
     plugin.portal?.startScheduler();
     startBackupScheduler();
@@ -133,6 +150,7 @@ async function bootstrap() {
 
   // Chiusura ordinata, con Ctrl+C o chiesta dall'avvio della versione installata (scripts/windows/avvia_installato.mjs,
   // che a Ctrl+C manda anche SIGTERM): si finiscono le richieste e i modelli PDF in corso, poi si chiude il database.
+  // Le richieste ripetute si ignorano: senza un ascoltatore terminerebbero il processo a metà chiusura (per questo `on` e non `once`).
   // Se si chiude la finestra (SIGHUP) Windows termina il processo dopo pochi secondi: si aspetta al massimo 2 secondi.
   let closing = false;
   let hurry = () => {};
@@ -149,12 +167,9 @@ async function bootstrap() {
     console.log('[Wattly] Chiuso');
     process.exit(0);
   };
-  process.once('SIGTERM', shutdown);
-  process.once('SIGINT', shutdown);
-  process.once('SIGHUP', () => { setTimeout(hurry, 2_000); void shutdown(); });
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
+  process.on('SIGHUP', () => { setTimeout(hurry, 2_000); void shutdown(); });
 }
 
-bootstrap().catch((err) => {
-  console.error('Fatal startup error:', err);
-  process.exit(1);
-});
+bootstrap().catch(fatal);

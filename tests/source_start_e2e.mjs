@@ -1,0 +1,150 @@
+// Avvio dai sorgenti: preparazione (scripts/prepara-avvio.mjs) su un progetto finto con un npm finto, e server compilato con la porta occupata.
+// Non installa e non compila nulla: l'npm finto annota i comandi e scrive i file che scriverebbe quello vero.
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { APP, checker, removeData, serverTempEnv } from './helpers.mjs';
+
+const t = checker();
+const PORT = 3419;
+const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_sorgenti_'));
+const PROJECT = path.join(ROOT, 'progetto');
+const BIN = path.join(ROOT, 'bin');
+const CALLS = path.join(ROOT, 'comandi.txt');
+const write = (rel, text) => {
+  const p = path.join(PROJECT, rel);
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, text);
+};
+const lock = (version) => JSON.stringify({ packages: { '': {}, 'node_modules/a': { version }, 'node_modules/altro-sistema': { version: '1.0.0', optional: true } } });
+const listen = () => new Promise((resolve, reject) => {
+  const s = net.createServer((c) => c.destroy());
+  s.once('error', reject);
+  s.listen(PORT, '127.0.0.1', () => resolve(s));
+});
+
+// Al posto di npm: stessi effetti su node_modules e dist. NPM_FINTO_ERRORE fa fallire il comando che lo contiene
+fs.mkdirSync(BIN);
+fs.writeFileSync(path.join(BIN, 'npm.mjs'), `import fs from 'node:fs';
+import path from 'node:path';
+const args = process.argv.slice(2).join(' ');
+const part = args.startsWith('install') ? path.basename(process.cwd()) : args.split(' ')[1];
+const name = (args.startsWith('install') ? 'installa ' : 'compila ') + part;
+fs.appendFileSync(${JSON.stringify(CALLS)}, name + '\\n');
+if (process.env.NPM_FINTO_ERRORE === name) process.exit(1);
+const put = (dir, file) => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, file), '{}'); };
+if (args.startsWith('install')) { put('node_modules', '.package-lock.json'); fs.copyFileSync('package-lock.json', 'node_modules/.package-lock.json'); }
+else { fs.rmSync(path.join(part, 'dist'), { recursive: true, force: true }); put(path.join(part, 'dist'), part === 'web' ? 'index.html' : 'build.json'); }
+`);
+fs.writeFileSync(path.join(BIN, 'npm.cmd'), `@"${process.execPath}" "%~dp0npm.mjs" %*\r\n`);
+fs.writeFileSync(path.join(BIN, 'npm'), `#!/bin/sh\nexec "${process.execPath}" "${BIN}/npm.mjs" "$@"\n`, { mode: 0o755 });
+const pathKey = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH');
+
+/** Esegue la preparazione: codice di uscita, testo e comandi chiesti a npm. */
+function prepare(args = [], env = {}) {
+  fs.writeFileSync(CALLS, '');
+  const r = spawnSync(process.execPath, [path.join(PROJECT, 'scripts', 'prepara-avvio.mjs'), ...args], {
+    env: { ...process.env, PORT: String(PORT), [pathKey]: `${BIN}${path.delimiter}${process.env[pathKey]}`, ...env }, encoding: 'utf8', timeout: 60_000
+  });
+  return { code: r.status, out: r.stdout + r.stderr, calls: fs.readFileSync(CALLS, 'utf8').trim().split('\n').filter(Boolean).join(', ') };
+}
+const ALL = 'installa server, installa web, compila web, compila server';
+
+let busy;
+try {
+  fs.mkdirSync(path.join(PROJECT, 'scripts'), { recursive: true });
+  fs.copyFileSync(path.join(APP, 'scripts', 'prepara-avvio.mjs'), path.join(PROJECT, 'scripts', 'prepara-avvio.mjs'));
+  write('package.json', '{"version":"1.0.0"}');
+  for (const part of ['server', 'web']) { write(`${part}/package.json`, '{}'); write(`${part}/package-lock.json`, lock('1.0.0')); write(`${part}/src/a.ts`, 'uno'); }
+  write('server/src/b.ts', 'due');
+  write('shared/src/c.ts', 'tre');
+
+  let r = prepare();
+  t.check(r.code === 0 && r.calls === ALL, 'primo avvio: installa e compila tutto', r.calls);
+  r = prepare();
+  t.check(r.code === 0 && r.calls === '', 'niente di cambiato: nessun comando', r.calls);
+
+  // File estratti da uno ZIP: contenuto nuovo con una data più vecchia della versione compilata
+  const old = new Date('2020-01-01T00:00:00Z');
+  const writeOld = (rel, text) => { write(rel, text); fs.utimesSync(path.join(PROJECT, rel), old, old); };
+  writeOld('server/src/a.ts', 'uno nuovo');
+  r = prepare();
+  t.check(r.calls === 'compila server', 'sorgente del server cambiato con data vecchia: si ricompila il server', r.calls);
+  writeOld('shared/src/c.ts', 'tre nuovo');
+  r = prepare();
+  t.check(r.calls === 'compila web, compila server', 'codice comune cambiato con data vecchia: si ricompilano entrambi', r.calls);
+  writeOld('web/package-lock.json', lock('2.0.0'));
+  r = prepare();
+  t.check(r.calls === 'installa web, compila web', 'elenco dei componenti cambiato con data vecchia: si installa e si ricompila', r.calls);
+  // Installazione fatta prima, senza i componenti facoltativi di altri sistemi: va bene com'è, anche senza rete
+  write('server/node_modules/.package-lock.json', JSON.stringify({ packages: { 'node_modules/a': { version: '1.0.0' } } }));
+  r = prepare();
+  t.check(r.calls === '', 'componenti già nelle versioni richieste: non si installa', r.calls);
+  fs.rmSync(path.join(PROJECT, 'server', 'node_modules', '.package-lock.json'));
+  r = prepare();
+  t.check(r.calls === 'installa server', 'installazione mancante o incompleta: si installa', r.calls);
+  fs.rmSync(path.join(PROJECT, 'server', 'src', 'b.ts'));
+  r = prepare();
+  t.check(r.calls === 'compila server', 'sorgente eliminato: si ricompila', r.calls);
+  const now = new Date(Date.now() + 60_000);
+  fs.utimesSync(path.join(PROJECT, 'web', 'src', 'a.ts'), now, now);
+  r = prepare();
+  t.check(r.calls === '', 'data nuova ma stesso contenuto: nessun comando', r.calls);
+
+  write('web/src/a.ts', 'non compila');
+  r = prepare([], { NPM_FINTO_ERRORE: 'compila web' });
+  t.check(r.code === 1 && r.calls === 'compila web', 'compilazione non riuscita: si ferma con errore', `${r.code} ${r.calls}`);
+  write('web/src/a.ts', 'uno');
+  r = prepare();
+  t.check(r.code === 0 && r.calls === 'compila web', 'dopo un errore il passo si ripete, anche tornando ai sorgenti di prima', r.calls);
+  // Come dopo `npm run build` a mano: la versione compilata non dice da quali sorgenti viene
+  fs.writeFileSync(path.join(PROJECT, 'server', 'dist', 'build.json'), '{"builtAt":"2026-01-01"}');
+  r = prepare();
+  t.check(r.calls === 'compila server' && prepare().calls === '', 'versione compilata a mano: si ricompila una volta sola', r.calls);
+  r = prepare(['--forza']);
+  t.check(r.calls === 'compila web, compila server', '--forza ricompila tutto', r.calls);
+
+  // Porta occupata: ci si ferma prima di installare o compilare
+  busy = await listen();
+  write('server/src/a.ts', 'aggiornato a gestionale acceso');
+  write('server/package-lock.json', lock('3.0.0'));
+  for (const args of [[], ['--forza']]) {
+    r = prepare(args);
+    t.check(r.code === 1 && r.calls === '' && r.out.includes(`La porta ${PORT} è già in uso`) && r.out.includes('Chiudere prima Wattly'),
+      `porta occupata${args.length ? ' (--forza)' : ''}: non tocca nulla e lo dice`, `${r.code} ${r.calls}`);
+  }
+
+  // Server compilato: con la porta occupata esce con errore e non prepara il database
+  const start = (name, args = []) => {
+    const data = path.join(ROOT, name);
+    const run = spawnSync(process.execPath, [...args, path.join(APP, 'server', 'dist', 'server', 'src', 'index.js')], {
+      env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', APP_DATA_DIR: data, ...serverTempEnv(ROOT) }, encoding: 'utf8', timeout: 60_000
+    });
+    const logs = path.join(data, 'logs');
+    const log = fs.readdirSync(logs).map((f) => fs.readFileSync(path.join(logs, f), 'utf8')).join('');
+    const db = new DatabaseSync(path.join(data, 'wattly.db'));
+    const tables = db.prepare('SELECT COUNT(*) AS n FROM sqlite_master').get().n;
+    db.close();
+    return { code: run.status, log, tables };
+  };
+  let s = start('occupata');
+  t.check(s.code === 1 && /ERRORE Fatal startup error:.*EADDRINUSE/.test(s.log), 'server con la porta occupata: errore nel registro e codice 1', s.code);
+  t.check(s.tables === 0, 'server con la porta occupata: database non toccato', `${s.tables} tabelle`);
+  await new Promise((resolve) => { busy.close(resolve); });
+  busy = null;
+  // Porta persa dopo la prova iniziale, o vietata da Windows: l'errore arriva dal server vero
+  const denied = `data:text/javascript,${encodeURIComponent(`import http from 'node:http';
+http.Server.prototype.listen = function () { process.nextTick(() => this.emit('error', Object.assign(new Error('listen EACCES: permission denied'), { code: 'EACCES' }))); return this; };`)}`;
+  s = start('vietata', ['--import', denied]);
+  t.check(s.code === 1 && /ERRORE Fatal startup error:.*EACCES/.test(s.log), 'server con la porta vietata: errore nel registro e codice 1', s.code);
+} catch (e) {
+  t.check(false, 'prova interrotta', e.message);
+} finally {
+  busy?.close();
+  await removeData(ROOT);
+}
+console.log(t.ok ? 'AVVIO SORGENTI E2E: TUTTO OK' : 'AVVIO SORGENTI E2E: ERRORI');
+process.exitCode = t.ok ? 0 : 1;
