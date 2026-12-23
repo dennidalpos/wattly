@@ -58,6 +58,7 @@ export function startServer(dataDir, port, env = {}) {
 /** Sessione API: conserva il cookie, restituisce { status, headers, body }. */
 export function session(base, userAgent = 'E2E/1.0') {
   let cookie = '';
+  let lastDone = Date.now();
   const s = {
     get cookie() { return cookie; },
     async call(method, url, body, headers = {}) {
@@ -66,6 +67,9 @@ export function session(base, userAgent = 'E2E/1.0') {
         method,
         headers: { 'User-Agent': userAgent, ...headers, ...(isForm || body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(cookie ? { Cookie: cookie } : {}) },
         body: isForm ? body : body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body)
+      }).catch((e) => {
+        // «fetch failed» da solo non dice quale chiamata, né se la connessione era ferma da troppo
+        throw new Error(`${method} ${url}: ${e.cause?.code || e.message}, ${Date.now() - lastDone} ms dopo la risposta precedente`, { cause: e });
       });
       const sc = r.headers.getSetCookie?.().find((c) => c.startsWith('wattly_session='));
       if (sc) cookie = sc.split(';')[0];
@@ -74,6 +78,7 @@ export function session(base, userAgent = 'E2E/1.0') {
       if (ct.includes('json')) out.body = await r.json();
       else if (ct.includes('text')) out.body = await r.text();
       else out.body = Buffer.from(await r.arrayBuffer());
+      lastDone = Date.now();
       return out;
     },
     async login(login, password, newPassword) {

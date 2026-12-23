@@ -16,7 +16,6 @@ const PASSWORD = 'AdminProva2027';
 const DATA = tempDataDir('wattly_ui_');
 // Servizio di mappe finto: conosce le vie di Mantova, delle altre città solo il comune
 const askedMap = [];
-const askedByMap = () => askedMap.filter((u) => !/CERCATA/i.test(u)).length;
 const mapServer = http.createServer((req, res) => {
   const q = new URL(req.url, 'http://localhost').searchParams;
   askedMap.push(req.url);
@@ -49,6 +48,8 @@ function portalData(clients) {
   const row = db.prepare(`INSERT INTO portal_contracts (portal_id, user_id, line_key, contract_code, data_contratto, ragione_sociale, cf_piva, gestore, profilo, tipologia,
     offerta, pod_pdr, stato, note, provvigione, data_pagamento, client_id, first_seen_at, last_seen_at, status_changed_at, previous_stato) VALUES (${Array(21).fill('?').join(', ')})`);
   const states = ['In lavorazione', 'KO', 'Da fatturare', 'Pagato'];
+  // Una transazione sola: riga per riga ogni scrittura aspetta il disco e ferma la prova, con le sue connessioni aperte
+  db.exec('BEGIN');
   for (let i = 0; i < 60; i++) {
     const cl = clients[i % clients.length];
     const state = states[i % 4];
@@ -58,6 +59,7 @@ function portalData(clients) {
   }
   const plan = db.prepare('INSERT INTO commission_plans (portal_id, user_id, gestore, profilo, tipologia, offerta, livello, importo, importo_text, synced_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
   for (let i = 0; i < 12; i++) plan.run(portal, user, `Mandante ${i % 2 ? 'Uno' : 'Due'}`, i % 4 < 2 ? 'Residenziale' : 'Business', 'Luce', `Offerta ${i + 1}`, 'Base', i % 5 ? 40 + i : null, i % 5 ? null : 'da concordare', now);
+  db.exec('COMMIT');
   db.close();
 }
 
@@ -661,8 +663,12 @@ try {
     group('Mappa', async () => {
       const p = await browser.newPage({ width: 1280, height: 900 });
       await p.signIn(srv.base, 'colori', PASSWORD);
+      // Gli altri gruppi aggiungono forniture: contano solo gli indirizzi presenti prima e dopo l'apertura, che la pagina ha di sicuro
+      const listed = async () => (await A.call('GET', '/api/map/supplies')).body.places;
+      const before = new Set((await listed()).map((x) => x.key));
       await p.goto(`${srv.base}/mappa`);
-      const { places } = (await A.call('GET', '/api/map/supplies')).body;
+      const places = (await listed()).filter((x) => before.has(x.key));
+      const now = async () => (await listed()).filter((x) => places.some((y) => y.key === x.key));
       check(places.length > 0 && askedMap.length === 0, 'mappa: aprendo la pagina non parte nessuna richiesta', String(askedMap.length));
       await p.click('button', 'Aggiornamento veloce');
       await p.until("document.querySelector('dialog[open]')?.textContent.includes('OpenStreetMap')", 'conferma');
@@ -674,9 +680,9 @@ try {
       check(askedMap.every((u) => !/PRT|IT001E|cognome|SRL/i.test(decodeURIComponent(u))), 'mappa: escono solo gli indirizzi', askedMap[0]);
       check(await p.eval("document.querySelectorAll('.leaflet-container .map-dot-privati').length") > 0 && await p.eval("document.querySelectorAll('.leaflet-container .map-dot-aziende, .leaflet-container .map-dot-misti').length") > 0, 'mappa: privati e aziende hanno colori diversi');
       check(await p.eval("(() => { const b = document.querySelector('.leaflet-container').getBoundingClientRect(); return [...document.querySelectorAll('.leaflet-marker-icon')].every((x) => { const r = x.getBoundingClientRect(); return r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom; }); })()"), 'mappa: si apre con tutti i punti in vista');
-      const exact = places.length - (await A.call('GET', '/api/map/supplies')).body.places.filter((x) => x.precision !== 'civico').length;
-      const quick = askedByMap();
-      check(exact > 0 && (await A.call('GET', '/api/map/supplies')).body.places.every((x) => !x.quick || !places.some((y) => y.key === x.key)), 'mappa: dopo l\'aggiornamento veloce non resta nulla da cercare');
+      const searched = await now();
+      const quick = askedMap.length;
+      check(searched.some((x) => x.precision === 'civico') && searched.every((x) => !x.quick), 'mappa: dopo l\'aggiornamento veloce non resta nulla da cercare', searched.filter((x) => x.quick).map((x) => x.address).join('; '));
       // Riquadro aperto mentre arrivano gli altri indirizzi: deve restare quello
       await p.eval("document.querySelector('.leaflet-marker-icon').click()");
       await p.until("!!document.querySelector('.leaflet-popup a.map-client')", 'riquadro con i clienti');
@@ -686,17 +692,17 @@ try {
       await p.eval("[...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent.includes('Ricontrolla tutto')).click()");
       await p.until("!!document.querySelector('main progress')", 'aggiornamento completo partito');
       await p.until("!document.querySelector('main progress')", 'aggiornamento completo finito', 60000);
-      check(askedByMap() >= quick + places.length, 'mappa: il completo ricontrolla tutti gli indirizzi', `${quick} ${askedByMap()}`);
+      check(askedMap.length >= quick + places.length, 'mappa: il completo ricontrolla tutti gli indirizzi', `${quick} ${askedMap.length}`);
       // Un riquadro chiuso resta nella pagina finché sfuma
       await new Promise((r) => setTimeout(r, 600));
       check(await p.eval("document.querySelector('.leaflet-popup')?.dataset.prova === '1' && !!document.querySelector('.leaflet-popup a.map-client')"), 'mappa: il riquadro resta aperto mentre arrivano gli indirizzi');
-      const n = askedByMap();
+      const n = askedMap.length;
       await p.eval("document.querySelector('.leaflet-popup a.map-client').click()");
       await p.until("/^\\/clienti\\/\\d+\\/utenze$/.test(location.pathname)", 'scheda aperta dalla mappa');
       await p.goto(`${srv.base}/clienti`);
       await p.eval("document.querySelector('main tbody button[aria-label^=\"Mostra sulla mappa\"]').click()");
       await p.until("!!document.querySelector('dialog[open] .map-dot')", 'mappa di un indirizzo');
-      check(askedByMap() === n, 'mappa: un indirizzo già cercato non si richiede');
+      check(askedMap.length === n, 'mappa: un indirizzo già cercato non si richiede');
       // Punto spostato con la tastiera e confermato
       const near = await p.eval("document.querySelector('dialog[open] h2').textContent");
       await p.click('button', 'Sposta il segno');
@@ -707,7 +713,7 @@ try {
       await p.see('Punto messo a mano');
       const byHand = (await A.call('GET', '/api/map/supplies')).body.places.find((x) => x.source === 'manuale');
       check(byHand?.address === near && byHand.precision === 'civico', 'mappa: punto a mano salvato', JSON.stringify(byHand));
-      check((await A.call('POST', '/api/map/locate', { address: near, refresh: true })).body.position.lat === byHand.lat && askedByMap() === n, 'mappa: una nuova ricerca non cambia il punto a mano');
+      check((await A.call('POST', '/api/map/locate', { address: near, refresh: true })).body.position.lat === byHand.lat && askedMap.length === n, 'mappa: una nuova ricerca non cambia il punto a mano');
       check((await A.call('PUT', '/api/map/position', { address: 'VIA DI NESSUNO 1, MANTOVA (MN)', lat: 45, lon: 10 })).status === 404, 'mappa: si spostano solo gli indirizzi delle proprie forniture');
       await p.click('button', 'Torna al punto di OpenStreetMap');
       await p.until("!document.querySelector('dialog[open]').textContent.includes('Punto messo a mano')", 'punto del servizio');
@@ -717,9 +723,8 @@ try {
       await p.goto(`${srv.base}/da-sanare`);
       check(await p.eval("document.querySelector('main').textContent.includes('Indirizzo di fornitura non trovato sulla mappa') && !!document.querySelector('main button[aria-label^=\"Mostra sulla mappa\"]')"), 'da sanare: indirizzi non trovati, con la mappa accanto');
       check(p.errors.length === 0, 'mappa: nessun errore JavaScript', p.errors[0]);
-    }),
-
-    group('Ricerca indirizzo', async () => {
+    }).then(() => group('Ricerca indirizzo', async () => {
+      // Dopo la mappa, non insieme: usano lo stesso servizio finto e ognuna conta le richieste
       const p = await browser.newPage();
       await p.signIn(srv.base, 'colori', PASSWORD);
       const cl = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'INDIRIZZO', nome: 'PROVA', residenzaVia: 'VIA CONOSCIUTA', residenzaCiv: '3', residenzaCap: '46100', residenzaComune: 'MANTOVA', residenzaProv: 'MN' })).body.client;
@@ -754,7 +759,7 @@ try {
       await p.see('Indirizzo non trovato: puoi scriverlo a mano');
       check(await value('Via di residenza') === 'VIA INESISTENTE', 'indirizzo: non trovato, resta quello scritto a mano');
       check(p.errors.length === 0, 'indirizzo: nessun errore JavaScript', p.errors[0]);
-    }),
+    })),
 
     group('Primi passi', async () => {
       const p = await browser.newPage();
@@ -1087,14 +1092,19 @@ try {
       await p.click('button', 'Registra in cronologia');
       await p.until("!document.querySelector('dialog[open]')", 'nota registrata');
       check((await events())[0]?.description === 'Richiamare lunedì', 'contatti: nota registrata in cronologia', JSON.stringify(await events()));
-      await A.call('DELETE', `/api/clients/${person.id}`);
       // Portali e mandati: la scelta filtra le pagine, si vede e si toglie; il server rifiuta una scelta scritta male
+      // «Senza mandato» si può scegliere solo se c'è una pratica senza mandato
+      const loose = (await A.call('POST', '/api/contracts', { clientId: person.id, supplierName: 'Alfa Energia', commodity: 'LUCE', operationType: 'SWITCH', status: 'CHIUSO' })).body.contract;
       const offered = (await A.call('GET', '/api/mandates/scope')).body.choices;
-      check(offered.length >= 2, 'selettore: almeno due provenienze nei dati di prova', JSON.stringify(offered));
-      const listFor = async (scope) => (await A.call('GET', '/api/contracts', undefined, { 'X-Wattly-Scope': scope })).body.contracts?.length;
+      check(offered.length >= 2 && offered.some((x) => x.kind === 'nessuno'), 'selettore: almeno due provenienze nei dati di prova', JSON.stringify(offered));
+      const listFor = async (scope) => (await A.call('GET', '/api/contracts', undefined, { 'X-Wattly-Scope': scope })).body.contracts.map((x) => x.id);
+      // Gli altri gruppi creano e tolgono pratiche: contano solo quelle presenti prima e dopo
+      const earlier = await listFor('all');
       const parts = [];
       for (const c of offered) parts.push(await listFor(c.key));
-      check(parts.reduce((n, x) => n + x, 0) === await listFor('all'), 'selettore: la somma delle voci è uguale a tutte le pratiche', JSON.stringify(parts));
+      const later = new Set(await listFor('all'));
+      const stable = earlier.filter((id) => later.has(id));
+      check(stable.includes(loose.id) && stable.every((id) => parts.flat().filter((x) => x === id).length === 1), 'selettore: ogni pratica sta in una voce sola', JSON.stringify(parts.map((x) => x.length)));
       check((await A.call('GET', '/api/contracts', undefined, { 'X-Wattly-Scope': "a:1' OR 1=1" })).status === 400, 'selettore: scelta non valida rifiutata');
       await p.goto(`${srv.base}/pratiche/contratti`);
       await p.click('button', 'Mandato mostrato: Tutti i mandati');
@@ -1108,6 +1118,7 @@ try {
       await p.click('button', 'Mostra tutti');
       await p.until("!__t.text().includes('Vedi solo:')", 'di nuovo tutti');
       check(true, 'selettore: Mostra tutti');
+      await A.call('DELETE', `/api/clients/${person.id}`);
       // Fornitore precaricato di un'installazione nuova: mandato da configurare finché non se ne registra uno
       const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
       db.exec('PRAGMA busy_timeout = 5000;');
