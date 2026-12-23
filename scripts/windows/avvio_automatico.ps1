@@ -1,4 +1,4 @@
-# Avvio automatico di Wattly all'accesso a Windows (5D.9).
+﻿# Avvio automatico di Wattly all'accesso a Windows (5D.9).
 # Crea (o rimuove) un'attività dell'Utilità di pianificazione per l'utente corrente che, all'accesso,
 # avvia il server in una finestra ridotta a icona. Serve perché la sincronizzazione giornaliera con il
 # portale avviene solo a server acceso. Non richiede privilegi di amministratore.

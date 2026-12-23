@@ -13,10 +13,10 @@ New-Item -ItemType Directory -Force $dir | Out-Null
 $ips = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '169.*' }).IPAddress
 $tutti = @($Nomi + $ips + 'localhost' | Select-Object -Unique)
 $cert = New-SelfSignedCertificate -DnsName $tutti -CertStoreLocation 'Cert:\CurrentUser\My' -NotAfter (Get-Date).AddYears(5) -FriendlyName 'Wattly' -KeyExportPolicy Exportable
-$pwd = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 24 | ForEach-Object { [char]$_ })
-Export-PfxCertificate -Cert $cert -FilePath (Join-Path $dir 'certificato.pfx') -Password (ConvertTo-SecureString $pwd -AsPlainText -Force) | Out-Null
+$pfxPassword = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 24 | ForEach-Object { [char]$_ })
+Export-PfxCertificate -Cert $cert -FilePath (Join-Path $dir 'certificato.pfx') -Password (ConvertTo-SecureString $pfxPassword -AsPlainText -Force) | Out-Null
 Export-Certificate -Cert $cert -FilePath (Join-Path $dir 'certificato.cer') | Out-Null
-Set-Content -Path (Join-Path $dir 'password.txt') -Value $pwd -NoNewline
+Set-Content -Path (Join-Path $dir 'password.txt') -Value $pfxPassword -NoNewline
 Remove-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)"
 Write-Host "Certificato creato per: $($tutti -join ', ')" -ForegroundColor Green
 Write-Host 'Riavviare Wattly: rispondera'' su https://...:3000'

@@ -25,21 +25,6 @@ export function PageSkeleton({ rows = 6, label = tr('Caricamento…') }: { rows?
   );
 }
 
-/** Righe di tabella in caricamento, da mettere dentro <tbody>. */
-export function TableSkeletonRows({ cols, rows = 6 }: { cols: number; rows?: number }) {
-  return (
-    <>
-      {Array.from({ length: rows }, (_, r) => (
-        <tr key={r} aria-hidden="true">
-          {Array.from({ length: cols }, (_, c) => (
-            <td key={c} className="px-3 py-2.5"><Skeleton className="h-4 w-full" /></td>
-          ))}
-        </tr>
-      ))}
-    </>
-  );
-}
-
 /** Stato vuoto: messaggio e, se utile, l'azione suggerita. */
 export function EmptyState({ title, description, action, icon }: { title: React.ReactNode; description?: React.ReactNode; action?: React.ReactNode; icon?: React.ReactNode }) {
   return (

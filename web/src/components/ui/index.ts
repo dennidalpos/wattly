@@ -1,11 +1,11 @@
 // Componenti di base dell'interfaccia (lotto v11): usarli nelle pagine nuove e quando si modifica una pagina esistente.
-export { Button, ButtonLink, IconButton, buttonClass, type ButtonVariant, type ButtonSize } from './Button';
+export { Button, IconButton, buttonClass, type ButtonVariant, type ButtonSize } from './Button';
 export { Card, CardHeader, PageHeader, Stat, StatRow, cardClass } from './Card';
 export { InfoTip } from './InfoTip';
 export { Menu, menuItemClass } from './Menu';
 export { Checkbox, Field, Input, Select, Textarea, fieldErrorClass, inputClass } from './Field';
 export { ToastProvider, useToast } from './Toast';
-export { EmptyState, LoadError, Notice, PageSkeleton, Skeleton, TableSkeletonRows } from './Feedback';
+export { EmptyState, LoadError, Notice, PageSkeleton, Skeleton } from './Feedback';
 export { DateText } from './DateText';
 export { DataTable, useDataTable, type DataColumn, type DataTableState, type DataTableSelection } from './DataTable';
 export { Dialog } from './Dialog';

@@ -1,5 +1,4 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'dangerOutline' | 'ghost' | 'link';
@@ -61,15 +60,5 @@ export function IconButton({ label, outlined = false, danger = false, className 
     >
       {children}
     </button>
-  );
-}
-
-/** Link interno con l'aspetto di un pulsante. */
-export function ButtonLink({ to, variant = 'secondary', size = 'md', icon, className = '', children }: { to: string; variant?: ButtonVariant; size?: ButtonSize; icon?: React.ReactNode; className?: string; children: React.ReactNode }) {
-  return (
-    <Link to={to} className={buttonClass(variant, size, className)}>
-      {icon}
-      {children}
-    </Link>
   );
 }
