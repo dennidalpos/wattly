@@ -162,12 +162,6 @@ function resolveRole(body: Row): number | undefined {
     if (!sqlite.prepare('SELECT 1 FROM roles WHERE id = ?').get(id)) throw new HttpError(400, 'Ruolo inesistente', { field: 'roleId' });
     return id;
   }
-  if (typeof body.role === 'string' && body.role) {
-    // compatibilità: profilo base al posto dell'id del ruolo
-    const id = roleIdBySlug(body.role);
-    if (!id) throw new HttpError(400, 'Ruolo inesistente', { field: 'roleId' });
-    return id;
-  }
   return undefined;
 }
 

@@ -163,7 +163,7 @@ try {
 
   // Permessi
   check((await session(srv.base, 'PdfForms/1.0').call('GET', '/api/pdf-forms/prefill/1')).status === 401, 'senza login: 401');
-  await A.call('POST', '/api/users', { username: 'agentepdf', fullName: 'Agente PDF', role: 'agent', password: 'Provvisoria1' });
+  await A.call('POST', '/api/users', { username: 'agentepdf', fullName: 'Agente PDF', password: 'Provvisoria1' });
   const G = session(srv.base, 'PdfForms/1.0');
   await G.login('agentepdf', 'Provvisoria1', 'AgentePdf2027');
   check((await G.call('GET', '/api/pdf-forms/prefill/1')).status === 404, 'altro agente: precompilazione negata');

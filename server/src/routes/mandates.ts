@@ -87,13 +87,6 @@ function assertNoDuplicateMandate(userId: number, f: ReturnType<typeof mandateFi
   }
 }
 
-/** Codici dal body: `codes` (elenco) oppure il vecchio `agentCode` (un solo codice valido per tutto il mandato). */
-function codesFromBody(b: Record<string, unknown>): unknown {
-  if (Array.isArray(b.codes)) return b.codes;
-  if (b.agentCode !== undefined) return str(b.agentCode) ? [{ code: str(b.agentCode) }] : [];
-  return undefined;
-}
-
 mandatesRouter.get('/', (req, res) => {
   const user = req.user!;
   const userId = can(user, 'mandates.manage') ? (req.query.userId ? Number(req.query.userId) : null) : user.id;
@@ -114,7 +107,7 @@ mandatesRouter.post('/', (req, res) => {
          VALUES (?,?,?,?,?,?,?,?,?,?)`
       )
       .run(userId, f.kind, f.supplierId, f.agencyId, f.startDate, f.endDate, f.status, f.notes, now, now).lastInsertRowid);
-    setMandateCodes(newId, codesFromBody(b));
+    setMandateCodes(newId, b.codes);
     setMandateLevels(newId, b.levels);
     return newId;
   });
@@ -134,7 +127,7 @@ mandatesRouter.put('/:id', (req, res) => {
          WHERE id = ?`
       )
       .run(f.kind, f.supplierId, f.agencyId, f.startDate, f.endDate, f.status, f.notes, now, m.id);
-    setMandateCodes(m.id, codesFromBody(req.body || {}));
+    setMandateCodes(m.id, req.body?.codes);
     setMandateLevels(m.id, req.body?.levels);
     const after = getMandate(m.id)!;
     // Le pratiche già collegate mostrano il nome aggiornato del canale

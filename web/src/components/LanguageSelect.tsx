@@ -1,4 +1,3 @@
-import React from 'react';
 import { Languages } from 'lucide-react';
 import { applyLang, isLang, lang, LANGS, tr } from '../i18n';
 

@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { api, can } from './api/client';
+import { can } from './api/client';
 import { createBrowserRouter, RouterProvider, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { BookOpen, CalendarCheck2, ChevronDown, Euro, Handshake, Settings, Users, Wrench, X, ClipboardList } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';

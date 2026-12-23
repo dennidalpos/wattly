@@ -80,7 +80,7 @@ try {
   check(img.width === 96 && img.height === 160 && top[2] > 200 && top[0] < 50 && bottom[0] > 200 && bottom[2] < 50, 'foto HEIC: colori giusti e già girata', `${img.width}x${img.height} ${top} ${bottom}`);
   const original = await A.call('GET', `/api/media/${heic.id}/download`);
   check(original.body.equals(photo) && fs.readFileSync(stored).equals(photo) && fs.readdirSync(path.dirname(stored)).filter((f) => /citt/.test(f)).length === 1, 'foto HEIC: originale intatto e scaricabile, nessuna copia salvata');
-  await A.call('POST', '/api/users', { username: 'altroagente', fullName: 'Altro Agente', role: 'agent', password: 'Provvisoria1' });
+  await A.call('POST', '/api/users', { username: 'altroagente', fullName: 'Altro Agente', password: 'Provvisoria1' });
   const other2 = session(srv.base, 'SecTest/1.0');
   await other2.login('altroagente', 'Provvisoria1', 'AgenteProva2027');
   for (const what of ['view', 'preview']) check((await other2.call('GET', `/api/media/${heic.id}/${what}`)).status === 403, `foto HEIC di un altro agente: ${what} negato`);
@@ -153,7 +153,7 @@ try {
   for (let i = 0; i < 30 && leftover(); i++) await new Promise((r) => setTimeout(r, 100));
   check(!leftover(), 'copia temporanea del database rimossa');
   // Impostazioni del backup nascoste agli agenti
-  await A.call('POST', '/api/users', { username: 'agentesec', fullName: 'Agente Sec', role: 'agent', password: 'Provvisoria1' });
+  await A.call('POST', '/api/users', { username: 'agentesec', fullName: 'Agente Sec', password: 'Provvisoria1' });
   const G = session(srv.base, 'SecTest/1.0');
   await G.login('agentesec', 'Provvisoria1', 'AgenteSec2027');
   const gs = (await G.call('GET', '/api/settings')).body.settings;

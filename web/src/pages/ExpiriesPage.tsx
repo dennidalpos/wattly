@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { RotateCcw } from 'lucide-react';
 import { api, can } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -26,15 +26,8 @@ const COLUMNS = ['expiryDate', 'clientName', 'commodity', 'supplierName', 'suppl
 
 type Range = '' | 'due' | '30' | '90' | 'expired';
 
-/** Scadenzario. I vecchi link con stato, mandato o "da attivazione" riguardano tutte le pratiche: passano a Contratti. */
+/** Scadenzario: solo le forniture attive o scadute con una data di scadenza. Il resto sta in Contratti. */
 export function ExpiriesPage() {
-  const [params] = useSearchParams();
-  const old = params.has('status') || params.has('canale') || params.get('filter') === 'pending';
-  return old ? <Navigate to={`/pratiche/contratti?${params}`} replace /> : <Expiries />;
-}
-
-/** Solo le forniture attive o scadute con una data di scadenza. Il resto sta in Contratti. */
-function Expiries() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const asked = searchParams.get('filter') || '';

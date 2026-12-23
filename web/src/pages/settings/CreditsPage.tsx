@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { Code2, ExternalLink, Heart, Scale } from 'lucide-react';
 import { CardHeader, DataTable, cardClass, useDataTable, type DataColumn } from '../../components/ui';
 import { tr } from '../../i18n';

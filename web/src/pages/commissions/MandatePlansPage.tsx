@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import { MandatePlansSection, type ManualPlansData } from '../../components/MandatePlansSection';
 import { LoadError, PageSkeleton } from '../../components/ui';

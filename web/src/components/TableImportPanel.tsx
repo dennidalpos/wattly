@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FileSpreadsheet, Upload } from 'lucide-react';
 import { api, ApiError, can } from '../api/client';
 import { useAuth } from '../context/AuthContext';

@@ -1,4 +1,3 @@
-import React from 'react';
 import { Check, RotateCcw } from 'lucide-react';
 import { saveLanguage, usePreferenceKeys } from '../../context/PreferencesContext';
 import { LanguageSelect } from '../../components/LanguageSelect';

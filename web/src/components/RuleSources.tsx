@@ -1,4 +1,3 @@
-import React from 'react';
 import { AlertTriangle, FileText } from 'lucide-react';
 import { apiDownloadBlob } from '../api/client';
 import { fmtDate } from '../lib/format';

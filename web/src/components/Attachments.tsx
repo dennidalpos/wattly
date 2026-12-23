@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Download, Eye, FileText, Image as ImageIcon, Paperclip, Upload } from 'lucide-react';
 import { api, apiDownloadBlob } from '../api/client';
 import { Button, Dialog, IconButton, useToast } from './ui';

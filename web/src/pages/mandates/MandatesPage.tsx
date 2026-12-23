@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink, Handshake, Pencil, Plug, Plus, Trash2 } from 'lucide-react';
 import { api, can } from '../../api/client';

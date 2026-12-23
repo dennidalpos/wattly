@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Download, FileSpreadsheet, Link2, RotateCcw, Unlink } from 'lucide-react';
 import { api, apiDownloadBlob, can } from '../api/client';
@@ -31,9 +31,7 @@ export function ContractsPage() {
   const [q, setQ] = useState('');
   const [status, setStatus] = useRememberedFilter('contracts.status', linked('status'));
   const [commodity, setCommodity] = useRememberedFilter('contracts.commodity', linked());
-  const [savedMode, setModeFilter] = useRememberedFilter('contracts.mode', linked('filter'));
-  // Le vecchie categorie per scadenza ricordate dall'utente ora stanno nello Scadenzario
-  const modeFilter = savedMode === 'pending' ? 'pending' : '';
+  const [modeFilter, setModeFilter] = useRememberedFilter('contracts.mode', linked('filter'));
   const [supplierFilter, setSupplierFilter] = useRememberedFilter('contracts.supplier', linked());
   const [priceTypeFilter, setPriceTypeFilter] = useRememberedFilter('contracts.priceType', linked());
   const [operationFilter, setOperationFilter] = useRememberedFilter('contracts.operation', linked());

@@ -1,4 +1,3 @@
-import React from 'react';
 import { useLocation } from 'react-router-dom';
 import { can } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';

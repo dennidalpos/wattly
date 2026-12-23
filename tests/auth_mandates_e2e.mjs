@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { APP, checker, removeData, session, startServer, tempDataDir } from './helpers.mjs';
+import { APP, checker, removeData, roleId, session, startServer, tempDataDir } from './helpers.mjs';
 
 const DATA = tempDataDir('wattly_auth_');
 let srv = startServer(DATA, 3420);
@@ -47,7 +47,7 @@ try {
 
   // Existing installation still on the initial password, with a session already open: blocked from the next start.
   // Whoever already changed the password notices nothing.
-  await A.call('POST', '/api/users', { username: 'cambiata', fullName: 'Password Cambiata', role: 'admin', password: 'Provvisoria1' });
+  await A.call('POST', '/api/users', { username: 'cambiata', fullName: 'Password Cambiata', roleId: await roleId(A, 'admin'), password: 'Provvisoria1' });
   const K = session(srv.base, 'AuthTest/1.0');
   await K.login('cambiata', 'Provvisoria1', 'CambiataPass2027');
   const stopped = new Promise((r) => srv.proc.once('exit', r));
@@ -67,7 +67,7 @@ try {
     && (await A.call('GET', '/api/dashboard/today')).status === 200, 'existing installation: normal work after the change');
 
   // Agent with a temporary password
-  const u = await A.call('POST', '/api/users', { username: 'mario', fullName: 'Mario Agente', role: 'agent', password: 'Provvisoria1' });
+  const u = await A.call('POST', '/api/users', { username: 'mario', fullName: 'Mario Agente', password: 'Provvisoria1' });
   check(u.status === 201 && u.body.user.mustChangePassword === true, 'agent created with temporary password', JSON.stringify(u.body));
 
   // No portal connector in the public project
@@ -82,7 +82,7 @@ try {
   const sup = await M.call('POST', '/api/suppliers', { name: 'Fornitore Diretto Test' });
   check(sup.status === 201, 'supplier created', JSON.stringify(sup.body));
   check((await M.call('POST', '/api/suppliers', { name: 'fornitore diretto test' })).body.existing === true, 'duplicate supplier recognised');
-  const dir = await M.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: sup.body.supplier.id, agentCode: 'D-01' });
+  const dir = await M.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: sup.body.supplier.id, codes: [{ code: 'D-01' }] });
   check(dir.status === 201 && dir.body.mandate.label === 'Diretto Fornitore Diretto Test', 'direct mandate', JSON.stringify(dir.body));
   let r = await M.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: sup.body.supplier.id });
   check(r.status === 409 && r.body.field === 'supplierId', 'duplicate mandate rejected, error on the supplier', JSON.stringify(r.body));
@@ -139,7 +139,7 @@ try {
   check((await M.call('POST', '/api/contracts/bulk-mandate', { contractIds: [], mandateId: agMandate.body.mandate.id })).status === 400, 'empty list rejected');
 
   // Isolation: another agent sees nothing of Mario's
-  await A.call('POST', '/api/users', { username: 'luigi', fullName: 'Luigi', role: 'agent', password: 'Provvisoria2' });
+  await A.call('POST', '/api/users', { username: 'luigi', fullName: 'Luigi', password: 'Provvisoria2' });
   const L = session(srv.base, 'AuthTest/1.0');
   await L.login('luigi', 'Provvisoria2', 'LuigiPass2027');
   check((await L.call('GET', '/api/clients')).body.clients.length === 0, 'other agent: no clients');

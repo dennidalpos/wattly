@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Download, Eye, FileArchive, Trash2, Upload } from 'lucide-react';
 import { api, apiDownloadBlob } from '../../api/client';
 import { categoryLabel, MEDIA_CATEGORIES, MediaPreview } from '../../components/Attachments';

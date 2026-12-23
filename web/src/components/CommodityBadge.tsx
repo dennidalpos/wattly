@@ -1,4 +1,3 @@
-import React from 'react';
 import { Flame, Zap } from 'lucide-react';
 import { tr } from '../i18n';
 

@@ -8,7 +8,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createDemoData } from '../scripts/dati-demo.mjs';
 import { openBrowser } from './browser.mjs';
-import { adminSession, APP, checker, fakeBillImages, fakeBillPdf, removeData, requireServer, session, startServer, tempDataDir } from './helpers.mjs';
+import { adminSession, APP, checker, fakeBillImages, fakeBillPdf, removeData, requireServer, roleId, session, startServer, tempDataDir } from './helpers.mjs';
 import { fakeHeic } from './heic.mjs';
 
 const PASSWORD = 'AdminProva2027';
@@ -95,11 +95,11 @@ try {
   const A = await adminSession(srv.base, 'UiTest/1.0');
   const { clients, suppliers } = await createDemoData(A);
   portalData(clients);
-  await A.call('POST', '/api/users', { username: 'agente', password: 'AgenteProva2027', fullName: 'Agente Prova', role: 'agent' });
+  await A.call('POST', '/api/users', { username: 'agente', password: 'AgenteProva2027', fullName: 'Agente Prova' });
   // Utente a parte per le preferenze, così i gruppi non si cambiano menu e filtri a vicenda
-  await A.call('POST', '/api/users', { username: 'aspetto', password: 'AgenteProva2027', fullName: 'Aspetto Prova', role: 'admin' });
+  await A.call('POST', '/api/users', { username: 'aspetto', password: 'AgenteProva2027', fullName: 'Aspetto Prova', roleId: await roleId(A, 'admin') });
   await session(srv.base, 'UiTest/1.0').login('aspetto', 'AgenteProva2027', PASSWORD);
-  await A.call('POST', '/api/users', { username: 'colori', password: 'AgenteProva2027', fullName: 'Colori Prova', role: 'admin' });
+  await A.call('POST', '/api/users', { username: 'colori', password: 'AgenteProva2027', fullName: 'Colori Prova', roleId: await roleId(A, 'admin') });
   await session(srv.base, 'UiTest/1.0').login('colori', 'AgenteProva2027', PASSWORD);
   browser = await openBrowser();
   const contracts = async () => (await A.call('GET', '/api/contracts')).body.contracts;
@@ -569,7 +569,7 @@ try {
     group('Pagina iniziale', async () => {
       // Scelta su un altro PC: vale già al primo accesso da un browser senza copia delle preferenze
       const own = await session(srv.base, 'UiTest/1.0');
-      await A.call('POST', '/api/users', { username: 'avvio', password: 'AgenteProva2027', fullName: 'Avvio Prova', role: 'admin' });
+      await A.call('POST', '/api/users', { username: 'avvio', password: 'AgenteProva2027', fullName: 'Avvio Prova', roleId: await roleId(A, 'admin') });
       await own.login('avvio', 'AgenteProva2027', PASSWORD);
       await own.call('PUT', '/api/preferences/ui.startPage', { value: '/pratiche/contratti' });
       const p = await browser.newPage();
@@ -587,7 +587,7 @@ try {
     group('Barra e portali', async () => {
       // Due portali con l'accesso di un utente solo: uno riuscito, uno no
       const own = session(srv.base, 'UiTest/1.0');
-      await A.call('POST', '/api/users', { username: 'portali', password: 'AgenteProva2027', fullName: 'Portali Prova', role: 'admin' });
+      await A.call('POST', '/api/users', { username: 'portali', password: 'AgenteProva2027', fullName: 'Portali Prova', roleId: await roleId(A, 'admin') });
       await own.login('portali', 'AgenteProva2027', PASSWORD);
       const me = (await own.call('GET', '/api/auth/me')).body.user.id;
       const add = async (name, hour) => (await A.call('POST', '/api/portal/admin/portals', { name, baseUrl: 'https://portale.example.com', schedule: { enabled: true, hour } })).body.id;

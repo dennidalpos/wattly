@@ -1,4 +1,3 @@
-import React from 'react';
 import { AlertCircle, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
 import { RuleSources, type RuleSourcesInfo } from './RuleSources';
 import { tr } from '../i18n';

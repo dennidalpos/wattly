@@ -1,4 +1,3 @@
-import React from 'react';
 import { clientJourney, type JourneyStep } from '../../../../shared/src/client-journey';
 import { StepBar, type NextStep, type Step } from '../../components/StepBar';
 import { statusLabel } from '../../components/StatusBadge';

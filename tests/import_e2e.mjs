@@ -108,7 +108,7 @@ try {
   check((await A.call('POST', '/api/io/import/table', fdBad)).status === 400, 'senza colonna del nome: errore chiaro');
 
   // Agente: importa solo nel proprio portafoglio
-  await A.call('POST', '/api/users', { username: 'agenteimp', fullName: 'Agente Import', role: 'agent', password: 'Provvisoria1' });
+  await A.call('POST', '/api/users', { username: 'agenteimp', fullName: 'Agente Import', password: 'Provvisoria1' });
   const G = session(srv.base, 'ImportTest/1.0');
   await G.login('agenteimp', 'Provvisoria1', 'AgenteImp2027');
   const fdg = fdCols();

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ExternalLink, Pencil, Plug, Plus } from 'lucide-react';
 import { api } from '../../api/client';
 import { usePortal } from '../../context/PortalContext';

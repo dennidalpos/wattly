@@ -19,7 +19,6 @@ export function BackupSettingsPage() {
   const [status, setStatus] = useState<BackupStatus | null>(null);
   const [s, setS] = useState<BackupSettings | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState('');
   const toast = useToast();
   const [err, setErr] = useState('');
   const [saveErr, setSaveErr] = useState<FieldError | null>(null);
@@ -37,7 +36,7 @@ export function BackupSettingsPage() {
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!s) return;
-    setSaveErr(null); setMsg('');
+    setSaveErr(null);
     try {
       await api('/api/settings', { method: 'PUT', body: JSON.stringify(s) });
       toast.success(tr('Impostazioni salvate.'));
@@ -46,7 +45,7 @@ export function BackupSettingsPage() {
   };
 
   const runNow = async () => {
-    setBusy(true); setErr(''); setMsg('');
+    setBusy(true); setErr('');
     try {
       const r = await api<BackupResult>('/api/io/backup/run', { method: 'POST' });
       toast.success(tr('Copia completata in {{v}} s: database {{dbBytes}}, {{filesCopied}} file nuovi o modificati.', { v: (r.durationMs / 1000).toFixed(1), dbBytes: mb(r.dbBytes), filesCopied: r.filesCopied }));

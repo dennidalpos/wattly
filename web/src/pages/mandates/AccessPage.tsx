@@ -86,14 +86,13 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
   const [editing, setEditing] = useState(!p.account);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [msg, setMsg] = useState('');
   const toast = useToast();
   // D14: credenziali scritte e non ancora verificate contano come modifiche non salvate.
   useUnsavedChanges(`portal-account-${p.id}`, editing && (password !== '' || username.trim() !== (p.account?.username || '')));
 
   const connect = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErr(''); setMsg(''); setBusy(true);
+    setErr(''); setBusy(true);
     try {
       const r = await api<{ displayName: string | null }>(`/api/portal/${p.id}/account`, {
         method: 'PUT',

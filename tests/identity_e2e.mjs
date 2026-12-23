@@ -21,7 +21,7 @@ try {
 
   // Agenti
   for (const u of ['agente1', 'agente2']) {
-    const r = await admin.call('POST', '/api/users', { username: u, password: 'AgenteProva2027', fullName: `Agente ${u}`, role: 'agent' });
+    const r = await admin.call('POST', '/api/users', { username: u, password: 'AgenteProva2027', fullName: `Agente ${u}` });
     chk.check(r.status === 201 || r.status === 200, `crea ${u}`, r.status);
   }
   const ag1 = session(srv.base, 'IdentityE2E/1.0'); await ag1.login('agente1', 'AgenteProva2027', 'AgenteProva2028');

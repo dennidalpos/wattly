@@ -94,6 +94,11 @@ export async function adminSession(base, ua) {
   return s;
 }
 
+/** Id di un ruolo di sistema (admin, backoffice, agent). */
+export async function roleId(admin, slug) {
+  return (await admin.call('GET', '/api/roles')).body.roles.find((r) => r.slug === slug).id;
+}
+
 /** Testo della bolletta di prova (nessun dato reale). */
 function fakeBillLines({ name = 'MARIO ROSSI', cf = 'RSSMRA80A01F205X', pod = 'IT001E12345678', pdr = '00881234567890', via = 'VIA ROMA 10', cap = '46100', comune = 'MANTOVA', prov = 'MN', issued } = {}) {
   return [

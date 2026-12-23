@@ -37,9 +37,9 @@ try {
   check(rossi.agentCodes.length === 0 && rossi.mandates === 0, 'nessun codice agente: ammesso');
   r = await A.call('PATCH', `/api/users/${rossi.id}`, { cognome: 'Rossini' });
   check(r.body.user.fullName === 'Mario Rossini', 'cambio cognome aggiorna il nome mostrato');
-  // compatibilità: fullName + role come prima
-  r = await A.call('POST', '/api/users', { username: 'vecchiostile', fullName: 'Utente Vecchio Stile', role: 'agent', password: 'Provvisoria1' });
-  check(r.status === 201 && r.body.user.roleName === 'Agente', 'creazione con fullName e role ancora accettata');
+  // senza roleId il ruolo è Agente; il vecchio campo `role` non assegna permessi
+  r = await A.call('POST', '/api/users', { username: 'senzaruolo', fullName: 'Utente Senza Ruolo', role: 'admin', password: 'Provvisoria1' });
+  check(r.status === 201 && r.body.user.roleName === 'Agente', 'senza roleId si crea un agente, il campo role è ignorato', r.body.user?.roleName);
 
   // Codici agente: nessuno, uno per mandato, più per fornitore
   const G = session(srv.base, UA);
@@ -54,8 +54,8 @@ try {
   check(r.status === 201 && multi.codes.length === 3, 'mandato con tre codici', JSON.stringify(multi?.codes));
   r = await G.call('PUT', `/api/mandates/${multi.id}`, { codes: [{ code: 'X', supplierId: 999999 }] });
   check(r.status === 400, 'codice per un fornitore fuori dal mandato rifiutato', r.status);
-  r = await G.call('PUT', `/api/mandates/${noCode.id}`, { agentCode: 'D-01' });
-  check(r.body.mandate.codes.length === 1 && r.body.mandate.codes[0].code === 'D-01', 'vecchio campo agentCode ancora accettato');
+  r = await G.call('PUT', `/api/mandates/${noCode.id}`, { codes: [{ code: 'D-01' }] });
+  check(r.body.mandate.codes.length === 1 && r.body.mandate.codes[0].code === 'D-01', 'codice aggiunto a un mandato che non ne aveva');
   r = await A.call('GET', `/api/users/${rossi.id}`);
   check(r.body.user.agentCodes.length === 4, 'la scheda utente elenca i codici dei mandati', r.body.user.agentCodes.length);
 

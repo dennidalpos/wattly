@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Columns3, RotateCcw } from 'lucide-react';
 import { usePreference } from '../context/PreferencesContext';
 import { tr } from '../i18n';

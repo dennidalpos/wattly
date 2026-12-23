@@ -289,7 +289,7 @@ function parseTopLevelPdfDict(objBody: string): Record<string, PdfDictVal> {
     return head.slice(startPos, i);
   };
 
-  const readBalanced = (openCh: string, closeCh: string): string => {
+  const readBalanced = (openCh: string): string => {
     const startPos = i;
     let depth = 0;
     while (i < n) {
@@ -324,7 +324,7 @@ function parseTopLevelPdfDict(objBody: string): Record<string, PdfDictVal> {
     if (head[i] === '(') {
       result[key] = { type: 'lit', raw: readLiteral() };
     } else if (head[i] === '<' && head[i + 1] === '<') {
-      result[key] = { type: 'dict', raw: readBalanced('<<', '>>') };
+      result[key] = { type: 'dict', raw: readBalanced('<<') };
     } else if (head[i] === '<') {
       i++;
       const hexStart = i;
@@ -332,7 +332,7 @@ function parseTopLevelPdfDict(objBody: string): Record<string, PdfDictVal> {
       result[key] = { type: 'hex', raw: head.slice(hexStart, i) };
       if (head[i] === '>') i++;
     } else if (head[i] === '[') {
-      result[key] = { type: 'arr', raw: readBalanced('[', ']') };
+      result[key] = { type: 'arr', raw: readBalanced('[') };
     } else if (head[i] === '/') {
       result[key] = { type: 'name', raw: readName() };
     } else {

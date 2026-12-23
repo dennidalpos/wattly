@@ -1,4 +1,3 @@
-import React from 'react';
 import { Check, XCircle } from 'lucide-react';
 import { tr } from '../i18n';
 

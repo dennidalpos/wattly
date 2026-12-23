@@ -53,7 +53,7 @@ const inDays = (n) => { const d = new Date(); const x = new Date(d.getFullYear()
 try {
   await srv.ready();
   const A = await adminSession(srv.base);
-  const agent = async (username, email) => (await A.call('POST', '/api/users', { username, fullName: `Agente ${username}`, role: 'agent', password: 'Provvisoria1', email })).body;
+  const agent = async (username, email) => (await A.call('POST', '/api/users', { username, fullName: `Agente ${username}`, password: 'Provvisoria1', email })).body;
   await agent('uno', 'uno@example.com');
   await agent('due', 'due@example.com');
   await agent('tre', '');

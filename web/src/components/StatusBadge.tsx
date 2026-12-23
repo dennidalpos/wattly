@@ -1,4 +1,3 @@
-import React from 'react';
 import { tr } from '../i18n';
 
 const STATUS_MAP: Record<string, { label: string; cls: string }> = {
