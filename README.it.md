@@ -168,6 +168,7 @@ file e permette di collegarlo a una fornitura o a una pratica. Si vedono anche l
 
 **Forniture**: la matita accanto a un POD/PDR modifica codice, indirizzo, consumo, potenza, contatore e dati catastali. La fornitura è
 all'indirizzo del cliente oppure a un suo indirizzo completo, ed è quello che finisce sui moduli. Luce e gas non si scambiano.
+Per la luce, la riga con i dati in più per i moduli mostra anche la potenza impegnata.
 
 **Consumo letto dalla bolletta**: viene proposto solo se copre circa un anno. Nei primi mesi alcune bollette chiamano "annuo" il
 consumo dall'inizio della fornitura: in quel caso il campo resta vuoto e si compila a mano.

@@ -21,7 +21,8 @@ other than 3000.
   `server/src/db/schema.ts`.
 - New interface texts go through `tr()` and have an English entry in `web/src/i18n/en.json`.
 - The groups of `tests/ui_e2e.mjs` run at the same time on the same data: a check creates what it needs, counts only what other groups cannot change,
-  and waits for the element it reads, not just for the page address.
+  and waits for the element it reads, not just for the page address. One group per processor is open at a time: `GRUPPI_INSIEME=4` gives the pace of
+  the GitHub runners. A wait that times out prints what the page was showing and the requests still pending.
 - README screenshots are in `docs/images`: retake them with `npm run schermate` (made-up data only) when a screen shown there changes noticeably.
 - No real data in commits: no databases, client documents, keys or certificates (`data/` is excluded by `.gitignore`).
 - No third-party material in commits: supplier logos, price lists, PDF templates, map images, fonts or pictures you do not own. Each agent adds
@@ -36,6 +37,10 @@ other than 3000.
 version with made-up data, and, only on a `v*` tag, publishes it with its SHA256. Set the new version in the three `package.json` files
 (and lockfiles), write `docs/releases/v<version>.md`, start the workflow by hand as a trial, then push the tag. If a new version adds or
 removes rows of existing tables on purpose, list those tables in `installer/prova_aggiornamento.ps1`.
+
+The installer trial scripts (`installer/prova_*.ps1`) are only for the temporary GitHub runners: they install and remove the app and stop the Windows
+desktop, so that sign-in does not start Wattly during the trial. Do not run them on your own PC. A wait that times out lists the Node processes and
+what started them.
 
 Actions in the workflows are pinned by commit, with the version in a comment: when you update one, change both, in `ci.yml` and `release.yml`.
 

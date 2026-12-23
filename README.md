@@ -163,6 +163,7 @@ supply codes. The mailbox password is stored encrypted and must be entered again
   its own clients. Agent codes belong to mandates, not to users.
 - **Supplies**: the pencil next to a POD/PDR changes its code, address, consumption, power, meter and land registry data. A supply is
   either at the client's own address or at its own complete one, and that is the address printed on forms. Electricity and gas cannot be swapped.
+  For electricity, the line with the extra data for the forms also shows the committed power.
 - **Consumption read from a bill**: it is proposed only if it covers about a year. In the first months some bills call "annual" the
   consumption since the supply started: the field then stays empty, to be filled in by hand.
   When the bill splits consumption by time band, the total is proposed.
