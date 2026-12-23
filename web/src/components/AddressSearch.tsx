@@ -97,7 +97,7 @@ export function AddressSearch({ value, onVia, onPick, ...rest }: Omit<React.Inpu
       </div>
       <p role="status" className="text-xs text-muted">
         {status === 'none' ? <span className="mt-1 block">{tr('Indirizzo non trovato: puoi scriverlo a mano.')}</span>
-          : typeof status === 'object' && 'error' in status ? <span className="mt-1 block">{status.error} {tr('Puoi scriverlo a mano.')}</span>
+          : typeof status === 'object' && 'error' in status ? <span className="mt-1 block">{status.error.replace(/\.?$/, '.')} {tr('Puoi scriverlo a mano.')}</span>
             : typeof status === 'object' ? (
               <span className="mt-1 flex items-center gap-1">
                 {status.precision === 'civico' && <CircleCheck className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />}
