@@ -5,7 +5,7 @@ import { BookOpen, CalendarCheck2, ChevronDown, Euro, Handshake, Settings, Users
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { PortalProvider } from './context/PortalContext';
 import { PreferencesProvider, usePreferencesReady, usePreferencesSynced } from './context/PreferencesContext';
-import { clearLook, useApplyUiPrefs, useClosedMenus, useUiPrefs, WIDTH_CLASS } from './lib/ui-prefs';
+import { clearLook, useApplyUiPrefs, useOpenMenus, useUiPrefs, WIDTH_CLASS } from './lib/ui-prefs';
 import { OrgLogo } from './components/OrgLogo';
 import { LoginPage } from './pages/LoginPage';
 import { TodayPage } from './pages/TodayPage';
@@ -57,18 +57,22 @@ const ROLE_LABEL: Record<string, string> = { agent: tr('Agente'), backoffice: tr
 /** Pagina iniziale scelta in Preferenze: si apre una volta per sessione del browser, entrando da "/". */
 const START_DONE_KEY = 'wattly.startPageDone';
 
+/** Riga di primo livello del menu laterale; con le sottovoci aperte il fondo colorato va alla sottovoce. */
+const rowClass = (active: boolean, open: boolean) =>
+  `flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors ${active ? (open ? 'font-semibold text-slate-900 hover:bg-slate-100' : 'bg-sky-100 font-semibold text-brand-strong') : 'font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900'}`;
+
 function Shell() {
   const { user, org, loading, logout, refresh } = useAuth();
   const location = useLocation();
   // Menu più alto dello schermo: la voce aperta resta in vista
   const menuRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    const active = menuRef.current?.querySelectorAll('[aria-current="page"]');
+    const active = menuRef.current?.querySelectorAll('[aria-current]');
     active?.[active.length - 1]?.scrollIntoView({ block: 'nearest' });
   }, [location.pathname, user?.id]);
   const [navOpen, setNavOpen] = useState(false);
   const guardLink = useGuardedLink();
-  const menus = useClosedMenus();
+  const menus = useOpenMenus();
   const [searchOpen, setSearchOpen] = useState(false);
 
   // Pagina di accesso (scura) e cambio password obbligatorio: aspetto di base, messo prima di disegnare la pagina
@@ -179,39 +183,38 @@ function Shell() {
           <nav ref={menuRef} className="flex-1 overflow-y-auto scroll-box p-3 space-y-0.5" aria-label={tr('Menu principale')}>
             {links.map((l) => {
               const Icon = l.icon;
-              // Sottomenu: le linguette della sezione, una per riga (solo se sono più di una); ogni utente può chiuderli
+              // Sottomenu: le linguette della sezione, una per riga (solo se sono più di una). Il nome della sezione le apre e le chiude
               const subs = (l.tabs ?? []).filter((t) => !t.hidden && !t.offBar);
               const hasSubs = subs.length > 1;
-              const open = hasSubs && !menus.isClosed(l.to);
+              const open = hasSubs && menus.isOpen(l.to);
+              const here = location.pathname === l.to || location.pathname.startsWith(`${l.to}/`);
               const subsId = `menu${l.to.replace('/', '-')}`;
               return (
                 <div key={l.to}>
-                  <div className="relative">
+                  {hasSubs ? (
+                    <button
+                      type="button"
+                      onClick={() => menus.toggle(l.to)}
+                      aria-expanded={open}
+                      aria-controls={open ? subsId : undefined}
+                      aria-current={here && !open ? 'true' : undefined}
+                      className={`${rowClass(here, open)} w-full text-left cursor-pointer`}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span className="flex-1">{l.label}</span>
+                      <ChevronDown className={`w-4 h-4 shrink-0 text-muted transition-transform ${open ? '' : '-rotate-90'}`} aria-hidden="true" />
+                    </button>
+                  ) : (
                     <NavLink
                       to={l.to}
                       end={l.to === '/'}
                       onClick={(e) => { setNavOpen(false); guardLink(e, l.to); }}
-                      className={({ isActive }) =>
-                        `flex items-center gap-2.5 pl-3 py-2 rounded-md text-sm transition-colors ${hasSubs ? 'pr-7' : 'pr-3'} ${isActive ? (open ? 'font-semibold text-slate-900' : 'bg-sky-100 font-semibold text-brand-strong') : 'font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900'}`
-                      }
+                      className={({ isActive }) => rowClass(isActive, false)}
                     >
                       <Icon className="w-4 h-4 shrink-0" />
                       <span>{l.label}</span>
                     </NavLink>
-                    {hasSubs && (
-                      <button
-                        type="button"
-                        onClick={() => menus.toggle(l.to)}
-                        aria-expanded={open}
-                        aria-controls={open ? subsId : undefined}
-                        aria-label={tr('Sottovoci di {{v}}', { v: l.label })}
-                        title={open ? tr('Chiudi le sottovoci') : tr('Mostra le sottovoci')}
-                        className="absolute right-0 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-muted hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
-                      >
-                        <ChevronDown className={`w-4 h-4 transition-transform ${open ? '' : '-rotate-90'}`} aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
+                  )}
                   {open && (
                     <ul id={subsId} className="mb-2 ml-5 pl-2 border-l border-line">
                       {subs.map((t) => {

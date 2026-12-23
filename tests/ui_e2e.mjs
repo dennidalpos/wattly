@@ -188,6 +188,8 @@ try {
       db.close();
       await p.goto(srv.base);
       await p.settled();
+      await p.click('button', 'Impostazioni');
+      await p.until("!!__t.link('Preferenze')", 'sezione Impostazioni aperta');
       check(await p.eval("!__t.link('Utenti') && !__t.link('Copie di sicurezza') && !!__t.link('Preferenze')"), 'agente: niente voci di amministrazione');
       await p.goto(`${srv.base}/clienti`);
       await p.see('Ancora nessun cliente');
@@ -252,6 +254,7 @@ try {
       await p.signIn(srv.base, 'admin', PASSWORD);
       const today = (await A.call('GET', '/api/dashboard/today')).body;
       const badge = (path) => p.eval(`document.querySelector('.app-sidebar a[href="${path}"] [title]')?.title`);
+      await p.click('button', 'Pratiche');
       await p.until("!!document.querySelector('.app-sidebar a[href=\"/pratiche/scadenze\"] [title]')", 'contatori nel menu');
       const shown = [await badge('/pratiche/scadenze'), await badge('/pratiche/contratti')];
       check(shown[0] === `Forniture da ricontattare: ${today.expiringCount}` && shown[1] === `Pratiche KO: ${today.koCount}`, 'menu: contatori uguali a Oggi', shown.join(', '));
@@ -661,18 +664,21 @@ try {
     group('Aspetto', async () => {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'aspetto', PASSWORD);
-      // Menu: una sezione chiusa resta chiusa dopo il ricaricamento
-      await p.click('button', 'Sottovoci di Pratiche');
-      await p.until("!__t.link('Scadenzario') || !document.querySelector('.app-sidebar a[href=\"/pratiche/scadenze\"]')", 'sezione chiusa');
+      // Menu: sezioni chiuse in partenza, il nome apre e chiude senza cambiare pagina, la scelta resta dopo il ricaricamento
+      check(await p.eval("document.querySelectorAll('.app-sidebar nav button[aria-expanded=false]').length === 6 && !document.querySelector('.app-sidebar nav ul')"), 'menu: sezioni chiuse in partenza');
+      const before = await p.eval('location.pathname');
+      await p.click('button', 'Pratiche');
+      await p.until("!!document.querySelector('.app-sidebar a[href=\"/pratiche/scadenze\"]')", 'sezione aperta');
+      check(await p.eval('location.pathname') === before, 'menu: il nome della sezione non cambia pagina');
+      await p.settled();
       await p.reload();
-      const menu = await p.eval("({ closed: !document.querySelector('.app-sidebar a[href=\"/pratiche/scadenze\"]'), others: !!document.querySelector('.app-sidebar a[href=\"/provvigioni/importi\"]') })");
-      check(menu.closed && menu.others, 'menu: sezione chiusa ricordata, le altre aperte', JSON.stringify(menu));
+      check(await p.eval("!!document.querySelector('.app-sidebar a[href=\"/pratiche/scadenze\"]') && document.querySelectorAll('.app-sidebar nav ul').length === 1"), 'menu: sezione aperta ricordata, le altre chiuse');
       await p.goto(`${srv.base}/pratiche/riepilogo`);
-      check(await p.eval("document.querySelector('.app-sidebar a[href=\"/pratiche\"]').className.includes('bg-sky-100')"), 'menu: la sezione chiusa resta evidenziata nelle sue pagine');
+      await p.click('button', 'Pratiche');
+      await p.until("!document.querySelector('.app-sidebar a[href=\"/pratiche/scadenze\"]')", 'sezione chiusa');
+      check(await p.eval("document.querySelector('.app-sidebar nav button[aria-current]')?.textContent === 'Pratiche' && __t.button('Pratiche').className.includes('bg-sky-100')"), 'menu: la sezione chiusa resta evidenziata nelle sue pagine');
       const amounts = await p.eval("fetch('/api/dashboard').then((r) => r.json()).then((d) => d.kpis.commissionPaid.toLocaleString('it-IT', { style: 'currency', currency: 'EUR', useGrouping: 'always' }))");
       check(await p.eval(`__t.text().includes(${JSON.stringify(amounts)}.replace(/\\s/g, ' '))`), 'Riepilogo: provvigioni nello stesso formato di Importi', amounts);
-      await p.click('button', 'Sottovoci di Pratiche');
-      await p.until("!!document.querySelector('.app-sidebar a[href=\"/pratiche/scadenze\"]')", 'sezione riaperta');
       // Filtri: tre in vista, gli altri nel pannello, etichetta da togliere
       await p.goto(`${srv.base}/pratiche/contratti`);
       const cut = await p.eval(`(() => { const b = document.querySelector('main tbody tr td:last-child button, main tbody tr td:last-child a'); const r = b.getBoundingClientRect(); return { right: Math.round(r.right), width: innerWidth, hit: b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }; })()`);

@@ -21,7 +21,7 @@ export const UI_KEYS = {
   scrollBoxes: 'ui.scrollBoxes',
   startPage: 'ui.startPage',
   pageSize: 'ui.pageSize',
-  closedMenus: 'ui.closedMenus'
+  openMenus: 'ui.openMenus'
 } as const;
 
 export const THEMES: Array<{ value: Theme; label: string }> = [
@@ -90,13 +90,13 @@ export function useUiPrefs() {
   };
 }
 
-/** Sezioni del menu laterale chiuse dall'utente (indirizzo della sezione); in partenza sono tutte aperte. */
-export function useClosedMenus(): { isClosed: (section: string) => boolean; toggle: (section: string) => void } {
-  const [saved, setSaved] = usePreference<string[]>(UI_KEYS.closedMenus, []);
-  const closed = Array.isArray(saved) ? saved : [];
+/** Sezioni del menu laterale aperte dall'utente (indirizzo della sezione); in partenza sono tutte chiuse. */
+export function useOpenMenus(): { isOpen: (section: string) => boolean; toggle: (section: string) => void } {
+  const [saved, setSaved] = usePreference<string[]>(UI_KEYS.openMenus, []);
+  const opened = Array.isArray(saved) ? saved : [];
   return {
-    isClosed: (section) => closed.includes(section),
-    toggle: (section) => setSaved(closed.includes(section) ? closed.filter((s) => s !== section) : [...closed, section])
+    isOpen: (section) => opened.includes(section),
+    toggle: (section) => setSaved(opened.includes(section) ? opened.filter((s) => s !== section) : [...opened, section])
   };
 }
 
