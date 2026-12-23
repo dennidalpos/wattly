@@ -183,14 +183,14 @@ avviene sul PC, senza servizi online, e può richiedere fino a un minuto. Dei PD
 bolletta li riporta per intero. "BT" senza i volt, o un uso del gas tagliato, resta da scegliere a mano.
 
 **Dati mancanti**: clienti, forniture, pratiche, PDA e schede raccolta dati si salvano anche incompleti. Prima Wattly elenca ciò che manca e chiede
-conferma; la scheda continua a segnalarlo. Restano bloccati i codici sbagliati e i clienti doppi. Una pratica richiede sempre cliente e fornitore.
+conferma; la scheda continua a segnalarlo. Restano bloccati i codici sbagliati e i clienti doppi. Una pratica richiede sempre cliente e fornitore. In Anagrafica il pulsante **Salva** compare solo quando ci sono modifiche da salvare.
 
 **CTE e modulistica**: miniatura e nome aprono il documento dentro Wattly, dalla copia già scaricata; da lì si scarica o si apre l'originale sul web.
 Excel e Word si scaricano soltanto. Accanto al fornitore compare il suo **logo**: quello del connettore del portale, se
 c'è; altrimenti quello scelto dal sito del fornitore (*Regole dei fornitori → Prendi dal sito*); altrimenti quello caricato a mano. Per usare il proprio si toglie quello
 automatico. Senza logo si vedono le iniziali. I loghi appartengono ai rispettivi titolari: restano nei dati dell'installazione e non fanno parte di questo repository.
 
-**Da sanare**: il menu mostra quante cose sono sbagliate. Ogni riga apre la linguetta giusta del cliente; *Va bene così* la toglie dall'elenco, e torna a vedersi se
+**Da sanare**: il menu mostra quante cose sono sbagliate. C'è una riga per cliente con tutto ciò che va sistemato; ogni problema apre la linguetta giusta del cliente. *Va bene così* toglie quel problema dall'elenco, e torna a vedersi se
 il dato cambia ed è ancora sbagliato. Lo stesso avviso compare nella scheda cliente. Alle forniture passate lette da una bolletta non si chiedono mandato e data firma.
 
 **Indirizzi**: nel campo della via compaiono mentre si scrive gli indirizzi già presenti in Wattly; **Cerca** o Invio chiede a OpenStreetMap e la proposta scelta compila tutto.
@@ -201,7 +201,7 @@ l'indirizzo, mai nomi o codici, e la posizione trovata resta salvata. L'**aggior
 Il colore distingue privati, aziende e condomini; pieno è il civico, chiaro la sola via, vuoto il solo comune; il numero dice quanti indirizzi stanno nello stesso punto. Il civico si trova solo dove OpenStreetMap lo conosce.
 Con *Sposta il segno* si mette il punto a mano, e nessuna ricerca lo cambia più. Gli indirizzi non trovati con esattezza sono in *Da sanare*. Anche le immagini della mappa arrivano da OpenStreetMap. Si spegne tutto in **Impostazioni → Organizzazione**.
 
-**Contattare i clienti**: *Chiama*, *WhatsApp*, *Telegram* e *Mail* sono nella scheda, nell'elenco clienti, in *Oggi* e nello *Scadenzario*. Il messaggio
+**Contattare i clienti**: *Chiama*, *WhatsApp*, *Telegram* e *Mail* sono icone nella scheda, nell'elenco clienti, in *Oggi* e nello *Scadenzario*. Il messaggio
 (proposta, memo scadenza, documenti mancanti o testo libero) si apre già scritto e si può modificare; i file si scaricano e si allegano a mano.
 Wattly non invia nulla da solo; dopo l'apertura chiede se annotare il contatto in cronologia.
 
@@ -221,7 +221,7 @@ Se il fornitore chiede una bolletta recente, la data si legge dai PDF allegati a
 Con foto, scansioni o date che non si trovano, la verifica chiede di guardarla a mano.
 
 Le tabelle si ordinano cliccando le intestazioni; nelle principali il pulsante **Colonne** sceglie cosa mostrare e
-la scelta viene ricordata per ogni utente. Su telefono le righe diventano schede, con il menu **Ordina per** al posto delle intestazioni. In *Scadenzario* e *Contratti*
+la scelta viene ricordata per ogni utente (nello *Scadenzario* lo stato all'inizio è nascosto). Su telefono le righe diventano schede, con il menu **Ordina per** al posto delle intestazioni. In *Scadenzario* e *Contratti*
 **Modifica** apre un pannello laterale per le modifiche rapide, senza perdere l'elenco.
 
 In **Mandati e portali → I miei accessi** ogni portale mostra stato, ultimo e prossimo aggiornamento e ha il suo pulsante
@@ -339,7 +339,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - **Indirizzi e mappa**: tutte le richieste a OpenStreetMap passano dalla coda di `server/src/services/geocoding.ts`, al massimo una al secondo e mai a ogni lettera. I campi indirizzo usano `AddressSearch`.
   Le prove usano un servizio finto (`WATTLY_GEOCODER_URL`), mai quello vero.
 - **Tabelle**: usare `useDataTable` + `DataTable` (ordinamento, colonne, selezione, caricamento, schede su telefono);
-  `persistKey` ricorda le scelte dell'utente e non va cambiata. `DataTable` sta in un riquadro a scorrimento se l'utente lo preferisce
+  `persistKey` ricorda le scelte dell'utente e non va cambiata. Nelle schede su telefono una colonna il cui valore si capisce da solo prende `card` (`aside`, `inline` o `line`) e perde l'etichetta visibile. Il fornitore di una pratica è una `SupplierCell`, la scelta tra poche voci usa `choiceClass`, il contorno da tastiera è `focus-ring` o `focus-ring-inset`. `DataTable` sta in un riquadro a scorrimento se l'utente lo preferisce
   (`scroll={false}` per le tabelle di poche righe); gli altri elenchi lunghi vanno in `ScrollBox`.
 - **Preferenze di aspetto**: `web/src/lib/ui-prefs.ts` (chiavi `ui.*`) mette tema, colore, testo e densità come attributi di `<html>` (all'uscita `clearLook` tiene solo il colore e mette il tema scuro per la pagina di accesso);
   i colori dei temi sono in `web/src/theme-prefs.css` (scuro: le scale Tailwind si rovesciano, i fondi pieni restano scuri). Usare le

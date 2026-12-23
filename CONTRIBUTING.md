@@ -20,6 +20,8 @@ other than 3000.
 - Every change to the database structure is a new numbered version in `server/src/db/versions.ts`, also described in
   `server/src/db/schema.ts`.
 - New interface texts go through `tr()` and have an English entry in `web/src/i18n/en.json`.
+- The groups of `tests/ui_e2e.mjs` run at the same time on the same data: a check creates what it needs, counts only what other groups cannot change,
+  and waits for the element it reads, not just for the page address.
 - README screenshots are in `docs/images`: retake them with `npm run schermate` (made-up data only) when a screen shown there changes noticeably.
 - No real data in commits: no databases, client documents, keys or certificates (`data/` is excluded by `.gitignore`).
 - No third-party material in commits: supplier logos, price lists, PDF templates, map images, fonts or pictures you do not own. Each agent adds

@@ -185,10 +185,10 @@ supply codes. The mailbox password is stored encrypted and must be entered again
 - **Rule checks**: an identity document is valid through its expiry date; for companies and condominiums the representative's document counts.
   When a supplier asks for a recent bill, the date is read from the PDFs attached to the supply: one that is too old gives a warning, never
   a block. With photos, scans or dates that cannot be found, the check asks you to look at it yourself.
-- **Tables**: click the headers to sort; **Columns** chooses what to show. On a phone, rows become cards.
+- **Tables**: click the headers to sort; **Columns** chooses what to show (in the *Expiry schedule* the status is hidden at first). On a phone, rows become cards.
 
 **Missing data**: clients, supplies, contracts, PDAs and data collection forms can be saved incomplete. Wattly first lists what is missing and asks for
-confirmation; the client record keeps pointing it out. Wrong codes and duplicate clients stay blocked. A contract always needs a client and a supplier.
+confirmation; the client record keeps pointing it out. Wrong codes and duplicate clients stay blocked. A contract always needs a client and a supplier. In the client details, **Save** appears only when there are changes to save.
 
 **CTEs and forms**: the thumbnail and the name open the document inside Wattly, from the copy already downloaded; from there it can be downloaded or
 opened at its original web address. Excel and Word files are download only. Each supplier shows its **logo**: the portal connector's
@@ -196,7 +196,7 @@ one if there is one, otherwise the one you picked from the supplier's website (*
 Remove the automatic one to use your own. Without a logo the initials are shown. Logos belong to their owners: they stay in your installation's data
 and are never part of this repository.
 
-**To fix**: the menu shows how many things are wrong. Each row opens the right tab of the client; *Accept as is* takes it off the list, and it comes back if
+**To fix**: the menu shows how many things are wrong. There is one row per client with everything to fix; each problem opens the right tab of the client. *Accept as is* takes that problem off the list, and it comes back if
 the value changes and is still wrong. The client record shows the same notice. Past supplies read from a bill are not asked for a mandate or signature date.
 
 **Addresses**: while you type a street, addresses already in Wattly are suggested; **Search** or Enter asks OpenStreetMap, and the result you pick fills in everything.
@@ -207,7 +207,7 @@ never names or codes, and the position found is saved. The **quick update** look
 Colours tell private clients from businesses and condominiums; a full marker is the house number, a light one the street only, an empty one the town only; the number says how many addresses share the point. House numbers are found only where OpenStreetMap has them.
 *Move the marker* places a point by hand, and no search changes it afterwards. Addresses not found exactly are listed in *To fix*. Map images come from OpenStreetMap too. Switch it all off in **Settings → Organization**.
 
-**Contacting clients**: *Call*, *WhatsApp*, *Telegram* and *Email* are on the client record, the client list, *Today* and the *Expiry schedule*. The message
+**Contacting clients**: *Call*, *WhatsApp*, *Telegram* and *Email* are icons on the client record, the client list, *Today* and the *Expiry schedule*. The message
 (offer, expiry reminder, missing documents or free text) opens already written and can be edited; files are downloaded and attached by hand.
 Wattly never sends anything by itself; afterwards it asks whether to note the contact in the history.
 
@@ -303,7 +303,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
   `field`, `page`, `head`) are defined once in `web/src/index.css`. A box is a `Card` (or `cardClass`) with a `CardHeader`; the figures at the top of a page are a `StatRow`. One `primary` button per view; red and amber only for what needs attention. On a PC the title is the open page and pages are chosen from the menu; section tabs (`TabHub`) are only on phones, except in the *Setup* sections (`wide`), where the title is the section. Explanations go in
   `InfoTip`, the ⓘ next to the title or label; errors, warnings and limits stay visible. Do not define a component inside a page component: its fields would lose focus at
   every letter. Forms use `useUnsavedChanges` or `useFormSnapshot` and show a server error under the `field` it names, with `fieldErrorOf` and the `error` of `Field`; tables use
-  `useDataTable` + `DataTable`, and their `persistKey` must not change. Minimum text size is 12 px (`text-xs`).
+  `useDataTable` + `DataTable`, and their `persistKey` must not change. In the phone cards, a column whose value explains itself takes `card` (`aside`, `inline` or `line`) and loses its visible label. The supplier of a contract is a `SupplierCell`, a choice among a few options uses `choiceClass`, the keyboard outline is `focus-ring` or `focus-ring-inset`. Minimum text size is 12 px (`text-xs`).
 - **Step bars**: `StepBar` shows numbered steps and the next one in a highlighted box. The client's next step is worked out in
   `shared/src/client-journey.ts` (tested in `server/test/journey.test.ts`); change the rules there and the texts in `ClientSteps.tsx`. New and edit forms open in a
   `SidePanel` with `usePanelClose`, not elsewhere on the page.
