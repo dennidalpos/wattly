@@ -18,6 +18,8 @@ export interface AppSettings {
   orgLogo: string;
   /** Mappa degli indirizzi con OpenStreetMap: spenta, nessun indirizzo esce dal server. */
   mapsEnabled: boolean;
+  /** L'amministratore segue da solo i clienti: nei primi passi non serve creare un agente. */
+  worksAlone: boolean;
 }
 
 const DEFAULTS: AppSettings = {
@@ -32,7 +34,8 @@ const DEFAULTS: AppSettings = {
   backupDir: '',
   backupKeep: 14,
   orgLogo: '',
-  mapsEnabled: true
+  mapsEnabled: true,
+  worksAlone: false
 };
 
 /** Impostazioni che vedono solo gli amministratori (percorsi del server). */

@@ -34,6 +34,7 @@ import { mandatesRouter } from './routes/mandates.js';
 import { commissionPlansRouter } from './routes/commission-plans.js';
 import { issuesRouter } from './routes/issues.js';
 import { mapRouter } from './routes/map.js';
+import { firstStepsRouter } from './routes/first-steps.js';
 import { remindersRouter } from './routes/reminders.js';
 import { startReminderScheduler } from './services/reminders.js';
 import { startBackupScheduler } from './services/backup.js';
@@ -100,6 +101,7 @@ async function bootstrap() {
   app.use('/api/reminders', remindersRouter);
   app.use('/api/issues', issuesRouter);
   app.use('/api/map', mapRouter);
+  app.use('/api/first-steps', firstStepsRouter);
   app.use('/api/audit', auditRouter);
   app.use('/api', (_req, res) => { res.status(404).json({ error: 'Risorsa API inesistente' }); });
 

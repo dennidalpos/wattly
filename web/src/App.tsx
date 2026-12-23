@@ -42,10 +42,12 @@ const OrgSettingsPage = lazy(() => import('./pages/settings/OrgSettingsPage').th
 const RemindersPage = lazy(() => import('./pages/settings/RemindersPage').then((m) => ({ default: m.RemindersPage })));
 const BackupSettingsPage = lazy(() => import('./pages/settings/BackupSettingsPage').then((m) => ({ default: m.BackupSettingsPage })));
 const AuditLogPage = lazy(() => import('./pages/settings/AuditLogPage').then((m) => ({ default: m.AuditLogPage })));
+const AccountPage = lazy(() => import('./pages/settings/AccountPage').then((m) => ({ default: m.AccountPage })));
+const FirstStepsPage = lazy(() => import('./pages/FirstStepsPage').then((m) => ({ default: m.FirstStepsPage })));
 const PreferencesPage = lazy(() => import('./pages/settings/PreferencesPage').then((m) => ({ default: m.PreferencesPage })));
 const CreditsPage = lazy(() => import('./pages/settings/CreditsPage').then((m) => ({ default: m.CreditsPage })));
 import { TabHub, type HubTab } from './components/TabHub';
-import { ChangePasswordForm, ForcedPasswordChange } from './components/ChangePasswordForm';
+import { ForcedPasswordChange } from './components/ChangePasswordForm';
 import { TopBar } from './components/TopBar';
 import { ContactDialogProvider } from './components/ContactDialog';
 import { AddressMapProvider } from './components/AddressMap';
@@ -54,7 +56,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { GlobalSearch, useSearchShortcut, type PageLink } from './components/GlobalSearch';
 import { ScopeNotice, ScopeProvider, useScope } from './context/ScopeContext';
 import { MenuCount, MenuCountsProvider } from './context/MenuCounts';
-import { Menu, menuItemClass, PageSkeleton, ToastProvider, UnsavedChangesProvider, useGuardedLink, cardClass } from './components/ui';
+import { Menu, menuItemClass, PageSkeleton, ToastProvider, UnsavedChangesProvider, useGuardedLink } from './components/ui';
 import { useIsNarrow } from './components/ui/DataTable';
 import { tr } from './i18n';
 
@@ -135,12 +137,7 @@ function Shell() {
     {
       path: 'account',
       label: tr('Il mio account'),
-      element: (
-        <div className={`${cardClass} p-5 max-w-md space-y-3`}>
-          <div className="text-xs text-slate-600">{tr('Utente:')} <strong className="font-mono">{user.username}</strong> · {user.roleName || ROLE_LABEL[user.role]}</div>
-          <ChangePasswordForm />
-        </div>
-      )
+      element: <AccountPage role={user.roleName || ROLE_LABEL[user.role]} />
     },
     { path: 'preferenze', label: tr('Preferenze'), element: <PreferencesPage /> },
     { path: 'organizzazione', label: tr('Organizzazione'), element: <OrgSettingsPage />, hidden: !can(user, 'settings.manage') },
@@ -167,10 +164,10 @@ function Shell() {
     { to: '/impostazioni', label: tr('Impostazioni'), icon: Settings, tabs: impostazioniTabs }
   ];
 
-  const pages: PageLink[] = links.flatMap((l) => [
+  const pages: PageLink[] = [{ to: '/primi-passi', label: tr('Primi passi') }, ...links.flatMap((l) => [
     { to: l.to, label: l.label },
     ...(l.tabs ?? []).filter((t) => !t.hidden && !t.offBar).map((t) => ({ to: `${l.to}/${t.path}`, label: t.label, section: l.label }))
-  ]);
+  ])];
 
   return (
     <PortalProvider>
@@ -286,6 +283,7 @@ function Shell() {
               <Route path="/" element={<TodayPage />} />
               <Route path="/clienti" element={<ClientsPage />} />
               <Route path="/da-sanare" element={<IssuesPage />} />
+              <Route path="/primi-passi" element={<FirstStepsPage />} />
               <Route path="/mappa" element={<MapPage />} />
               <Route path="/clienti/nuovo-da-documento" element={<NewClientFromDocPage />} />
               <Route path="/clienti/:id/:tab?" element={<ClientRoute />} />

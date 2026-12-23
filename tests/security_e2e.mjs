@@ -84,6 +84,17 @@ try {
   const other2 = session(srv.base, 'SecTest/1.0');
   await other2.login('altroagente', 'Provvisoria1', 'AgenteProva2027');
   for (const what of ['view', 'preview']) check((await other2.call('GET', `/api/media/${heic.id}/${what}`)).status === 403, `foto HEIC di un altro agente: ${what} negato`);
+  // Indirizzi già presenti: solo quelli dei propri clienti
+  await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'RISERVATO', nome: 'UNO', residenzaVia: 'VIA RISERVATA', residenzaCiv: '9', residenzaComune: 'MANTOVA', residenzaProv: 'MN' });
+  const savedFor = async (who) => (await who.call('GET', '/api/map/saved?q=VIA%20RISERV')).body.suggestions.length;
+  check(await savedFor(A) === 1 && await savedFor(other2) === 0, 'indirizzi suggeriti: mai quelli dei clienti di altri');
+  // Propri dati: solo quelli anagrafici, mai ruolo, nome utente o stato
+  const self = await other2.call('PATCH', '/api/users/me', { nome: 'Altro', cognome: 'Agente', cellulare: '3331234567', role: 'admin', roleId: 1, username: 'capo', active: false, notes: 'x', newPassword: 'Cambiata2027' });
+  const row = (await A.call('GET', '/api/users')).body.users.find((u) => u.username === 'altroagente');
+  check(self.status === 200 && row?.cellulare === '3331234567' && row.role === 'agent' && row.active && !row.notes, 'propri dati: ruolo, utente, stato e note non si cambiano', JSON.stringify(self.body));
+  check(!('notes' in (await other2.call('GET', '/api/users/me')).body.profile), 'propri dati: le note dell\'amministratore non si vedono');
+  check((await other2.call('PATCH', '/api/users/me', { codiceFiscale: 'SBAGLIATO' })).status === 400, 'propri dati: codice fiscale errato rifiutato');
+  check((await other2.call('GET', '/api/users')).status === 403, 'propri dati: gli altri utenti restano riservati');
   check((await session(srv.base, 'SecTest/1.0').call('GET', `/api/media/${heic.id}/preview`)).status === 401, 'foto HEIC senza accesso: 401');
   for (const [label, data, status] of [['finta', 'non una foto vera', 422], ['troncata', photo.subarray(0, 300), 422], ['vuota', '', 422], ['enorme', fakeHeic({ declared: [20000, 20000] }), 413]]) {
     const r = await A.call('GET', `/api/media/${(await addPhoto(`${label}.heic`, data)).id}/preview`);

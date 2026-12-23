@@ -1,27 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FileUp, UserPlus } from 'lucide-react';
-import { api, can, type UserInfo } from '../api/client';
-import { useAuth } from '../context/AuthContext';
+import { api } from '../api/client';
 import { fmtDate, fmtDateTime, usePortal } from '../context/PortalContext';
 import { useOriginName } from '../context/ScopeContext';
 import { ContactBar } from '../components/ContactLinks';
-import { StepCircle } from '../components/StepCircle';
+import type { FirstStep } from '@shared/first-steps';
+import { FirstStepList, openSteps, type FirstStepsData } from '../components/FirstSteps';
 import { operationLabel } from '../components/StatusBadge';
 import { Button, buttonClass, LoadError, PageSkeleton, Stat, StatRow, CardHeader, PageHeader, cardClass, ScrollBox } from '../components/ui';
 import { locale, tr } from '../i18n';
 
-interface SetupInfo {
-  clients: number;
-  mandates: number;
-  portals: number;
-  portalAccounts: number;
-  orgNameSet: boolean;
-}
-
 interface TodayData {
   today: string;
-  setup?: SetupInfo;
   horizonDays: number;
   ko: Array<{ id: number; clientId: number | null; cliente: string; gestore: string; tipologia: string; stato: string; esito: string | null; dataContratto: string | null; podPdr: string | null; source: 'portale' | 'gestionale'; origin: string }>;
   koCount: number;
@@ -65,67 +56,39 @@ function Row({ to, title, meta, note, tone = 'text-muted', contact }: { contact?
 
 const SETUP_HIDDEN_KEY = 'oggi.primiPassiNascosti';
 
-/**
- * Primi passi (Fase 22): su un gestionale vuoto o appena installato guida l'utente nelle cose da fare per iniziare.
- * Compare finché manca un passo essenziale (mandati o clienti); si può nascondere.
- */
-function GettingStarted({ setup, user }: { setup: SetupInfo; user: UserInfo }) {
-  const [hidden, setHidden] = useState(() => localStorage.getItem(SETUP_HIDDEN_KEY) === '1');
-  const isAdmin = can(user, 'settings.manage');
-  // chi lavora su tutti i clienti senza essere amministratore (backoffice) di solito non ha mandati propri
-  const needsMandates = isAdmin || !can(user, 'clients.all');
-  const steps = [
-    ...(isAdmin ? [{ done: setup.orgNameSet, title: tr('Dati dell\'organizzazione'), text: tr('Nome mostrato nel gestionale e nome di riserva per le PDA.'), to: '/impostazioni/organizzazione', cta: tr('Apri Organizzazione') }] : []),
-    ...(needsMandates ? [{ done: setup.mandates > 0, title: tr('I tuoi mandati'), text: tr('Con quali fornitori o agenzie lavori: diretto con un fornitore oppure tramite agenzia.'), to: '/mandati/mandati', cta: tr('Aggiungi un mandato') }] : []),
-    ...(setup.portals > 0 ? [{ done: setup.portalAccounts > 0, title: tr('Portale dell\'agenzia (facoltativo)'), text: tr('Se la tua agenzia ha un portale, collegalo per ricevere stato delle pratiche, provvigioni e modulistica.'), to: '/mandati/accessi', cta: tr('Collega il portale') }] : []),
-    { done: setup.clients > 0, title: tr('I tuoi clienti'), text: tr('Importa l\'elenco che usavi finora (Excel o CSV), oppure crea le schede a mano o da una bolletta.'), to: '/clienti?nuovo=1', cta: tr('Nuovo cliente'), extra: { to: '/strumenti/importa', label: tr('Importa da Excel/CSV') } }
-  ];
-  const essentialMissing = (needsMandates && setup.mandates === 0) || setup.clients === 0;
-  if (!essentialMissing || hidden) return null;
-  const doneCount = steps.filter((s) => s.done).length;
+/** Primi passi: compare finché manca un passo necessario; si può nascondere e resta nel menu utente. */
+function GettingStarted({ steps, onHide }: { steps: FirstStep[]; onHide: () => void }) {
   return (
-    <section className="bg-white border border-line rounded-lg overflow-hidden" aria-labelledby="primi-passi">
+    <section className={`${cardClass} overflow-hidden`} aria-labelledby="primi-passi">
       <header className="px-4 py-3 border-b border-line flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 id="primi-passi" className="text-sm font-semibold text-slate-900">{tr('Primi passi')}</h2>
-          <p className="text-xs text-muted">{tr('{{doneCount}} di {{n}} fatti', { doneCount, n: steps.length })}</p>
+          <p className="text-xs text-muted">{tr('{{doneCount}} di {{n}} fatti', { doneCount: steps.filter((s) => s.state === 'fatto').length, n: steps.length })}</p>
         </div>
-        <Button variant="link" onClick={() => { localStorage.setItem(SETUP_HIDDEN_KEY, '1'); setHidden(true); }} className="text-xs text-brand-strong">
-          {tr('Nascondi')}
-        </Button>
+        <div className="flex gap-3">
+          <Link to="/primi-passi" className="text-xs font-medium text-brand hover:underline">{tr('Vedi tutto')}</Link>
+          <Button variant="link" onClick={onHide} className="text-xs text-brand-strong">{tr('Nascondi')}</Button>
+        </div>
       </header>
-      <ol className="divide-y divide-line">
-        {steps.map((s, i) => (
-          <li key={s.title} className="px-4 py-3 flex flex-wrap items-center gap-3">
-            <StepCircle n={i + 1} done={s.done} current={i === steps.findIndex((x) => !x.done)} />
-            <div className="min-w-0 flex-1">
-              <div className={`text-xs font-semibold ${s.done ? 'text-muted' : 'text-slate-900'}`}>{s.title}{s.done && <span className="sr-only"> {tr('(fatto)')}</span>}</div>
-              <div className="text-xs text-muted">{s.text}</div>
-            </div>
-            {!s.done && (
-              <div className="flex flex-wrap gap-2">
-                {'extra' in s && s.extra && (
-                  <Link to={s.extra.to} className={buttonClass('secondary', 'sm')}>{s.extra.label}</Link>
-                )}
-                <Link to={s.to} className={buttonClass(i === steps.findIndex((x) => !x.done) ? 'primary' : 'secondary', 'sm')}>{s.cta}</Link>
-              </div>
-            )}
-          </li>
-        ))}
-      </ol>
+      <FirstStepList steps={steps} />
     </section>
   );
 }
 
 export function TodayPage() {
   const originName = useOriginName();
-  const { user } = useAuth();
   const { readable, lastFinishedAt } = usePortal();
   const [data, setData] = useState<TodayData | null>(null);
+  const [first, setFirst] = useState<FirstStepsData | null>(null);
+  const [hidden, setHidden] = useState(() => localStorage.getItem(SETUP_HIDDEN_KEY) === '1');
+  // Prima si prepara l'app, poi si arriva alla prima pratica
+  const steps = [first?.admin, first?.agent].find((list) => openSteps(list) > 0);
 
   const [error, setError] = useState('');
   const load = () => {
     setError('');
+    // Un errore qui non deve togliere il resto della pagina
+    api<FirstStepsData>('/api/first-steps').then(setFirst).catch(() => setFirst(null));
     api<TodayData>('/api/dashboard/today').then(setData).catch((e) => setError((e as Error).message));
   };
   useEffect(load, [lastFinishedAt]);
@@ -155,9 +118,9 @@ export function TodayPage() {
         }
       />
 
-      {data?.setup && user && <GettingStarted setup={data.setup} user={user} />}
+      {steps && !hidden && <GettingStarted steps={steps} onHide={() => { localStorage.setItem(SETUP_HIDDEN_KEY, '1'); setHidden(true); }} />}
 
-      {readable.length > 0 && !readable.some((p) => p.account) && (!data?.setup || (data.setup.clients > 0 && data.setup.mandates > 0)) && (
+      {readable.length > 0 && !readable.some((p) => p.account) && first && !openSteps(first.agent) && (
         <div className="p-4 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs">
           <strong>{tr('Collega il tuo account {{name}}', { name: readable.map((p) => p.name).join(' · ') })}</strong> {tr('per ricevere automaticamente stato delle pratiche, provvigioni e modulistica aggiornata.')}{' '}
           <Link to="/mandati/accessi" className="font-semibold underline">{tr('Collega ora')}</Link>

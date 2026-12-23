@@ -16,9 +16,17 @@ const PASSWORD = 'AdminProva2027';
 const DATA = tempDataDir('wattly_ui_');
 // Servizio di mappe finto: conosce le vie di Mantova, delle altre città solo il comune
 const askedMap = [];
+const askedByMap = () => askedMap.filter((u) => !/CERCATA/i.test(u)).length;
 const mapServer = http.createServer((req, res) => {
   const q = new URL(req.url, 'http://localhost').searchParams;
   askedMap.push(req.url);
+  // Ricerca dalle schede: una via con il civico e una senza
+  if (/CERCATA/i.test(req.url)) {
+    const place = (village, postcode, house_number) => ({ lat: '45.2', lon: '10.7', address: { road: 'Via Cercata', village, postcode, house_number, 'ISO3166-2-lvl6': 'IT-MN' } });
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify([place('Goito', '46044', '7'), place('Suzzara', '46029')]));
+    return;
+  }
   // Stesso indirizzo, stesso punto: un secondo giro non deve spostare i segni
   const spot = Array.from(q.get('street') || q.get('q') || '', (x) => x.charCodeAt(0)).reduce((n, x) => (n * 31 + x) % 97, 7) / 1000;
   const inMantova = (q.get('city') || '').toUpperCase() === 'MANTOVA';
@@ -665,8 +673,8 @@ try {
       check(await p.eval("document.querySelectorAll('.leaflet-container .map-dot-privati').length") > 0 && await p.eval("document.querySelectorAll('.leaflet-container .map-dot-aziende, .leaflet-container .map-dot-misti').length") > 0, 'mappa: privati e aziende hanno colori diversi');
       check(await p.eval("(() => { const b = document.querySelector('.leaflet-container').getBoundingClientRect(); return [...document.querySelectorAll('.leaflet-marker-icon')].every((x) => { const r = x.getBoundingClientRect(); return r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom; }); })()"), 'mappa: si apre con tutti i punti in vista');
       const exact = places.length - (await A.call('GET', '/api/map/supplies')).body.places.filter((x) => x.precision !== 'civico').length;
-      const quick = askedMap.length;
-      check(exact > 0 && (await A.call('GET', '/api/map/supplies')).body.places.every((x) => !x.quick), 'mappa: dopo l\'aggiornamento veloce non resta nulla da cercare');
+      const quick = askedByMap();
+      check(exact > 0 && (await A.call('GET', '/api/map/supplies')).body.places.every((x) => !x.quick || !places.some((y) => y.key === x.key)), 'mappa: dopo l\'aggiornamento veloce non resta nulla da cercare');
       // Riquadro aperto mentre arrivano gli altri indirizzi: deve restare quello
       await p.eval("document.querySelector('.leaflet-marker-icon').click()");
       await p.until("!!document.querySelector('.leaflet-popup a.map-client')", 'riquadro con i clienti');
@@ -676,17 +684,17 @@ try {
       await p.eval("[...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent.includes('Ricontrolla tutto')).click()");
       await p.until("!!document.querySelector('main progress')", 'aggiornamento completo partito');
       await p.until("!document.querySelector('main progress')", 'aggiornamento completo finito', 60000);
-      check(askedMap.length >= quick + places.length, 'mappa: il completo ricontrolla tutti gli indirizzi', `${quick} ${askedMap.length}`);
+      check(askedByMap() >= quick + places.length, 'mappa: il completo ricontrolla tutti gli indirizzi', `${quick} ${askedByMap()}`);
       // Un riquadro chiuso resta nella pagina finché sfuma
       await new Promise((r) => setTimeout(r, 600));
       check(await p.eval("document.querySelector('.leaflet-popup')?.dataset.prova === '1' && !!document.querySelector('.leaflet-popup a.map-client')"), 'mappa: il riquadro resta aperto mentre arrivano gli indirizzi');
-      const n = askedMap.length;
+      const n = askedByMap();
       await p.eval("document.querySelector('.leaflet-popup a.map-client').click()");
       await p.until("/^\\/clienti\\/\\d+\\/utenze$/.test(location.pathname)", 'scheda aperta dalla mappa');
       await p.goto(`${srv.base}/clienti`);
       await p.eval("document.querySelector('main tbody button[aria-label^=\"Mostra sulla mappa\"]').click()");
       await p.until("!!document.querySelector('dialog[open] .map-dot')", 'mappa di un indirizzo');
-      check(askedMap.length === n, 'mappa: un indirizzo già cercato non si richiede');
+      check(askedByMap() === n, 'mappa: un indirizzo già cercato non si richiede');
       // Punto spostato con la tastiera e confermato
       const near = await p.eval("document.querySelector('dialog[open] h2').textContent");
       await p.click('button', 'Sposta il segno');
@@ -697,7 +705,7 @@ try {
       await p.see('Punto messo a mano');
       const byHand = (await A.call('GET', '/api/map/supplies')).body.places.find((x) => x.source === 'manuale');
       check(byHand?.address === near && byHand.precision === 'civico', 'mappa: punto a mano salvato', JSON.stringify(byHand));
-      check((await A.call('POST', '/api/map/locate', { address: near, refresh: true })).body.position.lat === byHand.lat && askedMap.length === n, 'mappa: una nuova ricerca non cambia il punto a mano');
+      check((await A.call('POST', '/api/map/locate', { address: near, refresh: true })).body.position.lat === byHand.lat && askedByMap() === n, 'mappa: una nuova ricerca non cambia il punto a mano');
       check((await A.call('PUT', '/api/map/position', { address: 'VIA DI NESSUNO 1, MANTOVA (MN)', lat: 45, lon: 10 })).status === 404, 'mappa: si spostano solo gli indirizzi delle proprie forniture');
       await p.click('button', 'Torna al punto di OpenStreetMap');
       await p.until("!document.querySelector('dialog[open]').textContent.includes('Punto messo a mano')", 'punto del servizio');
@@ -707,6 +715,78 @@ try {
       await p.goto(`${srv.base}/da-sanare`);
       check(await p.eval("document.querySelector('main').textContent.includes('Indirizzo di fornitura non trovato sulla mappa') && !!document.querySelector('main button[aria-label^=\"Mostra sulla mappa\"]')"), 'da sanare: indirizzi non trovati, con la mappa accanto');
       check(p.errors.length === 0, 'mappa: nessun errore JavaScript', p.errors[0]);
+    }),
+
+    group('Ricerca indirizzo', async () => {
+      const p = await browser.newPage();
+      await p.signIn(srv.base, 'colori', PASSWORD);
+      const cl = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'INDIRIZZO', nome: 'PROVA', residenzaVia: 'VIA CONOSCIUTA', residenzaCiv: '3', residenzaCap: '46100', residenzaComune: 'MANTOVA', residenzaProv: 'MN' })).body.client;
+      const asked = () => askedMap.filter((u) => /CERCATA/i.test(u)).length;
+      const options = "[...document.querySelectorAll('[role=option]')].map((o) => o.textContent)";
+      const value = (label) => p.eval(`__t.field(${JSON.stringify(label)}).value`);
+      await p.goto(`${srv.base}/clienti/${cl.id}/anagrafica`);
+      await p.fill('Via di residenza', 'VIA CERCATA');
+      await new Promise((r) => setTimeout(r, 700));
+      check(asked() === 0, 'indirizzo: scrivendo non parte nessuna richiesta esterna');
+      await p.fill('Civico', '7');
+      await p.eval("__t.field('Via di residenza').focus()");
+      await p.press('Enter');
+      await p.until(`${options}.length === 2`, 'proposte');
+      check(asked() === 1 && /Civico esatto/.test((await p.eval(options))[0]) && /Solo la via/.test((await p.eval(options))[1]), 'indirizzo: Invio cerca una volta e dice quanto è preciso', JSON.stringify(await p.eval(options)));
+      await p.press('ArrowDown');
+      await p.press('Enter');
+      await p.see('Trovato sulla mappa al civico esatto');
+      const got = [await value('Via di residenza'), await value('Civico'), await value('CAP'), await p.eval("document.querySelector('main input[aria-label=Comune]').value"), await value('Provincia')];
+      check(got.join('|') === 'VIA CERCATA|7|46044|GOITO|MN', 'indirizzo: la scelta compila tutti i campi', got.join('|'));
+      await p.fill('Via di residenza', 'VIA CONOSC');
+      await p.until(`${options}.some((o) => o.includes('VIA CONOSCIUTA 3'))`, 'indirizzi già presenti');
+      check(asked() === 1, 'indirizzo: quelli già presenti si propongono senza richieste esterne');
+      await p.press('Escape');
+      await p.until("!document.querySelector('[role=option]')", 'elenco chiuso');
+      // Non trovato: si scrive a mano
+      await p.eval("(() => { const e = document.querySelector('main input[aria-label=Comune]'); e.focus(); e.select(); })()");
+      await p.cmd('Input.insertText', { text: 'VERONA' });
+      await p.press('Escape');
+      await p.fill('Via di residenza', 'VIA INESISTENTE');
+      await p.click('button', "Cerca l'indirizzo su OpenStreetMap");
+      await p.see('Indirizzo non trovato: puoi scriverlo a mano');
+      check(await value('Via di residenza') === 'VIA INESISTENTE', 'indirizzo: non trovato, resta quello scritto a mano');
+      check(p.errors.length === 0, 'indirizzo: nessun errore JavaScript', p.errors[0]);
+    }),
+
+    group('Primi passi', async () => {
+      const p = await browser.newPage();
+      await p.signIn(srv.base, 'colori', PASSWORD);
+      await p.goto(`${srv.base}/primi-passi`);
+      await p.see('Preparare Wattly');
+      await p.see('A che punto sono gli agenti');
+      // Dall'utente nuovo alla scheda da consegnare
+      await p.goto(`${srv.base}/impostazioni/utenti`);
+      await p.click('button', 'Nuovo utente');
+      await p.fill('Username (per l\'accesso) *', 'nuovoagente');
+      await p.fill('Password provvisoria *', 'Provvisoria2027');
+      await p.fill('Nome', 'Nuovo');
+      await p.fill('Cognome', 'Arrivato');
+      await p.click('button', 'Crea utente');
+      await p.see('Utente creato: cosa consegnargli');
+      check(await p.eval("['nuovoagente', 'Provvisoria2027', 'Primi passi'].every((x) => document.querySelector('main').textContent.includes(x))"), 'primi passi: creato l\'agente si vede cosa consegnargli');
+      await session(srv.base, 'UiTest/1.0').login('nuovoagente', 'Provvisoria2027', PASSWORD);
+      const q = await browser.newPage();
+      await q.signIn(srv.base, 'nuovoagente', PASSWORD);
+      await q.see('0 di 5 fatti');
+      await q.click('link', 'Completa i miei dati');
+      await q.fill('Codice fiscale', 'RSSMRA80A01F205');
+      await q.click('button', 'Salva i miei dati');
+      await q.see('Codice fiscale non valido');
+      await q.fill('Codice fiscale', 'RSSMRA80A01F205X');
+      await q.fill('Cellulare', '3331234567');
+      await q.fill('Email', 'nuovo@example.com');
+      await q.click('button', 'Salva i miei dati');
+      await q.see('I tuoi dati sono salvati');
+      await q.goto(`${srv.base}/primi-passi`);
+      const texts = "[...document.querySelectorAll('main ol > li')].map((x) => x.textContent)";
+      check(/I miei dati · fatto/.test((await q.eval(texts))[0]) && !(await q.eval("document.querySelector('main').textContent")).includes('Preparare Wattly'), 'primi passi: i propri dati validi chiudono il passo; l\'agente non vede quelli dell\'amministratore', JSON.stringify(await q.eval(texts)));
+      check(p.errors.length === 0 && q.errors.length === 0, 'primi passi: nessun errore JavaScript', p.errors[0] || q.errors[0]);
     }),
 
     group('Loghi dal sito', async () => {

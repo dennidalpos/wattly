@@ -67,7 +67,7 @@ function formOf(u: UserRow | null, defaultRoleId: string): UserForm {
 }
 
 /** Pannello di creazione/modifica di un utente. */
-function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; roles: RoleRow[]; onClose: () => void; onSaved: (msg: string) => void }) {
+function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; roles: RoleRow[]; onClose: () => void; onSaved: (msg: string, created?: { username: string; password: string; agent: boolean }) => void }) {
   const confirm = useConfirm();
   const agentRoleId = String(roles.find((r) => r.slug === 'agent')?.id || roles[0]?.id || '');
   const [f, setF] = useState<UserForm>(() => formOf(user, agentRoleId));
@@ -92,7 +92,7 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
     try {
       await api(user ? `/api/users/${user.id}` : '/api/users', { method: user ? 'PATCH' : 'POST', body: JSON.stringify(body) });
       snap.markSaved();
-      onSaved(user ? tr('Scheda utente salvata.') : tr('Utente "{{username}}" creato. Password provvisoria: {{password}} (da cambiare al primo accesso).', { username: f.username, password: f.password }));
+      onSaved(user ? tr('Scheda utente salvata.') : '', user ? undefined : { username: f.username, password: f.password, agent: f.roleId === agentRoleId });
     } catch (e2) {
       const field = e2 instanceof ApiError ? (e2.data.field as string | undefined) : undefined;
       setErr({ field, text: (e2 as Error).message });
@@ -338,7 +338,9 @@ export function UsersAdminPage() {
   };
   useEffect(() => { void load(); }, []);
 
-  const flash = (m: string, isErr = false) => { setMsg(isErr ? '' : m); setErr(isErr ? m : ''); setOrphanOf(null); };
+  /** Utente appena creato: cosa consegnargli */
+  const [handover, setHandover] = useState<{ username: string; password: string; agent: boolean } | null>(null);
+  const flash = (m: string, isErr = false) => { setHandover(null); setMsg(isErr ? '' : m); setErr(isErr ? m : ''); setOrphanOf(null); };
 
   const filtered = useMemo(() => {
     const n = search.trim().toLowerCase();
@@ -433,6 +435,23 @@ export function UsersAdminPage() {
         </div>
       )}
 
+      {handover && (
+        <section role="status" className={`${cardClass} overflow-hidden border-emerald-300`}>
+          <CardHeader title={tr('Utente creato: cosa consegnargli')} actions={<IconButton label={tr('Chiudi')} onClick={() => setHandover(null)}><X className="w-4 h-4" /></IconButton>} />
+          <div className="p-4 space-y-3 text-xs">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 select-text">
+              <dt className="text-muted">{tr('Indirizzo')}</dt><dd className="font-mono">{location.origin}{['localhost', '127.0.0.1'].includes(location.hostname) && <span className="font-sans text-muted"> · {tr('da un altro PC metti l\'indirizzo IP di questo al posto di localhost')}</span>}</dd>
+              <dt className="text-muted">{tr('Nome utente')}</dt><dd className="font-mono font-semibold">{handover.username}</dd>
+              <dt className="text-muted">{tr('Password provvisoria')}</dt><dd className="font-mono font-semibold">{handover.password}</dd>
+            </dl>
+            <p>{handover.agent
+              ? tr('Al primo accesso sceglierà la sua password. Poi troverà i Primi passi: i suoi dati, il mandato, il primo cliente, la prima fornitura e la prima pratica.')
+              : tr('Al primo accesso sceglierà la sua password.')} {tr('La password non si potrà più rivedere: al bisogno se ne genera un\'altra.')}</p>
+            <Link to="/primi-passi" className="font-medium text-brand hover:underline">{tr('Segui a che punto è in Primi passi')}</Link>
+          </div>
+        </section>
+      )}
+
           <div className={`${cardClass} overflow-hidden`}>
             <CardHeader
               title={tr('Utenti del gestionale')}
@@ -455,7 +474,7 @@ export function UsersAdminPage() {
           user={panel.user}
           roles={roles}
           onClose={() => setPanel(null)}
-          onSaved={async (m) => { setPanel(null); flash(m); await load(); }}
+          onSaved={async (m, created) => { setPanel(null); flash(created ? '' : m); setHandover(created ?? null); await load(); }}
         />
       )}
     </div>

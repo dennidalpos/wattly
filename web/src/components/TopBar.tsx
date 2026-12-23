@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Bell, CalendarClock, CircleUserRound, CircleX, FileUp, LogOut, Menu as MenuIcon, Palette, Plus, RotateCcw, Search, SlidersHorizontal, UserPlus, UserRound } from 'lucide-react';
+import { AlertTriangle, Bell, CalendarClock, CircleUserRound, CircleX, FileUp, ListChecks, LogOut, Menu as MenuIcon, Palette, Plus, RotateCcw, Search, SlidersHorizontal, UserPlus, UserRound } from 'lucide-react';
 import { useMenuCounts } from '../context/MenuCounts';
 import { usePortal } from '../context/PortalContext';
 import { ScopeMenu } from '../context/ScopeContext';
@@ -101,6 +101,7 @@ export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: str
             <div className="font-medium text-slate-900 truncate">{user.name}</div>
             {user.role !== user.name && <div className="text-muted truncate">{user.role}</div>}
           </div>
+          <Item to="/primi-passi" icon={ListChecks}>{tr('Primi passi')}</Item>
           <Item to="/impostazioni/account" icon={UserRound}>{tr('Il mio account')}</Item>
           <Item to="/impostazioni/preferenze" icon={SlidersHorizontal}>{tr('Preferenze')}</Item>
           <LanguageSelect onPick={saveLanguage} className="px-3 py-1.5 text-slate-700" />

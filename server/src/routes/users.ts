@@ -156,6 +156,22 @@ function displayName(nome: unknown, cognome: unknown, ragione: unknown, typed: u
   return person || String(ragione ?? '').trim() || String(typed ?? '').trim();
 }
 
+/** Colonne da aggiornare con i dati anagrafici del body, nome mostrato compreso. */
+function profileChanges(b: Row, target: Row): Record<string, unknown> {
+  const profile = profileFrom(b, fieldError);
+  if (profile.email && loginTaken(profile.email, Number(target.id))) throw new HttpError(409, 'Esiste già un utente con questa email', { field: 'email' });
+  const set: Record<string, unknown> = Object.fromEntries(Object.entries(profile).map(([k, v]) => [PROFILE_COLS[k], v]));
+  const now = { ...target, ...set };
+  const name = displayName(now.nome, now.cognome, now.ragione_sociale, b.fullName ?? target.full_name);
+  if (name.length < 2) fieldError('nome', 'Scrivi nome e cognome (o la ragione sociale)');
+  return { ...set, full_name: name };
+}
+
+function updateUser(id: number, set: Record<string, unknown>) {
+  const keys = Object.keys(set);
+  if (keys.length) sqlite.prepare(`UPDATE users SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...(Object.values(set) as Array<string | number | null>), id);
+}
+
 function resolveRole(body: Row): number | undefined {
   if (body.roleId !== undefined && body.roleId !== null && body.roleId !== '') {
     const id = Number(body.roleId);
@@ -179,6 +195,20 @@ usersRouter.get('/assignable', requirePermission('clients.all', 'clients.assign'
 usersRouter.get('/', requirePermission('clients.all', 'clients.assign', 'users.manage'), (_req, res) => {
   const rows = sqlite.prepare(`${USER_SQL} ORDER BY u.active DESC, u.full_name`).all() as Row[];
   res.json({ users: rows.map(decorate) });
+});
+
+/** I propri dati anagrafici: chiunque vede e cambia solo i suoi, mai nome utente, ruolo, stato o note dell'amministratore. */
+const OWN_KEYS = Object.keys(PROFILE_COLS).filter((k) => k !== 'notes');
+const ownProfile = (id: number) => {
+  const r = sqlite.prepare('SELECT * FROM users WHERE id = ?').get(id) as Row;
+  return Object.fromEntries(OWN_KEYS.map((k) => [k, r[PROFILE_COLS[k]] ?? null]));
+};
+usersRouter.get('/me', requireAuth, (req, res) => { res.json({ profile: ownProfile(req.user!.id) }); });
+usersRouter.patch('/me', requireAuth, (req, res) => {
+  const id = req.user!.id, body = (req.body || {}) as Row;
+  const own = Object.fromEntries(OWN_KEYS.filter((k) => k in body).map((k) => [k, body[k]]));
+  updateUser(id, profileChanges(own, sqlite.prepare('SELECT * FROM users WHERE id = ?').get(id) as Row));
+  res.json({ profile: ownProfile(id) });
 });
 
 usersRouter.get('/:id', requirePermission('users.manage'), (req, res) => {
@@ -223,13 +253,7 @@ usersRouter.patch('/:id', requirePermission('users.manage'), (req, res) => {
     if (loginTaken(u.data, id)) throw new HttpError(409, 'Username già in uso', { field: 'username' });
     set.username = u.data;
   }
-  const profile = profileFrom(b, fieldError);
-  if (profile.email && loginTaken(profile.email, id)) throw new HttpError(409, 'Esiste già un utente con questa email', { field: 'email' });
-  for (const [k, v] of Object.entries(profile)) set[PROFILE_COLS[k]] = v;
-  const merged = { nome: target.nome, cognome: target.cognome, ragione: target.ragione_sociale, ...('nome' in profile ? { nome: profile.nome } : {}), ...('cognome' in profile ? { cognome: profile.cognome } : {}), ...('ragioneSociale' in profile ? { ragione: profile.ragioneSociale } : {}) };
-  const name = displayName(merged.nome, merged.cognome, merged.ragione, b.fullName ?? target.full_name);
-  if (name.length < 2) fieldError('nome', 'Scrivi nome e cognome (o la ragione sociale)');
-  set.full_name = name;
+  Object.assign(set, profileChanges(b, target));
 
   const newRole = resolveRole(b);
   const active = typeof b.active === 'boolean' ? b.active : undefined;
@@ -247,8 +271,7 @@ usersRouter.patch('/:id', requirePermission('users.manage'), (req, res) => {
     set.password_hash = hashPassword(p);
     set.must_change_password = 1;
   }
-  const keys = Object.keys(set);
-  if (keys.length) sqlite.prepare(`UPDATE users SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...(Object.values(set) as Array<string | number | null>), id);
+  updateUser(id, set);
   // Nuova password, disattivazione o cambio ruolo: le sessioni aperte vengono chiuse (nuovo accesso con i nuovi permessi)
   if (b.newPassword !== undefined || active === false || (newRole !== undefined && newRole !== Number(target.role_id))) {
     sqlite.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);

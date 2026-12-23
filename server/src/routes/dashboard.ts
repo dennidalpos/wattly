@@ -213,21 +213,8 @@ dashboardRouter.get('/today', (req, res) => {
     )
     .get(today, in30) as { n: number };
 
-  // 6. Primi passi (gestionale vuoto / primo avvio): cosa manca all'utente per iniziare
-  const count = (sql: string, ...p: unknown[]) => {
-    try { return ((sqlite.prepare(sql).get(...(p as never[])) as { n: number }).n) || 0; } catch { return 0; }
-  };
-  const setup = {
-    clients: count(`SELECT COUNT(*) as n FROM clients c WHERE 1=1${cScope}`, ...args),
-    mandates: count(`SELECT COUNT(*) as n FROM agent_mandates WHERE user_id = ?`, user.id),
-    portals: count(`SELECT COUNT(*) as n FROM portals WHERE active = 1 AND adapter <> 'solo-link'`),
-    portalAccounts: count(`SELECT COUNT(*) as n FROM portal_accounts WHERE user_id = ?`, user.id),
-    orgNameSet: Boolean(settings.agencyName.trim())
-  };
-
   res.json({
     today,
-    setup,
     horizonDays: settings.expiryWarningDays,
     ko: ko.slice(0, 30),
     koCount: ko.length,

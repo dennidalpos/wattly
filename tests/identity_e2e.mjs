@@ -147,8 +147,8 @@ try {
   chk.check(r.status === 404, 'revisione dati dai documenti non più disponibile', r.status);
 
   // 12. (Fase 22) Oggi: primi passi su gestionale nuovo
-  r = await ag2.call('GET', '/api/dashboard/today');
-  chk.check(r.status === 200 && r.body.setup && r.body.setup.mandates === 0 && r.body.setup.clients >= 1 && typeof r.body.setup.portals === 'number', 'Oggi: dati dei primi passi', JSON.stringify(r.body.setup));
+  r = await ag2.call('GET', '/api/first-steps');
+  chk.check(r.status === 200 && !r.body.admin && r.body.agents.length === 0 && r.body.agent.find((s) => s.key === 'mandato').state === 'daFare' && r.body.agent.find((s) => s.key === 'cliente').clientId > 0, 'primi passi dell\'agente, senza quelli dell\'amministratore', JSON.stringify(r.body));
 
   // 12b. Oggi: pratiche KO inserite a mano e scadenze, con gli stessi conteggi degli elenchi che si aprono
   const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
