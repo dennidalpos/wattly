@@ -1802,5 +1802,13 @@
   "Manca un'email valida nella scheda del cliente.": "The client record has no valid email address.",
   "Manca il telefono nella scheda del cliente.": "The client record has no phone number.",
   "Serve un numero di cellulare nella scheda del cliente.": "The client record needs a mobile number.",
-  "Contatta {{name}}": "Contact {{name}}"
+  "Contatta {{name}}": "Contact {{name}}",
+  "Agenzia · portale {{name}}": "Agency · {{name}} portal",
+  "Portale senza agenzia": "Portal without an agency",
+  "Pratiche da collegare a un mandato": "Contracts to link to a mandate",
+  "Mandato mostrato: {{name}}": "Mandate shown: {{name}}",
+  "Vedi solo: {{name}}": "Showing only: {{name}}",
+  "Mostra tutti": "Show all",
+  "Senza mandato": "Without a mandate",
+  "Agenzia": "Agency"
 }

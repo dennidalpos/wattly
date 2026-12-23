@@ -4,6 +4,7 @@ import { FileUp, UserPlus } from 'lucide-react';
 import { api, can, type UserInfo } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { fmtDate, fmtDateTime, usePortal } from '../context/PortalContext';
+import { useOriginName } from '../context/ScopeContext';
 import { ContactBar } from '../components/ContactLinks';
 import { StepCircle } from '../components/StepCircle';
 import { operationLabel } from '../components/StatusBadge';
@@ -22,11 +23,11 @@ interface TodayData {
   today: string;
   setup?: SetupInfo;
   horizonDays: number;
-  ko: Array<{ id: number; clientId: number | null; cliente: string; gestore: string; tipologia: string; stato: string; esito: string | null; dataContratto: string | null; podPdr: string | null; source: 'portale' | 'gestionale' }>;
+  ko: Array<{ id: number; clientId: number | null; cliente: string; gestore: string; tipologia: string; stato: string; esito: string | null; dataContratto: string | null; podPdr: string | null; source: 'portale' | 'gestionale'; origin: string }>;
   koCount: number;
   expiringCount: number;
-  changes: Array<{ id: number; clientId: number | null; cliente: string; gestore: string; tipologia: string; da: string; a: string; quando: string }>;
-  expiring: Array<{ id: number; clientId: number; cliente: string; contactPhone: string | null; contactEmail: string | null; fornitore: string; offerta: string | null; commodity: string; scadenza: string; podPdr: string | null }>;
+  changes: Array<{ id: number; clientId: number | null; cliente: string; gestore: string; tipologia: string; da: string; a: string; quando: string; origin: string }>;
+  expiring: Array<{ id: number; clientId: number; cliente: string; contactPhone: string | null; contactEmail: string | null; fornitore: string; offerta: string | null; commodity: string; scadenza: string; podPdr: string | null; origin: string }>;
   expiredCount: number;
   docs: Array<{ clientId: number; cliente: string; contactPhone: string | null; contactEmail: string | null; scadenza: string }>;
   openOnPortal: number;
@@ -117,6 +118,7 @@ function GettingStarted({ setup, user }: { setup: SetupInfo; user: UserInfo }) {
 }
 
 export function TodayPage() {
+  const originName = useOriginName();
   const { user } = useAuth();
   const { readable, lastFinishedAt } = usePortal();
   const [data, setData] = useState<TodayData | null>(null);
@@ -182,7 +184,7 @@ export function TodayPage() {
             <Section title={tr('Da ricontattare')} count={data.expiringCount} empty={tr('Nessuna fornitura in scadenza.')} link={{ to: '/pratiche/scadenze?filter=due', label: tr('Apri lo Scadenzario') }}>
               {data.expiring.map((e) => (
                 <Row key={e.id} to={`/clienti/${e.clientId}`} title={e.cliente} contact={e}
-                  meta={`${tr(e.commodity)} ${e.fornitore}${e.offerta ? ` · ${e.offerta}` : ''}`}
+                  meta={[`${tr(e.commodity)} ${e.fornitore}`, e.offerta, originName(e.origin)].filter(Boolean).join(' · ')}
                   note={e.scadenza < data.today ? tr('scaduta {{scadenza}}', { scadenza: fmtDate(e.scadenza) }) : fmtDate(e.scadenza)}
                   tone={e.scadenza < data.today ? 'font-medium text-rose-700' : 'text-slate-700'} />
               ))}
@@ -192,7 +194,7 @@ export function TodayPage() {
               <Section title={tr('Pratiche KO')} count={data.koCount} empty={tr('Nessuna pratica KO.')} link={{ to: koLink, label: tr('Vedi tutte') }}>
                 {data.ko.map((k) => (
                   <Row key={`${k.source}-${k.id}`} to={k.clientId ? `/clienti/${k.clientId}/pratiche` : null} title={k.cliente}
-                    meta={`${k.gestore} · ${k.source === 'gestionale' ? operationLabel(k.tipologia) : k.tipologia}${k.esito ? ` · ${k.esito}` : ''}`} note={fmtDate(k.dataContratto)} />
+                    meta={`${k.gestore} · ${k.source === 'gestionale' ? operationLabel(k.tipologia) : k.tipologia}${k.esito ? ` · ${k.esito}` : ''}${originName(k.origin) && ` · ${originName(k.origin)}`}`} note={fmtDate(k.dataContratto)} />
                 ))}
               </Section>
 
@@ -206,7 +208,7 @@ export function TodayPage() {
               <Section title={tr('Cambi di stato, ultimi 7 giorni')} count={data.changes.length} empty={tr('Nessun cambio di stato dal portale.')} link={{ to: '/pratiche/portale', label: tr('Stato sul portale') }}>
                 {data.changes.map((c) => (
                   <Row key={c.id} to={c.clientId ? `/clienti/${c.clientId}` : null} title={c.cliente}
-                    meta={`${c.gestore} · ${c.tipologia} · ${c.da} → ${c.a}`} note={fmtDate(c.quando?.slice(0, 10))} />
+                    meta={[c.gestore, c.tipologia, `${c.da} → ${c.a}`, originName(c.origin)].filter(Boolean).join(' · ')} note={fmtDate(c.quando?.slice(0, 10))} />
                 ))}
               </Section>
             </div>

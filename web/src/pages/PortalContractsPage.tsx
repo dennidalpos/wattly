@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, can } from '../api/client';
+import { OriginTag } from '../context/ScopeContext';
 import { ColumnPicker } from '../components/ColumnPicker';
 import { choiceClass, DataTable, LoadError, SearchInput, useDataTable, type DataColumn, InfoTip, cardClass } from '../components/ui';
 import { useRememberedFilter } from '../context/PreferencesContext';
@@ -12,6 +13,7 @@ import { fmtDate, fmtDateTime, fmtEuro, usePortal } from '../context/PortalConte
 import { tr } from '../i18n';
 
 interface Row {
+  origin: string;
   id: number;
   contractCode: string | null;
   dataContratto: string | null;
@@ -93,7 +95,7 @@ export function PortalContractsPage() {
         </>
       )
     },
-    { key: 'gestore', label: tr('Mandante / tipo'), sortValue: (r) => r.gestore || '', render: (r) => <>{r.gestore}<div className="text-xs text-muted">{[r.profilo, r.tipologia].filter(Boolean).join(' · ')}</div></> },
+    { key: 'gestore', label: tr('Mandante / tipo'), sortValue: (r) => r.gestore || '', render: (r) => <>{r.gestore}<div className="text-xs text-muted">{[r.profilo, r.tipologia].filter(Boolean).join(' · ')}</div><OriginTag origin={r.origin} /></> },
     { key: 'offerta', label: tr('Offerta'), defaultVisible: false, className: 'max-w-[220px] truncate', sortValue: (r) => r.offerta || '', render: (r) => <span title={r.offerta || ''}>{r.offerta || '—'}</span> },
     { key: 'podPdr', label: tr('POD/PDR'), className: 'font-mono', sortValue: (r) => r.podPdr || '', render: (r) => r.podPdr || '—' },
     { key: 'dataContratto', label: tr('Data contratto'), className: 'whitespace-nowrap', sortValue: (r) => r.dataContratto || '', render: (r) => fmtDate(r.dataContratto) },

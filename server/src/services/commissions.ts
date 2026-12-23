@@ -1,4 +1,5 @@
 import { sqlite } from '../db/connection.js';
+import { contractOrigin, portalRowFilter, portalRowOrigin, type Scope } from './data-scope.js';
 
 /**
  * Righe con provvigione: quelle del portale, le pratiche dei mandati senza portale (D5) e quelle senza mandato
@@ -14,7 +15,7 @@ export const COMMISSION_ROWS = `
                 WHEN LOWER(stato) LIKE 'ko%' THEN 'ko'
                 WHEN LOWER(stato) LIKE '%pagat%' THEN 'pagato'
                 WHEN LOWER(stato) LIKE '%fattur%' THEN 'fatturare'
-                ELSE 'lavorazione' END as gruppo
+                ELSE 'lavorazione' END as gruppo, ${portalRowOrigin('portal_contracts')} as origine
     FROM portal_contracts
     UNION ALL
     SELECT c.assigned_agent_id, c.supplier_name,
@@ -25,7 +26,7 @@ export const COMMISSION_ROWS = `
            CASE WHEN c.status = 'KO' THEN 'ko'
                 WHEN c.status = 'PAGATO' OR c.commission_paid > 0 THEN 'pagato'
                 WHEN c.status = 'DA_FATTURARE' THEN 'fatturare'
-                ELSE 'lavorazione' END
+                ELSE 'lavorazione' END, ${contractOrigin('c')}
     FROM contracts c
     LEFT JOIN agent_mandates m ON m.id = c.mandate_id
     LEFT JOIN agencies a ON a.id = m.agency_id
@@ -36,14 +37,17 @@ export const COMMISSION_ROWS = `
       AND NOT EXISTS (SELECT 1 FROM portal_contracts pc WHERE pc.contract_id = c.id)
   )`;
 
+/** Filtro sulle `righe` per il portale o mandato scelto. */
+export const commissionFilter = (scope: Scope) => (scope ? ` AND origine = '${scope}'` : '');
+
 /** Pagato e in arrivo (da fatturare + in lavorazione), in totale e per fornitore, per il Riepilogo. */
-export function commissionSummary(agentId: number | null): { paid: number; expected: number; paidBySupplier: Map<string, number> } {
+export function commissionSummary(agentId: number | null, scope: Scope = null): { paid: number; expected: number; paidBySupplier: Map<string, number> } {
   const rows = sqlite
     .prepare(
       `${COMMISSION_ROWS}
        SELECT gestore, SUM(CASE WHEN gruppo = 'pagato' THEN importo END) as pagate,
          SUM(CASE WHEN gruppo IN ('fatturare', 'lavorazione') THEN importo END) as attese
-       FROM righe WHERE ${agentId === null ? '1=1' : 'user_id = ?'} GROUP BY gestore`
+       FROM righe WHERE ${agentId === null ? '1=1' : 'user_id = ?'}${commissionFilter(scope)} GROUP BY gestore`
     )
     .all(...(agentId === null ? [] : [agentId])) as Array<{ gestore: string | null; pagate: number | null; attese: number | null }>;
   // Il portale può scrivere il fornitore in modo diverso dal catalogo: vale il nome più usato sulle pratiche collegate
@@ -80,7 +84,7 @@ export interface PortalTotals {
  * Totali contati come nella dashboard del portale, per confrontarli a colpo d'occhio: pagato + da fatturare insieme,
  * senza KO, e con l'archivio (contratti più vecchi, che la dashboard non conta) a parte.
  */
-export function portalTotals(agentId: number | null): PortalTotals[] {
+export function portalTotals(agentId: number | null, scope: Scope = null): PortalTotals[] {
   return sqlite
     .prepare(
       `WITH r AS (
@@ -91,7 +95,7 @@ export function portalTotals(agentId: number | null): PortalTotals[] {
                 WHEN LOWER(pc.tipologia) LIKE '%power%' OR LOWER(pc.tipologia) LIKE '%luce%' THEN 'luce'
                 ELSE 'altro' END as tipo
          FROM portal_contracts pc JOIN portals p ON p.id = pc.portal_id
-         WHERE LOWER(COALESCE(pc.stato, '')) NOT LIKE 'ko%' ${agentId === null ? '' : 'AND pc.user_id = ?'}
+         WHERE LOWER(COALESCE(pc.stato, '')) NOT LIKE 'ko%' ${agentId === null ? '' : 'AND pc.user_id = ?'}${portalRowFilter(scope)}
        )
        SELECT portale, ROUND(TOTAL(importo) FILTER (WHERE NOT arch), 2) as importo, COUNT(*) FILTER (WHERE NOT arch) as contratti,
          ROUND(TOTAL(importo) FILTER (WHERE NOT arch AND tipo IN ('luce', 'gas')), 2) as energiaImporto,

@@ -54,9 +54,18 @@ async function errorOf(res: Response, fallback: string): Promise<ApiError> {
   return new ApiError(res.status, msg, data);
 }
 
+/** Portale o mandato scelto nella barra in alto, inviato con ogni richiesta: lo usa solo chi mostra pratiche, provvigioni e moduli. */
+let dataScope = '';
+export function setDataScope(scope: string): void { dataScope = scope; }
+const baseHeaders = (isFormData: boolean): Record<string, string> => ({
+  'X-Wattly-Lang': lang,
+  ...(dataScope ? { 'X-Wattly-Scope': dataScope } : {}),
+  ...(isFormData ? {} : { 'Content-Type': 'application/json' })
+});
+
 export async function api<T = unknown>(url: string, options: RequestInit = {}): Promise<T> {
   const isFormData = options.body instanceof FormData;
-  const headers: Record<string, string> = { 'X-Wattly-Lang': lang, ...(isFormData ? {} : { 'Content-Type': 'application/json' }) };
+  const headers = baseHeaders(isFormData);
   const res = await fetch(url, {
     credentials: 'include',
     ...options,
@@ -74,7 +83,7 @@ export async function api<T = unknown>(url: string, options: RequestInit = {}): 
 
 export async function apiDownloadBlob(url: string, options: RequestInit = {}, defaultFilename = 'download.bin'): Promise<void> {
   const isFormData = options.body instanceof FormData;
-  const headers: Record<string, string> = { 'X-Wattly-Lang': lang, ...(isFormData ? {} : { 'Content-Type': 'application/json' }) };
+  const headers = baseHeaders(isFormData);
   const res = await fetch(url, {
     credentials: 'include',
     ...options,

@@ -7,6 +7,7 @@ import { MODULISTICA_DIR, sqlite } from '../db/connection.js';
 import { HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
 import { contentDisposition, safeFileType } from '../middleware/security.js';
 import { computeOfferStatus } from '../services/offer-status.js';
+import { documentFilter, documentOrigin, scopeOf } from '../services/data-scope.js';
 import { dropThumbnails, hasThumbnail, thumbnail } from '../services/thumbnails.js';
 
 export const modulisticaRouter = Router();
@@ -59,6 +60,7 @@ interface ModulisticaDbRow {
   local_path: string | null;
   box_url: string | null;
   portal_id: number | null;
+  origin?: string | null;
   synced_at: string;
 }
 
@@ -81,6 +83,7 @@ modulisticaRouter.get('/', (req, res) => {
 
   const where: string[] = [req.query.showRemoved === '1' ? '1=1' : 'removed_at IS NULL'];
   const params: Array<string | number> = [];
+  const inScope = documentFilter(scopeOf(req));
 
   if (supplierSlug) {
     where.push("LOWER(COALESCE(supplier_slug, '')) = ?");
@@ -102,8 +105,8 @@ modulisticaRouter.get('/', (req, res) => {
 
   const allRows = sqlite
     .prepare(
-      `SELECT * FROM modulistica_items
-       WHERE ${where.join(' AND ')}
+      `SELECT *, ${documentOrigin('modulistica_items')} as origin FROM modulistica_items
+       WHERE ${where.join(' AND ')}${inScope}
        ORDER BY supplier_label ASC, category ASC, file_name ASC`
     )
     .all(...params) as unknown as ModulisticaDbRow[];
@@ -127,6 +130,7 @@ modulisticaRouter.get('/', (req, res) => {
       isLocal: Boolean(localFile),
       hasThumb: Boolean(localFile && hasThumbnail(localFile)),
       boxUrl: r.box_url,
+      origin: r.origin,
       fromPortal: Boolean(r.portal_id || r.box_url),
       syncedAt: r.synced_at
     };
@@ -169,7 +173,7 @@ modulisticaRouter.get('/', (req, res) => {
   const archiveSuppliers = sqlite
     .prepare(
       `SELECT LOWER(supplier_slug) as slug, MIN(supplier_label) as label FROM modulistica_items
-       WHERE removed_at IS NULL AND COALESCE(supplier_slug, '') <> '' GROUP BY LOWER(supplier_slug) ORDER BY 2`
+       WHERE removed_at IS NULL AND COALESCE(supplier_slug, '') <> ''${inScope} GROUP BY LOWER(supplier_slug) ORDER BY 2`
     )
     .all() as Array<{ slug: string; label: string }>;
 

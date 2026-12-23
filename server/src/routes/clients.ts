@@ -8,6 +8,7 @@ import {
 } from '../middleware/auth.js';
 import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow } from '../services/address.js';
 import { CONTACT_COLUMNS } from '../services/client-contact.js';
+import { contractOrigin } from '../services/data-scope.js';
 import { reassignClient } from '../services/portfolio.js';
 import { setAsideFiles, storedFilesOf } from '../services/removed-files.js';
 import { CLIENT_TO_COMPLETE } from '../../../shared/src/missing-data.js';
@@ -205,11 +206,12 @@ clientsRouter.get('/:id', async (req, res, next) => {
       db.select().from(mediaFiles).where(eq(mediaFiles.clientId, id)).orderBy(desc(mediaFiles.createdAt))
     ]);
 
+    const origins = new Map((sqlite.prepare(`SELECT c.id, ${contractOrigin('c')} as origin FROM contracts c WHERE c.client_id = ?`).all(id) as Array<{ id: number; origin: string }>).map((r) => [r.id, r.origin]));
     res.json({
       client,
       agent: agentRow[0] || null,
       supplyPoints: spRows,
-      contracts: ctRows,
+      contracts: ctRows.map((c) => ({ ...c, origin: origins.get(c.id) })),
       timeline: tlRows,
       media: mdRows,
       expiryWarningDays: getSettings().expiryWarningDays

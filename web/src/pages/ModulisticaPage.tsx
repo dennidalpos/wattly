@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { ColumnPicker } from '../components/ColumnPicker';
 import { useConfirm } from '../components/ConfirmDialog';
 import { canPreview, FilePreview } from '../components/FilePreview';
+import { OriginTag } from '../context/ScopeContext';
 import { SupplierLogo } from '../components/SupplierLogo';
 import { Button, buttonClass, DataTable, DateText, EmptyState, Field, Input, LoadError, SearchInput, Select, SidePanel, Stat, StatRow, useDataTable, useFormSnapshot, useToast, type DataColumn, cardClass } from '../components/ui';
 import { fmtDate, fmtDateTime } from '../lib/format';
@@ -34,6 +35,7 @@ interface ModulisticaItem {
   hasThumb: boolean;
   boxUrl: string | null;
   fromPortal: boolean;
+  origin: string | null;
   syncedAt: string;
 }
 
@@ -216,7 +218,7 @@ export function ModulisticaPage() {
       }
     },
     { key: 'updatedDate', label: tr('Data documento'), className: 'whitespace-nowrap', sortValue: (it) => it.updatedDate || '', render: (it) => <DateText value={it.updatedDate} /> },
-    { key: 'origin', label: tr('Origine'), className: 'whitespace-nowrap', sortValue: (it) => (it.fromPortal ? 0 : 1), render: (it) => <><div>{it.fromPortal ? tr('Portale agenzia') : tr('Archivio interno')}</div><div className="text-xs text-muted">{it.fromPortal ? tr('sincronizzato il {{date}}', { date: fmtDate(it.syncedAt.slice(0, 10)) }) : tr('caricato il {{date}}', { date: fmtDate(it.syncedAt.slice(0, 10)) })}</div></> },
+    { key: 'origin', label: tr('Origine'), className: 'whitespace-nowrap', sortValue: (it) => (it.fromPortal ? 0 : 1), render: (it) => <><div>{it.fromPortal ? tr('Portale agenzia') : tr('Archivio interno')}</div><OriginTag origin={it.origin} /><div className="text-xs text-muted">{it.fromPortal ? tr('sincronizzato il {{date}}', { date: fmtDate(it.syncedAt.slice(0, 10)) }) : tr('caricato il {{date}}', { date: fmtDate(it.syncedAt.slice(0, 10)) })}</div></> },
     { key: 'sizeKb', label: tr('Dim.'), align: 'right', className: 'font-mono text-slate-600 whitespace-nowrap', sortValue: (it) => it.sizeKb, render: (it) => tr('{{sizeKb}} KB', { sizeKb: it.sizeKb }) },
     { key: 'expiryDate', label: tr('Scadenza'), className: 'whitespace-nowrap', sortValue: (it) => it.expiryDate || '9999-12-31', render: (it) => <DateText value={it.expiryDate} relative warnDays={30} /> },
     {

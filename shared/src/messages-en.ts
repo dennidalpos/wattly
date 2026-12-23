@@ -208,6 +208,7 @@ const MESSAGES: Record<string, string> = {
   'Nome agenzia: da 2 a 80 caratteri': 'Agency name: 2 to 80 characters',
   'Sottotitolo: al massimo 120 caratteri': 'Subtitle: at most 120 characters',
   'Logo: immagine PNG, JPEG, WebP o SVG fino a 512 KB': 'Logo: PNG, JPEG, WebP or SVG image up to 512 KB',
+  'Selezione di portale o mandato non valida': 'Invalid portal or mandate selection',
   'Nessun logo impostato': 'No logo set',
   'Ragione sociale: al massimo 120 caratteri': 'Company name: at most 120 characters',
   'Avviso scadenze: da 15 a 365 giorni': 'Expiry warning: 15 to 365 days',

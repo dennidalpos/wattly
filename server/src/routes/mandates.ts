@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { sqlite } from '../db/connection.js';
 import { parseDateFlexible } from '../../../shared/src/validators.js';
 import { can, HttpError, requireAuth, type AuthUser } from '../middleware/auth.js';
+import { scopeChoices } from '../services/data-scope.js';
 import { agencySupplierList, getMandate, listMandates, MANDATE_STATUSES, setMandateCodes, setMandateLevels } from '../services/mandates.js';
 
 /**
@@ -11,6 +12,11 @@ import { agencySupplierList, getMandate, listMandates, MANDATE_STATUSES, setMand
  */
 export const mandatesRouter = Router();
 mandatesRouter.use(requireAuth);
+
+/** Voci del selettore di portali e mandati nella barra in alto. */
+mandatesRouter.get('/scope', (req, res) => {
+  res.json({ choices: scopeChoices(req.user!) });
+});
 
 const str = (v: unknown): string | null => {
   const s = typeof v === 'string' ? v.trim() : v == null ? '' : String(v).trim();

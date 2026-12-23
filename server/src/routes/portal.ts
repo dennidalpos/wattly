@@ -9,7 +9,8 @@ import { plugin } from '../plugins/index.js';
 import { getAccount, getPortal, lastRun, LINK_ONLY, listPortals } from '../services/portal-accounts.js';
 import { nextRunFor, scheduleOf } from '../services/portal-schedule.js';
 import { ensurePortalMandate } from '../services/mandates.js';
-import { COMMISSION_ROWS, portalTotals } from '../services/commissions.js';
+import { COMMISSION_ROWS, portalTotals, commissionFilter } from '../services/commissions.js';
+import { portalRowFilter, portalRowOrigin, scopeOf } from '../services/data-scope.js';
 import { portalPlansOf } from '../services/portal-plans.js';
 
 export const portalRouter = Router();
@@ -145,6 +146,11 @@ portalRouter.get('/contracts', (req, res) => {
   if (!all) { where.push('pc.user_id = ?'); params.push(user.id); }
   const agent = Number(req.query.agentId);
   if (all && agent) { where.push('pc.user_id = ?'); params.push(agent); }
+  const scope = scopeOf(req);
+  if (scope) where.push(portalRowFilter(scope).slice(5));
+  // I conteggi seguono agente e portale o mandato scelti, non il gruppo e la ricerca
+  const countWhere = [...where];
+  const countParams = [...params];
   const group = String(req.query.group || '');
   if (group === 'ko') where.push("LOWER(pc.stato) LIKE 'ko%'");
   else if (group === 'lavorazione') where.push("LOWER(pc.stato) NOT LIKE 'ko%' AND LOWER(pc.stato) NOT LIKE '%pagat%' AND LOWER(pc.stato) NOT LIKE '%fattur%'");
@@ -161,7 +167,7 @@ portalRouter.get('/contracts', (req, res) => {
       `SELECT pc.id, pc.contract_code as contractCode, pc.data_contratto as dataContratto, pc.ragione_sociale as cliente, pc.cf_piva as cfPiva,
               pc.gestore, pc.profilo, pc.tipologia, pc.offerta, pc.pod_pdr as podPdr, pc.stato, pc.previous_stato as statoPrecedente,
               pc.status_changed_at as statoCambiatoIl, pc.esito_partner as esitoPartner, pc.note, pc.provvigione, pc.data_pagamento as dataPagamento,
-              pc.client_id as clientId, pc.contract_id as contractId, pc.last_seen_at as lastSeenAt, u.full_name as agente, p.name as portale
+              pc.client_id as clientId, pc.contract_id as contractId, pc.last_seen_at as lastSeenAt, u.full_name as agente, p.name as portale, ${portalRowOrigin('pc')} as origin
        FROM portal_contracts pc JOIN users u ON u.id = pc.user_id JOIN portals p ON p.id = pc.portal_id
        WHERE ${where.join(' AND ')}
        ORDER BY COALESCE(pc.status_changed_at, '') DESC, COALESCE(pc.data_contratto, '') DESC
@@ -176,9 +182,9 @@ portalRouter.get('/contracts', (req, res) => {
          SUM(CASE WHEN LOWER(stato) LIKE '%pagat%' THEN 1 ELSE 0 END) as pagato,
          SUM(CASE WHEN LOWER(stato) NOT LIKE 'ko%' AND LOWER(stato) NOT LIKE '%pagat%' AND LOWER(stato) NOT LIKE '%fattur%' THEN 1 ELSE 0 END) as lavorazione,
          COUNT(*) as totale
-       FROM portal_contracts WHERE LOWER(COALESCE(tipologia,'')) <> 'pay' ${all ? '' : 'AND user_id = ?'}`
+       FROM portal_contracts pc WHERE LOWER(COALESCE(tipologia,'')) <> 'pay' AND ${countWhere.join(' AND ')}`
     )
-    .get(...(all ? [] : [user.id]));
+    .get(...countParams);
   res.json({ rows, counts });
 });
 
@@ -188,7 +194,8 @@ portalRouter.get('/commissions', (req, res) => {
   const user = req.user!;
   const all = canAccessAll(user);
   const agent = Number(req.query.agentId);
-  const scope = all ? (agent ? 'user_id = ?' : '1=1') : 'user_id = ?';
+  const chosen = scopeOf(req);
+  const scope = (all ? (agent ? 'user_id = ?' : '1=1') : 'user_id = ?') + commissionFilter(chosen);
   const args = all ? (agent ? [agent] : []) : [user.id];
   const year = String(req.query.year || new Date().getFullYear());
 
@@ -223,7 +230,7 @@ portalRouter.get('/commissions', (req, res) => {
     )
     .all(...args);
   const plans = portalPlansOf(agent && all ? agent : user.id, plugin.portal);
-  res.json({ year, totals, byMonth, bySupplier, plans, portals: portalTotals(all ? agent || null : user.id) });
+  res.json({ year, totals, byMonth, bySupplier, plans, portals: portalTotals(all ? agent || null : user.id, chosen) });
 });
 
 portalRouter.get('/plans/:id/pdf', (req, res) => {

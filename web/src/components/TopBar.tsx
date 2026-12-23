@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AlertTriangle, Bell, CalendarClock, CircleUserRound, CircleX, FileUp, LogOut, Menu as MenuIcon, Plus, Search, SlidersHorizontal, UserPlus, UserRound } from 'lucide-react';
 import { useMenuCounts } from '../context/MenuCounts';
 import { usePortal } from '../context/PortalContext';
+import { ScopeMenu } from '../context/ScopeContext';
 import { saveLanguage } from '../context/PreferencesContext';
 import { tr } from '../i18n';
 import { LanguageSelect } from './LanguageSelect';
@@ -68,6 +69,7 @@ export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: str
         <kbd className="font-sans text-xs" aria-hidden="true">Ctrl K</kbd>
       </button>
       <div className="ml-auto flex items-center gap-1.5">
+        <ScopeMenu />
         <Menu label={tr('Nuovo')} variant="secondary" trigger={<><Plus className="w-4 h-4" aria-hidden="true" /> <span className="max-md:hidden">{tr('Nuovo')}</span></>}>
           <Item to="/clienti?nuovo=1" icon={UserPlus}>{tr('Cliente')}</Item>
           <Item to="/clienti/nuovo-da-documento" icon={FileUp}>{tr('Cliente da bolletta')}</Item>

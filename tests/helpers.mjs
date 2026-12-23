@@ -60,11 +60,11 @@ export function session(base, userAgent = 'E2E/1.0') {
   let cookie = '';
   const s = {
     get cookie() { return cookie; },
-    async call(method, url, body) {
+    async call(method, url, body, headers = {}) {
       const isForm = body instanceof FormData;
       const r = await fetch(base + url, {
         method,
-        headers: { 'User-Agent': userAgent, ...(isForm || body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(cookie ? { Cookie: cookie } : {}) },
+        headers: { 'User-Agent': userAgent, ...headers, ...(isForm || body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(cookie ? { Cookie: cookie } : {}) },
         body: isForm ? body : body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body)
       });
       const sc = r.headers.getSetCookie?.().find((c) => c.startsWith('wattly_session='));

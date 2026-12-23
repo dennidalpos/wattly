@@ -843,6 +843,26 @@ try {
       await p.until("!document.querySelector('dialog[open]')", 'nota registrata');
       check((await events())[0]?.description === 'Richiamare lunedì', 'contatti: nota registrata in cronologia', JSON.stringify(await events()));
       await A.call('DELETE', `/api/clients/${person.id}`);
+      // Portali e mandati: la scelta filtra le pagine, si vede e si toglie; il server rifiuta una scelta scritta male
+      const offered = (await A.call('GET', '/api/mandates/scope')).body.choices;
+      check(offered.length >= 2, 'selettore: almeno due provenienze nei dati di prova', JSON.stringify(offered));
+      const listFor = async (scope) => (await A.call('GET', '/api/contracts', undefined, { 'X-Wattly-Scope': scope })).body.contracts?.length;
+      const parts = [];
+      for (const c of offered) parts.push(await listFor(c.key));
+      check(parts.reduce((n, x) => n + x, 0) === await listFor('all'), 'selettore: la somma delle voci è uguale a tutte le pratiche', JSON.stringify(parts));
+      check((await A.call('GET', '/api/contracts', undefined, { 'X-Wattly-Scope': "a:1' OR 1=1" })).status === 400, 'selettore: scelta non valida rifiutata');
+      await p.goto(`${srv.base}/pratiche/contratti`);
+      await p.click('button', 'Mandato mostrato: Tutti i mandati');
+      await p.click('button', 'Senza mandato');
+      await p.see('Vedi solo: Senza mandato');
+      await p.goto(`${srv.base}/`);
+      check(await p.eval("__t.text().includes('Vedi solo: Senza mandato')"), 'selettore: scelta ricordata tra le pagine');
+      await p.goto(`${srv.base}/clienti`);
+      check(!(await p.eval("__t.text().includes('Vedi solo:')")), 'selettore: i clienti restano tutti');
+      await p.goto(`${srv.base}/pratiche/contratti`);
+      await p.click('button', 'Mostra tutti');
+      await p.until("!__t.text().includes('Vedi solo:')", 'di nuovo tutti');
+      check(true, 'selettore: Mostra tutti');
       // Fornitore precaricato di un'installazione nuova: mandato da configurare finché non se ne registra uno
       const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
       db.exec('PRAGMA busy_timeout = 5000;');

@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { api, DATA_CHANGED_EVENT } from '../api/client';
 import { tr } from '../i18n';
+import { useScope } from './ScopeContext';
 import { usePortal } from './PortalContext';
 
 interface Counts { expiring: number; ko: number }
@@ -11,6 +12,7 @@ const Ctx = createContext<Counts | null>(null);
 export function MenuCountsProvider({ children }: { children: React.ReactNode }) {
   const { pathname } = useLocation();
   const { lastFinishedAt } = usePortal();
+  const { scope } = useScope();
   const [counts, setCounts] = useState<Counts | null>(null);
   useEffect(() => {
     let timer: number | undefined;
@@ -23,7 +25,7 @@ export function MenuCountsProvider({ children }: { children: React.ReactNode }) 
     load();
     window.addEventListener(DATA_CHANGED_EVENT, later);
     return () => { seq++; window.clearTimeout(timer); window.removeEventListener(DATA_CHANGED_EVENT, later); };
-  }, [pathname, lastFinishedAt]);
+  }, [pathname, lastFinishedAt, scope]);
   return <Ctx.Provider value={counts}>{children}</Ctx.Provider>;
 }
 

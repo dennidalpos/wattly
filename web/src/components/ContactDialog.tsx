@@ -31,7 +31,7 @@ function FilePicker({ media, chosen, toggle }: { media: Row[]; chosen: FileChoic
   const search = q.trim().toLowerCase();
   const load = useCallback(() => {
     setError('');
-    api<{ items: Row[] }>('/api/modulistica').then((r) => setDocs(r.items.filter((d) => d.isLocal))).catch((e) => setError((e as Error).message));
+    api<{ items: Row[] }>('/api/modulistica', { headers: { 'X-Wattly-Scope': 'all' } }).then((r) => setDocs(r.items.filter((d) => d.isLocal))).catch((e) => setError((e as Error).message));
   }, []);
   const found = search && docs ? docs.filter((d) => `${d.supplierLabel} ${d.fileName}`.toLowerCase().includes(search)).slice(0, 8) : [];
   const files = [

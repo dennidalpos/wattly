@@ -3,6 +3,7 @@ import { CONTACT_COLUMNS } from '../services/client-contact.js';
 import { sqlite } from '../db/connection.js';
 import { canAccessAll, requireAuth, type AuthUser } from '../middleware/auth.js';
 import { getSettings } from '../services/settings.js';
+import { contractFilter, contractOrigin, documentFilter, portalRowFilter, portalRowOrigin, scopeOf, type Scope } from '../services/data-scope.js';
 import { commissionSummary } from '../services/commissions.js';
 
 export const dashboardRouter = Router();
@@ -13,6 +14,9 @@ dashboardRouter.get('/', (req, res) => {
   const all = canAccessAll(user);
   const agentFilter = all ? '' : ' AND assigned_agent_id = ?';
   const agentParams = all ? [] : [user.id];
+  const scope = scopeOf(req);
+  // I clienti si contano sempre tutti: la scelta di portale o mandato vale per le pratiche
+  const ctFilter = agentFilter + contractFilter(scope, 'contracts');
 
   const today = new Date().toISOString().slice(0, 10);
   const in30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
@@ -27,35 +31,35 @@ dashboardRouter.get('/', (req, res) => {
   ).get(...agentParams) as { c: number }).c;
 
   const expiredActiveCount = (sqlite.prepare(
-    `SELECT COUNT(*) as c FROM contracts WHERE expiry_date IS NOT NULL AND expiry_date < ? AND status IN ('ATTIVO','SCADUTO')${agentFilter}`
+    `SELECT COUNT(*) as c FROM contracts WHERE expiry_date IS NOT NULL AND expiry_date < ? AND status IN ('ATTIVO','SCADUTO')${ctFilter}`
   ).get(today, ...agentParams) as { c: number }).c;
 
   const expiring30 = (sqlite.prepare(
-    `SELECT COUNT(*) as c FROM contracts WHERE expiry_date >= ? AND expiry_date <= ? AND status IN ('ATTIVO','IN_LAVORAZIONE','FIRMATO')${agentFilter}`
+    `SELECT COUNT(*) as c FROM contracts WHERE expiry_date >= ? AND expiry_date <= ? AND status IN ('ATTIVO','IN_LAVORAZIONE','FIRMATO')${ctFilter}`
   ).get(today, in30, ...agentParams) as { c: number }).c;
 
   const expiring60 = (sqlite.prepare(
-    `SELECT COUNT(*) as c FROM contracts WHERE expiry_date >= ? AND expiry_date <= ? AND status IN ('ATTIVO','IN_LAVORAZIONE','FIRMATO')${agentFilter}`
+    `SELECT COUNT(*) as c FROM contracts WHERE expiry_date >= ? AND expiry_date <= ? AND status IN ('ATTIVO','IN_LAVORAZIONE','FIRMATO')${ctFilter}`
   ).get(today, in60, ...agentParams) as { c: number }).c;
 
   const expiring90 = (sqlite.prepare(
-    `SELECT COUNT(*) as c FROM contracts WHERE expiry_date >= ? AND expiry_date <= ? AND status IN ('ATTIVO','IN_LAVORAZIONE','FIRMATO')${agentFilter}`
+    `SELECT COUNT(*) as c FROM contracts WHERE expiry_date >= ? AND expiry_date <= ? AND status IN ('ATTIVO','IN_LAVORAZIONE','FIRMATO')${ctFilter}`
   ).get(today, in90, ...agentParams) as { c: number }).c;
 
   const pendingActivationCount = (sqlite.prepare(
-    `SELECT COUNT(*) as c FROM contracts WHERE expiry_date IS NULL AND is_indefinite = 0 AND status IN ('FIRMATO','IN_LAVORAZIONE','QUALITY_CALL_OTP','PAGATO','DA_FATTURARE')${agentFilter}`
+    `SELECT COUNT(*) as c FROM contracts WHERE expiry_date IS NULL AND is_indefinite = 0 AND status IN ('FIRMATO','IN_LAVORAZIONE','QUALITY_CALL_OTP','PAGATO','DA_FATTURARE')${ctFilter}`
   ).get(...agentParams) as { c: number }).c;
 
   const koCount = (sqlite.prepare(
-    `SELECT COUNT(*) as c FROM contracts WHERE status = 'KO'${agentFilter}`
+    `SELECT COUNT(*) as c FROM contracts WHERE status = 'KO'${ctFilter}`
   ).get(...agentParams) as { c: number }).c;
 
   const inLavorazioneCount = (sqlite.prepare(
-    `SELECT COUNT(*) as c FROM contracts WHERE status IN ('IN_LAVORAZIONE','QUALITY_CALL_OTP','FIRMATO')${agentFilter}`
+    `SELECT COUNT(*) as c FROM contracts WHERE status IN ('IN_LAVORAZIONE','QUALITY_CALL_OTP','FIRMATO')${ctFilter}`
   ).get(...agentParams) as { c: number }).c;
 
   // Stesse righe di Provvigioni → Importi, così le due pagine coincidono
-  const commissions = commissionSummary(all ? null : user.id);
+  const commissions = commissionSummary(all ? null : user.id, scope);
 
   const bySupplier = sqlite.prepare(
     // Raggruppa per fornitore censito (supplier_id) quando presente, così le varianti del nome
@@ -65,7 +69,7 @@ dashboardRouter.get('/', (req, res) => {
       SUM(CASE WHEN c.status = 'PAGATO' THEN 1 ELSE 0 END) as pagati,
       SUM(CASE WHEN c.status = 'KO' THEN 1 ELSE 0 END) as ko
      FROM contracts c LEFT JOIN suppliers s ON s.id = c.supplier_id
-     WHERE 1=1${all ? '' : ' AND c.assigned_agent_id = ?'}
+     WHERE 1=1${all ? '' : ' AND c.assigned_agent_id = ?'}${contractFilter(scope)}
      GROUP BY COALESCE(s.name, c.supplier_name)
      ORDER BY total DESC
      LIMIT 12`
@@ -74,7 +78,7 @@ dashboardRouter.get('/', (req, res) => {
   // 5B.4 — CTE della Modulistica: stato calcolato sulla data di scadenza (non sul valore salvato al sync)
   const cte = sqlite.prepare(
     `SELECT SUM(expiry_date < ?) as expired, SUM(expiry_date >= ? AND expiry_date <= ?) as expiring, SUM(expiry_date > ?) as valid, COUNT(*) as total
-     FROM modulistica_items WHERE category = 'CTE' AND removed_at IS NULL AND expiry_date IS NOT NULL AND expiry_date <> ''`
+     FROM modulistica_items WHERE category = 'CTE' AND removed_at IS NULL AND expiry_date IS NOT NULL AND expiry_date <> ''${documentFilter(scope)}`
   ).get(today, today, in30, in30) as { expired: number | null; expiring: number | null; valid: number | null; total: number };
 
   res.json({
@@ -97,20 +101,20 @@ dashboardRouter.get('/', (req, res) => {
 });
 
 /** Pratiche KO da gestire (recenti dal portale e tutte quelle del gestionale) e forniture da ricontattare: Oggi e contatori del menu. */
-function toHandle(user: AuthUser) {
+function toHandle(user: AuthUser, scope: Scope) {
   const all = canAccessAll(user);
   const horizon = new Date(Date.now() + getSettings().expiryWarningDays * 86400000).toISOString().slice(0, 10);
   const ago7 = new Date(Date.now() - 7 * 86400000).toISOString();
   const ago120 = new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10);
-  const cScope = all ? '' : ' AND c.assigned_agent_id = ?';
-  const pScope = all ? '' : ' AND pc.user_id = ?';
+  const cScope = (all ? '' : ' AND c.assigned_agent_id = ?') + contractFilter(scope);
+  const pScope = (all ? '' : ' AND pc.user_id = ?') + portalRowFilter(scope);
   const args = all ? [] : [user.id];
 
   const portalKo = sqlite
     .prepare(
       `SELECT pc.id, pc.client_id as clientId, pc.ragione_sociale as cliente, pc.gestore, pc.tipologia, pc.stato, pc.esito_partner as esito,
               pc.data_contratto as dataContratto, pc.pod_pdr as podPdr, pc.status_changed_at as dal,
-              pc.contract_id as contractId, 'portale' as source
+              pc.contract_id as contractId, 'portale' as source, ${portalRowOrigin('pc')} as origin
        FROM portal_contracts pc
        WHERE LOWER(pc.stato) LIKE 'ko%' AND LOWER(COALESCE(pc.tipologia,'')) <> 'pay'
          AND (COALESCE(pc.data_contratto, '') >= ? OR COALESCE(pc.status_changed_at, '') >= ?)${pScope}
@@ -123,7 +127,7 @@ function toHandle(user: AuthUser) {
     .prepare(
       `SELECT c.id, c.client_id as clientId, cl.display_name as cliente, c.supplier_name as gestore, c.operation_type as tipologia, 'KO' as stato,
               COALESCE(c.ko_reason, c.partner_outcome) as esito, c.sign_date as dataContratto, sp.code as podPdr, c.updated_at as dal,
-              c.id as contractId, 'gestionale' as source
+              c.id as contractId, 'gestionale' as source, ${contractOrigin('c')} as origin
        FROM contracts c JOIN clients cl ON cl.id = c.client_id LEFT JOIN supply_points sp ON sp.id = c.supply_point_id
        WHERE c.status = 'KO'${cScope}
        ORDER BY COALESCE(c.sign_date, c.updated_at) DESC`
@@ -140,7 +144,7 @@ function toHandle(user: AuthUser) {
 
 /** Contatori del menu: gli stessi numeri di Oggi. */
 dashboardRouter.get('/counts', (req, res) => {
-  const { ko, expiringCount } = toHandle(req.user!);
+  const { ko, expiringCount } = toHandle(req.user!, scopeOf(req));
   res.json({ expiring: expiringCount, ko: ko.length });
 });
 
@@ -154,17 +158,18 @@ dashboardRouter.get('/today', (req, res) => {
   const today = new Date().toISOString().slice(0, 10);
   const in30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
   const ago7 = new Date(Date.now() - 7 * 86400000).toISOString();
-  const cScope = all ? '' : ' AND c.assigned_agent_id = ?';
-  const pScope = all ? '' : ' AND pc.user_id = ?';
+  const scope = scopeOf(req);
+  const cScope = all ? '' : ' AND c.assigned_agent_id = ?'; // anche per i clienti: la scelta di portale o mandato si aggiunge solo alle pratiche
+  const pScope = (all ? '' : ' AND pc.user_id = ?') + portalRowFilter(scope);
   const args = all ? [] : [user.id];
 
   // 1. Pratiche KO e quante forniture da ricontattare
-  const { ko, expiringCount, expiredCount, horizon } = toHandle(user);
+  const { ko, expiringCount, expiredCount, horizon } = toHandle(user, scope);
 
   // 2. Cambi di stato degli ultimi 7 giorni
   const changes = sqlite
     .prepare(
-      `SELECT pc.id, pc.client_id as clientId, pc.ragione_sociale as cliente, pc.gestore, pc.tipologia, pc.previous_stato as da, pc.stato as a, pc.status_changed_at as quando
+      `SELECT pc.id, pc.client_id as clientId, pc.ragione_sociale as cliente, pc.gestore, pc.tipologia, pc.previous_stato as da, pc.stato as a, pc.status_changed_at as quando, ${portalRowOrigin('pc')} as origin
        FROM portal_contracts pc
        WHERE pc.previous_stato IS NOT NULL AND pc.status_changed_at >= ? AND LOWER(COALESCE(pc.tipologia,'')) <> 'pay'${pScope}
        ORDER BY pc.status_changed_at DESC LIMIT 30`
@@ -175,9 +180,9 @@ dashboardRouter.get('/today', (req, res) => {
   const expiring = sqlite
     .prepare(
       `SELECT c.id, c.client_id as clientId, cl.display_name as cliente, ${CONTACT_COLUMNS}, c.supplier_name as fornitore, c.offer_name as offerta,
-              c.commodity, c.expiry_date as scadenza, sp.code as podPdr
+              c.commodity, c.expiry_date as scadenza, sp.code as podPdr, ${contractOrigin('c')} as origin
        FROM contracts c JOIN clients cl ON cl.id = c.client_id LEFT JOIN supply_points sp ON sp.id = c.supply_point_id
-       WHERE c.expiry_date IS NOT NULL AND c.expiry_date <= ? AND c.status IN ('ATTIVO','SCADUTO')${cScope}
+       WHERE c.expiry_date IS NOT NULL AND c.expiry_date <= ? AND c.status IN ('ATTIVO','SCADUTO')${cScope}${contractFilter(scope)}
        ORDER BY c.expiry_date ASC LIMIT 60`
     )
     .all(horizon, ...args) as Array<{ scadenza: string }>;
@@ -202,7 +207,7 @@ dashboardRouter.get('/today', (req, res) => {
 
   const cte = sqlite
     .prepare(
-      `SELECT COUNT(*) as n FROM modulistica_items WHERE category = 'CTE' AND removed_at IS NULL AND expiry_date IS NOT NULL AND expiry_date >= ? AND expiry_date <= ?`
+      `SELECT COUNT(*) as n FROM modulistica_items WHERE category = 'CTE' AND removed_at IS NULL AND expiry_date IS NOT NULL AND expiry_date >= ? AND expiry_date <= ?${documentFilter(scope)}`
     )
     .get(today, in30) as { n: number };
 

@@ -49,6 +49,7 @@ import { ContactDialogProvider } from './components/ContactDialog';
 import { ConfirmProvider } from './components/ConfirmDialog';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GlobalSearch, useSearchShortcut, type PageLink } from './components/GlobalSearch';
+import { ScopeNotice, ScopeProvider, useScope } from './context/ScopeContext';
 import { MenuCount, MenuCountsProvider } from './context/MenuCounts';
 import { PageSkeleton, ToastProvider, UnsavedChangesProvider, useGuardedLink, cardClass } from './components/ui';
 import { tr } from './i18n';
@@ -164,6 +165,7 @@ function Shell() {
 
   return (
     <PortalProvider>
+    <ScopeProvider>
     <MenuCountsProvider>
       <UiPrefsEffects />
       {searchOpen && <GlobalSearch pages={pages} onClose={() => setSearchOpen(false)} />}
@@ -249,6 +251,7 @@ function Shell() {
           <MainArea>
             <ErrorBoundary resetKey={location.pathname}>
             <Suspense fallback={<PageSkeleton />}>
+            <ScopedPages>
             <Routes>
               <Route path="/" element={<TodayPage />} />
               <Route path="/clienti" element={<ClientsPage />} />
@@ -268,14 +271,23 @@ function Shell() {
               <Route path="/impostazioni/*" element={<TabHub base="/impostazioni" title={tr('Impostazioni')} tabs={impostazioniTabs} />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            </ScopedPages>
             </Suspense>
             </ErrorBoundary>
           </MainArea>
         </div>
       </div>
     </MenuCountsProvider>
+    </ScopeProvider>
     </PortalProvider>
   );
+}
+
+/** Cambiando portale o mandato la pagina riparte, così tutti i suoi dati seguono la scelta. */
+function ScopedPages({ children }: { children: React.ReactNode }) {
+  const { scope } = useScope();
+  const { pathname } = useLocation();
+  return <><ScopeNotice pathname={pathname} /><React.Fragment key={scope}>{children}</React.Fragment></>;
 }
 
 /** Una scheda nuova per ogni cliente: passando dall'uno all'altro (ricerca) moduli e dati del primo non restano aperti. */

@@ -6,6 +6,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import { DATA_DIR, sqlite } from '../db/connection.js';
 import { canAccessAll, requireAuth, requirePermission, resolveAssignee } from '../middleware/auth.js';
+import { contractFilter, scopeOf } from '../services/data-scope.js';
 import { IMPORT_FIELDS, importTable, parseTable, suggestMapping } from '../services/table-import.js';
 import { backupDir, lastBackup, listSnapshots, runBackup, snapshotDatabase } from '../services/backup.js';
 
@@ -18,7 +19,7 @@ ioRouter.get('/export/xlsx', async (req, res, next) => {
   try {
     const user = req.user!;
     const all = canAccessAll(user);
-    const agentClause = all ? '' : ' WHERE c.assigned_agent_id = ?';
+    const agentClause = `WHERE ${all ? '1=1' : 'c.assigned_agent_id = ?'}${contractFilter(scopeOf(req))}`;
     const agentParams = all ? [] : [user.id];
 
     const contractRows = sqlite
@@ -127,7 +128,7 @@ ioRouter.get('/export/csv', (req, res) => {
        FROM contracts c
        INNER JOIN clients cl ON c.client_id = cl.id
        LEFT JOIN supply_points sp ON c.supply_point_id = sp.id
-       ${all ? '' : 'WHERE c.assigned_agent_id = ?'}
+       WHERE ${all ? '1=1' : 'c.assigned_agent_id = ?'}${contractFilter(scopeOf(req))}
        ORDER BY CASE WHEN c.expiry_date IS NULL THEN 1 ELSE 0 END, c.expiry_date ASC`
     )
     .all(...(all ? [] : [user.id])) as Array<Record<string, unknown>>;

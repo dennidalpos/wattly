@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
+import { OriginTag } from '../../context/ScopeContext';
 import { SupplierLogo } from '../../components/SupplierLogo';
 import { CommodityBadge } from '../../components/CommodityBadge';
 import { channelLabel, CONTRACT_STATUSES, operationLabel, StatusBadge, statusLabel } from '../../components/StatusBadge';
@@ -36,6 +37,7 @@ export interface ContractRow {
   agentName: string | null;
   mandateChannel: string | null;
   mandateId: number | null;
+  origin: string;
   notes: string | null;
   supplyAddress: string;
 }
@@ -75,6 +77,7 @@ export const CONTRACT_COLUMNS: DataColumn<ContractRow, ContractCol>[] = ([
         <>
           <div className="font-medium text-slate-800 flex items-center gap-2"><SupplierLogo name={c.supplierName} />{c.supplierName}</div>
           <div className="text-xs text-muted max-w-[200px] truncate">{c.offerName || '—'}</div>
+          <OriginTag origin={c.origin} />
         </>
       )
     },

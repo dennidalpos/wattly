@@ -9,6 +9,7 @@ export const DEFAULT_MANDATE_CHANNEL = 'Portale mandante';
 import { addMonthsIso } from '../../../shared/src/validators.js';
 import { evaluateSupplierRules, type SupplierRulesConfig } from '../../../shared/src/supplier-rules-engine.js';
 import { checkTerritorialSellability } from '../services/territorial.js';
+import { contractFilter, contractOrigin, scopeOf } from '../services/data-scope.js';
 import { CONTACT_COLUMNS } from '../services/client-contact.js';
 import { getMandate, resolveContractMandate } from '../services/mandates.js';
 import { ruleSourcesInfo } from '../services/supplier-info.js';
@@ -63,6 +64,8 @@ contractsRouter.get('/', (req, res) => {
     params.push(agentFilterId);
   }
 
+  const scope = scopeOf(req);
+  if (scope) where.push(contractFilter(scope).slice(5));
   if (status) { where.push('c.status = ?'); params.push(status); }
   const mandateFilter = String(req.query.mandateId || '').trim();
   if (mandateFilter === 'none') where.push('c.mandate_id IS NULL');
@@ -90,7 +93,7 @@ contractsRouter.get('/', (req, res) => {
     .prepare(
       `SELECT c.id, c.client_id as clientId, c.supply_point_id as supplyPointId,
               c.assigned_agent_id as assignedAgentId, c.supplier_id as supplierId,
-              c.supplier_name as supplierName, c.mandate_channel as mandateChannel, c.mandate_id as mandateId,
+              c.supplier_name as supplierName, c.mandate_channel as mandateChannel, c.mandate_id as mandateId, ${contractOrigin('c')} as origin,
               c.commodity, c.operation_type as operationType, c.offer_name as offerName,
               c.cte_code as cteCode, c.price_type as priceType, c.status,
               c.sign_date as signDate, c.portal_upload_date as portalUploadDate,
