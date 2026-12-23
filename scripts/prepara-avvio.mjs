@@ -36,7 +36,9 @@ for (const part of ['server', 'web']) {
   }
 }
 const shared = newest(path.join(APP, 'shared', 'src'));
-const webSrc = Math.max(newest(path.join(APP, 'web', 'src')), shared, mtime(path.join(APP, 'web', 'index.html')));
+// La pagina contiene anche la versione di Wattly e l'elenco delle librerie (vite.config.ts): contano anche i file che li dichiarano
+const webFiles = ['package.json', 'server/package-lock.json', 'web/package-lock.json', 'web/index.html', 'web/vite.config.ts', 'web/postcss.config.js'];
+const webSrc = Math.max(newest(path.join(APP, 'web', 'src')), newest(path.join(APP, 'web', 'public')), shared, ...webFiles.map((f) => mtime(path.join(APP, f))));
 if (force || mtime(path.join(APP, 'web', 'dist', 'index.html')) < webSrc) {
   console.log("Compilo l'interfaccia...");
   run(['--prefix', 'web', 'run', 'build']);
