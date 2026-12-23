@@ -41,6 +41,10 @@ export function backupDir(): string {
 /** Nome delle copie automatiche del database: le altre nella stessa cartella sono dell'utente. */
 const SNAPSHOT_RE = /^wattly_\d{4}-\d{2}-\d{2}_\d{6}\.db$/;
 
+/** Copia ancora da finire: prende il nome definitivo solo se riesce, quindi non conta mai come copia. */
+const PARTIAL = '.parziale';
+const PARTIAL_RE = /^wattly_.+\.db\.parziale(-journal)?$/;
+
 /** Cartelle private dell'installazione, escluse da Git: senza questa copia un guasto del disco le perderebbe. */
 const PRIVATE_FOLDERS = ['server/src/private', 'tests/private', 'docs/private', 'documentazione'];
 
@@ -65,6 +69,9 @@ function stamp(d = new Date()) {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
+
+/** Giorno locale di una copia del database, dal suo nome (wattly_AAAA-MM-GG). */
+const snapshotDay = (file: string) => path.basename(file).slice(0, 17);
 
 function sameFile(s: string, d: string): boolean {
   const ss = fs.statSync(s);
@@ -115,9 +122,25 @@ function backupPrivateFolders(dir: string, acc: Copied) {
 
 /** Copia coerente del solo database (anche per lo scaricamento manuale). */
 export function snapshotDatabase(target: string) {
-  fs.mkdirSync(path.dirname(target), { recursive: true });
-  if (fs.existsSync(target)) fs.unlinkSync(target);
-  sqlite.exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
+  const dir = path.dirname(target);
+  fs.mkdirSync(dir, { recursive: true });
+  removePartials(dir); // rimaste da un processo chiuso a metà copia
+  const partial = target + PARTIAL;
+  try {
+    sqlite.exec(`VACUUM INTO '${partial.replace(/'/g, "''")}'`);
+    fs.renameSync(partial, target);
+  } catch (e) {
+    removePartials(dir);
+    throw e;
+  }
+}
+
+function removePartials(dir: string) {
+  try {
+    for (const f of fs.readdirSync(dir)) if (PARTIAL_RE.test(f)) fs.rmSync(path.join(dir, f), { force: true });
+  } catch (e) {
+    console.error('[Backup]', (e as Error).message); // in uso o cartella non leggibile: si riprova alla copia successiva
+  }
 }
 
 export function runBackup(trigger = 'manuale'): BackupResult {
@@ -134,9 +157,9 @@ export function runBackup(trigger = 'manuale'): BackupResult {
     snapshotDatabase(dbFile);
     result.dbFile = dbFile;
     result.dbBytes = fs.statSync(dbFile).size;
-    // I tentativi automatici ripetuti dopo un errore lasciano una sola copia del database: non devono scalzare quelle dei giorni prima
+    // I tentativi automatici ripetuti dopo un errore lasciano una sola copia del database al giorno: non devono scalzare quelle dei giorni prima
     const prev = lastBackup();
-    if (trigger === 'automatico' && prev && !prev.ok && prev.trigger === trigger && prev.dbFile && prev.dbFile !== dbFile && path.dirname(prev.dbFile) === path.dirname(dbFile)) {
+    if (trigger === 'automatico' && prev && !prev.ok && prev.trigger === trigger && prev.dbFile && prev.dbFile !== dbFile && path.dirname(prev.dbFile) === path.dirname(dbFile) && snapshotDay(prev.dbFile) === snapshotDay(dbFile)) {
       fs.rmSync(prev.dbFile, { force: true });
     }
 

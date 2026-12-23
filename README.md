@@ -117,7 +117,8 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
   takes the backups with it. It must be a full path outside the data folder. A file that cannot be read is reported and does not stop the others from being copied. Database files you put in its `db` folder yourself are neither counted nor removed. If the installation has
   private folders outside Git (`server/src/private`, `tests/private`, `docs/private`, `documentazione`), they are copied to `privato/<date>` on the days they change.
 - **Restore**: with Wattly stopped, run `scripts/windows/ripristina_backup.ps1 -Backup "<backup folder>"` (`-Elenco` lists the copies; without a choice it
-  uses the latest). The current `data` folder is not deleted: it is renamed `data_prima_del_ripristino_<date>`.
+  uses the latest). The current `data` folder is not deleted: it is renamed `data_prima_del_ripristino_<date>`,
+  only once the copy is complete. Unusable database copies are skipped, and the script says so.
   In the installed version, close Wattly from the Start menu and run:
 
   ```powershell

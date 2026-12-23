@@ -2,6 +2,7 @@
 /data/
 /documentazione/
 /data_prima_del_ripristino_*/
+/data_ripristino_in_corso/
 
 # Copie di sicurezza
 /backup/
