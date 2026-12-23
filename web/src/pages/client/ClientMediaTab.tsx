@@ -11,7 +11,7 @@ type Row = Record<string, any>;
 
 /**
  * Scheda cliente → Allegati: tutti i file del cliente in un posto solo.
- * Gli stessi file compaiono anche accanto ai dati a cui si riferiscono (documento in Anagrafica, bollette nelle Utenze,
+ * Gli stessi file compaiono anche accanto ai dati a cui si riferiscono (documento in Anagrafica, bollette nelle Forniture,
  * contratto firmato nelle Pratiche): qui si caricano gli altri e si sceglie a quale utenza o pratica collegarli.
  */
 export function ClientMediaTab({ clientId, media, supplyPoints, contracts, onChanged }: {
@@ -85,7 +85,7 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, onCha
       render: (m) => (
         <Select value={linkValue(m)} onChange={(e) => void link(m, e.target.value)} aria-label={tr('Collega {{originalName}}', { originalName: m.originalName })} className="w-auto max-w-[16rem]">
           <option value="">{tr('Solo cliente')}</option>
-          {supplyPoints.length > 0 && <optgroup label={tr('Utenze')}>{supplyPoints.map((sp) => <option key={sp.id} value={`sp:${sp.id}`}>{spName(sp)}</option>)}</optgroup>}
+          {supplyPoints.length > 0 && <optgroup label={tr('Forniture')}>{supplyPoints.map((sp) => <option key={sp.id} value={`sp:${sp.id}`}>{spName(sp)}</option>)}</optgroup>}
           {contracts.length > 0 && <optgroup label={tr('Pratiche')}>{contracts.map((c) => <option key={c.id} value={`ct:${c.id}`}>{ctName(c)}</option>)}</optgroup>}
         </Select>
       )

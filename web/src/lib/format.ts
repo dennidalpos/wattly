@@ -70,6 +70,6 @@ export function expiryTone(iso: string | null | undefined, warnDays = 60): strin
 
 /** Conteggi con singolare e plurale: "1 cliente", "3 clienti". */
 export const countClients = (n: number): string => (n === 1 ? tr('1 cliente') : tr('{{n}} clienti', { n }));
-export const countSupplies = (n: number): string => (n === 1 ? tr('1 utenza') : tr('{{n}} utenze', { n }));
+export const countSupplies = (n: number): string => (n === 1 ? tr('1 fornitura') : tr('{{n}} forniture', { n }));
 export const countContracts = (n: number): string => (n === 1 ? tr('1 pratica') : tr('{{n}} pratiche', { n }));
 export const countMandates = (n: number): string => (n === 1 ? tr('1 mandato') : tr('{{n}} mandati', { n }));

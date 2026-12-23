@@ -63,7 +63,7 @@ export const CONTRACT_COLUMNS: DataColumn<ContractRow, ContractCol>[] = ([
       )
     },
     {
-      key: 'commodity', label: tr('Utenza / POD-PDR'), sortValue: (c) => `${c.commodity} ${c.podPdr || ''}`,
+      key: 'commodity', label: tr('Fornitura / POD-PDR'), sortValue: (c) => `${c.commodity} ${c.podPdr || ''}`,
       render: (c) => (
         <>
           <CommodityBadge commodity={c.commodity} /> <span className="text-muted">({c.priceType})</span>

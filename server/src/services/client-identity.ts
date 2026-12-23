@@ -137,7 +137,7 @@ export function checkSupplyCode(
               FROM supply_points sp JOIN clients c ON c.id = sp.client_id
               WHERE UPPER(REPLACE(TRIM(sp.code), ' ', '')) = ? AND sp.id <> ?`)
     .all(code, opts.supplyPointId ?? 0) as Array<{ id: number; clientId: number; displayName: string; agentId: number | null }>;
-  if (rows.some((r) => r.clientId === opts.clientId)) throw new HttpError(409, `${gas ? 'Il PDR' : 'Il POD'} ${code} è già tra le utenze di questa scheda.`, { field: 'code' });
+  if (rows.some((r) => r.clientId === opts.clientId)) throw new HttpError(409, `${gas ? 'Il PDR' : 'Il POD'} ${code} è già tra le forniture di questa scheda.`, { field: 'code' });
   const other = rows[0];
   if (other && !opts.confirmed) {
     const visible = canAccessAll(opts.user) || other.agentId === opts.user.id;

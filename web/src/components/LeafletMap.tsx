@@ -98,7 +98,7 @@ export default function LeafletMap({ points, className, maxZoom, onMove }: { poi
 
   return (
     <div className="relative">
-      <div ref={box} role="application" aria-label={tr('Mappa')} className={`relative z-0 keep-colors ${className}`} />
+      <div ref={box} role="application" aria-label={tr('Mappa forniture')} className={`relative z-0 keep-colors ${className}`} />
       {moved && !movable && points.length > 1 && <Button size="xs" className="absolute right-3 top-3 z-10" onClick={() => { showAll(points); touched.current = false; setMoved(false); }}>{tr('Mostra tutti')}</Button>}
     </div>
   );

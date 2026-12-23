@@ -105,7 +105,7 @@ export function ContractsPage() {
     },
     { key: 'status', label: tr('Stato'), value: status, onChange: setStatus, allLabel: tr('Tutti gli stati'), primary: true, options: CONTRACT_STATUSES.map((s) => ({ value: s, label: statusLabel(s) })) },
     { key: 'supplier', label: tr('Fornitore'), value: supplierFilter, onChange: setSupplierFilter, allLabel: tr('Tutti i fornitori'), primary: true, options: names(supplierOptions) },
-    { key: 'commodity', label: tr('Utenza'), value: commodity, onChange: setCommodity, allLabel: tr('Luce + Gas + Dual'), options: pairs([['LUCE', tr('Solo LUCE')], ['GAS', tr('Solo GAS')], ['DUAL', tr('Solo DUAL')]]) },
+    { key: 'commodity', label: tr('Fornitura'), value: commodity, onChange: setCommodity, allLabel: tr('Luce + Gas + Dual'), options: pairs([['LUCE', tr('Solo LUCE')], ['GAS', tr('Solo GAS')], ['DUAL', tr('Solo DUAL')]]) },
     {
       key: 'priceType', label: tr('Tipo prezzo'), value: priceTypeFilter, onChange: setPriceTypeFilter, allLabel: tr('Tutti i tipi prezzo'),
       options: pairs([['FIX', tr('Fisso (FIX)')], ['VAR', tr('Variabile (VAR)')], ['MISTA', tr('Mista')], ['TUTELA', tr('Tutela')], ['STG', tr('STG')]])

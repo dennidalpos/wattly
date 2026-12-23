@@ -32,8 +32,8 @@ function supplyPointForContract(supplyPointId: unknown, clientId: number, commod
   const sp = sqlite.prepare('SELECT commodity FROM supply_points WHERE id = ?').get(id) as { commodity: string };
   if (sp.commodity === commodity) return id;
   throw new HttpError(400, commodity === 'GAS'
-    ? 'La pratica è per il gas ma l\'utenza scelta è un POD luce: scegli un PDR o cambia la commodity.'
-    : 'La pratica è per la luce ma l\'utenza scelta è un PDR gas: scegli un POD o cambia la commodity.', { field: 'supplyPointId' });
+    ? 'La pratica è per il gas ma la fornitura scelta è un POD luce: scegli un PDR o cambia la commodity.'
+    : 'La pratica è per la luce ma la fornitura scelta è un PDR gas: scegli un POD o cambia la commodity.', { field: 'supplyPointId' });
 }
 
 export const contractsRouter = Router();

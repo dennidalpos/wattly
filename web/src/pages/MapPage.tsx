@@ -109,9 +109,9 @@ export function MapPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={tr('Mappa')} info={tr('Le forniture dei tuoi clienti. Il numero dice quanti indirizzi stanno nello stesso punto.')} subtitle={tr('{{n}} indirizzi sulla mappa', { n: shown.filter((p) => p.state === 'trovato').length })} />
+      <PageHeader title={tr('Mappa forniture')} info={tr('Le forniture dei tuoi clienti. Il numero dice quanti indirizzi stanno nello stesso punto.')} subtitle={tr('{{n}} indirizzi sulla mappa', { n: shown.filter((p) => p.state === 'trovato').length })} />
       {places.length === 0 ? (
-        <EmptyState title={tr('Nessuna fornitura con un indirizzo')} description={tr('Qui compaiono le utenze dei clienti con almeno il comune di fornitura.')} action={<Link to="/clienti" className={buttonClass('primary')}>{tr('Vai ai clienti')}</Link>} />
+        <EmptyState title={tr('Nessuna fornitura con un indirizzo')} description={tr('Qui compaiono le forniture dei clienti con almeno il comune.')} action={<Link to="/clienti" className={buttonClass('primary')}>{tr('Vai ai clienti')}</Link>} />
       ) : (
         <>
           {progress ? (
@@ -141,7 +141,7 @@ export function MapPage() {
               <summary className="cursor-pointer px-4 py-2.5 font-medium">{tr('Fuori dalla mappa: {{n}}', { n: absent.length + without })}</summary>
               <ul className="border-t border-line divide-y divide-line">
                 {absent.map((p) => <li key={p.key} className="px-4 py-1.5">{p.address} · {p.supplies.map((s, i) => <span key={i}>{i > 0 && ', '}<Link to={`/clienti/${s.clientId}/utenze`} className="text-brand underline">{s.clientName}</Link></span>)}</li>)}
-                {without > 0 && <li className="px-4 py-1.5">{tr('Utenze senza comune: {{n}}.', { n: without })} <Link to="/da-sanare" className="text-brand underline">{tr('Vedi Da sanare')}</Link></li>}
+                {without > 0 && <li className="px-4 py-1.5">{tr('Forniture senza comune: {{n}}.', { n: without })} <Link to="/da-sanare" className="text-brand underline">{tr('Vedi Da sanare')}</Link></li>}
               </ul>
             </details>
           )}

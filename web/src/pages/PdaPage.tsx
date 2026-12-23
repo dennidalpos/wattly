@@ -261,7 +261,7 @@ export function PdaPage() {
               <div className="flex items-center justify-between gap-2 rounded-md border border-sky-200 bg-sky-50 px-3 py-2">
                 <div>
                   <div className="font-semibold text-slate-900">{ctx.client.displayName}</div>
-                  <div className="text-xs text-muted">{tr('{{v}} · {{n}} utenze', { v: ctx.client.clientType === 'PRIVATE' ? tr('Privato') : ctx.client.clientType === 'CONDOMINIUM' ? tr('Condominio') : tr('Azienda'), n: ctx.supplyPoints.length })}</div>
+                  <div className="text-xs text-muted">{tr('{{v}} · {{n}} forniture', { v: ctx.client.clientType === 'PRIVATE' ? tr('Privato') : ctx.client.clientType === 'CONDOMINIUM' ? tr('Condominio') : tr('Azienda'), n: ctx.supplyPoints.length })}</div>
                 </div>
                 <Link to={`/clienti/${ctx.client.id}`} className="text-sky-700 font-semibold hover:underline">{tr('Scheda')}</Link>
               </div>
@@ -288,16 +288,16 @@ export function PdaPage() {
             </div>
             {ctx && (
               <div className="space-y-2 pt-1">
-                <Field label={tr('Utenza luce')}>
+                <Field label={tr('Fornitura luce')}>
                   <Select value={luceSpId} onChange={(e) => setLuceSpId(e.target.value)}>
-                    <option value="auto">{tr('Automatica (prima utenza luce con POD)')}</option>
+                    <option value="auto">{tr('Automatica (prima fornitura luce con POD)')}</option>
                     <option value="none">{tr('Nessuna')}</option>
                     {spOptions('LUCE').map((s) => <option key={s.id} value={s.id}>{s.code || tr('POD mancante')} {s.comune ? `· ${s.comune}` : ''}</option>)}
                   </Select>
                 </Field>
-                <Field label={tr('Utenza gas')}>
+                <Field label={tr('Fornitura gas')}>
                   <Select value={gasSpId} onChange={(e) => setGasSpId(e.target.value)}>
-                    <option value="auto">{tr('Automatica (prima utenza gas con PDR)')}</option>
+                    <option value="auto">{tr('Automatica (prima fornitura gas con PDR)')}</option>
                     <option value="none">{tr('Nessuna')}</option>
                     {spOptions('GAS').map((s) => <option key={s.id} value={s.id}>{s.code || tr('PDR mancante')} {s.comune ? `· ${s.comune}` : ''}</option>)}
                   </Select>

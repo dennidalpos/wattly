@@ -148,7 +148,7 @@ extractionRouter.post('/create-client', memUpload.single('file'), async (req, re
           indirizzoUgualePrincipale: !read.via
         } as Record<string, string | number | boolean | null>;
       } catch (e) {
-        if (e instanceof HttpError) throw new HttpError(e.status, `Utenza ${i + 1}: ${e.message}`, { ...e.details, field: 'supplyPoints' });
+        if (e instanceof HttpError) throw new HttpError(e.status, `Fornitura ${i + 1}: ${e.message}`, { ...e.details, field: 'supplyPoints' });
         throw e;
       }
     });
@@ -189,7 +189,7 @@ extractionRouter.post('/create-client', memUpload.single('file'), async (req, re
       }
       sqlite
         .prepare("INSERT INTO timeline_events (client_id, event_date, event_type, title, description, document_ref, created_by_user_id, created_at) VALUES (?, ?, 'NOTA', ?, ?, ?, ?, ?)")
-        .run(clientId, now.slice(0, 10), 'Creazione scheda cliente da documento', `Cliente creato da ${user.fullName} con la lettura assistita del documento${req.file ? ` "${req.file.originalname}"` : ''} (${spCreated.length} utenze).`, req.file?.originalname || null, user.id, now);
+        .run(clientId, now.slice(0, 10), 'Creazione scheda cliente da documento', `Cliente creato da ${user.fullName} con la lettura assistita del documento${req.file ? ` "${req.file.originalname}"` : ''} (${spCreated.length} forniture).`, req.file?.originalname || null, user.id, now);
       sqlite.exec('COMMIT');
     } catch (e) {
       sqlite.exec('ROLLBACK');

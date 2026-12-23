@@ -392,20 +392,20 @@ export function NewClientFromDocPage() {
 
             <div className={cardClass}>
               <CardHeader
-                title={tr('Utenze')}
+                title={tr('Forniture')}
                 actions={
-                  <Button variant="link" onClick={() => setSps((p) => [...p, emptySp()])}><Plus className="w-3.5 h-3.5" /> {tr('Aggiungi utenza')}</Button>
+                  <Button variant="link" onClick={() => setSps((p) => [...p, emptySp()])}><Plus className="w-3.5 h-3.5" /> {tr('Aggiungi fornitura')}</Button>
                 }
               />
               <div className="p-4 space-y-3">
                 {sps.map((s, i) => (
                   <div key={i} className="border border-line rounded-md p-3 space-y-2">
                     <div className="flex items-center gap-2">
-                      <Select aria-label={tr('Utenza {{n}}: luce o gas', { n: i + 1 })} value={s.commodity} onChange={(e) => setSp(i, 'commodity', e.target.value)} className="w-auto font-semibold">
+                      <Select aria-label={tr('Fornitura {{n}}: luce o gas', { n: i + 1 })} value={s.commodity} onChange={(e) => setSp(i, 'commodity', e.target.value)} className="w-auto font-semibold">
                         <option value="LUCE">{tr('Luce (POD)')}</option>
                         <option value="GAS">{tr('Gas (PDR)')}</option>
                       </Select>
-                      <Input aria-label={tr('Utenza {{n}}: codice', { n: i + 1 })} value={s.code} onChange={(e) => setSp(i, 'code', e.target.value.toUpperCase())} placeholder={s.commodity === 'LUCE' ? EXAMPLE.pod : EXAMPLE.pdr} className="flex-1 font-mono" />
+                      <Input aria-label={tr('Fornitura {{n}}: codice', { n: i + 1 })} value={s.code} onChange={(e) => setSp(i, 'code', e.target.value.toUpperCase())} placeholder={s.commodity === 'LUCE' ? EXAMPLE.pod : EXAMPLE.pdr} className="flex-1 font-mono" />
                       <IconButton onClick={() => setSps((p) => p.filter((_, j) => j !== i))} danger label={tr('Rimuovi')}><Trash2 className="w-4 h-4" /></IconButton>
                     </div>
                     <div className="grid grid-cols-2 md:grid-cols-6 gap-2">

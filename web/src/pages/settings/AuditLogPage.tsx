@@ -14,7 +14,7 @@ function describe(path: string): string {
   const p = path.replace(/^\/api\//, '').split('?')[0];
   const [area, id, sub] = p.split('/');
   const AREA: Record<string, string> = {
-    clients: tr('Clienti'), contracts: tr('Pratiche'), 'supply-points': tr('Utenze'), media: tr('Allegati'), auth: tr('Accesso'),
+    clients: tr('Clienti'), contracts: tr('Pratiche'), 'supply-points': tr('Forniture'), media: tr('Allegati'), auth: tr('Accesso'),
     users: tr('Utenti'), mandates: tr('Mandati'), settings: tr('Impostazioni'), io: tr('Import / Export'), portal: tr('Portale'),
     extraction: tr('Dati dai documenti'), pda: 'PDA', modulistica: tr('Modulistica'), suppliers: tr('Fornitori'), commissions: tr('Provvigioni'), 'commission-plans': tr('Piani provvigionali')
   };

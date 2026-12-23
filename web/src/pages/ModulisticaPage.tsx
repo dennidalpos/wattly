@@ -386,7 +386,7 @@ export function ModulisticaPage() {
         <DataTable
           table={table}
           loading={!data}
-          caption={tr('CTE e modulistica')}
+          caption={tr('Offerte e CTE')}
           empty={supplierSlug || category || statusFilter || fileTypeFilter || q.trim() ? (
             <EmptyState
               title={tr('Nessun documento con questa ricerca o questi filtri')}

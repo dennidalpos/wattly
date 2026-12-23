@@ -145,7 +145,7 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
           <a href={p.baseUrl} target="_blank" rel="noreferrer" className={buttonClass('secondary', 'sm')}><ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Apri nel browser')}</a>
         </div>
         {!connector && !p.account ? (
-          <Notice tone="warning">{tr('Il modulo di collegamento non è installato su questo server. Gli stati si aggiornano da Strumenti → Stati da file.')}</Notice>
+          <Notice tone="warning">{tr('Il modulo di collegamento non è installato su questo server. Gli stati si aggiornano da Importa ed esporta → Aggiorna stati da file.')}</Notice>
         ) : editing ? (
           <form onSubmit={connect} className="space-y-3">
             <Field label={tr('Nome utente del portale')}><Input required autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)}  />

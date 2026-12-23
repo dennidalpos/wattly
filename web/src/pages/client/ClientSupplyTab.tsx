@@ -73,7 +73,7 @@ function SupplyPdaFields({ sp, onSaved }: { sp: Record<string, any>; onSaved: ()
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   // D14: la fotografia si prende all'apertura, così dopo un salvataggio la riapertura non risulta modificata.
-  const pdaSnap = useFormSnapshot(`sp-pda-${sp.id}`, v, { enabled: open, scope: `/clienti/${sp.clientId}`, label: tr('Utenze') });
+  const pdaSnap = useFormSnapshot(`sp-pda-${sp.id}`, v, { enabled: open, scope: `/clienti/${sp.clientId}`, label: tr('Forniture') });
   const { markSaved } = pdaSnap;
   useEffect(() => { if (open) markSaved(); }, [open, markSaved]);
   const isLuce = sp.commodity === 'LUCE';
@@ -126,7 +126,7 @@ function SupplyPdaFields({ sp, onSaved }: { sp: Record<string, any>; onSaved: ()
   );
 }
 
-/** Scheda cliente → Utenze POD / PDR: elenco con le bollette accanto, utenza nuova o da modificare, dati per le PDA. */
+/** Scheda cliente → Forniture POD / PDR: elenco con le bollette accanto, utenza nuova o da modificare, dati per le PDA. */
 export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { client: Row; supplyPoints: Row[]; media: Row[]; onChanged: () => Promise<void> | void }) {
   const toast = useToast();
   const confirm = useConfirm();
@@ -137,7 +137,7 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
   const [panel, setPanel] = useState<'new' | number | null>(null);
   const [busy, setBusy] = useState(false);
   // D14: pannello aperto con dati scritti e non salvati (confronto con il modulo com'era all'apertura)
-  const { dirty, markSaved } = useFormSnapshot(`client-${clientId}-sp`, spForm, { enabled: panel !== null, scope: `/clienti/${clientId}`, label: tr('Utenze') });
+  const { dirty, markSaved } = useFormSnapshot(`client-${clientId}-sp`, spForm, { enabled: panel !== null, scope: `/clienti/${clientId}`, label: tr('Forniture') });
   const openPanel = (sp: Row | null) => {
     const f = sp ? toForm(sp, client) : EMPTY_SUPPLY;
     setSpForm(f);
@@ -176,7 +176,7 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
         await send(false);
       } catch (ex) {
         if (!(ex instanceof ApiError && ex.data.code === 'UTENZA_ALTRA_SCHEDA')) throw ex;
-        if (!(await confirm({ title: tr('Utenza già in un\'altra scheda'), message: tr('{{message}} Se sì, viene aggiunta anche qui e annotata in cronologia.', { message: ex.message }), confirmLabel: tr('Sì, voltura o subentro') }))) throw ex;
+        if (!(await confirm({ title: tr('Fornitura già in un\'altra scheda'), message: tr('{{message}} Se sì, viene aggiunta anche qui e annotata in cronologia.', { message: ex.message }), confirmLabel: tr('Sì, voltura o subentro') }))) throw ex;
         await send(true);
       }
     } catch (ex) {
@@ -185,19 +185,19 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
     } finally {
       setBusy(false);
     }
-    toast.success(isNew ? tr('Utenza aggiunta.') : tr('Utenza aggiornata.'));
+    toast.success(isNew ? tr('Fornitura aggiunta.') : tr('Fornitura aggiornata.'));
     closePanel();
     await onChanged();
   };
 
   const handleDeleteSp = async (spId: number) => {
-    if (!(await confirm({ title: tr('Eliminare questa utenza POD/PDR?'), message: tr('Le pratiche collegate restano, senza utenza.'), confirmLabel: tr('Elimina'), danger: true }))) return;
+    if (!(await confirm({ title: tr('Eliminare questa fornitura POD/PDR?'), message: tr('Le pratiche collegate restano, senza fornitura.'), confirmLabel: tr('Elimina'), danger: true }))) return;
     try {
       await api(`/api/supply-points/${spId}`, { method: 'DELETE' });
-      toast.success(tr('Utenza eliminata.'));
+      toast.success(tr('Fornitura eliminata.'));
       await onChanged();
     } catch (ex) {
-      toast.error(tr('Utenza non eliminata: {{message}}', { message: (ex as Error).message }));
+      toast.error(tr('Fornitura non eliminata: {{message}}', { message: (ex as Error).message }));
     }
   };
 
@@ -205,26 +205,26 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
     <div className="space-y-4">
       <div className="flex justify-end">
         <Button onClick={() => openPanel(null)} variant="primary">
-          <Plus className="w-4 h-4" /> {tr('Aggiungi utenza')}
+          <Plus className="w-4 h-4" /> {tr('Aggiungi fornitura')}
         </Button>
       </div>
 
       <SidePanel
         open={panel !== null}
         width="max-w-2xl"
-        title={panel === 'new' ? tr('Nuova utenza') : tr('Modifica utenza')}
+        title={panel === 'new' ? tr('Nuova fornitura') : tr('Modifica fornitura')}
         onClose={askClose}
         footer={
           <>
             <Button onClick={askClose}>{tr('Annulla')}</Button>
-            <Button type="submit" form="supply-form" variant="primary" disabled={busy}>{busy ? tr('Salvataggio…') : tr('Salva utenza')}</Button>
+            <Button type="submit" form="supply-form" variant="primary" disabled={busy}>{busy ? tr('Salvataggio…') : tr('Salva fornitura')}</Button>
           </>
         }
       >
         <form id="supply-form" onSubmit={handleSave} className="space-y-5 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {panel === 'new' && (
-              <Field label={tr('Utenza')}>
+              <Field label={tr('Fornitura')}>
                 <Select value={spForm.commodity} onChange={(e) => set({ commodity: e.target.value })}>
                   <option value="LUCE">{tr('LUCE (POD)')}</option><option value="GAS">{tr('GAS (PDR)')}</option>
                 </Select>
@@ -310,7 +310,7 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
       </SidePanel>
 
       {supplyPoints.length === 0 && (
-        <div className={cardClass}><EmptyState title={tr('Ancora nessuna utenza')} description={tr('Aggiungi il POD o il PDR: serve per la PDA e per la pratica.')} /></div>
+        <div className={cardClass}><EmptyState title={tr('Ancora nessuna fornitura')} description={tr('Aggiungi il POD o il PDR: serve per la PDA e per la pratica.')} /></div>
       )}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {supplyPoints.map((sp) => (
@@ -321,8 +321,8 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
                 <span className="font-mono font-semibold text-sm text-slate-900">{sp.code || tr('Codice da inserire')}</span>
               </div>
               <div className="flex items-center gap-1">
-              <IconButton onClick={() => openPanel(sp)} title={tr('Modifica')} label={tr('Modifica l\'utenza {{code}}', { code: sp.code || tr(sp.commodity) })}><Pencil className="w-4 h-4" /></IconButton>
-              <IconButton onClick={() => handleDeleteSp(sp.id)} title={tr('Elimina')} label={tr('Elimina l\'utenza {{code}}', { code: sp.code || tr(sp.commodity) })} danger><Trash2 className="w-4 h-4" /></IconButton>
+              <IconButton onClick={() => openPanel(sp)} title={tr('Modifica')} label={tr('Modifica la fornitura {{code}}', { code: sp.code || tr(sp.commodity) })}><Pencil className="w-4 h-4" /></IconButton>
+              <IconButton onClick={() => handleDeleteSp(sp.id)} title={tr('Elimina')} label={tr('Elimina la fornitura {{code}}', { code: sp.code || tr(sp.commodity) })} danger><Trash2 className="w-4 h-4" /></IconButton>
               </div>
             </div>
             <div className="text-slate-600 grid grid-cols-2 gap-1">

@@ -11,12 +11,13 @@ import { tr } from '../../i18n';
 const START_PAGES = [
   { value: '/', label: tr('Oggi') },
   { value: '/clienti', label: tr('Clienti') },
+  { value: '/da-sanare', label: tr('Da sanare') },
   { value: '/pratiche/portale', label: tr('Pratiche → Stato sul portale') },
   { value: '/pratiche/scadenze', label: tr('Pratiche → Scadenzario') },
   { value: '/pratiche/contratti', label: tr('Pratiche → Contratti') },
   { value: '/pratiche/riepilogo', label: tr('Pratiche → Riepilogo') },
   { value: '/provvigioni/importi', label: tr('Provvigioni') },
-  { value: '/offerte/modulistica', label: tr('Offerte e moduli → CTE e modulistica') }
+  { value: '/offerte/modulistica', label: tr('Vendita → Offerte e CTE') }
 ];
 
 /**

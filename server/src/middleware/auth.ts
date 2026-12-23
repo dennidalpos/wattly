@@ -200,7 +200,7 @@ export function assertSupplyPointOfClient(supplyPointId: unknown, clientId: numb
   if (supplyPointId === undefined || supplyPointId === null || supplyPointId === '') return null;
   const id = Number(supplyPointId);
   const row = sqlite.prepare('SELECT client_id FROM supply_points WHERE id = ?').get(id) as { client_id: number } | undefined;
-  if (!row || Number(row.client_id) !== clientId) throw new HttpError(400, 'Utenza non appartenente a questo cliente');
+  if (!row || Number(row.client_id) !== clientId) throw new HttpError(400, 'Fornitura non appartenente a questo cliente');
   return id;
 }
 

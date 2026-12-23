@@ -10,7 +10,7 @@ import { useCommissions, type CommissionsData } from './data';
 type Supplier = CommissionsData['bySupplier'][number];
 
 const SUPPLIER_COLUMNS: DataColumn<Supplier, 'gestore' | 'pagate' | 'daFatturare' | 'inLavorazione'>[] = [
-  { key: 'gestore', label: tr('Mandante'), primary: true, required: true, className: 'font-semibold', sortValue: (s) => s.gestore, render: (s) => s.gestore },
+  { key: 'gestore', label: tr('Fornitore'), primary: true, required: true, className: 'font-semibold', sortValue: (s) => s.gestore, render: (s) => s.gestore },
   { key: 'pagate', label: tr('Pagate'), align: 'right', className: 'tabular-nums', sortValue: (s) => s.pagate || 0, render: (s) => fmtEuro(s.pagate) },
   { key: 'daFatturare', label: tr('Da fatturare'), align: 'right', className: 'tabular-nums', sortValue: (s) => s.daFatturare || 0, render: (s) => fmtEuro(s.daFatturare) },
   { key: 'inLavorazione', label: tr('In lavorazione'), align: 'right', className: 'tabular-nums', sortValue: (s) => s.inLavorazione || 0, render: (s) => fmtEuro(s.inLavorazione) }
@@ -84,9 +84,9 @@ export function CommissionAmountsPage() {
             </section>
 
             <section className={cardClass}>
-              <CardHeader title={tr('Per mandante')} actions={rows.length > 0 && <ColumnPicker cols={supplierTable.cols} />} />
+              <CardHeader title={tr('Per fornitore')} actions={rows.length > 0 && <ColumnPicker cols={supplierTable.cols} />} />
               <div className="overflow-x-auto">
-                <DataTable table={supplierTable} scroll={false} cards={false} caption={tr('Provvigioni per mandante')} empty={<div className="p-4 text-muted">{tr('Nessuna pratica con provvigione.')}</div>} />
+                <DataTable table={supplierTable} scroll={false} cards={false} caption={tr('Provvigioni per fornitore')} empty={<div className="p-4 text-muted">{tr('Nessuna pratica con provvigione.')}</div>} />
               </div>
             </section>
           </div>

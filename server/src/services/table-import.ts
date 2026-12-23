@@ -9,7 +9,7 @@ import { toPriceType } from './price-type.js';
 import { getComuniList } from '../../../shared/src/comuni-belfiore.js';
 import { addMonthsIso, cleanCompanyName, ownerFromBusinessName, parseDateFlexible, validateCAP, validateCF, validateIBAN, validatePDR, validatePIVA, validatePOD } from '../../../shared/src/validators.js';
 
-export interface ImportField { key: string; label: string; group: 'Cliente' | 'Utenza' | 'Pratica'; hints: string[]; /** Sinonimi validi solo se sono tutta l'intestazione */ exact?: string[] }
+export interface ImportField { key: string; label: string; group: 'Cliente' | 'Fornitura' | 'Pratica'; hints: string[]; /** Sinonimi validi solo se sono tutta l'intestazione */ exact?: string[] }
 
 /** Campi che si possono abbinare a una colonna, con le intestazioni riconosciute in automatico. */
 export const IMPORT_FIELDS: ImportField[] = [
@@ -30,10 +30,10 @@ export const IMPORT_FIELDS: ImportField[] = [
   { key: 'residenzaProv', label: 'Provincia', group: 'Cliente', hints: ['provincia', 'prov', 'pr'] },
   { key: 'iban', label: 'IBAN', group: 'Cliente', hints: ['iban'] },
   { key: 'clientNotes', label: 'Note cliente', group: 'Cliente', hints: ['note', 'note cliente'] },
-  { key: 'spCode', label: 'POD / PDR', group: 'Utenza', hints: ['pod', 'pdr', 'pod/pdr', 'pod / pdr', 'pod pdr', 'codice pod', 'codice pdr', 'punto di prelievo', 'punto di fornitura'] },
-  { key: 'spCommodity', label: 'Luce o gas', group: 'Utenza', hints: ['commodity', 'fornitura', 'tipo fornitura', 'servizio', 'vettore'], exact: ['utenza'] },
-  { key: 'spConsumo', label: 'Consumo annuo', group: 'Utenza', hints: ['consumo', 'consumo annuo', 'kwh', 'smc'] },
-  { key: 'spFornitoreAttuale', label: 'Fornitore uscente', group: 'Utenza', hints: ['fornitore uscente', 'fornitore attuale', 'vecchio fornitore'] },
+  { key: 'spCode', label: 'POD / PDR', group: 'Fornitura', hints: ['pod', 'pdr', 'pod/pdr', 'pod / pdr', 'pod pdr', 'codice pod', 'codice pdr', 'punto di prelievo', 'punto di fornitura'] },
+  { key: 'spCommodity', label: 'Luce o gas', group: 'Fornitura', hints: ['commodity', 'fornitura', 'tipo fornitura', 'servizio', 'vettore'], exact: ['utenza'] },
+  { key: 'spConsumo', label: 'Consumo annuo', group: 'Fornitura', hints: ['consumo', 'consumo annuo', 'kwh', 'smc'] },
+  { key: 'spFornitoreAttuale', label: 'Fornitore uscente', group: 'Fornitura', hints: ['fornitore uscente', 'fornitore attuale', 'vecchio fornitore'] },
   { key: 'ctSupplier', label: 'Fornitore della pratica', group: 'Pratica', hints: ['fornitore', 'mandante', 'venditore', 'compagnia', 'brand'] },
   { key: 'ctOffer', label: 'Offerta', group: 'Pratica', hints: ['offerta', 'nome offerta', 'prodotto', 'listino'] },
   { key: 'ctPriceType', label: 'Tipo prezzo', group: 'Pratica', hints: ['tipo prezzo', 'tipo di prezzo', 'tipologia prezzo', 'tipo tariffa', 'price type'], exact: ['tipo'] },

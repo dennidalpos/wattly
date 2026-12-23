@@ -9,7 +9,7 @@ import { tr } from '../../i18n';
 
 interface TransferUser { id: number; fullName: string; active: boolean; clients: number; mandates: number; portalAccounts: number }
 
-/** Impostazioni → Trasferimenti: passare clienti e pratiche da un agente all'altro. */
+/** Impostazioni → Passaggio clienti: passare clienti e pratiche da un agente all'altro. */
 export function TransfersPage() {
   const confirm = useConfirm();
   const toast = useToast();

@@ -9,7 +9,7 @@ export const MISSING_LABEL: Record<MissingKey, string> = {
   documento: tr('Numero del documento d\'identità'), iban: 'IBAN', rappresentante: tr('Legale rappresentante'),
   codiceUtenza: tr('Codice POD / PDR'), pod: tr('Codice POD (Luce)'), pdr: tr('Codice PDR (Gas)'), commodity: tr('Luce o gas'),
   indirizzoFornitura: tr('Indirizzo di fornitura'), fornitoreAttuale: tr('Fornitore attuale'), consumo: tr('Consumo annuo'),
-  mandato: tr('Mandato'), utenza: tr('Utenza POD/PDR'), offerta: tr('Offerta / CTE'), stato: tr('Stato (sarà Bozza)'), dataFirma: tr('Data firma')
+  mandato: tr('Mandato'), utenza: tr('Fornitura POD/PDR'), offerta: tr('Offerta / CTE'), stato: tr('Stato (sarà Bozza)'), dataFirma: tr('Data firma')
 };
 
 export const missingLabels = (keys: MissingKey[]): string[] => keys.map((k) => MISSING_LABEL[k]);

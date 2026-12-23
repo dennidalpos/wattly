@@ -52,7 +52,7 @@ export function PortalPlansPage() {
               title={tr('Piani provvigionali dal portale')}
               actions={(
                 <>
-                  <Select value={gestore} onChange={(e) => { setGestore(e.target.value); setProfiloFilter(''); }} aria-label={tr('Mandante')} className="w-auto">
+                  <Select value={gestore} onChange={(e) => { setGestore(e.target.value); setProfiloFilter(''); }} aria-label={tr('Fornitore')} className="w-auto">
                     {gestori.map((g) => <option key={g}>{g}</option>)}
                   </Select>
                   {profili.length > 1 && (

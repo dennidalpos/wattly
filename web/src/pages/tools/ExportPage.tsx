@@ -3,7 +3,7 @@ import { apiDownloadBlob } from '../../api/client';
 import { Button, CardHeader, cardClass } from '../../components/ui';
 import { tr } from '../../i18n';
 
-/** Strumenti → Esporta: scarica clienti e pratiche visibili all'utente. */
+/** Importa ed esporta → Esporta: scarica clienti e pratiche visibili all'utente. */
 export function ExportPage() {
   return (
     <div className={`${cardClass} max-w-2xl`}>

@@ -147,10 +147,10 @@ export function SuppliersRulesPage() {
                 actions={
                   <>
                     <Link to={`/offerte/modulistica?supplier=${selected.slug}`} className={buttonClass('secondary', 'xs')}>
-                      <BookOpen className="w-3.5 h-3.5" /> {tr('CTE e modulistica')}
+                      <BookOpen className="w-3.5 h-3.5" /> {tr('Offerte e CTE')}
                     </Link>
                     <Link to={`/offerte/verifica?supplier=${selected.slug}`} className={buttonClass('secondary', 'xs')}>
-                      <ShieldCheck className="w-3.5 h-3.5" /> {tr('Verifica fattibilità')}
+                      <ShieldCheck className="w-3.5 h-3.5" /> {tr('Verifica prima della firma')}
                     </Link>
                     <span className={`px-2.5 py-1 rounded text-xs font-semibold ${mandateTone(selected)}`}>{mandateLabel(selected)}</span>
                   </>

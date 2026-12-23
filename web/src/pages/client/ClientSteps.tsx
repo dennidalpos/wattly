@@ -34,7 +34,7 @@ export function ClientSteps({ clientId, data, tab }: {
       key: 'dati', to: base, label: tr('Dati cliente'), state: j.steps.dati,
       status: j.missing === 'nome' ? tr('Manca il nome') : j.missing === 'identita' ? tr('Manca CF o P.IVA') : j.missing === 'contatto' ? tr('Manca un contatto') : j.missing === 'documento' ? tr('Documento scaduto') : tr('Completi')
     },
-    { key: 'utenza', to: `${base}/utenze`, label: tr('Utenza'), state: j.steps.utenza, status: supplyPoints.length === 0 ? tr('Da inserire') : supplyPoints.length === 1 ? tr('1 utenza') : tr('{{n}} utenze', { n: supplyPoints.length }) },
+    { key: 'utenza', to: `${base}/utenze`, label: tr('Fornitura'), state: j.steps.utenza, status: supplyPoints.length === 0 ? tr('Da inserire') : supplyPoints.length === 1 ? tr('1 fornitura') : tr('{{n}} forniture', { n: supplyPoints.length }) },
     { key: 'verifica', to: checkTo, label: tr('Verifica regole'), state: j.steps.verifica, status: tr('Prima di ogni pratica') },
     { key: 'pda', to: `/offerte/pda?clientId=${clientId}`, label: 'PDA', state: j.steps.pda, status: j.steps.pda === 'done' ? tr('In archivio') : j.steps.pda === 'todo' ? tr('Da compilare') : tr('Non in archivio') },
     { key: 'pratica', to: `${base}/pratiche`, label: tr('Pratica'), state: j.steps.pratica, status: renew ? tr('Rinnovo da creare') : contracts.length === 0 ? tr('Da creare') : contracts.length === 1 ? tr('1 pratica') : tr('{{n}} pratiche', { n: contracts.length }) },
@@ -50,7 +50,7 @@ export function ClientSteps({ clientId, data, tab }: {
   const doNext = (k: JourneyStep): Omit<NextStep, 'key'> => {
     switch (k) {
       case 'dati': return data1[j.missing!];
-      case 'utenza': return { text: tr('Aggiungi l\'utenza'), detail: tr('Servono il POD o il PDR e i consumi, li trovi in bolletta.'), to: `${base}/utenze`, cta: tr('Vai alle utenze') };
+      case 'utenza': return { text: tr('Aggiungi la fornitura'), detail: tr('Servono il POD o il PDR e i consumi, li trovi in bolletta.'), to: `${base}/utenze`, cta: tr('Vai alle forniture') };
       case 'pda': return {
         text: renew ? tr('Compila la PDA del rinnovo') : tr('Compila la PDA'), detail: tr('Prima verifica le regole del fornitore, per evitare un KO.'),
         to: `/offerte/pda?clientId=${clientId}`, cta: tr('Compila PDA'), extra: { to: checkTo, label: tr('Verifica regole') }

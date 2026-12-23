@@ -176,14 +176,14 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
       key: 'supplierName', label: tr('Fornitore / Offerta'), required: true, primary: true, sortValue: (c) => c.supplierName || '',
       render: (c) => <><div className="font-semibold text-slate-900 flex items-center gap-2"><SupplierLogo name={c.supplierName || ''} />{c.supplierName}</div><div className="text-xs text-muted">{c.offerName || '—'}</div><OriginTag origin={c.origin} always /></>
     },
-    { key: 'commodity', label: tr('Utenza / Op.'), className: 'font-medium', sortValue: (c) => `${c.commodity || ''} ${c.operationType || ''}`, render: (c) => <span className="inline-flex items-center gap-1.5"><CommodityBadge commodity={c.commodity} /> {operationLabel(c.operationType)}</span> },
+    { key: 'commodity', label: tr('Fornitura / Op.'), className: 'font-medium', sortValue: (c) => `${c.commodity || ''} ${c.operationType || ''}`, render: (c) => <span className="inline-flex items-center gap-1.5"><CommodityBadge commodity={c.commodity} /> {operationLabel(c.operationType)}</span> },
     { key: 'signDate', label: tr('Stipula'), className: 'whitespace-nowrap', sortValue: (c) => c.signDate || '', render: (c) => <DateText value={c.signDate} /> },
     {
       key: 'expiryDate', label: tr('Scadenza CE'), className: 'font-semibold whitespace-nowrap', sortValue: (c) => c.expiryDate || (c.isIndefinite ? '9998-12-31' : '9999-12-31'),
       render: (c) => (c.expiryDate ? <DateText value={c.expiryDate} relative={['ATTIVO', 'SCADUTO'].includes(c.status)} /> : (c.isIndefinite ? tr('Indeterminato') : tr('Da attivazione')))
     },
     { key: 'status', label: tr('Stato'), sortValue: (c) => c.status || '', render: (c) => <StatusBadge status={c.status} /> },
-    // Fase 33: contratto firmato e altri documenti della pratica accanto alla pratica (le bollette stanno nelle Utenze)
+    // Fase 33: contratto firmato e altri documenti della pratica accanto alla pratica (le bollette stanno nelle Forniture)
     {
       key: 'docs', label: tr('Contratto'), render: (c) => (
         <AttachmentBox compact clientId={clientId} title={tr('contratto firmato')} uploadCategory="PDA_FIRMATA" contractId={c.id} onChanged={onChanged}
@@ -254,7 +254,7 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
                 })()}
               </Select>
             </Field>
-            <Field label={tr('Utenza POD/PDR')}>
+            <Field label={tr('Fornitura POD/PDR')}>
               <Select value={ctForm.supplyPointId} onChange={(e) => {
                 const sp = supplyPoints.find((x) => String(x.id) === e.target.value);
                 // Luce con un POD, gas con un PDR; una pratica dual resta dual
@@ -300,8 +300,8 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
       <div className={`${cardClass} overflow-hidden`}>
         <div className="p-3 border-b border-line bg-head grid grid-cols-1 md:grid-cols-4 gap-2.5 text-xs">
           <SearchInput className="md:col-span-2" label={tr('Cerca pratiche')} value={ctSearch} onChange={(e) => setCtSearch(e.target.value)} placeholder={tr('Filtra fornitore, offerta, note, CRM...')} />
-          <Select aria-label={tr('Utenza')} value={ctCommFilter} onChange={(e) => setCtCommFilter(e.target.value)} className="w-auto">
-            <option value="">{tr('Tutte le utenze')}</option>
+          <Select aria-label={tr('Fornitura')} value={ctCommFilter} onChange={(e) => setCtCommFilter(e.target.value)} className="w-auto">
+            <option value="">{tr('Tutte le forniture')}</option>
             <option value="LUCE">{tr('LUCE')}</option>
             <option value="GAS">{tr('GAS')}</option>
             <option value="DUAL">{tr('DUAL')}</option>

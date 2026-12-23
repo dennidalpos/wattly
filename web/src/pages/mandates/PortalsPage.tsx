@@ -58,7 +58,7 @@ export function PortalsPage() {
         )}
       </div>
       {!connector && portals.some((p) => p.active && p.adapter !== LINK_ONLY) && (
-        <Notice tone="warning">{tr('Su questo server il modulo di collegamento non è installato: gli stati si aggiornano da Strumenti → Stati da file.')}</Notice>
+        <Notice tone="warning">{tr('Su questo server il modulo di collegamento non è installato: gli stati si aggiornano da Importa ed esporta → Aggiorna stati da file.')}</Notice>
       )}
       {edit && (
         <PortalPanel

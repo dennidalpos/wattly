@@ -53,7 +53,7 @@ function SupplyAddressCell({ c }: { c: ClientListRow }) {
           <MapButton address={s.address} />
         </div>
       ))}
-      {c.supplies.length > shown.length && <div className="text-xs text-muted">{tr('+{{n}} altre utenze', { n: c.supplies.length - shown.length })}</div>}
+      {c.supplies.length > shown.length && <div className="text-xs text-muted">{tr('+{{n}} altre forniture', { n: c.supplies.length - shown.length })}</div>}
     </div>
   );
 }
@@ -226,7 +226,7 @@ export function ClientsPage() {
       options: [
         { value: 'ce_soon', label: tr('Con scadenze CE (≤ 60gg / scadute)') },
         { value: 'doc_soon', label: tr('Doc. identità in scadenza (≤ 30gg)') },
-        { value: 'no_sp', label: tr('Senza utenze POD/PDR') }
+        { value: 'no_sp', label: tr('Senza forniture POD/PDR') }
       ]
     },
     ...(can(user, 'clients.all')

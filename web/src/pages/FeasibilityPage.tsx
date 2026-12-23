@@ -10,7 +10,7 @@ import { tr } from '../i18n';
 
 interface SupplierOpt { id: number; slug: string; name: string; territorialSources: Array<{ file: string; date: string }>; stats: { total: number } }
 
-/** Verifica fattibilità: un cliente (o un comune) rispetta le regole di un fornitore? Le regole si leggono in Regole mandanti. */
+/** Verifica prima della firma: un cliente (o un comune) rispetta le regole di un fornitore? Le regole si leggono in Regole dei fornitori. */
 export function FeasibilityPage() {
   const [searchParams] = useSearchParams();
   const [suppliers, setSuppliers] = useState<SupplierOpt[] | null>(null);
@@ -100,7 +100,7 @@ export function FeasibilityPage() {
             {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </Select>
         </Field>
-        <Link to="/offerte/regole" className="text-xs font-semibold text-brand hover:underline pb-2">{tr('Leggi le regole dei mandanti')}</Link>
+        <Link to="/offerte/regole" className="text-xs font-semibold text-brand hover:underline pb-2">{tr('Leggi le regole dei fornitori')}</Link>
       </div>
       {checkError && <div role="alert" className="p-3 rounded-md bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">{checkError}</div>}
       {selected && (
@@ -117,7 +117,7 @@ export function FeasibilityPage() {
                     <option value="SWITCH">{tr('Switch')}</option><option value="VOLTURA">{tr('Voltura')}</option><option value="SUBENTRO">{tr('Subentro')}</option><option value="PRIMA_ATTIVAZIONE">{tr('Prima attivazione')}</option>
                   </Select>
                   <div className="flex gap-2">
-                    <Select aria-label={tr('Utenza')} value={simCommodity} onChange={(e) => { setSimCommodity(e.target.value); setSimReport(null); }} className="flex-1 min-w-0">
+                    <Select aria-label={tr('Fornitura')} value={simCommodity} onChange={(e) => { setSimCommodity(e.target.value); setSimReport(null); }} className="flex-1 min-w-0">
                       <option value="LUCE">{tr('LUCE')}</option><option value="GAS">{tr('GAS')}</option><option value="DUAL">{tr('DUAL')}</option>
                     </Select>
                     <Button onClick={() => void attempt(runSimulator)} disabled={busy || !simClientId} variant="primary">{tr('Verifica')}</Button>
@@ -150,7 +150,7 @@ export function FeasibilityPage() {
                     <Input value={terrRemi} onChange={(e) => setTerrRemi(e.target.value.toUpperCase())} placeholder={tr('Es. 14061')} className="font-mono" />
                   </Field>
                   <div className="md:col-span-2 flex gap-1.5">
-                    <Select aria-label={tr('Utenza')} value={terrCommodity} onChange={(e) => setTerrCommodity(e.target.value as 'LUCE' | 'GAS' | 'DUAL')} className="flex-1 min-w-0">
+                    <Select aria-label={tr('Fornitura')} value={terrCommodity} onChange={(e) => setTerrCommodity(e.target.value as 'LUCE' | 'GAS' | 'DUAL')} className="flex-1 min-w-0">
                       <option value="LUCE">{tr('LUCE')}</option>
                       <option value="GAS">{tr('GAS')}</option>
                       <option value="DUAL">{tr('DUAL')}</option>

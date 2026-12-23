@@ -91,7 +91,7 @@ export function CreditsPage() {
         <section className={cardClass}>
           <CardHeader title="Wattly" icon={<Heart className="w-4 h-4 text-rose-600" aria-hidden="true" />} />
           <div className="p-4 text-xs space-y-1.5">
-            <p>{tr('Gestionale per agenti plurimandatari di luce e gas: clienti, utenze, pratiche, scadenze, provvigioni, moduli.')}</p>
+            <p>{tr('Gestionale per agenti plurimandatari di luce e gas: clienti, forniture, pratiche, scadenze, provvigioni, moduli.')}</p>
             <p>{tr('Versione')} <strong className="font-mono">{__WATTLY_VERSION__}</strong></p>
             <a href={REPO_URL} target="_blank" rel="noreferrer" className="font-semibold text-brand hover:underline inline-flex items-center gap-1">{tr('Codice sorgente su GitHub')} <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>
           </div>

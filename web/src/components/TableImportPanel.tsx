@@ -98,7 +98,7 @@ export function TableImportPanel() {
     if (!preview) return;
     const ok = await confirm({
       title: tr('Importare i dati?'),
-      message: tr('{{newClients}} nuove schede, {{supplyPoints}} utenze e {{contracts}} pratiche{{v}}.\nPrima di importare grandi quantità conviene eseguire una copia di sicurezza.', { newClients: preview.newClients, supplyPoints: preview.supplyPoints, contracts: preview.contracts, v: preview.skipped ? tr('; {{skipped}} righe saltate', { skipped: preview.skipped }) : '' }),
+      message: tr('{{newClients}} nuove schede, {{supplyPoints}} forniture e {{contracts}} pratiche{{v}}.\nPrima di importare grandi quantità conviene eseguire una copia di sicurezza.', { newClients: preview.newClients, supplyPoints: preview.supplyPoints, contracts: preview.contracts, v: preview.skipped ? tr('; {{skipped}} righe saltate', { skipped: preview.skipped }) : '' }),
       confirmLabel: tr('Importa')
     });
     if (!ok) return;
@@ -123,7 +123,7 @@ export function TableImportPanel() {
   const summaryBox = (s: Summary, final: boolean) => (
     <div className={`p-3 rounded-md border text-xs space-y-2 ${final ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-sky-50 border-sky-200 text-brand-strong'}`}>
       <div className="font-semibold">
-        {tr('{{v}}: {{rows}} righe · {{newClients}} nuove schede · {{existingClients}} schede esistenti aggiornate · {{supplyPoints}} utenze · {{contracts}} pratiche · {{skipped}} saltate', { v: final ? tr('Importazione completata') : tr('Simulazione (nulla è stato salvato)'), rows: s.rows, newClients: s.newClients, existingClients: s.existingClients, supplyPoints: s.supplyPoints, contracts: s.contracts, skipped: s.skipped })}
+        {tr('{{v}}: {{rows}} righe · {{newClients}} nuove schede · {{existingClients}} schede esistenti aggiornate · {{supplyPoints}} forniture · {{contracts}} pratiche · {{skipped}} saltate', { v: final ? tr('Importazione completata') : tr('Simulazione (nulla è stato salvato)'), rows: s.rows, newClients: s.newClients, existingClients: s.existingClients, supplyPoints: s.supplyPoints, contracts: s.contracts, skipped: s.skipped })}
       </div>
       <details open>
         <summary className="cursor-pointer">{tr('Dettaglio per riga')}</summary>
@@ -139,7 +139,7 @@ export function TableImportPanel() {
       <CardHeader
         icon={<FileSpreadsheet className="w-4 h-4 text-brand" aria-hidden="true" />}
         title={tr('Importa clienti e pratiche da Excel o CSV')}
-        info={tr('Va bene qualsiasi foglio con una riga per cliente o per utenza. Scegli le colonne, guarda la simulazione, poi importa. I clienti già presenti non vengono duplicati.')}
+        info={tr('Va bene qualsiasi foglio con una riga per cliente o per fornitura. Scegli le colonne, guarda la simulazione, poi importa. I clienti già presenti non vengono duplicati.')}
       />
       <div className="p-4 space-y-4">
         <label className={buttonClass('primary')}>
@@ -185,7 +185,7 @@ export function TableImportPanel() {
                 </Select>
               </Field>
               <Checkbox checked={mergeExisting} onChange={(e) => { reset(); setMergeExisting(e.target.checked); }} className="font-semibold text-slate-600 md:pt-5">
-                {tr('Clienti già presenti: aggiungere utenze e pratiche alla scheda esistente')}
+                {tr('Clienti già presenti: aggiungere forniture e pratiche alla scheda esistente')}
               </Checkbox>
             </div>
             <div className="flex flex-wrap gap-2">

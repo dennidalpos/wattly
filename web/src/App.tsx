@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { can } from './api/client';
-import { createBrowserRouter, RouterProvider, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { BookOpen, CalendarCheck2, ChevronDown, Euro, Handshake, PanelLeftClose, ListChecks, MapPinned, PanelLeftOpen, Settings, Users, Wrench, X, ClipboardList } from 'lucide-react';
+import { createBrowserRouter, Link, RouterProvider, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { BookOpen, CalendarCheck2, ChevronDown, Euro, PanelLeftClose, ListChecks, MapPinned, PanelLeftOpen, Settings, Users, X, ClipboardList } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { PortalProvider } from './context/PortalContext';
 import { PreferencesProvider, usePreferencesReady, usePreferencesSynced } from './context/PreferencesContext';
@@ -46,7 +46,7 @@ const AccountPage = lazy(() => import('./pages/settings/AccountPage').then((m) =
 const FirstStepsPage = lazy(() => import('./pages/FirstStepsPage').then((m) => ({ default: m.FirstStepsPage })));
 const PreferencesPage = lazy(() => import('./pages/settings/PreferencesPage').then((m) => ({ default: m.PreferencesPage })));
 const CreditsPage = lazy(() => import('./pages/settings/CreditsPage').then((m) => ({ default: m.CreditsPage })));
-import { TabHub, type HubTab } from './components/TabHub';
+import { TabHub, tabTo, type HubTab } from './components/TabHub';
 import { ForcedPasswordChange } from './components/ChangePasswordForm';
 import { TopBar } from './components/TopBar';
 import { ContactDialogProvider } from './components/ContactDialog';
@@ -61,6 +61,10 @@ import { useIsNarrow } from './components/ui/DataTable';
 import { tr } from './i18n';
 
 const ROLE_LABEL: Record<string, string> = { agent: tr('Agente'), backoffice: tr('Backoffice'), admin: tr('Amministratore') };
+
+/** Voce del menu; `pages` sono le pagine che si scelgono dalle linguette, per la ricerca e per segnare la voce aperta. */
+interface MenuItem { to: string; label: string; icon?: typeof Users; pages?: MenuItem[] }
+interface MenuGroup { key: string; label: string; icon: typeof Users; items: MenuItem[] }
 
 /** Pagina iniziale scelta in Preferenze: si apre una volta per sessione del browser, entrando da "/". */
 const START_DONE_KEY = 'wattly.startPageDone';
@@ -110,17 +114,16 @@ function Shell() {
     { path: 'riepilogo', label: tr('Riepilogo'), element: <DashboardPage /> }
   ];
   const provvigioniTabs: HubTab[] = [
-    { path: 'importi', label: tr('Importi'), element: <CommissionAmountsPage /> },
+    { path: 'importi', label: tr('Provvigioni'), element: <CommissionAmountsPage /> },
     { path: 'portale', label: tr('Piani dal portale'), element: <PortalPlansPage /> },
     { path: 'mandati', label: tr('Piani dei mandati'), element: <MandatePlansPage /> }
   ];
   const offerteTabs: HubTab[] = [
-    { path: 'modulistica', label: tr('CTE e modulistica'), element: <ModulisticaPage /> },
-    { path: 'pda', label: tr('PDA mandanti'), element: <PdaPage /> },
+    { path: 'modulistica', label: tr('Offerte e CTE'), element: <ModulisticaPage /> },
+    { path: 'verifica', label: tr('Verifica prima della firma'), element: <FeasibilityPage /> },
+    { path: 'pda', label: tr('PDA precompilate'), element: <PdaPage /> },
     { path: 'modulo', label: tr('Scheda raccolta dati'), element: <PdfUniversalPage /> },
-    { path: 'modelli', label: tr('Modelli PDF'), element: <PdfTemplatesPage />, hidden: !can(user, 'settings.manage') },
-    { path: 'regole', label: tr('Regole mandanti'), element: <SuppliersRulesPage /> },
-    { path: 'verifica', label: tr('Verifica fattibilità'), element: <FeasibilityPage /> }
+    { path: 'regole', label: tr('Regole dei fornitori'), element: <SuppliersRulesPage /> }
   ];
   const mandatiTabs: HubTab[] = [
     { path: 'agenzie', label: tr('Agenzie'), element: <AgenciesPage /> },
@@ -130,7 +133,7 @@ function Shell() {
   ];
   const strumentiTabs: HubTab[] = [
     { path: 'importa', label: tr('Importa clienti'), element: <TableImportPanel /> },
-    { path: 'stati', label: tr('Stati da file'), element: <ImportStatusPage /> },
+    { path: 'stati', label: tr('Aggiorna stati da file'), element: <ImportStatusPage /> },
     { path: 'esporta', label: tr('Esporta'), element: <ExportPage /> }
   ];
   const impostazioniTabs: HubTab[] = [
@@ -144,30 +147,47 @@ function Shell() {
     { path: 'avvisi', label: tr('Avvisi email'), element: <RemindersPage />, hidden: !can(user, 'settings.manage') },
     { path: 'utenti', label: tr('Utenti'), element: <UsersAdminPage />, hidden: !can(user, 'users.manage') },
     { path: 'ruoli', label: tr('Ruoli e permessi'), element: <RolesPage />, hidden: !can(user, 'users.manage') },
-    { path: 'trasferimenti', label: tr('Trasferimenti'), element: <TransfersPage />, hidden: !can(user, 'users.manage') },
+    { path: 'trasferimenti', label: tr('Passaggio clienti'), element: <TransfersPage />, hidden: !can(user, 'users.manage') },
+    // Sta tra le impostazioni, con l'indirizzo di sempre
+    { path: 'modelli', to: '/offerte/modelli', label: tr('Modelli PDF'), element: <PdfTemplatesPage />, hidden: !can(user, 'settings.manage') },
     { path: 'copie', label: tr('Copie di sicurezza'), element: <BackupSettingsPage />, hidden: !can(user, 'backup.manage') },
     { path: 'registro', label: tr('Registro attività'), element: <AuditLogPage />, hidden: !can(user, 'audit.view') },
     { path: 'crediti', label: tr('Informazioni e crediti'), element: <CreditsPage /> }
   ];
 
   const roleName = user.roleName || ROLE_LABEL[user.role];
-  const links: Array<{ to: string; label: string; icon: typeof Users; tabs?: HubTab[] }> = [
+  // Voci sempre visibili: il lavoro di ogni giorno
+  const daily: MenuItem[] = [
     { to: '/', label: tr('Oggi'), icon: CalendarCheck2 },
     { to: '/clienti', label: tr('Clienti'), icon: Users },
-    { to: '/da-sanare', label: tr('Da sanare'), icon: ListChecks },
-    ...(org.mapsEnabled ? [{ to: '/mappa', label: tr('Mappa'), icon: MapPinned }] : []),
-    { to: '/pratiche', label: tr('Pratiche'), icon: ClipboardList, tabs: praticheTabs },
-    { to: '/provvigioni', label: tr('Provvigioni'), icon: Euro, tabs: provvigioniTabs },
-    { to: '/offerte', label: tr('Offerte e moduli'), icon: BookOpen, tabs: offerteTabs },
-    { to: '/mandati', label: tr('Mandati e portali'), icon: Handshake, tabs: mandatiTabs },
-    { to: '/strumenti', label: tr('Strumenti'), icon: Wrench, tabs: strumentiTabs },
-    { to: '/impostazioni', label: tr('Impostazioni'), icon: Settings, tabs: impostazioniTabs }
+    ...(org.mapsEnabled ? [{ to: '/mappa', label: tr('Mappa forniture'), icon: MapPinned }] : []),
+    { to: '/da-sanare', label: tr('Da sanare'), icon: ListChecks }
   ];
+  const itemsOf = (base: string, tabs: HubTab[]): MenuItem[] => tabs.filter((t) => !t.hidden).map((t) => ({ to: tabTo(base, t), label: t.label }));
+  // `key` è la sezione ricordata tra quelle aperte
+  const groups: MenuGroup[] = [
+    { key: '/offerte', label: tr('Vendita'), icon: BookOpen, items: itemsOf('/offerte', offerteTabs) },
+    { key: '/pratiche', label: tr('Pratiche'), icon: ClipboardList, items: itemsOf('/pratiche', praticheTabs) },
+    { key: '/provvigioni', label: tr('Guadagni'), icon: Euro, items: itemsOf('/provvigioni', provvigioniTabs) },
+    {
+      key: '/configurazione', label: tr('Configurazione'), icon: Settings,
+      items: [
+        { to: '/mandati', label: tr('Mandati e portali'), pages: itemsOf('/mandati', mandatiTabs) },
+        { to: '/strumenti', label: tr('Importa ed esporta'), pages: itemsOf('/strumenti', strumentiTabs) },
+        { to: '/impostazioni', label: tr('Impostazioni'), pages: itemsOf('/impostazioni', impostazioniTabs) }
+      ]
+    }
+  ];
+  /** Vero se la pagina aperta è della voce, anche quando ha un indirizzo di un'altra sezione (Modelli PDF). */
+  const isHere = (item: MenuItem): boolean => {
+    const own = (to: string) => location.pathname === to || (to !== '/' && location.pathname.startsWith(`${to}/`));
+    return own(item.to) || (item.pages ?? []).some((x) => own(x.to));
+  };
 
-  const pages: PageLink[] = [{ to: '/primi-passi', label: tr('Primi passi') }, ...links.flatMap((l) => [
-    { to: l.to, label: l.label },
-    ...(l.tabs ?? []).filter((t) => !t.hidden && !t.offBar).map((t) => ({ to: `${l.to}/${t.path}`, label: t.label, section: l.label }))
-  ])];
+  const pages: PageLink[] = [
+    ...daily, { to: '/primi-passi', label: tr('Primi passi') },
+    ...groups.flatMap((g) => g.items.flatMap((x) => [{ to: x.to, label: x.label, section: g.label }, ...(x.pages ?? []).map((y) => ({ to: y.to, label: y.label, section: x.label }))]))
+  ].map(({ to, label, ...rest }) => ({ to, label, ...('section' in rest ? { section: rest.section as string } : {}) }));
 
   return (
     <PortalProvider>
@@ -190,75 +210,69 @@ function Shell() {
           </div>
 
           <nav ref={menuRef} className="flex-1 overflow-y-auto scroll-box p-3 space-y-0.5" aria-label={tr('Menu principale')}>
-            {links.map((l) => {
-              const Icon = l.icon;
-              // Sottomenu: le linguette della sezione, una per riga (solo se sono più di una). Il nome della sezione le apre e le chiude
-              const subs = (l.tabs ?? []).filter((t) => !t.hidden && !t.offBar);
-              const hasSubs = subs.length > 1;
-              const open = hasSubs && menus.isOpen(l.to);
-              const here = location.pathname === l.to || location.pathname.startsWith(`${l.to}/`);
-              const subsId = `menu${l.to.replace('/', '-')}`;
-              if (mini && hasSubs) return (
-                <Menu key={l.to} label={l.label} side="right" current={here} className={`${rowClass(here, false)} w-full cursor-pointer`} trigger={<Icon className="w-4 h-4 shrink-0" aria-hidden="true" />}>
-                  <div className="px-3 py-1.5 text-xs font-semibold text-slate-900">{l.label}</div>
-                  {subs.map((t) => {
-                    const to = `${l.to}/${t.path}`;
-                    return (
-                      <NavLink key={t.path} to={to} onClick={(e) => guardLink(e, to)} className={({ isActive }) => `${menuItemClass} justify-between ${isActive ? 'bg-sky-100 font-medium text-brand-strong' : ''}`}>
-                        <span>{t.label}</span>
-                        <MenuCount to={to} />
-                      </NavLink>
-                    );
-                  })}
+            {daily.map((l) => {
+              const Icon = l.icon!;
+              return (
+                <NavLink
+                  key={l.to}
+                  to={l.to}
+                  end={l.to === '/'}
+                  title={mini ? l.label : undefined}
+                  onClick={(e) => { setNavOpen(false); guardLink(e, l.to); }}
+                  className={({ isActive }) => rowClass(isActive, false)}
+                >
+                  <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span className={mini ? 'sr-only' : 'flex-1'}>{l.label}</span>
+                  {!mini && <MenuCount to={l.to} />}
+                </NavLink>
+              );
+            })}
+            <div className="!my-2 border-t border-line" />
+            {groups.map((g) => {
+              const Icon = g.icon;
+              const open = menus.isOpen(g.key);
+              const here = g.items.some(isHere);
+              const subsId = `menu${g.key.replace('/', '-')}`;
+              if (mini) return (
+                <Menu key={g.key} label={g.label} side="right" current={here} className={`${rowClass(here, false)} w-full cursor-pointer`} trigger={<Icon className="w-4 h-4 shrink-0" aria-hidden="true" />}>
+                  <div className="px-3 py-1.5 text-xs font-semibold text-slate-900">{g.label}</div>
+                  {g.items.map((x) => (
+                    <Link key={x.to} to={x.to} onClick={(e) => guardLink(e, x.to)} aria-current={isHere(x) ? 'page' : undefined} className={`${menuItemClass} justify-between ${isHere(x) ? 'bg-sky-100 font-medium text-brand-strong' : ''}`}>
+                      <span>{x.label}</span>
+                      <MenuCount to={x.to} />
+                    </Link>
+                  ))}
                 </Menu>
               );
               return (
-                <div key={l.to}>
-                  {hasSubs ? (
-                    <button
-                      type="button"
-                      onClick={() => menus.toggle(l.to)}
-                      aria-expanded={open}
-                      aria-controls={open ? subsId : undefined}
-                      aria-current={here && !open ? 'true' : undefined}
-                      className={`${rowClass(here, open)} w-full text-left cursor-pointer`}
-                    >
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span className="flex-1">{l.label}</span>
-                      <ChevronDown className={`w-4 h-4 shrink-0 text-muted transition-transform ${open ? '' : '-rotate-90'}`} aria-hidden="true" />
-                    </button>
-                  ) : (
-                    <NavLink
-                      to={l.to}
-                      end={l.to === '/'}
-                      title={mini ? l.label : undefined}
-                      onClick={(e) => { setNavOpen(false); guardLink(e, l.to); }}
-                      className={({ isActive }) => rowClass(isActive, false)}
-                    >
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span className={mini ? 'sr-only' : 'flex-1'}>{l.label}</span>
-                      {!mini && <MenuCount to={l.to} />}
-                    </NavLink>
-                  )}
+                <div key={g.key}>
+                  <button
+                    type="button"
+                    onClick={() => menus.toggle(g.key)}
+                    aria-expanded={open}
+                    aria-controls={open ? subsId : undefined}
+                    aria-current={here && !open ? 'true' : undefined}
+                    className={`${rowClass(here, open)} w-full text-left cursor-pointer`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span className="flex-1">{g.label}</span>
+                    <ChevronDown className={`w-4 h-4 shrink-0 text-muted transition-transform ${open ? '' : '-rotate-90'}`} aria-hidden="true" />
+                  </button>
                   {open && (
                     <ul id={subsId} className="mb-2 ml-5 pl-2 border-l border-line">
-                      {subs.map((t) => {
-                        const to = `${l.to}/${t.path}`;
-                        return (
-                          <li key={t.path}>
-                            <NavLink
-                              to={to}
-                              onClick={(e) => { setNavOpen(false); guardLink(e, to); }}
-                              className={({ isActive }) =>
-                                `flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs transition-colors ${isActive ? 'bg-sky-100 font-medium text-brand-strong' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'}`
-                              }
-                            >
-                              <span>{t.label}</span>
-                              <MenuCount to={to} />
-                            </NavLink>
-                          </li>
-                        );
-                      })}
+                      {g.items.map((x) => (
+                        <li key={x.to}>
+                          <Link
+                            to={x.to}
+                            onClick={(e) => { setNavOpen(false); guardLink(e, x.to); }}
+                            aria-current={isHere(x) ? 'page' : undefined}
+                            className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs transition-colors ${isHere(x) ? 'bg-sky-100 font-medium text-brand-strong' : 'text-slate-700 hover:bg-slate-100'}`}
+                          >
+                            <span>{x.label}</span>
+                            <MenuCount to={x.to} />
+                          </Link>
+                        </li>
+                      ))}
                     </ul>
                   )}
                 </div>
@@ -294,11 +308,12 @@ function Shell() {
               <Route path="/strumenti/import-export" element={<Navigate to="/strumenti/importa" replace />} />
 
               <Route path="/pratiche/*" element={<TabHub base="/pratiche" title={tr('Pratiche')} tabs={praticheTabs} />} />
-              <Route path="/provvigioni/*" element={<TabHub base="/provvigioni" title={tr('Provvigioni')} tabs={provvigioniTabs} />} />
-              <Route path="/offerte/*" element={<TabHub base="/offerte" title={tr('Offerte e moduli')} tabs={offerteTabs} />} />
+              <Route path="/provvigioni/*" element={<TabHub base="/provvigioni" title={tr('Guadagni')} tabs={provvigioniTabs} />} />
+              <Route path="/offerte/modelli" element={<TabHub base="/impostazioni" title={tr('Impostazioni')} tabs={impostazioniTabs} wide />} />
+              <Route path="/offerte/*" element={<TabHub base="/offerte" title={tr('Vendita')} tabs={offerteTabs} />} />
               <Route path="/mandati/*" element={<MandatesHub title={tr('Mandati e portali')} tabs={mandatiTabs} />} />
-              <Route path="/strumenti/*" element={<TabHub base="/strumenti" title={tr('Strumenti')} tabs={strumentiTabs} />} />
-              <Route path="/impostazioni/*" element={<TabHub base="/impostazioni" title={tr('Impostazioni')} tabs={impostazioniTabs} />} />
+              <Route path="/strumenti/*" element={<TabHub base="/strumenti" title={tr('Importa ed esporta')} tabs={strumentiTabs} wide />} />
+              <Route path="/impostazioni/*" element={<TabHub base="/impostazioni" title={tr('Impostazioni')} tabs={impostazioniTabs} wide />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
             </ScopedPages>

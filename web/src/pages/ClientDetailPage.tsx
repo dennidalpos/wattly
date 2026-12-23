@@ -169,7 +169,7 @@ export function ClientDetailPage() {
       <TabBar role="navigation" aria-label={tr('Scheda cliente')}>
         {[
           { key: 'anagrafica', name: tr('Anagrafica'), label: tr('Anagrafica') },
-          { key: 'utenze', name: tr('Utenze'), label: tr('Utenze ({{n}})', { n: data.supplyPoints.length }) },
+          { key: 'utenze', name: tr('Forniture'), label: tr('Forniture ({{n}})', { n: data.supplyPoints.length }) },
           { key: 'pratiche', name: tr('Pratiche'), label: tr('Pratiche ({{n}})', { n: data.contracts.length }) },
           { key: 'cronologia', name: tr('Cronologia'), label: tr('Note e cronologia') },
           { key: 'allegati', name: tr('Allegati'), label: tr('Tutti gli allegati ({{n}})', { n: data.media.length }) }

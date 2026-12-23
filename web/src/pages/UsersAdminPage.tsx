@@ -325,7 +325,7 @@ export function UsersAdminPage() {
   const [panel, setPanel] = useState<{ user: UserRow | null } | null>(null);
   const [search, setSearch] = useState('');
   const [msg, setMsg] = useState('');
-  /** Utente disattivato con clienti ancora assegnati: l'avviso porta a Trasferimenti */
+  /** Utente disattivato con clienti ancora assegnati: l'avviso porta a Passaggio clienti */
   const [orphanOf, setOrphanOf] = useState<number | null>(null);
   const [err, setErr] = useState('');
 

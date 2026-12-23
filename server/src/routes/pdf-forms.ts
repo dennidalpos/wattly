@@ -367,7 +367,7 @@ pdfFormsRouter.post('/import', pdfMemUpload.single('file'), async (req, res, nex
       offerCte: values.offerta_tariffa || null,
       title: created
         ? `Creato cliente da Modulo PDF v3.0 (${mode === 'business' ? 'Azienda' : 'Privato'})`
-        : `Aggiornato cliente e utenze da Modulo PDF v3.0`,
+        : `Aggiornato cliente e forniture da Modulo PDF v3.0`,
       documentRef: savedMediaName,
       createdByUserId: req.user!.id,
       createdAt: now

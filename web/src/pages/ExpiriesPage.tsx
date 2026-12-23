@@ -65,7 +65,7 @@ export function ExpiriesPage() {
     [...new Set(contracts.map(pick).filter((v): v is string => Boolean(v)))].sort((a, b) => a.localeCompare(b, 'it')).map((v) => ({ value: v, label: v }));
   const filters: FilterDef[] = [
     { key: 'supplier', label: tr('Fornitore'), value: supplier, onChange: setSupplier, allLabel: tr('Tutti i fornitori'), primary: true, options: names((c) => c.supplierName) },
-    { key: 'commodity', label: tr('Utenza'), value: commodity, onChange: setCommodity, allLabel: tr('Luce + Gas + Dual'), primary: true, options: [{ value: 'LUCE', label: tr('Solo LUCE') }, { value: 'GAS', label: tr('Solo GAS') }, { value: 'DUAL', label: tr('Solo DUAL') }] },
+    { key: 'commodity', label: tr('Fornitura'), value: commodity, onChange: setCommodity, allLabel: tr('Luce + Gas + Dual'), primary: true, options: [{ value: 'LUCE', label: tr('Solo LUCE') }, { value: 'GAS', label: tr('Solo GAS') }, { value: 'DUAL', label: tr('Solo DUAL') }] },
     ...(can(user, 'clients.all') || agent ? [{ key: 'agent', label: tr('Agente'), value: agent, onChange: setAgent, allLabel: tr('Tutti gli agenti'), options: names((c) => c.agentName) }] : [])
   ];
 

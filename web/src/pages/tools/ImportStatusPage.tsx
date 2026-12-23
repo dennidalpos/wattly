@@ -4,7 +4,7 @@ import { api } from '../../api/client';
 import { buttonClass, CardHeader, cardClass } from '../../components/ui';
 import { tr } from '../../i18n';
 
-/** Strumenti → Stati da file: aggiorna gli stati delle pratiche da un report del portale scaricato a mano. */
+/** Importa ed esporta → Aggiorna stati da file: aggiorna gli stati delle pratiche da un report del portale scaricato a mano. */
 export function ImportStatusPage() {
   const [importing, setImporting] = useState(false);
   const [result, setResult] = useState<{ rows: number; updatedContracts: number; createdContracts: number; statusChanges: number } | null>(null);

@@ -23,7 +23,7 @@ export async function noteVolture(clientId: number, codes: string[], userId: num
       clientId,
       eventDate: now.slice(0, 10),
       eventType: 'NOTA',
-      title: `Utenza ${code} aggiunta come voltura/subentro`,
+      title: `Fornitura ${code} aggiunta come voltura/subentro`,
       description: 'Lo stesso codice è presente anche in un\'altra scheda cliente (dalla Scheda raccolta dati).',
       createdByUserId: userId,
       createdAt: now

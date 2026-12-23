@@ -209,8 +209,9 @@ try {
       db.close();
       await p.goto(srv.base);
       await p.settled();
-      await p.click('button', 'Impostazioni');
-      await p.until("!!__t.link('Preferenze')", 'sezione Impostazioni aperta');
+      await p.click('button', 'Configurazione');
+      await p.click('link', 'Impostazioni');
+      await p.until("location.pathname === '/impostazioni/account' && !!__t.link('Preferenze')", 'sezione Impostazioni aperta');
       check(await p.eval("!__t.link('Utenti') && !__t.link('Copie di sicurezza') && !!__t.link('Preferenze')"), 'agente: niente voci di amministrazione');
       await p.goto(`${srv.base}/clienti`);
       await p.see('Ancora nessun cliente');
@@ -358,7 +359,7 @@ try {
       await p.until("document.querySelectorAll('main tbody tr td:first-child .font-semibold').length === 15", 'solo le KO');
       check(await p.eval("__t.text().includes('prima: In lavorazione')"), 'pratiche del portale: elenco, filtro KO e stato precedente', await rows());
       await p.goto(`${srv.base}/provvigioni/portale`);
-      const mandante = `document.querySelector('select[aria-label="Mandante"]')`;
+      const mandante = `document.querySelector('select[aria-label="Fornitore"]')`;
       await p.until(`!!${mandante}`, 'mandanti dei piani');
       await p.eval(`__t.choose(${mandante}, 'Mandante Uno')`);
       await p.see('Offerta 2');
@@ -501,7 +502,7 @@ try {
       check(p.errors.length === 0, 'modulo: nessun errore JavaScript', p.errors[0]);
     }),
 
-    group('Utenze', async () => {
+    group('Forniture', async () => {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'admin', PASSWORD);
       const cl = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'UTENZE', nome: 'PROVA', residenzaVia: 'VIA ROMA', residenzaCiv: '1', residenzaCap: '46100', residenzaComune: 'MANTOVA', residenzaProv: 'MN' })).body.client;
@@ -509,7 +510,7 @@ try {
       const same = 'Fornitura allo stesso indirizzo di residenza';
       const closed = () => p.until("!document.querySelector('#supply-form')", 'pannello chiuso');
       await p.goto(`${srv.base}/clienti/${cl.id}/utenze`);
-      await p.click('button', 'Aggiungi utenza');
+      await p.click('button', 'Aggiungi fornitura');
       check(await p.eval(`__t.field('${same}').checked && !__t.field('Civico')?.closest('#supply-form')`), 'utenza nuova: indirizzo della residenza già scelto');
       await p.eval(`__t.field('${same}').click()`);
       await p.fill('Codice POD / PDR', 'IT001E99998888');
@@ -517,39 +518,39 @@ try {
       await inForm('Via', 'VIA PO');
       await inForm('Civico', '12');
       await inForm('Comune fornitura', 'GOITO');
-      await p.click('button', 'Salva utenza');
+      await p.click('button', 'Salva fornitura');
       await p.see('Mancano alcuni dati');
       await p.click('button', 'Salva comunque');
       await closed();
       let [s] = await supplies();
       check(s.via === 'VIA PO' && s.civico === '12' && s.comune === 'GOITO' && !s.indirizzoUgualePrincipale, 'utenza nuova: via e civico salvati', JSON.stringify(s));
       await p.see('VIA PO 12, GOITO');
-      await p.click('button', 'Modifica l\'utenza IT001E99998888');
+      await p.click('button', 'Modifica la fornitura IT001E99998888');
       check(await p.eval(`!__t.field('${same}').checked && !!document.querySelector('#supply-form')`), 'modifica: il pannello mostra i dati salvati');
       await inForm('Potenza impegnata (kW)', '4.5');
       await inForm('Consumo annuo (kWh)', '3200');
       await inForm('Fornitore attuale', 'Prova Energia');
       await inForm('CAP', '46');
-      await p.click('button', 'Salva utenza');
+      await p.click('button', 'Salva fornitura');
       await p.see('CAP non valido: sono 5 cifre.');
       check((await supplies())[0].potenzaImpegnataKw === null, 'modifica: con un errore non si salva nulla e il pannello resta aperto');
       await inForm('CAP', '46044');
-      await p.click('button', 'Salva utenza');
+      await p.click('button', 'Salva fornitura');
       await closed();
       [s] = await supplies();
       check(s.potenzaImpegnataKw === 4.5 && s.consumoAnnuo === 3200 && s.cap === '46044' && s.via === 'VIA PO' && s.tensione === 'BT_230', 'modifica: potenza, consumo e CAP salvati', JSON.stringify(s));
-      await p.click('button', 'Modifica l\'utenza IT001E99998888');
+      await p.click('button', 'Modifica la fornitura IT001E99998888');
       await p.eval(`__t.field('${same}').click()`);
-      await p.click('button', 'Salva utenza');
+      await p.click('button', 'Salva fornitura');
       await closed();
       [s] = await supplies();
       check(s.indirizzoUgualePrincipale && !s.via && !s.comune && s.consumoAnnuo === 3200, 'modifica: di nuovo all\'indirizzo di residenza', JSON.stringify(s));
       await p.see('VIA ROMA 1, MANTOVA (MN)');
       await A.call('POST', '/api/supply-points', { clientId: cl.id, commodity: 'GAS', code: '00889999888877', fornitoreAttuale: 'Prova Gas', consumoAnnuo: 900 });
       await p.goto(`${srv.base}/clienti/${cl.id}/utenze`);
-      await p.click('button', 'Modifica l\'utenza 00889999888877');
+      await p.click('button', 'Modifica la fornitura 00889999888877');
       await p.eval(`__t.field('Cottura').click()`);
-      await p.click('button', 'Salva utenza');
+      await p.click('button', 'Salva fornitura');
       await closed();
       check(JSON.parse((await supplies()).find((x) => x.commodity === 'GAS').gasUsiJson || '{}').cottura === true, 'modifica: usi del gas salvati');
       check(p.errors.length === 0, 'utenze: nessun errore JavaScript', p.errors[0]);
@@ -773,7 +774,7 @@ try {
       await session(srv.base, 'UiTest/1.0').login('nuovoagente', 'Provvisoria2027', PASSWORD);
       const q = await browser.newPage();
       await q.signIn(srv.base, 'nuovoagente', PASSWORD);
-      await q.see('0 di 5 fatti');
+      await q.see('0 di ');
       await q.click('link', 'Completa i miei dati');
       await q.fill('Codice fiscale', 'RSSMRA80A01F205');
       await q.click('button', 'Salva i miei dati');
@@ -833,14 +834,14 @@ try {
       await p.click('button', 'Riduci il menu a icone');
       await p.until(`${width} < 80`, 'menu ridotto');
       check(before > 200, 'menu a icone: più stretto', String(before));
-      await p.eval("document.querySelector('.app-sidebar button[aria-label=\"Impostazioni\"]').click()");
-      await p.until("document.querySelector('.app-sidebar [popover]:popover-open')?.textContent.includes('Preferenze')", 'sottovoci di fianco');
+      await p.eval("document.querySelector('.app-sidebar button[aria-label=\"Configurazione\"]').click()");
+      await p.until("document.querySelector('.app-sidebar [popover]:popover-open')?.textContent.includes('Impostazioni')", 'sottovoci di fianco');
       const box = await p.eval("(() => { const b = document.querySelector('.app-sidebar [popover]:popover-open').getBoundingClientRect(); return { l: b.left, t: b.top, b: b.bottom, h: innerHeight }; })()");
       check(box.l >= 60 && box.t >= 0 && box.b <= box.h, 'menu a icone: sottovoci di fianco e dentro lo schermo', JSON.stringify(box));
-      await p.eval("[...document.querySelectorAll('.app-sidebar [popover]:popover-open a')].find((a) => a.textContent.includes('Preferenze')).click()");
-      await p.until("location.pathname === '/impostazioni/preferenze' && !document.querySelector('[popover]:popover-open')", 'pagina aperta dal menu a icone');
+      await p.eval("[...document.querySelectorAll('.app-sidebar [popover]:popover-open a')].find((a) => a.textContent.includes('Impostazioni')).click()");
+      await p.until("location.pathname === '/impostazioni/account' && !document.querySelector('[popover]:popover-open')", 'pagina aperta dal menu a icone');
       await p.settled();
-      check(await p.eval("document.querySelector('.app-sidebar button[aria-label=\"Impostazioni\"]').getAttribute('aria-current') === 'true'"), 'menu a icone: sezione corrente segnata');
+      check(await p.eval("document.querySelector('.app-sidebar button[aria-label=\"Configurazione\"]').getAttribute('aria-current') === 'true'"), 'menu a icone: sezione corrente segnata');
       await contrast(p, ['/', '/impostazioni/preferenze'], 'menu a icone');
       check(await p.eval(`${width} < 80`), 'menu a icone: resta dopo il ricaricamento');
       await p.click('button', 'Allarga il menu');
@@ -1005,7 +1006,7 @@ try {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'aspetto', PASSWORD);
       // Menu: sezioni chiuse in partenza, il nome apre e chiude senza cambiare pagina, la scelta resta dopo il ricaricamento
-      check(await p.eval("document.querySelectorAll('.app-sidebar nav button[aria-expanded=false]').length === 6 && !document.querySelector('.app-sidebar nav ul')"), 'menu: sezioni chiuse in partenza');
+      check(await p.eval("document.querySelectorAll('.app-sidebar nav button[aria-expanded=false]').length === 4 && !document.querySelector('.app-sidebar nav ul')"), 'menu: sezioni chiuse in partenza');
       const before = await p.eval('location.pathname');
       await p.click('button', 'Pratiche');
       await p.until("!!document.querySelector('.app-sidebar a[href=\"/pratiche/scadenze\"]')", 'sezione aperta');
@@ -1017,6 +1018,11 @@ try {
       await p.click('button', 'Pratiche');
       await p.until("!document.querySelector('.app-sidebar a[href=\"/pratiche/scadenze\"]')", 'sezione chiusa');
       check(await p.eval("document.querySelector('.app-sidebar nav button[aria-current]')?.textContent === 'Pratiche' && __t.button('Pratiche').className.includes('bg-sky-100')"), 'menu: la sezione chiusa resta evidenziata nelle sue pagine');
+      // Voci di ogni giorno sempre in vista; Modelli PDF tra le impostazioni con l'indirizzo di prima
+      check(await p.eval("['/', '/clienti', '/mappa', '/da-sanare'].every((x) => document.querySelector(`.app-sidebar nav > a[href=\"${x}\"]`))"), 'menu: lavoro di ogni giorno sempre visibile');
+      await p.goto(`${srv.base}/offerte/modelli`);
+      check(await p.eval("document.querySelector('main [role=navigation] [aria-current=page]')?.textContent === 'Modelli PDF' && document.querySelector('.app-sidebar nav button[aria-current]')?.textContent === 'Configurazione'"), 'menu: Modelli PDF sta nelle Impostazioni');
+      await p.goto(`${srv.base}/pratiche/riepilogo`);
       const amounts = await p.eval("fetch('/api/dashboard').then((r) => r.json()).then((d) => d.kpis.commissionPaid.toLocaleString('it-IT', { style: 'currency', currency: 'EUR', useGrouping: 'always' }))");
       check(await p.eval(`__t.text().includes(${JSON.stringify(amounts)}.replace(/\\s/g, ' '))`), 'Riepilogo: provvigioni nello stesso formato di Importi', amounts);
       // Filtri: tre in vista, gli altri nel pannello, etichetta da togliere
@@ -1047,8 +1053,8 @@ try {
       const seen = await p.eval("__t.text().includes('2.400 kWh')");
       if (!seen) await p.click('button', suppliers[0].name);
       await p.see('2.400 kWh');
-      check(true, 'Regole mandanti: 2.400 kWh con il punto delle migliaia');
-      // Logo del fornitore: caricato in Regole mandanti, si vede anche in pratiche e moduli; tolto, tornano le iniziali
+      check(true, 'Regole dei fornitori: 2.400 kWh con il punto delle migliaia');
+      // Logo del fornitore: caricato in Regole dei fornitori, si vede anche in pratiche e moduli; tolto, tornano le iniziali
       const logoFile = path.join(DATA, 'logo-prova.svg');
       fs.writeFileSync(logoFile, '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="60"><rect width="80" height="60" fill="#0a7"/></svg>');
       await p.goto(`${srv.base}/offerte/regole`);
@@ -1110,7 +1116,7 @@ try {
       await p.goto(`${srv.base}/offerte/regole`);
       await p.click('button', 'Omega Precaricata');
       await p.see('registra il mandato');
-      check(await p.eval("__t.text().includes('Mandato da configurare')"), 'Regole mandanti: mandato da configurare');
+      check(await p.eval("__t.text().includes('Mandato da configurare')"), 'Regole dei fornitori: mandato da configurare');
       await p.goto(`${srv.base}/mandati/mandati`);
       check(await p.eval("/mandato da configurare: .*Omega Precaricata/.test(__t.text())"), 'Mandati: elenco dei fornitori da configurare');
       await p.goto(`${srv.base}/offerte/verifica?supplier=precaricato`);

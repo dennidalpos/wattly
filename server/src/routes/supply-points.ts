@@ -97,7 +97,7 @@ supplyPointsRouter.put('/:id', async (req, res, next) => {
     const id = parseInt(req.params.id, 10);
     if (isNaN(id)) { res.status(400).json({ error: 'ID non valido' }); return; }
     const existing = await db.select().from(supplyPoints).where(eq(supplyPoints.id, id)).limit(1);
-    if (existing.length === 0) { res.status(404).json({ error: 'Utenza non trovata' }); return; }
+    if (existing.length === 0) { res.status(404).json({ error: 'Fornitura non trovata' }); return; }
 
     const client = await assertClientAccess(existing[0].clientId, req.user!);
     if (!client) { res.status(403).json({ error: 'Accesso negato' }); return; }
@@ -105,7 +105,7 @@ supplyPointsRouter.put('/:id', async (req, res, next) => {
     const b = req.body || {};
     const commodity = existing[0].commodity;
     // Le pratiche collegate sono di questa commodity: per l'altra serve un'utenza nuova
-    if (b.commodity !== undefined && b.commodity !== commodity) throw new HttpError(400, 'Un\'utenza luce non può diventare gas, e viceversa: aggiungi una nuova utenza.', { field: 'commodity' });
+    if (b.commodity !== undefined && b.commodity !== commodity) throw new HttpError(400, 'Una fornitura luce non può diventare gas, e viceversa: aggiungi una nuova fornitura.', { field: 'commodity' });
     const fields = readSupplyFields(b, existing[0]);
     const code = b.code !== undefined
       ? checkSupplyCode(b.code, commodity, { user: req.user!, clientId: existing[0].clientId, supplyPointId: id, previousCode: existing[0].code, confirmed: b.confermaVoltura === true })
@@ -132,7 +132,7 @@ supplyPointsRouter.delete('/:id', async (req, res, next) => {
     const id = parseInt(req.params.id, 10);
     if (isNaN(id)) { res.status(400).json({ error: 'ID non valido' }); return; }
     const existing = await db.select().from(supplyPoints).where(eq(supplyPoints.id, id)).limit(1);
-    if (existing.length === 0) { res.status(404).json({ error: 'Utenza non trovata' }); return; }
+    if (existing.length === 0) { res.status(404).json({ error: 'Fornitura non trovata' }); return; }
     const client = await assertClientAccess(existing[0].clientId, req.user!);
     if (!client) { res.status(403).json({ error: 'Accesso negato' }); return; }
 
@@ -149,7 +149,7 @@ async function noteVoltura(clientId: number, code: string, userId: number, now: 
     clientId,
     eventDate: now.slice(0, 10),
     eventType: 'NOTA',
-    title: `Utenza ${code} aggiunta come voltura/subentro`,
+    title: `Fornitura ${code} aggiunta come voltura/subentro`,
     description: 'Lo stesso codice è presente anche in un\'altra scheda cliente.',
     createdByUserId: userId,
     createdAt: now

@@ -72,8 +72,8 @@ export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged 
                 <option value="KO">{tr('KO')}</option>
                 <option value="NOTA">{tr('Nota')}</option>
               </Select>
-              <Select value={tlFilterSp} onChange={(e) => setTlFilterSp(e.target.value)} aria-label={tr('Utenza')} className="w-auto">
-                <option value="">{tr('Tutte le utenze')}</option>
+              <Select value={tlFilterSp} onChange={(e) => setTlFilterSp(e.target.value)} aria-label={tr('Fornitura')} className="w-auto">
+                <option value="">{tr('Tutte le forniture')}</option>
                 {supplyPoints.map((sp) => (
                   <option key={sp.id} value={String(sp.id)}>{tr(sp.commodity)} {sp.code || sp.notes || `#${sp.id}`}</option>
                 ))}

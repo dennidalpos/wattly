@@ -75,7 +75,7 @@ function MandateSteps({ title, tabs }: { title: string; tabs: HubTab[] }) {
   if (loading || !todo) {
     return (
       <>
-        <HubTabs base={BASE} title={title} tabs={tabs} />
+        <HubTabs base={BASE} title={title} tabs={tabs} wide />
         {INTRO[current] && <p className="max-w-3xl text-xs text-muted">{INTRO[current]}</p>}
       </>
     );
@@ -88,7 +88,7 @@ function MandateSteps({ title, tabs }: { title: string; tabs: HubTab[] }) {
 export function MandatesHub({ title, tabs }: { title: string; tabs: HubTab[] }) {
   return (
     <MandateDataProvider>
-      <TabHub base={BASE} title={title} tabs={tabs} nav={<MandateSteps title={title} tabs={tabs} />} />
+      <TabHub base={BASE} title={title} tabs={tabs} wide nav={<MandateSteps title={title} tabs={tabs} />} />
     </MandateDataProvider>
   );
 }

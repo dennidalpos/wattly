@@ -68,7 +68,7 @@ export function GlobalSearch({ pages, onClose }: { pages: PageLink[]; onClose: (
     const words = plain(text).split(/\s+/);
     return [
       { title: tr('Clienti'), icon: Users, items: found.clients.map((c) => ({ key: `c${c.id}`, to: `/clienti/${c.id}`, title: c.name, detail: c.code || '' })) },
-      { title: tr('Utenze'), icon: Zap, items: found.supplies.map((s) => ({ key: `s${s.id}`, to: `/clienti/${s.clientId}/utenze`, title: details(tr(s.commodity), s.code) , detail: details(s.clientName, s.address) })) },
+      { title: tr('Forniture'), icon: Zap, items: found.supplies.map((s) => ({ key: `s${s.id}`, to: `/clienti/${s.clientId}/utenze`, title: details(tr(s.commodity), s.code) , detail: details(s.clientName, s.address) })) },
       {
         title: tr('Pratiche'), icon: ClipboardList,
         items: found.contracts.map((c) => ({ key: `p${c.id}`, to: `/clienti/${c.clientId}/pratiche?pratica=${c.id}`, title: c.clientName, detail: details(c.supplierName, tr(c.commodity), c.offerName, c.code, statusLabel(c.status)) }))

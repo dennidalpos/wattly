@@ -124,8 +124,8 @@ test('ogni messaggio del server ha l\'inglese in shared/src/messages-en.ts', () 
 
 test('il controllo dei messaggi riconosce quelli senza inglese', () => {
   assert.equal(hasEnglish('Cliente non trovato'), true);
-  assert.equal(hasEnglish(`Il POD ${HOLE} è già tra le utenze di questa scheda.`), true);
-  assert.equal(hasEnglish(`${HOLE} ${HOLE} è già tra le utenze di questa scheda.`), true);
+  assert.equal(hasEnglish(`Il POD ${HOLE} è già tra le forniture di questa scheda.`), true);
+  assert.equal(hasEnglish(`${HOLE} ${HOLE} è già tra le forniture di questa scheda.`), true);
   assert.equal(hasEnglish('Messaggio di prova senza traduzione'), false);
   assert.equal(hasEnglish(`Messaggio di prova ${HOLE} senza traduzione`), false);
   assert.equal(readLiteral("x = `A ${b ? `c ${d}` : 'e}'} f` + 1", 4).text, `A ${HOLE} f`);

@@ -271,8 +271,8 @@ export function PdfUniversalPage() {
       setImported({
         clientId: res.client.id,
         text: res.created
-          ? tr('Cliente "{{displayName}}" creato con {{n}} utenze e il PDF allegato.', { displayName: res.client.displayName, n: res.supplyPoints.length })
-          : tr('Scheda di "{{displayName}}" e {{n}} utenze aggiornate dal PDF.', { displayName: res.client.displayName, n: res.supplyPoints.length })
+          ? tr('Cliente "{{displayName}}" creato con {{n}} forniture e il PDF allegato.', { displayName: res.client.displayName, n: res.supplyPoints.length })
+          : tr('Scheda di "{{displayName}}" e {{n}} forniture aggiornate dal PDF.', { displayName: res.client.displayName, n: res.supplyPoints.length })
       });
     } catch (e) {
       retry = await handleSaveError(e);
@@ -357,7 +357,7 @@ export function PdfUniversalPage() {
       markSaved();
       toast.success(
         selectedClientId && saveToDb
-          ? tr('PDF editabile v3.0 scaricato e anagrafica + utenze salvate nel database!')
+          ? tr('PDF editabile v3.0 scaricato e anagrafica + forniture salvate nel database!')
           : tr('PDF editabile v3.0 generato e scaricato!')
       );
     } catch (e) {
@@ -486,7 +486,7 @@ export function PdfUniversalPage() {
                   onClick={() => handleImportPdfToDb(null)}
                   variant="primary"
                 >
-                  <UserPlus className="w-4 h-4" /> {tr('Crea cliente e utenze')}
+                  <UserPlus className="w-4 h-4" /> {tr('Crea cliente e forniture')}
                 </Button>
                 {selectedClientId && (
                   <Button
@@ -736,7 +736,7 @@ export function PdfUniversalPage() {
             {selectedClientId && (
               <>
                 <Checkbox checked={saveToDb} onChange={(e) => setSaveToDb(e.target.checked)} className="inline-flex gap-1.5 font-medium text-slate-700">
-                  <Save className="w-3.5 h-3.5" /> {tr('Aggiorna scheda cliente e utenze nel DB')}
+                  <Save className="w-3.5 h-3.5" /> {tr('Aggiorna scheda cliente e forniture nel DB')}
                 </Checkbox>
                 <Checkbox checked={attachToClient} onChange={(e) => setAttachToClient(e.target.checked)} className="inline-flex gap-1.5 font-medium text-slate-700">
                   {tr('Salva una copia negli allegati del cliente')}
