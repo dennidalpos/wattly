@@ -7,12 +7,12 @@ essere usato in rete locale (LAN). Ogni agente accede con il proprio utente, ved
 e, se l'installazione ha un connettore per il portale del mandante, vi collega il proprio account per ricevere in
 automatico stato delle pratiche, provvigioni, piani provvigionali e modulistica/CTE aggiornata.
 
-L'interfaccia e i messaggi sono in **italiano e inglese**: la lingua segue il browser e si cambia dal menu laterale o
+L'interfaccia e i messaggi sono in **italiano e inglese**: la lingua segue il browser e si cambia dal menu utente in alto a destra o
 dalla pagina di accesso; la scelta resta salvata per ogni utente. Export Excel/CSV e moduli PDF restano in italiano,
 perché riguardano il mercato italiano.
 
-Nome dell'agenzia, portali dei mandanti, orari di aggiornamento e soglie di avviso si configurano da
-**Impostazioni → Organizzazione e portali**: l'app non contiene riferimenti a percorsi del PC. Si possono gestire più
+Nome dell'agenzia e soglie di avviso si configurano in **Impostazioni → Organizzazione**, portali e orari di aggiornamento in
+**Mandati e portali → Portali**: l'app non contiene riferimenti a percorsi del PC. Si possono gestire più
 agenzie: sulle PDA compare quella del mandato dell'agente per il fornitore scelto (*Mandati e portali*).
 
 ## Schermate
@@ -40,7 +40,7 @@ In **Impostazioni → Preferenze** ogni utente sceglie, per sé e su ogni PC da 
 
 Chi gestisce le impostazioni carica anche il **logo dell'organizzazione** (PNG, JPEG, WebP o SVG fino a 512 KB), che compare nel menu
 laterale e nella pagina di accesso, dove una rete elettrica animata con fulmini ramificati segue il puntatore e risponde al clic (ferma se nel sistema è attivo «riduci movimento»). La pagina di accesso è sempre scura e riprende l'ultimo colore principale usato in quel browser. Il menu laterale mostra le sottovoci di ogni sezione e la freccia accanto le nasconde (la scelta resta ricordata).
-I numeri accanto a *Scadenzario* e *Contratti* sono le forniture da ricontattare e le pratiche KO, gli stessi di *Oggi*. **Cerca** (`Ctrl+K`)
+I numeri accanto a *Scadenzario* e *Contratti* sono le forniture da ricontattare e le pratiche KO, gli stessi di *Oggi*. La barra in alto tiene a portata di mano la ricerca, **Nuovo** (cliente, anche da bolletta), gli **Avvisi** (forniture da ricontattare, pratiche KO, portali con l'ultimo aggiornamento non riuscito) e il menu dell'utente (account, preferenze, lingua, uscita). **Cerca** (`Ctrl+K`)
 trova clienti, utenze, pratiche e pagine da qualsiasi punto, tra ciò che l'utente può vedere.
 Contratti e Scadenzario tengono in vista i filtri principali e gli altri nel pannello *Filtri*, dove su telefono stanno tutti. **Impostazioni → Informazioni e crediti** riporta versione, sviluppatore, licenza e le librerie
 open source usate, con versione e licenza.
@@ -194,8 +194,9 @@ Le tabelle si ordinano cliccando le intestazioni; nelle principali il pulsante *
 la scelta viene ricordata per ogni utente. Su telefono le righe diventano schede, con il menu **Ordina per** al posto delle intestazioni. In *Scadenzario* e *Contratti*
 **Modifica** apre un pannello laterale per le modifiche rapide, senza perdere l'elenco.
 
-Il pulsante **Aggiorna dal portale** (in alto a destra) scarica subito i dati aggiornati. Se l'agente
-salva la password del portale, l'aggiornamento avviene anche in automatico ogni mattina (ora configurabile).
+In **Mandati e portali → I miei accessi** ogni portale mostra stato, ultimo e prossimo aggiornamento e ha il suo pulsante
+**Aggiorna ora**. Se l'agente salva la password, il portale si aggiorna anche da solo una volta al giorno, dall'ora scelta per quel
+portale in *Portali* (predefinita 06:00); se a quell'ora il server è spento, l'aggiornamento parte appena si riaccende.
 
 ## Sincronizzazione con il portale del mandante
 
@@ -278,9 +279,11 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - **Database**: lo schema iniziale è in `db/schema-sql.ts`; ogni nuova modifica
   di struttura va aggiunta come versione numerata in `db/versions.ts` e descritta in `schema.ts`
   (il test «schema descritto = schema reale» lo controlla).
+- **Aggiornamento automatico dei portali**: la regola sta in `config_json.schedule` di ogni portale; chi e quando aggiornare lo decide
+  `server/src/services/portal-schedule.ts` (`dueAccounts`), che il connettore privato chiama a intervalli.
 - **Avvisi email**: `server/src/services/reminders.ts`; le scadenze già segnalate sono nella tabella `deadline_notices`. La password
   cifrata della casella non torna mai all'interfaccia e si toglie se cambiano server, porta, cifratura o utente.
-- **Seconda copia dei dati** (prove su dati veri): prima di avviarla spegnere nel suo database copie di sicurezza, aggiornamento dal portale e
+- **Seconda copia dei dati** (prove su dati veri): prima di avviarla spegnere nel suo database copie di sicurezza, aggiornamento dai portali (`auto_sync` a 0 in `portal_accounts`) e
   avvisi email e svuotare la cartella delle copie, altrimenti scrive in quelle vere.
 - Il browser parla solo con lo stesso server (nessun CORS); le intestazioni di sicurezza e la gestione degli errori
   sono in `middleware/security.ts`.

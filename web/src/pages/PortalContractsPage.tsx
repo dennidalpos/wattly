@@ -52,7 +52,8 @@ export function statoTone(stato: string | null): string {
 
 export function PortalContractsPage() {
   const { user } = useAuth();
-  const { primary, lastFinishedAt } = usePortal();
+  const { readable, lastFinishedAt } = usePortal();
+  const linked = readable.filter((p) => p.account);
   const [params, setParams] = useSearchParams();
   // Gruppo ricordato (lotto v10): un link con ?gruppo=… (es. da Oggi) vale solo per la visita
   const [group, setGroupSaved] = useRememberedFilter('portal.group', params.get('gruppo'));
@@ -130,9 +131,9 @@ export function PortalContractsPage() {
         <SearchInput className="ml-auto" label={tr('Cerca pratiche')} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Cliente, POD/PDR, codice, CF…')} />
         <ColumnPicker cols={table.cols} />
       </div>
-      {primary?.account && (
+      {linked.length > 0 && (
         <div className="text-xs text-muted flex items-center gap-1">
-          {tr('Ultimo aggiornamento:')} {fmtDateTime(primary.account.lastSyncAt)}
+          {tr('Ultimo aggiornamento:')} {linked.map((p) => (linked.length > 1 ? `${p.name} ${fmtDateTime(p.account!.lastSyncAt)}` : fmtDateTime(p.account!.lastSyncAt))).join(' · ')}
           <InfoTip about={tr('Stato sul portale')}>{tr('Lo stato è quello del portale. Le righe di sola domiciliazione (Pay) sono nascoste.')}</InfoTip>
         </div>
       )}

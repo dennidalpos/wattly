@@ -27,6 +27,8 @@ export function MenuCountsProvider({ children }: { children: React.ReactNode }) 
   return <Ctx.Provider value={counts}>{children}</Ctx.Provider>;
 }
 
+export const useMenuCounts = () => useContext(Ctx);
+
 /** Numero accanto a una voce del menu; con zero non compare nulla. */
 export function MenuCount({ to }: { to: string }) {
   const counts = useContext(Ctx);

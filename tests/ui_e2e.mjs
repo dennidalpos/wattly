@@ -581,6 +581,83 @@ try {
       check(p.errors.length === 0, 'pagina iniziale: nessun errore JavaScript', p.errors[0]);
     }),
 
+    group('Barra e portali', async () => {
+      // Due portali con l'accesso di un utente solo: uno riuscito, uno no
+      const own = session(srv.base, 'UiTest/1.0');
+      await A.call('POST', '/api/users', { username: 'portali', password: 'AgenteProva2027', fullName: 'Portali Prova', role: 'admin' });
+      await own.login('portali', 'AgenteProva2027', PASSWORD);
+      const me = (await own.call('GET', '/api/auth/me')).body.user.id;
+      const add = async (name, hour) => (await A.call('POST', '/api/portal/admin/portals', { name, baseUrl: 'https://portale.example.com', schedule: { enabled: true, hour } })).body.id;
+      const [alfa, beta] = [await add('Portale Alfa', 6), await add('Portale Beta', 21)];
+      const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
+      db.exec('PRAGMA busy_timeout = 5000;');
+      const link = db.prepare("INSERT INTO portal_accounts (user_id, portal_id, username, secret_enc, auto_sync, last_sync_at, last_sync_status, last_error, created_at, updated_at) VALUES (?, ?, 'prova', 'x', 1, ?, ?, ?, ?, ?)");
+      const now = new Date().toISOString();
+      link.run(me, alfa, now, 'ok', null, now, now);
+      link.run(me, beta, now, 'error', 'Portale non raggiungibile', now, now);
+      db.close();
+      const p = await browser.newPage();
+      // Nessun connettore nelle prove pubbliche: la pagina crede che ci sia e le richieste di aggiornamento si annotano soltanto
+      await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+        const real = window.fetch; window.__syncs = [];
+        window.fetch = async (url, o) => {
+          const u = String(url?.url || url);
+          if (/\\/api\\/portal\\/\\d+\\/sync$/.test(u)) { window.__syncs.push(u.match(/portal\\/(\\d+)/)[1]); return new Response('{"job":null}', { status: 202, headers: { 'Content-Type': 'application/json' } }); }
+          const r = await real(url, o);
+          if (!/\\/api\\/portal$/.test(u)) return r;
+          return new Response(JSON.stringify({ ...(await r.json()), connector: true }), { status: r.status, headers: { 'Content-Type': 'application/json' } });
+        };
+      })()` });
+      await p.signIn(srv.base, 'portali', PASSWORD);
+      check(await p.eval("!document.querySelector('.app-topbar').textContent.includes('Portale') && !!document.querySelector('.app-topbar [aria-keyshortcuts]') && !document.querySelector('.app-sidebar select')"), 'barra: ricerca al posto del portale, lingua fuori dal menu laterale');
+      const today = (await own.call('GET', '/api/dashboard/today')).body;
+      const lines = (today.expiringCount ? 1 : 0) + (today.koCount ? 1 : 0) + 1;
+      await p.click('button', `Avvisi: ${lines}`);
+      await p.until("document.querySelector('.app-topbar [popover]:popover-open')?.textContent.includes('Portale Beta')", 'avvisi aperti');
+      const alerts = await p.eval("document.querySelector('.app-topbar [popover]:popover-open').textContent");
+      check(alerts.includes(String(today.koCount)) && alerts.includes('Ultimo aggiornamento non riuscito') && !alerts.includes('Portale Alfa'), 'avvisi: numeri di Oggi e solo il portale non riuscito', alerts);
+      await p.press('Escape');
+      await p.until("!document.querySelector('.app-topbar [popover]:popover-open')", 'avvisi chiusi con Esc');
+      await p.click('button', 'Avvisi');
+      await p.eval("[...document.querySelectorAll('.app-topbar [popover]:popover-open a')].find((a) => a.textContent.includes('Portale Beta')).click()");
+      await p.until("location.pathname === '/mandati/accessi' && !document.querySelector('[popover]:popover-open')", 'pagina degli accessi dagli avvisi');
+      await p.settled();
+      const strip = (id) => p.eval(`document.querySelector('[data-portal="${id}"]')?.innerText.replace(/\\s+/g, ' ')`);
+      const [a, b] = [await strip(alfa), await strip(beta)];
+      check(a?.includes('Aggiornato') && b?.includes('Aggiornamento non riuscito') && [a, b].every((t) => t.includes('Prossimo automatico:') && t.includes('Aggiorna ora')), 'accessi: stato, prossimo giro e pulsante per ogni portale', `${a} | ${b}`);
+      await p.click('button', 'Aggiorna ora Portale Beta');
+      await p.until('window.__syncs.length > 0', 'aggiornamento richiesto');
+      check(await p.eval('window.__syncs.join()') === String(beta), 'accessi: il pulsante aggiorna solo il suo portale');
+      // Regola automatica: ora cambiata su un portale, l'altro resta com'è
+      await p.goto(`${srv.base}/mandati/portali`);
+      check(await p.eval("__t.text().includes('Si aggiorna ogni giorno dalle 21:00')"), 'portali: ora automatica in elenco');
+      await p.click('button', 'Modifica Portale Beta');
+      await p.choose('dalle ore', '9');
+      await p.click('button', 'Salva portale');
+      await p.see('Si aggiorna ogni giorno dalle 09:00');
+      const rules = Object.fromEntries((await A.call('GET', '/api/portal/admin/portals')).body.portals.map((x) => [x.id, x.schedule.hour]));
+      check(rules[beta] === 9 && rules[alfa] === 6, 'portali: ora cambiata solo per il portale scelto', JSON.stringify(rules));
+      // Nuovo cliente dalla barra, anche stando già in Clienti
+      await p.goto(`${srv.base}/clienti`);
+      await p.click('button', 'Nuovo');
+      await p.click('link', 'Cliente');
+      await p.until("!!document.querySelector('dialog[open]')", 'cliente nuovo dalla barra');
+      check(true, 'barra: Nuovo cliente');
+      await p.press('Escape');
+      // Telefono stretto: tutto nella barra e menu dentro lo schermo
+      await p.size(375, 700, 1, true);
+      await p.goto(srv.base);
+      const fits = [];
+      for (const menu of ['Nuovo', 'Avvisi', 'Utente: Portali Prova']) {
+        await p.click('button', menu);
+        await p.until(`document.querySelector('.app-topbar [popover]:popover-open')?.getAttribute('aria-label').startsWith(${JSON.stringify(menu)})`, `menu ${menu} su telefono`);
+        fits.push(await p.eval("(() => { const r = document.querySelector('.app-topbar [popover]:popover-open').getBoundingClientRect(); return { left: r.left, right: r.right, wide: document.documentElement.scrollWidth, bar: Math.max(...[...document.querySelectorAll('.app-topbar > *, .app-topbar > div > button')].map((e) => e.getBoundingClientRect().right)) }; })()"));
+        await p.press('Escape');
+      }
+      check(fits.every((f) => f.left >= 0 && f.right <= 375 && f.wide <= 375 && f.bar <= 375), 'telefono da 375 px: barra e menu nello schermo', JSON.stringify(fits));
+      check(p.errors.length === 0, 'barra e portali: nessun errore JavaScript', p.errors[0]);
+    }),
+
     group('Aspetto', async () => {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'aspetto', PASSWORD);
@@ -653,14 +730,17 @@ try {
       await p.goto(`${srv.base}/impostazioni/crediti`);
       check(await p.eval("document.documentElement.dataset.theme === 'dark'"), 'tema scuro ricordato');
       check(await p.eval("[...document.querySelectorAll('main tbody tr')].slice(0, 2).map((r) => r.cells[0].textContent.trim()).join()") === 'Node.js,SQLite', 'crediti: prima Node.js e SQLite');
-      // Inglese scelto dal menu
-      await p.eval("__t.choose([...document.querySelectorAll('.app-sidebar select')][0], 'en')");
+      // Inglese scelto dal menu utente
+      await p.click('button', 'Utente: Aspetto Prova');
+      await p.until("!!document.querySelector('.app-topbar select')", 'menu utente aperto');
+      await p.eval("__t.choose(document.querySelector('.app-topbar select'), 'en')");
       await p.until("document.documentElement.lang === 'en' && !!__t.link('Clients')", 'interfaccia in inglese');
       check(true, 'lingua cambiata dal menu');
       // Uscita: la pagina di accesso prende il colore principale dell'ultimo utente
       await p.goto(`${srv.base}/impostazioni/preferenze`);
       await p.click('button', 'Violet');
       await p.until("document.documentElement.dataset.accent === 'violet'", 'colore principale viola');
+      await p.click('button', 'User: Aspetto Prova');
       await p.click('button', 'Sign out');
       await p.until("!!document.querySelector('canvas') && document.documentElement.dataset.theme === 'dark'", 'pagina di accesso dopo l\'uscita');
       check(await p.eval("document.documentElement.dataset.accent === 'violet'"), 'uscita: la pagina di accesso tiene il colore principale scelto');

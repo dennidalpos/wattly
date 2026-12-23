@@ -1,10 +1,10 @@
 import React, { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, can } from './api/client';
 import { createBrowserRouter, RouterProvider, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { BookOpen, CalendarCheck2, ChevronDown, Euro, Handshake, LogOut, Menu, Search, Settings, Users, Wrench, X, ClipboardList } from 'lucide-react';
+import { BookOpen, CalendarCheck2, ChevronDown, Euro, Handshake, Settings, Users, Wrench, X, ClipboardList } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { PortalProvider, usePortal } from './context/PortalContext';
-import { PreferencesProvider, saveLanguage, usePreferencesReady, usePreferencesSynced } from './context/PreferencesContext';
+import { PortalProvider } from './context/PortalContext';
+import { PreferencesProvider, usePreferencesReady, usePreferencesSynced } from './context/PreferencesContext';
 import { clearLook, useApplyUiPrefs, useClosedMenus, useUiPrefs, WIDTH_CLASS } from './lib/ui-prefs';
 import { OrgLogo } from './components/OrgLogo';
 import { LoginPage } from './pages/LoginPage';
@@ -44,13 +44,12 @@ const PreferencesPage = lazy(() => import('./pages/settings/PreferencesPage').th
 const CreditsPage = lazy(() => import('./pages/settings/CreditsPage').then((m) => ({ default: m.CreditsPage })));
 import { TabHub, type HubTab } from './components/TabHub';
 import { ChangePasswordForm, ForcedPasswordChange } from './components/ChangePasswordForm';
-import { PortalSyncButton } from './components/PortalSyncButton';
+import { TopBar } from './components/TopBar';
 import { ConfirmProvider } from './components/ConfirmDialog';
-import { LanguageSelect } from './components/LanguageSelect';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GlobalSearch, useSearchShortcut, type PageLink } from './components/GlobalSearch';
 import { MenuCount, MenuCountsProvider } from './context/MenuCounts';
-import { Button, PageSkeleton, ToastProvider, UnsavedChangesProvider, useGuardedLink, cardClass } from './components/ui';
+import { PageSkeleton, ToastProvider, UnsavedChangesProvider, useGuardedLink, cardClass } from './components/ui';
 import { tr } from './i18n';
 
 const ROLE_LABEL: Record<string, string> = { agent: tr('Agente'), backoffice: tr('Backoffice'), admin: tr('Amministratore') };
@@ -177,20 +176,6 @@ function Shell() {
             <button onClick={() => setNavOpen(false)} className="md:hidden p-1 text-muted" aria-label={tr('Chiudi menu')}><X className="w-5 h-5" /></button>
           </div>
 
-          <div className="px-3 pt-3">
-            <button
-              type="button"
-              onClick={() => { setNavOpen(false); setSearchOpen(true); }}
-              aria-haspopup="dialog"
-              aria-keyshortcuts="Control+K"
-              className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-md border border-line bg-page text-xs text-muted hover:text-slate-900 hover:border-field transition-colors cursor-pointer"
-            >
-              <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="flex-1 text-left">{tr('Cerca')}</span>
-              <kbd className="font-sans text-xs text-muted max-md:hidden" aria-hidden="true">Ctrl K</kbd>
-            </button>
-          </div>
-
           <nav ref={menuRef} className="flex-1 overflow-y-auto scroll-box p-3 space-y-0.5" aria-label={tr('Menu principale')}>
             {links.map((l) => {
               const Icon = l.icon;
@@ -252,20 +237,10 @@ function Shell() {
               );
             })}
           </nav>
-          <div className="px-4 py-3 border-t border-line text-xs space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <div className="font-medium text-slate-900 truncate">{user.fullName}</div>
-                {roleName !== user.fullName && <div className="text-muted truncate">{roleName}</div>}
-              </div>
-              <Button variant="ghost" size="sm" onClick={logout} icon={<LogOut className="w-3.5 h-3.5" aria-hidden="true" />}>{tr('Esci')}</Button>
-            </div>
-            <LanguageSelect onPick={saveLanguage} className="text-muted" />
-          </div>
         </aside>
 
         <div className="flex-1 flex flex-col min-w-0">
-          <TopBar onMenu={() => setNavOpen(true)} onSearch={() => setSearchOpen(true)} />
+          <TopBar user={{ name: user.fullName, role: roleName }} onMenu={() => setNavOpen(true)} onSearch={() => setSearchOpen(true)} onLogout={logout} />
 
           <MainArea>
             <ErrorBoundary resetKey={location.pathname}>
@@ -327,19 +302,6 @@ function UiPrefsEffects() {
     if (location.pathname === '/' && startPage !== '/') navigate(startPage, { replace: true });
   }, [ready, synced, startPage, location.pathname, navigate]);
   return null;
-}
-
-/** Barra in alto: menu e ricerca su telefono, portale. Senza portale, su schermi larghi sarebbe vuota e non compare. */
-function TopBar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () => void }) {
-  const { primary } = usePortal();
-  return (
-    <header className={`bg-white border-b border-line px-4 py-2 flex items-center justify-between gap-3 ${primary ? '' : 'md:hidden'}`}>
-      <button onClick={onMenu} className="md:hidden p-1.5 rounded border border-field" aria-label={tr('Apri menu')}><Menu className="w-5 h-5" /></button>
-      <button onClick={onSearch} className="md:hidden p-1.5 rounded border border-field" aria-label={tr('Cerca')} aria-haspopup="dialog"><Search className="w-5 h-5" /></button>
-      <div className="flex-1" />
-      <PortalSyncButton />
-    </header>
-  );
 }
 
 /**

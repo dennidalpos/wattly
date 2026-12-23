@@ -308,6 +308,7 @@ export interface PortalAdmin {
   adapter: string;
   active: boolean;
   config: { loginPath?: string; contractPages?: string[]; plansPage?: string; documentsPage?: string; documentSections?: string[] };
+  schedule: { enabled: boolean; hour: number };
   accounts: number;
 }
 export const LINK_ONLY = 'solo-link';
@@ -325,6 +326,8 @@ export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; on
     baseUrl: p?.baseUrl || 'https://',
     adapter: p?.adapter || (connector ? SYNC : LINK_ONLY),
     active: p?.active ?? true,
+    auto: p?.schedule.enabled ?? true,
+    hour: p?.schedule.hour ?? 6,
     contractPages: (p?.config.contractPages || ['/report-contratti-agenti', '/archivio-contratti']).join(', '),
     plansPage: p?.config.plansPage || '/piani-provvigionali',
     documentsPage: p?.config.documentsPage || '/modulistica',
@@ -346,7 +349,8 @@ export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; on
     setErr(null); setBusy(true);
     const body = {
       name: f.name, baseUrl: f.baseUrl, adapter: f.adapter, active: f.active,
-      config: sync ? { loginPath: p?.config.loginPath || '/login', contractPages: list(f.contractPages), plansPage: f.plansPage, documentsPage: f.documentsPage, documentSections: list(f.documentSections) } : (p?.config || {})
+      config: sync ? { loginPath: p?.config.loginPath || '/login', contractPages: list(f.contractPages), plansPage: f.plansPage, documentsPage: f.documentsPage, documentSections: list(f.documentSections) } : (p?.config || {}),
+      ...(sync ? { schedule: { enabled: f.auto, hour: f.hour } } : {})
     };
     try {
       const r = await api<{ id?: number }>(savedId ? `/api/portal/admin/portals/${savedId}` : '/api/portal/admin/portals', { method: savedId ? 'PUT' : 'POST', body: JSON.stringify(body) });
@@ -383,7 +387,7 @@ export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; on
         <fieldset className="space-y-2">
           <legend className="font-semibold text-slate-600 mb-1">{tr('Che cosa deve fare il gestionale')}</legend>
           {[
-            { v: SYNC, t: tr('Aggiornamento automatico'), d: tr('Entra con l\'accesso di ogni agente e legge stati, provvigioni e moduli. Funziona solo con i portali per cui c\'è un modulo di collegamento.') },
+            { v: SYNC, t: tr('Lettura dei dati'), d: tr('Entra con l\'accesso di ogni agente e legge stati, provvigioni e moduli. Funziona solo con i portali per cui c\'è un modulo di collegamento.') },
             { v: LINK_ONLY, t: tr('Solo collegamento'), d: tr('Tiene l\'indirizzo e apre il portale o il CRM nel browser. Non legge dati e non salva password.') }
           ].map((o) => (
             <label key={o.v} className={`flex items-start gap-2 p-2.5 rounded-md border cursor-pointer ${f.adapter === o.v ? 'border-brand bg-sky-50' : 'border-field'}`}>
@@ -396,6 +400,20 @@ export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; on
         </fieldset>
         <Field label={tr('Nome del portale')} error={errOf('name')}><Input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <Field label={tr('Indirizzo del portale')} error={errOf('baseUrl')}><Input required value={f.baseUrl} onChange={(e) => setF({ ...f, baseUrl: e.target.value })} /></Field>
+        {sync && (
+          <fieldset className="space-y-2">
+            <legend className="font-semibold text-slate-600 mb-1">{tr('Aggiornamento automatico')}</legend>
+            <div className="flex flex-wrap items-center gap-3">
+              <Checkbox checked={f.auto} onChange={(e) => setF({ ...f, auto: e.target.checked })}>{tr('Una volta al giorno')}</Checkbox>
+              <label className="flex items-center gap-2">{tr('dalle ore')}
+                <Select disabled={!f.auto} value={f.hour} onChange={(e) => setF({ ...f, hour: Number(e.target.value) })} className="w-auto">
+                  {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
+                </Select>
+              </label>
+            </div>
+            <p className="text-muted">{tr('Vale per gli agenti che hanno salvato la password. Se a quell\'ora il server è spento, l\'aggiornamento parte appena si riaccende.')}</p>
+          </fieldset>
+        )}
         {canMatch && (
           <div>
             <div className="font-semibold text-slate-600 mb-1">{tr('Agenzie che lo usano')}</div>

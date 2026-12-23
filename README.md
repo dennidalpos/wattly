@@ -8,10 +8,10 @@ portfolio. If the installation has a connector for the principal's portal, agent
 contract statuses, commissions, commission plans and up-to-date forms automatically.
 
 The interface and messages are in **Italian and English**. The language follows the browser and can be changed from the
-side menu or the sign-in page; the choice is saved for each user. Excel/CSV exports and PDF forms stay in Italian, because
+user menu at the top right or the sign-in page; the choice is saved for each user. Excel/CSV exports and PDF forms stay in Italian, because
 they are meant for the Italian market.
 
-The agency name, portals, update times and expiry notices are set in **Settings → Organization and portals**. Several
+The agency name and expiry notices are set in **Settings → Organization**, portals and update times in **Mandates and portals → Portals**. Several
 agencies can be managed: the PDAs (supplier contract forms) show the agency of the agent's mandate for the chosen supplier
 (*Mandates and portals*).
 
@@ -40,7 +40,7 @@ In **Settings → Preferences** each user chooses, for themselves and on every P
 
 Users who manage settings can also upload the **organization logo** (PNG, JPEG, WebP or SVG up to 512 KB), shown in the side menu and on
 the sign-in page, where an animated power grid with branching lightning follows the pointer and reacts to clicks (still when the system asks for reduced motion). The sign-in page is always dark and keeps the last accent color used in that browser. The side menu shows each section's sub-pages, and the arrow beside a section hides them (the choice is remembered). The numbers next to
-*Expiry schedule* and *Contracts* are the supplies to recontact and the KO contracts, as on *Today*. **Search** (`Ctrl+K`) finds clients,
+*Expiry schedule* and *Contracts* are the supplies to recontact and the KO contracts, as on *Today*. The top bar keeps search, **New** (client, also from a bill), **Alerts** (supplies to recontact, KO contracts, portals whose last update failed) and the user menu (account, preferences, language, sign out) at hand. **Search** (`Ctrl+K`) finds clients,
 supplies, contracts and pages from anywhere, within what the user can see.
 Contracts and the expiry schedule keep the main filters in view and the others in the *Filters* panel, where all filters sit on a phone.
 **Settings → About and credits** shows the version, developer, license and the open source libraries used, with their
@@ -193,6 +193,10 @@ if the agent agrees, saved **encrypted** (AES-256-GCM, key in `data/.secret.key`
 isolated session and downloads contracts with their status history, commission plans (energy only: telephony and entertainment plans are not downloaded, and those already downloaded are no longer shown; if the portal lists no suppliers or the session expires, the plans already downloaded stay) and forms. It **only reads**: it never submits
 contracts or changes anything on the portal. Sign-ins with a verification code (2FA) are not supported.
 
+In *My sign-ins* each portal shows its status, last and next update, and has its own **Update now** button. If the agent saved the password, the
+portal also updates by itself once a day, from the time chosen for that portal in *Portals* (06:00 by default); if the server is off at that time,
+the update starts as soon as it is back on.
+
 **Other portals and CRMs** are registered as *Link only*: Wattly keeps the address and opens it in the browser, where agents sign in
 with their own credentials. It saves no password and reads no data, so statuses and commissions are entered by hand.
 
@@ -248,7 +252,9 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
   direct debits) would be missing.
 - **Email notices**: `server/src/services/reminders.ts`; expiries already reported are in the `deadline_notices` table. The encrypted mailbox password
   never goes back to the interface and is dropped when server, port, encryption or user change.
-- **Second copy of the data** (tests on real data): before starting it, turn off backups, portal sync and email notices in its database and empty the
+- **Automatic portal updates**: the rule is in each portal's `config_json.schedule`; `server/src/services/portal-schedule.ts` (`dueAccounts`)
+  decides which accounts to update and when, and the private connector calls it at intervals.
+- **Second copy of the data** (tests on real data): before starting it, turn off backups, portal sync (`auto_sync` to 0 in `portal_accounts`) and email notices in its database and empty the
   backup folder, or it will write to the real ones.
 - **Uploads and downloads**: every `multer(...)` needs `defParamCharset: 'utf8'`, or accented file names are garbled. `res.download` on an
   absolute path needs `{ dotfiles: 'allow' }`, because Express 5 refuses paths with a folder starting with a dot.

@@ -35,7 +35,7 @@ export function ImportStatusPage() {
       <CardHeader
         icon={<Upload className="w-4 h-4 text-brand" aria-hidden="true" />}
         title={tr('Stati delle pratiche da un file del portale')}
-        info={tr('Di solito ci pensa «Aggiorna dal portale». Serve solo con un «Report Contratti» in Excel scaricato a mano.')}
+        info={tr('Di solito ci pensa l\'aggiornamento del portale. Serve solo con un «Report Contratti» in Excel scaricato a mano.')}
       />
       <div className="p-4 space-y-4">
         <label className={buttonClass('primary')}>

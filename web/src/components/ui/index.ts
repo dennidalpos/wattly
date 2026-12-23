@@ -2,6 +2,7 @@
 export { Button, ButtonLink, IconButton, buttonClass, type ButtonVariant, type ButtonSize } from './Button';
 export { Card, CardHeader, PageHeader, Stat, StatRow, cardClass } from './Card';
 export { InfoTip } from './InfoTip';
+export { Menu, menuItemClass } from './Menu';
 export { Checkbox, Field, Input, Select, Textarea, fieldErrorClass, inputClass } from './Field';
 export { ToastProvider, useToast } from './Toast';
 export { EmptyState, LoadError, Notice, PageSkeleton, Skeleton, TableSkeletonRows } from './Feedback';

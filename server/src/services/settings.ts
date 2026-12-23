@@ -5,6 +5,7 @@ export interface AppSettings {
   orgSubtitle: string;
   /** Ragione sociale della mandataria riportata sulle PDA (campo "Nome agenzia") */
   agencyName: string;
+  /** Aggiornamento automatico dei portali: valori di partenza per chi non ha una regola propria (vedi portal-schedule.ts) */
   autoSyncEnabled: boolean;
   autoSyncHour: number; // 0-23, ora locale del server
   expiryWarningDays: number;

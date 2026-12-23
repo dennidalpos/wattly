@@ -124,7 +124,7 @@ function GettingStarted({ setup, user }: { setup: SetupInfo; user: UserInfo }) {
 
 export function TodayPage() {
   const { user } = useAuth();
-  const { primary, lastFinishedAt } = usePortal();
+  const { readable, lastFinishedAt } = usePortal();
   const [data, setData] = useState<TodayData | null>(null);
 
   const [error, setError] = useState('');
@@ -134,7 +134,10 @@ export function TodayPage() {
   };
   useEffect(load, [lastFinishedAt]);
 
-  const lastJob = primary?.job && primary.job.status !== 'running' ? primary.job : null;
+  const news = readable.flatMap((p) => {
+    const r = p.job && p.job.status !== 'running' ? p.job.result.pratiche : undefined;
+    return r && (r.statusChanges > 0 || r.createdContracts > 0) ? [{ id: p.id, name: p.name, finishedAt: p.job!.finishedAt, ...r }] : [];
+  });
 
   // Con sole righe del portale si apre il portale; altrimenti l'elenco delle pratiche, che le comprende
   const koLink = data && data.ko.length > 0 && data.ko.every((k) => k.source === 'portale') ? '/pratiche/portale?gruppo=ko' : '/pratiche/contratti?status=KO';
@@ -158,19 +161,19 @@ export function TodayPage() {
 
       {data?.setup && user && <GettingStarted setup={data.setup} user={user} />}
 
-      {primary && !primary.account && (!data?.setup || (data.setup.clients > 0 && data.setup.mandates > 0)) && (
+      {readable.length > 0 && !readable.some((p) => p.account) && (!data?.setup || (data.setup.clients > 0 && data.setup.mandates > 0)) && (
         <div className="p-4 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs">
-          <strong>{tr('Collega il tuo account {{name}}', { name: primary.name })}</strong> {tr('per ricevere automaticamente stato delle pratiche, provvigioni e modulistica aggiornata.')}{' '}
+          <strong>{tr('Collega il tuo account {{name}}', { name: readable.map((p) => p.name).join(' · ') })}</strong> {tr('per ricevere automaticamente stato delle pratiche, provvigioni e modulistica aggiornata.')}{' '}
           <Link to="/mandati/accessi" className="font-semibold underline">{tr('Collega ora')}</Link>
         </div>
       )}
 
-      {lastJob?.result.pratiche && (lastJob.result.pratiche.statusChanges > 0 || lastJob.result.pratiche.createdContracts > 0) && (
-        <div className="p-3 rounded-lg bg-sky-50 border border-sky-200 text-brand-strong text-xs">
-          {tr('Ultimo aggiornamento ({{finishedAt}}):', { finishedAt: fmtDateTime(lastJob.finishedAt) })} <strong>{lastJob.result.pratiche.statusChanges}</strong> {tr('cambi di stato,')}{' '}
-          <strong>{lastJob.result.pratiche.createdContracts}</strong> {tr('nuove pratiche dal portale.')}
+      {news.map((n) => (
+        <div key={n.id} className="p-3 rounded-lg bg-sky-50 border border-sky-200 text-brand-strong text-xs">
+          {tr('{{name}}, ultimo aggiornamento ({{finishedAt}}):', { name: n.name, finishedAt: fmtDateTime(n.finishedAt) })} <strong>{n.statusChanges}</strong> {tr('cambi di stato,')}{' '}
+          <strong>{n.createdContracts}</strong> {tr('nuove pratiche dal portale.')}
         </div>
-      )}
+      ))}
 
       {error ? <LoadError message={error} onRetry={load} /> : !data ? <PageSkeleton /> : (
         <>

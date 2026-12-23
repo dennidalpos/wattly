@@ -23,6 +23,10 @@ export interface PortalInfo {
   baseUrl: string;
   /** Si apre solo nel browser: il gestionale non vi accede */
   linkOnly: boolean;
+  /** Regola automatica del portale, uguale per tutti gli agenti */
+  schedule: { enabled: boolean; hour: number };
+  /** Prossimo giro automatico con l'accesso dell'utente; null se non è previsto */
+  nextSyncAt: string | null;
   account: null | {
     username: string;
     hasSavedPassword: boolean;
@@ -39,8 +43,8 @@ export interface PortalInfo {
 
 interface PortalCtx {
   portals: PortalInfo[];
-  /** Primo portale che il gestionale sa leggere (non quelli di solo collegamento) */
-  primary: PortalInfo | null;
+  /** Portali che il gestionale sa leggere (non quelli di solo collegamento) */
+  readable: PortalInfo[];
   /** Modulo di collegamento installato sul server */
   connector: boolean;
   running: boolean;
@@ -51,7 +55,7 @@ interface PortalCtx {
 
 const Ctx = createContext<PortalCtx>({
   portals: [],
-  primary: null,
+  readable: [],
   connector: false,
   running: false,
   reload: async () => {},
@@ -91,7 +95,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <Ctx.Provider value={{ portals, primary: portals.find((p) => !p.linkOnly) || null, connector, running, reload, sync, lastFinishedAt }}>
+    <Ctx.Provider value={{ portals, readable: portals.filter((p) => !p.linkOnly), connector, running, reload, sync, lastFinishedAt }}>
       {children}
     </Ctx.Provider>
   );

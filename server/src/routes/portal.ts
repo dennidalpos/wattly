@@ -7,6 +7,7 @@ import { canAccessAll, requireAuth, requirePermission } from '../middleware/auth
 import { encryptSecret } from '../services/secrets.js';
 import { plugin } from '../plugins/index.js';
 import { getAccount, getPortal, lastRun, LINK_ONLY, listPortals } from '../services/portal-accounts.js';
+import { nextRunFor, scheduleOf } from '../services/portal-schedule.js';
 import { ensurePortalMandate } from '../services/mandates.js';
 import { COMMISSION_ROWS, portalTotals } from '../services/commissions.js';
 import { portalPlansOf } from '../services/portal-plans.js';
@@ -40,6 +41,8 @@ portalRouter.get('/', (req, res) => {
       name: p.name,
       baseUrl: p.base_url,
       linkOnly: p.adapter === LINK_ONLY,
+      schedule: scheduleOf(p),
+      nextSyncAt: plugin.portal && p.adapter !== LINK_ONLY ? nextRunFor(p, a)?.toISOString() ?? null : null,
       account: a
         ? {
             username: a.username,
@@ -246,6 +249,7 @@ portalRouter.get('/admin/portals', requirePermission('settings.manage'), (_req, 
     adapter: p.adapter,
     active: Boolean(p.active),
     config: JSON.parse(p.config_json || '{}'),
+    schedule: scheduleOf(p),
     accounts: (sqlite.prepare('SELECT COUNT(*) as c FROM portal_accounts WHERE portal_id = ?').get(p.id) as { c: number }).c
   }));
   res.json({ portals: rows });
@@ -265,7 +269,9 @@ const portalSchema = z.object({
       documentsPage: z.string().optional(),
       documentSections: z.array(z.string()).optional()
     })
-    .default({})
+    .default({}),
+  /** Aggiornamento automatico: attivo o no, ora del server. Se manca resta la regola di prima. */
+  schedule: z.object({ enabled: z.boolean(), hour: z.number().int().min(0).max(23) }).optional()
 });
 
 portalRouter.post('/admin/portals', requirePermission('settings.manage'), (req, res) => {
@@ -277,7 +283,7 @@ portalRouter.post('/admin/portals', requirePermission('settings.manage'), (req, 
   try {
     const info = sqlite
       .prepare('INSERT INTO portals (slug, name, base_url, adapter, config_json, active, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)')
-      .run(slug, d.name, d.baseUrl.replace(/\/$/, ''), d.adapter, JSON.stringify(d.config), d.active ? 1 : 0, now, now);
+      .run(slug, d.name, d.baseUrl.replace(/\/$/, ''), d.adapter, JSON.stringify({ ...d.config, schedule: d.schedule }), d.active ? 1 : 0, now, now);
     res.status(201).json({ id: Number(info.lastInsertRowid) });
   } catch {
     res.status(409).json({ error: 'Esiste già un portale con questo nome', field: 'name' });
@@ -294,8 +300,9 @@ portalRouter.put('/admin/portals/:id', requirePermission('settings.manage'), (re
     res.status(409).json({ error: 'Ci sono agenti collegati a questo portale: prima devono scollegare il loro accesso', field: 'adapter' });
     return;
   }
+  const stored = JSON.parse(getPortal(id)?.config_json || '{}') as { schedule?: unknown };
   sqlite
     .prepare('UPDATE portals SET name = ?, base_url = ?, adapter = ?, config_json = ?, active = ?, updated_at = ? WHERE id = ?')
-    .run(d.name, d.baseUrl.replace(/\/$/, ''), d.adapter, JSON.stringify(d.config), d.active ? 1 : 0, new Date().toISOString(), id);
+    .run(d.name, d.baseUrl.replace(/\/$/, ''), d.adapter, JSON.stringify({ ...d.config, schedule: d.schedule ?? stored.schedule }), d.active ? 1 : 0, new Date().toISOString(), id);
   res.json({ ok: true });
 });

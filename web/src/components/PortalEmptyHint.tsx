@@ -14,11 +14,12 @@ import { tr } from '../i18n';
  */
 export function PortalEmptyHint({ what, manual }: { what: string; manual?: React.ReactNode }) {
   const { user } = useAuth();
-  const { primary } = usePortal();
+  const { readable } = usePortal();
+  const linked = readable.filter((p) => p.account);
   const isAdmin = can(user, 'settings.manage');
   const linkCls = 'inline-flex items-center gap-1 px-3 py-2 rounded-md bg-brand hover:bg-brand-strong text-white text-xs font-semibold';
 
-  if (!primary) {
+  if (!readable.length) {
     return (
       <EmptyState
         icon={<PlugZap className="w-8 h-8" />}
@@ -28,11 +29,11 @@ export function PortalEmptyHint({ what, manual }: { what: string; manual?: React
       />
     );
   }
-  if (!primary.account) {
+  if (!linked.length) {
     return (
       <EmptyState
         icon={<PlugZap className="w-8 h-8" />}
-        title={tr('Collega il tuo account {{name}}', { name: primary.name })}
+        title={tr('Collega il tuo account {{name}}', { name: readable.map((p) => p.name).join(' · ') })}
         description={<>{tr('Dopo il collegamento {{what}} arrivano da soli, insieme allo stato delle pratiche e alla modulistica.', { what })} {manual}</>}
         action={<Link to="/mandati/accessi" className={linkCls}>{tr('Collega il portale')}</Link>}
       />
@@ -40,8 +41,9 @@ export function PortalEmptyHint({ what, manual }: { what: string; manual?: React
   }
   return (
     <EmptyState
-      title={tr('Ancora nulla da {{name}}', { name: primary.name })}
-      description={<>{tr('Usa "Aggiorna dal portale" in alto per scaricare {{what}}.', { what })} {manual}</>}
+      title={tr('Ancora nulla da {{name}}', { name: linked.map((p) => p.name).join(' · ') })}
+      description={<>{tr('In «I miei accessi» premi «Aggiorna ora» per scaricare {{what}}.', { what })} {manual}</>}
+      action={<Link to="/mandati/accessi" className={linkCls}>{tr('Vai ai miei accessi')}</Link>}
     />
   );
 }

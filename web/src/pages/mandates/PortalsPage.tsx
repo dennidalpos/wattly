@@ -1,51 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { ExternalLink, Pencil, Plug, Plus, RefreshCw } from 'lucide-react';
+import { ExternalLink, Pencil, Plug, Plus } from 'lucide-react';
 import { api } from '../../api/client';
 import { usePortal } from '../../context/PortalContext';
-import { Checkbox, Button, buttonClass, CardHeader, cardClass, EmptyState, IconButton, LoadError, Notice, PageSkeleton, Select, useFormSnapshot, useToast } from '../../components/ui';
+import { Button, buttonClass, CardHeader, cardClass, EmptyState, IconButton, LoadError, Notice, PageSkeleton } from '../../components/ui';
 import { LINK_ONLY, PortalPanel, type PortalAdmin } from './forms';
 import { useMandateData } from './data';
 import { tr } from '../../i18n';
-
-interface SyncSettings { autoSyncEnabled: boolean; autoSyncHour: number }
-
-/** Ora dell'aggiornamento automatico, uguale per tutti gli agenti con password salvata. */
-function AutoSyncCard() {
-  const toast = useToast();
-  const [s, setS] = useState<SyncSettings | null>(null);
-  const [busy, setBusy] = useState(false);
-  const { dirty, markSaved } = useFormSnapshot('auto-sync', s, { enabled: s != null });
-  useEffect(() => {
-    api<{ settings: SyncSettings }>('/api/settings').then((r) => {
-      const v = { autoSyncEnabled: r.settings.autoSyncEnabled, autoSyncHour: r.settings.autoSyncHour };
-      setS(v); markSaved(v);
-    }).catch((e) => toast.error((e as Error).message));
-  }, []);
-  if (!s) return null;
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      await api('/api/settings', { method: 'PUT', body: JSON.stringify(s) });
-      markSaved();
-      toast.success(tr('Impostazioni salvate.'));
-    } catch (e2) { toast.error((e2 as Error).message); } finally { setBusy(false); }
-  };
-  return (
-    <form onSubmit={save} className={cardClass}>
-      <CardHeader icon={<RefreshCw className="w-4 h-4 text-brand" aria-hidden="true" />} title={tr('Aggiornamento automatico')} info={tr('Riguarda solo gli agenti che hanno fatto ricordare la password. Il server deve essere acceso.')} />
-      <div className="p-4 flex flex-wrap items-center gap-3">
-        <Checkbox checked={s.autoSyncEnabled} onChange={(e) => setS({ ...s, autoSyncEnabled: e.target.checked })}>{tr('Leggi i portali ogni giorno')}</Checkbox>
-        <label className="flex items-center gap-2">{tr('dalle ore')}
-          <Select disabled={!s.autoSyncEnabled} value={s.autoSyncHour} onChange={(e) => setS({ ...s, autoSyncHour: Number(e.target.value) })} className="w-auto">
-            {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
-          </Select>
-        </label>
-        <Button type="submit" size="sm" variant="primary" loading={busy} disabled={!dirty}>{tr('Salva')}</Button>
-      </div>
-    </form>
-  );
-}
 
 /** Mandati e portali → Portali: quali portali o CRM esistono, di che tipo sono e quali agenzie li usano. */
 export function PortalsPage() {
@@ -79,7 +39,7 @@ export function PortalsPage() {
                   <div className="min-w-0 flex-1 basis-64 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-sm text-slate-900">{p.name}</span>
-                      <span className={`px-1.5 py-0.5 rounded font-semibold ${link ? 'bg-slate-200 text-slate-700' : 'bg-sky-100 text-brand'}`}>{link ? tr('Solo collegamento') : tr('Aggiornamento automatico')}</span>
+                      <span className={`px-1.5 py-0.5 rounded font-semibold ${link ? 'bg-slate-200 text-slate-700' : 'bg-sky-100 text-brand'}`}>{link ? tr('Solo collegamento') : tr('Lettura dei dati')}</span>
                       {!p.active && <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-semibold">{tr('non attivo')}</span>}
                     </div>
                     <div className="text-muted break-all">{hasAddress ? p.baseUrl : tr('Indirizzo da inserire')}</div>
@@ -87,6 +47,7 @@ export function PortalsPage() {
                       {users.length ? tr('Agenzie: {{names}}', { names: users.map((a) => a.name).join(', ') }) : tr('Non ancora abbinato a un\'agenzia: apri Modifica e scegli chi lo usa.')}
                       {!link && ` · ${tr('{{accounts}} agenti collegati', { accounts: p.accounts })}`}
                     </div>
+                    {!link && <div className="text-slate-600">{p.schedule.enabled ? tr('Si aggiorna ogni giorno dalle {{hour}}:00', { hour: String(p.schedule.hour).padStart(2, '0') }) : tr('Aggiornamento automatico spento: solo con il pulsante')}</div>}
                   </div>
                   {hasAddress && <a href={p.baseUrl} target="_blank" rel="noreferrer" className={buttonClass('secondary', 'sm')}><ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Apri')}</a>}
                   <IconButton onClick={() => setEdit(p)} title={tr('Modifica')} label={tr('Modifica {{label}}', { label: p.name })} outlined><Pencil className="w-4 h-4" /></IconButton>
@@ -99,7 +60,6 @@ export function PortalsPage() {
       {!connector && portals.some((p) => p.active && p.adapter !== LINK_ONLY) && (
         <Notice tone="warning">{tr('Su questo server il modulo di collegamento non è installato: gli stati si aggiornano da Strumenti → Stati da file.')}</Notice>
       )}
-      {portals.some((p) => p.active && p.adapter !== LINK_ONLY) && <AutoSyncCard />}
       {edit && (
         <PortalPanel
           key={edit === 'new' ? 'new' : edit.id}

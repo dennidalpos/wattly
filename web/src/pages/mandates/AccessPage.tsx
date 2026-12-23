@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, ExternalLink, Link2, Loader2, Unlink } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ExternalLink, Link2, Loader2, RefreshCw, Unlink } from 'lucide-react';
 import { api, can } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { fmtDateTime, type PortalInfo, usePortal } from '../../context/PortalContext';
@@ -20,6 +20,59 @@ function LinkCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
         <a href={p.baseUrl} target="_blank" rel="noreferrer" className={buttonClass('primary')}><ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Apri {{name}}', { name: p.name })}</a>
       </div>
     </section>
+  );
+}
+
+/** Stato del portale, ultimo e prossimo aggiornamento, e il suo pulsante. Senza password salvata la chiede sul momento. */
+function SyncStrip({ p }: { p: PortalInfo }) {
+  const { sync, connector } = usePortal();
+  const [askPassword, setAskPassword] = useState(false);
+  const [password, setPassword] = useState('');
+  const [starting, setStarting] = useState(false);
+  const [err, setErr] = useState('');
+  const acc = p.account!;
+  const running = p.job?.status === 'running';
+
+  const start = async (pwd?: string) => {
+    if (!pwd && !acc.hasSavedPassword) { setAskPassword(true); return; }
+    setErr(''); setStarting(true);
+    try {
+      await sync(p.id, pwd ? { password: pwd } : {});
+      setAskPassword(false);
+      setPassword('');
+    } catch (e) { setErr((e as Error).message); } finally { setStarting(false); }
+  };
+
+  const [Icon, tone, text] = running ? [Loader2, 'text-brand', p.job!.currentStep] as const
+    : acc.lastSyncStatus === 'ok' ? [CheckCircle2, 'text-emerald-700', tr('Aggiornato')] as const
+      : acc.lastSyncStatus === 'partial' ? [AlertTriangle, 'text-amber-700', tr('Aggiornato con avvisi')] as const
+        : acc.lastSyncStatus ? [AlertTriangle, 'text-rose-700', tr('Aggiornamento non riuscito')] as const
+          : [RefreshCw, 'text-muted', tr('Mai aggiornato')] as const;
+  const next = !p.schedule.enabled ? tr('spento per questo portale')
+    : !acc.hasSavedPassword ? tr('serve la password salvata')
+      : !acc.autoSync ? tr('spento per il tuo accesso')
+        : !p.nextSyncAt ? '—'
+          : Date.parse(p.nextSyncAt) <= Date.now() ? tr('tra pochi minuti') : fmtDateTime(p.nextSyncAt);
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-page p-3 text-xs" data-portal={p.id}>
+      <div className="min-w-0 space-y-0.5" role="status">
+        <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-900"><Icon className={`w-4 h-4 shrink-0 ${tone} ${running ? 'animate-spin' : ''}`} aria-hidden="true" /> {text}</div>
+        <div className="text-slate-700">{tr('Ultimo aggiornamento:')} {fmtDateTime(acc.lastSyncAt)}</div>
+        <div className="text-slate-700">{tr('Prossimo automatico:')} {next}</div>
+      </div>
+      {askPassword ? (
+        <form onSubmit={(e) => { e.preventDefault(); void start(password); }} className="flex items-center gap-2">
+          <Input type="password" required autoFocus autoComplete="off" aria-label={tr('Password {{name}}', { name: p.name })} placeholder={tr('Password {{name}}', { name: p.name })} value={password} onChange={(e) => setPassword(e.target.value)} className="w-44" />
+          <Button type="submit" variant="primary" loading={starting}>{tr('Avvia')}</Button>
+        </form>
+      ) : (
+        <Button variant="primary" onClick={() => void start()} loading={starting || running} disabled={!connector} icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />} aria-label={tr('Aggiorna ora {{name}}', { name: p.name })} title={tr('Scarica stati pratiche, provvigioni e modulistica aggiornati dal portale')}>
+          {running ? tr('Aggiornamento…') : tr('Aggiorna ora')}
+        </Button>
+      )}
+      {err && <div role="alert" className="basis-full text-rose-700 font-medium">{err}</div>}
+    </div>
   );
 }
 
@@ -72,6 +125,9 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
   };
 
   const job = p.job;
+  const autoLabel = p.schedule.enabled
+    ? tr('Aggiorna da solo ogni giorno dalle {{hour}}:00', { hour: String(p.schedule.hour).padStart(2, '0') })
+    : tr('Aggiorna da solo ogni giorno (ora spento per questo portale)');
 
   return (
     <section className={`${cardClass}`}>
@@ -102,7 +158,7 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
             </Checkbox>
             {savePassword && (
               <Checkbox checked={autoSync} onChange={(e) => setAutoSync(e.target.checked)} className="text-xs text-slate-700">
-                {tr('Aggiorna automaticamente ogni mattina')}
+                {autoLabel}
               </Checkbox>
             )}
             {err && <Notice tone="error">{err}</Notice>}
@@ -115,19 +171,19 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
           </form>
         ) : p.account && (
           <div className="space-y-3 text-xs">
+            <SyncStrip p={p} />
             <div className="grid sm:grid-cols-2 gap-2 text-slate-700">
               <div><span className="text-muted">{tr('Utente portale:')}</span> <strong>{p.account.username}</strong></div>
               <div><span className="text-muted">{tr('Password:')}</span> {p.account.hasSavedPassword ? tr('salvata (cifrata)') : tr('richiesta ad ogni aggiornamento')}</div>
-              <div><span className="text-muted">{tr('Ultimo aggiornamento:')}</span> {fmtDateTime(p.account.lastSyncAt)} {p.account.lastSyncStatus && `(${p.account.lastSyncStatus})`}</div>
               <div><span className="text-muted">{tr('Ultimo accesso al portale:')}</span> {fmtDateTime(p.account.lastLoginAt)}</div>
             </div>
             {p.account.hasSavedPassword && (
-              <Checkbox checked={autoSync} onChange={(e) => toggleAuto(e.target.checked)}>{tr('Aggiorna automaticamente ogni mattina')}</Checkbox>
+              <Checkbox checked={autoSync} onChange={(e) => toggleAuto(e.target.checked)}>{autoLabel}</Checkbox>
             )}
             {p.account.lastError && <div className="p-2.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800">{p.account.lastError}</div>}
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => setEditing(true)} size="sm">{tr('Cambia credenziali')}</Button>
-              <Button onClick={() => sync(p.id, { forceDocuments: true }).catch((e2) => setErr((e2 as Error).message))} disabled={job?.status === 'running'}
+              <Button onClick={() => sync(p.id, { forceDocuments: true }).catch((e2) => setErr((e2 as Error).message))} disabled={job?.status === 'running' || !p.account.hasSavedPassword}
                 size="sm">
                 {tr('Aggiorna tutto (anche modulistica)')}
               </Button>
