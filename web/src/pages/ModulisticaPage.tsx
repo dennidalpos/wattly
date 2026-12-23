@@ -4,7 +4,7 @@ import {
   AlertTriangle, CheckCircle2, Download, ExternalLink, FileSpreadsheet, FileText, RotateCcw,
   Trash2, Upload, XCircle
 } from 'lucide-react';
-import { api, apiDownloadBlob, can } from '../api/client';
+import { api, can } from '../api/client';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { useAuth } from '../context/AuthContext';
 import { ColumnPicker } from '../components/ColumnPicker';
@@ -14,6 +14,7 @@ import { OriginTag } from '../context/ScopeContext';
 import { SupplierLogo } from '../components/SupplierLogo';
 import { Button, buttonClass, DataTable, DateText, EmptyState, Field, Input, LoadError, SearchInput, Select, SidePanel, Stat, StatRow, useDataTable, useFormSnapshot, useToast, type DataColumn, cardClass } from '../components/ui';
 import { fmtDate, fmtDateTime } from '../lib/format';
+import { useDownload } from '../components/useDownload';
 import { tr } from '../i18n';
 
 type ModCol = 'supplierLabel' | 'category' | 'fileName' | 'updatedDate' | 'origin' | 'sizeKb' | 'expiryDate' | 'offerStatus' | 'actions';
@@ -109,6 +110,7 @@ export function ModulisticaPage() {
   // 5S.4: caricamento aperto con fornitore, categoria o scadenza già scelti e file non ancora caricato
   const upSnap = useFormSnapshot('modulistica-upload', { upSupplierSlug, upCategory, upExpiry }, { enabled: showUpload });
   const toast = useToast();
+  const download = useDownload();
   // Le scelte restano pronte per il documento successivo: chiudere il pannello non perde nulla
   const closeUpload = () => setShowUpload(false);
 
@@ -237,7 +239,7 @@ export function ModulisticaPage() {
       render: (it) => (
         <>
           {it.isLocal && (
-            <Button onClick={() => apiDownloadBlob(`/api/modulistica/${it.id}/download`, {}, it.fileName)} size="xs">
+            <Button onClick={() => download(`/api/modulistica/${it.id}/download`, it.fileName)} size="xs">
               <Download className="w-3.5 h-3.5" /> {tr('Scarica')}
             </Button>
           )}
@@ -254,7 +256,7 @@ export function ModulisticaPage() {
         </>
       )
     }
-  ], [canManage, handleDelete]);
+  ], [canManage, handleDelete, download]);
   const table = useDataTable({ rows: data?.items || [], columns, rowKey: (it) => it.id, persistKey: 'modulistica', defaultSort: { key: 'supplierLabel' } });
 
   return (

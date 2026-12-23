@@ -91,12 +91,13 @@ function SupplyPdaFields({ sp, onSaved }: { sp: Record<string, any>; onSaved: ()
     try {
       await api(`/api/supply-points/${sp.id}`, { method: 'PUT', body: JSON.stringify(isLuce ? { opzioneTariffaria: v.opzioneTariffaria, codiceUso: v.codiceUso } : { codiceUso: v.codiceUso, gasClasseCalibro: v.gasClasseCalibro.toUpperCase() }) });
       setOpen(false);
-      await onSaved();
     } catch (ex) {
       setErr((ex as Error).message);
+      return;
     } finally {
       setBusy(false);
     }
+    await onSaved();
   };
   if (!open) {
     return (
@@ -197,10 +198,11 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
     try {
       await api(`/api/supply-points/${spId}`, { method: 'DELETE' });
       toast.success(tr('Fornitura eliminata.'));
-      await onChanged();
     } catch (ex) {
       toast.error(tr('Fornitura non eliminata: {{message}}', { message: (ex as Error).message }));
+      return;
     }
+    await onChanged();
   };
 
   return (

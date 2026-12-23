@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Download, RefreshCw } from 'lucide-react';
-import { api, apiDownloadBlob } from '../api/client';
+import { api } from '../api/client';
 import { Button, CardHeader, cardClass, Field, Input, LoadError, PageSkeleton, useFormSnapshot, useToast } from '../components/ui';
+import { useDownload } from '../components/useDownload';
 import { tr } from '../i18n';
 
 interface TemplateSettings { agencyName: string; subtitle: string; versionLabel: string; defaultFooterNote: string }
@@ -12,6 +13,7 @@ export function PdfTemplatesPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const toast = useToast();
+  const download = useDownload();
   const { markSaved } = useFormSnapshot('pdf-templates', f, { enabled: f != null });
   const load = () => {
     setError('');
@@ -48,7 +50,7 @@ export function PdfTemplatesPage() {
         <div className="flex flex-wrap gap-2">
           <Button type="submit" loading={busy} variant="primary" icon={<RefreshCw className="w-4 h-4" />}>{tr('Salva e rigenera i due PDF')}</Button>
           {(['privati', 'aziende'] as const).map((m) => (
-            <Button key={m} onClick={() => apiDownloadBlob(`/api/pdf-forms/templates/${m}/blank`, {}, `modulo-${m}-vuoto-v3.pdf`)} icon={<Download className="w-4 h-4" />}>
+            <Button key={m} onClick={() => download(`/api/pdf-forms/templates/${m}/blank`, `modulo-${m}-vuoto-v3.pdf`)} icon={<Download className="w-4 h-4" />}>
               {tr('Scarica PDF vuoto ({{v}})', { v: m === 'privati' ? tr('Privati') : tr('Aziende') })}
             </Button>
           ))}

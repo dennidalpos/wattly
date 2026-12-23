@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, Bell, CalendarClock, CircleUserRound, CircleX, FileUp, ListChecks, LogOut, Menu as MenuIcon, Palette, Plus, RotateCcw, Search, SlidersHorizontal, UserPlus, UserRound } from 'lucide-react';
-import { useMenuCounts } from '../context/MenuCounts';
+import { koLink, useMenuCounts } from '../context/MenuCounts';
 import { usePortal } from '../context/PortalContext';
 import { ScopeMenu } from '../context/ScopeContext';
 import { saveLanguage, usePreferenceKeys } from '../context/PreferencesContext';
@@ -38,7 +38,7 @@ function AlertsMenu() {
     >
       {n === 0 && <p className="px-3 py-2 text-xs text-muted">{tr('Nessun avviso.')}</p>}
       {!!counts?.expiring && <Item to="/pratiche/scadenze?filter=due" icon={CalendarClock} tone="text-amber-700">{tr('Forniture da ricontattare')} <strong className="tabular-nums">{counts.expiring}</strong></Item>}
-      {!!counts?.ko && <Item to="/pratiche/contratti?status=KO" icon={CircleX} tone="text-rose-700">{tr('Pratiche KO')} <strong className="tabular-nums">{counts.ko}</strong></Item>}
+      {!!counts?.ko && <Item to={koLink(counts.koOnPortal)} icon={CircleX} tone="text-rose-700">{tr('Pratiche KO')} <strong className="tabular-nums">{counts.ko}</strong></Item>}
       {failed.map((p) => (
         <Item key={p.id} to="/mandati/accessi" icon={AlertTriangle} tone="text-amber-700">
           <span className="min-w-0">

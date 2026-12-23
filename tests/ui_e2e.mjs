@@ -108,6 +108,29 @@ async function contrast(page, pages, label) {
   check(bad.length === 0, `contrasto dei testi, tema ${label}: ${pages.length} pagine`, bad.slice(0, 12).join('\n     '));
 }
 
+/**
+ * Richieste della pagina sotto controllo: `__fail` e `__hold` si confrontano con "METODO indirizzo". Le prime non riescono; delle seconde
+ * il server risponde subito, ma la pagina riceve la risposta solo con `__release(i)` (senza numero: tutte).
+ */
+const CONTROL = `(() => {
+  const real = window.fetch;
+  window.__held = [];
+  window.__release = async (i) => { for (const go of i === undefined ? window.__held.splice(0) : window.__held.splice(i, 1)) go(); };
+  window.fetch = async (url, o) => {
+    const what = (o?.method || 'GET') + ' ' + String(url?.url || url);
+    if (window.__fail?.test(what)) return new Response('{"error":"Errore di prova"}', { status: 500, headers: { 'Content-Type': 'application/json' } });
+    const r = await real(url, o);
+    if (window.__hold?.test(what)) await new Promise((go) => { window.__held.push(go); });
+    return r;
+  };
+})()`;
+async function controlledPage(user, size) {
+  const p = await browser.newPage(size);
+  await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: CONTROL });
+  await p.signIn(srv.base, user, PASSWORD);
+  return p;
+}
+
 // Gruppi aperti insieme: uno per processore. Tutti in una volta, con 4 processori (GitHub), le pagine superano i 15 secondi di attesa.
 // GRUPPI_INSIEME=4 riproduce qui il ritmo di GitHub.
 const TOGETHER = Math.max(1, Number(process.env.GRUPPI_INSIEME) || os.cpus().length);
@@ -137,6 +160,20 @@ try {
   await session(srv.base, 'UiTest/1.0').login('aspetto', 'AgenteProva2027', PASSWORD);
   await A.call('POST', '/api/users', { username: 'colori', password: 'AgenteProva2027', fullName: 'Colori Prova', roleId: await roleId(A, 'admin') });
   await session(srv.base, 'UiTest/1.0').login('colori', 'AgenteProva2027', PASSWORD);
+  await A.call('POST', '/api/users', { username: 'imprevisti', password: 'AgenteProva2027', fullName: 'Imprevisti Prova', roleId: await roleId(A, 'admin') });
+  const X = session(srv.base, 'UiTest/1.0');
+  await X.login('imprevisti', 'AgenteProva2027', PASSWORD);
+  // Il mandato scelto vale per tutte le pagine di un utente: chi lo cambia ne usa uno suo
+  await A.call('POST', '/api/users', { username: 'modifiche', password: 'AgenteProva2027', fullName: 'Modifiche Prova', roleId: await roleId(A, 'admin') });
+  const M = session(srv.base, 'UiTest/1.0');
+  await M.login('modifiche', 'AgenteProva2027', PASSWORD);
+  // Agente con una sola pratica KO, arrivata dal portale: il totale delle righe del portale non cambia
+  await A.call('POST', '/api/users', { username: 'soloportale', password: 'AgenteProva2027', fullName: 'Portale Solo' });
+  await session(srv.base, 'UiTest/1.0').login('soloportale', 'AgenteProva2027', PASSWORD);
+  const owner = new DatabaseSync(path.join(DATA, 'wattly.db'));
+  owner.exec('PRAGMA busy_timeout = 5000;');
+  owner.exec("UPDATE portal_contracts SET user_id = (SELECT id FROM users WHERE username = 'soloportale') WHERE line_key = 'riga-1'");
+  owner.close();
   browser = await openBrowser();
   const contracts = async () => (await A.call('GET', '/api/contracts')).body.contracts;
 
@@ -775,7 +812,268 @@ try {
       await p.see('Indirizzo non trovato: puoi scriverlo a mano');
       check(await value('Via di residenza') === 'VIA INESISTENTE', 'indirizzo: non trovato, resta quello scritto a mano');
       check(p.errors.length === 0, 'indirizzo: nessun errore JavaScript', p.errors[0]);
+      // Risposta lenta: il pulsante spento perde il focus ma la ricerca continua; passando a un altro campo invece non serve più
+      const q = await controlledPage('colori');
+      await q.goto(`${srv.base}/clienti/${cl.id}/anagrafica`);
+      const slowSearch = async () => {
+        await q.eval('window.__hold = /map.suggest/');
+        await q.fill('Via di residenza', 'VIA CERCATA');
+        await q.click('button', "Cerca l'indirizzo su OpenStreetMap");
+        await q.until('window.__held.length === 1', 'ricerca in attesa della risposta');
+      };
+      await slowSearch();
+      check(await q.eval("document.activeElement === document.body"), 'indirizzo: durante la ricerca il pulsante spento non ha più il focus');
+      await q.eval('window.__release()');
+      await q.until(`${options}.length === 2`, 'proposte dopo una risposta lenta');
+      check(await q.eval("document.activeElement === __t.field('Via di residenza')"), 'indirizzo: risposta lenta, le proposte compaiono con il cursore nella via');
+      await q.press('Escape');
+      await slowSearch();
+      await q.fill('Civico', '5');
+      const ready = await q.eval(`!__t.button("Cerca l'indirizzo su OpenStreetMap").disabled`);
+      await q.eval('window.__release()');
+      await q.settled();
+      await q.cmd('Input.insertText', { text: '8' });
+      const typed = await q.eval("[__t.field('Via di residenza').value, __t.field('Civico').value].join()");
+      check(ready && typed === 'VIA CERCATA,58' && (await q.eval(options)).length === 0, 'indirizzo: la risposta lenta non porta via il cursore da un altro campo', typed);
+      await q.eval('window.__hold = /map.saved/');
+      await q.fill('Via di residenza', 'VIA CONOSC');
+      await q.until('window.__held.length === 1', 'indirizzi già presenti in attesa');
+      await q.press('Tab');
+      await q.until("document.activeElement !== __t.field('Via di residenza')", 'campo lasciato con Tab');
+      await q.eval('window.__release()');
+      await q.settled();
+      check((await q.eval(options)).length === 0, 'indirizzo: lasciato il campo, i suggerimenti in ritardo non aprono l\'elenco');
+      check(q.errors.length === 0, 'indirizzo lento: nessun errore JavaScript', q.errors[0]);
     })),
+
+    group('Link con filtri', async () => {
+      const alert = async (p, text) => {
+        await p.click('button', 'Avvisi');
+        const link = `[...document.querySelectorAll('.app-topbar [popover]:popover-open a')].find((a) => a.textContent.includes('${text}'))`;
+        await p.until(`!!${link}`, `avviso ${text}`);
+        await p.eval(`${link}.click()`);
+        await p.until("!document.querySelector('.app-topbar [popover]:popover-open')", 'avvisi chiusi');
+        await p.settled();
+      };
+      // Solo KO del portale: avviso e Oggi portano al portale, dove la riga c'è
+      const a = await browser.newPage();
+      await a.signIn(srv.base, 'soloportale', PASSWORD);
+      check(await a.eval("[...document.querySelectorAll('main a')].filter((x) => /Pratiche KO da gestire|Vedi tutte/.test(x.textContent)).map((x) => x.getAttribute('href')).join() === '/pratiche/portale?gruppo=ko,/pratiche/portale?gruppo=ko'"), 'KO solo dal portale: Oggi porta al portale');
+      await alert(a, 'Pratiche KO');
+      const portal = () => a.eval("location.pathname + location.search + ' ' + document.querySelectorAll('main tbody tr td:first-child .font-semibold').length + ' ' + __t.button('KO')?.getAttribute('aria-pressed')");
+      check(await portal() === '/pratiche/portale?gruppo=ko 1 true', 'KO solo dal portale: l\'avviso apre l\'elenco con la riga', await portal());
+      await a.goto(`${srv.base}/pratiche/portale`);
+      await a.click('button', 'Pagate');
+      await a.settled();
+      await alert(a, 'Pratiche KO');
+      check(await portal() === '/pratiche/portale?gruppo=ko 1 true', 'avviso premuto stando già in Stato sul portale: gruppo KO', await portal());
+
+      // Anche KO inserite in Wattly: Contratti, con i soli filtri del link, anche se la pagina è già aperta
+      const p = await browser.newPage();
+      await p.signIn(srv.base, 'imprevisti', PASSWORD);
+      const status = () => p.eval("location.search + ' ' + document.querySelector('main select[aria-label=\"Stato\"]').value + ' ' + __t.css('main input[type=search]')?.value");
+      await p.goto(`${srv.base}/pratiche/contratti`);
+      await p.eval("__t.choose(document.querySelector('main select[aria-label=\"Stato\"]'), 'ATTIVO')");
+      await p.settled();
+      check((await status()).startsWith(' ATTIVO'), 'filtro scelto a mano', await status());
+      await alert(p, 'Pratiche KO');
+      check((await status()).startsWith('?status=KO KO'), 'avviso premuto stando già in Contratti: elenco delle KO', await status());
+      const savedStatus = "fetch('/api/preferences').then((r) => r.json()).then((r) => r.preferences['filter.contracts.status'] === 'ATTIVO')";
+      check(await p.until(savedStatus, 'filtro salvato'), 'il link non cambia il filtro salvato');
+      await p.eval("__t.choose(document.querySelector('main select[aria-label=\"Stato\"]'), 'PAGATO')");
+      await p.settled();
+      check((await status()).startsWith('?status=KO PAGATO'), 'dopo il link i filtri si cambiano a mano', await status());
+      await alert(p, 'Pratiche KO');
+      check((await status()).startsWith('?status=KO KO'), 'stesso avviso una seconda volta: di nuovo le KO', await status());
+      // Scadenze: il link toglie anche fornitore scelto e ricerca; cambiare periodo dalla pagina non li tocca
+      const due = () => p.eval("[location.search, document.querySelector('main select[aria-label=\"Fornitura\"]').value, __t.field('Cerca scadenze').value].join()");
+      await p.goto(`${srv.base}/pratiche/scadenze`);
+      await p.eval("__t.choose(document.querySelector('main select[aria-label=\"Fornitura\"]'), 'GAS')");
+      await p.fill('Cerca scadenze', 'zzz');
+      await p.click('button', 'Entro 90 giorni');
+      await p.settled();
+      check(await due() === '?filter=90,GAS,zzz', 'scadenze: cambiare periodo lascia gli altri filtri', await due());
+      await alert(p, 'Forniture da ricontattare');
+      check(await due() === '?filter=due,,', 'scadenze: l\'avviso mostra tutto ciò che promette', await due());
+      await p.eval("__t.choose(document.querySelector('main select[aria-label=\"Fornitura\"]'), 'LUCE')");
+      await p.settled();
+      await alert(p, 'Forniture da ricontattare');
+      check(await due() === '?filter=due,,', 'scadenze: stesso avviso una seconda volta', await due());
+      check(a.errors.length === 0 && p.errors.length === 0, 'link con filtri: nessun errore JavaScript', a.errors[0] || p.errors[0]);
+    }),
+
+    group('Aggiornamenti non riusciti', async () => {
+      const p = await controlledPage('imprevisti');
+      const fail = (re) => p.eval(`window.__fail = ${re}; true`);
+      const notSaved = "/non creata|non salvata|non eliminata/.test(__t.text())";
+      const saved = 'Le modifiche sono salvate, ma la scheda non si è aggiornata';
+      const cl = (await X.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'RICARICA', nome: 'PROVA', residenzaVia: 'VIA ROMA', residenzaCiv: '1', residenzaCap: '46100', residenzaComune: 'MANTOVA', residenzaProv: 'MN' })).body.client;
+      const card = async () => (await X.call('GET', `/api/clients/${cl.id}`)).body;
+      // Una alla volta, da una pagina riaperta: gli avvisi di errore restano finché non si chiudono
+      const open = async (tab) => { await p.goto(`${srv.base}/clienti/${cl.id}/${tab}`); await fail(`/^GET .api.clients.${cl.id}$/`); };
+      const outcome = async (done, label) => {
+        await p.see(done);
+        await p.see(saved);
+        check(!(await p.eval(notSaved)) && p.errors.length === 0, `${label}: salvata, si dice solo che la scheda non si è aggiornata`, p.errors[0]);
+      };
+      await open('pratiche');
+      await p.click('button', 'Nuova pratica');
+      await p.choose('Fornitore', String(suppliers[0].id));
+      await p.click('button', 'Crea pratica');
+      await p.click('button', 'Salva comunque');
+      await outcome('Pratica creata.', 'pratica nuova');
+      await open('pratiche');
+      await p.click('button', 'Modifica');
+      await p.fill('Note', 'Nota dopo');
+      await p.click('button', 'Salva');
+      await outcome('Pratica aggiornata.', 'pratica modificata');
+      check((await card()).contracts.length === 1 && (await card()).contracts[0].notes === 'Nota dopo', 'pratica: creata una volta sola e modificata');
+      await open('utenze');
+      await p.click('button', 'Aggiungi fornitura');
+      await p.fill('Codice POD / PDR', 'IT001E77778888');
+      await p.click('button', 'Salva fornitura');
+      await p.click('button', 'Salva comunque');
+      await outcome('Fornitura aggiunta.', 'fornitura nuova');
+      await open('utenze');
+      await p.click('button', 'Elimina la fornitura IT001E77778888');
+      await p.click('button', 'Elimina');
+      await outcome('Fornitura eliminata.', 'fornitura eliminata');
+      check((await card()).supplyPoints.length === 0, 'fornitura: aggiunta ed eliminata davvero');
+
+      // Download: dalla pagina e dalla finestra di anteprima
+      const doc = new FormData();
+      doc.append('clientId', String(cl.id));
+      doc.append('category', 'ALTRO');
+      doc.append('files', new Blob([await fakeBillPdf({ name: 'PROVA' })], { type: 'application/pdf' }), 'scarico.pdf');
+      check((await X.call('POST', '/api/media/upload', doc)).status < 300, 'download: allegato di prova');
+      await p.goto(`${srv.base}/clienti/${cl.id}/allegati`);
+      await fail('/download|export/');
+      await p.click('button', 'Anteprima scarico.pdf');
+      await p.until("!!document.querySelector('dialog[open]')", 'anteprima aperta');
+      await p.click('button', 'Scarica');
+      await p.until("document.querySelector('dialog[open]')?.textContent.includes('«scarico.pdf» non scaricato: Errore di prova')", 'errore del download nell\'anteprima');
+      await p.goto(`${srv.base}/strumenti/esporta`);
+      await fail('/export/');
+      await p.click('button', 'CSV');
+      await p.see('«wattly_scadenze.csv» non scaricato: Errore di prova');
+      check(p.errors.length === 0, 'download non riusciti: lo dice una notifica', p.errors[0]);
+
+      // Da sanare: risposte in ordine inverso e aggiornamento non riuscito
+      await p.goto(`${srv.base}/da-sanare`);
+      await p.fill('Cerca tra le cose da sanare', 'ricarica prova');
+      const lines = "[...document.querySelectorAll('main tbody tr li')].map((x) => x.querySelector('a').textContent)";
+      const accept = () => p.eval("document.querySelector('main tbody tr li button').click()");
+      await p.until(`${lines}.length > 0 && [...document.querySelectorAll('main tbody tr')].every((r) => !r.querySelector('li') || r.textContent.includes('RICARICA'))`, 'problemi del cliente');
+      const [first, second, ...others] = await p.eval(lines);
+      await p.eval('window.__hold = /^GET .api.issues$/; true');
+      await accept();
+      await p.until('window.__held.length === 1', 'primo aggiornamento in attesa');
+      await p.eval("[...document.querySelectorAll('main tbody tr li button')][1].click()");
+      await p.until('window.__held.length === 2', 'secondo aggiornamento in attesa');
+      await p.eval('window.__release(1)');
+      await p.until(`${lines}.length === ${others.length}`, 'righe accettate tolte');
+      await p.eval('window.__hold = null; window.__release()');
+      await p.settled();
+      check(others.length > 0 && (await p.eval(lines)).join() === others.join(), 'da sanare: una risposta vecchia non rimette le righe accettate', `${first}, ${second}; ${await p.eval(lines)}`);
+      await fail('/^GET .api.issues$/');
+      await accept();
+      await p.see('Elenco non aggiornato: Errore di prova');
+      check((await p.eval(lines)).join() === others.join(), 'da sanare: aggiornamento non riuscito, l\'elenco resta');
+
+      // Utenti: la password provvisoria resta anche se l'elenco non si ricarica
+      await A.call('POST', '/api/users', { username: 'smemorato', password: 'AgenteProva2027', fullName: 'Ugo Smemorato' });
+      await p.goto(`${srv.base}/impostazioni/utenti`);
+      await fail('/^GET .api.users$/');
+      await p.eval("[...[...document.querySelectorAll('main tbody tr')].find((r) => r.textContent.includes('Ugo Smemorato')).querySelectorAll('button')].find((b) => b.textContent.includes('Reset password')).click()");
+      await p.click('button', 'Conferma');
+      const both = (text) => `[...document.querySelectorAll('main [role=alert]')].some((e) => e.textContent.includes('Errore di prova')) && [...document.querySelectorAll('main [role=status]')].some((e) => /${text}/.test(e.textContent))`;
+      await p.until(both('Nuova password provvisoria per smemorato: .{10} '), 'password generata ed errore insieme');
+      await p.click('button', 'Nuovo utente');
+      await p.fill('Username (per l\'accesso) *', 'consegnato');
+      await p.fill('Password provvisoria *', 'Provvisoria2027');
+      await p.fill('Cognome', 'Consegnato');
+      await p.click('button', 'Crea utente');
+      await p.until(both('Provvisoria2027'), 'utente creato ed errore insieme');
+      await fail('null');
+      await p.click('button', 'Riprova');
+      await p.until("!document.querySelector('main [role=alert]') && __t.text().includes('consegnato')", 'elenco ricaricato');
+      check(await p.eval("__t.text().includes('Provvisoria2027')") && p.errors.length === 0, 'utenti: la password provvisoria resta in vista con l\'errore e dopo Riprova', p.errors[0]);
+      await X.call('DELETE', `/api/clients/${cl.id}`);
+    }),
+
+    group('Modifiche non salvate', async () => {
+      const cl = (await M.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'MESSAGGI', nome: 'PROVA', codiceFiscale: 'RSSMRA80A01F205X', cellulare: '3331234567' })).body.client;
+      const p = await controlledPage('modifiche');
+      await p.goto(`${srv.base}/clienti/${cl.id}`);
+      const text = () => p.eval("__t.field('Testo del messaggio')?.value");
+      const closed = "!document.querySelector('dialog[open]')";
+      const asks = "!!document.querySelector('dialog[role=alertdialog]')";
+      const write = async () => { await p.click('button', 'WhatsApp: '); await p.until("!!__t.field('Testo del messaggio')?.value", 'messaggio proposto'); };
+      await write();
+      await p.click('button', 'Memo scadenza');
+      await p.press('Escape');
+      await p.until(closed, 'pannello chiuso senza domande');
+      check(true, 'messaggio non modificato: testo di partenza cambiato e pannello chiuso senza domande');
+      await write();
+      await p.fill('Testo del messaggio', 'Riscritto a mano');
+      await p.press('Escape');
+      await p.until(asks, 'domanda alla chiusura');
+      await p.click('button', 'Annulla');
+      await p.until(`!${asks}`, 'domanda chiusa');
+      check(await text() === 'Riscritto a mano', 'messaggio riscritto: Esc chiede, Annulla lo tiene');
+      for (const type of ['mousePressed', 'mouseReleased']) await p.cmd('Input.dispatchMouseEvent', { type, x: 60, y: 400, button: 'left', clickCount: 1 });
+      await p.until(asks, 'domanda al clic fuori');
+      await p.click('button', 'Annulla');
+      await p.until(`!${asks}`, 'domanda chiusa');
+      await p.click('button', 'Documenti mancanti');
+      await p.see('Sostituire il messaggio?');
+      await p.click('button', 'Annulla');
+      await p.until(`!${asks}`, 'domanda chiusa');
+      check(await text() === 'Riscritto a mano', 'messaggio riscritto: un altro testo di partenza chiede prima');
+      await p.click('button', 'Documenti mancanti');
+      await p.click('button', 'Sostituisci');
+      await p.until("__t.field('Testo del messaggio')?.value.includes('ultima bolletta')", 'testo sostituito');
+      await p.fill('Testo del messaggio', 'Da mandare');
+      await p.eval("document.addEventListener('click', (e) => { if (e.target.closest('a[target=_blank]')) e.preventDefault(); }, true)");
+      await p.click('link', 'Apri WhatsApp');
+      await p.until("!!__t.button('Non registrare')", 'messaggio aperto');
+      await p.press('Escape');
+      await p.until(closed, 'pannello chiuso dopo l\'apertura del messaggio');
+      check(true, 'messaggio aperto in WhatsApp: chiudendo non chiede più nulla');
+
+      // Mandato scelto che non esiste più: la pagina riparte solo quando non ci sono modifiche da salvare
+      const [gone] = (await M.call('GET', '/api/mandates/scope')).body.choices.filter((x) => x.kind !== 'nessuno');
+      await M.call('PUT', '/api/preferences/scope', { value: gone.key });
+      await p.goto(`${srv.base}/clienti/${cl.id}`);
+      const label = `Mandato mostrato: ${gone.name}`;
+      check(await p.eval(`!!__t.button(${JSON.stringify(label)})`), 'mandato scelto mostrato nella barra', gone.name);
+      await p.fill('Cellulare', '3339998877');
+      await p.eval(`(() => {
+        const next = window.fetch; window.__scopes = []; window.__answers = 0;
+        window.fetch = async (url, o) => {
+          window.__scopes.push(o?.headers?.['X-Wattly-Scope'] || '');
+          const r = await next(url, o);
+          if (!/mandates.scope$/.test(String(url))) return r;
+          const { choices } = await r.json();
+          window.__answers++;
+          return new Response(JSON.stringify({ choices: choices.filter((c) => c.key !== '${gone.key}') }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        };
+        window.dispatchEvent(new Event('focus'));
+      })()`);
+      await p.until('window.__answers > 0', 'scelte rilette');
+      await p.settled();
+      check(await p.eval("__t.field('Cellulare').value") === '3339998877', 'mandato sparito: le modifiche non salvate restano', await p.eval("__t.field('Cellulare').value"));
+      await p.eval('window.__scopes.length = 0');
+      await p.click('button', 'Salva');
+      // Dati mancanti (indirizzo): si salva lo stesso
+      await p.click('button', 'Salva comunque');
+      await p.until(`!__t.button(${JSON.stringify(label)})`, 'di nuovo tutti i mandati dopo il salvataggio');
+      await p.settled();
+      const scopes = await p.eval('window.__scopes');
+      check((await M.call('GET', `/api/clients/${cl.id}`)).body.client.cellulare === '3339998877' && scopes[0] === gone.key && scopes.at(-1) === '', 'mandato sparito: salvato con la scelta di prima, poi tutti i mandati', scopes.join());
+      check(p.errors.length === 0, 'modifiche non salvate: nessun errore JavaScript', p.errors[0]);
+      await M.call('DELETE', `/api/clients/${cl.id}`);
+    }),
 
     group('Primi passi', async () => {
       const p = await browser.newPage();

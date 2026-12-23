@@ -5,7 +5,7 @@ import { tr } from '../i18n';
 import { useScope } from './ScopeContext';
 import { usePortal } from './PortalContext';
 
-interface Counts { expiring: number; ko: number; toFix: number }
+interface Counts { expiring: number; ko: number; koOnPortal: boolean; toFix: number }
 const Ctx = createContext<Counts | null>(null);
 
 /** Contatori del menu: gli stessi numeri di Oggi. Si aggiornano cambiando pagina, dopo un salvataggio e dopo il portale. */
@@ -30,6 +30,9 @@ export function MenuCountsProvider({ children }: { children: React.ReactNode }) 
 }
 
 export const useMenuCounts = () => useContext(Ctx);
+
+/** Dove si vedono le pratiche KO: con sole righe del portale il portale, altrimenti l'elenco delle pratiche, che le comprende. */
+export const koLink = (onPortal?: boolean) => (onPortal ? '/pratiche/portale?gruppo=ko' : '/pratiche/contratti?status=KO');
 
 /** Numero accanto a una voce del menu; con zero non compare nulla. */
 export function MenuCount({ to }: { to: string }) {

@@ -1,7 +1,7 @@
 import type React from 'react';
 import { ExternalLink } from 'lucide-react';
-import { apiDownloadBlob } from '../api/client';
 import { Button, buttonClass, Dialog } from './ui';
+import { useDownload } from './useDownload';
 import { tr } from '../i18n';
 
 export const isPdfName = (name: string) => /\.pdf$/i.test(name);
@@ -22,6 +22,7 @@ export function FilePreview({ name, viewUrl, downloadUrl, originalUrl, pdf = isP
   onClose: () => void;
   children?: React.ReactNode;
 }) {
+  const download = useDownload();
   return (
     <Dialog onClose={onClose} aria-label={tr('Anteprima {{originalName}}', { originalName: name })} className="m-auto w-[calc(100%-2rem)] max-w-4xl max-h-[90dvh] bg-white text-slate-900 rounded-lg overflow-hidden backdrop:bg-black/70">
       <div className="max-h-[90dvh] flex flex-col">
@@ -33,7 +34,7 @@ export function FilePreview({ name, viewUrl, downloadUrl, originalUrl, pdf = isP
                 <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Apri originale sul web')}
               </a>
             )}
-            <Button onClick={() => apiDownloadBlob(downloadUrl, {}, name)} size="xs">{tr('Scarica')}</Button>
+            <Button onClick={() => download(downloadUrl, name)} size="xs">{tr('Scarica')}</Button>
             <Button onClick={onClose} size="xs">{tr('Chiudi')}</Button>
           </div>
         </div>

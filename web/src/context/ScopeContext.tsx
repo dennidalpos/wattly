@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { Check, Layers } from 'lucide-react';
 import { api, setDataScope } from '../api/client';
-import { Button, Menu, menuItemClass, useConfirmLeave } from '../components/ui';
+import { Button, Menu, menuItemClass, useConfirmLeave, useHasUnsaved } from '../components/ui';
 import { tr } from '../i18n';
 import { usePortal } from './PortalContext';
 import { usePreference } from './PreferencesContext';
@@ -30,8 +30,12 @@ export function ScopeProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener('focus', load);
     return () => { left = true; window.removeEventListener('focus', load); };
   }, [lastFinishedAt]);
-  // Una scelta che non esiste più (mandato tolto) torna a "Tutti"
-  const scope = choices && (choices.length < 2 || !choices.some((c) => c.key === saved)) ? '' : saved;
+  // Una scelta che non esiste più (mandato tolto) torna a "Tutti". Cambiandola la pagina riparte: con modifiche non salvate
+  // si aspetta che siano salvate o lasciate, e intanto pagina e richieste restano sulla scelta di prima
+  const wanted = choices && (choices.length < 2 || !choices.some((c) => c.key === saved)) ? '' : saved;
+  const unsaved = useHasUnsaved();
+  const [scope, setScope] = useState(wanted);
+  if (scope !== wanted && (!unsaved || wanted === saved)) setScope(wanted);
   // Prima dei figli: le loro richieste partono già con la scelta giusta
   setDataScope(scope);
   const value = useMemo(() => ({

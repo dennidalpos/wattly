@@ -95,6 +95,11 @@ export function useUnsavedChanges(key: string, isDirty: boolean, scope?: string,
   useEffect(() => () => setDirty(key, false), [key, setDirty]);
 }
 
+/** Vero se nella pagina ci sono modifiche non salvate. */
+export function useHasUnsaved(): boolean {
+  return useContext(UnsavedContext).dirty;
+}
+
 /** Nomi (`label`) dei moduli con modifiche non salvate, per segnarli nella pagina. */
 export function useUnsavedLabels(): Set<string> {
   const { entries } = useContext(UnsavedContext);

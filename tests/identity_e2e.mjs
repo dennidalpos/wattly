@@ -165,7 +165,7 @@ try {
   chk.check(r.body.expiringCount === 1 && due.body.contracts.length === 1, 'Oggi ed elenco: stesse scadenze', due.body.contracts?.length);
 
   const counts = (await ag2.call('GET', '/api/dashboard/counts')).body;
-  chk.check(counts.ko === r.body.koCount && counts.expiring === r.body.expiringCount, 'contatori del menu uguali a Oggi', JSON.stringify(counts));
+  chk.check(counts.ko === r.body.koCount && counts.expiring === r.body.expiringCount && counts.koOnPortal === false && r.body.koOnPortal === false, 'contatori del menu uguali a Oggi, KO da aprire in Contratti', JSON.stringify(counts));
 
   // 12c. Ricerca globale: parole in qualsiasi ordine, solo il proprio portafoglio, caratteri jolly come testo
   const search = async (who, q) => (await who.call('GET', `/api/search?q=${encodeURIComponent(q)}`)).body;

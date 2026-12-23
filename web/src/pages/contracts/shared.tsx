@@ -134,12 +134,13 @@ export function ContractEditPanel({ contract, onClose, onSaved }: { contract: Co
       snap.markSaved();
       onClose();
       toast.success(tr('Pratica aggiornata.'));
-      await onSaved();
     } catch (ex) {
       toast.error(tr('Pratica non salvata: {{message}}', { message: (ex as Error).message }));
+      return;
     } finally {
       setSaving(false);
     }
+    await onSaved();
   };
 
   return (

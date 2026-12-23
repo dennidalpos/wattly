@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Download, FileSpreadsheet, Link2, RotateCcw, Unlink } from 'lucide-react';
-import { api, apiDownloadBlob, can } from '../api/client';
+import { api, can } from '../api/client';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { channelLabel, CONTRACT_STATUSES, operationLabel, statusLabel } from '../components/StatusBadge';
 import { ColumnPicker } from '../components/ColumnPicker';
@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { Button, buttonClass, DataTable, EmptyState, FilterBar, LoadError, Select, useDataTable, useToast, type FilterDef, cardClass } from '../components/ui';
 import { CONTRACT_COLUMNS, ContractEditPanel, type ContractRow } from './contracts/shared';
 import { countContracts } from '../lib/format';
+import { useDownload } from '../components/useDownload';
 import { tr } from '../i18n';
 
 interface MandateOption { id: number; userId: number; userName: string | null; label: string; status: string }
@@ -42,6 +43,7 @@ export function ContractsPage() {
   const [editing, setEditing] = useState<ContractRow | null>(null);
   const confirm = useConfirm();
   const toast = useToast();
+  const download = useDownload();
   const { user } = useAuth();
   const canAll = can(user, 'clients.all');
   // Collegamento in blocco al mandato (lotto v10, 5I.3)
@@ -179,10 +181,10 @@ export function ContractsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-muted">{countContracts(sorted.length)}</p>
         <div className="flex gap-2">
-          <Button onClick={() => apiDownloadBlob('/api/io/export/xlsx', {}, 'wattly_export.xlsx')}>
+          <Button onClick={() => download('/api/io/export/xlsx', 'wattly_export.xlsx')}>
             <FileSpreadsheet className="w-4 h-4" /> {tr('Esporta in Excel')}
           </Button>
-          <Button onClick={() => apiDownloadBlob('/api/io/export/csv', {}, 'wattly_scadenze.csv')}>
+          <Button onClick={() => download('/api/io/export/csv', 'wattly_scadenze.csv')}>
             <Download className="w-4 h-4" /> {tr('Esporta in CSV')}
           </Button>
         </div>

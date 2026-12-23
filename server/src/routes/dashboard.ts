@@ -140,14 +140,15 @@ export function toHandle(user: AuthUser, scope: Scope) {
   const expiredCount = (sqlite
     .prepare(`SELECT COUNT(*) as n FROM contracts c WHERE c.expiry_date IS NOT NULL AND c.expiry_date < ? AND c.status IN ('ATTIVO','SCADUTO')${cScope}`)
     .get(new Date().toISOString().slice(0, 10), ...args) as { n: number }).n;
-  return { ko: [...portalKo, ...ownKo], expiringCount, expiredCount, horizon };
+  // koOnPortal: tutte le KO arrivano dal portale, quindi si aprono in Stato sul portale e non in Contratti
+  return { ko: [...portalKo, ...ownKo], koOnPortal: portalKo.length > 0 && ownKo.length === 0, expiringCount, expiredCount, horizon };
 }
 
 /** Contatori del menu: gli stessi numeri di Oggi. */
 dashboardRouter.get('/counts', (req, res) => {
-  const { ko, expiringCount } = toHandle(req.user!, scopeOf(req));
+  const { ko, koOnPortal, expiringCount } = toHandle(req.user!, scopeOf(req));
   const toFix = issueGroups(req.user!, scopeOf(req)).filter((g) => g.level === 'correggere' && !g.accepted).length;
-  res.json({ expiring: expiringCount, ko: ko.length, toFix });
+  res.json({ expiring: expiringCount, ko: ko.length, koOnPortal, toFix });
 });
 
 /**
@@ -166,7 +167,7 @@ dashboardRouter.get('/today', (req, res) => {
   const args = all ? [] : [user.id];
 
   // 1. Pratiche KO e quante forniture da ricontattare
-  const { ko, expiringCount, expiredCount, horizon } = toHandle(user, scope);
+  const { ko, koOnPortal, expiringCount, expiredCount, horizon } = toHandle(user, scope);
 
   // 2. Cambi di stato degli ultimi 7 giorni
   const changes = sqlite
@@ -218,6 +219,7 @@ dashboardRouter.get('/today', (req, res) => {
     horizonDays: settings.expiryWarningDays,
     ko: ko.slice(0, 30),
     koCount: ko.length,
+    koOnPortal,
     changes,
     expiring,
     expiringCount,

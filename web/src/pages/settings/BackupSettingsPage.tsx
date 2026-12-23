@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { HardDriveDownload, Play, Save } from 'lucide-react';
-import { api, apiDownloadBlob, fieldErrorOf, type FieldError } from '../../api/client';
+import { api, fieldErrorOf, type FieldError } from '../../api/client';
 import { Checkbox, Button, Field, Input, Select, useToast, CardHeader, cardClass } from '../../components/ui';
+import { useDownload } from '../../components/useDownload';
 import { locale, tr } from '../../i18n';
 
 interface BackupResult {
@@ -20,6 +21,7 @@ export function BackupSettingsPage() {
   const [s, setS] = useState<BackupSettings | null>(null);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
+  const download = useDownload();
   const [err, setErr] = useState('');
   const [saveErr, setSaveErr] = useState<FieldError | null>(null);
 
@@ -74,7 +76,7 @@ export function BackupSettingsPage() {
             <Button onClick={() => void runNow()} disabled={busy} variant="primary">
               <Play className="w-4 h-4" aria-hidden="true" /> {busy ? tr('Copia in corso…') : tr('Esegui copia ora')}
             </Button>
-            <Button onClick={() => apiDownloadBlob('/api/io/backup/db', {}, 'wattly.db')}>
+            <Button onClick={() => download('/api/io/backup/db', 'wattly.db')}>
               {tr('Scarica il database su questo PC')}
             </Button>
           </div>

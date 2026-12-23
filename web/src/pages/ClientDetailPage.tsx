@@ -73,6 +73,11 @@ export function ClientDetailPage() {
     setSuppliers(supRes.suppliers);
   };
 
+  /** Dopo un salvataggio: i dati sono già al sicuro, quindi se la scheda non si rilegge lo si dice senza far ripetere l'operazione. */
+  const reload = async () => {
+    try { await load(); } catch (e) { toast.error(tr('Le modifiche sono salvate, ma la scheda non si è aggiornata: ricarica la pagina. ({{message}})', { message: (e as Error).message })); }
+  };
+
   const [error, setError] = useState('');
   const firstLoad = () => { setError(''); load().catch((e) => setError((e as Error).message)); };
   useEffect(firstLoad, [id]); // eslint-disable-line react-hooks/exhaustive-deps -- si ricarica solo cambiando cliente
@@ -131,7 +136,7 @@ export function ClientDetailPage() {
             <div className="text-xs flex flex-wrap items-center gap-x-3">
               {phone && <span><PhoneLinks value={phone} /></span>}
               <EmailLink value={email} />
-              <span className="-ml-1.5 max-md:-ml-2"><ContactBar clientId={clientId} name={data.client.displayName} phone={phone} email={email} onLogged={() => void load()} /></span>
+              <span className="-ml-1.5 max-md:-ml-2"><ContactBar clientId={clientId} name={data.client.displayName} phone={phone} email={email} onLogged={() => void reload()} /></span>
             </div>
           </div>
         </div>
@@ -189,19 +194,19 @@ export function ClientDetailPage() {
           onReset={() => setForm(data.client)}
           onSaved={(client) => { setForm(client); setData((prev) => (prev ? { ...prev, client } : prev)); }}
           media={data.media}
-          onMediaChanged={load}
+          onMediaChanged={reload}
         />
       </div>
       <div hidden={tab !== 'utenze'}>
-        <ClientSupplyTab key={clientId} client={data.client} supplyPoints={data.supplyPoints} media={data.media} onChanged={load} />
+        <ClientSupplyTab key={clientId} client={data.client} supplyPoints={data.supplyPoints} media={data.media} onChanged={reload} />
       </div>
       <div hidden={tab !== 'pratiche'}>
-        <ClientContractsTab key={clientId} clientId={clientId} clientName={data.client.displayName} contracts={data.contracts} supplyPoints={data.supplyPoints} media={data.media} suppliers={suppliers} mandates={mandates} onChanged={load} />
+        <ClientContractsTab key={clientId} clientId={clientId} clientName={data.client.displayName} contracts={data.contracts} supplyPoints={data.supplyPoints} media={data.media} suppliers={suppliers} mandates={mandates} onChanged={reload} />
       </div>
       <div hidden={tab !== 'cronologia'}>
-        <ClientTimelineTab key={clientId} clientId={clientId} timeline={data.timeline} supplyPoints={data.supplyPoints} onChanged={load} />
+        <ClientTimelineTab key={clientId} clientId={clientId} timeline={data.timeline} supplyPoints={data.supplyPoints} onChanged={reload} />
       </div>
-      {tab === 'allegati' && <ClientMediaTab clientId={clientId} media={data.media} supplyPoints={data.supplyPoints} contracts={data.contracts} onChanged={load} />}
+      {tab === 'allegati' && <ClientMediaTab clientId={clientId} media={data.media} supplyPoints={data.supplyPoints} contracts={data.contracts} onChanged={reload} />}
     </div>
   );
 }

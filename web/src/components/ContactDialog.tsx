@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Copy, ExternalLink } from 'lucide-react';
 import { channelHref, clientMessage, type Channel, type MessageKind } from '@shared/contact';
-import { api, apiDownloadBlob } from '../api/client';
+import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { copyText } from '../lib/clipboard';
 import { categoryLabel } from './Attachments';
+import { useConfirm } from './ConfirmDialog';
 import { CHANNEL_NAME, channelMissing, ContactContext, type ContactTarget } from './ContactLinks';
-import { Button, buttonClass, Checkbox, choiceClass, Field, Input, LoadError, Notice, PageSkeleton, SearchInput, SidePanel, Textarea, useToast } from './ui';
+import { Button, buttonClass, Checkbox, choiceClass, Field, Input, LoadError, Notice, PageSkeleton, SearchInput, SidePanel, Textarea, usePanelClose, useToast } from './ui';
+import { useDownload } from './useDownload';
 import { tr } from '../i18n';
 
 type Row = Record<string, any>;
@@ -94,19 +96,25 @@ function LogStep({ target, channel, about, files, onClose }: { target: ContactTa
   );
 }
 
-function WriteStep({ target, channel, setChannel, onOpened }: { target: ContactTarget; channel: Channel; setChannel: (c: Channel) => void; onOpened: (about: string, files: string[]) => void }) {
+function WriteStep({ target, channel, setChannel, onEdited, onOpened }: { target: ContactTarget; channel: Channel; setChannel: (c: Channel) => void; onEdited: (edited: boolean) => void; onOpened: (about: string, files: string[]) => void }) {
   const { user, org } = useAuth();
   const toast = useToast();
+  const confirm = useConfirm();
+  const download = useDownload();
   const [data, setData] = useState<ClientData | null>(null);
   const [error, setError] = useState('');
   const [kind, setKind] = useState<MessageKind>('proposta');
   const [subject, setSubject] = useState('');
   const [text, setText] = useState('');
   const [files, setFiles] = useState<FileChoice[]>([]);
+  /** Messaggio proposto: se è diverso l'utente lo ha riscritto, e non va perso senza chiederlo */
+  const [proposed, setProposed] = useState({ subject: '', text: '' });
+  const edited = subject !== proposed.subject || text !== proposed.text;
+  useEffect(() => { onEdited(edited); return () => onEdited(false); }, [edited, onEdited]);
 
   const write = useCallback((k: MessageKind, d: ClientData) => {
     const m = clientMessage(k, { ...d, agent: user?.fullName, org: org.orgName, today: todayLocal() });
-    setKind(k); setSubject(m.subject); setText(m.text);
+    setKind(k); setSubject(m.subject); setText(m.text); setProposed({ subject: m.subject, text: m.text });
   }, [user?.fullName, org.orgName]);
   const load = useCallback(() => {
     setError('');
@@ -117,15 +125,17 @@ function WriteStep({ target, channel, setChannel, onOpened }: { target: ContactT
   const to = useMemo(() => (data ? { phone: data.client.cellulare || data.client.rappCellulare, email: data.client.email || data.client.emailAmm } : target), [data, target]);
   if (error) return <LoadError message={error} onRetry={load} />;
   if (!data) return <PageSkeleton />;
+  const choose = async (k: MessageKind) => {
+    if (edited && !(await confirm({ title: tr('Sostituire il messaggio?'), message: tr('Il testo che hai modificato viene sostituito da quello di partenza scelto.'), confirmLabel: tr('Sostituisci'), danger: true }))) return;
+    write(k, data);
+  };
   const href = channelHref(channel, to, text, subject);
 
   const opened = () => {
     // Dopo il clic: il link deve restare in pagina finché il browser non lo ha seguito
     setTimeout(() => {
       void (async () => {
-        for (const f of files) {
-          try { await apiDownloadBlob(f.url, {}, f.name); } catch (e) { toast.error(tr('«{{name}}» non scaricato: {{message}}', { name: f.name, message: (e as Error).message })); }
-        }
+        for (const f of files) await download(f.url, f.name);
       })();
       onOpened(KINDS.find((k) => k.key === kind)!.label, files.map((f) => f.name));
     }, 0);
@@ -143,7 +153,7 @@ function WriteStep({ target, channel, setChannel, onOpened }: { target: ContactT
         ))}
       </div>
       <div className="flex flex-wrap gap-2" role="group" aria-label={tr('Testo di partenza')}>
-        {KINDS.map((k) => <button key={k.key} type="button" aria-pressed={kind === k.key} onClick={() => write(k.key, data)} className={choiceClass(kind === k.key)}>{k.label}</button>)}
+        {KINDS.map((k) => <button key={k.key} type="button" aria-pressed={kind === k.key} onClick={() => void choose(k.key)} className={choiceClass(kind === k.key)}>{k.label}</button>)}
       </div>
       {channel === 'mail' && <Field label={tr('Oggetto')}><Input value={subject} onChange={(e) => setSubject(e.target.value)} /></Field>}
       <Field label={tr('Testo del messaggio')}><Textarea rows={11} value={text} onChange={(e) => setText(e.target.value)} /></Field>
@@ -172,14 +182,16 @@ export function ContactDialogProvider({ children }: { children: React.ReactNode 
     setTimeout(() => setState({ target, channel, done: channel === 'call' ? { about: '', files: [] } : undefined }), 0);
   }, []);
   const close = () => setState(null);
+  const [edited, setEdited] = useState(false);
+  const askClose = usePanelClose(edited, close);
   return (
     <ContactContext.Provider value={open}>
       {children}
       {state && (
-        <SidePanel open title={state.channel === 'call' ? tr('Telefonata') : tr('Scrivi al cliente')} subtitle={state.target.name} onClose={close} width="max-w-lg">
+        <SidePanel open title={state.channel === 'call' ? tr('Telefonata') : tr('Scrivi al cliente')} subtitle={state.target.name} onClose={askClose} width="max-w-lg">
           {state.done || state.channel === 'call'
             ? <LogStep target={state.target} channel={state.channel} about={state.done?.about || ''} files={state.done?.files || []} onClose={close} />
-            : <WriteStep target={state.target} channel={state.channel} setChannel={(channel) => setState({ ...state, channel })} onOpened={(about, files) => setState((s) => (s ? { ...s, done: { about, files } } : s))} />}
+            : <WriteStep target={state.target} channel={state.channel} setChannel={(channel) => setState({ ...state, channel })} onEdited={setEdited} onOpened={(about, files) => setState((s) => (s ? { ...s, done: { about, files } } : s))} />}
         </SidePanel>
       )}
     </ContactContext.Provider>

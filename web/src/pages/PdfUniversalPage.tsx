@@ -16,6 +16,7 @@ import { fieldToneClass, ValidationBadge } from '../components/ValidationBadge';
 import { Checkbox, choiceClass, Button, buttonClass, Field, fieldErrorClass, Input, Notice, Select, useAllowLeave, useFormSnapshot, useToast, CardHeader, cardClass } from '../components/ui';
 import { messageToEnglish } from '@shared/messages-en';
 import { EXAMPLE } from '../lib/examples';
+import { useDownload } from '../components/useDownload';
 import { lang, tr } from '../i18n';
 
 /** Messaggi dei controlli condivisi nella lingua scelta. */
@@ -101,6 +102,7 @@ export function PdfUniversalPage() {
   const [attachToClient, setAttachToClient] = useState(true);
   const [loading, setLoading] = useState(false);
   const toast = useToast();
+  const download = useDownload();
   const [birthBelfiore, setBirthBelfiore] = useState('');
 
   // Inverse PDF import state
@@ -419,7 +421,7 @@ export function PdfUniversalPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap justify-end gap-2">
         <Button
-          onClick={() => apiDownloadBlob(`/api/pdf-forms/templates/${mode}/blank`, {}, `modulo-${mode}-vuoto-v3.pdf`)}
+          onClick={() => download(`/api/pdf-forms/templates/${mode}/blank`, `modulo-${mode}-vuoto-v3.pdf`)}
         >
           <Download className="w-4 h-4" /> {tr('Scarica PDF vuoto ({{v}})', { v: mode === 'privati' ? tr('Privati') : tr('Aziende') })}
         </Button>

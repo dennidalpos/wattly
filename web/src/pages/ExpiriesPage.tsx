@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { ContactBar } from '../components/ContactLinks';
 import { ColumnPicker } from '../components/ColumnPicker';
+import { OWN_FILTERS } from '../components/TabHub';
 import { Button, choiceClass, buttonClass, DataTable, EmptyState, FilterBar, LoadError, useDataTable, type FilterDef, cardClass } from '../components/ui';
 import { daysUntil } from '../lib/format';
 import { CONTRACT_COLUMNS, ContractEditPanel, type ContractRow } from './contracts/shared';
@@ -34,7 +35,7 @@ export function ExpiriesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const asked = searchParams.get('filter') || '';
   const range = (['due', '30', '90', 'expired'].includes(asked) ? asked : '') as Range;
-  const setRange = (r: Range) => setSearchParams(r ? { filter: r } : {}, { replace: true });
+  const setRange = (r: Range) => setSearchParams(r ? { filter: r } : {}, { replace: true, state: OWN_FILTERS });
 
   const [contracts, setContracts] = useState<ContractRow[]>([]);
   const [warnDays, setWarnDays] = useState(60);

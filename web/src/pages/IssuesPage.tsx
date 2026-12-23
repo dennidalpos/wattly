@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
 import type { IssueLevel } from '@shared/issues';
@@ -102,16 +102,32 @@ export function IssuesPage() {
   const [showAccepted, setShowAccepted] = useState(false);
   const all = can(user, 'clients.all');
 
+  /** Ultima lettura chiesta: le risposte più vecchie si scartano. */
+  const seq = useRef(0);
+  const shown = useRef(false);
+  const dropAnswers = () => { seq.current++; };
   const load = async () => {
-    try { setIssues((await api<{ issues: IssueGroup[] }>('/api/issues')).issues); setError(''); } catch (e) { setError((e as Error).message); }
+    const mine = ++seq.current;
+    try {
+      const r = await api<{ issues: IssueGroup[] }>('/api/issues');
+      if (mine !== seq.current) return;
+      shown.current = true;
+      setIssues(r.issues);
+      setError('');
+    } catch (e) {
+      if (mine !== seq.current) return;
+      // Con l'elenco già in vista un aggiornamento non riuscito non lo toglie
+      if (shown.current) toast.error(tr('Elenco non aggiornato: {{message}}', { message: (e as Error).message }));
+      else setError((e as Error).message);
+    }
   };
   useEffect(() => {
     void load();
     // Un punto corretto dalla finestra della mappa toglie subito la sua riga
     const again = () => void load();
     window.addEventListener(DATA_CHANGED_EVENT, again);
-    return () => window.removeEventListener(DATA_CHANGED_EVENT, again);
-  }, []);
+    return () => { dropAnswers(); window.removeEventListener(DATA_CHANGED_EVENT, again); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- load usa solo riferimenti e avvisi
 
   const rows = useMemo(() => {
     const n = q.trim().toLowerCase();

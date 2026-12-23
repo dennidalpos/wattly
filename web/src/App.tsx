@@ -108,9 +108,9 @@ function Shell() {
 
   // Linguette delle sezioni: le stesse servono alle pagine e ai sottomenu della barra laterale
   const praticheTabs: HubTab[] = [
-    { path: 'scadenze', label: tr('Scadenzario'), element: <ExpiriesPage /> },
-    { path: 'contratti', label: tr('Contratti'), element: <ContractsPage /> },
-    { path: 'portale', label: tr('Stato sul portale'), element: <PortalContractsPage /> },
+    { path: 'scadenze', label: tr('Scadenzario'), element: <ExpiriesPage />, linkFilters: true },
+    { path: 'contratti', label: tr('Contratti'), element: <ContractsPage />, linkFilters: true },
+    { path: 'portale', label: tr('Stato sul portale'), element: <PortalContractsPage />, linkFilters: true },
     { path: 'riepilogo', label: tr('Riepilogo'), element: <DashboardPage /> }
   ];
   const provvigioniTabs: HubTab[] = [

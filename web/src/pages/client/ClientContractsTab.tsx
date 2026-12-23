@@ -146,12 +146,13 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
       ctSaved.current = next;
       setShowCtForm(false);
       setRuleReport(null);
-      await onChanged();
     } catch (ex) {
       toast.error(tr('Pratica non creata: {{message}}', { message: (ex as Error).message }));
+      return;
     } finally {
       setCreating(false);
     }
+    await onChanged();
   };
 
   const filteredContracts = useMemo(() => {

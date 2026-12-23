@@ -328,13 +328,16 @@ export function UsersAdminPage() {
   /** Utente disattivato con clienti ancora assegnati: l'avviso porta a Passaggio clienti */
   const [orphanOf, setOrphanOf] = useState<number | null>(null);
   const [err, setErr] = useState('');
+  /** A parte dagli esiti: non deve togliere la password provvisoria, che si vede una volta sola */
+  const [loadError, setLoadError] = useState('');
 
   const load = async () => {
     try {
       const [u, r] = await Promise.all([api<{ users: UserRow[] }>('/api/users'), api<{ roles: RoleRow[] }>('/api/roles')]);
       setUsers(u.users);
       setRoles(r.roles);
-    } catch (e) { flash((e as Error).message, true); }
+      setLoadError('');
+    } catch (e) { setLoadError((e as Error).message); }
   };
   useEffect(() => { void load(); }, []);
 
@@ -451,6 +454,8 @@ export function UsersAdminPage() {
           </div>
         </section>
       )}
+
+      {loadError && <LoadError message={loadError} onRetry={() => void load()} />}
 
           <div className={`${cardClass} overflow-hidden`}>
             <CardHeader

@@ -14,4 +14,4 @@ export { TabBar, choiceClass, tabClass } from './Tabs';
 export { SidePanel } from './SidePanel';
 export { ScrollBox, SCROLL_BOX_TABLE } from './ScrollBox';
 export { FilterBar, type FilterDef } from './FilterBar';
-export { UnsavedChangesProvider, useUnsavedChanges, useUnsavedLabels, useConfirmLeave, useGuardedLink, useAllowLeave, useFormSnapshot, usePanelClose } from './UnsavedChanges';
+export { UnsavedChangesProvider, useUnsavedChanges, useHasUnsaved, useUnsavedLabels, useConfirmLeave, useGuardedLink, useAllowLeave, useFormSnapshot, usePanelClose } from './UnsavedChanges';

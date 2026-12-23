@@ -241,7 +241,7 @@ export async function openBrowser() {
         await cmd('DOM.setFileInputFiles', { objectId: result.objectId, files });
       },
       async press(key, { ctrl = false } = {}) {
-        const code = { Enter: 13, Escape: 27, Delete: 46, ArrowDown: 40 }[key] ?? key.toUpperCase().charCodeAt(0);
+        const code = { Tab: 9, Enter: 13, Escape: 27, Delete: 46, ArrowDown: 40 }[key] ?? key.toUpperCase().charCodeAt(0);
         const base = { key, code: key.length === 1 ? `Key${key.toUpperCase()}` : key, windowsVirtualKeyCode: code, modifiers: ctrl ? 2 : 0 };
         await cmd('Input.dispatchKeyEvent', { type: 'keyDown', ...base, ...(key === 'Enter' ? { text: '\r' } : {}) });
         await cmd('Input.dispatchKeyEvent', { type: 'keyUp', ...base });

@@ -1,6 +1,6 @@
 import { AlertTriangle, FileText } from 'lucide-react';
-import { apiDownloadBlob } from '../api/client';
 import { fmtDate } from '../lib/format';
+import { useDownload } from './useDownload';
 import { tr } from '../i18n';
 
 export interface RuleSourcesInfo {
@@ -9,9 +9,10 @@ export interface RuleSourcesInfo {
 }
 
 function DocLink({ id, file }: { id: number | null; file: string }) {
+  const download = useDownload();
   if (!id) return <span className="font-medium break-all">{file}</span>;
   return (
-    <button type="button" onClick={() => void apiDownloadBlob(`/api/modulistica/${id}/download`, {}, file)} title={tr('Scarica il documento')} className="font-medium text-brand underline break-all text-left cursor-pointer">
+    <button type="button" onClick={() => void download(`/api/modulistica/${id}/download`, file)} title={tr('Scarica il documento')} className="font-medium text-brand underline break-all text-left cursor-pointer">
       {file}
     </button>
   );

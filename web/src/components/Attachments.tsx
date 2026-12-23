@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Download, Eye, FileText, Image as ImageIcon, Paperclip, Upload } from 'lucide-react';
-import { api, apiDownloadBlob } from '../api/client';
+import { api } from '../api/client';
 import { FilePreview, isImageName, isPdfName } from './FilePreview';
 import { Button, IconButton, useToast } from './ui';
+import { useDownload } from './useDownload';
 import { tr } from '../i18n';
 
 type Row = Record<string, any>;
@@ -85,6 +86,7 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, supplyPo
   compact?: boolean;
 }) {
   const toast = useToast();
+  const download = useDownload();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<Row | null>(null);
@@ -155,7 +157,7 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, supplyPo
                 {m.originalName}
               </button>
               <IconButton onClick={() => setPreview(m)} label={tr('Anteprima {{originalName}}', { originalName: m.originalName })} title={tr('Anteprima')}><Eye className="w-3.5 h-3.5" /></IconButton>
-              <IconButton onClick={() => apiDownloadBlob(`/api/media/${m.id}/download`, {}, m.originalName)} label={tr('Scarica {{originalName}}', { originalName: m.originalName })} title={tr('Scarica')}><Download className="w-3.5 h-3.5" /></IconButton>
+              <IconButton onClick={() => download(`/api/media/${m.id}/download`, m.originalName)} label={tr('Scarica {{originalName}}', { originalName: m.originalName })} title={tr('Scarica')}><Download className="w-3.5 h-3.5" /></IconButton>
             </li>
           ))}
         </ul>

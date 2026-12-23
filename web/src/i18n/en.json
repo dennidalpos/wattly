@@ -1983,5 +1983,10 @@
   "Vedi tutto": "See all",
   "Guadagni": "Earnings",
   "Configurazione": "Setup",
-  "Lavoro": "Work"
+  "Lavoro": "Work",
+  "Le modifiche sono salvate, ma la scheda non si è aggiornata: ricarica la pagina. ({{message}})": "Your changes are saved, but the record was not refreshed: reload the page. ({{message}})",
+  "Elenco non aggiornato: {{message}}": "List not refreshed: {{message}}",
+  "Sostituire il messaggio?": "Replace the message?",
+  "Il testo che hai modificato viene sostituito da quello di partenza scelto.": "The text you edited will be replaced by the starting text you chose.",
+  "Sostituisci": "Replace"
 }

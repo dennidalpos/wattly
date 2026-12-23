@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Download, Eye, FileArchive, Trash2, Upload } from 'lucide-react';
-import { api, apiDownloadBlob } from '../../api/client';
+import { api } from '../../api/client';
 import { categoryLabel, MEDIA_CATEGORIES, MediaPreview } from '../../components/Attachments';
 import { ColumnPicker } from '../../components/ColumnPicker';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { Button, buttonClass, DataTable, DateText, Field, Select, useDataTable, useToast, type DataColumn, cardClass } from '../../components/ui';
+import { useDownload } from '../../components/useDownload';
 import { tr } from '../../i18n';
 
 type Row = Record<string, any>;
@@ -23,6 +24,7 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, onCha
 }) {
   const confirm = useConfirm();
   const toast = useToast();
+  const download = useDownload();
   const [category, setCategory] = useState('ALTRO');
   const [catFilter, setCatFilter] = useState('');
   const [uploading, setUploading] = useState(false);
@@ -111,7 +113,7 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, onCha
           {MEDIA_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
         </Select>
         <ColumnPicker cols={table.cols} />
-        <Button onClick={() => apiDownloadBlob(`/api/media/client/${clientId}/bundle.zip`, {}, `Fascicolo_${clientId}.zip`)}>
+        <Button onClick={() => download(`/api/media/client/${clientId}/bundle.zip`, `Fascicolo_${clientId}.zip`)}>
           <FileArchive className="w-4 h-4" aria-hidden="true" /> {tr('Scarica tutto (ZIP)')}
         </Button>
       </div>
@@ -123,7 +125,7 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, onCha
           rowActions={(m) => (
             <span className="space-x-1 whitespace-nowrap">
               <Button onClick={() => setPreview(m)} aria-label={tr('Anteprima {{originalName}}', { originalName: m.originalName })} title={tr('Anteprima')} size="xs"><Eye className="w-3.5 h-3.5" aria-hidden="true" /></Button>
-              <Button onClick={() => apiDownloadBlob(`/api/media/${m.id}/download`, {}, m.originalName)} aria-label={tr('Scarica {{originalName}}', { originalName: m.originalName })} title={tr('Scarica')} size="xs"><Download className="w-3.5 h-3.5" aria-hidden="true" /></Button>
+              <Button onClick={() => download(`/api/media/${m.id}/download`, m.originalName)} aria-label={tr('Scarica {{originalName}}', { originalName: m.originalName })} title={tr('Scarica')} size="xs"><Download className="w-3.5 h-3.5" aria-hidden="true" /></Button>
               <Button onClick={() => void remove(m)} aria-label={tr('Elimina {{originalName}}', { originalName: m.originalName })} title={tr('Elimina')} variant="dangerOutline" size="xs"><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /></Button>
             </span>
           )}

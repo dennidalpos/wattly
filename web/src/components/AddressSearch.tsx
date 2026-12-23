@@ -37,6 +37,20 @@ export function AddressSearch({ value, onVia, onPick, ...rest }: Omit<React.Inpu
   });
   const cancel = () => { window.clearTimeout(timer.current); seq.current++; };
   useEffect(() => cancel, []);
+  const input = () => box.current?.querySelector('input');
+  // Passando a un altro campo (o al pulsante Cerca) la risposta in arrivo non serve più. Si guarda dove arriva il focus, non chi lo perde:
+  // il pulsante, spento durante la ricerca, lo lascia alla pagina e la ricerca deve continuare
+  useEffect(() => {
+    const onFocus = (e: FocusEvent) => {
+      const to = e.target as Node;
+      if (!box.current || to === input() || to.contains(box.current)) return;
+      cancel();
+      setState((s) => (s === 'busy' ? '' : s));
+      list.close();
+    };
+    document.addEventListener('focusin', onFocus);
+    return () => document.removeEventListener('focusin', onFocus);
+  }, [list.close]); // eslint-disable-line react-hooks/exhaustive-deps -- cancel usa solo riferimenti
 
   const saved = (q: string) => {
     cancel();
@@ -44,7 +58,7 @@ export function AddressSearch({ value, onVia, onPick, ...rest }: Omit<React.Inpu
     const mine = seq.current;
     timer.current = window.setTimeout(() => {
       api<{ suggestions: Suggestion[] }>(`/api/map/saved?q=${encodeURIComponent(q.trim())}`)
-        .then((r) => { if (mine === seq.current) list.show(r.suggestions); })
+        .then((r) => { if (mine === seq.current && document.activeElement === input()) list.show(r.suggestions); })
         .catch(() => { /* senza suggerimenti si scrive a mano */ });
     }, 200);
   };
@@ -59,11 +73,11 @@ export function AddressSearch({ value, onVia, onPick, ...rest }: Omit<React.Inpu
     try {
       const { via, civico, cap, comune, provincia } = value;
       const { suggestions } = await api<{ suggestions: Suggestion[] }>('/api/map/suggest', { method: 'POST', body: JSON.stringify({ via, civico, cap, comune, provincia }) });
-      if (mine !== seq.current) { setState((s) => (s === 'busy' ? '' : s)); return; }
+      if (mine !== seq.current) return;
       setState(suggestions.length ? '' : 'none');
       list.show(suggestions);
-      box.current?.querySelector('input')?.focus();
-    } catch (e) { setState({ error: (e as Error).message }); }
+      input()?.focus();
+    } catch (e) { if (mine === seq.current) setState({ error: (e as Error).message }); }
   };
 
   const status = typeof state === 'object' && 'key' in state && state.key !== keyOf(value) ? '' : state;

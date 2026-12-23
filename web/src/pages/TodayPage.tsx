@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { FileUp, UserPlus } from 'lucide-react';
 import { api } from '../api/client';
 import { fmtDate, fmtDateTime, usePortal } from '../context/PortalContext';
+import { koLink } from '../context/MenuCounts';
 import { useOriginName } from '../context/ScopeContext';
 import { ContactBar } from '../components/ContactLinks';
 import type { FirstStep } from '@shared/first-steps';
@@ -16,6 +17,7 @@ interface TodayData {
   horizonDays: number;
   ko: Array<{ id: number; clientId: number | null; cliente: string; gestore: string; tipologia: string; stato: string; esito: string | null; dataContratto: string | null; podPdr: string | null; source: 'portale' | 'gestionale'; origin: string }>;
   koCount: number;
+  koOnPortal: boolean;
   expiringCount: number;
   changes: Array<{ id: number; clientId: number | null; cliente: string; gestore: string; tipologia: string; da: string; a: string; quando: string; origin: string }>;
   expiring: Array<{ id: number; clientId: number; cliente: string; contactPhone: string | null; contactEmail: string | null; fornitore: string; offerta: string | null; commodity: string; scadenza: string; podPdr: string | null; origin: string }>;
@@ -98,9 +100,6 @@ export function TodayPage() {
     return r && (r.statusChanges > 0 || r.createdContracts > 0) ? [{ id: p.id, name: p.name, finishedAt: p.job!.finishedAt, ...r }] : [];
   });
 
-  // Con sole righe del portale si apre il portale; altrimenti l'elenco delle pratiche, che le comprende
-  const koLink = data && data.ko.length > 0 && data.ko.every((k) => k.source === 'portale') ? '/pratiche/portale?gruppo=ko' : '/pratiche/contratti?status=KO';
-
   return (
     <div className="space-y-5">
       <PageHeader
@@ -137,7 +136,7 @@ export function TodayPage() {
       {error ? <LoadError message={error} onRetry={load} /> : !data ? <PageSkeleton /> : (
         <>
           <StatRow>
-            <Stat to={koLink} label={tr('Pratiche KO da gestire')} value={data.koCount} alert={data.koCount > 0 && 'red'} />
+            <Stat to={koLink(data.koOnPortal)} label={tr('Pratiche KO da gestire')} value={data.koCount} alert={data.koCount > 0 && 'red'} />
             <Stat to="/pratiche/scadenze?filter=due" label={tr('Scadenze entro {{horizonDays}} giorni', { horizonDays: data.horizonDays })} value={data.expiringCount} alert={data.expiringCount > 0 && 'amber'} />
             <Stat to="/pratiche/portale?gruppo=lavorazione" label={tr('Aperte sul portale')} value={data.openOnPortal} />
             <Stat to="/offerte/modulistica" label={tr('CTE in scadenza entro 30 giorni')} value={data.cteExpiring} alert={data.cteExpiring > 0 && 'amber'} />
@@ -154,7 +153,7 @@ export function TodayPage() {
             </Section>
 
             <div className="space-y-4">
-              <Section title={tr('Pratiche KO')} count={data.koCount} empty={tr('Nessuna pratica KO.')} link={{ to: koLink, label: tr('Vedi tutte') }}>
+              <Section title={tr('Pratiche KO')} count={data.koCount} empty={tr('Nessuna pratica KO.')} link={{ to: koLink(data.koOnPortal), label: tr('Vedi tutte') }}>
                 {data.ko.map((k) => (
                   <Row key={`${k.source}-${k.id}`} to={k.clientId ? `/clienti/${k.clientId}/pratiche` : null} title={k.cliente}
                     meta={`${k.gestore} · ${k.source === 'gestionale' ? operationLabel(k.tipologia) : k.tipologia}${k.esito ? ` · ${k.esito}` : ''}${originName(k.origin) && ` · ${originName(k.origin)}`}`} note={fmtDate(k.dataContratto)} />
