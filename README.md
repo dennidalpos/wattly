@@ -74,7 +74,7 @@ versions and licenses.
    sign in to Windows, tick the box in the installer (run it again to change your mind).
 
 The program is in `%LOCALAPPDATA%\Programs\Wattly`, your data in `%LOCALAPPDATA%\Wattly\data`. **Updating** means running the setup of the new version:
-it closes Wattly properly first. Neither updating nor uninstalling touches the data; to delete it, remove `%LOCALAPPDATA%\Wattly` by hand.
+it closes Wattly properly first. Afterwards, reload the pages left open in the browser (F5). Neither updating nor uninstalling touches the data; to delete it, remove `%LOCALAPPDATA%\Wattly` by hand.
 Each Windows user has a separate installation and data. To move from a source copy, close Wattly and copy the contents of its `data` folder
 to `%LOCALAPPDATA%\Wattly\data`; the installer does not include [private modules](#private-modules).
 
@@ -85,7 +85,8 @@ to `%LOCALAPPDATA%\Wattly\data`; the installer does not include [private modules
    double-click **`avvia_app.bat`** in its folder. On first start, and after every file update, it installs what is needed and builds the app.
 3. On the server PC open `http://localhost:3000`; from other PCs `http://<SERVER-IP>:3000` (the address is printed at startup).
    The first time, Windows asks whether to allow Node.js on the private network: confirm.
-4. Optional: `scripts/windows/avvio_automatico.ps1` starts Wattly when the PC turns on (Windows scheduled task).
+4. Keep the window it opens: closing it stops Wattly. After the PC restarts, run `avvia_app.bat` again.
+   Optional: `scripts/windows/avvio_automatico.ps1` starts Wattly when you sign in to Windows (scheduled task).
 
 ### First sign-in
 

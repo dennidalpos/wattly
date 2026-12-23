@@ -60,7 +60,7 @@ open source usate, con versione e licenza.
    da solo all'accesso a Windows, spuntare la casella nell'installatore (per cambiare idea basta eseguirlo di nuovo).
 
 Il programma è in `%LOCALAPPDATA%\Programs\Wattly`, i dati in `%LOCALAPPDATA%\Wattly\data`. **Per aggiornare** si esegue il Setup della versione nuova,
-che prima chiude Wattly in modo ordinato. Aggiornamento e disinstallazione non toccano i dati: per eliminarli si cancella a mano `%LOCALAPPDATA%\Wattly`.
+che prima chiude Wattly in modo ordinato. Dopo, ricaricare le pagine rimaste aperte nel browser (F5). Aggiornamento e disinstallazione non toccano i dati: per eliminarli si cancella a mano `%LOCALAPPDATA%\Wattly`.
 Ogni utente di Windows ha la propria installazione e i propri dati. Per passare da una copia dei sorgenti, chiudere Wattly e copiare il contenuto della sua
 cartella `data` in `%LOCALAPPDATA%\Wattly\data`; l'installatore non contiene [moduli privati](#moduli-privati).
 
@@ -72,7 +72,8 @@ cartella `data` in `%LOCALAPPDATA%\Wattly\data`; l'installatore non contiene [mo
    e prepara la versione compilata da solo: non servono altri comandi.
 3. Sul PC server: `http://localhost:3000`. Dai PC dei colleghi: `http://<IP-DEL-SERVER>:3000` (l'indirizzo è stampato all'avvio).
    Alla prima esecuzione Windows chiede di consentire Node.js sulla rete privata: confermare.
-4. Facoltativo: `scripts/windows/avvio_automatico.ps1` registra l'avvio del gestionale all'accensione del PC (operazione pianificata di Windows).
+4. Lasciare aperta la finestra che compare: chiudendola Wattly si spegne. Dopo un riavvio del PC eseguire di nuovo `avvia_app.bat`.
+   Facoltativo: `scripts/windows/avvio_automatico.ps1` fa partire Wattly all'accesso a Windows (operazione pianificata).
 
 ### Primo accesso
 
