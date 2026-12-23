@@ -702,6 +702,7 @@
   "Scarica PDF": "Download PDF",
   "Salva nel fascicolo cliente": "Save to client file",
   "Dati del cliente non caricati: {{message}}": "Client data not loaded: {{message}}",
+  "Elenco clienti non caricato: {{message}}": "Client list not loaded: {{message}}",
   "Dati caricati dal database cliente.": "Data loaded from the client database.",
   "POD/PDR già in un'altra scheda": "POD/PDR already in another record",
   "Sì, è una voltura o un subentro": "Yes, it is a change of holder or a takeover",

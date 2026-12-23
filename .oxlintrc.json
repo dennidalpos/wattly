@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "react", "promise", "node"],
+  "categories": { "correctness": "warn" },
+  "rules": {
+    // Values from requests and database rows are `unknown` and go through String() on purpose
+    "typescript/no-base-to-string": "off",
+    "typescript/restrict-template-expressions": "off"
+  },
+  "overrides": [
+    {
+      // node:test collects test() and describe() by itself
+      "files": ["server/test/**"],
+      "rules": { "typescript/no-floating-promises": "off" }
+    }
+  ],
+  "ignorePatterns": ["**/dist/**", "documentazione/**", "data/**"]
+}

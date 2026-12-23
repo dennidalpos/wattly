@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle, CheckCircle2, Download, ExternalLink, RotateCcw,
@@ -9,7 +9,7 @@ import { useRememberedFilter } from '../context/PreferencesContext';
 import { useAuth } from '../context/AuthContext';
 import { ColumnPicker } from '../components/ColumnPicker';
 import { useConfirm } from '../components/ConfirmDialog';
-import { Button, buttonClass, DataTable, DateText, EmptyState, Field, Input, SearchInput, Select, SidePanel, Stat, StatRow, useDataTable, useFormSnapshot, useToast, type DataColumn, cardClass } from '../components/ui';
+import { Button, buttonClass, DataTable, DateText, EmptyState, Field, Input, LoadError, SearchInput, Select, SidePanel, Stat, StatRow, useDataTable, useFormSnapshot, useToast, type DataColumn, cardClass } from '../components/ui';
 import { fmtDate, fmtDateTime } from '../lib/format';
 import { tr } from '../i18n';
 
@@ -68,6 +68,7 @@ export function ModulisticaPage() {
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const [data, setData] = useState<ModulisticaResponse | null>(null);
+  const [loadError, setLoadError] = useState('');
   const [supplierSlug, setSupplierSlug] = useRememberedFilter('modulistica.supplier', searchParams.get('supplier'));
   const [category, setCategory] = useRememberedFilter('modulistica.category');
   const [statusFilter, setStatusFilter] = useRememberedFilter('modulistica.status');
@@ -91,19 +92,29 @@ export function ModulisticaPage() {
   // Le scelte restano pronte per il documento successivo: chiudere il pannello non perde nulla
   const closeUpload = () => setShowUpload(false);
 
+  /** Ultima ricerca chiesta: le risposte più vecchie si scartano. */
+  const loadSeq = useRef(0);
+
   const load = async () => {
+    const seq = ++loadSeq.current;
     const qs = new URLSearchParams();
     if (supplierSlug) qs.set('supplierSlug', supplierSlug);
     if (category) qs.set('category', category);
     if (statusFilter) qs.set('status', statusFilter);
     if (fileTypeFilter) qs.set('fileType', fileTypeFilter);
     if (q.trim()) qs.set('q', q.trim());
-    const res = await api<ModulisticaResponse>(`/api/modulistica?${qs.toString()}`);
-    setData(res);
+    try {
+      const res = await api<ModulisticaResponse>(`/api/modulistica?${qs.toString()}`);
+      if (seq !== loadSeq.current) return;
+      setData(res);
+      setLoadError('');
+    } catch (e) {
+      if (seq === loadSeq.current) setLoadError((e as Error).message);
+    }
   };
 
   useEffect(() => {
-    load();
+    void load();
   }, [supplierSlug, category, statusFilter, fileTypeFilter]);
 
   /** Catalogo + fornitori trovati nei documenti (es. scaricati dal portale), senza doppioni, in ordine alfabetico. */
@@ -122,7 +133,7 @@ export function ModulisticaPage() {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    load();
+    void load();
   };
 
   const handleUploadDoc = async (file: File | null) => {
@@ -333,7 +344,7 @@ export function ModulisticaPage() {
       </form>
 
       {/* Tabella */}
-      <div className={`${cardClass} overflow-hidden`}>
+      {loadError ? <LoadError message={loadError} onRetry={() => void load()} /> : <div className={`${cardClass} overflow-hidden`}>
         <DataTable
           table={table}
           loading={!data}
@@ -355,7 +366,7 @@ export function ModulisticaPage() {
             />
           )}
         />
-      </div>
+      </div>}
     </div>
   );
 }

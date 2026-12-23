@@ -23,6 +23,11 @@
     "demo": "node scripts/dati-demo.mjs",
     "schermate": "node scripts/schermate.mjs",
     "prepara": "node scripts/prepara-avvio.mjs",
-    "aggiorna": "node scripts/prepara-avvio.mjs --forza"
+    "aggiorna": "node scripts/prepara-avvio.mjs --forza",
+    "lint": "oxlint --type-aware"
+  },
+  "devDependencies": {
+    "oxlint": "1.99.0",
+    "oxlint-tsgolint": "7.1.2000"
   }
 }

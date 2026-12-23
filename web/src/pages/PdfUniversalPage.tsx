@@ -9,7 +9,7 @@ import { api, apiDownloadBlob, ApiError } from '../api/client';
 import { useConfirm } from '../components/ConfirmDialog';
 import { ComuneAutocomplete, type ComuneHit } from '../components/ComuneAutocomplete';
 import { fieldToneClass, ValidationBadge } from '../components/ValidationBadge';
-import { Checkbox, choiceClass, Button, buttonClass, Field, fieldErrorClass, Input, Select, useAllowLeave, useFormSnapshot, useToast, CardHeader, cardClass } from '../components/ui';
+import { Checkbox, choiceClass, Button, buttonClass, Field, fieldErrorClass, Input, Notice, Select, useAllowLeave, useFormSnapshot, useToast, CardHeader, cardClass } from '../components/ui';
 import { messageToEnglish } from '@shared/messages-en';
 import { lang, tr } from '../i18n';
 
@@ -65,6 +65,7 @@ export function PdfUniversalPage() {
   const [errField, setErrField] = useState<{ key: string; text: string } | null>(null);
   const [mode, setMode] = useState<'privati' | 'business'>('privati');
   const [clients, setClients] = useState<Array<{ id: number; displayName: string; clientType: string }>>([]);
+  const [clientsError, setClientsError] = useState('');
   const [selectedClientId, setSelectedClientId] = useState(searchParams.get('clientId') || '');
   const [values, setValues] = useState<Record<string, string>>({});
   const [checkboxes, setCheckboxes] = useState<Record<string, boolean>>({});
@@ -86,13 +87,18 @@ export function PdfUniversalPage() {
   const { markSaved } = useFormSnapshot('scheda-raccolta-dati', { mode, values, checkboxes });
   const allowLeave = useAllowLeave();
 
-  const loadClientsList = () =>
-    api<{ clients: Array<{ id: number; displayName: string; clientType: string }> }>('/api/clients').then((res) => {
+  const loadClientsList = async () => {
+    try {
+      const res = await api<{ clients: Array<{ id: number; displayName: string; clientType: string }> }>('/api/clients');
       setClients(res.clients);
-    });
+      setClientsError('');
+    } catch (e) {
+      setClientsError((e as Error).message);
+    }
+  };
 
   useEffect(() => {
-    loadClientsList();
+    void loadClientsList();
   }, []);
 
   /** Ultimo caricamento chiesto (scheda o PDF): le risposte più vecchie si scartano. */
@@ -498,6 +504,12 @@ export function PdfUniversalPage() {
             <option value="">{tr('Scegli un cliente')}</option>
             {clients.map((c) => <option key={c.id} value={c.id}>{c.displayName} ({c.clientType})</option>)}
           </Select>
+          {clientsError && (
+            <Notice tone="error" className="w-full flex flex-wrap items-center justify-between gap-2">
+              <span>{tr('Elenco clienti non caricato: {{message}}', { message: clientsError })}</span>
+              <Button size="xs" onClick={() => void loadClientsList()}>{tr('Riprova')}</Button>
+            </Notice>
+          )}
         </div>
       </div>
 

@@ -584,6 +584,37 @@ try {
       check(p.errors.length === 0, 'pagina iniziale: nessun errore JavaScript', p.errors[0]);
     }),
 
+    group('Caricamenti non riusciti', async () => {
+      // Le richieste indicate in __fail non riescono: la pagina lo dice e «Riprova» la riporta a posto
+      const p = await browser.newPage();
+      await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+        const real = window.fetch; window.__fail = /\\/api\\/(modulistica|clients)(\\?|$)/;
+        window.fetch = (url, o) => (window.__fail?.test(String(url?.url || url))
+          ? Promise.resolve(new Response('{"error":"Errore di prova"}', { status: 500, headers: { 'Content-Type': 'application/json' } }))
+          : real(url, o));
+      })()` });
+      await p.signIn(srv.base, 'admin', PASSWORD);
+      const failed = (text) => `[...document.querySelectorAll('main [role=alert]')].some((e) => e.textContent.includes('${text}') && e.textContent.includes('Errore di prova'))`;
+      const noAlert = "!document.querySelector('main [role=alert]')";
+      await p.goto(`${srv.base}/offerte/modulistica`);
+      await p.until(failed('Dati non caricati'), 'errore in Modulistica');
+      await p.eval('window.__fail = null');
+      await p.click('button', 'Riprova');
+      await p.until(`${noAlert} && !!document.querySelector('main table')`, 'Modulistica caricata con Riprova');
+      check(true, 'modulistica: errore di caricamento visibile, Riprova carica i documenti');
+      await p.eval('window.__fail = /modulistica/');
+      await p.eval("document.querySelector('main form').requestSubmit()");
+      await p.until(failed('Dati non caricati'), 'errore nella ricerca');
+      check(await p.eval("!document.querySelector('main table')"), 'modulistica: ricerca non riuscita, niente risultati di prima');
+      await p.goto(`${srv.base}/offerte/modulo`);
+      await p.until(failed('Elenco clienti non caricato'), 'errore nella scheda raccolta dati');
+      await p.eval('window.__fail = null');
+      await p.click('button', 'Riprova');
+      await p.until(`${noAlert} && document.querySelectorAll('main select[aria-label="Cliente"] option').length > 1`, 'elenco clienti caricato con Riprova');
+      check(true, 'scheda raccolta dati: errore dell\'elenco clienti visibile, Riprova lo carica');
+      check(p.errors.length === 0, 'caricamenti non riusciti: nessun errore JavaScript', p.errors[0]);
+    }),
+
     group('Barra e portali', async () => {
       // Due portali con l'accesso di un utente solo: uno riuscito, uno no
       const own = session(srv.base, 'UiTest/1.0');
