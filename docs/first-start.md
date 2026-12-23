@@ -1,0 +1,47 @@
+# First start
+
+[Italiano](primo-avvio.md) · [Back to the README](../README.md)
+
+From a freshly downloaded app to the first contract. Wattly shows the same steps in **Getting started** (on *Today* and in the user menu at the top right),
+with exactly what is missing. Nothing is locked: the order is a suggestion.
+
+## 1. Start
+
+1. Install Wattly, or download the source and open `avvia_app.bat`, as explained in the [README](../README.md).
+2. Open `http://localhost:3000` and sign in with `admin` / `admin`.
+3. Choose a new password: everything else stays closed until you do.
+
+## 2. Administrator: set up Wattly
+
+| Step | Where | Done when |
+|---|---|---|
+| Organization details | Setup → Settings → Organization | The company name for contract proposals is filled in |
+| Backups | Setup → Settings → Backups | A folder is chosen, better on another disk |
+| Suppliers and agencies | Setup → Mandates and portals → Agencies | There is at least one supplier |
+| Portal (only with a connector) | Setup → Mandates and portals → Agencies | The portal is linked to an agency |
+| First agent | Setup → Settings → Users → New user | There is an active agent, or you chose *I work alone* |
+
+The app starts with no suppliers: add them with the agency or directly in the mandate. With direct mandates only, no agency is needed.
+
+Once the agent is created, Wattly shows **what to hand over**: address, username and temporary password. The password cannot be seen again; generate a new one if needed.
+From another PC the address is `http://<SERVER-IP>:3000`. *Getting started* then shows where each agent is.
+
+## 3. Agent: get to the first contract
+
+At first sign-in the agent chooses a password, then finds these steps.
+
+| Step | Where | Done when |
+|---|---|---|
+| My details | User menu → My account | Name, valid tax code or VAT number, mobile and email are there |
+| My mandate | Setup → Mandates and portals → Mandates | It is active, within its dates and has at least one supplier |
+| Portal access (if any) | Setup → Mandates and portals → My sign-ins | The account is connected |
+| First client | Clients → New client, from a bill or from Excel | Name, tax code or VAT number and a contact, with no wrong codes |
+| First supply | Client record → Supplies | Valid POD or PDR and a full address |
+| First contract | Client record → Contracts | It is linked to the mandate and the supply |
+
+The agent code can be added later: Wattly reminds you, but the step stays done.
+
+## Addresses
+
+While you type a street, addresses already in Wattly are suggested. **Search** (or Enter) asks OpenStreetMap: picking a result fills in street, number, postcode,
+town and province. If the address is not found, type it by hand.

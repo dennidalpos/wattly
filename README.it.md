@@ -41,7 +41,7 @@ In **Impostazioni → Preferenze** ogni utente sceglie, per sé e su ogni PC da 
 Chi gestisce le impostazioni carica anche il **logo dell'organizzazione** (PNG, JPEG, WebP o SVG fino a 512 KB), che compare nel menu
 laterale e nella pagina di accesso, dove una rete elettrica animata con fulmini ramificati segue il puntatore e risponde al clic (ferma se nel sistema è attivo «riduci movimento»). La pagina di accesso è sempre scura e riprende l'ultimo colore principale usato in quel browser. Nel menu laterale le sezioni partono chiuse: un clic sul nome mostra o nasconde le sottovoci (la scelta resta ricordata). **Riduci il menu**, in basso, lo stringe alle sole icone: le sottovoci si aprono di fianco.
 I numeri accanto a *Scadenzario* e *Contratti*, visibili con la sezione *Pratiche* aperta, sono le forniture da ricontattare e le pratiche KO, gli stessi di *Oggi*. La barra in alto tiene a portata di mano la ricerca, **Nuovo** (cliente, anche da bolletta), **Aspetto** (tema, colore, testo, righe e larghezza, con ripristino), gli **Avvisi** (forniture da ricontattare, pratiche KO, portali con l'ultimo aggiornamento non riuscito) e il menu dell'utente (account, preferenze, lingua, uscita). **Cerca** (`Ctrl+K`)
-trova clienti, utenze, pratiche e pagine da qualsiasi punto, tra ciò che l'utente può vedere.
+trova clienti, forniture, pratiche e pagine da qualsiasi punto, tra ciò che l'utente può vedere.
 Contratti e Scadenzario tengono in vista i filtri principali e gli altri nel pannello *Filtri*, dove su telefono stanno tutti. **Impostazioni → Informazioni e crediti** riporta versione, sviluppatore, licenza e le librerie
 open source usate, con versione e licenza.
 
@@ -75,6 +75,8 @@ cartella `data` in `%LOCALAPPDATA%\Wattly\data`; l'installatore non contiene [mo
 4. Facoltativo: `scripts/windows/avvio_automatico.ps1` registra l'avvio del gestionale all'accensione del PC (operazione pianificata di Windows).
 
 ### Primo accesso
+
+I passi dall'app vuota alla prima pratica, per amministratore e agente, sono nella guida [Primo avvio](docs/primo-avvio.md).
 
 Su un'installazione nuova: utente `admin`, password `admin`. Finché non la si cambia si può solo
 scegliere la nuova password o uscire, da qualunque PC: il server rifiuta tutto il resto. Vale anche per un'installazione esistente
@@ -129,16 +131,16 @@ clienti e codici delle forniture. La password della casella è cifrata e va risc
 
 | Voce di menu | A cosa serve |
 |---|---|
-| **Oggi** | Solo ciò che richiede un'azione: pratiche KO (dal portale e inserite a mano), cambi di stato dal portale, clienti con fornitura in scadenza, documenti d'identità in scadenza. Su un gestionale nuovo mostra i **Primi passi** (organizzazione, mandati, portale se presente, primi clienti). |
-| **Clienti** | Consultare, aggiornare e inserire clienti. In cima alla scheda il percorso della pratica (dati, utenza, verifica, PDA, pratica, esito) evidenzia il passo successivo in base alla situazione: pratica nuova, KO, rinnovo in scadenza, firmata da caricare, in attesa di esito, documento scaduto. Nella scheda: Anagrafica, Utenze, Pratiche, Note e cronologia, Tutti gli allegati. Nuovo cliente anche partendo da una bolletta. |
-| **Da sanare** | Tutto ciò che è sbagliato o manca nelle schede, in tre livelli: *Da correggere* (codici errati, possibili doppioni, contratti scaduti da rinnovare o chiudere), *Da completare* (contatti, indirizzi, POD/PDR, mandato) e *Facoltativi*. |
-| **Mappa** | Le forniture dei clienti su una mappa OpenStreetMap. |
-| **Pratiche** | *Scadenzario* (solo forniture con una scadenza, la più vicina in alto; le già scadute in fondo), *Contratti* (tutti), *Stato sul portale* (come risulta al mandante), *Riepilogo* (totali di clienti, scadenze e pratiche; provvigioni con le stesse cifre di *Importi*). |
-| **Provvigioni** | *Importi* (pagate, da fatturare, in lavorazione, perse per KO; con un portale collegato, anche i totali contati come nella sua dashboard), *Piani dal portale* con PDF, *Piani dei mandati* inseriti a mano per chi non ha un portale collegato. |
-| **Offerte e moduli** | CTE e modulistica dei mandanti, PDA precompilate, scheda raccolta dati e suoi modelli PDF, regole dei mandanti, verifica di fattibilità. |
-| **Mandati e portali** | I passi per iniziare, in ordine: *Agenzie*, *Portali*, *Mandati* (con i codici agente: nessuno, uno o più per mandato), *I miei accessi*. Finché manca qualcosa, in alto si vede cosa è fatto e qual è il prossimo passo. |
-| **Strumenti** | *Importa clienti* da qualsiasi Excel/CSV con colonne abbinabili e scelta del foglio, anche quando il primo non si legge, *Stati da file* del portale, *Esporta* in Excel/CSV e copia del database. |
-| **Impostazioni** | Password personale, preferenze personali, informazioni e crediti; secondo i permessi del ruolo: organizzazione e logo, avvisi email, utenti, ruoli e permessi, trasferimenti, copie di sicurezza e registro attività. |
+| **Oggi** | Solo ciò che richiede un'azione: pratiche KO (dal portale e inserite a mano), cambi di stato dal portale, clienti con fornitura in scadenza, documenti d'identità in scadenza. Su un gestionale nuovo mostra i **Primi passi**, che restano nel menu utente. |
+| **Clienti** | Consultare, aggiornare e inserire clienti. In cima alla scheda il percorso della pratica (dati, fornitura, verifica, PDA, pratica, esito) evidenzia il passo successivo in base alla situazione: pratica nuova, KO, rinnovo in scadenza, firmata da caricare, in attesa di esito, documento scaduto. Nella scheda: Anagrafica, Forniture, Pratiche, Note e cronologia, Tutti gli allegati. Nuovo cliente anche partendo da una bolletta. |
+| **Mappa forniture** | Le forniture dei clienti su una mappa OpenStreetMap. |
+| **Da sanare** | Tutto ciò che è sbagliato o manca nelle schede, in tre livelli: *Da correggere* (codici errati, possibili doppioni, contratti scaduti da rinnovare o chiudere), *Da completare* (contatti, indirizzi, POD/PDR, mandato, indirizzi non trovati sulla mappa) e *Facoltativi*. |
+| **Vendita** | *Offerte e CTE* con la modulistica, *Verifica prima della firma*, *PDA precompilate*, *Scheda raccolta dati*, *Regole dei fornitori*. |
+| **Pratiche** | *Scadenzario* (solo forniture con una scadenza, la più vicina in alto; le già scadute in fondo), *Contratti* (tutti), *Stato sul portale* (come risulta al mandante), *Riepilogo* (totali di clienti, scadenze e pratiche; provvigioni con le stesse cifre di *Provvigioni*). |
+| **Guadagni** | *Provvigioni* (pagate, da fatturare, in lavorazione, perse per KO; con un portale collegato, anche i totali contati come nella sua dashboard), *Piani dal portale* con PDF, *Piani dei mandati* inseriti a mano per chi non ha un portale collegato. |
+| **Configurazione → Mandati e portali** | I passi per iniziare, in ordine: *Agenzie*, *Portali*, *Mandati* (con i codici agente: nessuno, uno o più per mandato), *I miei accessi*. Finché manca qualcosa, in alto si vede cosa è fatto e qual è il prossimo passo. |
+| **Configurazione → Importa ed esporta** | *Importa clienti* da qualsiasi Excel/CSV con colonne abbinabili e scelta del foglio, anche quando il primo non si legge, *Aggiorna stati da file* del portale, *Esporta* in Excel/CSV e copia del database. |
+| **Configurazione → Impostazioni** | I propri dati e la password, preferenze personali, informazioni e crediti; secondo i permessi del ruolo: organizzazione e logo, avvisi email, utenti, ruoli e permessi, passaggio clienti, modelli PDF, copie di sicurezza e registro attività. |
 
 I dati inseriti a mano sono controllati al salvataggio (codice fiscale, P.IVA, IBAN, email, POD/PDR, doppioni anche tra
 agenti): l'errore compare sotto il campo. La stessa persona può avere una scheda privata e una aziendale con lo stesso
@@ -161,10 +163,10 @@ permessi vede solo i propri clienti. I codici agente non stanno sulla scheda ute
 contatti e indirizzo, documento d'identità, pagamento); i dati chiesti solo da alcune PDA (per esempio la
 residenza del legale rappresentante di un'azienda) sono in *Altri dati*, chiusi finché non servono; quella residenza
 è anche nella Scheda raccolta dati per aziende. Il file originale sta accanto ai dati a cui si riferisce: documento d'identità (o visura) accanto ai
-suoi campi, bollette accanto a ogni utenza, contratto firmato accanto a ogni pratica. *Tutti gli allegati* elenca ogni
-file e permette di collegarlo a un'utenza o a una pratica. Si vedono anche le foto HEIC dell'iPhone: l'anteprima è una copia convertita, il file originale non cambia.
+suoi campi, bollette accanto a ogni fornitura, contratto firmato accanto a ogni pratica. *Tutti gli allegati* elenca ogni
+file e permette di collegarlo a una fornitura o a una pratica. Si vedono anche le foto HEIC dell'iPhone: l'anteprima è una copia convertita, il file originale non cambia.
 
-**Utenze**: la matita accanto a un POD/PDR modifica codice, indirizzo, consumo, potenza, contatore e dati catastali. L'utenza è
+**Forniture**: la matita accanto a un POD/PDR modifica codice, indirizzo, consumo, potenza, contatore e dati catastali. La fornitura è
 all'indirizzo del cliente oppure a un suo indirizzo completo, ed è quello che finisce sui moduli. Luce e gas non si scambiano.
 
 **Consumo letto dalla bolletta**: viene proposto solo se copre circa un anno. Nei primi mesi alcune bollette chiamano "annuo" il
@@ -180,21 +182,24 @@ avviene sul PC, senza servizi online, e può richiedere fino a un minuto. Dei PD
 **Dati tecnici letti dalla bolletta**: tensione, fasi, opzione oraria e categoria d'uso del gas (C1, C2, C3…) vengono proposti solo se la
 bolletta li riporta per intero. "BT" senza i volt, o un uso del gas tagliato, resta da scegliere a mano.
 
-**Dati mancanti**: clienti, utenze, pratiche, PDA e schede raccolta dati si salvano anche incompleti. Prima Wattly elenca ciò che manca e chiede
+**Dati mancanti**: clienti, forniture, pratiche, PDA e schede raccolta dati si salvano anche incompleti. Prima Wattly elenca ciò che manca e chiede
 conferma; la scheda continua a segnalarlo. Restano bloccati i codici sbagliati e i clienti doppi. Una pratica richiede sempre cliente e fornitore.
 
 **CTE e modulistica**: miniatura e nome aprono il documento dentro Wattly, dalla copia già scaricata; da lì si scarica o si apre l'originale sul web.
 Excel e Word si scaricano soltanto. Accanto al fornitore compare il suo **logo**: quello del connettore del portale, se
-c'è; altrimenti quello scelto dal sito del fornitore (*Regole mandanti → Prendi dal sito*); altrimenti quello caricato a mano. Per usare il proprio si toglie quello
+c'è; altrimenti quello scelto dal sito del fornitore (*Regole dei fornitori → Prendi dal sito*); altrimenti quello caricato a mano. Per usare il proprio si toglie quello
 automatico. Senza logo si vedono le iniziali. I loghi appartengono ai rispettivi titolari: restano nei dati dell'installazione e non fanno parte di questo repository.
 
 **Da sanare**: il menu mostra quante cose sono sbagliate. Ogni riga apre la linguetta giusta del cliente; *Va bene così* la toglie dall'elenco, e torna a vedersi se
 il dato cambia ed è ancora sbagliato. Lo stesso avviso compare nella scheda cliente. Alle forniture passate lette da una bolletta non si chiedono mandato e data firma.
 
-**Mappa**: l'icona accanto a un indirizzo lo mostra su una mappa ([Leaflet](https://leafletjs.com), © OpenStreetMap contributors). A OpenStreetMap si invia solo
-l'indirizzo, mai nomi o codici, e la posizione trovata resta salvata. La pagina **Mappa** si apre
-sulla zona con più forniture (*Mostra tutti* allarga alle altre) e invia gli indirizzi mai cercati, uno al secondo, solo dopo la conferma. I segni distinguono civico, sola via e solo comune;
-il numero dice quanti indirizzi stanno nello stesso punto. Il civico si trova solo dove OpenStreetMap lo conosce: per quelli doppi (345/7) può valere il numero principale. Anche le immagini della mappa arrivano da OpenStreetMap. Si spegne tutto in **Impostazioni → Organizzazione**.
+**Indirizzi**: nel campo della via compaiono mentre si scrive gli indirizzi già presenti in Wattly; **Cerca** o Invio chiede a OpenStreetMap e la proposta scelta compila tutto.
+Se non si trova, si scrive a mano. La ricerca a ogni lettera non c'è perché le regole di OpenStreetMap la vietano.
+
+**Mappa forniture**: si apre su tutti i punti; anche l'icona accanto a un indirizzo lo mostra su una mappa ([Leaflet](https://leafletjs.com), © OpenStreetMap contributors). A OpenStreetMap si invia solo
+l'indirizzo, mai nomi o codici, e la posizione trovata resta salvata. L'**aggiornamento veloce** cerca gli indirizzi nuovi e quelli non esatti fermi da oltre 30 giorni; il **completo** li ricontrolla tutti. Partono, uno al secondo, solo dopo la conferma.
+Il colore distingue privati, aziende e condomini; pieno è il civico, chiaro la sola via, vuoto il solo comune; il numero dice quanti indirizzi stanno nello stesso punto. Il civico si trova solo dove OpenStreetMap lo conosce.
+Con *Sposta il segno* si mette il punto a mano, e nessuna ricerca lo cambia più. Gli indirizzi non trovati con esattezza sono in *Da sanare*. Anche le immagini della mappa arrivano da OpenStreetMap. Si spegne tutto in **Impostazioni → Organizzazione**.
 
 **Contattare i clienti**: *Chiama*, *WhatsApp*, *Telegram* e *Mail* sono nella scheda, nell'elenco clienti, in *Oggi* e nello *Scadenzario*. Il messaggio
 (proposta, memo scadenza, documenti mancanti o testo libero) si apre già scritto e si può modificare; i file si scaricano e si allegano a mano.
@@ -212,7 +217,7 @@ conta quello in vigore alla data di stipula, e cambiarlo non modifica le pratich
 *Copia da un altro mandato* riporta gli importi di un piano, saltando quelli già presenti e i fornitori che il mandato di arrivo non ha.
 
 **Verifica delle regole**: il documento d'identità vale fino al giorno della scadenza compreso; per aziende e condomini conta quello di chi li rappresenta.
-Se il fornitore chiede una bolletta recente, la data si legge dai PDF allegati all'utenza e una troppo vecchia dà un avviso, mai un blocco.
+Se il fornitore chiede una bolletta recente, la data si legge dai PDF allegati alla fornitura e una troppo vecchia dà un avviso, mai un blocco.
 Con foto, scansioni o date che non si trovano, la verifica chiede di guardarla a mano.
 
 Le tabelle si ordinano cliccando le intestazioni; nelle principali il pulsante **Colonne** sceglie cosa mostrare e
@@ -315,7 +320,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   sono in `middleware/security.ts`.
 - **Il server gira compilato** (`server/dist`): dopo ogni modifica al codice eseguire `npm run prepara`
   e riavviare il gestionale; `npm run verifica` prova il codice ma non lo compila.
-- **Controlli d'identità**: tutti i salvataggi di clienti e utenze passano da `server/src/services/client-identity.ts`;
+- **Controlli d'identità**: tutti i salvataggi di clienti e forniture passano da `server/src/services/client-identity.ts`;
   gli errori portano `field` (nome del campo del modulo) per mostrare il messaggio sotto il campo.
 - **Interfaccia**: usare i componenti condivisi di `web/src/components/ui` (pulsanti, campi, ricerche, linguette, riquadri numerici),
   non versioni fatte a mano. Finestre e pannelli si basano su `Dialog.tsx` (`<dialog>` nativo). I colori principali (`brand`, `muted`,
@@ -341,7 +346,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   vanno in `clearFields`; `fit` riduce il testo che non sta nel campo. Una casella si segna solo se il dato è nella scheda.
 - **Provvigioni**: `commission_plans` contiene i piani del portale, `mandate_plans` quelli inseriti a mano
   (`server/src/services/mandate-plans.ts`, solo mandati senza portale). I totali si calcolano solo in
-  `server/src/services/commissions.ts`, usato da *Importi* e *Riepilogo*: righe del portale, pratiche dei mandati senza portale e pratiche senza mandato con un importo scritto a mano.
+  `server/src/services/commissions.ts`, usato da *Provvigioni* e *Riepilogo*: righe del portale, pratiche dei mandati senza portale e pratiche senza mandato con un importo scritto a mano.
   Non sommare gli importi dalla tabella `contracts`: mancherebbero le righe del portale senza pratica (es. domiciliazioni).
 - **Caricamenti e scaricamenti**: ogni `multer(...)` vuole `defParamCharset: 'utf8'`, altrimenti i nomi dei file con accenti si storpiano.
   `res.download` su un percorso assoluto vuole `{ dotfiles: 'allow' }`: Express 5 rifiuta i percorsi con una cartella che inizia con un punto.

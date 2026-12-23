@@ -89,6 +89,8 @@ to `%LOCALAPPDATA%\Wattly\data`; the installer does not include [private modules
 
 ### First sign-in
 
+The steps from an empty app to the first contract, for the administrator and the agent, are in the [First start](docs/first-start.md) guide.
+
 On a new installation: user `admin`, password `admin`. Until you change it you can only
 choose a new password or sign out, from any PC; the server refuses everything else. This also applies to existing installations
 that still use the initial password, from the next start.
@@ -138,16 +140,16 @@ supply codes. The mailbox password is stored encrypted and must be entered again
 
 | Menu item | Purpose |
 |---|---|
-| **Today** | Only what needs action: KO contracts (from the portal and entered by hand), status changes, supplies and identity documents about to expire. On a new installation it shows the **Getting started** steps. |
+| **Today** | Only what needs action: KO contracts (from the portal and entered by hand), status changes, supplies and identity documents about to expire. On a new installation it shows the **Getting started**, which stay in the user menu. |
 | **Clients** | View, update and add clients. The steps at the top of each record (details, supply, check, PDA, contract, outcome) highlight the next one for the client's situation: new contract, KO, renewal due, signed and to be uploaded, waiting for the outcome, expired document. Tabs: details, supplies, contracts, notes and history, attachments. A new client can also be started from a bill. |
-| **To fix** | Everything wrong or missing in the records, in three levels: *To correct* (invalid codes, possible duplicates, expired contracts to renew or close), *To complete* (contacts, addresses, POD/PDR, mandate) and *Optional*. |
-| **Map** | The clients' supplies on an OpenStreetMap map. |
-| **Contracts** | *Expiry schedule* (only supplies with an expiry date, nearest first; already expired at the bottom), *Contracts* (all), *Status on the portal*, *Summary* (totals of clients, expiries and contracts; commissions with the same figures as *Amounts*). |
-| **Commissions** | *Amounts* (paid, to be invoiced, in progress, lost to a KO; with a portal connected, also the totals counted as on its dashboard), *Plans from the portal*, *Mandate plans* entered by hand when no portal is connected. |
-| **Offers and forms** | Principals' CTEs and forms, prefilled PDAs, data collection form and its PDF templates, principals' rules, feasibility check. |
-| **Mandates and portals** | The setup steps in order: *Agencies*, *Portals*, *Mandates*, *My sign-ins*. While something is missing, the bar at the top shows what is done and the next step. |
-| **Tools** | *Import clients* from any Excel/CSV with column mapping and choice of the sheet, also when the first one cannot be read, *Statuses from file*, *Export* to Excel/CSV and database copy. |
-| **Settings** | Personal password, personal preferences, about and credits and, depending on the role, organization and logo, email notices, users, roles, transfers, backups and activity log. |
+| **Supply map** | The clients' supplies on an OpenStreetMap map. |
+| **To fix** | Everything wrong or missing in the records, in three levels: *To correct* (invalid codes, possible duplicates, expired contracts to renew or close), *To complete* (contacts, addresses, POD/PDR, mandate, addresses not found on the map) and *Optional*. |
+| **Sales** | *Offers and CTE* with the forms, *Check before signing*, *Pre-filled PDAs*, *Data collection form*, *Supplier rules*. |
+| **Contracts** | *Expiry schedule* (only supplies with an expiry date, nearest first; already expired at the bottom), *Contracts* (all), *Status on the portal*, *Summary* (totals of clients, expiries and contracts; commissions with the same figures as *Commissions*). |
+| **Earnings** | *Commissions* (paid, to be invoiced, in progress, lost to a KO; with a portal connected, also the totals counted as on its dashboard), *Plans from the portal*, *Mandate plans* entered by hand when no portal is connected. |
+| **Setup → Mandates and portals** | The setup steps in order: *Agencies*, *Portals*, *Mandates*, *My sign-ins*. While something is missing, the bar at the top shows what is done and the next step. |
+| **Setup → Import and export** | *Import clients* from any Excel/CSV with column mapping and choice of the sheet, also when the first one cannot be read, *Update statuses from file*, *Export* to Excel/CSV and database copy. |
+| **Setup → Settings** | Your own details and password, personal preferences, about and credits and, depending on the role, organization and logo, email notices, users, roles, client handover, PDF templates, backups and activity log. |
 
 - **Checks on entry**: tax code, VAT number, IBAN, email, POD/PDR and duplicates (also between agents) are checked on save,
   and the error appears under the field. The same person can have one private and one business record with the same tax code,
@@ -190,17 +192,20 @@ confirmation; the client record keeps pointing it out. Wrong codes and duplicate
 
 **CTEs and forms**: the thumbnail and the name open the document inside Wattly, from the copy already downloaded; from there it can be downloaded or
 opened at its original web address. Excel and Word files are download only. Each supplier shows its **logo**: the portal connector's
-one if there is one, otherwise the one you picked from the supplier's website (*Principals' rules → Get from website*), otherwise the one you uploaded.
+one if there is one, otherwise the one you picked from the supplier's website (*Supplier rules → Get from website*), otherwise the one you uploaded.
 Remove the automatic one to use your own. Without a logo the initials are shown. Logos belong to their owners: they stay in your installation's data
 and are never part of this repository.
 
 **To fix**: the menu shows how many things are wrong. Each row opens the right tab of the client; *Accept as is* takes it off the list, and it comes back if
 the value changes and is still wrong. The client record shows the same notice. Past supplies read from a bill are not asked for a mandate or signature date.
 
-**Map**: the icon beside an address shows it on a map ([Leaflet](https://leafletjs.com), © OpenStreetMap contributors). Only the address is sent to OpenStreetMap,
-never names or codes, and the position found is saved. The **Map** page opens on the area with most supplies
-(*Show all* widens it) and sends the addresses not looked up yet, one per second, only after you confirm. Markers tell house number, street only and town only apart; the number says how many
-addresses share the point. House numbers are found only where OpenStreetMap has them: for double ones (345/7) the main number may be used. Map images come from OpenStreetMap too. Switch it all off in **Settings → Organisation**.
+**Addresses**: while you type a street, addresses already in Wattly are suggested; **Search** or Enter asks OpenStreetMap, and the result you pick fills in everything.
+If it is not found, type it by hand. There is no search at every letter because OpenStreetMap's rules forbid it.
+
+**Supply map**: it opens on all the points; the icon beside an address also shows it on a map ([Leaflet](https://leafletjs.com), © OpenStreetMap contributors). Only the address is sent to OpenStreetMap,
+never names or codes, and the position found is saved. The **quick update** looks up new addresses and inexact ones older than 30 days; the **full update** checks them all again. Both run, one per second, only after you confirm.
+Colours tell private clients from businesses and condominiums; a full marker is the house number, a light one the street only, an empty one the town only; the number says how many addresses share the point. House numbers are found only where OpenStreetMap has them.
+*Move the marker* places a point by hand, and no search changes it afterwards. Addresses not found exactly are listed in *To fix*. Map images come from OpenStreetMap too. Switch it all off in **Settings → Organization**.
 
 **Contacting clients**: *Call*, *WhatsApp*, *Telegram* and *Email* are on the client record, the client list, *Today* and the *Expiry schedule*. The message
 (offer, expiry reminder, missing documents or free text) opens already written and can be edited; files are downloaded and attached by hand.
@@ -274,7 +279,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
 - **Database**: the initial schema is in `db/schema-sql.ts`. Every later change is a new numbered version in `db/versions.ts`, also
   described in `schema.ts` (a test compares the two).
 - **Identity checks**: every save of clients and supplies goes through `server/src/services/client-identity.ts`; errors carry `field`.
-- **Commissions**: totals are worked out only in `server/src/services/commissions.ts`, used by both *Amounts* and *Summary*: portal rows,
+- **Commissions**: totals are worked out only in `server/src/services/commissions.ts`, used by both *Commissions* and *Summary*: portal rows,
   contracts of mandates without a portal and contracts without a mandate that have a typed amount. Do not add up amounts from the `contracts` table: portal rows without a contract (such as
   direct debits) would be missing.
 - **Email notices**: `server/src/services/reminders.ts`; expiries already reported are in the `deadline_notices` table. The encrypted mailbox password

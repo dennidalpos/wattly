@@ -1,0 +1,47 @@
+# Primo avvio
+
+[English](first-start.md) · [Torna al README](../README.it.md)
+
+Dall'app appena scaricata alla prima pratica. Wattly mostra gli stessi passi in **Primi passi** (in *Oggi* e nel menu utente in alto a destra),
+con ciò che manca di preciso. Nulla è bloccato: l'ordine è un consiglio.
+
+## 1. Avviare
+
+1. Installare Wattly o scaricare i sorgenti e aprire `avvia_app.bat`, come spiegato nel [README](../README.it.md#avvio-pc-server-dufficio).
+2. Aprire `http://localhost:3000` ed entrare con `admin` / `admin`.
+3. Scegliere la nuova password: finché non si cambia, il resto è chiuso.
+
+## 2. Amministratore: preparare Wattly
+
+| Passo | Dove | È fatto quando |
+|---|---|---|
+| Dati dell'organizzazione | Configurazione → Impostazioni → Organizzazione | La *Ragione sociale mandataria* è scritta |
+| Copie di sicurezza | Configurazione → Impostazioni → Copie di sicurezza | La cartella è scelta, meglio se su un altro disco |
+| Fornitori e agenzie | Configurazione → Mandati e portali → Agenzie | C'è almeno un fornitore |
+| Portale (solo con un connettore) | Configurazione → Mandati e portali → Agenzie | Il portale è abbinato a un'agenzia |
+| Primo agente | Configurazione → Impostazioni → Utenti → Nuovo utente | C'è un agente attivo, oppure hai scelto *Lavoro da solo* |
+
+L'app parte senza fornitori: si aggiungono con l'agenzia o direttamente nel mandato. Chi ha solo mandati diretti non inserisce agenzie.
+
+Creato l'agente, Wattly mostra **cosa consegnargli**: indirizzo, nome utente e password provvisoria. La password non si rivede più; al bisogno se ne genera un'altra.
+Da un altro PC l'indirizzo è `http://<IP-DEL-SERVER>:3000`. *Primi passi* dice poi a che punto è ogni agente.
+
+## 3. Agente: arrivare alla prima pratica
+
+Al primo accesso l'agente sceglie la sua password, poi trova questi passi.
+
+| Passo | Dove | È fatto quando |
+|---|---|---|
+| I miei dati | Menu utente → Il mio account | Ci sono nome, codice fiscale o partita IVA validi, cellulare ed email |
+| Il mio mandato | Configurazione → Mandati e portali → Mandati | È attivo, nelle sue date e ha almeno un fornitore |
+| Accesso al portale (se c'è) | Configurazione → Mandati e portali → I miei accessi | L'account è collegato |
+| Primo cliente | Clienti → Nuovo cliente, da bolletta o da Excel | Nome, codice fiscale o partita IVA e un contatto, senza codici errati |
+| Prima fornitura | Scheda cliente → Forniture | POD o PDR valido e indirizzo completo |
+| Prima pratica | Scheda cliente → Pratiche | È collegata al mandato e alla fornitura |
+
+Il codice agente si può aggiungere dopo: Wattly lo ricorda, ma il passo resta fatto.
+
+## Indirizzi
+
+Nel campo della via compaiono mentre si scrive gli indirizzi già presenti in Wattly. **Cerca** (o Invio) chiede a OpenStreetMap: scegliendo una proposta si compilano
+via, civico, CAP, comune e provincia. Se l'indirizzo non si trova, si scrive a mano.
