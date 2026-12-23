@@ -4,6 +4,7 @@ import { RotateCcw } from 'lucide-react';
 import { api, can } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useRememberedFilter } from '../context/PreferencesContext';
+import { ContactBar } from '../components/ContactLinks';
 import { ColumnPicker } from '../components/ColumnPicker';
 import { Button, choiceClass, buttonClass, DataTable, EmptyState, FilterBar, LoadError, useDataTable, type FilterDef, cardClass } from '../components/ui';
 import { daysUntil } from '../lib/format';
@@ -125,7 +126,12 @@ export function ExpiriesPage() {
           table={table}
           loading={loading}
           caption={tr('Scadenze')}
-          rowActions={(c) => <Button onClick={() => setEditing(c)} variant="link" className="max-md:p-2">{tr('Modifica')}</Button>}
+          rowActions={(c) => (
+            <span className="inline-flex flex-wrap items-center justify-end gap-x-2">
+              <ContactBar compact clientId={c.clientId} name={c.clientName} phone={c.contactPhone} email={c.contactEmail} />
+              <Button onClick={() => setEditing(c)} variant="link" className="max-md:p-2">{tr('Modifica')}</Button>
+            </span>
+          )}
           empty={contracts.length > 0 ? (
             <EmptyState
               title={tr('Nessuna scadenza con questa ricerca o questi filtri')}

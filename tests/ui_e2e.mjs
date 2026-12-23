@@ -822,6 +822,27 @@ try {
       await p.until("!document.querySelector('main img[src*=\"/api/suppliers/logo/\"]')", 'logo tolto');
       check(true, 'regole: logo del fornitore caricato e tolto');
       fs.rmSync(logoFile, { force: true });
+      // Tasti rapidi: testo pronto, file scaricati, nessun invio; poi la nota in cronologia solo su richiesta
+      const person = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'Contatti', nome: 'Carla', cellulare: '333 1234567' })).body.client;
+      await p.goto(`${srv.base}/clienti/${person.id}`);
+      check(await p.eval("__t.button('Mail: ').getAttribute('aria-disabled') === 'true' && __t.button('Mail: ').title.includes('email')"), 'contatti: senza email il tasto è spento e dice perché');
+      check(await p.eval("__t.link('Chiama: ').getAttribute('href') === 'tel:3331234567'"), 'contatti: tasto Chiama');
+      await p.click('button', 'WhatsApp: ');
+      await p.click('button', 'Documenti mancanti');
+      await p.until("__t.field('Testo del messaggio').value.includes('ultima bolletta')", 'testo dei documenti mancanti');
+      await p.fill('Testo del messaggio', 'Buongiorno Carla & co');
+      await p.eval("document.addEventListener('click', (e) => { const a = e.target.closest('a[target=_blank]'); if (a) { window.__opened = a.href; e.preventDefault(); } }, true)");
+      await p.click('link', 'Apri WhatsApp');
+      await p.until('!!window.__opened', 'WhatsApp aperto');
+      const opened = await p.eval('window.__opened');
+      check(opened === 'https://wa.me/393331234567?text=Buongiorno%20Carla%20%26%20co', 'contatti: WhatsApp con numero e testo', opened);
+      const events = async () => (await A.call('GET', `/api/clients/${person.id}`)).body.timeline.filter((e) => e.title.startsWith('WhatsApp'));
+      check((await events()).length === 0, 'contatti: niente in cronologia senza conferma');
+      await p.fill('Nota (facoltativa)', 'Richiamare lunedì');
+      await p.click('button', 'Registra in cronologia');
+      await p.until("!document.querySelector('dialog[open]')", 'nota registrata');
+      check((await events())[0]?.description === 'Richiamare lunedì', 'contatti: nota registrata in cronologia', JSON.stringify(await events()));
+      await A.call('DELETE', `/api/clients/${person.id}`);
       // Fornitore precaricato di un'installazione nuova: mandato da configurare finché non se ne registra uno
       const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
       db.exec('PRAGMA busy_timeout = 5000;');

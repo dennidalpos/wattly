@@ -9,6 +9,7 @@ export const DEFAULT_MANDATE_CHANNEL = 'Portale mandante';
 import { addMonthsIso } from '../../../shared/src/validators.js';
 import { evaluateSupplierRules, type SupplierRulesConfig } from '../../../shared/src/supplier-rules-engine.js';
 import { checkTerritorialSellability } from '../services/territorial.js';
+import { CONTACT_COLUMNS } from '../services/client-contact.js';
 import { getMandate, resolveContractMandate } from '../services/mandates.js';
 import { ruleSourcesInfo } from '../services/supplier-info.js';
 import { findPlan } from '../services/mandate-plans.js';
@@ -99,7 +100,7 @@ contractsRouter.get('/', (req, res) => {
               c.ko_reason as koReason, c.rid_flag as ridFlag, c.web_flag as webFlag,
               c.commission_expected as commissionExpected, c.commission_paid as commissionPaid,
               c.payment_date as paymentDate, c.notes,
-              cl.display_name as clientName, cl.client_type as clientType,
+              cl.display_name as clientName, cl.client_type as clientType, ${CONTACT_COLUMNS},
               sp.code as podPdr, u.full_name as agentName, ${SUPPLY_ADDRESS_COLUMNS}
        FROM contracts c
        INNER JOIN clients cl ON c.client_id = cl.id

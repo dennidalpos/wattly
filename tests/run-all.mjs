@@ -14,7 +14,7 @@ const steps = [
   { name: 'Lint', args: [path.join(APP, 'node_modules', 'oxlint', 'bin', 'oxlint'), '--type-aware', '--max-warnings=0'], expectCode: 0 },
   { name: 'Tipi server', args: tsc('server'), expectCode: 0 },
   { name: 'Tipi interfaccia', args: tsc('web'), expectCode: 0 },
-  { name: 'Test unitari', cwd: path.join(APP, 'server'), args: ['--import', 'tsx', '--test', 'test/regole.test.ts', 'test/i18n.test.ts', 'test/journey.test.ts', 'test/pda-engine.test.ts', 'test/heic-preview.test.ts', 'test/agency-name.test.ts', 'test/portal-schedule.test.ts', 'test/missing-data.test.ts'], expectCode: 0 },
+  { name: 'Test unitari', cwd: path.join(APP, 'server'), args: ['--import', 'tsx', '--test', 'test/regole.test.ts', 'test/i18n.test.ts', 'test/journey.test.ts', 'test/pda-engine.test.ts', 'test/heic-preview.test.ts', 'test/agency-name.test.ts', 'test/portal-schedule.test.ts', 'test/missing-data.test.ts', 'test/contact.test.ts'], expectCode: 0 },
   { name: 'Login locale, mandati e isolamento', args: ['tests/auth_mandates_e2e.mjs'], expect: 'AUTH E2E: TUTTO OK' },
   { name: 'Scheda raccolta dati (PDF andata e ritorno)', args: ['tests/pdf_forms_e2e.mjs'], expect: 'MODULO PDF E2E: TUTTO OK' },
   { name: 'Nuovo cliente da bolletta', args: ['tests/new_client_from_bill_e2e.mjs'], expect: 'NUOVO DA BOLLETTA E2E: TUTTO OK' },

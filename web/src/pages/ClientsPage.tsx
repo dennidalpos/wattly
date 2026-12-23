@@ -8,7 +8,7 @@ import { missingLabels, useConfirmMissing } from '../components/useConfirmMissin
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { ClientTypeLabel } from '../components/StatusBadge';
 import { CommodityBadge } from '../components/CommodityBadge';
-import { EmailLink, PhoneLinks } from '../components/ContactLinks';
+import { ContactBar, EmailLink, PhoneLinks } from '../components/ContactLinks';
 import { ColumnPicker } from '../components/ColumnPicker';
 import { useAuth } from '../context/AuthContext';
 import { Button, buttonClass, DataTable, DateText, EmptyState, Field, fieldErrorClass, FilterBar, Input, LoadError, PageHeader, Select, SidePanel, useAllowLeave, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
@@ -24,6 +24,9 @@ interface ClientListRow {
   partitaIva: string | null;
   cellulare: string | null;
   email: string | null;
+  /** Recapiti da usare: del cliente o, se mancano, del rappresentante. */
+  contactPhone: string | null;
+  contactEmail: string | null;
   docScadenza: string | null;
   agentName: string | null;
   supplyPointsCount: number;
@@ -161,6 +164,7 @@ export function ClientsPage() {
         <>
           <div className="md:max-w-32">{c.cellulare ? <PhoneLinks value={c.cellulare} /> : '—'}</div>
           {c.email && <div className="md:max-w-32"><EmailLink value={c.email} /></div>}
+          <div className="-ml-1.5"><ContactBar compact clientId={c.id} name={c.displayName} phone={c.contactPhone} email={c.contactEmail} /></div>
         </>
       )
     },

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, Copy, FileText } from 'lucide-react';
 import { api } from '../api/client';
-import { EmailLink, PhoneLinks } from '../components/ContactLinks';
+import { ContactBar, EmailLink, PhoneLinks } from '../components/ContactLinks';
 import { ClientTypeLabel } from '../components/StatusBadge';
 import { Button, buttonClass, LoadError, PageSkeleton, TabBar, tabClass, useGuardedLink, useToast, useUnsavedChanges, useUnsavedLabels } from '../components/ui';
 import { fmtDate } from '../lib/format';
@@ -130,6 +130,7 @@ export function ClientDetailPage() {
               <ClientTypeLabel type={data.client.clientType} /> · {tr('Agente titolare:')} {data.agent?.fullName || 'N/D'}
             </p>
             {(phone || email) && <p className="mt-0.5 text-xs flex flex-wrap gap-x-3 gap-y-1"><span><PhoneLinks value={phone} /></span><EmailLink value={email} /></p>}
+            <div className="mt-2"><ContactBar clientId={clientId} name={data.client.displayName} phone={phone} email={email} onLogged={() => void load()} /></div>
           </div>
         </div>
 

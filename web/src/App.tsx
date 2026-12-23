@@ -45,6 +45,7 @@ const CreditsPage = lazy(() => import('./pages/settings/CreditsPage').then((m) =
 import { TabHub, type HubTab } from './components/TabHub';
 import { ChangePasswordForm, ForcedPasswordChange } from './components/ChangePasswordForm';
 import { TopBar } from './components/TopBar';
+import { ContactDialogProvider } from './components/ContactDialog';
 import { ConfirmProvider } from './components/ConfirmDialog';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GlobalSearch, useSearchShortcut, type PageLink } from './components/GlobalSearch';
@@ -326,7 +327,9 @@ function Root() {
             <ToastProvider>
               <UnsavedChangesProvider>
                 <ErrorBoundary>
-                  <Shell />
+                  <ContactDialogProvider>
+                    <Shell />
+                  </ContactDialogProvider>
                 </ErrorBoundary>
               </UnsavedChangesProvider>
             </ToastProvider>

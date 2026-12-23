@@ -7,6 +7,7 @@ import {
   assertClientAccess, assertContractOfClient, assertSupplyPointOfClient, canAccessAll, requireAuth, requirePermission, resolveAssignee
 } from '../middleware/auth.js';
 import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow } from '../services/address.js';
+import { CONTACT_COLUMNS } from '../services/client-contact.js';
 import { reassignClient } from '../services/portfolio.js';
 import { setAsideFiles, storedFilesOf } from '../services/removed-files.js';
 import { CLIENT_TO_COMPLETE } from '../../../shared/src/missing-data.js';
@@ -126,7 +127,7 @@ clientsRouter.get('/', (req, res) => {
       `SELECT cl.id, cl.assigned_agent_id as assignedAgentId, u.full_name as agentName,
          cl.client_type as clientType, cl.display_name as displayName,
          cl.codice_fiscale as codiceFiscale, cl.partita_iva as partitaIva,
-         cl.cellulare, cl.email, cl.pec, cl.iban,
+         cl.cellulare, cl.email, ${CONTACT_COLUMNS}, cl.pec, cl.iban,
          CASE WHEN cl.client_type = 'PRIVATE' THEN cl.doc_scadenza ELSE cl.rapp_doc_scadenza END as docScadenza,
          cl.tags, cl.updated_at as updatedAt,
          (SELECT COUNT(*) FROM supply_points sp WHERE sp.client_id = cl.id) as supplyPointsCount,

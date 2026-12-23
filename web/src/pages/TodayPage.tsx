@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FileUp, Phone, UserPlus } from 'lucide-react';
+import { FileUp, UserPlus } from 'lucide-react';
 import { api, can, type UserInfo } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { fmtDate, fmtDateTime, usePortal } from '../context/PortalContext';
-import { isPhone, phoneNumbers, telHref } from '../components/ContactLinks';
+import { ContactBar } from '../components/ContactLinks';
 import { StepCircle } from '../components/StepCircle';
 import { operationLabel } from '../components/StatusBadge';
 import { Button, buttonClass, LoadError, PageSkeleton, Stat, StatRow, CardHeader, PageHeader, cardClass, ScrollBox } from '../components/ui';
@@ -26,9 +26,9 @@ interface TodayData {
   koCount: number;
   expiringCount: number;
   changes: Array<{ id: number; clientId: number | null; cliente: string; gestore: string; tipologia: string; da: string; a: string; quando: string }>;
-  expiring: Array<{ id: number; clientId: number; cliente: string; cellulare: string | null; fornitore: string; offerta: string | null; commodity: string; scadenza: string; podPdr: string | null }>;
+  expiring: Array<{ id: number; clientId: number; cliente: string; contactPhone: string | null; contactEmail: string | null; fornitore: string; offerta: string | null; commodity: string; scadenza: string; podPdr: string | null }>;
   expiredCount: number;
-  docs: Array<{ clientId: number; cliente: string; scadenza: string }>;
+  docs: Array<{ clientId: number; cliente: string; contactPhone: string | null; contactEmail: string | null; scadenza: string }>;
   openOnPortal: number;
   cteExpiring: number;
 }
@@ -43,7 +43,7 @@ function Section({ title, count, empty, children, link }: { title: string; count
   );
 }
 
-function Row({ to, title, meta, note, tone = 'text-muted', phone }: { phone?: string | null; to?: string | null; title: string; meta?: string; note?: string; tone?: string }) {
+function Row({ to, title, meta, note, tone = 'text-muted', contact }: { contact?: { clientId: number; contactPhone: string | null; contactEmail: string | null }; to?: string | null; title: string; meta?: string; note?: string; tone?: string }) {
   const body = (
     <div className="px-4 py-2 flex items-center justify-between gap-3">
       <div className="min-w-0">
@@ -54,15 +54,10 @@ function Row({ to, title, meta, note, tone = 'text-muted', phone }: { phone?: st
     </div>
   );
   const main = to ? <Link to={to} className="block focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-600">{body}</Link> : body;
-  const number = phoneNumbers(phone).find(isPhone);
   return (
-    <div className="flex items-center hover:bg-slate-50">
-      <div className="flex-1 min-w-0">{main}</div>
-      {number && (
-        <a href={telHref(number)} title={tr('Chiama {{phone}}', { phone: number })} aria-label={tr('Chiama {{title}}: {{phone}}', { title, phone: number })} className="shrink-0 mr-2 p-2 rounded-md text-brand hover:bg-sky-100">
-          <Phone className="w-4 h-4" aria-hidden="true" />
-        </a>
-      )}
+    <div className="flex flex-wrap items-center justify-end hover:bg-slate-50">
+      <div className="flex-1 min-w-48">{main}</div>
+      {contact && <span className="shrink-0 mr-2"><ContactBar compact clientId={contact.clientId} name={title} phone={contact.contactPhone} email={contact.contactEmail} /></span>}
     </div>
   );
 }
@@ -186,7 +181,7 @@ export function TodayPage() {
           <div className="grid lg:grid-cols-2 items-start gap-4 *:min-w-0">
             <Section title={tr('Da ricontattare')} count={data.expiringCount} empty={tr('Nessuna fornitura in scadenza.')} link={{ to: '/pratiche/scadenze?filter=due', label: tr('Apri lo Scadenzario') }}>
               {data.expiring.map((e) => (
-                <Row key={e.id} to={`/clienti/${e.clientId}`} title={e.cliente} phone={e.cellulare}
+                <Row key={e.id} to={`/clienti/${e.clientId}`} title={e.cliente} contact={e}
                   meta={`${tr(e.commodity)} ${e.fornitore}${e.offerta ? ` · ${e.offerta}` : ''}`}
                   note={e.scadenza < data.today ? tr('scaduta {{scadenza}}', { scadenza: fmtDate(e.scadenza) }) : fmtDate(e.scadenza)}
                   tone={e.scadenza < data.today ? 'font-medium text-rose-700' : 'text-slate-700'} />
@@ -203,7 +198,7 @@ export function TodayPage() {
 
               <Section title={tr('Documenti d\'identità in scadenza')} count={data.docs.length} empty={tr('Nessun documento in scadenza.')}>
                 {data.docs.map((d) => (
-                  <Row key={d.clientId} to={`/clienti/${d.clientId}`} title={d.cliente}
+                  <Row key={d.clientId} to={`/clienti/${d.clientId}`} title={d.cliente} contact={d}
                     note={d.scadenza < data.today ? tr('scaduto {{scadenza}}', { scadenza: fmtDate(d.scadenza) }) : fmtDate(d.scadenza)} tone={d.scadenza < data.today ? 'font-medium text-rose-700' : 'text-slate-700'} />
                 ))}
               </Section>

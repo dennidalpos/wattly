@@ -1,0 +1,187 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Copy, ExternalLink } from 'lucide-react';
+import { channelHref, clientMessage, type Channel, type MessageKind } from '@shared/contact';
+import { api, apiDownloadBlob } from '../api/client';
+import { useAuth } from '../context/AuthContext';
+import { copyText } from '../lib/clipboard';
+import { categoryLabel } from './Attachments';
+import { CHANNEL_NAME, channelMissing, ContactContext, type ContactTarget } from './ContactLinks';
+import { Button, buttonClass, Checkbox, choiceClass, Field, Input, LoadError, Notice, PageSkeleton, SearchInput, SidePanel, Textarea, useToast } from './ui';
+import { tr } from '../i18n';
+
+type Row = Record<string, any>;
+interface ClientData { client: Row; contracts: Row[]; supplyPoints: Row[]; media: Row[] }
+interface FileChoice { key: string; name: string; url: string }
+
+const KINDS: Array<{ key: MessageKind; label: string }> = [
+  { key: 'proposta', label: tr('Proposta') }, { key: 'scadenza', label: tr('Memo scadenza') },
+  { key: 'documenti', label: tr('Documenti mancanti') }, { key: 'libero', label: tr('Testo libero') }
+];
+
+function todayLocal(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** File da allegare a mano: allegati del cliente e documenti di CTE e modulistica. */
+function FilePicker({ media, chosen, toggle }: { media: Row[]; chosen: FileChoice[]; toggle: (f: FileChoice) => void }) {
+  const [docs, setDocs] = useState<Row[] | null>(null);
+  const [error, setError] = useState('');
+  const [q, setQ] = useState('');
+  const search = q.trim().toLowerCase();
+  const load = useCallback(() => {
+    setError('');
+    api<{ items: Row[] }>('/api/modulistica').then((r) => setDocs(r.items.filter((d) => d.isLocal))).catch((e) => setError((e as Error).message));
+  }, []);
+  const found = search && docs ? docs.filter((d) => `${d.supplierLabel} ${d.fileName}`.toLowerCase().includes(search)).slice(0, 8) : [];
+  const files = [
+    ...media.map((m): FileChoice & { detail: string } => ({ key: `m${m.id}`, name: m.originalName, url: `/api/media/${m.id}/download`, detail: categoryLabel(m.category) })),
+    ...found.map((d) => ({ key: `d${d.id}`, name: d.fileName, url: `/api/modulistica/${d.id}/download`, detail: d.supplierLabel }))
+  ];
+  // I file scelti restano in elenco anche cambiando ricerca
+  const shown = [...files, ...chosen.filter((c) => !files.some((f) => f.key === c.key)).map((c) => ({ ...c, detail: '' }))];
+  return (
+    <fieldset className="space-y-2">
+      <legend className="font-medium text-slate-700">{tr('File da allegare')}</legend>
+      <SearchInput label={tr('Cerca tra CTE e moduli')} placeholder={tr('Cerca tra CTE e moduli')} value={q} onChange={(e) => { setQ(e.target.value); if (!docs) load(); }} />
+      {error && <LoadError message={error} onRetry={load} />}
+      {shown.length > 0 && (
+        <ul className="max-h-44 overflow-y-auto divide-y divide-line rounded-md border border-line">
+          {shown.map((f) => (
+            <li key={f.key} className="px-2 py-1.5">
+              <Checkbox checked={chosen.some((c) => c.key === f.key)} onChange={() => toggle({ key: f.key, name: f.name, url: f.url })}>
+                <span className="break-all">{f.name}{f.detail && <span className="text-muted"> · {f.detail}</span>}</span>
+              </Checkbox>
+            </li>
+          ))}
+        </ul>
+      )}
+      {search && docs && found.length === 0 && <p className="text-muted">{tr('Nessun documento con questa ricerca.')}</p>}
+    </fieldset>
+  );
+}
+
+/** Dopo aver aperto il canale: la nota in cronologia si scrive solo se l'utente lo vuole. */
+function LogStep({ target, channel, about, files, onClose }: { target: ContactTarget; channel: Channel | 'call'; about: string; files: string[]; onClose: () => void }) {
+  const toast = useToast();
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const title = channel === 'call' ? tr('Telefonata') : `${CHANNEL_NAME[channel]}: ${about}`;
+      const description = [note.trim(), files.length > 0 && tr('File: {{files}}', { files: files.join(', ') })].filter(Boolean).join('\n');
+      await api(`/api/clients/${target.clientId}/timeline`, { method: 'POST', body: JSON.stringify({ title, description, eventDate: todayLocal() }) });
+      toast.success(tr('Nota registrata in cronologia.'));
+      target.onLogged?.();
+      onClose();
+    } catch (ex) {
+      toast.error(tr('Nota non registrata: {{message}}', { message: (ex as Error).message }));
+      setBusy(false);
+    }
+  };
+  return (
+    <form onSubmit={save} className="space-y-4">
+      {files.length > 0 && <Notice tone="info">{tr('I file scelti sono tra i download: allegali a mano nel messaggio e poi invia.')}</Notice>}
+      <p className="text-sm text-slate-900">{tr('Vuoi registrare il contatto in cronologia?')}</p>
+      <Field label={tr('Nota (facoltativa)')}><Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder={tr('Es. Richiamare la prossima settimana')} /></Field>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button onClick={onClose}>{tr('Non registrare')}</Button>
+        <Button type="submit" variant="primary" loading={busy}>{tr('Registra in cronologia')}</Button>
+      </div>
+    </form>
+  );
+}
+
+function WriteStep({ target, channel, setChannel, onOpened }: { target: ContactTarget; channel: Channel; setChannel: (c: Channel) => void; onOpened: (about: string, files: string[]) => void }) {
+  const { user, org } = useAuth();
+  const toast = useToast();
+  const [data, setData] = useState<ClientData | null>(null);
+  const [error, setError] = useState('');
+  const [kind, setKind] = useState<MessageKind>('proposta');
+  const [subject, setSubject] = useState('');
+  const [text, setText] = useState('');
+  const [files, setFiles] = useState<FileChoice[]>([]);
+
+  const write = useCallback((k: MessageKind, d: ClientData) => {
+    const m = clientMessage(k, { ...d, agent: user?.fullName, org: org.orgName, today: todayLocal() });
+    setKind(k); setSubject(m.subject); setText(m.text);
+  }, [user?.fullName, org.orgName]);
+  const load = useCallback(() => {
+    setError('');
+    api<ClientData>(`/api/clients/${target.clientId}`).then((d) => { setData(d); write('proposta', d); }).catch((e) => setError((e as Error).message));
+  }, [target.clientId, write]);
+  useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps -- una volta all'apertura: ricaricare cancellerebbe il testo scritto
+
+  const to = useMemo(() => (data ? { phone: data.client.cellulare || data.client.rappCellulare, email: data.client.email || data.client.emailAmm } : target), [data, target]);
+  if (error) return <LoadError message={error} onRetry={load} />;
+  if (!data) return <PageSkeleton />;
+  const href = channelHref(channel, to, text, subject);
+
+  const opened = () => {
+    // Dopo il clic: il link deve restare in pagina finché il browser non lo ha seguito
+    setTimeout(() => {
+      void (async () => {
+        for (const f of files) {
+          try { await apiDownloadBlob(f.url, {}, f.name); } catch (e) { toast.error(tr('«{{name}}» non scaricato: {{message}}', { name: f.name, message: (e as Error).message })); }
+        }
+      })();
+      onOpened(KINDS.find((k) => k.key === kind)!.label, files.map((f) => f.name));
+    }, 0);
+  };
+  const copy = async () => {
+    if (await copyText(text)) toast.success(tr('Testo copiato.'));
+    else toast.error(tr('Copia non riuscita: il browser non lo consente.'));
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2" role="group" aria-label={tr('Canale')}>
+        {(['whatsapp', 'telegram', 'mail'] as const).map((c) => (
+          <button key={c} type="button" aria-pressed={channel === c} disabled={Boolean(channelMissing(c, to))} title={channelMissing(c, to) || undefined} onClick={() => setChannel(c)} className={`${choiceClass(channel === c)} disabled:cursor-not-allowed disabled:opacity-60`}>{CHANNEL_NAME[c]}</button>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={tr('Testo di partenza')}>
+        {KINDS.map((k) => <button key={k.key} type="button" aria-pressed={kind === k.key} onClick={() => write(k.key, data)} className={choiceClass(kind === k.key)}>{k.label}</button>)}
+      </div>
+      {channel === 'mail' && <Field label={tr('Oggetto')}><Input value={subject} onChange={(e) => setSubject(e.target.value)} /></Field>}
+      <Field label={tr('Testo del messaggio')}><Textarea rows={11} value={text} onChange={(e) => setText(e.target.value)} /></Field>
+      <FilePicker media={data.media} chosen={files} toggle={(f) => setFiles((p) => (p.some((x) => x.key === f.key) ? p.filter((x) => x.key !== f.key) : [...p, f]))} />
+      <p className="text-muted">
+        {files.length > 0
+          ? tr('Il messaggio si apre con il testo; i file si scaricano e vanno allegati a mano. Wattly non invia nulla da solo.')
+          : tr('Il messaggio si apre con il testo già scritto: lo invii tu. Wattly non invia nulla da solo.')}
+        {channel === 'telegram' && ` ${tr('Telegram apre la chat solo se il cliente si fa trovare con il numero; se il testo non compare, usa «Copia testo».')}`}
+      </p>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button onClick={() => void copy()} icon={<Copy className="w-3.5 h-3.5" />}>{tr('Copia testo')}</Button>
+        {href
+          ? <a href={href} onClick={opened} {...(channel === 'mail' ? {} : { target: '_blank', rel: 'noreferrer' })} className={buttonClass('primary')}><ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Apri {{canale}}', { canale: CHANNEL_NAME[channel] })}</a>
+          : <Notice tone="warning">{channelMissing(channel, to)}</Notice>}
+      </div>
+    </div>
+  );
+}
+
+/** Finestra unica per tutta l'app: la aprono i tasti di `ContactBar`. */
+export function ContactDialogProvider({ children }: { children: React.ReactNode }) {
+  const [state, setState] = useState<{ target: ContactTarget; channel: Channel | 'call'; done?: { about: string; files: string[] } } | null>(null);
+  const open = useCallback((target: ContactTarget, channel: Channel | 'call') => {
+    // Il link della telefonata deve partire prima che la finestra copra la pagina
+    setTimeout(() => setState({ target, channel, done: channel === 'call' ? { about: '', files: [] } : undefined }), 0);
+  }, []);
+  const close = () => setState(null);
+  return (
+    <ContactContext.Provider value={open}>
+      {children}
+      {state && (
+        <SidePanel open title={state.channel === 'call' ? tr('Telefonata') : tr('Scrivi al cliente')} subtitle={state.target.name} onClose={close} width="max-w-lg">
+          {state.done || state.channel === 'call'
+            ? <LogStep target={state.target} channel={state.channel} about={state.done?.about || ''} files={state.done?.files || []} onClose={close} />
+            : <WriteStep target={state.target} channel={state.channel} setChannel={(channel) => setState({ ...state, channel })} onOpened={(about, files) => setState((s) => (s ? { ...s, done: { about, files } } : s))} />}
+        </SidePanel>
+      )}
+    </ContactContext.Provider>
+  );
+}

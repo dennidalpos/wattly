@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { CONTACT_COLUMNS } from '../services/client-contact.js';
 import { sqlite } from '../db/connection.js';
 import { canAccessAll, requireAuth, type AuthUser } from '../middleware/auth.js';
 import { getSettings } from '../services/settings.js';
@@ -173,7 +174,7 @@ dashboardRouter.get('/today', (req, res) => {
   // 3. Forniture in scadenza (o scadute) da ricontattare
   const expiring = sqlite
     .prepare(
-      `SELECT c.id, c.client_id as clientId, cl.display_name as cliente, cl.cellulare, c.supplier_name as fornitore, c.offer_name as offerta,
+      `SELECT c.id, c.client_id as clientId, cl.display_name as cliente, ${CONTACT_COLUMNS}, c.supplier_name as fornitore, c.offer_name as offerta,
               c.commodity, c.expiry_date as scadenza, sp.code as podPdr
        FROM contracts c JOIN clients cl ON cl.id = c.client_id LEFT JOIN supply_points sp ON sp.id = c.supply_point_id
        WHERE c.expiry_date IS NOT NULL AND c.expiry_date <= ? AND c.status IN ('ATTIVO','SCADUTO')${cScope}
@@ -184,7 +185,8 @@ dashboardRouter.get('/today', (req, res) => {
   // 4. Documenti d'identità in scadenza
   const docs = sqlite
     .prepare(
-      `SELECT c.id as clientId, c.display_name as cliente, CASE WHEN c.client_type = 'PRIVATE' THEN c.doc_scadenza ELSE COALESCE(c.rapp_doc_scadenza, c.doc_scadenza) END as scadenza
+      `SELECT c.id as clientId, c.display_name as cliente, (SELECT COALESCE(NULLIF(TRIM(cl.cellulare), ''), cl.rapp_cellulare) FROM clients cl WHERE cl.id = c.id) as contactPhone,
+              COALESCE(NULLIF(TRIM(c.email), ''), c.email_amm) as contactEmail, CASE WHEN c.client_type = 'PRIVATE' THEN c.doc_scadenza ELSE COALESCE(c.rapp_doc_scadenza, c.doc_scadenza) END as scadenza
        FROM clients c WHERE CASE WHEN c.client_type = 'PRIVATE' THEN c.doc_scadenza ELSE COALESCE(c.rapp_doc_scadenza, c.doc_scadenza) END IS NOT NULL AND CASE WHEN c.client_type = 'PRIVATE' THEN c.doc_scadenza ELSE COALESCE(c.rapp_doc_scadenza, c.doc_scadenza) END <= ?${cScope}
        ORDER BY 3 ASC LIMIT 20`
     )
