@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Download, Eye, RotateCcw, Save } from 'lucide-react';
 import { missingPda } from '@shared/missing-data';
 import { api } from '../api/client';
+import { SupplierLogo } from '../components/SupplierLogo';
 import { useConfirmMissing } from '../components/useConfirmMissing';
 import { EXAMPLE } from '../lib/examples';
 import { Checkbox, Button, Field, Input, SearchInput, Select, useToast, CardHeader, cardClass } from '../components/ui';
@@ -314,7 +315,7 @@ export function PdaPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               {bySupplier.map(([supplier, list]) => (
                 <div key={supplier} className="rounded-md border border-line p-2">
-                  <div className="font-semibold text-slate-700 mb-1">{supplier}</div>
+                  <div className="font-semibold text-slate-700 mb-1 flex items-center gap-2"><SupplierLogo name={supplier} slug={list[0]?.supplierSlug} />{supplier}</div>
                   <div className="space-y-1">
                     {list.map((t) => {
                       const mismatch = segment && t.segment !== segment;

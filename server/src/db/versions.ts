@@ -58,6 +58,20 @@ const MIGRATIONS: Migration[] = [
       )`);
       sqlite.exec('CREATE INDEX IF NOT EXISTS idx_mandate_levels_mandate ON mandate_levels(mandate_id)');
     }
+  },
+  {
+    version: 5,
+    name: 'Supplier logos',
+    up: () => {
+      sqlite.exec(`CREATE TABLE IF NOT EXISTS supplier_logos (
+        slug TEXT PRIMARY KEY,
+        type TEXT NOT NULL,
+        data BLOB,
+        version TEXT NOT NULL,
+        origin TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )`);
+    }
   }
 ];
 

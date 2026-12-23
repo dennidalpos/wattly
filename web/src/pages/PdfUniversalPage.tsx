@@ -54,6 +54,12 @@ const FORM_EXAMPLE: Record<string, string> = {
   fascia_oraria_qc: EXAMPLE.fascia, firma_luogo_data: EXAMPLE.luogoData
 };
 
+/** Colori dei due moduli, gli stessi dei PDF. */
+const AUDIENCE = {
+  privati: { label: tr('Privati'), choice: 'bg-privati-soft border-privati text-privati', card: 'border-privati', head: 'bg-privati-soft text-privati border-privati', title: 'text-privati' },
+  business: { label: tr('Aziende e condomini'), choice: 'bg-aziende-soft border-aziende text-aziende', card: 'border-aziende', head: 'bg-aziende-soft text-aziende border-aziende', title: 'text-aziende' }
+};
+
 type Form = { mode: 'privati' | 'business'; values: Record<string, string>; checkboxes: Record<string, boolean> };
 const PLACE_PARTS = ['via', 'civ', 'cap', 'comune', 'prov'];
 /** Nomi dei campi dell'indirizzo di fornitura e della casella "uguale alla residenza / sede legale" nei due moduli. */
@@ -503,7 +509,7 @@ export function PdfUniversalPage() {
             type="button"
             aria-pressed={mode === 'privati'}
             onClick={() => setMode('privati')}
-            className={choiceClass(mode === 'privati')}
+            className={choiceClass(mode === 'privati', AUDIENCE.privati.choice)}
           >
             {tr('Privati')}
           </button>
@@ -511,7 +517,7 @@ export function PdfUniversalPage() {
             type="button"
             aria-pressed={mode === 'business'}
             onClick={() => setMode('business')}
-            className={choiceClass(mode === 'business')}
+            className={choiceClass(mode === 'business', AUDIENCE.business.choice)}
           >
             {tr('Aziende e condomini')}
           </button>
@@ -541,7 +547,9 @@ export function PdfUniversalPage() {
       </div>
 
       {/* Form Editor */}
-      <div className={`${cardClass} p-5 space-y-5`}>
+      <div className={`${cardClass} ${AUDIENCE[mode].card} overflow-hidden`}>
+        <h2 className={`px-5 py-2 border-b font-semibold text-sm ${AUDIENCE[mode].head}`}>{tr('Modulo per: {{chi}}', { chi: AUDIENCE[mode].label })}</h2>
+        <div className="p-5 space-y-5">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
           {vInput({ k: 'fornitore_destinazione', label: tr('Nuovo fornitore'), upper: true })}
           {vInput({ k: 'offerta_tariffa', label: tr('Offerta o CTE scelta') })}
@@ -554,7 +562,7 @@ export function PdfUniversalPage() {
 
         {mode === 'privati' ? (
           <div className="space-y-4 border-t border-line pt-4">
-            <h3 className="font-semibold text-sm text-slate-900">{tr('Cliente privato')}</h3>
+            <h3 className={`font-semibold text-sm ${AUDIENCE[mode].title}`}>{tr('Cliente privato')}</h3>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
               {vInput({ k: 'cognome', label: tr('Cognome'), upper: true })}
               {vInput({ k: 'nome', label: tr('Nome'), upper: true })}
@@ -621,7 +629,7 @@ export function PdfUniversalPage() {
           </div>
         ) : (
           <div className="space-y-4 border-t border-line pt-4">
-            <h3 className="font-semibold text-sm text-slate-900">{tr('Azienda o condominio')}</h3>
+            <h3 className={`font-semibold text-sm ${AUDIENCE[mode].title}`}>{tr('Azienda o condominio')}</h3>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
               {vInput({ k: 'ragione_sociale', label: tr('Ragione sociale o condominio'), upper: true, span: 'md:col-span-2' })}
               {vInput({ k: 'partita_iva', label: tr('Partita IVA'), mono: true, maxLength: 11 })}
@@ -729,6 +737,7 @@ export function PdfUniversalPage() {
             <FileCheck2 className="w-4 h-4" />
             {loading ? tr('Generazione PDF...') : tr('Genera e scarica il PDF')}
           </Button>
+        </div>
         </div>
       </div>
     </div>

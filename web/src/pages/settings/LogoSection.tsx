@@ -3,22 +3,10 @@ import { ImageUp, Trash2 } from 'lucide-react';
 import { api, fieldErrorOf } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { OrgLogo } from '../../components/OrgLogo';
+import { LOGO_TYPES, readLogoFile } from '../../lib/logo-file';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { Button, CardHeader, cardClass, useToast } from '../../components/ui';
 import { tr } from '../../i18n';
-
-/** Legge un file come data URL (per il logo, che il server salva così). */
-function readDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result));
-    r.onerror = () => reject(r.error);
-    r.readAsDataURL(file);
-  });
-}
-
-const LOGO_TYPES = 'image/png,image/jpeg,image/webp,image/svg+xml';
-const LOGO_MAX_BYTES = 512 * 1024;
 
 export function LogoSection() {
   const { org, reloadOrg } = useAuth();
@@ -45,11 +33,11 @@ export function LogoSection() {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    if (!LOGO_TYPES.split(',').includes(file.type) || file.size > LOGO_MAX_BYTES) {
-      setError(tr('Logo: immagine PNG, JPEG, WebP o SVG fino a 512 KB'));
-      return;
+    try {
+      await save(await readLogoFile(file), tr('Logo aggiornato.'));
+    } catch (err) {
+      setError((err as Error).message);
     }
-    await save(await readDataUrl(file), tr('Logo aggiornato.'));
   };
 
   const remove = async () => {

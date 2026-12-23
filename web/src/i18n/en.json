@@ -1764,5 +1764,10 @@
   "Es. https://crm.example.com": "E.g. https://crm.example.com",
   "Nome *": "First name *",
   "Apri originale sul web": "Open the original on the web",
-  "Originale sul web": "Original on the web"
+  "Originale sul web": "Original on the web",
+  "Al suo posto restano le iniziali: il portale non lo scaricherà di nuovo.": "The initials take its place: the portal will not download it again.",
+  "Al suo posto restano le iniziali, o il logo del portale al prossimo aggiornamento.": "The initials take its place, or the portal logo at the next update.",
+  "Preso dal portale.": "Taken from the portal.",
+  "PNG, JPEG, WebP o SVG fino a 512 KB.": "PNG, JPEG, WebP or SVG up to 512 KB.",
+  "Modulo per: {{chi}}": "Form for: {{chi}}"
 }

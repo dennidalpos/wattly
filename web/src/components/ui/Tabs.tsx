@@ -21,6 +21,6 @@ export function tabClass(active: boolean): string {
 }
 
 /** Scelta tra pochi gruppi di un elenco (es. periodi, stati), con il conteggio accanto. */
-export function choiceClass(active: boolean): string {
-  return `px-3 py-1.5 rounded-md border text-xs font-medium cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${active ? 'bg-sky-100 border-brand text-brand-strong' : 'bg-white border-line text-slate-700 hover:border-field'}`;
+export function choiceClass(active: boolean, on = 'bg-sky-100 border-brand text-brand-strong'): string {
+  return `px-3 py-1.5 rounded-md border text-xs font-medium cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${active ? on : 'bg-white border-line text-slate-700 hover:border-field'}`;
 }

@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { ColumnPicker } from '../components/ColumnPicker';
 import { useConfirm } from '../components/ConfirmDialog';
 import { canPreview, FilePreview } from '../components/FilePreview';
+import { SupplierLogo } from '../components/SupplierLogo';
 import { Button, buttonClass, DataTable, DateText, EmptyState, Field, Input, LoadError, SearchInput, Select, SidePanel, Stat, StatRow, useDataTable, useFormSnapshot, useToast, type DataColumn, cardClass } from '../components/ui';
 import { fmtDate, fmtDateTime } from '../lib/format';
 import { tr } from '../i18n';
@@ -194,7 +195,7 @@ export function ModulisticaPage() {
 
   // Tabella unica (lotto v13): chiave 'modulistica' mantenuta (anche la colonna Azioni, già nelle preferenze salvate)
   const columns = useMemo<DataColumn<ModulisticaItem, ModCol>[]>(() => [
-    { key: 'supplierLabel', label: tr('Fornitore'), className: 'font-semibold text-slate-800 whitespace-nowrap', sortValue: (it) => it.supplierLabel, render: (it) => it.supplierLabel },
+    { key: 'supplierLabel', label: tr('Fornitore'), className: 'font-semibold text-slate-800 whitespace-nowrap', sortValue: (it) => it.supplierLabel, render: (it) => <span className="inline-flex items-center gap-2"><SupplierLogo slug={it.supplierSlug} name={it.supplierLabel} />{it.supplierLabel}</span> },
     { key: 'category', label: tr('Categoria'), className: 'whitespace-nowrap', sortValue: (it) => it.category, render: (it) => it.category },
     {
       key: 'fileName', label: tr('Documento'), required: true, primary: true, sortValue: (it) => it.fileName,

@@ -1,4 +1,4 @@
-import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { blob, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 export const users = sqliteTable('users', {
   id: integer('id').primaryKey({ autoIncrement: true }),
@@ -577,6 +577,16 @@ export const mandatePlans = sqliteTable(
   },
   (t) => [index('idx_mandate_plans_mandate').on(t.mandateId, t.supplierId)]
 );
+
+/** Loghi dei fornitori: data NULL = logo del portale tolto a mano, da non riscaricare. */
+export const supplierLogos = sqliteTable('supplier_logos', {
+  slug: text('slug').primaryKey(),
+  type: text('type').notNull(),
+  data: blob('data', { mode: 'buffer' }),
+  version: text('version').notNull(),
+  origin: text('origin').notNull(), // MANUALE | PORTALE
+  updatedAt: text('updated_at').notNull()
+});
 
 export const portalSyncRuns = sqliteTable('portal_sync_runs', {
   id: integer('id').primaryKey({ autoIncrement: true }),

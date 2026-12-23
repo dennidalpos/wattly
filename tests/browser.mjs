@@ -14,7 +14,14 @@ function pageHelpers() {
   const visible = (el) => el.checkVisibility({ visibilityProperty: true }) && el.getClientRects().length > 0;
   const root = () => [...document.querySelectorAll('dialog[open]')].pop() || document;
   const all = (css) => [...root().querySelectorAll(css)].filter(visible);
-  const name = (el) => norm(el.getAttribute('aria-label') || el.textContent);
+  // Come lo legge uno screen reader: senza le parti decorative (es. le iniziali al posto del logo)
+  const spoken = (el) => {
+    if (!el.querySelector('[aria-hidden="true"]')) return el.textContent;
+    const copy = el.cloneNode(true);
+    for (const e of copy.querySelectorAll('[aria-hidden="true"]')) e.remove();
+    return copy.textContent;
+  };
+  const name = (el) => norm(el.getAttribute('aria-label') || spoken(el));
   const best = (list, text) => list.find((e) => name(e) === text) || list.find((e) => name(e).startsWith(text));
   window.__t = {
     text: () => norm(document.body.innerText),

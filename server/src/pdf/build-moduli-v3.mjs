@@ -349,6 +349,9 @@ function sharedCss(isBusiness) {
   const accentBg = isBusiness ? '#9a3412' : '#0c4a6e';
   const accentBorder = isBusiness ? '#7c2d12' : '#082f49';
   const accentSoft = isBusiness ? '#fff7ed' : '#f0f9ff';
+  // Section headers: orange for companies, blue for private customers, dark enough on paper also in black and white
+  const accentHead = isBusiness ? '#ffedd5' : '#e0f2fe';
+  const accentLine = isBusiness ? '#c2703d' : '#5b8fb0';
   return `
     @page { size: 210mm 297mm; margin: 0; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -377,9 +380,9 @@ function sharedCss(isBusiness) {
     .strip-group { display: flex; align-items: center; gap: 2mm; }
     .strip-lbl { font-weight: 800; color: #0f2744; font-size: ${lblSize}; }
     .strip-sep { width: 0.6pt; height: 3.8mm; background: #94a3b8; }
-    .card { flex-shrink: 0; border: 0.65pt solid #94a3b8; border-radius: 1.1mm; margin-bottom: ${secGap}; overflow: hidden; background: #fff; }
-    .card-hdr { background: #e2e8f0; border-bottom: 0.6pt solid #94a3b8; height: ${secHdrH}; padding: 0 2mm; display: flex; align-items: center; justify-content: space-between; overflow: hidden; }
-    .card-hdr-title { font-size: 6.6pt; font-weight: 800; color: #0f2744; letter-spacing: 0.2pt; white-space: nowrap; }
+    .card { flex-shrink: 0; border: 0.65pt solid ${accentLine}; border-radius: 1.1mm; margin-bottom: ${secGap}; overflow: hidden; background: #fff; }
+    .card-hdr { background: ${accentHead}; border-bottom: 0.6pt solid ${accentLine}; height: ${secHdrH}; padding: 0 2mm; display: flex; align-items: center; justify-content: space-between; overflow: hidden; }
+    .card-hdr-title { font-size: 6.6pt; font-weight: 800; color: ${accentBorder}; letter-spacing: 0.2pt; white-space: nowrap; }
     .card-body { padding: ${cardPad}; display: flex; flex-direction: column; gap: ${rowGap}; }
     .row { display: grid; gap: 1.9mm; align-items: end; }
     .f { display: flex; flex-direction: column; min-width: 0; }

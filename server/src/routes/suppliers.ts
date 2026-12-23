@@ -6,6 +6,8 @@ import { can, canAccessAll, requireAuth, requirePermission } from '../middleware
 import { checkTerritorialSellability, getTerritorialStats } from '../services/territorial.js';
 import { MANDATE_TO_CONFIGURE, ruleSourcesInfo, supplierMandates, territorialSources } from '../services/supplier-info.js';
 import { defaultSupplierRules, refreshCodesText, uniqueSupplierSlug } from '../services/mandates.js';
+import { LOGO_DATA_URL_RE } from '../services/settings.js';
+import { getSupplierLogo, listSupplierLogos, mergeSupplierLogos, removeSupplierLogo, saveSupplierLogo } from '../services/supplier-logos.js';
 
 export const suppliersRouter = Router();
 suppliersRouter.use(requireAuth);
@@ -77,6 +79,36 @@ suppliersRouter.get('/', async (req, res, next) => {
   }
 });
 
+// ---------------- Loghi ----------------
+
+suppliersRouter.get('/logos', (_req, res) => {
+  res.json({ logos: listSupplierLogos() });
+});
+
+/** Un SVG aperto da solo non può eseguire script: CSP sandbox e nessuna risorsa esterna (come il logo dell'organizzazione). */
+suppliersRouter.get('/logo/:slug', (req, res) => {
+  const logo = getSupplierLogo(String(req.params.slug));
+  if (!logo) { res.status(404).json({ error: 'Nessun logo impostato' }); return; }
+  res.setHeader('Content-Type', logo.type);
+  res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox");
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'private, max-age=86400');
+  res.send(logo.data);
+});
+
+suppliersRouter.put('/logo/:slug', requirePermission('suppliers.manage'), (req, res) => {
+  const slug = String(req.params.slug).toLowerCase();
+  if (!sqlite.prepare('SELECT 1 FROM suppliers WHERE LOWER(slug) = ?').get(slug)) { res.status(404).json({ error: 'Fornitore non trovato' }); return; }
+  const m = LOGO_DATA_URL_RE.exec(String(req.body?.image || ''));
+  if (!m || !saveSupplierLogo(slug, Buffer.from(m[2], 'base64'), 'MANUALE')) { res.status(400).json({ error: 'Logo: immagine PNG, JPEG, WebP o SVG fino a 512 KB' }); return; }
+  res.json({ ok: true });
+});
+
+suppliersRouter.delete('/logo/:slug', requirePermission('suppliers.manage'), (req, res) => {
+  removeSupplierLogo(String(req.params.slug));
+  res.json({ ok: true });
+});
+
 /**
  * Nuovo fornitore (lotto v7): qualsiasi utente può aggiungerlo per un mandato diretto o per un'agenzia.
  * Nasce con regole "tutto ammesso" da completare in Regole mandanti; se il nome esiste già restituisce quello.
@@ -145,6 +177,7 @@ suppliersRouter.post('/:id/merge-into/:targetId', requirePermission('suppliers.m
     counts.agenzie = Number(sqlite.prepare('DELETE FROM agency_suppliers WHERE supplier_id = ?').run(from.id).changes);
     counts.regoleTerritoriali = Number(sqlite.prepare('UPDATE territorial_rules SET supplier_slug = ? WHERE supplier_slug = ?').run(to.slug, from.slug).changes);
     counts.modulistica = Number(sqlite.prepare('UPDATE modulistica_items SET supplier_slug = ?, supplier_label = ? WHERE supplier_slug = ?').run(to.slug, to.name, from.slug).changes);
+    mergeSupplierLogos(from.slug, to.slug);
     sqlite.prepare('DELETE FROM suppliers WHERE id = ?').run(from.id);
     sqlite.exec('COMMIT');
   } catch (e) {

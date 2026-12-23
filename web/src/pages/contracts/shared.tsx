@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
+import { SupplierLogo } from '../../components/SupplierLogo';
 import { CommodityBadge } from '../../components/CommodityBadge';
 import { channelLabel, CONTRACT_STATUSES, operationLabel, StatusBadge, statusLabel } from '../../components/StatusBadge';
 import { Button, DateText, Field, Input, Select, SidePanel, Textarea, useFormSnapshot, usePanelClose, useToast, type DataColumn } from '../../components/ui';
@@ -70,7 +71,7 @@ export const CONTRACT_COLUMNS: DataColumn<ContractRow, ContractCol>[] = ([
       key: 'supplierName', label: tr('Fornitore / Offerta'), sortValue: (c) => c.supplierName,
       render: (c) => (
         <>
-          <div className="font-medium text-slate-800">{c.supplierName}</div>
+          <div className="font-medium text-slate-800 flex items-center gap-2"><SupplierLogo name={c.supplierName} />{c.supplierName}</div>
           <div className="text-xs text-muted max-w-[200px] truncate">{c.offerName || '—'}</div>
         </>
       )

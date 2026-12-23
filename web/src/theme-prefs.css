@@ -387,6 +387,10 @@ html[data-theme='dark'] {
   --color-field: var(--wl-slate-500);
   --color-line: var(--wl-slate-700);
   --color-surface: var(--wl-slate-900);
+  --color-privati: #7dd3fc;
+  --color-privati-soft: #0c3049;
+  --color-aziende: #fdba74;
+  --color-aziende-soft: #43200f;
 }
 html[data-theme='dark'][data-accent='teal'] {
   --color-sky-50: var(--wl-teal-950);

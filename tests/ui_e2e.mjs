@@ -810,6 +810,18 @@ try {
       if (!seen) await p.click('button', suppliers[0].name);
       await p.see('2.400 kWh');
       check(true, 'Regole mandanti: 2.400 kWh con il punto delle migliaia');
+      // Logo del fornitore: caricato in Regole mandanti, si vede anche in pratiche e moduli; tolto, tornano le iniziali
+      const logoFile = path.join(DATA, 'logo-prova.svg');
+      fs.writeFileSync(logoFile, '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="60"><rect width="80" height="60" fill="#0a7"/></svg>');
+      await p.goto(`${srv.base}/offerte/regole`);
+      await p.upload('main input[type=file][accept*=svg]', [logoFile]);
+      await p.until("document.querySelectorAll('main img[src*=\"/api/suppliers/logo/\"]').length >= 2 && [...document.querySelectorAll('main img[src*=\"/api/suppliers/logo/\"]')].some((i) => i.naturalWidth === 80)", 'logo del fornitore');
+      await p.click('button', 'Togli il logo');
+      await p.until("!!document.querySelector('dialog[open]')", 'conferma');
+      await p.click('button', 'Togli il logo');
+      await p.until("!document.querySelector('main img[src*=\"/api/suppliers/logo/\"]')", 'logo tolto');
+      check(true, 'regole: logo del fornitore caricato e tolto');
+      fs.rmSync(logoFile, { force: true });
       // Fornitore precaricato di un'installazione nuova: mandato da configurare finché non se ne registra uno
       const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
       db.exec('PRAGMA busy_timeout = 5000;');

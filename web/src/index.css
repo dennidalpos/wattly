@@ -10,6 +10,12 @@
   --color-muted: var(--color-slate-600); /* testi secondari: almeno 4,5:1 anche su `page`, non più chiaro */
   --color-field: #8290a5; /* bordo di campi e pulsanti: almeno 3:1 su bianco */
   --color-line: var(--color-slate-200); /* linee e bordo dei riquadri */
+  /* Scheda raccolta dati: blu per i privati, arancio per aziende e condomini, come nei PDF (non seguono il colore scelto per l'app) */
+  --color-privati: #0c4a6e;
+  --color-privati-soft: #e0f2fe;
+  --color-aziende: #9a3412;
+  --color-aziende-soft: #ffedd5;
+  --logo-paper: #ffffff; /* fondo dei loghi dei fornitori, chiaro in ogni tema: sono disegnati per la carta */
   --text-xs: 0.8125rem; /* 13 px: è il testo di base di tabelle, campi e pulsanti */
   --text-xs--line-height: calc(1.125 / 0.8125);
 }

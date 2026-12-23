@@ -226,6 +226,34 @@ describe('database', () => {
     assert.ok(currentVersion() >= 2);
     assert.deepEqual(sqlite.prepare('SELECT * FROM users ORDER BY id').all(), before);
   });
+  test('base alla versione 4: arriva la tabella dei loghi', async () => {
+    const { applyVersionedMigrations, checkSchema, currentVersion } = await import('../src/db/versions.js');
+    const { sqlite } = await import('../src/db/connection.js');
+    sqlite.exec('DROP TABLE supplier_logos; DELETE FROM db_version WHERE version >= 5');
+    assert.equal(currentVersion(), 4);
+    applyVersionedMigrations();
+    assert.deepEqual(checkSchema(), []);
+  });
+  test('loghi: il manuale vale sempre, quello tolto dal portale non torna, l\'unione lo conserva', async () => {
+    const L = await import('../src/services/supplier-logos.js');
+    const png = (n: number) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20, n)]);
+    assert.equal(L.saveSupplierLogo('alfa', Buffer.from('<html><script>1</script></html>'), 'MANUALE'), false, 'non è un\'immagine');
+    assert.equal(L.saveSupplierLogo('alfa', Buffer.concat([png(1), Buffer.alloc(600 * 1024)]), 'MANUALE'), false, 'troppo grande');
+    assert.equal(L.logoType(Buffer.from('<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg"></svg>')), 'image/svg+xml');
+    assert.ok(L.wantsPortalLogo('alfa'));
+    assert.ok(L.saveSupplierLogo('Alfa', png(1), 'PORTALE'));
+    assert.equal(L.wantsPortalLogo('ALFA'), false);
+    L.removeSupplierLogo('alfa');
+    assert.equal(L.getSupplierLogo('alfa'), null);
+    assert.equal(L.wantsPortalLogo('alfa'), false, 'tolto a mano: non si riscarica');
+    assert.ok(L.saveSupplierLogo('alfa', png(2), 'MANUALE'));
+    assert.equal(L.wantsPortalLogo('alfa'), false);
+    L.mergeSupplierLogos('alfa', 'beta');
+    assert.deepEqual(L.getSupplierLogo('beta')?.data, png(2));
+    assert.equal(L.getSupplierLogo('alfa'), null);
+    L.removeSupplierLogo('beta');
+    assert.ok(L.wantsPortalLogo('beta'), 'tolto il manuale: può tornare quello del portale');
+  });
 });
 
 describe('indirizzo di fornitura', async () => {

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ShieldCheck, Zap } from 'lucide-react';
 import { missingContract } from '@shared/missing-data';
 import { api } from '../../api/client';
+import { SupplierLogo } from '../../components/SupplierLogo';
 import { AttachmentBox } from '../../components/Attachments';
 import { CommodityBadge } from '../../components/CommodityBadge';
 import { ColumnPicker } from '../../components/ColumnPicker';
@@ -172,7 +173,7 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
   const ctColumns = useMemo<DataColumn<Record<string, any>, CtCol>[]>(() => [
     {
       key: 'supplierName', label: tr('Fornitore / Offerta'), required: true, primary: true, sortValue: (c) => c.supplierName || '',
-      render: (c) => <><div className="font-semibold text-slate-900">{c.supplierName}</div><div className="text-xs text-muted">{c.offerName || '—'}</div></>
+      render: (c) => <><div className="font-semibold text-slate-900 flex items-center gap-2"><SupplierLogo name={c.supplierName || ''} />{c.supplierName}</div><div className="text-xs text-muted">{c.offerName || '—'}</div></>
     },
     { key: 'commodity', label: tr('Utenza / Op.'), className: 'font-medium', sortValue: (c) => `${c.commodity || ''} ${c.operationType || ''}`, render: (c) => <span className="inline-flex items-center gap-1.5"><CommodityBadge commodity={c.commodity} /> {operationLabel(c.operationType)}</span> },
     { key: 'signDate', label: tr('Stipula'), className: 'whitespace-nowrap', sortValue: (c) => c.signDate || '', render: (c) => <DateText value={c.signDate} /> },

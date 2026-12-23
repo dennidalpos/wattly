@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpen, ShieldCheck } from 'lucide-react';
-import { api } from '../api/client';
+import { api, can } from '../api/client';
+import { SupplierLogo } from '../components/SupplierLogo';
+import { SupplierLogoEditor } from '../components/SupplierLogoEditor';
+import { useAuth } from '../context/AuthContext';
 import { RuleSources, type RuleSourcesInfo } from '../components/RuleSources';
 import { fmtDate } from '../lib/format';
 import { describeRules } from '../lib/supplier-rules';
@@ -48,6 +51,7 @@ function mandateDetail(m: SupplierMandate): string {
 }
 
 export function SuppliersRulesPage() {
+  const { user } = useAuth();
   const [suppliers, setSuppliers] = useState<SupplierRow[]>([]);
   const [selected, setSelected] = useState<SupplierRow | null>(null);
   const [error, setError] = useState('');
@@ -109,11 +113,12 @@ export function SuppliersRulesPage() {
               <button
                 key={s.id}
                 onClick={() => { setSelected(s); }}
-                className={`w-full text-left px-4 py-3 flex items-center justify-between hover:bg-slate-50 transition cursor-pointer ${
+                className={`w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-slate-50 transition cursor-pointer ${
                   selected?.id === s.id ? 'bg-sky-50 shadow-[inset_3px_0_0_var(--color-brand)]' : ''
                 }`}
               >
-                <div>
+                <SupplierLogo slug={s.slug} name={s.name} />
+                <div className="flex-1 min-w-0">
                   <div className="font-semibold text-sm text-slate-900">{s.name}</div>
                   <div className="text-xs text-muted">{mandateLabel(s)}</div>
                   {s.sources.newer && <div className="text-xs font-medium text-amber-800">{tr('Regole da ricontrollare')}</div>}
@@ -151,6 +156,7 @@ export function SuppliersRulesPage() {
                 }
               />
               <div className="p-4 space-y-4 text-xs">
+                {can(user, 'suppliers.manage') && <SupplierLogoEditor slug={selected.slug} name={selected.name} />}
                 <div className="space-y-2 pb-3 border-b border-line">
                   <RuleSources sources={selected.sources} />
                   <p className="text-slate-700">
