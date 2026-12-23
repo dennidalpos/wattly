@@ -527,6 +527,7 @@ try {
       let [s] = await supplies();
       check(s.via === 'VIA PO' && s.civico === '12' && s.comune === 'GOITO' && !s.indirizzoUgualePrincipale, 'utenza nuova: via e civico salvati', JSON.stringify(s));
       await p.see('VIA PO 12, GOITO');
+      await p.see('Dati per le PDA non indicati');
       await p.click('button', 'Modifica la fornitura IT001E99998888');
       check(await p.eval(`!__t.field('${same}').checked && !!document.querySelector('#supply-form')`), 'modifica: il pannello mostra i dati salvati');
       await inForm('Potenza impegnata (kW)', '4.5');
@@ -541,6 +542,8 @@ try {
       await closed();
       [s] = await supplies();
       check(s.potenzaImpegnataKw === 4.5 && s.consumoAnnuo === 3200 && s.cap === '46044' && s.via === 'VIA PO' && s.tensione === 'BT_230', 'modifica: potenza, consumo e CAP salvati', JSON.stringify(s));
+      await p.see('Potenza 4,5 kW');
+      check(!(await p.eval("__t.text().includes('Dati per le PDA non indicati')")), 'riepilogo della fornitura: con la potenza non dice "non indicati"');
       await p.click('button', 'Modifica la fornitura IT001E99998888');
       await p.eval(`__t.field('${same}').click()`);
       await p.click('button', 'Salva fornitura');

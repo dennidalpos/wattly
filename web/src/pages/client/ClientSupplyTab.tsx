@@ -13,6 +13,7 @@ import { missingLabels, useConfirmMissing } from '../../components/useConfirmMis
 import { fieldToneClass, ValidationBadge } from '../../components/ValidationBadge';
 import { Checkbox, Button, EmptyState, Field, fieldErrorClass, IconButton, Input, Select, SidePanel, Textarea, useFormSnapshot, usePanelClose, useToast, cardClass } from '../../components/ui';
 import { EXAMPLE } from '../../lib/examples';
+import { fmtNumber } from '../../lib/format';
 import { tr } from '../../i18n';
 
 type Row = Record<string, any>;
@@ -78,6 +79,7 @@ function SupplyPdaFields({ sp, onSaved }: { sp: Record<string, any>; onSaved: ()
   useEffect(() => { if (open) markSaved(); }, [open, markSaved]);
   const isLuce = sp.commodity === 'LUCE';
   const summary = [
+    isLuce && sp.potenzaImpegnataKw ? tr('Potenza {{potenza}} kW', { potenza: fmtNumber(sp.potenzaImpegnataKw, 3) }) : '',
     isLuce && sp.opzioneTariffaria ? tr('Opzione {{toLowerCase}}', { toLowerCase: String(sp.opzioneTariffaria).toLowerCase() }) : '',
     sp.codiceUso ? tr('Codice d\'uso {{codiceUso}}', { codiceUso: sp.codiceUso }) : '',
     !isLuce && sp.gasClasseCalibro ? tr('Contatore {{gasClasseCalibro}}', { gasClasseCalibro: sp.gasClasseCalibro }) : ''

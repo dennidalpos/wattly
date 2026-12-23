@@ -372,6 +372,7 @@
   "Allegati del cliente": "Client's attachments",
   "Elimina {{originalName}}": "Delete {{originalName}}",
   "Nessun allegato.": "No attachments.",
+  "Potenza {{potenza}} kW": "Power {{potenza}} kW",
   "Opzione {{toLowerCase}}": "{{toLowerCase}} option",
   "Codice d'uso {{codiceUso}}": "Use code {{codiceUso}}",
   "Contatore {{gasClasseCalibro}}": "Meter {{gasClasseCalibro}}",
