@@ -240,6 +240,8 @@ hints for reading bills, a portal connector, territorial rules. Without private 
 Initial suppliers carry only a name and rules: on a new installation their mandate is *to be configured*, with no priority or notes, until one is
 recorded in **Mandates and portals**. Suppliers already in the database keep their rules, priority and notes.
 `WATTLY_NO_PRIVATE=1` turns them off.
+`npm run verifica` also runs the steps listed in `tests/private/steps.mjs`, if it exists. `npm run lint` skips the private folders: add a step there
+that runs Oxlint on them with `--no-ignore`.
 
 ## Data
 

@@ -35,6 +35,8 @@ version with made-up data, and, only on a `v*` tag, publishes it with its SHA256
 (and lockfiles), write `docs/releases/v<version>.md`, start the workflow by hand as a trial, then push the tag. If a new version adds or
 removes rows of existing tables on purpose, list those tables in `installer/prova_aggiornamento.ps1`.
 
+Actions in the workflows are pinned by commit, with the version in a comment: when you update one, change both, in `ci.yml` and `release.yml`.
+
 ## Reports
 
 Use the templates under *Issues*. Do not open a public issue for a security problem: write privately to the project maintainer.
