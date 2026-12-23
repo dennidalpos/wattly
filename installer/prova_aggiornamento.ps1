@@ -84,6 +84,7 @@ $oldVersion = Get-SetupVersion $Previous
 $newVersion = Get-SetupVersion $Setup
 Check ([version]$oldVersion -lt [version]$newVersion) "aggiornamento da $oldVersion a $newVersion"
 Disable-RunnerNode
+Disable-SignInStartup
 Check (-not (Test-Path $root)) 'nessun dato di Wattly prima della prova'
 
 Write-Host "--- Versione $oldVersion con dati inventati"

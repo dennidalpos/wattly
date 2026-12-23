@@ -10,6 +10,7 @@ if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Prova prevista solo sui runner GitH
 function Get-ClientNames { (Invoke-Api GET '/api/clients').clients.displayName }
 
 Disable-RunnerNode
+Disable-SignInStartup
 Check (-not (Test-Path $root)) 'nessun dato di Wattly prima della prova'
 
 Write-Host '--- Installazione'

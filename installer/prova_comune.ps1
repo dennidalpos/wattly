@@ -15,10 +15,19 @@ function Check([bool]$ok, [string]$label) {
 }
 function Get-Server { Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -like '*avvia_installato.mjs*' } }
 function Test-Stopped { @(Get-Server).Count -eq 0 }
+# Chi ha avviato i processi di Wattly: serve a capire un'attesa scaduta
+function Show-Processes {
+  $all = @(Get-CimInstance Win32_Process)
+  $all | Where-Object Name -eq 'node.exe' | ForEach-Object {
+    $id = $_.ParentProcessId
+    $parent = ($all | Where-Object ProcessId -eq $id).Name ?? 'già uscito'
+    Write-Host "     node $($_.ProcessId) dalle $($_.CreationDate.ToUniversalTime().ToString('HH:mm:ss.fff')) UTC, avviato da $id ($parent): $($_.CommandLine)"
+  }
+}
 function Wait-Until([scriptblock]$condition, [int]$seconds, [string]$label) {
   $limit = (Get-Date).AddSeconds($seconds)
   while (-not (& $condition)) {
-    if ((Get-Date) -gt $limit) { throw "ERR  $label (tempo scaduto)" }
+    if ((Get-Date) -gt $limit) { Show-Processes; throw "ERR  $label (tempo scaduto)" }
     Start-Sleep -Milliseconds 500
   }
   Write-Host "OK   $label"
@@ -28,6 +37,15 @@ function Disable-RunnerNode {
   $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\Wbem;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
   if (Test-Path "$env:ProgramFiles\nodejs") { Rename-Item "$env:ProgramFiles\nodejs" 'nodejs_non_usato' }
   Check (-not (Get-Command node -ErrorAction SilentlyContinue)) 'nessun Node nel PATH'
+}
+# Il runner prova il programma poco dopo l'accesso a Windows: il desktop (explorer) apre in ritardo i collegamenti di Esecuzione automatica
+# e può riaccendere Wattly appena chiuso dalla prova. Qui il desktop si ferma e non riparte; i collegamenti si aprono lo stesso.
+function Disable-SignInStartup {
+  Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' AutoRestartShell 0 -Type DWord
+  $desktop = @(Get-Process explorer -ErrorAction SilentlyContinue)
+  Write-Host "     desktop acceso: $($desktop.Count) (dalle $($desktop.StartTime -join ', '))"
+  $desktop | Stop-Process -Force
+  Wait-Until { -not (Get-Process explorer -ErrorAction SilentlyContinue) } 15 "desktop fermo: l'avvio automatico non interferisce"
 }
 
 function Install-Wattly([string]$file, [string]$label) {
