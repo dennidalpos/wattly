@@ -256,6 +256,10 @@ describe('database', () => {
     assert.deepEqual(checkSchema(), []);
     assert.deepEqual(sqlite.prepare('SELECT address_key AS k, lat, precision FROM address_positions ORDER BY 1').all().map((r) => ({ ...r })), [
       { k: 'A', lat: 45, precision: null }, { k: 'B', lat: 45, precision: 'comune' }, { k: 'C', lat: null, precision: null }]);
+    sqlite.exec(`DELETE FROM address_positions; DELETE FROM db_version WHERE version >= 8;
+      INSERT INTO address_positions (address_key, lat, lon, precision, updated_at) VALUES ('VIA X 345 7|Y|MN', 45, 10, 'via', 'x'), ('VIA X 55|Y|MN', 45, 10, 'via', 'x'), ('VIA X 6 A|Y|MN', 45, 10, 'civico', 'x'), ('VIA X 80E|Y|MN', 45, 10, 'via', 'x')`);
+    applyVersionedMigrations();
+    assert.deepEqual(sqlite.prepare('SELECT precision FROM address_positions ORDER BY address_key').all().map((r) => r.precision), [null, 'via', 'civico', null]);
     sqlite.exec('DELETE FROM address_positions');
   });
   test('loghi: portale, poi sito, poi a mano; quello tolto dal portale non torna, l\'unione li conserva', async () => {

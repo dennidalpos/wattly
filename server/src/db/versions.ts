@@ -117,6 +117,16 @@ const MIGRATIONS: Migration[] = [
       UPDATE address_positions SET precision = 'comune' WHERE approx = 1 AND lat IS NOT NULL;
       ALTER TABLE address_positions DROP COLUMN approx`);
     }
+  },
+  {
+    version: 8,
+    name: 'Look up again addresses with a double house number found only on the street',
+    up: () => {
+      const rows = sqlite.prepare("SELECT address_key AS k FROM address_positions WHERE precision = 'via'").all() as Array<{ k: string }>;
+      const reset = sqlite.prepare('UPDATE address_positions SET precision = NULL WHERE address_key = ?');
+      // Nella chiave le barre sono spazi: "345 7", "24 C", "80E"
+      for (const { k } of rows) if (/\d(?:\s+\d{1,3}|\s*(?:[A-Z]|BIS|TER|QUATER))$/.test(k.split('|')[0])) reset.run(k);
+    }
   }
 ];
 

@@ -16,12 +16,12 @@ const fake = http.createServer((req, res) => {
   const hit = (lat: string, prov: string, house_number?: string) => ({ lat, lon: '10.5', address: { 'ISO3166-2-lvl6': `IT-${prov}`, house_number } });
   res.setHeader('Content-Type', 'application/json');
   if (q.get('city') === 'GUASTO') { res.statusCode = 503; res.end('[]'); return; }
-  res.end(JSON.stringify(q.get('street')?.startsWith('VIA ROMA') ? [hit('45.1', 'MN', q.get('street') === 'VIA ROMA 99' ? undefined : '10')] : q.get('street') || q.get('city') === 'NESSUNO' ? [] : [hit('41.0', 'RM'), hit('45.2', 'MN')]));
+  res.end(JSON.stringify(q.get('street')?.startsWith('VIA ROMA') ? [hit('45.1', 'MN', /^VIA ROMA (99|10.+)$/.test(q.get('street')!) ? undefined : '10')] : q.get('street') || q.get('city') === 'NESSUNO' ? [] : [hit('41.0', 'RM'), hit('45.2', 'MN')]));
 });
 await new Promise<void>((r) => fake.listen(0, '127.0.0.1', r));
 process.env.WATTLY_GEOCODER_URL = `http://127.0.0.1:${(fake.address() as AddressInfo).port}/search`;
 const { sqlite } = await import('../src/db/connection.js');
-const { locate, placeOf } = await import('../src/services/geocoding.js');
+const { locate, mainNumber, placeOf } = await import('../src/services/geocoding.js');
 const { saveSettings } = await import('../src/services/settings.js');
 const { findSiteLogos, isPublicAddress, logoCandidates, siteUrl } = await import('../src/services/site-logos.js');
 
@@ -36,6 +36,9 @@ test('dall\'indirizzo si tolgono interni, scale e presso', () => {
   assert.equal(placeOf('VIA ROMA 10'), null);
   assert.equal(placeOf(''), null);
 });
+test('numero principale dei civici doppi', () => {
+  for (const [a, b] of [['VIA X 345/7', 'VIA X 345'], ['VIA X 345 7', 'VIA X 345'], ['VIA X 35/001', 'VIA X 35'], ['VIA X 24/C', 'VIA X 24'], ['VIA X 80E', 'VIA X 80'], ['VIA X 6 bis', 'VIA X 6'], ['VIA X 55', 'VIA X 55'], ['VIA 4 NOVEMBRE', 'VIA 4 NOVEMBRE'], ['VIA 25 APRILE 5', 'VIA 25 APRILE 5'], ['VIA X', 'VIA X']]) assert.equal(mainNumber(a), b);
+});
 test('posizione: una sola richiesta per indirizzo, poi il solo comune della provincia giusta', async () => {
   assert.deepEqual(await locate('VIA ROMA 10, 46100 MANTOVA (MN)'), { lat: 45.1, lon: 10.5, precision: 'civico' });
   assert.equal(asked.length, 1);
@@ -44,6 +47,10 @@ test('posizione: una sola richiesta per indirizzo, poi il solo comune della prov
   assert.deepEqual(await locate('VIA INVENTATA 1, MANTOVA (MN)'), { lat: 45.2, lon: 10.5, precision: 'comune' });
   assert.equal((await locate('VIA ROMA 99, MANTOVA (MN)'))?.precision, 'via', 'numero non trovato');
   assert.equal((await locate('VIA ROMA 12, MANTOVA (MN)'))?.precision, 'via', 'trovato un altro numero');
+  const before = asked.length;
+  assert.equal((await locate('VIA ROMA 10/7, MANTOVA (MN)'))?.precision, 'civico', 'civico doppio: vale il numero principale');
+  assert.equal(asked.length, before + 2);
+  assert.equal((await locate('VIA ROMA 12/10, MANTOVA (MN)'))?.precision, 'via', 'il secondo numero non conta');
   assert.equal(await locate('VIA INVENTATA 1, NESSUNO (MN)'), null);
   const n = asked.length;
   assert.equal(await locate('VIA INVENTATA 1, NESSUNO (MN)'), null);

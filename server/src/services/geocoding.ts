@@ -41,9 +41,13 @@ export function knownPosition(p: Place): Position | null | undefined {
 
 /** Il punto è sul civico solo se il servizio ha trovato proprio quel numero; altrimenti è un punto qualunque della via. */
 const sameNumber = (street: string, found?: string): boolean => {
-  const n = /\d+/.exec(found || '')?.[0];
-  return Boolean(n) && (street.match(/\d+/g) || []).some((x) => Number(x) === Number(n));
+  const n = /\d+/.exec(found || '')?.[0], wanted = mainNumber(street).match(/\d+/g)?.at(-1);
+  return Boolean(n && wanted) && Number(n) === Number(wanted);
 };
+
+/** "Via Roma 345/7", "345 7", "24/C", "24 bis" → "Via Roma 345", "Via Roma 24": del civico doppio il servizio conosce spesso solo il primo numero. */
+export const mainNumber = (street: string): string =>
+  /^(.*\D\d+)(?:\s*[/-]\s*\w{1,4}|\s+\d{1,3}|\s*(?:[a-z]|bis|ter|quater))$/i.exec(street)?.[1] ?? street;
 
 let queue: Promise<unknown> = Promise.resolve();
 /** Una richiesta alla volta per tutto il server, distanziate come chiede il servizio. */
@@ -75,7 +79,12 @@ export async function locate(address: string): Promise<Position | null> {
   if (!p) throw new HttpError(400, 'Indirizzo senza comune: completalo per vederlo sulla mappa');
   const known = knownPosition(p);
   if (known === null || known?.precision) return known;
-  const hit = p.street ? await ask({ street: p.street, city: p.city, ...(p.postalcode ? { postalcode: p.postalcode } : {}) }, p.prov) : null;
+  const find = (street: string) => ask({ street, city: p.city, ...(p.postalcode ? { postalcode: p.postalcode } : {}) }, p.prov);
+  let hit = p.street ? await find(p.street) : null;
+  if (p.street && !sameNumber(p.street, hit?.number) && mainNumber(p.street) !== p.street) {
+    const main = await find(mainNumber(p.street));
+    if (!hit || sameNumber(p.street, main?.number)) hit = main;
+  }
   let pos: Position | null = null;
   if (hit) pos = { lat: hit.lat, lon: hit.lon, precision: sameNumber(p.street, hit.number) ? 'civico' : 'via' };
   // Cercato di nuovo solo per la precisione e non più trovato: il punto di prima resta buono
