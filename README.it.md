@@ -11,8 +11,8 @@ L'interfaccia e i messaggi sono in **italiano e inglese**: la lingua segue il br
 dalla pagina di accesso; la scelta resta salvata per ogni utente. Export Excel/CSV e moduli PDF restano in italiano,
 perché riguardano il mercato italiano.
 
-Nome dell'agenzia e soglie di avviso si configurano in **Impostazioni → Organizzazione**, portali e orari di aggiornamento in
-**Mandati e portali → Portali**: l'app non contiene riferimenti a percorsi del PC. Si possono gestire più
+Nome dell'agenzia e soglie di avviso si configurano in **Configurazione → Impostazioni → Organizzazione**, portali e orari di aggiornamento in
+**Configurazione → Mandati e portali → Portali**: l'app non contiene riferimenti a percorsi del PC. Si possono gestire più
 agenzie: sulle PDA compare quella del mandato dell'agente per il fornitore scelto (*Mandati e portali*).
 
 ## Schermate
@@ -285,7 +285,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 
 ## Comandi (da questa cartella)
 
-- `npm run prepara` — installa le dipendenze e ricompila solo se qualcosa è cambiato (lo fa già `avvia_app.bat`).
+- `npm run prepara` — installa le dipendenze e ricompila solo se qualcosa è cambiato, compresa la versione (lo fa già `avvia_app.bat`).
 - `npm run aggiorna` — ricompila tutto in ogni caso.
 - `npm run start` — avvia il server compilato su `0.0.0.0:3000` (porta e indirizzo modificabili con `PORT` e `HOST`).
 - `npm run verifica` (dopo `npm install`, una volta sola, e `npm run build`) — **tutte le verifiche**: lint, controllo dei tipi, test di regole e traduzioni, login e isolamento,
@@ -325,13 +325,17 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - **Interfaccia**: usare i componenti condivisi di `web/src/components/ui` (pulsanti, campi, ricerche, linguette, riquadri numerici),
   non versioni fatte a mano. Finestre e pannelli si basano su `Dialog.tsx` (`<dialog>` nativo). I colori principali (`brand`, `muted`,
   `line`, `field`, `page`, `head`) sono definiti una volta sola in `web/src/index.css`. Un riquadro è un `Card` (o `cardClass`) con
-  `CardHeader`; i numeri in cima a una pagina sono una `StatRow`. Un solo pulsante `primary` per vista; rosso e ambra solo per ciò che richiede attenzione. Su PC il titolo è la pagina aperta e le pagine si scelgono dal menu, le linguette di sezione (`TabHub`) ci sono solo su telefono. Le spiegazioni vanno in `InfoTip`, la ⓘ accanto al titolo o all'etichetta; errori, avvisi e limiti restano visibili. Non definire un componente dentro una pagina: i suoi campi
+  `CardHeader`; i numeri in cima a una pagina sono una `StatRow`. Un solo pulsante `primary` per vista; rosso e ambra solo per ciò che richiede attenzione. Su PC il titolo è la pagina aperta e le pagine si scelgono dal menu, le linguette di sezione (`TabHub`) ci sono solo su telefono, tranne nelle sezioni di *Configurazione* (`wide`), dove il titolo è la sezione. Le spiegazioni vanno in `InfoTip`, la ⓘ accanto al titolo o all'etichetta; errori, avvisi e limiti restano visibili. Non definire un componente dentro una pagina: i suoi campi
   perderebbero il cursore a ogni lettera. Le pagine con un modulo dichiarano
   `useUnsavedChanges(chiave, modificato, ambito?)` oppure `useFormSnapshot(chiave, valore, { scope, enabled })`
   (confronto con l'ultima versione caricata/salvata, `markSaved()` dopo il salvataggio); con più moduli nella stessa
   pagina si passa anche `label`, il nome mostrato nella domanda di uscita. Gli errori del server indicano il campo (`field`): si mostrano sotto con `fieldErrorOf` e `error` di `Field`. Gli esiti delle azioni sono notifiche (`useToast`); prima di cambiare pagina
   dopo un salvataggio riuscito chiamare la funzione di `useAllowLeave()`. Il router è `createBrowserRouter` (serve a
   bloccare il tasto Indietro), non tornare a `BrowserRouter`.
+- **Menu**: voci e gruppi sono in `web/src/App.tsx` (`daily`, `groups`); la ricerca `Ctrl+K` li legge da lì. Gli indirizzi delle pagine non cambiano quando una voce cambia nome o gruppo (`to` in `HubTab`).
+- **Primi passi**: le regole sono in `shared/src/first-steps.ts` (prove in `server/test/first-steps.test.ts`), i testi in `web/src/components/FirstSteps.tsx`. Guidano, non bloccano.
+- **Indirizzi e mappa**: tutte le richieste a OpenStreetMap passano dalla coda di `server/src/services/geocoding.ts`, al massimo una al secondo e mai a ogni lettera. I campi indirizzo usano `AddressSearch`.
+  Le prove usano un servizio finto (`WATTLY_GEOCODER_URL`), mai quello vero.
 - **Tabelle**: usare `useDataTable` + `DataTable` (ordinamento, colonne, selezione, caricamento, schede su telefono);
   `persistKey` ricorda le scelte dell'utente e non va cambiata. `DataTable` sta in un riquadro a scorrimento se l'utente lo preferisce
   (`scroll={false}` per le tabelle di poche righe); gli altri elenchi lunghi vanno in `ScrollBox`.

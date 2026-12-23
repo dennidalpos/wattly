@@ -11,7 +11,7 @@ The interface and messages are in **Italian and English**. The language follows 
 user menu at the top right or the sign-in page; the choice is saved for each user. Excel/CSV exports and PDF forms stay in Italian, because
 they are meant for the Italian market.
 
-The agency name and expiry notices are set in **Settings → Organization**, portals and update times in **Mandates and portals → Portals**. Several
+The agency name and expiry notices are set in **Setup → Settings → Organization**, portals and update times in **Setup → Mandates and portals → Portals**. Several
 agencies can be managed: the PDAs (supplier contract forms) show the agency of the agent's mandate for the chosen supplier
 (*Mandates and portals*).
 
@@ -256,7 +256,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
 
 ## Commands
 
-- `npm run prepara`: installs dependencies and rebuilds only if something changed (`avvia_app.bat` already does this).
+- `npm run prepara`: installs dependencies and rebuilds only if something changed, the version included (`avvia_app.bat` already does this).
 - `npm run aggiorna`: rebuilds everything.
 - `npm run start`: starts the built server on `0.0.0.0:3000` (change with `PORT` and `HOST`).
 - `npm run verifica`: **all checks**: lint, types, rules and translations, sign-in and isolation, PDF round trip, new client from a bill,
@@ -298,13 +298,17 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
   `server/test/i18n.test.ts` reports interface texts without a translation.
 - **Interface**: use the shared components in `web/src/components/ui` (buttons, fields, search boxes, tabs, figure cards) instead of
   hand-made ones. Every window and side panel is built on `Dialog.tsx` (native `<dialog>`). The main colours (`brand`, `muted`, `line`,
-  `field`, `page`, `head`) are defined once in `web/src/index.css`. A box is a `Card` (or `cardClass`) with a `CardHeader`; the figures at the top of a page are a `StatRow`. One `primary` button per view; red and amber only for what needs attention. On a PC the title is the open page and pages are chosen from the menu; section tabs (`TabHub`) are only on phones. Explanations go in
+  `field`, `page`, `head`) are defined once in `web/src/index.css`. A box is a `Card` (or `cardClass`) with a `CardHeader`; the figures at the top of a page are a `StatRow`. One `primary` button per view; red and amber only for what needs attention. On a PC the title is the open page and pages are chosen from the menu; section tabs (`TabHub`) are only on phones, except in the *Setup* sections (`wide`), where the title is the section. Explanations go in
   `InfoTip`, the ⓘ next to the title or label; errors, warnings and limits stay visible. Do not define a component inside a page component: its fields would lose focus at
   every letter. Forms use `useUnsavedChanges` or `useFormSnapshot` and show a server error under the `field` it names, with `fieldErrorOf` and the `error` of `Field`; tables use
   `useDataTable` + `DataTable`, and their `persistKey` must not change. Minimum text size is 12 px (`text-xs`).
 - **Step bars**: `StepBar` shows numbered steps and the next one in a highlighted box. The client's next step is worked out in
   `shared/src/client-journey.ts` (tested in `server/test/journey.test.ts`); change the rules there and the texts in `ClientSteps.tsx`. New and edit forms open in a
   `SidePanel` with `usePanelClose`, not elsewhere on the page.
+- **Menu**: items and groups are in `web/src/App.tsx` (`daily`, `groups`), and the `Ctrl+K` search reads them from there. Page addresses stay the same when an item changes name or group (`to` in `HubTab`).
+- **Getting started**: the rules are in `shared/src/first-steps.ts` (tested in `server/test/first-steps.test.ts`), the texts in `web/src/components/FirstSteps.tsx`. They guide, they never block.
+- **Addresses and map**: every request to OpenStreetMap goes through the queue in `server/src/services/geocoding.ts`, one per second at most and never at every letter. Address fields use `AddressSearch`.
+  Tests use a fake service (`WATTLY_GEOCODER_URL`), never the real one.
 - **Scrolling boxes and appearance**: `DataTable` sits in a scrolling box when the user prefers it (`scroll={false}` for tables of a few
   rows); other long lists go in `ScrollBox`. `web/src/lib/ui-prefs.ts` (keys `ui.*`) sets theme, accent, text size and density as
   attributes of `<html>` (on sign-out `clearLook` keeps only the accent and sets the dark theme for the sign-in page); theme colours live in `web/src/theme-prefs.css` (dark: Tailwind scales are reversed, solid fills stay dark).
