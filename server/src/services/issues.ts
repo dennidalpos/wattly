@@ -1,9 +1,11 @@
 /** Raccoglie le segnalazioni di "Da sanare" per i clienti che l'utente può vedere (regole in shared/src/issues.ts). */
-import { clientIssues, contractIssues, issueKey, supplyIssues, type Issue, type IssueArea, type IssueCode, type IssueLevel } from '../../../shared/src/issues.js';
+import { clientIssues, contractIssues, issueKey, mapIssues, supplyIssues, type Issue, type IssueArea, type IssueCode, type IssueLevel } from '../../../shared/src/issues.js';
 import { sqlite } from '../db/connection.js';
 import { canAccessAll, type AuthUser } from '../middleware/auth.js';
-import { supplyAddressParts } from './address.js';
+import { formatAddress, supplyAddressParts } from './address.js';
 import { contractFilter, type Scope } from './data-scope.js';
+import { placeOf, storedPosition } from './geocoding.js';
+import { getSettings } from './settings.js';
 
 type Row = Record<string, any>;
 
@@ -18,6 +20,8 @@ export interface IssueGroup {
   accepted: boolean;
   refs: number[];
   details: string[];
+  /** Indirizzi da vedere sulla mappa. */
+  addresses?: string[];
   /** Altra scheda con lo stesso codice; senza id se è di un altro agente. */
   other?: { id: number | null; name: string | null };
   keys: string[];
@@ -47,18 +51,26 @@ export function issueGroups(user: AuthUser, scope: Scope, clientId?: number): Is
       if (!g.refs.includes(i.ref)) g.refs.push(i.ref);
       const shown = i.area === 'cliente' ? i.detail : [label, i.detail === label ? '' : i.detail].filter(Boolean).join(' · ');
       if (shown && !g.details.includes(shown)) g.details.push(shown);
+      if (i.code === 'indirizzoNonTrovato' || i.code === 'indirizzoSoloVia') g.addresses = [...new Set([...(g.addresses ?? []), i.detail])];
       if (other) g.other = other;
       g.keys.push(key);
       groups.set(id, g);
     }
   };
 
+  const maps = getSettings().mapsEnabled;
   for (const [id, c] of clients) add(id, clientIssues(c));
   for (const sp of rows(`SELECT sp.* FROM supply_points sp JOIN clients cl ON cl.id = sp.client_id WHERE 1=1${mine}`)) {
     const c = clients.get(Number(sp.clientId))!;
     const own = { sameAsMain: sp.indirizzoUgualePrincipale, via: sp.via, civico: sp.civico, cap: sp.cap, comune: sp.comune, provincia: sp.provincia };
     const main = { via: c.residenzaVia, civico: c.residenzaCiv, cap: c.residenzaCap, comune: c.residenzaComune, provincia: c.residenzaProv };
-    add(c.id, supplyIssues(sp, c, supplyAddressParts(own, main) === main), sp.code || sp.commodity);
+    const parts = supplyAddressParts(own, main);
+    const label = sp.code || sp.commodity;
+    add(c.id, supplyIssues(sp, c, parts === main), label);
+    // Senza via l'indirizzo è già segnalato come mancante
+    const address = formatAddress(parts), place = maps && parts.via ? placeOf(address) : null;
+    const pos = place && storedPosition(place);
+    if (pos && (pos.lat == null || pos.precision)) add(c.id, mapIssues(Number(sp.id), address, pos.lat == null ? null : pos.precision), label);
   }
   for (const ct of rows(`SELECT c.* FROM contracts c JOIN clients cl ON cl.id = c.client_id WHERE 1=1${mine}${contractFilter(scope)}`)) {
     add(Number(ct.clientId), contractIssues(ct, today), ct.supplierName);

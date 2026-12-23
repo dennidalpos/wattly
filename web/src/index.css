@@ -72,11 +72,16 @@ html[data-density='comfortable'] main th { padding-top: 0.75rem; padding-bottom:
   overscroll-behavior: contain;
 }
 
-/* Mappa: segni degli indirizzi (vuoto = si conosce solo il comune) e testo dei riquadri. Le immagini della mappa sono sempre chiare. */
-.map-dot { display: block; width: 18px; height: 18px; border-radius: 9999px; border: 3px solid #fff; background: #0369a1; box-shadow: 0 0 0 1px #0f172a80, 0 1px 4px #0f172a66; }
-.map-dot-via { background: #7dd3fc; border-color: #0369a1; box-shadow: 0 0 0 2px #fff; }
-.map-dot-comune { background: #fff; border-color: #0369a1; box-shadow: 0 0 0 2px #fff; }
-.map-dot-many { width: 24px; height: 24px; border-width: 2px; line-height: 20px; text-align: center; font-size: 0.75rem; font-weight: 700; color: #0c4a6e; }
+/* Mappa: il colore dice il tipo di cliente (come nei moduli), il riempimento la precisione: pieno = civico, chiaro = via, vuoto = comune.
+   Le immagini della mappa sono sempre chiare. */
+.map-dot { --a: #334155; --a-soft: #cbd5e1; --b: var(--a); --b-soft: var(--a-soft); display: block; width: 18px; height: 18px; border-radius: 9999px; border: 3px solid; border-color: var(--a) var(--b) var(--b) var(--a); box-shadow: 0 0 0 2px #fff, 0 1px 4px 2px #0f172a66; }
+.map-dot-privati, .map-dot-misti { --a: var(--color-privati); --a-soft: #7dd3fc; }
+.map-dot-aziende { --a: var(--color-aziende); --a-soft: #fdba74; }
+.map-dot-misti { --b: var(--color-aziende); --b-soft: #fdba74; }
+.map-dot-civico { background: linear-gradient(135deg, var(--a) 50%, var(--b) 50%) border-box; }
+.map-dot-via { background: linear-gradient(135deg, var(--a-soft) 50%, var(--b-soft) 50%) border-box; }
+.map-dot-comune { background: #fff; }
+.map-dot-many { width: 24px; height: 24px; line-height: 18px; text-align: center; font-size: 0.75rem; font-weight: 700; color: #0f172a; }
 .map-dot-civico.map-dot-many { color: #fff; }
 .map-place { color: #475569; }
 .leaflet-container.leaflet-container { font-family: inherit; font-size: 0.75rem; }

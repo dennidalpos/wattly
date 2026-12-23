@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
+import { MapButton } from '../../components/AddressMap';
 import { Button, useGuardedLink, useToast } from '../../components/ui';
 import { acceptIssue, issueDetail, issueLabel, issueTo, type IssueGroup } from '../../lib/issues';
 import { OtherClient } from '../IssuesPage';
@@ -32,7 +33,7 @@ export function ClientIssues({ clientId, data }: { clientId: number; data: unkno
           <li key={g.code} className="flex flex-wrap items-center justify-between gap-x-3 px-3 py-1.5">
             <div className="min-w-0 break-words">
               <Link to={issueTo(g)} onClick={(e) => guardLink(e, issueTo(g))} className="font-semibold text-brand-strong hover:underline">{issueLabel(g.code)}</Link>
-              {issueDetail(g) && <span className="text-muted"> · {issueDetail(g)}</span>}
+              {issueDetail(g) && <span className="text-muted"> · {issueDetail(g)}</span>}{g.addresses?.map((a) => <MapButton key={a} address={a} />)}
               <OtherClient g={g} />
             </div>
             <Button variant="link" className="max-md:p-2" onClick={() => void accept(g)}>{tr('Va bene così')}</Button>

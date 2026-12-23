@@ -8,7 +8,7 @@ import { after, before, test } from 'node:test';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_issues_'));
 process.env.APP_DATA_DIR = dir;
 const { sqlite } = await import('../src/db/connection.js');
-const { clientIssues, contractIssues, supplyIssues } = await import('../../shared/src/issues.js');
+const { clientIssues, contractIssues, mapIssues, supplyIssues } = await import('../../shared/src/issues.js');
 const { acceptIssue, issueGroups } = await import('../src/services/issues.js');
 
 const NOW = '2026-12-01T00:00:00.000Z';
@@ -69,4 +69,20 @@ test('va bene così: vale per quel valore, un nuovo errore torna a vedersi', () 
   sqlite.prepare("UPDATE clients SET partita_iva = '123' WHERE id = ?").run(ids.uno);
   assert.equal(acceptIssue(anna, null, ids.uno, 'pivaErrata', false), 1);
   assert.deepEqual(wrong(), [['123', false]]);
+});
+
+test('indirizzi sulla mappa: si segnala solo ciò che è stato cercato e non trovato con esattezza', () => {
+  assert.deepEqual(mapIssues(1, 'A', 'civico'), []);
+  assert.deepEqual([mapIssues(1, 'A', 'via')[0].level, mapIssues(1, 'A', 'comune')[0].level, mapIssues(1, 'A', null)[0].code], ['facoltativi', 'completare', 'indirizzoNonTrovato']);
+  const anna = user(ids.anna, false);
+  const onMap = () => issueGroups(anna, null, ids.uno).filter((g) => g.addresses).map((g) => [g.code, g.addresses]);
+  sqlite.prepare("UPDATE clients SET residenza_via = 'VIA PROVA', residenza_civ = '7', residenza_comune = 'MANTOVA', residenza_prov = 'MN' WHERE id = ?").run(ids.uno);
+  assert.deepEqual(onMap(), [], 'mai cercato');
+  const put = sqlite.prepare("INSERT OR REPLACE INTO address_positions (address_key, lat, lon, precision, source, updated_at) VALUES ('VIA PROVA 7|MANTOVA|MN', ?, ?, ?, ?, ?)");
+  put.run(null, null, null, 'servizio', NOW);
+  assert.deepEqual(onMap(), [['indirizzoNonTrovato', ['VIA PROVA 7, MANTOVA (MN)']]]);
+  put.run(45, 10, 'via', 'servizio', NOW);
+  assert.deepEqual(onMap(), [['indirizzoSoloVia', ['VIA PROVA 7, MANTOVA (MN)']]]);
+  put.run(45, 10, 'civico', 'manuale', NOW);
+  assert.deepEqual(onMap(), []);
 });

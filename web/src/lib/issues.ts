@@ -1,4 +1,4 @@
-import type { IssueArea, IssueCode, IssueLevel, WrongKey } from '@shared/issues';
+import type { IssueArea, IssueCode, IssueLevel, MapKey, WrongKey } from '@shared/issues';
 import { MISSING_LABEL } from '../components/useConfirmMissing';
 import { api } from '../api/client';
 import { fmtDate } from './format';
@@ -15,16 +15,19 @@ export interface IssueGroup {
   accepted: boolean;
   refs: number[];
   details: string[];
+  /** Indirizzi da vedere sulla mappa. */
+  addresses?: string[];
   other?: { id: number | null; name: string | null };
 }
 
-const WRONG: Record<WrongKey, string> = {
+const WRONG: Record<WrongKey | MapKey, string> = {
   cfErrato: tr('Codice fiscale errato'), pivaErrata: tr('Partita IVA errata'), ibanErrato: tr('IBAN errato'), telefonoErrato: tr('Telefono errato'),
   emailErrata: tr('Email errata'), capErrato: tr('CAP errato'), provinciaErrata: tr('Provincia errata'), codiceUtenzaErrato: tr('POD / PDR errato'),
-  clienteDoppio: tr('Possibile cliente doppio'), utenzaDoppia: tr('POD / PDR anche in un\'altra scheda'), praticaScaduta: tr('Contratto scaduto: da rinnovare o chiudere')
+  clienteDoppio: tr('Possibile cliente doppio'), utenzaDoppia: tr('POD / PDR anche in un\'altra scheda'), praticaScaduta: tr('Contratto scaduto: da rinnovare o chiudere'),
+  indirizzoNonTrovato: tr('Indirizzo di fornitura non trovato sulla mappa'), indirizzoSoloVia: tr('Civico della fornitura non trovato sulla mappa')
 };
 
-export const issueLabel = (code: IssueCode): string => (code in WRONG ? WRONG[code as WrongKey] : MISSING_LABEL[code as keyof typeof MISSING_LABEL]);
+export const issueLabel = (code: IssueCode): string => (code in WRONG ? WRONG[code as WrongKey | MapKey] : MISSING_LABEL[code as keyof typeof MISSING_LABEL]);
 
 /** Dove si sistema: la linguetta giusta della scheda cliente. */
 export const issueTo = (g: IssueGroup): string => `/clienti/${g.clientId}${g.area === 'utenza' ? '/utenze' : g.area === 'pratica' ? '/pratiche' : ''}`;

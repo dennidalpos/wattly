@@ -127,6 +127,14 @@ const MIGRATIONS: Migration[] = [
       // Nella chiave le barre sono spazi: "345 7", "24 C", "80E"
       for (const { k } of rows) if (/\d(?:\s+\d{1,3}|\s*(?:[A-Z]|BIS|TER|QUATER))$/.test(k.split('|')[0])) reset.run(k);
     }
+  },
+  {
+    version: 9,
+    name: 'Address positions: found by the service or placed by hand',
+    up: () => {
+      const cols = sqlite.prepare('PRAGMA table_info(address_positions)').all() as Array<{ name: string }>;
+      if (!cols.some((c) => c.name === 'source')) sqlite.exec("ALTER TABLE address_positions ADD COLUMN source TEXT NOT NULL DEFAULT 'servizio'");
+    }
   }
 ];
 

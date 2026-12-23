@@ -611,6 +611,7 @@ export const addressPositions = sqliteTable('address_positions', {
   lat: real('lat'),
   lon: real('lon'),
   precision: text('precision'), // civico | via | comune
+  source: text('source').notNull().default('servizio'), // servizio | manuale
   updatedAt: text('updated_at').notNull()
 });
 

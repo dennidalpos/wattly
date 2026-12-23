@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
 import type { IssueLevel } from '@shared/issues';
-import { api, can } from '../api/client';
+import { api, can, DATA_CHANGED_EVENT } from '../api/client';
+import { MapButton } from '../components/AddressMap';
 import { useAuth } from '../context/AuthContext';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { Button, cardClass, Checkbox, DataTable, EmptyState, FilterBar, LoadError, PageHeader, PageSkeleton, useDataTable, useToast, type DataColumn, type FilterDef } from '../components/ui';
@@ -18,7 +19,7 @@ const LEVELS: Array<{ key: IssueLevel; title: string; hint: string; tone: string
 const columns: DataColumn<IssueGroup, 'client' | 'issue' | 'detail' | 'agent'>[] = [
   { key: 'client', label: tr('Cliente'), required: true, primary: true, sortValue: (g) => g.clientName, render: (g) => <Link to={issueTo(g)} className="inline-block max-md:py-1 font-semibold text-brand-strong hover:underline">{g.clientName}</Link> },
   { key: 'issue', label: tr('Cosa sistemare'), sortValue: (g) => issueLabel(g.code), render: (g) => <>{issueLabel(g.code)}{g.refs.length > 1 && g.area !== 'cliente' && <span className="text-muted"> × {g.refs.length}</span>}</> },
-  { key: 'detail', label: tr('Dettaglio'), className: 'break-words md:max-w-80', render: (g) => <>{issueDetail(g) || '—'}<OtherClient g={g} /></> },
+  { key: 'detail', label: tr('Dettaglio'), className: 'break-words md:max-w-80', render: (g) => <>{issueDetail(g) || '—'}{g.addresses?.map((a) => <MapButton key={a} address={a} />)}<OtherClient g={g} /></> },
   { key: 'agent', label: tr('Agente'), sortValue: (g) => g.agentName || '', render: (g) => g.agentName || '—' }
 ];
 const ownColumns = columns.filter((c) => c.key !== 'agent');
@@ -74,7 +75,13 @@ export function IssuesPage() {
   const load = async () => {
     try { setIssues((await api<{ issues: IssueGroup[] }>('/api/issues')).issues); setError(''); } catch (e) { setError((e as Error).message); }
   };
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    void load();
+    // Un punto corretto dalla finestra della mappa toglie subito la sua riga
+    const again = () => void load();
+    window.addEventListener(DATA_CHANGED_EVENT, again);
+    return () => window.removeEventListener(DATA_CHANGED_EVENT, again);
+  }, []);
 
   const rows = useMemo(() => {
     const n = q.trim().toLowerCase();
@@ -86,7 +93,6 @@ export function IssuesPage() {
     try {
       await acceptIssue(g, !g.accepted);
       toast.success(g.accepted ? tr('Rimesso tra le cose da sanare.') : tr('Segnato come va bene così.'));
-      await load();
     } catch (e) { toast.error((e as Error).message); }
   };
 

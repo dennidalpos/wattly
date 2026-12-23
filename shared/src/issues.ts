@@ -10,7 +10,9 @@ type Row = Record<string, any>;
 export type IssueLevel = 'correggere' | 'completare' | 'facoltativi';
 export type IssueArea = 'cliente' | 'utenza' | 'pratica';
 export type WrongKey = 'cfErrato' | 'pivaErrata' | 'ibanErrato' | 'telefonoErrato' | 'emailErrata' | 'capErrato' | 'provinciaErrata' | 'codiceUtenzaErrato' | 'clienteDoppio' | 'utenzaDoppia' | 'praticaScaduta';
-export type IssueCode = MissingKey | WrongKey;
+/** Indirizzo di fornitura cercato sulla mappa e non trovato con esattezza. */
+export type MapKey = 'indirizzoNonTrovato' | 'indirizzoSoloVia';
+export type IssueCode = MissingKey | WrongKey | MapKey;
 
 export interface Issue {
   code: IssueCode;
@@ -56,6 +58,13 @@ export function supplyIssues(sp: Row, client: Row, followsMain: boolean): Issue[
     ...(bad ? [{ code: 'codiceUtenzaErrato', level: 'correggere', area: 'utenza', ref: sp.id, detail: code } as Issue] : []),
     ...missing(keys, 'utenza', sp.id)
   ];
+}
+
+/** `precision`: null = il servizio non trova nulla. Non si chiama per gli indirizzi mai cercati: non sono un errore. */
+export function mapIssues(supplyId: number, address: string, precision: 'civico' | 'via' | 'comune' | null): Issue[] {
+  if (precision === 'civico') return [];
+  const street = precision === 'via';
+  return [{ code: street ? 'indirizzoSoloVia' : 'indirizzoNonTrovato', level: street ? 'facoltativi' : 'completare', area: 'utenza', ref: supplyId, detail: address }];
 }
 
 export function contractIssues(ct: Row, today: string): Issue[] {

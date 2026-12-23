@@ -19,9 +19,11 @@ const askedMap = [];
 const mapServer = http.createServer((req, res) => {
   const q = new URL(req.url, 'http://localhost').searchParams;
   askedMap.push(req.url);
+  // Stesso indirizzo, stesso punto: un secondo giro non deve spostare i segni
+  const spot = Array.from(q.get('street') || q.get('q') || '', (x) => x.charCodeAt(0)).reduce((n, x) => (n * 31 + x) % 97, 7) / 1000;
   const inMantova = (q.get('city') || '').toUpperCase() === 'MANTOVA';
   res.setHeader('Content-Type', 'application/json');
-  res.end(JSON.stringify(q.get('street') && !inMantova ? [] : [{ lat: String(inMantova ? 45.15 + askedMap.length / 1000 : 45.4), lon: inMantova ? '10.79' : '10.99', address: q.get('street') ? { house_number: /\d+/.exec(q.get('street'))?.[0] } : {} }]));
+  res.end(JSON.stringify(q.get('street') && !inMantova ? [] : [{ lat: String(inMantova ? 45.15 + spot : 45.4), lon: inMantova ? '10.79' : '10.99', address: q.get('street') ? { house_number: /\d+/.exec(q.get('street'))?.[0] } : {} }]));
 });
 await new Promise((ok) => mapServer.listen(3431, '127.0.0.1', ok));
 const srv = startServer(DATA, 3430, { WATTLY_GEOCODER_URL: 'http://127.0.0.1:3431/search' });
@@ -652,7 +654,7 @@ try {
       await p.goto(`${srv.base}/mappa`);
       const { places } = (await A.call('GET', '/api/map/supplies')).body;
       check(places.length > 0 && askedMap.length === 0, 'mappa: aprendo la pagina non parte nessuna richiesta', String(askedMap.length));
-      await p.click('button', 'Cerca gli indirizzi');
+      await p.click('button', 'Aggiornamento veloce');
       await p.until("document.querySelector('dialog[open]')?.textContent.includes('OpenStreetMap')", 'conferma');
       check(askedMap.length === 0, 'mappa: prima della conferma non parte nulla');
       await p.eval("[...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent.includes('Cerca gli indirizzi')).click()");
@@ -660,17 +662,50 @@ try {
       check(await p.eval("document.querySelectorAll('.leaflet-container .map-dot-comune').length") > 0 && await p.eval("document.querySelectorAll('.leaflet-container .map-dot-civico').length") > 0, 'mappa: civico e solo comune hanno segni diversi');
       check(await p.eval("[...document.querySelectorAll('.map-dot-many')].every((x) => Number(x.textContent) > 1)"), 'mappa: il segno dice quanti indirizzi contiene');
       check(askedMap.every((u) => !/PRT|IT001E|cognome|SRL/i.test(decodeURIComponent(u))), 'mappa: escono solo gli indirizzi', askedMap[0]);
-      const n = askedMap.length;
+      check(await p.eval("document.querySelectorAll('.leaflet-container .map-dot-privati').length") > 0 && await p.eval("document.querySelectorAll('.leaflet-container .map-dot-aziende, .leaflet-container .map-dot-misti').length") > 0, 'mappa: privati e aziende hanno colori diversi');
+      check(await p.eval("(() => { const b = document.querySelector('.leaflet-container').getBoundingClientRect(); return [...document.querySelectorAll('.leaflet-marker-icon')].every((x) => { const r = x.getBoundingClientRect(); return r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom; }); })()"), 'mappa: si apre con tutti i punti in vista');
+      const exact = places.length - (await A.call('GET', '/api/map/supplies')).body.places.filter((x) => x.precision !== 'civico').length;
+      const quick = askedMap.length;
+      check(exact > 0 && (await A.call('GET', '/api/map/supplies')).body.places.every((x) => !x.quick), 'mappa: dopo l\'aggiornamento veloce non resta nulla da cercare');
+      // Riquadro aperto mentre arrivano gli altri indirizzi: deve restare quello
       await p.eval("document.querySelector('.leaflet-marker-icon').click()");
       await p.until("!!document.querySelector('.leaflet-popup a.map-client')", 'riquadro con i clienti');
+      await p.eval("document.querySelector('.leaflet-popup').dataset.prova = '1'");
+      await p.click('button', 'Aggiornamento completo');
+      await p.until("!!document.querySelector('dialog[open]')", 'conferma del completo');
+      await p.eval("[...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent.includes('Ricontrolla tutto')).click()");
+      await p.until("!!document.querySelector('main progress')", 'aggiornamento completo partito');
+      await p.until("!document.querySelector('main progress')", 'aggiornamento completo finito', 60000);
+      check(askedMap.length >= quick + places.length, 'mappa: il completo ricontrolla tutti gli indirizzi', `${quick} ${askedMap.length}`);
+      // Un riquadro chiuso resta nella pagina finché sfuma
+      await new Promise((r) => setTimeout(r, 600));
+      check(await p.eval("document.querySelector('.leaflet-popup')?.dataset.prova === '1' && !!document.querySelector('.leaflet-popup a.map-client')"), 'mappa: il riquadro resta aperto mentre arrivano gli indirizzi');
+      const n = askedMap.length;
       await p.eval("document.querySelector('.leaflet-popup a.map-client').click()");
       await p.until("/^\\/clienti\\/\\d+\\/utenze$/.test(location.pathname)", 'scheda aperta dalla mappa');
       await p.goto(`${srv.base}/clienti`);
       await p.eval("document.querySelector('main tbody button[aria-label^=\"Mostra sulla mappa\"]').click()");
       await p.until("!!document.querySelector('dialog[open] .map-dot')", 'mappa di un indirizzo');
       check(askedMap.length === n, 'mappa: un indirizzo già cercato non si richiede');
+      // Punto spostato con la tastiera e confermato
+      const near = await p.eval("document.querySelector('dialog[open] h2').textContent");
+      await p.click('button', 'Sposta il segno');
+      await p.until("!!document.querySelector('dialog[open] .leaflet-marker-draggable')", 'segno da spostare');
+      await p.eval("document.querySelector('dialog[open] .leaflet-marker-icon').focus()");
+      for (let i = 0; i < 5; i++) await p.press('ArrowDown');
+      await p.click('button', 'Conferma il punto');
+      await p.see('Punto messo a mano');
+      const byHand = (await A.call('GET', '/api/map/supplies')).body.places.find((x) => x.source === 'manuale');
+      check(byHand?.address === near && byHand.precision === 'civico', 'mappa: punto a mano salvato', JSON.stringify(byHand));
+      check((await A.call('POST', '/api/map/locate', { address: near, refresh: true })).body.position.lat === byHand.lat && askedMap.length === n, 'mappa: una nuova ricerca non cambia il punto a mano');
+      check((await A.call('PUT', '/api/map/position', { address: 'VIA DI NESSUNO 1, MANTOVA (MN)', lat: 45, lon: 10 })).status === 404, 'mappa: si spostano solo gli indirizzi delle proprie forniture');
+      await p.click('button', 'Torna al punto di OpenStreetMap');
+      await p.until("!document.querySelector('dialog[open]').textContent.includes('Punto messo a mano')", 'punto del servizio');
+      check(!(await A.call('GET', '/api/map/supplies')).body.places.some((x) => x.source === 'manuale'), 'mappa: tornato al punto del servizio');
       await p.press('Escape');
       await p.until("!document.querySelector('dialog[open]')", 'finestra chiusa');
+      await p.goto(`${srv.base}/da-sanare`);
+      check(await p.eval("document.querySelector('main').textContent.includes('Indirizzo di fornitura non trovato sulla mappa') && !!document.querySelector('main button[aria-label^=\"Mostra sulla mappa\"]')"), 'da sanare: indirizzi non trovati, con la mappa accanto');
       check(p.errors.length === 0, 'mappa: nessun errore JavaScript', p.errors[0]);
     }),
 

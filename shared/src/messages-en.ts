@@ -3,6 +3,10 @@
  * Le chiavi sono i testi italiani del codice; {0}, {1}… sono le parti variabili. Un testo non in elenco resta com'è.
  */
 const MESSAGES: Record<string, string> = {
+  'Il punto deve essere in Italia': 'The point must be in Italy',
+  'Scrivi almeno il nome della via': 'Enter at least the street name',
+  'Nessuna fornitura a questo indirizzo': 'No supply at this address',
+  'Punto non valido': 'Invalid point',
   'OpenStreetMap non risponde: controlla la connessione e riprova tra poco': 'OpenStreetMap is not responding: check the connection and try again shortly',
   'La mappa è spenta in Impostazioni → Organizzazione': 'The map is switched off in Settings → Organisation',
   'Indirizzo senza comune: completalo per vederlo sulla mappa': 'Address without a town: complete it to see it on the map',

@@ -260,6 +260,16 @@ describe('database', () => {
       INSERT INTO address_positions (address_key, lat, lon, precision, updated_at) VALUES ('VIA X 345 7|Y|MN', 45, 10, 'via', 'x'), ('VIA X 55|Y|MN', 45, 10, 'via', 'x'), ('VIA X 6 A|Y|MN', 45, 10, 'civico', 'x'), ('VIA X 80E|Y|MN', 45, 10, 'via', 'x')`);
     applyVersionedMigrations();
     assert.deepEqual(sqlite.prepare('SELECT precision FROM address_positions ORDER BY address_key').all().map((r) => r.precision), [null, 'via', 'civico', null]);
+  });
+  test('base alla versione 8: le posizioni già trovate restano e risultano del servizio', async () => {
+    const { applyVersionedMigrations, checkSchema } = await import('../src/db/versions.js');
+    const { sqlite } = await import('../src/db/connection.js');
+    sqlite.exec(`ALTER TABLE address_positions DROP COLUMN source; DELETE FROM address_positions; DELETE FROM db_version WHERE version >= 9;
+      INSERT INTO address_positions (address_key, lat, lon, precision, updated_at) VALUES ('A', 45, 10, 'civico', 'x'), ('B', NULL, NULL, NULL, 'x')`);
+    applyVersionedMigrations();
+    assert.deepEqual(checkSchema(), []);
+    assert.deepEqual(sqlite.prepare('SELECT address_key AS k, lat, precision, source FROM address_positions ORDER BY 1').all().map((r) => ({ ...r })), [
+      { k: 'A', lat: 45, precision: 'civico', source: 'servizio' }, { k: 'B', lat: null, precision: null, source: 'servizio' }]);
     sqlite.exec('DELETE FROM address_positions');
   });
   test('loghi: portale, poi sito, poi a mano; quello tolto dal portale non torna, l\'unione li conserva', async () => {
@@ -294,15 +304,15 @@ describe('database', () => {
 });
 
 describe('indirizzo di fornitura', async () => {
-  const { sameAddress, supplyAddress, supplyAddressParts } = await import('../src/services/address.js');
+  const { formatAddress, sameAddress, supplyAddressParts } = await import('../src/services/address.js');
   const home = { via: 'VIA ROMA', civico: '10', cap: '46100', comune: 'MANTOVA', provincia: 'MN' };
   const none = { via: null, civico: null, cap: null, comune: null, provincia: null };
   test('tutto dell\'utenza o tutto della residenza, mai un misto', () => {
     assert.equal(supplyAddressParts({ ...none, sameAsMain: 1 }, home), home);
     assert.equal(supplyAddressParts({ ...none, comune: 'mantova', sameAsMain: 1 }, home), home, 'stesso comune: residenza');
-    assert.equal(supplyAddress({ ...none, cap: '37100', comune: 'VERONA', provincia: 'VR', sameAsMain: 1 }, home), '37100 VERONA (VR)');
-    assert.equal(supplyAddress({ ...none, via: 'VIA PO', comune: 'VERONA', sameAsMain: 1 }, home), 'VIA PO, VERONA');
-    assert.equal(supplyAddress({ ...none, sameAsMain: 0 }, home), '');
+    assert.equal(formatAddress(supplyAddressParts({ ...none, cap: '37100', comune: 'VERONA', provincia: 'VR', sameAsMain: 1 }, home)), '37100 VERONA (VR)');
+    assert.equal(formatAddress(supplyAddressParts({ ...none, via: 'VIA PO', comune: 'VERONA', sameAsMain: 1 }, home)), 'VIA PO, VERONA');
+    assert.equal(formatAddress(supplyAddressParts({ ...none, sameAsMain: 0 }, home)), '');
   });
   test('confronto senza badare a maiuscole e punteggiatura', () => {
     assert.ok(sameAddress(home, { ...home, via: 'Via  Roma,', comune: 'Mantova ' }));

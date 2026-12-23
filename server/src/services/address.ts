@@ -38,22 +38,18 @@ export function sameAddress(a: AddressParts, b: AddressParts): boolean {
   return n(a.via) === n(b.via) && n(a.civico) === n(b.civico) && n(a.comune) === n(b.comune);
 }
 
-export function supplyAddress(
-  sp: AddressParts & { sameAsMain: number | boolean | null },
-  main: AddressParts
-): string {
-  return formatAddress(supplyAddressParts(sp, main));
-}
-
 /** Colonne SQL da selezionare con alias `sp` (supply_points) e `cl` (clients) per usare supplyAddressFromRow. */
 export const SUPPLY_ADDRESS_COLUMNS = `sp.indirizzo_uguale_principale as spSameAsMain,
   sp.via as spVia, sp.civico as spCivico, sp.scala_interno as spScala, sp.cap as spCap, sp.comune as spComune, sp.provincia as spProv,
   cl.residenza_via as clVia, cl.residenza_civ as clCiv, cl.residenza_cap as clCap, cl.residenza_comune as clComune, cl.residenza_prov as clProv`;
 
 export function supplyAddressFromRow(r: Record<string, unknown>): string {
+  return r.spSameAsMain == null && r.spVia == null && r.spComune == null ? '' : formatAddress(supplyPartsFromRow(r));
+}
+
+export function supplyPartsFromRow(r: Record<string, unknown>): AddressParts {
   const s = (k: string) => (r[k] == null ? null : String(r[k]));
-  if (r.spSameAsMain == null && r.spVia == null && r.spComune == null) return '';
-  return supplyAddress(
+  return supplyAddressParts(
     { sameAsMain: Number(r.spSameAsMain), via: s('spVia'), civico: s('spCivico'), scalaInterno: s('spScala'), cap: s('spCap'), comune: s('spComune'), provincia: s('spProv') },
     { via: s('clVia'), civico: s('clCiv'), cap: s('clCap'), comune: s('clComune'), provincia: s('clProv') }
   );
