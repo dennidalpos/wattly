@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react';
 import { ACCENTS, DENSITIES, TEXT_SIZES, THEMES, WIDTHS, useUiPrefs } from '../lib/ui-prefs';
+import { choiceClass } from './ui';
 import { tr } from '../i18n';
 
 const LEGEND = 'block text-xs font-semibold text-slate-600 mb-1';
@@ -18,7 +19,7 @@ function Choice<T extends string>({ label, value, options, onChange, compact }: 
               type="button"
               aria-pressed={active}
               onClick={() => onChange(o.value)}
-              className={`inline-flex items-center gap-1 ${compact ? 'px-2 py-1 max-md:py-2' : 'px-3 py-1.5'} rounded-md border text-xs font-semibold cursor-pointer transition ${active ? 'bg-brand border-brand text-white' : 'bg-white border-field text-slate-700 hover:bg-slate-100'}`}
+              className={`inline-flex items-center gap-1 ${choiceClass(active, undefined, compact ? 'px-2 py-1 max-md:py-2' : undefined)}`}
             >
               {active && !compact && <Check className="w-3.5 h-3.5" aria-hidden="true" />}
               {o.label}

@@ -16,10 +16,12 @@ export function DateText({ value, relative = false, warnDays = 60, empty = '—'
 }) {
   if (!value) return <span className="text-muted">{empty}</span>;
   const rel = relative ? fmtRelativeDays(value, pastLabel) : null;
+  const tone = expiryTone(value, warnDays);
+  const urgent = tone !== 'text-muted';
   return (
     <span className={`inline-flex flex-col leading-tight ${className}`} title={value}>
-      <span className={relative ? expiryTone(value, warnDays) : ''}>{fmtDate(value)}</span>
-      {rel && <span className={`text-xs font-medium ${expiryTone(value, warnDays)}`}>{rel}</span>}
+      <span className={relative && urgent ? tone : ''}>{fmtDate(value)}</span>
+      {rel && <span className={`text-xs ${tone} ${urgent ? 'font-medium' : ''}`}>{rel}</span>}
     </span>
   );
 }

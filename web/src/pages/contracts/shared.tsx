@@ -45,10 +45,24 @@ export interface ContractRow {
 
 export type ContractCol = 'expiryDate' | 'signDate' | 'clientName' | 'commodity' | 'supplyAddress' | 'supplierName' | 'operationType' | 'status' | 'commission' | 'mandateChannel' | 'agentName' | 'notes';
 
+/** Fornitore di una pratica con il logo; sotto, l'offerta e il mandato da cui arriva. */
+export function SupplierCell({ name, offer, origin, always }: { name: string; offer?: string | null; origin?: string | null; always?: boolean }) {
+  return (
+    <div className="grid grid-cols-[auto_1fr] gap-x-2">
+      <span className="row-span-2 md:max-[87.5rem]:row-span-1"><SupplierLogo name={name} /></span>
+      <div className="font-medium text-slate-900 md:max-[87.5rem]:self-center">{name}</div>
+      <div className="col-start-2 md:max-[87.5rem]:col-span-2 md:max-[87.5rem]:col-start-1 flex max-[87.5rem]:flex-wrap gap-x-2 text-xs text-muted">
+        {offer && <span className="max-w-[200px] truncate" title={offer}>{offer}</span>}
+        <OriginTag origin={origin} always={always} supplier={name} />
+      </div>
+    </div>
+  );
+}
+
 /** Colonne comuni ai due elenchi; ogni pagina sceglie ordine e visibilità. */
 export const CONTRACT_COLUMNS: DataColumn<ContractRow, ContractCol>[] = ([
     {
-      key: 'expiryDate', label: tr('Scadenza'), className: 'whitespace-nowrap',
+      key: 'expiryDate', card: 'aside', label: tr('Scadenza'), className: 'whitespace-nowrap',
       sortValue: (c) => c.expiryDate || (c.isIndefinite ? '9998-12-31' : '9999-12-31'),
       render: (c) => <span className="text-slate-900">{c.expiryDate ? <DateText value={c.expiryDate} relative={['ATTIVO', 'SCADUTO'].includes(c.status)} /> : (c.isIndefinite ? tr('Indeterminato') : tr('Da attivazione'))}</span>
     },
@@ -63,27 +77,21 @@ export const CONTRACT_COLUMNS: DataColumn<ContractRow, ContractCol>[] = ([
       )
     },
     {
-      key: 'commodity', label: tr('Fornitura / POD-PDR'), sortValue: (c) => `${c.commodity} ${c.podPdr || ''}`,
+      key: 'commodity', card: 'line', label: tr('Fornitura / POD-PDR'), sortValue: (c) => `${c.commodity} ${c.podPdr || ''}`,
       render: (c) => (
         <>
           <CommodityBadge commodity={c.commodity} /> <span className="text-muted">({c.priceType})</span>
-          {c.podPdr && <div className="text-xs font-mono text-muted">{c.podPdr}</div>}
+          {c.podPdr && <div className="text-xs font-mono text-muted max-md:inline-block max-md:ml-2">{c.podPdr}</div>}
         </>
       )
     },
-    { key: 'supplyAddress', label: tr('Indirizzo fornitura'), className: 'max-w-[260px]', sortValue: (c) => c.supplyAddress || '', render: (c) => c.supplyAddress ? <>{c.supplyAddress} <MapButton address={c.supplyAddress} /></> : <span className="text-muted">—</span> },
+    { key: 'supplyAddress', card: 'line', label: tr('Indirizzo fornitura'), className: 'max-w-[260px]', sortValue: (c) => c.supplyAddress || '', render: (c) => c.supplyAddress ? <>{c.supplyAddress} <MapButton address={c.supplyAddress} /></> : <span className="text-muted">—</span> },
     {
-      key: 'supplierName', label: tr('Fornitore / Offerta'), sortValue: (c) => c.supplierName,
-      render: (c) => (
-        <>
-          <div className="font-medium text-slate-800 flex items-center gap-2"><SupplierLogo name={c.supplierName} />{c.supplierName}</div>
-          <div className="text-xs text-muted max-w-[200px] truncate">{c.offerName || '—'}</div>
-          <OriginTag origin={c.origin} />
-        </>
-      )
+      key: 'supplierName', card: 'line', label: tr('Fornitore / Offerta'), sortValue: (c) => c.supplierName,
+      render: (c) => <SupplierCell name={c.supplierName} offer={c.offerName} origin={c.origin} />
     },
     { key: 'operationType', label: tr('Operazione'), defaultVisible: false, sortValue: (c) => c.operationType || '', render: (c) => operationLabel(c.operationType) },
-    { key: 'status', label: tr('Stato'), sortValue: (c) => c.status, render: (c) => <StatusBadge status={c.status} /> },
+    { key: 'status', card: 'inline', label: tr('Stato'), sortValue: (c) => c.status, render: (c) => <StatusBadge status={c.status} /> },
     {
       key: 'commission', label: tr('Provv.'), className: 'tabular-nums whitespace-nowrap',
       sortValue: (c) => c.commissionPaid ?? c.commissionExpected ?? -1,

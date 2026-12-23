@@ -254,13 +254,13 @@ try {
       check(await p.eval(`location.pathname === '/clienti/${id}' && __t.field('Cellulare').value === '3337654321'`), 'uscita annullata: la modifica resta');
       await p.click('button', 'Salva');
       await p.click('button', 'Salva comunque');
-      // Il pulsante è spento anche mentre salva: si aspetta che abbia finito
-      await p.until("(b => b?.disabled && !b.hasAttribute('aria-busy'))(__t.button('Salva'))", 'scheda salvata');
+      // La barra con Salva c'è solo con modifiche da salvare: sparisce quando ha finito
+      await p.until("!__t.button('Salva')", 'scheda salvata');
       check((await saved()).cellulare === '3337654321', 'scheda cliente: salvata con i dati mancanti confermati');
       check(await p.eval("__t.field('Tipo').value === ''"), 'scheda cliente: tipo di documento vuoto finché non si sceglie');
       await p.fill('Cellulare', '3337654322');
       await p.click('button', 'Salva');
-      await p.until("(b => b?.disabled && !b.hasAttribute('aria-busy'))(__t.button('Salva'))", 'scheda salvata di nuovo');
+      await p.until("!__t.button('Salva')", 'scheda salvata di nuovo');
       check((await saved()).cellulare === '3337654322', 'scheda cliente: stessi dati mancanti, la domanda non si ripete');
       // Passi: il numero resta anche quando il passo è fatto
       check(await p.eval("[...document.querySelectorAll('nav[aria-label] ol li a > span:first-child')].map((x) => x.textContent.trim()).join() === '1,2,3,4,5,6'"), 'passi della scheda: numeri sempre visibili');
@@ -639,12 +639,13 @@ try {
       await A.call('POST', '/api/supply-points', { clientId: client.id, commodity: 'LUCE' });
       await p.goto(`${srv.base}/da-sanare`);
       check(await p.eval("[...document.querySelectorAll('main section h2 button')].map((b) => b.getAttribute('aria-expanded')).join() === 'true,true,false'"), 'da sanare: tre livelli, facoltativi chiusi');
-      const rows = "[...document.querySelectorAll('main tbody tr')].filter((r) => r.textContent.includes('SANARE')).map((r) => r.children[1].textContent).sort().join(',')";
+      const rows = "[...document.querySelectorAll('main tbody tr')].filter((r) => r.textContent.includes('SANARE')).flatMap((r) => [...r.querySelectorAll('li a')].map((x) => x.textContent)).sort().join(',')";
       await p.fill('Cerca tra le cose da sanare', 'sanare prova');
-      const found = "[...document.querySelectorAll('main tbody tr')].filter((r) => r.cells.length > 1)";
+      const found = "[...document.querySelectorAll('main tbody tr li')]";
       await p.until(`${found}.length === 3`, 'ricerca');
       check(await p.eval(rows) === 'Codice POD / PDR,Codice fiscale,Indirizzo di residenza o della sede', 'da sanare: cosa manca al cliente', await p.eval(rows));
-      await p.eval("[...document.querySelectorAll('main tbody tr')].find((r) => r.textContent.includes('Codice fiscale')).querySelector('td:last-child button').click()");
+      check(await p.eval("[...document.querySelectorAll('main tbody tr')].filter((r) => r.querySelector('li')).length") === 1, 'da sanare: una riga per cliente');
+      await p.eval("[...document.querySelectorAll('main tbody li')].find((r) => r.textContent.includes('Codice fiscale')).querySelector('button').click()");
       await p.until(`${found}.length === 2`, 'riga accettata tolta');
       await p.goto(`${srv.base}/clienti/${client.id}`);
       await p.until("document.querySelector('main details summary')?.textContent.includes('2 da completare')", 'avviso nella scheda');

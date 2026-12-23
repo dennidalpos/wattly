@@ -1871,7 +1871,7 @@
   "Rimesso tra le cose da sanare.": "Put back on the list.",
   "Segnato come va bene così.": "Accepted as is.",
   "Tutto": "Everything",
-  "Una riga per cliente e problema. «Va bene così» la toglie dall'elenco; se il dato cambia ed è ancora sbagliato, torna a vedersi.": "One row per client and problem. “Accept as is” takes it off the list; if the value changes and is still wrong, it comes back.",
+  "Una riga per cliente, con tutto ciò che c'è da sistemare. «Va bene così» toglie il problema dall'elenco; se il dato cambia ed è ancora sbagliato, torna a vedersi.": "One row per client, with everything there is to fix. “Accept as is” takes the problem off the list; if the value changes and is still wrong, it comes back.",
   "Cerca cliente o problema...": "Search client or problem...",
   "Cerca tra le cose da sanare": "Search the things to fix",
   "Mostra quelle accettate ({{n}})": "Show accepted ones ({{n}})",

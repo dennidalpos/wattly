@@ -96,7 +96,7 @@ export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: str
         </Menu>
         <LookMenu />
         <AlertsMenu />
-        <Menu label={tr('Utente: {{name}}', { name: user.name })} trigger={<><CircleUserRound className="w-4 h-4" aria-hidden="true" /> <span className="max-md:hidden max-w-40 truncate">{user.name}</span></>}>
+        <Menu label={tr('Utente: {{name}}', { name: user.name })} trigger={<><CircleUserRound className="w-4 h-4" aria-hidden="true" /> <span className="max-xl:hidden max-w-40 truncate">{user.name}</span></>}>
           <div className="px-3 py-2 mb-1 border-b border-line text-xs">
             <div className="font-medium text-slate-900 truncate">{user.name}</div>
             {user.role !== user.name && <div className="text-muted truncate">{user.role}</div>}

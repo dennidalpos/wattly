@@ -66,6 +66,6 @@ export function Stat({ label, value, detail, alert, to }: { label: React.ReactNo
   );
   const box = 'block bg-white px-4 py-3';
   return to
-    ? <Link to={to} className={`${box} hover:bg-slate-50 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-600`}>{body}</Link>
+    ? <Link to={to} className={`${box} hover:bg-slate-50 transition-colors focus-ring-inset`}>{body}</Link>
     : <div className={box}>{body}</div>;
 }

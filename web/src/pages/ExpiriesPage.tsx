@@ -22,7 +22,8 @@ const expiryOrder = (c: ContractRow) => {
 const COLUMNS = ['expiryDate', 'clientName', 'commodity', 'supplierName', 'supplyAddress', 'status', 'signDate', 'operationType', 'mandateChannel', 'agentName', 'notes'].map((k) => {
   const col = CONTRACT_COLUMNS.find((c) => c.key === k)!;
   if (k === 'expiryDate') return { ...col, sortValue: expiryOrder };
-  return k === 'signDate' ? { ...col, defaultVisible: false } : col;
+  // Qui ci sono solo forniture attive o scadute: lo dice già la data
+  return k === 'signDate' || k === 'status' ? { ...col, defaultVisible: false } : col;
 });
 
 type Range = '' | 'due' | '30' | '90' | 'expired';
@@ -127,8 +128,8 @@ export function ExpiriesPage() {
           loading={loading}
           caption={tr('Scadenze')}
           rowActions={(c) => (
-            <span className="inline-flex flex-wrap items-center justify-end gap-x-2">
-              <ContactBar compact clientId={c.clientId} name={c.clientName} phone={c.contactPhone} email={c.contactEmail} />
+            <span className="inline-flex max-md:flex-wrap items-center justify-end gap-x-2">
+              <ContactBar clientId={c.clientId} name={c.clientName} phone={c.contactPhone} email={c.contactEmail} />
               <Button onClick={() => setEditing(c)} variant="link" className="max-md:p-2">{tr('Modifica')}</Button>
             </span>
           )}

@@ -372,14 +372,16 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
         <Textarea rows={2} placeholder={EXAMPLE.note} value={form.notes || ''} onChange={(e) => setF('notes', e.target.value)} />
       </Field>
 
-      {/* Barra di salvataggio sempre visibile in fondo quando ci sono modifiche */}
-      <div className={`sticky bottom-0 px-4 py-3 rounded-b-[7px] border-t flex flex-wrap items-center justify-end gap-2 ${dirty ? 'bg-amber-50 border-amber-200' : 'bg-white border-line'}`}>
-        {dirty && <span className="mr-auto text-amber-900 font-medium">{tr('Modifiche non salvate')}</span>}
-        {dirty && <Button onClick={onReset} disabled={saving}>{tr('Annulla modifiche')}</Button>}
-        <Button type="submit" variant="primary" loading={saving} disabled={!dirty} icon={<Save className="w-4 h-4" />}>
-          {saving ? tr('Salvataggio…') : tr('Salva')}
-        </Button>
-      </div>
+      {/* Fissa in fondo allo schermo, solo quando c'è qualcosa da salvare */}
+      {(dirty || saving) && (
+        <div className="sticky bottom-0 px-4 py-3 rounded-b-[7px] border-t bg-amber-50 border-amber-200 flex flex-wrap items-center justify-end gap-2">
+          <span className="mr-auto text-amber-900 font-medium">{tr('Modifiche non salvate')}</span>
+          <Button onClick={onReset} disabled={saving}>{tr('Annulla modifiche')}</Button>
+          <Button type="submit" variant="primary" loading={saving} icon={<Save className="w-4 h-4" />}>
+            {saving ? tr('Salvataggio…') : tr('Salva')}
+          </Button>
+        </div>
+      )}
     </form>
   );
 }

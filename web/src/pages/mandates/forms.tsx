@@ -3,7 +3,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { api, can, fieldErrorOf, type FieldError } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { usePortal } from '../../context/PortalContext';
-import { Checkbox, Button, Field, fieldErrorClass, IconButton, InfoTip, Input, Notice, Select, SidePanel, useFormSnapshot, usePanelClose, useToast } from '../../components/ui';
+import { Checkbox, Button, choiceClass, Field, fieldErrorClass, IconButton, InfoTip, Input, Notice, Select, SidePanel, useFormSnapshot, usePanelClose, useToast } from '../../components/ui';
 import { useMandateData, type Agency, type Mandate, type Sup } from './data';
 import { EXAMPLE } from '../../lib/examples';
 import { tr } from '../../i18n';
@@ -127,7 +127,7 @@ export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () =>
             <div className="mt-1 flex gap-1">
               {(['AGENZIA', 'DIRETTO'] as const).map((k) => (
                 <button type="button" key={k} aria-pressed={f.kind === k} onClick={() => setF({ ...f, kind: k })}
-                  className={`flex-1 px-2 py-2 rounded-md border font-semibold cursor-pointer ${f.kind === k ? 'bg-brand text-white border-brand' : 'border-field bg-white'}`}>
+                  className={`flex-1 ${choiceClass(f.kind === k)}`}>
                   {k === 'AGENZIA' ? tr('Tramite agenzia') : tr('Diretto con fornitore')}
                 </button>
               ))}

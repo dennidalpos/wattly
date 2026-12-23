@@ -8,7 +8,7 @@ const WIDTH = 256;
 const WIDE = 352;
 
 /** Voce di un menu a comparsa: classi comuni a link e pulsanti. */
-export const menuItemClass = 'w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs text-left text-slate-700 hover:bg-slate-100 hover:text-slate-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-600';
+export const menuItemClass = 'w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs text-left text-slate-700 hover:bg-slate-100 hover:text-slate-900 cursor-pointer focus-ring';
 
 /**
  * Pulsante con un riquadro a comparsa, allineato al suo bordo destro (con `side="right"` si apre di fianco, per il menu laterale a icone). È un `popover` nativo: si chiude con Esc, con un

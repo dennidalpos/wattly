@@ -1,4 +1,5 @@
 import React from 'react';
+import { Button } from './ui';
 import { tr } from '../i18n';
 
 interface State { error: Error | null }
@@ -35,8 +36,8 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode; 
         </p>
         <details className="text-xs text-muted"><summary className="cursor-pointer">{tr('Dettaglio tecnico')}</summary>{this.state.error.message}</details>
         <div className="flex gap-2">
-          <button onClick={() => window.location.reload()} className="px-4 py-2 rounded-md bg-brand text-white font-semibold cursor-pointer">{tr('Ricarica')}</button>
-          <button onClick={() => { window.location.href = '/'; }} className="px-4 py-2 rounded-md border border-field font-semibold cursor-pointer">{tr('Torna a Oggi')}</button>
+          <Button variant="primary" onClick={() => window.location.reload()}>{tr('Ricarica')}</Button>
+          <Button onClick={() => { window.location.href = '/'; }}>{tr('Torna a Oggi')}</Button>
         </div>
       </div>
     );

@@ -37,22 +37,21 @@ export const ContactContext = createContext<(target: ContactTarget, channel: Cha
 
 const ICONS = { call: Phone, whatsapp: MessageCircle, telegram: Send, mail: Mail };
 
-/** Chiama, WhatsApp, Telegram, Mail. Il tasto senza recapito resta spento e dice perché. `compact`: solo icone, per elenchi. */
-export function ContactBar({ compact = false, ...target }: ContactTarget & { compact?: boolean }) {
+/** Chiama, WhatsApp, Telegram, Mail, a icone. Il tasto senza recapito resta spento e dice perché. */
+export function ContactBar(target: ContactTarget) {
   const open = useContext(ContactContext);
   const toast = useToast();
-  const box = compact ? 'p-1.5 max-md:p-2 rounded-md' : 'px-2.5 py-1.5 rounded-md border border-field bg-white text-xs font-medium';
   return (
-    <span role="group" aria-label={tr('Contatta {{name}}', { name: target.name })} className={`inline-flex flex-wrap items-center ${compact ? '' : 'gap-1.5'}`}>
+    <span role="group" aria-label={tr('Contatta {{name}}', { name: target.name })} className="inline-flex min-w-14 max-xl:flex-wrap xl:shrink-0 items-center">
       {(['call', 'whatsapp', 'telegram', 'mail'] as const).map((channel) => {
         const Icon = ICONS[channel];
         const missing = channelMissing(channel, target);
         const props = {
           'aria-label': `${CHANNEL_NAME[channel]}: ${target.name}`,
-          title: missing || (compact ? CHANNEL_NAME[channel] : undefined),
-          className: `${box} inline-flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-sky-600 ${missing ? `cursor-not-allowed text-muted ${compact ? 'opacity-50' : 'border-dashed'}` : 'cursor-pointer text-brand hover:bg-sky-100'}`
+          title: missing || CHANNEL_NAME[channel],
+          className: `inline-flex items-center justify-center p-1.5 max-md:size-9 rounded-md focus-ring ${missing ? 'cursor-not-allowed text-muted opacity-50' : 'cursor-pointer text-brand hover:bg-sky-100'}`
         };
-        const body = <><Icon className="w-4 h-4" aria-hidden="true" />{!compact && CHANNEL_NAME[channel]}</>;
+        const body = <Icon className="w-4 h-4" aria-hidden="true" />;
         if (missing) return <button key={channel} type="button" aria-disabled="true" onClick={() => toast.info(missing)} {...props}>{body}</button>;
         return channel === 'call'
           ? <a key={channel} href={telHref(phoneNumbers(target.phone).find(isPhone)!)} onClick={() => open(target, 'call')} {...props}>{body}</a>

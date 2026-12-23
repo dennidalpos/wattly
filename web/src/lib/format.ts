@@ -65,7 +65,7 @@ export function expiryTone(iso: string | null | undefined, warnDays = 60): strin
   if (n == null) return 'text-slate-700';
   if (n < 0) return 'text-red-700';
   if (n <= warnDays) return 'text-amber-700';
-  return 'text-slate-700';
+  return 'text-muted';
 }
 
 /** Conteggi con singolare e plurale: "1 cliente", "3 clienti". */

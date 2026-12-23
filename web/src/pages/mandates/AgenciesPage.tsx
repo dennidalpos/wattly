@@ -30,10 +30,10 @@ export function AgenciesPage() {
         actions={agencies.length > 0 && add}
       />
       {agencies.length === 0 ? <EmptyState title={tr('Nessuna agenzia inserita.')} description={tr('Serve solo se lavori tramite un\'agenzia o un terzista.')} action={add} /> : (
-        <div className="p-4 grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <ul className="divide-y divide-line">
           {agencies.map((a) => (
-            <div key={a.id} className={`rounded-md border border-line p-3 space-y-1.5 ${a.active ? '' : 'opacity-60'}`}>
-              <div className="flex items-center gap-2">
+            <li key={a.id} className={`px-4 py-3 space-y-1 ${a.active ? '' : 'opacity-60'}`}>
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold text-sm text-slate-900">{a.name}</span>
                 {!a.active && <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-semibold">{tr('non attiva')}</span>}
                 {a.portalName && <span className="px-1.5 py-0.5 rounded bg-sky-100 text-brand font-semibold flex items-center gap-1"><Plug className="w-3 h-3" aria-hidden="true" />{a.portalName}</span>}
@@ -44,9 +44,9 @@ export function AgenciesPage() {
               <div className="text-slate-600">{tr('Fornitori:')} {a.suppliers.length ? a.suppliers.map((s) => s.name).join(', ') : <span className="text-muted">{tr('non indicati')}</span>}</div>
               <div className="text-muted">{[a.partitaIva && tr('P.IVA {{partitaIva}}', { partitaIva: a.partitaIva }), a.referente, a.email, a.telefono].filter(Boolean).join(' · ') || '—'}</div>
               {a.notes && <div className="text-muted italic">{a.notes}</div>}
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
       {edit && <AgencyPanel key={edit === 'new' ? 'new' : edit.id} a={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
     </div>

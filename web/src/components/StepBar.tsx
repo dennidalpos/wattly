@@ -51,7 +51,7 @@ export function StepBar({ label, steps, current, next, intro }: {
                 <Link
                   to={s.to}
                   aria-current={active ? 'page' : undefined}
-                  className={`h-full flex items-center gap-2 px-3 py-2.5 border-b-2 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-600 ${active ? 'border-brand' : 'border-transparent hover:bg-slate-50'}`}
+                  className={`h-full flex items-center gap-2 px-3 py-1.5 md:py-2.5 border-b-2 transition-colors focus-ring-inset ${active ? 'border-brand' : 'border-transparent hover:bg-slate-50'}`}
                 >
                   <StepCircle n={i + 1} done={s.state === 'done'} current={isNext} />
                   <span className="min-w-0">

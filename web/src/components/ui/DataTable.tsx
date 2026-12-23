@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { SortableTh, useTableSort, type SortDir } from '../SortableTh';
 import { useColumns, type ColumnDef } from '../ColumnPicker';
-import { Button } from './Button';
+import { Button, buttonClass } from './Button';
 import { Skeleton } from './Feedback';
 import { tr } from '../../i18n';
 import { useUiPrefs } from '../../lib/ui-prefs';
@@ -44,6 +44,11 @@ export interface DataColumn<T, K extends string = string> {
   primary?: boolean;
   /** Non mostrare nella scheda su telefono (es. dati già nel titolo). */
   hideOnCard?: boolean;
+  /**
+   * Posto nella scheda su telefono, per i valori che si capiscono da soli (l'etichetta resta ai lettori di schermo):
+   * `aside` a destra del titolo, `inline` di seguito sulla stessa riga, `line` su una riga propria. Senza: etichetta e valore.
+   */
+  card?: 'aside' | 'inline' | 'line';
 }
 
 type RowId = string | number;
@@ -194,7 +199,7 @@ export function DataTable<T, K extends string>({
 
   const rowCls = (r: T, id: RowId) => [
     selection?.selected.has(id) ? 'bg-sky-50/60' : 'hover:bg-slate-50',
-    onRowClick ? 'cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-600' : '',
+    onRowClick ? 'cursor-pointer focus-ring-inset' : '',
     rowClassName?.(r) ?? ''
   ].join(' ');
   const clickRow = (r: T) => (e: React.MouseEvent) => {
@@ -288,13 +293,19 @@ export function DataTable<T, K extends string>({
           )}
           {rows.map((r) => {
             const id = rowKey(r);
-            const rest = visible.filter((c) => c !== primary && !c.hideOnCard);
+            const others = visible.filter((c) => c !== primary && !c.hideOnCard);
+            const at = (place: DataColumn<T, K>['card']) => others.filter((c) => c.card === place);
+            const plain = (c: DataColumn<T, K>) => <React.Fragment key={c.key}><span className="sr-only">{c.label}: </span>{c.render(r)}</React.Fragment>;
+            const rest = at(undefined);
             return (
               <div key={id} role="listitem" className={`p-3 space-y-2 ${rowCls(r, id)}`} onClick={clickRow(r)} {...rowKeyProps(r)}>
                 <div className="flex items-start gap-2">
                   {selection && <input type="checkbox" checked={selection.selected.has(id)} onChange={() => toggleOne(id)} aria-label={selection.label?.(r) ?? tr('Seleziona la riga')} className="mt-0.5 cursor-pointer" />}
                   <div className="flex-1 min-w-0 text-sm">{primary?.render(r)}</div>
+                  {at('aside').map((c) => <div key={c.key} className="shrink-0 text-right">{plain(c)}</div>)}
                 </div>
+                {at('inline').length > 0 && <div className="flex flex-wrap gap-x-3 gap-y-0.5">{at('inline').map((c) => <div key={c.key}>{plain(c)}</div>)}</div>}
+                {at('line').map((c) => <div key={c.key} className="min-w-0 break-words">{plain(c)}</div>)}
                 {rest.length > 0 && (
                   <dl className="grid grid-cols-[minmax(84px,auto)_1fr] gap-x-3 gap-y-1">
                     {rest.map((c) => (
@@ -328,7 +339,7 @@ export function DataTable<T, K extends string>({
         type="button"
         onClick={() => setSort({ key: sort.key, dir: sort.dir === 'asc' ? 'desc' : 'asc' })}
         aria-label={sort.dir === 'asc' ? tr('Ordine crescente: passa a decrescente') : tr('Ordine decrescente: passa a crescente')}
-        className="inline-flex shrink-0 items-center gap-1 px-2.5 py-2 rounded-md border border-field bg-white font-medium text-slate-700 cursor-pointer"
+        className={buttonClass('secondary', 'sm', 'shrink-0')}
       >
         {sort.dir === 'asc' ? <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" /> : <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />}
         {sort.dir === 'asc' ? tr('Crescente') : tr('Decrescente')}

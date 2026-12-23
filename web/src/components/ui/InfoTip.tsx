@@ -48,7 +48,7 @@ export function InfoTip({ about, children }: { about: string; children: React.Re
         onBlur={hide}
         onClick={show}
         onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); hide(); } }}
-        className="inline-flex size-6 items-center justify-center rounded-full text-muted hover:text-brand cursor-help focus-visible:outline-2 focus-visible:outline-sky-600"
+        className="inline-flex size-6 items-center justify-center rounded-full text-muted hover:text-brand cursor-help focus-ring"
       >
         <Info className="w-3.5 h-3.5" aria-hidden="true" />
       </button>

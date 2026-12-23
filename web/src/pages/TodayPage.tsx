@@ -45,11 +45,11 @@ function Row({ to, title, meta, note, tone = 'text-muted', contact }: { contact?
       {note && <span className={`shrink-0 text-xs tabular-nums ${tone}`}>{note}</span>}
     </div>
   );
-  const main = to ? <Link to={to} className="block focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-600">{body}</Link> : body;
+  const main = to ? <Link to={to} className="block focus-ring-inset">{body}</Link> : body;
   return (
     <div className="flex flex-wrap items-center justify-end hover:bg-slate-50">
       <div className="flex-1 min-w-48">{main}</div>
-      {contact && <span className="shrink-0 mr-2"><ContactBar compact clientId={contact.clientId} name={title} phone={contact.contactPhone} email={contact.contactEmail} /></span>}
+      {contact && <span className="shrink-0 mr-2"><ContactBar clientId={contact.clientId} name={title} phone={contact.contactPhone} email={contact.contactEmail} /></span>}
     </div>
   );
 }
@@ -111,7 +111,7 @@ export function TodayPage() {
             <Link to="/clienti/nuovo-da-documento" className={buttonClass('secondary')}>
               <FileUp className="w-3.5 h-3.5" /> {tr('Da bolletta')}
             </Link>
-            <Link to="/clienti?nuovo=1" className={buttonClass('primary')}>
+            <Link to="/clienti?nuovo=1" className={buttonClass(steps && !hidden ? 'secondary' : 'primary')}>
               <UserPlus className="w-3.5 h-3.5" /> {tr('Nuovo cliente')}
             </Link>
           </>

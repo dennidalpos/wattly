@@ -84,11 +84,14 @@ export function ScopeNotice({ pathname }: { pathname: string }) {
   );
 }
 
-/** Provenienza di una riga; compare solo se ci sono più mandati o portali e, salvo `always`, se si vedono tutti insieme. */
-export function OriginTag({ origin, always = false }: { origin?: string | null; always?: boolean }) {
+/**
+ * Provenienza di una riga; compare solo se ci sono più mandati o portali e, salvo `always`, se si vedono tutti insieme.
+ * Con `supplier` tace quando ripeterebbe il nome del fornitore (mandato diretto).
+ */
+export function OriginTag({ origin, always = false, supplier }: { origin?: string | null; always?: boolean; supplier?: string }) {
   const { scope, choices } = useScope();
   const c = choices.length > 1 && (always || !scope) ? choices.find((x) => x.key === origin) : undefined;
-  return c ? <div className="text-xs text-muted" title={detailOf(c)}>{nameOf(c)}</div> : null;
+  return c && nameOf(c) !== supplier ? <div className="text-xs text-muted min-[87.5rem]:whitespace-nowrap" title={detailOf(c)}>{nameOf(c)}</div> : null;
 }
 
 /** Come `OriginTag`, per le righe in cui serve il solo testo. */

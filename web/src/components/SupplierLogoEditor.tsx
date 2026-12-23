@@ -84,7 +84,7 @@ function SiteLogoPanel({ name, source, onClose, onPick }: { name: string; source
           <ul className="mt-4 grid grid-cols-2 gap-2">
             {found.choices.map((c, i) => (
               <li key={c.url}>
-                <button type="button" onClick={() => onPick(c.image, found.site)} aria-label={tr('Usa il logo {{n}}', { n: i + 1 })} title={c.url} className="w-full h-24 p-2 rounded-md border border-line bg-(--logo-paper) hover:border-brand cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-600">
+                <button type="button" onClick={() => onPick(c.image, found.site)} aria-label={tr('Usa il logo {{n}}', { n: i + 1 })} title={c.url} className="w-full h-24 p-2 rounded-md border border-line bg-(--logo-paper) hover:border-brand cursor-pointer focus-ring">
                   <img src={c.image} alt="" className="w-full h-full object-contain keep-colors" />
                 </button>
               </li>

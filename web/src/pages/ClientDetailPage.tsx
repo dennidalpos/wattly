@@ -117,21 +117,22 @@ export function ClientDetailPage() {
   const email = data.client.email || data.client.emailAmm;
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link to="/clienti" onClick={(e) => guardLink(e, '/clienti')} aria-label={tr('Torna all\'elenco clienti')} title={tr('Torna all\'elenco clienti')} className="p-2 rounded-md border border-field bg-white hover:bg-slate-50 text-slate-700">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-start gap-3 min-w-0">
+          <Link to="/clienti" onClick={(e) => guardLink(e, '/clienti')} aria-label={tr('Torna all\'elenco clienti')} title={tr('Torna all\'elenco clienti')} className="p-2 rounded-md border border-field bg-white hover:bg-slate-50 text-slate-700 focus-ring">
             <ArrowLeft className="w-4 h-4" />
           </Link>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl font-semibold text-slate-900">{data.client.displayName}</h1>
-            </div>
+          <div className="min-w-0">
+            <h1 className="text-xl font-semibold text-slate-900 break-words">{data.client.displayName}</h1>
             <p className="text-xs text-muted">
               <ClientTypeLabel type={data.client.clientType} /> · {tr('Agente titolare:')} {data.agent?.fullName || 'N/D'}
             </p>
-            {(phone || email) && <p className="mt-0.5 text-xs flex flex-wrap gap-x-3 gap-y-1"><span><PhoneLinks value={phone} /></span><EmailLink value={email} /></p>}
-            <div className="mt-2"><ContactBar clientId={clientId} name={data.client.displayName} phone={phone} email={email} onLogged={() => void load()} /></div>
+            <div className="text-xs flex flex-wrap items-center gap-x-3">
+              {phone && <span><PhoneLinks value={phone} /></span>}
+              <EmailLink value={email} />
+              <span className="-ml-1.5 max-md:-ml-2"><ContactBar clientId={clientId} name={data.client.displayName} phone={phone} email={email} onLogged={() => void load()} /></span>
+            </div>
           </div>
         </div>
 
@@ -143,14 +144,6 @@ export function ClientDetailPage() {
             {copiedCrm ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
             {copiedCrm ? tr('Copiato') : tr('Copia dati')}
           </Button>
-          <Link
-            to={`/offerte/pda?clientId=${id}`}
-            onClick={(e) => guardLink(e, `/offerte/pda?clientId=${id}`)}
-            className={buttonClass('secondary')}
-          >
-            <FileText className="w-4 h-4" />
-            {tr('Compila PDA')}
-          </Link>
           <Link
             to={`/offerte/modulo?clientId=${id}`}
             onClick={(e) => guardLink(e, `/offerte/modulo?clientId=${id}`)}

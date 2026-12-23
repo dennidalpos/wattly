@@ -103,7 +103,7 @@ export function MapButton({ address, labelled = false }: { address?: string | nu
       onClick={(e) => { e.stopPropagation(); open(address); }}
       title={tr('Mostra sulla mappa')}
       aria-label={labelled ? undefined : tr('Mostra sulla mappa: {{address}}', { address })}
-      className="inline-flex shrink-0 items-center gap-1 rounded p-0.5 max-md:p-2 align-middle text-xs font-semibold text-brand hover:bg-sky-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-600"
+      className="inline-flex shrink-0 items-center gap-1 rounded p-0.5 max-md:p-2 max-md:-my-1.5 align-middle text-xs font-semibold text-brand hover:bg-sky-100 cursor-pointer focus-ring"
     >
       <MapPin className="w-3.5 h-3.5" aria-hidden="true" />{labelled && tr('Mostra sulla mappa')}
     </button>

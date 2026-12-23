@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
 import type { IssueLevel } from '@shared/issues';
@@ -7,6 +7,7 @@ import { MapButton } from '../components/AddressMap';
 import { useAuth } from '../context/AuthContext';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { Button, cardClass, Checkbox, DataTable, EmptyState, FilterBar, LoadError, PageHeader, PageSkeleton, useDataTable, useToast, type DataColumn, type FilterDef } from '../components/ui';
+import { countClients } from '../lib/format';
 import { acceptIssue, issueDetail, issueLabel, issueTo, type IssueGroup } from '../lib/issues';
 import { tr } from '../i18n';
 
@@ -16,34 +17,64 @@ const LEVELS: Array<{ key: IssueLevel; title: string; hint: string; tone: string
   { key: 'facoltativi', title: tr('Facoltativi'), hint: tr('Utili ma non indispensabili: documento, IBAN, consumo, data firma.'), tone: 'bg-slate-100 text-slate-700' }
 ];
 
-const columns: DataColumn<IssueGroup, 'client' | 'issue' | 'detail' | 'agent'>[] = [
-  { key: 'client', label: tr('Cliente'), required: true, primary: true, sortValue: (g) => g.clientName, render: (g) => <Link to={issueTo(g)} className="inline-block max-md:py-1 font-semibold text-brand-strong hover:underline">{g.clientName}</Link> },
-  { key: 'issue', label: tr('Cosa sistemare'), sortValue: (g) => issueLabel(g.code), render: (g) => <>{issueLabel(g.code)}{g.refs.length > 1 && g.area !== 'cliente' && <span className="text-muted"> × {g.refs.length}</span>}</> },
-  { key: 'detail', label: tr('Dettaglio'), className: 'break-words md:max-w-80', render: (g) => <>{issueDetail(g) || '—'}{g.addresses?.map((a) => <MapButton key={a} address={a} />)}<OtherClient g={g} /></> },
-  { key: 'agent', label: tr('Agente'), sortValue: (g) => g.agentName || '', render: (g) => g.agentName || '—' }
-];
-const ownColumns = columns.filter((c) => c.key !== 'agent');
-
 /** Altra scheda con lo stesso codice. */
 export function OtherClient({ g }: { g: IssueGroup }) {
   if (!g.other) return null;
   return <div className="text-muted">{g.other.id ? <Link to={`/clienti/${g.other.id}`} className="text-brand underline">{g.other.name}</Link> : tr('Scheda di un altro agente')}</div>;
 }
 
-function LevelSection({ level, rows, wide, onAccept }: { level: (typeof LEVELS)[number]; rows: IssueGroup[]; wide: boolean; onAccept: (g: IssueGroup) => Promise<void> }) {
+/** Cliente con tutto ciò che c'è da sistemare in un livello. */
+interface ClientIssueRow { clientId: number; clientName: string; agentName: string | null; issues: IssueGroup[] }
+
+function byClient(issues: IssueGroup[]): ClientIssueRow[] {
+  const rows = new Map<number, ClientIssueRow>();
+  for (const g of issues) {
+    const row = rows.get(g.clientId);
+    if (row) row.issues.push(g);
+    else rows.set(g.clientId, { clientId: g.clientId, clientName: g.clientName, agentName: g.agentName, issues: [g] });
+  }
+  return [...rows.values()];
+}
+
+/** Un problema: porta alla linguetta dove si sistema, con il dettaglio e il pulsante per accettarlo. */
+function IssueLine({ g, onAccept }: { g: IssueGroup; onAccept: (g: IssueGroup) => Promise<void> }) {
+  const detail = issueDetail(g);
+  const action = g.accepted ? tr('Rimetti in elenco') : tr('Va bene così');
+  return (
+    <li className="flex items-start justify-between gap-3">
+      <div className="min-w-0 break-words">
+        <Link to={issueTo(g)} className="inline-block max-md:py-1 text-slate-900 hover:underline">{issueLabel(g.code)}</Link>
+        {g.refs.length > 1 && g.area !== 'cliente' && <span className="text-muted"> × {g.refs.length}</span>}
+        {detail && <span className="text-muted"> {detail}</span>}
+        {g.addresses?.map((a) => <MapButton key={a} address={a} />)}
+        <OtherClient g={g} />
+      </div>
+      <Button variant="link" className="shrink-0 max-md:p-2" aria-label={`${action}: ${issueLabel(g.code)}, ${g.clientName}`} onClick={() => void onAccept(g)}>{action}</Button>
+    </li>
+  );
+}
+
+function LevelSection({ level, issues, wide, onAccept }: { level: (typeof LEVELS)[number]; issues: IssueGroup[]; wide: boolean; onAccept: (g: IssueGroup) => Promise<void> }) {
   const [open, setOpen] = useState(level.key !== 'facoltativi');
-  const table = useDataTable({ rows, columns: wide ? columns : ownColumns, rowKey: (g) => `${g.clientId}-${g.code}-${g.accepted}`, sortPersistKey: `issues.${level.key}`, defaultSort: { key: 'client' } });
+  const rows = useMemo(() => byClient(issues), [issues]);
+  const columns = useMemo<DataColumn<ClientIssueRow, 'client' | 'issue' | 'agent'>[]>(() => [
+    { key: 'client', label: tr('Cliente'), required: true, primary: true, className: 'md:w-64', sortValue: (r) => r.clientName, render: (r) => <Link to={`/clienti/${r.clientId}`} className="inline-block max-md:py-1 font-semibold text-brand-strong hover:underline">{r.clientName}</Link> },
+    { key: 'issue', card: 'line', label: tr('Cosa sistemare'), sortValue: (r) => issueLabel(r.issues[0].code), render: (r) => <ul className="max-w-xl space-y-1">{r.issues.map((g) => <IssueLine key={`${g.code}-${g.accepted}`} g={g} onAccept={onAccept} />)}</ul> },
+    ...(wide ? [{ key: 'agent' as const, card: 'inline' as const, label: tr('Agente'), className: 'md:w-48 text-slate-600', sortValue: (r: ClientIssueRow) => r.agentName || '', render: (r: ClientIssueRow) => r.agentName || '—' }] : [])
+  ], [wide, onAccept]);
+  const table = useDataTable({ rows, columns, rowKey: (r) => r.clientId, sortPersistKey: `issues.${level.key}`, defaultSort: { key: 'client' } });
   const id = `sanare-${level.key}`;
   return (
     <section className={`${cardClass} overflow-hidden`}>
       <h2>
-        <button type="button" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)} className="w-full flex items-center gap-3 px-4 py-3 text-left cursor-pointer hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-600">
+        <button type="button" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)} className="w-full flex items-center gap-3 px-4 py-3 text-left cursor-pointer hover:bg-slate-50 focus-ring-inset">
           <ChevronDown className={`w-4 h-4 shrink-0 text-muted transition-transform ${open ? '' : '-rotate-90'}`} aria-hidden="true" />
           <span className="flex-1 min-w-0">
             <span className="block text-sm font-semibold text-slate-900">{level.title}</span>
             <span className="block text-xs text-muted">{level.hint}</span>
           </span>
-          <span className={`rounded px-2 py-0.5 text-xs font-semibold tabular-nums ${rows.length ? level.tone : 'bg-emerald-100 text-emerald-800'}`}>{rows.length}</span>
+          {rows.length > 0 && <span className="shrink-0 text-xs text-muted tabular-nums">{countClients(rows.length)}</span>}
+          <span className={`rounded px-2 py-0.5 text-xs font-semibold tabular-nums ${issues.length ? level.tone : 'bg-emerald-100 text-emerald-800'}`}>{issues.length}</span>
         </button>
       </h2>
       {open && (
@@ -51,7 +82,6 @@ function LevelSection({ level, rows, wide, onAccept }: { level: (typeof LEVELS)[
           <DataTable
             table={table}
             caption={level.title}
-            rowActions={(g) => <Button variant="link" className="max-md:p-2" onClick={() => void onAccept(g)}>{g.accepted ? tr('Rimetti in elenco') : tr('Va bene così')}</Button>}
             empty={<EmptyState title={tr('Niente da sistemare qui')} />}
           />
         </div>
@@ -89,12 +119,12 @@ export function IssuesPage() {
       && (!n || [g.clientName, issueLabel(g.code), ...g.details].some((v) => v.toLowerCase().includes(n))));
   }, [issues, q, code, agent, showAccepted]);
 
-  const accept = async (g: IssueGroup) => {
+  const accept = useCallback(async (g: IssueGroup) => {
     try {
       await acceptIssue(g, !g.accepted);
       toast.success(g.accepted ? tr('Rimesso tra le cose da sanare.') : tr('Segnato come va bene così.'));
     } catch (e) { toast.error((e as Error).message); }
-  };
+  }, [toast]);
 
   if (error) return <LoadError message={error} onRetry={() => void load()} />;
   if (!issues) return <PageSkeleton />;
@@ -106,11 +136,11 @@ export function IssuesPage() {
   ];
   return (
     <div className="space-y-4">
-      <PageHeader title={tr('Da sanare')} info={tr('Una riga per cliente e problema. «Va bene così» la toglie dall\'elenco; se il dato cambia ed è ancora sbagliato, torna a vedersi.')} />
+      <PageHeader title={tr('Da sanare')} info={tr('Una riga per cliente, con tutto ciò che c\'è da sistemare. «Va bene così» toglie il problema dall\'elenco; se il dato cambia ed è ancora sbagliato, torna a vedersi.')} />
       <FilterBar compact search={{ value: q, onChange: setQ, placeholder: tr('Cerca cliente o problema...'), label: tr('Cerca tra le cose da sanare') }} filters={filters} resultCount={rows.length} onReset={() => { setQ(''); setCode(''); setAgent(''); }}>
         {(acceptedCount > 0 || showAccepted) && <Checkbox checked={showAccepted} onChange={(e) => setShowAccepted(e.target.checked)}>{tr('Mostra quelle accettate ({{n}})', { n: acceptedCount })}</Checkbox>}
       </FilterBar>
-      {LEVELS.map((l) => <LevelSection key={l.key} level={l} wide={all} rows={rows.filter((g) => g.level === l.key)} onAccept={accept} />)}
+      {LEVELS.map((l) => <LevelSection key={l.key} level={l} wide={all} issues={rows.filter((g) => g.level === l.key)} onAccept={accept} />)}
     </div>
   );
 }

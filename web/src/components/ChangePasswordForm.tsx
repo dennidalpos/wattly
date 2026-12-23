@@ -58,7 +58,7 @@ export function ForcedPasswordChange({ onDone, onLogout, name }: { onDone: () =>
           <p className="text-xs text-muted mt-1">{tr('Scegli una password personale per continuare: quella iniziale o provvisoria serve solo per il primo accesso.')}</p>
         </div>
         <ChangePasswordForm onDone={onDone} />
-        <button onClick={onLogout} className="text-xs text-muted underline cursor-pointer">{tr('Esci')}</button>
+        <Button variant="link" onClick={onLogout} className="text-xs text-muted">{tr('Esci')}</Button>
       </div>
     </div>
   );

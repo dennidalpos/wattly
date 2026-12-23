@@ -17,10 +17,10 @@ export function TabBar({ className = '', children, ...rest }: React.HTMLAttribut
 
 /** Linguetta, pulsante o link: quella aperta ha la riga del colore principale sotto. */
 export function tabClass(active: boolean): string {
-  return `px-3 py-2 text-xs font-medium whitespace-nowrap shrink-0 border-b-2 -mb-px transition-colors cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-600 ${active ? 'border-brand text-brand-strong' : 'border-transparent text-muted hover:text-slate-900'}`;
+  return `px-3 py-2 text-xs font-medium whitespace-nowrap shrink-0 border-b-2 -mb-px transition-colors cursor-pointer focus-ring-inset ${active ? 'border-brand text-brand-strong' : 'border-transparent text-muted hover:text-slate-900'}`;
 }
 
 /** Scelta tra pochi gruppi di un elenco (es. periodi, stati), con il conteggio accanto. */
-export function choiceClass(active: boolean, on = 'bg-sky-100 border-brand text-brand-strong'): string {
-  return `px-3 py-1.5 rounded-md border text-xs font-medium cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${active ? on : 'bg-white border-line text-slate-700 hover:border-field'}`;
+export function choiceClass(active: boolean, on = 'bg-sky-100 border-brand text-brand-strong', padding = 'px-3 py-1.5'): string {
+  return `${padding} rounded-md border text-xs font-medium cursor-pointer transition-colors focus-ring ${active ? on : 'bg-white border-line text-slate-700 hover:border-field'}`;
 }

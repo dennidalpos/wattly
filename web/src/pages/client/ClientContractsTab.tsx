@@ -1,10 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ShieldCheck, Zap } from 'lucide-react';
+import { Plus, ShieldCheck } from 'lucide-react';
 import { missingContract } from '@shared/missing-data';
 import { api } from '../../api/client';
-import { OriginTag } from '../../context/ScopeContext';
-import { SupplierLogo } from '../../components/SupplierLogo';
 import { AttachmentBox } from '../../components/Attachments';
 import { CommodityBadge } from '../../components/CommodityBadge';
 import { ColumnPicker } from '../../components/ColumnPicker';
@@ -14,8 +12,8 @@ import { CONTRACT_STATUSES, operationLabel, StatusBadge, statusLabel } from '../
 import { missingLabels, useConfirmMissing } from '../../components/useConfirmMissing';
 import { EXAMPLE } from '../../lib/examples';
 import { fmtEuro } from '../../lib/format';
-import { Button, DataTable, DateText, Field, Input, SearchInput, Select, SidePanel, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, cardClass } from '../../components/ui';
-import { ContractEditPanel, type ContractRow } from '../contracts/shared';
+import { Button, DataTable, DateText, Field, Input, FilterBar, Select, SidePanel, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, cardClass } from '../../components/ui';
+import { ContractEditPanel, SupplierCell, type ContractRow } from '../contracts/shared';
 import { tr } from '../../i18n';
 
 type Row = Record<string, any>;
@@ -174,12 +172,12 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
   const ctColumns = useMemo<DataColumn<Record<string, any>, CtCol>[]>(() => [
     {
       key: 'supplierName', label: tr('Fornitore / Offerta'), required: true, primary: true, sortValue: (c) => c.supplierName || '',
-      render: (c) => <><div className="font-semibold text-slate-900 flex items-center gap-2"><SupplierLogo name={c.supplierName || ''} />{c.supplierName}</div><div className="text-xs text-muted">{c.offerName || '—'}</div><OriginTag origin={c.origin} always /></>
+      render: (c) => <SupplierCell name={c.supplierName || ''} offer={c.offerName} origin={c.origin} always />
     },
     { key: 'commodity', label: tr('Fornitura / Op.'), className: 'font-medium', sortValue: (c) => `${c.commodity || ''} ${c.operationType || ''}`, render: (c) => <span className="inline-flex items-center gap-1.5"><CommodityBadge commodity={c.commodity} /> {operationLabel(c.operationType)}</span> },
     { key: 'signDate', label: tr('Stipula'), className: 'whitespace-nowrap', sortValue: (c) => c.signDate || '', render: (c) => <DateText value={c.signDate} /> },
     {
-      key: 'expiryDate', label: tr('Scadenza CE'), className: 'font-semibold whitespace-nowrap', sortValue: (c) => c.expiryDate || (c.isIndefinite ? '9998-12-31' : '9999-12-31'),
+      key: 'expiryDate', label: tr('Scadenza CE'), className: 'whitespace-nowrap', card: 'aside', sortValue: (c) => c.expiryDate || (c.isIndefinite ? '9998-12-31' : '9999-12-31'),
       render: (c) => (c.expiryDate ? <DateText value={c.expiryDate} relative={['ATTIVO', 'SCADUTO'].includes(c.status)} /> : (c.isIndefinite ? tr('Indeterminato') : tr('Da attivazione')))
     },
     { key: 'status', label: tr('Stato'), sortValue: (c) => c.status || '', render: (c) => <StatusBadge status={c.status} /> },
@@ -203,12 +201,6 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
-        <Button onClick={() => setShowCtForm(true)} variant="primary">
-          <Zap className="w-4 h-4" /> {tr('Nuova pratica')}
-        </Button>
-      </div>
-
       <SidePanel
         open={showCtForm}
         width="max-w-lg"
@@ -297,21 +289,20 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
         </div>
       </SidePanel>
 
+      <FilterBar
+        search={{ value: ctSearch, onChange: setCtSearch, placeholder: tr('Filtra fornitore, offerta, note, CRM...'), label: tr('Cerca pratiche') }}
+        filters={[
+          { key: 'commodity', label: tr('Fornitura'), value: ctCommFilter, onChange: setCtCommFilter, allLabel: tr('Tutte le forniture'), options: ['LUCE', 'GAS', 'DUAL'].map((value) => ({ value, label: tr(value) })) },
+          { key: 'status', label: tr('Stato'), value: ctStatusFilter, onChange: setCtStatusFilter, allLabel: tr('Tutti gli stati'), options: CONTRACT_STATUSES.map((value) => ({ value, label: statusLabel(value) })) }
+        ]}
+        resultCount={filteredContracts.length}
+        onReset={() => { setCtSearch(''); setCtCommFilter(''); setCtStatusFilter(''); }}
+      >
+        <ColumnPicker cols={ctTable.cols} />
+        <Button onClick={() => setShowCtForm(true)} variant="primary"><Plus className="w-4 h-4" /> {tr('Nuova pratica')}</Button>
+      </FilterBar>
+
       <div className={`${cardClass} overflow-hidden`}>
-        <div className="p-3 border-b border-line bg-head grid grid-cols-1 md:grid-cols-4 gap-2.5 text-xs">
-          <SearchInput className="md:col-span-2" label={tr('Cerca pratiche')} value={ctSearch} onChange={(e) => setCtSearch(e.target.value)} placeholder={tr('Filtra fornitore, offerta, note, CRM...')} />
-          <Select aria-label={tr('Fornitura')} value={ctCommFilter} onChange={(e) => setCtCommFilter(e.target.value)} className="w-auto">
-            <option value="">{tr('Tutte le forniture')}</option>
-            <option value="LUCE">{tr('LUCE')}</option>
-            <option value="GAS">{tr('GAS')}</option>
-            <option value="DUAL">{tr('DUAL')}</option>
-          </Select>
-          <Select aria-label={tr('Stato')} value={ctStatusFilter} onChange={(e) => setCtStatusFilter(e.target.value)} className="w-auto">
-            <option value="">{tr('Tutti gli stati')}</option>
-            {CONTRACT_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
-          </Select>
-          <div className="md:col-span-4 flex justify-end"><ColumnPicker cols={ctTable.cols} /></div>
-        </div>
         <DataTable table={ctTable} rowActions={(c) => <Button variant="link" className="max-md:p-2" onClick={() => openEdit(c)}>{tr('Modifica')}</Button>} caption={tr('Pratiche del cliente')} empty={<div className="px-4 py-6 text-center text-muted">{tr('Nessuna pratica trovata.')}</div>} />
       </div>
       <ContractEditPanel contract={editing} onClose={() => setEditing(null)} onSaved={() => onChanged()} />

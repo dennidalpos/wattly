@@ -26,6 +26,20 @@
   }
 }
 
+/* Contorno di ciò che ha il focus da tastiera; `focus-ring-inset` dove il riquadro intorno lo taglierebbe. */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--color-sky-600);
+    outline-offset: 2px;
+  }
+}
+@utility focus-ring-inset {
+  &:focus-visible {
+    outline: 2px solid var(--color-sky-600);
+    outline-offset: -2px;
+  }
+}
+
 /* Linguette scorrevoli senza barra visibile (Fase 22): si scorrono con dito, rotellina o tastiera. */
 @utility scrollbar-none {
   scrollbar-width: none;

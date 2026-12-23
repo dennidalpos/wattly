@@ -45,11 +45,11 @@ function SupplyAddressCell({ c }: { c: ClientListRow }) {
   if (!c.supplies?.length) return <span className="text-muted">—</span>;
   const shown = c.supplies.slice(0, 3);
   return (
-    <div className="space-y-0.5 max-w-[280px] md:max-w-42 2xl:max-w-72">
+    <div className="space-y-0.5 md:max-w-42 min-[87.5rem]:max-w-56 2xl:max-w-72">
       {shown.map((s, i) => (
         <div key={i} className="flex items-start gap-1.5" title={s.code || ''}>
           <CommodityBadge commodity={s.commodity} />
-          <span className={`truncate ${s.address ? 'text-slate-700' : 'text-muted italic'}`}>{s.address || tr('indirizzo non indicato')}</span>
+          <span className={`${c.supplies.length === 1 ? 'line-clamp-2' : 'truncate'} ${s.address ? 'text-slate-700' : 'text-muted italic'}`}>{s.address || tr('indirizzo non indicato')}</span>
           <MapButton address={s.address} />
         </div>
       ))}
@@ -144,10 +144,10 @@ export function ClientsPage() {
         </>
       )
     },
-    { key: 'nextExpiryDate', label: tr('Pross. scadenza'), className: 'whitespace-nowrap', sortValue: (c) => c.nextExpiryDate || '', render: (c) => <DateText value={c.nextExpiryDate} relative /> },
-    { key: 'clientType', label: tr('Profilo'), sortValue: (c) => c.clientType, render: (c) => <ClientTypeLabel type={c.clientType} /> },
+    { key: 'nextExpiryDate', card: 'aside', label: tr('Pross. scadenza'), className: 'whitespace-nowrap', sortValue: (c) => c.nextExpiryDate || '', render: (c) => <DateText value={c.nextExpiryDate} relative /> },
+    { key: 'clientType', card: 'inline', label: tr('Profilo'), sortValue: (c) => c.clientType, render: (c) => <ClientTypeLabel type={c.clientType} /> },
     {
-      key: 'cfPiva', label: tr('CF / P.IVA'), className: 'font-mono', sortValue: (c) => c.codiceFiscale || c.partitaIva || '',
+      key: 'cfPiva', card: 'inline', label: tr('CF / P.IVA'), className: 'font-mono', sortValue: (c) => c.codiceFiscale || c.partitaIva || '',
       render: (c) => (
         <>
           {c.codiceFiscale && <div>{c.codiceFiscale}</div>}
@@ -155,23 +155,25 @@ export function ClientsPage() {
         </>
       )
     },
-    { key: 'supplyAddress', label: tr('Indirizzo fornitura'), sortValue: (c) => c.supplyAddresses?.[0] || '', render: (c) => <SupplyAddressCell c={c} /> },
+    { key: 'supplyAddress', card: 'line', label: tr('Indirizzo fornitura'), sortValue: (c) => c.supplyAddresses?.[0] || '', render: (c) => <SupplyAddressCell c={c} /> },
     {
       key: 'podPdrList', label: tr('POD / PDR'), defaultVisible: false, className: 'font-mono max-w-[200px] truncate', sortValue: (c) => c.podPdrList || '',
       render: (c) => <span title={c.podPdrList || ''}>{c.podPdrList || <span className="text-muted">—</span>}</span>
     },
     {
-      key: 'contacts', label: tr('Contatti'), sortValue: (c) => c.contactPhone || c.contactEmail || '',
+      key: 'contacts', card: 'line', label: tr('Contatti'), sortValue: (c) => c.contactPhone || c.contactEmail || '',
       render: (c) => (
         <>
-          <div className="md:max-w-32">{c.contactPhone ? <PhoneLinks value={c.contactPhone} /> : '—'}</div>
-          {c.contactEmail && <div className="md:max-w-32"><EmailLink value={c.contactEmail} /></div>}
-          <div className="-ml-1.5"><ContactBar compact clientId={c.id} name={c.displayName} phone={c.contactPhone} email={c.contactEmail} /></div>
+          <div className="-my-1 flex flex-wrap items-center gap-x-1.5 md:max-w-32 min-[87.5rem]:max-w-none">
+            <span>{c.contactPhone ? <PhoneLinks value={c.contactPhone} /> : '—'}</span>
+            <ContactBar clientId={c.id} name={c.displayName} phone={c.contactPhone} email={c.contactEmail} />
+          </div>
+          {c.contactEmail && <div className="max-md:hidden md:max-w-32 min-[87.5rem]:max-w-48"><EmailLink value={c.contactEmail} /></div>}
         </>
       )
     },
     { key: 'docScadenza', label: tr('Scad. documento'), defaultVisible: false, className: 'whitespace-nowrap', sortValue: (c) => c.docScadenza || '', render: (c) => <DateText value={c.docScadenza} relative warnDays={30} /> },
-    { key: 'agentName', label: tr('Agente'), defaultVisible: can(user, 'clients.all'), className: 'text-slate-600', sortValue: (c) => c.agentName || '', render: (c) => c.agentName || '—' }
+    { key: 'agentName', card: 'inline', label: tr('Agente'), defaultVisible: can(user, 'clients.all'), className: 'text-slate-600', sortValue: (c) => c.agentName || '', render: (c) => c.agentName || '—' }
   ], [user]);
   const table = useDataTable({ rows: filteredClients, columns, rowKey: (c) => c.id, persistKey: 'clients', defaultSort: { key: 'displayName' } });
 
