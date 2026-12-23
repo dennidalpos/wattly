@@ -144,7 +144,7 @@ clienti e codici delle forniture. La password della casella è cifrata e va risc
 
 I dati inseriti a mano sono controllati al salvataggio (codice fiscale, P.IVA, IBAN, email, POD/PDR, doppioni anche tra
 agenti): l'errore compare sotto il campo. La stessa persona può avere una scheda privata e una aziendale con lo stesso
-codice fiscale, non di più. *Importa clienti* segue la stessa regola: conta prima la scheda che ha già il POD/PDR, poi il
+codice fiscale, non di più. Un POD è `IT` + 3 cifre + `E` + 8 cifre; quelli di Areti (Roma, `IT002E`) possono finire con 7 cifre e una lettera. *Importa clienti* segue la stessa regola: conta prima la scheda che ha già il POD/PDR, poi il
 tipo indicato dalla riga (colonna del tipo cliente, P.IVA o forma societaria); senza tipo la riga va sulla scheda privata.
 I valori del file che non si riconoscono (codici, date, stati, province) non vengono indovinati: l'esito della riga li elenca e, per le schede
 nuove, restano nelle note. Una riga senza codici va sulla scheda con lo stesso nome solo se è una sola e non ha codice fiscale né P.IVA: l'esito lo dice. Una scheda nuova con lo stesso nome di un'altra, o con le stesse parole in un altro ordine, viene creata con un avviso di possibile doppione. Conviene sempre partire dalla simulazione. Al massimo 5000 righe per file.

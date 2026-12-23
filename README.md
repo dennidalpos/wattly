@@ -50,7 +50,7 @@ versions and licenses.
 
 | Term | Meaning |
 |---|---|
-| POD / PDR | Identifier of an electricity / gas supply point |
+| POD / PDR | Identifier of an electricity / gas supply point. A POD is `IT` + 3 digits + `E` + 8 digits; those of Areti (Rome, `IT002E`) can end with 7 digits and a letter |
 | CTE | *Condizioni tecnico-economiche*: the sheet with the price and conditions of an offer |
 | PDA | *Proposta di abbonamento*: the supplier's contract proposal form |
 | KO | A contract rejected by the supplier |
