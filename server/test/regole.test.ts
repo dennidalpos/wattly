@@ -64,6 +64,10 @@ describe('validazioni', () => {
   test('POD e PDR', () => {
     assert.equal(v.validatePOD('IT001E12345678'), true);
     assert.equal(v.validatePOD('IT001X12345678'), false);
+    assert.equal(v.validatePOD('IT002E1234567A'), true, 'Areti: 7 cifre e una lettera');
+    assert.equal(v.validatePOD('it002e 1234567a'), true);
+    assert.equal(v.validatePOD('IT002E12345678'), true);
+    for (const bad of ['IT001E1234567A', 'IT002E123456A', 'IT002E1234567AB', 'IT002E123456AB']) assert.equal(v.validatePOD(bad), false, bad);
     assert.equal(v.validatePDR('00881234567890'), true);
     assert.equal(v.validatePDR('123'), false);
   });
@@ -118,6 +122,9 @@ describe('lettura bollette', () => {
   test('testo da un\'immagine: codici ripuliti, proposte sempre da verificare', () => {
     assert.equal(fixOcrCodes('POD: 1T001E12345678 e ITO01E1234S67B'), 'POD: IT001E12345678 e IT001E12345678');
     assert.equal(fixOcrCodes('IT 001 E 12345678 9'), 'IT001E12345678 9');
+    assert.equal(fixOcrCodes('1TO02E1234S67A e IT002E1234567B'), 'IT002E1234567A e IT002E1234567B', 'Areti: la lettera finale resta');
+    assert.equal(fixOcrCodes('IT001E1234567A'), 'IT001E1234567A', 'altri distributori: codice dubbio non toccato');
+    assert.deepEqual(analyzeText(text.replace('IT001E12345678', 'IT002E1234567A'), {}).codes.map((c) => c.code).sort(), ['00881234567890', 'IT002E1234567A']);
     assert.equal(fixOcrCodes('IT001E123456789 ITALIA ENERGIA 12'), 'IT001E12345678 ITALIA ENERGIA 12');
     const year = (row: string) => analyzeText(`BOLLETTA\nPOD: IT001E12345678\nConsumo annuo (dal 01.03.2025 al 28.02.2026) F1 F2 F3 Tot. consumo\n${row}`, { ocr: true }).candidates.find((c) => c.field === 'consumoAnnuo')?.value;
     assert.equal(year('1.165 kWh 1.083 kWh 1.985 kWh 4.233 kWh'), '4233');

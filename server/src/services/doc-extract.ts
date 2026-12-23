@@ -371,8 +371,13 @@ const ocrDigits = (s: string) => s.replace(/[OQD]/g, '0').replace(/[Il|]/g, '1')
 /** POD letti da un'immagine ("1T001E…", "ITO01E…", spazi, carattere di controllo in coda) riportati alla forma normale. */
 export function fixOcrCodes(text: string): string {
   return text.replace(
-    /(?<![A-Za-z0-9])[I1l|]\s?[T7]7?\s?([0-9OQDIl|]{3})\s?E\s?([0-9OQDIl|SB]{8})[0-9A-Z]?(?![A-Za-z0-9])/g,
-    (_m, area: string, num: string) => `IT${ocrDigits(area)}E${ocrDigits(num)}`
+    /(?<![A-Za-z0-9])[I1l|]\s?[T7]7?\s?([0-9OQDIl|]{3})\s?E\s?([0-9OQDIl|SB]{7})([0-9A-Zl|])([0-9A-Z]?)(?![A-Za-z0-9])/g,
+    (m, area: string, num: string, last: string, extra: string) => {
+      const start = `IT${ocrDigits(area)}E${ocrDigits(num)}`;
+      // Areti (002): l'ultimo carattere è davvero una lettera, anche se somiglia a una cifra
+      if (start.startsWith('IT002E') && /[A-Z]/.test(last) && !extra) return start + last;
+      return /[0-9OQDIl|SB]/.test(last) ? start + ocrDigits(last) : m;
+    }
   );
 }
 
@@ -458,7 +463,7 @@ export function analyzeText(textIn: string, ctx: ExtractContext = {}): DocAnalys
   // --- Codici POD / PDR
   const codeLines: Array<{ idx: number; commodity: 'LUCE' | 'GAS'; code: string }> = [];
   lines.forEach((l, idx) => {
-    for (const m of l.matchAll(/\b(IT\d{3}E\d{8})[A-Z]?\b/g)) codeLines.push({ idx, commodity: 'LUCE', code: m[1] });
+    for (const m of l.matchAll(/\b(?:(IT\d{3}E\d{8})[A-Z]?|(IT002E\d{7}[A-Z]))\b/g)) codeLines.push({ idx, commodity: 'LUCE', code: m[1] || m[2] });
   });
   lines.forEach((l, idx) => {
     if (!/\bPDR\b|punto di riconsegna|codice pdr/i.test(l)) return;

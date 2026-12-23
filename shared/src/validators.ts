@@ -170,10 +170,11 @@ export function validateIBAN(v?: string | null): { empty: boolean; ok: boolean; 
   return { empty: false, ok: rem === 1, normalized: ib };
 }
 
+/** IT + 3 cifre + E + 8 cifre, con un eventuale carattere di controllo; quelli di Areti (Roma, 002) hanno 7 cifre e una lettera. */
 export function validatePOD(v?: string | null): boolean {
   const s = String(v || '').trim().toUpperCase().replace(/\s+/g, '');
   if (!s) return true;
-  return /^IT\d{3}E\d{8}[A-Z0-9]?$/.test(s);
+  return /^IT(?:\d{3}E\d{8}[A-Z0-9]?|002E\d{7}[A-Z])$/.test(s);
 }
 
 export function validatePDR(v?: string | null): boolean {

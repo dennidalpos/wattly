@@ -277,7 +277,7 @@ function _validateField(rule) {
   } else if (rule === 'sdi') {
     event.value = val.toUpperCase().replace(/\\s+/g, ''); _markField.call(this, f, /^[A-Z0-9]{7}$/.test(event.value), true);
   } else if (rule === 'pod') {
-    event.value = val.toUpperCase().replace(/\\s+/g, ''); _markField.call(this, f, /^IT\\d{3}E\\d{8}[A-Z0-9]?$/.test(event.value), true);
+    event.value = val.toUpperCase().replace(/\\s+/g, ''); _markField.call(this, f, /^IT(?:\\d{3}E\\d{8}[A-Z0-9]?|002E\\d{7}[A-Z])$/.test(event.value), true);
   } else if (rule === 'pdr') {
     event.value = val.replace(/\\s+/g, ''); _markField.call(this, f, /^\\d{14}$/.test(event.value), true);
   } else if (rule === 'cap') {
