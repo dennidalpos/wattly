@@ -3,9 +3,8 @@
 /documentazione/
 /data_prima_del_ripristino_*/
 
-# Copie di sicurezza e copie dei sorgenti
+# Copie di sicurezza
 /backup/
-/copia_app_pre_*/
 
 # Database, chiavi e certificati (ovunque)
 *.db

@@ -4,7 +4,3 @@ import { plugin, type TerritorialCheckParams, type TerritorialCheckResult } from
 export function checkTerritorialSellability(params: TerritorialCheckParams): TerritorialCheckResult {
   return plugin.territorial?.check(params) ?? { status: 'NOT_APPLICABLE', blockers: [], warnings: [], info: [], matches: [] };
 }
-
-export function getTerritorialStats(): { counts: Record<string, number>; total: number; lastUpdatedAt: string | null } {
-  return plugin.territorial?.stats() ?? { counts: {}, total: 0, lastUpdatedAt: null };
-}

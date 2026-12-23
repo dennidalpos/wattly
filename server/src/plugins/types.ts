@@ -77,7 +77,6 @@ export interface TerritorialCheckResult {
 
 export interface TerritorialRules {
   check(params: TerritorialCheckParams): TerritorialCheckResult;
-  stats(): { counts: Record<string, number>; total: number; lastUpdatedAt: string | null };
 }
 
 export interface WattlyPlugin {

@@ -145,7 +145,6 @@ const MESSAGES: Record<string, string> = {
   'Dati non validi': 'Data not valid',
   'Creazione scheda cliente da documento': 'Client record created from a document',
   'Cliente creato da {0} con la lettura assistita del documento{1} ({2} forniture).': 'Client created by {0} with assisted reading of the document{1} ({2} supplies).',
-  'Cliente creato da {0} con la lettura assistita del documento{1} ({2} utenze).': 'Client created by {0} with assisted reading of the document{1} ({2} supplies).',
   'Carica il file Excel esportato dal portale': 'Upload the Excel file exported from the portal',
   'Nessun portale configurato': 'No portal configured',
   'Nessun connettore del portale installato': 'No portal connector installed',

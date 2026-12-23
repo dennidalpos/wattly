@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 /**
  * build-moduli-v3.mjs
- * Genera i due moduli PDF universali compilabili v3.0 (Privati e Aziende/Condomini) in formato A4 (2 pagine),
- * compatibili al 100% con tutti i campi di backup-v2.0 + estensioni autorevoli per gli 11 fornitori a mandato.
+ * Genera i due moduli PDF universali compilabili v3.0 (Privati e Aziende/Condomini) in formato A4 (2 pagine).
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';

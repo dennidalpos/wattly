@@ -3,7 +3,7 @@ import { asc, eq } from 'drizzle-orm';
 import { db, sqlite } from '../db/connection.js';
 import { suppliers } from '../db/schema.js';
 import { can, canAccessAll, requireAuth, requirePermission } from '../middleware/auth.js';
-import { checkTerritorialSellability, getTerritorialStats } from '../services/territorial.js';
+import { checkTerritorialSellability } from '../services/territorial.js';
 import { MANDATE_TO_CONFIGURE, ruleSourcesInfo, supplierMandates, territorialSources } from '../services/supplier-info.js';
 import { defaultSupplierRules, refreshCodesText, uniqueSupplierSlug } from '../services/mandates.js';
 import { LOGO_DATA_URL_RE } from '../services/settings.js';
@@ -193,10 +193,6 @@ suppliersRouter.post('/:id/merge-into/:targetId', requirePermission('suppliers.m
     throw e;
   }
   res.json({ ok: true, kept: to, removed: from, counts });
-});
-
-suppliersRouter.get('/territorial-stats', (_req, res) => {
-  res.json(getTerritorialStats());
 });
 
 suppliersRouter.get('/territorial-check', (req, res) => {

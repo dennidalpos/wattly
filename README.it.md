@@ -342,7 +342,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   `persistKey` ricorda le scelte dell'utente e non va cambiata. Nelle schede su telefono una colonna il cui valore si capisce da solo prende `card` (`aside`, `inline` o `line`) e perde l'etichetta visibile. Il fornitore di una pratica è una `SupplierCell`, la scelta tra poche voci usa `choiceClass`, il contorno da tastiera è `focus-ring` o `focus-ring-inset`. `DataTable` sta in un riquadro a scorrimento se l'utente lo preferisce
   (`scroll={false}` per le tabelle di poche righe); gli altri elenchi lunghi vanno in `ScrollBox`.
 - **Preferenze di aspetto**: `web/src/lib/ui-prefs.ts` (chiavi `ui.*`) mette tema, colore, testo e densità come attributi di `<html>` (all'uscita `clearLook` tiene solo il colore e mette il tema scuro per la pagina di accesso);
-  i colori dei temi sono in `web/src/theme-prefs.css` (scuro: le scale Tailwind si rovesciano, i fondi pieni restano scuri). Usare le
+  i colori dei temi sono in `web/src/theme-prefs.css` (scuro: le scale Tailwind si rovesciano, i fondi pieni restano scuri; solo i colori già usati, uno nuovo va aggiunto lì). Usare le
   classi di colore di Tailwind e i colori `brand`, `muted`… senza valori scritti a mano, così valgono in tutti i temi. Modifiche rapide in `SidePanel`. Testo minimo 12 px (`text-xs`).
 - **Scheda cliente**: dati comuni in `pages/ClientDetailPage.tsx`, una linguetta per file in `pages/client/`; quelle con un modulo
   restano montate (nascoste con `hidden`), così ciò che si è scritto non si perde cambiando linguetta.
