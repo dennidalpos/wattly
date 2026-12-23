@@ -229,12 +229,24 @@ describe('database', () => {
   test('base alla versione 4: arriva la tabella dei loghi', async () => {
     const { applyVersionedMigrations, checkSchema, currentVersion } = await import('../src/db/versions.js');
     const { sqlite } = await import('../src/db/connection.js');
-    sqlite.exec('DROP TABLE supplier_logos; DELETE FROM db_version WHERE version >= 5');
+    sqlite.exec('DROP TABLE supplier_logos; DROP TABLE accepted_issues; DROP TABLE address_positions; DELETE FROM db_version WHERE version >= 5');
     assert.equal(currentVersion(), 4);
     applyVersionedMigrations();
     assert.deepEqual(checkSchema(), []);
   });
-  test('loghi: il manuale vale sempre, quello tolto dal portale non torna, l\'unione lo conserva', async () => {
+  test('base alla versione 5: i loghi restano, uno per origine', async () => {
+    const { applyVersionedMigrations, checkSchema } = await import('../src/db/versions.js');
+    const { sqlite } = await import('../src/db/connection.js');
+    sqlite.exec(`DROP TABLE supplier_logos; DROP TABLE accepted_issues; DROP TABLE address_positions; DELETE FROM db_version WHERE version >= 6;
+      CREATE TABLE supplier_logos (slug TEXT PRIMARY KEY, type TEXT NOT NULL, data BLOB, version TEXT NOT NULL, origin TEXT NOT NULL, updated_at TEXT NOT NULL);
+      INSERT INTO supplier_logos VALUES ('uno', 'image/png', x'0102', 'v1', 'PORTALE', '2026-12-01'), ('due', 'image/png', NULL, 'v2', 'PORTALE', '2026-12-01')`);
+    applyVersionedMigrations();
+    assert.deepEqual(checkSchema(), []);
+    assert.deepEqual(sqlite.prepare('SELECT slug, origin, version, data IS NULL AS vuoto FROM supplier_logos ORDER BY slug').all().map((r) => ({ ...r })), [
+      { slug: 'due', origin: 'PORTALE', version: 'v2', vuoto: 1 }, { slug: 'uno', origin: 'PORTALE', version: 'v1', vuoto: 0 }]);
+    sqlite.exec('DELETE FROM supplier_logos');
+  });
+  test('loghi: portale, poi sito, poi a mano; quello tolto dal portale non torna, l\'unione li conserva', async () => {
     const L = await import('../src/services/supplier-logos.js');
     const png = (n: number) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20, n)]);
     assert.equal(L.saveSupplierLogo('alfa', Buffer.from('<html><script>1</script></html>'), 'MANUALE'), false, 'non è un\'immagine');
@@ -248,6 +260,15 @@ describe('database', () => {
     assert.equal(L.wantsPortalLogo('alfa'), false, 'tolto a mano: non si riscarica');
     assert.ok(L.saveSupplierLogo('alfa', png(2), 'MANUALE'));
     assert.equal(L.wantsPortalLogo('alfa'), false);
+    assert.deepEqual(L.getSupplierLogo('alfa')?.data, png(2));
+    assert.ok(L.saveSupplierLogo('alfa', png(3), 'SITO', 'https://www.example.com'));
+    assert.deepEqual(L.getSupplierLogo('alfa')?.data, png(3), 'il sito viene prima di quello a mano');
+    assert.ok(L.saveSupplierLogo('alfa', png(4), 'PORTALE'));
+    assert.deepEqual(L.getSupplierLogo('alfa')?.data, png(4), 'il portale viene prima del sito');
+    assert.deepEqual(L.listSupplierLogos().logos.map((l) => [l.slug, l.origin, l.hasOwn]), [['alfa', 'PORTALE', true]]);
+    L.removeSupplierLogo('alfa');
+    assert.deepEqual(L.getSupplierLogo('alfa')?.data, png(3));
+    L.removeSupplierLogo('alfa');
     L.mergeSupplierLogos('alfa', 'beta');
     assert.deepEqual(L.getSupplierLogo('beta')?.data, png(2));
     assert.equal(L.getSupplierLogo('alfa'), null);

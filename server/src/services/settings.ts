@@ -16,6 +16,8 @@ export interface AppSettings {
   backupKeep: number;
   /** Logo dell'organizzazione come data URL (PNG, JPEG, WebP o SVG, al massimo 512 KB); vuoto = icona di Wattly. */
   orgLogo: string;
+  /** Mappa degli indirizzi con OpenStreetMap: spenta, nessun indirizzo esce dal server. */
+  mapsEnabled: boolean;
 }
 
 const DEFAULTS: AppSettings = {
@@ -29,7 +31,8 @@ const DEFAULTS: AppSettings = {
   backupHour: 13,
   backupDir: '',
   backupKeep: 14,
-  orgLogo: ''
+  orgLogo: '',
+  mapsEnabled: true
 };
 
 /** Impostazioni che vedono solo gli amministratori (percorsi del server). */

@@ -72,6 +72,39 @@ const MIGRATIONS: Migration[] = [
         updated_at TEXT NOT NULL
       )`);
     }
+  },
+  {
+    version: 6,
+    name: 'One supplier logo per origin, accepted issues, address positions',
+    up: () => {
+      sqlite.exec(`CREATE TABLE supplier_logos_v6 (
+        slug TEXT NOT NULL,
+        type TEXT NOT NULL,
+        data BLOB,
+        version TEXT NOT NULL,
+        origin TEXT NOT NULL,
+        source TEXT,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (slug, origin)
+      );
+      INSERT INTO supplier_logos_v6 (slug, type, data, version, origin, updated_at) SELECT slug, type, data, version, origin, updated_at FROM supplier_logos;
+      DROP TABLE supplier_logos;
+      ALTER TABLE supplier_logos_v6 RENAME TO supplier_logos;
+      CREATE TABLE IF NOT EXISTS accepted_issues (
+        client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+        issue_key TEXT NOT NULL,
+        user_id INTEGER,
+        accepted_at TEXT NOT NULL,
+        PRIMARY KEY (client_id, issue_key)
+      );
+      CREATE TABLE IF NOT EXISTS address_positions (
+        address_key TEXT PRIMARY KEY,
+        lat REAL,
+        lon REAL,
+        approx INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL
+      )`);
+    }
   }
 ];
 

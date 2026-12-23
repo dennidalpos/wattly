@@ -156,6 +156,8 @@ export async function openBrowser() {
     });
     await cmd('Page.enable');
     await cmd('Network.enable');
+    // Le prove non chiedono nulla a siti esterni: le immagini della mappa restano vuote
+    await cmd('Network.setBlockedURLs', { urls: ['*openstreetmap.org*'] });
     await cmd('Runtime.enable');
     await cmd('Page.addScriptToEvaluateOnNewDocument', { source: `(${pageHelpers})()` });
 

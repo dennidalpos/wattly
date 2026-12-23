@@ -2,16 +2,16 @@ import React, { useEffect, useState } from 'react';
 import { Save } from 'lucide-react';
 import { api, fieldErrorOf, type FieldError } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
-import { Button, Field, Input, LoadError, PageSkeleton, useFormSnapshot, useToast, CardHeader, cardClass } from '../../components/ui';
+import { Button, Checkbox, Field, Input, LoadError, PageSkeleton, useFormSnapshot, useToast, CardHeader, cardClass } from '../../components/ui';
 import { LogoSection } from './LogoSection';
 import { tr } from '../../i18n';
 
-interface OrgSettings { orgName: string; orgSubtitle: string; agencyName: string; expiryWarningDays: number }
-const pick = (s: OrgSettings): OrgSettings => ({ orgName: s.orgName, orgSubtitle: s.orgSubtitle, agencyName: s.agencyName, expiryWarningDays: s.expiryWarningDays });
+interface OrgSettings { orgName: string; orgSubtitle: string; agencyName: string; expiryWarningDays: number; mapsEnabled: boolean }
+const pick = (s: OrgSettings): OrgSettings => ({ orgName: s.orgName, orgSubtitle: s.orgSubtitle, agencyName: s.agencyName, expiryWarningDays: s.expiryWarningDays, mapsEnabled: s.mapsEnabled });
 
 /** Dati e logo dell'organizzazione. I portali e il loro aggiornamento stanno in Mandati e portali → Portali. */
 export function OrgSettingsPage() {
-  const { refresh } = useAuth();
+  const { refresh, reloadOrg } = useAuth();
   const toast = useToast();
   const [s, setS] = useState<OrgSettings | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -36,6 +36,7 @@ export function OrgSettingsPage() {
       setS(v); markSaved(v);
       toast.success(tr('Impostazioni salvate.'));
       void refresh();
+      void reloadOrg();
     } catch (e2) {
       const fe = fieldErrorOf(e2);
       if (fe.field) setErr(fe); else toast.error(fe.text);
@@ -54,6 +55,10 @@ export function OrgSettingsPage() {
             <Field label={tr('Sottotitolo')} error={errOf('orgSubtitle')}><Input value={s.orgSubtitle} onChange={(e) => setS({ ...s, orgSubtitle: e.target.value })} /></Field>
             <Field className="sm:col-span-2" label={tr('Ragione sociale mandataria')} error={errOf('agencyName')} info={tr('Sulle PDA compare l\'agenzia del mandato dell\'agente per quel fornitore. Questo nome vale solo se l\'agente non ha un mandato con un\'agenzia.')}><Input value={s.agencyName} onChange={(e) => setS({ ...s, agencyName: e.target.value.toUpperCase() })} /></Field>
             <Field label={tr('Avviso scadenze forniture (giorni prima)')} error={errOf('expiryWarningDays')} info={tr('Vale per Oggi e per «Da ricontattare» nello Scadenzario.')}><Input type="number" min={15} max={365} value={s.expiryWarningDays} onChange={(e) => setS({ ...s, expiryWarningDays: Number(e.target.value) })} /></Field>
+          </div>
+          <div>
+            <Checkbox checked={s.mapsEnabled} onChange={(e) => setS({ ...s, mapsEnabled: e.target.checked })}>{tr('Mappa degli indirizzi con OpenStreetMap')}</Checkbox>
+            <p className="mt-1 text-xs text-muted">{tr('Aprendo la mappa si invia a OpenStreetMap solo l\'indirizzo, mai nomi o codici. Le posizioni trovate restano salvate qui.')}</p>
           </div>
           <Button type="submit" variant="primary" size="sm" loading={busy} icon={<Save className="w-3.5 h-3.5" />}>{tr('Salva')}</Button>
         </div>

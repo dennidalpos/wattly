@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { BookOpen, ShieldCheck } from 'lucide-react';
 import { api, can } from '../api/client';
 import { SupplierLogo } from '../components/SupplierLogo';
-import { SupplierLogoEditor } from '../components/SupplierLogoEditor';
+import { OtherSupplierLogos, SupplierLogoEditor } from '../components/SupplierLogoEditor';
 import { useAuth } from '../context/AuthContext';
 import { RuleSources, type RuleSourcesInfo } from '../components/RuleSources';
 import { fmtDate } from '../lib/format';
@@ -106,6 +106,7 @@ export function SuppliersRulesPage() {
                 <option value="ko">{tr('Ordina: Più KO')}</option>
               </Select>
             </div>
+            {can(user, 'suppliers.manage') && <OtherSupplierLogos />}
           </div>
 
           <ScrollBox height="screen" className="divide-y divide-line">

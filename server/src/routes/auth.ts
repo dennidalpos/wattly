@@ -48,7 +48,7 @@ function registerFailure(key: string): void {
 // Dati pubblici per la schermata di accesso (nome organizzazione, versione del logo se c'è)
 authRouter.get('/public-info', (_req, res) => {
   const s = getSettings();
-  res.json({ orgName: s.orgName, orgSubtitle: s.orgSubtitle, logoVersion: getOrgLogo()?.version ?? null });
+  res.json({ orgName: s.orgName, orgSubtitle: s.orgSubtitle, logoVersion: getOrgLogo()?.version ?? null, mapsEnabled: s.mapsEnabled });
 });
 
 /**

@@ -37,6 +37,7 @@ settingsRouter.put('/', requirePermission('settings.manage'), (req, res) => {
     agencyName: z.string().trim().max(120).optional(),
     autoSyncEnabled: z.boolean().optional(),
     autoSyncHour: z.number().int().min(0).max(23).optional(),
+    mapsEnabled: z.boolean().optional(),
     expiryWarningDays: z.number().int().min(15).max(365).optional(),
     backupEnabled: z.boolean().optional(),
     backupHour: z.number().int().min(0).max(23).optional(),

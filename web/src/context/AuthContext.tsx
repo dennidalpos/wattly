@@ -6,6 +6,8 @@ import { tr } from '../i18n';
 interface OrgInfo {
   orgName: string;
   orgSubtitle: string;
+  /** Mappa degli indirizzi accesa in Impostazioni → Organizzazione */
+  mapsEnabled: boolean;
   /** Indirizzo del logo dell'organizzazione (cambia quando cambia il logo), null senza logo. */
   logoUrl: string | null;
 }
@@ -21,7 +23,7 @@ interface AuthCtx {
   reloadOrg: () => Promise<void>;
 }
 
-const DEFAULT_ORG: OrgInfo = { orgName: 'Wattly', orgSubtitle: '', logoUrl: null };
+const DEFAULT_ORG: OrgInfo = { orgName: 'Wattly', orgSubtitle: '', logoUrl: null, mapsEnabled: false };
 
 const AuthContext = createContext<AuthCtx>({
   user: null,
@@ -40,10 +42,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const loadOrg = async () => {
     try {
-      const info = await api<{ orgName: string; orgSubtitle: string; logoVersion: string | null }>('/api/auth/public-info');
+      const info = await api<{ orgName: string; orgSubtitle: string; logoVersion: string | null; mapsEnabled: boolean }>('/api/auth/public-info');
       setOrg({
         orgName: info.orgName,
         orgSubtitle: tr(info.orgSubtitle),
+        mapsEnabled: info.mapsEnabled,
         logoUrl: info.logoVersion ? `/api/auth/org-logo?v=${encodeURIComponent(info.logoVersion)}` : null
       });
       document.title = info.orgName;

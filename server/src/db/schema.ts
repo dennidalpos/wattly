@@ -578,13 +578,39 @@ export const mandatePlans = sqliteTable(
   (t) => [index('idx_mandate_plans_mandate').on(t.mandateId, t.supplierId)]
 );
 
-/** Loghi dei fornitori: data NULL = logo del portale tolto a mano, da non riscaricare. */
-export const supplierLogos = sqliteTable('supplier_logos', {
-  slug: text('slug').primaryKey(),
-  type: text('type').notNull(),
-  data: blob('data', { mode: 'buffer' }),
-  version: text('version').notNull(),
-  origin: text('origin').notNull(), // MANUALE | PORTALE
+/** Loghi dei fornitori, uno per origine: data NULL = logo del portale tolto a mano, da non riscaricare. */
+export const supplierLogos = sqliteTable(
+  'supplier_logos',
+  {
+    slug: text('slug').notNull(),
+    type: text('type').notNull(),
+    data: blob('data', { mode: 'buffer' }),
+    version: text('version').notNull(),
+    origin: text('origin').notNull(), // PORTALE | SITO | MANUALE
+    source: text('source'), // sito da cui è stato preso
+    updatedAt: text('updated_at').notNull()
+  },
+  (t) => [primaryKey({ columns: [t.slug, t.origin] })]
+);
+
+/** Segnalazioni di "Da sanare" che l'utente ha segnato come "va bene così". */
+export const acceptedIssues = sqliteTable(
+  'accepted_issues',
+  {
+    clientId: integer('client_id').notNull().references(() => clients.id, { onDelete: 'cascade' }),
+    issueKey: text('issue_key').notNull(),
+    userId: integer('user_id'),
+    acceptedAt: text('accepted_at').notNull()
+  },
+  (t) => [primaryKey({ columns: [t.clientId, t.issueKey] })]
+);
+
+/** Posizione degli indirizzi già cercati: lat NULL = non trovato; approx = solo il comune. */
+export const addressPositions = sqliteTable('address_positions', {
+  addressKey: text('address_key').primaryKey(),
+  lat: real('lat'),
+  lon: real('lon'),
+  approx: integer('approx').notNull().default(0),
   updatedAt: text('updated_at').notNull()
 });
 

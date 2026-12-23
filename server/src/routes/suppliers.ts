@@ -7,7 +7,8 @@ import { checkTerritorialSellability, getTerritorialStats } from '../services/te
 import { MANDATE_TO_CONFIGURE, ruleSourcesInfo, supplierMandates, territorialSources } from '../services/supplier-info.js';
 import { defaultSupplierRules, refreshCodesText, uniqueSupplierSlug } from '../services/mandates.js';
 import { LOGO_DATA_URL_RE } from '../services/settings.js';
-import { getSupplierLogo, listSupplierLogos, mergeSupplierLogos, removeSupplierLogo, saveSupplierLogo } from '../services/supplier-logos.js';
+import { findSiteLogos } from '../services/site-logos.js';
+import { getSupplierLogo, isKnownSupplier, listSupplierLogos, mergeSupplierLogos, removeSupplierLogo, saveSupplierLogo } from '../services/supplier-logos.js';
 
 export const suppliersRouter = Router();
 suppliersRouter.use(requireAuth);
@@ -82,7 +83,7 @@ suppliersRouter.get('/', async (req, res, next) => {
 // ---------------- Loghi ----------------
 
 suppliersRouter.get('/logos', (_req, res) => {
-  res.json({ logos: listSupplierLogos() });
+  res.json(listSupplierLogos());
 });
 
 /** Un SVG aperto da solo non può eseguire script: CSP sandbox e nessuna risorsa esterna (come il logo dell'organizzazione). */
@@ -98,10 +99,17 @@ suppliersRouter.get('/logo/:slug', (req, res) => {
 
 suppliersRouter.put('/logo/:slug', requirePermission('suppliers.manage'), (req, res) => {
   const slug = String(req.params.slug).toLowerCase();
-  if (!sqlite.prepare('SELECT 1 FROM suppliers WHERE LOWER(slug) = ?').get(slug)) { res.status(404).json({ error: 'Fornitore non trovato' }); return; }
+  if (!isKnownSupplier(slug)) { res.status(404).json({ error: 'Fornitore non trovato' }); return; }
   const m = LOGO_DATA_URL_RE.exec(String(req.body?.image || ''));
-  if (!m || !saveSupplierLogo(slug, Buffer.from(m[2], 'base64'), 'MANUALE')) { res.status(400).json({ error: 'Logo: immagine PNG, JPEG, WebP o SVG fino a 512 KB' }); return; }
+  // Scelto tra le immagini del sito del fornitore: si ricorda da quale sito
+  const site = typeof req.body?.site === 'string' && /^https:\/\/\S{4,300}$/.test(req.body.site) ? req.body.site : null;
+  if (!m || !saveSupplierLogo(slug, Buffer.from(m[2], 'base64'), site ? 'SITO' : 'MANUALE', site)) { res.status(400).json({ error: 'Logo: immagine PNG, JPEG, WebP o SVG fino a 512 KB' }); return; }
   res.json({ ok: true });
+});
+
+/** Immagini del sito del fornitore che possono essere il logo: sceglie l'utente, qui non si salva nulla. */
+suppliersRouter.post('/logo-from-site', requirePermission('suppliers.manage'), async (req, res) => {
+  res.json(await findSiteLogos(String(req.body?.site || '')));
 });
 
 suppliersRouter.delete('/logo/:slug', requirePermission('suppliers.manage'), (req, res) => {

@@ -22,6 +22,9 @@ other than 3000.
 - New interface texts go through `tr()` and have an English entry in `web/src/i18n/en.json`.
 - README screenshots are in `docs/images`: retake them with `npm run schermate` (made-up data only) when a screen shown there changes noticeably.
 - No real data in commits: no databases, client documents, keys or certificates (`data/` is excluded by `.gitignore`).
+- No third-party material in commits: supplier logos, price lists, PDF templates, map images, fonts or pictures you do not own. Each agent adds
+  them to their own installation, where they stay in `data/`. `npm run controllo` (also part of `npm run verifica` and of the GitHub checks) refuses images,
+  documents and private files that are not expected: run it before every push, and check by eye that the text has no personal data.
 - No agency or supplier names in interface texts: they come from the settings and the catalog. Code for a specific supplier or
   portal belongs in a private module.
 

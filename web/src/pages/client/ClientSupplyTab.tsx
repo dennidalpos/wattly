@@ -3,6 +3,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { validateCAP, validateGasProfile, validatePDR, validatePOD, validateProv } from '@shared/validators';
 import { missingSupply } from '@shared/missing-data';
 import { api, ApiError, fieldErrorOf, type FieldError } from '../../api/client';
+import { MapButton } from '../../components/AddressMap';
 import { AttachmentBox } from '../../components/Attachments';
 import { CommodityBadge } from '../../components/CommodityBadge';
 import { ComuneAutocomplete } from '../../components/ComuneAutocomplete';
@@ -325,7 +326,7 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
               <div>{tr('Fornitore attuale:')} <span className="font-medium text-slate-800">{sp.fornitoreAttuale || '—'}</span></div>
               <div>{tr('Mercato:')} <span className="font-medium text-slate-800">{sp.mercatoAttuale ? tr(sp.mercatoAttuale) : '—'}</span></div>
               <div>{tr('Consumo:')} <span className="font-medium">{sp.consumoAnnuo || '—'}</span></div>
-              <div>{tr('Indirizzo:')} <span className="font-medium">{addressOf(sp, client) || '—'}</span></div>
+              <div>{tr('Indirizzo:')} <span className="font-medium">{addressOf(sp, client) || '—'}</span> <MapButton address={addressOf(sp, client)} /></div>
             </div>
             {sp.notes && <div className="text-muted italic">{sp.notes}</div>}
             <SupplyPdaFields sp={sp} onSaved={onChanged} />

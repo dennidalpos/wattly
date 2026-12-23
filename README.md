@@ -140,6 +140,8 @@ supply codes. The mailbox password is stored encrypted and must be entered again
 |---|---|
 | **Today** | Only what needs action: KO contracts (from the portal and entered by hand), status changes, supplies and identity documents about to expire. On a new installation it shows the **Getting started** steps. |
 | **Clients** | View, update and add clients. The steps at the top of each record (details, supply, check, PDA, contract, outcome) highlight the next one for the client's situation: new contract, KO, renewal due, signed and to be uploaded, waiting for the outcome, expired document. Tabs: details, supplies, contracts, notes and history, attachments. A new client can also be started from a bill. |
+| **To fix** | Everything wrong or missing in the records, in three levels: *To correct* (invalid codes, possible duplicates, expired contracts still open), *To complete* (contacts, addresses, POD/PDR, mandate) and *Optional*. |
+| **Map** | The clients' supplies on an OpenStreetMap map. |
 | **Contracts** | *Expiry schedule* (only supplies with an expiry date, nearest first; already expired at the bottom), *Contracts* (all), *Status on the portal*, *Summary* (totals of clients, expiries and contracts; commissions with the same figures as *Amounts*). |
 | **Commissions** | *Amounts* (paid, to be invoiced, in progress, lost to a KO; with a portal connected, also the totals counted as on its dashboard), *Plans from the portal*, *Mandate plans* entered by hand when no portal is connected. |
 | **Offers and forms** | Principals' CTEs and forms, prefilled PDAs, data collection form and its PDF templates, principals' rules, feasibility check. |
@@ -187,8 +189,17 @@ supply codes. The mailbox password is stored encrypted and must be entered again
 confirmation; the client record keeps pointing it out. Wrong codes and duplicate clients stay blocked. A contract always needs a client and a supplier.
 
 **CTEs and forms**: the thumbnail and the name open the document inside Wattly, from the copy already downloaded; from there it can be downloaded or
-opened at its original web address. Excel and Word files are download only. Each supplier shows its **logo**, uploaded in *Principals' rules* or taken from
-the portal connector when it provides one: the uploaded one always wins. Without a logo the initials are shown.
+opened at its original web address. Excel and Word files are download only. Each supplier shows its **logo**: the portal connector's
+one if there is one, otherwise the one you picked from the supplier's website (*Principals' rules → Get from website*), otherwise the one you uploaded.
+Remove the automatic one to use your own. Without a logo the initials are shown. Logos belong to their owners: they stay in your installation's data
+and are never part of this repository.
+
+**To fix**: the menu shows how many things are wrong. Each row opens the right tab of the client; *Accept as is* takes it off the list, and it comes back if
+the value changes and is still wrong. The client record shows the same notice. Past supplies read from a bill are not asked for a mandate or signature date.
+
+**Map**: the icon beside an address shows it on a map ([Leaflet](https://leafletjs.com), © OpenStreetMap contributors). Only the address is sent to OpenStreetMap,
+never names or codes, and the position found is saved. The **Map** page sends the addresses not looked up yet, one per second, only after you confirm. Map images
+come from OpenStreetMap too. Switch it all off in **Settings → Organisation**.
 
 **Contacting clients**: *Call*, *WhatsApp*, *Telegram* and *Email* are on the client record, the client list, *Today* and the *Expiry schedule*. The message
 (offer, expiry reminder, missing documents or free text) opens already written and can be edited; files are downloaded and attached by hand.

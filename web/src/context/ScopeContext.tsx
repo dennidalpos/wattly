@@ -68,7 +68,7 @@ export function ScopeMenu() {
 }
 
 /** Pagine in cui la scelta filtra i dati. */
-const SCOPED = /^\/($|pratiche(\/|$)|provvigioni\/importi|offerte\/modulistica|strumenti\/esporta)/;
+const SCOPED = /^\/($|da-sanare$|pratiche(\/|$)|provvigioni\/importi|offerte\/modulistica|strumenti\/esporta)/;
 
 /** In cima alle pagine filtrate: cosa si sta vedendo e come tornare a vedere tutto. */
 export function ScopeNotice({ pathname }: { pathname: string }) {

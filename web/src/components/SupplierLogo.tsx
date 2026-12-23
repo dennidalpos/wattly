@@ -1,10 +1,12 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { api } from '../api/client';
 
-export interface SupplierLogoInfo { slug: string; version: string; origin: 'MANUALE' | 'PORTALE'; names: string[] }
+export interface SupplierLogoInfo { slug: string; version: string; origin: 'PORTALE' | 'SITO' | 'MANUALE'; source: string | null; hasOwn: boolean; names: string[] }
+export interface OtherSupplier { slug: string; name: string }
 
 // Un solo elenco per tutta l'app: le righe di una tabella non chiedono ognuna la propria
 let logos: SupplierLogoInfo[] | null = null;
+let others: OtherSupplier[] = [];
 let loading = false;
 const listeners = new Set<() => void>();
 const norm = (s: string) => s.trim().toLowerCase();
@@ -12,15 +14,24 @@ const norm = (s: string) => s.trim().toLowerCase();
 export async function reloadSupplierLogos(): Promise<void> {
   loading = true;
   try {
-    logos = (await api<{ logos: SupplierLogoInfo[] }>('/api/suppliers/logos')).logos;
+    const r = await api<{ logos: SupplierLogoInfo[]; others: OtherSupplier[] }>('/api/suppliers/logos');
+    others = r.others;
+    logos = r.logos;
     listeners.forEach((l) => l());
   } catch { /* senza elenco restano le iniziali: si riprova alla prossima pagina */ } finally {
     loading = false;
   }
 }
 
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+
+/** Fornitori scritti solo in pratiche o documenti, senza scheda in Regole mandanti. */
+export function useOtherSuppliers(): OtherSupplier[] {
+  return useSyncExternalStore(subscribe, () => others);
+}
+
 export function useSupplierLogo({ slug, name }: { slug?: string | null; name?: string | null }): SupplierLogoInfo | undefined {
-  const list = useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => logos);
+  const list = useSyncExternalStore(subscribe, () => logos);
   useEffect(() => { if (!logos && !loading) void reloadSupplierLogos(); }, []);
   return list?.find((l) => (slug ? l.slug === norm(slug) : Boolean(name) && l.names.some((n) => norm(n) === norm(name!))));
 }

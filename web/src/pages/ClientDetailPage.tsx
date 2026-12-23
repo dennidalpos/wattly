@@ -12,6 +12,7 @@ import { ClientContractsTab, type MandateOpt, type SupplierOpt } from './client/
 import { ClientMediaTab } from './client/ClientMediaTab';
 import { ClientSupplyTab } from './client/ClientSupplyTab';
 import { ClientTimelineTab } from './client/ClientTimelineTab';
+import { ClientIssues } from './client/ClientIssues';
 import { ClientSteps } from './client/ClientSteps';
 import { tr } from '../i18n';
 
@@ -162,6 +163,7 @@ export function ClientDetailPage() {
       </div>
 
       <ClientSteps clientId={clientId} data={data} tab={tab} />
+      <ClientIssues clientId={clientId} data={data} />
 
       {/* Linguette */}
       <TabBar role="navigation" aria-label={tr('Scheda cliente')}>

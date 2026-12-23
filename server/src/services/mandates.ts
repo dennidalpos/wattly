@@ -300,15 +300,17 @@ export function ensurePortalMandate(userId: number, portalId: number, create = t
 }
 
 /** Slug univoco per un nuovo fornitore inserito da un agente. */
+export const nameToSlug = (name: string): string =>
+  name
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40) || 'fornitore';
+
 export function uniqueSupplierSlug(name: string): string {
-  const base =
-    name
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 40) || 'fornitore';
+  const base = nameToSlug(name);
   let slug = base;
   for (let i = 2; sqlite.prepare('SELECT 1 FROM suppliers WHERE slug = ?').get(slug); i++) slug = `${base}-${i}`;
   return slug;

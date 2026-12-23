@@ -4,6 +4,7 @@
 // Serve l'interfaccia compilata (npm run build). Cartella dati temporanea, dati inventati.
 // Uso (dalla cartella del progetto): node tests/ui_e2e.mjs
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createDemoData } from '../scripts/dati-demo.mjs';
@@ -13,7 +14,17 @@ import { fakeHeic } from './heic.mjs';
 
 const PASSWORD = 'AdminProva2027';
 const DATA = tempDataDir('wattly_ui_');
-const srv = startServer(DATA, 3430);
+// Servizio di mappe finto: conosce le vie di Mantova, delle altre città solo il comune
+const askedMap = [];
+const mapServer = http.createServer((req, res) => {
+  const q = new URL(req.url, 'http://localhost').searchParams;
+  askedMap.push(req.url);
+  const inMantova = (q.get('city') || '').toUpperCase() === 'MANTOVA';
+  res.setHeader('Content-Type', 'application/json');
+  res.end(JSON.stringify(q.get('street') && !inMantova ? [] : [{ lat: String(inMantova ? 45.15 + askedMap.length / 1000 : 45.4), lon: inMantova ? '10.79' : '10.99' }]));
+});
+await new Promise((ok) => mapServer.listen(3431, '127.0.0.1', ok));
+const srv = startServer(DATA, 3430, { WATTLY_GEOCODER_URL: 'http://127.0.0.1:3431/search' });
 const c = checker();
 const { check } = c;
 let browser;
@@ -41,7 +52,7 @@ function portalData(clients) {
 }
 
 const PAGES = [
-  '/', '/clienti', '/clienti/nuovo-da-documento',
+  '/', '/clienti', '/clienti/nuovo-da-documento', '/da-sanare', '/mappa',
   '/pratiche/scadenze', '/pratiche/contratti', '/pratiche/portale', '/pratiche/riepilogo',
   '/provvigioni/importi', '/provvigioni/portale', '/provvigioni/mandati',
   '/offerte/modulistica', '/offerte/pda', '/offerte/modulo', '/offerte/modelli', '/offerte/regole', '/offerte/verifica',
@@ -610,6 +621,75 @@ try {
       }
     }),
 
+    group('Da sanare', async () => {
+      const p = await browser.newPage({ width: 1280, height: 900 });
+      await p.signIn(srv.base, 'colori', PASSWORD);
+      const { client } = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'SANARE', nome: 'PROVA', email: 'sanare@example.com' })).body;
+      await A.call('POST', '/api/supply-points', { clientId: client.id, commodity: 'LUCE' });
+      await p.goto(`${srv.base}/da-sanare`);
+      check(await p.eval("[...document.querySelectorAll('main section h2 button')].map((b) => b.getAttribute('aria-expanded')).join() === 'true,true,false'"), 'da sanare: tre livelli, facoltativi chiusi');
+      const rows = "[...document.querySelectorAll('main tbody tr')].filter((r) => r.textContent.includes('SANARE')).map((r) => r.children[1].textContent).sort().join(',')";
+      await p.fill('Cerca tra le cose da sanare', 'sanare prova');
+      const found = "[...document.querySelectorAll('main tbody tr')].filter((r) => r.cells.length > 1)";
+      await p.until(`${found}.length === 3`, 'ricerca');
+      check(await p.eval(rows) === 'Codice POD / PDR,Codice fiscale,Indirizzo di residenza o della sede', 'da sanare: cosa manca al cliente', await p.eval(rows));
+      await p.eval("[...document.querySelectorAll('main tbody tr')].find((r) => r.textContent.includes('Codice fiscale')).querySelector('td:last-child button').click()");
+      await p.until(`${found}.length === 2`, 'riga accettata tolta');
+      await p.goto(`${srv.base}/clienti/${client.id}`);
+      await p.until("document.querySelector('main details summary')?.textContent.includes('2 da completare')", 'avviso nella scheda');
+      await p.eval("document.querySelector('main details summary').click()");
+      check(await p.eval("[...document.querySelectorAll('main details li a')].map((a) => a.getAttribute('href')).join()") === `/clienti/${client.id},/clienti/${client.id}/utenze`, 'da sanare: l\'avviso porta alla linguetta giusta');
+      const mine = (await A.call('GET', `/api/issues?clientId=${client.id}`)).body.issues;
+      check(mine.find((g) => g.code === 'codiceFiscale').accepted === true, 'da sanare: accettato e salvato');
+      check((await A.call('POST', '/api/issues/accept', { clientId: 999999, code: 'iban' })).status === 404, 'da sanare: cliente inesistente');
+      check(p.errors.length === 0, 'da sanare: nessun errore JavaScript', p.errors[0]);
+      await A.call('DELETE', `/api/clients/${client.id}`);
+    }),
+
+    group('Mappa', async () => {
+      const p = await browser.newPage({ width: 1280, height: 900 });
+      await p.signIn(srv.base, 'colori', PASSWORD);
+      await p.goto(`${srv.base}/mappa`);
+      const { places } = (await A.call('GET', '/api/map/supplies')).body;
+      check(places.length > 0 && askedMap.length === 0, 'mappa: aprendo la pagina non parte nessuna richiesta', String(askedMap.length));
+      await p.click('button', 'Cerca gli indirizzi');
+      await p.until("document.querySelector('dialog[open]')?.textContent.includes('OpenStreetMap')", 'conferma');
+      check(askedMap.length === 0, 'mappa: prima della conferma non parte nulla');
+      await p.eval("[...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent.includes('Cerca gli indirizzi')).click()");
+      await p.until("!document.querySelector('main progress') && !__t.text().includes('non sono ancora stati cercati') && document.querySelectorAll('.map-dot').length > 1", 'indirizzi sulla mappa', 60000);
+      check(await p.eval("document.querySelectorAll('.map-dot-approx').length") > 0, 'mappa: chi ha solo il comune è segnato come approssimato');
+      check(askedMap.every((u) => !/PRT|IT001E|cognome|SRL/i.test(decodeURIComponent(u))), 'mappa: escono solo gli indirizzi', askedMap[0]);
+      const n = askedMap.length;
+      await p.eval("document.querySelector('.leaflet-marker-icon').click()");
+      await p.until("!!document.querySelector('.leaflet-popup a.map-client')", 'riquadro con i clienti');
+      await p.eval("document.querySelector('.leaflet-popup a.map-client').click()");
+      await p.until("/^\\/clienti\\/\\d+\\/utenze$/.test(location.pathname)", 'scheda aperta dalla mappa');
+      await p.goto(`${srv.base}/clienti`);
+      await p.eval("document.querySelector('main tbody button[aria-label^=\"Mostra sulla mappa\"]').click()");
+      await p.until("!!document.querySelector('dialog[open] .map-dot')", 'mappa di un indirizzo');
+      check(askedMap.length === n, 'mappa: un indirizzo già cercato non si richiede');
+      await p.press('Escape');
+      await p.until("!document.querySelector('dialog[open]')", 'finestra chiusa');
+      check(p.errors.length === 0, 'mappa: nessun errore JavaScript', p.errors[0]);
+    }),
+
+    group('Loghi dal sito', async () => {
+      const image = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><path d="M0 0h4v4H0z"/></svg>').toString('base64')}`;
+      const slug = suppliers[1].slug;
+      check((await A.call('PUT', `/api/suppliers/logo/${slug}`, { image, site: 'https://www.example.com' })).status === 200, 'logo dal sito salvato');
+      const l = (await A.call('GET', '/api/suppliers/logos')).body.logos.find((x) => x.slug === slug);
+      check(l?.origin === 'SITO' && l.source === 'https://www.example.com', 'logo: origine e sito ricordati', JSON.stringify(l));
+      check((await A.call('PUT', '/api/suppliers/logo/mai-visto', { image })).status === 404, 'logo: fornitore sconosciuto rifiutato');
+      check((await A.call('POST', '/api/suppliers/logo-from-site', { site: 'http://127.0.0.1:3431' })).status === 400, 'logo: la rete interna non si legge');
+      const p = await browser.newPage();
+      await p.signIn(srv.base, 'colori', PASSWORD);
+      await p.goto(`${srv.base}/offerte/regole?supplier=${slug}`);
+      await p.click('button', 'Prendi dal sito');
+      await p.until("document.querySelector('dialog[open]')?.textContent.includes('Sito ufficiale')", 'pannello del sito');
+      check(p.errors.length === 0, 'loghi dal sito: nessun errore JavaScript', p.errors[0]);
+      await A.call('DELETE', `/api/suppliers/logo/${slug}`);
+    }),
+
     group('Aspetto e menu a icone', async () => {
       const own = session(srv.base, 'UiTest/1.0');
       await A.call('POST', '/api/users', { username: 'icone', password: 'AgenteProva2027', fullName: 'Icone Prova', roleId: await roleId(A, 'admin') });
@@ -932,7 +1012,7 @@ try {
       await p.until("document.documentElement.dataset.theme === 'dark'", 'tema scuro');
       await p.goto(`${srv.base}/impostazioni/crediti`);
       check(await p.eval("document.documentElement.dataset.theme === 'dark'"), 'tema scuro ricordato');
-      check(await p.eval("[...document.querySelectorAll('main tbody tr')].slice(0, 2).map((r) => r.cells[0].textContent.trim()).join()") === 'Node.js,SQLite', 'crediti: prima Node.js e SQLite');
+      check(await p.eval("[...document.querySelectorAll('main tbody tr')].slice(0, 3).map((r) => r.cells[0].textContent.trim()).join()") === 'Node.js,OpenStreetMap,SQLite', 'crediti: prima la piattaforma');
       // Inglese scelto dal menu utente
       await p.click('button', 'Utente: Aspetto Prova');
       await p.until("!!document.querySelector('.app-topbar select')", 'menu utente aperto');
@@ -956,6 +1036,7 @@ try {
 } finally {
   await browser?.close();
   srv.stop();
+  mapServer.close();
   await removeData(DATA);
 }
 console.log(c.ok ? 'INTERFACCIA E2E: TUTTO OK' : 'INTERFACCIA E2E: ERRORI');

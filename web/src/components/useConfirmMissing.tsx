@@ -3,7 +3,7 @@ import type { MissingKey } from '@shared/missing-data';
 import { tr } from '../i18n';
 import { useConfirm } from './ConfirmDialog';
 
-const LABEL: Record<MissingKey, string> = {
+export const MISSING_LABEL: Record<MissingKey, string> = {
   cognome: tr('Cognome'), nome: tr('Nome'), ragioneSociale: tr('Ragione sociale'), codiceFiscale: tr('Codice fiscale'),
   partitaIva: tr('Partita IVA o codice fiscale'), contatto: tr('Cellulare o email'), indirizzo: tr('Indirizzo di residenza o della sede'),
   documento: tr('Numero del documento d\'identità'), iban: 'IBAN', rappresentante: tr('Legale rappresentante'),
@@ -12,7 +12,7 @@ const LABEL: Record<MissingKey, string> = {
   mandato: tr('Mandato'), utenza: tr('Utenza POD/PDR'), offerta: tr('Offerta / CTE'), stato: tr('Stato (sarà Bozza)'), dataFirma: tr('Data firma')
 };
 
-export const missingLabels = (keys: MissingKey[]): string[] => keys.map((k) => LABEL[k]);
+export const missingLabels = (keys: MissingKey[]): string[] => keys.map((k) => MISSING_LABEL[k]);
 
 /**
  * Domanda prima di salvare con dati mancanti: li elenca e lascia andare avanti. Vera se non manca nulla o se si conferma.

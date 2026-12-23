@@ -5,7 +5,7 @@ import { tr } from '../i18n';
 import { useScope } from './ScopeContext';
 import { usePortal } from './PortalContext';
 
-interface Counts { expiring: number; ko: number }
+interface Counts { expiring: number; ko: number; toFix: number }
 const Ctx = createContext<Counts | null>(null);
 
 /** Contatori del menu: gli stessi numeri di Oggi. Si aggiornano cambiando pagina, dopo un salvataggio e dopo il portale. */
@@ -34,10 +34,10 @@ export const useMenuCounts = () => useContext(Ctx);
 /** Numero accanto a una voce del menu; con zero non compare nulla. */
 export function MenuCount({ to }: { to: string }) {
   const counts = useContext(Ctx);
-  const n = to === '/pratiche/scadenze' ? counts?.expiring : to === '/pratiche/contratti' ? counts?.ko : 0;
+  const n = to === '/pratiche/scadenze' ? counts?.expiring : to === '/pratiche/contratti' ? counts?.ko : to === '/da-sanare' ? counts?.toFix : 0;
   if (!n) return null;
-  const ko = to === '/pratiche/contratti';
-  const label = ko ? tr('Pratiche KO: {{n}}', { n }) : tr('Forniture da ricontattare: {{n}}', { n });
+  const ko = to !== '/pratiche/scadenze';
+  const label = to === '/da-sanare' ? tr('Da correggere: {{n}}', { n }) : ko ? tr('Pratiche KO: {{n}}', { n }) : tr('Forniture da ricontattare: {{n}}', { n });
   return (
     <span title={label} className={`shrink-0 rounded px-1.5 text-xs font-medium tabular-nums ${ko ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-900'}`}>
       <span aria-hidden="true">{n}</span><span className="sr-only">{label}</span>

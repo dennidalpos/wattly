@@ -20,7 +20,8 @@ export function securityHeaders(req: Request, res: Response, next: NextFunction)
       "default-src 'self'",
       "script-src 'self'",
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob:",
+      // Unico sito esterno ammesso: le immagini della mappa (Impostazioni → Organizzazione la spegne)
+      "img-src 'self' data: blob: https://tile.openstreetmap.org",
       "font-src 'self' data:",
       "connect-src 'self'",
       "frame-src 'self' blob:",

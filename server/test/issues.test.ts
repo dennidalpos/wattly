@@ -1,0 +1,72 @@
+// Da sanare: livelli, storico delle bollette, doppioni, "va bene così" e permessi dell'agente. Dati inventati.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { after, before, test } from 'node:test';
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_issues_'));
+process.env.APP_DATA_DIR = dir;
+const { sqlite } = await import('../src/db/connection.js');
+const { clientIssues, contractIssues, supplyIssues } = await import('../../shared/src/issues.js');
+const { acceptIssue, issueGroups } = await import('../src/services/issues.js');
+
+const NOW = '2026-12-01T00:00:00.000Z';
+function add(table: string, row: Record<string, string | number | null>): number {
+  const cols = sqlite.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string; type: string; notnull: number; dflt_value: unknown; pk: number }>;
+  const full = { ...row };
+  for (const c of cols) if (!(c.name in full) && c.notnull && c.dflt_value == null && !c.pk) full[c.name] = c.type === 'INTEGER' ? 1 : c.name.endsWith('_at') ? NOW : `${table}-${Math.random()}`;
+  const keys = Object.keys(full);
+  return Number(sqlite.prepare(`INSERT INTO ${table} (${keys.join(',')}) VALUES (${keys.map(() => '?').join(',')})`).run(...keys.map((k) => full[k])).lastInsertRowid);
+}
+const user = (id: number, all: boolean) => ({ id, role: all ? 'admin' : 'agent', permissions: all ? ['clients.all'] : [] }) as unknown as Parameters<typeof issueGroups>[0];
+const ids: Record<string, number> = {};
+
+before(async () => {
+  const { initDatabase } = await import('../src/db/init.js');
+  await initDatabase();
+  ids.anna = add('users', { full_name: 'Anna', username: 'anna-prova' });
+  ids.bruno = add('users', { full_name: 'Bruno', username: 'bruno-prova' });
+  const client = (row: Record<string, string | number | null>) => add('clients', { client_type: 'PRIVATE', ...row });
+  ids.uno = client({ display_name: 'UNO', assigned_agent_id: ids.anna, partita_iva: '123', email: 'uno@example.com' });
+  ids.due = client({ display_name: 'DUE', assigned_agent_id: ids.bruno, cellulare: '3331234567' });
+  add('supply_points', { client_id: ids.uno, commodity: 'LUCE', code: 'IT001E12345678', indirizzo_uguale_principale: 1 });
+  add('supply_points', { client_id: ids.due, commodity: 'LUCE', code: 'it001e12345678', indirizzo_uguale_principale: 1 });
+});
+after(() => { sqlite.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+
+test('livelli: errori da correggere, contatti da completare, IBAN e documento facoltativi', () => {
+  const list = clientIssues({ id: 7, clientType: 'PRIVATE', cognome: 'A', nome: 'B', codiceFiscale: 'SBAGLIATO', residenzaVia: 'V', residenzaComune: 'M', email: 'non-valida' });
+  assert.deepEqual(list.map((i) => [i.code, i.level]), [['cfErrato', 'correggere'], ['emailErrata', 'correggere'], ['documento', 'facoltativi'], ['iban', 'facoltativi']]);
+  assert.deepEqual(clientIssues({ id: 7, clientType: 'PRIVATE', cognome: 'A', nome: 'B', codiceFiscale: 'RSSMRA80A01H501U' }).filter((i) => i.level === 'completare').map((i) => i.code), ['contatto', 'indirizzo']);
+});
+test('pratiche: lo storico delle bollette e le pratiche finite non chiedono mandato né firma', () => {
+  assert.deepEqual(contractIssues({ id: 1, operationType: 'STORICO_BOLLETTA', status: 'ATTIVO', expiryDate: '2027-01-01' }, '2026-12-23'), []);
+  assert.deepEqual(contractIssues({ id: 1, operationType: 'SWITCH', status: 'KO' }, '2026-12-23'), []);
+  assert.deepEqual(contractIssues({ id: 1, operationType: 'STORICO_BOLLETTA', status: 'ATTIVO', expiryDate: '2026-12-01' }, '2026-12-23').map((i) => i.code), ['praticaScaduta']);
+  assert.deepEqual(contractIssues({ id: 1, operationType: 'SWITCH', status: 'ATTIVO', commodity: 'DUAL', offerName: 'X' }, '2026-12-23').map((i) => [i.code, i.level]), [['mandato', 'completare'], ['dataFirma', 'facoltativi']]);
+});
+test('utenza: codice sbagliato, e l\'indirizzo mancante della scheda non si ripete', () => {
+  assert.deepEqual(supplyIssues({ id: 3, commodity: 'GAS', code: '12' }, {}, true).map((i) => i.code), ['codiceUtenzaErrato', 'fornitoreAttuale', 'consumo']);
+  assert.ok(supplyIssues({ id: 3, commodity: 'GAS' }, {}, false).some((i) => i.code === 'indirizzoFornitura'));
+});
+test('ogni agente vede i suoi clienti; il doppio di un altro agente resta senza nome', () => {
+  const admin = issueGroups(user(ids.anna, true), null);
+  assert.equal(admin.find((g) => g.clientId === ids.uno && g.code === 'utenzaDoppia')?.other?.name, 'DUE');
+  const anna = issueGroups(user(ids.anna, false), null);
+  assert.deepEqual([...new Set(anna.map((g) => g.clientId))], [ids.uno]);
+  assert.deepEqual(anna.find((g) => g.code === 'utenzaDoppia')?.other, { id: null, name: null });
+  assert.deepEqual(issueGroups(user(ids.anna, false), null, ids.due), []);
+});
+test('va bene così: vale per quel valore, un nuovo errore torna a vedersi', () => {
+  const anna = user(ids.anna, false);
+  const wrong = () => issueGroups(anna, null, ids.uno).filter((g) => g.code === 'pivaErrata').map((g) => [g.details[0], g.accepted]);
+  assert.deepEqual(wrong(), [['123', false]]);
+  assert.equal(acceptIssue(anna, null, ids.uno, 'pivaErrata', true), 1);
+  assert.deepEqual(wrong(), [['123', true]]);
+  sqlite.prepare("UPDATE clients SET partita_iva = '456' WHERE id = ?").run(ids.uno);
+  assert.deepEqual(wrong(), [['456', false]]);
+  sqlite.prepare("UPDATE clients SET partita_iva = '123' WHERE id = ?").run(ids.uno);
+  assert.equal(acceptIssue(anna, null, ids.uno, 'pivaErrata', false), 1);
+  assert.deepEqual(wrong(), [['123', false]]);
+});

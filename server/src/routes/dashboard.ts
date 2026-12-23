@@ -4,6 +4,7 @@ import { sqlite } from '../db/connection.js';
 import { canAccessAll, requireAuth, type AuthUser } from '../middleware/auth.js';
 import { getSettings } from '../services/settings.js';
 import { contractFilter, contractOrigin, documentFilter, portalRowFilter, portalRowOrigin, scopeOf, type Scope } from '../services/data-scope.js';
+import { issueGroups } from '../services/issues.js';
 import { commissionSummary } from '../services/commissions.js';
 
 export const dashboardRouter = Router();
@@ -145,7 +146,8 @@ function toHandle(user: AuthUser, scope: Scope) {
 /** Contatori del menu: gli stessi numeri di Oggi. */
 dashboardRouter.get('/counts', (req, res) => {
   const { ko, expiringCount } = toHandle(req.user!, scopeOf(req));
-  res.json({ expiring: expiringCount, ko: ko.length });
+  const toFix = issueGroups(req.user!, scopeOf(req)).filter((g) => g.level === 'correggere' && !g.accepted).length;
+  res.json({ expiring: expiringCount, ko: ko.length, toFix });
 });
 
 /**

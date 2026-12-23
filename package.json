@@ -24,6 +24,7 @@
     "schermate": "node scripts/schermate.mjs",
     "prepara": "node scripts/prepara-avvio.mjs",
     "aggiorna": "node scripts/prepara-avvio.mjs --forza",
+    "controllo": "node scripts/controllo-repo.mjs",
     "lint": "oxlint --type-aware --max-warnings=0"
   },
   "devDependencies": {

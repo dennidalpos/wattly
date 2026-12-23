@@ -37,7 +37,7 @@ export class ApiError extends Error {
 
 /** Evento della finestra dopo ogni salvataggio riuscito di clienti, utenze o pratiche (contatori del menu). */
 export const DATA_CHANGED_EVENT = 'wattly:data-changed';
-const CHANGES_DATA = /^\/api\/(clients|contracts|supply-points|io|settings)\b/;
+const CHANGES_DATA = /^\/api\/(clients|contracts|supply-points|io|settings|issues)\b/;
 
 /** Evento della finestra quando il server chiede prima il cambio password (es. pagina già aperta durante l'aggiornamento). */
 export const PASSWORD_CHANGE_EVENT = 'wattly:password-change';

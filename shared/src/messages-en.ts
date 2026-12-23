@@ -3,6 +3,11 @@
  * Le chiavi sono i testi italiani del codice; {0}, {1}… sono le parti variabili. Un testo non in elenco resta com'è.
  */
 const MESSAGES: Record<string, string> = {
+  'OpenStreetMap non risponde: controlla la connessione e riprova tra poco': 'OpenStreetMap is not responding: check the connection and try again shortly',
+  'La mappa è spenta in Impostazioni → Organizzazione': 'The map is switched off in Settings → Organisation',
+  'Indirizzo senza comune: completalo per vederlo sulla mappa': 'Address without a town: complete it to see it on the map',
+  'Scrivi l\'indirizzo del sito del fornitore, per esempio www.esempio.it': 'Enter the address of the supplier\'s website, for example www.example.com',
+  'Il sito non risponde o non permette la lettura: scarica tu il logo e caricalo a mano': 'The website is not responding or does not allow reading: download the logo yourself and upload it',
   'Risorsa API inesistente': 'Unknown API resource',
   'Non autenticato': 'Not signed in',
   'Sessione scaduta o utente disabilitato': 'Session expired or user disabled',

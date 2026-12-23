@@ -12,6 +12,7 @@ const ABOUT: Record<string, { what: string; url: string }> = {
   'react-dom': { what: tr('React per il browser'), url: 'https://react.dev' },
   'react-router-dom': { what: tr('Pagine e indirizzi'), url: 'https://reactrouter.com' },
   i18next: { what: tr('Traduzioni italiano / inglese'), url: 'https://www.i18next.com' },
+  leaflet: { what: tr('Mappa degli indirizzi'), url: 'https://leafletjs.com' },
   'lucide-react': { what: tr('Icone'), url: 'https://lucide.dev' },
   tailwindcss: { what: tr('Stili e colori'), url: 'https://tailwindcss.com' },
   '@tailwindcss/postcss': { what: tr('Stili e colori'), url: 'https://tailwindcss.com' },
@@ -39,7 +40,8 @@ const ABOUT: Record<string, { what: string; url: string }> = {
 /** Componenti di base che non sono pacchetti npm. */
 const PLATFORM = [
   { name: 'Node.js', what: tr('Esegue il server'), license: 'MIT', url: 'https://nodejs.org' },
-  { name: 'SQLite', what: tr('Database (incluso in Node.js)'), license: tr('Pubblico dominio'), url: 'https://sqlite.org' }
+  { name: 'SQLite', what: tr('Database (incluso in Node.js)'), license: tr('Pubblico dominio'), url: 'https://sqlite.org' },
+  { name: 'OpenStreetMap', what: tr('Dati e immagini della mappa'), license: 'ODbL', url: 'https://www.openstreetmap.org/copyright' }
 ];
 
 interface Row { name: string; version: string; license: string; what: string; url: string; where: string; platform?: boolean }

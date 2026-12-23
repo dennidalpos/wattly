@@ -8,6 +8,7 @@ import { missingLabels, useConfirmMissing } from '../components/useConfirmMissin
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { ClientTypeLabel } from '../components/StatusBadge';
 import { CommodityBadge } from '../components/CommodityBadge';
+import { MapButton } from '../components/AddressMap';
 import { ContactBar, EmailLink, PhoneLinks } from '../components/ContactLinks';
 import { ColumnPicker } from '../components/ColumnPicker';
 import { useAuth } from '../context/AuthContext';
@@ -49,6 +50,7 @@ function SupplyAddressCell({ c }: { c: ClientListRow }) {
         <div key={i} className="flex items-start gap-1.5" title={s.code || ''}>
           <CommodityBadge commodity={s.commodity} />
           <span className={`truncate ${s.address ? 'text-slate-700' : 'text-muted italic'}`}>{s.address || tr('indirizzo non indicato')}</span>
+          <MapButton address={s.address} />
         </div>
       ))}
       {c.supplies.length > shown.length && <div className="text-xs text-muted">{tr('+{{n}} altre utenze', { n: c.supplies.length - shown.length })}</div>}

@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { can } from './api/client';
 import { createBrowserRouter, RouterProvider, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { BookOpen, CalendarCheck2, ChevronDown, Euro, Handshake, PanelLeftClose, PanelLeftOpen, Settings, Users, Wrench, X, ClipboardList } from 'lucide-react';
+import { BookOpen, CalendarCheck2, ChevronDown, Euro, Handshake, PanelLeftClose, ListChecks, MapPinned, PanelLeftOpen, Settings, Users, Wrench, X, ClipboardList } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { PortalProvider } from './context/PortalContext';
 import { PreferencesProvider, usePreferencesReady, usePreferencesSynced } from './context/PreferencesContext';
@@ -13,6 +13,8 @@ const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ 
 const ClientsPage = lazy(() => import('./pages/ClientsPage').then((m) => ({ default: m.ClientsPage })));
 const ClientDetailPage = lazy(() => import('./pages/ClientDetailPage').then((m) => ({ default: m.ClientDetailPage })));
 const ContractsPage = lazy(() => import('./pages/ContractsPage').then((m) => ({ default: m.ContractsPage })));
+const IssuesPage = lazy(() => import('./pages/IssuesPage').then((m) => ({ default: m.IssuesPage })));
+const MapPage = lazy(() => import('./pages/MapPage').then((m) => ({ default: m.MapPage })));
 const ExpiriesPage = lazy(() => import('./pages/ExpiriesPage').then((m) => ({ default: m.ExpiriesPage })));
 const CommissionAmountsPage = lazy(() => import('./pages/commissions/CommissionAmountsPage').then((m) => ({ default: m.CommissionAmountsPage })));
 const PortalPlansPage = lazy(() => import('./pages/commissions/PortalPlansPage').then((m) => ({ default: m.PortalPlansPage })));
@@ -46,6 +48,7 @@ import { TabHub, type HubTab } from './components/TabHub';
 import { ChangePasswordForm, ForcedPasswordChange } from './components/ChangePasswordForm';
 import { TopBar } from './components/TopBar';
 import { ContactDialogProvider } from './components/ContactDialog';
+import { AddressMapProvider } from './components/AddressMap';
 import { ConfirmProvider } from './components/ConfirmDialog';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GlobalSearch, useSearchShortcut, type PageLink } from './components/GlobalSearch';
@@ -154,6 +157,8 @@ function Shell() {
   const links: Array<{ to: string; label: string; icon: typeof Users; tabs?: HubTab[] }> = [
     { to: '/', label: tr('Oggi'), icon: CalendarCheck2 },
     { to: '/clienti', label: tr('Clienti'), icon: Users },
+    { to: '/da-sanare', label: tr('Da sanare'), icon: ListChecks },
+    ...(org.mapsEnabled ? [{ to: '/mappa', label: tr('Mappa'), icon: MapPinned }] : []),
     { to: '/pratiche', label: tr('Pratiche'), icon: ClipboardList, tabs: praticheTabs },
     { to: '/provvigioni', label: tr('Provvigioni'), icon: Euro, tabs: provvigioniTabs },
     { to: '/offerte', label: tr('Offerte e moduli'), icon: BookOpen, tabs: offerteTabs },
@@ -234,7 +239,8 @@ function Shell() {
                       className={({ isActive }) => rowClass(isActive, false)}
                     >
                       <Icon className="w-4 h-4 shrink-0" />
-                      <span className={mini ? 'sr-only' : undefined}>{l.label}</span>
+                      <span className={mini ? 'sr-only' : 'flex-1'}>{l.label}</span>
+                      {!mini && <MenuCount to={l.to} />}
                     </NavLink>
                   )}
                   {open && (
@@ -279,6 +285,8 @@ function Shell() {
             <Routes>
               <Route path="/" element={<TodayPage />} />
               <Route path="/clienti" element={<ClientsPage />} />
+              <Route path="/da-sanare" element={<IssuesPage />} />
+              <Route path="/mappa" element={<MapPage />} />
               <Route path="/clienti/nuovo-da-documento" element={<NewClientFromDocPage />} />
               <Route path="/clienti/:id/:tab?" element={<ClientRoute />} />
 
@@ -364,7 +372,9 @@ function Root() {
               <UnsavedChangesProvider>
                 <ErrorBoundary>
                   <ContactDialogProvider>
-                    <Shell />
+                    <AddressMapProvider>
+                      <Shell />
+                    </AddressMapProvider>
                   </ContactDialogProvider>
                 </ErrorBoundary>
               </UnsavedChangesProvider>

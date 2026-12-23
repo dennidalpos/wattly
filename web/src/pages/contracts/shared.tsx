@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
 import { OriginTag } from '../../context/ScopeContext';
+import { MapButton } from '../../components/AddressMap';
 import { SupplierLogo } from '../../components/SupplierLogo';
 import { CommodityBadge } from '../../components/CommodityBadge';
 import { channelLabel, CONTRACT_STATUSES, operationLabel, StatusBadge, statusLabel } from '../../components/StatusBadge';
@@ -70,7 +71,7 @@ export const CONTRACT_COLUMNS: DataColumn<ContractRow, ContractCol>[] = ([
         </>
       )
     },
-    { key: 'supplyAddress', label: tr('Indirizzo fornitura'), className: 'max-w-[260px]', sortValue: (c) => c.supplyAddress || '', render: (c) => c.supplyAddress || <span className="text-muted">—</span> },
+    { key: 'supplyAddress', label: tr('Indirizzo fornitura'), className: 'max-w-[260px]', sortValue: (c) => c.supplyAddress || '', render: (c) => c.supplyAddress ? <>{c.supplyAddress} <MapButton address={c.supplyAddress} /></> : <span className="text-muted">—</span> },
     {
       key: 'supplierName', label: tr('Fornitore / Offerta'), sortValue: (c) => c.supplierName,
       render: (c) => (
