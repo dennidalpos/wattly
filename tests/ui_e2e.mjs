@@ -660,6 +660,18 @@ try {
       await p.until('window.__lists.length > 0', 'elenco ricaricato dopo l\'eliminazione');
       const asked = await p.eval('window.__lists.at(-1)');
       check(asked.includes('category=CTE'), 'modulistica: dopo un\'eliminazione restano i filtri scelti', asked);
+      // Documento locale: miniatura e nome aprono l'anteprima nella pagina
+      const cte = new FormData();
+      for (const [k, v] of Object.entries({ supplierSlug: 'generale', supplierLabel: 'Generale', category: 'CTE' })) cte.append(k, v);
+      cte.append('file', new Blob([await fakeBillPdf({ name: 'CTE PROVA' })]), 'Offerta di prova è.pdf');
+      await A.call('POST', '/api/modulistica/upload', cte);
+      await p.eval("document.querySelector('main form').requestSubmit()");
+      await p.until("document.querySelector('main tbody img')?.naturalWidth > 100", 'miniatura disegnata', 30000);
+      await p.click('button', 'Apri Offerta di prova');
+      const shown = await p.eval("fetch(document.querySelector('dialog iframe').src).then((r) => r.status + ' ' + r.headers.get('content-type') + ' ' + r.headers.get('content-disposition').split(';')[0])");
+      check(shown === '200 application/pdf inline', 'modulistica: miniatura e anteprima dalla copia locale', shown);
+      await p.press('Escape');
+      await p.until("!document.querySelector('dialog[open]')", 'anteprima chiusa');
       await p.choose('Categoria', '');
       await p.eval('window.__fail = /modulistica/');
       await p.eval("document.querySelector('main form').requestSubmit()");

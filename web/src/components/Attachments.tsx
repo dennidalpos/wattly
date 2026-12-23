@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Download, Eye, FileText, Image as ImageIcon, Paperclip, Upload } from 'lucide-react';
 import { api, apiDownloadBlob } from '../api/client';
-import { Button, Dialog, IconButton, useToast } from './ui';
+import { FilePreview, isImageName, isPdfName } from './FilePreview';
+import { Button, IconButton, useToast } from './ui';
 import { tr } from '../i18n';
 
 type Row = Record<string, any>;
@@ -30,8 +31,8 @@ export const categoryLabel = (v: string) => MEDIA_CATEGORIES.find((c) => c.value
 export const ID_DOC_CATEGORIES = ['CI_FRONTE_RETRO', 'PATENTE', 'PASSAPORTO', 'PERMESSO_SOGGIORNO', 'TESSERA_SANITARIA'];
 export const ID_DOC_CATEGORY_OF: Record<string, string> = { CI: 'CI_FRONTE_RETRO', PATENTE: 'PATENTE', PASSAPORTO: 'PASSAPORTO' };
 
-const isPdf = (m: Row) => /\.pdf$/i.test(String(m.originalName || '')) || String(m.mimeType || '').includes('pdf');
-const isImage = (m: Row) => /\.(jpe?g|png|webp|bmp)$/i.test(String(m.originalName || ''));
+const isPdf = (m: Row) => isPdfName(String(m.originalName || '')) || String(m.mimeType || '').includes('pdf');
+const isImage = (m: Row) => isImageName(String(m.originalName || ''));
 const isHeic = (m: Row) => /\.heic$/i.test(String(m.originalName || ''));
 
 /** Foto HEIC: i browser non la disegnano, il server ne prepara una copia JPEG (qualche secondo) o spiega perché non può. */
@@ -61,28 +62,9 @@ function HeicImage({ item }: { item: Row }) {
 /** Finestra di anteprima di un allegato (PDF o immagine). */
 export function MediaPreview({ item, onClose }: { item: Row; onClose: () => void }) {
   return (
-    <Dialog onClose={onClose} aria-label={tr('Anteprima {{originalName}}', { originalName: item.originalName })} className="m-auto w-[calc(100%-2rem)] max-w-4xl max-h-[90dvh] bg-white text-slate-900 rounded-lg overflow-hidden backdrop:bg-black/70">
-      <div className="max-h-[90dvh] flex flex-col">
-        <div className="px-4 py-3 border-b flex items-center justify-between gap-2">
-          <span className="font-semibold text-sm break-all">{item.originalName}</span>
-          <div className="flex gap-2 shrink-0">
-            <Button onClick={() => apiDownloadBlob(`/api/media/${item.id}/download`, {}, item.originalName)} size="xs">{tr('Scarica')}</Button>
-            <Button onClick={onClose} size="xs">{tr('Chiudi')}</Button>
-          </div>
-        </div>
-        <div className="flex-1 overflow-auto bg-slate-100 p-4 flex items-center justify-center">
-          {isPdf(item) ? (
-            <iframe src={`/api/media/${item.id}/view`} className="w-full h-[75vh] bg-white rounded" title={tr('Anteprima PDF')} />
-          ) : isImage(item) ? (
-            <img src={`/api/media/${item.id}/view`} alt={item.originalName} className="max-h-[75vh] object-contain rounded shadow" />
-          ) : isHeic(item) ? (
-            <HeicImage item={item} />
-          ) : (
-            <div className="text-sm text-slate-600">{tr('Anteprima non disponibile per questo formato: usa Scarica.')}</div>
-          )}
-        </div>
-      </div>
-    </Dialog>
+    <FilePreview name={item.originalName} pdf={isPdf(item)} viewUrl={`/api/media/${item.id}/view`} downloadUrl={`/api/media/${item.id}/download`} onClose={onClose}>
+      {isHeic(item) ? <HeicImage item={item} /> : undefined}
+    </FilePreview>
   );
 }
 

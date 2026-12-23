@@ -167,6 +167,7 @@ const MESSAGES: Record<string, string> = {
   'Formato documento non supportato: {0}': 'Unsupported document format: {0}',
   'File obbligatorio': 'File required',
   'Documento modulistica non trovato': 'Form document not found',
+  'Miniatura non disponibile per questo documento': 'No thumbnail for this document',
   'File non presente nell\'archivio interno': 'File not present in the internal archive',
   'Documento non trovato': 'Document not found',
   'PDF base non ancora disponibile.': 'Base PDF not available yet.',

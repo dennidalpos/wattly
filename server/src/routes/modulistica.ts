@@ -1,11 +1,13 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Router } from 'express';
+import { Router, type Request, type Response } from 'express';
 import multer from 'multer';
 import { MODULISTICA_DIR, sqlite } from '../db/connection.js';
 import { HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
+import { contentDisposition, safeFileType } from '../middleware/security.js';
 import { computeOfferStatus } from '../services/offer-status.js';
+import { dropThumbnails, hasThumbnail, thumbnail } from '../services/thumbnails.js';
 
 export const modulisticaRouter = Router();
 modulisticaRouter.use(requireAuth);
@@ -108,7 +110,7 @@ modulisticaRouter.get('/', (req, res) => {
 
   const mappedAll = allRows.map((r) => {
     const dynamicStatus = computeOfferStatus(r.expiry_date, r.offer_status);
-    const hasFile = Boolean(r.local_path && !path.isAbsolute(r.local_path));
+    const localFile = resolveModulisticaPath(r.local_path);
     return {
       id: r.id,
       supplierLabel: r.supplier_label,
@@ -122,7 +124,8 @@ modulisticaRouter.get('/', (req, res) => {
       createdDate: r.created_date,
       expiryDate: r.expiry_date,
       offerStatus: dynamicStatus,
-      isLocal: hasFile || Boolean(r.is_local),
+      isLocal: Boolean(localFile),
+      hasThumb: Boolean(localFile && hasThumbnail(localFile)),
       boxUrl: r.box_url,
       fromPortal: Boolean(r.portal_id || r.box_url),
       syncedAt: r.synced_at
@@ -229,19 +232,43 @@ modulisticaRouter.post('/upload', requirePermission('modulistica.manage'), modUp
   res.status(201).json({ ok: true, id: Number(info.lastInsertRowid) });
 });
 
-modulisticaRouter.get('/:id/download', (req, res) => {
+/** Documento richiesto e suo file nell'archivio interno; se manca risponde da sé e restituisce null. */
+function requestedFile(req: Request, res: Response): { row: ModulisticaDbRow; file: string } | null {
   const id = parseInt(String(req.params.id), 10);
-  if (isNaN(id)) { res.status(400).json({ error: 'ID non valido' }); return; }
-
+  if (isNaN(id)) { res.status(400).json({ error: 'ID non valido' }); return null; }
   const row = sqlite.prepare('SELECT * FROM modulistica_items WHERE id = ? LIMIT 1').get(id) as ModulisticaDbRow | undefined;
-  if (!row) { res.status(404).json({ error: 'Documento modulistica non trovato' }); return; }
+  if (!row) { res.status(404).json({ error: 'Documento modulistica non trovato' }); return null; }
+  const file = resolveModulisticaPath(row.local_path);
+  if (!file) { res.status(404).json({ error: 'File non presente nell\'archivio interno', boxUrl: row.box_url }); return null; }
+  return { row, file };
+}
 
-  const targetResolved = resolveModulisticaPath(row.local_path);
-  if (!targetResolved) {
-    res.status(404).json({ error: 'File non presente nell\'archivio interno', boxUrl: row.box_url });
-    return;
+/** Apertura nella finestra di anteprima: solo PDF e immagini, dal file salvato qui; il resto si scarica. */
+modulisticaRouter.get('/:id/view', (req, res, next) => {
+  const found = requestedFile(req, res);
+  if (!found) return;
+  const { row, file } = found;
+  // Tipo dal file salvato, mai dal nome mostrato
+  const ft = safeFileType(file);
+  res.sendFile(file, { dotfiles: 'allow', headers: { 'Content-Type': ft.type, 'Content-Disposition': contentDisposition(ft.inline ? 'inline' : 'attachment', row.file_name) } }, (err) => { if (err && !res.headersSent) next(err); });
+});
+
+/** Prima pagina in piccolo, creata alla prima richiesta. */
+modulisticaRouter.get('/:id/thumb', async (req, res, next) => {
+  try {
+    const found = requestedFile(req, res);
+    if (!found) return;
+    const thumb = await thumbnail(found.row.id, found.file);
+    if (!thumb) { res.status(404).json({ error: 'Miniatura non disponibile per questo documento' }); return; }
+    res.sendFile(thumb, { dotfiles: 'allow', headers: { 'Content-Type': 'image/webp', 'Cache-Control': 'private, max-age=86400' } }, (err) => { if (err && !res.headersSent) next(err); });
+  } catch (err) {
+    next(err);
   }
-  res.download(targetResolved, row.file_name, { dotfiles: 'allow' });
+});
+
+modulisticaRouter.get('/:id/download', (req, res) => {
+  const found = requestedFile(req, res);
+  if (found) res.download(found.file, found.row.file_name, { dotfiles: 'allow' });
 });
 
 modulisticaRouter.delete('/:id', requirePermission('modulistica.manage'), (req, res) => {
@@ -254,6 +281,7 @@ modulisticaRouter.delete('/:id', requirePermission('modulistica.manage'), (req, 
   if (resolved && fs.existsSync(resolved)) {
     fs.unlinkSync(resolved);
   }
+  dropThumbnails(id);
   sqlite.prepare('DELETE FROM modulistica_items WHERE id = ?').run(id);
   res.json({ ok: true });
 });

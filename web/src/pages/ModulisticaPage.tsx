@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  AlertTriangle, CheckCircle2, Download, ExternalLink, RotateCcw,
+  AlertTriangle, CheckCircle2, Download, ExternalLink, FileSpreadsheet, FileText, RotateCcw,
   Trash2, Upload, XCircle
 } from 'lucide-react';
 import { api, apiDownloadBlob, can } from '../api/client';
@@ -9,6 +9,7 @@ import { useRememberedFilter } from '../context/PreferencesContext';
 import { useAuth } from '../context/AuthContext';
 import { ColumnPicker } from '../components/ColumnPicker';
 import { useConfirm } from '../components/ConfirmDialog';
+import { canPreview, FilePreview } from '../components/FilePreview';
 import { Button, buttonClass, DataTable, DateText, EmptyState, Field, Input, LoadError, SearchInput, Select, SidePanel, Stat, StatRow, useDataTable, useFormSnapshot, useToast, type DataColumn, cardClass } from '../components/ui';
 import { fmtDate, fmtDateTime } from '../lib/format';
 import { tr } from '../i18n';
@@ -27,7 +28,9 @@ interface ModulisticaItem {
   createdDate: string | null;
   expiryDate: string | null;
   offerStatus: 'VALIDA' | 'IN_SCADENZA' | 'SCADUTA' | 'ND';
+  /** Il file è salvato nel gestionale (si apre e si scarica da qui). */
   isLocal: boolean;
+  hasThumb: boolean;
   boxUrl: string | null;
   fromPortal: boolean;
   syncedAt: string;
@@ -44,6 +47,19 @@ interface ModulisticaResponse {
     bySupplier: Array<{ supplierLabel: string; supplierSlug: string | null; total: number; expired: number; expiring30: number }>;
   };
   lastUpdate: string | null;
+}
+
+/** Prima pagina in piccolo, chiesta solo quando la riga si vede; senza miniatura l'icona del tipo di file. */
+function Thumb({ it }: { it: ModulisticaItem }) {
+  const [broken, setBroken] = useState(false);
+  const Icon = /^(XLS|CSV)/i.test(it.fileType || '') ? FileSpreadsheet : FileText;
+  return (
+    <span className="shrink-0 w-11 h-14 rounded border border-line bg-white overflow-hidden flex items-center justify-center">
+      {it.hasThumb && !broken
+        ? <img src={`/api/modulistica/${it.id}/thumb?v=${encodeURIComponent(`${it.sizeKb}-${it.updatedDate || ''}`)}`} alt="" loading="lazy" onError={() => setBroken(true)} className="w-full h-full object-cover object-top" />
+        : <Icon className="w-5 h-5 text-muted" aria-hidden="true" />}
+    </span>
+  );
 }
 
 const CATEGORIES = [
@@ -75,6 +91,7 @@ export function ModulisticaPage() {
   const [fileTypeFilter, setFileTypeFilter] = useRememberedFilter('modulistica.fileType');
   const [q, setQ] = useState('');
   const [showUpload, setShowUpload] = useState(false);
+  const [preview, setPreview] = useState<ModulisticaItem | null>(null);
   const [upSupplierSlug, setUpSupplierSlug] = useState(GENERAL_SLUG);
   const [catalog, setCatalog] = useState<SupplierOption[]>([]);
 
@@ -181,7 +198,21 @@ export function ModulisticaPage() {
     { key: 'category', label: tr('Categoria'), className: 'whitespace-nowrap', sortValue: (it) => it.category, render: (it) => it.category },
     {
       key: 'fileName', label: tr('Documento'), required: true, primary: true, sortValue: (it) => it.fileName,
-      render: (it) => <><div className="font-medium text-slate-900 break-all">{it.fileName}</div><div className="text-xs text-muted">{it.folderPath || tr('Archivio')} · {it.fileType || 'FILE'}</div></>
+      render: (it) => {
+        const opens = it.isLocal && canPreview(it.fileName);
+        const body = (
+          <>
+            <Thumb it={it} />
+            <span className="min-w-0">
+              <span className={`block font-medium break-all ${opens ? 'text-brand-strong group-hover:underline' : 'text-slate-900'}`}>{it.fileName}</span>
+              <span className="block text-xs text-muted">{it.folderPath || tr('Archivio')} · {it.fileType || 'FILE'}</span>
+            </span>
+          </>
+        );
+        return opens
+          ? <button type="button" onClick={() => setPreview(it)} aria-label={tr('Apri {{originalName}}', { originalName: it.fileName })} className="group flex items-center gap-3 text-left cursor-pointer">{body}</button>
+          : <span className="flex items-center gap-3">{body}</span>;
+      }
     },
     { key: 'updatedDate', label: tr('Data documento'), className: 'whitespace-nowrap', sortValue: (it) => it.updatedDate || '', render: (it) => <DateText value={it.updatedDate} /> },
     { key: 'origin', label: tr('Origine'), className: 'whitespace-nowrap', sortValue: (it) => (it.fromPortal ? 0 : 1), render: (it) => <><div>{it.fromPortal ? tr('Portale agenzia') : tr('Archivio interno')}</div><div className="text-xs text-muted">{it.fromPortal ? tr('sincronizzato il {{date}}', { date: fmtDate(it.syncedAt.slice(0, 10)) }) : tr('caricato il {{date}}', { date: fmtDate(it.syncedAt.slice(0, 10)) })}</div></> },
@@ -209,7 +240,7 @@ export function ModulisticaPage() {
           )}
           {it.boxUrl && (
             <a href={it.boxUrl} target="_blank" rel="noreferrer" className={buttonClass('secondary', 'xs')}>
-              <ExternalLink className="w-3.5 h-3.5" /> {tr('Portale')}
+              <ExternalLink className="w-3.5 h-3.5" /> {tr('Originale sul web')}
             </a>
           )}
           {canManage && (
@@ -342,6 +373,10 @@ export function ModulisticaPage() {
           <ColumnPicker cols={table.cols} />
         </div>
       </form>
+
+      {preview && (
+        <FilePreview name={preview.fileName} viewUrl={`/api/modulistica/${preview.id}/view`} downloadUrl={`/api/modulistica/${preview.id}/download`} originalUrl={preview.boxUrl} onClose={() => setPreview(null)} />
+      )}
 
       {/* Tabella */}
       {loadError ? <LoadError message={loadError} onRetry={() => void load()} /> : <div className={`${cardClass} overflow-hidden`}>
