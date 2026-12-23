@@ -178,7 +178,10 @@ export async function openBrowser() {
           // Durante un cambio di pagina il contesto sparisce per un attimo
           try { v = await page.eval(expression); } catch (e) { if (Date.now() > end) throw e; }
           if (v) return v;
-          if (Date.now() > end) throw new Error(`non trovato in ${timeout / 1000} s: ${what}`);
+          if (Date.now() > end) {
+            const seen = await page.eval("location.pathname + ' | ' + (document.querySelector('dialog[open], main') || document.body).innerText.replace(/\\s+/g, ' ').slice(0, 300)").catch((e) => e.message);
+            throw new Error(`non trovato in ${timeout / 1000} s: ${what}\n     pagina: ${seen}\n     richieste in attesa: ${[...pending.values()].join(', ') || 'nessuna'}`);
+          }
           await sleep(60);
         }
       },

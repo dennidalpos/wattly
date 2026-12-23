@@ -5,6 +5,7 @@
 // Uso (dalla cartella del progetto): node tests/ui_e2e.mjs
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createDemoData } from '../scripts/dati-demo.mjs';
@@ -107,9 +108,21 @@ async function contrast(page, pages, label) {
   check(bad.length === 0, `contrasto dei testi, tema ${label}: ${pages.length} pagine`, bad.slice(0, 12).join('\n     '));
 }
 
-/** Ogni gruppo ha la sua pagina con cookie propri: girano insieme e un errore in uno non ferma gli altri. */
+// Gruppi aperti insieme: uno per processore. Tutti in una volta, con 4 processori (GitHub), le pagine superano i 15 secondi di attesa.
+// GRUPPI_INSIEME=4 riproduce qui il ritmo di GitHub.
+const TOGETHER = Math.max(1, Number(process.env.GRUPPI_INSIEME) || os.cpus().length);
+let running = 0;
+const queue = [];
+
+/** Ogni gruppo ha la sua pagina con cookie propri: ne girano alcuni insieme e un errore in uno non ferma gli altri. */
 async function group(name, run) {
-  try { await run(); } catch (e) { check(false, `${name}: interrotto`, e.message); }
+  // Chi finisce passa il posto al primo in coda, senza liberarlo
+  if (running < TOGETHER) running++;
+  else await new Promise((go) => { queue.push(go); });
+  try { await run(); } catch (e) { check(false, `${name}: interrotto`, e.message); } finally {
+    const next = queue.shift();
+    if (next) next(); else running--;
+  }
 }
 
 try {
