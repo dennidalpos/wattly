@@ -4,8 +4,17 @@ import { CLIENT_TO_COMPLETE } from './missing-data.js';
 type Row = Record<string, any>;
 export type Channel = 'whatsapp' | 'telegram' | 'mail';
 
-/** Uno o più numeri scritti nello stesso campo ("333 1234567 / 02 1234567"). */
-export const phoneNumbers = (value?: string | null): string[] => (value || '').split(/[/;,]/).map((s) => s.trim()).filter(Boolean);
+/** Almeno 6 cifre, senza contare il prefisso internazionale: prima di una barra è un numero intero, non il solo prefisso. */
+const isWhole = (s: string): boolean => s.trim().replace(/^(?:\+|00)\d{2}/, '').replace(/\D/g, '').length >= 6;
+/** Uno o più numeri scritti nello stesso campo ("333 1234567 / 02 1234567"); in "333/1234567" la barra fa parte del numero. */
+export const phoneNumbers = (value?: string | null): string[] => (value || '').split(/[;,]/).flatMap((part) => {
+  const out: string[] = [];
+  for (const s of part.split('/')) {
+    if (out.length && !isWhole(out[out.length - 1])) out[out.length - 1] += `/${s}`;
+    else out.push(s);
+  }
+  return out;
+}).map((s) => s.trim()).filter(Boolean);
 const digits = (phone: string): string => phone.replace(/[^\d+]/g, '');
 export const isPhone = (phone: string): boolean => digits(phone).length >= 6;
 export const telHref = (phone: string): string => `tel:${digits(phone)}`;

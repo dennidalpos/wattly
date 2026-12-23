@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { channelHref, clientMessage, documentsToAsk, mailAddress, mobileNumber } from '../../shared/src/contact.js';
+import { channelHref, clientMessage, documentsToAsk, mailAddress, mobileNumber, phoneNumbers, telHref } from '../../shared/src/contact.js';
 import { CLIENT_TO_COMPLETE } from '../../shared/src/missing-data.js';
 
 test('cellulare: prefisso aggiunto solo se manca, fissi esclusi', () => {
@@ -9,6 +9,17 @@ test('cellulare: prefisso aggiunto solo se manca, fissi esclusi', () => {
     ['393 1234567', '393931234567'], ['02 1234567 / 347-1234567', '393471234567'], ['+41 79 123 45 67', '41791234567'],
     ['02 1234567', null], ['+39 02 1234567', null], ['333', null], ['', null], [null, null]
   ] as Array<[string | null, string | null]>) assert.equal(mobileNumber(value), expected, String(value));
+});
+
+test('barra: divide due numeri interi, non il prefisso dal resto', () => {
+  for (const [value, expected] of [
+    ['333/1234567', ['333/1234567']], ['0376/123456', ['0376/123456']], ['+39 0376/123456', ['+39 0376/123456']], ['0039 333/1234567', ['0039 333/1234567']],
+    ['333 1234567 / 02 1234567', ['333 1234567', '02 1234567']], ['333/1234567 / 02/1234567', ['333/1234567', '02/1234567']], ['333/1234567; 0376/123456, 02 1234567', ['333/1234567', '0376/123456', '02 1234567']],
+    ['/ 333 1234567 /', ['/ 333 1234567']], ['', []], [null, []]
+  ] as Array<[string | null, string[]]>) assert.deepEqual(phoneNumbers(value), expected, String(value));
+  assert.deepEqual(phoneNumbers('333/1234567 / 0376/123456').map(telHref), ['tel:3331234567', 'tel:0376123456']);
+  assert.equal(mobileNumber('0376/123456 / 333/1234567'), '393331234567');
+  assert.equal(channelHref('whatsapp', { phone: '333/1234567' }, ''), 'https://wa.me/393331234567');
 });
 
 test('link dei canali: testo codificato, null senza recapito', () => {

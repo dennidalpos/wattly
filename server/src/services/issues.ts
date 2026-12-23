@@ -18,6 +18,7 @@ export interface IssueGroup {
   level: IssueLevel;
   area: IssueArea;
   accepted: boolean;
+  /** Righe interessate; mai la scheda di un altro agente. */
   refs: number[];
   details: string[];
   /** Indirizzi da vedere sulla mappa. */
@@ -48,7 +49,9 @@ export function issueGroups(user: AuthUser, scope: Scope, clientId?: number): Is
       const ok = accepted.has(`${cid}|${key}`);
       const id = `${cid}|${i.code}|${ok}`;
       const g: IssueGroup = groups.get(id) || { clientId: cid, clientName: c.displayName, agentName: c.agentName, code: i.code, level: i.level, area: i.area, accepted: ok, refs: [], details: [], keys: [] };
-      if (!g.refs.includes(i.ref)) g.refs.push(i.ref);
+      // Per un cliente doppio la riga è l'altra scheda: se è di un altro agente non esce nemmeno l'id
+      const hidden = i.code === 'clienteDoppio' && other?.id === null;
+      if (!hidden && !g.refs.includes(i.ref)) g.refs.push(i.ref);
       const shown = i.area === 'cliente' ? i.detail : [label, i.detail === label ? '' : i.detail].filter(Boolean).join(' · ');
       if (shown && !g.details.includes(shown)) g.details.push(shown);
       if (i.code === 'indirizzoNonTrovato' || i.code === 'indirizzoSoloVia') g.addresses = [...new Set([...(g.addresses ?? []), i.detail])];

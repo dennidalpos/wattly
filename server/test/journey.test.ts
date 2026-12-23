@@ -48,6 +48,10 @@ test('la pratica più recente sulla stessa fornitura chiude la vecchia, un KO no
   assert.equal(run({ contracts: [ct({ status: 'KO', signDate: '2025-01-01' }), ct({ status: 'ATTIVO', expiryDate: '2027-06-01' })] }).situation, 'ok');
   const j = run({ contracts: [old, ct({ status: 'KO', signDate: '2026-05-10' })] });
   assert.deepEqual([j.situation, j.others], ['ko', 1]);
+  // Rinnovo inserito a mano senza data firma: vale dal giorno in cui è stato scritto. Un vecchio dato importato resta il più vecchio
+  const undated = { signDate: null, createdAt: '2026-05-10T08:00:00.000Z' };
+  assert.equal(run({ contracts: [old, ct({ status: 'BOZZA', sourceSection: 'MANUAL', ...undated })] }).situation, 'bozza');
+  assert.equal(run({ contracts: [old, ct({ status: 'BOZZA', sourceSection: 'IMPORT', ...undated })] }).situation, 'rinnovo');
   // Un'altra utenza non chiude nulla
   assert.equal(run({ contracts: [old, ct({ status: 'ATTIVO', supplyPointId: 2, signDate: '2026-05-10', expiryDate: '2027-06-01' })] }).situation, 'rinnovo');
 });

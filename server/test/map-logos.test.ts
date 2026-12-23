@@ -6,13 +6,18 @@ import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
+import vm from 'node:vm';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_map_'));
 process.env.APP_DATA_DIR = dir;
 const asked: string[] = [];
+/** Eseguita mentre il servizio sta rispondendo: ciò che fa un altro utente nell'attesa. */
+let meanwhile: (() => void) | null = null;
 const fake = http.createServer((req, res) => {
   const q = new URL(req.url!, 'http://localhost').searchParams;
   asked.push(req.url!);
+  meanwhile?.();
+  meanwhile = null;
   const hit = (lat: string, prov: string, house_number?: string) => ({ lat, lon: '10.5', address: { 'ISO3166-2-lvl6': `IT-${prov}`, house_number } });
   res.setHeader('Content-Type', 'application/json');
   if (q.get('city') === 'PEGGIORA') { res.end(JSON.stringify(q.get('street') ? [hit('45.9', 'MN')] : [hit('45.8', 'MN')])); return; }
@@ -28,7 +33,10 @@ const fake = http.createServer((req, res) => {
 await new Promise<void>((r) => fake.listen(0, '127.0.0.1', r));
 process.env.WATTLY_GEOCODER_URL = `http://127.0.0.1:${(fake.address() as AddressInfo).port}/search`;
 const { sqlite } = await import('../src/db/connection.js');
-const { locate, mainNumber, needsQuickUpdate, placeByHand, placeOf, suggest } = await import('../src/services/geocoding.js');
+const { locate, mainNumber, needsQuickUpdate, placeByHand, placeKey, placeOf, suggest } = await import('../src/services/geocoding.js');
+const { formatAddress } = await import('../src/services/address.js');
+const { logoType } = await import('../src/services/supplier-logos.js');
+const { getComuniList } = await import('../../shared/src/comuni-belfiore.js');
 const { saveSettings } = await import('../src/services/settings.js');
 const { findSiteLogos, isPublicAddress, logoCandidates, siteUrl } = await import('../src/services/site-logos.js');
 
@@ -42,6 +50,32 @@ test('dall\'indirizzo si tolgono interni, scale e presso', () => {
   assert.deepEqual(placeOf('46100 MANTOVA (MN)'), { street: '', postalcode: '46100', city: 'MANTOVA', prov: 'MN' });
   assert.equal(placeOf('VIA ROMA 10'), null);
   assert.equal(placeOf(''), null);
+});
+test('senza comune: civici, interni e nomi dopo una virgola non diventano un comune e non escono', async () => {
+  const n = asked.length;
+  const noTown = { cap: null, comune: null, provincia: null };
+  for (const a of [
+    formatAddress({ via: 'VIA ROMA, 5', civico: null, ...noTown }),
+    formatAddress({ via: 'VIA ROMA', civico: '5', scalaInterno: 'scala B, ROSSI', ...noTown }),
+    formatAddress({ via: 'VIA ROMA', civico: '5', scalaInterno: 'scala B, ROSSI', ...noTown, provincia: 'MN' }),
+    formatAddress({ via: 'VIA ROMA, 5', civico: null, scalaInterno: 'AB', ...noTown }),
+    'VIA ROMA, 5/A', 'VIA ROMA, SNC (ROSSI)', 'VIA ROMA 5, C/O ROSSI', 'VIA ROMA 5, PRESSO ROSSI', 'VIA ROMA 5, SCALA B', 'VIA ROMA 5, INTERNO B', 'VIA ROMA 5, 46100 MANTOVA (scala B)', 'VIA ROMA 5 (B, ROSSI (MN))'
+  ]) {
+    assert.equal(placeOf(a), null, a);
+    await assert.rejects(locate(a), { status: 400 }, a);
+  }
+  assert.equal(asked.length, n, 'nessuna richiesta');
+});
+test('comuni veri: tutti riconosciuti, con la stessa chiave di sempre', () => {
+  for (const { nome, prov } of getComuniList()) {
+    for (const [cap, provincia] of [['46100', prov], [null, prov], [null, null]]) {
+      const p = placeOf(formatAddress({ via: 'Via Roma', civico: '1', scalaInterno: 'scala B, ROSSI', cap, comune: nome, provincia }));
+      assert.deepEqual(p, { street: 'Via Roma 1', postalcode: cap ?? '', city: nome, prov: provincia ?? '' }, nome);
+    }
+  }
+  assert.equal(placeKey(placeOf('Via Roma 1 (scala B), 46100 Mantova (MN)')!), 'VIA ROMA 1|MANTOVA|MN');
+  assert.equal(placeKey(placeOf("VIA PO 3, 42100 REGGIO NELL'EMILIA (RE)")!), 'VIA PO 3|REGGIO NELL EMILIA|RE');
+  assert.equal(placeOf('VIA PO 3, 46034 BORGO VIRGILIO (EX VIRGILIO) (MN)')?.city, 'BORGO VIRGILIO (EX VIRGILIO)');
 });
 test('numero principale dei civici doppi', () => {
   for (const [a, b] of [['VIA X 345/7', 'VIA X 345'], ['VIA X 345 7', 'VIA X 345'], ['VIA X 35/001', 'VIA X 35'], ['VIA X 24/C', 'VIA X 24'], ['VIA X 80E', 'VIA X 80'], ['VIA X 6 bis', 'VIA X 6'], ['VIA X 55', 'VIA X 55'], ['VIA 4 NOVEMBRE', 'VIA 4 NOVEMBRE'], ['VIA 25 APRILE 5', 'VIA 25 APRILE 5'], ['VIA X', 'VIA X']]) assert.equal(mainNumber(a), b);
@@ -98,6 +132,18 @@ test('punto a mano: nessuna ricerca lo cambia, e si può tornare a quello del se
   assert.throws(() => placeByHand(a, 51.5, 0), { status: 400 });
   assert.deepEqual(await locate(a, { dropManual: true }), { lat: 45.1, lon: 10.5, precision: 'via', source: 'servizio' });
 });
+test('togliere il punto a mano: uno nuovo messo durante la ricerca resta', async () => {
+  const a = 'VIA ROMA 99, MANTOVA (MN)';
+  const other = { lat: 45.222, lon: 10.333, precision: 'civico', source: 'manuale' };
+  placeByHand(a, 45.123, 10.456);
+  meanwhile = () => { placeByHand(a, 45.222, 10.333); };
+  assert.deepEqual(await locate(a, { dropManual: true }), other);
+  assert.deepEqual(await locate(a), other, 'conservato il punto nuovo');
+  assert.equal((await locate(a, { dropManual: true }))?.source, 'servizio');
+  meanwhile = () => { placeByHand(a, 45.222, 10.333); };
+  assert.deepEqual(await locate(a, { dropManual: true }), other, 'anche se prima non c\'era un punto a mano');
+  assert.equal((await locate(a, { dropManual: true }))?.source, 'servizio');
+});
 test('proposte: una richiesta, comune ufficiale, civico scritto tenuto, posizioni conservate', async () => {
   const q = { via: 'VIA DOPPIA', civico: '5', cap: '', comune: 'MANTOVA', provincia: 'MN' };
   const n = asked.length;
@@ -134,4 +180,14 @@ test('immagini proposte: prima il logo dichiarato, poi quelle che si chiamano lo
     <img src='https://cdn.example.net/logo-partner.png'><img src="http://www.example.com/logo-vecchio.png">
     <script type="application/ld+json">{"logo":{"@type":"ImageObject","url":"https:\\/\\/www.example.com\\/ld.png"}}</script>`;
   assert.deepEqual(logoCandidates(html, 'https://www.example.com/'), ['https://www.example.com/ld.png', 'https://www.example.com/img/alfa.svg', 'https://cdn.example.net/logo-partner.png', 'https://www.example.com/touch.png', 'https://www.example.com/favicon.ico']);
+});
+test('tipo del logo: commenti prima di <svg> accettati, e molti commenti non bloccano il server', () => {
+  const type = (s: string) => logoType(Buffer.from(s));
+  for (const ok of ['<svg xmlns="x"></svg>', '<?xml version="1.0"?>\n<!-- a -->\n<!-- b --><!DOCTYPE svg PUBLIC "x">\n<svg></svg>', '<!-- <svg> --> <!----><svg></svg>', '\ufeff  <!-- a --><svg></svg>']) assert.equal(type(ok), 'image/svg+xml', ok);
+  for (const bad of ['<!-- a --><html><svg></svg></html>', '<!-- <svg></svg>     ', '<html></html>', '<svgx></svgx>']) assert.equal(type(bad), null, bad);
+  // Con un tempo esponenziale non finirebbe mai: il limite largo non dipende dalla velocità del PC
+  const many = '<!---->'.repeat(280);
+  const probe = vm.runInThisContext('(f) => { globalThis.logoProbe = f; }') as (f: () => unknown) => void;
+  probe(() => [type(many), type(`${many}<svg></svg>`)]);
+  assert.deepEqual(vm.runInThisContext('logoProbe()', { timeout: 20_000 }), [null, 'image/svg+xml']);
 });

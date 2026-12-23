@@ -103,6 +103,9 @@ try {
   const expected = async (b, value, label) => { const x = await contract(b); check(x.status === 201 && x.body.contract.commissionExpected === value, label, x.body.contract?.commissionExpected); return x.body.contract; };
   const c1 = await expected({}, 41, 'privato, primo periodo');
   await expected({ signDate: '2026-07-01' }, 60, 'privato, secondo periodo');
+  const undated = await expected({ signDate: '' }, 60, 'senza data firma: piano valido oggi');
+  check(undated.signDate === null, 'senza data firma: la data resta vuota', undated.signDate);
+  await G1.call('DELETE', `/api/contracts/${undated.id}`); // fuori dai totali controllati dopo
   await expected({ clientId: biz.id }, 90, 'azienda: riga per tipo cliente');
   await expected({ clientId: biz.id, offerName: 'offerta top' }, 1120, 'offerta precisa prima del tipo cliente');
   await expected({ offerName: 'Offerta Top', commodity: 'GAS' }, 41, 'offerta per la luce non vale per il gas');

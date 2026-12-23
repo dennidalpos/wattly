@@ -9,6 +9,7 @@ process.env.APP_DATA_DIR = dir;
 const { sqlite } = await import('../src/db/connection.js');
 const S = await import('../src/services/data-scope.js');
 const { COMMISSION_ROWS, commissionFilter, commissionSummary, portalTotals } = await import('../src/services/commissions.js');
+const { toHandle } = await import('../src/routes/dashboard.js');
 
 const ids: Record<string, number> = {};
 const NOW = '2026-12-01T00:00:00.000Z';
@@ -71,6 +72,25 @@ test('la somma delle voci è uguale a "Tutti": pratiche, righe di portale, provv
   assert.equal(sum((k) => portalTotals(null, k).reduce((n, t) => n + t.importo, 0)), 240);
   assert.equal(commissionSummary(null, `d:${ids.beta}`).paid, 34 - 2, 'la pratica già tra le righe del portale non si conta due volte');
   assert.equal(count(`${COMMISSION_ROWS} SELECT COUNT(*) n FROM righe WHERE user_id = ${ids.bruno}${commissionFilter(`a:${ids.agency}`)}`), 0, 'la scelta si aggiunge ai permessi');
+});
+
+test('pratiche KO da gestire: la somma delle voci è uguale a "Tutti"', () => {
+  const ko = (id: number, all: boolean, k: string | null) => toHandle(user(id, all), k).ko as unknown as Array<{ source: string; contractId: number | null }>;
+  const today = new Date().toISOString().slice(0, 10);
+  const client = Number(sqlite.prepare('SELECT id FROM clients LIMIT 1').get()!.id);
+  const contract = (m: number | null) => add('contracts', { client_id: client, assigned_agent_id: ids.anna, mandate_id: m, supplier_name: 'ALFA', commodity: 'LUCE', status: 'KO' });
+  const linked = contract(null), own = contract(null);
+  const row = add('portal_contracts', { user_id: ids.anna, portal_id: ids.portal, contract_id: linked, stato: 'KO', tipologia: 'Luce', gestore: 'ALFA', data_contratto: today });
+  for (const [id, all] of [[1, true], [ids.anna, false]] as Array<[number, boolean]>) {
+    const keys = S.scopeChoices(user(id, all)).map((c) => c.key);
+    assert.equal(ko(id, all, null).length, 2);
+    assert.equal(keys.reduce((n, k) => n + ko(id, all, k).length, 0), 2);
+    assert.deepEqual(ko(id, all, 'none').map((k) => k.contractId), [own], 'quella già nella riga del portale non si ripete');
+    assert.deepEqual(ko(id, all, `a:${ids.agency}`).map((k) => [k.source, k.contractId]), [['portale', linked]]);
+  }
+  assert.equal(ko(ids.bruno, false, null).length, 0, 'ogni agente vede le sue');
+  sqlite.prepare('DELETE FROM portal_contracts WHERE id = ?').run(row);
+  sqlite.prepare('DELETE FROM contracts WHERE id IN (?, ?)').run(linked, own);
 });
 
 test('moduli: quelli del portale scelto e quelli a mano dei suoi fornitori', () => {

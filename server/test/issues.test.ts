@@ -58,6 +58,18 @@ test('ogni agente vede i suoi clienti; il doppio di un altro agente resta senza 
   assert.deepEqual(anna.find((g) => g.code === 'utenzaDoppia')?.other, { id: null, name: null });
   assert.deepEqual(issueGroups(user(ids.anna, false), null, ids.due), []);
 });
+test('cliente doppio: l\'id della scheda di un altro agente non esce, chi vede tutto lo riceve', () => {
+  const set = (code: string | null) => sqlite.prepare('UPDATE clients SET codice_fiscale = ? WHERE id IN (?, ?)').run(code, ids.uno, ids.due);
+  set('RSSMRA80A01H501U');
+  const twin = (all: boolean) => issueGroups(user(ids.anna, all), null).find((g) => g.clientId === ids.uno && g.code === 'clienteDoppio')!;
+  assert.deepEqual([twin(false).refs, twin(false).other], [[], { id: null, name: null }]);
+  assert.deepEqual([twin(true).refs, twin(true).other], [[ids.due], { id: ids.due, name: 'DUE' }]);
+  // "Va bene così" continua a distinguere la scheda
+  assert.equal(acceptIssue(user(ids.anna, false), null, ids.uno, 'clienteDoppio', true), 1);
+  assert.equal(twin(false).accepted, true);
+  assert.equal(acceptIssue(user(ids.anna, false), null, ids.uno, 'clienteDoppio', false), 1);
+  set(null);
+});
 test('va bene così: vale per quel valore, un nuovo errore torna a vedersi', () => {
   const anna = user(ids.anna, false);
   const wrong = () => issueGroups(anna, null, ids.uno).filter((g) => g.code === 'pivaErrata').map((g) => [g.details[0], g.accepted]);

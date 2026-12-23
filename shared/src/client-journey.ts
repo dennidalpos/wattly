@@ -31,7 +31,9 @@ export interface ClientJourney {
 const ORDER: JourneySituation[] = ['ko', 'rinnovo', 'bozza', 'invio', 'attesa', 'scadenza'];
 const day = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (iso: string, n: number) => day(new Date(Date.parse(iso) + n * 86400000));
-const cmp = (a: Row, b: Row) => String(a.signDate || '').localeCompare(String(b.signDate || '')) || a.id - b.id;
+/** Una pratica inserita a mano senza data firma vale dal giorno in cui è stata scritta: è il rinnovo, non quella di prima. */
+const signed = (c: Row) => String(c.signDate || (c.sourceSection === 'MANUAL' && c.operationType !== 'STORICO_BOLLETTA' && c.createdAt) || '').slice(0, 10);
+const cmp = (a: Row, b: Row) => signed(a).localeCompare(signed(b)) || a.id - b.id;
 
 /** Stessa fornitura: stesso POD/PDR se indicato in tutte e due le pratiche, altrimenti stessa commodity. */
 function sameSupply(a: Row, b: Row): boolean {

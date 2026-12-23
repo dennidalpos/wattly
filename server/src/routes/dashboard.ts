@@ -102,28 +102,28 @@ dashboardRouter.get('/', (req, res) => {
 });
 
 /** Pratiche KO da gestire (recenti dal portale e tutte quelle del gestionale) e forniture da ricontattare: Oggi e contatori del menu. */
-function toHandle(user: AuthUser, scope: Scope) {
+export function toHandle(user: AuthUser, scope: Scope) {
   const all = canAccessAll(user);
   const horizon = new Date(Date.now() + getSettings().expiryWarningDays * 86400000).toISOString().slice(0, 10);
   const ago7 = new Date(Date.now() - 7 * 86400000).toISOString();
   const ago120 = new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10);
   const cScope = (all ? '' : ' AND c.assigned_agent_id = ?') + contractFilter(scope);
-  const pScope = (all ? '' : ' AND pc.user_id = ?') + portalRowFilter(scope);
   const args = all ? [] : [user.id];
 
-  const portalKo = sqlite
+  const allPortalKo = sqlite
     .prepare(
       `SELECT pc.id, pc.client_id as clientId, pc.ragione_sociale as cliente, pc.gestore, pc.tipologia, pc.stato, pc.esito_partner as esito,
               pc.data_contratto as dataContratto, pc.pod_pdr as podPdr, pc.status_changed_at as dal,
               pc.contract_id as contractId, 'portale' as source, ${portalRowOrigin('pc')} as origin
        FROM portal_contracts pc
        WHERE LOWER(pc.stato) LIKE 'ko%' AND LOWER(COALESCE(pc.tipologia,'')) <> 'pay'
-         AND (COALESCE(pc.data_contratto, '') >= ? OR COALESCE(pc.status_changed_at, '') >= ?)${pScope}
+         AND (COALESCE(pc.data_contratto, '') >= ? OR COALESCE(pc.status_changed_at, '') >= ?)${all ? '' : ' AND pc.user_id = ?'}
        ORDER BY COALESCE(pc.status_changed_at, pc.data_contratto) DESC`
     )
-    .all(ago120, ago7, ...args) as Array<{ contractId: number | null }>;
-  // Una pratica già in elenco come riga del portale non si ripete
-  const listed = new Set(portalKo.map((k) => k.contractId).filter((id) => id != null));
+    .all(ago120, ago7, ...args) as Array<{ contractId: number | null; origin: string }>;
+  const portalKo = allPortalKo.filter((k) => !scope || k.origin === scope);
+  // Una pratica già in elenco come riga del portale non si ripete, nemmeno se la riga è in un'altra scelta: la somma resta "Tutti"
+  const listed = new Set(allPortalKo.map((k) => k.contractId).filter((id) => id != null));
   const ownKo = (sqlite
     .prepare(
       `SELECT c.id, c.client_id as clientId, cl.display_name as cliente, c.supplier_name as gestore, c.operation_type as tipologia, 'KO' as stato,

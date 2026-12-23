@@ -20,6 +20,10 @@ export type Source = 'servizio' | 'manuale';
 export interface Position { lat: number; lon: number; precision: Precision | null; source: Source }
 interface Place { street: string; postalcode: string; city: string; prov: string }
 
+/** Se il comune manca, dopo l'ultima virgola c'è un civico, un interno o un nome: non è un comune e non deve uscire. */
+const notTown = (city: string, prov?: string): boolean =>
+  /\d|\bc\/o\b|^presso\b|\b(?:int|interno|citofono|snc)\b|^scala\s+\S{1,2}$/i.test(city) || (prov ? city.split(')').length > city.split('(').length : /[()]/.test(city));
+
 /** Da "Via Roma 1 (scala B), 46100 Mantova (MN)" alle sole parti da cercare; null se manca il comune. */
 export function placeOf(address: string): Place | null {
   const s = String(address || '').trim().replace(/\s+/g, ' ');
@@ -27,7 +31,7 @@ export function placeOf(address: string): Place | null {
   const last = cut < 0 ? s : s.slice(cut + 2);
   const m = /^(\d{5})?\s*(.*?)\s*(?:\(([A-Za-z]{2})\))?$/.exec(last)!;
   // Senza virgola è un comune solo se ha il CAP o la provincia: altrimenti è una via
-  if (!m[2] || (cut < 0 && !m[1] && !m[3])) return null;
+  if (!m[2] || (cut < 0 && !m[1] && !m[3]) || notTown(m[2], m[3])) return null;
   const street = (cut < 0 ? '' : s.slice(0, cut)).replace(/\s*\(.*$/, '').replace(/\s*,?\s*\b(?:c\/o|presso)\s.*$/i, '').replace(/(\d\S*)\s*,?\s*\b(?:int|interno|scala|citofono)\b.*$/i, '$1').trim();
   return { street, postalcode: m[1] || '', city: m[2], prov: (m[3] || '').toUpperCase() };
 }
@@ -123,6 +127,12 @@ function placeOrFail(address: string): Place {
   return p;
 }
 
+/** Punto a mano conservato adesso, con il momento in cui è stato messo; null se non c'è. */
+function manualPoint(p: Place): string | null {
+  const r = storedPosition(p);
+  return r && r.lat != null && r.source === 'manuale' ? [r.lat, r.lon, r.checkedAt].join('|') : null;
+}
+
 /**
  * Posizione di un indirizzo: prima quella conservata, poi la via, infine il solo comune. `refresh` la chiede di nuovo.
  * Un punto messo a mano non cambia mai da solo: `dropManual` torna a quello del servizio. Un risultato peggiore non sostituisce il precedente.
@@ -130,7 +140,7 @@ function placeOrFail(address: string): Place {
 export async function locate(address: string, { refresh = false, dropManual = false } = {}): Promise<Position | null> {
   assertMapsOn();
   const p = placeOrFail(address);
-  const stored = knownPosition(p);
+  const stored = knownPosition(p), dropped = dropManual ? manualPoint(p) : null;
   if (stored?.source === 'manuale' && !dropManual) return stored;
   if (!refresh && !dropManual && (stored === null || stored?.precision)) return stored;
   const known = stored?.source === 'manuale' ? undefined : stored;
@@ -150,9 +160,11 @@ export async function locate(address: string, { refresh = false, dropManual = fa
     if (town) pos = { lat: town.lat, lon: town.lon, precision: 'comune', source: 'servizio' };
   }
   if (known?.precision && pos?.precision && RANK[known.precision] > RANK[pos.precision]) pos = known;
-  // Nell'attesa qualcuno può aver messo il punto a mano
-  const now = knownPosition(p);
-  if (now?.source === 'manuale' && !dropManual) return now;
+  // Nell'attesa qualcuno può aver messo il punto a mano: si toglie solo quello che c'era alla richiesta
+  if (manualPoint(p) !== dropped) {
+    const now = knownPosition(p);
+    if (now?.source === 'manuale') return now;
+  }
   savePosition(p, pos);
   return pos;
 }

@@ -241,7 +241,8 @@ contractsRouter.post('/', async (req, res, next) => {
     const mandate = resolveContractMandate(b.mandateId, client.assignedAgentId);
     // Provvigione attesa lasciata vuota: si prende dal piano del mandato, se c'è (D5)
     const typedCommission = b.commissionExpected !== '' && b.commissionExpected != null ? Number(b.commissionExpected) : null;
-    const signDate = b.signDate || now.slice(0, 10);
+    // Data firma lasciata vuota: resta vuota e si vede in Da sanare; oggi vale solo se il campo non arriva e per scegliere il piano
+    const signDate: string | null = b.signDate === undefined ? now.slice(0, 10) : b.signDate || null;
     const plan = mandate && typedCommission === null && (b.commissionPaid === '' || b.commissionPaid == null)
       ? findPlan(mandate.id, { supplierId, commodity: b.commodity || 'LUCE', offerName: b.offerName || null, clientType: client.clientType, signDate })
       : null;

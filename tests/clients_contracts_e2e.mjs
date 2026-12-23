@@ -53,6 +53,16 @@ try {
   check((await contract({ supplyPointId: pdr, commodity: 'DUAL' })).status === 201, 'pratica dual su un PDR: ammessa');
   let k = (await contract({ supplyPointId: pod, commodity: 'LUCE', activationDate: '2026-01-31', durationMonths: 1 })).body.contract;
   check(k.expiryDate === '2026-02-28', 'scadenza a fine mese', k.expiryDate);
+  // Data firma lasciata vuota nel modulo: resta vuota, si vede in Da sanare, elenco ed export la accettano
+  const unsigned = (await contract({ supplyPointId: pod, commodity: 'LUCE', offerName: 'Senza firma', signDate: '' })).body.contract;
+  check(unsigned.signDate === null, 'data firma vuota: resta vuota', unsigned.signDate);
+  check((await contract({ commodity: 'LUCE' })).body.contract.signDate === today, 'data firma non mandata: oggi');
+  const noSign = (await A.call('GET', `/api/issues?clientId=${p.id}`)).body.issues.find((x) => x.code === 'dataFirma');
+  check(noSign?.refs.length === 1 && noSign.refs[0] === unsigned.id, 'data firma vuota: in Da sanare', JSON.stringify(noSign));
+  const card = (await A.call('GET', `/api/clients/${p.id}`)).body;
+  check(card.timeline.find((x) => x.contractId === unsigned.id)?.eventDate === today, 'data firma vuota: in cronologia il giorno di inserimento');
+  check((await A.call('GET', '/api/contracts')).body.contracts.find((x) => x.id === unsigned.id)?.signDate === null, 'data firma vuota: in elenco');
+  check((await A.call('GET', '/api/io/export/csv')).status === 200 && (await A.call('GET', '/api/io/export/xlsx')).status === 200, 'data firma vuota: export');
   const put = async (x) => (await A.call('PUT', `/api/contracts/${k.id}`, x));
   // La modifica rapida rimanda anche la scadenza di prima
   k = (await put({ activationDate: '2026-03-01', durationMonths: 12, expiryDate: k.expiryDate })).body.contract;
