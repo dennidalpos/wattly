@@ -302,11 +302,6 @@ function Shell() {
               <Route path="/clienti/nuovo-da-documento" element={<NewClientFromDocPage />} />
               <Route path="/clienti/:id/:tab?" element={<ClientRoute />} />
 
-              {/* Indirizzi di prima della divisione delle pagine: segnalibri e link salvati continuano a funzionare */}
-              <Route path="/impostazioni/mandati" element={<Navigate to="/mandati/mandati" replace />} />
-              <Route path="/impostazioni/portale" element={<Navigate to="/mandati/accessi" replace />} />
-              <Route path="/strumenti/import-export" element={<Navigate to="/strumenti/importa" replace />} />
-
               <Route path="/pratiche/*" element={<TabHub base="/pratiche" title={tr('Pratiche')} tabs={praticheTabs} />} />
               <Route path="/provvigioni/*" element={<TabHub base="/provvigioni" title={tr('Guadagni')} tabs={provvigioniTabs} />} />
               <Route path="/offerte/modelli" element={<TabHub base="/impostazioni" title={tr('Impostazioni')} tabs={impostazioniTabs} wide />} />
