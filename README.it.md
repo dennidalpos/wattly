@@ -320,6 +320,9 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   Non sommare gli importi dalla tabella `contracts`: mancherebbero le righe del portale senza pratica (es. domiciliazioni).
 - **Caricamenti e scaricamenti**: ogni `multer(...)` vuole `defParamCharset: 'utf8'`, altrimenti i nomi dei file con accenti si storpiano.
   `res.download` su un percorso assoluto vuole `{ dotfiles: 'allow' }`: Express 5 rifiuta i percorsi con una cartella che inizia con un punto.
+- **Lint**: Oxlint con le regole basate sui tipi (`.oxlintrc.json`); il codice inutilizzato è un errore di TypeScript. Un'eccezione voluta si scrive sulla riga con il motivo
+  (`// eslint-disable-line regola -- motivo`); una promessa non attesa di proposito si segna con `void`.
+- **Caricamento dei dati**: se una pagina non riesce a caricarli mostra `LoadError` con «Riprova», mai un'attesa senza fine o i risultati di prima.
 - **Lingue**: i testi dell'interfaccia si scrivono in italiano con `tr('…', { nome })` (`web/src/i18n`) e l'inglese va in
   `web/src/i18n/en.json`; i messaggi del server restano in italiano nel codice e si traducono in `shared/src/messages-en.ts`.
   Il test `server/test/i18n.test.ts` segnala i testi dell'interfaccia senza traduzione.

@@ -259,6 +259,9 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
   backup folder, or it will write to the real ones.
 - **Uploads and downloads**: every `multer(...)` needs `defParamCharset: 'utf8'`, or accented file names are garbled. `res.download` on an
   absolute path needs `{ dotfiles: 'allow' }`, because Express 5 refuses paths with a folder starting with a dot.
+- **Lint**: Oxlint with type-aware rules (`.oxlintrc.json`), plus TypeScript errors for unused code. An intended exception is written on its line with the reason
+  (`// eslint-disable-line rule -- why`); a promise left alone on purpose is marked with `void`.
+- **Data loading**: a page that cannot load its data shows `LoadError` with the retry button, never an endless wait or the previous results.
 - **Languages**: write interface texts in Italian with `tr('…', { name })` (`web/src/i18n`) and add the English to
   `web/src/i18n/en.json`. Server messages stay in Italian in the code and are translated in `shared/src/messages-en.ts`.
   `server/test/i18n.test.ts` reports interface texts without a translation.
