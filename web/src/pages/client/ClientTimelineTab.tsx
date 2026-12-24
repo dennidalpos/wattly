@@ -4,6 +4,7 @@ import { api } from '../../api/client';
 import { fmtDate } from '../../lib/format';
 import { Button, Field, Input, SearchInput, Select, Textarea, useFormSnapshot, useToast, CardHeader, cardClass, ScrollBox } from '../../components/ui';
 import { tr } from '../../i18n';
+import { localDay } from '@shared/local-day';
 
 type Row = Record<string, any>;
 
@@ -13,7 +14,7 @@ export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged 
   const [tlSearch, setTlSearch] = useState('');
   const [tlType, setTlType] = useState('');
   const [tlOrder, setTlOrder] = useState<'desc' | 'asc'>('desc');
-  const emptyNote = () => ({ title: '', description: '', eventDate: new Date().toISOString().slice(0, 10), supplierName: '', offerCte: '' });
+  const emptyNote = () => ({ title: '', description: '', eventDate: localDay(), supplierName: '', offerCte: '' });
   const [tlNote, setTlNote] = useState(emptyNote);
   const [saving, setSaving] = useState(false);
   const toast = useToast();

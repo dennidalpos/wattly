@@ -9,6 +9,7 @@ import { defaultSupplierRules, refreshCodesText, uniqueSupplierSlug } from '../s
 import { LOGO_DATA_URL_RE } from '../services/settings.js';
 import { findSiteLogos } from '../services/site-logos.js';
 import { getSupplierLogo, isKnownSupplier, listSupplierLogos, mergeSupplierLogos, removeSupplierLogo, saveSupplierLogo } from '../services/supplier-logos.js';
+import { localDay } from '../../../shared/src/local-day.js';
 
 export const suppliersRouter = Router();
 suppliersRouter.use(requireAuth);
@@ -48,8 +49,8 @@ suppliersRouter.get('/', async (req, res, next) => {
     }
 
     // 5B.4 — CTE scadute / in scadenza (30 gg) per fornitore, calcolate sulla data di scadenza
-    const today = new Date().toISOString().slice(0, 10);
-    const in30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    const today = localDay();
+    const in30 = localDay(30);
     const cteRows = sqlite
       .prepare(
         `SELECT supplier_slug as slug, SUM(expiry_date < ?) as expired, SUM(expiry_date >= ? AND expiry_date <= ?) as expiring, COUNT(*) as total

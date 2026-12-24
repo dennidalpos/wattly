@@ -10,6 +10,13 @@ import { fileURLToPath } from 'node:url';
 export const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const requireServer = createRequire(path.join(APP, 'server', 'package.json'));
 
+/** Oggi sull'orologio del PC, o `n` giorni più in là: AAAA-MM-GG, come il gestionale (shared/src/local-day.ts). */
+export function localDay(n = 0) {
+  const now = new Date();
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 /** Cartella dati temporanea; `withTemplates` copia i modelli PDA dell'installazione (file del programma, non dati dei clienti). */
 export function tempDataDir(prefix, { withTemplates = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));

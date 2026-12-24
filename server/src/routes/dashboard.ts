@@ -6,6 +6,7 @@ import { getSettings } from '../services/settings.js';
 import { contractFilter, contractOrigin, documentFilter, portalRowFilter, portalRowOrigin, scopeOf, type Scope } from '../services/data-scope.js';
 import { issueGroups } from '../services/issues.js';
 import { commissionSummary } from '../services/commissions.js';
+import { localDay } from '../../../shared/src/local-day.js';
 
 export const dashboardRouter = Router();
 dashboardRouter.use(requireAuth);
@@ -19,10 +20,10 @@ dashboardRouter.get('/', (req, res) => {
   // I clienti si contano sempre tutti: la scelta di portale o mandato vale per le pratiche
   const ctFilter = agentFilter + contractFilter(scope, 'contracts');
 
-  const today = new Date().toISOString().slice(0, 10);
-  const in30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
-  const in60 = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
-  const in90 = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
+  const today = localDay();
+  const in30 = localDay(30);
+  const in60 = localDay(60);
+  const in90 = localDay(90);
 
   const clientsCount = (sqlite.prepare(`SELECT COUNT(*) as c FROM clients WHERE 1=1${agentFilter}`).get(...agentParams) as { c: number }).c;
   const spCount = (sqlite.prepare(
@@ -104,9 +105,9 @@ dashboardRouter.get('/', (req, res) => {
 /** Pratiche KO da gestire (recenti dal portale e tutte quelle del gestionale) e forniture da ricontattare: Oggi e contatori del menu. */
 export function toHandle(user: AuthUser, scope: Scope) {
   const all = canAccessAll(user);
-  const horizon = new Date(Date.now() + getSettings().expiryWarningDays * 86400000).toISOString().slice(0, 10);
+  const horizon = localDay(getSettings().expiryWarningDays);
   const ago7 = new Date(Date.now() - 7 * 86400000).toISOString();
-  const ago120 = new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10);
+  const ago120 = localDay(-120);
   const cScope = (all ? '' : ' AND c.assigned_agent_id = ?') + contractFilter(scope);
   const args = all ? [] : [user.id];
 
@@ -139,7 +140,7 @@ export function toHandle(user: AuthUser, scope: Scope) {
     .get(horizon, ...args) as { n: number }).n;
   const expiredCount = (sqlite
     .prepare(`SELECT COUNT(*) as n FROM contracts c WHERE c.expiry_date IS NOT NULL AND c.expiry_date < ? AND c.status IN ('ATTIVO','SCADUTO')${cScope}`)
-    .get(new Date().toISOString().slice(0, 10), ...args) as { n: number }).n;
+    .get(localDay(), ...args) as { n: number }).n;
   // koOnPortal: tutte le KO arrivano dal portale, quindi si aprono in Stato sul portale e non in Contratti
   return { ko: [...portalKo, ...ownKo], koOnPortal: portalKo.length > 0 && ownKo.length === 0, expiringCount, expiredCount, horizon };
 }
@@ -158,8 +159,8 @@ dashboardRouter.get('/today', (req, res) => {
   const user = req.user!;
   const all = canAccessAll(user);
   const settings = getSettings();
-  const today = new Date().toISOString().slice(0, 10);
-  const in30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+  const today = localDay();
+  const in30 = localDay(30);
   const ago7 = new Date(Date.now() - 7 * 86400000).toISOString();
   const scope = scopeOf(req);
   const cScope = all ? '' : ' AND c.assigned_agent_id = ?'; // anche per i clienti: la scelta di portale o mandato si aggiunge solo alle pratiche

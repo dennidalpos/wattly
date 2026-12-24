@@ -16,6 +16,7 @@ import { Button, buttonClass, DataTable, DateText, EmptyState, Field, fieldError
 import { EXAMPLE } from '../lib/examples';
 import { countClients, countContracts, countSupplies } from '../lib/format';
 import { tr } from '../i18n';
+import { localDay } from '@shared/local-day';
 
 interface ClientListRow {
   id: number;
@@ -122,8 +123,8 @@ export function ClientsPage() {
   }, [clients]);
 
   const filteredClients = useMemo(() => {
-    const in60 = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
-    const in30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    const in60 = localDay(60);
+    const in30 = localDay(30);
     return clients.filter((c) => {
       if (agentFilter && (c.agentName || '') !== agentFilter) return false;
       if (expiryFilter === 'ce_soon' && (!c.nextExpiryDate || c.nextExpiryDate > in60)) return false;

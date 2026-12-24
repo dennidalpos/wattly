@@ -2,6 +2,7 @@ import { sqlite } from '../db/connection.js';
 import { HttpError } from '../middleware/auth.js';
 import { getMandate, levelAt, levelText, type MandateRow } from './mandates.js';
 import { parseDateFlexible } from '../../../shared/src/validators.js';
+import { localDay } from '../../../shared/src/local-day.js';
 
 /**
  * Piani provvigionali inseriti a mano (D5) per i mandati senza portale: mandati diretti e agenzie senza modulo portale.
@@ -118,7 +119,7 @@ export interface PlanQuery { supplierId: number | null; commodity: string; offer
 
 /** Riga del piano che vale per una pratica con il livello dell'agente (null = non indicato), o null. */
 export function pickPlan(plans: MandatePlanRow[], q: PlanQuery, level: string | null): MandatePlanRow | null {
-  const date = q.signDate || today();
+  const date = q.signDate || localDay();
   let best: MandatePlanRow | null = null;
   let bestScore = -1;
   for (const p of plans) {
@@ -135,17 +136,15 @@ export function pickPlan(plans: MandatePlanRow[], q: PlanQuery, level: string | 
   return best;
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
-
 export function findPlan(mandateId: number, q: PlanQuery): MandatePlanRow | null {
   const m = getMandate(mandateId);
-  return m && !m.portalSync ? pickPlan(plansOfMandate(mandateId), q, levelAt(m.levels, q.supplierId, q.signDate || today())) : null;
+  return m && !m.portalSync ? pickPlan(plansOfMandate(mandateId), q, levelAt(m.levels, q.supplierId, q.signDate || localDay())) : null;
 }
 
 /** Vero se per la pratica ci sono solo importi di un livello e nel mandato manca quello dell'agente per il fornitore. */
 export function isLevelMissing(mandateId: number, q: PlanQuery): boolean {
   const m = getMandate(mandateId);
-  if (!m || m.portalSync || levelAt(m.levels, q.supplierId, q.signDate || today()) !== null) return false;
+  if (!m || m.portalSync || levelAt(m.levels, q.supplierId, q.signDate || localDay()) !== null) return false;
   const plans = plansOfMandate(mandateId);
   return !pickPlan(plans, q, null) && plans.some((p) => p.level && pickPlan([p], q, p.level));
 }
@@ -206,7 +205,7 @@ export function applyPlansToMissing(mandates: MandateRow[], preview: boolean): {
       const plans = plansOfMandate(m.id);
       for (const r of rowsOf.all(m.id) as unknown as Array<PlanQuery & { id: number }>) {
         out.missing++;
-        const plan = pickPlan(plans, r, levelAt(m.levels, r.supplierId, r.signDate || today()));
+        const plan = pickPlan(plans, r, levelAt(m.levels, r.supplierId, r.signDate || localDay()));
         if (!plan) continue;
         out.matched++;
         out.total += plan.amount;

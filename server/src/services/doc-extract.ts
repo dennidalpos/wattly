@@ -4,6 +4,7 @@
 
 import { findComuneByBelfiore, findComuneByName } from '../../../shared/src/comuni-belfiore.js';
 import { normIt, parseDateFlexible, validateCF, validateIBAN, validatePIVA } from '../../../shared/src/validators.js';
+import { localDay } from '../../../shared/src/local-day.js';
 
 export type ExtractTarget = 'CLIENT' | 'SUPPLY_POINT' | 'NEW_SUPPLY_POINT';
 
@@ -419,7 +420,7 @@ export function analyzeText(textIn: string, ctx: ExtractContext = {}): DocAnalys
   // --- Fornitore e data documento
   out.supplier = out.docKind === 'BOLLETTA' ? detectSupplier(text, ctx.supplierPatterns) : null;
   // Una data futura o della bolletta successiva ("La prossima bolletta sarà" / "emessa il 18/01/2027") non è quella del documento
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDay();
   const issued = (re: RegExp): string | null => {
     for (let i = 0; i < Math.min(lines.length, 400); i++) {
       const m = lines[i].match(re);

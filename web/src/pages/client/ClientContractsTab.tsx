@@ -15,13 +15,14 @@ import { fmtEuro } from '../../lib/format';
 import { Button, DataTable, DateText, Field, Input, FilterBar, Select, SidePanel, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, cardClass } from '../../components/ui';
 import { ContractEditPanel, SupplierCell, type ContractRow } from '../contracts/shared';
 import { tr } from '../../i18n';
+import { localDay } from '@shared/local-day';
 
 type Row = Record<string, any>;
 export interface MandateOpt { id: number; label: string; kind: 'DIRETTO' | 'AGENZIA'; suppliers: Array<{ id: number; name: string }> }
 export interface SupplierOpt { id: number; slug: string; name: string }
 
 /** Pratica nuova: fornitore e stato si scelgono, non si propongono, così non si salvano per sbaglio. */
-const emptyContract = (): Row => ({ supplierId: '', mandateId: '', commodity: 'LUCE', operationType: 'SWITCH', priceType: 'FIX', offerName: '', status: '', durationMonths: 12, signDate: new Date().toISOString().slice(0, 10), supplyPointId: '', commissionExpected: '', ridFlag: true });
+const emptyContract = (): Row => ({ supplierId: '', mandateId: '', commodity: 'LUCE', operationType: 'SWITCH', priceType: 'FIX', offerName: '', status: '', durationMonths: 12, signDate: localDay(), supplyPointId: '', commissionExpected: '', ridFlag: true });
 
 /** Scheda cliente → Pratiche: elenco con filtri e nuova pratica con verifica delle regole. */
 export function ClientContractsTab({ clientId, clientName, contracts, supplyPoints, media, suppliers, mandates, onChanged }: {

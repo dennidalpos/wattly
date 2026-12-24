@@ -1,4 +1,5 @@
 import { sqlite } from '../db/connection.js';
+import { localDayOf } from '../../../shared/src/local-day.js';
 
 /**
  * Gestione del portafoglio clienti per utente.
@@ -28,7 +29,7 @@ function logReassign(clientId: number, fromId: number, toId: number, byUserId: n
     .prepare(
       "INSERT INTO timeline_events (client_id, event_date, event_type, title, description, created_by_user_id, created_at) VALUES (?, ?, 'NOTA', ?, ?, ?, ?)"
     )
-    .run(clientId, now.slice(0, 10), 'Cambio assegnatario', `Da ${userName(fromId)} a ${userName(toId)}`, byUserId, now);
+    .run(clientId, localDayOf(now), 'Cambio assegnatario', `Da ${userName(fromId)} a ${userName(toId)}`, byUserId, now);
 }
 
 /**

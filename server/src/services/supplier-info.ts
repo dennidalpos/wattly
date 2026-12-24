@@ -1,6 +1,7 @@
 import { sqlite } from '../db/connection.js';
 import type { RuleSource } from '../../../shared/src/supplier-rules-engine.js';
 import { listMandates, type MandateRow } from './mandates.js';
+import { localDay } from '../../../shared/src/local-day.js';
 
 export interface RuleSourcesInfo {
   /** Documenti da cui vengono le regole; `documentId` è il file in Modulistica, se c'è ancora. */
@@ -59,7 +60,7 @@ export function mandateStatusOn(m: Pick<MandateRow, 'status' | 'startDate' | 'en
 
 /** Per ogni fornitore il mandato più favorevole tra quelli registrati in Mandati e portali (tutti gli agenti senza `userId`). */
 export function supplierMandates(userId: number | null): Map<number, SupplierMandateInfo> {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDay();
   const best = new Map<number, SupplierMandateInfo>();
   for (const m of listMandates({ userId })) {
     const info: SupplierMandateInfo = {

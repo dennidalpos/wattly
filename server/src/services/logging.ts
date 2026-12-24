@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { format } from 'node:util';
 import { DATA_DIR } from '../db/connection.js';
+import { localDay } from '../../../shared/src/local-day.js';
 
 export const LOG_DIR = path.join(DATA_DIR, 'logs');
 const KEEP_DAYS = 30;
@@ -15,7 +16,7 @@ export function installFileLogging() {
   const write = (level: string, args: unknown[]) => {
     try {
       const now = new Date();
-      const day = now.toISOString().slice(0, 10);
+      const day = localDay(0, now);
       fs.appendFileSync(path.join(LOG_DIR, `server_${day}.log`), `${now.toISOString()} ${level} ${format(...args)}\n`);
     } catch { /* disco pieno o cartella non scrivibile: resta il terminale */ }
   };

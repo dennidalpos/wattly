@@ -15,6 +15,7 @@ import { buildPrefill } from '../pdf/scheda-prefill.js';
 import { assertFormMatchesClient, buildClientPayloadFromPdf, noteVolture, pdfSupplyCodes, syncSupplyPointsFromPdf } from '../pdf/scheda-to-client.js';
 import { templatesReady } from '../services/pdf-templates.js';
 import { checkClientIdentity, checkSupplyCodesForClient, normalizeClientFields } from '../services/client-identity.js';
+import { localDayOf } from '../../../shared/src/local-day.js';
 
 export const pdfFormsRouter = Router();
 pdfFormsRouter.use(requireAuth);
@@ -165,7 +166,7 @@ pdfFormsRouter.post('/generate', async (req, res, next) => {
       });
       await db.insert(timelineEvents).values({
         clientId: attachClientId,
-        eventDate: now.slice(0, 10),
+        eventDate: localDayOf(now),
         eventType: 'PDF_GENERATO',
         supplierName: values.fornitore_destinazione || null,
         offerCte: values.offerta_tariffa || null,
@@ -361,7 +362,7 @@ pdfFormsRouter.post('/import', pdfMemUpload.single('file'), async (req, res, nex
 
     await db.insert(timelineEvents).values({
       clientId,
-      eventDate: now.slice(0, 10),
+      eventDate: localDayOf(now),
       eventType: 'PDF_IMPORTATO',
       supplierName: values.fornitore_destinazione || null,
       offerCte: values.offerta_tariffa || null,

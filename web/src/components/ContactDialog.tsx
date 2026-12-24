@@ -10,6 +10,7 @@ import { CHANNEL_NAME, channelMissing, ContactContext, type ContactTarget } from
 import { Button, buttonClass, Checkbox, choiceClass, Field, Input, LoadError, Notice, PageSkeleton, SearchInput, SidePanel, Textarea, usePanelClose, useToast } from './ui';
 import { useDownload } from './useDownload';
 import { tr } from '../i18n';
+import { localDay } from '@shared/local-day';
 
 type Row = Record<string, any>;
 interface ClientData { client: Row; contracts: Row[]; supplyPoints: Row[]; media: Row[] }
@@ -19,11 +20,6 @@ const KINDS: Array<{ key: MessageKind; label: string }> = [
   { key: 'proposta', label: tr('Proposta') }, { key: 'scadenza', label: tr('Memo scadenza') },
   { key: 'documenti', label: tr('Documenti mancanti') }, { key: 'libero', label: tr('Testo libero') }
 ];
-
-function todayLocal(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 /** File da allegare a mano: allegati del cliente e documenti di CTE e modulistica. */
 function FilePicker({ media, chosen, toggle }: { media: Row[]; chosen: FileChoice[]; toggle: (f: FileChoice) => void }) {
@@ -74,7 +70,7 @@ function LogStep({ target, channel, about, files, onClose }: { target: ContactTa
     try {
       const title = channel === 'call' ? tr('Telefonata') : `${CHANNEL_NAME[channel]}: ${about}`;
       const description = [note.trim(), files.length > 0 && tr('File: {{files}}', { files: files.join(', ') })].filter(Boolean).join('\n');
-      await api(`/api/clients/${target.clientId}/timeline`, { method: 'POST', body: JSON.stringify({ title, description, eventDate: todayLocal() }) });
+      await api(`/api/clients/${target.clientId}/timeline`, { method: 'POST', body: JSON.stringify({ title, description, eventDate: localDay() }) });
       toast.success(tr('Nota registrata in cronologia.'));
       target.onLogged?.();
       onClose();
@@ -113,7 +109,7 @@ function WriteStep({ target, channel, setChannel, onEdited, onOpened }: { target
   useEffect(() => { onEdited(edited); return () => onEdited(false); }, [edited, onEdited]);
 
   const write = useCallback((k: MessageKind, d: ClientData) => {
-    const m = clientMessage(k, { ...d, agent: user?.fullName, org: org.orgName, today: todayLocal() });
+    const m = clientMessage(k, { ...d, agent: user?.fullName, org: org.orgName, today: localDay() });
     setKind(k); setSubject(m.subject); setText(m.text); setProposed({ subject: m.subject, text: m.text });
   }, [user?.fullName, org.orgName]);
   const load = useCallback(() => {

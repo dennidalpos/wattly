@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
+import { localDay } from '../../shared/src/local-day.js';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_scope_'));
 process.env.APP_DATA_DIR = dir;
@@ -76,7 +77,7 @@ test('la somma delle voci è uguale a "Tutti": pratiche, righe di portale, provv
 
 test('pratiche KO da gestire: la somma delle voci è uguale a "Tutti"', () => {
   const ko = (id: number, all: boolean, k: string | null) => toHandle(user(id, all), k).ko as unknown as Array<{ source: string; contractId: number | null }>;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDay();
   const client = Number(sqlite.prepare('SELECT id FROM clients LIMIT 1').get()!.id);
   const contract = (m: number | null) => add('contracts', { client_id: client, assigned_agent_id: ids.anna, mandate_id: m, supplier_name: 'ALFA', commodity: 'LUCE', status: 'KO' });
   const linked = contract(null), own = contract(null);

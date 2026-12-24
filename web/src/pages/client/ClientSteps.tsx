@@ -3,14 +3,9 @@ import { StepBar, type NextStep, type Step } from '../../components/StepBar';
 import { statusLabel } from '../../components/StatusBadge';
 import { fmtDate } from '../../lib/format';
 import { tr } from '../../i18n';
+import { localDay } from '@shared/local-day';
 
 type Row = Record<string, any>;
-
-/** Data di oggi sul PC dell'utente (toISOString darebbe quella di Londra). */
-function today(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 /** Percorso della pratica in cima alla scheda cliente: il prossimo passo dipende dalla situazione attuale (`clientJourney`). */
 export function ClientSteps({ clientId, data, tab }: {
@@ -19,7 +14,7 @@ export function ClientSteps({ clientId, data, tab }: {
   tab: string;
 }) {
   const { supplyPoints, contracts } = data;
-  const j = clientJourney(data, today(), data.expiryWarningDays);
+  const j = clientJourney(data, localDay(), data.expiryWarningDays);
   const base = `/clienti/${clientId}`;
   const c = j.contract;
   const sp = c?.supplyPointId ? supplyPoints.find((s) => s.id === c.supplyPointId) : null;
@@ -71,7 +66,7 @@ export function ClientSteps({ clientId, data, tab }: {
   const situation: Record<typeof j.situation, string> = {
     nuova: tr('Nuova pratica'),
     ko: tr('Pratica KO'),
-    rinnovo: c?.expiryDate && c.expiryDate < today() ? tr('Rinnovo: fornitura scaduta il {{date}}', { date: fmtDate(c.expiryDate) }) : c?.expiryDate ? tr('Rinnovo: fornitura in scadenza il {{date}}', { date: fmtDate(c.expiryDate) }) : tr('Rinnovo: fornitura scaduta'),
+    rinnovo: c?.expiryDate && c.expiryDate < localDay() ? tr('Rinnovo: fornitura scaduta il {{date}}', { date: fmtDate(c.expiryDate) }) : c?.expiryDate ? tr('Rinnovo: fornitura in scadenza il {{date}}', { date: fmtDate(c.expiryDate) }) : tr('Rinnovo: fornitura scaduta'),
     bozza: tr('Pratica in bozza'),
     invio: tr('Pratica firmata'),
     attesa: tr('Pratica in lavorazione'),

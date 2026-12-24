@@ -9,6 +9,7 @@ import { fillPdaTemplate } from '../pda/pda-engine.js';
 import { applyOverrides, buildPdaData, loadPdaContext, PDA_FIELD_LABELS } from '../pda/pda-data.js';
 import { PDA_TEMPLATES } from '../pda/pda-templates.js';
 import type { PdaTemplate } from '../pda/pda-types.js';
+import { localDay, localDayOf } from '../../../shared/src/local-day.js';
 
 export const pdaRouter = Router();
 pdaRouter.use(requireAuth);
@@ -197,7 +198,7 @@ pdaRouter.post('/fill', async (req, res, next) => {
     const result = await fillPdaTemplate(template, fs.readFileSync(file), data, { flatten: Boolean(b.flatten) });
 
     const safeName = String(client.displayName || 'cliente').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40);
-    const fileName = `PDA_${template.id}_${safeName}_${new Date().toISOString().slice(0, 10)}.pdf`;
+    const fileName = `PDA_${template.id}_${safeName}_${localDay()}.pdf`;
     res.setHeader('X-Pda-Filled', String(result.filled));
     res.setHeader('X-Pda-Warnings', encodeURIComponent(JSON.stringify([...result.warnings, ...result.missingFields.map((f) => `Campo non trovato: ${f}`)])));
 
@@ -226,7 +227,7 @@ pdaRouter.post('/fill', async (req, res, next) => {
         .returning({ id: mediaFiles.id });
       await db.insert(timelineEvents).values({
         clientId,
-        eventDate: now.slice(0, 10),
+        eventDate: localDayOf(now),
         eventType: 'PDF_GENERATO',
         supplierName: template.supplierLabel,
         offerCte: [data.offertaLuce, data.offertaGas].filter(Boolean).join(' + ') || null,

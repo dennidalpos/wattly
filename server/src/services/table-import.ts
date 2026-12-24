@@ -8,6 +8,7 @@ import { resolveContractMandate } from './mandates.js';
 import { toPriceType } from './price-type.js';
 import { getComuniList } from '../../../shared/src/comuni-belfiore.js';
 import { addMonthsIso, cleanCompanyName, ownerFromBusinessName, parseDateFlexible, validateCAP, validateCF, validateIBAN, validatePDR, validatePIVA, validatePOD } from '../../../shared/src/validators.js';
+import { localDayOf } from '../../../shared/src/local-day.js';
 
 export interface ImportField { key: string; label: string; group: 'Cliente' | 'Fornitura' | 'Pratica'; hints: string[]; /** Sinonimi validi solo se sono tutta l'intestazione */ exact?: string[] }
 
@@ -331,7 +332,7 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
   };
   const sum: ImportSummary = { rows: table.rows.length, newClients: 0, existingClients: 0, supplyPoints: 0, contracts: 0, skipped: 0, outcomes: [] };
   const now = new Date().toISOString();
-  const today = now.slice(0, 10);
+  const today = localDayOf(now);
   const ref = `import:${o.fileName}:${today}`;
   // Clienti creati in questo file (stesso cliente su più righe = più utenze)
   const createdByKey = new Map<string, number>();

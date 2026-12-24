@@ -17,6 +17,7 @@ import { findPlan } from '../services/mandate-plans.js';
 import { getSettings } from '../services/settings.js';
 import { latestBillDate } from '../services/bill-date.js';
 import { toPriceType } from '../services/price-type.js';
+import { localDay, localDayOf } from '../../../shared/src/local-day.js';
 
 /** Tipo prezzo da salvare; un valore non previsto si rifiuta, perché i filtri non lo troverebbero. */
 function priceTypeForContract(v: unknown): string {
@@ -77,7 +78,7 @@ contractsRouter.get('/', (req, res) => {
   // Stesso criterio di "Clienti da ricontattare" in Oggi: scadute o in scadenza entro i giorni di preavviso
   if (onlyDue) {
     where.push("c.expiry_date IS NOT NULL AND c.expiry_date <= ? AND c.status IN ('ATTIVO','SCADUTO')");
-    params.push(new Date(Date.now() + getSettings().expiryWarningDays * 86400000).toISOString().slice(0, 10));
+    params.push(localDay(getSettings().expiryWarningDays));
   }
   // Scadenzario: solo forniture in corso o scadute con una data di scadenza
   if (onlySchedule) where.push("c.expiry_date IS NOT NULL AND c.status IN ('ATTIVO','SCADUTO')");
@@ -242,7 +243,7 @@ contractsRouter.post('/', async (req, res, next) => {
     // Provvigione attesa lasciata vuota: si prende dal piano del mandato, se c'è (D5)
     const typedCommission = b.commissionExpected !== '' && b.commissionExpected != null ? Number(b.commissionExpected) : null;
     // Data firma lasciata vuota: resta vuota e si vede in Da sanare; oggi vale solo se il campo non arriva e per scegliere il piano
-    const signDate: string | null = b.signDate === undefined ? now.slice(0, 10) : b.signDate || null;
+    const signDate: string | null = b.signDate === undefined ? localDayOf(now) : b.signDate || null;
     const plan = mandate && typedCommission === null && (b.commissionPaid === '' || b.commissionPaid == null)
       ? findPlan(mandate.id, { supplierId, commodity: b.commodity || 'LUCE', offerName: b.offerName || null, clientType: client.clientType, signDate })
       : null;
@@ -291,7 +292,7 @@ contractsRouter.post('/', async (req, res, next) => {
       clientId,
       supplyPointId: created.supplyPointId,
       contractId: created.id,
-      eventDate: created.signDate || now.slice(0, 10),
+      eventDate: created.signDate || localDayOf(now),
       eventType: created.operationType === 'VOLTURA' ? 'VOLTURA' : created.operationType === 'SUBENTRO' ? 'SUBENTRO' : 'SWITCH_FIRMATO',
       supplierName: created.supplierName,
       offerCte: created.offerName || created.cteCode,
@@ -423,7 +424,7 @@ contractsRouter.put('/:id', async (req, res, next) => {
         supplyPointId: newSupplyPointId,
         contractId: id,
         // La data di attivazione vale per l'attivazione; ogni altro cambio di stato è di oggi
-        eventDate: activationDate && (activationDate !== existing.activationDate || newStatus === 'ATTIVO') ? activationDate : now.slice(0, 10),
+        eventDate: activationDate && (activationDate !== existing.activationDate || newStatus === 'ATTIVO') ? activationDate : localDayOf(now),
         eventType: newStatus === 'KO' ? 'KO' : newStatus === 'PAGATO' ? 'PAGAMENTO' : newStatus === 'ATTIVO' ? 'ATTIVAZIONE' : 'NOTA',
         supplierName: b.supplierName ?? existing.supplierName,
         offerCte: b.offerName ?? existing.offerName,

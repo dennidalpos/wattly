@@ -1,7 +1,7 @@
 // Avvisi email delle scadenze: invio per agente, nessuna ripetizione, errori, password mai restituita.
 // Server di posta finto su questo PC: nessuna email esce. Uso: node tests/reminders_e2e.mjs
 import net from 'node:net';
-import { adminSession, checker, removeData, session, startServer, tempDataDir } from './helpers.mjs';
+import { adminSession, checker, localDay, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
 const DATA = tempDataDir('wattly_avvisi_');
 const srv = startServer(DATA, 3417);
@@ -48,7 +48,6 @@ const text = (m) => {
   const body = m.raw.replace(/=\r\n/g, '').replace(/(?:=[0-9A-F]{2})+/g, (x) => Buffer.from(x.replace(/=/g, ''), 'hex').toString('utf8'));
   return body + (m.raw.match(/base64\r\n\r\n([A-Za-z0-9+/=\r\n]+)/g) || []).map((b) => Buffer.from(b.split('\r\n\r\n')[1], 'base64').toString('utf8')).join('\n');
 };
-const inDays = (n) => { const d = new Date(); const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12); return x.toISOString().slice(0, 10); };
 
 try {
   await srv.ready();
@@ -62,7 +61,7 @@ try {
   const add = async (S, name, days, extra = {}) => {
     const cl = (await S.call('POST', '/api/clients', { clientType: 'PRIVATE', displayName: name, ...extra })).body.client;
     if (days == null) return { cl };
-    const r = await S.call('POST', '/api/contracts', { clientId: cl.id, supplierName: 'Alfa Energia', commodity: 'LUCE', status: 'ATTIVO', expiryDate: inDays(days) });
+    const r = await S.call('POST', '/api/contracts', { clientId: cl.id, supplierName: 'Alfa Energia', commodity: 'LUCE', status: 'ATTIVO', expiryDate: localDay(days) });
     if (r.status !== 201) throw new Error(`pratica: ${r.status} ${JSON.stringify(r.body)}`);
     return { cl, k: r.body.contract };
   };
@@ -70,7 +69,7 @@ try {
   await add(U1, 'CLIENTE MEDIO', 45);
   await add(U1, 'CLIENTE LONTANO', 90);
   await add(U1, 'CLIENTE SCADUTO', -5);
-  await add(U1, 'CLIENTE DOCUMENTO', null, { docScadenza: inDays(20) });
+  await add(U1, 'CLIENTE DOCUMENTO', null, { docScadenza: localDay(20) });
   await add(U2, 'CLIENTE DI DUE', 25);
   await add(U3, 'CLIENTE DI TRE', 25);
 
@@ -107,7 +106,7 @@ try {
   inbox.length = 0;
   const again = await A.call('POST', '/api/reminders/run');
   check(again.status === 200 && again.body.sent === 0 && inbox.length === 0, 'nessuna ripetizione');
-  const upd = await U1.call('PUT', `/api/contracts/${near.k.id}`, { ...near.k, expiryDate: inDays(12) });
+  const upd = await U1.call('PUT', `/api/contracts/${near.k.id}`, { ...near.k, expiryDate: localDay(12) });
   await A.call('POST', '/api/reminders/run');
   check(upd.status === 200 && inbox.length === 1 && /VICINO/.test(text(inbox[0])) && !/MEDIO/.test(text(inbox[0])), 'scadenza cambiata: nuovo avviso', `${upd.status} ${inbox.length}`);
 

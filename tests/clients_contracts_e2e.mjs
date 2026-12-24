@@ -3,14 +3,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { adminSession, checker, fakeBillPdf, removeData, startServer, tempDataDir } from './helpers.mjs';
+import { adminSession, checker, fakeBillPdf, localDay, removeData, startServer, tempDataDir } from './helpers.mjs';
 
 process.removeAllListeners('warning');
 const DATA = tempDataDir('wattly_pratiche_');
 const srv = startServer(DATA, 3416);
 const c = checker();
 const { check } = c;
-const today = new Date().toISOString().slice(0, 10);
+// La mezzanotte può passare durante la prova: vale un giorno tra quello prima dell'azione e quello del controllo
+const isToday = (day, since) => day >= since && day <= localDay();
 
 try {
   await srv.ready();
@@ -54,13 +55,14 @@ try {
   let k = (await contract({ supplyPointId: pod, commodity: 'LUCE', activationDate: '2026-01-31', durationMonths: 1 })).body.contract;
   check(k.expiryDate === '2026-02-28', 'scadenza a fine mese', k.expiryDate);
   // Data firma lasciata vuota nel modulo: resta vuota, si vede in Da sanare, elenco ed export la accettano
+  let since = localDay();
   const unsigned = (await contract({ supplyPointId: pod, commodity: 'LUCE', offerName: 'Senza firma', signDate: '' })).body.contract;
   check(unsigned.signDate === null, 'data firma vuota: resta vuota', unsigned.signDate);
-  check((await contract({ commodity: 'LUCE' })).body.contract.signDate === today, 'data firma non mandata: oggi');
+  check(isToday((await contract({ commodity: 'LUCE' })).body.contract.signDate, since), 'data firma non mandata: oggi');
   const noSign = (await A.call('GET', `/api/issues?clientId=${p.id}`)).body.issues.find((x) => x.code === 'dataFirma');
   check(noSign?.refs.length === 1 && noSign.refs[0] === unsigned.id, 'data firma vuota: in Da sanare', JSON.stringify(noSign));
   const card = (await A.call('GET', `/api/clients/${p.id}`)).body;
-  check(card.timeline.find((x) => x.contractId === unsigned.id)?.eventDate === today, 'data firma vuota: in cronologia il giorno di inserimento');
+  check(isToday(card.timeline.find((x) => x.contractId === unsigned.id)?.eventDate, since), 'data firma vuota: in cronologia il giorno di inserimento');
   check((await A.call('GET', '/api/contracts')).body.contracts.find((x) => x.id === unsigned.id)?.signDate === null, 'data firma vuota: in elenco');
   check((await A.call('GET', '/api/io/export/csv')).status === 200 && (await A.call('GET', '/api/io/export/xlsx')).status === 200, 'data firma vuota: export');
   const put = async (x) => (await A.call('PUT', `/api/contracts/${k.id}`, x));
@@ -71,9 +73,10 @@ try {
   k = (await put({ durationMonths: 24, expiryDate: k.expiryDate })).body.contract;
   check(k.expiryDate === '2027-06-30', 'scadenza scritta a mano: resta', k.expiryDate);
   check((await put({ commodity: 'GAS' })).status === 400, 'cambio di commodity con l\'utenza sbagliata: rifiutato');
+  since = localDay();
   await put({ status: 'KO', activationDate: k.activationDate });
   const timeline = (await A.call('GET', `/api/clients/${p.id}`)).body.timeline;
-  check(timeline.find((t) => t.eventType === 'KO')?.eventDate === today, 'il KO in cronologia è di oggi, non della vecchia attivazione', timeline.find((t) => t.eventType === 'KO')?.eventDate);
+  check(isToday(timeline.find((t) => t.eventType === 'KO')?.eventDate, since), 'il KO in cronologia è di oggi, non della vecchia attivazione', timeline.find((t) => t.eventType === 'KO')?.eventDate);
 
   // Usi del gas dal pannello dell'utenza
   const uses = async (gasUsi) => JSON.parse((await editSp(pdr, { gasUsi })).body.supplyPoint.gasUsiJson || 'null');
@@ -106,8 +109,8 @@ try {
   const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
   db.exec('PRAGMA busy_timeout = 5000;');
   const cte = db.prepare("INSERT INTO modulistica_items (supplier_label, supplier_slug, folder_path, file_name, category, expiry_date, synced_at, removed_at) VALUES ('Prova', ?, 'CTE', ?, 'CTE', '2020-01-01', ?, ?)");
-  cte.run(sup.slug, 'presente.pdf', today, null);
-  cte.run(sup.slug, 'tolta.pdf', today, today);
+  cte.run(sup.slug, 'presente.pdf', localDay(), null);
+  cte.run(sup.slug, 'tolta.pdf', localDay(), localDay());
   db.close();
   const totals = (await A.call('GET', '/api/dashboard')).body.cte;
   const bySup = (await A.call('GET', '/api/suppliers')).body.suppliers.find((s) => s.slug === sup.slug).cte;
@@ -121,7 +124,8 @@ try {
   const h = await newClient({ clientType: 'PRIVATE', cognome: 'VIOLA', nome: 'ADA' });
   const hSp = async (commodity, code) => (await A.call('POST', '/api/supply-points', { clientId: h.id, commodity, code })).body.supplyPoint.id;
   const [hPod, hPod2, hPdr] = [await hSp('LUCE', 'IT001E10101011'), await hSp('LUCE', 'IT001E10101012'), await hSp('GAS', '00881000000001')];
-  const itDate = (months) => { const d = new Date(Date.now() - months * 30.4375 * 86400000).toISOString().slice(0, 10); return d.split('-').reverse().join('/'); };
+  const itDate = (months) => localDay(-Math.round(months * 30.4375)).split('-').reverse().join('/');
+  const [issuedOld, issuedNew] = [itDate(8), itDate(1)];
   const addBill = async (supplyPointId, commodity, issued, name = 'bolletta.pdf') => {
     const fd = new FormData();
     fd.append('clientId', String(h.id));
@@ -137,15 +141,15 @@ try {
   const show = (v) => JSON.stringify(v);
   let v = await verify(hPod);
   check(!v.doc.present && !v.old && v.doc.note === 'Consigliata', 'nessuna bolletta: niente da controllare', show(v));
-  await addBill(hPod, 'LUCE', itDate(8));
+  await addBill(hPod, 'LUCE', issuedOld);
   v = await verify(hPod);
-  check(v.old?.title.includes(itDate(8)) && !v.blocked && !v.doc.present, 'bolletta vecchia: avviso con la data, nessun blocco', show(v));
+  check(v.old?.title.includes(issuedOld) && !v.blocked && !v.doc.present, 'bolletta vecchia: avviso con la data, nessun blocco', show(v));
   check(!(await verify(hPod2)).old, 'la bolletta di un\'altra utenza non conta');
-  await addBill(hPod, 'LUCE', itDate(1));
+  await addBill(hPod, 'LUCE', issuedNew);
   v = await verify(hPod);
-  check(v.doc.present && !v.old && v.doc.note.includes(itDate(1)), 'bolletta recente: conta la più recente, con la data', show(v));
-  await addBill(hPdr, 'GAS', itDate(8));
-  check((await verify(null, 'DUAL')).old?.title.includes(itDate(8)), 'luce e gas insieme: conta la bolletta più vecchia');
+  check(v.doc.present && !v.old && v.doc.note.includes(issuedNew), 'bolletta recente: conta la più recente, con la data', show(v));
+  await addBill(hPdr, 'GAS', issuedOld);
+  check((await verify(null, 'DUAL')).old?.title.includes(issuedOld), 'luce e gas insieme: conta la bolletta più vecchia');
   await addBill(hPdr, 'GAS', '', 'foto.jpg');
   v = await verify(hPdr, 'GAS');
   check(!v.old && v.doc.present && /non si è potuta leggere/.test(v.doc.note), 'foto accanto a una vecchia: si chiede di guardarla a mano', show(v));

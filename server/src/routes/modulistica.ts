@@ -9,6 +9,7 @@ import { contentDisposition, safeFileType } from '../middleware/security.js';
 import { computeOfferStatus } from '../services/offer-status.js';
 import { documentFilter, documentOrigin, scopeOf } from '../services/data-scope.js';
 import { dropThumbnails, hasThumbnail, thumbnail } from '../services/thumbnails.js';
+import { localDayOf } from '../../../shared/src/local-day.js';
 
 export const modulisticaRouter = Router();
 modulisticaRouter.use(requireAuth);
@@ -225,8 +226,8 @@ modulisticaRouter.post('/upload', requirePermission('modulistica.manage'), modUp
       category,
       ext,
       sizeKb,
-      now.slice(0, 10),
-      now.slice(0, 10),
+      localDayOf(now),
+      localDayOf(now),
       expiryDate,
       offerStatus,
       relPath,

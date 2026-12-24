@@ -3,6 +3,7 @@
  * a che punto sono i sei passi e qual è il prossimo. Solo fatti registrati: nessun testo, nessun accesso al database.
  */
 import { CLIENT_TO_COMPLETE } from './missing-data.js';
+import { localDayOf } from './local-day.js';
 
 type Row = Record<string, any>;
 
@@ -32,7 +33,7 @@ const ORDER: JourneySituation[] = ['ko', 'rinnovo', 'bozza', 'invio', 'attesa', 
 const day = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (iso: string, n: number) => day(new Date(Date.parse(iso) + n * 86400000));
 /** Una pratica inserita a mano senza data firma vale dal giorno in cui è stata scritta: è il rinnovo, non quella di prima. */
-const signed = (c: Row) => String(c.signDate || (c.sourceSection === 'MANUAL' && c.operationType !== 'STORICO_BOLLETTA' && c.createdAt) || '').slice(0, 10);
+const signed = (c: Row) => localDayOf(String(c.signDate || (c.sourceSection === 'MANUAL' && c.operationType !== 'STORICO_BOLLETTA' && c.createdAt) || ''));
 const cmp = (a: Row, b: Row) => signed(a).localeCompare(signed(b)) || a.id - b.id;
 
 /** Stessa fornitura: stesso POD/PDR se indicato in tutte e due le pratiche, altrimenti stessa commodity. */
@@ -78,7 +79,7 @@ export function clientJourney(data: { client: Row; supplyPoints: Row[]; contract
   // Per il rinnovo conta solo una PDA preparata per il rinnovo, non quella della pratica in scadenza
   const since = contract?.expiryDate ? addDays(contract.expiryDate, -Math.max(warnDays, 90)) : today;
   const pda = media.some((m) => String(m.category).startsWith('PDA_')
-    && (situation !== 'rinnovo' || (m.contractId !== contract!.id && String(m.createdAt).slice(0, 10) >= since)));
+    && (situation !== 'rinnovo' || (m.contractId !== contract!.id && localDayOf(String(m.createdAt)) >= since)));
 
   // Dove si prepara una pratica i passi mancanti sono da fare; altrove sono solo un'informazione
   const preparing = situation === 'nuova' || situation === 'rinnovo';

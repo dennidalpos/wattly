@@ -9,6 +9,7 @@ import { canAccessAll, requireAuth, requirePermission, resolveAssignee } from '.
 import { contractFilter, scopeOf } from '../services/data-scope.js';
 import { IMPORT_FIELDS, importTable, parseTable, suggestMapping } from '../services/table-import.js';
 import { backupDir, lastBackup, listSnapshots, runBackup, snapshotDatabase } from '../services/backup.js';
+import { localDay } from '../../../shared/src/local-day.js';
 
 export const ioRouter = Router();
 ioRouter.use(requireAuth);
@@ -110,7 +111,7 @@ ioRouter.get('/export/xlsx', async (req, res, next) => {
     ws3.views = [{ state: 'frozen', ySplit: 1 }];
 
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename="wattly_export_${new Date().toISOString().slice(0, 10)}.xlsx"`);
+    res.setHeader('Content-Disposition', `attachment; filename="wattly_export_${localDay()}.xlsx"`);
     await wb.xlsx.write(res);
     res.end();
   } catch (err) {
@@ -148,7 +149,7 @@ ioRouter.get('/export/csv', (req, res) => {
     ].map(esc).join(';'));
   }
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename="wattly_scadenze_${new Date().toISOString().slice(0, 10)}.csv"`);
+  res.setHeader('Content-Disposition', `attachment; filename="wattly_scadenze_${localDay()}.csv"`);
   res.send('\uFEFF' + lines.join('\r\n'));
 });
 

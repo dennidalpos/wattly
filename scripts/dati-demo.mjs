@@ -5,9 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { adminSession, startServer, tempDataDir } from '../tests/helpers.mjs';
-
-const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+import { adminSession, localDay, startServer, tempDataDir } from '../tests/helpers.mjs';
 
 /** Partita IVA con la cifra di controllo giusta. */
 function vatNumber(n) {
@@ -54,7 +52,7 @@ export async function createDemoData(admin) {
     const birth = `19${60 + i * 2}-0${(i % 9) + 1}-1${i % 9}`;
     return {
       clientType: 'PRIVATE', cognome, nome, codiceFiscale: computeCF(cognome, nome, sesso, birth, belfiore), cellulare: `333000${2000 + i}`, email: `cliente${i}@example.com`,
-      docScadenza: day(i < 4 ? 12 + i * 6 : 400 + i * 30), residenzaVia: 'Via Roma', residenzaCiv: String(i + 1), residenzaCap: cap, residenzaComune: comune, residenzaProv: prov
+      docScadenza: localDay(i < 4 ? 12 + i * 6 : 400 + i * 30), residenzaVia: 'Via Roma', residenzaCiv: String(i + 1), residenzaCap: cap, residenzaComune: comune, residenzaProv: prov
     };
   });
   const companies = COMPANIES.map((ragioneSociale, i) => ({
@@ -77,11 +75,11 @@ export async function createDemoData(admin) {
       commodity, offerName: OFFERS[i % 3], priceType: i % 5 === 4 ? 'VAR' : 'FIX', commissionExpected: 60 + i * 9
     };
     if (i < EXPIRIES.length) {
-      await must('POST', '/api/contracts', { ...base, status: 'ATTIVO', signDate: day(EXPIRIES[i] - 760), activationDate: day(EXPIRIES[i] - 730), durationMonths: 24, expiryDate: day(EXPIRIES[i]) });
+      await must('POST', '/api/contracts', { ...base, status: 'ATTIVO', signDate: localDay(EXPIRIES[i] - 760), activationDate: localDay(EXPIRIES[i] - 730), durationMonths: 24, expiryDate: localDay(EXPIRIES[i]) });
     } else {
-      const recent = { ...base, signDate: day(-20 - i * 4) };
+      const recent = { ...base, signDate: localDay(-20 - i * 4) };
       if (i === 18) await must('POST', '/api/contracts', { ...recent, status: 'KO', koReason: 'IBAN errato', notes: 'IBAN errato' });
-      else if (i < 24) await must('POST', '/api/contracts', { ...recent, status: 'PAGATO', commissionPaid: 180 + i * 14, paymentDate: day(-(i - 18) * 27) });
+      else if (i < 24) await must('POST', '/api/contracts', { ...recent, status: 'PAGATO', commissionPaid: 180 + i * 14, paymentDate: localDay(-(i - 18) * 27) });
       else await must('POST', '/api/contracts', { ...recent, status: i % 2 ? 'DA_FATTURARE' : 'FIRMATO' });
     }
   }

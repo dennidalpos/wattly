@@ -5,6 +5,7 @@ import { supplyPoints, timelineEvents } from '../db/schema.js';
 import { checkSupplyCode } from '../services/client-identity.js';
 import { assertClientAccess, HttpError, requireAuth } from '../middleware/auth.js';
 import { validateCAP, validateGasProfile, validateProv } from '../../../shared/src/validators.js';
+import { localDayOf } from '../../../shared/src/local-day.js';
 
 export const supplyPointsRouter = Router();
 supplyPointsRouter.use(requireAuth);
@@ -147,7 +148,7 @@ supplyPointsRouter.delete('/:id', async (req, res, next) => {
 async function noteVoltura(clientId: number, code: string, userId: number, now: string) {
   await db.insert(timelineEvents).values({
     clientId,
-    eventDate: now.slice(0, 10),
+    eventDate: localDayOf(now),
     eventType: 'NOTA',
     title: `Fornitura ${code} aggiunta come voltura/subentro`,
     description: 'Lo stesso codice è presente anche in un\'altra scheda cliente.',

@@ -5,6 +5,7 @@ import { can, type AuthUser } from '../middleware/auth.js';
 import { supplyAddressParts } from './address.js';
 import { listMandates } from './mandates.js';
 import { getSettings } from './settings.js';
+import { localDay } from '../../../shared/src/local-day.js';
 
 type Row = Record<string, any>;
 const camel = (row: Row): Row => Object.fromEntries(Object.entries(row).map(([k, v]) => [k.replace(/_([a-z0-9])/g, (_, x: string) => x.toUpperCase()), v]));
@@ -36,7 +37,7 @@ function stepsOfAgent(userId: number, needsMandate: boolean, allClients: boolean
     }),
     contracts: rows(`SELECT c.id, c.client_id, c.mandate_id, c.supply_point_id, c.commodity FROM contracts c JOIN clients cl ON cl.id = c.client_id
       WHERE c.operation_type <> 'STORICO_BOLLETTA'${mine} ${RECENT}`)
-  }, new Date().toISOString().slice(0, 10));
+  }, localDay());
 }
 
 export interface AgentProgress { id: number; name: string; username: string | null; passwordChanged: boolean; steps: FirstStep[] }

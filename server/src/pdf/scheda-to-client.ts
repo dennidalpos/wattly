@@ -7,6 +7,7 @@ import { displayNameAfterEdit } from '../services/client-identity.js';
 import { sameAddress, supplyAddressParts, type AddressParts } from '../services/address.js';
 import { validatePDR, validatePOD } from '../../../shared/src/validators.js';
 import { joinDateParts } from './date-parts.js';
+import { localDayOf } from '../../../shared/src/local-day.js';
 
 /* Dalla Scheda raccolta dati al gestionale: i valori del modulo diventano scheda cliente e utenze.
  * Il percorso inverso (precompilazione) è in scheda-prefill.ts: un campo nuovo va aggiunto in entrambi. */
@@ -21,7 +22,7 @@ export async function noteVolture(clientId: number, codes: string[], userId: num
   for (const code of codes) {
     await db.insert(timelineEvents).values({
       clientId,
-      eventDate: now.slice(0, 10),
+      eventDate: localDayOf(now),
       eventType: 'NOTA',
       title: `Fornitura ${code} aggiunta come voltura/subentro`,
       description: 'Lo stesso codice è presente anche in un\'altra scheda cliente (dalla Scheda raccolta dati).',

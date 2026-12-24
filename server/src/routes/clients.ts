@@ -13,6 +13,7 @@ import { reassignClient } from '../services/portfolio.js';
 import { setAsideFiles, storedFilesOf } from '../services/removed-files.js';
 import { CLIENT_TO_COMPLETE } from '../../../shared/src/missing-data.js';
 import { checkClientIdentity, displayNameAfterEdit, normalizeClientFields } from '../services/client-identity.js';
+import { localDayOf } from '../../../shared/src/local-day.js';
 
 export const clientsRouter = Router();
 clientsRouter.use(requireAuth);
@@ -176,7 +177,7 @@ clientsRouter.post('/', async (req, res, next) => {
     const created = inserted[0];
     await db.insert(timelineEvents).values({
       clientId: created.id,
-      eventDate: now.slice(0, 10),
+      eventDate: localDayOf(now),
       eventType: 'NOTA',
       title: 'Creazione scheda cliente',
       description: `Cliente creato da ${user.fullName}`,
@@ -274,7 +275,7 @@ clientsRouter.post('/:id/timeline', async (req, res, next) => {
         clientId: id,
         supplyPointId: assertSupplyPointOfClient(b.supplyPointId, id),
         contractId: assertContractOfClient(b.contractId, id),
-        eventDate: b.eventDate || now.slice(0, 10),
+        eventDate: b.eventDate || localDayOf(now),
         eventType: b.eventType || 'NOTA',
         supplierName: b.supplierName || null,
         offerCte: b.offerCte || null,

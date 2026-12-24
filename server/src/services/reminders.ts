@@ -10,6 +10,7 @@ import nodemailer, { type Transporter } from 'nodemailer';
 import { sqlite } from '../db/connection.js';
 import { decryptSecret, encryptSecret } from './secrets.js';
 import { getSettings } from './settings.js';
+import { localDay, localDayOf } from '../../../shared/src/local-day.js';
 
 export interface MailSettings {
   enabled: boolean;
@@ -101,13 +102,10 @@ function readable(e: unknown): Error {
   }
 }
 
-const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const dayFrom = (n: number) => { const d = new Date(); return day(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); };
-
 /** Scadenze di un agente ancora da segnalare. */
 function pendingItems(agentId: number): Item[] {
-  const today = dayFrom(0);
-  const in30 = dayFrom(30);
+  const today = localDay();
+  const in30 = localDay(30);
   const rows = sqlite
     .prepare(
       `SELECT 'CONTRACT' as kind, c.id, cl.id as clientId, cl.display_name as client, c.expiry_date as expiry, c.commodity, c.supplier_name as supplier, sp.code
@@ -118,7 +116,7 @@ function pendingItems(agentId: number): Item[] {
          FROM clients cl WHERE cl.assigned_agent_id = ? AND CASE WHEN cl.client_type = 'PRIVATE' THEN cl.doc_scadenza ELSE COALESCE(cl.rapp_doc_scadenza, cl.doc_scadenza) END BETWEEN ? AND ?
        ORDER BY expiry, client`
     )
-    .all(agentId, today, dayFrom(60), agentId, today, dayFrom(60)) as Array<{ kind: Item['kind']; id: number; clientId: number; client: string; expiry: string; commodity: string | null; supplier: string | null; code: string | null }>;
+    .all(agentId, today, localDay(60), agentId, today, localDay(60)) as Array<{ kind: Item['kind']; id: number; clientId: number; client: string; expiry: string; commodity: string | null; supplier: string | null; code: string | null }>;
   const told = sqlite.prepare('SELECT 1 FROM deadline_notices WHERE user_id = ? AND kind = ? AND ref_id = ? AND expiry_date = ? AND stage = ?');
   return rows
     .map((r): Item => ({
@@ -220,7 +218,7 @@ export function startReminderScheduler() {
       if (!s.enabled || new Date().getHours() < s.hour) return;
       const last = lastReminders();
       if (last && !last.ok && Date.now() - Date.parse(last.at) < 3600_000) return;
-      if (last?.ok && day(new Date(last.at)) === dayFrom(0)) return;
+      if (last?.ok && localDayOf(last.at) === localDay()) return;
       await sendReminders('automatico');
     } catch (e) {
       console.error('[Avvisi]', (e as Error).message);
