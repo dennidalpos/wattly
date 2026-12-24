@@ -26,7 +26,7 @@ const WRONG: Record<WrongKey | MapKey | AttachmentKey, string> = {
   cfDiverso: tr('Codice fiscale e dati della persona non corrispondono'), comuneProvincia: tr('Comune e provincia non corrispondono'),
   comuneProvinciaFornitura: tr('Comune e provincia della fornitura non corrispondono'), dateDocumento: tr('Documento: la scadenza è prima del rilascio'),
   cfErrato: tr('Codice fiscale errato'), pivaErrata: tr('Partita IVA errata'), ibanErrato: tr('IBAN errato'), telefonoErrato: tr('Telefono errato'),
-  emailErrata: tr('Email errata'), capErrato: tr('CAP errato'), provinciaErrata: tr('Provincia errata'), codiceUtenzaErrato: tr('POD / PDR errato'),
+  emailErrata: tr('Email errata'), capErrato: tr('CAP errato'), capFornituraErrato: tr('CAP della fornitura errato'), provinciaErrata: tr('Provincia errata'), codiceUtenzaErrato: tr('POD / PDR errato'),
   clienteDoppio: tr('Possibile cliente doppio'), utenzaDoppia: tr('POD / PDR anche in un\'altra scheda'), praticaScaduta: tr('Contratto scaduto: da rinnovare o chiudere'),
   indirizzoNonTrovato: tr('Indirizzo di fornitura non trovato sulla mappa'), indirizzoSoloVia: tr('Civico della fornitura non trovato sulla mappa'),
   consensoSenzaModulo: tr('Privacy firmata o contratto firmato (consenso privacy già spuntato)'),

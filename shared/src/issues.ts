@@ -9,7 +9,7 @@ type Row = Record<string, any>;
 
 export type IssueLevel = 'correggere' | 'completare' | 'facoltativi';
 export type IssueArea = 'cliente' | 'utenza' | 'pratica';
-export type WrongKey = 'cfDiverso' | 'comuneProvincia' | 'comuneProvinciaFornitura' | 'dateDocumento' | 'cfErrato' | 'pivaErrata' | 'ibanErrato' | 'telefonoErrato' | 'emailErrata' | 'capErrato' | 'provinciaErrata' | 'codiceUtenzaErrato' | 'clienteDoppio' | 'utenzaDoppia' | 'praticaScaduta';
+export type WrongKey = 'cfDiverso' | 'comuneProvincia' | 'comuneProvinciaFornitura' | 'dateDocumento' | 'cfErrato' | 'pivaErrata' | 'ibanErrato' | 'telefonoErrato' | 'emailErrata' | 'capErrato' | 'capFornituraErrato' | 'provinciaErrata' | 'codiceUtenzaErrato' | 'clienteDoppio' | 'utenzaDoppia' | 'praticaScaduta';
 /** Indirizzo di fornitura cercato sulla mappa e non trovato con esattezza. */
 export type MapKey = 'indirizzoNonTrovato' | 'indirizzoSoloVia';
 /** File che mancano tra gli allegati: prova del consenso privacy, contratto firmato della pratica, copia del documento. */
@@ -20,7 +20,7 @@ export type IssueCode = MissingKey | WrongKey | MapKey | AttachmentKey;
 export type IssueKind = 'errato' | 'mancante' | 'allegato' | 'verificare';
 export const ISSUE_KINDS: IssueKind[] = ['errato', 'mancante', 'allegato', 'verificare'];
 const KIND: Record<WrongKey | MapKey | AttachmentKey, IssueKind> = {
-  cfErrato: 'errato', pivaErrata: 'errato', ibanErrato: 'errato', telefonoErrato: 'errato', emailErrata: 'errato', capErrato: 'errato', provinciaErrata: 'errato',
+  cfErrato: 'errato', pivaErrata: 'errato', ibanErrato: 'errato', telefonoErrato: 'errato', emailErrata: 'errato', capErrato: 'errato', capFornituraErrato: 'errato', provinciaErrata: 'errato',
   codiceUtenzaErrato: 'errato', cfDiverso: 'errato', comuneProvincia: 'errato', comuneProvinciaFornitura: 'errato', dateDocumento: 'errato',
   consensoSenzaModulo: 'allegato', contrattoFirmato: 'allegato', copiaDocumento: 'allegato',
   clienteDoppio: 'verificare', utenzaDoppia: 'verificare', praticaScaduta: 'verificare', indirizzoNonTrovato: 'verificare', indirizzoSoloVia: 'verificare'
@@ -97,12 +97,15 @@ export function clientIssues(c: Row, provincesOf?: ProvincesOf): Issue[] {
 export function supplyIssues(sp: Row, client: Row, followsMain: boolean, provincesOf?: ProvincesOf): Issue[] {
   const place = followsMain ? null : wrongPlace(sp.comune, sp.provincia, provincesOf);
   const code = text(sp.code);
+  // Se vale l'indirizzo della scheda, il suo CAP è già controllato sul cliente
+  const cap = followsMain ? '' : text(sp.cap);
   const bad = code && !(sp.commodity === 'GAS' ? validatePDR(code) : validatePOD(code));
   // L'indirizzo che manca nella scheda è già segnalato sul cliente
   const keys = missingSupply(sp, client, followsMain).filter((k) => !(k === 'indirizzoFornitura' && followsMain));
   return [
     ...(bad ? [{ code: 'codiceUtenzaErrato', level: 'correggere', area: 'utenza', ref: sp.id, detail: code } as Issue] : []),
     ...(place ? [{ code: 'comuneProvinciaFornitura', level: 'correggere', area: 'utenza', ref: sp.id, detail: place } as Issue] : []),
+    ...(cap && !validateCAP(cap) ? [{ code: 'capFornituraErrato', level: 'correggere', area: 'utenza', ref: sp.id, detail: cap } as Issue] : []),
     ...missing(keys, 'utenza', sp.id)
   ];
 }

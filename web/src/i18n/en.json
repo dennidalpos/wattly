@@ -1831,6 +1831,7 @@
   "Telefono errato": "Invalid phone number",
   "Email errata": "Invalid email",
   "CAP errato": "Invalid postcode",
+  "CAP della fornitura errato": "Invalid supply postcode",
   "Provincia errata": "Invalid province",
   "POD / PDR errato": "Invalid POD / PDR",
   "Possibile cliente doppio": "Possible duplicate client",

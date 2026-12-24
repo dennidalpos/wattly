@@ -98,6 +98,8 @@ test('pratiche: lo storico delle bollette e le pratiche finite non chiedono mand
 test('utenza: codice sbagliato, e l\'indirizzo mancante della scheda non si ripete', () => {
   assert.deepEqual(supplyIssues({ id: 3, commodity: 'GAS', code: '12' }, {}, true).map((i) => i.code), ['codiceUtenzaErrato', 'fornitoreAttuale', 'consumo']);
   assert.ok(supplyIssues({ id: 3, commodity: 'GAS' }, {}, false).some((i) => i.code === 'indirizzoFornitura'));
+  const badCap = (cap: string, followsMain: boolean) => supplyIssues({ id: 3, commodity: 'GAS', cap }, {}, followsMain).filter((i) => i.code === 'capFornituraErrato').map((i) => i.detail);
+  assert.deepEqual([badCap('4610', false), badCap('46100', false), badCap('', false), badCap('4610', true)], [['4610'], [], [], []]);
 });
 test('ogni agente vede i suoi clienti; il doppio di un altro agente resta senza nome', () => {
   const admin = issueGroups(user(ids.anna, true), null);
