@@ -1025,8 +1025,8 @@ try {
       await M.call('PUT', `/api/clients/${cl.id}`, { ...cl, email: 'messaggi@example.com' });
       await p.goto(`${srv.base}/clienti/${cl.id}`);
       const clipboard = (works) => p.eval(`window.__copied = []; navigator.clipboard.writeText = async (t) => { ${works ? 'window.__copied.push(t)' : "throw new Error('negato')"}; }; document.execCommand = () => false; true`);
-      // Esc va premuto dopo che la pagina ha registrato il testo: un disegno e il giro successivo
-      const painted = () => p.eval('new Promise((go) => { requestAnimationFrame(() => setTimeout(go)); })');
+      // Esc va premuto dopo che la pagina ha registrato il testo: un disegno e due giri della coda usata da React
+      const painted = () => p.eval('new Promise((go) => { const c = new MessageChannel(); let n = 2; c.port1.onmessage = () => { if (--n) c.port2.postMessage(0); else go(); }; requestAnimationFrame(() => c.port2.postMessage(0)); })');
       const copyMessage = async (value, works = true) => {
         await clipboard(works);
         await p.fill('Testo del messaggio', value);
@@ -1040,12 +1040,21 @@ try {
         await p.click('button', 'Chiudi senza salvare');
         await p.until(closed, 'pannello chiuso dopo la conferma');
       };
+      /** Esc chiude senza domande. Su un PC lento può arrivare prima che la pagina abbia registrato la copia: allora si riprova una volta. */
+      const closesQuietly = async () => {
+        for (let again = true; ; again = false) {
+          await p.press('Escape');
+          await p.until(`${closed} || ${asks}`, 'pannello chiuso o domanda');
+          if (await p.eval(closed)) return true;
+          await p.click('button', 'Annulla');
+          await p.until(`!${asks}`, 'domanda chiusa');
+          if (!again) return false;
+        }
+      };
       await write();
       const proposed = await text();
       await copyMessage('Da copiare');
-      await p.press('Escape');
-      await p.until(`${closed} || ${asks}`, 'pannello chiuso o domanda');
-      check(await p.eval(closed) && (await p.eval('window.__copied.join()')) === 'Da copiare', 'messaggio copiato: si chiude senza domande');
+      check(await closesQuietly() && (await p.eval('window.__copied.join()')) === 'Da copiare', 'messaggio copiato: si chiude senza domande');
       await write();
       await copyMessage('Copiato una volta');
       await p.fill('Testo del messaggio', 'Cambiato dopo la copia');
@@ -1067,14 +1076,19 @@ try {
       await leave();
       // Senza navigator.clipboard (http da un altro PC) si copia con il metodo classico, anche con il pannello aperto
       await write();
-      await p.eval(`navigator.clipboard.writeText = async () => { throw new Error('negato'); }; delete document.execCommand; window.__got = null;
+      await p.eval(`navigator.clipboard.writeText = async () => { throw new Error('negato'); }; window.__got = window.__done = null;
+        document.execCommand = (...x) => (window.__done = Document.prototype.execCommand.apply(document, x));
         document.addEventListener('copy', () => { const a = document.activeElement; window.__got = a?.value !== undefined ? a.value.slice(a.selectionStart, a.selectionEnd) : String(getSelection()); }); true`);
       await p.fill('Testo del messaggio', 'Copiato senza appunti moderni');
+      await painted();
       await p.click('button', 'Copia testo');
-      await p.until("/Testo copiato|Copia non riuscita/.test(__t.text())", 'esito della copia');
+      await p.until('window.__done !== null', 'esito della copia');
       check(await p.eval('window.__got') === 'Copiato senza appunti moderni', 'copia con il metodo classico: il testo va davvero negli appunti', await p.eval('window.__got'));
-      await p.press('Escape');
-      await p.until(closed, 'pannello chiuso');
+      // Il browser senza finestra può negare anche questa copia: allora il messaggio non è copiato e la domanda è giusta
+      const done = await p.eval('window.__done');
+      const quiet = await closesQuietly();
+      check(quiet === done, 'copia con il metodo classico: chiudendo chiede solo se la copia non è riuscita', `copia ${done}, chiuso ${quiet}`);
+      if (!quiet) await leave();
       // Anche l'oggetto della mail è testo scritto a mano
       await p.click('button', 'Mail: ');
       await p.until("!!__t.field('Testo del messaggio')?.value", 'mail proposta');
@@ -1090,6 +1104,7 @@ try {
       check(true, 'messaggio non modificato: testo di partenza cambiato e pannello chiuso senza domande');
       await write();
       await p.fill('Testo del messaggio', 'Riscritto a mano');
+      await painted();
       await p.press('Escape');
       await p.until(asks, 'domanda alla chiusura');
       await p.click('button', 'Annulla');
@@ -1108,9 +1123,11 @@ try {
       await p.click('button', 'Sostituisci');
       await p.until("__t.field('Testo del messaggio')?.value.includes('ultima bolletta')", 'testo sostituito');
       await p.fill('Testo del messaggio', 'Da mandare');
+      await painted();
       await p.eval("document.addEventListener('click', (e) => { if (e.target.closest('a[target=_blank]')) e.preventDefault(); }, true)");
       await p.click('link', 'Apri WhatsApp');
       await p.until("!!__t.button('Non registrare')", 'messaggio aperto');
+      await painted();
       await p.press('Escape');
       await p.until(closed, 'pannello chiuso dopo l\'apertura del messaggio');
       check(true, 'messaggio aperto in WhatsApp: chiudendo non chiede più nulla');
@@ -1122,6 +1139,7 @@ try {
       const label = `Mandato mostrato: ${gone.name}`;
       check(await p.eval(`!!__t.button(${JSON.stringify(label)})`), 'mandato scelto mostrato nella barra', gone.name);
       await p.fill('Cellulare', '3339998877');
+      await painted();
       await p.eval(`(() => {
         const next = window.fetch; window.__scopes = []; window.__answers = 0;
         window.fetch = async (url, o) => {
