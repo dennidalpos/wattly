@@ -161,6 +161,8 @@ const MESSAGES: Record<string, string> = {
   'Puoi modificare solo le agenzie che hai inserito tu (le altre le gestisce l\'amministrazione)': 'You can edit only the agencies you added (the administration manages the others)',
   'Il collegamento di un portale lo imposta l\'amministrazione': 'Only the administration can link a portal',
   'Portale inesistente': 'Portal does not exist',
+  'L\'indirizzo del portale è cambiato: controllalo e riscrivi la password': 'The portal address has changed: check it and enter the password again',
+  'L\'indirizzo del portale è cambiato durante la verifica: controllalo e riprova': 'The portal address changed during the check: check it and try again',
   'Nome dell\'agenzia obbligatorio': 'Agency name required',
   'Esiste già un\'agenzia con questo nome: usala nel tuo mandato': 'An agency with this name already exists: use it in your mandate',
   'L\'agenzia è usata da {0} mandati: disattivala invece di eliminarla': 'The agency is used by {0} mandates: deactivate it instead of deleting it',

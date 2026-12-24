@@ -257,7 +257,8 @@ L'accesso al gestionale e l'accesso al portale sono separati:
 1. l'agente entra nel gestionale con il proprio utente locale;
 2. in **Mandati e portali → I miei accessi** inserisce le proprie credenziali del portale: vengono verificate
    subito e, se l'agente lo sceglie, salvate **cifrate** (AES-256-GCM, chiave in `data/.secret.key`
-   oppure nella variabile d'ambiente `APP_SECRET`);
+   oppure nella variabile d'ambiente `APP_SECRET`). Se il portale passa a un altro sito le password salvate si cancellano:
+   ogni agente controlla il nuovo indirizzo e riscrive la sua;
 3. ogni sincronizzazione accede al portale con una sessione isolata e scarica:
    - **pratiche**: export Excel dei report contratti (stato, esito partner, KO, provvigione, data pagamento).
      Ogni riga è conservata con lo storico degli stati; le pratiche interne collegate (per codice contratto,

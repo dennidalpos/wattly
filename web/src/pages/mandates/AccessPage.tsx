@@ -7,7 +7,8 @@ import { fmtDateTime, type PortalInfo, usePortal } from '../../context/PortalCon
 import { useConfirm } from '../../components/ConfirmDialog';
 import { Checkbox, Button, buttonClass, EmptyState, Field, Input, Notice, useToast, useUnsavedChanges, CardHeader, cardClass } from '../../components/ui';
 import { useMandateData } from './data';
-import { tr } from '../../i18n';
+import { messageToEnglish } from '@shared/messages-en';
+import { lang, tr } from '../../i18n';
 
 /** Portale o CRM che il gestionale non legge: solo il pulsante per aprirlo nel browser. */
 function LinkCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
@@ -188,7 +189,7 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
             {p.account.hasSavedPassword && (
               <Checkbox checked={autoSync} onChange={(e) => toggleAuto(e.target.checked)}>{autoLabel}</Checkbox>
             )}
-            {p.account.lastError && <div className="p-2.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800">{p.account.lastError}</div>}
+            {p.account.lastError && <div className="p-2.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800">{lang === 'en' ? messageToEnglish(p.account.lastError) : p.account.lastError}</div>}
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => setEditing(true)} size="sm">{tr('Cambia credenziali')}</Button>
               <Button onClick={() => sync(p.id, { forceDocuments: true }).catch((e2) => setErr((e2 as Error).message))} disabled={job?.status === 'running' || !p.account.hasSavedPassword}

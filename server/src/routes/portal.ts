@@ -7,7 +7,7 @@ import { canAccessAll, requireAuth, requirePermission } from '../middleware/auth
 import { contentDisposition } from '../middleware/security.js';
 import { encryptSecret } from '../services/secrets.js';
 import { plugin } from '../plugins/index.js';
-import { getAccount, getPortal, lastRun, LINK_ONLY, listPortals } from '../services/portal-accounts.js';
+import { getAccount, getPortal, lastRun, LINK_ONLY, listPortals, loginSite } from '../services/portal-accounts.js';
 import { nextRunFor, scheduleOf } from '../services/portal-schedule.js';
 import { ensurePortalMandate } from '../services/mandates.js';
 import { COMMISSION_ROWS, portalTotals, commissionFilter } from '../services/commissions.js';
@@ -88,6 +88,8 @@ portalRouter.put('/:portalId/account', async (req, res, next) => {
       res.status(check.code === 'UNREACHABLE' ? 503 : 401).json({ error: check.message || 'Accesso al portale non riuscito' });
       return;
     }
+    const current = getPortal(portalId);
+    if (!current || loginSite(current) !== loginSite(portal)) { res.status(409).json({ error: 'L\'indirizzo del portale è cambiato durante la verifica: controllalo e riprova' }); return; }
     const now = new Date().toISOString();
     const enc = d.savePassword ? encryptSecret(d.password) : null;
     sqlite
@@ -325,8 +327,23 @@ portalRouter.put('/admin/portals/:id', requirePermission('settings.manage'), (re
     return;
   }
   const stored = JSON.parse(portal.config_json || '{}') as { schedule?: unknown };
-  sqlite
-    .prepare('UPDATE portals SET name = ?, base_url = ?, adapter = ?, config_json = ?, active = ?, updated_at = ? WHERE id = ?')
-    .run(d.name, d.baseUrl.replace(/\/$/, ''), d.adapter, JSON.stringify({ ...d.config, schedule: d.schedule ?? stored.schedule }), d.active ? 1 : 0, new Date().toISOString(), id);
-  res.json({ ok: true });
+  const next = { base_url: d.baseUrl.replace(/\/$/, ''), config_json: JSON.stringify({ ...d.config, schedule: d.schedule ?? stored.schedule }) };
+  const now = new Date().toISOString();
+  let passwordsRemoved = 0;
+  sqlite.exec('BEGIN IMMEDIATE');
+  try {
+    // Le password valgono per il sito su cui gli agenti le hanno scritte: su un altro non si mandano, si riscrivono
+    if (loginSite(next) !== loginSite(portal)) {
+      passwordsRemoved = Number(sqlite.prepare('UPDATE portal_accounts SET secret_enc = NULL, last_error = ?, updated_at = ? WHERE portal_id = ? AND secret_enc IS NOT NULL')
+        .run('L\'indirizzo del portale è cambiato: controllalo e riscrivi la password', now, id).changes);
+    }
+    sqlite
+      .prepare('UPDATE portals SET name = ?, base_url = ?, adapter = ?, config_json = ?, active = ?, updated_at = ? WHERE id = ?')
+      .run(d.name, next.base_url, d.adapter, next.config_json, d.active ? 1 : 0, now, id);
+    sqlite.exec('COMMIT');
+  } catch (e) {
+    sqlite.exec('ROLLBACK');
+    throw e;
+  }
+  res.json({ ok: true, passwordsRemoved });
 });

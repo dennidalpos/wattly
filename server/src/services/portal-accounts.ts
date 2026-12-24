@@ -28,6 +28,16 @@ export interface PortalAccountRow {
   last_error: string | null;
 }
 
+/** Sito a cui vanno nome utente e password: di solito quello dell'indirizzo, ma la pagina di accesso può essere altrove. Vuoto se l'indirizzo è da completare. */
+export function loginSite(portal: Pick<PortalRow, 'base_url' | 'config_json'>): string {
+  try {
+    const { loginPath } = JSON.parse(portal.config_json || '{}') as { loginPath?: string };
+    return new URL(loginPath || '/login', new URL(portal.base_url).origin).origin;
+  } catch {
+    return '';
+  }
+}
+
 export function getPortal(id: number): PortalRow | undefined {
   return sqlite.prepare('SELECT * FROM portals WHERE id = ?').get(id) as PortalRow | undefined;
 }

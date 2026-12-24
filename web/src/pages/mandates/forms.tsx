@@ -349,6 +349,8 @@ export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; on
   const list = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
   const errOf = (k: string) => err?.field === k && err.text;
   const sync = f.adapter !== LINK_ONLY;
+  const siteOf = (url: string) => { try { return new URL(url).origin; } catch { return ''; } };
+  const newSite = Boolean(p && p.accounts > 0 && siteOf(f.baseUrl) && siteOf(f.baseUrl) !== siteOf(p.baseUrl));
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -359,7 +361,7 @@ export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; on
       ...(sync ? { schedule: { enabled: f.auto, hour: f.hour } } : {})
     };
     try {
-      const r = await api<{ id?: number }>(savedId ? `/api/portal/admin/portals/${savedId}` : '/api/portal/admin/portals', { method: savedId ? 'PUT' : 'POST', body: JSON.stringify(body) });
+      const r = await api<{ id?: number; passwordsRemoved?: number }>(savedId ? `/api/portal/admin/portals/${savedId}` : '/api/portal/admin/portals', { method: savedId ? 'PUT' : 'POST', body: JSON.stringify(body) });
       const id = savedId ?? r.id!;
       setSavedId(id);
       if (canMatch) {
@@ -369,7 +371,7 @@ export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; on
         }
       }
       markSaved();
-      toast.success(tr('Portale salvato.'));
+      toast.success(r.passwordsRemoved ? tr('Portale salvato. Password cancellate: {{n}}. Gli agenti le riscrivono in I miei accessi.', { n: r.passwordsRemoved }) : tr('Portale salvato.'));
       onSaved();
       onClose();
     } catch (e2) { setErr(fieldErrorOf(e2)); } finally { setBusy(false); }
@@ -406,6 +408,7 @@ export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; on
         </fieldset>
         <Field label={tr('Nome del portale')} error={errOf('name')}><Input required placeholder={tr('Es. CRM Agenzia')} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <Field label={tr('Indirizzo del portale')} error={errOf('baseUrl')}><Input required placeholder={tr('Es. https://crm.example.com')} value={f.baseUrl} onChange={(e) => setF({ ...f, baseUrl: e.target.value })} /></Field>
+        {newSite && <Notice tone="warning">{tr('Con un altro sito le password salvate dagli agenti si cancellano: ognuno riscrive la sua in I miei accessi.')}</Notice>}
         {sync && (
           <fieldset className="space-y-2">
             <legend className="font-semibold text-slate-600 mb-1">{tr('Aggiornamento automatico')}</legend>

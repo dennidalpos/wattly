@@ -244,6 +244,7 @@ With a connector, each agent enters their portal credentials in **Mandates and p
 if the agent agrees, saved **encrypted** (AES-256-GCM, key in `data/.secret.key` or in the `APP_SECRET` variable). Each sync uses an
 isolated session and downloads contracts with their status history, commission plans (energy only: telephony and entertainment plans are not downloaded, and those already downloaded are no longer shown; if the portal lists no suppliers or the session expires, the plans already downloaded stay) and forms. It **only reads**: it never submits
 contracts or changes anything on the portal. Sign-ins with a verification code (2FA) are not supported.
+If a portal is moved to a different site, the saved passwords are deleted: each agent checks the new address and enters their own again.
 
 In *My sign-ins* each portal shows its status, last and next update, and has its own **Update now** button. If the agent saved the password, the
 portal also updates by itself once a day, from the time chosen for that portal in *Portals* (06:00 by default); if the server is off at that time,

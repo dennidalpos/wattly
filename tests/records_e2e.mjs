@@ -124,6 +124,27 @@ try {
   const me = query("SELECT id FROM users WHERE username = 'admin'")[0].id;
   check((await A.call('DELETE', `/api/users/${me}`)).status === 400, 'non ci si elimina da soli');
   check((await A.call('PUT', '/api/portal/admin/portals/999999', { name: 'Inesistente', baseUrl: 'https://crm.example.com', adapter: 'solo-link' })).status === 404, 'portale inesistente: 404');
+  // Portale su un altro sito: le password salvate si cancellano, l'accesso resta
+  const site = { name: 'Portale Password', baseUrl: 'https://vecchio.example.com', config: { loginPath: '/login' } };
+  const pid = (await A.call('POST', '/api/portal/admin/portals', site)).body.id;
+  const setSecret = () => {
+    const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
+    db.prepare("INSERT INTO portal_accounts (user_id, portal_id, username, secret_enc, created_at, updated_at) VALUES (?, ?, 'agente', 'v1:prova', '2026-12-24', '2026-12-24') ON CONFLICT(user_id, portal_id) DO UPDATE SET secret_enc = 'v1:prova', last_error = NULL").run(U1.id, pid);
+    db.close();
+  };
+  const access = () => query('SELECT username, secret_enc, last_error FROM portal_accounts WHERE portal_id = ?', pid)[0];
+  setSecret();
+  const same = await A.call('PUT', `/api/portal/admin/portals/${pid}`, { ...site, name: 'Portale Rinominato', baseUrl: 'https://VECCHIO.example.com/crm/' });
+  check(same.status === 200 && same.body.passwordsRemoved === 0 && access().secret_enc === 'v1:prova', 'portale: stesso sito, le password restano', JSON.stringify(same.body));
+  const other = await A.call('PUT', `/api/portal/admin/portals/${pid}`, { ...site, baseUrl: 'https://nuovo.example.com' });
+  check(other.body.passwordsRemoved === 1 && access().secret_enc === null && access().username === 'agente' && access().last_error.includes('riscrivi la password'), 'portale: altro sito, password cancellate e agente avvisato', JSON.stringify([other.body, access()]));
+  const mine = (await U1.call('GET', '/api/portal')).body.portals.find((p) => p.id === pid)?.account;
+  check(mine?.hasSavedPassword === false && (await U1.call('POST', `/api/portal/${pid}/sync`, {})).body.code === 'PASSWORD_REQUIRED', 'portale: senza password nessun aggiornamento');
+  setSecret();
+  const elsewhere = await A.call('PUT', `/api/portal/admin/portals/${pid}`, { ...site, baseUrl: 'https://nuovo.example.com', config: { loginPath: 'https://altrove.example.com/login' } });
+  check(elsewhere.body.passwordsRemoved === 1 && access().secret_enc === null, 'portale: pagina di accesso su un altro sito, password cancellate', JSON.stringify(elsewhere.body));
+  await U1.call('DELETE', `/api/portal/${pid}/account`);
   const portals = async () => (await A.call('GET', '/api/portal/admin/portals')).body.portals;
   for (const p of await portals()) check((await A.call('DELETE', `/api/portal/admin/portals/${p.id}`)).status === 200, `portale eliminato: ${p.name}`);
 

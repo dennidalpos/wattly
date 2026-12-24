@@ -891,6 +891,8 @@
   "Nome agenzia / team": "Agency / team name",
   "Avviso scadenze forniture (giorni prima)": "Supply expiry notice (days before)",
   "{{accounts}} agenti collegati": "{{accounts}} connected agents",
+  "Con un altro sito le password salvate dagli agenti si cancellano: ognuno riscrive la sua in I miei accessi.": "With a different site, the passwords saved by the agents are deleted: each agent enters their own again in My sign-ins.",
+  "Portale salvato. Password cancellate: {{n}}. Gli agenti le riscrivono in I miei accessi.": "Portal saved. Passwords deleted: {{n}}. Agents enter them again in My sign-ins.",
   "Collegato{{v}}. Avvio il primo aggiornamento…": "Connected{{v}}. Starting the first update…",
   " come {{displayName}}": " as {{displayName}}",
   "Scollegare l'account {{name}}? Le pratiche già scaricate restano nel gestionale.": "Disconnect the {{name}} account? Contracts already downloaded stay in Wattly.",
