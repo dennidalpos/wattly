@@ -8,8 +8,8 @@ import { localDay } from '../../shared/src/local-day.js';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_scope_'));
 process.env.APP_DATA_DIR = dir;
 const { sqlite } = await import('../src/db/connection.js');
-const S = await import('../src/services/data-scope.js');
-const { COMMISSION_ROWS, commissionFilter, commissionSummary, portalTotals } = await import('../src/services/commissions.js');
+const S = await import('../src/services/clients/data-scope.js');
+const { COMMISSION_ROWS, commissionFilter, commissionSummary, portalTotals } = await import('../src/services/contracts/commissions.js');
 const { toHandle } = await import('../src/routes/dashboard.js');
 
 const ids: Record<string, number> = {};

@@ -2,9 +2,9 @@ import React, { useRef, useState } from 'react';
 import { ImageUp, Trash2 } from 'lucide-react';
 import { api, fieldErrorOf } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
-import { OrgLogo } from '../../components/OrgLogo';
+import { OrgLogo } from '../../components/layout/OrgLogo';
 import { LOGO_TYPES, readLogoFile } from '../../lib/logo-file';
-import { useConfirm } from '../../components/ConfirmDialog';
+import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Button, CardHeader, cardClass, useToast } from '../../components/ui';
 import { tr } from '../../i18n';
 

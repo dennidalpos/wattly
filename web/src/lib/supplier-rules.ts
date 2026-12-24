@@ -1,6 +1,6 @@
 import type { SupplierRulesConfig } from '../../../shared/src/supplier-rules-engine';
 import type { RuleSectionKey } from '../../../shared/src/supplier-rule-fields';
-import { operationLabel } from '../components/StatusBadge';
+import { operationLabel } from '../components/records/StatusBadge';
 import { tr } from '../i18n';
 import { fmtNumber } from './format';
 

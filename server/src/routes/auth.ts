@@ -5,8 +5,8 @@ import { db, sqlite } from '../db/connection.js';
 import { sessions, users } from '../db/schema.js';
 import { hashPassword, INITIAL_PASSWORD, verifyPassword } from '../db/init.js';
 import { createSession, deleteSession, requireAuth, SESSION_COOKIE_NAME } from '../middleware/auth.js';
-import { getOrgLogo, getSettings } from '../services/settings.js';
-import { permissionsOfRole } from '../services/permissions.js';
+import { getOrgLogo, getSettings } from '../services/system/settings.js';
+import { permissionsOfRole } from '../services/system/permissions.js';
 
 export const authRouter = Router();
 

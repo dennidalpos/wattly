@@ -3,21 +3,21 @@ import { eq } from 'drizzle-orm';
 import { db, sqlite } from '../db/connection.js';
 import { contracts, mediaFiles, suppliers, supplyPoints, timelineEvents } from '../db/schema.js';
 import { assertClientAccess, assertSupplyPointOfClient, can, canAccessAll, HttpError, requireAuth } from '../middleware/auth.js';
-import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow, supplyAddressParts } from '../services/address.js';
+import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow, supplyAddressParts } from '../services/clients/address.js';
 
 export const DEFAULT_MANDATE_CHANNEL = 'Portale mandante';
 import { addMonthsIso } from '../../../shared/src/validators.js';
 import { evaluateSupplierRules, type SupplierRulesConfig } from '../../../shared/src/supplier-rules-engine.js';
-import { checkTerritorialSellability } from '../services/territorial.js';
-import { contractFilter, contractOrigin, scopeOf } from '../services/data-scope.js';
-import { CONTACT_COLUMNS } from '../services/client-contact.js';
-import { getMandate, resolveContractMandate } from '../services/mandates.js';
-import { endingMandates, endingRecordFiles, ruleSourcesInfo } from '../services/supplier-info.js';
-import { findPlan } from '../services/mandate-plans.js';
-import { getSettings } from '../services/settings.js';
-import { latestBillDate } from '../services/bill-date.js';
-import { toPriceType } from '../services/price-type.js';
-import { checkContractFields, supplierNameOf } from '../services/contract-checks.js';
+import { checkTerritorialSellability } from '../services/suppliers/territorial.js';
+import { contractFilter, contractOrigin, scopeOf } from '../services/clients/data-scope.js';
+import { CONTACT_COLUMNS } from '../services/clients/client-contact.js';
+import { getMandate, resolveContractMandate } from '../services/suppliers/mandates.js';
+import { endingMandates, endingRecordFiles, ruleSourcesInfo } from '../services/suppliers/supplier-info.js';
+import { findPlan } from '../services/contracts/mandate-plans.js';
+import { getSettings } from '../services/system/settings.js';
+import { latestBillDate } from '../services/documents/bill-date.js';
+import { toPriceType } from '../services/contracts/price-type.js';
+import { checkContractFields, supplierNameOf } from '../services/contracts/contract-checks.js';
 import { localDay, localDayOf } from '../../../shared/src/local-day.js';
 
 /** Tipo prezzo da salvare; un valore non previsto si rifiuta, perché i filtri non lo troverebbero. */

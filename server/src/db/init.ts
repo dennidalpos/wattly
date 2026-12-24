@@ -4,8 +4,8 @@ import { pdfTemplateSettings } from './schema.js';
 import { SCHEMA_SQL } from './schema-sql.js';
 import { applyVersionedMigrations, checkSchema, currentVersion } from './versions.js';
 import { plugin, type SeedSupplier } from '../plugins/index.js';
-import { MANDATE_TO_CONFIGURE } from '../services/supplier-info.js';
-import { ensureRoles } from '../services/permissions.js';
+import { MANDATE_TO_CONFIGURE } from '../services/suppliers/supplier-info.js';
+import { ensureRoles } from '../services/system/permissions.js';
 
 /** Password of the first administrator, published in the README: whoever still has it can only change it. */
 export const INITIAL_PASSWORD = 'admin';

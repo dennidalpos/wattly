@@ -1,8 +1,8 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { requireAuth, requirePermission, can } from '../middleware/auth.js';
-import { backupDirProblem } from '../services/backup.js';
-import { ADMIN_ONLY_SETTINGS, getSettings, saveSettings, LOGO_DATA_URL_RE, LOGO_MAX_BYTES } from '../services/settings.js';
+import { backupDirProblem } from '../services/system/backup.js';
+import { ADMIN_ONLY_SETTINGS, getSettings, saveSettings, LOGO_DATA_URL_RE, LOGO_MAX_BYTES } from '../services/system/settings.js';
 
 export const settingsRouter = Router();
 settingsRouter.use(requireAuth);

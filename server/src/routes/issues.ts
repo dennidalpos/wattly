@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { assertClientAccess, requireAuth } from '../middleware/auth.js';
-import { scopeOf } from '../services/data-scope.js';
-import { acceptIssue, issueGroups, type IssueGroup } from '../services/issues.js';
+import { scopeOf } from '../services/clients/data-scope.js';
+import { acceptIssue, issueGroups, type IssueGroup } from '../services/clients/issues.js';
 
 export const issuesRouter = Router();
 issuesRouter.use(requireAuth);

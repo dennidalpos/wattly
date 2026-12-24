@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/connection.js';
 import { supplyPoints, timelineEvents } from '../db/schema.js';
-import { checkSupplyCode } from '../services/client-identity.js';
+import { checkSupplyCode } from '../services/clients/client-identity.js';
 import { assertClientAccess, HttpError, requireAuth } from '../middleware/auth.js';
 import { validateCAP, validateGasProfile, validateProv } from '../../../shared/src/validators.js';
 import { localDayOf } from '../../../shared/src/local-day.js';

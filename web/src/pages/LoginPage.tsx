@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Lock, User } from 'lucide-react';
-import { OrgLogo } from '../components/OrgLogo';
-import { PowerGrid } from '../components/PowerGrid';
+import { OrgLogo } from '../components/layout/OrgLogo';
+import { PowerGrid } from '../components/layout/PowerGrid';
 import { useAuth } from '../context/AuthContext';
-import { LanguageSelect, pickLangBeforeLogin } from '../components/LanguageSelect';
+import { LanguageSelect, pickLangBeforeLogin } from '../components/layout/LanguageSelect';
 import { tr } from '../i18n';
 import { Button, Input } from '../components/ui';
 

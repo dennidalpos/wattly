@@ -6,10 +6,10 @@ import multer from 'multer';
 import { MODULISTICA_DIR, sqlite } from '../db/connection.js';
 import { HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
 import { contentDisposition, safeFileType } from '../middleware/security.js';
-import { computeOfferStatus } from '../services/offer-status.js';
-import { dayOrNull } from '../services/form-dates.js';
-import { documentFilter, documentOrigin, scopeOf } from '../services/data-scope.js';
-import { dropThumbnails, hasThumbnail, thumbnail } from '../services/thumbnails.js';
+import { computeOfferStatus } from '../services/documents/offer-status.js';
+import { dayOrNull } from '../services/documents/form-dates.js';
+import { documentFilter, documentOrigin, scopeOf } from '../services/clients/data-scope.js';
+import { dropThumbnails, hasThumbnail, thumbnail } from '../services/files/thumbnails.js';
 import { localDayOf } from '../../../shared/src/local-day.js';
 
 export const modulisticaRouter = Router();

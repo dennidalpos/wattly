@@ -1,7 +1,7 @@
 import { sqlite } from '../db/connection.js';
-import { getSettings } from '../services/settings.js';
-import { supplyAddressParts } from '../services/address.js';
-import { agencyNameFor, agentCodeFor } from '../services/mandates.js';
+import { getSettings } from '../services/system/settings.js';
+import { supplyAddressParts } from '../services/clients/address.js';
+import { agencyNameFor, agentCodeFor } from '../services/suppliers/mandates.js';
 import { hasCompanyForm } from '../../../shared/src/validators.js';
 import { CLIENT_TO_COMPLETE } from '../../../shared/src/missing-data.js';
 import type { AuthUser } from '../middleware/auth.js';

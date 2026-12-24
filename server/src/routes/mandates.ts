@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import { sqlite } from '../db/connection.js';
 import { parseDateFlexible } from '../../../shared/src/validators.js';
-import { companyContacts } from '../services/company-checks.js';
-import { recordFilesOf, setAsideFiles } from '../services/removed-files.js';
+import { companyContacts } from '../services/suppliers/company-checks.js';
+import { recordFilesOf, setAsideFiles } from '../services/files/removed-files.js';
 import { can, HttpError, requireAuth, type AuthUser } from '../middleware/auth.js';
-import { scopeChoices } from '../services/data-scope.js';
-import { agencySupplierList, getMandate, listMandates, MANDATE_STATUSES, setMandateCodes, setMandateLevels } from '../services/mandates.js';
+import { scopeChoices } from '../services/clients/data-scope.js';
+import { agencySupplierList, getMandate, listMandates, MANDATE_STATUSES, setMandateCodes, setMandateLevels } from '../services/suppliers/mandates.js';
 
 /**
  * Mandati degli agenti e anagrafica agenzie / terzisti (lotto v7).

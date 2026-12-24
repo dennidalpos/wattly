@@ -6,9 +6,9 @@ import { Router } from 'express';
 import multer from 'multer';
 import { DATA_DIR, sqlite } from '../db/connection.js';
 import { canAccessAll, requireAuth, requirePermission, resolveAssignee } from '../middleware/auth.js';
-import { contractFilter, scopeOf } from '../services/data-scope.js';
-import { IMPORT_FIELDS, importTable, parseTable, suggestMapping } from '../services/table-import.js';
-import { backupDir, lastBackup, listSnapshots, runBackup, snapshotDatabase } from '../services/backup.js';
+import { contractFilter, scopeOf } from '../services/clients/data-scope.js';
+import { IMPORT_FIELDS, importTable, parseTable, suggestMapping } from '../services/clients/table-import.js';
+import { backupDir, lastBackup, listSnapshots, runBackup, snapshotDatabase } from '../services/system/backup.js';
 import { localDay } from '../../../shared/src/local-day.js';
 
 export const ioRouter = Router();

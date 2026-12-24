@@ -10,9 +10,9 @@ const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_agenzia_'));
 process.env.APP_DATA_DIR = DATA;
 const { sqlite } = await import('../src/db/connection.js');
 const { initDatabase } = await import('../src/db/init.js');
-const { agencyNameFor } = await import('../src/services/mandates.js');
+const { agencyNameFor } = await import('../src/services/suppliers/mandates.js');
 const { buildPdaData, loadPdaContext } = await import('../src/pda/pda-data.js');
-const { saveSettings } = await import('../src/services/settings.js');
+const { saveSettings } = await import('../src/services/system/settings.js');
 await initDatabase();
 after(() => { sqlite.close(); fs.rmSync(DATA, { recursive: true, force: true }); });
 

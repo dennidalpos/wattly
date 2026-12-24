@@ -11,7 +11,7 @@ import { fakeHeic } from '../../tests/heic.mjs';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_heic_'));
 process.env.APP_DATA_DIR = path.join(dir, 'data'); // before the server modules, which open the database
 const { sqlite } = await import('../src/db/connection.js');
-const { heicPreview } = await import('../src/services/heic-preview.js');
+const { heicPreview } = await import('../src/services/files/heic-preview.js');
 after(() => {
   sqlite.close();
   fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });

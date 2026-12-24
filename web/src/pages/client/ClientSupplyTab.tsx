@@ -3,14 +3,14 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { validateCAP, validateGasProfile, validatePDR, validatePOD, validateProv } from '@shared/validators';
 import { missingSupply } from '@shared/missing-data';
 import { api, ApiError, fieldErrorOf, type FieldError } from '../../api/client';
-import { MapButton } from '../../components/AddressMap';
-import { AttachmentBox } from '../../components/Attachments';
-import { CommodityBadge } from '../../components/CommodityBadge';
-import { AddressSearch } from '../../components/AddressSearch';
-import { ComuneAutocomplete } from '../../components/ComuneAutocomplete';
-import { useConfirm } from '../../components/ConfirmDialog';
-import { missingLabels, useConfirmMissing } from '../../components/useConfirmMissing';
-import { fieldToneClass, ValidationBadge } from '../../components/ValidationBadge';
+import { MapButton } from '../../components/address/AddressMap';
+import { AttachmentBox } from '../../components/files/Attachments';
+import { CommodityBadge } from '../../components/records/CommodityBadge';
+import { AddressSearch } from '../../components/address/AddressSearch';
+import { ComuneAutocomplete } from '../../components/address/ComuneAutocomplete';
+import { useConfirm } from '../../components/ui/ConfirmDialog';
+import { missingLabels, useConfirmMissing } from '../../components/records/useConfirmMissing';
+import { fieldToneClass, ValidationBadge } from '../../components/records/ValidationBadge';
 import { Checkbox, Button, EmptyState, Field, fieldErrorClass, IconButton, Input, Select, SidePanel, Textarea, useFormSnapshot, usePanelClose, useToast, cardClass } from '../../components/ui';
 import { EXAMPLE } from '../../lib/examples';
 import { fmtNumber } from '../../lib/format';
@@ -33,7 +33,7 @@ const ADDRESS_KEYS = ['via', 'civico', 'scalaInterno', 'cap', 'comune', 'provinc
 const BLANK: Row = Object.fromEntries([...COMMON_KEYS, ...LUCE_KEYS, ...GAS_KEYS, ...ADDRESS_KEYS].map((k) => [k, '']));
 const EMPTY_SUPPLY: Row = { ...BLANK, commodity: 'LUCE', tipologiaCliente: 'dom_res', mercatoAttuale: 'LIBERO', tensione: 'BT_230', fasi: 'MONOFASE', titoloImmobile: 'PROPRIETARIO', sameAddress: true, gasUsi: gasUsesOf(null) };
 
-/** Stessa regola del server (services/address.ts): un'utenza con una sua via, o in un altro comune, non segue la residenza. */
+/** Stessa regola del server (services/clients/address.ts): un'utenza con una sua via, o in un altro comune, non segue la residenza. */
 const followsMain = (sp: Row, client: Row) =>
   Boolean(sp.indirizzoUgualePrincipale) && !(sp.via || '').trim() && (!(sp.comune || '').trim() || sp.comune.trim().toUpperCase() === (client.residenzaComune || '').trim().toUpperCase());
 

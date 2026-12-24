@@ -4,12 +4,12 @@ import { KeyRound, Pencil, Plus, Shield, Trash2, UserPlus, X } from 'lucide-reac
 import { api, ApiError, type Permission, fieldErrorOf } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { fmtDateTime } from '../context/PortalContext';
-import { ColumnPicker } from '../components/ColumnPicker';
+import { ColumnPicker } from '../components/ui/ColumnPicker';
 import { Checkbox, Button, DataTable, Field, IconButton, Input, SearchInput, Select, SidePanel, Textarea, useDataTable, useFormSnapshot, useToast, type DataColumn, CardHeader, cardClass, LoadError, PageSkeleton } from '../components/ui';
-import { useConfirm } from '../components/ConfirmDialog';
+import { useConfirm } from '../components/ui/ConfirmDialog';
 import { countClients, countContracts, countMandates } from '../lib/format';
 import { tr } from '../i18n';
-import { channelLabel } from '../components/StatusBadge';
+import { channelLabel } from '../components/records/StatusBadge';
 
 /**
  * Utenti, ruoli e permessi (Fase 32).

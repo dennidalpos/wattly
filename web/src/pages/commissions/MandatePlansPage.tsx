@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
-import { MandatePlansSection, type ManualPlansData } from '../../components/MandatePlansSection';
+import { MandatePlansSection, type ManualPlansData } from '../../components/suppliers/MandatePlansSection';
 import { LoadError, PageSkeleton } from '../../components/ui';
 
 /** Provvigioni → Piani dei mandati: importi scritti a mano per i mandati senza dati dal portale. */

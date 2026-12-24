@@ -11,7 +11,7 @@ const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_unit_'));
 process.env.APP_DATA_DIR = DATA;
 
 const v = await import('../../shared/src/validators.js');
-const { analyzeText, fixOcrCodes, gasUseCategory } = await import('../src/services/doc-extract.js');
+const { analyzeText, fixOcrCodes, gasUseCategory } = await import('../src/services/documents/doc-extract.js');
 const { sqlite } = await import('../src/db/connection.js');
 const { safeFileType, contentDisposition } = await import('../src/middleware/security.js');
 
@@ -305,7 +305,7 @@ describe('database', () => {
     sqlite.exec("DELETE FROM suppliers WHERE slug LIKE 'cat-%'");
   });
   test('loghi: portale, poi sito, poi a mano; quello tolto dal portale non torna, l\'unione li conserva', async () => {
-    const L = await import('../src/services/supplier-logos.js');
+    const L = await import('../src/services/suppliers/supplier-logos.js');
     const png = (n: number) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20, n)]);
     assert.equal(L.saveSupplierLogo('alfa', Buffer.from('<html><script>1</script></html>'), 'MANUALE'), false, 'non è un\'immagine');
     assert.equal(L.saveSupplierLogo('alfa', Buffer.concat([png(1), Buffer.alloc(600 * 1024)]), 'MANUALE'), false, 'troppo grande');
@@ -336,7 +336,7 @@ describe('database', () => {
 });
 
 describe('indirizzo di fornitura', async () => {
-  const { formatAddress, sameAddress, supplyAddressParts } = await import('../src/services/address.js');
+  const { formatAddress, sameAddress, supplyAddressParts } = await import('../src/services/clients/address.js');
   const home = { via: 'VIA ROMA', civico: '10', cap: '46100', comune: 'MANTOVA', provincia: 'MN' };
   const none = { via: null, civico: null, cap: null, comune: null, provincia: null };
   test('tutto dell\'utenza o tutto della residenza, mai un misto', () => {
@@ -512,7 +512,7 @@ describe('fonti delle regole dei fornitori', () => {
   test('documento collegato e avviso quando ne arriva uno più recente', async () => {
     const { initDatabase } = await import('../src/db/init.js');
     const { sqlite } = await import('../src/db/connection.js');
-    const { ruleSourcesInfo } = await import('../src/services/supplier-info.js');
+    const { ruleSourcesInfo } = await import('../src/services/suppliers/supplier-info.js');
     await initDatabase();
     const add = (file: string, category: string, date: string) => Number(sqlite
       .prepare("INSERT INTO modulistica_items (supplier_label, supplier_slug, folder_path, file_name, category, updated_date, synced_at) VALUES ('Alfa', 'alfa', '', ?, ?, ?, ?)")
@@ -526,7 +526,7 @@ describe('fonti delle regole dei fornitori', () => {
     assert.deepEqual(ruleSourcesInfo('alfa', {}), { items: [], newer: null }, 'senza fonte registrata');
   });
   test('stato del mandato in base alle date', async () => {
-    const { mandateStatusOn } = await import('../src/services/supplier-info.js');
+    const { mandateStatusOn } = await import('../src/services/suppliers/supplier-info.js');
     const on = (status: string, startDate: string | null, endDate: string | null) => mandateStatusOn({ status, startDate, endDate }, '2026-12-21');
     assert.equal(on('ATTIVO', null, null), 'ATTIVO');
     assert.equal(on('ATTIVO', '2026-12-21', '2026-12-21'), 'ATTIVO');
@@ -539,7 +539,7 @@ describe('fonti delle regole dei fornitori', () => {
 describe('fornitori precaricati', () => {
   test('nuovi: solo nome e regole, mandato da configurare; già presenti: righe identiche', async () => {
     const { initDatabase, seedSuppliers } = await import('../src/db/init.js');
-    const { MANDATE_TO_CONFIGURE } = await import('../src/services/supplier-info.js');
+    const { MANDATE_TO_CONFIGURE } = await import('../src/services/suppliers/supplier-info.js');
     await initDatabase();
     const rows = () => sqlite.prepare("SELECT * FROM suppliers WHERE slug LIKE 'pre-%' ORDER BY id").all() as Array<Record<string, any>>;
     // Installazione esistente: mandato, priorità, note e regole già scelti
@@ -643,7 +643,7 @@ describe('regole dei fornitori: casi particolari luce e gas', async () => {
 });
 
 describe('importazione da Excel e CSV: lettura dei valori', async () => {
-  const t = await import('../src/services/table-import.js');
+  const t = await import('../src/services/clients/table-import.js');
   const ExcelJS = (await import('exceljs')).default;
 
   test('numeri e codici di Excel senza perdere decimali e zeri iniziali', async () => {
@@ -666,7 +666,7 @@ describe('importazione da Excel e CSV: lettura dei valori', async () => {
     for (const [text, p] of [['ct', 'CT'], ['Catania', 'CT'], ['(NA)', 'NA'], ['Reggio Emilia', 'RE'], ['Forlì-Cesena', 'FC'], ["L'Aquila", 'AQ'], ['Atlantide', null]] as const) assert.equal(t.toProvince(text), p, text);
   });
   test('tipi prezzo', async () => {
-    const { toPriceType } = await import('../src/services/price-type.js');
+    const { toPriceType } = await import('../src/services/contracts/price-type.js');
     const cases: Array<[string, string | null]> = [['FIX', 'FIX'], ['var', 'VAR'], ['MISTA', 'MISTA'], ['TUTELA', 'TUTELA'], ['STG', 'STG'],
       ['HYBRID', 'MISTA'], ['Ibrido', 'MISTA'], ['FIX / VAR', 'MISTA'], ['fix/var', 'MISTA'], ['VAR+FIX', 'MISTA'], ['FIX-VAR', 'MISTA'], ['Fisso e variabile', 'MISTA'], ['Ibrido (FIX/VAR)', 'MISTA'],
       ['Prezzo fisso', 'FIX'], ['Variabile (VAR)', 'VAR'], ['Maggior tutela', 'TUTELA'], ['Tutele graduali', 'STG'],
@@ -702,7 +702,7 @@ describe('importazione da Excel e CSV: lettura dei valori', async () => {
 
 describe('piani del portale', () => {
   test('voci nascoste dal connettore: fuori dalle pagine, sempre nel database', async () => {
-    const { portalPlansOf } = await import('../src/services/portal-plans.js');
+    const { portalPlansOf } = await import('../src/services/portals/portal-plans.js');
     await (await import('../src/db/init.js')).initDatabase();
     const now = '2026-01-01T00:00:00.000Z';
     const user = Number(sqlite.prepare("INSERT INTO users (username, email, password_hash, full_name, role, created_at) VALUES ('piani', 'piani@example.com', 'x', 'Prova Piani', 'agent', ?)").run(now).lastInsertRowid);

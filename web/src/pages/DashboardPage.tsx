@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client';
-import { ColumnPicker } from '../components/ColumnPicker';
+import { ColumnPicker } from '../components/ui/ColumnPicker';
 import { DataTable, LoadError, PageSkeleton, Stat, StatRow, useDataTable, type DataColumn, CardHeader, cardClass } from '../components/ui';
 import { countSupplies, fmtEuro } from '../lib/format';
 import { tr } from '../i18n';

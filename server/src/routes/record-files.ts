@@ -12,9 +12,9 @@ import multer from 'multer';
 import { sqlite, UPLOADS_DIR } from '../db/connection.js';
 import { can, HttpError, requireAuth, type AuthUser } from '../middleware/auth.js';
 import { contentDisposition, safeFileType } from '../middleware/security.js';
-import { setAsideFiles } from '../services/removed-files.js';
-import { resolveStoredFile, sendStoredFile } from '../services/stored-files.js';
-import { dayOrNull } from '../services/form-dates.js';
+import { setAsideFiles } from '../services/files/removed-files.js';
+import { resolveStoredFile, sendStoredFile } from '../services/files/stored-files.js';
+import { dayOrNull } from '../services/documents/form-dates.js';
 
 export const recordFilesRouter = Router();
 recordFilesRouter.use(requireAuth);

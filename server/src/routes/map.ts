@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { sqlite } from '../db/connection.js';
 import { canAccessAll, HttpError, requireAuth, type AuthUser } from '../middleware/auth.js';
-import { formatAddress, SUPPLY_ADDRESS_COLUMNS, supplyPartsFromRow, type AddressParts } from '../services/address.js';
-import { knownPosition, locate, needsQuickUpdate, placeByHand, placeKey, placeOf, suggest } from '../services/geocoding.js';
+import { formatAddress, SUPPLY_ADDRESS_COLUMNS, supplyPartsFromRow, type AddressParts } from '../services/clients/address.js';
+import { knownPosition, locate, needsQuickUpdate, placeByHand, placeKey, placeOf, suggest } from '../services/clients/geocoding.js';
 
 export const mapRouter = Router();
 mapRouter.use(requireAuth);

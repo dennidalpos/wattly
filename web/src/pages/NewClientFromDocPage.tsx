@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, FileUp, Loader2, Plus, Save, Trash2 } from 'lucide-react';
-import { AddressSearch } from '../components/AddressSearch';
+import { AddressSearch } from '../components/address/AddressSearch';
 import { api, ApiError, can } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { missingClient, type MissingKey } from '@shared/missing-data';
 import { validateCF, validateIBAN, validatePIVA } from '@shared/validators';
-import { missingLabels, useConfirmMissing } from '../components/useConfirmMissing';
+import { missingLabels, useConfirmMissing } from '../components/records/useConfirmMissing';
 import { Button, Field, fieldErrorClass, IconButton, Input, Select, useAllowLeave, useToast, useUnsavedChanges, CardHeader, PageHeader, cardClass } from '../components/ui';
 import { EXAMPLE } from '../lib/examples';
 import { tr } from '../i18n';

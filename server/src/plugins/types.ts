@@ -4,8 +4,8 @@
  */
 import type { RuleIssue, SupplierRulesConfig } from '../../../shared/src/supplier-rules-engine.js';
 import type { PdaTemplate } from '../pda/pda-types.js';
-import type { PortalRow } from '../services/portal-accounts.js';
-import type { BillHints } from '../services/doc-extract.js';
+import type { PortalRow } from '../services/portals/portal-accounts.js';
+import type { BillHints } from '../services/documents/doc-extract.js';
 
 /**
  * Supplier of the initial catalog: only its name and the rules of its documents. Mandate, priority, notes and the

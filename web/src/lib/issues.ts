@@ -1,7 +1,7 @@
 import { ISSUE_KINDS, issueKind } from '@shared/issues';
 import type { AttachmentKey, IssueArea, IssueCode, IssueLevel, MapKey, WrongKey } from '@shared/issues';
 import type { CfMismatch } from '@shared/validators';
-import { MISSING_LABEL } from '../components/useConfirmMissing';
+import { MISSING_LABEL } from '../components/records/useConfirmMissing';
 import { api } from '../api/client';
 import { fmtDate } from './format';
 import { tr } from '../i18n';

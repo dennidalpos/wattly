@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
-import { MapButton } from '../../components/AddressMap';
-import { IssueKindTag } from '../../components/IssueKindTag';
+import { MapButton } from '../../components/address/AddressMap';
+import { IssueKindTag } from '../../components/records/IssueKindTag';
 import { Button, useGuardedLink, useToast } from '../../components/ui';
 import { issueKind } from '@shared/issues';
 import { acceptIssue, byKind, issueDetail, issueLabel, issueTo, type IssueGroup } from '../../lib/issues';

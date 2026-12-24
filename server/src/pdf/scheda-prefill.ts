@@ -1,6 +1,6 @@
 import type { clients, supplyPoints } from '../db/schema.js';
 import { CLIENT_TO_COMPLETE, companyName } from '../../../shared/src/missing-data.js';
-import { sameAddress, supplyAddressParts, type AddressParts } from '../services/address.js';
+import { sameAddress, supplyAddressParts, type AddressParts } from '../services/clients/address.js';
 import { splitDateParts } from './date-parts.js';
 
 /* Dal gestionale alla Scheda raccolta dati: cliente e utenze diventano i valori precompilati del modulo.

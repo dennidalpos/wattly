@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
-import { getMailSettings, lastReminders, reminderPreview, saveMailSettings, sendReminders, sendTestMail } from '../services/reminders.js';
+import { getMailSettings, lastReminders, reminderPreview, saveMailSettings, sendReminders, sendTestMail } from '../services/system/reminders.js';
 
 /** Avvisi email delle scadenze: impostazioni della casella, prova e invio (solo chi gestisce le impostazioni). */
 export const remindersRouter = Router();

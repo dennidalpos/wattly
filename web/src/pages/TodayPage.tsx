@@ -6,11 +6,11 @@ import { fmtDate, fmtDateTime, usePortal } from '../context/PortalContext';
 import { fmtDayOf } from '../lib/format';
 import { koLink } from '../context/MenuCounts';
 import { useOriginName } from '../context/ScopeContext';
-import { ContactBar } from '../components/ContactLinks';
+import { ContactBar } from '../components/records/ContactLinks';
 import { openSteps, type FirstStep } from '@shared/first-steps';
-import { FirstStepList, stepsToShow, type FirstStepsData } from '../components/FirstSteps';
-import { EndingRecords, type EndingRecordsData } from '../components/EndingRecords';
-import { operationLabel } from '../components/StatusBadge';
+import { FirstStepList, stepsToShow, type FirstStepsData } from '../components/steps/FirstSteps';
+import { EndingRecords, type EndingRecordsData } from '../components/records/EndingRecords';
+import { operationLabel } from '../components/records/StatusBadge';
 import { Button, buttonClass, LoadError, PageSkeleton, Stat, StatRow, CardHeader, PageHeader, cardClass, ScrollBox, useToast } from '../components/ui';
 import { locale, tr } from '../i18n';
 
@@ -58,7 +58,7 @@ function Row({ to, title, meta, note, tone = 'text-muted', contact }: { contact?
   );
 }
 
-/** «Nascondi» salvato sul server tra le preferenze dell'utente (stessa chiave in server/src/services/first-steps.ts). */
+/** «Nascondi» salvato sul server tra le preferenze dell'utente (stessa chiave in server/src/services/system/first-steps.ts). */
 const HIDDEN_PREF = 'primiPassi.nascosti';
 
 /** Primi passi: compare finché non si completano la prima volta; si può nascondere e resta nel menu utente. */

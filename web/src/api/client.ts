@@ -14,7 +14,7 @@ export interface UserInfo {
   phone: string | null;
 }
 
-/** Permessi dei ruoli (stesso elenco del server, services/permissions.ts) */
+/** Permessi dei ruoli (stesso elenco del server, services/system/permissions.ts) */
 export type Permission =
   | 'clients.all' | 'clients.assign' | 'mandates.manage' | 'modulistica.manage'
   | 'suppliers.manage' | 'settings.manage' | 'users.manage' | 'backup.manage' | 'audit.view';

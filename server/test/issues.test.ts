@@ -9,7 +9,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_issues_'));
 process.env.APP_DATA_DIR = dir;
 const { sqlite } = await import('../src/db/connection.js');
 const { clientIssues, contractIssues, issueKind, mapIssues, supplyIssues } = await import('../../shared/src/issues.js');
-const { acceptIssue, issueGroups } = await import('../src/services/issues.js');
+const { acceptIssue, issueGroups } = await import('../src/services/clients/issues.js');
 
 const NOW = '2026-12-01T00:00:00.000Z';
 function add(table: string, row: Record<string, string | number | null>): number {

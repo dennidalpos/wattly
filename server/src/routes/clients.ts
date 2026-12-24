@@ -2,18 +2,18 @@ import { Router, type Request } from 'express';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { db, sqlite } from '../db/connection.js';
 import { PDA_TEMPLATES } from '../pda/pda-templates.js';
-import { getSettings } from '../services/settings.js';
+import { getSettings } from '../services/system/settings.js';
 import { clients, contracts, mediaFiles, supplyPoints, timelineEvents, users } from '../db/schema.js';
 import {
   activeAssignee, assertClientAccess, assertContractOfClient, assertSupplyPointOfClient, canAccessAll, HttpError, requireAuth, requirePermission, resolveAssignee
 } from '../middleware/auth.js';
-import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow } from '../services/address.js';
-import { CONTACT_COLUMNS } from '../services/client-contact.js';
-import { contractOrigin } from '../services/data-scope.js';
-import { reassignClient } from '../services/portfolio.js';
-import { setAsideFiles, storedFilesOf } from '../services/removed-files.js';
+import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow } from '../services/clients/address.js';
+import { CONTACT_COLUMNS } from '../services/clients/client-contact.js';
+import { contractOrigin } from '../services/clients/data-scope.js';
+import { reassignClient } from '../services/clients/portfolio.js';
+import { setAsideFiles, storedFilesOf } from '../services/files/removed-files.js';
 import { CLIENT_TO_COMPLETE } from '../../../shared/src/missing-data.js';
-import { checkClientIdentity, displayNameAfterEdit, normalizeClientFields } from '../services/client-identity.js';
+import { checkClientIdentity, displayNameAfterEdit, normalizeClientFields } from '../services/clients/client-identity.js';
 import { parseDateFlexible } from '../../../shared/src/validators.js';
 import { localDayOf } from '../../../shared/src/local-day.js';
 

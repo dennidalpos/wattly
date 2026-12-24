@@ -1,12 +1,12 @@
 import { Router } from 'express';
-import { CONTACT_COLUMNS } from '../services/client-contact.js';
+import { CONTACT_COLUMNS } from '../services/clients/client-contact.js';
 import { sqlite } from '../db/connection.js';
 import { can, canAccessAll, requireAuth, type AuthUser } from '../middleware/auth.js';
-import { endingMandates, endingRecordFiles } from '../services/supplier-info.js';
-import { getSettings } from '../services/settings.js';
-import { contractFilter, contractOrigin, documentFilter, portalRowFilter, portalRowOrigin, scopeOf, type Scope } from '../services/data-scope.js';
-import { issueGroups } from '../services/issues.js';
-import { commissionSummary } from '../services/commissions.js';
+import { endingMandates, endingRecordFiles } from '../services/suppliers/supplier-info.js';
+import { getSettings } from '../services/system/settings.js';
+import { contractFilter, contractOrigin, documentFilter, portalRowFilter, portalRowOrigin, scopeOf, type Scope } from '../services/clients/data-scope.js';
+import { issueGroups } from '../services/clients/issues.js';
+import { commissionSummary } from '../services/contracts/commissions.js';
 import { localDay } from '../../../shared/src/local-day.js';
 
 export const dashboardRouter = Router();

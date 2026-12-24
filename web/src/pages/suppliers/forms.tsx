@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { RULE_FIELDS, type RuleField, type RuleSectionKey } from '@shared/supplier-rule-fields';
 import { api, fieldErrorOf, type FieldError } from '../../api/client';
-import { useConfirm } from '../../components/ConfirmDialog';
-import { ViesCheck } from '../../components/ViesCheck';
+import { useConfirm } from '../../components/ui/ConfirmDialog';
+import { ViesCheck } from '../../components/records/ViesCheck';
 import { Button, Checkbox, Field, Input, Select, SidePanel, Textarea, useFormSnapshot, usePanelClose, useToast } from '../../components/ui';
 import { EXAMPLE } from '../../lib/examples';
 import { RULE_LABELS, RULE_SECTION_TITLES, ruleValueLabel } from '../../lib/supplier-rules';

@@ -7,14 +7,14 @@ import {
 import { api, can } from '../api/client';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { useAuth } from '../context/AuthContext';
-import { ColumnPicker } from '../components/ColumnPicker';
-import { useConfirm } from '../components/ConfirmDialog';
-import { canPreview, FilePreview } from '../components/FilePreview';
+import { ColumnPicker } from '../components/ui/ColumnPicker';
+import { useConfirm } from '../components/ui/ConfirmDialog';
+import { canPreview, FilePreview } from '../components/files/FilePreview';
 import { OriginTag } from '../context/ScopeContext';
-import { SupplierLogo } from '../components/SupplierLogo';
+import { SupplierLogo } from '../components/suppliers/SupplierLogo';
 import { Button, buttonClass, DataTable, DateText, EmptyState, Field, Input, LoadError, SearchInput, Select, SidePanel, Stat, StatRow, useDataTable, useFormSnapshot, useToast, type DataColumn, cardClass } from '../components/ui';
 import { fmtDateTime, fmtDayOf } from '../lib/format';
-import { useDownload } from '../components/useDownload';
+import { useDownload } from '../components/files/useDownload';
 import { tr } from '../i18n';
 
 type ModCol = 'supplierLabel' | 'category' | 'fileName' | 'updatedDate' | 'origin' | 'sizeKb' | 'expiryDate' | 'offerStatus' | 'actions';

@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Building2, Paperclip, Pencil, Plug, Plus, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
-import { useConfirm } from '../../components/ConfirmDialog';
+import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Button, CardHeader, cardClass, EmptyState, IconButton, PageSkeleton, useToast } from '../../components/ui';
-import { RecordFilesPanel } from '../../components/RecordFiles';
+import { RecordFilesPanel } from '../../components/files/RecordFiles';
 import { AgencyPanel } from './forms';
 import { useMandateData, type Agency } from './data';
 import { countMandates } from '../../lib/format';

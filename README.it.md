@@ -333,8 +333,8 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   di struttura va aggiunta come versione numerata in `db/versions.ts` e descritta in `schema.ts`
   (il test «schema descritto = schema reale» lo controlla).
 - **Aggiornamento automatico dei portali**: la regola sta in `config_json.schedule` di ogni portale; chi e quando aggiornare lo decide
-  `server/src/services/portal-schedule.ts` (`dueAccounts`), che il connettore privato chiama a intervalli.
-- **Avvisi email**: `server/src/services/reminders.ts`; le scadenze già segnalate sono nella tabella `deadline_notices`. La password
+  `server/src/services/portals/portal-schedule.ts` (`dueAccounts`), che il connettore privato chiama a intervalli.
+- **Avvisi email**: `server/src/services/system/reminders.ts`; le scadenze già segnalate sono nella tabella `deadline_notices`. La password
   cifrata della casella non torna mai all'interfaccia e si toglie se cambiano server, porta, cifratura o utente.
 - **Seconda copia dei dati** (prove su dati veri): prima di avviarla spegnere nel suo database copie di sicurezza, aggiornamento dai portali (`auto_sync` a 0 in `portal_accounts`) e
   avvisi email e svuotare la cartella delle copie, altrimenti scrive in quelle vere.
@@ -343,11 +343,13 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - **Il server gira compilato** (`server/dist`): dopo ogni modifica al codice chiudere Wattly, eseguire `npm run prepara`
   e riavviarlo; `npm run verifica` prova il codice ma non lo compila.
 - **Da sanare**: le regole sono in `shared/src/issues.ts` e `missing-data.ts`, senza testi (prove in `server/test/issues.test.ts`); i testi in `web/src/lib/issues.ts`. Un codice nuovo che non è un campo vuoto va in `KIND`,
-  che ne decide il tipo: `issueKind` considera *Campo mancante* ogni codice che non trova lì. Gli allegati li legge `server/src/services/issues.ts`: chi chiama le regole senza quei dati non riceve avvisi sugli allegati.
-- **Altri controlli in salvataggio**: pratiche in `services/contract-checks.ts`, agenzie e fornitori in `services/company-checks.ts`, regole dei fornitori con l'elenco di `shared/src/supplier-rule-fields.ts`. Come per i clienti
-  si controlla solo ciò che è nuovo o cambiato, così i dati storici restano modificabili. Il server accetta gli stati e le operazioni di `shared/src/contract-values.ts`: uno stato nuovo va aggiunto anche in `web/src/components/StatusBadge.tsx`, con il suo testo. Il VIES (`services/vies.ts`) si chiama solo dal pulsante *Verifica sul VIES*, con il solo numero.
-- **Controlli d'identità**: tutti i salvataggi di clienti e forniture passano da `server/src/services/client-identity.ts`;
+  che ne decide il tipo: `issueKind` considera *Campo mancante* ogni codice che non trova lì. Gli allegati li legge `server/src/services/clients/issues.ts`: chi chiama le regole senza quei dati non riceve avvisi sugli allegati.
+- **Altri controlli in salvataggio**: pratiche in `services/contracts/contract-checks.ts`, agenzie e fornitori in `services/suppliers/company-checks.ts`, regole dei fornitori con l'elenco di `shared/src/supplier-rule-fields.ts`. Come per i clienti
+  si controlla solo ciò che è nuovo o cambiato, così i dati storici restano modificabili. Il server accetta gli stati e le operazioni di `shared/src/contract-values.ts`: uno stato nuovo va aggiunto anche in `web/src/components/records/StatusBadge.tsx`, con il suo testo. Il VIES (`services/clients/vies.ts`) si chiama solo dal pulsante *Verifica sul VIES*, con il solo numero.
+- **Controlli d'identità**: tutti i salvataggi di clienti e forniture passano da `server/src/services/clients/client-identity.ts`;
   gli errori portano `field` (nome del campo del modulo) per mostrare il messaggio sotto il campo.
+- **Cartelle**: i servizi del server sono divisi per area in `server/src/services` (`clients`, `contracts`, `suppliers`, `portals`, `documents` per la lettura dei documenti,
+  `files` per i file sul disco, `system`); i componenti in `web/src/components` (`ui` per quelli di base, poi `layout`, `address`, `files`, `records`, `steps`, `suppliers`).
 - **Interfaccia**: usare i componenti condivisi di `web/src/components/ui` (pulsanti, campi, ricerche, linguette, riquadri numerici),
   non versioni fatte a mano. Finestre e pannelli si basano su `Dialog.tsx` (`<dialog>` nativo). I colori principali (`brand`, `muted`,
   `line`, `field`, `page`, `head`) sono definiti una volta sola in `web/src/index.css`. Un riquadro è un `Card` (o `cardClass`) con
@@ -361,8 +363,8 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - **Menu**: voci e gruppi sono in `web/src/App.tsx` (`daily`, `groups`); la ricerca `Ctrl+K` li legge da lì. Gli indirizzi delle pagine non cambiano quando una voce cambia nome o gruppo (`to` in `HubTab`).
   Una pagina che legge filtri dall'indirizzo prende `linkFilters` in `HubTab`, così un link con filtri vale anche se è già aperta; quando è lei a cambiarli passa `state: OWN_FILTERS`.
 - **Date**: un giorno (oggi, una scadenza) si ricava con `localDay` o `localDayOf` di `shared/src/local-day.ts`, mai con `toISOString()`, che è in UTC e dopo mezzanotte dà ancora ieri. Il giorno di un istante salvato (`createdAt`) si mostra con `fmtDayOf`.
-- **Primi passi**: le regole sono in `shared/src/first-steps.ts` (prove in `server/test/first-steps.test.ts`), i testi in `web/src/components/FirstSteps.tsx`. Guidano, non bloccano. Il completamento è salvato nel database: la preparazione per tutta l'installazione, la prima pratica per ogni utente. Ricominciano con un database nuovo o quando mancano insieme fornitori e nome dell'organizzazione (preparazione), mandati e clienti (utente).
-- **Indirizzi e mappa**: tutte le richieste a OpenStreetMap passano dalla coda di `server/src/services/geocoding.ts`, al massimo una al secondo e mai a ogni lettera. I campi indirizzo usano `AddressSearch`.
+- **Primi passi**: le regole sono in `shared/src/first-steps.ts` (prove in `server/test/first-steps.test.ts`), i testi in `web/src/components/steps/FirstSteps.tsx`. Guidano, non bloccano. Il completamento è salvato nel database: la preparazione per tutta l'installazione, la prima pratica per ogni utente. Ricominciano con un database nuovo o quando mancano insieme fornitori e nome dell'organizzazione (preparazione), mandati e clienti (utente).
+- **Indirizzi e mappa**: tutte le richieste a OpenStreetMap passano dalla coda di `server/src/services/clients/geocoding.ts`, al massimo una al secondo e mai a ogni lettera. I campi indirizzo usano `AddressSearch`.
   `publicStreet` toglie i nomi dalla via, solo nella richiesta: le posizioni conservate usano la chiave di `placeOf`, che non deve cambiare.
   Le prove usano un servizio finto (`WATTLY_GEOCODER_URL`), mai quello vero. Lo stesso vale per il VIES (`WATTLY_VIES_URL`).
 - **Tabelle**: usare `useDataTable` + `DataTable` (ordinamento, colonne, selezione, caricamento, schede su telefono);
@@ -378,14 +380,14 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   Un modello (`pda-types.ts`) riempie i campi del PDF (`acroform`) o scrive a coordinate (`overlay`). Le scelte già segnate nel PDF vuoto
   vanno in `clearFields`; `fit` riduce il testo che non sta nel campo. Una casella si segna solo se il dato è nella scheda.
 - **Provvigioni**: `commission_plans` contiene i piani del portale, `mandate_plans` quelli inseriti a mano
-  (`server/src/services/mandate-plans.ts`, solo mandati senza portale). I totali si calcolano solo in
-  `server/src/services/commissions.ts`, usato da *Provvigioni* e *Riepilogo*: righe del portale, pratiche dei mandati senza portale e pratiche senza mandato con un importo scritto a mano.
+  (`server/src/services/contracts/mandate-plans.ts`, solo mandati senza portale). I totali si calcolano solo in
+  `server/src/services/contracts/commissions.ts`, usato da *Provvigioni* e *Riepilogo*: righe del portale, pratiche dei mandati senza portale e pratiche senza mandato con un importo scritto a mano.
   Non sommare gli importi dalla tabella `contracts`: mancherebbero le righe del portale senza pratica (es. domiciliazioni).
 - **Caricamenti e scaricamenti**: ogni `multer(...)` vuole `defParamCharset: 'utf8'`, altrimenti i nomi dei file con accenti si storpiano.
   `res.download` su un percorso assoluto vuole `{ dotfiles: 'allow' }`: Express 5 rifiuta i percorsi con una cartella che inizia con un punto.
   Nelle pagine un file si scarica con `useDownload`, che avvisa se non riesce. Dopo un salvataggio l'elenco si rilegge fuori dal `try` del salvataggio: una rilettura fallita non deve sembrare un salvataggio fallito.
   I permessi si controllano prima di scrivere sul disco (per gli allegati `clientId` va inviato prima dei file) e il file si toglie se il salvataggio è rifiutato. Un file salvato si invia con
-  `sendStoredFile` (`services/stored-files.ts`), che risponde con un errore se non si legge. Le date scritte in un modulo passano da `dayOrNull` (`services/form-dates.ts`).
+  `sendStoredFile` (`services/files/stored-files.ts`), che risponde con un errore se non si legge. Le date scritte in un modulo passano da `dayOrNull` (`services/documents/form-dates.ts`).
 - **Lint**: Oxlint con le regole basate sui tipi (`.oxlintrc.json`); il codice inutilizzato è un errore di TypeScript. Un'eccezione voluta si scrive sulla riga con il motivo
   (`// eslint-disable-line regola -- motivo`); una promessa non attesa di proposito si segna con `void`.
 - **Caricamento dei dati**: se una pagina non riesce a caricarli mostra `LoadError` con «Riprova», mai un'attesa senza fine o i risultati di prima.
@@ -394,7 +396,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   `web/src/i18n/en.json`; i messaggi del server restano in italiano nel codice e si traducono in `shared/src/messages-en.ts`.
   Il test `server/test/i18n.test.ts` segnala i testi dell'interfaccia senza traduzione.
 - **Codici salvati e appunti**: stati, operazioni e mandati si mostrano con `statusLabel`, `operationLabel` e `channelLabel`
-  (`web/src/components/StatusBadge.tsx`), mai con il codice. Per copiare un testo usare `copyText` (`web/src/lib/clipboard.ts`):
+  (`web/src/components/records/StatusBadge.tsx`), mai con il codice. Per copiare un testo usare `copyText` (`web/src/lib/clipboard.ts`):
   in `http://` sulla rete locale il browser non offre gli appunti.
 - **Testi generici**: nessun nome di agenzia o fornitore scritto nei testi e negli elenchi dell'interfaccia
   (vengono da impostazioni e catalogo fornitori); i mandati sono moduli configurabili. Ogni schermata va pensata

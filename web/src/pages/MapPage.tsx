@@ -2,14 +2,14 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { MapPinned, RefreshCw } from 'lucide-react';
 import { api } from '../api/client';
-import { locateAddress, type Kind, type Position } from '../components/AddressMap';
-import type { MapPoint } from '../components/LeafletMap';
-import { useConfirm } from '../components/ConfirmDialog';
+import { locateAddress, type Kind, type Position } from '../components/address/AddressMap';
+import type { MapPoint } from '../components/address/LeafletMap';
+import { useConfirm } from '../components/ui/ConfirmDialog';
 import { Button, buttonClass, cardClass, EmptyState, InfoTip, LoadError, Notice, PageHeader, PageSkeleton, SearchInput } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { tr } from '../i18n';
 
-const LeafletMap = lazy(() => import('../components/LeafletMap'));
+const LeafletMap = lazy(() => import('../components/address/LeafletMap'));
 
 interface Supply { clientId: number; clientName: string; clientType: string; commodity: string; code: string | null }
 interface Place extends Partial<Position> { key: string; address: string; state: 'trovato' | 'assente' | 'da_cercare'; /** Da cercare con l'aggiornamento veloce */ quick: boolean; supplies: Supply[] }

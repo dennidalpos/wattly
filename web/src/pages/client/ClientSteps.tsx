@@ -1,6 +1,6 @@
 import { clientJourney, type JourneyStep } from '../../../../shared/src/client-journey';
-import { StepBar, type NextStep, type Step } from '../../components/StepBar';
-import { statusLabel } from '../../components/StatusBadge';
+import { StepBar, type NextStep, type Step } from '../../components/steps/StepBar';
+import { statusLabel } from '../../components/records/StatusBadge';
 import { fmtDate } from '../../lib/format';
 import { tr } from '../../i18n';
 import { localDay } from '@shared/local-day';

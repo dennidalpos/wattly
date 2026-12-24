@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { api, can, fieldErrorOf, type FieldError } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
-import { ViesCheck } from '../../components/ViesCheck';
+import { ViesCheck } from '../../components/records/ViesCheck';
 import { usePortal } from '../../context/PortalContext';
 import { Checkbox, Button, choiceClass, Field, fieldErrorClass, IconButton, InfoTip, Input, Notice, Select, SidePanel, useFormSnapshot, usePanelClose, useToast } from '../../components/ui';
 import { useMandateData, type Agency, type Mandate, type Sup } from './data';

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
-import { SortableTh, useTableSort, type SortDir } from '../SortableTh';
-import { useColumns, type ColumnDef } from '../ColumnPicker';
+import { SortableTh, useTableSort, type SortDir } from './SortableTh';
+import { useColumns, type ColumnDef } from './ColumnPicker';
 import { Button, buttonClass } from './Button';
 import { Skeleton } from './Feedback';
 import { tr } from '../../i18n';

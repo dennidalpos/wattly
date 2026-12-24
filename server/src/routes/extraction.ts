@@ -7,13 +7,13 @@ import { Router } from 'express';
 import multer from 'multer';
 import { sqlite, UPLOADS_DIR } from '../db/connection.js';
 import { canAccessAll, HttpError, requireAuth, resolveAssignee } from '../middleware/auth.js';
-import { FIELD_LABELS } from '../services/doc-extract.js';
-import { heicPreview } from '../services/heic-preview.js';
-import { analyzeDocument, findDuplicates, suggestFromAnalysis } from '../services/extraction.js';
-import type { OcrProgress } from '../services/ocr.js';
+import { FIELD_LABELS } from '../services/documents/doc-extract.js';
+import { heicPreview } from '../services/files/heic-preview.js';
+import { analyzeDocument, findDuplicates, suggestFromAnalysis } from '../services/documents/extraction.js';
+import type { OcrProgress } from '../services/documents/ocr.js';
 import { pickClientFields } from './clients.js';
 import { readSupplyFields } from './supply-points.js';
-import { checkClientIdentity, checkSupplyCode, normalizeClientFields } from '../services/client-identity.js';
+import { checkClientIdentity, checkSupplyCode, normalizeClientFields } from '../services/clients/client-identity.js';
 import { localDayOf } from '../../../shared/src/local-day.js';
 
 export const extractionRouter = Router();

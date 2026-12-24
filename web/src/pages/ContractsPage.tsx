@@ -3,15 +3,15 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Download, FileSpreadsheet, Link2, RotateCcw, Unlink } from 'lucide-react';
 import { api, can } from '../api/client';
 import { useRememberedFilter } from '../context/PreferencesContext';
-import { channelLabel, CONTRACT_STATUSES, operationLabel, statusLabel } from '../components/StatusBadge';
-import { ColumnPicker } from '../components/ColumnPicker';
-import { useConfirm } from '../components/ConfirmDialog';
+import { channelLabel, CONTRACT_STATUSES, operationLabel, statusLabel } from '../components/records/StatusBadge';
+import { ColumnPicker } from '../components/ui/ColumnPicker';
+import { useConfirm } from '../components/ui/ConfirmDialog';
 import { useAuth } from '../context/AuthContext';
 import { Button, buttonClass, DataTable, EmptyState, FilterBar, LoadError, Select, useDataTable, useToast, type FilterDef, cardClass } from '../components/ui';
 import { CONTRACT_COLUMNS, ContractEditPanel, type ContractRow } from './contracts/shared';
 import { countContracts } from '../lib/format';
 import { useLatest } from '../lib/useLatest';
-import { useDownload } from '../components/useDownload';
+import { useDownload } from '../components/files/useDownload';
 import { tr } from '../i18n';
 
 interface MandateOption { id: number; userId: number; userName: string | null; label: string; status: string }

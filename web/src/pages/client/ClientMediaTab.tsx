@@ -2,10 +2,10 @@ import { useMemo, useState } from 'react';
 import { Download, Eye, FileArchive, Trash2, Upload } from 'lucide-react';
 import { localDayOf } from '@shared/local-day';
 import { api } from '../../api/client';
-import { categoryLabel, MEDIA_CATEGORIES, MediaPreview, useRemoveMedia } from '../../components/Attachments';
-import { ColumnPicker } from '../../components/ColumnPicker';
+import { categoryLabel, MEDIA_CATEGORIES, MediaPreview, useRemoveMedia } from '../../components/files/Attachments';
+import { ColumnPicker } from '../../components/ui/ColumnPicker';
 import { Button, buttonClass, DataTable, DateText, Field, Select, useDataTable, useToast, type DataColumn, cardClass } from '../../components/ui';
-import { useDownload } from '../../components/useDownload';
+import { useDownload } from '../../components/files/useDownload';
 import { tr } from '../../i18n';
 
 type Row = Record<string, any>;

@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useBlocker, useLocation, useNavigate } from 'react-router-dom';
-import { useConfirm } from '../ConfirmDialog';
+import { useConfirm } from './ConfirmDialog';
 import { tr } from '../../i18n';
 
 /**

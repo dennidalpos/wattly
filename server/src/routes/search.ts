@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { sqlite } from '../db/connection.js';
 import { canAccessAll, requireAuth } from '../middleware/auth.js';
-import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow } from '../services/address.js';
+import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow } from '../services/clients/address.js';
 
 /** Risultati per gruppo: bastano per riconoscere quello giusto, altrimenti si scrive una parola in più. */
 const LIMIT = 6;

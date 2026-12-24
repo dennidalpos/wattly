@@ -9,8 +9,8 @@ const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_orari_'));
 process.env.APP_DATA_DIR = DATA;
 const { sqlite } = await import('../src/db/connection.js');
 const { initDatabase } = await import('../src/db/init.js');
-const { dueAccounts, nextRun, scheduleOf } = await import('../src/services/portal-schedule.js');
-const { saveSettings } = await import('../src/services/settings.js');
+const { dueAccounts, nextRun, scheduleOf } = await import('../src/services/portals/portal-schedule.js');
+const { saveSettings } = await import('../src/services/system/settings.js');
 await initDatabase();
 after(() => { sqlite.close(); fs.rmSync(DATA, { recursive: true, force: true }); });
 

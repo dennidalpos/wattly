@@ -4,10 +4,10 @@ import { ExternalLink, Handshake, Paperclip, Pencil, Plug, Plus, Trash2 } from '
 import { api, can } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useRememberedFilter } from '../../context/PreferencesContext';
-import { ColumnPicker } from '../../components/ColumnPicker';
-import { useConfirm } from '../../components/ConfirmDialog';
+import { ColumnPicker } from '../../components/ui/ColumnPicker';
+import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Checkbox, Button, CardHeader, cardClass, DataTable, EmptyState, IconButton, Select, useDataTable, useToast, type DataColumn } from '../../components/ui';
-import { RecordFilesPanel } from '../../components/RecordFiles';
+import { RecordFilesPanel } from '../../components/files/RecordFiles';
 import { MandatePanel } from './forms';
 import { useMandateData, type Mandate } from './data';
 import { countContracts, fmtDate } from '../../lib/format';

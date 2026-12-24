@@ -303,16 +303,18 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
 - **Database**: the initial schema is in `db/schema-sql.ts`. Every later change is a new numbered version in `db/versions.ts`, also
   described in `schema.ts` (a test compares the two).
 - **To fix**: the rules are in `shared/src/issues.ts` and `missing-data.ts`, without texts (tested in `server/test/issues.test.ts`); the texts are in `web/src/lib/issues.ts`. A new code that is not an empty field goes in `KIND`,
-  which decides its type: `issueKind` treats any code it does not find there as *Missing field*. Attachments are read by `server/src/services/issues.ts`: callers that run the rules without that data get no attachment items.
-- **Other checks on save**: contracts in `services/contract-checks.ts`, agencies and suppliers in `services/company-checks.ts`, supplier rules with the list in `shared/src/supplier-rule-fields.ts`. As for clients, only what is new or
-  changed is checked, so historical data stays editable. The server accepts the statuses and operations in `shared/src/contract-values.ts`: a new status also goes in `web/src/components/StatusBadge.tsx`, with its text. VIES (`services/vies.ts`) is called only from the *Check on VIES* button, with the number alone.
-- **Identity checks**: every save of clients and supplies goes through `server/src/services/client-identity.ts`; errors carry `field`.
-- **Commissions**: totals are worked out only in `server/src/services/commissions.ts`, used by both *Commissions* and *Summary*: portal rows,
+  which decides its type: `issueKind` treats any code it does not find there as *Missing field*. Attachments are read by `server/src/services/clients/issues.ts`: callers that run the rules without that data get no attachment items.
+- **Other checks on save**: contracts in `services/contracts/contract-checks.ts`, agencies and suppliers in `services/suppliers/company-checks.ts`, supplier rules with the list in `shared/src/supplier-rule-fields.ts`. As for clients, only what is new or
+  changed is checked, so historical data stays editable. The server accepts the statuses and operations in `shared/src/contract-values.ts`: a new status also goes in `web/src/components/records/StatusBadge.tsx`, with its text. VIES (`services/clients/vies.ts`) is called only from the *Check on VIES* button, with the number alone.
+- **Identity checks**: every save of clients and supplies goes through `server/src/services/clients/client-identity.ts`; errors carry `field`.
+- **Folders**: server services are grouped by area in `server/src/services` (`clients`, `contracts`, `suppliers`, `portals`, `documents` for reading documents,
+  `files` for files on disk, `system`); components in `web/src/components` (`ui` for the basic ones, then `layout`, `address`, `files`, `records`, `steps`, `suppliers`).
+- **Commissions**: totals are worked out only in `server/src/services/contracts/commissions.ts`, used by both *Commissions* and *Summary*: portal rows,
   contracts of mandates without a portal and contracts without a mandate that have a typed amount. Do not add up amounts from the `contracts` table: portal rows without a contract (such as
   direct debits) would be missing.
-- **Email notices**: `server/src/services/reminders.ts`; expiries already reported are in the `deadline_notices` table. The encrypted mailbox password
+- **Email notices**: `server/src/services/system/reminders.ts`; expiries already reported are in the `deadline_notices` table. The encrypted mailbox password
   never goes back to the interface and is dropped when server, port, encryption or user change.
-- **Automatic portal updates**: the rule is in each portal's `config_json.schedule`; `server/src/services/portal-schedule.ts` (`dueAccounts`)
+- **Automatic portal updates**: the rule is in each portal's `config_json.schedule`; `server/src/services/portals/portal-schedule.ts` (`dueAccounts`)
   decides which accounts to update and when, and the private connector calls it at intervals.
 - **Second copy of the data** (tests on real data): before starting it, turn off backups, portal sync (`auto_sync` to 0 in `portal_accounts`) and email notices in its database and empty the
   backup folder, or it will write to the real ones.
@@ -338,10 +340,10 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
 - **Saving and downloads**: download files with `useDownload`, which reports a failure. After a save, reload the list outside the `try` of the save: a failed reload must not look like a failed save.
   A list that reloads while the user types ignores the answer of an older search: `useLatest` (`web/src/lib/useLatest.ts`), or a `stale` flag in the `useEffect`.
 - **Files on the server**: check permissions before writing to disk (for attachments `clientId` is sent before the files) and remove the file if the save is refused. Send a stored file with
-  `sendStoredFile` (`services/stored-files.ts`), which answers with an error if the file cannot be read. Dates written in a form go through `dayOrNull` (`services/form-dates.ts`).
+  `sendStoredFile` (`services/files/stored-files.ts`), which answers with an error if the file cannot be read. Dates written in a form go through `dayOrNull` (`services/documents/form-dates.ts`).
 - **Dates**: get a day (today, an expiry) with `localDay` or `localDayOf` from `shared/src/local-day.ts`, never with `toISOString()`, which is UTC and still gives yesterday after midnight. To show the day of a saved moment (`createdAt`) use `fmtDayOf`.
-- **Getting started**: the rules are in `shared/src/first-steps.ts` (tested in `server/test/first-steps.test.ts`), the texts in `web/src/components/FirstSteps.tsx`. They guide, they never block. Completion is saved in the database: setup for the whole installation, the first contract for each user. They start again with a new database, or when suppliers and organization name are both missing (setup), or mandates and clients (user).
-- **Addresses and map**: every request to OpenStreetMap goes through the queue in `server/src/services/geocoding.ts`, one per second at most and never at every letter. Address fields use `AddressSearch`.
+- **Getting started**: the rules are in `shared/src/first-steps.ts` (tested in `server/test/first-steps.test.ts`), the texts in `web/src/components/steps/FirstSteps.tsx`. They guide, they never block. Completion is saved in the database: setup for the whole installation, the first contract for each user. They start again with a new database, or when suppliers and organization name are both missing (setup), or mandates and clients (user).
+- **Addresses and map**: every request to OpenStreetMap goes through the queue in `server/src/services/clients/geocoding.ts`, one per second at most and never at every letter. Address fields use `AddressSearch`.
   `publicStreet` removes names from the street, only in the request: saved positions keep the key of `placeOf`, which must not change.
   Tests use a fake service (`WATTLY_GEOCODER_URL`), never the real one. The same goes for VIES (`WATTLY_VIES_URL`).
 - **Scrolling boxes and appearance**: `DataTable` sits in a scrolling box when the user prefers it (`scroll={false}` for tables of a few
@@ -349,7 +351,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
   attributes of `<html>` (on sign-out `clearLook` keeps only the accent and sets the dark theme for the sign-in page); theme colours live in `web/src/theme-prefs.css` (dark: Tailwind scales are reversed, solid fills stay dark; only the colours in use, add a new one there).
   Use Tailwind colour classes and `brand`, `muted`… rather than hand-written colour values, so every theme applies.
 - **Stored codes and clipboard**: show statuses, operations and mandates with `statusLabel`, `operationLabel` and `channelLabel`
-  (`web/src/components/StatusBadge.tsx`), never the raw code. Copy text with `copyText` (`web/src/lib/clipboard.ts`): over `http://`
+  (`web/src/components/records/StatusBadge.tsx`), never the raw code. Copy text with `copyText` (`web/src/lib/clipboard.ts`): over `http://`
   on the local network the browser has no clipboard API.
 - **Supplier forms (PDA)**: templates are private modules; the shared parts are in `server/src/pda/`. A template (`pda-types.ts`) fills the
   fields of the PDF (`acroform`) or writes at coordinates (`overlay`). Choices already selected in the blank PDF go in `clearFields`; `fit`

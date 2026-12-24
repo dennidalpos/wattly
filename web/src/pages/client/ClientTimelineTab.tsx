@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { History, Pencil, Trash2 } from 'lucide-react';
 import { api, fieldErrorOf, type FieldError } from '../../api/client';
-import { useConfirm } from '../../components/ConfirmDialog';
+import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { fmtDate } from '../../lib/format';
 import { Button, Field, IconButton, Input, SearchInput, Select, Textarea, useFormSnapshot, useToast, CardHeader, cardClass, ScrollBox } from '../../components/ui';
 import { tr } from '../../i18n';

@@ -2,10 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, can } from '../api/client';
 import { OriginTag } from '../context/ScopeContext';
-import { ColumnPicker } from '../components/ColumnPicker';
+import { ColumnPicker } from '../components/ui/ColumnPicker';
 import { choiceClass, DataTable, LoadError, SearchInput, useDataTable, type DataColumn, InfoTip, cardClass } from '../components/ui';
 import { useRememberedFilter } from '../context/PreferencesContext';
-import { PortalEmptyHint } from '../components/PortalEmptyHint';
+import { PortalEmptyHint } from '../components/suppliers/PortalEmptyHint';
 
 type PortalCol = 'cliente' | 'gestore' | 'offerta' | 'podPdr' | 'dataContratto' | 'stato' | 'esito' | 'provvigione' | 'agente';
 import { useAuth } from '../context/AuthContext';

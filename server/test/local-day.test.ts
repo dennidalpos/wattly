@@ -13,8 +13,8 @@ process.env.APP_DATA_DIR = dir;
 const { localDay, localDayOf } = await import('../../shared/src/local-day.js');
 const { clientJourney } = await import('../../shared/src/client-journey.js');
 const { sqlite } = await import('../src/db/connection.js');
-const { computeOfferStatus } = await import('../src/services/offer-status.js');
-const { pickPlan } = await import('../src/services/mandate-plans.js');
+const { computeOfferStatus } = await import('../src/services/documents/offer-status.js');
+const { pickPlan } = await import('../src/services/contracts/mandate-plans.js');
 
 const at = (iso: string) => { mock.timers.reset(); mock.timers.enable({ apis: ['Date'], now: new Date(iso) }); };
 /** Mezzanotte e mezza del 15: d'inverno un'ora avanti su UTC, d'estate due. */

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth.js';
-import { firstSteps } from '../services/first-steps.js';
+import { firstSteps } from '../services/system/first-steps.js';
 
 export const firstStepsRouter = Router();
 firstStepsRouter.use(requireAuth);

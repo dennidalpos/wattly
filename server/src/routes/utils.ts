@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { findComuneByBelfiore, findComuneByName, findStatoEsteroByName, searchComuni } from '../../../shared/src/comuni-belfiore.js';
 import { requireAuth } from '../middleware/auth.js';
-import { checkVies } from '../services/vies.js';
+import { checkVies } from '../services/clients/vies.js';
 
 export const utilsRouter = Router();
 utilsRouter.use(requireAuth);

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ColumnPicker } from '../../components/ColumnPicker';
-import { PortalEmptyHint } from '../../components/PortalEmptyHint';
+import { ColumnPicker } from '../../components/ui/ColumnPicker';
+import { PortalEmptyHint } from '../../components/suppliers/PortalEmptyHint';
 import { CardHeader, cardClass, DataTable, LoadError, PageSkeleton, Stat, StatRow, useDataTable, type DataColumn } from '../../components/ui';
 import { fmtDate, fmtEuro } from '../../lib/format';
 import { locale, tr } from '../../i18n';

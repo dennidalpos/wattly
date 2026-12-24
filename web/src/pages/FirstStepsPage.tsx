@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Check, Minus } from 'lucide-react';
 import { openSteps, type StepKey } from '@shared/first-steps';
 import { api } from '../api/client';
-import { FirstStepList, stepsToShow, type FirstStepsData } from '../components/FirstSteps';
+import { FirstStepList, stepsToShow, type FirstStepsData } from '../components/steps/FirstSteps';
 import { Button, CardHeader, cardClass, LoadError, Notice, PageHeader, PageSkeleton, useToast } from '../components/ui';
 import { tr } from '../i18n';
 

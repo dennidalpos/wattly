@@ -1,8 +1,8 @@
 import { RotateCcw } from 'lucide-react';
 import { saveLanguage, usePreferenceKeys } from '../../context/PreferencesContext';
-import { LanguageSelect } from '../../components/LanguageSelect';
-import { LookControls } from '../../components/LookControls';
-import { useConfirm } from '../../components/ConfirmDialog';
+import { LanguageSelect } from '../../components/layout/LanguageSelect';
+import { LookControls } from '../../components/layout/LookControls';
+import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Checkbox, Button, CardHeader, Field, Select, cardClass, useToast } from '../../components/ui';
 import { PAGE_SIZES, useUiPrefs } from '../../lib/ui-prefs';
 import { tr } from '../../i18n';

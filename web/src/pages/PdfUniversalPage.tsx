@@ -7,16 +7,16 @@ import {
 import { missingDataForm } from '@shared/missing-data';
 import { computeCF, computePdfValidationState, validateCF } from '@shared/validators';
 import { api, apiDownloadBlob, ApiError } from '../api/client';
-import { useConfirm } from '../components/ConfirmDialog';
-import { missingLabels, useConfirmMissing } from '../components/useConfirmMissing';
-import { clientTypeLabel } from '../components/StatusBadge';
-import { AddressSearch } from '../components/AddressSearch';
-import { ComuneAutocomplete, type ComuneHit } from '../components/ComuneAutocomplete';
-import { fieldToneClass, ValidationBadge } from '../components/ValidationBadge';
+import { useConfirm } from '../components/ui/ConfirmDialog';
+import { missingLabels, useConfirmMissing } from '../components/records/useConfirmMissing';
+import { clientTypeLabel } from '../components/records/StatusBadge';
+import { AddressSearch } from '../components/address/AddressSearch';
+import { ComuneAutocomplete, type ComuneHit } from '../components/address/ComuneAutocomplete';
+import { fieldToneClass, ValidationBadge } from '../components/records/ValidationBadge';
 import { Checkbox, choiceClass, Button, buttonClass, Field, fieldErrorClass, Input, Notice, Select, useAllowLeave, useFormSnapshot, useToast, CardHeader, cardClass } from '../components/ui';
 import { messageToEnglish } from '@shared/messages-en';
 import { EXAMPLE } from '../lib/examples';
-import { useDownload } from '../components/useDownload';
+import { useDownload } from '../components/files/useDownload';
 import { lang, tr } from '../i18n';
 
 /** Messaggi dei controlli condivisi nella lingua scelta. */

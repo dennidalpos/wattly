@@ -3,9 +3,9 @@ import { z } from 'zod';
 import { sqlite } from '../db/connection.js';
 import { hashPassword } from '../db/init.js';
 import { activeAssignee, HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
-import { recordFilesOf, setAsideFiles } from '../services/removed-files.js';
-import { transferPortfolio } from '../services/portfolio.js';
-import { isValidTaxCode } from '../services/client-identity.js';
+import { recordFilesOf, setAsideFiles } from '../services/files/removed-files.js';
+import { transferPortfolio } from '../services/clients/portfolio.js';
+import { isValidTaxCode } from '../services/clients/client-identity.js';
 import { validateIBAN, validatePIVA } from '../../../shared/src/validators.js';
 import {
   activeAdminsExcept,
@@ -16,7 +16,7 @@ import {
   PERMISSIONS,
   roleIdBySlug,
   syncBaseProfiles
-} from '../services/permissions.js';
+} from '../services/system/permissions.js';
 
 export const usersRouter = Router();
 export const rolesRouter = Router();

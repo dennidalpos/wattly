@@ -4,7 +4,7 @@ import { AlertTriangle, CheckCircle2, ExternalLink, Link2, Loader2, RefreshCw, U
 import { api, can } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { fmtDateTime, type PortalInfo, usePortal } from '../../context/PortalContext';
-import { useConfirm } from '../../components/ConfirmDialog';
+import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Checkbox, Button, buttonClass, EmptyState, Field, Input, Notice, useToast, useUnsavedChanges, CardHeader, cardClass } from '../../components/ui';
 import { useMandateData } from './data';
 import { messageToEnglish } from '@shared/messages-en';

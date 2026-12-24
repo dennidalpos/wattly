@@ -3,7 +3,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { and, eq, gt } from 'drizzle-orm';
 import { db, sqlite } from '../db/connection.js';
 import { clients, roles, sessions, users } from '../db/schema.js';
-import { permissionsOfRole, type Permission } from '../services/permissions.js';
+import { permissionsOfRole, type Permission } from '../services/system/permissions.js';
 
 export interface AuthUser {
   id: number;

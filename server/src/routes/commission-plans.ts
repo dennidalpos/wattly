@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { sqlite } from '../db/connection.js';
 import { assertClientAccess, can, HttpError, requireAuth, type AuthUser } from '../middleware/auth.js';
-import { getMandate, listMandates, type MandateRow } from '../services/mandates.js';
-import { applyPlansToMissing, copyPlans, findPlan, getPlan, insertPlan, isLevelMissing, plansOfMandate, validatePlan } from '../services/mandate-plans.js';
+import { getMandate, listMandates, type MandateRow } from '../services/suppliers/mandates.js';
+import { applyPlansToMissing, copyPlans, findPlan, getPlan, insertPlan, isLevelMissing, plansOfMandate, validatePlan } from '../services/contracts/mandate-plans.js';
 
 /**
  * Piani provvigionali dei mandati senza portale (D5). L'agente gestisce quelli dei propri mandati,

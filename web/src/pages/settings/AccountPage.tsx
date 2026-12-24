@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Save } from 'lucide-react';
 import { api, fieldErrorOf, type FieldError } from '../../api/client';
-import { ChangePasswordForm } from '../../components/ChangePasswordForm';
-import { AddressSearch } from '../../components/AddressSearch';
+import { ChangePasswordForm } from '../../components/layout/ChangePasswordForm';
+import { AddressSearch } from '../../components/address/AddressSearch';
 import { Button, CardHeader, cardClass, Field, Input, LoadError, PageSkeleton, useFormSnapshot, useToast } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { tr } from '../../i18n';

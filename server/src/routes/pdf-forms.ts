@@ -13,8 +13,8 @@ import { computePdfValidationState, normIt } from '../../../shared/src/validator
 import { buildUniversalTemplates } from '../pdf/build-moduli-v3.mjs';
 import { buildPrefill } from '../pdf/scheda-prefill.js';
 import { assertFormMatchesClient, buildClientPayloadFromPdf, noteVolture, pdfSupplyCodes, syncSupplyPointsFromPdf } from '../pdf/scheda-to-client.js';
-import { templatesReady } from '../services/pdf-templates.js';
-import { checkClientIdentity, checkSupplyCodesForClient, normalizeClientFields } from '../services/client-identity.js';
+import { templatesReady } from '../services/documents/pdf-templates.js';
+import { checkClientIdentity, checkSupplyCodesForClient, normalizeClientFields } from '../services/clients/client-identity.js';
 import { localDayOf } from '../../../shared/src/local-day.js';
 
 export const pdfFormsRouter = Router();

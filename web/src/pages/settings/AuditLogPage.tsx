@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
-import { ColumnPicker } from '../../components/ColumnPicker';
+import { ColumnPicker } from '../../components/ui/ColumnPicker';
 import { useRememberedFilter } from '../../context/PreferencesContext';
 import { Checkbox, Button, DataTable, Field, Input, useDataTable, type DataColumn, CardHeader, cardClass } from '../../components/ui';
 import { locale, tr } from '../../i18n';

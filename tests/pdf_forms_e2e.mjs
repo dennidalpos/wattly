@@ -178,7 +178,7 @@ try {
   const good = marks();
   check(saved.status === 200 && good[0] && good[0] === good[1], 'i modelli portano il segno della versione', good.join(' '));
   const headerOf = async (f) => {
-    const { extractPdfText } = await import('../server/src/services/pdf-text.ts');
+    const { extractPdfText } = await import('../server/src/services/documents/pdf-text.ts');
     return (await extractPdfText(new Uint8Array(fs.readFileSync(f)))).text;
   };
   const restart = async () => { srv.stop(); await new Promise((r) => setTimeout(r, 500)); srv = startServer(DATA, 3413); await srv.ready(); };

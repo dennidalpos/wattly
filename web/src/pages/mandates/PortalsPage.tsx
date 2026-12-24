@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink, Pencil, Plug, Plus, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
-import { useConfirm } from '../../components/ConfirmDialog';
+import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { usePortal } from '../../context/PortalContext';
 import { Button, buttonClass, CardHeader, cardClass, EmptyState, IconButton, LoadError, Notice, PageSkeleton, useToast } from '../../components/ui';
 import { LINK_ONLY, PortalPanel, type PortalAdmin } from './forms';

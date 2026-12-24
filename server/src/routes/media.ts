@@ -9,10 +9,10 @@ import { db, UPLOADS_DIR } from '../db/connection.js';
 import { mediaFiles } from '../db/schema.js';
 import { assertClientAccess, assertContractOfClient, assertSupplyPointOfClient, HttpError, requireAuth } from '../middleware/auth.js';
 import { contentDisposition, safeFileType } from '../middleware/security.js';
-import { heicPreview } from '../services/heic-preview.js';
-import { setAsideFiles } from '../services/removed-files.js';
-import { dayOrNull } from '../services/form-dates.js';
-import { resolveStoredFile, sendStoredFile } from '../services/stored-files.js';
+import { heicPreview } from '../services/files/heic-preview.js';
+import { setAsideFiles } from '../services/files/removed-files.js';
+import { dayOrNull } from '../services/documents/form-dates.js';
+import { resolveStoredFile, sendStoredFile } from '../services/files/stored-files.js';
 
 export const mediaRouter = Router();
 mediaRouter.use(requireAuth);

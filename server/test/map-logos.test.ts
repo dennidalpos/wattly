@@ -33,12 +33,12 @@ const fake = http.createServer((req, res) => {
 await new Promise<void>((r) => fake.listen(0, '127.0.0.1', r));
 process.env.WATTLY_GEOCODER_URL = `http://127.0.0.1:${(fake.address() as AddressInfo).port}/search`;
 const { sqlite } = await import('../src/db/connection.js');
-const { locate, mainNumber, needsQuickUpdate, placeByHand, placeKey, placeOf, publicStreet, suggest } = await import('../src/services/geocoding.js');
-const { formatAddress } = await import('../src/services/address.js');
-const { logoType } = await import('../src/services/supplier-logos.js');
+const { locate, mainNumber, needsQuickUpdate, placeByHand, placeKey, placeOf, publicStreet, suggest } = await import('../src/services/clients/geocoding.js');
+const { formatAddress } = await import('../src/services/clients/address.js');
+const { logoType } = await import('../src/services/suppliers/supplier-logos.js');
 const { getComuniList } = await import('../../shared/src/comuni-belfiore.js');
-const { saveSettings } = await import('../src/services/settings.js');
-const { findSiteLogos, isPublicAddress, logoCandidates, siteUrl } = await import('../src/services/site-logos.js');
+const { saveSettings } = await import('../src/services/system/settings.js');
+const { findSiteLogos, isPublicAddress, logoCandidates, siteUrl } = await import('../src/services/suppliers/site-logos.js');
 
 before(async () => { await (await import('../src/db/init.js')).initDatabase(); });
 after(() => { fake.close(); sqlite.close(); fs.rmSync(dir, { recursive: true, force: true }); });
