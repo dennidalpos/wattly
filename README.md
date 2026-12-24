@@ -42,7 +42,7 @@ Users who manage settings can also upload the **organization logo** (PNG, JPEG, 
 the sign-in page, where a power grid with gently moving dots follows the pointer with small sparks and answers a click with a couple of lightning bolts (still when the system asks for reduced motion). The sign-in page is always dark and keeps the last accent color used in that browser. Sections in the side menu start closed: a click on the name shows or hides the sub-pages (the choice is remembered). **Collapse the menu**, at the bottom, shrinks it to icons: the sub-pages open beside it. The numbers next to
 The menu numbers, visible when the *Contracts* section is open, are the supplies to recontact (beside *Expiry schedule*) and the KO contracts (beside *Contracts*, or beside *Status on the portal* if they all come from the portal), as on *Today*. The top bar keeps search, **New** (client, also from a bill), **Appearance** (theme, color, text, rows and width, with reset), **Alerts** (supplies to recontact, KO contracts, portals whose last update failed) and the user menu (account, preferences, language, sign out) at hand. **Search** (`Ctrl+K`) finds clients,
 supplies, contracts and pages from anywhere, within what the user can see.
-Contracts and the expiry schedule keep the main filters in view and the others in the *Filters* panel, where all filters sit on a phone.
+Contracts, the expiry schedule and *Offers and CTE* keep the main filters in view and the others in the *Filters* panel, where all filters sit on a phone. The list updates while you type in the search.
 **Settings → About and credits** shows the version, developer, license and the open source libraries used, with their
 versions and licenses.
 
@@ -145,12 +145,12 @@ supply codes. The mailbox password is stored encrypted and must be entered again
 
 | Menu item | Purpose |
 |---|---|
-| **Today** | Only what needs action: KO contracts (from the portal and entered by hand), status changes, supplies, identity documents, mandates and their documents about to expire. On a new installation it shows the **Getting started**, which stay in the user menu; once completed (or hidden) they do not come back, from any PC, until Wattly starts again without data. |
+| **Today** | Only what needs action: KO contracts (from the portal and entered by hand), status changes, supplies, identity documents, mandates and their documents about to expire. On a new installation it shows the **Getting started**; once the first step is done, one row stays with the next step, and *Show the steps* opens them all. They stay in the user menu; once completed (or hidden) they do not come back, from any PC, until Wattly starts again without data. |
 | **Clients** | View, update and add clients. The steps at the top of each record (details, supply, check, PDA, contract, outcome) highlight the next one (the PDA only if there are templates) for the client's situation: new contract, KO, renewal due, signed and to be uploaded, waiting for the outcome, expired document. Tabs: details, supplies, contracts, notes and history, attachments. A new client can also be started from a bill. |
 | **Supply map** | The clients' supplies on an OpenStreetMap map. |
 | **To fix** | Everything wrong or missing in the records, in three levels: *To correct* (invalid codes and postcodes, possible duplicates, expired contracts to renew or close), *To complete* (contacts, addresses, POD/PDR, mandate, privacy consent without a signed form, addresses not found on the map) and *Optional*. Each item says whether an attachment is missing, a field is missing or a field is wrong. |
 | **Sales** | *Offers and CTE* with the forms, *Check before signing*, *Pre-filled PDAs*, *Data collection form*, *Suppliers and rules*. |
-| **Contracts** | *Expiry schedule* (supplies with an expiry date, nearest first; already expired at the bottom; above them, mandates and documents about to end), *Contracts* (all), *Status on the portal*, *Summary* (totals of clients, expiries and contracts; commissions with the same figures as *Commissions*). |
+| **Contracts** | *Expiry schedule* (supplies with an expiry date, nearest first; already expired at the bottom; above them, mandates and documents about to end), *Contracts* (all; **Export** saves them as Excel or CSV), *Status on the portal*, *Summary* (totals of clients, expiries and contracts; commissions with the same figures as *Commissions*). |
 | **Earnings** | *Commissions* (paid, to be invoiced, in progress, lost to a KO; with a portal connected, also the totals counted as on its dashboard), *Plans from the portal*, *Mandate plans* entered by hand when no portal is connected. |
 | **Setup → Mandates and portals** | The setup steps in order: *Agencies*, *Portals*, *Mandates*, *My sign-ins*. While something is missing, the bar at the top shows what is done and the next step. |
 | **Setup → Import and export** | *Import clients* from any Excel/CSV with column mapping and choice of the sheet, also when the first one cannot be read, *Update statuses from file*, *Export* to Excel/CSV and database copy. |
@@ -167,9 +167,9 @@ supply codes. The mailbox password is stored encrypted and must be entered again
   POD/PDR already in another record can be added only by confirming a change of holder.
 - **Users, roles and permissions**: each user has a role; each role has its own permissions. A role without permissions sees only
   its own clients. Agent codes belong to mandates, not to users.
-- **Deleting**: everything you enter can be deleted, always after a confirmation: clients and contracts from their record, history notes, supplies,
+- **Deleting**: everything you enter can be deleted, always after a confirmation: clients from their record (*More actions*), contracts from their edit panel, history notes, supplies,
   attachments, mandates, agencies, portals, users and suppliers. A supplier with contracts or mandates, or a user with clients, cannot be deleted while they are
-  linked: merge the supplier into another one, hand the clients over to another agent. Those who see only their own clients delete only their own.
+  linked: merge the supplier into another one (*More actions*), hand the clients over to another agent. Those who see only their own clients delete only their own.
 - **Suppliers and rules**: supplier details and contacts, documents, rules. *Edit rules* sets what *Check before signing* checks: allowed clients and
   operations, excluded regions, provinces and postcodes, age, payment, contacts. An empty item blocks nothing.
 - **Documents of mandates, agencies and suppliers**: the paperclip in *Mandates and portals* and the box in *Suppliers and rules* keep appointment letters, price
@@ -218,7 +218,7 @@ and are never part of this repository.
 the value changes and is still wrong. The client record shows the same notice. Past supplies read from a bill are not asked for a mandate or signature date.
 A new contract saved without a signature date stays without one and is listed here.
 A ticked privacy consent is listed here until the attachments include a *Signed contract* or a *Signed privacy form*, uploaded in the client details next to the consents. The data collection form is not enough, because it may be unsigned. The saved consent is not changed.
-Each item has its type, which is also a filter: *Wrong field* (with the value entered), *Missing field*, *Missing attachment* and *To check* (duplicates, expired contracts, addresses not found on the map). *Optional* also lists the signed contract of every contract, attached to that contract (except drafts, KO, replaced or closed ones and past supplies read from a bill), and the copy of the identity document (the health card is not enough).
+Each item has its type, which is also a filter: *Wrong field* (with the value entered), *Missing field*, *Missing attachment* and *To check* (duplicates, expired contracts, addresses not found on the map). When several items in a row for a client share the same type, only the first one shows it. *Optional* also lists the signed contract of every contract, attached to that contract (except drafts, KO, replaced or closed ones and past supplies read from a bill), and the copy of the identity document (the health card is not enough).
 
 **Addresses**: while you type a street, addresses already in Wattly are suggested; **Search** or Enter asks OpenStreetMap, and the result you pick fills in everything.
 If it is not found, type it by hand. There is no search at every letter because OpenStreetMap's rules forbid it.

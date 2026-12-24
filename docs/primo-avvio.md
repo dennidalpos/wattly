@@ -3,7 +3,7 @@
 [English](first-start.md) · [Torna al README](../README.it.md)
 
 Dall'app appena scaricata alla prima pratica. Wattly mostra gli stessi passi in **Primi passi** (in *Oggi* e nel menu utente in alto a destra),
-con ciò che manca di preciso. Nulla è bloccato: l'ordine è un consiglio.
+con ciò che manca di preciso. Completato il primo, in *Oggi* resta una riga con il prossimo passo: *Mostra i passi* li apre tutti. Nulla è bloccato: l'ordine è un consiglio.
 Una volta completati, o nascosti con *Nascondi*, i passi spariscono da *Oggi* su ogni PC; dal menu utente si aprono ancora.
 
 ## 1. Avviare

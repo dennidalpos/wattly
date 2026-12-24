@@ -27,6 +27,8 @@ other than 3000.
   the GitHub runners. A wait that times out prints what the page was showing and the requests still pending.
   After opening a side panel, wait for the panel itself: the list behind it can have a filter with the same label as a field, such as *Stato*, and the test would change that one.
 - To run one browser test on an installation with private modules, set `WATTLY_NO_PRIVATE=1` first, as `npm run verifica` does: `tests/ui_e2e.mjs` expects an installation without PDA templates.
+- Do not take screenshots or start other test browsers during `npm run verifica`: its last step counts the temporary folders left behind and would report yours. If browser waits time out,
+  run it again with a lower `VERIFICA_PARALLELE`.
 - README screenshots are in `docs/images`: retake them with `npm run schermate` (made-up data only) when a screen shown there changes noticeably.
 - No real data in commits: no databases, client documents, keys or certificates (`data/` is excluded by `.gitignore`).
 - No third-party material in commits: supplier logos, price lists, PDF templates, map images, fonts or pictures you do not own. Each agent adds
