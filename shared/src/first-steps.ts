@@ -68,6 +68,15 @@ function mandateGaps(m: MandateFacts, today: string): StepGap[] {
 const wrong = (issues: Array<{ level: string }>): StepGap[] => (issues.some((i) => i.level === 'correggere') ? ['datiErrati'] : []);
 const contractGaps = (c: Row): StepGap[] => [...(has(c.mandateId) ? [] : ['mandato' as const]), ...(c.commodity === 'DUAL' || has(c.supplyPointId) ? [] : ['utenza' as const])];
 
+/** Passi necessari ancora da fare. */
+export const openSteps = (steps: FirstStep[] = []): number => steps.filter((s) => s.state === 'daFare').length;
+
+/**
+ * Completati una volta, i primi passi restano completati anche se poi manca qualcosa. Si ricomincia solo quando i dati di
+ * base non ci sono più (`hasBase` falso): un dato solo che manca non basta.
+ */
+export const stepsCompleted = (saved: boolean, steps: FirstStep[], hasBase: boolean): boolean => openSteps(steps) === 0 || (saved && hasBase);
+
 export function adminSteps(f: AdminFacts): FirstStep[] {
   return [
     step('organizzazione', done(has(f.agencyName))),

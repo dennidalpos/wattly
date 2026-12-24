@@ -135,7 +135,7 @@ clienti e codici delle forniture. La password della casella è cifrata e va risc
 
 | Voce di menu | A cosa serve |
 |---|---|
-| **Oggi** | Solo ciò che richiede un'azione: pratiche KO (dal portale e inserite a mano), cambi di stato dal portale, clienti con fornitura in scadenza, documenti d'identità in scadenza. Su un gestionale nuovo mostra i **Primi passi**, che restano nel menu utente. |
+| **Oggi** | Solo ciò che richiede un'azione: pratiche KO (dal portale e inserite a mano), cambi di stato dal portale, clienti con fornitura in scadenza, documenti d'identità in scadenza. Su un gestionale nuovo mostra i **Primi passi**, che restano nel menu utente; una volta completati (o nascosti) non tornano, da qualsiasi PC, finché Wattly non riparte senza dati. |
 | **Clienti** | Consultare, aggiornare e inserire clienti. In cima alla scheda il percorso della pratica (dati, fornitura, verifica, PDA, pratica, esito) evidenzia il passo successivo in base alla situazione: pratica nuova, KO, rinnovo in scadenza, firmata da caricare, in attesa di esito, documento scaduto. Nella scheda: Anagrafica, Forniture, Pratiche, Note e cronologia, Tutti gli allegati. Nuovo cliente anche partendo da una bolletta. |
 | **Mappa forniture** | Le forniture dei clienti su una mappa OpenStreetMap. |
 | **Da sanare** | Tutto ciò che è sbagliato o manca nelle schede, in tre livelli: *Da correggere* (codici errati, possibili doppioni, contratti scaduti da rinnovare o chiudere), *Da completare* (contatti, indirizzi, POD/PDR, mandato, indirizzi non trovati sulla mappa) e *Facoltativi*. |
@@ -343,7 +343,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - **Menu**: voci e gruppi sono in `web/src/App.tsx` (`daily`, `groups`); la ricerca `Ctrl+K` li legge da lì. Gli indirizzi delle pagine non cambiano quando una voce cambia nome o gruppo (`to` in `HubTab`).
   Una pagina che legge filtri dall'indirizzo prende `linkFilters` in `HubTab`, così un link con filtri vale anche se è già aperta; quando è lei a cambiarli passa `state: OWN_FILTERS`.
 - **Date**: un giorno (oggi, una scadenza) si ricava con `localDay` o `localDayOf` di `shared/src/local-day.ts`, mai con `toISOString()`, che è in UTC e dopo mezzanotte dà ancora ieri.
-- **Primi passi**: le regole sono in `shared/src/first-steps.ts` (prove in `server/test/first-steps.test.ts`), i testi in `web/src/components/FirstSteps.tsx`. Guidano, non bloccano.
+- **Primi passi**: le regole sono in `shared/src/first-steps.ts` (prove in `server/test/first-steps.test.ts`), i testi in `web/src/components/FirstSteps.tsx`. Guidano, non bloccano. Il completamento è salvato nel database: la preparazione per tutta l'installazione, la prima pratica per ogni utente. Ricominciano con un database nuovo o quando mancano insieme fornitori e nome dell'organizzazione (preparazione), mandati e clienti (utente).
 - **Indirizzi e mappa**: tutte le richieste a OpenStreetMap passano dalla coda di `server/src/services/geocoding.ts`, al massimo una al secondo e mai a ogni lettera. I campi indirizzo usano `AddressSearch`.
   Le prove usano un servizio finto (`WATTLY_GEOCODER_URL`), mai quello vero.
 - **Tabelle**: usare `useDataTable` + `DataTable` (ordinamento, colonne, selezione, caricamento, schede su telefono);

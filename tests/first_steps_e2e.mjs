@@ -1,0 +1,83 @@
+// Primi passi: il completamento è salvato sul server (preparazione per tutti, prima pratica per utente) e ricomincia solo a dati svuotati.
+// Cartella dati temporanea: nessun dato reale. Uso:  node tests/first_steps_e2e.mjs
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { adminSession, checker, removeData, session, startServer, tempDataDir } from './helpers.mjs';
+
+process.removeAllListeners('warning');
+const DATA = tempDataDir('wattly_primi_passi_');
+// Senza moduli privati: un gestionale nuovo parte senza fornitori
+const srv = startServer(DATA, 3418, { WATTLY_NO_PRIVATE: '1' });
+const c = checker();
+const { check } = c;
+const open = (steps) => (steps || []).filter((s) => s.state === 'daFare').map((s) => s.key).join();
+
+try {
+  await srv.ready();
+  const A = await adminSession(srv.base, 'PrimiPassi/1.0');
+  const steps = async (who) => (await who.call('GET', '/api/first-steps')).body;
+  const ok = (r, label) => { check(r.status < 300, label, `${r.status} ${JSON.stringify(r.body)}`); return r.body; };
+  const hide = (who) => who.call('PUT', '/api/preferences/primiPassi.nascosti', { value: true });
+
+  let f = await steps(A);
+  check(!f.adminCompleted && !f.hidden && open(f.admin) === 'organizzazione,copie,fornitori,agente', 'gestionale nuovo: preparazione da fare', JSON.stringify(f));
+
+  // Preparazione: vale per tutta l'installazione
+  const supplier = ok(await A.call('POST', '/api/suppliers', { name: 'Fornitore Prova' }), 'fornitore').supplier;
+  ok(await A.call('PUT', '/api/settings', { agencyName: 'AGENZIA PROVA', backupDir: `${DATA}_backup` }), 'organizzazione e copie');
+  for (const username of ['agente1', 'agente2']) ok(await A.call('POST', '/api/users', { username, fullName: username, password: 'Provvisoria1' }), username);
+  f = await steps(A);
+  check(f.adminCompleted && !open(f.admin), 'preparazione completata', JSON.stringify(f.admin));
+  ok(await A.call('PUT', '/api/settings', { backupDir: '' }), 'cartella delle copie tolta');
+  f = await steps(A);
+  check(f.adminCompleted && open(f.admin) === 'copie', 'manca di nuovo un dato: la preparazione resta completata', JSON.stringify(f.admin));
+
+  // Prima pratica: vale per la persona
+  const one = session(srv.base, 'PrimiPassi/1.0'), two = session(srv.base, 'PrimiPassi/1.0');
+  await one.login('agente1', 'Provvisoria1', 'AgenteProva2027');
+  await two.login('agente2', 'Provvisoria1', 'AgenteProva2027');
+  check(!(await steps(one)).agentCompleted, 'agente nuovo: passi da fare');
+  ok(await one.call('PATCH', '/api/users/me', { nome: 'Anna', cognome: 'Prova', codiceFiscale: 'RSSMRA80A01F205X', cellulare: '3331234567', email: 'anna@example.com' }), 'dati dell\'agente');
+  const mandate = ok(await one.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: supplier.id, codes: [{ code: 'P-01' }] }), 'mandato').mandate;
+  const client = ok(await one.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'ROSSI', nome: 'MARIO', codiceFiscale: 'RSSMRA80A01F205X', cellulare: '3331234567', residenzaVia: 'VIA ROMA', residenzaCiv: '1', residenzaCap: '46100', residenzaComune: 'MANTOVA', residenzaProv: 'MN' }), 'cliente').client;
+  const sp = ok(await one.call('POST', '/api/supply-points', { clientId: client.id, commodity: 'LUCE', code: 'IT001E12345678' }), 'fornitura').supplyPoint;
+  const contract = ok(await one.call('POST', '/api/contracts', { clientId: client.id, supplierId: supplier.id, supplierName: supplier.name, commodity: 'LUCE', supplyPointId: sp.id, mandateId: mandate.id, status: 'ATTIVO' }), 'pratica').contract;
+  f = await steps(one);
+  check(f.agentCompleted && !open(f.agent), 'prima pratica: passi completati', JSON.stringify(f.agent));
+  ok(await one.call('PUT', `/api/mandates/${mandate.id}`, { endDate: '2020-01-31' }), 'mandato scaduto');
+  const elsewhere = session(srv.base, 'AltroPC/1.0');
+  await elsewhere.login('agente1', 'AgenteProva2027');
+  f = await steps(elsewhere);
+  check(f.agentCompleted && open(f.agent) === 'mandato', 'mandato scaduto, da un altro PC: restano completati', JSON.stringify(f.agent));
+  check(!(await steps(two)).agentCompleted, 'l\'altro agente ha ancora i suoi');
+
+  // «Nascondi» vale per l'utente, da ogni browser
+  await hide(one); await hide(A);
+  check((await steps(elsewhere)).hidden && !(await steps(two)).hidden, 'nascosti per l\'utente da ogni browser, non per gli altri');
+
+  // Persona senza mandati e senza clienti: ricomincia
+  ok(await one.call('DELETE', `/api/contracts/${contract.id}`), 'pratica tolta');
+  ok(await one.call('DELETE', `/api/clients/${client.id}`), 'cliente tolto');
+  check((await steps(one)).agentCompleted, 'c\'è ancora il mandato: restano completati');
+  ok(await one.call('DELETE', `/api/mandates/${mandate.id}`), 'mandato tolto');
+  f = await steps(one);
+  check(!f.agentCompleted && !f.hidden && /mandato,cliente/.test(open(f.agent)), 'senza mandati e clienti i passi tornano, anche se nascosti', JSON.stringify(f));
+
+  // Gestionale senza fornitori e senza nome dell'organizzazione: ricomincia
+  ok(await A.call('PUT', '/api/settings', { agencyName: '' }), 'nome dell\'organizzazione tolto');
+  f = await steps(A);
+  check(f.adminCompleted && f.hidden, 'ci sono ancora fornitori: resta completata');
+  const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
+  db.exec('PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = OFF; DELETE FROM suppliers;');
+  db.close();
+  f = await steps(A);
+  check(!f.adminCompleted && !f.hidden && /organizzazione/.test(open(f.admin)), 'gestionale svuotato: la preparazione torna', JSON.stringify(f));
+} catch (e) {
+  console.error(e);
+  c.fail();
+} finally {
+  srv.stop();
+  await removeData(DATA);
+}
+console.log(c.ok ? 'PRIMI PASSI E2E: TUTTO OK' : 'PRIMI PASSI E2E: ERRORI');
+process.exitCode = c.ok ? 0 : 1;

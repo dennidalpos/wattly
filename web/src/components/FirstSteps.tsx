@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import type { FirstStep, StepGap, StepKey } from '@shared/first-steps';
+import { openSteps, type FirstStep, type StepGap, type StepKey } from '@shared/first-steps';
 import { tr } from '../i18n';
 import { StepCircle } from './StepCircle';
 import { buttonClass } from './ui';
@@ -8,6 +8,9 @@ import { MISSING_LABEL } from './useConfirmMissing';
 export interface FirstStepsData {
   admin?: FirstStep[];
   agent?: FirstStep[];
+  adminCompleted: boolean;
+  agentCompleted: boolean;
+  hidden: boolean;
   worksAlone: boolean;
   agents: Array<{ id: number; name: string; username: string | null; passwordChanged: boolean; steps: FirstStep[] }>;
 }
@@ -34,7 +37,9 @@ const STEP: Record<StepKey, { title: string; text: string; to: string; cta: stri
 };
 const CLIENT_TAB: Partial<Record<StepKey, string>> = { cliente: 'anagrafica', fornitura: 'utenze', pratica: 'pratiche' };
 
-export const openSteps = (steps: FirstStep[] = []): number => steps.filter((s) => s.state === 'daFare').length;
+/** Passi da proporre in Oggi: prima si prepara l'app, poi si arriva alla prima pratica. Ciò che è già stato completato non torna. */
+export const stepsToShow = (d: FirstStepsData | null): FirstStep[] | undefined =>
+  !d ? undefined : !d.adminCompleted && openSteps(d.admin) > 0 ? d.admin : !d.agentCompleted && openSteps(d.agent) > 0 ? d.agent : undefined;
 
 /** Elenco dei passi: cosa è fatto, cosa manca di preciso e dove si completa. */
 export function FirstStepList({ steps, extra }: { steps: FirstStep[]; extra?: Partial<Record<StepKey, React.ReactNode>> }) {

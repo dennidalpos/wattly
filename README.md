@@ -144,7 +144,7 @@ supply codes. The mailbox password is stored encrypted and must be entered again
 
 | Menu item | Purpose |
 |---|---|
-| **Today** | Only what needs action: KO contracts (from the portal and entered by hand), status changes, supplies and identity documents about to expire. On a new installation it shows the **Getting started**, which stay in the user menu. |
+| **Today** | Only what needs action: KO contracts (from the portal and entered by hand), status changes, supplies and identity documents about to expire. On a new installation it shows the **Getting started**, which stay in the user menu; once completed (or hidden) they do not come back, from any PC, until Wattly starts again without data. |
 | **Clients** | View, update and add clients. The steps at the top of each record (details, supply, check, PDA, contract, outcome) highlight the next one for the client's situation: new contract, KO, renewal due, signed and to be uploaded, waiting for the outcome, expired document. Tabs: details, supplies, contracts, notes and history, attachments. A new client can also be started from a bill. |
 | **Supply map** | The clients' supplies on an OpenStreetMap map. |
 | **To fix** | Everything wrong or missing in the records, in three levels: *To correct* (invalid codes, possible duplicates, expired contracts to renew or close), *To complete* (contacts, addresses, POD/PDR, mandate, addresses not found on the map) and *Optional*. |
@@ -318,7 +318,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
   A page that reads filters from its address takes `linkFilters` in `HubTab`, so a link with filters applies even when the page is already open; when the page itself changes them it passes `state: OWN_FILTERS`.
 - **Saving and downloads**: download files with `useDownload`, which reports a failure. After a save, reload the list outside the `try` of the save: a failed reload must not look like a failed save.
 - **Dates**: get a day (today, an expiry) with `localDay` or `localDayOf` from `shared/src/local-day.ts`, never with `toISOString()`, which is UTC and still gives yesterday after midnight.
-- **Getting started**: the rules are in `shared/src/first-steps.ts` (tested in `server/test/first-steps.test.ts`), the texts in `web/src/components/FirstSteps.tsx`. They guide, they never block.
+- **Getting started**: the rules are in `shared/src/first-steps.ts` (tested in `server/test/first-steps.test.ts`), the texts in `web/src/components/FirstSteps.tsx`. They guide, they never block. Completion is saved in the database: setup for the whole installation, the first contract for each user. They start again with a new database, or when suppliers and organization name are both missing (setup), or mandates and clients (user).
 - **Addresses and map**: every request to OpenStreetMap goes through the queue in `server/src/services/geocoding.ts`, one per second at most and never at every letter. Address fields use `AddressSearch`.
   Tests use a fake service (`WATTLY_GEOCODER_URL`), never the real one.
 - **Scrolling boxes and appearance**: `DataTable` sits in a scrolling box when the user prefers it (`scroll={false}` for tables of a few

@@ -1357,6 +1357,16 @@ try {
       await q.goto(`${srv.base}/primi-passi`);
       const texts = "[...document.querySelectorAll('main ol > li')].map((x) => x.textContent)";
       check(/I miei dati · fatto/.test((await q.eval(texts))[0]) && !(await q.eval("document.querySelector('main').textContent")).includes('Preparare Wattly'), 'primi passi: i propri dati validi chiudono il passo; l\'agente non vede quelli dell\'amministratore', JSON.stringify(await q.eval(texts)));
+      // «Nascondi» è salvato sul server: senza la memoria del browser resta, e la vecchia scelta del browser non conta
+      const guide = "!!document.querySelector('#primi-passi')";
+      await q.eval("localStorage.setItem('oggi.primiPassiNascosti', '1')");
+      await q.goto(`${srv.base}/`);
+      check(await q.eval(guide), 'primi passi: nascosti solo in un browser, su un utente nuovo si vedono');
+      await q.click('button', 'Nascondi');
+      await q.until(`!${guide}`, 'guida nascosta');
+      await q.eval('localStorage.clear()');
+      await q.goto(`${srv.base}/`);
+      check(!(await q.eval(guide)), 'primi passi: nascosti dal server, anche da un altro browser');
       check(p.errors.length === 0 && q.errors.length === 0, 'primi passi: nessun errore JavaScript', p.errors[0] || q.errors[0]);
     }),
 

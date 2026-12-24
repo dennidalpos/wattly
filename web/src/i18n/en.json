@@ -1991,5 +1991,6 @@
   "\"{{originalName}}\" verrà tolto dalla scheda del cliente. Il file resta sul server, nella cartella degli allegati eliminati.": "\"{{originalName}}\" will be removed from the client record. The file stays on the server, in the folder of deleted attachments.",
   "È collegato a: {{links}}.": "It is linked to: {{links}}.",
   "una fornitura": "a supply",
-  "una pratica": "a contract"
+  "una pratica": "a contract",
+  "Hai già completato i primi passi. Qui vedi solo ciò che oggi manca.": "You have already completed the getting started steps. Here you only see what is missing today."
 }

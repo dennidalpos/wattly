@@ -6,10 +6,10 @@ import { fmtDate, fmtDateTime, usePortal } from '../context/PortalContext';
 import { koLink } from '../context/MenuCounts';
 import { useOriginName } from '../context/ScopeContext';
 import { ContactBar } from '../components/ContactLinks';
-import type { FirstStep } from '@shared/first-steps';
-import { FirstStepList, openSteps, type FirstStepsData } from '../components/FirstSteps';
+import { openSteps, type FirstStep } from '@shared/first-steps';
+import { FirstStepList, stepsToShow, type FirstStepsData } from '../components/FirstSteps';
 import { operationLabel } from '../components/StatusBadge';
-import { Button, buttonClass, LoadError, PageSkeleton, Stat, StatRow, CardHeader, PageHeader, cardClass, ScrollBox } from '../components/ui';
+import { Button, buttonClass, LoadError, PageSkeleton, Stat, StatRow, CardHeader, PageHeader, cardClass, ScrollBox, useToast } from '../components/ui';
 import { locale, tr } from '../i18n';
 
 interface TodayData {
@@ -56,9 +56,12 @@ function Row({ to, title, meta, note, tone = 'text-muted', contact }: { contact?
   );
 }
 
-const SETUP_HIDDEN_KEY = 'oggi.primiPassiNascosti';
+/** «Nascondi» salvato sul server tra le preferenze dell'utente (stessa chiave in server/src/services/first-steps.ts). */
+const HIDDEN_PREF = 'primiPassi.nascosti';
+/** Prima la scelta restava nel browser: valeva per chiunque lo usasse, anche su un gestionale nuovo. */
+const OLD_HIDDEN_KEY = 'oggi.primiPassiNascosti';
 
-/** Primi passi: compare finché manca un passo necessario; si può nascondere e resta nel menu utente. */
+/** Primi passi: compare finché non si completano la prima volta; si può nascondere e resta nel menu utente. */
 function GettingStarted({ steps, onHide }: { steps: FirstStep[]; onHide: () => void }) {
   return (
     <section className={`${cardClass} overflow-hidden`} aria-labelledby="primi-passi">
@@ -82,9 +85,8 @@ export function TodayPage() {
   const { readable, lastFinishedAt } = usePortal();
   const [data, setData] = useState<TodayData | null>(null);
   const [first, setFirst] = useState<FirstStepsData | null>(null);
-  const [hidden, setHidden] = useState(() => localStorage.getItem(SETUP_HIDDEN_KEY) === '1');
-  // Prima si prepara l'app, poi si arriva alla prima pratica
-  const steps = [first?.admin, first?.agent].find((list) => openSteps(list) > 0);
+  const toast = useToast();
+  const steps = first?.hidden ? undefined : stepsToShow(first);
 
   const [error, setError] = useState('');
   const load = () => {
@@ -94,6 +96,13 @@ export function TodayPage() {
     api<TodayData>('/api/dashboard/today').then(setData).catch((e) => setError((e as Error).message));
   };
   useEffect(load, [lastFinishedAt]);
+  useEffect(() => localStorage.removeItem(OLD_HIDDEN_KEY), []);
+  const hide = async () => {
+    try {
+      await api(`/api/preferences/${HIDDEN_PREF}`, { method: 'PUT', body: JSON.stringify({ value: true }) });
+      setFirst((f) => f && { ...f, hidden: true });
+    } catch (e) { toast.error((e as Error).message); }
+  };
 
   const news = readable.flatMap((p) => {
     const r = p.job && p.job.status !== 'running' ? p.job.result.pratiche : undefined;
@@ -110,16 +119,16 @@ export function TodayPage() {
             <Link to="/clienti/nuovo-da-documento" className={buttonClass('secondary')}>
               <FileUp className="w-3.5 h-3.5" /> {tr('Da bolletta')}
             </Link>
-            <Link to="/clienti?nuovo=1" className={buttonClass(steps && !hidden ? 'secondary' : 'primary')}>
+            <Link to="/clienti?nuovo=1" className={buttonClass(steps ? 'secondary' : 'primary')}>
               <UserPlus className="w-3.5 h-3.5" /> {tr('Nuovo cliente')}
             </Link>
           </>
         }
       />
 
-      {steps && !hidden && <GettingStarted steps={steps} onHide={() => { localStorage.setItem(SETUP_HIDDEN_KEY, '1'); setHidden(true); }} />}
+      {steps && <GettingStarted steps={steps} onHide={() => void hide()} />}
 
-      {readable.length > 0 && !readable.some((p) => p.account) && first && !openSteps(first.agent) && (
+      {readable.length > 0 && !readable.some((p) => p.account) && first && (first.agentCompleted || !openSteps(first.agent)) && (
         <div className="p-4 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs">
           <strong>{tr('Collega il tuo account {{name}}', { name: readable.map((p) => p.name).join(' · ') })}</strong> {tr('per ricevere automaticamente stato delle pratiche, provvigioni e modulistica aggiornata.')}{' '}
           <Link to="/mandati/accessi" className="font-semibold underline">{tr('Collega ora')}</Link>

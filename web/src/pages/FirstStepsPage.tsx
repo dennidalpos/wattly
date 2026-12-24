@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Check, Minus } from 'lucide-react';
-import type { StepKey } from '@shared/first-steps';
+import { openSteps, type StepKey } from '@shared/first-steps';
 import { api } from '../api/client';
-import { FirstStepList, openSteps, type FirstStepsData } from '../components/FirstSteps';
+import { FirstStepList, stepsToShow, type FirstStepsData } from '../components/FirstSteps';
 import { Button, CardHeader, cardClass, LoadError, Notice, PageHeader, PageSkeleton, useToast } from '../components/ui';
 import { tr } from '../i18n';
 
@@ -30,6 +30,7 @@ export function FirstStepsPage() {
     <div className="space-y-4 max-w-4xl">
       <PageHeader title={tr('Primi passi')} subtitle={tr('Cosa serve per iniziare. Nulla è bloccato: puoi seguire l\'ordine che preferisci.')} />
       {left === 0 && <Notice tone="success">{tr('Tutto pronto: i passi necessari sono fatti.')}</Notice>}
+      {left > 0 && !stepsToShow(data) && <Notice tone="success">{tr('Hai già completato i primi passi. Qui vedi solo ciò che oggi manca.')}</Notice>}
       {data.admin && (
         <section className={`${cardClass} overflow-hidden`}>
           <CardHeader title={tr('Preparare Wattly')} />

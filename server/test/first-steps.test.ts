@@ -1,7 +1,7 @@
 // Primi passi: un passo è fatto solo con dati validi, e dice di preciso cosa manca.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { adminSteps, agentSteps, profileGaps, type AgentFacts } from '../../shared/src/first-steps.js';
+import { adminSteps, agentSteps, openSteps, profileGaps, stepsCompleted, type AgentFacts } from '../../shared/src/first-steps.js';
 
 const TODAY = '2026-12-23';
 const profile = { nome: 'Anna', cognome: 'Prova', codiceFiscale: 'RSSMRA80A01F205X', cellulare: '3331234567', email: 'anna@example.com' };
@@ -54,4 +54,13 @@ test('amministratore: app vuota tutta da fare, senza agenti se lavora da solo', 
   const empty = { agencyName: '', backupDir: '', suppliers: 0, portals: 0, linkedPortals: 0, agents: 0, worksAlone: false };
   assert.deepEqual(adminSteps(empty).map((s) => `${s.key}:${s.state}`), ['organizzazione:daFare', 'copie:daFare', 'fornitori:daFare', 'agente:daFare']);
   assert.deepEqual(adminSteps({ agencyName: 'PROVA', backupDir: 'X', suppliers: 1, portals: 1, linkedPortals: 0, agents: 0, worksAlone: true }).map((s) => s.state), ['fatto', 'fatto', 'fatto', 'facoltativo', 'fatto']);
+});
+
+test('completati una volta: un dato che manca non li riapre, i dati di base spariti sì', () => {
+  const done = agentSteps(full, TODAY), expired = agentSteps({ ...full, mandates: [{ ...mandate, endDate: '2026-06-30' }] }, TODAY);
+  assert.deepEqual([openSteps(done), openSteps(expired)], [0, 1]);
+  assert.equal(stepsCompleted(false, done, true), true);
+  assert.equal(stepsCompleted(false, expired, true), false, 'mai completati: restano da fare');
+  assert.equal(stepsCompleted(true, expired, true), true, 'mandato scaduto: restano completati');
+  assert.equal(stepsCompleted(true, expired, false), false, 'senza dati di base si ricomincia');
 });
