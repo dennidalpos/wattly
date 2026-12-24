@@ -23,6 +23,7 @@ other than 3000.
 - The groups of `tests/ui_e2e.mjs` run at the same time on the same data: a check creates what it needs, counts only what other groups cannot change,
   and waits for the element it reads, not just for the page address. One group per processor is open at a time: `GRUPPI_INSIEME=4` gives the pace of
   the GitHub runners. A wait that times out prints what the page was showing and the requests still pending.
+  After opening a side panel, wait for the panel itself: the list behind it can have a filter with the same label as a field, such as *Stato*, and the test would change that one.
 - README screenshots are in `docs/images`: retake them with `npm run schermate` (made-up data only) when a screen shown there changes noticeably.
 - No real data in commits: no databases, client documents, keys or certificates (`data/` is excluded by `.gitignore`).
 - No third-party material in commits: supplier logos, price lists, PDF templates, map images, fonts or pictures you do not own. Each agent adds
