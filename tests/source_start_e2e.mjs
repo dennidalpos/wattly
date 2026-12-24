@@ -10,6 +10,8 @@ import { APP, checker, removeData, serverTempEnv } from './helpers.mjs';
 
 const t = checker();
 const PORT = 3419;
+/** Una seconda porta che nessun'altra prova usa: le prove girano insieme. */
+const FREE_PORT = 3425;
 const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_sorgenti_'));
 const PROJECT = path.join(ROOT, 'progetto');
 const BIN = path.join(ROOT, 'bin');
@@ -155,7 +157,7 @@ try {
       `porta occupata, npm run ${script}: non compila e dice come fare`, `${b.code} ${b.done}`);
   }
   // Wattly acceso da un'altra cartella: si indica un'altra porta
-  const other = build('build', PORT + 1);
+  const other = build('build', FREE_PORT);
   t.check(other.code === 0 && other.done === 'web, server', 'npm run build con un\'altra porta: compila tutto', `${other.code} ${other.done}`);
 
   // Server compilato: con la porta occupata esce con errore e non prepara il database

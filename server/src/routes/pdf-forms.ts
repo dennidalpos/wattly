@@ -98,8 +98,15 @@ pdfFormsRouter.get('/prefill/:clientId', async (req, res, next) => {
   }
 });
 
-/** Parti compresse di un PDF caricato: con un limite, perché pochi KB possono diventare gigabyte. */
-const inflate = (buf: Uint8Array) => new Uint8Array(zlib.inflateSync(buf, { maxOutputLength: 64 * 1024 * 1024 }));
+/** Parti compresse di un PDF caricato: con un limite per tutto il file, perché pochi KB possono diventare gigabyte. */
+const inflater = () => {
+  let left = 64 * 1024 * 1024;
+  return (buf: Uint8Array) => {
+    const out = zlib.inflateSync(buf, { maxOutputLength: left });
+    left -= out.length;
+    return new Uint8Array(out);
+  };
+};
 
 pdfFormsRouter.post('/generate', async (req, res, next) => {
   try {
@@ -199,7 +206,7 @@ pdfFormsRouter.post('/parse', pdfMemUpload.single('file'), (req, res, next) => {
     }
     const parsed = extractPdfFormFields(
       new Uint8Array(req.file.buffer),
-      inflate
+      inflater()
     );
     const validation = computePdfValidationState(parsed.mode, parsed.values);
 
@@ -296,7 +303,7 @@ pdfFormsRouter.post('/import', pdfMemUpload.single('file'), async (req, res, nex
     if (req.file && (!body.values || Object.keys(body.values).length === 0)) {
       const parsed = extractPdfFormFields(
         new Uint8Array(req.file.buffer),
-        inflate
+        inflater()
       );
       mode = parsed.mode;
       values = parsed.values;

@@ -5,11 +5,13 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import zlib from 'node:zlib';
-import { adminSession, APP, checker, removeData, session, startServer, tempDataDir } from './helpers.mjs';
+import { adminSession, APP, checker, removeData, requireServer, session, startServer, tempDataDir } from './helpers.mjs';
 
 process.removeAllListeners('warning');
 const { computeCF } = await import('../shared/src/validators.ts');
+const { getDocument } = await import(pathToFileURL(requireServer.resolve('pdfjs-dist/legacy/build/pdf.mjs')).href);
 
 const dumpFile = process.argv[2];
 const DATA = tempDataDir('wattly_pdfforms_', { withTemplates: true });
@@ -139,6 +141,14 @@ try {
   fd3.append('file', new Blob([g1.body], { type: 'application/pdf' }), 'note.pdf');
   const back = (await A.call('POST', '/api/pdf-forms/parse', fd3)).body;
   check(back.values.note === special, 'caratteri tipografici e $ nel PDF', back.values.note);
+  // Gli stessi testi letti da un lettore PDF, che non usa Windows-1252; l'accento scritto come segno a parte diventa una lettera
+  const typed = { note: special, cognome: 'D’AMICO', nome: 'ŽELJKO', luogo_nascita: 'FORLI\u0300' };
+  const shownPdf = await A.call('POST', '/api/pdf-forms/generate', { mode: 'privati', values: typed, checkboxes: {} });
+  const reader = getDocument({ data: new Uint8Array(shownPdf.body), verbosity: 0 });
+  const fields = await (await reader.promise).getFieldObjects();
+  await reader.destroy();
+  const wrongText = diff({ ...typed, luogo_nascita: 'FORLÌ' }, Object.fromEntries([...fields].map(([k, [x]]) => [k, x.value])));
+  check(wrongText.length === 0, 'un lettore PDF mostra i testi come sono stati scritti', wrongText.join('; '));
   await A.call('PUT', `/api/clients/${cid}`, { residenzaVia: 'VIA NUOVA' });
   pf = (await A.call('GET', `/api/pdf-forms/prefill/${cid}`)).body;
   check(pf.values.fornitura_via === 'VIA NUOVA', 'la fornitura segue la residenza cambiata', pf.values.fornitura_via);
@@ -171,12 +181,12 @@ try {
   fs.renameSync(`${template}.via`, template);
   check(noPdf.status === 404 && (await state()) === kept, 'PDF non fatto: la scheda resta com\'era', `${noPdf.status} ${kept} → ${await state()}`);
 
-  // Parti compresse di un PDF caricato: fino a 64 MB si leggono, oltre si ignorano (pochi KB non diventano gigabyte)
-  const compressed = (padding) => {
-    const header = '900 0 ';
-    const data = zlib.deflateSync(Buffer.from(`${header}<< /FT /Tx /T (cognome) /V (COMPRESSO) >>${' '.repeat(padding)}`));
-    return Buffer.concat([Buffer.from(`%PDF-1.7\n1 0 obj\n<< /Type /ObjStm /N 1 /First ${header.length} /Filter /FlateDecode /Length ${data.length} >>\nstream\n`), data, Buffer.from('\nendstream\nendobj\n%%EOF\n')]);
-  };
+  // Parti compresse di un PDF caricato: fino a 64 MB in tutto si leggono, oltre si ignorano (pochi KB non diventano gigabyte)
+  const pdfOf = (...parts) => Buffer.concat([Buffer.from('%PDF-1.7\n'), ...parts, Buffer.from('%%EOF\n')]);
+  const field = (name, value) => `<< /FT /Tx /T (${name}) /V (${value}) >>`;
+  const deflated = (id, body) => zlib.deflateSync(Buffer.from(`${id} 0 ${body}`));
+  const part = (stm, id, data) => Buffer.concat([Buffer.from(`${stm} 0 obj\n<< /Type /ObjStm /N 1 /First ${`${id} 0 `.length} /Filter /FlateDecode /Length ${data.length} >>\nstream\n`), data, Buffer.from('\nendstream\nendobj\n')]);
+  const compressed = (padding) => pdfOf(part(1, 900, deflated(900, field('cognome', 'COMPRESSO') + ' '.repeat(padding))));
   const readBack = async (bytes) => {
     const f = new FormData();
     f.append('file', new Blob([bytes], { type: 'application/pdf' }), 'compresso.pdf');
@@ -184,6 +194,33 @@ try {
   };
   const [small, huge] = [await readBack(compressed(1000)), await readBack(compressed(65 * 1024 * 1024))];
   check(small.body.values?.cognome === 'COMPRESSO' && huge.status === 200 && huge.body.values?.cognome === undefined, 'parte compressa oltre 64 MB: non si espande', `${JSON.stringify(small.body.values)} ${huge.status} ${JSON.stringify(huge.body.values)}`);
+  const big = (stm, name) => part(stm, 900 + stm, deflated(900 + stm, field(name, 'COMPRESSO') + ' '.repeat(40 * 1024 * 1024)));
+  const two = (await readBack(pdfOf(big(1, 'cognome'), big(2, 'nome')))).body.values;
+  check(two?.cognome === 'COMPRESSO' && two.nome === undefined, 'il limite di 64 MB vale per tutte le parti insieme', JSON.stringify(two));
+  // Modulo salvato più volte: vale l'ultimo salvataggio, che il campo sia in una parte compressa o no
+  const saved1 = part(1, 900, deflated(900, field('cognome', 'PRIMA')));
+  const resaved = [[saved1, part(2, 900, deflated(900, field('cognome', 'DOPO')))], [Buffer.from(`900 0 obj\n${field('cognome', 'PRIMA')}\nendobj\n`), part(2, 900, deflated(900, field('cognome', 'DOPO')))], [saved1, Buffer.from(`900 0 obj\n${field('cognome', 'DOPO')}\nendobj\n`)]];
+  const latest = [];
+  for (const parts of resaved) latest.push((await readBack(pdfOf(...parts))).body.values?.cognome);
+  check(latest.join() === 'DOPO,DOPO,DOPO', 'PDF salvato due volte: si legge l\'ultimo valore', latest.join());
+  // Dati compressi che finiscono con il byte dell'a capo: non è l'a capo prima di "endstream"
+  const endsWithCr = Array.from({ length: 256 }, (_, n) => deflated(900, field('cognome', `VALORE ${'A'.repeat(n)}`))).find((d) => d.at(-1) === 13);
+  const cr = (await readBack(pdfOf(part(1, 900, endsWithCr)))).body.values;
+  check(/^VALORE A*$/.test(cr?.cognome || ''), 'parte compressa che finisce con un a capo: letta', JSON.stringify(cr));
+  // Apostrofo e virgolette come li scrive Acrobat
+  const acrobat = (await readBack(pdfOf(Buffer.from(`900 0 obj\n${field('cognome', 'D\\220AMICO \\215X \\217Y')}\nendobj\n`)))).body.values;
+  check(acrobat?.cognome === 'D’AMICO “X ‘Y', 'apostrofo e virgolette salvati da Acrobat', JSON.stringify(acrobat));
+
+  // Uso del gas senza casella nel modulo (tecnologico per le aziende, processo per i privati): salvare senza modifiche lo tiene
+  for (const [mode, client, use] of [['business', { clientType: 'BUSINESS', ragioneSociale: 'USI GAS SRL' }, 'tec'], ['privati', { clientType: 'PRIVATE', cognome: 'USI', nome: 'GAS' }, 'proc']]) {
+    const gasClient = (await A.call('POST', '/api/clients', client)).body.client.id;
+    await A.call('POST', '/api/supply-points', { clientId: gasClient, commodity: 'GAS', code: mode === 'privati' ? '00881111000001' : '00881111000002', gasUsi: { risc: true, [use]: true } });
+    const uses = async () => Object.entries(JSON.parse(supply(await detailOf(gasClient), 'GAS')[0].gasUsiJson || '{}')).filter(([, v]) => v).map(([k]) => k).sort().join();
+    const had = await uses();
+    const form = (await A.call('GET', `/api/pdf-forms/prefill/${gasClient}`)).body;
+    await save(gasClient, mode, form.values, form.checkboxes);
+    check(had.split(',').length === 2 && (await uses()) === had, `${mode}: salvare senza modifiche tiene gli usi del gas`, `${had} → ${await uses()}`);
+  }
 
   // «Nominativo simile»: % e _ scritti nel modulo valgono come sé stessi
   for (const cognome of ['SIMILE_UNO', 'SIMILEXUNO']) await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome, nome: 'PROVA' });

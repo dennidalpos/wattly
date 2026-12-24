@@ -9,20 +9,29 @@ const WIN1252_EXTRA: Record<number, number> = {
   0x98: 0x02DC, 0x99: 0x2122, 0x9A: 0x0161, 0x9B: 0x203A, 0x9C: 0x0153,
   0x9E: 0x017E, 0x9F: 0x0178
 };
-const UNICODE_TO_WIN1252 = new Map(Object.entries(WIN1252_EXTRA).map(([byte, code]) => [code, Number(byte)]));
+/** Virgolette e apostrofo come li salva Acrobat (PDFDocEncoding): in Windows-1252 questi codici non esistono. */
+const ACROBAT_QUOTES: Record<number, number> = { 0x8D: 0x201C, 0x8F: 0x2018, 0x90: 0x2019 };
+const WIN1252_CHARS = new Set(Object.values(WIN1252_EXTRA));
 
-function encodeWin1252Pdf(str: string): string {
-  let out = '(';
-  for (let i = 0; i < str.length; i++) {
-    const ch = str[i];
-    if (ch === '\n') { out += '\\015'; continue; }
+function encodePdfText(str: string): string {
+  const codes: number[] = [];
+  // NFC: un accento scritto come segno a parte (testi copiati da un Mac) torna una lettera sola
+  for (const ch of str.normalize('NFC')) {
     if (ch === '\r') continue;
-    let code = str.charCodeAt(i);
-    if (code > 255) {
-      // Lettera con un segno assente in Windows-1252 (ć, ș…): si scrive la lettera semplice
+    let code = ch === '\n' ? 13 : ch.codePointAt(0)!;
+    if (code > 255 && !WIN1252_CHARS.has(code)) {
+      // Lettera con un segno assente nel carattere del modulo (ć, ș…): si scrive la lettera semplice
       const plain = ch.normalize('NFD').charCodeAt(0);
-      code = UNICODE_TO_WIN1252.get(code) ?? (plain < 256 ? plain : 63);
+      code = plain < 256 ? plain : 63;
     }
+    codes.push(code);
+  }
+  // Fuori da ASCII e lettere accentate i lettori PDF usano una tabella diversa da Windows-1252 (’ diventava ™): si scrive in UTF-16
+  if (codes.some((code) => code > 255 || (code > 126 && code < 161) || code === 173)) {
+    return `<FEFF${codes.map((code) => code.toString(16).toUpperCase().padStart(4, '0')).join('')}>`;
+  }
+  let out = '(';
+  for (const code of codes) {
     if (code === 40 || code === 41 || code === 92) {
       out += '\\' + String.fromCharCode(code);
     } else if (code < 32 || code > 126) {
@@ -124,7 +133,7 @@ export function fillPdfTemplateBytes(
             }
           } else if (fieldValues[fname] !== undefined && fieldValues[fname] !== '') {
             // Funzione e non testo: in un testo di sostituzione "$" avrebbe un significato speciale
-            updated = updated.replace('/V ()', () => '/V ' + encodeWin1252Pdf(String(fieldValues[fname])));
+            updated = updated.replace('/V ()', () => '/V ' + encodePdfText(String(fieldValues[fname])));
             if (invalidFields[fname]) {
               updated = updated.replace('0.071 0.149 0.2 rg', '0.725 0.11 0.11 rg');
             }
@@ -181,7 +190,7 @@ function decodeBytesWin1252(bytes: number[]): string {
   }
   let out = '';
   for (const b of bytes) {
-    out += String.fromCharCode(WIN1252_EXTRA[b] ?? b);
+    out += String.fromCharCode(WIN1252_EXTRA[b] ?? ACROBAT_QUOTES[b] ?? b);
   }
   return out;
 }
@@ -368,6 +377,7 @@ export function extractPdfFormFields(
 ): ParsedPdfFormResult {
   const raw = bytesToStr(pdfBytes);
   const objects = new Map<number, string>();
+  const position = new Map<number, number>();
 
   // Scan all objects in file order so incremental updates overwrite earlier revisions
   const objRe = /(?:^|[\r\n])\s*(\d+)\s+\d+\s+obj\b([\s\S]*?)\bendobj\b/g;
@@ -375,15 +385,18 @@ export function extractPdfFormFields(
   while ((m = objRe.exec(raw)) !== null) {
     const id = parseInt(m[1], 10);
     objects.set(id, m[2]);
+    position.set(id, m.index);
   }
 
   // Optional ObjStm decompression if inflateFn is provided
   if (inflateFn) {
-    for (const [, body] of Array.from(objects.entries())) {
+    for (const [stmId, body] of Array.from(objects.entries())) {
+      const stmPosition = position.get(stmId)!;
       const dict = parseTopLevelPdfDict(body);
       if (dict.Type?.type === 'name' && dict.Type.raw === 'ObjStm' && dict.First?.type === 'raw') {
         const firstOffset = parseInt(dict.First.raw, 10);
-        const sMatch = body.match(/stream\r?\n([\s\S]*?)\r?\n?endstream/);
+        // L'a capo prima di "endstream" resta: toglierlo può togliere l'ultimo byte compresso, e in più non dà fastidio
+        const sMatch = body.match(/stream\r?\n([\s\S]*?)endstream/);
         if (sMatch && !isNaN(firstOffset)) {
           try {
             let streamBytes = strToBytes(sMatch[1]);
@@ -396,8 +409,10 @@ export function extractPdfFormFields(
               const objId = hdrNums[k];
               const relOff = firstOffset + hdrNums[k + 1];
               const nextOff = (k + 3 < hdrNums.length) ? (firstOffset + hdrNums[k + 3]) : stmText.length;
-              if (!objects.has(objId)) {
+              // Vale la versione scritta più avanti nel file: è quella dell'ultimo salvataggio
+              if (stmPosition > (position.get(objId) ?? -1)) {
                 objects.set(objId, stmText.slice(relOff, nextOff));
+                position.set(objId, stmPosition);
               }
             }
           } catch {

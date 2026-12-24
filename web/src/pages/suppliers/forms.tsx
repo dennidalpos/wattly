@@ -119,7 +119,8 @@ export function RulesPanel({ s, onClose, onSaved }: { s: SupplierForm; onClose: 
       <form id="rules-form" onSubmit={save} className="space-y-3 text-xs">
         <p className="text-muted">{tr('Scrivi solo i limiti del fornitore: una voce vuota non blocca nulla. «Verifica regole» le controlla prima di ogni pratica.')}</p>
         {SECTIONS.map(([key, fields], i) => (
-          <details key={key} open={i === 0 || Boolean(err && err.field in fields) || undefined} className="rounded-md border border-line">
+          // Numero fuori limite in una sezione chiusa: si apre, altrimenti il browser non salva e non può mostrare perché
+          <details key={key} open={i === 0 || Boolean(err && err.field in fields) || undefined} onInvalidCapture={(e) => { e.currentTarget.open = true; }} className="rounded-md border border-line">
             <summary className="cursor-pointer px-3 py-2 bg-head font-semibold text-sm text-slate-900">{RULE_SECTION_TITLES[key]}</summary>
             <div className="p-3 space-y-3">
               {Object.entries(fields).map(([k, field]) => <RuleInput key={k} name={k} field={field} value={f[k]} error={err?.field === k && err.text} onChange={(v) => setF((p) => ({ ...p, [k]: v }))} />)}

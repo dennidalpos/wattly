@@ -15,6 +15,9 @@ const BACKUP = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_backup_'));
 const PRIVATE = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_privato_'));
 fs.mkdirSync(path.join(PRIVATE, 'documentazione', 'strumenti'), { recursive: true });
 fs.writeFileSync(path.join(PRIVATE, 'documentazione', 'strumenti', 'note.md'), 'prima');
+// Chiave di cifratura finta: senza quel file le password salvate non si leggono più, quindi deve essere nella copia
+const KEY = Buffer.alloc(32, 7).toString('base64');
+fs.writeFileSync(path.join(DATA, '.secret.key'), KEY);
 const srv = startServer(DATA, 3393, { WATTLY_PRIVATE_ROOT: PRIVATE });
 const c = checker();
 const { check } = c;
@@ -183,7 +186,8 @@ try {
   check(dates.length === 2 && note(dates[0]) === 'prima' && note(dates[1]) === 'seconda', 'cartelle private cambiate: copia nuova, la precedente resta', dates.join(' '));
   const files = fs.readdirSync(path.join(BACKUP, 'file', 'uploads', String(cl.id)));
   check(files.length >= 2, 'allegati copiati nel backup', files.length);
-  check(fs.existsSync(path.join(BACKUP, 'chiave', '.secret.key')) || !fs.existsSync(path.join(DATA, '.secret.key')), 'chiave copiata (se presente)');
+  const keyCopy = path.join(BACKUP, 'chiave', '.secret.key');
+  check(fs.existsSync(keyCopy) && fs.readFileSync(keyCopy, 'utf8') === KEY, 'chiave di cifratura copiata nel backup');
   const st = (await A.call('GET', '/api/io/backup/status')).body;
   check(st.last?.ok && st.snapshots.length === 2, 'stato del backup');
   const badDirs = [path.join(DATA, 'dentro'), 'copie', ...(process.platform === 'win32' ? [DATA.toUpperCase()] : [])];

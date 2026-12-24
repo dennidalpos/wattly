@@ -7,6 +7,7 @@ import { displayNameAfterEdit } from '../services/clients/client-identity.js';
 import { sameAddress, supplyAddressParts, type AddressParts } from '../services/clients/address.js';
 import { validatePDR, validatePOD } from '../../../shared/src/validators.js';
 import { joinDateParts } from './date-parts.js';
+import { gasUses } from './scheda-prefill.js';
 import { localDayOf } from '../../../shared/src/local-day.js';
 
 /* Dalla Scheda raccolta dati al gestionale: i valori del modulo diventano scheda cliente e utenze.
@@ -372,13 +373,15 @@ export async function syncSupplyPointsFromPdf(
     const hasAnyUso = Boolean(
       checkboxes.gas_uso_risc || checkboxes.gas_uso_cottura || checkboxes.gas_uso_acqua || checkboxes.gas_uso_tec || checkboxes.gas_uso_proc
     );
+    // «Tecnologico» c'è solo nel modulo privati e «processo» solo in quello aziende: l'uso senza casella resta com'era
+    const had = gasUses(gasTarget?.gasUsiJson);
     const usiJson = hasAnyUso
       ? JSON.stringify({
           risc: Boolean(checkboxes.gas_uso_risc),
           cottura: Boolean(checkboxes.gas_uso_cottura),
           acqua: Boolean(checkboxes.gas_uso_acqua),
-          tec: Boolean(checkboxes.gas_uso_tec),
-          proc: Boolean(checkboxes.gas_uso_proc)
+          tec: Boolean(checkboxes.gas_uso_tec || (mode === 'business' && had.tec)),
+          proc: Boolean(checkboxes.gas_uso_proc || (mode === 'privati' && had.proc))
         })
       : null;
 

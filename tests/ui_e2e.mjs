@@ -765,6 +765,11 @@ try {
       await p.click('button', 'Annulla');
       await p.click('button', 'Modifica regole');
       await p.eval("[...document.querySelectorAll('dialog[open] details')].forEach((d) => { d.open = true; })");
+      // Numero fuori limite in una sezione chiusa: la sezione si apre e il cursore va sul campo
+      await p.fill('Età massima del cliente (anni)', '9999');
+      await p.eval("(window.ageField = __t.field('Età massima del cliente (anni)')).closest('details').open = false");
+      await p.click('button', 'Salva regole');
+      await p.until("window.ageField.closest('details').open && document.activeElement === window.ageField", 'numero fuori limite: sezione aperta e cursore sul campo');
       await p.fill('Età massima del cliente (anni)', '75');
       await p.click('button', 'Salva regole');
       await p.see('Regole salvate.');

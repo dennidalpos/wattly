@@ -26,7 +26,8 @@ function supplyBlock(client: Client, sp: SupplyPoint): { address: AddressParts; 
 /** Consumi e spese all'italiana (virgola per i decimali): così "1.200" riletto vale sempre milleduecento. */
 const amount = (v: number | null) => (v != null ? String(v).replace('.', ',') : '');
 
-function gasUses(json: string | null): Record<string, unknown> {
+/** Usi del gas salvati nell'utenza. */
+export function gasUses(json: string | null | undefined): Record<string, unknown> {
   try {
     return (JSON.parse(json || '{}') as Record<string, unknown>) || {};
   } catch {
