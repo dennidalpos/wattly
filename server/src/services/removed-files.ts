@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sqlite, UPLOADS_DIR } from '../db/connection.js';
 
-/** Cartella, dentro gli allegati (e quindi nella copia di sicurezza), con i file dei clienti eliminati. */
+/** Cartella, dentro gli allegati (e quindi nella copia di sicurezza), con i file degli allegati e dei clienti eliminati. */
 export const REMOVED_DIR = '_eliminati';
 
 /** Allegati registrati di un cliente: da leggere prima di eliminarlo. */
@@ -11,8 +11,8 @@ export function storedFilesOf(clientId: number): string[] {
 }
 
 /**
- * Sposta in `_eliminati` i file di un cliente già eliminato, con lo stesso percorso di prima: si recuperano a mano.
- * Un file usato ancora da un altro cliente resta al suo posto. Il cliente è già eliminato: un errore non blocca, si annota.
+ * Sposta in `_eliminati` i file di allegati già tolti dal database, con lo stesso percorso di prima: si recuperano a mano.
+ * Un file usato ancora da un altro allegato resta al suo posto. Le righe non ci sono più: un errore non blocca, si annota.
  */
 export function setAsideFiles(storedPaths: string[]): number {
   const base = path.resolve(UPLOADS_DIR);
@@ -30,7 +30,7 @@ export function setAsideFiles(storedPaths: string[]): number {
       const dir = path.dirname(from);
       if (dir !== base && fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
     } catch (e) {
-      console.error('[Allegati] file di un cliente eliminato non spostato:', stored, (e as Error).message);
+      console.error('[Allegati] file eliminato non spostato:', stored, (e as Error).message);
     }
   }
   return moved;

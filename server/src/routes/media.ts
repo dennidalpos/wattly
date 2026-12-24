@@ -10,6 +10,7 @@ import { mediaFiles } from '../db/schema.js';
 import { assertClientAccess, assertContractOfClient, assertSupplyPointOfClient, HttpError, requireAuth } from '../middleware/auth.js';
 import { contentDisposition, safeFileType } from '../middleware/security.js';
 import { heicPreview } from '../services/heic-preview.js';
+import { setAsideFiles } from '../services/removed-files.js';
 import { resolveStoredFile } from '../services/stored-files.js';
 
 export const mediaRouter = Router();
@@ -221,9 +222,9 @@ mediaRouter.delete('/:id', async (req, res, next) => {
     const client = await assertClientAccess(rows[0].clientId, req.user!);
     if (!client) { res.status(403).json({ error: 'Accesso negato' }); return; }
 
-    const p = resolveStoredFile(rows[0]);
-    if (p && fs.existsSync(p)) fs.unlinkSync(p);
+    // Prima la riga, poi il file: resta recuperabile a mano nella cartella degli eliminati
     await db.delete(mediaFiles).where(eq(mediaFiles.id, id));
+    setAsideFiles([rows[0].storedPath]);
     res.json({ ok: true });
   } catch (err) {
     next(err);

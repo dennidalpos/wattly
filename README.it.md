@@ -168,7 +168,7 @@ contatti e indirizzo, documento d'identità, pagamento); i dati chiesti solo da 
 residenza del legale rappresentante di un'azienda) sono in *Altri dati*, chiusi finché non servono; quella residenza
 è anche nella Scheda raccolta dati per aziende. Il file originale sta accanto ai dati a cui si riferisce: documento d'identità (o visura) accanto ai
 suoi campi, bollette accanto a ogni fornitura, contratto firmato accanto a ogni pratica. *Tutti gli allegati* elenca ogni
-file e permette di collegarlo a una fornitura o a una pratica. Si vedono anche le foto HEIC dell'iPhone: l'anteprima è una copia convertita, il file originale non cambia.
+file e permette di collegarlo a una fornitura o a una pratica. Un allegato si elimina da lì o accanto ai suoi dati, dopo una conferma: il file passa in `data/uploads/_eliminati`, da dove si recupera a mano. Si vedono anche le foto HEIC dell'iPhone: l'anteprima è una copia convertita, il file originale non cambia.
 
 **Forniture**: la matita accanto a un POD/PDR modifica codice, indirizzo, consumo, potenza, contatore e dati catastali. La fornitura è
 all'indirizzo del cliente oppure a un suo indirizzo completo, ed è quello che finisce sui moduli. Luce e gas non si scambiano.

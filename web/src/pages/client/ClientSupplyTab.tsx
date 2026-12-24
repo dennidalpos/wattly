@@ -339,7 +339,7 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
             </div>
             {sp.notes && <div className="text-muted italic">{sp.notes}</div>}
             <SupplyPdaFields sp={sp} onSaved={onChanged} />
-            <AttachmentBox clientId={clientId} title={tr('Bollette')} items={media.filter((m) => m.supplyPointId === sp.id)} uploadCategory={sp.commodity === 'GAS' ? 'BOLLETTA_GAS' : 'BOLLETTA_LUCE'} supplyPointId={sp.id} onChanged={onChanged} />
+            <AttachmentBox clientId={clientId} title={tr('Bollette')} items={media.filter((m) => m.supplyPointId === sp.id)} uploadCategory={sp.commodity === 'GAS' ? 'BOLLETTA_GAS' : 'BOLLETTA_LUCE'} supplyPointId={sp.id} linkedTo={`${tr(sp.commodity === 'GAS' ? 'Gas' : 'Luce')} ${sp.code || tr('senza codice')}`} onChanged={onChanged} />
           </div>
         ))}
       </div>

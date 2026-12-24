@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { adminSession, checker, fakeBillPdf, localDay, removeData, startServer, tempDataDir } from './helpers.mjs';
+import { adminSession, checker, fakeBillPdf, localDay, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
 process.removeAllListeners('warning');
 const DATA = tempDataDir('wattly_pratiche_');
@@ -97,6 +97,17 @@ try {
   check((await A.call('DELETE', `/api/clients/${b.id}`)).status === 200, 'cliente eliminato');
   check(!fs.existsSync(path.join(uploads, gone)) && fs.existsSync(path.join(uploads, '_eliminati', gone)), 'cliente eliminato: allegato messo da parte', gone);
   check(fs.existsSync(path.join(uploads, kept)), 'gli allegati degli altri clienti restano');
+
+  // Allegato eliminato dalla scheda: solo da chi vede il cliente, esce dall'elenco e il file si mette da parte
+  await A.call('POST', '/api/users', { username: 'estraneo', fullName: 'Agente Estraneo', password: 'Provvisoria1' });
+  const outsider = session(srv.base, 'ClientsTest/1.0');
+  await outsider.login('estraneo', 'Provvisoria1', 'AgenteProva2027');
+  const mediaOf = async () => (await A.call('GET', `/api/clients/${q.id}`)).body.media;
+  const doc = (await mediaOf()).find((m) => m.storedPath === kept);
+  check((await outsider.call('DELETE', `/api/media/${doc.id}`)).status === 403 && fs.existsSync(path.join(uploads, kept)), 'allegato di un cliente altrui: eliminazione negata');
+  check((await A.call('DELETE', `/api/media/${doc.id}`)).status === 200 && !(await mediaOf()).some((m) => m.id === doc.id), 'allegato eliminato: esce dalla scheda');
+  check(!fs.existsSync(path.join(uploads, kept)) && fs.existsSync(path.join(uploads, '_eliminati', kept)), 'allegato eliminato: file messo da parte', kept);
+  check((await A.call('DELETE', `/api/media/${doc.id}`)).status === 404, 'allegato già eliminato: 404');
 
   // Oggi: le scadute si contano tutte, anche oltre le 60 in elenco
   for (let i = 0; i < 65; i++) await contract({ supplyPointId: pod, commodity: 'LUCE', status: 'ATTIVO', activationDate: '2025-01-01', durationMonths: 12 });

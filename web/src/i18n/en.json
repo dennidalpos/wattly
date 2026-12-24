@@ -352,7 +352,6 @@
   "Pratiche del cliente": "Client's contracts",
   "Nessuna pratica trovata.": "No contracts found.",
   "Eliminare questo allegato?": "Delete this attachment?",
-  "\"{{originalName}}\" verrà eliminato.": "\"{{originalName}}\" will be deleted.",
   "Allegato eliminato.": "Attachment deleted.",
   "Allegato non eliminato: {{message}}": "Attachment not deleted: {{message}}",
   "Collegamento non salvato: {{message}}": "Link not saved: {{message}}",
@@ -1988,5 +1987,9 @@
   "Elenco non aggiornato: {{message}}": "List not refreshed: {{message}}",
   "Sostituire il messaggio?": "Replace the message?",
   "Il testo che hai modificato viene sostituito da quello di partenza scelto.": "The text you edited will be replaced by the starting text you chose.",
-  "Sostituisci": "Replace"
+  "Sostituisci": "Replace",
+  "\"{{originalName}}\" verrà tolto dalla scheda del cliente. Il file resta sul server, nella cartella degli allegati eliminati.": "\"{{originalName}}\" will be removed from the client record. The file stays on the server, in the folder of deleted attachments.",
+  "È collegato a: {{links}}.": "It is linked to: {{links}}.",
+  "una fornitura": "a supply",
+  "una pratica": "a contract"
 }

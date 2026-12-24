@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Download, Eye, FileArchive, Trash2, Upload } from 'lucide-react';
 import { api } from '../../api/client';
-import { categoryLabel, MEDIA_CATEGORIES, MediaPreview } from '../../components/Attachments';
+import { categoryLabel, MEDIA_CATEGORIES, MediaPreview, useRemoveMedia } from '../../components/Attachments';
 import { ColumnPicker } from '../../components/ColumnPicker';
-import { useConfirm } from '../../components/ConfirmDialog';
 import { Button, buttonClass, DataTable, DateText, Field, Select, useDataTable, useToast, type DataColumn, cardClass } from '../../components/ui';
 import { useDownload } from '../../components/useDownload';
 import { tr } from '../../i18n';
@@ -22,7 +21,6 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, onCha
   contracts: Row[];
   onChanged: () => Promise<void> | void;
 }) {
-  const confirm = useConfirm();
   const toast = useToast();
   const download = useDownload();
   const [category, setCategory] = useState('ALTRO');
@@ -49,17 +47,6 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, onCha
     }
   };
 
-  const remove = async (m: Row) => {
-    if (!(await confirm({ title: tr('Eliminare questo allegato?'), message: tr('"{{originalName}}" verrà eliminato.', { originalName: m.originalName }), confirmLabel: tr('Elimina'), danger: true }))) return;
-    try {
-      await api(`/api/media/${m.id}`, { method: 'DELETE' });
-      toast.success(tr('Allegato eliminato.'));
-      await onChanged();
-    } catch (e) {
-      toast.error(tr('Allegato non eliminato: {{message}}', { message: (e as Error).message }));
-    }
-  };
-
   /** Collega l'allegato a un'utenza o a una pratica ("" = nessuna). */
   const link = async (m: Row, value: string) => {
     const [kind, id] = value.split(':');
@@ -73,6 +60,11 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, onCha
   };
   const spName = (sp: Row) => `${sp.commodity === 'GAS' ? tr('Gas') : tr('Luce')} ${sp.code || tr('senza codice')}`;
   const ctName = (c: Row) => tr('Pratica {{supplierName}} {{commodity}}{{v}}', { supplierName: c.supplierName, commodity: tr(c.commodity), v: c.signDate ? ` (${String(c.signDate).slice(0, 4)})` : '' });
+  const removeMedia = useRemoveMedia(onChanged);
+  const remove = (m: Row) => removeMedia(m, [
+    ...supplyPoints.filter((sp) => sp.id === m.supplyPointId).map(spName),
+    ...contracts.filter((c) => c.id === m.contractId).map(ctName)
+  ]);
   const linkValue = (m: Row) => (m.supplyPointId ? `sp:${m.supplyPointId}` : m.contractId ? `ct:${m.contractId}` : '');
 
   const rows = useMemo(() => media.filter((m) => !catFilter || m.category === catFilter), [media, catFilter]);

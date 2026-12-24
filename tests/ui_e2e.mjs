@@ -1292,6 +1292,36 @@ try {
       const after = await card();
       check(after.timeline.filter((e) => e.title === 'Seconda nota').length === 1 && after.media.length === 2 && after.supplyPoints[0].opzioneTariffaria === 'MONORARIA', 'scheda non riletta: nota, allegato e dati PDA salvati davvero', `${after.media.length} ${after.supplyPoints[0].opzioneTariffaria}`);
       check(p.errors.length === 0, 'rilettura della scheda: nessun errore JavaScript', p.errors[0]);
+
+      // Allegati eliminati accanto ai dati: la conferma dice a cosa sono collegati
+      const add = async (name, category, extra = {}) => {
+        const f = new FormData();
+        for (const [k, v] of Object.entries({ clientId: cl.id, category, ...extra })) f.append(k, String(v));
+        f.append('files', new Blob(['%PDF-1.4 prova'], { type: 'application/pdf' }), name);
+        check((await X.call('POST', '/api/media/upload', f)).status === 201, `allegato di prova: ${name}`);
+      };
+      const signed = (await X.call('POST', '/api/contracts', { clientId: cl.id, supplierName: suppliers[0].name, commodity: 'LUCE', status: 'ATTIVO', signDate: '2026-03-01' })).body.contract;
+      const [sp] = after.supplyPoints;
+      await add('documento-prova.pdf', 'CI_FRONTE_RETRO');
+      await add('bolletta-prova.pdf', 'BOLLETTA_LUCE', { supplyPointId: sp.id });
+      await add('firmato-prova.pdf', 'PDA_FIRMATA', { contractId: signed.id });
+      for (const [tab, name, link] of [['anagrafica', 'documento-prova.pdf', ''], ['utenze', 'bolletta-prova.pdf', sp.code], ['pratiche', 'firmato-prova.pdf', suppliers[0].name]]) {
+        await p.goto(`${srv.base}/clienti/${cl.id}/${tab}`);
+        await p.click('button', `Elimina ${name}`);
+        await p.until("!!document.querySelector('dialog[open]')", 'conferma aperta');
+        const asked = await p.eval("document.querySelector('dialog[open]').textContent");
+        check(asked.includes(name) && (link ? asked.includes('È collegato a:') && asked.includes(link) : !asked.includes('È collegato a:')), `${name}: la conferma dice a cosa è collegato`, asked);
+        await p.click('button', 'Annulla');
+        await p.until("!document.querySelector('dialog[open]')", 'conferma chiusa');
+        check((await card()).media.some((m) => m.originalName === name), `${name}: Annulla non elimina`);
+        await p.click('button', `Elimina ${name}`);
+        await p.until("!!document.querySelector('dialog[open]')", 'conferma aperta di nuovo');
+        await p.click('button', 'Elimina');
+        await p.see('Allegato eliminato.');
+        await p.until(`!__t.text().includes('${name}') && !document.querySelector('[aria-label="Elimina ${name}"]')`, 'allegato fuori dall\'elenco');
+        check(!(await card()).media.some((m) => m.originalName === name), `${name}: eliminato dalla scheda`);
+      }
+      check(p.errors.length === 0, 'allegati eliminati: nessun errore JavaScript', p.errors[0]);
       await X.call('DELETE', `/api/clients/${cl.id}`);
     }),
 

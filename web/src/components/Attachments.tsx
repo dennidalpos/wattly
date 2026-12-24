@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, Eye, FileText, Image as ImageIcon, Paperclip, Upload } from 'lucide-react';
+import { Download, Eye, FileText, Image as ImageIcon, Paperclip, Trash2, Upload } from 'lucide-react';
 import { api } from '../api/client';
+import { useConfirm } from './ConfirmDialog';
 import { FilePreview, isImageName, isPdfName } from './FilePreview';
 import { Button, IconButton, useToast } from './ui';
 import { useDownload } from './useDownload';
@@ -69,11 +70,31 @@ export function MediaPreview({ item, onClose }: { item: Row; onClose: () => void
   );
 }
 
+/** Elimina un allegato dopo la conferma, che dice a quali forniture o pratiche è collegato. */
+export function useRemoveMedia(onChanged: () => Promise<void> | void): (m: Row, links: string[]) => Promise<void> {
+  const confirm = useConfirm();
+  const toast = useToast();
+  return async (m, links) => {
+    const message = [
+      tr('"{{originalName}}" verrà tolto dalla scheda del cliente. Il file resta sul server, nella cartella degli allegati eliminati.', { originalName: m.originalName }),
+      ...(links.length > 0 ? [tr('È collegato a: {{links}}.', { links: links.join(', ') })] : [])
+    ].join('\n');
+    if (!(await confirm({ title: tr('Eliminare questo allegato?'), message, confirmLabel: tr('Elimina'), danger: true }))) return;
+    try {
+      await api(`/api/media/${m.id}`, { method: 'DELETE' });
+      toast.success(tr('Allegato eliminato.'));
+      await onChanged();
+    } catch (e) {
+      toast.error(tr('Allegato non eliminato: {{message}}', { message: (e as Error).message }));
+    }
+  };
+}
+
 /**
  * Allegati accanto ai dati a cui si riferiscono (Fase 33): documento d'identità accanto ai suoi campi,
- * bollette accanto all'utenza, contratto firmato accanto alla pratica. Elenco breve + "Carica".
+ * bollette accanto all'utenza, contratto firmato accanto alla pratica. Elenco breve, "Carica" ed "Elimina".
  */
-export function AttachmentBox({ clientId, items, title, uploadCategory, supplyPointId, contractId, onChanged, compact }: {
+export function AttachmentBox({ clientId, items, title, uploadCategory, supplyPointId, contractId, linkedTo, onChanged, compact }: {
   clientId: number;
   items: Row[];
   title: string;
@@ -81,12 +102,15 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, supplyPo
   uploadCategory: string;
   supplyPointId?: number | null;
   contractId?: number | null;
+  /** Nome della fornitura o della pratica di questo elenco, per la conferma di eliminazione */
+  linkedTo?: string;
   onChanged: () => Promise<void> | void;
   /** Versione in riga (tabelle): solo icone */
   compact?: boolean;
 }) {
   const toast = useToast();
   const download = useDownload();
+  const removeMedia = useRemoveMedia(onChanged);
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<Row | null>(null);
@@ -113,6 +137,12 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, supplyPo
     }
   };
 
+  const remove = (m: Row) => removeMedia(m, [
+    ...(linkedTo ? [linkedTo] : []),
+    ...(m.supplyPointId && !supplyPointId ? [tr('una fornitura')] : []),
+    ...(m.contractId && !contractId ? [tr('una pratica')] : [])
+  ]);
+
   const picker = (
     <input ref={input} type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.bmp" className="sr-only" tabIndex={-1} aria-hidden="true"
       onChange={(e) => { void upload(e.target.files); e.target.value = ''; }} />
@@ -122,10 +152,16 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, supplyPo
     return (
       <span className="inline-flex flex-wrap items-center gap-1">
         {sorted.map((m) => (
-          <button key={m.id} type="button" onClick={() => setPreview(m)} title={m.originalName} aria-label={tr('Apri {{originalName}}', { originalName: m.originalName })}
-            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-field hover:bg-slate-100 cursor-pointer">
-            <FileText className="w-3.5 h-3.5" aria-hidden="true" /> {categoryLabel(m.category)}
-          </button>
+          <span key={m.id} className="inline-flex items-stretch rounded border border-field">
+            <button type="button" onClick={() => setPreview(m)} title={m.originalName} aria-label={tr('Apri {{originalName}}', { originalName: m.originalName })}
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-l hover:bg-slate-100 cursor-pointer">
+              <FileText className="w-3.5 h-3.5" aria-hidden="true" /> {categoryLabel(m.category)}
+            </button>
+            <button type="button" onClick={() => void remove(m)} title={tr('Elimina')} aria-label={tr('Elimina {{originalName}}', { originalName: m.originalName })}
+              className="inline-flex items-center px-1 rounded-r border-l border-field text-rose-700 hover:bg-rose-50 cursor-pointer">
+              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </span>
         ))}
         <button type="button" disabled={busy} onClick={() => input.current?.click()} title={tr('Carica: {{title}}', { title })} aria-label={tr('Carica: {{title}}', { title })}
           className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-dashed border-field text-muted hover:text-brand hover:border-sky-400 cursor-pointer">
@@ -158,6 +194,7 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, supplyPo
               </button>
               <IconButton onClick={() => setPreview(m)} label={tr('Anteprima {{originalName}}', { originalName: m.originalName })} title={tr('Anteprima')}><Eye className="w-3.5 h-3.5" /></IconButton>
               <IconButton onClick={() => download(`/api/media/${m.id}/download`, m.originalName)} label={tr('Scarica {{originalName}}', { originalName: m.originalName })} title={tr('Scarica')}><Download className="w-3.5 h-3.5" /></IconButton>
+              <IconButton danger onClick={() => void remove(m)} label={tr('Elimina {{originalName}}', { originalName: m.originalName })} title={tr('Elimina')}><Trash2 className="w-3.5 h-3.5" /></IconButton>
             </li>
           ))}
         </ul>
