@@ -191,6 +191,7 @@ supply codes. The mailbox password is stored encrypted and must be entered again
   The landline goes to the company phone shown in the record.
 - **Photos and scans**: "New client from a bill" also reads photos (JPG, PNG, HEIC, BMP, WEBP, turned ones too) and scanned PDFs. They are read
   on your PC, with no online service, in up to a minute. Only the first 4 pages of a scanned PDF are read; the page shows the progress, and the reading stops if you choose another file or leave. A HEIC photo is shown next to the data as a converted copy, which is not saved. Some digits may be wrong: always check the data against the document.
+  If the document belongs to a client you already have, you can attach it to their record: a bill goes with the bills, an identity card with the other documents, because a scan may show only the front.
 - **Technical data read from a bill**: voltage, phases, hourly price option and gas use category (C1, C2, C3…) are proposed only when the
   bill states them in full. "BT" without the volts, or a gas use cut short, is left for you to choose.
 - **Attachments next to the data**: the identity document sits next to its fields, bills next to each supply, the signed
@@ -300,7 +301,9 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
   checks), `scripts/` (setup and Windows scripts). See [CONTRIBUTING.md](CONTRIBUTING.md).
 - **The server runs compiled** (`server/dist`): after a code change close Wattly, run `npm run prepara` and start it again.
 - **Data access**: CRUD screens use Drizzle (`server/src/db/schema.ts`); reports, bulk imports and transactions use direct SQL. Every
-  query on clients, contracts and attachments goes through the checks in `middleware/auth.ts`.
+  query on clients, contracts and attachments goes through the checks in `middleware/auth.ts`. Text searched by the user goes through `LIKE_TEXT` and `likeContains` (`db/like.ts`), so `%` and `_` stand for themselves;
+  writes that must succeed together go in `inTransaction` (`db/connection.ts`).
+- **Users and roles**: `canHandleRole` in `server/src/routes/users.ts` decides who can manage a user or assign a role: any new action on users goes through it. The interface hides the buttons, but it is the server that refuses.
 - **Database**: the initial schema is in `db/schema-sql.ts`. Every later change is a new numbered version in `db/versions.ts`, also
   described in `schema.ts` (a test compares the two).
 - **To fix**: the rules are in `shared/src/issues.ts` and `missing-data.ts`, without texts (tested in `server/test/issues.test.ts`); the texts are in `web/src/lib/issues.ts`. A new code that is not an empty field goes in `KIND`,
@@ -330,7 +333,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
 - **Interface**: use the shared components in `web/src/components/ui` (buttons, fields, search boxes, tabs, figure cards) instead of
   hand-made ones. Every window and side panel is built on `Dialog.tsx` (native `<dialog>`). The main colours (`brand`, `muted`, `line`,
   `field`, `page`, `head`) are defined once in `web/src/index.css`. A box is a `Card` (or `cardClass`) with a `CardHeader`; the figures at the top of a page are a `StatRow`. One `primary` button per view; red and amber only for what needs attention. On a PC the title is the open page and pages are chosen from the menu; section tabs (`TabHub`) are only on phones, except in the *Setup* sections (`wide`), where the title is the section; in *Settings* (`group`) wide screens show a side list. The count and buttons of a page go next to the title with `HubHeader`. Fixed messages are a `Notice`, the filters of a list a `FilterBar`, rare or deleting actions are entries of a `Menu` (`MenuItem`). Box headers have no icons. A text link outside a sentence has `tap-link`: at least 24 px to click without a taller row. Explanations go in
-  `InfoTip`, the ⓘ next to the title or label; errors, warnings and limits stay visible. Do not define a component inside a page component: its fields would lose focus at
+  `InfoTip`, the ⓘ next to the title or label; errors, warnings and limits stay visible. A collapsible section (`<details>`) with fields inside a form opens with `onInvalidCapture`, as in `pages/suppliers/forms.tsx`: otherwise an invalid value in a closed section blocks the save without a word. Do not define a component inside a page component: its fields would lose focus at
   every letter. Forms use `useUnsavedChanges` or `useFormSnapshot` and show a server error under the `field` it names, with `fieldErrorOf` and the `error` of `Field`; tables use
   `useDataTable` + `DataTable`, and their `persistKey` must not change. In the phone cards, a column whose value explains itself takes `card` (`aside`, `inline` or `line`) and loses its visible label. The supplier of a contract is a `SupplierCell`, a choice among a few options uses `choiceClass`, the keyboard outline is `focus-ring` or `focus-ring-inset`. Minimum text size is 12 px (`text-xs`).
 - **Step bars**: `StepBar` shows numbered steps and the next one in a highlighted box. The client's next step is worked out in
@@ -354,6 +357,8 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
 - **Stored codes and clipboard**: show statuses, operations and mandates with `statusLabel`, `operationLabel` and `channelLabel`
   (`web/src/components/records/StatusBadge.tsx`), never the raw code. Copy text with `copyText` (`web/src/lib/clipboard.ts`): over `http://`
   on the local network the browser has no clipboard API.
+- **Data collection form (PDF)**: `server/src/pdf/scheda-to-client.ts` goes from the form to the record, `scheda-prefill.ts` the other way. Texts with characters beyond ASCII and accented letters (`’`, `€`…) are written in UTF-16
+  (`shared/src/pdf-filler.ts`), because PDF readers do not use Windows-1252. A gas use without a box on the form is kept as it was on save.
 - **Supplier forms (PDA)**: templates are private modules; the shared parts are in `server/src/pda/`. A template (`pda-types.ts`) fills the
   fields of the PDF (`acroform`) or writes at coordinates (`overlay`). Choices already selected in the blank PDF go in `clearFields`; `fit`
   shrinks text that does not fit its field. Tick a box only when the datum is in the client record.

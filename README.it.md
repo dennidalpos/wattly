@@ -196,6 +196,7 @@ I prezzi ibridi e fisso/variabile diventano *Mista*; un tipo prezzo non riconosc
 
 **Foto e scansioni**: "Nuovo cliente da bolletta" legge anche foto (JPG, PNG, HEIC, BMP, WEBP, pure girate) e PDF scansionati. La lettura
 avviene sul PC, senza servizi online, e può richiedere fino a un minuto. Dei PDF scansionati si leggono le prime 4 pagine; la pagina dice a che punto è la lettura, che si ferma se scegli un altro file o esci. Una foto HEIC si vede accanto ai dati come copia convertita, che non viene salvata. Qualche cifra può essere sbagliata: i dati vanno sempre confrontati con il documento.
+Se il documento è di un cliente che c'è già si può allegare alla sua scheda: una bolletta va tra le bollette, una carta d'identità tra gli altri documenti, perché una scansione può avere solo il fronte.
 
 **Dati tecnici letti dalla bolletta**: tensione, fasi, opzione oraria e categoria d'uso del gas (C1, C2, C3…) vengono proposti solo se la
 bolletta li riporta per intero. "BT" senza i volt, o un uso del gas tagliato, resta da scegliere a mano.
@@ -331,6 +332,8 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - **Accesso ai dati**: le schermate CRUD usano Drizzle (`server/src/db/schema.ts`); SQL diretto (`sqlite.prepare`)
   per report, aggregazioni, import di massa e operazioni in transazione. Ogni query su clienti, pratiche e allegati
   deve passare dai controlli di `middleware/auth.ts` (`assertClientAccess`, `canAccessAll`, `assert…OfClient`).
+  Un testo cercato dall'utente usa `LIKE_TEXT` e `likeContains` (`db/like.ts`), così `%` e `_` valgono come sé stessi; più scritture che devono riuscire insieme vanno in `inTransaction` (`db/connection.ts`).
+- **Utenti e ruoli**: chi può gestire un utente o assegnare un ruolo lo decide `canHandleRole` in `server/src/routes/users.ts`: una nuova azione sugli utenti passa da lì. L'interfaccia nasconde i pulsanti, ma è il server a rifiutare.
 - **Database**: lo schema iniziale è in `db/schema-sql.ts`; ogni nuova modifica
   di struttura va aggiunta come versione numerata in `db/versions.ts` e descritta in `schema.ts`
   (il test «schema descritto = schema reale» lo controlla).
@@ -355,7 +358,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - **Interfaccia**: usare i componenti condivisi di `web/src/components/ui` (pulsanti, campi, ricerche, linguette, riquadri numerici),
   non versioni fatte a mano. Finestre e pannelli si basano su `Dialog.tsx` (`<dialog>` nativo). I colori principali (`brand`, `muted`,
   `line`, `field`, `page`, `head`) sono definiti una volta sola in `web/src/index.css`. Un riquadro è un `Card` (o `cardClass`) con
-  `CardHeader`; i numeri in cima a una pagina sono una `StatRow`. Un solo pulsante `primary` per vista; rosso e ambra solo per ciò che richiede attenzione. Su PC il titolo è la pagina aperta e le pagine si scelgono dal menu, le linguette di sezione (`TabHub`) ci sono solo su telefono, tranne nelle sezioni di *Configurazione* (`wide`), dove il titolo è la sezione; in *Impostazioni* (`group`) su schermi larghi c'è l'elenco laterale. Conteggio e pulsanti di una pagina vanno accanto al titolo con `HubHeader`. I messaggi fissi sono `Notice`, i filtri di un elenco `FilterBar`, le azioni rare o che eliminano voci di un `Menu` (`MenuItem`). Le testate dei riquadri non hanno icone. Un collegamento di testo fuori da una frase ha `tap-link`: almeno 24 px da cliccare senza alzare la riga. Le spiegazioni vanno in `InfoTip`, la ⓘ accanto al titolo o all'etichetta; errori, avvisi e limiti restano visibili. Non definire un componente dentro una pagina: i suoi campi
+  `CardHeader`; i numeri in cima a una pagina sono una `StatRow`. Un solo pulsante `primary` per vista; rosso e ambra solo per ciò che richiede attenzione. Su PC il titolo è la pagina aperta e le pagine si scelgono dal menu, le linguette di sezione (`TabHub`) ci sono solo su telefono, tranne nelle sezioni di *Configurazione* (`wide`), dove il titolo è la sezione; in *Impostazioni* (`group`) su schermi larghi c'è l'elenco laterale. Conteggio e pulsanti di una pagina vanno accanto al titolo con `HubHeader`. I messaggi fissi sono `Notice`, i filtri di un elenco `FilterBar`, le azioni rare o che eliminano voci di un `Menu` (`MenuItem`). Le testate dei riquadri non hanno icone. Un collegamento di testo fuori da una frase ha `tap-link`: almeno 24 px da cliccare senza alzare la riga. Le spiegazioni vanno in `InfoTip`, la ⓘ accanto al titolo o all'etichetta; errori, avvisi e limiti restano visibili. Una sezione richiudibile (`<details>`) con campi dentro un modulo si apre con `onInvalidCapture`, come in `pages/suppliers/forms.tsx`: altrimenti un valore non valido in una sezione chiusa blocca il salvataggio senza dirlo. Non definire un componente dentro una pagina: i suoi campi
   perderebbero il cursore a ogni lettera. Le pagine con un modulo dichiarano
   `useUnsavedChanges(chiave, modificato, ambito?)` oppure `useFormSnapshot(chiave, valore, { scope, enabled })`
   (confronto con l'ultima versione caricata/salvata, `markSaved()` dopo il salvataggio); con più moduli nella stessa
@@ -379,6 +382,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   restano montate (nascoste con `hidden`), così ciò che si è scritto non si perde cambiando linguetta.
 - **PDF**: Scheda raccolta dati in `server/src/pdf/` (`scheda-to-client.ts` dal modulo alla scheda, `scheda-prefill.ts` il contrario:
   un campo nuovo va in entrambi, nel modello `build-moduli-v3.mjs`, in `PdfUniversalPage.tsx` e in `tests/pdf_forms_e2e.mjs`); i modelli PDA dei fornitori sono moduli privati (parti comuni in `server/src/pda/templates/`).
+  I testi con caratteri fuori da ASCII e lettere accentate (`’`, `€`…) si scrivono in UTF-16 (`shared/src/pdf-filler.ts`): i lettori PDF non usano Windows-1252. Un uso del gas senza casella nel modulo resta com'era quando si salva.
   Un modello (`pda-types.ts`) riempie i campi del PDF (`acroform`) o scrive a coordinate (`overlay`). Le scelte già segnate nel PDF vuoto
   vanno in `clearFields`; `fit` riduce il testo che non sta nel campo. Una casella si segna solo se il dato è nella scheda.
 - **Provvigioni**: `commission_plans` contiene i piani del portale, `mandate_plans` quelli inseriti a mano
