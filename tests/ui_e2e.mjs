@@ -1390,6 +1390,16 @@ try {
       await p.goto(`${srv.base}/pratiche/contratti`);
       const small = await p.eval("[...document.querySelectorAll('main tbody a, main tbody button')].filter((x) => x.checkVisibility()).map((x) => [x.getAttribute('aria-label') || x.textContent, x.getBoundingClientRect().height]).filter(([, h]) => h < 23.5)");
       check(small.length === 0, 'contratti: nomi, puntina e pulsanti delle righe alti almeno 24 px', JSON.stringify(small.slice(0, 3)));
+      // La casella è di 13 px: conta dove un clic la spunta davvero (la casella o la sua etichetta), su un'area di 24 px
+      const tiny = await p.eval(`[...document.querySelectorAll('main thead input[type=checkbox], main tbody input[type=checkbox]')].slice(0, 4).filter((x) => {
+        const r = x.getBoundingClientRect(), y = r.y + r.height / 2;
+        return [r.x - 6.75, r.right + 3.75].some((px) => [y - 11.75, y + 11.75].some((py) => { const e = document.elementFromPoint(px, py); return e !== x && e?.closest('label')?.control !== x; }));
+      }).map((x) => x.getAttribute('aria-label'))`);
+      check(tiny.length === 0, 'contratti: caselle di selezione con un’area da cliccare di almeno 24 px', JSON.stringify(tiny));
+      const beside = await p.eval("(() => { const r = document.querySelector('main tbody input[type=checkbox]').getBoundingClientRect(); return { x: r.x - 4, y: r.y + r.height / 2 }; })()");
+      for (const type of ['mousePressed', 'mouseReleased']) await p.cmd('Input.dispatchMouseEvent', { type, ...beside, button: 'left', clickCount: 1 });
+      const picked = await p.eval("({ on: document.querySelector('main tbody input[type=checkbox]').checked, path: location.pathname, open: !!document.querySelector('dialog[open]') })");
+      check(picked.on && picked.path === '/pratiche/contratti' && !picked.open, 'contratti: un clic accanto alla casella seleziona la riga senza aprirla', JSON.stringify(picked));
       check(p.errors.length === 0, 'download: nessun errore JavaScript', p.errors[0]);
       await X.call('DELETE', `/api/clients/${cl.id}`);
     }),

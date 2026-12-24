@@ -136,6 +136,10 @@ export interface DataTableSelection<T> {
 
 const ALIGN: Record<string, string> = { left: 'text-left', right: 'text-right', center: 'text-center' };
 
+/* Casella di selezione in tabella: un'area da cliccare di almeno 24 px che resta dentro la cella. In un'etichetta in linea il
+   padding verticale non sposta nulla e i margini negativi annullano quello ai lati. Nelle schede la casella è già di 24 px. */
+const CHECK_AREA = 'cursor-pointer py-1.5 pl-1.75 -ml-1.75 pr-1 -mr-1';
+
 export function DataTable<T, K extends string>({
   table,
   loading = false,
@@ -228,7 +232,7 @@ export function DataTable<T, K extends string>({
           <tr>
             {selection && (
               <th className="pl-3 pr-1 py-2.5 w-6">
-                <input type="checkbox" checked={allSelected} onChange={toggleAll} disabled={ids.length === 0} aria-label={tr('Seleziona tutte le righe visualizzate')} className="cursor-pointer" />
+                <label className={CHECK_AREA}><input type="checkbox" checked={allSelected} onChange={toggleAll} disabled={ids.length === 0} aria-label={tr('Seleziona tutte le righe visualizzate')} className="cursor-pointer" /></label>
               </th>
             )}
             {visible.map((c) =>
@@ -256,7 +260,7 @@ export function DataTable<T, K extends string>({
               <tr key={id} className={`align-top ${rowCls(r, id)}`} onClick={clickRow(r)} {...rowKeyProps(r)}>
                 {selection && (
                   <td className="pl-3 pr-1 py-2">
-                    <input type="checkbox" checked={selection.selected.has(id)} onChange={() => toggleOne(id)} aria-label={selection.label?.(r) ?? tr('Seleziona la riga')} className="cursor-pointer" />
+                    <label className={CHECK_AREA}><input type="checkbox" checked={selection.selected.has(id)} onChange={() => toggleOne(id)} aria-label={selection.label?.(r) ?? tr('Seleziona la riga')} className="cursor-pointer" /></label>
                   </td>
                 )}
                 {visible.map((c) => <td key={c.key} className={`px-3 py-2 ${ALIGN[c.align || 'left']} ${c.className || ''}`}>{c.render(r)}</td>)}
