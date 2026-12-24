@@ -107,6 +107,24 @@ try {
   r = prepare(['--forza']);
   t.check(r.calls === 'compila web, compila server', '--forza ricompila tutto', r.calls);
 
+  // Ripristino interrotto (manca data, accanto c'è la copia): avviando si creerebbe un archivio vuoto
+  for (const left of ['data_ripristino_pronto', 'data_ripristino_in_corso']) {
+    fs.mkdirSync(path.join(PROJECT, left));
+    r = prepare(['--forza']);
+    t.check(r.code === 1 && r.calls === '' && r.out.includes('ripristina_backup.ps1') && !fs.existsSync(path.join(PROJECT, 'data')), `${left} senza data: non prepara l'avvio e lo dice`, `${r.code} ${r.calls}`);
+    fs.mkdirSync(path.join(PROJECT, 'data'));
+    r = prepare();
+    t.check(r.code === 0, `${left} con i dati al loro posto: si avvia`, r.out);
+    for (const d of [left, 'data']) fs.rmdirSync(path.join(PROJECT, d));
+    // Il server da solo (npm start, avvio automatico)
+    const home = path.join(ROOT, `server_${left}`);
+    fs.mkdirSync(path.join(home, left), { recursive: true });
+    const direct = spawnSync(process.execPath, [path.join(APP, 'server', 'dist', 'server', 'src', 'index.js')], {
+      env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', APP_DATA_DIR: path.join(home, 'data'), ...serverTempEnv(ROOT) }, encoding: 'utf8', timeout: 8_000
+    });
+    t.check(direct.status === 1 && direct.stderr.includes('ripristina_backup.ps1') && fs.readdirSync(home).join() === left, `${left} senza data: il server non parte e non crea nulla`, `${direct.status} ${fs.readdirSync(home)}`);
+  }
+
   // Porta occupata: ci si ferma prima di installare o compilare
   busy = await listen();
   write('server/src/a.ts', 'aggiornato a gestionale acceso');

@@ -45,6 +45,13 @@ async function halfRequest() {
 let srv;
 try {
   t.check(run('--chiudi').status === 0, 'chiusura a gestionale spento: niente da fare');
+  // Ripristino interrotto (manca data, accanto c'è la copia): avviando si creerebbe un archivio vuoto
+  for (const left of ['data_ripristino_pronto', 'data_ripristino_in_corso']) {
+    fs.mkdirSync(path.join(ROOT, 'Wattly', left), { recursive: true });
+    const r = spawnSync(process.execPath, [SCRIPT, '--senza-browser'], { env, encoding: 'utf8', timeout: 8_000 });
+    t.check(r.status === 1 && r.stderr.includes('ripristina_backup.ps1') && !/registro|in the log/.test(r.stderr) && !fs.existsSync(DATA), `${left} senza data: non parte, lo dice e non crea nulla`, `${r.status} ${r.stderr}`);
+    fs.rmSync(path.join(ROOT, 'Wattly'), { recursive: true });
+  }
   srv = launch();
   await ready();
   t.check(fs.existsSync(path.join(DATA, 'wattly.db')) && !fs.existsSync(path.join(ROOT, 'altrove')), 'dati in %LOCALAPPDATA%\\Wattly\\data');

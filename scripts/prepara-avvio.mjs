@@ -59,6 +59,14 @@ function installed(part) {
 
 await fermaSeAcceso();
 
+// Come in server/src/db/connection.ts, ma prima di installare e compilare
+const DATA = process.env.APP_DATA_DIR ? path.resolve(process.env.APP_DATA_DIR) : path.join(APP, 'data');
+if (!fs.existsSync(DATA) && ['pronto', 'in_corso'].some((s) => fs.existsSync(`${DATA}_ripristino_${s}`))) {
+  console.error('Un ripristino si è interrotto e la cartella dei dati manca: Wattly non parte per non crearne una vuota. I dati non sono persi.');
+  console.error('Rilanciare lo stesso comando di ripristino (scripts\\windows\\ripristina_backup.ps1 -Backup "<cartella delle copie>"), poi avviare Wattly.');
+  process.exit(1);
+}
+
 for (const part of ['server', 'web']) {
   if (installed(part)) continue;
   console.log(`Installo i componenti (${part})...`);

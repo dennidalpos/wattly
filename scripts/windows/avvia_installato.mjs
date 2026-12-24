@@ -82,6 +82,14 @@ async function start() {
     process.exitCode = 1;
     return;
   }
+  // Come in server/src/db/connection.ts, ma con una finestra: quella del server si chiude subito
+  if (!fs.existsSync(DATA) && ['pronto', 'in_corso'].some((s) => fs.existsSync(`${DATA}_ripristino_${s}`))) {
+    const script = path.join(APP, 'scripts', 'windows', 'ripristina_backup.ps1');
+    warn(text(`Un ripristino si è interrotto e la cartella dei dati manca: Wattly non parte per non crearne una vuota. I dati non sono persi.\n\nRilanciare lo stesso comando di ripristino, poi avviare Wattly:\n${script}`,
+      `A restore was interrupted and the data folder is missing: Wattly does not start, so as not to create an empty one. Your data are not lost.\n\nRun the same restore command again, then start Wattly:\n${script}`));
+    process.exitCode = 1;
+    return;
+  }
   // Prima che il server sia pronto nessuno ascolta SIGTERM e il processo finisce subito; dopo, index.ts lo ascolta fino alla fine della chiusura
   const stop = () => { if (!process.emit('SIGTERM')) process.exit(0); };
   const control = net.createServer((s) => {

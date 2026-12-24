@@ -14,6 +14,13 @@ export const TEMPLATES_DIR = path.join(DATA_DIR, 'templates');
 export const PORTAL_FILES_DIR = path.join(DATA_DIR, 'portale');
 export const DB_PATH = path.join(DATA_DIR, 'wattly.db');
 
+// Ripristino interrotto tra i due scambi finali: creare qui una cartella vuota farebbe credere persi i dati, e lo script non riprenderebbe più.
+// Stesso controllo in scripts/prepara-avvio.mjs e scripts/windows/avvia_installato.mjs, che lo dicono prima
+if (!fs.existsSync(DATA_DIR) && ['pronto', 'in_corso'].some((s) => fs.existsSync(`${DATA_DIR}_ripristino_${s}`))) {
+  console.error('Un ripristino si è interrotto e la cartella dei dati manca: Wattly non parte per non crearne una vuota. I dati non sono persi.');
+  console.error('Rilanciare lo stesso comando di ripristino (scripts\\windows\\ripristina_backup.ps1 -Backup "<cartella delle copie>"), poi avviare Wattly.');
+  process.exit(1);
+}
 fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(PORTAL_FILES_DIR, { recursive: true });
 
