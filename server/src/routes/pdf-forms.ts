@@ -97,6 +97,9 @@ pdfFormsRouter.get('/prefill/:clientId', async (req, res, next) => {
   }
 });
 
+/** Parti compresse di un PDF caricato: con un limite, perché pochi KB possono diventare gigabyte. */
+const inflate = (buf: Uint8Array) => new Uint8Array(zlib.inflateSync(buf, { maxOutputLength: 64 * 1024 * 1024 }));
+
 pdfFormsRouter.post('/generate', async (req, res, next) => {
   try {
     const b = req.body || {};
@@ -116,11 +119,22 @@ pdfFormsRouter.post('/generate', async (req, res, next) => {
       res.status(403).json({ error: 'Cliente non trovato o accesso negato' });
       return;
     }
+    const client = clientId ? await assertClientAccess(clientId, req.user!) : null;
     if (clientId) {
-      const client = await assertClientAccess(clientId, req.user!);
       if (!client) { res.status(403).json({ error: 'Cliente non trovato o accesso negato' }); return; }
       assertFormMatchesClient(mode, client);
+    }
 
+    // Prima il PDF, poi i salvataggi: se il modulo non si può fare la scheda resta com'era
+    await templatesReady();
+    const tplPath = getTemplatePath(mode);
+    if (!fs.existsSync(tplPath)) {
+      res.status(404).json({ error: 'Template PDF v3.0 non trovato su disco' });
+      return;
+    }
+    const filledBytes = fillPdfTemplateBytes(new Uint8Array(fs.readFileSync(tplPath)), values, checkboxes, invalidFields, validFields);
+
+    if (client && clientId) {
       const now = new Date().toISOString();
       const updateClient = buildClientPayloadFromPdf(mode, values, checkboxes, client);
       delete updateClient.clientType; // Preserve existing clientType unless imported fresh
@@ -136,15 +150,6 @@ pdfFormsRouter.post('/generate', async (req, res, next) => {
       });
       await noteVolture(clientId, volture, req.user!.id, now);
     }
-
-    await templatesReady();
-    const tplPath = getTemplatePath(mode);
-    if (!fs.existsSync(tplPath)) {
-      res.status(404).json({ error: 'Template PDF v3.0 non trovato su disco' });
-      return;
-    }
-    const tplBytes = new Uint8Array(fs.readFileSync(tplPath));
-    const filledBytes = fillPdfTemplateBytes(tplBytes, values, checkboxes, invalidFields, validFields);
 
     if (attachClientId) {
       const clientDir = path.join(UPLOADS_DIR, String(attachClientId));
@@ -193,7 +198,7 @@ pdfFormsRouter.post('/parse', pdfMemUpload.single('file'), (req, res, next) => {
     }
     const parsed = extractPdfFormFields(
       new Uint8Array(req.file.buffer),
-      (buf) => new Uint8Array(zlib.inflateSync(buf))
+      inflate
     );
     const validation = computePdfValidationState(parsed.mode, parsed.values);
 
@@ -290,7 +295,7 @@ pdfFormsRouter.post('/import', pdfMemUpload.single('file'), async (req, res, nex
     if (req.file && (!body.values || Object.keys(body.values).length === 0)) {
       const parsed = extractPdfFormFields(
         new Uint8Array(req.file.buffer),
-        (buf) => new Uint8Array(zlib.inflateSync(buf))
+        inflate
       );
       mode = parsed.mode;
       values = parsed.values;

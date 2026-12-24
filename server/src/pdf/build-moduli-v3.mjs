@@ -1305,9 +1305,11 @@ function savedConfig() {
   }
 }
 
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
 export function buildUniversalTemplates(customConfig = {}, templatesDir = TEMPLATES_DIR) {
   fs.mkdirSync(templatesDir, { recursive: true });
-  const cfg = Object.fromEntries(Object.entries(DEFAULT_CONFIG).map(([k, v]) => [k, customConfig[k] || v]));
+  const cfg = Object.fromEntries(Object.entries(DEFAULT_CONFIG).map(([k, v]) => [k, esc(customConfig[k] || v)]));
   const browser = findBrowser();
   const belfTable = getBelfioreTableString();
   const jsCode = buildPdfValidationJs(belfTable);
@@ -1321,6 +1323,11 @@ export function buildUniversalTemplates(customConfig = {}, templatesDir = TEMPLA
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename)) {
+  // Stesso controllo di db/connection.ts: una cartella dati creata qui farebbe credere persi i dati e bloccherebbe il ripristino
+  if (!fs.existsSync(DATA_DIR) && ['pronto', 'in_corso'].some((s) => fs.existsSync(`${DATA_DIR}_ripristino_${s}`))) {
+    console.error('Un ripristino si è interrotto e la cartella dei dati manca: i moduli non si creano ora. Rilanciare lo stesso comando di ripristino, poi riprovare.');
+    process.exit(1);
+  }
   const res = buildUniversalTemplates(savedConfig());
   console.log('[OK] Template PDF v3.0 generati:', JSON.stringify(res));
 }

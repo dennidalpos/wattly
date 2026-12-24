@@ -174,7 +174,7 @@ try {
   // Un modello di una versione precedente si rigenera all'avvio con l'intestazione salvata; uno aggiornato non si tocca
   const files = ['privati', 'business'].map((m) => path.join(DATA, 'templates', `modulo-${m}-luce-gas-v3.pdf`));
   const marks = () => files.map((f) => fs.readFileSync(f).toString('latin1', 0, 256).match(/%WattlyForm (\w+)/)?.[1] || '');
-  const saved = await A.call('PUT', '/api/pdf-forms/templates/settings', { agencyName: 'AGENZIA PROVA', subtitle: 'SOTTOTITOLO PROVA', versionLabel: '9.7', defaultFooterNote: 'Nota di prova.' });
+  const saved = await A.call('PUT', '/api/pdf-forms/templates/settings', { agencyName: 'AGENZIA PROVA <B> & C.', subtitle: 'SOTTOTITOLO PROVA', versionLabel: '9.7', defaultFooterNote: 'Nota di prova.' });
   const good = marks();
   check(saved.status === 200 && good[0] && good[0] === good[1], 'i modelli portano il segno della versione', good.join(' '));
   const headerOf = async (f) => {
@@ -193,9 +193,14 @@ try {
   await restart();
   const fresh = await A.call('GET', '/api/pdf-forms/templates/business/blank');
   check(fresh.status === 200 && fresh.body.includes('(rapp_res_via)') && marks().join() === good.join(), 'riavvio: il modello vecchio è sostituito', marks().join(' '));
-  check((await Promise.all(files.map(headerOf))).every((t) => t.includes('AGENZIA PROVA') && t.includes('9.7')), 'l\'intestazione salvata resta');
+  check((await Promise.all(files.map(headerOf))).every((t) => t.includes('AGENZIA PROVA <B> & C.') && t.includes('9.7')), 'l\'intestazione salvata resta');
   const cli = spawnSync(process.execPath, ['server/src/pdf/build-moduli-v3.mjs'], { cwd: APP, env: { ...process.env, APP_DATA_DIR: DATA }, encoding: 'utf8' });
   check(cli.status === 0 && (await headerOf(files[0])).includes('AGENZIA PROVA'), 'npm run build-pdf tiene l\'intestazione', cli.stderr.slice(0, 200));
+  // Ripristino interrotto: creare la cartella dati farebbe credere persi i dati
+  const half = `${DATA}_tmp/ripristino`;
+  fs.mkdirSync(path.join(half, 'data_ripristino_pronto'), { recursive: true });
+  const halted = spawnSync(process.execPath, ['server/src/pdf/build-moduli-v3.mjs'], { cwd: APP, env: { ...process.env, APP_DATA_DIR: path.join(half, 'data') }, encoding: 'utf8' });
+  check(halted.status === 1 && fs.readdirSync(half).join() === 'data_ripristino_pronto', 'npm run build-pdf dopo un ripristino interrotto: si ferma e non crea la cartella dati', halted.stderr.slice(0, 200));
 } catch (e) {
   c.fail();
   console.error(e);
