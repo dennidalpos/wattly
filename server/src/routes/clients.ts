@@ -5,7 +5,7 @@ import { PDA_TEMPLATES } from '../pda/pda-templates.js';
 import { getSettings } from '../services/settings.js';
 import { clients, contracts, mediaFiles, supplyPoints, timelineEvents, users } from '../db/schema.js';
 import {
-  assertClientAccess, assertContractOfClient, assertSupplyPointOfClient, canAccessAll, HttpError, requireAuth, requirePermission, resolveAssignee
+  activeAssignee, assertClientAccess, assertContractOfClient, assertSupplyPointOfClient, canAccessAll, HttpError, requireAuth, requirePermission, resolveAssignee
 } from '../middleware/auth.js';
 import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow } from '../services/address.js';
 import { CONTACT_COLUMNS } from '../services/client-contact.js';
@@ -252,7 +252,7 @@ clientsRouter.patch('/:id/assign', requirePermission('clients.assign'), async (r
   try {
     const id = parseInt(String(req.params.id), 10);
     if (isNaN(id) || !req.body?.assignedAgentId) { res.status(400).json({ error: 'Parametri non validi' }); return; }
-    const assignedAgentId = resolveAssignee(req.user!, req.body.assignedAgentId);
+    const assignedAgentId = activeAssignee(req.body.assignedAgentId);
     const existing = await assertClientAccess(id, req.user!);
     if (!existing) { res.status(404).json({ error: 'Cliente non trovato' }); return; }
     const r = reassignClient(id, assignedAgentId, req.user!.id);

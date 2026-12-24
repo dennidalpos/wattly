@@ -78,7 +78,7 @@ authRouter.post('/login', async (req, res, next) => {
       return;
     }
     const login = parsed.data.login.toLowerCase();
-    const throttleKey = `${req.ip}|${login}`;
+    const throttleKey = `${req.ip}|${login.slice(0, 200)}`;
     const wait = lockedForSeconds(throttleKey);
     if (wait > 0) {
       res.status(429).json({ error: `Troppi tentativi falliti: riprova tra ${Math.ceil(wait / 60)} minuti` });

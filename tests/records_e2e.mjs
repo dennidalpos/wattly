@@ -101,6 +101,8 @@ try {
   const plan = (await U1.call('GET', '/api/contracts?onlySchedule=1')).body;
   check(today.mandates.length === 1 && today.recordFiles.length === 1 && plan.mandates.length === 1 && plan.recordFiles[0].name === 'lettera.pdf', 'mandato e documento in scadenza: in Oggi e nello Scadenzario', JSON.stringify([today.mandates, today.recordFiles]));
   check((await U2.call('GET', '/api/dashboard/today')).body.mandates.length === 0, 'gli altri agenti non li vedono');
+  await refused('scadenza cambiata con una data sbagliata', U1.call('PATCH', `/api/record-files/${fileId}`, { category: 'ALTRO', expiryDate: 'domani' }), 'expiryDate');
+  check(query('SELECT category FROM record_files WHERE id = ?', fileId)[0].category === 'LETTERA_INCARICO', 'documento: con una data sbagliata non cambia nemmeno il tipo');
   await U1.call('PATCH', `/api/record-files/${fileId}`, { expiryDate: localDay(300) });
   check((await U1.call('GET', '/api/dashboard/today')).body.recordFiles.length === 0, 'scadenza spostata: non è più in Oggi');
   check((await U1.call('DELETE', `/api/record-files/${fileId}`)).status === 200 && stored(path.join(DATA, 'uploads', 'mandati')) === 0 && stored(path.join(DATA, 'uploads', '_eliminati')) === 1, 'documento eliminato: file messo da parte');
@@ -121,6 +123,7 @@ try {
   check((await A.call('DELETE', `/api/users/${U2.id}`)).status === 200 && (await U2.call('GET', '/api/auth/me')).status === 401 && stored(path.join(DATA, 'uploads', 'mandati')) === 0, 'utente senza clienti eliminato: accesso chiuso, documenti messi da parte');
   const me = query("SELECT id FROM users WHERE username = 'admin'")[0].id;
   check((await A.call('DELETE', `/api/users/${me}`)).status === 400, 'non ci si elimina da soli');
+  check((await A.call('PUT', '/api/portal/admin/portals/999999', { name: 'Inesistente', baseUrl: 'https://crm.example.com', adapter: 'solo-link' })).status === 404, 'portale inesistente: 404');
   const portals = async () => (await A.call('GET', '/api/portal/admin/portals')).body.portals;
   for (const p of await portals()) check((await A.call('DELETE', `/api/portal/admin/portals/${p.id}`)).status === 200, `portale eliminato: ${p.name}`);
 

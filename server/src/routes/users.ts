@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { sqlite } from '../db/connection.js';
 import { hashPassword } from '../db/init.js';
-import { HttpError, requireAuth, requirePermission, resolveAssignee } from '../middleware/auth.js';
+import { activeAssignee, HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
 import { recordFilesOf, setAsideFiles } from '../services/removed-files.js';
 import { transferPortfolio } from '../services/portfolio.js';
 import { isValidTaxCode } from '../services/client-identity.js';
@@ -306,7 +306,7 @@ usersRouter.post('/:id/transfer-portfolio', requirePermission('clients.assign'),
   if (isNaN(toId) || !fromId || fromId === toId) throw new HttpError(400, 'Seleziona un utente di origine diverso dal destinatario');
   const from = sqlite.prepare('SELECT id FROM users WHERE id = ?').get(fromId);
   if (!from) throw new HttpError(404, 'Utente di origine inesistente');
-  resolveAssignee(req.user!, toId); // destinatario esistente e attivo
+  activeAssignee(toId);
   const r = transferPortfolio(fromId, toId, req.user!.id, { includeMandates: req.body?.includeMandates === true });
   res.json({ ok: true, ...r });
 });

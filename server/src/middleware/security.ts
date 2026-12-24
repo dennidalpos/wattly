@@ -74,6 +74,8 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
   if (e?.type === 'entity.parse.failed') { res.status(400).json({ error: 'Dati inviati non validi' }); return; }
   if (e?.type === 'entity.too.large' || e?.code === 'LIMIT_FILE_SIZE') { res.status(413).json({ error: 'File o dati troppo grandi' }); return; }
   if (e?.code && String(e.code).startsWith('LIMIT_')) { res.status(400).json({ error: 'Caricamento non valido' }); return; }
+  // Il messaggio di sistema contiene il percorso del file sul server
+  if (e?.code === 'ENOENT' && status === 404) { res.status(404).json({ error: 'File non trovato' }); return; }
   if (status && status >= 400 && status < 500) { res.status(status).json({ error: e.message || 'Richiesta non valida' }); return; }
   console.error(`[API ERROR] ${req.method} ${req.originalUrl}`, err);
   res.status(500).json({ error: 'Errore interno del server: riprovare; se si ripete, avvisare l\'amministratore' });

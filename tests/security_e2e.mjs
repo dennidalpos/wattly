@@ -3,7 +3,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { adminSession, checker, removeData, requireServer, session, startServer, tempDataDir } from './helpers.mjs';
+import { DatabaseSync } from 'node:sqlite';
+import { adminSession, checker, localDay, removeData, requireServer, session, startServer, tempDataDir } from './helpers.mjs';
 import { fakeHeic } from './heic.mjs';
 
 // Cartella che inizia con un punto: gli scaricamenti devono funzionare anche lì (Express 5 di suo li rifiuta)
@@ -84,6 +85,36 @@ try {
   const other2 = session(srv.base, 'SecTest/1.0');
   await other2.login('altroagente', 'Provvisoria1', 'AgenteProva2027');
   for (const what of ['view', 'preview']) check((await other2.call('GET', `/api/media/${heic.id}/${what}`)).status === 403, `foto HEIC di un altro agente: ${what} negato`);
+  // Caricamenti rifiutati: nessun file lasciato, nemmeno la cartella
+  const folder = (id) => { const d = path.join(DATA, 'uploads', String(id)); return fs.existsSync(d) ? fs.readdirSync(d).length : -1; };
+  const sendTo = (who, id, extra = {}) => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries({ clientId: String(id), ...extra })) f.append(k, v);
+    f.append('files', new Blob(['%PDF-1.4']), 'prova.pdf');
+    return who.call('POST', '/api/media/upload', f);
+  };
+  const alien = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', displayName: 'SENZA FILE' })).body.client;
+  check((await sendTo(other2, alien.id)).status === 403 && folder(alien.id) === -1, 'allegato a un cliente altrui: negato prima di scrivere il file', folder(alien.id));
+  const before = folder(cl.id);
+  const badDay = await sendTo(A, cl.id, { expiryDate: 'domani' });
+  check(badDay.status === 400 && badDay.body.field === 'expiryDate' && folder(cl.id) === before, 'allegato con una data che non esiste: rifiutato, nessun file', JSON.stringify(badDay.body));
+  const dated = (await sendTo(A, cl.id, { expiryDate: '31/12/2027' })).body.files[0];
+  check(dated.expiryDate === '2027-12-31', 'allegato: data in forma standard', dated.expiryDate);
+  const patched = await A.call('PATCH', `/api/media/${dated.id}`, { expiryDate: '2027-02-30' });
+  check(patched.status === 400 && (await A.call('PATCH', `/api/media/${dated.id}`, { expiryDate: '' })).status === 200, 'allegato: data sbagliata rifiutata, vuota ammessa', patched.status);
+  // Cartella al posto del file: non si può leggere, ma la risposta arriva
+  const broken = path.join(DATA, 'uploads', dated.storedPath);
+  fs.rmSync(broken); fs.mkdirSync(broken);
+  const unread = await Promise.race([A.call('GET', `/api/media/${dated.id}/view`), new Promise((r) => setTimeout(() => r({ status: 'nessuna risposta' }), 8000))]);
+  check(unread.status >= 400 && !JSON.stringify(unread.body ?? '').includes(DATA.split(path.sep).at(-1)), 'file che non si legge: errore, senza il percorso sul server', `${unread.status} ${JSON.stringify(unread.body)}`);
+  // Fornitore ".." in modulistica: il file resta nella cartella della modulistica
+  const up5 = new FormData();
+  up5.append('supplierSlug', '..'); up5.append('category', 'CTE');
+  up5.append('file', new Blob(['%PDF-1.4']), 'fuori.pdf');
+  const slug = await A.call('POST', '/api/modulistica/upload', up5);
+  const strays = fs.readdirSync(DATA, { recursive: true }).map(String).filter((f) => f.endsWith('fuori.pdf') && !f.startsWith('modulistica'));
+  check(slug.status < 500 && strays.length === 0, 'modulistica: nessun file fuori dalla sua cartella', strays.join());
+
   // Indirizzi già presenti: solo quelli dei propri clienti
   await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'RISERVATO', nome: 'UNO', residenzaVia: 'VIA RISERVATA', residenzaCiv: '9', residenzaComune: 'MANTOVA', residenzaProv: 'MN' });
   const savedFor = async (who) => (await who.call('GET', '/api/map/saved?q=VIA%20RISERV')).body.suggestions.length;
@@ -115,6 +146,15 @@ try {
   const log = (await A.call('GET', '/api/audit')).body.rows;
   check(log.some((r) => r.path === '/api/media/upload' && r.userName === 'Amministratore'), 'registro: caricamenti con utente');
   check(log.some((r) => r.path === '/api/auth/login' && r.userName === 'admin'), 'registro: accesso con nome usato');
+  // Filtro per giorno: vale il giorno del PC, non quello UTC (in Italia mezzanotte e mezza è ancora ieri per UTC)
+  const now = new Date();
+  const logDb = new DatabaseSync(path.join(DATA, 'wattly.db'));
+  logDb.exec('PRAGMA busy_timeout = 5000');
+  for (const [d, h, m, name] of [[0, 0, 30, 'oggi-presto'], [-1, 23, 30, 'ieri-tardi']]) logDb.prepare("INSERT INTO audit_log (at, user_name, method, path, status) VALUES (?, 'Prova', 'POST', ?, 200)").run(new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, h, m).toISOString(), `/api/prova/${name}`);
+  logDb.close();
+  const onDay = async (from, to) => (await A.call('GET', `/api/audit?limit=500&from=${from}&to=${to}`)).body.rows.map((r) => r.path.split('/prova/')[1]).filter(Boolean).join();
+  check(await onDay(localDay(), localDay()) === 'oggi-presto' && await onDay(localDay(-1), localDay(-1)) === 'ieri-tardi', 'registro: il filtro per giorno segue l\'orologio del PC', `${await onDay(localDay(), localDay())} | ${await onDay(localDay(-1), localDay(-1))}`);
+  check((await A.call('GET', '/api/audit?from=domani')).status === 400, 'registro: giorno non valido rifiutato');
   const fail = await session(srv.base, 'SecTest/1.0').call('POST', '/api/auth/login', { login: 'admin', password: 'sbagliata' });
   check(fail.status === 401, 'login errato');
   check((await A.call('GET', '/api/audit?errors=1')).body.rows.some((r) => r.status === 401), 'registro: tentativo fallito');

@@ -4,6 +4,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { PORTAL_FILES_DIR, sqlite } from '../db/connection.js';
 import { canAccessAll, requireAuth, requirePermission } from '../middleware/auth.js';
+import { contentDisposition } from '../middleware/security.js';
 import { encryptSecret } from '../services/secrets.js';
 import { plugin } from '../plugins/index.js';
 import { getAccount, getPortal, lastRun, LINK_ONLY, listPortals } from '../services/portal-accounts.js';
@@ -12,6 +13,7 @@ import { ensurePortalMandate } from '../services/mandates.js';
 import { COMMISSION_ROWS, portalTotals, commissionFilter } from '../services/commissions.js';
 import { portalRowFilter, portalRowOrigin, scopeOf } from '../services/data-scope.js';
 import { portalPlansOf } from '../services/portal-plans.js';
+import { sendStoredFile } from '../services/stored-files.js';
 
 export const portalRouter = Router();
 portalRouter.use(requireAuth);
@@ -233,16 +235,14 @@ portalRouter.get('/commissions', (req, res) => {
   res.json({ year, totals, byMonth, bySupplier, plans, portals: portalTotals(all ? agent || null : user.id, chosen) });
 });
 
-portalRouter.get('/plans/:id/pdf', (req, res) => {
+portalRouter.get('/plans/:id/pdf', (req, res, next) => {
   const row = sqlite.prepare('SELECT user_id, gestore, pdf_path FROM commission_plans WHERE id = ?').get(Number(req.params.id)) as
     | { user_id: number; gestore: string; pdf_path: string | null }
     | undefined;
   if (!row?.pdf_path || (row.user_id !== req.user!.id && !canAccessAll(req.user!))) { res.status(404).json({ error: 'PDF non disponibile' }); return; }
   const full = path.resolve(PORTAL_FILES_DIR, row.pdf_path);
   if (!full.startsWith(path.resolve(PORTAL_FILES_DIR)) || !fs.existsSync(full)) { res.status(404).json({ error: 'PDF non disponibile' }); return; }
-  res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `inline; filename="${path.basename(full)}"`);
-  fs.createReadStream(full).pipe(res);
+  sendStoredFile(res, next, full, 'application/pdf', contentDisposition('inline', path.basename(full)));
 });
 
 // ---------------- Amministrazione portali ----------------
@@ -317,12 +317,14 @@ portalRouter.put('/admin/portals/:id', requirePermission('settings.manage'), (re
   if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message || 'Dati non validi', field: parsed.error.issues[0]?.path[0] }); return; }
   const d = parsed.data;
   const id = Number(req.params.id);
+  const portal = getPortal(id);
+  if (!portal) { res.status(404).json({ error: 'Portale inesistente' }); return; }
   const linked = (sqlite.prepare('SELECT COUNT(*) as c FROM portal_accounts WHERE portal_id = ?').get(id) as { c: number }).c;
   if (d.adapter === LINK_ONLY && linked > 0) {
     res.status(409).json({ error: 'Ci sono agenti collegati a questo portale: prima devono scollegare il loro accesso', field: 'adapter' });
     return;
   }
-  const stored = JSON.parse(getPortal(id)?.config_json || '{}') as { schedule?: unknown };
+  const stored = JSON.parse(portal.config_json || '{}') as { schedule?: unknown };
   sqlite
     .prepare('UPDATE portals SET name = ?, base_url = ?, adapter = ?, config_json = ?, active = ?, updated_at = ? WHERE id = ?')
     .run(d.name, d.baseUrl.replace(/\/$/, ''), d.adapter, JSON.stringify({ ...d.config, schedule: d.schedule ?? stored.schedule }), d.active ? 1 : 0, new Date().toISOString(), id);

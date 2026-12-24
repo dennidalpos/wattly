@@ -90,6 +90,16 @@ try {
   const titolare = r.body.user;
   check(titolare.role === 'admin' && titolare.roleName === 'Amministratore', 'secondo amministratore creato');
 
+  // "Riassegnare clienti" senza "vedere tutti i clienti": il cliente va a chi è stato scelto, solo se è attivo
+  await A.call('PUT', `/api/roles/${revisore.id}`, { permissions: ['audit.view', 'clients.assign'] });
+  const given = (await G.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'Ceduto', nome: 'Cliente' })).body.client;
+  r = await G.call('PATCH', `/api/clients/${given.id}/assign`, { assignedAgentId: 999999 });
+  check(r.status === 400, 'riassegnazione a un utente inesistente rifiutata', r.status);
+  r = await G.call('PATCH', `/api/clients/${given.id}/assign`, { assignedAgentId: titolare.id });
+  check(r.status === 200 && (await A.call('GET', `/api/clients/${given.id}`)).body.client.assignedAgentId === titolare.id, 'riassegnazione senza vedere tutti i clienti: arriva all\'agente scelto', r.status);
+  await A.call('DELETE', `/api/clients/${given.id}`);
+  await A.call('PUT', `/api/roles/${revisore.id}`, { permissions: ['audit.view', 'clients.all'] });
+
   // Trasferimento completo: clienti, pratiche, mandati e portale
   const cl = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', displayName: 'CLIENTE PROVA', cognome: 'Prova', nome: 'Cliente' })).body.client;
   const adminMandate = (await A.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: s2.id, codes: [{ code: 'ADM-2' }] })).body.mandate;

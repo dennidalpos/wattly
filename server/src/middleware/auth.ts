@@ -186,9 +186,13 @@ export class HttpError extends Error {
 export function resolveAssignee(user: AuthUser, requested: unknown): number {
   if (!canAccessAll(user)) return user.id;
   if (requested === undefined || requested === null || requested === '') return user.id;
+  return activeAssignee(requested);
+}
+
+/** Destinatario di clienti scelto da chi può riassegnarli: deve esistere ed essere attivo. */
+export function activeAssignee(requested: unknown): number {
   const id = Number(requested);
   if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'Utente assegnatario non valido');
-  if (id === user.id) return id;
   const row = sqlite.prepare('SELECT active FROM users WHERE id = ?').get(id) as { active: number } | undefined;
   if (!row) throw new HttpError(400, 'Utente assegnatario inesistente');
   if (!row.active) throw new HttpError(400, 'Non puoi assegnare clienti a un utente disattivato');

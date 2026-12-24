@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ZipArchive } from 'archiver';
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { eq } from 'drizzle-orm';
 import multer from 'multer';
 import { db, UPLOADS_DIR } from '../db/connection.js';
@@ -11,18 +11,28 @@ import { assertClientAccess, assertContractOfClient, assertSupplyPointOfClient, 
 import { contentDisposition, safeFileType } from '../middleware/security.js';
 import { heicPreview } from '../services/heic-preview.js';
 import { setAsideFiles } from '../services/removed-files.js';
-import { resolveStoredFile } from '../services/stored-files.js';
+import { dayOrNull } from '../services/form-dates.js';
+import { resolveStoredFile, sendStoredFile } from '../services/stored-files.js';
 
 export const mediaRouter = Router();
 mediaRouter.use(requireAuth);
 
 const ALLOWED_EXTS = new Set(['.pdf', '.jpg', '.jpeg', '.png', '.webp', '.heic', '.bmp', '.doc', '.docx', '.xlsx']);
 
+/** Cartella del cliente. I permessi si controllano prima di scrivere sul disco: `clientId` va inviato prima dei file. */
+async function clientFolder(req: Request): Promise<string> {
+  const clientId = Number(req.body?.clientId);
+  if (!clientId) throw new HttpError(400, 'clientId obbligatorio');
+  if (!(await assertClientAccess(clientId, req.user!))) throw new HttpError(403, 'Cliente non trovato o accesso negato');
+  const dir = path.join(UPLOADS_DIR, String(clientId));
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
 const storage = multer.diskStorage({
-  destination: (req, _file, cb) => {
-    const clientId = String(req.body?.clientId || req.query?.clientId || 'general').replace(/[^0-9a-z_-]/gi, '');
-    const dir = path.join(UPLOADS_DIR, clientId || 'general');
-    fs.mkdirSync(dir, { recursive: true });
+  destination: async (req, _file, cb) => {
+    let dir: string;
+    try { dir = await clientFolder(req); } catch (e) { cb(e as Error, ''); return; }
     cb(null, dir);
   },
   filename: (_req, file, cb) => {
@@ -49,15 +59,16 @@ const upload = multer({
 mediaRouter.post('/upload', upload.array('files', 15), async (req, res, next) => {
   try {
     const files = (req.files as Express.Multer.File[]) || [];
+    const drop = (list: Express.Multer.File[]) => { for (const f of list) fs.rmSync(f.path, { force: true }); };
     const clientId = Number(req.body?.clientId);
     if (!clientId) {
-      files.forEach((f) => { if (fs.existsSync(f.path)) fs.unlinkSync(f.path); });
+      drop(files);
       res.status(400).json({ error: 'clientId obbligatorio' });
       return;
     }
     const client = await assertClientAccess(clientId, req.user!);
     if (!client) {
-      files.forEach((f) => { if (fs.existsSync(f.path)) fs.unlinkSync(f.path); });
+      drop(files);
       res.status(403).json({ error: 'Cliente non trovato o accesso negato' });
       return;
     }
@@ -65,37 +76,45 @@ mediaRouter.post('/upload', upload.array('files', 15), async (req, res, next) =>
     // Utenza e pratica indicate devono appartenere allo stesso cliente
     let supplyPointId: number | null = null;
     let contractId: number | null = null;
+    let issueDate: string | null = null;
+    let expiryDate: string | null = null;
     try {
       supplyPointId = assertSupplyPointOfClient(req.body?.supplyPointId, clientId);
       contractId = assertContractOfClient(req.body?.contractId, clientId);
+      issueDate = dayOrNull(req.body?.issueDate, 'issueDate');
+      expiryDate = dayOrNull(req.body?.expiryDate, 'expiryDate');
     } catch (e) {
-      files.forEach((f) => { if (fs.existsSync(f.path)) fs.unlinkSync(f.path); });
+      drop(files);
       throw e;
     }
 
     const now = new Date().toISOString();
-    const created = [];
-    for (const f of files) {
-      const relStored = path.relative(UPLOADS_DIR, f.path);
-      const inserted = await db
-        .insert(mediaFiles)
-        .values({
-          clientId,
-          supplyPointId,
-          contractId,
-          category: req.body?.category || 'ALTRO',
-          originalName: f.originalname,
-          storedPath: relStored,
-          mimeType: safeFileType(f.originalname).type,
-          sizeBytes: f.size,
-          issueDate: req.body?.issueDate || null,
-          expiryDate: req.body?.expiryDate || null,
-          notes: req.body?.notes || null,
-          uploadedByUserId: req.user!.id,
-          createdAt: now
-        })
-        .returning();
-      created.push(inserted[0]);
+    const created: Array<typeof mediaFiles.$inferSelect> = [];
+    try {
+      for (const f of files) {
+        const inserted = await db
+          .insert(mediaFiles)
+          .values({
+            clientId,
+            supplyPointId,
+            contractId,
+            category: req.body?.category || 'ALTRO',
+            originalName: f.originalname,
+            storedPath: path.relative(UPLOADS_DIR, f.path),
+            mimeType: safeFileType(f.originalname).type,
+            sizeBytes: f.size,
+            issueDate,
+            expiryDate,
+            notes: req.body?.notes || null,
+            uploadedByUserId: req.user!.id,
+            createdAt: now
+          })
+          .returning();
+        created.push(inserted[0]);
+      }
+    } catch (e) {
+      drop(files.slice(created.length)); // senza la sua riga un file non si vedrebbe più
+      throw e;
     }
     res.status(201).json({ files: created });
   } catch (err) {
@@ -120,9 +139,7 @@ mediaRouter.get('/:id/view', async (req, res, next) => {
     }
     // Tipo dall'estensione del file, mai da quanto dichiarato al caricamento: un file non sicuro si scarica soltanto
     const ft = safeFileType(rows[0].originalName);
-    res.setHeader('Content-Type', ft.type);
-    res.setHeader('Content-Disposition', contentDisposition(ft.inline ? 'inline' : 'attachment', rows[0].originalName));
-    fs.createReadStream(filePath).pipe(res);
+    sendStoredFile(res, next, filePath, ft.type, contentDisposition(ft.inline ? 'inline' : 'attachment', rows[0].originalName));
   } catch (err) {
     next(err);
   }
@@ -194,14 +211,16 @@ mediaRouter.patch('/:id', async (req, res, next) => {
     // Fase 33: l'allegato si può collegare (o scollegare) a un'utenza o a una pratica dello stesso cliente
     const supplyPointId = b.supplyPointId !== undefined ? assertSupplyPointOfClient(b.supplyPointId || null, rows[0].clientId) : rows[0].supplyPointId;
     const contractId = b.contractId !== undefined ? assertContractOfClient(b.contractId || null, rows[0].clientId) : rows[0].contractId;
+    // Una data già salvata e non cambiata resta com'è
+    const day = (k: 'issueDate' | 'expiryDate') => (b[k] === undefined || b[k] === rows[0][k] ? rows[0][k] : dayOrNull(b[k], k));
     await db
       .update(mediaFiles)
       .set({
         supplyPointId,
         contractId,
         category: b.category ?? rows[0].category,
-        issueDate: b.issueDate !== undefined ? (b.issueDate || null) : rows[0].issueDate,
-        expiryDate: b.expiryDate !== undefined ? (b.expiryDate || null) : rows[0].expiryDate,
+        issueDate: day('issueDate'),
+        expiryDate: day('expiryDate'),
         notes: b.notes !== undefined ? (b.notes || null) : rows[0].notes
       })
       .where(eq(mediaFiles.id, id));

@@ -13,8 +13,8 @@ import { sqlite, UPLOADS_DIR } from '../db/connection.js';
 import { can, HttpError, requireAuth, type AuthUser } from '../middleware/auth.js';
 import { contentDisposition, safeFileType } from '../middleware/security.js';
 import { setAsideFiles } from '../services/removed-files.js';
-import { resolveStoredFile } from '../services/stored-files.js';
-import { parseDateFlexible } from '../../../shared/src/validators.js';
+import { resolveStoredFile, sendStoredFile } from '../services/stored-files.js';
+import { dayOrNull } from '../services/form-dates.js';
 
 export const recordFilesRouter = Router();
 recordFilesRouter.use(requireAuth);
@@ -64,13 +64,6 @@ function fileOf(req: Request, write: boolean): FileRow {
   return f;
 }
 
-function expiryOf(v: unknown): string | null {
-  const s = String(v ?? '').trim();
-  if (!s) return null;
-  const iso = parseDateFlexible(s)?.iso;
-  if (!iso) throw new HttpError(400, `Data non valida: ${s}`, { field: 'expiryDate' });
-  return iso;
-}
 const categoryOf = (v: unknown): string => (CATEGORIES.includes(String(v)) ? String(v) : 'ALTRO');
 
 const upload = multer({
@@ -112,7 +105,7 @@ recordFilesRouter.post('/', beforeUpload, upload.array('files', 15), (req, res) 
   const files = (req.files as Express.Multer.File[]) || [];
   let expiry: string | null;
   try {
-    expiry = expiryOf(req.body?.expiryDate);
+    expiry = dayOrNull(req.body?.expiryDate, 'expiryDate');
     if (files.length === 0) throw new HttpError(400, 'Nessun file ricevuto');
   } catch (e) {
     for (const f of files) fs.rmSync(f.path, { force: true });
@@ -127,22 +120,22 @@ recordFilesRouter.post('/', beforeUpload, upload.array('files', 15), (req, res) 
 recordFilesRouter.patch('/:id', (req, res) => {
   const f = fileOf(req, true);
   const b = req.body || {};
+  // Prima il controllo: con una data sbagliata non si salva nemmeno il resto
+  const expiry = dayOrNull(b.expiryDate, 'expiryDate');
   if (b.category !== undefined) sqlite.prepare('UPDATE record_files SET category = ? WHERE id = ?').run(categoryOf(b.category), f.id);
-  if (b.expiryDate !== undefined) sqlite.prepare('UPDATE record_files SET expiry_date = ? WHERE id = ?').run(expiryOf(b.expiryDate), f.id);
+  if (b.expiryDate !== undefined) sqlite.prepare('UPDATE record_files SET expiry_date = ? WHERE id = ?').run(expiry, f.id);
   if (b.notes !== undefined) sqlite.prepare('UPDATE record_files SET notes = ? WHERE id = ?').run(String(b.notes ?? '').trim().slice(0, 2000) || null, f.id);
   res.json({ file: sqlite.prepare(`SELECT ${COLUMNS} FROM record_files WHERE id = ?`).get(f.id) });
 });
 
-recordFilesRouter.get('/:id/:mode', (req, res) => {
+recordFilesRouter.get('/:id/:mode', (req, res, next) => {
   const mode = req.params.mode;
   if (mode !== 'view' && mode !== 'download') throw new HttpError(404, 'Risorsa API inesistente');
   const f = fileOf(req, false);
   const file = resolveStoredFile({ storedPath: f.stored_path });
   if (!file) throw new HttpError(404, 'File allegato non trovato nell\'archivio interno');
   const type = safeFileType(f.original_name);
-  res.setHeader('Content-Type', type.type);
-  res.setHeader('Content-Disposition', contentDisposition(mode === 'view' && type.inline ? 'inline' : 'attachment', f.original_name));
-  fs.createReadStream(file).pipe(res);
+  sendStoredFile(res, next, file, type.type, contentDisposition(mode === 'view' && type.inline ? 'inline' : 'attachment', f.original_name));
 });
 
 recordFilesRouter.delete('/:id', (req, res) => {

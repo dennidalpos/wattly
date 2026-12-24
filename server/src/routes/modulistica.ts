@@ -7,6 +7,7 @@ import { MODULISTICA_DIR, sqlite } from '../db/connection.js';
 import { HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
 import { contentDisposition, safeFileType } from '../middleware/security.js';
 import { computeOfferStatus } from '../services/offer-status.js';
+import { dayOrNull } from '../services/form-dates.js';
 import { documentFilter, documentOrigin, scopeOf } from '../services/data-scope.js';
 import { dropThumbnails, hasThumbnail, thumbnail } from '../services/thumbnails.js';
 import { localDayOf } from '../../../shared/src/local-day.js';
@@ -18,7 +19,8 @@ const ALLOWED_MOD_EXTS = new Set(['.pdf', '.xlsx', '.xls', '.docx', '.doc', '.cs
 
 const modStorage = multer.diskStorage({
   destination: (req, _file, cb) => {
-    const slug = String(req.body?.supplierSlug || 'generale').replace(/[^a-zA-Z0-9._-]/g, '_');
+    // Mai solo punti: ".." uscirebbe dalla cartella della modulistica
+    const slug = String(req.body?.supplierSlug || 'generale').replace(/[^a-zA-Z0-9._-]/g, '_').replace(/^\.+/, '_');
     const dir = path.join(MODULISTICA_DIR, slug);
     fs.mkdirSync(dir, { recursive: true });
     cb(null, dir);
@@ -205,7 +207,13 @@ modulisticaRouter.post('/upload', requirePermission('modulistica.manage'), modUp
   const supplierLabel = catalogName || String(req.body?.supplierLabel || 'Generale').trim();
   const category = String(req.body?.category || 'CTE').trim().toUpperCase();
   const folderPath = String(req.body?.folderPath || category).trim();
-  const expiryDate = String(req.body?.expiryDate || '').trim() || null;
+  let expiryDate: string | null;
+  try {
+    expiryDate = dayOrNull(req.body?.expiryDate, 'expiryDate');
+  } catch (e) {
+    fs.rmSync(req.file.path, { force: true });
+    throw e;
+  }
   const offerStatus = computeOfferStatus(expiryDate);
   const ext = path.extname(req.file.originalname).replace('.', '').toUpperCase() || 'FILE';
   const sizeKb = Math.max(1, Math.round(req.file.size / 1024));

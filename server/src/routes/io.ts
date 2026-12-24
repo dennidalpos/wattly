@@ -211,7 +211,8 @@ ioRouter.get('/backup/db', requirePermission('backup.manage'), (_req, res, next)
     snapshotDatabase(tmpBackup);
     // dotfiles: la cartella dati può stare in un percorso con cartelle che iniziano con un punto
     res.download(tmpBackup, backupName, { dotfiles: 'allow' }, (err) => {
-      if (fs.existsSync(tmpBackup)) fs.unlinkSync(tmpBackup);
+      // Con lo scaricamento interrotto il file può essere ancora in uso: si riprova, senza fermare il server
+      fs.rm(tmpBackup, { force: true, maxRetries: 10, retryDelay: 300 }, (e) => { if (e) console.error('[Backup] copia temporanea non eliminata:', e.message); });
       if (err && !res.headersSent) next(err);
     });
   } catch (err) {
