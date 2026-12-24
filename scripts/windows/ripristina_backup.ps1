@@ -5,6 +5,7 @@
 #   .\scripts\windows\ripristina_backup.ps1 -Backup "D:\backup_wattly" -Elenco         -> mostra le copie disponibili
 # Versione installata (Setup.exe): lo script è in %LOCALAPPDATA%\Programs\Wattly\scripts\windows e ripristina %LOCALAPPDATA%\Wattly\data.
 # La cartella dati attuale non viene cancellata: viene rinominata in data_prima_del_ripristino_<data>.
+# Se il ripristino si interrompe (es. manca la corrente) basta rilanciare lo stesso comando prima di avviare Wattly.
 param(
   [Parameter(Mandatory = $true)][string]$Backup,
   [string]$Copia = '',
@@ -12,53 +13,124 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $app = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
+# Solo la versione installata ha Node nella propria cartella: i suoi dati stanno fuori dal programma
+$nodeInterno = Join-Path $app 'node\node.exe'
+$installata = Test-Path $nodeInterno
+$data = if ($installata) { Join-Path $env:LOCALAPPDATA 'Wattly\data' } else { Join-Path $app 'data' }
+$nuovi = "${data}_ripristino_in_corso" # copia ancora da finire: non diventa mai data
+$pronti = "${data}_ripristino_pronto"   # copia completa: prende questo nome solo alla fine
+$node = if ($installata) { $nodeInterno } else { (Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source }
+
+# Controllo completo con il SQLite di Node, in sola lettura. Una copia in modalità WAL si apre come immutabile: altrimenti SQLite le
+# creerebbe accanto i file -wal e -shm. I valori fuori dai vincoli (NULL value in...) non sono danni: il gestionale li apre comunque.
+# Niente virgolette doppie nel codice: PowerShell 5.1 le perderebbe passandolo a Node.
+$controllo = @'
+let esito;
+try {
+  const { DatabaseSync } = require('node:sqlite');
+  let p = process.argv[1];
+  if (process.argv[2] === 'wal') p = 'file:' + (p.startsWith('\\\\') ? '//' : '///') + encodeURI(p.replaceAll('\\', '/')).replace(/[?#]/g, encodeURIComponent) + '?immutable=1';
+  const db = new DatabaseSync(p, { readOnly: true });
+  const danni = db.prepare('PRAGMA integrity_check(100000)').all().map((r) => r.integrity_check)
+    .filter((m) => m !== 'ok' && !/^(\S+ value in|CHECK constraint failed in) /.test(m));
+  const tabelle = db.prepare('SELECT name FROM sqlite_master').all().map((r) => r.name);
+  const nostre = ['users', 'clients', 'contracts', 'suppliers', 'app_settings'].every((n) => tabelle.includes(n));
+  esito = danni.length ? 'danneggiata' : nostre ? 'ok' : 'estranea';
+} catch (e) {
+  // Node senza SQLite, file occupato (5) o non apribile (14): non dice nulla sulla copia
+  esito = !e.errcode || [5, 14].includes(e.errcode & 255) ? 'parziale' : 'danneggiata';
+}
+console.log('esito=' + esito);
+'@
+# Esito: ok, parziale (Node non utilizzabile: controllate solo intestazione e dimensione), danneggiata, estranea (non è di Wattly)
+function Test-Copia([string]$file) {
+  try {
+    $f = [IO.File]::Open($file, 'Open', 'Read', 'ReadWrite')
+    try { $b = New-Object byte[] 100; $n = $f.Read($b, 0, 100); $dimensione = $f.Length } finally { $f.Dispose() }
+  } catch { return 'danneggiata' }
+  if ($n -ne 100 -or [Text.Encoding]::ASCII.GetString($b, 0, 16) -cne "SQLite format 3`0") { return 'danneggiata' }
+  # Dimensione prevista: byte per pagina (1 vuol dire 65536) per numero di pagine, che vale solo se i due contatori coincidono
+  $pagina = [int]$b[16] * 256 + $b[17]; if ($pagina -eq 1) { $pagina = 65536 }
+  $pagine = [long]$b[28] * 16777216 + [long]$b[29] * 65536 + [long]$b[30] * 256 + $b[31]
+  if ([BitConverter]::ToInt32($b, 24) -eq [BitConverter]::ToInt32($b, 92) -and $dimensione -lt $pagina * $pagine) { return 'danneggiata' }
+  if (-not $node) { return 'parziale' }
+  $ErrorActionPreference = 'Continue' # con Stop, PowerShell 5.1 si ferma se Node scrive un avviso
+  try { $r = & $node --no-warnings -e $controllo $file $(if ($b[18] -eq 2) { 'wal' } else { '-' }) 2>$null } catch { $r = '' }
+  if ("$r" -match 'esito=(\w+)') { return $Matches[1] }
+  return 'parziale'
+}
+$motivo = @{ danneggiata = 'danneggiata o incompleta'; estranea = 'non è un database di Wattly' }
+
+if (-not $Elenco) {
+  # Stessa porta usata dal gestionale: 3000, o quella indicata con PORT
+  $porta = if ($env:PORT -as [int]) { [int]$env:PORT } else { 3000 }
+  if (Get-NetTCPConnection -LocalPort $porta -State Listen -ErrorAction SilentlyContinue) {
+    Write-Host "Wattly è in esecuzione (porta $porta): chiuderlo prima del ripristino." -ForegroundColor Red; exit 1
+  }
+  # Ripristino precedente interrotto dopo aver spostato i dati: se la copia nuova è completa si finisce, altrimenti si rimettono i dati di prima
+  if (-not (Test-Path $data) -and ((Test-Path $pronti) -or (Test-Path $nuovi))) {
+    try {
+      Write-Host 'Trovato un ripristino interrotto: la cartella dati manca.' -ForegroundColor Yellow
+      if ((Test-Path $pronti) -and (Test-Copia (Join-Path $pronti 'wattly.db')) -in 'ok', 'parziale') {
+        Rename-Item $pronti (Split-Path -Leaf $data)
+        Write-Host 'La copia era completa: ripristino interrotto portato a termine. Ora si può avviare Wattly.' -ForegroundColor Green
+        Write-Host 'Per ripristinare una copia diversa, rilanciare il comando.'
+        exit 0
+      }
+      $prima = Get-ChildItem (Split-Path -Parent $data) -Directory -Filter 'data_prima_del_ripristino_*' | Sort-Object Name -Descending | Select-Object -First 1
+      if ($prima) { Rename-Item $prima.FullName (Split-Path -Leaf $data); Write-Host "Rimessi al loro posto i dati di prima (erano in $($prima.Name))." -ForegroundColor Yellow }
+    } catch {
+      Write-Host "Recupero non riuscito: $($_.Exception.Message)" -ForegroundColor Red
+      Write-Host 'Nessun dato è stato eliminato: rilanciare lo stesso comando prima di avviare Wattly.' -ForegroundColor Yellow
+      exit 1
+    }
+  }
+}
+
 $dbDir = Join-Path $Backup 'db'
 if (-not (Test-Path $dbDir)) { Write-Host "Cartella non valida: manca $dbDir" -ForegroundColor Red; exit 1 }
 $copie = Get-ChildItem $dbDir -Filter 'wattly_*.db' | Sort-Object Name -Descending
-if ($Elenco) { $copie | Select-Object Name, @{ n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } } | Format-Table -AutoSize; exit 0 }
 if (-not $copie) { Write-Host 'Nessuna copia del database nel backup' -ForegroundColor Red; exit 1 }
+if ($Elenco) {
+  $stati = $motivo + @{ ok = 'utilizzabile'; parziale = 'da verificare (solo controllo rapido)' }
+  $copie | Select-Object Name, @{ n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } }, @{ n = 'Stato'; e = { $stati[(Test-Copia $_.FullName)] } } | Format-Table -AutoSize -Wrap
+  exit 0
+}
 # Senza -Copia si prende l'ultima copia automatica: i file .db messi a mano nella cartella si usano solo indicandoli
 $automatiche = @($copie | Where-Object Name -match '^wattly_\d{4}-\d{2}-\d{2}_\d{6}\.db$')
-# Una copia rimasta a metà non inizia come un database SQLite
-function Test-Copia($file) {
-  try {
-    $f = [IO.File]::Open($file.FullName, 'Open', 'Read', 'ReadWrite')
-    try { $b = New-Object byte[] 16; $n = $f.Read($b, 0, 16) } finally { $f.Dispose() }
-    return $n -eq 16 -and [Text.Encoding]::ASCII.GetString($b) -ceq "SQLite format 3`0"
-  } catch { return $false }
-}
 $scelta = $null
+$esito = ''
 if ($Copia) {
   $scelta = $copie | Where-Object Name -eq $Copia
-  if ($scelta -and -not (Test-Copia $scelta)) { Write-Host "La copia $Copia non è utilizzabile: non è un database leggibile. Indicarne un'altra (elenco con -Elenco)" -ForegroundColor Red; exit 1 }
+  if ($scelta) { $esito = Test-Copia $scelta.FullName }
+  if ($motivo[$esito]) { Write-Host "La copia $Copia non è utilizzabile: $($motivo[$esito]). Indicarne un'altra (elenco con -Elenco)" -ForegroundColor Red; exit 1 }
 } else {
   foreach ($c in $automatiche) {
-    if (Test-Copia $c) { $scelta = $c; break }
-    Write-Host "Copia $($c.Name) non utilizzabile (non è un database leggibile): si passa alla precedente" -ForegroundColor Yellow
+    $esito = Test-Copia $c.FullName
+    if (-not $motivo[$esito]) { $scelta = $c; break }
+    Write-Host "Copia $($c.Name) non utilizzabile ($($motivo[$esito])): si passa alla precedente" -ForegroundColor Yellow
   }
   if ($automatiche -and -not $scelta) { Write-Host 'Nessuna copia automatica utilizzabile nel backup' -ForegroundColor Red; exit 1 }
 }
 if (-not $scelta -and -not $Copia) { Write-Host 'Nessuna copia automatica: indicare quale usare con -Copia (elenco con -Elenco)' -ForegroundColor Red; exit 1 }
 if (-not $scelta) { Write-Host "Copia $Copia non trovata (usa -Elenco)" -ForegroundColor Red; exit 1 }
 
-if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) {
-  Write-Host 'Wattly è in esecuzione (porta 3000): chiuderlo prima del ripristino.' -ForegroundColor Red; exit 1
-}
-
-# Solo la versione installata ha Node nella propria cartella: i suoi dati stanno fuori dal programma
-$installata = Test-Path (Join-Path $app 'node\node.exe')
-$data = if ($installata) { Join-Path $env:LOCALAPPDATA 'Wattly\data' } else { Join-Path $app 'data' }
+if ($esito -eq 'parziale') { Write-Host 'Controllo completo della copia non possibile (Node non disponibile o copia occupata): controllate solo intestazione e dimensione.' -ForegroundColor Yellow }
 $stamp = Get-Date -Format 'yyyy-MM-dd_HHmmss'
 Write-Host "Ripristino da: $($scelta.FullName)"
 $ok = Read-Host 'Confermi? La cartella dati attuale verrà rinominata (non cancellata). Scrivi SI'
 if ($ok -ne 'SI') { Write-Host 'Annullato.'; exit 0 }
 
 # Si prepara tutto in una cartella accanto e la si scambia alla fine: un ripristino interrotto non lascia mai dati a metà in data
-$nuovi = "${data}_ripristino_in_corso"
+function Remove-Resti {
+  if (Test-Path $nuovi) { Remove-Item $nuovi -Recurse -Force }
+  # Prima perde il nome di copia completa: un'eliminazione interrotta non deve sembrare una copia pronta
+  if (Test-Path $pronti) { Rename-Item $pronti (Split-Path -Leaf $nuovi); Remove-Item $nuovi -Recurse -Force }
+}
 $precedenti = Join-Path (Split-Path -Parent $data) "data_prima_del_ripristino_$stamp"
 $spostati = $false
 try {
-  if (Test-Path $nuovi) { Remove-Item $nuovi -Recurse -Force } # rimasta da un ripristino interrotto
+  Remove-Resti # di un ripristino interrotto
   New-Item -ItemType Directory $nuovi | Out-Null
   Copy-Item $scelta.FullName (Join-Path $nuovi 'wattly.db')
   $chiave = Join-Path $Backup 'chiave\.secret.key'
@@ -67,15 +139,20 @@ try {
     $src = Join-Path $Backup "file\$n"
     if (Test-Path $src) { Copy-Item $src (Join-Path $nuovi $n) -Recurse; Write-Host "Ripristinati i file: $n" }
   }
+  # Su disco davvero, non solo nella memoria di Windows: se manca la corrente una copia pronta deve essere intera
+  foreach ($file in Get-ChildItem $nuovi -Recurse -File -Force) {
+    try { $f = [IO.File]::Open($file.FullName, 'Open', 'Write', 'ReadWrite, Delete'); try { $f.Flush($true) } finally { $f.Dispose() } } catch [UnauthorizedAccessException] { } # file di sola lettura
+  }
+  Rename-Item $nuovi (Split-Path -Leaf $pronti)
   if (Test-Path $data) { Rename-Item $data (Split-Path -Leaf $precedenti); $spostati = $true; Write-Host "Dati attuali spostati in data_prima_del_ripristino_$stamp" }
-  Rename-Item $nuovi (Split-Path -Leaf $data)
+  Rename-Item $pronti (Split-Path -Leaf $data)
 } catch {
   Write-Host "Ripristino non riuscito: $($_.Exception.Message)" -ForegroundColor Red
   if ($spostati) {
     try { Rename-Item $precedenti (Split-Path -Leaf $data) }
-    catch { Write-Host "Rimettere a mano i dati di prima: rinominare $precedenti in $(Split-Path -Leaf $data)" -ForegroundColor Red; exit 1 }
+    catch { Write-Host "I dati di prima sono in $precedenti. Rilanciare lo stesso comando prima di avviare Wattly: finirà il ripristino" -ForegroundColor Red; exit 1 }
   }
-  Remove-Item $nuovi -Recurse -Force -ErrorAction SilentlyContinue
+  try { Remove-Resti } catch { } # si tolgono al prossimo ripristino
   Write-Host 'I dati attuali sono rimasti come prima.' -ForegroundColor Yellow
   exit 1
 }

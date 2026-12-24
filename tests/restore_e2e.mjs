@@ -1,0 +1,287 @@
+// Ripristino da una copia (scripts/windows/ripristina_backup.ps1) con PowerShell 5.1 e, se c'è, PowerShell 7: lo script vero, copiato in
+// programmi finti con dati inventati. Le interruzioni sono vere: il processo si chiude da solo in un punto preciso, come se mancasse la corrente.
+import { spawn, spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { APP, checker, removeData } from './helpers.mjs';
+
+const t = checker();
+if (process.platform !== 'win32') { console.log('RIPRISTINO E2E: TUTTO OK (solo Windows, saltato)'); process.exit(0); }
+const PORT = 3421; // libera: sulla 3000 può esserci il gestionale vero
+const BUSY = 3422;
+const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_ripristino_'));
+const SCRIPT = path.join(APP, 'scripts', 'windows', 'ripristina_backup.ps1');
+const SYSTEM = path.join(process.env.SystemRoot, 'System32');
+const PS51 = path.join(SYSTEM, 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+const shells = [['5.1', PS51]];
+const ps7 = spawnSync('where.exe', ['pwsh.exe'], { encoding: 'utf8' }).stdout?.split(/\r?\n/)[0];
+if (ps7) shells.push(['7', ps7]);
+const OLD = 'wattly_2027-01-10_130000.db';
+const NEW = 'wattly_2027-01-11_130000.db';
+const DAMAGED = /danneggiata o incompleta/;
+
+const write = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };
+const read = (...p) => { try { return fs.readFileSync(path.join(...p), 'utf8'); } catch { return null; } };
+/** Percorsi e contenuti di una cartella: dice se qualcosa è cambiato. */
+const state = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).map(String).sort()
+  .map((f) => [f, path.join(dir, f)]).map(([f, p]) => (fs.statSync(p).isFile() ? `${f}:${crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex')}` : f)).join('\n') : 'manca');
+
+// Database inventati con le tabelle vere; `mark` dice da quale copia vengono i dati
+const SCHEMA = fs.readFileSync(path.join(APP, 'server', 'src', 'db', 'schema-sql.ts'), 'utf8').match(/`([\s\S]+)`/)[1];
+function database(file, mark, { schema = SCHEMA, wal = false } = {}) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const db = new DatabaseSync(`${file}.tmp`);
+  if (wal) db.exec('PRAGMA journal_mode = WAL');
+  db.exec(`${schema}; CREATE TABLE prova (id INTEGER PRIMARY KEY, testo TEXT); CREATE INDEX prova_testo ON prova(testo);
+    WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3000) INSERT INTO prova SELECT i, '${mark} riga inventata ' || i FROM n`);
+  if (!wal) db.exec(`VACUUM INTO '${file}'`); // come il backup automatico
+  db.close();
+  if (wal) fs.renameSync(`${file}.tmp`, file); else fs.rmSync(`${file}.tmp`);
+}
+function mark(dir) {
+  const file = path.join(dir, 'wattly.db');
+  if (!fs.existsSync(file)) return null;
+  const db = new DatabaseSync(file, { readOnly: true });
+  try { return db.prepare('SELECT testo FROM prova WHERE id = 1').get().testo.split(' ')[0]; } catch { return 'illeggibile'; } finally { db.close(); }
+}
+const GOOD = path.join(ROOT, 'buone');
+for (const name of ['attuale', 'vecchia', 'nuova']) database(path.join(GOOD, `${name}.db`), name);
+database(path.join(GOOD, 'wal.db'), 'wal', { wal: true });
+database(path.join(GOOD, 'altro.db'), 'altro', { schema: 'SELECT 1' });
+const good = (name) => path.join(GOOD, `${name}.db`);
+const bytes = fs.readFileSync(good('nuova'));
+const BAD = {
+  pagine: Buffer.concat([bytes.subarray(0, bytes.length >> 1), Buffer.alloc(8192, 0x5a), bytes.subarray((bytes.length >> 1) + 8192)]),
+  troncata: bytes.subarray(0, bytes.length >> 1),
+  intestazione: Buffer.concat([Buffer.alloc(100), bytes.subarray(100)])
+};
+const PROGRAM = path.join(ROOT, 'Programs', 'Wattly'); // versione installata, con il suo Node
+fs.mkdirSync(path.join(PROGRAM, 'node'), { recursive: true });
+fs.copyFileSync(process.execPath, path.join(PROGRAM, 'node', 'node.exe'));
+fs.cpSync(SCRIPT, path.join(PROGRAM, 'scripts', 'windows', 'ripristina_backup.ps1'));
+
+let count = 0;
+/** Programma, dati attuali e copie (una vecchia e una nuova, buone) in cartelle proprie, con spazi e accenti nei nomi. */
+function setup([version, exe], { installed = false } = {}) {
+  const base = path.join(ROOT, `prova ${++count} è`);
+  const app = installed ? PROGRAM : path.join(base, 'progetto');
+  const home = installed ? path.join(base, 'Wattly') : app;
+  const s = { version, exe, base, home, installed, data: path.join(home, 'data'), backup: path.join(base, 'copie'), script: path.join(app, 'scripts', 'windows', 'ripristina_backup.ps1') };
+  if (!installed) fs.cpSync(SCRIPT, s.script);
+  fs.mkdirSync(s.data, { recursive: true });
+  fs.copyFileSync(good('attuale'), path.join(s.data, 'wattly.db'));
+  write(path.join(s.data, '.secret.key'), 'chiave attuale');
+  write(path.join(s.data, 'uploads', 'attuale.txt'), 'attuale');
+  s.db = path.join(s.backup, 'db');
+  fs.mkdirSync(s.db, { recursive: true });
+  fs.copyFileSync(good('vecchia'), path.join(s.db, OLD));
+  fs.copyFileSync(good('nuova'), path.join(s.db, NEW));
+  write(path.join(s.backup, 'chiave', '.secret.key'), 'chiave copiata');
+  write(path.join(s.backup, 'file', 'uploads', '1', 'documento.txt'), 'documento copiato');
+  write(path.join(s.backup, 'file', 'https', 'password.txt'), 'inventata');
+  fs.chmodSync(path.join(s.backup, 'file', 'https', 'password.txt'), 0o444); // un file di sola lettura non ferma il ripristino
+  s.before = state(s.data);
+  return s;
+}
+const beside = (s, prefix) => fs.readdirSync(s.home).filter((f) => f.startsWith(prefix));
+const aside = (s) => beside(s, 'data_prima_del_ripristino_');
+const leftovers = (s) => beside(s, 'data_ripristino_');
+const unchanged = (s) => state(s.data) === s.before && !aside(s).length && !leftovers(s).length;
+/** Dati della copia `name` al loro posto, quelli di prima intatti accanto. */
+const restored = (s, name) => mark(s.data) === name && read(s.data, '.secret.key') === 'chiave copiata' && read(s.data, 'uploads', '1', 'documento.txt') === 'documento copiato'
+  && read(s.data, 'https', 'password.txt') === 'inventata' && !fs.existsSync(path.join(s.data, 'uploads', 'attuale.txt'))
+  && aside(s).length === 1 && state(path.join(s.home, aside(s)[0])) === s.before && !leftovers(s).length;
+
+/** Esegue lo script. `before`: comandi PowerShell eseguiti prima, nello stesso processo (sostituiscono un comando per interromperlo o osservarlo). */
+function run(s, args = [], { answer = 'SI', port = PORT, node = true, before = '' } = {}) {
+  const env = { ...process.env, LOCALAPPDATA: s.installed ? s.base : path.join(s.base, 'locale'), TEMP: ROOT, TMP: ROOT, POWERSHELL_TELEMETRY_OPTOUT: '1', POWERSHELL_UPDATECHECK: 'Off' };
+  // PSModulePath di PowerShell 7 farebbe caricare i suoi moduli alla 5.1
+  for (const k of Object.keys(env)) if (['PSMODULEPATH', 'PORT', 'PATH'].includes(k.toUpperCase())) delete env[k];
+  env.PATH = [...(node && !s.installed ? [path.dirname(process.execPath)] : []), SYSTEM].join(path.delimiter);
+  if (port) env.PORT = String(port);
+  const quote = (x) => (x.startsWith('-') ? x : `'${x.replaceAll("'", "''")}'`);
+  const all = ['-Backup', s.backup, ...args];
+  const command = before ? ['-Command', `${before}\n& ${quote(s.script)} ${all.map(quote).join(' ')}; exit $LASTEXITCODE`] : ['-File', s.script, ...all];
+  return new Promise((resolve) => {
+    const proc = spawn(s.exe, ['-NoProfile', '-ExecutionPolicy', 'Bypass', ...command], { env, windowsHide: true, timeout: 90_000 });
+    const out = [];
+    for (const stream of [proc.stdout, proc.stderr]) stream.on('data', (d) => out.push(d));
+    proc.stdin.on('error', () => undefined); // chiuso prima di leggere la risposta
+    proc.stdin.end(`${answer}\r\n`);
+    proc.on('error', (e) => { out.push(Buffer.from(e.message)); });
+    proc.on('close', (code) => { resolve({ code, out: Buffer.concat(out).toString('latin1') }); });
+  });
+}
+const DIE = '[Diagnostics.Process]::GetCurrentProcess().Kill(); Start-Sleep 30';
+const YES = "function global:Read-Host { 'SI' }\n";
+/** Il processo si chiude appena prima del comando `name` se la condizione (sui suoi argomenti $a) è vera. */
+const dieBefore = (name, condition) => `${YES}function global:${name} { $a = $args; if (${condition}) { ${DIE} }; Microsoft.PowerShell.Management\\${name} @args }\n`;
+const psPath = (p) => `'${p.replaceAll("'", "''")}'`;
+const dieInGap = (s) => dieBefore('Rename-Item', `-not (Test-Path ${psPath(s.data)})`);
+
+const scenarios = {
+  async 'ripristino normale'(sh, check) {
+    const s = setup(sh);
+    const copies = state(s.backup);
+    const r = await run(s);
+    check(r.code === 0 && restored(s, 'nuova'), 'database, chiave e file ripristinati, dati di prima conservati', r);
+    check(state(s.backup) === copies, 'cartella delle copie non toccata', r);
+    check(!/controllate solo/.test(r.out), 'controllo completo eseguito', r);
+  },
+  async 'versione installata'(sh, check) {
+    const s = setup(sh, { installed: true });
+    fs.writeFileSync(path.join(s.db, NEW), BAD.pagine);
+    const r = await run(s);
+    check(r.code === 0 && restored(s, 'vecchia') && r.out.includes(NEW), 'dati in %LOCALAPPDATA%, controllo con il Node incluso', r);
+  },
+  async 'copie danneggiate'(sh, check) {
+    for (const [kind, content] of Object.entries(BAD)) {
+      const s = setup(sh);
+      fs.writeFileSync(path.join(s.db, NEW), content);
+      let r = await run(s, ['-Copia', NEW]);
+      check(r.code === 1 && DAMAGED.test(r.out) && unchanged(s), `${kind}: rifiutata con -Copia, dati non toccati`, r);
+      r = await run(s);
+      check(r.code === 0 && r.out.includes(NEW) && restored(s, 'vecchia'), `${kind}: si passa alla copia precedente`, r);
+    }
+  },
+  async 'nessuna copia buona'(sh, check) {
+    const s = setup(sh);
+    for (const f of [OLD, NEW]) fs.writeFileSync(path.join(s.db, f), BAD.pagine);
+    const r = await run(s);
+    check(r.code === 1 && unchanged(s), 'si ferma, dati non toccati', r);
+  },
+  async 'altro database'(sh, check) {
+    const s = setup(sh);
+    fs.copyFileSync(good('altro'), path.join(s.db, 'wattly_altro.db'));
+    const r = await run(s, ['-Copia', 'wattly_altro.db']);
+    check(r.code === 1 && /un database di Wattly/.test(r.out) && unchanged(s), 'non di Wattly: rifiutato, dati non toccati', r);
+  },
+  async 'elenco e copia in modalità WAL'(sh, check) {
+    const s = setup(sh);
+    fs.writeFileSync(path.join(s.db, OLD), BAD.pagine);
+    fs.copyFileSync(good('altro'), path.join(s.db, 'wattly_altro.db'));
+    fs.copyFileSync(good('wal'), path.join(s.db, 'wattly_wal #1.db'));
+    const copies = state(s.backup);
+    let r = await run(s, ['-Elenco'], { port: BUSY });
+    const line = (name) => r.out.split(/\r?\n/).find((l) => l.startsWith(name)) || '';
+    check(r.code === 0 && / utilizzabile/.test(line(NEW)) && DAMAGED.test(line(OLD)) && /un database di Wattly/.test(line('wattly_altro.db')), 'dice quali copie sono utilizzabili, anche a gestionale acceso', r);
+    check(/ utilizzabile/.test(line('wattly_wal')) && state(s.backup) === copies && unchanged(s), 'copia WAL controllata senza lasciare file accanto', r);
+    r = await run(s, ['-Copia', 'wattly_wal #1.db']);
+    check(r.code === 0 && restored(s, 'wal') && state(s.backup) === copies, 'copia WAL ripristinata', r);
+  },
+  async 'senza Node'(sh, check) {
+    const s = setup(sh);
+    fs.writeFileSync(path.join(s.db, NEW), BAD.troncata);
+    const list = await run(s, ['-Elenco'], { node: false });
+    check(/da verificare/.test(list.out) && DAMAGED.test(list.out), 'elenco: controllo rapido, dichiarato', list);
+    const r = await run(s, [], { node: false });
+    check(r.code === 0 && restored(s, 'vecchia') && /controllate solo intestazione e dimensione/.test(r.out), 'la copia tronca si riconosce, il ripristino riesce e lo dice', r);
+  },
+  async 'richieste non valide'(sh, check) {
+    const s = setup(sh);
+    let r = await run(s, [], { answer: 'no' });
+    check(r.code === 0 && /Annullato/.test(r.out) && unchanged(s), 'risposta diversa da SI: annullato', r);
+    r = await run(s, ['-Copia', 'wattly_manca.db']);
+    check(r.code === 1 && /non trovata/.test(r.out) && unchanged(s), 'copia inesistente: rifiutata', r);
+    fs.rmSync(s.db, { recursive: true });
+    r = await run(s);
+    check(r.code === 1 && /Cartella non valida/.test(r.out) && unchanged(s), 'cartella delle copie non valida: rifiutata', r);
+  },
+  async 'gestionale acceso'(sh, check) {
+    const s = setup(sh);
+    let r = await run(s, [], { port: BUSY });
+    check(r.code === 1 && r.out.includes(`porta ${BUSY}`) && unchanged(s), 'porta occupata: si ferma, dati non toccati', r);
+    // Senza PORT conta la 3000: qui la risposta di Windows è finta, il gestionale vero non c'entra
+    r = await run(s, [], { port: 0, before: `${YES}function global:Get-NetTCPConnection { param($LocalPort, $State) if ($LocalPort -eq 3000) { 'acceso' } }\n` });
+    check(r.code === 1 && r.out.includes('porta 3000') && unchanged(s), 'senza PORT si controlla la porta 3000', r);
+  },
+  async 'interrotto durante la copia'(sh, check) {
+    const s = setup(sh);
+    await run(s, [], { before: dieBefore('Copy-Item', "\"$a\" -like '*uploads*'") });
+    check(state(s.data) === s.before && leftovers(s).join() === 'data_ripristino_in_corso', 'dati non toccati, copia a metà riconoscibile');
+    const r = await run(s);
+    check(r.code === 0 && restored(s, 'nuova'), 'rilanciato: si rifà da capo', r);
+  },
+  async 'interrotto durante la copia, senza dati attuali'(sh, check) {
+    const s = setup(sh);
+    fs.rmSync(s.data, { recursive: true });
+    await run(s, [], { before: dieBefore('Copy-Item', "\"$a\" -like '*uploads*'") });
+    const r = await run(s, [], { answer: 'no' });
+    check(!fs.existsSync(s.data) && leftovers(s).join() === 'data_ripristino_in_corso', 'una copia a metà non diventa mai data', r);
+  },
+  async 'interrotto prima di spostare i dati'(sh, check) {
+    const s = setup(sh);
+    await run(s, [], { before: dieBefore('Rename-Item', "\"$($a[1])\" -like 'data_prima*'") });
+    check(state(s.data) === s.before && !aside(s).length && leftovers(s).length === 1, 'dati ancora al loro posto');
+    // Interrotto di nuovo mentre toglie i resti: ciò che rimane non deve sembrare una copia completa
+    await run(s, [], { before: dieBefore('Remove-Item', '$true') });
+    check(state(s.data) === s.before && leftovers(s).join() === 'data_ripristino_in_corso', 'i resti perdono il nome di copia completa prima di essere tolti');
+    const r = await run(s);
+    check(r.code === 0 && restored(s, 'nuova'), 'rilanciato: si rifà da capo', r);
+  },
+  async 'interrotto tra i due scambi finali'(sh, check) {
+    const s = setup(sh);
+    await run(s, [], { before: dieInGap(s) });
+    check(!fs.existsSync(s.data) && aside(s).length === 1, 'interruzione avvenuta: data manca');
+    let r = await run(s, [], { port: BUSY });
+    check(r.code === 1 && !fs.existsSync(s.data), 'con il gestionale acceso non si recupera nulla', r);
+    fs.renameSync(s.backup, `${s.backup}_scollegate`); // disco delle copie scollegato: il recupero non ne ha bisogno
+    r = await run(s, [], { answer: '' });
+    check(r.code === 0 && /portato a termine/.test(r.out) && restored(s, 'nuova'), 'rilanciato: finisce da solo, dati di prima conservati', r);
+  },
+  async 'versione installata, interrotta tra i due scambi finali'(sh, check) {
+    const s = setup(sh, { installed: true });
+    await run(s, [], { before: dieInGap(s) });
+    const missing = !fs.existsSync(s.data);
+    const r = await run(s, [], { answer: '' });
+    check(missing && r.code === 0 && restored(s, 'nuova'), 'rilanciato: finisce da solo', r);
+  },
+  async 'copia pronta rovinata dopo l\'interruzione'(sh, check) {
+    const s = setup(sh);
+    await run(s, [], { before: dieInGap(s) });
+    const ready = leftovers(s)[0];
+    fs.writeFileSync(path.join(s.home, ready, 'wattly.db'), BAD.pagine);
+    let r = await run(s, [], { answer: 'no' });
+    check(state(s.data) === s.before && !aside(s).length, 'tornano i dati di prima', r);
+    r = await run(s);
+    check(r.code === 0 && restored(s, 'nuova'), 'e il ripristino si può rifare', r);
+  },
+  async 'interrotto dalla versione precedente dello script'(sh, check) {
+    // Lo script di prima lasciava la copia, completa o no, con il nome di quella a metà
+    const s = setup(sh);
+    fs.renameSync(s.data, path.join(s.home, 'data_prima_del_ripristino_2027-01-12_090000'));
+    fs.mkdirSync(path.join(s.home, 'data_ripristino_in_corso'));
+    fs.copyFileSync(good('nuova'), path.join(s.home, 'data_ripristino_in_corso', 'wattly.db'));
+    const r = await run(s, [], { answer: 'no' });
+    check(state(s.data) === s.before && !aside(s).length, 'tornano i dati di prima', r);
+  },
+  async 'errore nello scambio finale'(sh, check) {
+    const s = setup(sh);
+    const r = await run(s, [], { before: `${YES}function global:Rename-Item { if ($args[1] -eq 'data' -and "$($args[0])" -notlike '*data_prima*') { throw 'errore di prova' }; Microsoft.PowerShell.Management\\Rename-Item @args }\n` });
+    check(r.code === 1 && unchanged(s), 'tornano i dati di prima, senza resti', r);
+  }
+};
+
+const busy = net.createServer((c) => c.destroy());
+try {
+  await new Promise((resolve, reject) => { busy.once('error', reject); busy.listen(BUSY, '127.0.0.1', resolve); });
+  const queue = shells.flatMap((sh) => Object.entries(scenarios).map(([name, fn]) => ({ sh, name, fn })));
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    for (let q = queue.shift(); q; q = queue.shift()) {
+      const { sh, name, fn } = q;
+      const check = (ok, label, r) => { t.check(ok, `[${sh[0]}] ${name}: ${label}`, ok || !r ? '' : `\n     codice ${r.code}: ${r.out.trim()}`); };
+      try { await fn(sh, check); } catch (e) { check(false, `prova interrotta (${e.message})`); }
+    }
+  }));
+} catch (e) {
+  t.check(false, 'prova interrotta', e.message);
+} finally {
+  busy.close();
+  await removeData(ROOT);
+}
+console.log(t.ok ? 'RIPRISTINO E2E: TUTTO OK' : 'RIPRISTINO E2E: ERRORI');
+process.exitCode = t.ok ? 0 : 1;

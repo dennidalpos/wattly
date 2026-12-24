@@ -120,6 +120,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
 - **Restore**: with Wattly stopped, run `scripts/windows/ripristina_backup.ps1 -Backup "<backup folder>"` (`-Elenco` lists the copies; without a choice it
   uses the latest). The current `data` folder is not deleted: it is renamed `data_prima_del_ripristino_<date>`,
   only once the copy is complete. Unusable database copies are skipped, and the script says so.
+  If the restore is interrupted (a power cut, for example), run the same command again **before** starting Wattly.
   In the installed version, close Wattly from the Start menu and run:
 
   ```powershell
