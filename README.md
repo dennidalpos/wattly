@@ -316,6 +316,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
 - **Menu**: items and groups are in `web/src/App.tsx` (`daily`, `groups`), and the `Ctrl+K` search reads them from there. Page addresses stay the same when an item changes name or group (`to` in `HubTab`).
   A page that reads filters from its address takes `linkFilters` in `HubTab`, so a link with filters applies even when the page is already open; when the page itself changes them it passes `state: OWN_FILTERS`.
 - **Saving and downloads**: download files with `useDownload`, which reports a failure. After a save, reload the list outside the `try` of the save: a failed reload must not look like a failed save.
+- **Dates**: get a day (today, an expiry) with `localDay` or `localDayOf` from `shared/src/local-day.ts`, never with `toISOString()`, which is UTC and still gives yesterday after midnight.
 - **Getting started**: the rules are in `shared/src/first-steps.ts` (tested in `server/test/first-steps.test.ts`), the texts in `web/src/components/FirstSteps.tsx`. They guide, they never block.
 - **Addresses and map**: every request to OpenStreetMap goes through the queue in `server/src/services/geocoding.ts`, one per second at most and never at every letter. Address fields use `AddressSearch`.
   Tests use a fake service (`WATTLY_GEOCODER_URL`), never the real one.

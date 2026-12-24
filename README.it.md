@@ -342,6 +342,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   bloccare il tasto Indietro), non tornare a `BrowserRouter`.
 - **Menu**: voci e gruppi sono in `web/src/App.tsx` (`daily`, `groups`); la ricerca `Ctrl+K` li legge da lì. Gli indirizzi delle pagine non cambiano quando una voce cambia nome o gruppo (`to` in `HubTab`).
   Una pagina che legge filtri dall'indirizzo prende `linkFilters` in `HubTab`, così un link con filtri vale anche se è già aperta; quando è lei a cambiarli passa `state: OWN_FILTERS`.
+- **Date**: un giorno (oggi, una scadenza) si ricava con `localDay` o `localDayOf` di `shared/src/local-day.ts`, mai con `toISOString()`, che è in UTC e dopo mezzanotte dà ancora ieri.
 - **Primi passi**: le regole sono in `shared/src/first-steps.ts` (prove in `server/test/first-steps.test.ts`), i testi in `web/src/components/FirstSteps.tsx`. Guidano, non bloccano.
 - **Indirizzi e mappa**: tutte le richieste a OpenStreetMap passano dalla coda di `server/src/services/geocoding.ts`, al massimo una al secondo e mai a ogni lettera. I campi indirizzo usano `AddressSearch`.
   Le prove usano un servizio finto (`WATTLY_GEOCODER_URL`), mai quello vero.
