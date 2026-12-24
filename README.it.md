@@ -215,7 +215,7 @@ Ogni voce ha il suo tipo, che è anche un filtro: *Campo errato* (con il valore 
 Se non si trova, si scrive a mano. La ricerca a ogni lettera non c'è perché le regole di OpenStreetMap la vietano.
 
 **Mappa forniture**: si apre su tutti i punti; anche l'icona accanto a un indirizzo lo mostra su una mappa ([Leaflet](https://leafletjs.com), © OpenStreetMap contributors). A OpenStreetMap si invia solo
-l'indirizzo, mai i campi con nome e codici del cliente (per questo nella via non vanno scritti nomi), e la posizione trovata resta salvata. L'**aggiornamento veloce** cerca gli indirizzi nuovi e quelli non esatti fermi da oltre 30 giorni; il **completo** li ricontrolla tutti. Partono, uno al secondo, solo dopo la conferma.
+l'indirizzo, mai i campi con nome e codici del cliente (un nome dopo una virgola nella via viene tolto, ma è meglio non scriverne), e la posizione trovata resta salvata. L'**aggiornamento veloce** cerca gli indirizzi nuovi e quelli non esatti fermi da oltre 30 giorni; il **completo** li ricontrolla tutti. Partono, uno al secondo, solo dopo la conferma.
 Il colore distingue privati, aziende e condomini; pieno è il civico, chiaro la sola via, vuoto il solo comune; il numero dice quanti indirizzi stanno nello stesso punto. Il civico si trova solo dove OpenStreetMap lo conosce.
 Con *Sposta il segno* si mette il punto a mano, e nessuna ricerca lo cambia più. Gli indirizzi non trovati con esattezza sono in *Da sanare*. Anche le immagini della mappa arrivano da OpenStreetMap. Si spegne tutto in **Impostazioni → Organizzazione**.
 

@@ -33,7 +33,7 @@ const fake = http.createServer((req, res) => {
 await new Promise<void>((r) => fake.listen(0, '127.0.0.1', r));
 process.env.WATTLY_GEOCODER_URL = `http://127.0.0.1:${(fake.address() as AddressInfo).port}/search`;
 const { sqlite } = await import('../src/db/connection.js');
-const { locate, mainNumber, needsQuickUpdate, placeByHand, placeKey, placeOf, suggest } = await import('../src/services/geocoding.js');
+const { locate, mainNumber, needsQuickUpdate, placeByHand, placeKey, placeOf, publicStreet, suggest } = await import('../src/services/geocoding.js');
 const { formatAddress } = await import('../src/services/address.js');
 const { logoType } = await import('../src/services/supplier-logos.js');
 const { getComuniList } = await import('../../shared/src/comuni-belfiore.js');
@@ -108,6 +108,19 @@ test('comuni veri: tutti riconosciuti, con la stessa chiave di sempre', () => {
   assert.equal(placeKey(placeOf('Via Roma 1 (scala B), 46100 Mantova (MN)')!), 'VIA ROMA 1|MANTOVA|MN');
   assert.equal(placeKey(placeOf("VIA PO 3, 42100 REGGIO NELL'EMILIA (RE)")!), 'VIA PO 3|REGGIO NELL EMILIA|RE');
   assert.equal(placeOf('VIA PO 3, 46034 BORGO VIRGILIO (EX VIRGILIO) (MN)')?.city, 'BORGO VIRGILIO (EX VIRGILIO)');
+});
+test('i nomi scritti nella via non escono; numeri, località e chiavi conservate restano', async () => {
+  for (const [a, b] of [
+    ['VIA ROMA 5, ROSSI', 'VIA ROMA 5'], ['VIA ROMA 5, ROSSI MARIO, CASCINA BELLA', 'VIA ROMA 5 CASCINA BELLA'], ['ROSSI MARIO, VIA ROMA 5', 'VIA ROMA 5'], ['VIA ROMA 5 - ROSSI', 'VIA ROMA 5'],
+    ['VIA ROMA, 5', 'VIA ROMA 5'], ['VIA ROMA, 5/B', 'VIA ROMA 5/B'], ['VIA ROMA, 5 BIS', 'VIA ROMA 5 BIS'], ['VIA ROMA 10/7', 'VIA ROMA 10/7'], ['VIA SCALA 3 INT. 4', 'VIA SCALA 3'], ['VIA ROMA 5 C/O ROSSI', 'VIA ROMA 5'],
+    ['LOC. MONTE, 3', 'LOC. MONTE 3'], ['VIA 4 NOVEMBRE 10', 'VIA 4 NOVEMBRE 10'], ["VIA DELL'ARTE 2", "VIA DELL'ARTE 2"], ['SAN MARTINO 8', 'SAN MARTINO 8'], ['', '']
+  ]) assert.equal(publicStreet(a), b, a);
+  assert.equal(placeKey(placeOf('VIA ROMA 5, ROSSI, MANTOVA (MN)')!), 'VIA ROMA 5 ROSSI|MANTOVA|MN', 'la chiave non cambia');
+  const n = asked.length;
+  await locate('VIA NUOVA 5, ROSSI, MANTOVA (MN)');
+  await suggest({ via: 'VIA NUOVA, ROSSI', civico: '5 C/O ROSSI', cap: '', comune: 'MANTOVA', provincia: 'MN' });
+  assert.ok(asked.length > n && !asked.slice(n).some((u) => /ROSSI/i.test(u)), asked.slice(n).join(' '));
+  asked.length = 0;
 });
 test('numero principale dei civici doppi', () => {
   for (const [a, b] of [['VIA X 345/7', 'VIA X 345'], ['VIA X 345 7', 'VIA X 345'], ['VIA X 35/001', 'VIA X 35'], ['VIA X 24/C', 'VIA X 24'], ['VIA X 80E', 'VIA X 80'], ['VIA X 6 bis', 'VIA X 6'], ['VIA X 55', 'VIA X 55'], ['VIA 4 NOVEMBRE', 'VIA 4 NOVEMBRE'], ['VIA 25 APRILE 5', 'VIA 25 APRILE 5'], ['VIA X', 'VIA X']]) assert.equal(mainNumber(a), b);

@@ -223,7 +223,7 @@ Each item has its type, which is also a filter: *Wrong field* (with the value en
 If it is not found, type it by hand. There is no search at every letter because OpenStreetMap's rules forbid it.
 
 **Supply map**: it opens on all the points; the icon beside an address also shows it on a map ([Leaflet](https://leafletjs.com), © OpenStreetMap contributors). Only the address is sent to OpenStreetMap,
-never the client's name or code fields (so do not write names in the street field), and the position found is saved. The **quick update** looks up new addresses and inexact ones older than 30 days; the **full update** checks them all again. Both run, one per second, only after you confirm.
+never the client's name or code fields (a name after a comma in the street field is left out, but it is better not to write any), and the position found is saved. The **quick update** looks up new addresses and inexact ones older than 30 days; the **full update** checks them all again. Both run, one per second, only after you confirm.
 Colours tell private clients from businesses and condominiums; a full marker is the house number, a light one the street only, an empty one the town only; the number says how many addresses share the point. House numbers are found only where OpenStreetMap has them.
 *Move the marker* places a point by hand, and no search changes it afterwards. Addresses not found exactly are listed in *To fix*. Map images come from OpenStreetMap too. Switch it all off in **Settings → Organization**.
 

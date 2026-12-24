@@ -24,6 +24,22 @@ interface Place { street: string; postalcode: string; city: string; prov: string
 const notTown = (city: string, prov?: string): boolean =>
   /\d|\bc\/o\b|^presso\b|\b(?:int|interno|citofono|snc)\b|^scala\s+\S{1,2}$/i.test(city) || (prov ? city.split(')').length > city.split('(').length : /[()]/.test(city));
 
+/** Via senza parentesi, "presso" e interni. */
+const withoutExtras = (street: string): string =>
+  street.replace(/\s*\(.*$/, '').replace(/\s*,?\s*\b(?:c\/o|presso)\s.*$/i, '').replace(/(\d\S*)\s*,?\s*\b(?:int|interno|scala|citofono)\b.*$/i, '$1').trim();
+
+const PLACE_WORD = /^(?:via|viale|v\.?le|vicolo|piazza|piazzale|p\.?zz?a|p\.?le|corso|c\.so|largo|strada|str|stradello|contrada|c\.da|localit[aà]'?|loc|frazione|fraz|fr|borgo|borgata|cascina|corte|quartiere|rione|lungo\w*|galleria|salita|discesa|traversa|vocabolo|zona|area|circonvallazione|s\.?[sp]\.?)(?![a-zà-ú])/i;
+const HOUSE_NUMBER = /(?:^|\s)(\d+(?:\s*[/-]\s*\w{1,4}|\s*(?:bis|ter|quater|[a-z]))?)$/i;
+/**
+ * La via da mandare fuori: dopo una virgola o un trattino resta solo ciò che è un luogo ("LOC. MONTE") o un civico, mai un nome
+ * ("VIA ROMA 5, ROSSI"). Solo per la richiesta: la chiave delle posizioni conservate continua a usare la via com'è scritta.
+ */
+export function publicStreet(street: string): string {
+  const parts = withoutExtras(street).split(/\s*[,;]\s*|\s+[-–]\s+/).filter(Boolean);
+  const places = parts.some((p) => PLACE_WORD.test(p));
+  return parts.map((p, i) => (PLACE_WORD.test(p) || (!places && i === 0) ? p : HOUSE_NUMBER.exec(p)?.[1] ?? '')).filter(Boolean).join(' ');
+}
+
 /** Da "Via Roma 1 (scala B), 46100 Mantova (MN)" alle sole parti da cercare; null se manca il comune. */
 export function placeOf(address: string): Place | null {
   const s = String(address || '').trim().replace(/\s+/g, ' ');
@@ -36,7 +52,7 @@ export function placeOf(address: string): Place | null {
   if (/\d/.test(m[2]) && /^(?:\D*\d){3,7}\D*$/.test(cap)) { last = last.slice(cap.length); m = parse(); }
   // Senza virgola è un comune solo se ha il CAP o la provincia: altrimenti è una via
   if (!m[2] || (cut < 0 && !m[1] && !m[3]) || notTown(m[2], m[3])) return null;
-  const street = (cut < 0 ? '' : s.slice(0, cut)).replace(/\s*\(.*$/, '').replace(/\s*,?\s*\b(?:c\/o|presso)\s.*$/i, '').replace(/(\d\S*)\s*,?\s*\b(?:int|interno|scala|citofono)\b.*$/i, '$1').trim();
+  const street = withoutExtras(cut < 0 ? '' : s.slice(0, cut));
   return { street, postalcode: m[1] || '', city: m[2], prov: (m[3] || '').toUpperCase() };
 }
 
@@ -150,13 +166,14 @@ export async function locate(address: string, { refresh = false, dropManual = fa
   const known = stored?.source === 'manuale' ? undefined : stored;
   const line = refresh ? 'bulk' : 'urgent';
   const find = async (street: string) => (await ask({ street, city: p.city, ...(p.postalcode ? { postalcode: p.postalcode } : {}) }, p.prov, line))[0];
-  let hit = p.street ? await find(p.street) : undefined;
-  if (p.street && !sameNumber(p.street, hit?.address.house_number) && mainNumber(p.street) !== p.street) {
-    const main = await find(mainNumber(p.street));
-    if (!hit || sameNumber(p.street, main?.address.house_number)) hit = main;
+  const wanted = publicStreet(p.street);
+  let hit = wanted ? await find(wanted) : undefined;
+  if (wanted && !sameNumber(wanted, hit?.address.house_number) && mainNumber(wanted) !== wanted) {
+    const main = await find(mainNumber(wanted));
+    if (!hit || sameNumber(wanted, main?.address.house_number)) hit = main;
   }
   let pos: Position | null = null;
-  if (hit) pos = { lat: hit.lat, lon: hit.lon, precision: sameNumber(p.street, hit.address.house_number) ? 'civico' : 'via', source: 'servizio' };
+  if (hit) pos = { lat: hit.lat, lon: hit.lon, precision: sameNumber(wanted, hit.address.house_number) ? 'civico' : 'via', source: 'servizio' };
   // Non più trovato: il punto di prima resta buono
   else if (known) pos = { ...known, precision: known.precision ?? 'via' };
   else {
@@ -209,10 +226,11 @@ function townOf(h: Hit): ComuneIstat | null {
 /** Fino a cinque indirizzi simili a quello scritto: una sola richiesta, mai a ogni lettera (lo vietano le regole del servizio). */
 export async function suggest(q: AddressQuery): Promise<Suggestion[]> {
   assertMapsOn();
-  const street = [q.via, q.civico].filter(Boolean).join(' ');
-  if (q.via.length < 3) throw new HttpError(400, 'Scrivi almeno il nome della via', { field: 'via' });
+  const street = publicStreet([withoutExtras(q.via), /^\d+(?:\s*[/-]\s*\w{1,4}|\s*(?:bis|ter|quater|[a-z])(?![a-z]))?/i.exec(q.civico)?.[0]].filter(Boolean).join(' '));
+  const city = notTown(q.comune) ? '' : q.comune;
+  if (q.via.length < 3 || !street) throw new HttpError(400, 'Scrivi almeno il nome della via', { field: 'via' });
   const prov = q.provincia.toUpperCase();
-  const hits = await ask(q.comune ? { street, city: q.comune, layer: 'address' } : { q: street, layer: 'address' }, prov, 'urgent');
+  const hits = await ask(city ? { street, city, layer: 'address' } : { q: street, layer: 'address' }, prov, 'urgent');
   const out = new Map<string, Suggestion>();
   for (const h of hits) {
     const road = h.address.road || h.address.pedestrian || h.address.square || h.address.footway || h.address.path;
