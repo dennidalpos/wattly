@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowRightLeft, RefreshCw } from 'lucide-react';
 import { api } from '../../api/client';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Checkbox, Button, CardHeader, cardClass, Input, LoadError, PageSkeleton, Select, useToast } from '../../components/ui';
@@ -66,7 +65,7 @@ export function TransfersPage() {
   return (
     <div className="grid lg:grid-cols-2 gap-4">
       <form onSubmit={doTransfer} className={cardClass}>
-        <CardHeader icon={<ArrowRightLeft className="w-4 h-4 text-brand" aria-hidden="true" />} title={tr('Trasferisci tutto il portafoglio')} info={tr('Quando un agente lascia il team o i suoi clienti li ha caricati un altro utente.')} />
+        <CardHeader title={tr('Trasferisci tutto il portafoglio')} info={tr('Quando un agente lascia il team o i suoi clienti li ha caricati un altro utente.')} />
         <div className="p-4 space-y-3 text-xs">
           <div className="grid grid-cols-2 gap-2">
             <Select required value={transfer.from} onChange={(e) => setTransfer({ ...transfer, from: e.target.value })} aria-label={tr('Da')}>
@@ -86,7 +85,7 @@ export function TransfersPage() {
       </form>
 
       <form onSubmit={doAssign} className={cardClass}>
-        <CardHeader icon={<RefreshCw className="w-4 h-4 text-brand" aria-hidden="true" />} title={tr('Riassegna un singolo cliente')} />
+        <CardHeader title={tr('Riassegna un singolo cliente')} />
         <div className="p-4 space-y-3 text-xs">
           <Input value={assign.filter} onChange={(e) => setAssign({ ...assign, filter: e.target.value })} placeholder={tr('Cerca cliente…')} aria-label={tr('Cerca clienti')} />
           <div className="grid grid-cols-2 gap-2">

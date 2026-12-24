@@ -5,7 +5,7 @@ import { api, ApiError, type Permission, fieldErrorOf } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { fmtDateTime } from '../context/PortalContext';
 import { ColumnPicker } from '../components/ui/ColumnPicker';
-import { Checkbox, Button, DataTable, Field, IconButton, Input, SearchInput, Select, SidePanel, Textarea, useDataTable, useFormSnapshot, useToast, type DataColumn, CardHeader, cardClass, LoadError, PageSkeleton } from '../components/ui';
+import { Notice, Checkbox, Button, DataTable, Field, IconButton, Input, SearchInput, Select, SidePanel, Textarea, useDataTable, useFormSnapshot, useToast, type DataColumn, CardHeader, cardClass, LoadError, PageSkeleton } from '../components/ui';
 import { useConfirm } from '../components/ui/ConfirmDialog';
 import { countClients, countContracts, countMandates } from '../lib/format';
 import { tr } from '../i18n';
@@ -118,7 +118,7 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
       }
     >
       <form id="user-form" onSubmit={save} className="space-y-5 text-xs">
-        {err && !err.field && <div role="alert" className="p-2.5 rounded-md bg-rose-50 border border-rose-200 text-rose-800 font-medium">{err.text}</div>}
+        {err && !err.field && <Notice tone="error">{err.text}</Notice>}
         <fieldset className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <legend className="font-semibold text-sm text-slate-800 mb-2">{tr('Accesso')}</legend>
           <Field label={tr('Username (per l\'accesso) *')} error={errOf('username')}>
@@ -257,7 +257,6 @@ function RolesSection({ roles, permissions, myRoleId, onChanged }: { roles: Role
           return (
             <div key={r.id} className={cardClass}>
               <CardHeader
-                icon={<Shield className="w-4 h-4 text-brand" aria-hidden="true" />}
                 title={r.isSystem ? tr(r.name) : r.name}
                 count={`${r.users} ${r.users === 1 ? tr('utente') : tr('utenti')}`}
                 info={r.description}
@@ -444,11 +443,11 @@ export function UsersAdminPage() {
     <div className="space-y-5">
       {/* Resta in vista scorrendo: contiene la password provvisoria da comunicare */}
       {(msg || err) && (
-        <div role="status" className={`sticky top-2 z-20 p-3 rounded-md border text-xs font-medium shadow-sm flex items-start gap-3 ${err ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800'}`}>
+        <Notice role="status" tone={err ? 'error' : 'success'} className="sticky top-2 z-20 shadow-sm flex items-start gap-3">
           <span className="flex-1 select-all">{err || msg}</span>
           {orphanOf != null && <Link to={`/impostazioni/trasferimenti?da=${orphanOf}`} className="underline">{tr('Trasferisci i clienti')}</Link>}
           <IconButton label={tr('Chiudi')} onClick={() => flash('')}><X className="w-4 h-4" /></IconButton>
-        </div>
+        </Notice>
       )}
 
       {handover && (

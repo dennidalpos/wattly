@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, FileUp, Loader2, Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowLeft, FileUp, Loader2, Plus, Save, Trash2 } from 'lucide-react';
 import { AddressSearch } from '../components/address/AddressSearch';
 import { api, ApiError, can } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { missingClient, type MissingKey } from '@shared/missing-data';
 import { validateCF, validateIBAN, validatePIVA } from '@shared/validators';
 import { missingLabels, useConfirmMissing } from '../components/records/useConfirmMissing';
-import { Button, Field, fieldErrorClass, IconButton, Input, Select, useAllowLeave, useToast, useUnsavedChanges, CardHeader, PageHeader, cardClass } from '../components/ui';
+import { Notice, Button, Field, fieldErrorClass, IconButton, Input, Select, useAllowLeave, useToast, useUnsavedChanges, CardHeader, PageHeader, cardClass } from '../components/ui';
 import { EXAMPLE } from '../lib/examples';
 import { tr } from '../i18n';
 
@@ -291,7 +291,7 @@ export function NewClientFromDocPage() {
       </label>
 
       {err && (
-        <div ref={errRef} role="alert" className="p-3 rounded-md bg-rose-50 border border-rose-200 text-rose-800 font-medium flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <Notice ref={errRef} tone="error" className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <span>{err}</span>
           {dupId && (
             <>
@@ -303,27 +303,26 @@ export function NewClientFromDocPage() {
               )}
             </>
           )}
-        </div>
+        </Notice>
       )}
 
       {res && (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
           <div className="space-y-4">
             {res.isScan ? (
-              <div className="p-3 rounded-md bg-amber-50 border border-amber-200 text-amber-900 font-medium">{res.message}</div>
+              <Notice tone="warning">{res.message}</Notice>
             ) : (
-              <div className="p-3 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-900">
+              <Notice tone="success">
                 {tr('Documento letto{{v}}{{v2}}{{v3}}{{v4}}. I campi in verde sono stati letti dal documento.', { v: res.analysis?.supplier ? ` · ${res.analysis.supplier}` : '', v2: res.analysis?.docDate ? tr(' · emesso il {{docDate}}', { docDate: fmtDate(res.analysis.docDate) }) : '', v3: res.analysis?.offerName ? tr(' · offerta {{offerName}}', { offerName: res.analysis.offerName }) : '', v4: res.analysis?.ceExpiry ? tr(' · condizioni economiche fino al {{ceExpiry}}', { ceExpiry: fmtDate(res.analysis.ceExpiry) }) : '' })}
-              </div>
+              </Notice>
             )}
 
             {!res.isScan && res.analysis?.ocr && (
-              <div className="p-3 rounded-md bg-amber-50 border border-amber-200 text-amber-900 font-medium">{tr('Dati letti da una foto o scansione: confronta con il documento ogni cifra, soprattutto POD, PDR e codice fiscale.')}</div>
+              <Notice tone="warning">{tr('Dati letti da una foto o scansione: confronta con il documento ogni cifra, soprattutto POD, PDR e codice fiscale.')}</Notice>
             )}
 
             {res.duplicates.length > 0 && (
-              <div className="p-3 rounded-md bg-amber-50 border border-amber-300 text-amber-900 space-y-1.5">
-                <div className="font-semibold flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" /> {tr('Possibile cliente già presente')}</div>
+              <Notice tone="warning" title={tr('Possibile cliente già presente')} className="space-y-1.5">
                 {res.duplicates.map((d, i) => (
                   <div key={i} className="flex flex-wrap items-center gap-2">
                     <span><b>{d.displayName}</b> — {d.reason}</span>
@@ -337,7 +336,7 @@ export function NewClientFromDocPage() {
                     )}
                   </div>
                 ))}
-              </div>
+              </Notice>
             )}
 
             <div className={cardClass}>

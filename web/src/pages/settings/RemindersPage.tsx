@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { BellRing, Save, Send } from 'lucide-react';
+import { Save, Send } from 'lucide-react';
 import { api, fieldErrorOf, type FieldError } from '../../api/client';
-import { Button, CardHeader, Checkbox, Field, Input, LoadError, PageSkeleton, Select, cardClass, useFormSnapshot, useToast } from '../../components/ui';
+import { Notice, Button, CardHeader, Checkbox, Field, Input, LoadError, PageSkeleton, Select, cardClass, useFormSnapshot, useToast } from '../../components/ui';
 import { locale, tr } from '../../i18n';
 
 interface MailSettings { enabled: boolean; hour: number; host: string; port: number; security: 'ssl' | 'starttls' | 'none'; user: string; from: string; appUrl: string }
@@ -74,7 +74,6 @@ export function RemindersPage() {
       <form onSubmit={save} className={cardClass}>
         <CardHeader
           title={tr('Avvisi delle scadenze per email')}
-          icon={<BellRing className="w-4 h-4 text-brand" aria-hidden="true" />}
           info={tr('Ogni agente riceve al massimo un\'email al giorno, con le forniture e i documenti d\'identità dei propri clienti che scadono entro 60 o 30 giorni. Ogni scadenza è segnalata una volta a 60 giorni e una a 30. Ai clienti non viene scritto nulla.')}
         />
         <div className="p-4 space-y-3 text-xs">
@@ -121,11 +120,10 @@ export function RemindersPage() {
             <Button size="sm" onClick={() => void test()} loading={busy === 'test'} disabled={!ready || !to || busy !== ''} icon={<Send className="w-3.5 h-3.5" />}>{tr('Invia la prova')}</Button>
           </div>
           {last && (
-            <div className={`p-3 rounded-md border ${last.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'}`}>
-              <div className="font-semibold">{tr('Ultimo invio')}: {new Date(last.at).toLocaleString(locale)}</div>
+            <Notice tone={last.ok ? 'success' : 'error'} title={<>{tr('Ultimo invio')}: {new Date(last.at).toLocaleString(locale)}</>}>
               <div>{tr('Email inviate: {{sent}} · scadenze segnalate: {{items}}', { sent: last.sent, items: last.items })}</div>
               {last.error && <div>{tr(last.error)}</div>}
-            </div>
+            </Notice>
           )}
           <div className="font-semibold text-slate-700">{tr('Da segnalare adesso')}</div>
           {preview.length === 0

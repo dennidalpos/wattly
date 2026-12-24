@@ -10,7 +10,7 @@ const VARIANT: Record<ButtonVariant, string> = {
   dangerOutline: 'bg-white hover:bg-rose-50 text-rose-700 border border-rose-200',
   danger: 'bg-rose-700 hover:bg-rose-800 text-white border border-rose-700',
   ghost: 'bg-transparent hover:bg-slate-100 text-slate-700 border border-transparent',
-  /** Azione dentro un testo o accanto a un titolo: senza riquadro. Un colore diverso si indica in `className`. */
+  /** Azione dentro un testo o accanto a un titolo: senza riquadro, 24 px da cliccare. Un colore diverso si indica in `className`. */
   link: 'hover:underline'
 };
 const SIZE: Record<ButtonSize, string> = {
@@ -23,7 +23,7 @@ const SIZE: Record<ButtonSize, string> = {
 export function buttonClass(variant: ButtonVariant = 'secondary', size: ButtonSize = 'md', extra = ''): string {
   if (variant === 'link') {
     const color = /(^|\s)text-(?!xs|sm|left)/.test(extra) ? '' : 'text-brand';
-    return `inline-flex items-center gap-1 rounded font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-ring ${VARIANT.link} ${color} ${extra}`;
+    return `inline-flex items-center gap-1 min-h-6 -my-0.75 rounded font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-ring ${VARIANT.link} ${color} ${extra}`;
   }
   return `inline-flex items-center justify-center rounded-md font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-ring ${VARIANT[variant]} ${SIZE[size]} ${extra}`;
 }

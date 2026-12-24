@@ -1,5 +1,6 @@
-import { AlertTriangle, FileText } from 'lucide-react';
+import { FileText } from 'lucide-react';
 import { fmtDate } from '../../lib/format';
+import { Notice } from '../ui';
 import { useDownload } from '../files/useDownload';
 import { tr } from '../../i18n';
 
@@ -32,10 +33,9 @@ export function RuleSources({ sources }: { sources: RuleSourcesInfo }) {
         </p>
       ))}
       {sources.newer && (
-        <p role="status" className="flex items-start gap-1.5 p-2 rounded-md bg-amber-50 border border-amber-200 text-amber-900">
-          <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span><strong>{tr('Regole da ricontrollare')}</strong>: {tr('in Modulistica c\'è un documento più recente,')} <DocLink id={sources.newer.documentId} file={sources.newer.file} /> ({fmtDate(sources.newer.date)}).</span>
-        </p>
+        <Notice tone="warning" role="status" title={tr('Regole da ricontrollare')}>
+          {tr('In Modulistica c\'è un documento più recente,')} <DocLink id={sources.newer.documentId} file={sources.newer.file} /> ({fmtDate(sources.newer.date)}).
+        </Notice>
       )}
     </div>
   );

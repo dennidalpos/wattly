@@ -1,5 +1,5 @@
 import React, { useId, useRef, useState } from 'react';
-import { buttonClass, type ButtonVariant } from './Button';
+import { buttonClass, type ButtonSize, type ButtonVariant } from './Button';
 
 const GAP = 6;
 const MARGIN = 8;
@@ -10,12 +10,21 @@ const WIDE = 352;
 /** Voce di un menu a comparsa: classi comuni a link e pulsanti. */
 export const menuItemClass = 'w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs text-left text-slate-700 hover:bg-slate-100 hover:text-slate-900 cursor-pointer focus-ring';
 
+/** Voce che fa un'azione e chiude il menu. Per i link basta `menuItemClass`: il menu si chiude da solo. */
+export function MenuItem({ icon, danger = false, onClick, children }: { icon?: React.ReactNode; danger?: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" className={`${menuItemClass} ${danger ? 'text-rose-700 hover:text-rose-800' : ''}`} onClick={(e) => { e.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover(); onClick(); }}>
+      {icon}{children}
+    </button>
+  );
+}
+
 /**
  * Pulsante con un riquadro a comparsa, allineato al suo bordo destro (con `side="right"` si apre di fianco, per il menu laterale a icone). È un `popover` nativo: si chiude con Esc, con un
  * clic fuori o scegliendo un link, e il browser riporta il focus sul pulsante.
  * `label` è il nome letto dai lettori di schermo e quello del riquadro.
  */
-export function Menu({ label, trigger, variant = 'ghost', side = 'bottom', wide = false, className, current, children }: { label: string; trigger: React.ReactNode; variant?: ButtonVariant; side?: 'bottom' | 'right'; wide?: boolean; className?: string; current?: boolean; children: React.ReactNode }) {
+export function Menu({ label, trigger, variant = 'ghost', size = 'sm', side = 'bottom', wide = false, className, current, children }: { label: string; trigger: React.ReactNode; variant?: ButtonVariant; size?: ButtonSize; side?: 'bottom' | 'right'; wide?: boolean; className?: string; current?: boolean; children: React.ReactNode }) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -44,7 +53,7 @@ export function Menu({ label, trigger, variant = 'ghost', side = 'bottom', wide 
 
   return (
     <>
-      <button ref={button} type="button" popoverTarget={id} aria-label={label} title={label} aria-expanded={open} aria-current={current ? 'true' : undefined} className={className ?? buttonClass(variant, 'sm')}>
+      <button ref={button} type="button" popoverTarget={id} aria-label={label} title={label} aria-expanded={open} aria-current={current ? 'true' : undefined} className={className ?? buttonClass(variant, size)}>
         {trigger}
       </button>
       <div

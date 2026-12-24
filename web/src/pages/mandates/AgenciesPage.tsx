@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Building2, Paperclip, Pencil, Plug, Plus, Trash2 } from 'lucide-react';
+import { Paperclip, Pencil, Plug, Plus, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Button, CardHeader, cardClass, EmptyState, IconButton, PageSkeleton, useToast } from '../../components/ui';
@@ -25,7 +25,6 @@ export function AgenciesPage() {
   return (
     <div className={`${cardClass} text-xs`}>
       <CardHeader
-        icon={<Building2 className="w-4 h-4 text-brand" aria-hidden="true" />}
         title={tr('Agenzie e terzisti')}
         count={agencies.length}
         info={tr('Elenco condiviso: un\'agenzia inserita da un agente è disponibile per tutti.')}

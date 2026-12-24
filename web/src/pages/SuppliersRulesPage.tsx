@@ -12,7 +12,7 @@ import { RuleSources, type RuleSourcesInfo } from '../components/suppliers/RuleS
 import { fmtDate } from '../lib/format';
 import { describeRules } from '../lib/supplier-rules';
 import { tr } from '../i18n';
-import { Button, SearchInput, Select, CardHeader, cardClass, buttonClass, LoadError, Menu, menuItemClass, ScrollBox, useToast } from '../components/ui';
+import { Button, SearchInput, Select, CardHeader, cardClass, buttonClass, LoadError, Menu, MenuItem, ScrollBox, useToast } from '../components/ui';
 import { MergePanel, RulesPanel, SupplierPanel } from './suppliers/forms';
 
 type MandateStatus = 'ATTIVO' | 'NON_INIZIATO' | 'SOSPESO' | 'SCADUTO' | 'CESSATO';
@@ -185,9 +185,9 @@ export function SuppliersRulesPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <Button size="sm" onClick={() => setPanel('rules')}><Pencil className="w-3.5 h-3.5" /> {tr('Modifica regole')}</Button>
                     <Button size="sm" onClick={() => setPanel('data')}><Pencil className="w-3.5 h-3.5" /> {tr('Modifica dati')}</Button>
-                    <Menu label={tr('Altre azioni')} variant="secondary" trigger={<>{tr('Altro')} <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" /></>}>
-                      <button type="button" className={menuItemClass} onClick={() => setPanel('merge')}><Merge className="w-4 h-4" aria-hidden="true" /> {tr('Unisci a un altro fornitore')}</button>
-                      <button type="button" className={`${menuItemClass} text-rose-700`} onClick={() => void remove(selected)}><Trash2 className="w-4 h-4" aria-hidden="true" /> {tr('Elimina fornitore')}</button>
+                    <Menu label={tr('Altre azioni')} variant="secondary" trigger={<>{tr('Altre azioni')} <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" /></>}>
+                      <MenuItem onClick={() => setPanel('merge')} icon={<Merge className="w-4 h-4" aria-hidden="true" />}>{tr('Unisci a un altro fornitore')}</MenuItem>
+                      <MenuItem danger onClick={() => void remove(selected)} icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}>{tr('Elimina fornitore')}</MenuItem>
                     </Menu>
                   </div>
                 )}

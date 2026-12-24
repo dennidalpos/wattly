@@ -438,7 +438,7 @@ export function PdfUniversalPage() {
 
       {/* Lettura Inversa da PDF compilato offline */}
       <div className={cardClass}>
-        <CardHeader icon={<FileUp className="w-4 h-4 text-brand" aria-hidden="true" />} title={tr('Importa un modulo già compilato')} info={tr('Carica il PDF compilato in Adobe o Edge: campi e spunte riempiono il modulo qui sotto.')} />
+        <CardHeader title={tr('Importa un modulo già compilato')} info={tr('Carica il PDF compilato in Adobe o Edge: campi e spunte riempiono il modulo qui sotto.')} />
         <div className="p-4 space-y-3 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label className={buttonClass('primary', 'md', 'shrink-0')}>

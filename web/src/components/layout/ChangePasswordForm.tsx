@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { KeyRound } from 'lucide-react';
 import { api, fieldErrorOf, type FieldError } from '../../api/client';
 import { tr } from '../../i18n';
-import { Button, Field, Input } from '../ui';
+import { Notice, Button, Field, Input } from '../ui';
 
 export function ChangePasswordForm({ onDone, compact = false }: { onDone?: () => void; compact?: boolean }) {
   const [current, setCurrent] = useState('');
@@ -40,8 +40,8 @@ export function ChangePasswordForm({ onDone, compact = false }: { onDone?: () =>
       </Field>
       <Field label={tr('Ripeti nuova password')} error={errOf('confirm')}><Input type="password" required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)}  />
       </Field>
-      {err && !err.field && <div role="alert" className="p-2.5 rounded-md bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">{err.text}</div>}
-      {msg && <div className="p-2.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium">{msg}</div>}
+      {err && !err.field && <Notice tone="error">{err.text}</Notice>}
+      {msg && <Notice tone="success" role="status">{msg}</Notice>}
       <Button type="submit" disabled={busy} variant="primary">
         <KeyRound className="w-3.5 h-3.5" /> {busy ? tr('Salvataggio…') : tr('Cambia password')}
       </Button>

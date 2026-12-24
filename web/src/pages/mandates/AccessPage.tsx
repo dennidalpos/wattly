@@ -189,7 +189,7 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
             {p.account.hasSavedPassword && (
               <Checkbox checked={autoSync} onChange={(e) => toggleAuto(e.target.checked)}>{autoLabel}</Checkbox>
             )}
-            {p.account.lastError && <div className="p-2.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800">{lang === 'en' ? messageToEnglish(p.account.lastError) : p.account.lastError}</div>}
+            {p.account.lastError && <Notice tone="warning">{lang === 'en' ? messageToEnglish(p.account.lastError) : p.account.lastError}</Notice>}
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => setEditing(true)} size="sm">{tr('Cambia credenziali')}</Button>
               <Button onClick={() => sync(p.id, { forceDocuments: true }).catch((e2) => setErr((e2 as Error).message))} disabled={job?.status === 'running' || !p.account.hasSavedPassword}
@@ -198,7 +198,7 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
               </Button>
               <Button onClick={disconnect} variant="dangerOutline" size="sm"><Unlink className="w-3.5 h-3.5" /> {tr('Scollega')}</Button>
             </div>
-            {err && <div className="p-2.5 rounded-md bg-rose-50 border border-rose-200 text-rose-700 font-medium">{err}</div>}
+            {err && <Notice tone="error">{err}</Notice>}
           </div>
         )}
         {job && (

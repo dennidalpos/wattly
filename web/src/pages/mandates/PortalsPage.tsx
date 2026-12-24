@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ExternalLink, Pencil, Plug, Plus, Trash2 } from 'lucide-react';
+import { ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { usePortal } from '../../context/PortalContext';
@@ -35,7 +35,7 @@ export function PortalsPage() {
   return (
     <div className="space-y-4 text-xs">
       <div className={cardClass}>
-        <CardHeader icon={<Plug className="w-4 h-4 text-brand" aria-hidden="true" />} title={tr('Portali e CRM')} count={portals.length} actions={portals.length > 0 && add} />
+        <CardHeader title={tr('Portali e CRM')} count={portals.length} actions={portals.length > 0 && add} />
         {portals.length === 0 ? (
           <EmptyState title={tr('Nessun portale registrato')} description={tr('È facoltativo: serve se un\'agenzia ti fa lavorare su un suo portale o CRM.')} action={add} />
         ) : (

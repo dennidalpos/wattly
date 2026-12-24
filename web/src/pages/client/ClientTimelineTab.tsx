@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { History, Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { api, fieldErrorOf, type FieldError } from '../../api/client';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { fmtDate } from '../../lib/format';
@@ -82,7 +82,6 @@ export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged 
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <div className={`${cardClass} lg:col-span-2`}>
         <CardHeader
-          icon={<History className="w-4 h-4 text-brand" aria-hidden="true" />}
           title={tr('Cronologia')}
           count={filteredTimeline.length}
           actions={

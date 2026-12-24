@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FileSpreadsheet, Upload } from 'lucide-react';
+import { Upload } from 'lucide-react';
 import { api, ApiError, can } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useConfirm } from '../ui/ConfirmDialog';
-import { Checkbox, Button, buttonClass, Field, Select, useFormSnapshot, CardHeader, cardClass } from '../ui';
+import { Notice, Checkbox, Button, buttonClass, Field, Select, useFormSnapshot, CardHeader, cardClass } from '../ui';
 import { tr } from '../../i18n';
 
 interface Field { key: string; label: string; group: string }
@@ -123,7 +123,7 @@ export function TableImportPanel() {
   }, [cols]);
 
   const summaryBox = (s: Summary, final: boolean) => (
-    <div className={`p-3 rounded-md border text-xs space-y-2 ${final ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-sky-50 border-sky-200 text-brand-strong'}`}>
+    <Notice role="status" tone={final ? 'success' : 'info'} className="space-y-2">
       <div className="font-semibold">
         {tr('{{v}}: {{rows}} righe · {{newClients}} nuove schede · {{existingClients}} schede esistenti aggiornate · {{supplyPoints}} forniture · {{contracts}} pratiche · {{skipped}} saltate', { v: final ? tr('Importazione completata') : tr('Simulazione (nulla è stato salvato)'), rows: s.rows, newClients: s.newClients, existingClients: s.existingClients, supplyPoints: s.supplyPoints, contracts: s.contracts, skipped: s.skipped })}
       </div>
@@ -133,13 +133,12 @@ export function TableImportPanel() {
           {s.outcomes.map((o) => <li key={o.row} className={o.action === 'saltata' ? 'text-rose-700' : ''}>{tr('riga {{row}}: {{name}} — {{action}}{{v}}', { row: o.row, name: o.name, action: tr(o.action), v: o.detail ? ` (${o.detail})` : '' })}{o.warnings?.map((w) => <span key={w} className="block pl-4 font-semibold text-amber-800">{tr('Attenzione: {{v}}', { v: w })}</span>)}</li>)}
         </ul>
       </details>
-    </div>
+    </Notice>
   );
 
   return (
     <div className={cardClass}>
       <CardHeader
-        icon={<FileSpreadsheet className="w-4 h-4 text-brand" aria-hidden="true" />}
         title={tr('Importa clienti e pratiche da Excel o CSV')}
         info={tr('Va bene qualsiasi foglio con una riga per cliente o per fornitura. Scegli le colonne, guarda la simulazione, poi importa. I clienti già presenti non vengono duplicati.')}
       />

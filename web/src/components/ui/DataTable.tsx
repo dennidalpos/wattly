@@ -4,6 +4,7 @@ import { SortableTh, useTableSort, type SortDir } from './SortableTh';
 import { useColumns, type ColumnDef } from './ColumnPicker';
 import { Button, buttonClass } from './Button';
 import { Skeleton } from './Feedback';
+import { Select } from './Field';
 import { tr } from '../../i18n';
 import { useUiPrefs } from '../../lib/ui-prefs';
 import { SCROLL_BOX_TABLE } from './ScrollBox';
@@ -331,9 +332,9 @@ export function DataTable<T, K extends string>({
     <div className="flex items-center gap-2 px-3 py-2 border-b border-line bg-head text-xs">
       <label className="flex flex-1 min-w-0 items-center gap-2 font-medium text-slate-600">
         <span className="shrink-0">{tr('Ordina per')}</span>
-        <select value={sort.key} onChange={(e) => setSort({ key: e.target.value as K, dir: 'asc' })} className="flex-1 min-w-0 border border-field rounded-md px-2 py-2 bg-white font-normal text-slate-800">
+        <Select value={sort.key} onChange={(e) => setSort({ key: e.target.value as K, dir: 'asc' })} className="flex-1 min-w-0 font-normal text-slate-800">
           {sortOptions.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
-        </select>
+        </Select>
       </label>
       <button
         type="button"

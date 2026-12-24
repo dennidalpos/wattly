@@ -1,5 +1,6 @@
-import { AlertCircle, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
+import { AlertCircle, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { RuleSources, type RuleSourcesInfo } from './RuleSources';
+import { Notice } from '../ui';
 import { tr } from '../../i18n';
 
 export interface RuleReport {
@@ -38,23 +39,11 @@ export function RuleChecklistPanel({ report, supplierName, sources }: { report: 
 
       <div className="p-3.5 space-y-3 text-xs">
         {report.blockers.map((b, i) => (
-          <div key={i} className="flex gap-2 p-2 rounded bg-rose-50 border border-rose-200 text-rose-900">
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-            <div>
-              <div className="font-semibold">{b.title}</div>
-              <div className="text-rose-700">{b.detail}</div>
-            </div>
-          </div>
+          <Notice key={i} role="note" tone="error" title={b.title}>{b.detail}</Notice>
         ))}
 
         {report.warnings.map((w, i) => (
-          <div key={i} className="flex gap-2 p-2 rounded bg-amber-50 border border-amber-200 text-amber-900">
-            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-            <div>
-              <div className="font-semibold">{w.title}</div>
-              <div className="text-amber-700">{w.detail}</div>
-            </div>
-          </div>
+          <Notice key={i} tone="warning" title={w.title}>{w.detail}</Notice>
         ))}
 
         {report.requiredDocuments.length > 0 && (
@@ -75,13 +64,7 @@ export function RuleChecklistPanel({ report, supplierName, sources }: { report: 
         )}
 
         {report.info.map((inf, i) => (
-          <div key={i} className="flex gap-2 p-2 rounded bg-sky-50 border border-sky-200 text-brand-strong">
-            <Info className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
-            <div>
-              <div className="font-semibold">{inf.title}</div>
-              <div className="text-brand">{inf.detail}</div>
-            </div>
-          </div>
+          <Notice key={i} tone="info" title={inf.title}>{inf.detail}</Notice>
         ))}
         {sources && <div className="pt-2 border-t border-line"><RuleSources sources={sources} /></div>}
       </div>

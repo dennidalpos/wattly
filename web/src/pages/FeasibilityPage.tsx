@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertCircle, CheckCircle2, MapPin, ShieldCheck, XCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, XCircle } from 'lucide-react';
 import { api } from '../api/client';
 import { RuleChecklistPanel, type RuleReport } from '../components/suppliers/RuleChecklistPanel';
 import { ComuneAutocomplete } from '../components/address/ComuneAutocomplete';
-import { Button, buttonClass, CardHeader, cardClass, EmptyState, Field, Input, LoadError, PageSkeleton, Select } from '../components/ui';
+import { Notice, Button, buttonClass, CardHeader, cardClass, EmptyState, Field, Input, LoadError, PageSkeleton, Select } from '../components/ui';
 import { fmtDate } from '../lib/format';
 import { tr } from '../i18n';
 
@@ -102,11 +102,11 @@ export function FeasibilityPage() {
         </Field>
         <Link to="/offerte/regole" className="text-xs font-semibold text-brand hover:underline pb-2">{tr('Leggi le regole dei fornitori')}</Link>
       </div>
-      {checkError && <div role="alert" className="p-3 rounded-md bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">{checkError}</div>}
+      {checkError && <Notice tone="error">{checkError}</Notice>}
       {selected && (
         <>
           <section className={cardClass}>
-            <CardHeader icon={<ShieldCheck className="w-4 h-4 text-brand" aria-hidden="true" />} title={tr('Su un cliente')} />
+            <CardHeader title={tr('Su un cliente')} />
             <div className="p-4 space-y-3 text-xs">
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
                   <Select aria-label={tr('Cliente')} value={simClientId} onChange={(e) => { setSimClientId(e.target.value); setSimReport(null); }} className="w-auto md:col-span-2">
@@ -128,7 +128,7 @@ export function FeasibilityPage() {
           </section>
           {selected.territorialSources.length > 0 && (
             <section className={cardClass}>
-              <CardHeader icon={<MapPin className="w-4 h-4 text-brand" aria-hidden="true" />} title={tr('Su un comune o REMI')} />
+              <CardHeader title={tr('Su un comune o REMI')} />
               <div className="p-4 space-y-3 text-xs">
                 <p className="text-muted">{tr('Fonte:')} {selected.territorialSources.map((t) => tr('{{file}} del {{date}}', { file: t.file, date: fmtDate(t.date) })).join(' · ')}</p>
                 <div className="grid grid-cols-1 md:grid-cols-7 gap-2.5 items-end">
@@ -161,15 +161,7 @@ export function FeasibilityPage() {
                   </div>
                 </div>
                 {terrResult && (
-                  <div className={`p-3 rounded-md border space-y-1 ${
-                    terrResult.status === 'BLOCKED'
-                      ? 'bg-rose-50 border-rose-200 text-rose-900'
-                      : terrResult.status === 'WARNING'
-                        ? 'bg-amber-50 border-amber-200 text-amber-900'
-                        : terrResult.status === 'OK'
-                          ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                          : 'bg-head border-line text-slate-700'
-                  }`}>
+                  <Notice role="status" className="space-y-1" tone={terrResult.status === 'BLOCKED' ? 'error' : terrResult.status === 'WARNING' ? 'warning' : terrResult.status === 'OK' ? 'success' : 'neutral'}>
                     {terrResult.status === 'NOT_APPLICABLE' && (
                       <div>{tr('Nessuna restrizione tabellare REMI/Comuni prevista per')} <strong>{selected.name}</strong> ({terrCommodity}).</div>
                     )}
@@ -191,7 +183,7 @@ export function FeasibilityPage() {
                         <div><div>{inf.title}</div><div className="text-xs font-normal">{inf.detail}</div></div>
                       </div>
                     ))}
-                  </div>
+                  </Notice>
                 )}
               </div>
             </section>

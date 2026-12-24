@@ -15,12 +15,11 @@ export function Card({ className = '', padded = true, children, ...rest }: React
 }
 
 /** Testata di un riquadro senza margine interno: titolo, conteggio, spiegazione in ⓘ e azioni a destra. */
-export function CardHeader({ title, count, info, icon, actions, level = 2, id }: { title: string; count?: React.ReactNode; info?: React.ReactNode; icon?: React.ReactNode; actions?: React.ReactNode; level?: 2 | 3; id?: string }) {
+export function CardHeader({ title, count, info, actions, level = 2, id }: { title: string; count?: React.ReactNode; info?: React.ReactNode; actions?: React.ReactNode; level?: 2 | 3; id?: string }) {
   const Heading = level === 2 ? 'h2' : 'h3';
   return (
     <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-line">
       <div className="flex items-center gap-2 min-w-0">
-        {icon}
         <Heading id={id} className="text-sm font-semibold text-slate-900">{title}</Heading>
         {count !== undefined && <span className="text-xs text-muted tabular-nums">{count}</span>}
         {info && <InfoTip about={title}>{info}</InfoTip>}

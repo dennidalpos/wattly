@@ -5,7 +5,7 @@ import { PowerGrid } from '../components/layout/PowerGrid';
 import { useAuth } from '../context/AuthContext';
 import { LanguageSelect, pickLangBeforeLogin } from '../components/layout/LanguageSelect';
 import { tr } from '../i18n';
-import { Button, Input } from '../components/ui';
+import { Notice, Button, Input } from '../components/ui';
 
 export function LoginPage() {
   const { login, org } = useAuth();
@@ -70,7 +70,7 @@ export function LoginPage() {
             </div>
           </label>
 
-          {error && <div className="p-3 rounded-md bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">{error}</div>}
+          {error && <Notice tone="error">{error}</Notice>}
 
           <Button
             type="submit"

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Code2, ExternalLink, Heart, Scale } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { CardHeader, DataTable, cardClass, useDataTable, type DataColumn } from '../../components/ui';
 import { tr } from '../../i18n';
 
@@ -89,7 +89,7 @@ export function CreditsPage() {
     <div className="space-y-4 max-w-5xl">
       <div className="grid md:grid-cols-3 gap-4">
         <section className={cardClass}>
-          <CardHeader title="Wattly" icon={<Heart className="w-4 h-4 text-rose-600" aria-hidden="true" />} />
+          <CardHeader title="Wattly" />
           <div className="p-4 text-xs space-y-1.5">
             <p>{tr('Gestionale per agenti plurimandatari di luce e gas: clienti, forniture, pratiche, scadenze, provvigioni, moduli.')}</p>
             <p>{tr('Versione')} <strong className="font-mono">{__WATTLY_VERSION__}</strong></p>
@@ -97,7 +97,7 @@ export function CreditsPage() {
           </div>
         </section>
         <section className={cardClass}>
-          <CardHeader title={tr('Sviluppo')} icon={<Code2 className="w-4 h-4 text-brand" aria-hidden="true" />} />
+          <CardHeader title={tr('Sviluppo')} />
           <div className="p-4 text-xs space-y-1.5">
             <p className="text-sm font-semibold text-slate-900">{DEVELOPER.name}</p>
             <p className="text-muted">{tr('Ideazione, sviluppo e manutenzione')}</p>
@@ -105,7 +105,7 @@ export function CreditsPage() {
           </div>
         </section>
         <section className={cardClass}>
-          <CardHeader title={tr('Licenza')} icon={<Scale className="w-4 h-4 text-slate-600" aria-hidden="true" />} />
+          <CardHeader title={tr('Licenza')} />
           <div className="p-4 text-xs space-y-1.5">
             <p><strong>MIT</strong> · © 2026 {DEVELOPER.name}</p>
             <p className="text-muted">{tr('Si può usare, modificare e distribuire liberamente, mantenendo l\'avviso di copyright. Nessuna garanzia.')}</p>

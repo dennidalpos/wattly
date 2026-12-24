@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, Inbox, RefreshCw } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, CircleAlert, Inbox, Info, RefreshCw } from 'lucide-react';
 import { tr } from '../../i18n';
 import { Button } from './Button';
 import { cardClass } from './Card';
@@ -51,13 +51,25 @@ export function LoadError({ message, onRetry }: { message: string; onRetry: () =
   );
 }
 
-/** Messaggio fisso dentro la pagina (avvisi che devono restare visibili, non le notifiche di esito). */
-export function Notice({ tone = 'info', children, className = '' }: { tone?: 'info' | 'success' | 'warning' | 'error'; children: React.ReactNode; className?: string }) {
-  const cls = {
-    info: 'bg-sky-50 border-sky-200 text-brand-strong',
-    success: 'bg-emerald-50 border-emerald-200 text-emerald-900',
-    warning: 'bg-amber-50 border-amber-200 text-amber-900',
-    error: 'bg-rose-50 border-rose-200 text-rose-800'
-  }[tone];
-  return <div role={tone === 'error' ? 'alert' : undefined} className={`p-3 rounded-md border text-xs font-medium ${cls} ${className}`}>{children}</div>;
+const NOTICE = {
+  neutral: { cls: 'bg-head border-line text-slate-700', icon: Info },
+  info: { cls: 'bg-sky-50 border-sky-200 text-brand-strong', icon: Info },
+  success: { cls: 'bg-emerald-50 border-emerald-200 text-emerald-900', icon: CheckCircle2 },
+  warning: { cls: 'bg-amber-50 border-amber-200 text-amber-900', icon: AlertTriangle },
+  error: { cls: 'bg-rose-50 border-rose-200 text-rose-800', icon: CircleAlert }
+};
+export type NoticeTone = keyof typeof NOTICE;
+
+/**
+ * Messaggio fisso dentro la pagina (avvisi che devono restare visibili, non le notifiche di esito): unico riquadro
+ * colorato dell'app. Con `title` ha una riga in evidenza con l'icona; gli errori sono annunciati dai lettori di schermo.
+ */
+export function Notice({ tone = 'info', title, children, className = '', role = tone === 'error' ? 'alert' : undefined, ...rest }: { tone?: NoticeTone; title?: React.ReactNode } & Omit<React.ComponentProps<'div'>, 'title'>) {
+  const { cls, icon: Icon } = NOTICE[tone];
+  return (
+    <div role={role} className={`p-3 rounded-md border text-xs ${cls} ${className}`} {...rest}>
+      {title && <div className="flex items-start gap-1.5 font-semibold"><Icon className="mt-px w-4 h-4 shrink-0" aria-hidden="true" /> <span className="min-w-0">{title}</span></div>}
+      {children}
+    </div>
+  );
 }

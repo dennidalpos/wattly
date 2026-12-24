@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ExternalLink, Handshake, Paperclip, Pencil, Plug, Plus, Trash2 } from 'lucide-react';
+import { ExternalLink, Paperclip, Pencil, Plug, Plus, Trash2 } from 'lucide-react';
 import { api, can } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useRememberedFilter } from '../../context/PreferencesContext';
@@ -88,7 +88,6 @@ export function MandatesPage() {
   return (
     <div className={`${cardClass} overflow-hidden text-xs`}>
       <CardHeader
-        icon={<Handshake className="w-4 h-4 text-brand" aria-hidden="true" />}
         title={canAll ? tr('Mandati degli agenti') : tr('I miei mandati')}
         info={tr('Un mandato è diretto con un fornitore oppure tramite un\'agenzia che ne offre più d\'uno. Ogni pratica si collega al mandato con cui è stata firmata.')}
         actions={

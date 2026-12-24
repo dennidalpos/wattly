@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { HardDriveDownload, Play, Save } from 'lucide-react';
+import { Play, Save } from 'lucide-react';
 import { api, fieldErrorOf, type FieldError } from '../../api/client';
-import { Checkbox, Button, Field, Input, Select, useToast, CardHeader, cardClass } from '../../components/ui';
+import { Notice, Checkbox, Button, Field, Input, Select, useToast, CardHeader, cardClass } from '../../components/ui';
 import { useDownload } from '../../components/files/useDownload';
 import { locale, tr } from '../../i18n';
 
@@ -61,16 +61,15 @@ export function BackupSettingsPage() {
   return (
     <div className="space-y-5 max-w-3xl text-sm">
       <section className={cardClass}>
-        <CardHeader icon={<HardDriveDownload className="w-4 h-4 text-brand" aria-hidden="true" />} title={tr('Ultima copia di sicurezza')} info={tr('Per ripristinare una copia usa ripristina_backup.ps1 a gestionale spento.')} />
+        <CardHeader title={tr('Ultima copia di sicurezza')} info={tr('Per ripristinare una copia usa ripristina_backup.ps1 a gestionale spento.')} />
         <div className="p-4 space-y-3">
           {last ? (
-            <div className={`p-3 rounded-md border text-xs ${last.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'}`}>
-              <div className="font-semibold">{last.ok ? tr('Riuscita') : tr('Non riuscita')} · {when(last.at)} · {tr(last.trigger)}</div>
+            <Notice tone={last.ok ? 'success' : 'error'} title={<>{last.ok ? tr('Riuscita') : tr('Non riuscita')} · {when(last.at)} · {tr(last.trigger)}</>}>
               {last.ok
                 ? <div>{tr('Database {{dbBytes}} · {{filesCopied}} file copiati su {{filesChecked}} controllati', { dbBytes: mb(last.dbBytes), filesCopied: last.filesCopied, filesChecked: last.filesChecked })}</div>
                 : <div>{last.error}</div>}
-            </div>
-          ) : <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded p-2">{tr('Nessuna copia eseguita finora.')}</p>}
+            </Notice>
+          ) : <Notice tone="warning">{tr('Nessuna copia eseguita finora.')}</Notice>}
           <div className="text-xs text-slate-600">{tr('Cartella:')} <span className="font-mono break-all">{status.dir}</span></div>
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => void runNow()} disabled={busy} variant="primary">
