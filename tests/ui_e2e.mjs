@@ -221,6 +221,27 @@ try {
       // La rete si disegna al primo fotogramma, che dopo il caricamento può non essere ancora arrivato: prima di allora la tela è vuota
       const drawn = () => p.until(lightSum, 'rete disegnata sulla pagina di accesso');
       const dim = await drawn();
+      // I punti della rete oscillano piano anche senza puntatore: i cerchi di un fotogramma, letti due volte
+      await p.eval(`(() => {
+        const c = CanvasRenderingContext2D.prototype;
+        const { clearRect, arc, createRadialGradient } = c;
+        const spot = Path2D.prototype.arc;
+        let now = { dots: [], bolts: 0 };
+        window.__grid = { last: now, bolts: 0 };
+        c.clearRect = function (...a) { window.__grid.last = now; window.__grid.bolts = Math.max(window.__grid.bolts, now.bolts); now = { dots: [], bolts: 0 }; return clearRect.apply(this, a); };
+        c.arc = function (...a) { now.dots.push([a[0], a[1]]); return arc.apply(this, a); };
+        Path2D.prototype.arc = function (...a) { now.dots.push([a[0], a[1]]); return spot.apply(this, a); };
+        // Bagliore d'arrivo dei fulmini di un clic, il più grande dopo quello del puntatore
+        c.createRadialGradient = function (...a) { if (a[5] > 30 && a[5] < 40) now.bolts++; return createRadialGradient.apply(this, a); };
+      })()`);
+      const dots = async () => { await p.until('window.__grid.last.dots.length > 20', 'punti della rete disegnati'); return p.eval('window.__grid.last.dots'); };
+      const from = await dots();
+      let shift = 0;
+      for (const end = Date.now() + 10000; shift < 2 && Date.now() < end;) {
+        await new Promise((r) => { setTimeout(r, 200); });
+        shift = Math.max(...(await dots()).map(([x, y], i) => Math.hypot(x - from[i][0], y - from[i][1])));
+      }
+      check(shift >= 2 && shift < 26, 'accesso: i punti della rete si muovono leggermente da soli', shift.toFixed(1));
       await p.cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 160, y: 160 });
       let bright = 0;
       for (const end = Date.now() + 10000; bright <= dim * 1.5 && Date.now() < end;) {
@@ -228,6 +249,11 @@ try {
         bright = await light();
       }
       check(dim > 0 && bright > dim * 1.5, 'accesso: la rete si accende attorno al puntatore', `${dim} → ${bright}`);
+      for (const type of ['mousePressed', 'mouseReleased']) await p.cmd('Input.dispatchMouseEvent', { type, x: 160, y: 160, button: 'left', clickCount: 1 });
+      await p.until('window.__grid.bolts > 0', 'fulmini del clic');
+      await new Promise((r) => { setTimeout(r, 600); });
+      const bolts = await p.eval('window.__grid.bolts');
+      check(bolts <= 2, 'accesso: un clic lancia al massimo due fulmini', bolts);
       // Sempre scura come lo sfondo, con l'ultimo colore principale usato in questo browser
       await p.eval("localStorage.setItem('ui.boot', JSON.stringify({ 'data-theme': 'light', 'data-accent': 'violet', 'data-text': 'xl' }))");
       await motion('reduce');

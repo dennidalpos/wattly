@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react';
 
-/** Nodo della rete: posizione di riposo, spostamento verso il puntatore, luce residua, linee che partono da qui. */
-interface Node { x: number; y: number; dx: number; dy: number; glow: number; lines: number[] }
+/** Oscillazione lenta di un nodo lungo un asse: velocità in radianti al secondo e punto di partenza. */
+interface Sway { speed: number; start: number }
+/** Nodo della rete: posizione di riposo, spostamento verso il puntatore, oscillazione propria (`sx`, `sy`), luce residua, linee che partono da qui. */
+interface Node { x: number; y: number; dx: number; dy: number; sway: [Sway, Sway]; sx: number; sy: number; glow: number; lines: number[] }
 /** Scarica che salta da un nodo all'altro lungo la rete. */
 interface Spark { at: number; before: number; hops: number; wait: number }
 type Point = [number, number];
@@ -12,6 +14,9 @@ interface Bolt { a: () => Point; b: () => Point; traces: Trace[]; age: number; g
 
 const REACH = 240; // raggio, in pixel, entro cui il puntatore accende la rete
 const PULL = 16; // spostamento massimo dei nodi verso il puntatore
+const SWAY = 9; // oscillazione massima dei nodi, in pixel per asse
+const CLICK_BOLTS = 2; // fulmini lanciati da un clic
+const DARK = 0.02; // sotto questa luce una linea o un punto è spento
 const MAX_BOLTS = 48;
 const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
 
@@ -21,10 +26,12 @@ function buildGrid(w: number, h: number): Node[] {
   const cols = Math.ceil(w / step) + 2;
   const rows = Math.ceil(h / step) + 2;
   const nodes: Node[] = [];
+  // Un'oscillazione completa dura fra 6 e 14 secondi, diversa per ogni nodo: la rete non si muove mai tutta insieme
+  const sway = (): Sway => ({ speed: (Math.PI * 2) / (6 + Math.random() * 8), start: Math.random() * Math.PI * 2 });
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const jitter = () => (Math.random() - 0.5) * step * 0.6;
-      nodes.push({ x: (c - 0.5) * step + jitter(), y: (r - 0.5) * step + jitter(), dx: 0, dy: 0, glow: 0, lines: [] });
+      nodes.push({ x: (c - 0.5) * step + jitter(), y: (r - 0.5) * step + jitter(), dx: 0, dy: 0, sway: [sway(), sway()], sx: 0, sy: 0, glow: 0, lines: [] });
     }
   }
   const link = (a: number, b: number) => { nodes[a].lines.push(b); nodes[b].lines.push(a); };
@@ -77,8 +84,8 @@ function buildTraces(length: number, width: number, rough: number, branches: num
 }
 
 /**
- * Sfondo della pagina di accesso: una rete elettrica che segue il puntatore. Le scariche saltano di nodo in nodo
- * verso il puntatore, che lancia archi sui nodi vicini; un clic o un tocco fa partire fulmini ramificati. Con «riduci movimento» nel sistema la rete resta disegnata e ferma.
+ * Sfondo della pagina di accesso: una rete elettrica con i nodi che oscillano piano e seguono il puntatore. Le scariche saltano di nodo in nodo
+ * verso il puntatore, che lancia archi sui nodi vicini; un clic o un tocco fa partire un paio di fulmini ramificati. Con «riduci movimento» nel sistema la rete resta disegnata e ferma.
  */
 export function PowerGrid() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -106,6 +113,7 @@ export function PowerGrid() {
     let nextSpark = 0;
     let nextArc = 0;
     let last = 0;
+    let clock = 0; // secondi di animazione, per l'oscillazione
     let frame = 0;
 
     const aim = (i: number) => {
@@ -125,7 +133,7 @@ export function PowerGrid() {
       nodes.forEach((n, i) => { const d = Math.hypot(n.x - x, n.y - y); if (d < min && n.lines.length) { min = d; best = i; } });
       return best;
     };
-    const place = (i: number) => (): Point => [nodes[i].x + nodes[i].dx, nodes[i].y + nodes[i].dy];
+    const place = (i: number) => (): Point => [nodes[i].x + nodes[i].dx + nodes[i].sx, nodes[i].y + nodes[i].dy + nodes[i].sy];
     const pointer = (): Point => [mouse.x, mouse.y];
     const strike = (a: () => Point, b: () => Point, look: { width: number; rough: number; branches: number; grow: number; fade: number; again?: number }) => {
       if (bolts.length >= MAX_BOLTS) return;
@@ -146,7 +154,10 @@ export function PowerGrid() {
       mouse.power += ((mouse.on ? 1 : 0) - mouse.power) * (1 - Math.exp(-dt * 4));
       for (const wave of waves) wave.r += dt * 620;
       waves = waves.filter((wave) => wave.r < 700);
+      clock += dt;
       for (const n of nodes) {
+        n.sx = Math.sin(clock * n.sway[0].speed + n.sway[0].start) * SWAY;
+        n.sy = Math.sin(clock * n.sway[1].speed + n.sway[1].start) * SWAY;
         const vx = mouse.x - n.x;
         const vy = mouse.y - n.y;
         const d = Math.hypot(vx, vy) || 1;
@@ -254,18 +265,28 @@ export function PowerGrid() {
       ctx.lineCap = 'round';
       ctx.strokeStyle = wire;
       ctx.fillStyle = wire;
+      // Quasi tutta la rete è spenta: linee e punti spenti si disegnano in un colpo solo, che pesa molto meno sul processore
+      const wires = new Path2D();
+      const spots = new Path2D();
       nodes.forEach((n, i) => {
-        const x = n.x + n.dx;
-        const y = n.y + n.dy;
+        const x = n.x + n.dx + n.sx;
+        const y = n.y + n.dy + n.sy;
         for (const j of n.lines) {
           if (j < i) continue;
           const m = nodes[j];
           const light = Math.min(1, lit((x + m.x) / 2, (y + m.y) / 2) + (n.glow + m.glow) * 0.3);
-          line(x, y, m.x + m.dx, m.y + m.dy, 0.2 + light * 0.7, 1 + light * 0.8);
+          const mx = m.x + m.dx + m.sx;
+          const my = m.y + m.dy + m.sy;
+          if (light < DARK) { wires.moveTo(x, y); wires.lineTo(mx, my); } else line(x, y, mx, my, 0.2 + light * 0.7, 1 + light * 0.8);
         }
         const light = Math.min(1, lit(x, y) + n.glow);
-        dot(x, y, 1.8 + light * 2.2, 0.4 + light * 0.6);
+        if (light < DARK) { spots.moveTo(x + 1.8, y); spots.arc(x, y, 1.8, 0, Math.PI * 2); } else dot(x, y, 1.8 + light * 2.2, 0.4 + light * 0.6);
       });
+      ctx.globalAlpha = 0.2;
+      ctx.lineWidth = 1;
+      ctx.stroke(wires);
+      ctx.globalAlpha = 0.4;
+      ctx.fill(spots);
       ctx.globalCompositeOperation = 'lighter'; // la luce si somma dove i fulmini si incrociano
       for (const bolt of bolts) drawBolt(bolt);
       if (mouse.power > 0.02) {
@@ -325,13 +346,12 @@ export function PowerGrid() {
       // Fulmini in direzioni diverse, verso nodi abbastanza lontani da far vedere i rami
       const from: Point = [e.clientX, e.clientY];
       const turn = Math.random() * Math.PI * 2;
-      const count = 5;
-      for (let i = 0; i < count; i++) {
-        const angle = turn + ((i + Math.random() * 0.6) / count) * Math.PI * 2;
+      for (let i = 0; i < CLICK_BOLTS; i++) {
+        const angle = turn + ((i + Math.random() * 0.6) / CLICK_BOLTS) * Math.PI * 2;
         const far = 220 + Math.random() * 240;
         const to = nearest(from[0] + Math.cos(angle) * far, from[1] + Math.sin(angle) * far);
         if (to === target) continue;
-        strike(() => from, place(to), { width: 2.2, rough: 0.5, branches: 5, grow: 0.06 + Math.random() * 0.05, fade: 0.17, again: 0.12 + Math.random() * 0.12 });
+        strike(() => from, place(to), { width: 2.2, rough: 0.5, branches: 3, grow: 0.06 + Math.random() * 0.05, fade: 0.17, again: 0.12 + Math.random() * 0.12 });
         nodes[to].glow = 1;
       }
     };
