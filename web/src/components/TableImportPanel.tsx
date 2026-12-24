@@ -43,10 +43,12 @@ export function TableImportPanel() {
   }, [canAll]);
   useEffect(() => {
     if (!agentId) return;
+    let stale = false;
     setMandateId('');
     api<{ mandates: MandateOpt[] }>(`/api/mandates?userId=${agentId}`)
-      .then((r) => setMandates(r.mandates.filter((m) => m.status !== 'CESSATO')))
-      .catch(() => setMandates([]));
+      .then((r) => { if (!stale) setMandates(r.mandates.filter((m) => m.status !== 'CESSATO')); })
+      .catch(() => { if (!stale) setMandates([]); });
+    return () => { stale = true; };
   }, [agentId]);
 
   const reset = () => { setPreview(null); setDone(null); setErr(''); };

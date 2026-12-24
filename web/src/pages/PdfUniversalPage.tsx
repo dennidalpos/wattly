@@ -594,8 +594,8 @@ export function PdfUniversalPage() {
                   />
                 </Field>
                 <div className="mt-1 flex gap-3 text-xs">
-                  <Button variant="link" onClick={handleComputeCf} title={tr('Calcola dal nome e dai dati di nascita')}>{tr('Calcola')}</Button>
-                  <Button variant="link" onClick={handleDecodeCf} title={tr('Ricava data, sesso e comune di nascita dal codice')}>{tr('Ricava i dati di nascita')}</Button>
+                  <Button variant="link" onClick={() => handleComputeCf().catch((e) => toast.error((e as Error).message))} title={tr('Calcola dal nome e dai dati di nascita')}>{tr('Calcola')}</Button>
+                  <Button variant="link" onClick={() => handleDecodeCf().catch((e) => toast.error((e as Error).message))} title={tr('Ricava data, sesso e comune di nascita dal codice')}>{tr('Ricava i dati di nascita')}</Button>
                 </div>
               </div>
               <div className="flex items-start gap-3 md:pt-7">{chk('sesso_m', 'M')}{chk('sesso_f', 'F')}</div>

@@ -10,6 +10,7 @@ import { PortalEmptyHint } from '../components/PortalEmptyHint';
 type PortalCol = 'cliente' | 'gestore' | 'offerta' | 'podPdr' | 'dataContratto' | 'stato' | 'esito' | 'provvigione' | 'agente';
 import { useAuth } from '../context/AuthContext';
 import { fmtDate, fmtDateTime, fmtEuro, usePortal } from '../context/PortalContext';
+import { fmtDayOf } from '../lib/format';
 import { tr } from '../i18n';
 
 interface Row {
@@ -69,17 +70,18 @@ export function PortalContractsPage() {
   const showAgent = can(user, 'clients.all');
 
   useEffect(() => {
+    let stale = false;
     setLoading(true);
     const t = setTimeout(() => {
       const qs = new URLSearchParams();
       if (group) qs.set('group', group);
       if (q.trim()) qs.set('q', q.trim());
       api<{ rows: Row[]; counts: Record<string, number> }>(`/api/portal/contracts?${qs}`)
-        .then((r) => { setRows(r.rows); setCounts(r.counts || {}); setError(''); })
-        .catch((e) => setError((e as Error).message))
-        .finally(() => setLoading(false));
+        .then((r) => { if (!stale) { setRows(r.rows); setCounts(r.counts || {}); setError(''); } })
+        .catch((e) => { if (!stale) setError((e as Error).message); })
+        .finally(() => { if (!stale) setLoading(false); });
     }, 250);
-    return () => clearTimeout(t);
+    return () => { stale = true; clearTimeout(t); };
   }, [group, q, lastFinishedAt, retry]);
 
   const countFor = (k: string) => (k === '' ? counts.totale : counts[k]) ?? 0;
@@ -104,7 +106,7 @@ export function PortalContractsPage() {
       render: (r) => (
         <>
           <span className={`inline-block px-2 py-0.5 rounded text-xs font-semibold ${statoTone(r.stato)}`}>{r.stato || '—'}</span>
-          {r.statoPrecedente && <div className="text-xs text-muted mt-0.5">{tr('prima: {{statoPrecedente}} · {{v}}', { statoPrecedente: r.statoPrecedente, v: fmtDate(r.statoCambiatoIl?.slice(0, 10)) })}</div>}
+          {r.statoPrecedente && <div className="text-xs text-muted mt-0.5">{tr('prima: {{statoPrecedente}} · {{v}}', { statoPrecedente: r.statoPrecedente, v: fmtDayOf(r.statoCambiatoIl) })}</div>}
         </>
       )
     },

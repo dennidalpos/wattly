@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { FileUp, UserPlus } from 'lucide-react';
 import { api } from '../api/client';
 import { fmtDate, fmtDateTime, usePortal } from '../context/PortalContext';
+import { fmtDayOf } from '../lib/format';
 import { koLink } from '../context/MenuCounts';
 import { useOriginName } from '../context/ScopeContext';
 import { ContactBar } from '../components/ContactLinks';
@@ -182,7 +183,7 @@ export function TodayPage() {
               <Section title={tr('Cambi di stato, ultimi 7 giorni')} count={data.changes.length} empty={tr('Nessun cambio di stato dal portale.')} link={{ to: '/pratiche/portale', label: tr('Stato sul portale') }}>
                 {data.changes.map((c) => (
                   <Row key={c.id} to={c.clientId ? `/clienti/${c.clientId}` : null} title={c.cliente}
-                    meta={[c.gestore, c.tipologia, `${c.da} → ${c.a}`, originName(c.origin)].filter(Boolean).join(' · ')} note={fmtDate(c.quando?.slice(0, 10))} />
+                    meta={[c.gestore, c.tipologia, `${c.da} → ${c.a}`, originName(c.origin)].filter(Boolean).join(' · ')} note={fmtDayOf(c.quando)} />
                 ))}
               </Section>
             </div>

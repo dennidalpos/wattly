@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { Button, buttonClass, DataTable, EmptyState, FilterBar, LoadError, Select, useDataTable, useToast, type FilterDef, cardClass } from '../components/ui';
 import { CONTRACT_COLUMNS, ContractEditPanel, type ContractRow } from './contracts/shared';
 import { countContracts } from '../lib/format';
+import { useLatest } from '../lib/useLatest';
 import { useDownload } from '../components/useDownload';
 import { tr } from '../i18n';
 
@@ -40,6 +41,7 @@ export function ContractsPage() {
   const [channelFilter, setChannelFilter] = useRememberedFilter('contracts.channel', linked('canale'));
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const start = useLatest();
   const [editing, setEditing] = useState<ContractRow | null>(null);
   const confirm = useConfirm();
   const toast = useToast();
@@ -57,6 +59,7 @@ export function ContractsPage() {
   }, []);
 
   const load = async () => {
+    const isLast = start();
     setLoading(true);
     try {
       const qs = new URLSearchParams();
@@ -65,12 +68,13 @@ export function ContractsPage() {
       if (commodity) qs.set('commodity', commodity);
       if (modeFilter === 'pending') qs.set('onlyPending', '1');
       const res = await api<{ contracts: ContractRow[] }>(`/api/contracts?${qs.toString()}`);
+      if (!isLast()) return;
       setContracts(res.contracts);
       setLoadError('');
     } catch (e) {
-      setLoadError((e as Error).message);
+      if (isLast()) setLoadError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (isLast()) setLoading(false);
     }
   };
 

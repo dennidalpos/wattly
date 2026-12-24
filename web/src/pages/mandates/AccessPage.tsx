@@ -112,15 +112,24 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
 
   const disconnect = async () => {
     if (!(await confirm(tr('Scollegare l\'account {{name}}? Le pratiche già scaricate restano nel gestionale.', { name: p.name })))) return;
-    await api(`/api/portal/${p.id}/account`, { method: 'DELETE' });
-    setEditing(true);
-    await reload();
+    setErr('');
+    try {
+      await api(`/api/portal/${p.id}/account`, { method: 'DELETE' });
+      setEditing(true);
+      await reload();
+    } catch (e) { setErr((e as Error).message); }
   };
 
   const toggleAuto = async (v: boolean) => {
-    setAutoSync(v);
-    await api(`/api/portal/${p.id}/account`, { method: 'PATCH', body: JSON.stringify({ autoSync: v }) });
-    await reload();
+    setAutoSync(v); setErr('');
+    try {
+      await api(`/api/portal/${p.id}/account`, { method: 'PATCH', body: JSON.stringify({ autoSync: v }) });
+    } catch (e) {
+      setAutoSync(!v); // non salvato: la casella torna com'era
+      setErr((e as Error).message);
+      return;
+    }
+    await reload().catch(() => {});
   };
 
   const job = p.job;

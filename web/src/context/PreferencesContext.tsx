@@ -33,6 +33,10 @@ function readLocal(userId: number): Record<string, unknown> {
   try { return JSON.parse(localStorage.getItem(localKey(userId)) || '{}'); } catch { return {}; }
 }
 
+function writeLocal(userId: number, prefs: Record<string, unknown>): void {
+  try { localStorage.setItem(localKey(userId), JSON.stringify(prefs)); } catch { /* memoria del browser piena o spenta: le preferenze restano sul server */ }
+}
+
 export function PreferencesProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
@@ -75,7 +79,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
         else if (isLang(saved) && saved !== lang) { applyLang(saved); return; }
         setPrefs(r.preferences);
         setSynced(true);
-        localStorage.setItem(localKey(userId), JSON.stringify(r.preferences));
+        writeLocal(userId, r.preferences);
       })
       .catch(() => { if (!cancelled) setSynced(true); /* offline: resta la copia locale */ });
     return () => { cancelled = true; };
@@ -85,7 +89,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     if (userId == null) return;
     setPrefs((prev) => {
       const next = { ...prev, [key]: value };
-      localStorage.setItem(localKey(userId), JSON.stringify(next));
+      writeLocal(userId, next);
       return next;
     });
     const old = timers.current.get(key);
@@ -103,7 +107,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     setPrefs((prev) => {
       const next = { ...prev };
       delete next[key];
-      localStorage.setItem(localKey(userId), JSON.stringify(next));
+      writeLocal(userId, next);
       return next;
     });
     const old = timers.current.get(key);

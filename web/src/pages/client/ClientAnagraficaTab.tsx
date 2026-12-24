@@ -188,8 +188,8 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
               <Input placeholder={EXAMPLE.codiceFiscale} value={form.codiceFiscale || ''} onChange={(e) => setF('codiceFiscale', e.target.value.toUpperCase())} className={`${tone('codiceFiscale', form.codiceFiscale, validateCF(form.codiceFiscale).ok)} font-mono`} />
               </F>
               <div className="mt-1 flex gap-3">
-                <Button variant="link" onClick={handleComputeCf} title={tr('Calcola dal nome e dai dati di nascita')}>{tr('Calcola')}</Button>
-                <Button variant="link" onClick={handleDecodeCf} title={tr('Ricava data, sesso e comune di nascita dal codice')}>{tr('Ricava i dati di nascita')}</Button>
+                <Button variant="link" onClick={() => handleComputeCf().catch((e) => toast.error((e as Error).message))} title={tr('Calcola dal nome e dai dati di nascita')}>{tr('Calcola')}</Button>
+                <Button variant="link" onClick={() => handleDecodeCf().catch((e) => toast.error((e as Error).message))} title={tr('Ricava data, sesso e comune di nascita dal codice')}>{tr('Ricava i dati di nascita')}</Button>
               </div>
               {mismatches.length > 0 && <p role="status" className="mt-1 text-amber-800">{tr('Non corrisponde a: {{list}}. Controlla il codice o i dati.', { list: mismatches.map((x) => CF_PARTS[x]).join(', ') })}</p>}
             </div>

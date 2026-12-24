@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Download, Eye, FileArchive, Trash2, Upload } from 'lucide-react';
+import { localDayOf } from '@shared/local-day';
 import { api } from '../../api/client';
 import { categoryLabel, MEDIA_CATEGORIES, MediaPreview, useRemoveMedia } from '../../components/Attachments';
 import { ColumnPicker } from '../../components/ColumnPicker';
@@ -84,7 +85,7 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, onCha
         </Select>
       )
     },
-    { key: 'createdAt', label: tr('Caricato'), className: 'whitespace-nowrap', sortValue: (m) => m.createdAt || '', render: (m) => <DateText value={String(m.createdAt || '').slice(0, 10)} /> }
+    { key: 'createdAt', label: tr('Caricato'), className: 'whitespace-nowrap', sortValue: (m) => m.createdAt || '', render: (m) => <DateText value={localDayOf(String(m.createdAt || ''))} /> }
   ];
   const table = useDataTable({ rows, columns, rowKey: (m) => m.id, persistKey: 'client-media-v2', defaultSort: { key: 'createdAt', dir: 'desc' } });
 

@@ -97,12 +97,13 @@ export function PdaPage() {
   useEffect(() => {
     const q = clientQuery.trim();
     if (q.length < 2) { setClientHits([]); return; }
+    let stale = false;
     const h = setTimeout(() => {
       api<{ clients: ClientRow[] }>(`/api/clients?q=${encodeURIComponent(q)}`)
-        .then((r) => setClientHits(r.clients.slice(0, 12)))
-        .catch(() => setClientHits([]));
+        .then((r) => { if (!stale) setClientHits(r.clients.slice(0, 12)); })
+        .catch(() => { if (!stale) setClientHits([]); });
     }, 250);
-    return () => clearTimeout(h);
+    return () => { stale = true; clearTimeout(h); };
   }, [clientQuery]);
 
   // Contesto cliente (utenze, contratti). Con un cliente nuovo spariscono subito dati e correzioni di quello di prima

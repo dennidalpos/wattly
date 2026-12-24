@@ -15,6 +15,7 @@ import { useAuth } from '../context/AuthContext';
 import { Button, buttonClass, DataTable, DateText, EmptyState, Field, fieldErrorClass, FilterBar, Input, LoadError, PageHeader, Select, SidePanel, useAllowLeave, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
 import { EXAMPLE } from '../lib/examples';
 import { countClients, countContracts, countSupplies } from '../lib/format';
+import { useLatest } from '../lib/useLatest';
 import { tr } from '../i18n';
 import { localDay } from '@shared/local-day';
 
@@ -74,6 +75,7 @@ export function ClientsPage() {
   const [expiryFilter, setExpiryFilter] = useRememberedFilter('clients.expiry');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const start = useLatest();
   const [searchParams, setSearchParams] = useSearchParams();
   const [showNew, setShowNew] = useState(searchParams.get('nuovo') === '1');
   /** Fase 22: errore del server mostrato sotto il campo che l'ha causato. */
@@ -96,18 +98,20 @@ export function ClientsPage() {
   const closeNew = usePanelClose(newDirty, () => { setShowNew(false); setNewForm(EMPTY_CLIENT); setFieldErr(null); });
 
   const load = async () => {
+    const isLast = start();
     setLoading(true);
     try {
       const qs = new URLSearchParams();
       if (q.trim()) qs.set('q', q.trim());
       if (type) qs.set('type', type);
       const data = await api<{ clients: ClientListRow[] }>(`/api/clients?${qs.toString()}`);
+      if (!isLast()) return;
       setClients(data.clients);
       setLoadError('');
     } catch (e) {
-      setLoadError((e as Error).message);
+      if (isLast()) setLoadError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (isLast()) setLoading(false);
     }
   };
 
