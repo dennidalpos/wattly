@@ -217,7 +217,7 @@ and are never part of this repository.
 the value changes and is still wrong. The client record shows the same notice. Past supplies read from a bill are not asked for a mandate or signature date.
 A new contract saved without a signature date stays without one and is listed here.
 A ticked privacy consent is listed here until the attachments include a *Signed contract* or a *Signed privacy form*, uploaded in the client details next to the consents. The data collection form is not enough, because it may be unsigned. The saved consent is not changed.
-Each item has its type, which is also a filter: *Wrong field* (with the value entered), *Missing field*, *Missing attachment* and *To check* (duplicates, expired contracts, addresses not found on the map). *Optional* also lists the signed contract of every contract past the draft stage, attached to that contract, and the copy of the identity document.
+Each item has its type, which is also a filter: *Wrong field* (with the value entered), *Missing field*, *Missing attachment* and *To check* (duplicates, expired contracts, addresses not found on the map). *Optional* also lists the signed contract of every contract, attached to that contract (except drafts, KO, replaced or closed ones and past supplies read from a bill), and the copy of the identity document (the health card is not enough).
 
 **Addresses**: while you type a street, addresses already in Wattly are suggested; **Search** or Enter asks OpenStreetMap, and the result you pick fills in everything.
 If it is not found, type it by hand. There is no search at every letter because OpenStreetMap's rules forbid it.
@@ -300,6 +300,10 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
   query on clients, contracts and attachments goes through the checks in `middleware/auth.ts`.
 - **Database**: the initial schema is in `db/schema-sql.ts`. Every later change is a new numbered version in `db/versions.ts`, also
   described in `schema.ts` (a test compares the two).
+- **To fix**: the rules are in `shared/src/issues.ts` and `missing-data.ts`, without texts (tested in `server/test/issues.test.ts`); the texts are in `web/src/lib/issues.ts`. A new code that is not an empty field goes in `KIND`,
+  which decides its type: `issueKind` treats any code it does not find there as *Missing field*. Attachments are read by `server/src/services/issues.ts`: callers that run the rules without that data get no attachment items.
+- **Other checks on save**: contracts in `services/contract-checks.ts`, agencies and suppliers in `services/company-checks.ts`, supplier rules with the list in `shared/src/supplier-rule-fields.ts`. As for clients, only what is new or
+  changed is checked, so historical data stays editable. The server accepts the statuses and operations in `shared/src/contract-values.ts`: a new status also goes in `web/src/components/StatusBadge.tsx`, with its text. VIES (`services/vies.ts`) is called only from the *Check on VIES* button, with the number alone.
 - **Identity checks**: every save of clients and supplies goes through `server/src/services/client-identity.ts`; errors carry `field`.
 - **Commissions**: totals are worked out only in `server/src/services/commissions.ts`, used by both *Commissions* and *Summary*: portal rows,
   contracts of mandates without a portal and contracts without a mandate that have a typed amount. Do not add up amounts from the `contracts` table: portal rows without a contract (such as

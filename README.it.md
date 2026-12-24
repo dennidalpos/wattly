@@ -209,7 +209,7 @@ automatico. Senza logo si vedono le iniziali. I loghi appartengono ai rispettivi
 il dato cambia ed è ancora sbagliato. Lo stesso avviso compare nella scheda cliente. Alle forniture passate lette da una bolletta non si chiedono mandato e data firma.
 Una pratica nuova salvata senza data firma resta senza data e compare qui.
 Un consenso privacy spuntato compare qui finché tra gli allegati non c'è un *Contratto firmato* o una *Privacy firmata*, che si carica in Anagrafica accanto ai consensi. La Scheda raccolta dati non basta, perché può non essere firmata. Il consenso salvato non viene cambiato.
-Ogni voce ha il suo tipo, che è anche un filtro: *Campo errato* (con il valore scritto), *Campo mancante*, *Allegato mancante* e *Da verificare* (doppioni, contratti scaduti, indirizzi non trovati sulla mappa). Tra i *Facoltativi* ci sono anche il contratto firmato di ogni pratica non più in bozza, allegato a quella pratica, e la copia del documento d'identità.
+Ogni voce ha il suo tipo, che è anche un filtro: *Campo errato* (con il valore scritto), *Campo mancante*, *Allegato mancante* e *Da verificare* (doppioni, contratti scaduti, indirizzi non trovati sulla mappa). Tra i *Facoltativi* ci sono anche il contratto firmato di ogni pratica, allegato a quella pratica (escluse bozze, KO, superate, chiuse e storico da bolletta), e la copia del documento d'identità (la tessera sanitaria non basta).
 
 **Indirizzi**: nel campo della via compaiono mentre si scrive gli indirizzi già presenti in Wattly; **Cerca** o Invio chiede a OpenStreetMap e la proposta scelta compila tutto.
 Se non si trova, si scrive a mano. La ricerca a ogni lettera non c'è perché le regole di OpenStreetMap la vietano.
@@ -340,6 +340,10 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   sono in `middleware/security.ts`.
 - **Il server gira compilato** (`server/dist`): dopo ogni modifica al codice chiudere Wattly, eseguire `npm run prepara`
   e riavviarlo; `npm run verifica` prova il codice ma non lo compila.
+- **Da sanare**: le regole sono in `shared/src/issues.ts` e `missing-data.ts`, senza testi (prove in `server/test/issues.test.ts`); i testi in `web/src/lib/issues.ts`. Un codice nuovo che non è un campo vuoto va in `KIND`,
+  che ne decide il tipo: `issueKind` considera *Campo mancante* ogni codice che non trova lì. Gli allegati li legge `server/src/services/issues.ts`: chi chiama le regole senza quei dati non riceve avvisi sugli allegati.
+- **Altri controlli in salvataggio**: pratiche in `services/contract-checks.ts`, agenzie e fornitori in `services/company-checks.ts`, regole dei fornitori con l'elenco di `shared/src/supplier-rule-fields.ts`. Come per i clienti
+  si controlla solo ciò che è nuovo o cambiato, così i dati storici restano modificabili. Il server accetta gli stati e le operazioni di `shared/src/contract-values.ts`: uno stato nuovo va aggiunto anche in `web/src/components/StatusBadge.tsx`, con il suo testo. Il VIES (`services/vies.ts`) si chiama solo dal pulsante *Verifica sul VIES*, con il solo numero.
 - **Controlli d'identità**: tutti i salvataggi di clienti e forniture passano da `server/src/services/client-identity.ts`;
   gli errori portano `field` (nome del campo del modulo) per mostrare il messaggio sotto il campo.
 - **Interfaccia**: usare i componenti condivisi di `web/src/components/ui` (pulsanti, campi, ricerche, linguette, riquadri numerici),
