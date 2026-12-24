@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { eq } from 'drizzle-orm';
 import { db, sqlite } from '../db/connection.js';
+import { LIKE_TEXT, likeContains } from '../db/like.js';
 import { contracts, mediaFiles, suppliers, supplyPoints, timelineEvents } from '../db/schema.js';
 import { assertClientAccess, assertSupplyPointOfClient, can, canAccessAll, HttpError, requireAuth } from '../middleware/auth.js';
 import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow, supplyAddressParts } from '../services/clients/address.js';
@@ -72,7 +73,7 @@ contractsRouter.get('/', (req, res) => {
   const mandateFilter = String(req.query.mandateId || '').trim();
   if (mandateFilter === 'none') where.push('c.mandate_id IS NULL');
   else if (mandateFilter) { where.push('c.mandate_id = ?'); params.push(Number(mandateFilter)); }
-  if (supplier) { where.push('LOWER(c.supplier_name) LIKE ?'); params.push(`%${supplier.toLowerCase()}%`); }
+  if (supplier) { where.push(`LOWER(c.supplier_name) ${LIKE_TEXT}`); params.push(likeContains(supplier.toLowerCase())); }
   if (commodity) { where.push('c.commodity = ?'); params.push(commodity); }
   if (priceType) { where.push('c.price_type = ?'); params.push(priceType); }
   if (onlyExpiring) { where.push('c.expiry_date IS NOT NULL'); }
@@ -85,9 +86,9 @@ contractsRouter.get('/', (req, res) => {
   if (onlySchedule) where.push("c.expiry_date IS NOT NULL AND c.status IN ('ATTIVO','SCADUTO')");
   if (onlyPending) { where.push("c.expiry_date IS NULL AND c.is_indefinite = 0 AND c.status NOT IN ('KO','CHIUSO','SUPERATO')"); }
   if (q) {
-    const like = `%${q}%`;
-    where.push(`(LOWER(cl.display_name) LIKE ? OR LOWER(c.supplier_name) LIKE ? OR LOWER(COALESCE(c.offer_name,'')) LIKE ? OR LOWER(COALESCE(sp.code,'')) LIKE ? OR LOWER(COALESCE(c.crm_contract_code,'')) LIKE ?
-      OR (sp.id IS NOT NULL AND LOWER(${SUPPLY_ADDRESS_SQL}) LIKE ?))`);
+    const like = likeContains(q);
+    where.push(`(LOWER(cl.display_name) ${LIKE_TEXT} OR LOWER(c.supplier_name) ${LIKE_TEXT} OR LOWER(COALESCE(c.offer_name,'')) ${LIKE_TEXT} OR LOWER(COALESCE(sp.code,'')) ${LIKE_TEXT} OR LOWER(COALESCE(c.crm_contract_code,'')) ${LIKE_TEXT}
+      OR (sp.id IS NOT NULL AND LOWER(${SUPPLY_ADDRESS_SQL}) ${LIKE_TEXT}))`);
     params.push(like, like, like, like, like, like);
   }
 

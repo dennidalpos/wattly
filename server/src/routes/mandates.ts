@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { sqlite } from '../db/connection.js';
+import { inTransaction, sqlite } from '../db/connection.js';
 import { parseDateFlexible } from '../../../shared/src/validators.js';
 import { companyContacts } from '../services/suppliers/company-checks.js';
 import { recordFilesOf, setAsideFiles } from '../services/files/removed-files.js';
@@ -30,19 +30,6 @@ const isoDate = (v: unknown, field: string): string | null => {
   if (parseDateFlexible(s)?.iso !== s) throw new HttpError(400, `Data non valida: ${s}`, { field });
   return s;
 };
-/** Mandato, codici e livelli si salvano insieme: con un errore nei codici o nei livelli non resta nulla a metà. */
-function inTransaction<T>(fn: () => T): T {
-  sqlite.exec('BEGIN IMMEDIATE');
-  try {
-    const out = fn();
-    sqlite.exec('COMMIT');
-    return out;
-  } catch (e) {
-    sqlite.exec('ROLLBACK');
-    throw e;
-  }
-}
-
 function assertSupplier(id: unknown): number {
   const n = Number(id);
   if (!Number.isInteger(n) || !sqlite.prepare('SELECT 1 FROM suppliers WHERE id = ?').get(n)) throw new HttpError(400, 'Fornitore inesistente');

@@ -2,6 +2,7 @@
 // Cartella dati temporanea. Uso (da app/): node tests/security_e2e.mjs
 import fs from 'node:fs';
 import os from 'node:os';
+import http from 'node:http';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { adminSession, checker, localDay, removeData, requireServer, session, startServer, tempDataDir } from './helpers.mjs';
@@ -205,6 +206,27 @@ try {
   const leftover = () => fs.readdirSync(DATA).some((f) => f.startsWith('wattly_backup_'));
   for (let i = 0; i < 30 && leftover(); i++) await new Promise((r) => setTimeout(r, 100));
   check(!leftover(), 'copia temporanea del database rimossa');
+
+  // Scaricamento interrotto con la copia ancora in uso (in Windows non si può eliminare): si riprova finché si libera
+  const run = (sql) => { const d = new DatabaseSync(path.join(DATA, 'wattly.db')); d.exec('PRAGMA busy_timeout = 5000;'); d.exec(sql); d.close(); };
+  // Database grande, così l'invio resta a metà finché il client non legge
+  run('CREATE TABLE peso_prova (x BLOB); INSERT INTO peso_prova VALUES (zeroblob(48 * 1024 * 1024))');
+  const request = http.get(`${srv.base}/api/io/backup/db`, { headers: { Cookie: A.cookie, 'User-Agent': 'SecTest/1.0' } });
+  request.on('error', () => {});
+  const response = await new Promise((ok) => request.on('response', ok));
+  response.on('error', () => {});
+  response.pause();
+  const copy = () => fs.readdirSync(DATA).find((f) => f.startsWith('wattly_backup_') && f.endsWith('.db'));
+  const holder = new DatabaseSync(path.join(DATA, copy()), { readOnly: true });
+  holder.prepare('SELECT COUNT(*) FROM peso_prova').get();
+  request.destroy();
+  await new Promise((r) => setTimeout(r, 1000));
+  const held = Boolean(copy());
+  holder.close();
+  for (let i = 0; i < 300 && copy(); i++) await new Promise((r) => setTimeout(r, 100));
+  const alive = await fetch(`${srv.base}/api/health`).then((r) => r.ok, () => false);
+  check((process.platform !== 'win32' || held) && !copy() && alive, 'copia in uso dopo lo scaricamento interrotto: eliminata quando si libera, server acceso', `in uso ${held}, rimasta ${copy() || 'nessuna'}, server ${alive}`);
+  run('DROP TABLE peso_prova');
   // Impostazioni del backup nascoste agli agenti
   await A.call('POST', '/api/users', { username: 'agentesec', fullName: 'Agente Sec', password: 'Provvisoria1' });
   const G = session(srv.base, 'SecTest/1.0');

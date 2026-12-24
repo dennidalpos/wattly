@@ -5,6 +5,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { adminSession, APP, checker, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
 process.removeAllListeners('warning');
@@ -160,6 +161,38 @@ try {
   const only = await A.call('POST', '/api/pdf-forms/generate', { mode: 'privati', values: { cognome: 'ALTRO' }, checkboxes: {}, attachToClient: true, attachClientId: cid });
   const after = await detailOf(cid);
   check(only.status === 200 && after.media.length === before.media.length + 1 && after.client.cognome === 'NERI', 'copia tra gli allegati senza aggiornare la scheda');
+
+  // PDF che non si può fare (manca il modello): nessun salvataggio nella scheda né nelle forniture
+  const template = path.join(DATA, 'templates', 'modulo-privati-luce-gas-v3.pdf');
+  const state = async () => { const d = await detailOf(cid); return JSON.stringify([d.client.notes, d.supplyPoints.map((s) => s.code), d.media.length, d.timeline.length]); };
+  const kept = await state();
+  fs.renameSync(template, `${template}.via`);
+  const noPdf = await save(cid, 'privati', { ...pf.values, note: 'Da non salvare', luce_pod: 'IT001E99990000' }, pf.checkboxes, { attachToClient: true });
+  fs.renameSync(`${template}.via`, template);
+  check(noPdf.status === 404 && (await state()) === kept, 'PDF non fatto: la scheda resta com\'era', `${noPdf.status} ${kept} → ${await state()}`);
+
+  // Parti compresse di un PDF caricato: fino a 64 MB si leggono, oltre si ignorano (pochi KB non diventano gigabyte)
+  const compressed = (padding) => {
+    const header = '900 0 ';
+    const data = zlib.deflateSync(Buffer.from(`${header}<< /FT /Tx /T (cognome) /V (COMPRESSO) >>${' '.repeat(padding)}`));
+    return Buffer.concat([Buffer.from(`%PDF-1.7\n1 0 obj\n<< /Type /ObjStm /N 1 /First ${header.length} /Filter /FlateDecode /Length ${data.length} >>\nstream\n`), data, Buffer.from('\nendstream\nendobj\n%%EOF\n')]);
+  };
+  const readBack = async (bytes) => {
+    const f = new FormData();
+    f.append('file', new Blob([bytes], { type: 'application/pdf' }), 'compresso.pdf');
+    return A.call('POST', '/api/pdf-forms/parse', f);
+  };
+  const [small, huge] = [await readBack(compressed(1000)), await readBack(compressed(65 * 1024 * 1024))];
+  check(small.body.values?.cognome === 'COMPRESSO' && huge.status === 200 && huge.body.values?.cognome === undefined, 'parte compressa oltre 64 MB: non si espande', `${JSON.stringify(small.body.values)} ${huge.status} ${JSON.stringify(huge.body.values)}`);
+
+  // «Nominativo simile»: % e _ scritti nel modulo valgono come sé stessi
+  for (const cognome of ['SIMILE_UNO', 'SIMILEXUNO']) await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome, nome: 'PROVA' });
+  const similar = async (cognome) => {
+    const made = await A.call('POST', '/api/pdf-forms/generate', { mode: 'privati', values: { cognome, nome: 'PROVA' }, checkboxes: {} });
+    return (await readBack(made.body)).body.matchedClients.map((m) => m.displayName).sort().join();
+  };
+  const [literal, percent] = [await similar('SIMILE_UNO'), await similar('SIM%UNO')];
+  check(literal === 'SIMILE_UNO PROVA' && percent === '', 'nominativo simile: _ e % come testo', `${literal} / ${percent}`);
 
   // Permessi
   check((await session(srv.base, 'PdfForms/1.0').call('GET', '/api/pdf-forms/prefill/1')).status === 401, 'senza login: 401');

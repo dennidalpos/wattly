@@ -528,6 +528,21 @@ try {
       await p.upload('main input[type=file]', [bill]);
       await p.until("[...document.querySelectorAll('main input')].some((e) => e.value === 'IT001E99887766')", 'POD letto dalla bolletta', 60000);
       check(p.errors.length === 0, 'nuovo cliente da bolletta: POD letto e proposto', p.errors[0]);
+      // Carta d'identità di un cliente che c'è già: allegata alla sua scheda non diventa una bolletta
+      const holder = clients.filter((x) => x.clientType === 'PRIVATE' && x.codiceFiscale).at(-1);
+      const { PDFDocument, StandardFonts } = requireServer('pdf-lib');
+      const card = await PDFDocument.create();
+      const page = card.addPage([595, 842]);
+      const font = await card.embedFont(StandardFonts.Helvetica);
+      ["REPUBBLICA ITALIANA - CARTA D'IDENTITA", `Codice fiscale: ${holder.codiceFiscale}`, 'Numero CA12345AB', 'Scadenza 01/01/2032'].forEach((line, i) => page.drawText(line, { x: 40, y: 800 - i * 22, size: 11, font }));
+      const identity = path.join(DATA, 'identita-di-prova.pdf');
+      fs.writeFileSync(identity, await card.save());
+      await p.goto(`${srv.base}/clienti/nuovo-da-documento`);
+      await p.upload('main input[type=file]', [identity]);
+      await p.click('button', 'Allega il documento a questa scheda');
+      await p.see('Documento allegato alla scheda esistente.');
+      const attached = (await A.call('GET', `/api/clients/${holder.id}`)).body.media.find((m) => m.originalName === 'identita-di-prova.pdf');
+      check(attached?.category === 'ALTRO', 'carta d\'identità allegata: non è una bolletta', attached?.category);
     }),
 
     group('Importazione da Excel', async () => {
@@ -1063,6 +1078,106 @@ try {
       await alert(p, 'Forniture da ricontattare');
       check(await due() === '?filter=due,,', 'scadenze: stesso avviso una seconda volta', await due());
       check(a.errors.length === 0 && p.errors.length === 0, 'link con filtri: nessun errore JavaScript', a.errors[0] || p.errors[0]);
+    }),
+
+    group('Risposte in ritardo ed errori in vista', async () => {
+      const own = async (username, role) => {
+        const { body } = await A.call('POST', '/api/users', { username, password: 'AgenteProva2027', fullName: `Prova ${username}`, roleId: await roleId(A, role) });
+        const s = session(srv.base, 'UiTest/1.0');
+        await s.login(username, 'AgenteProva2027', PASSWORD);
+        return { s, id: body.user.id };
+      };
+      const { s: R, id: me } = await own('ritardi', 'admin');
+      const made = [];
+      for (const cognome of ['LENTISSIMA', 'PRONTISSIMA']) {
+        const { client } = (await R.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome, nome: 'PROVA', birthPlace: 'Mantova' })).body;
+        await R.call('POST', '/api/contracts', { clientId: client.id, supplierId: suppliers[0].id, commodity: 'LUCE', status: 'BOZZA' });
+        made.push(client);
+      }
+      const p = await controlledPage('ritardi');
+      /** La prima richiesta resta ferma e la seconda risponde; poi arriva la prima: in pagina resta quello che vale per la seconda. */
+      const late = async (label, hold, first, second, shown) => {
+        await p.eval(`window.__hold = ${hold}; true`);
+        await first();
+        await p.until('window.__held.length === 1', `${label}: prima richiesta in attesa`);
+        await p.eval('window.__hold = null');
+        await second();
+        await p.until(shown, `${label}: seconda risposta in vista`);
+        await p.eval('window.__release()');
+        await p.settled();
+        check(await p.eval(shown), `${label}: la risposta in ritardo non copre quella più nuova`);
+      };
+      const rows = "(document.querySelector('main tbody')?.textContent || '')";
+      const only = `${rows}.includes('PRONTISSIMA') && !${rows}.includes('LENTISSIMA')`;
+      for (const [label, url, api, field] of [['clienti', '/clienti', 'clients', 'Cerca clienti'], ['pratiche', '/pratiche/contratti', 'contracts', 'Cerca pratiche']]) {
+        await p.goto(srv.base + url);
+        await late(label, `/api.${api}.q=lentissima/`, () => p.fill(field, 'lentissima'), () => p.fill(field, 'prontissima'), only);
+      }
+      await p.goto(`${srv.base}/pratiche/portale`);
+      await late('stato sul portale', '/portal.contracts.group=ko/', () => p.click('button', 'KO'), () => p.click('button', 'Pagate'),
+        `${rows}.includes('Pagato') && !${rows}.includes('Documento non leggibile')`);
+      await p.click('button', 'Tutte');
+      await p.goto(`${srv.base}/offerte/pda`);
+      const hits = "[...document.querySelectorAll('main button')].map((x) => x.textContent).join()";
+      await late('PDA', '/api.clients.q=lentissima/', () => p.fill('Cerca clienti', 'lentissima'), () => p.fill('Cerca clienti', 'prontissima'),
+        `${hits}.includes('PRONTISSIMA') && !${hits}.includes('LENTISSIMA')`);
+      // Importazione: cambiando portafoglio restano i mandati dell'ultimo scelto
+      const agents = [];
+      for (const [i, username] of ['portafoglio1', 'portafoglio2'].entries()) {
+        const { id } = await own(username, 'agent');
+        await A.call('POST', '/api/mandates', { userId: id, kind: 'DIRETTO', supplierId: suppliers[i].id });
+        agents.push({ id, label: `Diretto ${suppliers[i].name}` });
+      }
+      const csv = path.join(DATA, 'portafogli.csv');
+      fs.writeFileSync(csv, 'Cliente\nRIGA DI PROVA\n');
+      await p.goto(`${srv.base}/strumenti/importa`);
+      await p.upload('main input[type=file]', [csv]);
+      await p.until(`[...(__t.field('Portafoglio di')?.options || [])].some((o) => o.value === '${agents[1].id}')`, 'elenco dei portafogli');
+      const offered = "[...__t.field('Mandato delle pratiche').options].map((o) => o.textContent).join()";
+      await late('importazione', `/api.mandates.userId=${agents[0].id}$/`, () => p.choose('Portafoglio di', String(agents[0].id)), () => p.choose('Portafoglio di', String(agents[1].id)),
+        `${offered}.includes(${JSON.stringify(agents[1].label)}) && !${offered}.includes(${JSON.stringify(agents[0].label)})`);
+
+      // Codice fiscale: se la ricerca del comune non riesce lo si dice
+      for (const [label, url] of [['scheda cliente', `/clienti/${made[0].id}`], ['scheda raccolta dati', '/offerte/modulo']]) {
+        for (const button of ['Ricava i dati di nascita', 'Calcola']) {
+          await p.goto(srv.base + url);
+          await p.eval('window.__fail = /comuni/; true');
+          if (button === 'Calcola' && url === '/offerte/modulo') {
+            await p.fill('Comune di nascita', 'Mantova');
+          } else await p.fill('Codice fiscale', 'RSSMRA80A01F205X');
+          await p.click('button', button);
+          try {
+            await p.see('Errore di prova');
+            check(true, `${label}, «${button}»: errore in vista`);
+          } catch (e) { check(false, `${label}, «${button}»: errore in vista`, e.message); }
+        }
+      }
+      // I miei accessi: casella e Scollega non riusciti si vedono
+      const portal = (await A.call('POST', '/api/portal/admin/portals', { name: 'Portale Errori', baseUrl: 'https://errori.example.com' })).body.id;
+      const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
+      db.exec('PRAGMA busy_timeout = 5000;');
+      db.prepare("INSERT INTO portal_accounts (user_id, portal_id, username, secret_enc, auto_sync, created_at, updated_at) VALUES (?, ?, 'prova', 'x', 1, '2026-01-01', '2026-01-01')").run(me, portal);
+      db.close();
+      const card = "[...document.querySelectorAll('main section')].find((s) => s.textContent.includes('Portale Errori') && s.querySelector('input[type=checkbox]'))";
+      const told = `!!${card} && [...${card}.querySelectorAll('[role=alert], [role=status]')].some((e) => e.textContent.includes('Errore di prova'))`;
+      const access = async (fail, act, label) => {
+        await p.goto(`${srv.base}/mandati/accessi`);
+        await p.until(`!!${card}`, 'portale collegato');
+        await p.eval(`window.__fail = ${fail}; true`);
+        await act();
+        try {
+          await p.until(told, `${label}: errore in vista`);
+          check(await p.eval(`${card}.querySelector('input[type=checkbox]').checked`), `I miei accessi, ${label} non riuscito: lo si dice e nulla cambia`);
+        } catch (e) { check(false, `I miei accessi, ${label} non riuscito`, e.message); }
+      };
+      await access('/^PATCH .api.portal/', () => p.eval(`${card}.querySelector('input[type=checkbox]').click()`), 'aggiornamento automatico');
+      await access('/^DELETE .api.portal/', async () => {
+        await p.eval(`[...${card}.querySelectorAll('button')].find((b) => b.textContent.includes('Scollega')).click()`);
+        await p.click('button', 'Conferma');
+      }, 'Scollega');
+      check(p.errors.length === 0, 'ritardi ed errori: nessun errore JavaScript', p.errors[0]);
+      await A.call('DELETE', `/api/portal/admin/portals/${portal}`);
+      for (const c of made) await R.call('DELETE', `/api/clients/${c.id}`);
     }),
 
     group('Aggiornamenti non riusciti', async () => {

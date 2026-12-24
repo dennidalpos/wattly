@@ -277,6 +277,25 @@ try {
   check(r.status === 200 && await ownerOf(mine) === titolare.id, 'backoffice: trasferisce il portafoglio di un altro', seen(r));
   r = [await B.call('POST', '/api/users', { username: 'x-prova' }), await B.call('GET', '/api/roles'), await B.call('POST', '/api/roles', { name: 'Ruolo prova' })];
   check(r.every((x) => x.status === 403), 'backoffice: utenti e ruoli restano negati', r.map((x) => x.status).join());
+
+  // Salvataggio di un ruolo non riuscito a metà: nome, permessi e profili restano tutti com'erano
+  const half = (await newRole('Intero', ['clients.all', 'backup.manage'])).id;
+  await signedIn('intero', half);
+  const snapshot = async () => {
+    const x = (await A.call('GET', '/api/roles')).body.roles;
+    const users = (await A.call('GET', '/api/users')).body.users;
+    return JSON.stringify([x.map((y) => [y.name, [...y.permissions].sort((a, b) => a.localeCompare(b))]), users.find((u) => u.username === 'intero').role]);
+  };
+  const sql = (text) => { const d = new DatabaseSync(path.join(DATA, 'wattly.db')); d.exec('PRAGMA busy_timeout = 5000;'); d.exec(text); d.close(); };
+  const untouched = await snapshot();
+  sql("CREATE TRIGGER prova_blocco BEFORE INSERT ON role_permissions WHEN NEW.permission = 'audit.view' BEGIN SELECT RAISE(ABORT, 'prova'); END");
+  r = await A.call('PUT', `/api/roles/${half}`, { name: 'Cambiato a metà', permissions: ['users.manage', 'audit.view'] });
+  check(r.status === 500 && await snapshot() === untouched, 'ruolo non salvato a metà: tutto come prima', r.status);
+  r = await A.call('POST', '/api/roles', { name: 'Nato a metà', permissions: ['users.manage', 'audit.view'] });
+  check(r.status === 500 && await snapshot() === untouched, 'ruolo nuovo non salvato a metà: non resta', r.status);
+  sql('DROP TRIGGER prova_blocco');
+  r = await A.call('PUT', `/api/roles/${half}`, { name: 'Cambiato intero', permissions: ['audit.view'] });
+  check(r.status === 200 && r.body.role.name === 'Cambiato intero' && r.body.role.permissions.join() === 'audit.view', 'ruolo salvato tutto insieme', seen(r));
 } catch (e) {
   console.error(e);
   c.fail();

@@ -1,4 +1,4 @@
-import { sqlite } from '../../db/connection.js';
+import { inTransaction, sqlite } from '../../db/connection.js';
 import { localDayOf } from '../../../../shared/src/local-day.js';
 
 /**
@@ -6,18 +6,6 @@ import { localDayOf } from '../../../../shared/src/local-day.js';
  * Regola unica: cliente e tutte le sue pratiche appartengono SEMPRE allo stesso utente.
  * Ogni spostamento avviene in transazione e lascia traccia nella cronologia del cliente.
  */
-
-function inTransaction<T>(fn: () => T): T {
-  sqlite.exec('BEGIN IMMEDIATE');
-  try {
-    const out = fn();
-    sqlite.exec('COMMIT');
-    return out;
-  } catch (e) {
-    sqlite.exec('ROLLBACK');
-    throw e;
-  }
-}
 
 function userName(id: number): string {
   const r = sqlite.prepare('SELECT full_name FROM users WHERE id = ?').get(id) as { full_name: string } | undefined;

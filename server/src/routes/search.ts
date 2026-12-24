@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { sqlite } from '../db/connection.js';
+import { LIKE_TEXT, likeContains } from '../db/like.js';
 import { canAccessAll, requireAuth } from '../middleware/auth.js';
 import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow } from '../services/clients/address.js';
 
@@ -10,8 +11,8 @@ const MAX_WORDS = 6;
 /** Ogni parola cercata deve trovarsi nel testo: "rossi mario" trova "MARIO ROSSI". I caratteri jolly valgono come testo. */
 function matchAll(text: string, words: string[]): { sql: string; params: string[] } {
   return {
-    sql: words.map(() => `LOWER(${text}) LIKE ? ESCAPE '\\'`).join(' AND '),
-    params: words.map((w) => `%${w.replace(/[\\%_]/g, '\\$&')}%`)
+    sql: words.map(() => `LOWER(${text}) ${LIKE_TEXT}`).join(' AND '),
+    params: words.map(likeContains)
   };
 }
 const join = (...columns: string[]) => columns.map((c) => `COALESCE(${c},'')`).join(` || ' ' || `);

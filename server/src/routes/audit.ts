@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { sqlite } from '../db/connection.js';
+import { LIKE_TEXT, likeContains } from '../db/like.js';
 import { HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
 
 /** Registro delle attività (solo amministratore): chi ha modificato cosa e con quale esito. */
@@ -17,7 +18,7 @@ auditRouter.get('/', (req, res) => {
   const where: string[] = [];
   const params: Array<string | number> = [];
   const q = String(req.query.q || '').trim();
-  if (q) { where.push('(user_name LIKE ? OR path LIKE ?)'); params.push(`%${q}%`, `%${q}%`); }
+  if (q) { where.push(`(user_name ${LIKE_TEXT} OR path ${LIKE_TEXT})`); params.push(likeContains(q), likeContains(q)); }
   if (req.query.userId) { where.push('user_id = ?'); params.push(Number(req.query.userId)); }
   if (req.query.errors === '1') where.push('status >= 400');
   if (req.query.from) { where.push('at >= ?'); params.push(dayStart(req.query.from)); }

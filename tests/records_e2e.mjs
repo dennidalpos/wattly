@@ -107,6 +107,17 @@ try {
   check((await U1.call('GET', '/api/dashboard/today')).body.recordFiles.length === 0, 'scadenza spostata: non è più in Oggi');
   check((await U1.call('DELETE', `/api/record-files/${fileId}`)).status === 200 && stored(path.join(DATA, 'uploads', 'mandati')) === 0 && stored(path.join(DATA, 'uploads', '_eliminati')) === 1, 'documento eliminato: file messo da parte');
 
+  // Chi segue tutto vede anche i documenti di agenzie e fornitori senza mandato, con il loro nome
+  const lone = { agency: (await A.call('POST', '/api/mandates/agencies', { name: 'Agenzia Senza Mandato' })).body.agency, supplier: (await A.call('POST', '/api/suppliers', { name: 'Fornitore Senza Mandato' })).body.supplier };
+  const loneFiles = [];
+  for (const [kind, x] of Object.entries(lone)) loneFiles.push(...(await send(A, kind, x.id, `${kind}.pdf`, { expiryDate: localDay(5) })).body.ids);
+  const owners = async (who, url) => (await who.call('GET', url)).body.recordFiles.map((f) => f.owner).sort().join();
+  const seenBy = [await owners(A, '/api/dashboard/today'), await owners(A, '/api/contracts?onlySchedule=1')];
+  check(seenBy.every((x) => x.includes('Agenzia Senza Mandato') && x.includes('Fornitore Senza Mandato')), 'documenti in scadenza di agenzie e fornitori senza mandato, con il nome', JSON.stringify(seenBy));
+  check(!(await owners(U2, '/api/dashboard/today')).includes('Senza Mandato'), 'l\'agente che non li segue non li vede');
+  for (const id of loneFiles) await A.call('DELETE', `/api/record-files/${id}`);
+  await A.call('DELETE', `/api/suppliers/${lone.supplier.id}`);
+
   // Unione: pratiche e documenti passano, il doppione non torna
   const doppio = (await A.call('POST', '/api/suppliers', { name: 'Alfa Doppio' })).body.supplier;
   await send(A, 'supplier', doppio.id, 'listino.pdf');

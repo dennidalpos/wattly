@@ -1,6 +1,7 @@
 import { Router, type Request } from 'express';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { db, sqlite } from '../db/connection.js';
+import { LIKE_TEXT, likeContains } from '../db/like.js';
 import { PDA_TEMPLATES } from '../pda/pda-templates.js';
 import { getSettings } from '../services/system/settings.js';
 import { clients, contracts, mediaFiles, supplyPoints, timelineEvents, users } from '../db/schema.js';
@@ -114,13 +115,13 @@ clientsRouter.get('/', (req, res) => {
   }
 
   if (q) {
-    const like = `%${q}%`;
+    const like = likeContains(q);
     whereParts.push(`(
-      LOWER(cl.display_name) LIKE ? OR LOWER(COALESCE(cl.codice_fiscale,'')) LIKE ? OR
-      LOWER(COALESCE(cl.partita_iva,'')) LIKE ? OR LOWER(COALESCE(cl.cellulare,'')) LIKE ? OR
-      LOWER(COALESCE(cl.email,'')) LIKE ? OR
+      LOWER(cl.display_name) ${LIKE_TEXT} OR LOWER(COALESCE(cl.codice_fiscale,'')) ${LIKE_TEXT} OR
+      LOWER(COALESCE(cl.partita_iva,'')) ${LIKE_TEXT} OR LOWER(COALESCE(cl.cellulare,'')) ${LIKE_TEXT} OR
+      LOWER(COALESCE(cl.email,'')) ${LIKE_TEXT} OR
       EXISTS (SELECT 1 FROM supply_points sp WHERE sp.client_id = cl.id AND (
-        LOWER(COALESCE(sp.code,'')) LIKE ? OR LOWER(${SUPPLY_ADDRESS_SQL}) LIKE ?
+        LOWER(COALESCE(sp.code,'')) ${LIKE_TEXT} OR LOWER(${SUPPLY_ADDRESS_SQL}) ${LIKE_TEXT}
       ))
     )`);
     params.push(like, like, like, like, like, like, like);

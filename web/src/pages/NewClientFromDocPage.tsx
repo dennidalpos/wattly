@@ -39,7 +39,7 @@ interface ReadProgress { ahead: number; page: number; pages: number }
 interface AnalyzeResponse {
   isScan: boolean;
   message?: string;
-  analysis: { ocr?: boolean; supplier: string | null; docDate: string | null; offerName: string | null; ceExpiry: string | null; holderName: string | null } | null;
+  analysis: { docKind?: 'BOLLETTA' | 'CARTA_IDENTITA' | 'ALTRO'; ocr?: boolean; supplier: string | null; docDate: string | null; offerName: string | null; ceExpiry: string | null; holderName: string | null } | null;
   suggestion: {
     client: Record<string, string>;
     supplyPoints: Array<{ commodity: 'LUCE' | 'GAS'; code: string; fields: Record<string, string> }>;
@@ -233,7 +233,8 @@ export function NewClientFromDocPage() {
       const fd = new FormData();
       fd.append('clientId', String(clientId));
       const comms = new Set(sps.filter((s) => s.code).map((s) => s.commodity));
-      fd.append('category', comms.size === 1 && comms.has('GAS') ? 'BOLLETTA_GAS' : 'BOLLETTA_LUCE');
+      // Un documento d'identità non è una bolletta
+      fd.append('category', res?.analysis?.docKind === 'CARTA_IDENTITA' ? 'ALTRO' : comms.size === 1 && comms.has('GAS') ? 'BOLLETTA_GAS' : 'BOLLETTA_LUCE');
       fd.append('files', file);
       await api('/api/media/upload', { method: 'POST', body: fd });
       toast.success(tr('Documento allegato alla scheda esistente.'));

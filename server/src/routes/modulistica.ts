@@ -4,6 +4,7 @@ import path from 'node:path';
 import { Router, type Request, type Response } from 'express';
 import multer from 'multer';
 import { MODULISTICA_DIR, sqlite } from '../db/connection.js';
+import { LIKE_TEXT, likeContains } from '../db/like.js';
 import { HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
 import { contentDisposition, safeFileType } from '../middleware/security.js';
 import { computeOfferStatus } from '../services/documents/offer-status.js';
@@ -101,8 +102,8 @@ modulisticaRouter.get('/', (req, res) => {
     params.push(fileTypeFilter);
   }
   if (q) {
-    const like = `%${q}%`;
-    where.push('(LOWER(file_name) LIKE ? OR LOWER(folder_path) LIKE ? OR LOWER(supplier_label) LIKE ?)');
+    const like = likeContains(q);
+    where.push(`(LOWER(file_name) ${LIKE_TEXT} OR LOWER(folder_path) ${LIKE_TEXT} OR LOWER(supplier_label) ${LIKE_TEXT})`);
     params.push(like, like, like);
   }
 

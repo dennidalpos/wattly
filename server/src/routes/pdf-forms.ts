@@ -5,6 +5,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import { eq } from 'drizzle-orm';
 import { db, sqlite, TEMPLATES_DIR, UPLOADS_DIR } from '../db/connection.js';
+import { LIKE_TEXT, likeContains } from '../db/like.js';
 import { clients, mediaFiles, pdfTemplateSettings, supplyPoints, timelineEvents, users } from '../db/schema.js';
 import { assertClientAccess, canAccessAll, requireAuth, requirePermission } from '../middleware/auth.js';
 import { extractPdfFormFields, fillPdfTemplateBytes } from '../../../shared/src/pdf-filler.js';
@@ -261,7 +262,7 @@ pdfFormsRouter.post('/parse', pdfMemUpload.single('file'), (req, res, next) => {
     }
     if (nameKey && nameKey.length >= 3) {
       addMatches(
-        sqlite.prepare(`SELECT id, display_name, client_type FROM clients cl WHERE UPPER(display_name) LIKE ?${agentClause} LIMIT 5`).all(`%${nameKey}%`, ...agentArg) as any,
+        sqlite.prepare(`SELECT id, display_name, client_type FROM clients cl WHERE UPPER(display_name) ${LIKE_TEXT}${agentClause} LIMIT 5`).all(likeContains(nameKey), ...agentArg) as any,
         'Nominativo simile'
       );
     }

@@ -1,6 +1,6 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
-import { sqlite } from '../db/connection.js';
+import { inTransaction, sqlite } from '../db/connection.js';
 import { hashPassword } from '../db/init.js';
 import { activeAssignee, type AuthUser, can, canAccessAll, HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
 import { recordFilesOf, setAsideFiles } from '../services/files/removed-files.js';
@@ -383,10 +383,12 @@ rolesRouter.post('/', requireAdmin, (req, res) => {
   if (nameTaken(f.name)) throw new HttpError(409, 'Esiste già un ruolo con questo nome', { field: 'name' });
   const now = new Date().toISOString();
   const slug = `ruolo-${Date.now().toString(36)}`;
-  const id = Number(
-    sqlite.prepare('INSERT INTO roles (slug, name, description, is_system, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?)').run(slug, f.name, f.description ?? null, now, now).lastInsertRowid
-  );
-  writePermissions(id, f.permissions || []);
+  // Ruolo e permessi insieme, o nessuno dei due
+  const id = inTransaction(() => {
+    const info = sqlite.prepare('INSERT INTO roles (slug, name, description, is_system, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?)').run(slug, f.name, f.description ?? null, now, now);
+    writePermissions(Number(info.lastInsertRowid), f.permissions || []);
+    return Number(info.lastInsertRowid);
+  });
   res.status(201).json({ role: listRoles().find((r) => r.id === id) });
 });
 
@@ -400,11 +402,13 @@ rolesRouter.put('/:id', requireAdmin, (req, res) => {
   if (isAdmin && f.permissions && f.permissions.length !== ALL_PERMISSIONS.length) {
     throw new HttpError(400, "L'Amministratore ha sempre tutti i permessi: per limitarli crea un altro ruolo");
   }
-  sqlite.prepare('UPDATE roles SET name = ?, description = COALESCE(?, description), updated_at = ? WHERE id = ?').run(f.name, f.description ?? null, new Date().toISOString(), id);
-  if (f.permissions && !isAdmin) {
-    writePermissions(id, f.permissions);
-    syncBaseProfiles(id);
-  }
+  inTransaction(() => {
+    sqlite.prepare('UPDATE roles SET name = ?, description = COALESCE(?, description), updated_at = ? WHERE id = ?').run(f.name, f.description ?? null, new Date().toISOString(), id);
+    if (f.permissions && !isAdmin) {
+      writePermissions(id, f.permissions);
+      syncBaseProfiles(id);
+    }
+  });
   res.json({ role: listRoles().find((r) => r.id === id) });
 });
 

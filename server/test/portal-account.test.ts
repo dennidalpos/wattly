@@ -1,0 +1,67 @@
+// Account del portale: se l'indirizzo cambia sito mentre la password viene verificata, non si salva nulla.
+// Il connettore è finto (quelli veri stanno nei moduli privati): nessuna richiesta esce. Cartella temporanea, dati inventati.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { after, before, test } from 'node:test';
+import cookieParser from 'cookie-parser';
+import express from 'express';
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_account_'));
+process.env.APP_DATA_DIR = dir;
+process.env.WATTLY_NO_PRIVATE = '1';
+const { sqlite } = await import('../src/db/connection.js');
+const { initDatabase } = await import('../src/db/init.js');
+const { createSession } = await import('../src/middleware/auth.js');
+const { errorHandler } = await import('../src/middleware/security.js');
+const { plugin } = await import('../src/plugins/index.js');
+const { portalRouter } = await import('../src/routes/portal.js');
+
+/** Cosa succede al portale mentre il connettore prova la password. */
+let during = () => {};
+plugin.portal = {
+  testLogin: async () => { during(); return { ok: true }; },
+  startSync: () => { throw new Error('non usato'); },
+  getJob: () => undefined,
+  startScheduler: () => {}
+};
+
+const app = express();
+app.use(cookieParser(), express.json());
+app.use('/api/portal', portalRouter);
+app.use(errorHandler);
+let server: ReturnType<typeof app.listen>;
+let token = '';
+let portalId = 0;
+
+before(async () => {
+  await initDatabase();
+  sqlite.exec('UPDATE users SET must_change_password = 0');
+  const { id } = sqlite.prepare('SELECT id FROM users LIMIT 1').get() as { id: number };
+  token = await createSession(id, 'prova');
+  portalId = Number(sqlite.prepare("INSERT INTO portals (slug, name, base_url, adapter, config_json, active, created_at, updated_at) VALUES ('prova', 'Portale Prova', 'https://vecchio.example.com', 'finto', '{}', 1, '2026-01-01', '2026-01-01')").run().lastInsertRowid);
+  server = app.listen(0, '127.0.0.1');
+  await new Promise((ok) => server.once('listening', ok));
+});
+after(() => { server.close(); sqlite.close(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+
+const connect = (password: string) => fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/portal/${portalId}/account`, {
+  method: 'PUT',
+  headers: { Authorization: `Bearer ${token}`, 'User-Agent': 'prova', 'Content-Type': 'application/json' },
+  body: JSON.stringify({ username: 'agente', password })
+});
+const saved = () => sqlite.prepare('SELECT secret_enc FROM portal_accounts WHERE portal_id = ?').get(portalId) as { secret_enc: string } | undefined;
+
+test('indirizzo cambiato durante la verifica: 409 e la password non si salva', async () => {
+  during = () => { sqlite.prepare("UPDATE portals SET base_url = 'https://nuovo.example.com' WHERE id = ?").run(portalId); };
+  const refused = await connect('PasswordDiProva1');
+  assert.equal(refused.status, 409);
+  assert.match(((await refused.json()) as { error: string }).error, /indirizzo del portale è cambiato/);
+  assert.equal(saved(), undefined);
+  // Con l'indirizzo fermo si collega
+  during = () => {};
+  assert.equal((await connect('PasswordDiProva1')).status, 200);
+  assert.ok(saved()?.secret_enc);
+});

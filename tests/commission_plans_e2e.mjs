@@ -167,6 +167,14 @@ try {
   check(t.portals.length === 1 && p.importo === 126 && p.contratti === 4 && p.energiaImporto === 120 && p.luce === 1 && p.gas === 2 && p.ridImporto === 6 && p.rid === 1, 'totali come sul portale: senza KO e senza archivio', JSON.stringify(p));
   check(p.archivioImporto === 30 && p.archivio === 1 && p.altro === 0 && p.dal === '2026-01-10' && p.al === '2026-04-10', 'archivio a parte e periodo dei contratti');
   check((await com(G2)).portals.length === 0, 'un altro agente non vede i totali del portale');
+  const more = new DatabaseSync(path.join(DATA, 'wattly.db'));
+  more.exec('PRAGMA busy_timeout = 5000');
+  const extra = more.prepare("INSERT INTO portal_contracts (portal_id, user_id, line_key, gestore, tipologia, stato, provvigione, first_seen_at, last_seen_at) VALUES (?,?,?,'ALFA PORTALE',?,'Pagato',?,'2026-05-01','2026-05-01')");
+  [['Ibrido', 7], ['RID', 2], ['Luce/RID', 3]].forEach(([type, amount], i) => extra.run(portalId, ownerId, `parola-${i}`, type, amount));
+  const words = (await com(G1)).portals[0];
+  check(words.rid === 3 && words.ridImporto === 11 && words.altro === 1 && words.altroImporto === 7, 'RID come parola intera: «Ibrido» resta tra le altre', JSON.stringify(words));
+  more.exec("DELETE FROM portal_contracts WHERE line_key LIKE 'parola-%'");
+  more.close();
   const dash = (await G1.call('GET', '/api/dashboard')).body;
   check(dash.kpis.commissionPaid === t.totals.pagate && t.totals.pagate === 144, 'Riepilogo: pagate uguali a Importi, RID e archivio compresi', `${dash.kpis.commissionPaid} ${t.totals.pagate}`);
   check(dash.kpis.commissionExpected === t.totals.daFatturare + t.totals.inLavorazione && dash.kpis.commissionExpected === 1414.5, 'Riepilogo: in arrivo senza pagate e KO', dash.kpis.commissionExpected);

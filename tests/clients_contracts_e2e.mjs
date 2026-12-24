@@ -172,6 +172,49 @@ try {
   setRules({ maxBillAgeMonths: null });
   check(!(await verify(hPod)).doc.note.includes('emessa'), 'fornitore senza limite: data non cercata');
   dbr.close();
+
+  // Riepilogo: in scadenza entro 30, 60 e 90 giorni si contano le stesse pratiche dello Scadenzario, attive e scadute
+  const kpis = async () => { const { expiring30, expiring60, expiring90 } = (await A.call('GET', '/api/dashboard')).body.kpis; return [expiring30, expiring60, expiring90]; };
+  const was = await kpis();
+  for (const days of [10, 45, 75]) {
+    for (const status of ['ATTIVO', 'SCADUTO', 'IN_LAVORAZIONE', 'FIRMATO']) {
+      check((await contract({ commodity: 'LUCE', status, expiryDate: localDay(days) })).status === 201, `pratica ${status} in scadenza tra ${days} giorni`);
+    }
+  }
+  const added = (await kpis()).map((n, i) => n - was[i]).join();
+  check(added === '2,4,6', 'Riepilogo: 30/60/90 giorni con le sole attive e scadute', added);
+
+  // Ricerche: % _ e \ scritti dall'utente valgono come sé stessi
+  const dbs = new DatabaseSync(path.join(DATA, 'wattly.db'));
+  dbs.exec('PRAGMA busy_timeout = 5000;');
+  for (const [cognome, supplierName] of [['QZ%KW', 'DITTA%NORD'], ['QZAKW', 'DITTAXNORD'], ['QZ\\KW', 'DITTA_SUD']]) {
+    const x = await newClient({ clientType: 'PRIVATE', cognome, nome: 'JOLLY' });
+    check((await A.call('POST', '/api/contracts', { clientId: x.id, supplierName, commodity: 'LUCE' })).status === 201, `pratica di prova: ${supplierName}`);
+  }
+  const portalId = (await A.call('POST', '/api/portal/admin/portals', { name: 'Portale Ricerche', baseUrl: 'https://crm.example.com', adapter: 'solo-link' })).body.id;
+  const me = dbs.prepare("SELECT id FROM users WHERE username = 'admin'").get().id;
+  for (const [i, name] of ['RIGA_UNO', 'RIGAXUNO'].entries()) {
+    dbs.prepare("INSERT INTO portal_contracts (portal_id, user_id, line_key, ragione_sociale, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, '2026-01-01', '2026-01-01')").run(portalId, me, `q${i}`, name);
+  }
+  for (const name of ['sconto 5%.pdf', 'sconto 5 euro.pdf']) {
+    dbs.prepare("INSERT INTO modulistica_items (supplier_label, folder_path, file_name, category, synced_at) VALUES ('Prova', 'CTE', ?, 'CTE', '2026-01-01')").run(name);
+  }
+  dbs.close();
+  const found = async (url, q, list, name) => (await A.call('GET', `${url}${encodeURIComponent(q)}`)).body[list].map((x) => x[name]).sort().join();
+  for (const [what, url, list, name, cases] of [
+    ['clienti', '/api/clients?q=', 'clients', 'displayName', [['qz%kw', 'QZ%KW JOLLY'], ['qz_kw', ''], ['qz\\kw', 'QZ\\KW JOLLY'], ['qzakw', 'QZAKW JOLLY']]],
+    ['pratiche', '/api/contracts?q=', 'contracts', 'supplierName', [['ditta%nord', 'DITTA%NORD'], ['ditta_nord', ''], ['ditta_sud', 'DITTA_SUD'], ['dittax', 'DITTAXNORD']]],
+    ['pratiche per fornitore', '/api/contracts?supplier=', 'contracts', 'supplierName', [['ditta%nord', 'DITTA%NORD'], ['ditta_nord', ''], ['taxno', 'DITTAXNORD']]],
+    ['pratiche del portale', '/api/portal/contracts?q=', 'rows', 'cliente', [['riga_uno', 'RIGA_UNO'], ['riga%uno', ''], ['rigax', 'RIGAXUNO']]],
+    ['modulistica', '/api/modulistica?q=', 'items', 'fileName', [['5%.', 'sconto 5%.pdf'], ['sconto_5', ''], ['euro', 'sconto 5 euro.pdf']]]
+  ]) {
+    const got = [];
+    for (const [q, expected] of cases) { const r = await found(url, q, list, name); if (r !== expected) got.push(`${q} → ${r}`); }
+    check(got.length === 0, `ricerca ${what}: % _ e \\ come testo`, got.join('; '));
+  }
+  const logged = async (q) => (await A.call('GET', `/api/audit?q=${encodeURIComponent(q)}`)).body.rows.length;
+  const [byPath, byJolly, byPercent] = [await logged('api/clients'), await logged('api_clients'), await logged('api%clients')];
+  check(byPath > 0 && byJolly === 0 && byPercent === 0, 'ricerca nel registro: % e _ come testo', `${byPath} ${byJolly} ${byPercent}`);
 } catch (e) {
   c.fail();
   console.error(e);

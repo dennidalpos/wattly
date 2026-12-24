@@ -90,7 +90,8 @@ export function portalTotals(agentId: number | null, scope: Scope = null): Porta
       `WITH r AS (
          SELECT p.name as portale, pc.portal_id, COALESCE(pc.provvigione, 0) as importo, pc.data_contratto,
            LOWER(COALESCE(pc.source_page, '')) LIKE '%archiv%' as arch,
-           CASE WHEN LOWER(pc.tipologia) LIKE '%pay%' OR LOWER(pc.tipologia) LIKE '%rid%' THEN 'rid'
+           -- «rid» solo come parola intera: «Ibrido» non è una domiciliazione
+           CASE WHEN LOWER(pc.tipologia) LIKE '%pay%' OR ' ' || LOWER(pc.tipologia) || ' ' GLOB '*[^a-z0-9]rid[^a-z0-9]*' THEN 'rid'
                 WHEN LOWER(pc.tipologia) LIKE '%gas%' THEN 'gas'
                 WHEN LOWER(pc.tipologia) LIKE '%power%' OR LOWER(pc.tipologia) LIKE '%luce%' THEN 'luce'
                 ELSE 'altro' END as tipo

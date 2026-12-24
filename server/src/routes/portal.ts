@@ -3,6 +3,7 @@ import path from 'node:path';
 import { Router } from 'express';
 import { z } from 'zod';
 import { PORTAL_FILES_DIR, sqlite } from '../db/connection.js';
+import { LIKE_TEXT, likeContains } from '../db/like.js';
 import { canAccessAll, requireAuth, requirePermission } from '../middleware/auth.js';
 import { contentDisposition } from '../middleware/security.js';
 import { encryptSecret } from '../services/system/secrets.js';
@@ -162,8 +163,9 @@ portalRouter.get('/contracts', (req, res) => {
   else if (group === 'pagato') where.push("LOWER(pc.stato) LIKE '%pagat%'");
   const q = String(req.query.q || '').trim().toLowerCase();
   if (q) {
-    where.push("(LOWER(COALESCE(pc.ragione_sociale,'')) LIKE ? OR LOWER(COALESCE(pc.pod_pdr,'')) LIKE ? OR LOWER(COALESCE(pc.contract_code,'')) LIKE ? OR LOWER(COALESCE(pc.cf_piva,'')) LIKE ?)");
-    params.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`);
+    where.push(`(LOWER(COALESCE(pc.ragione_sociale,'')) ${LIKE_TEXT} OR LOWER(COALESCE(pc.pod_pdr,'')) ${LIKE_TEXT} OR LOWER(COALESCE(pc.contract_code,'')) ${LIKE_TEXT} OR LOWER(COALESCE(pc.cf_piva,'')) ${LIKE_TEXT})`);
+    const like = likeContains(q);
+    params.push(like, like, like, like);
   }
   if (req.query.includePay !== '1') where.push("LOWER(COALESCE(pc.tipologia,'')) NOT IN ('pay')");
   const rows = sqlite
