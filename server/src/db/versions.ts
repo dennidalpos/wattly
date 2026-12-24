@@ -169,6 +169,14 @@ const MIGRATIONS: Migration[] = [
         removed_at TEXT NOT NULL
       )`);
     }
+  },
+  {
+    version: 11,
+    name: 'Supplier categories of the first installations',
+    up: () => {
+      // L'esito del mandato si legge dai mandati: delle categorie conta solo quella del catalogo iniziale
+      sqlite.exec("UPDATE suppliers SET category = 'MANDATE_AVAILABLE' WHERE category IN ('MANDATE_ACTIVE', 'HISTORIC_OUTGOING')");
+    }
   }
 ];
 

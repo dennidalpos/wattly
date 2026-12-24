@@ -291,6 +291,19 @@ describe('database', () => {
       { k: 'A', lat: 45, precision: 'civico', source: 'servizio' }, { k: 'B', lat: null, precision: null, source: 'servizio' }]);
     sqlite.exec('DELETE FROM address_positions');
   });
+  test('base alla versione 10: le categorie delle prime installazioni diventano quella di oggi, il resto non cambia', async () => {
+    const { applyVersionedMigrations, checkSchema } = await import('../src/db/versions.js');
+    const { sqlite } = await import('../src/db/connection.js');
+    const rows = () => sqlite.prepare("SELECT * FROM suppliers WHERE slug LIKE 'cat-%' ORDER BY slug").all().map((r) => ({ ...r }));
+    sqlite.exec(`DELETE FROM db_version WHERE version >= 11;
+      INSERT INTO suppliers (slug, name, category, rules_json, notes, updated_at) VALUES ('cat-a', 'A', 'MANDATE_ACTIVE', '{}', 'nota', 'x'),
+        ('cat-b', 'B', 'HISTORIC_OUTGOING', '{}', NULL, 'x'), ('cat-c', 'C', 'MANDATE_TO_CONFIGURE', '{}', NULL, 'x'), ('cat-d', 'D', 'MANDATE_AVAILABLE', '{}', NULL, 'x')`);
+    const before = rows();
+    applyVersionedMigrations();
+    assert.deepEqual(checkSchema(), []);
+    assert.deepEqual(rows(), before.map((r) => ({ ...r, category: r.slug === 'cat-c' ? 'MANDATE_TO_CONFIGURE' : 'MANDATE_AVAILABLE' })));
+    sqlite.exec("DELETE FROM suppliers WHERE slug LIKE 'cat-%'");
+  });
   test('loghi: portale, poi sito, poi a mano; quello tolto dal portale non torna, l\'unione li conserva', async () => {
     const L = await import('../src/services/supplier-logos.js');
     const png = (n: number) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20, n)]);

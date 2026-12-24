@@ -60,8 +60,6 @@ function Row({ to, title, meta, note, tone = 'text-muted', contact }: { contact?
 
 /** «Nascondi» salvato sul server tra le preferenze dell'utente (stessa chiave in server/src/services/first-steps.ts). */
 const HIDDEN_PREF = 'primiPassi.nascosti';
-/** Prima la scelta restava nel browser: valeva per chiunque lo usasse, anche su un gestionale nuovo. */
-const OLD_HIDDEN_KEY = 'oggi.primiPassiNascosti';
 
 /** Primi passi: compare finché non si completano la prima volta; si può nascondere e resta nel menu utente. */
 function GettingStarted({ steps, onHide }: { steps: FirstStep[]; onHide: () => void }) {
@@ -98,7 +96,6 @@ export function TodayPage() {
     api<TodayData>('/api/dashboard/today').then(setData).catch((e) => setError((e as Error).message));
   };
   useEffect(load, [lastFinishedAt]);
-  useEffect(() => localStorage.removeItem(OLD_HIDDEN_KEY), []);
   const hide = async () => {
     try {
       await api(`/api/preferences/${HIDDEN_PREF}`, { method: 'PUT', body: JSON.stringify({ value: true }) });

@@ -433,7 +433,6 @@ const MESSAGES: Record<string, string> = {
   'CAP Residenza': 'Home postcode',
   'CAP deve avere 5 cifre': 'The postcode must have 5 digits',
   'Prov. Residenza': 'Home prov.',
-  'Provincia deve avere 2 lettere': 'The province must have 2 letters',
   'Prov. Nascita': 'Birth prov.',
   'CAP Fornitura': 'Supply postcode',
   'Prov. Fornitura': 'Supply prov.',
