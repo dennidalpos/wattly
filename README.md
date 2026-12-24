@@ -104,6 +104,7 @@ Without a certificate Wattly uses `http://`, so passwords travel unencrypted ove
 `https://<SERVER-IP>:3000`. The browser warns that the certificate is not recognized: install `data/https/certificato.cer` on
 the other PCs ("Trusted Root Certification Authorities") to remove the warning. You can also use your own certificate with the
 `HTTPS_PFX` and `HTTPS_PASSPHRASE` variables.
+A certificate made with version 1.3.2 or earlier may not be accepted on an address with the IP: run the script again and install the new `certificato.cer` on the other PCs.
 In the installed version the certificate goes in `%LOCALAPPDATA%\Wattly\data\https`; run the script like this:
 
 ```powershell
@@ -147,7 +148,7 @@ supply codes. The mailbox password is stored encrypted and must be entered again
 | **Today** | Only what needs action: KO contracts (from the portal and entered by hand), status changes, supplies, identity documents, mandates and their documents about to expire. On a new installation it shows the **Getting started**, which stay in the user menu; once completed (or hidden) they do not come back, from any PC, until Wattly starts again without data. |
 | **Clients** | View, update and add clients. The steps at the top of each record (details, supply, check, PDA, contract, outcome) highlight the next one (the PDA only if there are templates) for the client's situation: new contract, KO, renewal due, signed and to be uploaded, waiting for the outcome, expired document. Tabs: details, supplies, contracts, notes and history, attachments. A new client can also be started from a bill. |
 | **Supply map** | The clients' supplies on an OpenStreetMap map. |
-| **To fix** | Everything wrong or missing in the records, in three levels: *To correct* (invalid codes, possible duplicates, expired contracts to renew or close), *To complete* (contacts, addresses, POD/PDR, mandate, privacy consent without a signed form, addresses not found on the map) and *Optional*. Each item says whether an attachment is missing, a field is missing or a field is wrong. |
+| **To fix** | Everything wrong or missing in the records, in three levels: *To correct* (invalid codes and postcodes, possible duplicates, expired contracts to renew or close), *To complete* (contacts, addresses, POD/PDR, mandate, privacy consent without a signed form, addresses not found on the map) and *Optional*. Each item says whether an attachment is missing, a field is missing or a field is wrong. |
 | **Sales** | *Offers and CTE* with the forms, *Check before signing*, *Pre-filled PDAs*, *Data collection form*, *Suppliers and rules*. |
 | **Contracts** | *Expiry schedule* (supplies with an expiry date, nearest first; already expired at the bottom; above them, mandates and documents about to end), *Contracts* (all), *Status on the portal*, *Summary* (totals of clients, expiries and contracts; commissions with the same figures as *Commissions*). |
 | **Earnings** | *Commissions* (paid, to be invoiced, in progress, lost to a KO; with a portal connected, also the totals counted as on its dashboard), *Plans from the portal*, *Mandate plans* entered by hand when no portal is connected. |
@@ -334,9 +335,13 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
 - **Menu**: items and groups are in `web/src/App.tsx` (`daily`, `groups`), and the `Ctrl+K` search reads them from there. Page addresses stay the same when an item changes name or group (`to` in `HubTab`).
   A page that reads filters from its address takes `linkFilters` in `HubTab`, so a link with filters applies even when the page is already open; when the page itself changes them it passes `state: OWN_FILTERS`.
 - **Saving and downloads**: download files with `useDownload`, which reports a failure. After a save, reload the list outside the `try` of the save: a failed reload must not look like a failed save.
-- **Dates**: get a day (today, an expiry) with `localDay` or `localDayOf` from `shared/src/local-day.ts`, never with `toISOString()`, which is UTC and still gives yesterday after midnight.
+  A list that reloads while the user types ignores the answer of an older search: `useLatest` (`web/src/lib/useLatest.ts`), or a `stale` flag in the `useEffect`.
+- **Files on the server**: check permissions before writing to disk (for attachments `clientId` is sent before the files) and remove the file if the save is refused. Send a stored file with
+  `sendStoredFile` (`services/stored-files.ts`), which answers with an error if the file cannot be read. Dates written in a form go through `dayOrNull` (`services/form-dates.ts`).
+- **Dates**: get a day (today, an expiry) with `localDay` or `localDayOf` from `shared/src/local-day.ts`, never with `toISOString()`, which is UTC and still gives yesterday after midnight. To show the day of a saved moment (`createdAt`) use `fmtDayOf`.
 - **Getting started**: the rules are in `shared/src/first-steps.ts` (tested in `server/test/first-steps.test.ts`), the texts in `web/src/components/FirstSteps.tsx`. They guide, they never block. Completion is saved in the database: setup for the whole installation, the first contract for each user. They start again with a new database, or when suppliers and organization name are both missing (setup), or mandates and clients (user).
 - **Addresses and map**: every request to OpenStreetMap goes through the queue in `server/src/services/geocoding.ts`, one per second at most and never at every letter. Address fields use `AddressSearch`.
+  `publicStreet` removes names from the street, only in the request: saved positions keep the key of `placeOf`, which must not change.
   Tests use a fake service (`WATTLY_GEOCODER_URL`), never the real one. The same goes for VIES (`WATTLY_VIES_URL`).
 - **Scrolling boxes and appearance**: `DataTable` sits in a scrolling box when the user prefers it (`scroll={false}` for tables of a few
   rows); other long lists go in `ScrollBox`. `web/src/lib/ui-prefs.ts` (keys `ui.*`) sets theme, accent, text size and density as

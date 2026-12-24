@@ -92,6 +92,7 @@ Da quel momento l'indirizzo è `https://<IP-DEL-SERVER>:3000`; il browser avvisa
 riconosciuto: si può installare `data/https/certificato.cer` sui PC dei colleghi
 («Autorità di certificazione radice attendibili») per togliere l'avviso. In alternativa si può indicare
 un certificato proprio con le variabili `HTTPS_PFX` e `HTTPS_PASSPHRASE`.
+Un certificato creato con la versione 1.3.2 o precedente può non essere accettato su un indirizzo con l'IP: rieseguire lo script e installare il nuovo `certificato.cer` sui PC dei colleghi.
 Nella versione installata il certificato va in `%LOCALAPPDATA%\Wattly\data\https` e lo script si esegue così:
 
 ```powershell
@@ -138,7 +139,7 @@ clienti e codici delle forniture. La password della casella è cifrata e va risc
 | **Oggi** | Solo ciò che richiede un'azione: pratiche KO (dal portale e inserite a mano), cambi di stato dal portale, clienti con fornitura in scadenza, documenti d'identità, mandati e loro documenti in scadenza. Su un gestionale nuovo mostra i **Primi passi**, che restano nel menu utente; una volta completati (o nascosti) non tornano, da qualsiasi PC, finché Wattly non riparte senza dati. |
 | **Clienti** | Consultare, aggiornare e inserire clienti. In cima alla scheda il percorso della pratica (dati, fornitura, verifica, PDA, pratica, esito) evidenzia il passo successivo (la PDA solo se ci sono modelli) in base alla situazione: pratica nuova, KO, rinnovo in scadenza, firmata da caricare, in attesa di esito, documento scaduto. Nella scheda: Anagrafica, Forniture, Pratiche, Note e cronologia, Tutti gli allegati. Nuovo cliente anche partendo da una bolletta. |
 | **Mappa forniture** | Le forniture dei clienti su una mappa OpenStreetMap. |
-| **Da sanare** | Tutto ciò che è sbagliato o manca nelle schede, in tre livelli: *Da correggere* (codici errati, possibili doppioni, contratti scaduti da rinnovare o chiudere), *Da completare* (contatti, indirizzi, POD/PDR, mandato, consenso privacy senza modulo firmato, indirizzi non trovati sulla mappa) e *Facoltativi*. Ogni voce dice se manca un allegato, manca un campo o un campo è errato. |
+| **Da sanare** | Tutto ciò che è sbagliato o manca nelle schede, in tre livelli: *Da correggere* (codici e CAP errati, possibili doppioni, contratti scaduti da rinnovare o chiudere), *Da completare* (contatti, indirizzi, POD/PDR, mandato, consenso privacy senza modulo firmato, indirizzi non trovati sulla mappa) e *Facoltativi*. Ogni voce dice se manca un allegato, manca un campo o un campo è errato. |
 | **Vendita** | *Offerte e CTE* con la modulistica, *Verifica prima della firma*, *PDA precompilate*, *Scheda raccolta dati*, *Fornitori e regole*. |
 | **Pratiche** | *Scadenzario* (forniture con una scadenza, la più vicina in alto; le già scadute in fondo; sopra, mandati e documenti in scadenza), *Contratti* (tutti), *Stato sul portale* (come risulta al mandante), *Riepilogo* (totali di clienti, scadenze e pratiche; provvigioni con le stesse cifre di *Provvigioni*). |
 | **Guadagni** | *Provvigioni* (pagate, da fatturare, in lavorazione, perse per KO; con un portale collegato, anche i totali contati come nella sua dashboard), *Piani dal portale* con PDF, *Piani dei mandati* inseriti a mano per chi non ha un portale collegato. |
@@ -358,9 +359,10 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   bloccare il tasto Indietro), non tornare a `BrowserRouter`.
 - **Menu**: voci e gruppi sono in `web/src/App.tsx` (`daily`, `groups`); la ricerca `Ctrl+K` li legge da lì. Gli indirizzi delle pagine non cambiano quando una voce cambia nome o gruppo (`to` in `HubTab`).
   Una pagina che legge filtri dall'indirizzo prende `linkFilters` in `HubTab`, così un link con filtri vale anche se è già aperta; quando è lei a cambiarli passa `state: OWN_FILTERS`.
-- **Date**: un giorno (oggi, una scadenza) si ricava con `localDay` o `localDayOf` di `shared/src/local-day.ts`, mai con `toISOString()`, che è in UTC e dopo mezzanotte dà ancora ieri.
+- **Date**: un giorno (oggi, una scadenza) si ricava con `localDay` o `localDayOf` di `shared/src/local-day.ts`, mai con `toISOString()`, che è in UTC e dopo mezzanotte dà ancora ieri. Il giorno di un istante salvato (`createdAt`) si mostra con `fmtDayOf`.
 - **Primi passi**: le regole sono in `shared/src/first-steps.ts` (prove in `server/test/first-steps.test.ts`), i testi in `web/src/components/FirstSteps.tsx`. Guidano, non bloccano. Il completamento è salvato nel database: la preparazione per tutta l'installazione, la prima pratica per ogni utente. Ricominciano con un database nuovo o quando mancano insieme fornitori e nome dell'organizzazione (preparazione), mandati e clienti (utente).
 - **Indirizzi e mappa**: tutte le richieste a OpenStreetMap passano dalla coda di `server/src/services/geocoding.ts`, al massimo una al secondo e mai a ogni lettera. I campi indirizzo usano `AddressSearch`.
+  `publicStreet` toglie i nomi dalla via, solo nella richiesta: le posizioni conservate usano la chiave di `placeOf`, che non deve cambiare.
   Le prove usano un servizio finto (`WATTLY_GEOCODER_URL`), mai quello vero. Lo stesso vale per il VIES (`WATTLY_VIES_URL`).
 - **Tabelle**: usare `useDataTable` + `DataTable` (ordinamento, colonne, selezione, caricamento, schede su telefono);
   `persistKey` ricorda le scelte dell'utente e non va cambiata. Nelle schede su telefono una colonna il cui valore si capisce da solo prende `card` (`aside`, `inline` o `line`) e perde l'etichetta visibile. Il fornitore di una pratica è una `SupplierCell`, la scelta tra poche voci usa `choiceClass`, il contorno da tastiera è `focus-ring` o `focus-ring-inset`. `DataTable` sta in un riquadro a scorrimento se l'utente lo preferisce
@@ -381,9 +383,12 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - **Caricamenti e scaricamenti**: ogni `multer(...)` vuole `defParamCharset: 'utf8'`, altrimenti i nomi dei file con accenti si storpiano.
   `res.download` su un percorso assoluto vuole `{ dotfiles: 'allow' }`: Express 5 rifiuta i percorsi con una cartella che inizia con un punto.
   Nelle pagine un file si scarica con `useDownload`, che avvisa se non riesce. Dopo un salvataggio l'elenco si rilegge fuori dal `try` del salvataggio: una rilettura fallita non deve sembrare un salvataggio fallito.
+  I permessi si controllano prima di scrivere sul disco (per gli allegati `clientId` va inviato prima dei file) e il file si toglie se il salvataggio è rifiutato. Un file salvato si invia con
+  `sendStoredFile` (`services/stored-files.ts`), che risponde con un errore se non si legge. Le date scritte in un modulo passano da `dayOrNull` (`services/form-dates.ts`).
 - **Lint**: Oxlint con le regole basate sui tipi (`.oxlintrc.json`); il codice inutilizzato è un errore di TypeScript. Un'eccezione voluta si scrive sulla riga con il motivo
   (`// eslint-disable-line regola -- motivo`); una promessa non attesa di proposito si segna con `void`.
 - **Caricamento dei dati**: se una pagina non riesce a caricarli mostra `LoadError` con «Riprova», mai un'attesa senza fine o i risultati di prima.
+  Un elenco che si ricarica mentre si scrive ignora la risposta di una ricerca precedente: `useLatest` (`web/src/lib/useLatest.ts`) o una variabile `stale` nello `useEffect`.
 - **Lingue**: i testi dell'interfaccia si scrivono in italiano con `tr('…', { nome })` (`web/src/i18n`) e l'inglese va in
   `web/src/i18n/en.json`; i messaggi del server restano in italiano nel codice e si traducono in `shared/src/messages-en.ts`.
   Il test `server/test/i18n.test.ts` segnala i testi dell'interfaccia senza traduzione.
