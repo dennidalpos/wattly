@@ -7,7 +7,7 @@ import { adminSession, checker, removeData, session, startServer, tempDataDir } 
 process.removeAllListeners('warning');
 const DATA = tempDataDir('wattly_primi_passi_');
 // Senza moduli privati: un gestionale nuovo parte senza fornitori
-const srv = startServer(DATA, 3418, { WATTLY_NO_PRIVATE: '1' });
+const srv = startServer(DATA, 3423, { WATTLY_NO_PRIVATE: '1' });
 const c = checker();
 const { check } = c;
 const open = (steps) => (steps || []).filter((s) => s.state === 'daFare').map((s) => s.key).join();

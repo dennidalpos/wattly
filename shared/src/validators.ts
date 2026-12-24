@@ -114,6 +114,27 @@ export function ownerFromBusinessName(name: string, cf: string): { cognome: stri
   return pick.length === 1 ? { cognome: pick[0].cognome, nome: pick[0].nome } : null;
 }
 
+/** Dato della scheda che non torna con il codice fiscale. */
+export type CfMismatch = 'cognome' | 'nome' | 'sesso' | 'nascita';
+
+/**
+ * Dati della persona che non corrispondono a un codice fiscale valido; quelli vuoti non si confrontano. Quale dei due
+ * sia giusto lo sa solo chi ha il documento in mano: si segnala, non si blocca.
+ */
+export function cfMismatches(cf: string | null | undefined, p: { cognome?: string | null; nome?: string | null; sesso?: string | null; birthDate?: string | null }): CfMismatch[] {
+  const r = validateCF(cf);
+  if (!r.ok || r.empty || !r.cf) return [];
+  const out: CfMismatch[] = [];
+  const has = (v?: string | null) => /[A-Z]/.test(normIt(v || ''));
+  if (has(p.cognome) && cfLetters(p.cognome!, false) !== r.cf.slice(0, 3)) out.push('cognome');
+  if (has(p.nome) && cfLetters(p.nome!, true) !== r.cf.slice(3, 6)) out.push('nome');
+  if ((p.sesso === 'M' || p.sesso === 'F') && p.sesso !== r.sex) out.push('sesso');
+  const b = parseDateFlexible(p.birthDate);
+  // Nel codice ci sono solo le ultime due cifre dell'anno
+  if (b && (b.dd !== r.dd || b.mm !== r.mm || b.yyyy % 100 !== r.yyyy! % 100)) out.push('nascita');
+  return out;
+}
+
 export function validateCF(v?: string | null): CfResult {
   const cf = String(v || '').trim().toUpperCase().replace(/\s+/g, '');
   if (!cf) return { empty: true, ok: true };
@@ -183,10 +204,17 @@ export function validatePDR(v?: string | null): boolean {
   return /^\d{14}$/.test(s);
 }
 
+/** Codice destinatario della fattura elettronica: 7 caratteri, 6 per gli uffici della pubblica amministrazione. */
 export function validateSDI(v?: string | null): boolean {
   const s = String(v || '').trim().toUpperCase().replace(/\s+/g, '');
   if (!s) return true;
-  return /^[A-Z0-9]{7}$/.test(s);
+  return /^[A-Z0-9]{6,7}$/.test(s);
+}
+
+/** Codice ATECO con i punti: "471110" diventa "47.11.10". Ciò che non è fatto di sole cifre resta com'è. */
+export function formatATECO(v: string): string {
+  const s = v.trim().replace(/\s+/g, '');
+  return /^\d{4,6}$/.test(s) ? s.replace(/^(\d{2})(\d{2})(\d{0,2})$/, (_all, a: string, b: string, c: string) => [a, b, c].filter(Boolean).join('.')) : s;
 }
 
 export function validateATECO(v?: string | null): boolean {
@@ -201,10 +229,18 @@ export function validateCAP(v?: string | null): boolean {
   return /^\d{5}$/.test(s);
 }
 
+/** Sigle delle province italiane, "EE" per l'estero. */
+const PROVINCES = new Set(('AG AL AN AO AP AQ AR AT AV BA BG BI BL BN BO BR BS BT BZ CA CB CE CH CL CN CO CR CS CT CZ EN FC FE FG FI FM FR GE GO GR IM IS KR LC LE LI LO LT LU '
+  + 'MB MC ME MI MN MO MS MT NA NO NU OR PA PC PD PE PG PI PN PO PR PT PU PV PZ RA RC RE RG RI RM RN RO SA SI SO SP SR SS SU SV TA TE TN TO TP TR TS TV UD VA VB VC VE VI VR VT VV EE').split(' '));
+/** Sigle di ieri, ancora nei documenti e nei luoghi di nascita, e quelle delle province sarde che cambiano con le riforme. */
+const OTHER_PROVINCES = new Set('FO PS FU PL ZA CI MD OG OT VS GA'.split(' '));
+/** Vera se la sigla è di una provincia di ieri o sarda in riforma: non si può confrontare con l'elenco dei comuni. */
+export const isPastProvince = (v: string): boolean => OTHER_PROVINCES.has(v);
+
 export function validateProv(v?: string | null): boolean {
   const s = String(v || '').trim().toUpperCase();
   if (!s) return true;
-  return /^[A-Z]{2}$/.test(s);
+  return PROVINCES.has(s) || OTHER_PROVINCES.has(s);
 }
 
 export function validateEmail(v?: string | null): boolean {
@@ -213,9 +249,12 @@ export function validateEmail(v?: string | null): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
 }
 
+/** Un numero, o più numeri interi separati da "/", ";" o "," ("333 1234567 / 02 1234567"). */
 export function validatePhone(v?: string | null): boolean {
   const s = String(v || '').trim();
   if (!s) return true;
+  const parts = s.split(/[/;,]/).map((p) => p.trim()).filter(Boolean);
+  if (parts.length > 1 && parts.every((p) => p.replace(/\D/g, '').length >= 6)) return parts.every(validatePhone);
   if (!/^[+\d][\d\s\-/().]{5,20}$/.test(s)) return false;
   const digits = s.replace(/\D/g, '');
   return digits.length >= 6 && digits.length <= 15;
@@ -319,32 +358,32 @@ export function computePdfValidationState(
     check('cellulare', 'Cellulare', validatePhone(values.cellulare), 'Numero di cellulare non valido');
     check('telefono_fisso', 'Telefono Fisso', validatePhone(values.telefono_fisso), 'Numero di telefono non valido');
     check('residenza_cap', 'CAP Residenza', validateCAP(values.residenza_cap), 'CAP deve avere 5 cifre');
-    check('residenza_prov', 'Prov. Residenza', validateProv(values.residenza_prov), 'Provincia deve avere 2 lettere');
-    check('prov_nascita', 'Prov. Nascita', validateProv(values.prov_nascita), 'Provincia deve avere 2 lettere');
+    check('residenza_prov', 'Prov. Residenza', validateProv(values.residenza_prov), 'Provincia inesistente: usa la sigla, es. MN');
+    check('prov_nascita', 'Prov. Nascita', validateProv(values.prov_nascita), 'Provincia inesistente: usa la sigla, es. MN');
     check('fornitura_cap', 'CAP Fornitura', validateCAP(values.fornitura_cap), 'CAP deve avere 5 cifre');
-    check('fornitura_prov', 'Prov. Fornitura', validateProv(values.fornitura_prov), 'Provincia deve avere 2 lettere');
+    check('fornitura_prov', 'Prov. Fornitura', validateProv(values.fornitura_prov), 'Provincia inesistente: usa la sigla, es. MN');
   } else {
     check('partita_iva', 'Partita IVA', validatePIVA(values.partita_iva).ok, 'Partita IVA non valida (11 cifre)');
     check('cf_azienda', 'CF Azienda', (values.cf_azienda || '').trim().length === 11 ? validatePIVA(values.cf_azienda).ok : validateCF(values.cf_azienda).ok, 'Codice Fiscale Azienda non valido');
     check('codice_ateco', 'Codice ATECO', validateATECO(values.codice_ateco), 'Formato ATECO atteso es. 47.11 o 47.11.10');
-    check('codice_sdi', 'Codice SDI', validateSDI(values.codice_sdi), 'SDI deve avere 7 caratteri alfanumerici');
+    check('codice_sdi', 'Codice SDI', validateSDI(values.codice_sdi), 'SDI: 7 caratteri tra lettere e cifre, 6 per la pubblica amministrazione');
     check('pec_aziendale', 'PEC Aziendale', validateEmail(values.pec_aziendale), 'PEC non valida');
     check('email_amm', 'Email Amministrazione', validateEmail(values.email_amm), 'Email non valida');
     check('tel_aziendale', 'Telefono Aziendale', validatePhone(values.tel_aziendale), 'Telefono non valido');
     check('rapp_cf', 'CF Legale Rapp.', validateCF(values.rapp_cf).ok, 'CF Legale Rappresentante non valido');
     check('rapp_cellulare', 'Cellulare Leg. Rapp.', validatePhone(values.rapp_cellulare), 'Cellulare non valido');
-    check('rapp_prov_nascita', 'Prov. Nascita Rapp.', validateProv(values.rapp_prov_nascita), 'Provincia deve avere 2 lettere');
+    check('rapp_prov_nascita', 'Prov. Nascita Rapp.', validateProv(values.rapp_prov_nascita), 'Provincia inesistente: usa la sigla, es. MN');
     check('rapp_res_cap', 'CAP Residenza Rapp.', validateCAP(values.rapp_res_cap), 'CAP deve avere 5 cifre');
-    check('rapp_res_prov', 'Prov. Residenza Rapp.', validateProv(values.rapp_res_prov), 'Provincia deve avere 2 lettere');
+    check('rapp_res_prov', 'Prov. Residenza Rapp.', validateProv(values.rapp_res_prov), 'Provincia inesistente: usa la sigla, es. MN');
     check('sede_legale_cap', 'CAP Sede Legale', validateCAP(values.sede_legale_cap), 'CAP deve avere 5 cifre');
-    check('sede_legale_prov', 'Prov. Sede Legale', validateProv(values.sede_legale_prov), 'Provincia deve avere 2 lettere');
+    check('sede_legale_prov', 'Prov. Sede Legale', validateProv(values.sede_legale_prov), 'Provincia inesistente: usa la sigla, es. MN');
     check('sede_forn_cap', 'CAP Sede Fornitura', validateCAP(values.sede_forn_cap), 'CAP deve avere 5 cifre');
-    check('sede_forn_prov', 'Prov. Sede Fornitura', validateProv(values.sede_forn_prov), 'Provincia deve avere 2 lettere');
+    check('sede_forn_prov', 'Prov. Sede Fornitura', validateProv(values.sede_forn_prov), 'Provincia inesistente: usa la sigla, es. MN');
     check('iban_aziendale', 'IBAN Aziendale', validateIBAN(values.iban_aziendale).ok, 'IBAN non valido');
   }
 
   check('fatt_cap', 'CAP Fatturazione', validateCAP(values.fatt_cap), 'CAP deve avere 5 cifre');
-  check('fatt_prov', 'Prov. Fatturazione', validateProv(values.fatt_prov), 'Provincia deve avere 2 lettere');
+  check('fatt_prov', 'Prov. Fatturazione', validateProv(values.fatt_prov), 'Provincia inesistente: usa la sigla, es. MN');
   check('luce_pod', 'Codice POD', validatePOD(values.luce_pod), 'POD non valido: formato IT + 3 cifre + E + 8 cifre (es. IT001E12345678); per Areti (Roma) IT002E + 7 cifre + una lettera.');
   check('gas_pdr', 'Codice PDR', validatePDR(values.gas_pdr), 'PDR non valido (attese 14 cifre)');
   check('gas_profilo_prelievo', 'Profilo Prelievo Gas', validateGasProfile(values.gas_profilo_prelievo), 'Profilo prelievo 4 caratteri es. C3E1');

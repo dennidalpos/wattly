@@ -130,8 +130,8 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
 ### Expiry notices by email
 
 In **Settings → Email notices**, off until you turn them on. Enter your mailbox (SMTP server, port, encryption, user, password, sender) and send a test.
-Each agent then gets at most one email a day, at the address in their user record, with their own clients' supplies and identity documents expiring within
-60 or 30 days; each expiry is reported once at 60 days and once at 30. Nothing is sent to clients. The messages contain client names and
+Each agent then gets at most one email a day, at the address in their user record, with their own clients' supplies and identity documents,
+their own mandates and the documents expiring within 60 or 30 days; each expiry is reported once at 60 days and once at 30. Nothing is sent to clients. The messages contain client names and
 supply codes. The mailbox password is stored encrypted and must be entered again when the server or the user changes.
 
 ### Diagnostics
@@ -144,19 +144,20 @@ supply codes. The mailbox password is stored encrypted and must be entered again
 
 | Menu item | Purpose |
 |---|---|
-| **Today** | Only what needs action: KO contracts (from the portal and entered by hand), status changes, supplies and identity documents about to expire. On a new installation it shows the **Getting started**, which stay in the user menu; once completed (or hidden) they do not come back, from any PC, until Wattly starts again without data. |
-| **Clients** | View, update and add clients. The steps at the top of each record (details, supply, check, PDA, contract, outcome) highlight the next one for the client's situation: new contract, KO, renewal due, signed and to be uploaded, waiting for the outcome, expired document. Tabs: details, supplies, contracts, notes and history, attachments. A new client can also be started from a bill. |
+| **Today** | Only what needs action: KO contracts (from the portal and entered by hand), status changes, supplies, identity documents, mandates and their documents about to expire. On a new installation it shows the **Getting started**, which stay in the user menu; once completed (or hidden) they do not come back, from any PC, until Wattly starts again without data. |
+| **Clients** | View, update and add clients. The steps at the top of each record (details, supply, check, PDA, contract, outcome) highlight the next one (the PDA only if there are templates) for the client's situation: new contract, KO, renewal due, signed and to be uploaded, waiting for the outcome, expired document. Tabs: details, supplies, contracts, notes and history, attachments. A new client can also be started from a bill. |
 | **Supply map** | The clients' supplies on an OpenStreetMap map. |
 | **To fix** | Everything wrong or missing in the records, in three levels: *To correct* (invalid codes, possible duplicates, expired contracts to renew or close), *To complete* (contacts, addresses, POD/PDR, mandate, addresses not found on the map) and *Optional*. |
-| **Sales** | *Offers and CTE* with the forms, *Check before signing*, *Pre-filled PDAs*, *Data collection form*, *Supplier rules*. |
-| **Contracts** | *Expiry schedule* (only supplies with an expiry date, nearest first; already expired at the bottom), *Contracts* (all), *Status on the portal*, *Summary* (totals of clients, expiries and contracts; commissions with the same figures as *Commissions*). |
+| **Sales** | *Offers and CTE* with the forms, *Check before signing*, *Pre-filled PDAs*, *Data collection form*, *Suppliers and rules*. |
+| **Contracts** | *Expiry schedule* (supplies with an expiry date, nearest first; already expired at the bottom; above them, mandates and documents about to end), *Contracts* (all), *Status on the portal*, *Summary* (totals of clients, expiries and contracts; commissions with the same figures as *Commissions*). |
 | **Earnings** | *Commissions* (paid, to be invoiced, in progress, lost to a KO; with a portal connected, also the totals counted as on its dashboard), *Plans from the portal*, *Mandate plans* entered by hand when no portal is connected. |
 | **Setup → Mandates and portals** | The setup steps in order: *Agencies*, *Portals*, *Mandates*, *My sign-ins*. While something is missing, the bar at the top shows what is done and the next step. |
 | **Setup → Import and export** | *Import clients* from any Excel/CSV with column mapping and choice of the sheet, also when the first one cannot be read, *Update statuses from file*, *Export* to Excel/CSV and database copy. |
 | **Setup → Settings** | Your own details and password, personal preferences, about and credits and, depending on the role, organization and logo, email notices, users, roles, client handover, PDF templates, backups and activity log. |
 
-- **Checks on entry**: tax code, VAT number, IBAN, email, POD/PDR and duplicates (also between agents) are checked on save,
-  and the error appears under the field. The same person can have one private and one business record with the same tax code,
+- **Checks on entry**: tax code, VAT number, IBAN, email, phones, postcode, province, dates, SDI, ATECO, POD/PDR and duplicates (also between agents), and in
+  contracts status, dates, duration and amounts, are checked on save, and the error appears under the field. Only what changes is checked, so an old record can still be edited.
+  Two valid values that contradict each other (tax code and name, town and province, issue and expiry of the document) do not block: they are listed in *To fix*. The same person can have one private and one business record with the same tax code,
   no more. *Import clients* follows the same rule: the record that already has the POD/PDR comes first, then the type given by
   the row (client type column, VAT number or company form); without a type the row goes to the private record. Values that are not
   recognized (codes, dates, statuses, provinces) are not guessed: the row outcome lists them. A row without codes goes to the record
@@ -165,6 +166,16 @@ supply codes. The mailbox password is stored encrypted and must be entered again
   POD/PDR already in another record can be added only by confirming a change of holder.
 - **Users, roles and permissions**: each user has a role; each role has its own permissions. A role without permissions sees only
   its own clients. Agent codes belong to mandates, not to users.
+- **Deleting**: everything you enter can be deleted, always after a confirmation: clients and contracts from their record, history notes, supplies,
+  attachments, mandates, agencies, portals, users and suppliers. A supplier with contracts or mandates, or a user with clients, cannot be deleted while they are
+  linked: merge the supplier into another one, hand the clients over to another agent. Those who see only their own clients delete only their own.
+- **Suppliers and rules**: supplier details and contacts, documents, rules. *Edit rules* sets what *Check before signing* checks: allowed clients and
+  operations, excluded regions, provinces and postcodes, age, payment, contacts. An empty item blocks nothing.
+- **Documents of mandates, agencies and suppliers**: the paperclip in *Mandates and portals* and the box in *Suppliers and rules* keep appointment letters, price
+  lists and conditions. With an expiry date they appear in *Today*, in the *Expiry schedule* and in the email notices, like the end of the mandate.
+  The documents of a mandate are visible only to its agent and to those who manage all mandates.
+- **VAT number on VIES**: *Check on VIES* asks the European Commission whether the VAT number is active and whose it is. It runs only when you press the button and sends
+  only the number. VIES lists only VAT numbers enabled for trade with other countries: one that is missing may still be valid.
 - **Supplies**: the pencil next to a POD/PDR changes its code, address, consumption, power, meter and land registry data. A supply is
   either at the client's own address or at its own complete one, and that is the address printed on forms. Electricity and gas cannot be swapped.
   For electricity, the line with the extra data for the forms also shows the committed power.
@@ -198,7 +209,7 @@ confirmation; the client record keeps pointing it out. Wrong codes and duplicate
 
 **CTEs and forms**: the thumbnail and the name open the document inside Wattly, from the copy already downloaded; from there it can be downloaded or
 opened at its original web address. Excel and Word files are download only. Each supplier shows its **logo**: the portal connector's
-one if there is one, otherwise the one you picked from the supplier's website (*Supplier rules → Get from website*), otherwise the one you uploaded.
+one if there is one, otherwise the one you picked from the supplier's website (*Suppliers and rules → Get from website*), otherwise the one you uploaded.
 Remove the automatic one to use your own. Without a logo the initials are shown. Logos belong to their owners: they stay in your installation's data
 and are never part of this repository.
 
@@ -320,7 +331,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
 - **Dates**: get a day (today, an expiry) with `localDay` or `localDayOf` from `shared/src/local-day.ts`, never with `toISOString()`, which is UTC and still gives yesterday after midnight.
 - **Getting started**: the rules are in `shared/src/first-steps.ts` (tested in `server/test/first-steps.test.ts`), the texts in `web/src/components/FirstSteps.tsx`. They guide, they never block. Completion is saved in the database: setup for the whole installation, the first contract for each user. They start again with a new database, or when suppliers and organization name are both missing (setup), or mandates and clients (user).
 - **Addresses and map**: every request to OpenStreetMap goes through the queue in `server/src/services/geocoding.ts`, one per second at most and never at every letter. Address fields use `AddressSearch`.
-  Tests use a fake service (`WATTLY_GEOCODER_URL`), never the real one.
+  Tests use a fake service (`WATTLY_GEOCODER_URL`), never the real one. The same goes for VIES (`WATTLY_VIES_URL`).
 - **Scrolling boxes and appearance**: `DataTable` sits in a scrolling box when the user prefers it (`scroll={false}` for tables of a few
   rows); other long lists go in `ScrollBox`. `web/src/lib/ui-prefs.ts` (keys `ui.*`) sets theme, accent, text size and density as
   attributes of `<html>` (on sign-out `clearLook` keeps only the accent and sets the dark theme for the sign-in page); theme colours live in `web/src/theme-prefs.css` (dark: Tailwind scales are reversed, solid fills stay dark; only the colours in use, add a new one there).

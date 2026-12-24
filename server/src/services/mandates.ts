@@ -316,7 +316,8 @@ export function uniqueSupplierSlug(name: string): string {
   return slug;
 }
 
-/** Regole minime per un fornitore nuovo: tutto ammesso, da completare in Regole mandanti. */
+/** Regole minime per un fornitore nuovo: tutto ammesso, da completare in Fornitori e regole. */
+export const RULES_TO_COMPLETE = 'Fornitore inserito da un agente: regole di vendibilità ancora da completare.';
 export function defaultSupplierRules(slug: string, name: string): Record<string, unknown> {
   return {
     slug,
@@ -325,6 +326,7 @@ export function defaultSupplierRules(slug: string, name: string): Record<string,
     isActiveMandate: true,
     allowedProfiles: ['PRIVATE', 'BUSINESS', 'CONDOMINIUM'],
     allowedOperations: ['SWITCH', 'VOLTURA', 'SUBENTRO', 'PRIMA_ATTIVAZIONE', 'RINNOVO'],
-    borderlineNotes: ['Fornitore inserito da un agente: regole di vendibilità ancora da completare.']
+    allowVolturaGasWithBonusSociale: true,
+    borderlineNotes: [RULES_TO_COMPLETE]
   };
 }

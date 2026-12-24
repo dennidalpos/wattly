@@ -437,7 +437,7 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
         clientId = Number(sqlite.prepare(
           `INSERT INTO clients (assigned_agent_id, client_type, display_name, cognome, nome, codice_fiscale, partita_iva, ragione_sociale, rapp_cognome, rapp_nome, rapp_cf,
              email, pec, cellulare, ${clientType === 'PRIVATE' ? 'telefono_fisso' : 'tel_aziendale'}, residenza_via, residenza_civ, residenza_cap, residenza_comune, residenza_prov, iban, notes,
-             import_ref, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+             import_ref, created_at, updated_at, consenso_privacy) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)`
         ).run(
           o.agentId, clientType, name, cognome || null, nome || null, cf || null, piva || null, clientType === 'PRIVATE' ? null : cleanCompanyName(name),
           owner?.cognome ?? null, owner?.nome ?? null, isBusiness && person ? cf : null,

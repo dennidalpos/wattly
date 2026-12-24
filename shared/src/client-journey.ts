@@ -56,8 +56,9 @@ function situationOf(c: Row, horizon: string): JourneySituation {
   }
 }
 
-export function clientJourney(data: { client: Row; supplyPoints: Row[]; contracts: Row[]; media: Row[] }, today: string, warnDays = 60): ClientJourney {
-  const { client, supplyPoints, contracts, media } = data;
+export function clientJourney(data: { client: Row; supplyPoints: Row[]; contracts: Row[]; media: Row[]; pdaAvailable?: boolean }, today: string, warnDays = 60): ClientJourney {
+  // Senza moduli PDA installati il contratto si compila fuori dal gestionale: il passo non c'è
+  const { client, supplyPoints, contracts, media, pdaAvailable = true } = data;
   const priv = client.clientType === 'PRIVATE';
   const docExpiry = priv ? client.docScadenza : client.rappDocScadenza;
   const missing: JourneyMissing = client.displayName === CLIENT_TO_COMPLETE ? 'nome' : !(priv ? client.codiceFiscale : client.partitaIva || client.codiceFiscale) ? 'identita'
@@ -88,7 +89,7 @@ export function clientJourney(data: { client: Row; supplyPoints: Row[]; contract
     dati: missing ? 'todo' : 'done',
     utenza: supplyPoints.length ? 'done' : lacking,
     verifica: 'neutral',
-    pda: pda ? 'done' : lacking,
+    pda: pda ? 'done' : pdaAvailable ? lacking : 'neutral',
     pratica: preparing || situation === 'bozza' ? 'todo' : 'done',
     esito: situation === 'ko' || situation === 'invio' || situation === 'attesa' || situation === 'scadenza' ? 'todo' : situation === 'ok' ? 'done' : 'neutral'
   };

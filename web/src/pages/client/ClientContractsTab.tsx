@@ -42,6 +42,7 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
   const [ctCommFilter, setCtCommFilter] = useState('');
   const [showCtForm, setShowCtForm] = useState(false);
   const [ctForm, setCtForm] = useState<Record<string, any>>(emptyContract);
+  const prefilled = useRef(false);
   /** Modulo come proposto all'apertura: ci si torna chiudendo senza salvare */
   const ctSaved = useRef(ctForm);
   const [planAmount, setPlanAmount] = useState<number | null>(null);
@@ -54,13 +55,27 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
   // D14: "Nuova pratica" aperta con dati scritti e non salvati (confronto con il modulo proposto o con l'ultima pratica creata)
   const ctSnap = useFormSnapshot(`client-${clientId}-new-ct`, ctForm, { enabled: showCtForm, scope: `/clienti/${clientId}`, label: tr('Pratiche') });
   const { markSaved: markCtSaved } = ctSnap;
+  // Una sola scelta possibile di mandato, fornitore del mandato o fornitura: già compilata, finché non si scrive nulla
+  useEffect(() => {
+    if (!showCtForm || JSON.stringify(ctForm) !== JSON.stringify(ctSaved.current)) return;
+    const mandate = mandates.length === 1 ? mandates[0] : null;
+    const supply = supplyPoints.length === 1 ? supplyPoints[0] : null;
+    const next = {
+      ...ctForm,
+      ...(mandate ? { mandateId: String(mandate.id), ...(mandate.suppliers.length === 1 ? { supplierId: String(mandate.suppliers[0].id) } : {}) } : {}),
+      ...(supply ? { supplyPointId: String(supply.id), commodity: supply.commodity } : {})
+    };
+    if (JSON.stringify(next) === JSON.stringify(ctForm)) return;
+    ctSaved.current = next;
+    prefilled.current = true;
+    setCtForm(next);
+  }, [showCtForm, mandates, supplyPoints]); // eslint-disable-line react-hooks/exhaustive-deps -- solo all'apertura o all'arrivo degli elenchi
   // Pulsanti del percorso in alto: ?pratica=ID apre la modifica, ?nuova=1 una pratica nuova (con ?da=ID stessa utenza)
   const [editing, setEditing] = useState<ContractRow | null>(null);
   const openEdit = (c: Row) => {
     const sp = supplyPoints.find((s) => s.id === c.supplyPointId);
     setEditing({ ...c, clientName, podPdr: sp?.code || null, supplyAddress: sp?.comune || '' } as ContractRow);
   };
-  const prefilled = useRef(false);
   const [params, setParams] = useSearchParams();
   useEffect(() => {
     const edit = contracts.find((c) => String(c.id) === params.get('pratica'));
@@ -230,7 +245,7 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
                   const m = mandates.find((x) => String(x.id) === e.target.value);
                   // Il fornitore deve essere tra quelli del mandato (se il mandato li elenca)
                   const keep = !m || m.suppliers.length === 0 || m.suppliers.some((s) => String(s.id) === String(ctForm.supplierId));
-                  setCtForm({ ...ctForm, mandateId: e.target.value, supplierId: keep ? ctForm.supplierId : '' });
+                  setCtForm({ ...ctForm, mandateId: e.target.value, supplierId: m?.suppliers.length === 1 ? String(m.suppliers[0].id) : keep ? ctForm.supplierId : '' });
                 }}
               >
                 <option value="">{mandates.length ? tr('Nessun mandato') : tr('Nessun mandato attivo')}</option>

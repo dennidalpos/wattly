@@ -8,11 +8,12 @@ import { useOriginName } from '../context/ScopeContext';
 import { ContactBar } from '../components/ContactLinks';
 import { openSteps, type FirstStep } from '@shared/first-steps';
 import { FirstStepList, stepsToShow, type FirstStepsData } from '../components/FirstSteps';
+import { EndingRecords, type EndingRecordsData } from '../components/EndingRecords';
 import { operationLabel } from '../components/StatusBadge';
 import { Button, buttonClass, LoadError, PageSkeleton, Stat, StatRow, CardHeader, PageHeader, cardClass, ScrollBox, useToast } from '../components/ui';
 import { locale, tr } from '../i18n';
 
-interface TodayData {
+interface TodayData extends EndingRecordsData {
   today: string;
   horizonDays: number;
   ko: Array<{ id: number; clientId: number | null; cliente: string; gestore: string; tipologia: string; stato: string; esito: string | null; dataContratto: string | null; podPdr: string | null; source: 'portale' | 'gestionale'; origin: string }>;
@@ -168,6 +169,8 @@ export function TodayPage() {
                     meta={`${k.gestore} · ${k.source === 'gestionale' ? operationLabel(k.tipologia) : k.tipologia}${k.esito ? ` · ${k.esito}` : ''}${originName(k.origin) && ` · ${originName(k.origin)}`}`} note={fmtDate(k.dataContratto)} />
                 ))}
               </Section>
+
+              <EndingRecords mandates={data.mandates} recordFiles={data.recordFiles} />
 
               <Section title={tr('Documenti d\'identità in scadenza')} count={data.docs.length} empty={tr('Nessun documento in scadenza.')}>
                 {data.docs.map((d) => (

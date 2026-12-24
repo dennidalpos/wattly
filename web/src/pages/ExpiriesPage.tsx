@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { ContactBar } from '../components/ContactLinks';
 import { ColumnPicker } from '../components/ColumnPicker';
+import { EndingRecords, type EndingRecordsData } from '../components/EndingRecords';
 import { OWN_FILTERS } from '../components/TabHub';
 import { Button, choiceClass, buttonClass, DataTable, EmptyState, FilterBar, LoadError, useDataTable, type FilterDef, cardClass } from '../components/ui';
 import { daysUntil } from '../lib/format';
@@ -38,6 +39,7 @@ export function ExpiriesPage() {
   const setRange = (r: Range) => setSearchParams(r ? { filter: r } : {}, { replace: true, state: OWN_FILTERS });
 
   const [contracts, setContracts] = useState<ContractRow[]>([]);
+  const [ending, setEnding] = useState<EndingRecordsData>({});
   const [warnDays, setWarnDays] = useState(60);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -51,9 +53,10 @@ export function ExpiriesPage() {
 
   const load = async () => {
     try {
-      const r = await api<{ contracts: ContractRow[]; expiryWarningDays: number }>('/api/contracts?onlySchedule=1');
+      const r = await api<{ contracts: ContractRow[]; expiryWarningDays: number } & EndingRecordsData>('/api/contracts?onlySchedule=1');
       setContracts(r.contracts);
       setWarnDays(r.expiryWarningDays);
+      setEnding({ mandates: r.mandates, recordFiles: r.recordFiles });
       setLoadError('');
     } catch (e) {
       setLoadError((e as Error).message);
@@ -96,6 +99,7 @@ export function ExpiriesPage() {
 
   return (
     <div className="space-y-4">
+      <EndingRecords {...ending} />
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label={tr('Periodo di scadenza')}>
         {ranges.map((r) => (
           <button

@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { BookOpen, ShieldCheck } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { BookOpen, ChevronDown, Merge, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { api, can } from '../api/client';
+import { useConfirm } from '../components/ConfirmDialog';
+import { EmailLink, PhoneLinks } from '../components/ContactLinks';
+import { RecordFiles } from '../components/RecordFiles';
 import { SupplierLogo } from '../components/SupplierLogo';
 import { OtherSupplierLogos, SupplierLogoEditor } from '../components/SupplierLogoEditor';
 import { useAuth } from '../context/AuthContext';
@@ -9,7 +12,8 @@ import { RuleSources, type RuleSourcesInfo } from '../components/RuleSources';
 import { fmtDate } from '../lib/format';
 import { describeRules } from '../lib/supplier-rules';
 import { tr } from '../i18n';
-import { SearchInput, Select, CardHeader, cardClass, buttonClass, LoadError, ScrollBox } from '../components/ui';
+import { Button, SearchInput, Select, CardHeader, cardClass, buttonClass, LoadError, Menu, menuItemClass, ScrollBox, useToast } from '../components/ui';
+import { MergePanel, RulesPanel, SupplierPanel } from './suppliers/forms';
 
 type MandateStatus = 'ATTIVO' | 'NON_INIZIATO' | 'SOSPESO' | 'SCADUTO' | 'CESSATO';
 interface SupplierMandate { status: MandateStatus; agencyName: string | null; userName: string | null; startDate: string | null; endDate: string | null }
@@ -25,6 +29,11 @@ interface SupplierRow {
   sources: RuleSourcesInfo;
   territorialSources: Array<{ file: string; date: string }>;
   notes: string | null;
+  partitaIva: string | null;
+  referente: string | null;
+  email: string | null;
+  pec: string | null;
+  telefono: string | null;
   rules: Record<string, any>;
   stats: { total: number; koCount: number; okCount: number };
   cte?: { expired: number; expiring: number; total: number };
@@ -58,15 +67,29 @@ export function SuppliersRulesPage() {
   const [supSearch, setSupSearch] = useState('');
   const [supMandate, setSupMandate] = useState('');
   const [supSort, setSupSort] = useState<'name' | 'total' | 'ko'>('total');
-  const load = () => {
+  const [panel, setPanel] = useState<'new' | 'data' | 'rules' | 'merge' | null>(null);
+  const [params] = useSearchParams();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const canManage = can(user, 'suppliers.manage');
+  const load = (openId = Number(params.get('fornitore')) || 0) => {
     api<{ suppliers: SupplierRow[] }>('/api/suppliers').then((r) => {
       setSuppliers(r.suppliers);
       // Apre il primo dell'elenco come ordinato in pagina: quello con più pratiche
-      setSelected([...r.suppliers].sort((a, b) => b.stats.total - a.stats.total)[0] || null);
+      setSelected(r.suppliers.find((s) => s.id === openId) || [...r.suppliers].sort((a, b) => b.stats.total - a.stats.total)[0] || null);
       setError('');
     }).catch((e) => setError((e as Error).message));
   };
-  useEffect(load, []);
+  useEffect(() => load(), []); // eslint-disable-line react-hooks/exhaustive-deps -- il fornitore nell'indirizzo si apre una volta sola
+
+  const remove = async (s: SupplierRow) => {
+    if (!(await confirm({ title: tr('Eliminare il fornitore "{{name}}"?', { name: s.name }), message: tr('Vengono eliminati i suoi dati, le regole e i documenti. Se ha pratiche o mandati collegati non si elimina: si unisce a un altro.'), confirmLabel: tr('Elimina'), danger: true }))) return;
+    try {
+      await api(`/api/suppliers/${s.id}`, { method: 'DELETE' });
+      toast.success(tr('Fornitore eliminato.'));
+      load();
+    } catch (e) { toast.error((e as Error).message); }
+  };
 
   const filteredSuppliers = useMemo(() => {
     const list = suppliers.filter((s) => {
@@ -82,13 +105,14 @@ export function SuppliersRulesPage() {
   }, [suppliers, supMandate, supSearch, supSort]);
 
   const r = selected?.rules || {};
-  if (error) return <LoadError message={error} onRetry={load} />;
+  if (error) return <LoadError message={error} onRetry={() => load()} />;
 
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className={`${cardClass} overflow-hidden h-fit`}>
           <div className="p-3 border-b border-line bg-head space-y-2 text-xs">
+            <Button variant="primary" className="w-full" onClick={() => setPanel('new')}><Plus className="w-4 h-4" /> {tr('Nuovo fornitore')}</Button>
             <SearchInput label={tr('Filtra fornitore...')}
                 value={supSearch}
                 onChange={(e) => setSupSearch(e.target.value)}
@@ -106,7 +130,7 @@ export function SuppliersRulesPage() {
                 <option value="ko">{tr('Ordina: Più KO')}</option>
               </Select>
             </div>
-            {can(user, 'suppliers.manage') && <OtherSupplierLogos />}
+            {canManage && <OtherSupplierLogos />}
           </div>
 
           <ScrollBox height="screen" className="divide-y divide-line">
@@ -157,7 +181,26 @@ export function SuppliersRulesPage() {
                 }
               />
               <div className="p-4 space-y-4 text-xs">
-                {can(user, 'suppliers.manage') && <SupplierLogoEditor slug={selected.slug} name={selected.name} />}
+                {canManage && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button size="sm" onClick={() => setPanel('rules')}><Pencil className="w-3.5 h-3.5" /> {tr('Modifica regole')}</Button>
+                    <Button size="sm" onClick={() => setPanel('data')}><Pencil className="w-3.5 h-3.5" /> {tr('Modifica dati')}</Button>
+                    <Menu label={tr('Altre azioni')} variant="secondary" trigger={<>{tr('Altro')} <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" /></>}>
+                      <button type="button" className={menuItemClass} onClick={() => setPanel('merge')}><Merge className="w-4 h-4" aria-hidden="true" /> {tr('Unisci a un altro fornitore')}</button>
+                      <button type="button" className={`${menuItemClass} text-rose-700`} onClick={() => void remove(selected)}><Trash2 className="w-4 h-4" aria-hidden="true" /> {tr('Elimina fornitore')}</button>
+                    </Menu>
+                  </div>
+                )}
+                {(selected.partitaIva || selected.referente || selected.email || selected.pec || selected.telefono) && (
+                  <p className="flex flex-wrap gap-x-4 gap-y-1 text-slate-700">
+                    {selected.partitaIva && <span>{tr('P.IVA {{partitaIva}}', { partitaIva: selected.partitaIva })}</span>}
+                    {selected.referente && <span>{selected.referente}</span>}
+                    {selected.telefono && <PhoneLinks value={selected.telefono} />}
+                    {selected.email && <EmailLink value={selected.email} />}
+                    {selected.pec && <span>{tr('PEC')} <EmailLink value={selected.pec} /></span>}
+                  </p>
+                )}
+                {canManage && <SupplierLogoEditor slug={selected.slug} name={selected.name} />}
                 <div className="space-y-2 pb-3 border-b border-line">
                   <RuleSources sources={selected.sources} />
                   <p className="text-slate-700">
@@ -165,6 +208,7 @@ export function SuppliersRulesPage() {
                     <Link to="/mandati/mandati" className="font-semibold text-brand underline">{tr('Apri i mandati')}</Link>
                   </p>
                 </div>
+                <RecordFiles owner="supplier" ownerId={selected.id} canEdit={canManage} />
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-x-6 gap-y-4">
                   {describeRules(r).map((sec) => (
                     <section key={sec.title}>
@@ -194,6 +238,10 @@ export function SuppliersRulesPage() {
           </div>
         )}
       </div>
+      {panel === 'new' && <SupplierPanel s={null} onClose={() => setPanel(null)} onSaved={load} />}
+      {selected && panel === 'data' && <SupplierPanel key={selected.id} s={selected} onClose={() => setPanel(null)} onSaved={load} />}
+      {selected && panel === 'rules' && <RulesPanel key={selected.id} s={selected} onClose={() => setPanel(null)} onSaved={load} />}
+      {selected && panel === 'merge' && <MergePanel key={selected.id} s={selected} others={suppliers.filter((x) => x.id !== selected.id).sort((a, b) => a.name.localeCompare(b.name))} onClose={() => setPanel(null)} onSaved={load} />}
     </div>
   );
 }

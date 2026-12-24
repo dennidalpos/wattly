@@ -257,7 +257,9 @@ portalRouter.get('/admin/portals', requirePermission('settings.manage'), (_req, 
     active: Boolean(p.active),
     config: JSON.parse(p.config_json || '{}'),
     schedule: scheduleOf(p),
-    accounts: (sqlite.prepare('SELECT COUNT(*) as c FROM portal_accounts WHERE portal_id = ?').get(p.id) as { c: number }).c
+    accounts: (sqlite.prepare('SELECT COUNT(*) as c FROM portal_accounts WHERE portal_id = ?').get(p.id) as { c: number }).c,
+    /** Righe di pratiche e di piani scaricate: si perdono eliminando il portale */
+    rows: (sqlite.prepare('SELECT (SELECT COUNT(*) FROM portal_contracts WHERE portal_id = ?) + (SELECT COUNT(*) FROM commission_plans WHERE portal_id = ?) as c').get(p.id, p.id) as { c: number }).c
   }));
   res.json({ portals: rows });
 });
@@ -295,6 +297,19 @@ portalRouter.post('/admin/portals', requirePermission('settings.manage'), (req, 
   } catch {
     res.status(409).json({ error: 'Esiste già un portale con questo nome', field: 'name' });
   }
+});
+
+/** Elimina un portale con le righe e i piani scaricati; le agenzie collegate restano, senza portale. */
+portalRouter.delete('/admin/portals/:id', requirePermission('settings.manage'), (req, res) => {
+  const id = Number(req.params.id);
+  if (!getPortal(id)) { res.status(404).json({ error: 'Portale inesistente' }); return; }
+  const linked = (sqlite.prepare('SELECT COUNT(*) as c FROM portal_accounts WHERE portal_id = ?').get(id) as { c: number }).c;
+  if (linked > 0) {
+    res.status(409).json({ error: 'Ci sono agenti collegati a questo portale: prima devono scollegare il loro accesso' });
+    return;
+  }
+  sqlite.prepare('DELETE FROM portals WHERE id = ?').run(id);
+  res.json({ ok: true });
 });
 
 portalRouter.put('/admin/portals/:id', requirePermission('settings.manage'), (req, res) => {

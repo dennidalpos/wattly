@@ -50,6 +50,31 @@ export interface SupplierMandateInfo {
   endDate: string | null;
 }
 
+/** Mandati ancora in corso che finiscono entro `until`; `userId` null = di tutti. Dalla fine più vicina. */
+export function endingMandates(userId: number | null, until: string): Array<{ id: number; label: string; userName: string | null; endDate: string }> {
+  return listMandates({ userId }).filter((m) => m.status !== 'CESSATO' && m.endDate && m.endDate <= until)
+    .map((m) => ({ id: m.id, label: m.label, userName: m.userName, endDate: m.endDate! }))
+    .sort((a, b) => a.endDate.localeCompare(b.endDate));
+}
+
+/** Documenti con scadenza di mandati, agenzie e fornitori che l'utente segue (`userId` null = tutti). */
+export function endingRecordFiles(userId: number | null, until: string): Array<{ id: number; name: string; owner: string; kind: 'mandate' | 'agency' | 'supplier'; ownerId: number; expiryDate: string }> {
+  const mandates = listMandates({ userId }).filter((m) => m.status !== 'CESSATO');
+  const labels = {
+    mandate: new Map(mandates.map((m) => [m.id, m.label])),
+    agency: new Map(mandates.filter((m) => m.agencyId).map((m) => [Number(m.agencyId), m.agencyName || ''])),
+    supplier: new Map(mandates.flatMap((m) => m.suppliers).map((s) => [s.id, s.name]))
+  };
+  const rows = sqlite.prepare(`SELECT id, original_name as name, mandate_id as mandateId, agency_id as agencyId, supplier_id as supplierId, expiry_date as expiryDate
+    FROM record_files WHERE expiry_date IS NOT NULL AND expiry_date <= ? ORDER BY expiry_date`).all(until) as Array<{ id: number; name: string; mandateId: number | null; agencyId: number | null; supplierId: number | null; expiryDate: string }>;
+  return rows.flatMap((r) => {
+    const kind = r.mandateId ? 'mandate' as const : r.agencyId ? 'agency' as const : 'supplier' as const;
+    const ownerId = (r.mandateId ?? r.agencyId ?? r.supplierId)!;
+    const owner = labels[kind].get(ownerId);
+    return owner === undefined ? [] : [{ id: r.id, name: r.name, owner, kind, ownerId, expiryDate: r.expiryDate }];
+  });
+}
+
 /** Stato di un mandato a una certa data: "attivo" vale solo tra la data di inizio e quella di fine. */
 export function mandateStatusOn(m: Pick<MandateRow, 'status' | 'startDate' | 'endDate'>, today: string): SupplierMandateStatus {
   if (m.status !== 'ATTIVO') return m.status as SupplierMandateStatus;

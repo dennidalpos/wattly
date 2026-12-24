@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, Copy, FileText } from 'lucide-react';
+import { ArrowLeft, Check, Copy, FileText, Trash2 } from 'lucide-react';
 import { api } from '../api/client';
+import { useConfirm } from '../components/ConfirmDialog';
 import { ContactBar, EmailLink, PhoneLinks } from '../components/ContactLinks';
 import { ClientTypeLabel } from '../components/StatusBadge';
-import { Button, buttonClass, LoadError, PageSkeleton, TabBar, tabClass, useGuardedLink, useToast, useUnsavedChanges, useUnsavedLabels } from '../components/ui';
+import { Button, buttonClass, LoadError, PageSkeleton, TabBar, tabClass, useAllowLeave, useGuardedLink, useToast, useUnsavedChanges, useUnsavedLabels } from '../components/ui';
 import { fmtDate } from '../lib/format';
 import { copyText } from '../lib/clipboard';
 import { ClientAnagraficaTab } from './client/ClientAnagraficaTab';
@@ -28,6 +29,8 @@ interface ClientDetailResponse {
   timeline: Array<Record<string, any>>;
   media: Array<Record<string, any>>;
   expiryWarningDays?: number;
+  /** Falso senza moduli PDA installati: il percorso non chiede la PDA */
+  pdaAvailable?: boolean;
 }
 
 /**
@@ -81,6 +84,27 @@ export function ClientDetailPage() {
   const [error, setError] = useState('');
   const firstLoad = () => { setError(''); load().catch((e) => setError((e as Error).message)); };
   useEffect(firstLoad, [id]); // eslint-disable-line react-hooks/exhaustive-deps -- si ricarica solo cambiando cliente
+
+  const confirm = useConfirm();
+  const allowLeave = useAllowLeave();
+  const removeClient = async () => {
+    if (!data) return;
+    const { client, supplyPoints, contracts, media, timeline } = data;
+    const message = [
+      tr('Con il cliente vengono eliminati: {{list}}.', { list: [
+        tr('Forniture ({{n}})', { n: supplyPoints.length }), tr('Pratiche ({{n}})', { n: contracts.length }), tr('Note ({{n}})', { n: timeline.length }), tr('Allegati ({{n}})', { n: media.length })
+      ].join(', ') }),
+      tr('Non si può annullare. I file degli allegati restano sul server, nella cartella degli allegati eliminati.'),
+      ...(contracts.some((c) => c.fromPortal) ? [tr('Ha pratiche arrivate dal portale: al prossimo aggiornamento possono tornare.')] : [])
+    ].join('\n');
+    if (!(await confirm({ title: tr('Eliminare {{name}}?', { name: client.displayName }), message, confirmLabel: tr('Elimina cliente'), danger: true }))) return;
+    try {
+      await api(`/api/clients/${clientId}`, { method: 'DELETE' });
+      toast.success(tr('Cliente eliminato.'));
+      allowLeave();
+      void navigate('/clienti');
+    } catch (e) { toast.error(tr('Cliente non eliminato: {{message}}', { message: (e as Error).message })); }
+  };
 
   const copyForPortal = async () => {
     if (!data) return;
@@ -157,6 +181,7 @@ export function ClientDetailPage() {
             <FileText className="w-4 h-4" />
             {tr('Scheda raccolta dati')}
           </Link>
+          <Button onClick={() => void removeClient()} className="text-rose-700"><Trash2 className="w-4 h-4" aria-hidden="true" /> {tr('Elimina cliente')}</Button>
         </div>
       </div>
 

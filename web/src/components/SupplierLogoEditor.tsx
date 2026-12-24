@@ -7,7 +7,7 @@ import { reloadSupplierLogos, SupplierLogo, useOtherSuppliers, useSupplierLogo }
 import { Button, Field, Input, Notice, SidePanel, useToast } from './ui';
 import { tr } from '../i18n';
 
-/** Logo del fornitore in Regole dei fornitori: dal sito del fornitore, caricato a mano, tolto. Quello automatico viene prima. */
+/** Logo del fornitore in Fornitori e regole: dal sito del fornitore, caricato a mano, tolto. Quello automatico viene prima. */
 export function SupplierLogoEditor({ slug, name }: { slug: string; name: string }) {
   const logo = useSupplierLogo({ slug });
   const toast = useToast();
@@ -103,7 +103,7 @@ export function OtherSupplierLogos() {
   return (
     <>
       <Button size="xs" onClick={() => setOpen(true)}>{tr('Loghi di altri fornitori ({{n}})', { n: others.length })}</Button>
-      <SidePanel open={open} width="max-w-xl" title={tr('Loghi di altri fornitori')} subtitle={tr('Presenti nelle pratiche o nei documenti, senza una scheda in Regole dei fornitori.')} onClose={() => setOpen(false)}>
+      <SidePanel open={open} width="max-w-xl" title={tr('Loghi di altri fornitori')} subtitle={tr('Presenti nelle pratiche o nei documenti, senza una scheda in Fornitori e regole.')} onClose={() => setOpen(false)}>
         <ul className="divide-y divide-line text-xs">
           {others.map((o) => <li key={o.slug} className="py-3 space-y-2"><div className="font-semibold">{o.name}</div><SupplierLogoEditor slug={o.slug} name={o.name} /></li>)}
         </ul>

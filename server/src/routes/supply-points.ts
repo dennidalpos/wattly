@@ -19,7 +19,7 @@ const NUMBER_KEYS = { potenzaImpegnataKw: 'Potenza impegnata', potenzaDisponibil
 const GAS_USES = ['risc', 'cottura', 'acqua', 'tec', 'proc'] as const;
 const FORMATS = [
   ['cap', validateCAP, 'CAP non valido: sono 5 cifre.'],
-  ['provincia', validateProv, 'Provincia non valida: due lettere (es. MN).'],
+  ['provincia', validateProv, 'Provincia inesistente: usa la sigla (es. MN), EE per l\'estero.'],
   ['gasProfiloPrelievo', validateGasProfile, 'Profilo di prelievo non valido (es. C3E1).']
 ] as const;
 

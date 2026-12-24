@@ -1,4 +1,5 @@
 import type { SupplierRulesConfig } from '../../../shared/src/supplier-rules-engine';
+import type { RuleSectionKey } from '../../../shared/src/supplier-rule-fields';
 import { operationLabel } from '../components/StatusBadge';
 import { tr } from '../i18n';
 import { fmtNumber } from './format';
@@ -12,7 +13,49 @@ const PROFILES: Record<string, string> = {
 const DELEGATIONS: Record<string, string> = {
   NO: tr('Non ammesse'), YES: tr('Ammesse'), LEGAL_TUTOR_ONLY: tr('Solo con tutela legale'), OVER80_PARENTAL_1ST: tr('Obbligatoria da 80 anni: parente di 1° grado')
 };
-const REGIONS: Record<string, string> = { CAMPANIA: 'Campania' };
+/** Regione come si scrive: "VALLE D'AOSTA" → "Valle d'Aosta". */
+const regionLabel = (x: string) => x.toLowerCase().replace(/(^|[\s-])\p{L}/gu, (c) => c.toUpperCase()).replace("D'aosta", "d'Aosta");
+
+/** Valore di una regola come si legge nel modulo. */
+export const ruleValueLabel = (v: string | true): string => {
+  if (v === true) return tr('Luce e gas');
+  if (v === 'LUCE' || v === 'GAS') return tr(v);
+  if (PROFILES[v]) return PROFILES[v];
+  if (DELEGATIONS[v]) return DELEGATIONS[v];
+  return operationLabel(v) !== v ? operationLabel(v) : regionLabel(v);
+};
+
+export const RULE_SECTION_TITLES: Record<RuleSectionKey, string> = {
+  who: tr('Cosa si può fare'), stop: tr('Cosa non è ammesso'), pay: tr('Pagamento e contatti'), docs: tr('Documenti'), confirm: tr('Conferma del cliente'), notes: tr('Casi particolari e note')
+};
+
+/** Nome di ogni regola nel modulo di modifica. */
+export const RULE_LABELS: Record<string, string> = {
+  allowedProfiles: tr('Clienti ammessi'), allowedOperations: tr('Operazioni ammesse'),
+  volturaOnlyLuce: tr('Voltura solo per la luce'), volturaOnlySameProfile: tr('Voltura solo tra clienti dello stesso tipo'),
+  allowVolturaGasWithBonusSociale: tr('Voltura gas ammessa anche con bonus sociale'), requireGasReadingOnVoltura: tr('Voltura gas: serve la lettura del contatore'),
+  blockVolturaMediumVoltage: tr('Voltura non ammessa in media tensione'), blockVolturaBusinessToPrivate: tr('Voltura non ammessa da azienda a privato'),
+  allowDelegation: tr('Deleghe'), over80RequiresDelegation: tr('Oltre gli 80 anni serve un delegato'), allowMediumVoltage: tr('Media tensione ammessa'),
+  allowMultisiteBusiness: tr('Aziende: più punti in un contratto'), maxMultisitePoints: tr('Numero massimo di punti in un contratto'),
+  disallowedGasProfiles: tr('Gas non vendibile a'), excludedRegions: tr('Regioni escluse'), excludedCaps: tr('CAP esclusi'),
+  maxAgeYears: tr('Età massima del cliente (anni)'), minBirthYearResidential: tr('Anno di nascita minimo'),
+  maxBusinessKwh: tr('Consumo massimo aziende (kWh all\'anno)'), maxBusinessSmc: tr('Consumo massimo aziende (Smc all\'anno)'),
+  excludedOutgoingSuppliers: tr('Fornitori attuali non ammessi'), excludeSalvaguardia: tr('Non ammessi i clienti in Salvaguardia o ultima istanza'),
+  blockVatNumberDomesticUse: tr('P.IVA con uso domestico residente: non gestibile per'),
+  requireRidFor: tr('Addebito su conto (SDD) obbligatorio per'), requireRidAboveKwh: tr('SDD obbligatorio oltre (kWh all\'anno)'), requireRidAboveSmc: tr('SDD obbligatorio oltre (Smc all\'anno)'),
+  requireRidForMediumVoltage: tr('SDD obbligatorio in media tensione'), billingFrequency: tr('Frequenza di fatturazione'),
+  requireEmailForAll: tr('Email obbligatoria per tutti'), requireNonPecEmailForBusiness: tr('Aziende: email obbligatoria oltre alla PEC'), requireMobileForAll: tr('Cellulare obbligatorio per tutti'),
+  requireLandlineAboveKwh: tr('Aziende: telefono fisso obbligatorio oltre (kWh all\'anno)'), requirePecForBusiness: tr('Aziende: PEC obbligatoria'), requirePecOrSdiForBusiness: tr('Aziende: PEC o codice SDI obbligatorio'),
+  minBusinessLuceKwhForCommission: tr('Aziende: provvigione luce solo oltre (kWh all\'anno)'),
+  requireBillForAll: tr('Bolletta obbligatoria per tutti'), requireBillForBusiness: tr('Bolletta obbligatoria per le aziende'), maxBillAgeMonths: tr('Bolletta: età massima (mesi)'),
+  requireVisuraForBusiness: tr('Visura camerale obbligatoria per le aziende'), maxVisuraAgeMonths: tr('Visura camerale: età massima (mesi)'),
+  requireColorId: tr('Documento d\'identità a colori'), requireItalianDocForForeigners: tr('Documento italiano anche per i clienti stranieri'), requireTesseraSanitaria: tr('Tessera sanitaria obbligatoria'),
+  requireStampForBusiness: tr('Timbro obbligatorio per le aziende'), requireContactModeDeclaration: tr('Dichiarazione su come è stato contattato il cliente'),
+  requireGasProfileCode4: tr('Gas: profilo di prelievo di 4 caratteri'), foreignBornMustOwnOrDepositEur: tr('Nati all\'estero senza casa di proprietà: deposito (€)'),
+  allowVatExemptionAtSignup: tr('IVA e accise agevolate chieste alla firma'), originalDocsDeadline: tr('Consegna dei contratti originali'),
+  confirmationMethod: tr('Come avviene la conferma'), requireQcTimeSlot: tr('Fascia oraria della telefonata da indicare'),
+  qcSupplierNumbers: tr('Numeri da cui chiama il fornitore'), qcInternalNumbers: tr('Numeri da cui chiama l\'ufficio'), borderlineNotes: tr('Casi particolari')
+};
 
 const profiles = (list: string[]) => list.map((p) => PROFILES[p] || p).join(', ');
 
@@ -33,7 +76,7 @@ export function describeRules(r: Partial<SupplierRulesConfig>): RuleSection[] {
     r.requireGasReadingOnVoltura && tr('per il gas serve la lettura del contatore'),
     r.blockVolturaMediumVoltage && tr('non in media tensione'),
     r.blockVolturaBusinessToPrivate && tr('non da azienda a privato'),
-    !r.volturaOnlyLuce && r.allowVolturaGasWithBonusSociale === false && tr('gas non ammesso con bonus sociale')
+    !r.volturaOnlyLuce && !r.allowVolturaGasWithBonusSociale && tr('gas non ammesso con bonus sociale')
   ].filter(Boolean).join('; '));
   add(who, tr('Deleghe'), r.allowDelegation && DELEGATIONS[r.allowDelegation]);
   add(who, tr('Più punti in un contratto'), r.allowMultisiteBusiness === false ? tr('Non ammesso') : r.allowMultisiteBusiness && (r.maxMultisitePoints ? tr('Solo aziende, massimo {{n}} per PDA', { n: r.maxMultisitePoints }) : tr('Solo aziende')));
@@ -41,7 +84,7 @@ export function describeRules(r: Partial<SupplierRulesConfig>): RuleSection[] {
 
   const stop: RuleLine[] = [];
   add(stop, tr('Gas'), r.disallowedGasProfiles?.length && tr('Non vendibile a {{list}}', { list: profiles(r.disallowedGasProfiles) }), 'stop');
-  add(stop, tr('Regioni'), r.excludedRegions?.map((x) => REGIONS[x] || x).join(', '), 'stop');
+  add(stop, tr('Regioni'), r.excludedRegions?.map(regionLabel).join(', '), 'stop');
   add(stop, tr('CAP'), r.excludedCaps?.join(', '), 'stop');
   add(stop, tr('Età'), [r.maxAgeYears && tr('oltre {{n}} anni', { n: r.maxAgeYears }), r.minBirthYearResidential && tr('nati prima del {{n}}', { n: r.minBirthYearResidential })].filter(Boolean).join('; '), 'stop');
   add(stop, tr('Consumi aziende'), (r.maxBusinessKwh || r.maxBusinessSmc) && tr('oltre {{v}} all\'anno', { v: limits(r.maxBusinessKwh, r.maxBusinessSmc) }), 'stop');

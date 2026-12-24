@@ -41,6 +41,7 @@ function requireInitialPasswordChange(): void {
  */
 export function seedSuppliers(list: SeedSupplier[], now: string): void {
   const find = sqlite.prepare('SELECT id, rules_json as rulesJson FROM suppliers WHERE slug = ?');
+  const removed = sqlite.prepare('SELECT 1 FROM removed_suppliers WHERE slug = ?');
   const setRules = sqlite.prepare('UPDATE suppliers SET rules_json = ? WHERE id = ?');
   const insert = sqlite.prepare(
     `INSERT INTO suppliers (slug, name, category, priority_rank, is_active_mandate, rules_json, notes, updated_at)
@@ -49,6 +50,8 @@ export function seedSuppliers(list: SeedSupplier[], now: string): void {
   for (const s of [...list].sort((a, b) => a.name.localeCompare(b.name, 'it'))) {
     const found = find.get(s.slug) as { id: number; rulesJson: string } | undefined;
     if (!found) {
+      // Eliminato o unito a un altro dall'utente: non torna a ogni avvio
+      if (removed.get(s.slug)) continue;
       insert.run(s.slug, s.name, MANDATE_TO_CONFIGURE, JSON.stringify({ ...s.rules, slug: s.slug, name: s.name, priorityRank: 99, isActiveMandate: false }), now);
       continue;
     }
@@ -67,8 +70,9 @@ export async function initDatabase(): Promise<void> {
   // Suppliers provided by the installation's private modules (the public project starts with an empty catalog)
   seedSuppliers(plugin.suppliers || [], now);
 
-  // Mandator portal, created inactive: the administrator sets name, address and connector from Settings
-  if (!sqlite.prepare('SELECT id FROM portals LIMIT 1').get()) {
+  // Mandator portal, created inactive on the first start only (a deleted portal does not come back): the administrator
+  // sets name, address and connector from Settings
+  if (!sqlite.prepare('SELECT id FROM users LIMIT 1').get() && !sqlite.prepare('SELECT id FROM portals LIMIT 1').get()) {
     sqlite
       .prepare("INSERT INTO portals (slug, name, base_url, adapter, config_json, active, created_at, updated_at) VALUES ('portale', 'Portale mandante', 'https://', 'filament-report', '{}', 0, ?, ?)")
       .run(now, now);

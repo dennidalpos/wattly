@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { sqlite } from '../db/connection.js';
 import { parseDateFlexible } from '../../../shared/src/validators.js';
+import { companyContacts } from '../services/company-checks.js';
+import { recordFilesOf, setAsideFiles } from '../services/removed-files.js';
 import { can, HttpError, requireAuth, type AuthUser } from '../middleware/auth.js';
 import { scopeChoices } from '../services/data-scope.js';
 import { agencySupplierList, getMandate, listMandates, MANDATE_STATUSES, setMandateCodes, setMandateLevels } from '../services/mandates.js';
@@ -147,7 +149,9 @@ mandatesRouter.delete('/:id', (req, res) => {
   const user = req.user!;
   const m = assertMandateAccess(user, Number(req.params.id));
   if (m.contracts > 0) throw new HttpError(409, `Il mandato ha ${m.contracts} pratiche collegate: impostalo come CESSATO invece di eliminarlo`);
+  const files = recordFilesOf('mandate', m.id);
   sqlite.prepare('DELETE FROM agent_mandates WHERE id = ?').run(m.id);
+  setAsideFiles(files);
   res.json({ ok: true });
 });
 
@@ -218,6 +222,7 @@ mandatesRouter.post('/agencies', (req, res) => {
   const name = str(b.name);
   if (!name) throw new HttpError(400, "Nome dell'agenzia obbligatorio", { field: 'name' });
   assertAgencyNameFree(name);
+  const c = companyContacts(b, null);
   const now = new Date().toISOString();
   const portalId = portalFor(user, b.portalId ?? null, null);
   const id = Number(
@@ -226,7 +231,7 @@ mandatesRouter.post('/agencies', (req, res) => {
         `INSERT INTO agencies (name, partita_iva, referente, email, telefono, portal_id, notes, created_by_user_id, active, created_at, updated_at)
          VALUES (?,?,?,?,?,?,?,?,1,?,?)`
       )
-      .run(name, str(b.partitaIva), str(b.referente), str(b.email), str(b.telefono), portalId, str(b.notes), user.id, now, now).lastInsertRowid
+      .run(name, c.partitaIva ?? null, str(b.referente), c.email ?? null, c.telefono ?? null, portalId, str(b.notes), user.id, now, now).lastInsertRowid
   );
   setAgencySuppliers(id, b.supplierIds);
   res.status(201).json({ agency: agencyRows(user).find((a) => a.id === id) });
@@ -241,12 +246,14 @@ mandatesRouter.put('/agencies/:id', (req, res) => {
   const name = pick('name', 'name');
   if (!name) throw new HttpError(400, "Nome dell'agenzia obbligatorio", { field: 'name' });
   assertAgencyNameFree(name, row.id);
+  const c = companyContacts(b, { partitaIva: cur.partita_iva, email: cur.email, telefono: cur.telefono });
+  const contact = (k: 'partitaIva' | 'email' | 'telefono', col: string) => (c[k] !== undefined ? c[k]! : (cur[col] as string | null));
   const now = new Date().toISOString();
   sqlite
     .prepare(
       `UPDATE agencies SET name = ?, partita_iva = ?, referente = ?, email = ?, telefono = ?, portal_id = ?, notes = ?, active = ?, updated_at = ? WHERE id = ?`
     )
-    .run(name, pick('partitaIva', 'partita_iva'), pick('referente', 'referente'), pick('email', 'email'), pick('telefono', 'telefono'),
+    .run(name, contact('partitaIva', 'partita_iva'), pick('referente', 'referente'), contact('email', 'email'), contact('telefono', 'telefono'),
       portalFor(user, b.portalId, row.portalId), pick('notes', 'notes'), b.active !== undefined ? (b.active ? 1 : 0) : Number(cur.active), now, row.id);
   setAgencySuppliers(row.id, b.supplierIds);
   // Nome del canale aggiornato sulle pratiche già collegate
@@ -259,6 +266,8 @@ mandatesRouter.delete('/agencies/:id', (req, res) => {
   const row = assertAgencyEdit(user, Number(req.params.id));
   const used = sqlite.prepare('SELECT COUNT(*) as n FROM agent_mandates WHERE agency_id = ?').get(row.id) as { n: number };
   if (Number(used.n) > 0) throw new HttpError(409, `L'agenzia è usata da ${used.n} mandati: disattivala invece di eliminarla`);
+  const files = recordFilesOf('agency', row.id);
   sqlite.prepare('DELETE FROM agencies WHERE id = ?').run(row.id);
+  setAsideFiles(files);
   res.json({ ok: true });
 });

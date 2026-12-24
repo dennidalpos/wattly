@@ -370,6 +370,18 @@ export function UsersAdminPage() {
   };
 
 
+  const removeUser = async (u: UserRow) => {
+    if (!(await confirm({ title: tr('Eliminare l\'utente {{fullName}}?', { fullName: u.fullName }), message: tr('Vengono eliminati anche i suoi mandati, i loro documenti e il collegamento al portale. Con clienti o pratiche ancora suoi non si elimina: prima passali a un altro utente.'), confirmLabel: tr('Elimina'), danger: true }))) return;
+    try {
+      await api(`/api/users/${u.id}`, { method: 'DELETE' });
+      flash(tr('Utente eliminato.'));
+      await load();
+    } catch (e2) {
+      flash((e2 as Error).message, true);
+      if (u.clients) setOrphanOf(u.id);
+    }
+  };
+
   // Tabella unica (lotto v13): chiave 'users' mantenuta per colonne e ordinamento salvati
   const columns: DataColumn<UserRow, UserCol>[] = [
     {
@@ -421,6 +433,7 @@ export function UsersAdminPage() {
               {u.active ? tr('Disattiva') : tr('Riattiva')}
             </Button>
           )}
+          {u.id !== me?.id && <IconButton danger onClick={() => void removeUser(u)} title={tr('Elimina')} label={tr('Elimina {{label}}', { label: u.fullName })}><Trash2 className="w-3.5 h-3.5" /></IconButton>}
         </>
       )
     }

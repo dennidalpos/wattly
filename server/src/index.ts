@@ -15,6 +15,7 @@ import { dashboardRouter } from './routes/dashboard.js';
 import { searchRouter } from './routes/search.js';
 import { ioRouter } from './routes/io.js';
 import { mediaRouter } from './routes/media.js';
+import { recordFilesRouter } from './routes/record-files.js';
 import { modulisticaRouter } from './routes/modulistica.js';
 import { pdfFormsRouter } from './routes/pdf-forms.js';
 import { pdaRouter } from './routes/pda.js';
@@ -100,6 +101,7 @@ async function bootstrap() {
   app.use('/api/supply-points', supplyPointsRouter);
   app.use('/api/contracts', contractsRouter);
   app.use('/api/media', mediaRouter);
+  app.use('/api/record-files', recordFilesRouter);
   app.use('/api/suppliers', suppliersRouter);
   app.use('/api/pdf-forms', pdfFormsRouter);
   app.use('/api/pda', pdaRouter);

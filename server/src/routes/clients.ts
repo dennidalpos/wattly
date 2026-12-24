@@ -1,10 +1,11 @@
-import { Router } from 'express';
-import { asc, desc, eq } from 'drizzle-orm';
+import { Router, type Request } from 'express';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import { db, sqlite } from '../db/connection.js';
+import { PDA_TEMPLATES } from '../pda/pda-templates.js';
 import { getSettings } from '../services/settings.js';
 import { clients, contracts, mediaFiles, supplyPoints, timelineEvents, users } from '../db/schema.js';
 import {
-  assertClientAccess, assertContractOfClient, assertSupplyPointOfClient, canAccessAll, requireAuth, requirePermission, resolveAssignee
+  assertClientAccess, assertContractOfClient, assertSupplyPointOfClient, canAccessAll, HttpError, requireAuth, requirePermission, resolveAssignee
 } from '../middleware/auth.js';
 import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow } from '../services/address.js';
 import { CONTACT_COLUMNS } from '../services/client-contact.js';
@@ -13,6 +14,7 @@ import { reassignClient } from '../services/portfolio.js';
 import { setAsideFiles, storedFilesOf } from '../services/removed-files.js';
 import { CLIENT_TO_COMPLETE } from '../../../shared/src/missing-data.js';
 import { checkClientIdentity, displayNameAfterEdit, normalizeClientFields } from '../services/client-identity.js';
+import { parseDateFlexible } from '../../../shared/src/validators.js';
 import { localDayOf } from '../../../shared/src/local-day.js';
 
 export const clientsRouter = Router();
@@ -207,15 +209,16 @@ clientsRouter.get('/:id', async (req, res, next) => {
       db.select().from(mediaFiles).where(eq(mediaFiles.clientId, id)).orderBy(desc(mediaFiles.createdAt))
     ]);
 
-    const origins = new Map((sqlite.prepare(`SELECT c.id, ${contractOrigin('c')} as origin FROM contracts c WHERE c.client_id = ?`).all(id) as Array<{ id: number; origin: string }>).map((r) => [r.id, r.origin]));
+    const origins = new Map((sqlite.prepare(`SELECT c.id, ${contractOrigin('c')} as origin, EXISTS (SELECT 1 FROM portal_contracts pc WHERE pc.contract_id = c.id) as fromPortal FROM contracts c WHERE c.client_id = ?`).all(id) as Array<{ id: number; origin: string; fromPortal: number }>).map((r) => [r.id, r]));
     res.json({
       client,
       agent: agentRow[0] || null,
       supplyPoints: spRows,
-      contracts: ctRows.map((c) => ({ ...c, origin: origins.get(c.id) })),
+      contracts: ctRows.map((c) => ({ ...c, origin: origins.get(c.id)?.origin, fromPortal: Boolean(origins.get(c.id)?.fromPortal) })),
       timeline: tlRows,
       media: mdRows,
-      expiryWarningDays: getSettings().expiryWarningDays
+      expiryWarningDays: getSettings().expiryWarningDays,
+      pdaAvailable: PDA_TEMPLATES.length > 0
     });
   } catch (err) {
     next(err);
@@ -259,6 +262,49 @@ clientsRouter.patch('/:id/assign', requirePermission('clients.assign'), async (r
   }
 });
 
+/** Campi di una nota in cronologia, controllati; `previous` è l'evento com'era. */
+function timelineFields(b: Record<string, unknown>, previous: typeof timelineEvents.$inferSelect | null) {
+  const text = (k: 'title' | 'description' | 'supplierName' | 'offerCte' | 'documentRef') => (b[k] === undefined ? previous?.[k] ?? null : String(b[k] ?? '').trim() || null);
+  const title = text('title');
+  if (!title) throw new HttpError(400, 'Titolo evento obbligatorio', { field: 'title' });
+  let eventDate = previous?.eventDate ?? localDayOf(new Date().toISOString());
+  if (b.eventDate && b.eventDate !== eventDate) {
+    const iso = parseDateFlexible(String(b.eventDate))?.iso;
+    if (!iso) throw new HttpError(400, `Data non valida: ${String(b.eventDate)}`, { field: 'eventDate' });
+    eventDate = iso;
+  }
+  return { title, eventDate, description: text('description'), supplierName: text('supplierName'), offerCte: text('offerCte'), documentRef: text('documentRef') };
+}
+
+async function timelineEventOf(req: Request) {
+  const [id, eventId] = [Number(req.params.id), Number(req.params.eventId)];
+  if (!Number.isInteger(id) || !Number.isInteger(eventId)) throw new HttpError(400, 'ID non valido');
+  if (!(await assertClientAccess(id, req.user!))) throw new HttpError(404, 'Cliente non trovato o accesso negato');
+  const [event] = await db.select().from(timelineEvents).where(and(eq(timelineEvents.id, eventId), eq(timelineEvents.clientId, id))).limit(1);
+  if (!event) throw new HttpError(404, 'Nota non trovata');
+  return event;
+}
+
+clientsRouter.put('/:id/timeline/:eventId', async (req, res, next) => {
+  try {
+    const event = await timelineEventOf(req);
+    const [updated] = await db.update(timelineEvents).set(timelineFields(req.body || {}, event)).where(eq(timelineEvents.id, event.id)).returning();
+    res.json({ event: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
+clientsRouter.delete('/:id/timeline/:eventId', async (req, res, next) => {
+  try {
+    const event = await timelineEventOf(req);
+    await db.delete(timelineEvents).where(eq(timelineEvents.id, event.id));
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
 clientsRouter.post('/:id/timeline', async (req, res, next) => {
   try {
     const id = parseInt(String(req.params.id), 10);
@@ -267,7 +313,7 @@ clientsRouter.post('/:id/timeline', async (req, res, next) => {
     if (!existing) { res.status(404).json({ error: 'Cliente non trovato o accesso negato' }); return; }
 
     const b = req.body || {};
-    if (!b.title) { res.status(400).json({ error: 'Titolo evento obbligatorio' }); return; }
+    const fields = timelineFields(b, null);
     const now = new Date().toISOString();
     const inserted = await db
       .insert(timelineEvents)
@@ -275,13 +321,8 @@ clientsRouter.post('/:id/timeline', async (req, res, next) => {
         clientId: id,
         supplyPointId: assertSupplyPointOfClient(b.supplyPointId, id),
         contractId: assertContractOfClient(b.contractId, id),
-        eventDate: b.eventDate || localDayOf(now),
+        ...fields,
         eventType: b.eventType || 'NOTA',
-        supplierName: b.supplierName || null,
-        offerCte: b.offerCte || null,
-        title: String(b.title),
-        description: b.description || null,
-        documentRef: b.documentRef || null,
         createdByUserId: req.user!.id,
         createdAt: now
       })

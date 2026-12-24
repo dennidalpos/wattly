@@ -135,6 +135,40 @@ const MIGRATIONS: Migration[] = [
       const cols = sqlite.prepare('PRAGMA table_info(address_positions)').all() as Array<{ name: string }>;
       if (!cols.some((c) => c.name === 'source')) sqlite.exec("ALTER TABLE address_positions ADD COLUMN source TEXT NOT NULL DEFAULT 'servizio'");
     }
+  },
+  {
+    version: 10,
+    name: 'Supplier contacts, documents of mandates, agencies and suppliers, catalog suppliers deleted by the user',
+    up: () => {
+      const have = new Set((sqlite.prepare('PRAGMA table_info(suppliers)').all() as Array<{ name: string }>).map((c) => c.name));
+      for (const c of ['partita_iva', 'referente', 'email', 'pec', 'telefono']) {
+        if (!have.has(c)) sqlite.exec(`ALTER TABLE suppliers ADD COLUMN ${c} TEXT`);
+      }
+      sqlite.exec(`CREATE TABLE IF NOT EXISTS record_files (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        mandate_id INTEGER REFERENCES agent_mandates(id) ON DELETE CASCADE,
+        agency_id INTEGER REFERENCES agencies(id) ON DELETE CASCADE,
+        supplier_id INTEGER REFERENCES suppliers(id) ON DELETE CASCADE,
+        category TEXT NOT NULL DEFAULT 'ALTRO',
+        original_name TEXT NOT NULL,
+        stored_path TEXT NOT NULL,
+        mime_type TEXT NOT NULL,
+        size_bytes INTEGER NOT NULL DEFAULT 0,
+        expiry_date TEXT,
+        notes TEXT,
+        uploaded_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL,
+        CHECK ((mandate_id IS NOT NULL) + (agency_id IS NOT NULL) + (supplier_id IS NOT NULL) = 1)
+      );
+      CREATE INDEX IF NOT EXISTS idx_record_files_mandate ON record_files(mandate_id);
+      CREATE INDEX IF NOT EXISTS idx_record_files_agency ON record_files(agency_id);
+      CREATE INDEX IF NOT EXISTS idx_record_files_supplier ON record_files(supplier_id);
+      CREATE TABLE IF NOT EXISTS removed_suppliers (
+        slug TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        removed_at TEXT NOT NULL
+      )`);
+    }
   }
 ];
 

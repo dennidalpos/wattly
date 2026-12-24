@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { findComuneByBelfiore, findComuneByName, findStatoEsteroByName, searchComuni } from '../../../shared/src/comuni-belfiore.js';
 import { requireAuth } from '../middleware/auth.js';
+import { checkVies } from '../services/vies.js';
 
 export const utilsRouter = Router();
 utilsRouter.use(requireAuth);
@@ -20,4 +21,9 @@ utilsRouter.get('/comuni/by-belfiore/:code', (req, res) => {
 utilsRouter.get('/comuni/by-name', (req, res) => {
   const name = String(req.query.name || '').trim();
   res.json({ comune: findComuneByName(name) || findStatoEsteroByName(name) });
+});
+
+/** Solo su richiesta dell'utente (pulsante "Verifica" accanto alla partita IVA). */
+utilsRouter.post('/vies', async (req, res) => {
+  res.json(await checkVies(req.body?.vatNumber));
 });

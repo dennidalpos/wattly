@@ -18,6 +18,12 @@ test('nuova pratica: un passo alla volta', () => {
   assert.deepEqual([j.situation, j.next], ['nuova', 'pratica']);
 });
 
+test('senza modelli PDA quel passo non si chiede', () => {
+  const j = run({ pdaAvailable: false });
+  assert.deepEqual([j.next, j.steps.pda], ['pratica', 'neutral']);
+  assert.equal(run({ pdaAvailable: false, contracts: [ct({ status: 'ATTIVO', expiryDate: '2026-06-20' })] }).next, 'pratica');
+});
+
 test('documento scaduto e azienda senza P.IVA', () => {
   assert.equal(run({ client: { ...client, docScadenza: '2026-05-31' } }).missing, 'documento');
   assert.equal(run({ client: { ...client, docScadenza: TODAY } }).missing, null);

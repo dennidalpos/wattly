@@ -173,7 +173,8 @@ export const clients = sqliteTable('clients', {
   // Quality Call & Consensi
   fasciaOrariaQc: text('fascia_oraria_qc'),
   modalitaContatto: text('modalita_contatto'), // 'APPUNTAMENTO' | 'PORTA_A_PORTA' | 'CONTATTO_CLIENTE'
-  consensoPrivacy: integer('consenso_privacy', { mode: 'boolean' }).notNull().default(true),
+  // Il consenso si dichiara, non si presume: nel database il valore di base storico è 1, chi inserisce lo scrive sempre
+  consensoPrivacy: integer('consenso_privacy', { mode: 'boolean' }).notNull().default(false),
   consensoMarketing: integer('consenso_marketing', { mode: 'boolean' }).notNull().default(false),
   consensoProfilazione: integer('consenso_profilazione', { mode: 'boolean' }).notNull().default(false),
   rinunciaRipensamento: integer('rinuncia_ripensamento', { mode: 'boolean' }).notNull().default(false),
@@ -239,6 +240,11 @@ export const suppliers = sqliteTable('suppliers', {
   isActiveMandate: integer('is_active_mandate', { mode: 'boolean' }).notNull().default(true),
   rulesJson: text('rules_json').notNull(),
   notes: text('notes'),
+  partitaIva: text('partita_iva'),
+  referente: text('referente'),
+  email: text('email'),
+  pec: text('pec'),
+  telefono: text('telefono'),
   updatedAt: text('updated_at').notNull()
 });
 
@@ -314,6 +320,30 @@ export const mediaFiles = sqliteTable('media_files', {
   notes: text('notes'),
   uploadedByUserId: integer('uploaded_by_user_id').references(() => users.id, { onDelete: 'set null' }),
   createdAt: text('created_at').notNull()
+});
+
+/** Documenti di un mandato, di un'agenzia o di un fornitore (uno solo dei tre): lettere d'incarico, listini, condizioni. */
+export const recordFiles = sqliteTable('record_files', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  mandateId: integer('mandate_id'),
+  agencyId: integer('agency_id'),
+  supplierId: integer('supplier_id'),
+  category: text('category').notNull().default('ALTRO'),
+  originalName: text('original_name').notNull(),
+  storedPath: text('stored_path').notNull(),
+  mimeType: text('mime_type').notNull(),
+  sizeBytes: integer('size_bytes').notNull().default(0),
+  expiryDate: text('expiry_date'),
+  notes: text('notes'),
+  uploadedByUserId: integer('uploaded_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: text('created_at').notNull()
+});
+
+/** Fornitori del catalogo iniziale eliminati dall'utente: all'avvio non si rimettono. */
+export const removedSuppliers = sqliteTable('removed_suppliers', {
+  slug: text('slug').primaryKey(),
+  name: text('name').notNull(),
+  removedAt: text('removed_at').notNull()
 });
 
 export const pdfTemplateSettings = sqliteTable('pdf_template_settings', {

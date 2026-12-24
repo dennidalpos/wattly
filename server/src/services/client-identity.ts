@@ -13,7 +13,10 @@
  */
 import { sqlite } from '../db/connection.js';
 import { canAccessAll, HttpError, type AuthUser } from '../middleware/auth.js';
-import { validateCF, validateIBAN, validatePDR, validatePIVA, validatePOD } from '../../../shared/src/validators.js';
+import {
+  formatATECO, parseDateFlexible, validateATECO, validateCAP, validateCF, validateEmail, validateIBAN, validatePDR, validatePhone, validatePIVA, validatePOD, validateProv, validateSDI
+} from '../../../shared/src/validators.js';
+import { localDay } from '../../../shared/src/local-day.js';
 
 type Fields = Record<string, unknown>;
 
@@ -24,6 +27,16 @@ const CF_KEYS = ['codiceFiscale', 'cfAzienda', 'rappCf', 'delegatoCf', 'ccIntest
 const PIVA_KEYS = ['partitaIva', 'studioAmmPiva'];
 const UPPER_KEYS = ['birthProv', 'rappBirthProv', 'rappResProv', 'residenzaProv', 'fatturazioneProv', 'sdi'];
 const LOWER_KEYS = ['email', 'emailAmm', 'pec'];
+const PHONE_KEYS = ['cellulare', 'telefonoFisso', 'telAziendale', 'rappCellulare'];
+const CAP_KEYS = [['residenzaCap', 'residenzaProv'], ['fatturazioneCap', 'fatturazioneProv'], ['rappResCap', 'rappResProv']];
+const PROV_KEYS = ['birthProv', 'rappBirthProv', 'rappResProv', 'residenzaProv', 'fatturazioneProv'];
+const DATE_KEYS = ['birthDate', 'rappBirthDate', 'docRilascio', 'docScadenza', 'rappDocRilascio', 'rappDocScadenza', 'permessoSoggiornoScad', 'visuraDate'];
+/** Date di cose già successe: non possono essere nel futuro. */
+const PAST_KEYS: Record<string, string> = {
+  birthDate: 'La data di nascita', rappBirthDate: 'La data di nascita del rappresentante', docRilascio: 'La data di rilascio del documento',
+  rappDocRilascio: 'La data di rilascio del documento', visuraDate: 'La data della visura'
+};
+const CHOICES: Record<string, string[]> = { clientType: ['PRIVATE', 'BUSINESS', 'CONDOMINIUM'], sesso: ['M', 'F'], rappSesso: ['M', 'F'] };
 
 /** Forma standard dei campi identificativi (maiuscolo, senza spazi, P.IVA senza "IT", email in minuscolo). */
 export function normalizeClientFields(f: Fields): Fields {
@@ -33,6 +46,10 @@ export function normalizeClientFields(f: Fields): Fields {
   for (const k of UPPER_KEYS) if (typeof f[k] === 'string') set(k, String(f[k]).trim().toUpperCase());
   for (const k of LOWER_KEYS) if (typeof f[k] === 'string') set(k, String(f[k]).trim().toLowerCase());
   if (typeof f.iban === 'string') set('iban', compact(f.iban));
+  for (const k of [...PHONE_KEYS, ...CAP_KEYS.map(([cap]) => cap)]) if (typeof f[k] === 'string') set(k, String(f[k]).trim());
+  if (typeof f.ateco === 'string') set('ateco', formatATECO(f.ateco));
+  // "31/12/2026" e "31-12-2026" diventano 2026-12-31; una data che non esiste resta com'è e si rifiuta dopo
+  for (const k of DATE_KEYS) if (typeof f[k] === 'string') set(k, parseDateFlexible(f[k] as string)?.iso ?? String(f[k]).trim());
   return f;
 }
 
@@ -56,6 +73,43 @@ export function displayNameAfterEdit(existing: Record<string, unknown>, b: Recor
 export function isValidTaxCode(v: string): boolean {
   if (/^\d{11}$/.test(v)) return validatePIVA(v).ok;
   return validateCF(v).ok;
+}
+
+/** Formati e date della scheda: ciò che è di certo sbagliato si rifiuta, dicendo il campo e come si scrive. */
+function checkClientFormats(f: Fields, prev: Fields | null, changed: (k: string) => boolean) {
+  const now = (k: string) => (f[k] === undefined ? prev?.[k] : f[k]) as string | null | undefined;
+  for (const [k, values] of Object.entries(CHOICES)) {
+    if (changed(k) && !values.includes(String(f[k]))) throw new HttpError(400, 'Scelta non prevista: usa una delle voci dell\'elenco.', { field: k });
+  }
+  for (const k of LOWER_KEYS) {
+    if (changed(k) && !validateEmail(String(f[k]))) throw new HttpError(400, 'Email non valida: scrivila per intero, es. nome@example.com.', { field: k });
+  }
+  for (const k of PHONE_KEYS) {
+    if (changed(k) && !validatePhone(String(f[k]))) throw new HttpError(400, 'Telefono non valido: solo cifre, spazi e il + iniziale; più numeri si separano con una barra.', { field: k });
+  }
+  for (const k of PROV_KEYS) {
+    if (changed(k) && !validateProv(String(f[k]))) throw new HttpError(400, 'Provincia inesistente: usa la sigla (es. MN), EE per l\'estero.', { field: k });
+  }
+  for (const [k, prov] of CAP_KEYS) {
+    // All'estero i codici postali hanno altre forme
+    if (changed(k) && now(prov) !== 'EE' && !validateCAP(String(f[k]))) throw new HttpError(400, 'CAP non valido: sono 5 cifre.', { field: k });
+  }
+  if (changed('sdi') && !validateSDI(String(f.sdi))) throw new HttpError(400, 'Codice SDI non valido: 7 caratteri tra lettere e cifre, 6 per la pubblica amministrazione.', { field: 'sdi' });
+  if (changed('ateco') && !validateATECO(String(f.ateco))) throw new HttpError(400, 'Codice ATECO non valido (es. 47.11.10).', { field: 'ateco' });
+  if (changed('numUnitaImmobiliari') && !(Number.isInteger(f.numUnitaImmobiliari) && Number(f.numUnitaImmobiliari) >= 0)) {
+    throw new HttpError(400, 'Numero di unità non valido: serve un numero intero.', { field: 'numUnitaImmobiliari' });
+  }
+  const today = localDay();
+  for (const k of DATE_KEYS) {
+    if (!changed(k)) continue;
+    const d = String(f[k]);
+    if (parseDateFlexible(d)?.iso !== d || d < '1900-01-01') throw new HttpError(400, `Data non valida: ${d}`, { field: k });
+    if (PAST_KEYS[k] && d > today) throw new HttpError(400, `${PAST_KEYS[k]} è nel futuro.`, { field: k });
+  }
+  for (const [from, to] of [['docRilascio', 'docScadenza'], ['rappDocRilascio', 'rappDocScadenza']]) {
+    const [a, b] = [now(from), now(to)];
+    if ((changed(from) || changed(to)) && a && b && b < a) throw new HttpError(400, 'La scadenza del documento è prima del rilascio.', { field: changed(to) ? to : from });
+  }
 }
 
 interface Owner { id: number; displayName: string; agentId: number | null }
@@ -84,7 +138,8 @@ export function checkClientIdentity(f: Fields, opts: { user: AuthUser; clientId?
   const changed = (k: string) => f[k] != null && f[k] !== '' && (!prev || f[k] !== prev[k]);
   const selfId = opts.clientId ?? 0;
 
-  for (const [k, label] of [['codiceFiscale', 'Codice fiscale'], ['rappCf', 'Codice fiscale del rappresentante'], ['delegatoCf', 'Codice fiscale del delegato'], ['cfAzienda', 'Codice fiscale dell\'azienda']] as const) {
+  for (const [k, label] of [['codiceFiscale', 'Codice fiscale'], ['rappCf', 'Codice fiscale del rappresentante'], ['delegatoCf', 'Codice fiscale del delegato'], ['cfAzienda', 'Codice fiscale dell\'azienda'],
+    ['ccIntestatarioCf', 'Codice fiscale dell\'intestatario del conto'], ['ccSecondoIntestatarioCf', 'Codice fiscale del secondo intestatario del conto']] as const) {
     if (changed(k) && !isValidTaxCode(String(f[k]))) {
       throw new HttpError(400, `${label} non valido: controlla i caratteri (16 per una persona, 11 cifre per una società).`, { field: k });
     }
@@ -93,6 +148,7 @@ export function checkClientIdentity(f: Fields, opts: { user: AuthUser; clientId?
     if (changed(k) && !validatePIVA(String(f[k])).ok) throw new HttpError(400, `${label} non valida: servono 11 cifre con la cifra di controllo corretta.`, { field: k });
   }
   if (changed('iban') && !validateIBAN(String(f.iban)).ok) throw new HttpError(400, 'IBAN non valido: controlla le cifre.', { field: 'iban' });
+  checkClientFormats(f, prev, changed);
 
   const find = (sql: string, ...p: Array<string | number>) =>
     sqlite.prepare(`SELECT id, display_name as displayName, assigned_agent_id as agentId FROM clients WHERE id <> ? AND (${sql}) ORDER BY id LIMIT 1`).get(selfId, ...p) as Owner | undefined;

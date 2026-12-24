@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ExternalLink, Pencil, Plug, Plus } from 'lucide-react';
+import { ExternalLink, Pencil, Plug, Plus, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
+import { useConfirm } from '../../components/ConfirmDialog';
 import { usePortal } from '../../context/PortalContext';
-import { Button, buttonClass, CardHeader, cardClass, EmptyState, IconButton, LoadError, Notice, PageSkeleton } from '../../components/ui';
+import { Button, buttonClass, CardHeader, cardClass, EmptyState, IconButton, LoadError, Notice, PageSkeleton, useToast } from '../../components/ui';
 import { LINK_ONLY, PortalPanel, type PortalAdmin } from './forms';
 import { useMandateData } from './data';
 import { tr } from '../../i18n';
@@ -18,6 +19,16 @@ export function PortalsPage() {
     api<{ portals: PortalAdmin[] }>('/api/portal/admin/portals').then((r) => { setPortals(r.portals); setError(''); }).catch((e) => setError((e as Error).message));
   };
   useEffect(load, []);
+  const confirm = useConfirm();
+  const toast = useToast();
+  const remove = async (p: PortalAdmin) => {
+    if (!(await confirm({ title: tr('Eliminare il portale "{{name}}"?', { name: p.name }), message: tr('Le agenzie che lo usano restano, senza portale. Le pratiche lette restano in Clienti e Contratti.'), confirmLabel: tr('Elimina'), danger: true }))) return;
+    try {
+      await api(`/api/portal/admin/portals/${p.id}`, { method: 'DELETE' });
+      toast.success(tr('Portale eliminato.'));
+      load(); void reloadPortals(); void reloadMandates();
+    } catch (e) { toast.error((e as Error).message); }
+  };
   if (error) return <LoadError message={error} onRetry={load} />;
   if (!portals) return <PageSkeleton />;
   const add = <Button onClick={() => setEdit('new')} variant="primary"><Plus className="w-4 h-4" /> {tr('Nuovo portale')}</Button>;
@@ -51,6 +62,7 @@ export function PortalsPage() {
                   </div>
                   {hasAddress && <a href={p.baseUrl} target="_blank" rel="noreferrer" className={buttonClass('secondary', 'sm')}><ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Apri')}</a>}
                   <IconButton onClick={() => setEdit(p)} title={tr('Modifica')} label={tr('Modifica {{label}}', { label: p.name })} outlined><Pencil className="w-4 h-4" /></IconButton>
+                  <IconButton onClick={() => void remove(p)} title={tr('Elimina')} label={tr('Elimina {{label}}', { label: p.name })} outlined danger><Trash2 className="w-4 h-4" /></IconButton>
                 </li>
               );
             })}

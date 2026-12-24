@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { CONTACT_COLUMNS } from '../services/client-contact.js';
 import { sqlite } from '../db/connection.js';
-import { canAccessAll, requireAuth, type AuthUser } from '../middleware/auth.js';
+import { can, canAccessAll, requireAuth, type AuthUser } from '../middleware/auth.js';
+import { endingMandates, endingRecordFiles } from '../services/supplier-info.js';
 import { getSettings } from '../services/settings.js';
 import { contractFilter, contractOrigin, documentFilter, portalRowFilter, portalRowOrigin, scopeOf, type Scope } from '../services/data-scope.js';
 import { issueGroups } from '../services/issues.js';
@@ -227,6 +228,8 @@ dashboardRouter.get('/today', (req, res) => {
     expiredCount,
     docs,
     openOnPortal: open.n,
-    cteExpiring: cte.n
+    cteExpiring: cte.n,
+    mandates: endingMandates(can(user, 'mandates.manage') ? null : user.id, horizon),
+    recordFiles: endingRecordFiles(can(user, 'mandates.manage') ? null : user.id, horizon)
   });
 });

@@ -123,7 +123,7 @@ function Shell() {
     { path: 'verifica', label: tr('Verifica prima della firma'), element: <FeasibilityPage /> },
     { path: 'pda', label: tr('PDA precompilate'), element: <PdaPage /> },
     { path: 'modulo', label: tr('Scheda raccolta dati'), element: <PdfUniversalPage /> },
-    { path: 'regole', label: tr('Regole dei fornitori'), element: <SuppliersRulesPage /> }
+    { path: 'regole', label: tr('Fornitori e regole'), element: <SuppliersRulesPage /> }
   ];
   const mandatiTabs: HubTab[] = [
     { path: 'agenzie', label: tr('Agenzie'), element: <AgenciesPage /> },

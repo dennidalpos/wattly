@@ -2,13 +2,16 @@ import { Router } from 'express';
 import { asc, eq } from 'drizzle-orm';
 import { db, sqlite } from '../db/connection.js';
 import { suppliers } from '../db/schema.js';
-import { can, canAccessAll, requireAuth, requirePermission } from '../middleware/auth.js';
+import { can, canAccessAll, HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
 import { checkTerritorialSellability } from '../services/territorial.js';
 import { MANDATE_TO_CONFIGURE, ruleSourcesInfo, supplierMandates, territorialSources } from '../services/supplier-info.js';
-import { defaultSupplierRules, refreshCodesText, uniqueSupplierSlug } from '../services/mandates.js';
+import { RULES_TO_COMPLETE, defaultSupplierRules, refreshCodesText, uniqueSupplierSlug } from '../services/mandates.js';
 import { LOGO_DATA_URL_RE } from '../services/settings.js';
 import { findSiteLogos } from '../services/site-logos.js';
 import { getSupplierLogo, isKnownSupplier, listSupplierLogos, mergeSupplierLogos, removeSupplierLogo, saveSupplierLogo } from '../services/supplier-logos.js';
+import { companyContacts } from '../services/company-checks.js';
+import { recordFilesOf, setAsideFiles } from '../services/removed-files.js';
+import { readRuleValue, RULE_FIELD_OF } from '../../../shared/src/supplier-rule-fields.js';
 import { localDay } from '../../../shared/src/local-day.js';
 
 export const suppliersRouter = Router();
@@ -127,14 +130,16 @@ suppliersRouter.post('/', (req, res) => {
   if (name.length < 2) { res.status(400).json({ error: 'Nome del fornitore obbligatorio' }); return; }
   const existing = sqlite.prepare('SELECT * FROM suppliers WHERE LOWER(TRIM(name)) = LOWER(?)').get(name) as Record<string, unknown> | undefined;
   if (existing) { res.json({ supplier: { id: existing.id, slug: existing.slug, name: existing.name }, existing: true }); return; }
+  const contacts = companyContacts(req.body || {}, null);
   const slug = uniqueSupplierSlug(name);
   const now = new Date().toISOString();
   const info = sqlite
     .prepare(
-      `INSERT INTO suppliers (slug, name, category, priority_rank, is_active_mandate, rules_json, notes, updated_at)
-       VALUES (?, ?, 'MANDATE_AVAILABLE', 99, 1, ?, ?, ?)`
+      `INSERT INTO suppliers (slug, name, category, priority_rank, is_active_mandate, rules_json, notes, partita_iva, referente, email, pec, telefono, updated_at)
+       VALUES (?, ?, 'MANDATE_AVAILABLE', 99, 1, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
-    .run(slug, name, JSON.stringify(defaultSupplierRules(slug, name)), `Inserito da ${req.user!.fullName}`, now);
+    .run(slug, name, JSON.stringify(defaultSupplierRules(slug, name)), String(req.body?.notes || '').trim() || `Inserito da ${req.user!.fullName}`,
+      contacts.partitaIva ?? null, String(req.body?.referente || '').trim() || null, contacts.email ?? null, contacts.pec ?? null, contacts.telefono ?? null, now);
   res.status(201).json({ supplier: { id: Number(info.lastInsertRowid), slug, name }, existing: false });
 });
 
@@ -142,19 +147,93 @@ suppliersRouter.put('/:id', requirePermission('suppliers.manage'), async (req, r
   try {
     const id = parseInt(String(req.params.id), 10);
     if (isNaN(id)) { res.status(400).json({ error: 'ID non valido' }); return; }
-    const { isActiveMandate, notes, rules } = req.body || {};
-    const update: Record<string, unknown> = { updatedAt: new Date().toISOString() };
+    const existing = (await db.select().from(suppliers).where(eq(suppliers.id, id)).limit(1))[0];
+    if (!existing) { res.status(404).json({ error: 'Fornitore non trovato' }); return; }
+    const b = (req.body || {}) as Record<string, unknown>;
+    const { isActiveMandate, notes, rules } = b;
+    const now = new Date().toISOString();
+    const update: Partial<typeof suppliers.$inferInsert> = { ...companyContacts(b, existing as unknown as Record<string, unknown>) };
     if (typeof isActiveMandate === 'boolean') update.isActiveMandate = isActiveMandate;
-    if (typeof notes === 'string') update.notes = notes;
-    if (rules && typeof rules === 'object') update.rulesJson = JSON.stringify(rules);
-
-    await db.update(suppliers).set(update).where(eq(suppliers.id, id));
+    if (typeof notes === 'string') update.notes = notes.trim() || null;
+    if (typeof b.referente === 'string') update.referente = b.referente.trim() || null;
+    const name = b.name === undefined ? existing.name : String(b.name || '').trim().replace(/\s+/g, ' ');
+    if (name.length < 2) throw new HttpError(400, 'Nome del fornitore obbligatorio', { field: 'name' });
+    const savedRules = JSON.parse(existing.rulesJson) as Record<string, unknown>;
+    if (name !== existing.name) {
+      const same = sqlite.prepare('SELECT 1 FROM suppliers WHERE LOWER(TRIM(name)) = LOWER(?) AND id <> ?').get(name, id);
+      if (same) throw new HttpError(409, 'Esiste già un fornitore con questo nome: se sono lo stesso, usa Unisci', { field: 'name' });
+      update.name = name;
+    }
+    if ((rules && typeof rules === 'object') || update.name) {
+      update.rulesJson = JSON.stringify({ ...editedRules(savedRules, (rules || {}) as Record<string, unknown>), name });
+    }
+    sqlite.exec('BEGIN');
+    try {
+      // Dentro la transazione solo istruzioni sincrone: `db` è asincrono
+      const next = { ...existing, ...update };
+      sqlite.prepare('UPDATE suppliers SET name = ?, is_active_mandate = ?, rules_json = ?, notes = ?, partita_iva = ?, referente = ?, email = ?, pec = ?, telefono = ?, updated_at = ? WHERE id = ?')
+        .run(next.name, next.isActiveMandate ? 1 : 0, next.rulesJson, next.notes, next.partitaIva, next.referente, next.email, next.pec, next.telefono, now, id);
+      // Le pratiche collegate mostrano il nome nuovo; "Diretto …" è il canale dei mandati con il fornitore
+      if (update.name) {
+        sqlite.prepare('UPDATE contracts SET supplier_name = ? WHERE supplier_id = ?').run(name, id);
+        sqlite.prepare("UPDATE contracts SET mandate_channel = ? WHERE mandate_id IN (SELECT id FROM agent_mandates WHERE kind = 'DIRETTO' AND supplier_id = ?)").run(`Diretto ${name}`, id);
+      }
+      sqlite.exec('COMMIT');
+    } catch (e) {
+      sqlite.exec('ROLLBACK');
+      throw e;
+    }
     const updated = await db.select().from(suppliers).where(eq(suppliers.id, id)).limit(1);
-    if (updated.length === 0) { res.status(404).json({ error: 'Fornitore non trovato' }); return; }
     res.json({ supplier: { ...updated[0], rules: JSON.parse(updated[0].rulesJson) } });
   } catch (err) {
     next(err);
   }
+});
+
+/** Regole salvate con le voci arrivate dal modulo, controllate; quelle che il modulo non conosce restano com'erano. */
+function editedRules(saved: Record<string, unknown>, edited: Record<string, unknown>): Record<string, unknown> {
+  const out = { ...saved };
+  for (const [k, field] of RULE_FIELD_OF) {
+    if (!(k in edited)) continue;
+    const v = readRuleValue(field, edited[k]);
+    if (v === null) throw new HttpError(400, 'Regola non valida: controlla il valore scritto.', { field: k });
+    if (v === undefined) delete out[k]; else out[k] = v;
+  }
+  // Regole scritte: l'avviso messo alla creazione non serve più
+  if (Object.keys(edited).length && Array.isArray(out.borderlineNotes)) out.borderlineNotes = out.borderlineNotes.filter((n) => n !== RULES_TO_COMPLETE);
+  return out;
+}
+
+/** Un fornitore del catalogo iniziale tolto dall'utente non torna al prossimo avvio. */
+function rememberRemoved(slug: string, name: string) {
+  sqlite.prepare('INSERT OR REPLACE INTO removed_suppliers (slug, name, removed_at) VALUES (?, ?, ?)').run(slug, name, new Date().toISOString());
+}
+
+/** Elimina un fornitore che non ha pratiche, mandati o piani: con quelli si unisce a un altro o si lascia. */
+suppliersRouter.delete('/:id', requirePermission('suppliers.manage'), (req, res) => {
+  const id = Number(req.params.id);
+  const s = sqlite.prepare('SELECT id, slug, name FROM suppliers WHERE id = ?').get(id) as { id: number; slug: string; name: string } | undefined;
+  if (!s) throw new HttpError(404, 'Fornitore non trovato');
+  const used = sqlite.prepare(`SELECT (SELECT COUNT(*) FROM contracts WHERE supplier_id = ?) as contracts,
+    (SELECT COUNT(*) FROM agent_mandates m WHERE m.supplier_id = ? OR EXISTS (SELECT 1 FROM mandate_plans p WHERE p.mandate_id = m.id AND p.supplier_id = ?)
+      OR EXISTS (SELECT 1 FROM mandate_codes c WHERE c.mandate_id = m.id AND c.supplier_id = ?)) as mandates`).get(id, id, id, id) as { contracts: number; mandates: number };
+  if (used.contracts || used.mandates) {
+    throw new HttpError(409, `Il fornitore ha ${used.contracts} pratiche e ${used.mandates} mandati collegati: uniscilo a un altro fornitore, oppure togli prima quelli.`, { code: 'FORNITORE_IN_USO' });
+  }
+  const files = recordFilesOf('supplier', id);
+  sqlite.exec('BEGIN');
+  try {
+    sqlite.prepare('DELETE FROM territorial_rules WHERE supplier_slug = ?').run(s.slug);
+    sqlite.prepare('DELETE FROM suppliers WHERE id = ?').run(id);
+    rememberRemoved(s.slug, s.name);
+    sqlite.exec('COMMIT');
+  } catch (e) {
+    sqlite.exec('ROLLBACK');
+    throw e;
+  }
+  setAsideFiles(files);
+  removeSupplierLogo(s.slug);
+  res.json({ ok: true });
 });
 
 /**
@@ -187,6 +266,8 @@ suppliersRouter.post('/:id/merge-into/:targetId', requirePermission('suppliers.m
     counts.regoleTerritoriali = Number(sqlite.prepare('UPDATE territorial_rules SET supplier_slug = ? WHERE supplier_slug = ?').run(to.slug, from.slug).changes);
     counts.modulistica = Number(sqlite.prepare('UPDATE modulistica_items SET supplier_slug = ?, supplier_label = ? WHERE supplier_slug = ?').run(to.slug, to.name, from.slug).changes);
     mergeSupplierLogos(from.slug, to.slug);
+    counts.documenti = Number(sqlite.prepare('UPDATE record_files SET supplier_id = ? WHERE supplier_id = ?').run(to.id, from.id).changes);
+    rememberRemoved(from.slug, from.name);
     sqlite.prepare('DELETE FROM suppliers WHERE id = ?').run(from.id);
     sqlite.exec('COMMIT');
   } catch (e) {

@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
-import { History } from 'lucide-react';
-import { api } from '../../api/client';
+import React, { useMemo, useRef, useState } from 'react';
+import { History, Pencil, Trash2 } from 'lucide-react';
+import { api, fieldErrorOf, type FieldError } from '../../api/client';
+import { useConfirm } from '../../components/ConfirmDialog';
 import { fmtDate } from '../../lib/format';
-import { Button, Field, Input, SearchInput, Select, Textarea, useFormSnapshot, useToast, CardHeader, cardClass, ScrollBox } from '../../components/ui';
+import { Button, Field, IconButton, Input, SearchInput, Select, Textarea, useFormSnapshot, useToast, CardHeader, cardClass, ScrollBox } from '../../components/ui';
 import { tr } from '../../i18n';
 import { localDay } from '@shared/local-day';
 
@@ -17,7 +18,12 @@ export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged 
   const emptyNote = () => ({ title: '', description: '', eventDate: localDay(), supplierName: '', offerCte: '' });
   const [tlNote, setTlNote] = useState(emptyNote);
   const [saving, setSaving] = useState(false);
+  /** Evento che si sta correggendo nel modulo; null = nota nuova */
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [err, setErr] = useState<FieldError | null>(null);
+  const confirm = useConfirm();
   const toast = useToast();
+  const formRef = useRef<HTMLFormElement>(null);
   // 5S.4: nota scritta e non registrata (ambito: tutta la scheda, le linguette non chiedono)
   const noteSnap = useFormSnapshot(`client-${clientId}-nota`, tlNote, { scope: `/clienti/${clientId}`, label: tr('Cronologia') });
 
@@ -38,17 +44,34 @@ export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged 
     });
   }, [timeline, tlFilterSp, tlType, tlSearch, tlOrder]);
 
+  const fill = (id: number | null, note: ReturnType<typeof emptyNote>) => { setEditingId(id); setTlNote(note); noteSnap.markSaved(note); setErr(null); };
+  const resetForm = () => fill(null, emptyNote());
+  const startEdit = async (ev: Row) => {
+    if (noteSnap.dirty && !(await confirm({ title: tr('Modifiche non salvate'), message: tr('La nota che stai scrivendo va persa.'), confirmLabel: tr('Continua'), danger: true }))) return;
+    fill(ev.id, { title: ev.title || '', description: ev.description || '', eventDate: ev.eventDate || '', supplierName: ev.supplierName || '', offerCte: ev.offerCte || '' });
+    formRef.current?.scrollIntoView({ block: 'nearest' });
+    formRef.current?.querySelector<HTMLInputElement>('input:not([type=date])')?.focus();
+  };
+  const remove = async (ev: Row) => {
+    if (!(await confirm({ title: tr('Eliminare questa nota?'), message: `${fmtDate(ev.eventDate)} · ${ev.title}`, confirmLabel: tr('Elimina'), danger: true }))) return;
+    try {
+      await api(`/api/clients/${clientId}/timeline/${ev.id}`, { method: 'DELETE' });
+      if (editingId === ev.id) resetForm();
+      toast.success(tr('Nota eliminata.'));
+      await onChanged();
+    } catch (ex) { toast.error((ex as Error).message); }
+  };
+
   const handleAddTimeline = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
+    setSaving(true); setErr(null);
     try {
-      await api(`/api/clients/${clientId}/timeline`, { method: 'POST', body: JSON.stringify(tlNote) });
-      const clean = emptyNote();
-      setTlNote(clean);
-      noteSnap.markSaved(clean);
-      toast.success(tr('Nota registrata in cronologia.'));
+      await api(`/api/clients/${clientId}/timeline${editingId ? `/${editingId}` : ''}`, { method: editingId ? 'PUT' : 'POST', body: JSON.stringify(tlNote) });
+      toast.success(editingId ? tr('Nota aggiornata.') : tr('Nota registrata in cronologia.'));
+      resetForm();
       await onChanged();
     } catch (ex) {
+      setErr(fieldErrorOf(ex));
       toast.error(tr('Nota non registrata: {{message}}', { message: (ex as Error).message }));
     } finally {
       setSaving(false);
@@ -99,6 +122,10 @@ export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged 
                   <span className="font-mono font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">{fmtDate(ev.eventDate)}</span>
                   <span className="font-semibold text-slate-900">{ev.title}</span>
                   {ev.offerCte && <span className="px-2 py-0.5 rounded bg-sky-50 text-brand font-medium">{tr('CTE:')} {ev.offerCte}</span>}
+                  <span className="ml-auto">
+                    <IconButton onClick={() => void startEdit(ev)} title={tr('Modifica')} label={tr('Modifica {{label}}', { label: ev.title })}><Pencil className="w-3.5 h-3.5" /></IconButton>
+                    <IconButton danger onClick={() => void remove(ev)} title={tr('Elimina')} label={tr('Elimina {{label}}', { label: ev.title })}><Trash2 className="w-3.5 h-3.5" /></IconButton>
+                  </span>
                 </div>
                 {ev.description && <p className="text-xs text-slate-600 mt-1">{ev.description}</p>}
                 {ev.documentRef && <div className="text-xs text-muted mt-0.5">{tr('Rif. documento:')} {ev.documentRef}</div>}
@@ -108,14 +135,15 @@ export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged 
         </ScrollBox>
       </div>
 
-      <form onSubmit={handleAddTimeline} className={`${cardClass} h-fit`}>
-        <CardHeader title={tr('Aggiungi un evento o una nota')} />
+      <form ref={formRef} onSubmit={handleAddTimeline} className={`${cardClass} h-fit`}>
+        <CardHeader title={editingId ? tr('Modifica la nota') : tr('Aggiungi un evento o una nota')} />
         <div className="p-4 space-y-3 text-xs">
-          <Field label={tr('Data evento')}><Input type="date" required value={tlNote.eventDate} onChange={(e) => setTlNote({ ...tlNote, eventDate: e.target.value })}  /></Field>
-          <Field label={tr('Titolo *')}><Input required value={tlNote.title} onChange={(e) => setTlNote({ ...tlNote, title: e.target.value })} placeholder={tr('Es. Invio disdetta / Sollecito QC')}  /></Field>
+          <Field label={tr('Data evento')} error={err?.field === 'eventDate' && err.text}><Input type="date" required value={tlNote.eventDate} onChange={(e) => setTlNote({ ...tlNote, eventDate: e.target.value })}  /></Field>
+          <Field label={tr('Titolo *')} error={err?.field === 'title' && err.text}><Input required value={tlNote.title} onChange={(e) => setTlNote({ ...tlNote, title: e.target.value })} placeholder={tr('Es. Invio disdetta / Sollecito QC')}  /></Field>
           <Field label={tr('Fornitore / CTE')}><Input value={tlNote.supplierName} onChange={(e) => setTlNote({ ...tlNote, supplierName: e.target.value })}  /></Field>
           <Field label={tr('Descrizione')}><Textarea rows={3} value={tlNote.description} onChange={(e) => setTlNote({ ...tlNote, description: e.target.value })}  /></Field>
-          <Button type="submit" disabled={saving} variant="primary" className="w-full">{tr('Aggiungi alla cronologia')}</Button>
+          <Button type="submit" disabled={saving} variant="primary" className="w-full">{editingId ? tr('Salva') : tr('Aggiungi alla cronologia')}</Button>
+          {editingId && <Button onClick={resetForm} disabled={saving} className="w-full">{tr('Annulla')}</Button>}
         </div>
       </form>
     </div>

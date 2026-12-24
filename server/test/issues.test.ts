@@ -40,6 +40,16 @@ test('livelli: errori da correggere, contatti da completare, IBAN e documento fa
   assert.deepEqual(list.map((i) => [i.code, i.level]), [['cfErrato', 'correggere'], ['emailErrata', 'correggere'], ['documento', 'facoltativi'], ['iban', 'facoltativi']]);
   assert.deepEqual(clientIssues({ id: 7, clientType: 'PRIVATE', cognome: 'A', nome: 'B', codiceFiscale: 'RSSMRA80A01H501U' }).filter((i) => i.level === 'completare').map((i) => i.code), ['contatto', 'indirizzo']);
 });
+test('dati validi che si contraddicono: segnalati, non bloccati', async () => {
+  const { provincesOfComune } = await import('../../shared/src/comuni-belfiore.js');
+  const of = (c: object) => clientIssues({ id: 7, clientType: 'PRIVATE', cognome: 'ROSSI', nome: 'MARIO', ...c }, provincesOfComune).map((i) => i.code);
+  const wrong = of({ codiceFiscale: 'RSSMRA80A01F205X', birthDate: '1990-05-05', residenzaComune: 'VERONA', residenzaProv: 'PA', docRilascio: '2026-01-01', docScadenza: '2020-01-01' });
+  for (const code of ['cfDiverso', 'comuneProvincia', 'dateDocumento']) assert.ok(wrong.includes(code as never), code);
+  const right = of({ codiceFiscale: 'RSSMRA80A01F205X', birthDate: '1980-01-01', sesso: 'M', residenzaComune: 'Verona', residenzaProv: 'VR', docRilascio: '2020-01-01', docScadenza: '2030-01-01' });
+  for (const code of ['cfDiverso', 'comuneProvincia', 'dateDocumento']) assert.ok(!right.includes(code as never), code);
+  // Un comune fuori elenco (soppresso, estero, frazione) non si giudica
+  assert.ok(!of({ residenzaComune: 'FRAZIONE INVENTATA', residenzaProv: 'PA' }).includes('comuneProvincia' as never));
+});
 test('pratiche: lo storico delle bollette e le pratiche finite non chiedono mandato né firma', () => {
   assert.deepEqual(contractIssues({ id: 1, operationType: 'STORICO_BOLLETTA', status: 'ATTIVO', expiryDate: '2027-01-01' }, '2026-12-23'), []);
   assert.deepEqual(contractIssues({ id: 1, operationType: 'SWITCH', status: 'KO' }, '2026-12-23'), []);

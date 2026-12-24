@@ -1,5 +1,6 @@
 /** Raccoglie le segnalazioni di "Da sanare" per i clienti che l'utente può vedere (regole in shared/src/issues.ts). */
 import { clientIssues, contractIssues, issueKey, mapIssues, supplyIssues, type Issue, type IssueArea, type IssueCode, type IssueLevel } from '../../../shared/src/issues.js';
+import { provincesOfComune } from '../../../shared/src/comuni-belfiore.js';
 import { sqlite } from '../db/connection.js';
 import { canAccessAll, type AuthUser } from '../middleware/auth.js';
 import { formatAddress, supplyAddressParts } from './address.js';
@@ -63,14 +64,14 @@ export function issueGroups(user: AuthUser, scope: Scope, clientId?: number): Is
   };
 
   const maps = getSettings().mapsEnabled;
-  for (const [id, c] of clients) add(id, clientIssues(c));
+  for (const [id, c] of clients) add(id, clientIssues(c, provincesOfComune));
   for (const sp of rows(`SELECT sp.* FROM supply_points sp JOIN clients cl ON cl.id = sp.client_id WHERE 1=1${mine}`)) {
     const c = clients.get(Number(sp.clientId))!;
     const own = { sameAsMain: sp.indirizzoUgualePrincipale, via: sp.via, civico: sp.civico, cap: sp.cap, comune: sp.comune, provincia: sp.provincia };
     const main = { via: c.residenzaVia, civico: c.residenzaCiv, cap: c.residenzaCap, comune: c.residenzaComune, provincia: c.residenzaProv };
     const parts = supplyAddressParts(own, main);
     const label = sp.code || sp.commodity;
-    add(c.id, supplyIssues(sp, c, parts === main), label);
+    add(c.id, supplyIssues(sp, c, parts === main, provincesOfComune), label);
     // Senza via l'indirizzo è già segnalato come mancante
     const address = formatAddress(parts), place = maps && parts.via ? placeOf(address) : null;
     const pos = place && storedPosition(place);

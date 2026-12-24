@@ -1,0 +1,155 @@
+// Eliminazioni (utenti, portali, fornitori, note), documenti di mandati e fornitori, modifica dei fornitori, controlli dei campi e VIES.
+// Cartella dati temporanea e VIES finto su questo PC: nessuna partita IVA esce. Uso: node tests/records_e2e.mjs
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { adminSession, checker, localDay, removeData, session, startServer, tempDataDir } from './helpers.mjs';
+
+process.removeAllListeners('warning');
+const vies = { asked: [], reply: { valid: true, name: 'ALFA PROVA SRL', address: 'VIA ROMA 1 \n37121 VERONA VR' } };
+const viesServer = http.createServer((req, res) => {
+  let body = '';
+  req.on('data', (d) => { body += d; });
+  req.on('end', () => { vies.asked.push(JSON.parse(body)); res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(vies.reply)); });
+});
+await new Promise((ok) => viesServer.listen(0, '127.0.0.1', ok));
+
+const DATA = tempDataDir('wattly_archivi_');
+const ENV = { WATTLY_VIES_URL: `http://127.0.0.1:${viesServer.address().port}/` };
+let srv = startServer(DATA, 3424, ENV);
+const c = checker();
+const { check } = c;
+const query = (sql, ...params) => { const db = new DatabaseSync(path.join(DATA, 'wattly.db'), { readOnly: true }); try { return db.prepare(sql).all(...params); } finally { db.close(); } };
+
+try {
+  await srv.ready();
+  let A = await adminSession(srv.base, 'Archivi/1.0');
+  const agent = async (username) => {
+    const id = (await A.call('POST', '/api/users', { username, fullName: `Agente ${username}`, password: 'Provvisoria1' })).body.user?.id;
+    const s = session(srv.base); await s.login(username, 'Provvisoria1', 'AgenteProva2027');
+    return Object.assign(s, { id: id ?? query('SELECT id FROM users WHERE username = ?', username)[0].id });
+  };
+  const [U1, U2] = [await agent('uno'), await agent('due')];
+  const refused = async (what, call, field, status = 400) => { const r = await call; check(r.status === status && r.body.field === field, `rifiutato: ${what}`, `${r.status} ${JSON.stringify(r.body).slice(0, 160)}`); };
+
+  // Controlli dell'anagrafica: solo su ciò che è nuovo o cambiato
+  const cl = (await U1.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'ROSSI', nome: 'MARIO' })).body.client;
+  check(cl.consensoPrivacy === false || cl.consensoPrivacy === 0, 'privacy: il consenso non si presume', cl.consensoPrivacy);
+  const put = (b) => U1.call('PUT', `/api/clients/${cl.id}`, b);
+  await refused('email', put({ email: 'non-una-email' }), 'email');
+  await refused('telefono', put({ cellulare: 'abc' }), 'cellulare');
+  await refused('CAP', put({ residenzaCap: '12' }), 'residenzaCap');
+  await refused('provincia che non c\'è', put({ residenzaProv: 'ZZ' }), 'residenzaProv');
+  await refused('data che non c\'è', put({ birthDate: '2026-02-31' }), 'birthDate');
+  await refused('nascita nel futuro', put({ birthDate: localDay(5) }), 'birthDate');
+  await refused('documento scaduto prima del rilascio', put({ docRilascio: '2026-01-01', docScadenza: '2020-01-01' }), 'docScadenza');
+  await refused('SDI', put({ sdi: 'abc' }), 'sdi');
+  await refused('tipo di cliente', put({ clientType: 'PIPPO' }), 'clientType');
+  const w = new DatabaseSync(path.join(DATA, 'wattly.db'));
+  w.exec('PRAGMA busy_timeout = 5000;');
+  w.prepare('UPDATE clients SET email = ? WHERE id = ?').run('vecchia-errata', cl.id);
+  w.close();
+  check((await put({ email: 'vecchia-errata', notes: 'x' })).status === 200, 'valore vecchio non toccato: la scheda si salva lo stesso');
+  const estero = await put({ residenzaComune: 'LUGANO', residenzaProv: 'EE', residenzaCap: '6900', email: 'mario@example.com' });
+  check(estero.status === 200, 'residenza all\'estero: CAP non italiano ammesso', JSON.stringify(estero.body).slice(0, 160));
+
+  // Controlli della pratica
+  const alfa = (await A.call('POST', '/api/suppliers', { name: 'Alfa Prova', partitaIva: 'IT12345678903', email: 'Info@Example.com' })).body.supplier;
+  const contract = (b) => U1.call('POST', '/api/contracts', { clientId: cl.id, supplierId: alfa.id, commodity: 'LUCE', ...b });
+  await refused('scadenza prima dell\'attivazione', contract({ activationDate: '2026-06-01', expiryDate: '2020-01-01' }), 'expiryDate');
+  await refused('stato inventato', contract({ status: 'PIPPO' }), 'status');
+  await refused('data scritta a parole', contract({ activationDate: 'domani' }), 'activationDate');
+  await refused('durata negativa', contract({ durationMonths: -5 }), 'durationMonths');
+  const k = (await contract({ status: 'BOZZA' })).body.contract;
+  check(k.supplierName === 'Alfa Prova', 'nome del fornitore preso dall\'elenco', k.supplierName);
+
+  // Fornitore: recapiti, nome nuovo anche nelle pratiche, regole
+  const sup = async (id) => (await A.call('GET', '/api/suppliers')).body.suppliers.find((s) => s.id === id);
+  check((await sup(alfa.id)).partitaIva === '12345678903' && (await sup(alfa.id)).email === 'info@example.com', 'fornitore: recapiti in forma standard');
+  await refused('P.IVA del fornitore', A.call('PUT', `/api/suppliers/${alfa.id}`, { partitaIva: '123' }), 'partitaIva');
+  check((await U1.call('PUT', `/api/suppliers/${alfa.id}`, { name: 'X' })).status === 403, 'fornitore: l\'agente non lo modifica');
+  await A.call('PUT', `/api/suppliers/${alfa.id}`, { name: 'Alfa Nuova', rules: { excludedRegions: ['SICILIA'], maxAgeYears: 80, excludedCaps: [' 90100 ', ''] } });
+  const renamed = await sup(alfa.id);
+  check(renamed.name === 'Alfa Nuova' && renamed.rules.name === 'Alfa Nuova' && renamed.rules.maxAgeYears === 80 && renamed.rules.excludedCaps.join() === '90100' && renamed.rules.allowedProfiles.length > 0 && !JSON.stringify(renamed.rules).includes('ancora da completare'), 'fornitore: nome e regole modificati, le altre regole restano', JSON.stringify(renamed.rules));
+  check((await U1.call('GET', `/api/clients/${cl.id}`)).body.contracts[0].supplierName === 'Alfa Nuova', 'fornitore: nome nuovo nelle pratiche');
+  await refused('regola con un valore che non c\'è', A.call('PUT', `/api/suppliers/${alfa.id}`, { rules: { excludedRegions: ['ATLANTIDE'] } }), 'excludedRegions');
+  check((await A.call('DELETE', `/api/suppliers/${alfa.id}`)).status === 409, 'fornitore con pratiche: non si elimina');
+
+  // Documenti: permessi, file, scadenza in Oggi e nello Scadenzario
+  const agency = (await U1.call('POST', '/api/mandates/agencies', { name: 'Agenzia Prova', partitaIva: '12345678903' })).body.agency;
+  await refused('P.IVA dell\'agenzia', U1.call('PUT', `/api/mandates/agencies/${agency.id}`, { partitaIva: '123' }), 'partitaIva');
+  const mandate = (await U1.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: agency.id, endDate: localDay(20) })).body.mandate;
+  const send = (who, owner, id, name = 'lettera.pdf', extra = {}) => {
+    const f = new FormData();
+    for (const [key, v] of Object.entries(extra)) f.append(key, v);
+    f.append('files', new Blob(['%PDF-1.4 prova']), name);
+    return who.call('POST', `/api/record-files?owner=${owner}&ownerId=${id}`, f);
+  };
+  const up = await send(U1, 'mandate', mandate.id, 'lettera.pdf', { expiryDate: localDay(10), category: 'LETTERA_INCARICO' });
+  check(up.status === 201, 'documento del mandato caricato', JSON.stringify(up.body));
+  const fileId = up.body.ids[0];
+  check((await send(U2, 'mandate', mandate.id)).status === 404 && (await U2.call('GET', `/api/record-files/${fileId}/view`)).status === 404, 'mandato di un altro agente: né caricare né leggere');
+  check((await send(U1, 'supplier', alfa.id)).status === 403 && (await send(A, 'supplier', alfa.id)).status === 201 && (await U1.call('GET', `/api/record-files?owner=supplier&ownerId=${alfa.id}`)).body.files.length === 1, 'documenti del fornitore: li leggono tutti, li carica chi gestisce i fornitori');
+  check((await send(U1, 'mandate', mandate.id, 'pagina.html')).status === 400, 'formato non ammesso');
+  await refused('scadenza del documento', send(U1, 'mandate', mandate.id, 'x.pdf', { expiryDate: 'domani' }), 'expiryDate');
+  const stored = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).length : 0);
+  check(stored(path.join(DATA, 'uploads', 'mandati')) === 1, 'caricamenti rifiutati: nessun file rimasto');
+  const view = await U1.call('GET', `/api/record-files/${fileId}/view`);
+  check(view.status === 200 && view.headers.get('content-type') === 'application/pdf', 'documento aperto');
+  const today = (await U1.call('GET', '/api/dashboard/today')).body;
+  const plan = (await U1.call('GET', '/api/contracts?onlySchedule=1')).body;
+  check(today.mandates.length === 1 && today.recordFiles.length === 1 && plan.mandates.length === 1 && plan.recordFiles[0].name === 'lettera.pdf', 'mandato e documento in scadenza: in Oggi e nello Scadenzario', JSON.stringify([today.mandates, today.recordFiles]));
+  check((await U2.call('GET', '/api/dashboard/today')).body.mandates.length === 0, 'gli altri agenti non li vedono');
+  await U1.call('PATCH', `/api/record-files/${fileId}`, { expiryDate: localDay(300) });
+  check((await U1.call('GET', '/api/dashboard/today')).body.recordFiles.length === 0, 'scadenza spostata: non è più in Oggi');
+  check((await U1.call('DELETE', `/api/record-files/${fileId}`)).status === 200 && stored(path.join(DATA, 'uploads', 'mandati')) === 0 && stored(path.join(DATA, 'uploads', '_eliminati')) === 1, 'documento eliminato: file messo da parte');
+
+  // Unione: pratiche e documenti passano, il doppione non torna
+  const doppio = (await A.call('POST', '/api/suppliers', { name: 'Alfa Doppio' })).body.supplier;
+  await send(A, 'supplier', doppio.id, 'listino.pdf');
+  check((await A.call('POST', `/api/suppliers/${doppio.id}/merge-into/${alfa.id}`)).status === 200 && (await A.call('GET', `/api/record-files?owner=supplier&ownerId=${alfa.id}`)).body.files.length === 2, 'unione: i documenti passano al fornitore che resta');
+  const solo = (await A.call('POST', '/api/suppliers', { name: 'Da Eliminare' })).body.supplier;
+  await send(A, 'supplier', solo.id, 'listino.pdf');
+  check((await A.call('DELETE', `/api/suppliers/${solo.id}`)).status === 200 && !(await sup(solo.id)) && query('SELECT 1 FROM record_files WHERE supplier_id = ?', solo.id).length === 0, 'fornitore senza pratiche eliminato con i suoi documenti');
+
+  // Utente e portale
+  check((await A.call('DELETE', `/api/users/${U1.id}`)).status === 409, 'utente con clienti: non si elimina');
+  check((await U1.call('DELETE', `/api/users/${U2.id}`)).status === 403, 'l\'agente non elimina utenti');
+  const own = (await U2.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: alfa.id })).body.mandate;
+  await send(U2, 'mandate', own.id);
+  check((await A.call('DELETE', `/api/users/${U2.id}`)).status === 200 && (await U2.call('GET', '/api/auth/me')).status === 401 && stored(path.join(DATA, 'uploads', 'mandati')) === 0, 'utente senza clienti eliminato: accesso chiuso, documenti messi da parte');
+  const me = query("SELECT id FROM users WHERE username = 'admin'")[0].id;
+  check((await A.call('DELETE', `/api/users/${me}`)).status === 400, 'non ci si elimina da soli');
+  const portals = async () => (await A.call('GET', '/api/portal/admin/portals')).body.portals;
+  for (const p of await portals()) check((await A.call('DELETE', `/api/portal/admin/portals/${p.id}`)).status === 200, `portale eliminato: ${p.name}`);
+
+  // VIES: solo numeri validi, solo il numero; senza risposta non si dice che manca
+  const ask = (vatNumber) => U1.call('POST', '/api/utils/vies', { vatNumber });
+  const found = await ask('IT 12345678903');
+  check(found.body.found === true && found.body.address === 'VIA ROMA 1 37121 VERONA VR' && JSON.stringify(vies.asked) === '[{"countryCode":"IT","vatNumber":"12345678903"}]', 'VIES: risposta letta, spedito il solo numero', JSON.stringify([found.body, vies.asked]));
+  check((await ask('123')).status === 400 && vies.asked.length === 1, 'VIES: un numero sbagliato non parte');
+  vies.reply = { valid: false, name: '---', address: '---' };
+  check((await ask('12345678903')).body.found === false, 'VIES: numero non presente');
+  vies.reply = { actionSucceed: false, errorWrappers: [{ error: 'MS_MAX_CONCURRENT_REQ' }] };
+  check((await ask('12345678903')).status === 502 && vies.asked.length === 4, 'VIES occupato: un secondo tentativo, poi lo si dice');
+
+  // Riavvio: ciò che è stato tolto non ricompare
+  srv.stop();
+  await new Promise((r) => setTimeout(r, 1000));
+  srv = startServer(DATA, 3424, ENV);
+  await srv.ready();
+  A = session(srv.base, 'Archivi/1.0');
+  await A.call('POST', '/api/auth/login', { login: 'admin', password: 'AdminProva2027' });
+  const names = query('SELECT name FROM suppliers').map((s) => s.name);
+  check(query('SELECT 1 FROM portals').length === 0 && !names.includes('Alfa Doppio') && !names.includes('Da Eliminare'), 'dopo il riavvio portale e fornitori tolti non tornano', names.join());
+} catch (e) {
+  console.error(e);
+  c.fail();
+} finally {
+  srv.stop();
+  viesServer.close();
+  await removeData(DATA);
+}
+console.log(c.ok ? 'ARCHIVI E2E: TUTTO OK' : 'ARCHIVI E2E: ERRORI');
+process.exitCode = c.ok ? 0 : 1;

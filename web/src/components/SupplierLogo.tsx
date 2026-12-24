@@ -25,7 +25,7 @@ export async function reloadSupplierLogos(): Promise<void> {
 
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 
-/** Fornitori scritti solo in pratiche o documenti, senza scheda in Regole dei fornitori. */
+/** Fornitori scritti solo in pratiche o documenti, senza scheda in Fornitori e regole. */
 export function useOtherSuppliers(): OtherSupplier[] {
   return useSyncExternalStore(subscribe, () => others);
 }

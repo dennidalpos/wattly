@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { api, can, fieldErrorOf, type FieldError } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import { ViesCheck } from '../../components/ViesCheck';
 import { usePortal } from '../../context/PortalContext';
 import { Checkbox, Button, choiceClass, Field, fieldErrorClass, IconButton, InfoTip, Input, Notice, Select, SidePanel, useFormSnapshot, usePanelClose, useToast } from '../../components/ui';
 import { useMandateData, type Agency, type Mandate, type Sup } from './data';
@@ -197,8 +198,8 @@ export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () =>
               </div>
             </div>
           )}
-          <Field label={tr('Dal')} error={err?.field === 'startDate' && err.text}><Input type="date" value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} /></Field>
-          <Field label={tr('Al (se cessato)')} error={err?.field === 'endDate' && err.text}><Input type="date" value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} /></Field>
+          <Field label={tr('Inizio')} error={err?.field === 'startDate' && err.text}><Input type="date" value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} /></Field>
+          <Field label={tr('Fine')} info={tr('Scadenza del mandato o giorno in cui è cessato. Prima della scadenza compare in Oggi e nello Scadenzario.')} error={err?.field === 'endDate' && err.text}><Input type="date" value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} /></Field>
           <Field className="col-span-2" label={tr('Stato')}><Select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as Mandate['status'] })}>
               <option value="ATTIVO">{tr('Attivo')}</option><option value="SOSPESO">{tr('Sospeso')}</option><option value="CESSATO">{tr('Cessato')}</option>
             </Select>
@@ -228,6 +229,7 @@ export function AgencyPanel({ a, onClose, onSaved }: { a: Agency | null; onClose
   const [busy, setBusy] = useState(false);
   const { dirty, markSaved } = useFormSnapshot(`agency-${a?.id ?? 'new'}`, { f, sel: [...sel].sort((x, y) => x - y), newSup });
   const close = usePanelClose(dirty, onClose);
+  const errOf = (k: string) => err?.field === k && err.text;
   const toggle = (id: number) => setSel((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const addSupplier = async () => {
     if (!newSup.trim()) return;
@@ -290,13 +292,16 @@ export function AgencyPanel({ a, onClose, onSaved }: { a: Agency | null; onClose
             {portals.map((p) => <option key={p.id} value={p.id}>{p.name}{p.linkOnly ? tr(' (solo collegamento)') : ''}{p.active ? '' : tr(' (non attivo)')}</option>)}
           </Select>
         </Field>
-        <Field label={tr('Partita IVA')}><Input placeholder={EXAMPLE.partitaIva} value={f.partitaIva} onChange={(e) => setF({ ...f, partitaIva: e.target.value })} /></Field>
+        <div>
+          <Field label={tr('Partita IVA')} error={errOf('partitaIva')}><Input placeholder={EXAMPLE.partitaIva} value={f.partitaIva} onChange={(e) => setF({ ...f, partitaIva: e.target.value })} /></Field>
+          {f.partitaIva.trim() && <ViesCheck value={f.partitaIva} />}
+        </div>
         <Field label={tr('Referente')}><Input placeholder={tr('Es. Mario Rossi')} value={f.referente} onChange={(e) => setF({ ...f, referente: e.target.value })} /></Field>
-        <Field label={tr('Email')}><Input type="email" placeholder={EXAMPLE.email} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
-        <Field label={tr('Telefono')}><Input placeholder={EXAMPLE.telefono} value={f.telefono} onChange={(e) => setF({ ...f, telefono: e.target.value })} /></Field>
+        <Field label={tr('Email')} error={errOf('email')}><Input type="email" placeholder={EXAMPLE.email} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
+        <Field label={tr('Telefono')} error={errOf('telefono')}><Input placeholder={EXAMPLE.telefono} value={f.telefono} onChange={(e) => setF({ ...f, telefono: e.target.value })} /></Field>
         <Field className="col-span-2" label={tr('Note')}><Input placeholder={EXAMPLE.note} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
         {a && <Checkbox checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} className="col-span-2 font-semibold text-slate-600">{tr('Agenzia attiva')}</Checkbox>}
-        {err && !['name', 'supplier'].includes(err.field) && <div role="alert" className="col-span-2 text-rose-700 font-medium">{err.text}</div>}
+        {err && !['name', 'supplier', 'partitaIva', 'email', 'telefono'].includes(err.field) && <div role="alert" className="col-span-2 text-rose-700 font-medium">{err.text}</div>}
       </form>
     </SidePanel>
   );

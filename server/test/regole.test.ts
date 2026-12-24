@@ -46,6 +46,18 @@ describe('luogo di nascita dal codice fiscale', () => {
 });
 
 describe('validazioni', () => {
+  test('codice fiscale e persona', () => {
+    const cf = 'RSSMRA80A01F205X';
+    assert.deepEqual(v.cfMismatches(cf, { cognome: 'ROSSI', nome: 'MARIO', sesso: 'M', birthDate: '1980-01-01' }), []);
+    assert.deepEqual(v.cfMismatches(cf, { cognome: 'BIANCHI', nome: 'ANNA', sesso: 'F', birthDate: '1990-05-05' }).sort(), ['cognome', 'nascita', 'nome', 'sesso']);
+    assert.deepEqual(v.cfMismatches(cf, {}), [], 'dati mancanti: niente da confrontare');
+  });
+  test('telefoni, SDI, ATECO e province', () => {
+    for (const ok of ['333 1234567', '+39 045 1234567', '3331234567 / 0451234567']) assert.ok(v.validatePhone(ok), ok);
+    for (const bad of ['abc', '12', '333 1234567 / x']) assert.ok(!v.validatePhone(bad), bad);
+    assert.deepEqual(['ABC1234', 'UFABCD', 'abc'].map(v.validateSDI), [true, true, false]);
+    assert.deepEqual(['MN', 'ZZ'].map(v.validateProv), [true, false]);
+  });
   test('codice fiscale', () => {
     assert.equal(v.validateCF('RSSMRA80A01H501U').ok, true);
     assert.equal(v.validateCF('rssmra80a01h501u').ok, true, 'minuscole accettate');
@@ -578,6 +590,14 @@ describe('regole dei fornitori: casi particolari luce e gas', async () => {
     assert.deepEqual(codes('PRIVATE', 'VOLTURA', null), [false, true]);
     assert.deepEqual(codes('PRIVATE', 'SWITCH', 'MT'), [false, false], 'solo per le volture');
     assert.deepEqual(codes('PRIVATE', 'VOLTURA', 'MT', false), [false, false], 'solo se la regola è attiva');
+  });
+  test('regioni escluse: tutte, non solo una', () => {
+    const blocked = (provincia: string, excludedRegions: string[]) => evaluateSupplierRules({
+      supplierSlug: 'alfa',
+      supplierRules: { slug: 'alfa', name: 'Alfa', priorityRank: 1, isActiveMandate: true, allowedProfiles: ['PRIVATE'], allowedOperations: ['SWITCH'], excludedRegions },
+      client: { clientType: 'PRIVATE' }, supplyPoint: { commodity: 'LUCE', provincia }, contract: { commodity: 'LUCE', operationType: 'SWITCH' }
+    }).blockers.some((b) => b.title.includes('non vendibile'));
+    assert.deepEqual([blocked('PA', ['SICILIA']), blocked('NA', ['CAMPANIA']), blocked('VR', ['SICILIA']), blocked('PA', [])], [true, true, false, false]);
   });
   test('documento: vale fino al giorno della scadenza, anche quello di chi rappresenta un condominio', () => {
     const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };

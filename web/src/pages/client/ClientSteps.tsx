@@ -10,7 +10,7 @@ type Row = Record<string, any>;
 /** Percorso della pratica in cima alla scheda cliente: il prossimo passo dipende dalla situazione attuale (`clientJourney`). */
 export function ClientSteps({ clientId, data, tab }: {
   clientId: number;
-  data: { client: Row; supplyPoints: Row[]; contracts: Row[]; media: Row[]; expiryWarningDays?: number };
+  data: { client: Row; supplyPoints: Row[]; contracts: Row[]; media: Row[]; expiryWarningDays?: number; pdaAvailable?: boolean };
   tab: string;
 }) {
   const { supplyPoints, contracts } = data;
@@ -24,7 +24,8 @@ export function ClientSteps({ clientId, data, tab }: {
   const checkTo = `/offerte/verifica?clientId=${clientId}`;
   const renew = j.situation === 'rinnovo';
 
-  const steps: Step[] = [
+  const withPda = data.pdaAvailable !== false;
+  const allSteps: Step[] = [
     {
       key: 'dati', to: base, label: tr('Dati cliente'), state: j.steps.dati,
       status: j.missing === 'nome' ? tr('Manca il nome') : j.missing === 'identita' ? tr('Manca CF o P.IVA') : j.missing === 'contatto' ? tr('Manca un contatto') : j.missing === 'documento' ? tr('Documento scaduto') : tr('Completi')
@@ -36,11 +37,13 @@ export function ClientSteps({ clientId, data, tab }: {
     { key: 'esito', to: editTo, label: tr('Esito'), state: j.steps.esito, status: c ? statusLabel(c.status) : tr('Dopo la pratica') }
   ];
 
+  const steps = allSteps.filter((s) => withPda || s.key !== 'pda');
+
   const data1: Record<string, Omit<NextStep, 'key'>> = {
     nome: { text: tr('Completa i dati del cliente'), detail: tr('Serve il nome o la ragione sociale.'), to: base, cta: tr('Apri anagrafica') },
     identita: { text: tr('Completa i dati del cliente'), detail: tr('Serve il codice fiscale o la partita IVA.'), to: base, cta: tr('Apri anagrafica') },
     contatto: { text: tr('Completa i dati del cliente'), detail: tr('Serve almeno un cellulare o un\'email.'), to: base, cta: tr('Apri anagrafica') },
-    documento: { text: tr('Aggiorna il documento d\'identità'), detail: tr('Quello registrato è scaduto: per la PDA serve un documento valido.'), to: base, cta: tr('Apri anagrafica') }
+    documento: { text: tr('Aggiorna il documento d\'identità'), detail: tr('Quello registrato è scaduto: per firmare serve un documento valido.'), to: base, cta: tr('Apri anagrafica') }
   };
   const doNext = (k: JourneyStep): Omit<NextStep, 'key'> => {
     switch (k) {
@@ -52,7 +55,7 @@ export function ClientSteps({ clientId, data, tab }: {
       };
       case 'pratica': return j.situation === 'bozza'
         ? { text: tr('Fai firmare e aggiorna la pratica'), detail: tr('È ancora in bozza: dopo la firma imposta lo stato Firmato.'), to: editTo, cta: tr('Aggiorna la pratica') }
-        : { text: renew ? tr('Crea la pratica di rinnovo') : tr('Crea la pratica'), detail: tr('La PDA è in archivio: registra fornitore, offerta e data di firma.'), to: newTo, cta: tr('Nuova pratica') };
+        : { text: renew ? tr('Crea la pratica di rinnovo') : tr('Crea la pratica'), detail: withPda ? tr('La PDA è in archivio: registra fornitore, offerta e data di firma.') : tr('Prima verifica le regole del fornitore, per evitare un KO. Poi registra fornitore, offerta e data di firma.'), to: newTo, cta: tr('Nuova pratica'), ...(withPda ? {} : { extra: { to: checkTo, label: tr('Verifica regole') } }) };
       default: return j.situation === 'ko'
         ? { text: tr('Risolvi il KO'), detail: c?.koReason ? tr('Motivo: {{reason}}. Correggi e aggiorna lo stato, oppure crea una pratica nuova.', { reason: c.koReason }) : tr('Correggi il problema e aggiorna lo stato, oppure crea una pratica nuova.'), to: editTo, cta: tr('Aggiorna la pratica'), extra: { to: newTo, label: tr('Nuova pratica') } }
         : j.situation === 'invio'

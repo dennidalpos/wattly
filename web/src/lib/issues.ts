@@ -21,6 +21,8 @@ export interface IssueGroup {
 }
 
 const WRONG: Record<WrongKey | MapKey, string> = {
+  cfDiverso: tr('Codice fiscale e dati della persona non corrispondono'), comuneProvincia: tr('Comune e provincia non corrispondono'),
+  comuneProvinciaFornitura: tr('Comune e provincia della fornitura non corrispondono'), dateDocumento: tr('Documento: la scadenza è prima del rilascio'),
   cfErrato: tr('Codice fiscale errato'), pivaErrata: tr('Partita IVA errata'), ibanErrato: tr('IBAN errato'), telefonoErrato: tr('Telefono errato'),
   emailErrata: tr('Email errata'), capErrato: tr('CAP errato'), provinciaErrata: tr('Provincia errata'), codiceUtenzaErrato: tr('POD / PDR errato'),
   clienteDoppio: tr('Possibile cliente doppio'), utenzaDoppia: tr('POD / PDR anche in un\'altra scheda'), praticaScaduta: tr('Contratto scaduto: da rinnovare o chiudere'),
@@ -33,7 +35,7 @@ export const issueLabel = (code: IssueCode): string => (code in WRONG ? WRONG[co
 export const issueTo = (g: IssueGroup): string => `/clienti/${g.clientId}${g.area === 'utenza' ? '/utenze' : g.area === 'pratica' ? '/pratiche' : ''}`;
 
 export const issueDetail = (g: IssueGroup): string => {
-  const dates = g.code === 'praticaScaduta' ? g.details.map((d) => d.replace(/\d{4}-\d{2}-\d{2}/, (x) => fmtDate(x))) : g.details;
+  const dates = g.code === 'praticaScaduta' || g.code === 'dateDocumento' ? g.details.map((d) => d.replace(/\d{4}-\d{2}-\d{2}/g, (x) => fmtDate(x))) : g.details;
   return dates.slice(0, 4).map((d) => tr(d)).join(', ') + (dates.length > 4 ? ` (+${dates.length - 4})` : '');
 };
 

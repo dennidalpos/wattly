@@ -121,8 +121,8 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
 ### Avvisi delle scadenze per email
 
 In **Impostazioni → Avvisi email**, spenti finché non si attivano. Si indica la casella (server SMTP, porta, cifratura, utente, password, mittente) e si manda una prova.
-Ogni agente riceve poi al massimo un'email al giorno, all'indirizzo della sua scheda utente, con le forniture e i documenti d'identità dei propri clienti che
-scadono entro 60 o 30 giorni; ogni scadenza è segnalata una volta a 60 giorni e una a 30. Ai clienti non viene scritto nulla. I messaggi contengono nomi dei
+Ogni agente riceve poi al massimo un'email al giorno, all'indirizzo della sua scheda utente, con le forniture e i documenti d'identità dei propri clienti,
+i propri mandati e i documenti che scadono entro 60 o 30 giorni; ogni scadenza è segnalata una volta a 60 giorni e una a 30. Ai clienti non viene scritto nulla. I messaggi contengono nomi dei
 clienti e codici delle forniture. La password della casella è cifrata e va riscritta se cambiano il server o l'utente.
 
 ### Diagnostica
@@ -135,19 +135,20 @@ clienti e codici delle forniture. La password della casella è cifrata e va risc
 
 | Voce di menu | A cosa serve |
 |---|---|
-| **Oggi** | Solo ciò che richiede un'azione: pratiche KO (dal portale e inserite a mano), cambi di stato dal portale, clienti con fornitura in scadenza, documenti d'identità in scadenza. Su un gestionale nuovo mostra i **Primi passi**, che restano nel menu utente; una volta completati (o nascosti) non tornano, da qualsiasi PC, finché Wattly non riparte senza dati. |
-| **Clienti** | Consultare, aggiornare e inserire clienti. In cima alla scheda il percorso della pratica (dati, fornitura, verifica, PDA, pratica, esito) evidenzia il passo successivo in base alla situazione: pratica nuova, KO, rinnovo in scadenza, firmata da caricare, in attesa di esito, documento scaduto. Nella scheda: Anagrafica, Forniture, Pratiche, Note e cronologia, Tutti gli allegati. Nuovo cliente anche partendo da una bolletta. |
+| **Oggi** | Solo ciò che richiede un'azione: pratiche KO (dal portale e inserite a mano), cambi di stato dal portale, clienti con fornitura in scadenza, documenti d'identità, mandati e loro documenti in scadenza. Su un gestionale nuovo mostra i **Primi passi**, che restano nel menu utente; una volta completati (o nascosti) non tornano, da qualsiasi PC, finché Wattly non riparte senza dati. |
+| **Clienti** | Consultare, aggiornare e inserire clienti. In cima alla scheda il percorso della pratica (dati, fornitura, verifica, PDA, pratica, esito) evidenzia il passo successivo (la PDA solo se ci sono modelli) in base alla situazione: pratica nuova, KO, rinnovo in scadenza, firmata da caricare, in attesa di esito, documento scaduto. Nella scheda: Anagrafica, Forniture, Pratiche, Note e cronologia, Tutti gli allegati. Nuovo cliente anche partendo da una bolletta. |
 | **Mappa forniture** | Le forniture dei clienti su una mappa OpenStreetMap. |
 | **Da sanare** | Tutto ciò che è sbagliato o manca nelle schede, in tre livelli: *Da correggere* (codici errati, possibili doppioni, contratti scaduti da rinnovare o chiudere), *Da completare* (contatti, indirizzi, POD/PDR, mandato, indirizzi non trovati sulla mappa) e *Facoltativi*. |
-| **Vendita** | *Offerte e CTE* con la modulistica, *Verifica prima della firma*, *PDA precompilate*, *Scheda raccolta dati*, *Regole dei fornitori*. |
-| **Pratiche** | *Scadenzario* (solo forniture con una scadenza, la più vicina in alto; le già scadute in fondo), *Contratti* (tutti), *Stato sul portale* (come risulta al mandante), *Riepilogo* (totali di clienti, scadenze e pratiche; provvigioni con le stesse cifre di *Provvigioni*). |
+| **Vendita** | *Offerte e CTE* con la modulistica, *Verifica prima della firma*, *PDA precompilate*, *Scheda raccolta dati*, *Fornitori e regole*. |
+| **Pratiche** | *Scadenzario* (forniture con una scadenza, la più vicina in alto; le già scadute in fondo; sopra, mandati e documenti in scadenza), *Contratti* (tutti), *Stato sul portale* (come risulta al mandante), *Riepilogo* (totali di clienti, scadenze e pratiche; provvigioni con le stesse cifre di *Provvigioni*). |
 | **Guadagni** | *Provvigioni* (pagate, da fatturare, in lavorazione, perse per KO; con un portale collegato, anche i totali contati come nella sua dashboard), *Piani dal portale* con PDF, *Piani dei mandati* inseriti a mano per chi non ha un portale collegato. |
 | **Configurazione → Mandati e portali** | I passi per iniziare, in ordine: *Agenzie*, *Portali*, *Mandati* (con i codici agente: nessuno, uno o più per mandato), *I miei accessi*. Finché manca qualcosa, in alto si vede cosa è fatto e qual è il prossimo passo. |
 | **Configurazione → Importa ed esporta** | *Importa clienti* da qualsiasi Excel/CSV con colonne abbinabili e scelta del foglio, anche quando il primo non si legge, *Aggiorna stati da file* del portale, *Esporta* in Excel/CSV e copia del database. |
 | **Configurazione → Impostazioni** | I propri dati e la password, preferenze personali, informazioni e crediti; secondo i permessi del ruolo: organizzazione e logo, avvisi email, utenti, ruoli e permessi, passaggio clienti, modelli PDF, copie di sicurezza e registro attività. |
 
-I dati inseriti a mano sono controllati al salvataggio (codice fiscale, P.IVA, IBAN, email, POD/PDR, doppioni anche tra
-agenti): l'errore compare sotto il campo. La stessa persona può avere una scheda privata e una aziendale con lo stesso
+I dati inseriti a mano sono controllati al salvataggio (codice fiscale, P.IVA, IBAN, email, telefoni, CAP, provincia, date, SDI, ATECO, POD/PDR, doppioni anche tra
+agenti; nelle pratiche stato, date, durata e importi): l'errore compare sotto il campo. Si controlla solo ciò che cambia, quindi una scheda vecchia resta modificabile.
+Due dati validi che si contraddicono (codice fiscale e nome, comune e provincia, rilascio e scadenza del documento) non bloccano: compaiono in *Da sanare*. La stessa persona può avere una scheda privata e una aziendale con lo stesso
 codice fiscale, non di più. Un POD è `IT` + 3 cifre + `E` + 8 cifre; quelli di Areti (Roma, `IT002E`) possono finire con 7 cifre e una lettera. *Importa clienti* segue la stessa regola: conta prima la scheda che ha già il POD/PDR, poi il
 tipo indicato dalla riga (colonna del tipo cliente, P.IVA o forma societaria); senza tipo la riga va sulla scheda privata.
 I valori del file che non si riconoscono (codici, date, stati, province) non vengono indovinati: l'esito della riga li elenca e, per le schede
@@ -169,6 +170,15 @@ residenza del legale rappresentante di un'azienda) sono in *Altri dati*, chiusi 
 è anche nella Scheda raccolta dati per aziende. Il file originale sta accanto ai dati a cui si riferisce: documento d'identità (o visura) accanto ai
 suoi campi, bollette accanto a ogni fornitura, contratto firmato accanto a ogni pratica. *Tutti gli allegati* elenca ogni
 file e permette di collegarlo a una fornitura o a una pratica. Un allegato si elimina da lì o accanto ai suoi dati, dopo una conferma: il file passa in `data/uploads/_eliminati`, da dove si recupera a mano. Wattly non svuota mai quella cartella: per cancellare un file per sempre, eliminarlo lì. Si vedono anche le foto HEIC dell'iPhone: l'anteprima è una copia convertita, il file originale non cambia.
+
+**Eliminare**: tutto ciò che si inserisce si può eliminare, sempre dopo una conferma: cliente e pratica dalla loro scheda, note della cronologia, forniture, allegati, mandati, agenzie, portali, utenti e fornitori.
+Un fornitore con pratiche o mandati, o un utente con clienti, non si elimina finché sono collegati: il fornitore si unisce a un altro (*Altro → Unisci a un altro fornitore*), i clienti si passano a un altro agente. Chi vede solo i propri clienti elimina solo i propri.
+
+**Fornitori e regole**: dati e recapiti del fornitore, documenti, regole. *Modifica regole* scrive ciò che *Verifica prima della firma* controlla: clienti e operazioni ammessi, regioni, province e CAP esclusi, età, pagamento, contatti. Una voce vuota non blocca nulla.
+
+**Documenti di mandati, agenzie e fornitori**: la graffetta in *Mandati e portali* e il riquadro in *Fornitori e regole* tengono lettere d'incarico, listini e condizioni. Con una scadenza compaiono in *Oggi*, nello *Scadenzario* e negli avvisi email, come la fine del mandato. Quelli di un mandato li vede solo il suo agente e chi gestisce tutti i mandati.
+
+**Partita IVA sul VIES**: *Verifica sul VIES* chiede alla Commissione europea se la partita IVA è attiva e a chi è intestata. Parte solo premendo il pulsante e invia solo il numero. Nel VIES ci sono solo le partite IVA abilitate agli scambi con l'estero: se una manca può essere valida lo stesso.
 
 **Forniture**: la matita accanto a un POD/PDR modifica codice, indirizzo, consumo, potenza, contatore e dati catastali. La fornitura è
 all'indirizzo del cliente oppure a un suo indirizzo completo, ed è quello che finisce sui moduli. Luce e gas non si scambiano.
@@ -192,7 +202,7 @@ conferma; la scheda continua a segnalarlo. Restano bloccati i codici sbagliati e
 
 **CTE e modulistica**: miniatura e nome aprono il documento dentro Wattly, dalla copia già scaricata; da lì si scarica o si apre l'originale sul web.
 Excel e Word si scaricano soltanto. Accanto al fornitore compare il suo **logo**: quello del connettore del portale, se
-c'è; altrimenti quello scelto dal sito del fornitore (*Regole dei fornitori → Prendi dal sito*); altrimenti quello caricato a mano. Per usare il proprio si toglie quello
+c'è; altrimenti quello scelto dal sito del fornitore (*Fornitori e regole → Prendi dal sito*); altrimenti quello caricato a mano. Per usare il proprio si toglie quello
 automatico. Senza logo si vedono le iniziali. I loghi appartengono ai rispettivi titolari: restano nei dati dell'installazione e non fanno parte di questo repository.
 
 **Da sanare**: il menu mostra quante cose sono sbagliate. C'è una riga per cliente con tutto ciò che va sistemato; ogni problema apre la linguetta giusta del cliente. *Va bene così* toglie quel problema dall'elenco, e torna a vedersi se
@@ -345,7 +355,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - **Date**: un giorno (oggi, una scadenza) si ricava con `localDay` o `localDayOf` di `shared/src/local-day.ts`, mai con `toISOString()`, che è in UTC e dopo mezzanotte dà ancora ieri.
 - **Primi passi**: le regole sono in `shared/src/first-steps.ts` (prove in `server/test/first-steps.test.ts`), i testi in `web/src/components/FirstSteps.tsx`. Guidano, non bloccano. Il completamento è salvato nel database: la preparazione per tutta l'installazione, la prima pratica per ogni utente. Ricominciano con un database nuovo o quando mancano insieme fornitori e nome dell'organizzazione (preparazione), mandati e clienti (utente).
 - **Indirizzi e mappa**: tutte le richieste a OpenStreetMap passano dalla coda di `server/src/services/geocoding.ts`, al massimo una al secondo e mai a ogni lettera. I campi indirizzo usano `AddressSearch`.
-  Le prove usano un servizio finto (`WATTLY_GEOCODER_URL`), mai quello vero.
+  Le prove usano un servizio finto (`WATTLY_GEOCODER_URL`), mai quello vero. Lo stesso vale per il VIES (`WATTLY_VIES_URL`).
 - **Tabelle**: usare `useDataTable` + `DataTable` (ordinamento, colonne, selezione, caricamento, schede su telefono);
   `persistKey` ricorda le scelte dell'utente e non va cambiata. Nelle schede su telefono una colonna il cui valore si capisce da solo prende `card` (`aside`, `inline` o `line`) e perde l'etichetta visibile. Il fornitore di una pratica è una `SupplierCell`, la scelta tra poche voci usa `choiceClass`, il contorno da tastiera è `focus-ring` o `focus-ring-inset`. `DataTable` sta in un riquadro a scorrimento se l'utente lo preferisce
   (`scroll={false}` per le tabelle di poche righe); gli altri elenchi lunghi vanno in `ScrollBox`.

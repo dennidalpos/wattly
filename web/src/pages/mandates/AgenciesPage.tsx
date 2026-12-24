@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Building2, Pencil, Plug, Plus, Trash2 } from 'lucide-react';
+import { Building2, Paperclip, Pencil, Plug, Plus, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { Button, CardHeader, cardClass, EmptyState, IconButton, PageSkeleton, useToast } from '../../components/ui';
+import { RecordFilesPanel } from '../../components/RecordFiles';
 import { AgencyPanel } from './forms';
 import { useMandateData, type Agency } from './data';
 import { countMandates } from '../../lib/format';
@@ -14,6 +15,7 @@ export function AgenciesPage() {
   const toast = useToast();
   const { agencies, loading, reload } = useMandateData();
   const [edit, setEdit] = useState<Agency | 'new' | null>(null);
+  const [docs, setDocs] = useState<Agency | null>(null);
   const remove = async (a: Agency) => {
     if (!(await confirm({ title: tr('Eliminare l\'agenzia "{{name}}"?', { name: a.name }), confirmLabel: tr('Elimina'), danger: true }))) return;
     try { await api(`/api/mandates/agencies/${a.id}`, { method: 'DELETE' }); await reload(); } catch (e) { toast.error((e as Error).message); }
@@ -39,6 +41,7 @@ export function AgenciesPage() {
                 {a.portalName && <span className="px-1.5 py-0.5 rounded bg-sky-100 text-brand font-semibold flex items-center gap-1"><Plug className="w-3 h-3" aria-hidden="true" />{a.portalName}</span>}
                 <span className="ml-auto text-muted">{countMandates(a.activeMandates)}{a.myMandates ? tr(' (anche tuo)') : ''}</span>
                 {a.canEdit && <IconButton onClick={() => setEdit(a)} title={tr('Modifica')} label={tr('Modifica {{label}}', { label: a.name })}><Pencil className="w-4 h-4" /></IconButton>}
+                {(a.canEdit || a.myMandates > 0) && <IconButton onClick={() => setDocs(a)} title={tr('Documenti')} label={tr('Documenti di {{name}}', { name: a.name })}><Paperclip className="w-4 h-4" /></IconButton>}
                 {a.canEdit && a.activeMandates === 0 && <IconButton onClick={() => remove(a)} title={tr('Elimina')} label={tr('Elimina {{label}}', { label: a.name })} danger><Trash2 className="w-4 h-4" /></IconButton>}
               </div>
               <div className="text-slate-600">{tr('Fornitori:')} {a.suppliers.length ? a.suppliers.map((s) => s.name).join(', ') : <span className="text-muted">{tr('non indicati')}</span>}</div>
@@ -48,6 +51,7 @@ export function AgenciesPage() {
           ))}
         </ul>
       )}
+      {docs && <RecordFilesPanel owner="agency" ownerId={docs.id} name={docs.name} canEdit={docs.canEdit} onClose={() => setDocs(null)} />}
       {edit && <AgencyPanel key={edit === 'new' ? 'new' : edit.id} a={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
     </div>
   );

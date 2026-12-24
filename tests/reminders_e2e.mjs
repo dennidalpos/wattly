@@ -72,6 +72,13 @@ try {
   await add(U1, 'CLIENTE DOCUMENTO', null, { docScadenza: localDay(20) });
   await add(U2, 'CLIENTE DI DUE', 25);
   await add(U3, 'CLIENTE DI TRE', 25);
+  // Fine del mandato e documento del mandato: avvisano solo l'agente che lo ha
+  const agency = (await U2.call('POST', '/api/mandates/agencies', { name: 'Agenzia Prova' })).body.agency;
+  const mandate = (await U2.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: agency.id, endDate: localDay(40) })).body.mandate;
+  const letter = new FormData();
+  letter.append('expiryDate', localDay(15));
+  letter.append('files', new Blob(['%PDF-1.4']), 'lettera.pdf');
+  await U2.call('POST', `/api/record-files?owner=mandate&ownerId=${mandate.id}`, letter);
 
   // Spento di partenza, solo per chi gestisce le impostazioni
   const first = (await A.call('GET', '/api/reminders')).body;
@@ -95,12 +102,13 @@ try {
   const run = await A.call('POST', '/api/reminders/run');
   const m1 = inbox.find((m) => m.to === 'uno@example.com');
   const m2 = inbox.find((m) => m.to === 'due@example.com');
-  check(run.status === 200 && inbox.length === 2 && run.body.sent === 2 && run.body.items === 4, 'una email per agente', JSON.stringify(run.body));
+  check(run.status === 200 && inbox.length === 2 && run.body.sent === 2 && run.body.items === 6, 'una email per agente', JSON.stringify(run.body));
   check(run.body.withoutEmail.join() === 'Agente tre', 'agente senza email segnalato', JSON.stringify(run.body.withoutEmail));
   const t1 = m1 ? text(m1) : '';
   check(/CLIENTE <VICINO>/.test(t1) && /MEDIO/.test(t1) && /CLIENTE DOCUMENTO/.test(t1) && !/LONTANO|SCADUTO|DI DUE/.test(t1), 'solo le proprie scadenze entro 60 giorni', t1.slice(0, 400));
   check(/CLIENTE &#60;VICINO&#62;/.test(t1) && t1.includes(`http://wattly.example.com:3000/clienti/${near.cl.id}`), 'nome reso sicuro e collegamento alla scheda');
   check(m2 && /DI DUE/.test(text(m2)) && !/VICINO/.test(text(m2)), 'il secondo agente vede solo i suoi');
+  check(m2 && /Fine del mandato/.test(text(m2)) && /lettera\.pdf/.test(text(m2)) && text(m2).includes('http://wattly.example.com:3000/mandati/mandati') && !/Fine del mandato/.test(t1), 'mandato e suo documento in scadenza: solo al loro agente');
 
   // Nessuna ripetizione; una data cambiata riparte
   inbox.length = 0;

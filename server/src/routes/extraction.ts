@@ -122,6 +122,8 @@ extractionRouter.post('/create-client', memUpload.single('file'), async (req, re
     const assignedAgentId = resolveAssignee(user, payload.assignedAgentId);
     const fields = normalizeClientFields(pickClientFields(body, true));
     checkClientIdentity(fields, { user });
+    // Il consenso si dichiara: se non arriva, non c'è (il valore di base della tabella è 1)
+    fields.consensoPrivacy ??= false;
 
     const cols: string[] = ['assigned_agent_id', 'client_type', 'display_name', 'created_at', 'updated_at'];
     const vals: unknown[] = [assignedAgentId, (fields.clientType as string) || 'PRIVATE', fields.displayName as string, now, now];

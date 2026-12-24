@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { eq } from 'drizzle-orm';
 import { db, sqlite } from '../db/connection.js';
 import { contracts, mediaFiles, suppliers, supplyPoints, timelineEvents } from '../db/schema.js';
-import { assertClientAccess, assertSupplyPointOfClient, canAccessAll, HttpError, requireAuth } from '../middleware/auth.js';
+import { assertClientAccess, assertSupplyPointOfClient, can, canAccessAll, HttpError, requireAuth } from '../middleware/auth.js';
 import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow, supplyAddressParts } from '../services/address.js';
 
 export const DEFAULT_MANDATE_CHANNEL = 'Portale mandante';
@@ -12,11 +12,12 @@ import { checkTerritorialSellability } from '../services/territorial.js';
 import { contractFilter, contractOrigin, scopeOf } from '../services/data-scope.js';
 import { CONTACT_COLUMNS } from '../services/client-contact.js';
 import { getMandate, resolveContractMandate } from '../services/mandates.js';
-import { ruleSourcesInfo } from '../services/supplier-info.js';
+import { endingMandates, endingRecordFiles, ruleSourcesInfo } from '../services/supplier-info.js';
 import { findPlan } from '../services/mandate-plans.js';
 import { getSettings } from '../services/settings.js';
 import { latestBillDate } from '../services/bill-date.js';
 import { toPriceType } from '../services/price-type.js';
+import { checkContractFields, supplierNameOf } from '../services/contract-checks.js';
 import { localDay, localDayOf } from '../../../shared/src/local-day.js';
 
 /** Tipo prezzo da salvare; un valore non previsto si rifiuta, perché i filtri non lo troverebbero. */
@@ -95,7 +96,7 @@ contractsRouter.get('/', (req, res) => {
       `SELECT c.id, c.client_id as clientId, c.supply_point_id as supplyPointId,
               c.assigned_agent_id as assignedAgentId, c.supplier_id as supplierId,
               c.supplier_name as supplierName, c.mandate_channel as mandateChannel, c.mandate_id as mandateId, ${contractOrigin('c')} as origin,
-              c.commodity, c.operation_type as operationType, c.offer_name as offerName,
+              EXISTS (SELECT 1 FROM portal_contracts pc WHERE pc.contract_id = c.id) as fromPortal, c.commodity, c.operation_type as operationType, c.offer_name as offerName,
               c.cte_code as cteCode, c.price_type as priceType, c.status,
               c.sign_date as signDate, c.portal_upload_date as portalUploadDate,
               c.activation_date as activationDate, c.duration_months as durationMonths,
@@ -115,7 +116,11 @@ contractsRouter.get('/', (req, res) => {
     )
     .all(...params) as Array<Record<string, unknown>>;
 
+  // Lo Scadenzario mostra anche i mandati e i loro documenti che finiscono
+  const until = localDay(getSettings().expiryWarningDays);
+  const followed = can(user, 'mandates.manage') ? null : user.id;
   res.json({
+    ...(onlySchedule ? { mandates: endingMandates(followed, until), recordFiles: endingRecordFiles(followed, until) } : {}),
     expiryWarningDays: getSettings().expiryWarningDays,
     contracts: rows.map((r) => {
       const out: Record<string, unknown> = { supplyAddress: supplyAddressFromRow(r) };
@@ -223,13 +228,11 @@ contractsRouter.post('/', async (req, res, next) => {
     const client = await assertClientAccess(clientId, user);
     if (!client) { res.status(404).json({ error: 'Cliente non trovato o accesso negato' }); return; }
 
-    let supplierName = String(b.supplierName || '').trim();
     const supplierId = b.supplierId ? Number(b.supplierId) : null;
-    if (supplierId && !supplierName) {
-      const sRows = await db.select({ name: suppliers.name }).from(suppliers).where(eq(suppliers.id, supplierId)).limit(1);
-      if (sRows[0]) supplierName = sRows[0].name;
-    }
-    if (!supplierName) { res.status(400).json({ error: 'Fornitore obbligatorio' }); return; }
+    const listName = supplierNameOf(supplierId);
+    const supplierName = String(b.supplierName || '').trim() || listName;
+    if (!supplierName) throw new HttpError(400, 'Fornitore obbligatorio', { field: 'supplierId' });
+    checkContractFields(b, null);
 
     const durationMonths = b.durationMonths ? Number(b.durationMonths) : null;
     let expiryDate = b.expiryDate || null;
@@ -362,6 +365,12 @@ contractsRouter.put('/:id', async (req, res, next) => {
     if (!client) { res.status(403).json({ error: 'Accesso negato' }); return; }
 
     const b = req.body || {};
+    checkContractFields(b, existing);
+    const supplierId = b.supplierId !== undefined ? (b.supplierId ? Number(b.supplierId) : null) : existing.supplierId;
+    // Con un altro fornitore dell'elenco cambia anche il nome, se non ne arriva uno scritto apposta
+    const listName = supplierId !== existing.supplierId ? supplierNameOf(supplierId) : null;
+    const supplierName = String(b.supplierName ?? listName ?? existing.supplierName).trim();
+    if (!supplierName) throw new HttpError(400, 'Fornitore obbligatorio', { field: 'supplierId' });
     const activationDate = b.activationDate !== undefined ? (b.activationDate || null) : existing.activationDate;
     const durationMonths = b.durationMonths !== undefined ? (b.durationMonths ? Number(b.durationMonths) : null) : existing.durationMonths;
     const isIndefinite = b.isIndefinite !== undefined ? Boolean(b.isIndefinite) : existing.isIndefinite;
@@ -387,8 +396,8 @@ contractsRouter.put('/:id', async (req, res, next) => {
       .set({
         supplyPointId: newSupplyPointId,
         assignedAgentId: client.assignedAgentId,
-        supplierId: b.supplierId !== undefined ? (b.supplierId ? Number(b.supplierId) : null) : existing.supplierId,
-        supplierName: b.supplierName ?? existing.supplierName,
+        supplierId,
+        supplierName,
         mandateId: mandate === undefined ? existing.mandateId : mandate?.id ?? null,
         mandateChannel: mandate ? mandate.label : b.mandateChannel ?? existing.mandateChannel,
         commodity: newCommodity,
@@ -426,7 +435,7 @@ contractsRouter.put('/:id', async (req, res, next) => {
         // La data di attivazione vale per l'attivazione; ogni altro cambio di stato è di oggi
         eventDate: activationDate && (activationDate !== existing.activationDate || newStatus === 'ATTIVO') ? activationDate : localDayOf(now),
         eventType: newStatus === 'KO' ? 'KO' : newStatus === 'PAGATO' ? 'PAGAMENTO' : newStatus === 'ATTIVO' ? 'ATTIVAZIONE' : 'NOTA',
-        supplierName: b.supplierName ?? existing.supplierName,
+        supplierName,
         offerCte: b.offerName ?? existing.offerName,
         title: `Aggiornamento pratica: ${existing.status} → ${newStatus}`,
         description: [b.koReason, expiryDate ? `Scadenza CE: ${expiryDate}` : null].filter(Boolean).join(' · ') || 'Stato pratica aggiornato',

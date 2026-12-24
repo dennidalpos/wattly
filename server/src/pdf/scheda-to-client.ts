@@ -84,7 +84,7 @@ export function buildClientPayloadFromPdf(
         : checkboxes.contatto_cliente
           ? 'CONTATTO_CLIENTE'
           : (existing?.modalitaContatto || null),
-    consensoPrivacy: checkboxes.consenso_privacy !== undefined ? Boolean(checkboxes.consenso_privacy) : (existing?.consensoPrivacy ?? true),
+    consensoPrivacy: checkboxes.consenso_privacy !== undefined ? Boolean(checkboxes.consenso_privacy) : (existing?.consensoPrivacy ?? false),
     consensoMarketing: Boolean(checkboxes.consenso_marketing),
     consensoProfilazione: Boolean(checkboxes.consenso_profilazione),
     rinunciaRipensamento: Boolean(checkboxes.rinuncia_ripensamento),

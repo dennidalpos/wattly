@@ -10,7 +10,7 @@ import { tr } from '../i18n';
 
 interface SupplierOpt { id: number; slug: string; name: string; territorialSources: Array<{ file: string; date: string }>; stats: { total: number } }
 
-/** Verifica prima della firma: un cliente (o un comune) rispetta le regole di un fornitore? Le regole si leggono in Regole dei fornitori. */
+/** Verifica prima della firma: un cliente (o un comune) rispetta le regole di un fornitore? Le regole si leggono in Fornitori e regole. */
 export function FeasibilityPage() {
   const [searchParams] = useSearchParams();
   const [suppliers, setSuppliers] = useState<SupplierOpt[] | null>(null);

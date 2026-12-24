@@ -1,6 +1,6 @@
 /**
- * Avvisi email delle scadenze: al massimo un messaggio al giorno a ogni agente, con le sole forniture e i soli documenti
- * d'identità del proprio portafoglio che entrano nei 60 o nei 30 giorni dalla scadenza.
+ * Avvisi email delle scadenze: al massimo un messaggio al giorno a ogni agente, con le forniture e i documenti d'identità
+ * del proprio portafoglio, i propri mandati e i loro documenti che entrano nei 60 o nei 30 giorni dalla scadenza.
  * - Spento finché chi gestisce le impostazioni non lo attiva; ai clienti non si scrive mai.
  * - Ogni scadenza si segnala una volta a 60 giorni e una a 30 (tabella `deadline_notices`): se la data cambia o il cliente
  *   passa a un altro agente, l'avviso riparte. Un giorno senza novità non manda nulla.
@@ -9,6 +9,7 @@
 import nodemailer, { type Transporter } from 'nodemailer';
 import { sqlite } from '../db/connection.js';
 import { decryptSecret, encryptSecret } from './secrets.js';
+import { endingMandates, endingRecordFiles } from './supplier-info.js';
 import { getSettings } from './settings.js';
 import { localDay, localDayOf } from '../../../shared/src/local-day.js';
 
@@ -37,7 +38,7 @@ export interface ReminderRun {
   trigger: string;
 }
 
-interface Item { kind: 'CONTRACT' | 'DOC'; id: number; clientId: number; client: string; expiry: string; stage: 30 | 60; what: string }
+interface Item { kind: 'CONTRACT' | 'DOC' | 'MANDATE' | 'FILE'; id: number; path: string; client: string; expiry: string; stage: 30 | 60; what: string }
 interface Agent { id: number; name: string; email: string }
 
 const DEFAULTS: MailSettings = { enabled: false, hour: 8, host: '', port: 465, security: 'ssl', user: '', from: '', appUrl: '' };
@@ -102,6 +103,8 @@ function readable(e: unknown): Error {
   }
 }
 
+const RECORD_PAGE = { mandate: '/mandati/mandati', agency: '/mandati/agenzie', supplier: '/offerte/regole' };
+
 /** Scadenze di un agente ancora da segnalare. */
 function pendingItems(agentId: number): Item[] {
   const today = localDay();
@@ -118,11 +121,19 @@ function pendingItems(agentId: number): Item[] {
     )
     .all(agentId, today, localDay(60), agentId, today, localDay(60)) as Array<{ kind: Item['kind']; id: number; clientId: number; client: string; expiry: string; commodity: string | null; supplier: string | null; code: string | null }>;
   const told = sqlite.prepare('SELECT 1 FROM deadline_notices WHERE user_id = ? AND kind = ? AND ref_id = ? AND expiry_date = ? AND stage = ?');
-  return rows
+  const stage = (expiry: string) => (expiry <= in30 ? 30 : 60) as Item['stage'];
+  // Solo mandati e documenti dell'agente: chi li gestisce per tutti li vede in Oggi
+  const own: Item[] = [
+    ...endingMandates(agentId, localDay(60)).filter((m) => m.endDate >= today)
+      .map((m): Item => ({ kind: 'MANDATE', id: m.id, path: '/mandati/mandati', client: m.label, expiry: m.endDate, stage: stage(m.endDate), what: 'Fine del mandato' })),
+    ...endingRecordFiles(agentId, localDay(60)).filter((f) => f.expiryDate >= today)
+      .map((f): Item => ({ kind: 'FILE', id: f.id, path: RECORD_PAGE[f.kind], client: f.owner, expiry: f.expiryDate, stage: stage(f.expiryDate), what: `Documento: ${f.name}` }))
+  ];
+  return [...rows
     .map((r): Item => ({
-      kind: r.kind, id: r.id, clientId: r.clientId, client: r.client, expiry: r.expiry, stage: r.expiry <= in30 ? 30 : 60,
+      kind: r.kind, id: r.id, path: `/clienti/${r.clientId}`, client: r.client, expiry: r.expiry, stage: stage(r.expiry),
       what: r.kind === 'DOC' ? "Documento d'identità" : [r.commodity === 'GAS' ? 'Gas' : r.commodity === 'LUCE' ? 'Luce' : r.commodity, r.supplier, r.code].filter(Boolean).join(' · ')
-    }))
+    })), ...own].sort((a, b) => a.expiry.localeCompare(b.expiry))
     .filter((i) => !told.get(agentId, i.kind, i.id, i.expiry, i.stage));
 }
 
@@ -143,11 +154,11 @@ function compose(items: Item[], appUrl: string, orgName: string) {
     .map(([stage, title]) => ({ title, items: items.filter((i) => i.stage === stage) })).filter((g) => g.items.length);
   const foot = `Avviso automatico di ${orgName}. Ogni scadenza è segnalata una volta a 60 giorni e una a 30.`;
   const text = [
-    ...groups.flatMap((g) => [`${g.title}:`, ...g.items.map((i) => `- ${itDate(i.expiry)}  ${i.client} (${i.what})${base ? `  ${base}/clienti/${i.clientId}` : ''}`), '']),
+    ...groups.flatMap((g) => [`${g.title}:`, ...g.items.map((i) => `- ${itDate(i.expiry)}  ${i.client} (${i.what})${base ? `  ${base}${i.path}` : ''}`), '']),
     foot
   ].join('\n');
   const cell = 'style="padding:4px 12px 4px 0;vertical-align:top"';
-  const name = (i: Item) => (base ? `<a href="${esc(base)}/clienti/${i.clientId}">${esc(i.client)}</a>` : esc(i.client));
+  const name = (i: Item) => (base ? `<a href="${esc(base + i.path)}">${esc(i.client)}</a>` : esc(i.client));
   const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#1e293b">${groups
     .map((g) => `<h3 style="margin:16px 0 4px">${g.title}</h3><table style="border-collapse:collapse;font-size:14px">${g.items
       .map((i) => `<tr><td ${cell}><b>${itDate(i.expiry)}</b></td><td ${cell}>${name(i)}</td><td ${cell}>${esc(i.what)}</td></tr>`).join('')}</table>`)

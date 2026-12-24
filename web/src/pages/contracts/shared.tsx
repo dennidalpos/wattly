@@ -1,12 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../../api/client';
+import { Trash2 } from 'lucide-react';
+import { OPERATION_CODES } from '@shared/contract-values';
+import { api, fieldErrorOf, type FieldError } from '../../api/client';
+import { useConfirm } from '../../components/ConfirmDialog';
 import { OriginTag } from '../../context/ScopeContext';
 import { MapButton } from '../../components/AddressMap';
 import { SupplierLogo } from '../../components/SupplierLogo';
 import { CommodityBadge } from '../../components/CommodityBadge';
 import { channelLabel, CONTRACT_STATUSES, operationLabel, StatusBadge, statusLabel } from '../../components/StatusBadge';
-import { Button, DateText, Field, Input, Select, SidePanel, Textarea, useFormSnapshot, usePanelClose, useToast, type DataColumn } from '../../components/ui';
+import { Button, Checkbox, DateText, Field, Input, Select, SidePanel, Textarea, useFormSnapshot, usePanelClose, useToast, type DataColumn } from '../../components/ui';
 import { EXAMPLE } from '../../lib/examples';
 import { fmtDate, fmtEuro } from '../../lib/format';
 import { tr } from '../../i18n';
@@ -15,6 +18,9 @@ import { tr } from '../../i18n';
 export interface ContractRow {
   id: number;
   clientId: number;
+  supplyPointId: number | null;
+  supplierId: number | null;
+  koReason: string | null;
   clientName: string;
   clientType: string;
   contactPhone: string | null;
@@ -39,6 +45,7 @@ export interface ContractRow {
   mandateChannel: string | null;
   mandateId: number | null;
   origin: string;
+  fromPortal?: boolean | number;
   notes: string | null;
   supplyAddress: string;
 }
@@ -102,39 +109,73 @@ export const CONTRACT_COLUMNS: DataColumn<ContractRow, ContractCol>[] = ([
     { key: 'notes', label: tr('Note'), defaultVisible: false, className: 'text-slate-600 max-w-[240px] truncate', sortValue: (c) => c.notes || '', render: (c) => <span title={c.notes || ''}>{c.notes || '—'}</span> }
 ]);
 
-/** Modifica rapida di una pratica nel pannello laterale: l'elenco resta visibile e filtrato sotto. */
+interface Option { id: number; label: string }
+interface ContractOptions { suppliers: Option[]; mandates: Option[]; supplyPoints: Array<Option & { commodity: string }> }
+
+/** Fornitori, mandati dell'agente del cliente e forniture del cliente tra cui scegliere. */
+function useContractOptions(clientId: number | undefined): ContractOptions {
+  const [options, setOptions] = useState<ContractOptions>({ suppliers: [], mandates: [], supplyPoints: [] });
+  useEffect(() => {
+    if (!clientId) return;
+    let stale = false;
+    void Promise.all([
+      api<{ suppliers: Array<{ id: number; name: string }> }>('/api/suppliers'),
+      api<{ client: { assignedAgentId: number }; supplyPoints: Array<{ id: number; commodity: string; code: string | null; notes: string | null }> }>(`/api/clients/${clientId}`)
+    ]).then(async ([s, c]) => {
+      const m = await api<{ mandates: Option[] }>(`/api/mandates?active=1&userId=${c.client.assignedAgentId}`);
+      if (stale) return;
+      setOptions({
+        suppliers: s.suppliers.map((x) => ({ id: x.id, label: x.name })),
+        mandates: m.mandates,
+        supplyPoints: c.supplyPoints.map((x) => ({ id: x.id, commodity: x.commodity, label: `${tr(x.commodity)} - ${x.code || x.notes || `#${x.id}`}` }))
+      });
+    }).catch(() => {}); // senza elenchi restano i valori della pratica, il resto si modifica lo stesso
+    return () => { stale = true; };
+  }, [clientId]);
+  return options;
+}
+
+/** Scelta da un elenco che può non contenere più il valore salvato (mandato cessato, elenco non ancora arrivato). */
+function OptionSelect({ value, current, options, empty, onChange, ...rest }: { value: number | null; current: string; options: Option[]; empty: string; onChange: (id: number | null) => void } & Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'value' | 'onChange'>) {
+  return (
+    <Select {...rest} value={value ?? ''} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}>
+      <option value="">{empty}</option>
+      {value != null && !options.some((o) => o.id === value) && <option value={value}>{current}</option>}
+      {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+    </Select>
+  );
+}
+
+const EDITED = ['status', 'koReason', 'signDate', 'activationDate', 'durationMonths', 'isIndefinite', 'expiryDate', 'commissionExpected', 'commissionPaid', 'paymentDate', 'notes', 'supplierId', 'mandateId', 'supplyPointId', 'commodity', 'operationType', 'offerName', 'crmContractCode'] as const;
+
+/** Modifica o eliminazione di una pratica nel pannello laterale: l'elenco resta visibile e filtrato sotto. */
 export function ContractEditPanel({ contract, onClose, onSaved }: { contract: ContractRow | null; onClose: () => void; onSaved: () => void | Promise<void> }) {
   const [editing, setEditing] = useState<ContractRow | null>(null);
   const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState<FieldError | null>(null);
   const toast = useToast();
+  const confirm = useConfirm();
+  const options = useContractOptions(contract?.clientId);
   const snap = useFormSnapshot('contract-quick-edit', editing, { enabled: editing != null });
   const { markSaved } = snap;
-  useEffect(() => { setEditing(contract); markSaved(contract); }, [contract, markSaved]);
+  useEffect(() => { setEditing(contract); setErr(null); markSaved(contract); }, [contract, markSaved]);
   const close = usePanelClose(snap.dirty, onClose);
   const setE = <F extends keyof ContractRow>(k: F, v: ContractRow[F]) => setEditing((p) => (p ? { ...p, [k]: v } : p));
+  const errOf = (k: string) => err?.field === k && err.text;
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editing) return;
-    setSaving(true);
+    if (!editing || !contract) return;
+    setSaving(true); setErr(null);
     try {
-      await api(`/api/contracts/${editing.id}`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          status: editing.status,
-          activationDate: editing.activationDate,
-          durationMonths: editing.durationMonths,
-          expiryDate: editing.expiryDate,
-          commissionPaid: editing.commissionPaid,
-          commissionExpected: editing.commissionExpected,
-          paymentDate: editing.paymentDate,
-          notes: editing.notes
-        })
-      });
+      // Solo i campi cambiati: un valore vecchio non più ammesso non blocca la correzione degli altri
+      const changed = Object.fromEntries(EDITED.filter((k) => editing[k] !== contract[k]).map((k) => [k, editing[k]]));
+      await api(`/api/contracts/${editing.id}`, { method: 'PUT', body: JSON.stringify(changed) });
       snap.markSaved();
       onClose();
       toast.success(tr('Pratica aggiornata.'));
     } catch (ex) {
+      setErr(fieldErrorOf(ex));
       toast.error(tr('Pratica non salvata: {{message}}', { message: (ex as Error).message }));
       return;
     } finally {
@@ -143,14 +184,36 @@ export function ContractEditPanel({ contract, onClose, onSaved }: { contract: Co
     await onSaved();
   };
 
+  const remove = async () => {
+    if (!editing) return;
+    const message = [
+      tr('La pratica {{supplierName}} di {{clientName}} viene eliminata e non si può recuperare. Il cliente, la fornitura e gli allegati restano.', { supplierName: editing.supplierName, clientName: editing.clientName }),
+      tr('Se è finita male, imposta invece lo stato KO: resta nello storico.'),
+      ...(editing.fromPortal ? [tr('È arrivata dal portale: al prossimo aggiornamento può tornare.')] : [])
+    ].join('\n');
+    if (!(await confirm({ title: tr('Eliminare la pratica?'), message, confirmLabel: tr('Elimina'), danger: true }))) return;
+    setSaving(true);
+    try {
+      await api(`/api/contracts/${editing.id}`, { method: 'DELETE' });
+      snap.markSaved();
+      onClose();
+      toast.success(tr('Pratica eliminata.'));
+    } catch (ex) {
+      toast.error(tr('Pratica non eliminata: {{message}}', { message: (ex as Error).message }));
+      return;
+    } finally { setSaving(false); }
+    await onSaved();
+  };
+
   return (
     <SidePanel
       open={editing != null}
-      title={tr('Modifica rapida pratica')}
+      title={tr('Modifica pratica')}
       subtitle={editing ? `${editing.clientName} · ${editing.supplierName}${editing.offerName ? ` · ${editing.offerName}` : ''}` : undefined}
       onClose={close}
       footer={
         <>
+          <Button onClick={() => void remove()} disabled={saving} className="mr-auto text-rose-700"><Trash2 className="w-4 h-4" aria-hidden="true" /> {tr('Elimina')}</Button>
           <Button onClick={close} disabled={saving}>{tr('Annulla')}</Button>
           <Button type="submit" form="contract-quick-edit" variant="primary" loading={saving} disabled={!snap.dirty}>{tr('Salva')}</Button>
         </>
@@ -159,32 +222,64 @@ export function ContractEditPanel({ contract, onClose, onSaved }: { contract: Co
       {editing && (
           <form id="contract-quick-edit" onSubmit={save} className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
-              <Field className="col-span-2" label={tr('Stato')}><Select value={editing.status} onChange={(e) => setE('status', e.target.value)} >
+              <Field className="col-span-2" label={tr('Stato')} error={errOf('status')}><Select value={editing.status} onChange={(e) => setE('status', e.target.value)} >
                   {CONTRACT_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
                 </Select>
               </Field>
-              <Field label={tr('Data attivazione')}><Input type="date" value={editing.activationDate || ''} onChange={(e) => setE('activationDate', e.target.value || null)}  />
+              {editing.status === 'KO' && <Field className="col-span-2" label={tr('Motivo del KO')} error={errOf('koReason')}><Input value={editing.koReason || ''} onChange={(e) => setE('koReason', e.target.value || null)} /></Field>}
+              <Field label={tr('Data firma')} error={errOf('signDate')}><Input type="date" value={editing.signDate || ''} onChange={(e) => setE('signDate', e.target.value || null)} /></Field>
+              <Field label={tr('Data attivazione')} error={errOf('activationDate')}><Input type="date" value={editing.activationDate || ''} onChange={(e) => setE('activationDate', e.target.value || null)}  />
               </Field>
-              <Field label={tr('Durata (mesi)')}><Input type="number" min={0} placeholder={EXAMPLE.durata} value={editing.durationMonths ?? ''} onChange={(e) => setE('durationMonths', e.target.value ? Number(e.target.value) : null)}  />
+              <Field label={tr('Durata (mesi)')} error={errOf('durationMonths')}><Input type="number" min={0} placeholder={EXAMPLE.durata} value={editing.durationMonths ?? ''} onChange={(e) => setE('durationMonths', e.target.value ? Number(e.target.value) : null)}  />
               </Field>
-              <Field label={tr('Scadenza CE')}><Input type="date" value={editing.expiryDate || ''} onChange={(e) => setE('expiryDate', e.target.value || null)}  />
+              <Field label={tr('Scadenza CE')} error={errOf('expiryDate')}><Input type="date" value={editing.expiryDate || ''} onChange={(e) => setE('expiryDate', e.target.value || null)}  />
               </Field>
-              <div />
-              <Field label={tr('Provvigione attesa €')}><Input type="number" step="0.01" placeholder={EXAMPLE.importo} value={editing.commissionExpected ?? ''} onChange={(e) => setE('commissionExpected', e.target.value ? Number(e.target.value) : null)}  />
+              <Checkbox className="col-span-2" checked={Boolean(editing.isIndefinite)} onChange={(e) => setE('isIndefinite', e.target.checked)}>{tr('A tempo indeterminato, senza scadenza')}</Checkbox>
+              <Field label={tr('Provvigione attesa €')} error={errOf('commissionExpected')}><Input type="number" step="0.01" placeholder={EXAMPLE.importo} value={editing.commissionExpected ?? ''} onChange={(e) => setE('commissionExpected', e.target.value ? Number(e.target.value) : null)}  />
               </Field>
-              <Field label={tr('Provvigione pagata €')}><Input type="number" step="0.01" placeholder={EXAMPLE.importo} value={editing.commissionPaid ?? ''} onChange={(e) => setE('commissionPaid', e.target.value ? Number(e.target.value) : null)}  />
+              <Field label={tr('Provvigione pagata €')} error={errOf('commissionPaid')}><Input type="number" step="0.01" placeholder={EXAMPLE.importo} value={editing.commissionPaid ?? ''} onChange={(e) => setE('commissionPaid', e.target.value ? Number(e.target.value) : null)}  />
               </Field>
-              <Field label={tr('Data pagamento')}><Input type="date" value={editing.paymentDate || ''} onChange={(e) => setE('paymentDate', e.target.value || null)}  />
+              <Field label={tr('Data pagamento')} error={errOf('paymentDate')}><Input type="date" value={editing.paymentDate || ''} onChange={(e) => setE('paymentDate', e.target.value || null)}  />
               </Field>
-              <Field className="col-span-2" label={tr('Note')}><Textarea rows={4} placeholder={EXAMPLE.note} value={editing.notes || ''} onChange={(e) => setE('notes', e.target.value)}  />
+              <Field className="col-span-2" label={tr('Note')}><Textarea rows={3} placeholder={EXAMPLE.note} value={editing.notes || ''} onChange={(e) => setE('notes', e.target.value)}  />
               </Field>
             </div>
-            <div className="text-muted space-y-0.5 pt-2 border-t border-line">
-              <div>{tr(editing.commodity)} ({editing.priceType}){editing.podPdr ? ` · ${editing.podPdr}` : ''}</div>
-              {editing.supplyAddress && <div>{editing.supplyAddress}</div>}
-              {editing.mandateChannel && <div>{tr('Mandato / canale: {{mandateChannel}}', { mandateChannel: channelLabel(editing.mandateChannel) })}</div>}
-              <Link to={`/clienti/${editing.clientId}/pratiche`} className="inline-block font-semibold text-brand hover:underline">{tr('Apri la scheda del cliente')}</Link>
-            </div>
+            <fieldset className="pt-3 border-t border-line">
+              <legend className="float-left w-full mb-2 text-sm font-semibold text-slate-900">{tr('Contratto')}</legend>
+              <div className="clear-both grid grid-cols-2 gap-3">
+                <Field className="col-span-2" label={tr('Mandato')} error={errOf('mandateId')}>
+                  <OptionSelect value={editing.mandateId} current={channelLabel(editing.mandateChannel)} options={options.mandates} empty={tr('Nessun mandato')} onChange={(v) => setE('mandateId', v)} />
+                </Field>
+                <Field label={tr('Fornitore')} error={errOf('supplierId')}>
+                  <OptionSelect required={contract?.supplierId != null} value={editing.supplierId} current={editing.supplierName} options={options.suppliers} empty={contract?.supplierId == null ? editing.supplierName : tr('Scegli il fornitore')} onChange={(v) => setE('supplierId', v)} />
+                </Field>
+                <Field label={tr('Offerta / CTE')}><Input placeholder={EXAMPLE.offerta} value={editing.offerName || ''} onChange={(e) => setE('offerName', e.target.value || null)} /></Field>
+                <Field label={tr('Fornitura POD/PDR')} error={errOf('supplyPointId')}>
+                  <OptionSelect value={editing.supplyPointId} current={editing.podPdr || `#${editing.supplyPointId}`} options={options.supplyPoints} empty={tr('Generica o dual')} onChange={(v) => {
+                    const sp = options.supplyPoints.find((x) => x.id === v);
+                    setEditing((p) => p && { ...p, supplyPointId: v, commodity: sp && p.commodity !== 'DUAL' ? sp.commodity : p.commodity });
+                  }} />
+                </Field>
+                <Field label={tr('Commodity')} error={errOf('commodity')}>
+                  <Select value={editing.commodity} onChange={(e) => {
+                    const sp = options.supplyPoints.find((x) => x.id === editing.supplyPointId);
+                    const fits = !sp || e.target.value === 'DUAL' || sp.commodity === e.target.value;
+                    setEditing((p) => p && { ...p, commodity: e.target.value, supplyPointId: fits ? p.supplyPointId : null });
+                  }}>
+                    <option value="LUCE">{tr('LUCE')}</option><option value="GAS">{tr('GAS')}</option><option value="DUAL">{tr('DUAL (Luce+Gas)')}</option>
+                  </Select>
+                </Field>
+                <Field label={tr('Operazione')} error={errOf('operationType')}>
+                  <Select value={editing.operationType} onChange={(e) => setE('operationType', e.target.value)}>
+                    {OPERATION_CODES.map((o) => <option key={o} value={o}>{operationLabel(o)}</option>)}
+                    {!OPERATION_CODES.some((o) => o === editing.operationType) && <option value={editing.operationType}>{operationLabel(editing.operationType)}</option>}
+                  </Select>
+                </Field>
+                <Field label={tr('Codice pratica')}><Input value={editing.crmContractCode || ''} onChange={(e) => setE('crmContractCode', e.target.value || null)} className="font-mono" /></Field>
+              </div>
+            </fieldset>
+            {err && ![...EDITED].some((k) => k === err.field) && <p role="alert" className="text-rose-700 font-medium">{err.text}</p>}
+            <Link to={`/clienti/${editing.clientId}/pratiche`} className="inline-block font-semibold text-brand hover:underline">{tr('Apri la scheda del cliente')}</Link>
           </form>
       )}
     </SidePanel>

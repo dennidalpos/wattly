@@ -1,3 +1,4 @@
+import { REGION_PROVINCES } from './supplier-rule-fields.js';
 import { calcAgeYears, monthsDiffFromToday, validateCF, validateGasProfile, validateIBAN, validatePIVA, validatePOD, validatePDR, validateSDI } from './validators.js';
 
 /** Documento da cui sono state ricavate le regole di un fornitore. */
@@ -167,7 +168,6 @@ export interface RuleValidationReport {
   requiredDocuments: Array<{ label: string; present: boolean; note?: string }>;
 }
 
-const CAMPANIA_PROVS = new Set(['NA', 'SA', 'CE', 'AV', 'BN']);
 
 /**
  * Nota del fornitore che contiene `word`. Le note che iniziano con "Luce" o "Gas" valgono solo per quella fornitura
@@ -324,15 +324,16 @@ export function evaluateSupplierRules(input: RuleCheckInput): RuleValidationRepo
     }
   }
 
-  // 4. Territorio (Regione Campania / CAP esclusi)
+  // 4. Territorio (regioni e CAP esclusi)
   const prov = (sp?.provincia || '').trim().toUpperCase();
   const cap = (sp?.cap || '').trim();
-  if (r.excludedRegions?.includes('CAMPANIA') && prov && CAMPANIA_PROVS.has(prov)) {
+  const outRegion = prov && r.excludedRegions?.find((x) => REGION_PROVINCES[x]?.includes(prov));
+  if (outRegion) {
     blockers.push({
       severity: 'BLOCKER',
       code: 'REGION_EXCLUDED',
-      title: `Provincia ${prov} (Campania) non vendibile su ${r.name}`,
-      detail: 'Il vademecum esclude la Regione Campania.'
+      title: `Provincia ${prov} (${outRegion}) non vendibile su ${r.name}`,
+      detail: 'Le regole del fornitore escludono questa regione.'
     });
   }
   if (r.excludedCaps && cap && r.excludedCaps.includes(cap)) {
@@ -529,7 +530,7 @@ export function evaluateSupplierRules(input: RuleCheckInput): RuleValidationRepo
       });
     }
     if (c.sdi && !validateSDI(c.sdi)) {
-      blockers.push({ severity: 'BLOCKER', code: 'SDI_INVALID', title: 'Codice SDI non valido', detail: 'Deve avere esattamente 7 caratteri alfanumerici.' });
+      blockers.push({ severity: 'BLOCKER', code: 'SDI_INVALID', title: 'Codice SDI non valido', detail: 'Sono 7 caratteri tra lettere e cifre, 6 per la pubblica amministrazione.' });
     }
     if (r.requireLandlineAboveKwh && consumo !== null && consumo > r.requireLandlineAboveKwh && !c.telefonoFisso && !c.telAziendale) {
       warnings.push({

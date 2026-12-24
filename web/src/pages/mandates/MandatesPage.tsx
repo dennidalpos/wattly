@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ExternalLink, Handshake, Pencil, Plug, Plus, Trash2 } from 'lucide-react';
+import { ExternalLink, Handshake, Paperclip, Pencil, Plug, Plus, Trash2 } from 'lucide-react';
 import { api, can } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useRememberedFilter } from '../../context/PreferencesContext';
 import { ColumnPicker } from '../../components/ColumnPicker';
 import { useConfirm } from '../../components/ConfirmDialog';
 import { Checkbox, Button, CardHeader, cardClass, DataTable, EmptyState, IconButton, Select, useDataTable, useToast, type DataColumn } from '../../components/ui';
+import { RecordFilesPanel } from '../../components/RecordFiles';
 import { MandatePanel } from './forms';
 import { useMandateData, type Mandate } from './data';
 import { countContracts, fmtDate } from '../../lib/format';
@@ -33,6 +34,7 @@ export function MandatesPage() {
   // Un agente ricordato ma non più in elenco non deve nascondere i mandati senza dirlo
   const agentFilter = canAll && users.length > 1 && users.some((u) => String(u.id) === savedAgent) ? savedAgent : '';
   const [edit, setEdit] = useState<Mandate | 'new' | null>(null);
+  const [docs, setDocs] = useState<Mandate | null>(null);
 
   const visible = useMemo(
     () => mandates.filter((m) => (showCeased || m.status !== 'CESSATO') && (!agentFilter || String(m.userId) === agentFilter)),
@@ -110,6 +112,7 @@ export function MandatesPage() {
         rowActions={(m) => (
           <>
             <IconButton onClick={() => setEdit(m)} title={tr('Modifica')} label={tr('Modifica {{label}}', { label: m.label })}><Pencil className="w-4 h-4" /></IconButton>
+            <IconButton onClick={() => setDocs(m)} title={tr('Documenti')} label={tr('Documenti di {{name}}', { name: m.label })}><Paperclip className="w-4 h-4" /></IconButton>
             {m.contracts === 0 && <IconButton onClick={() => remove(m)} title={tr('Elimina')} label={tr('Elimina {{label}}', { label: m.label })} danger><Trash2 className="w-4 h-4" /></IconButton>}
           </>
         )}
@@ -119,6 +122,7 @@ export function MandatesPage() {
       {!loading && toConfigure.length > 0 && (
         <p className="px-4 py-3 border-t border-line text-slate-700"><span className="font-semibold">{tr('Fornitori con mandato da configurare:')}</span> {toConfigure.join(', ')}</p>
       )}
+      {docs && <RecordFilesPanel owner="mandate" ownerId={docs.id} name={docs.label} canEdit onClose={() => setDocs(null)} />}
       {edit && <MandatePanel key={edit === 'new' ? 'new' : edit.id} m={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
     </div>
   );

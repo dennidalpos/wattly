@@ -352,7 +352,8 @@ try {
       await p.until("!__t.button('Salva')", 'scheda salvata di nuovo');
       check((await saved()).cellulare === '3337654322', 'scheda cliente: stessi dati mancanti, la domanda non si ripete');
       // Passi: il numero resta anche quando il passo è fatto
-      check(await p.eval("[...document.querySelectorAll('nav[aria-label] ol li a > span:first-child')].map((x) => x.textContent.trim()).join() === '1,2,3,4,5,6'"), 'passi della scheda: numeri sempre visibili');
+      check(await p.eval("[...document.querySelectorAll('nav[aria-label] ol li a > span:first-child')].map((x) => x.textContent.trim()).join() === '1,2,3,4,5'"), 'passi della scheda: numeri sempre visibili');
+      check(await p.eval("![...document.querySelectorAll('nav[aria-label] ol li a')].some((x) => x.textContent.includes('PDA'))"), 'passi della scheda: senza modelli PDA quel passo non c\'è');
       // Pratica nuova: fornitore da scegliere, stato vuoto salvato come bozza
       await p.goto(`${srv.base}/clienti/${id}/pratiche`);
       await p.click('button', 'Nuova pratica');
@@ -646,6 +647,86 @@ try {
       await closed();
       check(JSON.parse((await supplies()).find((x) => x.commodity === 'GAS').gasUsiJson || '{}').cottura === true, 'modifica: usi del gas salvati');
       check(p.errors.length === 0, 'utenze: nessun errore JavaScript', p.errors[0]);
+    }),
+
+    group('Eliminare e correggere', async () => {
+      const p = await browser.newPage();
+      await p.signIn(srv.base, 'modifiche', PASSWORD);
+      const id = (await M.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'CANCELLARE', nome: 'PROVA' })).body.client.id;
+      await M.call('POST', '/api/contracts', { clientId: id, supplierId: suppliers[0].id, commodity: 'LUCE', operationType: 'SWITCH', status: 'BOZZA' });
+      await M.call('POST', `/api/clients/${id}/timeline`, { title: 'Nota sbagliata', eventDate: '2026-02-03' });
+      const card = async () => (await M.call('GET', `/api/clients/${id}`)).body;
+      // Campo rifiutato dentro "Altri dati": la sezione si apre e l'errore sta sotto il campo
+      await p.goto(`${srv.base}/clienti/${id}`);
+      check(await p.eval("!document.querySelector('main form details').open"), 'Altri dati: chiusi finché non servono');
+      await p.eval("document.querySelector('main form details').open = true");
+      await p.fill('PEC', 'pec@sbagliata');
+      await p.eval("document.querySelector('main form details').open = false");
+      await p.click('button', 'Salva');
+      if (await p.eval("!!__t.button('Salva comunque')")) await p.click('button', 'Salva comunque');
+      await p.see('Email non valida: scrivila per intero');
+      check(await p.eval("document.querySelector('main form details').open && document.activeElement === __t.field('PEC')"), 'errore in Altri dati: sezione aperta e cursore sul campo');
+      await p.fill('PEC', '');
+      await p.click('button', 'Annulla modifiche');
+      // Codice fiscale di un'altra persona: avviso mentre si scrive
+      await p.fill('Codice fiscale', 'RSSMRA80A01F205X');
+      await p.see('Non corrisponde a: cognome, nome');
+      await p.click('button', 'Annulla modifiche');
+      // Nota corretta ed eliminata
+      await p.goto(`${srv.base}/clienti/${id}/cronologia`);
+      await p.click('button', 'Modifica Nota sbagliata');
+      await p.fill('Titolo *', 'Nota giusta');
+      await p.click('button', 'Salva');
+      await p.see('Nota aggiornata.');
+      check((await card()).timeline.some((x) => x.title === 'Nota giusta' && x.eventDate === '2026-02-03'), 'nota corretta, stessa data');
+      await p.click('button', 'Elimina Nota giusta');
+      await p.click('button', 'Elimina');
+      await p.see('Nota eliminata.');
+      check(!(await card()).timeline.some((x) => x.title === 'Nota giusta'), 'nota eliminata');
+      // Pratica: offerta e motivo del KO dal pannello, poi eliminata
+      await p.goto(`${srv.base}/clienti/${id}/pratiche`);
+      await p.click('button', 'Modifica');
+      await p.choose('Stato', 'KO');
+      await p.fill('Motivo del KO', 'Dati errati');
+      await p.fill('Offerta / CTE', 'Offerta corretta');
+      await p.click('button', 'Salva');
+      await p.see('Pratica aggiornata.');
+      const k = (await card()).contracts[0];
+      check(k.koReason === 'Dati errati' && k.offerName === 'Offerta corretta' && k.supplierId === suppliers[0].id, 'pratica: offerta e motivo del KO modificati', JSON.stringify([k.koReason, k.offerName]));
+      await p.click('button', 'Modifica');
+      await p.click('button', 'Elimina');
+      await p.see('Eliminare la pratica?');
+      await p.click('button', 'Elimina');
+      await p.see('Pratica eliminata.');
+      check((await card()).contracts.length === 0, 'pratica eliminata');
+      // Cliente eliminato: torna all'elenco
+      await p.click('button', 'Elimina cliente');
+      await p.see('Con il cliente vengono eliminati');
+      await p.click('button', 'Elimina cliente');
+      await p.until("location.pathname === '/clienti'", 'elenco dei clienti');
+      check((await M.call('GET', `/api/clients/${id}`)).status === 404, 'cliente eliminato');
+      // Fornitore: nuovo, regole, eliminato
+      await p.goto(`${srv.base}/offerte/regole`);
+      await p.click('button', 'Nuovo fornitore');
+      await p.fill('Nome', 'Fornitore Di Prova');
+      await p.click('button', 'Salva fornitore');
+      await p.see('Fornitore salvato.');
+      await p.click('button', 'Modifica regole');
+      await p.click('button', 'Annulla');
+      await p.click('button', 'Modifica regole');
+      await p.eval("[...document.querySelectorAll('dialog[open] details')].forEach((d) => { d.open = true; })");
+      await p.fill('Età massima del cliente (anni)', '75');
+      await p.click('button', 'Salva regole');
+      await p.see('Regole salvate.');
+      await p.see('oltre 75 anni');
+      const made = (await M.call('GET', '/api/suppliers')).body.suppliers.find((s) => s.name === 'Fornitore Di Prova');
+      check(made?.rules.maxAgeYears === 75 && made.rules.allowedProfiles.length > 0, 'regole del fornitore scritte dalla pagina', JSON.stringify(made?.rules));
+      await p.click('button', 'Altre azioni');
+      await p.click('button', 'Elimina fornitore');
+      await p.click('button', 'Elimina');
+      await p.see('Fornitore eliminato.');
+      check(!(await M.call('GET', '/api/suppliers')).body.suppliers.some((s) => s.name === 'Fornitore Di Prova'), 'fornitore eliminato');
+      check(p.errors.length === 0, 'eliminare e correggere: nessun errore JavaScript', p.errors[0]);
     }),
 
     group('Livelli e lettura', async () => {

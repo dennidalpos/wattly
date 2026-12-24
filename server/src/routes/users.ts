@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { sqlite } from '../db/connection.js';
 import { hashPassword } from '../db/init.js';
 import { HttpError, requireAuth, requirePermission, resolveAssignee } from '../middleware/auth.js';
+import { recordFilesOf, setAsideFiles } from '../services/removed-files.js';
 import { transferPortfolio } from '../services/portfolio.js';
 import { isValidTaxCode } from '../services/client-identity.js';
 import { validateIBAN, validatePIVA } from '../../../shared/src/validators.js';
@@ -279,6 +280,23 @@ usersRouter.patch('/:id', requirePermission('users.manage'), (req, res) => {
   // Avviso: un utente disattivato con clienti assegnati lascia un portafoglio "orfano" da trasferire
   const orphanClients = active === false ? portfolioSize(id) : 0;
   res.json({ user: getUser(id), orphanClients });
+});
+
+/** Elimina un utente senza clienti: mandati, accessi ai portali e preferenze se ne vanno con lui. */
+usersRouter.delete('/:id', requirePermission('users.manage'), (req, res) => {
+  const id = Number(req.params.id);
+  const target = sqlite.prepare('SELECT id, role_id FROM users WHERE id = ?').get(id) as { id: number; role_id: number } | undefined;
+  if (!target) throw new HttpError(404, 'Utente non trovato');
+  if (id === req.user!.id) throw new HttpError(400, 'Non puoi eliminare il tuo account');
+  if (isAdminRole(Number(target.role_id)) && activeAdminsExcept(id) === 0) throw new HttpError(400, 'Deve restare almeno un amministratore attivo');
+  const used = sqlite.prepare(`SELECT (SELECT COUNT(*) FROM clients WHERE assigned_agent_id = ?) as clients,
+    (SELECT COUNT(*) FROM contracts WHERE assigned_agent_id = ? OR mandate_id IN (SELECT id FROM agent_mandates WHERE user_id = ?)) as contracts`).get(id, id, id) as { clients: number; contracts: number };
+  if (used.clients > 0) throw new HttpError(409, `L'utente ha ${used.clients} clienti: passali a un altro utente in Passaggio clienti, poi eliminalo`);
+  if (used.contracts > 0) throw new HttpError(409, `L'utente ha ${used.contracts} pratiche legate ai suoi mandati: passa clienti e mandati a un altro utente, poi eliminalo`);
+  const files = (sqlite.prepare('SELECT id FROM agent_mandates WHERE user_id = ?').all(id) as Array<{ id: number }>).flatMap((m) => recordFilesOf('mandate', m.id));
+  sqlite.prepare('DELETE FROM users WHERE id = ?').run(id);
+  setAsideFiles(files);
+  res.json({ ok: true });
 });
 
 // Trasferisce l'intero portafoglio (clienti, pratiche; a richiesta anche mandati e portale) da un utente a un altro
