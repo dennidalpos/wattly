@@ -1,5 +1,5 @@
 /** Raccoglie le segnalazioni di "Da sanare" per i clienti che l'utente può vedere (regole in shared/src/issues.ts). */
-import { clientIssues, contractIssues, issueKey, mapIssues, supplyIssues, type Issue, type IssueArea, type IssueCode, type IssueLevel } from '../../../shared/src/issues.js';
+import { clientIssues, contractIssues, issueKey, mapIssues, SIGNED_CATEGORIES, supplyIssues, type Issue, type IssueArea, type IssueCode, type IssueLevel } from '../../../shared/src/issues.js';
 import { provincesOfComune } from '../../../shared/src/comuni-belfiore.js';
 import { sqlite } from '../db/connection.js';
 import { canAccessAll, type AuthUser } from '../middleware/auth.js';
@@ -38,7 +38,8 @@ export function issueGroups(user: AuthUser, scope: Scope, clientId?: number): Is
   // Numeri interi già verificati: si possono scrivere nell'SQL
   const mine = `${all ? '' : ` AND cl.assigned_agent_id = ${Number(user.id)}`}${clientId ? ` AND cl.id = ${Number(clientId)}` : ''}`;
   const rows = (sql: string) => (sqlite.prepare(sql).all() as Row[]).map(camel);
-  const clients = new Map(rows(`SELECT cl.*, u.full_name AS agent_name FROM clients cl LEFT JOIN users u ON u.id = cl.assigned_agent_id WHERE 1=1${mine}`).map((c) => [Number(c.id), c]));
+  const clients = new Map(rows(`SELECT cl.*, u.full_name AS agent_name,
+    EXISTS (SELECT 1 FROM media_files m WHERE m.client_id = cl.id AND m.category IN (${SIGNED_CATEGORIES.map((x) => `'${x}'`).join(',')})) AS signed_form FROM clients cl LEFT JOIN users u ON u.id = cl.assigned_agent_id WHERE 1=1${mine}`).map((c) => [Number(c.id), c]));
   const accepted = new Set((sqlite.prepare('SELECT client_id, issue_key FROM accepted_issues').all() as Array<{ client_id: number; issue_key: string }>).map((a) => `${a.client_id}|${a.issue_key}`));
   const today = localDay();
 

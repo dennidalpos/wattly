@@ -12,7 +12,12 @@ export type IssueArea = 'cliente' | 'utenza' | 'pratica';
 export type WrongKey = 'cfDiverso' | 'comuneProvincia' | 'comuneProvinciaFornitura' | 'dateDocumento' | 'cfErrato' | 'pivaErrata' | 'ibanErrato' | 'telefonoErrato' | 'emailErrata' | 'capErrato' | 'provinciaErrata' | 'codiceUtenzaErrato' | 'clienteDoppio' | 'utenzaDoppia' | 'praticaScaduta';
 /** Indirizzo di fornitura cercato sulla mappa e non trovato con esattezza. */
 export type MapKey = 'indirizzoNonTrovato' | 'indirizzoSoloVia';
-export type IssueCode = MissingKey | WrongKey | MapKey;
+/** Consenso privacy spuntato senza un contratto o una privacy firmata tra gli allegati. */
+export type ConsentKey = 'consensoSenzaModulo';
+export type IssueCode = MissingKey | WrongKey | MapKey | ConsentKey;
+
+/** Allegati che provano il consenso. La scheda raccolta dati no: Wattly la allega anche quando non è firmata. */
+export const SIGNED_CATEGORIES = ['PDA_FIRMATA', 'PRIVACY_FIRMATA'] as const;
 
 export interface Issue {
   code: IssueCode;
@@ -44,6 +49,7 @@ function wrongPlace(comune: unknown, prov: unknown, provincesOf?: ProvincesOf): 
   return real.length > 0 && !real.includes(p) ? `${c} (${p})` : null;
 }
 
+/** `signedForm` (c'è un allegato firmato) lo aggiunge chi legge gli allegati: senza, il consenso non si giudica. */
 export function clientIssues(c: Row, provincesOf?: ProvincesOf): Issue[] {
   const one = (code: WrongKey, detail: string | null): Issue[] => (detail ? [{ code, level: 'correggere', area: 'cliente', ref: c.id, detail }] : []);
   const priv = c.clientType === 'PRIVATE';
@@ -65,7 +71,8 @@ export function clientIssues(c: Row, provincesOf?: ProvincesOf): Issue[] {
     ...wrong('emailErrata', [c.email, validateEmail], [c.emailAmm, validateEmail], [c.pec, validateEmail]),
     ...wrong('capErrato', [c.residenzaCap, validateCAP]),
     ...wrong('provinciaErrata', [c.residenzaProv, validateProv]),
-    ...missing(missingClient(c), 'cliente', c.id)
+    ...missing(missingClient(c), 'cliente', c.id),
+    ...(c.consensoPrivacy && c.signedForm !== undefined && !c.signedForm ? [{ code: 'consensoSenzaModulo', level: 'completare', area: 'cliente', ref: c.id, detail: '' } as Issue] : [])
   ];
 }
 

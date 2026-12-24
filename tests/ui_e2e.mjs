@@ -672,6 +672,19 @@ try {
       await p.fill('Codice fiscale', 'RSSMRA80A01F205X');
       await p.see('Non corrisponde a: cognome, nome');
       await p.click('button', 'Annulla modifiche');
+      // Consenso privacy: segnalato finché non si carica il modulo firmato accanto ai consensi
+      await M.call('PUT', `/api/clients/${id}`, { consensoPrivacy: true });
+      await p.goto(`${srv.base}/clienti/${id}`);
+      const consent = "[...document.querySelectorAll('main details li')].some((x) => x.textContent.includes('Consenso privacy senza contratto o privacy firmata'))";
+      await p.until(consent, 'consenso senza modulo firmato in Da sanare');
+      const signed = path.join(DATA, 'privacy.pdf');
+      fs.writeFileSync(signed, '%PDF-1.4 prova');
+      await p.eval("[...document.querySelectorAll('main form h3')].find((h) => h.textContent === 'Consensi firmati').parentElement.querySelector('input[type=file]').id = 'privacy-file'");
+      await p.upload('#privacy-file', [signed]);
+      await p.see('Allegato caricato.');
+      await p.until(`!${consent}`, 'modulo caricato: segnalazione tolta');
+      const after = await card();
+      check(after.media.some((x) => x.category === 'PRIVACY_FIRMATA') && Boolean(after.client.consensoPrivacy), 'privacy firmata caricata accanto ai consensi: segnalazione tolta, consenso invariato');
       // Nota corretta ed eliminata
       await p.goto(`${srv.base}/clienti/${id}/cronologia`);
       await p.click('button', 'Modifica Nota sbagliata');

@@ -20,6 +20,7 @@ export const MEDIA_CATEGORIES = [
   { value: 'BOLLETTA_LUCE', label: tr('Bolletta luce') },
   { value: 'BOLLETTA_GAS', label: tr('Bolletta gas') },
   { value: 'PDA_FIRMATA', label: tr('Contratto firmato') },
+  { value: 'PRIVACY_FIRMATA', label: tr('Privacy firmata') },
   { value: 'PDA_PRECOMPILATA', label: tr('PDA da firmare') },
   { value: 'CTE_RINNOVO_PMU', label: tr('CTE / rinnovo') },
   { value: 'MODULO_IVA_ACCISE', label: tr('Modulo IVA / accise') },

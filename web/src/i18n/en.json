@@ -2072,6 +2072,8 @@
   "sesso": "sex",
   "Non corrisponde a: {{list}}. Controlla il codice o i dati.": "Does not match: {{list}}. Check the code or the details.",
   "Consensi firmati": "Signed consents",
+  "Privacy firmata": "Signed privacy form",
+  "Consenso privacy senza contratto o privacy firmata": "Privacy consent without a signed contract or privacy form",
   "Trattamento dei dati (privacy)": "Data processing (privacy)",
   "Altri dati (chiesti solo da alcuni fornitori)": "Other details (required only by some suppliers)",
   "Quello registrato è scaduto: per firmare serve un documento valido.": "The one on record has expired: a valid document is needed to sign.",

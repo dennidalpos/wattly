@@ -50,6 +50,23 @@ test('dati validi che si contraddicono: segnalati, non bloccati', async () => {
   // Un comune fuori elenco (soppresso, estero, frazione) non si giudica
   assert.ok(!of({ residenzaComune: 'FRAZIONE INVENTATA', residenzaProv: 'PA' }).includes('comuneProvincia' as never));
 });
+test('consenso privacy: segnalato solo se spuntato e senza un allegato firmato', () => {
+  const find = (clientId: number) => issueGroups(user(ids.anna, true), null, clientId).find((g) => g.code === 'consensoSenzaModulo');
+  const attach = (category: string) => add('media_files', { client_id: ids.due, category, original_name: 'a.pdf', stored_path: `${category}.pdf`, mime_type: 'application/pdf' });
+  sqlite.prepare('UPDATE clients SET consenso_privacy = (id = ?)').run(ids.due);
+  assert.equal(find(ids.uno), undefined, 'non spuntato');
+  assert.equal(find(ids.due)?.level, 'completare');
+  attach('MODULO_UNIVERSALE_PDF');
+  assert.ok(find(ids.due), 'la scheda raccolta dati può non essere firmata');
+  for (const category of ['PDA_FIRMATA', 'PRIVACY_FIRMATA']) {
+    const id = attach(category);
+    assert.equal(find(ids.due), undefined, category);
+    sqlite.prepare('DELETE FROM media_files WHERE id = ?').run(id);
+  }
+  assert.equal(acceptIssue(user(ids.anna, true), null, ids.due, 'consensoSenzaModulo', true), 1);
+  assert.equal(find(ids.due)?.accepted, true);
+  assert.equal((sqlite.prepare('SELECT consenso_privacy AS c FROM clients WHERE id = ?').get(ids.due) as { c: number }).c, 1, 'il consenso salvato non cambia');
+});
 test('pratiche: lo storico delle bollette e le pratiche finite non chiedono mandato né firma', () => {
   assert.deepEqual(contractIssues({ id: 1, operationType: 'STORICO_BOLLETTA', status: 'ATTIVO', expiryDate: '2027-01-01' }, '2026-12-23'), []);
   assert.deepEqual(contractIssues({ id: 1, operationType: 'SWITCH', status: 'KO' }, '2026-12-23'), []);

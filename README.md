@@ -147,7 +147,7 @@ supply codes. The mailbox password is stored encrypted and must be entered again
 | **Today** | Only what needs action: KO contracts (from the portal and entered by hand), status changes, supplies, identity documents, mandates and their documents about to expire. On a new installation it shows the **Getting started**, which stay in the user menu; once completed (or hidden) they do not come back, from any PC, until Wattly starts again without data. |
 | **Clients** | View, update and add clients. The steps at the top of each record (details, supply, check, PDA, contract, outcome) highlight the next one (the PDA only if there are templates) for the client's situation: new contract, KO, renewal due, signed and to be uploaded, waiting for the outcome, expired document. Tabs: details, supplies, contracts, notes and history, attachments. A new client can also be started from a bill. |
 | **Supply map** | The clients' supplies on an OpenStreetMap map. |
-| **To fix** | Everything wrong or missing in the records, in three levels: *To correct* (invalid codes, possible duplicates, expired contracts to renew or close), *To complete* (contacts, addresses, POD/PDR, mandate, addresses not found on the map) and *Optional*. |
+| **To fix** | Everything wrong or missing in the records, in three levels: *To correct* (invalid codes, possible duplicates, expired contracts to renew or close), *To complete* (contacts, addresses, POD/PDR, mandate, privacy consent without a signed form, addresses not found on the map) and *Optional*. |
 | **Sales** | *Offers and CTE* with the forms, *Check before signing*, *Pre-filled PDAs*, *Data collection form*, *Suppliers and rules*. |
 | **Contracts** | *Expiry schedule* (supplies with an expiry date, nearest first; already expired at the bottom; above them, mandates and documents about to end), *Contracts* (all), *Status on the portal*, *Summary* (totals of clients, expiries and contracts; commissions with the same figures as *Commissions*). |
 | **Earnings** | *Commissions* (paid, to be invoiced, in progress, lost to a KO; with a portal connected, also the totals counted as on its dashboard), *Plans from the portal*, *Mandate plans* entered by hand when no portal is connected. |
@@ -216,6 +216,7 @@ and are never part of this repository.
 **To fix**: the menu shows how many things are wrong. There is one row per client with everything to fix; each problem opens the right tab of the client. *Accept as is* takes that problem off the list, and it comes back if
 the value changes and is still wrong. The client record shows the same notice. Past supplies read from a bill are not asked for a mandate or signature date.
 A new contract saved without a signature date stays without one and is listed here.
+A ticked privacy consent is listed here until the attachments include a *Signed contract* or a *Signed privacy form*, uploaded in the client details next to the consents. The data collection form is not enough, because it may be unsigned. The saved consent is not changed.
 
 **Addresses**: while you type a street, addresses already in Wattly are suggested; **Search** or Enter asks OpenStreetMap, and the result you pick fills in everything.
 If it is not found, type it by hand. There is no search at every letter because OpenStreetMap's rules forbid it.

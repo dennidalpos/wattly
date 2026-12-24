@@ -166,6 +166,7 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
   const docTipo = form[k.docTipo] || '';
   const idDocs = media.filter((m) => ID_DOC_CATEGORIES.includes(m.category));
   const visure = media.filter((m) => m.category === 'VISURA_CAMERALE');
+  const privacyForms = media.filter((m) => m.category === 'PRIVACY_FIRMATA');
   const check = (label: string, key: string) => (
     <Checkbox checked={Boolean(form[key])} onChange={(e) => setF(key, e.target.checked)} className="font-medium">{label}</Checkbox>
   );
@@ -290,7 +291,7 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
         </F>
       </Block>
 
-      <Block title={tr('Consensi firmati')}>
+      <Block title={tr('Consensi firmati')} aside={<AttachmentBox clientId={clientId} title={tr('Privacy firmata')} items={privacyForms} uploadCategory="PRIVACY_FIRMATA" onChanged={onMediaChanged} />}>
         {check(tr('Trattamento dei dati (privacy)'), 'consensoPrivacy')}
         {check(tr('Consenso marketing'), 'consensoMarketing')}
         {check(tr('Consenso profilazione'), 'consensoProfilazione')}

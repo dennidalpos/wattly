@@ -1,4 +1,4 @@
-import type { IssueArea, IssueCode, IssueLevel, MapKey, WrongKey } from '@shared/issues';
+import type { ConsentKey, IssueArea, IssueCode, IssueLevel, MapKey, WrongKey } from '@shared/issues';
 import { MISSING_LABEL } from '../components/useConfirmMissing';
 import { api } from '../api/client';
 import { fmtDate } from './format';
@@ -20,16 +20,17 @@ export interface IssueGroup {
   other?: { id: number | null; name: string | null };
 }
 
-const WRONG: Record<WrongKey | MapKey, string> = {
+const WRONG: Record<WrongKey | MapKey | ConsentKey, string> = {
   cfDiverso: tr('Codice fiscale e dati della persona non corrispondono'), comuneProvincia: tr('Comune e provincia non corrispondono'),
   comuneProvinciaFornitura: tr('Comune e provincia della fornitura non corrispondono'), dateDocumento: tr('Documento: la scadenza è prima del rilascio'),
   cfErrato: tr('Codice fiscale errato'), pivaErrata: tr('Partita IVA errata'), ibanErrato: tr('IBAN errato'), telefonoErrato: tr('Telefono errato'),
   emailErrata: tr('Email errata'), capErrato: tr('CAP errato'), provinciaErrata: tr('Provincia errata'), codiceUtenzaErrato: tr('POD / PDR errato'),
   clienteDoppio: tr('Possibile cliente doppio'), utenzaDoppia: tr('POD / PDR anche in un\'altra scheda'), praticaScaduta: tr('Contratto scaduto: da rinnovare o chiudere'),
-  indirizzoNonTrovato: tr('Indirizzo di fornitura non trovato sulla mappa'), indirizzoSoloVia: tr('Civico della fornitura non trovato sulla mappa')
+  indirizzoNonTrovato: tr('Indirizzo di fornitura non trovato sulla mappa'), indirizzoSoloVia: tr('Civico della fornitura non trovato sulla mappa'),
+  consensoSenzaModulo: tr('Consenso privacy senza contratto o privacy firmata')
 };
 
-export const issueLabel = (code: IssueCode): string => (code in WRONG ? WRONG[code as WrongKey | MapKey] : MISSING_LABEL[code as keyof typeof MISSING_LABEL]);
+export const issueLabel = (code: IssueCode): string => (code in WRONG ? WRONG[code as keyof typeof WRONG] : MISSING_LABEL[code as keyof typeof MISSING_LABEL]);
 
 /** Dove si sistema: la linguetta giusta della scheda cliente. */
 export const issueTo = (g: IssueGroup): string => `/clienti/${g.clientId}${g.area === 'utenza' ? '/utenze' : g.area === 'pratica' ? '/pratiche' : ''}`;
