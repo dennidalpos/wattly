@@ -699,6 +699,8 @@ try {
       // Pratica: offerta e motivo del KO dal pannello, poi eliminata
       await p.goto(`${srv.base}/clienti/${id}/pratiche`);
       await p.click('button', 'Modifica');
+      // Anche l'elenco ha un filtro "Stato": si aspetta il pannello, altrimenti la scelta finisce lì
+      await p.until("!!document.querySelector('dialog[open] #contract-quick-edit')", 'pannello di modifica');
       await p.choose('Stato', 'KO');
       await p.fill('Motivo del KO', 'Dati errati');
       await p.fill('Offerta / CTE', 'Offerta corretta');
@@ -707,6 +709,7 @@ try {
       const k = (await card()).contracts[0];
       check(k.koReason === 'Dati errati' && k.offerName === 'Offerta corretta' && k.supplierId === suppliers[0].id, 'pratica: offerta e motivo del KO modificati', JSON.stringify([k.koReason, k.offerName]));
       await p.click('button', 'Modifica');
+      await p.until("!!document.querySelector('dialog[open] #contract-quick-edit')", 'pannello di modifica');
       await p.click('button', 'Elimina');
       await p.see('Eliminare la pratica?');
       await p.click('button', 'Elimina');
