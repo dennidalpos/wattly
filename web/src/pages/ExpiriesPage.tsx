@@ -23,7 +23,7 @@ const expiryOrder = (c: ContractRow) => {
 };
 const COLUMNS = ['expiryDate', 'clientName', 'commodity', 'supplierName', 'supplyAddress', 'status', 'signDate', 'operationType', 'mandateChannel', 'agentName', 'notes'].map((k) => {
   const col = CONTRACT_COLUMNS.find((c) => c.key === k)!;
-  if (k === 'expiryDate') return { ...col, sortValue: expiryOrder };
+  if (k === 'expiryDate') return { ...col, className: 'whitespace-nowrap', sortValue: expiryOrder };
   // Qui ci sono solo forniture attive o scadute: lo dice già la data
   return k === 'signDate' || k === 'status' ? { ...col, defaultVisible: false } : col;
 });

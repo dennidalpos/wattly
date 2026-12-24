@@ -31,10 +31,10 @@ export function ClientIssues({ clientId, data }: { clientId: number; data: unkno
     <details className={`rounded-md border text-xs ${wrong ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
       <summary className="cursor-pointer px-3 py-2 font-medium">{tr('Da sanare')}: {parts.join(', ')}</summary>
       <ul className="border-t border-line bg-white text-slate-700 divide-y divide-line rounded-b-md">
-        {issues.map((g) => (
+        {issues.map((g, i) => (
           <li key={g.code} className="flex flex-wrap items-center justify-between gap-x-3 px-3 py-1.5">
             <div className="flex min-w-0 flex-1 flex-col gap-x-3 gap-y-0.5 sm:flex-row">
-              <IssueKindTag kind={issueKind(g.code)} className="sm:w-40" />
+              <IssueKindTag kind={issueKind(g.code)} repeated={i > 0 && issueKind(issues[i - 1].code) === issueKind(g.code)} className="sm:w-40" />
               <div className="min-w-0 break-words">
                 <Link to={issueTo(g)} onClick={(e) => guardLink(e, issueTo(g))} className="font-semibold text-brand-strong hover:underline">{issueLabel(g.code)}</Link>
                 {issueDetail(g) && <span className="text-muted"> · {issueDetail(g)}</span>}{g.addresses?.map((a) => <MapButton key={a} address={a} />)}

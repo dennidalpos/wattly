@@ -39,13 +39,13 @@ function byClient(issues: IssueGroup[]): ClientIssueRow[] {
 }
 
 /** Un problema: porta alla linguetta dove si sistema, con il dettaglio e il pulsante per accettarlo. */
-function IssueLine({ g, onAccept }: { g: IssueGroup; onAccept: (g: IssueGroup) => Promise<void> }) {
+function IssueLine({ g, repeated, onAccept }: { g: IssueGroup; repeated: boolean; onAccept: (g: IssueGroup) => Promise<void> }) {
   const detail = issueDetail(g);
   const action = g.accepted ? tr('Rimetti in elenco') : tr('Va bene così');
   return (
     <li className="flex items-start justify-between gap-3">
       <div className="flex min-w-0 flex-1 flex-col gap-x-3 gap-y-0.5 xl:flex-row">
-        <IssueKindTag kind={issueKind(g.code)} className="xl:w-40" />
+        <IssueKindTag kind={issueKind(g.code)} repeated={repeated} className="xl:w-40" />
         <div className="min-w-0 break-words">
           <Link to={issueTo(g)} className="inline-block max-md:py-1 text-slate-900 hover:underline">{issueLabel(g.code)}</Link>
           {g.refs.length > 1 && g.area !== 'cliente' && <span className="text-muted"> × {g.refs.length}</span>}
@@ -64,7 +64,7 @@ function LevelSection({ level, issues, wide, onAccept }: { level: (typeof LEVELS
   const rows = useMemo(() => byClient(issues), [issues]);
   const columns = useMemo<DataColumn<ClientIssueRow, 'client' | 'issue' | 'agent'>[]>(() => [
     { key: 'client', label: tr('Cliente'), required: true, primary: true, className: 'md:w-64', sortValue: (r) => r.clientName, render: (r) => <Link to={`/clienti/${r.clientId}`} className="inline-block max-md:py-1 font-semibold text-brand-strong hover:underline">{r.clientName}</Link> },
-    { key: 'issue', card: 'line', label: tr('Cosa sistemare'), sortValue: (r) => issueLabel(r.issues[0].code), render: (r) => <ul className="max-w-2xl space-y-1.5">{r.issues.map((g) => <IssueLine key={`${g.code}-${g.accepted}`} g={g} onAccept={onAccept} />)}</ul> },
+    { key: 'issue', card: 'line', label: tr('Cosa sistemare'), sortValue: (r) => issueLabel(r.issues[0].code), render: (r) => <ul className="max-w-2xl space-y-1.5">{r.issues.map((g, i) => <IssueLine key={`${g.code}-${g.accepted}`} g={g} repeated={i > 0 && issueKind(r.issues[i - 1].code) === issueKind(g.code)} onAccept={onAccept} />)}</ul> },
     ...(wide ? [{ key: 'agent' as const, card: 'inline' as const, label: tr('Agente'), className: 'md:w-48 text-slate-600', sortValue: (r: ClientIssueRow) => r.agentName || '', render: (r: ClientIssueRow) => r.agentName || '—' }] : [])
   ], [wide, onAccept]);
   const table = useDataTable({ rows, columns, rowKey: (r) => r.clientId, sortPersistKey: `issues.${level.key}`, defaultSort: { key: 'client' } });

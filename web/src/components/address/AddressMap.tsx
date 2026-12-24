@@ -92,6 +92,12 @@ function AddressMapDialog({ address, onClose }: { address: string; onClose: () =
   );
 }
 
+/** Indirizzo con la puntina accanto all'ultima parola: a capo non resta mai da sola. */
+export function AddressText({ address }: { address: string }) {
+  const cut = address.lastIndexOf(' ') + 1;
+  return <>{address.slice(0, cut)}<span className="whitespace-nowrap">{address.slice(cut)} <MapButton address={address} /></span></>;
+}
+
 /** Icona accanto a un indirizzo; assente se la mappa è spenta o se manca il comune. */
 export function MapButton({ address, labelled = false }: { address?: string | null; labelled?: boolean }) {
   const open = useContext(MapContext);

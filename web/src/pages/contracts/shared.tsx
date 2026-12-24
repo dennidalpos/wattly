@@ -5,7 +5,7 @@ import { OPERATION_CODES } from '@shared/contract-values';
 import { api, fieldErrorOf, type FieldError } from '../../api/client';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { OriginTag } from '../../context/ScopeContext';
-import { MapButton } from '../../components/address/AddressMap';
+import { AddressText } from '../../components/address/AddressMap';
 import { SupplierLogo } from '../../components/suppliers/SupplierLogo';
 import { CommodityBadge } from '../../components/records/CommodityBadge';
 import { channelLabel, CONTRACT_STATUSES, operationLabel, StatusBadge, statusLabel } from '../../components/records/StatusBadge';
@@ -69,7 +69,7 @@ export function SupplierCell({ name, offer, origin, always }: { name: string; of
 /** Colonne comuni ai due elenchi; ogni pagina sceglie ordine e visibilità. */
 export const CONTRACT_COLUMNS: DataColumn<ContractRow, ContractCol>[] = ([
     {
-      key: 'expiryDate', card: 'aside', label: tr('Scadenza'), className: 'whitespace-nowrap',
+      key: 'expiryDate', card: 'aside', label: tr('Scadenza'),
       sortValue: (c) => c.expiryDate || (c.isIndefinite ? '9998-12-31' : '9999-12-31'),
       render: (c) => <span className="text-slate-900">{c.expiryDate ? <DateText value={c.expiryDate} relative={['ATTIVO', 'SCADUTO'].includes(c.status)} /> : (c.isIndefinite ? tr('Indeterminato') : tr('Da attivazione'))}</span>
     },
@@ -92,7 +92,7 @@ export const CONTRACT_COLUMNS: DataColumn<ContractRow, ContractCol>[] = ([
         </>
       )
     },
-    { key: 'supplyAddress', card: 'line', label: tr('Indirizzo fornitura'), className: 'max-w-[260px]', sortValue: (c) => c.supplyAddress || '', render: (c) => c.supplyAddress ? <>{c.supplyAddress} <MapButton address={c.supplyAddress} /></> : <span className="text-muted">—</span> },
+    { key: 'supplyAddress', card: 'line', label: tr('Indirizzo fornitura'), className: 'max-w-[260px] min-[90rem]:min-w-37', sortValue: (c) => c.supplyAddress || '', render: (c) => c.supplyAddress ? <AddressText address={c.supplyAddress} /> : <span className="text-muted">—</span> },
     {
       key: 'supplierName', card: 'line', label: tr('Fornitore / Offerta'), sortValue: (c) => c.supplierName,
       render: (c) => <SupplierCell name={c.supplierName} offer={c.offerName} origin={c.origin} />
@@ -100,9 +100,9 @@ export const CONTRACT_COLUMNS: DataColumn<ContractRow, ContractCol>[] = ([
     { key: 'operationType', label: tr('Operazione'), defaultVisible: false, sortValue: (c) => c.operationType || '', render: (c) => operationLabel(c.operationType) },
     { key: 'status', card: 'inline', label: tr('Stato'), sortValue: (c) => c.status, render: (c) => <StatusBadge status={c.status} /> },
     {
-      key: 'commission', label: tr('Provv.'), className: 'tabular-nums whitespace-nowrap',
+      key: 'commission', label: tr('Provv.'), align: 'right', className: 'tabular-nums whitespace-nowrap',
       sortValue: (c) => c.commissionPaid ?? c.commissionExpected ?? -1,
-      render: (c) => c.commissionPaid ? fmtEuro(c.commissionPaid) : c.commissionExpected ? <span title={tr('Provvigione attesa')}>({fmtEuro(c.commissionExpected)})</span> : '—'
+      render: (c) => c.commissionPaid ? fmtEuro(c.commissionPaid) : c.commissionExpected ? <>{fmtEuro(c.commissionExpected)}<div className="text-xs text-muted max-md:inline max-md:ml-1">{tr('attesa')}</div></> : '—'
     },
     { key: 'mandateChannel', label: tr('Mandato / canale'), defaultVisible: false, sortValue: (c) => c.mandateChannel || '', render: (c) => channelLabel(c.mandateChannel) },
     { key: 'agentName', label: tr('Agente'), defaultVisible: false, className: 'text-slate-600', sortValue: (c) => c.agentName || '', render: (c) => c.agentName || '—' },

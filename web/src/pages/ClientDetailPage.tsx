@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, Copy, FileText, Trash2 } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, Copy, FileText, Trash2 } from 'lucide-react';
 import { api } from '../api/client';
 import { useConfirm } from '../components/ui/ConfirmDialog';
 import { ContactBar, EmailLink, PhoneLinks } from '../components/records/ContactLinks';
 import { ClientTypeLabel } from '../components/records/StatusBadge';
-import { Button, buttonClass, LoadError, PageSkeleton, TabBar, tabClass, useAllowLeave, useGuardedLink, useToast, useUnsavedChanges, useUnsavedLabels } from '../components/ui';
+import { Menu, MenuItem, Button, buttonClass, LoadError, PageSkeleton, TabBar, tabClass, useAllowLeave, useGuardedLink, useToast, useUnsavedChanges, useUnsavedLabels } from '../components/ui';
 import { fmtDate } from '../lib/format';
 import { copyText } from '../lib/clipboard';
 import { ClientAnagraficaTab } from './client/ClientAnagraficaTab';
@@ -181,7 +181,9 @@ export function ClientDetailPage() {
             <FileText className="w-4 h-4" />
             {tr('Scheda raccolta dati')}
           </Link>
-          <Button onClick={() => void removeClient()} className="text-rose-700"><Trash2 className="w-4 h-4" aria-hidden="true" /> {tr('Elimina cliente')}</Button>
+          <Menu label={tr('Altre azioni')} variant="secondary" size="md" trigger={<>{tr('Altre azioni')} <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" /></>}>
+            <MenuItem danger onClick={() => void removeClient()} icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}>{tr('Elimina cliente')}</MenuItem>
+          </Menu>
         </div>
       </div>
 
