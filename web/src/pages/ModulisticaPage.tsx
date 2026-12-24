@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle, CheckCircle2, Download, ExternalLink, FileSpreadsheet, FileText, RotateCcw,
@@ -8,11 +8,12 @@ import { api, can } from '../api/client';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { useAuth } from '../context/AuthContext';
 import { ColumnPicker } from '../components/ui/ColumnPicker';
+import { HubHeader } from '../components/layout/TabHub';
 import { useConfirm } from '../components/ui/ConfirmDialog';
 import { canPreview, FilePreview } from '../components/files/FilePreview';
 import { OriginTag } from '../context/ScopeContext';
 import { SupplierLogo } from '../components/suppliers/SupplierLogo';
-import { Button, buttonClass, DataTable, DateText, EmptyState, Field, Input, LoadError, SearchInput, Select, SidePanel, Stat, StatRow, useDataTable, useFormSnapshot, useToast, type DataColumn, cardClass } from '../components/ui';
+import { Button, buttonClass, DataTable, DateText, EmptyState, Field, FilterBar, Input, LoadError, Select, SidePanel, Stat, StatRow, useDataTable, useFormSnapshot, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
 import { fmtDateTime, fmtDayOf } from '../lib/format';
 import { useDownload } from '../components/files/useDownload';
 import { tr } from '../i18n';
@@ -67,7 +68,6 @@ function Thumb({ it }: { it: ModulisticaItem }) {
 }
 
 const CATEGORIES = [
-  { value: '', label: tr('Tutte le categorie') },
   { value: 'CTE', label: tr('CTE e offerte') },
   { value: 'PDA', label: tr('PDA / Contratti') },
   { value: 'VADEMECUM', label: tr('Vademecum / Zone / REMI') },
@@ -135,9 +135,11 @@ export function ModulisticaPage() {
     }
   }, [supplierSlug, category, statusFilter, fileTypeFilter, q]);
 
+  // Una breve attesa, così scrivendo non parte una ricerca per lettera
   useEffect(() => {
-    void load();
-  }, [supplierSlug, category, statusFilter, fileTypeFilter]); // eslint-disable-line react-hooks/exhaustive-deps -- il testo si cerca con «Cerca», non a ogni lettera
+    const t = setTimeout(() => void load(), 200);
+    return () => clearTimeout(t);
+  }, [load]);
 
   /** Catalogo + fornitori trovati nei documenti (es. scaricati dal portale), senza doppioni, in ordine alfabetico. */
   const supplierOptions = useMemo(() => {
@@ -152,11 +154,6 @@ export function ModulisticaPage() {
     for (const it of data?.items || []) if (it.fileType) s.add(it.fileType.toUpperCase());
     return Array.from(s).sort();
   }, [data?.items]);
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    void load();
-  };
 
   const handleUploadDoc = async (file: File | null) => {
     if (!file) return;
@@ -195,6 +192,18 @@ export function ModulisticaPage() {
   }, [confirm, toast, load]);
 
   const canManage = can(user, 'modulistica.manage');
+  const filters: FilterDef[] = [
+    { key: 'supplier', label: tr('Fornitore'), value: supplierSlug, onChange: setSupplierSlug, allLabel: tr('Tutti i fornitori'), primary: true, options: supplierOptions.map((s) => ({ value: s.slug, label: s.label })) },
+    { key: 'category', label: tr('Categoria'), value: category, onChange: setCategory, allLabel: tr('Tutte le categorie'), primary: true, options: CATEGORIES },
+    {
+      key: 'status', label: tr('Scadenza'), value: statusFilter, onChange: setStatusFilter, allLabel: tr('Tutte le scadenze'), primary: true,
+      options: [
+        { value: 'VALIDA', label: tr('Solo valide') }, { value: 'IN_SCADENZA', label: tr('In scadenza (≤ 30 gg)') },
+        { value: 'SCADUTA', label: tr('Scadute') }, { value: 'ND', label: tr('Senza scadenza esplicita') }
+      ]
+    },
+    { key: 'fileType', label: tr('Formato'), value: fileTypeFilter, onChange: setFileTypeFilter, allLabel: tr('Tutti i formati'), options: fileTypes.map((t) => ({ value: t, label: t })) }
+  ];
   const resetFilters = () => { setSupplierSlug(''); setCategory(''); setStatusFilter(''); setFileTypeFilter(''); setQ(''); };
 
   // Tabella unica (lotto v13): chiave 'modulistica' mantenuta (anche la colonna Azioni, già nelle preferenze salvate)
@@ -261,23 +270,14 @@ export function ModulisticaPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-xs text-muted">
-            {data?.lastUpdate && tr('Aggiornato al {{v}}', { v: fmtDateTime(data.lastUpdate) })}
-          </p>
-        </div>
-
-        {canManage && (
-          <Button
-            onClick={() => { upSnap.markSaved(); setShowUpload(true); }}
-            variant="primary"
-          >
-            <Upload className="w-4 h-4" />
-            {tr('Carica documento o CTE')}
+      <HubHeader
+        subtitle={data?.lastUpdate && tr('Aggiornato al {{v}}', { v: fmtDateTime(data.lastUpdate) })}
+        actions={canManage && (
+          <Button onClick={() => { upSnap.markSaved(); setShowUpload(true); }} variant="primary">
+            <Upload className="w-4 h-4" /> {tr('Carica documento o CTE')}
           </Button>
         )}
-      </div>
+      />
 
       <SidePanel open={showUpload && canManage} title={tr('Carica un documento')} subtitle={tr('Scegli di chi è e che cos\'è, poi il file: si carica subito.')} onClose={closeUpload}>
         <div className="space-y-3">
@@ -294,7 +294,7 @@ export function ModulisticaPage() {
           </div>
           <Field label={tr('Categoria')}>
             <Select value={upCategory} onChange={(e) => setUpCategory(e.target.value)}>
-              {CATEGORIES.filter((c) => c.value).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+              {CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
             </Select>
           </Field>
           <Field label={tr('Scadenza CTE (opzionale)')}>
@@ -317,67 +317,15 @@ export function ModulisticaPage() {
         </StatRow>
       )}
 
-      {/* Filtri */}
-      <form onSubmit={handleSearch} className="flex flex-wrap items-center gap-2.5 text-xs">
-        <Select
-          aria-label={tr('Fornitore')}
-          value={supplierSlug}
-          onChange={(e) => setSupplierSlug(e.target.value)}
-          className="w-full md:w-40"
-        >
-          <option value="">{tr('Tutti i fornitori')}</option>
-          {supplierOptions.map((s) => <option key={s.slug} value={s.slug}>{s.label}</option>)}
-          {supplierSlug && !supplierOptions.some((s) => s.slug === supplierSlug) && <option value={supplierSlug}>{supplierSlug}</option>}
-        </Select>
-
-        <Select
-          aria-label={tr('Categoria')}
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          className="w-full md:w-40"
-        >
-          {CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-        </Select>
-
-        <Select
-          aria-label={tr('Scadenza')}
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="w-full md:w-40"
-        >
-          <option value="">{tr('Tutti gli stati scadenza')}</option>
-          <option value="VALIDA">{tr('Solo valide')}</option>
-          <option value="IN_SCADENZA">{tr('In scadenza (≤ 30 gg)')}</option>
-          <option value="SCADUTA">{tr('Scadute')}</option>
-          <option value="ND">{tr('Senza scadenza esplicita')}</option>
-        </Select>
-
-        <Select
-          aria-label={tr('Formato')}
-          value={fileTypeFilter}
-          onChange={(e) => setFileTypeFilter(e.target.value)}
-          className="w-full md:w-40"
-        >
-          <option value="">{tr('Tutti i formati')}</option>
-          {fileTypes.map((ft) => <option key={ft} value={ft}>{ft}</option>)}
-        </Select>
-
-        <div className="flex flex-1 basis-96 gap-2.5">
-          <SearchInput label={tr('Cerca nome CTE, codice, cartella...')} className="flex-1"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder={tr('Cerca nome CTE, codice, cartella...')}
-            />
-          <Button type="submit">{tr('Cerca')}</Button>
-          <Button
-            onClick={resetFilters}
-            title={tr('Reset filtri')}
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-          </Button>
-          <ColumnPicker cols={table.cols} />
-        </div>
-      </form>
+      <FilterBar
+        search={{ value: q, onChange: setQ, placeholder: tr('Cerca nome CTE, codice, cartella...'), label: tr('Cerca nei documenti') }}
+        filters={filters}
+        resultCount={table.rows.length}
+        onReset={resetFilters}
+        compact
+      >
+        <ColumnPicker cols={table.cols} />
+      </FilterBar>
 
       {preview && (
         <FilePreview name={preview.fileName} viewUrl={`/api/modulistica/${preview.id}/view`} downloadUrl={`/api/modulistica/${preview.id}/download`} originalUrl={preview.boxUrl} onClose={() => setPreview(null)} />

@@ -270,7 +270,7 @@ try {
       await p.fill('Utente o email', 'agente');
       await p.fill('Password', 'sbagliata');
       await p.click('button', 'Accedi');
-      await p.until("!!document.querySelector('form .text-rose-700')", 'errore di accesso');
+      await p.until("!!document.querySelector('form [role=alert]')", 'errore di accesso');
       check(true, 'password sbagliata: errore nella pagina di accesso');
       await p.fill('Password', 'AgenteProva2027');
       await p.press('Enter');
@@ -716,6 +716,7 @@ try {
       await p.see('Pratica eliminata.');
       check((await card()).contracts.length === 0, 'pratica eliminata');
       // Cliente eliminato: torna all'elenco
+      await p.click('button', 'Altre azioni');
       await p.click('button', 'Elimina cliente');
       await p.see('Con il cliente vengono eliminati');
       await p.click('button', 'Elimina cliente');
@@ -1337,6 +1338,7 @@ try {
       };
       const preview = async () => { await open(`${card}/allegati`)(); await p.click('button', 'Anteprima altro-scarico.pdf'); await p.until("!!document.querySelector('dialog[open]')", 'anteprima aperta'); };
       const moduleRow = () => p.eval("[...[...document.querySelectorAll('main tbody tr')].find((r) => r.textContent.includes('fonte-scarico.csv')).querySelectorAll('button')].find((b) => b.textContent.trim() === 'Scarica').click()");
+      const exportMenu = async () => { await open('/pratiche/contratti')(); await p.click('button', 'Esporta'); };
       const rules = async () => { await open('/offerte/regole')(); await p.click('button', 'Fonte Scarico'); };
       const downloads = [
         ['riquadro allegati', open(card), press('Scarica documento-scarico.pdf'), 'documento-scarico.pdf'],
@@ -1344,8 +1346,8 @@ try {
         ['fascicolo ZIP', open(`${card}/allegati`), press('Scarica tutto (ZIP)'), `Fascicolo_${cl.id}.zip`],
         ['anteprima', preview, press('Scarica'), 'altro-scarico.pdf'],
         ['file del messaggio', contact, () => p.click('link', 'Apri WhatsApp'), 'altro-scarico.pdf'],
-        ['pratiche in Excel', open('/pratiche/contratti'), press('Esporta in Excel'), 'wattly_export.xlsx'],
-        ['pratiche in CSV', open('/pratiche/contratti'), press('Esporta in CSV'), 'wattly_scadenze.csv'],
+        ['pratiche in Excel', exportMenu, press('Esporta in Excel'), 'wattly_export.xlsx'],
+        ['pratiche in CSV', exportMenu, press('Esporta in CSV'), 'wattly_scadenze.csv'],
         ['Esporta, Excel', open('/strumenti/esporta'), press('Excel (.xlsx)'), 'wattly_export.xlsx'],
         ['Esporta, CSV', open('/strumenti/esporta'), press('CSV'), 'wattly_scadenze.csv'],
         ['documento in Modulistica', open('/offerte/modulistica'), moduleRow, 'fonte-scarico.csv'],
@@ -1493,6 +1495,20 @@ try {
       const guide = "!!document.querySelector('#primi-passi')";
       await q.goto(`${srv.base}/`);
       check(await q.eval(guide), 'primi passi: su un utente nuovo si vedono');
+      const steps = "document.querySelectorAll('#primi-passi-elenco li').length";
+      const before = await q.eval(steps);
+      await q.click('button', before ? 'Chiudi i passi' : 'Mostra i passi');
+      await q.until(`(${steps} > 0) !== ${before > 0}`, 'elenco dei passi aperto o chiuso');
+      if (before) await q.see('Prossimo:');
+      check(true, 'primi passi: in Oggi una riga con il prossimo, da aprire per vederli tutti');
+      await q.goto(`${srv.base}/impostazioni/preferenze`);
+      await q.size(1440, 900, 1, false);
+      const side = "[...document.querySelectorAll('main nav, main [role=navigation]')].filter((n) => n.checkVisibility()).map((n) => n.innerText)";
+      const wideNav = await q.eval(side);
+      await q.size(1024, 768, 1, false);
+      const tabsNav = await q.eval(side);
+      check(wideNav.length === 1 && wideNav[0].includes('Personali') && tabsNav.length === 1 && !tabsNav[0].includes('Personali') && !wideNav[0].includes('Utenti'), 'impostazioni: elenco a gruppi su schermi larghi, linguette sugli altri, solo le pagine permesse', JSON.stringify([wideNav, tabsNav]));
+      await q.goto(`${srv.base}/`);
       await q.click('button', 'Nascondi');
       await q.until(`!${guide}`, 'guida nascosta');
       await q.eval('localStorage.clear()');
@@ -1615,7 +1631,8 @@ try {
       for (const [k, v] of Object.entries({ supplierSlug: 'generale', supplierLabel: 'Generale', category: 'CTE' })) cte.append(k, v);
       cte.append('file', new Blob([await fakeBillPdf({ name: 'CTE PROVA' })]), 'Offerta di prova è.pdf');
       await A.call('POST', '/api/modulistica/upload', cte);
-      await p.eval("document.querySelector('main form').requestSubmit()");
+      // Si cerca mentre si scrive, senza pulsante
+      await p.fill('Cerca nei documenti', 'Offerta di prova');
       await p.until("document.querySelector('main tbody img')?.naturalWidth > 100", 'miniatura disegnata', 30000);
       await p.click('button', 'Apri Offerta di prova');
       const shown = await p.eval("fetch(document.querySelector('dialog iframe').src).then((r) => r.status + ' ' + r.headers.get('content-type') + ' ' + r.headers.get('content-disposition').split(';')[0])");
@@ -1624,7 +1641,7 @@ try {
       await p.until("!document.querySelector('dialog[open]')", 'anteprima chiusa');
       await p.choose('Categoria', '');
       await p.eval('window.__fail = /modulistica/');
-      await p.eval("document.querySelector('main form').requestSubmit()");
+      await p.fill('Cerca nei documenti', 'Offerta');
       await p.until(failed('Dati non caricati'), 'errore nella ricerca');
       check(await p.eval("!document.querySelector('main table')"), 'modulistica: ricerca non riuscita, niente risultati di prima');
       await p.goto(`${srv.base}/offerte/modulo`);

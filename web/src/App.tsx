@@ -136,23 +136,23 @@ function Shell() {
     { path: 'stati', label: tr('Aggiorna stati da file'), element: <ImportStatusPage /> },
     { path: 'esporta', label: tr('Esporta'), element: <ExportPage /> }
   ];
+  const io = tr('Personali');
+  const agenzia = tr('Agenzia');
+  const persone = tr('Persone');
+  const sistema = tr('Sistema');
   const impostazioniTabs: HubTab[] = [
-    {
-      path: 'account',
-      label: tr('Il mio account'),
-      element: <AccountPage role={user.roleName || ROLE_LABEL[user.role]} />
-    },
-    { path: 'preferenze', label: tr('Preferenze'), element: <PreferencesPage /> },
-    { path: 'organizzazione', label: tr('Organizzazione'), element: <OrgSettingsPage />, hidden: !can(user, 'settings.manage') },
-    { path: 'avvisi', label: tr('Avvisi email'), element: <RemindersPage />, hidden: !can(user, 'settings.manage') },
-    { path: 'utenti', label: tr('Utenti'), element: <UsersAdminPage />, hidden: !can(user, 'users.manage') },
-    { path: 'ruoli', label: tr('Ruoli e permessi'), element: <RolesPage />, hidden: !can(user, 'users.manage') },
-    { path: 'trasferimenti', label: tr('Passaggio clienti'), element: <TransfersPage />, hidden: !can(user, 'users.manage') },
+    { path: 'account', group: io, label: tr('Il mio account'), element: <AccountPage role={user.roleName || ROLE_LABEL[user.role]} /> },
+    { path: 'preferenze', group: io, label: tr('Preferenze'), element: <PreferencesPage /> },
+    { path: 'organizzazione', group: agenzia, label: tr('Organizzazione'), element: <OrgSettingsPage />, hidden: !can(user, 'settings.manage') },
+    { path: 'avvisi', group: agenzia, label: tr('Avvisi email'), element: <RemindersPage />, hidden: !can(user, 'settings.manage') },
     // Sta tra le impostazioni, con l'indirizzo di sempre
-    { path: 'modelli', to: '/offerte/modelli', label: tr('Modelli PDF'), element: <PdfTemplatesPage />, hidden: !can(user, 'settings.manage') },
-    { path: 'copie', label: tr('Copie di sicurezza'), element: <BackupSettingsPage />, hidden: !can(user, 'backup.manage') },
-    { path: 'registro', label: tr('Registro attività'), element: <AuditLogPage />, hidden: !can(user, 'audit.view') },
-    { path: 'crediti', label: tr('Informazioni e crediti'), element: <CreditsPage /> }
+    { path: 'modelli', group: agenzia, to: '/offerte/modelli', label: tr('Modelli PDF'), element: <PdfTemplatesPage />, hidden: !can(user, 'settings.manage') },
+    { path: 'utenti', group: persone, label: tr('Utenti'), element: <UsersAdminPage />, hidden: !can(user, 'users.manage') },
+    { path: 'ruoli', group: persone, label: tr('Ruoli e permessi'), element: <RolesPage />, hidden: !can(user, 'users.manage') },
+    { path: 'trasferimenti', group: persone, label: tr('Passaggio clienti'), element: <TransfersPage />, hidden: !can(user, 'users.manage') },
+    { path: 'copie', group: sistema, label: tr('Copie di sicurezza'), element: <BackupSettingsPage />, hidden: !can(user, 'backup.manage') },
+    { path: 'registro', group: sistema, label: tr('Registro attività'), element: <AuditLogPage />, hidden: !can(user, 'audit.view') },
+    { path: 'crediti', group: sistema, label: tr('Informazioni e crediti'), element: <CreditsPage /> }
   ];
 
   const roleName = user.roleName || ROLE_LABEL[user.role];

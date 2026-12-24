@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import {
-  AlertTriangle, Download, FileCheck2, FileUp,
-  Save, UserPlus
-} from 'lucide-react';
+import { Download, FileCheck2, FileUp, Save, UserPlus } from 'lucide-react';
 import { missingDataForm } from '@shared/missing-data';
 import { computeCF, computePdfValidationState, validateCF } from '@shared/validators';
 import { api, apiDownloadBlob, ApiError } from '../api/client';
+import { HubHeader } from '../components/layout/TabHub';
 import { useConfirm } from '../components/ui/ConfirmDialog';
 import { missingLabels, useConfirmMissing } from '../components/records/useConfirmMissing';
 import { clientTypeLabel } from '../components/records/StatusBadge';
@@ -419,21 +417,19 @@ export function PdfUniversalPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button
-          onClick={() => download(`/api/pdf-forms/templates/${mode}/blank`, `modulo-${mode}-vuoto-v3.pdf`)}
-        >
+      <HubHeader actions={(
+        <Button onClick={() => download(`/api/pdf-forms/templates/${mode}/blank`, `modulo-${mode}-vuoto-v3.pdf`)}>
           <Download className="w-4 h-4" /> {tr('Scarica PDF vuoto ({{v}})', { v: mode === 'privati' ? tr('Privati') : tr('Aziende') })}
         </Button>
-      </div>
+      )} />
 
       {imported && (
-        <div className="p-3 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex flex-wrap items-center justify-between gap-2">
+        <Notice tone="success" role="status" className="flex flex-wrap items-center justify-between gap-2">
           <span>{imported.text}</span>
           <Link to={`/clienti/${imported.clientId}`} className="underline font-semibold text-emerald-900">
             {tr('Apri la scheda')}
           </Link>
-        </div>
+        </Notice>
       )}
 
       {/* Lettura Inversa da PDF compilato offline */}
@@ -507,17 +503,11 @@ export function PdfUniversalPage() {
 
       {/* Warning banner live validation issues */}
       {validation.issues.length > 0 && (
-        <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-900 text-xs space-y-1">
-          <div className="font-semibold flex items-center gap-1.5">
-            <AlertTriangle className="w-4 h-4 text-rose-700" />
-            {validation.issues.length === 1 ? tr('Attenzione: un campo con formato non valido') : tr('Attenzione: {{n}} campi con formato non valido', { n: validation.issues.length })}
-          </div>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-            {validation.issues.map((iss) => (
-              <span key={iss.field}>• <strong>{msg(iss.label)}:</strong> {msg(iss.message)}</span>
-            ))}
-          </div>
-        </div>
+        <Notice tone="error" role="status" className="space-y-1" title={validation.issues.length === 1 ? tr('Attenzione: un campo con formato non valido') : tr('Attenzione: {{n}} campi con formato non valido', { n: validation.issues.length })}>
+          <ul className="list-disc pl-5 space-y-0.5">
+            {validation.issues.map((iss) => <li key={iss.field}><strong>{msg(iss.label)}:</strong> {msg(iss.message)}</li>)}
+          </ul>
+        </Notice>
       )}
 
       {/* Top Controls: Switch Privati / Aziende + Carica da DB */}

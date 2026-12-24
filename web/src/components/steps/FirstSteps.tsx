@@ -41,16 +41,37 @@ const CLIENT_TAB: Partial<Record<StepKey, string>> = { cliente: 'anagrafica', fo
 export const stepsToShow = (d: FirstStepsData | null): FirstStep[] | undefined =>
   !d ? undefined : !d.adminCompleted && openSteps(d.admin) > 0 ? d.admin : !d.agentCompleted && openSteps(d.agent) > 0 ? d.agent : undefined;
 
+/** Dove si completa un passo e come si chiama il pulsante. Un cliente già iniziato si completa, non se ne crea un altro. */
+function stepLink(s: FirstStep): { to: string; label: string } {
+  const { to, cta } = STEP[s.key];
+  const tab = CLIENT_TAB[s.key];
+  return {
+    to: tab && s.clientId ? `/clienti/${s.clientId}/${tab}` : to,
+    label: s.key === 'cliente' && s.clientId ? tr('Completa la scheda') : s.missing.length > 0 && tab ? tr('Completa') : cta
+  };
+}
+
+/** Il primo passo da fare, in una riga. */
+export function NextStep({ steps }: { steps: FirstStep[] }) {
+  const next = steps.find((s) => s.state === 'daFare');
+  if (!next) return null;
+  const { to, label } = stepLink(next);
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <span className="text-slate-700">{tr('Prossimo:')} <strong className="font-semibold">{STEP[next.key].title}</strong></span>
+      <Link to={to} className={buttonClass('secondary', 'sm')}>{label}</Link>
+    </div>
+  );
+}
+
 /** Elenco dei passi: cosa è fatto, cosa manca di preciso e dove si completa. */
 export function FirstStepList({ steps, extra }: { steps: FirstStep[]; extra?: Partial<Record<StepKey, React.ReactNode>> }) {
   const next = steps.findIndex((s) => s.state === 'daFare');
   return (
     <ol className="divide-y divide-line">
       {steps.map((s, i) => {
-        const { title, text, to, cta, extra: other } = STEP[s.key];
-        const tab = CLIENT_TAB[s.key];
-        // Un cliente già iniziato si completa, non se ne crea un altro
-        const target = tab && s.clientId ? `/clienti/${s.clientId}/${tab}` : to;
+        const { title, text, extra: other } = STEP[s.key];
+        const link = stepLink(s);
         const finished = s.state === 'fatto';
         return (
           <li key={s.key} className="px-4 py-3 flex flex-wrap items-center gap-3">
@@ -64,7 +85,7 @@ export function FirstStepList({ steps, extra }: { steps: FirstStep[]; extra?: Pa
               <div className="flex flex-wrap gap-2">
                 {extra?.[s.key]}
                 {other && !s.clientId && <Link to={other.to} className={buttonClass('secondary', 'sm')}>{other.label}</Link>}
-                <Link to={target} className={buttonClass(i === next ? 'primary' : 'secondary', 'sm')}>{s.key === 'cliente' && s.clientId ? tr('Completa la scheda') : s.missing.length > 0 && tab ? tr('Completa') : cta}</Link>
+                <Link to={link.to} className={buttonClass(i === next ? 'primary' : 'secondary', 'sm')}>{link.label}</Link>
               </div>
             )}
           </li>

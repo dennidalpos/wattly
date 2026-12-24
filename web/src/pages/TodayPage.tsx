@@ -8,10 +8,10 @@ import { koLink } from '../context/MenuCounts';
 import { useOriginName } from '../context/ScopeContext';
 import { ContactBar } from '../components/records/ContactLinks';
 import { openSteps, type FirstStep } from '@shared/first-steps';
-import { FirstStepList, stepsToShow, type FirstStepsData } from '../components/steps/FirstSteps';
+import { FirstStepList, NextStep, stepsToShow, type FirstStepsData } from '../components/steps/FirstSteps';
 import { EndingRecords, type EndingRecordsData } from '../components/records/EndingRecords';
 import { operationLabel } from '../components/records/StatusBadge';
-import { Button, buttonClass, LoadError, PageSkeleton, Stat, StatRow, CardHeader, PageHeader, cardClass, ScrollBox, useToast } from '../components/ui';
+import { Notice, Button, buttonClass, LoadError, PageSkeleton, Stat, StatRow, CardHeader, PageHeader, cardClass, ScrollBox, useToast } from '../components/ui';
 import { locale, tr } from '../i18n';
 
 interface TodayData extends EndingRecordsData {
@@ -39,21 +39,17 @@ function Section({ title, count, empty, children, link }: { title: string; count
   );
 }
 
+/** Riga di un elenco, cliccabile per intero. Se è stretta i contatti vanno sotto, così il nome si legge. */
 function Row({ to, title, meta, note, tone = 'text-muted', contact }: { contact?: { clientId: number; contactPhone: string | null; contactEmail: string | null }; to?: string | null; title: string; meta?: string; note?: string; tone?: string }) {
-  const body = (
-    <div className="px-4 py-2 flex items-center justify-between gap-3">
-      <div className="min-w-0">
-        <div className="text-xs font-medium text-slate-900 truncate">{title}</div>
-        {meta && <div className="text-xs text-muted truncate">{meta}</div>}
-      </div>
-      {note && <span className={`shrink-0 text-xs tabular-nums ${tone}`}>{note}</span>}
-    </div>
-  );
-  const main = to ? <Link to={to} className="block focus-ring-inset">{body}</Link> : body;
+  const rows = meta ? '' : 'xl:row-span-2';
   return (
-    <div className="flex flex-wrap items-center justify-end hover:bg-slate-50">
-      <div className="flex-1 min-w-48">{main}</div>
-      {contact && <span className="shrink-0 mr-2"><ContactBar clientId={contact.clientId} name={title} phone={contact.contactPhone} email={contact.contactEmail} /></span>}
+    <div className="relative grid grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 px-4 py-2 text-xs hover:bg-slate-50">
+      {to
+        ? <Link to={to} className={`${rows} truncate font-medium text-slate-900 outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-sky-600`}>{title}</Link>
+        : <div className={`${rows} truncate font-medium text-slate-900`}>{title}</div>}
+      {note && <span className={`justify-self-end tabular-nums xl:row-span-2 ${contact ? '' : 'xl:col-span-2'} ${tone}`}>{note}</span>}
+      {meta && <div className="truncate text-muted xl:col-start-1 xl:row-start-2">{meta}</div>}
+      {contact && <span className="relative justify-self-end -mr-2 max-xl:col-start-2 max-xl:-mb-1 xl:col-start-3 xl:row-start-1 xl:row-span-2"><ContactBar clientId={contact.clientId} name={title} phone={contact.contactPhone} email={contact.contactEmail} /></span>}
     </div>
   );
 }
@@ -61,21 +57,29 @@ function Row({ to, title, meta, note, tone = 'text-muted', contact }: { contact?
 /** «Nascondi» salvato sul server tra le preferenze dell'utente (stessa chiave in server/src/services/system/first-steps.ts). */
 const HIDDEN_PREF = 'primiPassi.nascosti';
 
-/** Primi passi: compare finché non si completano la prima volta; si può nascondere e resta nel menu utente. */
+/**
+ * Primi passi: una riga con il prossimo passo, da aprire per vederli tutti; aperta da sola solo se non se n'è fatto nessuno.
+ * Compare finché non si completano la prima volta; si può nascondere e resta nel menu utente.
+ */
 function GettingStarted({ steps, onHide }: { steps: FirstStep[]; onHide: () => void }) {
+  const done = steps.filter((s) => s.state === 'fatto').length;
+  const [open, setOpen] = useState(done === 0);
   return (
     <section className={`${cardClass} overflow-hidden`} aria-labelledby="primi-passi">
-      <header className="px-4 py-3 border-b border-line flex flex-wrap items-center justify-between gap-2">
-        <div>
+      <header className="px-4 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+        <div className="flex items-baseline gap-2">
           <h2 id="primi-passi" className="text-sm font-semibold text-slate-900">{tr('Primi passi')}</h2>
-          <p className="text-xs text-muted">{tr('{{doneCount}} di {{n}} fatti', { doneCount: steps.filter((s) => s.state === 'fatto').length, n: steps.length })}</p>
+          <span className="text-muted tabular-nums">{tr('{{doneCount}} di {{n}} fatti', { doneCount: done, n: steps.length })}</span>
         </div>
-        <div className="flex gap-3">
-          <Link to="/primi-passi" className="text-xs font-medium text-brand hover:underline">{tr('Vedi tutto')}</Link>
-          <Button variant="link" onClick={onHide} className="text-xs text-brand-strong">{tr('Nascondi')}</Button>
+        {!open && <NextStep steps={steps} />}
+        <div className="ml-auto flex items-center gap-4">
+          <Button variant="link" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={open ? 'primi-passi-elenco' : undefined}>
+            {open ? tr('Chiudi i passi') : tr('Mostra i passi')}
+          </Button>
+          <Button variant="link" onClick={onHide}>{tr('Nascondi')}</Button>
         </div>
       </header>
-      <FirstStepList steps={steps} />
+      {open && <div id="primi-passi-elenco" className="border-t border-line"><FirstStepList steps={steps} /></div>}
     </section>
   );
 }
@@ -128,17 +132,17 @@ export function TodayPage() {
       {steps && <GettingStarted steps={steps} onHide={() => void hide()} />}
 
       {readable.length > 0 && !readable.some((p) => p.account) && first && (first.agentCompleted || !openSteps(first.agent)) && (
-        <div className="p-4 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs">
+        <Notice tone="warning">
           <strong>{tr('Collega il tuo account {{name}}', { name: readable.map((p) => p.name).join(' · ') })}</strong> {tr('per ricevere automaticamente stato delle pratiche, provvigioni e modulistica aggiornata.')}{' '}
           <Link to="/mandati/accessi" className="font-semibold underline">{tr('Collega ora')}</Link>
-        </div>
+        </Notice>
       )}
 
       {news.map((n) => (
-        <div key={n.id} className="p-3 rounded-lg bg-sky-50 border border-sky-200 text-brand-strong text-xs">
+        <Notice key={n.id}>
           {tr('{{name}}, ultimo aggiornamento ({{finishedAt}}):', { name: n.name, finishedAt: fmtDateTime(n.finishedAt) })} <strong>{n.statusChanges}</strong> {tr('cambi di stato,')}{' '}
           <strong>{n.createdContracts}</strong> {tr('nuove pratiche dal portale.')}
-        </div>
+        </Notice>
       ))}
 
       {error ? <LoadError message={error} onRetry={load} /> : !data ? <PageSkeleton /> : (

@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Download, FileSpreadsheet, Link2, RotateCcw, Unlink } from 'lucide-react';
+import { ChevronDown, Download, FileSpreadsheet, Link2, RotateCcw, Unlink } from 'lucide-react';
 import { api, can } from '../api/client';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { channelLabel, CONTRACT_STATUSES, operationLabel, statusLabel } from '../components/records/StatusBadge';
 import { ColumnPicker } from '../components/ui/ColumnPicker';
+import { HubHeader } from '../components/layout/TabHub';
 import { useConfirm } from '../components/ui/ConfirmDialog';
 import { useAuth } from '../context/AuthContext';
-import { Button, buttonClass, DataTable, EmptyState, FilterBar, LoadError, Select, useDataTable, useToast, type FilterDef, cardClass } from '../components/ui';
+import { Menu, MenuItem, Button, buttonClass, DataTable, EmptyState, FilterBar, LoadError, Select, useDataTable, useToast, type FilterDef, cardClass } from '../components/ui';
 import { CONTRACT_COLUMNS, ContractEditPanel, type ContractRow } from './contracts/shared';
 import { countContracts } from '../lib/format';
 import { useLatest } from '../lib/useLatest';
@@ -182,17 +183,15 @@ export function ContractsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-muted">{countContracts(sorted.length)}</p>
-        <div className="flex gap-2">
-          <Button onClick={() => download('/api/io/export/xlsx', 'wattly_export.xlsx')}>
-            <FileSpreadsheet className="w-4 h-4" /> {tr('Esporta in Excel')}
-          </Button>
-          <Button onClick={() => download('/api/io/export/csv', 'wattly_scadenze.csv')}>
-            <Download className="w-4 h-4" /> {tr('Esporta in CSV')}
-          </Button>
-        </div>
-      </div>
+      <HubHeader
+        subtitle={countContracts(sorted.length)}
+        actions={(
+          <Menu label={tr('Esporta')} variant="secondary" size="md" trigger={<><Download className="w-4 h-4" aria-hidden="true" /> {tr('Esporta')} <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" /></>}>
+            <MenuItem onClick={() => void download('/api/io/export/xlsx', 'wattly_export.xlsx')} icon={<FileSpreadsheet className="w-4 h-4" aria-hidden="true" />}>{tr('Esporta in Excel')}</MenuItem>
+            <MenuItem onClick={() => void download('/api/io/export/csv', 'wattly_scadenze.csv')} icon={<Download className="w-4 h-4" aria-hidden="true" />}>{tr('Esporta in CSV')}</MenuItem>
+          </Menu>
+        )}
+      />
 
       <FilterBar
         compact
