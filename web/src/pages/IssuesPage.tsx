@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
-import type { IssueLevel } from '@shared/issues';
+import { ISSUE_KINDS, issueKind, type IssueKind, type IssueLevel } from '@shared/issues';
 import { api, can, DATA_CHANGED_EVENT } from '../api/client';
 import { MapButton } from '../components/AddressMap';
+import { IssueKindTag, issueKindLabel } from '../components/IssueKindTag';
 import { useAuth } from '../context/AuthContext';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { Button, cardClass, Checkbox, DataTable, EmptyState, FilterBar, LoadError, PageHeader, PageSkeleton, useDataTable, useToast, type DataColumn, type FilterDef } from '../components/ui';
 import { countClients } from '../lib/format';
-import { acceptIssue, issueDetail, issueLabel, issueTo, type IssueGroup } from '../lib/issues';
+import { acceptIssue, byKind, issueDetail, issueLabel, issueTo, type IssueGroup } from '../lib/issues';
 import { tr } from '../i18n';
 
 const LEVELS: Array<{ key: IssueLevel; title: string; hint: string; tone: string }> = [
   { key: 'correggere', title: tr('Da correggere'), hint: tr('Codici sbagliati, possibili doppioni, contratti scaduti da rinnovare o chiudere.'), tone: 'bg-rose-100 text-rose-800' },
-  { key: 'completare', title: tr('Da completare'), hint: tr('Dati che servono per seguire il cliente: contatti, indirizzi, POD/PDR, mandato.'), tone: 'bg-amber-100 text-amber-900' },
-  { key: 'facoltativi', title: tr('Facoltativi'), hint: tr('Utili ma non indispensabili: documento, IBAN, consumo, data firma.'), tone: 'bg-slate-100 text-slate-700' }
+  { key: 'completare', title: tr('Da completare'), hint: tr('Ciò che serve per seguire il cliente: contatti, indirizzi, POD/PDR, mandato, privacy firmata.'), tone: 'bg-amber-100 text-amber-900' },
+  { key: 'facoltativi', title: tr('Facoltativi'), hint: tr('Utili ma non indispensabili: numero e copia del documento, contratto firmato, IBAN, consumo, data firma.'), tone: 'bg-slate-100 text-slate-700' }
 ];
 
 /** Altra scheda con lo stesso codice. */
@@ -33,6 +34,7 @@ function byClient(issues: IssueGroup[]): ClientIssueRow[] {
     if (row) row.issues.push(g);
     else rows.set(g.clientId, { clientId: g.clientId, clientName: g.clientName, agentName: g.agentName, issues: [g] });
   }
+  for (const row of rows.values()) row.issues.sort(byKind);
   return [...rows.values()];
 }
 
@@ -42,12 +44,15 @@ function IssueLine({ g, onAccept }: { g: IssueGroup; onAccept: (g: IssueGroup) =
   const action = g.accepted ? tr('Rimetti in elenco') : tr('Va bene così');
   return (
     <li className="flex items-start justify-between gap-3">
-      <div className="min-w-0 break-words">
-        <Link to={issueTo(g)} className="inline-block max-md:py-1 text-slate-900 hover:underline">{issueLabel(g.code)}</Link>
-        {g.refs.length > 1 && g.area !== 'cliente' && <span className="text-muted"> × {g.refs.length}</span>}
-        {detail && <span className="text-muted"> {detail}</span>}
-        {g.addresses?.map((a) => <MapButton key={a} address={a} />)}
-        <OtherClient g={g} />
+      <div className="flex min-w-0 flex-1 flex-col gap-x-3 gap-y-0.5 xl:flex-row">
+        <IssueKindTag kind={issueKind(g.code)} className="xl:w-40" />
+        <div className="min-w-0 break-words">
+          <Link to={issueTo(g)} className="inline-block max-md:py-1 text-slate-900 hover:underline">{issueLabel(g.code)}</Link>
+          {g.refs.length > 1 && g.area !== 'cliente' && <span className="text-muted"> × {g.refs.length}</span>}
+          {detail && <span className="text-muted"> {detail}</span>}
+          {g.addresses?.map((a) => <MapButton key={a} address={a} />)}
+          <OtherClient g={g} />
+        </div>
       </div>
       <Button variant="link" className="shrink-0 max-md:p-2" aria-label={`${action}: ${issueLabel(g.code)}, ${g.clientName}`} onClick={() => void onAccept(g)}>{action}</Button>
     </li>
@@ -59,7 +64,7 @@ function LevelSection({ level, issues, wide, onAccept }: { level: (typeof LEVELS
   const rows = useMemo(() => byClient(issues), [issues]);
   const columns = useMemo<DataColumn<ClientIssueRow, 'client' | 'issue' | 'agent'>[]>(() => [
     { key: 'client', label: tr('Cliente'), required: true, primary: true, className: 'md:w-64', sortValue: (r) => r.clientName, render: (r) => <Link to={`/clienti/${r.clientId}`} className="inline-block max-md:py-1 font-semibold text-brand-strong hover:underline">{r.clientName}</Link> },
-    { key: 'issue', card: 'line', label: tr('Cosa sistemare'), sortValue: (r) => issueLabel(r.issues[0].code), render: (r) => <ul className="max-w-xl space-y-1">{r.issues.map((g) => <IssueLine key={`${g.code}-${g.accepted}`} g={g} onAccept={onAccept} />)}</ul> },
+    { key: 'issue', card: 'line', label: tr('Cosa sistemare'), sortValue: (r) => issueLabel(r.issues[0].code), render: (r) => <ul className="max-w-2xl space-y-1.5">{r.issues.map((g) => <IssueLine key={`${g.code}-${g.accepted}`} g={g} onAccept={onAccept} />)}</ul> },
     ...(wide ? [{ key: 'agent' as const, card: 'inline' as const, label: tr('Agente'), className: 'md:w-48 text-slate-600', sortValue: (r: ClientIssueRow) => r.agentName || '', render: (r: ClientIssueRow) => r.agentName || '—' }] : [])
   ], [wide, onAccept]);
   const table = useDataTable({ rows, columns, rowKey: (r) => r.clientId, sortPersistKey: `issues.${level.key}`, defaultSort: { key: 'client' } });
@@ -97,6 +102,7 @@ export function IssuesPage() {
   const [issues, setIssues] = useState<IssueGroup[] | null>(null);
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
+  const [kind, setKind] = useRememberedFilter('issues.kind');
   const [code, setCode] = useRememberedFilter('issues.code');
   const [agent, setAgent] = useRememberedFilter('issues.agent');
   const [showAccepted, setShowAccepted] = useState(false);
@@ -131,9 +137,9 @@ export function IssuesPage() {
 
   const rows = useMemo(() => {
     const n = q.trim().toLowerCase();
-    return (issues ?? []).filter((g) => g.accepted === showAccepted && (!code || g.code === code) && (!agent || g.agentName === agent)
-      && (!n || [g.clientName, issueLabel(g.code), ...g.details].some((v) => v.toLowerCase().includes(n))));
-  }, [issues, q, code, agent, showAccepted]);
+    return (issues ?? []).filter((g) => g.accepted === showAccepted && (!kind || issueKind(g.code) === kind) && (!code || g.code === code) && (!agent || g.agentName === agent)
+      && (!n || [g.clientName, issueLabel(g.code), issueKindLabel(issueKind(g.code)), ...g.details].some((v) => v.toLowerCase().includes(n))));
+  }, [issues, q, kind, code, agent, showAccepted]);
 
   const accept = useCallback(async (g: IssueGroup) => {
     try {
@@ -146,14 +152,16 @@ export function IssuesPage() {
   if (!issues) return <PageSkeleton />;
   const acceptedCount = issues.filter((g) => g.accepted).length;
   const options = (values: string[], label: (v: string) => string) => [...new Set(values)].map((value) => ({ value, label: label(value) })).sort((a, b) => a.label.localeCompare(b.label, 'it'));
+  const kinds = new Set(issues.map((g) => issueKind(g.code)));
   const filters: FilterDef[] = [
+    { key: 'kind', label: tr('Tipo'), value: kind, onChange: setKind, allLabel: tr('Tutti i tipi'), primary: true, options: ISSUE_KINDS.filter((k: IssueKind) => kinds.has(k) || k === kind).map((k) => ({ value: k, label: issueKindLabel(k) })) },
     { key: 'code', label: tr('Cosa sistemare'), value: code, onChange: setCode, allLabel: tr('Tutto'), primary: true, options: options(issues.map((g) => g.code), (v) => issueLabel(v as IssueGroup['code'])) },
     ...(all || agent ? [{ key: 'agent', label: tr('Agente'), value: agent, onChange: setAgent, allLabel: tr('Tutti gli agenti'), options: options(issues.map((g) => g.agentName || '').filter(Boolean), (v) => v) }] : [])
   ];
   return (
     <div className="space-y-4">
-      <PageHeader title={tr('Da sanare')} info={tr('Una riga per cliente, con tutto ciò che c\'è da sistemare. «Va bene così» toglie il problema dall\'elenco; se il dato cambia ed è ancora sbagliato, torna a vedersi.')} />
-      <FilterBar compact search={{ value: q, onChange: setQ, placeholder: tr('Cerca cliente o problema...'), label: tr('Cerca tra le cose da sanare') }} filters={filters} resultCount={rows.length} onReset={() => { setQ(''); setCode(''); setAgent(''); }}>
+      <PageHeader title={tr('Da sanare')} info={tr('Una riga per cliente, con tutto ciò che c\'è da sistemare: ogni voce dice se manca un allegato, manca un campo o un campo è errato. «Va bene così» toglie il problema dall\'elenco; se il dato cambia ed è ancora sbagliato, torna a vedersi.')} />
+      <FilterBar compact search={{ value: q, onChange: setQ, placeholder: tr('Cerca cliente o problema...'), label: tr('Cerca tra le cose da sanare') }} filters={filters} resultCount={rows.length} onReset={() => { setQ(''); setKind(''); setCode(''); setAgent(''); }}>
         {(acceptedCount > 0 || showAccepted) && <Checkbox checked={showAccepted} onChange={(e) => setShowAccepted(e.target.checked)}>{tr('Mostra quelle accettate ({{n}})', { n: acceptedCount })}</Checkbox>}
       </FilterBar>
       {LEVELS.map((l) => <LevelSection key={l.key} level={l} wide={all} issues={rows.filter((g) => g.level === l.key)} onAccept={accept} />)}

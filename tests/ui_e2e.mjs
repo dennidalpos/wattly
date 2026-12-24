@@ -675,7 +675,7 @@ try {
       // Consenso privacy: segnalato finché non si carica il modulo firmato accanto ai consensi
       await M.call('PUT', `/api/clients/${id}`, { consensoPrivacy: true });
       await p.goto(`${srv.base}/clienti/${id}`);
-      const consent = "[...document.querySelectorAll('main details li')].some((x) => x.textContent.includes('Consenso privacy senza contratto o privacy firmata'))";
+      const consent = "[...document.querySelectorAll('main details li')].some((x) => x.textContent.includes('Allegato mancante') && x.textContent.includes('Privacy firmata o contratto firmato'))";
       await p.until(consent, 'consenso senza modulo firmato in Da sanare');
       const signed = path.join(DATA, 'privacy.pdf');
       fs.writeFileSync(signed, '%PDF-1.4 prova');
@@ -831,6 +831,15 @@ try {
       await p.until(`${found}.length === 3`, 'ricerca');
       check(await p.eval(rows) === 'Codice POD / PDR,Codice fiscale,Indirizzo di residenza o della sede', 'da sanare: cosa manca al cliente', await p.eval(rows));
       check(await p.eval("[...document.querySelectorAll('main tbody tr')].filter((r) => r.querySelector('li')).length") === 1, 'da sanare: una riga per cliente');
+      // Tipo di ogni voce, anche come filtro (il filtro si ricorda: si toglie subito)
+      check(await p.eval(`${found}.every((x) => x.textContent.includes('Campo mancante'))`), 'da sanare: ogni voce dice che manca un campo');
+      await p.choose('Tipo', 'allegato');
+      await p.until(`${found}.length === 0`, 'filtro sugli allegati');
+      await p.click('button', 'Facoltativi');
+      await p.until(`${found}.length === 1 && ${found}[0].textContent.includes('Allegato mancante') && ${found}[0].textContent.includes('Copia del documento')`, 'allegato mancante tra i facoltativi');
+      await p.click('button', 'Facoltativi');
+      await p.choose('Tipo', '');
+      await p.until(`${found}.length === 3`, 'filtro tolto');
       await p.eval("[...document.querySelectorAll('main tbody li')].find((r) => r.textContent.includes('Codice fiscale')).querySelector('button').click()");
       await p.until(`${found}.length === 2`, 'riga accettata tolta');
       await p.goto(`${srv.base}/clienti/${client.id}`);

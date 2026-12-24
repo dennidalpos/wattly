@@ -8,7 +8,7 @@ import { after, before, test } from 'node:test';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_issues_'));
 process.env.APP_DATA_DIR = dir;
 const { sqlite } = await import('../src/db/connection.js');
-const { clientIssues, contractIssues, mapIssues, supplyIssues } = await import('../../shared/src/issues.js');
+const { clientIssues, contractIssues, issueKind, mapIssues, supplyIssues } = await import('../../shared/src/issues.js');
 const { acceptIssue, issueGroups } = await import('../src/services/issues.js');
 
 const NOW = '2026-12-01T00:00:00.000Z';
@@ -66,6 +66,28 @@ test('consenso privacy: segnalato solo se spuntato e senza un allegato firmato',
   assert.equal(acceptIssue(user(ids.anna, true), null, ids.due, 'consensoSenzaModulo', true), 1);
   assert.equal(find(ids.due)?.accepted, true);
   assert.equal((sqlite.prepare('SELECT consenso_privacy AS c FROM clients WHERE id = ?').get(ids.due) as { c: number }).c, 1, 'il consenso salvato non cambia');
+});
+test('ogni voce dice se è un campo errato, un campo vuoto o un allegato', () => {
+  const kinds = (c: object) => Object.fromEntries(clientIssues({ id: 7, clientType: 'PRIVATE', nome: 'B', ...c }).map((i) => [i.code, issueKind(i.code)]));
+  const k = kinds({ codiceFiscale: 'SBAGLIATO', consensoPrivacy: 1, signedForm: 0, idCopy: 0 });
+  assert.deepEqual([k.cfErrato, k.cognome, k.documento, k.consensoSenzaModulo, k.copiaDocumento], ['errato', 'mancante', 'mancante', 'allegato', 'allegato']);
+  assert.deepEqual(['clienteDoppio', 'praticaScaduta', 'indirizzoSoloVia'].map((c) => issueKind(c as never)), ['verificare', 'verificare', 'verificare']);
+});
+test('copia del documento e contratto firmato: facoltativi, tolti dall\'allegato giusto', () => {
+  const cid = add('clients', { client_type: 'PRIVATE', display_name: 'TRE', assigned_agent_id: ids.anna, consenso_privacy: 0 });
+  const contract = (status: string, operation = 'SWITCH') => add('contracts', { client_id: cid, supplier_name: 'ALFA', commodity: 'LUCE', operation_type: operation, status });
+  const [signed, draft] = [contract('IN_LAVORAZIONE'), contract('BOZZA')];
+  contract('KO'); contract('ATTIVO', 'STORICO_BOLLETTA');
+  const attach = (category: string, contractId: number | null = null) => add('media_files', { client_id: cid, contract_id: contractId, category, original_name: 'a.pdf', stored_path: `${category}-${contractId}.pdf`, mime_type: 'application/pdf' });
+  const find = (code: string) => issueGroups(user(ids.anna, true), null, cid).find((g) => g.code === code);
+  assert.deepEqual([find('contrattoFirmato')?.refs, find('contrattoFirmato')?.level], [[signed], 'facoltativi'], 'non in bozza, KO o storico');
+  assert.equal(find('copiaDocumento')?.level, 'facoltativi');
+  attach('PDA_FIRMATA', draft); attach('TESSERA_SANITARIA');
+  assert.ok(find('contrattoFirmato') && find('copiaDocumento'), 'file di un\'altra pratica e tessera sanitaria non bastano');
+  attach('PDA_FIRMATA', signed); attach('CI_FRONTE_RETRO');
+  assert.deepEqual([find('contrattoFirmato'), find('copiaDocumento')], [undefined, undefined]);
+  for (const t of ['media_files', 'contracts']) sqlite.prepare(`DELETE FROM ${t} WHERE client_id = ?`).run(cid);
+  sqlite.prepare('DELETE FROM clients WHERE id = ?').run(cid);
 });
 test('pratiche: lo storico delle bollette e le pratiche finite non chiedono mandato né firma', () => {
   assert.deepEqual(contractIssues({ id: 1, operationType: 'STORICO_BOLLETTA', status: 'ATTIVO', expiryDate: '2027-01-01' }, '2026-12-23'), []);

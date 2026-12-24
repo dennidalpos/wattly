@@ -2,12 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronDown, Save } from 'lucide-react';
 import {
-  cfMismatches, type CfMismatch, computeCF, validateATECO, validateCAP, validateCF, validateEmail,
+  cfMismatches, computeCF, validateATECO, validateCAP, validateCF, validateEmail,
   validateIBAN, validatePIVA, validatePhone, validateProv, validateSDI
 } from '@shared/validators';
 import { companyName, missingClient } from '@shared/missing-data';
 import { api, ApiError } from '../../api/client';
 import { MapButton } from '../../components/AddressMap';
+import { CF_PARTS } from '../../lib/issues';
 import { AttachmentBox, ID_DOC_CATEGORIES, ID_DOC_CATEGORY_OF } from '../../components/Attachments';
 import { AddressSearch, type AddressValue } from '../../components/AddressSearch';
 import { ComuneAutocomplete, type ComuneHit } from '../../components/ComuneAutocomplete';
@@ -21,9 +22,6 @@ import { fmtDate } from '../../lib/format';
 import { tr } from '../../i18n';
 
 type Row = Record<string, any>;
-
-/** Dati ricavabili dal codice fiscale, come si leggono nell'avviso. */
-const CF_PARTS: Record<CfMismatch, string> = { cognome: tr('cognome'), nome: tr('nome'), nascita: tr('data di nascita'), sesso: tr('sesso') };
 
 
 /** Campo con etichetta (eventuale indicatore di validità accanto). */

@@ -12,12 +12,26 @@ export type IssueArea = 'cliente' | 'utenza' | 'pratica';
 export type WrongKey = 'cfDiverso' | 'comuneProvincia' | 'comuneProvinciaFornitura' | 'dateDocumento' | 'cfErrato' | 'pivaErrata' | 'ibanErrato' | 'telefonoErrato' | 'emailErrata' | 'capErrato' | 'provinciaErrata' | 'codiceUtenzaErrato' | 'clienteDoppio' | 'utenzaDoppia' | 'praticaScaduta';
 /** Indirizzo di fornitura cercato sulla mappa e non trovato con esattezza. */
 export type MapKey = 'indirizzoNonTrovato' | 'indirizzoSoloVia';
-/** Consenso privacy spuntato senza un contratto o una privacy firmata tra gli allegati. */
-export type ConsentKey = 'consensoSenzaModulo';
-export type IssueCode = MissingKey | WrongKey | MapKey | ConsentKey;
+/** File che mancano tra gli allegati: prova del consenso privacy, contratto firmato della pratica, copia del documento. */
+export type AttachmentKey = 'consensoSenzaModulo' | 'contrattoFirmato' | 'copiaDocumento';
+export type IssueCode = MissingKey | WrongKey | MapKey | AttachmentKey;
+
+/** Che cosa c'è da fare: correggere un campo, scriverlo, allegare un file, o controllare una situazione. */
+export type IssueKind = 'errato' | 'mancante' | 'allegato' | 'verificare';
+export const ISSUE_KINDS: IssueKind[] = ['errato', 'mancante', 'allegato', 'verificare'];
+const KIND: Record<WrongKey | MapKey | AttachmentKey, IssueKind> = {
+  cfErrato: 'errato', pivaErrata: 'errato', ibanErrato: 'errato', telefonoErrato: 'errato', emailErrata: 'errato', capErrato: 'errato', provinciaErrata: 'errato',
+  codiceUtenzaErrato: 'errato', cfDiverso: 'errato', comuneProvincia: 'errato', comuneProvinciaFornitura: 'errato', dateDocumento: 'errato',
+  consensoSenzaModulo: 'allegato', contrattoFirmato: 'allegato', copiaDocumento: 'allegato',
+  clienteDoppio: 'verificare', utenzaDoppia: 'verificare', praticaScaduta: 'verificare', indirizzoNonTrovato: 'verificare', indirizzoSoloVia: 'verificare'
+};
+/** Un codice che non è tra gli altri è un dato di `missing-data.ts`: un campo vuoto. */
+export const issueKind = (code: IssueCode): IssueKind => (code in KIND ? KIND[code as keyof typeof KIND] : 'mancante');
 
 /** Allegati che provano il consenso. La scheda raccolta dati no: Wattly la allega anche quando non è firmata. */
 export const SIGNED_CATEGORIES = ['PDA_FIRMATA', 'PRIVACY_FIRMATA'] as const;
+/** Allegati che valgono come copia del documento d'identità (la tessera sanitaria no). */
+export const ID_COPY_CATEGORIES = ['CI_FRONTE_RETRO', 'PATENTE', 'PASSAPORTO', 'PERMESSO_SOGGIORNO'] as const;
 
 export interface Issue {
   code: IssueCode;
@@ -34,6 +48,9 @@ const OPTIONAL = new Set<MissingKey>(['documento', 'iban', 'consumo', 'dataFirma
 /** Pratiche finite: ciò che manca non serve più. */
 const CLOSED = new Set(['KO', 'SUPERATO', 'CHIUSO']);
 
+/** Manca un file. `present` lo dice chi legge gli allegati: se non lo dice (undefined) non si giudica. */
+const noFile = (code: AttachmentKey, level: IssueLevel, area: IssueArea, ref: number, present: unknown): Issue[] =>
+  (present === undefined || present ? [] : [{ code, level, area, ref, detail: '' }]);
 const text = (v: unknown) => String(v ?? '').trim();
 const missing = (keys: MissingKey[], area: IssueArea, ref: number): Issue[] =>
   keys.map((code) => ({ code, level: OPTIONAL.has(code) ? 'facoltativi' : 'completare', area, ref, detail: '' }));
@@ -49,7 +66,7 @@ function wrongPlace(comune: unknown, prov: unknown, provincesOf?: ProvincesOf): 
   return real.length > 0 && !real.includes(p) ? `${c} (${p})` : null;
 }
 
-/** `signedForm` (c'è un allegato firmato) lo aggiunge chi legge gli allegati: senza, il consenso non si giudica. */
+/** `signedForm` e `idCopy` (c'è un allegato firmato, c'è la copia del documento) li aggiunge chi legge gli allegati. */
 export function clientIssues(c: Row, provincesOf?: ProvincesOf): Issue[] {
   const one = (code: WrongKey, detail: string | null): Issue[] => (detail ? [{ code, level: 'correggere', area: 'cliente', ref: c.id, detail }] : []);
   const priv = c.clientType === 'PRIVATE';
@@ -72,7 +89,8 @@ export function clientIssues(c: Row, provincesOf?: ProvincesOf): Issue[] {
     ...wrong('capErrato', [c.residenzaCap, validateCAP]),
     ...wrong('provinciaErrata', [c.residenzaProv, validateProv]),
     ...missing(missingClient(c), 'cliente', c.id),
-    ...(c.consensoPrivacy && c.signedForm !== undefined && !c.signedForm ? [{ code: 'consensoSenzaModulo', level: 'completare', area: 'cliente', ref: c.id, detail: '' } as Issue] : [])
+    ...(c.consensoPrivacy ? noFile('consensoSenzaModulo', 'completare', 'cliente', c.id, c.signedForm) : []),
+    ...noFile('copiaDocumento', 'facoltativi', 'cliente', c.id, c.idCopy)
   ];
 }
 
@@ -96,13 +114,15 @@ export function mapIssues(supplyId: number, address: string, precision: 'civico'
   return [{ code: street ? 'indirizzoSoloVia' : 'indirizzoNonTrovato', level: street ? 'facoltativi' : 'completare', area: 'utenza', ref: supplyId, detail: address }];
 }
 
+/** `signedForm`: c'è il contratto firmato tra gli allegati della pratica. In bozza non è ancora firmato. */
 export function contractIssues(ct: Row, today: string): Issue[] {
   // Lo storico letto dalle bollette è la situazione di prima del cliente, non una pratica dell'agente: non ha mandato né firma
   const own = ct.operationType !== 'STORICO_BOLLETTA' && !CLOSED.has(ct.status);
   const expired = ['ATTIVO', 'SCADUTO'].includes(ct.status) && ct.expiryDate && ct.expiryDate < today;
   return [
     ...(expired ? [{ code: 'praticaScaduta', level: 'correggere', area: 'pratica', ref: ct.id, detail: ct.expiryDate } as Issue] : []),
-    ...(own ? missing(missingContract(ct), 'pratica', ct.id) : [])
+    ...(own ? missing(missingContract(ct), 'pratica', ct.id) : []),
+    ...(own && ct.status !== 'BOZZA' ? noFile('contrattoFirmato', 'facoltativi', 'pratica', ct.id, ct.signedForm) : [])
   ];
 }
 

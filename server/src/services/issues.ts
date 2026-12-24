@@ -1,5 +1,5 @@
 /** Raccoglie le segnalazioni di "Da sanare" per i clienti che l'utente può vedere (regole in shared/src/issues.ts). */
-import { clientIssues, contractIssues, issueKey, mapIssues, SIGNED_CATEGORIES, supplyIssues, type Issue, type IssueArea, type IssueCode, type IssueLevel } from '../../../shared/src/issues.js';
+import { clientIssues, contractIssues, ID_COPY_CATEGORIES, issueKey, mapIssues, SIGNED_CATEGORIES, supplyIssues, type Issue, type IssueArea, type IssueCode, type IssueLevel } from '../../../shared/src/issues.js';
 import { provincesOfComune } from '../../../shared/src/comuni-belfiore.js';
 import { sqlite } from '../db/connection.js';
 import { canAccessAll, type AuthUser } from '../middleware/auth.js';
@@ -31,6 +31,9 @@ export interface IssueGroup {
 }
 
 const compact = (column: string) => `UPPER(REPLACE(TRIM(${column}), ' ', ''))`;
+/** Il cliente `cl` ha tra gli allegati uno di questi tipi (costanti del codice, mai valori dell'utente). */
+const hasFile = (categories: readonly string[], also = '1=1') =>
+  `EXISTS (SELECT 1 FROM media_files m WHERE m.client_id = cl.id AND ${also} AND m.category IN (${categories.map((x) => `'${x}'`).join(',')}))`;
 const camel = (row: Row): Row => Object.fromEntries(Object.entries(row).map(([k, v]) => [k.replace(/_([a-z0-9])/g, (_, x: string) => x.toUpperCase()), v]));
 
 export function issueGroups(user: AuthUser, scope: Scope, clientId?: number): IssueGroup[] {
@@ -39,7 +42,7 @@ export function issueGroups(user: AuthUser, scope: Scope, clientId?: number): Is
   const mine = `${all ? '' : ` AND cl.assigned_agent_id = ${Number(user.id)}`}${clientId ? ` AND cl.id = ${Number(clientId)}` : ''}`;
   const rows = (sql: string) => (sqlite.prepare(sql).all() as Row[]).map(camel);
   const clients = new Map(rows(`SELECT cl.*, u.full_name AS agent_name,
-    EXISTS (SELECT 1 FROM media_files m WHERE m.client_id = cl.id AND m.category IN (${SIGNED_CATEGORIES.map((x) => `'${x}'`).join(',')})) AS signed_form FROM clients cl LEFT JOIN users u ON u.id = cl.assigned_agent_id WHERE 1=1${mine}`).map((c) => [Number(c.id), c]));
+    ${hasFile(SIGNED_CATEGORIES)} AS signed_form, ${hasFile(ID_COPY_CATEGORIES)} AS id_copy FROM clients cl LEFT JOIN users u ON u.id = cl.assigned_agent_id WHERE 1=1${mine}`).map((c) => [Number(c.id), c]));
   const accepted = new Set((sqlite.prepare('SELECT client_id, issue_key FROM accepted_issues').all() as Array<{ client_id: number; issue_key: string }>).map((a) => `${a.client_id}|${a.issue_key}`));
   const today = localDay();
 
@@ -78,7 +81,7 @@ export function issueGroups(user: AuthUser, scope: Scope, clientId?: number): Is
     const pos = place && storedPosition(place);
     if (pos && (pos.lat == null || pos.precision)) add(c.id, mapIssues(Number(sp.id), address, pos.lat == null ? null : pos.precision), label);
   }
-  for (const ct of rows(`SELECT c.* FROM contracts c JOIN clients cl ON cl.id = c.client_id WHERE 1=1${mine}${contractFilter(scope)}`)) {
+  for (const ct of rows(`SELECT c.*, ${hasFile(['PDA_FIRMATA'], 'm.contract_id = c.id')} AS signed_form FROM contracts c JOIN clients cl ON cl.id = c.client_id WHERE 1=1${mine}${contractFilter(scope)}`)) {
     add(Number(ct.clientId), contractIssues(ct, today), ct.supplierName);
   }
 
