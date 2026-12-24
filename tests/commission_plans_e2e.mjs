@@ -204,6 +204,16 @@ try {
   sum = (await G1.call('GET', '/api/dashboard')).body.kpis;
   check(same.totals.pagate === 144 && sum.commissionPaid === 144, 'senza mandato ma collegata al portale: non si conta due volte', same.totals.pagate);
 
+  // Unione di fornitori: anche il nome del mandato diretto scritto nelle pratiche
+  const oldName = await supplier('Fornitore Vecchio'), newName = await supplier('Fornitore Nuovo');
+  const oldDirect = (await G1.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: oldName.id })).body.mandate;
+  const mergedClient = (await G1.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'Unione', nome: 'Prova' })).body.client;
+  const mergedDeal = (await G1.call('POST', '/api/contracts', { clientId: mergedClient.id, supplierId: oldName.id, commodity: 'LUCE', mandateId: oldDirect.id })).body.contract;
+  await A.call('POST', `/api/suppliers/${oldName.id}/merge-into/${newName.id}`);
+  const channel = (await G1.call('GET', '/api/contracts')).body.contracts.find((x) => x.id === mergedDeal.id)?.mandateChannel;
+  check(channel === 'Diretto Fornitore Nuovo', 'unione fornitori: canale delle pratiche aggiornato', channel);
+  await G1.call('DELETE', `/api/contracts/${mergedDeal.id}`);
+
   // Unione di due fornitori: il piano segue il fornitore che resta
   await G1.call('POST', '/api/commission-plans', { mandateId: viaAgency.id, supplierId: alfaBis.id, amount: 33 });
   r = await A.call('POST', `/api/suppliers/${alfaBis.id}/merge-into/${alfa.id}`);

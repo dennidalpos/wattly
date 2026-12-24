@@ -253,6 +253,7 @@ suppliersRouter.post('/:id/merge-into/:targetId', requirePermission('suppliers.m
   try {
     counts.pratiche = Number(sqlite.prepare('UPDATE contracts SET supplier_id = ?, supplier_name = ?, updated_at = ? WHERE supplier_id = ? OR (supplier_id IS NULL AND LOWER(TRIM(supplier_name)) = LOWER(?))').run(to.id, to.name, now, from.id, from.name).changes);
     counts.mandati = Number(sqlite.prepare('UPDATE agent_mandates SET supplier_id = ?, updated_at = ? WHERE supplier_id = ?').run(to.id, now, from.id).changes);
+    sqlite.prepare("UPDATE contracts SET mandate_channel = ? WHERE mandate_id IN (SELECT id FROM agent_mandates WHERE kind = 'DIRETTO' AND supplier_id = ?)").run(`Diretto ${to.name}`, to.id);
     counts.pianiProvvigionali = Number(sqlite.prepare('UPDATE mandate_plans SET supplier_id = ?, updated_at = ? WHERE supplier_id = ?').run(to.id, now, from.id).changes);
     // Codici e livelli dell'agente per il fornitore tolto; se per lo stesso giorno c'è già un livello vale quello
     const coded = sqlite.prepare('SELECT DISTINCT mandate_id as id FROM mandate_codes WHERE supplier_id IN (?, ?)').all(from.id, to.id) as Array<{ id: number }>;

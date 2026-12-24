@@ -1,7 +1,7 @@
 import { sqlite } from '../db/connection.js';
 import type { RuleSource } from '../../../shared/src/supplier-rules-engine.js';
 import { listMandates, type MandateRow } from './mandates.js';
-import { localDay } from '../../../shared/src/local-day.js';
+import { localDay, localDayOf } from '../../../shared/src/local-day.js';
 
 export interface RuleSourcesInfo {
   /** Documenti da cui vengono le regole; `documentId` è il file in Modulistica, se c'è ancora. */
@@ -60,10 +60,12 @@ export function endingMandates(userId: number | null, until: string): Array<{ id
 /** Documenti con scadenza di mandati, agenzie e fornitori che l'utente segue (`userId` null = tutti). */
 export function endingRecordFiles(userId: number | null, until: string): Array<{ id: number; name: string; owner: string; kind: 'mandate' | 'agency' | 'supplier'; ownerId: number; expiryDate: string }> {
   const mandates = listMandates({ userId }).filter((m) => m.status !== 'CESSATO');
+  // Chi segue tutto vede anche agenzie e fornitori senza mandato
+  const everyName = (table: 'agencies' | 'suppliers') => new Map((sqlite.prepare(`SELECT id, name FROM ${table}`).all() as Array<{ id: number; name: string }>).map((r) => [r.id, r.name]));
   const labels = {
     mandate: new Map(mandates.map((m) => [m.id, m.label])),
-    agency: new Map(mandates.filter((m) => m.agencyId).map((m) => [Number(m.agencyId), m.agencyName || ''])),
-    supplier: new Map(mandates.flatMap((m) => m.suppliers).map((s) => [s.id, s.name]))
+    agency: userId === null ? everyName('agencies') : new Map(mandates.filter((m) => m.agencyId).map((m) => [Number(m.agencyId), m.agencyName || ''])),
+    supplier: userId === null ? everyName('suppliers') : new Map(mandates.flatMap((m) => m.suppliers).map((s) => [s.id, s.name]))
   };
   const rows = sqlite.prepare(`SELECT id, original_name as name, mandate_id as mandateId, agency_id as agencyId, supplier_id as supplierId, expiry_date as expiryDate
     FROM record_files WHERE expiry_date IS NOT NULL AND expiry_date <= ? ORDER BY expiry_date`).all(until) as Array<{ id: number; name: string; mandateId: number | null; agencyId: number | null; supplierId: number | null; expiryDate: string }>;
@@ -114,6 +116,6 @@ export function territorialSources(): Map<string, Array<{ file: string; date: st
     )
     .all() as Array<{ slug: string; file: string | null; loadedAt: string; docDate: string | null }>;
   const out = new Map<string, Array<{ file: string; date: string }>>();
-  for (const r of rows) out.set(r.slug, [...(out.get(r.slug) || []), { file: r.file || '', date: r.docDate || r.loadedAt.slice(0, 10) }]);
+  for (const r of rows) out.set(r.slug, [...(out.get(r.slug) || []), { file: r.file || '', date: r.docDate || localDayOf(r.loadedAt) }]);
   return out;
 }

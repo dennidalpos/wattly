@@ -109,6 +109,11 @@ try {
   check(!fs.existsSync(path.join(uploads, kept)) && fs.existsSync(path.join(uploads, '_eliminati', kept)), 'allegato eliminato: file messo da parte', kept);
   check((await A.call('DELETE', `/api/media/${doc.id}`)).status === 404, 'allegato già eliminato: 404');
 
+  // Oggi: documenti in ordine di scadenza, non di telefono, e lo stesso giorno di Riepilogo
+  for (const [cognome, cellulare, days] of [['Tardi', '3310000000', 20], ['Presto', '3990000000', 2]]) await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome, nome: 'Documento', cellulare, docScadenza: localDay(days) });
+  const docs = (await A.call('GET', '/api/dashboard/today')).body.docs.map((d) => d.scadenza);
+  check(docs.length >= 2 && docs.every((d, i) => i === 0 || docs[i - 1] <= d), 'documenti d\'identità in ordine di scadenza', docs.join(' '));
+
   // Oggi: le scadute si contano tutte, anche oltre le 60 in elenco
   for (let i = 0; i < 65; i++) await contract({ supplyPointId: pod, commodity: 'LUCE', status: 'ATTIVO', activationDate: '2025-01-01', durationMonths: 12 });
   const t = (await A.call('GET', '/api/dashboard/today')).body;

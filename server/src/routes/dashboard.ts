@@ -38,15 +38,15 @@ dashboardRouter.get('/', (req, res) => {
   ).get(today, ...agentParams) as { c: number }).c;
 
   const expiring30 = (sqlite.prepare(
-    `SELECT COUNT(*) as c FROM contracts WHERE expiry_date >= ? AND expiry_date <= ? AND status IN ('ATTIVO','IN_LAVORAZIONE','FIRMATO')${ctFilter}`
+    `SELECT COUNT(*) as c FROM contracts WHERE expiry_date >= ? AND expiry_date <= ? AND status IN ('ATTIVO','SCADUTO')${ctFilter}`
   ).get(today, in30, ...agentParams) as { c: number }).c;
 
   const expiring60 = (sqlite.prepare(
-    `SELECT COUNT(*) as c FROM contracts WHERE expiry_date >= ? AND expiry_date <= ? AND status IN ('ATTIVO','IN_LAVORAZIONE','FIRMATO')${ctFilter}`
+    `SELECT COUNT(*) as c FROM contracts WHERE expiry_date >= ? AND expiry_date <= ? AND status IN ('ATTIVO','SCADUTO')${ctFilter}`
   ).get(today, in60, ...agentParams) as { c: number }).c;
 
   const expiring90 = (sqlite.prepare(
-    `SELECT COUNT(*) as c FROM contracts WHERE expiry_date >= ? AND expiry_date <= ? AND status IN ('ATTIVO','IN_LAVORAZIONE','FIRMATO')${ctFilter}`
+    `SELECT COUNT(*) as c FROM contracts WHERE expiry_date >= ? AND expiry_date <= ? AND status IN ('ATTIVO','SCADUTO')${ctFilter}`
   ).get(today, in90, ...agentParams) as { c: number }).c;
 
   const pendingActivationCount = (sqlite.prepare(
@@ -198,7 +198,7 @@ dashboardRouter.get('/today', (req, res) => {
       `SELECT c.id as clientId, c.display_name as cliente, (SELECT COALESCE(NULLIF(TRIM(cl.cellulare), ''), cl.rapp_cellulare) FROM clients cl WHERE cl.id = c.id) as contactPhone,
               COALESCE(NULLIF(TRIM(c.email), ''), c.email_amm) as contactEmail, CASE WHEN c.client_type = 'PRIVATE' THEN c.doc_scadenza ELSE COALESCE(c.rapp_doc_scadenza, c.doc_scadenza) END as scadenza
        FROM clients c WHERE CASE WHEN c.client_type = 'PRIVATE' THEN c.doc_scadenza ELSE COALESCE(c.rapp_doc_scadenza, c.doc_scadenza) END IS NOT NULL AND CASE WHEN c.client_type = 'PRIVATE' THEN c.doc_scadenza ELSE COALESCE(c.rapp_doc_scadenza, c.doc_scadenza) END <= ?${cScope}
-       ORDER BY 3 ASC LIMIT 20`
+       ORDER BY scadenza ASC LIMIT 20`
     )
     .all(in30, ...args);
 
