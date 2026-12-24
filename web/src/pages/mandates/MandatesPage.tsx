@@ -54,10 +54,10 @@ export function MandatesPage() {
 
   const portalLink = (m: Mandate) => {
     const p = portals.find((x) => x.id === m.portalId);
-    if (!m.portalSync) return p && <a href={p.baseUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-brand hover:underline"><ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Apri {{name}}', { name: p.name })}</a>;
+    if (!m.portalSync) return p && <a href={p.baseUrl} target="_blank" rel="noreferrer" className="flex min-h-6 items-center gap-1 text-brand hover:underline"><ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Apri {{name}}', { name: p.name })}</a>;
     if (m.portalLinked) return <span className="flex items-center gap-1 text-emerald-700"><Plug className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Portale collegato')}</span>;
     return m.userId === user?.id
-      ? <Link to="/mandati/accessi" className="flex items-center gap-1 text-amber-700 hover:underline"><Plug className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Collega il portale')}</Link>
+      ? <Link to="/mandati/accessi" className="flex min-h-6 items-center gap-1 text-amber-700 hover:underline"><Plug className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Collega il portale')}</Link>
       : <span className="flex items-center gap-1 text-muted"><Plug className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Portale non collegato')}</span>;
   };
 
@@ -72,11 +72,11 @@ export function MandatesPage() {
     { key: 'period', label: tr('Periodo'), className: 'whitespace-nowrap', sortValue: (m) => m.startDate || '', render: (m) => <>{fmtDate(m.startDate)}{m.endDate ? ` → ${fmtDate(m.endDate)}` : ''}</> },
     { key: 'status', label: tr('Stato'), sortValue: (m) => m.status, render: (m) => <span className={`px-2 py-0.5 rounded text-xs font-medium ${STATUS_TONE[m.status]}`}>{STATUS_LABEL[m.status]}</span> },
     {
-      key: 'modules', label: tr('Collegati'), className: 'space-y-1', sortValue: (m) => m.contracts,
+      key: 'modules', label: tr('Collegati'), sortValue: (m) => m.contracts,
       render: (m) => (
         <>
-          <Link to={`/pratiche/contratti?canale=${encodeURIComponent(m.label)}`} className="block text-brand hover:underline">{countContracts(m.contracts)}</Link>
-          {!m.portalSync && m.status !== 'CESSATO' && <Link to="/provvigioni/mandati" className="block text-brand hover:underline">{m.plans ? tr('Piano provvigionale ({{plans}})', { plans: m.plans }) : tr('Aggiungi il piano provvigionale')}</Link>}
+          <Link to={`/pratiche/contratti?canale=${encodeURIComponent(m.label)}`} className="block py-0.75 text-brand hover:underline">{countContracts(m.contracts)}</Link>
+          {!m.portalSync && m.status !== 'CESSATO' && <Link to="/provvigioni/mandati" className="block py-0.75 text-brand hover:underline">{m.plans ? tr('Piano provvigionale ({{plans}})', { plans: m.plans }) : tr('Aggiungi il piano provvigionale')}</Link>}
           {m.portalId && portalLink(m)}
         </>
       )

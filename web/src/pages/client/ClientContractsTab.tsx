@@ -252,7 +252,7 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
                 {mandates.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
               </Select>
               </Field>
-              {mandates.length === 0 && <Link to="/mandati/mandati" className="text-sky-700 hover:underline">{tr('Aggiungi i mandati dell\'agente')}</Link>}
+              {mandates.length === 0 && <Link to="/mandati/mandati" className="text-sky-700 tap-link hover:underline">{tr('Aggiungi i mandati dell\'agente')}</Link>}
             </div>
             <Field label={tr('Fornitore')}>
               <Select required value={ctForm.supplierId} onChange={(e) => setCtForm({ ...ctForm, supplierId: e.target.value })}>

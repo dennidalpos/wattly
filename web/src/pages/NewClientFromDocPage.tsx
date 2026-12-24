@@ -295,7 +295,7 @@ export function NewClientFromDocPage() {
           <span>{err}</span>
           {dupId && (
             <>
-              <Link to={`/clienti/${dupId}`} className="font-semibold text-brand hover:underline">{tr('Apri la scheda esistente')}</Link>
+              <Link to={`/clienti/${dupId}`} className="font-semibold text-brand tap-link hover:underline">{tr('Apri la scheda esistente')}</Link>
               {file && (
                 <Button variant="link" disabled={busy} onClick={() => attachTo(dupId)} className="text-emerald-800">
                   {tr('Allega il documento a quella scheda')}
@@ -328,7 +328,7 @@ export function NewClientFromDocPage() {
                     <span><b>{d.displayName}</b> — {d.reason}</span>
                     {d.clientId && (
                       <>
-                        <Link to={`/clienti/${d.clientId}`} className="font-semibold text-brand hover:underline">{tr('Apri scheda')}</Link>
+                        <Link to={`/clienti/${d.clientId}`} className="font-semibold text-brand tap-link hover:underline">{tr('Apri scheda')}</Link>
                         <Button variant="link" disabled={busy} onClick={() => attachTo(d.clientId!)} className="text-emerald-800">
                           {tr('Allega il documento a questa scheda')}
                         </Button>

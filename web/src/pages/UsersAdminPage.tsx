@@ -189,7 +189,7 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
             ) : (
               <div className="text-muted italic">{tr('Nessun codice agente{{v}}.', { v: user.mandates ? tr(' nei suoi mandati') : tr(' (nessun mandato)') })}</div>
             )}
-            <Link to="/mandati/mandati" className="inline-block font-medium text-brand hover:underline">{tr('Gestisci mandati e codici →')}</Link>
+            <Link to="/mandati/mandati" className="inline-block font-medium text-brand tap-link hover:underline">{tr('Gestisci mandati e codici →')}</Link>
           </div>
         )}
       </form>
@@ -445,7 +445,7 @@ export function UsersAdminPage() {
       {(msg || err) && (
         <Notice role="status" tone={err ? 'error' : 'success'} className="sticky top-2 z-20 shadow-sm flex items-start gap-3">
           <span className="flex-1 select-all">{err || msg}</span>
-          {orphanOf != null && <Link to={`/impostazioni/trasferimenti?da=${orphanOf}`} className="underline">{tr('Trasferisci i clienti')}</Link>}
+          {orphanOf != null && <Link to={`/impostazioni/trasferimenti?da=${orphanOf}`} className="tap-link underline">{tr('Trasferisci i clienti')}</Link>}
           <IconButton label={tr('Chiudi')} onClick={() => flash('')}><X className="w-4 h-4" /></IconButton>
         </Notice>
       )}
@@ -462,7 +462,7 @@ export function UsersAdminPage() {
             <p>{handover.agent
               ? tr('Al primo accesso sceglierà la sua password. Poi troverà i Primi passi: i suoi dati, il mandato, il primo cliente, la prima fornitura e la prima pratica.')
               : tr('Al primo accesso sceglierà la sua password.')} {tr('La password non si potrà più rivedere: al bisogno se ne genera un\'altra.')}</p>
-            <Link to="/primi-passi" className="font-medium text-brand hover:underline">{tr('Segui a che punto è in Primi passi')}</Link>
+            <Link to="/primi-passi" className="font-medium text-brand tap-link hover:underline">{tr('Segui a che punto è in Primi passi')}</Link>
           </div>
         </section>
       )}

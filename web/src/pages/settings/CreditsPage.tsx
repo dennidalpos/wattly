@@ -51,7 +51,7 @@ const columns: DataColumn<Row, 'name' | 'what' | 'where' | 'version' | 'license'
     // Node.js e SQLite prima delle librerie
     key: 'name', label: tr('Libreria'), primary: true, sortValue: (r) => `${r.platform ? 0 : 1}${r.name.toLowerCase()}`,
     render: (r) => r.url
-      ? <a href={r.url} target="_blank" rel="noreferrer" className="font-semibold text-brand hover:underline inline-flex items-center gap-1">{r.name} <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>
+      ? <a href={r.url} target="_blank" rel="noreferrer" className="font-semibold text-brand tap-link hover:underline inline-flex items-center gap-1">{r.name} <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>
       : <span className="font-semibold">{r.name}</span>
   },
   { key: 'what', label: tr('A cosa serve'), render: (r) => r.what, sortValue: (r) => r.what },
@@ -93,7 +93,7 @@ export function CreditsPage() {
           <div className="p-4 text-xs space-y-1.5">
             <p>{tr('Gestionale per agenti plurimandatari di luce e gas: clienti, forniture, pratiche, scadenze, provvigioni, moduli.')}</p>
             <p>{tr('Versione')} <strong className="font-mono">{__WATTLY_VERSION__}</strong></p>
-            <a href={REPO_URL} target="_blank" rel="noreferrer" className="font-semibold text-brand hover:underline inline-flex items-center gap-1">{tr('Codice sorgente su GitHub')} <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>
+            <a href={REPO_URL} target="_blank" rel="noreferrer" className="font-semibold text-brand tap-link hover:underline inline-flex items-center gap-1">{tr('Codice sorgente su GitHub')} <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>
           </div>
         </section>
         <section className={cardClass}>
@@ -101,7 +101,7 @@ export function CreditsPage() {
           <div className="p-4 text-xs space-y-1.5">
             <p className="text-sm font-semibold text-slate-900">{DEVELOPER.name}</p>
             <p className="text-muted">{tr('Ideazione, sviluppo e manutenzione')}</p>
-            <a href={DEVELOPER.url} target="_blank" rel="noreferrer" className="font-semibold text-brand hover:underline inline-flex items-center gap-1">github.com/dennidalpos <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>
+            <a href={DEVELOPER.url} target="_blank" rel="noreferrer" className="font-semibold text-brand tap-link hover:underline inline-flex items-center gap-1">github.com/dennidalpos <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>
           </div>
         </section>
         <section className={cardClass}>
@@ -109,7 +109,7 @@ export function CreditsPage() {
           <div className="p-4 text-xs space-y-1.5">
             <p><strong>MIT</strong> · © 2026 {DEVELOPER.name}</p>
             <p className="text-muted">{tr('Si può usare, modificare e distribuire liberamente, mantenendo l\'avviso di copyright. Nessuna garanzia.')}</p>
-            <a href={`${REPO_URL}/blob/main/LICENSE`} target="_blank" rel="noreferrer" className="font-semibold text-brand hover:underline inline-flex items-center gap-1">{tr('Testo della licenza')} <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>
+            <a href={`${REPO_URL}/blob/main/LICENSE`} target="_blank" rel="noreferrer" className="font-semibold text-brand tap-link hover:underline inline-flex items-center gap-1">{tr('Testo della licenza')} <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>
           </div>
         </section>
       </div>

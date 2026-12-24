@@ -33,7 +33,7 @@ function Section({ title, count, empty, children, link }: { title: string; count
   return (
     <section className={`${cardClass} overflow-hidden`}>
       <CardHeader title={title} count={count || undefined}
-        actions={link && count > 0 && <Link to={link.to} className="text-xs font-medium text-brand hover:underline">{link.label}</Link>} />
+        actions={link && count > 0 && <Link to={link.to} className="text-xs font-medium text-brand tap-link hover:underline">{link.label}</Link>} />
       {count === 0 ? <p className="px-4 py-3 text-xs text-muted">{empty}</p> : <ScrollBox className="divide-y divide-line">{children}</ScrollBox>}
     </section>
   );

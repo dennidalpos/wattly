@@ -1369,6 +1369,9 @@ try {
           check(ok && (await p.eval('window.__saved.length')) === 0, `download, ${label}: file salvato, errore detto`);
         } catch (e) { check(false, `download, ${label}`, e.message); }
       }
+      await p.goto(`${srv.base}/pratiche/contratti`);
+      const small = await p.eval("[...document.querySelectorAll('main tbody a, main tbody button')].filter((x) => x.checkVisibility()).map((x) => [x.getAttribute('aria-label') || x.textContent, x.getBoundingClientRect().height]).filter(([, h]) => h < 23.5)");
+      check(small.length === 0, 'contratti: nomi, puntina e pulsanti delle righe alti almeno 24 px', JSON.stringify(small.slice(0, 3)));
       check(p.errors.length === 0, 'download: nessun errore JavaScript', p.errors[0]);
       await X.call('DELETE', `/api/clients/${cl.id}`);
     }),

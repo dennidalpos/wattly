@@ -144,7 +144,7 @@ export function ClientsPage() {
       key: 'displayName', label: tr('Cliente'), required: true, primary: true, className: 'md:min-w-40', sortValue: (c) => c.displayName,
       render: (c) => (
         <>
-          <Link to={`/clienti/${c.id}`} className="inline-block max-md:py-1 font-semibold text-brand-strong hover:underline">{c.displayName}</Link>
+          <Link to={`/clienti/${c.id}`} className="inline-block max-md:py-1 md:tap-link font-semibold text-brand-strong hover:underline">{c.displayName}</Link>
           <div className="text-xs text-muted">{countSupplies(c.supplyPointsCount)}, {countContracts(c.contractsCount)}</div>
         </>
       )
@@ -170,10 +170,10 @@ export function ClientsPage() {
       render: (c) => (
         <>
           <div className="-my-1 flex flex-wrap items-center gap-x-1.5 md:max-w-32 min-[87.5rem]:max-w-none">
-            <span>{c.contactPhone ? <PhoneLinks value={c.contactPhone} /> : '—'}</span>
+            <span>{c.contactPhone ? <PhoneLinks value={c.contactPhone} area="md:pt-1.5 md:-mt-1.5" /> : '—'}</span>
             <ContactBar clientId={c.id} name={c.displayName} phone={c.contactPhone} email={c.contactEmail} />
           </div>
-          {c.contactEmail && <div className="max-md:hidden md:max-w-32 min-[87.5rem]:max-w-48"><EmailLink value={c.contactEmail} /></div>}
+          {c.contactEmail && <div className="max-md:hidden md:max-w-32 min-[87.5rem]:max-w-48"><EmailLink value={c.contactEmail} area="md:pb-1.5 md:-mb-1.5" /></div>}
         </>
       )
     },

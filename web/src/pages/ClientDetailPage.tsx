@@ -136,7 +136,7 @@ export function ClientDetailPage() {
     return (
       <div className="space-y-3">
         <LoadError message={error} onRetry={firstLoad} />
-        <Link to="/clienti" className="text-xs font-semibold text-brand hover:underline">{tr('Torna all\'elenco clienti')}</Link>
+        <Link to="/clienti" className="text-xs font-semibold text-brand tap-link hover:underline">{tr('Torna all\'elenco clienti')}</Link>
       </div>
     );
   }

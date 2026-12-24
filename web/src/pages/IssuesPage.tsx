@@ -21,7 +21,7 @@ const LEVELS: Array<{ key: IssueLevel; title: string; hint: string; tone: string
 /** Altra scheda con lo stesso codice. */
 export function OtherClient({ g }: { g: IssueGroup }) {
   if (!g.other) return null;
-  return <div className="text-muted">{g.other.id ? <Link to={`/clienti/${g.other.id}`} className="text-brand underline">{g.other.name}</Link> : tr('Scheda di un altro agente')}</div>;
+  return <div className="text-muted">{g.other.id ? <Link to={`/clienti/${g.other.id}`} className="tap-link text-brand underline">{g.other.name}</Link> : tr('Scheda di un altro agente')}</div>;
 }
 
 /** Cliente con tutto ciò che c'è da sistemare in un livello. */
@@ -47,7 +47,7 @@ function IssueLine({ g, repeated, onAccept }: { g: IssueGroup; repeated: boolean
       <div className="flex min-w-0 flex-1 flex-col gap-x-3 gap-y-0.5 xl:flex-row">
         <IssueKindTag kind={issueKind(g.code)} repeated={repeated} className="xl:w-40" />
         <div className="min-w-0 break-words">
-          <Link to={issueTo(g)} className="inline-block max-md:py-1 text-slate-900 hover:underline">{issueLabel(g.code)}</Link>
+          <Link to={issueTo(g)} className="inline-block max-md:py-1 md:tap-link text-slate-900 hover:underline">{issueLabel(g.code)}</Link>
           {g.refs.length > 1 && g.area !== 'cliente' && <span className="text-muted"> × {g.refs.length}</span>}
           {detail && <span className="text-muted"> {detail}</span>}
           {g.addresses?.map((a) => <MapButton key={a} address={a} />)}
@@ -63,7 +63,7 @@ function LevelSection({ level, issues, wide, onAccept }: { level: (typeof LEVELS
   const [open, setOpen] = useState(level.key !== 'facoltativi');
   const rows = useMemo(() => byClient(issues), [issues]);
   const columns = useMemo<DataColumn<ClientIssueRow, 'client' | 'issue' | 'agent'>[]>(() => [
-    { key: 'client', label: tr('Cliente'), required: true, primary: true, className: 'md:w-64', sortValue: (r) => r.clientName, render: (r) => <Link to={`/clienti/${r.clientId}`} className="inline-block max-md:py-1 font-semibold text-brand-strong hover:underline">{r.clientName}</Link> },
+    { key: 'client', label: tr('Cliente'), required: true, primary: true, className: 'md:w-64', sortValue: (r) => r.clientName, render: (r) => <Link to={`/clienti/${r.clientId}`} className="inline-block max-md:py-1 md:tap-link font-semibold text-brand-strong hover:underline">{r.clientName}</Link> },
     { key: 'issue', card: 'line', label: tr('Cosa sistemare'), sortValue: (r) => issueLabel(r.issues[0].code), render: (r) => <ul className="max-w-2xl space-y-1.5">{r.issues.map((g, i) => <IssueLine key={`${g.code}-${g.accepted}`} g={g} repeated={i > 0 && issueKind(r.issues[i - 1].code) === issueKind(g.code)} onAccept={onAccept} />)}</ul> },
     ...(wide ? [{ key: 'agent' as const, card: 'inline' as const, label: tr('Agente'), className: 'md:w-48 text-slate-600', sortValue: (r: ClientIssueRow) => r.agentName || '', render: (r: ClientIssueRow) => r.agentName || '—' }] : [])
   ], [wide, onAccept]);

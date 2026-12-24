@@ -36,7 +36,7 @@ export function ClientIssues({ clientId, data }: { clientId: number; data: unkno
             <div className="flex min-w-0 flex-1 flex-col gap-x-3 gap-y-0.5 sm:flex-row">
               <IssueKindTag kind={issueKind(g.code)} repeated={i > 0 && issueKind(issues[i - 1].code) === issueKind(g.code)} className="sm:w-40" />
               <div className="min-w-0 break-words">
-                <Link to={issueTo(g)} onClick={(e) => guardLink(e, issueTo(g))} className="font-semibold text-brand-strong hover:underline">{issueLabel(g.code)}</Link>
+                <Link to={issueTo(g)} onClick={(e) => guardLink(e, issueTo(g))} className="font-semibold text-brand-strong tap-link hover:underline">{issueLabel(g.code)}</Link>
                 {issueDetail(g) && <span className="text-muted"> · {issueDetail(g)}</span>}{g.addresses?.map((a) => <MapButton key={a} address={a} />)}
                 <OtherClient g={g} />
               </div>

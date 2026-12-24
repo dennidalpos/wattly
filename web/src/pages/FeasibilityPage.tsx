@@ -100,7 +100,7 @@ export function FeasibilityPage() {
             {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </Select>
         </Field>
-        <Link to="/offerte/regole" className="text-xs font-semibold text-brand hover:underline pb-2">{tr('Leggi le regole dei fornitori')}</Link>
+        <Link to="/offerte/regole" className="py-0.75 mb-1.25 text-xs font-semibold text-brand hover:underline">{tr('Leggi le regole dei fornitori')}</Link>
       </div>
       {checkError && <Notice tone="error">{checkError}</Notice>}
       {selected && (

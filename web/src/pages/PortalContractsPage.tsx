@@ -92,7 +92,7 @@ export function PortalContractsPage() {
       key: 'cliente', label: tr('Cliente'), required: true, primary: true, sortValue: (r) => r.cliente || '',
       render: (r) => (
         <>
-          {r.clientId ? <Link to={`/clienti/${r.clientId}`} className="font-semibold text-brand hover:underline">{r.cliente}</Link> : <span className="font-semibold">{r.cliente}</span>}
+          {r.clientId ? <Link to={`/clienti/${r.clientId}`} className="font-semibold text-brand tap-link hover:underline">{r.cliente}</Link> : <span className="font-semibold">{r.cliente}</span>}
           <div className="text-xs text-muted">{[r.contractCode, r.cfPiva].filter(Boolean).join(' · ')}</div>
         </>
       )

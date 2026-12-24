@@ -78,7 +78,7 @@ export const CONTRACT_COLUMNS: DataColumn<ContractRow, ContractCol>[] = ([
       key: 'clientName', label: tr('Cliente'), required: true, primary: true, sortValue: (c) => c.clientName,
       render: (c) => (
         <>
-          <Link to={`/clienti/${c.clientId}`} className="inline-block max-md:py-1 font-semibold text-brand-strong hover:underline">{c.clientName}</Link>
+          <Link to={`/clienti/${c.clientId}`} className="inline-block max-md:py-1 md:tap-link font-semibold text-brand-strong hover:underline">{c.clientName}</Link>
           {c.crmContractCode && <div className="text-xs text-muted font-mono">{c.crmContractCode}</div>}
         </>
       )
@@ -279,7 +279,7 @@ export function ContractEditPanel({ contract, onClose, onSaved }: { contract: Co
               </div>
             </fieldset>
             {err && ![...EDITED].some((k) => k === err.field) && <p role="alert" className="text-rose-700 font-medium">{err.text}</p>}
-            <Link to={`/clienti/${editing.clientId}/pratiche`} className="inline-block font-semibold text-brand hover:underline">{tr('Apri la scheda del cliente')}</Link>
+            <Link to={`/clienti/${editing.clientId}/pratiche`} className="inline-block font-semibold text-brand tap-link hover:underline">{tr('Apri la scheda del cliente')}</Link>
           </form>
       )}
     </SidePanel>

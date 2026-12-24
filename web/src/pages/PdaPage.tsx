@@ -264,7 +264,7 @@ export function PdaPage() {
                   <div className="font-semibold text-slate-900">{ctx.client.displayName}</div>
                   <div className="text-xs text-muted">{tr('{{v}} · {{n}} forniture', { v: ctx.client.clientType === 'PRIVATE' ? tr('Privato') : ctx.client.clientType === 'CONDOMINIUM' ? tr('Condominio') : tr('Azienda'), n: ctx.supplyPoints.length })}</div>
                 </div>
-                <Link to={`/clienti/${ctx.client.id}`} className="text-sky-700 font-semibold hover:underline">{tr('Scheda')}</Link>
+                <Link to={`/clienti/${ctx.client.id}`} className="text-sky-700 font-semibold tap-link hover:underline">{tr('Scheda')}</Link>
               </div>
             ) : (
               <div className="text-muted">{tr('Nessun cliente selezionato.')}</div>

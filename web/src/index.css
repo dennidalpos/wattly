@@ -40,6 +40,13 @@
   }
 }
 
+/* Collegamento di testo con un'area da cliccare di almeno 24 px: la riga resta alta uguale. */
+@utility tap-link {
+  position: relative;
+  padding-block: 0.1875rem;
+  margin-block: -0.1875rem;
+}
+
 /* Freccia dei menu a tendina uguale in ogni browser: il campo resta alto quanto gli altri. Grigio leggibile su chiaro e su scuro. */
 @utility select-arrow {
   appearance: none;

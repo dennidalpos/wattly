@@ -426,7 +426,7 @@ export function PdfUniversalPage() {
       {imported && (
         <Notice tone="success" role="status" className="flex flex-wrap items-center justify-between gap-2">
           <span>{imported.text}</span>
-          <Link to={`/clienti/${imported.clientId}`} className="underline font-semibold text-emerald-900">
+          <Link to={`/clienti/${imported.clientId}`} className="tap-link underline font-semibold text-emerald-900">
             {tr('Apri la scheda')}
           </Link>
         </Notice>

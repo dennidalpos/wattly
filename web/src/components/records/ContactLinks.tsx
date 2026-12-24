@@ -6,22 +6,23 @@ import { tr } from '../../i18n';
 
 const LINK = 'inline-block max-md:py-1 text-brand hover:underline';
 
-export function PhoneLinks({ value }: { value?: string | null }) {
+/** `area`: dove cresce l'area da cliccare, se sopra o sotto ci sono altri collegamenti. */
+export function PhoneLinks({ value, area = 'md:tap-link' }: { value?: string | null; area?: string }) {
   return (
     <>
       {phoneNumbers(value).map((p, i) => (
         <React.Fragment key={`${i}-${p}`}>
           {i > 0 && ' / '}
-          {isPhone(p) ? <a href={telHref(p)} title={tr('Chiama {{phone}}', { phone: p })} className={`${LINK} whitespace-nowrap`}>{p}</a> : p}
+          {isPhone(p) ? <a href={telHref(p)} title={tr('Chiama {{phone}}', { phone: p })} className={`${LINK} ${area} whitespace-nowrap`}>{p}</a> : p}
         </React.Fragment>
       ))}
     </>
   );
 }
 
-export function EmailLink({ value }: { value?: string | null }) {
+export function EmailLink({ value, area = 'md:tap-link' }: { value?: string | null; area?: string }) {
   if (!value) return null;
-  return value.includes('@') ? <a href={`mailto:${value}`} title={value} className={`${LINK} max-w-full truncate align-bottom`}>{value}</a> : <>{value}</>;
+  return value.includes('@') ? <a href={`mailto:${value}`} title={value} className={`${LINK} ${area} max-w-full truncate align-bottom`}>{value}</a> : <>{value}</>;
 }
 
 export interface ContactTarget { clientId: number; name: string; phone?: string | null; email?: string | null; onLogged?: () => void }

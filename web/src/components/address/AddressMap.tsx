@@ -82,7 +82,7 @@ function AddressMapDialog({ address, onClose }: { address: string; onClose: () =
                       {pos?.source === 'manuale' && <Button variant="link" disabled={busy} onClick={() => void save(null)}>{tr('Torna al punto di OpenStreetMap')}</Button>}
                     </>
                   )}
-                  {pos && !draft && <a href={`https://www.openstreetmap.org/?mlat=${pos.lat}&mlon=${pos.lon}#map=17/${pos.lat}/${pos.lon}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-brand underline">{tr('Apri in OpenStreetMap')} <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>}
+                  {pos && !draft && <a href={`https://www.openstreetmap.org/?mlat=${pos.lat}&mlon=${pos.lon}#map=17/${pos.lat}/${pos.lon}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 tap-link font-semibold text-brand underline">{tr('Apri in OpenStreetMap')} <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>}
                 </div>
               </>
             )}
@@ -109,7 +109,7 @@ export function MapButton({ address, labelled = false }: { address?: string | nu
       onClick={(e) => { e.stopPropagation(); open(address); }}
       title={tr('Mostra sulla mappa')}
       aria-label={labelled ? undefined : tr('Mostra sulla mappa: {{address}}', { address })}
-      className="inline-flex shrink-0 items-center gap-1 rounded p-0.5 max-md:p-2 max-md:-my-1.5 align-middle text-xs font-semibold text-brand hover:bg-sky-100 cursor-pointer focus-ring"
+      className="inline-flex shrink-0 items-center gap-1 rounded p-1.25 -m-0.75 max-md:p-2 max-md:mx-0 max-md:-my-1.5 align-middle text-xs font-semibold text-brand hover:bg-sky-100 cursor-pointer focus-ring"
     >
       <MapPin className="w-3.5 h-3.5" aria-hidden="true" />{labelled && tr('Mostra sulla mappa')}
     </button>
