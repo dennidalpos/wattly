@@ -314,7 +314,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   Scheda raccolta dati (PDF andata e ritorno), nuovo cliente da bolletta, sicurezza e copie, avvisi email (con un server di posta finto), import, controlli in inserimento, clienti e pratiche dopo le modifiche, piani provvigionali, avvio dai sorgenti e della versione installata, schermate aperte in un browser vero (Edge o Chrome, senza finestra). Usano solo cartelle temporanee con dati inventati: il database reale
   non viene toccato. Da eseguire dopo ogni modifica al codice. Le prove girano insieme (da due a quattro minuti); con `VERIFICA_PARALLELE=1` una alla volta.
 - `npm run lint` — solo il controllo del codice con Oxlint: un avviso basta a farlo fallire.
-- `npm run test:sicurezza`, `npm run test:import`, `npm run test:interfaccia` — le singole verifiche.
+- `npm run test:sicurezza`, `npm run test:import`, `npm run test:interfaccia` — le singole verifiche. Con i moduli privati presenti, `test:interfaccia` va lanciata con `WATTLY_NO_PRIVATE=1`.
 - `npm run demo` — apre il gestionale con dati inventati su `http://localhost:3100`, in una cartella temporanea cancellata alla chiusura.
 - `npm run schermate` — rifà le schermate del README sugli stessi dati inventati.
 - `npm run build-pdf` — rigenera i modelli PDF della scheda raccolta dati con l'intestazione salvata nel gestionale. Di solito non serve:

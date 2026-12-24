@@ -19,11 +19,14 @@ other than 3000.
 - Run `npm install` in the root folder once (it installs the linter), `npm run build` (it stops while Wattly is running: close it, or set another `PORT` if it runs from another folder), then `npm run verifica`: it must end with `VERIFICA: TUTTO OK` (it uses only made-up data in temporary folders).
 - Every change to the database structure is a new numbered version in `server/src/db/versions.ts`, also described in
   `server/src/db/schema.ts`.
+- Server services and interface components are grouped by area (`server/src/services/<area>`, `web/src/components/<area>`, listed in the README under *Folders*): put a new file in the
+  matching folder, not next to the folders.
 - New interface texts go through `tr()` and have an English entry in `web/src/i18n/en.json`.
 - The groups of `tests/ui_e2e.mjs` run at the same time on the same data: a check creates what it needs, counts only what other groups cannot change,
   and waits for the element it reads, not just for the page address. One group per processor is open at a time: `GRUPPI_INSIEME=4` gives the pace of
   the GitHub runners. A wait that times out prints what the page was showing and the requests still pending.
   After opening a side panel, wait for the panel itself: the list behind it can have a filter with the same label as a field, such as *Stato*, and the test would change that one.
+- To run one browser test on an installation with private modules, set `WATTLY_NO_PRIVATE=1` first, as `npm run verifica` does: `tests/ui_e2e.mjs` expects an installation without PDA templates.
 - README screenshots are in `docs/images`: retake them with `npm run schermate` (made-up data only) when a screen shown there changes noticeably.
 - No real data in commits: no databases, client documents, keys or certificates (`data/` is excluded by `.gitignore`).
 - No third-party material in commits: supplier logos, price lists, PDF templates, map images, fonts or pictures you do not own. Each agent adds
