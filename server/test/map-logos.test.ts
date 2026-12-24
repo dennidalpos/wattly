@@ -66,6 +66,38 @@ test('senza comune: civici, interni e nomi dopo una virgola non diventano un com
   }
   assert.equal(asked.length, n, 'nessuna richiesta');
 });
+test('senza comune, un nome nella via dopo una virgola non passa per comune', async () => {
+  const n = asked.length;
+  const noTown = { cap: null, comune: null, provincia: null };
+  for (const a of [
+    formatAddress({ via: 'VIA ROMA 5, ROSSI', civico: null, ...noTown }),
+    formatAddress({ via: 'VIA ROMA, ROSSI', civico: '5', ...noTown, comune: '  ' }),
+    // Un cognome che è anche il nome di un comune resta un cognome
+    formatAddress({ via: 'VIA ROMA 5,\nMONTI', civico: null, ...noTown }),
+    formatAddress({ via: 'VIA ROMA 5, ROSSI', civico: null, scalaInterno: 'B', ...noTown, provincia: 'MN' }),
+    formatAddress({ via: 'VIA ROMA 5, ROSSI', civico: null, ...noTown, cap: '4610' })
+  ]) {
+    assert.equal(placeOf(a), null, a);
+    await assert.rejects(locate(a), { status: 400 }, a);
+  }
+  assert.equal(asked.length, n, 'nessuna richiesta');
+  // Con il comune nel suo campo, anche sconosciuto (frazione), resta tutto com'era
+  const hamlet = formatAddress({ via: 'VIA ROMA, 5', civico: null, ...noTown, comune: 'FRAZIONE INVENTATA' });
+  assert.equal(hamlet, 'VIA ROMA, 5, FRAZIONE INVENTATA');
+  assert.equal(placeKey(placeOf(hamlet)!), 'VIA ROMA 5|FRAZIONE INVENTATA|');
+});
+test('CAP scritto male: si cerca senza, con la stessa chiave dell\'indirizzo giusto', () => {
+  const good = placeOf('VIA ROMA 10, 46100 MANTOVA (MN)')!;
+  for (const cap of ['4610', '461000', '46 100', '4610O', 'I-46100', '100']) {
+    for (const prov of [' (MN)', '']) {
+      const p = placeOf(`VIA ROMA 10, ${cap} MANTOVA${prov}`);
+      assert.deepEqual(p, { ...good, postalcode: '', prov: prov && 'MN' }, cap);
+    }
+  }
+  assert.equal(placeKey(placeOf('VIA ROMA 10, 4610 MANTOVA (MN)')!), placeKey(good));
+  assert.equal(placeOf('VIA ROMA 10, 4610'), null);
+  assert.equal(placeOf('VIA ROMA, 5 ROSSI'), null, 'un civico non è un CAP');
+});
 test('comuni veri: tutti riconosciuti, con la stessa chiave di sempre', () => {
   for (const { nome, prov } of getComuniList()) {
     for (const [cap, provincia] of [['46100', prov], [null, prov], [null, null]]) {

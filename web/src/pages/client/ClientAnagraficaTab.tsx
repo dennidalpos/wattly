@@ -207,7 +207,7 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
         )}
       </Block>
 
-      <Block title={tr('Contatti e indirizzo')} aside={form.residenzaComune ? <MapButton labelled address={`${[form.residenzaVia, form.residenzaCiv].filter(Boolean).join(' ')}, ${form.residenzaCap || ''} ${form.residenzaComune}${form.residenzaProv ? ` (${form.residenzaProv})` : ''}`} /> : undefined}>
+      <Block title={tr('Contatti e indirizzo')} aside={form.residenzaComune?.trim() ? <MapButton labelled address={`${[form.residenzaVia, form.residenzaCiv].filter(Boolean).join(' ')}, ${form.residenzaCap || ''} ${form.residenzaComune}${form.residenzaProv ? ` (${form.residenzaProv})` : ''}`} /> : undefined}>
         <F label={tr('Cellulare')} badge={<ValidationBadge value={cellVal} isValid={validatePhone(cellVal)} />}>
           <Input placeholder={EXAMPLE.cellulare} value={(isPriv ? form.cellulare : (form.rappCellulare || form.cellulare)) || ''} onChange={(e) => setF(k.cell, e.target.value)} className={tone(k.cell, cellVal, validatePhone(cellVal))} />
         </F>

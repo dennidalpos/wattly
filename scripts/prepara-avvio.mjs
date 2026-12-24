@@ -5,12 +5,11 @@
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fermaSeAcceso } from './porta-libera.mjs';
 
 const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PORT = Number(process.env.PORT || 3000);
 const force = process.argv.includes('--forza');
 const run = (args, cwd = APP) => {
   // Su Windows npm è un file .cmd e richiede la shell: comando in un'unica stringa (gli argomenti sono fissi, scritti qui sotto)
@@ -19,11 +18,6 @@ const run = (args, cwd = APP) => {
     : spawnSync('npm', args, { cwd, stdio: 'inherit' });
   if (r.status !== 0) { console.error(`Comando non riuscito: npm ${args.join(' ')}`); process.exit(r.status || 1); }
 };
-const portBusy = () => new Promise((resolve) => {
-  const s = net.connect(PORT, '127.0.0.1');
-  s.once('connect', () => { s.destroy(); resolve(true); });
-  s.once('error', () => resolve(false));
-});
 
 /** File di una cartella (o il file stesso), relativi ad APP; ciò che non esiste non conta. */
 function filesIn(rel) {
@@ -63,11 +57,7 @@ function installed(part) {
     || (present[name] ? present[name].version === p.version && present[name].integrity === p.integrity : p.optional || p.devOptional));
 }
 
-if (await portBusy()) {
-  console.error(`La porta ${PORT} è già in uso: Wattly è già acceso, oppure la usa un altro programma.`);
-  console.error('Chiudere prima Wattly (Ctrl+C nella sua finestra) o l\'altro programma, poi riprovare. Non è stato modificato nulla.');
-  process.exit(1);
-}
+await fermaSeAcceso();
 
 for (const part of ['server', 'web']) {
   if (installed(part)) continue;

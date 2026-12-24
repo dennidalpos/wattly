@@ -28,8 +28,12 @@ const notTown = (city: string, prov?: string): boolean =>
 export function placeOf(address: string): Place | null {
   const s = String(address || '').trim().replace(/\s+/g, ' ');
   const cut = s.lastIndexOf(', ');
-  const last = cut < 0 ? s : s.slice(cut + 2);
-  const m = /^(\d{5})?\s*(.*?)\s*(?:\(([A-Za-z]{2})\))?$/.exec(last)!;
+  let last = cut < 0 ? s : s.slice(cut + 2);
+  const parse = () => /^(\d{5})?\s*(.*?)\s*(?:\(([A-Za-z]{2})\))?$/.exec(last)!;
+  let m = parse();
+  // CAP scritto male ("4610", "461000", "46 100") davanti al comune: si cerca senza. Da 3 a 7 cifre, per non scambiarlo con un civico
+  const cap = /^(?:[^\s()]*\d[^\s()]*\s+)+/.exec(last)?.[0] ?? '';
+  if (/\d/.test(m[2]) && /^(?:\D*\d){3,7}\D*$/.test(cap)) { last = last.slice(cap.length); m = parse(); }
   // Senza virgola è un comune solo se ha il CAP o la provincia: altrimenti è una via
   if (!m[2] || (cut < 0 && !m[1] && !m[3]) || notTown(m[2], m[3])) return null;
   const street = (cut < 0 ? '' : s.slice(0, cut)).replace(/\s*\(.*$/, '').replace(/\s*,?\s*\b(?:c\/o|presso)\s.*$/i, '').replace(/(\d\S*)\s*,?\s*\b(?:int|interno|scala|citofono)\b.*$/i, '$1').trim();

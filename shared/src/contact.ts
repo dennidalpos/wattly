@@ -6,11 +6,17 @@ export type Channel = 'whatsapp' | 'telegram' | 'mail';
 
 /** Almeno 6 cifre, senza contare il prefisso internazionale: prima di una barra è un numero intero, non il solo prefisso. */
 const isWhole = (s: string): boolean => s.trim().replace(/^(?:\+|00)\d{2}/, '').replace(/\D/g, '').length >= 6;
-/** Uno o più numeri scritti nello stesso campo ("333 1234567 / 02 1234567"); in "333/1234567" la barra fa parte del numero. */
+/** Cellulare ancora a metà, come "333/123": i cellulari italiani hanno almeno 9 cifre, i fissi possono essere più corti. */
+const isPartMobile = (s: string): boolean => /^3\d{5,7}$/.test(s.trim().replace(/^(?:\+|00)39/, '').replace(/\D/g, ''));
+/**
+ * Uno o più numeri scritti nello stesso campo ("333 1234567 / 02 1234567"); in "333/1234567" la barra fa parte del numero.
+ * Anche in "333/123/4567", se le barre sono senza spazi. In "0376 123456/7" la barra indica un secondo numero: resta il primo.
+ */
 export const phoneNumbers = (value?: string | null): string[] => (value || '').split(/[;,]/).flatMap((part) => {
   const out: string[] = [];
   for (const s of part.split('/')) {
-    if (out.length && !isWhole(out[out.length - 1])) out[out.length - 1] += `/${s}`;
+    const last = out[out.length - 1];
+    if (last !== undefined && (!isWhole(last) || (isPartMobile(last) && !isWhole(s) && /\d$/.test(last) && /^\d/.test(s)))) out[out.length - 1] += `/${s}`;
     else out.push(s);
   }
   return out;

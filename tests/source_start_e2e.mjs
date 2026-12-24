@@ -56,7 +56,7 @@ const ALL = 'installa server, installa web, compila web, compila server';
 let busy;
 try {
   fs.mkdirSync(path.join(PROJECT, 'scripts'), { recursive: true });
-  fs.copyFileSync(path.join(APP, 'scripts', 'prepara-avvio.mjs'), path.join(PROJECT, 'scripts', 'prepara-avvio.mjs'));
+  for (const f of ['prepara-avvio.mjs', 'porta-libera.mjs', 'prima-di-compilare.mjs']) fs.copyFileSync(path.join(APP, 'scripts', f), path.join(PROJECT, 'scripts', f));
   write('package.json', '{"version":"1.0.0"}');
   for (const part of ['server', 'web']) { write(`${part}/package.json`, '{}'); write(`${part}/package-lock.json`, lock('1.0.0')); write(`${part}/src/a.ts`, 'uno'); }
   write('server/src/b.ts', 'due');
@@ -116,6 +116,29 @@ try {
     t.check(r.code === 1 && r.calls === '' && r.out.includes(`La porta ${PORT} è già in uso`) && r.out.includes('Chiudere prima Wattly'),
       `porta occupata${args.length ? ' (--forza)' : ''}: non tocca nulla e lo dice`, `${r.code} ${r.calls}`);
   }
+
+  // `npm run build` a mano (npm vero, package.json vero) su compilazioni finte: con la porta occupata non parte nulla
+  const manual = path.join(ROOT, 'a-mano');
+  fs.cpSync(path.join(PROJECT, 'scripts'), path.join(manual, 'scripts'), { recursive: true });
+  fs.copyFileSync(path.join(APP, 'package.json'), path.join(manual, 'package.json'));
+  for (const part of ['server', 'web']) {
+    fs.mkdirSync(path.join(manual, part));
+    fs.writeFileSync(path.join(manual, part, 'package.json'), JSON.stringify({ scripts: { build: `node -e "require('fs').writeFileSync('compilato','')"` } }));
+  }
+  const build = (script, port = PORT) => {
+    const b = spawnSync(`npm run ${script}`, { cwd: manual, shell: true, env: { ...process.env, PORT: String(port) }, encoding: 'utf8', timeout: 60_000 });
+    const done = ['web', 'server'].filter((part) => fs.existsSync(path.join(manual, part, 'compilato')));
+    for (const part of done) fs.rmSync(path.join(manual, part, 'compilato'));
+    return { code: b.status, out: b.stdout + b.stderr, done: done.join(', ') };
+  };
+  for (const script of ['build', 'build:web', 'build:server']) {
+    const b = build(script);
+    t.check(b.code !== 0 && b.done === '' && b.out.includes(`La porta ${PORT} è già in uso`) && b.out.includes('PORT=3001'),
+      `porta occupata, npm run ${script}: non compila e dice come fare`, `${b.code} ${b.done}`);
+  }
+  // Wattly acceso da un'altra cartella: si indica un'altra porta
+  const other = build('build', PORT + 1);
+  t.check(other.code === 0 && other.done === 'web, server', 'npm run build con un\'altra porta: compila tutto', `${other.code} ${other.done}`);
 
   // Server compilato: con la porta occupata esce con errore e non prepara il database
   const start = (name, args = []) => {

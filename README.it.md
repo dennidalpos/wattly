@@ -294,7 +294,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 ## Comandi (da questa cartella)
 
 - `npm run prepara` — installa le dipendenze e ricompila solo se qualcosa è cambiato, compresa la versione (lo fa già `avvia_app.bat`).
-- `npm run aggiorna` — ricompila tutto in ogni caso. Chiudere prima Wattly: i due comandi si fermano se la sua porta è in uso.
+- `npm run aggiorna` — ricompila tutto in ogni caso. Chiudere prima Wattly: i due comandi si fermano se la sua porta è in uso. Si ferma anche `npm run build`: per compilare una copia mentre Wattly gira da un'altra cartella, indicare un'altra porta (`PORT=3001`).
 - `npm run start` — avvia il server compilato su `0.0.0.0:3000` (porta e indirizzo modificabili con `PORT` e `HOST`).
 - `npm run verifica` (dopo `npm install`, una volta sola, e `npm run build`) — **tutte le verifiche**: lint, controllo dei tipi, test di regole e traduzioni, login e isolamento,
   Scheda raccolta dati (PDF andata e ritorno), nuovo cliente da bolletta, sicurezza e copie, avvisi email (con un server di posta finto), import, controlli in inserimento, clienti e pratiche dopo le modifiche, piani provvigionali, avvio dai sorgenti e della versione installata, schermate aperte in un browser vero (Edge o Chrome, senza finestra). Usano solo cartelle temporanee con dati inventati: il database reale

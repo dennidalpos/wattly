@@ -16,7 +16,7 @@ other than 3000.
 
 ## Before you submit
 
-- Run `npm install` in the root folder once (it installs the linter), `npm run build`, then `npm run verifica`: it must end with `VERIFICA: TUTTO OK` (it uses only made-up data in temporary folders).
+- Run `npm install` in the root folder once (it installs the linter), `npm run build` (it stops while Wattly is running: close it, or set another `PORT` if it runs from another folder), then `npm run verifica`: it must end with `VERIFICA: TUTTO OK` (it uses only made-up data in temporary folders).
 - Every change to the database structure is a new numbered version in `server/src/db/versions.ts`, also described in
   `server/src/db/schema.ts`.
 - New interface texts go through `tr()` and have an English entry in `web/src/i18n/en.json`.

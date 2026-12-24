@@ -13,7 +13,9 @@ export function formatAddress(a: AddressParts): string {
   const extra = (a.scalaInterno || '').trim();
   const city = [a.cap, a.comune].map((s) => (s || '').trim()).filter(Boolean).join(' ');
   const prov = (a.provincia || '').trim();
-  const parts = [street + (extra ? ` (${extra})` : ''), city + (prov ? ` (${prov.toUpperCase()})` : '')].filter((s) => s.trim());
+  const line = street + (extra ? ` (${extra})` : '');
+  // Senza comune, ciò che segue una virgola nella via (anche un nome) non deve sembrare il comune: la mappa lo manderebbe fuori
+  const parts = [(a.comune || '').trim() ? line : line.replace(/,(?=\s)/g, ''), city + (prov ? ` (${prov.toUpperCase()})` : '')].filter((s) => s.trim());
   return parts.join(', ');
 }
 

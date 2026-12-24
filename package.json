@@ -9,7 +9,9 @@
   "scripts": {
     "dev": "npm --prefix server run dev",
     "dev:web": "npm --prefix web run dev",
+    "prebuild:web": "node scripts/prima-di-compilare.mjs",
     "build:web": "npm --prefix web run build",
+    "prebuild:server": "node scripts/prima-di-compilare.mjs",
     "build:server": "npm --prefix server run build",
     "build": "npm run build:web && npm run build:server",
     "start": "npm --prefix server run start",

@@ -55,6 +55,8 @@ const addressOf = (sp: Row, client: Row) => {
     : [sp.via, sp.civico, sp.comune, sp.provincia];
   return [[via, civico].filter(Boolean).join(' '), comune ? `${comune}${prov ? ` (${prov})` : ''}` : ''].filter(Boolean).join(', ');
 };
+/** Per la mappa solo con il comune: senza, una virgola nella via farebbe uscire ciò che la segue (anche un nome). */
+const mapAddressOf = (sp: Row, client: Row) => (String((followsMain(sp, client) ? client.residenzaComune : sp.comune) || '').trim() ? addressOf(sp, client) : '');
 
 /** Menu a scelta fissa: un valore fuori elenco (dati importati) resta visibile e non si perde salvando. */
 function Choice({ value, options, ...rest }: Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'value'> & { value: string; options: Array<[string, string]> }) {
@@ -333,7 +335,7 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
               <div>{tr('Fornitore attuale:')} <span className="font-medium text-slate-800">{sp.fornitoreAttuale || '—'}</span></div>
               <div>{tr('Mercato:')} <span className="font-medium text-slate-800">{sp.mercatoAttuale ? tr(sp.mercatoAttuale) : '—'}</span></div>
               <div>{tr('Consumo:')} <span className="font-medium">{sp.consumoAnnuo || '—'}</span></div>
-              <div>{tr('Indirizzo:')} <span className="font-medium">{addressOf(sp, client) || '—'}</span> <MapButton address={addressOf(sp, client)} /></div>
+              <div>{tr('Indirizzo:')} <span className="font-medium">{addressOf(sp, client) || '—'}</span> <MapButton address={mapAddressOf(sp, client)} /></div>
             </div>
             {sp.notes && <div className="text-muted italic">{sp.notes}</div>}
             <SupplyPdaFields sp={sp} onSaved={onChanged} />

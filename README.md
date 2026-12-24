@@ -265,7 +265,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
 ## Commands
 
 - `npm run prepara`: installs dependencies and rebuilds only if something changed, the version included (`avvia_app.bat` already does this).
-- `npm run aggiorna`: rebuilds everything. Close Wattly first: both commands stop if its port is in use.
+- `npm run aggiorna`: rebuilds everything. Close Wattly first: both commands stop if its port is in use. `npm run build` stops too: to build a copy while Wattly runs from another folder, set another port (`PORT=3001`).
 - `npm run start`: starts the built server on `0.0.0.0:3000` (change with `PORT` and `HOST`).
 - `npm run verifica`: **all checks**: lint, types, rules and translations, sign-in and isolation, PDF round trip, new client from a bill,
   security and backups, email notices (with a fake mail server), import, entry checks, clients and contracts after a change, commission plans, start from the source code and of the installed version, screens opened in a real browser (Edge or Chrome, without a window). Run `npm install` once and `npm run build` first. They use only temporary folders with made-up data and take two to
