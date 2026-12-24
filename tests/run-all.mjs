@@ -67,9 +67,14 @@ function runStep(s) {
       const pass = s.expect ? out.includes(s.expect) && code === 0 : code === s.expectCode;
       console.log(`${pass ? 'OK ' : 'ERR'} ${s.name} (${Math.round((Date.now() - t0) / 1000)}s)`);
       if (!pass) {
-        // Le prove di un passo girano insieme: l'errore può stare molto prima delle ultime righe
+        // Le prove di un passo girano insieme: l'errore può stare molto prima delle ultime righe. Di ogni ERR precedente
+        // si stampano anche le righe di dettaglio, fino al controllo successivo
         const lines = out.split('\n');
-        console.log([...lines.slice(0, -30).filter((l) => l.startsWith('ERR')), ...lines.slice(-30)].join('\n'));
+        let inError = false;
+        console.log(lines.filter((l, i) => {
+          if (/^(OK |ERR)/.test(l)) inError = l.startsWith('ERR');
+          return inError || i >= lines.length - 30;
+        }).join('\n'));
       }
       resolve(pass);
     };

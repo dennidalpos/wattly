@@ -128,9 +128,15 @@ export async function openBrowser() {
     } else listeners.get(msg.sessionId)?.(msg);
   };
   ws.onclose = () => { for (const w of waiting.values()) w.reject(new Error('browser chiuso')); waiting.clear(); };
+  const closed = () => ws.readyState !== WebSocket.OPEN;
+  /** Sessioni delle pagine il cui processo è caduto: il browser resta collegato ma non risponde più ai loro comandi. */
+  const crashed = new Set();
   const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+    // A connessione chiusa ws.send scarta il messaggio senza errore: la risposta non arriverebbe mai
+    if (closed()) { reject(new Error('browser chiuso')); return; }
+    if (crashed.has(sessionId)) { reject(new Error('pagina del browser caduta')); return; }
     const id = ++seq;
-    waiting.set(id, { resolve, reject, method });
+    waiting.set(id, { resolve, reject, method, sessionId });
     ws.send(JSON.stringify({ id, method, params, sessionId }));
   });
 
@@ -145,6 +151,10 @@ export async function openBrowser() {
     /** Richieste al server ancora senza risposta. */
     const pending = new Map();
     listeners.set(sessionId, ({ method, params }) => {
+      if (method === 'Inspector.targetCrashed') {
+        crashed.add(sessionId);
+        for (const [id, w] of waiting) if (w.sessionId === sessionId) { waiting.delete(id); w.reject(new Error('pagina del browser caduta')); }
+      }
       // Una pagina nuova annulla le richieste di quella prima, non sempre con un avviso
       if (method === 'Network.requestWillBeSent' && params.type === 'Document') pending.clear();
       if (method === 'Network.requestWillBeSent' && params.request.url.startsWith('http')) pending.set(params.requestId, params.request.url);
@@ -152,7 +162,8 @@ export async function openBrowser() {
       if (method === 'Runtime.exceptionThrown') errors.push(params.exceptionDetails.exception?.description || params.exceptionDetails.text);
       if (method === 'Runtime.consoleAPICalled' && params.type === 'error') errors.push(params.args.map((a) => a.value ?? a.description ?? '').join(' '));
       // Avviso del browser "uscire senza salvare?": la prova che ricarica la pagina ha già deciso
-      if (method === 'Page.javascriptDialogOpening') void cmd('Page.handleJavaScriptDialog', { accept: true });
+      // Se il browser si chiude intanto, l'errore arriva già dai comandi della prova
+      if (method === 'Page.javascriptDialogOpening') cmd('Page.handleJavaScriptDialog', { accept: true }).catch(() => {});
     });
     await cmd('Page.enable');
     await cmd('Network.enable');
@@ -176,7 +187,7 @@ export async function openBrowser() {
         for (;;) {
           let v;
           // Durante un cambio di pagina il contesto sparisce per un attimo
-          try { v = await page.eval(expression); } catch (e) { if (Date.now() > end) throw e; }
+          try { v = await page.eval(expression); } catch (e) { if (closed() || crashed.has(sessionId) || Date.now() > end) throw e; }
           if (v) return v;
           if (Date.now() > end) {
             const seen = await page.eval("location.pathname + ' | ' + (document.querySelector('dialog[open], main') || document.body).innerText.replace(/\\s+/g, ' ').slice(0, 300)").catch((e) => e.message);
