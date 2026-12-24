@@ -4,6 +4,7 @@
 
 From a freshly downloaded app to the first contract. Wattly shows the same steps in **Getting started** (on *Today* and in the user menu at the top right),
 with exactly what is missing. Nothing is locked: the order is a suggestion.
+Once completed, or hidden with *Hide*, the steps leave *Today* on every PC; the user menu still opens them.
 
 ## 1. Start
 

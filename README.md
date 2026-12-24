@@ -182,7 +182,7 @@ supply codes. The mailbox password is stored encrypted and must be entered again
   bill states them in full. "BT" without the volts, or a gas use cut short, is left for you to choose.
 - **Attachments next to the data**: the identity document sits next to its fields, bills next to each supply, the signed
   contract next to each contract. HEIC photos from an iPhone are shown too: the preview is a converted copy, the original file does not change. An attachment can be deleted there or from the attachments tab, after a confirmation:
-  the file moves to `data/uploads/_eliminati`, from where it can be recovered by hand. Data that only some supplier forms ask for, such as the residence of a company's legal
+  the file moves to `data/uploads/_eliminati`, from where it can be recovered by hand. Wattly never empties that folder: to erase a file for good, delete it there. Data that only some supplier forms ask for, such as the residence of a company's legal
   representative, is under *Other details*; that residence is also on the company data collection form.
 - **Commissions without a portal**: agreed amounts are entered by supplier and, if needed, by offer, level, client type, supply and
   period. New contracts with no expected commission take the most specific valid amount. The agent's **commission level** (e.g. 4.5) is set in
