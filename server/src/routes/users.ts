@@ -1,8 +1,8 @@
-import { Router } from 'express';
+import { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { sqlite } from '../db/connection.js';
 import { hashPassword } from '../db/init.js';
-import { activeAssignee, HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
+import { activeAssignee, type AuthUser, can, canAccessAll, HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
 import { recordFilesOf, setAsideFiles } from '../services/files/removed-files.js';
 import { transferPortfolio } from '../services/clients/portfolio.js';
 import { isValidTaxCode } from '../services/clients/client-identity.js';
@@ -14,6 +14,7 @@ import {
   isPermission,
   listRoles,
   PERMISSIONS,
+  permissionsOfRole,
   roleIdBySlug,
   syncBaseProfiles
 } from '../services/system/permissions.js';
@@ -186,6 +187,33 @@ function isAdminRole(roleId: number | null | undefined): boolean {
   return Boolean(roleId) && roleId === roleIdBySlug('admin');
 }
 
+/**
+ * Regola «non più di quanto si ha»: chi gestisce gli utenti senza essere Amministratore tocca solo utenti, e assegna solo
+ * ruoli, senza permessi che a lui mancano; mai il ruolo Amministratore. Un utente senza ruolo non ha permessi.
+ */
+function canHandleRole(actor: AuthUser, roleId: number | null): boolean {
+  if (isAdminRole(actor.roleId)) return true;
+  return !isAdminRole(roleId) && permissionsOfRole(roleId).every((p) => can(actor, p));
+}
+
+function assertManageable(actor: AuthUser, targetRoleId: unknown): void {
+  if (!canHandleRole(actor, Number(targetRoleId) || null)) {
+    throw new HttpError(403, 'Non puoi gestire questo utente: è un Amministratore o ha permessi che il tuo ruolo non ha');
+  }
+}
+
+function assertAssignable(actor: AuthUser, roleId: number): void {
+  if (!canHandleRole(actor, roleId)) {
+    throw new HttpError(403, 'Non puoi assegnare questo ruolo: è Amministratore o ha permessi che il tuo ruolo non ha', { field: 'roleId' });
+  }
+}
+
+/** I ruoli decidono i permessi di tutti: li cambia solo l'Amministratore. */
+function requireAdmin(req: Request, _res: Response, next: NextFunction): void {
+  if (!isAdminRole(req.user!.roleId)) throw new HttpError(403, 'Solo un Amministratore può creare, modificare o eliminare i ruoli');
+  next();
+}
+
 // Elenco minimo degli utenti attivi a cui assegnare clienti
 usersRouter.get('/assignable', requirePermission('clients.all', 'clients.assign', 'users.manage'), (_req, res) => {
   const rows = sqlite.prepare('SELECT id, full_name as fullName, role FROM users WHERE active = 1 ORDER BY full_name').all();
@@ -230,6 +258,7 @@ usersRouter.post('/', requirePermission('users.manage'), (req, res) => {
   if (loginTaken(username.data)) throw new HttpError(409, 'Username già in uso', { field: 'username' });
   if (profile.email && loginTaken(profile.email)) throw new HttpError(409, 'Esiste già un utente con questa email', { field: 'email' });
   const roleId = resolveRole(b) ?? roleIdBySlug('agent')!;
+  assertAssignable(req.user!, roleId);
   const cols = Object.keys(profile).map((k) => PROFILE_COLS[k]);
   const info = sqlite
     .prepare(
@@ -246,6 +275,7 @@ usersRouter.patch('/:id', requirePermission('users.manage'), (req, res) => {
   const b = (req.body || {}) as Row;
   const target = sqlite.prepare('SELECT * FROM users WHERE id = ?').get(id) as Row | undefined;
   if (!target) throw new HttpError(404, 'Utente non trovato');
+  assertManageable(req.user!, target.role_id);
 
   const set: Record<string, unknown> = {};
   if (b.username !== undefined) {
@@ -257,6 +287,7 @@ usersRouter.patch('/:id', requirePermission('users.manage'), (req, res) => {
   Object.assign(set, profileChanges(b, target));
 
   const newRole = resolveRole(b);
+  if (newRole !== undefined) assertAssignable(req.user!, newRole);
   const active = typeof b.active === 'boolean' ? b.active : undefined;
   const me = req.user!.id;
   const wasAdmin = isAdminRole(Number(target.role_id)) && Boolean(target.active);
@@ -287,6 +318,7 @@ usersRouter.delete('/:id', requirePermission('users.manage'), (req, res) => {
   const id = Number(req.params.id);
   const target = sqlite.prepare('SELECT id, role_id FROM users WHERE id = ?').get(id) as { id: number; role_id: number } | undefined;
   if (!target) throw new HttpError(404, 'Utente non trovato');
+  assertManageable(req.user!, target.role_id);
   if (id === req.user!.id) throw new HttpError(400, 'Non puoi eliminare il tuo account');
   if (isAdminRole(Number(target.role_id)) && activeAdminsExcept(id) === 0) throw new HttpError(400, 'Deve restare almeno un amministratore attivo');
   const used = sqlite.prepare(`SELECT (SELECT COUNT(*) FROM clients WHERE assigned_agent_id = ?) as clients,
@@ -299,11 +331,15 @@ usersRouter.delete('/:id', requirePermission('users.manage'), (req, res) => {
   res.json({ ok: true });
 });
 
-// Trasferisce l'intero portafoglio (clienti, pratiche; a richiesta anche mandati e portale) da un utente a un altro
+// Trasferisce l'intero portafoglio (clienti, pratiche; a richiesta anche mandati e portale) da un utente a un altro.
+// Chi non vede tutti i clienti può cedere solo il proprio
 usersRouter.post('/:id/transfer-portfolio', requirePermission('clients.assign'), (req, res) => {
   const toId = parseInt(String(req.params.id), 10);
   const fromId = Number(req.body?.fromUserId);
   if (isNaN(toId) || !fromId || fromId === toId) throw new HttpError(400, 'Seleziona un utente di origine diverso dal destinatario');
+  if (!canAccessAll(req.user!) && fromId !== req.user!.id) {
+    throw new HttpError(403, 'Puoi trasferire solo il tuo portafoglio: per quello di altri serve il permesso di vedere tutti i clienti');
+  }
   const from = sqlite.prepare('SELECT id FROM users WHERE id = ?').get(fromId);
   if (!from) throw new HttpError(404, 'Utente di origine inesistente');
   activeAssignee(toId);
@@ -313,8 +349,10 @@ usersRouter.post('/:id/transfer-portfolio', requirePermission('clients.assign'),
 
 // ---------- Ruoli e permessi ----------
 
-rolesRouter.get('/', requirePermission('users.manage'), (_req, res) => {
-  res.json({ roles: listRoles(), permissions: PERMISSIONS });
+// `assignable` e `canEdit` dicono all'interfaccia cosa offrire a chi chiede
+rolesRouter.get('/', requirePermission('users.manage'), (req, res) => {
+  const roles = listRoles().map((r) => ({ ...r, assignable: canHandleRole(req.user!, r.id) }));
+  res.json({ roles, permissions: PERMISSIONS, canEdit: isAdminRole(req.user!.roleId) });
 });
 
 function roleBody(b: Row, current?: { name: string }) {
@@ -340,7 +378,7 @@ function writePermissions(roleId: number, permissions: string[]) {
   for (const p of permissions) ins.run(roleId, p);
 }
 
-rolesRouter.post('/', requirePermission('users.manage'), (req, res) => {
+rolesRouter.post('/', requireAdmin, (req, res) => {
   const f = roleBody(req.body || {});
   if (nameTaken(f.name)) throw new HttpError(409, 'Esiste già un ruolo con questo nome', { field: 'name' });
   const now = new Date().toISOString();
@@ -352,7 +390,7 @@ rolesRouter.post('/', requirePermission('users.manage'), (req, res) => {
   res.status(201).json({ role: listRoles().find((r) => r.id === id) });
 });
 
-rolesRouter.put('/:id', requirePermission('users.manage'), (req, res) => {
+rolesRouter.put('/:id', requireAdmin, (req, res) => {
   const id = Number(req.params.id);
   const role = sqlite.prepare('SELECT id, slug, name, is_system FROM roles WHERE id = ?').get(id) as { id: number; slug: string; name: string; is_system: number } | undefined;
   if (!role) throw new HttpError(404, 'Ruolo non trovato');
@@ -362,10 +400,6 @@ rolesRouter.put('/:id', requirePermission('users.manage'), (req, res) => {
   if (isAdmin && f.permissions && f.permissions.length !== ALL_PERMISSIONS.length) {
     throw new HttpError(400, "L'Amministratore ha sempre tutti i permessi: per limitarli crea un altro ruolo");
   }
-  // Chi modifica i permessi non può togliere a sé stesso la gestione di utenti e ruoli
-  if (f.permissions && req.user!.roleId === id && !f.permissions.includes('users.manage')) {
-    throw new HttpError(400, 'Non puoi togliere al tuo ruolo il permesso di gestire utenti e ruoli');
-  }
   sqlite.prepare('UPDATE roles SET name = ?, description = COALESCE(?, description), updated_at = ? WHERE id = ?').run(f.name, f.description ?? null, new Date().toISOString(), id);
   if (f.permissions && !isAdmin) {
     writePermissions(id, f.permissions);
@@ -374,7 +408,7 @@ rolesRouter.put('/:id', requirePermission('users.manage'), (req, res) => {
   res.json({ role: listRoles().find((r) => r.id === id) });
 });
 
-rolesRouter.delete('/:id', requirePermission('users.manage'), (req, res) => {
+rolesRouter.delete('/:id', requireAdmin, (req, res) => {
   const id = Number(req.params.id);
   const role = sqlite.prepare('SELECT id, is_system FROM roles WHERE id = ?').get(id) as { id: number; is_system: number } | undefined;
   if (!role) throw new HttpError(404, 'Ruolo non trovato');

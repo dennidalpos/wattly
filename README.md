@@ -166,7 +166,8 @@ supply codes. The mailbox password is stored encrypted and must be entered again
   with the same name as another one, or the same words in another order, is created with a possible duplicate warning. By hand, a
   POD/PDR already in another record can be added only by confirming a change of holder.
 - **Users, roles and permissions**: each user has a role; each role has its own permissions. A role without permissions sees only
-  its own clients. Agent codes belong to mandates, not to users.
+  its own clients. Only an Administrator changes roles; others manage only users and roles without permissions they lack, and those
+  who do not see all clients transfer only their own portfolio. Agent codes belong to mandates, not to users.
 - **Deleting**: everything you enter can be deleted, always after a confirmation: clients from their record (*More actions*), contracts from their edit panel, history notes, supplies,
   attachments, mandates, agencies, portals, users and suppliers. A supplier with contracts or mandates, or a user with clients, cannot be deleted while they are
   linked: merge the supplier into another one (*More actions*), hand the clients over to another agent. Those who see only their own clients delete only their own.

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { KeyRound, Pencil, Plus, Shield, Trash2, UserPlus, X } from 'lucide-react';
-import { api, ApiError, type Permission, fieldErrorOf } from '../api/client';
+import { api, ApiError, can, type Permission, fieldErrorOf } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { fmtDateTime } from '../context/PortalContext';
 import { ColumnPicker } from '../components/ui/ColumnPicker';
@@ -43,7 +43,8 @@ interface UserRow {
   agentCodes: AgentCode[];
 }
 interface PermissionDef { key: Permission; group: string; label: string }
-interface RoleRow { id: number; slug: string; name: string; description: string | null; isSystem: boolean; permissions: Permission[]; users: number }
+/** `assignable`: chi guarda può dare questo ruolo e gestire chi ce l'ha (lo decide il server) */
+interface RoleRow { id: number; slug: string; name: string; description: string | null; isSystem: boolean; permissions: Permission[]; users: number; assignable: boolean }
 
 type UserCol = 'user' | 'role' | 'codes' | 'portfolio' | 'portal' | 'status' | 'actions';
 
@@ -69,8 +70,9 @@ function formOf(u: UserRow | null, defaultRoleId: string): UserForm {
 /** Pannello di creazione/modifica di un utente. */
 function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; roles: RoleRow[]; onClose: () => void; onSaved: (msg: string, created?: { username: string; password: string; agent: boolean }) => void }) {
   const confirm = useConfirm();
-  const agentRoleId = String(roles.find((r) => r.slug === 'agent')?.id || roles[0]?.id || '');
-  const [f, setF] = useState<UserForm>(() => formOf(user, agentRoleId));
+  /** Vuoto se chi crea non può dare il ruolo Agente: per un utente nuovo il ruolo va allora scelto a mano */
+  const agentRoleId = String(roles.find((r) => r.slug === 'agent')?.id || '');
+  const [f, setF] = useState<UserForm>(() => formOf(user, agentRoleId || (user ? String(roles[0]?.id || '') : '')));
   const [err, setErr] = useState<{ field?: string; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const snap = useFormSnapshot(`user-${user?.id ?? 'new'}`, user ? f : { ...f, password: '' });
@@ -125,7 +127,8 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
             <Input required pattern="[a-zA-Z0-9._\-]{3,40}" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value.toLowerCase() })} className="font-mono" />
           </Field>
           <Field label={tr('Ruolo *')} error={errOf('roleId')} hint={roles.find((r) => String(r.id) === f.roleId)?.description || undefined}>
-            <Select value={f.roleId} onChange={set('roleId')}>
+            <Select required value={f.roleId} onChange={set('roleId')}>
+              {!user && !agentRoleId && <option value="">{tr('— scegli —')}</option>}
               {roles.map((r) => <option key={r.id} value={r.id}>{r.isSystem ? tr(r.name) : r.name}</option>)}
             </Select>
           </Field>
@@ -197,8 +200,8 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
   );
 }
 
-/** Ruoli e permessi: ogni ruolo è una scheda con i permessi da spuntare. */
-function RolesSection({ roles, permissions, myRoleId, onChanged }: { roles: RoleRow[]; permissions: PermissionDef[]; myRoleId: number | null; onChanged: () => void }) {
+/** Ruoli e permessi: ogni ruolo è una scheda con i permessi da spuntare; chi non è Amministratore li consulta soltanto. */
+function RolesSection({ roles, permissions, canEdit, onChanged }: { roles: RoleRow[]; permissions: PermissionDef[]; canEdit: boolean; onChanged: () => void }) {
   const toast = useToast();
   const confirm = useConfirm();
   const [drafts, setDrafts] = useState<Record<number, Set<Permission>>>({});
@@ -252,7 +255,8 @@ function RolesSection({ roles, permissions, myRoleId, onChanged }: { roles: Role
     <div className="space-y-4">
       <div className="grid xl:grid-cols-3 lg:grid-cols-2 gap-4">
         {roles.map((r) => {
-          const locked = r.slug === 'admin' && r.isSystem;
+          const isAdmin = r.slug === 'admin' && r.isSystem;
+          const locked = isAdmin || !canEdit;
           const d = draftOf(r);
           return (
             <div key={r.id} className={cardClass}>
@@ -260,20 +264,17 @@ function RolesSection({ roles, permissions, myRoleId, onChanged }: { roles: Role
                 title={r.isSystem ? tr(r.name) : r.name}
                 count={`${r.users} ${r.users === 1 ? tr('utente') : tr('utenti')}`}
                 info={r.description}
-                actions={!r.isSystem && <IconButton onClick={() => remove(r)} label={tr('Elimina il ruolo {{name}}', { name: r.name })} outlined danger><Trash2 className="w-3.5 h-3.5 text-rose-700" /></IconButton>}
+                actions={canEdit && !r.isSystem && <IconButton onClick={() => remove(r)} label={tr('Elimina il ruolo {{name}}', { name: r.name })} outlined danger><Trash2 className="w-3.5 h-3.5 text-rose-700" /></IconButton>}
               />
               <div className="p-4 space-y-3 text-xs">
                 {groups.map((g) => (
                   <fieldset key={g} className="space-y-1">
                     <legend className="font-semibold text-slate-600">{tr(g)}</legend>
-                    {permissions.filter((p) => p.group === g).map((p) => {
-                      const selfLock = !locked && r.id === myRoleId && p.key === 'users.manage';
-                      return (
-                        <Checkbox key={p.key} checked={locked || d.has(p.key)} disabled={locked || selfLock} onChange={() => toggle(r, p.key)} className={`items-start ${locked || selfLock ? 'text-muted' : ''}`}>
-                          <span>{p.label}{selfLock ? tr(' (non puoi toglierlo al tuo ruolo)') : ''}</span>
-                        </Checkbox>
-                      );
-                    })}
+                    {permissions.filter((p) => p.group === g).map((p) => (
+                      <Checkbox key={p.key} checked={isAdmin || d.has(p.key)} disabled={locked} onChange={() => toggle(r, p.key)} className={`items-start ${locked ? 'text-muted' : ''}`}>
+                        <span>{p.label}</span>
+                      </Checkbox>
+                    ))}
                   </fieldset>
                 ))}
                 {!locked && (
@@ -285,24 +286,27 @@ function RolesSection({ roles, permissions, myRoleId, onChanged }: { roles: Role
             </div>
           );
         })}
-        <form onSubmit={create} className="bg-white rounded-lg border border-dashed border-field p-4 space-y-3 text-xs">
-          <div className="font-semibold text-sm text-slate-800 flex items-center gap-1.5"><Plus className="w-4 h-4 text-sky-700" /> {tr('Nuovo ruolo')}</div>
-          <Field label={tr('Nome *')} error={roleErr}><Input required minLength={2} maxLength={60} value={newRole.name} onChange={(e) => setNewRole({ ...newRole, name: e.target.value })} placeholder={tr('Es. Capo area')} /></Field>
-          <Field label={tr('Descrizione')}><Input value={newRole.description} onChange={(e) => setNewRole({ ...newRole, description: e.target.value })} /></Field>
-          <Button type="submit" variant="primary" size="sm">{tr('Crea ruolo')}</Button>
-        </form>
+        {canEdit && (
+          <form onSubmit={create} className="bg-white rounded-lg border border-dashed border-field p-4 space-y-3 text-xs">
+            <div className="font-semibold text-sm text-slate-800 flex items-center gap-1.5"><Plus className="w-4 h-4 text-sky-700" /> {tr('Nuovo ruolo')}</div>
+            <Field label={tr('Nome *')} error={roleErr}><Input required minLength={2} maxLength={60} value={newRole.name} onChange={(e) => setNewRole({ ...newRole, name: e.target.value })} placeholder={tr('Es. Capo area')} /></Field>
+            <Field label={tr('Descrizione')}><Input value={newRole.description} onChange={(e) => setNewRole({ ...newRole, description: e.target.value })} /></Field>
+            <Button type="submit" variant="primary" size="sm">{tr('Crea ruolo')}</Button>
+          </form>
+        )}
       </div>
     </div>
   );
 }
 
+interface RolesData { roles: RoleRow[]; permissions: PermissionDef[]; canEdit: boolean }
+
 /** Impostazioni → Ruoli e permessi. */
 export function RolesPage() {
-  const { user: me } = useAuth();
-  const [data, setData] = useState<{ roles: RoleRow[]; permissions: PermissionDef[] } | null>(null);
+  const [data, setData] = useState<RolesData | null>(null);
   const [error, setError] = useState('');
   const load = () => {
-    api<{ roles: RoleRow[]; permissions: PermissionDef[] }>('/api/roles').then((r) => { setData(r); setError(''); }).catch((e) => setError((e as Error).message));
+    api<RolesData>('/api/roles').then((r) => { setData(r); setError(''); }).catch((e) => setError((e as Error).message));
   };
   useEffect(load, []);
   if (error) return <LoadError message={error} onRetry={load} />;
@@ -310,7 +314,8 @@ export function RolesPage() {
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted">{tr('Senza permessi un ruolo vede e gestisce solo i propri clienti, mandati e collegamenti al portale. L\'Amministratore li ha sempre tutti.')}</p>
-      <RolesSection roles={data.roles} permissions={data.permissions} myRoleId={me?.roleId ?? null} onChanged={load} />
+      {!data.canEdit && <Notice>{tr('Puoi consultare i ruoli ma non cambiarli: solo un Amministratore li crea, li modifica e li elimina.')}</Notice>}
+      <RolesSection roles={data.roles} permissions={data.permissions} canEdit={data.canEdit} onChanged={load} />
     </div>
   );
 }
@@ -381,13 +386,20 @@ export function UsersAdminPage() {
     }
   };
 
+  /** Come sul server: un utente senza ruolo non ha permessi, quindi lo gestisce chiunque gestisca gli utenti */
+  const manageable = (u: UserRow) => !u.roleId || Boolean(roles.find((r) => r.id === u.roleId)?.assignable);
+  /** Ruoli da proporre: quelli che si possono dare, più quello attuale */
+  const rolesFor = (u: UserRow | null) => roles.filter((r) => r.assignable || r.id === u?.roleId);
+
   // Tabella unica (lotto v13): chiave 'users' mantenuta per colonne e ordinamento salvati
   const columns: DataColumn<UserRow, UserCol>[] = [
     {
       key: 'user', label: tr('Utente'), required: true, primary: true, sortValue: (u) => u.fullName,
       render: (u) => (
         <>
-          <Button variant="link" onClick={() => setPanel({ user: u })} className="text-slate-900 hover:text-brand text-left">{u.fullName}</Button>
+          {manageable(u)
+            ? <Button variant="link" onClick={() => setPanel({ user: u })} className="text-slate-900 hover:text-brand text-left">{u.fullName}</Button>
+            : <span className="font-medium text-slate-900">{u.fullName}</span>}
           <div className="text-xs text-muted font-mono">{u.username}{u.codiceFiscale ? ` · ${u.codiceFiscale}` : ''}</div>
           {u.email && <div className="text-xs text-muted">{u.email}</div>}
         </>
@@ -398,8 +410,8 @@ export function UsersAdminPage() {
       render: (u) => (
         <div className="inline-flex items-center gap-1">
           <Shield className="w-3.5 h-3.5 text-sky-700" />
-          <Select value={u.roleId ?? ''} disabled={u.id === me?.id} aria-label={tr('Ruolo di {{fullName}}', { fullName: u.fullName })} onChange={(e) => patch(u, { roleId: Number(e.target.value) }, tr('Ruolo di {{fullName}} aggiornato.', { fullName: u.fullName }))} className="w-auto py-1">
-            {roles.map((r) => <option key={r.id} value={r.id}>{r.isSystem ? tr(r.name) : r.name}</option>)}
+          <Select value={u.roleId ?? ''} disabled={u.id === me?.id || !manageable(u)} aria-label={tr('Ruolo di {{fullName}}', { fullName: u.fullName })} onChange={(e) => patch(u, { roleId: Number(e.target.value) }, tr('Ruolo di {{fullName}} aggiornato.', { fullName: u.fullName }))} className="w-auto py-1">
+            {rolesFor(u).map((r) => <option key={r.id} value={r.id}>{r.isSystem ? tr(r.name) : r.name}</option>)}
           </Select>
         </div>
       )
@@ -423,7 +435,7 @@ export function UsersAdminPage() {
     },
     {
       key: 'actions', label: tr('Azioni'), required: true, align: 'right', className: 'whitespace-nowrap space-x-1',
-      render: (u) => (
+      render: (u) => (!manageable(u) ? <span className="text-muted">{tr('Non gestibile con il tuo ruolo')}</span> : (
         <>
           <Button onClick={() => setPanel({ user: u })} size="xs"><Pencil className="w-3 h-3" /> {tr('Scheda')}</Button>
           <Button onClick={() => resetPassword(u)} size="xs"><KeyRound className="w-3 h-3" /> {tr('Reset password')}</Button>
@@ -434,7 +446,7 @@ export function UsersAdminPage() {
           )}
           {u.id !== me?.id && <IconButton danger onClick={() => void removeUser(u)} title={tr('Elimina')} label={tr('Elimina {{label}}', { label: u.fullName })}><Trash2 className="w-3.5 h-3.5" /></IconButton>}
         </>
-      )
+      ))
     }
   ];
   const table = useDataTable({ rows: filtered, columns, rowKey: (u) => u.id, persistKey: 'users', defaultSort: { key: 'status' } });
@@ -445,7 +457,7 @@ export function UsersAdminPage() {
       {(msg || err) && (
         <Notice role="status" tone={err ? 'error' : 'success'} className="sticky top-2 z-20 shadow-sm flex items-start gap-3">
           <span className="flex-1 select-all">{err || msg}</span>
-          {orphanOf != null && <Link to={`/impostazioni/trasferimenti?da=${orphanOf}`} className="tap-link underline">{tr('Trasferisci i clienti')}</Link>}
+          {orphanOf != null && can(me, 'clients.assign') && can(me, 'clients.all') && <Link to={`/impostazioni/trasferimenti?da=${orphanOf}`} className="tap-link underline">{tr('Trasferisci i clienti')}</Link>}
           <IconButton label={tr('Chiudi')} onClick={() => flash('')}><X className="w-4 h-4" /></IconButton>
         </Notice>
       )}
@@ -489,7 +501,7 @@ export function UsersAdminPage() {
         <UserPanel
           key={panel.user?.id ?? 'new'}
           user={panel.user}
-          roles={roles}
+          roles={rolesFor(panel.user)}
           onClose={() => setPanel(null)}
           onSaved={async (m, created) => { setPanel(null); flash(created ? '' : m); setHandover(created ?? null); await load(); }}
         />

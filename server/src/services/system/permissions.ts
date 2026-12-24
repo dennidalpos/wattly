@@ -17,7 +17,7 @@ export const PERMISSIONS = [
   { key: 'modulistica.manage', group: 'Documenti', label: 'Caricare ed eliminare CTE e modulistica' },
   { key: 'suppliers.manage', group: 'Impostazioni', label: 'Modificare e unire i fornitori e le loro regole' },
   { key: 'settings.manage', group: 'Impostazioni', label: "Impostazioni dell'organizzazione, modelli PDF e portali" },
-  { key: 'users.manage', group: 'Impostazioni', label: 'Gestire utenti, ruoli e permessi' },
+  { key: 'users.manage', group: 'Impostazioni', label: 'Gestire gli utenti con permessi pari o inferiori ai propri' },
   { key: 'backup.manage', group: 'Sicurezza', label: 'Copie di sicurezza e download del database' },
   { key: 'audit.view', group: 'Sicurezza', label: 'Consultare il registro attività' }
 ] as const;

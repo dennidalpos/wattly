@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { api } from '../../api/client';
+import { api, can } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Checkbox, Button, CardHeader, cardClass, Input, LoadError, PageSkeleton, Select, useToast } from '../../components/ui';
 import { countClients, countContracts } from '../../lib/format';
@@ -12,11 +13,14 @@ interface TransferUser { id: number; fullName: string; active: boolean; clients:
 export function TransfersPage() {
   const confirm = useConfirm();
   const toast = useToast();
+  const { user: me } = useAuth();
+  /** Chi non vede tutti i clienti può cedere solo i propri (regola del server) */
+  const all = can(me, 'clients.all');
   const [searchParams] = useSearchParams();
   const [users, setUsers] = useState<TransferUser[] | null>(null);
   const [clients, setClients] = useState<Array<{ id: number; displayName: string; agentName: string | null }>>([]);
   const [error, setError] = useState('');
-  const [transfer, setTransfer] = useState({ from: searchParams.get('da') || '', to: '', includeMandates: false });
+  const [transfer, setTransfer] = useState({ from: (all && searchParams.get('da')) || '', to: '', includeMandates: false });
   const [assign, setAssign] = useState({ filter: '', clientId: '', agentId: '' });
   const flash = (m: string, isErr = false) => { if (isErr) toast.error(m); else toast.success(m); };
   const load = async () => {
@@ -70,7 +74,7 @@ export function TransfersPage() {
           <div className="grid grid-cols-2 gap-2">
             <Select required value={transfer.from} onChange={(e) => setTransfer({ ...transfer, from: e.target.value })} aria-label={tr('Da')}>
               <option value="">{tr('Da…')}</option>
-              {users.filter((u) => u.clients > 0 || u.mandates > 0 || u.portalAccounts > 0).map((u) => <option key={u.id} value={u.id}>{u.fullName} ({u.clients})</option>)}
+              {users.filter((u) => (all || u.id === me?.id) && (u.clients > 0 || u.mandates > 0 || u.portalAccounts > 0)).map((u) => <option key={u.id} value={u.id}>{u.fullName} ({u.clients})</option>)}
             </Select>
             <Select required value={transfer.to} onChange={(e) => setTransfer({ ...transfer, to: e.target.value })} aria-label={tr('A')}>
               <option value="">{tr('A…')}</option>

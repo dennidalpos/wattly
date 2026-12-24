@@ -185,6 +185,10 @@ try {
   await A.call('POST', '/api/users', { username: 'tanteko', password: 'AgenteProva2027', fullName: 'Tante Pratiche' });
   const K = session(srv.base, 'UiTest/1.0');
   await K.login('tanteko', 'AgenteProva2027', PASSWORD);
+  // Gestisce gli utenti senza essere Amministratore
+  const { role: managers } = (await A.call('POST', '/api/roles', { name: 'Gestore utenti', permissions: ['users.manage'] })).body;
+  await A.call('POST', '/api/users', { username: 'gestore', password: 'AgenteProva2027', fullName: 'Gestore Prova', roleId: managers.id });
+  await session(srv.base, 'UiTest/1.0').login('gestore', 'AgenteProva2027', PASSWORD);
   browser = await openBrowser();
   const contracts = async () => (await A.call('GET', '/api/contracts')).body.contracts;
 
@@ -305,6 +309,20 @@ try {
       await p.goto(`${srv.base}/clienti`);
       await p.see('Ancora nessun cliente');
       check(true, 'agente nuovo: elenco vuoto spiegato');
+    }),
+
+    group('Gestore utenti', async () => {
+      const p = await browser.newPage();
+      await p.signIn(srv.base, 'gestore', PASSWORD);
+      await p.goto(`${srv.base}/impostazioni/ruoli`);
+      await p.see('solo un Amministratore li crea');
+      const [boxes, open] = await p.eval("[document.querySelectorAll('main input[type=checkbox]').length, document.querySelectorAll('main input:not(:disabled)').length]");
+      check(boxes > 0 && open === 0 && !(await p.eval("!!__t.button('Crea ruolo') || !!__t.button('Salva permessi') || !!document.querySelector('main [aria-label^=\"Elimina il ruolo\"]')")), 'gestore: ruoli in sola lettura', `${boxes} caselle, ${open} attive`);
+      await p.goto(`${srv.base}/impostazioni/utenti`);
+      const row = (name) => p.eval(`(() => { const r = [...document.querySelectorAll('main tbody tr')].find((x) => x.innerText.includes('${name}')); return [r.querySelectorAll('button').length, r.querySelector('select').disabled, [...r.querySelectorAll('option')].map((o) => o.textContent).join()].join(' | '); })()`);
+      const [boss, agent] = [await row('Aspetto Prova'), await row('Tante Pratiche')];
+      check(boss === '0 | true | Amministratore,Agente,Gestore utenti' && agent === '5 | false | Agente,Gestore utenti', 'gestore: nessuna azione su un amministratore, solo i ruoli che può dare', `${boss} — ${agent}`);
+      check(p.errors.length === 0, 'gestore: nessun errore JavaScript', p.errors[0]);
     }),
 
     group('Moduli', async () => {

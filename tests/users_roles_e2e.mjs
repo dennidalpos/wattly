@@ -1,6 +1,8 @@
 // Utenti, ruoli e permessi (Fase 32): schede utente con campi separati, ruoli personalizzati e permessi, codici agente
 // per mandato (nessuno, uno o più), trasferimento con mandati, completamento delle schede dai documenti (livello esteso).
 // Cartella dati temporanea, dati inventati. Uso (da app/): node tests/users_roles_e2e.mjs
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { adminSession, checker, fakeBillPdf, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
 const DATA = tempDataDir('wattly_ruoli_');
@@ -150,6 +152,131 @@ try {
   check(r.status === 400, 'utenza di un altro cliente rifiutata', r.status);
   r = await A.call('GET', `/api/extraction/client/${cl2.id}`);
   check(r.status === 404, 'revisione dati dai documenti tolta', r.status);
+
+  // «Non più di quanto si ha»: chi gestisce gli utenti senza essere Amministratore. Ogni rifiuto ha un utente o un ruolo suo,
+  // così ognuno si prova da solo
+  const PW = 'GestoreProva2028';
+  const newRole = async (name, permissions) => (await A.call('POST', '/api/roles', { name, permissions })).body.role;
+  const newUser = async (username, roleId) => (await A.call('POST', '/api/users', { username, fullName: `Utente ${username}`, roleId, password: 'Provvisoria1' })).body.user;
+  const signedIn = async (username, roleId) => {
+    const user = await newUser(username, roleId);
+    const s = session(srv.base, UA);
+    await s.login(username, 'Provvisoria1', PW);
+    return Object.assign(s, { id: user.id });
+  };
+  const seen = (x) => [x.status, x.body?.field, x.body?.error].filter(Boolean).join(' ');
+  const refused = (x, message, label, field) => check(x.status === 403 && message.test(x.body?.error) && x.body?.field === field, label, seen(x));
+  const NOT_USER = /^Non puoi gestire questo utente/, NOT_ROLE = /^Non puoi assegnare questo ruolo/, NOT_ROLES = /^Solo un Amministratore può/;
+  const exists = async (username) => (await A.call('GET', '/api/users')).body.users.some((u) => u.username === username);
+  const userNow = async (id) => (await A.call('GET', `/api/users/${id}`)).body.user;
+  const gestione = await newRole('Gestore utenti', ['users.manage']);
+  const archivio = await newRole('Archivista', ['audit.view']);
+  const U = await signedIn('gestore', gestione.id);
+
+  for (const [who, roleId] of [['un amministratore', role('admin').id], ['chi ha un permesso in più', archivio.id]]) {
+    const tries = [
+      ['modificare', 'PATCH', { cellulare: '3330000000' }], ['cambiare la password di', 'PATCH', { newPassword: 'Rubata12345' }],
+      ['cambiare il ruolo di', 'PATCH', { roleId: role('agent').id }], ['disattivare', 'PATCH', { active: false }], ['eliminare', 'DELETE']
+    ];
+    for (const [i, [what, method, body]] of tries.entries()) {
+      const name = `bersaglio${roleId}-${i}`;
+      const target = await newUser(name, roleId);
+      refused(await U.call(method, `/api/users/${target.id}`, body), NOT_USER, `gestore: non può ${what} ${who}`);
+      const now = await userNow(target.id);
+      const enters = (await session(srv.base, UA).call('POST', '/api/auth/login', { login: name, password: 'Provvisoria1' })).status === 200;
+      check(enters && now?.roleId === roleId && now.active && !now.cellulare, `  e l'utente resta com'era (${what} ${who})`);
+    }
+  }
+  for (const [name, roleId] of [['Amministratore', role('admin').id], ['Backoffice', role('backoffice').id], ['Archivista', archivio.id]]) {
+    refused(await U.call('POST', '/api/users', { username: `nuovo${roleId}`, fullName: 'Utente Nuovo', roleId, password: 'Provvisoria1' }), NOT_ROLE, `gestore: non crea un utente ${name}`, 'roleId');
+    check(!(await exists(`nuovo${roleId}`)), `  e l'utente ${name} non c'è`);
+    const target = await newUser(`promosso${roleId}`, role('agent').id);
+    refused(await U.call('PATCH', `/api/users/${target.id}`, { roleId }), NOT_ROLE, `gestore: non dà a un agente il ruolo ${name}`, 'roleId');
+    check((await userNow(target.id)).roleId === role('agent').id, `  e resta un agente (${name})`);
+  }
+  const mixed = await newUser('misto', role('agent').id);
+  refused(await U.call('PATCH', `/api/users/${mixed.id}`, { cellulare: '3338889999', roleId: role('admin').id }), NOT_ROLE, 'gestore: dati ammessi insieme a un ruolo vietato', 'roleId');
+  const mixedNow = await userNow(mixed.id);
+  check(!mixedNow.cellulare && mixedNow.roleId === role('agent').id, '  e non si salva nemmeno il telefono');
+  // Contano i permessi di adesso, non il nome del ruolo: anche il ruolo predefinito può averne di più
+  await A.call('PUT', `/api/roles/${role('agent').id}`, { permissions: ['audit.view'] });
+  refused(await U.call('POST', '/api/users', { username: 'predefinito', fullName: 'Ruolo Predefinito', password: 'Provvisoria1' }), NOT_ROLE, 'gestore: senza roleId vale la stessa regola', 'roleId');
+  check(!(await exists('predefinito')), '  e l\'utente non c\'è');
+  await A.call('PUT', `/api/roles/${role('agent').id}`, { permissions: [] });
+
+  // Quello che resta permesso: un agente dalla creazione all'eliminazione
+  r = await U.call('POST', '/api/users', { username: 'seguito', fullName: 'Agente Seguito', password: 'Provvisoria1' });
+  const own = r.body.user;
+  check(r.status === 201 && own.roleName === 'Agente', 'gestore: crea un agente', seen(r));
+  r = await U.call('PATCH', `/api/users/${own.id}`, { cellulare: '3331112222', roleId: role('agent').id });
+  check(r.status === 200 && r.body.user.cellulare === '3331112222', 'gestore: modifica un agente', seen(r));
+  r = await U.call('PATCH', `/api/users/${own.id}`, { newPassword: 'Provvisoria2' });
+  check(r.status === 200 && (await session(srv.base, UA).call('POST', '/api/auth/login', { login: 'seguito', password: 'Provvisoria2' })).status === 200, 'gestore: cambia la password di un agente', seen(r));
+  r = await U.call('PATCH', `/api/users/${own.id}`, { active: false });
+  check(r.status === 200 && (await U.call('PATCH', `/api/users/${own.id}`, { active: true })).status === 200, 'gestore: disattiva e riattiva un agente', seen(r));
+  r = await U.call('PATCH', `/api/users/${own.id}`, { roleId: gestione.id });
+  check(r.status === 200 && r.body.user.roleId === gestione.id, 'gestore: dà un ruolo con i suoi stessi permessi', seen(r));
+  r = await U.call('DELETE', `/api/users/${own.id}`);
+  check(r.status === 200, 'gestore: elimina un utente con i suoi stessi permessi', seen(r));
+  const bare = await newUser('senzaruolo2', role('admin').id);
+  const file = new DatabaseSync(path.join(DATA, 'wattly.db'));
+  file.exec('PRAGMA busy_timeout = 5000;');
+  file.prepare('UPDATE users SET role_id = NULL WHERE id = ?').run(bare.id);
+  file.close();
+  r = await U.call('PATCH', `/api/users/${bare.id}`, { cellulare: '3334445555' });
+  check(r.status === 200, 'gestore: un utente senza ruolo non ha permessi, si può gestire', seen(r));
+
+  // Sé stessi: i propri dati sì, un ruolo più alto no
+  const V = await signedIn('gestore2', gestione.id);
+  check((await V.call('PATCH', `/api/users/${V.id}`, { cellulare: '3336667777', roleId: gestione.id })).status === 200, 'gestore: modifica la propria scheda');
+  refused(await V.call('PATCH', `/api/users/${V.id}`, { roleId: role('admin').id }), NOT_ROLE, 'gestore: non promuove sé stesso', 'roleId');
+  check((await userNow(V.id)).roleId === gestione.id, '  e il suo ruolo resta quello');
+
+  // Ruoli: consultare sì, cambiare no
+  r = await U.call('GET', '/api/roles');
+  const offered = r.body.roles?.filter((x) => x.assignable).map((x) => x.name).sort().join();
+  check(r.status === 200 && r.body.canEdit === false && offered === 'Agente,Gestore utenti', 'gestore: consulta i ruoli e sa quali può dare', offered);
+  r = await A.call('GET', '/api/roles');
+  check(r.body.canEdit === true && r.body.roles.every((x) => x.assignable), 'admin: può cambiare e dare tutti i ruoli');
+  const unused = await newRole('Mai usato', []);
+  refused(await U.call('POST', '/api/roles', { name: 'Ruolo del gestore', permissions: [] }), NOT_ROLES, 'gestore: non crea ruoli');
+  refused(await U.call('PUT', `/api/roles/${unused.id}`, { name: 'Rinominato' }), NOT_ROLES, 'gestore: non modifica ruoli');
+  refused(await U.call('DELETE', `/api/roles/${unused.id}`), NOT_ROLES, 'gestore: non elimina ruoli');
+  refused(await U.call('PUT', `/api/roles/${gestione.id}`, { permissions: r.body.permissions.map((p) => p.key) }), NOT_ROLES, 'gestore: non aggiunge permessi al proprio ruolo');
+  const kept = (await A.call('GET', '/api/roles')).body.roles;
+  check(kept.find((x) => x.id === gestione.id).permissions.join() === 'users.manage' && kept.some((x) => x.name === 'Mai usato') && !kept.some((x) => x.name === 'Ruolo del gestore'), '  e i ruoli restano com\'erano');
+
+  // Tutti i permessi senza essere Amministratore: il ruolo Amministratore resta fuori portata
+  const W = await signedIn('vice', (await newRole('Vice', r.body.permissions.map((p) => p.key))).id);
+  const boss = await newUser('capo', role('admin').id);
+  refused(await W.call('PATCH', `/api/users/${boss.id}`, { newPassword: 'Rubata12345' }), NOT_USER, 'tutti i permessi: non gestisce un amministratore');
+  refused(await W.call('POST', '/api/users', { username: 'nuovocapo', fullName: 'Nuovo Capo', roleId: role('admin').id, password: 'Provvisoria1' }), NOT_ROLE, 'tutti i permessi: non crea un amministratore', 'roleId');
+  check(!(await exists('nuovocapo')), '  e l\'amministratore non c\'è');
+  refused(await W.call('POST', '/api/roles', { name: 'Ruolo del vice' }), NOT_ROLES, 'tutti i permessi: non crea ruoli');
+  r = await W.call('POST', '/api/users', { username: 'ufficio', fullName: 'Ufficio Prova', roleId: role('backoffice').id, password: 'Provvisoria1' });
+  check(r.status === 201, 'tutti i permessi: crea un utente Backoffice', seen(r));
+
+  // Portafoglio: chi riassegna clienti senza vederli tutti cede solo il proprio
+  const P = await signedIn('cedente', (await newRole('Cedente', ['clients.assign'])).id);
+  const other = await signedIn('altro', role('agent').id);
+  const clientOf = async (s, cognome) => (await s.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome, nome: 'Portafoglio' })).body.client.id;
+  const ownerOf = async (id) => (await A.call('GET', `/api/clients/${id}`)).body.client.assignedAgentId;
+  const [his, mine] = [await clientOf(other, 'Altrui'), await clientOf(P, 'Proprio')];
+  const NOT_YOURS = /^Puoi trasferire solo il tuo portafoglio/;
+  refused(await P.call('POST', `/api/users/${P.id}/transfer-portfolio`, { fromUserId: other.id, includeMandates: true }), NOT_YOURS, 'portafoglio: non prende quello di un altro');
+  check(await ownerOf(his) === other.id, '  e il cliente resta all\'altro agente');
+  refused(await P.call('POST', `/api/users/${titolare.id}/transfer-portfolio`, { fromUserId: other.id }), NOT_YOURS, 'portafoglio: non sposta quello di un altro a un terzo');
+  check(await ownerOf(his) === other.id, '  e il cliente non passa al terzo');
+  refused(await P.call('POST', `/api/users/${P.id}/transfer-portfolio`, { fromUserId: 999999 }), NOT_YOURS, 'portafoglio: stessa risposta per un utente inesistente');
+  r = await P.call('POST', `/api/users/${other.id}/transfer-portfolio`, { fromUserId: P.id });
+  check(r.status === 200 && await ownerOf(mine) === other.id, 'portafoglio: cede il proprio', seen(r));
+
+  // Backoffice come prima: sposta il portafoglio di chiunque, non gestisce utenti e ruoli
+  const B = await signedIn('sportello', role('backoffice').id);
+  r = await B.call('POST', `/api/users/${titolare.id}/transfer-portfolio`, { fromUserId: other.id });
+  check(r.status === 200 && await ownerOf(mine) === titolare.id, 'backoffice: trasferisce il portafoglio di un altro', seen(r));
+  r = [await B.call('POST', '/api/users', { username: 'x-prova' }), await B.call('GET', '/api/roles'), await B.call('POST', '/api/roles', { name: 'Ruolo prova' })];
+  check(r.every((x) => x.status === 403), 'backoffice: utenti e ruoli restano negati', r.map((x) => x.status).join());
 } catch (e) {
   console.error(e);
   c.fail();

@@ -163,7 +163,9 @@ raccolta dati, impostazioni, mandati).
 **Utenti, ruoli e permessi**: in *Impostazioni → Utenti* ogni utente ha una scheda con i dati anagrafici in campi
 separati (nome, cognome, C.F., P.IVA, contatti, indirizzo, IBAN…) e un ruolo. In *Impostazioni → Ruoli e permessi* si
 scelgono i permessi di ogni ruolo e se ne creano di nuovi; l'Amministratore ha sempre tutti i permessi, un ruolo senza
-permessi vede solo i propri clienti. I codici agente non stanno sulla scheda utente ma nei mandati.
+permessi vede solo i propri clienti. Solo un Amministratore cambia i ruoli; gli altri gestiscono solo utenti e
+ruoli senza permessi che a loro mancano, e chi non vede tutti i clienti trasferisce solo il proprio portafoglio. I codici
+agente non stanno sulla scheda utente ma nei mandati.
 
 **Scheda cliente semplice, allegati accanto ai dati**: l'Anagrafica mostra solo i dati essenziali (cliente,
 contatti e indirizzo, documento d'identità, pagamento); i dati chiesti solo da alcune PDA (per esempio la
