@@ -106,7 +106,10 @@ function WriteStep({ target, channel, setChannel, onEdited, onOpened }: { target
   /** Messaggio proposto: se è diverso l'utente lo ha riscritto, e non va perso senza chiederlo */
   const [proposed, setProposed] = useState({ subject: '', text: '' });
   const edited = subject !== proposed.subject || text !== proposed.text;
-  useEffect(() => { onEdited(edited); return () => onEdited(false); }, [edited, onEdited]);
+  /** Messaggio copiato con «Copia testo»: vale come inviato, finché non lo si cambia ancora */
+  const [copied, setCopied] = useState<{ subject: string; text: string } | null>(null);
+  const unsent = edited && !(copied && subject === copied.subject && text === copied.text);
+  useEffect(() => { onEdited(unsent); return () => onEdited(false); }, [unsent, onEdited]);
 
   const write = useCallback((k: MessageKind, d: ClientData) => {
     const m = clientMessage(k, { ...d, agent: user?.fullName, org: org.orgName, today: localDay() });
@@ -137,7 +140,7 @@ function WriteStep({ target, channel, setChannel, onEdited, onOpened }: { target
     }, 0);
   };
   const copy = async () => {
-    if (await copyText(text)) toast.success(tr('Testo copiato.'));
+    if (await copyText(text)) { setCopied({ subject, text }); toast.success(tr('Testo copiato.')); }
     else toast.error(tr('Copia non riuscita: il browser non lo consente.'));
   };
 

@@ -12,7 +12,8 @@ export async function copyText(text: string): Promise<boolean> {
   area.value = text;
   area.readOnly = true;
   area.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
-  document.body.appendChild(area);
+  // Con una finestra aperta il resto della pagina è fermo: fuori da lei non si seleziona e non si copia nulla
+  ([...document.querySelectorAll('dialog[open]')].pop() ?? document.body).appendChild(area);
   area.select();
   let ok = false;
   try { ok = document.execCommand('copy'); } catch { /* resta false */ }

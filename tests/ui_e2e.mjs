@@ -131,6 +131,13 @@ async function controlledPage(user, size) {
   return p;
 }
 
+/** Numero accanto a una voce del menu laterale (il suo titolo), con la sezione Pratiche aperta. */
+async function menuCounts(p) {
+  if (!(await p.eval("!!__t.css('.app-sidebar a[href=\"/pratiche/contratti\"]')"))) await p.click('button', 'Pratiche');
+  await p.until("!!document.querySelector('.app-sidebar a[href^=\"/pratiche/\"] [title^=\"Pratiche KO\"]')", 'numero KO nel menu');
+  return p.eval("['contratti', 'portale'].map((x) => document.querySelector(`.app-sidebar a[href=\"/pratiche/${x}\"] [title]`)?.title || '-').join()");
+}
+
 // Gruppi aperti insieme: uno per processore. Tutti in una volta, con 4 processori (GitHub), le pagine superano i 15 secondi di attesa.
 // GRUPPI_INSIEME=4 riproduce qui il ritmo di GitHub.
 const TOGETHER = Math.max(1, Number(process.env.GRUPPI_INSIEME) || os.cpus().length);
@@ -174,6 +181,10 @@ try {
   owner.exec('PRAGMA busy_timeout = 5000;');
   owner.exec("UPDATE portal_contracts SET user_id = (SELECT id FROM users WHERE username = 'soloportale') WHERE line_key = 'riga-1'");
   owner.close();
+  // Agente per la prova con più di 30 KO: le sue righe si aggiungono alla fine, per non cambiare i numeri degli altri gruppi
+  await A.call('POST', '/api/users', { username: 'tanteko', password: 'AgenteProva2027', fullName: 'Tante Pratiche' });
+  const K = session(srv.base, 'UiTest/1.0');
+  await K.login('tanteko', 'AgenteProva2027', PASSWORD);
   browser = await openBrowser();
   const contracts = async () => (await A.call('GET', '/api/contracts')).body.contracts;
 
@@ -859,6 +870,7 @@ try {
       const a = await browser.newPage();
       await a.signIn(srv.base, 'soloportale', PASSWORD);
       check(await a.eval("[...document.querySelectorAll('main a')].filter((x) => /Pratiche KO da gestire|Vedi tutte/.test(x.textContent)).map((x) => x.getAttribute('href')).join() === '/pratiche/portale?gruppo=ko,/pratiche/portale?gruppo=ko'"), 'KO solo dal portale: Oggi porta al portale');
+      check(await menuCounts(a) === '-,Pratiche KO: 1', 'KO solo dal portale: il numero del menu sta su Stato sul portale, non su Contratti', await menuCounts(a));
       await alert(a, 'Pratiche KO');
       const portal = () => a.eval("location.pathname + location.search + ' ' + document.querySelectorAll('main tbody tr td:first-child .font-semibold').length + ' ' + __t.button('KO')?.getAttribute('aria-pressed')");
       check(await portal() === '/pratiche/portale?gruppo=ko 1 true', 'KO solo dal portale: l\'avviso apre l\'elenco con la riga', await portal());
@@ -1009,6 +1021,68 @@ try {
       const closed = "!document.querySelector('dialog[open]')";
       const asks = "!!document.querySelector('dialog[role=alertdialog]')";
       const write = async () => { await p.click('button', 'WhatsApp: '); await p.until("!!__t.field('Testo del messaggio')?.value", 'messaggio proposto'); };
+      // «Copia testo» vale come inviato; gli appunti sono finti, quelli veri il browser senza finestra può negarli
+      await M.call('PUT', `/api/clients/${cl.id}`, { ...cl, email: 'messaggi@example.com' });
+      await p.goto(`${srv.base}/clienti/${cl.id}`);
+      const clipboard = (works) => p.eval(`window.__copied = []; navigator.clipboard.writeText = async (t) => { ${works ? 'window.__copied.push(t)' : "throw new Error('negato')"}; }; document.execCommand = () => false; true`);
+      // Esc va premuto dopo che la pagina ha registrato il testo: un disegno e il giro successivo
+      const painted = () => p.eval('new Promise((go) => { requestAnimationFrame(() => setTimeout(go)); })');
+      const copyMessage = async (value, works = true) => {
+        await clipboard(works);
+        await p.fill('Testo del messaggio', value);
+        await p.click('button', 'Copia testo');
+        await p.see(works ? 'Testo copiato.' : 'Copia non riuscita');
+        await painted();
+      };
+      const leave = async () => {
+        await p.press('Escape');
+        await p.until(asks, 'domanda alla chiusura');
+        await p.click('button', 'Chiudi senza salvare');
+        await p.until(closed, 'pannello chiuso dopo la conferma');
+      };
+      await write();
+      const proposed = await text();
+      await copyMessage('Da copiare');
+      await p.press('Escape');
+      await p.until(`${closed} || ${asks}`, 'pannello chiuso o domanda');
+      check(await p.eval(closed) && (await p.eval('window.__copied.join()')) === 'Da copiare', 'messaggio copiato: si chiude senza domande');
+      await write();
+      await copyMessage('Copiato una volta');
+      await p.fill('Testo del messaggio', 'Cambiato dopo la copia');
+      await painted();
+      await p.press('Escape');
+      await p.until(`${closed} || ${asks}`, 'pannello chiuso o domanda');
+      check(await p.eval(asks), 'messaggio cambiato dopo la copia: chiudendo chiede');
+      await p.click('button', 'Annulla');
+      await p.until(`!${asks}`, 'domanda chiusa');
+      await leave();
+      await write();
+      check(await text() === proposed, 'chiuso senza salvare: riaprendo torna il testo di partenza', await text());
+      await copyMessage('Copia negata', false);
+      await p.press('Escape');
+      await p.until(`${closed} || ${asks}`, 'pannello chiuso o domanda');
+      check(await p.eval(asks), 'copia non riuscita: chiudendo chiede ancora');
+      await p.click('button', 'Annulla');
+      await p.until(`!${asks}`, 'domanda chiusa');
+      await leave();
+      // Senza navigator.clipboard (http da un altro PC) si copia con il metodo classico, anche con il pannello aperto
+      await write();
+      await p.eval(`navigator.clipboard.writeText = async () => { throw new Error('negato'); }; delete document.execCommand; window.__got = null;
+        document.addEventListener('copy', () => { const a = document.activeElement; window.__got = a?.value !== undefined ? a.value.slice(a.selectionStart, a.selectionEnd) : String(getSelection()); }); true`);
+      await p.fill('Testo del messaggio', 'Copiato senza appunti moderni');
+      await p.click('button', 'Copia testo');
+      await p.until("/Testo copiato|Copia non riuscita/.test(__t.text())", 'esito della copia');
+      check(await p.eval('window.__got') === 'Copiato senza appunti moderni', 'copia con il metodo classico: il testo va davvero negli appunti', await p.eval('window.__got'));
+      await p.press('Escape');
+      await p.until(closed, 'pannello chiuso');
+      // Anche l'oggetto della mail è testo scritto a mano
+      await p.click('button', 'Mail: ');
+      await p.until("!!__t.field('Testo del messaggio')?.value", 'mail proposta');
+      await p.fill('Oggetto', 'Oggetto riscritto');
+      await painted();
+      await leave();
+      check(true, 'oggetto della mail riscritto: chiudendo chiede');
+
       await write();
       await p.click('button', 'Memo scadenza');
       await p.press('Escape');
@@ -1073,6 +1147,134 @@ try {
       check((await M.call('GET', `/api/clients/${cl.id}`)).body.client.cellulare === '3339998877' && scopes[0] === gone.key && scopes.at(-1) === '', 'mandato sparito: salvato con la scelta di prima, poi tutti i mandati', scopes.join());
       check(p.errors.length === 0, 'modifiche non salvate: nessun errore JavaScript', p.errors[0]);
       await M.call('DELETE', `/api/clients/${cl.id}`);
+    }),
+
+    group('Download', async () => {
+      // Ogni pulsante che scarica: con il server a posto il file arriva, con un errore lo dice
+      const cl = (await X.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'SCARICHI', nome: 'PROVA', cellulare: '3331234567' })).body.client;
+      for (const [category, name] of [['CI_FRONTE_RETRO', 'documento-scarico.pdf'], ['ALTRO', 'altro-scarico.pdf']]) {
+        const doc = new FormData();
+        doc.append('clientId', String(cl.id));
+        doc.append('category', category);
+        doc.append('files', new Blob([await fakeBillPdf({ name: 'PROVA' })], { type: 'application/pdf' }), name);
+        check((await X.call('POST', '/api/media/upload', doc)).status < 300, `download: allegato ${name}`);
+      }
+      // Un documento in Modulistica citato come fonte delle regole di un fornitore
+      const module = new FormData();
+      for (const [k, v] of Object.entries({ supplierSlug: 'fonte-scarico', supplierLabel: 'Fonte Scarico', category: 'MODULI' })) module.append(k, v);
+      module.append('file', new Blob(['prova']), 'fonte-scarico.csv');
+      check((await A.call('POST', '/api/modulistica/upload', module)).status < 300, 'download: documento in Modulistica');
+      await A.call('POST', '/api/suppliers', { name: 'Fonte Scarico' });
+      const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
+      db.exec('PRAGMA busy_timeout = 5000;');
+      db.prepare("UPDATE suppliers SET slug = 'fonte-scarico', rules_json = ? WHERE name = 'Fonte Scarico'").run(JSON.stringify({ sources: [{ file: 'fonte-scarico.csv', docDate: '2026-12-01', readAt: '2026-12-01' }] }));
+      db.close();
+
+      const p = await controlledPage('imprevisti');
+      // I file non si salvano davvero: se ne annota il nome
+      await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: `window.__saved = [];
+        const click = HTMLAnchorElement.prototype.click;
+        HTMLAnchorElement.prototype.click = function () { if (this.hasAttribute('download')) window.__saved.push(this.download); else click.call(this); };` });
+      const open = (url) => async () => { await p.goto(srv.base + url); };
+      const press = (name) => () => p.click('button', name);
+      const card = `/clienti/${cl.id}`;
+      const contact = async () => {
+        await open(card)();
+        await p.click('button', 'WhatsApp: ');
+        await p.until("!!__t.field('Testo del messaggio')?.value", 'messaggio proposto');
+        await p.eval("[...document.querySelectorAll('dialog label')].find((l) => l.textContent.includes('altro-scarico.pdf')).querySelector('input').click()");
+        await p.eval("document.addEventListener('click', (e) => { if (e.target.closest('a[target=_blank]')) e.preventDefault(); }, true)");
+      };
+      const preview = async () => { await open(`${card}/allegati`)(); await p.click('button', 'Anteprima altro-scarico.pdf'); await p.until("!!document.querySelector('dialog[open]')", 'anteprima aperta'); };
+      const moduleRow = () => p.eval("[...[...document.querySelectorAll('main tbody tr')].find((r) => r.textContent.includes('fonte-scarico.csv')).querySelectorAll('button')].find((b) => b.textContent.trim() === 'Scarica').click()");
+      const rules = async () => { await open('/offerte/regole')(); await p.click('button', 'Fonte Scarico'); };
+      const downloads = [
+        ['riquadro allegati', open(card), press('Scarica documento-scarico.pdf'), 'documento-scarico.pdf'],
+        ['riga degli allegati', open(`${card}/allegati`), press('Scarica altro-scarico.pdf'), 'altro-scarico.pdf'],
+        ['fascicolo ZIP', open(`${card}/allegati`), press('Scarica tutto (ZIP)'), `Fascicolo_${cl.id}.zip`],
+        ['anteprima', preview, press('Scarica'), 'altro-scarico.pdf'],
+        ['file del messaggio', contact, () => p.click('link', 'Apri WhatsApp'), 'altro-scarico.pdf'],
+        ['pratiche in Excel', open('/pratiche/contratti'), press('Esporta in Excel'), 'wattly_export.xlsx'],
+        ['pratiche in CSV', open('/pratiche/contratti'), press('Esporta in CSV'), 'wattly_scadenze.csv'],
+        ['Esporta, Excel', open('/strumenti/esporta'), press('Excel (.xlsx)'), 'wattly_export.xlsx'],
+        ['Esporta, CSV', open('/strumenti/esporta'), press('CSV'), 'wattly_scadenze.csv'],
+        ['documento in Modulistica', open('/offerte/modulistica'), moduleRow, 'fonte-scarico.csv'],
+        ['fonte delle regole', rules, press('fonte-scarico.csv'), 'fonte-scarico.csv'],
+        ['PDF vuoto nei modelli', open('/offerte/modelli'), press('Scarica PDF vuoto (Privati)'), 'modulo-privati-vuoto-v3.pdf'],
+        ['PDF vuoto nella scheda dati', open('/offerte/modulo'), press('Scarica PDF vuoto (Privati)'), 'modulo-privati-vuoto-v3.pdf'],
+        ['database', open('/impostazioni/copie'), press('Scarica il database su questo PC'), 'wattly.db']
+      ];
+      for (const [label, show, go, name] of downloads) {
+        try {
+          await show();
+          await go();
+          await p.until("window.__saved.length > 0 || __t.text().includes('non scaricato')", 'file scaricato', 30000);
+          const ok = await p.eval("window.__saved.length === 1 && !__t.text().includes('non scaricato')");
+          await show();
+          await p.eval('window.__saved = []; window.__fail = /download|export|bundle|blank|backup.db/; true');
+          await go();
+          await p.see(`«${name}» non scaricato: Errore di prova`);
+          check(ok && (await p.eval('window.__saved.length')) === 0, `download, ${label}: file salvato, errore detto`);
+        } catch (e) { check(false, `download, ${label}`, e.message); }
+      }
+      check(p.errors.length === 0, 'download: nessun errore JavaScript', p.errors[0]);
+      await X.call('DELETE', `/api/clients/${cl.id}`);
+    }),
+
+    group('Rilettura della scheda', async () => {
+      const cl = (await X.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'RILETTURA', nome: 'PROVA', cellulare: '3331234567' })).body.client;
+      await X.call('POST', '/api/supply-points', { clientId: cl.id, commodity: 'LUCE', code: 'IT001E66665555' });
+      const card = async () => (await X.call('GET', `/api/clients/${cl.id}`)).body;
+      const p = await controlledPage('imprevisti');
+      const bill = path.join(DATA, 'allegato-rilettura.pdf');
+      fs.writeFileSync(bill, await fakeBillPdf({ name: 'PROVA' }));
+      // Le tre cose salvate dalle linguette, con un cellulare cambiato e non salvato in Anagrafica
+      const note = async (title) => {
+        await p.click('button', 'Note e cronologia');
+        await p.fill('Titolo *', title);
+        await p.click('button', 'Aggiungi alla cronologia');
+        await p.see('Nota registrata in cronologia.');
+      };
+      const attach = async () => {
+        await p.click('button', 'Tutti gli allegati');
+        await p.until("!!document.querySelector('main label input[type=file]')", 'linguetta allegati');
+        await p.upload('main label input[type=file][accept*=xlsx]', [bill]);
+      };
+      const pda = async (option) => {
+        await p.click('button', 'Forniture (');
+        await p.click('button', 'Dati per le PDA');
+        await p.choose('Opzione tariffaria', option);
+        await p.click('button', 'Salva');
+      };
+      const phone = async () => { await p.click('button', 'Anagrafica'); await p.until("!!__t.field('Cellulare')", 'linguetta Anagrafica'); return p.eval("__t.field('Cellulare').value"); };
+      await p.goto(`${srv.base}/clienti/${cl.id}`);
+      await p.fill('Cellulare', '3339998877');
+      await note('Nota riletta');
+      await p.until("__t.text().includes('Nota riletta')", 'nota in cronologia');
+      await attach();
+      await p.until("__t.text().includes('Tutti gli allegati (1)') && __t.text().includes('allegato-rilettura.pdf')", 'allegato in elenco e contato');
+      await pda('BIORARIA');
+      await p.until("__t.text().includes('Opzione bioraria')", 'dati PDA aggiornati');
+      check(true, 'scheda cliente: dopo nota, allegato e dati PDA si vedono i dati nuovi');
+      check(await phone() === '3339998877' && (await card()).client.cellulare === '3331234567', 'scheda cliente: la modifica non salvata in Anagrafica resta, e resta non salvata', await phone());
+      // Salvataggi riusciti ma scheda non riletta: si dice solo questo, senza far ripetere
+      const stale = 'Le modifiche sono salvate, ma la scheda non si è aggiornata';
+      const failing = async (label, act) => {
+        await p.goto(`${srv.base}/clienti/${cl.id}`);
+        await p.eval(`window.__fail = /^GET .api.clients.${cl.id}$/; true`);
+        try {
+          await act();
+          await p.see(stale);
+          check(!(await p.eval("/non registrata|non caricato|non salvat[ao]:/.test(__t.text())")), `${label}: salvata, si dice solo che la scheda non si è aggiornata`);
+        } catch (e) { check(false, `${label}: avviso di scheda non aggiornata`, e.message); }
+      };
+      await failing('nota', () => note('Seconda nota'));
+      await failing('allegato', attach);
+      await failing('dati PDA', () => pda('MONORARIA'));
+      const after = await card();
+      check(after.timeline.filter((e) => e.title === 'Seconda nota').length === 1 && after.media.length === 2 && after.supplyPoints[0].opzioneTariffaria === 'MONORARIA', 'scheda non riletta: nota, allegato e dati PDA salvati davvero', `${after.media.length} ${after.supplyPoints[0].opzioneTariffaria}`);
+      check(p.errors.length === 0, 'rilettura della scheda: nessun errore JavaScript', p.errors[0]);
+      await X.call('DELETE', `/api/clients/${cl.id}`);
     }),
 
     group('Primi passi', async () => {
@@ -1479,6 +1681,37 @@ try {
       check(p.errors.length === 0, 'aspetto: nessun errore JavaScript', p.errors[0]);
     })
   ]);
+
+  // Dopo tutti gli altri: più di 30 KO di un agente cambierebbero i numeri che gli altri gruppi confrontano
+  await group('Oggi con tante KO', async () => {
+    const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
+    db.exec('PRAGMA busy_timeout = 5000;');
+    const add = db.prepare(`INSERT INTO portal_contracts (portal_id, user_id, line_key, ragione_sociale, gestore, tipologia, stato, first_seen_at, last_seen_at, status_changed_at)
+      VALUES ((SELECT id FROM portals ORDER BY id LIMIT 1), (SELECT id FROM users WHERE username = 'tanteko'), ?, 'RIGA DI PROVA', 'Mandante Uno', 'Residenziale', 'KO', ?, ?, ?)`);
+    const now = new Date().toISOString();
+    db.exec('BEGIN');
+    for (let i = 0; i < 31; i++) add.run(`tante-${i}`, now, now, now);
+    db.exec('COMMIT');
+    db.close();
+    const p = await browser.newPage();
+    await p.signIn(srv.base, 'tanteko', PASSWORD);
+    const today = () => p.eval(`(() => {
+      const links = [...document.querySelectorAll('main a')].filter((x) => /Pratiche KO da gestire|Vedi tutte/.test(x.textContent));
+      return [links[0].textContent.match(/[0-9]+/)?.[0], ...links.map((x) => x.getAttribute('href'))].join();
+    })()`);
+    const portalLink = '/pratiche/portale?gruppo=ko';
+    check(await today() === `31,${portalLink},${portalLink}`, 'Oggi, 31 KO solo dal portale: numero giusto e portale', await today());
+    check(await menuCounts(p) === '-,Pratiche KO: 31', 'menu, KO solo dal portale: numero su Stato sul portale', await menuCounts(p));
+    // Una KO inserita in Wattly, oltre le 30 righe mostrate: conta per il link
+    const own = (await K.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'TANTE', nome: 'PROVA' })).body.client;
+    const made = await K.call('POST', '/api/contracts', { clientId: own.id, supplierName: 'Alfa Energia', commodity: 'LUCE', operationType: 'SWITCH', status: 'KO' });
+    check(made.status < 300, 'pratica KO inserita in Wattly', JSON.stringify(made.body));
+    await p.reload();
+    const contractsLink = '/pratiche/contratti?status=KO';
+    check(await today() === `32,${contractsLink},${contractsLink}`, 'Oggi, 32 KO di cui una di Wattly: numero giusto e Contratti', await today());
+    check(await menuCounts(p) === 'Pratiche KO: 32,-', 'menu, KO anche di Wattly: numero su Contratti', await menuCounts(p));
+    check(p.errors.length === 0, 'Oggi con tante KO: nessun errore JavaScript', p.errors[0]);
+  });
 } catch (e) {
   console.error(e);
   c.fail();

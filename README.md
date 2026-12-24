@@ -40,7 +40,7 @@ In **Settings → Preferences** each user chooses, for themselves and on every P
 
 Users who manage settings can also upload the **organization logo** (PNG, JPEG, WebP or SVG up to 512 KB), shown in the side menu and on
 the sign-in page, where an animated power grid with branching lightning follows the pointer and reacts to clicks (still when the system asks for reduced motion). The sign-in page is always dark and keeps the last accent color used in that browser. Sections in the side menu start closed: a click on the name shows or hides the sub-pages (the choice is remembered). **Collapse the menu**, at the bottom, shrinks it to icons: the sub-pages open beside it. The numbers next to
-*Expiry schedule* and *Contracts*, visible when their section is open, are the supplies to recontact and the KO contracts, as on *Today*. The top bar keeps search, **New** (client, also from a bill), **Appearance** (theme, color, text, rows and width, with reset), **Alerts** (supplies to recontact, KO contracts, portals whose last update failed) and the user menu (account, preferences, language, sign out) at hand. **Search** (`Ctrl+K`) finds clients,
+The menu numbers, visible when the *Contracts* section is open, are the supplies to recontact (beside *Expiry schedule*) and the KO contracts (beside *Contracts*, or beside *Status on the portal* if they all come from the portal), as on *Today*. The top bar keeps search, **New** (client, also from a bill), **Appearance** (theme, color, text, rows and width, with reset), **Alerts** (supplies to recontact, KO contracts, portals whose last update failed) and the user menu (account, preferences, language, sign out) at hand. **Search** (`Ctrl+K`) finds clients,
 supplies, contracts and pages from anywhere, within what the user can see.
 Contracts and the expiry schedule keep the main filters in view and the others in the *Filters* panel, where all filters sit on a phone.
 **Settings → About and credits** shows the version, developer, license and the open source libraries used, with their
@@ -215,7 +215,7 @@ Colours tell private clients from businesses and condominiums; a full marker is 
 
 **Contacting clients**: *Call*, *WhatsApp*, *Telegram* and *Email* are icons on the client record, the client list, *Today* and the *Expiry schedule*. The message
 (offer, expiry reminder, missing documents or free text) opens already written and can be edited; files are downloaded and attached by hand.
-An edited text is not closed or replaced without asking. Wattly never sends anything by itself; afterwards it asks whether to note the contact in the history.
+An edited text is not replaced without asking, and the panel asks before closing unless it was copied with *Copy text*. Wattly never sends anything by itself; afterwards it asks whether to note the contact in the history.
 
 **Several mandates and portals**: with at least two sources a selector appears at the top: all, an agency, a direct mandate, a portal without an agency, or
 *Without a mandate*. It filters Today, contracts, commission amounts, forms and the contracts export, and is remembered. Clients are always all visible.

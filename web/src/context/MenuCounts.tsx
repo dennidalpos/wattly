@@ -37,7 +37,9 @@ export const koLink = (onPortal?: boolean) => (onPortal ? '/pratiche/portale?gru
 /** Numero accanto a una voce del menu; con zero non compare nulla. */
 export function MenuCount({ to }: { to: string }) {
   const counts = useContext(Ctx);
-  const n = to === '/pratiche/scadenze' ? counts?.expiring : to === '/pratiche/contratti' ? counts?.ko : to === '/da-sanare' ? counts?.toFix : 0;
+  // Le KO stanno accanto alla voce che le mostra, come il link di Oggi e degli avvisi (le due voci le vedono tutti)
+  const koPage = koLink(counts?.koOnPortal).split('?')[0];
+  const n = to === '/pratiche/scadenze' ? counts?.expiring : to === koPage ? counts?.ko : to === '/da-sanare' ? counts?.toFix : 0;
   if (!n) return null;
   const ko = to !== '/pratiche/scadenze';
   const label = to === '/da-sanare' ? tr('Da correggere: {{n}}', { n }) : ko ? tr('Pratiche KO: {{n}}', { n }) : tr('Forniture da ricontattare: {{n}}', { n });

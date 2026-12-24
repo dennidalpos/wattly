@@ -40,7 +40,7 @@ In **Impostazioni → Preferenze** ogni utente sceglie, per sé e su ogni PC da 
 
 Chi gestisce le impostazioni carica anche il **logo dell'organizzazione** (PNG, JPEG, WebP o SVG fino a 512 KB), che compare nel menu
 laterale e nella pagina di accesso, dove una rete elettrica animata con fulmini ramificati segue il puntatore e risponde al clic (ferma se nel sistema è attivo «riduci movimento»). La pagina di accesso è sempre scura e riprende l'ultimo colore principale usato in quel browser. Nel menu laterale le sezioni partono chiuse: un clic sul nome mostra o nasconde le sottovoci (la scelta resta ricordata). **Riduci il menu**, in basso, lo stringe alle sole icone: le sottovoci si aprono di fianco.
-I numeri accanto a *Scadenzario* e *Contratti*, visibili con la sezione *Pratiche* aperta, sono le forniture da ricontattare e le pratiche KO, gli stessi di *Oggi*. La barra in alto tiene a portata di mano la ricerca, **Nuovo** (cliente, anche da bolletta), **Aspetto** (tema, colore, testo, righe e larghezza, con ripristino), gli **Avvisi** (forniture da ricontattare, pratiche KO, portali con l'ultimo aggiornamento non riuscito) e il menu dell'utente (account, preferenze, lingua, uscita). **Cerca** (`Ctrl+K`)
+I numeri del menu, visibili con la sezione *Pratiche* aperta, sono le forniture da ricontattare (accanto a *Scadenzario*) e le pratiche KO (accanto a *Contratti*, oppure a *Stato sul portale* se arrivano tutte dal portale), gli stessi di *Oggi*. La barra in alto tiene a portata di mano la ricerca, **Nuovo** (cliente, anche da bolletta), **Aspetto** (tema, colore, testo, righe e larghezza, con ripristino), gli **Avvisi** (forniture da ricontattare, pratiche KO, portali con l'ultimo aggiornamento non riuscito) e il menu dell'utente (account, preferenze, lingua, uscita). **Cerca** (`Ctrl+K`)
 trova clienti, forniture, pratiche e pagine da qualsiasi punto, tra ciò che l'utente può vedere.
 Contratti e Scadenzario tengono in vista i filtri principali e gli altri nel pannello *Filtri*, dove su telefono stanno tutti. **Impostazioni → Informazioni e crediti** riporta versione, sviluppatore, licenza e le librerie
 open source usate, con versione e licenza.
@@ -209,7 +209,7 @@ Con *Sposta il segno* si mette il punto a mano, e nessuna ricerca lo cambia più
 
 **Contattare i clienti**: *Chiama*, *WhatsApp*, *Telegram* e *Mail* sono icone nella scheda, nell'elenco clienti, in *Oggi* e nello *Scadenzario*. Il messaggio
 (proposta, memo scadenza, documenti mancanti o testo libero) si apre già scritto e si può modificare; i file si scaricano e si allegano a mano.
-Un testo modificato non si chiude e non si sostituisce senza conferma. Wattly non invia nulla da solo; dopo l'apertura chiede se annotare il contatto in cronologia.
+Un testo modificato non si sostituisce senza conferma, e il pannello chiede prima di chiudersi se non è stato copiato con *Copia testo*. Wattly non invia nulla da solo; dopo l'apertura chiede se annotare il contatto in cronologia.
 
 **Più mandati e portali**: con almeno due provenienze, in alto compare il selettore: tutti, un'agenzia, un mandato diretto, un portale senza agenzia o
 *Senza mandato*. Filtra Oggi, pratiche, provvigioni (importi), modulistica ed esportazione delle pratiche, e resta ricordato. I clienti si vedono sempre tutti.
