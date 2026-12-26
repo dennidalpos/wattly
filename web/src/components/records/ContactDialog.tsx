@@ -64,8 +64,9 @@ function LogStep({ target, channel, about, files, onEdited, onSkip, onClose }: {
   const toast = useToast();
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const written = note.trim() !== '';
-  useEffect(() => { onEdited(written); return () => onEdited(false); }, [written, onEdited]);
+  // Detto mentre si scrive, non dopo: un Esc subito dopo l'ultima lettera deve già chiedere
+  const write = (text: string) => { setNote(text); onEdited(text.trim() !== ''); };
+  useEffect(() => () => onEdited(false), [onEdited]);
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -85,7 +86,7 @@ function LogStep({ target, channel, about, files, onEdited, onSkip, onClose }: {
     <form onSubmit={save} className="space-y-4">
       {files.length > 0 && <Notice tone="info">{tr('I file scelti sono tra i download: allegali a mano nel messaggio e poi invia.')}</Notice>}
       <p className="text-sm text-slate-900">{tr('Vuoi registrare il contatto in cronologia?')}</p>
-      <Field label={tr('Nota (facoltativa)')}><Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder={tr('Es. Richiamare la prossima settimana')} /></Field>
+      <Field label={tr('Nota (facoltativa)')}><Textarea rows={3} value={note} onChange={(e) => write(e.target.value)} placeholder={tr('Es. Richiamare la prossima settimana')} /></Field>
       <div className="flex flex-wrap justify-end gap-2">
         <Button onClick={onSkip}>{tr('Non registrare')}</Button>
         <Button type="submit" variant="primary" loading={busy}>{tr('Registra in cronologia')}</Button>

@@ -83,8 +83,8 @@ try {
   const before = state(DB);
   fs.writeFileSync(COPIES, 'al posto della cartella');
   let refused = run('--senza-browser');
-  // Il motivo esce due volte: scritto dal server e, prima di «Wattly non è partito», nel testo della finestra
-  const inWindow = (text) => refused.stderr.split(text).length === 3 && refused.stderr.lastIndexOf(text) < refused.stderr.indexOf('Wattly non è partito');
+  // Il motivo esce due volte: scritto dal server e, prima di «Wattly non è partito» (in inglese se Windows non è in italiano), nel testo della finestra
+  const inWindow = (text) => refused.stderr.split(text).length === 3 && refused.stderr.lastIndexOf(text) < refused.stderr.search(/Wattly (non è partito|did not start)/);
   t.check(refused.status === 1 && inWindow('la copia non è riuscita') && state(DB) === before, 'copia non riuscita: non parte, lo dice e non aggiorna', `${refused.status} ${refused.stderr}`);
   fs.rmSync(COPIES);
   srv = launch();
