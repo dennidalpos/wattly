@@ -201,6 +201,16 @@ export function agencySupplierList(agencyId: number): Array<{ id: number; name: 
     .all(agencyId) as unknown as Array<{ id: number; name: string; slug: string }>;
 }
 
+/** Fornitori dei mandati diretti non cessati; `userId` null = di tutti gli agenti. */
+export function directSuppliers(userId: number | null): Array<{ id: number; name: string; slug: string }> {
+  return sqlite
+    .prepare(
+      `SELECT s.id, s.name, s.slug FROM suppliers s
+       WHERE s.id IN (SELECT supplier_id FROM agent_mandates WHERE kind = 'DIRETTO' AND status <> 'CESSATO'${userId === null ? '' : ' AND user_id = ?'}) ORDER BY s.priority_rank, s.name`
+    )
+    .all(...(userId === null ? [] : [userId])) as unknown as Array<{ id: number; name: string; slug: string }>;
+}
+
 function decorate(r: Record<string, unknown>): MandateRow {
   const row = r as unknown as MandateRow;
   const suppliers =

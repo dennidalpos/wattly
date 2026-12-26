@@ -69,7 +69,7 @@ function portalData(clients) {
 }
 
 const PAGES = [
-  '/', '/clienti', '/clienti/nuovo-da-documento', '/da-sanare', '/mappa',
+  '/', '/clienti', '/clienti/nuovo-da-documento', '/affiliazioni', '/da-sanare', '/mappa',
   '/pratiche/scadenze', '/pratiche/contratti', '/pratiche/portale', '/pratiche/riepilogo',
   '/provvigioni/importi', '/provvigioni/portale', '/provvigioni/mandati',
   '/offerte/modulistica', '/offerte/pda', '/offerte/modulo', '/offerte/modelli', '/offerte/regole', '/offerte/verifica',
@@ -555,11 +555,12 @@ try {
       check(await p.eval(`document.querySelector('select[aria-label="Profilo"]').value === '' && __t.text().includes('Offerta 3')`), 'piani dal portale: mandante e profilo ricordati ma spariti non svuotano la tabella');
       // Tabelle interne: le colonne scelte restano dopo il ricaricamento
       await p.goto(`${srv.base}/pratiche/riepilogo`);
-      const heads = () => p.eval("[...document.querySelectorAll('main table th')].map((x) => x.textContent.trim()).join('|')");
+      const volumes = "[...document.querySelectorAll('main table')].find((x) => x.caption?.textContent === 'Volumi per fornitore')";
+      const heads = () => p.eval(`[...${volumes}.querySelectorAll('th')].map((x) => x.textContent.trim()).join('|')`);
       const before = await heads();
       await p.click('button', 'Colonne');
       await p.eval("document.getElementById('col-ko').click()");
-      await p.until("![...document.querySelectorAll('main table th')].some((x) => x.textContent.trim() === 'KO')", 'colonna tolta');
+      await p.until(`![...${volumes}.querySelectorAll('th')].some((x) => x.textContent.trim() === 'KO')`, 'colonna tolta');
       await p.settled();
       await p.goto(`${srv.base}/pratiche/riepilogo`);
       const after = await heads();
@@ -1164,6 +1165,138 @@ try {
       await p.choose('Fornitore', String(sold.id));
       await p.settled();
       check(await p.eval("!__t.field('Affiliazione')"), 'verifica: nessuna scelta se le regole sono uguali');
+      check(p.errors.length === 0, 'affiliazioni: nessun errore JavaScript', p.errors[0]);
+    }),
+
+    group('Spazi delle affiliazioni', async () => {
+      const own = async (username) => {
+        const { user } = (await A.call('POST', '/api/users', { username, password: 'AgenteProva2027', fullName: `Prova ${username}` })).body;
+        const s = session(srv.base, 'UiTest/1.0');
+        await s.login(username, 'AgenteProva2027', PASSWORD);
+        return { s, id: user.id };
+      };
+      const { s: S, id: me } = await own('spazi');
+      const { s: T, id: other } = await own('spazidue');
+      const made = async (who, url, body) => { const r = await who.call('POST', url, body); if (r.status >= 300) throw new Error(`${url}: ${JSON.stringify(r.body)}`); return Object.values(r.body)[0]; };
+      const [uno, due, tre] = [await made(A, '/api/suppliers', { name: 'Spazio Uno' }), await made(A, '/api/suppliers', { name: 'Spazio Due' }), await made(A, '/api/suppliers', { name: 'Spazio Tre' })];
+      const [portal, alone] = ['Portale Spazi', 'Portale Spaiato'].map((name) => addDataPortal(DATA, { name, active: 0 }));
+      const nord = await made(A, '/api/mandates/agencies', { name: 'Agenzia Spazi dal nome davvero molto lungo per la vendita di energia elettrica e gas nelle province del Nord', supplierIds: [uno.id], portalId: portal, email: 'spazi@example.com' });
+      const sud = await made(A, '/api/mandates/agencies', { name: 'Agenzia Spazi Sud', supplierIds: [uno.id] });
+      const empty = await made(A, '/api/mandates/agencies', { name: 'Agenzia Spazi Vuota', supplierIds: [uno.id] });
+      const mandate = {};
+      for (const [k, body] of Object.entries({ nord: { kind: 'AGENZIA', agencyId: nord.id, notes: 'nota riservata' }, sud: { kind: 'AGENZIA', agencyId: sud.id }, due: { kind: 'DIRETTO', supplierId: due.id }, tre: { kind: 'DIRETTO', supplierId: tre.id } })) mandate[k] = (await made(S, '/api/mandates', body)).id;
+      await made(T, '/api/mandates', { kind: 'AGENZIA', agencyId: nord.id, codes: [{ code: 'CODICE-ALTRUI' }] });
+      await made(S, `/api/commission-plans`, { mandateId: mandate.tre, supplierId: tre.id, amount: 77.7, offerName: 'Offerta Spaziale' });
+      const client = await made(S, '/api/clients', { clientType: 'PRIVATE', cognome: 'SPAZI', nome: 'PROVA' });
+      const sale = (mandateId, supplier, status, commissionExpected, more = {}) => made(S, '/api/contracts', { clientId: client.id, supplierId: supplier.id, commodity: 'LUCE', mandateId, status, commissionExpected, ...more });
+      const linked = await sale(mandate.nord, uno, 'PAGATO', 500);
+      await sale(mandate.nord, uno, 'BOZZA', 40);
+      await sale(mandate.sud, uno, 'PAGATO', 0.1, { commissionPaid: 0.1 });
+      await sale(mandate.sud, uno, 'ATTIVO', 33.33);
+      await sale(mandate.due, due, 'DA_FATTURARE', 0.2);
+      await sale(mandate.tre, tre, 'PAGATO', 20.15);
+      await sale(mandate.tre, tre, 'KO', 12.3);
+      await sale(null, uno, 'ATTIVO', 0.7);
+      // Senza mandato ma già letta dal portale: vale solo la riga del portale
+      const read = await sale(null, uno, 'ATTIVO', 300);
+      const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
+      db.exec('PRAGMA busy_timeout = 5000;');
+      const line = db.prepare("INSERT INTO portal_contracts (portal_id, user_id, line_key, gestore, tipologia, stato, provvigione, contract_id, first_seen_at, last_seen_at) VALUES (?, ?, ?, 'Spazio Uno', 'Luce', ?, ?, ?, '2026-01-01', '2026-01-01')");
+      [[portal, me, 'Pagato', 60.6, linked.id], [portal, me, 'KO', 9.9, null], [portal, me, 'In lavorazione', 0.2, read.id], [alone, me, 'Da fatturare', 5.05, null], [portal, other, 'Pagato', 1000, null]]
+        .forEach(([id, who, ...rest], i) => line.run(id, who, `spazi-${i}`, ...rest));
+      db.close();
+
+      // I conti: ogni cifra divisa tra le voci dà il totale, uguale a Provvigioni e Riepilogo senza scelta e con ognuna
+      const spaces = async (who, scope = 'all') => (await who.call('GET', '/api/mandates/affiliations', undefined, { 'X-Wattly-Scope': scope })).body;
+      const { total, affiliations } = await spaces(S);
+      const keys = affiliations.map((a) => a.key);
+      check(keys.join() === [`a:${nord.id}`, `a:${sud.id}`, 'diretti', `p:${alone}`, 'none'].join(), 'affiliazioni di un agente: le sue agenzie, Fornitori diretti, portale senza agenzia, senza mandato', keys.join());
+      const cents = (n) => Math.round(n * 100);
+      const FIGURES = ['paid', 'toInvoice', 'inProgress', 'ko'];
+      const sums = FIGURES.every((f) => cents(total[f].amount) === affiliations.reduce((n, a) => n + cents(a.figures[f].amount), 0) && total[f].rows === affiliations.reduce((n, a) => n + a.figures[f].rows, 0));
+      check(sums && total.contracts === 9 && affiliations.reduce((n, a) => n + a.figures.contracts, 0) === 9, 'affiliazioni: le parti danno il totale', JSON.stringify(total));
+      check(FIGURES.map((f) => cents(total[f].amount)).join() === '8085,525,3423,2220', 'affiliazioni: importi attesi, senza bozze e senza contare due volte le pratiche lette dal portale', JSON.stringify(total));
+      const wrong = [];
+      for (const [key, f] of [['all', total], ...affiliations.map((a) => [a.key, a.figures]), [`d:${due.id}`, affiliations.find((a) => a.key === 'diretti').figures]]) {
+        const head = { 'X-Wattly-Scope': key };
+        const { totals: t } = (await S.call('GET', '/api/portal/commissions', undefined, head)).body;
+        const { kpis: k } = (await S.call('GET', '/api/dashboard', undefined, head)).body;
+        const list = (await S.call('GET', '/api/contracts', undefined, head)).body.contracts;
+        const a = [t.pagate, t.daFatturare, t.inLavorazione, t.perseKo, k.commissionPaid, k.commissionExpected].map(cents).concat(list.length).join();
+        const b = [...FIGURES.map((x) => cents(f[x].amount)), cents(f.paid.amount), cents(f.toInvoice.amount) + cents(f.inProgress.amount), f.contracts].join();
+        if (a !== b) wrong.push(`${key}: ${a} invece di ${b}`);
+      }
+      check(wrong.length === 0, 'affiliazioni: stesse cifre di Provvigioni, Riepilogo e Contratti, anche con la chiave di prima (d:)', wrong.join('; '));
+      check(JSON.stringify(await spaces(S, 'diretti')) === JSON.stringify({ total, affiliations }), 'affiliazioni: la scelta in alto non cambia le cifre');
+      const all = await spaces(A);
+      const empties = all.affiliations.find((a) => a.key === `a:${empty.id}`);
+      check(empties?.figures.contracts === 0 && empties.figures.paid.amount === 0 && cents(all.affiliations.find((a) => a.key === `a:${nord.id}`).figures.paid.amount) === 106060, 'affiliazioni: chi segue tutti vede ogni agente e le agenzie ancora vuote');
+
+      // La pagina e gli spazi
+      await A.call('PUT', `/api/suppliers/${tre.id}`, { rules: { maxAgeYears: 60 } });
+      await A.call('PUT', `/api/suppliers/${tre.id}/affiliations/diretti`, { rules: { maxAgeYears: 75 } });
+      const p = await browser.newPage();
+      await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const real = window.fetch; window.__asked = []; window.fetch = (url, o) => { window.__asked.push([String(url?.url || url), o?.headers?.['X-Wattly-Scope'] || '']); return real(url, o); }; })()` });
+      await p.signIn(srv.base, 'spazi', PASSWORD);
+      await p.click('link', 'Affiliazioni');
+      await p.see('Totale di tutte le affiliazioni');
+      check(await p.eval("document.querySelectorAll('main tbody tr').length") === 5 && await p.eval("__t.text().includes('Portale senza agenzia') && __t.text().includes('80,85')"), 'pagina Affiliazioni: cinque voci e il totale');
+      await p.click('link', 'Fornitori diretti');
+      await p.until("location.pathname === '/affiliazioni/diretti/provvigioni'", 'spazio aperto');
+      await p.see('Offerta Spaziale');
+      check(await p.eval("__t.text().includes('Spazio Due') && __t.text().includes('Spazio Tre') && !__t.text().includes('Spazio Uno')"), 'spazio: solo i fornitori di quella affiliazione');
+      // Con un'altra scelta in alto le richieste valgono per lo spazio e la scelta salvata non cambia
+      await S.call('PUT', '/api/preferences/scope', { value: `a:${sud.id}` });
+      await p.goto(`${srv.base}/affiliazioni/diretti/provvigioni`);
+      await p.see('vale per le altre pagine, non per questa affiliazione');
+      const asked = async (part) => p.eval(`window.__asked.filter(([u]) => u.includes(${JSON.stringify(part)})).map(([, k]) => k).join()`);
+      check(/^diretti(,diretti)*$/.test(await asked('/api/portal/commissions')) && await p.eval("__t.text().includes('Offerta Spaziale')"), 'spazio: le richieste usano la sua affiliazione', await asked('/api/portal/commissions'));
+      await p.click('link', 'Fornitori e regole');
+      await p.see('Regola generale: 60');
+      await p.click('link', 'Apri le regole di Spazio Tre');
+      await p.until("__t.field('Regole di')?.value === 'diretti'", 'regole aperte su quella affiliazione');
+      check(await p.eval("document.querySelector('main button[aria-current=true]')?.textContent.includes('Spazio Tre')"), 'spazio: il collegamento apre le regole del fornitore per quella affiliazione');
+      await p.goto(`${srv.base}/affiliazioni/diretti/documenti`);
+      check(/^diretti(,diretti)*$/.test(await asked('/api/modulistica')) && await p.eval("__t.text().includes('Nessun documento')"), 'spazio: documenti della sua affiliazione', await asked('/api/modulistica'));
+      const saved = (await S.call('GET', '/api/preferences')).body;
+      check(JSON.stringify(saved).includes(`"scope":"a:${sud.id}"`), 'spazio: la scelta salvata non cambia', JSON.stringify(saved).slice(0, 300));
+      await p.goto(`${srv.base}/affiliazioni/a:${nord.id}/accesso`);
+      check(await p.eval("__t.text().includes('spazi@example.com') && __t.text().includes('Portale Spazi') && !__t.text().includes('CODICE-ALTRUI') && !__t.text().includes('Prova spazidue')"), 'spazio: contatti e portale, niente degli altri agenti');
+      await p.goto(`${srv.base}/affiliazioni/none`);
+      check(await p.eval("!!__t.link('Collega le pratiche') && !document.querySelector('main [role=navigation]')"), 'senza mandato: collegamento per assegnarle, nessuna scheda');
+      // In alto è scelta l'agenzia Sud: il collegamento passa a "Senza mandato", altrimenti l'elenco sarebbe vuoto
+      await p.click('link', 'Collega le pratiche');
+      await p.until("location.pathname === '/pratiche/contratti' && __t.text().includes('Vedi solo: Senza mandato') && /spazi prova|prova spazi/i.test(__t.text())", 'senza mandato: il collegamento mostra le pratiche da collegare');
+      // La pagina salva la scelta poco dopo: si rimette quella di prima solo quando è arrivata
+      for (let n = 0; n < 50 && !JSON.stringify((await S.call('GET', '/api/preferences')).body).includes('"scope":"none"'); n++) await new Promise((r) => { setTimeout(r, 100); });
+      await S.call('PUT', '/api/preferences/scope', { value: `a:${sud.id}` });
+      await p.goto(`${srv.base}/affiliazioni/p:${alone}`);
+      check(await p.eval("__t.text().includes('Lo abbina l') && !__t.link('Vai alle agenzie')"), 'portale senza agenzia: chi non può abbinarlo sa a chi rivolgersi');
+      for (const key of [`a:${empty.id}`, 'a:999999', 'boh', '%25']) {
+        await p.goto(`${srv.base}/affiliazioni/${key}/regole`);
+        check(await p.eval("__t.text().includes('Affiliazione non trovata') && !!__t.link('Tutte le affiliazioni')"), `spazio non visibile (${key}): messaggio e via d'uscita`);
+      }
+      // Riepilogo: tutte le affiliazioni, o solo quella scelta; una scelta salvata prima (d:) vale Fornitori diretti
+      const block = "[...document.querySelectorAll('main section')].find((x) => x.textContent.includes('Totali per affiliazione'))";
+      const shown = () => p.eval(`[...${block}.querySelectorAll('tbody a')].map((a) => a.textContent).join('|')`);
+      await p.goto(`${srv.base}/pratiche/riepilogo`);
+      check(await shown() === 'Agenzia Spazi Sud', 'Riepilogo: con una scelta, solo la sua riga', await shown());
+      await S.call('PUT', '/api/preferences/scope', { value: `d:${due.id}` });
+      await p.goto(`${srv.base}/pratiche/riepilogo`);
+      check(await shown() === 'Fornitori diretti' && await p.eval("!!__t.button('Mandato mostrato: Fornitori diretti')"), 'selettore: una scelta salvata prima vale Fornitori diretti', await shown());
+      await S.call('PUT', '/api/preferences/scope', { value: '' });
+      await p.goto(`${srv.base}/pratiche/riepilogo`);
+      check((await shown()).split('|').length === 5, 'Riepilogo: una riga per affiliazione', await shown());
+      const wide = [];
+      for (const [w, h] of [[390, 780], [1024, 768], [1280, 800], [1440, 900]]) {
+        await p.size(w, h, 1, w === 390);
+        for (const url of ['', ...['provvigioni', 'regole', 'documenti', 'accesso'].map((t) => `/a:${nord.id}/${t}`), '/diretti/provvigioni', '/none', `/p:${alone}`]) {
+          await p.goto(`${srv.base}/affiliazioni${url}`);
+          const over = await p.eval('document.documentElement.scrollWidth - document.documentElement.clientWidth');
+          if (over > 1) wide.push(`${w} ${url}: ${over}`);
+        }
+      }
+      check(wide.length === 0, 'affiliazioni: nessuno scorrimento di lato a 390, 1024, 1280 e 1440', wide.join('; '));
       check(p.errors.length === 0, 'affiliazioni: nessun errore JavaScript', p.errors[0]);
     }),
 
@@ -2880,7 +3013,7 @@ try {
       await p.until("!document.querySelector('.app-sidebar a[href=\"/pratiche/scadenze\"]')", 'sezione chiusa');
       check(await p.eval("document.querySelector('.app-sidebar nav button[aria-current]')?.textContent === 'Pratiche' && __t.button('Pratiche').className.includes('bg-sky-100')"), 'menu: la sezione chiusa resta evidenziata nelle sue pagine');
       // Voci di ogni giorno sempre in vista; Modelli PDF tra le impostazioni con l'indirizzo di prima
-      check(await p.eval("['/', '/clienti', '/mappa', '/da-sanare'].every((x) => document.querySelector(`.app-sidebar nav > a[href=\"${x}\"]`))"), 'menu: lavoro di ogni giorno sempre visibile');
+      check(await p.eval("['/', '/clienti', '/affiliazioni', '/mappa', '/da-sanare'].every((x) => document.querySelector(`.app-sidebar nav > a[href=\"${x}\"]`))"), 'menu: lavoro di ogni giorno sempre visibile');
       await p.goto(`${srv.base}/offerte/modelli`);
       check(await p.eval("document.querySelector('main [role=navigation] [aria-current=page]')?.textContent === 'Modelli PDF' && document.querySelector('.app-sidebar nav button[aria-current]')?.textContent === 'Configurazione'"), 'menu: Modelli PDF sta nelle Impostazioni');
       await p.goto(`${srv.base}/pratiche/riepilogo`);

@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { ColumnPicker } from '../components/ui/ColumnPicker';
-import { DataTable, LoadError, PageSkeleton, Stat, StatRow, useDataTable, type DataColumn, CardHeader, cardClass } from '../components/ui';
+import { DataTable, LoadError, PageSkeleton, Stat, StatRow, useDataTable, type DataColumn, buttonClass, CardHeader, cardClass } from '../components/ui';
+import { useScope } from '../context/ScopeContext';
 import { countSupplies, fmtEuro } from '../lib/format';
+import { useAffiliations } from './affiliations/data';
+import { AFFILIATION_COLUMNS } from './affiliations/shared';
 import { tr } from '../i18n';
 
 interface DashboardData {
@@ -42,6 +46,22 @@ const SUP_COLUMNS: DataColumn<SupRow, 'supplier_name' | 'total' | 'ko' | 'provvi
   { key: 'provvigioni', label: tr('Provv.'), align: 'right', className: 'tabular-nums whitespace-nowrap', sortValue: (s) => s.provvigioni, render: (s) => (s.provvigioni > 0 ? fmtEuro(s.provvigioni) : '—') }
 ];
 
+/** Provvigioni divise per affiliazione. Con una scelta nella barra in alto resta solo la sua riga, come le altre cifre della pagina. */
+function AffiliationTotals() {
+  const { scope } = useScope();
+  const { data, error, load } = useAffiliations();
+  const rows = useMemo(() => (data?.affiliations || []).filter((a) => !scope || a.key === scope), [data, scope]);
+  const table = useDataTable({ rows, columns: AFFILIATION_COLUMNS, rowKey: (a) => a.key, defaultSort: { key: 'paid', dir: 'desc' } });
+  if (error) return <LoadError message={error} onRetry={load} />;
+  if (data && rows.length === 0) return null;
+  return (
+    <section className={`${cardClass} overflow-hidden`}>
+      <CardHeader title={tr('Totali per affiliazione')} actions={<Link to="/affiliazioni" className={buttonClass('secondary', 'sm')}>{tr('Apri Affiliazioni')}</Link>} />
+      <DataTable table={table} loading={!data} scroll={false} caption={tr('Totali per affiliazione')} />
+    </section>
+  );
+}
+
 export function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -74,6 +94,8 @@ export function DashboardPage() {
         <Stat to="/pratiche/contratti?status=KO" label={tr('Pratiche KO')} value={kpis.koCount} alert={kpis.koCount > 0 && 'red'} />
         <Stat to="/provvigioni/importi" label={tr('Provvigioni')} value={fmtEuro(kpis.commissionPaid)} detail={tr('{{v}} in maturazione', { v: fmtEuro(kpis.commissionExpected) })} />
       </StatRow>
+
+      <AffiliationTotals />
 
       {data.cte && data.cte.total > 0 && (
         <section className="space-y-2">

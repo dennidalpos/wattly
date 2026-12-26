@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
+import { tr } from '../i18n';
 
 export interface SyncJobInfo {
   status: 'running' | 'ok' | 'partial' | 'error';
@@ -40,6 +41,10 @@ export interface PortalInfo {
   job: SyncJobInfo | null;
   lastRun: null | { status: string; started_at: string; finished_at: string | null; summary: SyncJobInfo['result'] | null };
 }
+
+/** Esito dell'ultimo aggiornamento di un accesso. */
+export const syncResultText = (status: string | null): string =>
+  status === 'ok' ? tr('Aggiornato') : status === 'partial' ? tr('Aggiornato con avvisi') : status ? tr('Aggiornamento non riuscito') : tr('Mai aggiornato');
 
 interface PortalCtx {
   portals: PortalInfo[];

@@ -1,7 +1,7 @@
 /**
  * Affiliazione = canale con cui un agente vende: un'agenzia, oppure «Fornitori diretti», uno solo per tutti i mandati diretti.
  * Le regole e le zone di un fornitore sono generali; ogni affiliazione tiene solo ciò che cambia. Unico punto che conosce le
- * chiavi (a:<id agenzia> · diretti), le affiliazioni di un agente e quali regole valgono per una pratica.
+ * chiavi (a:<id agenzia> · diretti, le stesse del selettore: services/clients/data-scope.ts), le affiliazioni di un agente e quali regole valgono per una pratica.
  */
 import { createHash } from 'node:crypto';
 import { sqlite } from '../../db/connection.js';
@@ -11,7 +11,7 @@ import type { RuleIssue } from '../../../../shared/src/supplier-rules-engine.js'
 import { agencySupplierList } from './mandates.js';
 
 export const DIRECT = 'diretti';
-const DIRECT_NAME = 'Fornitori diretti';
+export const DIRECT_NAME = 'Fornitori diretti';
 
 export interface Affiliation { key: string; name: string }
 export interface AgentAffiliation extends Affiliation { agencyId: number | null }

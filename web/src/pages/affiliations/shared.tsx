@@ -1,0 +1,44 @@
+import { Link } from 'react-router-dom';
+import { originDetail, originName, useScope } from '../../context/ScopeContext';
+import { Stat, StatRow, type DataColumn } from '../../components/ui';
+import { fmtEuro } from '../../lib/format';
+import { tr } from '../../i18n';
+import type { AffiliationRow, CommissionFigure, Figures } from './data';
+
+const countRows = (n: number) => (n === 1 ? tr('1 riga') : tr('{{n}} righe', { n }));
+export const spaceOf = (key: string) => `/affiliazioni/${key}`;
+
+/** Per i collegamenti alle pagine filtrate dalla barra in alto: se lì è scelta un'altra affiliazione passa a questa, altrimenti si vedrebbero i dati dell'altra. */
+export function useFollow(key: string): () => void {
+  const { scope, choose } = useScope();
+  return () => { if (scope && scope !== key) void choose(key); };
+}
+
+/** Le cifre di un'affiliazione, o di tutte. */
+export function FiguresRow({ figures: f }: { figures: Figures }) {
+  return (
+    <StatRow>
+      <Stat label={tr('Pratiche')} value={f.contracts} />
+      <Stat label={tr('Pagate (totale)')} value={fmtEuro(f.paid.amount)} detail={countRows(f.paid.rows)} />
+      <Stat label={tr('Da fatturare')} value={fmtEuro(f.toInvoice.amount)} detail={countRows(f.toInvoice.rows)} />
+      <Stat label={tr('In lavorazione (attese)')} value={fmtEuro(f.inProgress.amount)} detail={countRows(f.inProgress.rows)} />
+      <Stat label={tr('Non maturate (KO)')} value={fmtEuro(f.ko.amount)} detail={countRows(f.ko.rows)} alert={f.ko.amount > 0 && 'red'} />
+    </StatRow>
+  );
+}
+
+const money = (f: CommissionFigure) => <><div>{fmtEuro(f.amount)}</div><div className="text-xs font-normal text-muted">{countRows(f.rows)}</div></>;
+type Col = 'name' | 'contracts' | 'paid' | 'toInvoice' | 'inProgress' | 'ko';
+
+/** Elenco delle affiliazioni con le loro cifre: in Affiliazioni e in Pratiche → Riepilogo. */
+export const AFFILIATION_COLUMNS: DataColumn<AffiliationRow, Col>[] = [
+  {
+    key: 'name', label: tr('Affiliazione'), primary: true, required: true, className: 'min-w-40', sortValue: originName,
+    render: (a) => <><Link to={spaceOf(a.key)} className="font-semibold text-brand hover:underline wrap-anywhere max-md:inline-block max-md:py-1">{originName(a)}</Link><div className="text-xs text-muted wrap-anywhere">{originDetail(a)}</div></>
+  },
+  { key: 'contracts', label: tr('Pratiche'), align: 'right', className: 'tabular-nums', sortValue: (a) => a.figures.contracts, render: (a) => a.figures.contracts },
+  { key: 'paid', label: tr('Pagate'), align: 'right', className: 'tabular-nums whitespace-nowrap', sortValue: (a) => a.figures.paid.amount, render: (a) => money(a.figures.paid) },
+  { key: 'toInvoice', label: tr('Da fatturare'), align: 'right', className: 'tabular-nums whitespace-nowrap', sortValue: (a) => a.figures.toInvoice.amount, render: (a) => money(a.figures.toInvoice) },
+  { key: 'inProgress', label: tr('In lavorazione'), align: 'right', className: 'tabular-nums whitespace-nowrap', sortValue: (a) => a.figures.inProgress.amount, render: (a) => money(a.figures.inProgress) },
+  { key: 'ko', label: 'KO', align: 'right', className: 'tabular-nums whitespace-nowrap', sortValue: (a) => a.figures.ko.amount, render: (a) => money(a.figures.ko) }
+];

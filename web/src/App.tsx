@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { can } from './api/client';
 import { createBrowserRouter, Link, RouterProvider, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { BookOpen, CalendarCheck2, ChevronDown, Euro, PanelLeftClose, ListChecks, MapPinned, PanelLeftOpen, Settings, Users, X, ClipboardList } from 'lucide-react';
+import { BookOpen, CalendarCheck2, ChevronDown, Euro, Handshake, PanelLeftClose, ListChecks, MapPinned, PanelLeftOpen, Settings, Users, X, ClipboardList } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { PortalProvider } from './context/PortalContext';
 import { PreferencesProvider, usePreferencesReady, usePreferencesSynced } from './context/PreferencesContext';
@@ -13,6 +13,8 @@ const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ 
 const ClientsPage = lazy(() => import('./pages/ClientsPage').then((m) => ({ default: m.ClientsPage })));
 const ClientDetailPage = lazy(() => import('./pages/ClientDetailPage').then((m) => ({ default: m.ClientDetailPage })));
 const ContractsPage = lazy(() => import('./pages/ContractsPage').then((m) => ({ default: m.ContractsPage })));
+const AffiliationsPage = lazy(() => import('./pages/affiliations/AffiliationsPage').then((m) => ({ default: m.AffiliationsPage })));
+const AffiliationPage = lazy(() => import('./pages/affiliations/AffiliationPage').then((m) => ({ default: m.AffiliationPage })));
 const IssuesPage = lazy(() => import('./pages/IssuesPage').then((m) => ({ default: m.IssuesPage })));
 const MapPage = lazy(() => import('./pages/MapPage').then((m) => ({ default: m.MapPage })));
 const ExpiriesPage = lazy(() => import('./pages/ExpiriesPage').then((m) => ({ default: m.ExpiriesPage })));
@@ -162,6 +164,7 @@ function Shell() {
   const daily: MenuItem[] = [
     { to: '/', label: tr('Oggi'), icon: CalendarCheck2 },
     { to: '/clienti', label: tr('Clienti'), icon: Users },
+    { to: '/affiliazioni', label: tr('Affiliazioni'), icon: Handshake },
     ...(org.mapsEnabled ? [{ to: '/mappa', label: tr('Mappa forniture'), icon: MapPinned }] : []),
     { to: '/da-sanare', label: tr('Da sanare'), icon: ListChecks }
   ];
@@ -304,6 +307,9 @@ function Shell() {
               <Route path="/clienti/nuovo-da-documento" element={<NewClientFromDocPage />} />
               <Route path="/clienti/:id/:tab?" element={<ClientRoute />} />
 
+              <Route path="/affiliazioni" element={<AffiliationsPage />} />
+              <Route path="/affiliazioni/:key/*" element={<AffiliationRoute />} />
+
               <Route path="/pratiche/*" element={<TabHub base="/pratiche" title={tr('Pratiche')} tabs={praticheTabs} />} />
               <Route path="/provvigioni/*" element={<TabHub base="/provvigioni" title={tr('Guadagni')} tabs={provvigioniTabs} />} />
               <Route path="/offerte/modelli" element={<TabHub base="/impostazioni" title={tr('Impostazioni')} tabs={impostazioniTabs} wide />} />
@@ -336,6 +342,12 @@ function ScopedPages({ children }: { children: React.ReactNode }) {
 function ClientRoute() {
   const { id } = useParams();
   return <ClientDetailPage key={id} />;
+}
+
+/** Come per i clienti: passando da un'affiliazione all'altra non restano in vista i dati della prima. */
+function AffiliationRoute() {
+  const { key = '' } = useParams();
+  return <AffiliationPage key={key} origin={key} />;
 }
 
 /** Area del contenuto, larga quanto scelto in Preferenze. */

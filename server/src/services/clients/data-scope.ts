@@ -1,51 +1,54 @@
 /**
  * Selettore di portali e mandati: unico punto che traduce la scelta in SQL. Ogni pratica e ogni riga di portale ha una
  * sola provenienza, così la somma delle voci è sempre uguale a "Tutti". Si aggiunge ai permessi dell'agente, non li sostituisce.
- *   a:<id> agenzia (con il suo portale) · d:<id> mandato diretto con un fornitore · p:<id> portale senza agenzia · none senza mandato
+ *   a:<id> agenzia (con il suo portale) · diretti tutti i mandati diretti · p:<id> portale senza agenzia · none senza mandato
+ * Le prime due sono le affiliazioni (services/suppliers/affiliations.ts), con le stesse chiavi.
  * La scelta arriva nell'intestazione X-Wattly-Scope; i clienti non si filtrano, perché possono avere pratiche con più mandati.
  */
 import type { Request } from 'express';
 import { sqlite } from '../../db/connection.js';
-import { canAccessAll, HttpError, type AuthUser } from '../../middleware/auth.js';
+import { can, canAccessAll, HttpError, type AuthUser } from '../../middleware/auth.js';
+import { DIRECT, DIRECT_NAME } from '../suppliers/affiliations.js';
 
 /** Provenienza scelta, o null per tutte. Il formato è verificato: si può scrivere nell'SQL. */
 export type Scope = string | null;
-const SCOPE_RE = /^(?:none|[adp]:[1-9]\d{0,9})$/;
+const SCOPE_RE = new RegExp(`^(?:none|${DIRECT}|[ap]:[1-9]\\d{0,9})$`);
+/** Prima ogni mandato diretto era una voce a sé: la mandano ancora le pagine rimaste aperte. */
+const OLD_DIRECT_RE = /^d:[1-9]\d{0,9}$/;
 
 export function parseScope(value: string | undefined): Scope {
   const v = (value || '').trim();
   if (!v || v === 'all') return null;
+  if (OLD_DIRECT_RE.test(v)) return DIRECT;
   if (!SCOPE_RE.test(v)) throw new HttpError(400, 'Selezione di portale o mandato non valida');
   return v;
 }
 export const scopeOf = (req: Request): Scope => parseScope(req.get('X-Wattly-Scope'));
 
-const mandateKey = (id: string) => `(SELECT CASE WHEN sm.agency_id IS NOT NULL THEN 'a:' || sm.agency_id WHEN sm.supplier_id IS NOT NULL THEN 'd:' || sm.supplier_id END FROM agent_mandates sm WHERE sm.id = ${id})`;
+const mandateKey = (id: string) => `(SELECT CASE WHEN sm.agency_id IS NOT NULL THEN 'a:' || sm.agency_id WHEN sm.supplier_id IS NOT NULL THEN '${DIRECT}' END FROM agent_mandates sm WHERE sm.id = ${id})`;
 const portalKey = (id: string) => `COALESCE((SELECT 'a:' || MIN(sa.id) FROM agencies sa WHERE sa.portal_id = ${id}), 'p:' || ${id})`;
 
 /** Provenienza di una pratica (`t` = nome o alias della tabella contracts): il suo mandato. */
 export const contractOrigin = (t: string) => `COALESCE(${mandateKey(`${t}.mandate_id`)}, 'none')`;
 /** Provenienza di una riga di portale (`t` = portal_contracts): il mandato della pratica collegata, altrimenti l'agenzia del portale. */
 export const portalRowOrigin = (t: string) => `COALESCE(${mandateKey(`(SELECT sc.mandate_id FROM contracts sc WHERE sc.id = ${t}.contract_id)`)}, ${portalKey(`${t}.portal_id`)})`;
-/** Provenienza di un documento scaricato da un portale; NULL se caricato a mano. */
+/** Provenienza di ciò che si scarica da un portale (documenti, piani); NULL per un documento caricato a mano. */
 export const documentOrigin = (t: string) => `CASE WHEN ${t}.portal_id IS NOT NULL THEN ${portalKey(`${t}.portal_id`)} END`;
 
 const only = (scope: Scope, expr: string) => (scope ? ` AND ${expr} = '${scope}'` : '');
 export const contractFilter = (scope: Scope, t = 'c') => only(scope, contractOrigin(t));
 export const portalRowFilter = (scope: Scope, t = 'pc') => only(scope, portalRowOrigin(t));
 
-/** CTE e modulistica: i documenti del portale scelto e quelli caricati a mano dei fornitori di quella scelta. */
-export function documentFilter(scope: Scope, t = 'modulistica_items'): string {
+/** CTE e modulistica: i documenti del portale scelto e quelli caricati a mano dei fornitori di quella scelta. I mandati diretti sono quelli che l'utente vede: per un agente, i suoi. */
+export function documentFilter(scope: Scope, user: AuthUser, t = 'modulistica_items'): string {
   if (!scope) return '';
-  const slugs = {
-    a: `SELECT LOWER(ss.slug) FROM agency_suppliers sx JOIN suppliers ss ON ss.id = sx.supplier_id`,
-    d: `SELECT LOWER(ss.slug) FROM suppliers ss`
-  };
+  const ofAgencies = 'SELECT LOWER(ss.slug) FROM agency_suppliers sx JOIN suppliers ss ON ss.id = sx.supplier_id';
+  const direct = `SELECT LOWER(ss.slug) FROM agent_mandates sm JOIN suppliers ss ON ss.id = sm.supplier_id WHERE sm.agency_id IS NULL${canAccessAll(user) || can(user, 'mandates.manage') ? '' : ` AND sm.user_id = ${Number(user.id)}`}`;
   const [kind, id] = scope.split(':');
   const slug = `LOWER(COALESCE(${t}.supplier_slug, ''))`;
-  const manual = kind === 'a' ? `${slug} IN (${slugs.a} WHERE sx.agency_id = ${id})`
-    : kind === 'd' ? `${slug} IN (${slugs.d} WHERE ss.id = ${id})`
-      : kind === 'none' ? `${slug} NOT IN (${slugs.a}) AND ${slug} NOT IN (${slugs.d} JOIN agent_mandates sm ON sm.supplier_id = ss.id WHERE sm.agency_id IS NULL)`
+  const manual = kind === 'a' ? `${slug} IN (${ofAgencies} WHERE sx.agency_id = ${id})`
+    : kind === DIRECT ? `${slug} IN (${direct})`
+      : kind === 'none' ? `${slug} NOT IN (${ofAgencies}) AND ${slug} NOT IN (${direct})`
         : '0';
   return ` AND (${documentOrigin(t)} = '${scope}' OR (${t}.portal_id IS NULL AND ${manual}))`;
 }
@@ -56,19 +59,30 @@ export interface ScopeChoice { key: string; kind: 'agenzia' | 'diretto' | 'porta
 export function scopeChoices(user: AuthUser): ScopeChoice[] {
   const all = canAccessAll(user);
   const mine = (column: string) => (all ? '' : ` AND ${column} = ${Number(user.id)}`);
-  const keys = (sqlite.prepare(`
+  return choicesOf(sqlite.prepare(`
     SELECT ${contractOrigin('c')} AS k FROM contracts c WHERE 1=1${mine('c.assigned_agent_id')}
     UNION SELECT ${portalRowOrigin('pc')} FROM portal_contracts pc WHERE 1=1${mine('pc.user_id')}
     UNION SELECT ${mandateKey('m.id')} FROM agent_mandates m WHERE m.status = 'ATTIVO'${mine('m.user_id')}
-  `).all() as Array<{ k: string | null }>).map((r) => r.k).filter((k): k is string => Boolean(k));
+  `).all() as Array<{ k: string | null }>);
+}
+
+/** Affiliazioni e altre provenienze della pagina Affiliazioni: le voci del selettore, i mandati sospesi e, per chi segue tutti, anche le agenzie attive ancora senza pratiche né mandati. */
+export function affiliationChoices(user: AuthUser): ScopeChoice[] {
+  const all = canAccessAll(user) || can(user, 'mandates.manage');
+  const others = sqlite.prepare(`SELECT ${mandateKey('m.id')} AS k FROM agent_mandates m WHERE m.status <> 'CESSATO'${all ? " UNION SELECT 'a:' || id FROM agencies WHERE active = 1" : ` AND m.user_id = ${Number(user.id)}`}`).all() as Array<{ k: string | null }>;
+  return choicesOf([...scopeChoices(user).map((c) => ({ k: c.key })), ...others]);
+}
+
+function choicesOf(rows: Array<{ k: string | null }>): ScopeChoice[] {
+  const keys = [...new Set(rows.map((r) => r.k).filter((k): k is string => Boolean(k)))];
   const agency = sqlite.prepare('SELECT a.name, p.name AS portal FROM agencies a LEFT JOIN portals p ON p.id = a.portal_id WHERE a.id = ?');
-  const supplier = sqlite.prepare('SELECT name, NULL AS portal FROM suppliers WHERE id = ?');
   const portal = sqlite.prepare('SELECT name, NULL AS portal FROM portals WHERE id = ?');
-  const kinds = { a: ['agenzia', agency], d: ['diretto', supplier], p: ['portale', portal] } as const;
+  const kinds = { a: ['agenzia', agency], p: ['portale', portal] } as const;
   const order = ['agenzia', 'diretto', 'portale', 'nessuno'];
   return keys.map((key): ScopeChoice => {
     if (key === 'none') return { key, kind: 'nessuno', name: '', portal: null };
-    const [k, id] = key.split(':') as ['a' | 'd' | 'p', string];
+    if (key === DIRECT) return { key, kind: 'diretto', name: DIRECT_NAME, portal: null };
+    const [k, id] = key.split(':') as ['a' | 'p', string];
     const [kind, query] = kinds[k];
     const r = query.get(Number(id)) as { name: string; portal: string | null } | undefined;
     return { key, kind, name: r?.name || `#${id}`, portal: r?.portal ?? null };

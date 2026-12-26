@@ -4,21 +4,10 @@ import { fmtDateTime } from '../../context/PortalContext';
 import { useRememberedFilter } from '../../context/PreferencesContext';
 import { ColumnPicker } from '../../components/ui/ColumnPicker';
 import { PortalEmptyHint } from '../../components/suppliers/PortalEmptyHint';
-import { buttonClass, CardHeader, cardClass, DataTable, LoadError, PageSkeleton, SearchInput, Select, useDataTable, type DataColumn } from '../../components/ui';
-import { fmtEuro } from '../../lib/format';
+import { buttonClass, CardHeader, cardClass, DataTable, LoadError, PageSkeleton, SearchInput, Select, useDataTable } from '../../components/ui';
 import { tr } from '../../i18n';
-import { useCommissions, type CommissionsData } from './data';
-
-type Plan = CommissionsData['plans'][number];
-type PlanCol = 'profilo' | 'tipologia' | 'offerta' | 'livello' | 'importo';
-
-const PLAN_COLUMNS: DataColumn<Plan, PlanCol>[] = [
-  { key: 'profilo', label: tr('Profilo'), sortValue: (p) => p.profilo || '', render: (p) => p.profilo },
-  { key: 'tipologia', label: tr('Tipologia'), sortValue: (p) => p.tipologia || '', render: (p) => p.tipologia },
-  { key: 'offerta', label: tr('Offerta'), required: true, primary: true, className: 'font-medium', sortValue: (p) => p.offerta || '', render: (p) => p.offerta },
-  { key: 'livello', label: tr('Livello'), className: 'text-muted', sortValue: (p) => p.livello || '', render: (p) => p.livello },
-  { key: 'importo', label: tr('Importo'), align: 'right', className: 'font-semibold', sortValue: (p) => p.importo ?? -1, render: (p) => (p.importo != null ? fmtEuro(p.importo) : p.importoText) }
-];
+import { PLAN_COLUMNS } from './columns';
+import { useCommissions } from './data';
 
 /** Provvigioni → Piani dal portale: sola consultazione di quanto scaricato dal portale dell'agenzia. */
 export function PortalPlansPage() {

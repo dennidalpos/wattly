@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { api, can } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import type { SupplierForm } from '../suppliers/forms';
+import { tr } from '../../i18n';
 
 /**
  * Dati della sezione Mandati e portali, comuni alle sue pagine e alla barra dei passi.
@@ -92,4 +93,14 @@ export function useMandateData(): MandateData {
   const c = useContext(Ctx);
   if (!c) throw new Error('useMandateData fuori da MandateDataProvider');
   return c;
+}
+
+const STATUS_LABEL: Record<string, string> = { ATTIVO: tr('Attivo'), SOSPESO: tr('Sospeso'), CESSATO: tr('Cessato') };
+const STATUS_TONE: Record<string, string> = {
+  ATTIVO: 'bg-emerald-100 text-emerald-800',
+  SOSPESO: 'bg-amber-100 text-amber-800',
+  CESSATO: 'bg-slate-200 text-slate-600'
+};
+export function MandateStatus({ status }: { status: Mandate['status'] }) {
+  return <span className={`px-2 py-0.5 rounded text-xs font-medium ${STATUS_TONE[status]}`}>{STATUS_LABEL[status]}</span>;
 }

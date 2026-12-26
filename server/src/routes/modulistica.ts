@@ -87,7 +87,7 @@ modulisticaRouter.get('/', (req, res) => {
 
   const where: string[] = [req.query.showRemoved === '1' ? '1=1' : 'removed_at IS NULL'];
   const params: Array<string | number> = [];
-  const inScope = documentFilter(scopeOf(req));
+  const inScope = documentFilter(scopeOf(req), req.user!);
 
   if (supplierSlug) {
     where.push("LOWER(COALESCE(supplier_slug, '')) = ?");

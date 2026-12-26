@@ -81,9 +81,10 @@ export function HubHeader({ subtitle, actions }: { subtitle?: React.ReactNode; a
 /**
  * Sezione con più pagine: ognuna ha il proprio indirizzo (/sezione/pagina). Su schermi larghi si sceglie dal menu
  * laterale e il titolo è quello della pagina; su telefono, o con `wide`, il titolo è la sezione con le linguette sotto.
+ * `heading` è il titolo da mostrare con `wide`, se non basta il testo.
  * `nav` sostituisce le linguette (es. barra dei passi). Con i gruppi (`HubTab.group`) su schermi larghi c'è l'elenco laterale.
  */
-export function TabHub({ base, title, tabs, nav, wide = false }: { base: string; title: string; tabs: HubTab[]; nav?: React.ReactNode; wide?: boolean }) {
+export function TabHub({ base, title, heading = title, tabs, nav, wide = false }: { base: string; title: string; heading?: React.ReactNode; tabs: HubTab[]; nav?: React.ReactNode; wide?: boolean }) {
   const { pathname, search, key, state } = useLocation();
   // Ultimo link con filtri seguito, anche due volte lo stesso. Indietro/Avanti non fa perdere un modulo con modifiche
   const back = useNavigationType() === 'POP';
@@ -99,7 +100,7 @@ export function TabHub({ base, title, tabs, nav, wide = false }: { base: string;
   const grouped = routable.some((t) => t.group);
   return (
     <div className="space-y-4">
-      <PageHeader title={wide ? title : <><span className="md:hidden">{title}</span><span className="max-md:hidden">{page.label}</span></>}
+      <PageHeader title={wide ? heading : <><span className="md:hidden">{title}</span><span className="max-md:hidden">{page.label}</span></>}
         subtitle={<span ref={setSubtitle} />} actions={<div ref={setActions} className="contents" />} />
       {nav ?? <HubTabs base={base} title={title} tabs={tabs} wide={wide} className={grouped ? 'xl:hidden' : undefined} />}
       <HeaderSlots value={slots}>

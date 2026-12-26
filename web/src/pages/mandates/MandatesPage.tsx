@@ -9,16 +9,10 @@ import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Checkbox, Button, CardHeader, cardClass, DataTable, EmptyState, IconButton, Select, useDataTable, useToast, type DataColumn } from '../../components/ui';
 import { RecordFilesPanel } from '../../components/files/RecordFiles';
 import { MandatePanel } from './forms';
-import { useMandateData, type Mandate } from './data';
+import { MandateStatus, useMandateData, type Mandate } from './data';
 import { countContracts, fmtDate } from '../../lib/format';
 import { tr } from '../../i18n';
 
-const STATUS_LABEL: Record<string, string> = { ATTIVO: tr('Attivo'), SOSPESO: tr('Sospeso'), CESSATO: tr('Cessato') };
-const STATUS_TONE: Record<string, string> = {
-  ATTIVO: 'bg-emerald-100 text-emerald-800',
-  SOSPESO: 'bg-amber-100 text-amber-800',
-  CESSATO: 'bg-slate-200 text-slate-600'
-};
 type MCol = 'agent' | 'label' | 'suppliers' | 'code' | 'period' | 'status' | 'modules';
 
 /** Mandati e portali → Mandati: con chi lavora ogni agente. */
@@ -70,7 +64,7 @@ export function MandatesPage() {
     { key: 'suppliers', label: tr('Fornitori'), className: 'max-w-xs', render: (m) => (m.suppliers.length ? m.suppliers.map((s) => s.name).join(', ') : <span className="text-muted">{tr('tutti')}</span>) },
     { key: 'code', label: tr('Codici'), className: 'font-mono', sortValue: (m) => m.agentCode || '', render: (m) => m.agentCode || '—' },
     { key: 'period', label: tr('Periodo'), className: 'whitespace-nowrap', sortValue: (m) => m.startDate || '', render: (m) => <>{fmtDate(m.startDate)}{m.endDate ? ` → ${fmtDate(m.endDate)}` : ''}</> },
-    { key: 'status', label: tr('Stato'), sortValue: (m) => m.status, render: (m) => <span className={`px-2 py-0.5 rounded text-xs font-medium ${STATUS_TONE[m.status]}`}>{STATUS_LABEL[m.status]}</span> },
+    { key: 'status', label: tr('Stato'), sortValue: (m) => m.status, render: (m) => <MandateStatus status={m.status} /> },
     {
       key: 'modules', label: tr('Collegati'), sortValue: (m) => m.contracts,
       render: (m) => (

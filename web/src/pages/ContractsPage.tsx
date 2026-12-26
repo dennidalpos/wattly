@@ -9,16 +9,13 @@ import { HubHeader } from '../components/layout/TabHub';
 import { useConfirm } from '../components/ui/ConfirmDialog';
 import { useAuth } from '../context/AuthContext';
 import { Menu, MenuItem, Button, buttonClass, DataTable, EmptyState, FilterBar, LoadError, Select, useDataTable, useToast, type FilterDef, cardClass } from '../components/ui';
-import { CONTRACT_COLUMNS, ContractEditPanel, type ContractRow } from './contracts/shared';
+import { CONTRACT_COLUMNS, ContractEditPanel, NO_MANDATE, type ContractRow } from './contracts/shared';
 import { countContracts } from '../lib/format';
 import { useLatest } from '../lib/useLatest';
 import { useDownload } from '../components/files/useDownload';
 import { tr } from '../i18n';
 
 interface MandateOption { id: number; userId: number; userName: string | null; label: string; status: string }
-
-/** Valore del filtro mandato per le pratiche non ancora collegate a un mandato. */
-const NO_MANDATE = '__senza__';
 
 /** Colonne visibili in partenza: qui conta la data di stipula. */
 const COLUMNS = ['signDate', 'clientName', 'commodity', 'supplyAddress', 'supplierName', 'operationType', 'status', 'expiryDate', 'commission', 'mandateChannel', 'agentName', 'notes']

@@ -2,19 +2,11 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ColumnPicker } from '../../components/ui/ColumnPicker';
 import { PortalEmptyHint } from '../../components/suppliers/PortalEmptyHint';
-import { CardHeader, cardClass, DataTable, LoadError, PageSkeleton, Stat, StatRow, useDataTable, type DataColumn } from '../../components/ui';
+import { CardHeader, cardClass, DataTable, LoadError, PageSkeleton, Stat, StatRow, useDataTable } from '../../components/ui';
 import { fmtDate, fmtEuro } from '../../lib/format';
 import { locale, tr } from '../../i18n';
-import { useCommissions, type CommissionsData } from './data';
-
-type Supplier = CommissionsData['bySupplier'][number];
-
-const SUPPLIER_COLUMNS: DataColumn<Supplier, 'gestore' | 'pagate' | 'daFatturare' | 'inLavorazione'>[] = [
-  { key: 'gestore', label: tr('Fornitore'), primary: true, required: true, className: 'font-semibold', sortValue: (s) => s.gestore, render: (s) => s.gestore },
-  { key: 'pagate', label: tr('Pagate'), align: 'right', className: 'tabular-nums', sortValue: (s) => s.pagate || 0, render: (s) => fmtEuro(s.pagate) },
-  { key: 'daFatturare', label: tr('Da fatturare'), align: 'right', className: 'tabular-nums', sortValue: (s) => s.daFatturare || 0, render: (s) => fmtEuro(s.daFatturare) },
-  { key: 'inLavorazione', label: tr('In lavorazione'), align: 'right', className: 'tabular-nums', sortValue: (s) => s.inLavorazione || 0, render: (s) => fmtEuro(s.inLavorazione) }
-];
+import { SUPPLIER_COLUMNS } from './columns';
+import { useCommissions } from './data';
 
 /** "2026-11" → "nov 2026", nella lingua scelta. */
 const fmtMese = (m: string) => {

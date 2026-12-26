@@ -11,6 +11,7 @@ import { tr } from '../../i18n';
 const START_PAGES = [
   { value: '/', label: tr('Oggi') },
   { value: '/clienti', label: tr('Clienti') },
+  { value: '/affiliazioni', label: tr('Affiliazioni') },
   { value: '/da-sanare', label: tr('Da sanare') },
   { value: '/pratiche/portale', label: tr('Pratiche → Stato sul portale') },
   { value: '/pratiche/scadenze', label: tr('Pratiche → Scadenzario') },

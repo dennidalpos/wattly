@@ -1,25 +1,29 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { Check, Layers } from 'lucide-react';
+import { matchPath } from 'react-router-dom';
 import { api, setDataScope } from '../api/client';
 import { Button, Menu, menuItemClass, useConfirmLeave, useHasUnsaved } from '../components/ui';
 import { tr } from '../i18n';
+import { affiliationName } from '../lib/affiliations';
 import { usePortal } from './PortalContext';
 import { usePreference } from './PreferencesContext';
 
-interface ScopeChoice { key: string; kind: 'agenzia' | 'diretto' | 'portale' | 'nessuno'; name: string; portal: string | null }
+export interface ScopeChoice { key: string; kind: 'agenzia' | 'diretto' | 'portale' | 'nessuno'; name: string; portal: string | null }
 interface ScopeCtx { scope: string; choices: ScopeChoice[]; choose: (key: string) => Promise<void> }
 const Ctx = createContext<ScopeCtx>({ scope: '', choices: [], choose: async () => undefined });
 export const useScope = () => useContext(Ctx);
 
-const nameOf = (c: ScopeChoice) => (c.kind === 'nessuno' ? tr('Senza mandato') : c.name);
-const detailOf = (c: ScopeChoice) => ({
+export const originName = (c: ScopeChoice) => (c.kind === 'nessuno' ? tr('Senza mandato') : affiliationName(c));
+export const originDetail = (c: ScopeChoice) => ({
   agenzia: c.portal && c.portal !== c.name ? (/^portal/i.test(c.portal) ? `${tr('Agenzia')} · ${c.portal}` : tr('Agenzia · portale {{name}}', { name: c.portal })) : tr('Agenzia'),
-  diretto: tr('Mandato diretto'), portale: tr('Portale senza agenzia'), nessuno: tr('Pratiche da collegare a un mandato')
+  diretto: tr('Tutti i mandati diretti'), portale: tr('Portale senza agenzia'), nessuno: tr('Pratiche da collegare a un mandato')
 })[c.kind];
 
 /** Scelta di portale o mandato, ricordata per ogni utente. Le richieste al server la portano da sole (`setDataScope`). */
 export function ScopeProvider({ children }: { children: React.ReactNode }) {
-  const [saved, setSaved] = usePreference<string>('scope', '');
+  const [stored, setSaved] = usePreference<string>('scope', '');
+  // Prima ogni mandato diretto era una voce a sé (`d:<id>`): una scelta salvata allora vale «Fornitori diretti»
+  const saved = /^d:\d+$/.test(stored) ? 'diretti' : stored;
   const [choices, setChoices] = useState<ScopeChoice[] | null>(null);
   const { lastFinishedAt } = usePortal();
   const confirmLeave = useConfirmLeave();
@@ -50,7 +54,7 @@ export function ScopeMenu() {
   const { scope, choices, choose } = useScope();
   if (choices.length < 2) return null;
   const current = choices.find((c) => c.key === scope);
-  const label = current ? nameOf(current) : tr('Tutti i mandati');
+  const label = current ? originName(current) : tr('Tutti i mandati');
   return (
     <Menu label={tr('Mandato mostrato: {{name}}', { name: label })} variant={current ? 'secondary' : 'ghost'}
       trigger={<><Layers className={`w-4 h-4 ${current ? 'text-brand' : ''}`} aria-hidden="true" /> <span className="max-lg:hidden max-w-40 truncate">{label}</span></>}>
@@ -61,8 +65,8 @@ export function ScopeMenu() {
             onClick={(e) => { e.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover(); void choose(c?.key || ''); }}>
             <Check className={`w-4 h-4 shrink-0 text-brand ${active ? '' : 'invisible'}`} aria-hidden="true" />
             <span className="min-w-0">
-              <span className="block font-medium truncate">{c ? nameOf(c) : tr('Tutti i mandati')}</span>
-              {c && <span className="block text-muted">{detailOf(c)}</span>}
+              <span className="block font-medium truncate">{c ? originName(c) : tr('Tutti i mandati')}</span>
+              {c && <span className="block text-muted">{originDetail(c)}</span>}
             </span>
           </button>
         );
@@ -74,15 +78,20 @@ export function ScopeMenu() {
 /** Pagine in cui la scelta filtra i dati. */
 const SCOPED = /^\/($|da-sanare$|pratiche(\/|$)|provvigioni\/importi|offerte\/modulistica|strumenti\/esporta)/;
 
-/** In cima alle pagine filtrate: cosa si sta vedendo e come tornare a vedere tutto. */
+/** In cima alle pagine filtrate: cosa si sta vedendo e come tornare a vedere tutto. Affiliazioni non segue la scelta, e lo dice. */
 export function ScopeNotice({ pathname }: { pathname: string }) {
   const { scope, choices, choose } = useScope();
-  if (!scope || !SCOPED.test(pathname)) return null;
+  const space = matchPath('/affiliazioni/:key/*', pathname)?.params.key;
+  const everything = pathname.startsWith('/affiliazioni') && space !== scope;
+  if (!scope || !(everything || SCOPED.test(pathname))) return null;
   const c = choices.find((x) => x.key === scope);
+  const name = c ? originName(c) : '…';
   return (
     <div role="status" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-line bg-white px-3 py-2 text-xs text-slate-700">
       <Layers className="w-4 h-4 text-brand" aria-hidden="true" />
-      <span>{tr('Vedi solo: {{name}}', { name: c ? nameOf(c) : '…' })}</span>
+      <span className="min-w-0 wrap-anywhere">{!everything ? tr('Vedi solo: {{name}}', { name })
+        : space ? tr('In alto hai scelto {{name}}: vale per le altre pagine, non per questa affiliazione.', { name })
+          : tr('In alto hai scelto {{name}}: vale per le altre pagine, qui le vedi tutte.', { name })}</span>
       <Button size="xs" variant="link" onClick={() => void choose('')}>{tr('Mostra tutti')}</Button>
     </div>
   );
@@ -90,16 +99,16 @@ export function ScopeNotice({ pathname }: { pathname: string }) {
 
 /**
  * Provenienza di una riga; compare solo se ci sono più mandati o portali e, salvo `always`, se si vedono tutti insieme.
- * Con `supplier` tace quando ripeterebbe il nome del fornitore (mandato diretto).
+ * Con `supplier` tace quando ripeterebbe il nome del fornitore (un'agenzia o un portale che si chiama come lui).
  */
 export function OriginTag({ origin, always = false, supplier }: { origin?: string | null; always?: boolean; supplier?: string }) {
   const { scope, choices } = useScope();
   const c = choices.length > 1 && (always || !scope) ? choices.find((x) => x.key === origin) : undefined;
-  return c && nameOf(c) !== supplier ? <div className="text-xs text-muted min-[87.5rem]:whitespace-nowrap" title={detailOf(c)}>{nameOf(c)}</div> : null;
+  return c && originName(c) !== supplier ? <div className="text-xs text-muted min-[87.5rem]:whitespace-nowrap" title={originDetail(c)}>{originName(c)}</div> : null;
 }
 
 /** Come `OriginTag`, per le righe in cui serve il solo testo. */
 export function useOriginName(): (origin?: string | null) => string {
   const { scope, choices } = useScope();
-  return (origin) => { const c = choices.length > 1 && !scope ? choices.find((x) => x.key === origin) : undefined; return c ? nameOf(c) : ''; };
+  return (origin) => { const c = choices.length > 1 && !scope ? choices.find((x) => x.key === origin) : undefined; return c ? originName(c) : ''; };
 }

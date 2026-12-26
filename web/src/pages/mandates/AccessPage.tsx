@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, ExternalLink, Link2, Loader2, RefreshCw, Unlink } from 'lucide-react';
 import { api, can } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
-import { fmtDateTime, type PortalInfo, usePortal } from '../../context/PortalContext';
+import { fmtDateTime, syncResultText, type PortalInfo, usePortal } from '../../context/PortalContext';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Checkbox, Button, buttonClass, EmptyState, Field, Input, Notice, useToast, useUnsavedChanges, CardHeader, cardClass } from '../../components/ui';
 import { useMandateData } from './data';
@@ -46,10 +46,10 @@ function SyncStrip({ p, onCredentials }: { p: PortalInfo; onCredentials: () => v
   };
 
   const [Icon, tone, text] = running ? [Loader2, 'text-brand', p.job!.currentStep] as const
-    : acc.lastSyncStatus === 'ok' ? [CheckCircle2, 'text-emerald-700', tr('Aggiornato')] as const
-      : acc.lastSyncStatus === 'partial' ? [AlertTriangle, 'text-amber-700', tr('Aggiornato con avvisi')] as const
-        : acc.lastSyncStatus ? [AlertTriangle, 'text-rose-700', tr('Aggiornamento non riuscito')] as const
-          : [RefreshCw, 'text-muted', tr('Mai aggiornato')] as const;
+    : [...(acc.lastSyncStatus === 'ok' ? [CheckCircle2, 'text-emerald-700'] as const
+      : acc.lastSyncStatus === 'partial' ? [AlertTriangle, 'text-amber-700'] as const
+        : acc.lastSyncStatus ? [AlertTriangle, 'text-rose-700'] as const
+          : [RefreshCw, 'text-muted'] as const), syncResultText(acc.lastSyncStatus)] as const;
   const next = !p.schedule.enabled ? tr('spento per questo portale')
     : !acc.hasSavedPassword ? tr('serve la password salvata')
       : !acc.autoSync ? tr('spento per il tuo accesso')

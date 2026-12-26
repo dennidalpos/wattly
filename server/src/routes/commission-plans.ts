@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { sqlite } from '../db/connection.js';
 import { assertClientAccess, can, HttpError, requireAuth, type AuthUser } from '../middleware/auth.js';
+import { affiliationKey } from '../services/suppliers/affiliations.js';
 import { getMandate, listMandates, type MandateRow } from '../services/suppliers/mandates.js';
 import { applyPlansToMissing, copyPlans, findPlan, getPlan, insertPlan, isLevelMissing, plansOfMandate, validatePlan } from '../services/contracts/mandate-plans.js';
 
@@ -28,12 +29,12 @@ function manualMandates(user: AuthUser): MandateRow[] {
 
 commissionPlansRouter.get('/', (req, res) => {
   const mandates = manualMandates(req.user!);
-  const plans = mandates.flatMap((m) => plansOfMandate(m.id).map((p) => ({ ...p, mandateLabel: m.label, userId: m.userId, userName: m.userName })));
+  const plans = mandates.flatMap((m) => plansOfMandate(m.id).map((p) => ({ ...p, mandateLabel: m.label, affiliation: affiliationKey(m.agencyId), userId: m.userId, userName: m.userName })));
   res.json({
     plans,
     mandates: mandates
       .filter((m) => m.status !== 'CESSATO' || plans.some((p) => p.mandateId === m.id))
-      .map((m) => ({ id: m.id, label: m.label, userId: m.userId, userName: m.userName, status: m.status, suppliers: m.suppliers }))
+      .map((m) => ({ id: m.id, label: m.label, affiliation: affiliationKey(m.agencyId), userId: m.userId, userName: m.userName, status: m.status, suppliers: m.suppliers }))
   });
 });
 

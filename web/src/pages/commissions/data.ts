@@ -12,17 +12,17 @@ export interface CommissionsData {
     portale: string; importo: number; contratti: number; energiaImporto: number; energia: number; luce: number; gas: number;
     ridImporto: number; rid: number; altroImporto: number; altro: number; dal: string | null; al: string | null; archivioImporto: number; archivio: number;
   }>;
-  plans: Array<{ id: number; gestore: string; profilo: string | null; tipologia: string | null; offerta: string | null; livello: string | null; importo: number | null; importoText: string | null; hasPdf: number; syncedAt: string }>;
+  plans: Array<{ id: number; gestore: string; profilo: string | null; tipologia: string | null; offerta: string | null; livello: string | null; importo: number | null; importoText: string | null; hasPdf: number; syncedAt: string; origin: string }>;
 }
 
-/** Importi e piani arrivati dal portale: si ricaricano da soli dopo ogni aggiornamento. */
-export function useCommissions() {
+/** Importi e piani arrivati dal portale: si ricaricano da soli dopo ogni aggiornamento. Con `origin` gli importi sono di quell'affiliazione, qualunque sia la scelta in alto. */
+export function useCommissions(origin?: string) {
   const { lastFinishedAt } = usePortal();
   const [data, setData] = useState<CommissionsData | null>(null);
   const [error, setError] = useState('');
   const load = () => {
-    api<CommissionsData>('/api/portal/commissions').then((d) => { setData(d); setError(''); }).catch((e) => setError((e as Error).message));
+    api<CommissionsData>('/api/portal/commissions', origin ? { headers: { 'X-Wattly-Scope': origin } } : {}).then((d) => { setData(d); setError(''); }).catch((e) => setError((e as Error).message));
   };
-  useEffect(load, [lastFinishedAt]);
+  useEffect(load, [lastFinishedAt, origin]);
   return { data, error, load };
 }

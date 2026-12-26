@@ -1,16 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import {
-  AlertTriangle, CheckCircle2, Download, ExternalLink, FileSpreadsheet, FileText, RotateCcw,
-  Trash2, Upload, XCircle
-} from 'lucide-react';
+import { Download, ExternalLink, RotateCcw, Trash2, Upload } from 'lucide-react';
 import { api, can } from '../api/client';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { useAuth } from '../context/AuthContext';
 import { ColumnPicker } from '../components/ui/ColumnPicker';
+import { CATEGORIES, DocumentCell, OfferStatus, type ModulisticaItem, type ModulisticaResponse, type SupplierOption } from './modulistica/shared';
 import { HubHeader } from '../components/layout/TabHub';
 import { useConfirm } from '../components/ui/ConfirmDialog';
-import { canPreview, FilePreview } from '../components/files/FilePreview';
+import { FilePreview } from '../components/files/FilePreview';
 import { OriginTag } from '../context/ScopeContext';
 import { SupplierLogo } from '../components/suppliers/SupplierLogo';
 import { Button, buttonClass, DataTable, DateText, EmptyState, Field, FilterBar, Input, LoadError, Select, SidePanel, Stat, StatRow, useDataTable, useFormSnapshot, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
@@ -19,67 +17,6 @@ import { useDownload } from '../components/files/useDownload';
 import { tr } from '../i18n';
 
 type ModCol = 'supplierLabel' | 'category' | 'fileName' | 'updatedDate' | 'origin' | 'sizeKb' | 'expiryDate' | 'offerStatus' | 'actions';
-interface ModulisticaItem {
-  id: number;
-  supplierLabel: string;
-  supplierSlug: string | null;
-  folderPath: string;
-  fileName: string;
-  category: string;
-  fileType: string | null;
-  sizeKb: number;
-  updatedDate: string | null;
-  createdDate: string | null;
-  expiryDate: string | null;
-  offerStatus: 'VALIDA' | 'IN_SCADENZA' | 'SCADUTA' | 'ND';
-  /** Il file è salvato nel gestionale (si apre e si scarica da qui). */
-  isLocal: boolean;
-  hasThumb: boolean;
-  boxUrl: string | null;
-  fromPortal: boolean;
-  origin: string | null;
-  syncedAt: string;
-}
-
-interface ModulisticaResponse {
-  items: ModulisticaItem[];
-  suppliers?: SupplierOption[];
-  summary: {
-    total: number;
-    valid: number;
-    expiring30: number;
-    expired: number;
-    bySupplier: Array<{ supplierLabel: string; supplierSlug: string | null; total: number; expired: number; expiring30: number }>;
-  };
-  lastUpdate: string | null;
-}
-
-/** Prima pagina in piccolo, chiesta solo quando la riga si vede; senza miniatura l'icona del tipo di file. */
-function Thumb({ it }: { it: ModulisticaItem }) {
-  const [broken, setBroken] = useState(false);
-  const Icon = /^(XLS|CSV)/i.test(it.fileType || '') ? FileSpreadsheet : FileText;
-  return (
-    <span className="shrink-0 w-11 h-14 rounded border border-line bg-white overflow-hidden flex items-center justify-center">
-      {it.hasThumb && !broken
-        ? <img src={`/api/modulistica/${it.id}/thumb?v=${encodeURIComponent(`${it.sizeKb}-${it.updatedDate || ''}`)}`} alt="" loading="lazy" onError={() => setBroken(true)} className="w-full h-full object-cover object-top" />
-        : <Icon className="w-5 h-5 text-muted" aria-hidden="true" />}
-    </span>
-  );
-}
-
-const CATEGORIES = [
-  { value: 'CTE', label: tr('CTE e offerte') },
-  { value: 'PDA', label: tr('PDA / Contratti') },
-  { value: 'VADEMECUM', label: tr('Vademecum / Zone / REMI') },
-  { value: 'QUALITY_CALL', label: tr('Quality Call') },
-  { value: 'MODULISTICA', label: tr('Modulistica aggiuntiva, IVA, GDPR') },
-  { value: 'PIANO_PROVVIGIONALE', label: tr('Piani provvigionali') },
-  { value: 'ESEMPI', label: tr('Esempi di compilazione') },
-  { value: 'ALTRO', label: tr('Altro') }
-];
-
-/** Fornitore per filtro e caricamento: dal catalogo fornitori e dai documenti già in archivio (D13, nessun elenco fisso). */
-interface SupplierOption { slug: string; label: string }
 
 const GENERAL_SLUG = 'generale';
 
@@ -212,21 +149,7 @@ export function ModulisticaPage() {
     { key: 'category', label: tr('Categoria'), className: 'whitespace-nowrap', sortValue: (it) => it.category, render: (it) => it.category },
     {
       key: 'fileName', label: tr('Documento'), required: true, primary: true, sortValue: (it) => it.fileName,
-      render: (it) => {
-        const opens = it.isLocal && canPreview(it.fileName);
-        const body = (
-          <>
-            <Thumb it={it} />
-            <span className="min-w-0 md:min-w-44">
-              <span className={`block font-medium wrap-anywhere ${opens ? 'text-brand-strong group-hover:underline' : 'text-slate-900'}`}>{it.fileName}</span>
-              <span className="block text-xs text-muted">{it.folderPath || tr('Archivio')} · {it.fileType || 'FILE'}</span>
-            </span>
-          </>
-        );
-        return opens
-          ? <button type="button" onClick={() => setPreview(it)} aria-label={tr('Apri {{originalName}}', { originalName: it.fileName })} className="group flex items-center gap-3 text-left cursor-pointer">{body}</button>
-          : <span className="flex items-center gap-3">{body}</span>;
-      }
+      render: (it) => <DocumentCell it={it} onOpen={setPreview} />
     },
     { key: 'updatedDate', label: tr('Data documento'), className: 'whitespace-nowrap', sortValue: (it) => it.updatedDate || '', render: (it) => <DateText value={it.updatedDate} /> },
     { key: 'origin', label: tr('Origine'), className: 'md:max-w-32', sortValue: (it) => (it.fromPortal ? 0 : 1), render: (it) => <><div>{it.fromPortal ? tr('Portale agenzia') : tr('Archivio interno')}</div><OriginTag origin={it.origin} /><div className="text-xs text-muted">{it.fromPortal ? tr('sincronizzato il {{date}}', { date: fmtDayOf(it.syncedAt) }) : tr('caricato il {{date}}', { date: fmtDayOf(it.syncedAt) })}</div></> },
@@ -234,14 +157,7 @@ export function ModulisticaPage() {
     { key: 'expiryDate', label: tr('Scadenza'), className: 'whitespace-nowrap', sortValue: (it) => it.expiryDate || '9999-12-31', render: (it) => <DateText value={it.expiryDate} relative warnDays={30} /> },
     {
       key: 'offerStatus', label: tr('Stato'), className: 'whitespace-nowrap', sortValue: (it) => it.offerStatus,
-      render: (it) => (
-        <>
-          {it.offerStatus === 'VALIDA' && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold"><CheckCircle2 className="w-3 h-3" /> {tr('Valida')}</span>}
-          {it.offerStatus === 'IN_SCADENZA' && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold"><AlertTriangle className="w-3 h-3" /> {tr('In scadenza')}</span>}
-          {it.offerStatus === 'SCADUTA' && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-semibold"><XCircle className="w-3 h-3" /> {tr('Scaduta')}</span>}
-          {it.offerStatus === 'ND' && <span className="text-muted">—</span>}
-        </>
-      )
+      render: (it) => <OfferStatus status={it.offerStatus} />
     },
     {
       key: 'actions', label: tr('Azioni'), required: true, align: 'right', className: 'whitespace-nowrap space-x-1',

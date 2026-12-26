@@ -6,11 +6,12 @@ import { RecordFiles } from '../components/files/RecordFiles';
 import { SupplierLogo } from '../components/suppliers/SupplierLogo';
 import { OtherSupplierLogos, SupplierLogoEditor } from '../components/suppliers/SupplierLogoEditor';
 import { useAuth } from '../context/AuthContext';
+import { RuleDifferencesList } from '../components/suppliers/RuleDifferencesList';
 import { RuleSources, type RuleSourcesInfo } from '../components/suppliers/RuleSources';
 import { fmtDate } from '../lib/format';
 import { onlyDifferences, withDifferences } from '@shared/supplier-rule-fields';
 import { affiliationName, hasDifferences, type SupplierAffiliation } from '../lib/affiliations';
-import { describeRules, RULE_LABELS, ruleText } from '../lib/supplier-rules';
+import { describeRules } from '../lib/supplier-rules';
 import { tr } from '../i18n';
 import { Button, Field, SearchInput, Select, CardHeader, cardClass, buttonClass, LoadError, Menu, MenuItem, Notice, ScrollBox } from '../components/ui';
 import { MergePanel, RulesPanel, SupplierContacts, SupplierPanel, useRemoveSupplier } from './suppliers/forms';
@@ -90,6 +91,8 @@ export function SuppliersRulesPage() {
       if (openId && found) open(found);
       else setSelected(found || [...r.suppliers].sort((a, b) => b.stats.total - a.stats.total)[0] || null);
       if (!openId) setAsked(found?.id ?? null);
+      // Dallo spazio di un'affiliazione: si aprono le sue regole
+      if (!openId && found && params.get('affiliazione')) setRulesOf({ id: found.id, key: params.get('affiliazione')! });
       setError('');
     }).catch((e) => setError((e as Error).message));
   };
@@ -232,12 +235,7 @@ export function SuppliersRulesPage() {
                     {chosen && !hasDifferences(chosen, general) && <p className="text-muted">{tr('Nessuna differenza: valgono le regole generali.')}</p>}
                     {chosen && hasDifferences(chosen, general) && (
                       <Notice role="note" tone="warning" title={tr('Cosa cambia rispetto alle regole generali')}>
-                        <ul className="mt-1.5 space-y-1.5">
-                          {Object.entries(changed).map(([k, v]) => (
-                            <li key={k} className="break-words"><b>{RULE_LABELS[k] || k}</b>: {ruleText(k, v)}<div>{tr('Regola generale: {{value}}', { value: ruleText(k, general[k]) })}</div></li>
-                          ))}
-                          {chosen.ownZones && <li className="break-words"><b>{tr('Comuni e REMI')}</b>: {chosen.territorialSources.map((t) => tr('{{file}} del {{date}}', { file: t.file, date: fmtDate(t.date) })).join(' · ')}</li>}
-                        </ul>
+                        <RuleDifferencesList general={general} affiliation={chosen} className="mt-1.5" />
                       </Notice>
                     )}
                   </div>

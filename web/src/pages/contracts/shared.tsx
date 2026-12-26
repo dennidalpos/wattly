@@ -53,6 +53,9 @@ export interface ContractRow {
 
 export type ContractCol = 'expiryDate' | 'signDate' | 'clientName' | 'commodity' | 'supplyAddress' | 'supplierName' | 'operationType' | 'status' | 'commission' | 'mandateChannel' | 'agentName' | 'notes';
 
+/** Valore del filtro mandato (anche nell'indirizzo, `canale`) per le pratiche non ancora collegate a un mandato. */
+export const NO_MANDATE = '__senza__';
+
 /** Fornitore di una pratica con il logo; sotto, l'offerta e il mandato da cui arriva. */
 export function SupplierCell({ name, offer, origin, always }: { name: string; offer?: string | null; origin?: string | null; always?: boolean }) {
   return (

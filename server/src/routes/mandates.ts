@@ -4,8 +4,9 @@ import { parseDateFlexible } from '../../../shared/src/validators.js';
 import { companyContacts } from '../services/suppliers/company-checks.js';
 import { recordFilesOf, setAsideFiles } from '../services/files/removed-files.js';
 import { can, canAccessAll, HttpError, requireAuth, type AuthUser } from '../middleware/auth.js';
-import { scopeChoices } from '../services/clients/data-scope.js';
-import { agencySupplierList, getMandate, listMandates, MANDATE_STATUSES, setMandateCodes, setMandateLevels } from '../services/suppliers/mandates.js';
+import { affiliationChoices, scopeChoices } from '../services/clients/data-scope.js';
+import { affiliationFigures } from '../services/contracts/commissions.js';
+import { agencySupplierList, directSuppliers, getMandate, listMandates, MANDATE_STATUSES, setMandateCodes, setMandateLevels } from '../services/suppliers/mandates.js';
 
 /**
  * Mandati degli agenti e anagrafica agenzie / terzisti (lotto v7).
@@ -18,6 +19,20 @@ mandatesRouter.use(requireAuth);
 /** Voci del selettore di portali e mandati nella barra in alto. */
 mandatesRouter.get('/scope', (req, res) => {
   res.json({ choices: scopeChoices(req.user!) });
+});
+
+/**
+ * Pagina Affiliazioni: ogni provenienza con le sue cifre e i suoi fornitori, più il totale generale. Mostra sempre tutto: la scelta del
+ * selettore (X-Wattly-Scope) qui non si legge apposta, e la pagina lo dice.
+ */
+mandatesRouter.get('/affiliations', (req, res) => {
+  const user = req.user!;
+  const figures = affiliationFigures(canAccessAll(user) ? null : user.id);
+  const direct = directSuppliers(canAccessAll(user) || can(user, 'mandates.manage') ? null : user.id);
+  res.json({
+    total: figures.total,
+    affiliations: affiliationChoices(user).map((c) => ({ ...c, figures: figures.of(c.key), suppliers: c.kind === 'agenzia' ? agencySupplierList(Number(c.key.slice(2))) : c.kind === 'diretto' ? direct : [] }))
+  });
 });
 
 const str = (v: unknown): string | null => {

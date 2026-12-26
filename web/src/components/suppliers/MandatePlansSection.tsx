@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Copy, CopyPlus, Pencil, Plus, Trash2, Wand2 } from 'lucide-react';
 import { api, ApiError, can } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
@@ -13,11 +13,11 @@ import { channelLabel } from '../records/StatusBadge';
 
 /** Piani provvigionali inseriti a mano per i mandati senza portale (D5). */
 export interface ManualPlan {
-  id: number; mandateId: number; mandateLabel: string; userName: string | null; supplierId: number; supplierName: string;
+  id: number; mandateId: number; mandateLabel: string; affiliation: string; userName: string | null; supplierId: number; supplierName: string;
   clientType: string | null; commodity: string | null; offerName: string | null; level: string | null; amount: number;
   validFrom: string | null; validTo: string | null; notes: string | null;
 }
-export interface ManualMandate { id: number; label: string; userName: string | null; status: string; suppliers: Array<{ id: number; name: string }> }
+export interface ManualMandate { id: number; label: string; affiliation: string; userName: string | null; status: string; suppliers: Array<{ id: number; name: string }> }
 export interface ManualPlansData { plans: ManualPlan[]; mandates: ManualMandate[] }
 
 interface PlanForm {
@@ -34,12 +34,27 @@ const validity = (p: ManualPlan) =>
 
 type Col = 'mandate' | 'agent' | 'supplier' | 'offer' | 'level' | 'clientType' | 'commodity' | 'amount' | 'validity' | 'notes';
 
+/** Voci dei piani scritti a mano: qui e nello spazio di un'affiliazione. L'agente serve a chi vede i mandati di tutti. */
+export const manualPlanColumns = (canAll: boolean): DataColumn<ManualPlan, Col>[] => [
+  { key: 'mandate', label: tr('Mandato'), sortValue: (p) => p.mandateLabel, render: (p) => channelLabel(p.mandateLabel) },
+  { key: 'agent', label: tr('Agente'), defaultVisible: canAll, sortValue: (p) => p.userName || '', render: (p) => p.userName || '—' },
+  { key: 'supplier', label: tr('Fornitore'), required: true, primary: true, className: 'font-semibold', sortValue: (p) => p.supplierName, render: (p) => <span className="font-semibold">{p.supplierName}</span> },
+  { key: 'offer', label: tr('Offerta'), sortValue: (p) => p.offerName || '', render: (p) => p.offerName || <span className="text-muted">{tr('tutte')}</span> },
+  { key: 'level', label: tr('Livello'), sortValue: (p) => p.level || '', render: (p) => p.level || <span className="text-muted">{tr('tutti')}</span> },
+  { key: 'clientType', label: tr('Clienti'), sortValue: (p) => p.clientType || '', render: (p) => (p.clientType ? CLIENT_TYPES[p.clientType] : <span className="text-muted">{tr('tutti')}</span>) },
+  { key: 'commodity', label: tr('Fornitura'), sortValue: (p) => p.commodity || '', render: (p) => (p.commodity ? COMMODITIES[p.commodity] : <span className="text-muted">{tr('tutte')}</span>) },
+  { key: 'amount', label: tr('Importo'), align: 'right', className: 'font-semibold whitespace-nowrap', sortValue: (p) => p.amount, render: (p) => fmtEuro(p.amount) },
+  { key: 'validity', label: tr('Validità'), className: 'whitespace-nowrap', sortValue: (p) => p.validFrom || '', render: validity },
+  { key: 'notes', label: tr('Note'), defaultVisible: false, className: 'text-slate-600 max-w-xs', sortValue: (p) => p.notes || '', render: (p) => p.notes || '—' }
+];
+
 export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData; onChanged: () => Promise<void> | void }) {
   const { user } = useAuth();
   const canAll = can(user, 'mandates.manage');
   const toast = useToast();
   const confirm = useConfirm();
-  const [savedMandate, setMandate] = useRememberedFilter('commissions.manualMandate');
+  const [params] = useSearchParams();
+  const [savedMandate, setMandate] = useRememberedFilter('commissions.manualMandate', params.get('mandato'));
   const [form, setForm] = useState<PlanForm | null>(null);
   const [suppliers, setSuppliers] = useState<Array<{ id: number; name: string }>>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -69,18 +84,7 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
   };
   const rows = useMemo(() => plans.filter((p) => !mandate || String(p.mandateId) === mandate), [plans, mandate]);
 
-  const columns = useMemo<DataColumn<ManualPlan, Col>[]>(() => [
-    { key: 'mandate', label: tr('Mandato'), sortValue: (p) => p.mandateLabel, render: (p) => channelLabel(p.mandateLabel) },
-    { key: 'agent', label: tr('Agente'), defaultVisible: canAll, sortValue: (p) => p.userName || '', render: (p) => p.userName || '—' },
-    { key: 'supplier', label: tr('Fornitore'), required: true, primary: true, className: 'font-semibold', sortValue: (p) => p.supplierName, render: (p) => <span className="font-semibold">{p.supplierName}</span> },
-    { key: 'offer', label: tr('Offerta'), sortValue: (p) => p.offerName || '', render: (p) => p.offerName || <span className="text-muted">{tr('tutte')}</span> },
-    { key: 'level', label: tr('Livello'), sortValue: (p) => p.level || '', render: (p) => p.level || <span className="text-muted">{tr('tutti')}</span> },
-    { key: 'clientType', label: tr('Clienti'), sortValue: (p) => p.clientType || '', render: (p) => (p.clientType ? CLIENT_TYPES[p.clientType] : <span className="text-muted">{tr('tutti')}</span>) },
-    { key: 'commodity', label: tr('Fornitura'), sortValue: (p) => p.commodity || '', render: (p) => (p.commodity ? COMMODITIES[p.commodity] : <span className="text-muted">{tr('tutte')}</span>) },
-    { key: 'amount', label: tr('Importo'), align: 'right', className: 'font-semibold whitespace-nowrap', sortValue: (p) => p.amount, render: (p) => fmtEuro(p.amount) },
-    { key: 'validity', label: tr('Validità'), className: 'whitespace-nowrap', sortValue: (p) => p.validFrom || '', render: validity },
-    { key: 'notes', label: tr('Note'), defaultVisible: false, className: 'text-slate-600 max-w-xs', sortValue: (p) => p.notes || '', render: (p) => p.notes || '—' }
-  ], [canAll]);
+  const columns = useMemo(() => manualPlanColumns(canAll), [canAll]);
   const table = useDataTable({ rows, columns, rowKey: (p) => p.id, persistKey: 'mandate-plans', defaultSort: { key: 'supplier' } });
 
   const openForm = (f: PlanForm) => { setErrors({}); setForm(f); setOpen((n) => n + 1); };

@@ -1,5 +1,6 @@
 import { sqlite } from '../../db/connection.js';
 import type { PortalConnector } from '../../plugins/types.js';
+import { documentOrigin } from '../clients/data-scope.js';
 
 export interface PortalPlanRow {
   id: number;
@@ -12,6 +13,8 @@ export interface PortalPlanRow {
   importoText: string | null;
   hasPdf: number;
   syncedAt: string;
+  /** Affiliazione del portale (o `p:<id>` senza agenzia) */
+  origin: string;
 }
 
 /**
@@ -21,7 +24,7 @@ export interface PortalPlanRow {
 export function portalPlansOf(userId: number, connector: Pick<PortalConnector, 'hiddenPlans'> | undefined): PortalPlanRow[] {
   const rows = sqlite
     .prepare(
-      `SELECT id, portal_id as portalId, gestore, profilo, tipologia, offerta, livello, importo, importo_text as importoText, pdf_path IS NOT NULL as hasPdf, synced_at as syncedAt
+      `SELECT id, portal_id as portalId, gestore, profilo, tipologia, offerta, livello, importo, importo_text as importoText, pdf_path IS NOT NULL as hasPdf, synced_at as syncedAt, ${documentOrigin('commission_plans')} as origin
        FROM commission_plans WHERE user_id = ? ORDER BY gestore, profilo, tipologia, offerta`
     )
     .all(userId) as unknown as Array<PortalPlanRow & { portalId: number }>;

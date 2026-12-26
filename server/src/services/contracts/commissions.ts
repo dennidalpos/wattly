@@ -7,10 +7,11 @@ import { contractOrigin, portalRowFilter, portalRowOrigin, type Scope } from '..
  * Le usano sia Provvigioni → Importi sia Pratiche → Riepilogo, che così mostrano le stesse cifre.
  * Una pratica già presente tra le righe del portale non si conta due volte; le bozze sono escluse, e così le pratiche
  * chiuse o superate mai pagate: quell'importo non arriverà più.
+ * Gli importi sono al centesimo già qui, così le somme delle parti danno sempre il totale.
  */
 export const COMMISSION_ROWS = `
   WITH righe AS (
-    SELECT user_id, gestore, provvigione as importo, data_pagamento,
+    SELECT user_id, gestore, ROUND(provvigione, 2) as importo, data_pagamento,
            CASE WHEN stato IS NULL THEN NULL
                 WHEN LOWER(stato) LIKE 'ko%' THEN 'ko'
                 WHEN LOWER(stato) LIKE '%pagat%' THEN 'pagato'
@@ -19,9 +20,9 @@ export const COMMISSION_ROWS = `
     FROM portal_contracts
     UNION ALL
     SELECT c.assigned_agent_id, c.supplier_name,
-           CASE WHEN c.status = 'PAGATO' THEN COALESCE(c.commission_paid, c.commission_expected)
+           ROUND(CASE WHEN c.status = 'PAGATO' THEN COALESCE(c.commission_paid, c.commission_expected)
                 WHEN c.status <> 'KO' AND c.commission_paid > 0 THEN c.commission_paid
-                ELSE c.commission_expected END,
+                ELSE c.commission_expected END, 2),
            c.payment_date,
            CASE WHEN c.status = 'KO' THEN 'ko'
                 WHEN c.status = 'PAGATO' OR c.commission_paid > 0 THEN 'pagato'
@@ -71,6 +72,36 @@ export function commissionSummary(agentId: number | null, scope: Scope = null): 
     paidBySupplier.set(name, (paidBySupplier.get(name) || 0) + (r.pagate || 0));
   }
   return { paid, expected, paidBySupplier };
+}
+
+const FIGURES = { pagato: 'paid', fatturare: 'toInvoice', lavorazione: 'inProgress', ko: 'ko' } as const;
+export interface CommissionFigure { amount: number; rows: number }
+/** `contracts`: pratiche in archivio, come in Pratiche → Contratti; gli importi hanno le loro righe, che possono essere anche del solo portale. */
+export type AffiliationFigures = Record<(typeof FIGURES)[keyof typeof FIGURES], CommissionFigure> & { contracts: number };
+
+/** Le cifre di Provvigioni e Riepilogo per ogni provenienza. `total` si legge a parte, senza guardare la provenienza: non è la somma delle altre. */
+export function affiliationFigures(agentId: number | null): { total: AffiliationFigures; of: (key: string) => AffiliationFigures } {
+  const args = agentId === null ? [] : [agentId];
+  const mine = (column: string) => (agentId === null ? '1=1' : `${column} = ?`);
+  const read = (byOrigin: boolean) => {
+    const out = new Map<string, AffiliationFigures>();
+    const at = (key: string) => {
+      const zero = () => ({ amount: 0, rows: 0 });
+      if (!out.has(key)) out.set(key, { contracts: 0, paid: zero(), toInvoice: zero(), inProgress: zero(), ko: zero() });
+      return out.get(key)!;
+    };
+    const origin = (column: string) => (byOrigin ? column : "''");
+    // Somme in centesimi interi: con i decimali del database un totale potrebbe differire dalle sue parti
+    const amounts = sqlite
+      .prepare(`${COMMISSION_ROWS} SELECT ${origin('origine')} as k, gruppo, COUNT(*) as n, SUM(CAST(ROUND(COALESCE(importo, 0) * 100) AS INTEGER)) as cents
+        FROM righe WHERE ${mine('user_id')} AND gruppo IS NOT NULL GROUP BY 1, 2`)
+      .all(...args) as Array<{ k: string; gruppo: keyof typeof FIGURES; n: number; cents: number }>;
+    for (const r of amounts) at(r.k)[FIGURES[r.gruppo]] = { amount: r.cents / 100, rows: r.n };
+    const contracts = sqlite.prepare(`SELECT ${origin(contractOrigin('c'))} as k, COUNT(*) as n FROM contracts c WHERE ${mine('c.assigned_agent_id')} GROUP BY 1`).all(...args) as Array<{ k: string; n: number }>;
+    for (const r of contracts) at(r.k).contracts = r.n;
+    return at;
+  };
+  return { total: read(false)(''), of: read(true) };
 }
 
 export interface PortalTotals {

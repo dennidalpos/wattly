@@ -9,7 +9,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_scope_'));
 process.env.APP_DATA_DIR = dir;
 const { sqlite } = await import('../src/db/connection.js');
 const S = await import('../src/services/clients/data-scope.js');
-const { COMMISSION_ROWS, commissionFilter, commissionSummary, portalTotals } = await import('../src/services/contracts/commissions.js');
+const { affiliationFigures, COMMISSION_ROWS, commissionFilter, commissionSummary, portalTotals } = await import('../src/services/contracts/commissions.js');
 const { toHandle } = await import('../src/routes/dashboard.js');
 
 const ids: Record<string, number> = {};
@@ -56,10 +56,11 @@ before(async () => {
 after(() => { sqlite.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 
 const user = (id: number, all: boolean) => ({ id, role: all ? 'admin' : 'agent', permissions: all ? ['clients.all'] : [] }) as never;
+const manager = (id: number) => ({ id, role: 'agent', permissions: ['mandates.manage'] }) as never;
 const count = (sql: string) => Number((sqlite.prepare(sql).get() as { n: number }).n);
 
 test('voci: una per provenienza, con i soli dati dell\'agente', () => {
-  assert.deepEqual(S.scopeChoices(user(1, true)).map((c) => c.key), [`a:${ids.noPortal}`, `a:${ids.agency}`, `d:${ids.beta}`, `p:${ids.loose}`, 'none']);
+  assert.deepEqual(S.scopeChoices(user(1, true)).map((c) => c.key), [`a:${ids.noPortal}`, `a:${ids.agency}`, 'diretti', `p:${ids.loose}`, 'none']);
   assert.deepEqual(S.scopeChoices(user(ids.bruno, false)).map((c) => c.name), ['Agenzia Due', 'Portale Due']);
   assert.equal(S.scopeChoices(user(ids.anna, false))[0].portal, 'Portale Uno');
 });
@@ -71,7 +72,7 @@ test('la somma delle voci è uguale a "Tutti": pratiche, righe di portale, provv
   assert.equal(sum((k) => count(`SELECT COUNT(*) n FROM portal_contracts pc WHERE 1=1${S.portalRowFilter(k)}`)), 4);
   assert.equal(sum((k) => commissionSummary(null, k).paid), commissionSummary(null).paid);
   assert.equal(sum((k) => portalTotals(null, k).reduce((n, t) => n + t.importo, 0)), 240);
-  assert.equal(commissionSummary(null, `d:${ids.beta}`).paid, 34 - 2, 'la pratica già tra le righe del portale non si conta due volte');
+  assert.equal(commissionSummary(null, 'diretti').paid, 34 - 2, 'la pratica già tra le righe del portale non si conta due volte');
   assert.equal(count(`${COMMISSION_ROWS} SELECT COUNT(*) n FROM righe WHERE user_id = ${ids.bruno}${commissionFilter(`a:${ids.agency}`)}`), 0, 'la scelta si aggiunge ai permessi');
 });
 
@@ -95,16 +96,69 @@ test('pratiche KO da gestire: la somma delle voci è uguale a "Tutti"', () => {
 });
 
 test('moduli: quelli del portale scelto e quelli a mano dei suoi fornitori', () => {
-  const files = (k: string) => (sqlite.prepare(`SELECT file_name f FROM modulistica_items WHERE 1=1${S.documentFilter(k)} ORDER BY id`).all() as Array<{ f: string }>).map((r) => r.f);
+  const files = (k: string, who = user(1, true)) => (sqlite.prepare(`SELECT file_name f FROM modulistica_items WHERE 1=1${S.documentFilter(k, who)} ORDER BY id`).all() as Array<{ f: string }>).map((r) => r.f);
   assert.deepEqual(files(`a:${ids.agency}`), [`alfa-${ids.portal}`, 'alfa-null']);
-  assert.deepEqual(files(`d:${ids.beta}`), ['beta-null']);
+  assert.deepEqual(files('diretti'), ['beta-null']);
   assert.deepEqual(files(`p:${ids.loose}`), []);
   assert.deepEqual(files('none'), ['gamma-null', 'null-null']);
+  // Per un agente contano i suoi mandati diretti: Bruno non ne ha
+  assert.deepEqual(files('diretti', user(ids.anna, false)), ['beta-null']);
+  assert.deepEqual(files('diretti', user(ids.bruno, false)), []);
+  assert.deepEqual(files('none', user(ids.bruno, false)), ['beta-null', 'gamma-null', 'null-null']);
+  // Chi gestisce i mandati di tutti vede quelli diretti di tutti, anche nei documenti
+  assert.deepEqual(files('diretti', manager(ids.bruno)), ['beta-null']);
 });
 
 test('scelta non valida rifiutata: non arriva mai all\'SQL', () => {
   assert.equal(S.parseScope(undefined), null);
   assert.equal(S.parseScope('all'), null);
   assert.equal(S.parseScope('a:12'), 'a:12');
-  for (const bad of ["a:1' OR 1=1", 'a:', 'x:1', 'a:0', 'none;']) assert.throws(() => S.parseScope(bad), /non valida/);
+  assert.equal(S.parseScope('diretti'), 'diretti');
+  assert.equal(S.parseScope('d:7'), 'diretti', 'scelta di prima, con una voce per ogni mandato diretto');
+  for (const bad of ["a:1' OR 1=1", 'a:', 'x:1', 'a:0', 'd:0', "d:1' OR 1=1", 'none;', 'diretti;']) assert.throws(() => S.parseScope(bad), /non valida/);
+});
+
+test('pagina Affiliazioni: ogni cifra divisa per provenienza dà il totale, al centesimo, per chi vede tutto e per ogni agente', () => {
+  const mandate = (u: number, supplier: number) => add('agent_mandates', { user_id: u, kind: 'DIRETTO', agency_id: null, supplier_id: supplier, status: 'ATTIVO' });
+  const [second, viaAgency] = [mandate(ids.bruno, ids.gamma), Number(sqlite.prepare('SELECT id FROM agent_mandates WHERE agency_id = ?').get(ids.agency)!.id)];
+  const client = Number(sqlite.prepare('SELECT id FROM clients LIMIT 1').get()!.id);
+  const contract = (u: number, m: number | null, status: string, expected: number | null) => add('contracts', { client_id: client, assigned_agent_id: u, mandate_id: m, supplier_name: 'GAMMA', commodity: 'GAS', status, commission_expected: expected });
+  // Centesimi che in decimali non tornano (0,1 + 0,2) e un importo con tre decimali
+  for (const amount of [0.1, 0.2, 33.335, 1.005]) { contract(ids.bruno, second, 'DA_FATTURARE', amount); contract(ids.anna, null, 'ATTIVO', amount); contract(ids.bruno, null, 'KO', amount); }
+  contract(ids.anna, viaAgency, 'BOZZA', 50);
+  add('portal_contracts', { user_id: ids.bruno, portal_id: ids.loose, contract_id: null, stato: 'KO', tipologia: 'Luce', gestore: 'ALFA', provvigione: 0.7 });
+  const idle = add('agencies', { name: 'Agenzia Nuova', portal_id: null });
+  add('agencies', { name: 'Agenzia Spenta', portal_id: null, active: 0 });
+  for (const who of [user(1, true), user(ids.anna, false), user(ids.bruno, false)]) {
+    const { id, permissions } = who as { id: number; permissions: string[] };
+    const agent = permissions.length ? null : id;
+    const { total, of } = affiliationFigures(agent);
+    const keys = S.affiliationChoices(who).map((c) => c.key);
+    assert.equal(keys.includes(`a:${idle}`), agent === null, 'agenzia attiva senza pratiche: la vede chi segue tutti');
+    for (const f of ['paid', 'toInvoice', 'inProgress', 'ko'] as const) {
+      assert.equal(keys.reduce((n, k) => n + Math.round(of(k)[f].amount * 100), 0), Math.round(total[f].amount * 100), `${f} di ${id}`);
+      assert.equal(keys.reduce((n, k) => n + of(k)[f].rows, 0), total[f].rows, `righe ${f} di ${id}`);
+    }
+    assert.equal(keys.reduce((n, k) => n + of(k).contracts, 0), total.contracts);
+    // Stesse cifre del Riepilogo, in totale e per ogni scelta
+    for (const k of [null, ...keys]) {
+      const f = k ? of(k) : total;
+      const s = commissionSummary(agent, k);
+      assert.deepEqual([f.paid.amount, f.toInvoice.amount + f.inProgress.amount].map((n) => n.toFixed(2)), [s.paid, s.expected].map((n) => n.toFixed(2)), `Riepilogo ${k} di ${id}`);
+    }
+  }
+  assert.deepEqual(affiliationFigures(null).of('diretti').toInvoice, { amount: 34.64, rows: 4 });
+  assert.deepEqual(affiliationFigures(null).of(`a:${idle}`), { contracts: 0, paid: { amount: 0, rows: 0 }, toInvoice: { amount: 0, rows: 0 }, inProgress: { amount: 0, rows: 0 }, ko: { amount: 0, rows: 0 } });
+  assert.deepEqual(affiliationFigures(null).of(`a:${ids.agency}`).inProgress.rows, 0, 'le bozze non contano');
+});
+
+test('pagina Affiliazioni: un mandato sospeso ha il suo spazio, uno cessato senza pratiche no', () => {
+  const carla = add('users', { full_name: 'Carla', username: 'carla-prova' });
+  const m = add('agent_mandates', { user_id: carla, kind: 'DIRETTO', agency_id: null, supplier_id: ids.beta, status: 'SOSPESO' });
+  const keys = (who = user(carla, false)) => S.affiliationChoices(who).map((c) => c.key);
+  assert.deepEqual(keys(), ['diretti']);
+  sqlite.prepare("UPDATE agent_mandates SET status = 'CESSATO' WHERE id = ?").run(m);
+  assert.deepEqual(keys(), []);
+  assert.ok(keys(manager(carla)).includes(`a:${ids.agency}`), 'chi gestisce i mandati vede tutte le agenzie attive');
+  assert.equal(affiliationFigures(carla).total.contracts, 0, 'ma le cifre restano le sue');
 });
