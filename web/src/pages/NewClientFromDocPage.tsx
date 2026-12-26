@@ -9,7 +9,7 @@ import { validateCF, validateIBAN, validatePIVA } from '@shared/validators';
 import { missingLabels, useConfirmMissing } from '../components/records/useConfirmMissing';
 import { Notice, Button, Field, fieldErrorClass, IconButton, Input, Select, useAllowLeave, useToast, useUnsavedChanges, CardHeader, PageHeader, cardClass } from '../components/ui';
 import { EXAMPLE } from '../lib/examples';
-import { ID_DOC_CATEGORY_OF } from '../components/files/Attachments';
+import { categoryLabel, ID_DOC_CATEGORY_OF } from '../components/files/Attachments';
 import { tr } from '../i18n';
 
 interface SpDraft {
@@ -63,6 +63,9 @@ const emptySp = (commodity: 'LUCE' | 'GAS' = 'LUCE'): SpDraft => ({
 /** Vero se nell'utenza c'è almeno un dato, anche senza POD o PDR (il codice si può aggiungere dopo). */
 const hasData = (s: SpDraft) => Object.entries(s).some(([k, v]) => !['commodity', 'mercatoAttuale'].includes(k) && v.trim());
 
+/** Bolletta del gas se le forniture scritte sono solo del gas, altrimenti della luce. */
+const billCategory = (typed: SpDraft[]) => (typed.length && typed.every((s) => s.commodity === 'GAS') ? 'BOLLETTA_GAS' : 'BOLLETTA_LUCE');
+
 function progressText(p: ReadProgress | null): string {
   if (p && p.ahead > 0) return tr('In attesa: documenti da leggere prima di questo: {{ahead}}', { ahead: p.ahead });
   if (p && p.pages > 1) return tr('Lettura della pagina {{page}} di {{pages}}…', { page: p.page, pages: p.pages });
@@ -88,6 +91,8 @@ export function NewClientFromDocPage() {
   const [client, setClient] = useState<Record<string, string>>(EMPTY_CLIENT);
   const [conf, setConf] = useState<Record<string, number>>({});
   const [sps, setSps] = useState<SpDraft[]>([]);
+  /** Risposta a "Che documento è?", chiesta solo se il documento non è riconosciuto. */
+  const [docType, setDocType] = useState('');
   const [agents, setAgents] = useState<Array<{ id: number; fullName: string; role: string }>>([]);
   const [agentId, setAgentId] = useState('');
   const [busy, setBusy] = useState(false);
@@ -146,6 +151,9 @@ export function NewClientFromDocPage() {
     setErr('');
     setRes(null);
     setProgress(null);
+    setDocType('');
+    setDupId(null);
+    setErrField('');
     setFile(f);
     if (!f) { setBusy(false); return; }
     setBusy(true);
@@ -195,11 +203,23 @@ export function NewClientFromDocPage() {
 
   const isPriv = client.clientType === 'PRIVATE';
 
+  // Documento non riconosciuto (o illeggibile): che cos'è lo dice chi lo carica, non si indovina
+  const kind = res?.analysis?.docKind;
+  const unknownDoc = !!res && !!file && kind !== 'BOLLETTA' && kind !== 'CARTA_IDENTITA';
+  const chosenCategory = () => (docType === 'BOLLETTA' ? billCategory(sps.filter(hasData)) : docType);
+  const askDocType = () => {
+    if (!unknownDoc || docType) return false;
+    setErr(tr('Scegliere che documento è'));
+    setErrField('category');
+    return true;
+  };
+
   const save = async () => {
     setErr('');
     setDupId(null);
     setErrField('');
     if (!checks.cf || !checks.piva || !checks.iban) { setErr(tr('Correggere i campi segnalati in rosso prima di salvare')); return; }
+    if (askDocType()) return;
     // Il documento d'identità non è in questo modulo: si chiede nella scheda
     const missing: MissingKey[] = missingClient(client).filter((k) => k !== 'documento' && k !== 'rappresentante');
     if (!sps.some(hasData) || sps.some((s) => hasData(s) && !s.code.trim())) missing.push('codiceUtenza');
@@ -209,7 +229,8 @@ export function NewClientFromDocPage() {
       const fd = new FormData();
       if (file) fd.append('file', file);
       // Un documento d'identità si archivia come tale, anche con forniture scritte a mano
-      if (res?.analysis?.docKind === 'CARTA_IDENTITA') fd.append('category', ID_DOC_CATEGORY_OF[client.docTipo] || 'CI_FRONTE_RETRO');
+      if (kind === 'CARTA_IDENTITA') fd.append('category', ID_DOC_CATEGORY_OF[client.docTipo] || 'CI_FRONTE_RETRO');
+      else if (unknownDoc) fd.append('category', chosenCategory());
       const body: Record<string, string> = {};
       for (const [k, v] of Object.entries(client)) if (v !== '') body[k] = v;
       if (!isPriv) { delete body.cognome; delete body.nome; }
@@ -230,14 +251,13 @@ export function NewClientFromDocPage() {
   };
 
   const attachTo = async (clientId: number) => {
-    if (!file) return;
+    if (!file || askDocType()) return;
     setBusy(true);
     try {
       const fd = new FormData();
       fd.append('clientId', String(clientId));
-      const comms = new Set(sps.filter((s) => s.code).map((s) => s.commodity));
       // Un documento d'identità non è una bolletta
-      fd.append('category', res?.analysis?.docKind === 'CARTA_IDENTITA' ? 'ALTRO' : comms.size === 1 && comms.has('GAS') ? 'BOLLETTA_GAS' : 'BOLLETTA_LUCE');
+      fd.append('category', kind === 'CARTA_IDENTITA' ? 'ALTRO' : unknownDoc ? chosenCategory() : billCategory(sps.filter((s) => s.code)));
       fd.append('files', file);
       await api('/api/media/upload', { method: 'POST', body: fd });
       toast.success(tr('Documento allegato alla scheda esistente.'));
@@ -341,6 +361,19 @@ export function NewClientFromDocPage() {
                   </div>
                 ))}
               </Notice>
+            )}
+
+            {unknownDoc && (
+              <div className={`${cardClass} p-4`}>
+                <Field label={tr('Che documento è?')} error={errField === 'category' && err}>
+                  <Select value={docType} onChange={(e) => { setDocType(e.target.value); if (errField === 'category') { setErrField(''); setErr(''); } }} className={errField === 'category' ? fieldErrorClass : ''}>
+                    <option value="">{tr('Scegli…')}</option>
+                    <option value="BOLLETTA">{tr('Bolletta')}</option>
+                    {['CI_FRONTE_RETRO', 'PATENTE', 'PASSAPORTO', 'TESSERA_SANITARIA'].map((v) => <option key={v} value={v}>{categoryLabel(v)}</option>)}
+                    <option value="ALTRO">{tr('Altro documento')}</option>
+                  </Select>
+                </Field>
+              </div>
             )}
 
             <div className={cardClass}>

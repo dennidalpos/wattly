@@ -188,8 +188,8 @@ extractionRouter.post('/create-client', memUpload.single('file'), async (req, re
             `INSERT INTO media_files (client_id, supply_point_id, category, original_name, stored_path, mime_type, size_bytes, uploaded_by_user_id, created_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
-          // Un documento d'identità è del cliente, non di una fornitura
-          .run(clientId, spCreated.length === 1 && !(ID_COPY_CATEGORIES as readonly string[]).includes(category) ? spCreated[0] : null, category, req.file.originalname, path.relative(UPLOADS_DIR, stored), req.file.mimetype || 'application/octet-stream', req.file.size, user.id, now);
+          // Un documento d'identità (anche la tessera sanitaria) è del cliente, non di una fornitura
+          .run(clientId, spCreated.length === 1 && ![...ID_COPY_CATEGORIES, 'TESSERA_SANITARIA'].includes(category) ? spCreated[0] : null, category, req.file.originalname, path.relative(UPLOADS_DIR, stored), req.file.mimetype || 'application/octet-stream', req.file.size, user.id, now);
         mediaId = Number(m.lastInsertRowid);
       }
       sqlite

@@ -1,5 +1,9 @@
 {
   "Errore {{status}}": "Error {{status}}",
+  "Che documento è?": "What kind of document is it?",
+  "Scegli…": "Choose…",
+  "Altro documento": "Other document",
+  "Scegliere che documento è": "Choose what kind of document it is",
   "Errore download ({{status}})": "Download error ({{status}})",
   "Agente": "Agent",
   "Backoffice": "Back office",

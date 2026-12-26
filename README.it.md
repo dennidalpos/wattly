@@ -223,7 +223,7 @@ I prezzi ibridi e fisso/variabile diventano *Mista*; un tipo prezzo non riconosc
 
 **Foto e scansioni**: "Nuovo cliente da bolletta" legge anche foto (JPG, PNG, HEIC, BMP, WEBP, pure girate) e PDF scansionati. La lettura
 avviene sul PC, senza servizi online, e può richiedere fino a un minuto. Dei PDF scansionati si leggono le prime 4 pagine; la pagina dice a che punto è la lettura, che si ferma se scegli un altro file o esci. Una foto HEIC si vede accanto ai dati come copia convertita, che non viene salvata. Qualche cifra può essere sbagliata: i dati vanno sempre confrontati con il documento.
-Se il documento è di un cliente che c'è già si può allegare alla sua scheda: una bolletta va tra le bollette, una carta d'identità tra gli altri documenti, perché una scansione può avere solo il fronte. Creando un cliente nuovo da una carta d'identità riconosciuta, la scansione si archivia tra i documenti d'identità. Se la foto non si legge e si scrivono a mano le forniture, finisce tra le bollette: eliminarla e ricaricarla con il tipo giusto da *Tutti gli allegati*.
+Se il documento è di un cliente che c'è già si può allegare alla sua scheda: una bolletta va tra le bollette, una carta d'identità tra gli altri documenti, perché una scansione può avere solo il fronte. Creando un cliente nuovo da una carta d'identità riconosciuta, la scansione si archivia tra i documenti d'identità. Se il documento non è riconosciuto o non si legge, la pagina chiede *Che documento è?* e lo archivia con quel tipo.
 
 **Dati tecnici letti dalla bolletta**: tensione, fasi, opzione oraria e categoria d'uso del gas (C1, C2, C3…) vengono proposti solo se la
 bolletta li riporta per intero. "BT" senza i volt, o un uso del gas tagliato, resta da scegliere a mano.

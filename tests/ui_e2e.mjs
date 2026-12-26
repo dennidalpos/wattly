@@ -583,6 +583,7 @@ try {
       await p.upload('main input[type=file]', [bill]);
       await p.until("[...document.querySelectorAll('main input')].some((e) => e.value === 'IT001E99887766')", 'POD letto dalla bolletta', 60000);
       check(p.errors.length === 0, 'nuovo cliente da bolletta: POD letto e proposto', p.errors[0]);
+      check(!(await p.eval("!!__t.field('Che documento è?')")), 'bolletta riconosciuta: non si chiede che documento è');
       // Carta d'identità di un cliente che c'è già: allegata alla sua scheda non diventa una bolletta
       const holder = clients.filter((x) => x.clientType === 'PRIVATE' && x.codiceFiscale).at(-1);
       const { PDFDocument, StandardFonts } = requireServer('pdf-lib');
@@ -594,6 +595,8 @@ try {
       fs.writeFileSync(identity, await card.save());
       await p.goto(`${srv.base}/clienti/nuovo-da-documento`);
       await p.upload('main input[type=file]', [identity]);
+      await p.until("!!__t.button('Allega il documento a questa scheda')", 'carta d\'identità di un cliente presente', 60000);
+      check(!(await p.eval("!!__t.field('Che documento è?')")), 'carta d\'identità riconosciuta: non si chiede che documento è');
       await p.click('button', 'Allega il documento a questa scheda');
       await p.see('Documento allegato alla scheda esistente.');
       const attached = (await A.call('GET', `/api/clients/${holder.id}`)).body.media.find((m) => m.originalName === 'identita-di-prova.pdf');
@@ -617,6 +620,90 @@ try {
       const filed = (await A.call('GET', `/api/clients/${newId}`)).body.media[0];
       check(filed?.category === 'CI_FRONTE_RETRO' && !filed.supplyPointId, 'cliente nuovo da carta d\'identità: archiviata tra i documenti d\'identità', `${filed?.category} ${filed?.supplyPointId}`);
       await A.call('DELETE', `/api/clients/${newId}`);
+    }),
+
+    group('Documento non riconosciuto', async () => {
+      const p = await browser.newPage();
+      await p.signIn(srv.base, 'admin', PASSWORD);
+      const { PDFDocument, StandardFonts } = requireServer('pdf-lib');
+      // Testo che si legge ma che non è né una bolletta né una carta d'identità
+      const letter = async (name, lines) => {
+        const doc = await PDFDocument.create();
+        const page = doc.addPage([595, 842]);
+        const font = await doc.embedFont(StandardFonts.Helvetica);
+        lines.forEach((line, i) => page.drawText(line, { x: 40, y: 800 - i * 22, size: 11, font }));
+        const file = path.join(DATA, name);
+        fs.writeFileSync(file, await doc.save());
+        return file;
+      };
+      const words = Array.from({ length: 6 }, (_, i) => `Appunti di prova, riga ${i + 1}: promemoria senza alcun valore.`);
+      const note = await letter('appunti-di-prova.pdf', words);
+      const unread = path.join(DATA, 'foto-illeggibile.jpg');
+      fs.writeFileSync(unread, 'non una foto vera');
+      const ASK = "!!__t.field('Che documento è?')";
+      const named = async (q) => (await A.call('GET', `/api/clients?q=${q}`)).body.clients;
+      const open = async (file) => {
+        await p.goto(`${srv.base}/clienti/nuovo-da-documento`);
+        await p.upload('main input[type=file]', [file]);
+        await p.until("!!__t.field('Fornitura 1: codice')", 'modulo del nuovo cliente', 60000);
+      };
+      const create = async () => {
+        await p.click('button', 'Crea cliente e archivia il documento');
+        await p.click('button', 'Salva comunque');
+        await p.until("/^\\/clienti\\/\\d+$/.test(location.pathname)", 'scheda creata');
+        const id = Number(await p.eval("location.pathname.split('/')[2]"));
+        const { media, supplyPoints } = (await A.call('GET', `/api/clients/${id}`)).body;
+        await A.call('DELETE', `/api/clients/${id}`);
+        return { media: media[0], supplyPoints };
+      };
+
+      await open(note);
+      check(await p.eval(ASK), 'documento non riconosciuto: si chiede che documento è');
+      await p.fill('Cognome', 'Nonriconosciuto');
+      await p.fill('Fornitura 1: codice', 'IT001E55556666');
+      await p.click('button', 'Crea cliente e archivia il documento');
+      await p.until("!!document.querySelector('dialog[open]') || __t.text().includes('Scegliere che documento è')", 'risposta al salvataggio');
+      const stopped = await p.eval("!document.querySelector('dialog[open]') && __t.field('Che documento è?')?.getAttribute('aria-invalid') === 'true' && document.querySelectorAll('main [role=alert]').length >= 2");
+      check(stopped && !(await named('nonriconosciuto')).length, 'senza risposta non si salva: errore sul campo e in alto, nessun cliente');
+      await p.choose('Che documento è?', 'ALTRO');
+      const other = await create();
+      check(other.media?.category === 'ALTRO', 'risposta «Altro documento»: archiviato in Altro, non tra le bollette', other.media?.category);
+
+      // Foto che non si legge: «Bolletta» con la sola fornitura gas va tra le bollette del gas
+      await open(unread);
+      check(await p.eval(ASK), 'documento illeggibile: si chiede che documento è');
+      await p.choose('Che documento è?', 'ALTRO');
+      await p.upload('main input[type=file]', [note]);
+      await p.until("__t.text().includes('Documento letto') && __t.field('Che documento è?')?.value === ''", 'altro file: risposta azzerata', 60000);
+      check(true, 'altro file scelto: la risposta si chiede di nuovo');
+      await open(unread);
+      await p.choose('Fornitura 1: luce o gas', 'GAS');
+      await p.fill('Fornitura 1: codice', '00889988776600');
+      await p.choose('Che documento è?', 'BOLLETTA');
+      const gas = await create();
+      check(gas.media?.category === 'BOLLETTA_GAS' && gas.media.supplyPointId === gas.supplyPoints[0].id, 'risposta «Bolletta» con il solo gas: bolletta gas della fornitura', `${gas.media?.category} ${gas.media?.supplyPointId}`);
+      await open(unread);
+      await p.fill('Fornitura 1: codice', 'IT001E55557777');
+      await p.choose('Che documento è?', 'TESSERA_SANITARIA');
+      const health = await create();
+      check(health.media?.category === 'TESSERA_SANITARIA' && !health.media.supplyPointId, 'tessera sanitaria: del cliente, non della fornitura', `${health.media?.category} ${health.media?.supplyPointId}`);
+
+      // Allegato a un cliente che c'è già: stessa domanda
+      const holder = clients.filter((x) => x.clientType === 'PRIVATE' && x.codiceFiscale).at(-2);
+      const known = await letter('appunti-di-un-cliente.pdf', [...words, `Codice fiscale: ${holder.codiceFiscale}`]);
+      const attached = async () => (await A.call('GET', `/api/clients/${holder.id}`)).body.media.find((m) => m.originalName === 'appunti-di-un-cliente.pdf');
+      await open(known);
+      await p.click('button', 'Allega il documento a questa scheda');
+      await p.see('Scegliere che documento è');
+      await p.settled();
+      check(!(await attached()), 'allegare senza risposta: non si allega nulla');
+      await p.choose('Che documento è?', 'PATENTE');
+      await p.click('button', 'Allega il documento a questa scheda');
+      await p.see('Documento allegato alla scheda esistente.');
+      const licence = await attached();
+      check(licence?.category === 'PATENTE', 'allegato a una scheda con il tipo scelto', licence?.category);
+      if (licence) await A.call('DELETE', `/api/media/${licence.id}`);
+      check(p.errors.length === 0, 'documento non riconosciuto: nessun errore JavaScript', p.errors[0]);
     }),
 
     group('Importazione da Excel', async () => {
