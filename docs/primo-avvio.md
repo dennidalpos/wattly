@@ -22,7 +22,7 @@ Una volta completati, o nascosti con *Nascondi*, i passi spariscono da *Oggi* su
 | Portale (solo con un connettore) | Configurazione → Mandati e portali → Agenzie | Il portale è abbinato a un'agenzia |
 | Primo agente | Configurazione → Impostazioni → Utenti → Nuovo utente | C'è un agente attivo, oppure hai scelto *Lavoro da solo* |
 
-L'app parte senza fornitori: si aggiungono con l'agenzia o direttamente nel mandato. Chi ha solo mandati diretti non inserisce agenzie.
+L'app parte senza fornitori: si aggiungono con l'agenzia, direttamente nel mandato o da *Vendita → Fornitori e regole → Nuovo fornitore*. Chi ha solo mandati diretti non inserisce agenzie.
 
 Creato l'agente, Wattly mostra **cosa consegnargli**: indirizzo, nome utente e password provvisoria. La password non si rivede più; al bisogno se ne genera un'altra.
 Da un altro PC l'indirizzo è `http://<IP-DEL-SERVER>:3000`. *Primi passi* dice poi a che punto è ogni agente.

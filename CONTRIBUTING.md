@@ -18,7 +18,7 @@ other than 3000.
 
 - Run `npm install` in the root folder once (it installs the linter), `npm run build` (it stops while Wattly is running: close it, or set another `PORT` if it runs from another folder), then `npm run verifica`: it must end with `VERIFICA: TUTTO OK` (it uses only made-up data in temporary folders).
 - Every change to the database structure is a new numbered version in `server/src/db/versions.ts`, also described in
-  `server/src/db/schema.ts`.
+  `server/src/db/schema.ts`. See *Database changes* below.
 - Server services and interface components are grouped by area (`server/src/services/<area>`, `web/src/components/<area>`, listed in the README under *Folders*): put a new file in the
   matching folder, not next to the folders.
 - New interface texts go through `tr()` and have an English entry in `web/src/i18n/en.json`.
@@ -37,6 +37,18 @@ other than 3000.
   documents and private files that are not expected: run it before every push, and check by eye that the text has no personal data.
 - No agency or supplier names in interface texts: they come from the settings and the catalog. Code for a specific supplier or
   portal belongs in a private module.
+
+## Database changes
+
+People update Wattly on the data they work with, or restore a backup made with an earlier version. Every change must bring that data along.
+
+- Add a new number at the end of `MIGRATIONS`. Never edit or remove one that is already on `main`: some databases have run it and will not run it again.
+- Start from what is there, not from an empty database: missing values, suppliers renamed by hand, edited rules, contracts without a mandate. A migration that moves or
+  splits data keeps every value, or stops with an error: each one runs in a transaction and leaves nothing halfway.
+- Add a check in `server/test/regole.test.ts` that goes back to the previous version, puts data in it and migrates: same rows, same values.
+- Before pushing, open a **copy** of a database that has been in use with the new version and compare the rows of every table, before and after. Turn off portal sync, email notices and
+  backups in the copy first (README, *Second copy of the data*). Report only numbers, never its data.
+- A new kind of file in the data folder must also be in the backup and in `scripts/windows/ripristina_backup.ps1`.
 
 ## Releases
 

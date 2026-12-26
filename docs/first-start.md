@@ -22,7 +22,7 @@ Once completed, or hidden with *Hide*, the steps leave *Today* on every PC; the 
 | Portal (only with a connector) | Setup → Mandates and portals → Agencies | The portal is linked to an agency |
 | First agent | Setup → Settings → Users → New user | There is an active agent, or you chose *I work alone* |
 
-The app starts with no suppliers: add them with the agency or directly in the mandate. With direct mandates only, no agency is needed.
+The app starts with no suppliers: add them with the agency, directly in the mandate, or from *Sales → Suppliers and rules → New supplier*. With direct mandates only, no agency is needed.
 
 Once the agent is created, Wattly shows **what to hand over**: address, username and temporary password. The password cannot be seen again; generate a new one if needed.
 From another PC the address is `http://<SERVER-IP>:3000`. *Getting started* then shows where each agent is.

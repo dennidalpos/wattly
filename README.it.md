@@ -119,6 +119,17 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
   powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scripts\windows\ripristina_backup.ps1" -Backup "$env:LOCALAPPDATA\Wattly\data_backup"
   ```
 
+### Passare a una versione nuova con i propri dati
+
+I dati di una versione precedente si aprono con quella nuova: al primo avvio Wattly adegua da solo la struttura del database e scrive la versione nel registro.
+
+1. In **Impostazioni → Copie di sicurezza** premere *Esegui copia ora* e controllare che finisca senza errori.
+2. Chiudere Wattly e installare la versione nuova. Sullo stesso PC i dati restano al loro posto: non serve ripristinarli.
+3. Solo su un altro PC, o su un'installazione vuota: ripristinare la copia con lo script qui sopra, prima di avviare.
+4. Avviare e controllare che clienti e pratiche ci siano tutti.
+
+Non si torna indietro sugli stessi dati: dopo l'aggiornamento non aprirli con una versione più vecchia, che non se ne accorge e non avvisa. Per tornare alla versione di prima serve la copia del punto 1.
+
 ### Avvisi delle scadenze per email
 
 In **Impostazioni → Avvisi email**, spenti finché non si attivano. Si indica la casella (server SMTP, porta, cifratura, utente, password, mittente) e si manda una prova.
@@ -336,7 +347,8 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - **Utenti e ruoli**: chi può gestire un utente o assegnare un ruolo lo decide `canHandleRole` in `server/src/routes/users.ts`: una nuova azione sugli utenti passa da lì. L'interfaccia nasconde i pulsanti, ma è il server a rifiutare.
 - **Database**: lo schema iniziale è in `db/schema-sql.ts`; ogni nuova modifica
   di struttura va aggiunta come versione numerata in `db/versions.ts` e descritta in `schema.ts`
-  (il test «schema descritto = schema reale» lo controlla).
+  (il test «schema descritto = schema reale» lo controlla). Chi usa Wattly aggiorna con i propri dati: una migrazione li conserva tutti e
+  una versione già pubblicata non si cambia più. Le regole sono in [CONTRIBUTING.md](CONTRIBUTING.md#database-changes).
 - **Aggiornamento automatico dei portali**: la regola sta in `config_json.schedule` di ogni portale; chi e quando aggiornare lo decide
   `server/src/services/portals/portal-schedule.ts` (`dueAccounts`), che il connettore privato chiama a intervalli.
 - **Avvisi email**: `server/src/services/system/reminders.ts`; le scadenze già segnalate sono nella tabella `deadline_notices`. La password

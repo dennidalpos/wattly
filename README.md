@@ -128,6 +128,17 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
   powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scripts\windows\ripristina_backup.ps1" -Backup "$env:LOCALAPPDATA\Wattly\data_backup"
   ```
 
+### Moving to a new version with your data
+
+Data from an earlier version opens in the new one: at the first start Wattly updates the database structure by itself and writes its version to the log.
+
+1. In **Settings → Backups** press *Back up now* and check that it ends without errors.
+2. Close Wattly and install the new version. On the same PC the data stays where it is: there is nothing to restore.
+3. Only on another PC, or on an empty installation: restore the backup with the script above, before starting.
+4. Start it and check that all clients and contracts are there.
+
+There is no way back on the same data: after the update do not open it with an older version, which does not notice and gives no warning. To go back to the earlier version you need the backup from step 1.
+
 ### Expiry notices by email
 
 In **Settings → Email notices**, off until you turn them on. Enter your mailbox (SMTP server, port, encryption, user, password, sender) and send a test.
@@ -305,7 +316,8 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
   writes that must succeed together go in `inTransaction` (`db/connection.ts`).
 - **Users and roles**: `canHandleRole` in `server/src/routes/users.ts` decides who can manage a user or assign a role: any new action on users goes through it. The interface hides the buttons, but it is the server that refuses.
 - **Database**: the initial schema is in `db/schema-sql.ts`. Every later change is a new numbered version in `db/versions.ts`, also
-  described in `schema.ts` (a test compares the two).
+  described in `schema.ts` (a test compares the two). People update with their own data: a migration keeps all of it, and a published
+  version never changes. The rules are in [CONTRIBUTING.md](CONTRIBUTING.md#database-changes).
 - **To fix**: the rules are in `shared/src/issues.ts` and `missing-data.ts`, without texts (tested in `server/test/issues.test.ts`); the texts are in `web/src/lib/issues.ts`. A new code that is not an empty field goes in `KIND`,
   which decides its type: `issueKind` treats any code it does not find there as *Missing field*. Attachments are read by `server/src/services/clients/issues.ts`: callers that run the rules without that data get no attachment items.
 - **Other checks on save**: contracts in `services/contracts/contract-checks.ts`, agencies and suppliers in `services/suppliers/company-checks.ts`, supplier rules with the list in `shared/src/supplier-rule-fields.ts`. As for clients, only what is new or
