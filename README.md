@@ -190,7 +190,7 @@ supply codes. The mailbox password is stored encrypted and must be entered again
   POD/PDR already in another record can be added only by confirming a change of holder.
 - **Users, roles and permissions**: each user has a role; each role has its own permissions. A role without permissions sees only
   its own clients. Only an Administrator changes roles; others manage only users and roles without permissions they lack, and set a new
-  password for another user only if they see all clients. In the user list only those who manage users see contacts, tax code, IBAN and notes. Agent codes belong to mandates, not to users.
+  password for another user only if they see all clients. New password, deactivation and deletion are in the *More actions* (⋯) menu next to *Record*. In the user list only those who manage users see contacts, tax code, IBAN and notes. Agent codes belong to mandates, not to users.
 - **Client handover**: shown to those with the permission to reassign clients (Backoffice included), the only ones who can change a client's agent;
   those who do not see all clients hand over only their own portfolio. With the mandates, portal connections move too, but not the saved password: the new
   agent signs in to the portal again in *My sign-ins*.
@@ -217,7 +217,7 @@ supply codes. The mailbox password is stored encrypted and must be entered again
   The landline goes to the company phone shown in the record.
 - **Photos and scans**: "New client from a bill" also reads photos (JPG, PNG, HEIC, BMP, WEBP, turned ones too) and scanned PDFs. They are read
   on your PC, with no online service, in up to a minute. Only the first 4 pages of a scanned PDF are read; the page shows the progress, and the reading stops if you choose another file or leave. A HEIC photo is shown next to the data as a converted copy, which is not saved. Some digits may be wrong: always check the data against the document.
-  If the document belongs to a client you already have, you can attach it to their record: a bill goes with the bills, an identity card with the other documents, because a scan may show only the front. A new client created from an identity card gets the scan filed among the identity documents.
+  If the document belongs to a client you already have, you can attach it to their record: a bill goes with the bills, an identity card with the other documents, because a scan may show only the front. A new client created from a recognised identity card gets the scan filed among the identity documents. If the photo cannot be read and you type the supplies by hand, it ends up with the bills: delete it and upload it again with the right type from *All attachments*.
 - **Technical data read from a bill**: voltage, phases, hourly price option and gas use category (C1, C2, C3…) are proposed only when the
   bill states them in full. "BT" without the volts, or a gas use cut short, is left for you to choose.
 - **Attachments next to the data**: the identity document sits next to its fields, bills next to each supply, the signed
@@ -258,7 +258,7 @@ Colours tell private clients from businesses and condominiums; a full marker is 
 
 **Contacting clients**: *Call*, *WhatsApp*, *Telegram* and *Email* are icons on the client record, the client list, *Today* and the *Expiry schedule*. Without a mobile number, *Call* uses the landline or company phone; *WhatsApp* and *Telegram* need a mobile. The message
 (offer, expiry reminder, missing documents or free text) opens already written and can be edited; files are downloaded and attached by hand.
-An edited text is not replaced without asking, and the panel asks before closing unless it was copied with *Copy text*. Wattly never sends anything by itself; afterwards it asks whether to note the contact in the history.
+An edited text is not replaced without asking, and the panel asks before closing unless it was copied with *Copy text*. Wattly never sends anything by itself; afterwards it asks whether to note the contact in the history, and it asks again before closing on a note you wrote but did not save.
 
 **Several mandates and portals**: with at least two sources a selector appears at the top: all, an agency, a direct mandate, a portal without an agency, or
 *Without a mandate*. It filters Today, contracts, commission amounts, forms and the contracts export, and is remembered. Clients are always all visible.

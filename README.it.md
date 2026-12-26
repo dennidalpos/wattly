@@ -187,7 +187,7 @@ raccolta dati, impostazioni, mandati).
 separati (nome, cognome, C.F., P.IVA, contatti, indirizzo, IBAN…) e un ruolo. In *Impostazioni → Ruoli e permessi* si
 scelgono i permessi di ogni ruolo e se ne creano di nuovi; l'Amministratore ha sempre tutti i permessi, un ruolo senza
 permessi vede solo i propri clienti. Solo un Amministratore cambia i ruoli; gli altri gestiscono solo utenti e
-ruoli senza permessi che a loro mancano, e danno una nuova password a un altro utente solo se vedono tutti i clienti. Nell'elenco degli utenti
+ruoli senza permessi che a loro mancano, e danno una nuova password a un altro utente solo se vedono tutti i clienti. Nuova password, disattivazione ed eliminazione sono nel menu *Altre azioni* (⋯) accanto a *Scheda*. Nell'elenco degli utenti
 contatti, codice fiscale, IBAN e note li vede solo chi gestisce gli utenti. I codici agente non stanno sulla scheda utente ma nei mandati.
 
 **Passaggio clienti**: compare a chi ha il permesso di riassegnare i clienti (anche il Backoffice), l'unico che può cambiare l'agente di un cliente;
@@ -223,7 +223,7 @@ I prezzi ibridi e fisso/variabile diventano *Mista*; un tipo prezzo non riconosc
 
 **Foto e scansioni**: "Nuovo cliente da bolletta" legge anche foto (JPG, PNG, HEIC, BMP, WEBP, pure girate) e PDF scansionati. La lettura
 avviene sul PC, senza servizi online, e può richiedere fino a un minuto. Dei PDF scansionati si leggono le prime 4 pagine; la pagina dice a che punto è la lettura, che si ferma se scegli un altro file o esci. Una foto HEIC si vede accanto ai dati come copia convertita, che non viene salvata. Qualche cifra può essere sbagliata: i dati vanno sempre confrontati con il documento.
-Se il documento è di un cliente che c'è già si può allegare alla sua scheda: una bolletta va tra le bollette, una carta d'identità tra gli altri documenti, perché una scansione può avere solo il fronte. Creando un cliente nuovo da una carta d'identità, la scansione si archivia tra i documenti d'identità.
+Se il documento è di un cliente che c'è già si può allegare alla sua scheda: una bolletta va tra le bollette, una carta d'identità tra gli altri documenti, perché una scansione può avere solo il fronte. Creando un cliente nuovo da una carta d'identità riconosciuta, la scansione si archivia tra i documenti d'identità. Se la foto non si legge e si scrivono a mano le forniture, finisce tra le bollette: eliminarla e ricaricarla con il tipo giusto da *Tutti gli allegati*.
 
 **Dati tecnici letti dalla bolletta**: tensione, fasi, opzione oraria e categoria d'uso del gas (C1, C2, C3…) vengono proposti solo se la
 bolletta li riporta per intero. "BT" senza i volt, o un uso del gas tagliato, resta da scegliere a mano.
@@ -252,7 +252,7 @@ Con *Sposta il segno* si mette il punto a mano, e nessuna ricerca lo cambia più
 
 **Contattare i clienti**: *Chiama*, *WhatsApp*, *Telegram* e *Mail* sono icone nella scheda, nell'elenco clienti, in *Oggi* e nello *Scadenzario*. Senza cellulare, *Chiama* usa il telefono fisso o aziendale; *WhatsApp* e *Telegram* chiedono un cellulare. Il messaggio
 (proposta, memo scadenza, documenti mancanti o testo libero) si apre già scritto e si può modificare; i file si scaricano e si allegano a mano.
-Un testo modificato non si sostituisce senza conferma, e il pannello chiede prima di chiudersi se non è stato copiato con *Copia testo*. Wattly non invia nulla da solo; dopo l'apertura chiede se annotare il contatto in cronologia.
+Un testo modificato non si sostituisce senza conferma, e il pannello chiede prima di chiudersi se non è stato copiato con *Copia testo*. Wattly non invia nulla da solo; dopo l'apertura chiede se annotare il contatto in cronologia, e prima di chiudersi con una nota scritta e non registrata lo domanda.
 
 **Più mandati e portali**: con almeno due provenienze, in alto compare il selettore: tutti, un'agenzia, un mandato diretto, un portale senza agenzia o
 *Senza mandato*. Filtra Oggi, pratiche, provvigioni (importi), modulistica ed esportazione delle pratiche, e resta ricordato. I clienti si vedono sempre tutti.
