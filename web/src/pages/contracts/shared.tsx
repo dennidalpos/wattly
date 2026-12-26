@@ -123,7 +123,7 @@ function useContractOptions(clientId: number | undefined): ContractOptions {
       api<{ suppliers: Array<{ id: number; name: string }> }>('/api/suppliers'),
       api<{ client: { assignedAgentId: number }; supplyPoints: Array<{ id: number; commodity: string; code: string | null; notes: string | null }> }>(`/api/clients/${clientId}`)
     ]).then(async ([s, c]) => {
-      const m = await api<{ mandates: Option[] }>(`/api/mandates?active=1&userId=${c.client.assignedAgentId}`);
+      const m = await api<{ mandates: Option[] }>(`/api/mandates/choices?active=1&userId=${c.client.assignedAgentId}`);
       if (stale) return;
       setOptions({
         suppliers: s.suppliers.map((x) => ({ id: x.id, label: x.name })),

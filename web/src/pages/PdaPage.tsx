@@ -40,7 +40,7 @@ interface ClientRow {
 interface PdaContextResponse {
   client: { id: number; displayName: string; clientType: string };
   supplyPoints: Array<{ id: number; commodity: 'LUCE' | 'GAS'; code: string | null; comune: string | null; fornitoreAttuale: string | null }>;
-  contracts: Array<{ id: number; supplierName: string; supplierSlug: string | null; offerName: string | null; commodity: string; status: string; signDate: string | null; affiliation: Affiliation | null }>;
+  contracts: Array<{ id: number; supplierName: string; supplierSlug: string | null; offerName: string | null; commodity: string; supplyPointId: number | null; status: string; signDate: string | null; affiliation: Affiliation | null }>;
   /** Per fornitore, quelle con cui l'agente lo vende oggi */
   affiliations: Record<string, Affiliation[]>;
 }
@@ -79,9 +79,9 @@ export function PdaPage() {
   const [clientId, setClientId] = useState<number | null>(searchParams.get('clientId') ? Number(searchParams.get('clientId')) : null);
   const [ctx, setCtx] = useState<PdaContextResponse | null>(null);
   const [templateId, setTemplateId] = useState('');
-  const [luceSpId, setLuceSpId] = useState<string>('auto');
-  const [gasSpId, setGasSpId] = useState<string>('auto');
-  /** Pratica da cui nasce la PDA: la sua agenzia e il suo codice agente */
+  /** Fornitura scelta nella pagina; vuota = quella proposta */
+  const [chosenSp, setChosenSp] = useState({ LUCE: '', GAS: '' });
+  /** Pratica da cui nasce la PDA: la sua fornitura, la sua offerta, la sua agenzia e il suo codice agente */
   const fromContract = Number(searchParams.get('pratica'));
   const [affiliation, setAffiliation] = useState({ scope: '', key: '' });
   const [baseData, setBaseData] = useState<Record<string, PdaValue>>({});
@@ -118,8 +118,7 @@ export function PdaPage() {
     setCtx(null);
     setBaseData({});
     setOverrides({});
-    setLuceSpId('auto');
-    setGasSpId('auto');
+    setChosenSp({ LUCE: '', GAS: '' });
     setWarnings([]);
     if (!clientId) return;
     setErr('');
@@ -137,18 +136,27 @@ export function PdaPage() {
     const current = templates.find((t) => t.id === templateId);
     if (current && current.segment === segment) return;
     const usable = ctx.contracts.filter((c) => c.supplierSlug && templates.some((t) => t.supplierSlug === c.supplierSlug && t.segment === segment));
-    const lastSupplier = (usable.find((c) => c.id === fromContract) || usable[0])?.supplierSlug;
-    const pick = templates.find((t) => t.segment === segment && t.supplierSlug === lastSupplier) || templates.find((t) => t.segment === segment);
+    const source = usable.find((c) => c.id === fromContract);
+    const ofSupplier = templates.filter((t) => t.segment === segment && t.supplierSlug === (source || usable[0])?.supplierSlug);
+    // Aperta da una pratica: il modulo della sua fornitura, se il fornitore ne ha uno per la luce e uno per il gas
+    const pick = (source && ofSupplier.find((t) => (source.commodity === 'DUAL' ? t.commodities.length === 2 : t.commodities.some((k) => k === source.commodity))))
+      || ofSupplier[0] || templates.find((t) => t.segment === segment);
     if (pick) setTemplateId(pick.id);
   }, [ctx, templates]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const supplierSlug = templates.find((t) => t.id === templateId)?.supplierSlug || '';
+  const template = templates.find((t) => t.id === templateId);
+  const supplierSlug = template?.supplierSlug || '';
   const active = ctx?.affiliations[supplierSlug] || [];
-  const ofContract = ctx?.contracts.find((c) => c.id === fromContract && c.supplierSlug === supplierSlug && c.affiliation);
+  const source = ctx?.contracts.find((c) => c.id === fromContract && c.supplierSlug === supplierSlug);
+  const ofContract = source?.affiliation ? source : undefined;
+  const sourceSp = ctx?.supplyPoints.find((s) => s.id === source?.supplyPointId && template?.commodities.includes(s.commodity) && [s.commodity, 'DUAL'].includes(source!.commodity));
+  const spOf = (commodity: 'LUCE' | 'GAS') => chosenSp[commodity] || (sourceSp?.commodity === commodity ? String(sourceSp.id) : 'auto');
+  const [luceSpId, gasSpId] = [spOf('LUCE'), spOf('GAS')];
   // Il mandato della pratica può essere finito: la sua affiliazione resta tra le scelte
   const affiliations = ofContract && !active.some((a) => a.key === ofContract.affiliation!.key) ? [ofContract.affiliation!, ...active] : active;
   // Una scelta fatta per un altro fornitore o cliente non vale
   const chosenAffiliation = affiliation.scope === `${clientId} ${supplierSlug}` ? affiliation.key : '';
+  const usedAffiliation = chosenAffiliation || ofContract?.affiliation?.key || '';
 
   // Dati base dal gestionale
   useEffect(() => {
@@ -156,16 +164,15 @@ export function PdaPage() {
     let stale = false;
     api<{ data: Record<string, PdaValue>; labels: FieldLabel[] }>('/api/pda/data', {
       method: 'POST',
-      body: JSON.stringify({ clientId, templateId, luceSpId, gasSpId, contractId: ofContract?.id, affiliation: chosenAffiliation })
+      body: JSON.stringify({ clientId, templateId, luceSpId, gasSpId, contractId: source?.id, affiliation: chosenAffiliation })
     })
       .then((r) => { if (!stale) { setBaseData(r.data); setLabels(r.labels); } })
       .catch((e) => { if (!stale) setErr(e.message); });
     return () => { stale = true; };
-  }, [clientId, templateId, luceSpId, gasSpId, ofContract?.id, chosenAffiliation, ctx]);
+  }, [clientId, templateId, luceSpId, gasSpId, source?.id, chosenAffiliation, ctx]);
   /** Dati arrivati per il cliente e il modulo scelti: prima non si compila. */
   const ready = 'isBusiness' in baseData;
 
-  const template = templates.find((t) => t.id === templateId);
   const merged = useMemo(() => {
     const m: Record<string, PdaValue> = { ...baseData, ...overrides };
     // Come sul server: l'addebito scelto nella scheda vale appena c'è l'IBAN, anche se scritto qui
@@ -219,7 +226,7 @@ export function PdaPage() {
     if (!(await confirmMissing(essentialMissing, { confirmLabel: tr('Genera comunque'), note: tr('Sul modulo questi spazi restano vuoti.'), once: `${clientId} ${templateId}` }))) return;
     setBusy(true); setWarnings([]);
     try {
-      const body = JSON.stringify({ clientId, templateId, luceSpId, gasSpId, contractId: ofContract?.id, affiliation: chosenAffiliation, overrides, flatten, save: action === 'save' });
+      const body = JSON.stringify({ clientId, templateId, luceSpId, gasSpId, contractId: source?.id, affiliation: chosenAffiliation, overrides, flatten, save: action === 'save' });
       if (action === 'save') {
         const r = await api<{ fileName: string; warnings: string[]; missingFields: string[]; filled: number }>('/api/pda/fill', { method: 'POST', body });
         setWarnings([...r.warnings, ...r.missingFields.map((f) => tr('Campo non trovato: {{f}}', { f }))]);
@@ -305,14 +312,14 @@ export function PdaPage() {
             {ctx && (
               <div className="space-y-2 pt-1">
                 <Field label={tr('Fornitura luce')}>
-                  <Select value={luceSpId} onChange={(e) => setLuceSpId(e.target.value)}>
+                  <Select value={luceSpId} onChange={(e) => setChosenSp((p) => ({ ...p, LUCE: e.target.value }))}>
                     <option value="auto">{tr('Automatica (prima fornitura luce con POD)')}</option>
                     <option value="none">{tr('Nessuna')}</option>
                     {spOptions('LUCE').map((s) => <option key={s.id} value={s.id}>{s.code || tr('POD mancante')} {s.comune ? `· ${s.comune}` : ''}</option>)}
                   </Select>
                 </Field>
                 <Field label={tr('Fornitura gas')}>
-                  <Select value={gasSpId} onChange={(e) => setGasSpId(e.target.value)}>
+                  <Select value={gasSpId} onChange={(e) => setChosenSp((p) => ({ ...p, GAS: e.target.value }))}>
                     <option value="auto">{tr('Automatica (prima fornitura gas con PDR)')}</option>
                     <option value="none">{tr('Nessuna')}</option>
                     {spOptions('GAS').map((s) => <option key={s.id} value={s.id}>{s.code || tr('PDR mancante')} {s.comune ? `· ${s.comune}` : ''}</option>)}
@@ -368,8 +375,9 @@ export function PdaPage() {
                   </div>
                 )}
                 {affiliations.length > 1 && (
-                  <Field label={tr('Affiliazione')} hint={tr('Nome dell\'agenzia e codice agente stampati sulla PDA.')} className="w-80 max-w-full py-1">
-                    <Select value={chosenAffiliation || ofContract?.affiliation?.key || ''} onChange={(e) => setAffiliation({ scope: `${clientId} ${supplierSlug}`, key: e.target.value })}>
+                  <Field label={tr('Affiliazione')} className="max-w-xl py-1"
+                    hint={<>{usedAffiliation && usedAffiliation === ofContract?.affiliation?.key && <span className="block break-words text-slate-700">{tr('Della pratica: {{name}}', { name: affiliationName(ofContract.affiliation) })}</span>}{tr('Nome dell\'agenzia e codice agente stampati sulla PDA.')}</>}>
+                    <Select value={usedAffiliation} onChange={(e) => setAffiliation({ scope: `${clientId} ${supplierSlug}`, key: e.target.value })}>
                       {!ofContract && <option value="">{tr('— scegli —')}</option>}
                       {affiliations.map((a) => <option key={a.key} value={a.key}>{a.key === ofContract?.affiliation?.key ? tr('{{name}} (della pratica)', { name: affiliationName(a) }) : affiliationName(a)}</option>)}
                     </Select>

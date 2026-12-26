@@ -650,6 +650,7 @@ const MESSAGES: Record<string, string> = {
   'SDI: 7 caratteri tra lettere e cifre, 6 per la pubblica amministrazione': 'SDI: 7 letters and digits, 6 for public administration',
   'Provincia inesistente: usa la sigla, es. MN': 'Unknown province: use the code, e.g. MN',
   'Affiliazione non valida': 'Affiliation not valid',
+  'Le tue modifiche non sono state salvate: intanto qualcun altro ha cambiato queste regole. Ora vedi quelle aggiornate: riscrivi le tue modifiche.': 'Your changes were not saved: someone else changed these rules in the meantime. You now see the updated ones: write your changes again.',
   'Affiliazione non disponibile per questo fornitore': 'Affiliation not available for this supplier',
   'Usate le regole generali del fornitore': 'The supplier\'s general rules were used',
   'L\'agente vende questo fornitore con più affiliazioni, e almeno una ha regole diverse: scegli il mandato o l\'affiliazione per usare le sue.': 'The agent sells this supplier through several affiliations, and at least one has different rules: choose the mandate or the affiliation to use its own.',

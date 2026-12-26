@@ -3,7 +3,7 @@ import { inTransaction, sqlite } from '../db/connection.js';
 import { parseDateFlexible } from '../../../shared/src/validators.js';
 import { companyContacts } from '../services/suppliers/company-checks.js';
 import { recordFilesOf, setAsideFiles } from '../services/files/removed-files.js';
-import { can, HttpError, requireAuth, type AuthUser } from '../middleware/auth.js';
+import { can, canAccessAll, HttpError, requireAuth, type AuthUser } from '../middleware/auth.js';
 import { scopeChoices } from '../services/clients/data-scope.js';
 import { agencySupplierList, getMandate, listMandates, MANDATE_STATUSES, setMandateCodes, setMandateLevels } from '../services/suppliers/mandates.js';
 
@@ -86,6 +86,18 @@ mandatesRouter.get('/', (req, res) => {
   const user = req.user!;
   const userId = can(user, 'mandates.manage') ? (req.query.userId ? Number(req.query.userId) : null) : user.id;
   res.json({ mandates: listMandates({ userId, activeOnly: req.query.active === '1' }) });
+});
+
+/**
+ * Mandati non cessati (solo attivi con `active=1`) tra cui scegliere quello di una pratica: anche di altri agenti per chi vede tutti i
+ * clienti. Solo ciò che serve a sceglierlo: niente codici, livelli, note, date o piani, che restano a chi gestisce i mandati.
+ */
+mandatesRouter.get('/choices', (req, res) => {
+  const user = req.user!;
+  const userId = can(user, 'mandates.manage') || canAccessAll(user) ? (req.query.userId ? Number(req.query.userId) : null) : user.id;
+  const mandates = listMandates({ userId, activeOnly: req.query.active === '1' }).filter((m) => m.status !== 'CESSATO')
+    .map((m) => ({ id: m.id, userId: m.userId, userName: m.userName, label: m.label, status: m.status, suppliers: m.suppliers.map((s) => ({ id: s.id, name: s.name })) }));
+  res.json({ mandates });
 });
 
 mandatesRouter.post('/', (req, res) => {

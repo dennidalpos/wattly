@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
 import { addDataPortal, adminSession, checker, localDay, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
@@ -159,6 +160,18 @@ try {
   setSecret();
   const elsewhere = await A.call('PUT', `/api/portal/admin/portals/${pid}`, { ...site, baseUrl: 'https://nuovo.example.com', config: { loginPath: 'https://altrove.example.com/login' } });
   check(elsewhere.body.passwordsRemoved === 1 && access().secret_enc === null, 'portale: pagina di accesso su un altro sito, password cancellate', JSON.stringify(elsewhere.body));
+  // Senza le pagine nella richiesta restano quelle salvate, con l'orario; mandate, le sostituiscono tutte
+  const kept = { loginPath: 'https://altrove.example.com/login', plansPage: '/piani-miei', documentSections: [] };
+  const plain = { name: site.name, baseUrl: 'https://nuovo.example.com' };
+  await A.call('PUT', `/api/portal/admin/portals/${pid}`, { ...plain, config: kept, schedule: { enabled: false, hour: 21 } });
+  const config = () => JSON.parse(query('SELECT config_json FROM portals WHERE id = ?', pid)[0].config_json);
+  setSecret();
+  const bare = await A.call('PUT', `/api/portal/admin/portals/${pid}`, { ...plain, name: 'Portale Senza Pagine' });
+  check(bare.status === 200 && bare.body.passwordsRemoved === 0 && access().secret_enc === 'v1:prova' && isDeepStrictEqual(config(), { ...kept, schedule: { enabled: false, hour: 21 } }), 'portale salvato senza le pagine: restano pagine, orario e password', JSON.stringify([bare.body, config()]));
+  await A.call('PUT', `/api/portal/admin/portals/${pid}`, { ...plain, schedule: { enabled: true, hour: 7 } });
+  check(isDeepStrictEqual(config(), { ...kept, schedule: { enabled: true, hour: 7 } }), 'portale: orario nuovo senza le pagine, restano', JSON.stringify(config()));
+  const emptied = await A.call('PUT', `/api/portal/admin/portals/${pid}`, { ...plain, config: {} });
+  check(emptied.body.passwordsRemoved === 1 && isDeepStrictEqual(config(), { schedule: { enabled: true, hour: 7 } }), 'portale: pagine mandate vuote, sostituiscono quelle salvate', JSON.stringify([emptied.body, config()]));
   await U1.call('DELETE', `/api/portal/${pid}/account`);
   const portals = async () => (await A.call('GET', '/api/portal/admin/portals')).body.portals;
   for (const p of await portals()) check((await A.call('DELETE', `/api/portal/admin/portals/${p.id}`)).status === 200, `portale eliminato: ${p.name}`);

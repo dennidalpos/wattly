@@ -11,7 +11,7 @@ interface Columns { sheet: string; /** Fogli con dati (vuoto per i CSV) */ sheet
 interface Outcome { row: number; name: string; action: 'nuovo' | 'esistente' | 'saltata'; detail: string; warnings?: string[] }
 interface Summary { rows: number; newClients: number; existingClients: number; supplyPoints: number; contracts: number; skipped: number; outcomes: Outcome[] }
 interface UserOpt { id: number; fullName: string }
-interface MandateOpt { id: number; label: string; status?: string }
+interface MandateOpt { id: number; label: string }
 
 /**
  * Import universale (qualsiasi Excel/CSV di clienti): si abbinano le colonne ai campi del gestionale,
@@ -45,8 +45,8 @@ export function TableImportPanel() {
     if (!agentId) return;
     let stale = false;
     setMandateId('');
-    api<{ mandates: MandateOpt[] }>(`/api/mandates?userId=${agentId}`)
-      .then((r) => { if (!stale) setMandates(r.mandates.filter((m) => m.status !== 'CESSATO')); })
+    api<{ mandates: MandateOpt[] }>(`/api/mandates/choices?userId=${agentId}`)
+      .then((r) => { if (!stale) setMandates(r.mandates); })
       .catch(() => { if (!stale) setMandates([]); });
     return () => { stale = true; };
   }, [agentId]);

@@ -5,7 +5,7 @@ import { suppliers } from '../db/schema.js';
 import { can, canAccessAll, HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
 import { checkTerritorialSellability } from '../services/suppliers/territorial.js';
 import { MANDATE_TO_CONFIGURE, ruleSourcesInfo, supplierMandates, territorialSources } from '../services/suppliers/supplier-info.js';
-import { agencyOfKey, agentAffiliations, mergeDifferences, rulesFor, saveDifferences, savedDifferences, visibleAffiliations, zoneAffiliations } from '../services/suppliers/affiliations.js';
+import { affiliationKey, agencyOfKey, agentAffiliations, assertRulesVersion, mergeDifferences, rulesFor, rulesVersion, saveDifferences, savedDifferences, visibleAffiliations, zoneAffiliations } from '../services/suppliers/affiliations.js';
 import { RULES_TO_COMPLETE, defaultSupplierRules, refreshCodesText, uniqueSupplierSlug } from '../services/suppliers/mandates.js';
 import { LOGO_DATA_URL_RE } from '../services/system/settings.js';
 import { findSiteLogos } from '../services/suppliers/site-logos.js';
@@ -77,13 +77,14 @@ suppliersRouter.get('/', async (req, res, next) => {
       if (!visible.length) return [];
       const [differences, zones] = [savedDifferences(s.id), zoneAffiliations(s.slug)];
       const own = agentAffiliations(user.id, s.slug);
-      return visible.map((a) => ({ ...a, own: own.some((o) => o.key === a.key), differences: differences.get(a.key) || {}, ownZones: zones.has(a.key), territorialSources: territorial(s.slug, a.key) }));
+      return visible.map((a) => ({ ...a, own: own.some((o) => o.key === a.key), differences: differences.get(a.key) || {}, rulesVersion: rulesVersion(JSON.parse(s.rulesJson), differences.get(a.key) || {}), ownZones: zones.has(a.key), territorialSources: territorial(s.slug, a.key) }));
     };
 
     res.json({
       suppliers: list.map((s) => ({
         ...s,
         rules: JSON.parse(s.rulesJson),
+        rulesVersion: rulesVersion(JSON.parse(s.rulesJson)),
         sources: ruleSourcesInfo(s.slug, JSON.parse(s.rulesJson)),
         mandate: mandates.get(s.id) || null,
         mandateToConfigure: s.category === MANDATE_TO_CONFIGURE && !mandates.has(s.id),
@@ -179,6 +180,7 @@ suppliersRouter.put('/:id', requirePermission('suppliers.manage'), async (req, r
       if (same) throw new HttpError(409, 'Esiste già un fornitore con questo nome: se sono lo stesso, usa Unisci', { field: 'name' });
       update.name = name;
     }
+    if (rules && typeof rules === 'object') assertRulesVersion(b.rulesVersion, savedRules);
     if ((rules && typeof rules === 'object') || update.name) {
       update.rulesJson = JSON.stringify({ ...editedRules(savedRules, (rules || {}) as Record<string, unknown>), name });
     }
@@ -220,7 +222,9 @@ suppliersRouter.put('/:id/affiliations/:key', requirePermission('suppliers.manag
   const values: Record<string, unknown> = {};
   for (const [k, field] of RULE_FIELD_OF) if (k in edited) values[k] = checkedRule(k, field, edited[k]) ?? null;
   if (Array.isArray(values.borderlineNotes)) values.borderlineNotes = written(values.borderlineNotes);
-  res.json({ differences: inTransaction(() => saveDifferences(id, agencyId, JSON.parse(s.rules), values)) });
+  const general = JSON.parse(s.rules) as object;
+  assertRulesVersion(req.body.rulesVersion, general, savedDifferences(id).get(affiliationKey(agencyId)) || {});
+  res.json({ differences: inTransaction(() => saveDifferences(id, agencyId, general, values)) });
 });
 
 function checkedRule(key: string, field: RuleField, value: unknown): unknown {

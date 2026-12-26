@@ -129,6 +129,16 @@ test('una correzione generale arriva a chi non ha fissato quella voce; quella fi
   assert.equal(A.savedDifferences(alfa.id).size, 0, 'non resta neanche la riga');
 });
 
+test('impronta delle regole: segue il contenuto, anche senza riga; nome e fonti non contano', () => {
+  const general = { maxAgeYears: 60, name: 'Alfa' };
+  const read = A.rulesVersion(general, {});
+  assert.equal(A.rulesVersion({ name: 'Alfa Nuovo', sources: [], maxAgeYears: 60 }, {}), read);
+  for (const [rules, own] of [[general, { maxAgeYears: 75 }], [general, { maxAgeYears: null }], [{ maxAgeYears: 70 }, {}], [general, undefined]] as const) assert.notEqual(A.rulesVersion(rules, own), read);
+  A.assertRulesVersion(undefined, general, {});
+  A.assertRulesVersion(read, general, {});
+  assert.throws(() => A.assertRulesVersion(read, general, { maxAgeYears: 75 }), { status: 409 });
+});
+
 test('un mandato diretto vale solo per il suo fornitore', () => {
   const [alfa, beta] = [supplier('alfa', { maxAgeYears: 80 }), supplier('beta')];
   const uno = agency('Uno', alfa);

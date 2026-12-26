@@ -56,7 +56,7 @@ export function StepBar({ label, steps, current, next, intro }: {
                   <StepCircle n={i + 1} done={s.state === 'done'} current={isNext} />
                   <span className="min-w-0">
                     <span className={`block text-xs font-medium ${active ? 'text-brand-strong' : 'text-slate-900'}`}>{s.label}</span>
-                    <span className={`block text-xs truncate ${s.state === 'todo' ? 'text-amber-800' : 'text-muted'}`}>{s.status}</span>
+                    <span className={`block text-xs break-words ${s.state === 'todo' ? 'text-amber-800' : 'text-muted'}`}>{s.status}</span>
                     {STATE_TEXT[s.state] && <span className="sr-only">({STATE_TEXT[s.state]})</span>}
                   </span>
                 </Link>

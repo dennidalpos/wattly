@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { onlyDifferences, RULE_FIELDS, withDifferences, type RuleField, type RuleSectionKey } from '@shared/supplier-rule-fields';
-import { api, fieldErrorOf, type FieldError } from '../../api/client';
+import { api, ApiError, fieldErrorOf, type FieldError } from '../../api/client';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { EmailLink, PhoneLinks } from '../../components/records/ContactLinks';
 import { reloadSupplierLogos } from '../../components/suppliers/SupplierLogo';
@@ -12,7 +12,7 @@ import { RULE_LABELS, RULE_SECTION_TITLES, ruleText, ruleValueLabel } from '../.
 import { tr } from '../../i18n';
 
 type Rules = Record<string, unknown>;
-export interface SupplierForm { id: number; name: string; partitaIva: string | null; referente: string | null; email: string | null; pec: string | null; telefono: string | null; notes: string | null; rules: Rules }
+export interface SupplierForm { id: number; name: string; partitaIva: string | null; referente: string | null; email: string | null; pec: string | null; telefono: string | null; notes: string | null; rules: Rules; /** Impronta delle regole lette: si rimanda salvando */ rulesVersion: string }
 
 /** Nuovo fornitore o dati di quello scelto. */
 export function SupplierPanel({ s, onClose, onSaved }: { s: SupplierForm | null; onClose: () => void; onSaved: (id: number) => void }) {
@@ -115,15 +115,17 @@ export function RulesPanel({ s, affiliation, onClose, onSaved }: { s: SupplierFo
     setBusy(true); setErr(null);
     const rules = affiliation ? Object.fromEntries(Object.entries(values).filter(([k]) => k in kept)) : values;
     try {
-      await api(`/api/suppliers/${s.id}${affiliation ? `/affiliations/${encodeURIComponent(affiliation.key)}` : ''}`, { method: 'PUT', body: JSON.stringify({ rules }) });
+      await api(`/api/suppliers/${s.id}${affiliation ? `/affiliations/${encodeURIComponent(affiliation.key)}` : ''}`, { method: 'PUT', body: JSON.stringify({ rules, rulesVersion: (affiliation || s).rulesVersion }) });
       markSaved();
       toast.success(tr('Regole salvate.'));
       onSaved(s.id);
       onClose();
     } catch (e2) {
       const fe = fieldErrorOf(e2);
-      setErr(fe);
       toast.error(fe.text);
+      // Cambiate intanto da un altro: il pannello parte da regole vecchie, si chiude e la pagina rilegge quelle di adesso
+      if (e2 instanceof ApiError && e2.data.code === 'REGOLE_CAMBIATE') { markSaved(); onSaved(s.id); onClose(); return; }
+      setErr(fe);
     } finally { setBusy(false); }
   };
   return (

@@ -3,9 +3,10 @@
  * Le regole e le zone di un fornitore sono generali; ogni affiliazione tiene solo ciò che cambia. Unico punto che conosce le
  * chiavi (a:<id agenzia> · diretti), le affiliazioni di un agente e quali regole valgono per una pratica.
  */
+import { createHash } from 'node:crypto';
 import { sqlite } from '../../db/connection.js';
 import { can, HttpError, type AuthUser } from '../../middleware/auth.js';
-import { onlyDifferences, type RuleDifferences } from '../../../../shared/src/supplier-rule-fields.js';
+import { onlyDifferences, RULE_FIELD_OF, type RuleDifferences } from '../../../../shared/src/supplier-rule-fields.js';
 import type { RuleIssue } from '../../../../shared/src/supplier-rules-engine.js';
 import { agencySupplierList } from './mandates.js';
 
@@ -91,6 +92,22 @@ export function affiliationCode(userId: number, agencyId: number | null, supplie
 export function savedDifferences(supplierId: number): Map<string, RuleDifferences> {
   const rows = sqlite.prepare('SELECT agency_id as agencyId, rules_json as rules FROM affiliation_supplier_rules WHERE supplier_id = ?').all(supplierId) as Array<{ agencyId: number | null; rules: string }>;
   return new Map(rows.map((r) => [affiliationKey(r.agencyId), JSON.parse(r.rules) as RuleDifferences]));
+}
+
+/**
+ * Impronta delle regole come si leggono: chi salva la rimanda, e se intanto sono cambiate il salvataggio si rifiuta. Viene dal contenuto e
+ * non da una data, così vale anche per un'affiliazione senza riga. Per un'affiliazione conta anche la regola generale, da cui si vede cosa cambia.
+ */
+export function rulesVersion(general: object, differences?: RuleDifferences): string {
+  const keys = [...RULE_FIELD_OF.keys()];
+  const values = [general as Record<string, unknown>, ...(differences ? [differences] : [])].map((r) => keys.map((k) => (k in r ? [r[k]] : 0)));
+  return createHash('sha256').update(JSON.stringify(values)).digest('hex').slice(0, 24);
+}
+
+/** Rifiuta un salvataggio fatto su regole vecchie. Senza `read` (programmi che non la mandano) vale l'ultimo salvataggio. */
+export function assertRulesVersion(read: unknown, general: object, differences?: RuleDifferences): void {
+  if (read === undefined || read === null || read === rulesVersion(general, differences)) return;
+  throw new HttpError(409, 'Le tue modifiche non sono state salvate: intanto qualcun altro ha cambiato queste regole. Ora vedi quelle aggiornate: riscrivi le tue modifiche.', { field: 'rulesVersion', code: 'REGOLE_CAMBIATE' });
 }
 
 /** Affiliazioni che hanno zone proprie per un fornitore. */

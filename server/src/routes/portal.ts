@@ -277,6 +277,7 @@ const portalSchema = z.object({
   /** Se manca: solo collegamento per un portale nuovo, il tipo di prima per uno già registrato */
   adapter: z.enum(['filament-report', LINK_ONLY]).optional(),
   active: z.boolean().default(true),
+  /** Pagine da leggere. Se manca restano quelle salvate; se c'è le sostituisce tutte. */
   config: z
     .object({
       loginPath: z.string().optional(),
@@ -285,7 +286,7 @@ const portalSchema = z.object({
       documentsPage: z.string().optional(),
       documentSections: z.array(z.string()).optional()
     })
-    .default({}),
+    .optional(),
   /** Aggiornamento automatico: attivo o no, ora del server. Se manca resta la regola di prima. */
   schedule: z.object({ enabled: z.boolean(), hour: z.number().int().min(0).max(23) }).optional()
 });
@@ -339,7 +340,7 @@ portalRouter.put('/admin/portals/:id', requirePermission('settings.manage'), (re
     return;
   }
   const stored = JSON.parse(portal.config_json || '{}') as { schedule?: unknown };
-  const next = { base_url: d.baseUrl.replace(/\/$/, ''), config_json: JSON.stringify({ ...d.config, schedule: d.schedule ?? stored.schedule }) };
+  const next = { base_url: d.baseUrl.replace(/\/$/, ''), config_json: JSON.stringify({ ...(d.config ?? stored), schedule: d.schedule ?? stored.schedule }) };
   const now = new Date().toISOString();
   let passwordsRemoved = 0;
   sqlite.exec('BEGIN IMMEDIATE');

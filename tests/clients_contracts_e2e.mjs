@@ -234,6 +234,32 @@ try {
   await general({ maxAgeYears: 80 });
   await special(uno, {});
   check(await stored('Agenzia Uno') === '{}', 'ritorno alle regole generali');
+  // Due persone salvano le stesse regole: la seconda, partita da quelle vecchie, è rifiutata e non cambia niente
+  const readRules = async () => { const s = (await A.call('GET', '/api/suppliers')).body.suppliers.find((x) => x.id === X.id); return { rules: s.rules, general: s.rulesVersion, uno: s.affiliations.find((a) => a.name === 'Agenzia Uno').rulesVersion, due: s.affiliations.find((a) => a.name === 'Agenzia Due').rulesVersion }; };
+  const saveOf = (key) => (rules, rulesVersion) => A.call('PUT', `/api/suppliers/${X.id}${key}`, { rules, rulesVersion });
+  const [saveGeneral, saveUno] = [saveOf(''), saveOf(`/affiliations/a:${uno.id}`)];
+  const refused = (r) => r.status === 409 && r.body.code === 'REGOLE_CAMBIATE' && r.body.field === 'rulesVersion';
+  let read = await readRules();
+  const first = await saveUno({ maxAgeYears: 70 }, read.uno);
+  const second = await saveUno({ maxAgeYears: 71 }, read.uno);
+  check(first.status === 200 && refused(second) && await stored('Agenzia Uno') === '{"maxAgeYears":70}', 'regole di un\'affiliazione, prima senza differenze: il secondo salvataggio è rifiutato', JSON.stringify([first.body, second.body]));
+  check((await readRules()).due === read.due, 'le regole di un\'altra affiliazione non sono cambiate per questo');
+  read = await readRules();
+  await saveUno({}, read.uno);
+  check(refused(await saveUno({ maxAgeYears: 72 }, read.uno)) && await stored('Agenzia Uno') === '{}', 'differenze tolte intanto da un altro: rifiutato');
+  read = await readRules();
+  await saveGeneral({ maxAgeYears: 81 }, read.general);
+  const late = await saveGeneral({ maxAgeYears: 82 }, read.general);
+  check(refused(late) && (await readRules()).rules.maxAgeYears === 81, 'regole generali: il secondo salvataggio è rifiutato', JSON.stringify(late.body));
+  check(refused(await saveUno({ maxAgeYears: 72 }, read.uno)), 'affiliazione scritta sulle regole generali di prima: rifiutata');
+  read = await readRules();
+  const together = await Promise.all([83, 84, 85].map((maxAgeYears) => saveGeneral({ maxAgeYears }, read.general)));
+  check(together.filter((r) => r.status === 200).length === 1 && together.filter(refused).length === 2, 'tre salvataggi nello stesso momento: ne passa uno solo', together.map((r) => r.status).join());
+  read = await readRules();
+  await A.call('PUT', `/api/suppliers/${X.id}`, { name: 'Fornitore Rinominato' });
+  check((await saveGeneral({ maxAgeYears: 80 }, read.general)).status === 200, 'nome cambiato intanto: le regole si salvano');
+  await A.call('PUT', `/api/suppliers/${X.id}`, { name: X.name });
+  check((await general({ maxAgeYears: 80 }))?.status !== 409 && (await special(uno, {})).status === 200, 'senza la versione letta si salva come prima');
   // Unione ed eliminazione non lasciano differenze sospese
   const Y = (await A.call('POST', '/api/suppliers', { name: 'Fornitore Conteso Bis' })).body.supplier;
   await A.call('PUT', `/api/suppliers/${Y.id}/affiliations/a:${uno.id}`, { rules: { maxAgeYears: 65 } });

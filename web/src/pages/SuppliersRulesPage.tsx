@@ -36,6 +36,7 @@ interface SupplierRow {
   pec: string | null;
   telefono: string | null;
   rules: Record<string, any>;
+  rulesVersion: string;
   stats: { total: number; koCount: number; okCount: number };
   cte?: { expired: number; expiring: number; total: number };
 }

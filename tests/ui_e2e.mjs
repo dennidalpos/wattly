@@ -1072,7 +1072,7 @@ try {
       check(blocked.join() === 'false,true,true', 'verifica dalla pratica: regole del mandato scelto, senza mandato le generali', blocked.join());
       await p.choose('Mandato', String(mandates[0].id));
       await outdated('verifica dalla pratica', '/validate-rules/', () => p.click('button', 'Verifica regole'), () => p.choose('Mandato', String(mandates[1].id)), 'Regole di Agenzia');
-      // Vede tutti i clienti ma non gestisce i mandati: sul cliente di un altro non si propone il proprio
+      // Vede tutti i clienti ma non gestisce i mandati: sul cliente di un altro sceglie tra quelli del suo agente, non tra i propri
       const { role: viewer } = (await A.call('POST', '/api/roles', { name: 'Vede tutti', permissions: ['clients.all'] })).body;
       await A.call('POST', '/api/users', { username: 'vedetutti', password: 'AgenteProva2027', fullName: 'Vede Tutti', roleId: viewer.id });
       const V = session(srv.base, 'UiTest/1.0');
@@ -1083,11 +1083,25 @@ try {
       await v.goto(`${srv.base}/clienti/${old.id}/pratiche?nuova=1`);
       await v.until("!!__t.field('Mandato')", 'pratica nuova');
       await v.settled();
-      const offered = await v.eval("[__t.field('Mandato').value, __t.field('Mandato').options.length].join()");
-      check(offered === ',1', 'cliente di un altro agente: il proprio mandato non si propone', offered);
+      const choices = "[...__t.field('Mandato').options].map((o) => o.text).join()";
+      const offered = await v.eval(choices);
+      check(offered === 'Nessun mandato,Agenzia Rossa,Agenzia Verde' && await v.eval("__t.field('Mandato').value === ''"), 'cliente di un altro agente: si sceglie tra i mandati del suo agente', offered);
       await v.choose('Fornitore', String(sold.id));
       await v.click('button', 'Verifica regole');
       await v.see('Regole generali');
+      // Anche correggendo la pratica dall'elenco e collegandone più di una
+      const theirs = (await F.call('POST', '/api/contracts', { clientId: old.id, supplierId: sold.id, commodity: 'LUCE', status: 'BOZZA' })).body.contract;
+      await v.goto(`${srv.base}/clienti/${old.id}/pratiche?pratica=${theirs.id}`);
+      await v.until("__t.field('Mandato')?.options.length > 1", 'mandati della pratica');
+      check(await v.eval(choices) === 'Nessun mandato,Agenzia Rossa,Agenzia Verde', 'pratica di un altro agente: mandati del suo agente', await v.eval(choices));
+      await v.goto(`${srv.base}/pratiche/contratti`);
+      await v.fill('Cerca pratiche', 'ANZIANA');
+      await v.until("document.querySelectorAll('main tbody tr').length === 1 && !!__t.css('main tbody input[type=checkbox]')", 'pratica trovata');
+      await v.click('css', 'main tbody input[type=checkbox]');
+      await v.until("!!__t.field('Mandato a cui collegare')", 'collegamento in blocco');
+      const bulk = await v.eval("[...__t.field('Mandato a cui collegare').options].map((o) => o.text).join('|')");
+      check(bulk.includes('Affiliato Prova · Agenzia Rossa|Affiliato Prova · Agenzia Verde') && !(await v.eval("__t.text().includes('Nessun mandato attivo')")), 'collegamento in blocco: mandati di tutti gli agenti, con il nome', bulk);
+      await F.call('DELETE', `/api/contracts/${theirs.id}`);
       // Verifica prima della firma: stessa scelta, solo perché le regole cambiano
       await p.goto(`${srv.base}/offerte/verifica?clientId=${old.id}`);
       await p.choose('Fornitore', String(sold.id));
@@ -1508,7 +1522,7 @@ try {
       await p.upload('main input[type=file]', [csv]);
       await p.until(`[...(__t.field('Portafoglio di')?.options || [])].some((o) => o.value === '${agents[1].id}')`, 'elenco dei portafogli');
       const offered = "[...__t.field('Mandato delle pratiche').options].map((o) => o.textContent).join()";
-      await late('importazione', `/api.mandates.userId=${agents[0].id}$/`, () => p.choose('Portafoglio di', String(agents[0].id)), () => p.choose('Portafoglio di', String(agents[1].id)),
+      await late('importazione', `/api.mandates.choices.userId=${agents[0].id}$/`, () => p.choose('Portafoglio di', String(agents[0].id)), () => p.choose('Portafoglio di', String(agents[1].id)),
         `${offered}.includes(${JSON.stringify(agents[1].label)}) && !${offered}.includes(${JSON.stringify(agents[0].label)})`);
 
       // Codice fiscale: se la ricerca del comune non riesce lo si dice
@@ -2454,6 +2468,174 @@ try {
         check(p.errors.length === 0 && q.errors.length === 0, 'da una base vuota: nessun errore JavaScript', p.errors[0] || q.errors[0]);
       } finally {
         empty.stop();
+        await removeData(dir);
+      }
+    }),
+
+    group('Mandati, regole e PDA di una pratica', async () => {
+      const dir = tempDataDir('wattly_mandati_');
+      const own = startServer(dir, 3433, { WATTLY_NO_PRIVATE: '1' });
+      try {
+        await own.ready();
+        const E = await adminSession(own.base, 'UiTest/1.0');
+        const p = await browser.newPage();
+        await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: CONTROL });
+        await p.signIn(own.base, 'admin', PASSWORD);
+        const closed = () => p.until("!document.querySelector('dialog[open]')", 'pannello chiuso');
+        const supplier = (await E.call('POST', '/api/suppliers', { name: 'Fornitore Prova' })).body.supplier;
+        const longName = 'Agenzia dal nome davvero molto lungo per la vendita di energia elettrica e gas naturale nelle province del Nord';
+        const agencies = [];
+        for (const name of [longName, 'Agenzia Breve']) agencies.push((await E.call('POST', '/api/mandates/agencies', { name, supplierIds: [supplier.id] })).body.agency);
+        const mandates = [];
+        for (const g of agencies) mandates.push((await E.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: g.id })).body.mandate);
+
+        // Fornitore aggiunto da un pannello: l'elenco non si rilegge, ma si vede già scelto e il resto del pannello non si perde
+        const picked = "[...document.querySelectorAll('dialog[open] label')].some((x) => x.textContent.includes('Aggiunto Uno') && x.querySelector('input')?.checked)";
+        await p.goto(`${own.base}/mandati/agenzie`);
+        await p.click('button', 'Nuova agenzia');
+        await p.fill('Ragione sociale agenzia / terzista', 'Agenzia Interrotta');
+        await p.fill('Altro fornitore…', 'Aggiunto Uno');
+        await p.eval('window.__fail = /^GET .api.suppliers$/; true');
+        await p.click('button', 'Aggiungi');
+        await p.until(picked, 'fornitore aggiunto e scelto nell\'agenzia');
+        await p.settled();
+        check(await p.eval(`${picked} && __t.field('Ragione sociale agenzia / terzista').value === 'Agenzia Interrotta' && __t.field('Altro fornitore…').value === ''`), 'agenzia: fornitore aggiunto già scelto anche se l\'elenco non si rilegge');
+        await p.click('button', 'Salva agenzia');
+        await closed();
+        const saved = (await E.call('GET', '/api/mandates/agencies')).body.agencies.find((a) => a.name === 'Agenzia Interrotta');
+        check(saved?.suppliers.map((s) => s.name).join() === 'Aggiunto Uno', 'agenzia: salvata con il fornitore aggiunto', JSON.stringify(saved));
+        await p.goto(`${own.base}/mandati/mandati`);
+        await p.click('button', 'Nuovo mandato');
+        await p.click('button', 'Diretto');
+        await p.fill('Note (provvigioni concordate, referente…)', 'Nota scritta prima');
+        await p.click('button', '+ Nuovo');
+        await p.fill('Nome del nuovo fornitore', 'Aggiunto Due');
+        await p.eval('window.__fail = /^GET .api.suppliers$/; true');
+        await p.click('button', 'Aggiungi');
+        await p.until("__t.field('Fornitore')?.selectedOptions?.[0].text === 'Aggiunto Due'", 'fornitore aggiunto e scelto nel mandato');
+        check(await p.eval("__t.field('Note (provvigioni concordate, referente…)').value === 'Nota scritta prima'"), 'mandato: fornitore aggiunto già scelto, il resto del pannello resta');
+        await p.eval('window.__fail = null; true');
+        await p.click('button', 'Salva mandato');
+        await closed();
+
+        // Due persone cambiano le stesse regole: la seconda lo sa, e la pagina mostra quelle di adesso
+        const clash = async (key, url, theirs, seen) => {
+          await p.goto(`${own.base}/offerte/regole?fornitore=${supplier.id}`);
+          await p.choose('Regole di', key);
+          await p.click('button', 'Modifica regole');
+          await p.eval("[...document.querySelectorAll('dialog[open] details')].forEach((d) => { d.open = true; })");
+          await p.fill('Età massima del cliente (anni)', '77');
+          await E.call('PUT', url, { rules: { maxAgeYears: theirs } });
+          await p.click('button', 'Salva regole');
+          await p.see('Le tue modifiche non sono state salvate');
+          await closed();
+          await p.see(seen);
+          check(await p.eval(`__t.field('Regole di').value === '${key}' && !__t.text().includes('oltre 77 anni') && !__t.text().includes('Regole salvate')`), `regole ${key || 'generali'}: salvate intanto da un altro, avviso e regole di adesso`);
+          // Riscritte sulle regole di adesso si salvano
+          await p.click('button', 'Modifica regole');
+          await p.eval("[...document.querySelectorAll('dialog[open] details')].forEach((d) => { d.open = true; })");
+          await p.fill('Età massima del cliente (anni)', '78');
+          await p.click('button', 'Salva regole');
+          await p.see('oltre 78 anni');
+        };
+        await clash('', `/api/suppliers/${supplier.id}`, 64, 'oltre 64 anni');
+        await clash(`a:${agencies[1].id}`, `/api/suppliers/${supplier.id}/affiliations/a:${agencies[1].id}`, 65, 'oltre 65 anni');
+
+        // Tornare indietro da «Solo collegamento» non si può senza il modulo: si chiede prima
+        const adapterOf = async (id) => (await E.call('GET', '/api/portal/admin/portals')).body.portals.find((x) => x.id === id).adapter;
+        const dataId = addDataPortal(dir, { name: 'Portale Letto', config: { plansPage: '/piani-miei' } });
+        const toLink = async () => {
+          await p.goto(`${own.base}/mandati/portali`);
+          await p.click('button', 'Modifica Portale Letto');
+          await p.until("document.querySelectorAll('#portal-form input[type=radio]').length === 2", 'tipo di portale');
+          await p.eval("document.querySelector('#portal-form input[type=radio]').click()");
+          await p.click('button', 'Salva portale');
+        };
+        await toLink();
+        await p.see('non potrai tornare a Lettura dei dati');
+        await p.click('button', 'Annulla');
+        check(await p.eval("!!document.querySelector('#portal-form')") && await adapterOf(dataId) === 'filament-report', 'portale, senza modulo: con Annulla non si salva niente');
+        await p.click('button', 'Salva portale');
+        await p.click('button', 'Passa a Solo collegamento');
+        await closed();
+        check(await adapterOf(dataId) === 'solo-link', 'portale, senza modulo: con la conferma diventa solo collegamento');
+        await p.click('button', 'Modifica Portale Letto');
+        await p.click('button', 'Salva portale');
+        await closed();
+        check(true, 'portale già di solo collegamento: nessuna domanda');
+        const db = new DatabaseSync(path.join(dir, 'wattly.db'));
+        db.exec('PRAGMA busy_timeout = 5000;');
+        db.prepare("UPDATE portals SET adapter = 'filament-report' WHERE id = ?").run(dataId);
+        db.close();
+        // Risposte cambiate in arrivo: con un modulo installato, e un modello di PDA (quelli veri stanno nei moduli privati)
+        const answer = (test, change) => p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+          const real = window.fetch;
+          window.fetch = async (url, o) => {
+            const r = await real(url, o);
+            if (!${test}.test(String(url?.url || url))) return r;
+            return new Response(JSON.stringify((${change})(await r.json())), { status: r.status, headers: { 'Content-Type': 'application/json' } });
+          };
+        })()` });
+        await answer('/\\/api\\/portal$/', '(x) => ({ ...x, connector: !window.__noModule })');
+        await toLink();
+        await closed();
+        check(await adapterOf(dataId) === 'solo-link', 'portale, con il modulo: si può tornare indietro, nessuna domanda');
+
+        // PDA aperta da una pratica: la sua fornitura è già scelta, l'affiliazione si legge per intero
+        const model = (id, commodities) => ({ id, supplierSlug: supplier.slug, supplierLabel: 'Fornitore Prova', label: `Modulo ${id}`, segment: 'privati', commodities, mode: 'overlay', notes: [], sourceFileName: `${id}.pdf`, available: true });
+        await answer('/\\/api\\/pda\\/templates$/', `() => (${JSON.stringify({ templates: [model('luce', ['LUCE']), model('gas', ['GAS']), model('dual', ['LUCE', 'GAS'])] })})`);
+        await answer('/\\/api\\/pda\\/context\\//', `(x) => ({ ...x, affiliations: ${JSON.stringify({ [supplier.slug]: agencies.map((a) => ({ key: `a:${a.id}`, name: a.name })) })} })`);
+        const client = (await E.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'DUE', nome: 'FORNITURE' })).body.client;
+        const points = [];
+        for (const [commodity, code] of [['LUCE', 'IT001E11112222'], ['LUCE', 'IT001E33334444'], ['GAS', '00881111222233'], ['GAS', '00883333444455']]) points.push((await E.call('POST', '/api/supply-points', { clientId: client.id, commodity, code })).body.supplyPoint.id);
+        const contractOf = async (x) => (await E.call('POST', '/api/contracts', { clientId: client.id, supplierId: supplier.id, mandateId: mandates[0].id, status: 'BOZZA', offerName: 'Offerta Prova', ...x })).body.contract.id;
+        const power = await contractOf({ commodity: 'LUCE', supplyPointId: points[1] });
+        const gas = await contractOf({ commodity: 'GAS', supplyPointId: points[3] });
+        const dual = await contractOf({ commodity: 'DUAL', supplyPointId: points[1], mandateId: null });
+        const shown = async (contract) => {
+          await p.goto(`${own.base}/offerte/pda?clientId=${client.id}${contract ? `&pratica=${contract}` : ''}`);
+          await p.until("!!document.querySelector('input[name=pda]:checked') && !!__t.field('Fornitura luce')", 'modulo proposto');
+          return p.eval("[[...document.querySelectorAll('input[name=pda]')].findIndex((x) => x.checked), __t.field('Fornitura luce').value, __t.field('Fornitura gas').value].join()");
+        };
+        const proposed = [await shown(), await shown(dual), await shown(gas), await shown(power)];
+        check(proposed.join(' ') === `0,auto,auto 2,${points[1]},auto 1,auto,${points[3]} 0,${points[1]},auto`, 'PDA di una pratica: modulo e fornitura sono i suoi', proposed.join(' '));
+        await p.until("__t.field('POD')?.value === 'IT001E33334444'", 'POD della pratica');
+        await p.choose('Fornitura luce', 'auto');
+        await p.until("__t.field('POD')?.value === 'IT001E11112222'", 'fornitura cambiata a mano');
+        check(await p.eval("__t.field('Fornitura luce').value === 'auto'"), 'PDA di una pratica: la fornitura si può cambiare');
+        for (const width of [390, 1024, 1280, 1440]) {
+          await p.size(width, 800);
+          const [whole, wide] = await p.eval(`(() => {
+            const line = [...document.querySelectorAll('main p span')].find((x) => x.textContent === ${JSON.stringify(`Della pratica: ${longName}`)});
+            return [Boolean(line) && line.scrollWidth <= line.clientWidth + 1, document.documentElement.scrollWidth <= window.innerWidth];
+          })()`);
+          check(whole && wide, `PDA a ${width} px: l'affiliazione della pratica si legge per intero`, JSON.stringify([whole, wide]));
+        }
+
+        // Barra dei passi con gli stati più lunghi: si leggono per intero e la pagina non scorre di lato
+        for (const m of (await E.call('GET', '/api/mandates')).body.mandates.filter((x) => x.kind === 'AGENZIA')) await E.call('PUT', `/api/mandates/${m.id}`, { status: 'SOSPESO' });
+        const readId = addDataPortal(dir, { name: 'Portale Attivo' });
+        addDataPortal(dir, { name: 'Portale Senza Agenzia' });
+        const inactive = (await E.call('POST', '/api/mandates/agencies', { name: 'Agenzia Con Portale', portalId: readId })).body.agency;
+        await E.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: inactive.id });
+        for (const a of (await E.call('GET', '/api/mandates/agencies')).body.agencies) await E.call('PUT', `/api/mandates/agencies/${a.id}`, { active: false });
+        await p.goto(`${own.base}/mandati/mandati`);
+        await p.eval('window.__noModule = true; true');
+        await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__noModule = true;' });
+        const bar = "document.querySelector('nav[aria-label=\"Passi da seguire\"]')";
+        for (const width of [390, 1024, 1280, 1440]) {
+          await p.size(width, 800);
+          await p.goto(`${own.base}/mandati/mandati`);
+          await p.until(`!!${bar}`, 'barra dei passi');
+          const [cut, texts, wide] = await p.eval(`(() => {
+            const all = [...${bar}.querySelectorAll('li a span span')].filter((x) => !x.className.includes('sr-only'));
+            return [all.filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent), all.map((x) => x.textContent).join('|'), document.documentElement.scrollWidth <= window.innerWidth];
+          })()`);
+          check(cut.length === 0 && wide && ['Non servono: mandato diretto', 'da abbinare a un\'agenzia', 'Collegamento non installato'].every((x) => texts.includes(x)), `passi di Mandati e portali a ${width} px: stati interi, senza scorrere di lato`, JSON.stringify([cut, texts, wide]));
+        }
+        check(p.errors.length === 0, 'mandati, regole e PDA: nessun errore JavaScript', p.errors[0]);
+      } finally {
+        own.stop();
         await removeData(dir);
       }
     }),

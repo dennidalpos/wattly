@@ -8,6 +8,8 @@ export interface SupplierAffiliation extends Affiliation {
   own: boolean;
   /** Regole fissate al posto di quelle generali del fornitore: una può essere oggi uguale alla generale */
   differences: RuleDifferences;
+  /** Impronta delle regole lette: si rimanda salvando */
+  rulesVersion: string;
   ownZones: boolean;
   /** Tabelle di comuni e REMI che valgono per questa affiliazione */
   territorialSources: Array<{ file: string; date: string }>;

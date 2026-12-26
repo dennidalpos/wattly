@@ -179,6 +179,21 @@ try {
   bulk = await L.call('POST', '/api/contracts/bulk-mandate', { contractIds: [ct.body.contract.id], mandateId: own.body.mandate.id });
   check(bulk.body.updated === 0 && bulk.body.skippedNotFound === 1, 'contracts of another agent untouched', JSON.stringify(bulk.body));
 
+  // Mandates to choose from: those of the client's agent for whoever sees all clients, only the fields needed to choose
+  const { role } = (await A.call('POST', '/api/roles', { name: 'Vede tutti', permissions: ['clients.all'] })).body;
+  await A.call('POST', '/api/users', { username: 'vede', fullName: 'Vede Tutti', password: 'Provvisoria3', roleId: role.id });
+  const V = session(srv.base, 'AuthTest/1.0');
+  await V.login('vede', 'Provvisoria3', 'VedePass2027');
+  const marioId = u.body.user.id;
+  await M.call('PUT', `/api/mandates/${agMandate.body.mandate.id}`, { notes: 'Nota riservata', codes: [{ code: 'SEGRETO-1' }], levels: [{ level: '9,9' }] });
+  const choices = async (who, q = '') => (await who.call('GET', `/api/mandates/choices${q}`)).body.mandates;
+  const seen = await choices(V, `?active=1&userId=${marioId}`);
+  check(seen.length === 1 && seen[0].id === agMandate.body.mandate.id && Object.keys(seen[0]).sort().join() === 'id,label,status,suppliers,userId,userName' && !/riservata|SEGRETO|9,9/.test(JSON.stringify(seen)),
+    'whoever sees all clients: the agent\'s mandates with only what is needed to choose one', JSON.stringify(seen));
+  check((await V.call('GET', `/api/mandates?userId=${marioId}`)).body.mandates.length === 0, 'whoever sees all clients: the full list is still only their own');
+  const forLuigi = [await choices(L), await choices(L, `?userId=${marioId}`), await choices(L, '?userId=1&active=1')];
+  check(forLuigi.every((x) => x.length === 1 && x[0].id === own.body.mandate.id), 'agent without clients.all: only their own mandates, whoever is asked for', JSON.stringify(forLuigi));
+
   if (c.ok) console.log('AUTH E2E: TUTTO OK');
   else process.exitCode = 1;
 } catch (e) {

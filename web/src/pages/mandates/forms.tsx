@@ -4,23 +4,22 @@ import { api, can, fieldErrorOf, type FieldError } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { ViesCheck } from '../../components/records/ViesCheck';
 import { usePortal } from '../../context/PortalContext';
+import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Checkbox, Button, choiceClass, Field, fieldErrorClass, IconButton, InfoTip, Input, Notice, Select, SidePanel, useFormSnapshot, usePanelClose, useToast } from '../../components/ui';
-import { useMandateData, type Agency, type Mandate, type Sup } from './data';
+import { useMandateData, type Agency, type Mandate } from './data';
 import { EXAMPLE } from '../../lib/examples';
 import { tr } from '../../i18n';
 
 /** Selettore fornitore con inserimento di un fornitore nuovo (disponibile a tutti gli utenti). */
 function SupplierPicker({ value, onChange, error }: { value: string; onChange: (v: string) => void; error?: string }) {
-  const { suppliers, reload } = useMandateData();
+  const { supplierChoices, addSupplier } = useMandateData();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [err, setErr] = useState('');
   const create = async () => {
     setErr('');
     try {
-      const r = await api<{ supplier: Sup }>('/api/suppliers', { method: 'POST', body: JSON.stringify({ name }) });
-      await reload();
-      onChange(String(r.supplier.id));
+      onChange(String((await addSupplier(name)).id));
       setAdding(false);
       setName('');
     } catch (e) { setErr((e as Error).message); }
@@ -41,7 +40,7 @@ function SupplierPicker({ value, onChange, error }: { value: string; onChange: (
     <div className="flex gap-1">
       <Select required value={value} onChange={(e) => onChange(e.target.value)} aria-label={tr('Fornitore')} aria-invalid={error ? true : undefined} aria-describedby={error ? 'mandate-supplier-error' : undefined} className={error ? fieldErrorClass : ''}>
         <option value="">{tr('— scegli —')}</option>
-        {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        {supplierChoices.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
       </Select>
       <Button onClick={() => setAdding(true)} title={tr('Fornitore non in elenco')} className="whitespace-nowrap">{tr('+ Nuovo')}</Button>
     </div>
@@ -54,7 +53,7 @@ interface LevelRow { supplierId: string; level: string; validFrom: string }
 export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () => void }) {
   const { user } = useAuth();
   const canAll = can(user, 'mandates.manage');
-  const { agencies, suppliers, users, portals, reload } = useMandateData();
+  const { agencies, supplierChoices, users, portals, reload } = useMandateData();
   const toast = useToast();
   const [f, setF] = useState({
     userId: String(m?.userId ?? user?.id ?? ''),
@@ -95,7 +94,7 @@ export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () =>
   const agencyErr = err?.field === 'agencyId' ? err.text : '';
   const supplierErr = err?.field === 'supplierId' ? err.text : '';
   // Fornitori a cui legare un codice: quelli dell'agenzia (tutti se non indicati); nel mandato diretto il codice vale per il fornitore
-  const codeSuppliers = f.kind === 'AGENZIA' ? (agency?.suppliers.length ? agency.suppliers : suppliers) : [];
+  const codeSuppliers = f.kind === 'AGENZIA' ? (agency?.suppliers.length ? agency.suppliers : supplierChoices) : [];
   // Con un portale che manda i dati gli importi arrivano da lì: il livello non serve
   const portal = agencyKind ? portals.find((p) => p.id === agency?.portalId) : undefined;
   const manual = !portal || Boolean(portal.linkOnly);
@@ -217,7 +216,7 @@ export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () =>
 export function AgencyPanel({ a, onClose, onSaved }: { a: Agency | null; onClose: () => void; onSaved?: (id: number) => void }) {
   const { user } = useAuth();
   const canAll = can(user, 'mandates.manage');
-  const { suppliers, portals, reload } = useMandateData();
+  const { supplierChoices, addSupplier, portals, reload } = useMandateData();
   const toast = useToast();
   const [f, setF] = useState({
     name: a?.name || '', partitaIva: a?.partitaIva || '', referente: a?.referente || '', email: a?.email || '', telefono: a?.telefono || '',
@@ -231,13 +230,12 @@ export function AgencyPanel({ a, onClose, onSaved }: { a: Agency | null; onClose
   const close = usePanelClose(dirty, onClose);
   const errOf = (k: string) => err?.field === k && err.text;
   const toggle = (id: number) => setSel((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const addSupplier = async () => {
+  const addNew = async () => {
     if (!newSup.trim()) return;
     setErr(null);
     try {
-      const r = await api<{ supplier: Sup }>('/api/suppliers', { method: 'POST', body: JSON.stringify({ name: newSup }) });
-      await reload();
-      setSel((p) => new Set(p).add(r.supplier.id));
+      const { id } = await addSupplier(newSup);
+      setSel((p) => new Set(p).add(id));
       setNewSup('');
     } catch (e) { setErr({ field: 'supplier', text: (e as Error).message }); }
   };
@@ -274,15 +272,15 @@ export function AgencyPanel({ a, onClose, onSaved }: { a: Agency | null; onClose
         <div className="col-span-2">
           <div className="font-semibold text-slate-600 mb-1">{tr('Fornitori offerti dall\'agenzia')}</div>
           <div className="flex flex-wrap gap-1.5">
-            {suppliers.map((s) => (
+            {supplierChoices.map((s) => (
               <label key={s.id} className={`px-2 py-1 rounded-md border cursor-pointer ${sel.has(s.id) ? 'bg-sky-50 border-sky-400 text-brand-strong font-medium' : 'border-field'}`}>
                 <input type="checkbox" className="mr-1" checked={sel.has(s.id)} onChange={() => toggle(s.id)} />{s.name}
               </label>
             ))}
           </div>
           <div className="mt-1.5 flex gap-1">
-            <Input value={newSup} onChange={(e) => setNewSup(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void addSupplier(); } }} placeholder={tr('Altro fornitore…')} aria-label={tr('Altro fornitore…')} />
-            <Button onClick={addSupplier}>{tr('Aggiungi')}</Button>
+            <Input value={newSup} onChange={(e) => setNewSup(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void addNew(); } }} placeholder={tr('Altro fornitore…')} aria-label={tr('Altro fornitore…')} />
+            <Button onClick={addNew}>{tr('Aggiungi')}</Button>
           </div>
           {err?.field === 'supplier' && <p role="alert" className="mt-1 text-rose-700 font-medium">{err.text}</p>}
         </div>
@@ -331,6 +329,7 @@ export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; on
   const { connector } = usePortal();
   const { agencies } = useMandateData();
   const toast = useToast();
+  const confirm = useConfirm();
   const [f, setF] = useState({
     name: p?.name || '',
     baseUrl: p?.baseUrl || 'https://',
@@ -376,6 +375,12 @@ export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; on
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Senza il modulo il server non lascia tornare alla lettura dei dati
+    if (p && p.adapter !== LINK_ONLY && !sync && !connector && !(await confirm({
+      title: tr('Passare "{{name}}" a Solo collegamento?', { name: p.name }),
+      message: tr('Su questo server il modulo che legge i dati dei portali non è installato: dopo il salvataggio non potrai tornare a Lettura dei dati finché non viene installato. Le pratiche già lette restano.'),
+      confirmLabel: tr('Passa a Solo collegamento'), danger: true
+    }))) return;
     setErr(null); setBusy(true);
     const body = {
       name: f.name, baseUrl: f.baseUrl, adapter, active: f.active,

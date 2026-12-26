@@ -20,7 +20,7 @@ import { tr } from '../../i18n';
 import { localDay } from '@shared/local-day';
 
 type Row = Record<string, any>;
-export interface MandateOpt { id: number; userId: number; label: string; kind: 'DIRETTO' | 'AGENZIA'; suppliers: Array<{ id: number; name: string }> }
+export interface MandateOpt { id: number; label: string; suppliers: Array<{ id: number; name: string }> }
 export interface SupplierOpt { id: number; slug: string; name: string }
 
 /** Pratica nuova: fornitore e stato si scelgono, non si propongono, così non si salvano per sbaglio. */

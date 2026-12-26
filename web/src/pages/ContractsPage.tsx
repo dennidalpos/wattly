@@ -56,7 +56,7 @@ export function ContractsPage() {
   const [bulkBusy, setBulkBusy] = useState(false);
 
   useEffect(() => {
-    api<{ mandates: MandateOption[] }>('/api/mandates').then((r) => setMandates(r.mandates.filter((m) => m.status !== 'CESSATO'))).catch(() => setMandates([]));
+    api<{ mandates: MandateOption[] }>('/api/mandates/choices').then((r) => setMandates(r.mandates)).catch(() => setMandates([]));
   }, []);
 
   const load = async () => {

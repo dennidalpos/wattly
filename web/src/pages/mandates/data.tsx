@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, can } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import type { SupplierForm } from '../suppliers/forms';
@@ -37,6 +37,10 @@ interface MandateData {
   agencies: Agency[];
   portals: PortalOpt[];
   suppliers: Supplier[];
+  /** Fornitori tra cui scegliere: quelli in elenco e quelli appena aggiunti da un pannello, anche se l'elenco non si è riletto */
+  supplierChoices: Sup[];
+  /** Nuovo fornitore scritto in un pannello, o quello che c'è già con lo stesso nome */
+  addSupplier: (name: string) => Promise<Sup>;
   users: UserOpt[];
   reload: () => Promise<void>;
 }
@@ -52,6 +56,7 @@ export function MandateDataProvider({ children }: { children: React.ReactNode })
   const [agencies, setAgencies] = useState<Agency[]>([]);
   const [portals, setPortals] = useState<PortalOpt[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [added, setAdded] = useState<Sup[]>([]);
   const [users, setUsers] = useState<UserOpt[]>([]);
 
   const reload = useCallback(async () => {
@@ -69,11 +74,18 @@ export function MandateDataProvider({ children }: { children: React.ReactNode })
     } catch (e) { setError((e as Error).message); } finally { setLoading(false); }
   }, []);
   useEffect(() => { void reload(); }, [reload]);
+  const addSupplier = useCallback(async (name: string) => {
+    const { supplier } = await api<{ supplier: Sup }>('/api/suppliers', { method: 'POST', body: JSON.stringify({ name }) });
+    setAdded((p) => [...p, supplier]);
+    void reload();
+    return supplier;
+  }, [reload]);
+  const supplierChoices = useMemo<Sup[]>(() => [...suppliers, ...added.filter((a, i) => ![...suppliers, ...added.slice(0, i)].some((s) => s.id === a.id))], [suppliers, added]);
   useEffect(() => {
     if (canAll) api<{ users: UserOpt[] }>('/api/users/assignable').then((r) => setUsers(r.users)).catch(() => setUsers([]));
   }, [canAll]);
 
-  return <Ctx.Provider value={{ loading, error, mandates, agencies, portals, suppliers, users, reload }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ loading, error, mandates, agencies, portals, suppliers, supplierChoices, addSupplier, users, reload }}>{children}</Ctx.Provider>;
 }
 
 export function useMandateData(): MandateData {

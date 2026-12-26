@@ -24,12 +24,10 @@ export function contractAffiliation(contract: Row, agentId: number): AgentAffili
  * or the only one through which the agent sells the supplier. When none is certain the name stays empty (written in the review).
  * The name in Settings → Organization is used only when there is no agency.
  */
-function pdaSeller(agentId: number, opts: PdaContextOptions, contracts: Row[], user: AuthUser): { agency: string; code: string } {
+function pdaSeller(agentId: number, opts: PdaContextOptions, contract: Row | undefined, user: AuthUser): { agency: string; code: string } {
   const slug = opts.template?.supplierSlug;
   const organization = () => process.env.PDA_AGENCY_NAME || getSettings().agencyName || '';
   if (slug) {
-    const contractId = assertContractOfClient(opts.contractId, opts.clientId);
-    const contract = contracts.find((c) => c.id === contractId && c.supplier_slug === slug);
     const ofContract = contract ? contractAffiliation(contract, agentId) : null;
     const own = agentAffiliations(agentId, slug);
     const asked = opts.affiliation && opts.affiliation !== ofContract?.key ? pdaAffiliations(agentId, slug, user).find((a) => a.key === opts.affiliation) : null;
@@ -44,6 +42,14 @@ function pdaSeller(agentId: number, opts: PdaContextOptions, contracts: Row[], u
 }
 
 type Row = Record<string, any>;
+
+/** Contract the PDA is made from, only when it is of the template's supplier. */
+function sourceContract(opts: PdaContextOptions, contracts: Row[]): Row | undefined {
+  const slug = opts.template?.supplierSlug;
+  if (!slug) return undefined;
+  const id = assertContractOfClient(opts.contractId, opts.clientId);
+  return contracts.find((c) => c.id === id && c.supplier_slug === slug);
+}
 
 const up = (v: unknown): string => (v === null || v === undefined ? '' : String(v).trim().toUpperCase());
 const raw = (v: unknown): string => (v === null || v === undefined ? '' : String(v).trim());
@@ -144,7 +150,7 @@ export interface PdaContextOptions {
   luceSpId?: number | null;
   gasSpId?: number | null;
   template?: PdaTemplate;
-  /** Pratica da cui nasce la PDA: nome dell'agenzia e codice agente sono quelli del suo mandato */
+  /** Pratica da cui nasce la PDA: l'offerta è la sua, nome dell'agenzia e codice agente quelli del suo mandato */
   contractId?: unknown;
   /** Affiliazione scelta nella pagina, prima di quella della pratica */
   affiliation?: string;
@@ -171,9 +177,15 @@ export function loadPdaContext(clientId: number): PdaContext {
   return { client, supplyPoints, contracts };
 }
 
-/** Offerta proposta: contratto più recente con lo stesso fornitore sull'utenza, poi qualunque contratto del fornitore; i KO per ultimi. */
-function pickOffer(contracts: Row[], spId: number | null | undefined, commodity: 'LUCE' | 'GAS', supplierSlug?: string): { offer: string; cte: string } {
+/**
+ * Offerta proposta: quella della pratica da cui nasce la PDA (`source`), se è di questa fornitura; altrimenti il contratto più recente
+ * con lo stesso fornitore sull'utenza, poi qualunque contratto del fornitore; i KO per ultimi.
+ */
+function pickOffer({ contracts, supplyPoints }: PdaContext, spId: number | undefined, commodity: 'LUCE' | 'GAS', supplierSlug?: string, source?: Row): { offer: string; cte: string } {
   const sameCommodity = (c: Row) => c.commodity === commodity || c.commodity === 'DUAL';
+  // Una pratica dual può indicare solo l'altra fornitura: l'offerta vale per tutte e due
+  const sourceSp = source && supplyPoints.find((s) => s.id === source.supply_point_id && s.commodity === commodity);
+  if (source && sameCommodity(source) && (!sourceSp || sourceSp.id === spId)) return { offer: up(source.offer_name), cte: up(source.cte_code) };
   const bySupplier = supplierSlug ? contracts.filter((c) => c.supplier_slug === supplierSlug && sameCommodity(c)) : [];
   const best = (list: Row[]) => list.find((c) => spId && c.supply_point_id === spId) || list[0];
   const pick = best(bySupplier.filter((c) => c.status !== 'KO')) || best(bySupplier);
@@ -200,7 +212,8 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
   const pad = (n: number) => String(n).padStart(2, '0');
   const oggi = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
 
-  const seller = pdaSeller(agentOf(c, user).id, opts, ctx.contracts, user);
+  const source = sourceContract(opts, ctx.contracts);
+  const seller = pdaSeller(agentOf(c, user).id, opts, source, user);
   const nome = up(c.nome);
   const cognome = up(c.cognome);
   const rappNome = [up(c.rapp_nome), up(c.rapp_cognome)].filter(Boolean).join(' ');
@@ -242,8 +255,8 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
   const la = spAddr(luce);
   const ga = spAddr(gas);
   const usi = parseUsi(gas?.gas_usi_json);
-  const luceOffer = pickOffer(ctx.contracts, luce?.id, 'LUCE', opts.template?.supplierSlug);
-  const gasOffer = pickOffer(ctx.contracts, gas?.id, 'GAS', opts.template?.supplierSlug);
+  const luceOffer = pickOffer(ctx, luce?.id, 'LUCE', opts.template?.supplierSlug, source);
+  const gasOffer = pickOffer(ctx, gas?.id, 'GAS', opts.template?.supplierSlug, source);
   const mercato = (sp: Row | undefined) => String(sp?.mercato_attuale || '');
   const residente = (sp: Row | undefined): boolean | undefined =>
     !sp || !sp.tipologia_cliente ? undefined : sp.tipologia_cliente === 'dom_res';
