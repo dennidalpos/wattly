@@ -129,6 +129,8 @@ portalRouter.post('/:portalId/sync', (req, res) => {
   const portalId = Number(req.params.portalId);
   const a = getAccount(req.user!.id, portalId);
   if (!a) { res.status(400).json({ error: 'Collega prima il tuo account del portale (Mandati e portali → I miei accessi)' }); return; }
+  // Collegamento arrivato da un altro utente: il nome utente è ancora da scrivere
+  if (!a.username) { res.status(400).json({ error: 'Accedi prima al portale con le tue credenziali: in I miei accessi premi Cambia credenziali' }); return; }
   const password = typeof req.body?.password === 'string' && req.body.password ? String(req.body.password) : undefined;
   if (!a.secret_enc && !password) { res.status(400).json({ error: 'Password del portale richiesta', code: 'PASSWORD_REQUIRED' }); return; }
   const steps = Array.isArray(req.body?.steps) ? req.body.steps : undefined;

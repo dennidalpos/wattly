@@ -1,5 +1,5 @@
 // Utenti, ruoli e permessi (Fase 32): schede utente con campi separati, ruoli personalizzati e permessi, codici agente
-// per mandato (nessuno, uno o più), trasferimento con mandati e senza la password del portale, completamento delle schede dai documenti (livello esteso).
+// per mandato (nessuno, uno o più), trasferimento con mandati e senza le credenziali del portale, completamento delle schede dai documenti (livello esteso).
 // Cartella dati temporanea, dati inventati. Uso (da app/): node tests/users_roles_e2e.mjs
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -322,7 +322,7 @@ try {
   const [mineToMove, asked] = [await A.call('DELETE', `/api/users/${other.id}`), await U.call('DELETE', `/api/users/${other.id}`)];
   check(mineToMove.status === 409 && /in Passaggio clienti/.test(mineToMove.body.error) && asked.status === 409 && /chiedi a chi può riassegnarli/.test(asked.body.error), 'eliminare un utente con clienti: ognuno legge cosa può fare', asked.body.error);
 
-  // Passaggio con i mandati: il collegamento al portale passa, la password salvata no
+  // Passaggio con i mandati: il collegamento al portale passa, nome utente e password no
   const from = await newUser('cedeportale', role('agent').id), to = await signedIn('riceveportale', role('agent').id);
   const withDb = (fn) => { const d = new DatabaseSync(path.join(DATA, 'wattly.db')); d.exec('PRAGMA busy_timeout = 5000;'); try { return fn(d); } finally { d.close(); } };
   const day = '2026-01-10T08:00:00.000Z';
@@ -338,8 +338,8 @@ try {
     account: { ...d.prepare('SELECT user_id, username, secret_enc, auto_sync, last_sync_at FROM portal_accounts WHERE portal_id = ?').get(portalId) },
     rows: ['portal_contracts', 'commission_plans'].map((t) => d.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE portal_id = ? AND user_id = ?`).get(portalId, to.id).n).join()
   }));
-  check(r.body.portalAccounts === 1 && moved2.account.user_id === to.id && moved2.account.username === 'agente.prova' && moved2.account.last_sync_at === day && moved2.rows === '1,1', 'passaggio con mandati: collegamento, righe e piani passano', JSON.stringify(moved2));
-  check(moved2.account.secret_enc === null && moved2.account.auto_sync === 0, 'passaggio con mandati: la password del portale non passa', JSON.stringify(moved2.account));
+  check(r.body.portalAccounts === 1 && moved2.account.user_id === to.id && moved2.account.last_sync_at === day && moved2.rows === '1,1', 'passaggio con mandati: collegamento, righe e piani passano', JSON.stringify(moved2));
+  check(moved2.account.username === '' && moved2.account.secret_enc === null && moved2.account.auto_sync === 0, 'passaggio con mandati: nome utente e password del portale non passano', JSON.stringify(moved2.account));
   const link = (await to.call('GET', '/api/portal')).body.portals?.find((x) => x.id === portalId)?.account;
   check(link?.hasSavedPassword === false && /arriva da un altro utente, senza password/.test(link.lastError), '  e chi lo riceve lo legge in I miei accessi', JSON.stringify(link));
 
@@ -352,6 +352,16 @@ try {
     return JSON.stringify([x.map((y) => [y.name, [...y.permissions].sort((a, b) => a.localeCompare(b))]), users.find((u) => u.username === 'intero').role]);
   };
   const sql = (text) => { const d = new DatabaseSync(path.join(DATA, 'wattly.db')); d.exec('PRAGMA busy_timeout = 5000;'); d.exec(text); d.close(); };
+  // Cambio agente non riuscito: non si salvano nemmeno i dati della scheda
+  sql("CREATE TRIGGER prova_passaggio BEFORE INSERT ON timeline_events WHEN NEW.title = 'Cambio assegnatario' BEGIN SELECT RAISE(ABORT, 'prova'); END");
+  const before = JSON.stringify(await cardOf());
+  r = await B.call('PUT', `/api/clients/${kept2}`, { notes: 'Salvato a metà', assignedAgentId: other.id });
+  check(r.status === 500 && JSON.stringify(await cardOf()) === before, 'scheda cliente: se l\'agente non cambia non si salvano nemmeno i dati', `${r.status} ${(await cardOf()).notes}`);
+  sql('DROP TRIGGER prova_passaggio');
+  r = await B.call('PUT', `/api/clients/${kept2}`, { notes: 'Salvato intero', assignedAgentId: other.id });
+  card = await cardOf();
+  check(r.status === 200 && card.notes === 'Salvato intero' && card.assignedAgentId === other.id, '  e tolto l\'errore si salva tutto', seen(r));
+
   const untouched = await snapshot();
   sql("CREATE TRIGGER prova_blocco BEFORE INSERT ON role_permissions WHEN NEW.permission = 'audit.view' BEGIN SELECT RAISE(ABORT, 'prova'); END");
   r = await A.call('PUT', `/api/roles/${half}`, { name: 'Cambiato a metà', permissions: ['users.manage', 'audit.view'] });

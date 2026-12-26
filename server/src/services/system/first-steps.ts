@@ -29,7 +29,7 @@ function stepsOfAgent(userId: number, needsMandate: boolean, allClients: boolean
       suppliers: m.kind === 'DIRETTO' ? Number(Boolean(m.supplierId)) : m.suppliers.length, codes: m.codes.length
     })),
     portals,
-    portalAccounts: rows('SELECT id FROM portal_accounts WHERE user_id = ?', userId).length,
+    portalAccounts: rows("SELECT id FROM portal_accounts WHERE user_id = ? AND username <> ''", userId).length,
     clients: rows(`SELECT cl.* FROM clients cl WHERE 1=1${mine} ${RECENT}`),
     supplies: supplies.map((s) => {
       const main = { via: s.residenzaVia, civico: s.residenzaCiv, cap: s.residenzaCap, comune: s.residenzaComune, provincia: s.residenzaProv };

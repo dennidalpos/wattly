@@ -163,6 +163,8 @@ const MESSAGES: Record<string, string> = {
   'Portale inesistente': 'Portal does not exist',
   'L\'indirizzo del portale è cambiato: controllalo e riscrivi la password': 'The portal address has changed: check it and enter the password again',
   'Il collegamento arriva da un altro utente, senza password: accedi con le tue credenziali da Cambia credenziali e spunta le due caselle per riavere l\'aggiornamento automatico': 'This connection comes from another user, without a password: sign in with your own credentials from Change credentials and tick both boxes to have automatic updates again',
+  'Il portale «{0}» si sta aggiornando per {1}: riprova quando l\'aggiornamento è finito. Non è stato spostato niente.': 'The portal “{0}” is being updated for {1}: try again when the update has finished. Nothing has been moved.',
+  'Accedi prima al portale con le tue credenziali: in I miei accessi premi Cambia credenziali': 'Sign in to the portal with your own credentials first: in My sign-ins press Change credentials',
   'L\'indirizzo del portale è cambiato durante la verifica: controllalo e riprova': 'The portal address changed during the check: check it and try again',
   'Nome dell\'agenzia obbligatorio': 'Agency name required',
   'Esiste già un\'agenzia con questo nome: usala nel tuo mandato': 'An agency with this name already exists: use it in your mandate',

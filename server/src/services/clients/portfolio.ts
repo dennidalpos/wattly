@@ -1,4 +1,7 @@
 import { inTransaction, sqlite } from '../../db/connection.js';
+import { HttpError } from '../../middleware/auth.js';
+import { plugin } from '../../plugins/index.js';
+import { getPortal, listPortals } from '../portals/portal-accounts.js';
 import { localDayOf } from '../../../../shared/src/local-day.js';
 
 /**
@@ -37,23 +40,32 @@ function followMandates(agentId: number, clientId: number | null = null): void {
     .run(agentId, agentId, clientId, clientId, agentId);
 }
 
+/** Come `reassignClient`, per chi ha già aperto una transazione. */
+export function moveClient(clientId: number, toUserId: number, byUserId: number): { changed: boolean; contracts: number } {
+  const cur = sqlite.prepare('SELECT assigned_agent_id as a FROM clients WHERE id = ?').get(clientId) as { a: number } | undefined;
+  if (!cur) return { changed: false, contracts: 0 };
+  const now = new Date().toISOString();
+  if (cur.a !== toUserId) {
+    sqlite.prepare('UPDATE clients SET assigned_agent_id = ?, updated_at = ? WHERE id = ?').run(toUserId, now, clientId);
+    logReassign(clientId, cur.a, toUserId, byUserId, now);
+  }
+  // Riallinea sempre le pratiche (anche eventuali disallineamenti storici)
+  const k = sqlite
+    .prepare('UPDATE contracts SET assigned_agent_id = ?, updated_at = ? WHERE client_id = ? AND assigned_agent_id <> ?')
+    .run(toUserId, now, clientId, toUserId);
+  followMandates(toUserId, clientId);
+  return { changed: cur.a !== toUserId, contracts: Number(k.changes) };
+}
+
 /** Riassegna un cliente (e le sue pratiche) a un altro utente. Ritorna il numero di pratiche spostate. */
 export function reassignClient(clientId: number, toUserId: number, byUserId: number): { changed: boolean; contracts: number } {
-  return inTransaction(() => {
-    const cur = sqlite.prepare('SELECT assigned_agent_id as a FROM clients WHERE id = ?').get(clientId) as { a: number } | undefined;
-    if (!cur) return { changed: false, contracts: 0 };
-    const now = new Date().toISOString();
-    if (cur.a !== toUserId) {
-      sqlite.prepare('UPDATE clients SET assigned_agent_id = ?, updated_at = ? WHERE id = ?').run(toUserId, now, clientId);
-      logReassign(clientId, cur.a, toUserId, byUserId, now);
-    }
-    // Riallinea sempre le pratiche (anche eventuali disallineamenti storici)
-    const k = sqlite
-      .prepare('UPDATE contracts SET assigned_agent_id = ?, updated_at = ? WHERE client_id = ? AND assigned_agent_id <> ?')
-      .run(toUserId, now, clientId, toUserId);
-    followMandates(toUserId, clientId);
-    return { changed: cur.a !== toUserId, contracts: Number(k.changes) };
-  });
+  return inTransaction(() => moveClient(clientId, toUserId, byUserId));
+}
+
+/** Un aggiornamento in corso continua con l'utente e la password di quando è partito: riscriverebbe righe e piani come prima del passaggio. */
+function refuseWhileUpdating(userId: number, portalId: number): void {
+  if (plugin.portal?.getJob(userId, portalId)?.status !== 'running') return;
+  throw new HttpError(409, `Il portale «${getPortal(portalId)?.name}» si sta aggiornando per ${userName(userId)}: riprova quando l'aggiornamento è finito. Non è stato spostato niente.`);
 }
 
 /**
@@ -61,8 +73,8 @@ export function reassignClient(clientId: number, toUserId: number, byUserId: num
  * Con `includeMandates` passano anche mandati (con codici e piani), collegamenti ai portali e dati scaricati dai
  * portali: serve quando lo stesso lavoro cambia intestatario (es. i dati caricati da un utente tecnico). Un
  * collegamento allo stesso portale, o un mandato con lo stesso fornitore o la stessa agenzia, che il destinatario ha già
- * resta all'origine: le pratiche passano al suo. La password salvata del portale è di chi l'ha scritta e non passa: il
- * destinatario accede di nuovo, fino ad allora niente aggiornamento automatico.
+ * resta all'origine: le pratiche passano al suo. Nome utente e password del portale sono di chi li ha scritti e non passano:
+ * il destinatario accede con i suoi, fino ad allora niente aggiornamento automatico. Con un aggiornamento in corso si rifiuta.
  */
 export function transferPortfolio(
   fromUserId: number,
@@ -74,6 +86,7 @@ export function transferPortfolio(
     let mandates = 0;
     let portalAccounts = 0;
     if (opts.includeMandates) {
+      for (const p of listPortals()) refuseWhileUpdating(fromUserId, p.id);
       mandates = Number(sqlite.prepare(
         `UPDATE agent_mandates SET user_id = ? WHERE user_id = ? AND (status = 'CESSATO' OR NOT EXISTS (
            SELECT 1 FROM agent_mandates n WHERE n.user_id = ? AND n.kind = agent_mandates.kind AND n.status <> 'CESSATO'
@@ -82,7 +95,9 @@ export function transferPortfolio(
       const accounts = sqlite.prepare('SELECT id, portal_id FROM portal_accounts WHERE user_id = ?').all(fromUserId) as Array<{ id: number; portal_id: number }>;
       for (const a of accounts) {
         if (sqlite.prepare('SELECT 1 FROM portal_accounts WHERE user_id = ? AND portal_id = ?').get(toUserId, a.portal_id)) continue;
-        sqlite.prepare('UPDATE portal_accounts SET user_id = ?, secret_enc = NULL, auto_sync = 0, last_error = ?, updated_at = ? WHERE id = ?')
+        // Chi riceve può aver scollegato l'accesso mentre si aggiornava
+        refuseWhileUpdating(toUserId, a.portal_id);
+        sqlite.prepare('UPDATE portal_accounts SET user_id = ?, username = \'\', secret_enc = NULL, auto_sync = 0, last_error = ?, updated_at = ? WHERE id = ?')
           .run(toUserId, 'Il collegamento arriva da un altro utente, senza password: accedi con le tue credenziali da Cambia credenziali e spunta le due caselle per riavere l\'aggiornamento automatico', new Date().toISOString(), a.id);
         // Righe scaricate e piani provvigionali seguono il collegamento al portale
         sqlite.prepare('UPDATE OR IGNORE portal_contracts SET user_id = ? WHERE user_id = ? AND portal_id = ?').run(toUserId, fromUserId, a.portal_id);

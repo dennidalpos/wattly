@@ -24,8 +24,8 @@ function LinkCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
   );
 }
 
-/** Stato del portale, ultimo e prossimo aggiornamento, e il suo pulsante. Senza password salvata la chiede sul momento. */
-function SyncStrip({ p }: { p: PortalInfo }) {
+/** Stato del portale, ultimo e prossimo aggiornamento, e il suo pulsante. Senza password salvata la chiede sul momento, senza nome utente apre le credenziali. */
+function SyncStrip({ p, onCredentials }: { p: PortalInfo; onCredentials: () => void }) {
   const { sync, connector } = usePortal();
   const [askPassword, setAskPassword] = useState(false);
   const [password, setPassword] = useState('');
@@ -35,6 +35,7 @@ function SyncStrip({ p }: { p: PortalInfo }) {
   const running = p.job?.status === 'running';
 
   const start = async (pwd?: string) => {
+    if (!acc.username) { onCredentials(); return; }
     if (!pwd && !acc.hasSavedPassword) { setAskPassword(true); return; }
     setErr(''); setStarting(true);
     try {
@@ -143,7 +144,7 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
       <CardHeader
         title={p.name}
         info={tr('Ogni agente collega il proprio account. I dati scaricati restano nel suo portafoglio.')}
-        actions={p.account && !editing && (
+        actions={p.account?.username && !editing && (
           <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 bg-emerald-100 px-2 py-1 rounded">
             <CheckCircle2 className="w-3.5 h-3.5" /> {tr('Collegato{{v}}', { v: p.account.displayName ? ` · ${p.account.displayName}` : '' })}
           </span>
@@ -180,10 +181,10 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
           </form>
         ) : p.account && (
           <div className="space-y-3 text-xs">
-            <SyncStrip p={p} />
+            <SyncStrip p={p} onCredentials={() => setEditing(true)} />
             <div className="grid sm:grid-cols-2 gap-2 text-slate-700">
-              <div><span className="text-muted">{tr('Utente portale:')}</span> <strong>{p.account.username}</strong></div>
-              <div><span className="text-muted">{tr('Password:')}</span> {p.account.hasSavedPassword ? tr('salvata (cifrata)') : tr('richiesta ad ogni aggiornamento')}</div>
+              <div><span className="text-muted">{tr('Utente portale:')}</span> <strong>{p.account.username || tr('da inserire')}</strong></div>
+              <div><span className="text-muted">{tr('Password:')}</span> {!p.account.username ? tr('da inserire') : p.account.hasSavedPassword ? tr('salvata (cifrata)') : tr('richiesta ad ogni aggiornamento')}</div>
               <div><span className="text-muted">{tr('Ultimo accesso al portale:')}</span> {fmtDateTime(p.account.lastLoginAt)}</div>
             </div>
             {p.account.hasSavedPassword && (

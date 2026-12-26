@@ -365,7 +365,7 @@ try {
       await p.click('button', 'Annulla');
       await p.eval("document.querySelector('main form input[type=checkbox]').click()");
       const withMandates = await asks();
-      check(!plain.includes('password') && withMandates.includes('La password salvata del portale non passa: Ricevente Prova dovrà accedere di nuovo al portale'), 'passaggio con i mandati: la conferma avvisa della password del portale', withMandates);
+      check(!plain.includes('password') && withMandates.includes('Nome utente e password del portale non passano: Ricevente Prova dovrà accedere con i suoi'), 'passaggio con i mandati: la conferma avvisa della password del portale', withMandates);
       // Scheda già aperta mentre il cliente passa a un altro: salvandola non torna indietro
       await p.goto(`${srv.base}/clienti/${client.id}`);
       await p.see('Agente titolare: Cedente Prova');
@@ -2055,13 +2055,16 @@ try {
       await own.login('portali', 'AgenteProva2027', PASSWORD);
       const me = (await own.call('GET', '/api/auth/me')).body.user.id;
       const add = async (name, hour) => (await A.call('POST', '/api/portal/admin/portals', { name, baseUrl: 'https://portale.example.com', schedule: { enabled: true, hour } })).body.id;
-      const [alfa, beta] = [await add('Portale Alfa', 6), await add('Portale Beta', 21)];
+      const [alfa, beta, gamma] = [await add('Portale Alfa', 6), await add('Portale Beta', 21), await add('Portale Gamma', 6)];
       const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
       db.exec('PRAGMA busy_timeout = 5000;');
       const link = db.prepare("INSERT INTO portal_accounts (user_id, portal_id, username, secret_enc, auto_sync, last_sync_at, last_sync_status, last_error, created_at, updated_at) VALUES (?, ?, 'prova', 'x', 1, ?, ?, ?, ?, ?)");
       const now = new Date().toISOString();
       link.run(me, alfa, now, 'ok', null, now, now);
       link.run(me, beta, now, 'error', 'Portale non raggiungibile', now, now);
+      // Arrivato da un altro utente: senza nome utente e password
+      link.run(me, gamma, now, 'ok', null, now, now);
+      db.prepare("UPDATE portal_accounts SET username = '', secret_enc = NULL, auto_sync = 0 WHERE portal_id = ?").run(gamma);
       db.close();
       const p = await browser.newPage();
       // Nessun connettore nelle prove pubbliche: la pagina crede che ci sia e le richieste di aggiornamento si annotano soltanto
@@ -2096,6 +2099,12 @@ try {
       await p.click('button', 'Aggiorna ora Portale Beta');
       await p.until('window.__syncs.length > 0', 'aggiornamento richiesto');
       check(await p.eval('window.__syncs.join()') === String(beta), 'accessi: il pulsante aggiorna solo il suo portale');
+      const card = `document.querySelector('[data-portal="${gamma}"]').closest('section')`;
+      const given = await p.eval(`${card}.innerText.replace(/\\s+/g, ' ')`);
+      check(/Utente portale: da inserire Password: da inserire/.test(given) && !given.includes('Collegato'), 'accessi: collegamento arrivato da un altro utente, credenziali da inserire', given);
+      await p.click('button', 'Aggiorna ora Portale Gamma');
+      await p.until("document.querySelector('main input[autocomplete=\"off\"]:not([type=password])')?.value === ''", 'credenziali da scrivere');
+      check(await p.eval('window.__syncs.join()') === String(beta), 'accessi: senza nome utente «Aggiorna ora» chiede le credenziali e non parte');
       // Regola automatica: ora cambiata su un portale, l'altro resta com'è
       await p.goto(`${srv.base}/mandati/portali`);
       check(await p.eval("__t.text().includes('Si aggiorna ogni giorno dalle 21:00')"), 'portali: ora automatica in elenco');

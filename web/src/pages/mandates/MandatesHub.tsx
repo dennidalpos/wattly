@@ -36,7 +36,7 @@ function MandateSteps({ title, tabs }: { title: string; tabs: HubTab[] }) {
   const unmatched = portalsOn.filter((p) => !agencies.some((a) => a.portalId === p.id));
   // Un portale non ancora attivato dall'amministrazione non si può collegare: non è un passo da fare
   const needed = [...new Set(mine.filter((m) => m.portalSync && myPortals.some((p) => p.id === m.portalId)).map((m) => m.portalId))];
-  const linked = myPortals.filter((p) => p.account);
+  const linked = myPortals.filter((p) => p.account?.username);
   const missing = needed.filter((id) => !linked.some((p) => p.id === id));
   const links = myPortals.filter((p) => p.linkOnly).length;
 

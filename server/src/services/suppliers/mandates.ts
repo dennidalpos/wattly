@@ -202,7 +202,7 @@ const MANDATE_SQL = `
          m.agent_code as agentCode, m.start_date as startDate, m.end_date as endDate, m.status, m.notes,
          (SELECT COUNT(*) FROM contracts c WHERE c.mandate_id = m.id) as contracts,
          (SELECT COUNT(*) FROM mandate_plans mp WHERE mp.mandate_id = m.id) as plans,
-         (SELECT COUNT(*) FROM portal_accounts pa WHERE pa.user_id = m.user_id AND pa.portal_id = a.portal_id) as portalLinked
+         (SELECT COUNT(*) FROM portal_accounts pa WHERE pa.user_id = m.user_id AND pa.portal_id = a.portal_id AND pa.username <> '') as portalLinked
   FROM agent_mandates m
   LEFT JOIN users u ON u.id = m.user_id
   LEFT JOIN suppliers s ON s.id = m.supplier_id

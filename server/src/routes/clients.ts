@@ -1,6 +1,6 @@
 import { Router, type Request } from 'express';
 import { and, asc, desc, eq } from 'drizzle-orm';
-import { db, sqlite } from '../db/connection.js';
+import { db, inTransaction, runNow, sqlite } from '../db/connection.js';
 import { LIKE_TEXT, likeContains } from '../db/like.js';
 import { PDA_TEMPLATES } from '../pda/pda-templates.js';
 import { getSettings } from '../services/system/settings.js';
@@ -11,7 +11,7 @@ import {
 import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow } from '../services/clients/address.js';
 import { CONTACT_COLUMNS } from '../services/clients/client-contact.js';
 import { contractOrigin } from '../services/clients/data-scope.js';
-import { reassignClient } from '../services/clients/portfolio.js';
+import { moveClient, reassignClient } from '../services/clients/portfolio.js';
 import { setAsideFiles, storedFilesOf } from '../services/files/removed-files.js';
 import { CLIENT_TO_COMPLETE } from '../../../shared/src/missing-data.js';
 import { checkClientIdentity, displayNameAfterEdit, normalizeClientFields } from '../services/clients/client-identity.js';
@@ -244,8 +244,11 @@ clientsRouter.put('/:id', async (req, res, next) => {
     const newOwner = changesAgent ? activeAssignee(b.assignedAgentId) : null;
     fields.updatedAt = new Date().toISOString();
 
-    await db.update(clients).set(fields).where(eq(clients.id, id));
-    if (newOwner) reassignClient(id, newOwner, req.user!.id);
+    // Dati e agente insieme, o nessuno dei due
+    inTransaction(() => {
+      runNow(db.update(clients).set(fields).where(eq(clients.id, id)));
+      if (newOwner) moveClient(id, newOwner, req.user!.id);
+    });
     const updated = await db.select().from(clients).where(eq(clients.id, id)).limit(1);
     res.json({ client: updated[0] });
   } catch (err) {

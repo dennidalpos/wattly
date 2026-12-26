@@ -15,7 +15,7 @@ import { tr } from '../../i18n';
 export function PortalEmptyHint({ what, manual }: { what: string; manual?: React.ReactNode }) {
   const { user } = useAuth();
   const { readable } = usePortal();
-  const linked = readable.filter((p) => p.account);
+  const linked = readable.filter((p) => p.account?.username);
   const isAdmin = can(user, 'settings.manage');
   const linkCls = 'inline-flex items-center gap-1 px-3 py-2 rounded-md bg-brand hover:bg-brand-strong text-white text-xs font-semibold';
 

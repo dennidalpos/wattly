@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { drizzle } from 'drizzle-orm/sqlite-proxy';
 import * as schema from './schema.js';
 
@@ -46,14 +46,22 @@ export function inTransaction<T>(fn: () => T): T {
   }
 }
 
+const sqlValues = (params: unknown[]) => (params || []).map((p) => {
+  if (p === undefined) return null;
+  if (typeof p === 'boolean') return p ? 1 : 0;
+  return p;
+}) as SQLInputValue[];
+
+/** Esegue subito una scrittura preparata con `db`, che è asincrono: dentro `inTransaction` non si può aspettare. */
+export function runNow(query: { toSQL(): { sql: string; params: unknown[] } }): void {
+  const { sql, params } = query.toSQL();
+  sqlite.prepare(sql).run(...sqlValues(params));
+}
+
 export const db = drizzle(
   async (sql, params, method) => {
     const stmt = sqlite.prepare(sql);
-    const cleanParams = (params || []).map((p) => {
-      if (p === undefined) return null;
-      if (typeof p === 'boolean') return p ? 1 : 0;
-      return p;
-    });
+    const cleanParams = sqlValues(params);
 
     if (method === 'run') {
       const info = stmt.run(...cleanParams);

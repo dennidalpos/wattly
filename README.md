@@ -192,8 +192,8 @@ supply codes. The mailbox password is stored encrypted and must be entered again
   its own clients. Only an Administrator changes roles; others manage only users and roles without permissions they lack, and set a new
   password for another user only if they see all clients. New password, deactivation and deletion are in the *More actions* (⋯) menu next to *Record*. In the user list only those who manage users see contacts, tax code, IBAN and notes. Agent codes belong to mandates, not to users.
 - **Client handover**: shown to those with the permission to reassign clients (Backoffice included), the only ones who can change a client's agent;
-  those who do not see all clients hand over only their own portfolio. With the mandates, portal connections move too, but not the saved password: the new
-  agent signs in to the portal again in *My sign-ins*.
+  those who do not see all clients hand over only their own portfolio. With the mandates, portal connections move too, but not the username and password: the new
+  agent signs in with their own in *My sign-ins*. While one of those portals is updating, the handover with the mandates is refused.
 - **Deleting**: everything you enter can be deleted, always after a confirmation: clients from their record (*More actions*), contracts from their edit panel, history notes, supplies,
   attachments, mandates, agencies, portals, users and suppliers. A supplier with contracts or mandates, or a user with clients, cannot be deleted while they are
   linked: merge the supplier into another one (*More actions*), hand the clients over to another agent. Those who see only their own clients delete only their own.

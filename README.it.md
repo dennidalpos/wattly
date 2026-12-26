@@ -191,8 +191,8 @@ ruoli senza permessi che a loro mancano, e danno una nuova password a un altro u
 contatti, codice fiscale, IBAN e note li vede solo chi gestisce gli utenti. I codici agente non stanno sulla scheda utente ma nei mandati.
 
 **Passaggio clienti**: compare a chi ha il permesso di riassegnare i clienti (anche il Backoffice), l'unico che può cambiare l'agente di un cliente;
-chi non vede tutti i clienti cede solo il proprio portafoglio. Con i mandati passano anche i collegamenti ai portali, ma non la password salvata:
-il nuovo agente accede di nuovo al portale in *I miei accessi*.
+chi non vede tutti i clienti cede solo il proprio portafoglio. Con i mandati passano anche i collegamenti ai portali, ma non nome utente e password:
+il nuovo agente accede con i suoi in *I miei accessi*. Mentre uno di quei portali si aggiorna, il passaggio con i mandati viene rifiutato.
 
 **Scheda cliente semplice, allegati accanto ai dati**: l'Anagrafica mostra solo i dati essenziali (cliente,
 contatti e indirizzo, documento d'identità, pagamento); i dati chiesti solo da alcune PDA (per esempio la
