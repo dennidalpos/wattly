@@ -30,7 +30,7 @@ searchRouter.get('/', (req, res) => {
   const scope = (alias: string) => (all ? '' : ` AND ${alias}.assigned_agent_id = ?`);
   const own = all ? [] : [user.id];
 
-  const c = matchAll(join('cl.display_name', 'cl.codice_fiscale', 'cl.partita_iva', 'cl.cellulare', 'cl.email'), words);
+  const c = matchAll(join('cl.display_name', 'cl.codice_fiscale', 'cl.partita_iva', 'cl.cellulare', 'cl.telefono_fisso', 'cl.tel_aziendale', 'cl.rapp_cellulare', 'cl.email'), words);
   const clients = sqlite
     .prepare(
       `SELECT cl.id, cl.display_name as name, cl.client_type as clientType, COALESCE(cl.codice_fiscale, cl.partita_iva) as code

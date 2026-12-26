@@ -446,6 +446,7 @@
   "CF: {{codiceFiscale}}": "TAX CODE: {{codiceFiscale}}",
   "P.IVA: {{partitaIva}} | ATECO: {{ateco}} | SDI: {{sdi}}": "VAT NO.: {{partitaIva}} | ATECO: {{ateco}} | SDI: {{sdi}}",
   "CELL: {{cellulare}} | EMAIL: {{email}} | PEC: {{pec}}": "MOBILE: {{cellulare}} | EMAIL: {{email}} | PEC: {{pec}}",
+  "TEL: {{tel}}": "PHONE: {{tel}}",
   "DOC: {{docTipo}} {{docNumero}} (SCAD: {{v}})": "DOC: {{docTipo}} {{docNumero}} (EXP: {{v}})",
   "INDIRIZZO: {{residenzaVia}} {{residenzaCiv}}, {{residenzaCap}} {{residenzaComune}} ({{residenzaProv}})": "ADDRESS: {{residenzaVia}} {{residenzaCiv}}, {{residenzaCap}} {{residenzaComune}} ({{residenzaProv}})",
   "IBAN: {{iban}}": "IBAN: {{iban}}",

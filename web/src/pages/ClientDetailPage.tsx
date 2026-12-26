@@ -34,6 +34,10 @@ interface ClientDetailResponse {
   pdaAvailable?: boolean;
 }
 
+/** Telefono fisso del cliente: per un privato prima quello di casa, per gli altri prima quello aziendale. */
+const landlineOf = (c: Record<string, any>): string =>
+  (c.clientType === 'PRIVATE' ? c.telefonoFisso || c.telAziendale : c.telAziendale || c.telefonoFisso) || '';
+
 /**
  * Scheda cliente: intestazione, linguette e dati comuni; ogni linguetta è in `pages/client/`.
  * Le linguette con un modulo restano montate (nascoste con `hidden`): passando da una all'altra ciò che si è
@@ -110,12 +114,14 @@ export function ClientDetailPage() {
   const copyForPortal = async () => {
     if (!data) return;
     const c = form;
+    const tel = landlineOf(c);
     const lines = [
       tr('CLIENTE: {{displayName}}', { displayName: c.displayName || '' }),
       tr('TIPO: {{clientType}}', { clientType: c.clientType }),
       c.codiceFiscale ? tr('CF: {{codiceFiscale}}', { codiceFiscale: c.codiceFiscale }) : '',
       c.partitaIva ? tr('P.IVA: {{partitaIva}} | ATECO: {{ateco}} | SDI: {{sdi}}', { partitaIva: c.partitaIva, ateco: c.ateco || '', sdi: c.sdi || '' }) : '',
       tr('CELL: {{cellulare}} | EMAIL: {{email}} | PEC: {{pec}}', { cellulare: c.cellulare || c.rappCellulare || '', email: c.email || c.emailAmm || '', pec: c.pec || '' }),
+      tel ? tr('TEL: {{tel}}', { tel }) : '',
       tr('DOC: {{docTipo}} {{docNumero}} (SCAD: {{v}})', { docTipo: c.docTipo || c.rappDocTipo || '', docNumero: c.docNumero || c.rappDocNumero || '', v: fmtDate(c.docScadenza || c.rappDocScadenza) === '—' ? '' : fmtDate(c.docScadenza || c.rappDocScadenza) }),
       tr('INDIRIZZO: {{residenzaVia}} {{residenzaCiv}}, {{residenzaCap}} {{residenzaComune}} ({{residenzaProv}})', { residenzaVia: c.residenzaVia || '', residenzaCiv: c.residenzaCiv || '', residenzaCap: c.residenzaCap || '', residenzaComune: c.residenzaComune || '', residenzaProv: c.residenzaProv || '' }),
       tr('IBAN: {{iban}}', { iban: c.iban || '' }),
@@ -144,8 +150,7 @@ export function ClientDetailPage() {
   if (!data) return <PageSkeleton label={tr('Caricamento scheda cliente…')} />;
 
   const phone = data.client.cellulare || data.client.rappCellulare;
-  const { telefonoFisso, telAziendale } = data.client;
-  const landline = data.client.clientType === 'PRIVATE' ? telefonoFisso || telAziendale : telAziendale || telefonoFisso;
+  const landline = landlineOf(data.client);
   const shownPhone = callNumber(phone, landline) || phone || landline;
   const email = data.client.email || data.client.emailAmm;
 

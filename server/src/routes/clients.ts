@@ -119,12 +119,13 @@ clientsRouter.get('/', (req, res) => {
     whereParts.push(`(
       LOWER(cl.display_name) ${LIKE_TEXT} OR LOWER(COALESCE(cl.codice_fiscale,'')) ${LIKE_TEXT} OR
       LOWER(COALESCE(cl.partita_iva,'')) ${LIKE_TEXT} OR LOWER(COALESCE(cl.cellulare,'')) ${LIKE_TEXT} OR
-      LOWER(COALESCE(cl.email,'')) ${LIKE_TEXT} OR
+      LOWER(COALESCE(cl.email,'')) ${LIKE_TEXT} OR LOWER(COALESCE(cl.telefono_fisso,'')) ${LIKE_TEXT} OR
+      LOWER(COALESCE(cl.tel_aziendale,'')) ${LIKE_TEXT} OR LOWER(COALESCE(cl.rapp_cellulare,'')) ${LIKE_TEXT} OR
       EXISTS (SELECT 1 FROM supply_points sp WHERE sp.client_id = cl.id AND (
         LOWER(COALESCE(sp.code,'')) ${LIKE_TEXT} OR LOWER(${SUPPLY_ADDRESS_SQL}) ${LIKE_TEXT}
       ))
     )`);
-    params.push(like, like, like, like, like, like, like);
+    params.push(...Array<string>(10).fill(like));
   }
 
   const rows = sqlite

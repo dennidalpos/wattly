@@ -1323,6 +1323,29 @@ try {
       await p.goto(`${srv.base}/clienti`);
       await landline('elenco clienti, azienda', 'DITTA SENZA CELLULARE', 'tel:025556667', '02 5556667');
 
+      // Le due ricerche trovano anche fisso, telefono aziendale e cellulare del rappresentante
+      const rep = (await F.call('POST', '/api/clients', { clientType: 'BUSINESS', ragioneSociale: 'DITTA CON RAPPRESENTANTE', rappCellulare: '340 1112223' })).body.client;
+      for (const [q, c] of [['0376 333444', home], ['5556667', firm], ['9999999', firm], ['340 1112223', rep]]) {
+        const ids = [];
+        for (const url of ['/api/clients?q=', '/api/search?q=']) ids.push((await F.call('GET', url + encodeURIComponent(q))).body.clients.map((x) => x.id).join());
+        check(ids.every((x) => x === String(c.id)), `ricerca per telefono «${q}»: elenco e ricerca generale trovano il cliente`, ids.join(' / '));
+      }
+      // «Copia dati»: TEL solo con un fisso, CELL solo per i cellulari
+      const copied = async (c) => {
+        await p.goto(`${srv.base}/clienti/${c.id}`);
+        await p.eval('window.__copied = null; navigator.clipboard.writeText = async (t) => { window.__copied = t; }; true');
+        await p.click('button', 'Copia dati');
+        return (await p.until('window.__copied', 'dati copiati')).split('\n').filter((l) => /^(CELL|TEL):/.test(l)).join(' ');
+      };
+      for (const [c, want] of [
+        [home, 'CELL:  | EMAIL:  | PEC:  TEL: 0376 111222 / 0376 333444'],
+        [firm, 'CELL:  | EMAIL:  | PEC:  TEL: 02 5556667'],
+        [rep, 'CELL: 340 1112223 | EMAIL:  | PEC: ']
+      ]) {
+        const got = await copied(c);
+        check(got === want, `Copia dati di ${c.displayName}: telefoni`, got);
+      }
+
       // Nota dopo la telefonata: chiudendo si chiede solo se è scritta
       const mobile = (await F.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'CHIAMATO', nome: 'PAOLO', cellulare: '333 7654321' })).body.client;
       await p.goto(`${srv.base}/clienti/${mobile.id}`);
