@@ -252,7 +252,7 @@ l'indirizzo, mai i campi con nome e codici del cliente (un nome dopo una virgola
 Il colore distingue privati, aziende e condomini; pieno è il civico, chiaro la sola via, vuoto il solo comune; il numero dice quanti indirizzi stanno nello stesso punto. Il civico si trova solo dove OpenStreetMap lo conosce.
 Con *Sposta il segno* si mette il punto a mano, e nessuna ricerca lo cambia più. Gli indirizzi non trovati con esattezza sono in *Da sanare*. Anche le immagini della mappa arrivano da OpenStreetMap. Si spegne tutto in **Impostazioni → Organizzazione**.
 
-**Contattare i clienti**: *Chiama*, *WhatsApp*, *Telegram* e *Mail* sono icone nella scheda, nell'elenco clienti, in *Oggi* e nello *Scadenzario*. Senza cellulare, *Chiama* usa il telefono fisso o aziendale; *WhatsApp* e *Telegram* chiedono un cellulare. Il messaggio
+**Contattare i clienti**: *Chiama*, *WhatsApp*, *Telegram* e *Mail* sono icone nella scheda, nell'elenco clienti, in *Oggi* e nello *Scadenzario*. Senza cellulare, *Chiama* usa il telefono fisso o aziendale; *WhatsApp* e *Telegram* chiedono un cellulare. Le ricerche trovano un cliente anche dal telefono fisso, aziendale o del rappresentante, scritto come nella scheda. Il messaggio
 (proposta, memo scadenza, documenti mancanti o testo libero) si apre già scritto e si può modificare; i file si scaricano e si allegano a mano.
 Un testo modificato non si sostituisce senza conferma, e il pannello chiede prima di chiudersi se non è stato copiato con *Copia testo*. Wattly non invia nulla da solo; dopo l'apertura chiede se annotare il contatto in cronologia, e prima di chiudersi con una nota scritta e non registrata lo domanda.
 
@@ -304,7 +304,7 @@ L'accesso al gestionale e l'accesso al portale sono separati:
      pubblicano si aggiornano di conseguenza. I documenti si possono anche caricare a mano: il fornitore si
      sceglie dal catalogo fornitori (*Mandati e portali → Fornitori*).
 
-Percorsi delle pagine e sezioni della modulistica sono modificabili per ciascun portale (*Mandati e portali → Portali*).
+Percorsi delle pagine e sezioni della modulistica sono facoltativi per ciascun portale (*Mandati e portali → Portali*): un campo vuoto usa il valore del connettore, *Tutte le sezioni della modulistica* le scarica tutte.
 
 La sincronizzazione **legge soltanto**: non inserisce contratti e non modifica nulla sul portale. Gli accessi con codice di
 verifica (2FA) non sono supportati.

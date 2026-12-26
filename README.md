@@ -261,7 +261,7 @@ never the client's name or code fields (a name after a comma in the street field
 Colours tell private clients from businesses and condominiums; a full marker is the house number, a light one the street only, an empty one the town only; the number says how many addresses share the point. House numbers are found only where OpenStreetMap has them.
 *Move the marker* places a point by hand, and no search changes it afterwards. Addresses not found exactly are listed in *To fix*. Map images come from OpenStreetMap too. Switch it all off in **Settings → Organization**.
 
-**Contacting clients**: *Call*, *WhatsApp*, *Telegram* and *Email* are icons on the client record, the client list, *Today* and the *Expiry schedule*. Without a mobile number, *Call* uses the landline or company phone; *WhatsApp* and *Telegram* need a mobile. The message
+**Contacting clients**: *Call*, *WhatsApp*, *Telegram* and *Email* are icons on the client record, the client list, *Today* and the *Expiry schedule*. Without a mobile number, *Call* uses the landline or company phone; *WhatsApp* and *Telegram* need a mobile. Searches also find a client by landline, company or representative's number, written as on the record. The message
 (offer, expiry reminder, missing documents or free text) opens already written and can be edited; files are downloaded and attached by hand.
 An edited text is not replaced without asking, and the panel asks before closing unless it was copied with *Copy text*. Wattly never sends anything by itself; afterwards it asks whether to note the contact in the history, and it asks again before closing on a note you wrote but did not save.
 
@@ -284,7 +284,8 @@ portal also updates by itself once a day, from the time chosen for that portal i
 the update starts as soon as it is back on.
 
 **Other portals and CRMs** are registered as *Link only*, like every new portal: Wattly keeps the address and opens it in the browser, where agents sign in
-with their own credentials. It saves no password and reads no data, so statuses and commissions are entered by hand. *Reads data* can be chosen only with a connector installed.
+with their own credentials. It saves no password and reads no data, so statuses and commissions are entered by hand. *Reads data* can be chosen only with a connector installed. The page paths and forms sections of such a portal are
+optional: an empty field uses the connector's value, *All sections of the forms* downloads all of them.
 
 ## Private modules
 
