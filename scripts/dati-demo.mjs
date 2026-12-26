@@ -83,7 +83,7 @@ export async function createDemoData(admin) {
       else await must('POST', '/api/contracts', { ...recent, status: i % 2 ? 'DA_FATTURARE' : 'FIRMATO' });
     }
   }
-  return { clients, suppliers };
+  return { clients, suppliers, agency };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

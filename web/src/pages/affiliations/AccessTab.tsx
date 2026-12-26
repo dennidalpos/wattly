@@ -34,7 +34,7 @@ function PortalCard({ agency, portal }: { agency: Agency; portal?: PortalOpt }) 
       <CardHeader title={tr('Portale')} actions={agency.portalId && <Link to="/mandati/accessi" className={buttonClass('secondary', 'sm')}>{tr('Apri I miei accessi')}</Link>} />
       {!agency.portalId ? <p className="p-4 text-slate-700">{tr('Questa agenzia non ha un portale: pratiche e importi si inseriscono a mano.')}</p> : (
         <Lines rows={[
-          [tr('Nome'), agency.portalName],
+          [tr('Nome del portale'), agency.portalName],
           [tr('Indirizzo'), portal?.baseUrl && <a href={portal.baseUrl} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-center gap-1 text-brand tap-link hover:underline"><ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> {portal.baseUrl}</a>],
           [tr('Il tuo accesso'), state],
           ...(linked && !p?.linkOnly ? [

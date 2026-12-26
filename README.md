@@ -26,6 +26,8 @@ Made-up data.
 | ![Client record: numbered steps with the next one highlighted](docs/images/client-en.png) | ![Mandates and portals: an agency with its suppliers, portal and mandates](docs/images/mandates-en.png) |
 | **Commissions** | **On a phone** |
 | ![Commissions: totals, payments by month and plans](docs/images/commissions-en.png) | <img src="docs/images/phone-en.png" alt="Client record on a phone" width="260"> |
+| **Affiliations** | **The space of one affiliation** |
+| ![Affiliations: overall total and the figures of each agency and of direct suppliers](docs/images/affiliations-en.png) | ![An agency's space: summary, contacts, portal and mandates](docs/images/affiliation-en.png) |
 | **Preferences** | **About and credits** |
 | ![Preferences: theme, accent color, text size, density, width, lists and filters](docs/images/preferences-en.png) | ![About and credits: developer, license and open source libraries](docs/images/credits-en.png) |
 
@@ -171,10 +173,11 @@ supply codes. The mailbox password is stored encrypted and must be entered again
 |---|---|
 | **Today** | Only what needs action: KO contracts (from the portal and entered by hand), status changes, supplies, identity documents, mandates and their documents about to expire. On a new installation it shows the **Getting started**; once the first step is done, one row stays with the next step, and *Show the steps* opens them all. They stay in the user menu; once completed (or hidden) they do not come back, from any PC, until Wattly starts again without data. |
 | **Clients** | View, update and add clients. The steps at the top of each record (details, supply, check, PDA, contract, outcome) highlight the next one (the PDA only if there are templates) for the client's situation: new contract, KO, renewal due, signed and to be uploaded, waiting for the outcome, expired document. Tabs: details, supplies, contracts, notes and history, attachments. A new client can also be started from a bill. |
+| **Affiliations** | The channels you sell through: each agency, and *Direct suppliers*, which groups all the direct mandates. It shows the overall total and the figures of each one; every name opens its own space, already filtered: *Commissions and plans*, *Suppliers and rules*, *Documents*, *Access*. Changes are made on the usual pages, opened by the buttons. |
 | **Supply map** | The clients' supplies on an OpenStreetMap map. |
 | **To fix** | Everything wrong or missing in the records, in three levels: *To correct* (invalid codes and postcodes, possible duplicates, expired contracts to renew or close), *To complete* (contacts, addresses, POD/PDR, mandate, privacy consent without a signed form, addresses not found on the map) and *Optional*. Each item says whether an attachment is missing, a field is missing or a field is wrong. |
 | **Sales** | *Offers and CTE* with the forms, *Check before signing*, *Pre-filled PDAs*, *Data collection form*, *Suppliers and rules*. |
-| **Contracts** | *Expiry schedule* (supplies with an expiry date, nearest first; already expired at the bottom; above them, mandates and documents about to end), *Contracts* (all; **Export** saves them as Excel or CSV), *Status on the portal*, *Summary* (totals of clients, expiries and contracts; commissions with the same figures as *Commissions*). |
+| **Contracts** | *Expiry schedule* (supplies with an expiry date, nearest first; already expired at the bottom; above them, mandates and documents about to end), *Contracts* (all; **Export** saves them as Excel or CSV), *Status on the portal*, *Summary* (totals of clients, expiries and contracts; commissions with the same figures as *Commissions*, also split by affiliation). |
 | **Earnings** | *Commissions* (paid, to be invoiced, in progress, lost to a KO; with a portal connected, also the totals counted as on its dashboard), *Plans from the portal*, *Mandate plans* entered by hand when no portal is connected. |
 | **Setup → Mandates and portals** | The setup steps in order: *Suppliers* (name and contacts), *Agencies*, *Portals*, *Mandates*, *My sign-ins*. While something is missing, the bar at the top shows what is done and the next step. |
 | **Setup → Import and export** | *Import clients* from any Excel/CSV with column mapping and choice of the sheet, also when the first one cannot be read, *Update statuses from file*, *Export* to Excel/CSV and database copy. |
@@ -201,7 +204,7 @@ supply codes. The mailbox password is stored encrypted and must be entered again
 - **Suppliers and rules**: supplier details and contacts, documents, rules. *Edit rules* sets what *Check before signing* checks: allowed clients and
   operations, excluded regions, provinces and postcodes, age, payment, contacts. An empty item blocks nothing.
   When the same supplier is sold through several agencies, *Rules of* shows and edits what differs for each of them and for *Direct suppliers*: the general rules
-  apply to everything else, also when they are corrected. An item set for an affiliation stays its own until you go back to the general rule.
+  apply to everything else, also when they are corrected. An item set for an affiliation stays its own until you go back to the general rule. If someone else changed the same rules in the meantime, saving stops with a notice and the page shows the new ones.
 - **Documents of mandates, agencies and suppliers**: the paperclip in *Mandates and portals* and the box in *Suppliers and rules* keep appointment letters, price
   lists and conditions. With an expiry date they appear in *Today*, in the *Expiry schedule* and in the email notices, like the end of the mandate.
   The documents of a mandate are visible only to its agent and to those who manage all mandates.
@@ -261,12 +264,12 @@ never the client's name or code fields (a name after a comma in the street field
 Colours tell private clients from businesses and condominiums; a full marker is the house number, a light one the street only, an empty one the town only; the number says how many addresses share the point. House numbers are found only where OpenStreetMap has them.
 *Move the marker* places a point by hand, and no search changes it afterwards. Addresses not found exactly are listed in *To fix*. Map images come from OpenStreetMap too. Switch it all off in **Settings → Organization**.
 
-**Contacting clients**: *Call*, *WhatsApp*, *Telegram* and *Email* are icons on the client record, the client list, *Today* and the *Expiry schedule*. Without a mobile number, *Call* uses the landline or company phone; *WhatsApp* and *Telegram* need a mobile. Searches also find a client by landline, company or representative's number, written as on the record. The message
+**Contacting clients**: *Call*, *WhatsApp*, *Telegram* and *Email* are icons on the client record, the client list, *Today* and the *Expiry schedule*. Without a mobile number, *Call* uses the landline or company phone; *WhatsApp* and *Telegram* need a mobile. Searches also find a client by landline, company or representative's number, with or without spaces and the +39 prefix; at least six digits are needed. The message
 (offer, expiry reminder, missing documents or free text) opens already written and can be edited; files are downloaded and attached by hand.
 An edited text is not replaced without asking, and the panel asks before closing unless it was copied with *Copy text*. Wattly never sends anything by itself; afterwards it asks whether to note the contact in the history, and it asks again before closing on a note you wrote but did not save.
 
-**Several mandates and portals**: with at least two sources a selector appears at the top: all, an agency, a direct mandate, a portal without an agency, or
-*Without a mandate*. It filters Today, contracts, commission amounts, forms and the contracts export, and is remembered. Clients are always all visible.
+**Several mandates and portals**: with at least two sources a selector appears at the top: all, an agency, *Direct suppliers*, a portal without an agency, or
+*Without a mandate*. It filters Today, contracts, commission amounts, forms and the contracts export, and is remembered. Clients are always all visible, and *Affiliations* always shows everything. The entries add up to the total.
 
 ## Portal sync
 
@@ -344,7 +347,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
   which decides its type: `issueKind` treats any code it does not find there as *Missing field*. Attachments are read by `server/src/services/clients/issues.ts`: callers that run the rules without that data get no attachment items.
 - **Other checks on save**: contracts in `services/contracts/contract-checks.ts`, agencies and suppliers in `services/suppliers/company-checks.ts`, supplier rules with the list in `shared/src/supplier-rule-fields.ts`. As for clients, only what is new or
   changed is checked, so historical data stays editable. The server accepts the statuses and operations in `shared/src/contract-values.ts`: a new status also goes in `web/src/components/records/StatusBadge.tsx`, with its text. VIES (`services/clients/vies.ts`) is called only from the *Check on VIES* button, with the number alone.
-- **Affiliations**: a supplier's rules and zones per agency or for *Direct suppliers* are in `affiliation_supplier_rules` (only the items set in place of those in `suppliers.rules_json`) and in `territorial_rules` (`agency_id`, `direct`). Only `server/src/services/suppliers/affiliations.ts` decides which apply (tested in `server/test/affiliations.test.ts`).
+- **Affiliations**: a supplier's rules and zones per agency or for *Direct suppliers* are in `affiliation_supplier_rules` (only the items set in place of those in `suppliers.rules_json`) and in `territorial_rules` (`agency_id`, `direct`). Only `server/src/services/suppliers/affiliations.ts` decides which apply (tested in `server/test/affiliations.test.ts`). The selector and the *Affiliations* page use the same keys (`a:<id>`, `diretti`): only `server/src/services/clients/data-scope.ts` decides where a row comes from, and `affiliationFigures` in `commissions.ts` works out the totals (tested in `server/test/data-scope.test.ts`).
 - **Identity checks**: every save of clients and supplies goes through `server/src/services/clients/client-identity.ts`; errors carry `field`.
 - **Folders**: server services are grouped by area in `server/src/services` (`clients`, `contracts`, `suppliers`, `portals`, `documents` for reading documents,
   `files` for files on disk, `system`); components in `web/src/components` (`ui` for the basic ones, then `layout`, `address`, `files`, `records`, `steps`, `suppliers`).

@@ -14,9 +14,9 @@ const srv = startServer(dir, 3101);
 let browser;
 try {
   await srv.ready();
-  const { clients } = await createDemoData(await adminSession(srv.base, 'Schermate/1.0'));
+  const { clients, agency } = await createDemoData(await adminSession(srv.base, 'Schermate/1.0'));
   const client = `/clienti/${clients[0].id}`;
-  const shots = { today: '/', contracts: '/pratiche/scadenze', client, mandates: '/mandati/agenzie', commissions: '/provvigioni/importi', preferences: '/impostazioni/preferenze', credits: '/impostazioni/crediti' };
+  const shots = { today: '/', contracts: '/pratiche/scadenze', client, mandates: '/mandati/agenzie', commissions: '/provvigioni/importi', affiliations: '/affiliazioni', affiliation: `/affiliazioni/a:${agency.id}/accesso`, preferences: '/impostazioni/preferenze', credits: '/impostazioni/crediti' };
   browser = await openBrowser();
   for (const lang of ['it', 'en']) {
     const page = await browser.newPage();
