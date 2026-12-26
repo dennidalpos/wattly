@@ -101,7 +101,9 @@ async function start() {
   // Ctrl+C o chiusura della finestra: stessa chiusura ordinata
   for (const s of ['SIGINT', 'SIGBREAK', 'SIGHUP']) process.on(s, stop);
   process.once('exit', (code) => {
-    if (code) warn(text(`Wattly non è partito. Dettagli nel registro: ${path.join(DATA, 'logs')}`, `Wattly did not start. Details in the log: ${path.join(DATA, 'logs')}`));
+    if (!code) return;
+    const reason = process.env.WATTLY_STOP_REASON; // scritto da server/src/index.ts quando il motivo è spiegato all'utente
+    warn(`${reason ? `${reason}\n\n` : ''}${text(`Wattly non è partito. Dettagli nel registro: ${path.join(DATA, 'logs')}`, `Wattly did not start. Details in the log: ${path.join(DATA, 'logs')}`)}`);
   });
 
   process.title = 'Wattly - server';

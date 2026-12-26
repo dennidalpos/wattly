@@ -45,10 +45,12 @@ People update Wattly on the data they work with, or restore a backup made with a
 - Add a new number at the end of `MIGRATIONS`. Never edit or remove one that is already on `main`: some databases have run it and will not run it again.
 - Start from what is there, not from an empty database: missing values, suppliers renamed by hand, edited rules, contracts without a mandate. A migration that moves or
   splits data keeps every value, or stops with an error: each one runs in a transaction and leaves nothing halfway.
+- Before the migrations Wattly saves a copy of the database in `data/copie_aggiornamento` (`server/src/services/system/update-copy.ts`), and refuses a database newer than the last
+  number in `MIGRATIONS`. Nothing may write to the database before `protectData()` in `server/src/db/init.ts`.
 - Add a check in `server/test/regole.test.ts` that goes back to the previous version, puts data in it and migrates: same rows, same values.
 - Before pushing, open a **copy** of a database that has been in use with the new version and compare the rows of every table, before and after. Turn off portal sync, email notices and
   backups in the copy first (README, *Second copy of the data*). Report only numbers, never its data.
-- A new kind of file in the data folder must also be in the backup and in `scripts/windows/ripristina_backup.ps1`.
+- A new kind of file in the data folder must also be in the backup and in `scripts/windows/ripristina_backup.ps1` (not `copie_aggiornamento`, which only serves to go back).
 
 ## Releases
 

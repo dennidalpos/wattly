@@ -138,7 +138,18 @@ Data from an earlier version opens in the new one: at the first start Wattly upd
 3. Only on another PC, or on an empty installation: restore the backup with the script above, before starting.
 4. Start it and check that all clients and contracts are there.
 
-There is no way back on the same data: after the update do not open it with an older version, which does not notice and gives no warning. To go back to the earlier version you need the backup from step 1.
+Before updating data already in use, Wattly saves a copy of the database by itself in `data/copie_aggiornamento`, with the date, time and database version in the name
+(`wattly_2027-01-10_090000_v11.db`), and writes to the log where it is. The last 3 are kept. If the copy fails, on a full disk for example, Wattly updates nothing, does not start and says so.
+The daily backup and the restore script do not use this folder: you still need the backup from step 1, which also includes the documents.
+
+An older version does not open data already moved to a newer one: it stops without touching it and says why, in the window and in the log (`data/logs`); with the automatic start at Windows sign-in, only in the log. Versions up to 1.3.2 do not have this check.
+**To go back to the earlier version** (what was entered after the update stays only in the database you set aside):
+
+1. Close Wattly.
+2. Move `wattly.db` and, if present, `wattly.db-wal` and `wattly.db-shm` out of the `data` folder: left there, they would damage the database you put back.
+3. Copy the file you want from `data/copie_aggiornamento` into `data` and rename it `wattly.db`. The documents stay where they are; those deleted after the update
+   are in `data/uploads/_eliminati`: to open them from the records that came back, move them by hand to the same folder of `data/uploads`.
+4. Put the earlier version back and start it. The new one would update the data again.
 
 ### Expiry notices by email
 
@@ -293,7 +304,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
 - `templates/`: PDF templates;
 - `.secret.key`: encryption key for the portal passwords. **Include it in your backups**: without it, agents must enter their portal
   password again;
-- `logs/` (server log) and `https/` (certificate, if enabled).
+- `logs/` (server log), `https/` (certificate, if enabled) and `copie_aggiornamento/` (the database before the last 3 updates).
 
 ## Commands
 

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { adminSession, APP, checker, removeData, serverTempEnv } from './helpers.mjs';
 
 const t = checker();
@@ -70,6 +71,40 @@ try {
   const B = await adminSession(base).catch(() => null);
   t.check(B === null, 'password iniziale non più valida dopo il riavvio');
   t.check((await close(srv)).ok && (await srv.exited) === 0, 'seconda chiusura');
+
+  // Aggiornamento di dati già in uso: prima si salva una copia; se non si può, o se i dati sono di una versione più nuova, non si parte
+  const DB = path.join(DATA, 'wattly.db');
+  const COPIES = path.join(DATA, 'copie_aggiornamento');
+  const inDb = (file, fn) => { const db = new DatabaseSync(file); try { return fn(db); } finally { db.close(); } };
+  const state = (file) => inDb(file, (db) => JSON.stringify([db.prepare('SELECT MAX(version) AS v FROM db_version').get().v, db.prepare('SELECT token FROM sessions').all(), db.prepare('SELECT * FROM clients').all()]));
+  t.check(!fs.existsSync(COPIES), 'installazione nuova: nessuna copia prima dell\'aggiornamento');
+  const latest = JSON.parse(state(DB))[0];
+  inDb(DB, (db) => db.exec("DELETE FROM db_version WHERE version > 11; DELETE FROM sessions; INSERT INTO sessions (token, user_id, expires_at, created_at) SELECT 'inventata', id, '2999-01-01', 'x' FROM users"));
+  const before = state(DB);
+  fs.writeFileSync(COPIES, 'al posto della cartella');
+  let refused = run('--senza-browser');
+  // Il motivo esce due volte: scritto dal server e, prima di «Wattly non è partito», nel testo della finestra
+  const inWindow = (text) => refused.stderr.split(text).length === 3 && refused.stderr.lastIndexOf(text) < refused.stderr.indexOf('Wattly non è partito');
+  t.check(refused.status === 1 && inWindow('la copia non è riuscita') && state(DB) === before, 'copia non riuscita: non parte, lo dice e non aggiorna', `${refused.status} ${refused.stderr}`);
+  fs.rmSync(COPIES);
+  srv = launch();
+  await ready();
+  await close(srv);
+  await srv.exited;
+  const saved = fs.existsSync(COPIES) ? fs.readdirSync(COPIES) : [];
+  t.check(saved.length === 1 && /^wattly_.+_v11\.db$/.test(saved[0]) && state(path.join(COPIES, saved[0])) === before && JSON.parse(state(DB))[0] === latest, 'aggiornamento: copia dei dati di prima, poi database aggiornato', saved.join());
+  inDb(DB, (db) => db.exec("INSERT INTO db_version VALUES (999, 'Futura', 'x')"));
+  const newer = fs.readFileSync(DB);
+  refused = run('--senza-browser');
+  t.check(refused.status === 1 && inWindow('database è alla versione 999') && refused.stderr.includes(COPIES) && fs.readFileSync(DB).equals(newer) && !fs.existsSync(`${DB}-wal`), 'dati di una versione più nuova: non parte, lo dice e non li tocca', `${refused.status} ${refused.stderr}`);
+  // Come nel README: la copia al posto del database, a gestionale chiuso
+  fs.renameSync(DB, path.join(ROOT, 'wattly_nuovo.db'));
+  fs.copyFileSync(path.join(COPIES, saved[0]), DB);
+  srv = launch();
+  await ready();
+  await close(srv);
+  await srv.exited;
+  t.check(JSON.stringify(JSON.parse(state(DB))[2]) === JSON.stringify(JSON.parse(before)[2]), 'copia rimessa al suo posto: si apre con gli stessi clienti');
 
   // Una richiesta lasciata a metà tiene aperta la chiusura: la seconda non deve interromperla
   const closedLines = () => fs.readdirSync(path.join(DATA, 'logs')).map((f) => fs.readFileSync(path.join(DATA, 'logs', f), 'utf8')).join('').split('[Wattly] Chiuso').length;

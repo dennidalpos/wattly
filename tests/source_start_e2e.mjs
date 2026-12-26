@@ -185,6 +185,30 @@ http.Server.prototype.listen = function () { process.nextTick(() => this.emit('e
   s = start('vietata', ['--import', denied]);
   t.check(s.code === 1 && /ERRORE Fatal startup error:.*EACCES/.test(s.log), 'server con la porta vietata: errore nel registro e codice 1', s.code);
 
+  // Dati di una versione più nuova: il server lo dice ed esce, i file del database restano identici. Anche con un file -wal lasciato da una chiusura improvvisa
+  const newer = (file, wal) => {
+    const db = new DatabaseSync(file);
+    if (wal) db.exec('PRAGMA journal_mode = WAL');
+    db.exec("CREATE TABLE db_version (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL); INSERT INTO db_version VALUES (999, 'Futura', 'x')");
+    return db;
+  };
+  for (const [name, wal] of [['nuova', false], ['nuova_wal', true]]) {
+    const data = path.join(ROOT, name);
+    fs.mkdirSync(data);
+    const db = newer(path.join(ROOT, `${name}.db`), wal);
+    for (const end of ['', '-wal']) if (fs.existsSync(path.join(ROOT, `${name}.db${end}`))) fs.copyFileSync(path.join(ROOT, `${name}.db${end}`), path.join(data, `wattly.db${end}`));
+    db.close();
+    const files = () => fs.readdirSync(data).filter((f) => /^wattly\.db(-wal)?$/.test(f)).map((f) => `${f} ${fs.readFileSync(path.join(data, f)).toString('base64')}`).join('\n');
+    const before = files();
+    const run = spawnSync(process.execPath, [path.join(APP, 'server', 'dist', 'server', 'src', 'index.js')], {
+      env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', APP_DATA_DIR: data, ...serverTempEnv(ROOT) }, encoding: 'utf8', timeout: 20_000
+    });
+    const message = /database è alla versione 999, questo programma arriva alla \d+\. Wattly non parte e non ha modificato i dati/;
+    const log = fs.readdirSync(path.join(data, 'logs')).map((f) => fs.readFileSync(path.join(data, 'logs', f), 'utf8')).join('');
+    t.check(run.status === 1 && message.test(run.stderr) && !/\n\s+at /.test(run.stderr) && message.test(log), `dati di una versione più nuova${wal ? ' con un file -wal' : ''}: il server non parte e lo dice`, `${run.status} ${run.stderr}`);
+    t.check(files() === before && before.includes('-wal') === wal && !fs.existsSync(path.join(data, 'copie_aggiornamento')), `dati di una versione più nuova${wal ? ' con un file -wal' : ''}: database identico`);
+  }
+
   // Il browser si apre solo quando il server risponde: non a porta chiusa, né con la porta aperta e richiusa per prova
   const WAIT = path.join(APP, 'scripts', 'aspetta-server.mjs');
   const waiting = spawn(process.execPath, [WAIT, `http://127.0.0.1:${PORT}`, '30'], { stdio: 'ignore' });

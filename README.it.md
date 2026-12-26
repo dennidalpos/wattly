@@ -129,7 +129,18 @@ I dati di una versione precedente si aprono con quella nuova: al primo avvio Wat
 3. Solo su un altro PC, o su un'installazione vuota: ripristinare la copia con lo script qui sopra, prima di avviare.
 4. Avviare e controllare che clienti e pratiche ci siano tutti.
 
-Non si torna indietro sugli stessi dati: dopo l'aggiornamento non aprirli con una versione più vecchia, che non se ne accorge e non avvisa. Per tornare alla versione di prima serve la copia del punto 1.
+Prima di adeguare dati già in uso, Wattly salva da solo una copia del database in `data/copie_aggiornamento`, con data, ora e versione del database nel nome
+(`wattly_2027-01-10_090000_v11.db`), e scrive nel registro dov'è. Restano le ultime 3. Se la copia non riesce, per esempio a disco pieno, Wattly non aggiorna nulla, non parte e lo dice.
+Il backup giornaliero e lo script di ripristino non usano questa cartella: la copia del punto 1 serve comunque, perché comprende anche i documenti.
+
+Una versione più vecchia non apre dati già passati a una più nuova: si ferma senza toccarli e dice perché, nella finestra e nel registro (`data/logs`); con l'avvio automatico all'accesso a Windows solo nel registro. Le versioni fino alla 1.3.2 non hanno questo controllo.
+**Per tornare alla versione di prima** (ciò che si è scritto dopo l'aggiornamento resta solo nel database messo da parte):
+
+1. Chiudere Wattly.
+2. Spostare fuori dalla cartella `data` il file `wattly.db` e, se ci sono, `wattly.db-wal` e `wattly.db-shm`: lasciati lì, rovinerebbero il database rimesso.
+3. Copiare in `data` il file voluto di `data/copie_aggiornamento` e rinominarlo `wattly.db`. I documenti restano al loro posto; quelli eliminati dopo l'aggiornamento
+   sono in `data/uploads/_eliminati`: per riaprirli dalle schede tornate vanno rimessi a mano nella stessa cartella di `data/uploads`.
+4. Rimettere la versione di prima e avviarla. Con quella nuova i dati verrebbero adeguati di nuovo.
 
 ### Avvisi delle scadenze per email
 
@@ -322,7 +333,7 @@ Tutto ciò che l'app usa è in `data/`, o in `%LOCALAPPDATA%\Wattly\data` nella 
 - `.secret.key` — chiave di cifratura delle password dei portali (**includerla nei backup**: senza di essa
   gli agenti devono reinserire la password del portale).
 
-Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). In data/ ci sono anche logs/ (registro del server) e https/ (certificato, se attivato).
+Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). In data/ ci sono anche logs/ (registro del server), https/ (certificato, se attivato) e copie_aggiornamento/ (il database prima degli ultimi 3 aggiornamenti).
 
 ## Comandi (da questa cartella)
 

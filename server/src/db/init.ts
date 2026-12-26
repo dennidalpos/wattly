@@ -2,10 +2,11 @@ import crypto from 'node:crypto';
 import { db, sqlite } from './connection.js';
 import { pdfTemplateSettings } from './schema.js';
 import { SCHEMA_SQL } from './schema-sql.js';
-import { applyVersionedMigrations, checkSchema, currentVersion } from './versions.js';
+import { applyVersionedMigrations, checkSchema, currentVersion, LATEST_VERSION, readDatabaseState, StartupStop } from './versions.js';
 import { plugin, type SeedSupplier } from '../plugins/index.js';
 import { MANDATE_TO_CONFIGURE } from '../services/suppliers/supplier-info.js';
 import { ensureRoles } from '../services/system/permissions.js';
+import { copyBeforeUpdate, UPDATE_COPIES_DIR } from '../services/system/update-copy.js';
 
 /** Password of the first administrator, published in the README: whoever still has it can only change it. */
 export const INITIAL_PASSWORD = 'admin';
@@ -60,8 +61,26 @@ export function seedSuppliers(list: SeedSupplier[], now: string): void {
   }
 }
 
+/** Prima di ogni scrittura: dati di una versione più nuova non si toccano, quelli da aggiornare si copiano così come sono. */
+function protectData(): void {
+  const { version, pending } = readDatabaseState();
+  if (version > LATEST_VERSION) {
+    throw new StartupStop(`I dati sono di una versione più nuova di Wattly: il database è alla versione ${version}, questo programma arriva alla ${LATEST_VERSION}. Wattly non parte e non ha modificato i dati.
+Installare di nuovo la versione più nuova di Wattly, oppure rimettere la copia dei dati fatta prima dell'aggiornamento (cartella ${UPDATE_COPIES_DIR}; i passi sono nel README, «Passare a una versione nuova con i propri dati»).`);
+  }
+  if (!pending) return;
+  try {
+    console.log(`[Database] Aggiornamento dalla versione ${version} alla ${LATEST_VERSION}: copia dei dati di prima in ${copyBeforeUpdate(version)}`);
+  } catch (e) {
+    throw new StartupStop(`Prima di aggiornare il database Wattly ne salva una copia, ma la copia non è riuscita: ${(e as Error).message}. Wattly non parte e non ha modificato i dati.
+Controllare lo spazio libero sul disco e che si possa scrivere nella cartella ${UPDATE_COPIES_DIR}, poi avviare di nuovo Wattly.`);
+  }
+}
+
 /** Creates the schema (idempotent), applies the numbered migrations and the first-start data. */
 export async function initDatabase(): Promise<void> {
+  protectData();
+  sqlite.exec('PRAGMA journal_mode = WAL;');
   sqlite.exec(SCHEMA_SQL);
   ensureRoles();
   applyVersionedMigrations();
@@ -115,7 +134,7 @@ if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || proc
       process.exit(0);
     })
     .catch((err) => {
-      console.error('Database init error:', err);
+      console.error('Database init error:', err instanceof StartupStop ? err.message : err);
       process.exit(1);
     });
 }

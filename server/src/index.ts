@@ -8,6 +8,7 @@ import express from 'express';
 import { APP_ROOT, DATA_DIR, sqlite } from './db/connection.js';
 import { installFileLogging } from './services/system/logging.js';
 import { initDatabase, verifyDatabase } from './db/init.js';
+import { StartupStop } from './db/versions.js';
 import { authRouter } from './routes/auth.js';
 import { clientsRouter } from './routes/clients.js';
 import { contractsRouter } from './routes/contracts.js';
@@ -47,7 +48,10 @@ const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
 
 function fatal(err: unknown) {
-  console.error('Fatal startup error:', err);
+  if (err instanceof StartupStop) {
+    console.error(err.message);
+    process.env.WATTLY_STOP_REASON = err.message; // la finestra di avvia_installato.mjs, che gira nello stesso processo
+  } else console.error('Fatal startup error:', err);
   process.exit(1);
 }
 

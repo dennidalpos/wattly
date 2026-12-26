@@ -6,8 +6,10 @@
  * - `checkSchema()` compares the tables described in `schema.ts` (Drizzle) with the real database: a described column
  *   that is missing is reported at startup instead of failing while the app is in use.
  */
+import fs from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { getTableConfig, type SQLiteTable } from 'drizzle-orm/sqlite-core';
-import { sqlite } from './connection.js';
+import { DB_PATH, sqlite } from './connection.js';
 import * as schema from './schema.js';
 
 interface Migration { version: number; name: string; up: () => void }
@@ -187,6 +189,31 @@ const MIGRATIONS: Migration[] = [
     }
   }
 ];
+
+/** Version of the database this program works with. */
+export const LATEST_VERSION = Math.max(...MIGRATIONS.map((m) => m.version));
+
+/** Motivo spiegato all'utente per cui Wattly non parte: all'avvio se ne mostra solo il testo. */
+export class StartupStop extends Error {}
+
+/**
+ * Versione del database (0 se è vuoto) e se ha dati da aggiornare, letti prima di ogni scrittura e con una connessione propria: con un file
+ * -wal lasciato da una chiusura improvvisa si apre in sola lettura, altrimenti chiudendo SQLite lo riverserebbe nel database.
+ */
+export function readDatabaseState(file = DB_PATH): { version: number; pending: boolean } {
+  const db = new DatabaseSync(file, { readOnly: (fs.statSync(`${file}-wal`, { throwIfNoEntry: false })?.size ?? 0) > 0 });
+  try {
+    db.exec('PRAGMA busy_timeout = 5000;');
+    const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t) => t.name);
+    if (!tables.length) return { version: 0, pending: false };
+    const done = new Set(tables.includes('db_version') ? db.prepare('SELECT version FROM db_version').all().map((r) => Number(r.version)) : []);
+    // Senza utenti è un primo avvio interrotto: non c'è niente da salvare
+    const used = tables.includes('users') && Boolean(db.prepare('SELECT 1 FROM users LIMIT 1').get());
+    return { version: Math.max(BASELINE.version, ...done), pending: used && MIGRATIONS.some((m) => !done.has(m.version)) };
+  } finally {
+    db.close();
+  }
+}
 
 export function applyVersionedMigrations(): number {
   sqlite.exec(`CREATE TABLE IF NOT EXISTS db_version (

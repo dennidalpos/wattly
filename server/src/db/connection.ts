@@ -29,7 +29,7 @@ fs.mkdirSync(MODULISTICA_DIR, { recursive: true });
 fs.mkdirSync(TEMPLATES_DIR, { recursive: true });
 
 export const sqlite = new DatabaseSync(DB_PATH);
-sqlite.exec('PRAGMA journal_mode = WAL;');
+// La modalità WAL si imposta in initDatabase: scrive nel file, e prima si controlla che i dati non siano di una versione più nuova
 sqlite.exec('PRAGMA busy_timeout = 5000;');
 sqlite.exec('PRAGMA foreign_keys = ON;');
 
