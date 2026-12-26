@@ -668,6 +668,24 @@ try {
 
       await open(note);
       check(await p.eval(ASK), 'documento non riconosciuto: si chiede che documento è');
+      // Modulo pieno: al telefono e al computer niente scorrimento di lato; al telefono i campi dell'anagrafica restano larghi abbastanza
+      for (const type of ['BUSINESS', 'PRIVATE']) {
+        await p.choose('Tipo cliente', type);
+        const seen = [];
+        for (const width of [390, 1024, 1280, 1440]) {
+          await p.size(width, 800, 1, width === 390);
+          seen.push(await p.eval(`new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done({
+            width: ${width}, over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            narrowest: Math.round(Math.min(...[...__t.field('Codice fiscale').closest('.grid').children].map((e) => e.getBoundingClientRect().width))),
+            code: Math.round(__t.field('Fornitura 1: codice').getBoundingClientRect().width)
+          }))))`));
+        }
+        const who = type === 'PRIVATE' ? 'privato' : 'azienda';
+        check(seen.every((x) => x.over <= 0), `nuovo cliente da documento, ${who}: nessuno scorrimento di lato a 390, 1024, 1280 e 1440 px`, JSON.stringify(seen));
+        check(seen[0].narrowest >= 120, `nuovo cliente da documento, ${who}: al telefono i campi dell'anagrafica sono larghi almeno 120 px`, String(seen[0].narrowest));
+        check(seen[0].code >= 200, `nuovo cliente da documento, ${who}: al telefono il codice POD o PDR ha una riga intera`, String(seen[0].code));
+      }
+      await p.size(1280, 800);
       await p.fill('Cognome', 'Nonriconosciuto');
       await p.fill('Fornitura 1: codice', 'IT001E55556666');
       await p.click('button', 'Crea cliente e archivia il documento');

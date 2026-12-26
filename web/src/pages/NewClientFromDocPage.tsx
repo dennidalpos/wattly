@@ -395,7 +395,7 @@ export function NewClientFromDocPage() {
                       {inp('nome', tr('Nome'), { ex: EXAMPLE.nome, w: 'col-span-2' })}
                     </>
                   ) : (
-                    inp('ragioneSociale', tr('Ragione sociale'), { ex: EXAMPLE.ragioneSociale, w: 'col-span-4' })
+                    inp('ragioneSociale', tr('Ragione sociale'), { ex: EXAMPLE.ragioneSociale, w: 'col-span-2 md:col-span-4' })
                   )}
                   {inp('codiceFiscale', tr('Codice fiscale'), { ex: EXAMPLE.codiceFiscale, bad: !checks.cf, w: 'col-span-2' })}
                   {inp('partitaIva', tr('Partita IVA'), { ex: EXAMPLE.partitaIva, bad: !checks.piva, w: 'col-span-2' })}
@@ -410,14 +410,14 @@ export function NewClientFromDocPage() {
                   {inp('email', tr('Email'), { ex: EXAMPLE.email, w: 'col-span-2' })}
                   {inp('cellulare', tr('Cellulare'), { ex: EXAMPLE.cellulare })}
                   {inp('pec', 'PEC', { ex: EXAMPLE.pec })}
-                  {inp('iban', 'IBAN', { ex: EXAMPLE.iban, bad: !checks.iban, w: 'col-span-4' })}
+                  {inp('iban', 'IBAN', { ex: EXAMPLE.iban, bad: !checks.iban, w: 'col-span-2 md:col-span-4' })}
                   <Field className="col-span-2 md:col-span-4" label={tr('Residenza: via')}>
                     <AddressSearch placeholder={EXAMPLE.via} value={{ via: client.residenzaVia, civico: client.residenzaCiv, cap: client.residenzaCap, comune: client.residenzaComune, provincia: client.residenzaProv }} onVia={(v) => setC('residenzaVia', v)}
                       onPick={(a) => setClient((p) => ({ ...p, residenzaVia: a.via, residenzaCiv: a.civico, residenzaCap: a.cap, residenzaComune: a.comune, residenzaProv: a.provincia }))} />
                   </Field>
                   {inp('residenzaCiv', tr('Civico'), { ex: EXAMPLE.civico })}
                   {inp('residenzaCap', 'CAP', { ex: EXAMPLE.cap })}
-                  {inp('residenzaComune', tr('Comune'), { ex: EXAMPLE.comune, w: 'col-span-3' })}
+                  {inp('residenzaComune', tr('Comune'), { ex: EXAMPLE.comune, w: 'col-span-2 md:col-span-3' })}
                   {inp('residenzaProv', tr('Prov.'), { ex: EXAMPLE.provincia })}
                 </div>
                 {conf.residenzaVia !== undefined && (
@@ -436,13 +436,13 @@ export function NewClientFromDocPage() {
               <div className="p-4 space-y-3">
                 {sps.map((s, i) => (
                   <div key={i} className="border border-line rounded-md p-3 space-y-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 md:flex-nowrap">
                       <Select aria-label={tr('Fornitura {{n}}: luce o gas', { n: i + 1 })} value={s.commodity} onChange={(e) => setSp(i, 'commodity', e.target.value)} className="w-auto font-semibold">
                         <option value="LUCE">{tr('Luce (POD)')}</option>
                         <option value="GAS">{tr('Gas (PDR)')}</option>
                       </Select>
-                      <Input aria-label={tr('Fornitura {{n}}: codice', { n: i + 1 })} value={s.code} onChange={(e) => setSp(i, 'code', e.target.value.toUpperCase())} placeholder={s.commodity === 'LUCE' ? EXAMPLE.pod : EXAMPLE.pdr} className="flex-1 font-mono" />
-                      <IconButton onClick={() => setSps((p) => p.filter((_, j) => j !== i))} danger label={tr('Rimuovi')}><Trash2 className="w-4 h-4" /></IconButton>
+                      <Input aria-label={tr('Fornitura {{n}}: codice', { n: i + 1 })} value={s.code} onChange={(e) => setSp(i, 'code', e.target.value.toUpperCase())} placeholder={s.commodity === 'LUCE' ? EXAMPLE.pod : EXAMPLE.pdr} className="order-last font-mono md:order-none md:min-w-0 md:flex-1" />
+                      <IconButton onClick={() => setSps((p) => p.filter((_, j) => j !== i))} danger label={tr('Rimuovi')} className="ml-auto md:ml-0"><Trash2 className="w-4 h-4" /></IconButton>
                     </div>
                     <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
                       <Field className="col-span-2 md:col-span-6" label={tr('Via')}>
