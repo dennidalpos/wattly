@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, ExternalLink } from 'lucide-react';
 import { channelHref, clientMessage, type Channel, type MessageKind } from '@shared/contact';
 import { api } from '../../api/client';
@@ -95,6 +95,13 @@ function LogStep({ target, channel, about, files, onEdited, onSkip, onClose }: {
   );
 }
 
+interface Draft { subject: string; text: string }
+/** Testo che chiudendo andrebbe perso: diverso da quello proposto e da quello copiato con «Copia testo». */
+const isUnsent = (now: Draft, proposed: Draft, copied: Draft | null) => {
+  const same = (other: Draft) => now.subject === other.subject && now.text === other.text;
+  return !same(proposed) && !(copied && same(copied));
+};
+
 function WriteStep({ target, channel, setChannel, onEdited, onOpened }: { target: ContactTarget; channel: Channel; setChannel: (c: Channel) => void; onEdited: (edited: boolean) => void; onOpened: (about: string, files: string[]) => void }) {
   const { user, org } = useAuth();
   const toast = useToast();
@@ -111,17 +118,22 @@ function WriteStep({ target, channel, setChannel, onEdited, onOpened }: { target
   const edited = subject !== proposed.subject || text !== proposed.text;
   /** Messaggio copiato con «Copia testo»: vale come inviato, finché non lo si cambia ancora */
   const [copied, setCopied] = useState<{ subject: string; text: string } | null>(null);
-  const unsent = edited && !(copied && subject === copied.subject && text === copied.text);
-  useEffect(() => { onEdited(unsent); return () => onEdited(false); }, [unsent, onEdited]);
+  // Detto mentre si scrive, non dopo: un Esc subito dopo l'ultima lettera deve già chiedere
+  const write = (next: Draft) => { setSubject(next.subject); setText(next.text); onEdited(isUnsent(next, proposed, copied)); };
+  /** Ciò che c'è nei campi quando finisce la copia, che non è immediata */
+  const latest = useRef({ subject, text, proposed });
+  latest.current = { subject, text, proposed };
+  useEffect(() => () => onEdited(false), [onEdited]);
 
-  const write = useCallback((k: MessageKind, d: ClientData) => {
+  const start = useCallback((k: MessageKind, d: ClientData) => {
     const m = clientMessage(k, { ...d, agent: user?.fullName, org: org.orgName, today: localDay() });
     setKind(k); setSubject(m.subject); setText(m.text); setProposed({ subject: m.subject, text: m.text });
-  }, [user?.fullName, org.orgName]);
+    onEdited(false);
+  }, [user?.fullName, org.orgName, onEdited]);
   const load = useCallback(() => {
     setError('');
-    api<ClientData>(`/api/clients/${target.clientId}`).then((d) => { setData(d); write('proposta', d); }).catch((e) => setError((e as Error).message));
-  }, [target.clientId, write]);
+    api<ClientData>(`/api/clients/${target.clientId}`).then((d) => { setData(d); start('proposta', d); }).catch((e) => setError((e as Error).message));
+  }, [target.clientId, start]);
   useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps -- una volta all'apertura: ricaricare cancellerebbe il testo scritto
 
   const to = useMemo(() => (data ? { phone: data.client.cellulare || data.client.rappCellulare, email: data.client.email || data.client.emailAmm } : target), [data, target]);
@@ -129,7 +141,7 @@ function WriteStep({ target, channel, setChannel, onEdited, onOpened }: { target
   if (!data) return <PageSkeleton />;
   const choose = async (k: MessageKind) => {
     if (edited && !(await confirm({ title: tr('Sostituire il messaggio?'), message: tr('Il testo che hai modificato viene sostituito da quello di partenza scelto.'), confirmLabel: tr('Sostituisci'), danger: true }))) return;
-    write(k, data);
+    start(k, data);
   };
   const href = channelHref(channel, to, text, subject);
 
@@ -143,8 +155,12 @@ function WriteStep({ target, channel, setChannel, onEdited, onOpened }: { target
     }, 0);
   };
   const copy = async () => {
-    if (await copyText(text)) { setCopied({ subject, text }); toast.success(tr('Testo copiato.')); }
-    else toast.error(tr('Copia non riuscita: il browser non lo consente.'));
+    if (await copyText(text)) {
+      const done = { subject, text };
+      setCopied(done);
+      onEdited(isUnsent(latest.current, latest.current.proposed, done));
+      toast.success(tr('Testo copiato.'));
+    } else toast.error(tr('Copia non riuscita: il browser non lo consente.'));
   };
 
   return (
@@ -157,8 +173,8 @@ function WriteStep({ target, channel, setChannel, onEdited, onOpened }: { target
       <div className="flex flex-wrap gap-2" role="group" aria-label={tr('Testo di partenza')}>
         {KINDS.map((k) => <button key={k.key} type="button" aria-pressed={kind === k.key} onClick={() => void choose(k.key)} className={choiceClass(kind === k.key)}>{k.label}</button>)}
       </div>
-      {channel === 'mail' && <Field label={tr('Oggetto')}><Input value={subject} onChange={(e) => setSubject(e.target.value)} /></Field>}
-      <Field label={tr('Testo del messaggio')}><Textarea rows={11} value={text} onChange={(e) => setText(e.target.value)} /></Field>
+      {channel === 'mail' && <Field label={tr('Oggetto')}><Input value={subject} onChange={(e) => write({ subject: e.target.value, text })} /></Field>}
+      <Field label={tr('Testo del messaggio')}><Textarea rows={11} value={text} onChange={(e) => write({ subject, text: e.target.value })} /></Field>
       <FilePicker media={data.media} chosen={files} toggle={(f) => setFiles((p) => (p.some((x) => x.key === f.key) ? p.filter((x) => x.key !== f.key) : [...p, f]))} />
       <p className="text-muted">
         {files.length > 0

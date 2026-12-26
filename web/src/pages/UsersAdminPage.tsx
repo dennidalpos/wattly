@@ -390,27 +390,30 @@ export function UsersAdminPage() {
   const manageable = (u: UserRow) => !u.roleId || Boolean(roles.find((r) => r.id === u.roleId)?.assignable);
   /** Ruoli da proporre: quelli che si possono dare, più quello attuale */
   const rolesFor = (u: UserRow | null) => roles.filter((r) => r.assignable || r.id === u?.roleId);
+  const roleName = (u: UserRow) => { const r = roles.find((x) => x.id === u.roleId); return r && (r.isSystem ? tr(r.name) : r.name); };
 
   // Tabella unica (lotto v13): chiave 'users' mantenuta per colonne e ordinamento salvati
   const columns: DataColumn<UserRow, UserCol>[] = [
     {
       key: 'user', label: tr('Utente'), required: true, primary: true, sortValue: (u) => u.fullName,
       render: (u) => (
-        <>
+        // Nomi, utenze ed email lunghi vanno a capo anche dentro la parola: la tabella non deve allargarsi
+        <div className="min-w-32 [overflow-wrap:anywhere]">
           {manageable(u)
             ? <Button variant="link" onClick={() => setPanel({ user: u })} className="text-slate-900 hover:text-brand text-left">{u.fullName}</Button>
             : <span className="font-medium text-slate-900">{u.fullName}</span>}
           <div className="text-xs text-muted font-mono">{u.username}{u.codiceFiscale ? ` · ${u.codiceFiscale}` : ''}</div>
           {u.email && <div className="text-xs text-muted">{u.email}</div>}
-        </>
+        </div>
       )
     },
     {
       key: 'role', label: tr('Ruolo'), sortValue: (u) => u.roleName || '',
       render: (u) => (
-        <div className="inline-flex items-center gap-1">
-          <Shield className="w-3.5 h-3.5 text-sky-700" />
-          <Select value={u.roleId ?? ''} disabled={u.id === me?.id || !manageable(u)} aria-label={tr('Ruolo di {{fullName}}', { fullName: u.fullName })} onChange={(e) => patch(u, { roleId: Number(e.target.value) }, tr('Ruolo di {{fullName}} aggiornato.', { fullName: u.fullName }))} className="w-auto py-1">
+        <div className="inline-flex items-center gap-1 max-w-full">
+          <Shield className="hidden 2xl:block w-3.5 h-3.5 shrink-0 text-sky-700" />
+          {/* Larghezza fissa: un ruolo dal nome lungo non allarga la tabella, per intero è nel suggerimento */}
+          <Select value={u.roleId ?? ''} title={roleName(u)} disabled={u.id === me?.id || !manageable(u)} aria-label={tr('Ruolo di {{fullName}}', { fullName: u.fullName })} onChange={(e) => patch(u, { roleId: Number(e.target.value) }, tr('Ruolo di {{fullName}} aggiornato.', { fullName: u.fullName }))} className="w-36 max-md:w-52 2xl:w-52 max-w-full py-1 text-ellipsis">
             {rolesFor(u).map((r) => <option key={r.id} value={r.id}>{r.isSystem ? tr(r.name) : r.name}</option>)}
           </Select>
         </div>
@@ -419,7 +422,7 @@ export function UsersAdminPage() {
     {
       key: 'codes', label: tr('Codici agente'), className: 'text-slate-600', sortValue: (u) => u.agentCodes.map((c) => c.code).join(' '),
       render: (u) => (u.agentCodes.length
-        ? <span className="font-mono">{u.agentCodes.map((c) => (c.supplierName ? `${c.code} (${c.supplierName})` : c.code)).join(', ')}</span>
+        ? <span className="inline-block min-w-20 font-mono [overflow-wrap:anywhere]">{u.agentCodes.map((c) => (c.supplierName ? `${c.code} (${c.supplierName})` : c.code)).join(', ')}</span>
         : <span className="text-muted">{u.mandates ? tr('nessuno') : tr('nessun mandato')}</span>)
     },
     { key: 'portfolio', label: tr('Portafoglio'), className: 'text-slate-600', sortValue: (u) => u.clients ?? 0, render: (u) => [countClients(u.clients ?? 0), countContracts(u.contracts ?? 0), countMandates(u.mandates ?? 0)].join(', ') },
@@ -435,9 +438,9 @@ export function UsersAdminPage() {
       )
     },
     {
-      key: 'actions', label: tr('Azioni'), required: true, align: 'right', className: 'whitespace-nowrap space-x-1',
+      key: 'actions', label: tr('Azioni'), required: true, align: 'right',
       render: (u) => (!manageable(u) ? <span className="text-muted">{tr('Non gestibile con il tuo ruolo')}</span> : (
-        <>
+        <div className="flex flex-wrap xl:flex-nowrap justify-end gap-1">
           <Button onClick={() => setPanel({ user: u })} size="xs"><Pencil className="w-3 h-3" /> {tr('Scheda')}</Button>
           <Menu label={tr('Altre azioni per {{label}}', { label: u.fullName })} size="xs" trigger={<MoreHorizontal className="w-4 h-4" aria-hidden="true" />}>
             {(u.id === me?.id || can(me, 'clients.all')) && <MenuItem onClick={() => void resetPassword(u)} icon={<KeyRound className="w-4 h-4" aria-hidden="true" />}>{tr('Reset password')}</MenuItem>}
@@ -448,7 +451,7 @@ export function UsersAdminPage() {
             )}
             {u.id !== me?.id && <MenuItem danger onClick={() => void removeUser(u)} icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}>{tr('Elimina')}</MenuItem>}
           </Menu>
-        </>
+        </div>
       ))
     }
   ];

@@ -24,7 +24,7 @@ type ClientTab = (typeof TABS)[number];
 
 interface ClientDetailResponse {
   client: Record<string, any>;
-  agent: { id: number; fullName: string; email: string } | null;
+  agent: { id: number; fullName: string } | null;
   supplyPoints: Array<Record<string, any>>;
   contracts: Array<Record<string, any>>;
   timeline: Array<Record<string, any>>;

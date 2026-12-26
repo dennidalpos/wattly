@@ -227,6 +227,31 @@ http.Server.prototype.listen = function () { process.nextTick(() => this.emit('e
   busy = null;
   const never = spawnSync(process.execPath, [WAIT, `http://127.0.0.1:${PORT}`, '1'], { encoding: 'utf8', timeout: 20_000 });
   t.check(never.status === 1 && never.stderr.includes('non risponde'), 'il server non parte: il browser non si apre e lo si dice', never.status);
+
+  // avvia_app.bat rilanciato mentre il primo aspetta ancora: il browser si apre una volta sola
+  const launch = (env) => {
+    const child = spawn(process.execPath, [WAIT, `http://127.0.0.1:${PORT}`, '30'], { stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, ...env } });
+    let said = '';
+    child.stderr.on('data', (d) => { said += d; });
+    return new Promise((resolve) => { child.once('close', (code) => resolve({ code, said })); });
+  };
+  const answer = async () => {
+    busy = http.createServer((q, res) => { res.statusCode = q.url === '/api/health' ? 200 : 404; res.end(); });
+    await new Promise((resolve, reject) => { busy.once('error', reject); busy.listen(PORT, '127.0.0.1', resolve); });
+  };
+  const first = launch();
+  await pause(1_000);
+  const second = launch();
+  await pause(1_000);
+  await answer();
+  const both = await Promise.all([first, second]);
+  t.check(both.map((x) => x.code).join() === '1,0' && !both[0].said, 'due attese insieme: si apre il browser una volta sola, l\'altra finisce in silenzio', JSON.stringify(both));
+  // Cartella dei temporanei che non si può scrivere: si aspetta come sempre
+  const nowhere = path.join(ROOT, 'non-esiste');
+  const alone = await launch({ TEMP: nowhere, TMP: nowhere, TMPDIR: nowhere });
+  t.check(alone.code === 0, 'temporanei non scrivibili: il browser si apre lo stesso', JSON.stringify(alone));
+  await new Promise((resolve) => { busy.close(resolve); });
+  busy = null;
 } catch (e) {
   t.check(false, 'prova interrotta', e.message);
 } finally {

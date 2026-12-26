@@ -131,6 +131,7 @@ I dati di una versione precedente si aprono con quella nuova: al primo avvio Wat
 
 Prima di adeguare dati già in uso, Wattly salva da solo una copia del database in `data/copie_aggiornamento`, con data, ora e versione del database nel nome
 (`wattly_2027-01-10_090000_v11.db`), e scrive nel registro dov'è. Restano le ultime 3. Se la copia non riesce, per esempio a disco pieno, Wattly non aggiorna nulla, non parte e lo dice.
+Se è l'aggiornamento a non riuscire, i dati restano com'erano: Wattly non parte e dice perché e che cosa fare.
 Il backup giornaliero e lo script di ripristino non usano questa cartella: la copia del punto 1 serve comunque, perché comprende anche i documenti.
 
 Una versione più vecchia non apre dati già passati a una più nuova: si ferma senza toccarli e dice perché, nella finestra e nel registro (`data/logs`); con l'avvio automatico all'accesso a Windows solo nel registro. Le versioni fino alla 1.3.2 non hanno questo controllo.

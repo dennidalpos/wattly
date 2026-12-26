@@ -215,26 +215,36 @@ export function readDatabaseState(file = DB_PATH): { version: number; pending: b
   }
 }
 
-export function applyVersionedMigrations(): number {
-  sqlite.exec(`CREATE TABLE IF NOT EXISTS db_version (
-    version INTEGER PRIMARY KEY,
-    name TEXT NOT NULL,
-    applied_at TEXT NOT NULL
-  );`);
-  const ins = sqlite.prepare('INSERT INTO db_version (version, name, applied_at) VALUES (?, ?, ?)');
-  if (currentVersion() === 0) ins.run(BASELINE.version, BASELINE.name, new Date().toISOString());
-  const done = new Set((sqlite.prepare('SELECT version FROM db_version').all() as Array<{ version: number }>).map((r) => Number(r.version)));
-  for (const m of MIGRATIONS) {
-    if (done.has(m.version)) continue;
-    sqlite.exec('BEGIN');
-    try {
-      m.up();
-      ins.run(m.version, m.name, new Date().toISOString());
-      sqlite.exec('COMMIT');
-    } catch (e) {
-      sqlite.exec('ROLLBACK');
-      throw new Error(`Migration ${m.version} (${m.name}) failed: ${(e as Error).message}`);
+/**
+ * Porta il database alla versione di oggi in una transazione sola: `prepare` (schema e ruoli) e tutte le migrazioni in sospeso.
+ * Con un errore non ne resta nulla. Dentro non si possono aprire altre transazioni.
+ */
+export function applyVersionedMigrations(prepare?: () => void): number {
+  sqlite.exec('BEGIN IMMEDIATE');
+  try {
+    prepare?.();
+    sqlite.exec(`CREATE TABLE IF NOT EXISTS db_version (
+      version INTEGER PRIMARY KEY,
+      name TEXT NOT NULL,
+      applied_at TEXT NOT NULL
+    );`);
+    const ins = sqlite.prepare('INSERT INTO db_version (version, name, applied_at) VALUES (?, ?, ?)');
+    if (currentVersion() === 0) ins.run(BASELINE.version, BASELINE.name, new Date().toISOString());
+    const done = new Set((sqlite.prepare('SELECT version FROM db_version').all() as Array<{ version: number }>).map((r) => Number(r.version)));
+    for (const m of MIGRATIONS) {
+      if (done.has(m.version)) continue;
+      try {
+        m.up();
+        ins.run(m.version, m.name, new Date().toISOString());
+      } catch (e) {
+        throw new Error(`Migration ${m.version} (${m.name}) failed: ${(e as Error).message}`, { cause: e });
+      }
     }
+    sqlite.exec('COMMIT');
+  } catch (e) {
+    // Con certi errori (disco pieno) SQLite ha già annullato da sé
+    try { sqlite.exec('ROLLBACK'); } catch { /* niente da annullare */ }
+    throw e;
   }
   return currentVersion();
 }

@@ -111,6 +111,7 @@ try {
   check(r.body.mandates.find((m) => m.id === adminMandate.id).userId === titolare.id, 'mandato ora del titolare');
   r = await A.call('GET', `/api/clients/${cl.id}`);
   check(r.body.client.assignedAgentId === titolare.id, 'cliente ora del titolare');
+  check(Object.keys(r.body.agent).sort().join() === 'fullName,id', 'scheda cliente: dell\'agente solo nome e id, non l\'email', JSON.stringify(r.body.agent));
 
   // Mandato che il destinatario ha già: resta all'origine, la pratica passa al suo
   const twin = (await A.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: s2.id })).body.mandate;

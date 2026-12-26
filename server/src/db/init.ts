@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
-import { db, sqlite } from './connection.js';
+import path from 'node:path';
+import { DATA_DIR, db, sqlite } from './connection.js';
 import { pdfTemplateSettings } from './schema.js';
 import { SCHEMA_SQL } from './schema-sql.js';
 import { applyVersionedMigrations, checkSchema, currentVersion, LATEST_VERSION, readDatabaseState, StartupStop } from './versions.js';
@@ -62,28 +63,45 @@ export function seedSuppliers(list: SeedSupplier[], now: string): void {
 }
 
 /** Prima di ogni scrittura: dati di una versione più nuova non si toccano, quelli da aggiornare si copiano così come sono. */
-function protectData(): void {
+function protectData(): { version: number; pending: boolean } {
   const { version, pending } = readDatabaseState();
   if (version > LATEST_VERSION) {
     throw new StartupStop(`I dati sono di una versione più nuova di Wattly: il database è alla versione ${version}, questo programma arriva alla ${LATEST_VERSION}. Wattly non parte e non ha modificato i dati.
 Installare di nuovo la versione più nuova di Wattly, oppure rimettere la copia dei dati fatta prima dell'aggiornamento (cartella ${UPDATE_COPIES_DIR}; i passi sono nel README, «Passare a una versione nuova con i propri dati»).`);
   }
-  if (!pending) return;
+  if (!pending) return { version, pending };
   try {
     console.log(`[Database] Aggiornamento dalla versione ${version} alla ${LATEST_VERSION}: copia dei dati di prima in ${copyBeforeUpdate(version)}`);
   } catch (e) {
     throw new StartupStop(`Prima di aggiornare il database Wattly ne salva una copia, ma la copia non è riuscita: ${(e as Error).message}. Wattly non parte e non ha modificato i dati.
 Controllare lo spazio libero sul disco e che si possa scrivere nella cartella ${UPDATE_COPIES_DIR}, poi avviare di nuovo Wattly.`);
   }
+  return { version, pending };
+}
+
+/** Schema, ruoli e migrazioni, tutto o niente: se l'aggiornamento di dati in uso non riesce, restano com'erano e si spiega che fare. */
+function updateDatabase({ version, pending }: { version: number; pending: boolean }): void {
+  try {
+    applyVersionedMigrations(() => {
+      sqlite.exec(SCHEMA_SQL);
+      ensureRoles();
+    });
+  } catch (e) {
+    if (!pending) throw e;
+    // Il dettaglio tecnico va nel registro; all'utente basta il motivo
+    console.error(`[Database] ${(e as Error).message}`);
+    const reason = (((e as Error).cause ?? e) as Error).message;
+    throw new StartupStop(`L'aggiornamento dei dati dalla versione ${version} alla ${LATEST_VERSION} non è riuscito: ${reason}. Wattly non parte e i dati sono com'erano prima.
+Installare di nuovo la versione di prima di Wattly, oppure chiedere assistenza allegando il registro (cartella ${path.join(DATA_DIR, 'logs')}).
+La copia dei dati fatta prima dell'aggiornamento è nella cartella ${UPDATE_COPIES_DIR}; i passi sono nel README, «Passare a una versione nuova con i propri dati».`);
+  }
 }
 
 /** Creates the schema (idempotent), applies the numbered migrations and the first-start data. */
 export async function initDatabase(): Promise<void> {
-  protectData();
+  const found = protectData();
   sqlite.exec('PRAGMA journal_mode = WAL;');
-  sqlite.exec(SCHEMA_SQL);
-  ensureRoles();
-  applyVersionedMigrations();
+  updateDatabase(found);
   const now = new Date().toISOString();
 
   // Suppliers provided by the installation's private modules (the public project starts with an empty catalog)

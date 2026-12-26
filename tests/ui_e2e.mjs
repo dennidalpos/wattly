@@ -1512,6 +1512,28 @@ try {
         })()`);
         check(cut === '0 | 0', `utenti a ${width} px: pulsanti tutti in vista senza scorrere`, cut);
       }
+      // Con dati lunghi ma possibili la pagina sta comunque nello schermo: nessuno scorrimento di lato, azioni in vista, testo intero
+      const longRole = (await A.call('POST', '/api/roles', { name: 'Responsabile commerciale dell\'area Lombardia orientale', permissions: [] })).body.role;
+      const longName = 'Utente Di Prova Con Un Nome Molto Lungo Per La Tabella Degli Utenti';
+      const longMail = 'indirizzo.di.prova.molto.lungo.per.la.tabella.degli.utenti@example.com';
+      const long = (await A.call('POST', '/api/users', { username: 'utente.di_prova_con_nome_lungo_0001', password: 'AgenteProva2027', fullName: longName, email: longMail, codiceFiscale: 'RSSMRA80A01F205X', roleId: longRole.id })).body.user;
+      const longMandate = (await A.call('POST', '/api/mandates', { userId: long.id, kind: 'DIRETTO', supplierId: suppliers[0].id, codes: [{ code: 'AGENZIA-MANTOVA-000000123456789012' }] })).status;
+      check(Boolean(long) && longMandate < 300, 'utenti: utente con dati lunghi di prova', String(longMandate));
+      for (const width of [390, 1024, 1280, 1440]) {
+        await t.size(width, 850, 1, width === 390);
+        await t.goto(`${srv.base}/impostazioni/utenti`);
+        await t.until(`__t.text().includes(${JSON.stringify(longName)})`, 'utente con dati lunghi');
+        const out = await t.eval(`(() => {
+          const table = document.querySelector('main table');
+          let box = table?.parentElement;
+          while (box && getComputedStyle(box).overflowX === 'visible') box = box.parentElement;
+          const hidden = [...document.querySelectorAll('main button, main select')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || (box && box.contains(b) && r.right > box.getBoundingClientRect().right + 1)); }).length;
+          return [hidden, box ? box.scrollWidth - box.clientWidth : 0, document.documentElement.scrollWidth - innerWidth].join();
+        })()`);
+        check(out === '0,0,0', `utenti a ${width} px con dati lunghi: nessuno scorrimento di lato e comandi in vista`, out);
+        const full = await t.eval(`(() => { const s = document.querySelector('main select[aria-label="Ruolo di ${longName}"]'); return s?.title === ${JSON.stringify(longRole.name)} && __t.text().includes(${JSON.stringify(longMail)}); })()`);
+        check(full, `utenti a ${width} px con dati lunghi: email intera e ruolo per intero nel suggerimento`);
+      }
       await t.click('button', 'Altre azioni per Prova fissi');
       await t.until("!!__t.button('Disattiva')", 'menu aperto');
       check(await t.eval("['Reset password', 'Disattiva', 'Elimina'].every((x) => !!__t.button(x))"), 'utenti: password, disattiva ed elimina in «Altre azioni»');
@@ -1721,6 +1743,38 @@ try {
       await painted();
       await leave();
       check(true, 'oggetto della mail riscritto: chiudendo chiede');
+
+      // Esc nello stesso istante dell'ultima lettera: scrittura e tasto nella stessa operazione, senza lasciare tempo alla pagina
+      const typeAndEsc = (label, value) => p.eval(`(() => { const e = __t.field(${JSON.stringify(label)});
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e), 'value').set.call(e, ${JSON.stringify(value)});
+        e.dispatchEvent(new Event('input', { bubbles: true }));
+        e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); return true; })()`);
+      for (const [button, label, what] of [['WhatsApp: ', 'Testo del messaggio', 'testo del messaggio'], ['Mail: ', 'Oggetto', 'oggetto della mail']]) {
+        await p.click('button', button);
+        await p.until("!!__t.field('Testo del messaggio')?.value", 'messaggio proposto');
+        await typeAndEsc(label, 'Ultima lettera');
+        await p.until(`${closed} || ${asks}`, 'pannello chiuso o domanda');
+        const asked = await p.eval(asks);
+        check(asked, `${what}, Esc subito dopo l'ultima lettera: chiude solo dopo aver chiesto`);
+        if (asked) {
+          await p.click('button', 'Annulla');
+          await p.until(`!${asks}`, 'domanda chiusa');
+          await leave();
+        }
+      }
+      // Tornando al testo proposto non c'è più niente da perdere
+      await write();
+      const back = await text();
+      await p.fill('Testo del messaggio', 'Di passaggio');
+      await typeAndEsc('Testo del messaggio', back);
+      await p.until(`${closed} || ${asks}`, 'pannello chiuso o domanda');
+      const silent = await p.eval(closed);
+      check(silent, 'testo riportato a quello proposto: Esc chiude senza domande');
+      if (!silent) {
+        await p.click('button', 'Annulla');
+        await p.until(`!${asks}`, 'domanda chiusa');
+        await leave();
+      }
 
       await write();
       await p.click('button', 'Memo scadenza');

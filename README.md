@@ -140,6 +140,7 @@ Data from an earlier version opens in the new one: at the first start Wattly upd
 
 Before updating data already in use, Wattly saves a copy of the database by itself in `data/copie_aggiornamento`, with the date, time and database version in the name
 (`wattly_2027-01-10_090000_v11.db`), and writes to the log where it is. The last 3 are kept. If the copy fails, on a full disk for example, Wattly updates nothing, does not start and says so.
+If it is the update itself that fails, the data stays as it was: Wattly does not start and says why and what to do.
 The daily backup and the restore script do not use this folder: you still need the backup from step 1, which also includes the documents.
 
 An older version does not open data already moved to a newer one: it stops without touching it and says why, in the window and in the log (`data/logs`); with the automatic start at Windows sign-in, only in the log. Versions up to 1.3.2 do not have this check.

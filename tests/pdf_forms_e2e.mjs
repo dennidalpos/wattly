@@ -278,12 +278,22 @@ try {
   await restart();
   await A.call('GET', '/api/pdf-forms/templates/privati/blank');
   check(times() === t0, 'riavvio: i modelli aggiornati non si rigenerano');
-  // Modello vecchio: senza segno e con un campo in meno
-  for (const f of files) fs.writeFileSync(f, Buffer.from(fs.readFileSync(f).toString('latin1').replace(/%WattlyForm \w+/, (x) => '%'.padEnd(x.length, '-')).replace('(rapp_res_via)', '(rapp_res_old)'), 'latin1'));
-  check(marks().join('') === '', 'modello vecchio preparato');
+  // Modelli vecchi, con un campo in meno: quello privati ha il segno di una versione precedente, quello aziende è di prima dei segni
+  const outdated = [() => `%WattlyForm ${'0'.repeat(16)}`, (x) => '%'.padEnd(x.length, '-')];
+  files.forEach((f, i) => fs.writeFileSync(f, Buffer.from(fs.readFileSync(f).toString('latin1').replace(/%WattlyForm \w+/, outdated[i]).replace('(rapp_res_via)', '(rapp_res_old)'), 'latin1')));
+  check(marks().join() === `${'0'.repeat(16)},`, 'modelli vecchi preparati', marks().join(' '));
   await restart();
   const fresh = await A.call('GET', '/api/pdf-forms/templates/business/blank');
   check(fresh.status === 200 && fresh.body.includes('(rapp_res_via)') && marks().join() === good.join(), 'riavvio: il modello vecchio è sostituito', marks().join(' '));
+  // Gli script del modulo stanno compressi: dopo l'aggiornamento entrambi hanno la regola di oggi per l'anno di nascita letto dal codice fiscale
+  const scripts = (f) => {
+    const pdf = fs.readFileSync(f);
+    return [...pdf.toString('latin1').matchAll(/stream\r?\n/g)].map((m) => {
+      const from = m.index + m[0].length;
+      try { return zlib.inflateSync(pdf.subarray(from, pdf.indexOf('endstream', from))).toString('latin1'); } catch { return ''; }
+    }).join('');
+  };
+  check(files.every((f) => scripts(f).includes('new Date(2018 + yy')), 'il modello rifatto ha la regola attuale per l\'anno di nascita');
   check((await Promise.all(files.map(headerOf))).every((t) => t.includes('AGENZIA PROVA <B> & C.') && t.includes('9.7')), 'l\'intestazione salvata resta');
   const cli = spawnSync(process.execPath, ['server/src/pdf/build-moduli-v3.mjs'], { cwd: APP, env: { ...process.env, APP_DATA_DIR: DATA }, encoding: 'utf8' });
   check(cli.status === 0 && (await headerOf(files[0])).includes('AGENZIA PROVA'), 'npm run build-pdf tiene l\'intestazione', cli.stderr.slice(0, 200));

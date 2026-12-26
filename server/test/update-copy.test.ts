@@ -10,6 +10,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_aggiornamento_'));
 process.env.APP_DATA_DIR = path.join(dir, 'data');
 const { sqlite } = await import('../src/db/connection.js');
 const { initDatabase } = await import('../src/db/init.js');
+const { StartupStop } = await import('../src/db/versions.js');
 const COPIES = path.join(dir, 'data', 'copie_aggiornamento');
 const copies = () => (fs.existsSync(COPIES) ? fs.readdirSync(COPIES).sort() : []);
 await initDatabase();
@@ -108,20 +109,37 @@ test('copia non riuscita: nessun aggiornamento e nessuna scrittura', async () =>
   assert.deepEqual(copies(), [name(2, 11)]);
 });
 
-test('aggiornamento che non riesce, avviato più volte: la copia dei dati di partenza resta', async () => {
+test('aggiornamento che non riesce: si ferma, lo spiega e dati e schema restano com\'erano, anche avviando più volte', async () => {
   goBack(10, 'quattro');
-  sqlite.exec("CREATE TRIGGER prova_ferma BEFORE DELETE ON sessions BEGIN SELECT RAISE(ABORT, 'fermata di prova'); END");
-  const before = state(sqlite);
+  // La 11 riesce e la 12 no; anche lo schema e i ruoli aggiunti prima vanno annullati
+  sqlite.exec(`DELETE FROM roles WHERE slug = 'backoffice';
+    INSERT INTO suppliers (slug, name, category, rules_json, updated_at) VALUES ('prova-vecchia', 'Prova', 'MANDATE_ACTIVE', '{}', 'x');
+    CREATE TRIGGER prova_ferma BEFORE DELETE ON sessions BEGIN SELECT RAISE(ABORT, 'fermata di prova'); END`);
+  const everything = () => JSON.stringify([state(sqlite),
+    sqlite.prepare('SELECT type, name, sql FROM sqlite_master ORDER BY type, name').all(),
+    ...['db_version', 'roles', 'role_permissions', 'suppliers', 'users'].map((t) => sqlite.prepare(`SELECT * FROM ${t}`).all())]);
+  const [before, whole] = [state(sqlite), everything()];
+  const explains = (e: Error) => {
+    assert.ok(e instanceof StartupStop, `non è uno StartupStop: ${e.message}`);
+    assert.ok(e.message.startsWith(`L'aggiornamento dei dati dalla versione 10 alla ${LATEST} non è riuscito: fermata di prova. Wattly non parte e i dati sono com'erano prima.`), e.message);
+    assert.ok(e.message.includes(COPIES) && e.message.includes('versione di prima') && e.message.includes('«Passare a una versione nuova con i propri dati»'), e.message);
+    return true;
+  };
   try {
-    for (let i = 0; i < 5; i++) await assert.rejects(start(), /fermata di prova/);
-    // La versione 11 riesce al primo avvio, la 12 mai: dal terzo avvio il database è sempre lo stesso
-    assert.deepEqual(copies(), [name(1, 10), name(2, 11)]);
+    for (let i = 0; i < 5; i++) {
+      await assert.rejects(start(), explains);
+      assert.equal(everything(), whole, 'dati e schema come prima');
+    }
+    // Il database è sempre lo stesso: una copia sola
+    assert.deepEqual(copies(), [name(1, 10)]);
   } finally {
     sqlite.exec('DROP TRIGGER prova_ferma');
   }
   await start();
-  assert.deepEqual(copies(), [name(1, 10), name(2, 11), name(6, 11)]);
+  assert.equal(versionOf(sqlite), LATEST);
+  assert.deepEqual(copies(), [name(1, 10), name(6, 10)]);
   assert.deepEqual(readCopy(name(1, 10)), { ...before, check: 'ok' });
+  sqlite.exec("DELETE FROM suppliers WHERE slug = 'prova-vecchia'");
 });
 
 test('dati di una versione più nuova: non si parte e non si scrive nulla', async () => {

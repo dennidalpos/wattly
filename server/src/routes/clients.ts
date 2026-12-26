@@ -204,7 +204,7 @@ clientsRouter.get('/:id', async (req, res, next) => {
     if (!client) { res.status(404).json({ error: 'Cliente non trovato o accesso negato' }); return; }
 
     const [agentRow, spRows, ctRows, tlRows, mdRows] = await Promise.all([
-      db.select({ id: users.id, fullName: users.fullName, email: users.email }).from(users).where(eq(users.id, client.assignedAgentId)).limit(1),
+      db.select({ id: users.id, fullName: users.fullName }).from(users).where(eq(users.id, client.assignedAgentId)).limit(1),
       db.select().from(supplyPoints).where(eq(supplyPoints.clientId, id)).orderBy(asc(supplyPoints.id)),
       db.select().from(contracts).where(eq(contracts.clientId, id)).orderBy(desc(contracts.signDate), desc(contracts.expiryDate), desc(contracts.id)),
       db.select().from(timelineEvents).where(eq(timelineEvents.clientId, id)).orderBy(desc(timelineEvents.eventDate), desc(timelineEvents.id)),
