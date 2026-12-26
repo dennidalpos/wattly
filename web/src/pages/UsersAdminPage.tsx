@@ -436,25 +436,23 @@ export function UsersAdminPage() {
           {u.mustChangePassword && <div className="text-xs text-amber-700 mt-0.5">{tr('password provvisoria')}</div>}
         </>
       )
-    },
-    {
-      key: 'actions', label: tr('Azioni'), required: true, align: 'right',
-      render: (u) => (!manageable(u) ? <span className="text-muted">{tr('Non gestibile con il tuo ruolo')}</span> : (
-        <div className="flex flex-wrap xl:flex-nowrap justify-end gap-1">
-          <Button onClick={() => setPanel({ user: u })} size="xs"><Pencil className="w-3 h-3" /> {tr('Scheda')}</Button>
-          <Menu label={tr('Altre azioni per {{label}}', { label: u.fullName })} size="xs" trigger={<MoreHorizontal className="w-4 h-4" aria-hidden="true" />}>
-            {(u.id === me?.id || can(me, 'clients.all')) && <MenuItem onClick={() => void resetPassword(u)} icon={<KeyRound className="w-4 h-4" aria-hidden="true" />}>{tr('Reset password')}</MenuItem>}
-            {u.id !== me?.id && (
-              <MenuItem onClick={() => void patch(u, { active: !u.active }, u.active ? tr('Utente disattivato.') : tr('Utente riattivato.'))} icon={<Power className="w-4 h-4" aria-hidden="true" />}>
-                {u.active ? tr('Disattiva') : tr('Riattiva')}
-              </MenuItem>
-            )}
-            {u.id !== me?.id && <MenuItem danger onClick={() => void removeUser(u)} icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}>{tr('Elimina')}</MenuItem>}
-          </Menu>
-        </div>
-      ))
     }
   ];
+  // A parte dalle colonne: se la tabella è più larga del riquadro (colonna Portale accesa) i comandi restano fissi a destra
+  const actions = (u: UserRow) => !manageable(u) ? <span className="text-muted whitespace-normal">{tr('Non gestibile con il tuo ruolo')}</span> : (
+    <div className="flex flex-wrap xl:flex-nowrap justify-end gap-1">
+      <Button onClick={() => setPanel({ user: u })} size="xs"><Pencil className="w-3 h-3" /> {tr('Scheda')}</Button>
+      <Menu label={tr('Altre azioni per {{label}}', { label: u.fullName })} size="xs" trigger={<MoreHorizontal className="w-4 h-4" aria-hidden="true" />}>
+        {(u.id === me?.id || can(me, 'clients.all')) && <MenuItem onClick={() => void resetPassword(u)} icon={<KeyRound className="w-4 h-4" aria-hidden="true" />}>{tr('Reset password')}</MenuItem>}
+        {u.id !== me?.id && (
+          <MenuItem onClick={() => void patch(u, { active: !u.active }, u.active ? tr('Utente disattivato.') : tr('Utente riattivato.'))} icon={<Power className="w-4 h-4" aria-hidden="true" />}>
+            {u.active ? tr('Disattiva') : tr('Riattiva')}
+          </MenuItem>
+        )}
+        {u.id !== me?.id && <MenuItem danger onClick={() => void removeUser(u)} icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}>{tr('Elimina')}</MenuItem>}
+      </Menu>
+    </div>
+  );
   const table = useDataTable({ rows: filtered, columns, rowKey: (u) => u.id, persistKey: 'users', defaultSort: { key: 'status' } });
 
   return (
@@ -499,7 +497,7 @@ export function UsersAdminPage() {
                 </>
               }
             />
-            <DataTable table={table} caption={tr('Utenti')} rowClassName={(u) => (u.active ? '' : 'opacity-60')} />
+            <DataTable table={table} rowActions={actions} caption={tr('Utenti')} rowClassName={(u) => (u.active ? '' : 'opacity-60')} />
           </div>
 
 

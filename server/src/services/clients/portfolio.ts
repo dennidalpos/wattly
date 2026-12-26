@@ -74,7 +74,7 @@ function refuseWhileUpdating(userId: number, portalId: number): void {
  * portali: serve quando lo stesso lavoro cambia intestatario (es. i dati caricati da un utente tecnico). Un
  * collegamento allo stesso portale, o un mandato con lo stesso fornitore o la stessa agenzia, che il destinatario ha già
  * resta all'origine: le pratiche passano al suo. Nome utente e password del portale sono di chi li ha scritti e non passano:
- * il destinatario accede con i suoi, fino ad allora niente aggiornamento automatico. Con un aggiornamento in corso si rifiuta.
+ * il destinatario accede con i suoi, fino ad allora niente aggiornamento automatico. Non passa nemmeno il nome letto dal portale. Con un aggiornamento in corso si rifiuta.
  */
 export function transferPortfolio(
   fromUserId: number,
@@ -97,7 +97,7 @@ export function transferPortfolio(
         if (sqlite.prepare('SELECT 1 FROM portal_accounts WHERE user_id = ? AND portal_id = ?').get(toUserId, a.portal_id)) continue;
         // Chi riceve può aver scollegato l'accesso mentre si aggiornava
         refuseWhileUpdating(toUserId, a.portal_id);
-        sqlite.prepare('UPDATE portal_accounts SET user_id = ?, username = \'\', secret_enc = NULL, auto_sync = 0, last_error = ?, updated_at = ? WHERE id = ?')
+        sqlite.prepare('UPDATE portal_accounts SET user_id = ?, username = \'\', portal_display_name = NULL, secret_enc = NULL, auto_sync = 0, last_error = ?, updated_at = ? WHERE id = ?')
           .run(toUserId, 'Il collegamento arriva da un altro utente, senza password: accedi con le tue credenziali da Cambia credenziali e spunta le due caselle per riavere l\'aggiornamento automatico', new Date().toISOString(), a.id);
         // Righe scaricate e piani provvigionali seguono il collegamento al portale
         sqlite.prepare('UPDATE OR IGNORE portal_contracts SET user_id = ? WHERE user_id = ? AND portal_id = ?').run(toUserId, fromUserId, a.portal_id);

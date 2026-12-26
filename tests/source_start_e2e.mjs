@@ -233,7 +233,7 @@ http.Server.prototype.listen = function () { process.nextTick(() => this.emit('e
     const child = spawn(process.execPath, [WAIT, `http://127.0.0.1:${PORT}`, '30'], { stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, ...env } });
     let said = '';
     child.stderr.on('data', (d) => { said += d; });
-    return new Promise((resolve) => { child.once('close', (code) => resolve({ code, said })); });
+    return Object.assign(new Promise((resolve) => { child.once('close', (code) => resolve({ code, said })); }), { child });
   };
   const answer = async () => {
     busy = http.createServer((q, res) => { res.statusCode = q.url === '/api/health' ? 200 : 404; res.end(); });
@@ -246,6 +246,15 @@ http.Server.prototype.listen = function () { process.nextTick(() => this.emit('e
   await answer();
   const both = await Promise.all([first, second]);
   t.check(both.map((x) => x.code).join() === '1,0' && !both[0].said, 'due attese insieme: si apre il browser una volta sola, l\'altra finisce in silenzio', JSON.stringify(both));
+  await new Promise((resolve) => { busy.close(resolve); });
+  // La finestra dell'ultimo avvio chiusa prima che il server risponda: uno di quelli sostituiti riprende il turno, uno solo
+  const waiters = [];
+  for (let i = 0; i < 3; i++) { waiters.push(launch()); await pause(1_000); }
+  waiters[2].child.kill();
+  await pause(1_000);
+  await answer();
+  const left = await Promise.all(waiters.slice(0, 2));
+  t.check(left.map((x) => x.code).sort((a, b) => a - b).join() === '0,1' && !left.some((x) => x.said), 'ultimo avvio chiuso: il browser lo apre una delle attese rimaste, una sola', JSON.stringify(left));
   // Cartella dei temporanei che non si può scrivere: si aspetta come sempre
   const nowhere = path.join(ROOT, 'non-esiste');
   const alone = await launch({ TEMP: nowhere, TMP: nowhere, TMPDIR: nowhere });

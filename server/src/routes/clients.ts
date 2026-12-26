@@ -2,6 +2,7 @@ import { Router, type Request } from 'express';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { db, inTransaction, runNow, sqlite } from '../db/connection.js';
 import { LIKE_TEXT, likeContains } from '../db/like.js';
+import { phoneDigits, phoneMatch } from '../db/phone.js';
 import { PDA_TEMPLATES } from '../pda/pda-templates.js';
 import { getSettings } from '../services/system/settings.js';
 import { clients, contracts, mediaFiles, supplyPoints, timelineEvents, users } from '../db/schema.js';
@@ -116,6 +117,8 @@ clientsRouter.get('/', (req, res) => {
 
   if (q) {
     const like = likeContains(q);
+    const digits = phoneDigits(q);
+    const phone = digits ? phoneMatch('cl', digits) : null;
     whereParts.push(`(
       LOWER(cl.display_name) ${LIKE_TEXT} OR LOWER(COALESCE(cl.codice_fiscale,'')) ${LIKE_TEXT} OR
       LOWER(COALESCE(cl.partita_iva,'')) ${LIKE_TEXT} OR LOWER(COALESCE(cl.cellulare,'')) ${LIKE_TEXT} OR
@@ -123,9 +126,9 @@ clientsRouter.get('/', (req, res) => {
       LOWER(COALESCE(cl.tel_aziendale,'')) ${LIKE_TEXT} OR LOWER(COALESCE(cl.rapp_cellulare,'')) ${LIKE_TEXT} OR
       EXISTS (SELECT 1 FROM supply_points sp WHERE sp.client_id = cl.id AND (
         LOWER(COALESCE(sp.code,'')) ${LIKE_TEXT} OR LOWER(${SUPPLY_ADDRESS_SQL}) ${LIKE_TEXT}
-      ))
+      ))${phone ? ` OR ${phone.sql}` : ''}
     )`);
-    params.push(...Array<string>(10).fill(like));
+    params.push(...Array<string>(10).fill(like), ...(phone?.params || []));
   }
 
   const rows = sqlite

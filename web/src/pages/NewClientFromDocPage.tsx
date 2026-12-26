@@ -202,6 +202,8 @@ export function NewClientFromDocPage() {
   }, [client]);
 
   const isPriv = client.clientType === 'PRIVATE';
+  /** Categoria con cui si archivia un documento d'identità riconosciuto */
+  const idCategory = () => ID_DOC_CATEGORY_OF[client.docTipo] || 'CI_FRONTE_RETRO';
 
   // Documento non riconosciuto (o illeggibile): che cos'è lo dice chi lo carica, non si indovina
   const kind = res?.analysis?.docKind;
@@ -229,7 +231,7 @@ export function NewClientFromDocPage() {
       const fd = new FormData();
       if (file) fd.append('file', file);
       // Un documento d'identità si archivia come tale, anche con forniture scritte a mano
-      if (kind === 'CARTA_IDENTITA') fd.append('category', ID_DOC_CATEGORY_OF[client.docTipo] || 'CI_FRONTE_RETRO');
+      if (kind === 'CARTA_IDENTITA') fd.append('category', idCategory());
       else if (unknownDoc) fd.append('category', chosenCategory());
       const body: Record<string, string> = {};
       for (const [k, v] of Object.entries(client)) if (v !== '') body[k] = v;
@@ -257,7 +259,7 @@ export function NewClientFromDocPage() {
       const fd = new FormData();
       fd.append('clientId', String(clientId));
       // Un documento d'identità non è una bolletta
-      fd.append('category', kind === 'CARTA_IDENTITA' ? 'ALTRO' : unknownDoc ? chosenCategory() : billCategory(sps.filter((s) => s.code)));
+      fd.append('category', kind === 'CARTA_IDENTITA' ? idCategory() : unknownDoc ? chosenCategory() : billCategory(sps.filter((s) => s.code)));
       fd.append('files', file);
       await api('/api/media/upload', { method: 'POST', body: fd });
       toast.success(tr('Documento allegato alla scheda esistente.'));

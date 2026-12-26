@@ -133,6 +133,15 @@ test('senza i mandati: il collegamento non si muove e l\'aggiornamento non ferma
   assert.equal(account(from)?.username, 'agente.cede');
 });
 
+test('il nome letto dal portale per chi cede non resta a chi riceve, nemmeno se il portale non ne dà uno', async () => {
+  sqlite.prepare('UPDATE portal_accounts SET portal_display_name = ? WHERE user_id = ?').run('Cede Prova', from);
+  assert.equal((await handOver(true)).status, 200);
+  const name = () => (sqlite.prepare('SELECT portal_display_name AS n FROM portal_accounts WHERE user_id = ?').get(to) as { n: string | null }).n;
+  assert.equal(name(), null);
+  assert.equal((await call(to, 'PUT', `/api/portal/${portal}/account`, { username: 'agente.riceve', password: 'PasswordDiProva1', savePassword: true, autoSync: false })).status, 200);
+  assert.equal(name(), null);
+});
+
 test('chi riceve il collegamento lo trova da completare e accede con le sue credenziali', async () => {
   assert.equal((await handOver(true)).status, 200);
   assert.deepEqual({ ...account(to) }, { username: '', secret_enc: null, auto_sync: 0 });

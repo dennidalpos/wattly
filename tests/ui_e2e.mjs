@@ -375,6 +375,15 @@ try {
       await p.eval("document.querySelector('main form input[type=checkbox]').click()");
       const withMandates = await asks();
       check(!plain.includes('password') && withMandates.includes('Nome utente e password del portale non passano: Ricevente Prova dovrà accedere con i suoi'), 'passaggio con i mandati: la conferma avvisa della password del portale', withMandates);
+      // Rifiuto perché il portale si sta aggiornando (simulato: l'aggiornamento vero è nei moduli privati, il server è provato in portfolio-portal.test.ts)
+      const busy = 'Il portale «Portale Prova» si sta aggiornando per Cedente Prova: riprova quando l\'aggiornamento è finito. Non è stato spostato niente.';
+      await p.eval(`(() => { const real = window.fetch; window.fetch = (url, o) => (String(url).includes('/transfer-portfolio')
+        ? Promise.resolve(new Response(${JSON.stringify(JSON.stringify({ error: busy }))}, { status: 409, headers: { 'Content-Type': 'application/json' } }))
+        : real(url, o)); })()`);
+      await p.click('button', 'Conferma');
+      await p.see(busy);
+      const kept = await p.eval(`[...['Da', 'A'].map((l) => document.querySelector('main select[aria-label="' + l + '"]').value), document.querySelector('main form input[type=checkbox]').checked, __t.field('Da').selectedOptions[0].textContent, __t.text().includes('Trasferiti')].join()`);
+      check(kept === `${gives.id},${takes.id},true,Cedente Prova (1),false`, 'passaggio rifiutato: il motivo si legge, le scelte restano e niente risulta spostato', kept);
       // Scheda già aperta mentre il cliente passa a un altro: salvandola non torna indietro
       await p.goto(`${srv.base}/clienti/${client.id}`);
       await p.see('Agente titolare: Cedente Prova');
@@ -609,7 +618,7 @@ try {
       await p.click('button', 'Allega il documento a questa scheda');
       await p.see('Documento allegato alla scheda esistente.');
       const attached = (await A.call('GET', `/api/clients/${holder.id}`)).body.media.find((m) => m.originalName === 'identita-di-prova.pdf');
-      check(attached?.category === 'ALTRO', 'carta d\'identità allegata: non è una bolletta', attached?.category);
+      check(attached?.category === 'CI_FRONTE_RETRO', 'carta d\'identità allegata: tra i documenti d\'identità', attached?.category);
       // Cliente nuovo dalla carta d'identità, con la fornitura scritta a mano: resta un documento d'identità
       const fresh = await PDFDocument.create();
       const sheet = fresh.addPage([595, 842]);
@@ -1581,11 +1590,19 @@ try {
 
       // Le due ricerche trovano anche fisso, telefono aziendale e cellulare del rappresentante
       const rep = (await F.call('POST', '/api/clients', { clientType: 'BUSINESS', ragioneSociale: 'DITTA CON RAPPRESENTANTE', rappCellulare: '340 1112223' })).body.client;
-      for (const [q, c] of [['0376 333444', home], ['5556667', firm], ['9999999', firm], ['340 1112223', rep]]) {
+      for (const [q, c] of [['0376 333444', home], ['5556667', firm], ['9999999', firm], ['340 1112223', rep],
+        // Sulle sole cifre: scritto attaccato, spezzato, con i segni o con il prefisso italiano
+        ['0376333444', home], ['(0376) 33-34.44', home], ['+39 0376 333444', home], ['00390376333444', home], ['025556667', firm], ['3401112223', rep], ['34 01 11 22 23', rep]]) {
         const ids = [];
         for (const url of ['/api/clients?q=', '/api/search?q=']) ids.push((await F.call('GET', url + encodeURIComponent(q))).body.clients.map((x) => x.id).join());
         check(ids.every((x) => x === String(c.id)), `ricerca per telefono «${q}»: elenco e ricerca generale trovano il cliente`, ids.join(' / '));
       }
+      const both = async (q) => Promise.all(['/api/clients?q=', '/api/search?q='].map(async (url) => (await F.call('GET', url + encodeURIComponent(q))).body.clients.map((x) => x.id).join()));
+      const named = (await F.call('GET', `/api/search?q=${encodeURIComponent('rappresentante +39 340 111 2223')}`)).body.clients.map((x) => x.id).join();
+      check(named === String(rep.id), 'ricerca generale per nome e numero scritto attaccato o con il prefisso', named);
+      // Poche cifre si cercano solo come sono scritte, e un nome sbagliato non basta il numero
+      const none = [...await both('34011'), ...await both('33.34'), (await F.call('GET', `/api/search?q=${encodeURIComponent('casalingo 3401112223')}`)).body.clients.map((x) => x.id).join()];
+      check(none.every((x) => x === ''), 'ricerca per telefono: meno di 6 cifre non si normalizzano, con il nome di un altro niente', JSON.stringify(none));
       // «Copia dati»: TEL solo con un fisso, CELL solo per i cellulari
       const copied = async (c) => {
         await p.goto(`${srv.base}/clienti/${c.id}`);
@@ -1688,21 +1705,47 @@ try {
       const long = (await A.call('POST', '/api/users', { username: 'utente.di_prova_con_nome_lungo_0001', password: 'AgenteProva2027', fullName: longName, email: longMail, codiceFiscale: 'RSSMRA80A01F205X', roleId: longRole.id })).body.user;
       const longMandate = (await A.call('POST', '/api/mandates', { userId: long.id, kind: 'DIRETTO', supplierId: suppliers[0].id, codes: [{ code: 'AGENZIA-MANTOVA-000000123456789012' }] })).status;
       check(Boolean(long) && longMandate < 300, 'utenti: utente con dati lunghi di prova', String(longMandate));
-      for (const width of [390, 1024, 1280, 1440]) {
+      const openLong = async (width) => {
         await t.size(width, 850, 1, width === 390);
         await t.goto(`${srv.base}/impostazioni/utenti`);
         await t.until(`__t.text().includes(${JSON.stringify(longName)})`, 'utente con dati lunghi');
-        const out = await t.eval(`(() => {
+      };
+      /** Pulsanti e menu a tendina fuori vista, scorrimento del riquadro, scorrimento della pagina. */
+      const outside = () => t.eval(`(() => {
           const table = document.querySelector('main table');
           let box = table?.parentElement;
           while (box && getComputedStyle(box).overflowX === 'visible') box = box.parentElement;
           const hidden = [...document.querySelectorAll('main button, main select')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || (box && box.contains(b) && r.right > box.getBoundingClientRect().right + 1)); }).length;
           return [hidden, box ? box.scrollWidth - box.clientWidth : 0, document.documentElement.scrollWidth - innerWidth].join();
         })()`);
+      for (const width of [390, 1024, 1280, 1440]) {
+        await openLong(width);
+        const out = await outside();
         check(out === '0,0,0', `utenti a ${width} px con dati lunghi: nessuno scorrimento di lato e comandi in vista`, out);
         const full = await t.eval(`(() => { const s = document.querySelector('main select[aria-label="Ruolo di ${longName}"]'); return s?.title === ${JSON.stringify(longRole.name)} && __t.text().includes(${JSON.stringify(longMail)}); })()`);
         check(full, `utenti a ${width} px con dati lunghi: email intera e ruolo per intero nel suggerimento`);
       }
+      // Con la colonna «Portale», nascosta all'inizio, accesa a 1024 px: la pagina non scorre di lato e i comandi si raggiungono
+      const accounts = new DatabaseSync(path.join(DATA, 'wattly.db'));
+      accounts.exec('PRAGMA busy_timeout = 5000;');
+      accounts.prepare("INSERT INTO portal_accounts (user_id, portal_id, username, last_sync_at, created_at, updated_at) VALUES (?, (SELECT MIN(id) FROM portals), 'accesso.di.prova', '2026-01-10T08:00:00.000Z', '2026-01-10T08:00:00.000Z', '2026-01-10T08:00:00.000Z')").run(long.id);
+      await openLong(1024);
+      await t.click('button', 'Colonne');
+      await t.eval("document.getElementById('col-portal').click()");
+      await t.until("__t.text().includes('collegato ·')", 'colonna Portale accesa');
+      await t.click('button', 'Colonne');
+      await t.settled();
+      // La tabella può scorrere nel suo riquadro: i comandi delle righe restano fissi a destra, cliccabili senza scorrere
+      const withPortal = await t.eval(`(() => {
+        const buttons = [...document.querySelectorAll('main tbody tr td:last-child button')].filter((b) => b.getClientRects().length);
+        const blocked = buttons.filter((b) => { b.scrollIntoView({ block: 'center', inline: 'nearest' }); const r = b.getBoundingClientRect(); return r.right > innerWidth || !b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); });
+        let box = document.querySelector('main table').parentElement;
+        const still = box.scrollLeft === 0;
+        return [buttons.length > 6, blocked.length, still, document.documentElement.scrollWidth - innerWidth].join();
+      })()`);
+      check(withPortal === 'true,0,true,0', 'utenti a 1024 px con la colonna Portale: la pagina non scorre di lato e i pulsanti delle righe si raggiungono', withPortal);
+      accounts.prepare('DELETE FROM portal_accounts WHERE user_id = ?').run(long.id);
+      accounts.close();
       await t.click('button', 'Altre azioni per Prova fissi');
       await t.until("!!__t.button('Disattiva')", 'menu aperto');
       check(await t.eval("['Reset password', 'Disattiva', 'Elimina'].every((x) => !!__t.button(x))"), 'utenti: password, disattiva ed elimina in «Altre azioni»');
