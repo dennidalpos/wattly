@@ -1,7 +1,8 @@
 // Avvio dai sorgenti: preparazione (scripts/prepara-avvio.mjs) su un progetto finto con un npm finto, e server compilato con la porta occupata.
 // Non installa e non compila nulla: l'npm finto annota i comandi e scrive i file che scriverebbe quello vero.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -183,6 +184,25 @@ try {
 http.Server.prototype.listen = function () { process.nextTick(() => this.emit('error', Object.assign(new Error('listen EACCES: permission denied'), { code: 'EACCES' }))); return this; };`)}`;
   s = start('vietata', ['--import', denied]);
   t.check(s.code === 1 && /ERRORE Fatal startup error:.*EACCES/.test(s.log), 'server con la porta vietata: errore nel registro e codice 1', s.code);
+
+  // Il browser si apre solo quando il server risponde: non a porta chiusa, né con la porta aperta e richiusa per prova
+  const WAIT = path.join(APP, 'scripts', 'aspetta-server.mjs');
+  const waiting = spawn(process.execPath, [WAIT, `http://127.0.0.1:${PORT}`, '30'], { stdio: 'ignore' });
+  const waited = new Promise((resolve) => { waiting.once('exit', resolve); });
+  const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+  await pause(1_000);
+  t.check(waiting.exitCode === null, 'server spento: il browser aspetta');
+  busy = await listen();
+  await pause(1_000);
+  t.check(waiting.exitCode === null, 'porta aperta ma nessuna risposta: il browser aspetta');
+  await new Promise((resolve) => { busy.close(resolve); });
+  busy = http.createServer((q, res) => { res.statusCode = q.url === '/api/health' ? 200 : 404; res.end(); });
+  await new Promise((resolve, reject) => { busy.once('error', reject); busy.listen(PORT, '127.0.0.1', resolve); });
+  t.check(await waited === 0, 'il server risponde: si apre il browser', waiting.exitCode);
+  await new Promise((resolve) => { busy.close(resolve); });
+  busy = null;
+  const never = spawnSync(process.execPath, [WAIT, `http://127.0.0.1:${PORT}`, '1'], { encoding: 'utf8', timeout: 20_000 });
+  t.check(never.status === 1 && never.stderr.includes('non risponde'), 'il server non parte: il browser non si apre e lo si dice', never.status);
 } catch (e) {
   t.check(false, 'prova interrotta', e.message);
 } finally {

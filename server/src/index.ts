@@ -41,6 +41,7 @@ import { remindersRouter } from './routes/reminders.js';
 import { startReminderScheduler } from './services/system/reminders.js';
 import { startBackupScheduler } from './services/system/backup.js';
 import { ensureUniversalTemplates, templatesReady } from './services/documents/pdf-templates.js';
+import { listenMessage } from './listen-address.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -143,7 +144,7 @@ async function bootstrap() {
   server.once('error', fatal);
   server.listen(PORT, HOST, () => {
     server.off('error', fatal);
-    console.log(`[Wattly] In ascolto su ${useHttps ? 'https' : 'http'}://${HOST}:${PORT}`);
+    console.log(listenMessage(HOST, PORT, useHttps));
     plugin.portal?.startScheduler();
     startBackupScheduler();
     startReminderScheduler();
