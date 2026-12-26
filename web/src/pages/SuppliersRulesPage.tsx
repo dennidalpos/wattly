@@ -10,9 +10,11 @@ import { OtherSupplierLogos, SupplierLogoEditor } from '../components/suppliers/
 import { useAuth } from '../context/AuthContext';
 import { RuleSources, type RuleSourcesInfo } from '../components/suppliers/RuleSources';
 import { fmtDate } from '../lib/format';
-import { describeRules } from '../lib/supplier-rules';
+import { onlyDifferences, withDifferences } from '@shared/supplier-rule-fields';
+import { affiliationName, hasDifferences, type SupplierAffiliation } from '../lib/affiliations';
+import { describeRules, RULE_LABELS, ruleText } from '../lib/supplier-rules';
 import { tr } from '../i18n';
-import { Button, SearchInput, Select, CardHeader, cardClass, buttonClass, LoadError, Menu, MenuItem, ScrollBox, useToast } from '../components/ui';
+import { Button, Field, SearchInput, Select, CardHeader, cardClass, buttonClass, LoadError, Menu, MenuItem, Notice, ScrollBox, useToast } from '../components/ui';
 import { MergePanel, RulesPanel, SupplierPanel } from './suppliers/forms';
 
 type MandateStatus = 'ATTIVO' | 'NON_INIZIATO' | 'SOSPESO' | 'SCADUTO' | 'CESSATO';
@@ -27,7 +29,8 @@ interface SupplierRow {
   /** Fornitore precaricato per cui non è ancora stato registrato un mandato. */
   mandateToConfigure: boolean;
   sources: RuleSourcesInfo;
-  territorialSources: Array<{ file: string; date: string }>;
+  /** Affiliazioni che l'utente può leggere, con ciò che cambia rispetto a `rules`, che sono le regole generali */
+  affiliations: SupplierAffiliation[];
   notes: string | null;
   partitaIva: string | null;
   referente: string | null;
@@ -72,6 +75,8 @@ export function SuppliersRulesPage() {
   const toast = useToast();
   const confirm = useConfirm();
   const canManage = can(user, 'suppliers.manage');
+  /** Regole aperte per un fornitore: di un'affiliazione, o generali con `key` vuoto */
+  const [rulesOf, setRulesOf] = useState<{ id: number; key: string } | null>(null);
   const load = (openId = Number(params.get('fornitore')) || 0) => {
     api<{ suppliers: SupplierRow[] }>('/api/suppliers').then((r) => {
       setSuppliers(r.suppliers);
@@ -104,7 +109,17 @@ export function SuppliersRulesPage() {
     });
   }, [suppliers, supMandate, supSearch, supSort]);
 
-  const r = selected?.rules || {};
+  // Senza agenzie e senza regole o zone proprie non c'è niente da scegliere
+  const affiliations = selected?.affiliations.some((a) => a.key !== 'diretti' || a.ownZones || Object.keys(a.differences).length > 0) ? selected.affiliations : [];
+  // Chi vende il fornitore in un modo solo vede le sue regole; chi le gestisce parte dalle generali
+  const byDefault = !canManage && affiliations.length === 1 ? affiliations[0].key : '';
+  const chosenKey = rulesOf && rulesOf.id === selected?.id ? rulesOf.key : byDefault;
+  const chosen = affiliations.find((a) => a.key === chosenKey) || null;
+  const general = selected?.rules || {};
+  const r: Record<string, any> = chosen ? withDifferences(general, chosen.differences) : general;
+  const generalLines = new Set(describeRules(general).flatMap((sec) => sec.lines.map((l) => `${sec.title}|${l.label}|${l.value}`)));
+  const changed = onlyDifferences(general, chosen?.differences || {});
+  const mark = <span className="ml-1.5 inline-block rounded bg-amber-100 px-1.5 text-xs font-semibold text-amber-900">{tr('diversa')}</span>;
   if (error) return <LoadError message={error} onRetry={() => load()} />;
 
   return (
@@ -210,6 +225,27 @@ export function SuppliersRulesPage() {
                   </p>
                 </div>
                 <RecordFiles owner="supplier" ownerId={selected.id} canEdit={canManage} />
+                {affiliations.length > 0 && (
+                  <div className="space-y-2">
+                    <Field label={tr('Regole di')} className="w-72 max-w-full">
+                      <Select value={chosen?.key || ''} onChange={(e) => setRulesOf({ id: selected.id, key: e.target.value })}>
+                        <option value="">{tr('Generali')}</option>
+                        {affiliations.map((a) => <option key={a.key} value={a.key}>{hasDifferences(a, general) ? tr('{{name}} (con differenze)', { name: affiliationName(a) }) : affiliationName(a)}</option>)}
+                      </Select>
+                    </Field>
+                    {chosen && !hasDifferences(chosen, general) && <p className="text-muted">{tr('Nessuna differenza: valgono le regole generali.')}</p>}
+                    {chosen && hasDifferences(chosen, general) && (
+                      <Notice role="note" tone="warning" title={tr('Cosa cambia rispetto alle regole generali')}>
+                        <ul className="mt-1.5 space-y-1.5">
+                          {Object.entries(changed).map(([k, v]) => (
+                            <li key={k} className="break-words"><b>{RULE_LABELS[k] || k}</b>: {ruleText(k, v)}<div>{tr('Regola generale: {{value}}', { value: ruleText(k, general[k]) })}</div></li>
+                          ))}
+                          {chosen.ownZones && <li className="break-words"><b>{tr('Comuni e REMI')}</b>: {chosen.territorialSources.map((t) => tr('{{file}} del {{date}}', { file: t.file, date: fmtDate(t.date) })).join(' · ')}</li>}
+                        </ul>
+                      </Notice>
+                    )}
+                  </div>
+                )}
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-x-6 gap-y-4">
                   {describeRules(r).map((sec) => (
                     <section key={sec.title}>
@@ -218,7 +254,7 @@ export function SuppliersRulesPage() {
                         {sec.lines.map((l) => (
                           <div key={l.label} className="grid grid-cols-[9.5rem_1fr] gap-2 py-1">
                             <dt className="text-muted">{l.label}</dt>
-                            <dd className={`font-medium break-words ${l.tone === 'stop' ? 'text-rose-700' : 'text-slate-800'}`}>{l.value}</dd>
+                            <dd className={`font-medium break-words ${l.tone === 'stop' ? 'text-rose-700' : 'text-slate-800'}`}>{l.value}{chosen && !generalLines.has(`${sec.title}|${l.label}|${l.value}`) && mark}</dd>
                           </div>
                         ))}
                       </dl>
@@ -226,7 +262,7 @@ export function SuppliersRulesPage() {
                   ))}
                   {(r.borderlineNotes?.length > 0 || selected.notes) && (
                     <section>
-                      <h3 className="font-semibold text-slate-900 mb-1">{tr('Casi particolari e note')}</h3>
+                      <h3 className="font-semibold text-slate-900 mb-1">{tr('Casi particolari e note')}{'borderlineNotes' in changed && mark}</h3>
                       <ul className="list-disc pl-4 space-y-1 text-slate-800">
                         {(r.borderlineNotes || []).map((n: string) => <li key={n}>{tr(n).replaceAll('->', '→')}</li>)}
                         {selected.notes && <li>{selected.notes}</li>}
@@ -241,7 +277,7 @@ export function SuppliersRulesPage() {
       </div>
       {panel === 'new' && <SupplierPanel s={null} onClose={() => setPanel(null)} onSaved={load} />}
       {selected && panel === 'data' && <SupplierPanel key={selected.id} s={selected} onClose={() => setPanel(null)} onSaved={load} />}
-      {selected && panel === 'rules' && <RulesPanel key={selected.id} s={selected} onClose={() => setPanel(null)} onSaved={load} />}
+      {selected && panel === 'rules' && <RulesPanel key={`${selected.id}-${chosen?.key}`} s={selected} affiliation={chosen} onClose={() => setPanel(null)} onSaved={load} />}
       {selected && panel === 'merge' && <MergePanel key={selected.id} s={selected} others={suppliers.filter((x) => x.id !== selected.id).sort((a, b) => a.name.localeCompare(b.name))} onClose={() => setPanel(null)} onSaved={load} />}
     </div>
   );

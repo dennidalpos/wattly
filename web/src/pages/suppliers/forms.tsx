@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { RULE_FIELDS, type RuleField, type RuleSectionKey } from '@shared/supplier-rule-fields';
+import { onlyDifferences, RULE_FIELDS, withDifferences, type RuleField, type RuleSectionKey } from '@shared/supplier-rule-fields';
 import { api, fieldErrorOf, type FieldError } from '../../api/client';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { ViesCheck } from '../../components/records/ViesCheck';
 import { Button, Checkbox, Field, Input, Select, SidePanel, Textarea, useFormSnapshot, usePanelClose, useToast } from '../../components/ui';
+import { affiliationName, type SupplierAffiliation } from '../../lib/affiliations';
 import { EXAMPLE } from '../../lib/examples';
-import { RULE_LABELS, RULE_SECTION_TITLES, ruleValueLabel } from '../../lib/supplier-rules';
+import { RULE_LABELS, RULE_SECTION_TITLES, ruleText, ruleValueLabel } from '../../lib/supplier-rules';
 import { tr } from '../../i18n';
 
 type Rules = Record<string, unknown>;
@@ -89,20 +90,30 @@ function RuleInput({ name, field, value, error, onChange }: { name: string; fiel
   return <Field label={label} error={error}><Input value={value === null ? '' : String(value)} onChange={(e) => onChange(e.target.value)} /></Field>;
 }
 
-/** Regole del fornitore: le stesse voci lette nella pagina e usate da «Verifica regole». */
-export function RulesPanel({ s, onClose, onSaved }: { s: SupplierForm; onClose: () => void; onSaved: (id: number) => void }) {
+/**
+ * Regole del fornitore: le stesse voci lette nella pagina e usate da «Verifica regole». Con un'affiliazione si parte dalle regole che
+ * valgono per lei e si salvano solo le voci diverse da quelle generali, più quelle già fissate per lei e non toccate.
+ */
+export function RulesPanel({ s, affiliation, onClose, onSaved }: { s: SupplierForm; affiliation?: SupplierAffiliation | null; onClose: () => void; onSaved: (id: number) => void }) {
   const toast = useToast();
-  const [f, setF] = useState<Rules>(() => toForm(s.rules));
+  const [f, setF] = useState<Rules>(() => toForm(affiliation ? withDifferences(s.rules, affiliation.differences) : s.rules));
+  /** Voci già fissate per l'affiliazione: restano anche se oggi uguali alle generali, finché non si torna alla regola generale */
+  const [fixed, setFixed] = useState(() => affiliation?.differences || {});
   const [err, setErr] = useState<FieldError | null>(null);
   const [busy, setBusy] = useState(false);
-  const { dirty, markSaved } = useFormSnapshot(`supplier-rules-${s.id}`, f);
+  const { dirty, markSaved } = useFormSnapshot(`supplier-rules-${s.id}-${affiliation?.key ?? ''}`, [f, fixed]);
   const close = usePanelClose(dirty, onClose);
+  const valueOf = (k: string, field: RuleField) => (field.kind === 'list' ? String(f[k]).split(field.comma ? /[,\n]/ : '\n') : f[k]);
+  const values = Object.fromEntries(SECTIONS.flatMap(([, fields]) => Object.entries(fields).map(([k, field]) => [k, valueOf(k, field)])));
+  const changed = affiliation ? onlyDifferences(s.rules, values) : {};
+  const kept = affiliation ? onlyDifferences(s.rules, values, fixed) : {};
+  const differing = SECTIONS.map(([, fields]) => Object.keys(fields).filter((k) => k in changed).length);
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); setErr(null);
-    const rules = Object.fromEntries(SECTIONS.flatMap(([, fields]) => Object.entries(fields).map(([k, field]) => [k, field.kind === 'list' ? String(f[k]).split(field.comma ? /[,\n]/ : '\n') : f[k]])));
+    const rules = affiliation ? Object.fromEntries(Object.entries(values).filter(([k]) => k in kept)) : values;
     try {
-      await api(`/api/suppliers/${s.id}`, { method: 'PUT', body: JSON.stringify({ rules }) });
+      await api(`/api/suppliers/${s.id}${affiliation ? `/affiliations/${encodeURIComponent(affiliation.key)}` : ''}`, { method: 'PUT', body: JSON.stringify({ rules }) });
       markSaved();
       toast.success(tr('Regole salvate.'));
       onSaved(s.id);
@@ -114,16 +125,41 @@ export function RulesPanel({ s, onClose, onSaved }: { s: SupplierForm; onClose: 
     } finally { setBusy(false); }
   };
   return (
-    <SidePanel open width="max-w-xl" title={tr('Modifica regole')} subtitle={s.name} onClose={close}
+    <SidePanel open width="max-w-xl" title={tr('Modifica regole')} subtitle={affiliation ? tr('{{supplier}} · regole di {{name}}', { supplier: s.name, name: affiliationName(affiliation) }) : s.name} onClose={close}
       footer={<><Button onClick={close} disabled={busy}>{tr('Annulla')}</Button><Button type="submit" form="rules-form" variant="primary" loading={busy} disabled={!dirty}>{tr('Salva regole')}</Button></>}>
       <form id="rules-form" onSubmit={save} className="space-y-3 text-xs">
         <p className="text-muted">{tr('Scrivi solo i limiti del fornitore: una voce vuota non blocca nulla. «Verifica regole» le controlla prima di ogni pratica.')}</p>
+        {affiliation && (
+          <div className="space-y-1">
+            <p className="text-slate-700">{tr('Cambia solo ciò che è diverso per {{name}}: sulle altre voci valgono le regole generali, anche quando vengono corrette.', { name: affiliationName(affiliation) })}</p>
+            {Object.keys(kept).length > 0 && <Button variant="link" className="text-xs" onClick={() => { setF(toForm(s.rules)); setFixed({}); }}>{tr('Torna a tutte le regole generali')}</Button>}
+          </div>
+        )}
         {SECTIONS.map(([key, fields], i) => (
           // Numero fuori limite in una sezione chiusa: si apre, altrimenti il browser non salva e non può mostrare perché
           <details key={key} open={i === 0 || Boolean(err && err.field in fields) || undefined} onInvalidCapture={(e) => { e.currentTarget.open = true; }} className="rounded-md border border-line">
-            <summary className="cursor-pointer px-3 py-2 bg-head font-semibold text-sm text-slate-900">{RULE_SECTION_TITLES[key]}</summary>
+            <summary className="cursor-pointer px-3 py-2 bg-head font-semibold text-sm text-slate-900">{RULE_SECTION_TITLES[key]}{differing[i] > 0 && <span className="ml-2 rounded bg-amber-100 px-1.5 text-xs text-amber-900">{differing[i] === 1 ? tr('1 diversa') : tr('{{n}} diverse', { n: differing[i] })}</span>}</summary>
             <div className="p-3 space-y-3">
-              {Object.entries(fields).map(([k, field]) => <RuleInput key={k} name={k} field={field} value={f[k]} error={err?.field === k && err.text} onChange={(v) => setF((p) => ({ ...p, [k]: v }))} />)}
+              {Object.entries(fields).map(([k, field]) => (
+                <div key={k}>
+                  <RuleInput name={k} field={field} value={f[k]} error={err?.field === k && err.text} onChange={(v) => setF((p) => ({ ...p, [k]: v }))} />
+                  {k in kept && (
+                    <div className={`mt-1 border-l-2 pl-2 ${k in changed ? 'border-amber-400 text-amber-900' : 'border-slate-400 text-slate-700'}`}>
+                      <p className="break-words">{k in changed
+                        ? <><b>{tr('Diversa.')}</b> {tr('Regola generale: {{value}}', { value: ruleText(k, s.rules[k]) })}</>
+                        : <><b>{tr('Fissata per questa affiliazione.')}</b> {tr('Oggi è uguale alla regola generale: resta così anche se quella cambia.')}</>}</p>
+                      {(field.kind === 'list' || field.kind === 'choices') && <p>{tr('Vale tutto l\'elenco: ciò che si aggiunge a quello generale non arriva qui.')}</p>}
+                      <Button variant="link" className="text-xs" aria-label={tr('Torna alla regola generale: {{rule}}', { rule: RULE_LABELS[k] || k })}
+                        onClick={(e) => {
+                          // Il pulsante sparisce: si resta sul campo
+                          e.currentTarget.parentElement?.parentElement?.querySelector<HTMLElement>('input, select, textarea')?.focus();
+                          setF((p) => ({ ...p, [k]: toForm(s.rules)[k] }));
+                          setFixed((p) => Object.fromEntries(Object.entries(p).filter(([x]) => x !== k)));
+                        }}>{tr('Torna alla regola generale')}</Button>
+                    </div>
+                  )}
+                </div>
+              ))}
             </div>
           </details>
         ))}

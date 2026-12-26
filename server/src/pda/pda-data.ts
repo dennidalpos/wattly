@@ -1,18 +1,46 @@
 import { sqlite } from '../db/connection.js';
 import { getSettings } from '../services/system/settings.js';
 import { supplyAddressParts } from '../services/clients/address.js';
-import { agencyNameFor, agentCodeFor } from '../services/suppliers/mandates.js';
+import { affiliationCode, agencyNameFor, agentAffiliations, mandateAffiliation, type AgentAffiliation } from '../services/suppliers/affiliations.js';
+import { agentCodeFor, getMandate } from '../services/suppliers/mandates.js';
 import { hasCompanyForm } from '../../../shared/src/validators.js';
 import { CLIENT_TO_COMPLETE } from '../../../shared/src/missing-data.js';
-import type { AuthUser } from '../middleware/auth.js';
+import { assertContractOfClient, can, HttpError, type AuthUser } from '../middleware/auth.js';
 import type { PdaData, PdaTemplate } from './pda-types.js';
 
+/** Affiliations of the client's agent for a supplier, for whoever may read them: the agent and those who manage mandates or suppliers. */
+export function pdaAffiliations(agentId: number, supplierSlug: string, user: AuthUser): AgentAffiliation[] {
+  return agentId === user.id || can(user, 'mandates.manage') || can(user, 'suppliers.manage') ? agentAffiliations(agentId, supplierSlug) : [];
+}
+
+/** Affiliation of the mandate a contract was made with, also if ended; null when the mandate is not of the client's agent or not for that supplier. */
+export function contractAffiliation(contract: Row, agentId: number): AgentAffiliation | null {
+  const mandate = contract.mandate_id ? getMandate(Number(contract.mandate_id)) : null;
+  return mandate?.userId === agentId ? mandateAffiliation(mandate, Number(contract.supplier_id)) : null;
+}
+
 /**
- * Agency name on the PDAs ("Nome agenzia"): the agency of the agent's mandate for that supplier. The single name in
- * Settings → Organization is used only when the agent has no agency; empty when several are possible (written in the review).
+ * Agency name and agent code on the PDAs, from one affiliation: the one chosen, the one of the contract the PDA is made from,
+ * or the only one through which the agent sells the supplier. When none is certain the name stays empty (written in the review).
+ * The name in Settings → Organization is used only when there is no agency.
  */
-function pdaAgencyName(agentId: number, supplierSlug?: string): string {
-  return (agencyNameFor(agentId, supplierSlug) ?? (process.env.PDA_AGENCY_NAME || getSettings().agencyName || '')).trim().toUpperCase();
+function pdaSeller(agentId: number, opts: PdaContextOptions, contracts: Row[], user: AuthUser): { agency: string; code: string } {
+  const slug = opts.template?.supplierSlug;
+  const organization = () => process.env.PDA_AGENCY_NAME || getSettings().agencyName || '';
+  if (slug) {
+    const contractId = assertContractOfClient(opts.contractId, opts.clientId);
+    const contract = contracts.find((c) => c.id === contractId && c.supplier_slug === slug);
+    const ofContract = contract ? contractAffiliation(contract, agentId) : null;
+    const own = agentAffiliations(agentId, slug);
+    const asked = opts.affiliation && opts.affiliation !== ofContract?.key ? pdaAffiliations(agentId, slug, user).find((a) => a.key === opts.affiliation) : null;
+    if (asked === undefined) throw new HttpError(403, 'Affiliazione non disponibile per questo fornitore', { field: 'affiliation' });
+    const used = asked || ofContract || (own.length === 1 ? own[0] : null);
+    if (used) {
+      const supplier = sqlite.prepare('SELECT id FROM suppliers WHERE slug = ?').get(slug) as { id: number } | undefined;
+      return { agency: (used.agencyId !== null && used.name) || organization(), code: affiliationCode(agentId, used.agencyId, supplier?.id ?? 0, used === ofContract ? Number(contract!.mandate_id) : 0) };
+    }
+  }
+  return { agency: agencyNameFor(agentId, slug) ?? organization(), code: agentCodeFor(agentId, slug) };
 }
 
 type Row = Record<string, any>;
@@ -116,6 +144,10 @@ export interface PdaContextOptions {
   luceSpId?: number | null;
   gasSpId?: number | null;
   template?: PdaTemplate;
+  /** Pratica da cui nasce la PDA: nome dell'agenzia e codice agente sono quelli del suo mandato */
+  contractId?: unknown;
+  /** Affiliazione scelta nella pagina, prima di quella della pratica */
+  affiliation?: string;
 }
 
 export interface PdaContext {
@@ -168,6 +200,7 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
   const pad = (n: number) => String(n).padStart(2, '0');
   const oggi = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
 
+  const seller = pdaSeller(agentOf(c, user).id, opts, ctx.contracts, user);
   const nome = up(c.nome);
   const cognome = up(c.cognome);
   const rappNome = [up(c.rapp_nome), up(c.rapp_cognome)].filter(Boolean).join(' ');
@@ -232,8 +265,8 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
     oggiOra: `${oggi} ${pad(now.getHours())}:${pad(now.getMinutes())}`,
     // Agente del cliente (non chi stampa): nome e codice del suo mandato per il fornitore del modulo, se ne ha uno
     agenteNome: up(agentOf(c, user).fullName),
-    agenteCodice: up(agentCodeFor(agentOf(c, user).id, opts.template?.supplierSlug)),
-    agenzia: pdaAgencyName(agentOf(c, user).id, opts.template?.supplierSlug),
+    agenteCodice: up(seller.code),
+    agenzia: up(seller.agency),
     isBusiness,
     isCondominio,
     vulnerabile: !isBusiness && Boolean(c.vulnerabile_flag),

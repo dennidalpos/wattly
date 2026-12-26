@@ -76,7 +76,8 @@ export function ClientDetailPage() {
     setData(res);
     // Mandati attivi dell'agente che ha in carico il cliente (la pratica si collega a uno di questi)
     api<{ mandates: MandateOpt[] }>(`/api/mandates?active=1&userId=${res.client.assignedAgentId}`)
-      .then((r) => setMandates(r.mandates))
+      // Chi non gestisce i mandati riceve i propri: sul cliente di un altro agente non valgono
+      .then((r) => setMandates(r.mandates.filter((m) => m.userId === res.client.assignedAgentId)))
       .catch(() => setMandates([]));
     setSuppliers(supRes.suppliers);
   };

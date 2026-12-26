@@ -1,17 +1,18 @@
 import { Router } from 'express';
 import { asc, eq } from 'drizzle-orm';
-import { db, sqlite } from '../db/connection.js';
+import { db, inTransaction, sqlite } from '../db/connection.js';
 import { suppliers } from '../db/schema.js';
 import { can, canAccessAll, HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
 import { checkTerritorialSellability } from '../services/suppliers/territorial.js';
 import { MANDATE_TO_CONFIGURE, ruleSourcesInfo, supplierMandates, territorialSources } from '../services/suppliers/supplier-info.js';
+import { agencyOfKey, agentAffiliations, mergeDifferences, rulesFor, saveDifferences, savedDifferences, visibleAffiliations, zoneAffiliations } from '../services/suppliers/affiliations.js';
 import { RULES_TO_COMPLETE, defaultSupplierRules, refreshCodesText, uniqueSupplierSlug } from '../services/suppliers/mandates.js';
 import { LOGO_DATA_URL_RE } from '../services/system/settings.js';
 import { findSiteLogos } from '../services/suppliers/site-logos.js';
 import { getSupplierLogo, isKnownSupplier, listSupplierLogos, mergeSupplierLogos, removeSupplierLogo, saveSupplierLogo } from '../services/suppliers/supplier-logos.js';
 import { companyContacts } from '../services/suppliers/company-checks.js';
 import { recordFilesOf, setAsideFiles } from '../services/files/removed-files.js';
-import { readRuleValue, RULE_FIELD_OF } from '../../../shared/src/supplier-rule-fields.js';
+import { readRuleValue, RULE_FIELD_OF, type RuleField } from '../../../shared/src/supplier-rule-fields.js';
 import { localDay } from '../../../shared/src/local-day.js';
 
 export const suppliersRouter = Router();
@@ -66,6 +67,14 @@ suppliersRouter.get('/', async (req, res, next) => {
     // Stato del mandato dai mandati registrati: tutti per chi li gestisce, solo i propri per gli altri
     const mandates = supplierMandates(can(user, 'mandates.manage') ? null : user.id);
     const territorial = territorialSources();
+    /** Affiliazioni del fornitore che l'utente può leggere, con le voci fissate al posto di quelle generali; `own` = la vende anche l'utente */
+    const affiliations = (s: (typeof list)[number]) => {
+      const visible = visibleAffiliations(user, s);
+      if (!visible.length) return [];
+      const [differences, zones] = [savedDifferences(s.id), zoneAffiliations(s.slug)];
+      const own = agentAffiliations(user.id, s.slug);
+      return visible.map((a) => ({ ...a, own: own.some((o) => o.key === a.key), differences: differences.get(a.key) || {}, ownZones: zones.has(a.key), territorialSources: territorial(s.slug, a.key) }));
+    };
 
     res.json({
       suppliers: list.map((s) => ({
@@ -74,7 +83,8 @@ suppliersRouter.get('/', async (req, res, next) => {
         sources: ruleSourcesInfo(s.slug, JSON.parse(s.rulesJson)),
         mandate: mandates.get(s.id) || null,
         mandateToConfigure: s.category === MANDATE_TO_CONFIGURE && !mandates.has(s.id),
-        territorialSources: territorial.get(s.slug) || [],
+        territorialSources: territorial(s.slug),
+        affiliations: affiliations(s),
         stats: statsMap.get(s.id) || { total: 0, koCount: 0, okCount: 0 },
         cte: cteMap.get(s.slug) || { expired: 0, expiring: 0, total: 0 }
       }))
@@ -190,17 +200,41 @@ suppliersRouter.put('/:id', requirePermission('suppliers.manage'), async (req, r
   }
 });
 
+/**
+ * Voci fissate per un'affiliazione al posto di quelle generali: l'elenco inviato sostituisce quello salvato. Una voce non inviata, o
+ * uguale alla generale senza essere già salvata così, segue la regola generale; una inviata vuota resta vuota anche se la generale ha un valore.
+ */
+suppliersRouter.put('/:id/affiliations/:key', requirePermission('suppliers.manage'), (req, res) => {
+  const id = Number(req.params.id);
+  const s = sqlite.prepare('SELECT rules_json as rules FROM suppliers WHERE id = ?').get(id) as { rules: string } | undefined;
+  if (!s) throw new HttpError(404, 'Fornitore non trovato');
+  const agencyId = agencyOfKey(String(req.params.key));
+  if (agencyId !== null && !sqlite.prepare('SELECT 1 FROM agencies WHERE id = ?').get(agencyId)) throw new HttpError(404, 'Agenzia non trovata');
+  const edited = req.body?.rules as Record<string, unknown> | undefined;
+  if (!edited || typeof edited !== 'object' || Array.isArray(edited)) throw new HttpError(400, 'Dati inviati non validi');
+  const values: Record<string, unknown> = {};
+  for (const [k, field] of RULE_FIELD_OF) if (k in edited) values[k] = checkedRule(k, field, edited[k]) ?? null;
+  if (Array.isArray(values.borderlineNotes)) values.borderlineNotes = written(values.borderlineNotes);
+  res.json({ differences: inTransaction(() => saveDifferences(id, agencyId, JSON.parse(s.rules), values)) });
+});
+
+function checkedRule(key: string, field: RuleField, value: unknown): unknown {
+  const v = readRuleValue(field, value);
+  if (v === null) throw new HttpError(400, 'Regola non valida: controlla il valore scritto.', { field: key });
+  return v;
+}
+/** Regole scritte: l'avviso messo alla creazione non serve più */
+const written = (notes: unknown[]) => notes.filter((n) => n !== RULES_TO_COMPLETE);
+
 /** Regole salvate con le voci arrivate dal modulo, controllate; quelle che il modulo non conosce restano com'erano. */
 function editedRules(saved: Record<string, unknown>, edited: Record<string, unknown>): Record<string, unknown> {
   const out = { ...saved };
   for (const [k, field] of RULE_FIELD_OF) {
     if (!(k in edited)) continue;
-    const v = readRuleValue(field, edited[k]);
-    if (v === null) throw new HttpError(400, 'Regola non valida: controlla il valore scritto.', { field: k });
+    const v = checkedRule(k, field, edited[k]);
     if (v === undefined) delete out[k]; else out[k] = v;
   }
-  // Regole scritte: l'avviso messo alla creazione non serve più
-  if (Object.keys(edited).length && Array.isArray(out.borderlineNotes)) out.borderlineNotes = out.borderlineNotes.filter((n) => n !== RULES_TO_COMPLETE);
+  if (Object.keys(edited).length && Array.isArray(out.borderlineNotes)) out.borderlineNotes = written(out.borderlineNotes);
   return out;
 }
 
@@ -238,14 +272,14 @@ suppliersRouter.delete('/:id', requirePermission('suppliers.manage'), (req, res)
 
 /**
  * Unione di due fornitori doppi (G4, solo amministratore): es. "Alfa" inserito da un agente e "Alfa Energia" del catalogo.
- * Pratiche, mandati, agenzie, regole territoriali e modulistica passano al fornitore che resta; il doppione viene eliminato.
+ * Pratiche, mandati, agenzie, regole diverse per affiliazione, regole territoriali e modulistica passano al fornitore che resta; il doppione viene eliminato.
  */
 suppliersRouter.post('/:id/merge-into/:targetId', requirePermission('suppliers.manage'), (req, res) => {
   const fromId = Number(req.params.id);
   const toId = Number(req.params.targetId);
   if (!fromId || !toId || fromId === toId) { res.status(400).json({ error: 'Scegliere due fornitori diversi' }); return; }
   const from = sqlite.prepare('SELECT id, slug, name FROM suppliers WHERE id = ?').get(fromId) as { id: number; slug: string; name: string } | undefined;
-  const to = sqlite.prepare('SELECT id, slug, name FROM suppliers WHERE id = ?').get(toId) as { id: number; slug: string; name: string } | undefined;
+  const to = sqlite.prepare('SELECT id, slug, name, rules_json as rules FROM suppliers WHERE id = ?').get(toId) as { id: number; slug: string; name: string; rules: string } | undefined;
   if (!from || !to) { res.status(404).json({ error: 'Fornitore non trovato' }); return; }
   const now = new Date().toISOString();
   const counts: Record<string, number> = {};
@@ -264,6 +298,7 @@ suppliersRouter.post('/:id/merge-into/:targetId', requirePermission('suppliers.m
     for (const c of coded) refreshCodesText(Number(c.id));
     sqlite.prepare('INSERT OR IGNORE INTO agency_suppliers (agency_id, supplier_id) SELECT agency_id, ? FROM agency_suppliers WHERE supplier_id = ?').run(to.id, from.id);
     counts.agenzie = Number(sqlite.prepare('DELETE FROM agency_suppliers WHERE supplier_id = ?').run(from.id).changes);
+    mergeDifferences(from.id, to.id, JSON.parse(to.rules));
     counts.regoleTerritoriali = Number(sqlite.prepare('UPDATE territorial_rules SET supplier_slug = ? WHERE supplier_slug = ?').run(to.slug, from.slug).changes);
     counts.modulistica = Number(sqlite.prepare('UPDATE modulistica_items SET supplier_slug = ?, supplier_label = ? WHERE supplier_slug = ?').run(to.slug, to.name, from.slug).changes);
     mergeSupplierLogos(from.slug, to.slug);
@@ -275,7 +310,7 @@ suppliersRouter.post('/:id/merge-into/:targetId', requirePermission('suppliers.m
     sqlite.exec('ROLLBACK');
     throw e;
   }
-  res.json({ ok: true, kept: to, removed: from, counts });
+  res.json({ ok: true, kept: { id: to.id, slug: to.slug, name: to.name }, removed: from, counts });
 });
 
 suppliersRouter.get('/territorial-check', (req, res) => {
@@ -283,7 +318,11 @@ suppliersRouter.get('/territorial-check', (req, res) => {
   const commodityRaw = String(req.query.commodity || 'LUCE').toUpperCase();
   const commodity: 'LUCE' | 'GAS' | 'DUAL' =
     commodityRaw === 'GAS' ? 'GAS' : commodityRaw === 'DUAL' ? 'DUAL' : 'LUCE';
+  // Zone dell'affiliazione scelta o dell'unica dell'utente; senza una scelta certa le generali, con una nota
+  const supplier = sqlite.prepare('SELECT id, slug FROM suppliers WHERE slug = ?').get(supplierSlug.toLowerCase()) as { id: number; slug: string } | undefined;
+  const chosen = supplier && rulesFor({ user: req.user!, supplier, agentId: req.user!.id, asked: req.query.affiliation, zonesOnly: true });
   const result = checkTerritorialSellability({
+    affiliation: chosen?.rulesOf.key,
     supplierSlug,
     commodity,
     comune: req.query.comune ? String(req.query.comune) : null,
@@ -291,5 +330,6 @@ suppliersRouter.get('/territorial-check', (req, res) => {
     cap: req.query.cap ? String(req.query.cap) : null,
     remiCode: req.query.remiCode ? String(req.query.remiCode) : null
   });
-  res.json(result);
+  if (chosen?.note) result.info.unshift(chosen.note);
+  res.json({ ...result, rulesOf: chosen?.rulesOf ?? null });
 });

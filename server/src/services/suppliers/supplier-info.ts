@@ -1,5 +1,6 @@
 import { sqlite } from '../../db/connection.js';
 import type { RuleSource } from '../../../../shared/src/supplier-rules-engine.js';
+import { affiliationKey } from './affiliations.js';
 import { listMandates, type MandateRow } from './mandates.js';
 import { localDay, localDayOf } from '../../../../shared/src/local-day.js';
 
@@ -105,17 +106,30 @@ export function supplierMandates(userId: number | null): Map<number, SupplierMan
   return best;
 }
 
-/** Tabelle di comuni e REMI caricate per i fornitori, con il file di origine e la data. */
-export function territorialSources(): Map<string, Array<{ file: string; date: string }>> {
+export interface TerritorialSource { file: string; date: string }
+
+/**
+ * Tabelle di comuni e REMI caricate per un fornitore, con il file di origine e la data: le generali o, per un'affiliazione, quelle
+ * che valgono per lei (`zoneCondition`: le sue al posto delle generali dello stesso tipo).
+ */
+export function territorialSources(): (slug: string, affiliation?: string) => TerritorialSource[] {
   const rows = sqlite
     .prepare(
-      `SELECT t.supplier_slug as slug, t.source_file as file, MAX(t.updated_at) as loadedAt,
+      `SELECT t.supplier_slug as slug, t.rule_kind as kind, t.agency_id as agencyId, t.direct, t.source_file as file, MAX(t.updated_at) as loadedAt,
               (SELECT MAX(m.updated_date) FROM modulistica_items m
                WHERE m.supplier_slug = t.supplier_slug AND m.file_name = t.source_file AND m.removed_at IS NULL) as docDate
-       FROM territorial_rules t GROUP BY t.supplier_slug, t.source_file ORDER BY t.source_file`
+       FROM territorial_rules t GROUP BY t.supplier_slug, t.rule_kind, t.agency_id, t.direct, t.source_file ORDER BY t.source_file`
     )
-    .all() as Array<{ slug: string; file: string | null; loadedAt: string; docDate: string | null }>;
-  const out = new Map<string, Array<{ file: string; date: string }>>();
-  for (const r of rows) out.set(r.slug, [...(out.get(r.slug) || []), { file: r.file || '', date: r.docDate || localDayOf(r.loadedAt) }]);
-  return out;
+    .all() as Array<{ slug: string; kind: string; agencyId: number | null; direct: number; file: string | null; loadedAt: string; docDate: string | null }>;
+  return (slug, affiliation) => {
+    const mine = rows.filter((r) => r.slug === slug);
+    const isGeneral = (r: (typeof rows)[number]) => r.agencyId === null && !r.direct;
+    const own = mine.filter((r) => !isGeneral(r) && affiliationKey(r.agencyId) === affiliation);
+    const files = new Map<string, { loadedAt: string; docDate: string | null }>();
+    for (const r of [...own, ...mine.filter((x) => isGeneral(x) && !own.some((o) => o.kind === x.kind))]) {
+      const cur = files.get(r.file || '');
+      if (!cur || cur.loadedAt < r.loadedAt) files.set(r.file || '', r);
+    }
+    return [...files].map(([file, r]) => ({ file, date: r.docDate || localDayOf(r.loadedAt) }));
+  };
 }

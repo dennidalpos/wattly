@@ -12,8 +12,8 @@ user menu at the top right or the sign-in page; the choice is saved for each use
 they are meant for the Italian market.
 
 The agency name and expiry notices are set in **Setup → Settings → Organization**, portals and update times in **Setup → Mandates and portals → Portals**. Several
-agencies can be managed: the PDAs (supplier contract forms) show the agency of the agent's mandate for the chosen supplier
-(*Mandates and portals*).
+agencies can be managed: the PDAs (supplier contract forms) show the agency name and agent code of the contract's mandate, or of the agent's mandate
+for the chosen supplier (*Mandates and portals*); when several agencies are possible, *Affiliation* on the page chooses one.
 
 ## Screenshots
 
@@ -200,6 +200,8 @@ supply codes. The mailbox password is stored encrypted and must be entered again
   linked: merge the supplier into another one (*More actions*), hand the clients over to another agent. Those who see only their own clients delete only their own.
 - **Suppliers and rules**: supplier details and contacts, documents, rules. *Edit rules* sets what *Check before signing* checks: allowed clients and
   operations, excluded regions, provinces and postcodes, age, payment, contacts. An empty item blocks nothing.
+  When the same supplier is sold through several agencies, *Rules of* shows and edits what differs for each of them and for *Direct suppliers*: the general rules
+  apply to everything else, also when they are corrected. An item set for an affiliation stays its own until you go back to the general rule.
 - **Documents of mandates, agencies and suppliers**: the paperclip in *Mandates and portals* and the box in *Suppliers and rules* keep appointment letters, price
   lists and conditions. With an expiry date they appear in *Today*, in the *Expiry schedule* and in the email notices, like the end of the mandate.
   The documents of a mandate are visible only to its agent and to those who manage all mandates.
@@ -232,6 +234,8 @@ supply codes. The mailbox password is stored encrypted and must be entered again
 - **Rule checks**: an identity document is valid through its expiry date; for companies and condominiums the representative's document counts.
   When a supplier asks for a recent bill, the date is read from the PDFs attached to the supply: one that is too old gives a warning, never
   a block. With photos, scans or dates that cannot be found, the check asks you to look at it yourself.
+  The rules and zones of the chosen mandate's agency apply; without a mandate, those of the only affiliation through which the agent sells the supplier, otherwise
+  the general ones, with a notice if something differs for that agent.
 - **Tables**: click the headers to sort; **Columns** chooses what to show (in the *Expiry schedule* the status is hidden at first). On a phone, rows become cards.
 
 **Missing data**: clients, supplies, contracts, PDAs and data collection forms can be saved incomplete. Wattly first lists what is missing and asks for
@@ -339,6 +343,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
   which decides its type: `issueKind` treats any code it does not find there as *Missing field*. Attachments are read by `server/src/services/clients/issues.ts`: callers that run the rules without that data get no attachment items.
 - **Other checks on save**: contracts in `services/contracts/contract-checks.ts`, agencies and suppliers in `services/suppliers/company-checks.ts`, supplier rules with the list in `shared/src/supplier-rule-fields.ts`. As for clients, only what is new or
   changed is checked, so historical data stays editable. The server accepts the statuses and operations in `shared/src/contract-values.ts`: a new status also goes in `web/src/components/records/StatusBadge.tsx`, with its text. VIES (`services/clients/vies.ts`) is called only from the *Check on VIES* button, with the number alone.
+- **Affiliations**: a supplier's rules and zones per agency or for *Direct suppliers* are in `affiliation_supplier_rules` (only the items set in place of those in `suppliers.rules_json`) and in `territorial_rules` (`agency_id`, `direct`). Only `server/src/services/suppliers/affiliations.ts` decides which apply (tested in `server/test/affiliations.test.ts`).
 - **Identity checks**: every save of clients and supplies goes through `server/src/services/clients/client-identity.ts`; errors carry `field`.
 - **Folders**: server services are grouped by area in `server/src/services` (`clients`, `contracts`, `suppliers`, `portals`, `documents` for reading documents,
   `files` for files on disk, `system`); components in `web/src/components` (`ui` for the basic ones, then `layout`, `address`, `files`, `records`, `steps`, `suppliers`).

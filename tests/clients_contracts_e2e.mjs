@@ -173,6 +173,83 @@ try {
   check(!(await verify(hPod)).doc.note.includes('emessa'), 'fornitore senza limite: data non cercata');
   dbr.close();
 
+  // Affiliazioni: lo stesso fornitore con due agenzie e regole diverse. Vale il mandato della pratica; senza, l'unica affiliazione dell'agente o le regole generali
+  const X = (await A.call('POST', '/api/suppliers', { name: 'Fornitore Conteso' })).body.supplier;
+  const agencyOf = async (name) => (await A.call('POST', '/api/mandates/agencies', { name, supplierIds: [X.id] })).body.agency;
+  const [uno, due, tre] = [await agencyOf('Agenzia Uno'), await agencyOf('Agenzia Due'), await agencyOf('Agenzia Tre')];
+  const agentOf = async (username, ...agencies) => {
+    await A.call('POST', '/api/users', { username, fullName: `Agente ${username}`, password: 'Provvisoria1' });
+    const s = session(srv.base, 'ClientsTest/1.0');
+    await s.login(username, 'Provvisoria1', 'AgenteProva2027');
+    const mandates = [];
+    for (const g of agencies) mandates.push((await s.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: g.id })).body.mandate.id);
+    return { s, mandates };
+  };
+  const [both, other] = [await agentOf('doppio', uno, due), await agentOf('singolo', tre)];
+  const general = (rules) => A.call('PUT', `/api/suppliers/${X.id}`, { rules });
+  const special = (g, rules, who = A) => who.call('PUT', `/api/suppliers/${X.id}/affiliations/${encodeURIComponent(g.id ? `a:${g.id}` : g)}`, { rules });
+  await general({ maxAgeYears: 60 });
+  const old = (await both.s.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'ANZIANI', nome: 'UGO', birthDate: `${new Date().getFullYear() - 70}-01-01` })).body.client;
+  const verifyFor = async (x = {}, who = both.s, clientId = old.id) => (await who.call('POST', '/api/contracts/validate-rules', { clientId, supplierId: X.id, ...x }));
+  const outcome = ({ body }) => [body.report.blockers.some((x) => /anni/.test(`${x.title} ${x.detail}`)), body.rulesOf.name, body.report.info.some((x) => x.code === 'REGOLE_GENERALI')].join();
+  let res = await verifyFor();
+  check(outcome(res) === 'true,,false' && !res.body.rulesOf.differs, 'nessuna affiliazione diversa: regole generali senza avvisi', outcome(res));
+  const plainStatus = res.body.report.status;
+  check((await special(uno, { maxAgeYears: null, requireColorId: false })).body.differences.maxAgeYears === null, 'differenza: voce vuota dove la generale ha un valore');
+  res = await verifyFor();
+  check(outcome(res) === 'true,,true' && res.body.report.status === plainStatus, 'senza mandato con due affiliazioni: regole generali con un avviso che non cambia l\'esito', outcome(res));
+  const outcomes = [];
+  for (const mandateId of both.mandates) outcomes.push(outcome(await verifyFor({ mandateId })));
+  check(outcomes.join(' ') === 'false,Agenzia Uno,false true,Agenzia Due,false', 'pratiche con i due mandati: ognuna con le sue regole', outcomes.join(' '));
+  check(outcome(await verifyFor({ affiliation: `a:${uno.id}` })) === 'false,Agenzia Uno,false', 'affiliazione scelta senza mandato');
+  // Chi verifica il cliente di un altro: conta l'agente del cliente, con o senza mandato
+  const third = (await other.s.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'TERZO', nome: 'LEO', birthDate: `${new Date().getFullYear() - 70}-01-01` })).body.client;
+  const byAdmin = [await verifyFor({}, A, third.id), await verifyFor({ mandateId: both.mandates[0] }, A), await verifyFor({}, A)].map(outcome).join(' ');
+  check(byAdmin === 'true,Agenzia Tre,false false,Agenzia Uno,false true,,true', 'verifica fatta dall\'amministratore: valgono i mandati dell\'agente del cliente', byAdmin);
+  // L'avviso sulle regole generali non cambia un esito a posto
+  const fine = await verifyFor({ clientOverride: { birthDate: '1980-01-01', codiceFiscale: 'RSSMRA80A01F205X', iban: 'IT60X0542811101000000123456', cellulare: '3331234567', email: 'cliente@example.com', docScadenza: localDay(400) } });
+  check(fine.body.report.status === 'OK' && outcome(fine) === 'false,,true', 'cliente a posto: con l\'avviso resta OK', JSON.stringify(fine.body.report).slice(0, 400));
+  // Permessi: solo le proprie affiliazioni e i propri mandati
+  const seenBy = async (who) => (await who.call('GET', '/api/suppliers')).body.suppliers.find((s) => s.id === X.id).affiliations.map((a) => a.name).join();
+  const seen = [await seenBy(both.s), await seenBy(other.s), await seenBy(outsider), await seenBy(A)];
+  check(seen.join(' | ') === 'Agenzia Uno,Agenzia Due | Agenzia Tre |  | Agenzia Due,Agenzia Tre,Agenzia Uno,Fornitori diretti', 'un agente legge solo le proprie affiliazioni', seen.join(' | '));
+  check((await verifyFor({ affiliation: `a:${tre.id}` })).status === 403 && (await verifyFor({ mandateId: other.mandates[0] })).status === 400
+    && (await both.s.call('GET', `/api/suppliers/territorial-check?supplierSlug=${X.slug}&affiliation=a:${tre.id}`)).status === 403, 'affiliazione o mandato di un altro agente: rifiutati');
+  check((await special(uno, {}, both.s)).status === 403, 'le differenze le scrive solo chi gestisce i fornitori');
+  const wrong = await special(uno, { maxAgeYears: 999 });
+  check(wrong.status === 400 && wrong.body.field === 'maxAgeYears' && (await special('a:x', {})).status === 400 && (await special({ id: 99999 }, {})).status === 404, 'differenza non valida: rifiutata', JSON.stringify(wrong.body));
+  // Una correzione generale arriva a chi su quella voce non è diverso
+  await special(due, { maxAgeYears: 60, minBirthYearResidential: 1930 });
+  const stored = async (name) => JSON.stringify((await A.call('GET', '/api/suppliers')).body.suppliers.find((s) => s.id === X.id).affiliations.find((a) => a.name === name)?.differences);
+  check(await stored('Agenzia Due') === '{"minBirthYearResidential":1930}', 'differenza uguale alla regola generale: non salvata', await stored('Agenzia Due'));
+  await general({ maxAgeYears: 80 });
+  check(outcome(await verifyFor({ mandateId: both.mandates[1] })) === 'false,Agenzia Due,false' && await stored('Agenzia Uno') === '{"maxAgeYears":null}', 'regola generale corretta: arriva a chi non è diverso', await stored('Agenzia Uno'));
+  // Una voce fissata resta anche quando la regola generale la raggiunge, e quando poi cambia di nuovo
+  await special(uno, { maxAgeYears: 75 });
+  await general({ maxAgeYears: 75 });
+  check(await stored('Agenzia Uno') === '{"maxAgeYears":75}', 'regola generale diventata uguale: la voce resta fissata', await stored('Agenzia Uno'));
+  await special(uno, { maxAgeYears: 75 });
+  await general({ maxAgeYears: 60 });
+  check(outcome(await verifyFor({ mandateId: both.mandates[0] })) === 'false,Agenzia Uno,false', 'regola generale cambiata ancora: per l\'affiliazione vale la sua');
+  await general({ maxAgeYears: 80 });
+  await special(uno, {});
+  check(await stored('Agenzia Uno') === '{}', 'ritorno alle regole generali');
+  // Unione ed eliminazione non lasciano differenze sospese
+  const Y = (await A.call('POST', '/api/suppliers', { name: 'Fornitore Conteso Bis' })).body.supplier;
+  await A.call('PUT', `/api/suppliers/${Y.id}/affiliations/a:${uno.id}`, { rules: { maxAgeYears: 65 } });
+  await A.call('PUT', `/api/suppliers/${Y.id}/affiliations/diretti`, { rules: { maxAgeYears: 80 } });
+  await A.call('POST', `/api/suppliers/${Y.id}/merge-into/${X.id}`);
+  const dba = new DatabaseSync(path.join(DATA, 'wattly.db'), { readOnly: true });
+  const saved = () => dba.prepare('SELECT agency_id AS g, supplier_id AS s, rules_json AS r FROM affiliation_supplier_rules ORDER BY agency_id').all().map((x) => `${x.g}/${x.s} ${x.r}`).join(' ');
+  check(saved() === `${uno.id}/${X.id} {"maxAgeYears":65} ${due.id}/${X.id} {"minBirthYearResidential":1930}`, 'fornitori uniti: passano solo le differenze vere', saved());
+  const Z = (await A.call('POST', '/api/suppliers', { name: 'Fornitore Breve' })).body.supplier;
+  const four = await agencyOf('Agenzia Breve');
+  await A.call('PUT', `/api/suppliers/${Z.id}/affiliations/a:${uno.id}`, { rules: { maxAgeYears: 65 } });
+  await special(four, { maxAgeYears: 65 });
+  const removed = [await A.call('DELETE', `/api/suppliers/${Z.id}`), await A.call('DELETE', `/api/mandates/agencies/${four.id}`)];
+  check(removed.every((x) => x.status === 200) && saved().split(' ').length === 4, 'fornitore e agenzia eliminati: le loro differenze non restano', saved());
+  dba.close();
+
   // Riepilogo: in scadenza entro 30, 60 e 90 giorni si contano le stesse pratiche dello Scadenzario, attive e scadute
   const kpis = async () => { const { expiring30, expiring60, expiring90 } = (await A.call('GET', '/api/dashboard')).body.kpis; return [expiring30, expiring60, expiring90]; };
   const was = await kpis();

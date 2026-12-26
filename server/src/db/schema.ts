@@ -374,6 +374,18 @@ export const territorialRules = sqliteTable('territorial_rules', {
   statoZona: text('stato_zona'),
   distributore: text('distributore'),
   sourceFile: text('source_file'),
+  /** Affiliazione per cui vale la riga: un'agenzia, i fornitori diretti (`direct`) o, senza nessuna delle due, tutte. */
+  agencyId: integer('agency_id'),
+  direct: integer('direct', { mode: 'boolean' }).notNull().default(false),
+  updatedAt: text('updated_at').notNull()
+});
+
+/** Regole di un fornitore diverse da quelle generali (`suppliers.rules_json`) per un'agenzia o, senza agenzia, per i fornitori diretti. */
+export const affiliationSupplierRules = sqliteTable('affiliation_supplier_rules', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  agencyId: integer('agency_id'),
+  supplierId: integer('supplier_id').notNull().references(() => suppliers.id, { onDelete: 'cascade' }),
+  rulesJson: text('rules_json').notNull(), // solo le voci fissate; null = voce vuota anche se la generale ha un valore
   updatedAt: text('updated_at').notNull()
 });
 

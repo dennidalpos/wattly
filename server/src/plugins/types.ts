@@ -65,6 +65,8 @@ export interface TerritorialCheckParams {
   provincia?: string | null;
   cap?: string | null;
   remiCode?: string | null;
+  /** Affiliation whose zones apply (`a:<agency id>` or `diretti`): see `zoneCondition` in services/suppliers/affiliations.ts. */
+  affiliation?: string | null;
 }
 
 export interface TerritorialCheckResult {

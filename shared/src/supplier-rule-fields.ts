@@ -84,3 +84,37 @@ export function readRuleValue(field: RuleField, v: unknown): unknown {
     }
   }
 }
+
+/** Voci fissate per un'affiliazione al posto di quelle generali; `null` = voce vuota anche se quella generale ha un valore. */
+export type RuleDifferences = Record<string, unknown>;
+
+/** Valore di una voce in forma unica per i confronti: vuoto, assente e spunta tolta sono la stessa cosa (`null`). */
+export function plainRuleValue(field: RuleField, v: unknown): unknown {
+  const read = readRuleValue(field, v);
+  // Un valore salvato e oggi non più ammesso si confronta com'è
+  const x = read === null ? v : read;
+  return x === undefined || x === '' || (field.kind === 'flag' && x === false) ? null : x;
+}
+
+/** Di `values` solo le voci che cambiano davvero rispetto alle regole generali, più quelle rimaste come in `fixed` (già fissate), anche se oggi sono uguali. */
+export function onlyDifferences(general: object, values: Record<string, unknown>, fixed: RuleDifferences = {}): RuleDifferences {
+  const base = general as Record<string, unknown>;
+  const out: RuleDifferences = {};
+  for (const [k, field] of RULE_FIELD_OF) {
+    if (!(k in values)) continue;
+    const v = plainRuleValue(field, values[k]);
+    const same = (x: unknown) => JSON.stringify(v) === JSON.stringify(plainRuleValue(field, x));
+    if (!same(base[k]) || (k in fixed && same(fixed[k]))) out[k] = v;
+  }
+  return out;
+}
+
+/** Regole che valgono per un'affiliazione: le generali con le sue differenze. */
+export function withDifferences<T extends object>(general: T, differences: RuleDifferences): T {
+  const out = { ...general } as Record<string, unknown>;
+  for (const [k, v] of Object.entries(differences)) {
+    if (!RULE_FIELD_OF.has(k)) continue;
+    if (v === null) delete out[k]; else out[k] = v;
+  }
+  return out as T;
+}

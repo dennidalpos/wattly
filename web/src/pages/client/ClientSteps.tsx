@@ -23,6 +23,8 @@ export function ClientSteps({ clientId, data, tab }: {
   const newTo = `${base}/pratiche?nuova=1${j.situation === 'rinnovo' && c ? `&da=${c.id}` : ''}`;
   const checkTo = `/offerte/verifica?clientId=${clientId}`;
   const renew = j.situation === 'rinnovo';
+  // La PDA di una pratica già inserita porta l'agenzia del suo mandato; quella di un rinnovo o dopo un KO è di una pratica nuova
+  const pdaTo = `/offerte/pda?clientId=${clientId}${c && !renew && j.situation !== 'ko' ? `&pratica=${c.id}` : ''}`;
 
   const withPda = data.pdaAvailable !== false;
   const allSteps: Step[] = [
@@ -32,7 +34,7 @@ export function ClientSteps({ clientId, data, tab }: {
     },
     { key: 'utenza', to: `${base}/utenze`, label: tr('Fornitura'), state: j.steps.utenza, status: supplyPoints.length === 0 ? tr('Da inserire') : supplyPoints.length === 1 ? tr('1 fornitura') : tr('{{n}} forniture', { n: supplyPoints.length }) },
     { key: 'verifica', to: checkTo, label: tr('Verifica regole'), state: j.steps.verifica, status: tr('Prima di ogni pratica') },
-    { key: 'pda', to: `/offerte/pda?clientId=${clientId}`, label: 'PDA', state: j.steps.pda, status: j.steps.pda === 'done' ? tr('In archivio') : j.steps.pda === 'todo' ? tr('Da compilare') : tr('Non in archivio') },
+    { key: 'pda', to: pdaTo, label: 'PDA', state: j.steps.pda, status: j.steps.pda === 'done' ? tr('In archivio') : j.steps.pda === 'todo' ? tr('Da compilare') : tr('Non in archivio') },
     { key: 'pratica', to: `${base}/pratiche`, label: tr('Pratica'), state: j.steps.pratica, status: renew ? tr('Rinnovo da creare') : contracts.length === 0 ? tr('Da creare') : contracts.length === 1 ? tr('1 pratica') : tr('{{n}} pratiche', { n: contracts.length }) },
     { key: 'esito', to: editTo, label: tr('Esito'), state: j.steps.esito, status: c ? statusLabel(c.status) : tr('Dopo la pratica') }
   ];
@@ -51,7 +53,7 @@ export function ClientSteps({ clientId, data, tab }: {
       case 'utenza': return { text: tr('Aggiungi la fornitura'), detail: tr('Servono il POD o il PDR e i consumi, li trovi in bolletta.'), to: `${base}/utenze`, cta: tr('Vai alle forniture') };
       case 'pda': return {
         text: renew ? tr('Compila la PDA del rinnovo') : tr('Compila la PDA'), detail: tr('Prima verifica le regole del fornitore, per evitare un KO.'),
-        to: `/offerte/pda?clientId=${clientId}`, cta: tr('Compila PDA'), extra: { to: checkTo, label: tr('Verifica regole') }
+        to: pdaTo, cta: tr('Compila PDA'), extra: { to: checkTo, label: tr('Verifica regole') }
       };
       case 'pratica': return j.situation === 'bozza'
         ? { text: tr('Fai firmare e aggiorna la pratica'), detail: tr('È ancora in bozza: dopo la firma imposta lo stato Firmato.'), to: editTo, cta: tr('Aggiorna la pratica') }

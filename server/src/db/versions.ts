@@ -187,6 +187,24 @@ const MIGRATIONS: Migration[] = [
       // Le sessioni di prima contengono il token in chiaro: si tolgono, anche da una copia ripristinata, e ognuno accede di nuovo
       sqlite.exec('DELETE FROM sessions');
     }
+  },
+  {
+    version: 13,
+    name: 'Supplier rules and zones per affiliation',
+    up: () => {
+      // Regole e zone già presenti restano quelle generali: qui non cambia nessun valore
+      sqlite.exec(`CREATE TABLE IF NOT EXISTS affiliation_supplier_rules (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        agency_id INTEGER REFERENCES agencies(id) ON DELETE CASCADE,
+        supplier_id INTEGER NOT NULL REFERENCES suppliers(id) ON DELETE CASCADE,
+        rules_json TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_affiliation_rules ON affiliation_supplier_rules(COALESCE(agency_id, 0), supplier_id)`);
+      const have = new Set((sqlite.prepare('PRAGMA table_info(territorial_rules)').all() as Array<{ name: string }>).map((c) => c.name));
+      if (!have.has('agency_id')) sqlite.exec('ALTER TABLE territorial_rules ADD COLUMN agency_id INTEGER REFERENCES agencies(id) ON DELETE CASCADE');
+      if (!have.has('direct')) sqlite.exec('ALTER TABLE territorial_rules ADD COLUMN direct INTEGER NOT NULL DEFAULT 0');
+    }
   }
 ];
 

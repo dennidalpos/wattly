@@ -647,7 +647,12 @@ const MESSAGES: Record<string, string> = {
   'Le regole del fornitore escludono questa regione.': 'The supplier\'s rules exclude this region.',
   'Sono 7 caratteri tra lettere e cifre, 6 per la pubblica amministrazione.': 'It is 7 letters and digits, 6 for public administration.',
   'SDI: 7 caratteri tra lettere e cifre, 6 per la pubblica amministrazione': 'SDI: 7 letters and digits, 6 for public administration',
-  'Provincia inesistente: usa la sigla, es. MN': 'Unknown province: use the code, e.g. MN'
+  'Provincia inesistente: usa la sigla, es. MN': 'Unknown province: use the code, e.g. MN',
+  'Affiliazione non valida': 'Affiliation not valid',
+  'Affiliazione non disponibile per questo fornitore': 'Affiliation not available for this supplier',
+  'Usate le regole generali del fornitore': 'The supplier\'s general rules were used',
+  'L\'agente vende questo fornitore con più affiliazioni, e almeno una ha regole diverse: scegli il mandato o l\'affiliazione per usare le sue.': 'The agent sells this supplier through several affiliations, and at least one has different rules: choose the mandate or the affiliation to use its own.',
+  'L\'agente non ha un mandato attivo per questo fornitore, e almeno un\'affiliazione ha regole diverse: scegli il mandato o l\'affiliazione per usare le sue.': 'The agent has no active mandate for this supplier, and at least one affiliation has different rules: choose the mandate or the affiliation to use its own.'
 };
 
 interface Pattern { re: RegExp; order: number[]; target: string }

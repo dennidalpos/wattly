@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Plus, ShieldCheck } from 'lucide-react';
 import { missingContract } from '@shared/missing-data';
@@ -11,14 +11,16 @@ import { RuleChecklistPanel, type RuleReport } from '../../components/suppliers/
 import { CONTRACT_STATUSES, operationLabel, StatusBadge, statusLabel } from '../../components/records/StatusBadge';
 import { missingLabels, useConfirmMissing } from '../../components/records/useConfirmMissing';
 import { EXAMPLE } from '../../lib/examples';
+import type { RulesOf } from '../../lib/affiliations';
 import { fmtEuro } from '../../lib/format';
+import { useLatest } from '../../lib/useLatest';
 import { Button, DataTable, DateText, Field, Input, FilterBar, Select, SidePanel, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, cardClass } from '../../components/ui';
 import { ContractEditPanel, SupplierCell, type ContractRow } from '../contracts/shared';
 import { tr } from '../../i18n';
 import { localDay } from '@shared/local-day';
 
 type Row = Record<string, any>;
-export interface MandateOpt { id: number; label: string; kind: 'DIRETTO' | 'AGENZIA'; suppliers: Array<{ id: number; name: string }> }
+export interface MandateOpt { id: number; userId: number; label: string; kind: 'DIRETTO' | 'AGENZIA'; suppliers: Array<{ id: number; name: string }> }
 export interface SupplierOpt { id: number; slug: string; name: string }
 
 /** Pratica nuova: fornitore e stato si scelgono, non si propongono, così non si salvano per sbaglio. */
@@ -51,6 +53,12 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
   const [ruleReport, setRuleReport] = useState<RuleReport | null>(null);
   const [ruleSources, setRuleSources] = useState<RuleSourcesInfo | null>(null);
   const [ruleSupplierName, setRuleSupplierName] = useState('');
+  const [rulesOf, setRulesOf] = useState<RulesOf | null>(null);
+  const startCheck = useLatest();
+  /** Toglie l'esito della verifica, anche quello ancora in arrivo */
+  const dropCheck = useCallback(() => { startCheck(); setRuleReport(null); }, [startCheck]);
+  // L'esito vale per le scelte con cui è stato chiesto
+  useEffect(dropCheck, [dropCheck, ctForm.mandateId, ctForm.supplierId, ctForm.supplyPointId, ctForm.commodity, ctForm.operationType]);
 
   // D14: "Nuova pratica" aperta con dati scritti e non salvati (confronto con il modulo proposto o con l'ultima pratica creata)
   const ctSnap = useFormSnapshot(`client-${clientId}-new-ct`, ctForm, { enabled: showCtForm, scope: `/clienti/${clientId}`, label: tr('Pratiche') });
@@ -96,7 +104,7 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
     prefilled.current = false;
     markCtSaved();
   }, [showCtForm, ctForm, markCtSaved]);
-  const closeCt = usePanelClose(ctSnap.dirty, () => { setShowCtForm(false); setRuleReport(null); setCtForm(ctSaved.current); ctSnap.markSaved(ctSaved.current); });
+  const closeCt = usePanelClose(ctSnap.dirty, () => { setShowCtForm(false); dropCheck(); setCtForm(ctSaved.current); ctSnap.markSaved(ctSaved.current); });
 
   // Importo previsto dal piano del mandato (D5): se il campo resta vuoto lo scrive il server al salvataggio
   useEffect(() => {
@@ -115,12 +123,15 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
 
   const runRuleCheck = async () => {
     if (!ctForm.supplierId) { toast.error(tr('Scegli prima il fornitore.')); return; }
+    const isLast = startCheck();
     try {
-      const res = await api<{ supplier: { name: string }; report: RuleReport; sources: RuleSourcesInfo }>('/api/contracts/validate-rules', {
+      const res = await api<{ supplier: { name: string }; rulesOf: RulesOf; report: RuleReport; sources: RuleSourcesInfo }>('/api/contracts/validate-rules', {
         method: 'POST',
         body: JSON.stringify({
           clientId,
           supplierId: Number(ctForm.supplierId),
+          // Regole e zone possono cambiare con l'agenzia: valgono quelle del mandato scelto
+          mandateId: ctForm.mandateId ? Number(ctForm.mandateId) : null,
           supplyPointId: ctForm.supplyPointId ? Number(ctForm.supplyPointId) : null,
           commodity: ctForm.commodity,
           operationType: ctForm.operationType,
@@ -128,11 +139,13 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
           ridFlag: ctForm.ridFlag
         })
       });
+      if (!isLast()) return;
       setRuleReport(res.report);
       setRuleSources(res.sources);
+      setRulesOf(res.rulesOf);
       setRuleSupplierName(res.supplier.name);
     } catch (ex) {
-      toast.error(tr('Verifica non riuscita: {{message}}', { message: (ex as Error).message }));
+      if (isLast()) toast.error(tr('Verifica non riuscita: {{message}}', { message: (ex as Error).message }));
     }
   };
 
@@ -161,7 +174,7 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
       ctSnap.markSaved(next);
       ctSaved.current = next;
       setShowCtForm(false);
-      setRuleReport(null);
+      dropCheck();
     } catch (ex) {
       toast.error(tr('Pratica non creata: {{message}}', { message: (ex as Error).message }));
       return;
@@ -235,7 +248,7 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
       >
         <div className="space-y-4">
           {/* L'esito della verifica sta in alto: si vede appena arriva, senza scorrere */}
-          {ruleReport && <RuleChecklistPanel report={ruleReport} supplierName={ruleSupplierName} sources={ruleSources} />}
+          {ruleReport && <RuleChecklistPanel report={ruleReport} supplierName={ruleSupplierName} rulesOf={rulesOf} sources={ruleSources} />}
           <form id="new-contract" onSubmit={handleCreateContract} className="grid grid-cols-2 gap-3 text-xs">
             <div className="col-span-2">
               <Field label={tr('Mandato')}>

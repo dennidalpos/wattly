@@ -13,7 +13,7 @@ perché riguardano il mercato italiano.
 
 Nome dell'agenzia e soglie di avviso si configurano in **Configurazione → Impostazioni → Organizzazione**, portali e orari di aggiornamento in
 **Configurazione → Mandati e portali → Portali**: l'app non contiene riferimenti a percorsi del PC. Si possono gestire più
-agenzie: sulle PDA compare quella del mandato dell'agente per il fornitore scelto (*Mandati e portali*).
+agenzie: sulle PDA compaiono nome e codice agente del mandato della pratica o dell'agente per il fornitore scelto (*Mandati e portali*); se le agenzie possibili sono più di una, si sceglie *Affiliazione* nella pagina.
 
 ## Schermate
 
@@ -206,6 +206,7 @@ file e permette di collegarlo a una fornitura o a una pratica. Un allegato si el
 Un fornitore con pratiche o mandati, o un utente con clienti, non si elimina finché sono collegati: il fornitore si unisce a un altro (*Altre azioni → Unisci a un altro fornitore*), i clienti si passano a un altro agente. Chi vede solo i propri clienti elimina solo i propri.
 
 **Fornitori e regole**: dati e recapiti del fornitore, documenti, regole. *Modifica regole* scrive ciò che *Verifica prima della firma* controlla: clienti e operazioni ammessi, regioni, province e CAP esclusi, età, pagamento, contatti. Una voce vuota non blocca nulla.
+Se lo stesso fornitore si vende con più agenzie, *Regole di* mostra e modifica ciò che cambia per ognuna e per i *Fornitori diretti*: sulle altre voci valgono le regole generali, anche quando vengono corrette. Una voce scritta per un'affiliazione resta sua finché non si torna alla regola generale.
 
 **Documenti di mandati, agenzie e fornitori**: la graffetta in *Mandati e portali* e il riquadro in *Fornitori e regole* tengono lettere d'incarico, listini e condizioni. Con una scadenza compaiono in *Oggi*, nello *Scadenzario* e negli avvisi email, come la fine del mandato. Quelli di un mandato li vede solo il suo agente e chi gestisce tutti i mandati.
 
@@ -269,6 +270,7 @@ conta quello in vigore alla data di stipula, e cambiarlo non modifica le pratich
 **Verifica delle regole**: il documento d'identità vale fino al giorno della scadenza compreso; per aziende e condomini conta quello di chi li rappresenta.
 Se il fornitore chiede una bolletta recente, la data si legge dai PDF allegati alla fornitura e una troppo vecchia dà un avviso, mai un blocco.
 Con foto, scansioni o date che non si trovano, la verifica chiede di guardarla a mano.
+Valgono le regole e le zone dell'agenzia del mandato scelto; senza mandato, quelle dell'unica affiliazione con cui l'agente vende il fornitore, altrimenti le generali, con un avviso se per lui cambia qualcosa.
 
 Le tabelle si ordinano cliccando le intestazioni; nelle principali il pulsante **Colonne** sceglie cosa mostrare e
 la scelta viene ricordata per ogni utente (nello *Scadenzario* lo stato all'inizio è nascosto). Su telefono le righe diventano schede, con il menu **Ordina per** al posto delle intestazioni. In *Scadenzario* e *Contratti*
@@ -381,6 +383,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   che ne decide il tipo: `issueKind` considera *Campo mancante* ogni codice che non trova lì. Gli allegati li legge `server/src/services/clients/issues.ts`: chi chiama le regole senza quei dati non riceve avvisi sugli allegati.
 - **Altri controlli in salvataggio**: pratiche in `services/contracts/contract-checks.ts`, agenzie e fornitori in `services/suppliers/company-checks.ts`, regole dei fornitori con l'elenco di `shared/src/supplier-rule-fields.ts`. Come per i clienti
   si controlla solo ciò che è nuovo o cambiato, così i dati storici restano modificabili. Il server accetta gli stati e le operazioni di `shared/src/contract-values.ts`: uno stato nuovo va aggiunto anche in `web/src/components/records/StatusBadge.tsx`, con il suo testo. Il VIES (`services/clients/vies.ts`) si chiama solo dal pulsante *Verifica sul VIES*, con il solo numero.
+- **Affiliazioni**: regole e zone di un fornitore per agenzia o per i *Fornitori diretti* stanno in `affiliation_supplier_rules` (solo le voci fissate al posto di quelle di `suppliers.rules_json`) e in `territorial_rules` (`agency_id`, `direct`). Quali valgono lo decide solo `server/src/services/suppliers/affiliations.ts` (prove in `server/test/affiliations.test.ts`).
 - **Controlli d'identità**: tutti i salvataggi di clienti e forniture passano da `server/src/services/clients/client-identity.ts`;
   gli errori portano `field` (nome del campo del modulo) per mostrare il messaggio sotto il campo.
 - **Cartelle**: i servizi del server sono divisi per area in `server/src/services` (`clients`, `contracts`, `suppliers`, `portals`, `documents` per la lettura dei documenti,

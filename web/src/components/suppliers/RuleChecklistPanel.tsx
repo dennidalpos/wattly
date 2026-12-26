@@ -1,6 +1,7 @@
 import { AlertCircle, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { RuleSources, type RuleSourcesInfo } from './RuleSources';
 import { Notice } from '../ui';
+import { rulesOfText, type RulesOf } from '../../lib/affiliations';
 import { tr } from '../../i18n';
 
 export interface RuleReport {
@@ -11,7 +12,7 @@ export interface RuleReport {
   requiredDocuments: Array<{ label: string; present: boolean; note?: string }>;
 }
 
-export function RuleChecklistPanel({ report, supplierName, sources }: { report: RuleReport | null; supplierName?: string; /** Da dove vengono le regole: omettere se già in pagina. */ sources?: RuleSourcesInfo | null }) {
+export function RuleChecklistPanel({ report, supplierName, rulesOf, sources }: { report: RuleReport | null; supplierName?: string; /** Di quale affiliazione sono le regole usate */ rulesOf?: RulesOf | null; /** Da dove vengono le regole: omettere se già in pagina. */ sources?: RuleSourcesInfo | null }) {
   if (!report) return null;
 
   const headerCls =
@@ -38,6 +39,7 @@ export function RuleChecklistPanel({ report, supplierName, sources }: { report: 
       </div>
 
       <div className="p-3.5 space-y-3 text-xs">
+        {rulesOfText(rulesOf) && <p className="font-semibold text-slate-900">{rulesOfText(rulesOf)}</p>}
         {report.blockers.map((b, i) => (
           <Notice key={i} role="note" tone="error" title={b.title}>{b.detail}</Notice>
         ))}

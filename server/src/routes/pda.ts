@@ -6,7 +6,7 @@ import { db, MODULISTICA_DIR, sqlite, TEMPLATES_DIR, UPLOADS_DIR } from '../db/c
 import { mediaFiles, timelineEvents } from '../db/schema.js';
 import { assertClientAccess, requireAuth } from '../middleware/auth.js';
 import { fillPdaTemplate } from '../pda/pda-engine.js';
-import { applyOverrides, buildPdaData, loadPdaContext, PDA_FIELD_LABELS } from '../pda/pda-data.js';
+import { applyOverrides, buildPdaData, contractAffiliation, loadPdaContext, PDA_FIELD_LABELS, pdaAffiliations, type PdaContextOptions } from '../pda/pda-data.js';
 import { PDA_TEMPLATES } from '../pda/pda-templates.js';
 import type { PdaTemplate } from '../pda/pda-types.js';
 import { localDay, localDayOf } from '../../../shared/src/local-day.js';
@@ -138,6 +138,11 @@ function parseSpId(v: unknown): number | null | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
+/** Cosa stampare, dai dati inviati dalla pagina. */
+const pdaOptions = (b: Record<string, unknown>, clientId: number, template?: PdaTemplate): PdaContextOptions => ({
+  clientId, luceSpId: parseSpId(b.luceSpId), gasSpId: parseSpId(b.gasSpId), template, contractId: b.contractId, affiliation: b.affiliation ? String(b.affiliation) : undefined
+});
+
 pdaRouter.get('/templates', (_req, res) => {
   res.json({ templates: PDA_TEMPLATES.map(templateMeta) });
 });
@@ -148,14 +153,20 @@ pdaRouter.get('/context/:clientId', async (req, res, next) => {
     const client = await assertClientAccess(clientId, req.user!);
     if (!client) { res.status(404).json({ error: 'Cliente non trovato o accesso negato' }); return; }
     const ctx = loadPdaContext(clientId);
+    // Affiliazioni con cui l'agente vende ogni fornitore; quella di una pratica può non essere più tra queste
+    const named = (a: { key: string; name: string } | null) => a && { key: a.key, name: a.name };
+    const affiliations = Object.fromEntries([...new Set(PDA_TEMPLATES.map((t) => t.supplierSlug))]
+      .map((slug) => [slug, pdaAffiliations(client.assignedAgentId, slug, req.user!).map(named)] as const)
+      .filter(([, list]) => list.length));
     res.json({
+      affiliations,
       client: { id: client.id, displayName: client.displayName, clientType: client.clientType },
       supplyPoints: ctx.supplyPoints.map((s) => ({
         id: s.id, commodity: s.commodity, code: s.code, comune: s.comune, fornitoreAttuale: s.fornitore_attuale
       })),
       contracts: ctx.contracts.slice(0, 30).map((c) => ({
         id: c.id, supplierName: c.supplier_name, supplierSlug: c.supplier_slug, offerName: c.offer_name,
-        commodity: c.commodity, supplyPointId: c.supply_point_id, status: c.status, signDate: c.sign_date
+        commodity: c.commodity, supplyPointId: c.supply_point_id, status: c.status, signDate: c.sign_date, affiliation: named(contractAffiliation(c, client.assignedAgentId))
       }))
     });
   } catch (err) {
@@ -171,7 +182,7 @@ pdaRouter.post('/data', async (req, res, next) => {
     if (!client) { res.status(404).json({ error: 'Cliente non trovato o accesso negato' }); return; }
     const template = PDA_TEMPLATES.find((t) => t.id === b.templateId);
     const ctx = loadPdaContext(clientId);
-    const data = buildPdaData(ctx, { clientId, luceSpId: parseSpId(b.luceSpId), gasSpId: parseSpId(b.gasSpId), template }, req.user!);
+    const data = buildPdaData(ctx, pdaOptions(b, clientId, template), req.user!);
     res.json({ data, labels: PDA_FIELD_LABELS });
   } catch (err) {
     next(err);
@@ -193,7 +204,7 @@ pdaRouter.post('/fill', async (req, res, next) => {
     }
 
     const ctx = loadPdaContext(clientId);
-    const base = buildPdaData(ctx, { clientId, luceSpId: parseSpId(b.luceSpId), gasSpId: parseSpId(b.gasSpId), template }, req.user!);
+    const base = buildPdaData(ctx, pdaOptions(b, clientId, template), req.user!);
     const data = applyOverrides(base, b.overrides);
     const result = await fillPdaTemplate(template, fs.readFileSync(file), data, { flatten: Boolean(b.flatten) });
 

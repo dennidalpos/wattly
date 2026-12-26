@@ -5,16 +5,19 @@ import { api } from '../api/client';
 import { RuleChecklistPanel, type RuleReport } from '../components/suppliers/RuleChecklistPanel';
 import { ComuneAutocomplete } from '../components/address/ComuneAutocomplete';
 import { Notice, Button, buttonClass, CardHeader, cardClass, EmptyState, Field, Input, LoadError, PageSkeleton, Select } from '../components/ui';
+import { affiliationName, hasDifferences, rulesOfText, type RulesOf, type SupplierAffiliation } from '../lib/affiliations';
 import { fmtDate } from '../lib/format';
+import { useLatest } from '../lib/useLatest';
 import { tr } from '../i18n';
 
-interface SupplierOpt { id: number; slug: string; name: string; territorialSources: Array<{ file: string; date: string }>; stats: { total: number } }
+interface SupplierOpt { id: number; slug: string; name: string; rules: object; territorialSources: Array<{ file: string; date: string }>; affiliations: SupplierAffiliation[]; stats: { total: number } }
 
 /** Verifica prima della firma: un cliente (o un comune) rispetta le regole di un fornitore? Le regole si leggono in Fornitori e regole. */
 export function FeasibilityPage() {
   const [searchParams] = useSearchParams();
   const [suppliers, setSuppliers] = useState<SupplierOpt[] | null>(null);
   const [supplierId, setSupplierId] = useState('');
+  const [affiliation, setAffiliation] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [checkError, setCheckError] = useState('');
@@ -23,6 +26,7 @@ export function FeasibilityPage() {
   const [simOp, setSimOp] = useState('SWITCH');
   const [simCommodity, setSimCommodity] = useState('LUCE');
   const [simReport, setSimReport] = useState<RuleReport | null>(null);
+  const [simRulesOf, setSimRulesOf] = useState<RulesOf | null>(null);
 
   // Verifica di comuni e REMI
   const [terrComune, setTerrComune] = useState('');
@@ -35,6 +39,7 @@ export function FeasibilityPage() {
     blockers: Array<{ title: string; detail: string }>;
     warnings: Array<{ title: string; detail: string }>;
     info: Array<{ title: string; detail: string }>;
+    rulesOf: RulesOf | null;
   } | null>(null);
 
   const load = () => {
@@ -54,37 +59,55 @@ export function FeasibilityPage() {
   };
   useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps -- solo all'apertura: l'indirizzo dà la scelta iniziale
   const selected = suppliers?.find((s) => String(s.id) === supplierId) || null;
+  // Con più affiliazioni si sceglie solo se cambia qualcosa
+  const affiliations = selected?.affiliations || [];
+  const canChoose = affiliations.length > 1 && affiliations.some((a) => hasDifferences(a, selected!.rules));
+  // Fonte delle zone usate dal server: quelle dell'esito o, prima, dell'affiliazione scelta o dell'unica con cui vende l'utente
+  const own = affiliations.filter((a) => a.own);
+  const zonesKey = terrResult ? terrResult.rulesOf?.key : affiliation || (own.length === 1 ? own[0].key : null);
+  const zoneSources = (affiliations.find((a) => a.key === zonesKey) || selected)?.territorialSources || [];
+  const start = useLatest();
+  /** Scelta cambiata: gli esiti di prima, anche in arrivo, non valgono più. */
+  const drop = () => { start(); setBusy(false); setCheckError(''); };
+  const reset = () => { drop(); setSimReport(null); setTerrResult(null); };
 
-  const attempt = async (run: () => Promise<void>) => {
+  useEffect(() => { start(); setBusy(false); setTerrResult(null); }, [start, terrComune, terrProv, terrCap, terrRemi, terrCommodity]);
+
+  /** Esegue una verifica; `run` restituisce come mostrarne l'esito, che si scarta se intanto la scelta è cambiata. */
+  const attempt = async (run: () => Promise<() => void>) => {
+    const isLast = start();
     setBusy(true); setCheckError('');
-    try { await run(); } catch (e) { setCheckError((e as Error).message); } finally { setBusy(false); }
+    try {
+      const show = await run();
+      if (isLast()) show();
+    } catch (e) { if (isLast()) setCheckError((e as Error).message); } finally { if (isLast()) setBusy(false); }
   };
   const runTerritorialCheck = async () => {
-    if (!selected) return;
     const qs = new URLSearchParams({
-      supplierSlug: selected.slug,
+      supplierSlug: selected!.slug,
       commodity: terrCommodity,
       comune: terrComune,
       provincia: terrProv,
       cap: terrCap,
-      remiCode: terrRemi
+      remiCode: terrRemi,
+      affiliation
     });
     const res = await api<typeof terrResult>(`/api/suppliers/territorial-check?${qs.toString()}`);
-    setTerrResult(res);
+    return () => setTerrResult(res);
   };
 
   const runSimulator = async () => {
-    if (!selected || !simClientId) return;
-    const res = await api<{ report: RuleReport }>('/api/contracts/validate-rules', {
+    const res = await api<{ rulesOf: RulesOf; report: RuleReport }>('/api/contracts/validate-rules', {
       method: 'POST',
       body: JSON.stringify({
         clientId: Number(simClientId),
-        supplierId: selected.id,
+        supplierId: selected!.id,
+        affiliation,
         operationType: simOp,
         commodity: simCommodity
       })
     });
-    setSimReport(res.report);
+    return () => { setSimReport(res.report); setSimRulesOf(res.rulesOf); };
   };
 
   if (error) return <LoadError message={error} onRetry={load} />;
@@ -96,10 +119,18 @@ export function FeasibilityPage() {
     <div className="space-y-4">
       <div className={`${cardClass} p-4 flex flex-wrap items-end gap-3`}>
         <Field label={tr('Fornitore')} className="w-72 max-w-full">
-          <Select value={supplierId} onChange={(e) => { setSupplierId(e.target.value); setSimReport(null); setTerrResult(null); setCheckError(''); }}>
+          <Select value={supplierId} onChange={(e) => { setSupplierId(e.target.value); setAffiliation(''); reset(); }}>
             {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </Select>
         </Field>
+        {canChoose && (
+          <Field label={tr('Affiliazione')} className="w-72 max-w-full">
+            <Select value={affiliation} onChange={(e) => { setAffiliation(e.target.value); reset(); }}>
+              <option value="">{tr('Dai mandati dell\'agente')}</option>
+              {affiliations.map((a) => <option key={a.key} value={a.key}>{affiliationName(a)}</option>)}
+            </Select>
+          </Field>
+        )}
         <Link to="/offerte/regole" className="py-0.75 mb-1.25 text-xs font-semibold text-brand hover:underline">{tr('Leggi le regole dei fornitori')}</Link>
       </div>
       {checkError && <Notice tone="error">{checkError}</Notice>}
@@ -109,28 +140,28 @@ export function FeasibilityPage() {
             <CardHeader title={tr('Su un cliente')} />
             <div className="p-4 space-y-3 text-xs">
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
-                  <Select aria-label={tr('Cliente')} value={simClientId} onChange={(e) => { setSimClientId(e.target.value); setSimReport(null); }} className="w-auto md:col-span-2">
+                  <Select aria-label={tr('Cliente')} value={simClientId} onChange={(e) => { setSimClientId(e.target.value); drop(); setSimReport(null); }} className="w-auto md:col-span-2">
                     <option value="">{tr('Scegli il cliente…')}</option>
                     {clients.map((c) => <option key={c.id} value={c.id}>{c.displayName}</option>)}
                   </Select>
-                  <Select aria-label={tr('Operazione')} value={simOp} onChange={(e) => { setSimOp(e.target.value); setSimReport(null); }} className="w-auto">
+                  <Select aria-label={tr('Operazione')} value={simOp} onChange={(e) => { setSimOp(e.target.value); drop(); setSimReport(null); }} className="w-auto">
                     <option value="SWITCH">{tr('Switch')}</option><option value="VOLTURA">{tr('Voltura')}</option><option value="SUBENTRO">{tr('Subentro')}</option><option value="PRIMA_ATTIVAZIONE">{tr('Prima attivazione')}</option>
                   </Select>
                   <div className="flex gap-2">
-                    <Select aria-label={tr('Fornitura')} value={simCommodity} onChange={(e) => { setSimCommodity(e.target.value); setSimReport(null); }} className="flex-1 min-w-0">
+                    <Select aria-label={tr('Fornitura')} value={simCommodity} onChange={(e) => { setSimCommodity(e.target.value); drop(); setSimReport(null); }} className="flex-1 min-w-0">
                       <option value="LUCE">{tr('LUCE')}</option><option value="GAS">{tr('GAS')}</option><option value="DUAL">{tr('DUAL')}</option>
                     </Select>
                     <Button onClick={() => void attempt(runSimulator)} disabled={busy || !simClientId} variant="primary">{tr('Verifica')}</Button>
                   </div>
                 </div>
-                <RuleChecklistPanel report={simReport} supplierName={selected.name} />
+                <RuleChecklistPanel report={simReport} supplierName={selected.name} rulesOf={simRulesOf} />
             </div>
           </section>
-          {selected.territorialSources.length > 0 && (
+          {(zoneSources.length > 0 || affiliations.some((a) => a.territorialSources.length > 0)) && (
             <section className={cardClass}>
               <CardHeader title={tr('Su un comune o REMI')} />
               <div className="p-4 space-y-3 text-xs">
-                <p className="text-muted">{tr('Fonte:')} {selected.territorialSources.map((t) => tr('{{file}} del {{date}}', { file: t.file, date: fmtDate(t.date) })).join(' · ')}</p>
+                {zoneSources.length > 0 && <p className="text-muted">{tr('Fonte:')} {zoneSources.map((t) => tr('{{file}} del {{date}}', { file: t.file, date: fmtDate(t.date) })).join(' · ')}</p>}
                 <div className="grid grid-cols-1 md:grid-cols-7 gap-2.5 items-end">
                   <Field className="md:col-span-2" label={tr('Comune di fornitura')}>
                     <ComuneAutocomplete
@@ -162,6 +193,7 @@ export function FeasibilityPage() {
                 </div>
                 {terrResult && (
                   <Notice role="status" className="space-y-1" tone={terrResult.status === 'BLOCKED' ? 'error' : terrResult.status === 'WARNING' ? 'warning' : terrResult.status === 'OK' ? 'success' : 'neutral'}>
+                    {rulesOfText(terrResult.rulesOf) && <div className="font-semibold">{rulesOfText(terrResult.rulesOf)}</div>}
                     {terrResult.status === 'NOT_APPLICABLE' && (
                       <div>{tr('Nessuna restrizione tabellare REMI/Comuni prevista per')} <strong>{selected.name}</strong> ({terrCommodity}).</div>
                     )}

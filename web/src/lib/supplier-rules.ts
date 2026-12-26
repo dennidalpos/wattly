@@ -1,5 +1,5 @@
 import type { SupplierRulesConfig } from '../../../shared/src/supplier-rules-engine';
-import type { RuleSectionKey } from '../../../shared/src/supplier-rule-fields';
+import { plainRuleValue, RULE_FIELD_OF, type RuleSectionKey } from '../../../shared/src/supplier-rule-fields';
 import { operationLabel } from '../components/records/StatusBadge';
 import { tr } from '../i18n';
 import { fmtNumber } from './format';
@@ -56,6 +56,23 @@ export const RULE_LABELS: Record<string, string> = {
   confirmationMethod: tr('Come avviene la conferma'), requireQcTimeSlot: tr('Fascia oraria della telefonata da indicare'),
   qcSupplierNumbers: tr('Numeri da cui chiama il fornitore'), qcInternalNumbers: tr('Numeri da cui chiama l\'ufficio'), borderlineNotes: tr('Casi particolari')
 };
+
+/** Valore di una voce del modulo in parole, per confrontarla con la regola generale. */
+export function ruleText(name: string, value: unknown): string {
+  const field = RULE_FIELD_OF.get(name)!;
+  const v = plainRuleValue(field, value);
+  if (field.kind === 'flag') return v ? tr('Sì') : tr('No');
+  if (v === null) return tr('nessuna regola');
+  switch (field.kind) {
+    case 'yesNo': return v ? tr('Sì') : tr('No');
+    // Gli anni non vogliono il punto delle migliaia
+    case 'number': return field.max < 1e4 ? String(v) : fmtNumber(Number(v), 2);
+    case 'list': return (v as string[]).map((x) => (field.comma ? x : tr(x))).join(field.comma ? ', ' : ' · ');
+    case 'choices': return (v as string[]).map(ruleValueLabel).join(', ');
+    case 'choice': return ruleValueLabel(v as string | true);
+    default: return String(v);
+  }
+}
 
 const profiles = (list: string[]) => list.map((p) => PROFILES[p] || p).join(', ');
 

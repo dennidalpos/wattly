@@ -337,6 +337,23 @@ describe('database', () => {
     assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM sessions').get()!.n, 0);
     assert.deepEqual(sqlite.prepare('SELECT * FROM users ORDER BY id').all(), users);
   });
+  test('base alla versione 12: regole e zone restano quelle generali, senza cambiare un valore', async () => {
+    const { applyVersionedMigrations, checkSchema } = await import('../src/db/versions.js');
+    const { sqlite } = await import('../src/db/connection.js');
+    sqlite.exec(`DROP TABLE affiliation_supplier_rules; ALTER TABLE territorial_rules DROP COLUMN agency_id; ALTER TABLE territorial_rules DROP COLUMN direct;
+      DELETE FROM db_version WHERE version >= 13;
+      INSERT INTO suppliers (slug, name, rules_json, notes, updated_at) VALUES ('zona-a', 'A', '{"maxAgeYears":75}', 'nota', 'x');
+      INSERT INTO territorial_rules (supplier_slug, rule_kind, comune_norm, servizio_ee, source_file, updated_at) VALUES ('zona-a', 'PROVA', 'MANTOVA', 1, 'zone.xlsx', 'x'), ('zona-a', 'PROVA', NULL, NULL, NULL, 'x')`);
+    const rows = (t: string) => sqlite.prepare(`SELECT * FROM ${t} ORDER BY id`).all().map((r) => ({ ...r }));
+    const [suppliers, zones] = [rows('suppliers'), rows('territorial_rules')];
+    applyVersionedMigrations();
+    assert.deepEqual(checkSchema(), []);
+    assert.equal(sqlite.prepare('SELECT MAX(version) AS v FROM db_version').get()!.v, 13);
+    assert.deepEqual(rows('suppliers'), suppliers);
+    assert.deepEqual(rows('territorial_rules'), zones.map((r) => ({ ...r, agency_id: null, direct: 0 })));
+    assert.deepEqual(rows('affiliation_supplier_rules'), []);
+    sqlite.exec("DELETE FROM territorial_rules WHERE supplier_slug = 'zona-a'; DELETE FROM suppliers WHERE slug = 'zona-a'");
+  });
   test('loghi: portale, poi sito, poi a mano; quello tolto dal portale non torna, l\'unione li conserva', async () => {
     const L = await import('../src/services/suppliers/supplier-logos.js');
     const png = (n: number) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20, n)]);

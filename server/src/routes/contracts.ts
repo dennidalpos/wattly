@@ -8,10 +8,12 @@ import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow, suppl
 
 export const DEFAULT_MANDATE_CHANNEL = 'Portale mandante';
 import { addMonthsIso } from '../../../shared/src/validators.js';
+import { withDifferences } from '../../../shared/src/supplier-rule-fields.js';
 import { evaluateSupplierRules, type SupplierRulesConfig } from '../../../shared/src/supplier-rules-engine.js';
 import { checkTerritorialSellability } from '../services/suppliers/territorial.js';
 import { contractFilter, contractOrigin, scopeOf } from '../services/clients/data-scope.js';
 import { CONTACT_COLUMNS } from '../services/clients/client-contact.js';
+import { rulesFor, savedDifferences } from '../services/suppliers/affiliations.js';
 import { getMandate, resolveContractMandate } from '../services/suppliers/mandates.js';
 import { endingMandates, endingRecordFiles, ruleSourcesInfo } from '../services/suppliers/supplier-info.js';
 import { findPlan } from '../services/contracts/mandate-plans.js';
@@ -154,11 +156,13 @@ contractsRouter.post('/validate-rules', async (req, res, next) => {
     let clientObj = b.clientOverride || null;
     let mediaCats: string[] = Array.isArray(b.mediaCategories) ? b.mediaCategories : [];
     let spObj = b.supplyPointOverride || null;
+    let agentId = req.user!.id;
 
     if (clientId) {
       const client = await assertClientAccess(clientId, req.user!);
       if (!client) { res.status(404).json({ error: 'Cliente non trovato o accesso negato' }); return; }
       clientObj = { ...client, ...b.clientOverride };
+      agentId = client.assignedAgentId;
 
       const mRows = await db.select({ category: mediaFiles.category }).from(mediaFiles).where(eq(mediaFiles.clientId, clientId));
       mediaCats = mRows.map((m) => m.category);
@@ -176,7 +180,10 @@ contractsRouter.post('/validate-rules', async (req, res, next) => {
       return;
     }
 
-    const rules = JSON.parse(supRow.rulesJson) as SupplierRulesConfig;
+    // Regole dell'affiliazione della pratica: il mandato si controlla come al salvataggio
+    const mandate = resolveContractMandate(b.mandateId, agentId);
+    const { rulesOf, note } = rulesFor({ user: req.user!, supplier: supRow, agentId, mandate: mandate && getMandate(mandate.id), asked: b.affiliation });
+    const rules = withDifferences(JSON.parse(supRow.rulesJson) as SupplierRulesConfig, (rulesOf.key && savedDifferences(supRow.id).get(rulesOf.key)) || {});
     const commodity = b.commodity || spObj?.commodity || 'LUCE';
     const billDate = b.latestBillDate || (clientId && rules.maxBillAgeMonths ? await latestBillDate(clientId, commodity, spObj?.id ?? null, rules.maxBillAgeMonths) : null);
     const report = evaluateSupplierRules({
@@ -199,6 +206,7 @@ contractsRouter.post('/validate-rules', async (req, res, next) => {
     // Comune, provincia e CAP dallo stesso indirizzo: quello dell'utenza o, se non ne ha uno suo, la residenza
     const place = spObj && (spObj.via || spObj.comune || spObj.cap) ? supplyAddressParts({ ...spObj, sameAsMain: spObj.indirizzoUgualePrincipale ?? false }, main) : main;
     const terr = checkTerritorialSellability({
+      affiliation: rulesOf.key,
       supplierSlug: supRow.slug,
       commodity,
       comune: place.comune || null,
@@ -213,7 +221,10 @@ contractsRouter.post('/validate-rules', async (req, res, next) => {
       report.status = report.blockers.length > 0 ? 'BLOCKED' : report.warnings.length > 0 ? 'WARNING' : 'OK';
     }
 
-    res.json({ supplier: { id: supRow.id, name: supRow.name, slug: supRow.slug }, report, territorial: terr, sources: ruleSourcesInfo(supRow.slug, rules) });
+    // Solo un avviso: l'esito resta quello delle regole
+    if (note) report.info.unshift(note);
+
+    res.json({ supplier: { id: supRow.id, name: supRow.name, slug: supRow.slug }, rulesOf, report, territorial: terr, sources: ruleSourcesInfo(supRow.slug, rules) });
   } catch (err) {
     next(err);
   }

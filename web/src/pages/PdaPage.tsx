@@ -5,6 +5,7 @@ import { missingPda } from '@shared/missing-data';
 import { api } from '../api/client';
 import { SupplierLogo } from '../components/suppliers/SupplierLogo';
 import { useConfirmMissing } from '../components/records/useConfirmMissing';
+import { affiliationName, type Affiliation } from '../lib/affiliations';
 import { EXAMPLE } from '../lib/examples';
 import { Checkbox, Button, Field, Input, SearchInput, Select, useToast, CardHeader, cardClass } from '../components/ui';
 import { messageToEnglish } from '@shared/messages-en';
@@ -39,7 +40,9 @@ interface ClientRow {
 interface PdaContextResponse {
   client: { id: number; displayName: string; clientType: string };
   supplyPoints: Array<{ id: number; commodity: 'LUCE' | 'GAS'; code: string | null; comune: string | null; fornitoreAttuale: string | null }>;
-  contracts: Array<{ id: number; supplierName: string; supplierSlug: string | null; offerName: string | null; commodity: string; status: string; signDate: string | null }>;
+  contracts: Array<{ id: number; supplierName: string; supplierSlug: string | null; offerName: string | null; commodity: string; status: string; signDate: string | null; affiliation: Affiliation | null }>;
+  /** Per fornitore, quelle con cui l'agente lo vende oggi */
+  affiliations: Record<string, Affiliation[]>;
 }
 
 type PdaValue = string | boolean | null | undefined;
@@ -78,6 +81,9 @@ export function PdaPage() {
   const [templateId, setTemplateId] = useState('');
   const [luceSpId, setLuceSpId] = useState<string>('auto');
   const [gasSpId, setGasSpId] = useState<string>('auto');
+  /** Pratica da cui nasce la PDA: la sua agenzia e il suo codice agente */
+  const fromContract = Number(searchParams.get('pratica'));
+  const [affiliation, setAffiliation] = useState({ scope: '', key: '' });
   const [baseData, setBaseData] = useState<Record<string, PdaValue>>({});
   const [labels, setLabels] = useState<FieldLabel[]>([]);
   const [overrides, setOverrides] = useState<Record<string, PdaValue>>({});
@@ -130,10 +136,19 @@ export function PdaPage() {
     if (!ctx || !templates.length) return;
     const current = templates.find((t) => t.id === templateId);
     if (current && current.segment === segment) return;
-    const lastSupplier = ctx.contracts.find((c) => c.supplierSlug && templates.some((t) => t.supplierSlug === c.supplierSlug && t.segment === segment))?.supplierSlug;
+    const usable = ctx.contracts.filter((c) => c.supplierSlug && templates.some((t) => t.supplierSlug === c.supplierSlug && t.segment === segment));
+    const lastSupplier = (usable.find((c) => c.id === fromContract) || usable[0])?.supplierSlug;
     const pick = templates.find((t) => t.segment === segment && t.supplierSlug === lastSupplier) || templates.find((t) => t.segment === segment);
     if (pick) setTemplateId(pick.id);
   }, [ctx, templates]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const supplierSlug = templates.find((t) => t.id === templateId)?.supplierSlug || '';
+  const active = ctx?.affiliations[supplierSlug] || [];
+  const ofContract = ctx?.contracts.find((c) => c.id === fromContract && c.supplierSlug === supplierSlug && c.affiliation);
+  // Il mandato della pratica può essere finito: la sua affiliazione resta tra le scelte
+  const affiliations = ofContract && !active.some((a) => a.key === ofContract.affiliation!.key) ? [ofContract.affiliation!, ...active] : active;
+  // Una scelta fatta per un altro fornitore o cliente non vale
+  const chosenAffiliation = affiliation.scope === `${clientId} ${supplierSlug}` ? affiliation.key : '';
 
   // Dati base dal gestionale
   useEffect(() => {
@@ -141,12 +156,12 @@ export function PdaPage() {
     let stale = false;
     api<{ data: Record<string, PdaValue>; labels: FieldLabel[] }>('/api/pda/data', {
       method: 'POST',
-      body: JSON.stringify({ clientId, templateId, luceSpId, gasSpId })
+      body: JSON.stringify({ clientId, templateId, luceSpId, gasSpId, contractId: ofContract?.id, affiliation: chosenAffiliation })
     })
       .then((r) => { if (!stale) { setBaseData(r.data); setLabels(r.labels); } })
       .catch((e) => { if (!stale) setErr(e.message); });
     return () => { stale = true; };
-  }, [clientId, templateId, luceSpId, gasSpId, ctx]);
+  }, [clientId, templateId, luceSpId, gasSpId, ofContract?.id, chosenAffiliation, ctx]);
   /** Dati arrivati per il cliente e il modulo scelti: prima non si compila. */
   const ready = 'isBusiness' in baseData;
 
@@ -204,7 +219,7 @@ export function PdaPage() {
     if (!(await confirmMissing(essentialMissing, { confirmLabel: tr('Genera comunque'), note: tr('Sul modulo questi spazi restano vuoti.'), once: `${clientId} ${templateId}` }))) return;
     setBusy(true); setWarnings([]);
     try {
-      const body = JSON.stringify({ clientId, templateId, luceSpId, gasSpId, overrides, flatten, save: action === 'save' });
+      const body = JSON.stringify({ clientId, templateId, luceSpId, gasSpId, contractId: ofContract?.id, affiliation: chosenAffiliation, overrides, flatten, save: action === 'save' });
       if (action === 'save') {
         const r = await api<{ fileName: string; warnings: string[]; missingFields: string[]; filled: number }>('/api/pda/fill', { method: 'POST', body });
         setWarnings([...r.warnings, ...r.missingFields.map((f) => tr('Campo non trovato: {{f}}', { f }))]);
@@ -351,6 +366,14 @@ export function PdaPage() {
                     <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                     <span>{template.version.message}</span>
                   </div>
+                )}
+                {affiliations.length > 1 && (
+                  <Field label={tr('Affiliazione')} hint={tr('Nome dell\'agenzia e codice agente stampati sulla PDA.')} className="w-80 max-w-full py-1">
+                    <Select value={chosenAffiliation || ofContract?.affiliation?.key || ''} onChange={(e) => setAffiliation({ scope: `${clientId} ${supplierSlug}`, key: e.target.value })}>
+                      {!ofContract && <option value="">{tr('— scegli —')}</option>}
+                      {affiliations.map((a) => <option key={a.key} value={a.key}>{a.key === ofContract?.affiliation?.key ? tr('{{name}} (della pratica)', { name: affiliationName(a) }) : affiliationName(a)}</option>)}
+                    </Select>
+                  </Field>
                 )}
                 {template.notes.map((n) => <div key={n} className="text-xs text-muted">• {n}</div>)}
               </div>
