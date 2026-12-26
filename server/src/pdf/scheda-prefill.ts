@@ -299,7 +299,8 @@ export function buildPrefill(
         luce_distributore: luceSp.distributore || ''
       });
       Object.assign(chks, {
-        luce_utenza_bta: luceSp.tipologiaCliente !== 'condominio',
+        // Tipo non indicato: nessuna casella, altrimenti salvare senza modifiche lo scriverebbe
+        luce_utenza_bta: Boolean(luceSp.tipologiaCliente) && luceSp.tipologiaCliente !== 'condominio',
         luce_utenza_cond: luceSp.tipologiaCliente === 'condominio',
         luce_bt_230: luceSp.tensione === 'BT_230',
         luce_bt_400: luceSp.tensione === 'BT_400',

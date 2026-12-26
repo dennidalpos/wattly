@@ -222,6 +222,27 @@ try {
     check(had.split(',').length === 2 && (await uses()) === had, `${mode}: salvare senza modifiche tiene gli usi del gas`, `${had} → ${await uses()}`);
   }
 
+  // Tipo della fornitura luce di un'azienda: il modulo ha solo BTA e Condominio, salvare senza modifiche tiene quello che c'è
+  const firm = (await A.call('POST', '/api/clients', { clientType: 'BUSINESS', ragioneSociale: 'TIPO LUCE SRL' })).body.client.id;
+  const lightId = (await A.call('POST', '/api/supply-points', { clientId: firm, commodity: 'LUCE', code: 'IT001E55556666' })).body.supplyPoint.id;
+  const useOf = async () => supply(await detailOf(firm), 'LUCE')[0].tipologiaCliente || '';
+  for (const [use, bta, cond] of [['', false, false], ['comm', true, false], ['ind', true, false], ['non_res', true, false], ['bta', true, false], ['condominio', false, true]]) {
+    await A.call('PUT', `/api/supply-points/${lightId}`, { tipologiaCliente: use });
+    const had = await useOf();
+    const form = (await A.call('GET', `/api/pdf-forms/prefill/${firm}`)).body;
+    const boxes = [form.checkboxes.luce_utenza_bta, form.checkboxes.luce_utenza_cond].map(Boolean);
+    await save(firm, 'business', form.values, form.checkboxes);
+    check(had === use && boxes.join() === [bta, cond].join() && (await useOf()) === use, `tipo luce «${use || 'vuoto'}»: salvare senza modifiche lo tiene`, `${had} ${boxes} → ${await useOf()}`);
+  }
+  await A.call('PUT', `/api/supply-points/${lightId}`, { tipologiaCliente: '' });
+  const chosen = [];
+  for (const box of ['luce_utenza_bta', 'luce_utenza_cond']) {
+    const form = (await A.call('GET', `/api/pdf-forms/prefill/${firm}`)).body;
+    await save(firm, 'business', form.values, { ...form.checkboxes, luce_utenza_bta: false, luce_utenza_cond: false, [box]: true });
+    chosen.push(await useOf());
+  }
+  check(chosen.join() === 'bta,condominio', 'tipo luce scelto nel modulo: si salva', chosen.join());
+
   // «Nominativo simile»: % e _ scritti nel modulo valgono come sé stessi
   for (const cognome of ['SIMILE_UNO', 'SIMILEXUNO']) await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome, nome: 'PROVA' });
   const similar = async (cognome) => {

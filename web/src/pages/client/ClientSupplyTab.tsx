@@ -29,6 +29,10 @@ const gasUsesOf = (json: unknown): Row => {
   try { saved = JSON.parse(String(json || '{}')) || {}; } catch { /* valore illeggibile: nessun uso */ }
   return Object.fromEntries(GAS_USES.map(([k]) => [k, Boolean(saved[k])]));
 };
+/** Tipi di utenza: quelli del solo gas non si propongono per la luce (uno già salvato resta visibile). */
+const USE_TYPES: Array<[string, string]> = [['dom_res', tr('Domestico residente')], ['non_res', tr('Domestico non residente')], ['pertinenza', tr('Pertinenza o altri usi CF')], ['bta', tr('Business BTA o altri usi')], ['condominio', tr('Condominio')]];
+const GAS_USE_TYPES: Array<[string, string]> = [['comm', tr('Gas commerciale')], ['ind', tr('Gas industriale')]];
+const isGasUse = (v: unknown) => GAS_USE_TYPES.some(([k]) => k === v);
 const ADDRESS_KEYS = ['via', 'civico', 'scalaInterno', 'cap', 'comune', 'provincia'];
 const BLANK: Row = Object.fromEntries([...COMMON_KEYS, ...LUCE_KEYS, ...GAS_KEYS, ...ADDRESS_KEYS].map((k) => [k, '']));
 const EMPTY_SUPPLY: Row = { ...BLANK, commodity: 'LUCE', tipologiaCliente: 'dom_res', mercatoAttuale: 'LIBERO', tensione: 'BT_230', fasi: 'MONOFASE', titoloImmobile: 'PROPRIETARIO', sameAddress: true, gasUsi: gasUsesOf(null) };
@@ -155,6 +159,7 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
   const set = (patch: object) => { setSpForm((f) => ({ ...f, ...patch })); setErr(null); };
   const errOf = (field: string) => (err?.field === field ? err.text : undefined);
   const isLuce = spForm.commodity === 'LUCE';
+  const savedUse = supplyPoints.find((sp) => sp.id === panel)?.tipologiaCliente;
   const codeOk = isLuce ? validatePOD(spForm.code) : validatePDR(spForm.code);
   const text = (key: string, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <Field label={label} error={errOf(key)}><Input {...props} value={spForm[key]} onChange={(e) => set({ [key]: e.target.value })} className={errOf(key) ? fieldErrorClass : props.className} /></Field>
@@ -231,7 +236,7 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {panel === 'new' && (
               <Field label={tr('Fornitura')}>
-                <Select value={spForm.commodity} onChange={(e) => set({ commodity: e.target.value })}>
+                <Select value={spForm.commodity} onChange={(e) => set({ commodity: e.target.value, ...(e.target.value === 'LUCE' && isGasUse(spForm.tipologiaCliente) ? { tipologiaCliente: '' } : {}) })}>
                   <option value="LUCE">{tr('LUCE (POD)')}</option><option value="GAS">{tr('GAS (PDR)')}</option>
                 </Select>
               </Field>
@@ -241,7 +246,7 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
             </Field>
             {text('fornitoreAttuale', tr('Fornitore attuale'), { placeholder: EXAMPLE.fornitore })}
             {choice('mercatoAttuale', tr('Mercato'), ['LIBERO', 'TUTELA', 'STG', 'VULNERABILE', 'SALVAGUARDIA'].map((v) => [v, tr(v)]))}
-            {choice('tipologiaCliente', tr('Tipologia / Uso'), [['dom_res', tr('Domestico residente')], ['non_res', tr('Domestico non residente')], ['pertinenza', tr('Pertinenza o altri usi CF')], ['bta', tr('Business BTA o altri usi')], ['condominio', tr('Condominio')], ['comm', tr('Gas commerciale')], ['ind', tr('Gas industriale')]])}
+            {choice('tipologiaCliente', tr('Tipologia / Uso'), [...USE_TYPES, ...GAS_USE_TYPES.filter(([k]) => !isLuce || k === savedUse)])}
             {number('consumoAnnuo', isLuce ? tr('Consumo annuo (kWh)') : tr('Consumo annuo (Smc)'), isLuce ? EXAMPLE.consumoLuce : EXAMPLE.consumoGas)}
             {number('spesaAnnua', tr('Spesa annua (€)'), EXAMPLE.spesa)}
           </div>

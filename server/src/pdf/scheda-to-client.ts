@@ -345,7 +345,7 @@ export async function syncSupplyPointsFromPdf(
       code: pod || null,
       fornitoreAttuale: values.luce_fornitore_uscente || null,
       distributore: values.luce_distributore || null,
-      tipologiaCliente: mode === 'business' ? keepIfSameBox(luceTarget?.tipologiaCliente, luceTipo, ['bta', 'dom_res', 'non_res', 'pertinenza']) : luceTipo,
+      tipologiaCliente: mode === 'business' ? keepIfSameBox(luceTarget?.tipologiaCliente, luceTipo, ['bta', 'dom_res', 'non_res', 'pertinenza', 'comm', 'ind']) : luceTipo,
       mercatoAttuale: keepIfSameBox(luceTarget?.mercatoAttuale, luceMercato, ['STG', 'TUTELA']),
       potenzaImpegnataKw: parseItalianNumber(mode === 'privati' ? values.luce_potenza_imp : values.luce_pot_imp, { decimalPoint: true }),
       potenzaDisponibileKw: parseItalianNumber(values.luce_pot_disp, { decimalPoint: true }),

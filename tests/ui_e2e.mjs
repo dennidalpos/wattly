@@ -679,6 +679,30 @@ try {
       await p.click('button', 'Salva fornitura');
       await closed();
       check(JSON.parse((await supplies()).find((x) => x.commodity === 'GAS').gasUsiJson || '{}').cottura === true, 'modifica: usi del gas salvati');
+      // Tipologia: la luce non propone i tipi del gas, ma uno già salvato resta visibile
+      const uses = () => p.eval("[...__t.field('Tipologia / Uso').options].map((o) => o.value).join()");
+      const useValue = () => p.eval("__t.field('Tipologia / Uso').value");
+      const pick = (label, value) => p.eval(`__t.choose(__t.field('${label}'), '${value}')`);
+      const light = (await supplies()).find((x) => x.commodity === 'LUCE');
+      await p.click('button', 'Modifica la fornitura 00889999888877');
+      const gasUses = await uses();
+      await p.click('button', 'Annulla');
+      await closed();
+      await A.call('PUT', `/api/supply-points/${light.id}`, { tipologiaCliente: 'comm' });
+      await p.goto(`${srv.base}/clienti/${cl.id}/utenze`);
+      await p.click('button', 'Modifica la fornitura IT001E99998888');
+      const [savedUse, savedUses] = [await useValue(), await uses()];
+      await p.click('button', 'Annulla');
+      await closed();
+      await p.click('button', 'Aggiungi fornitura');
+      const newUses = await uses();
+      await pick('Fornitura', 'GAS');
+      await pick('Tipologia / Uso', 'ind');
+      const asGas = await useValue();
+      await pick('Fornitura', 'LUCE');
+      check(newUses === 'dom_res,non_res,pertinenza,bta,condominio' && gasUses.endsWith('comm,ind'), 'tipologia: i tipi del gas solo per il gas', `luce ${newUses} | gas ${gasUses}`);
+      check(savedUse === 'comm' && savedUses === 'dom_res,non_res,pertinenza,bta,condominio,comm', 'tipologia: un tipo del gas già salvato sulla luce resta visibile', `${savedUse} | ${savedUses}`);
+      check(asGas === 'ind' && (await useValue()) === '', 'tipologia: passando da gas a luce il tipo del gas si toglie', `${asGas} → ${await useValue()}`);
       check(p.errors.length === 0, 'utenze: nessun errore JavaScript', p.errors[0]);
     }),
 
@@ -693,6 +717,12 @@ try {
       await p.goto(`${srv.base}/clienti/${id}`);
       check(await p.eval("!document.querySelector('main form details').open"), 'Altri dati: chiusi finché non servono');
       await p.eval("document.querySelector('main form details').open = true");
+      // Senza @ lo rifiuta il browser, prima del server: la sezione si apre lo stesso
+      await p.fill('PEC', 'senzachiocciola');
+      await p.eval("document.querySelector('main form details').open = false");
+      await p.click('button', 'Salva');
+      await p.until("document.querySelector('main form details').open && document.activeElement === __t.field('PEC')", 'PEC senza @ in Altri dati: sezione aperta e cursore sul campo');
+      check(true, 'PEC senza @ in Altri dati chiusi: la sezione si apre con il cursore sul campo');
       await p.fill('PEC', 'pec@sbagliata');
       await p.eval("document.querySelector('main form details').open = false");
       await p.click('button', 'Salva');

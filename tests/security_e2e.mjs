@@ -150,6 +150,25 @@ try {
   const log = (await A.call('GET', '/api/audit')).body.rows;
   check(log.some((r) => r.path === '/api/media/upload' && r.userName === 'Amministratore'), 'registro: caricamenti con utente');
   check(log.some((r) => r.path === '/api/auth/login' && r.userName === 'admin'), 'registro: accesso con nome usato');
+  // Lo stesso indirizzo scritto in altri modi: il server risponde, quindi la riga e il nome ci devono essere
+  const rawLogin = (target, login) => new Promise((resolve, reject) => {
+    const body = JSON.stringify({ login, password: 'sbagliata' });
+    const { hostname, port } = new URL(srv.base);
+    const r = http.request({ hostname, port, method: 'POST', path: target, headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) } }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
+    r.on('error', reject);
+    r.end(body);
+  });
+  const spelled = { maiuscole: '/API/auth/login', 'maiuscole-in-mezzo': '/api/AUTH/login', 'barra-finale': '/api/auth/login/', 'indirizzo-completo': `${srv.base}/api/auth/login` };
+  const answers = [];
+  for (const [name, target] of Object.entries(spelled)) answers.push(await rawLogin(target, name));
+  const written = await A.call('POST', '/API/clients', { clientType: 'PRIVATE', displayName: 'SCRITTO IN MAIUSCOLO' });
+  await A.call('POST', '/API/MAP/locate/', { address: '' });
+  await A.call('PUT', '/API/preferences', {});
+  const rows = (await A.call('GET', '/api/audit?limit=500')).body.rows;
+  const lost = Object.keys(spelled).filter((name) => !rows.some((r) => r.userName === name && r.status === 401));
+  check(answers.join() === '401,401,401,401' && lost.length === 0, 'registro: accesso scritto e con il nome, comunque sia scritto l\'indirizzo', `${answers} mancano: ${lost}`);
+  check(written.status === 201 && rows.some((r) => r.path === '/API/clients' && r.userName === 'Amministratore'), 'registro: una modifica a /API/ lascia la sua riga', String(written.status));
+  check(!rows.some((r) => /^\/api\/(map|preferences)/i.test(r.path)), 'registro: mappa e preferenze restano fuori anche in maiuscolo');
   // Filtro per giorno: vale il giorno del PC, non quello UTC (in Italia mezzanotte e mezza è ancora ieri per UTC)
   const now = new Date();
   const logDb = new DatabaseSync(path.join(DATA, 'wattly.db'));

@@ -296,8 +296,8 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
         {check(tr('Consenso a terzi'), 'consensoTerzi')}
       </Block>
 
-      {/* Dati chiesti solo da alcune PDA: chiusi finché non servono */}
-      <details className="group border-t border-line">
+      {/* Dati chiesti solo da alcune PDA: chiusi finché non servono, o finché il browser rifiuta un campo (da chiusi non può mostrare perché) */}
+      <details onInvalidCapture={(e) => { e.currentTarget.open = true; }} className="group border-t border-line">
         <summary className="cursor-pointer list-none px-4 py-2.5 bg-head text-sm font-semibold text-slate-900 flex items-center gap-1 group-open:border-b group-open:border-line">
           <ChevronDown className="w-4 h-4 transition group-open:rotate-180" aria-hidden="true" /> {tr('Altri dati (chiesti solo da alcuni fornitori)')}
         </summary>
