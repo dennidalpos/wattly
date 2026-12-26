@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { APP, checker, removeData, roleId, session, startServer, tempDataDir } from './helpers.mjs';
+import { addDataPortal, APP, checker, removeData, roleId, session, startServer, tempDataDir } from './helpers.mjs';
 
 const DATA = tempDataDir('wattly_auth_');
 let srv = startServer(DATA, 3420);
@@ -74,9 +74,34 @@ try {
   const portals = await A.call('GET', '/api/portal');
   check(portals.status === 200 && portals.body.connector === false, 'no portal connector installed');
 
+  const admin = '/api/portal/admin/portals';
+  const listed = async () => (await A.call('GET', admin)).body.portals;
+  check((await listed()).length === 0 && (await A.call('GET', '/api/mandates/agencies')).body.portals.length === 0, 'new database: no ready-made portal');
+  // New portals are links; data reading only with a module, but a portal that already has it stays editable
+  const crm = { name: 'CRM Prova', baseUrl: 'https://crm.example.com' };
+  const reading = await A.call('POST', admin, { ...crm, adapter: 'filament-report' });
+  check(reading.status === 400 && reading.body.field === 'adapter' && (await listed()).length === 0, 'data-reading portal refused without a module', JSON.stringify(reading.body));
+  const crmId = (await A.call('POST', admin, { ...crm, config: { plansPage: '/piani-crm' }, schedule: { enabled: true, hour: 21 } })).body.id;
+  const made = (await listed()).find((p) => p.id === crmId);
+  check(made?.adapter === 'solo-link', 'portal without a type: link only');
+  check(made.config.plansPage === '/piani-crm' && made.schedule.enabled && made.schedule.hour === 21, 'new portal: pages and daily update are stored', JSON.stringify(made));
+  const turned = await A.call('PUT', `${admin}/${crmId}`, { ...crm, adapter: 'filament-report' });
+  check(turned.status === 400 && turned.body.field === 'adapter' && (await listed())[0].adapter === 'solo-link', 'a link does not become data-reading without a module', JSON.stringify(turned.body));
+  const dataId = addDataPortal(DATA, { name: 'Portale Dati', config: { plansPage: '/piani-miei' } });
+  const edits = [];
+  for (const type of [{}, { adapter: 'filament-report' }]) {
+    const status = (await A.call('PUT', `${admin}/${dataId}`, { ...crm, name: 'Portale Dati Due', config: { plansPage: '/piani-miei' }, ...type })).status;
+    const now = (await listed()).find((p) => p.id === dataId);
+    edits.push(`${status} ${now.adapter} ${now.config.plansPage}`);
+  }
+  await A.call('PUT', `${admin}/${crmId}`, { ...crm, name: 'CRM Due' });
+  check(edits.every((e) => e === '200 filament-report /piani-miei') && (await listed()).find((p) => p.id === crmId).adapter === 'solo-link', 'saving without a type keeps the one it has', edits.join());
+  const linking = await A.call('PUT', `/api/portal/${dataId}/account`, { username: 'x', password: 'y' });
+  check(linking.status === 501, 'portal account cannot be linked without a connector', `${linking.status} ${JSON.stringify(linking.body)}`);
+  for (const id of [crmId, dataId]) await A.call('DELETE', `${admin}/${id}`);
+
   const M = session(srv.base, 'AuthTest/1.0');
   await M.login('mario', 'Provvisoria1', 'MarioPass2027');
-  check((await M.call('PUT', '/api/portal/1/account', { username: 'x', password: 'y' })).status !== 200, 'portal account cannot be linked without a connector');
 
   // Supplier and direct mandate entered by the agent
   const sup = await M.call('POST', '/api/suppliers', { name: 'Fornitore Diretto Test' });

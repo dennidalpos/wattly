@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
 export const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -104,6 +105,20 @@ export async function adminSession(base, ua) {
   const s = session(base, ua);
   await s.login('admin', 'admin', 'AdminProva2027');
   return s;
+}
+
+/**
+ * Portale che legge i dati, scritto nel database di prova: dalle pagine si registra solo con un modulo di collegamento, che le prove
+ * pubbliche non hanno. Restituisce il suo id.
+ */
+export function addDataPortal(dataDir, { name, baseUrl = 'https://portale.example.com', config = {}, active = 1 }) {
+  const db = new DatabaseSync(path.join(dataDir, 'wattly.db'));
+  db.exec('PRAGMA busy_timeout = 5000;');
+  const now = new Date().toISOString();
+  const { lastInsertRowid } = db.prepare("INSERT INTO portals (slug, name, base_url, adapter, config_json, active, created_at, updated_at) VALUES (?, ?, ?, 'filament-report', ?, ?, ?, ?)")
+    .run(name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name, baseUrl, JSON.stringify(config), active, now, now);
+  db.close();
+  return Number(lastInsertRowid);
 }
 
 /** Id di un ruolo di sistema (admin, backoffice, agent). */

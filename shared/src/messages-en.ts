@@ -161,6 +161,7 @@ const MESSAGES: Record<string, string> = {
   'Puoi modificare solo le agenzie che hai inserito tu (le altre le gestisce l\'amministrazione)': 'You can edit only the agencies you added (the administration manages the others)',
   'Il collegamento di un portale lo imposta l\'amministrazione': 'Only the administration can link a portal',
   'Portale inesistente': 'Portal does not exist',
+  'Su questo server non c\'è un modulo che legge i dati di un portale: registralo come solo collegamento': 'This server has no module that reads a portal\'s data: register it as link only',
   'L\'indirizzo del portale è cambiato: controllalo e riscrivi la password': 'The portal address has changed: check it and enter the password again',
   'Il collegamento arriva da un altro utente, senza password: accedi con le tue credenziali da Cambia credenziali e spunta le due caselle per riavere l\'aggiornamento automatico': 'This connection comes from another user, without a password: sign in with your own credentials from Change credentials and tick both boxes to have automatic updates again',
   'Il portale «{0}» si sta aggiornando per {1}: riprova quando l\'aggiornamento è finito. Non è stato spostato niente.': 'The portal “{0}” is being updated for {1}: try again when the update has finished. Nothing has been moved.',

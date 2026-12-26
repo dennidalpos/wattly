@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { adminSession, checker, localDay, removeData, session, startServer, tempDataDir } from './helpers.mjs';
+import { addDataPortal, adminSession, checker, localDay, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
 process.removeAllListeners('warning');
 const vies = { asked: [], reply: { valid: true, name: 'ALFA PROVA SRL', address: 'VIA ROMA 1 \n37121 VERONA VR' } };
@@ -123,6 +123,10 @@ try {
   await send(A, 'supplier', doppio.id, 'listino.pdf');
   check((await A.call('POST', `/api/suppliers/${doppio.id}/merge-into/${alfa.id}`)).status === 200 && (await A.call('GET', `/api/record-files?owner=supplier&ownerId=${alfa.id}`)).body.files.length === 2, 'unione: i documenti passano al fornitore che resta');
   const solo = (await A.call('POST', '/api/suppliers', { name: 'Da Eliminare' })).body.supplier;
+  // `canDelete` dice in anticipo ciò che DELETE accetta, e solo a chi gestisce i fornitori
+  const deletable = async (who) => (await who.call('GET', '/api/suppliers')).body.suppliers.filter((s) => s.canDelete).map((s) => s.id);
+  const [byAdmin, byAgent] = [await deletable(A), await deletable(U1)];
+  check(byAdmin.includes(solo.id) && !byAdmin.includes(alfa.id) && (await A.call('DELETE', `/api/suppliers/${alfa.id}`)).status === 409 && byAgent.length === 0, 'fornitori eliminabili: non quelli in uso, nessuno per un agente', JSON.stringify([byAdmin, byAgent]));
   await send(A, 'supplier', solo.id, 'listino.pdf');
   check((await A.call('DELETE', `/api/suppliers/${solo.id}`)).status === 200 && !(await sup(solo.id)) && query('SELECT 1 FROM record_files WHERE supplier_id = ?', solo.id).length === 0, 'fornitore senza pratiche eliminato con i suoi documenti');
 
@@ -137,7 +141,7 @@ try {
   check((await A.call('PUT', '/api/portal/admin/portals/999999', { name: 'Inesistente', baseUrl: 'https://crm.example.com', adapter: 'solo-link' })).status === 404, 'portale inesistente: 404');
   // Portale su un altro sito: le password salvate si cancellano, l'accesso resta
   const site = { name: 'Portale Password', baseUrl: 'https://vecchio.example.com', config: { loginPath: '/login' } };
-  const pid = (await A.call('POST', '/api/portal/admin/portals', site)).body.id;
+  const pid = addDataPortal(DATA, site);
   const setSecret = () => {
     const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
     db.exec('PRAGMA busy_timeout = 5000');

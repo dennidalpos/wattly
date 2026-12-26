@@ -18,11 +18,12 @@ Once completed, or hidden with *Hide*, the steps leave *Today* on every PC; the 
 |---|---|---|
 | Organization details | Setup → Settings → Organization | The company name for contract proposals is filled in |
 | Backups | Setup → Settings → Backups | A folder is chosen, better on another disk |
-| Suppliers and agencies | Setup → Mandates and portals → Agencies | There is at least one supplier |
+| Suppliers | Setup → Mandates and portals → Suppliers | There is at least one supplier |
 | Portal (only with a connector) | Setup → Mandates and portals → Agencies | The portal is linked to an agency |
 | First agent | Setup → Settings → Users → New user | There is an active agent, or you chose *I work alone* |
 
-The app starts with no suppliers: add them with the agency, directly in the mandate, or from *Sales → Suppliers and rules → New supplier*. With direct mandates only, no agency is needed.
+The app starts with no suppliers, agencies or portals. Add suppliers in *Mandates and portals → Suppliers*, or while entering an agency or a mandate: the name is enough. Agencies are only for those who work through one.
+A portal is optional and starts as *Link only*: a name and an address to open in the browser.
 
 Once the agent is created, Wattly shows **what to hand over**: address, username and temporary password. The password cannot be seen again; generate a new one if needed.
 From another PC the address is `http://<SERVER-IP>:3000`. *Getting started* then shows where each agent is.

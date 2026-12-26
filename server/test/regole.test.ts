@@ -253,6 +253,7 @@ describe('database', () => {
     ensureAuditTable();
     assert.deepEqual(checkSchema(), []);
     assert.ok(currentVersion() >= 1);
+    assert.deepEqual(sqlite.prepare('SELECT * FROM portals').all(), [], 'nessun portale già pronto');
   });
   test('base alla versione 1: l\'aggiornamento aggiunge la residenza del rappresentante e tiene i dati', async () => {
     const { applyVersionedMigrations, checkSchema, currentVersion } = await import('../src/db/versions.js');
@@ -348,11 +349,47 @@ describe('database', () => {
     const [suppliers, zones] = [rows('suppliers'), rows('territorial_rules')];
     applyVersionedMigrations();
     assert.deepEqual(checkSchema(), []);
-    assert.equal(sqlite.prepare('SELECT MAX(version) AS v FROM db_version').get()!.v, 13);
+    assert.ok(sqlite.prepare('SELECT 1 FROM db_version WHERE version = 13').get());
     assert.deepEqual(rows('suppliers'), suppliers);
     assert.deepEqual(rows('territorial_rules'), zones.map((r) => ({ ...r, agency_id: null, direct: 0 })));
     assert.deepEqual(rows('affiliation_supplier_rules'), []);
     sqlite.exec("DELETE FROM territorial_rules WHERE supplier_slug = 'zona-a'; DELETE FROM suppliers WHERE slug = 'zona-a'");
+  });
+  test('base alla versione 13: il portale vuoto del primo avvio si toglie solo se identico e mai usato', async () => {
+    const { applyVersionedMigrations, checkSchema } = await import('../src/db/versions.js');
+    const { sqlite } = await import('../src/db/connection.js');
+    const FIRST = '2026-12-01T10:00:00.000Z';
+    const user = Number(sqlite.prepare('SELECT id FROM users LIMIT 1').get()!.id);
+    const portals = () => sqlite.prepare('SELECT * FROM portals ORDER BY id').all().map((r) => ({ ...r }));
+    /** Portale di una versione di prima con una modifica o una riga che lo usa: dice se dopo l'aggiornamento c'è ancora, identico. */
+    const kept = (change = '') => {
+      sqlite.exec('DELETE FROM db_version WHERE version >= 14');
+      // Un altro portale, non toccato in nessun caso
+      sqlite.exec(`INSERT INTO portals (slug, name, base_url, adapter, config_json, active, created_at, updated_at) VALUES ('altro', 'Altro', 'https://', 'filament-report', '{}', 0, '${FIRST}', '${FIRST}')`);
+      const id = Number(sqlite.prepare("INSERT INTO portals (slug, name, base_url, adapter, config_json, active, created_at, updated_at) VALUES ('portale', 'Portale mandante', 'https://', 'filament-report', '{}', 0, ?, ?)").run(FIRST, FIRST).lastInsertRowid);
+      if (change) sqlite.exec(change.replaceAll('$id', String(id)).replaceAll('$user', String(user)));
+      const before = portals();
+      applyVersionedMigrations();
+      const after = portals();
+      assert.deepEqual(after, before.filter((p) => p.id !== id || after.some((x) => x.id === id)), change);
+      for (const t of ['portal_accounts', 'portal_contracts', 'commission_plans', 'portal_sync_runs', 'agencies', 'modulistica_items', 'portals']) sqlite.exec(`DELETE FROM ${t}`);
+      return after.length === 2;
+    };
+    assert.equal(kept(), false, 'identico e mai usato');
+    // La riga di un altro portale non lo tiene
+    assert.equal(kept("INSERT INTO portal_sync_runs (portal_id, user_id, trigger_kind, status, started_at) VALUES ($id + 1000, $user, 'manuale', 'ok', 'x')"), false);
+    for (const change of [
+      "UPDATE portals SET slug = 'altro-nome' WHERE id = $id", "UPDATE portals SET name = 'CRM' WHERE id = $id", "UPDATE portals SET base_url = 'https://crm.example.com' WHERE id = $id",
+      "UPDATE portals SET adapter = 'solo-link' WHERE id = $id", "UPDATE portals SET config_json = '{\"plansPage\":\"/piani\"}' WHERE id = $id", 'UPDATE portals SET active = 1 WHERE id = $id',
+      "UPDATE portals SET updated_at = '2026-12-02' WHERE id = $id",
+      "INSERT INTO portal_accounts (portal_id, user_id, username, created_at, updated_at) VALUES ($id, $user, 'prova', 'x', 'x')",
+      "INSERT INTO agencies (portal_id, name, created_at, updated_at) VALUES ($id, 'Agenzia', 'x', 'x')",
+      "INSERT INTO portal_contracts (portal_id, user_id, line_key, first_seen_at, last_seen_at) VALUES ($id, $user, 'riga', 'x', 'x')",
+      "INSERT INTO commission_plans (portal_id, user_id, gestore, synced_at) VALUES ($id, $user, 'Mandante', 'x')",
+      "INSERT INTO portal_sync_runs (portal_id, user_id, trigger_kind, status, started_at) VALUES ($id, $user, 'manuale', 'ok', 'x')",
+      "INSERT INTO modulistica_items (portal_id, supplier_label, supplier_slug, folder_path, file_name, category, synced_at) VALUES ($id, 'X', 'x', '', 'x.pdf', 'ALTRO', 'x')"
+    ]) assert.equal(kept(change), true, change);
+    assert.deepEqual(checkSchema(), []);
   });
   test('loghi: portale, poi sito, poi a mano; quello tolto dal portale non torna, l\'unione li conserva', async () => {
     const L = await import('../src/services/suppliers/supplier-logos.js');

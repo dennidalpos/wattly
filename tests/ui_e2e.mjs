@@ -7,10 +7,11 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
 import { createDemoData } from '../scripts/dati-demo.mjs';
 import { openBrowser } from './browser.mjs';
-import { adminSession, APP, checker, fakeBillImages, fakeBillPdf, localDay, removeData, requireServer, roleId, session, startServer, tempDataDir } from './helpers.mjs';
+import { addDataPortal, adminSession, APP, checker, fakeBillImages, fakeBillPdf, localDay, removeData, requireServer, roleId, session, startServer, tempDataDir } from './helpers.mjs';
 import { fakeHeic } from './heic.mjs';
 
 const PASSWORD = 'AdminProva2027';
@@ -39,11 +40,14 @@ const c = checker();
 const { check } = c;
 let browser;
 
+/** Portale non attivo a cui appartengono le righe inventate. */
+let PORTAL = 0;
+
 /** Righe inventate come se le avesse scaricate un collegamento (i portali veri stanno nei moduli privati): le pagine si provano piene. */
 function portalData(clients) {
   const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
   db.exec('PRAGMA busy_timeout = 5000;');
-  const portal = db.prepare('SELECT id FROM portals ORDER BY id LIMIT 1').get().id;
+  const portal = PORTAL;
   const user = db.prepare("SELECT id FROM users WHERE username = 'admin'").get().id;
   const now = new Date().toISOString();
   const row = db.prepare(`INSERT INTO portal_contracts (portal_id, user_id, line_key, contract_code, data_contratto, ragione_sociale, cf_piva, gestore, profilo, tipologia,
@@ -69,7 +73,7 @@ const PAGES = [
   '/pratiche/scadenze', '/pratiche/contratti', '/pratiche/portale', '/pratiche/riepilogo',
   '/provvigioni/importi', '/provvigioni/portale', '/provvigioni/mandati',
   '/offerte/modulistica', '/offerte/pda', '/offerte/modulo', '/offerte/modelli', '/offerte/regole', '/offerte/verifica',
-  '/mandati/agenzie', '/mandati/portali', '/mandati/mandati', '/mandati/accessi',
+  '/mandati/fornitori', '/mandati/agenzie', '/mandati/portali', '/mandati/mandati', '/mandati/accessi',
   '/strumenti/importa', '/strumenti/stati', '/strumenti/esporta',
   '/impostazioni/account', '/impostazioni/preferenze', '/impostazioni/organizzazione', '/impostazioni/avvisi', '/impostazioni/utenti', '/impostazioni/ruoli',
   '/impostazioni/trasferimenti', '/impostazioni/copie', '/impostazioni/registro', '/impostazioni/crediti'
@@ -160,6 +164,7 @@ try {
   await srv.ready();
   const A = await adminSession(srv.base, 'UiTest/1.0');
   const { clients, suppliers } = await createDemoData(A);
+  PORTAL = addDataPortal(DATA, { name: 'Portale Dati', active: 0 });
   portalData(clients);
   await A.call('POST', '/api/users', { username: 'agente', password: 'AgenteProva2027', fullName: 'Agente Prova' });
   // Utente a parte per le preferenze, così i gruppi non si cambiano menu e filtri a vicenda
@@ -1495,7 +1500,7 @@ try {
         }
       }
       // I miei accessi: casella e Scollega non riusciti si vedono
-      const portal = (await A.call('POST', '/api/portal/admin/portals', { name: 'Portale Errori', baseUrl: 'https://errori.example.com' })).body.id;
+      const portal = addDataPortal(DATA, { name: 'Portale Errori', baseUrl: 'https://errori.example.com' });
       const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
       db.exec('PRAGMA busy_timeout = 5000;');
       db.prepare("INSERT INTO portal_accounts (user_id, portal_id, username, secret_enc, auto_sync, created_at, updated_at) VALUES (?, ?, 'prova', 'x', 1, '2026-01-01', '2026-01-01')").run(me, portal);
@@ -2222,6 +2227,176 @@ try {
       check(p.errors.length === 0 && q.errors.length === 0, 'primi passi: nessun errore JavaScript', p.errors[0] || q.errors[0]);
     }),
 
+    group('Da una base vuota', async () => {
+      const dir = tempDataDir('wattly_vuota_');
+      const empty = startServer(dir, 3432, { WATTLY_NO_PRIVATE: '1' });
+      try {
+        await empty.ready();
+        const E = await adminSession(empty.base, 'UiTest/1.0');
+        const p = await browser.newPage();
+        await p.signIn(empty.base, 'admin', PASSWORD);
+        // Testi, valori e suggerimenti di ogni pannello aperto: nessuno è di un portale preciso
+        const OWN = ['/report-contratti-agenti', '/archivio-contratti', '/piani-provvigionali', '/modulistica', 'Portale mandante'];
+        const found = [];
+        const look = async (where) => {
+          const all = await p.eval("[document.querySelector('main'), ...document.querySelectorAll('dialog[open]')].map((x) => [x.innerText, ...[...x.querySelectorAll('input,textarea,select')].map((e) => `${e.value} ${e.placeholder || ''}`)].join(' ')).join(' ')");
+          found.push(...OWN.filter((x) => all.toLowerCase().includes(x.toLowerCase())).map((x) => `${where}: ${x}`));
+          if (await p.eval("[...document.querySelectorAll('dialog[open] input')].some((e) => e.value === 'energia')")) found.push(`${where}: energia`);
+        };
+        const steps = () => p.eval("[...document.querySelectorAll('main nav a, main ol a')].map((x) => x.innerText.replace(/\\s+/g, ' ').trim()).join(' | ')");
+        const closed = () => p.until("!document.querySelector('dialog[open]')", 'pannello chiuso');
+
+        await p.goto(`${empty.base}/mandati`);
+        await p.see('Nessun fornitore inserito.');
+        check(await p.eval('location.pathname') === '/mandati/fornitori' && (await steps()).includes('Da inserire'), 'base vuota: Mandati e portali si apre dai fornitori, da inserire', await steps());
+        await p.click('button', 'Nuovo fornitore');
+        await p.fill('Nome', 'Diretto Prova');
+        await p.fill('Referente', 'Rita Prova');
+        await p.fill('Email', 'rita@example.com');
+        await look('nuovo fornitore');
+        await p.click('button', 'Salva fornitore');
+        await closed();
+        await p.see('rita@example.com');
+        check((await steps()).includes('1 inserito'), 'base vuota: fornitore inserito, passo fatto', await steps());
+
+        await p.goto(`${empty.base}/mandati/agenzie`);
+        await p.click('button', 'Nuova agenzia');
+        await p.fill('Ragione sociale agenzia / terzista', 'Agenzia Prova');
+        await p.fill('Altro fornitore…', 'Offerto Prova');
+        await p.click('button', 'Aggiungi');
+        await p.until("[...document.querySelectorAll('dialog[open] label')].some((x) => x.textContent.includes('Offerto Prova') && x.querySelector('input').checked)", 'fornitore dell\'agenzia');
+        await look('nuova agenzia');
+        await p.click('button', 'Salva agenzia');
+        await closed();
+        await p.see('Agenzia Prova');
+
+        await p.goto(`${empty.base}/mandati/portali`);
+        await look('portali');
+        await p.click('button', 'Nuovo portale');
+        await p.fill('Nome del portale', 'CRM Prova');
+        await p.fill('Indirizzo del portale', 'https://crm.example.com');
+        await look('nuovo portale');
+        const form = "document.querySelector('#portal-form')";
+        const extra = await p.eval(`[...${form}.querySelectorAll('input[type=radio], details')].length + (/Lettura dei dati/.test(${form}.innerText) ? 1 : 0)`);
+        check(extra === 0 && await p.eval(`/Tiene l'indirizzo/.test(${form}.innerText)`), 'base vuota: un portale nuovo chiede solo ciò che serve a un collegamento', extra);
+        await p.click('button', 'Salva portale');
+        await closed();
+
+        await p.goto(`${empty.base}/mandati/mandati`);
+        await p.click('button', 'Nuovo mandato');
+        await p.click('button', 'Diretto');
+        const direct = (await E.call('GET', '/api/suppliers')).body.suppliers.find((s) => s.name === 'Diretto Prova');
+        await p.choose('Fornitore', String(direct.id));
+        await look('nuovo mandato');
+        await p.click('button', 'Salva mandato');
+        await closed();
+        const made = (await E.call('GET', '/api/mandates')).body.mandates;
+        const agency = (await E.call('GET', '/api/mandates/agencies')).body.agencies[0];
+        check(made.length === 1 && made[0].kind === 'DIRETTO' && agency.suppliers.map((s) => s.name).join() === 'Offerto Prova', 'base vuota: fornitore diretto, agenzia con i suoi fornitori e mandato registrati dalle pagine', JSON.stringify([made, agency]));
+        check(found.length === 0, 'base vuota: nessuna voce di un portale preciso lungo la strada', found.join('; '));
+
+        // Un fornitore aggiunto da un'agenzia si modifica senza perdere ciò che ha
+        await E.call('PUT', `/api/suppliers/${direct.id}`, { ...direct, notes: 'Nota da tenere' });
+        await p.goto(`${empty.base}/mandati/fornitori`);
+        const row = (name) => `[...document.querySelectorAll('main li')].find((x) => x.innerText.includes('${name}'))`;
+        await p.until(`!!${row('Diretto Prova')}`, 'elenco dei fornitori');
+        check(!(await p.eval(`!!${row('Diretto Prova')}.querySelector('[aria-label^="Elimina"]')`)) && await p.eval(`!!${row('Offerto Prova')}.querySelector('[aria-label^="Elimina"]')`), 'fornitori: Elimina solo dove si può');
+        await p.click('button', 'Modifica Diretto Prova');
+        await p.fill('Telefono', '3331234567');
+        await p.click('button', 'Salva fornitore');
+        await closed();
+        const kept = (await E.call('GET', '/api/suppliers')).body.suppliers.find((s) => s.id === direct.id);
+        check(kept.telefono?.includes('3331234567') && kept.notes === 'Nota da tenere' && kept.email === 'rita@example.com', 'fornitori: una modifica lascia il resto com\'è', JSON.stringify(kept));
+
+        // Dai dati alle regole e ritorno
+        await p.click('link', 'Regole di Offerto Prova');
+        await p.see('Offerto Prova');
+        await p.click('link', 'Dati del fornitore');
+        await p.until("document.querySelector('main li[aria-current=true]')?.innerText.includes('Offerto Prova')", 'riga del fornitore segnata');
+        check(await p.eval("location.pathname + location.search") === '/mandati/fornitori?supplier=offerto-prova', 'fornitori: dai dati alle regole dello stesso fornitore, e ritorno', await p.eval('location.href'));
+        // Il fornitore scelto nell'elenco delle regole si ritrova tornando indietro; sul telefono si arriva alle sue regole, non all'elenco
+        await p.goto(`${empty.base}/offerte/regole?supplier=offerto-prova`);
+        await p.click('button', 'Diretto Prova');
+        await p.click('link', 'Dati del fornitore');
+        await p.until("document.querySelector('main li[aria-current=true]')?.innerText.includes('Diretto Prova')", 'riga del fornitore scelto');
+        await p.eval('history.back()');
+        await p.until("document.querySelector('main button[aria-current=true]')?.innerText.includes('Diretto Prova')", 'fornitore ritrovato tornando indietro');
+        check(await p.eval('location.search') === '?supplier=diretto-prova', 'regole: il fornitore scelto resta nell\'indirizzo', await p.eval('location.href'));
+        await p.size(390, 800);
+        await p.goto(`${empty.base}/offerte/regole?supplier=offerto-prova`);
+        await p.see('Dati del fornitore');
+        const top = await p.eval("[...document.querySelectorAll('main a')].find((x) => x.innerText.includes('Dati del fornitore')).getBoundingClientRect().top");
+        check(top > 40 && top < 400, 'regole sul telefono: dal fornitore si arriva alle sue regole', String(top));
+        await p.size(1280, 800);
+
+        // Un agente aggiunge fornitori e legge le regole, ma non vede pulsanti che non può usare
+        await E.call('POST', '/api/users', { username: 'agente', password: 'AgenteProva2027', fullName: 'Agente Prova' });
+        await session(empty.base, 'UiTest/1.0').login('agente', 'AgenteProva2027', PASSWORD);
+        const q = await browser.newPage();
+        await q.signIn(empty.base, 'agente', PASSWORD);
+        await q.goto(`${empty.base}/mandati/fornitori`);
+        await q.see('Diretto Prova');
+        const offered = await q.eval("[...document.querySelectorAll('main button, main li a')].map((x) => x.getAttribute('aria-label') || x.innerText.trim()).filter((x) => /^(Nuovo|Regole|Modifica|Unisci|Elimina)/.test(x)).join('|')");
+        check(offered === 'Nuovo fornitore|Regole di Diretto Prova|Regole di Offerto Prova', 'fornitori, agente: solo aggiungere e leggere le regole', offered);
+
+        // Un portale che legge già i dati resta suo anche senza il modulo: salvare senza toccare non cambia nulla, un campo vuotato non si manda
+        const config = { loginPath: '/entra', plansPage: '/piani-miei', documentSections: [], schedule: { enabled: true, hour: 6 } };
+        const dataId = addDataPortal(dir, { name: 'Portale Letto', config });
+        const now = async () => (await E.call('GET', '/api/portal/admin/portals')).body.portals.find((x) => x.id === dataId);
+        const open = async () => {
+          await p.goto(`${empty.base}/mandati/portali`);
+          await p.click('button', 'Modifica Portale Letto');
+          await p.until(`!!${form}`, 'pannello del portale');
+        };
+        await open();
+        const shown = await p.eval(`(() => { ${form}.querySelectorAll('details').forEach((d) => { d.open = true; }); const v = (l) => __t.field(l).value; return [v('Pagine report pratiche (separate da virgola)'), v('Pagina piani provvigionali'), v('Pagina modulistica'), v('Sezioni modulistica da scaricare')].join('|'); })()`);
+        check(shown === '|/piani-miei||', 'portale già registrato: si vedono solo i valori salvati', shown);
+        await p.click('button', 'Salva portale');
+        await closed();
+        const same = await now();
+        check(same.adapter === 'filament-report' && isDeepStrictEqual(same.config, config), 'portale già registrato: salvato senza toccarlo resta identico', JSON.stringify(same));
+        await open();
+        await p.eval(`${form}.querySelectorAll('details').forEach((d) => { d.open = true; })`);
+        await p.fill('Pagina piani provvigionali', '');
+        await p.fill('Pagine report pratiche (separate da virgola)', '/una, /due');
+        await p.click('button', 'Salva portale');
+        await closed();
+        const { config: changed } = await now();
+        check(!('plansPage' in changed) && changed.contractPages.join() === '/una,/due' && Array.isArray(changed.documentSections), 'portale già registrato: un campo vuotato torna al valore del modulo', JSON.stringify(changed));
+
+        await open();
+        await p.eval(`${form}.querySelectorAll('details').forEach((d) => { d.open = true; })`);
+        check(await p.eval("__t.field('Tutte le sezioni della modulistica').checked"), 'portale già registrato: un elenco vuoto si legge come tutte le sezioni');
+        await p.click('field', 'Tutte le sezioni della modulistica');
+        await p.click('button', 'Salva portale');
+        await closed();
+        check(!('documentSections' in (await now()).config), 'portale: tolte tutte le sezioni vale quella del modulo');
+
+        // Con un modulo che legge i dati la scelta c'è, ma si parte dal solo collegamento e le pagine sono vuote
+        await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+          const real = window.fetch;
+          window.fetch = async (url, o) => {
+            const r = await real(url, o);
+            if (!/\\/api\\/portal$/.test(String(url?.url || url))) return r;
+            return new Response(JSON.stringify({ ...(await r.json()), connector: true }), { status: r.status, headers: { 'Content-Type': 'application/json' } });
+          };
+        })()` });
+        await p.goto(`${empty.base}/mandati/portali`);
+        await p.click('button', 'Nuovo portale');
+        const kinds = `[...${form}.querySelectorAll('input[type=radio]')]`;
+        await p.until(`${kinds}.length === 2`, 'scelta del tipo di portale');
+        check(await p.eval(`${kinds}[0].checked && ${kinds}[0].closest('label').innerText.includes('Solo collegamento') && !${form}.querySelector('details')`), 'con un modulo: si può leggere i dati, ma si parte dal solo collegamento');
+        await p.eval(`${kinds}[1].click()`);
+        await p.until(`!!${form}.querySelector('details')`, 'pagine del portale');
+        const pages = await p.eval(`(() => { ${form}.querySelector('details').open = true; return [...${form}.querySelectorAll('details input')].map((x) => (x.type === 'checkbox' ? (x.checked ? 'spuntata' : '') : x.value)).join('') + ' ' + /Facoltativi/.test(${form}.innerText); })()`);
+        check(pages === ' true', 'con un modulo: le pagine da leggere partono vuote e facoltative', pages);
+        check(p.errors.length === 0 && q.errors.length === 0, 'da una base vuota: nessun errore JavaScript', p.errors[0] || q.errors[0]);
+      } finally {
+        empty.stop();
+        await removeData(dir);
+      }
+    }),
+
     group('Loghi dal sito', async () => {
       const image = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><path d="M0 0h4v4H0z"/></svg>').toString('base64')}`;
       const slug = suppliers[1].slug;
@@ -2364,8 +2539,8 @@ try {
       await A.call('POST', '/api/users', { username: 'portali', password: 'AgenteProva2027', fullName: 'Portali Prova', roleId: await roleId(A, 'admin') });
       await own.login('portali', 'AgenteProva2027', PASSWORD);
       const me = (await own.call('GET', '/api/auth/me')).body.user.id;
-      const add = async (name, hour) => (await A.call('POST', '/api/portal/admin/portals', { name, baseUrl: 'https://portale.example.com', schedule: { enabled: true, hour } })).body.id;
-      const [alfa, beta, gamma] = [await add('Portale Alfa', 6), await add('Portale Beta', 21), await add('Portale Gamma', 6)];
+      const add = (name, hour) => addDataPortal(DATA, { name, config: { schedule: { enabled: true, hour } } });
+      const [alfa, beta, gamma] = [add('Portale Alfa', 6), add('Portale Beta', 21), add('Portale Gamma', 6)];
       const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
       db.exec('PRAGMA busy_timeout = 5000;');
       const link = db.prepare("INSERT INTO portal_accounts (user_id, portal_id, username, secret_enc, auto_sync, last_sync_at, last_sync_status, last_error, created_at, updated_at) VALUES (?, ?, 'prova', 'x', 1, ?, ?, ?, ?, ?)");
@@ -2611,7 +2786,7 @@ try {
     const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
     db.exec('PRAGMA busy_timeout = 5000;');
     const add = db.prepare(`INSERT INTO portal_contracts (portal_id, user_id, line_key, ragione_sociale, gestore, tipologia, stato, first_seen_at, last_seen_at, status_changed_at)
-      VALUES ((SELECT id FROM portals ORDER BY id LIMIT 1), (SELECT id FROM users WHERE username = 'tanteko'), ?, 'RIGA DI PROVA', 'Mandante Uno', 'Residenziale', 'KO', ?, ?, ?)`);
+      VALUES (${PORTAL}, (SELECT id FROM users WHERE username = 'tanteko'), ?, 'RIGA DI PROVA', 'Mandante Uno', 'Residenziale', 'KO', ?, ?, ?)`);
     const now = new Date().toISOString();
     db.exec('BEGIN');
     for (let i = 0; i < 31; i++) add.run(`tante-${i}`, now, now, now);

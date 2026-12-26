@@ -113,7 +113,7 @@ export function FeasibilityPage() {
   if (error) return <LoadError message={error} onRetry={load} />;
   if (!suppliers) return <PageSkeleton />;
   if (suppliers.length === 0) {
-    return <div className={cardClass}><EmptyState title={tr('Nessun fornitore in catalogo')} description={tr('I fornitori si aggiungono da un\'agenzia o da un mandato diretto.')} action={<Link to="/mandati/agenzie" className={buttonClass('primary')}>{tr('Vai alle agenzie')}</Link>} /></div>;
+    return <div className={cardClass}><EmptyState title={tr('Nessun fornitore in catalogo')} description={tr('I fornitori si aggiungono in Mandati e portali.')} action={<Link to="/mandati/fornitori" className={buttonClass('primary')}>{tr('Vai ai fornitori')}</Link>} /></div>;
   }
   return (
     <div className="space-y-4">

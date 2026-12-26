@@ -2,7 +2,7 @@
 // provvigione attesa delle pratiche nuove, applicazione alle pratiche senza importo, totali, permessi.
 // Cartella dati temporanea, dati inventati. Uso (da app/): node tests/commission_plans_e2e.mjs
 import path from 'node:path';
-import { adminSession, checker, removeData, session, startServer, tempDataDir } from './helpers.mjs';
+import { addDataPortal, adminSession, checker, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
 const DATA = tempDataDir('wattly_piani_');
 const srv = startServer(DATA, 3414);
@@ -29,7 +29,7 @@ try {
   const direct = (await G1.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: alfa.id })).body.mandate;
   const agency = (await A.call('POST', '/api/mandates/agencies', { name: 'Agenzia Senza Portale' })).body.agency;
   const viaAgency = (await G1.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: agency.id })).body.mandate;
-  const portalId = (await A.call('GET', '/api/mandates/agencies')).body.portals[0].id;
+  const portalId = addDataPortal(DATA, { name: 'Portale Dati', active: 0 });
   const withPortal = (await A.call('POST', '/api/mandates/agencies', { name: 'Agenzia Con Portale', portalId })).body.agency;
   const portalMandate = (await G1.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: withPortal.id })).body.mandate;
 

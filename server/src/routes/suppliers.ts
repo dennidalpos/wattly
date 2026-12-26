@@ -18,6 +18,9 @@ import { localDay } from '../../../shared/src/local-day.js';
 export const suppliersRouter = Router();
 suppliersRouter.use(requireAuth);
 
+/** Fornitori che si possono eliminare: nessuna pratica, mandato, piano o codice li usa. Una lettura sola per tabella. */
+const UNUSED = `SELECT id FROM suppliers WHERE id NOT IN (${['contracts', 'agent_mandates', 'mandate_plans', 'mandate_codes'].map((t) => `SELECT supplier_id FROM ${t} WHERE supplier_id IS NOT NULL`).join(' UNION ')})`;
+
 suppliersRouter.get('/', async (req, res, next) => {
   try {
     const user = req.user!;
@@ -67,6 +70,7 @@ suppliersRouter.get('/', async (req, res, next) => {
     // Stato del mandato dai mandati registrati: tutti per chi li gestisce, solo i propri per gli altri
     const mandates = supplierMandates(can(user, 'mandates.manage') ? null : user.id);
     const territorial = territorialSources();
+    const unused = new Set(can(user, 'suppliers.manage') ? (sqlite.prepare(UNUSED).all() as Array<{ id: number }>).map((s) => s.id) : []);
     /** Affiliazioni del fornitore che l'utente può leggere, con le voci fissate al posto di quelle generali; `own` = la vende anche l'utente */
     const affiliations = (s: (typeof list)[number]) => {
       const visible = visibleAffiliations(user, s);
@@ -85,6 +89,7 @@ suppliersRouter.get('/', async (req, res, next) => {
         mandateToConfigure: s.category === MANDATE_TO_CONFIGURE && !mandates.has(s.id),
         territorialSources: territorial(s.slug),
         affiliations: affiliations(s),
+        canDelete: unused.has(s.id),
         stats: statsMap.get(s.id) || { total: 0, koCount: 0, okCount: 0 },
         cte: cteMap.get(s.slug) || { expired: 0, expiring: 0, total: 0 }
       }))
@@ -243,7 +248,7 @@ function rememberRemoved(slug: string, name: string) {
   sqlite.prepare('INSERT OR REPLACE INTO removed_suppliers (slug, name, removed_at) VALUES (?, ?, ?)').run(slug, name, new Date().toISOString());
 }
 
-/** Elimina un fornitore che non ha pratiche, mandati o piani: con quelli si unisce a un altro o si lascia. */
+/** Elimina un fornitore che non ha pratiche, mandati o piani (gli stessi di `UNUSED`): con quelli si unisce a un altro o si lascia. */
 suppliersRouter.delete('/:id', requirePermission('suppliers.manage'), (req, res) => {
   const id = Number(req.params.id);
   const s = sqlite.prepare('SELECT id, slug, name FROM suppliers WHERE id = ?').get(id) as { id: number; slug: string; name: string } | undefined;

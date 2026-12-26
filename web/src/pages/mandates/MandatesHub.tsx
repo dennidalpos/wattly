@@ -12,6 +12,7 @@ const BASE = '/mandati';
 
 /** Cosa si fa in ogni pagina, in parole semplici. */
 const INTRO: Record<string, string> = {
+  fornitori: tr('Inserisci i fornitori con cui lavori, diretti o tramite un\'agenzia: basta il nome. Le loro regole stanno in Vendita → Fornitori e regole.'),
   agenzie: tr('Inserisci le agenzie con cui lavori e i fornitori che offrono. Se lavori solo in modo diretto con i fornitori, passa ai mandati.'),
   portali: tr('Registra il portale o il CRM di un\'agenzia e abbinalo a lei. Lo fa l\'amministrazione, una volta sola. Senza portale si lavora lo stesso, inserendo le pratiche a mano.'),
   mandati: tr('Un mandato dice con chi lavora un agente: tramite un\'agenzia o diretto con un fornitore. Ogni pratica si collega al suo mandato.'),
@@ -22,11 +23,11 @@ const INTRO: Record<string, string> = {
 function MandateSteps({ title, tabs }: { title: string; tabs: HubTab[] }) {
   const { user } = useAuth();
   const { portals: myPortals, connector } = usePortal();
-  const { mandates, agencies, portals, loading, error, reload } = useMandateData();
+  const { mandates, agencies, portals, suppliers, loading, error, reload } = useMandateData();
   const { pathname } = useLocation();
   if (error) return <LoadError message={error} onRetry={() => void reload()} />;
 
-  const current = pathname.split('/')[2] || 'agenzie';
+  const current = pathname.split('/')[2] || 'fornitori';
   const agenciesOn = agencies.filter((a) => a.active);
   const direct = mandates.some((m) => m.kind === 'DIRETTO' && m.status === 'ATTIVO');
   const mine = mandates.filter((m) => m.userId === user?.id && m.status === 'ATTIVO');
@@ -41,6 +42,10 @@ function MandateSteps({ title, tabs }: { title: string; tabs: HubTab[] }) {
   const links = myPortals.filter((p) => p.linkOnly).length;
 
   const steps: Step[] = [
+    {
+      key: 'fornitori', to: `${BASE}/fornitori`, label: tr('Fornitori'),
+      ...(suppliers.length ? { state: 'done' as const, status: suppliers.length === 1 ? tr('1 inserito') : tr('{{n}} inseriti', { n: suppliers.length }) } : { state: 'todo' as const, status: tr('Da inserire') })
+    },
     {
       key: 'agenzie', to: `${BASE}/agenzie`, label: tr('Agenzie'),
       ...(agenciesOn.length ? { state: 'done' as const, status: agenciesOn.length === 1 ? tr('1 inserita') : tr('{{n}} inserite', { n: agenciesOn.length }) }
@@ -66,6 +71,7 @@ function MandateSteps({ title, tabs }: { title: string; tabs: HubTab[] }) {
   ];
 
   const NEXT: Record<string, { text: string; cta: string }> = {
+    fornitori: { text: tr('Inserisci un fornitore'), cta: tr('Vai ai fornitori') },
     agenzie: { text: tr('Inserisci un\'agenzia'), cta: tr('Vai alle agenzie') },
     portali: { text: tr('Abbina il portale alla sua agenzia'), cta: tr('Vai ai portali') },
     mandati: { text: tr('Aggiungi un mandato'), cta: tr('Vai ai mandati') },

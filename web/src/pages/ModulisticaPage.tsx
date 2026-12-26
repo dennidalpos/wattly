@@ -289,7 +289,7 @@ export function ModulisticaPage() {
             </Select>
             </Field>
             {catalog.length === 0 && (
-              <p className="mt-1 text-xs text-muted">{tr('Catalogo fornitori vuoto: aggiungili in')} <Link to="/mandati/mandati" className="font-semibold text-brand underline">{tr('Mandati e portali')}</Link>.</p>
+              <p className="mt-1 text-xs text-muted">{tr('Catalogo fornitori vuoto: aggiungili in')} <Link to="/mandati/fornitori" className="font-semibold text-brand underline">{tr('Mandati e portali → Fornitori')}</Link>.</p>
             )}
           </div>
           <Field label={tr('Categoria')}>

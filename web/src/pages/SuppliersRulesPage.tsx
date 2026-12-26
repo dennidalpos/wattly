@@ -1,9 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { BookOpen, ChevronDown, Merge, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { BookOpen, Building2, ChevronDown, Merge, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { api, can } from '../api/client';
-import { useConfirm } from '../components/ui/ConfirmDialog';
-import { EmailLink, PhoneLinks } from '../components/records/ContactLinks';
 import { RecordFiles } from '../components/files/RecordFiles';
 import { SupplierLogo } from '../components/suppliers/SupplierLogo';
 import { OtherSupplierLogos, SupplierLogoEditor } from '../components/suppliers/SupplierLogoEditor';
@@ -14,8 +12,8 @@ import { onlyDifferences, withDifferences } from '@shared/supplier-rule-fields';
 import { affiliationName, hasDifferences, type SupplierAffiliation } from '../lib/affiliations';
 import { describeRules, RULE_LABELS, ruleText } from '../lib/supplier-rules';
 import { tr } from '../i18n';
-import { Button, Field, SearchInput, Select, CardHeader, cardClass, buttonClass, LoadError, Menu, MenuItem, Notice, ScrollBox, useToast } from '../components/ui';
-import { MergePanel, RulesPanel, SupplierPanel } from './suppliers/forms';
+import { Button, Field, SearchInput, Select, CardHeader, cardClass, buttonClass, LoadError, Menu, MenuItem, Notice, ScrollBox } from '../components/ui';
+import { MergePanel, RulesPanel, SupplierContacts, SupplierPanel, useRemoveSupplier } from './suppliers/forms';
 
 type MandateStatus = 'ATTIVO' | 'NON_INIZIATO' | 'SOSPESO' | 'SCADUTO' | 'CESSATO';
 interface SupplierMandate { status: MandateStatus; agencyName: string | null; userName: string | null; startDate: string | null; endDate: string | null }
@@ -71,30 +69,32 @@ export function SuppliersRulesPage() {
   const [supMandate, setSupMandate] = useState('');
   const [supSort, setSupSort] = useState<'name' | 'total' | 'ko'>('total');
   const [panel, setPanel] = useState<'new' | 'data' | 'rules' | 'merge' | null>(null);
-  const [params] = useSearchParams();
-  const toast = useToast();
-  const confirm = useConfirm();
+  const [params, setParams] = useSearchParams();
   const canManage = can(user, 'suppliers.manage');
   /** Regole aperte per un fornitore: di un'affiliazione, o generali con `key` vuoto */
   const [rulesOf, setRulesOf] = useState<{ id: number; key: string } | null>(null);
-  const load = (openId = Number(params.get('fornitore')) || 0) => {
+  /** Apre un fornitore e lo tiene nell'indirizzo: si ritrova tornando indietro o ricaricando. */
+  const open = (s: SupplierRow) => { setSelected(s); setParams({ supplier: s.slug }, { replace: true }); };
+  /** Fornitore chiesto dall'indirizzo: su schermi stretti l'elenco sta sopra, si scende alle sue regole */
+  const [asked, setAsked] = useState<number | null>(null);
+  const detail = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (asked && window.matchMedia('(max-width: 1023px)').matches) detail.current?.scrollIntoView(); }, [asked]);
+  /** Apre il fornitore indicato o, senza, quello dell'indirizzo: `fornitore` è il numero, `supplier` il nome breve usato dalle altre pagine. */
+  const load = (openId?: number) => {
+    const named = (s: SupplierRow) => (openId ? s.id === openId : s.id === Number(params.get('fornitore')) || s.slug === params.get('supplier'));
     api<{ suppliers: SupplierRow[] }>('/api/suppliers').then((r) => {
       setSuppliers(r.suppliers);
       // Apre il primo dell'elenco come ordinato in pagina: quello con più pratiche
-      setSelected(r.suppliers.find((s) => s.id === openId) || [...r.suppliers].sort((a, b) => b.stats.total - a.stats.total)[0] || null);
+      const found = r.suppliers.find(named);
+      if (openId && found) open(found);
+      else setSelected(found || [...r.suppliers].sort((a, b) => b.stats.total - a.stats.total)[0] || null);
+      if (!openId) setAsked(found?.id ?? null);
       setError('');
     }).catch((e) => setError((e as Error).message));
   };
   useEffect(() => load(), []); // eslint-disable-line react-hooks/exhaustive-deps -- il fornitore nell'indirizzo si apre una volta sola
 
-  const remove = async (s: SupplierRow) => {
-    if (!(await confirm({ title: tr('Eliminare il fornitore "{{name}}"?', { name: s.name }), message: tr('Vengono eliminati i suoi dati, le regole e i documenti. Se ha pratiche o mandati collegati non si elimina: si unisce a un altro.'), confirmLabel: tr('Elimina'), danger: true }))) return;
-    try {
-      await api(`/api/suppliers/${s.id}`, { method: 'DELETE' });
-      toast.success(tr('Fornitore eliminato.'));
-      load();
-    } catch (e) { toast.error((e as Error).message); }
-  };
+  const remove = useRemoveSupplier(() => load());
 
   const filteredSuppliers = useMemo(() => {
     const list = suppliers.filter((s) => {
@@ -152,7 +152,7 @@ export function SuppliersRulesPage() {
             {filteredSuppliers.map((s) => (
               <button
                 key={s.id}
-                onClick={() => { setSelected(s); }}
+                onClick={() => open(s)}
                 aria-current={selected?.id === s.id ? 'true' : undefined}
                 className={`w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-slate-50 transition cursor-pointer ${
                   selected?.id === s.id ? 'bg-sky-50 shadow-[inset_3px_0_0_var(--color-brand)]' : ''
@@ -180,12 +180,15 @@ export function SuppliersRulesPage() {
         </div>
 
         {selected && (
-          <div className="lg:col-span-2 space-y-5">
+          <div ref={detail} className="lg:col-span-2 space-y-5 scroll-mt-16">
             <div className={cardClass}>
               <CardHeader
                 title={selected.name}
                 actions={
                   <>
+                    <Link to={`/mandati/fornitori?supplier=${selected.slug}`} className={buttonClass('secondary', 'xs')}>
+                      <Building2 className="w-3.5 h-3.5" /> {tr('Dati del fornitore')}
+                    </Link>
                     <Link to={`/offerte/modulistica?supplier=${selected.slug}`} className={buttonClass('secondary', 'xs')}>
                       <BookOpen className="w-3.5 h-3.5" /> {tr('Offerte e CTE')}
                     </Link>
@@ -207,15 +210,7 @@ export function SuppliersRulesPage() {
                     </Menu>
                   </div>
                 )}
-                {(selected.partitaIva || selected.referente || selected.email || selected.pec || selected.telefono) && (
-                  <p className="flex flex-wrap gap-x-4 gap-y-1 text-slate-700">
-                    {selected.partitaIva && <span>{tr('P.IVA {{partitaIva}}', { partitaIva: selected.partitaIva })}</span>}
-                    {selected.referente && <span>{selected.referente}</span>}
-                    {selected.telefono && <PhoneLinks value={selected.telefono} />}
-                    {selected.email && <EmailLink value={selected.email} />}
-                    {selected.pec && <span>{tr('PEC')} <EmailLink value={selected.pec} /></span>}
-                  </p>
-                )}
+                <SupplierContacts s={selected} />
                 {canManage && <SupplierLogoEditor slug={selected.slug} name={selected.name} />}
                 <div className="space-y-2 pb-3 border-b border-line">
                   <RuleSources sources={selected.sources} />

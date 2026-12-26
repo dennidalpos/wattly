@@ -205,6 +205,20 @@ const MIGRATIONS: Migration[] = [
       if (!have.has('agency_id')) sqlite.exec('ALTER TABLE territorial_rules ADD COLUMN agency_id INTEGER REFERENCES agencies(id) ON DELETE CASCADE');
       if (!have.has('direct')) sqlite.exec('ALTER TABLE territorial_rules ADD COLUMN direct INTEGER NOT NULL DEFAULT 0');
     }
+  },
+  {
+    version: 14,
+    name: 'Empty portal of the first start removed, if never used',
+    up: () => {
+      // Le versioni di prima ne creavano uno pronto da completare: si toglie solo se è ancora identico e nessuna riga lo usa
+      const portal = sqlite.prepare(`SELECT id FROM portals WHERE slug = 'portale' AND name = 'Portale mandante' AND base_url = 'https://'
+        AND adapter = 'filament-report' AND config_json = '{}' AND active = 0 AND updated_at = created_at`).get() as { id: number } | undefined;
+      if (!portal) return;
+      // Ogni tabella con un portale, anche senza chiave esterna (documenti e aggiornamenti non ne hanno)
+      const tables = sqlite.prepare("SELECT t.name FROM sqlite_master t JOIN pragma_table_info(t.name) c WHERE t.type = 'table' AND c.name = 'portal_id'").all() as Array<{ name: string }>;
+      if (tables.some((t) => sqlite.prepare(`SELECT 1 FROM "${t.name}" WHERE portal_id = ? LIMIT 1`).get(portal.id))) return;
+      sqlite.prepare('DELETE FROM portals WHERE id = ?').run(portal.id);
+    }
   }
 ];
 

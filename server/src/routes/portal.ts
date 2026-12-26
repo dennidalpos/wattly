@@ -274,7 +274,8 @@ const portalSchema = z.object({
   name: z.string().trim().min(2, 'Nome del portale: almeno 2 caratteri'),
   baseUrl: z.string().trim().url('Indirizzo non valido: scrivilo per intero, es. https://portale.example.com')
     .refine((v) => /^https?:\/\//i.test(v), 'Indirizzo non valido: scrivilo per intero, es. https://portale.example.com'),
-  adapter: z.enum(['filament-report', LINK_ONLY]).default('filament-report'),
+  /** Se manca: solo collegamento per un portale nuovo, il tipo di prima per uno già registrato */
+  adapter: z.enum(['filament-report', LINK_ONLY]).optional(),
   active: z.boolean().default(true),
   config: z
     .object({
@@ -289,16 +290,20 @@ const portalSchema = z.object({
   schedule: z.object({ enabled: z.boolean(), hour: z.number().int().min(0).max(23) }).optional()
 });
 
+const NO_CONNECTOR = { error: 'Su questo server non c\'è un modulo che legge i dati di un portale: registralo come solo collegamento', field: 'adapter' };
+
 portalRouter.post('/admin/portals', requirePermission('settings.manage'), (req, res) => {
   const parsed = portalSchema.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message || 'Dati non validi', field: parsed.error.issues[0]?.path[0] }); return; }
   const d = parsed.data;
+  const adapter = d.adapter ?? LINK_ONLY;
+  if (adapter !== LINK_ONLY && !plugin.portal) { res.status(400).json(NO_CONNECTOR); return; }
   const slug = d.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `portale-${Date.now()}`;
   const now = new Date().toISOString();
   try {
     const info = sqlite
       .prepare('INSERT INTO portals (slug, name, base_url, adapter, config_json, active, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)')
-      .run(slug, d.name, d.baseUrl.replace(/\/$/, ''), d.adapter, JSON.stringify({ ...d.config, schedule: d.schedule }), d.active ? 1 : 0, now, now);
+      .run(slug, d.name, d.baseUrl.replace(/\/$/, ''), adapter, JSON.stringify({ ...d.config, schedule: d.schedule }), d.active ? 1 : 0, now, now);
     res.status(201).json({ id: Number(info.lastInsertRowid) });
   } catch {
     res.status(409).json({ error: 'Esiste già un portale con questo nome', field: 'name' });
@@ -325,6 +330,9 @@ portalRouter.put('/admin/portals/:id', requirePermission('settings.manage'), (re
   const id = Number(req.params.id);
   const portal = getPortal(id);
   if (!portal) { res.status(404).json({ error: 'Portale inesistente' }); return; }
+  const adapter = d.adapter ?? portal.adapter;
+  // Un portale che legge già i dati si modifica anche senza il modulo; uno di solo collegamento non lo diventa
+  if (adapter !== LINK_ONLY && portal.adapter === LINK_ONLY && !plugin.portal) { res.status(400).json(NO_CONNECTOR); return; }
   const linked = (sqlite.prepare('SELECT COUNT(*) as c FROM portal_accounts WHERE portal_id = ?').get(id) as { c: number }).c;
   if (d.adapter === LINK_ONLY && linked > 0) {
     res.status(409).json({ error: 'Ci sono agenti collegati a questo portale: prima devono scollegare il loro accesso', field: 'adapter' });
@@ -343,7 +351,7 @@ portalRouter.put('/admin/portals/:id', requirePermission('settings.manage'), (re
     }
     sqlite
       .prepare('UPDATE portals SET name = ?, base_url = ?, adapter = ?, config_json = ?, active = ?, updated_at = ? WHERE id = ?')
-      .run(d.name, next.base_url, d.adapter, next.config_json, d.active ? 1 : 0, now, id);
+      .run(d.name, next.base_url, adapter, next.config_json, d.active ? 1 : 0, now, id);
     sqlite.exec('COMMIT');
   } catch (e) {
     sqlite.exec('ROLLBACK');

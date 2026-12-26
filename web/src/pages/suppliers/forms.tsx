@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { onlyDifferences, RULE_FIELDS, withDifferences, type RuleField, type RuleSectionKey } from '@shared/supplier-rule-fields';
 import { api, fieldErrorOf, type FieldError } from '../../api/client';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
+import { EmailLink, PhoneLinks } from '../../components/records/ContactLinks';
+import { reloadSupplierLogos } from '../../components/suppliers/SupplierLogo';
 import { ViesCheck } from '../../components/records/ViesCheck';
 import { Button, Checkbox, Field, Input, Select, SidePanel, Textarea, useFormSnapshot, usePanelClose, useToast } from '../../components/ui';
 import { affiliationName, type SupplierAffiliation } from '../../lib/affiliations';
@@ -48,7 +50,7 @@ export function SupplierPanel({ s, onClose, onSaved }: { s: SupplierForm | null;
         <Field label={tr('Email')} error={errOf('email')}>{input('email', EXAMPLE.email)}</Field>
         <Field label={tr('PEC')} error={errOf('pec')}>{input('pec', EXAMPLE.pec)}</Field>
         <Field className="col-span-2" label={tr('Note')}><Textarea rows={3} placeholder={EXAMPLE.note} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
-        {!s && <p className="col-span-2 text-muted">{tr('Un fornitore nuovo nasce senza limiti: dopo averlo salvato, scrivi le sue regole con Modifica regole.')}</p>}
+        {!s && <p className="col-span-2 text-muted">{tr('Un fornitore nuovo nasce senza limiti: le sue regole si scrivono in Vendita → Fornitori e regole.')}</p>}
         {err && !['name', 'partitaIva', 'referente', 'telefono', 'email', 'pec'].includes(err.field) && <p role="alert" className="col-span-2 text-rose-700 font-medium">{err.text}</p>}
       </form>
     </SidePanel>
@@ -168,6 +170,34 @@ export function RulesPanel({ s, affiliation, onClose, onSaved }: { s: SupplierFo
   );
 }
 
+/** Elimina un fornitore dopo la conferma. */
+export function useRemoveSupplier(onRemoved: () => void) {
+  const toast = useToast();
+  const confirm = useConfirm();
+  return async (s: { id: number; name: string }) => {
+    if (!(await confirm({ title: tr('Eliminare il fornitore "{{name}}"?', { name: s.name }), message: tr('Vengono eliminati i suoi dati, le regole e i documenti. Se ha pratiche o mandati collegati non si elimina: si unisce a un altro.'), confirmLabel: tr('Elimina'), danger: true }))) return;
+    try {
+      await api(`/api/suppliers/${s.id}`, { method: 'DELETE' });
+      toast.success(tr('Fornitore eliminato.'));
+      onRemoved();
+    } catch (e) { toast.error((e as Error).message); }
+  };
+}
+
+/** Partita IVA e recapiti in una riga; niente se non ce ne sono. */
+export function SupplierContacts({ s }: { s: Pick<SupplierForm, 'partitaIva' | 'referente' | 'email' | 'pec' | 'telefono'> }) {
+  if (!(s.partitaIva || s.referente || s.email || s.pec || s.telefono)) return null;
+  return (
+    <p className="flex flex-wrap gap-x-4 gap-y-1 text-slate-700">
+      {s.partitaIva && <span>{tr('P.IVA {{partitaIva}}', { partitaIva: s.partitaIva })}</span>}
+      {s.referente && <span>{s.referente}</span>}
+      {s.telefono && <PhoneLinks value={s.telefono} />}
+      {s.email && <EmailLink value={s.email} />}
+      {s.pec && <span>{tr('PEC')} <EmailLink value={s.pec} /></span>}
+    </p>
+  );
+}
+
 /** Unisce un doppione al fornitore da tenere. */
 export function MergePanel({ s, others, onClose, onSaved }: { s: SupplierForm; others: Array<{ id: number; name: string }>; onClose: () => void; onSaved: (id: number) => void }) {
   const toast = useToast();
@@ -183,6 +213,8 @@ export function MergePanel({ s, others, onClose, onSaved }: { s: SupplierForm; o
     try {
       await api(`/api/suppliers/${s.id}/merge-into/${to.id}`, { method: 'POST' });
       toast.success(tr('Fornitori uniti.'));
+      // Il logo passa al fornitore che resta
+      void reloadSupplierLogos();
       onSaved(to.id);
       onClose();
     } catch (e2) { toast.error((e2 as Error).message); } finally { setBusy(false); }

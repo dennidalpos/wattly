@@ -107,14 +107,6 @@ export async function initDatabase(): Promise<void> {
   // Suppliers provided by the installation's private modules (the public project starts with an empty catalog)
   seedSuppliers(plugin.suppliers || [], now);
 
-  // Mandator portal, created inactive on the first start only (a deleted portal does not come back): the administrator
-  // sets name, address and connector from Settings
-  if (!sqlite.prepare('SELECT id FROM users LIMIT 1').get() && !sqlite.prepare('SELECT id FROM portals LIMIT 1').get()) {
-    sqlite
-      .prepare("INSERT INTO portals (slug, name, base_url, adapter, config_json, active, created_at, updated_at) VALUES ('portale', 'Portale mandante', 'https://', 'filament-report', '{}', 0, ?, ?)")
-      .run(now, now);
-  }
-
   // First installation: only the administrator, with a mandatory password change at first login
   if (!sqlite.prepare('SELECT id FROM users LIMIT 1').get()) {
     sqlite

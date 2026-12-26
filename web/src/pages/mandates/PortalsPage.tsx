@@ -42,7 +42,7 @@ export function PortalsPage() {
           <ul className="divide-y divide-line">
             {portals.map((p) => {
               const link = p.adapter === LINK_ONLY;
-              // Il portale proposto su una base nuova ha solo «https://»: niente da aprire finché non si completa
+              // Quello proposto dalle versioni di prima, se già abbinato, ha solo «https://»: niente da aprire finché non si completa
               const hasAddress = /^https?:\/\/[^/]/.test(p.baseUrl);
               const users = agencies.filter((a) => a.portalId === p.id);
               return (

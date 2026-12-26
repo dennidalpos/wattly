@@ -11,7 +11,7 @@ import { tr } from '../../i18n';
 
 /** Selettore fornitore con inserimento di un fornitore nuovo (disponibile a tutti gli utenti). */
 function SupplierPicker({ value, onChange, error }: { value: string; onChange: (v: string) => void; error?: string }) {
-  const { suppliers, addSupplier } = useMandateData();
+  const { suppliers, reload } = useMandateData();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [err, setErr] = useState('');
@@ -19,7 +19,7 @@ function SupplierPicker({ value, onChange, error }: { value: string; onChange: (
     setErr('');
     try {
       const r = await api<{ supplier: Sup }>('/api/suppliers', { method: 'POST', body: JSON.stringify({ name }) });
-      addSupplier(r.supplier);
+      await reload();
       onChange(String(r.supplier.id));
       setAdding(false);
       setName('');
@@ -217,7 +217,7 @@ export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () =>
 export function AgencyPanel({ a, onClose, onSaved }: { a: Agency | null; onClose: () => void; onSaved?: (id: number) => void }) {
   const { user } = useAuth();
   const canAll = can(user, 'mandates.manage');
-  const { suppliers, portals, addSupplier: supplierAdded, reload } = useMandateData();
+  const { suppliers, portals, reload } = useMandateData();
   const toast = useToast();
   const [f, setF] = useState({
     name: a?.name || '', partitaIva: a?.partitaIva || '', referente: a?.referente || '', email: a?.email || '', telefono: a?.telefono || '',
@@ -236,7 +236,7 @@ export function AgencyPanel({ a, onClose, onSaved }: { a: Agency | null; onClose
     setErr(null);
     try {
       const r = await api<{ supplier: Sup }>('/api/suppliers', { method: 'POST', body: JSON.stringify({ name: newSup }) });
-      supplierAdded(r.supplier);
+      await reload();
       setSel((p) => new Set(p).add(r.supplier.id));
       setNewSup('');
     } catch (e) { setErr({ field: 'supplier', text: (e as Error).message }); }
@@ -319,6 +319,10 @@ export interface PortalAdmin {
 }
 export const LINK_ONLY = 'solo-link';
 const SYNC = 'filament-report';
+/** Pagine che il modulo di collegamento legge, solo se diverse dalle sue; gli elenchi si scrivono separati da virgola. */
+const PAGES = { contractPages: true, plansPage: false, documentsPage: false, documentSections: true } as const;
+type PageKey = keyof typeof PAGES;
+const pageText = (v?: string | string[]) => (Array.isArray(v) ? v.join(', ') : v || '');
 
 /** Nuovo portale o modifica: tipo, indirizzo e agenzie che lo usano. */
 export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; onClose: () => void; onSaved: () => void }) {
@@ -330,14 +334,16 @@ export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; on
   const [f, setF] = useState({
     name: p?.name || '',
     baseUrl: p?.baseUrl || 'https://',
-    adapter: p?.adapter || (connector ? SYNC : LINK_ONLY),
+    adapter: p?.adapter || LINK_ONLY,
     active: p?.active ?? true,
     auto: p?.schedule.enabled ?? true,
     hour: p?.schedule.hour ?? 6,
-    contractPages: (p?.config.contractPages || ['/report-contratti-agenti', '/archivio-contratti']).join(', '),
-    plansPage: p?.config.plansPage || '/piani-provvigionali',
-    documentsPage: p?.config.documentsPage || '/modulistica',
-    documentSections: (p?.config.documentSections || ['energia']).join(', ')
+    contractPages: pageText(p?.config.contractPages),
+    plansPage: pageText(p?.config.plansPage),
+    documentsPage: pageText(p?.config.documentsPage),
+    documentSections: pageText(p?.config.documentSections),
+    // Un elenco salvato vuoto vuol dire tutte le sezioni; se manca vale quella del modulo
+    allSections: p?.config.documentSections?.length === 0
   });
   const [used, setUsed] = useState<number[]>(() => (p ? agencies.filter((a) => a.portalId === p.id).map((a) => a.id) : []));
   // Portale già creato ma abbinamento non riuscito: il secondo tentativo lo aggiorna invece di crearlo di nuovo
@@ -348,7 +354,23 @@ export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; on
   const close = usePanelClose(dirty, () => { if (savedId && !p) onSaved(); onClose(); });
   const list = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
   const errOf = (k: string) => err?.field === k && err.text;
-  const sync = f.adapter !== LINK_ONLY;
+  // La lettura dei dati la dà un modulo: senza, resta a chi ce l'ha già
+  const canRead = connector || Boolean(p && p.adapter !== LINK_ONLY);
+  const adapter = canRead ? f.adapter : LINK_ONLY;
+  const sync = adapter !== LINK_ONLY;
+  /** Una voce vuota non si manda, così vale quella del modulo; una non toccata resta com'è salvata. */
+  const pagesToSave = () => {
+    const config = { ...p?.config };
+    for (const k of Object.keys(PAGES) as PageKey[]) {
+      if (f[k] === pageText(p?.config[k])) continue;
+      delete config[k];
+      const value = PAGES[k] ? list(f[k]) : f[k].trim();
+      if (value.length) Object.assign(config, { [k]: value });
+    }
+    if (f.allSections) config.documentSections = [];
+    else if (!config.documentSections?.length) delete config.documentSections;
+    return config;
+  };
   const siteOf = (url: string) => { try { return new URL(url).origin; } catch { return ''; } };
   const newSite = Boolean(p && p.accounts > 0 && siteOf(f.baseUrl) && siteOf(f.baseUrl) !== siteOf(p.baseUrl));
 
@@ -356,8 +378,8 @@ export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; on
     e.preventDefault();
     setErr(null); setBusy(true);
     const body = {
-      name: f.name, baseUrl: f.baseUrl, adapter: f.adapter, active: f.active,
-      config: sync ? { loginPath: p?.config.loginPath || '/login', contractPages: list(f.contractPages), plansPage: f.plansPage, documentsPage: f.documentsPage, documentSections: list(f.documentSections) } : (p?.config || {}),
+      name: f.name, baseUrl: f.baseUrl, adapter, active: f.active,
+      config: sync ? pagesToSave() : (p?.config || {}),
       ...(sync ? { schedule: { enabled: f.auto, hour: f.hour } } : {})
     };
     try {
@@ -377,6 +399,7 @@ export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; on
     } catch (e2) { setErr(fieldErrorOf(e2)); } finally { setBusy(false); }
   };
 
+  const linkText = tr('Tiene l\'indirizzo e apre il portale o il CRM nel browser. Non legge dati e non salva password.');
   return (
     <SidePanel
       open
@@ -392,20 +415,20 @@ export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; on
       }
     >
       <form id="portal-form" onSubmit={save} className="space-y-4 text-xs">
-        <fieldset className="space-y-2">
+        {!canRead ? <p className="text-slate-600">{linkText}</p> : <fieldset className="space-y-2">
           <legend className="font-semibold text-slate-600 mb-1">{tr('Che cosa deve fare il gestionale')}</legend>
           {[
-            { v: SYNC, t: tr('Lettura dei dati'), d: tr('Entra con l\'accesso di ogni agente e legge stati, provvigioni e moduli. Funziona solo con i portali per cui c\'è un modulo di collegamento.') },
-            { v: LINK_ONLY, t: tr('Solo collegamento'), d: tr('Tiene l\'indirizzo e apre il portale o il CRM nel browser. Non legge dati e non salva password.') }
+            { v: LINK_ONLY, t: tr('Solo collegamento'), d: linkText },
+            { v: SYNC, t: tr('Lettura dei dati'), d: tr('Entra con l\'accesso di ogni agente e legge stati, provvigioni e moduli. Funziona solo con i portali per cui c\'è un modulo di collegamento.') }
           ].map((o) => (
             <label key={o.v} className={`flex items-start gap-2 p-2.5 rounded-md border cursor-pointer ${f.adapter === o.v ? 'border-brand bg-sky-50' : 'border-field'}`}>
               <input type="radio" name="portal-adapter" className="mt-0.5" checked={f.adapter === o.v} onChange={() => setF({ ...f, adapter: o.v })} />
               <span><span className="block font-semibold text-slate-900">{o.t}</span><span className="text-slate-600">{o.d}</span></span>
             </label>
           ))}
-          {errOf('adapter') && <p role="alert" className="text-rose-700 font-medium">{errOf('adapter')}</p>}
           {sync && !connector && <Notice tone="warning">{tr('Su questo server il modulo di collegamento non è installato: gli agenti non potranno collegarsi.')}</Notice>}
-        </fieldset>
+        </fieldset>}
+        {errOf('adapter') && <p role="alert" className="text-rose-700 font-medium">{errOf('adapter')}</p>}
         <Field label={tr('Nome del portale')} error={errOf('name')}><Input required placeholder={tr('Es. CRM Agenzia')} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <Field label={tr('Indirizzo del portale')} error={errOf('baseUrl')}><Input required placeholder={tr('Es. https://crm.example.com')} value={f.baseUrl} onChange={(e) => setF({ ...f, baseUrl: e.target.value })} /></Field>
         {newSite && <Notice tone="warning">{tr('Con un altro sito le password salvate dagli agenti si cancellano: ognuno riscrive la sua in I miei accessi.')}</Notice>}
@@ -442,10 +465,12 @@ export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; on
           <details>
             <summary className="cursor-pointer font-semibold text-slate-600">{tr('Percorsi avanzati del portale')}</summary>
             <div className="space-y-3 mt-2">
+              <p className="text-muted">{tr('Facoltativi: con un campo vuoto vale quello previsto dal modulo di collegamento.')}</p>
               <Field label={tr('Pagine report pratiche (separate da virgola)')}><Input value={f.contractPages} onChange={(e) => setF({ ...f, contractPages: e.target.value })} /></Field>
               <Field label={tr('Pagina piani provvigionali')}><Input value={f.plansPage} onChange={(e) => setF({ ...f, plansPage: e.target.value })} /></Field>
               <Field label={tr('Pagina modulistica')}><Input value={f.documentsPage} onChange={(e) => setF({ ...f, documentsPage: e.target.value })} /></Field>
-              <Field label={tr('Sezioni modulistica da scaricare')}><Input value={f.documentSections} onChange={(e) => setF({ ...f, documentSections: e.target.value })} /></Field>
+              <Field label={tr('Sezioni modulistica da scaricare')}><Input disabled={f.allSections} value={f.allSections ? '' : f.documentSections} onChange={(e) => setF({ ...f, documentSections: e.target.value })} /></Field>
+              <Checkbox checked={f.allSections} onChange={(e) => setF({ ...f, allSections: e.target.checked })}>{tr('Tutte le sezioni della modulistica')}</Checkbox>
             </div>
           </details>
         )}

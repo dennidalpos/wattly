@@ -27,6 +27,7 @@ const ExportPage = lazy(() => import('./pages/tools/ExportPage').then((m) => ({ 
 const RolesPage = lazy(() => import('./pages/UsersAdminPage').then((m) => ({ default: m.RolesPage })));
 const TransfersPage = lazy(() => import('./pages/settings/TransfersPage').then((m) => ({ default: m.TransfersPage })));
 const MandatesHub = lazy(() => import('./pages/mandates/MandatesHub').then((m) => ({ default: m.MandatesHub })));
+const SuppliersPage = lazy(() => import('./pages/mandates/SuppliersPage').then((m) => ({ default: m.SuppliersPage })));
 const AgenciesPage = lazy(() => import('./pages/mandates/AgenciesPage').then((m) => ({ default: m.AgenciesPage })));
 const PortalsPage = lazy(() => import('./pages/mandates/PortalsPage').then((m) => ({ default: m.PortalsPage })));
 const MandatesPage = lazy(() => import('./pages/mandates/MandatesPage').then((m) => ({ default: m.MandatesPage })));
@@ -126,6 +127,7 @@ function Shell() {
     { path: 'regole', label: tr('Fornitori e regole'), element: <SuppliersRulesPage /> }
   ];
   const mandatiTabs: HubTab[] = [
+    { path: 'fornitori', label: tr('Fornitori'), element: <SuppliersPage /> },
     { path: 'agenzie', label: tr('Agenzie'), element: <AgenciesPage /> },
     { path: 'portali', label: tr('Portali'), element: <PortalsPage />, hidden: !can(user, 'settings.manage') },
     { path: 'mandati', label: tr('Mandati'), element: <MandatesPage /> },

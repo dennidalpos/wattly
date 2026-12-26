@@ -176,7 +176,7 @@ supply codes. The mailbox password is stored encrypted and must be entered again
 | **Sales** | *Offers and CTE* with the forms, *Check before signing*, *Pre-filled PDAs*, *Data collection form*, *Suppliers and rules*. |
 | **Contracts** | *Expiry schedule* (supplies with an expiry date, nearest first; already expired at the bottom; above them, mandates and documents about to end), *Contracts* (all; **Export** saves them as Excel or CSV), *Status on the portal*, *Summary* (totals of clients, expiries and contracts; commissions with the same figures as *Commissions*). |
 | **Earnings** | *Commissions* (paid, to be invoiced, in progress, lost to a KO; with a portal connected, also the totals counted as on its dashboard), *Plans from the portal*, *Mandate plans* entered by hand when no portal is connected. |
-| **Setup → Mandates and portals** | The setup steps in order: *Agencies*, *Portals*, *Mandates*, *My sign-ins*. While something is missing, the bar at the top shows what is done and the next step. |
+| **Setup → Mandates and portals** | The setup steps in order: *Suppliers* (name and contacts), *Agencies*, *Portals*, *Mandates*, *My sign-ins*. While something is missing, the bar at the top shows what is done and the next step. |
 | **Setup → Import and export** | *Import clients* from any Excel/CSV with column mapping and choice of the sheet, also when the first one cannot be read, *Update statuses from file*, *Export* to Excel/CSV and database copy. |
 | **Setup → Settings** | Your own details and password, personal preferences, about and credits and, depending on the role, organization and logo, email notices, users, roles, client handover, PDF templates, backups and activity log. On wide screens the pages are in a list on the left, grouped as *Personal*, *Agency*, *People* and *System*. |
 
@@ -283,8 +283,8 @@ In *My sign-ins* each portal shows its status, last and next update, and has its
 portal also updates by itself once a day, from the time chosen for that portal in *Portals* (06:00 by default); if the server is off at that time,
 the update starts as soon as it is back on.
 
-**Other portals and CRMs** are registered as *Link only*: Wattly keeps the address and opens it in the browser, where agents sign in
-with their own credentials. It saves no password and reads no data, so statuses and commissions are entered by hand.
+**Other portals and CRMs** are registered as *Link only*, like every new portal: Wattly keeps the address and opens it in the browser, where agents sign in
+with their own credentials. It saves no password and reads no data, so statuses and commissions are entered by hand. *Reads data* can be chosen only with a connector installed.
 
 ## Private modules
 

@@ -25,7 +25,7 @@ const gapLabel = (g: StepGap): string => (g in MISSING_LABEL ? MISSING_LABEL[g a
 const STEP: Record<StepKey, { title: string; text: string; to: string; cta: string; extra?: { to: string; label: string } }> = {
   organizzazione: { title: tr('Dati dell\'organizzazione'), text: tr('La ragione sociale da riportare sulle PDA quando l\'agente non ha un\'agenzia.'), to: '/impostazioni/organizzazione', cta: tr('Apri Organizzazione') },
   copie: { title: tr('Copie di sicurezza'), text: tr('Scegli una cartella su un altro disco o sincronizzata: un guasto del PC non cancella i dati.'), to: '/impostazioni/copie', cta: tr('Scegli la cartella') },
-  fornitori: { title: tr('Fornitori e agenzie'), text: tr('Con chi lavorano gli agenti. Con un mandato diretto l\'agenzia non serve.'), to: '/mandati/agenzie', cta: tr('Aggiungi') },
+  fornitori: { title: tr('Fornitori'), text: tr('Con chi lavorano gli agenti. Le agenzie, se servono, si aggiungono nella pagina dopo.'), to: '/mandati/fornitori', cta: tr('Aggiungi') },
   portale: { title: tr('Portale dell\'agenzia (facoltativo)'), text: tr('Abbina il portale all\'agenzia che lo usa: arrivano da soli stati, provvigioni e modulistica.'), to: '/mandati/agenzie', cta: tr('Abbina il portale') },
   agente: { title: tr('Primo agente'), text: tr('Crea l\'utente e consegnagli nome utente e password provvisoria. Se segui tu i clienti, scegli «Lavoro da solo».'), to: '/impostazioni/utenti', cta: tr('Crea l\'agente') },
   dati: { title: tr('I miei dati'), text: tr('Nome, codice fiscale o partita IVA, cellulare ed email.'), to: '/impostazioni/account', cta: tr('Completa i miei dati') },

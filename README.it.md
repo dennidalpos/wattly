@@ -167,7 +167,7 @@ clienti e codici delle forniture. La password della casella è cifrata e va risc
 | **Vendita** | *Offerte e CTE* con la modulistica, *Verifica prima della firma*, *PDA precompilate*, *Scheda raccolta dati*, *Fornitori e regole*. |
 | **Pratiche** | *Scadenzario* (forniture con una scadenza, la più vicina in alto; le già scadute in fondo; sopra, mandati e documenti in scadenza), *Contratti* (tutti; **Esporta** li salva in Excel o CSV), *Stato sul portale* (come risulta al mandante), *Riepilogo* (totali di clienti, scadenze e pratiche; provvigioni con le stesse cifre di *Provvigioni*). |
 | **Guadagni** | *Provvigioni* (pagate, da fatturare, in lavorazione, perse per KO; con un portale collegato, anche i totali contati come nella sua dashboard), *Piani dal portale* con PDF, *Piani dei mandati* inseriti a mano per chi non ha un portale collegato. |
-| **Configurazione → Mandati e portali** | I passi per iniziare, in ordine: *Agenzie*, *Portali*, *Mandati* (con i codici agente: nessuno, uno o più per mandato), *I miei accessi*. Finché manca qualcosa, in alto si vede cosa è fatto e qual è il prossimo passo. |
+| **Configurazione → Mandati e portali** | I passi per iniziare, in ordine: *Fornitori* (nome e recapiti), *Agenzie*, *Portali*, *Mandati* (con i codici agente: nessuno, uno o più per mandato), *I miei accessi*. Finché manca qualcosa, in alto si vede cosa è fatto e qual è il prossimo passo. |
 | **Configurazione → Importa ed esporta** | *Importa clienti* da qualsiasi Excel/CSV con colonne abbinabili e scelta del foglio, anche quando il primo non si legge, *Aggiorna stati da file* del portale, *Esporta* in Excel/CSV e copia del database. |
 | **Configurazione → Impostazioni** | I propri dati e la password, preferenze personali, informazioni e crediti; secondo i permessi del ruolo: organizzazione e logo, avvisi email, utenti, ruoli e permessi, passaggio clienti, modelli PDF, copie di sicurezza e registro attività. Su schermi larghi le pagine sono in un elenco a sinistra, divise in *Personali*, *Agenzia*, *Persone* e *Sistema*. |
 
@@ -302,15 +302,15 @@ L'accesso al gestionale e l'accesso al portale sono separati:
      solo i file nuovi o modificati nell'archivio interno (`data/modulistica`), quelli non più pubblicati
      vengono segnati come rimossi. Le tabelle di vendibilità territoriale e REMI dei mandanti che le
      pubblicano si aggiornano di conseguenza. I documenti si possono anche caricare a mano: il fornitore si
-     sceglie dal catalogo fornitori (*Mandati e portali → Agenzie*).
+     sceglie dal catalogo fornitori (*Mandati e portali → Fornitori*).
 
 Percorsi delle pagine e sezioni della modulistica sono modificabili per ciascun portale (*Mandati e portali → Portali*).
 
 La sincronizzazione **legge soltanto**: non inserisce contratti e non modifica nulla sul portale. Gli accessi con codice di
 verifica (2FA) non sono supportati.
 
-**Altri portali e CRM**: si registrano come *Solo collegamento*. Wattly tiene l'indirizzo e lo apre nel browser, dove l'agente
-entra con le sue credenziali; non salva password e non legge dati, quindi provvigioni e stati si inseriscono a mano.
+**Altri portali e CRM**: si registrano come *Solo collegamento*, come ogni portale nuovo. Wattly tiene l'indirizzo e lo apre nel browser, dove l'agente
+entra con le sue credenziali; non salva password e non legge dati, quindi provvigioni e stati si inseriscono a mano. *Lettura dei dati* si può scegliere solo con un connettore installato.
 
 ## Moduli privati
 

@@ -1,13 +1,16 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api, can } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import type { SupplierForm } from '../suppliers/forms';
 
 /**
- * Dati della sezione Mandati e portali, comuni alle quattro pagine e alla barra dei passi.
+ * Dati della sezione Mandati e portali, comuni alle sue pagine e alla barra dei passi.
  * Ogni agente lavora con uno o più mandati: diretti con un fornitore, oppure tramite un'agenzia che offre
  * più fornitori e può avere un portale.
  */
 export interface Sup { id: number; name: string; slug: string; mandateToConfigure?: boolean }
+/** Fornitore in catalogo; `canDelete`: l'utente li gestisce e nessuna pratica o mandato lo usa */
+export interface Supplier extends Sup, SupplierForm { canDelete: boolean }
 export interface MandateCode { id?: number; supplierId: number | null; supplierName?: string | null; code: string; notes?: string | null }
 export interface MandateLevel { supplierId: number | null; supplierName: string | null; level: string; validFrom: string | null }
 export interface Mandate {
@@ -33,10 +36,9 @@ interface MandateData {
   mandates: Mandate[];
   agencies: Agency[];
   portals: PortalOpt[];
-  suppliers: Sup[];
+  suppliers: Supplier[];
   users: UserOpt[];
   reload: () => Promise<void>;
-  addSupplier: (s: Sup) => void;
 }
 
 const Ctx = createContext<MandateData | null>(null);
@@ -49,7 +51,7 @@ export function MandateDataProvider({ children }: { children: React.ReactNode })
   const [mandates, setMandates] = useState<Mandate[]>([]);
   const [agencies, setAgencies] = useState<Agency[]>([]);
   const [portals, setPortals] = useState<PortalOpt[]>([]);
-  const [suppliers, setSuppliers] = useState<Sup[]>([]);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [users, setUsers] = useState<UserOpt[]>([]);
 
   const reload = useCallback(async () => {
@@ -57,7 +59,7 @@ export function MandateDataProvider({ children }: { children: React.ReactNode })
       const [m, a, s] = await Promise.all([
         api<{ mandates: Mandate[] }>('/api/mandates'),
         api<{ agencies: Agency[]; portals: PortalOpt[] }>('/api/mandates/agencies'),
-        api<{ suppliers: Sup[] }>('/api/suppliers')
+        api<{ suppliers: Supplier[] }>('/api/suppliers')
       ]);
       setMandates(m.mandates);
       setAgencies(a.agencies);
@@ -71,8 +73,7 @@ export function MandateDataProvider({ children }: { children: React.ReactNode })
     if (canAll) api<{ users: UserOpt[] }>('/api/users/assignable').then((r) => setUsers(r.users)).catch(() => setUsers([]));
   }, [canAll]);
 
-  const addSupplier = (s: Sup) => setSuppliers((p) => (p.some((x) => x.id === s.id) ? p : [...p, s].sort((a, b) => a.name.localeCompare(b.name))));
-  return <Ctx.Provider value={{ loading, error, mandates, agencies, portals, suppliers, users, reload, addSupplier }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ loading, error, mandates, agencies, portals, suppliers, users, reload }}>{children}</Ctx.Provider>;
 }
 
 export function useMandateData(): MandateData {

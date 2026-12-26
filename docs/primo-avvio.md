@@ -18,11 +18,12 @@ Una volta completati, o nascosti con *Nascondi*, i passi spariscono da *Oggi* su
 |---|---|---|
 | Dati dell'organizzazione | Configurazione → Impostazioni → Organizzazione | La *Ragione sociale mandataria* è scritta |
 | Copie di sicurezza | Configurazione → Impostazioni → Copie di sicurezza | La cartella è scelta, meglio se su un altro disco |
-| Fornitori e agenzie | Configurazione → Mandati e portali → Agenzie | C'è almeno un fornitore |
+| Fornitori | Configurazione → Mandati e portali → Fornitori | C'è almeno un fornitore |
 | Portale (solo con un connettore) | Configurazione → Mandati e portali → Agenzie | Il portale è abbinato a un'agenzia |
 | Primo agente | Configurazione → Impostazioni → Utenti → Nuovo utente | C'è un agente attivo, oppure hai scelto *Lavoro da solo* |
 
-L'app parte senza fornitori: si aggiungono con l'agenzia, direttamente nel mandato o da *Vendita → Fornitori e regole → Nuovo fornitore*. Chi ha solo mandati diretti non inserisce agenzie.
+L'app parte senza fornitori, agenzie e portali. I fornitori si inseriscono in *Mandati e portali → Fornitori*, oppure mentre si scrive un'agenzia o un mandato: basta il nome. Le agenzie servono solo a chi lavora tramite loro.
+Un portale è facoltativo e nasce come *Solo collegamento*: nome e indirizzo da aprire nel browser.
 
 Creato l'agente, Wattly mostra **cosa consegnargli**: indirizzo, nome utente e password provvisoria. La password non si rivede più; al bisogno se ne genera un'altra.
 Da un altro PC l'indirizzo è `http://<IP-DEL-SERVER>:3000`. *Primi passi* dice poi a che punto è ogni agente.
