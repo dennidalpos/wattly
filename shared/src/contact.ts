@@ -24,6 +24,8 @@ export const phoneNumbers = (value?: string | null): string[] => (value || '').s
 const digits = (phone: string): string => phone.replace(/[^\d+]/g, '');
 export const isPhone = (phone: string): boolean => digits(phone).length >= 6;
 export const telHref = (phone: string): string => `tel:${digits(phone)}`;
+/** Numero da chiamare: il cellulare, senza quello il fisso o il telefono aziendale. WhatsApp e Telegram usano solo il cellulare. */
+export const callNumber = (phone?: string | null, landline?: string | null): string | null => [phone, landline].find((v) => phoneNumbers(v).some(isPhone)) || null;
 
 /**
  * Primo cellulare del campo in formato internazionale senza "+", o null. Senza prefisso si intende italiano: solo i numeri

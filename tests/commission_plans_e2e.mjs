@@ -291,7 +291,8 @@ try {
   r = await G1.call('GET', '/api/mandates');
   check(r.body.mandates.find((m) => m.id === viaAgency.id).plans === 2, 'numero di importi nel mandato');
   check((await G1.call('DELETE', `/api/mandates/${viaAgency.id}`)).status === 200, 'mandato senza pratiche eliminato');
-  check((await A.call('GET', '/api/commission-plans')).body.plans.every((p) => p.mandateId !== viaAgency.id), 'eliminato anche il suo piano');
+  const left = (await A.call('GET', '/api/commission-plans')).body.plans;
+  check(left.length > 0 && left.every((p) => p.mandateId !== viaAgency.id), 'eliminato anche il suo piano');
 } catch (e) {
   console.error(e);
   c.fail();

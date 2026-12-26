@@ -10,7 +10,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createDemoData } from '../scripts/dati-demo.mjs';
 import { openBrowser } from './browser.mjs';
-import { adminSession, APP, checker, fakeBillImages, fakeBillPdf, removeData, requireServer, roleId, session, startServer, tempDataDir } from './helpers.mjs';
+import { adminSession, APP, checker, fakeBillImages, fakeBillPdf, localDay, removeData, requireServer, roleId, session, startServer, tempDataDir } from './helpers.mjs';
 import { fakeHeic } from './heic.mjs';
 
 const PASSWORD = 'AdminProva2027';
@@ -321,9 +321,18 @@ try {
       await p.goto(`${srv.base}/impostazioni/utenti`);
       const row = (name) => p.eval(`(() => { const r = [...document.querySelectorAll('main tbody tr')].find((x) => x.innerText.includes('${name}')); return [r.querySelectorAll('button').length, r.querySelector('select').disabled, [...r.querySelectorAll('option')].map((o) => o.textContent).join()].join(' | '); })()`);
       const [boss, agent] = [await row('Aspetto Prova'), await row('Tante Pratiche')];
-      check(boss === '0 | true | Amministratore,Agente,Gestore utenti' && agent === '4 | false | Agente,Gestore utenti', 'gestore: nessuna azione su un amministratore, solo i ruoli che può dare', `${boss} — ${agent}`);
-      const reset = (name) => p.eval(`[...[...document.querySelectorAll('main tbody tr')].find((x) => x.innerText.includes('${name}')).querySelectorAll('button')].some((b) => b.textContent.includes('Reset password'))`);
-      check(!(await reset('Tante Pratiche')) && await reset('Gestore Prova'), 'gestore: nuova password solo per sé, non per un agente di cui non vede i clienti');
+      check(boss === '0 | true | Amministratore,Agente,Gestore utenti' && agent === '3 | false | Agente,Gestore utenti', 'gestore: nessuna azione su un amministratore, solo i ruoli che può dare', `${boss} — ${agent}`);
+      // Le voci di «Altre azioni» sono in pagina solo a menu aperto
+      const actions = async (name) => {
+        const row = `[...document.querySelectorAll('main tbody tr')].find((x) => x.innerText.includes('${name}'))`;
+        await p.eval(`${row}.querySelector('button[popovertarget]').click()`);
+        await p.until(`${row}.querySelectorAll('[popover] button').length > 0`, 'menu aperto');
+        const items = await p.eval(`[...${row}.querySelectorAll('[popover] button')].map((b) => b.textContent).join()`);
+        await p.eval(`${row}.querySelector('[popover]').hidePopover()`);
+        return items;
+      };
+      const [other, self] = [await actions('Tante Pratiche'), await actions('Gestore Prova')];
+      check(other === 'Disattiva,Elimina' && self === 'Reset password', 'gestore: nuova password solo per sé, non per un agente di cui non vede i clienti', `${other} — ${self}`);
       check(await p.eval("!!__t.link('Utenti') && !__t.link('Passaggio clienti')"), 'gestore: Passaggio clienti non si vede');
       await p.goto(`${srv.base}/impostazioni/trasferimenti`);
       check(await p.eval("location.pathname !== '/impostazioni/trasferimenti' && !__t.text().includes('Trasferisci tutto il portafoglio')"), 'gestore: Passaggio clienti non si apre nemmeno dall\'indirizzo', await p.eval('location.pathname'));
@@ -589,6 +598,25 @@ try {
       await p.see('Documento allegato alla scheda esistente.');
       const attached = (await A.call('GET', `/api/clients/${holder.id}`)).body.media.find((m) => m.originalName === 'identita-di-prova.pdf');
       check(attached?.category === 'ALTRO', 'carta d\'identità allegata: non è una bolletta', attached?.category);
+      // Cliente nuovo dalla carta d'identità, con la fornitura scritta a mano: resta un documento d'identità
+      const fresh = await PDFDocument.create();
+      const sheet = fresh.addPage([595, 842]);
+      const plain = await fresh.embedFont(StandardFonts.Helvetica);
+      ["REPUBBLICA ITALIANA - CARTA D'IDENTITA", 'Numero CA99887CD', 'Scadenza 01/01/2032'].forEach((line, i) => sheet.drawText(line, { x: 40, y: 800 - i * 22, size: 11, font: plain }));
+      const newCard = path.join(DATA, 'identita-nuova.pdf');
+      fs.writeFileSync(newCard, await fresh.save());
+      await p.goto(`${srv.base}/clienti/nuovo-da-documento`);
+      await p.upload('main input[type=file]', [newCard]);
+      await p.until("!!__t.field('Fornitura 1: codice')", 'modulo del nuovo cliente', 60000);
+      await p.fill('Cognome', 'Documentato');
+      await p.fill('Fornitura 1: codice', 'IT001E55554444');
+      await p.click('button', 'Crea cliente e archivia il documento');
+      await p.click('button', 'Salva comunque');
+      await p.until("/^\\/clienti\\/\\d+$/.test(location.pathname)", 'scheda creata');
+      const newId = Number(await p.eval("location.pathname.split('/')[2]"));
+      const filed = (await A.call('GET', `/api/clients/${newId}`)).body.media[0];
+      check(filed?.category === 'CI_FRONTE_RETRO' && !filed.supplyPointId, 'cliente nuovo da carta d\'identità: archiviata tra i documenti d\'identità', `${filed?.category} ${filed?.supplyPointId}`);
+      await A.call('DELETE', `/api/clients/${newId}`);
     }),
 
     group('Importazione da Excel', async () => {
@@ -987,7 +1015,7 @@ try {
       await p.eval("[...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent.includes('Cerca gli indirizzi')).click()");
       await p.until("!document.querySelector('main progress') && !__t.text().includes('non sono ancora stati cercati') && document.querySelectorAll('.leaflet-container .map-dot').length > 1", 'indirizzi sulla mappa', 60000);
       check(await p.eval("document.querySelectorAll('.leaflet-container .map-dot-comune').length") > 0 && await p.eval("document.querySelectorAll('.leaflet-container .map-dot-civico').length") > 0, 'mappa: civico e solo comune hanno segni diversi');
-      check(await p.eval("[...document.querySelectorAll('.map-dot-many')].every((x) => Number(x.textContent) > 1)"), 'mappa: il segno dice quanti indirizzi contiene');
+      check(await p.eval("(() => { const many = [...document.querySelectorAll('.leaflet-container .map-dot-many')]; return many.length > 0 && many.every((x) => Number(x.textContent) > 1); })()"), 'mappa: il segno dice quanti indirizzi contiene');
       check(askedMap.every((u) => !/PRT|IT001E|cognome|SRL/i.test(decodeURIComponent(u))), 'mappa: escono solo gli indirizzi', askedMap[0]);
       check(await p.eval("document.querySelectorAll('.leaflet-container .map-dot-privati').length") > 0 && await p.eval("document.querySelectorAll('.leaflet-container .map-dot-aziende, .leaflet-container .map-dot-misti').length") > 0, 'mappa: privati e aziende hanno colori diversi');
       check(await p.eval("(() => { const b = document.querySelector('.leaflet-container').getBoundingClientRect(); return [...document.querySelectorAll('.leaflet-marker-icon')].every((x) => { const r = x.getBoundingClientRect(); return r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom; }); })()"), 'mappa: si apre con tutti i punti in vista');
@@ -1261,6 +1289,145 @@ try {
       for (const c of made) await R.call('DELETE', `/api/clients/${c.id}`);
     }),
 
+    group('Recapiti, cronologia, utenti', async () => {
+      // Un agente suo, così gli elenchi hanno solo questi clienti, e un amministratore per la tabella degli utenti
+      const make = async (username, role) => {
+        const { user } = (await A.call('POST', '/api/users', { username, password: 'AgenteProva2027', fullName: `Prova ${username}`, roleId: await roleId(A, role) })).body;
+        const s = session(srv.base, 'UiTest/1.0');
+        await s.login(username, 'AgenteProva2027', PASSWORD);
+        return { s, id: user.id };
+      };
+      const { s: F, id: agentId } = await make('fissi', 'agent');
+      await make('tabella', 'admin');
+      const home = (await F.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'CASALINGO', nome: 'PIERO', telefonoFisso: '0376 111222 / 0376 333444', docScadenza: localDay(1) })).body.client;
+      const firm = (await F.call('POST', '/api/clients', { clientType: 'BUSINESS', ragioneSociale: 'DITTA SENZA CELLULARE', telAziendale: '02 5556667', telefonoFisso: '02 9999999' })).body.client;
+      const made = (await F.call('POST', '/api/contracts', { clientId: home.id, supplierId: suppliers[0].id, commodity: 'LUCE', status: 'ATTIVO', signDate: localDay(-700), activationDate: localDay(-690), expiryDate: localDay(10) })).status;
+      check(made < 300, 'recapiti: pratica in scadenza di prova', String(made));
+
+      const p = await controlledPage('fissi');
+      /** Nella riga (o scheda) del cliente: numero scritto, Chiama sul fisso, WhatsApp e Telegram spenti. */
+      const landline = async (where, name, tel, shown) => {
+        const found = await p.until(`(() => {
+          const call = document.querySelector('main a[aria-label="Chiama: ${name}"]');
+          if (!call) return null;
+          const bar = call.closest('[role=group]');
+          return [call.getAttribute('href'), ...['WhatsApp', 'Telegram'].map((c) => bar.querySelector('[aria-label^="' + c + '"]').getAttribute('aria-disabled'))].join();
+        })()`, `${where}: Chiama per ${name}`, 5000).catch((e) => e.message);
+        check(found === `${tel},true,true`, `${where}: senza cellulare Chiama usa il fisso, WhatsApp e Telegram spenti`, found);
+        if (shown) check(await p.eval(`[...document.querySelectorAll('main a[href="${tel}"]')].some((a) => a.textContent === '${shown}')`), `${where}: il numero fisso è scritto`);
+      };
+      for (const [where, url, shown] of [['elenco clienti', '/clienti', true], ['scadenzario', '/pratiche/scadenze'], ['oggi', '/'], ['scheda cliente', `/clienti/${home.id}`, true]]) {
+        await p.goto(srv.base + url);
+        await landline(where, 'CASALINGO PIERO', 'tel:0376111222', shown && '0376 111222');
+      }
+      await p.goto(`${srv.base}/clienti`);
+      await landline('elenco clienti, azienda', 'DITTA SENZA CELLULARE', 'tel:025556667', '02 5556667');
+
+      // Nota dopo la telefonata: chiudendo si chiede solo se è scritta
+      const mobile = (await F.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'CHIAMATO', nome: 'PAOLO', cellulare: '333 7654321' })).body.client;
+      await p.goto(`${srv.base}/clienti/${mobile.id}`);
+      await p.eval("document.addEventListener('click', (e) => { if (e.target.closest('a[href^=\"tel:\"]')) e.preventDefault(); }, true)");
+      const closed = "!document.querySelector('dialog[open]')";
+      const asks = "!!document.querySelector('dialog[role=alertdialog]')";
+      const call = async () => { await p.click('link', 'Chiama: '); await p.until("!!__t.field('Nota (facoltativa)')", 'nota della telefonata'); };
+      await call();
+      await p.press('Escape');
+      await p.until(`${closed} || ${asks}`, 'chiusura');
+      check(await p.eval(closed), 'telefonata senza nota: si chiude senza domande');
+      for (const [label, leave] of [['Esc', () => p.press('Escape')], ['Non registrare', () => p.click('button', 'Non registrare')], ['X', () => p.click('button', 'Chiudi')]]) {
+        await call();
+        await p.fill('Nota (facoltativa)', 'Richiama giovedì');
+        await leave();
+        await p.until(`${closed} || ${asks}`, 'chiusura o domanda');
+        const asked = await p.eval(asks);
+        check(asked, `nota della telefonata, ${label}: prima di perderla si chiede`);
+        if (!asked) continue;
+        await p.click('button', 'Annulla');
+        await p.until(`!${asks}`, 'domanda chiusa');
+        check(await p.eval("__t.field('Nota (facoltativa)').value === 'Richiama giovedì'"), `nota della telefonata, ${label}: annullando resta scritta`);
+        await p.press('Escape');
+        await p.until(asks, 'domanda');
+        await p.click('button', 'Chiudi senza salvare');
+        await p.until(closed, 'pannello chiuso');
+      }
+
+      // Cronologia: tutti i tipi che il programma scrive e una riga quando non c'è nulla da mostrare
+      await p.goto(`${srv.base}/clienti/${firm.id}/cronologia`);
+      const types = await p.eval("[...__t.field('Tipo di evento').options].map((o) => o.value).filter(Boolean).sort().join()");
+      check(types === 'AGGIORNAMENTO_PORTALE,ATTIVAZIONE,KO,NOTA,PAGAMENTO,PDF_GENERATO,PDF_IMPORTATO,SUBENTRO,SWITCH_FIRMATO,VOLTURA', 'cronologia: nel filtro tutti i tipi di evento', types);
+      const says = (text) => p.until(`__t.text().includes('${text}')`, text, 4000).then(() => true, () => false);
+      await p.choose('Tipo di evento', 'NOTA');
+      await p.choose('Tipo di evento', 'PDF_GENERATO');
+      check(await says('Nessun evento con questi filtri'), 'cronologia: nessun evento con i filtri scelti, detto');
+      for (const e of (await F.call('GET', `/api/clients/${firm.id}`)).body.timeline) await F.call('DELETE', `/api/clients/${firm.id}/timeline/${e.id}`);
+      await p.goto(`${srv.base}/clienti/${firm.id}/cronologia`);
+      check(await says('Ancora nessun evento in cronologia'), 'cronologia vuota: detto');
+
+      // La notifica di errore non copre il Salva della scheda, a nessuna larghezza
+      for (const width of [390, 1024, 1280, 1440]) {
+        await p.size(width, width === 390 ? 780 : 850, 1, width === 390);
+        await p.goto(`${srv.base}/clienti/${home.id}`);
+        await p.eval('window.__fail = /^PUT .api.clients/; true');
+        await p.fill('Note', `prova ${width}`);
+        await p.click('button', 'Salva');
+        await p.click('button', 'Salva comunque');
+        await p.until("!!document.querySelector('[role=alert] button[aria-label=\"Chiudi notifica\"]')", 'notifica di errore');
+        const free = `(() => {
+          const save = [...document.querySelectorAll('main form button[type=submit]')].find((x) => x.textContent.includes('Salva'));
+          const s = save.getBoundingClientRect();
+          const t = document.querySelector('[role=alert] button[aria-label="Chiudi notifica"]').parentElement.getBoundingClientRect();
+          const apart = t.right <= s.left || t.left >= s.right || t.bottom <= s.top || t.top >= s.bottom;
+          return apart && save.contains(document.elementFromPoint(s.x + s.width / 2, s.y + s.height / 2)) && t.top >= 0 && t.bottom <= innerHeight;
+        })()`;
+        await p.settled();
+        check(await p.eval(free), `notifica di errore a ${width} px: Salva resta libero`);
+        await p.eval("document.querySelector('[data-toast-above], main form').closest('form').scrollIntoView({ block: 'end' })");
+        await p.settled();
+        check(await p.eval(free), `notifica di errore a ${width} px, in fondo alla scheda: Salva resta libero`);
+      }
+      check(p.errors.length === 0, 'recapiti e cronologia: nessun errore JavaScript', p.errors[0]);
+
+      // Utenti: tutti i pulsanti in vista senza scorrere di lato
+      const t = await browser.newPage();
+      await t.signIn(srv.base, 'tabella', PASSWORD);
+      for (const width of [1280, 1440]) {
+        await t.size(width, 850);
+        await t.goto(`${srv.base}/impostazioni/utenti`);
+        await t.until("document.querySelectorAll('main tbody tr').length > 3", 'elenco utenti');
+        const cut = await t.eval(`(() => {
+          let box = document.querySelector('main table').parentElement;
+          while (getComputedStyle(box).overflowX === 'visible') box = box.parentElement;
+          const edge = box.getBoundingClientRect().right;
+          return [...box.querySelectorAll('tbody button')].filter((b) => b.getClientRects().length && b.getBoundingClientRect().right > edge + 1).length + ' | ' + (box.scrollWidth - box.clientWidth);
+        })()`);
+        check(cut === '0 | 0', `utenti a ${width} px: pulsanti tutti in vista senza scorrere`, cut);
+      }
+      await t.click('button', 'Altre azioni per Prova fissi');
+      await t.until("!!__t.button('Disattiva')", 'menu aperto');
+      check(await t.eval("['Reset password', 'Disattiva', 'Elimina'].every((x) => !!__t.button(x))"), 'utenti: password, disattiva ed elimina in «Altre azioni»');
+
+      // Fornitori senza elenco del mandato: se il catalogo non si carica lo si dice
+      const { agency } = (await A.call('POST', '/api/mandates/agencies', { name: 'Agenzia senza elenco', supplierIds: [] })).body;
+      const { mandate } = (await A.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: agency.id, userId: agentId })).body;
+      const m = await controlledPage('fissi');
+      await m.cmd('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__fail = /^GET .api.suppliers$/' });
+      await m.goto(`${srv.base}/provvigioni/mandati`);
+      const alert = "[...document.querySelectorAll('main [role=alert]')].some((e) => e.textContent.includes('Errore di prova'))";
+      const told = await m.until(alert, 'errore del catalogo', 5000).then(() => true, () => false);
+      check(told, 'piani dei mandati: elenco fornitori non caricato, detto');
+      if (told) {
+        await m.eval('window.__fail = null');
+        await m.click('button', 'Riprova');
+        await m.until(`!(${alert})`, 'errore sparito');
+        await m.click('button', 'Nuovo importo');
+        await m.until("(__t.field('Fornitore')?.options.length || 0) > 1", 'fornitori nel modulo', 5000);
+        check(true, 'piani dei mandati: Riprova carica i fornitori');
+      }
+
+      await A.call('DELETE', `/api/mandates/${mandate.id}`);
+      for (const c of [home, firm, mobile]) await F.call('DELETE', `/api/clients/${c.id}`);
+    }),
+
     group('Aggiornamenti non riusciti', async () => {
       const p = await controlledPage('imprevisti');
       const fail = (re) => p.eval(`window.__fail = ${re}; true`);
@@ -1343,7 +1510,8 @@ try {
       await A.call('POST', '/api/users', { username: 'smemorato', password: 'AgenteProva2027', fullName: 'Ugo Smemorato' });
       await p.goto(`${srv.base}/impostazioni/utenti`);
       await fail('/^GET .api.users$/');
-      await p.eval("[...[...document.querySelectorAll('main tbody tr')].find((r) => r.textContent.includes('Ugo Smemorato')).querySelectorAll('button')].find((b) => b.textContent.includes('Reset password')).click()");
+      await p.click('button', 'Altre azioni per Ugo Smemorato');
+      await p.click('button', 'Reset password');
       await p.click('button', 'Conferma');
       const both = (text) => `[...document.querySelectorAll('main [role=alert]')].some((e) => e.textContent.includes('Errore di prova')) && [...document.querySelectorAll('main [role=status]')].some((e) => /${text}/.test(e.textContent))`;
       await p.until(both('Nuova password provvisoria per smemorato: .{10} '), 'password generata ed errore insieme');
@@ -2014,6 +2182,10 @@ try {
       const logoFile = path.join(DATA, 'logo-prova.svg');
       fs.writeFileSync(logoFile, '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="60"><rect width="80" height="60" fill="#0a7"/></svg>');
       await p.goto(`${srv.base}/offerte/regole`);
+      const current = () => p.eval("[...document.querySelectorAll('main button[aria-current=true]')].map((b) => b.textContent).join()");
+      await p.eval("[...document.querySelectorAll('main button')].find((b) => b.textContent.includes('Beta Gas')).click()");
+      await p.until("document.querySelector('main')?.textContent.includes('Beta Gas')", 'fornitore scelto');
+      check((await current()).includes('Beta Gas') && await p.eval("document.querySelectorAll('main button[aria-current]').length === 1"), 'regole: il fornitore scelto è detto ai lettori di schermo', await current());
       await p.upload('main input[type=file][accept*=svg]', [logoFile]);
       await p.until("document.querySelectorAll('main img[src*=\"/api/suppliers/logo/\"]').length >= 2 && [...document.querySelectorAll('main img[src*=\"/api/suppliers/logo/\"]')].some((i) => i.naturalWidth === 80)", 'logo del fornitore');
       await p.click('button', 'Togli il logo');

@@ -151,8 +151,8 @@ export function validateCF(v?: string | null): CfResult {
   const sex: 'M' | 'F' = dd > 40 ? 'F' : 'M';
   if (dd > 40) dd -= 40;
   if (dd < 1 || dd > 31) return { empty: false, ok: false };
-  const curY = new Date().getFullYear() % 100;
-  const yyyy = yy <= curY ? 2000 + yy : 1900 + yy;
+  // Il codice fiscale ha solo due cifre dell'anno: chi nel 2000 sarebbe minorenne è nato nel 1900
+  const yyyy = new Date(2018 + yy, mm - 1, dd) > new Date() ? 1900 + yy : 2000 + yy;
   return { empty: false, ok: true, cf, dd, mm, yyyy, sex, belf: cf.slice(11, 15) };
 }
 

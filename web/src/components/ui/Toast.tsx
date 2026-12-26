@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
 import { tr } from '../../i18n';
@@ -18,6 +18,42 @@ const ToastContext = createContext<ToastApi>({ success: () => {}, error: () => {
 const AUTO_CLOSE_MS = 4500;
 const MAX_VISIBLE = 4;
 
+/** Distanza dal fondo dello schermo (bottom-4) e da una barra che le notifiche scavalcano, in pixel. */
+const EDGE = 16;
+const GAP = 8;
+
+/** Sposta le notifiche sopra le barre con pulsanti fisse in fondo (`data-toast-above`, es. il salvataggio della scheda), seguendole. */
+function useAboveBars(box: React.RefObject<HTMLDivElement | null>, active: boolean) {
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || !active) return;
+    const place = () => {
+      // Il confronto è con il posto di sempre, non con quello attuale: così non rimbalzano
+      const low = window.innerHeight - EDGE;
+      const { left, right, height } = el.getBoundingClientRect();
+      let bottom = 0;
+      for (const bar of document.querySelectorAll('[data-toast-above]')) {
+        const r = bar.getBoundingClientRect();
+        if (r.top < low && r.bottom > low - height && r.left < right && r.right > left) bottom = Math.max(bottom, window.innerHeight - r.top + GAP);
+      }
+      const value = bottom ? `${Math.round(bottom)}px` : '';
+      if (el.style.bottom !== value) el.style.bottom = value;
+    };
+    place();
+    // La barra compare con la prima modifica e si muove con lo scorrimento
+    const changes = new MutationObserver(place);
+    changes.observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => {
+      changes.disconnect();
+      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
+      el.style.bottom = '';
+    };
+  }, [box, active]);
+}
+
 /**
  * Notifiche brevi in basso a destra (lotto v11, U4): sostituiscono i riquadri verdi/rossi in cima alle pagine,
  * lontani dal pulsante premuto. Con una finestra aperta stanno dentro di essa, altrimenti resterebbero coperte,
@@ -28,6 +64,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const seq = useRef(0);
   const dialog = useTopDialog();
+  const box = useRef<HTMLDivElement>(null);
+  // Dentro una finestra la pagina sotto è coperta: le sue barre non contano
+  useAboveBars(box, items.length > 0 && !dialog);
 
   const close = useCallback((id: number) => setItems((prev) => prev.filter((t) => t.id !== id)), []);
   const push = useCallback((kind: ToastKind, text: string) => {
@@ -45,7 +84,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      {createPortal(<div className={`fixed ${dialog ? 'top-4 sm:top-auto sm:bottom-4 left-4' : 'bottom-4 right-4'} z-[60] flex flex-col gap-2 w-[min(92vw,380px)] pointer-events-none`} aria-live="polite" aria-relevant="additions">
+      {createPortal(<div ref={box} className={`fixed ${dialog ? 'top-4 sm:top-auto sm:bottom-4 left-4' : 'bottom-4 right-4'} z-[60] flex flex-col gap-2 w-[min(92vw,380px)] pointer-events-none`} aria-live="polite" aria-relevant="additions">
         {items.map((t) => <ToastView key={t.id} item={t} onClose={() => close(t.id)} />)}
       </div>, dialog ?? document.body)}
     </ToastContext.Provider>

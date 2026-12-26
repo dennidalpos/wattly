@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Copy, CopyPlus, Pencil, Plus, Trash2, Wand2 } from 'lucide-react';
 import { api, ApiError, can } from '../../api/client';
@@ -7,7 +7,7 @@ import { useRememberedFilter } from '../../context/PreferencesContext';
 import { fmtDate, fmtEuro } from '../../lib/format';
 import { ColumnPicker } from '../ui/ColumnPicker';
 import { useConfirm } from '../ui/ConfirmDialog';
-import { Button, DataTable, EmptyState, Field, IconButton, Input, Select, SidePanel, useDataTable, useFormSnapshot, useToast, type DataColumn, CardHeader, cardClass } from '../ui';
+import { Button, DataTable, EmptyState, Field, IconButton, Input, Select, LoadError, SidePanel, useDataTable, useFormSnapshot, useToast, type DataColumn, CardHeader, cardClass } from '../ui';
 import { tr } from '../../i18n';
 import { channelLabel } from '../records/StatusBadge';
 
@@ -54,9 +54,12 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
   const { plans, mandates } = data;
   // Un'agenzia senza elenco fornitori li ammette tutti: serve il catalogo
   const needsCatalog = mandates.some((m) => m.suppliers.length === 0);
-  useEffect(() => {
-    if (needsCatalog) api<{ suppliers: Array<{ id: number; name: string }> }>('/api/suppliers').then((r) => setSuppliers(r.suppliers)).catch(() => setSuppliers([]));
-  }, [needsCatalog]);
+  const [supplierError, setSupplierError] = useState('');
+  const loadSuppliers = useCallback(() => {
+    setSupplierError('');
+    api<{ suppliers: Array<{ id: number; name: string }> }>('/api/suppliers').then((r) => setSuppliers(r.suppliers)).catch((e) => setSupplierError((e as Error).message));
+  }, []);
+  useEffect(() => { if (needsCatalog) loadSuppliers(); }, [needsCatalog, loadSuppliers]);
 
   const mandate = mandates.some((m) => String(m.id) === savedMandate) ? savedMandate : '';
   const mandateText = (m: ManualMandate) => `${canAll && m.userName ? `${m.userName} · ` : ''}${m.label}${m.status !== 'ATTIVO' ? ` (${tr(m.status).toLowerCase()})` : ''}`;
@@ -194,6 +197,7 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
           </>
         )}
       />
+      {supplierError && <LoadError message={supplierError} onRetry={loadSuppliers} />}
       <div className="overflow-x-auto">
         {mandates.length === 0 ? (
           <p className="p-4 text-xs text-muted">
@@ -230,6 +234,7 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
         >
           {form && (
             <form id="mandate-plan-form" onSubmit={save} className="grid grid-cols-2 gap-3">
+              {supplierError && <div className="col-span-2"><LoadError message={supplierError} onRetry={loadSuppliers} /></div>}
               <Field label={tr('Mandato')} error={errors.mandateId} className="col-span-2">
                 <Select required disabled={form.id != null} value={form.mandateId} onChange={(e) => {
                   const list = suppliersOf(e.target.value);

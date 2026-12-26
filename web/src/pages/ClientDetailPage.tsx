@@ -4,6 +4,7 @@ import { ArrowLeft, Check, ChevronDown, Copy, FileText, Trash2 } from 'lucide-re
 import { api } from '../api/client';
 import { useConfirm } from '../components/ui/ConfirmDialog';
 import { ContactBar, EmailLink, PhoneLinks } from '../components/records/ContactLinks';
+import { callNumber } from '@shared/contact';
 import { ClientTypeLabel } from '../components/records/StatusBadge';
 import { Menu, MenuItem, Button, buttonClass, LoadError, PageSkeleton, TabBar, tabClass, useAllowLeave, useGuardedLink, useToast, useUnsavedChanges, useUnsavedLabels } from '../components/ui';
 import { fmtDate } from '../lib/format';
@@ -143,6 +144,9 @@ export function ClientDetailPage() {
   if (!data) return <PageSkeleton label={tr('Caricamento scheda cliente…')} />;
 
   const phone = data.client.cellulare || data.client.rappCellulare;
+  const { telefonoFisso, telAziendale } = data.client;
+  const landline = data.client.clientType === 'PRIVATE' ? telefonoFisso || telAziendale : telAziendale || telefonoFisso;
+  const shownPhone = callNumber(phone, landline) || phone || landline;
   const email = data.client.email || data.client.emailAmm;
 
   return (
@@ -158,9 +162,9 @@ export function ClientDetailPage() {
               <ClientTypeLabel type={data.client.clientType} /> · {tr('Agente titolare:')} {data.agent?.fullName || 'N/D'}
             </p>
             <div className="text-xs flex flex-wrap items-center gap-x-3">
-              {phone && <span><PhoneLinks value={phone} /></span>}
+              {shownPhone && <span><PhoneLinks value={shownPhone} /></span>}
               <EmailLink value={email} />
-              <span className="-ml-1.5 max-md:-ml-2"><ContactBar clientId={clientId} name={data.client.displayName} phone={phone} email={email} onLogged={() => void reload()} /></span>
+              <span className="-ml-1.5 max-md:-ml-2"><ContactBar clientId={clientId} name={data.client.displayName} phone={phone} landline={landline} email={email} onLogged={() => void reload()} /></span>
             </div>
           </div>
         </div>

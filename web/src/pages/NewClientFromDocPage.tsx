@@ -9,6 +9,7 @@ import { validateCF, validateIBAN, validatePIVA } from '@shared/validators';
 import { missingLabels, useConfirmMissing } from '../components/records/useConfirmMissing';
 import { Notice, Button, Field, fieldErrorClass, IconButton, Input, Select, useAllowLeave, useToast, useUnsavedChanges, CardHeader, PageHeader, cardClass } from '../components/ui';
 import { EXAMPLE } from '../lib/examples';
+import { ID_DOC_CATEGORY_OF } from '../components/files/Attachments';
 import { tr } from '../i18n';
 
 interface SpDraft {
@@ -207,6 +208,8 @@ export function NewClientFromDocPage() {
     try {
       const fd = new FormData();
       if (file) fd.append('file', file);
+      // Un documento d'identità si archivia come tale, anche con forniture scritte a mano
+      if (res?.analysis?.docKind === 'CARTA_IDENTITA') fd.append('category', ID_DOC_CATEGORY_OF[client.docTipo] || 'CI_FRONTE_RETRO');
       const body: Record<string, string> = {};
       for (const [k, v] of Object.entries(client)) if (v !== '') body[k] = v;
       if (!isPriv) { delete body.cognome; delete body.nome; }

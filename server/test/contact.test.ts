@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { channelHref, clientMessage, documentsToAsk, mailAddress, mobileNumber, phoneNumbers, telHref } from '../../shared/src/contact.js';
+import { callNumber, channelHref, clientMessage, documentsToAsk, mailAddress, mobileNumber, phoneNumbers, telHref } from '../../shared/src/contact.js';
 import { CLIENT_TO_COMPLETE } from '../../shared/src/missing-data.js';
 
 test('cellulare: prefisso aggiunto solo se manca, fissi esclusi', () => {
@@ -25,6 +25,12 @@ test('barra: divide due numeri interi, non il prefisso dal resto', () => {
   assert.equal(mobileNumber('333 1234567/12'), '393331234567');
   assert.equal(mobileNumber('0376/123456 / 333/1234567'), '393331234567');
   assert.equal(channelHref('whatsapp', { phone: '333/1234567' }, ''), 'https://wa.me/393331234567');
+});
+
+test('numero da chiamare: il cellulare, altrimenti il fisso', () => {
+  assert.equal(callNumber('333 1234567', '0376 123456'), '333 1234567');
+  for (const empty of [null, '', '-']) assert.equal(callNumber(empty, '0376 123456'), '0376 123456');
+  assert.equal(callNumber(null, null), null);
 });
 
 test('link dei canali: testo codificato, null senza recapito', () => {

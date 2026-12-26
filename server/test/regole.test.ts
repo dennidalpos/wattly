@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import { after, describe, test } from 'node:test';
 
 // Database temporaneo: alcuni moduli aprono il DB al caricamento
@@ -89,6 +90,27 @@ describe('validazioni', () => {
     assert.equal(v.validateProv('MN'), true);
     assert.equal(v.validateEmail('a@example.com'), true);
     assert.equal(v.validateEmail('a@b'), false);
+  });
+});
+
+describe('anno di nascita dal codice fiscale', () => {
+  // Nato `years` anni fa, spostato di `days` giorni
+  const born = (years: number, days = 0) => {
+    const now = new Date();
+    const d = new Date(now.getFullYear() - years, now.getMonth(), now.getDate() + days);
+    return { year: d.getFullYear(), cf: v.computeCF('Rossi', 'Maria', 'F', `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, 'H501') };
+  };
+  const cases = () => [[born(100), 0], [born(99, -40), 0], [born(18), 0], [born(30), 0], [born(18, 1), -100], [born(10), -100]] as const;
+
+  test('chi sarebbe minorenne è nato un secolo prima', () => {
+    for (const [c, shift] of cases()) assert.equal(v.validateCF(c.cf).yyyy, c.year + shift, c.cf);
+  });
+  test('anche nei moduli PDF', async () => {
+    // @ts-expect-error ESM mjs module
+    const { buildPdfValidationJs } = await import('../src/pdf/build-moduli-v3.mjs');
+    const sandbox: { _isValidCF?: (cf: string) => { yyyy: number } } = {};
+    vm.runInNewContext(buildPdfValidationJs(''), sandbox);
+    for (const [c, shift] of cases()) assert.equal(sandbox._isValidCF!(c.cf).yyyy, c.year + shift, c.cf);
   });
 });
 

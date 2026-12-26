@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { CONTACT_COLUMNS } from '../services/clients/client-contact.js';
+import { CONTACT_COLUMNS, contactColumns } from '../services/clients/client-contact.js';
 import { sqlite } from '../db/connection.js';
 import { can, canAccessAll, requireAuth, type AuthUser } from '../middleware/auth.js';
 import { endingMandates, endingRecordFiles } from '../services/suppliers/supplier-info.js';
@@ -195,8 +195,7 @@ dashboardRouter.get('/today', (req, res) => {
   // 4. Documenti d'identità in scadenza
   const docs = sqlite
     .prepare(
-      `SELECT c.id as clientId, c.display_name as cliente, (SELECT COALESCE(NULLIF(TRIM(cl.cellulare), ''), cl.rapp_cellulare) FROM clients cl WHERE cl.id = c.id) as contactPhone,
-              COALESCE(NULLIF(TRIM(c.email), ''), c.email_amm) as contactEmail, CASE WHEN c.client_type = 'PRIVATE' THEN c.doc_scadenza ELSE COALESCE(c.rapp_doc_scadenza, c.doc_scadenza) END as scadenza
+      `SELECT c.id as clientId, c.display_name as cliente, ${contactColumns('c')}, CASE WHEN c.client_type = 'PRIVATE' THEN c.doc_scadenza ELSE COALESCE(c.rapp_doc_scadenza, c.doc_scadenza) END as scadenza
        FROM clients c WHERE CASE WHEN c.client_type = 'PRIVATE' THEN c.doc_scadenza ELSE COALESCE(c.rapp_doc_scadenza, c.doc_scadenza) END IS NOT NULL AND CASE WHEN c.client_type = 'PRIVATE' THEN c.doc_scadenza ELSE COALESCE(c.rapp_doc_scadenza, c.doc_scadenza) END <= ?${cScope}
        ORDER BY scadenza ASC LIMIT 20`
     )

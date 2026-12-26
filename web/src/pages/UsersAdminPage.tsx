@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { KeyRound, Pencil, Plus, Shield, Trash2, UserPlus, X } from 'lucide-react';
+import { KeyRound, MoreHorizontal, Pencil, Plus, Power, Shield, Trash2, UserPlus, X } from 'lucide-react';
 import { api, ApiError, can, type Permission, fieldErrorOf } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { fmtDateTime } from '../context/PortalContext';
 import { ColumnPicker } from '../components/ui/ColumnPicker';
-import { Notice, Checkbox, Button, DataTable, Field, IconButton, Input, SearchInput, Select, SidePanel, Textarea, useDataTable, useFormSnapshot, useToast, type DataColumn, CardHeader, cardClass, LoadError, PageSkeleton } from '../components/ui';
+import { Menu, MenuItem, Notice, Checkbox, Button, DataTable, Field, IconButton, Input, SearchInput, Select, SidePanel, Textarea, useDataTable, useFormSnapshot, useToast, type DataColumn, CardHeader, cardClass, LoadError, PageSkeleton } from '../components/ui';
 import { useConfirm } from '../components/ui/ConfirmDialog';
 import { countClients, countContracts, countMandates } from '../lib/format';
 import { tr } from '../i18n';
@@ -423,7 +423,8 @@ export function UsersAdminPage() {
         : <span className="text-muted">{u.mandates ? tr('nessuno') : tr('nessun mandato')}</span>)
     },
     { key: 'portfolio', label: tr('Portafoglio'), className: 'text-slate-600', sortValue: (u) => u.clients ?? 0, render: (u) => [countClients(u.clients ?? 0), countContracts(u.contracts ?? 0), countMandates(u.mandates ?? 0)].join(', ') },
-    { key: 'portal', label: tr('Portale'), className: 'text-slate-600', sortValue: (u) => u.lastPortalSync || '', render: (u) => (u.portalAccounts ? tr('collegato · {{lastPortalSync}}', { lastPortalSync: fmtDateTime(u.lastPortalSync) }) : '—') },
+    // Nascosta all'inizio: con i pulsanti della riga la tabella sta nello schermo senza scorrere di lato
+    { key: 'portal', label: tr('Portale'), defaultVisible: false, className: 'text-slate-600', sortValue: (u) => u.lastPortalSync || '', render: (u) => (u.portalAccounts ? tr('collegato · {{lastPortalSync}}', { lastPortalSync: fmtDateTime(u.lastPortalSync) }) : '—') },
     {
       key: 'status', label: tr('Stato'), sortValue: (u) => (u.active ? 0 : 1),
       render: (u) => (
@@ -438,13 +439,15 @@ export function UsersAdminPage() {
       render: (u) => (!manageable(u) ? <span className="text-muted">{tr('Non gestibile con il tuo ruolo')}</span> : (
         <>
           <Button onClick={() => setPanel({ user: u })} size="xs"><Pencil className="w-3 h-3" /> {tr('Scheda')}</Button>
-          {(u.id === me?.id || can(me, 'clients.all')) && <Button onClick={() => resetPassword(u)} size="xs"><KeyRound className="w-3 h-3" /> {tr('Reset password')}</Button>}
-          {u.id !== me?.id && (
-            <Button onClick={() => patch(u, { active: !u.active }, u.active ? tr('Utente disattivato.') : tr('Utente riattivato.'))} size="xs">
-              {u.active ? tr('Disattiva') : tr('Riattiva')}
-            </Button>
-          )}
-          {u.id !== me?.id && <IconButton danger onClick={() => void removeUser(u)} title={tr('Elimina')} label={tr('Elimina {{label}}', { label: u.fullName })}><Trash2 className="w-3.5 h-3.5" /></IconButton>}
+          <Menu label={tr('Altre azioni per {{label}}', { label: u.fullName })} size="xs" trigger={<MoreHorizontal className="w-4 h-4" aria-hidden="true" />}>
+            {(u.id === me?.id || can(me, 'clients.all')) && <MenuItem onClick={() => void resetPassword(u)} icon={<KeyRound className="w-4 h-4" aria-hidden="true" />}>{tr('Reset password')}</MenuItem>}
+            {u.id !== me?.id && (
+              <MenuItem onClick={() => void patch(u, { active: !u.active }, u.active ? tr('Utente disattivato.') : tr('Utente riattivato.'))} icon={<Power className="w-4 h-4" aria-hidden="true" />}>
+                {u.active ? tr('Disattiva') : tr('Riattiva')}
+              </MenuItem>
+            )}
+            {u.id !== me?.id && <MenuItem danger onClick={() => void removeUser(u)} icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}>{tr('Elimina')}</MenuItem>}
+          </Menu>
         </>
       ))
     }

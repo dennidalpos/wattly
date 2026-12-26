@@ -24,6 +24,7 @@ export interface ContractRow {
   clientName: string;
   clientType: string;
   contactPhone: string | null;
+  contactLandline: string | null;
   contactEmail: string | null;
   podPdr: string | null;
   supplierName: string;

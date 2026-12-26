@@ -10,6 +10,7 @@ import { ClientTypeLabel } from '../components/records/StatusBadge';
 import { CommodityBadge } from '../components/records/CommodityBadge';
 import { MapButton } from '../components/address/AddressMap';
 import { ContactBar, EmailLink, PhoneLinks } from '../components/records/ContactLinks';
+import { callNumber } from '@shared/contact';
 import { ColumnPicker } from '../components/ui/ColumnPicker';
 import { useAuth } from '../context/AuthContext';
 import { Button, buttonClass, DataTable, DateText, EmptyState, Field, fieldErrorClass, FilterBar, Input, LoadError, PageHeader, Select, SidePanel, useAllowLeave, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
@@ -29,6 +30,7 @@ interface ClientListRow {
   email: string | null;
   /** Recapiti da usare: del cliente o, se mancano, del rappresentante. */
   contactPhone: string | null;
+  contactLandline: string | null;
   contactEmail: string | null;
   docScadenza: string | null;
   agentName: string | null;
@@ -166,16 +168,19 @@ export function ClientsPage() {
       render: (c) => <span title={c.podPdrList || ''}>{c.podPdrList || <span className="text-muted">—</span>}</span>
     },
     {
-      key: 'contacts', card: 'line', label: tr('Contatti'), sortValue: (c) => c.contactPhone || c.contactEmail || '',
-      render: (c) => (
-        <>
-          <div className="-my-1 flex flex-wrap items-center gap-x-1.5 md:max-w-32 min-[87.5rem]:max-w-none">
-            <span>{c.contactPhone ? <PhoneLinks value={c.contactPhone} area="md:pt-1.5 md:-mt-1.5" /> : '—'}</span>
-            <ContactBar clientId={c.id} name={c.displayName} phone={c.contactPhone} email={c.contactEmail} />
-          </div>
-          {c.contactEmail && <div className="max-md:hidden md:max-w-32 min-[87.5rem]:max-w-48"><EmailLink value={c.contactEmail} area="md:pb-1.5 md:-mb-1.5" /></div>}
-        </>
-      )
+      key: 'contacts', card: 'line', label: tr('Contatti'), sortValue: (c) => c.contactPhone || c.contactLandline || c.contactEmail || '',
+      render: (c) => {
+        const shown = callNumber(c.contactPhone, c.contactLandline) || c.contactPhone || c.contactLandline;
+        return (
+          <>
+            <div className="-my-1 flex flex-wrap items-center gap-x-1.5 md:max-w-32 min-[87.5rem]:max-w-none">
+              <span>{shown ? <PhoneLinks value={shown} area="md:pt-1.5 md:-mt-1.5" /> : '—'}</span>
+              <ContactBar clientId={c.id} name={c.displayName} phone={c.contactPhone} landline={c.contactLandline} email={c.contactEmail} />
+            </div>
+            {c.contactEmail && <div className="max-md:hidden md:max-w-32 min-[87.5rem]:max-w-48"><EmailLink value={c.contactEmail} area="md:pb-1.5 md:-mb-1.5" /></div>}
+          </>
+        );
+      }
     },
     { key: 'docScadenza', label: tr('Scad. documento'), defaultVisible: false, className: 'whitespace-nowrap', sortValue: (c) => c.docScadenza || '', render: (c) => <DateText value={c.docScadenza} relative warnDays={30} /> },
     { key: 'agentName', card: 'inline', label: tr('Agente'), defaultVisible: can(user, 'clients.all'), className: 'text-slate-600', sortValue: (c) => c.agentName || '', render: (c) => c.agentName || '—' }

@@ -223,7 +223,7 @@ I prezzi ibridi e fisso/variabile diventano *Mista*; un tipo prezzo non riconosc
 
 **Foto e scansioni**: "Nuovo cliente da bolletta" legge anche foto (JPG, PNG, HEIC, BMP, WEBP, pure girate) e PDF scansionati. La lettura
 avviene sul PC, senza servizi online, e può richiedere fino a un minuto. Dei PDF scansionati si leggono le prime 4 pagine; la pagina dice a che punto è la lettura, che si ferma se scegli un altro file o esci. Una foto HEIC si vede accanto ai dati come copia convertita, che non viene salvata. Qualche cifra può essere sbagliata: i dati vanno sempre confrontati con il documento.
-Se il documento è di un cliente che c'è già si può allegare alla sua scheda: una bolletta va tra le bollette, una carta d'identità tra gli altri documenti, perché una scansione può avere solo il fronte.
+Se il documento è di un cliente che c'è già si può allegare alla sua scheda: una bolletta va tra le bollette, una carta d'identità tra gli altri documenti, perché una scansione può avere solo il fronte. Creando un cliente nuovo da una carta d'identità, la scansione si archivia tra i documenti d'identità.
 
 **Dati tecnici letti dalla bolletta**: tensione, fasi, opzione oraria e categoria d'uso del gas (C1, C2, C3…) vengono proposti solo se la
 bolletta li riporta per intero. "BT" senza i volt, o un uso del gas tagliato, resta da scegliere a mano.
@@ -250,7 +250,7 @@ l'indirizzo, mai i campi con nome e codici del cliente (un nome dopo una virgola
 Il colore distingue privati, aziende e condomini; pieno è il civico, chiaro la sola via, vuoto il solo comune; il numero dice quanti indirizzi stanno nello stesso punto. Il civico si trova solo dove OpenStreetMap lo conosce.
 Con *Sposta il segno* si mette il punto a mano, e nessuna ricerca lo cambia più. Gli indirizzi non trovati con esattezza sono in *Da sanare*. Anche le immagini della mappa arrivano da OpenStreetMap. Si spegne tutto in **Impostazioni → Organizzazione**.
 
-**Contattare i clienti**: *Chiama*, *WhatsApp*, *Telegram* e *Mail* sono icone nella scheda, nell'elenco clienti, in *Oggi* e nello *Scadenzario*. Il messaggio
+**Contattare i clienti**: *Chiama*, *WhatsApp*, *Telegram* e *Mail* sono icone nella scheda, nell'elenco clienti, in *Oggi* e nello *Scadenzario*. Senza cellulare, *Chiama* usa il telefono fisso o aziendale; *WhatsApp* e *Telegram* chiedono un cellulare. Il messaggio
 (proposta, memo scadenza, documenti mancanti o testo libero) si apre già scritto e si può modificare; i file si scaricano e si allegano a mano.
 Un testo modificato non si sostituisce senza conferma, e il pannello chiede prima di chiudersi se non è stato copiato con *Copia testo*. Wattly non invia nulla da solo; dopo l'apertura chiede se annotare il contatto in cronologia.
 

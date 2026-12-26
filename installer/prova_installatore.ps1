@@ -48,9 +48,10 @@ $names = @(Get-ClientNames)
 Check ('PROVA INSTALLATORE' -in $names -and 'DOPO LA COPIA' -notin $names) 'tornati i dati della copia'
 
 Write-Host '--- Reinstallazione sopra, a gestionale acceso'
+$closed = Get-CloseCount
 Install-Wattly $Setup 'reinstallazione sopra'
 Check (Test-Stopped) 'gestionale chiuso prima di aggiornare'
-Check ((Get-CloseCount) -gt 0) 'chiusura ordinata chiesta dall''installatore'
+Check ((Get-CloseCount) -eq $closed + 1) 'chiusura ordinata chiesta dall''installatore'
 Check (-not (Test-Path "$data\wattly.db-wal")) 'database chiuso senza operazioni in sospeso'
 Start-FromLink "$menu\Wattly.lnk"
 Check ((Test-Login $password) -and 'PROVA INSTALLATORE' -in @(Get-ClientNames)) 'dati presenti dopo la reinstallazione'

@@ -1,6 +1,6 @@
 import React, { createContext, useContext } from 'react';
 import { Mail, MessageCircle, Phone, Send } from 'lucide-react';
-import { isPhone, mailAddress, mobileNumber, phoneNumbers, telHref, type Channel } from '@shared/contact';
+import { callNumber, isPhone, mailAddress, mobileNumber, phoneNumbers, telHref, type Channel } from '@shared/contact';
 import { useToast } from '../ui';
 import { tr } from '../../i18n';
 
@@ -25,12 +25,12 @@ export function EmailLink({ value, area = 'md:tap-link' }: { value?: string | nu
   return value.includes('@') ? <a href={`mailto:${value}`} title={value} className={`${LINK} ${area} max-w-full truncate align-bottom`}>{value}</a> : <>{value}</>;
 }
 
-export interface ContactTarget { clientId: number; name: string; phone?: string | null; email?: string | null; onLogged?: () => void }
+export interface ContactTarget { clientId: number; name: string; phone?: string | null; landline?: string | null; email?: string | null; onLogged?: () => void }
 
 export const CHANNEL_NAME: Record<Channel | 'call', string> = { call: tr('Chiama'), whatsapp: 'WhatsApp', telegram: 'Telegram', mail: tr('Mail') };
-export const channelMissing = (channel: Channel | 'call', { phone, email }: { phone?: string | null; email?: string | null }): string | null =>
+export const channelMissing = (channel: Channel | 'call', { phone, landline, email }: { phone?: string | null; landline?: string | null; email?: string | null }): string | null =>
   channel === 'mail' ? (mailAddress(email) ? null : tr('Manca un\'email valida nella scheda del cliente.'))
-    : channel === 'call' ? (phoneNumbers(phone).some(isPhone) ? null : tr('Manca il telefono nella scheda del cliente.'))
+    : channel === 'call' ? (callNumber(phone, landline) ? null : tr('Manca il telefono nella scheda del cliente.'))
       : mobileNumber(phone) ? null : tr('Serve un numero di cellulare nella scheda del cliente.');
 
 /** Apre la finestra comune (`ContactDialogProvider`): scrivere al cliente, o annotare la telefonata. */
@@ -55,7 +55,7 @@ export function ContactBar(target: ContactTarget) {
         const body = <Icon className="w-4 h-4" aria-hidden="true" />;
         if (missing) return <button key={channel} type="button" aria-disabled="true" onClick={() => toast.info(missing)} {...props}>{body}</button>;
         return channel === 'call'
-          ? <a key={channel} href={telHref(phoneNumbers(target.phone).find(isPhone)!)} onClick={() => open(target, 'call')} {...props}>{body}</a>
+          ? <a key={channel} href={telHref(phoneNumbers(callNumber(target.phone, target.landline)).find(isPhone)!)} onClick={() => open(target, 'call')} {...props}>{body}</a>
           : <button key={channel} type="button" onClick={() => open(target, channel)} {...props}>{body}</button>;
       })}
     </span>

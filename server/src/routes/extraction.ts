@@ -14,6 +14,7 @@ import type { OcrProgress } from '../services/documents/ocr.js';
 import { pickClientFields } from './clients.js';
 import { readSupplyFields } from './supply-points.js';
 import { checkClientIdentity, checkSupplyCode, normalizeClientFields } from '../services/clients/client-identity.js';
+import { ID_COPY_CATEGORIES } from '../../../shared/src/issues.js';
 import { localDayOf } from '../../../shared/src/local-day.js';
 
 export const extractionRouter = Router();
@@ -187,7 +188,8 @@ extractionRouter.post('/create-client', memUpload.single('file'), async (req, re
             `INSERT INTO media_files (client_id, supply_point_id, category, original_name, stored_path, mime_type, size_bytes, uploaded_by_user_id, created_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
-          .run(clientId, spCreated.length === 1 ? spCreated[0] : null, category, req.file.originalname, path.relative(UPLOADS_DIR, stored), req.file.mimetype || 'application/octet-stream', req.file.size, user.id, now);
+          // Un documento d'identità è del cliente, non di una fornitura
+          .run(clientId, spCreated.length === 1 && !(ID_COPY_CATEGORIES as readonly string[]).includes(category) ? spCreated[0] : null, category, req.file.originalname, path.relative(UPLOADS_DIR, stored), req.file.mimetype || 'application/octet-stream', req.file.size, user.id, now);
         mediaId = Number(m.lastInsertRowid);
       }
       sqlite

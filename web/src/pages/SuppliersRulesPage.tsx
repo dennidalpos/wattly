@@ -138,6 +138,7 @@ export function SuppliersRulesPage() {
               <button
                 key={s.id}
                 onClick={() => { setSelected(s); }}
+                aria-current={selected?.id === s.id ? 'true' : undefined}
                 className={`w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-slate-50 transition cursor-pointer ${
                   selected?.id === s.id ? 'bg-sky-50 shadow-[inset_3px_0_0_var(--color-brand)]' : ''
                 }`}

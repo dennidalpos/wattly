@@ -134,7 +134,7 @@ export function ExpiriesPage() {
           caption={tr('Scadenze')}
           rowActions={(c) => (
             <span className="inline-flex max-md:flex-wrap items-center justify-end gap-x-2">
-              <ContactBar clientId={c.clientId} name={c.clientName} phone={c.contactPhone} email={c.contactEmail} />
+              <ContactBar clientId={c.clientId} name={c.clientName} phone={c.contactPhone} landline={c.contactLandline} email={c.contactEmail} />
               <Button onClick={() => setEditing(c)} variant="link" className="max-md:p-2">{tr('Modifica')}</Button>
             </span>
           )}

@@ -217,7 +217,7 @@ supply codes. The mailbox password is stored encrypted and must be entered again
   The landline goes to the company phone shown in the record.
 - **Photos and scans**: "New client from a bill" also reads photos (JPG, PNG, HEIC, BMP, WEBP, turned ones too) and scanned PDFs. They are read
   on your PC, with no online service, in up to a minute. Only the first 4 pages of a scanned PDF are read; the page shows the progress, and the reading stops if you choose another file or leave. A HEIC photo is shown next to the data as a converted copy, which is not saved. Some digits may be wrong: always check the data against the document.
-  If the document belongs to a client you already have, you can attach it to their record: a bill goes with the bills, an identity card with the other documents, because a scan may show only the front.
+  If the document belongs to a client you already have, you can attach it to their record: a bill goes with the bills, an identity card with the other documents, because a scan may show only the front. A new client created from an identity card gets the scan filed among the identity documents.
 - **Technical data read from a bill**: voltage, phases, hourly price option and gas use category (C1, C2, C3…) are proposed only when the
   bill states them in full. "BT" without the volts, or a gas use cut short, is left for you to choose.
 - **Attachments next to the data**: the identity document sits next to its fields, bills next to each supply, the signed
@@ -256,7 +256,7 @@ never the client's name or code fields (a name after a comma in the street field
 Colours tell private clients from businesses and condominiums; a full marker is the house number, a light one the street only, an empty one the town only; the number says how many addresses share the point. House numbers are found only where OpenStreetMap has them.
 *Move the marker* places a point by hand, and no search changes it afterwards. Addresses not found exactly are listed in *To fix*. Map images come from OpenStreetMap too. Switch it all off in **Settings → Organization**.
 
-**Contacting clients**: *Call*, *WhatsApp*, *Telegram* and *Email* are icons on the client record, the client list, *Today* and the *Expiry schedule*. The message
+**Contacting clients**: *Call*, *WhatsApp*, *Telegram* and *Email* are icons on the client record, the client list, *Today* and the *Expiry schedule*. Without a mobile number, *Call* uses the landline or company phone; *WhatsApp* and *Telegram* need a mobile. The message
 (offer, expiry reminder, missing documents or free text) opens already written and can be edited; files are downloaded and attached by hand.
 An edited text is not replaced without asking, and the panel asks before closing unless it was copied with *Copy text*. Wattly never sends anything by itself; afterwards it asks whether to note the contact in the history.
 

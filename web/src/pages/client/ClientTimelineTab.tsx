@@ -3,11 +3,18 @@ import { Pencil, Trash2 } from 'lucide-react';
 import { api, fieldErrorOf, type FieldError } from '../../api/client';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { fmtDate } from '../../lib/format';
-import { Button, Field, IconButton, Input, SearchInput, Select, Textarea, useFormSnapshot, useToast, CardHeader, cardClass, ScrollBox } from '../../components/ui';
+import { Button, Field, IconButton, Input, SearchInput, Select, Textarea, useFormSnapshot, useToast, CardHeader, cardClass, ScrollBox, EmptyState } from '../../components/ui';
 import { tr } from '../../i18n';
 import { localDay } from '@shared/local-day';
 
 type Row = Record<string, any>;
+
+/** Tutti i tipi di evento che il programma scrive (rotte del server e collegamenti ai portali). */
+const EVENT_TYPES: Array<[string, string]> = [
+  ['SWITCH_FIRMATO', tr('Switch firmato')], ['VOLTURA', tr('Voltura')], ['SUBENTRO', tr('Subentro')], ['ATTIVAZIONE', tr('Attivazione')],
+  ['PAGAMENTO', tr('Pagamento')], ['KO', tr('KO')], ['AGGIORNAMENTO_PORTALE', tr('Aggiornamento dal portale')],
+  ['PDF_GENERATO', tr('PDF generato')], ['PDF_IMPORTATO', tr('PDF importato')], ['NOTA', tr('Nota')]
+];
 
 /** Scheda cliente → Cronologia: eventi filtrabili e nota manuale. */
 export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged }: { clientId: number; timeline: Row[]; supplyPoints: Row[]; onChanged: () => Promise<void> | void }) {
@@ -89,11 +96,7 @@ export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged 
               <SearchInput value={tlSearch} onChange={(e) => setTlSearch(e.target.value)} placeholder={tr('Filtra evento/CTE...')} label={tr('Filtra eventi')} />
               <Select value={tlType} onChange={(e) => setTlType(e.target.value)} aria-label={tr('Tipo di evento')} className="w-auto">
                 <option value="">{tr('Tutti gli eventi')}</option>
-                <option value="SWITCH_FIRMATO">{tr('Switch firmato')}</option>
-                <option value="ATTIVAZIONE">{tr('Attivazione')}</option>
-                <option value="PAGAMENTO">{tr('Pagamento')}</option>
-                <option value="KO">{tr('KO')}</option>
-                <option value="NOTA">{tr('Nota')}</option>
+                {EVENT_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </Select>
               <Select value={tlFilterSp} onChange={(e) => setTlFilterSp(e.target.value)} aria-label={tr('Fornitura')} className="w-auto">
                 <option value="">{tr('Tutte le forniture')}</option>
@@ -108,7 +111,7 @@ export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged 
             </>
           }
         />
-        <ScrollBox height="lg" className="p-5">
+        {filteredTimeline.length === 0 ? <EmptyState title={timeline.length === 0 ? tr('Ancora nessun evento in cronologia') : tr('Nessun evento con questi filtri')} /> : <ScrollBox height="lg" className="p-5">
           <div className="relative pl-6 border-l-2 border-line space-y-5">
             {filteredTimeline.map((ev) => (
               <div key={ev.id} className="relative">
@@ -131,7 +134,7 @@ export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged 
               </div>
             ))}
           </div>
-        </ScrollBox>
+        </ScrollBox>}
       </div>
 
       <form ref={formRef} onSubmit={handleAddTimeline} className={`${cardClass} h-fit`}>

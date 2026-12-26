@@ -60,10 +60,12 @@ function FilePicker({ media, chosen, toggle }: { media: Row[]; chosen: FileChoic
 }
 
 /** Dopo aver aperto il canale: la nota in cronologia si scrive solo se l'utente lo vuole. */
-function LogStep({ target, channel, about, files, onClose }: { target: ContactTarget; channel: Channel | 'call'; about: string; files: string[]; onClose: () => void }) {
+function LogStep({ target, channel, about, files, onEdited, onSkip, onClose }: { target: ContactTarget; channel: Channel | 'call'; about: string; files: string[]; onEdited: (edited: boolean) => void; onSkip: () => void; onClose: () => void }) {
   const toast = useToast();
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const written = note.trim() !== '';
+  useEffect(() => { onEdited(written); return () => onEdited(false); }, [written, onEdited]);
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -85,7 +87,7 @@ function LogStep({ target, channel, about, files, onClose }: { target: ContactTa
       <p className="text-sm text-slate-900">{tr('Vuoi registrare il contatto in cronologia?')}</p>
       <Field label={tr('Nota (facoltativa)')}><Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder={tr('Es. Richiamare la prossima settimana')} /></Field>
       <div className="flex flex-wrap justify-end gap-2">
-        <Button onClick={onClose}>{tr('Non registrare')}</Button>
+        <Button onClick={onSkip}>{tr('Non registrare')}</Button>
         <Button type="submit" variant="primary" loading={busy}>{tr('Registra in cronologia')}</Button>
       </div>
     </form>
@@ -189,7 +191,7 @@ export function ContactDialogProvider({ children }: { children: React.ReactNode 
       {state && (
         <SidePanel open title={state.channel === 'call' ? tr('Telefonata') : tr('Scrivi al cliente')} subtitle={state.target.name} onClose={askClose} width="max-w-lg">
           {state.done || state.channel === 'call'
-            ? <LogStep target={state.target} channel={state.channel} about={state.done?.about || ''} files={state.done?.files || []} onClose={close} />
+            ? <LogStep target={state.target} channel={state.channel} about={state.done?.about || ''} files={state.done?.files || []} onEdited={setEdited} onSkip={askClose} onClose={close} />
             : <WriteStep target={state.target} channel={state.channel} setChannel={(channel) => setState({ ...state, channel })} onEdited={setEdited} onOpened={(about, files) => setState((s) => (s ? { ...s, done: { about, files } } : s))} />}
         </SidePanel>
       )}

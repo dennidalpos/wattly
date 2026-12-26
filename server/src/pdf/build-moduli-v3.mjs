@@ -42,7 +42,7 @@ function getBelfioreTableString() {
   return zlib.inflateSync(Buffer.from(m[1], 'base64')).toString('utf8');
 }
 
-function buildPdfValidationJs(belfioreTableStr) {
+export function buildPdfValidationJs(belfioreTableStr) {
   const escapedBelf = (belfioreTableStr || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
   return `
 var COLOR_OK = ['RGB', 0.071, 0.149, 0.2];
@@ -182,8 +182,8 @@ function _isValidCF(v) {
   var dd = parseInt(_decodeOmo(cf.charAt(9)) + _decodeOmo(cf.charAt(10)), 10);
   var sex = (dd > 40) ? 'F' : 'M'; if (dd > 40) dd -= 40;
   if (dd < 1 || dd > 31) return { empty: false, ok: false };
-  var curY = new Date().getFullYear() % 100;
-  return { empty: false, ok: true, cf: cf, dd: dd, mm: mm, yyyy: (yy <= curY ? 2000 + yy : 1900 + yy), sex: sex, belf: cf.substring(11, 15) };
+  var yyyy = new Date(2018 + yy, mm - 1, dd) > new Date() ? 1900 + yy : 2000 + yy;
+  return { empty: false, ok: true, cf: cf, dd: dd, mm: mm, yyyy: yyyy, sex: sex, belf: cf.substring(11, 15) };
 }
 function _isValidPIVA(v) {
   var p = _trim(v).replace(/\\s+/g, ''); if (!p) return { empty: true, ok: true };
