@@ -177,6 +177,14 @@ const MIGRATIONS: Migration[] = [
       // L'esito del mandato si legge dai mandati: delle categorie conta solo quella del catalogo iniziale
       sqlite.exec("UPDATE suppliers SET category = 'MANDATE_AVAILABLE' WHERE category IN ('MANDATE_ACTIVE', 'HISTORIC_OUTGOING')");
     }
+  },
+  {
+    version: 12,
+    name: 'Sessions store only the hash of the token',
+    up: () => {
+      // Le sessioni di prima contengono il token in chiaro: si tolgono, anche da una copia ripristinata, e ognuno accede di nuovo
+      sqlite.exec('DELETE FROM sessions');
+    }
   }
 ];
 

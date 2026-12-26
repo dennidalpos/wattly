@@ -40,12 +40,17 @@ export function hashUserAgent(userAgent?: string | null): string {
     .slice(0, 32);
 }
 
+/** Nel database sta solo l'impronta del token: con una copia dei dati non si entra al posto di chi è collegato. */
+export function tokenHash(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
 export async function createSession(userId: number, userAgent?: string | null): Promise<string> {
   const token = crypto.randomBytes(32).toString('hex');
   const now = new Date();
   const expires = new Date(now.getTime() + SESSION_TTL_MS);
   await db.insert(sessions).values({
-    token,
+    token: tokenHash(token),
     userId,
     uaHash: hashUserAgent(userAgent),
     lastSeenAt: now.toISOString(),
@@ -57,7 +62,7 @@ export async function createSession(userId: number, userAgent?: string | null): 
 
 export async function deleteSession(token: string): Promise<void> {
   if (!token) return;
-  await db.delete(sessions).where(eq(sessions.token, token));
+  await db.delete(sessions).where(eq(sessions.token, tokenHash(token)));
 }
 
 export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -67,6 +72,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       res.status(401).json({ error: 'Non autenticato' });
       return;
     }
+    const stored = tokenHash(token);
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
     const rows = await db
@@ -88,7 +94,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       .from(sessions)
       .innerJoin(users, eq(sessions.userId, users.id))
       .leftJoin(roles, eq(roles.id, users.roleId))
-      .where(and(eq(sessions.token, token), gt(sessions.expiresAt, nowIso)))
+      .where(and(eq(sessions.token, stored), gt(sessions.expiresAt, nowIso)))
       .limit(1);
 
     if (rows.length === 0 || !rows[0].active) {
@@ -112,10 +118,10 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
         return;
       }
       if (!isNaN(lastMs) && nowMs - lastMs > 60_000) {
-        await db.update(sessions).set({ lastSeenAt: nowIso }).where(eq(sessions.token, token));
+        await db.update(sessions).set({ lastSeenAt: nowIso }).where(eq(sessions.token, stored));
       }
     } else {
-      await db.update(sessions).set({ lastSeenAt: nowIso }).where(eq(sessions.token, token));
+      await db.update(sessions).set({ lastSeenAt: nowIso }).where(eq(sessions.token, stored));
     }
 
     req.user = {

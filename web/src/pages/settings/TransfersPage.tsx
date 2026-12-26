@@ -42,7 +42,10 @@ export function TransfersPage() {
     const from = users.find((u) => u.id === Number(transfer.from));
     const to = users.find((u) => u.id === Number(transfer.to));
     const what = transfer.includeMandates ? tr('tutti i clienti, le pratiche, i mandati e i collegamenti al portale') : tr('tutti i clienti e le pratiche');
-    if (!(await confirm(tr('Spostare {{what}} di {{fullName}} a {{fullName2}}?', { what, fullName: from?.fullName, fullName2: to?.fullName })))) return;
+    if (!(await confirm({
+      title: tr('Spostare {{what}} di {{fullName}} a {{fullName2}}?', { what, fullName: from?.fullName, fullName2: to?.fullName }),
+      message: transfer.includeMandates && tr('La password salvata del portale non passa: {{fullName}} dovrà accedere di nuovo al portale in Mandati e portali → I miei accessi.', { fullName: to?.fullName })
+    }))) return;
     try {
       const r = await api<{ clients: number; contracts: number; mandates: number; portalAccounts: number }>(`/api/users/${transfer.to}/transfer-portfolio`, {
         method: 'POST', body: JSON.stringify({ fromUserId: Number(transfer.from), includeMandates: transfer.includeMandates })

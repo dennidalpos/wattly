@@ -109,6 +109,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
   Un file che non si riesce a leggere viene segnalato e non ferma la copia degli altri. Una copia del database interrotta a metà non conta e non toglie quelle buone.
   I database messi a mano nella sua cartella `db` non si contano e non vengono tolti. Se l'installazione ha cartelle private fuori da Git
   (`server/src/private`, `tests/private`, `docs/private`, `documentazione`), vengono copiate in `privato/<data>` nei giorni in cui cambiano.
+- **Chi le può scaricare**: il permesso *Copie di sicurezza* dà accesso al database intero, quindi ai dati di tutti i clienti: va dato solo a chi può vederli.
 - **Ripristino**: a gestionale spento, `scripts/windows/ripristina_backup.ps1 -Backup "<cartella delle copie>"` (elenca le copie con `-Elenco`, sceglie l'ultima
   se non indicata). La cartella `data` attuale non viene cancellata: è rinominata `data_prima_del_ripristino_<data>`,
   solo quando la copia è completa. Le copie del database non utilizzabili vengono saltate, dicendolo.
@@ -175,8 +176,12 @@ raccolta dati, impostazioni, mandati).
 separati (nome, cognome, C.F., P.IVA, contatti, indirizzo, IBAN…) e un ruolo. In *Impostazioni → Ruoli e permessi* si
 scelgono i permessi di ogni ruolo e se ne creano di nuovi; l'Amministratore ha sempre tutti i permessi, un ruolo senza
 permessi vede solo i propri clienti. Solo un Amministratore cambia i ruoli; gli altri gestiscono solo utenti e
-ruoli senza permessi che a loro mancano, e chi non vede tutti i clienti trasferisce solo il proprio portafoglio. I codici
-agente non stanno sulla scheda utente ma nei mandati.
+ruoli senza permessi che a loro mancano, e danno una nuova password a un altro utente solo se vedono tutti i clienti. Nell'elenco degli utenti
+contatti, codice fiscale, IBAN e note li vede solo chi gestisce gli utenti. I codici agente non stanno sulla scheda utente ma nei mandati.
+
+**Passaggio clienti**: compare a chi ha il permesso di riassegnare i clienti (anche il Backoffice), l'unico che può cambiare l'agente di un cliente;
+chi non vede tutti i clienti cede solo il proprio portafoglio. Con i mandati passano anche i collegamenti ai portali, ma non la password salvata:
+il nuovo agente accede di nuovo al portale in *I miei accessi*.
 
 **Scheda cliente semplice, allegati accanto ai dati**: l'Anagrafica mostra solo i dati essenziali (cliente,
 contatti e indirizzo, documento d'identità, pagamento); i dati chiesti solo da alcune PDA (per esempio la
@@ -345,6 +350,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   deve passare dai controlli di `middleware/auth.ts` (`assertClientAccess`, `canAccessAll`, `assert…OfClient`).
   Un testo cercato dall'utente usa `LIKE_TEXT` e `likeContains` (`db/like.ts`), così `%` e `_` valgono come sé stessi; più scritture che devono riuscire insieme vanno in `inTransaction` (`db/connection.ts`).
 - **Utenti e ruoli**: chi può gestire un utente o assegnare un ruolo lo decide `canHandleRole` in `server/src/routes/users.ts`: una nuova azione sugli utenti passa da lì. L'interfaccia nasconde i pulsanti, ma è il server a rifiutare.
+- **Sessioni**: il token sta solo nel cookie, nella tabella `sessions` c'è la sua impronta (`tokenHash` in `middleware/auth.ts`): con una copia del database non si entra al posto di un altro.
 - **Database**: lo schema iniziale è in `db/schema-sql.ts`; ogni nuova modifica
   di struttura va aggiunta come versione numerata in `db/versions.ts` e descritta in `schema.ts`
   (il test «schema descritto = schema reale» lo controlla). Chi usa Wattly aggiorna con i propri dati: una migrazione li conserva tutti e

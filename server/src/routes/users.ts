@@ -221,9 +221,11 @@ usersRouter.get('/assignable', requirePermission('clients.all', 'clients.assign'
 });
 
 // Elenco utenti con riepilogo portafoglio, mandati, codici e collegamento portale
-usersRouter.get('/', requirePermission('clients.all', 'clients.assign', 'users.manage'), (_req, res) => {
-  const rows = sqlite.prepare(`${USER_SQL} ORDER BY u.active DESC, u.full_name`).all() as Row[];
-  res.json({ users: rows.map(decorate) });
+// I dati della scheda (contatti, codice fiscale, IBAN, note…) sono solo per chi gestisce gli utenti
+usersRouter.get('/', requirePermission('clients.all', 'clients.assign', 'users.manage'), (req, res) => {
+  const users = (sqlite.prepare(`${USER_SQL} ORDER BY u.active DESC, u.full_name`).all() as Row[]).map(decorate);
+  const summary = (u: Row) => Object.fromEntries(['id', 'fullName', 'active', 'role', 'clients', 'contracts', 'mandates', 'portalAccounts'].map((k) => [k, u[k]]));
+  res.json({ users: can(req.user, 'users.manage') ? users : users.map(summary) });
 });
 
 /** I propri dati anagrafici: chiunque vede e cambia solo i suoi, mai nome utente, ruolo, stato o note dell'amministratore. */
@@ -276,6 +278,10 @@ usersRouter.patch('/:id', requirePermission('users.manage'), (req, res) => {
   const target = sqlite.prepare('SELECT * FROM users WHERE id = ?').get(id) as Row | undefined;
   if (!target) throw new HttpError(404, 'Utente non trovato');
   assertManageable(req.user!, target.role_id);
+  // Con la password di un altro si entra al suo posto e si vedono i suoi clienti
+  if (b.newPassword !== undefined && id !== req.user!.id && !canAccessAll(req.user!)) {
+    throw new HttpError(403, 'Per dare una nuova password a un altro utente serve il permesso di vedere tutti i clienti', { field: 'newPassword' });
+  }
 
   const set: Record<string, unknown> = {};
   if (b.username !== undefined) {
@@ -323,7 +329,12 @@ usersRouter.delete('/:id', requirePermission('users.manage'), (req, res) => {
   if (isAdminRole(Number(target.role_id)) && activeAdminsExcept(id) === 0) throw new HttpError(400, 'Deve restare almeno un amministratore attivo');
   const used = sqlite.prepare(`SELECT (SELECT COUNT(*) FROM clients WHERE assigned_agent_id = ?) as clients,
     (SELECT COUNT(*) FROM contracts WHERE assigned_agent_id = ? OR mandate_id IN (SELECT id FROM agent_mandates WHERE user_id = ?)) as contracts`).get(id, id, id) as { clients: number; contracts: number };
-  if (used.clients > 0) throw new HttpError(409, `L'utente ha ${used.clients} clienti: passali a un altro utente in Passaggio clienti, poi eliminalo`);
+  if (used.clients > 0) {
+    // Come il collegamento nella pagina Utenti: a Passaggio clienti si manda solo chi lì può spostare i clienti di un altro
+    throw new HttpError(409, can(req.user, 'clients.assign') && canAccessAll(req.user!)
+      ? `L'utente ha ${used.clients} clienti: passali a un altro utente in Passaggio clienti, poi eliminalo`
+      : `L'utente ha ${used.clients} clienti: chiedi a chi può riassegnarli di passarli a un altro utente, poi eliminalo`);
+  }
   if (used.contracts > 0) throw new HttpError(409, `L'utente ha ${used.contracts} pratiche legate ai suoi mandati: passa clienti e mandati a un altro utente, poi eliminalo`);
   const files = (sqlite.prepare('SELECT id FROM agent_mandates WHERE user_id = ?').all(id) as Array<{ id: number }>).flatMap((m) => recordFilesOf('mandate', m.id));
   sqlite.prepare('DELETE FROM users WHERE id = ?').run(id);

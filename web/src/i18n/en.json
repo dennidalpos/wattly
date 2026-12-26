@@ -995,6 +995,7 @@
   "Nuova password provvisoria per {{username}}: {{pwd}} (da cambiare al primo accesso).": "New temporary password for {{username}}: {{pwd}} (to be changed on first sign-in).",
   "tutti i clienti, le pratiche, i mandati e i collegamenti al portale": "all clients, contracts, mandates and portal connections",
   "tutti i clienti e le pratiche": "all clients and contracts",
+  "La password salvata del portale non passa: {{fullName}} dovrà accedere di nuovo al portale in Mandati e portali → I miei accessi.": "The saved portal password is not handed over: {{fullName}} will have to sign in to the portal again in Mandates and portals → My sign-ins.",
   "Spostare {{what}} di {{fullName}} a {{fullName2}}?": "Move {{what}} from {{fullName}} to {{fullName2}}?",
   ", {{mandates}} mandati e {{portalAccounts}} collegamenti al portale": ", {{mandates}} mandates and {{portalAccounts}} portal connections",
   "Ruolo": "Role",

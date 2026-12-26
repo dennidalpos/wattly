@@ -2,6 +2,7 @@
 // Cartella dati temporanea. Uso (da app/): node tests/security_e2e.mjs
 import fs from 'node:fs';
 import os from 'node:os';
+import crypto from 'node:crypto';
 import http from 'node:http';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -257,6 +258,42 @@ try {
   const gs = (await G.call('GET', '/api/settings')).body.settings;
   check(gs.backupDir === undefined && gs.orgName, 'agente: percorso di backup non visibile');
   check((await G.call('GET', '/api/audit')).status === 403, 'agente: registro negato');
+
+  // Sessioni: nel database solo l'impronta del token, che da sola non fa entrare nessuno
+  {
+    const file = new DatabaseSync(path.join(DATA, 'wattly.db'));
+    file.exec('PRAGMA busy_timeout = 5000;');
+    const agentId = file.prepare("SELECT id FROM users WHERE username = 'agentesec'").get().id;
+    const rows = () => file.prepare('SELECT token, last_seen_at FROM sessions WHERE user_id = ?').all(agentId);
+    const token = G.cookie.split('=')[1];
+    const [stored] = rows();
+    check(rows().length === 1 && stored.token === crypto.createHash('sha256').update(token).digest('hex'), 'sessione: nel database c\'è solo l\'impronta del token');
+    const asked = async (value) => (await fetch(`${srv.base}/api/auth/me`, { headers: { 'User-Agent': 'SecTest/1.0', Cookie: `wattly_session=${value}` } })).status;
+    check(await asked(stored.token) === 401 && await asked(token) === 200, 'sessione: il valore letto nel database non fa entrare, il cookie sì');
+    const past = new Date(Date.now() - 5 * 60_000).toISOString();
+    file.prepare('UPDATE sessions SET last_seen_at = ? WHERE user_id = ?').run(past, agentId);
+    check(await asked(token) === 200 && rows()[0].last_seen_at > past, 'sessione: l\'ultimo uso si aggiorna');
+    // Scaduta, ferma da più di due ore o usata da un altro browser: non vale più. Le ultime due si tolgono anche dal database
+    const other = async (change, ua = 'SecTest/1.0') => {
+      const S = session(srv.base, 'SecTest/1.0');
+      await S.login('agentesec', 'AgenteSec2027');
+      const value = S.cookie.split('=')[1], hash = crypto.createHash('sha256').update(value).digest('hex');
+      if (change) file.prepare(`UPDATE sessions SET ${change} = ? WHERE token = ?`).run(new Date(Date.now() - 3 * 3_600_000).toISOString(), hash);
+      const { status } = await fetch(`${srv.base}/api/auth/me`, { headers: { 'User-Agent': ua, Cookie: `wattly_session=${value}` } });
+      const left = rows().some((x) => x.token === hash);
+      file.prepare('DELETE FROM sessions WHERE token = ?').run(hash);
+      return `${status} ${left}`;
+    };
+    const ends = [await other(null), await other('expires_at'), await other('last_seen_at'), await other(null, 'Altro browser')];
+    check(ends.join() === '200 true,401 true,401 false,401 false', 'sessione: scaduta, ferma da due ore o da un altro browser non vale', ends.join());
+    const G2 = session(srv.base, 'SecTest/1.0');
+    await G2.login('agentesec', 'AgenteSec2027');
+    await G2.call('POST', '/api/auth/change-password', { currentPassword: 'AgenteSec2027', newPassword: 'AgenteSec2028' });
+    check(await asked(token) === 401 && (await G2.call('GET', '/api/auth/me')).status === 200 && rows().length === 1, 'cambio password: si chiudono le altre sessioni, non la propria');
+    await G2.call('POST', '/api/auth/logout');
+    check(rows().length === 0, 'uscita: la sessione si toglie dal database');
+    file.close();
+  }
 } catch (e) {
   c.fail();
   console.error(e);

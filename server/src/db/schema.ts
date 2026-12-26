@@ -56,7 +56,7 @@ export const rolePermissions = sqliteTable(
 );
 
 export const sessions = sqliteTable('sessions', {
-  token: text('token').primaryKey(),
+  token: text('token').primaryKey(), // SHA-256 del token: quello vero è solo nel cookie
   userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   uaHash: text('ua_hash'),
   lastSeenAt: text('last_seen_at'),

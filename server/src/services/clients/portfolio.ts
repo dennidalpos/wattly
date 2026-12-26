@@ -61,7 +61,8 @@ export function reassignClient(clientId: number, toUserId: number, byUserId: num
  * Con `includeMandates` passano anche mandati (con codici e piani), collegamenti ai portali e dati scaricati dai
  * portali: serve quando lo stesso lavoro cambia intestatario (es. i dati caricati da un utente tecnico). Un
  * collegamento allo stesso portale, o un mandato con lo stesso fornitore o la stessa agenzia, che il destinatario ha già
- * resta all'origine: le pratiche passano al suo.
+ * resta all'origine: le pratiche passano al suo. La password salvata del portale è di chi l'ha scritta e non passa: il
+ * destinatario accede di nuovo, fino ad allora niente aggiornamento automatico.
  */
 export function transferPortfolio(
   fromUserId: number,
@@ -81,7 +82,8 @@ export function transferPortfolio(
       const accounts = sqlite.prepare('SELECT id, portal_id FROM portal_accounts WHERE user_id = ?').all(fromUserId) as Array<{ id: number; portal_id: number }>;
       for (const a of accounts) {
         if (sqlite.prepare('SELECT 1 FROM portal_accounts WHERE user_id = ? AND portal_id = ?').get(toUserId, a.portal_id)) continue;
-        sqlite.prepare('UPDATE portal_accounts SET user_id = ? WHERE id = ?').run(toUserId, a.id);
+        sqlite.prepare('UPDATE portal_accounts SET user_id = ?, secret_enc = NULL, auto_sync = 0, last_error = ?, updated_at = ? WHERE id = ?')
+          .run(toUserId, 'Il collegamento arriva da un altro utente, senza password: accedi con le tue credenziali da Cambia credenziali e spunta le due caselle per riavere l\'aggiornamento automatico', new Date().toISOString(), a.id);
         // Righe scaricate e piani provvigionali seguono il collegamento al portale
         sqlite.prepare('UPDATE OR IGNORE portal_contracts SET user_id = ? WHERE user_id = ? AND portal_id = ?').run(toUserId, fromUserId, a.portal_id);
         sqlite.prepare('UPDATE commission_plans SET user_id = ? WHERE user_id = ? AND portal_id = ?').run(toUserId, fromUserId, a.portal_id);

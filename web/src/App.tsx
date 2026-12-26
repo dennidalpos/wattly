@@ -149,7 +149,7 @@ function Shell() {
     { path: 'modelli', group: agenzia, to: '/offerte/modelli', label: tr('Modelli PDF'), element: <PdfTemplatesPage />, hidden: !can(user, 'settings.manage') },
     { path: 'utenti', group: persone, label: tr('Utenti'), element: <UsersAdminPage />, hidden: !can(user, 'users.manage') },
     { path: 'ruoli', group: persone, label: tr('Ruoli e permessi'), element: <RolesPage />, hidden: !can(user, 'users.manage') },
-    { path: 'trasferimenti', group: persone, label: tr('Passaggio clienti'), element: <TransfersPage />, hidden: !can(user, 'users.manage') },
+    { path: 'trasferimenti', group: persone, label: tr('Passaggio clienti'), element: <TransfersPage />, hidden: !can(user, 'clients.assign') },
     { path: 'copie', group: sistema, label: tr('Copie di sicurezza'), element: <BackupSettingsPage />, hidden: !can(user, 'backup.manage') },
     { path: 'registro', group: sistema, label: tr('Registro attività'), element: <AuditLogPage />, hidden: !can(user, 'audit.view') },
     { path: 'crediti', group: sistema, label: tr('Informazioni e crediti'), element: <CreditsPage /> }

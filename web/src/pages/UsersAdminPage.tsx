@@ -438,7 +438,7 @@ export function UsersAdminPage() {
       render: (u) => (!manageable(u) ? <span className="text-muted">{tr('Non gestibile con il tuo ruolo')}</span> : (
         <>
           <Button onClick={() => setPanel({ user: u })} size="xs"><Pencil className="w-3 h-3" /> {tr('Scheda')}</Button>
-          <Button onClick={() => resetPassword(u)} size="xs"><KeyRound className="w-3 h-3" /> {tr('Reset password')}</Button>
+          {(u.id === me?.id || can(me, 'clients.all')) && <Button onClick={() => resetPassword(u)} size="xs"><KeyRound className="w-3 h-3" /> {tr('Reset password')}</Button>}
           {u.id !== me?.id && (
             <Button onClick={() => patch(u, { active: !u.active }, u.active ? tr('Utente disattivato.') : tr('Utente riattivato.'))} size="xs">
               {u.active ? tr('Disattiva') : tr('Riattiva')}

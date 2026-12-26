@@ -1,5 +1,5 @@
 // Utenti, ruoli e permessi (Fase 32): schede utente con campi separati, ruoli personalizzati e permessi, codici agente
-// per mandato (nessuno, uno o più), trasferimento con mandati, completamento delle schede dai documenti (livello esteso).
+// per mandato (nessuno, uno o più), trasferimento con mandati e senza la password del portale, completamento delle schede dai documenti (livello esteso).
 // Cartella dati temporanea, dati inventati. Uso (da app/): node tests/users_roles_e2e.mjs
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -210,8 +210,15 @@ try {
   check(r.status === 201 && own.roleName === 'Agente', 'gestore: crea un agente', seen(r));
   r = await U.call('PATCH', `/api/users/${own.id}`, { cellulare: '3331112222', roleId: role('agent').id });
   check(r.status === 200 && r.body.user.cellulare === '3331112222', 'gestore: modifica un agente', seen(r));
-  r = await U.call('PATCH', `/api/users/${own.id}`, { newPassword: 'Provvisoria2' });
-  check(r.status === 200 && (await session(srv.base, UA).call('POST', '/api/auth/login', { login: 'seguito', password: 'Provvisoria2' })).status === 200, 'gestore: cambia la password di un agente', seen(r));
+  // Con la password di un agente si vedono i suoi clienti: la cambia solo chi li vede già
+  const enters = async (login, password) => (await session(srv.base, UA).call('POST', '/api/auth/login', { login, password })).status === 200;
+  refused(await U.call('PATCH', `/api/users/${own.id}`, { newPassword: 'Provvisoria2', cellulare: '3339998888' }), /^Per dare una nuova password/, 'gestore: non cambia la password di un agente', 'newPassword');
+  check(await enters('seguito', 'Provvisoria1') && !(await enters('seguito', 'Provvisoria2')) && (await userNow(own.id)).cellulare === '3331112222', '  e non si salva nemmeno il telefono');
+  const tutti = await signedIn('gestoretutti', (await newRole('Gestore che vede tutti', ['users.manage', 'clients.all'])).id);
+  for (const [who, s, password] of [['gestore che vede tutti i clienti', tutti, 'Provvisoria3'], ['amministratore', A, 'Provvisoria4']]) {
+    r = await s.call('PATCH', `/api/users/${own.id}`, { newPassword: password });
+    check(r.status === 200 && await enters('seguito', password), `${who}: cambia la password di un agente`, seen(r));
+  }
   r = await U.call('PATCH', `/api/users/${own.id}`, { active: false });
   check(r.status === 200 && (await U.call('PATCH', `/api/users/${own.id}`, { active: true })).status === 200, 'gestore: disattiva e riattiva un agente', seen(r));
   r = await U.call('PATCH', `/api/users/${own.id}`, { roleId: gestione.id });
@@ -226,8 +233,11 @@ try {
   r = await U.call('PATCH', `/api/users/${bare.id}`, { cellulare: '3334445555' });
   check(r.status === 200, 'gestore: un utente senza ruolo non ha permessi, si può gestire', seen(r));
 
-  // Sé stessi: i propri dati sì, un ruolo più alto no
+  // Sé stessi: i propri dati e la password sì, un ruolo più alto no
   const V = await signedIn('gestore2', gestione.id);
+  r = await V.call('PATCH', `/api/users/${V.id}`, { newPassword: 'Provvisoria5' });
+  check(r.status === 200 && await enters('gestore2', 'Provvisoria5'), 'gestore: dà una password provvisoria a sé stesso', seen(r));
+  await V.login('gestore2', 'Provvisoria5', PW);
   check((await V.call('PATCH', `/api/users/${V.id}`, { cellulare: '3336667777', roleId: gestione.id })).status === 200, 'gestore: modifica la propria scheda');
   refused(await V.call('PATCH', `/api/users/${V.id}`, { roleId: role('admin').id }), NOT_ROLE, 'gestore: non promuove sé stesso', 'roleId');
   check((await userNow(V.id)).roleId === gestione.id, '  e il suo ruolo resta quello');
@@ -277,6 +287,61 @@ try {
   check(r.status === 200 && await ownerOf(mine) === titolare.id, 'backoffice: trasferisce il portafoglio di un altro', seen(r));
   r = [await B.call('POST', '/api/users', { username: 'x-prova' }), await B.call('GET', '/api/roles'), await B.call('POST', '/api/roles', { name: 'Ruolo prova' })];
   check(r.every((x) => x.status === 403), 'backoffice: utenti e ruoli restano negati', r.map((x) => x.status).join());
+
+  // Elenco utenti: i dati della scheda solo a chi gestisce gli utenti, agli altri nome, stato, ruolo e conteggi
+  await A.call('PATCH', `/api/users/${other.id}`, { iban: 'IT60X0542811101000000123456', codiceFiscale: 'RSSMRA80A01F205X', notes: 'Nota riservata' });
+  const listed = async (s) => (await s.call('GET', '/api/users')).body.users.find((u) => u.id === other.id);
+  const SHORT = 'active,clients,contracts,fullName,id,mandates,portalAccounts,role';
+  for (const [who, s] of [['backoffice', B], ['chi solo riassegna', P]]) {
+    const keys = Object.keys(await listed(s)).sort((a, b) => a.localeCompare(b)).join();
+    check(keys === SHORT, `elenco utenti, ${who}: niente IBAN, codice fiscale, indirizzo e note`, keys);
+  }
+  for (const [who, s] of [['gestore', U], ['amministratore', A]]) {
+    const u = await listed(s);
+    check(u.iban === 'IT60X0542811101000000123456' && u.codiceFiscale === 'RSSMRA80A01F205X' && u.notes === 'Nota riservata', `elenco utenti, ${who}: scheda completa`);
+  }
+
+  // Dalla scheda cliente l'agente si cambia solo con il permesso di riassegnare
+  const watcher = await signedIn('osservatore', (await newRole('Osservatore', ['clients.all'])).id);
+  const kept2 = await clientOf(other, 'Conteso');
+  const cardOf = async () => (await A.call('GET', `/api/clients/${kept2}`)).body.client;
+  r = await watcher.call('PUT', `/api/clients/${kept2}`, { notes: 'Non salvare', assignedAgentId: titolare.id });
+  refused(r, /^Per cambiare l'agente del cliente/, 'scheda cliente: senza il permesso l\'agente non si cambia', 'assignedAgentId');
+  let card = await cardOf();
+  check(card.assignedAgentId === other.id && card.notes !== 'Non salvare', '  e della scheda non si salva niente');
+  r = await watcher.call('PUT', `/api/clients/${kept2}`, { notes: 'Da salvare', assignedAgentId: other.id });
+  card = await cardOf();
+  check(r.status === 200 && card.assignedAgentId === other.id && card.notes === 'Da salvare', 'scheda cliente: con lo stesso agente si salva', seen(r));
+  r = await B.call('PUT', `/api/clients/${kept2}`, { notes: 'Passato', assignedAgentId: titolare.id });
+  card = await cardOf();
+  check(r.status === 200 && card.assignedAgentId === titolare.id && card.notes === 'Passato', 'scheda cliente: chi può riassegnare cambia agente e dati insieme', seen(r));
+  r = await watcher.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'Nuovo', nome: 'Per Altri', assignedAgentId: other.id });
+  check(r.status === 201 && r.body.client.assignedAgentId === other.id, 'cliente nuovo per un altro agente: non è una riassegnazione', seen(r));
+
+  // Utente con clienti che non si elimina: a Passaggio clienti si manda solo chi lo può aprire
+  const [mineToMove, asked] = [await A.call('DELETE', `/api/users/${other.id}`), await U.call('DELETE', `/api/users/${other.id}`)];
+  check(mineToMove.status === 409 && /in Passaggio clienti/.test(mineToMove.body.error) && asked.status === 409 && /chiedi a chi può riassegnarli/.test(asked.body.error), 'eliminare un utente con clienti: ognuno legge cosa può fare', asked.body.error);
+
+  // Passaggio con i mandati: il collegamento al portale passa, la password salvata no
+  const from = await newUser('cedeportale', role('agent').id), to = await signedIn('riceveportale', role('agent').id);
+  const withDb = (fn) => { const d = new DatabaseSync(path.join(DATA, 'wattly.db')); d.exec('PRAGMA busy_timeout = 5000;'); try { return fn(d); } finally { d.close(); } };
+  const day = '2026-01-10T08:00:00.000Z';
+  const portalId = withDb((d) => {
+    const id = Number(d.prepare("INSERT INTO portals (slug, name, base_url, adapter, config_json, active, created_at, updated_at) VALUES ('passaggio', 'Portale Passaggio', 'https://portale.example.com', 'finto', '{}', 1, ?, ?)").run(day, day).lastInsertRowid);
+    d.prepare("INSERT INTO portal_accounts (user_id, portal_id, username, secret_enc, auto_sync, last_sync_at, created_at, updated_at) VALUES (?, ?, 'agente.prova', 'segreto-cifrato', 1, ?, ?, ?)").run(from.id, id, day, day, day);
+    d.prepare("INSERT INTO portal_contracts (portal_id, user_id, line_key, first_seen_at, last_seen_at) VALUES (?, ?, 'passaggio-1', ?, ?)").run(id, from.id, day, day);
+    d.prepare("INSERT INTO commission_plans (portal_id, user_id, gestore, synced_at) VALUES (?, ?, 'Mandante Prova', ?)").run(id, from.id, day);
+    return id;
+  });
+  r = await A.call('POST', `/api/users/${to.id}/transfer-portfolio`, { fromUserId: from.id, includeMandates: true });
+  const moved2 = withDb((d) => ({
+    account: { ...d.prepare('SELECT user_id, username, secret_enc, auto_sync, last_sync_at FROM portal_accounts WHERE portal_id = ?').get(portalId) },
+    rows: ['portal_contracts', 'commission_plans'].map((t) => d.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE portal_id = ? AND user_id = ?`).get(portalId, to.id).n).join()
+  }));
+  check(r.body.portalAccounts === 1 && moved2.account.user_id === to.id && moved2.account.username === 'agente.prova' && moved2.account.last_sync_at === day && moved2.rows === '1,1', 'passaggio con mandati: collegamento, righe e piani passano', JSON.stringify(moved2));
+  check(moved2.account.secret_enc === null && moved2.account.auto_sync === 0, 'passaggio con mandati: la password del portale non passa', JSON.stringify(moved2.account));
+  const link = (await to.call('GET', '/api/portal')).body.portals?.find((x) => x.id === portalId)?.account;
+  check(link?.hasSavedPassword === false && /arriva da un altro utente, senza password/.test(link.lastError), '  e chi lo riceve lo legge in I miei accessi', JSON.stringify(link));
 
   // Salvataggio di un ruolo non riuscito a metà: nome, permessi e profili restano tutti com'erano
   const half = (await newRole('Intero', ['clients.all', 'backup.manage'])).id;

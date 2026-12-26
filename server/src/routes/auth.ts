@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { db, sqlite } from '../db/connection.js';
 import { sessions, users } from '../db/schema.js';
 import { hashPassword, INITIAL_PASSWORD, verifyPassword } from '../db/init.js';
-import { createSession, deleteSession, requireAuth, SESSION_COOKIE_NAME } from '../middleware/auth.js';
+import { createSession, deleteSession, requireAuth, SESSION_COOKIE_NAME, tokenHash } from '../middleware/auth.js';
 import { getOrgLogo, getSettings } from '../services/system/settings.js';
 import { permissionsOfRole } from '../services/system/permissions.js';
 
@@ -173,7 +173,7 @@ authRouter.post('/change-password', requireAuth, async (req, res, next) => {
       .where(eq(users.id, req.user!.id));
     // Chiude le altre sessioni aperte con la vecchia password (resta valida solo quella corrente)
     const current = req.cookies?.[SESSION_COOKIE_NAME] || '';
-    await db.delete(sessions).where(and(eq(sessions.userId, req.user!.id), ne(sessions.token, current)));
+    await db.delete(sessions).where(and(eq(sessions.userId, req.user!.id), ne(sessions.token, tokenHash(current))));
     res.json({ ok: true });
   } catch (err) {
     next(err);

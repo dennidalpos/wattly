@@ -129,7 +129,8 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
     try {
       const updated = await api<{ client: Record<string, any> }>(`/api/clients/${clientId}`, {
         method: 'PUT',
-        body: JSON.stringify(form)
+        // L'agente qui non si cambia: se intanto il cliente è passato a un altro, il salvataggio non lo riporta indietro
+        body: JSON.stringify({ ...form, assignedAgentId: undefined })
       });
       onSaved(updated.client);
       toast.success(tr('Anagrafica salvata.'));

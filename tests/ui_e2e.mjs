@@ -321,8 +321,54 @@ try {
       await p.goto(`${srv.base}/impostazioni/utenti`);
       const row = (name) => p.eval(`(() => { const r = [...document.querySelectorAll('main tbody tr')].find((x) => x.innerText.includes('${name}')); return [r.querySelectorAll('button').length, r.querySelector('select').disabled, [...r.querySelectorAll('option')].map((o) => o.textContent).join()].join(' | '); })()`);
       const [boss, agent] = [await row('Aspetto Prova'), await row('Tante Pratiche')];
-      check(boss === '0 | true | Amministratore,Agente,Gestore utenti' && agent === '5 | false | Agente,Gestore utenti', 'gestore: nessuna azione su un amministratore, solo i ruoli che può dare', `${boss} — ${agent}`);
+      check(boss === '0 | true | Amministratore,Agente,Gestore utenti' && agent === '4 | false | Agente,Gestore utenti', 'gestore: nessuna azione su un amministratore, solo i ruoli che può dare', `${boss} — ${agent}`);
+      const reset = (name) => p.eval(`[...[...document.querySelectorAll('main tbody tr')].find((x) => x.innerText.includes('${name}')).querySelectorAll('button')].some((b) => b.textContent.includes('Reset password'))`);
+      check(!(await reset('Tante Pratiche')) && await reset('Gestore Prova'), 'gestore: nuova password solo per sé, non per un agente di cui non vede i clienti');
+      check(await p.eval("!!__t.link('Utenti') && !__t.link('Passaggio clienti')"), 'gestore: Passaggio clienti non si vede');
+      await p.goto(`${srv.base}/impostazioni/trasferimenti`);
+      check(await p.eval("location.pathname !== '/impostazioni/trasferimenti' && !__t.text().includes('Trasferisci tutto il portafoglio')"), 'gestore: Passaggio clienti non si apre nemmeno dall\'indirizzo', await p.eval('location.pathname'));
       check(p.errors.length === 0, 'gestore: nessun errore JavaScript', p.errors[0]);
+    }),
+
+    group('Backoffice', async () => {
+      const add = async (username, fullName, role) => {
+        const { user } = (await A.call('POST', '/api/users', { username, password: 'AgenteProva2027', fullName, roleId: await roleId(A, role) })).body;
+        const s = session(srv.base, 'UiTest/1.0');
+        await s.login(username, 'AgenteProva2027', PASSWORD);
+        return Object.assign(s, { id: user.id });
+      };
+      await add('sportello', 'Sportello Prova', 'backoffice');
+      const [gives, takes] = [await add('cedente', 'Cedente Prova', 'agent'), await add('ricevente', 'Ricevente Prova', 'agent')];
+      const { client } = (await gives.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'PASSAMANO', nome: 'PROVA' })).body;
+      const p = await browser.newPage();
+      await p.signIn(srv.base, 'sportello', PASSWORD);
+      await p.goto(`${srv.base}/impostazioni/account`);
+      check(await p.eval("!!__t.link('Passaggio clienti') && !__t.link('Utenti')"), 'backoffice: tra le impostazioni c\'è Passaggio clienti, non Utenti');
+      await p.click('link', 'Passaggio clienti');
+      await p.until(`location.pathname === '/impostazioni/trasferimenti' && [...(__t.field('Da')?.options || [])].some((o) => o.value === '${gives.id}')`, 'Passaggio clienti aperto');
+      const asks = async () => {
+        for (const [label, id] of [['Da', gives.id], ['A', takes.id]]) await p.eval(`__t.choose(document.querySelector('main select[aria-label="${label}"]'), '${id}')`);
+        await p.click('button', 'Trasferisci');
+        await p.until("!!document.querySelector('dialog[open]')", 'conferma del passaggio');
+        return p.eval("document.querySelector('dialog[open]').innerText");
+      };
+      const plain = await asks();
+      await p.click('button', 'Annulla');
+      await p.eval("document.querySelector('main form input[type=checkbox]').click()");
+      const withMandates = await asks();
+      check(!plain.includes('password') && withMandates.includes('La password salvata del portale non passa: Ricevente Prova dovrà accedere di nuovo al portale'), 'passaggio con i mandati: la conferma avvisa della password del portale', withMandates);
+      // Scheda già aperta mentre il cliente passa a un altro: salvandola non torna indietro
+      await p.goto(`${srv.base}/clienti/${client.id}`);
+      await p.see('Agente titolare: Cedente Prova');
+      check(await p.eval("![...document.querySelectorAll('main select')].some((s) => [...s.options].some((o) => o.textContent.includes('Cedente Prova')))"), 'scheda cliente: l\'agente si legge soltanto');
+      await A.call('PATCH', `/api/clients/${client.id}/assign`, { assignedAgentId: takes.id });
+      await p.fill('Nome', 'PROVATO');
+      await p.click('button', 'Salva');
+      await p.click('button', 'Salva comunque');
+      await p.see('Anagrafica salvata.');
+      const now = (await A.call('GET', `/api/clients/${client.id}`)).body.client;
+      check(now.nome === 'PROVATO' && now.assignedAgentId === takes.id, 'scheda cliente: salvata, il cliente resta al nuovo agente', `${now.nome} ${now.assignedAgentId}`);
+      check(p.errors.length === 0, 'backoffice: nessun errore JavaScript', p.errors[0]);
     }),
 
     group('Moduli', async () => {

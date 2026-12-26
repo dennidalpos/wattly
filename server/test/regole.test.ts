@@ -304,6 +304,17 @@ describe('database', () => {
     assert.deepEqual(rows(), before.map((r) => ({ ...r, category: r.slug === 'cat-c' ? 'MANDATE_TO_CONFIGURE' : 'MANDATE_AVAILABLE' })));
     sqlite.exec("DELETE FROM suppliers WHERE slug LIKE 'cat-%'");
   });
+  test('base alla versione 11: le sessioni con il token in chiaro si tolgono, gli utenti restano', async () => {
+    const { applyVersionedMigrations, checkSchema } = await import('../src/db/versions.js');
+    const { sqlite } = await import('../src/db/connection.js');
+    const users = sqlite.prepare('SELECT * FROM users ORDER BY id').all();
+    sqlite.exec(`DELETE FROM db_version WHERE version >= 12;
+      INSERT INTO sessions (token, user_id, expires_at, created_at) SELECT 'token-in-chiaro', id, '2999-01-01', 'x' FROM users LIMIT 1`);
+    applyVersionedMigrations();
+    assert.deepEqual(checkSchema(), []);
+    assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM sessions').get()!.n, 0);
+    assert.deepEqual(sqlite.prepare('SELECT * FROM users ORDER BY id').all(), users);
+  });
   test('loghi: portale, poi sito, poi a mano; quello tolto dal portale non torna, l\'unione li conserva', async () => {
     const L = await import('../src/services/suppliers/supplier-logos.js');
     const png = (n: number) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20, n)]);

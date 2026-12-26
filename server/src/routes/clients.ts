@@ -6,7 +6,7 @@ import { PDA_TEMPLATES } from '../pda/pda-templates.js';
 import { getSettings } from '../services/system/settings.js';
 import { clients, contracts, mediaFiles, supplyPoints, timelineEvents, users } from '../db/schema.js';
 import {
-  activeAssignee, assertClientAccess, assertContractOfClient, assertSupplyPointOfClient, canAccessAll, HttpError, requireAuth, requirePermission, resolveAssignee
+  activeAssignee, assertClientAccess, assertContractOfClient, assertSupplyPointOfClient, can, canAccessAll, HttpError, requireAuth, requirePermission, resolveAssignee
 } from '../middleware/auth.js';
 import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow } from '../services/clients/address.js';
 import { CONTACT_COLUMNS } from '../services/clients/client-contact.js';
@@ -236,12 +236,16 @@ clientsRouter.put('/:id', async (req, res, next) => {
     const b = req.body || {};
     const fields = normalizeClientFields(pickClientFields({ ...existing, ...b, displayName: displayNameAfterEdit(existing, b) }, false));
     checkClientIdentity(fields, { user: req.user!, clientId: id, previous: existing as unknown as Record<string, unknown> });
-    // Il cambio assegnatario passa sempre da reassignClient (cliente + pratiche insieme)
-    const newOwner = canAccessAll(req.user!) && b.assignedAgentId ? resolveAssignee(req.user!, b.assignedAgentId) : null;
+    // Il cambio assegnatario passa sempre da reassignClient (cliente + pratiche insieme) e vuole il suo permesso: senza, non si salva niente
+    const changesAgent = Boolean(b.assignedAgentId) && Number(b.assignedAgentId) !== existing.assignedAgentId;
+    if (changesAgent && !can(req.user, 'clients.assign')) {
+      throw new HttpError(403, 'Per cambiare l\'agente del cliente serve il permesso di riassegnare i clienti', { field: 'assignedAgentId' });
+    }
+    const newOwner = changesAgent ? activeAssignee(b.assignedAgentId) : null;
     fields.updatedAt = new Date().toISOString();
 
     await db.update(clients).set(fields).where(eq(clients.id, id));
-    if (newOwner && newOwner !== existing.assignedAgentId) reassignClient(id, newOwner, req.user!.id);
+    if (newOwner) reassignClient(id, newOwner, req.user!.id);
     const updated = await db.select().from(clients).where(eq(clients.id, id)).limit(1);
     res.json({ client: updated[0] });
   } catch (err) {

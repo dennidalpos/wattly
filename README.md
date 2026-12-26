@@ -118,6 +118,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
   The default folder is `backup/` next to the app (`%LOCALAPPDATA%\Wattly\data_backup` in the installed version). **Choose one on another disk or a synced one**, otherwise a PC failure
   takes the backups with it. It must be a full path outside the data folder. A file that cannot be read is reported and does not stop the others from being copied. A database copy interrupted halfway does not count and does not remove the good ones. Database files you put in its `db` folder yourself are neither counted nor removed. If the installation has
   private folders outside Git (`server/src/private`, `tests/private`, `docs/private`, `documentazione`), they are copied to `privato/<date>` on the days they change.
+- **Who can download them**: the *Backups* permission gives access to the whole database, so to the data of all clients: give it only to those who may see them.
 - **Restore**: with Wattly stopped, run `scripts/windows/ripristina_backup.ps1 -Backup "<backup folder>"` (`-Elenco` lists the copies; without a choice it
   uses the latest). The current `data` folder is not deleted: it is renamed `data_prima_del_ripristino_<date>`,
   only once the copy is complete. Unusable database copies are skipped, and the script says so.
@@ -177,8 +178,11 @@ supply codes. The mailbox password is stored encrypted and must be entered again
   with the same name as another one, or the same words in another order, is created with a possible duplicate warning. By hand, a
   POD/PDR already in another record can be added only by confirming a change of holder.
 - **Users, roles and permissions**: each user has a role; each role has its own permissions. A role without permissions sees only
-  its own clients. Only an Administrator changes roles; others manage only users and roles without permissions they lack, and those
-  who do not see all clients transfer only their own portfolio. Agent codes belong to mandates, not to users.
+  its own clients. Only an Administrator changes roles; others manage only users and roles without permissions they lack, and set a new
+  password for another user only if they see all clients. In the user list only those who manage users see contacts, tax code, IBAN and notes. Agent codes belong to mandates, not to users.
+- **Client handover**: shown to those with the permission to reassign clients (Backoffice included), the only ones who can change a client's agent;
+  those who do not see all clients hand over only their own portfolio. With the mandates, portal connections move too, but not the saved password: the new
+  agent signs in to the portal again in *My sign-ins*.
 - **Deleting**: everything you enter can be deleted, always after a confirmation: clients from their record (*More actions*), contracts from their edit panel, history notes, supplies,
   attachments, mandates, agencies, portals, users and suppliers. A supplier with contracts or mandates, or a user with clients, cannot be deleted while they are
   linked: merge the supplier into another one (*More actions*), hand the clients over to another agent. Those who see only their own clients delete only their own.
@@ -315,6 +319,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
   query on clients, contracts and attachments goes through the checks in `middleware/auth.ts`. Text searched by the user goes through `LIKE_TEXT` and `likeContains` (`db/like.ts`), so `%` and `_` stand for themselves;
   writes that must succeed together go in `inTransaction` (`db/connection.ts`).
 - **Users and roles**: `canHandleRole` in `server/src/routes/users.ts` decides who can manage a user or assign a role: any new action on users goes through it. The interface hides the buttons, but it is the server that refuses.
+- **Sessions**: the token is only in the cookie, the `sessions` table holds its hash (`tokenHash` in `middleware/auth.ts`): a copy of the database does not let anyone in as someone else.
 - **Database**: the initial schema is in `db/schema-sql.ts`. Every later change is a new numbered version in `db/versions.ts`, also
   described in `schema.ts` (a test compares the two). People update with their own data: a migration keeps all of it, and a published
   version never changes. The rules are in [CONTRIBUTING.md](CONTRIBUTING.md#database-changes).
