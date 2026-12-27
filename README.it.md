@@ -235,6 +235,7 @@ bolletta li riporta per intero. "BT" senza i volt, o un uso del gas tagliato, re
 
 **Dati mancanti**: clienti, forniture, pratiche, PDA e schede raccolta dati si salvano anche incompleti. Prima Wattly elenca ciò che manca e chiede
 conferma; la scheda continua a segnalarlo. Restano bloccati i codici sbagliati e i clienti doppi. Una pratica richiede sempre cliente e fornitore. In Anagrafica il pulsante **Salva** compare solo quando ci sono modifiche da salvare.
+Con l'addebito su un conto di un'altra persona, il nome di chi lo intesta è tra i dati importanti della PDA.
 
 **CTE e modulistica**: miniatura e nome aprono il documento dentro Wattly, dalla copia già scaricata; da lì si scarica o si apre l'originale sul web.
 Excel e Word si scaricano soltanto. Accanto al fornitore compare il suo **logo**: quello del connettore del portale, se
@@ -343,6 +344,7 @@ Quando il file non lo legge un modulo:
 - Celle vuote e colonne non abbinate non cancellano niente; un motivo KO scritto a mano resta, e una riga KO senza esito non accorcia quello che c'è. Il codice pratica si aggiunge solo se manca.
 - Se cambia la data di attivazione, la scadenza calcolata la segue; quella scritta a mano resta, e un'attivazione successiva non si salva.
 - Ogni pratica cambiata ha una riga in cronologia con il nome del file. Lo stesso file caricato due volte con le stesse scelte la seconda volta non cambia niente.
+- Limite noto: se il portale dell'agenzia è di un modulo spento, gli importi aggiornati dal file si vedono nella pratica ma non in *Provvigioni* e *Riepilogo*.
 
 ## Moduli
 
@@ -391,8 +393,8 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - `npm run aggiorna` — ricompila tutto in ogni caso. Chiudere prima Wattly: i due comandi si fermano se la sua porta è in uso. Si ferma anche `npm run build`: per compilare una copia mentre Wattly gira da un'altra cartella, indicare un'altra porta (`PORT=3001`).
 - `npm run start` — avvia il server compilato su `0.0.0.0:3000` (porta e indirizzo modificabili con `PORT` e `HOST`).
 - `npm run verifica` (dopo `npm install`, una volta sola, e `npm run build`) — **tutte le verifiche**: lint, controllo dei tipi, test di regole e traduzioni, login e isolamento,
-  Scheda raccolta dati (PDF andata e ritorno), nuovo cliente da bolletta, sicurezza e copie, avvisi email (con un server di posta finto), import, controlli in inserimento, clienti e pratiche dopo le modifiche, piani provvigionali, avvio dai sorgenti e della versione installata, schermate aperte in un browser vero (Edge o Chrome, senza finestra). Usano solo cartelle temporanee con dati inventati: il database reale
-  non viene toccato. Da eseguire dopo ogni modifica al codice. Le prove girano insieme (da due a quattro minuti); con `VERIFICA_PARALLELE=1` una alla volta.
+  Scheda raccolta dati (PDF andata e ritorno), nuovo cliente da bolletta, sicurezza e copie, avvisi email (con un server di posta finto), import, stati da file, moduli, controlli in inserimento, clienti e pratiche dopo le modifiche, piani provvigionali, avvio dai sorgenti e della versione installata, schermate aperte in un browser vero (Edge o Chrome, senza finestra). Usano solo cartelle temporanee con dati inventati: il database reale
+  non viene toccato. Da eseguire dopo ogni modifica al codice. Le prove girano insieme (da due a quattro minuti, di più se il PC è occupato); con `VERIFICA_PARALLELE=1` una alla volta.
 - `npm run lint` — solo il controllo del codice con Oxlint: un avviso basta a farlo fallire.
 - `npm run test:sicurezza`, `npm run test:import`, `npm run test:interfaccia` — le singole verifiche.
 - `npm run demo` — apre il gestionale con dati inventati su `http://localhost:3100`, in una cartella temporanea cancellata alla chiusura.

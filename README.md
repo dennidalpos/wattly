@@ -243,6 +243,7 @@ supply codes. The mailbox password is stored encrypted and must be entered again
 
 **Missing data**: clients, supplies, contracts, PDAs and data collection forms can be saved incomplete. Wattly first lists what is missing and asks for
 confirmation; the client record keeps pointing it out. Wrong codes and duplicate clients stay blocked. A contract always needs a client and a supplier. In the client details, **Save** appears only when there are changes to save.
+With a direct debit on somebody else's account, the account holder's name is among the important data of the PDA.
 
 **CTEs and forms**: the thumbnail and the name open the document inside Wattly, from the copy already downloaded; from there it can be downloaded or
 opened at its original web address. Excel and Word files are download only. Each supplier shows its **logo**: the portal connector's
@@ -318,6 +319,7 @@ When the file is not read by a module:
 - Empty cells and columns that are not mapped delete nothing; a KO reason written by hand stays, and a KO row without an outcome does not shorten the one on record. The contract code is added only if missing.
 - If the activation date changes, the calculated expiry follows it; one written by hand stays, and a later activation date is not saved.
 - Each changed contract gets one line in its history with the file name. Loading the same file twice with the same choices changes nothing the second time.
+- Known limit: if the agency's portal belongs to a module that is off, amounts updated from the file show in the contract but not in *Commissions* and *Summary*.
 
 ## Modules
 
@@ -365,8 +367,8 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
 - `npm run aggiorna`: rebuilds everything. Close Wattly first: both commands stop if its port is in use. `npm run build` stops too: to build a copy while Wattly runs from another folder, set another port (`PORT=3001`).
 - `npm run start`: starts the built server on `0.0.0.0:3000` (change with `PORT` and `HOST`).
 - `npm run verifica`: **all checks**: lint, types, rules and translations, sign-in and isolation, PDF round trip, new client from a bill,
-  security and backups, email notices (with a fake mail server), import, entry checks, clients and contracts after a change, commission plans, start from the source code and of the installed version, screens opened in a real browser (Edge or Chrome, without a window). Run `npm install` once and `npm run build` first. They use only temporary folders with made-up data and take two to
-  four minutes. `VERIFICA_PARALLELE=1` runs them one at a time.
+  security and backups, email notices (with a fake mail server), import, statuses from a file, modules, entry checks, clients and contracts after a change, commission plans, start from the source code and of the installed version, screens opened in a real browser (Edge or Chrome, without a window). Run `npm install` once and `npm run build` first. They use only temporary folders with made-up data and take two to
+  four minutes, longer on a busy PC. `VERIFICA_PARALLELE=1` runs them one at a time.
 - `npm run lint`: code check with Oxlint only; any warning makes it fail.
 - `npm run test:sicurezza`, `npm run test:import`, `npm run test:interfaccia`: single checks.
 - `npm run demo`: opens the app on made-up data at `http://localhost:3100`, in a temporary folder deleted when you close it.
