@@ -12,6 +12,7 @@ import { useAuth } from '../context/AuthContext';
 import { fmtDate, fmtDateTime, fmtEuro, usePortal } from '../context/PortalContext';
 import { fmtDayOf } from '../lib/format';
 import { tr } from '../i18n';
+import { portalGroup } from '../../../shared/src/portal-rows';
 
 interface Row {
   origin: string;
@@ -46,10 +47,10 @@ const GROUPS = [
 ];
 
 export function statoTone(stato: string | null): string {
-  const s = (stato || '').toLowerCase();
-  if (s.startsWith('ko')) return 'bg-rose-100 text-rose-800';
-  if (s.includes('pagat')) return 'bg-emerald-100 text-emerald-800';
-  if (s.includes('fattur')) return 'bg-sky-100 text-brand';
+  const group = portalGroup(stato);
+  if (group === 'ko') return 'bg-rose-100 text-rose-800';
+  if (group === 'pagato') return 'bg-emerald-100 text-emerald-800';
+  if (group === 'fatturare') return 'bg-sky-100 text-brand';
   return 'bg-sky-100 text-brand';
 }
 

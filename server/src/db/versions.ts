@@ -219,6 +219,26 @@ const MIGRATIONS: Migration[] = [
       if (tables.some((t) => sqlite.prepare(`SELECT 1 FROM "${t.name}" WHERE portal_id = ? LIMIT 1`).get(portal.id))) return;
       sqlite.prepare('DELETE FROM portals WHERE id = ?').run(portal.id);
     }
+  },
+  {
+    version: 15,
+    name: 'KO reason written by the portal, apart from the one written by hand',
+    up: () => {
+      if (!(sqlite.prepare('PRAGMA table_info(contracts)').all() as Array<{ name: string }>).some((c) => c.name === 'portal_ko_reason')) {
+        sqlite.exec('ALTER TABLE contracts ADD COLUMN portal_ko_reason TEXT');
+      }
+      // Il portale scriveva «stato – esito»: ciò che ricalca uno stato e un esito ancora in archivio è suo. Tutto il resto vale come scritto a mano e resta
+      sqlite.exec(`WITH states(id, stato) AS (
+          SELECT id, portal_status FROM contracts
+          UNION SELECT contract_id, stato FROM portal_contracts UNION SELECT contract_id, previous_stato FROM portal_contracts),
+        outcomes(id, esito) AS (
+          SELECT id, '' FROM contracts
+          UNION SELECT id, partner_outcome FROM contracts UNION SELECT contract_id, esito_partner FROM portal_contracts)
+        UPDATE contracts SET portal_ko_reason = ko_reason
+        WHERE ko_reason <> '' AND portal_ko_reason IS NULL AND ko_reason IN (
+          SELECT s.stato || CASE WHEN COALESCE(o.esito, '') = '' THEN '' ELSE ' – ' || o.esito END
+          FROM states s JOIN outcomes o ON o.id = s.id WHERE s.id = contracts.id)`);
+    }
   }
 ];
 

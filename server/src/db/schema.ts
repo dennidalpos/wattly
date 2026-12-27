@@ -271,6 +271,7 @@ export const contracts = sqliteTable('contracts', {
   crmContractCode: text('crm_contract_code'),
   partnerOutcome: text('partner_outcome'),
   koReason: text('ko_reason'),
+  portalKoReason: text('portal_ko_reason'), // ultimo motivo scritto dal portale: se è diverso da ko_reason, quello è scritto a mano
   ridFlag: integer('rid_flag', { mode: 'boolean' }).notNull().default(false),
   webFlag: integer('web_flag', { mode: 'boolean' }).notNull().default(false),
   commissionExpected: real('commission_expected'),

@@ -12,11 +12,7 @@ import { contractOrigin, portalRowFilter, portalRowOrigin, type Scope } from '..
 export const COMMISSION_ROWS = `
   WITH righe AS (
     SELECT user_id, gestore, ROUND(provvigione, 2) as importo, data_pagamento,
-           CASE WHEN stato IS NULL THEN NULL
-                WHEN LOWER(stato) LIKE 'ko%' THEN 'ko'
-                WHEN LOWER(stato) LIKE '%pagat%' THEN 'pagato'
-                WHEN LOWER(stato) LIKE '%fattur%' THEN 'fatturare'
-                ELSE 'lavorazione' END as gruppo, ${portalRowOrigin('portal_contracts')} as origine
+           portal_group(stato) as gruppo, ${portalRowOrigin('portal_contracts')} as origine
     FROM portal_contracts
     UNION ALL
     SELECT c.assigned_agent_id, c.supplier_name,
@@ -121,13 +117,12 @@ export function portalTotals(agentId: number | null, scope: Scope = null): Porta
       `WITH r AS (
          SELECT p.name as portale, pc.portal_id, ROUND(COALESCE(pc.provvigione, 0), 2) as importo, pc.data_contratto,
            LOWER(COALESCE(pc.source_page, '')) LIKE '%archiv%' as arch,
-           -- «rid» solo come parola intera: «Ibrido» non è una domiciliazione
-           CASE WHEN LOWER(pc.tipologia) LIKE '%pay%' OR ' ' || LOWER(pc.tipologia) || ' ' GLOB '*[^a-z0-9]rid[^a-z0-9]*' THEN 'rid'
+           CASE WHEN portal_is_pay(pc.tipologia) THEN 'rid'
                 WHEN LOWER(pc.tipologia) LIKE '%gas%' THEN 'gas'
                 WHEN LOWER(pc.tipologia) LIKE '%power%' OR LOWER(pc.tipologia) LIKE '%luce%' THEN 'luce'
                 ELSE 'altro' END as tipo
          FROM portal_contracts pc JOIN portals p ON p.id = pc.portal_id
-         WHERE LOWER(COALESCE(pc.stato, '')) NOT LIKE 'ko%' ${agentId === null ? '' : 'AND pc.user_id = ?'}${portalRowFilter(scope)}
+         WHERE portal_group(pc.stato) IS NOT 'ko' ${agentId === null ? '' : 'AND pc.user_id = ?'}${portalRowFilter(scope)}
        )
        SELECT portale, ROUND(TOTAL(importo) FILTER (WHERE NOT arch), 2) as importo, COUNT(*) FILTER (WHERE NOT arch) as contratti,
          ROUND(TOTAL(importo) FILTER (WHERE NOT arch AND tipo IN ('luce', 'gas')), 2) as energiaImporto,

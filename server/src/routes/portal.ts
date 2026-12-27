@@ -159,17 +159,14 @@ portalRouter.get('/contracts', (req, res) => {
   const countWhere = [...where];
   const countParams = [...params];
   const group = String(req.query.group || '');
-  if (group === 'ko') where.push("LOWER(pc.stato) LIKE 'ko%'");
-  else if (group === 'lavorazione') where.push("LOWER(pc.stato) NOT LIKE 'ko%' AND LOWER(pc.stato) NOT LIKE '%pagat%' AND LOWER(pc.stato) NOT LIKE '%fattur%'");
-  else if (group === 'fatturare') where.push("LOWER(pc.stato) LIKE '%fattur%'");
-  else if (group === 'pagato') where.push("LOWER(pc.stato) LIKE '%pagat%'");
+  if (['ko', 'lavorazione', 'fatturare', 'pagato'].includes(group)) { where.push('portal_group(pc.stato) = ?'); params.push(group); }
   const q = String(req.query.q || '').trim().toLowerCase();
   if (q) {
     where.push(`(LOWER(COALESCE(pc.ragione_sociale,'')) ${LIKE_TEXT} OR LOWER(COALESCE(pc.pod_pdr,'')) ${LIKE_TEXT} OR LOWER(COALESCE(pc.contract_code,'')) ${LIKE_TEXT} OR LOWER(COALESCE(pc.cf_piva,'')) ${LIKE_TEXT})`);
     const like = likeContains(q);
     params.push(like, like, like, like);
   }
-  if (req.query.includePay !== '1') where.push("LOWER(COALESCE(pc.tipologia,'')) NOT IN ('pay')");
+  if (req.query.includePay !== '1') where.push('NOT portal_is_pay(pc.tipologia)');
   const rows = sqlite
     .prepare(
       `SELECT pc.id, pc.contract_code as contractCode, pc.data_contratto as dataContratto, pc.ragione_sociale as cliente, pc.cf_piva as cfPiva,
@@ -185,12 +182,12 @@ portalRouter.get('/contracts', (req, res) => {
   const counts = sqlite
     .prepare(
       `SELECT
-         SUM(CASE WHEN LOWER(stato) LIKE 'ko%' THEN 1 ELSE 0 END) as ko,
-         SUM(CASE WHEN LOWER(stato) LIKE '%fattur%' THEN 1 ELSE 0 END) as fatturare,
-         SUM(CASE WHEN LOWER(stato) LIKE '%pagat%' THEN 1 ELSE 0 END) as pagato,
-         SUM(CASE WHEN LOWER(stato) NOT LIKE 'ko%' AND LOWER(stato) NOT LIKE '%pagat%' AND LOWER(stato) NOT LIKE '%fattur%' THEN 1 ELSE 0 END) as lavorazione,
+         SUM(CASE WHEN portal_group(stato) = 'ko' THEN 1 ELSE 0 END) as ko,
+         SUM(CASE WHEN portal_group(stato) = 'fatturare' THEN 1 ELSE 0 END) as fatturare,
+         SUM(CASE WHEN portal_group(stato) = 'pagato' THEN 1 ELSE 0 END) as pagato,
+         SUM(CASE WHEN portal_group(stato) = 'lavorazione' THEN 1 ELSE 0 END) as lavorazione,
          COUNT(*) as totale
-       FROM portal_contracts pc WHERE LOWER(COALESCE(tipologia,'')) <> 'pay' AND ${countWhere.join(' AND ')}`
+       FROM portal_contracts pc WHERE NOT portal_is_pay(tipologia) AND ${countWhere.join(' AND ')}`
     )
     .get(...countParams);
   res.json({ rows, counts });

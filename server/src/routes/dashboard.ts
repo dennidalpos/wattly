@@ -118,7 +118,7 @@ export function toHandle(user: AuthUser, scope: Scope) {
               pc.data_contratto as dataContratto, pc.pod_pdr as podPdr, pc.status_changed_at as dal,
               pc.contract_id as contractId, 'portale' as source, ${portalRowOrigin('pc')} as origin
        FROM portal_contracts pc
-       WHERE LOWER(pc.stato) LIKE 'ko%' AND LOWER(COALESCE(pc.tipologia,'')) <> 'pay'
+       WHERE portal_group(pc.stato) = 'ko' AND NOT portal_is_pay(pc.tipologia)
          AND (COALESCE(pc.data_contratto, '') >= ? OR COALESCE(pc.status_changed_at, '') >= ?)${all ? '' : ' AND pc.user_id = ?'}
        ORDER BY COALESCE(pc.status_changed_at, pc.data_contratto) DESC`
     )
@@ -176,7 +176,7 @@ dashboardRouter.get('/today', (req, res) => {
     .prepare(
       `SELECT pc.id, pc.client_id as clientId, pc.ragione_sociale as cliente, pc.gestore, pc.tipologia, pc.previous_stato as da, pc.stato as a, pc.status_changed_at as quando, ${portalRowOrigin('pc')} as origin
        FROM portal_contracts pc
-       WHERE pc.previous_stato IS NOT NULL AND pc.status_changed_at >= ? AND LOWER(COALESCE(pc.tipologia,'')) <> 'pay'${pScope}
+       WHERE pc.previous_stato IS NOT NULL AND pc.status_changed_at >= ? AND NOT portal_is_pay(pc.tipologia)${pScope}
        ORDER BY pc.status_changed_at DESC LIMIT 30`
     )
     .all(ago7, ...args);
@@ -204,8 +204,7 @@ dashboardRouter.get('/today', (req, res) => {
   // 5. Pratiche ancora aperte sul portale
   const open = sqlite
     .prepare(
-      `SELECT COUNT(*) as n FROM portal_contracts pc WHERE LOWER(COALESCE(pc.tipologia,'')) <> 'pay'
-       AND LOWER(pc.stato) NOT LIKE 'ko%' AND LOWER(pc.stato) NOT LIKE '%pagat%' AND LOWER(pc.stato) NOT LIKE '%fattur%'${pScope}`
+      `SELECT COUNT(*) as n FROM portal_contracts pc WHERE NOT portal_is_pay(pc.tipologia) AND portal_group(pc.stato) = 'lavorazione'${pScope}`
     )
     .get(...args) as { n: number };
 

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { drizzle } from 'drizzle-orm/sqlite-proxy';
 import * as schema from './schema.js';
+import { isPayRow, portalGroup } from '../../../shared/src/portal-rows.js';
 
 // Sorgenti: app/server/src/db → app. Compilato: app/server/dist/server/src/db → app/server/dist → app.
 const ROOT_GUESS = path.resolve(import.meta.dirname, '../../..');
@@ -32,6 +33,9 @@ export const sqlite = new DatabaseSync(DB_PATH);
 // La modalità WAL si imposta in initDatabase: scrive nel file, e prima si controlla che i dati non siano di una versione più nuova
 sqlite.exec('PRAGMA busy_timeout = 5000;');
 sqlite.exec('PRAGMA foreign_keys = ON;');
+// Stato e tipo delle righe del portale: le query usano le stesse regole del resto del programma
+sqlite.function('portal_group', { deterministic: true }, (state) => portalGroup(state === null ? null : String(state)));
+sqlite.function('portal_is_pay', { deterministic: true }, (type) => (isPayRow(type === null ? null : String(type)) ? 1 : 0));
 
 /** Tutto o niente: le scritture di `fn` si confermano insieme; con un errore non ne resta nessuna. */
 export function inTransaction<T>(fn: () => T): T {

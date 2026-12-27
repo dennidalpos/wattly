@@ -391,6 +391,34 @@ describe('database', () => {
     ]) assert.equal(kept(change), true, change);
     assert.deepEqual(checkSchema(), []);
   });
+  test('base alla versione 14: il motivo KO del portale si riconosce, quello scritto a mano resta a mano', async () => {
+    const { applyVersionedMigrations, checkSchema } = await import('../src/db/versions.js');
+    const { sqlite } = await import('../src/db/connection.js');
+    const user = Number(sqlite.prepare('SELECT id FROM users LIMIT 1').get()!.id);
+    sqlite.exec(`ALTER TABLE contracts DROP COLUMN portal_ko_reason; DELETE FROM db_version WHERE version >= 15;
+      INSERT INTO portals (id, slug, name, base_url, adapter, config_json, active, created_at, updated_at) VALUES (900, 'ko', 'KO', 'https://x', 'filament-report', '{}', 0, 'x', 'y');
+      INSERT INTO clients (id, assigned_agent_id, client_type, display_name, created_at, updated_at) VALUES (900, ${user}, 'PRIVATE', 'Prova', 'x', 'x')`);
+    // [motivo, stato ed esito sulla pratica, riga del portale: stato, stato di prima, esito; è del portale]
+    const cases: Array<[string | null, string | null, string | null, [string, string | null, string | null] | null, boolean]> = [
+      ['Ko-Credito – Rifiutato', 'Ko-Credito', 'Rifiutato', ['Ko-Credito', null, 'Rifiutato'], true],
+      ['Ko-Credito', 'Ko-Credito', null, ['Ko-Credito', null, null], true],
+      ['Ko-Credito – Rifiutato', 'In Lavorazione', 'Rifiutato', ['In Lavorazione', 'Ko-Credito', null], true],
+      ['Ko-Credito – Rifiutato, richiamare', 'Ko-Credito', 'Rifiutato', ['Ko-Credito', null, 'Rifiutato'], false],
+      ['Manca la firma', 'Ko-Credito', 'Rifiutato', ['Ko-Credito', null, 'Rifiutato'], false],
+      ['Manca la firma', null, null, null, false], [null, null, null, null, false], ['', 'Ko', null, ['Ko', null, null], false]
+    ];
+    cases.forEach(([reason, status, outcome, line], i) => {
+      sqlite.prepare("INSERT INTO contracts (id, client_id, assigned_agent_id, supplier_name, commodity, status, ko_reason, portal_status, partner_outcome, created_at, updated_at) VALUES (?, 900, ?, 'ALFA', 'LUCE', 'KO', ?, ?, ?, 'x', 'x')").run(900 + i, user, reason, status, outcome);
+      if (line) sqlite.prepare("INSERT INTO portal_contracts (portal_id, user_id, line_key, contract_id, stato, previous_stato, esito_partner, first_seen_at, last_seen_at) VALUES (900, ?, ?, ?, ?, ?, ?, 'x', 'x')").run(user, `ko-${i}`, 900 + i, ...line);
+    });
+    const rows = (t: string) => sqlite.prepare(`SELECT * FROM ${t} ORDER BY id`).all().map((r) => ({ ...r }));
+    const [contracts, lines] = [rows('contracts'), rows('portal_contracts')];
+    applyVersionedMigrations();
+    assert.deepEqual(checkSchema(), []);
+    assert.deepEqual(rows('portal_contracts'), lines);
+    assert.deepEqual(rows('contracts'), contracts.map((r) => ({ ...r, portal_ko_reason: cases[Number(r.id) - 900]?.[4] ? r.ko_reason : null })));
+    sqlite.exec('DELETE FROM portal_contracts WHERE portal_id = 900; DELETE FROM contracts WHERE client_id = 900; DELETE FROM clients WHERE id = 900; DELETE FROM portals WHERE id = 900');
+  });
   test('loghi: portale, poi sito, poi a mano; quello tolto dal portale non torna, l\'unione li conserva', async () => {
     const L = await import('../src/services/suppliers/supplier-logos.js');
     const png = (n: number) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20, n)]);
@@ -767,7 +795,7 @@ describe('importazione da Excel e CSV: lettura dei valori', async () => {
   });
   test('stati', () => {
     const cases: Array<[string, string | null]> = [['Attivo', 'ATTIVO'], ['In attivazione', 'IN_LAVORAZIONE'], ['Da attivare', 'IN_LAVORAZIONE'], ['Attesa di attivazione', 'IN_LAVORAZIONE'], ['Non attivo', null], ['Disattivato', 'CHIUSO'],
-      ['Pagato', 'PAGATO'], ['Non pagato', null], ['Da fatturare', 'DA_FATTURARE'], ['Contratto KO', 'KO'], ['Superato', 'SUPERATO'], ['', 'FIRMATO'], ['boh', null]];
+      ['Pagato', 'PAGATO'], ['Non pagato', 'IN_LAVORAZIONE'], ['Non ancora pagato', 'IN_LAVORAZIONE'], ['Attivo, non pagato', 'ATTIVO'], ['KO non pagato', 'KO'], ['Da fatturare', 'DA_FATTURARE'], ['Contratto KO', 'KO'], ['Superato', 'SUPERATO'], ['', 'FIRMATO'], ['boh', null]];
     for (const [text, s] of cases) assert.equal(t.toStatus(text), s, text);
   });
   test('date', () => {

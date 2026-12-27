@@ -9,6 +9,7 @@ import { toPriceType } from '../contracts/price-type.js';
 import { getComuniList } from '../../../../shared/src/comuni-belfiore.js';
 import { addMonthsIso, cleanCompanyName, ownerFromBusinessName, parseDateFlexible, validateCAP, validateCF, validateIBAN, validatePDR, validatePIVA, validatePOD } from '../../../../shared/src/validators.js';
 import { localDayOf } from '../../../../shared/src/local-day.js';
+import { withoutUnpaid } from '../../../../shared/src/portal-rows.js';
 
 export interface ImportField { key: string; label: string; group: 'Cliente' | 'Fornitura' | 'Pratica'; hints: string[]; /** Sinonimi validi solo se sono tutta l'intestazione */ exact?: string[] }
 
@@ -238,7 +239,10 @@ const STATUS_WORDS: Array<[RegExp, string | null]> = [
 export function toStatus(v: string): string | null {
   const n = norm(v);
   if (!n) return 'FIRMATO';
-  return STATUS_WORDS.find(([re]) => re.test(n))?.[1] ?? null;
+  // «Non pagato» non dice pagato: conta il resto del testo e, se non dice altro, la pratica è ancora in lavorazione
+  const { unpaid, rest } = withoutUnpaid(n);
+  const found = STATUS_WORDS.find(([re]) => re.test(rest));
+  return found ? found[1] : unpaid && !rest ? 'IN_LAVORAZIONE' : null;
 }
 
 /** Tipo cliente indicato dalla riga (colonna, forma societaria nel nome o P.IVA); null se non si capisce. */

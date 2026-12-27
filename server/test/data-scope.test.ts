@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -147,6 +148,42 @@ test('totali per portale: ogni riga è arrotondata al centesimo prima di sommare
   assert.deepEqual([t.importo, t.energiaImporto, t.ridImporto, t.altroImporto, t.archivioImporto], [20, 20, 0, 0, 10]);
   for (const id of rows) sqlite.prepare('DELETE FROM portal_contracts WHERE id = ?').run(id);
   sqlite.prepare('DELETE FROM portals WHERE id = ?').run(portal);
+});
+
+test('righe del portale: «Non pagato» è in lavorazione e una riga RID vale come Pay, in elenco, conteggi, Oggi e totali', async () => {
+  const express = (await import('express')).default;
+  const { portalRouter } = await import('../src/routes/portal.js');
+  const { dashboardRouter } = await import('../src/routes/dashboard.js');
+  const portal = add('portals', { slug: 'stati', name: 'Portale Stati', adapter: 'filament-report' });
+  const admin = add('users', { full_name: 'Carla', username: 'carla-prova', role_id: Number(sqlite.prepare("SELECT id FROM roles WHERE slug = 'admin'").get()!.id), must_change_password: 0, active: 1 });
+  sqlite.prepare("INSERT INTO sessions (token, user_id, expires_at, created_at) VALUES (?, ?, '2999-01-01', 'x')").run(crypto.createHash('sha256').update('righe').digest('hex'), admin);
+  const now = new Date().toISOString();
+  const rows = [['Power', 'Pagato', 100], ['Power', 'Non pagato', 10], ['Gas', 'Non ancora pagato', 20], ['Luce', 'Impagato', 40], ['Gas', 'Da Fatturare', 5], ['Power', 'Ko-Credito', 7], ['Power Ibrido', 'In Lavorazione', 1],
+    ['Pay', 'Pagato', 2], ['RID', 'Pagato', 3], ['Rid', 'Ko', 4], ['Casa-Rid', 'In Lavorazione', 6]]
+    .map(([tipologia, stato, provvigione], i) => add('portal_contracts', { user_id: admin, portal_id: portal, line_key: `stati-${i}`, contract_id: null, stato, tipologia, gestore: 'STATI', provvigione, previous_stato: 'x', status_changed_at: now, data_contratto: now.slice(0, 10) }));
+  const http = express().use('/portal', portalRouter).use('/dashboard', dashboardRouter).listen(0, '127.0.0.1');
+  try {
+    await new Promise((r) => { http.once('listening', r); });
+    const get = async (url: string) => (await fetch(`http://127.0.0.1:${(http.address() as { port: number }).port}${url}`, { headers: { Authorization: 'Bearer righe', 'X-Wattly-Scope': `p:${portal}` } })).json() as Promise<any>;
+    const amounts = async (query: string) => (await get(`/portal/contracts?${query}`)).rows.map((r: { provvigione: number }) => r.provvigione).sort((a: number, b: number) => a - b);
+    assert.deepEqual(await amounts('group=pagato'), [100]);
+    assert.deepEqual(await amounts('group=lavorazione'), [1, 10, 20, 40]);
+    assert.deepEqual([await amounts('group=ko'), await amounts('group=fatturare')], [[7], [5]]);
+    assert.equal((await amounts('includePay=1')).length, rows.length);
+    assert.deepEqual((await get('/portal/contracts')).counts, { ko: 1, fatturare: 1, pagato: 1, lavorazione: 4, totale: 7 });
+    const today = await get('/dashboard/today');
+    assert.deepEqual([today.koCount, today.changes.length, today.openOnPortal], [1, 7, 4]);
+    const { paid, expected } = commissionSummary(admin);
+    assert.deepEqual([paid, expected], [105, 82], 'provvigioni: anche le domiciliazioni, ognuna nel suo gruppo');
+    const t = portalTotals(admin)[0];
+    assert.deepEqual([t.rid, t.ridImporto, t.luce, t.gas, t.altro], [3, 11, 4, 2, 0]);
+  } finally {
+    http.close();
+    for (const id of rows) sqlite.prepare('DELETE FROM portal_contracts WHERE id = ?').run(id);
+    sqlite.prepare('DELETE FROM sessions WHERE user_id = ?').run(admin);
+    sqlite.prepare('DELETE FROM users WHERE id = ?').run(admin);
+    sqlite.prepare('DELETE FROM portals WHERE id = ?').run(portal);
+  }
 });
 
 test('scelta non valida rifiutata: non arriva mai all\'SQL', () => {
