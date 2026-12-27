@@ -90,7 +90,7 @@ export const FIELD_LABELS: Record<string, string> = {
 };
 
 
-// Dati delle società di vendita e dei distributori (forniti dai moduli privati dell'installazione): servono a
+// Dati delle società di vendita e dei distributori (forniti dai moduli accesi): servono a
 // riconoscere il distributore e a non proporre partita IVA o email della società come dati del cliente.
 export interface BillHints {
   distributors?: Array<{ name: string; re: RegExp }>;

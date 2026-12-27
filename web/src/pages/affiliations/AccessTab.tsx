@@ -25,10 +25,10 @@ function Lines({ rows }: { rows: Array<[string, React.ReactNode]> }) {
 
 /** Il portale dell'agenzia e com'è collegato l'utente: nome utente e password restano in I miei accessi. */
 function PortalCard({ agency, portal }: { agency: Agency; portal?: PortalOpt }) {
-  const { portals, connector } = usePortal();
+  const { portals } = usePortal();
   const p = portals.find((x) => x.id === agency.portalId);
   const linked = Boolean(p?.account?.username);
-  const state = !p ? tr('Portale non attivo') : p.linkOnly ? tr('Solo collegamento') : linked ? tr('Portale collegato') : connector ? tr('Portale non collegato') : tr('Collegamento non installato');
+  const state = !p ? tr('Portale non attivo') : p.linkOnly ? tr('Solo collegamento') : !p.moduleOn ? tr('Modulo del portale non attivo') : linked ? tr('Portale collegato') : tr('Portale non collegato');
   return (
     <section className={cardClass}>
       <CardHeader title={tr('Portale')} actions={agency.portalId && <Link to="/mandati/accessi" className={buttonClass('secondary', 'sm')}>{tr('Apri I miei accessi')}</Link>} />

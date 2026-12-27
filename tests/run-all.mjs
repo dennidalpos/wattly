@@ -31,6 +31,7 @@ const steps = [
   { name: 'Avvio dai sorgenti', args: ['tests/source_start_e2e.mjs'], expect: 'AVVIO SORGENTI E2E: TUTTO OK' },
   { name: 'Avvio e chiusura della versione installata', args: ['tests/installed_start_e2e.mjs'], expect: 'AVVIO INSTALLATO E2E: TUTTO OK' },
   { name: 'Ripristino da una copia', args: ['tests/restore_e2e.mjs'], expect: 'RIPRISTINO E2E: TUTTO OK' },
+  { name: 'Moduli: accesi, spenti, rotti e aggiornati', args: ['tests/modules_e2e.mjs'], expect: 'MODULI E2E: TUTTO OK' },
   { name: 'Interfaccia nel browser', args: ['tests/ui_e2e.mjs'], expect: 'INTERFACCIA E2E: TUTTO OK' }
 ];
 

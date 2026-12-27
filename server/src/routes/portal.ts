@@ -7,7 +7,8 @@ import { LIKE_TEXT, likeContains } from '../db/like.js';
 import { canAccessAll, requireAuth, requirePermission } from '../middleware/auth.js';
 import { contentDisposition } from '../middleware/security.js';
 import { encryptSecret } from '../services/system/secrets.js';
-import { plugin } from '../plugins/index.js';
+import { connectorOf, readableAdapters } from '../plugins/index.js';
+import { connectorFor, isKnownAdapter, isUpdating, jobOf, MODULE_OFF, moduleOfAdapter } from '../services/portals/connectors.js';
 import { getAccount, getPortal, lastRun, LINK_ONLY, listPortals, loginSite } from '../services/portals/portal-accounts.js';
 import { nextRunFor, scheduleOf } from '../services/portals/portal-schedule.js';
 import { ensurePortalMandate } from '../services/suppliers/mandates.js';
@@ -20,7 +21,7 @@ export const portalRouter = Router();
 portalRouter.use(requireAuth);
 
 function publicJob(userId: number, portalId: number) {
-  const j = plugin.portal?.getJob(userId, portalId);
+  const j = jobOf(userId, portalId);
   if (!j) return null;
   return {
     status: j.status,
@@ -45,8 +46,12 @@ portalRouter.get('/', (req, res) => {
       name: p.name,
       baseUrl: p.base_url,
       linkOnly: p.adapter === LINK_ONLY,
+      /** C'è un modulo acceso che lo legge: senza, i dati già letti restano ma non si aggiornano */
+      moduleOn: Boolean(connectorOf(p.adapter)),
+      /** Il modulo legge anche il file degli stati scaricato a mano */
+      readsFile: Boolean(connectorOf(p.adapter)?.importContractsFile),
       schedule: scheduleOf(p),
-      nextSyncAt: plugin.portal && p.adapter !== LINK_ONLY ? nextRunFor(p, a)?.toISOString() ?? null : null,
+      nextSyncAt: connectorOf(p.adapter) ? nextRunFor(p, a)?.toISOString() ?? null : null,
       account: a
         ? {
             username: a.username,
@@ -63,7 +68,8 @@ portalRouter.get('/', (req, res) => {
       lastRun: run ? { ...run, summary: run.summary_json ? JSON.parse(String(run.summary_json)) : null, summary_json: undefined } : null
     };
   });
-  res.json({ portals, connector: Boolean(plugin.portal) });
+  const readers = readableAdapters();
+  res.json({ portals, connector: readers.length > 0, readers });
 });
 
 const accountSchema = z.object({
@@ -83,8 +89,9 @@ portalRouter.put('/:portalId/account', async (req, res, next) => {
     const parsed = accountSchema.safeParse(req.body);
     if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message || 'Dati non validi' }); return; }
     const d = parsed.data;
-    if (!plugin.portal) { res.status(501).json({ error: 'Nessun connettore del portale installato' }); return; }
-    const check = await plugin.portal.testLogin(portal, d.username, d.password);
+    const connector = connectorOf(portal.adapter);
+    if (!connector) { res.status(501).json({ error: MODULE_OFF }); return; }
+    const check = await connector.testLogin(portal, d.username, d.password);
     if (!check.ok) {
       res.status(check.code === 'UNREACHABLE' ? 503 : 401).json({ error: check.message || 'Accesso al portale non riuscito' });
       return;
@@ -134,8 +141,9 @@ portalRouter.post('/:portalId/sync', (req, res) => {
   const password = typeof req.body?.password === 'string' && req.body.password ? String(req.body.password) : undefined;
   if (!a.secret_enc && !password) { res.status(400).json({ error: 'Password del portale richiesta', code: 'PASSWORD_REQUIRED' }); return; }
   const steps = Array.isArray(req.body?.steps) ? req.body.steps : undefined;
-  if (!plugin.portal) { res.status(501).json({ error: 'Nessun connettore del portale installato' }); return; }
-  plugin.portal.startSync(req.user!.id, portalId, { trigger: 'manuale', password, steps, forceDocuments: Boolean(req.body?.forceDocuments) });
+  const connector = connectorFor(portalId);
+  if (!connector) { res.status(501).json({ error: MODULE_OFF }); return; }
+  connector.startSync(req.user!.id, portalId, { trigger: 'manuale', password, steps, forceDocuments: Boolean(req.body?.forceDocuments) });
   res.status(202).json({ job: publicJob(req.user!.id, portalId) });
 });
 
@@ -234,7 +242,7 @@ portalRouter.get('/commissions', (req, res) => {
        FROM righe WHERE ${scope} GROUP BY gestore ORDER BY pagate DESC`
     )
     .all(...args);
-  const plans = portalPlansOf(agent && all ? agent : user.id, plugin.portal);
+  const plans = portalPlansOf(agent && all ? agent : user.id, connectorOf);
   res.json({ year, totals, byMonth, bySupplier, plans, portals: portalTotals(all ? agent || null : user.id, chosen) });
 });
 
@@ -257,6 +265,8 @@ portalRouter.get('/admin/portals', requirePermission('settings.manage'), (_req, 
     name: p.name,
     baseUrl: p.base_url,
     adapter: p.adapter,
+    /** Modulo che lo legge, o che lo leggeva: null se non si sa */
+    module: p.adapter === LINK_ONLY ? null : moduleOfAdapter(p.adapter),
     active: Boolean(p.active),
     config: JSON.parse(p.config_json || '{}'),
     schedule: scheduleOf(p),
@@ -272,7 +282,7 @@ const portalSchema = z.object({
   baseUrl: z.string().trim().url('Indirizzo non valido: scrivilo per intero, es. https://portale.example.com')
     .refine((v) => /^https?:\/\//i.test(v), 'Indirizzo non valido: scrivilo per intero, es. https://portale.example.com'),
   /** Se manca: solo collegamento per un portale nuovo, il tipo di prima per uno già registrato */
-  adapter: z.enum(['filament-report', LINK_ONLY]).optional(),
+  adapter: z.string().max(40).optional(),
   /** Se manca: attivo per un portale nuovo, come prima per uno già registrato */
   active: z.boolean().optional(),
   /** Pagine da leggere. Se manca restano quelle salvate; se c'è le sostituisce tutte. */
@@ -289,14 +299,14 @@ const portalSchema = z.object({
   schedule: z.object({ enabled: z.boolean(), hour: z.number().int().min(0).max(23) }).optional()
 });
 
-const NO_CONNECTOR = { error: 'Su questo server non c\'è un modulo che legge i dati di un portale: registralo come solo collegamento', field: 'adapter' };
+const NO_CONNECTOR = { error: 'Nessun modulo acceso legge i dati di questo tipo di portale: registralo come solo collegamento', field: 'adapter' };
 
 portalRouter.post('/admin/portals', requirePermission('settings.manage'), (req, res) => {
   const parsed = portalSchema.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message || 'Dati non validi', field: parsed.error.issues[0]?.path[0] }); return; }
   const d = parsed.data;
   const adapter = d.adapter ?? LINK_ONLY;
-  if (adapter !== LINK_ONLY && !plugin.portal) { res.status(400).json(NO_CONNECTOR); return; }
+  if (!isKnownAdapter(adapter)) { res.status(400).json(NO_CONNECTOR); return; }
   const slug = d.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `portale-${Date.now()}`;
   const now = new Date().toISOString();
   try {
@@ -330,11 +340,16 @@ portalRouter.put('/admin/portals/:id', requirePermission('settings.manage'), (re
   const portal = getPortal(id);
   if (!portal) { res.status(404).json({ error: 'Portale inesistente' }); return; }
   const adapter = d.adapter ?? portal.adapter;
-  // Un portale che legge già i dati si modifica anche senza il modulo; uno di solo collegamento non lo diventa
-  if (adapter !== LINK_ONLY && portal.adapter === LINK_ONLY && !plugin.portal) { res.status(400).json(NO_CONNECTOR); return; }
+  // Un portale che legge già i dati si modifica anche senza il suo modulo; per cambiare tipo serve un modulo che lo legge
+  if (adapter !== portal.adapter && !isKnownAdapter(adapter)) { res.status(400).json(NO_CONNECTOR); return; }
   const linked = (sqlite.prepare('SELECT COUNT(*) as c FROM portal_accounts WHERE portal_id = ?').get(id) as { c: number }).c;
   if (d.adapter === LINK_ONLY && linked > 0) {
     res.status(409).json({ error: 'Ci sono agenti collegati a questo portale: prima devono scollegare il loro accesso', field: 'adapter' });
+    return;
+  }
+  // Cambiato il tipo, l'aggiornamento in corso non si vedrebbe più. Contano tutti gli utenti: l'accesso può essere stato scollegato intanto
+  if (adapter !== portal.adapter && (sqlite.prepare('SELECT id FROM users').all() as Array<{ id: number }>).some((u) => isUpdating(u.id, id) !== false)) {
+    res.status(409).json({ error: 'Un aggiornamento di questo portale è in corso, o non si riesce a sapere se è finito: cambia il tipo più tardi', field: 'adapter' });
     return;
   }
   const stored = JSON.parse(portal.config_json || '{}') as { schedule?: unknown };

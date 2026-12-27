@@ -82,6 +82,7 @@ function setup([version, exe], { installed = false } = {}) {
   fs.copyFileSync(good('nuova'), path.join(s.db, NEW));
   write(path.join(s.backup, 'chiave', '.secret.key'), 'chiave copiata');
   write(path.join(s.backup, 'file', 'uploads', '1', 'documento.txt'), 'documento copiato');
+  write(path.join(s.backup, 'file', 'moduli', 'prova', 'modulo.json'), 'modulo copiato');
   write(path.join(s.backup, 'file', 'https', 'password.txt'), 'inventata');
   fs.chmodSync(path.join(s.backup, 'file', 'https', 'password.txt'), 0o444); // un file di sola lettura non ferma il ripristino
   s.before = state(s.data);
@@ -93,7 +94,7 @@ const leftovers = (s) => beside(s, 'data_ripristino_');
 const unchanged = (s) => state(s.data) === s.before && !aside(s).length && !leftovers(s).length;
 /** Dati della copia `name` al loro posto, quelli di prima intatti accanto. */
 const restored = (s, name) => mark(s.data) === name && read(s.data, '.secret.key') === 'chiave copiata' && read(s.data, 'uploads', '1', 'documento.txt') === 'documento copiato'
-  && read(s.data, 'https', 'password.txt') === 'inventata' && !fs.existsSync(path.join(s.data, 'uploads', 'attuale.txt'))
+  && read(s.data, 'moduli', 'prova', 'modulo.json') === 'modulo copiato' && read(s.data, 'https', 'password.txt') === 'inventata' && !fs.existsSync(path.join(s.data, 'uploads', 'attuale.txt'))
   && aside(s).length === 1 && state(path.join(s.home, aside(s)[0])) === s.before && !leftovers(s).length;
 
 /** Esegue lo script. `before`: comandi PowerShell eseguiti prima, nello stesso processo (sostituiscono un comando per interromperlo o osservarlo). */

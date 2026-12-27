@@ -13,6 +13,8 @@ export const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
 export const MODULISTICA_DIR = path.join(DATA_DIR, 'modulistica');
 export const TEMPLATES_DIR = path.join(DATA_DIR, 'templates');
 export const PORTAL_FILES_DIR = path.join(DATA_DIR, 'portale');
+/** Moduli copiati a mano, uno per cartella: vedi plugins/loader.ts */
+export const MODULES_DIR = path.join(DATA_DIR, 'moduli');
 export const DB_PATH = path.join(DATA_DIR, 'wattly.db');
 
 // Ripristino interrotto tra i due scambi finali: creare qui una cartella vuota farebbe credere persi i dati, e lo script non riprenderebbe più.

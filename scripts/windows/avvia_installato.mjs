@@ -90,7 +90,7 @@ async function start() {
     process.exitCode = 1;
     return;
   }
-  // Prima che il server sia pronto nessuno ascolta SIGTERM e il processo finisce subito; dopo, index.ts lo ascolta fino alla fine della chiusura
+  // index.ts ascolta SIGTERM da quando parte fino alla fine della chiusura; prima che sia caricato il processo finisce subito
   const stop = () => { if (!process.emit('SIGTERM')) process.exit(0); };
   const control = net.createServer((s) => {
     s.on('error', () => undefined);

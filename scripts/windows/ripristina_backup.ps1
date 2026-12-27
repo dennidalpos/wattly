@@ -135,7 +135,7 @@ try {
   Copy-Item $scelta.FullName (Join-Path $nuovi 'wattly.db')
   $chiave = Join-Path $Backup 'chiave\.secret.key'
   if (Test-Path $chiave) { Copy-Item $chiave (Join-Path $nuovi '.secret.key') }
-  foreach ($n in 'uploads', 'modulistica', 'templates', 'portale', 'https') {
+  foreach ($n in 'uploads', 'modulistica', 'templates', 'portale', 'moduli', 'https') {
     $src = Join-Path $Backup "file\$n"
     if (Test-Path $src) { Copy-Item $src (Join-Path $nuovi $n) -Recurse; Write-Host "Ripristinati i file: $n" }
   }

@@ -419,6 +419,22 @@ describe('database', () => {
     assert.deepEqual(rows('contracts'), contracts.map((r) => ({ ...r, portal_ko_reason: cases[Number(r.id) - 900]?.[4] ? r.ko_reason : null })));
     sqlite.exec('DELETE FROM portal_contracts WHERE portal_id = 900; DELETE FROM contracts WHERE client_id = 900; DELETE FROM clients WHERE id = 900; DELETE FROM portals WHERE id = 900');
   });
+  test('migrazione 16: tabelle dei moduli, regole e fornitori come prima', async () => {
+    const { applyVersionedMigrations, checkSchema } = await import('../src/db/versions.js');
+    const { sqlite } = await import('../src/db/connection.js');
+    sqlite.exec(`DROP TABLE modules; DROP TABLE supplier_module_rules; DELETE FROM db_version WHERE version >= 16;
+      INSERT INTO suppliers (slug, name, category, priority_rank, is_active_mandate, rules_json, notes, updated_at) VALUES ('sedici', 'Sedici', 'MANDATE_ACTIVE', 1, 1, '{"slug":"sedici","maxAgeYears":70}', 'Nota', 'x');`);
+    const rows = () => sqlite.prepare('SELECT * FROM suppliers ORDER BY id').all().map((r) => ({ ...r }));
+    const before = rows();
+    assert.equal(checkSchema().length, 2);
+    applyVersionedMigrations();
+    assert.deepEqual(checkSchema(), []);
+    assert.deepEqual(rows(), before);
+    assert.equal(sqlite.prepare('SELECT COUNT(*) as c FROM supplier_module_rules').get()!.c, 0, 'l\'origine si scrive quando un modulo si accende');
+    sqlite.prepare("INSERT INTO supplier_module_rules VALUES ((SELECT id FROM suppliers WHERE slug = 'sedici'), 'prova', '{}', '{}', 'x')").run();
+    sqlite.exec("DELETE FROM suppliers WHERE slug = 'sedici'");
+    assert.equal(sqlite.prepare('SELECT COUNT(*) as c FROM supplier_module_rules').get()!.c, 0, 'fornitore eliminato: via anche la sua origine');
+  });
   test('loghi: portale, poi sito, poi a mano; quello tolto dal portale non torna, l\'unione li conserva', async () => {
     const L = await import('../src/services/suppliers/supplier-logos.js');
     const png = (n: number) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20, n)]);
@@ -680,6 +696,82 @@ describe('fornitori precaricati', () => {
   });
 });
 
+describe('moduli', () => {
+  type Module = Parameters<typeof import('../src/services/suppliers/module-rules.js').applyModuleRules>[0][number];
+  const module = (id: string, plugin: unknown): Module => ({ id, name: id, version: '1.0.0', plugin: plugin as Module['plugin'] });
+  const rules = { allowedProfiles: ['PRIVATE'], allowedOperations: ['SWITCH'], maxAgeYears: 80 };
+  const turnedOn = (...ids: string[]) => { for (const id of ids) sqlite.prepare("INSERT INTO modules (id, enabled, enabled_at, name, version) VALUES (?, 1, 'x', ?, '1.0.0')").run(id, id); };
+  const clean = () => sqlite.exec("DELETE FROM suppliers WHERE slug LIKE 'mod-%'; DELETE FROM modules");
+
+  test('dati sbagliati di un modulo: gli altri si aggiornano, il motivo si vede', async () => {
+    const { applyModuleRules } = await import('../src/services/suppliers/module-rules.js');
+    const { failureOf } = await import('../src/plugins/loader.js');
+    await (await import('../src/db/init.js')).initDatabase();
+    turnedOn('rotto', 'sano');
+    applyModuleRules([module('rotto', { suppliers: [{ slug: 'mod-a', name: 'A', rules }, { slug: 'mod-b', name: 'B', rules: { ...rules, sources: 1n } }] }), module('sano', { suppliers: [{ slug: 'mod-c', name: 'C', rules }] })]);
+    assert.deepEqual(sqlite.prepare("SELECT slug FROM suppliers WHERE slug LIKE 'mod-%'").all().map((r) => r.slug), ['mod-c'], 'del modulo rotto niente a metà');
+    assert.match(String(failureOf('rotto')), /^Fornitori e regole di questo modulo non aggiornati, restano quelli di prima: .*BigInt/);
+    assert.equal(failureOf('sano'), null);
+    clean();
+  });
+
+  test('regole mai scritte di un fornitore aggiunto a mano: prende quelle del modulo; con una voce toccata restano', async () => {
+    const { applyModuleRules } = await import('../src/services/suppliers/module-rules.js');
+    const { defaultSupplierRules } = await import('../src/services/suppliers/mandates.js');
+    turnedOn('sano');
+    const add = (slug: string, change: object) => sqlite.prepare("INSERT INTO suppliers (slug, name, category, priority_rank, is_active_mandate, rules_json, notes, updated_at) VALUES (?, 'Mio', 'MANDATE_ACTIVE', 99, 1, ?, 'Nota', 'x')")
+      .run(slug, JSON.stringify({ ...defaultSupplierRules(slug, 'Mio'), ...change }));
+    add('mod-vuoto', {});
+    add('mod-toccato', { allowedProfiles: ['PRIVATE', 'BUSINESS'] });
+    applyModuleRules([module('sano', { suppliers: ['mod-vuoto', 'mod-toccato'].map((slug) => ({ slug, name: 'X', rules })) })]);
+    const read = (slug: string) => {
+      const r = sqlite.prepare('SELECT s.name, s.rules_json as rules, o.hand_json as hand FROM suppliers s JOIN supplier_module_rules o ON o.supplier_id = s.id WHERE slug = ?').get(slug) as { name: string; rules: string; hand: string };
+      return { name: r.name, rules: JSON.parse(r.rules), hand: Object.keys(JSON.parse(r.hand)).sort() };
+    };
+    assert.deepEqual(read('mod-vuoto'), { name: 'Mio', hand: [], rules: { ...rules, slug: 'mod-vuoto', name: 'Mio', priorityRank: 99, isActiveMandate: true } });
+    const touched = read('mod-toccato');
+    assert.deepEqual([touched.rules.allowedProfiles, touched.hand], [['PRIVATE', 'BUSINESS'], ['allowVolturaGasWithBonusSociale', 'allowedOperations', 'allowedProfiles', 'borderlineNotes', 'maxAgeYears']], 'nel dubbio è una scelta a mano');
+    clean();
+  });
+
+  test('risultati delle zone fatti male: avviso, mai un errore o un via libera', async () => {
+    const { activeModules, checkZones } = await import('../src/plugins/index.js');
+    const ok = { status: 'OK', blockers: [], warnings: [], info: [], matches: [] };
+    let answer: unknown;
+    activeModules.push(module('zone', { territorial: { check: () => answer } }));
+    try {
+      for (answer of [undefined, null, 'OK', Promise.resolve(ok), { status: 'OK' }, { ...ok, status: 'BOH' }, { ...ok, warnings: null }, { ...ok, blockers: [null] }, { ...ok, blockers: [{ severity: 'BLOCKER', code: 'X' }] }, { ...ok, matches: [1n] }]) {
+        const r = checkZones({ supplierSlug: 'alfa' });
+        assert.deepEqual([r.status, r.warnings.map((w) => w.code)], ['WARNING', ['ZONE_NON_CONTROLLATE']]);
+      }
+      answer = ok;
+      assert.deepEqual(checkZones({ supplierSlug: 'alfa' }), ok);
+    } finally { activeModules.pop(); }
+  });
+
+  test('avvio finito male: si spegne un modulo per volta, prima quelli mai provati; un caso solo non basta per quelli già provati', async () => {
+    const { settleLastStart } = await import('../src/plugins/start-guard.js');
+    // [id, versione confermata, segno del caricamento, segno dell'avvio, avvii finiti male]
+    const last = (...rows: Array<[string, string | null, boolean, boolean, number?]>) => {
+      sqlite.exec('DELETE FROM modules');
+      rows.forEach(([id, confirmed, loading, started, bad], i) => sqlite.prepare("INSERT INTO modules (id, enabled, enabled_at, name, version, confirmed_version, loading_at, started_at, bad_starts) VALUES (?, 1, ?, ?, '1.0.0', ?, ?, ?, ?)")
+        .run(id, String(i), id, confirmed, loading ? 'x' : null, started ? 'x' : null, bad ?? 0));
+    };
+    const off = () => { settleLastStart(); return sqlite.prepare('SELECT id FROM modules WHERE enabled = 0').all().map((r) => r.id).join(); };
+    const again = () => { sqlite.exec("UPDATE modules SET started_at = 'x' WHERE enabled = 1"); return off(); };
+    last(['a', null, false, false], ['b', '1.0.0', false, false]);
+    assert.equal(off(), '', 'avvio confermato o chiuso in ordine');
+    last(['a', null, true, true], ['b', null, false, true]);
+    assert.equal(off(), 'a', 'chi si stava caricando');
+    last(['a', '0.9.0', false, true], ['b', null, false, true], ['c', '1.0.0', false, true]);
+    assert.deepEqual([off(), again()], ['b', 'a,b'], 'i mai provati in questa versione, dall\'ultimo acceso');
+    assert.deepEqual([again(), again()], ['a,b', 'a,b,c'], 'poi il provato, alla seconda volta di fila');
+    last(['a', '1.0.0', false, true], ['b', '1.0.0', false, true]);
+    assert.deepEqual([off(), again(), again()], ['', 'b', 'a,b'], 'già provati: la prima volta può essere mancata la corrente');
+    clean();
+  });
+});
+
 describe('regole dei fornitori: casi particolari luce e gas', async () => {
   const { evaluateSupplierRules } = await import('../../shared/src/supplier-rules-engine.js');
   type Input = Parameters<typeof evaluateSupplierRules>[0];
@@ -826,18 +918,19 @@ describe('piani del portale', () => {
     const add = sqlite.prepare("INSERT INTO commission_plans (portal_id, user_id, gestore, tipologia, offerta, importo, pdf_path, synced_at) VALUES (?, ?, ?, ?, ?, 10, 'piano.pdf', ?)");
     for (const [p, g, tip, off] of [[one, 'Alfa', 'Da nascondere', 'A1'], [one, 'Alfa', 'Luce', 'A2'], [two, 'Alfa', 'Da nascondere', 'A3'], [one, 'Beta', null, 'B1'], [one, 'Gamma', 'Mai vista', 'G1']] as const) add.run(p, user, g, tip, off, now);
     const calls: string[] = [];
-    const offers = (connector?: Parameters<typeof portalPlansOf>[1]) => portalPlansOf(user, connector).map((r) => String(r.offerta)).sort().join('|');
+    const offers = (connector?: ReturnType<Parameters<typeof portalPlansOf>[1]>) => portalPlansOf(user, () => connector).map((r) => String(r.offerta)).sort().join('|');
     const hiddenPlans = (entries: Array<{ tipologia: string | null; offerta: string | null }>) => {
       calls.push(entries.map((e) => String(e.offerta)).sort().join('+'));
       return entries.map((e) => e.tipologia === 'Da nascondere');
     };
     assert.equal(offers({ hiddenPlans }), 'A2|B1|G1', 'vuote e sconosciute visibili');
     assert.deepEqual(calls.sort(), ['A1+A2', 'A3', 'B1', 'G1'], 'valutate per portale e gestore');
-    assert.equal(offers(undefined), 'A1|A2|A3|B1|G1', 'senza moduli privati si vede tutto');
+    assert.equal(offers(undefined), 'A1|A2|A3|B1|G1', 'senza il modulo del portale si vede tutto');
     assert.equal(offers({}), 'A1|A2|A3|B1|G1', 'connettore che non nasconde nulla');
     assert.equal(offers({ hiddenPlans: () => [] }), 'A1|A2|A3|B1|G1', 'risposta incompleta: la voce resta visibile');
+    assert.equal(offers({ hiddenPlans: () => { throw new Error('modulo rotto'); } }), 'A1|A2|A3|B1|G1', 'errore del connettore: si vede tutto');
     assert.equal((sqlite.prepare("SELECT COUNT(*) as c FROM commission_plans WHERE user_id = ? AND pdf_path = 'piano.pdf'").get(user) as { c: number }).c, 5);
-    const row = portalPlansOf(user, { hiddenPlans })[0] as unknown as Record<string, unknown>;
+    const row = portalPlansOf(user, () => ({ hiddenPlans }))[0] as unknown as Record<string, unknown>;
     assert.equal(row.hasPdf, 1);
     assert.ok(!('portalId' in row));
   });

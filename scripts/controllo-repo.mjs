@@ -10,7 +10,7 @@ const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** File non di testo ammessi: opera nostra o fatti con i dati inventati della demo. */
 const OURS = [/^docs\/images\/[\w-]+\.png$/, /^web\/public\/favicon\.svg$/];
 const TEXT = /\.(?:tsx?|m?js|cjs|json|css|html|md|ya?ml|ps1|bat|cmd|sh|iss|txt|toml)$|(?:^|\/)(?:LICENSE|\.git(?:ignore|attributes)|\.editorconfig|\.npmrc|\.nvmrc|\.oxlintrc\.json)$/i;
-const PRIVATE = /^(?:data|documentazione|backup)\/|(?:^|\/)private\/|\.(?:db|sqlite3?|pfx|pem|key|p12)$|(?:^|\/)\.env/i;
+const PRIVATE = /^(?:data|documentazione|backup)\/|(?:^|\/)(?:private|moduli)\/|(?:^|\/)modulo\.json$|\.(?:db|sqlite3?|pfx|pem|key|p12)$|(?:^|\/)\.env/i;
 const MAX = 1024 * 1024;
 
 let files;

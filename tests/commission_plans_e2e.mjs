@@ -145,7 +145,7 @@ try {
   await contract({ mandateId: portalMandate.id, commissionExpected: 500 });
   check((await com(G1)).totals.inLavorazione === 1364.5, 'mandato con portale: conta solo il portale');
 
-  // Righe del portale scritte direttamente nel database di prova (il connettore è un modulo privato)
+  // Righe del portale scritte direttamente nel database di prova (il connettore sta in un modulo)
   const { DatabaseSync } = await import('node:sqlite');
   const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
   db.exec('PRAGMA busy_timeout = 5000');

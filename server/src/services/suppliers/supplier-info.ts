@@ -1,5 +1,6 @@
 import { sqlite } from '../../db/connection.js';
 import type { RuleSource } from '../../../../shared/src/supplier-rules-engine.js';
+import { isRuleSource } from '../../../../shared/src/supplier-rule-fields.js';
 import { affiliationKey } from './affiliations.js';
 import { listMandates, type MandateRow } from './mandates.js';
 import { localDay, localDayOf } from '../../../../shared/src/local-day.js';
@@ -15,7 +16,7 @@ interface DocRow { id: number; file: string; category: string; date: string | nu
 
 /** Fonti delle regole di un fornitore, confrontate con i documenti presenti in Modulistica. */
 export function ruleSourcesInfo(slug: string, rules: { sources?: RuleSource[] }): RuleSourcesInfo {
-  const sources = Array.isArray(rules.sources) ? rules.sources : [];
+  const sources = Array.isArray(rules.sources) ? rules.sources.filter(isRuleSource) : [];
   if (!sources.length) return { items: [], newer: null };
   const docs = sqlite
     .prepare(

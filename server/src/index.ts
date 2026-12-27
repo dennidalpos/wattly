@@ -32,7 +32,9 @@ import { auditLog, ensureAuditTable, errorHandler, securityHeaders } from './mid
 import { responseLanguage } from './middleware/language.js';
 import { auditRouter } from './routes/audit.js';
 import { realignContractOwners } from './services/clients/portfolio.js';
-import { plugin } from './plugins/index.js';
+import { modulesRouter } from './routes/modules.js';
+import { confirmStart, orderlyStop } from './plugins/start-guard.js';
+import { startPortalScheduler } from './services/portals/portal-scheduler.js';
 import { mandatesRouter } from './routes/mandates.js';
 import { commissionPlansRouter } from './routes/commission-plans.js';
 import { issuesRouter } from './routes/issues.js';
@@ -48,6 +50,8 @@ const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
 
 function fatal(err: unknown) {
+  // Porta occupata: non c'entrano i moduli. Per gli altri errori decide il prossimo avvio (plugins/start-guard.ts)
+  if (['EADDRINUSE', 'EACCES'].includes((err as NodeJS.ErrnoException)?.code ?? '')) orderlyStop();
   if (err instanceof StartupStop) {
     console.error(err.message);
     process.env.WATTLY_STOP_REASON = err.message; // la finestra di avvia_installato.mjs, che gira nello stesso processo
@@ -62,8 +66,37 @@ const checkPort = () => new Promise<void>((resolve, reject) => {
   probe.listen(PORT, HOST, () => { probe.close(() => resolve()); });
 });
 
+let server: http.Server | https.Server | undefined;
+
+// Chiusura ordinata, con Ctrl+C o chiesta dall'avvio della versione installata (scripts/windows/avvia_installato.mjs,
+// che a Ctrl+C manda anche SIGTERM): si finiscono le richieste e i modelli PDF in corso, poi si chiude il database.
+// Durante l'avvio, anche mentre si carica un modulo, non c'è niente da finire: si chiude subito.
+// Le richieste ripetute si ignorano: senza un ascoltatore terminerebbero il processo a metà chiusura (per questo `on` e non `once`).
+// Se si chiude la finestra (SIGHUP) Windows termina il processo dopo pochi secondi: si aspetta al massimo 2 secondi.
+let closing = false;
+let hurry = () => {};
+const hurried = new Promise<void>((resolve) => { hurry = resolve; });
+async function shutdown() {
+  if (closing) return;
+  closing = true;
+  console.log('[Wattly] Chiusura in corso');
+  try { orderlyStop(); } catch (e) { console.error('[Moduli]', (e as Error).message); }
+  if (server) {
+    const running = server;
+    const wait = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
+    await Promise.race([new Promise<void>((resolve) => { running.close(() => resolve()); }), wait(10_000), hurried]);
+    running.closeAllConnections();
+    await Promise.race([templatesReady(), wait(40_000), hurried]);
+  }
+  sqlite.close();
+  console.log('[Wattly] Chiuso');
+  process.exit(0);
+}
+
 async function bootstrap() {
   installFileLogging();
+  for (const s of ['SIGTERM', 'SIGINT', 'SIGBREAK']) process.on(s, () => { void shutdown(); });
+  process.on('SIGHUP', () => { setTimeout(hurry, 2_000); void shutdown(); });
   await checkPort();
   await initDatabase();
   ensureAuditTable();
@@ -116,6 +149,7 @@ async function bootstrap() {
   app.use('/api/extraction', extractionRouter);
   app.use('/api/portal', portalRouter);
   app.use('/api/settings', settingsRouter);
+  app.use('/api/modules', modulesRouter);
   app.use('/api/preferences', preferencesRouter);
   app.use('/api/mandates', mandatesRouter);
   app.use('/api/commission-plans', commissionPlansRouter);
@@ -143,40 +177,18 @@ async function bootstrap() {
   const passFile = path.join(DATA_DIR, 'https', 'password.txt');
   const passphrase = process.env.HTTPS_PASSPHRASE ?? (fs.existsSync(passFile) ? fs.readFileSync(passFile, 'utf8').trim() : undefined);
   const useHttps = fs.existsSync(pfxPath);
-  const server = useHttps ? https.createServer({ pfx: fs.readFileSync(pfxPath), passphrase }, app) : http.createServer(app);
+  server = useHttps ? https.createServer({ pfx: fs.readFileSync(pfxPath), passphrase }, app) : http.createServer(app);
   // Senza questo l'errore finirebbe tra quelli non gestiti (logging.ts), e il processo uscirebbe come se fosse andato tutto bene
   server.once('error', fatal);
   server.listen(PORT, HOST, () => {
-    server.off('error', fatal);
+    server!.off('error', fatal);
     console.log(listenMessage(HOST, PORT, useHttps));
-    plugin.portal?.startScheduler();
+    confirmStart();
+    startPortalScheduler();
     startBackupScheduler();
     startReminderScheduler();
     ensureUniversalTemplates();
   });
-
-  // Chiusura ordinata, con Ctrl+C o chiesta dall'avvio della versione installata (scripts/windows/avvia_installato.mjs,
-  // che a Ctrl+C manda anche SIGTERM): si finiscono le richieste e i modelli PDF in corso, poi si chiude il database.
-  // Le richieste ripetute si ignorano: senza un ascoltatore terminerebbero il processo a metà chiusura (per questo `on` e non `once`).
-  // Se si chiude la finestra (SIGHUP) Windows termina il processo dopo pochi secondi: si aspetta al massimo 2 secondi.
-  let closing = false;
-  let hurry = () => {};
-  const hurried = new Promise<void>((resolve) => { hurry = resolve; });
-  const shutdown = async () => {
-    if (closing) return;
-    closing = true;
-    console.log('[Wattly] Chiusura in corso');
-    const wait = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
-    await Promise.race([new Promise<void>((resolve) => { server.close(() => resolve()); }), wait(10_000), hurried]);
-    server.closeAllConnections();
-    await Promise.race([templatesReady(), wait(40_000), hurried]);
-    sqlite.close();
-    console.log('[Wattly] Chiuso');
-    process.exit(0);
-  };
-  process.on('SIGTERM', shutdown);
-  process.on('SIGINT', shutdown);
-  process.on('SIGHUP', () => { setTimeout(hurry, 2_000); void shutdown(); });
 }
 
 bootstrap().catch(fatal);

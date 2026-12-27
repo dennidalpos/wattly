@@ -347,6 +347,30 @@ export const removedSuppliers = sqliteTable('removed_suppliers', {
   removedAt: text('removed_at').notNull()
 });
 
+/** Moduli accesi almeno una volta (cartella data/moduli/<id>): scelta dell'utente e ultimo caricamento. Vedi plugins/loader.ts */
+export const modules = sqliteTable('modules', {
+  id: text('id').primaryKey(),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(false),
+  enabledAt: text('enabled_at'), // il primo acceso viene prima
+  loadingAt: text('loading_at'), // scritto mentre si carica
+  startedAt: text('started_at'), // scritto prima di eseguirlo, tolto quando l'avvio è confermato o Wattly si chiude in ordine: vedi plugins/start-guard.ts
+  confirmedVersion: text('confirmed_version'), // ultima versione con un avvio confermato
+  badStarts: integer('bad_starts').notNull().default(0), // avvii di fila finiti male
+  name: text('name').notNull(),
+  version: text('version').notNull(),
+  contentsJson: text('contents_json'),
+  error: text('error') // perché l'ha spento Wattly
+});
+
+/** Da quale modulo vengono le regole generali di un fornitore: i suoi valori e le voci cambiate a mano. Vedi services/suppliers/module-rules.ts */
+export const supplierModuleRules = sqliteTable('supplier_module_rules', {
+  supplierId: integer('supplier_id').primaryKey().references(() => suppliers.id, { onDelete: 'cascade' }),
+  moduleId: text('module_id').notNull(),
+  rulesJson: text('rules_json').notNull(),
+  handJson: text('hand_json').notNull(),
+  updatedAt: text('updated_at').notNull()
+});
+
 export const pdfTemplateSettings = sqliteTable('pdf_template_settings', {
   id: integer('id').primaryKey(),
   agencyName: text('agency_name').notNull(),
@@ -360,7 +384,7 @@ export const pdfTemplateSettings = sqliteTable('pdf_template_settings', {
 export const territorialRules = sqliteTable('territorial_rules', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   supplierSlug: text('supplier_slug').notNull(),
-  ruleKind: text('rule_kind').notNull(), // tipo di regola, definito dai moduli privati che la usano
+  ruleKind: text('rule_kind').notNull(), // tipo di regola, definito dai moduli che la usano
   comuneNorm: text('comune_norm'),
   comuneDisplay: text('comune_display'),
   provincia: text('provincia'),

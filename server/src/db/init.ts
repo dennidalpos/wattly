@@ -4,7 +4,10 @@ import { DATA_DIR, db, sqlite } from './connection.js';
 import { pdfTemplateSettings } from './schema.js';
 import { SCHEMA_SQL } from './schema-sql.js';
 import { applyVersionedMigrations, checkSchema, currentVersion, LATEST_VERSION, readDatabaseState, StartupStop } from './versions.js';
-import { plugin, type SeedSupplier } from '../plugins/index.js';
+import { activeModules, type SeedSupplier } from '../plugins/index.js';
+import { loadModules } from '../plugins/loader.js';
+import { orderlyStop } from '../plugins/start-guard.js';
+import { applyModuleRules } from '../services/suppliers/module-rules.js';
 import { MANDATE_TO_CONFIGURE } from '../services/suppliers/supplier-info.js';
 import { ensureRoles } from '../services/system/permissions.js';
 import { copyBeforeUpdate, UPDATE_COPIES_DIR } from '../services/system/update-copy.js';
@@ -38,7 +41,7 @@ function requireInitialPasswordChange(): void {
 }
 
 /**
- * Adds the missing suppliers of the initial catalog, in alphabetical order, with no mandate, priority or notes.
+ * TRANSITION, only for `plugins/legacy.ts` (the modules use `applyModuleRules`): adds the missing suppliers of the initial catalog, in alphabetical order, with no mandate, priority or notes.
  * Suppliers already in the database are left as they are: only the missing document sources of the rules are added.
  */
 export function seedSuppliers(list: SeedSupplier[], now: string): void {
@@ -104,8 +107,14 @@ export async function initDatabase(): Promise<void> {
   updateDatabase(found);
   const now = new Date().toISOString();
 
-  // Suppliers provided by the installation's private modules (the public project starts with an empty catalog)
-  seedSuppliers(plugin.suppliers || [], now);
+  // Modules turned on, then the suppliers they bring (the public project starts with an empty catalog)
+  await loadModules();
+  try {
+    seedSuppliers(activeModules.find((m) => m.builtIn)?.plugin.suppliers ?? [], now);
+  } catch (e) {
+    console.error('[Moduli] Fornitori della cartella privata non aggiornati, restano quelli di prima:', e);
+  }
+  applyModuleRules(activeModules.filter((m) => !m.builtIn));
 
   // First installation: only the administrator, with a mandatory password change at first login
   if (!sqlite.prepare('SELECT id FROM users LIMIT 1').get()) {
@@ -141,6 +150,7 @@ if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || proc
   initDatabase()
     .then(() => {
       console.log('Database initialized.');
+      orderlyStop();
       process.exit(0);
     })
     .catch((err) => {

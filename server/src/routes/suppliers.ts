@@ -6,6 +6,8 @@ import { can, canAccessAll, HttpError, requireAuth, requirePermission } from '..
 import { checkTerritorialSellability } from '../services/suppliers/territorial.js';
 import { MANDATE_TO_CONFIGURE, ruleSourcesInfo, supplierMandates, territorialSources } from '../services/suppliers/supplier-info.js';
 import { affiliationKey, agencyOfKey, agentAffiliations, assertRulesVersion, mergeDifferences, rulesFor, rulesVersion, saveDifferences, savedDifferences, visibleAffiliations, zoneAffiliations } from '../services/suppliers/affiliations.js';
+import { rulesAfterEdit, rulesOrigins } from '../services/suppliers/module-rules.js';
+import { activeModules } from '../plugins/index.js';
 import { RULES_TO_COMPLETE, defaultSupplierRules, refreshCodesText, uniqueSupplierSlug } from '../services/suppliers/mandates.js';
 import { LOGO_DATA_URL_RE } from '../services/system/settings.js';
 import { findSiteLogos } from '../services/suppliers/site-logos.js';
@@ -70,6 +72,7 @@ suppliersRouter.get('/', async (req, res, next) => {
     // Stato del mandato dai mandati registrati: tutti per chi li gestisce, solo i propri per gli altri
     const mandates = supplierMandates(can(user, 'mandates.manage') ? null : user.id);
     const territorial = territorialSources();
+    const origins = can(user, 'suppliers.manage') ? rulesOrigins(activeModules) : null;
     const unused = new Set(can(user, 'suppliers.manage') ? (sqlite.prepare(UNUSED).all() as Array<{ id: number }>).map((s) => s.id) : []);
     /** Affiliazioni del fornitore che l'utente può leggere, con le voci fissate al posto di quelle generali; `own` = la vende anche l'utente */
     const affiliations = (s: (typeof list)[number]) => {
@@ -85,6 +88,8 @@ suppliersRouter.get('/', async (req, res, next) => {
         ...s,
         rules: JSON.parse(s.rulesJson),
         rulesVersion: rulesVersion(JSON.parse(s.rulesJson)),
+        /** Modulo da cui vengono le regole, per chi le gestisce; null = scritte a mano */
+        rulesOrigin: origins?.get(s.id) ?? null,
         sources: ruleSourcesInfo(s.slug, JSON.parse(s.rulesJson)),
         mandate: mandates.get(s.id) || null,
         mandateToConfigure: s.category === MANDATE_TO_CONFIGURE && !mandates.has(s.id),
@@ -180,16 +185,19 @@ suppliersRouter.put('/:id', requirePermission('suppliers.manage'), async (req, r
       if (same) throw new HttpError(409, 'Esiste già un fornitore con questo nome: se sono lo stesso, usa Unisci', { field: 'name' });
       update.name = name;
     }
-    if (rules && typeof rules === 'object') assertRulesVersion(b.rulesVersion, savedRules);
-    if ((rules && typeof rules === 'object') || update.name) {
-      update.rulesJson = JSON.stringify({ ...editedRules(savedRules, (rules || {}) as Record<string, unknown>), name });
-    }
+    // Voci per cui l'utente è tornato al valore del modulo
+    const fromModule = Array.isArray(b.fromModule) ? b.fromModule.filter((k): k is string => typeof k === 'string') : [];
+    const edits = Boolean(rules && typeof rules === 'object') || fromModule.length > 0;
+    if (edits) assertRulesVersion(b.rulesVersion, savedRules);
+    const after = edits ? rulesAfterEdit(id, editedRules(savedRules, (rules || {}) as Record<string, unknown>), fromModule) : null;
+    if (after || update.name) update.rulesJson = JSON.stringify({ ...(after?.rules ?? savedRules), name });
     sqlite.exec('BEGIN');
     try {
       // Dentro la transazione solo istruzioni sincrone: `db` è asincrono
       const next = { ...existing, ...update };
       sqlite.prepare('UPDATE suppliers SET name = ?, is_active_mandate = ?, rules_json = ?, notes = ?, partita_iva = ?, referente = ?, email = ?, pec = ?, telefono = ?, updated_at = ? WHERE id = ?')
         .run(next.name, next.isActiveMandate ? 1 : 0, next.rulesJson, next.notes, next.partitaIva, next.referente, next.email, next.pec, next.telefono, now, id);
+      after?.saveOrigin();
       // Le pratiche collegate mostrano il nome nuovo; "Diretto …" è il canale dei mandati con il fornitore
       if (update.name) {
         sqlite.prepare('UPDATE contracts SET supplier_name = ? WHERE supplier_id = ?').run(name, id);

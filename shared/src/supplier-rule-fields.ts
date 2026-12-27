@@ -2,7 +2,7 @@
  * Voci delle regole di un fornitore che si modificano dall'interfaccia: tipo del campo, valori e argomento. Il server
  * controlla con lo stesso elenco. Le altre voci (nome, fonti lette dai documenti) non si toccano da qui.
  */
-import type { SupplierRulesConfig } from './supplier-rules-engine.js';
+import type { RuleSource, SupplierRulesConfig } from './supplier-rules-engine.js';
 
 export type RuleSectionKey = 'who' | 'stop' | 'pay' | 'docs' | 'confirm' | 'notes';
 export type RuleField =
@@ -62,6 +62,16 @@ export const RULE_FIELDS: Record<RuleSectionKey, Partial<Record<keyof SupplierRu
 };
 
 export const RULE_FIELD_OF = new Map<string, RuleField>(Object.values(RULE_FIELDS).flatMap((s) => Object.entries(s) as Array<[string, RuleField]>));
+
+/** Voci che nessuno modifica dall'interfaccia: arrivano solo dai moduli, le altre sconosciute si scartano. */
+export const OTHER_RULE_KEYS: ReadonlySet<string> = new Set<keyof SupplierRulesConfig>(['sources', 'forbidSellerDirectContactDuringQc']);
+
+/** Documento da cui vengono le regole: nome del file e due giorni AAAA-MM-GG. */
+export function isRuleSource(x: unknown): x is RuleSource {
+  const s = x as RuleSource | null;
+  const day = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+  return Boolean(s) && typeof s === 'object' && typeof s!.file === 'string' && s!.file !== '' && day(s!.docDate) && day(s!.readAt);
+}
 
 /** Valore pronto da salvare; `undefined` = voce tolta, `null` = valore non ammesso. */
 export function readRuleValue(field: RuleField, v: unknown): unknown {

@@ -1,6 +1,6 @@
 import { inTransaction, sqlite } from '../../db/connection.js';
 import { HttpError } from '../../middleware/auth.js';
-import { plugin } from '../../plugins/index.js';
+import { isUpdating } from '../portals/connectors.js';
 import { getPortal, listPortals } from '../portals/portal-accounts.js';
 import { localDayOf } from '../../../../shared/src/local-day.js';
 
@@ -64,7 +64,9 @@ export function reassignClient(clientId: number, toUserId: number, byUserId: num
 
 /** Un aggiornamento in corso continua con l'utente e la password di quando è partito: riscriverebbe righe e piani come prima del passaggio. */
 function refuseWhileUpdating(userId: number, portalId: number): void {
-  if (plugin.portal?.getJob(userId, portalId)?.status !== 'running') return;
+  const updating = isUpdating(userId, portalId);
+  if (updating === false) return;
+  if (updating === null) throw new HttpError(409, `Non si riesce a sapere se il portale «${getPortal(portalId)?.name}» si sta aggiornando: il suo modulo dà un errore. Spegnilo in Impostazioni → Moduli, riavvia Wattly e riprova. Non è stato spostato niente.`);
   throw new HttpError(409, `Il portale «${getPortal(portalId)?.name}» si sta aggiornando per ${userName(userId)}: riprova quando l'aggiornamento è finito. Non è stato spostato niente.`);
 }
 

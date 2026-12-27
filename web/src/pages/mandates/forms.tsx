@@ -310,13 +310,14 @@ export interface PortalAdmin {
   name: string;
   baseUrl: string;
   adapter: string;
+  /** Modulo che lo legge, o che lo leggeva: null se non si sa */
+  module: string | null;
   active: boolean;
   config: { loginPath?: string; contractPages?: string[]; plansPage?: string; documentsPage?: string; documentSections?: string[] };
   schedule: { enabled: boolean; hour: number };
   accounts: number;
 }
 export const LINK_ONLY = 'solo-link';
-const SYNC = 'filament-report';
 /** Pagine che il modulo di collegamento legge, solo se diverse dalle sue; gli elenchi si scrivono separati da virgola. */
 const PAGES = { contractPages: true, plansPage: false, documentsPage: false, documentSections: true } as const;
 type PageKey = keyof typeof PAGES;
@@ -326,7 +327,7 @@ const pageText = (v?: string | string[]) => (Array.isArray(v) ? v.join(', ') : v
 export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; onClose: () => void; onSaved: () => void }) {
   const { user } = useAuth();
   const canMatch = can(user, 'mandates.manage');
-  const { connector } = usePortal();
+  const { readers } = usePortal();
   const { agencies } = useMandateData();
   const toast = useToast();
   const confirm = useConfirm();
@@ -353,8 +354,10 @@ export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; on
   const close = usePanelClose(dirty, () => { if (savedId && !p) onSaved(); onClose(); });
   const list = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
   const errOf = (k: string) => err?.field === k && err.text;
-  // La lettura dei dati la dà un modulo: senza, resta a chi ce l'ha già
-  const canRead = connector || Boolean(p && p.adapter !== LINK_ONLY);
+  // La lettura dei dati la dà un modulo per ogni tipo di portale: senza, resta a chi ce l'ha già
+  const isOn = (type: string) => readers.some((r) => r.adapter === type);
+  const kinds = [...readers, ...(p && p.adapter !== LINK_ONLY && !isOn(p.adapter) ? [{ adapter: p.adapter, name: p.module ?? p.adapter }] : [])];
+  const canRead = kinds.length > 0;
   const adapter = canRead ? f.adapter : LINK_ONLY;
   const sync = adapter !== LINK_ONLY;
   /** Una voce vuota non si manda, così vale quella del modulo; una non toccata resta com'è salvata. */
@@ -376,10 +379,11 @@ export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; on
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     // Senza il modulo il server non lascia tornare alla lettura dei dati
-    if (p && p.adapter !== LINK_ONLY && !sync && !connector && !(await confirm({
-      title: tr('Passare "{{name}}" a Solo collegamento?', { name: p.name }),
-      message: tr('Su questo server il modulo che legge i dati dei portali non è installato: dopo il salvataggio non potrai tornare a Lettura dei dati finché non viene installato. Le pratiche già lette restano.'),
-      confirmLabel: tr('Passa a Solo collegamento'), danger: true
+    if (p && p.adapter !== LINK_ONLY && adapter !== p.adapter && !isOn(p.adapter) && !(await confirm({
+      title: sync ? tr('Cambiare modulo per "{{name}}"?', { name: p.name }) : tr('Passare "{{name}}" a Solo collegamento?', { name: p.name }),
+      message: sync ? tr('Il modulo di prima non è attivo: dopo il salvataggio non potrai tornare a usarlo finché non viene acceso. Le pratiche già lette restano.')
+        : tr('Il modulo che legge questo portale non è attivo: dopo il salvataggio non potrai tornare a Lettura dei dati finché non viene acceso. Le pratiche già lette restano.'),
+      confirmLabel: sync ? tr('Cambia modulo') : tr('Passa a Solo collegamento'), danger: true
     }))) return;
     setErr(null); setBusy(true);
     const body = {
@@ -424,14 +428,14 @@ export function PortalPanel({ p, onClose, onSaved }: { p: PortalAdmin | null; on
           <legend className="font-semibold text-slate-600 mb-1">{tr('Che cosa deve fare il gestionale')}</legend>
           {[
             { v: LINK_ONLY, t: tr('Solo collegamento'), d: linkText },
-            { v: SYNC, t: tr('Lettura dei dati'), d: tr('Entra con l\'accesso di ogni agente e legge stati, provvigioni e moduli. Funziona solo con i portali per cui c\'è un modulo di collegamento.') }
+            ...kinds.map((k) => ({ v: k.adapter, t: tr('Lettura dei dati'), d: tr('Entra con l\'accesso di ogni agente e legge stati, provvigioni e moduli. Funziona solo con i portali per cui è fatto il modulo «{{name}}».', { name: k.name }) }))
           ].map((o) => (
             <label key={o.v} className={`flex items-start gap-2 p-2.5 rounded-md border cursor-pointer ${f.adapter === o.v ? 'border-brand bg-sky-50' : 'border-field'}`}>
               <input type="radio" name="portal-adapter" className="mt-0.5" checked={f.adapter === o.v} onChange={() => setF({ ...f, adapter: o.v })} />
               <span><span className="block font-semibold text-slate-900">{o.t}</span><span className="text-slate-600">{o.d}</span></span>
             </label>
           ))}
-          {sync && !connector && <Notice tone="warning">{tr('Su questo server il modulo di collegamento non è installato: gli agenti non potranno collegarsi.')}</Notice>}
+          {sync && !isOn(adapter) && <Notice tone="warning">{tr('Questo modulo non è attivo: finché non viene acceso in Impostazioni → Moduli gli agenti non possono collegarsi.')}</Notice>}
         </fieldset>}
         {errOf('adapter') && <p role="alert" className="text-rose-700 font-medium">{errOf('adapter')}</p>}
         <Field label={tr('Nome del portale')} error={errOf('name')}><Input required placeholder={tr('Es. CRM Agenzia')} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>

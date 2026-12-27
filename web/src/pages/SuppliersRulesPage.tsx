@@ -7,6 +7,7 @@ import { SupplierLogo } from '../components/suppliers/SupplierLogo';
 import { OtherSupplierLogos, SupplierLogoEditor } from '../components/suppliers/SupplierLogoEditor';
 import { useAuth } from '../context/AuthContext';
 import { RuleDifferencesList } from '../components/suppliers/RuleDifferencesList';
+import { ModuleRules, type RulesOrigin } from '../components/suppliers/ModuleRules';
 import { RuleSources, type RuleSourcesInfo } from '../components/suppliers/RuleSources';
 import { fmtDate } from '../lib/format';
 import { onlyDifferences, withDifferences } from '@shared/supplier-rule-fields';
@@ -28,6 +29,8 @@ interface SupplierRow {
   /** Fornitore precaricato per cui non è ancora stato registrato un mandato. */
   mandateToConfigure: boolean;
   sources: RuleSourcesInfo;
+  /** Modulo da cui vengono le regole; null se scritte a mano o per chi non le gestisce */
+  rulesOrigin: RulesOrigin | null;
   /** Affiliazioni che l'utente può leggere, con ciò che cambia rispetto a `rules`, che sono le regole generali */
   affiliations: SupplierAffiliation[];
   notes: string | null;
@@ -166,6 +169,7 @@ export function SuppliersRulesPage() {
                 <div className="flex-1 min-w-0">
                   <div className="font-semibold text-sm text-slate-900">{s.name}</div>
                   <div className="text-xs text-muted">{mandateLabel(s)}</div>
+                  {s.rulesOrigin && s.rulesOrigin.state !== 'ON' && <div className="text-xs text-amber-800">{s.rulesOrigin.state === 'DROPPED' ? tr('Non più nel suo modulo') : s.rulesOrigin.state === 'PROBLEM' ? tr('Il suo modulo non funziona') : tr('Modulo spento')}</div>}
                   {s.sources.newer && <div className="text-xs font-medium text-amber-800">{tr('Regole da ricontrollare')}</div>}
                 </div>
                 <div className="text-right text-xs">
@@ -218,6 +222,7 @@ export function SuppliersRulesPage() {
                 {canManage && <SupplierLogoEditor slug={selected.slug} name={selected.name} />}
                 <div className="space-y-2 pb-3 border-b border-line">
                   <RuleSources sources={selected.sources} />
+                  {selected.rulesOrigin && <ModuleRules key={selected.id} s={selected} origin={selected.rulesOrigin} onSaved={load} />}
                   <p className="text-slate-700">
                     {selected.mandate ? mandateDetail(selected.mandate) : selected.mandateToConfigure ? tr('Le regole ci sono già: per lavorare con questo fornitore registra il mandato.') : tr('Nessun mandato registrato per questo fornitore.')}{' '}
                     <Link to="/mandati/mandati" className="font-semibold text-brand underline">{tr('Apri i mandati')}</Link>

@@ -1,5 +1,5 @@
 // Passaggio clienti con i mandati e portali: si rifiuta mentre il portale si aggiorna, e chi riceve accede con le sue credenziali.
-// Il connettore è finto (quelli veri stanno nei moduli privati): nessuna richiesta esce. Cartella temporanea, dati inventati.
+// Il connettore è finto (quelli veri stanno nei moduli): nessuna richiesta esce. Cartella temporanea, dati inventati.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import type { AddressInfo } from 'node:net';
@@ -18,7 +18,7 @@ const { sqlite } = await import('../src/db/connection.js');
 const { initDatabase } = await import('../src/db/init.js');
 const { createSession } = await import('../src/middleware/auth.js');
 const { errorHandler } = await import('../src/middleware/security.js');
-const { plugin } = await import('../src/plugins/index.js');
+const { activeModules } = await import('../src/plugins/index.js');
 const { portalRouter } = await import('../src/routes/portal.js');
 const { usersRouter } = await import('../src/routes/users.js');
 const { firstSteps } = await import('../src/services/system/first-steps.js');
@@ -27,14 +27,15 @@ const { listMandates } = await import('../src/services/suppliers/mandates.js');
 /** Aggiornamenti in corso, come `utente:portale`. */
 const running = new Set<string>();
 const started: string[] = [];
+let jobError = false;
 const job = (status: PortalSyncJob['status']): PortalSyncJob => ({ status, trigger: 'manuale', startedAt: '', finishedAt: null, currentStep: '', log: [], result: { errors: [] } });
-plugin.portal = {
+activeModules.push({ id: 'prova', name: 'Prova', version: '1.0.0', plugin: { portal: {
+  adapter: 'finto',
   testLogin: async () => ({ ok: true, code: 'OK' }),
   startSync: (userId, portalId) => { started.push(`${userId}:${portalId}`); return job('running'); },
   // Un aggiornamento finito resta in elenco, come nel connettore vero
-  getJob: (userId, portalId) => job(running.has(`${userId}:${portalId}`) ? 'running' : 'ok'),
-  startScheduler: () => {}
-};
+  getJob: (userId, portalId) => { if (jobError) throw new Error('modulo rotto'); return job(running.has(`${userId}:${portalId}`) ? 'running' : 'ok'); }
+} } });
 
 const app = express();
 app.use(cookieParser(), express.json());
@@ -125,6 +126,25 @@ test('aggiornamenti che il passaggio non tocca: non lo fermano', async () => {
   const moved = await handOver(true);
   assert.deepEqual([moved.status, moved.body.portalAccounts], [200, 0]);
   assert.deepEqual([account(from)?.username, account(to)?.username], ['agente.cede', 'agente.riceve']);
+});
+
+test('stato dell\'aggiornamento non leggibile: il passaggio si rifiuta, e il portale non cambia tipo', async () => {
+  const untouched = everything();
+  const change = (adapter: string) => call(admin, 'PUT', `/api/portal/admin/portals/${portal}`, { name: 'Portale Prova', baseUrl: 'https://portale.example.com', adapter });
+  activeModules.push({ id: 'altro', name: 'Altro', version: '1.0.0', plugin: { portal: { adapter: 'finto-due', testLogin: async () => ({ ok: true, code: 'OK' }), startSync: () => job('ok'), getJob: () => undefined } } });
+  try {
+    jobError = true;
+    const refused = await handOver(true);
+    assert.deepEqual([refused.status, everything()], [409, untouched]);
+    assert.match(String(refused.body.error), /^Non si riesce a sapere se il portale «Portale Prova» si sta aggiornando/);
+    assert.deepEqual([(await change('finto-due')).status, (await change('finto')).status], [409, 200], 'senza cambiare tipo si salva');
+    jobError = false;
+    running.add(`${from}:${portal}`);
+    const busy = await change('finto-due');
+    assert.deepEqual([busy.status, busy.body.field], [409, 'adapter']);
+    running.clear();
+    assert.deepEqual([(await change('finto-due')).status, (await change('finto')).status], [200, 200], 'finito: si cambia');
+  } finally { jobError = false; running.clear(); activeModules.pop(); }
 });
 
 test('senza i mandati: il collegamento non si muove e l\'aggiornamento non ferma il passaggio', async () => {

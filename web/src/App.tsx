@@ -43,6 +43,7 @@ const UsersAdminPage = lazy(() => import('./pages/UsersAdminPage').then((m) => (
 const NewClientFromDocPage = lazy(() => import('./pages/NewClientFromDocPage').then((m) => ({ default: m.NewClientFromDocPage })));
 const OrgSettingsPage = lazy(() => import('./pages/settings/OrgSettingsPage').then((m) => ({ default: m.OrgSettingsPage })));
 const RemindersPage = lazy(() => import('./pages/settings/RemindersPage').then((m) => ({ default: m.RemindersPage })));
+const ModulesPage = lazy(() => import('./pages/settings/ModulesPage').then((m) => ({ default: m.ModulesPage })));
 const BackupSettingsPage = lazy(() => import('./pages/settings/BackupSettingsPage').then((m) => ({ default: m.BackupSettingsPage })));
 const AuditLogPage = lazy(() => import('./pages/settings/AuditLogPage').then((m) => ({ default: m.AuditLogPage })));
 const AccountPage = lazy(() => import('./pages/settings/AccountPage').then((m) => ({ default: m.AccountPage })));
@@ -154,6 +155,7 @@ function Shell() {
     { path: 'utenti', group: persone, label: tr('Utenti'), element: <UsersAdminPage />, hidden: !can(user, 'users.manage') },
     { path: 'ruoli', group: persone, label: tr('Ruoli e permessi'), element: <RolesPage />, hidden: !can(user, 'users.manage') },
     { path: 'trasferimenti', group: persone, label: tr('Passaggio clienti'), element: <TransfersPage />, hidden: !can(user, 'clients.assign') },
+    { path: 'moduli', group: sistema, label: tr('Moduli'), element: <ModulesPage />, hidden: !can(user, 'settings.manage') },
     { path: 'copie', group: sistema, label: tr('Copie di sicurezza'), element: <BackupSettingsPage />, hidden: !can(user, 'backup.manage') },
     { path: 'registro', group: sistema, label: tr('Registro attività'), element: <AuditLogPage />, hidden: !can(user, 'audit.view') },
     { path: 'crediti', group: sistema, label: tr('Informazioni e crediti'), element: <CreditsPage /> }

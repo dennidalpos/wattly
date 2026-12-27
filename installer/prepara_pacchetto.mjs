@@ -10,7 +10,7 @@ const APP = path.resolve(import.meta.dirname, '..');
 const NODE_DIR = path.resolve(process.argv[2] || '');
 const OUT = path.join(APP, 'installer', 'out', 'app');
 
-const extra = ['data', 'documentazione', 'backup', 'server/src/private', 'server/dist/server/src/private', 'tests/private', 'docs/private']
+const extra = ['data', 'documentazione', 'backup', 'moduli', 'server/src/private', 'server/dist/server/src/private', 'tests/private', 'docs/private']
   .filter((d) => fs.existsSync(path.join(APP, d)));
 if (extra.length) throw new Error(`Non è un checkout pubblico pulito, pacchetto non creato. Presenti: ${extra.join(', ')}`);
 if (!process.argv[2] || !fs.existsSync(path.join(NODE_DIR, 'node.exe'))) throw new Error('Indicare la cartella di Node per Windows x64 (con node.exe)');

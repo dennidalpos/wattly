@@ -60,4 +60,49 @@ test('accounts to update now: each portal at its own hour', () => {
   assert.deepEqual(due(at(9, 13)), []);
   assert.deepEqual(due(at(9, 20)), [evening]);
   assert.deepEqual(due(at(10, 7)), [morning, evening]);
+  assert.deepEqual(dueAccounts(at(10, 7), 'altro-tipo'), [], 'only the portals of the kind asked for');
+});
+
+test('each connector updates its own portals; one that fails is marked and not repeated', async () => {
+  const { updateDue } = await import('../src/services/portals/portal-scheduler.js');
+  const user = (sqlite.prepare('SELECT id FROM users ORDER BY id LIMIT 1').get() as { id: number }).id;
+  sqlite.exec('DELETE FROM portal_accounts');
+  const portal = (adapter: string) => {
+    const id = Number(sqlite.prepare("INSERT INTO portals (slug, name, base_url, adapter, config_json, active, created_at, updated_at) VALUES (?, ?, 'https://portale.example.com', ?, '{}', 1, 'x', 'x')").run(adapter, adapter, adapter).lastInsertRowid);
+    sqlite.prepare("INSERT INTO portal_accounts (user_id, portal_id, username, secret_enc, auto_sync, created_at, updated_at) VALUES (?, ?, 'prova', 'x', 1, 'x', 'x')").run(user, id);
+    return id;
+  };
+  const [one, two] = [portal('tipo-uno'), portal('tipo-due')];
+  const started: string[] = [];
+  const connector = (adapter: string) => ({
+    adapter,
+    testLogin: async () => ({ ok: true, code: 'OK' as const }),
+    getJob: () => undefined,
+    startSync: (_user: number, portalId: number): never => { started.push(`${adapter}:${portalId}`); throw new Error('rotto'); }
+  });
+  await updateDue(connector('tipo-uno'));
+  await updateDue(connector('tipo-uno'));
+  assert.deepEqual(started, [`tipo-uno:${one}`]);
+  const state = (id: number) => (sqlite.prepare('SELECT last_sync_status as s FROM portal_accounts WHERE portal_id = ?').get(id) as { s: string | null }).s;
+  assert.deepEqual([state(one), state(two)], ['error', null]);
+  await updateDue(connector('tipo-due'));
+  assert.deepEqual(started, [`tipo-uno:${one}`, `tipo-due:${two}`]);
+
+  // Two agents on one portal: the second is updated by hand, or turned off, while the first one is running
+  const other = Number(sqlite.prepare("INSERT INTO users (username, password_hash, full_name, role, created_at) VALUES ('altro', 'x', 'Altro', 'agent', 'x')").run().lastInsertRowid);
+  sqlite.prepare("INSERT INTO portal_accounts (user_id, portal_id, username, secret_enc, auto_sync, created_at, updated_at) VALUES (?, ?, 'altro', 'x', 1, 'x', 'x')").run(other, one);
+  const job = (status: 'running' | 'ok') => ({ status, trigger: 'automatica' as const, startedAt: '', finishedAt: null, currentStep: '', log: [], result: null });
+  const done = (id: number) => sqlite.prepare("UPDATE portal_accounts SET last_sync_at = ?, last_sync_status = 'ok' WHERE user_id = ? AND portal_id = ?").run(new Date().toISOString(), id, one);
+  const round = async (getJob: (id: number) => ReturnType<typeof job> | undefined, maxWait?: number) => {
+    sqlite.exec('UPDATE portal_accounts SET last_sync_at = NULL, last_sync_status = NULL');
+    const users: number[] = [];
+    await updateDue({ ...connector('tipo-uno'), startSync: (id: number) => { users.push(id); return job('running'); }, getJob }, 1, maxWait);
+    return users;
+  };
+  assert.deepEqual(await round((id) => { done(id); done(other); return job('ok'); }), [user], 'no longer due when its turn comes');
+  // The job disappears at the end: that is the end
+  assert.deepEqual(await round((id) => { done(id); return undefined; }), [user, other], 'a job no longer known has finished');
+  // One that never ends does not stop the others, and waits for tomorrow
+  assert.deepEqual(await round(() => job('running'), 20), [user, other]);
+  assert.equal(state(one), 'error');
 });

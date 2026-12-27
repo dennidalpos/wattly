@@ -63,6 +63,34 @@ export function startServer(dataDir, port, env = {}) {
   };
 }
 
+/**
+ * Server che si può chiudere in ordine, come con Ctrl+C: `stop` aspetta che sia uscito, `kill` lo termina di colpo. Il segnale si simula dentro
+ * il processo: su Windows un altro programma non può mandarlo. `compiled` = server/dist invece dei sorgenti.
+ */
+export function startOrderly(dataDir, port, env = {}, { compiled = false } = {}) {
+  const signals = "data:text/javascript,process.on('message',(s)=>{if(!process.emit(s))process.exit(0)});process.channel?.unref()";
+  const server = path.join(APP, 'server');
+  const entry = compiled ? [path.join(server, 'dist', 'server', 'src', 'index.js')] : ['--import', 'tsx', path.join(server, 'src', 'index.ts')];
+  const proc = spawn(process.execPath, ['--import', signals, ...entry], {
+    cwd: compiled ? dataDir : server, env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', APP_DATA_DIR: dataDir, ...serverTempEnv(dataDir), ...env }, stdio: ['ignore', 'ignore', 'ignore', 'ipc']
+  });
+  const exited = new Promise((resolve) => { proc.once('exit', (code) => { resolve(code); }); });
+  const base = `http://127.0.0.1:${port}`;
+  return {
+    proc, base, exited,
+    async ready() {
+      for (let i = 0; i < 300; i++) {
+        if (proc.exitCode !== null) throw new Error(`server uscito con ${proc.exitCode}`);
+        try { if ((await fetch(base + '/api/health')).ok) return; } catch { /* attesa */ }
+        await new Promise((r) => { setTimeout(r, 200); });
+      }
+      throw new Error('server non avviato');
+    },
+    async stop() { if (proc.exitCode === null && proc.signalCode === null) { proc.send('SIGTERM', () => {}); await exited; } },
+    async kill() { proc.kill('SIGKILL'); await exited; }
+  };
+}
+
 /** Sessione API: conserva il cookie, restituisce { status, headers, body }. */
 export function session(base, userAgent = 'E2E/1.0') {
   let cookie = '';

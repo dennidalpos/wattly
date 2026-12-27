@@ -24,6 +24,10 @@ export interface PortalInfo {
   baseUrl: string;
   /** Si apre solo nel browser: il gestionale non vi accede */
   linkOnly: boolean;
+  /** Un modulo acceso lo legge: senza, i dati già letti restano ma non si aggiornano */
+  moduleOn: boolean;
+  /** Quel modulo legge anche il file degli stati scaricato a mano */
+  readsFile: boolean;
   /** Regola automatica del portale, uguale per tutti gli agenti */
   schedule: { enabled: boolean; hour: number };
   /** Prossimo giro automatico con l'accesso dell'utente; null se non è previsto */
@@ -46,12 +50,16 @@ export interface PortalInfo {
 export const syncResultText = (status: string | null): string =>
   status === 'ok' ? tr('Aggiornato') : status === 'partial' ? tr('Aggiornato con avvisi') : status ? tr('Aggiornamento non riuscito') : tr('Mai aggiornato');
 
+export interface PortalReader { adapter: string; name: string }
+
 interface PortalCtx {
   portals: PortalInfo[];
   /** Portali che il gestionale sa leggere (non quelli di solo collegamento) */
   readable: PortalInfo[];
-  /** Modulo di collegamento installato sul server */
-  connector: boolean;
+  /** Tipi di portale letti dai moduli accesi */
+  readers: PortalReader[];
+  /** Il primo elenco è arrivato */
+  loaded: boolean;
   running: boolean;
   reload: () => Promise<void>;
   sync: (portalId: number, opts?: { password?: string; steps?: string[]; forceDocuments?: boolean }) => Promise<void>;
@@ -61,7 +69,8 @@ interface PortalCtx {
 const Ctx = createContext<PortalCtx>({
   portals: [],
   readable: [],
-  connector: false,
+  readers: [],
+  loaded: false,
   running: false,
   reload: async () => {},
   sync: async () => {},
@@ -70,15 +79,17 @@ const Ctx = createContext<PortalCtx>({
 
 export function PortalProvider({ children }: { children: React.ReactNode }) {
   const [portals, setPortals] = useState<PortalInfo[]>([]);
-  const [connector, setConnector] = useState(false);
+  const [readers, setReaders] = useState<PortalReader[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [lastFinishedAt, setLastFinishedAt] = useState<string | null>(null);
   const wasRunning = useRef(false);
 
   const reload = useCallback(async () => {
     try {
-      const r = await api<{ portals: PortalInfo[]; connector: boolean }>('/api/portal');
+      const r = await api<{ portals: PortalInfo[]; readers: PortalReader[] }>('/api/portal');
       setPortals(r.portals);
-      setConnector(r.connector);
+      setReaders(r.readers);
+      setLoaded(true);
       const isRunning = r.portals.some((p) => p.job?.status === 'running');
       if (wasRunning.current && !isRunning) setLastFinishedAt(new Date().toISOString());
       wasRunning.current = isRunning;
@@ -100,7 +111,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <Ctx.Provider value={{ portals, readable: portals.filter((p) => !p.linkOnly), connector, running, reload, sync, lastFinishedAt }}>
+    <Ctx.Provider value={{ portals, readable: portals.filter((p) => !p.linkOnly), readers, loaded, running, reload, sync, lastFinishedAt }}>
       {children}
     </Ctx.Provider>
   );

@@ -6,13 +6,13 @@ import { sqlite } from '../../db/connection.js';
 import { analyzeText, FIELD_LABELS, type DocAnalysis, type ExtractCandidate } from './doc-extract.js';
 import { ocrDocument, type OcrOptions } from './ocr.js';
 import { extractPdfText } from './pdf-text.js';
-import { plugin } from '../../plugins/index.js';
+import { billHints, modulePatterns } from '../../plugins/index.js';
 
 type Row = Record<string, unknown>;
 
-/** Fornitori da riconoscere: parole chiave dei moduli privati più i nomi del catalogo fornitori. */
+/** Fornitori da riconoscere: parole chiave dei moduli più i nomi del catalogo fornitori. */
 export function supplierPatterns(): Array<{ name: string; re: RegExp }> {
-  const list = [...(plugin.supplierPatterns || [])];
+  const list = [...modulePatterns()];
   const known = new Set(list.map((s) => s.name.toLowerCase()));
   const names = sqlite.prepare('SELECT name FROM suppliers').all() as Array<{ name: string }>;
   for (const { name } of names) {
@@ -25,7 +25,7 @@ export function supplierPatterns(): Array<{ name: string; re: RegExp }> {
 
 /** Legge un documento in memoria: PDF con testo, oppure foto e PDF scansionati (`ocr`: testo letto dall'immagine). */
 export async function analyzeDocument(buf: Uint8Array, ext: string, ctx: { displayName?: string | null; clientType?: string | null } = {}, ocr: OcrOptions = {}): Promise<DocAnalysis & { pages: number; ocr: boolean }> {
-  const full = { ...ctx, supplierPatterns: supplierPatterns(), billHints: plugin.billHints };
+  const full = { ...ctx, supplierPatterns: supplierPatterns(), billHints: billHints() };
   if (ext === '.pdf') {
     const t = await extractPdfText(buf);
     const a = analyzeText(t.text, full);

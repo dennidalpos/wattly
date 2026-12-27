@@ -239,6 +239,33 @@ const MIGRATIONS: Migration[] = [
           SELECT s.stato || CASE WHEN COALESCE(o.esito, '') = '' THEN '' ELSE ' – ' || o.esito END
           FROM states s JOIN outcomes o ON o.id = s.id WHERE s.id = contracts.id)`);
     }
+  },
+  {
+    version: 16,
+    name: 'Modules turned on, origin of the supplier rules they bring',
+    up: () => {
+      // Le regole in vigore restano in suppliers: l'origine si scrive quando un modulo si accende (services/suppliers/module-rules.ts)
+      sqlite.exec(`CREATE TABLE IF NOT EXISTS modules (
+          id TEXT PRIMARY KEY,
+          enabled INTEGER NOT NULL DEFAULT 0,
+          enabled_at TEXT,
+          loading_at TEXT,
+          started_at TEXT,
+          confirmed_version TEXT,
+          bad_starts INTEGER NOT NULL DEFAULT 0,
+          name TEXT NOT NULL,
+          version TEXT NOT NULL,
+          contents_json TEXT,
+          error TEXT
+        );
+        CREATE TABLE IF NOT EXISTS supplier_module_rules (
+          supplier_id INTEGER PRIMARY KEY REFERENCES suppliers(id) ON DELETE CASCADE,
+          module_id TEXT NOT NULL,
+          rules_json TEXT NOT NULL,
+          hand_json TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );`);
+    }
   }
 ];
 

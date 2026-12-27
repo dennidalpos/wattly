@@ -3,14 +3,14 @@ import { ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { usePortal } from '../../context/PortalContext';
-import { Button, buttonClass, CardHeader, cardClass, EmptyState, IconButton, LoadError, Notice, PageSkeleton, useToast } from '../../components/ui';
+import { Button, buttonClass, CardHeader, cardClass, EmptyState, IconButton, LoadError, PageSkeleton, useToast } from '../../components/ui';
 import { LINK_ONLY, PortalPanel, type PortalAdmin } from './forms';
 import { useMandateData } from './data';
 import { tr } from '../../i18n';
 
 /** Mandati e portali → Portali: quali portali o CRM esistono, di che tipo sono e quali agenzie li usano. */
 export function PortalsPage() {
-  const { reload: reloadPortals, connector } = usePortal();
+  const { reload: reloadPortals, readers, loaded } = usePortal();
   const { agencies, reload: reloadMandates } = useMandateData();
   const [portals, setPortals] = useState<PortalAdmin[] | null>(null);
   const [error, setError] = useState('');
@@ -44,6 +44,7 @@ export function PortalsPage() {
               const link = p.adapter === LINK_ONLY;
               // Quello proposto dalle versioni di prima, se già abbinato, ha solo «https://»: niente da aprire finché non si completa
               const hasAddress = /^https?:\/\/[^/]/.test(p.baseUrl);
+              const moduleOff = !link && loaded && !readers.some((r) => r.adapter === p.adapter);
               const users = agencies.filter((a) => a.portalId === p.id);
               return (
                 <li key={p.id} className={`p-4 flex flex-wrap items-center gap-3 ${p.active ? '' : 'opacity-60'}`}>
@@ -59,6 +60,7 @@ export function PortalsPage() {
                       {!link && ` · ${tr('{{accounts}} agenti collegati', { accounts: p.accounts })}`}
                     </div>
                     {!link && <div className="text-slate-600">{p.schedule.enabled ? tr('Si aggiorna ogni giorno dalle {{hour}}:00', { hour: String(p.schedule.hour).padStart(2, '0') }) : tr('Aggiornamento automatico spento: solo con il pulsante')}</div>}
+                    {moduleOff && <div className="text-amber-800 font-medium">{p.module ? tr('Lo legge il modulo «{{name}}», che ora non è attivo: i dati già letti restano, ma non si aggiornano.', { name: p.module }) : tr('Il modulo che legge questo portale è spento, non installato o non funziona: i dati già letti restano, ma non si aggiornano.')}</div>}
                   </div>
                   {hasAddress && <a href={p.baseUrl} target="_blank" rel="noreferrer" className={buttonClass('secondary', 'sm')}><ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Apri')}</a>}
                   <IconButton onClick={() => setEdit(p)} title={tr('Modifica')} label={tr('Modifica {{label}}', { label: p.name })} outlined><Pencil className="w-4 h-4" /></IconButton>
@@ -69,9 +71,6 @@ export function PortalsPage() {
           </ul>
         )}
       </div>
-      {!connector && portals.some((p) => p.active && p.adapter !== LINK_ONLY) && (
-        <Notice tone="warning">{tr('Su questo server il modulo di collegamento non è installato: gli stati si aggiornano da Importa ed esporta → Aggiorna stati da file.')}</Notice>
-      )}
       {edit && (
         <PortalPanel
           key={edit === 'new' ? 'new' : edit.id}

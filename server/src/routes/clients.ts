@@ -3,7 +3,7 @@ import { and, asc, desc, eq } from 'drizzle-orm';
 import { db, inTransaction, runNow, sqlite } from '../db/connection.js';
 import { LIKE_TEXT, likeContains } from '../db/like.js';
 import { phoneDigits, phoneMatch } from '../db/phone.js';
-import { PDA_TEMPLATES } from '../pda/pda-templates.js';
+import { pdaTemplates } from '../plugins/index.js';
 import { getSettings } from '../services/system/settings.js';
 import { clients, contracts, mediaFiles, supplyPoints, timelineEvents, users } from '../db/schema.js';
 import {
@@ -223,7 +223,7 @@ clientsRouter.get('/:id', async (req, res, next) => {
       timeline: tlRows,
       media: mdRows,
       expiryWarningDays: getSettings().expiryWarningDays,
-      pdaAvailable: PDA_TEMPLATES.length > 0
+      pdaAvailable: pdaTemplates().length > 0
     });
   } catch (err) {
     next(err);

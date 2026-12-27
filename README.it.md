@@ -64,7 +64,7 @@ open source usate, con versione e licenza.
 Il programma è in `%LOCALAPPDATA%\Programs\Wattly`, i dati in `%LOCALAPPDATA%\Wattly\data`. **Per aggiornare** si esegue il Setup della versione nuova,
 che prima chiude Wattly in modo ordinato. Dopo, ricaricare le pagine rimaste aperte nel browser (F5). Aggiornamento e disinstallazione non toccano i dati: per eliminarli si cancella a mano `%LOCALAPPDATA%\Wattly`.
 Ogni utente di Windows ha la propria installazione e i propri dati. Per passare da una copia dei sorgenti, chiudere Wattly e copiare il contenuto della sua
-cartella `data` in `%LOCALAPPDATA%\Wattly\data`; l'installatore non contiene [moduli privati](#moduli-privati).
+cartella `data` in `%LOCALAPPDATA%\Wattly\data`; l'installatore non contiene [moduli](#moduli).
 
 ### Dai sorgenti
 
@@ -104,7 +104,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
 ### Copie di sicurezza e ripristino
 
 - **Automatiche**: ogni giorno dall'ora scelta (predefinita 13:00) in **Impostazioni → Copie di sicurezza**:
-  copia coerente del database, chiave di cifratura e tutti i file (documenti, modulistica, modelli).
+  copia coerente del database, chiave di cifratura e tutti i file (documenti, modulistica, modelli, [moduli](#moduli)).
   Si tengono le ultime 14 copie del database; i file sono copiati solo se nuovi o modificati.
   Cartella predefinita `backup/` accanto all'app (`%LOCALAPPDATA%\Wattly\data_backup` nella versione installata): **conviene indicarne una su un altro disco o sincronizzata**
   (OneDrive, Google Drive), altrimenti un guasto del PC fa perdere anche le copie. Serve un percorso completo, fuori dalla cartella dei dati.
@@ -285,7 +285,7 @@ portale in *Portali* (predefinita 06:00); se a quell'ora il server è spento, l'
 
 ## Sincronizzazione con il portale del mandante
 
-Richiede un **connettore** installato come modulo privato (vedi *Moduli privati*): il progetto pubblico non ne contiene.
+Richiede un [modulo](#moduli) con il **connettore** per quel tipo di portale: il progetto pubblico non ne contiene.
 Senza connettore l'app funziona con i dati inseriti a mano o importati da Excel/CSV.
 
 L'accesso al gestionale e l'accesso al portale sono separati:
@@ -313,19 +313,34 @@ La sincronizzazione **legge soltanto**: non inserisce contratti e non modifica n
 verifica (2FA) non sono supportati.
 
 **Altri portali e CRM**: si registrano come *Solo collegamento*, come ogni portale nuovo. Wattly tiene l'indirizzo e lo apre nel browser, dove l'agente
-entra con le sue credenziali; non salva password e non legge dati, quindi provvigioni e stati si inseriscono a mano. *Lettura dei dati* si può scegliere solo con un connettore installato.
+entra con le sue credenziali; non salva password e non legge dati, quindi provvigioni e stati si inseriscono a mano. *Lettura dei dati* si può scegliere solo con un modulo acceso che legge i portali.
 
-## Moduli privati
+## Moduli
 
-Tutto ciò che riguarda un fornitore o un portale specifico sta fuori dal progetto pubblico, in cartelle escluse da Git:
-`server/src/private/` (codice), `tests/private/` (verifiche), `docs/private/` (note). Se `server/src/private/index.ts`
-esiste, viene caricato all'avvio ed esporta un oggetto `WattlyPlugin` (`server/src/plugins/types.ts`) con ciò che serve:
-fornitori iniziali, modelli PDA, indizi per leggere le bollette, connettore del portale, regole territoriali.
-Senza moduli privati il catalogo fornitori parte vuoto. `WATTLY_NO_PRIVATE=1` li disattiva.
-`npm run verifica` esegue anche i passi elencati in `tests/private/steps.mjs`, se esiste. `npm run lint` salta le cartelle private: per controllarle
-aggiungere lì un passo che esegue Oxlint con `--no-ignore`.
-I fornitori iniziali portano solo nome e regole: su un'installazione nuova il mandato è *da configurare*, senza priorità né note, finché
-non se ne registra uno in **Mandati e portali**. I fornitori già nel database tengono regole, priorità e note.
+Tutto ciò che riguarda un'agenzia, un fornitore o un portale specifico sta fuori dal progetto pubblico, nei **moduli**. Un modulo può portare fornitori con le loro
+regole, modelli PDA, indizi per leggere le bollette, il controllo delle zone di vendita e il connettore di un portale. Senza moduli il catalogo fornitori parte vuoto.
+
+**Installare o aggiornare**: copiare la cartella del modulo in `data/moduli` (`%LOCALAPPDATA%\Wattly\data\moduli` nella versione installata), poi in **Impostazioni → Moduli**
+accenderlo e riavviare Wattly. La pagina mostra la cartella esatta, che cosa porta ogni modulo e, se non si può usare, perché. Un modulo nuovo è sempre spento; uno già
+acceso resta acceso quando si sostituisce la sua cartella. La pagina la vede solo chi gestisce le impostazioni, e dal browser non si carica nulla.
+**Un modulo è un programma che gira su questo PC e può leggere e cambiare tutti i dati: usare solo moduli di persone fidate.**
+
+- **Più moduli** lavorano insieme. Se due portano lo stesso fornitore, le regole generali sono quelle del primo acceso, e *Fornitori e regole* lo dice. Se due leggono lo
+  stesso tipo di portale o hanno una PDA con lo stesso id, resta fuori quello acceso dopo.
+- **Regole**: ciò che si cambia a mano resta quando il modulo si aggiorna; le altre voci seguono la versione nuova. Un fornitore aggiunto a mano prende le regole del modulo solo se non ne sono mai state scritte. *Fornitori e regole* mostra le voci diverse dal modulo
+  e le riporta al suo valore una per volta. Un fornitore eliminato non torna.
+- **Spento**: i suoi fornitori e le regole restano in vigore, segnati; si fermano PDA, indizi per le bollette, controllo delle zone e aggiornamento del portale. I dati già letti si vedono ancora.
+- **Un modulo rotto** non ferma Wattly: resta fuori, con il motivo. Se chiude il programma o impiega più di 10 secondi a caricarsi, viene spento.
+- **Se Wattly si interrompe poco dopo l'avvio** (si chiude da solo, o non risponde più e bisogna terminarlo), al riavvio spegne un modulo: quello che l'ha chiuso, se si può sapere, altrimenti
+  l'ultimo acceso tra quelli che non hanno ancora funzionato per due minuti. Quelli che nella stessa versione hanno già funzionato si spengono solo se succede due volte di fila. Chiudere Wattly normalmente, anche subito dopo averlo aperto, non spegne niente.
+- **Solo file veri**: una cartella che è un collegamento a un'altra, o ne contiene, non si può usare, perché le copie di sicurezza non la salverebbero.
+- `WATTLY_NO_PRIVATE=1` li lascia tutti fuori, senza cambiare quali sono accesi.
+
+Come si scrive un modulo: [CONTRIBUTING.md](CONTRIBUTING.md#modules).
+
+Un'installazione può tenere anche verifiche private in `tests/private/` e note in `docs/private/`, escluse da Git. `npm run verifica` esegue anche i passi elencati in
+`tests/private/steps.mjs`, se esiste. `npm run lint` salta le cartelle private: per controllarle aggiungere lì un passo che esegue Oxlint con `--no-ignore`.
+Il modulo unico di prima, in `server/src/private/`, viene ancora caricato, sempre acceso.
 
 ## Dati
 
@@ -336,6 +351,7 @@ Tutto ciò che l'app usa è in `data/`, o in `%LOCALAPPDATA%\Wattly\data` nella 
 - `modulistica/` — archivio CTE e modulistica dei mandanti;
 - `portale/` — export pratiche e PDF provvigioni scaricati dai portali;
 - `templates/` — modelli PDF;
+- `moduli/` — i [moduli](#moduli) installati;
 - `.secret.key` — chiave di cifratura delle password dei portali (**includerla nei backup**: senza di essa
   gli agenti devono reinserire la password del portale).
 
@@ -373,7 +389,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   (il test «schema descritto = schema reale» lo controlla). Chi usa Wattly aggiorna con i propri dati: una migrazione li conserva tutti e
   una versione già pubblicata non si cambia più. Le regole sono in [CONTRIBUTING.md](CONTRIBUTING.md#database-changes).
 - **Aggiornamento automatico dei portali**: la regola sta in `config_json.schedule` di ogni portale; chi e quando aggiornare lo decide
-  `server/src/services/portals/portal-schedule.ts` (`dueAccounts`), che il connettore privato chiama a intervalli.
+  `server/src/services/portals/portal-schedule.ts` (`dueAccounts`); `portal-scheduler.ts` lo chiede a intervalli e avvia il connettore di ogni portale.
 - **Avvisi email**: `server/src/services/system/reminders.ts`; le scadenze già segnalate sono nella tabella `deadline_notices`. La password
   cifrata della casella non torna mai all'interfaccia e si toglie se cambiano server, porta, cifratura o utente.
 - **Seconda copia dei dati** (prove su dati veri): prima di avviarla spegnere nel suo database copie di sicurezza, aggiornamento dai portali (`auto_sync` a 0 in `portal_accounts`) e
@@ -417,7 +433,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - **Scheda cliente**: dati comuni in `pages/ClientDetailPage.tsx`, una linguetta per file in `pages/client/`; quelle con un modulo
   restano montate (nascoste con `hidden`), così ciò che si è scritto non si perde cambiando linguetta.
 - **PDF**: Scheda raccolta dati in `server/src/pdf/` (`scheda-to-client.ts` dal modulo alla scheda, `scheda-prefill.ts` il contrario:
-  un campo nuovo va in entrambi, nel modello `build-moduli-v3.mjs`, in `PdfUniversalPage.tsx` e in `tests/pdf_forms_e2e.mjs`); i modelli PDA dei fornitori sono moduli privati (parti comuni in `server/src/pda/templates/`).
+  un campo nuovo va in entrambi, nel modello `build-moduli-v3.mjs`, in `PdfUniversalPage.tsx` e in `tests/pdf_forms_e2e.mjs`); i modelli PDA dei fornitori arrivano dai moduli (parti comuni in `server/src/pda/templates/`).
   I testi con caratteri fuori da ASCII e lettere accentate (`’`, `€`…) si scrivono in UTF-16 (`shared/src/pdf-filler.ts`): i lettori PDF non usano Windows-1252. Un uso del gas senza casella nel modulo resta com'era quando si salva.
   Un modello (`pda-types.ts`) riempie i campi del PDF (`acroform`) o scrive a coordinate (`overlay`). Le scelte già segnate nel PDF vuoto
   vanno in `clearFields`; `fit` riduce il testo che non sta nel campo. Una casella si segna solo se il dato è nella scheda.

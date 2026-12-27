@@ -19,15 +19,15 @@ export interface PortalPlanRow {
 
 /**
  * Piani scaricati dal portale, senza le voci che il connettore dice di non mostrare: restano nel database con il loro PDF.
- * Il connettore valuta insieme tutte le voci di un gestore; senza connettore si mostra tutto.
+ * Il connettore del portale valuta insieme tutte le voci di un gestore; senza connettore, o se dà un errore, si mostra tutto.
  */
-export function portalPlansOf(userId: number, connector: Pick<PortalConnector, 'hiddenPlans'> | undefined): PortalPlanRow[] {
+export function portalPlansOf(userId: number, connectorOf: (adapter: string) => Pick<PortalConnector, 'hiddenPlans'> | undefined): PortalPlanRow[] {
   const rows = sqlite
     .prepare(
-      `SELECT id, portal_id as portalId, gestore, profilo, tipologia, offerta, livello, importo, importo_text as importoText, pdf_path IS NOT NULL as hasPdf, synced_at as syncedAt, ${documentOrigin('commission_plans')} as origin
+      `SELECT id, portal_id as portalId, (SELECT adapter FROM portals p WHERE p.id = portal_id) as adapter, gestore, profilo, tipologia, offerta, livello, importo, importo_text as importoText, pdf_path IS NOT NULL as hasPdf, synced_at as syncedAt, ${documentOrigin('commission_plans')} as origin
        FROM commission_plans WHERE user_id = ? ORDER BY gestore, profilo, tipologia, offerta`
     )
-    .all(userId) as unknown as Array<PortalPlanRow & { portalId: number }>;
+    .all(userId) as unknown as Array<PortalPlanRow & { portalId: number; adapter: string }>;
   const groups = new Map<string, typeof rows>();
   for (const r of rows) {
     const key = `${r.portalId}:${r.gestore}`;
@@ -36,11 +36,15 @@ export function portalPlansOf(userId: number, connector: Pick<PortalConnector, '
     else groups.set(key, [r]);
   }
   const hidden = new Set<number>();
-  if (connector?.hiddenPlans) {
-    for (const group of groups.values()) {
+  for (const group of groups.values()) {
+    const connector = connectorOf(group[0].adapter);
+    if (!connector?.hiddenPlans) continue;
+    try {
       const flags = connector.hiddenPlans(group.map(({ tipologia, offerta }) => ({ tipologia, offerta })));
       group.forEach((r, i) => { if (flags[i] === true) hidden.add(r.id); });
+    } catch (e) {
+      console.error('[Portali] Voci da nascondere non valutate:', (e as Error).message);
     }
   }
-  return rows.filter((r) => !hidden.has(r.id)).map(({ portalId: _portalId, ...r }) => r);
+  return rows.filter((r) => !hidden.has(r.id)).map(({ portalId: _portalId, adapter: _adapter, ...r }) => r);
 }

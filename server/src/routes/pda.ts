@@ -7,7 +7,7 @@ import { mediaFiles, timelineEvents } from '../db/schema.js';
 import { assertClientAccess, requireAuth } from '../middleware/auth.js';
 import { fillPdaTemplate } from '../pda/pda-engine.js';
 import { applyOverrides, buildPdaData, contractAffiliation, loadPdaContext, PDA_FIELD_LABELS, pdaAffiliations, type PdaContextOptions } from '../pda/pda-data.js';
-import { PDA_TEMPLATES } from '../pda/pda-templates.js';
+import { pdaTemplates } from '../plugins/index.js';
 import type { PdaTemplate } from '../pda/pda-types.js';
 import { localDay, localDayOf } from '../../../shared/src/local-day.js';
 
@@ -144,7 +144,7 @@ const pdaOptions = (b: Record<string, unknown>, clientId: number, template?: Pda
 });
 
 pdaRouter.get('/templates', (_req, res) => {
-  res.json({ templates: PDA_TEMPLATES.map(templateMeta) });
+  res.json({ templates: pdaTemplates().map(templateMeta) });
 });
 
 pdaRouter.get('/context/:clientId', async (req, res, next) => {
@@ -155,7 +155,7 @@ pdaRouter.get('/context/:clientId', async (req, res, next) => {
     const ctx = loadPdaContext(clientId);
     // Affiliazioni con cui l'agente vende ogni fornitore; quella di una pratica può non essere più tra queste
     const named = (a: { key: string; name: string } | null) => a && { key: a.key, name: a.name };
-    const affiliations = Object.fromEntries([...new Set(PDA_TEMPLATES.map((t) => t.supplierSlug))]
+    const affiliations = Object.fromEntries([...new Set(pdaTemplates().map((t) => t.supplierSlug))]
       .map((slug) => [slug, pdaAffiliations(client.assignedAgentId, slug, req.user!).map(named)] as const)
       .filter(([, list]) => list.length));
     res.json({
@@ -180,7 +180,7 @@ pdaRouter.post('/data', async (req, res, next) => {
     const clientId = Number(b.clientId);
     const client = await assertClientAccess(clientId, req.user!);
     if (!client) { res.status(404).json({ error: 'Cliente non trovato o accesso negato' }); return; }
-    const template = PDA_TEMPLATES.find((t) => t.id === b.templateId);
+    const template = pdaTemplates().find((t) => t.id === b.templateId);
     const ctx = loadPdaContext(clientId);
     const data = buildPdaData(ctx, pdaOptions(b, clientId, template), req.user!);
     res.json({ data, labels: PDA_FIELD_LABELS });
@@ -195,7 +195,7 @@ pdaRouter.post('/fill', async (req, res, next) => {
     const clientId = Number(b.clientId);
     const client = await assertClientAccess(clientId, req.user!);
     if (!client) { res.status(404).json({ error: 'Cliente non trovato o accesso negato' }); return; }
-    const template = PDA_TEMPLATES.find((t) => t.id === b.templateId);
+    const template = pdaTemplates().find((t) => t.id === b.templateId);
     if (!template) { res.status(400).json({ error: 'PDA non riconosciuta' }); return; }
     const file = resolvePdaTemplateFile(template);
     if (!file) {

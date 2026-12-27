@@ -26,7 +26,7 @@ function LinkCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
 
 /** Stato del portale, ultimo e prossimo aggiornamento, e il suo pulsante. Senza password salvata la chiede sul momento, senza nome utente apre le credenziali. */
 function SyncStrip({ p, onCredentials }: { p: PortalInfo; onCredentials: () => void }) {
-  const { sync, connector } = usePortal();
+  const { sync } = usePortal();
   const [askPassword, setAskPassword] = useState(false);
   const [password, setPassword] = useState('');
   const [starting, setStarting] = useState(false);
@@ -50,7 +50,8 @@ function SyncStrip({ p, onCredentials }: { p: PortalInfo; onCredentials: () => v
       : acc.lastSyncStatus === 'partial' ? [AlertTriangle, 'text-amber-700'] as const
         : acc.lastSyncStatus ? [AlertTriangle, 'text-rose-700'] as const
           : [RefreshCw, 'text-muted'] as const), syncResultText(acc.lastSyncStatus)] as const;
-  const next = !p.schedule.enabled ? tr('spento per questo portale')
+  const next = !p.moduleOn ? tr('fermo, manca il modulo')
+    : !p.schedule.enabled ? tr('spento per questo portale')
     : !acc.hasSavedPassword ? tr('serve la password salvata')
       : !acc.autoSync ? tr('spento per il tuo accesso')
         : !p.nextSyncAt ? '—'
@@ -69,7 +70,7 @@ function SyncStrip({ p, onCredentials }: { p: PortalInfo; onCredentials: () => v
           <Button type="submit" variant="primary" loading={starting}>{tr('Avvia')}</Button>
         </form>
       ) : (
-        <Button variant="primary" onClick={() => void start()} loading={starting || running} disabled={!connector} icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />} aria-label={tr('Aggiorna ora {{name}}', { name: p.name })} title={tr('Scarica stati pratiche, provvigioni e modulistica aggiornati dal portale')}>
+        <Button variant="primary" onClick={() => void start()} loading={starting || running} disabled={!p.moduleOn} icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />} aria-label={tr('Aggiorna ora {{name}}', { name: p.name })} title={tr('Scarica stati pratiche, provvigioni e modulistica aggiornati dal portale')}>
           {running ? tr('Aggiornamento…') : tr('Aggiorna ora')}
         </Button>
       )}
@@ -80,7 +81,8 @@ function SyncStrip({ p, onCredentials }: { p: PortalInfo; onCredentials: () => v
 
 function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
   const confirm = useConfirm();
-  const { reload, sync, connector } = usePortal();
+  const { user } = useAuth();
+  const { reload, sync } = usePortal();
   const [username, setUsername] = useState(p.account?.username || '');
   const [password, setPassword] = useState('');
   const [savePassword, setSavePassword] = useState(p.account ? p.account.hasSavedPassword : true);
@@ -155,9 +157,11 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
           <span className="text-muted">{usedBy || p.baseUrl}</span>
           <a href={p.baseUrl} target="_blank" rel="noreferrer" className={buttonClass('secondary', 'sm')}><ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Apri nel browser')}</a>
         </div>
-        {!connector && !p.account ? (
-          <Notice tone="warning">{tr('Il modulo di collegamento non è installato su questo server. Gli stati si aggiornano da Importa ed esporta → Aggiorna stati da file.')}</Notice>
-        ) : editing ? (
+        {!p.moduleOn && (
+          <Notice tone="warning">{tr('Il modulo che legge questo portale è spento, non installato o non funziona: i dati già letti restano, ma non si aggiornano.')}{' '}
+            {can(user, 'settings.manage') ? <Link to="/impostazioni/moduli" className="font-semibold underline">{tr('Apri i moduli')}</Link> : tr('Chiedi all\'amministratore.')}</Notice>
+        )}
+        {!p.moduleOn && !p.account ? null : editing && p.moduleOn ? (
           <form onSubmit={connect} className="space-y-3">
             <Field label={tr('Nome utente del portale')}><Input required autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)}  />
             </Field>
@@ -192,8 +196,8 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
             )}
             {p.account.lastError && <Notice tone="warning">{lang === 'en' ? messageToEnglish(p.account.lastError) : p.account.lastError}</Notice>}
             <div className="flex flex-wrap gap-2">
-              <Button onClick={() => setEditing(true)} size="sm">{tr('Cambia credenziali')}</Button>
-              <Button onClick={() => sync(p.id, { forceDocuments: true }).catch((e2) => setErr((e2 as Error).message))} disabled={job?.status === 'running' || !p.account.hasSavedPassword}
+              <Button onClick={() => setEditing(true)} disabled={!p.moduleOn} size="sm">{tr('Cambia credenziali')}</Button>
+              <Button onClick={() => sync(p.id, { forceDocuments: true }).catch((e2) => setErr((e2 as Error).message))} disabled={job?.status === 'running' || !p.account.hasSavedPassword || !p.moduleOn}
                 size="sm">
                 {tr('Aggiorna tutto (anche modulistica)')}
               </Button>

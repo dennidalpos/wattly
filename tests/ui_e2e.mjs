@@ -11,7 +11,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
 import { createDemoData } from '../scripts/dati-demo.mjs';
 import { openBrowser } from './browser.mjs';
-import { addDataPortal, adminSession, APP, checker, fakeBillImages, fakeBillPdf, localDay, removeData, requireServer, roleId, session, startServer, tempDataDir } from './helpers.mjs';
+import { addDataPortal, adminSession, APP, checker, fakeBillImages, fakeBillPdf, localDay, removeData, requireServer, roleId, session, startOrderly, startServer, tempDataDir } from './helpers.mjs';
 import { fakeHeic } from './heic.mjs';
 
 const PASSWORD = 'AdminProva2027';
@@ -76,8 +76,11 @@ const PAGES = [
   '/mandati/fornitori', '/mandati/agenzie', '/mandati/portali', '/mandati/mandati', '/mandati/accessi',
   '/strumenti/importa', '/strumenti/stati', '/strumenti/esporta',
   '/impostazioni/account', '/impostazioni/preferenze', '/impostazioni/organizzazione', '/impostazioni/avvisi', '/impostazioni/utenti', '/impostazioni/ruoli',
-  '/impostazioni/trasferimenti', '/impostazioni/copie', '/impostazioni/registro', '/impostazioni/crediti'
+  '/impostazioni/trasferimenti', '/impostazioni/moduli', '/impostazioni/copie', '/impostazioni/registro', '/impostazioni/crediti'
 ];
+
+/** Risposta di /api/portal come con un modulo acceso che legge i portali: nelle prove pubbliche non ce n'è. */
+const WITH_READER = "(x) => ({ ...x, readers: [{ adapter: 'filament-report', name: 'Modulo Prova' }], portals: x.portals.map((p) => ({ ...p, moduleOn: !p.linkOnly, readsFile: !p.linkOnly })) })";
 
 /** Apre le pagine e segnala errori JavaScript, pagina di errore, dati non caricati, indirizzo cambiato, scorrimento orizzontale. */
 async function tour(page, pages, label) {
@@ -2596,11 +2599,12 @@ try {
 
         // Con un modulo che legge i dati la scelta c'è, ma si parte dal solo collegamento e le pagine sono vuote
         await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+          const withReader = ${WITH_READER};
           const real = window.fetch;
           window.fetch = async (url, o) => {
             const r = await real(url, o);
             if (!/\\/api\\/portal$/.test(String(url?.url || url))) return r;
-            return new Response(JSON.stringify({ ...(await r.json()), connector: true }), { status: r.status, headers: { 'Content-Type': 'application/json' } });
+            return new Response(JSON.stringify(withReader(await r.json())), { status: r.status, headers: { 'Content-Type': 'application/json' } });
           };
         })()` });
         await p.goto(`${empty.base}/mandati/portali`);
@@ -2723,7 +2727,7 @@ try {
             return new Response(JSON.stringify((${change})(await r.json())), { status: r.status, headers: { 'Content-Type': 'application/json' } });
           };
         })()` });
-        await answer('/\\/api\\/portal$/', '(x) => ({ ...x, connector: !window.__noModule })');
+        await answer('/\\/api\\/portal$/', `(x) => (window.__noModule ? x : (${WITH_READER})(x))`);
         await toLink();
         await closed();
         check(await adapterOf(dataId) === 'solo-link', 'portale, con il modulo: si può tornare indietro, nessuna domanda');
@@ -2783,11 +2787,88 @@ try {
             const all = [...${bar}.querySelectorAll('li a span span')].filter((x) => !x.className.includes('sr-only'));
             return [all.filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent), all.map((x) => x.textContent).join('|'), document.documentElement.scrollWidth <= window.innerWidth];
           })()`);
-          check(cut.length === 0 && wide && ['Non servono: mandato diretto', 'da abbinare a un\'agenzia', 'Collegamento non installato'].every((x) => texts.includes(x)), `passi di Mandati e portali a ${width} px: stati interi, senza scorrere di lato`, JSON.stringify([cut, texts, wide]));
+          check(cut.length === 0 && wide && ['Non servono: mandato diretto', 'da abbinare a un\'agenzia', 'Modulo del portale non attivo'].every((x) => texts.includes(x)), `passi di Mandati e portali a ${width} px: stati interi, senza scorrere di lato`, JSON.stringify([cut, texts, wide]));
         }
         check(p.errors.length === 0, 'mandati, regole e PDA: nessun errore JavaScript', p.errors[0]);
       } finally {
         own.stop();
+        await removeData(dir);
+      }
+    }),
+
+    group('Moduli accesi e spenti', async () => {
+      const dir = tempDataDir('wattly_ui_moduli_');
+      const folder = path.join(dir, 'moduli', 'prova');
+      fs.mkdirSync(folder, { recursive: true });
+      fs.mkdirSync(path.join(dir, 'moduli', 'cartella-vuota'));
+      fs.writeFileSync(path.join(folder, 'modulo.json'), JSON.stringify({ id: 'prova', name: 'Modulo Prova', version: '1.2.3', wattly: '1.0.0', description: 'Fatto per la prova.' }));
+      fs.writeFileSync(path.join(folder, 'index.js'), "export default { suppliers: [{ slug: 'inventato', name: 'Inventato', rules: { allowedProfiles: ['PRIVATE'], allowedOperations: ['SWITCH'], maxAgeYears: 80 } }] };");
+      const start = () => startOrderly(dir, 3443, { WATTLY_NO_PRIVATE: '', WATTLY_NO_LEGACY: '1' });
+      let own = start();
+      try {
+        await own.ready();
+        await adminSession(own.base, 'UiTest/1.0');
+        const p = await browser.newPage();
+        await p.signIn(own.base, 'admin', PASSWORD);
+        await p.size(390, 800);
+        const row = (id) => `(document.querySelector('[data-module="${id}"]')?.innerText || '')`;
+        await p.goto(`${own.base}/impostazioni/moduli`);
+        await p.see('Fatto per la prova.');
+        check(await p.eval(`${row('prova')}.includes('versione 1.2.3') && ${row('prova')}.includes('Spento') && ${row('cartella-vuota')}.includes('Manca il file modulo.json') && !document.querySelector('[data-module="cartella-vuota"] button') && document.documentElement.scrollWidth <= window.innerWidth`),
+          'moduli a 390 px: elenco con versione, stato e motivo, senza scorrere di lato', await p.eval(`${row('prova')} + ${row('cartella-vuota')}`));
+        await p.click('button', 'Accendi Modulo Prova');
+        await p.see('può leggere e cambiare tutti i dati di Wattly');
+        await p.click('button', 'Annulla');
+        check(await p.eval(`!${row('prova')}.includes('prossimo avvio')`), 'moduli: con Annulla resta spento');
+        await p.click('button', 'Accendi Modulo Prova');
+        await p.click('button', 'Mi fido, accendi');
+        await p.until(`${row('prova')}.includes('Si accende al prossimo avvio')`, 'modulo acceso dal prossimo avvio');
+        await p.see('Chiudi e riapri Wattly per applicare le modifiche');
+        await own.stop();
+        own = start();
+        await own.ready();
+        await p.goto(`${own.base}/impostazioni/moduli`);
+        await p.until(`${row('prova')}.includes('Acceso') && ${row('prova')}.includes('Inventato')`, 'modulo acceso, con ciò che porta');
+        check(await p.eval("!document.body.innerText.includes('Da riavviare')"), 'moduli: dopo il riavvio niente in sospeso');
+        // Voce cambiata a mano e ritorno al valore del modulo
+        await p.goto(`${own.base}/offerte/regole?supplier=inventato`);
+        await p.see('Regole dal modulo «Modulo Prova»');
+        await p.click('button', 'Modifica regole');
+        await p.eval("document.querySelectorAll('#rules-form details').forEach((d) => { d.open = true; }); true");
+        await p.fill('Età massima', '66');
+        await p.click('button', 'Salva regole');
+        await p.see('1 voce cambiata a mano');
+        check(await p.eval("document.querySelector('[data-rules-origin]').innerText.includes('66') && document.querySelector('[data-rules-origin]').innerText.includes('80') && document.documentElement.scrollWidth <= window.innerWidth"), 'regole: la voce a mano si vede accanto al valore del modulo');
+        await p.click('button', 'Usa il valore del modulo: Età massima');
+        await p.until("!!document.querySelector('dialog[open]')", 'conferma del ritorno al modulo');
+        await p.eval("[...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent.trim() === 'Usa il valore del modulo').click()");
+        await p.until("!document.querySelector('[data-rules-origin]')?.innerText.includes('66') && !document.body.innerText.includes('1 voce cambiata a mano')", 'voce tornata al valore del modulo');
+        // Spento: le regole restano, segnate
+        await p.goto(`${own.base}/impostazioni/moduli`);
+        await p.click('button', 'Spegni Modulo Prova');
+        await p.click('button', 'Spegni');
+        await p.until(`${row('prova')}.includes('Si spegne al prossimo avvio')`, 'modulo spento dal prossimo avvio');
+        await own.stop();
+        own = start();
+        await own.ready();
+        await p.goto(`${own.base}/offerte/regole?supplier=inventato`);
+        await p.see('ora spento: restano in vigore');
+        await p.see('Modulo spento');
+        // Riacceso, ma la versione nuova non ha più quel fornitore: non è «spento»
+        fs.writeFileSync(path.join(folder, 'index.js'), 'export default {};');
+        await p.goto(`${own.base}/impostazioni/moduli`);
+        await p.click('button', 'Accendi Modulo Prova');
+        await p.click('button', 'Mi fido, accendi');
+        await p.until(`${row('prova')}.includes('Si accende al prossimo avvio')`, 'modulo riacceso dal prossimo avvio');
+        await own.stop();
+        own = start();
+        await own.ready();
+        await p.goto(`${own.base}/offerte/regole?supplier=inventato`);
+        await p.see('Non più nel suo modulo');
+        check(await p.eval("!document.body.innerText.includes('Modulo spento')"), 'regole: fornitore tolto dal modulo, scritto diverso da modulo spento');
+        check(p.errors.length === 0, 'moduli: nessun errore JavaScript', p.errors[0]);
+      } finally {
+        await own.stop();
         await removeData(dir);
       }
     }),
@@ -2949,13 +3030,14 @@ try {
       const p = await browser.newPage();
       // Nessun connettore nelle prove pubbliche: la pagina crede che ci sia e le richieste di aggiornamento si annotano soltanto
       await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+        const withReader = ${WITH_READER};
         const real = window.fetch; window.__syncs = [];
         window.fetch = async (url, o) => {
           const u = String(url?.url || url);
           if (/\\/api\\/portal\\/\\d+\\/sync$/.test(u)) { window.__syncs.push(u.match(/portal\\/(\\d+)/)[1]); return new Response('{"job":null}', { status: 202, headers: { 'Content-Type': 'application/json' } }); }
           const r = await real(url, o);
           if (!/\\/api\\/portal$/.test(u)) return r;
-          return new Response(JSON.stringify({ ...(await r.json()), connector: true }), { status: r.status, headers: { 'Content-Type': 'application/json' } });
+          return new Response(JSON.stringify(withReader(await r.json())), { status: r.status, headers: { 'Content-Type': 'application/json' } });
         };
       })()` });
       await p.signIn(srv.base, 'portali', PASSWORD);

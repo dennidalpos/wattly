@@ -1,5 +1,5 @@
 /**
- * Extension points for an installation's private modules (`server/src/private/`, excluded from Git).
+ * What a module can bring (folder `<data>/moduli/<id>`, outside Git and the program: see *Modules* in CONTRIBUTING.md).
  * Wattly works without any of them: an empty supplier catalog, no portal connector, no supplier PDA templates.
  */
 import type { RuleIssue, SupplierRulesConfig } from '../../../shared/src/supplier-rules-engine.js';
@@ -43,14 +43,19 @@ export interface PortalSyncJob {
   result: unknown;
 }
 
-/** Connector to the mandators' portals (login, contract status, commission plans, documents). */
+/** Connector to a kind of portal (login, contract status, commission plans, documents). */
 export interface PortalConnector {
+  /** Kind of portal it reads, saved with each portal (`portals.adapter`): lowercase letters, digits, hyphens. Two active modules cannot share it. */
+  adapter: string;
   testLogin(portal: PortalRow, username: string, password: string): Promise<PortalLoginResult>;
+  /**
+   * Starts an update and returns at once. Wattly calls it for the button and once a day (`portal-scheduler.ts`): when the update ends, also
+   * with an error, the connector writes `last_sync_at` in `portal_accounts`, otherwise Wattly starts it again ten minutes later.
+   */
   startSync(userId: number, portalId: number, opts?: PortalSyncOptions): PortalSyncJob;
   getJob(userId: number, portalId: number): PortalSyncJob | undefined;
-  startScheduler(): void;
   /** Contract status file exported from the portal (Tools → contract status from a portal file). */
-  importContractsFile?(portalId: number, userId: number, file: Buffer, source: string): Promise<unknown>;
+  importContractsFile?: (portalId: number, userId: number, file: Buffer, source: string) => Promise<unknown>;
   /**
    * Downloaded commission plans not to show (they stay in the database): receives all the entries of one supplier,
    * returns one flag per entry. When in doubt the entry must stay visible.
@@ -81,16 +86,22 @@ export interface TerritorialRules {
   check(params: TerritorialCheckParams): TerritorialCheckResult;
 }
 
-export interface WattlyPlugin {
-  name: string;
-  /** Suppliers added to the catalog on first start (and when missing), with the mandate to be configured. */
+/** Default export of a module's `index.js`. Every part is optional. */
+export interface WattlyModule {
+  /** Suppliers with their rules: added when missing; the rules of the ones already there follow `services/suppliers/module-rules.ts`. */
   suppliers?: SeedSupplier[];
-  /** PDA (contract proposal) templates, one per supplier PDF. */
+  /** PDA (contract proposal) templates, one per supplier PDF. Two active modules cannot share an id. */
   pdaTemplates?: PdaTemplate[];
-  /** Extra patterns to recognise the current supplier on a bill (the catalog names are always used). */
+  /** Extra patterns to recognise the current supplier on a bill (the catalog names are always used); the expression has the `g` flag, matches are counted. */
   supplierPatterns?: Array<{ name: string; re: RegExp }>;
   /** Distributors, VAT numbers and email domains of the suppliers, to read bills more accurately. */
   billHints?: BillHints;
   portal?: PortalConnector;
   territorial?: TerritorialRules;
+}
+
+/** TRANSITION: shape of the old folder `server/src/private`, removed together with `plugins/legacy.ts`. */
+export interface WattlyPlugin extends Omit<WattlyModule, 'portal'> {
+  name: string;
+  portal?: Omit<PortalConnector, 'adapter'> & { startScheduler(): void };
 }

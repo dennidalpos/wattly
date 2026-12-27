@@ -1,5 +1,5 @@
 // Account del portale: se l'indirizzo cambia sito mentre la password viene verificata, non si salva nulla.
-// Il connettore è finto (quelli veri stanno nei moduli privati): nessuna richiesta esce. Cartella temporanea, dati inventati.
+// Il connettore è finto (quelli veri stanno nei moduli): nessuna richiesta esce. Cartella temporanea, dati inventati.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import type { AddressInfo } from 'node:net';
@@ -16,17 +16,17 @@ const { sqlite } = await import('../src/db/connection.js');
 const { initDatabase } = await import('../src/db/init.js');
 const { createSession } = await import('../src/middleware/auth.js');
 const { errorHandler } = await import('../src/middleware/security.js');
-const { plugin } = await import('../src/plugins/index.js');
+const { activeModules } = await import('../src/plugins/index.js');
 const { portalRouter } = await import('../src/routes/portal.js');
 
 /** Cosa succede al portale mentre il connettore prova la password. */
 let during = () => {};
-plugin.portal = {
+activeModules.push({ id: 'prova', name: 'Prova', version: '1.0.0', plugin: { portal: {
+  adapter: 'finto',
   testLogin: async () => { during(); return { ok: true }; },
   startSync: () => { throw new Error('non usato'); },
-  getJob: () => undefined,
-  startScheduler: () => {}
-};
+  getJob: () => undefined
+} } });
 
 const app = express();
 app.use(cookieParser(), express.json());

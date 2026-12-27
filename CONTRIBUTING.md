@@ -38,7 +38,51 @@ other than 3000.
   them to their own installation, where they stay in `data/`. `npm run controllo` (also part of `npm run verifica` and of the GitHub checks) refuses images,
   documents and private files that are not expected: run it before every push, and check by eye that the text has no personal data.
 - No agency or supplier names in interface texts: they come from the settings and the catalog. Code for a specific supplier or
-  portal belongs in a private module.
+  portal belongs in a [module](#modules).
+
+## Modules
+
+A module is a folder `<data>/moduli/<id>/` with plain JavaScript (ES modules), already compiled: no TypeScript and no `node_modules` of its own. What it is for and how
+it is installed is in the README, under *Modules*.
+
+`modulo.json`:
+
+```json
+{ "id": "my-module", "name": "My module", "version": "1.0.0", "wattly": "1.4.0", "description": "Optional, one line" }
+```
+
+`id` is the name of the folder (lower-case letters, digits and hyphens); `wattly` is the oldest Wattly version it works with. Increase `version` at every change.
+
+`index.js` exports a `WattlyModule` (`server/src/plugins/types.ts`); every part is optional:
+
+```js
+import { sqlite, HttpError } from 'wattly';
+import { templates } from './templates.js';
+
+export default {
+  suppliers: [{ slug: 'example', name: 'Example', rules: { allowedProfiles: ['PRIVATE'], allowedOperations: ['SWITCH'], maxAgeYears: 80 } }],
+  pdaTemplates: templates,
+  supplierPatterns: [{ name: 'Example', re: /example energy/gi }],
+  billHints: { distributors: [], issuerTaxIds: new Set() },
+  territorial: { check: (place) => ({ status: 'OK', blockers: [], warnings: [], info: [], matches: [] }) },
+  portal: { adapter: 'example-portal', testLogin, startSync, getJob }
+};
+```
+
+- `'wattly'` is the running program, from source or compiled: the same database connection and the same functions. Everything it offers is in `server/src/plugins/api.ts`; do not import
+  other files of the program. Removing or changing something there breaks installed modules: add instead.
+- `portal.adapter` is the kind of portal the connector reads, kept with each portal: do not change it once in use. Wattly decides when to update (`portal-scheduler.ts`).
+- The blank PDFs of the PDA templates are not in the module: they are uploaded in **Settings**, like before.
+- The code of a module runs once, at startup, and has 10 seconds: no downloads or long work while loading. Never call `process.exit`.
+- A start is confirmed after two minutes of listening (`server/src/plugins/start-guard.ts`); one that ends before, without an orderly stop, turns a module off. Ending the process from the Task Manager,
+  or a restart of `npm run dev` on Windows, looks like a crash: while you write a module use Ctrl+C.
+- `rules.sources` is a list of `{ file, docDate, readAt }` with days as `YYYY-MM-DD`; keys of `rules` that Wattly does not know are ignored. `territorial.check` answers at once, with all five parts: any other answer
+  becomes the warning *Zones not checked*.
+- `portal.getJob` returns the running update, or nothing when it has ended; if it throws, client handovers with the mandates are refused.
+- No symbolic links or junctions in the folder.
+- Regular expressions in `supplierPatterns` need the `g` flag: matches are counted.
+- Supplier rules: a module's values and hand changes are kept apart in `supplier_module_rules` (`server/src/services/suppliers/module-rules.ts`).
+- `tests/modules_e2e.mjs` has complete made-up modules and one for each failure. To try yours, use a temporary `APP_DATA_DIR` and another `PORT`.
 
 ## Database changes
 

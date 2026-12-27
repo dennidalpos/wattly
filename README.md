@@ -78,7 +78,7 @@ versions and licenses.
 The program is in `%LOCALAPPDATA%\Programs\Wattly`, your data in `%LOCALAPPDATA%\Wattly\data`. **Updating** means running the setup of the new version:
 it closes Wattly properly first. Afterwards, reload the pages left open in the browser (F5). Neither updating nor uninstalling touches the data; to delete it, remove `%LOCALAPPDATA%\Wattly` by hand.
 Each Windows user has a separate installation and data. To move from a source copy, close Wattly and copy the contents of its `data` folder
-to `%LOCALAPPDATA%\Wattly\data`; the installer does not include [private modules](#private-modules).
+to `%LOCALAPPDATA%\Wattly\data`; the installer does not include [modules](#modules).
 
 ### From source
 
@@ -116,7 +116,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
 ### Backups and restore
 
 - **Automatic**: every day from the chosen time (13:00 by default) in **Settings → Backups**: a consistent copy of the
-  database, the encryption key and all files. The last 14 database copies are kept; files are copied only if new or changed.
+  database, the encryption key, all files and the [modules](#modules). The last 14 database copies are kept; files are copied only if new or changed.
   The default folder is `backup/` next to the app (`%LOCALAPPDATA%\Wattly\data_backup` in the installed version). **Choose one on another disk or a synced one**, otherwise a PC failure
   takes the backups with it. It must be a full path outside the data folder. A file that cannot be read is reported and does not stop the others from being copied. A database copy interrupted halfway does not count and does not remove the good ones. Database files you put in its `db` folder yourself are neither counted nor removed. If the installation has
   private folders outside Git (`server/src/private`, `tests/private`, `docs/private`, `documentazione`), they are copied to `privato/<date>` on the days they change.
@@ -273,7 +273,7 @@ An edited text is not replaced without asking, and the panel asks before closing
 
 ## Portal sync
 
-This needs a **connector** installed as a private module (see below): the public project does not include one. Without a connector,
+This needs a [module](#modules) with a **connector** for that kind of portal: the public project does not include one. Without a connector,
 Wattly works with data entered by hand or imported from Excel/CSV.
 
 With a connector, each agent enters their portal credentials in **Mandates and portals → My sign-ins**. They are checked immediately and,
@@ -287,20 +287,35 @@ portal also updates by itself once a day, from the time chosen for that portal i
 the update starts as soon as it is back on.
 
 **Other portals and CRMs** are registered as *Link only*, like every new portal: Wattly keeps the address and opens it in the browser, where agents sign in
-with their own credentials. It saves no password and reads no data, so statuses and commissions are entered by hand. *Reads data* can be chosen only with a connector installed. The page paths and forms sections of such a portal are
+with their own credentials. It saves no password and reads no data, so statuses and commissions are entered by hand. *Reads data* can be chosen only with a module that reads portals turned on. The page paths and forms sections of such a portal are
 optional: an empty field uses the connector's value, *All sections of the forms* downloads all of them.
 
-## Private modules
+## Modules
 
-Everything specific to one supplier or portal stays out of the public project, in folders excluded from Git:
-`server/src/private/` (code), `tests/private/` (checks) and `docs/private/` (notes). If `server/src/private/index.ts` exists, it is
-loaded at startup. It exports a `WattlyPlugin` object (`server/src/plugins/types.ts`) with any of: initial suppliers, PDA templates,
-hints for reading bills, a portal connector, territorial rules. Without private modules the supplier catalog starts empty.
-Initial suppliers carry only a name and rules: on a new installation their mandate is *to be configured*, with no priority or notes, until one is
-recorded in **Mandates and portals**. Suppliers already in the database keep their rules, priority and notes.
-`WATTLY_NO_PRIVATE=1` turns them off.
-`npm run verifica` also runs the steps listed in `tests/private/steps.mjs`, if it exists. `npm run lint` skips the private folders: add a step there
-that runs Oxlint on them with `--no-ignore`.
+Everything specific to one agency, supplier or portal stays out of the public project, in **modules**. A module can bring suppliers with their rules, PDA
+templates, hints for reading bills, a check of the sales zones and the connector of a portal. Without modules the supplier catalog starts empty.
+
+**Install or update**: copy the module's folder into `data/moduli` (`%LOCALAPPDATA%\Wattly\data\moduli` in the installed version), then open **Settings → Modules**, turn it on
+and restart Wattly. The page shows the exact folder, what each module brings and, if one cannot be used, why. A new module is always off; one that is
+already on stays on when its folder is replaced. Only those who can manage the settings see the page, and nothing can be uploaded from the browser.
+**A module is a program that runs on this PC and can read and change all data: use only modules from people you trust.**
+
+- **Several modules** work together. If two bring the same supplier, its general rules come from the one turned on first, and *Suppliers and rules* says so. If two read
+  the same kind of portal or have a PDA with the same id, the one turned on later stays out.
+- **Rules**: what you change by hand stays when the module is updated; the other items follow the new version. A supplier you added by hand takes the module's rules only if you never wrote any. *Suppliers and rules* shows the items that differ from the
+  module and takes them back to its value one at a time. A supplier you deleted does not come back.
+- **Turned off**: its suppliers and rules stay in force, marked; its PDA templates, bill hints, zone check and portal updates stop. The data already read stay visible.
+- **A broken module** does not stop Wattly: it is left out, with the reason. One that closes the program or takes more than 10 seconds to load is turned off.
+- **If Wattly stops soon after starting** (it closes by itself, or no longer answers and you have to end it), at the next start it turns off one module: the one that closed it, if it can tell, otherwise the
+  last one turned on among those that have not yet worked for two minutes. Modules that already worked in the same version go off only if it happens twice in a row. Closing Wattly normally, even right after opening it, turns nothing off.
+- **Real files only**: a folder that is a link to another one, or contains links, cannot be used, because backups would not save it.
+- `WATTLY_NO_PRIVATE=1` leaves them all out, without changing what is on.
+
+How to write one: [CONTRIBUTING.md](CONTRIBUTING.md#modules).
+
+An installation can also keep private checks in `tests/private/` and notes in `docs/private/`, both excluded from Git. `npm run verifica` also runs the steps listed in
+`tests/private/steps.mjs`, if it exists. `npm run lint` skips the private folders: add a step there that runs Oxlint on them with `--no-ignore`.
+The earlier single module in `server/src/private/` is still loaded, always on.
 
 ## Data
 
@@ -313,6 +328,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
 - `templates/`: PDF templates;
 - `.secret.key`: encryption key for the portal passwords. **Include it in your backups**: without it, agents must enter their portal
   password again;
+- `moduli/`: the installed [modules](#modules);
 - `logs/` (server log), `https/` (certificate, if enabled) and `copie_aggiornamento/` (the database before the last 3 updates).
 
 ## Commands
@@ -357,7 +373,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
 - **Email notices**: `server/src/services/system/reminders.ts`; expiries already reported are in the `deadline_notices` table. The encrypted mailbox password
   never goes back to the interface and is dropped when server, port, encryption or user change.
 - **Automatic portal updates**: the rule is in each portal's `config_json.schedule`; `server/src/services/portals/portal-schedule.ts` (`dueAccounts`)
-  decides which accounts to update and when, and the private connector calls it at intervals.
+  decides which accounts to update and when; `portal-scheduler.ts` asks it at intervals and starts the connector of each portal.
 - **Second copy of the data** (tests on real data): before starting it, turn off backups, portal sync (`auto_sync` to 0 in `portal_accounts`) and email notices in its database and empty the
   backup folder, or it will write to the real ones.
 - **Uploads and downloads**: every `multer(...)` needs `defParamCharset: 'utf8'`, or accented file names are garbled. `res.download` on an
@@ -397,7 +413,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
   on the local network the browser has no clipboard API.
 - **Data collection form (PDF)**: `server/src/pdf/scheda-to-client.ts` goes from the form to the record, `scheda-prefill.ts` the other way. Texts with characters beyond ASCII and accented letters (`’`, `€`…) are written in UTF-16
   (`shared/src/pdf-filler.ts`), because PDF readers do not use Windows-1252. A gas use without a box on the form is kept as it was on save.
-- **Supplier forms (PDA)**: templates are private modules; the shared parts are in `server/src/pda/`. A template (`pda-types.ts`) fills the
+- **Supplier forms (PDA)**: templates come from modules; the shared parts are in `server/src/pda/`. A template (`pda-types.ts`) fills the
   fields of the PDF (`acroform`) or writes at coordinates (`overlay`). Choices already selected in the blank PDF go in `clearFields`; `fit`
   shrinks text that does not fit its field. Tick a box only when the datum is in the client record.
 - **Generic texts**: no agency or supplier names in interface texts. Every screen must also work on an empty installation: to try one,

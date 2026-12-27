@@ -3,7 +3,7 @@
  * Nella cartella di backup (Impostazioni → Organizzazione; predefinita `app/backup`, meglio un disco esterno o di rete):
  *   db/wattly_<data_ora>.db   copie coerenti del database (VACUUM INTO), le più vecchie oltre il numero impostato vengono tolte
  *   chiave/.secret.key            chiave che decifra le password del portale salvate
- *   file/uploads|modulistica|templates|portale|https   copia speculare dei file: si copiano solo quelli nuovi o cambiati
+ *   file/uploads|modulistica|templates|portale|moduli|https   copia speculare dei file: si copiano solo quelli nuovi o cambiati
  *   privato/<data>/               cartelle private dell'installazione (codice e note fuori da Git), se ci sono: una copia
  *                                 datata solo nei giorni in cui sono cambiate, così resta anche la versione precedente
  *   ultimo_backup.json            esito dell'ultima esecuzione
@@ -12,7 +12,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { APP_ROOT, DATA_DIR, MODULISTICA_DIR, PORTAL_FILES_DIR, sqlite, TEMPLATES_DIR, UPLOADS_DIR } from '../../db/connection.js';
+import { APP_ROOT, DATA_DIR, MODULES_DIR, MODULISTICA_DIR, PORTAL_FILES_DIR, sqlite, TEMPLATES_DIR, UPLOADS_DIR } from '../../db/connection.js';
 import { getSettings } from './settings.js';
 
 export interface BackupResult {
@@ -172,7 +172,7 @@ export function runBackup(trigger = 'manuale'): BackupResult {
 
     // 3. File (copia incrementale)
     const acc: Copied = { copied: 0, checked: 0, failed: [] };
-    for (const [src, name] of [[UPLOADS_DIR, 'uploads'], [MODULISTICA_DIR, 'modulistica'], [TEMPLATES_DIR, 'templates'], [PORTAL_FILES_DIR, 'portale'], [path.join(DATA_DIR, 'https'), 'https']] as const) {
+    for (const [src, name] of [[UPLOADS_DIR, 'uploads'], [MODULISTICA_DIR, 'modulistica'], [TEMPLATES_DIR, 'templates'], [PORTAL_FILES_DIR, 'portale'], [MODULES_DIR, 'moduli'], [path.join(DATA_DIR, 'https'), 'https']] as const) {
       mirror(src, path.join(dir, 'file', name), acc);
     }
     backupPrivateFolders(dir, acc);

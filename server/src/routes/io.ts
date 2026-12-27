@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import ExcelJS from 'exceljs';
-import { plugin } from '../plugins/index.js';
+import { connectorFor, MODULE_OFF } from '../services/portals/connectors.js';
+import { LINK_ONLY, listPortals } from '../services/portals/portal-accounts.js';
 import { Router } from 'express';
 import multer from 'multer';
 import { DATA_DIR, sqlite } from '../db/connection.js';
@@ -157,10 +158,16 @@ ioRouter.get('/export/csv', (req, res) => {
 ioRouter.post('/import/portal-export', memUpload.single('file'), async (req, res, next) => {
   try {
     if (!req.file) { res.status(400).json({ error: 'Carica il file Excel esportato dal portale' }); return; }
-    const portalId = Number(req.body?.portalId) || (sqlite.prepare("SELECT id FROM portals WHERE active = 1 AND adapter <> 'solo-link' ORDER BY id LIMIT 1").get() as { id: number } | undefined)?.id;
-    if (!portalId) { res.status(400).json({ error: 'Nessun portale configurato' }); return; }
-    if (!plugin.portal?.importContractsFile) { res.status(501).json({ error: 'Nessun connettore del portale installato' }); return; }
-    const summary = (await plugin.portal.importContractsFile(portalId, req.user!.id, req.file.buffer, `upload:${req.file.originalname}`)) as { changes?: unknown[] };
+    // Senza un portale scelto: l'unico che si legge da file; con più di uno si chiede
+    const readable = listPortals(true).filter((p) => connectorFor(p.id)?.importContractsFile);
+    const portalId = Number(req.body?.portalId) || (readable.length === 1 ? readable[0].id : 0);
+    if (!portalId && readable.length) { res.status(400).json({ error: 'Scegli da quale portale viene il file', field: 'portalId' }); return; }
+    if (!portalId && !listPortals(true).some((p) => p.adapter !== LINK_ONLY)) { res.status(400).json({ error: 'Nessun portale configurato' }); return; }
+    if (!portalId && listPortals(true).some((p) => connectorFor(p.id))) { res.status(409).json({ error: 'I moduli accesi non leggono il file degli stati: usa «Aggiorna ora» nei tuoi accessi' }); return; }
+    const connector = connectorFor(portalId);
+    if (!connector) { res.status(501).json({ error: MODULE_OFF }); return; }
+    if (!connector.importContractsFile) { res.status(409).json({ error: 'Il modulo di questo portale non legge i file' }); return; }
+    const summary = (await connector.importContractsFile(portalId, req.user!.id, req.file.buffer, `upload:${req.file.originalname}`)) as { changes?: unknown[] };
     res.json({ ok: true, ...summary, changes: (summary.changes || []).slice(0, 100) });
   } catch (err) {
     next(err);

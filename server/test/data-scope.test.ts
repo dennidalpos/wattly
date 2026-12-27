@@ -129,7 +129,7 @@ test('portale usato da due agenzie: ciò che non è collegato a una pratica va a
     active(a, b);
     assert.deepEqual([paid(first), paid(second)], owner === first ? [10, 20] : [0, 30], `attive ${a} ${b}`);
     assert.deepEqual([documents(first), documents(second)], owner === first ? [1, 0] : [0, 1], `documenti, attive ${a} ${b}`);
-    assert.equal(portalPlansOf(ids.bruno, undefined).find((p) => p.id === plan)?.origin, `a:${owner}`, `piani, attive ${a} ${b}`);
+    assert.equal(portalPlansOf(ids.bruno, () => undefined).find((p) => p.id === plan)?.origin, `a:${owner}`, `piani, attive ${a} ${b}`);
     const { total, of } = affiliationFigures(ids.bruno);
     const keys = S.scopeChoices(user(ids.bruno, false)).map((c) => c.key);
     assert.equal(keys.reduce((n, k) => n + Math.round(of(k).paid.amount * 100), 0), Math.round(total.paid.amount * 100));

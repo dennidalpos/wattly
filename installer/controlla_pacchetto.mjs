@@ -1,4 +1,4 @@
-// Controlla i file del pacchetto (o del programma installato): ci sono quelli che servono e nessun dato, chiave, modulo privato o PDF.
+// Controlla i file del pacchetto (o del programma installato): ci sono quelli che servono e nessun dato, chiave, modulo o PDF.
 // Uso:  node installer/controlla_pacchetto.mjs <cartella> [file in cui scrivere l'elenco]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,8 +15,8 @@ const required = ['node/node.exe', 'node/LICENSE', 'server/dist/server/src/index
   'scripts/windows/avvia_installato.mjs', 'scripts/windows/ripristina_backup.ps1', 'LICENSE', 'wattly.ico'];
 /** Tutto ciò che può stare nel pacchetto; unins000.* li aggiunge l'installatore. */
 const allowed = /^(node\/(node\.exe|LICENSE)|server\/(dist\/(build\.json|server\/src\/.+|shared\/src\/.+)|node_modules\/.+|package(-lock)?\.json)|web\/dist\/.+|shared\/src\/comuni-belfiore\.ts|scripts\/windows\/(avvia_installato\.mjs|ripristina_backup\.ps1|crea_certificato_https\.ps1)|LICENSE|wattly\.ico|unins\d{3}\.(exe|dat|msg))$/;
-const forbiddenFile = /(^|\/)(\.secret\.key|\.env(\..*)?|[^/]*\.(pdf|db|db-wal|db-shm|sqlite|pfx|p12|pem|key|cer|crt|xlsx?|xlsm|docx?|log))$/i;
-const forbiddenFolder = /(^|\/)(private|data|documentazione|backup|uploads|modulistica|portale|templates\/pda)\//i;
+const forbiddenFile = /(^|\/)(\.secret\.key|modulo\.json|\.env(\..*)?|[^/]*\.(pdf|db|db-wal|db-shm|sqlite|pfx|p12|pem|key|cer|crt|xlsx?|xlsm|docx?|log))$/i;
+const forbiddenFolder = /(^|\/)(private|data|documentazione|backup|uploads|modulistica|portale|moduli|templates\/pda)\//i;
 
 const problems = [];
 for (const f of required) if (!files.includes(f)) problems.push(`manca ${f}`);
