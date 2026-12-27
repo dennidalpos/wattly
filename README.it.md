@@ -313,7 +313,9 @@ Come si leggono le righe del portale:
 - Un motivo KO scritto a mano resta: quello del portale si legge nell'esito.
 - Una pratica eliminata in Wattly non torna con l'aggiornamento successivo: la sua riga resta in *Stato sul portale*. Se si elimina l'intero cliente, invece, può tornare: la conferma lo dice.
 - Telefonia, SDD e servizi restano solo in *Stato sul portale*, senza creare pratiche.
-- Se manca il file di una pagina, il portale risulta *Aggiornato con avvisi* e l'errore dice quale; il resto si aggiorna.
+- Se manca il file di una pagina, il portale risulta *Aggiornato con avvisi* e l'errore dice quale; il resto si aggiorna. Una riga nuova con il codice di una pratica di quella pagina aspetta il primo aggiornamento completo: può essere la stessa con il POD/PDR corretto.
+- Se un cliente passa a un altro agente, la riga del vecchio agente resta nel suo storico ma non cambia più la pratica.
+- Se nel file manca una colonna, il valore già salvato resta; una cella vuota invece lo svuota. Senza la colonna dello stato non cambia nessuno stato; senza una colonna che identifica la riga (codice, data, nome, tipo, gestore, POD/PDR) il file è rifiutato.
 
 Percorsi delle pagine e sezioni della modulistica sono facoltativi per ciascun portale (*Mandati e portali → Portali*): un campo vuoto usa il valore del connettore, *Tutte le sezioni della modulistica* le scarica tutte.
 

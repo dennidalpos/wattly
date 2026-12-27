@@ -288,7 +288,9 @@ How the portal rows are read:
 - A KO reason written by hand stays: the one from the portal is shown in the outcome.
 - A contract deleted in Wattly does not come back with the next update: its row stays in *Status on the portal*. If the whole client is deleted it can come back, as the confirmation says.
 - Telephony, SDD and services stay only in *Status on the portal*, without creating contracts.
-- If the file of one page is missing, the portal shows *Updated with warnings* and the error says which one; the rest is updated.
+- If the file of one page is missing, the portal shows *Updated with warnings* and the error says which one; the rest is updated. A new row with the code of a contract of that page waits for the first complete update: it may be the same one with its POD/PDR corrected.
+- If a client passes to another agent, the row of the previous agent stays in their history but no longer changes the contract.
+- If a column is missing from the file, the value already saved stays; an empty cell empties it. Without the state column no state changes; without a column that identifies the row (code, date, name, type, supplier, POD/PDR) the file is refused.
 
 In *My sign-ins* each portal shows its status, last and next update, and has its own **Update now** button. If the agent saved the password, the
 portal also updates by itself once a day, from the time chosen for that portal in *Portals* (06:00 by default); if the server is off at that time,
