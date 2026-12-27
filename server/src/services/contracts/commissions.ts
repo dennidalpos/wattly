@@ -1,19 +1,30 @@
 import { sqlite } from '../../db/connection.js';
+import { connectorOf } from '../../plugins/index.js';
 import { contractOrigin, portalRowFilter, portalRowOrigin, type Scope } from '../clients/data-scope.js';
 
+// I moduli si caricano dopo il database: si chiede a ogni lettura, quindi la funzione non è deterministica
+sqlite.function('portal_read', (adapter) => (connectorOf(String(adapter)) ? 1 : 0));
+
 /**
- * Righe con provvigione: quelle del portale, le pratiche dei mandati senza portale (D5) e quelle senza mandato
- * con un importo scritto a mano.
+ * Righe con provvigione: quelle del portale, le pratiche dei mandati senza portale (D5) o di un portale che nessun
+ * modulo acceso legge, e quelle senza mandato con un importo scritto a mano.
  * Le usano sia Provvigioni → Importi sia Pratiche → Riepilogo, che così mostrano le stesse cifre.
- * Una pratica già presente tra le righe del portale non si conta due volte; le bozze sono escluse, e così le pratiche
- * chiuse o superate mai pagate: quell'importo non arriverà più.
+ * Vale il dato più recente: una pratica aggiornata da file dopo l'ultima lettura delle sue righe del portale conta al
+ * loro posto; una senza righe conta anche con il modulo acceso, finché il portale non viene letto di nuovo.
+ * Una pratica non si conta mai due volte; le bozze sono escluse, e così le pratiche chiuse o superate mai pagate:
+ * quell'importo non arriverà più.
  * Gli importi sono al centesimo già qui, così le somme delle parti danno sempre il totale.
  */
 export const COMMISSION_ROWS = `
-  WITH righe AS (
+  WITH da_file AS (
+    SELECT c.id FROM contracts c JOIN portal_contracts pc ON pc.contract_id = c.id
+    WHERE c.file_updated_at IS NOT NULL AND c.status <> 'BOZZA'
+    GROUP BY c.id HAVING c.file_updated_at > MAX(pc.last_seen_at)
+  ), righe AS (
     SELECT user_id, gestore, ROUND(provvigione, 2) as importo, data_pagamento,
            portal_group(stato) as gruppo, ${portalRowOrigin('portal_contracts')} as origine
     FROM portal_contracts
+    WHERE contract_id IS NULL OR contract_id NOT IN (SELECT id FROM da_file)
     UNION ALL
     SELECT c.assigned_agent_id, c.supplier_name,
            ROUND(CASE WHEN c.status = 'PAGATO' THEN COALESCE(c.commission_paid, c.commission_expected)
@@ -28,10 +39,14 @@ export const COMMISSION_ROWS = `
     LEFT JOIN agent_mandates m ON m.id = c.mandate_id
     LEFT JOIN agencies a ON a.id = m.agency_id
     LEFT JOIN portals p ON p.id = a.portal_id
-    WHERE (p.id IS NULL OR p.adapter = 'solo-link') AND c.status <> 'BOZZA'
+    WHERE c.status <> 'BOZZA'
       AND NOT (c.status IN ('CHIUSO', 'SUPERATO') AND COALESCE(c.commission_paid, 0) <= 0)
       AND (m.id IS NOT NULL OR c.commission_paid IS NOT NULL OR c.commission_expected IS NOT NULL)
-      AND NOT EXISTS (SELECT 1 FROM portal_contracts pc WHERE pc.contract_id = c.id)
+      AND (c.id IN (SELECT id FROM da_file)
+        OR (NOT EXISTS (SELECT 1 FROM portal_contracts pc WHERE pc.contract_id = c.id)
+          AND (p.id IS NULL OR p.adapter = 'solo-link' OR NOT portal_read(p.adapter)
+            -- Modulo riacceso: il file vale finché il portale non è stato letto di nuovo per l'agente della pratica
+            OR c.file_updated_at > COALESCE((SELECT MAX(pc.last_seen_at) FROM portal_contracts pc WHERE pc.user_id = c.assigned_agent_id AND pc.portal_id = p.id), ''))))
   )`;
 
 /** Filtro sulle `righe` per il portale o mandato scelto. */

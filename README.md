@@ -320,7 +320,7 @@ When the file is not read by a module:
 - Empty cells and columns that are not mapped delete nothing; a KO reason written by hand stays, and a KO row without an outcome does not shorten the one on record. The contract code is added only if missing.
 - If the activation date changes, the calculated expiry follows it; one written by hand stays, and a later activation date is not saved.
 - Each changed contract gets one line in its history with the file name. Loading the same file twice with the same choices changes nothing the second time.
-- Known limit: if the agency's portal belongs to a module that is off, amounts updated from the file show in the contract but not in *Commissions* and *Summary*.
+- In *Commissions*, *Summary* and *Affiliations* the most recent figure counts, and no contract is counted twice. With the module that reads the portal turned off, contracts the portal does not list count too; a contract updated from a file (status, commission or payment date) after the last reading of the portal counts with the figures of the file, until the next reading. The comparison with the portal's own dashboard only ever uses what was read from the portal.
 
 ## Modules
 
@@ -398,8 +398,9 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
 - **Identity checks**: every save of clients and supplies goes through `server/src/services/clients/client-identity.ts`; errors carry `field`.
 - **Folders**: server services are grouped by area in `server/src/services` (`clients`, `contracts`, `suppliers`, `portals`, `documents` for reading documents,
   `files` for files on disk, `system`); components in `web/src/components` (`ui` for the basic ones, then `layout`, `address`, `files`, `records`, `steps`, `suppliers`).
-- **Commissions**: totals are worked out only in `server/src/services/contracts/commissions.ts`, used by both *Commissions* and *Summary*: portal rows,
-  contracts of mandates without a portal and contracts without a mandate that have a typed amount. Do not add up amounts from the `contracts` table: portal rows without a contract (such as
+- **Commissions**: totals are worked out only in `server/src/services/contracts/commissions.ts`, used by *Commissions*, *Summary* and *Affiliations*: portal rows,
+  contracts of mandates without a portal (or of a portal that no active module reads) and contracts without a mandate that have a typed amount;
+  a contract changed from a file after its portal rows were read replaces them. Do not add up amounts from the `contracts` table: portal rows without a contract (such as
   direct debits) would be missing.
 - **Email notices**: `server/src/services/system/reminders.ts`; expiries already reported are in the `deadline_notices` table. The encrypted mailbox password
   never goes back to the interface and is dropped when server, port, encryption or user change.

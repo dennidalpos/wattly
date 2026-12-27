@@ -286,6 +286,7 @@ export const contracts = sqliteTable('contracts', {
   importRef: text('import_ref'), // origine dati pregressi
   portalStatus: text('portal_status'),
   portalSyncedAt: text('portal_synced_at'),
+  fileUpdatedAt: text('file_updated_at'), // stato, importi o pagamento cambiati da file
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 });

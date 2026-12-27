@@ -460,6 +460,21 @@ describe('database', () => {
     assert.deepEqual(sqlite.prepare('SELECT agency_id as a FROM status_import_mappings').all().map((r) => r.a), [null], 'agenzia eliminata: via anche il suo abbinamento');
     sqlite.exec('DELETE FROM status_import_mappings');
   });
+  test('migrazione 18: momento delle modifiche da file, vuoto sulle pratiche già in archivio', async () => {
+    const { applyVersionedMigrations, checkSchema } = await import('../src/db/versions.js');
+    const { sqlite } = await import('../src/db/connection.js');
+    const user = Number(sqlite.prepare('SELECT id FROM users LIMIT 1').get()!.id);
+    sqlite.exec(`ALTER TABLE contracts DROP COLUMN file_updated_at; DELETE FROM db_version WHERE version >= 18;
+      INSERT INTO clients (id, assigned_agent_id, client_type, display_name, created_at, updated_at) VALUES (918, ${user}, 'PRIVATE', 'DICIOTTO PROVA', 'x', 'x');
+      INSERT INTO contracts (id, client_id, assigned_agent_id, supplier_name, commodity, status, commission_expected, created_at, updated_at) VALUES (919, 918, ${user}, 'ALFA', 'LUCE', 'PAGATO', 12.5, 'x', 'x');`);
+    const row = () => ({ ...sqlite.prepare('SELECT * FROM contracts WHERE id = 919').get() });
+    const before = row();
+    assert.deepEqual(checkSchema(), [{ table: 'contracts', column: 'file_updated_at', problem: 'COLONNA_MANCANTE' }]);
+    applyVersionedMigrations();
+    assert.deepEqual(checkSchema(), []);
+    assert.deepEqual(row(), { ...before, file_updated_at: null });
+    sqlite.exec('DELETE FROM contracts WHERE id = 919; DELETE FROM clients WHERE id = 918');
+  });
   test('loghi: portale, poi sito, poi a mano; quello tolto dal portale non torna, l\'unione li conserva', async () => {
     const L = await import('../src/services/suppliers/supplier-logos.js');
     const png = (n: number) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20, n)]);

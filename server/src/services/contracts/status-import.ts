@@ -146,6 +146,8 @@ const COLUMNS = {
   commissionPaid: 'commission_paid', paymentDate: 'payment_date', activationDate: 'activation_date', expiryDate: 'expiry_date', crmContractCode: 'crm_contract_code'
 } as const;
 type Column = keyof typeof COLUMNS;
+/** Le colonne che cambiano le cifre di Provvigioni e Riepilogo. */
+const MONEY_FIELDS = new Set<Column>(['status', 'commissionExpected', 'commissionPaid', 'paymentDate']);
 type Value = string | number | null;
 
 interface Contract extends Record<Column, Value> {
@@ -396,6 +398,8 @@ export function importStatuses(table: ParsedTable, o: StatusImportOptions): Stat
 
     if (!fields.length) return { ...result, action: 'invariata', changes: [], kept, warnings };
     sqlite.prepare(`UPDATE contracts SET ${fields.map((k) => `${COLUMNS[k]} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...fields.map((k) => next[k] ?? null), now, c.id);
+    // Stato, importi o pagamento cambiati: in Provvigioni e Riepilogo valgono questi, finché il portale non viene riletto
+    if (fields.some((k) => MONEY_FIELDS.has(k))) sqlite.prepare('UPDATE contracts SET file_updated_at = ? WHERE id = ?').run(now, c.id);
     const type = ({ KO: 'KO', PAGATO: 'PAGAMENTO', ATTIVO: 'ATTIVAZIONE' } as Record<string, string>)[String(next.status)] || 'AGGIORNAMENTO_PORTALE';
     sqlite.prepare(`INSERT INTO timeline_events (client_id, supply_point_id, contract_id, event_date, event_type, supplier_name, offer_cte, title, description, created_by_user_id, created_at)
         VALUES (?,?,?,?,?,?,?,?,?,?,?)`)

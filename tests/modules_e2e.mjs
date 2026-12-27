@@ -441,7 +441,100 @@ async function packaged() {
   } finally { await removeData(dir); }
 }
 
-const results = await Promise.allSettled([together(), broken(), compiled(), crashing(3444, true), packaged()]);
+/** Modulo finto che «legge» un portale da un file «codice;stato;importo»: ogni lettura riscrive le righe che il file elenca. */
+const READER = `
+import { sqlite } from 'wattly';
+export default {
+  portal: {
+    adapter: 'finto-letto',
+    async testLogin() { return { ok: true, code: 'OK' }; },
+    startSync() { return undefined; },
+    getJob: () => undefined,
+    async importContractsFile(portalId, userId, file) {
+      const now = new Date().toISOString();
+      for (const line of file.toString().trim().split('\\n')) {
+        const [code, stato, amount] = line.split(';');
+        const k = sqlite.prepare('SELECT id FROM contracts WHERE crm_contract_code = ?').get(code);
+        sqlite.prepare("INSERT INTO portal_contracts (portal_id, user_id, line_key, contract_id, gestore, stato, provvigione, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, 'Gamma Prova', ?, ?, ?, ?) ON CONFLICT(portal_id, user_id, line_key) DO UPDATE SET stato = excluded.stato, provvigione = excluded.provvigione, last_seen_at = excluded.last_seen_at")
+          .run(portalId, userId, code, k?.id ?? null, stato, Number(amount), now, now);
+      }
+      return { rows: 1, changes: [] };
+    }
+  }
+};`;
+
+/** Importi aggiornati da file con il modulo del portale spento e riacceso: vale il dato più recente, e nessuna pratica conta due volte. */
+async function fileAmounts() {
+  const DATA = tempDataDir('wattly_moduli_importi_');
+  let srv = startOrderly(DATA, 3448, ON);
+  let A;
+  const restart = async (enabled) => { await turn(A, 'letto', enabled); await srv.stop(); srv = startOrderly(DATA, 3448, ON); await srv.ready(); A = await again(srv, 'Importi/1.0'); };
+  try {
+    put(DATA, 'letto', READER);
+    await srv.ready();
+    A = await adminSession(srv.base, 'Importi/1.0');
+    await restart(true);
+    const supplierId = (await A.call('POST', '/api/suppliers', { name: 'Gamma Prova' })).body.supplier.id;
+    const portalOf = async (name, adapter) => (await A.call('POST', '/api/portal/admin/portals', { name, adapter, baseUrl: `https://${adapter}.example.com` })).body.id;
+    const [read, link] = [await portalOf('Portale Letto', 'finto-letto'), await portalOf('Portale Collegato', 'solo-link')];
+    const agency = async (name, portalId) => (await A.call('POST', '/api/mandates/agencies', { name, portalId })).body.agency.id;
+    const [north, linked] = [await agency('Agenzia Letta', read), await agency('Agenzia Collegata', link)];
+    const mandate = async (body) => (await A.call('POST', '/api/mandates', body)).body.mandate.id;
+    const [viaRead, viaLink, direct] = [await mandate({ kind: 'AGENZIA', agencyId: north }), await mandate({ kind: 'AGENZIA', agencyId: linked }), await mandate({ kind: 'DIRETTO', supplierId })];
+    const client = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'PROVA', nome: 'IMPORTI' })).body.client;
+    const contract = (code, mandateId, expected) => sql(DATA, (db) => Number(db.prepare(`INSERT INTO contracts (client_id, assigned_agent_id, supplier_id, supplier_name, mandate_id, commodity, status, crm_contract_code, commission_expected, created_at, updated_at)
+      VALUES (?, 1, ?, 'Gamma Prova', ?, 'LUCE', 'IN_LAVORAZIONE', ?, ?, 'x', 'x')`).run(client.id, supplierId, mandateId, code, expected).lastInsertRowid));
+    const alone = contract('SOLA', viaRead, 10);
+    const lined = contract('RIGA', viaRead, 20);
+    contract('LINK', viaLink, 5);
+    contract('DIRETTA', direct, 7);
+    const readPortal = async () => {
+      const f = new FormData();
+      f.append('file', new Blob(['RIGA;In lavorazione;20']), 'letto.csv');
+      f.append('portalId', String(read));
+      return (await A.call('POST', '/api/io/import/portal-export', f)).status;
+    };
+    check(await readPortal() === 200, 'importi: lettura del portale con il modulo acceso');
+
+    /** Le stesse cifre in Provvigioni, Riepilogo e Affiliazioni: [pagate, in arrivo, righe]. */
+    const figures = async (label, paid, expected, rows) => {
+      const com = (await A.call('GET', '/api/portal/commissions?year=2026')).body;
+      const kpis = (await A.call('GET', '/api/dashboard')).body.kpis;
+      const { total, affiliations } = (await A.call('GET', '/api/mandates/affiliations')).body;
+      const count = (f) => f.paid.rows + f.toInvoice.rows + f.inProgress.rows + f.ko.rows;
+      const got = [[com.totals.pagate, com.totals.inLavorazione], [kpis.commissionPaid, kpis.commissionExpected], [total.paid.amount, total.inProgress.amount]];
+      const bySupplier = com.bySupplier.reduce((n, x) => n + x.righe, 0);
+      check(got.every((x) => same(x, [paid, expected])) && count(total) === rows && bySupplier === rows && affiliations.reduce((n, x) => n + count(x.figures), 0) === rows,
+        `importi: ${label}`, JSON.stringify({ got, rows: [count(total), bySupplier] }));
+      return com;
+    };
+    const onPortal = (await figures('modulo acceso senza file: contano la riga, il solo collegamento e il diretto', 0, 32, 3)).portals;
+
+    await restart(false);
+    await figures('modulo spento: conta anche la pratica senza riga', 0, 42, 4);
+    const f = new FormData();
+    f.append('file', new Blob(['Codice pratica;Stato;Provvigione;Data pagamento\nSOLA;In attesa;11;\nRIGA;Pagata;25;15/03/2026']), 'stati.csv');
+    for (const [k, v] of Object.entries({ affiliation: `a:${north}`, mapping: JSON.stringify({ code: 0, status: 1, commission: 2, paymentDate: 3 }), states: JSON.stringify({ 'in attesa': 'INVARIATO', pagata: 'PAGATO' }), dryRun: 'false' })) f.append(k, v);
+    const sent = await A.call('POST', '/api/io/import/status', f);
+    check(sent.body.updated === 2, 'importi: file degli stati caricato con il modulo spento', JSON.stringify(sent.body));
+    const off = await figures('dal file, al posto della riga più vecchia', 25, 23, 4);
+    check(same(off.byMonth.map((m) => [m.mese, m.importo]), [['2026-03', 25]]), 'importi: la data di pagamento è quella del file', JSON.stringify(off.byMonth));
+    check(same(off.portals, onPortal), 'importi: il confronto con la dashboard del portale legge ancora le righe', JSON.stringify(off.portals));
+
+    await restart(true);
+    await figures('modulo riacceso e non ancora letto: vale ancora il file', 25, 23, 4);
+    await new Promise((r) => { setTimeout(r, 20); });
+    check(await readPortal() === 200, 'importi: nuova lettura del portale');
+    await figures('dopo la lettura tornano a valere le righe, come senza file', 0, 32, 3);
+
+    await restart(false);
+    await figures('spento di nuovo: la riga appena letta resta, la pratica senza riga torna', 0, 43, 4);
+    const stamps = sql(DATA, (db) => db.prepare('SELECT id, file_updated_at as t FROM contracts WHERE file_updated_at IS NOT NULL ORDER BY id').all().map((r) => r.id));
+    check(same(stamps, [alone, lined]), 'importi: segnate solo le pratiche cambiate dal file', JSON.stringify(stamps));
+  } finally { await srv.kill(); await removeData(DATA); }
+}
+
+const results = await Promise.allSettled([together(), broken(), compiled(), crashing(3444, true), packaged(), fileAmounts()]);
 for (const r of results) if (r.status === 'rejected') { console.error('ERR ', r.reason); c.fail(); }
 console.log(c.ok ? 'MODULI E2E: TUTTO OK' : 'MODULI E2E: ERRORI');
 process.exitCode = c.ok ? 0 : 1;

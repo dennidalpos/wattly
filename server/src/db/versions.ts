@@ -281,6 +281,16 @@ const MIGRATIONS: Migration[] = [
       );
       CREATE UNIQUE INDEX IF NOT EXISTS idx_status_import_mappings ON status_import_mappings(COALESCE(agency_id, 0))`);
     }
+  },
+  {
+    version: 18,
+    name: 'When a status file last changed status or amounts of a contract',
+    up: () => {
+      // Vuota sulle pratiche già in archivio: non si sa quali un file abbia cambiato, e le cifre restano quelle di prima
+      if (!(sqlite.prepare('PRAGMA table_info(contracts)').all() as Array<{ name: string }>).some((c) => c.name === 'file_updated_at')) {
+        sqlite.exec('ALTER TABLE contracts ADD COLUMN file_updated_at TEXT');
+      }
+    }
   }
 ];
 

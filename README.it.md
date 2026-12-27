@@ -345,7 +345,7 @@ Quando il file non lo legge un modulo:
 - Celle vuote e colonne non abbinate non cancellano niente; un motivo KO scritto a mano resta, e una riga KO senza esito non accorcia quello che c'è. Il codice pratica si aggiunge solo se manca.
 - Se cambia la data di attivazione, la scadenza calcolata la segue; quella scritta a mano resta, e un'attivazione successiva non si salva.
 - Ogni pratica cambiata ha una riga in cronologia con il nome del file. Lo stesso file caricato due volte con le stesse scelte la seconda volta non cambia niente.
-- Limite noto: se il portale dell'agenzia è di un modulo spento, gli importi aggiornati dal file si vedono nella pratica ma non in *Provvigioni* e *Riepilogo*.
+- In *Provvigioni*, *Riepilogo* e *Affiliazioni* vale il dato più recente, senza contare due volte una pratica. Con il modulo che legge il portale spento contano anche le pratiche che il portale non elenca; una pratica aggiornata da file (stato, provvigione o data di pagamento) dopo l'ultima lettura del portale conta con i dati del file, fino alla lettura successiva. Il confronto con la dashboard del portale usa sempre e solo i dati letti dal portale.
 
 ## Moduli
 
@@ -470,7 +470,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   vanno in `clearFields`; `fit` riduce il testo che non sta nel campo. Una casella si segna solo se il dato è nella scheda.
 - **Provvigioni**: `commission_plans` contiene i piani del portale, `mandate_plans` quelli inseriti a mano
   (`server/src/services/contracts/mandate-plans.ts`, solo mandati senza portale). I totali si calcolano solo in
-  `server/src/services/contracts/commissions.ts`, usato da *Provvigioni* e *Riepilogo*: righe del portale, pratiche dei mandati senza portale e pratiche senza mandato con un importo scritto a mano.
+  `server/src/services/contracts/commissions.ts`, usato da *Provvigioni*, *Riepilogo* e *Affiliazioni*: righe del portale, pratiche dei mandati senza portale (o di un portale che nessun modulo acceso legge) e pratiche senza mandato con un importo scritto a mano; una pratica cambiata da file dopo la lettura delle sue righe del portale le sostituisce.
   Non sommare gli importi dalla tabella `contracts`: mancherebbero le righe del portale senza pratica (es. domiciliazioni).
 - **Caricamenti e scaricamenti**: ogni `multer(...)` vuole `defParamCharset: 'utf8'`, altrimenti i nomi dei file con accenti si storpiano.
   `res.download` su un percorso assoluto vuole `{ dotfiles: 'allow' }`: Express 5 rifiuta i percorsi con una cartella che inizia con un punto.
