@@ -1297,6 +1297,20 @@ try {
         }
       }
       check(wide.length === 0, 'affiliazioni: nessuno scorrimento di lato a 390, 768, 1024, 1280 e 1440', wide.join('; '));
+      // Scheda Documenti: un file caricato a mano per un fornitore dell'agenzia si apre in anteprima. Poi si toglie, gli altri gruppi non lo vedono più
+      const sheet = new FormData();
+      for (const [k, v] of Object.entries({ supplierSlug: uno.slug, category: 'ALTRO' })) sheet.append(k, v);
+      sheet.append('file', new Blob([await fakeBillPdf({ name: 'SPAZIO PROVA' })], { type: 'application/pdf' }), 'Scheda dello spazio.pdf');
+      const uploaded = await A.call('POST', '/api/modulistica/upload', sheet);
+      check(uploaded.status === 201, 'spazio: documento di prova caricato', JSON.stringify(uploaded.body));
+      await p.goto(`${srv.base}/affiliazioni/a:${nord.id}/documenti`);
+      await p.click('button', 'Apri Scheda dello spazio');
+      await p.until("!!document.querySelector('dialog[open] iframe')", 'anteprima aperta nello spazio');
+      const served = await p.eval("fetch(document.querySelector('dialog iframe').src).then((r) => r.status + ' ' + r.headers.get('content-type') + ' ' + r.headers.get('content-disposition').split(';')[0])");
+      check(served === '200 application/pdf inline', 'spazio: anteprima del documento dalla scheda Documenti', served);
+      await p.press('Escape');
+      await p.until("!document.querySelector('dialog[open]')", 'anteprima chiusa');
+      check((await A.call('DELETE', `/api/modulistica/${uploaded.body.id}`)).status === 200, 'spazio: documento di prova tolto');
       check(p.errors.length === 0, 'affiliazioni: nessun errore JavaScript', p.errors[0]);
     }),
 

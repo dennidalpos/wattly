@@ -11,6 +11,7 @@ const { sqlite } = await import('../src/db/connection.js');
 const S = await import('../src/services/clients/data-scope.js');
 const { affiliationFigures, COMMISSION_ROWS, commissionFilter, commissionSummary, portalTotals } = await import('../src/services/contracts/commissions.js');
 const { toHandle } = await import('../src/routes/dashboard.js');
+const { portalPlansOf } = await import('../src/services/portals/portal-plans.js');
 
 const ids: Record<string, number> = {};
 const NOW = '2026-12-01T00:00:00.000Z';
@@ -118,6 +119,7 @@ test('portale usato da due agenzie: ciò che non è collegato a una pratica va a
   const row = (c: number | null, amount: number) => add('portal_contracts', { user_id: ids.bruno, portal_id: portal, contract_id: c, stato: 'Pagato', tipologia: 'Luce', gestore: 'ALFA', provvigione: amount });
   const rows = [row(null, 0.1), row(contract, 0.2)];
   const item = add('modulistica_items', { supplier_slug: 'alfa', supplier_label: 'alfa', portal_id: portal, file_name: 'condiviso', category: 'CTE', folder_path: '' });
+  const plan = add('commission_plans', { user_id: ids.bruno, portal_id: portal, gestore: 'ALFA' });
   const active = (a: number, b: number) => { for (const [id, on] of [[first, a], [second, b]]) sqlite.prepare('UPDATE agencies SET active = ? WHERE id = ?').run(on, id); };
   const paid = (id: number) => Math.round(affiliationFigures(ids.bruno).of(`a:${id}`).paid.amount * 100);
   const documents = (id: number) => count(`SELECT COUNT(*) n FROM modulistica_items WHERE id = ${item}${S.documentFilter(`a:${id}`, user(1, true))}`);
@@ -126,13 +128,25 @@ test('portale usato da due agenzie: ciò che non è collegato a una pratica va a
     active(a, b);
     assert.deepEqual([paid(first), paid(second)], owner === first ? [10, 20] : [0, 30], `attive ${a} ${b}`);
     assert.deepEqual([documents(first), documents(second)], owner === first ? [1, 0] : [0, 1], `documenti, attive ${a} ${b}`);
+    assert.equal(portalPlansOf(ids.bruno, undefined).find((p) => p.id === plan)?.origin, `a:${owner}`, `piani, attive ${a} ${b}`);
     const { total, of } = affiliationFigures(ids.bruno);
     const keys = S.scopeChoices(user(ids.bruno, false)).map((c) => c.key);
     assert.equal(keys.reduce((n, k) => n + Math.round(of(k).paid.amount * 100), 0), Math.round(total.paid.amount * 100));
     assert.equal(keys.includes(`a:${first}`), owner === first, 'nel selettore solo chi ha qualcosa');
   }
   for (const id of rows) sqlite.prepare('DELETE FROM portal_contracts WHERE id = ?').run(id);
+  sqlite.prepare('DELETE FROM commission_plans WHERE id = ?').run(plan);
   for (const [table, id] of [['contracts', contract], ['agent_mandates', mandate], ['modulistica_items', item], ['agencies', first], ['agencies', second], ['portals', portal]] as const) sqlite.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id);
+});
+
+test('totali per portale: ogni riga è arrotondata al centesimo prima di sommare, come nel resto delle provvigioni', () => {
+  const portal = add('portals', { slug: 'decimali', name: 'Portale Decimali', adapter: 'filament-report' });
+  const rows = [['Luce', 10.004, ''], ['Luce', 10.004, ''], ['Pay', 0.004, ''], ['Pay', 0.004, ''], ['Altro', 0.004, ''], ['Altro', 0.004, ''], ['Gas', 5.004, 'archivio'], ['Gas', 5.004, 'archivio']]
+    .map(([tipologia, provvigione, source_page]) => add('portal_contracts', { user_id: ids.bruno, portal_id: portal, contract_id: null, stato: 'Pagato', tipologia, gestore: 'ALFA', provvigione, source_page }));
+  const t = portalTotals(null).find((x) => x.portale === 'Portale Decimali')!;
+  assert.deepEqual([t.importo, t.energiaImporto, t.ridImporto, t.altroImporto, t.archivioImporto], [20, 20, 0, 0, 10]);
+  for (const id of rows) sqlite.prepare('DELETE FROM portal_contracts WHERE id = ?').run(id);
+  sqlite.prepare('DELETE FROM portals WHERE id = ?').run(portal);
 });
 
 test('scelta non valida rifiutata: non arriva mai all\'SQL', () => {

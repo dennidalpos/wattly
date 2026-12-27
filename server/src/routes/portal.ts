@@ -276,7 +276,8 @@ const portalSchema = z.object({
     .refine((v) => /^https?:\/\//i.test(v), 'Indirizzo non valido: scrivilo per intero, es. https://portale.example.com'),
   /** Se manca: solo collegamento per un portale nuovo, il tipo di prima per uno già registrato */
   adapter: z.enum(['filament-report', LINK_ONLY]).optional(),
-  active: z.boolean().default(true),
+  /** Se manca: attivo per un portale nuovo, come prima per uno già registrato */
+  active: z.boolean().optional(),
   /** Pagine da leggere. Se manca restano quelle salvate; se c'è le sostituisce tutte. */
   config: z
     .object({
@@ -304,7 +305,7 @@ portalRouter.post('/admin/portals', requirePermission('settings.manage'), (req, 
   try {
     const info = sqlite
       .prepare('INSERT INTO portals (slug, name, base_url, adapter, config_json, active, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)')
-      .run(slug, d.name, d.baseUrl.replace(/\/$/, ''), adapter, JSON.stringify({ ...d.config, schedule: d.schedule }), d.active ? 1 : 0, now, now);
+      .run(slug, d.name, d.baseUrl.replace(/\/$/, ''), adapter, JSON.stringify({ ...d.config, schedule: d.schedule }), (d.active ?? true) ? 1 : 0, now, now);
     res.status(201).json({ id: Number(info.lastInsertRowid) });
   } catch {
     res.status(409).json({ error: 'Esiste già un portale con questo nome', field: 'name' });
@@ -352,7 +353,7 @@ portalRouter.put('/admin/portals/:id', requirePermission('settings.manage'), (re
     }
     sqlite
       .prepare('UPDATE portals SET name = ?, base_url = ?, adapter = ?, config_json = ?, active = ?, updated_at = ? WHERE id = ?')
-      .run(d.name, next.base_url, adapter, next.config_json, d.active ? 1 : 0, now, id);
+      .run(d.name, next.base_url, adapter, next.config_json, (d.active ?? Boolean(portal.active)) ? 1 : 0, now, id);
     sqlite.exec('COMMIT');
   } catch (e) {
     sqlite.exec('ROLLBACK');

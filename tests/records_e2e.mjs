@@ -172,6 +172,17 @@ try {
   check(isDeepStrictEqual(config(), { ...kept, schedule: { enabled: true, hour: 7 } }), 'portale: orario nuovo senza le pagine, restano', JSON.stringify(config()));
   const emptied = await A.call('PUT', `/api/portal/admin/portals/${pid}`, { ...plain, config: {} });
   check(emptied.body.passwordsRemoved === 1 && isDeepStrictEqual(config(), { schedule: { enabled: true, hour: 7 } }), 'portale: pagine mandate vuote, sostituiscono quelle salvate', JSON.stringify([emptied.body, config()]));
+  // Senza `active` il portale resta acceso o spento com'era; uno nuovo nasce attivo
+  const active = (id) => query('SELECT active FROM portals WHERE id = ?', id)[0].active;
+  const save = (more) => A.call('PUT', `/api/portal/admin/portals/${pid}`, { ...plain, ...more });
+  await save({ active: false });
+  const off = await save({});
+  check(off.status === 200 && active(pid) === 0, 'portale spento salvato senza `active`: resta spento', JSON.stringify([off.body, active(pid)]));
+  await save({ active: true });
+  await save({});
+  check(active(pid) === 1, 'portale acceso salvato senza `active`: resta acceso');
+  const fresh = await A.call('POST', '/api/portal/admin/portals', { name: 'Portale Nuovo', baseUrl: 'https://altro.example.com' });
+  check(fresh.status === 201 && active(fresh.body.id) === 1, 'portale nuovo senza `active`: nasce attivo', JSON.stringify(fresh.body));
   await U1.call('DELETE', `/api/portal/${pid}/account`);
   const portals = async () => (await A.call('GET', '/api/portal/admin/portals')).body.portals;
   for (const p of await portals()) check((await A.call('DELETE', `/api/portal/admin/portals/${p.id}`)).status === 200, `portale eliminato: ${p.name}`);

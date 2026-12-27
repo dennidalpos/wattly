@@ -119,7 +119,7 @@ export function portalTotals(agentId: number | null, scope: Scope = null): Porta
   return sqlite
     .prepare(
       `WITH r AS (
-         SELECT p.name as portale, pc.portal_id, COALESCE(pc.provvigione, 0) as importo, pc.data_contratto,
+         SELECT p.name as portale, pc.portal_id, ROUND(COALESCE(pc.provvigione, 0), 2) as importo, pc.data_contratto,
            LOWER(COALESCE(pc.source_page, '')) LIKE '%archiv%' as arch,
            -- «rid» solo come parola intera: «Ibrido» non è una domiciliazione
            CASE WHEN LOWER(pc.tipologia) LIKE '%pay%' OR ' ' || LOWER(pc.tipologia) || ' ' GLOB '*[^a-z0-9]rid[^a-z0-9]*' THEN 'rid'
