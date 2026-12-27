@@ -435,6 +435,31 @@ describe('database', () => {
     sqlite.exec("DELETE FROM suppliers WHERE slug = 'sedici'");
     assert.equal(sqlite.prepare('SELECT COUNT(*) as c FROM supplier_module_rules').get()!.c, 0, 'fornitore eliminato: via anche la sua origine');
   });
+  test('migrazione 17: abbinamento dei file degli stati, pratiche e mandati come prima', async () => {
+    const { applyVersionedMigrations, checkSchema } = await import('../src/db/versions.js');
+    const { sqlite } = await import('../src/db/connection.js');
+    const user = Number(sqlite.prepare('SELECT id FROM users LIMIT 1').get()!.id);
+    sqlite.exec(`DROP TABLE status_import_mappings; DELETE FROM db_version WHERE version >= 17;
+      INSERT INTO agencies (id, name, created_at, updated_at) VALUES (917, 'Agenzia Diciassette', 'x', 'x');
+      INSERT INTO agent_mandates (id, user_id, kind, agency_id, created_at, updated_at) VALUES (917, ${user}, 'AGENZIA', 917, 'x', 'x');
+      INSERT INTO clients (id, assigned_agent_id, client_type, display_name, created_at, updated_at) VALUES (917, ${user}, 'PRIVATE', 'DICIASSETTE PROVA', 'x', 'x');
+      INSERT INTO contracts (id, client_id, assigned_agent_id, supplier_name, commodity, status, mandate_id, commission_expected, ko_reason, portal_ko_reason, created_at, updated_at)
+        VALUES (917, 917, ${user}, 'ALFA', 'LUCE', 'KO', 917, 12.5, 'A mano', 'KO', 'x', 'x'), (918, 917, ${user}, 'ALFA', 'GAS', 'ATTIVO', NULL, NULL, NULL, NULL, 'x', 'x');`);
+    const rows = () => ['agencies', 'agent_mandates', 'clients', 'contracts'].map((t) => sqlite.prepare(`SELECT * FROM ${t} ORDER BY id`).all().map((r) => ({ ...r })));
+    const before = rows();
+    assert.deepEqual(checkSchema().map((i) => i.table), ['status_import_mappings']);
+    applyVersionedMigrations();
+    assert.deepEqual(checkSchema(), []);
+    assert.deepEqual(rows(), before);
+    const add = sqlite.prepare("INSERT INTO status_import_mappings (agency_id, columns_json, states_json, updated_at) VALUES (?, '{}', '{}', 'x')");
+    add.run(null);
+    add.run(917);
+    assert.throws(() => add.run(null), /UNIQUE/, 'uno solo per i fornitori diretti');
+    assert.throws(() => add.run(917), /UNIQUE/, 'uno solo per agenzia');
+    sqlite.exec('DELETE FROM contracts WHERE client_id = 917; DELETE FROM clients WHERE id = 917; DELETE FROM agent_mandates WHERE id = 917; DELETE FROM agencies WHERE id = 917');
+    assert.deepEqual(sqlite.prepare('SELECT agency_id as a FROM status_import_mappings').all().map((r) => r.a), [null], 'agenzia eliminata: via anche il suo abbinamento');
+    sqlite.exec('DELETE FROM status_import_mappings');
+  });
   test('loghi: portale, poi sito, poi a mano; quello tolto dal portale non torna, l\'unione li conserva', async () => {
     const L = await import('../src/services/suppliers/supplier-logos.js');
     const png = (n: number) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20, n)]);
@@ -839,6 +864,11 @@ describe('importazione da Excel e CSV: lettura dei valori', async () => {
   test('consumi', () => {
     const cases: Array<[string, number | null]> = [['2.700', 2700], ['2.700,5', 2700.5], ['2700,5', 2700.5], ['2700.5', 2700.5], ['1,234.5', 1234.5], ['2.700 kWh/anno', 2700], ['350 Smc', 350], ['3 MWh', null], ['0', null], ['circa', null]];
     for (const [text, n] of cases) assert.equal(t.toConsumption(text), n, text);
+  });
+  test('importi', () => {
+    const cases: Array<[string, number | null]> = [['45,50', 45.5], ['45.50', 45.5], ['1.250', 1250], ['1.250,50', 1250.5], ['1,250.50', 1250.5], ['€ 45,00', 45], ['45,00 €', 45], ['EUR 12', 12], ['-12,30', -12.3], ['- 1.250,00 €', -1250],
+      ['0', 0], ['45,300000000000004', 45.3], ['3331112222', null], ['12/2026', null], ['da definire', null]];
+    for (const [text, n] of cases) assert.equal(t.toAmount(text), n, text);
   });
   test('province', () => {
     for (const [text, p] of [['ct', 'CT'], ['Catania', 'CT'], ['(NA)', 'NA'], ['Reggio Emilia', 'RE'], ['Forlì-Cesena', 'FC'], ["L'Aquila", 'AQ'], ['Atlantide', null]] as const) assert.equal(t.toProvince(text), p, text);

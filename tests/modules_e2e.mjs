@@ -169,6 +169,9 @@ async function together() {
     const upload = async (id) => { const f = new FormData(); f.append('file', new Blob(['righe']), 'stati.xlsx'); if (id) f.append('portalId', String(id)); return A.call('POST', '/api/io/import/portal-export', f); };
     const files = [await upload(p1), await upload(p2), await upload()];
     check(files[0].body.reader === 'uno' && files[1].body.reader === 'due' && files[2].status === 400 && files[2].body.field === 'portalId', 'file degli stati: letto dal modulo del portale scelto; con due portali si chiede', JSON.stringify(files.map((f) => f.body)));
+    const from = async (who) => (await who.call('GET', '/api/io/import/status')).body.affiliations;
+    check(same((await from(A)).map((x) => [x.key[0], x.name, x.portalId]), [['a', 'Portale Due', p2], ['a', 'Portale Uno', p1]]) && same((await from(G)).map((x) => [x.key, x.portalId]), [[`p:${p1}`, p1], [`p:${p2}`, p2]]),
+      'file degli stati: con il modulo acceso lo legge lui, anche per chi non ha ancora un mandato', JSON.stringify([await from(A), await from(G)]));
     sql(DATA, (db) => {
       const add = db.prepare("INSERT INTO commission_plans (portal_id, user_id, gestore, offerta, synced_at) VALUES (?, 1, 'Alfa Prova', ?, 'x')");
       for (const p of [p1, p2]) for (const o of ['Nascosta uno', 'Nascosta due']) add.run(p, o);
@@ -219,6 +222,11 @@ async function together() {
     const rows = (await A.call('GET', '/api/portal/contracts')).body.rows;
     const off = [await A.call('POST', `/api/portal/${p1}/sync`, {}), await link(p1, 'uno'), await upload(p1)];
     check(after.moduleOn === false && after.nextSyncAt === null && after.account.lastSyncStatus === 'ok' && rows.length === 2 && off.every((r) => r.status === 501 && r.body.error.includes('spento')) && (await upload()).body.reader === 'due', 'portale del modulo spento: dati visibili, nessun aggiornamento, motivo chiaro', JSON.stringify([after, off.map((r) => r.body)]));
+    const sources = Object.fromEntries((await from(A)).map((x) => [x.name, x]));
+    const generic = new FormData();
+    generic.append('file', new Blob(['Codice pratica;Stato\r\nMAI-1;KO']), 'stati.csv');
+    generic.append('affiliation', sources['Portale Uno'].key);
+    check(sources['Portale Uno'].portalId === null && sources['Portale Due'].portalId === p2 && (await A.call('POST', '/api/io/import/status/columns', generic)).body.mapping?.status === 1, 'modulo spento: il file degli stati si legge abbinando le colonne', JSON.stringify(sources));
     const kept = await A.call('PUT', `/api/portal/admin/portals/${p1}`, { name: 'Portale Uno Bis', adapter: 'finto-uno', baseUrl: 'https://finto-uno.example.com' });
     const admin = (await A.call('GET', '/api/portal/admin/portals')).body.portals.find((p) => p.id === p1);
     check(kept.status === 200 && admin.adapter === 'finto-uno' && admin.module === 'Modulo uno' && await plans() === 'Nascosta due,Nascosta uno,Nascosta uno', 'portale del modulo spento: si modifica e resta del suo tipo, i piani si vedono tutti', JSON.stringify(admin));

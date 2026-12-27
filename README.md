@@ -180,7 +180,7 @@ supply codes. The mailbox password is stored encrypted and must be entered again
 | **Contracts** | *Expiry schedule* (supplies with an expiry date, nearest first; already expired at the bottom; above them, mandates and documents about to end), *Contracts* (all; **Export** saves them as Excel or CSV), *Status on the portal*, *Summary* (totals of clients, expiries and contracts; commissions with the same figures as *Commissions*, also split by affiliation). |
 | **Earnings** | *Commissions* (paid, to be invoiced, in progress, lost to a KO; with a portal connected, also the totals counted as on its dashboard), *Plans from the portal*, *Mandate plans* entered by hand when no portal is connected. |
 | **Setup → Mandates and portals** | The setup steps in order: *Suppliers* (name and contacts), *Agencies*, *Portals*, *Mandates*, *My sign-ins*. While something is missing, the bar at the top shows what is done and the next step. |
-| **Setup → Import and export** | *Import clients* from any Excel/CSV with column mapping and choice of the sheet, also when the first one cannot be read, *Update statuses from file*, *Export* to Excel/CSV and database copy. |
+| **Setup → Import and export** | *Import clients* from any Excel/CSV with column mapping and choice of the sheet, also when the first one cannot be read, *Update statuses from file*: statuses, outcomes, commissions and dates of contracts already on record from the Excel/CSV of any portal (see [below](#update-statuses-from-file)), *Export* to Excel/CSV and database copy. |
 | **Setup → Settings** | Your own details and password, personal preferences, about and credits and, depending on the role, organization and logo, email notices, users, roles, client handover, PDF templates, backups and activity log. On wide screens the pages are in a list on the left, grouped as *Personal*, *Agency*, *People* and *System*. |
 
 - **Checks on entry**: tax code, VAT number, IBAN, email, phones, postcode, province, dates, SDI, ATECO, POD/PDR and duplicates (also between agents), and in
@@ -295,8 +295,27 @@ portal also updates by itself once a day, from the time chosen for that portal i
 the update starts as soon as it is back on.
 
 **Other portals and CRMs** are registered as *Link only*, like every new portal: Wattly keeps the address and opens it in the browser, where agents sign in
-with their own credentials. It saves no password and reads no data, so statuses and commissions are entered by hand. *Reads data* can be chosen only with a module that reads portals turned on. The page paths and forms sections of such a portal are
+with their own credentials. It saves no password and reads no data, so statuses and commissions are entered by hand or [from a file](#update-statuses-from-file). *Reads data* can be chosen only with a module that reads portals turned on. The page paths and forms sections of such a portal are
 optional: an empty field uses the connector's value, *All sections of the forms* downloads all of them.
+
+### Update statuses from file
+
+*Setup → Import and export → Update statuses from file* reads the Excel or CSV of any portal, also without modules.
+
+1. Choose the affiliation (an agency or the direct suppliers), then the file. If a module that is on reads that portal's file, it does so as always.
+2. Map the columns: at least the contract code or the POD/PDR is needed, plus one value to update (status, outcome or KO reason, commission, payment date, activation date).
+3. Match each status written in the file with a contract status, or *Do not change the status*. Columns and statuses are remembered for the affiliation, for all users: next time only the new ones have to be chosen.
+4. **Simulate** shows what would change, **Update the contracts** saves.
+
+When the file is not read by a module:
+
+- No client, supply or contract is created. A row without a certain contract is listed with the reason, and changes nothing.
+- The contract is looked up by code, otherwise by POD/PDR; among several contracts or several rows of the same supply the signature date decides. A contract found only by POD/PDR and signed more than 60 days from the date in the file is not taken as the same one.
+- Several rows with the same code for one contract: the one with the contract's signature date applies, otherwise the first. Several rows with nothing to tell them apart and different data: none.
+- A contract that is a draft, active, expired, replaced or closed keeps its status, and the page says so; amounts and dates are updated.
+- Empty cells and columns that are not mapped delete nothing; a KO reason written by hand stays, and a KO row without an outcome does not shorten the one on record. The contract code is added only if missing.
+- If the activation date changes, the calculated expiry follows it; one written by hand stays, and a later activation date is not saved.
+- Each changed contract gets one line in its history with the file name. Loading the same file twice with the same choices changes nothing the second time.
 
 ## Modules
 

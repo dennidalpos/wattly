@@ -266,6 +266,21 @@ const MIGRATIONS: Migration[] = [
           updated_at TEXT NOT NULL
         );`);
     }
+  },
+  {
+    version: 17,
+    name: 'Columns and statuses of the status files, remembered per affiliation',
+    up: () => {
+      // Nasce vuota: si riempie con il primo file di ogni affiliazione. Pratiche e mandati non cambiano
+      sqlite.exec(`CREATE TABLE IF NOT EXISTS status_import_mappings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        agency_id INTEGER REFERENCES agencies(id) ON DELETE CASCADE,
+        columns_json TEXT NOT NULL,
+        states_json TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_status_import_mappings ON status_import_mappings(COALESCE(agency_id, 0))`);
+    }
   }
 ];
 

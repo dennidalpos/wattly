@@ -80,7 +80,7 @@ const PAGES = [
 ];
 
 /** Risposta di /api/portal come con un modulo acceso che legge i portali: nelle prove pubbliche non ce n'è. */
-const WITH_READER = "(x) => ({ ...x, readers: [{ adapter: 'filament-report', name: 'Modulo Prova' }], portals: x.portals.map((p) => ({ ...p, moduleOn: !p.linkOnly, readsFile: !p.linkOnly })) })";
+const WITH_READER = "(x) => ({ ...x, readers: [{ adapter: 'filament-report', name: 'Modulo Prova' }], portals: x.portals.map((p) => ({ ...p, moduleOn: !p.linkOnly })) })";
 
 /** Apre le pagine e segnala errori JavaScript, pagina di errore, dati non caricati, indirizzo cambiato, scorrimento orizzontale. */
 async function tour(page, pages, label) {
@@ -785,6 +785,96 @@ try {
       await p.click('button', 'Importa');
       await p.see('Importazione completata: 1 righe');
       check(p.errors.length === 0, 'importazione: foglio scelto importato, nessun errore JavaScript', p.errors[0]);
+    }),
+    group('Stati da file', async () => {
+      // Un agente suo, con i soli fornitori diretti: gli altri gruppi non cambiano le sue pratiche
+      await A.call('POST', '/api/users', { username: 'statifile', password: 'AgenteProva2027', fullName: 'Stati Prova' });
+      const S = session(srv.base, 'UiTest/1.0');
+      await S.login('statifile', 'AgenteProva2027', PASSWORD);
+      const { mandate } = (await S.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: suppliers[0].id })).body;
+      const { client } = (await S.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'STATI', nome: 'PROVA' })).body;
+      const deal = async (code, status) => (await S.call('POST', '/api/contracts', { clientId: client.id, supplierId: suppliers[0].id, mandateId: mandate.id, commodity: 'LUCE', status, crmContractCode: code })).body.contract.id;
+      const [open, active] = [await deal('UI-1', 'IN_LAVORAZIONE'), await deal('UI-2', 'ATTIVO')];
+      const now = async (id) => (await S.call('GET', `/api/clients/${client.id}`)).body.contracts.find((x) => x.id === id);
+      const file = path.join(DATA, 'stati.csv');
+      fs.writeFileSync(file, 'Codice pratica;Stato;Provvigione;Avanzamento\r\nUI-1;Liquidata;45,50;uno\r\nUI-2;Liquidata;;due\r\nUI-9;KO;;tre');
+      const p = await browser.newPage();
+      await p.signIn(srv.base, 'statifile', PASSWORD);
+      await p.goto(`${srv.base}/strumenti/stati`);
+      await p.until("__t.field('Affiliazione da cui viene il file')?.value === 'diretti'", 'affiliazione unica già scelta');
+      await p.upload('main input[type=file]', [file]);
+      await p.see('Stati ancora da scegliere: 1');
+      check(await p.eval("__t.field('Codice pratica / contratto').value === '0' && __t.field('Stato').value === '1' && __t.field('«KO» (1 righe)').value === 'KO' && __t.field('«Liquidata» (2 righe)').value === '' && __t.button('1. Simula').disabled"),
+        'stati da file: colonne e stati proposti, senza tutti gli stati non si va avanti');
+      // Un'altra colonna dello stato porta altri stati da abbinare
+      await p.choose('Stato', '3');
+      await p.see('Stati ancora da scegliere: 3');
+      await p.choose('Stato', '1');
+      await p.see('Stati ancora da scegliere: 1');
+      await p.choose('«Liquidata» (2 righe)', 'PAGATO');
+      await p.click('button', '1. Simula');
+      await p.see('Simulazione (nulla è stato salvato): 3 righe · 1 pratiche aggiornate · 1 cambi di stato · 1 già a posto · 1 righe non applicate');
+      const text = await p.eval("document.querySelector('main [role=status]').innerText.replace(/\\s+/g, ' ')");
+      check(text.includes('Stato: In lavorazione → Pagato · Provvigione pagata: — → 45,50 €') && text.includes('resta Attivo, nel file è Pagato') && text.includes('riga 4: — · UI-9 nessuna pratica corrispondente'),
+        'stati da file: la simulazione dice cosa cambia, cosa resta e cosa non si applica', text);
+      check((await now(open)).status === 'IN_LAVORAZIONE', 'stati da file: la simulazione non salva');
+      for (const [width, mobile] of [[390, true], [1024, false], [1440, false]]) {
+        await p.size(width, 800, 1, mobile);
+        const wide = await p.eval('document.documentElement.scrollWidth - document.documentElement.clientWidth');
+        check(wide <= 1, `stati da file: nessuno scorrimento di lato a ${width} px`, String(wide));
+      }
+      await p.size(1280, 800);
+      await p.click('button', '2. Aggiorna le pratiche');
+      await p.see('Aggiornare le pratiche?');
+      await p.click('button', 'Aggiorna');
+      await p.see('Aggiornamento completato: 3 righe · 1 pratiche aggiornate');
+      const saved = await now(open);
+      check(saved.status === 'PAGATO' && saved.commissionPaid === 45.5 && (await now(active)).status === 'ATTIVO', 'stati da file: pratica aggiornata', JSON.stringify(saved));
+      // La volta dopo colonne e stati sono già scelti
+      await p.upload('main input[type=file]', [file]);
+      await p.until("__t.field('«Liquidata» (2 righe)')?.value === 'PAGATO' && !__t.button('1. Simula').disabled", 'stati ricordati');
+      check(p.errors.length === 0, 'stati da file: scelte ricordate, nessun errore JavaScript', p.errors[0]);
+      // Affiliazione letta da un modulo acceso: si carica il file e basta, come prima
+      await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+        const real = window.fetch;
+        const json = (x) => new Response(JSON.stringify(x), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        window.fetch = async (url, o) => {
+          const at = String(url?.url || url);
+          if (at.endsWith('/api/io/import/status') && o?.method === 'POST') await new Promise((r) => { window.__answer = r; });
+          else if (at.endsWith('/api/io/import/status')) return json({ affiliations: [{ key: 'a:77', name: 'Agenzia Modulo', portalId: 77 }, { key: 'diretti', name: 'Fornitori diretti', portalId: null }] });
+          if (at.endsWith('/api/io/import/portal-export')) { window.__portal = o.body.get('portalId'); return json({ rows: 7, updatedContracts: 5, createdContracts: 1, statusChanges: 2 }); }
+          return real(url, o);
+        };
+      })()` });
+      await p.goto(`${srv.base}/strumenti/stati`);
+      await p.until("!!__t.field('Affiliazione da cui viene il file')", 'scelta dell\'affiliazione');
+      check(await p.eval("!document.querySelector('main input[type=file]')"), 'stati da file: con più affiliazioni prima si sceglie');
+      await p.choose('Affiliazione da cui viene il file', 'a:77');
+      await p.until("!!document.querySelector('main input[type=file]')", 'caricamento del file');
+      await p.upload('main input[type=file]', [file]);
+      await p.see('Import completato: 7 righe · 5 pratiche aggiornate · 1 nuove · 2 cambi di stato.');
+      check(await p.eval('window.__portal') === '77', 'stati da file: con il modulo acceso legge lui, come prima');
+      // Mentre simula non si cambia niente: la risposta varrebbe per altre scelte
+      await p.choose('Affiliazione da cui viene il file', 'diretti');
+      await p.until("!document.querySelector('main [role=status]')", 'altra affiliazione');
+      await p.upload('main input[type=file]', [file]);
+      await p.until("__t.field('«Liquidata» (2 righe)')?.value === 'PAGATO' && !__t.button('1. Simula').disabled", 'colonne lette');
+      await p.choose('«Liquidata» (2 righe)', 'DA_FATTURARE');
+      await p.click('button', '1. Simula');
+      await p.until('!!window.__answer', 'simulazione in corso');
+      check(await p.eval("[...document.querySelectorAll('main select, main input[type=file]')].every((e) => e.disabled) && __t.button('2. Aggiorna le pratiche').disabled"), 'stati da file: durante la simulazione file, colonne, stati e affiliazione sono fermi');
+      await p.eval('window.__answer()');
+      await p.until("!__t.button('2. Aggiorna le pratiche').disabled", 'simulazione finita');
+      // Scelte cambiate a mano e non ancora usate: prima di cambiare affiliazione si chiede
+      await p.choose('Affiliazione da cui viene il file', 'a:77');
+      await p.see('Modifiche non salvate');
+      await p.click('button', 'Annulla');
+      await p.until("!document.querySelector('dialog[open]')", 'domanda chiusa');
+      check(await p.eval("__t.field('Affiliazione da cui viene il file').value === 'diretti' && __t.field('«Liquidata» (2 righe)').value === 'DA_FATTURARE'"), 'stati da file: annullando restano affiliazione e scelte');
+      await p.choose('Affiliazione da cui viene il file', 'a:77');
+      await p.click('button', 'Esci senza salvare');
+      await p.until("!__t.field('Stato') && __t.field('Affiliazione da cui viene il file').value === 'a:77'", 'affiliazione cambiata');
+      check(true, 'stati da file: confermando si cambia affiliazione');
     }),
     group('Scheda raccolta dati', async () => {
       const p = await browser.newPage();
@@ -2471,6 +2561,9 @@ try {
         const steps = () => p.eval("[...document.querySelectorAll('main nav a, main ol a')].map((x) => x.innerText.replace(/\\s+/g, ' ').trim()).join(' | ')");
         const closed = () => p.until("!document.querySelector('dialog[open]')", 'pannello chiuso');
 
+        await p.goto(`${empty.base}/strumenti/stati`);
+        await p.see('Ancora nessuna affiliazione');
+        check(await p.eval("!!__t.link('Vai ai mandati') && !document.querySelector('main input[type=file]')"), 'installazione vuota: per gli stati da file si parte dai mandati');
         await p.goto(`${empty.base}/mandati`);
         await p.see('Nessun fornitore inserito.');
         check(await p.eval('location.pathname') === '/mandati/fornitori' && (await steps()).includes('Da inserire'), 'base vuota: Mandati e portali si apre dai fornitori, da inserire', await steps());

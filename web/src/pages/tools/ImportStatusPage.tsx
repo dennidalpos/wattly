@@ -1,18 +1,64 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Upload } from 'lucide-react';
 import { api } from '../../api/client';
-import { Notice, buttonClass, CardHeader, cardClass, Field, Select } from '../../components/ui';
-import { usePortal } from '../../context/PortalContext';
+import { StatusImportPanel } from '../../components/records/StatusImportPanel';
+import { Notice, buttonClass, CardHeader, cardClass, EmptyState, Field, LoadError, PageSkeleton, Select, useConfirmLeave } from '../../components/ui';
+import { affiliationName } from '../../lib/affiliations';
 import { tr } from '../../i18n';
 
-/** Importa ed esporta → Aggiorna stati da file: aggiorna gli stati delle pratiche da un report del portale scaricato a mano. */
+/** `portalId`: portale letto da un modulo acceso, che legge anche il file. */
+interface Source { key: string; name: string; portalId: number | null }
+
+/** Importa ed esporta → Aggiorna stati da file: aggiorna le pratiche già presenti dal file di un portale scaricato a mano. */
 export function ImportStatusPage() {
-  const { portals, loaded } = usePortal();
-  const readable = portals.filter((p) => p.readsFile);
-  const [portal, setPortal] = useState('');
-  /** Con un portale solo non c'è niente da scegliere */
-  const portalId = readable.length === 1 ? String(readable[0].id) : portal;
-  const [importing, setImporting] = useState(false);
+  const [sources, setSources] = useState<Source[] | null>(null);
+  const [loadErr, setLoadErr] = useState('');
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const confirmLeave = useConfirmLeave();
+  /** Con un abbinamento cambiato a mano e non ancora usato, prima si chiede. */
+  const choose = async (next: string) => { if (await confirmLeave()) setKey(next); };
+  const load = useCallback(() => {
+    setLoadErr('');
+    api<{ affiliations: Source[] }>('/api/io/import/status').then((r) => setSources(r.affiliations)).catch((e) => setLoadErr((e as Error).message));
+  }, []);
+  useEffect(load, [load]);
+
+  if (loadErr) return <LoadError message={loadErr} onRetry={load} />;
+  if (!sources) return <PageSkeleton />;
+  // Con un'affiliazione sola non c'è niente da scegliere
+  const source = sources.length === 1 ? sources[0] : sources.find((s) => s.key === key);
+
+  return (
+    <div className={cardClass}>
+      <CardHeader
+        title={tr('Stati delle pratiche da un file del portale')}
+        info={tr('Va bene l\'elenco delle pratiche scaricato da qualsiasi portale. Se il portale si aggiorna da solo, di solito non serve.')}
+      />
+      {sources.length === 0 ? (
+        <EmptyState
+          title={tr('Ancora nessuna affiliazione')}
+          description={tr('Per leggere un file serve sapere con chi sono state fatte le pratiche: registra un mandato con un\'agenzia o diretto con un fornitore, poi collega le pratiche al mandato.')}
+          action={<Link to="/mandati/mandati" className={buttonClass('primary')}>{tr('Vai ai mandati')}</Link>}
+        />
+      ) : (
+        <div className="p-4 space-y-4">
+          <Field label={tr('Affiliazione da cui viene il file')} className="max-w-sm">
+            <Select value={source?.key || ''} disabled={busy || sources.length === 1} onChange={(e) => void choose(e.target.value)}>
+              {sources.length > 1 && <option value="">{tr('— scegli —')}</option>}
+              {sources.map((s) => <option key={s.key} value={s.key}>{affiliationName(s)}</option>)}
+            </Select>
+          </Field>
+          {source && (source.portalId === null ? <StatusImportPanel key={source.key} affiliation={source.key} busy={busy} setBusy={setBusy} /> : <PortalFile key={source.key} portalId={source.portalId} importing={busy} setImporting={setBusy} />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** File letto dal modulo del portale: conosce già le sue colonne e i suoi stati. */
+function PortalFile({ portalId, importing, setImporting }: { portalId: number; importing: boolean; setImporting: (importing: boolean) => void }) {
   const [result, setResult] = useState<{ rows: number; updatedContracts: number; createdContracts: number; statusChanges: number } | null>(null);
   const [error, setError] = useState('');
 
@@ -24,7 +70,7 @@ export function ImportStatusPage() {
     try {
       const fd = new FormData();
       fd.append('file', file);
-      fd.append('portalId', portalId);
+      fd.append('portalId', String(portalId));
       const res = await api<{ rows: number; updatedContracts: number; createdContracts: number; statusChanges: number }>('/api/io/import/portal-export', {
         method: 'POST',
         body: fd
@@ -38,30 +84,18 @@ export function ImportStatusPage() {
   };
 
   return (
-    <div className={`${cardClass} max-w-2xl`}>
-      <CardHeader
-        title={tr('Stati delle pratiche da un file del portale')}
-        info={tr('Di solito ci pensa l\'aggiornamento del portale. Serve solo con un «Report Contratti» in Excel scaricato a mano.')}
-      />
-      <div className="p-4 space-y-4">
-        {loaded && readable.length === 0 && <Notice tone="warning">{tr('Per leggere il file serve il modulo del portale, che ora non è attivo. Gli stati si cambiano a mano nelle pratiche.')}</Notice>}
-        {readable.length > 1 && (
-          <Field label={tr('Portale da cui viene il file')} className="max-w-xs"><Select value={portal} onChange={(e) => setPortal(e.target.value)}>
-            <option value="">{tr('— scegli —')}</option>{readable.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </Select></Field>
-        )}
-        {portalId && <label className={buttonClass('primary')}>
-          <Upload className="w-4 h-4" />
-          {importing ? tr('Elaborazione…') : tr('Scegli il file Excel')}
-          <input type="file" accept=".xlsx" className="hidden" onChange={(e) => handleImportCrm(e.target.files?.[0])} />
-        </label>}
-        {error && <Notice tone="error">{error}</Notice>}
-        {result && (
-          <Notice tone="success" role="status">
-            {tr('Import completato: {{rows}} righe · {{updatedContracts}} pratiche aggiornate · {{createdContracts}} nuove · {{statusChanges}} cambi di stato.', { rows: result.rows, updatedContracts: result.updatedContracts, createdContracts: result.createdContracts, statusChanges: result.statusChanges })}
-          </Notice>
-        )}
-      </div>
-    </div>
+    <>
+      <label className={buttonClass('primary')}>
+        <Upload className="w-4 h-4" aria-hidden="true" />
+        {importing ? tr('Elaborazione…') : tr('Scegli il file Excel')}
+        <input type="file" accept=".xlsx" className="hidden" onChange={(e) => handleImportCrm(e.target.files?.[0])} />
+      </label>
+      {error && <Notice tone="error">{error}</Notice>}
+      {result && (
+        <Notice tone="success" role="status">
+          {tr('Import completato: {{rows}} righe · {{updatedContracts}} pratiche aggiornate · {{createdContracts}} nuove · {{statusChanges}} cambi di stato.', { rows: result.rows, updatedContracts: result.updatedContracts, createdContracts: result.createdContracts, statusChanges: result.statusChanges })}
+        </Notice>
+      )}
+    </>
   );
 }

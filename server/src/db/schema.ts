@@ -414,6 +414,15 @@ export const affiliationSupplierRules = sqliteTable('affiliation_supplier_rules'
   updatedAt: text('updated_at').notNull()
 });
 
+/** Abbinamento di colonne e stati dei file di «Aggiorna stati da file», ricordato per un'agenzia o, senza agenzia, per i fornitori diretti. */
+export const statusImportMappings = sqliteTable('status_import_mappings', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  agencyId: integer('agency_id'),
+  columnsJson: text('columns_json').notNull(), // intestazione → campi abbinati; un elenco vuoto = colonna da ignorare
+  statesJson: text('states_json').notNull(), // stato scritto nel file → stato della pratica
+  updatedAt: text('updated_at').notNull()
+});
+
 export const modulisticaItems = sqliteTable('modulistica_items', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   supplierLabel: text('supplier_label').notNull(),

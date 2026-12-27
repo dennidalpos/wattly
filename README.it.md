@@ -171,7 +171,7 @@ clienti e codici delle forniture. La password della casella è cifrata e va risc
 | **Pratiche** | *Scadenzario* (forniture con una scadenza, la più vicina in alto; le già scadute in fondo; sopra, mandati e documenti in scadenza), *Contratti* (tutti; **Esporta** li salva in Excel o CSV), *Stato sul portale* (come risulta al mandante), *Riepilogo* (totali di clienti, scadenze e pratiche; provvigioni con le stesse cifre di *Provvigioni*, anche divise per affiliazione). |
 | **Guadagni** | *Provvigioni* (pagate, da fatturare, in lavorazione, perse per KO; con un portale collegato, anche i totali contati come nella sua dashboard), *Piani dal portale* con PDF, *Piani dei mandati* inseriti a mano per chi non ha un portale collegato. |
 | **Configurazione → Mandati e portali** | I passi per iniziare, in ordine: *Fornitori* (nome e recapiti), *Agenzie*, *Portali*, *Mandati* (con i codici agente: nessuno, uno o più per mandato), *I miei accessi*. Finché manca qualcosa, in alto si vede cosa è fatto e qual è il prossimo passo. |
-| **Configurazione → Importa ed esporta** | *Importa clienti* da qualsiasi Excel/CSV con colonne abbinabili e scelta del foglio, anche quando il primo non si legge, *Aggiorna stati da file* del portale, *Esporta* in Excel/CSV e copia del database. |
+| **Configurazione → Importa ed esporta** | *Importa clienti* da qualsiasi Excel/CSV con colonne abbinabili e scelta del foglio, anche quando il primo non si legge, *Aggiorna stati da file*: stati, esiti, provvigioni e date delle pratiche già presenti dall'Excel/CSV di qualsiasi portale (vedi [sotto](#aggiorna-stati-da-file)), *Esporta* in Excel/CSV e copia del database. |
 | **Configurazione → Impostazioni** | I propri dati e la password, preferenze personali, informazioni e crediti; secondo i permessi del ruolo: organizzazione e logo, avvisi email, utenti, ruoli e permessi, passaggio clienti, modelli PDF, copie di sicurezza e registro attività. Su schermi larghi le pagine sono in un elenco a sinistra, divise in *Personali*, *Agenzia*, *Persone* e *Sistema*. |
 
 I dati inseriti a mano sono controllati al salvataggio (codice fiscale, P.IVA, IBAN, email, telefoni, CAP, provincia, date, SDI, ATECO, POD/PDR, doppioni anche tra
@@ -321,7 +321,26 @@ La sincronizzazione **legge soltanto**: non inserisce contratti e non modifica n
 verifica (2FA) non sono supportati.
 
 **Altri portali e CRM**: si registrano come *Solo collegamento*, come ogni portale nuovo. Wattly tiene l'indirizzo e lo apre nel browser, dove l'agente
-entra con le sue credenziali; non salva password e non legge dati, quindi provvigioni e stati si inseriscono a mano. *Lettura dei dati* si può scegliere solo con un modulo acceso che legge i portali.
+entra con le sue credenziali; non salva password e non legge dati, quindi provvigioni e stati si inseriscono a mano o [da file](#aggiorna-stati-da-file). *Lettura dei dati* si può scegliere solo con un modulo acceso che legge i portali.
+
+### Aggiorna stati da file
+
+*Configurazione → Importa ed esporta → Aggiorna stati da file* legge l'Excel o il CSV di qualsiasi portale, anche senza moduli.
+
+1. Si sceglie l'affiliazione (un'agenzia o i fornitori diretti), poi il file. Se un modulo acceso legge il file di quel portale, lo fa lui come sempre.
+2. Si abbinano le colonne: serve almeno il codice pratica o il POD/PDR, più un dato da aggiornare (stato, esito o motivo KO, provvigione, data pagamento, data attivazione).
+3. A ogni stato scritto nel file si abbina uno stato della pratica, o *Non cambiare lo stato*. Colonne e stati si ricordano per l'affiliazione, per tutti gli utenti: la volta dopo si scelgono solo quelli nuovi.
+4. **Simula** mostra cosa cambierebbe, **Aggiorna le pratiche** salva.
+
+Quando il file non lo legge un modulo:
+
+- Non si creano clienti, forniture o pratiche. Una riga senza una pratica certa si elenca con il motivo, e non cambia niente.
+- La pratica si cerca per codice, altrimenti per POD/PDR; tra più pratiche o più righe della stessa fornitura decide la data firma. Trovata solo per POD/PDR, una pratica firmata a più di 60 giorni dalla data del file non è considerata la stessa.
+- Più righe con lo stesso codice per una pratica: vale quella con la data firma della pratica, altrimenti la prima. Più righe senza niente che le distingua e con dati diversi: nessuna.
+- Una pratica in bozza, attiva, scaduta, superata o chiusa tiene il suo stato, e si dice; importi e date si aggiornano.
+- Celle vuote e colonne non abbinate non cancellano niente; un motivo KO scritto a mano resta, e una riga KO senza esito non accorcia quello che c'è. Il codice pratica si aggiunge solo se manca.
+- Se cambia la data di attivazione, la scadenza calcolata la segue; quella scritta a mano resta, e un'attivazione successiva non si salva.
+- Ogni pratica cambiata ha una riga in cronologia con il nome del file. Lo stesso file caricato due volte con le stesse scelte la seconda volta non cambia niente.
 
 ## Moduli
 

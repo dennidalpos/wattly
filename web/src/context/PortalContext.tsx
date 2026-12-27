@@ -26,8 +26,6 @@ export interface PortalInfo {
   linkOnly: boolean;
   /** Un modulo acceso lo legge: senza, i dati già letti restano ma non si aggiornano */
   moduleOn: boolean;
-  /** Quel modulo legge anche il file degli stati scaricato a mano */
-  readsFile: boolean;
   /** Regola automatica del portale, uguale per tutti gli agenti */
   schedule: { enabled: boolean; hour: number };
   /** Prossimo giro automatico con l'accesso dell'utente; null se non è previsto */

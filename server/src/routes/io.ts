@@ -6,9 +6,10 @@ import { LINK_ONLY, listPortals } from '../services/portals/portal-accounts.js';
 import { Router } from 'express';
 import multer from 'multer';
 import { DATA_DIR, sqlite } from '../db/connection.js';
-import { canAccessAll, requireAuth, requirePermission, resolveAssignee } from '../middleware/auth.js';
+import { canAccessAll, HttpError, requireAuth, requirePermission, resolveAssignee } from '../middleware/auth.js';
 import { contractFilter, scopeOf } from '../services/clients/data-scope.js';
 import { IMPORT_FIELDS, importTable, parseTable, suggestMapping } from '../services/clients/table-import.js';
+import { describeStatusFile, importStatuses, statusSources } from '../services/contracts/status-import.js';
 import { backupDir, lastBackup, listSnapshots, runBackup, snapshotDatabase } from '../services/system/backup.js';
 import { localDay } from '../../../shared/src/local-day.js';
 
@@ -16,6 +17,14 @@ export const ioRouter = Router();
 ioRouter.use(requireAuth);
 
 const memUpload = multer({ defParamCharset: 'utf8', storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
+
+/** Oggetto JSON in un campo del modulo. */
+function jsonObject(text: unknown): Record<string, unknown> {
+  let v: unknown;
+  try { v = JSON.parse(String(text || '{}')); } catch { /* rifiutato sotto */ }
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new HttpError(400, 'Abbinamento colonne non valido');
+  return v as Record<string, unknown>;
+}
 
 ioRouter.get('/export/xlsx', async (req, res, next) => {
   try {
@@ -169,6 +178,36 @@ ioRouter.post('/import/portal-export', memUpload.single('file'), async (req, res
     if (!connector.importContractsFile) { res.status(409).json({ error: 'Il modulo di questo portale non legge i file' }); return; }
     const summary = (await connector.importContractsFile(portalId, req.user!.id, req.file.buffer, `upload:${req.file.originalname}`)) as { changes?: unknown[] };
     res.json({ ok: true, ...summary, changes: (summary.changes || []).slice(0, 100) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Aggiorna stati da file: qualsiasi Excel o CSV di un portale, anche senza moduli. Prima affiliazioni, colonne e stati; poi simulazione e aggiornamento.
+ioRouter.get('/import/status', (req, res) => { res.json({ affiliations: statusSources(req.user!) }); });
+
+ioRouter.post('/import/status/columns', memUpload.single('file'), async (req, res, next) => {
+  try {
+    if (!req.file) { res.status(400).json({ error: 'Carica un file .xlsx o .csv' }); return; }
+    const t = await parseTable(req.file.buffer, req.file.originalname, String(req.body?.sheet || ''));
+    res.json(describeStatusFile(t, req.user!, String(req.body?.affiliation || ''), req.body?.statusColumn ? Number(req.body.statusColumn) : undefined));
+  } catch (err) {
+    next(err);
+  }
+});
+
+ioRouter.post('/import/status', memUpload.single('file'), async (req, res, next) => {
+  try {
+    if (!req.file) { res.status(400).json({ error: 'Carica un file .xlsx o .csv' }); return; }
+    const t = await parseTable(req.file.buffer, req.file.originalname, String(req.body?.sheet || ''));
+    res.json(importStatuses(t, {
+      affiliation: String(req.body?.affiliation || ''),
+      mapping: jsonObject(req.body?.mapping) as Record<string, number>,
+      states: jsonObject(req.body?.states),
+      dryRun: req.body?.dryRun === 'true',
+      user: req.user!,
+      fileName: req.file.originalname.slice(0, 120)
+    }));
   } catch (err) {
     next(err);
   }

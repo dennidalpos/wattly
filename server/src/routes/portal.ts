@@ -48,8 +48,6 @@ portalRouter.get('/', (req, res) => {
       linkOnly: p.adapter === LINK_ONLY,
       /** C'è un modulo acceso che lo legge: senza, i dati già letti restano ma non si aggiornano */
       moduleOn: Boolean(connectorOf(p.adapter)),
-      /** Il modulo legge anche il file degli stati scaricato a mano */
-      readsFile: Boolean(connectorOf(p.adapter)?.importContractsFile),
       schedule: scheduleOf(p),
       nextSyncAt: connectorOf(p.adapter) ? nextRunFor(p, a)?.toISOString() ?? null : null,
       account: a

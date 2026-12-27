@@ -56,7 +56,7 @@ const MAX_ROWS = 5000;
 
 /** Nome senza l'ordine delle parole ("ROSSI MARIO" = "Mario Rossi"): solo per l'avviso di omonimia, mai per scegliere la scheda. */
 const anyOrder = (name: string) => norm(name).split(/[\s,]+/).filter(Boolean).sort().join(' ');
-const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[_\-.]+/g, ' ').replace(/\s+/g, ' ').trim();
+export const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[_\-.]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 function cellText(v: ExcelJS.CellValue): string {
   if (v == null) return '';
@@ -145,12 +145,12 @@ export async function parseTable(buf: Buffer, fileName: string, wanted = ''): Pr
 }
 
 /** Abbinamento proposto: intestazione uguale a uno dei sinonimi del campo, o che lo contiene; quelli di 4 lettere solo come parola intera ("prov" non è "provvigione"). */
-export function suggestMapping(headers: string[], rows: string[][] = []): Record<string, number> {
+export function suggestMapping(headers: string[], rows: string[][] = [], fields: Array<Pick<ImportField, 'key' | 'hints' | 'exact'>> = IMPORT_FIELDS): Record<string, number> {
   const out: Record<string, number> = {};
   const used = new Set<number>();
   // Prima i riconoscimenti esatti, poi quelli parziali
   for (const exact of [true, false]) {
-    for (const f of IMPORT_FIELDS) {
+    for (const f of fields) {
       if (out[f.key] !== undefined) continue;
       const idx = headers.findIndex((h, i) => {
         if (used.has(i)) return false;
@@ -165,10 +165,20 @@ export function suggestMapping(headers: string[], rows: string[][] = []): Record
   return out;
 }
 
+/** Rifiuta un abbinamento con campi o colonne che non esistono. */
+export function checkMapping(mapping: Record<string, number>, keys: Set<string>, headers: string[]): void {
+  for (const [k, i] of Object.entries(mapping)) {
+    if (!keys.has(k)) throw new HttpError(400, `Campo sconosciuto: ${k}`);
+    if (!Number.isInteger(i) || i < 0 || i >= headers.length) throw new HttpError(400, `Colonna non valida per ${k}`);
+  }
+}
+
 // ---- conversione dei valori -------------------------------------------------------------------
 
 /** Scritture usate al posto di un dato mancante: valgono come cella vuota ("NA" no: è la provincia di Napoli). */
 const MISSING_RE = /^(?:-+|\.+|\/+|\?+|x{3,}|n\.d\.?|n\/d|nd|n\.a\.?|n\/a|#n\/[ad]|null|none|nan|assente|nessuno|non disponibile|non presente|sconosciut[oa])$/i;
+/** Testo di una cella, vuoto se dice solo che il dato manca. */
+export const filled = (v: string | undefined): string => { const s = (v ?? '').trim(); return MISSING_RE.test(s) ? '' : s; };
 
 /** Date: 2026-03-01, 01/03/2026, 1-3-26 (anche con l'ora), numero seriale Excel. Una data che non esiste non vale. */
 export function toIsoDate(v: string): string | null {
@@ -185,13 +195,24 @@ export function toIsoDate(v: string): string | null {
   return null;
 }
 
-/** Consumo: "2.700", "2.700,5", "2700,5", "2700.5", anche con l'unità ("2.700 kWh/anno"). null se non è un numero maggiore di zero. */
-export function toConsumption(v: string): number | null {
-  let s = v.replace(/\s|kwh|smc|mc|m3|\/?ann[oi]|annui/gi, '');
+/** Numero con i decimali all'italiana o con il punto: "2.700", "2.700,5", "2700,5", "2700.5", "-45,50". null se non è un numero. */
+function toNumber(v: string): number | null {
+  let s = v;
   if (/,\d{3}\.\d+$/.test(s)) s = s.replace(/,/g, '');
-  else if (s.includes(',') || /^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
-  const n = /^\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
-  return n > 0 ? n : null;
+  else if (s.includes(',') || /^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+  return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : null;
+}
+
+/** Consumo, anche con l'unità ("2.700 kWh/anno"). null se non è un numero maggiore di zero. */
+export function toConsumption(v: string): number | null {
+  const n = toNumber(v.replace(/\s|kwh|smc|mc|m3|\/?ann[oi]|annui/gi, ''));
+  return n !== null && n > 0 ? n : null;
+}
+
+/** Importo al centesimo, anche con il simbolo dell'euro e negativo (storni). null se non si legge o se è un altro numero (telefono, codice). */
+export function toAmount(v: string): number | null {
+  const n = toNumber(v.replace(/\s|€|eur(o|\b)/gi, ''));
+  return n === null || Math.abs(n) >= 1e9 ? null : Math.round(n * 100) / 100;
 }
 
 /** Province il cui nome non è anche quello di un comune. */
@@ -211,14 +232,14 @@ export function toProvince(v: string): string | null {
   return PROVINCES[key] || provinceOfComune.get(key) || null;
 }
 
-function toCommodity(v: string, code: string): 'LUCE' | 'GAS' {
+export function toCommodity(v: string, code: string): 'LUCE' | 'GAS' {
   // Il codice dice già la fornitura; la colonna serve quando manca
   if (/^IT\d{3}E/i.test(code)) return 'LUCE';
   if (/^\d{14}$/.test(code)) return 'GAS';
   return /gas|pdr|metano/.test(norm(v)) ? 'GAS' : 'LUCE';
 }
 /** Fornitura unica luce e gas: "DUAL", "luce e gas", "Luce+Gas". */
-const isDual = (v: string) => /\bdual\b|(luce|elettric|energia).*gas|gas.*(luce|elettric|energia)/.test(norm(v));
+export const isDual = (v: string) => /\bdual\b|(luce|elettric|energia).*gas|gas.*(luce|elettric|energia)/.test(norm(v));
 
 /** Dal caso più particolare al più generico: "in attivazione" non è ancora attivo, "non attivo" non è attivo. */
 const STATUS_WORDS: Array<[RegExp, string | null]> = [
@@ -318,11 +339,7 @@ export interface ImportSummary {
 }
 
 export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary {
-  for (const k of Object.keys(o.mapping)) {
-    if (!FIELD_KEYS.has(k)) throw new HttpError(400, `Campo sconosciuto: ${k}`);
-    const i = o.mapping[k];
-    if (!Number.isInteger(i) || i < 0 || i >= table.headers.length) throw new HttpError(400, `Colonna non valida per ${k}`);
-  }
+  checkMapping(o.mapping, FIELD_KEYS, table.headers);
   const m = o.mapping;
   if (m.displayName === undefined && m.cognome === undefined && m.codiceFiscale === undefined && m.partitaIva === undefined) {
     throw new HttpError(400, 'Abbinare almeno una colonna con il nome del cliente (o cognome, codice fiscale, P.IVA)');
@@ -330,10 +347,7 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
   const mandate = o.mandateId ? resolveContractMandate(o.mandateId, o.agentId) : null;
   const suppliers = sqlite.prepare('SELECT id, name FROM suppliers').all() as Array<{ id: number; name: string }>;
 
-  const get = (r: string[], k: string) => {
-    const v = m[k] !== undefined ? (r[m[k]] ?? '').trim() : '';
-    return MISSING_RE.test(v) ? '' : v;
-  };
+  const get = (r: string[], k: string) => filled(m[k] === undefined ? '' : r[m[k]]);
   const sum: ImportSummary = { rows: table.rows.length, newClients: 0, existingClients: 0, supplyPoints: 0, contracts: 0, skipped: 0, outcomes: [] };
   const now = new Date().toISOString();
   const today = localDayOf(now);
