@@ -2360,5 +2360,16 @@
   "Provvigione stornata €": "Reversed commission €",
   "stornata": "reversed",
   "ultimo il {{date}}": "last on {{date}}",
-  "Stati non riconosciuti, contati come in lavorazione:": "Unrecognised statuses, counted as in progress:"
+  "Stati non riconosciuti, contati come in lavorazione:": "Unrecognised statuses, counted as in progress:",
+  "Da controllare": "To check",
+  "codice {{code}}": "code {{code}}",
+  "Pratica già in archivio:": "Contract already on file:",
+  "È la stessa pratica": "It is the same contract",
+  "È un'altra pratica": "It is another contract",
+  "1 riga da controllare": "1 row to check",
+  "{{n}} righe da controllare": "{{n}} rows to check",
+  "Sulla stessa fornitura c'è già una pratica con il codice di un altro agente: può essere la stessa dopo un cambio di agente. Finché non rispondi non nasce una pratica nuova e il suo importo non si conta due volte.": "The same supply already has a contract with another agent's code: it may be the same one after a change of agent. Until you answer, no new contract is created and its amount is not counted twice.",
+  "Riga collegata: i prossimi aggiornamenti dal portale seguono questa pratica": "Row linked: the next updates from the portal follow this contract",
+  "La pratica nuova si crea al prossimo aggiornamento dal portale": "The new contract is created at the next update from the portal",
+  "Da controllare: {{n}}. Possono essere pratiche già in archivio con il codice di un altro agente.": "To check: {{n}}. They may be contracts already on file with another agent's code."
 }

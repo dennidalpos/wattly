@@ -59,7 +59,7 @@ export function ImportStatusPage() {
 
 /** File letto dal modulo del portale: conosce già le sue colonne e i suoi stati. */
 function PortalFile({ portalId, importing, setImporting }: { portalId: number; importing: boolean; setImporting: (importing: boolean) => void }) {
-  const [result, setResult] = useState<{ rows: number; updatedContracts: number; createdContracts: number; statusChanges: number } | null>(null);
+  const [result, setResult] = useState<{ rows: number; updatedContracts: number; createdContracts: number; statusChanges: number; toCheck?: number } | null>(null);
   const [error, setError] = useState('');
 
   const handleImportCrm = async (file: File | undefined) => {
@@ -71,7 +71,7 @@ function PortalFile({ portalId, importing, setImporting }: { portalId: number; i
       const fd = new FormData();
       fd.append('file', file);
       fd.append('portalId', String(portalId));
-      const res = await api<{ rows: number; updatedContracts: number; createdContracts: number; statusChanges: number }>('/api/io/import/portal-export', {
+      const res = await api<{ rows: number; updatedContracts: number; createdContracts: number; statusChanges: number; toCheck?: number }>('/api/io/import/portal-export', {
         method: 'POST',
         body: fd
       });
@@ -94,6 +94,12 @@ function PortalFile({ portalId, importing, setImporting }: { portalId: number; i
       {result && (
         <Notice tone="success" role="status">
           {tr('Import completato: {{rows}} righe · {{updatedContracts}} pratiche aggiornate · {{createdContracts}} nuove · {{statusChanges}} cambi di stato.', { rows: result.rows, updatedContracts: result.updatedContracts, createdContracts: result.createdContracts, statusChanges: result.statusChanges })}
+        </Notice>
+      )}
+      {Boolean(result?.toCheck) && (
+        <Notice tone="warning" role="status">
+          {tr('Da controllare: {{n}}. Possono essere pratiche già in archivio con il codice di un altro agente.', { n: result!.toCheck! })}{' '}
+          <Link to="/pratiche/portale?gruppo=controllo" className="font-semibold underline">{tr('Stato sul portale')}</Link>
         </Notice>
       )}
     </>

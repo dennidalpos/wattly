@@ -504,6 +504,26 @@ describe('database', () => {
     assert.deepEqual(reversal()[2], [922, null, null], 'tornata pagata: lo storno si toglie');
     sqlite.exec('DELETE FROM contracts WHERE client_id = 919; DELETE FROM clients WHERE id = 919');
   });
+  test('migrazione 20: righe del portale da controllare, nessuna tra quelle già lette', async () => {
+    const { applyVersionedMigrations, checkSchema } = await import('../src/db/versions.js');
+    const { sqlite } = await import('../src/db/connection.js');
+    const user = Number(sqlite.prepare('SELECT id FROM users LIMIT 1').get()!.id);
+    sqlite.exec(`ALTER TABLE portal_contracts DROP COLUMN check_contract_id; ALTER TABLE portal_contracts DROP COLUMN checked_at; DROP INDEX idx_pc_contract; DELETE FROM db_version WHERE version >= 20;
+      INSERT INTO portals (id, slug, name, base_url, adapter, created_at, updated_at) VALUES (920, 'venti', 'Portale Venti', 'https://venti.example.com', 'prova', 'x', 'x');
+      INSERT INTO clients (id, assigned_agent_id, client_type, display_name, created_at, updated_at) VALUES (920, ${user}, 'PRIVATE', 'VENTI PROVA', 'x', 'x');
+      INSERT INTO contracts (id, client_id, assigned_agent_id, supplier_name, commodity, status, created_at, updated_at) VALUES (930, 920, ${user}, 'ALFA', 'LUCE', 'PAGATO', 'x', 'x');
+      INSERT INTO portal_contracts (id, portal_id, user_id, line_key, contract_id, client_id, stato, first_seen_at, last_seen_at) VALUES (920, 920, ${user}, 'a', 930, 920, 'Pagato', 'x', 'x'), (921, 920, ${user}, 'b', NULL, NULL, 'KO', 'x', 'x');`);
+    const rows = () => sqlite.prepare('SELECT * FROM portal_contracts WHERE portal_id = 920 ORDER BY id').all().map((r) => ({ ...r }));
+    const before = rows();
+    assert.deepEqual(checkSchema().map((i) => i.column), ['check_contract_id', 'checked_at']);
+    applyVersionedMigrations();
+    assert.deepEqual(checkSchema(), []);
+    assert.ok(sqlite.prepare("SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'idx_pc_contract'").get(), 'indice sulla pratica');
+    assert.deepEqual(rows(), before.map((r) => ({ ...r, check_contract_id: null, checked_at: null })));
+    sqlite.exec('UPDATE portal_contracts SET check_contract_id = 930 WHERE id = 921; DELETE FROM contracts WHERE id = 930');
+    assert.deepEqual(rows().map((r) => [r.contract_id, r.check_contract_id]), [[null, null], [null, null]], 'pratica eliminata: la riga non la indica più');
+    sqlite.exec('DELETE FROM portals WHERE id = 920; DELETE FROM clients WHERE id = 920');
+  });
   test('loghi: portale, poi sito, poi a mano; quello tolto dal portale non torna, l\'unione li conserva', async () => {
     const L = await import('../src/services/suppliers/supplier-logos.js');
     const png = (n: number) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20, n)]);

@@ -866,7 +866,7 @@ try {
           const at = String(url?.url || url);
           if (at.endsWith('/api/io/import/status') && o?.method === 'POST') await new Promise((r) => { window.__answer = r; });
           else if (at.endsWith('/api/io/import/status')) return json({ affiliations: [{ key: 'a:77', name: 'Agenzia Modulo', portalId: 77 }, { key: 'diretti', name: 'Fornitori diretti', portalId: null }] });
-          if (at.endsWith('/api/io/import/portal-export')) { window.__portal = o.body.get('portalId'); return json({ rows: 7, updatedContracts: 5, createdContracts: 1, statusChanges: 2 }); }
+          if (at.endsWith('/api/io/import/portal-export')) { window.__portal = o.body.get('portalId'); return json({ rows: 7, updatedContracts: 5, createdContracts: 1, statusChanges: 2, toCheck: 3 }); }
           return real(url, o);
         };
       })()` });
@@ -877,6 +877,7 @@ try {
       await p.until("!!document.querySelector('main input[type=file]')", 'caricamento del file');
       await p.upload('main input[type=file]', [file]);
       await p.see('Import completato: 7 righe · 5 pratiche aggiornate · 1 nuove · 2 cambi di stato.');
+      check(await p.eval("!!__t.link('Stato sul portale') && __t.text().includes('Da controllare: 3.') && [...document.querySelectorAll('main a')].some((x) => x.getAttribute('href') === '/pratiche/portale?gruppo=controllo')"), 'file letto dal modulo: righe da controllare, con il collegamento');
       check(await p.eval('window.__portal') === '77', 'stati da file: con il modulo acceso legge lui, come prima');
       // Mentre simula non si cambia niente: la risposta varrebbe per altre scelte
       await p.choose('Affiliazione da cui viene il file', 'diretti');
@@ -3428,6 +3429,58 @@ try {
     check(await today() === `32,${contractsLink},${contractsLink}`, 'Oggi, 32 KO di cui una di Wattly: numero giusto e Contratti', await today());
     check(await menuCounts(p) === 'Pratiche KO: 32,-', 'menu, KO anche di Wattly: numero su Contratti', await menuCounts(p));
     check(p.errors.length === 0, 'Oggi con tante KO: nessun errore JavaScript', p.errors[0]);
+  });
+
+  // Righe del portale che dopo un cambio di agente possono essere una pratica già in archivio: le segna il modulo, qui sono scritte a mano
+  await group('Righe del portale da controllare', async () => {
+    await A.call('POST', '/api/users', { username: 'subentro', password: 'AgenteProva2027', fullName: 'Agente Subentrato' });
+    const N = session(srv.base, 'UiTest/1.0');
+    await N.login('subentro', 'AgenteProva2027', PASSWORD);
+    const client = (await N.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'PASSATO', nome: 'DI MANO' })).body.client;
+    const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
+    db.exec('PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;');
+    const deals = [];
+    for (let i = 0; i < 3; i++) {
+      const { id } = (await N.call('POST', '/api/contracts', { clientId: client.id, supplierName: 'Alfa Energia', commodity: 'LUCE', operationType: 'SWITCH', status: 'IN_LAVORAZIONE' })).body.contract;
+      db.prepare('UPDATE contracts SET crm_contract_code = ? WHERE id = ?').run(`VECCHIO-${i}`, id);
+      db.prepare(`INSERT INTO portal_contracts (portal_id, user_id, line_key, contract_code, ragione_sociale, gestore, tipologia, stato, pod_pdr, provvigione, check_contract_id, first_seen_at, last_seen_at)
+        VALUES (${PORTAL}, (SELECT id FROM users WHERE username = 'subentro'), ?, ?, 'PASSATO DI MANO', 'Alfa Energia', 'Luce', 'Pagato', ?, 10, ?, '2026-12-01', '2026-12-01')`).run(`subentro-${i}`, `NUOVO-${i}`, `IT001E6000000${i}`, id);
+      deals.push(id);
+    }
+    const saved = (i) => { const r = db.prepare('SELECT contract_id, check_contract_id, checked_at FROM portal_contracts WHERE line_key = ?').get(`subentro-${i}`); return [r.contract_id, r.check_contract_id, Boolean(r.checked_at)].join(); };
+    const p = await browser.newPage({ width: 1280, height: 800 });
+    await p.signIn(srv.base, 'subentro', PASSWORD);
+    await p.goto(`${srv.base}/pratiche/portale`);
+    const box = (code) => `[...document.querySelectorAll('main tr, main [role=listitem]')].find((x) => x.textContent.includes('${code}'))`;
+    const press = (code, text) => p.eval(`(() => { const b = [...${box(code)}.querySelectorAll('button')].find((x) => x.textContent.trim() === ${JSON.stringify(text)}); b.click(); return true; })()`);
+    await p.until("__t.text().includes('3 righe da controllare')", 'avviso con il numero');
+    check(await p.eval(`(() => { const t = ${box('NUOVO-0')}; return t.textContent.includes('Da controllare') && t.textContent.includes('VECCHIO-0') && !!t.querySelector('a[href="/clienti/${client.id}/pratiche?pratica=${deals[0]}"]'); })()`), 'riga segnata, con la pratica indicata e il suo codice');
+    await p.click('button', 'Da controllare');
+    await p.until("document.querySelectorAll('main tbody tr').length === 3", 'filtro: solo le righe da controllare');
+    await press('NUOVO-0', 'È la stessa pratica');
+    await p.until("__t.text().includes('2 righe da controllare')", 'numero aggiornato dopo la risposta');
+    check(saved(0) === `${deals[0]},,true`, '«È la stessa pratica»: riga collegata', saved(0));
+    // Stessa pagina sul telefono
+    const m = await browser.newPage({ width: 390, height: 780, mobile: true });
+    await m.signIn(srv.base, 'subentro', PASSWORD);
+    await m.goto(`${srv.base}/pratiche/portale?gruppo=controllo`);
+    await m.until("document.querySelectorAll('main [role=listitem]').length === 2", 'telefono: due schede da controllare');
+    check(await m.eval("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"), 'telefono: niente scorrimento orizzontale');
+    await press('NUOVO-1', 'È un\'altra pratica');
+    await p.until("__t.text().includes('1 riga da controllare')", 'numero dopo la seconda risposta');
+    check(saved(1) === ',,true', '«È un\'altra pratica»: riga libera, non più da controllare', saved(1));
+    // Una lettura ha indicato un'altra pratica con la pagina aperta: la risposta vale solo per quella mostrata, l'elenco si aggiorna
+    db.prepare("UPDATE portal_contracts SET check_contract_id = ? WHERE line_key = 'subentro-2'").run(deals[1]);
+    await press('NUOVO-2', 'È la stessa pratica');
+    await p.until(`__t.text().includes('non è più da controllare') && ${box('NUOVO-2')}.textContent.includes('VECCHIO-1')`, 'pratica indicata cambiata: avviso e pratica nuova');
+    check(saved(2) === `,${deals[1]},false`, 'pratica indicata cambiata: riga non collegata', saved(2));
+    await p.eval("document.querySelectorAll('[role=alert] button, [role=status] button').forEach((b) => b.click())");
+    // Decisa altrove con la pagina aperta: si dice perché e l'elenco si aggiorna
+    db.prepare("UPDATE portal_contracts SET check_contract_id = NULL, checked_at = 'x' WHERE line_key = 'subentro-2'").run();
+    db.close();
+    await press('NUOVO-2', 'È la stessa pratica');
+    await p.until("__t.text().includes('non è più da controllare') && !__t.text().includes('riga da controllare')", 'riga già decisa: avviso ed elenco aggiornato');
+    check(p.errors.length === 0 && m.errors.length === 0, 'righe da controllare: nessun errore JavaScript', p.errors[0] || m.errors[0]);
   });
 } catch (e) {
   console.error(e);

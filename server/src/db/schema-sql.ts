@@ -389,6 +389,8 @@ CREATE TABLE IF NOT EXISTS portal_contracts (
   last_seen_at TEXT NOT NULL,
   status_changed_at TEXT,
   previous_stato TEXT,
+  check_contract_id INTEGER REFERENCES contracts(id) ON DELETE SET NULL,
+  checked_at TEXT,
   UNIQUE(portal_id, user_id, line_key)
 );
 
@@ -522,6 +524,7 @@ CREATE INDEX IF NOT EXISTS idx_mod_exp ON modulistica_items(expiry_date);
 CREATE INDEX IF NOT EXISTS idx_pc_user ON portal_contracts(user_id, portal_id);
 
 CREATE INDEX IF NOT EXISTS idx_pc_pod ON portal_contracts(pod_pdr);
+CREATE INDEX IF NOT EXISTS idx_pc_contract ON portal_contracts(contract_id);
 
 CREATE INDEX IF NOT EXISTS idx_pc_stato ON portal_contracts(stato);
 

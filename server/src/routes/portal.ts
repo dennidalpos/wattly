@@ -2,9 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Router } from 'express';
 import { z } from 'zod';
-import { PORTAL_FILES_DIR, sqlite } from '../db/connection.js';
+import { inTransaction, PORTAL_FILES_DIR, sqlite } from '../db/connection.js';
 import { LIKE_TEXT, likeContains } from '../db/like.js';
-import { canAccessAll, requireAuth, requirePermission } from '../middleware/auth.js';
+import { type AuthUser, canAccessAll, HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
 import { contentDisposition } from '../middleware/security.js';
 import { encryptSecret } from '../services/system/secrets.js';
 import { connectorOf, readableAdapters } from '../plugins/index.js';
@@ -12,7 +12,7 @@ import { connectorFor, isKnownAdapter, isUpdating, jobOf, MODULE_OFF, moduleOfAd
 import { getAccount, getPortal, lastRun, LINK_ONLY, listPortals, loginSite } from '../services/portals/portal-accounts.js';
 import { nextRunFor, scheduleOf } from '../services/portals/portal-schedule.js';
 import { ensurePortalMandate } from '../services/suppliers/mandates.js';
-import { COMMISSION_ROWS, portalTotals, commissionFilter } from '../services/contracts/commissions.js';
+import { commissionFilter, commissionRows, portalTotals } from '../services/contracts/commissions.js';
 import { portalRowFilter, portalRowOrigin, scopeOf } from '../services/clients/data-scope.js';
 import { portalPlansOf } from '../services/portals/portal-plans.js';
 import { sendStoredFile } from '../services/files/stored-files.js';
@@ -151,6 +151,12 @@ portalRouter.get('/:portalId/job', (req, res) => {
 
 // ---------------- Pratiche dal portale ----------------
 
+/**
+ * Riga da controllare: senza pratica, con quella che può essere la stessa sotto un altro codice (la segna il modulo del portale).
+ * Un agente la vede così solo se la pratica indicata è di un suo cliente: altrimenti saprebbe che un altro la segue.
+ */
+const toCheck = (user: AuthUser) => `pc.contract_id IS NULL AND EXISTS (SELECT 1 FROM contracts kc WHERE kc.id = pc.check_contract_id${canAccessAll(user) ? '' : ` AND kc.assigned_agent_id = ${Number(user.id)}`})`;
+
 portalRouter.get('/contracts', (req, res) => {
   const user = req.user!;
   const all = canAccessAll(user);
@@ -166,6 +172,7 @@ portalRouter.get('/contracts', (req, res) => {
   const countParams = [...params];
   const group = String(req.query.group || '');
   if (['ko', 'storno', 'lavorazione', 'fatturare', 'pagato'].includes(group)) { where.push('portal_group(pc.stato) = ?'); params.push(group); }
+  if (group === 'controllo') where.push(toCheck(user));
   const q = String(req.query.q || '').trim().toLowerCase();
   if (q) {
     where.push(`(LOWER(COALESCE(pc.ragione_sociale,'')) ${LIKE_TEXT} OR LOWER(COALESCE(pc.pod_pdr,'')) ${LIKE_TEXT} OR LOWER(COALESCE(pc.contract_code,'')) ${LIKE_TEXT} OR LOWER(COALESCE(pc.cf_piva,'')) ${LIKE_TEXT})`);
@@ -178,8 +185,12 @@ portalRouter.get('/contracts', (req, res) => {
       `SELECT pc.id, pc.contract_code as contractCode, pc.data_contratto as dataContratto, pc.ragione_sociale as cliente, pc.cf_piva as cfPiva,
               pc.gestore, pc.profilo, pc.tipologia, pc.offerta, pc.pod_pdr as podPdr, pc.stato, pc.previous_stato as statoPrecedente,
               pc.status_changed_at as statoCambiatoIl, pc.esito_partner as esitoPartner, pc.note, pc.provvigione, pc.data_pagamento as dataPagamento,
-              pc.client_id as clientId, pc.contract_id as contractId, pc.last_seen_at as lastSeenAt, u.full_name as agente, p.name as portale, ${portalRowOrigin('pc')} as origin
+              pc.client_id as clientId, pc.contract_id as contractId, pc.last_seen_at as lastSeenAt, u.full_name as agente, p.name as portale, ${portalRowOrigin('pc')} as origin,
+              k.id as checkContractId, k.client_id as checkClientId, k.crm_contract_code as checkCode, k.sign_date as checkDate, k.status as checkStatus,
+              kcl.display_name as checkClient, ku.full_name as checkAgent
        FROM portal_contracts pc JOIN users u ON u.id = pc.user_id JOIN portals p ON p.id = pc.portal_id
+       LEFT JOIN contracts k ON k.id = pc.check_contract_id AND ${toCheck(user)}
+       LEFT JOIN clients kcl ON kcl.id = k.client_id LEFT JOIN users ku ON ku.id = k.assigned_agent_id
        WHERE ${where.join(' AND ')}
        ORDER BY COALESCE(pc.status_changed_at, '') DESC, COALESCE(pc.data_contratto, '') DESC
        LIMIT 2000`
@@ -193,11 +204,49 @@ portalRouter.get('/contracts', (req, res) => {
          SUM(CASE WHEN portal_group(stato) = 'fatturare' THEN 1 ELSE 0 END) as fatturare,
          SUM(CASE WHEN portal_group(stato) = 'pagato' THEN 1 ELSE 0 END) as pagato,
          SUM(CASE WHEN portal_group(stato) = 'lavorazione' THEN 1 ELSE 0 END) as lavorazione,
+         SUM(CASE WHEN ${toCheck(user)} THEN 1 ELSE 0 END) as controllo,
          COUNT(*) as totale
        FROM portal_contracts pc WHERE NOT portal_is_pay(tipologia) AND ${countWhere.join(' AND ')}`
     )
     .get(...countParams);
   res.json({ rows, counts });
+});
+
+/**
+ * Risposta dell'utente su una riga da controllare. La stessa pratica: la riga si collega a quella indicata, che tiene il suo codice, e le
+ * letture seguenti la aggiornano. Un'altra: la pratica nasce alla prossima lettura, come per ogni riga nuova. In tutti e due i casi non si chiede più.
+ * La pagina manda la pratica che mostrava: se intanto una lettura ne ha indicata un'altra, la risposta non vale per quella.
+ */
+portalRouter.post('/contracts/:id/check', (req, res) => {
+  const user = req.user!;
+  const same = req.body?.same;
+  if (typeof same !== 'boolean') throw new HttpError(400, 'Indica se è la stessa pratica o un\'altra', { field: 'same' });
+  inTransaction(() => {
+    const row = sqlite
+      .prepare(
+        `SELECT pc.id, k.id as contractId, k.client_id as clientId, k.commodity, ${toCheck(user)} as open FROM portal_contracts pc LEFT JOIN contracts k ON k.id = pc.check_contract_id
+         WHERE pc.id = ?${canAccessAll(user) ? '' : ' AND pc.user_id = ?'}`
+      )
+      .get(Number(req.params.id), ...(canAccessAll(user) ? [] : [user.id])) as { id: number; contractId: number | null; clientId: number; commodity: string; open: number } | undefined;
+    if (!row) throw new HttpError(404, 'Riga del portale non trovata');
+    // Stessa risposta se la pratica indicata è di un cliente che l'utente non vede
+    if (!row.open || req.body.checkContractId !== row.contractId) throw new HttpError(409, 'Questa riga non è più da controllare: aggiorna la pagina');
+    const now = new Date().toISOString();
+    if (same) {
+      // Due righe presenti insieme sullo stesso portale sono due pratiche; una pratica luce e gas ne ha una per tipo
+      const taken = sqlite
+        .prepare(
+          `SELECT 1 FROM portal_contracts pc JOIN portal_contracts o ON o.portal_id = pc.portal_id AND o.user_id = pc.user_id AND o.id <> pc.id
+           WHERE pc.id = ? AND o.contract_id = ? AND o.last_seen_at >= pc.first_seen_at AND (? <> 'DUAL' OR LOWER(COALESCE(o.tipologia, '')) = LOWER(COALESCE(pc.tipologia, '')))`
+        )
+        .get(row.id, row.contractId, row.commodity);
+      if (taken) throw new HttpError(409, 'La pratica indicata è già collegata a un\'altra riga dello stesso accesso al portale: questa è un\'altra pratica');
+      sqlite.prepare('UPDATE portal_contracts SET contract_id = ?, client_id = ?, check_contract_id = NULL, checked_at = ? WHERE id = ?').run(row.contractId, row.clientId, now, row.id);
+    } else {
+      sqlite.prepare('UPDATE portal_contracts SET check_contract_id = NULL, checked_at = ? WHERE id = ?').run(now, row.id);
+    }
+  });
+  res.json({ ok: true });
 });
 
 // ---------------- Provvigioni ----------------
@@ -207,13 +256,13 @@ portalRouter.get('/commissions', (req, res) => {
   const all = canAccessAll(user);
   const agent = Number(req.query.agentId);
   const chosen = scopeOf(req);
-  const scope = (all ? (agent ? 'user_id = ?' : '1=1') : 'user_id = ?') + commissionFilter(chosen);
-  const args = all ? (agent ? [agent] : []) : [user.id];
+  const rows = commissionRows(all ? agent || null : user.id);
+  const scope = `1=1${commissionFilter(chosen)}`;
   const year = String(req.query.year || new Date().getFullYear());
 
   const totals = sqlite
     .prepare(
-      `${COMMISSION_ROWS}
+      `${rows}
        SELECT
          COALESCE(SUM(CASE WHEN gruppo = 'pagato' THEN importo END),0) as pagate,
          COALESCE(SUM(CASE WHEN gruppo = 'fatturare' THEN importo END),0) as daFatturare,
@@ -223,18 +272,18 @@ portalRouter.get('/commissions', (req, res) => {
          COALESCE(SUM(CASE WHEN gruppo = 'pagato' AND substr(COALESCE(data_pagamento, ''),1,4) = ? THEN importo END),0) as pagateAnno
        FROM righe WHERE ${scope}`
     )
-    .get(year, ...args);
+    .get(year);
   const byMonth = sqlite
     .prepare(
-      `${COMMISSION_ROWS}
+      `${rows}
        SELECT substr(data_pagamento,1,7) as mese, COUNT(*) as righe, ROUND(SUM(importo),2) as importo
        FROM righe WHERE ${scope} AND data_pagamento IS NOT NULL AND gruppo = 'pagato'
        GROUP BY 1 ORDER BY 1 DESC LIMIT 24`
     )
-    .all(...args);
+    .all();
   const bySupplier = sqlite
     .prepare(
-      `${COMMISSION_ROWS}
+      `${rows}
        SELECT gestore, COUNT(*) as righe,
          ROUND(COALESCE(SUM(CASE WHEN gruppo = 'pagato' THEN importo END),0),2) as pagate,
          ROUND(COALESCE(SUM(CASE WHEN gruppo = 'fatturare' THEN importo END),0),2) as daFatturare,
@@ -242,22 +291,22 @@ portalRouter.get('/commissions', (req, res) => {
          ROUND(COALESCE(SUM(CASE WHEN gruppo = 'storno' THEN importo END),0),2) as storni
        FROM righe WHERE ${scope} GROUP BY gestore ORDER BY pagate DESC`
     )
-    .all(...args);
+    .all();
   const reversals = sqlite
     .prepare(
-      `${COMMISSION_ROWS}
+      `${rows}
        SELECT data_pagamento as data, cliente, gestore, importo FROM righe WHERE ${scope} AND gruppo = 'storno'
        ORDER BY data_pagamento DESC, cliente LIMIT 500`
     )
-    .all(...args);
+    .all();
   // Stati scritti in un modo che non si conosce: contano in lavorazione, e la pagina lo dice
   const unknownStates = sqlite
     .prepare(
-      `${COMMISSION_ROWS}
+      `${rows}
        SELECT stato, COUNT(*) as righe FROM righe WHERE ${scope} AND gruppo = 'lavorazione' AND stato IS NOT NULL AND NOT portal_known(stato)
        GROUP BY stato ORDER BY stato`
     )
-    .all(...args);
+    .all();
   const plans = portalPlansOf(agent && all ? agent : user.id, connectorOf);
   res.json({ year, totals, byMonth, bySupplier, reversals, unknownStates, plans, portals: portalTotals(all ? agent || null : user.id, chosen) });
 });

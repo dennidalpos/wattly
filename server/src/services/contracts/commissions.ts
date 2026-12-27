@@ -5,6 +5,14 @@ import { contractOrigin, portalRowFilter, portalRowOrigin, type Scope } from '..
 // I moduli si caricano dopo il database: si chiede a ogni lettura, quindi la funzione non è deterministica
 sqlite.function('portal_read', (adapter) => (connectorOf(String(adapter)) ? 1 : 0));
 
+/** Che cosa fornisce una riga del portale: 'luce', 'gas' o '' se tutte e due o non si sa. Se il tipo non lo dice, decide il codice POD/PDR. */
+const SUPPLY = `CASE
+    WHEN LOWER(pc.tipologia) LIKE '%dual%' OR (LOWER(pc.tipologia) LIKE '%gas%' AND (LOWER(pc.tipologia) LIKE '%power%' OR LOWER(pc.tipologia) LIKE '%luce%')) THEN ''
+    WHEN LOWER(pc.tipologia) LIKE '%gas%' THEN 'gas'
+    WHEN LOWER(pc.tipologia) LIKE '%power%' OR LOWER(pc.tipologia) LIKE '%luce%' OR LOWER(pc.tipologia) LIKE '%elettric%' OR pc.pod_pdr LIKE 'IT___E%' THEN 'luce'
+    WHEN LENGTH(pc.pod_pdr) = 14 AND pc.pod_pdr NOT GLOB '*[^0-9]*' THEN 'gas'
+    ELSE '' END`;
+
 /**
  * Righe con provvigione: quelle del portale, le pratiche dei mandati senza portale (D5) o di un portale che nessun
  * modulo acceso legge, e quelle senza mandato con un importo scritto a mano.
@@ -15,23 +23,53 @@ sqlite.function('portal_read', (adapter) => (connectorOf(String(adapter)) ? 1 : 
  * quell'importo non arriverà più.
  * Una pratica con una provvigione stornata conta solo tra gli storni, con importo e data suoi: né lei né le sue righe
  * del portale stanno tra pagate o KO. Lo storno è sempre un importo positivo, anche se il portale lo scrive negativo.
+ * Dopo un cambio di agente una pratica può avere le righe di più agenti dello stesso portale: per chi vede tutto conta solo quella
+ * dell'agente che la segue oggi o, se non ne ha, quella letta per ultima; le righe di uno stesso agente contano tutte. In una pratica
+ * luce e gas si sceglie per la luce e per il gas, non per POD/PDR: un codice corretto dal portale è sempre la stessa fornitura.
+ * Con `agentId` si guardano solo le righe di quell'agente: chi ha passato il cliente continua a vedere quanto gli paga il suo portale.
+ * Una riga da controllare è quasi certamente la pratica indicata: non conta se quella ha già un importo pagato o in arrivo nello stesso
+ * elenco, per la stessa fornitura. Se è KO, stornata o senza importo la riga è l'unica cifra, e conta.
  * Gli importi sono al centesimo già qui, così le somme delle parti danno sempre il totale.
  */
-export const COMMISSION_ROWS = `
-  WITH da_file AS (
-    SELECT c.id FROM contracts c JOIN portal_contracts pc ON pc.contract_id = c.id
-    WHERE c.file_updated_at IS NOT NULL AND c.status <> 'BOZZA'
-    GROUP BY c.id HAVING c.file_updated_at > MAX(pc.last_seen_at)
+export const commissionRows = (agentId: number | null) => `
+  WITH indicate AS (
+    -- indicata: la pratica della riga o, se è da controllare, quella che può essere la stessa
+    SELECT pc.*, k.id as indicata, k.assigned_agent_id as seguita_da, COALESCE(k.commodity = 'DUAL', 0) as dual, ${SUPPLY} as tipo,
+           CASE WHEN pc.contract_id IS NOT NULL THEN k.status END as stato_pratica, CASE WHEN pc.contract_id IS NOT NULL THEN k.file_updated_at END as file_updated_at
+    FROM portal_contracts pc LEFT JOIN contracts k ON k.id = COALESCE(pc.contract_id, pc.check_contract_id)
+  ), fornite AS (
+    -- Con una riga luce e gas insieme non si può dividere: la pratica resta intera
+    SELECT *, CASE WHEN dual AND NOT MAX(contract_id IS NOT NULL AND tipo = '') OVER (PARTITION BY indicata, portal_id) THEN tipo ELSE '' END as fornitura,
+           -- Una fornitura già collegata e l'altra ancora da controllare: l'agente ha detto che la pratica è questa, per l'altra vale la sua riga
+           contract_id IS NOT NULL OR (dual AND tipo <> '' AND MAX(contract_id IS NOT NULL) OVER (PARTITION BY indicata, portal_id, user_id)
+             AND NOT MAX(contract_id IS NOT NULL) OVER (PARTITION BY indicata, portal_id, user_id, tipo)) as sua
+    FROM indicate
+  ), lette AS (
+    SELECT *, CASE WHEN contract_id IS NULL THEN user_id ELSE FIRST_VALUE(user_id) OVER (PARTITION BY indicata, portal_id, sua, fornitura
+             ORDER BY user_id = seguita_da DESC, last_seen_at DESC, id DESC) END as titolare,
+           MAX(last_seen_at) OVER (PARTITION BY contract_id, user_id) as letta,
+           -- Righe passate con il portafoglio: quella con il codice di prima, sparita prima che arrivasse la nuova, non si somma. Uno storno resta
+           contract_id IS NOT NULL AND pod_pdr IS NOT NULL AND COALESCE(portal_group(stato), '') <> 'storno' AND last_seen_at < FIRST_VALUE(first_seen_at) OVER (
+             PARTITION BY contract_id, portal_id, user_id, pod_pdr, LOWER(tipologia) ORDER BY last_seen_at DESC, id DESC) as sostituita
+    FROM fornite
+  ), da_file AS (
+    SELECT contract_id as id FROM lette
+    WHERE file_updated_at IS NOT NULL AND stato_pratica <> 'BOZZA' AND user_id = titolare
+    GROUP BY contract_id HAVING MAX(file_updated_at) > MAX(last_seen_at)
   ), stornate AS (
     SELECT id FROM contracts WHERE commission_reversed IS NOT NULL AND status <> 'BOZZA'
-  ), righe AS (
+  ), tutte AS (
     SELECT user_id, gestore, ragione_sociale as cliente, stato,
            CASE WHEN portal_group(stato) = 'storno' THEN ABS(ROUND(provvigione, 2)) ELSE ROUND(provvigione, 2) END as importo,
            -- Per uno storno conta il giorno in cui lo stato è cambiato; la data di pagamento è quella di prima
            CASE WHEN portal_group(stato) = 'storno' THEN COALESCE(date(status_changed_at, 'localtime'), data_pagamento) ELSE data_pagamento END as data_pagamento,
-           portal_group(stato) as gruppo, ${portalRowOrigin('portal_contracts')} as origine
-    FROM portal_contracts
-    WHERE contract_id IS NULL OR (contract_id NOT IN (SELECT id FROM da_file) AND contract_id NOT IN (SELECT id FROM stornate))
+           portal_group(stato) as gruppo, ${portalRowOrigin('lette')} as origine, contract_id as pratica,
+           CASE WHEN contract_id IS NULL THEN indicata END as da_controllare, fornitura
+    FROM lette
+    WHERE ${agentId === null ? 'user_id = titolare' : `user_id = ${Number(agentId)}`} AND NOT sostituita
+      AND (contract_id IS NULL OR (contract_id NOT IN (SELECT id FROM stornate)
+        AND CASE WHEN user_id = titolare THEN contract_id NOT IN (SELECT id FROM da_file)
+          ELSE stato_pratica = 'BOZZA' OR COALESCE(file_updated_at, '') <= letta END))
     UNION ALL
     SELECT c.assigned_agent_id, c.supplier_name, (SELECT cl.display_name FROM clients cl WHERE cl.id = c.client_id), NULL,
            ROUND(CASE WHEN c.commission_reversed IS NOT NULL THEN ABS(c.commission_reversed)
@@ -43,12 +81,12 @@ export const COMMISSION_ROWS = `
                 WHEN c.status = 'KO' THEN 'ko'
                 WHEN c.status = 'PAGATO' OR c.commission_paid > 0 THEN 'pagato'
                 WHEN c.status = 'DA_FATTURARE' THEN 'fatturare'
-                ELSE 'lavorazione' END, ${contractOrigin('c')}
+                ELSE 'lavorazione' END, ${contractOrigin('c')}, c.id, NULL, ''
     FROM contracts c
     LEFT JOIN agent_mandates m ON m.id = c.mandate_id
     LEFT JOIN agencies a ON a.id = m.agency_id
     LEFT JOIN portals p ON p.id = a.portal_id
-    WHERE c.status <> 'BOZZA' AND (c.commission_reversed IS NOT NULL OR (
+    WHERE c.status <> 'BOZZA'${agentId === null ? '' : ` AND c.assigned_agent_id = ${Number(agentId)}`} AND (c.commission_reversed IS NOT NULL OR (
       NOT (c.status IN ('CHIUSO', 'SUPERATO') AND COALESCE(c.commission_paid, 0) <= 0)
         AND (m.id IS NOT NULL OR c.commission_paid IS NOT NULL OR c.commission_expected IS NOT NULL)
         AND (c.id IN (SELECT id FROM da_file)
@@ -56,6 +94,12 @@ export const COMMISSION_ROWS = `
             AND (p.id IS NULL OR p.adapter = 'solo-link' OR NOT portal_read(p.adapter)
               -- Modulo riacceso: il file vale finché il portale non è stato letto di nuovo per l'agente della pratica
               OR c.file_updated_at > COALESCE((SELECT MAX(pc.last_seen_at) FROM portal_contracts pc WHERE pc.user_id = c.assigned_agent_id AND pc.portal_id = p.id), ''))))))
+  ), con_importo AS (
+    SELECT DISTINCT pratica, fornitura FROM tutte WHERE pratica IS NOT NULL AND gruppo IN ('pagato', 'fatturare', 'lavorazione') AND importo <> 0
+  ), righe AS (
+    -- Fornitura '': tutta la pratica, da una parte o dall'altra
+    SELECT * FROM tutte WHERE da_controllare IS NULL OR CASE WHEN fornitura = '' THEN da_controllare NOT IN (SELECT pratica FROM con_importo)
+      ELSE da_controllare NOT IN (SELECT pratica FROM con_importo WHERE fornitura = '') AND da_controllare || fornitura NOT IN (SELECT pratica || fornitura FROM con_importo) END
   )`;
 
 /** Filtro sulle `righe` per il portale o mandato scelto. */
@@ -65,14 +109,14 @@ export const commissionFilter = (scope: Scope) => (scope ? ` AND origine = '${sc
 export function commissionSummary(agentId: number | null, scope: Scope = null): { paid: number; expected: number; reversed: number; lastReversal: string | null; paidBySupplier: Map<string, number> } {
   const rows = sqlite
     .prepare(
-      `${COMMISSION_ROWS}
+      `${commissionRows(agentId)}
        SELECT gestore, SUM(CASE WHEN gruppo = 'pagato' THEN importo END) as pagate,
          SUM(CASE WHEN gruppo IN ('fatturare', 'lavorazione') THEN importo END) as attese,
          SUM(CASE WHEN gruppo = 'storno' THEN importo END) as stornate,
          MAX(CASE WHEN gruppo = 'storno' THEN data_pagamento END) as ultimo
-       FROM righe WHERE ${agentId === null ? '1=1' : 'user_id = ?'}${commissionFilter(scope)} GROUP BY gestore`
+       FROM righe WHERE 1=1${commissionFilter(scope)} GROUP BY gestore`
     )
-    .all(...(agentId === null ? [] : [agentId])) as Array<{ gestore: string | null; pagate: number | null; attese: number | null; stornate: number | null; ultimo: string | null }>;
+    .all() as Array<{ gestore: string | null; pagate: number | null; attese: number | null; stornate: number | null; ultimo: string | null }>;
   // Il portale può scrivere il fornitore in modo diverso dal catalogo: vale il nome più usato sulle pratiche collegate
   const names = new Map((sqlite
     .prepare(
@@ -120,9 +164,9 @@ export function affiliationFigures(agentId: number | null): { total: Affiliation
     const origin = (column: string) => (byOrigin ? column : "''");
     // Somme in centesimi interi: con i decimali del database un totale potrebbe differire dalle sue parti
     const amounts = sqlite
-      .prepare(`${COMMISSION_ROWS} SELECT ${origin('origine')} as k, gruppo, COUNT(*) as n, SUM(CAST(ROUND(COALESCE(importo, 0) * 100) AS INTEGER)) as cents, MAX(data_pagamento) as last
-        FROM righe WHERE ${mine('user_id')} AND gruppo IS NOT NULL GROUP BY 1, 2`)
-      .all(...args) as Array<{ k: string; gruppo: keyof typeof FIGURES; n: number; cents: number; last: string | null }>;
+      .prepare(`${commissionRows(agentId)} SELECT ${origin('origine')} as k, gruppo, COUNT(*) as n, SUM(CAST(ROUND(COALESCE(importo, 0) * 100) AS INTEGER)) as cents, MAX(data_pagamento) as last
+        FROM righe WHERE gruppo IS NOT NULL GROUP BY 1, 2`)
+      .all() as Array<{ k: string; gruppo: keyof typeof FIGURES; n: number; cents: number; last: string | null }>;
     for (const r of amounts) {
       const figure = { amount: r.cents / 100, rows: r.n };
       if (r.gruppo === 'storno') at(r.k).reversed = { ...figure, last: r.last };

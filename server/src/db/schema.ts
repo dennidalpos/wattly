@@ -535,7 +535,9 @@ export const portalContracts = sqliteTable(
     firstSeenAt: text('first_seen_at').notNull(),
     lastSeenAt: text('last_seen_at').notNull(),
     statusChangedAt: text('status_changed_at'),
-    previousStato: text('previous_stato')
+    previousStato: text('previous_stato'),
+    checkContractId: integer('check_contract_id').references(() => contracts.id, { onDelete: 'set null' }), // da controllare: pratica con un altro codice che può essere la stessa
+    checkedAt: text('checked_at') // l'utente ha risposto: la riga non si segnala più
   },
   (t) => [
     uniqueIndex('portal_contracts_line').on(t.portalId, t.userId, t.lineKey),

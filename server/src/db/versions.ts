@@ -315,6 +315,18 @@ const MIGRATIONS: Migration[] = [
           UPDATE contracts SET commission_reversed = NULL, reversal_date = NULL WHERE id = NEW.id;
         END`);
     }
+  },
+  {
+    version: 20,
+    name: 'Portal rows to check: the contract they may be, after a change of agent, and when the user answered',
+    up: () => {
+      // Vuote sulle righe già lette: le segna il modulo del portale alla prossima lettura, solo se la riga non ha una pratica
+      const have = new Set((sqlite.prepare('PRAGMA table_info(portal_contracts)').all() as Array<{ name: string }>).map((c) => c.name));
+      if (!have.has('check_contract_id')) sqlite.exec('ALTER TABLE portal_contracts ADD COLUMN check_contract_id INTEGER REFERENCES contracts(id) ON DELETE SET NULL');
+      if (!have.has('checked_at')) sqlite.exec('ALTER TABLE portal_contracts ADD COLUMN checked_at TEXT');
+      // I totali delle provvigioni cercano le righe di ogni pratica: senza, con qualche migliaio di pratiche serve quasi un secondo
+      sqlite.exec('CREATE INDEX IF NOT EXISTS idx_pc_contract ON portal_contracts(contract_id)');
+    }
   }
 ];
 

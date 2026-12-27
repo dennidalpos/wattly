@@ -10,7 +10,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_scope_'));
 process.env.APP_DATA_DIR = dir;
 const { sqlite } = await import('../src/db/connection.js');
 const S = await import('../src/services/clients/data-scope.js');
-const { affiliationFigures, COMMISSION_ROWS, commissionFilter, commissionSummary, portalTotals } = await import('../src/services/contracts/commissions.js');
+const { affiliationFigures, commissionFilter, commissionRows, commissionSummary, portalTotals } = await import('../src/services/contracts/commissions.js');
 const { toHandle } = await import('../src/routes/dashboard.js');
 const { portalPlansOf } = await import('../src/services/portals/portal-plans.js');
 
@@ -75,7 +75,7 @@ test('la somma delle voci è uguale a "Tutti": pratiche, righe di portale, provv
   assert.equal(sum((k) => commissionSummary(null, k).paid), commissionSummary(null).paid);
   assert.equal(sum((k) => portalTotals(null, k).reduce((n, t) => n + t.importo, 0)), 240);
   assert.equal(commissionSummary(null, 'diretti').paid, 34 - 2, 'la pratica già tra le righe del portale non si conta due volte');
-  assert.equal(count(`${COMMISSION_ROWS} SELECT COUNT(*) n FROM righe WHERE user_id = ${ids.bruno}${commissionFilter(`a:${ids.agency}`)}`), 0, 'la scelta si aggiunge ai permessi');
+  assert.equal(count(`${commissionRows(ids.bruno)} SELECT COUNT(*) n FROM righe WHERE 1=1${commissionFilter(`a:${ids.agency}`)}`), 0, 'la scelta si aggiunge ai permessi');
 });
 
 test('pratiche KO da gestire: la somma delle voci è uguale a "Tutti"', () => {
@@ -170,7 +170,7 @@ test('righe del portale: «Non pagato» è in lavorazione e una riga RID vale co
     assert.deepEqual(await amounts('group=lavorazione'), [1, 10, 20, 40]);
     assert.deepEqual([await amounts('group=ko'), await amounts('group=fatturare')], [[7], [5]]);
     assert.equal((await amounts('includePay=1')).length, rows.length);
-    assert.deepEqual((await get('/portal/contracts')).counts, { ko: 1, storno: 0, fatturare: 1, pagato: 1, lavorazione: 4, totale: 7 });
+    assert.deepEqual((await get('/portal/contracts')).counts, { ko: 1, storno: 0, fatturare: 1, pagato: 1, lavorazione: 4, controllo: 0, totale: 7 });
     const today = await get('/dashboard/today');
     assert.deepEqual([today.koCount, today.changes.length, today.openOnPortal], [1, 7, 4]);
     const { paid, expected } = commissionSummary(admin);

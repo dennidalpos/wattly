@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, can } from '../api/client';
 import { OriginTag } from '../context/ScopeContext';
 import { ColumnPicker } from '../components/ui/ColumnPicker';
-import { choiceClass, DataTable, LoadError, SearchInput, useDataTable, type DataColumn, InfoTip, cardClass } from '../components/ui';
+import { Button, choiceClass, DataTable, LoadError, Notice, SearchInput, useDataTable, useToast, type DataColumn, InfoTip, cardClass } from '../components/ui';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { PortalEmptyHint } from '../components/suppliers/PortalEmptyHint';
+import { statusLabel } from '../components/records/StatusBadge';
 
 type PortalCol = 'cliente' | 'gestore' | 'offerta' | 'podPdr' | 'dataContratto' | 'stato' | 'esito' | 'provvigione' | 'agente';
 import { useAuth } from '../context/AuthContext';
@@ -36,6 +37,14 @@ interface Row {
   clientId: number | null;
   agente: string;
   portale: string;
+  /** Riga da controllare: la pratica che può essere la stessa sotto un altro codice. null se non c'è niente da decidere. */
+  checkContractId: number | null;
+  checkClientId: number | null;
+  checkCode: string | null;
+  checkDate: string | null;
+  checkStatus: string | null;
+  checkClient: string | null;
+  checkAgent: string | null;
 }
 
 const GROUPS = [
@@ -46,6 +55,7 @@ const GROUPS = [
   { key: 'fatturare', label: tr('Da fatturare') },
   { key: 'pagato', label: tr('Pagate') }
 ];
+const CHECK_GROUP = { key: 'controllo', label: tr('Da controllare') };
 
 export function statoTone(stato: string | null): string {
   const group = portalGroup(stato);
@@ -54,6 +64,24 @@ export function statoTone(stato: string | null): string {
   if (group === 'pagato') return 'bg-emerald-100 text-emerald-800';
   if (group === 'fatturare') return 'bg-sky-100 text-brand';
   return 'bg-sky-100 text-brand';
+}
+
+/** Sotto il nome del cliente, così si vede con qualsiasi scelta di colonne: la pratica indicata e le due risposte. */
+function CheckRow({ row, busy, onAnswer }: { row: Row; busy: boolean; onAnswer: (row: Row, same: boolean) => void }) {
+  const about = [row.checkCode && tr('codice {{code}}', { code: row.checkCode }), row.checkDate && fmtDate(row.checkDate), row.checkStatus && statusLabel(row.checkStatus), row.checkAgent].filter(Boolean).join(' · ');
+  return (
+    <div className="mt-1.5 max-w-sm space-y-1.5 text-xs font-normal">
+      <span className="inline-block px-2 py-0.5 rounded font-semibold bg-amber-100 text-amber-800">{tr('Da controllare')}</span>
+      <div className="wrap-anywhere">
+        {tr('Pratica già in archivio:')} <Link to={`/clienti/${row.checkClientId}/pratiche?pratica=${row.checkContractId}`} className="font-semibold text-brand tap-link hover:underline">{row.checkClient}</Link>
+        {about && <span className="text-muted"> · {about}</span>}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button size="xs" disabled={busy} onClick={() => onAnswer(row, true)}>{tr('È la stessa pratica')}</Button>
+        <Button size="xs" disabled={busy} onClick={() => onAnswer(row, false)}>{tr('È un\'altra pratica')}</Button>
+      </div>
+    </div>
+  );
 }
 
 export function PortalContractsPage() {
@@ -70,6 +98,8 @@ export function PortalContractsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
+  const [answering, setAnswering] = useState(false);
+  const toast = useToast();
   const showAgent = can(user, 'clients.all');
 
   useEffect(() => {
@@ -82,11 +112,26 @@ export function PortalContractsPage() {
       api<{ rows: Row[]; counts: Record<string, number> }>(`/api/portal/contracts?${qs}`)
         .then((r) => { if (!stale) { setRows(r.rows); setCounts(r.counts || {}); setError(''); } })
         .catch((e) => { if (!stale) setError((e as Error).message); })
-        .finally(() => { if (!stale) setLoading(false); });
+        .finally(() => { if (!stale) { setLoading(false); setAnswering(false); } });
     }, 250);
     return () => { stale = true; clearTimeout(t); };
   }, [group, q, lastFinishedAt, retry]);
 
+  const answer = useCallback(async (row: Row, same: boolean) => {
+    setAnswering(true);
+    try {
+      await api(`/api/portal/contracts/${row.id}/check`, { method: 'POST', body: JSON.stringify({ same, checkContractId: row.checkContractId }) });
+      toast.success(same ? tr('Riga collegata: i prossimi aggiornamenti dal portale seguono questa pratica') : tr('La pratica nuova si crea al prossimo aggiornamento dal portale'));
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+    // Anche con un errore: la riga può essere già stata decisa altrove. I pulsanti tornano con l'elenco nuovo
+    setRetry((n) => n + 1);
+  }, [toast, setRetry]);
+
+  const toCheck = counts.controllo ?? 0;
+  // Finita l'ultima, il gruppo resta visibile finché è quello scelto
+  const groups = toCheck > 0 || group === CHECK_GROUP.key ? [...GROUPS, CHECK_GROUP] : GROUPS;
   const countFor = (k: string) => (k === '' ? counts.totale : counts[k]) ?? 0;
 
   // Tabella unica (lotto v13): chiave 'portal-contracts' mantenuta per colonne e ordinamento salvati
@@ -97,6 +142,7 @@ export function PortalContractsPage() {
         <>
           {r.clientId ? <Link to={`/clienti/${r.clientId}`} className="font-semibold text-brand tap-link hover:underline">{r.cliente}</Link> : <span className="font-semibold">{r.cliente}</span>}
           <div className="text-xs text-muted">{[r.contractCode, r.cfPiva].filter(Boolean).join(' · ')}</div>
+          {r.checkContractId != null && <CheckRow row={r} busy={answering} onAnswer={answer} />}
         </>
       )
     },
@@ -119,13 +165,13 @@ export function PortalContractsPage() {
       render: (r) => <>{fmtEuro(r.provvigione)}{r.dataPagamento && <div className="text-xs text-muted">{tr('pagata {{dataPagamento}}', { dataPagamento: fmtDate(r.dataPagamento) })}</div>}</>
     },
     { key: 'agente', label: tr('Agente'), defaultVisible: showAgent, className: 'text-slate-600', sortValue: (r) => r.agente || '', render: (r) => r.agente }
-  ], [showAgent]);
+  ], [showAgent, answering, answer]);
   const table = useDataTable({ rows, columns, rowKey: (r) => r.id, persistKey: 'portal-contracts', defaultSort: { key: 'dataContratto', dir: 'desc' } });
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        {GROUPS.map((g) => (
+        {groups.map((g) => (
           <button
             key={g.key}
             onClick={() => setGroup(g.key)}
@@ -143,6 +189,12 @@ export function PortalContractsPage() {
           {tr('Ultimo aggiornamento:')} {linked.map((p) => (linked.length > 1 ? `${p.name} ${fmtDateTime(p.account!.lastSyncAt)}` : fmtDateTime(p.account!.lastSyncAt))).join(' · ')}
           <InfoTip about={tr('Stato sul portale')}>{tr('Lo stato è quello del portale. Le righe di sola domiciliazione (Pay) sono nascoste.')}</InfoTip>
         </div>
+      )}
+
+      {toCheck > 0 && !error && (
+        <Notice tone="warning" role="status" title={toCheck === 1 ? tr('1 riga da controllare') : tr('{{n}} righe da controllare', { n: toCheck })}>
+          <p className="mt-1">{tr('Sulla stessa fornitura c\'è già una pratica con il codice di un altro agente: può essere la stessa dopo un cambio di agente. Finché non rispondi non nasce una pratica nuova e il suo importo non si conta due volte.')}</p>
+        </Notice>
       )}
 
       {error ? <LoadError message={error} onRetry={() => setRetry(retry + 1)} /> : <div className={`${cardClass} overflow-hidden`}>
