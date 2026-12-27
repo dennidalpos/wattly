@@ -307,6 +307,14 @@ L'accesso al gestionale e l'accesso al portale sono separati:
      pubblicano si aggiornano di conseguenza. I documenti si possono anche caricare a mano: il fornitore si
      sceglie dal catalogo fornitori (*Mandati e portali → Fornitori*).
 
+Come si leggono le righe del portale:
+
+- *Non pagato*, *mai pagato* e *impagato* contano come *in lavorazione*, non come pagate; le righe di sola domiciliazione (*Pay* o *RID*) seguono la stessa regola in tutti gli elenchi e i totali.
+- Un motivo KO scritto a mano resta: quello del portale si legge nell'esito.
+- Una pratica eliminata in Wattly non torna con l'aggiornamento successivo: la sua riga resta in *Stato sul portale*. Se si elimina l'intero cliente, invece, può tornare: la conferma lo dice.
+- Telefonia, SDD e servizi restano solo in *Stato sul portale*, senza creare pratiche.
+- Se manca il file di una pagina, il portale risulta *Aggiornato con avvisi* e l'errore dice quale; il resto si aggiorna.
+
 Percorsi delle pagine e sezioni della modulistica sono facoltativi per ciascun portale (*Mandati e portali → Portali*): un campo vuoto usa il valore del connettore, *Tutte le sezioni della modulistica* le scarica tutte.
 
 La sincronizzazione **legge soltanto**: non inserisce contratti e non modifica nulla sul portale. Gli accessi con codice di
