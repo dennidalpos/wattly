@@ -313,16 +313,18 @@ async function broken() {
     sql(DATA, (db) => db.prepare("UPDATE suppliers SET rules_json = json_set(rules_json, '$.sources', json(?)) WHERE slug = 'buona'").run(JSON.stringify([null, 3, { file: 'a.pdf' }, source('2026-01-01')[0]])));
     const saved = await A.call('GET', '/api/suppliers');
     check(saved.status === 200 && saved.body.suppliers[0].sources.items.length === 1, 'fonti rovinate nel database: la pagina si apre lo stesso', String(saved.status));
-    // Riacceso dopo la correzione
-    put(DATA, 'chiude', good);
+    // Riacceso dopo la correzione. Ogni modulo lascia un segno quando il suo codice parte: quelli spenti da Wattly non devono più partire
+    const signed = (code) => `import fs from 'node:fs'; fs.writeFileSync(new URL('./partito', import.meta.url), ''); ${code}`;
+    const ran = (id) => fs.existsSync(path.join(DATA, 'moduli', id, 'partito'));
+    put(DATA, 'chiude', signed(good));
+    for (const id of ['attesa', 'ciclo']) put(DATA, id, signed(LOADED[id][0]));
     list = (await turn(A, 'chiude', true)).body;
     check(find(list, 'chiude').enabled && !find(list, 'chiude').reason, 'spento da Wattly: corretto, si può riaccendere');
     await srv.stop();
-    const t0 = Date.now();
     srv = startOrderly(DATA, 3441, ON);
     await srv.ready();
     list = await modulesOf(await again(srv, 'Rotti/1.0'));
-    check(find(list, 'chiude').active && find(list, 'ciclo').reason && Date.now() - t0 < 15_000, 'avvio dopo: chi non finiva non rallenta più, quello corretto funziona', `${Date.now() - t0} ms`);
+    check(find(list, 'chiude').active && ran('chiude') && find(list, 'ciclo').reason && !ran('ciclo') && !ran('attesa'), 'avvio dopo: chi non finiva non parte più, quello corretto funziona', JSON.stringify(['chiude', 'ciclo', 'attesa'].map(ran)));
   } finally { await srv.stop(); await removeData(DATA); }
 }
 
