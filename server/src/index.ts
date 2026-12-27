@@ -84,6 +84,7 @@ async function shutdown() {
   if (server) {
     const running = server;
     const wait = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
+    running.keepAliveTimeout = 1; // finita l'ultima richiesta la connessione si chiude, non resta aperta ad aspettarne altre
     await Promise.race([new Promise<void>((resolve) => { running.close(() => resolve()); }), wait(10_000), hurried]);
     running.closeAllConnections();
     await Promise.race([templatesReady(), wait(40_000), hurried]);
@@ -178,6 +179,8 @@ async function bootstrap() {
   const passphrase = process.env.HTTPS_PASSPHRASE ?? (fs.existsSync(passFile) ? fs.readFileSync(passFile, 'utf8').trim() : undefined);
   const useHttps = fs.existsSync(pfxPath);
   server = useHttps ? https.createServer({ pfx: fs.readFileSync(pfxPath), passphrase }, app) : http.createServer(app);
+  // Dopo 5 secondi (il valore di Node) il server chiude una connessione ferma: se la richiesta successiva parte in quel momento, si perde
+  server.keepAliveTimeout = 65_000;
   // Senza questo l'errore finirebbe tra quelli non gestiti (logging.ts), e il processo uscirebbe come se fosse andato tutto bene
   server.once('error', fatal);
   server.listen(PORT, HOST, () => {
