@@ -8,5 +8,6 @@
     "module": "ESNext",
     "moduleResolution": "bundler"
   },
-  "include": ["src/**/*.ts", "../shared/src/**/*.ts"]
+  "include": ["src/**/*.ts", "../shared/src/**/*.ts"],
+  "exclude": ["src/private"]
 }

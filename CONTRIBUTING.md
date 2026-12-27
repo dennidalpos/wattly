@@ -26,7 +26,6 @@ other than 3000.
   and waits for the element it reads, not just for the page address. One group per processor is open at a time: `GRUPPI_INSIEME=4` gives the pace of
   the GitHub runners. A wait that times out prints what the page was showing and the requests still pending.
   After opening a side panel, wait for the panel itself: the list behind it can have a filter with the same label as a field, such as *Stato*, and the test would change that one.
-- To run one browser test on an installation with private modules, set `WATTLY_NO_PRIVATE=1` first, as `npm run verifica` does: `tests/ui_e2e.mjs` expects an installation without PDA templates.
 - Do not take screenshots or start other test browsers during `npm run verifica`: its last step counts the temporary folders left behind and would report yours. If browser waits time out,
   run it again with a lower `VERIFICA_PARALLELE`. If the browser closes or a page crashes, the test stops at once with `browser chiuso` or `pagina del browser caduta`.
 - The GitHub runners use Windows in English: a check on a text that follows the Windows language (the start window, `scripts/windows/avvia_installato.mjs`) must accept both.

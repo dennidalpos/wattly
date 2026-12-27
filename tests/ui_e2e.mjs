@@ -2454,7 +2454,7 @@ try {
 
     group('Da una base vuota', async () => {
       const dir = tempDataDir('wattly_vuota_');
-      const empty = startServer(dir, 3432, { WATTLY_NO_PRIVATE: '1' });
+      const empty = startServer(dir, 3432);
       try {
         await empty.ready();
         const E = await adminSession(empty.base, 'UiTest/1.0');
@@ -2625,7 +2625,7 @@ try {
 
     group('Mandati, regole e PDA di una pratica', async () => {
       const dir = tempDataDir('wattly_mandati_');
-      const own = startServer(dir, 3433, { WATTLY_NO_PRIVATE: '1' });
+      const own = startServer(dir, 3433);
       try {
         await own.ready();
         const E = await adminSession(own.base, 'UiTest/1.0');
@@ -2803,7 +2803,7 @@ try {
       fs.mkdirSync(path.join(dir, 'moduli', 'cartella-vuota'));
       fs.writeFileSync(path.join(folder, 'modulo.json'), JSON.stringify({ id: 'prova', name: 'Modulo Prova', version: '1.2.3', wattly: '1.0.0', description: 'Fatto per la prova.' }));
       fs.writeFileSync(path.join(folder, 'index.js'), "export default { suppliers: [{ slug: 'inventato', name: 'Inventato', rules: { allowedProfiles: ['PRIVATE'], allowedOperations: ['SWITCH'], maxAgeYears: 80 } }] };");
-      const start = () => startOrderly(dir, 3443, { WATTLY_NO_PRIVATE: '', WATTLY_NO_LEGACY: '1' });
+      const start = () => startOrderly(dir, 3443, { WATTLY_NO_PRIVATE: '' });
       let own = start();
       try {
         await own.ready();

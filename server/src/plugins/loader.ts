@@ -10,7 +10,6 @@ import { pathToFileURL } from 'node:url';
 import { APP_ROOT, MODULES_DIR, sqlite } from '../db/connection.js';
 import { isRuleSource, readRuleValue, RULE_FIELD_OF } from '../../../shared/src/supplier-rule-fields.js';
 import { activeModules, type WattlyModule } from './index.js';
-import { loadLegacy } from './legacy.js';
 import { afterCode, beforeCode, settleLastStart, turnOff } from './start-guard.js';
 import { TimeOver, withTimeLimit } from './watchdog.js';
 
@@ -187,10 +186,6 @@ async function loadOne({ id, name, version }: Manifest): Promise<void> {
 
 async function loadAll(): Promise<void> {
   if (allOff()) return;
-  try {
-    const legacy = await loadLegacy();
-    if (legacy) activeModules.push(legacy);
-  } catch (e) { console.error('[Moduli] Cartella privata del programma non caricata:', e); }
   settleLastStart();
   try { fs.mkdirSync(MODULES_DIR, { recursive: true }); } catch (e) { console.error('[Moduli]', (e as Error).message); }
   const on = moduleRows().filter((m) => m.enabled);

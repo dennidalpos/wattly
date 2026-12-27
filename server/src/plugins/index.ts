@@ -14,8 +14,6 @@ export interface ActiveModule {
   name: string;
   version: string;
   plugin: WattlyModule;
-  /** TRANSITION: see `legacy.ts` */
-  builtIn?: boolean;
 }
 
 export const activeModules: ActiveModule[] = [];

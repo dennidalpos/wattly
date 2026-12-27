@@ -19,8 +19,9 @@ const run = (args, cwd = APP) => {
   if (r.status !== 0) { console.error(`Comando non riuscito: npm ${args.join(' ')}`); process.exit(r.status || 1); }
 };
 
-/** File di una cartella (o il file stesso), relativi ad APP; ciò che non esiste non conta. */
+/** File di una cartella (o il file stesso), relativi ad APP; ciò che non esiste non conta, e nemmeno i sorgenti dei moduli dell'installazione. */
 function filesIn(rel) {
+  if (rel === 'server/src/private') return [];
   const stat = fs.statSync(path.join(APP, rel), { throwIfNoEntry: false });
   if (!stat) return [];
   return stat.isDirectory() ? fs.readdirSync(path.join(APP, rel)).flatMap((name) => filesIn(`${rel}/${name}`)) : [rel];

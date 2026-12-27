@@ -8,7 +8,6 @@ import { after, test } from 'node:test';
 
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_pda_pratica_'));
 process.env.APP_DATA_DIR = DATA;
-process.env.WATTLY_NO_PRIVATE = '1';
 const { sqlite } = await import('../src/db/connection.js');
 const { initDatabase } = await import('../src/db/init.js');
 const { buildPdaData, loadPdaContext } = await import('../src/pda/pda-data.js');

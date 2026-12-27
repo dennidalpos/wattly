@@ -87,7 +87,6 @@ export async function createDemoData(admin) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  process.env.WATTLY_NO_PRIVATE = '1';
   const dir = tempDataDir('wattly_demo_');
   const srv = startServer(dir, Number(process.env.PORT) || 3100);
   const stop = () => {

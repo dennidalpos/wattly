@@ -338,9 +338,8 @@ acceso resta acceso quando si sostituisce la sua cartella. La pagina la vede sol
 
 Come si scrive un modulo: [CONTRIBUTING.md](CONTRIBUTING.md#modules).
 
-Un'installazione può tenere anche verifiche private in `tests/private/` e note in `docs/private/`, escluse da Git. `npm run verifica` esegue anche i passi elencati in
+Un'installazione può tenere anche i sorgenti dei propri moduli in `server/src/private/`, verifiche private in `tests/private/` e note in `docs/private/`, esclusi da Git e dalla compilazione: Wattly carica solo i moduli pronti in `data/moduli`. `npm run verifica` esegue anche i passi elencati in
 `tests/private/steps.mjs`, se esiste. `npm run lint` salta le cartelle private: per controllarle aggiungere lì un passo che esegue Oxlint con `--no-ignore`.
-Il modulo unico di prima, in `server/src/private/`, viene ancora caricato, sempre acceso.
 
 ## Dati
 
@@ -366,7 +365,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   Scheda raccolta dati (PDF andata e ritorno), nuovo cliente da bolletta, sicurezza e copie, avvisi email (con un server di posta finto), import, controlli in inserimento, clienti e pratiche dopo le modifiche, piani provvigionali, avvio dai sorgenti e della versione installata, schermate aperte in un browser vero (Edge o Chrome, senza finestra). Usano solo cartelle temporanee con dati inventati: il database reale
   non viene toccato. Da eseguire dopo ogni modifica al codice. Le prove girano insieme (da due a quattro minuti); con `VERIFICA_PARALLELE=1` una alla volta.
 - `npm run lint` — solo il controllo del codice con Oxlint: un avviso basta a farlo fallire.
-- `npm run test:sicurezza`, `npm run test:import`, `npm run test:interfaccia` — le singole verifiche. Con i moduli privati presenti, `test:interfaccia` va lanciata con `WATTLY_NO_PRIVATE=1`.
+- `npm run test:sicurezza`, `npm run test:import`, `npm run test:interfaccia` — le singole verifiche.
 - `npm run demo` — apre il gestionale con dati inventati su `http://localhost:3100`, in una cartella temporanea cancellata alla chiusura.
 - `npm run schermate` — rifà le schermate del README sugli stessi dati inventati.
 - `npm run build-pdf` — rigenera i modelli PDF della scheda raccolta dati con l'intestazione salvata nel gestionale. Di solito non serve:

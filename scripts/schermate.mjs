@@ -6,7 +6,6 @@ import { openBrowser } from '../tests/browser.mjs';
 import { adminSession, APP, startServer, tempDataDir } from '../tests/helpers.mjs';
 import { createDemoData } from './dati-demo.mjs';
 
-process.env.WATTLY_NO_PRIVATE = '1';
 const out = path.resolve(process.argv[2] || path.join(APP, 'docs', 'images'));
 fs.mkdirSync(out, { recursive: true });
 const dir = tempDataDir('wattly_schermate_');

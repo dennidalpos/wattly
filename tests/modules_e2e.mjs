@@ -9,8 +9,7 @@ import { addDataPortal, adminSession, APP, checker, fakeBillPdf, removeData, req
 
 const c = checker();
 const { check } = c;
-// La vecchia cartella dei moduli (server/src/private), se c'è, resta fuori: qui contano solo quelli inventati
-const ON = { WATTLY_NO_PRIVATE: '', WATTLY_NO_LEGACY: '1' };
+const ON = { WATTLY_NO_PRIVATE: '' };
 const VERSION = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'package.json'), 'utf8')).version;
 const PASSWORD = 'AdminProva2027';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);

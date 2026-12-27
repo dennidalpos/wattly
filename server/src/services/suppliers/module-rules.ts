@@ -136,7 +136,7 @@ export function rulesOrigins(modules: ActiveModule[]): Map<number, RulesOrigin> 
     FROM supplier_module_rules o JOIN suppliers s ON s.id = o.supplier_id LEFT JOIN modules m ON m.id = o.module_id`).all() as unknown as Array<OriginRow & { slug: string; name: string | null; enabled: number | null }>;
   return new Map(rows.map((r) => {
     const module = JSON.parse(r.rules) as Rules;
-    const bringing = modules.filter((m) => !m.builtIn && m.plugin.suppliers?.some((s) => s.slug === r.slug));
+    const bringing = modules.filter((m) => m.plugin.suppliers?.some((s) => s.slug === r.slug));
     const active = modules.some((m) => m.id === r.moduleId);
     const state = active ? (bringing.some((m) => m.id === r.moduleId) ? 'ON' : 'DROPPED') : r.enabled && !allOff() ? 'PROBLEM' : 'OFF';
     return [r.supplierId, {

@@ -4,11 +4,10 @@ import { DATA_DIR, db, sqlite } from './connection.js';
 import { pdfTemplateSettings } from './schema.js';
 import { SCHEMA_SQL } from './schema-sql.js';
 import { applyVersionedMigrations, checkSchema, currentVersion, LATEST_VERSION, readDatabaseState, StartupStop } from './versions.js';
-import { activeModules, type SeedSupplier } from '../plugins/index.js';
+import { activeModules } from '../plugins/index.js';
 import { loadModules } from '../plugins/loader.js';
 import { orderlyStop } from '../plugins/start-guard.js';
 import { applyModuleRules } from '../services/suppliers/module-rules.js';
-import { MANDATE_TO_CONFIGURE } from '../services/suppliers/supplier-info.js';
 import { ensureRoles } from '../services/system/permissions.js';
 import { copyBeforeUpdate, UPDATE_COPIES_DIR } from '../services/system/update-copy.js';
 
@@ -38,31 +37,6 @@ function requireInitialPasswordChange(): void {
   const rows = sqlite.prepare('SELECT id, password_hash FROM users WHERE must_change_password = 0').all() as Array<{ id: number; password_hash: string }>;
   const flag = sqlite.prepare('UPDATE users SET must_change_password = 1 WHERE id = ?');
   for (const u of rows) if (verifyPassword(INITIAL_PASSWORD, u.password_hash)) flag.run(u.id);
-}
-
-/**
- * TRANSITION, only for `plugins/legacy.ts` (the modules use `applyModuleRules`): adds the missing suppliers of the initial catalog, in alphabetical order, with no mandate, priority or notes.
- * Suppliers already in the database are left as they are: only the missing document sources of the rules are added.
- */
-export function seedSuppliers(list: SeedSupplier[], now: string): void {
-  const find = sqlite.prepare('SELECT id, rules_json as rulesJson FROM suppliers WHERE slug = ?');
-  const removed = sqlite.prepare('SELECT 1 FROM removed_suppliers WHERE slug = ?');
-  const setRules = sqlite.prepare('UPDATE suppliers SET rules_json = ? WHERE id = ?');
-  const insert = sqlite.prepare(
-    `INSERT INTO suppliers (slug, name, category, priority_rank, is_active_mandate, rules_json, notes, updated_at)
-     VALUES (?, ?, ?, 99, 0, ?, NULL, ?)`
-  );
-  for (const s of [...list].sort((a, b) => a.name.localeCompare(b.name, 'it'))) {
-    const found = find.get(s.slug) as { id: number; rulesJson: string } | undefined;
-    if (!found) {
-      // Eliminato o unito a un altro dall'utente: non torna a ogni avvio
-      if (removed.get(s.slug)) continue;
-      insert.run(s.slug, s.name, MANDATE_TO_CONFIGURE, JSON.stringify({ ...s.rules, slug: s.slug, name: s.name, priorityRank: 99, isActiveMandate: false }), now);
-      continue;
-    }
-    const rules = JSON.parse(found.rulesJson) as Record<string, unknown>;
-    if (s.rules.sources?.length && !rules.sources) setRules.run(JSON.stringify({ ...rules, sources: s.rules.sources }), found.id);
-  }
 }
 
 /** Prima di ogni scrittura: dati di una versione più nuova non si toccano, quelli da aggiornare si copiano così come sono. */
@@ -109,12 +83,7 @@ export async function initDatabase(): Promise<void> {
 
   // Modules turned on, then the suppliers they bring (the public project starts with an empty catalog)
   await loadModules();
-  try {
-    seedSuppliers(activeModules.find((m) => m.builtIn)?.plugin.suppliers ?? [], now);
-  } catch (e) {
-    console.error('[Moduli] Fornitori della cartella privata non aggiornati, restano quelli di prima:', e);
-  }
-  applyModuleRules(activeModules.filter((m) => !m.builtIn));
+  applyModuleRules(activeModules);
 
   // First installation: only the administrator, with a mandatory password change at first login
   if (!sqlite.prepare('SELECT id FROM users LIMIT 1').get()) {

@@ -13,7 +13,6 @@ import { messageToEnglish } from '../../shared/src/messages-en.js';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_passaggio_'));
 process.env.APP_DATA_DIR = dir;
-process.env.WATTLY_NO_PRIVATE = '1';
 const { sqlite } = await import('../src/db/connection.js');
 const { initDatabase } = await import('../src/db/init.js');
 const { createSession } = await import('../src/middleware/auth.js');

@@ -313,9 +313,8 @@ already on stays on when its folder is replaced. Only those who can manage the s
 
 How to write one: [CONTRIBUTING.md](CONTRIBUTING.md#modules).
 
-An installation can also keep private checks in `tests/private/` and notes in `docs/private/`, both excluded from Git. `npm run verifica` also runs the steps listed in
+An installation can also keep the sources of its own modules in `server/src/private/`, private checks in `tests/private/` and notes in `docs/private/`, all excluded from Git and from the build: Wattly loads only the ready modules in `data/moduli`. `npm run verifica` also runs the steps listed in
 `tests/private/steps.mjs`, if it exists. `npm run lint` skips the private folders: add a step there that runs Oxlint on them with `--no-ignore`.
-The earlier single module in `server/src/private/` is still loaded, always on.
 
 ## Data
 
@@ -340,7 +339,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
   security and backups, email notices (with a fake mail server), import, entry checks, clients and contracts after a change, commission plans, start from the source code and of the installed version, screens opened in a real browser (Edge or Chrome, without a window). Run `npm install` once and `npm run build` first. They use only temporary folders with made-up data and take two to
   four minutes. `VERIFICA_PARALLELE=1` runs them one at a time.
 - `npm run lint`: code check with Oxlint only; any warning makes it fail.
-- `npm run test:sicurezza`, `npm run test:import`, `npm run test:interfaccia`: single checks. With private modules present, run `test:interfaccia` with `WATTLY_NO_PRIVATE=1`.
+- `npm run test:sicurezza`, `npm run test:import`, `npm run test:interfaccia`: single checks.
 - `npm run demo`: opens the app on made-up data at `http://localhost:3100`, in a temporary folder deleted when you close it.
 - `npm run schermate`: retakes the README screenshots on the same made-up data.
 - `npm run build-pdf`: regenerates the PDF templates of the data collection form with the header saved in the app. Rarely needed:

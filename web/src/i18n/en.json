@@ -2313,7 +2313,6 @@
   "Nessun modulo": "No modules",
   "Wattly funziona anche senza. Un modulo aggiunge i fornitori, le PDA o il portale di un'agenzia.": "Wattly works without them too. A module adds the suppliers, the PDA forms or the portal of an agency.",
   "versione {{version}}": "version {{version}}",
-  "Fa parte di questa installazione: è sempre acceso.": "It is part of this installation: it is always on.",
   "Ora è in funzione la versione {{old}}: la {{version}} parte al prossimo avvio.": "Version {{old}} is running now: {{version}} starts at the next start.",
   "Che cosa aggiunge si vede dopo la prima accensione.": "What it adds is shown after it has been turned on once.",
   "Aggiungere o aggiornare un modulo": "Add or update a module",

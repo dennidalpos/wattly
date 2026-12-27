@@ -35,8 +35,7 @@ const steps = [
   { name: 'Interfaccia nel browser', args: ['tests/ui_e2e.mjs'], expect: 'INTERFACCIA E2E: TUTTO OK' }
 ];
 
-// Le verifiche pubbliche girano senza i moduli privati (come il progetto pubblicato); quelle private, se presenti, con.
-for (const s of steps) s.env = { WATTLY_NO_PRIVATE: '1' };
+// Ogni prova parte da dati nuovi, quindi senza moduli; quelle private di questa installazione, se ci sono, accendono i propri.
 const privateSteps = path.join(APP, 'tests', 'private', 'steps.mjs');
 if (fs.existsSync(privateSteps)) steps.push(...(await import(pathToFileURL(privateSteps).href)).default(pdaOut));
 

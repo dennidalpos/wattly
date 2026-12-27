@@ -6,8 +6,6 @@ import { tr } from '../../i18n';
 
 interface ModuleInfo {
   id: string;
-  /** Cartella del programma, sempre accesa: non si sceglie da qui */
-  builtIn: boolean;
   name: string;
   version: string;
   description: string;
@@ -33,7 +31,7 @@ function stateOf(m: ModuleInfo, allOff: boolean): [string, string] {
   return allOff ? [tr('Fermo'), GREY] : [tr('Si accende al prossimo avvio'), AMBER];
 }
 /** Aspetta un riavvio: acceso, spento o aggiornato dopo l'ultimo. */
-const isPending = (m: ModuleInfo) => !m.builtIn && (m.enabled !== m.active || Boolean(m.runningVersion)) && !(m.enabled && !m.active && m.reason);
+const isPending = (m: ModuleInfo) => (m.enabled !== m.active || Boolean(m.runningVersion)) && !(m.enabled && !m.active && m.reason);
 
 function brings({ contents: c }: ModuleInfo): string[] {
   if (!c) return [];
@@ -101,15 +99,14 @@ export function ModulesPage() {
                       <span className={`px-1.5 py-0.5 rounded font-semibold ${tone}`}>{state}</span>
                     </div>
                     {m.description && <p className="text-slate-700 wrap-anywhere">{m.description}</p>}
-                    {m.builtIn && <p className="text-slate-700">{tr('Fa parte di questa installazione: è sempre acceso.')}</p>}
                     {m.reason && <p className="font-medium text-rose-700 wrap-anywhere">{m.reason}</p>}
                     {m.runningVersion && <p className="text-amber-800">{tr('Ora è in funzione la versione {{old}}: la {{version}} parte al prossimo avvio.', { old: m.runningVersion, version: m.version })}</p>}
                     {list.length > 0 ? <ul className="list-disc pl-4 text-slate-700 wrap-anywhere">{list.map((x) => <li key={x}>{x}</li>)}</ul>
                       : m.usable && !m.contents && <p className="text-muted">{tr('Che cosa aggiunge si vede dopo la prima accensione.')}</p>}
                   </div>
-                  {!m.builtIn && (m.enabled
+                  {m.enabled
                     ? <Button size="sm" loading={busy === m.id} aria-label={tr('Spegni {{name}}', { name: m.name })} onClick={() => void turn(m, false)}>{tr('Spegni')}</Button>
-                    : m.usable && <Button size="sm" variant="primary" loading={busy === m.id} aria-label={tr('Accendi {{name}}', { name: m.name })} onClick={() => void turn(m, true)}>{tr('Accendi')}</Button>)}
+                    : m.usable && <Button size="sm" variant="primary" loading={busy === m.id} aria-label={tr('Accendi {{name}}', { name: m.name })} onClick={() => void turn(m, true)}>{tr('Accendi')}</Button>}
                 </li>
               );
             })}

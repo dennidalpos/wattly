@@ -99,9 +99,3 @@ export interface WattlyModule {
   portal?: PortalConnector;
   territorial?: TerritorialRules;
 }
-
-/** TRANSITION: shape of the old folder `server/src/private`, removed together with `plugins/legacy.ts`. */
-export interface WattlyPlugin extends Omit<WattlyModule, 'portal'> {
-  name: string;
-  portal?: Omit<PortalConnector, 'adapter'> & { startScheduler(): void };
-}

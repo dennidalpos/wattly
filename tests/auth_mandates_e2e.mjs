@@ -1,5 +1,5 @@
 // Local login with mandatory password change, agents, direct mandates and agencies, manual contracts,
-// portfolio isolation between agents. Runs without private modules: the portal connector is absent.
+// portfolio isolation between agents. Runs without modules: there is no portal connector.
 // Temporary data folder, made-up data. Usage: node tests/auth_mandates_e2e.mjs
 import crypto from 'node:crypto';
 import fs from 'node:fs';
