@@ -95,7 +95,7 @@ export async function openBrowser() {
     if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(proc.pid), '/T', '/F'], { stdio: 'ignore' });
     else proc.kill('SIGKILL');
     await sleep(300);
-    // Il browser può tenere aperto un file ancora per un attimo: una cartella temporanea rimasta non è un errore
+    // Il browser può tenere aperto un file ancora per un attimo: la prova va avanti, e alla fine la verifica completa riprova a eliminare la cartella
     try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch { /* resta tra i file temporanei */ }
   };
 

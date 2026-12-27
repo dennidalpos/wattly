@@ -104,6 +104,12 @@ await Promise.all(Array.from({ length: PARALLEL }, async () => {
 const templatesOk = templatesState() === templatesBefore;
 if (!templatesOk) failed++;
 console.log(`${templatesOk ? 'OK ' : 'ERR'} Modelli PDF dell'installazione non toccati`);
+// Edge può tenere aperto un file del suo profilo ancora per qualche secondo: quelle cartelle si riprovano, le altre sono di una prova che non pulisce
+for (const f of tempDirs().filter((d) => d.startsWith('wattly_browser_') && !tempBefore.has(d))) {
+  for (const end = Date.now() + 15000; ; await new Promise((r) => { setTimeout(r, 500); })) {
+    try { fs.rmSync(path.join(os.tmpdir(), f), { recursive: true, force: true }); break; } catch { if (Date.now() > end) break; }
+  }
+}
 const leftDirs = tempDirs().filter((f) => !tempBefore.has(f));
 if (leftDirs.length) failed++;
 console.log(`${leftDirs.length ? 'ERR' : 'OK '} Cartelle temporanee eliminate${leftDirs.length ? `: restano ${leftDirs.join(', ')}` : ''}`);
