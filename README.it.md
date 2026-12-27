@@ -260,7 +260,7 @@ Con *Sposta il segno* si mette il punto a mano, e nessuna ricerca lo cambia più
 Un testo modificato non si sostituisce senza conferma, e il pannello chiede prima di chiudersi se non è stato copiato con *Copia testo*. Wattly non invia nulla da solo; dopo l'apertura chiede se annotare il contatto in cronologia, e prima di chiudersi con una nota scritta e non registrata lo domanda.
 
 **Più mandati e portali**: con almeno due provenienze, in alto compare il selettore: tutti, un'agenzia, *Fornitori diretti*, un portale senza agenzia o
-*Senza mandato*. Filtra Oggi, pratiche, provvigioni (importi), modulistica ed esportazione delle pratiche, e resta ricordato. I clienti si vedono sempre tutti, e *Affiliazioni* mostra sempre tutto. La somma delle voci è uguale al totale.
+*Senza mandato*. Filtra Oggi, pratiche, provvigioni (importi), modulistica ed esportazione delle pratiche, e resta ricordato. I clienti si vedono sempre tutti, e *Affiliazioni* mostra sempre tutto. La somma delle voci è uguale al totale. Se due agenzie usano lo stesso portale, le righe non collegate a una pratica, i documenti e i piani scaricati vanno alla prima agenzia attiva; le altre righe seguono il mandato della pratica.
 
 **Provvigioni senza portale**: per i mandati diretti e le agenzie senza portale gli importi concordati si scrivono in
 *Provvigioni → Piani dei mandati* (per fornitore e, se serve, offerta, livello, tipo cliente, fornitura e periodo).

@@ -269,7 +269,7 @@ Colours tell private clients from businesses and condominiums; a full marker is 
 An edited text is not replaced without asking, and the panel asks before closing unless it was copied with *Copy text*. Wattly never sends anything by itself; afterwards it asks whether to note the contact in the history, and it asks again before closing on a note you wrote but did not save.
 
 **Several mandates and portals**: with at least two sources a selector appears at the top: all, an agency, *Direct suppliers*, a portal without an agency, or
-*Without a mandate*. It filters Today, contracts, commission amounts, forms and the contracts export, and is remembered. Clients are always all visible, and *Affiliations* always shows everything. The entries add up to the total.
+*Without a mandate*. It filters Today, contracts, commission amounts, forms and the contracts export, and is remembered. Clients are always all visible, and *Affiliations* always shows everything. The entries add up to the total. If two agencies use the same portal, rows not linked to a contract, downloaded documents and plans go to the first active agency; the other rows follow the mandate of their contract.
 
 ## Portal sync
 
