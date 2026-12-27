@@ -682,7 +682,7 @@ try {
       for (const type of ['BUSINESS', 'PRIVATE']) {
         await p.choose('Tipo cliente', type);
         const seen = [];
-        for (const width of [390, 1024, 1280, 1440]) {
+        for (const width of [390, 768, 1024, 1280, 1440]) {
           await p.size(width, 800, 1, width === 390);
           seen.push(await p.eval(`new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done({
             width: ${width}, over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -691,7 +691,7 @@ try {
           }))))`));
         }
         const who = type === 'PRIVATE' ? 'privato' : 'azienda';
-        check(seen.every((x) => x.over <= 0), `nuovo cliente da documento, ${who}: nessuno scorrimento di lato a 390, 1024, 1280 e 1440 px`, JSON.stringify(seen));
+        check(seen.every((x) => x.over <= 0), `nuovo cliente da documento, ${who}: nessuno scorrimento di lato a 390, 768, 1024, 1280 e 1440 px`, JSON.stringify(seen));
         check(seen[0].narrowest >= 120, `nuovo cliente da documento, ${who}: al telefono i campi dell'anagrafica sono larghi almeno 120 px`, String(seen[0].narrowest));
         check(seen[0].code >= 200, `nuovo cliente da documento, ${who}: al telefono il codice POD o PDR ha una riga intera`, String(seen[0].code));
       }
@@ -1288,7 +1288,7 @@ try {
       await p.goto(`${srv.base}/pratiche/riepilogo`);
       check((await shown()).split('|').length === 5, 'Riepilogo: una riga per affiliazione', await shown());
       const wide = [];
-      for (const [w, h] of [[390, 780], [1024, 768], [1280, 800], [1440, 900]]) {
+      for (const [w, h] of [[390, 780], [768, 1024], [1024, 768], [1280, 800], [1440, 900]]) {
         await p.size(w, h, 1, w === 390);
         for (const url of ['', ...['provvigioni', 'regole', 'documenti', 'accesso'].map((t) => `/a:${nord.id}/${t}`), '/diretti/provvigioni', '/none', `/p:${alone}`]) {
           await p.goto(`${srv.base}/affiliazioni${url}`);
@@ -1296,7 +1296,7 @@ try {
           if (over > 1) wide.push(`${w} ${url}: ${over}`);
         }
       }
-      check(wide.length === 0, 'affiliazioni: nessuno scorrimento di lato a 390, 1024, 1280 e 1440', wide.join('; '));
+      check(wide.length === 0, 'affiliazioni: nessuno scorrimento di lato a 390, 768, 1024, 1280 e 1440', wide.join('; '));
       check(p.errors.length === 0, 'affiliazioni: nessun errore JavaScript', p.errors[0]);
     }),
 
@@ -2993,6 +2993,16 @@ try {
         await p.press('Escape');
       }
       check(fits.every((f) => f.left >= 0 && f.right <= 375 && f.wide <= 375 && f.bar <= 375), 'telefono da 375 px: barra e menu nello schermo', JSON.stringify(fits));
+      // Tablet: si accorcia solo il testo della ricerca, i pulsanti restano tutti nello schermo
+      const bars = [];
+      for (const width of [768, 800, 900, 1023, 1024]) {
+        await p.size(width, 1024, 1, false);
+        bars.push(await p.eval(`new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+          const seen = [...document.querySelectorAll('.app-topbar > button, .app-topbar > div > button')].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect());
+          done({ width: ${width}, over: document.documentElement.scrollWidth - document.documentElement.clientWidth, n: seen.length, right: Math.round(Math.max(...seen.map((r) => r.right))), search: Math.round(seen[0].width) });
+        })))`));
+      }
+      check(bars.every((b) => b.over <= 0 && b.right <= b.width && b.n === bars[0].n && b.n >= 5 && b.search >= 120), 'barra da 768 a 1024 px: ricerca e pulsanti nello schermo', JSON.stringify(bars));
       check(p.errors.length === 0, 'barra e portali: nessun errore JavaScript', p.errors[0]);
     }),
 

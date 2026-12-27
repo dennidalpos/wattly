@@ -82,11 +82,11 @@ export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: str
         aria-label={tr('Cerca')}
         aria-haspopup="dialog"
         aria-keyshortcuts="Control+K"
-        className="max-md:hidden flex-1 max-w-md flex items-center gap-2.5 px-3 py-1.5 rounded-md border border-line bg-page text-xs text-muted hover:text-slate-900 hover:border-field transition-colors cursor-pointer"
+        className="max-md:hidden flex-1 min-w-0 max-w-md flex items-center gap-2.5 px-3 py-1.5 rounded-md border border-line bg-page text-xs text-muted hover:text-slate-900 hover:border-field transition-colors cursor-pointer"
       >
         <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
-        <span className="flex-1 text-left truncate">{tr('Cerca clienti, POD/PDR, pratiche e pagine')}</span>
-        <kbd className="font-sans text-xs" aria-hidden="true">Ctrl K</kbd>
+        <span className="flex-1 min-w-0 text-left truncate">{tr('Cerca clienti, POD/PDR, pratiche e pagine')}</span>
+        <kbd className="shrink-0 whitespace-nowrap font-sans text-xs" aria-hidden="true">Ctrl K</kbd>
       </button>
       <div className="ml-auto flex items-center gap-1.5">
         <ScopeMenu />
