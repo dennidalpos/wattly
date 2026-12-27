@@ -36,3 +36,12 @@ test('scheda raccolta dati e PDA', () => {
   assert.deepEqual(missingPda({ isBusiness: false, cognome: 'A', nome: 'B', cf: 'C', email: 'd' }, ['LUCE'], false), ['cellulare', 'iban']);
   assert.deepEqual(missingPda({ isBusiness: true, ragioneSociale: 'A', piva: 'B', rappNomeCognome: 'C', email: 'd', haGas: true, pagamentoBollettino: true }, ['LUCE', 'GAS'], false), ['pdr']);
 });
+
+test('PDA: il nome del correntista manca solo con l\'addebito e un correntista diverso', () => {
+  const d = { isBusiness: false, cognome: 'A', nome: 'B', cf: 'C', email: 'd', cellulare: '1', iban: 'I', pagamentoSdd: true, intestatario: 'B A', sepaNome: '' };
+  assert.deepEqual(missingPda(d, ['LUCE'], false), ['sepaNome']);
+  assert.deepEqual(missingPda({ ...d, iban: '', pagamentoSdd: false }, ['LUCE'], false), ['iban', 'sepaNome']);
+  assert.deepEqual(missingPda({ ...d, sepaNome: 'B A' }, ['LUCE'], false), []);
+  assert.deepEqual(missingPda({ ...d, pagamentoSdd: false, pagamentoBollettino: true }, ['LUCE'], false), []);
+  assert.deepEqual(missingPda({ ...d, pagamentoSdd: false }, ['LUCE'], true), []);
+});

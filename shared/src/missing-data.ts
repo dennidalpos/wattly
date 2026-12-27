@@ -82,6 +82,10 @@ export function missingPda(d: Row, commodities: string[], sddRefused: boolean): 
   const keys = d.isBusiness ? ['ragioneSociale', 'piva', 'rappNomeCognome', 'email'] : ['cognome', 'nome', 'cf', 'email', 'cellulare'];
   if (commodities.includes('LUCE') && (d.haLuce || d.pod)) keys.push('pod');
   if (commodities.includes('GAS') && (d.haGas || d.pdr)) keys.push('pdr');
-  if (!d.pagamentoBollettino && !sddRefused) keys.push('iban');
+  if (!d.pagamentoBollettino && !sddRefused) {
+    keys.push('iban');
+    // Vuoto solo con un correntista diverso dal cliente: se manca il nome del cliente si chiede già quello
+    if (has(d.intestatario)) keys.push('sepaNome');
+  }
   return keys.filter((k) => typeof d[k] !== 'boolean' && !has(d[k]));
 }
