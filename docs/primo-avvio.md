@@ -23,6 +23,7 @@ Una volta completati, o nascosti con *Nascondi*, i passi spariscono da *Oggi* su
 | Primo agente | Configurazione → Impostazioni → Utenti → Nuovo utente | C'è un agente attivo, oppure hai scelto *Lavoro da solo* |
 
 L'app parte senza fornitori, agenzie e portali. I fornitori si inseriscono in *Mandati e portali → Fornitori*, oppure mentre si scrive un'agenzia o un mandato: basta il nome. Le agenzie servono solo a chi lavora tramite loro.
+Un [modulo](../README.it.md#moduli) acceso aggiunge da sé i suoi fornitori: quelli che non servono si eliminano e non tornano.
 Un portale è facoltativo e nasce come *Solo collegamento*: nome e indirizzo da aprire nel browser.
 
 Creato l'agente, Wattly mostra **cosa consegnargli**: indirizzo, nome utente e password provvisoria. La password non si rivede più; al bisogno se ne genera un'altra.

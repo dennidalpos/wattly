@@ -23,6 +23,7 @@ Once completed, or hidden with *Hide*, the steps leave *Today* on every PC; the 
 | First agent | Setup → Settings → Users → New user | There is an active agent, or you chose *I work alone* |
 
 The app starts with no suppliers, agencies or portals. Add suppliers in *Mandates and portals → Suppliers*, or while entering an agency or a mandate: the name is enough. Agencies are only for those who work through one.
+A [module](../README.md#modules) that is turned on adds its own suppliers: delete the ones you do not need, they do not come back.
 A portal is optional and starts as *Link only*: a name and an address to open in the browser.
 
 Once the agent is created, Wattly shows **what to hand over**: address, username and temporary password. The password cannot be seen again; generate a new one if needed.

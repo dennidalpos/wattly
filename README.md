@@ -234,6 +234,7 @@ supply codes. The mailbox password is stored encrypted and must be entered again
   period. New contracts with no expected commission take the most specific valid amount. The agent's **commission level** (e.g. 4.5) is set in
   the mandate, for all suppliers or one by one, with its start date: the level in force on the signing date counts, and changing it does not
   touch contracts already entered. An amount without a level applies to all. *Copy from another mandate* copies the amounts of a plan.
+  These amounts are for following contracts: Wattly does not work out withholding tax, Enasarco contributions or taxes, and prepares no documents for the tax return.
 - **Rule checks**: an identity document is valid through its expiry date; for companies and condominiums the representative's document counts.
   When a supplier asks for a recent bill, the date is read from the PDFs attached to the supply: one that is too old gives a warning, never
   a block. With photos, scans or dates that cannot be found, the check asks you to look at it yourself.

@@ -270,6 +270,7 @@ stipula; *Applica alle pratiche senza importo* completa quelle già inserite, se
 Il **livello provvigionale** dell'agente (es. 4,5) si scrive nel mandato, uguale per tutti i fornitori o diverso per ognuno, con il giorno da cui vale:
 conta quello in vigore alla data di stipula, e cambiarlo non modifica le pratiche già inserite. Un importo senza livello vale per tutti.
 *Copia da un altro mandato* riporta gli importi di un piano, saltando quelli già presenti e i fornitori che il mandato di arrivo non ha.
+Gli importi servono a seguire le pratiche: Wattly non calcola ritenute, contributi Enasarco o tasse e non prepara documenti per la dichiarazione dei redditi.
 
 **Verifica delle regole**: il documento d'identità vale fino al giorno della scadenza compreso; per aziende e condomini conta quello di chi li rappresenta.
 Se il fornitore chiede una bolletta recente, la data si legge dai PDF allegati alla fornitura e una troppo vecchia dà un avviso, mai un blocco.
