@@ -149,8 +149,11 @@ Una versione più vecchia non apre dati già passati a una più nuova: si ferma 
 
 In **Impostazioni → Avvisi email**, spenti finché non si attivano. Si indica la casella (server SMTP, porta, cifratura, utente, password, mittente) e si manda una prova.
 Ogni agente riceve poi al massimo un'email al giorno, all'indirizzo della sua scheda utente, con le forniture e i documenti d'identità dei propri clienti,
-i propri mandati e i documenti che scadono entro 60 o 30 giorni; ogni scadenza è segnalata una volta a 60 giorni e una a 30. Ai clienti non viene scritto nulla. I messaggi contengono nomi dei
+i propri mandati e i documenti che scadono entro 120, 60 o 30 giorni; ogni scadenza è segnalata una volta a 120 giorni, una a 60 e una a 30. Ai clienti non viene scritto nulla. I messaggi contengono nomi dei
 clienti e codici delle forniture. La password della casella è cifrata e va riscritta se cambiano il server o l'utente.
+
+Il preavviso di *Oggi* e di *Da ricontattare* è a parte (**Impostazioni → Organizzazione**): 120 giorni nelle installazioni nuove, per arrivare prima delle proposte di rinnovo;
+quelle già in uso tengono il valore che avevano. Aggiornando, le scadenze già entro 120 giorni non partono tutte insieme per email: seguono i passi a 60 e a 30.
 
 ### Diagnostica
 

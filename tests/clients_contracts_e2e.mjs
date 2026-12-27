@@ -278,6 +278,8 @@ try {
 
   // Riepilogo: in scadenza entro 30, 60 e 90 giorni si contano le stesse pratiche dello Scadenzario, attive e scadute
   const kpis = async () => { const { expiring30, expiring60, expiring90 } = (await A.call('GET', '/api/dashboard')).body.kpis; return [expiring30, expiring60, expiring90]; };
+  const board = async () => (await A.call('GET', '/api/dashboard')).body.kpis;
+  const before = await board();
   const was = await kpis();
   for (const days of [10, 45, 75]) {
     for (const status of ['ATTIVO', 'SCADUTO', 'IN_LAVORAZIONE', 'FIRMATO']) {
@@ -286,6 +288,9 @@ try {
   }
   const added = (await kpis()).map((n, i) => n - was[i]).join();
   check(added === '2,4,6', 'Riepilogo: 30/60/90 giorni con le sole attive e scadute', added);
+  // La scheda che apre «Da ricontattare» conta con il preavviso scelto (120 su una base nuova)
+  const later = await board();
+  check(later.warnDays === 120 && later.expiringDue - before.expiringDue === 6, 'Riepilogo: in scadenza entro il preavviso', `${later.warnDays} ${later.expiringDue - before.expiringDue}`);
 
   // Ricerche: % _ e \ scritti dall'utente valgono come sé stessi
   const dbs = new DatabaseSync(path.join(DATA, 'wattly.db'));

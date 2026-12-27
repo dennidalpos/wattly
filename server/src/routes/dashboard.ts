@@ -45,6 +45,12 @@ dashboardRouter.get('/', (req, res) => {
     `SELECT COUNT(*) as c FROM contracts WHERE expiry_date >= ? AND expiry_date <= ? AND status IN ('ATTIVO','SCADUTO')${ctFilter}`
   ).get(today, in60, ...agentParams) as { c: number }).c;
 
+  // La scheda apre «Da ricontattare»: conta con lo stesso preavviso
+  const warnDays = getSettings().expiryWarningDays;
+  const expiringDue = (sqlite.prepare(
+    `SELECT COUNT(*) as c FROM contracts WHERE expiry_date >= ? AND expiry_date <= ? AND status IN ('ATTIVO','SCADUTO')${ctFilter}`
+  ).get(today, localDay(warnDays), ...agentParams) as { c: number }).c;
+
   const expiring90 = (sqlite.prepare(
     `SELECT COUNT(*) as c FROM contracts WHERE expiry_date >= ? AND expiry_date <= ? AND status IN ('ATTIVO','SCADUTO')${ctFilter}`
   ).get(today, in90, ...agentParams) as { c: number }).c;
@@ -93,6 +99,8 @@ dashboardRouter.get('/', (req, res) => {
       expiring30,
       expiring60,
       expiring90,
+      expiringDue,
+      warnDays,
       pendingActivationCount,
       koCount,
       inLavorazioneCount,

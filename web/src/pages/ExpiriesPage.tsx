@@ -40,7 +40,7 @@ export function ExpiriesPage() {
 
   const [contracts, setContracts] = useState<ContractRow[]>([]);
   const [ending, setEnding] = useState<EndingRecordsData>({});
-  const [warnDays, setWarnDays] = useState(60);
+  const [warnDays, setWarnDays] = useState(120);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [editing, setEditing] = useState<ContractRow | null>(null);

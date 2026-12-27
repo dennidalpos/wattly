@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { getTableConfig, type SQLiteTable } from 'drizzle-orm/sqlite-core';
+import { localDay } from '../../../shared/src/local-day.js';
 import { DB_PATH, sqlite } from './connection.js';
 import * as schema from './schema.js';
 
@@ -326,6 +327,29 @@ const MIGRATIONS: Migration[] = [
       if (!have.has('checked_at')) sqlite.exec('ALTER TABLE portal_contracts ADD COLUMN checked_at TEXT');
       // I totali delle provvigioni cercano le righe di ogni pratica: senza, con qualche migliaio di pratiche serve quasi un secondo
       sqlite.exec('CREATE INDEX IF NOT EXISTS idx_pc_contract ON portal_contracts(contract_id)');
+    }
+  },
+  {
+    version: 21,
+    name: 'Expiry warning from 120 days: installations in use keep theirs, deadlines already inside are not emailed at the new step',
+    up: () => {
+      // Base nuova (ancora senza utenti): vale il nuovo predefinito e non c'è niente da segnare
+      if (!sqlite.prepare('SELECT 1 FROM users LIMIT 1').get()) return;
+      const now = new Date().toISOString();
+      // Chi non l'ha mai salvato usava 60: si scrive, così non cambia da solo
+      sqlite.prepare("INSERT OR IGNORE INTO app_settings (key, value, updated_at) VALUES ('expiryWarningDays', '60', ?)").run(now);
+      // Le scadenze già entro 120 giorni risultano segnalate a 120: al primo avvio non partono tutte insieme. Restano i passi a 60 e 30.
+      // Documenti di mandati, agenzie e fornitori: per tutti gli utenti, una riga in più non manda nulla
+      const doc = "CASE WHEN cl.client_type = 'PRIVATE' THEN cl.doc_scadenza ELSE COALESCE(cl.rapp_doc_scadenza, cl.doc_scadenza) END";
+      const range = [localDay(), localDay(120)];
+      for (const select of [
+        "SELECT cl.assigned_agent_id, 'CONTRACT', c.id, c.expiry_date, 120, ? FROM contracts c JOIN clients cl ON cl.id = c.client_id JOIN users u ON u.id = cl.assigned_agent_id WHERE c.status IN ('ATTIVO','SCADUTO') AND c.expiry_date BETWEEN ? AND ?",
+        `SELECT cl.assigned_agent_id, 'DOC', cl.id, ${doc}, 120, ? FROM clients cl JOIN users u ON u.id = cl.assigned_agent_id WHERE ${doc} BETWEEN ? AND ?`,
+        "SELECT m.user_id, 'MANDATE', m.id, m.end_date, 120, ? FROM agent_mandates m JOIN users u ON u.id = m.user_id WHERE m.end_date BETWEEN ? AND ?",
+        "SELECT u.id, 'FILE', f.id, f.expiry_date, 120, ? FROM record_files f CROSS JOIN users u WHERE f.expiry_date BETWEEN ? AND ?"
+      ]) {
+        sqlite.prepare(`INSERT OR IGNORE INTO deadline_notices (user_id, kind, ref_id, expiry_date, stage, sent_at) ${select}`).run(now, ...range);
+      }
     }
   }
 ];

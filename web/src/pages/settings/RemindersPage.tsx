@@ -74,7 +74,7 @@ export function RemindersPage() {
       <form onSubmit={save} className={cardClass}>
         <CardHeader
           title={tr('Avvisi delle scadenze per email')}
-          info={tr('Ogni agente riceve al massimo un\'email al giorno, con le forniture e i documenti d\'identità dei propri clienti che scadono entro 60 o 30 giorni. Ogni scadenza è segnalata una volta a 60 giorni e una a 30. Ai clienti non viene scritto nulla.')}
+          info={tr('Ogni agente riceve al massimo un\'email al giorno, con le forniture e i documenti d\'identità dei propri clienti che scadono entro 120, 60 o 30 giorni. Ogni scadenza è segnalata una volta a 120 giorni, una a 60 e una a 30. Ai clienti non viene scritto nulla.')}
         />
         <div className="p-4 space-y-3 text-xs">
           <Checkbox checked={s.enabled} onChange={(e) => setS({ ...s, enabled: e.target.checked })} className="font-semibold text-slate-700">

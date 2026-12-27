@@ -1,8 +1,8 @@
 /**
  * Avvisi email delle scadenze: al massimo un messaggio al giorno a ogni agente, con le forniture e i documenti d'identità
- * del proprio portafoglio, i propri mandati e i loro documenti che entrano nei 60 o nei 30 giorni dalla scadenza.
+ * del proprio portafoglio, i propri mandati e i loro documenti che entrano nei 120, 60 o 30 giorni dalla scadenza.
  * - Spento finché chi gestisce le impostazioni non lo attiva; ai clienti non si scrive mai.
- * - Ogni scadenza si segnala una volta a 60 giorni e una a 30 (tabella `deadline_notices`): se la data cambia o il cliente
+ * - Ogni scadenza si segnala una volta a 120 giorni, una a 60 e una a 30 (tabella `deadline_notices`): se la data cambia o il cliente
  *   passa a un altro agente, l'avviso riparte. Un giorno senza novità non manda nulla.
  * - La password della casella è cifrata come quelle dei portali e non torna mai all'interfaccia.
  */
@@ -38,7 +38,7 @@ export interface ReminderRun {
   trigger: string;
 }
 
-interface Item { kind: 'CONTRACT' | 'DOC' | 'MANDATE' | 'FILE'; id: number; path: string; client: string; expiry: string; stage: 30 | 60; what: string }
+interface Item { kind: 'CONTRACT' | 'DOC' | 'MANDATE' | 'FILE'; id: number; path: string; client: string; expiry: string; stage: 30 | 60 | 120; what: string }
 interface Agent { id: number; name: string; email: string }
 
 const DEFAULTS: MailSettings = { enabled: false, hour: 8, host: '', port: 465, security: 'ssl', user: '', from: '', appUrl: '' };
@@ -109,6 +109,8 @@ const RECORD_PAGE = { mandate: '/mandati/mandati', agency: '/mandati/agenzie', s
 function pendingItems(agentId: number): Item[] {
   const today = localDay();
   const in30 = localDay(30);
+  const in60 = localDay(60);
+  const until = localDay(120);
   const rows = sqlite
     .prepare(
       `SELECT 'CONTRACT' as kind, c.id, cl.id as clientId, cl.display_name as client, c.expiry_date as expiry, c.commodity, c.supplier_name as supplier, sp.code
@@ -119,14 +121,14 @@ function pendingItems(agentId: number): Item[] {
          FROM clients cl WHERE cl.assigned_agent_id = ? AND CASE WHEN cl.client_type = 'PRIVATE' THEN cl.doc_scadenza ELSE COALESCE(cl.rapp_doc_scadenza, cl.doc_scadenza) END BETWEEN ? AND ?
        ORDER BY expiry, client`
     )
-    .all(agentId, today, localDay(60), agentId, today, localDay(60)) as Array<{ kind: Item['kind']; id: number; clientId: number; client: string; expiry: string; commodity: string | null; supplier: string | null; code: string | null }>;
+    .all(agentId, today, until, agentId, today, until) as Array<{ kind: Item['kind']; id: number; clientId: number; client: string; expiry: string; commodity: string | null; supplier: string | null; code: string | null }>;
   const told = sqlite.prepare('SELECT 1 FROM deadline_notices WHERE user_id = ? AND kind = ? AND ref_id = ? AND expiry_date = ? AND stage = ?');
-  const stage = (expiry: string) => (expiry <= in30 ? 30 : 60) as Item['stage'];
+  const stage = (expiry: string) => (expiry <= in30 ? 30 : expiry <= in60 ? 60 : 120) as Item['stage'];
   // Solo mandati e documenti dell'agente: chi li gestisce per tutti li vede in Oggi
   const own: Item[] = [
-    ...endingMandates(agentId, localDay(60)).filter((m) => m.endDate >= today)
+    ...endingMandates(agentId, until).filter((m) => m.endDate >= today)
       .map((m): Item => ({ kind: 'MANDATE', id: m.id, path: '/mandati/mandati', client: m.label, expiry: m.endDate, stage: stage(m.endDate), what: 'Fine del mandato' })),
-    ...endingRecordFiles(agentId, localDay(60)).filter((f) => f.expiryDate >= today)
+    ...endingRecordFiles(agentId, until).filter((f) => f.expiryDate >= today)
       .map((f): Item => ({ kind: 'FILE', id: f.id, path: RECORD_PAGE[f.kind], client: f.owner, expiry: f.expiryDate, stage: stage(f.expiryDate), what: `Documento: ${f.name}` }))
   ];
   return [...rows
@@ -150,9 +152,9 @@ const itDate = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/');
 
 function compose(items: Item[], appUrl: string, orgName: string) {
   const base = appUrl.replace(/\/+$/, '');
-  const groups = ([[30, 'Entro 30 giorni'], [60, 'Entro 60 giorni']] as const)
+  const groups = ([[30, 'Entro 30 giorni'], [60, 'Entro 60 giorni'], [120, 'Entro 120 giorni']] as const)
     .map(([stage, title]) => ({ title, items: items.filter((i) => i.stage === stage) })).filter((g) => g.items.length);
-  const foot = `Avviso automatico di ${orgName}. Ogni scadenza è segnalata una volta a 60 giorni e una a 30.`;
+  const foot = `Avviso automatico di ${orgName}. Ogni scadenza è segnalata una volta a 120 giorni, una a 60 e una a 30.`;
   const text = [
     ...groups.flatMap((g) => [`${g.title}:`, ...g.items.map((i) => `- ${itDate(i.expiry)}  ${i.client} (${i.what})${base ? `  ${base}${i.path}` : ''}`), '']),
     foot

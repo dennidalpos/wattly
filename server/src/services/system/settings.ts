@@ -28,7 +28,8 @@ const DEFAULTS: AppSettings = {
   agencyName: '',
   autoSyncEnabled: true,
   autoSyncHour: 6,
-  expiryWarningDays: 60,
+  // Le proposte di rinnovo arrivano almeno 3 mesi prima della scadenza: l'avviso viene prima
+  expiryWarningDays: 120,
   backupEnabled: true,
   backupHour: 13,
   backupDir: '',

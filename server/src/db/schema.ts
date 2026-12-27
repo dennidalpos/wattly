@@ -460,7 +460,7 @@ export const appSettings = sqliteTable('app_settings', {
   updatedAt: text('updated_at').notNull()
 });
 
-/** Scadenze già avvisate per email (versions.ts, versione 3): `kind` CONTRACT o DOC, `stage` 60 o 30 giorni. */
+/** Scadenze già avvisate per email (versions.ts, versione 3): `kind` CONTRACT o DOC, `stage` 120, 60 o 30 giorni. */
 export const deadlineNotices = sqliteTable(
   'deadline_notices',
   {

@@ -56,7 +56,7 @@ function situationOf(c: Row, horizon: string): JourneySituation {
   }
 }
 
-export function clientJourney(data: { client: Row; supplyPoints: Row[]; contracts: Row[]; media: Row[]; pdaAvailable?: boolean }, today: string, warnDays = 60): ClientJourney {
+export function clientJourney(data: { client: Row; supplyPoints: Row[]; contracts: Row[]; media: Row[]; pdaAvailable?: boolean }, today: string, warnDays = 120): ClientJourney {
   // Senza moduli PDA installati il contratto si compila fuori dal gestionale: il passo non c'è
   const { client, supplyPoints, contracts, media, pdaAvailable = true } = data;
   const priv = client.clientType === 'PRIVATE';

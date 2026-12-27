@@ -158,8 +158,11 @@ An older version does not open data already moved to a newer one: it stops witho
 
 In **Settings → Email notices**, off until you turn them on. Enter your mailbox (SMTP server, port, encryption, user, password, sender) and send a test.
 Each agent then gets at most one email a day, at the address in their user record, with their own clients' supplies and identity documents,
-their own mandates and the documents expiring within 60 or 30 days; each expiry is reported once at 60 days and once at 30. Nothing is sent to clients. The messages contain client names and
+their own mandates and the documents expiring within 120, 60 or 30 days; each expiry is reported once at 120 days, once at 60 and once at 30. Nothing is sent to clients. The messages contain client names and
 supply codes. The mailbox password is stored encrypted and must be entered again when the server or the user changes.
+
+The notice period of *Today* and of *To contact again* is separate (**Settings → Organization**): 120 days on new installations, to get there before the renewal offers;
+installations already in use keep the value they had. On update, the expiries already within 120 days are not all emailed at once: they follow the steps at 60 and 30.
 
 ### Diagnostics
 

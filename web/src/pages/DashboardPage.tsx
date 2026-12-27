@@ -16,7 +16,8 @@ interface DashboardData {
     supplyPointsCount: number;
     expiredActiveCount: number;
     expiring30: number;
-    expiring60: number;
+    expiringDue: number;
+    warnDays: number;
     expiring90: number;
     pendingActivationCount: number;
     koCount: number;
@@ -90,7 +91,7 @@ export function DashboardPage() {
     <div className="space-y-6">
       <StatRow>
         <Stat to="/clienti" label={tr('Clienti')} value={kpis.clientsCount} detail={countSupplies(kpis.supplyPointsCount)} />
-        <Stat to="/pratiche/scadenze?filter=due" label={tr('Scadute o entro 60 giorni')} value={kpis.expiredActiveCount + kpis.expiring60} alert={kpis.expiredActiveCount + kpis.expiring60 > 0 && 'amber'}
+        <Stat to="/pratiche/scadenze?filter=due" label={tr('Scadute o entro {{n}} giorni', { n: kpis.warnDays })} value={kpis.expiredActiveCount + kpis.expiringDue} alert={kpis.expiredActiveCount + kpis.expiringDue > 0 && 'amber'}
           detail={tr('{{expired}} scadute, {{soon}} entro 30 giorni', { expired: kpis.expiredActiveCount, soon: kpis.expiring30 })} />
         <Stat to="/pratiche/contratti?filter=pending" label={tr('Da attivare')} value={kpis.pendingActivationCount} detail={tr('{{n}} firmate o in lavorazione', { n: kpis.inLavorazioneCount })} />
         <Stat to="/pratiche/contratti?status=KO" label={tr('Pratiche KO')} value={kpis.koCount} alert={kpis.koCount > 0 && 'red'} />
