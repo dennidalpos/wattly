@@ -2745,6 +2745,11 @@ try {
           check(whole && wide, `PDA a ${width} px: l'affiliazione della pratica si legge per intero`, JSON.stringify([whole, wide]));
         }
 
+        // Una pratica vecchia di un cliente che ne ha molte: la proposta arriva lo stesso
+        for (let i = 0; i < 31; i++) await contractOf({ commodity: 'LUCE' });
+        const older = await shown(gas);
+        check(older === `1,auto,${points[3]}`, 'PDA di una pratica con più di 30 pratiche dopo: modulo e fornitura sono i suoi', older);
+
         // Barra dei passi con gli stati più lunghi: si leggono per intero e la pagina non scorre di lato
         for (const m of (await E.call('GET', '/api/mandates')).body.mandates.filter((x) => x.kind === 'AGENZIA')) await E.call('PUT', `/api/mandates/${m.id}`, { status: 'SOSPESO' });
         const readId = addDataPortal(dir, { name: 'Portale Attivo' });

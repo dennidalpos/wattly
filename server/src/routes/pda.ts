@@ -164,7 +164,7 @@ pdaRouter.get('/context/:clientId', async (req, res, next) => {
       supplyPoints: ctx.supplyPoints.map((s) => ({
         id: s.id, commodity: s.commodity, code: s.code, comune: s.comune, fornitoreAttuale: s.fornitore_attuale
       })),
-      contracts: ctx.contracts.slice(0, 30).map((c) => ({
+      contracts: ctx.contracts.map((c) => ({
         id: c.id, supplierName: c.supplier_name, supplierSlug: c.supplier_slug, offerName: c.offer_name,
         commodity: c.commodity, supplyPointId: c.supply_point_id, status: c.status, signDate: c.sign_date, affiliation: named(contractAffiliation(c, client.assignedAgentId))
       }))
