@@ -143,10 +143,10 @@ export function TableImportPanel() {
         info={tr('Va bene qualsiasi foglio con una riga per cliente o per fornitura. Scegli le colonne, guarda la simulazione, poi importa. I clienti già presenti non vengono duplicati.')}
       />
       <div className="p-4 space-y-4">
-        <label className={buttonClass('primary')}>
+        <label className={buttonClass('primary', 'md', busy ? 'opacity-50' : '')}>
           <Upload className="w-4 h-4" aria-hidden="true" />
           {busy && !cols ? tr('Lettura file…') : file ? tr('File: {{name}}', { name: file.name }) : tr('Seleziona file (.xlsx o .csv)')}
-          <input type="file" accept=".xlsx,.csv,.txt" className="sr-only" onChange={(e) => { void pickFile(e.target.files?.[0]); e.target.value = ''; }} />
+          <input type="file" accept=".xlsx,.csv,.txt" className="sr-only" disabled={busy} onChange={(e) => { void pickFile(e.target.files?.[0]); e.target.value = ''; }} />
         </label>
         {err && <div role="alert" className="p-2.5 rounded bg-rose-50 text-rose-800 text-xs font-medium">{err}</div>}
         {!cols && unread && sheetSelect(unread, tr('Il foglio «{{sheet}}» non si può importare: sceglierne un altro.', { sheet: unread.sheet }))}
@@ -162,6 +162,7 @@ export function TableImportPanel() {
                     <Field key={f.key} label={f.label}>
                       <Select
                         value={mapping[f.key] ?? ''}
+                        disabled={busy}
                         onChange={(e) => { reset(); setMapping((p) => { const n = { ...p }; if (e.target.value === '') delete n[f.key]; else n[f.key] = Number(e.target.value); return n; }); }}
                         className={mapping[f.key] !== undefined ? 'border-emerald-400 bg-emerald-50' : ''}
                       >
@@ -175,17 +176,17 @@ export function TableImportPanel() {
             ))}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {canAll && (
-                <Field label={tr('Portafoglio di')}><Select value={agentId} onChange={(e) => { reset(); setAgentId(e.target.value); }} >
+                <Field label={tr('Portafoglio di')}><Select value={agentId} disabled={busy} onChange={(e) => { reset(); setAgentId(e.target.value); }} >
                     {users.map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
                   </Select>
                 </Field>
               )}
-              <Field label={tr('Mandato delle pratiche')}><Select value={mandateId} onChange={(e) => { reset(); setMandateId(e.target.value); }} >
+              <Field label={tr('Mandato delle pratiche')}><Select value={mandateId} disabled={busy} onChange={(e) => { reset(); setMandateId(e.target.value); }} >
                   <option value="">{tr('— nessuno —')}</option>
                   {mandates.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
                 </Select>
               </Field>
-              <Checkbox checked={mergeExisting} onChange={(e) => { reset(); setMergeExisting(e.target.checked); }} className="font-semibold text-slate-600 md:pt-5">
+              <Checkbox checked={mergeExisting} disabled={busy} onChange={(e) => { reset(); setMergeExisting(e.target.checked); }} className="font-semibold text-slate-600 md:pt-5">
                 {tr('Clienti già presenti: aggiungere forniture e pratiche alla scheda esistente')}
               </Checkbox>
             </div>

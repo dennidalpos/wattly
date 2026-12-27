@@ -785,6 +785,30 @@ try {
       await p.click('button', 'Importa');
       await p.see('Importazione completata: 1 righe');
       check(p.errors.length === 0, 'importazione: foglio scelto importato, nessun errore JavaScript', p.errors[0]);
+      // Mentre simula o importa non si cambia niente: la risposta varrebbe per altre scelte
+      await p.eval(`(() => {
+        const real = window.fetch;
+        window.fetch = async (url, o) => {
+          if (String(url?.url || url).endsWith('/api/io/import/table')) await new Promise((go) => { window.__answer = go; });
+          return real(url, o);
+        };
+      })()`);
+      const still = "[...document.querySelectorAll('main select, main input[type=file], main input[type=checkbox]')].every((e) => e.disabled)";
+      const answer = () => p.eval('(() => { window.__answer(); window.__answer = null; })()');
+      await p.click('button', '1. Simula importazione');
+      await p.until('!!window.__answer', 'simulazione in corso');
+      check(await p.eval(still), 'importazione: durante la simulazione file, foglio, colonne, portafoglio e mandato sono fermi');
+      await answer();
+      await p.until("!__t.button('2. Importa').disabled", 'simulazione finita');
+      check(await p.eval("!document.querySelector('main input[type=file]').disabled"), 'importazione: finita la simulazione si può scegliere un altro file');
+      await p.click('button', '2. Importa');
+      await p.see('Importare i dati?');
+      await p.click('button', 'Importa');
+      await p.until('!!window.__answer', 'importazione in corso');
+      check(await p.eval(still), 'importazione: durante l\'importazione le scelte sono ferme');
+      await answer();
+      await p.see('Importazione completata: 1 righe');
+      check(p.errors.length === 0, 'importazione: scelte ferme e poi di nuovo attive, nessun errore JavaScript', p.errors[0]);
     }),
     group('Stati da file', async () => {
       // Un agente suo, con i soli fornitori diretti: gli altri gruppi non cambiano le sue pratiche
