@@ -5,7 +5,7 @@ import { PortalEmptyHint } from '../../components/suppliers/PortalEmptyHint';
 import { CardHeader, cardClass, DataTable, LoadError, PageSkeleton, Stat, StatRow, useDataTable } from '../../components/ui';
 import { fmtDate, fmtEuro } from '../../lib/format';
 import { locale, tr } from '../../i18n';
-import { SUPPLIER_COLUMNS } from './columns';
+import { REVERSAL_COLUMNS, SUPPLIER_COLUMNS } from './columns';
 import { useCommissions } from './data';
 
 /** "2026-11" → "nov 2026", nella lingua scelta. */
@@ -19,6 +19,9 @@ export function CommissionAmountsPage() {
   const { data, error, load } = useCommissions();
   const rows = useMemo(() => data?.bySupplier || [], [data]);
   const supplierTable = useDataTable({ rows, columns: SUPPLIER_COLUMNS, rowKey: (s) => s.gestore, persistKey: 'commissions-suppliers', defaultSort: { key: 'pagate', dir: 'desc' } });
+  // Le righe non hanno un identificativo: basta la loro posizione
+  const reversals = useMemo(() => (data?.reversals || []).map((r, i) => ({ ...r, id: i })), [data]);
+  const reversalTable = useDataTable({ rows: reversals, columns: REVERSAL_COLUMNS, rowKey: (r) => (r as (typeof reversals)[number]).id, persistKey: 'commissions-reversals', defaultSort: { key: 'data', dir: 'desc' } });
   if (error) return <LoadError message={error} onRetry={load} />;
   if (!data) return <PageSkeleton />;
   const maxMonth = Math.max(1, ...data.byMonth.map((m) => m.importo || 0));
@@ -36,14 +39,22 @@ export function CommissionAmountsPage() {
             <Stat label={tr('Da fatturare')} value={fmtEuro(data.totals.daFatturare)} />
             <Stat label={tr('In lavorazione (attese)')} value={fmtEuro(data.totals.inLavorazione)} />
             <Stat label={tr('Non maturate (KO)')} value={fmtEuro(data.totals.perseKo)} alert={data.totals.perseKo > 0 && 'red'} />
+            <Stat label={tr('Storni')} value={fmtEuro(data.totals.storni)} alert={data.totals.storni > 0 && 'red'} />
           </StatRow>
+
+          {data.unknownStates.length > 0 && (
+            <p role="status" className="text-xs text-amber-800 wrap-anywhere">
+              {tr('Stati non riconosciuti, contati come in lavorazione:')}{' '}
+              {data.unknownStates.map((s) => `«${s.stato}» (${s.righe === 1 ? tr('1 riga') : tr('{{n}} righe', { n: s.righe })})`).join(', ')}
+            </p>
+          )}
 
           {data.portals.map((p) => (
             <section key={p.portale} className={cardClass}>
               <CardHeader title={tr('Come sul portale: {{name}}', { name: p.portale })} />
               <div className="px-4 py-3 space-y-3">
                 <p className="text-xs text-muted">
-                  {tr('Contati come nella dashboard del portale: pagato e da fatturare insieme, senza KO. L\'archivio lì è una pagina a parte.')}
+                  {tr('Contati come nella dashboard del portale: pagato e da fatturare insieme, senza KO né storni. L\'archivio lì è una pagina a parte.')}
                   {p.dal && p.al && <> {tr('Contratti dal {{dal}} al {{al}}.', { dal: fmtDate(p.dal), al: fmtDate(p.al) })}</>}
                 </p>
                 <StatRow>
@@ -56,6 +67,13 @@ export function CommissionAmountsPage() {
               </div>
             </section>
           ))}
+
+          {reversals.length > 0 && (
+            <section className={`${cardClass} overflow-hidden`}>
+              <CardHeader title={tr('Storni')} count={reversals.length} />
+              <DataTable table={reversalTable} caption={tr('Storni')} />
+            </section>
+          )}
 
           <div className="grid lg:grid-cols-2 gap-4 *:min-w-0">
             <section className={cardClass}>

@@ -42,7 +42,7 @@ const load = (lines: Line[]) => importStatuses(
   { sheet: 'CSV', sheets: [], headers: FIELDS, rows: lines.map((l) => FIELDS.map((_f, i) => l[i] ?? '')), rowNumbers: lines.map((_l, i) => i + 2) },
   { affiliation: 'a:50', mapping: Object.fromEntries(FIELDS.map((f, i) => [f, i])), states: STATES, dryRun: false, user, fileName: 'f.csv' });
 /** Le pratiche come le legge chi le confronta tra due inizi diversi: senza l'ora e il numero della fornitura. */
-const contracts = () => JSON.stringify(sqlite.prepare('SELECT * FROM contracts ORDER BY id').all().map((c) => ({ ...c, updated_at: '', supply_point_id: 0 })));
+const contracts = () => JSON.stringify(sqlite.prepare('SELECT * FROM contracts ORDER BY id').all().map((c) => ({ ...c, updated_at: '', file_updated_at: '', supply_point_id: 0 })));
 const stored = () => JSON.stringify([sqlite.prepare('SELECT * FROM contracts ORDER BY id').all(), sqlite.prepare('SELECT * FROM timeline_events ORDER BY id').all()]);
 
 /** Due caricamenti su dati nuovi: null se il secondo non cambia niente, altrimenti cosa è successo. */

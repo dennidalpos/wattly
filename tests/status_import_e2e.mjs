@@ -311,6 +311,62 @@ try {
   check(same(had, [null, north]) && same(rows(), [null]), 'un abbinamento per affiliazione, eliminato con l\'agenzia', JSON.stringify([had, rows()]));
   const en = await uno.s.call('POST', '/api/io/import/status/columns', form(csv, { affiliation: 'a:999' }), { 'X-Wattly-Lang': 'en' });
   check(en.body.error === 'Affiliation not available: choose one from the list', 'messaggi in inglese', en.body.error);
+
+  // Storni: cifra a parte nei tre posti, da modifica a mano, da file e da chi scrive nel database da sé come i moduli
+  const { user: third } = (await A.call('POST', '/api/users', { username: 'tre', password: 'AgenteProva2027', fullName: 'Agente tre' })).body;
+  const T = session(srv.base, 'StatiTest/1.0');
+  await T.login('tre', 'AgenteProva2027', 'AgenteProva2028');
+  const east = await agency('Agenzia Est');
+  const viaEast = await mandate({ s: T }, { kind: 'AGENZIA', agencyId: east });
+  const paidDeal = (amount, pod) => deal({ agent: third.id, pod, set: { mandate_id: viaEast, status: 'PAGATO', commission_paid: amount, payment_date: '2026-03-01' } });
+  const [manual, fromFile, bySql, stays] = [paidDeal(100, 'IT001E60000001'), paidDeal(50, 'IT001E60000002'), paidDeal(30, 'IT001E60000003'), paidDeal(11, 'IT001E60000004')];
+  const euro = (n) => Math.round(Number(n) * 100) / 100;
+  /** [pagato, stornato, perse per KO] in Provvigioni, Riepilogo e Affiliazioni. */
+  const figures = async () => {
+    const t = (await T.call('GET', '/api/portal/commissions')).body.totals;
+    const k = (await T.call('GET', '/api/dashboard')).body.kpis;
+    const f = (await T.call('GET', '/api/mandates/affiliations')).body.total;
+    return [[t.pagate, t.storni, t.perseKo], [k.commissionPaid, k.commissionReversed], [f.paid?.amount, f.reversed?.amount, f.ko?.amount]].map((x) => x.map((n) => (n === undefined ? n : euro(n))));
+  };
+  const expected = (paid, reversed, ko = 0) => [[paid, reversed, ko], [paid, reversed], [paid, reversed, ko]];
+  check(same(await figures(), expected(191, 0)), 'storni: all\'inizio tutto pagato', JSON.stringify(await figures()));
+  const put = (id, body) => T.call('PUT', `/api/contracts/${id}`, body);
+  const today = sql((db) => db.prepare("SELECT date('now', 'localtime') AS d").get().d);
+  await put(manual.id, { status: 'KO' });
+  check(same(await figures(), expected(91, 100)) && contract(manual.id).commission_reversed === 100 && contract(manual.id).reversal_date === today, 'storni: stato cambiato a mano', JSON.stringify([await figures(), contract(manual.id)]));
+  const reversedFile = csvFile(['POD;Stato;Provvigione', `${fromFile.pod};Pagato - stornato;-50`]);
+  const meaning = proposed(await columns(T, reversedFile, `a:${east}`))[1];
+  const sent = await send(T, reversedFile, `a:${east}`, { pod: 0, status: 1, commission: 2 }, meaning, false);
+  check(sent.body.updated === 1 && same(await figures(), expected(41, 150)), 'storni: da file, importo positivo', JSON.stringify([sent.body, await figures()]));
+  const offered = await columns(T, csvFile(['POD;Stato', 'x;Disdetta', 'y;Cessato', 'z;Storno provvigione', 'w;Periodo di recesso']), `a:${east}`);
+  check(same(offered.body.states.map((s) => s.status), ['KO', 'KO', 'KO', 'IN_LAVORAZIONE']), 'storni: significato proposto per gli stati del file', JSON.stringify(offered.body.states));
+  // Come un modulo: riga del portale e stato della pratica scritti nel database
+  sql((db) => {
+    const portal = Number(db.prepare("INSERT INTO portals (slug, name, base_url, adapter, config_json, active, created_at, updated_at) VALUES ('storni', 'Portale Storni', 'https://example.com', 'solo-link', '{}', 1, 'x', 'x')").run().lastInsertRowid);
+    const line = db.prepare("INSERT INTO portal_contracts (portal_id, user_id, line_key, contract_id, stato, tipologia, gestore, ragione_sociale, provvigione, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, 'Luce', 'Alfa Energia', 'CLIENTE PORTALE', ?, 'x', 'x')");
+    for (const [key, c, state, amount] of [['s1', bySql.id, 'Pagato - stornato', -30], ['s2', null, 'Stornato', -7], ['s3', null, 'Recesso cliente', 5], ['s4', null, 'Stato misterioso', 3]]) line.run(portal, third.id, key, c, state, amount);
+    db.prepare("UPDATE contracts SET status = 'KO', updated_at = 'y' WHERE id = ?").run(bySql.id);
+  });
+  check(same(await figures(), expected(11, 187, 5)) && contract(bySql.id).commission_reversed === 30, 'storni: scritti come da un modulo, ogni pratica contata una volta', JSON.stringify(await figures()));
+  const page = (await T.call('GET', '/api/portal/commissions')).body;
+  check(page.totals.inLavorazione === 3 && same(page.unknownStates, [{ stato: 'Stato misterioso', righe: 1 }]) && page.reversals.length === 4 && page.reversals.every((r) => r.importo > 0 && r.cliente),
+    'storni: elenco con importi positivi, stato non riconosciuto segnalato e contato in lavorazione', JSON.stringify(page));
+  check((await uno.s.call('GET', '/api/portal/commissions')).body.unknownStates.length === 0, 'stati non riconosciuti: ogni agente vede solo i suoi');
+  const inPortal = (await T.call('GET', '/api/portal/contracts?group=storno')).body;
+  check(inPortal.counts.storno === 2 && inPortal.rows.length === 2, 'righe del portale: gruppo Storni', JSON.stringify(inPortal.counts));
+  const csvOut = await T.call('GET', '/api/io/export/csv');
+  check(String(csvOut.body).includes('"Storno";"Data_Storno"') && String(csvOut.body).includes(`"100";"${today}"`), 'storni: nell\'esportazione', String(csvOut.body).slice(0, 400));
+  await put(manual.id, { status: 'PAGATO' });
+  check(same(await figures(), expected(111, 87, 5)) && contract(manual.id).commission_reversed === null && contract(manual.id).reversal_date === null, 'storni: tornata pagata, lo storno sparisce', JSON.stringify(await figures()));
+  const reversalRefused = await put(manual.id, { commissionReversed: 10 });
+  const noAmount = await put(stays.id, { status: 'KO', commissionPaid: 11, reversalDate: '2026-04-01', commissionReversed: '' });
+  const words = await put(fromFile.id, { commissionReversed: 'tanti' });
+  check(reversalRefused.status === 400 && reversalRefused.body.field === 'commissionReversed' && noAmount.status === 400 && noAmount.body.field === 'commissionReversed' && words.status === 400 && words.body.field === 'commissionReversed',
+    'storni: importo e data controllati, con il campo', JSON.stringify([reversalRefused.body, noAmount.body, words.body]));
+  await put(fromFile.id, { commissionReversed: -20, reversalDate: '10/04/2026' });
+  check(contract(fromFile.id).commission_reversed === 20 && contract(fromFile.id).reversal_date === '2026-04-10', 'storni: corretti a mano', JSON.stringify(contract(fromFile.id)));
+  await put(fromFile.id, { commissionReversed: '' });
+  check(contract(fromFile.id).commission_reversed === null && contract(fromFile.id).reversal_date === null && same(await figures(), expected(111, 37, 5)), 'storni: tolti a mano', JSON.stringify(await figures()));
 } catch (e) {
   c.fail();
   console.error(e);

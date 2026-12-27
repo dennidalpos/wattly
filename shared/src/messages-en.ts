@@ -643,6 +643,8 @@ const MESSAGES: Record<string, string> = {
   'Codice fiscale del secondo intestatario del conto': 'Second account holder\'s tax code',
   'Durata non valida: serve un numero intero di mesi, da 1 a 240.': 'Duration not valid: a whole number of months is required, from 1 to 240.',
   'Importo non valido: scrivi un numero, es. 45.50.': 'Amount not valid: enter a number, e.g. 45.50.',
+  'Una pratica pagata non ha uno storno: imposta prima lo stato KO.': 'A paid contract has no reversal: set the status to KO first.',
+  'Per la data dello storno serve anche l\'importo.': 'The reversal date needs the amount too.',
   'La scadenza è prima dell\'attivazione.': 'The expiry date is before the activation date.',
   'La scadenza è prima della firma.': 'The expiry date is before the signing date.',
   'Il VIES non risponde: riprova tra qualche minuto.': 'VIES is not responding: try again in a few minutes.',

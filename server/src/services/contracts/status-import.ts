@@ -7,7 +7,7 @@ import { sqlite } from '../../db/connection.js';
 import { canAccessAll, HttpError, type AuthUser } from '../../middleware/auth.js';
 import { CONTRACT_STATUS_CODES } from '../../../../shared/src/contract-values.js';
 import { localDayOf } from '../../../../shared/src/local-day.js';
-import { isPayRow } from '../../../../shared/src/portal-rows.js';
+import { isPayRow, portalGroup } from '../../../../shared/src/portal-rows.js';
 import { addMonthsIso } from '../../../../shared/src/validators.js';
 import { affiliationChoices, contractOrigin } from '../clients/data-scope.js';
 import {
@@ -113,6 +113,9 @@ function statesIn(table: ParsedTable, column: number | undefined): FileState[] {
   return [...out.values()];
 }
 
+/** Significato proposto per uno stato mai visto. Recesso, storno, cessazione e simili sono KO, come nello stato letto dal portale. */
+const proposedStatus = (text: string): string => (['ko', 'storno'].includes(portalGroup(text) ?? '') ? 'KO' : toStatus(text) || '');
+
 /**
  * Colonne del file con l'abbinamento ricordato e, per le intestazioni mai viste, quello proposto; poi gli stati della colonna scelta.
  * `known` è falso per uno stato mai abbinato: `status` è solo una proposta, vuota se non si capisce.
@@ -133,7 +136,7 @@ export function describeStatusFile(table: ParsedTable, user: AuthUser, key: stri
     states: states.slice(0, MAX_STATES).map((s) => {
       const saved = memory.states.get(s.key);
       const known = saved !== undefined && STATUS_CHOICES.has(saved);
-      return { ...s, known, status: known ? saved : toStatus(s.text) || '' };
+      return { ...s, known, status: known ? saved : proposedStatus(s.text) };
     })
   };
 }
@@ -370,7 +373,8 @@ export function importStatuses(table: ParsedTable, o: StatusImportOptions): Stat
       put('koReason', reason);
       put('portalKoReason', reason);
     }
-    put((asked ?? status) === 'PAGATO' ? 'commissionPaid' : 'commissionExpected', read('commission', 'Provvigione', toAmount));
+    // Con uno storno l'importo della riga è quello ripreso, non una provvigione attesa: lo storno lo segna il database
+    if (portalGroup(text) !== 'storno') put((asked ?? status) === 'PAGATO' ? 'commissionPaid' : 'commissionExpected', read('commission', 'Provvigione', toAmount));
     put('paymentDate', read('paymentDate', 'Data pagamento', toDate));
     const activation = read('activationDate', 'Data attivazione', toDate);
     if (activation && activation !== c.activationDate) {

@@ -291,6 +291,30 @@ const MIGRATIONS: Migration[] = [
         sqlite.exec('ALTER TABLE contracts ADD COLUMN file_updated_at TEXT');
       }
     }
+  },
+  {
+    version: 19,
+    name: 'Reversed commissions: amount and date, recorded when a paid contract becomes KO',
+    up: () => {
+      // Vuote sulle pratiche già KO: non si sa quali fossero state pagate. Le riempie il database, chiunque scriva la pratica
+      // (modifica, file degli stati, moduli che scrivono da sé). Pagata vuol dire come in Provvigioni: un importo pagato,
+      // oppure stato PAGATO con la sola provvigione attesa
+      const have = new Set((sqlite.prepare('PRAGMA table_info(contracts)').all() as Array<{ name: string }>).map((c) => c.name));
+      if (!have.has('commission_reversed')) sqlite.exec('ALTER TABLE contracts ADD COLUMN commission_reversed REAL');
+      if (!have.has('reversal_date')) sqlite.exec('ALTER TABLE contracts ADD COLUMN reversal_date TEXT');
+      sqlite.exec(`CREATE TRIGGER IF NOT EXISTS contracts_reversal AFTER UPDATE OF status ON contracts
+        WHEN OLD.status NOT IN ('KO', 'BOZZA') AND NEW.status = 'KO'
+          AND (OLD.commission_paid > 0 OR (OLD.status = 'PAGATO' AND OLD.commission_paid IS NULL AND OLD.commission_expected > 0))
+        BEGIN
+          UPDATE contracts SET commission_reversed = COALESCE(NEW.commission_reversed, OLD.commission_paid, OLD.commission_expected),
+            reversal_date = COALESCE(NEW.reversal_date, date('now', 'localtime')) WHERE id = NEW.id;
+        END;
+        CREATE TRIGGER IF NOT EXISTS contracts_reversal_cleared AFTER UPDATE OF status ON contracts
+        WHEN OLD.status <> 'PAGATO' AND NEW.status = 'PAGATO'
+        BEGIN
+          UPDATE contracts SET commission_reversed = NULL, reversal_date = NULL WHERE id = NEW.id;
+        END`);
+    }
   }
 ];
 

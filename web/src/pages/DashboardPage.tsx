@@ -4,7 +4,7 @@ import { api } from '../api/client';
 import { ColumnPicker } from '../components/ui/ColumnPicker';
 import { DataTable, LoadError, PageSkeleton, Stat, StatRow, useDataTable, type DataColumn, buttonClass, CardHeader, cardClass } from '../components/ui';
 import { useScope } from '../context/ScopeContext';
-import { countSupplies, fmtEuro } from '../lib/format';
+import { countSupplies, fmtEuro, fmtDate } from '../lib/format';
 import { useAffiliations } from './affiliations/data';
 import { AFFILIATION_COLUMNS } from './affiliations/shared';
 import { tr } from '../i18n';
@@ -23,6 +23,8 @@ interface DashboardData {
     inLavorazioneCount: number;
     commissionPaid: number;
     commissionExpected: number;
+    commissionReversed: number;
+    lastReversal: string | null;
   };
   bySupplier: Array<{
     supplier_name: string;
@@ -93,6 +95,8 @@ export function DashboardPage() {
         <Stat to="/pratiche/contratti?filter=pending" label={tr('Da attivare')} value={kpis.pendingActivationCount} detail={tr('{{n}} firmate o in lavorazione', { n: kpis.inLavorazioneCount })} />
         <Stat to="/pratiche/contratti?status=KO" label={tr('Pratiche KO')} value={kpis.koCount} alert={kpis.koCount > 0 && 'red'} />
         <Stat to="/provvigioni/importi" label={tr('Provvigioni')} value={fmtEuro(kpis.commissionPaid)} detail={tr('{{v}} in maturazione', { v: fmtEuro(kpis.commissionExpected) })} />
+        <Stat to="/provvigioni/importi" label={tr('Storni')} value={fmtEuro(kpis.commissionReversed)} alert={kpis.commissionReversed > 0 && 'red'}
+          detail={kpis.lastReversal && tr('ultimo il {{date}}', { date: fmtDate(kpis.lastReversal) })} />
       </StatRow>
 
       <AffiliationTotals />

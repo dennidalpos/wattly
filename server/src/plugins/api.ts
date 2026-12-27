@@ -4,6 +4,7 @@
  * Modules live outside this repository: a name may be added here, never removed or changed in what it does. A module that needs a new one
  * says which Wattly version it requires.
  */
+import { portalGroup as groupOf, type PortalGroup } from '../../../shared/src/portal-rows.js';
 export { default as ExcelJS } from 'exceljs';
 
 // Database and data folders
@@ -18,7 +19,12 @@ export {
 } from '../../../shared/src/validators.js';
 export { findComuneByName, getComuniList } from '../../../shared/src/comuni-belfiore.js';
 export { localDay, localDayOf } from '../../../shared/src/local-day.js';
-export { isPayRow, portalGroup } from '../../../shared/src/portal-rows.js';
+export { isPayRow } from '../../../shared/src/portal-rows.js';
+/** Ai moduli lo storno arriva come KO: è lo stato che danno alla pratica, e il database segna da sé la provvigione stornata. */
+export const portalGroup = (state: string | null | undefined): Exclude<PortalGroup, 'storno'> | null => {
+  const group = groupOf(state);
+  return group === 'storno' ? 'ko' : group;
+};
 
 // Clients, documents, suppliers and their affiliations
 export { sameAddress } from '../services/clients/address.js';

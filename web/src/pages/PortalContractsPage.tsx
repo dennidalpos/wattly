@@ -42,6 +42,7 @@ const GROUPS = [
   { key: '', label: tr('Tutte') },
   { key: 'lavorazione', label: tr('In lavorazione') },
   { key: 'ko', label: 'KO' },
+  { key: 'storno', label: tr('Storni') },
   { key: 'fatturare', label: tr('Da fatturare') },
   { key: 'pagato', label: tr('Pagate') }
 ];
@@ -49,6 +50,7 @@ const GROUPS = [
 export function statoTone(stato: string | null): string {
   const group = portalGroup(stato);
   if (group === 'ko') return 'bg-rose-100 text-rose-800';
+  if (group === 'storno') return 'bg-amber-100 text-amber-800';
   if (group === 'pagato') return 'bg-emerald-100 text-emerald-800';
   if (group === 'fatturare') return 'bg-sky-100 text-brand';
   return 'bg-sky-100 text-brand';

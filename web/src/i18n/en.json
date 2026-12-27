@@ -1513,7 +1513,7 @@
   "Abbina il portale alla sua agenzia": "Assign the portal to its agency",
   "Collega il tuo accesso": "Connect your sign-in",
   "Come sul portale: {{name}}": "As on the portal: {{name}}",
-  "Contati come nella dashboard del portale: pagato e da fatturare insieme, senza KO. L'archivio lì è una pagina a parte.": "Counted as on the portal dashboard: paid and to be invoiced together, KO excluded. There, the archive is a separate page.",
+  "Contati come nella dashboard del portale: pagato e da fatturare insieme, senza KO né storni. L'archivio lì è una pagina a parte.": "Counted as on the portal dashboard: paid and to be invoiced together, KO and reversals excluded. There, the archive is a separate page.",
   "Contratti dal {{dal}} al {{al}}.": "Contracts from {{dal}} to {{al}}.",
   "Totale": "Total",
   "{{n}} contratti": "{{n}} contracts",
@@ -2354,5 +2354,11 @@
   "2. Aggiorna le pratiche": "2. Update the contracts",
   "Stati ancora da scegliere: {{n}}": "Statuses still to choose: {{n}}",
   "Per trovare la pratica": "To find the contract",
-  "Da aggiornare": "To update"
+  "Da aggiornare": "To update",
+  "Storni": "Reversals",
+  "Data storno": "Reversal date",
+  "Provvigione stornata €": "Reversed commission €",
+  "stornata": "reversed",
+  "ultimo il {{date}}": "last on {{date}}",
+  "Stati non riconosciuti, contati come in lavorazione:": "Unrecognised statuses, counted as in progress:"
 }

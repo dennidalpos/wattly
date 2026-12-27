@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { originDetail, originName, useScope } from '../../context/ScopeContext';
 import { Stat, StatRow, type DataColumn } from '../../components/ui';
-import { fmtEuro } from '../../lib/format';
+import { fmtDate, fmtEuro } from '../../lib/format';
 import { tr } from '../../i18n';
 import type { AffiliationRow, CommissionFigure, Figures } from './data';
 
@@ -23,12 +23,14 @@ export function FiguresRow({ figures: f }: { figures: Figures }) {
       <Stat label={tr('Da fatturare')} value={fmtEuro(f.toInvoice.amount)} detail={countRows(f.toInvoice.rows)} />
       <Stat label={tr('In lavorazione (attese)')} value={fmtEuro(f.inProgress.amount)} detail={countRows(f.inProgress.rows)} />
       <Stat label={tr('Non maturate (KO)')} value={fmtEuro(f.ko.amount)} detail={countRows(f.ko.rows)} alert={f.ko.amount > 0 && 'red'} />
+      <Stat label={tr('Storni')} value={fmtEuro(f.reversed.amount)} alert={f.reversed.amount > 0 && 'red'}
+        detail={<>{countRows(f.reversed.rows)}{f.reversed.last && <> · {tr('ultimo il {{date}}', { date: fmtDate(f.reversed.last) })}</>}</>} />
     </StatRow>
   );
 }
 
 const money = (f: CommissionFigure) => <><div>{fmtEuro(f.amount)}</div><div className="text-xs font-normal text-muted">{countRows(f.rows)}</div></>;
-type Col = 'name' | 'contracts' | 'paid' | 'toInvoice' | 'inProgress' | 'ko';
+type Col = 'name' | 'contracts' | 'paid' | 'toInvoice' | 'inProgress' | 'ko' | 'reversed';
 
 /** Elenco delle affiliazioni con le loro cifre: in Affiliazioni e in Pratiche → Riepilogo. */
 export const AFFILIATION_COLUMNS: DataColumn<AffiliationRow, Col>[] = [
@@ -40,5 +42,9 @@ export const AFFILIATION_COLUMNS: DataColumn<AffiliationRow, Col>[] = [
   { key: 'paid', label: tr('Pagate'), align: 'right', className: 'tabular-nums whitespace-nowrap', sortValue: (a) => a.figures.paid.amount, render: (a) => money(a.figures.paid) },
   { key: 'toInvoice', label: tr('Da fatturare'), align: 'right', className: 'tabular-nums whitespace-nowrap', sortValue: (a) => a.figures.toInvoice.amount, render: (a) => money(a.figures.toInvoice) },
   { key: 'inProgress', label: tr('In lavorazione'), align: 'right', className: 'tabular-nums whitespace-nowrap', sortValue: (a) => a.figures.inProgress.amount, render: (a) => money(a.figures.inProgress) },
-  { key: 'ko', label: 'KO', align: 'right', className: 'tabular-nums whitespace-nowrap', sortValue: (a) => a.figures.ko.amount, render: (a) => money(a.figures.ko) }
+  { key: 'ko', label: 'KO', align: 'right', className: 'tabular-nums whitespace-nowrap', sortValue: (a) => a.figures.ko.amount, render: (a) => money(a.figures.ko) },
+  {
+    key: 'reversed', label: tr('Storni'), align: 'right', className: 'tabular-nums whitespace-nowrap', sortValue: (a) => a.figures.reversed.amount,
+    render: (a) => <>{money(a.figures.reversed)}{a.figures.reversed.last && <div className="text-xs font-normal text-muted">{fmtDate(a.figures.reversed.last)}</div>}</>
+  }
 ];

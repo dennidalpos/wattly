@@ -40,6 +40,8 @@ export interface ContractRow {
   isIndefinite: boolean;
   crmContractCode: string | null;
   commissionPaid: number | null;
+  commissionReversed: number | null;
+  reversalDate: string | null;
   commissionExpected: number | null;
   paymentDate: string | null;
   agentName: string | null;
@@ -105,8 +107,8 @@ export const CONTRACT_COLUMNS: DataColumn<ContractRow, ContractCol>[] = ([
     { key: 'status', card: 'inline', label: tr('Stato'), sortValue: (c) => c.status, render: (c) => <StatusBadge status={c.status} /> },
     {
       key: 'commission', label: tr('Provv.'), align: 'right', className: 'tabular-nums whitespace-nowrap',
-      sortValue: (c) => c.commissionPaid ?? c.commissionExpected ?? -1,
-      render: (c) => c.commissionPaid ? fmtEuro(c.commissionPaid) : c.commissionExpected ? <>{fmtEuro(c.commissionExpected)}<div className="text-xs text-muted max-md:inline max-md:ml-1">{tr('attesa')}</div></> : '—'
+      sortValue: (c) => c.commissionReversed ?? c.commissionPaid ?? c.commissionExpected ?? -1,
+      render: (c) => c.commissionReversed != null ? <>{fmtEuro(c.commissionReversed)}<div className="text-xs text-rose-700 max-md:inline max-md:ml-1">{tr('stornata')}</div></> : c.commissionPaid ? fmtEuro(c.commissionPaid) : c.commissionExpected ? <>{fmtEuro(c.commissionExpected)}<div className="text-xs text-muted max-md:inline max-md:ml-1">{tr('attesa')}</div></> : '—'
     },
     { key: 'mandateChannel', label: tr('Mandato / canale'), defaultVisible: false, sortValue: (c) => c.mandateChannel || '', render: (c) => channelLabel(c.mandateChannel) },
     { key: 'agentName', label: tr('Agente'), defaultVisible: false, className: 'text-slate-600', sortValue: (c) => c.agentName || '', render: (c) => c.agentName || '—' },
@@ -150,7 +152,7 @@ function OptionSelect({ value, current, options, empty, onChange, ...rest }: { v
   );
 }
 
-const EDITED = ['status', 'koReason', 'signDate', 'activationDate', 'durationMonths', 'isIndefinite', 'expiryDate', 'commissionExpected', 'commissionPaid', 'paymentDate', 'notes', 'supplierId', 'mandateId', 'supplyPointId', 'commodity', 'operationType', 'offerName', 'crmContractCode'] as const;
+const EDITED = ['status', 'koReason', 'signDate', 'activationDate', 'durationMonths', 'isIndefinite', 'expiryDate', 'commissionExpected', 'commissionPaid', 'paymentDate', 'commissionReversed', 'reversalDate', 'notes', 'supplierId', 'mandateId', 'supplyPointId', 'commodity', 'operationType', 'offerName', 'crmContractCode'] as const;
 
 /** Modifica o eliminazione di una pratica nel pannello laterale: l'elenco resta visibile e filtrato sotto. */
 export function ContractEditPanel({ contract, onClose, onSaved }: { contract: ContractRow | null; onClose: () => void; onSaved: () => void | Promise<void> }) {
@@ -245,6 +247,12 @@ export function ContractEditPanel({ contract, onClose, onSaved }: { contract: Co
               </Field>
               <Field label={tr('Data pagamento')} error={errOf('paymentDate')}><Input type="date" value={editing.paymentDate || ''} onChange={(e) => setE('paymentDate', e.target.value || null)}  />
               </Field>
+              {editing.status !== 'PAGATO' && (editing.status === 'KO' || contract?.commissionReversed != null) && (
+                <>
+                  <Field label={tr('Provvigione stornata €')} error={errOf('commissionReversed')}><Input type="number" step="0.01" placeholder={EXAMPLE.importo} value={editing.commissionReversed ?? ''} onChange={(e) => setE('commissionReversed', e.target.value ? Number(e.target.value) : null)} /></Field>
+                  <Field label={tr('Data storno')} error={errOf('reversalDate')}><Input type="date" value={editing.reversalDate || ''} onChange={(e) => setE('reversalDate', e.target.value || null)} /></Field>
+                </>
+              )}
               <Field className="col-span-2" label={tr('Note')}><Textarea rows={3} placeholder={EXAMPLE.note} value={editing.notes || ''} onChange={(e) => setE('notes', e.target.value)}  />
               </Field>
             </div>

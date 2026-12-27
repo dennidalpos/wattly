@@ -170,7 +170,7 @@ test('righe del portale: «Non pagato» è in lavorazione e una riga RID vale co
     assert.deepEqual(await amounts('group=lavorazione'), [1, 10, 20, 40]);
     assert.deepEqual([await amounts('group=ko'), await amounts('group=fatturare')], [[7], [5]]);
     assert.equal((await amounts('includePay=1')).length, rows.length);
-    assert.deepEqual((await get('/portal/contracts')).counts, { ko: 1, fatturare: 1, pagato: 1, lavorazione: 4, totale: 7 });
+    assert.deepEqual((await get('/portal/contracts')).counts, { ko: 1, storno: 0, fatturare: 1, pagato: 1, lavorazione: 4, totale: 7 });
     const today = await get('/dashboard/today');
     assert.deepEqual([today.koCount, today.changes.length, today.openOnPortal], [1, 7, 4]);
     const { paid, expected } = commissionSummary(admin);
@@ -225,7 +225,7 @@ test('pagina Affiliazioni: ogni cifra divisa per provenienza dà il totale, al c
     }
   }
   assert.deepEqual(affiliationFigures(null).of('diretti').toInvoice, { amount: 34.64, rows: 4 });
-  assert.deepEqual(affiliationFigures(null).of(`a:${idle}`), { contracts: 0, paid: { amount: 0, rows: 0 }, toInvoice: { amount: 0, rows: 0 }, inProgress: { amount: 0, rows: 0 }, ko: { amount: 0, rows: 0 } });
+  assert.deepEqual(affiliationFigures(null).of(`a:${idle}`), { contracts: 0, paid: { amount: 0, rows: 0 }, toInvoice: { amount: 0, rows: 0 }, inProgress: { amount: 0, rows: 0 }, ko: { amount: 0, rows: 0 }, reversed: { amount: 0, rows: 0, last: null } });
   assert.deepEqual(affiliationFigures(null).of(`a:${ids.agency}`).inProgress.rows, 0, 'le bozze non contano');
 });
 

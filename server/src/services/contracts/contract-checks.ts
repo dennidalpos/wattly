@@ -10,8 +10,8 @@ import { addMonthsIso, parseDateFlexible } from '../../../../shared/src/validato
 type Row = Record<string, unknown>;
 
 const CHOICES: Record<string, readonly string[]> = { status: CONTRACT_STATUS_CODES, commodity: COMMODITY_CODES, operationType: OPERATION_CODES };
-const DATES = ['signDate', 'portalUploadDate', 'activationDate', 'expiryDate', 'paymentDate'];
-const AMOUNTS = ['commissionExpected', 'commissionPaid'];
+const DATES = ['signDate', 'portalUploadDate', 'activationDate', 'expiryDate', 'paymentDate', 'reversalDate'];
+const AMOUNTS = ['commissionExpected', 'commissionPaid', 'commissionReversed'];
 
 /** Mette le date in forma AAAA-MM-GG dentro `b` e rifiuta ciò che è di certo sbagliato, dicendo il campo. */
 export function checkContractFields(b: Row, previous: Row | null): void {
@@ -35,6 +35,12 @@ export function checkContractFields(b: Row, previous: Row | null): void {
     if (changed(k) && !Number.isFinite(Number(b[k]))) throw new HttpError(400, 'Importo non valido: scrivi un numero, es. 45.50.', { field: k });
   }
   const now = (k: string) => (b[k] === undefined ? previous?.[k] : b[k]) as string | null | undefined;
+  const reversal = ['commissionReversed', 'reversalDate'].find(changed);
+  if (reversal && now('status') === 'PAGATO') throw new HttpError(400, 'Una pratica pagata non ha uno storno: imposta prima lo stato KO.', { field: reversal });
+  const reversed = now('commissionReversed');
+  if (changed('reversalDate') && (reversed === null || reversed === undefined || reversed === '')) {
+    throw new HttpError(400, 'Per la data dello storno serve anche l\'importo.', { field: 'commissionReversed' });
+  }
   const [sign, start, end] = [now('signDate'), now('activationDate'), now('expiryDate')];
   // Scadenza calcolata da attivazione e durata: se cambiano quelle viene ricalcolata al salvataggio
   const auto = previous?.activationDate && previous.durationMonths ? addMonthsIso(String(previous.activationDate), Number(previous.durationMonths)) : null;

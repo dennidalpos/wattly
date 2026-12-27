@@ -37,7 +37,7 @@ ioRouter.get('/export/xlsx', async (req, res, next) => {
       .prepare(
         `SELECT c.id, c.expiry_date, cl.display_name, cl.client_type, c.commodity, c.price_type,
                 c.supplier_name, c.offer_name, c.operation_type, c.status, c.sign_date, c.activation_date,
-                c.duration_months, c.crm_contract_code, c.commission_expected, c.commission_paid, c.payment_date,
+                c.duration_months, c.crm_contract_code, c.commission_expected, c.commission_paid, c.payment_date, c.commission_reversed, c.reversal_date,
                 sp.code as pod_pdr, u.full_name as agent_name, c.notes
          FROM contracts c
          INNER JOIN clients cl ON c.client_id = cl.id
@@ -95,7 +95,9 @@ ioRouter.get('/export/xlsx', async (req, res, next) => {
       { header: 'Cod. CRM', key: 'crm_contract_code', width: 18 },
       { header: 'Provv. Attesa €', key: 'commission_expected', width: 15 },
       { header: 'Provv. Pagata €', key: 'commission_paid', width: 15 },
-      { header: 'Data Pagamento', key: 'payment_date', width: 15 }
+      { header: 'Data Pagamento', key: 'payment_date', width: 15 },
+      { header: 'Storno €', key: 'commission_reversed', width: 12 },
+      { header: 'Data Storno', key: 'reversal_date', width: 13 }
     ];
     ws2.addRows(contractRows.filter((r) => !r.expiry_date));
     ws2.getRow(1).font = { bold: true };
@@ -135,7 +137,7 @@ ioRouter.get('/export/csv', (req, res) => {
   const rows = sqlite
     .prepare(
       `SELECT c.expiry_date, c.sign_date, cl.display_name, cl.client_type, c.commodity, sp.code as pod_pdr,
-              c.supplier_name, c.offer_name, c.price_type, c.status, c.crm_contract_code, c.commission_paid, c.notes
+              c.supplier_name, c.offer_name, c.price_type, c.status, c.crm_contract_code, c.commission_paid, c.commission_reversed, c.reversal_date, c.notes
        FROM contracts c
        INNER JOIN clients cl ON c.client_id = cl.id
        LEFT JOIN supply_points sp ON c.supply_point_id = sp.id
@@ -150,12 +152,12 @@ ioRouter.get('/export/csv', (req, res) => {
     const formula = typeof v !== 'number' && (/^[=@\t]/.test(s) || (/^[+-]/.test(s) && !/^[+-][\d\s.,/()-]*$/.test(s)));
     return `"${formula ? "'" : ''}${s.replace(/"/g, '""')}"`;
   };
-  const headers = ['Scadenza', 'Stipula', 'Cliente', 'Profilo', 'Utenza', 'POD_PDR', 'Fornitore', 'Offerta', 'Tipo', 'Stato', 'Cod_CRM', 'Provvigione_Pagata', 'Note'];
+  const headers = ['Scadenza', 'Stipula', 'Cliente', 'Profilo', 'Utenza', 'POD_PDR', 'Fornitore', 'Offerta', 'Tipo', 'Stato', 'Cod_CRM', 'Provvigione_Pagata', 'Storno', 'Data_Storno', 'Note'];
   const lines = [headers.map(esc).join(';')];
   for (const r of rows) {
     lines.push([
       r.expiry_date, r.sign_date, r.display_name, r.client_type, r.commodity, r.pod_pdr,
-      r.supplier_name, r.offer_name, r.price_type, r.status, r.crm_contract_code, r.commission_paid, r.notes
+      r.supplier_name, r.offer_name, r.price_type, r.status, r.crm_contract_code, r.commission_paid, r.commission_reversed, r.reversal_date, r.notes
     ].map(esc).join(';'));
   }
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');

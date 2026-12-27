@@ -235,7 +235,9 @@ CREATE TABLE IF NOT EXISTS contracts (
   portal_synced_at TEXT,
   mandate_id INTEGER REFERENCES agent_mandates(id) ON DELETE SET NULL,
   import_ref TEXT,
-  file_updated_at TEXT
+  file_updated_at TEXT,
+  commission_reversed REAL,
+  reversal_date TEXT
 );
 
 CREATE TABLE IF NOT EXISTS timeline_events (

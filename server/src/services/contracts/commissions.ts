@@ -13,6 +13,8 @@ sqlite.function('portal_read', (adapter) => (connectorOf(String(adapter)) ? 1 : 
  * loro posto; una senza righe conta anche con il modulo acceso, finché il portale non viene letto di nuovo.
  * Una pratica non si conta mai due volte; le bozze sono escluse, e così le pratiche chiuse o superate mai pagate:
  * quell'importo non arriverà più.
+ * Una pratica con una provvigione stornata conta solo tra gli storni, con importo e data suoi: né lei né le sue righe
+ * del portale stanno tra pagate o KO. Lo storno è sempre un importo positivo, anche se il portale lo scrive negativo.
  * Gli importi sono al centesimo già qui, così le somme delle parti danno sempre il totale.
  */
 export const COMMISSION_ROWS = `
@@ -20,18 +22,25 @@ export const COMMISSION_ROWS = `
     SELECT c.id FROM contracts c JOIN portal_contracts pc ON pc.contract_id = c.id
     WHERE c.file_updated_at IS NOT NULL AND c.status <> 'BOZZA'
     GROUP BY c.id HAVING c.file_updated_at > MAX(pc.last_seen_at)
+  ), stornate AS (
+    SELECT id FROM contracts WHERE commission_reversed IS NOT NULL AND status <> 'BOZZA'
   ), righe AS (
-    SELECT user_id, gestore, ROUND(provvigione, 2) as importo, data_pagamento,
+    SELECT user_id, gestore, ragione_sociale as cliente, stato,
+           CASE WHEN portal_group(stato) = 'storno' THEN ABS(ROUND(provvigione, 2)) ELSE ROUND(provvigione, 2) END as importo,
+           -- Per uno storno conta il giorno in cui lo stato è cambiato; la data di pagamento è quella di prima
+           CASE WHEN portal_group(stato) = 'storno' THEN COALESCE(date(status_changed_at, 'localtime'), data_pagamento) ELSE data_pagamento END as data_pagamento,
            portal_group(stato) as gruppo, ${portalRowOrigin('portal_contracts')} as origine
     FROM portal_contracts
-    WHERE contract_id IS NULL OR contract_id NOT IN (SELECT id FROM da_file)
+    WHERE contract_id IS NULL OR (contract_id NOT IN (SELECT id FROM da_file) AND contract_id NOT IN (SELECT id FROM stornate))
     UNION ALL
-    SELECT c.assigned_agent_id, c.supplier_name,
-           ROUND(CASE WHEN c.status = 'PAGATO' THEN COALESCE(c.commission_paid, c.commission_expected)
+    SELECT c.assigned_agent_id, c.supplier_name, (SELECT cl.display_name FROM clients cl WHERE cl.id = c.client_id), NULL,
+           ROUND(CASE WHEN c.commission_reversed IS NOT NULL THEN ABS(c.commission_reversed)
+                WHEN c.status = 'PAGATO' THEN COALESCE(c.commission_paid, c.commission_expected)
                 WHEN c.status <> 'KO' AND c.commission_paid > 0 THEN c.commission_paid
                 ELSE c.commission_expected END, 2),
-           c.payment_date,
-           CASE WHEN c.status = 'KO' THEN 'ko'
+           CASE WHEN c.commission_reversed IS NOT NULL THEN c.reversal_date ELSE c.payment_date END,
+           CASE WHEN c.commission_reversed IS NOT NULL THEN 'storno'
+                WHEN c.status = 'KO' THEN 'ko'
                 WHEN c.status = 'PAGATO' OR c.commission_paid > 0 THEN 'pagato'
                 WHEN c.status = 'DA_FATTURARE' THEN 'fatturare'
                 ELSE 'lavorazione' END, ${contractOrigin('c')}
@@ -39,29 +48,31 @@ export const COMMISSION_ROWS = `
     LEFT JOIN agent_mandates m ON m.id = c.mandate_id
     LEFT JOIN agencies a ON a.id = m.agency_id
     LEFT JOIN portals p ON p.id = a.portal_id
-    WHERE c.status <> 'BOZZA'
-      AND NOT (c.status IN ('CHIUSO', 'SUPERATO') AND COALESCE(c.commission_paid, 0) <= 0)
-      AND (m.id IS NOT NULL OR c.commission_paid IS NOT NULL OR c.commission_expected IS NOT NULL)
-      AND (c.id IN (SELECT id FROM da_file)
-        OR (NOT EXISTS (SELECT 1 FROM portal_contracts pc WHERE pc.contract_id = c.id)
-          AND (p.id IS NULL OR p.adapter = 'solo-link' OR NOT portal_read(p.adapter)
-            -- Modulo riacceso: il file vale finché il portale non è stato letto di nuovo per l'agente della pratica
-            OR c.file_updated_at > COALESCE((SELECT MAX(pc.last_seen_at) FROM portal_contracts pc WHERE pc.user_id = c.assigned_agent_id AND pc.portal_id = p.id), ''))))
+    WHERE c.status <> 'BOZZA' AND (c.commission_reversed IS NOT NULL OR (
+      NOT (c.status IN ('CHIUSO', 'SUPERATO') AND COALESCE(c.commission_paid, 0) <= 0)
+        AND (m.id IS NOT NULL OR c.commission_paid IS NOT NULL OR c.commission_expected IS NOT NULL)
+        AND (c.id IN (SELECT id FROM da_file)
+          OR (NOT EXISTS (SELECT 1 FROM portal_contracts pc WHERE pc.contract_id = c.id)
+            AND (p.id IS NULL OR p.adapter = 'solo-link' OR NOT portal_read(p.adapter)
+              -- Modulo riacceso: il file vale finché il portale non è stato letto di nuovo per l'agente della pratica
+              OR c.file_updated_at > COALESCE((SELECT MAX(pc.last_seen_at) FROM portal_contracts pc WHERE pc.user_id = c.assigned_agent_id AND pc.portal_id = p.id), ''))))))
   )`;
 
 /** Filtro sulle `righe` per il portale o mandato scelto. */
 export const commissionFilter = (scope: Scope) => (scope ? ` AND origine = '${scope}'` : '');
 
-/** Pagato e in arrivo (da fatturare + in lavorazione), in totale e per fornitore, per il Riepilogo. */
-export function commissionSummary(agentId: number | null, scope: Scope = null): { paid: number; expected: number; paidBySupplier: Map<string, number> } {
+/** Pagato, in arrivo (da fatturare + in lavorazione) e stornato, in totale; il pagato anche per fornitore, per il Riepilogo. */
+export function commissionSummary(agentId: number | null, scope: Scope = null): { paid: number; expected: number; reversed: number; lastReversal: string | null; paidBySupplier: Map<string, number> } {
   const rows = sqlite
     .prepare(
       `${COMMISSION_ROWS}
        SELECT gestore, SUM(CASE WHEN gruppo = 'pagato' THEN importo END) as pagate,
-         SUM(CASE WHEN gruppo IN ('fatturare', 'lavorazione') THEN importo END) as attese
+         SUM(CASE WHEN gruppo IN ('fatturare', 'lavorazione') THEN importo END) as attese,
+         SUM(CASE WHEN gruppo = 'storno' THEN importo END) as stornate,
+         MAX(CASE WHEN gruppo = 'storno' THEN data_pagamento END) as ultimo
        FROM righe WHERE ${agentId === null ? '1=1' : 'user_id = ?'}${commissionFilter(scope)} GROUP BY gestore`
     )
-    .all(...(agentId === null ? [] : [agentId])) as Array<{ gestore: string | null; pagate: number | null; attese: number | null }>;
+    .all(...(agentId === null ? [] : [agentId])) as Array<{ gestore: string | null; pagate: number | null; attese: number | null; stornate: number | null; ultimo: string | null }>;
   // Il portale può scrivere il fornitore in modo diverso dal catalogo: vale il nome più usato sulle pratiche collegate
   const names = new Map((sqlite
     .prepare(
@@ -76,19 +87,24 @@ export function commissionSummary(agentId: number | null, scope: Scope = null): 
   const paidBySupplier = new Map<string, number>();
   let paid = 0;
   let expected = 0;
+  let reversed = 0;
+  let lastReversal: string | null = null;
   for (const r of rows) {
     paid += r.pagate || 0;
     expected += r.attese || 0;
+    reversed += r.stornate || 0;
+    if (r.ultimo && (!lastReversal || r.ultimo > lastReversal)) lastReversal = r.ultimo;
     const name = names.get(r.gestore) || r.gestore || '';
     paidBySupplier.set(name, (paidBySupplier.get(name) || 0) + (r.pagate || 0));
   }
-  return { paid, expected, paidBySupplier };
+  return { paid, expected, reversed, lastReversal, paidBySupplier };
 }
 
-const FIGURES = { pagato: 'paid', fatturare: 'toInvoice', lavorazione: 'inProgress', ko: 'ko' } as const;
+const FIGURES = { pagato: 'paid', fatturare: 'toInvoice', lavorazione: 'inProgress', ko: 'ko', storno: 'reversed' } as const;
 export interface CommissionFigure { amount: number; rows: number }
 /** `contracts`: pratiche in archivio, come in Pratiche → Contratti; gli importi hanno le loro righe, che possono essere anche del solo portale. */
-export type AffiliationFigures = Record<(typeof FIGURES)[keyof typeof FIGURES], CommissionFigure> & { contracts: number };
+export type AffiliationFigures = Record<Exclude<(typeof FIGURES)[keyof typeof FIGURES], 'reversed'>, CommissionFigure>
+  & { contracts: number; reversed: CommissionFigure & { last: string | null } };
 
 /** Le cifre di Provvigioni e Riepilogo per ogni provenienza. `total` si legge a parte, senza guardare la provenienza: non è la somma delle altre. */
 export function affiliationFigures(agentId: number | null): { total: AffiliationFigures; of: (key: string) => AffiliationFigures } {
@@ -98,16 +114,20 @@ export function affiliationFigures(agentId: number | null): { total: Affiliation
     const out = new Map<string, AffiliationFigures>();
     const at = (key: string) => {
       const zero = () => ({ amount: 0, rows: 0 });
-      if (!out.has(key)) out.set(key, { contracts: 0, paid: zero(), toInvoice: zero(), inProgress: zero(), ko: zero() });
+      if (!out.has(key)) out.set(key, { contracts: 0, paid: zero(), toInvoice: zero(), inProgress: zero(), ko: zero(), reversed: { ...zero(), last: null } });
       return out.get(key)!;
     };
     const origin = (column: string) => (byOrigin ? column : "''");
     // Somme in centesimi interi: con i decimali del database un totale potrebbe differire dalle sue parti
     const amounts = sqlite
-      .prepare(`${COMMISSION_ROWS} SELECT ${origin('origine')} as k, gruppo, COUNT(*) as n, SUM(CAST(ROUND(COALESCE(importo, 0) * 100) AS INTEGER)) as cents
+      .prepare(`${COMMISSION_ROWS} SELECT ${origin('origine')} as k, gruppo, COUNT(*) as n, SUM(CAST(ROUND(COALESCE(importo, 0) * 100) AS INTEGER)) as cents, MAX(data_pagamento) as last
         FROM righe WHERE ${mine('user_id')} AND gruppo IS NOT NULL GROUP BY 1, 2`)
-      .all(...args) as Array<{ k: string; gruppo: keyof typeof FIGURES; n: number; cents: number }>;
-    for (const r of amounts) at(r.k)[FIGURES[r.gruppo]] = { amount: r.cents / 100, rows: r.n };
+      .all(...args) as Array<{ k: string; gruppo: keyof typeof FIGURES; n: number; cents: number; last: string | null }>;
+    for (const r of amounts) {
+      const figure = { amount: r.cents / 100, rows: r.n };
+      if (r.gruppo === 'storno') at(r.k).reversed = { ...figure, last: r.last };
+      else at(r.k)[FIGURES[r.gruppo] as Exclude<(typeof FIGURES)[keyof typeof FIGURES], 'reversed'>] = figure;
+    }
     const contracts = sqlite.prepare(`SELECT ${origin(contractOrigin('c'))} as k, COUNT(*) as n FROM contracts c WHERE ${mine('c.assigned_agent_id')} GROUP BY 1`).all(...args) as Array<{ k: string; n: number }>;
     for (const r of contracts) at(r.k).contracts = r.n;
     return at;
@@ -124,7 +144,7 @@ export interface PortalTotals {
 
 /**
  * Totali contati come nella dashboard del portale, per confrontarli a colpo d'occhio: pagato + da fatturare insieme,
- * senza KO, e con l'archivio (contratti più vecchi, che la dashboard non conta) a parte.
+ * senza KO né storni, e con l'archivio (contratti più vecchi, che la dashboard non conta) a parte.
  */
 export function portalTotals(agentId: number | null, scope: Scope = null): PortalTotals[] {
   return sqlite
@@ -137,7 +157,7 @@ export function portalTotals(agentId: number | null, scope: Scope = null): Porta
                 WHEN LOWER(pc.tipologia) LIKE '%power%' OR LOWER(pc.tipologia) LIKE '%luce%' THEN 'luce'
                 ELSE 'altro' END as tipo
          FROM portal_contracts pc JOIN portals p ON p.id = pc.portal_id
-         WHERE portal_group(pc.stato) IS NOT 'ko' ${agentId === null ? '' : 'AND pc.user_id = ?'}${portalRowFilter(scope)}
+         WHERE COALESCE(portal_group(pc.stato), '') NOT IN ('ko', 'storno') ${agentId === null ? '' : 'AND pc.user_id = ?'}${portalRowFilter(scope)}
        )
        SELECT portale, ROUND(TOTAL(importo) FILTER (WHERE NOT arch), 2) as importo, COUNT(*) FILTER (WHERE NOT arch) as contratti,
          ROUND(TOTAL(importo) FILTER (WHERE NOT arch AND tipo IN ('luce', 'gas')), 2) as energiaImporto,

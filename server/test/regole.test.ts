@@ -475,6 +475,35 @@ describe('database', () => {
     assert.deepEqual(row(), { ...before, file_updated_at: null });
     sqlite.exec('DELETE FROM contracts WHERE id = 919; DELETE FROM clients WHERE id = 918');
   });
+  test('migrazione 19: storni vuoti sulle pratiche già KO; da lì in poi li segna il database, chiunque scriva', async () => {
+    const { applyVersionedMigrations, checkSchema } = await import('../src/db/versions.js');
+    const { sqlite } = await import('../src/db/connection.js');
+    const user = Number(sqlite.prepare('SELECT id FROM users LIMIT 1').get()!.id);
+    sqlite.exec(`DROP TRIGGER IF EXISTS contracts_reversal; DROP TRIGGER IF EXISTS contracts_reversal_cleared;
+      ALTER TABLE contracts DROP COLUMN commission_reversed; ALTER TABLE contracts DROP COLUMN reversal_date; DELETE FROM db_version WHERE version >= 19;
+      INSERT INTO clients (id, assigned_agent_id, client_type, display_name, created_at, updated_at) VALUES (919, ${user}, 'PRIVATE', 'DICIANNOVE PROVA', 'x', 'x')`);
+    const add = sqlite.prepare("INSERT INTO contracts (id, client_id, assigned_agent_id, supplier_name, commodity, status, commission_paid, created_at, updated_at) VALUES (?, 919, ?, 'ALFA', 'LUCE', ?, ?, 'x', 'x')");
+    add.run(920, user, 'KO', 40);
+    add.run(921, user, 'PAGATO', -30);
+    add.run(922, user, 'PAGATO', 50);
+    add.run(923, user, 'PAGATO', null);
+    add.run(924, user, 'ATTIVO', 60);
+    add.run(925, user, 'BOZZA', 70);
+    add.run(926, user, 'PAGATO', null);
+    sqlite.exec('UPDATE contracts SET commission_expected = 35 WHERE id IN (926)');
+    const rows = () => sqlite.prepare('SELECT * FROM contracts WHERE client_id = 919 ORDER BY id').all().map((r) => ({ ...r }));
+    const before = rows();
+    applyVersionedMigrations();
+    assert.deepEqual(checkSchema(), []);
+    assert.deepEqual(rows(), before.map((r) => ({ ...r, commission_reversed: null, reversal_date: null })), 'quelle già KO restano vuote');
+    const reversal = () => rows().map((r) => [r.id, r.commission_reversed, r.reversal_date]);
+    const { localDay } = await import('../../shared/src/local-day.js');
+    sqlite.exec("UPDATE contracts SET status = 'KO' WHERE client_id = 919");
+    assert.deepEqual(reversal(), [[920, null, null], [921, null, null], [922, 50, localDay()], [923, null, null], [924, 60, localDay()], [925, null, null], [926, 35, localDay()]], 'tutte e sole quelle contate tra le pagate');
+    sqlite.exec("UPDATE contracts SET status = 'PAGATO' WHERE id = 922");
+    assert.deepEqual(reversal()[2], [922, null, null], 'tornata pagata: lo storno si toglie');
+    sqlite.exec('DELETE FROM contracts WHERE client_id = 919; DELETE FROM clients WHERE id = 919');
+  });
   test('loghi: portale, poi sito, poi a mano; quello tolto dal portale non torna, l\'unione li conserva', async () => {
     const L = await import('../src/services/suppliers/supplier-logos.js');
     const png = (n: number) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20, n)]);
@@ -906,6 +935,11 @@ describe('importazione da Excel e CSV: lettura dei valori', async () => {
       ['Pagato', 'PAGATO'], ['Non pagato', 'IN_LAVORAZIONE'], ['Non ancora pagato', 'IN_LAVORAZIONE'], ['Attivo, non pagato', 'ATTIVO'], ['KO non pagato', 'KO'], ['Da fatturare', 'DA_FATTURARE'], ['Contratto KO', 'KO'], ['Superato', 'SUPERATO'], ['', 'FIRMATO'], ['boh', null]];
     for (const [text, s] of cases) assert.equal(t.toStatus(text), s, text);
   });
+  test('stati: storni, recessi e periodo di ripensamento', () => {
+    const cases: Array<[string, string | null]> = [['Stornato', 'KO'], ['Pagato - stornato', 'KO'], ['Da restituire', 'KO'], ['Ripensamento', 'KO'], ['Recesso cliente', 'KO'],
+      ['Periodo di recesso', 'IN_LAVORAZIONE'], ['In attesa di ripensamento', 'IN_LAVORAZIONE'], ['Pagato - non stornato', null], ['Cessato', 'CHIUSO']];
+    for (const [text, s] of cases) assert.equal(t.toStatus(text), s, text);
+  });
   test('date', () => {
     for (const [text, d] of [['31/02/2026', null], ['2026-02-31', null], ['1-3-26', '2026-03-01'], ['01/03/2026 10:30', '2026-03-01'], ['2026-03-01T00:00:00', '2026-03-01'], ['46082,5', '2026-03-01'], ['marzo', null]] as const) assert.equal(t.toIsoDate(text), d, text);
   });
@@ -920,6 +954,37 @@ describe('importazione da Excel e CSV: lettura dei valori', async () => {
   test('fornitori del catalogo', () => {
     const list = ['Eni', 'Alfa Energia', 'Beta Luce', 'Beta Gas'].map((name) => ({ name }));
     for (const [text, name] of [['Eni', 'Eni'], ['Genial Energia', undefined], ['Alfa', 'Alfa Energia'], ['ALFA ENERGIA SPA', 'Alfa Energia'], ['Beta Gas srl', 'Beta Gas'], ['Beta', undefined], ['Energia', undefined]] as const) assert.equal(t.matchSupplier(list, text)?.name, name, text);
+  });
+});
+
+describe('stati del portale', async () => {
+  const P = await import('../../shared/src/portal-rows.js');
+  const groups = (cases: Array<[string, string]>) => { for (const [state, group] of cases) assert.equal(P.portalGroup(state), group, state); };
+  test('gli stati di sempre non cambiano gruppo', () => {
+    groups([['Pagato', 'pagato'], ['In Lavorazione', 'lavorazione'], ['Da Fatturare', 'fatturare'], ['Ko', 'ko'], ['Ko-Credit Risk', 'ko'], ['Ko-Quality', 'ko'], ['Ko-Quality Call', 'ko'], ['Ko-Precheck', 'ko'],
+      ['Non pagato', 'lavorazione'], ['Non ancora pagato', 'lavorazione'], ['Impagato', 'lavorazione'], ['KO non pagato', 'ko'], ['Da fatturare, non pagato', 'fatturare']]);
+    assert.equal(P.portalGroup(null), null);
+  });
+  test('recesso, ripensamento, annullato, cessato e disdetto sono KO', () => {
+    groups(['Ripensamento', 'Recesso cliente', 'Recesso nei termini di ripensamento', 'Annullato', 'Contratto annullato in periodo di ripensamento', 'Cessato', 'Cessata', 'Disdetta', 'Diritto di ripensamento esercitato', 'Pagato - annullato']
+      .map((s) => [s, 'ko'] as [string, string]));
+  });
+  test('gli storni non sono pagati né in arrivo', () => {
+    groups(['Stornato', 'Storno provvigione', 'Pagato - stornato', 'PAGATO_STORNATO', 'Da restituire', 'Provvigione in restituzione', 'Recesso - stornato', 'Non pagato - stornato'].map((s) => [s, 'storno'] as [string, string]));
+    groups([['KO - stornato', 'ko']]);
+  });
+  test('negazioni e periodo di ripensamento restano in corso', () => {
+    groups([['Non stornato', 'lavorazione'], ['Non annullato', 'lavorazione'], ['Pagato - non stornato', 'pagato'], ['Senza recesso, da fatturare', 'fatturare'], ['In attesa di ripensamento', 'lavorazione'],
+      ['Periodo di ripensamento', 'lavorazione'], ['Termine ripensamento', 'lavorazione'], ['Attesa decorrenza termini di recesso', 'lavorazione']]);
+  });
+  test('stati non riconosciuti', () => {
+    for (const s of ['In Lavorazione', 'In attesa', 'Inserito', 'Inviato', 'Validato', 'In attivazione', 'Sospeso', 'Precheck', 'Switch in corso', 'Firmato', 'Caricato', 'Bozza', 'Nuovo', 'Completato', 'Approvato', 'Accettato',
+      'Periodo di recesso', 'Non pagato', 'Pagato', 'Stornato', 'Ko', '']) assert.equal(P.isKnownPortalState(s), true, s);
+    for (const s of ['Boh', 'Disattivato', 'Richiesta di cessazione', 'Liquidata', 'Invalido']) assert.equal(P.isKnownPortalState(s), false, s);
+  });
+  test('ai moduli lo storno arriva come KO', async () => {
+    const api = await import('../src/plugins/api.js');
+    assert.deepEqual(['Pagato - stornato', 'Pagato', 'In Lavorazione', null].map((s) => api.portalGroup(s)), ['ko', 'pagato', 'lavorazione', null]);
   });
 });
 

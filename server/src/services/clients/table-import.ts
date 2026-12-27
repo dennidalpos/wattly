@@ -9,7 +9,7 @@ import { toPriceType } from '../contracts/price-type.js';
 import { getComuniList } from '../../../../shared/src/comuni-belfiore.js';
 import { addMonthsIso, cleanCompanyName, ownerFromBusinessName, parseDateFlexible, validateCAP, validateCF, validateIBAN, validatePDR, validatePIVA, validatePOD } from '../../../../shared/src/validators.js';
 import { localDayOf } from '../../../../shared/src/local-day.js';
-import { withoutUnpaid } from '../../../../shared/src/portal-rows.js';
+import { portalGroup, withoutUnpaid, withoutWaiting } from '../../../../shared/src/portal-rows.js';
 
 export interface ImportField { key: string; label: string; group: 'Cliente' | 'Fornitura' | 'Pratica'; hints: string[]; /** Sinonimi validi solo se sono tutta l'intestazione */ exact?: string[] }
 
@@ -247,7 +247,7 @@ const STATUS_WORDS: Array<[RegExp, string | null]> = [
   [/\bnon\b/, null],
   [/fattur|da pagare|attesa (di )?pagament/, 'DA_FATTURARE'],
   [/pagat/, 'PAGATO'],
-  [/\bko\b|annullat|respint|scartat|rifiut|recess/, 'KO'],
+  [/\bko\b|annullat|respint|scartat|rifiut|recess|ripensament/, 'KO'],
   [/da attivar|in attivazion|attesa|attivazione in corso/, 'IN_LAVORAZIONE'],
   [/superat|sostituit/, 'SUPERATO'],
   [/scadut/, 'SCADUTO'],
@@ -260,10 +260,14 @@ const STATUS_WORDS: Array<[RegExp, string | null]> = [
 export function toStatus(v: string): string | null {
   const n = norm(v);
   if (!n) return 'FIRMATO';
-  // «Non pagato» non dice pagato: conta il resto del testo e, se non dice altro, la pratica è ancora in lavorazione
-  const { unpaid, rest } = withoutUnpaid(n);
+  // Una provvigione stornata chiude male la pratica, anche se lo stato dice anche «pagato»
+  if (portalGroup(n) === 'storno') return 'KO';
+  // «Non pagato» non dice pagato, «periodo di recesso» non dice recesso: conta il resto del testo e, se non dice altro,
+  // la pratica è ancora in lavorazione
+  const { unpaid, rest: paidWords } = withoutUnpaid(n);
+  const { waiting, rest } = withoutWaiting(paidWords);
   const found = STATUS_WORDS.find(([re]) => re.test(rest));
-  return found ? found[1] : unpaid && !rest ? 'IN_LAVORAZIONE' : null;
+  return found ? found[1] : waiting || (unpaid && !rest) ? 'IN_LAVORAZIONE' : null;
 }
 
 /** Tipo cliente indicato dalla riga (colonna, forma societaria nel nome o P.IVA); null se non si capisce. */

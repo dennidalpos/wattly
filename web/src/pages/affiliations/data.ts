@@ -5,7 +5,7 @@ import type { ScopeChoice } from '../../context/ScopeContext';
 
 export interface CommissionFigure { amount: number; rows: number }
 /** `contracts` = pratiche in archivio; gli importi contano anche le righe del solo portale. */
-export interface Figures { contracts: number; paid: CommissionFigure; toInvoice: CommissionFigure; inProgress: CommissionFigure; ko: CommissionFigure }
+export interface Figures { contracts: number; paid: CommissionFigure; toInvoice: CommissionFigure; inProgress: CommissionFigure; ko: CommissionFigure; reversed: CommissionFigure & { last: string | null } }
 /** Affiliazione, o un'altra provenienza (portale senza agenzia, senza mandato), con le sue cifre. */
 export interface AffiliationRow extends ScopeChoice {
   figures: Figures;

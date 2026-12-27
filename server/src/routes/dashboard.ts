@@ -97,7 +97,9 @@ dashboardRouter.get('/', (req, res) => {
       koCount,
       inLavorazioneCount,
       commissionPaid: Math.round(commissions.paid * 100) / 100,
-      commissionExpected: Math.round(commissions.expected * 100) / 100
+      commissionExpected: Math.round(commissions.expected * 100) / 100,
+      commissionReversed: Math.round(commissions.reversed * 100) / 100,
+      lastReversal: commissions.lastReversal
     },
     bySupplier: bySupplier.map((s) => ({ ...s, provvigioni: Math.round((commissions.paidBySupplier.get(String(s.supplier_name)) || 0) * 100) / 100 }))
   });

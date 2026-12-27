@@ -277,6 +277,8 @@ export const contracts = sqliteTable('contracts', {
   commissionExpected: real('commission_expected'),
   commissionPaid: real('commission_paid'),
   paymentDate: text('payment_date'),
+  commissionReversed: real('commission_reversed'),
+  reversalDate: text('reversal_date'),
   prevHolderName: text('prev_holder_name'),
   prevHolderCfPiva: text('prev_holder_cf_piva'),
   sourceSection: text('source_section').default('MANUAL'),

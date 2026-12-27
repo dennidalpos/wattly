@@ -107,7 +107,7 @@ contractsRouter.get('/', (req, res) => {
               c.crm_contract_code as crmContractCode, c.partner_outcome as partnerOutcome,
               c.ko_reason as koReason, c.rid_flag as ridFlag, c.web_flag as webFlag,
               c.commission_expected as commissionExpected, c.commission_paid as commissionPaid,
-              c.payment_date as paymentDate, c.notes,
+              c.payment_date as paymentDate, c.commission_reversed as commissionReversed, c.reversal_date as reversalDate, c.notes,
               cl.display_name as clientName, cl.client_type as clientType, ${CONTACT_COLUMNS},
               sp.code as podPdr, u.full_name as agentName, ${SUPPLY_ADDRESS_COLUMNS}
        FROM contracts c
@@ -398,6 +398,10 @@ contractsRouter.put('/:id', async (req, res, next) => {
     const now = new Date().toISOString();
     const newStatus = b.status ?? existing.status;
     const newCommodity = b.commodity ?? existing.commodity;
+    // Storno: sempre un importo positivo; senza importo non resta nemmeno la data
+    const commissionReversed = b.commissionReversed === undefined ? existing.commissionReversed
+      : b.commissionReversed === '' || b.commissionReversed === null ? null : Math.abs(Number(b.commissionReversed));
+    const reversalDate = commissionReversed === null ? null : b.reversalDate !== undefined ? (b.reversalDate || null) : existing.reversalDate;
     const spChanged = (b.supplyPointId !== undefined && Number(b.supplyPointId || 0) !== Number(existing.supplyPointId || 0)) || newCommodity !== existing.commodity;
     const newSupplyPointId = spChanged ? supplyPointForContract(b.supplyPointId !== undefined ? b.supplyPointId : existing.supplyPointId, existing.clientId, newCommodity) : existing.supplyPointId;
     // Mandato: se indicato deve essere dell'agente che ha in carico il cliente; '' / null lo scollega
@@ -432,6 +436,8 @@ contractsRouter.put('/:id', async (req, res, next) => {
         commissionExpected: b.commissionExpected !== undefined ? (b.commissionExpected === '' || b.commissionExpected === null ? null : Number(b.commissionExpected)) : existing.commissionExpected,
         commissionPaid: b.commissionPaid !== undefined ? (b.commissionPaid === '' || b.commissionPaid === null ? null : Number(b.commissionPaid)) : existing.commissionPaid,
         paymentDate: b.paymentDate !== undefined ? (b.paymentDate || null) : existing.paymentDate,
+        commissionReversed,
+        reversalDate,
         prevHolderName: b.prevHolderName !== undefined ? b.prevHolderName : existing.prevHolderName,
         prevHolderCfPiva: b.prevHolderCfPiva !== undefined ? b.prevHolderCfPiva : existing.prevHolderCfPiva,
         notes: b.notes !== undefined ? b.notes : existing.notes,

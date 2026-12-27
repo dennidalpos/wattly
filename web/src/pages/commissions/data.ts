@@ -4,10 +4,13 @@ import { usePortal } from '../../context/PortalContext';
 
 export interface CommissionsData {
   year: string;
-  totals: { pagate: number; daFatturare: number; inLavorazione: number; perseKo: number; pagateAnno: number };
+  totals: { pagate: number; daFatturare: number; inLavorazione: number; perseKo: number; storni: number; pagateAnno: number };
   byMonth: Array<{ mese: string; righe: number; importo: number }>;
-  bySupplier: Array<{ gestore: string; righe: number; pagate: number; daFatturare: number; inLavorazione: number }>;
-  /** Totali contati come nella dashboard di ogni portale (pagato + da fatturare, senza KO, archivio a parte). */
+  bySupplier: Array<{ gestore: string; righe: number; pagate: number; daFatturare: number; inLavorazione: number; storni: number }>;
+  reversals: Array<{ data: string | null; cliente: string | null; gestore: string | null; importo: number | null }>;
+  /** Stati del portale scritti in un modo che non si conosce, contati in lavorazione. */
+  unknownStates: Array<{ stato: string; righe: number }>;
+  /** Totali contati come nella dashboard di ogni portale (pagato + da fatturare, senza KO né storni, archivio a parte). */
   portals: Array<{
     portale: string; importo: number; contratti: number; energiaImporto: number; energia: number; luce: number; gas: number;
     ridImporto: number; rid: number; altroImporto: number; altro: number; dal: string | null; al: string | null; archivioImporto: number; archivio: number;

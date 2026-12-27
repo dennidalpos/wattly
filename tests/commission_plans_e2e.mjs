@@ -143,7 +143,8 @@ try {
   check(t.bySupplier.find((s) => s.gestore === alfa.name)?.pagate === 38, 'riga per mandante');
   check((await com(G2)).totals.inLavorazione === 0, 'un altro agente non vede gli importi');
   await contract({ mandateId: portalMandate.id, commissionExpected: 500 });
-  check((await com(G1)).totals.inLavorazione === 1364.5, 'mandato con portale: conta solo il portale');
+  // Nessun modulo acceso legge questo portale: la pratica senza riga conta
+  check((await com(G1)).totals.inLavorazione === 1864.5, 'mandato con un portale che nessuno legge: conta la pratica');
 
   // Righe del portale scritte direttamente nel database di prova (il connettore sta in un modulo)
   const { DatabaseSync } = await import('node:sqlite');
@@ -177,7 +178,7 @@ try {
   more.close();
   const dash = (await G1.call('GET', '/api/dashboard')).body;
   check(dash.kpis.commissionPaid === t.totals.pagate && t.totals.pagate === 144, 'Riepilogo: pagate uguali a Importi, RID e archivio compresi', `${dash.kpis.commissionPaid} ${t.totals.pagate}`);
-  check(dash.kpis.commissionExpected === t.totals.daFatturare + t.totals.inLavorazione && dash.kpis.commissionExpected === 1414.5, 'Riepilogo: in arrivo senza pagate e KO', dash.kpis.commissionExpected);
+  check(dash.kpis.commissionExpected === t.totals.daFatturare + t.totals.inLavorazione && dash.kpis.commissionExpected === 1914.5, 'Riepilogo: in arrivo senza pagate e KO', dash.kpis.commissionExpected);
   const linkedName = (await list()).find((x) => x.id === linked.id).supplierName;
   const supSum = dash.bySupplier.reduce((n, s) => n + s.provvigioni, 0);
   check(supSum === 144 && dash.bySupplier.find((s) => s.supplier_name === linkedName)?.provvigioni >= 106, 'Riepilogo: importi per fornitore con il nome del catalogo', JSON.stringify(dash.bySupplier.map((s) => [s.supplier_name, s.provvigioni])));

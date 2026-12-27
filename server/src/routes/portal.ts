@@ -165,7 +165,7 @@ portalRouter.get('/contracts', (req, res) => {
   const countWhere = [...where];
   const countParams = [...params];
   const group = String(req.query.group || '');
-  if (['ko', 'lavorazione', 'fatturare', 'pagato'].includes(group)) { where.push('portal_group(pc.stato) = ?'); params.push(group); }
+  if (['ko', 'storno', 'lavorazione', 'fatturare', 'pagato'].includes(group)) { where.push('portal_group(pc.stato) = ?'); params.push(group); }
   const q = String(req.query.q || '').trim().toLowerCase();
   if (q) {
     where.push(`(LOWER(COALESCE(pc.ragione_sociale,'')) ${LIKE_TEXT} OR LOWER(COALESCE(pc.pod_pdr,'')) ${LIKE_TEXT} OR LOWER(COALESCE(pc.contract_code,'')) ${LIKE_TEXT} OR LOWER(COALESCE(pc.cf_piva,'')) ${LIKE_TEXT})`);
@@ -189,6 +189,7 @@ portalRouter.get('/contracts', (req, res) => {
     .prepare(
       `SELECT
          SUM(CASE WHEN portal_group(stato) = 'ko' THEN 1 ELSE 0 END) as ko,
+         SUM(CASE WHEN portal_group(stato) = 'storno' THEN 1 ELSE 0 END) as storno,
          SUM(CASE WHEN portal_group(stato) = 'fatturare' THEN 1 ELSE 0 END) as fatturare,
          SUM(CASE WHEN portal_group(stato) = 'pagato' THEN 1 ELSE 0 END) as pagato,
          SUM(CASE WHEN portal_group(stato) = 'lavorazione' THEN 1 ELSE 0 END) as lavorazione,
@@ -218,6 +219,7 @@ portalRouter.get('/commissions', (req, res) => {
          COALESCE(SUM(CASE WHEN gruppo = 'fatturare' THEN importo END),0) as daFatturare,
          COALESCE(SUM(CASE WHEN gruppo = 'lavorazione' THEN importo END),0) as inLavorazione,
          COALESCE(SUM(CASE WHEN gruppo = 'ko' THEN importo END),0) as perseKo,
+         COALESCE(SUM(CASE WHEN gruppo = 'storno' THEN importo END),0) as storni,
          COALESCE(SUM(CASE WHEN gruppo = 'pagato' AND substr(COALESCE(data_pagamento, ''),1,4) = ? THEN importo END),0) as pagateAnno
        FROM righe WHERE ${scope}`
     )
@@ -236,12 +238,28 @@ portalRouter.get('/commissions', (req, res) => {
        SELECT gestore, COUNT(*) as righe,
          ROUND(COALESCE(SUM(CASE WHEN gruppo = 'pagato' THEN importo END),0),2) as pagate,
          ROUND(COALESCE(SUM(CASE WHEN gruppo = 'fatturare' THEN importo END),0),2) as daFatturare,
-         ROUND(COALESCE(SUM(CASE WHEN gruppo = 'lavorazione' THEN importo END),0),2) as inLavorazione
+         ROUND(COALESCE(SUM(CASE WHEN gruppo = 'lavorazione' THEN importo END),0),2) as inLavorazione,
+         ROUND(COALESCE(SUM(CASE WHEN gruppo = 'storno' THEN importo END),0),2) as storni
        FROM righe WHERE ${scope} GROUP BY gestore ORDER BY pagate DESC`
     )
     .all(...args);
+  const reversals = sqlite
+    .prepare(
+      `${COMMISSION_ROWS}
+       SELECT data_pagamento as data, cliente, gestore, importo FROM righe WHERE ${scope} AND gruppo = 'storno'
+       ORDER BY data_pagamento DESC, cliente LIMIT 500`
+    )
+    .all(...args);
+  // Stati scritti in un modo che non si conosce: contano in lavorazione, e la pagina lo dice
+  const unknownStates = sqlite
+    .prepare(
+      `${COMMISSION_ROWS}
+       SELECT stato, COUNT(*) as righe FROM righe WHERE ${scope} AND gruppo = 'lavorazione' AND stato IS NOT NULL AND NOT portal_known(stato)
+       GROUP BY stato ORDER BY stato`
+    )
+    .all(...args);
   const plans = portalPlansOf(agent && all ? agent : user.id, connectorOf);
-  res.json({ year, totals, byMonth, bySupplier, plans, portals: portalTotals(all ? agent || null : user.id, chosen) });
+  res.json({ year, totals, byMonth, bySupplier, reversals, unknownStates, plans, portals: portalTotals(all ? agent || null : user.id, chosen) });
 });
 
 portalRouter.get('/plans/:id/pdf', (req, res, next) => {

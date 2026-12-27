@@ -899,6 +899,20 @@ try {
       await p.click('button', 'Esci senza salvare');
       await p.until("!__t.field('Stato') && __t.field('Affiliazione da cui viene il file').value === 'a:77'", 'affiliazione cambiata');
       check(true, 'stati da file: confermando si cambia affiliazione');
+      // La pratica pagata diventa KO: in Provvigioni è uno storno, con importo e data, e si corregge dalla pratica
+      await S.call('PUT', `/api/contracts/${open}`, { status: 'KO' });
+      for (const [width, mobile] of [[390, true], [1280, false]]) {
+        await p.size(width, 800, 1, mobile);
+        await p.goto(`${srv.base}/provvigioni/importi`);
+        await p.see('Storni');
+        check(await p.eval("/45,50\\s€\\s*Storni/.test(__t.text()) && __t.text().includes('STATI PROVA') && document.documentElement.scrollWidth - document.documentElement.clientWidth <= 1"),
+          `storni: cifra ed elenco in Provvigioni a ${width} px`, await p.eval('__t.text().slice(0, 600)'));
+      }
+      await p.goto(`${srv.base}/pratiche/contratti?status=KO`);
+      await p.see('stornata');
+      await p.click('button', 'Modifica');
+      await p.until("__t.field('Provvigione stornata €')?.value === '45.5' && /^\\d{4}-\\d\\d-\\d\\d$/.test(__t.field('Data storno')?.value)", 'storni: importo e data nella modifica della pratica');
+      check(p.errors.length === 0, 'storni: in elenco e nella modifica della pratica', p.errors[0]);
     }),
     group('Scheda raccolta dati', async () => {
       const p = await browser.newPage();
