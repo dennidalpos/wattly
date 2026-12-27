@@ -26,7 +26,8 @@ export function parseScope(value: string | undefined): Scope {
 export const scopeOf = (req: Request): Scope => parseScope(req.get('X-Wattly-Scope'));
 
 const mandateKey = (id: string) => `(SELECT CASE WHEN sm.agency_id IS NOT NULL THEN 'a:' || sm.agency_id WHEN sm.supplier_id IS NOT NULL THEN '${DIRECT}' END FROM agent_mandates sm WHERE sm.id = ${id})`;
-const portalKey = (id: string) => `COALESCE((SELECT 'a:' || MIN(sa.id) FROM agencies sa WHERE sa.portal_id = ${id}), 'p:' || ${id})`;
+/** Agenzia di un portale. Se più agenzie lo usano, la prima attiva: la stessa regola di ensurePortalMandate. */
+const portalKey = (id: string) => `COALESCE((SELECT 'a:' || sa.id FROM agencies sa WHERE sa.portal_id = ${id} ORDER BY sa.active DESC, sa.id LIMIT 1), 'p:' || ${id})`;
 
 /** Provenienza di una pratica (`t` = nome o alias della tabella contracts): il suo mandato. */
 export const contractOrigin = (t: string) => `COALESCE(${mandateKey(`${t}.mandate_id`)}, 'none')`;

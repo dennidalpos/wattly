@@ -109,6 +109,32 @@ test('moduli: quelli del portale scelto e quelli a mano dei suoi fornitori', () 
   assert.deepEqual(files('diretti', manager(ids.bruno)), ['beta-null']);
 });
 
+test('portale usato da due agenzie: ciò che non è collegato a una pratica va alla prima attiva, e la somma resta il totale', () => {
+  const portal = add('portals', { slug: 'condiviso', name: 'Portale Condiviso', adapter: 'filament-report' });
+  const [first, second] = ['Condivisa Uno', 'Condivisa Due'].map((name) => add('agencies', { name, portal_id: portal, active: 1 }));
+  const client = Number(sqlite.prepare('SELECT id FROM clients LIMIT 1').get()!.id);
+  const mandate = add('agent_mandates', { user_id: ids.bruno, kind: 'AGENZIA', agency_id: second, supplier_id: null, status: 'ATTIVO' });
+  const contract = add('contracts', { client_id: client, assigned_agent_id: ids.bruno, mandate_id: mandate, supplier_name: 'ALFA', commodity: 'LUCE', status: 'PAGATO' });
+  const row = (c: number | null, amount: number) => add('portal_contracts', { user_id: ids.bruno, portal_id: portal, contract_id: c, stato: 'Pagato', tipologia: 'Luce', gestore: 'ALFA', provvigione: amount });
+  const rows = [row(null, 0.1), row(contract, 0.2)];
+  const item = add('modulistica_items', { supplier_slug: 'alfa', supplier_label: 'alfa', portal_id: portal, file_name: 'condiviso', category: 'CTE', folder_path: '' });
+  const active = (a: number, b: number) => { for (const [id, on] of [[first, a], [second, b]]) sqlite.prepare('UPDATE agencies SET active = ? WHERE id = ?').run(on, id); };
+  const paid = (id: number) => Math.round(affiliationFigures(ids.bruno).of(`a:${id}`).paid.amount * 100);
+  const documents = (id: number) => count(`SELECT COUNT(*) n FROM modulistica_items WHERE id = ${item}${S.documentFilter(`a:${id}`, user(1, true))}`);
+  // [attiva la prima, attiva la seconda] → a chi va ciò che non è collegato
+  for (const [a, b, owner] of [[1, 1, first], [0, 1, second], [1, 0, first], [0, 0, first]]) {
+    active(a, b);
+    assert.deepEqual([paid(first), paid(second)], owner === first ? [10, 20] : [0, 30], `attive ${a} ${b}`);
+    assert.deepEqual([documents(first), documents(second)], owner === first ? [1, 0] : [0, 1], `documenti, attive ${a} ${b}`);
+    const { total, of } = affiliationFigures(ids.bruno);
+    const keys = S.scopeChoices(user(ids.bruno, false)).map((c) => c.key);
+    assert.equal(keys.reduce((n, k) => n + Math.round(of(k).paid.amount * 100), 0), Math.round(total.paid.amount * 100));
+    assert.equal(keys.includes(`a:${first}`), owner === first, 'nel selettore solo chi ha qualcosa');
+  }
+  for (const id of rows) sqlite.prepare('DELETE FROM portal_contracts WHERE id = ?').run(id);
+  for (const [table, id] of [['contracts', contract], ['agent_mandates', mandate], ['modulistica_items', item], ['agencies', first], ['agencies', second], ['portals', portal]] as const) sqlite.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id);
+});
+
 test('scelta non valida rifiutata: non arriva mai all\'SQL', () => {
   assert.equal(S.parseScope(undefined), null);
   assert.equal(S.parseScope('all'), null);
