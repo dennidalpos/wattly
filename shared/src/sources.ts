@@ -40,8 +40,12 @@ const FROM_2027 = '2027-01-01';
 const LIST = {
   ripensamento: {
     subject: 'clienti',
-    rule: 'Per un contratto a distanza o fuori dai locali commerciali il consumatore può ripensarci entro 14 giorni, 30 se è concluso durante una visita a casa non richiesta.',
-    links: [{ act: 'Codice del consumo, art. 52', url: consumo('52') }],
+    rule: 'Per un contratto a distanza o fuori dai locali commerciali il consumatore può ripensarci entro 14 giorni, 30 se è concluso durante una visita a casa non richiesta. Se l\'ultimo giorno è sabato, domenica o un festivo, il termine finisce il giorno lavorativo successivo.',
+    links: [
+      { act: 'Codice del consumo, art. 52', url: consumo('52') },
+      // Il considerando 41 della direttiva 2011/83/UE lo applica ai termini del ripensamento; letto su EUR-Lex e su legislation.gov.uk
+      { act: 'Regolamento (CEE, Euratom) n. 1182/71, art. 3, par. 4', url: 'https://eur-lex.europa.eu/eli/reg/1971/1182/oj' }
+    ],
     state: 'letto'
   },
   'contatti-telefonici': {

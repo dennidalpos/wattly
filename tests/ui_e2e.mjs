@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
 import { createDemoData } from '../scripts/dati-demo.mjs';
@@ -1114,7 +1115,9 @@ try {
       await p.until("!!document.querySelector('dialog[open] #contract-quick-edit')", 'pannello di modifica');
       // Ripensamento: niente in bozza, da confermare senza tipo di contatto, poi 14 o 30 giorni
       const panel = "document.querySelector('dialog[open] #contract-quick-edit')";
-      const it = (n) => localDay(n).split('-').reverse().join('/');
+      // Fine del termine di 14 o 30 giorni dalla firma (20 giorni fa): può spostarsi al giorno lavorativo successivo
+      const { withdrawalPeriod } = await import(pathToFileURL(path.join(APP, 'server', 'dist', 'shared', 'src', 'withdrawal.js')).href);
+      const ends = (contactType, signDate = localDay(-20)) => withdrawalPeriod({ clientType: 'PRIVATE', contactType, signDate, status: 'ATTIVO' }).lastDay.split('-').reverse().join('/');
       const note = () => p.eval(`[...${panel}.querySelectorAll('p')].map((x) => x.textContent).filter((x) => /ripens/i.test(x)).join(' ')`);
       const sheet = await p.eval("[...document.querySelectorAll('main a')].find((x) => x.textContent.includes('Scheda raccolta dati'))?.getAttribute('href')");
       check(sheet === `/offerte/modulo?clientId=${id}&pratica=${(await card()).contracts[0].id}`, 'pratica in bozza: la Scheda raccolta dati si apre con i suoi valori', sheet);
@@ -1133,8 +1136,8 @@ try {
       await p.choose('Richiesta di esecuzione anticipata', '1');
       notes.push(await note());
       const still = 'Il contratto è già attivo, ma il cliente può ancora ripensarci.';
-      check(JSON.stringify(notes) === JSON.stringify(['', `Il cliente può ripensarci fino al ${it(10)}, da confermare: manca il tipo di contatto ${still}`, `Periodo di ripensamento finito il ${it(-6)}.`, '',
-        `Il cliente può ripensarci fino al ${it(10)} ${still} ${early}`]), 'pratica: fino a quando il cliente può ripensarci', JSON.stringify(notes));
+      check(JSON.stringify(notes) === JSON.stringify(['', `Il cliente può ripensarci fino al ${ends(null)}, da confermare: manca il tipo di contatto ${still}`, `Periodo di ripensamento finito il ${ends('VISITA_RICHIESTA')}.`, '',
+        `Il cliente può ripensarci fino al ${ends('VISITA_NON_RICHIESTA')} ${still} ${early}`]), 'pratica: fino a quando il cliente può ripensarci', JSON.stringify(notes));
       // Consegna della Scheda sintetica e della copia del contratto, con la riga che dice di chi è l'obbligo
       for (const [label, value] of [['Scheda sintetica consegnata il', localDay(-5)], ['Copia del contratto consegnata il', localDay(-4)]]) {
         await p.eval(`(() => { const e = __t.field(${JSON.stringify(label)}); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, ${JSON.stringify(value)}); e.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
@@ -1159,7 +1162,7 @@ try {
       const saved = (await card()).contracts[0];
       check(saved.contactType === 'VISITA_NON_RICHIESTA' && saved.earlyExecution === true, 'pratica: tipo di contatto ed esecuzione anticipata salvati', JSON.stringify([saved.contactType, saved.earlyExecution]));
       check(saved.summarySheetDate === localDay(-5) && saved.contractCopyDate === localDay(-4), 'pratica: date di consegna salvate', JSON.stringify([saved.summarySheetDate, saved.contractCopyDate]));
-      await p.until(`document.querySelector('main table, main').textContent.includes('Il cliente può ripensarci fino al ${it(10)}')`, 'termine anche nell\'elenco');
+      await p.until(`document.querySelector('main table, main').textContent.includes('Il cliente può ripensarci fino al ${ends('VISITA_NON_RICHIESTA')}')`, 'termine anche nell\'elenco');
       // Scheda cliente cambiata senza ricaricare: la pratica nuova parte dai valori di adesso
       await p.click('button', 'Anagrafica');
       await p.eval("document.querySelector('main form details').open = true");
@@ -1180,7 +1183,7 @@ try {
       const proposed = await p.eval("[__t.field('Tipo di contatto').value, __t.field('Richiesta di esecuzione anticipata').value].join()");
       await p.choose('Stato', 'FIRMATO');
       const newNote = await p.eval("document.querySelector('dialog[open] #new-contract').textContent");
-      check(proposed === 'VISITA_RICHIESTA,1' && newNote.includes(`Il cliente può ripensarci fino al ${it(14)}`), 'pratica nuova: valori proposti dalla scheda cliente, con il termine', proposed);
+      check(proposed === 'VISITA_RICHIESTA,1' && newNote.includes(`Il cliente può ripensarci fino al ${ends('VISITA_RICHIESTA', localDay())}`), 'pratica nuova: valori proposti dalla scheda cliente, con il termine', proposed);
       await p.size(1280, 800);
       await p.click('button', 'Annulla');
       await p.click('button', 'Chiudi senza salvare');
