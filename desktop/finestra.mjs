@@ -11,17 +11,54 @@ import { text } from '../scripts/tieni-acceso.mjs';
 const PDF_READER = 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/';
 const OUTSIDE = new Set(['http:', 'https:', 'mailto:', 'tel:']);
 
-/** Indirizzo del server quando risponde (`url`), impronta del suo certificato in HTTPS, icona, cartella dei file della finestra. */
-const now = { url: '', certificate: '', icon: '', dir: '', onLastClosed: () => {} };
-/** Stato di ogni finestra aperta. @type {WeakMap<Electron.BrowserWindow, { waiting: boolean, closing: boolean, asking: boolean, leave: boolean, next: string, back: string, fresh: boolean, stay: () => void }>} */
+/** Quanto si aspetta una pagina occupata prima di dire che non risponde. */
+const PATIENCE_MS = 5000;
+const LOG_LIMIT = 1_000_000;
+
+/** Che cosa fa il server, come lo dicono l'icona e la pagina di attesa. */
+export const STATE_WORDS = {
+  starting: text('Wattly si sta avviando…', 'Wattly is starting…'),
+  on: 'Wattly',
+  restarting: text('Wattly si sta riavviando…', 'Wattly is restarting…'),
+  stopped: text('Wattly è fermo', 'Wattly is stopped'),
+  closing: text('Wattly si sta chiudendo: può volerci fino a un minuto', 'Wattly is closing: it can take up to a minute')
+};
+/**
+ * Stato del server, suo indirizzo (`url`, resta anche mentre è spento: serve a riconoscere i collegamenti interni), impronta del suo
+ * certificato in HTTPS, icona, cartella dei file della finestra.
+ * @type {{ state: keyof typeof STATE_WORDS, url: string, certificate: string, icon: string, dir: string, onLastClosed: () => void }}
+ */
+const now = { state: 'starting', url: '', certificate: '', icon: '', dir: '', onLastClosed: () => {} };
+const serverOn = () => now.state === 'on';
+/**
+ * Stato di ogni finestra aperta. `want` è quello che si sta per fare della pagina, finché non è fatto o si sceglie di restare.
+ * @type {WeakMap<Electron.BrowserWindow, { waiting: boolean, asking: boolean, probing: boolean, forced: boolean, sure: boolean, leave: boolean, want: { closing: boolean, go: () => void } | null, back: string, fresh: boolean, stay: () => void }>}
+ */
 const states = new WeakMap();
 /** @type {Electron.BrowserWindow | null} */
 let main = null;
 
 // ---------------- Domande e avvisi ----------------
 
+const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
+
+/**
+ * Mette da parte un registro più lungo di `over`: la copia di prima resta accanto (avvio.prima.log). Si svuota e non si sposta, perché il
+ * server può averlo aperto: scrive sempre in fondo, quindi riparte dall'inizio.
+ */
+export function putAside(name, over = LOG_LIMIT) {
+  const file = path.join(now.dir, name);
+  try {
+    if (fs.statSync(file).size <= over) return;
+    fs.copyFileSync(file, file.replace(/\.log$/, '.prima.log'));
+    fs.truncateSync(file);
+  } catch { /* non c'è ancora, o lo tiene occupato un altro programma: non è un motivo per non partire */ }
+}
+
 /** Una riga nel registro della finestra: un programma con le finestre non ha un posto dove scrivere. */
 export function note(what) {
+  if (!now.dir) return;
+  putAside('finestra.log');
   try { fs.appendFileSync(path.join(now.dir, 'finestra.log'), `${new Date().toISOString()} ${what}\n`); } catch { /* disco pieno */ }
 }
 
@@ -79,13 +116,19 @@ function place() {
 
 // ---------------- Pagine ----------------
 
+/** Sotto lo stato del server, nella pagina di attesa. */
+const WAITING_DETAIL = {
+  starting: text('La prima volta, o dopo un aggiornamento, può volerci qualche minuto.', 'The first time, or after an update, it can take a few minutes.'),
+  restarting: text('Di solito bastano pochi secondi.', 'It usually takes a few seconds.'),
+  stopped: text('Il motivo è scritto nell\'avviso.', 'The notice says why.')
+};
 /** Pagina di attesa: niente script, niente indirizzi, niente file. */
 const waitingPage = () => `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><html lang="${text('it', 'en')}"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>Wattly</title>
 <style>:root{color-scheme:light dark}body{margin:0;height:100vh;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;font:15px 'Segoe UI',sans-serif;background:light-dark(#f8fafc,#0f172a);color:light-dark(#334155,#cbd5e1)}
 h1{margin:0;font-size:22px;font-weight:600}p{margin:0}i{width:34px;height:34px;border:4px solid light-dark(#cbd5e1,#334155);border-top-color:#0284c7;border-radius:50%;animation:g 1s linear infinite}@keyframes g{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){i{animation-duration:6s}}</style>
-<i></i><h1 role="status">${text('Wattly si sta avviando…', 'Wattly is starting…')}</h1><p>${text('La prima volta, o dopo un aggiornamento, può volerci qualche minuto.', 'The first time, or after an update, it can take a few minutes.')}</p></html>`)}`;
+${now.state === 'stopped' ? '' : '<i></i>'}<h1 role="status">${serverOn() ? text('Apertura di Wattly…', 'Opening Wattly…') : STATE_WORDS[now.state]}</h1><p>${WAITING_DETAIL[now.state] ?? ''}</p></html>`)}`;
 
 const stateOf = (w) => states.get(w) ?? follow(w);
 const sameSite = (link) => { try { return now.url !== '' && new URL(link).origin === now.url; } catch { return false; } };
@@ -93,22 +136,72 @@ const sameSite = (link) => { try { return now.url !== '' && new URL(link).origin
 /** Mostra la pagina del server se risponde, altrimenti quella di attesa. */
 function load(w) {
   const s = stateOf(w);
-  s.waiting = !now.url;
-  s.next = '';
+  s.waiting = !serverOn();
+  // Una chiusura già chiesta vale anche per la pagina nuova: dimenticarla lascerebbe Esci e l'installatore ad aspettare per sempre
+  if (!s.want?.closing) s.want = null;
   // Un caricamento fermato o non riuscito arriva anche a `did-fail-load`, che decide che cosa fare
-  w.loadURL(now.url ? (sameSite(s.back) ? s.back : now.url) : waitingPage()).catch(() => undefined);
-  if (now.url) s.back = '';
+  w.loadURL(serverOn() ? (sameSite(s.back) ? s.back : now.url) : waitingPage()).catch(() => undefined);
+  if (serverOn()) s.back = '';
 }
 
-/** Il server risponde: `url` con il suo indirizzo. Le pagine già aperte restano come sono, tranne se l'indirizzo è cambiato (da http a https). */
-export function serverOn(url, certificate = '') {
+/** Che cosa fa adesso il server; quando risponde, con il suo indirizzo. Le pagine già aperte restano come sono, tranne se l'indirizzo è cambiato (da http a https). */
+export function serverIs(state, url = now.url, certificate = now.certificate) {
+  if (state === now.state && url === now.url) return;
   const moved = url !== now.url;
-  now.url = url;
-  now.certificate = certificate;
+  Object.assign(now, { state, url, certificate });
   for (const w of BrowserWindow.getAllWindows()) {
     if (stateOf(w).waiting) load(w);
-    else if (moved) { stateOf(w).next = url; w.loadURL(url).catch(() => undefined); }
+    else if (moved) void leavePage(w, false, () => { w.loadURL(url).catch(() => undefined); });
   }
+}
+
+/** La pagina risponde? Si richiede ogni mezzo secondo: se intanto la pagina cambia, la prima domanda resta senza risposta. */
+async function answers(page) {
+  for (const end = Date.now() + PATIENCE_MS; Date.now() < end;) {
+    if (page.isDestroyed() || page.isCrashed()) return true;
+    const yes = () => true;
+    if (await Promise.race([page.mainFrame.executeJavaScript('0').then(yes, yes), wait(500)])) return true;
+  }
+  return false;
+}
+
+/** Domanda a chi sta usando questa finestra: vero se conferma. @param {Electron.BrowserWindow} w */
+async function confirmOn(w, message, detail, yes, no) {
+  const s = stateOf(w);
+  s.asking = true;
+  if (!w.isFocused()) w.show();
+  const go = await ask({ type: 'warning', safe: true, parent: w, message, detail, buttons: [yes, no] }) === 0;
+  s.asking = false;
+  return go;
+}
+
+/**
+ * Chiude (`closing`) o cambia la pagina, con `go`. A una pagina occupata Chromium concede un secondo, poi la toglie senza chiedere delle
+ * modifiche non salvate: quindi prima si aspetta che risponda, e se non risponde lo si dice. @param {Electron.BrowserWindow} w
+ */
+async function leavePage(w, closing, go) {
+  const s = stateOf(w);
+  if (!s.want?.closing) s.want = { closing, go }; // chiudere vale più di ricaricare
+  if (s.asking || s.probing) return;
+  s.probing = true;
+  const alive = await answers(w.webContents);
+  s.probing = false;
+  if (w.isDestroyed() || !s.want) return;
+  if (alive) { s.want.go(); return; }
+  note('Pagina che non risponde');
+  if (!s.forced) {
+    const sure = await confirmOn(w, text('La pagina non risponde', 'The page is not responding'),
+      s.want.closing ? text('Puoi aspettare che finisca quello che sta facendo. Se chiudi lo stesso, le modifiche non salvate vanno perse.', 'You can wait until it finishes what it is doing. If you close it anyway, unsaved changes are lost.')
+        : text('Puoi aspettare che finisca quello che sta facendo. Se la ricarichi lo stesso, le modifiche non salvate vanno perse.', 'You can wait until it finishes what it is doing. If you reload it anyway, unsaved changes are lost.'),
+      s.want.closing ? text('Chiudi lo stesso', 'Close anyway') : text('Ricarica lo stesso', 'Reload anyway'), text('Aspetta', 'Wait'));
+    if (w.isDestroyed()) return;
+    // Senza più niente da fare: intanto la pagina è caduta e si è già riaperta
+    if (!sure || !s.want) { s.want = null; s.stay(); return; }
+  }
+  if (s.want.closing) { w.destroy(); return; }
+  // Una pagina bloccata non si ricarica: la si termina, e `render-process-gone` la riapre
+  s.back = w.webContents.getURL();
+  w.webContents.forcefullyCrashRenderer();
 }
 
 /** Fuori da Wattly, con il programma scelto in Windows. */
@@ -164,43 +257,51 @@ const zoom = (page, step) => { page.setZoomLevel(Math.min(5, Math.max(-3, step ?
 
 /** @param {Electron.BrowserWindow} w */
 function follow(w) {
-  const s = { waiting: false, closing: false, asking: false, leave: false, next: '', back: '', fresh: true, stay: () => {} };
+  /** @type {NonNullable<ReturnType<typeof states.get>>} */
+  const s = { waiting: false, asking: false, probing: false, forced: false, sure: false, leave: false, want: null, back: '', fresh: true, stay: () => {} };
   states.set(w, s);
   const page = w.webContents;
-  w.on('close', () => { s.closing = true; if (w === main) rememberPlace(); });
+  w.on('close', (e) => {
+    if (w === main) rememberPlace();
+    if (s.sure) { s.sure = false; return; }
+    e.preventDefault();
+    void leavePage(w, true, () => { s.sure = true; w.close(); });
+  });
   // Un PDF preparato dalla pagina avrebbe per titolo un codice
   w.on('page-title-updated', (e) => { if (page.getURL().startsWith('blob:')) e.preventDefault(); });
   w.on('closed', () => { if (!BrowserWindow.getAllWindows().length) now.onLastClosed(); });
   page.on('did-navigate', (_e, url) => {
     s.leave = false;
+    if (!s.asking && !s.probing) s.want = null;
     // «Indietro» non riporta alla pagina di attesa
     if (!sameSite(url)) s.fresh = true; else if (s.fresh) { s.fresh = false; page.navigationHistory.clear(); }
   });
   page.on('will-prevent-unload', async (e) => {
     if (s.leave) { e.preventDefault(); return; }
     if (s.asking) return;
-    s.asking = true;
-    if (!w.isFocused()) w.show();
-    const { closing } = s;
-    const go = await ask({
-      type: 'warning', safe: true, parent: w,
-      message: text('Modifiche non salvate', 'Unsaved changes'),
-      detail: closing ? text('Hai modificato dei dati senza salvarli. Se chiudi, le modifiche vanno perse.', 'You changed some data without saving. If you close, the changes are lost.')
+    const closing = s.want?.closing;
+    const go = await confirmOn(w, text('Modifiche non salvate', 'Unsaved changes'),
+      closing ? text('Hai modificato dei dati senza salvarli. Se chiudi, le modifiche vanno perse.', 'You changed some data without saving. If you close, the changes are lost.')
         : text('Hai modificato dei dati senza salvarli. Se la pagina si ricarica, le modifiche vanno perse.', 'You changed some data without saving. If the page reloads, the changes are lost.'),
-      buttons: [closing ? text('Chiudi senza salvare', 'Close without saving') : text('Ricarica senza salvare', 'Reload without saving'), text('Resta sulla pagina', 'Stay on the page')]
-    }) === 0;
-    s.asking = false;
+      closing ? text('Chiudi senza salvare', 'Close without saving') : text('Ricarica senza salvare', 'Reload without saving'), text('Resta sulla pagina', 'Stay on the page'));
     if (w.isDestroyed()) return;
-    if (!go) { s.closing = false; s.next = ''; s.stay(); return; }
+    if (!go) { s.want = null; s.stay(); return; }
     s.leave = true;
-    if (closing) w.close(); else if (s.next) page.loadURL(s.next).catch(() => undefined); else page.reload();
+    if (s.want) s.want.go(); else page.reload();
   });
   // Server che si riavvia mentre si ricarica la pagina: si torna all'attesa e si riprova. -3 è un caricamento lasciato a metà di proposito
   page.on('did-fail-load', async (_e, code, reason, url, isMainFrame) => {
     if (!isMainFrame || code === -3 || s.waiting) return;
     note(`Pagina non caricata: ${reason}`);
+    // Un documento preparato dalla pagina dura poco: il suo indirizzo non tornerà a funzionare, riprovare non serve
+    const expired = url.startsWith('blob:');
+    if (expired && w !== main) {
+      w.destroy();
+      await ask({ type: 'warning', buttons: ['OK'], message: text('Questo documento non è più disponibile', 'This document is no longer available'), detail: text('Riaprilo dalla pagina di Wattly.', 'Open it again from the Wattly page.') });
+      return;
+    }
     s.waiting = true;
-    s.back = url;
+    s.back = expired ? '' : url;
     page.loadURL(waitingPage()).catch(() => undefined);
     // Certificato rifiutato: riprovare da soli non cambia niente
     if (code <= -200 && code > -300) {
@@ -208,8 +309,9 @@ function follow(w) {
         type: 'error', parent: w, buttons: [text('Riprova', 'Try again')], message: text('La pagina di Wattly non si apre', 'The page of Wattly does not open'),
         detail: text('Il certificato HTTPS non è quello del server acceso su questo PC. Se il messaggio torna, riavvia Wattly dall\'icona accanto all\'orologio.', 'The HTTPS certificate is not the one of the server running on this PC. If this message comes back, restart Wattly from the icon next to the clock.')
       });
-    } else await new Promise((r) => { setTimeout(r, 1000); });
-    if (!w.isDestroyed() && s.waiting) load(w);
+    } else await wait(1000);
+    // Con il server spento ci pensa `serverIs`, quando torna
+    if (!w.isDestroyed() && s.waiting && serverOn()) load(w);
   });
   page.on('render-process-gone', (_e, { reason }) => {
     note(`Pagina caduta: ${reason}`);
@@ -234,14 +336,21 @@ export function showMain() {
   w.focus();
 }
 
-/** Chiude una finestra. Falso se c'erano modifiche non salvate e chi scrive ha scelto di restare. @param {Electron.BrowserWindow} w */
-const closeOne = (w) => new Promise((resolve) => {
+/** Chiude una finestra, anche se la pagina non risponde. Falso se c'erano modifiche non salvate e chi scrive ha scelto di restare. @param {Electron.BrowserWindow} w */
+async function closeOne(w) {
   const s = stateOf(w);
-  w.once('closed', () => { resolve(true); });
-  s.stay = () => { resolve(false); };
-  // Una pagina che non risponde non trattiene la finestra: Chromium la aspetta circa un secondo
-  w.close();
-});
+  s.forced = true;
+  // Una domanda già aperta riguarda altro (per esempio la pagina da ricaricare): si toglie, e si aspetta che sia finita
+  for (; s.asking; await wait(50)) dropQuestion();
+  if (w.isDestroyed()) return true;
+  const closed = await new Promise((resolve) => {
+    w.once('closed', () => { resolve(true); });
+    s.stay = () => { resolve(false); };
+    w.close();
+  });
+  s.forced = false;
+  return closed;
+}
 /** Vero se si sono chiuse tutte. */
 export async function closeAll() {
   for (const w of BrowserWindow.getAllWindows()) if (!(await closeOne(w))) return false;
@@ -251,7 +360,7 @@ export async function closeAll() {
 /** Prima di aprire la prima finestra. */
 export function prepare({ icon, dir, onLastClosed }) {
   Object.assign(now, { icon, dir, onLastClosed });
-  fs.rmSync(path.join(dir, 'finestra.log'), { force: true });
+  putAside('finestra.log', 0);
   app.on('web-contents-created', (_e, page) => { guard(page); });
   app.on('browser-window-created', (_e, w) => { setImmediate(() => { if (!w.isDestroyed() && !states.has(w)) { follow(w); w.show(); } }); });
 
@@ -267,6 +376,8 @@ export function prepare({ icon, dir, onLastClosed }) {
   const allowed = (what, from) => what === 'clipboard-sanitized-write' && sameSite(from);
   s.setPermissionRequestHandler((_page, what, done, details) => { done(allowed(what, details.requestingUrl)); });
   s.setPermissionCheckHandler((_page, what, from) => allowed(what, from));
+  // Con il server spento la sua porta può prenderla un altro programma: non deve ricevere né le pagine né l'accesso di chi usa Wattly
+  s.webRequest.onBeforeRequest(({ url }, done) => { done({ cancel: !serverOn() && /^(http|ws)s?:/.test(url) }); });
   // Senza un percorso scelto qui, Electron chiede dove salvare
   s.on('will-download', (_e, item) => {
     item.setSaveDialogOptions({ title: text('Salva il file', 'Save the file') });
@@ -276,6 +387,7 @@ export function prepare({ icon, dir, onLastClosed }) {
   });
 
   const page = (/** @type {(p: Electron.WebContents) => void} */ fn) => (_item, w) => { if (w) fn(w.webContents); };
+  const reload = (_item, w) => { if (w) void leavePage(w, false, () => { w.webContents.reload(); }); };
   // La barra compare con Alt; i tasti valgono sempre
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     {
@@ -283,8 +395,8 @@ export function prepare({ icon, dir, onLastClosed }) {
       submenu: [
         { label: text('Indietro', 'Back'), accelerator: 'Alt+Left', click: page((p) => { p.navigationHistory.goBack(); }) },
         { label: text('Avanti', 'Forward'), accelerator: 'Alt+Right', click: page((p) => { p.navigationHistory.goForward(); }) },
-        { label: text('Ricarica', 'Reload'), accelerator: 'F5', click: page((p) => { p.reload(); }) },
-        { label: text('Ricarica', 'Reload'), accelerator: 'Ctrl+R', visible: false, click: page((p) => { p.reload(); }) },
+        { label: text('Ricarica', 'Reload'), accelerator: 'F5', click: reload },
+        { label: text('Ricarica', 'Reload'), accelerator: 'Ctrl+R', visible: false, click: reload },
         { type: 'separator' },
         { label: text('Stampa…', 'Print…'), accelerator: 'Ctrl+P', click: page((p) => { p.print(); }) },
         { type: 'separator' },

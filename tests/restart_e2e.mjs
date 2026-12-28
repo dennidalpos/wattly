@@ -354,6 +354,33 @@ async function alone() {
   } finally { await srv.kill(); await removeData(data); }
 }
 
-await Promise.all([sources(), installed(), alone()]);
+/** Il node.exe del programma si rovina mentre Wattly è acceso (antivirus, disco): al riavvio non si può avviare niente, e va detto. */
+async function damaged() {
+  const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_riavvio_rovinato_'));
+  const node = path.join(ROOT, 'node.exe');
+  const entry = path.join(ROOT, 'server.mjs');
+  const keeper = path.join(ROOT, 'tiene.mjs');
+  fs.copyFileSync(process.execPath, node);
+  fs.writeFileSync(entry, "process.on('message', (m) => { if (m.wattly === 'restart') process.exit(75); }); process.send({ wattly: 'listening' });");
+  fs.writeFileSync(keeper, `import fs from 'node:fs';
+import { keepServerOn } from ${JSON.stringify(pathToFileURL(path.join(APP, 'scripts', 'tieni-acceso.mjs')).href)};
+const server = await keepServerOn({ entry: ${JSON.stringify(entry)}, execPath: ${JSON.stringify(node)}, onListening: () => {
+  fs.renameSync(${JSON.stringify(node)}, ${JSON.stringify(`${node}.prima`)});
+  fs.writeFileSync(${JSON.stringify(node)}, 'rovinato');
+  void server.restart();
+} });
+console.log(JSON.stringify(await server.finished));`);
+  try {
+    const p = spawn(process.execPath, [keeper], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '';
+    for (const s of [p.stdout, p.stderr]) s.on('data', (d) => { out += d; });
+    const limit = setTimeout(() => { p.kill(); }, 60_000);
+    await new Promise((r) => { p.once('close', r); });
+    clearTimeout(limit);
+    t.check(/"code":1,"reason":"Windows (non riesce ad avviare|cannot start)/.test(out), 'node.exe rovinato prima di un riavvio: finisce e dice perché', out.slice(-400));
+  } finally { await removeData(ROOT); }
+}
+
+await Promise.all([sources(), installed(), alone(), damaged()]);
 console.log(t.ok ? 'RIAVVIO E2E: TUTTO OK' : 'RIAVVIO E2E: ERRORI');
 process.exitCode = t.ok ? 0 : 1;

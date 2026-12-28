@@ -84,6 +84,7 @@ const hurried = new Promise<void>((resolve) => { hurry = resolve; });
 async function shutdown(exitCode = 0) {
   if (closing) return;
   closing = true;
+  void tellLauncher({ wattly: 'closing', restarting: exitCode !== 0 });
   console.log(exitCode ? '[Wattly] Chiusura in corso, poi Wattly riparte' : '[Wattly] Chiusura in corso');
   try { orderlyStop(); } catch (e) { console.error('[Moduli]', (e as Error).message); }
   trialStopped(DATA_DIR);

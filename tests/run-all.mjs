@@ -74,7 +74,10 @@ function runStep(s) {
       clearTimeout(timer);
       const out = Buffer.concat(chunks).toString('utf8');
       const pass = s.expect ? out.includes(s.expect) && code === 0 : code === s.expectCode;
-      console.log(`${pass ? 'OK ' : 'ERR'} ${s.name} (${Math.round((Date.now() - t0) / 1000)}s)${/ \(saltato: .*\)/.exec(out)?.[0] ?? ''}`);
+      // Una prova saltata non è fallita, ma non ha controllato niente: non si scrive «OK»
+      const why = / \(saltato: .*\)/.exec(out)?.[0] ?? '';
+      if (pass && why) skipped.push(s.name);
+      console.log(`${pass ? why ? 'SALTATA' : 'OK ' : 'ERR'} ${s.name} (${Math.round((Date.now() - t0) / 1000)}s)${why}`);
       if (!pass) {
         // Le prove di un passo girano insieme: l'errore può stare molto prima delle ultime righe. Di ogni ERR precedente
         // si stampano anche le righe di dettaglio, fino al controllo successivo
@@ -105,6 +108,7 @@ const tempBefore = new Set(tempDirs());
 
 const start = Date.now();
 let failed = 0;
+const skipped = [];
 const queue = [...steps];
 await Promise.all(Array.from({ length: PARALLEL }, async () => {
   for (let s = queue.shift(); s; s = queue.shift()) if (!(await runStep(s))) failed++;
@@ -122,6 +126,7 @@ const leftDirs = tempDirs().filter((f) => !tempBefore.has(f));
 if (leftDirs.length) failed++;
 console.log(`${leftDirs.length ? 'ERR' : 'OK '} Cartelle temporanee eliminate${leftDirs.length ? `: restano ${leftDirs.join(', ')}` : ''}`);
 fs.rmSync(pdaOut, { recursive: true, force: true });
+if (skipped.length) console.log(`Prove saltate: ${skipped.length} (${skipped.join(', ')})`);
 console.log(`Durata: ${Math.round((Date.now() - start) / 1000)}s (${PARALLEL} prove insieme)`);
 console.log(failed ? `VERIFICA: ${failed} PASSI CON ERRORI` : 'VERIFICA: TUTTO OK');
 process.exitCode = failed ? 1 : 0;

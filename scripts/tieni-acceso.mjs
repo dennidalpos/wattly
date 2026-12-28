@@ -7,6 +7,7 @@
 //                { wattly: 'close', hurry }           chiusura ordinata; con `hurry` in circa 2 secondi (finestra chiusa con la X)
 //                { wattly: 'restart', english }       riavvio, con gli stessi rifiuti della pagina
 //   dal server   { wattly: 'listening', certificate } risponde alle richieste; `certificate` = impronta SHA-256 di quello usato, solo in HTTPS
+//                { wattly: 'closing', restarting }   comincia a chiudersi e non accetta più richieste; `restarting` se poi va riacceso
 //                { wattly: 'refused', text }          perché adesso non si riavvia
 //                { wattly: 'reason', text }           perché non parte, da mostrare all'utente
 //                { wattly: 'restoring', on }          prova i dati di una copia appena ripristinata: se esce prima di rispondere si riaccende, e
@@ -76,29 +77,37 @@ export function restoreNeedsScriptText(app) {
 const RESTORE_STARTS = 4;
 
 /**
- * Accende il server (`entry`) e lo tiene acceso. `onListening` è chiamata ogni volta che risponde: `restarted` dopo un riavvio.
- * Restituisce `close`, per chiuderlo in ordine, `restart`, che dà il motivo del rifiuto o null, `pid` del server di adesso e `finished`:
+ * Accende il server (`entry`) e lo tiene acceso. `onListening` è chiamata ogni volta che risponde: `restarted` dopo un riavvio;
+ * `onClosing` quando comincia a chiudersi. Restituisce `close`, per chiuderlo in ordine, `restart`, che dà il motivo del rifiuto o null
+ * (anche quando non c'è niente da riavviare, perché sta già ripartendo), `pid` del server di adesso e `finished`:
  * codice di uscita e motivo, quando il server è uscito e non riparte. Senza `data` il canale e i segnali restano a chi chiama.
  * `options` va a `spawn`: chi non è un `node` indica quale usare con `execPath`, e senza una finestra propria serve `windowsHide`. Non `fork`:
  * dentro Electron, chiuso com'è nella versione installata (desktop/prepara.mjs), non si può usare.
- * @param {{ entry: string, data?: string, onListening?: (how: { restarted: boolean, certificate?: string }) => void, execPath?: string, execArgv?: string[] } & import('node:child_process').SpawnOptions} how
+ * @param {{ entry: string, data?: string, onListening?: (how: { restarted: boolean, certificate?: string }) => void, onClosing?: (how: { restarting: boolean }) => void, execPath?: string, execArgv?: string[] } & import('node:child_process').SpawnOptions} how
  */
-export async function keepServerOn({ entry, data, onListening = () => {}, execPath = process.execPath, execArgv = process.execArgv, ...options }) {
+export async function keepServerOn({ entry, data, onListening = () => {}, onClosing = () => {}, execPath = process.execPath, execArgv = process.execArgv, ...options }) {
   /** @type {import('node:child_process').ChildProcess | null} */
   let child = null;
   let closing = false;
+  /** Il server di adesso risponde e non si sta chiudendo. */
+  let on = false;
   let done;
   /** @type {Promise<{ code: number, reason: string }>} */
   const finished = new Promise((resolve) => { done = resolve; });
   /** Chi aspetta di sapere se il riavvio chiesto da qui parte. */
   let answer = (_refusal) => {};
+  /** @type {Promise<string | null> | null} */
+  let asked = null;
   // Se intanto il server è uscito non c'è più nessuno a cui dirlo
   const tell = (message) => { child?.send(message, () => {}); };
   /** Una chiusura vale più di un riavvio già chiesto. */
   const close = (hurry = false) => { closing = true; tell({ wattly: 'close', hurry }); };
 
-  /** @returns {Promise<string | null>} */
-  const restart = () => new Promise((resolve) => { answer = resolve; tell({ wattly: 'restart', english: !italian }); });
+  /** Un server che sta ripartendo non va fatto ripartire: chiederlo a quello nuovo, che non risponde ancora, lo spegnerebbe. */
+  const restart = () => {
+    if (on && !closing) asked ??= new Promise((resolve) => { answer = (refusal) => { asked = null; resolve(refusal); }; tell({ wattly: 'restart', english: !italian }); });
+    return asked ?? Promise.resolve(null);
+  };
 
   if (data) {
     await listenForClose(data, () => { close(); });
@@ -112,17 +121,27 @@ export async function keepServerOn({ entry, data, onListening = () => {}, execPa
     let listening = false;
     let restoring = false;
     let reason = '';
-    const started = spawn(execPath, [...execArgv, entry], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'], ...options });
+    const failed = (e) => {
+      const why = text(`Windows non riesce ad avviare il server di Wattly (${e.message}).`, `Windows cannot start the Wattly server (${e.message}).`);
+      console.error(why); // dai sorgenti nessun altro lo dice
+      done({ code: 1, reason: why });
+    };
+    child = null;
+    let started;
+    // Con un node.exe rovinato o occupato l'errore arriva subito, non con `error`
+    try { started = spawn(execPath, [...execArgv, entry], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'], ...options }); } catch (e) { failed(e); return; }
     child = started;
     started.on('message', (/** @type {any} */ m) => {
-      if (m?.wattly === 'listening') { listening = true; onListening({ restarted, certificate: m.certificate }); }
+      if (m?.wattly === 'listening') { listening = on = true; onListening({ restarted, certificate: m.certificate }); }
+      if (m?.wattly === 'closing') { on = false; answer(null); onClosing({ restarting: Boolean(m.restarting) && !closing }); }
       if (m?.wattly === 'refused') answer(String(m.text));
       if (m?.wattly === 'reason') reason = String(m.text);
       if (m?.wattly === 'restoring') restoring = Boolean(m.on);
     });
-    started.once('error', (e) => { if (started.pid === undefined) done({ code: 1, reason: e.message }); });
+    started.once('error', (e) => { if (started.pid === undefined) failed(e); });
     // `close` e non `exit`: arriva dopo l'ultimo messaggio del server
     started.once('close', (code) => {
+      on = false;
       answer(null);
       // Riparte solo un server che ha funzionato: uno che non riesce a partire non si riprova all'infinito
       if (code === RESTART_CODE && listening && !closing) {

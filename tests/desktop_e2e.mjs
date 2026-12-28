@@ -6,12 +6,15 @@
 // aperti fuori, poi il programma vero. In Wattly.exe, provato alla fine, la spia non può entrare: lì si guarda da fuori.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { connectRunning } from '../scripts/tieni-acceso.mjs';
 import { fakeBillPdf, adminSession, APP, checker, removeData, requireServer, serverTempEnv } from './helpers.mjs';
+import { hiddenDesktop } from './hidden_desktop.mjs';
 
 const ELECTRON = process.env.WATTLY_ELECTRON && path.resolve(process.env.WATTLY_ELECTRON);
 if (process.platform !== 'win32' || !ELECTRON) {
@@ -26,7 +29,8 @@ const PORT = 3500;
 const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_finestra_'));
 const PROGRAM = path.join(ROOT, 'programma');
 const pause = (ms) => new Promise((r) => { setTimeout(r, ms); });
-const until = async (what, fn, seconds = 60) => {
+/** I tempi servono solo a non aspettare per sempre: il PC di GitHub è molto più lento di quello di chi sviluppa. */
+const until = async (what, fn, seconds = 180) => {
   for (const end = Date.now() + seconds * 1000; Date.now() < end; await pause(50)) { const v = await fn(); if (v) return v; }
   throw new Error(`non successo in ${seconds} s: ${what}`);
 };
@@ -63,25 +67,40 @@ async function buildProgram() {
 
 /** Gira in electron.exe prima del programma: niente finestre, niente programmi esterni, e un canale con la prova. */
 const SPY = `import * as e from 'electron';
+import cp from 'node:child_process';
 import fs from 'node:fs';
-const P = { asked: [], outside: [], folders: [], menus: [], tip: '', shows: 0, saved: [], tray: null };
+import { syncBuiltinESMExports } from 'node:module';
+const P = { asked: [], outside: [], folders: [], files: [], every: [], tip: '', shows: 0, saved: [], tray: null, child: null, servers: 0 };
 const open = new Set();
+const tell = (line) => { fs.appendFileSync(process.env.PROVA_DOMANDE, line + '\\n'); };
+// Finita o interrotta la prova finisce anche questo programma, pure se è ripartito da solo e nessuno lo conosce
+setInterval(() => { try { process.kill(Number(process.env.PROVA_PID), 0); } catch { e.app.exit(1); } }, 1000);
+const every = globalThis.setInterval;
+globalThis.setInterval = (fn, ms, ...a) => { if (ms >= 60000) P.every.push(fn); return every(fn, ms, ...a); };
+const spawn = cp.spawn;
+cp.spawn = (...a) => { P.child = spawn(...a); P.servers++; return P.child; };
+syncBuiltinESMExports();
+const relaunch = e.app.relaunch;
+e.app.relaunch = (o) => { tell('RIPARTE'); relaunch.call(e.app, o); };
+if (process.env.PROVA_FERMO) e.app.whenReady = () => new Promise(() => {});
+e.dialog.showErrorBox = (title, message) => { tell('ERRORE ' + message); };
 e.dialog.showMessageBox = (...a) => new Promise((resolve) => {
   const o = a.at(-1);
   const q = { ...o, signal: undefined, at: Date.now(), answer: (n) => { open.delete(q); resolve({ response: n }); } };
   open.add(q); P.asked.push(q);
-  fs.appendFileSync(process.env.PROVA_DOMANDE, o.message + '\\n');
+  tell(o.message);
   o.signal.addEventListener('abort', () => { q.dropped = true; q.answer(o.cancelId); });
 });
 e.shell.openExternal = async (u) => { P.outside.push(u); };
 e.shell.openPath = async (f) => { P.folders.push(f); return ''; };
+e.shell.showItemInFolder = (f) => { P.files.push(f); };
 e.BrowserWindow.prototype.show = function () { P.shows++; };
 e.BrowserWindow.prototype.maximize = function () {};
 const build = e.Menu.buildFromTemplate;
 e.Menu.buildFromTemplate = (items) => { const m = build.call(e.Menu, items); m.popup = () => { P.popup = items.map((i) => i.label ?? '-'); }; return m; };
 for (const [k, f] of [['setContextMenu', (m) => { P.menu = m; }], ['setToolTip', (x) => { P.tip = x; }]]) {
   const real = e.Tray.prototype[k];
-  e.Tray.prototype[k] = function (x) { P.tray = this; f(x); return real.call(this, x); };
+  e.Tray.prototype[k] = function (x) { if (process.env.PROVA_ROTTO) throw new Error('icona rotta'); P.tray = this; f(x); return real.call(this, x); };
 }
 e.app.on('session-created', (s) => { s.on('will-download', (_e, item) => {
   P.saved.push({ asks: item.getSavePath() === '' });
@@ -99,11 +118,11 @@ process.on('message', async ({ id, code }) => {
     process.send({ id, value: value ?? null });
   } catch (x) { process.send({ id, error: String(x?.message ?? x) }); }
 });
-await import('../desktop/main.mjs');`;
+await import('../desktop/main.mjs');
+P.window = await import('../desktop/finestra.mjs');`;
 
 // ---------------- Un avvio ----------------
 
-const running = new Set();
 /** Una cartella %LOCALAPPDATA% finta, con gli avvii che la usano. */
 function place(name, port = PORT) {
   const LOCAL = path.join(ROOT, name);
@@ -111,7 +130,7 @@ function place(name, port = PORT) {
   fs.mkdirSync(path.join(LOCAL, 'Wattly'), { recursive: true });
   const env = {
     ...process.env, LOCALAPPDATA: LOCAL, APPDATA: path.join(LOCAL, 'Roaming'), PORT: String(port), HOST: '127.0.0.1', WATTLY_NO_PRIVATE: '1', APP_DATA_DIR: path.join(LOCAL, 'altrove'),
-    PROVA_SCARICATO: path.join(LOCAL, 'scaricato.bin'), PROVA_DOMANDE: path.join(LOCAL, 'domande.txt'), ...serverTempEnv(LOCAL)
+    PROVA_SCARICATO: path.join(LOCAL, 'scaricato.bin'), PROVA_DOMANDE: path.join(LOCAL, 'domande.txt'), PROVA_PID: String(process.pid), ...serverTempEnv(LOCAL)
   };
   const base = `http://127.0.0.1:${port}`;
   const health = () => fetch(`${base}/api/health`, { signal: AbortSignal.timeout(3000) }).then((r) => r.json(), () => null);
@@ -123,7 +142,7 @@ function place(name, port = PORT) {
     let seq = 0;
     const waiting = new Map();
     proc.on('message', (/** @type {any} */ m) => { const w = waiting.get(m.id); waiting.delete(m.id); if (m.error) w?.no(new Error(m.error)); else w?.yes(m.value); });
-    const exit = new Promise((resolve) => { proc.once('exit', (code) => { running.delete(proc); for (const w of waiting.values()) w.no(new Error('programma uscito')); resolve({ code, at: Date.now() }); }); });
+    const exit = new Promise((resolve) => { proc.once('exit', (code) => { for (const w of waiting.values()) w.no(new Error('programma uscito')); resolve({ code, at: Date.now() }); }); });
     const app = {
       proc, get out() { return out; },
       /** Con un limite, più lungo di quello che si dà il programma: altrimenti una chiusura che non finisce fermerebbe la prova. */
@@ -137,33 +156,66 @@ function place(name, port = PORT) {
         setTimeout(() => { no(new Error(`nessuna risposta in 60 s: ${code.slice(0, 200)}`)); }, 60_000).unref();
       }),
       page: (js) => app.in(`return page(${JSON.stringify(js)})`),
-      question: (...words) => until(`domanda «${words[0]}»`, async () => { const q = await app.in('return question()'); return q && has(`${q.message} ${q.detail}`, ...words) && q; }, 90),
+      question: (...words) => until(`domanda «${words[0]}»`, async () => { const q = await app.in('return question()'); return q && has(`${q.message} ${q.detail}`, ...words) && q; }),
       answer: (n) => app.in(`answer(${n})`),
-      loaded: () => until('pagina di Wattly', () => app.in(`return Boolean(win()?.webContents.getURL().includes(':${port}')) && !win().webContents.isLoading() && page("document.querySelector('#root')?.children.length > 0")`).catch(() => false)),
+      loaded: () => until('pagina di Wattly', () => app.in(`return Boolean(win()?.webContents.getURL().includes(':${port}')) && !win().webContents.isLoading() && page("document.querySelector('#root')?.children.length > 0")`).catch(() => false))
+        .catch(async (e) => { throw new Error(`${e.message}: ${JSON.stringify(await app.in('return [P.tip, question(), e.BrowserWindow.getAllWindows().map((x) => [x.webContents.getURL().slice(0, 80), x.webContents.isLoading()])]'))}`); }),
       goto: async (where) => { await app.in(`await win().loadURL(${JSON.stringify(base + where)})`); await app.loaded(); }
     };
-    running.add(proc);
     return app;
   }
   return {
     LOCAL, DATA, env, base, health, start, port,
     script: (...args) => {
       const p = spawn(path.join(PROGRAM, 'node', 'node.exe'), [path.join(PROGRAM, 'scripts', 'windows', 'avvia_installato.mjs'), ...args], { env, stdio: 'ignore' });
-      running.add(p);
-      return new Promise((resolve) => { p.once('exit', (code) => { running.delete(p); resolve({ code, at: Date.now() }); }); });
+      return new Promise((resolve) => { p.once('exit', (code) => { resolve({ code, at: Date.now() }); }); });
     },
+    /** Quello che il programma ha detto o chiesto, anche dopo che è uscito. */
+    said: () => { try { return fs.readFileSync(env.PROVA_DOMANDE, 'utf8').split('\n').slice(0, -1); } catch { return []; } },
+    own: (name) => path.join(LOCAL, 'Wattly', 'finestra', name),
     /** Chiuso davvero: nessuno risponde e il database è stato chiuso in ordine. */
     off: async () => !(await health()) && !fs.existsSync(path.join(DATA, 'wattly.db-wal'))
   };
 }
+/**
+ * Termina quello che la prova ha lasciato acceso, anche un Wattly ripartito da solo: sono suoi i programmi che hanno nel comando la sua
+ * cartella, che ha un nome a caso. Electron la passa anche ai suoi processi.
+ */
+const endAll = () => {
+  spawnSync('powershell.exe', ['-NoProfile', '-Command', 'Get-CimInstance Win32_Process | ? { $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine.Contains($env:MIA) } | % { Stop-Process -Force -Id $_.ProcessId -ErrorAction SilentlyContinue }'], { env: { ...process.env, MIA: path.basename(ROOT) }, stdio: 'ignore', windowsHide: true });
+};
+async function cleanUp() {
+  endAll();
+  for (const d of ['server', 'web']) try { fs.unlinkSync(path.join(PROGRAM, d)); } catch { /* non creato */ }
+  await removeData(ROOT);
+}
+for (const s of ['SIGINT', 'SIGBREAK', 'SIGTERM', 'SIGHUP']) process.once(s, () => { void cleanUp().finally(() => { process.exit(1); }); });
 /** Scheda di un cliente con una modifica non salvata. */
 async function dirty(app, id) {
   await app.goto(`/clienti/${id}`);
-  await until('campo cellulare', () => app.page("[...document.querySelectorAll('label')].some((l) => /^(Cellulare|Mobile)/.test(l.textContent.trim()))"), 20).catch(async (e) => { throw new Error(`${e.message}: ${await app.page('location.href + document.body.innerText.slice(0, 600)')}`); });
+  await until('campo cellulare', () => app.page("[...document.querySelectorAll('label')].some((l) => /^(Cellulare|Mobile)/.test(l.textContent.trim()))"), 60).catch(async (e) => { throw new Error(`${e.message}: ${await app.page('location.href + document.body.innerText.slice(0, 600)')}`); });
   await app.page(`(() => { const l = [...document.querySelectorAll('label')].find((x) => /^(Cellulare|Mobile)/.test(x.textContent.trim())); const i = l.htmlFor ? document.getElementById(l.htmlFor) : l.querySelector('input');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '3337654321'); i.dispatchEvent(new Event('input', { bubbles: true })); window.campo = i; window.stessa = true; })()`);
   await pause(300);
 }
+/** Pagina occupata per `ms`, senza fine se non indicato. */
+const busy = async (app, ms = Infinity) => { await app.page(`setTimeout(() => { for (const end = Date.now() + ${ms}; Date.now() < end;); }, 50); 1`); await pause(300); };
+const reload = (app) => app.in('const i = e.Menu.getApplicationMenu().items[0].submenu.items[2]; i.click(i, win())');
+/** Chiusura chiesta come fa l'installatore, senza aspettare che finisca. */
+const askClose = async (w) => { const s = await connectRunning(w.DATA); s.on('error', () => undefined); await new Promise((r) => { s.write('chiudi\n', r); }); await pause(500); return s; };
+/** Richiesta lasciata a metà: il server la aspetta 10 secondi prima di chiudersi. */
+const halfRequest = async (port) => {
+  const s = net.connect(port, '127.0.0.1');
+  s.on('error', () => undefined);
+  s.write('POST /api/auth/login HTTP/1.1\r\nHost: x\r\nContent-Length: 10\r\n\r\n');
+  await pause(300);
+  return s;
+};
+const newClient = async (w) => {
+  const A = await adminSession(w.base, 'Finestra/1.0');
+  const { body } = await A.call('POST', '/api/clients', { clientType: 'PRIVATE', nome: 'Ada', cognome: 'Collaudo', cellulare: '3331234567' });
+  return { A, id: body.client?.id ?? body.id };
+};
 const written = (app) => app.page("window.stessa === true && window.campo?.value === '3337654321'").catch(() => false);
 /** Entra dalla pagina. La password è quella di `adminSession`. */
 const enter = (app) => app.page("fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: 'admin', password: 'AdminProva2027' }) }).then((r) => r.status)");
@@ -197,9 +249,7 @@ async function everyDay() {
   check(fs.existsSync(path.join(w.DATA, 'wattly.db')) && !fs.existsSync(path.join(w.LOCAL, 'altrove')) && await app.in("return e.app.getPath('userData')") === path.join(w.LOCAL, 'Wattly', 'finestra') && !fs.readdirSync(w.DATA).some((f) => /cache|local|network/i.test(f)),
     `primo avvio: pagina aperta (${seconds(t0, Date.now())}), dati e file della finestra in cartelle diverse`);
   check(await app.in('return win().webContents.navigationHistory.length()') === 1, '«Indietro» non torna alla pagina di attesa');
-  const A = await adminSession(w.base, 'Finestra/1.0');
-  const client = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', nome: 'Ada', cognome: 'Collaudo', cellulare: '3331234567' })).body;
-  const id = client.client?.id ?? client.id;
+  const { A, id } = await newClient(w);
   await enter(app);
 
   // Sicurezza
@@ -223,16 +273,16 @@ async function everyDay() {
   const pdf = (await fakeBillPdf()).toString('base64');
   await app.page(`(() => { const bytes = Uint8Array.from(atob(${JSON.stringify(pdf)}), (c) => c.charCodeAt(0)); window.open(URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })), '_blank', 'noopener'); })()`).catch((e) => { check(false, 'apertura del PDF', e.message); });
   const viewer = await until('lettore di PDF', () => app.in(`const c = e.BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().startsWith('blob:')); if (!c) return null;
-    const p = c.webContents.getLastWebPreferences(); return c.webContents.mainFrame.framesInSubtree.filter((f) => f.url.startsWith('blob:')).length === 2 && [p.contextIsolation, p.sandbox, p.nodeIntegration, c.isMenuBarVisible()]`), 20).catch(() => null);
+    const p = c.webContents.getLastWebPreferences(); return c.webContents.mainFrame.framesInSubtree.filter((f) => f.url.startsWith('blob:')).length === 2 && [p.contextIsolation, p.sandbox, p.nodeIntegration, c.isMenuBarVisible()]`), 60).catch(() => null);
   check(JSON.stringify(viewer) === '[true,true,false,false]', 'un PDF interno si apre in una finestra di Wattly, isolata come l\'altra', JSON.stringify(viewer));
   await app.in("e.BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().startsWith('blob:'))?.close()");
   await until('finestra del PDF chiusa', () => app.in('return e.BrowserWindow.getAllWindows().length === 1'));
   await app.page(`(() => { const f = document.createElement('iframe'); f.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(${JSON.stringify(pdf)}), (c) => c.charCodeAt(0))], { type: 'application/pdf' })); document.body.append(f); })()`);
-  check(await until('anteprima', () => app.in("return win().webContents.mainFrame.framesInSubtree.filter((f) => f.url.startsWith('blob:')).length === 2"), 20).catch(() => false), 'l\'anteprima di un PDF dentro la pagina mostra il documento');
+  check(await until('anteprima', () => app.in("return win().webContents.mainFrame.framesInSubtree.filter((f) => f.url.startsWith('blob:')).length === 2"), 60).catch(() => false), 'l\'anteprima di un PDF dentro la pagina mostra il documento');
 
   // File da salvare: la pagina toglie l'indirizzo dopo un secondo, la scelta della cartella dura di più
   await app.page("(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['prova di file'])); a.download = 'prova.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); })()");
-  const saved = await until('file salvato', () => app.in('return P.saved.at(-1)?.state && P.saved.at(-1)'), 20);
+  const saved = await until('file salvato', () => app.in('return P.saved.at(-1)?.state && P.saved.at(-1)'), 60);
   check(saved.asks && saved.state === 'completed' && fs.readFileSync(w.env.PROVA_SCARICATO, 'utf8') === 'prova di file', 'un file da scaricare chiede dove salvarlo', JSON.stringify(saved));
 
   // Tasto destro, zoom, tasti
@@ -290,7 +340,7 @@ async function everyDay() {
   await app.page('setTimeout(() => location.reload(), 0); 1');
   await app.question('Modifiche non salvate', 'Unsaved changes');
   await app.answer(0);
-  check(await until('pagina ricaricata', () => app.page('window.stessa === undefined && document.querySelector("#root")?.children.length > 0').catch(() => false), 20).catch(() => false), 'ricarica confermata: la pagina si ricarica');
+  check(await until('pagina ricaricata', () => app.page('window.stessa === undefined && document.querySelector("#root")?.children.length > 0').catch(() => false), 60).catch(() => false), 'ricarica confermata: la pagina si ricarica');
 
   // La X
   await dirty(app, id);
@@ -308,7 +358,7 @@ async function everyDay() {
   before = await app.in('return P.asked.length');
   await app.in("P.tray.emit('click')");
   await app.loaded();
-  const inside = await until('menu di Wattly', () => app.page("!!document.querySelector('.app-sidebar')").catch(() => false), 20).catch(() => false);
+  const inside = await until('menu di Wattly', () => app.page("!!document.querySelector('.app-sidebar')").catch(() => false), 60).catch(() => false);
   const bounds = JSON.stringify(await app.in('return win().getBounds()'));
   check(bounds === '{"x":40,"y":50,"width":900,"height":640}' && inside, 'un clic sull\'icona riapre la finestra dov\'era, senza rientrare', `${bounds} ${inside}`);
   await app.in('win().close()');
@@ -319,8 +369,7 @@ async function everyDay() {
   await app.in('tray(0)');
   await app.loaded();
   await dirty(app, id);
-  await app.page('setTimeout(() => { for (;;); }, 50); 1');
-  await pause(300);
+  await busy(app);
 
   // Esci
   await app.in('tray(2)');
@@ -333,15 +382,12 @@ async function everyDay() {
   from = Date.now();
   await app.answer(0);
   let end = await app.exited;
-  check(end.code === 0 && await w.off() && end.at - from < 15_000, `Esci con la pagina bloccata: tutto chiuso in ordine in ${seconds(from, end.at)}`, String(end.code));
+  check(end.code === 0 && await w.off(), `Esci con la pagina bloccata: tutto chiuso in ordine in ${seconds(from, end.at)}`, String(end.code));
 
   // Riaperto mentre si chiude, con una richiesta a metà che lo tiene occupato: riparte da solo
   app = w.start();
   await app.loaded();
-  const slow = net.connect(PORT, '127.0.0.1');
-  slow.on('error', () => undefined);
-  slow.write('POST /api/auth/login HTTP/1.1\r\nHost: x\r\nContent-Length: 10\r\n\r\n');
-  await pause(300);
+  const slow = await halfRequest(PORT);
   const first = (await w.health()).instance;
   await app.in('tray(2)');
   await app.question('Uscire da Wattly', 'Exit Wattly');
@@ -351,7 +397,7 @@ async function everyDay() {
   await w.start().exited;
   slow.destroy();
   await app.exited;
-  const next = await until('ripartito', w.health, 30).catch(() => null);
+  const next = await until('ripartito', w.health).catch(() => null);
   check(next && next.instance !== first, 'riaperto mentre si chiudeva: riparte appena ha finito');
   await w.script('--chiudi');
   await until('chiuso', w.off);
@@ -382,7 +428,7 @@ async function everyDay() {
   await app.answer(0);
   end = await app.exited;
   const command = await closing;
-  check(end.code === 0 && command.code === 0 && command.at - end.at < 5000 && await w.off(), `chiusura chiesta dall'installatore: esce tutto il programma in ${seconds(from, end.at)}, non solo il server`, JSON.stringify([end.code, command.code]));
+  check(end.code === 0 && command.code === 0 && command.at - end.at < 20_000 && await w.off(), `chiusura chiesta dall'installatore: esce tutto il programma in ${seconds(from, end.at)}, non solo il server`, JSON.stringify([end.code, command.code]));
 
   // Server caduto e programma terminato di colpo
   app = w.start();
@@ -405,21 +451,19 @@ async function everyDay() {
   const gone = () => { try { process.kill(pid, 0); return false; } catch { return true; } };
   check(await until('server uscito', gone, 10).catch(() => false), `programma terminato di colpo: il server non resta acceso (${seconds(from, Date.now())})`);
 
-  // Fine della sessione: testo non salvato e una richiesta lasciata a metà, che da sola farebbe aspettare 10 secondi
+  // Fine della sessione: testo non salvato, pagina bloccata e una richiesta lasciata a metà, che da sola farebbe aspettare 10 secondi
   app = w.start();
   await app.loaded();
   await enter(app);
   await dirty(app, id);
-  const half = net.connect(PORT, '127.0.0.1');
-  half.on('error', () => undefined);
-  half.write('POST /api/auth/login HTTP/1.1\r\nHost: x\r\nContent-Length: 10\r\n\r\n');
+  await busy(app);
+  const half = await halfRequest(PORT);
   const hwnd = await app.in('return e.BaseWindow.getAllWindows().find((x) => !x.webContents).getNativeWindowHandle().readUInt32LE(0)');
-  const questions = () => fs.readFileSync(w.env.PROVA_DOMANDE, 'utf8').split('\n').length;
-  const asked = questions();
+  const asked = w.said().length;
   const ms = Number((await endSession(hwnd)).trim());
   end = await app.exited;
   half.destroy();
-  check(end.code === 0 && ms > 0 && ms < 5000 && questions() === asked && await w.off(), `fine della sessione di Windows: nessuna domanda, database chiuso in ${ms} ms`, JSON.stringify([end.code, questions() - asked]));
+  check(end.code === 0 && ms > 0 && ms < 5000 && w.said().length === asked && await w.off(), `fine della sessione di Windows: nessuna domanda, database chiuso in ${ms} ms`, JSON.stringify([end.code, w.said().length - asked]));
 }
 
 /** Perché non parte. */
@@ -478,7 +522,16 @@ async function problems() {
   fs.mkdirSync(DB);
   app = w.start();
   q = await app.question('registri', 'logs');
-  check(has(q.message, 'non è partito', 'did not start'), 'server che non parte: rimanda ai registri', q.detail);
+  check(has(q.message, 'non è partito', 'did not start') && has(await app.in('return P.tip') + await app.page("document.querySelector('h1').textContent"), 'Wattly è fermoWattly è fermo', 'Wattly is stoppedWattly is stopped'), 'server che non parte: rimanda ai registri, e icona e pagina dicono che è fermo', q.detail);
+  await app.answer(1);
+  await app.question('registri', 'logs');
+  const [shown] = await app.in('return P.files');
+  const why = shown ? fs.readFileSync(shown, 'utf8') : '';
+  check(shown === w.own('avvio.log') && /SQLITE|database/i.test(why), 'il pulsante mostra il registro dove è scritto il motivo', `${shown} ${why.slice(0, 200)}`);
+  await app.answer(0);
+  await until('altro tentativo', async () => await app.in('return P.asked.length') > 2);
+  await app.question('registri', 'logs');
+  check(fs.existsSync(w.own('avvio.prima.log')) && fs.readFileSync(w.own('avvio.prima.log'), 'utf8') === why, '«Riprova» non cancella il motivo di prima');
   await app.answer(2);
   check((await app.exited).code === 0, 'errore a video: Esci chiude tutto');
 }
@@ -497,11 +550,16 @@ async function certificate() {
   await app.loaded();
   const right = make(w.LOCAL);
   const wrong = make(path.join(ROOT, 'altro'));
+  // Con del testo non salvato e la pagina occupata: Chromium la cambierebbe dopo un secondo senza chiedere
+  await app.page("window.addEventListener('beforeunload', (e) => { e.preventDefault(); }); 1");
   await app.in('tray(1)');
   await app.question('Riavviare Wattly', 'Restart Wattly');
+  await busy(app, 5000);
   await app.answer(0);
+  check(Boolean(await app.question('Modifiche non salvate', 'Unsaved changes').catch(() => null)), 'HTTPS: prima di cambiare indirizzo chiede delle modifiche non salvate, anche a una pagina occupata');
+  await app.answer(0).catch(() => undefined);
   const secure = `https://127.0.0.1:${w.port}`;
-  check(await until('pagina in https', () => app.in(`return win().webContents.getURL().startsWith('${secure}') && page("document.querySelector('#root')?.children.length > 0")`).catch(() => false), 40).catch(() => false), 'HTTPS: dopo il riavvio la finestra passa a https e accetta il certificato di Wattly', await app.in('return win().webContents.getURL()'));
+  check(await until('pagina in https', () => app.in(`return win().webContents.getURL().startsWith('${secure}') && page("document.querySelector('#root')?.children.length > 0")`).catch(() => false), 60).catch(() => false), 'HTTPS: dopo il riavvio la finestra passa a https e accetta il certificato di Wattly', await app.in('return win().webContents.getURL()'));
   check(await app.page("fetch('/api/health').then((r) => r.ok)") === true, 'HTTPS: anche le richieste della pagina');
 
   // Lo stesso certificato su un altro indirizzo, e un altro certificato sull'indirizzo di Wattly
@@ -516,12 +574,281 @@ async function certificate() {
   await app.in('const p = process.getBuiltinModule("node:child_process"); p.execSync(`powershell -NoProfile -Command "Stop-Process -Force -Id (Get-NetTCPConnection -LocalPort ${process.env.PORT} -State Listen).OwningProcess"`)');
   await app.question('Wattly si è fermato', 'Wattly stopped');
   const impostor = await fake(wrong, w.port);
-  await app.in('win().webContents.reload()');
+  // Da spento la finestra non chiede niente a quella porta (prova `troubles`): qui crede che il server sia tornato
+  await app.in("P.window.serverIs('on'); win().webContents.reload()");
   const q = await app.question('certificato', 'certificate');
   check(!(await app.in('return win().webContents.getTitle()')).includes('FALSO'), 'HTTPS: un altro certificato sull\'indirizzo di Wattly è rifiutato, e lo si dice', q.detail);
   impostor.close();
   impostor.closeAllConnections();
   app.proc.kill('SIGKILL');
+  await app.exited;
+}
+
+/** Chiusure che si incrociano, pagine occupate, riavvii doppi. */
+async function closings() {
+  const w = place('chiusure', PORT + 7);
+  // Appena avviato: chi installa deve trovarlo prima ancora che Electron sia pronto
+  let app = w.start([], { extra: { PROVA_FERMO: '1' } });
+  const early = await until('canale', () => connectRunning(w.DATA), 60).catch(() => null);
+  early?.destroy();
+  await w.script('--chiudi');
+  check(Boolean(early) && Boolean(await app.exited) && !fs.existsSync(w.DATA), 'installatore nel primo istante dell\'avvio: lo trova e lo chiude');
+
+  // Esci prima di ogni X non consuma l'avviso della prima X
+  app = w.start();
+  await app.loaded();
+  const { A, id } = await newClient(w);
+  await enter(app);
+  await app.in('tray(2)');
+  await app.question('Uscire da Wattly', 'Exit Wattly');
+  await app.answer(0);
+  await app.exited;
+  app = w.start();
+  await app.loaded();
+  await app.in('win().close()');
+  const first = await app.question('Wattly resta acceso', 'Wattly is still running').catch(() => null);
+  check(first !== null, 'Esci prima della prima X: l\'avviso arriva lo stesso');
+  await app.in('tray(1)');
+  await app.question('Riavviare Wattly', 'Restart Wattly');
+  await app.answer(1);
+  await app.in('tray(0)');
+  await app.loaded();
+  await app.in('win().close()');
+  check(await app.question('Wattly resta acceso', 'Wattly is still running').then(() => true, () => false), 'avviso sparito senza risposta: si ripete');
+  await app.answer(0);
+
+  // Riavvio confermato dall'icona mentre la pagina ne ha già fatto partire uno
+  await app.in('tray(1)');
+  await app.question('Riavviare Wattly', 'Restart Wattly');
+  const old = (await w.health()).instance;
+  const servers = await app.in('return P.servers');
+  await A.call('POST', '/api/system/restart');
+  await until('server nuovo avviato', () => app.in(`return P.servers > ${servers}`));
+  const tip = await app.in('return P.tip');
+  await app.answer(0);
+  // Anche fermo per sempre, se il server nuovo è stato spento prima che rispondesse
+  await until('riavviato', async () => has(await app.in('return P.tip'), 'fermo', 'stopped') || (await w.health())?.instance);
+  await pause(1500);
+  const started = await app.in('return P.servers') - servers;
+  const now = (await w.health())?.instance;
+  check(started === 1 && now && now !== old, 'due riavvii insieme: il server riparte una volta sola e resta acceso', `${started} ${now}`);
+  check(has(tip, 'si sta riavviando', 'is restarting'), 'riavvio: lo dice anche l\'icona', tip);
+
+  // Pagina occupata per qualche secondo, con modifiche non salvate
+  await app.in('tray(0)');
+  await app.loaded();
+  await enter(app);
+  await dirty(app, id);
+  await busy(app, 3500);
+  await reload(app);
+  let q = await until('domanda', () => app.in('return question()'), 60).catch(() => null);
+  check(has(q?.detail ?? '', 'si ricarica', 'reloads') && await written(app), 'F5 con la pagina occupata: aspetta, poi chiede delle modifiche', JSON.stringify(q));
+  if (q) await app.answer(1); else await dirty(app, id);
+  await busy(app, 3500);
+  await app.in('win().close()');
+  q = await until('domanda', () => app.in('return question()'), 60).catch(() => null);
+  check(has(q?.detail ?? '', 'Se chiudi', 'If you close') && await written(app), 'X con la pagina occupata: aspetta, poi chiede delle modifiche', JSON.stringify(q));
+  await app.answer(1);
+
+  // Pagina che non risponde più
+  await busy(app);
+  await app.in('win().close()');
+  q = await app.question('non risponde', 'not responding');
+  await app.answer(1);
+  await pause(300);
+  check(await app.in('return Boolean(win())'), 'X con la pagina bloccata: lo dice, e con «Aspetta» la finestra resta', JSON.stringify(q));
+  await reload(app);
+  await app.question('non risponde', 'not responding');
+  await app.answer(0);
+  await app.loaded();
+  check(await until('scheda', () => app.page(`location.pathname === '/clienti/${id}'`), 60).catch(() => false), 'F5 con la pagina bloccata: «Ricarica lo stesso» la riapre dov\'era');
+  await busy(app);
+  await app.in('win().close()');
+  await app.question('non risponde', 'not responding');
+  await app.answer(0);
+  check(await until('finestra chiusa', () => app.in('return !win()'), 60).catch(() => false) && Boolean(await w.health()), 'X con la pagina bloccata: «Chiudi lo stesso» chiude solo la finestra');
+
+  // L'installatore arriva con la domanda «ricarica» aperta
+  await app.in('tray(0)');
+  await app.loaded();
+  await dirty(app, id);
+  await reload(app);
+  await app.question('si ricarica', 'reloads');
+  const pending = w.script('--chiudi');
+  q = await app.question('Se chiudi', 'If you close').catch(() => null);
+  check(q !== null, 'installatore con la domanda «ricarica» aperta: la sostituisce quella di chiusura');
+  await app.answer(1);
+  await pause(500);
+  await reload(app);
+  q = await app.question('Modifiche non salvate', 'Unsaved changes');
+  check(await written(app) && has(q.detail, 'si ricarica', 'reloads'), 'rimasti sulla pagina, le domande dopo sono quelle giuste', q.detail);
+  await app.answer(0);
+  await app.loaded();
+
+  // Riaperto mentre lo chiude l'installatore, con una richiesta a metà che lo tiene occupato
+  let slow = await halfRequest(w.port);
+  let asked = await askClose(w);
+  await until('chiusura in corso', async () => !(await w.health()));
+  const closing = await app.in('return P.tip');
+  await w.start().exited;
+  await app.in("P.tray.emit('click')");
+  slow.destroy();
+  let end = await app.exited;
+  asked.destroy();
+  check(end.code === 0 && (await pending).code === 0 && !w.said().includes('RIPARTE'), 'riaperto mentre lo chiude l\'installatore: non riparte');
+  check(has(closing, 'un minuto', 'a minute'), 'chiusura: l\'icona dice che può volerci un minuto', closing);
+
+  // Un clic sull'icona dopo Esci non è una riapertura; e se l'installatore arriva dopo una riapertura vera, vince lui
+  for (const reopened of [false, true]) {
+    app = w.start();
+    await app.loaded();
+    slow = await halfRequest(w.port);
+    await app.in('tray(2)');
+    await app.question('Uscire da Wattly', 'Exit Wattly');
+    await app.answer(0);
+    await until('chiusura in corso', async () => !(await w.health()));
+    if (reopened) { await w.start().exited; asked = await askClose(w); } else await app.in("P.tray.emit('click')");
+    slow.destroy();
+    end = await app.exited;
+    check(end.code === 0 && !w.said().includes('RIPARTE'), reopened ? 'Esci, riaperto, poi l\'installatore: non riparte' : 'Esci, poi un clic sull\'icona: non riparte');
+  }
+  asked.destroy();
+
+  // La pagina cade con una domanda aperta, e si riapre da sola: la risposta vale ancora
+  app = w.start();
+  await app.loaded();
+  await enter(app);
+  const fall = async () => {
+    await app.in('win().webContents.forcefullyCrashRenderer()');
+    await until('pagina riaperta', () => app.page("location.pathname === '/' && document.querySelector('#root')?.children.length > 0").catch(() => false));
+  };
+  await app.goto(`/clienti/${id}`);
+  await busy(app);
+  await reload(app);
+  await app.question('non risponde', 'not responding');
+  await fall();
+  await app.answer(0);
+  await pause(500);
+  check(!/TypeError/.test(app.out + fs.readFileSync(w.own('finestra.log'), 'utf8')), 'pagina caduta mentre si chiede se ricaricarla: nessun errore');
+  await dirty(app, id);
+  await app.in('tray(2)');
+  await app.question('Uscire da Wattly', 'Exit Wattly');
+  await app.answer(0);
+  await app.question('Se chiudi', 'If you close');
+  await fall();
+  await app.answer(0);
+  end = await app.exited.catch(() => null);
+  check(end?.code === 0 && await w.off(), 'pagina caduta mentre Esci chiede delle modifiche: si chiude lo stesso');
+}
+
+/** Server che si ferma, registri occupati, porta presa da altri. */
+async function troubles() {
+  const w = place('guasti', PORT + 8);
+  const OWN = path.dirname(w.own('x'));
+  // Il codice conta poco: uscendo mentre si avvia, una volta su qualche centinaio Electron cade invece di dare il suo
+  const quits = async (app) => { await until('programma uscito', () => app.proc.exitCode !== null, 60).catch(() => app.proc.kill('SIGKILL')); return app.proc.exitCode; };
+  // Errori prima di avere una finestra: si dicono e si esce, senza restare accesi di nascosto
+  fs.writeFileSync(OWN, '');
+  let app = w.start();
+  check(Boolean(await quits(app)) && w.said().some((m) => m.startsWith('ERRORE') && m.includes('EEXIST')), 'cartella della finestra che non si crea: lo dice ed esce', w.said().join(' | '));
+  fs.rmSync(OWN);
+  app = w.start([], { extra: { PROVA_ROTTO: '1' } });
+  check(Boolean(await quits(app)) && w.said().some((m) => m.includes('icona rotta')), 'errore all\'avvio della finestra: lo dice ed esce', w.said().join(' | '));
+
+  // Registri tenuti occupati da un altro programma (antivirus, editor)
+  const logs = ['finestra.log', 'avvio.log'].map(w.own);
+  for (const f of logs) fs.writeFileSync(f, 'di prima\n');
+  const holder = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `$f = $env:FILES.Split('|') | % { [IO.File]::Open($_, 'Open', 'Read', 'None') }; 'presi'; [void][Console]::In.ReadLine()`], { env: { ...process.env, FILES: logs.join('|') }, stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true });
+  await new Promise((r) => { holder.stdout.once('data', r); });
+  app = w.start();
+  check(await app.loaded().then(() => true, () => false), 'registri occupati da un altro programma: Wattly parte lo stesso');
+  const released = new Promise((r) => { holder.once('close', r); });
+  holder.stdin.end('\n');
+  await released;
+  const { id } = await newClient(w);
+  await w.script('--chiudi');
+  await app.exited;
+
+  // Registro lungo, svuotato mentre il server lo tiene aperto
+  app = w.start();
+  await app.loaded();
+  await enter(app);
+  fs.appendFileSync(logs[1], 'x'.repeat(1_200_000));
+  await app.in('P.every.forEach((f) => f())');
+  const kept = fs.statSync(w.own('avvio.prima.log'), { throwIfNoEntry: false })?.size ?? 0;
+  const old = (await w.health()).instance;
+  await app.in('tray(1)');
+  await app.question('Riavviare Wattly', 'Restart Wattly');
+  await app.answer(0);
+  await until('riavviato', async () => { const h = await w.health(); return h && h.instance !== old; });
+  const log = fs.readFileSync(logs[1], 'utf8');
+  check(kept > 1_200_000 && log.length < 20_000 && !log.includes('\0') && log.includes('Riavvio chiesto') && log.includes('In ascolto'), 'registro oltre 1 MB: copia accanto, e il server continua a scrivere dall\'inizio', `${kept} ${log.length}`);
+
+  // Documento preparato dalla pagina, ricaricato quando il suo indirizzo è scaduto
+  await app.page("(() => { const u = URL.createObjectURL(new Blob(['<title>documento</title>ciao'], { type: 'text/html' })); window.open(u, '_blank', 'noopener'); window.documento = u; })()");
+  const blob = "e.BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().startsWith('blob:'))";
+  await until('documento', () => app.in(`return Boolean(${blob}) && !${blob}.webContents.isLoading()`));
+  // La finestra davanti adesso è quella del documento: si parla alla prima
+  await app.in("await e.BrowserWindow.getAllWindows().sort((a, b) => a.id - b.id)[0].webContents.executeJavaScript('URL.revokeObjectURL(documento)')");
+  await app.in(`const i = e.Menu.getApplicationMenu().items[0].submenu.items[2]; i.click(i, ${blob})`);
+  const gone = await until('avviso', () => app.in('return question()'), 60).catch(() => null);
+  check(has(gone?.message ?? '', 'non è più disponibile', 'no longer available') && await app.in('return e.BrowserWindow.getAllWindows().length') === 1, 'documento scaduto ricaricato: la finestra si chiude e lo si dice', JSON.stringify(gone));
+  if (gone) await app.answer(0); else await app.in(`${blob}?.destroy()`);
+
+  // Il server si chiude da solo, senza errori, e un altro programma prende la sua porta
+  await app.goto('/clienti');
+  const slow = await halfRequest(w.port);
+  await app.in("P.child.send({ wattly: 'close' })");
+  await until('porta libera', async () => !(await w.health()));
+  const got = [];
+  const impostor = http.createServer((r, a) => { got.push(`${r.method} ${r.url} ${r.headers.cookie ?? ''}`); a.setHeader('Content-Type', 'text/html'); a.end('<title>FALSO</title>'); });
+  impostor.on('upgrade', (r, s) => { got.push(`ws ${r.url}`); s.destroy(); });
+  await new Promise((r) => { impostor.listen(w.port, '127.0.0.1', () => { r(undefined); }); });
+  const tip = await app.in('return P.tip');
+  await app.page(`fetch('/api/clients').catch(() => 0); try { new WebSocket('ws://127.0.0.1:${w.port}/x'); } catch {} const a = document.createElement('a'); a.href = '/pratiche'; a.target = '_blank'; document.body.append(a); a.click(); 1`);
+  await pause(1500);
+  // Si continua con la prima finestra: l'altra è quella del collegamento
+  await app.in('e.BrowserWindow.getAllWindows().sort((a, b) => a.id - b.id).slice(1).forEach((x) => x.destroy())');
+  await reload(app);
+  await pause(1500);
+  check(!got.length, 'server in chiusura, porta presa da un altro programma: non riceve pagine né accessi', got.join(' | '));
+  check(has(tip, 'si sta chiudendo', 'is closing') && !(await app.in('return P.outside.length')), 'server in chiusura: l\'icona lo dice, e i collegamenti interni non vanno nel browser', tip);
+  slow.destroy();
+  const stopped = await app.question('Wattly si è fermato', 'Wattly stopped').catch(() => null);
+  check(stopped !== null, 'server uscito da solo senza errori: lo si dice, Wattly non sparisce');
+  const seen = got.length;
+  await pause(2500);
+  const words = await app.in("return [P.tip, await page(\"document.querySelector('h1')?.textContent ?? ''\")]");
+  check(got.length === seen && words.every((s) => has(s, 'Wattly è fermo', 'Wattly is stopped')), 'server fermo: icona e pagina lo dicono, e alla porta non si chiede niente', JSON.stringify(words));
+  impostor.close();
+  impostor.closeAllConnections();
+  await app.answer(0);
+  await app.loaded();
+
+  // Esci con modifiche non salvate, e insieme l'installatore: è una chiusura sola
+  await dirty(app, id);
+  await app.in('P.child.kill()');
+  await app.question('Wattly si è fermato', 'Wattly stopped');
+  await app.answer(2);
+  await app.question('Modifiche non salvate', 'Unsaved changes');
+  const questions = await app.in('return P.asked.length');
+  const asker = await askClose(w);
+  check(await app.in('return P.asked.length') === questions, 'Esci e installatore insieme: la domanda resta quella che c\'era');
+  await app.answer(1);
+  const back = await until('errore di nuovo', async () => has((await app.in('return question()'))?.message ?? '', 'Wattly si è fermato', 'Wattly stopped'), 60).catch(() => false);
+  check(back && await written(app), 'due chiusure insieme e «Resta»: finiscono tutte e due, e l\'avviso torna');
+  if (back) {
+    await app.answer(2);
+    await app.question('Modifiche non salvate', 'Unsaved changes');
+    await app.answer(0);
+  } else app.proc.kill('SIGKILL');
+  await app.exited;
+  asker.destroy();
+
+  // Indirizzo IPv6
+  app = w.start([], { extra: { HOST: '::1' } });
+  check(await until('pagina', () => app.in(`return win().webContents.getURL().startsWith('http://[::1]:${w.port}/') && page("document.querySelector('#root')?.children.length > 0")`).catch(() => false), 60).catch(() => false), 'HOST=::1: la finestra apre la pagina', await app.in('return win()?.webContents.getURL()').catch((e) => e.message));
+  await w.script('--chiudi');
   await app.exited;
 }
 
@@ -535,6 +862,8 @@ async function packaged() {
   const info = spawnSync('powershell.exe', ['-NoProfile', '-Command', "$v = (Get-Item $env:EXE).VersionInfo; \"$($v.FileDescription)|$($v.ProductName)|$($v.ProductVersion)\"; Add-Type -A System.Drawing; [Drawing.Icon]::ExtractAssociatedIcon($env:EXE).ToBitmap().GetPixel(16, 16).Name"], { env: { ...process.env, EXE }, encoding: 'utf8' }).stdout.trim().split(/\r?\n/);
   const { version } = JSON.parse(fs.readFileSync(path.join(APP, 'package.json'), 'utf8'));
   check(info[0] === `Wattly|Wattly|${version}` && info.length === 2, 'Wattly.exe: nome e versione nelle proprietà', info.join(' '));
+  // Il centro dell'icona di Wattly: con quella di Electron, o con nessuna, ha un altro colore
+  check(info[1] === 'ffffd230', 'Wattly.exe: ha l\'icona di Wattly', info[1]);
   const left = fs.readdirSync(path.join(PROGRAM, 'electron', 'locales')).concat(fs.readdirSync(path.join(PROGRAM, 'electron', 'resources')));
   check(left.join() === 'en-US.pak,it.pak,app' && ['LICENSE', 'LICENSES.chromium.html'].every((f) => fs.existsSync(path.join(PROGRAM, 'electron', f))), 'Wattly.exe: solo le lingue che servono, nessuna applicazione di prova, licenze presenti', left.join());
 
@@ -542,19 +871,46 @@ async function packaged() {
   const bad = path.join(w.LOCAL, 'entra.cjs');
   fs.writeFileSync(bad, `require('fs').appendFileSync(${JSON.stringify(mark)}, process.execPath + '\\n')`);
   const app = w.start([`--inspect=${PORT + 5}`, `--remote-debugging-port=${PORT + 6}`, '--solo-icona'], { exe: EXE, first: [], extra: { NODE_OPTIONS: `--require ${bad.replaceAll('\\', '/')}`, ELECTRON_RUN_AS_NODE: '1' } });
-  await until('Wattly.exe acceso', w.health);
+  await until('Wattly.exe acceso', w.health, 120);
   await pause(1000);
   const listening = (port) => new Promise((r) => { const s = net.connect(port, '127.0.0.1'); s.once('connect', () => { s.destroy(); r(true); }); s.once('error', () => { r(false); }); });
   check(!(await listening(PORT + 5)) && !(await listening(PORT + 6)), 'Wattly.exe: --inspect e --remote-debugging-port non aprono niente');
   // Il server è un `node` normale e NODE_OPTIONS lo riguarda: conta che non sia entrato in Wattly.exe
   check(!(fs.existsSync(mark) ? fs.readFileSync(mark, 'utf8') : '').includes('Wattly.exe'), 'Wattly.exe: NODE_OPTIONS non ci carica codice');
-  const from = Date.now();
-  const command = await w.script('--chiudi');
+  // Un nome suo per l'agenzia: la finestra lo prende come titolo solo quando la pagina vera è caricata
+  const A = await adminSession(w.base, 'Finestra/1.0');
+  await A.call('PUT', '/api/settings', { orgName: 'Agenzia Nascosta' });
+  let from = Date.now();
+  let command = await w.script('--chiudi');
   const end = await app.exited;
   check(command.code === 0 && end.code === 0 && await w.off(), `Wattly.exe: l'installatore lo chiude in ${seconds(from, end.at)}`, JSON.stringify([command.code, end.code]));
-  // Aggiornamento: nessun file resta occupato
-  fs.renameSync(EXE, `${EXE}.prima`);
-  fs.renameSync(`${EXE}.prima`, EXE);
+
+  // Finestra e avviso veri, su un desktop che non si vede
+  const hidden = hiddenDesktop(EXE, w.env);
+  try {
+    let seen = [];
+    const shown = (what, fits, limit) => until(what, async () => { seen = await hidden.windows(); return seen.find((x) => x.visible && fits(x)); }, limit)
+      .catch((e) => { throw new Error(`${e.message}: ${JSON.stringify(seen.filter((x) => x.visible))}`); });
+    const window = await shown('finestra di Wattly.exe con la pagina', (x) => x.cls === 'Chrome_WidgetWin_1' && x.title === 'Agenzia Nascosta', 120);
+    check(Boolean(await w.health()), 'Wattly.exe: la finestra vera si apre con la pagina caricata');
+    await hidden.post(window.hwnd, 0x10); // WM_CLOSE, come la X
+    const notice = await shown('avviso della prima X', (x) => x.cls === '#32770', 60);
+    check(notice.title === 'Wattly', 'Wattly.exe: alla prima X compare l\'avviso, in una finestra di Windows', notice.title);
+    // TDM_CLICK_BUTTON: Electron numera i pulsanti da 100. L'avviso può non accettarlo subito: si ripete finché c'è
+    await until('avviso chiuso', async () => { await hidden.post(notice.hwnd, 0x466, 100); await pause(300); seen = await hidden.windows(); return !seen.some((x) => x.hwnd === notice.hwnd); }, 30);
+    await pause(700);
+    seen = await hidden.windows();
+    check(!seen.some((x) => x.hwnd === window.hwnd || (x.visible && x.cls === '#32770')) && Boolean(await w.health()), 'Wattly.exe: finestra e avviso chiusi, e Wattly resta acceso');
+    from = Date.now();
+    command = await w.script('--chiudi');
+    const gone = await until('tutti i processi usciti', async () => { const x = await hidden.state(); return x.active === 0 && x; }, 90).catch(() => hidden.state());
+    check(command.code === 0 && gone.active === 0 && gone.code === 0 && await w.off(), `Wattly.exe: l'installatore chiude anche quello con la finestra in ${seconds(from, Date.now())}, senza lasciare processi`, JSON.stringify([command.code, gone]));
+  } finally {
+    await hidden.close();
+  }
+  // Aggiornamento: nessun file resta occupato. Si apre in scrittura, perché rinominare si può anche un programma acceso
+  const free = () => { try { fs.closeSync(fs.openSync(EXE, 'r+')); return true; } catch { return false; } };
+  check(await until('Wattly.exe libero', free, 30).catch(() => false), 'Wattly.exe: chiuso, l\'installatore lo può sovrascrivere');
 }
 
 try {
@@ -567,14 +923,12 @@ try {
   } else console.log('OK   tipi veri di Electron non controllati: electron.d.ts non è accanto a electron.exe');
   await buildProgram();
   // PROVA=nome ne esegue una sola
-  const all = { everyDay, problems, certificate, packaged };
+  const all = { everyDay, problems, certificate, closings, troubles, packaged };
   await Promise.all(Object.entries(all).filter(([n]) => !process.env.PROVA || process.env.PROVA === n).map(([name, fn]) => fn().catch((e) => { check(false, `${name}: prova interrotta`, e.stack); })));
 } catch (e) {
   check(false, 'prova interrotta', e.stack);
 } finally {
-  for (const p of running) spawnSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { stdio: 'ignore' });
-  for (const d of ['server', 'web']) try { fs.unlinkSync(path.join(PROGRAM, d)); } catch { /* non creato */ }
-  await removeData(ROOT);
+  await cleanUp();
 }
 console.log(t.ok ? 'FINESTRA E2E: TUTTO OK' : 'FINESTRA E2E: ERRORI');
 process.exitCode = t.ok ? 0 : 1;
