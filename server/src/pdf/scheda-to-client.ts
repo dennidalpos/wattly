@@ -87,6 +87,8 @@ export function buildClientPayloadFromPdf(
           : (existing?.modalitaContatto || null),
     consensoPrivacy: checkboxes.consenso_privacy !== undefined ? Boolean(checkboxes.consenso_privacy) : (existing?.consensoPrivacy ?? false),
     consensoMarketing: Boolean(checkboxes.consenso_marketing),
+    // Consenso dato di nuovo: data, origine e fornitore scritti erano di quello tolto, e non lo dimostrano
+    ...(existing && !existing.consensoMarketing && checkboxes.consenso_marketing ? { consensoMarketingData: null, consensoMarketingOrigine: null, consensoMarketingFornitoreId: null } : {}),
     consensoProfilazione: Boolean(checkboxes.consenso_profilazione),
     rinunciaRipensamento: Boolean(checkboxes.rinuncia_ripensamento),
     notes: values.note || existing?.notes || null

@@ -631,7 +631,18 @@ describe('indirizzo di fornitura', async () => {
 });
 
 describe('Scheda raccolta dati', async () => {
-  const { parseItalianNumber } = await import('../src/pdf/scheda-to-client.js');
+  const { buildClientPayloadFromPdf, parseItalianNumber } = await import('../src/pdf/scheda-to-client.js');
+  test('consenso marketing dato di nuovo: i dati di quello tolto non valgono come prova', () => {
+    const details = { consensoMarketingData: '2025-01-10', consensoMarketingOrigine: 'VOCE_REGISTRATA', consensoMarketingFornitoreId: 1 };
+    const sheet = (before: boolean, ticked: boolean) => {
+      const existing = { displayName: 'PROVA', consensoMarketing: before, ...details } as unknown as NonNullable<Parameters<typeof buildClientPayloadFromPdf>[3]>;
+      const saved = { ...existing, ...buildClientPayloadFromPdf('privati', {}, { consenso_marketing: ticked }, existing) };
+      return [saved.consensoMarketing, saved.consensoMarketingData, saved.consensoMarketingOrigine, saved.consensoMarketingFornitoreId];
+    };
+    assert.deepEqual(sheet(false, true), [true, null, null, null]);
+    assert.deepEqual(sheet(true, true), [true, ...Object.values(details)]);
+    assert.deepEqual(sheet(true, false), [false, ...Object.values(details)]);
+  });
   test('numeri scritti all\'italiana', () => {
     assert.equal(parseItalianNumber('3.200'), 3200);
     assert.equal(parseItalianNumber('1.234.567'), 1234567);
