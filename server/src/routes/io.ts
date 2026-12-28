@@ -61,7 +61,7 @@ ioRouter.get('/export/xlsx', async (req, res, next) => {
         `SELECT c.id, c.expiry_date, cl.display_name, cl.client_type, c.commodity, c.price_type,
                 c.supplier_name, c.offer_name, c.operation_type, c.status, c.sign_date, c.activation_date,
                 c.duration_months, c.crm_contract_code, c.commission_expected, c.commission_paid, c.payment_date, c.commission_reversed, c.reversal_date,
-                sp.code as pod_pdr, u.full_name as agent_name, c.notes, c.contact_type, c.early_execution
+                sp.code as pod_pdr, u.full_name as agent_name, c.notes, c.contact_type, c.early_execution, c.summary_sheet_date, c.contract_copy_date
          FROM contracts c
          INNER JOIN clients cl ON c.client_id = cl.id
          LEFT JOIN supply_points sp ON c.supply_point_id = sp.id
@@ -88,7 +88,9 @@ ioRouter.get('/export/xlsx', async (req, res, next) => {
     wb.creator = 'Wattly';
     const termColumns = [
       { header: 'Tipo di contatto', key: 'contact_type', width: 30 },
-      { header: 'Esecuzione anticipata', key: 'early_execution', width: 22 }
+      { header: 'Esecuzione anticipata', key: 'early_execution', width: 22 },
+      { header: 'Scheda sintetica consegnata il', key: 'summary_sheet_date', width: 28 },
+      { header: 'Copia del contratto consegnata il', key: 'contract_copy_date', width: 30 }
     ];
 
     const ws1 = wb.addWorksheet('Scadenze Datate');
@@ -168,7 +170,7 @@ ioRouter.get('/export/csv', (req, res) => {
     .prepare(
       `SELECT c.id, c.expiry_date, c.sign_date, cl.display_name, cl.client_type, c.commodity, sp.code as pod_pdr,
               c.supplier_name, c.offer_name, c.price_type, c.status, c.crm_contract_code, c.commission_paid, c.commission_reversed, c.reversal_date, c.notes,
-              c.contact_type, c.early_execution
+              c.contact_type, c.early_execution, c.summary_sheet_date, c.contract_copy_date
        FROM contracts c
        INNER JOIN clients cl ON c.client_id = cl.id
        LEFT JOIN supply_points sp ON c.supply_point_id = sp.id
@@ -183,12 +185,12 @@ ioRouter.get('/export/csv', (req, res) => {
     const formula = typeof v !== 'number' && (/^[=@\t]/.test(s) || (/^[+-]/.test(s) && !/^[+-][\d\s.,/()-]*$/.test(s)));
     return `"${formula ? "'" : ''}${s.replace(/"/g, '""')}"`;
   };
-  const headers = ['Scadenza', 'Stipula', 'Cliente', 'Profilo', 'Utenza', 'POD_PDR', 'Fornitore', 'Offerta', 'Tipo', 'Stato', 'Cod_CRM', 'Provvigione_Pagata', 'Storno', 'Data_Storno', 'Note', 'Tipo_Contatto', 'Esecuzione_Anticipata'];
+  const headers = ['Scadenza', 'Stipula', 'Cliente', 'Profilo', 'Utenza', 'POD_PDR', 'Fornitore', 'Offerta', 'Tipo', 'Stato', 'Cod_CRM', 'Provvigione_Pagata', 'Storno', 'Data_Storno', 'Note', 'Tipo_Contatto', 'Esecuzione_Anticipata', 'Scheda_Sintetica_Consegnata', 'Copia_Contratto_Consegnata'];
   const lines = [headers.map(esc).join(';')];
   for (const r of rows.map(withContractTerms) as Array<Record<string, unknown>>) {
     lines.push([
       r.expiry_date, r.sign_date, r.display_name, r.client_type, r.commodity, r.pod_pdr,
-      r.supplier_name, r.offer_name, r.price_type, r.status, r.crm_contract_code, r.commission_paid, r.commission_reversed, r.reversal_date, r.notes, r.contact_type, r.early_execution
+      r.supplier_name, r.offer_name, r.price_type, r.status, r.crm_contract_code, r.commission_paid, r.commission_reversed, r.reversal_date, r.notes, r.contact_type, r.early_execution, r.summary_sheet_date, r.contract_copy_date
     ].map(esc).join(';'));
   }
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');

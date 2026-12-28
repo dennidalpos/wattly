@@ -230,7 +230,7 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
     // Fase 33: contratto firmato e altri documenti della pratica accanto alla pratica (le bollette stanno nelle Forniture)
     {
       key: 'docs', label: tr('Contratto'), render: (c) => (
-        <AttachmentBox compact clientId={clientId} title={tr('contratto firmato')} uploadCategory="PDA_FIRMATA" contractId={c.id} onChanged={onChanged}
+        <AttachmentBox compact clientId={clientId} title={tr('contratto firmato')} uploadCategory="PDA_FIRMATA" otherCategories={['SCHEDA_SINTETICA']} contractId={c.id} onChanged={onChanged}
           linkedTo={tr('Pratica {{supplierName}} {{commodity}}{{v}}', { supplierName: c.supplierName, commodity: tr(c.commodity), v: c.signDate ? ` (${String(c.signDate).slice(0, 4)})` : '' })}
           items={media.filter((m) => m.contractId === c.id && !String(m.category).startsWith('BOLLETTA_'))} />
       )

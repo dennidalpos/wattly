@@ -3,7 +3,7 @@ import { Download, Eye, FileText, Image as ImageIcon, Paperclip, Trash2, Upload 
 import { api } from '../../api/client';
 import { useConfirm } from '../ui/ConfirmDialog';
 import { FilePreview, isImageName, isPdfName } from './FilePreview';
-import { Button, IconButton, useToast } from '../ui';
+import { Button, IconButton, Select, useToast } from '../ui';
 import { useDownload } from './useDownload';
 import { tr } from '../../i18n';
 
@@ -96,12 +96,14 @@ export function useRemoveMedia(onChanged: () => Promise<void> | void): (m: Row, 
  * Allegati accanto ai dati a cui si riferiscono (Fase 33): documento d'identità accanto ai suoi campi,
  * bollette accanto all'utenza, contratto firmato accanto alla pratica. Elenco breve, "Carica" ed "Elimina".
  */
-export function AttachmentBox({ clientId, items, title, uploadCategory, supplyPointId, contractId, linkedTo, onChanged, compact }: {
+export function AttachmentBox({ clientId, items, title, uploadCategory, otherCategories, supplyPointId, contractId, linkedTo, onChanged, compact }: {
   clientId: number;
   items: Row[];
   title: string;
   /** Categoria con cui salvare i file caricati da qui */
   uploadCategory: string;
+  /** Altre categorie che si caricano da qui: nella versione in riga un elenco le fa scegliere, con `uploadCategory` già scelta */
+  otherCategories?: string[];
   supplyPointId?: number | null;
   contractId?: number | null;
   /** Nome della fornitura o della pratica di questo elenco, per la conferma di eliminazione */
@@ -116,6 +118,7 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, supplyPo
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<Row | null>(null);
+  const [category, setCategory] = useState(uploadCategory);
   const sorted = [...items].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
 
   const upload = async (files: FileList | null) => {
@@ -125,11 +128,13 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, supplyPo
     try {
       const fd = new FormData();
       fd.append('clientId', String(clientId));
-      fd.append('category', uploadCategory);
+      fd.append('category', category);
       if (supplyPointId) fd.append('supplyPointId', String(supplyPointId));
       if (contractId) fd.append('contractId', String(contractId));
       Array.from(files).forEach((f) => fd.append('files', f));
       await api('/api/media/upload', { method: 'POST', body: fd });
+      // Il caricamento dopo riparte dalla categoria di sempre
+      setCategory(uploadCategory);
       toast.success(count === 1 ? tr('Allegato caricato.') : tr('{{n}} allegati caricati.', { n: count }));
       await onChanged();
     } catch (e) {
@@ -151,6 +156,7 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, supplyPo
   );
 
   if (compact) {
+    const uploadTitle = otherCategories ? categoryLabel(category).toLowerCase() : title;
     return (
       <span className="inline-flex flex-wrap items-center gap-1">
         {sorted.map((m) => (
@@ -165,7 +171,12 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, supplyPo
             </button>
           </span>
         ))}
-        <button type="button" disabled={busy} onClick={() => input.current?.click()} title={tr('Carica: {{title}}', { title })} aria-label={tr('Carica: {{title}}', { title })}
+        {otherCategories && (
+          <Select aria-label={tr('Documento da caricare')} value={category} onChange={(e) => setCategory(e.target.value)} className="w-auto max-w-40 py-0.5 text-xs">
+            {[uploadCategory, ...otherCategories].map((c) => <option key={c} value={c}>{categoryLabel(c)}</option>)}
+          </Select>
+        )}
+        <button type="button" disabled={busy} onClick={() => input.current?.click()} title={tr('Carica: {{title}}', { title: uploadTitle })} aria-label={tr('Carica: {{title}}', { title: uploadTitle })}
           className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-dashed border-field text-muted hover:text-brand hover:border-sky-400 cursor-pointer">
           <Upload className="w-3.5 h-3.5" aria-hidden="true" />{sorted.length === 0 && tr(' Carica')}
         </button>

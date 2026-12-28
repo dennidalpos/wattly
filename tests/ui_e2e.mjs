@@ -1150,6 +1150,29 @@ try {
         const wide = await p.eval(`[document.documentElement.scrollWidth - innerWidth, ${hint}.getBoundingClientRect().right - innerWidth].filter((x) => x > 1).length`);
         check(wide === 0, `modulo di una pratica: avviso dentro la pagina a ${w} px`, wide);
       }
+      // Riquadro dei documenti di una pratica: contratto firmato o Scheda sintetica, collegati subito; poi di nuovo il contratto
+      const owner = (await M.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'DOCUMENTI', nome: 'PROVA' })).body.client.id;
+      const deal = (await M.call('POST', '/api/contracts', { clientId: owner, supplierId: suppliers[0].id, commodity: 'LUCE', status: 'BOZZA' })).body.contract.id;
+      const paper = path.join(DATA, 'sintetica-prova.pdf');
+      fs.writeFileSync(paper, '%PDF-1.4\n%%EOF\n');
+      await p.goto(`${srv.base}/clienti/${owner}/pratiche`);
+      const kind = "document.querySelector('main select[aria-label=\"Documento da caricare\"]')";
+      await p.until(`!!${kind}`, 'scelta del documento');
+      const offered = await p.eval(`[...${kind}.options].map((o) => o.textContent).join() + ' / ' + ${kind}.value + ' / ' + (${kind}.tabIndex >= 0)`);
+      check(offered === 'Contratto firmato,Scheda sintetica / PDA_FIRMATA / true', 'documenti della pratica: scelta tra contratto firmato e Scheda sintetica, da tastiera', offered);
+      await p.eval(`__t.choose(${kind}, 'SCHEDA_SINTETICA')`);
+      // L'Anagrafica resta nella pagina, nascosta, con i suoi campi di caricamento: serve quello accanto alla scelta
+      await p.upload('main span:has(> select[aria-label="Documento da caricare"]) > input[type=file]', [paper]);
+      await p.see('Allegato caricato.');
+      await p.until(`${kind}.value === 'PDA_FIRMATA'`, 'di nuovo il contratto firmato');
+      const linked = (await M.call('GET', `/api/clients/${owner}`)).body.media.map((m) => `${m.category} ${m.contractId === deal}`).join();
+      check(linked === 'SCHEDA_SINTETICA true', 'Scheda sintetica caricata dal riquadro della pratica, già collegata', linked);
+      for (const [w, h, m] of [[390, 780, true], [1280, 800, false]]) {
+        await p.size(w, h, 1, m);
+        await p.settled();
+        const wide = await p.eval(`[document.documentElement.scrollWidth - innerWidth, ${kind}.parentElement.getBoundingClientRect().right - innerWidth].filter((x) => x > 1).length`);
+        check(wide === 0, `documenti della pratica: dentro la pagina a ${w} px`, wide);
+      }
       // Pratica: offerta e motivo del KO dal pannello, poi eliminata
       await p.goto(`${srv.base}/clienti/${id}/pratiche`);
       await p.click('button', 'Modifica');

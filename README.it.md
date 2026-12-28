@@ -296,7 +296,7 @@ Un testo modificato non si sostituisce senza conferma, e il pannello chiede prim
 nessun termine in ufficio o negozio e per aziende e condomini. Se il tipo di contatto manca valgono 30 giorni, *da confermare*. Se l'ultimo giorno è sabato, domenica o un festivo nazionale (il santo patrono non conta), il termine passa al giorno lavorativo successivo. Il termine non compare per bozze, KO e pratiche senza data firma. La *Richiesta di esecuzione anticipata* non toglie il diritto.
 Le pratiche nuove partono da ciò che è scritto nella scheda cliente; la PDA e la *Scheda raccolta dati* di una pratica usano i valori della pratica.
 Importando un modulo compilato su un cliente che ha già tipo di contatto o esecuzione anticipata diversi, Wattly mostra i due valori: senza una scelta la scheda resta com'è.
-Nella pratica si annota anche quando sono state consegnate la *Scheda sintetica* (prima di concludere il contratto) e la copia del contratto firmato (al cliente domestico): l'obbligo è di chi vende, Wattly registra soltanto, e la scheda si può allegare con il suo tipo.
+Nella pratica si annota anche quando sono state consegnate la *Scheda sintetica* (prima di concludere il contratto) e la copia del contratto firmato (al cliente domestico): l'obbligo è di chi vende, Wattly registra soltanto, e la scheda si può allegare con il suo tipo, anche dalla colonna *Contratto* della pratica.
 
 **Provvigioni senza portale**: per i mandati diretti e le agenzie senza portale gli importi concordati si scrivono in
 *Provvigioni → Piani dei mandati* (per fornitore e, se serve, offerta, livello, tipo cliente, fornitura e periodo).
