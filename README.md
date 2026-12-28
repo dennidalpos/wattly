@@ -409,11 +409,12 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
 - `npm run schermate`: retakes the README screenshots on the same made-up data.
 - `npm run build-pdf`: regenerates the PDF templates of the data collection form with the header saved in the app. Rarely needed:
   at startup Wattly recognises templates made by an earlier version and rebuilds them by itself.
+- `npm run setup`: builds the Windows installer from the last commit, in `setup/` (not in Git). It needs Inno Setup 6.7; details in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## For developers
 
 - **Structure**: `server/` (Express API and SQLite database), `web/` (React interface), `shared/` (common code), `tests/` (end-to-end
-  checks), `scripts/` (setup and Windows scripts), `desktop/` (window of the installed version, from 1.5.0). See [CONTRIBUTING.md](CONTRIBUTING.md).
+  checks), `scripts/` (setup and Windows scripts), `desktop/` (window of the installed version, from 1.5.0), `installer/` (Windows setup). See [CONTRIBUTING.md](CONTRIBUTING.md).
 - **The server runs compiled** (`server/dist`): after a code change close Wattly, run `npm run prepara` and start it again.
 - **Data access**: CRUD screens use Drizzle (`server/src/db/schema.ts`); reports, bulk imports and transactions use direct SQL. Every
   query on clients, contracts and attachments goes through the checks in `middleware/auth.ts`. Text searched by the user goes through `LIKE_TEXT` and `likeContains` (`db/like.ts`), so `%` and `_` stand for themselves;

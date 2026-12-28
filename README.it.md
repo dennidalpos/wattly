@@ -438,12 +438,13 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - `npm run schermate` — rifà le schermate del README sugli stessi dati inventati.
 - `npm run build-pdf` — rigenera i modelli PDF della scheda raccolta dati con l'intestazione salvata nel gestionale. Di solito non serve:
   all'avvio Wattly riconosce i modelli di una versione precedente e li rigenera da solo.
+- `npm run setup` — crea il Setup di Windows dall'ultimo commit, in `setup/` (fuori da Git). Serve Inno Setup 6.7; i dettagli sono in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Per chi modifica il codice
 
 - Il codice è sotto Git; `data/`, `backup/` e `documentazione/` sono esclusi (`.gitignore`): le copie di sicurezza
   riguardano i dati, Git il codice. Struttura: `server/` (API e database), `web/` (interfaccia), `shared/` (codice comune),
-  `tests/` (verifiche), `scripts/` (preparazione e script Windows in `scripts/windows/`), `desktop/` (finestra della versione installata, dalla 1.5.0), `docs/`. Guida per i contributi:
+  `tests/` (verifiche), `scripts/` (preparazione e script Windows in `scripts/windows/`), `desktop/` (finestra della versione installata, dalla 1.5.0), `installer/` (Setup di Windows), `docs/`. Guida per i contributi:
   [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Accesso ai dati**: le schermate CRUD usano Drizzle (`server/src/db/schema.ts`); SQL diretto (`sqlite.prepare`)
   per report, aggregazioni, import di massa e operazioni in transazione. Ogni query su clienti, pratiche e allegati
