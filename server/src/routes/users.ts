@@ -11,6 +11,7 @@ import {
   activeAdminsExcept,
   ALL_PERMISSIONS,
   baseProfileOfRole,
+  isAdminRole,
   isPermission,
   listRoles,
   PERMISSIONS,
@@ -181,10 +182,6 @@ function resolveRole(body: Row): number | undefined {
     return id;
   }
   return undefined;
-}
-
-function isAdminRole(roleId: number | null | undefined): boolean {
-  return Boolean(roleId) && roleId === roleIdBySlug('admin');
 }
 
 /**

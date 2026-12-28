@@ -11,10 +11,12 @@ import { contractFilter, scopeOf } from '../services/clients/data-scope.js';
 import { IMPORT_FIELDS, importTable, parseTable, suggestMapping } from '../services/clients/table-import.js';
 import { describeStatusFile, importStatuses, statusSources } from '../services/contracts/status-import.js';
 import { backupDir, lastBackup, listSnapshots, runBackup, snapshotDatabase } from '../services/system/backup.js';
+import { countImport } from '../services/system/long-work.js';
 import { localDay } from '../../../shared/src/local-day.js';
 
 export const ioRouter = Router();
 ioRouter.use(requireAuth);
+ioRouter.use('/import', countImport);
 
 const memUpload = multer({ defParamCharset: 'utf8', storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
 

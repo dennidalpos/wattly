@@ -59,7 +59,7 @@ const ALL = 'installa server, installa web, compila web, compila server';
 let busy;
 try {
   fs.mkdirSync(path.join(PROJECT, 'scripts'), { recursive: true });
-  for (const f of ['prepara-avvio.mjs', 'porta-libera.mjs', 'prima-di-compilare.mjs']) fs.copyFileSync(path.join(APP, 'scripts', f), path.join(PROJECT, 'scripts', f));
+  for (const f of ['prepara-avvio.mjs', 'porta-libera.mjs', 'prima-di-compilare.mjs', 'tieni-acceso.mjs']) fs.copyFileSync(path.join(APP, 'scripts', f), path.join(PROJECT, 'scripts', f));
   write('package.json', '{"version":"1.0.0"}');
   for (const part of ['server', 'web']) { write(`${part}/package.json`, '{}'); write(`${part}/package-lock.json`, lock('1.0.0')); write(`${part}/src/a.ts`, 'uno'); }
   write('server/src/b.ts', 'due');

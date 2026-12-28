@@ -45,7 +45,7 @@ the sign-in page, where a power grid with gently moving dots follows the pointer
 The menu numbers, visible when the *Contracts* section is open, are the supplies to recontact (beside *Expiry schedule*) and the KO contracts (beside *Contracts*, or beside *Status on the portal* if they all come from the portal), as on *Today*. They include the reversals that are only on the portal, with no contract: *Contracts* and *Status on the portal* say how many and link to them. The top bar keeps search, **New** (client, also from a bill), **Appearance** (theme, color, text, rows and width, with reset), **Alerts** (supplies to recontact, KO contracts, portals whose last update failed) and the user menu (account, preferences, language, sign out) at hand. **Search** (`Ctrl+K`) finds clients,
 supplies, contracts and pages from anywhere, within what the user can see.
 Contracts, the expiry schedule and *Offers and CTE* keep the main filters in view and the others in the *Filters* panel, where all filters sit on a phone. The list updates while you type in the search.
-**Settings → About and credits** shows the version, developer, license and the open source libraries used, with their
+**Settings → About and credits** has the administrator's **Restart Wattly** button (everyone loses the connection for a few seconds) and shows the version, developer, license and the open source libraries used, with their
 versions and licenses.
 
 ## Italian terms used in the app

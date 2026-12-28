@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { CardHeader, DataTable, cardClass, useDataTable, type DataColumn } from '../../components/ui';
+import { RestartButton } from '../../components/layout/RestartButton';
 import { tr } from '../../i18n';
 
 const REPO_URL = 'https://github.com/dennidalpos/wattly';
@@ -94,6 +95,7 @@ export function CreditsPage() {
             <p>{tr('Gestionale per agenti plurimandatari di luce e gas: clienti, forniture, pratiche, scadenze, provvigioni, moduli.')}</p>
             <p>{tr('Versione')} <strong className="font-mono">{__WATTLY_VERSION__}</strong></p>
             <a href={REPO_URL} target="_blank" rel="noreferrer" className="font-semibold text-brand tap-link hover:underline inline-flex items-center gap-1">{tr('Codice sorgente su GitHub')} <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>
+            <div className="pt-1"><RestartButton /></div>
           </div>
         </section>
         <section className={cardClass}>

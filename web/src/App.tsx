@@ -55,6 +55,7 @@ const SourcesPage = lazy(() => import('./pages/settings/SourcesPage').then((m) =
 import { TabHub, tabTo, type HubTab } from './components/layout/TabHub';
 import { ForcedPasswordChange } from './components/layout/ChangePasswordForm';
 import { TopBar } from './components/layout/TopBar';
+import { ServerNotice } from './components/layout/ServerNotice';
 import { ContactDialogProvider } from './components/records/ContactDialog';
 import { AddressMapProvider } from './components/address/AddressMap';
 import { ConfirmProvider } from './components/ui/ConfirmDialog';
@@ -396,6 +397,7 @@ function Root() {
         <PreferencesProvider>
           <ConfirmProvider>
             <ToastProvider>
+              <ServerNotice />
               <UnsavedChangesProvider>
                 <ErrorBoundary>
                   <ContactDialogProvider>

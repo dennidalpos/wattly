@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "node scripts/build.mjs",
-    "start": "node dist/server/src/index.js",
+    "start": "node ../scripts/avvia-server.mjs",
     "init-db": "tsx src/db/init.ts",
     "start:sorgenti": "tsx src/index.ts",
     "typecheck": "tsc --noEmit",

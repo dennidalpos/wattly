@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Download, Eye, RotateCcw, Save } from 'lucide-react';
 import { missingPda } from '@shared/missing-data';
-import { api } from '../api/client';
+import { api, request } from '../api/client';
 import { SupplierLogo } from '../components/suppliers/SupplierLogo';
 import { useConfirmMissing } from '../components/records/useConfirmMissing';
 import { affiliationName, type Affiliation } from '../lib/affiliations';
@@ -233,7 +233,7 @@ export function PdaPage() {
         toast.success(tr('Salvata nel fascicolo del cliente: {{fileName}} ({{filled}} campi compilati).', { fileName: r.fileName, filled: r.filled }));
         return;
       }
-      const res = await fetch('/api/pda/fill', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-Wattly-Lang': lang }, body });
+      const res = await request('/api/pda/fill', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-Wattly-Lang': lang }, body });
       if (!res.ok) {
         let m = tr('Errore {{status}}', { status: res.status });
         try { const d = await res.json(); if (d?.error) m = d.error; } catch { /* ignore */ }

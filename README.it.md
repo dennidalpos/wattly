@@ -45,7 +45,7 @@ laterale e nella pagina di accesso, dove una rete elettrica con i punti in legge
 I numeri del menu, visibili con la sezione *Pratiche* aperta, sono le forniture da ricontattare (accanto a *Scadenzario*) e le pratiche KO (accanto a *Contratti*, oppure a *Stato sul portale* se arrivano tutte dal portale), gli stessi di *Oggi*. Comprendono gli storni che ci sono solo sul portale, senza pratica: *Contratti* e *Stato sul portale* dicono quanti sono e portano a vederli. La barra in alto tiene a portata di mano la ricerca, **Nuovo** (cliente, anche da bolletta), **Aspetto** (tema, colore, testo, righe e larghezza, con ripristino), gli **Avvisi** (forniture da ricontattare, pratiche KO, portali con l'ultimo aggiornamento non riuscito) e il menu dell'utente (account, preferenze, lingua, uscita). **Cerca** (`Ctrl+K`)
 trova clienti, forniture, pratiche e pagine da qualsiasi punto, tra ciò che l'utente può vedere.
 Contratti, Scadenzario e *Offerte e CTE* tengono in vista i filtri principali e gli altri nel pannello *Filtri*, dove su telefono stanno tutti. L'elenco si aggiorna mentre si scrive nella ricerca. **Impostazioni → Informazioni e crediti** riporta versione, sviluppatore, licenza e le librerie
-open source usate, con versione e licenza.
+open source usate, con versione e licenza; l'amministratore vi trova **Riavvia Wattly** (tutti perdono la connessione per qualche secondo).
 
 ## Avvio (PC server d'ufficio)
 

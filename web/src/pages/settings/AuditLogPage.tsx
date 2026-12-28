@@ -15,7 +15,7 @@ function describe(path: string): string {
   const [area, id, sub] = p.split('/');
   const AREA: Record<string, string> = {
     clients: tr('Clienti'), contracts: tr('Pratiche'), 'supply-points': tr('Forniture'), media: tr('Allegati'), auth: tr('Accesso'),
-    users: tr('Utenti'), mandates: tr('Mandati'), settings: tr('Impostazioni'), io: tr('Import / Export'), portal: tr('Portale'),
+    users: tr('Utenti'), mandates: tr('Mandati'), settings: tr('Impostazioni'), system: tr('Sistema'), io: tr('Import / Export'), portal: tr('Portale'),
     extraction: tr('Dati dai documenti'), pda: 'PDA', modulistica: tr('Modulistica'), suppliers: tr('Fornitori'), commissions: tr('Provvigioni'), 'commission-plans': tr('Piani provvigionali')
   };
   const name = AREA[area] || area;

@@ -24,6 +24,7 @@ import { suppliersRouter } from './routes/suppliers.js';
 import { supplyPointsRouter } from './routes/supply-points.js';
 import { rolesRouter, usersRouter } from './routes/users.js';
 import { utilsRouter } from './routes/utils.js';
+import { systemRouter } from './routes/system.js';
 import { extractionRouter } from './routes/extraction.js';
 import { portalRouter } from './routes/portal.js';
 import { settingsRouter } from './routes/settings.js';
@@ -43,6 +44,7 @@ import { firstStepsRouter } from './routes/first-steps.js';
 import { remindersRouter } from './routes/reminders.js';
 import { startReminderScheduler } from './services/system/reminders.js';
 import { startBackupScheduler } from './services/system/backup.js';
+import { INSTANCE, listenToLauncher, tellLauncher } from './services/system/launcher.js';
 import { ensureUniversalTemplates, templatesReady } from './services/documents/pdf-templates.js';
 import { listenMessage } from './listen-address.js';
 
@@ -54,8 +56,11 @@ function fatal(err: unknown) {
   if (['EADDRINUSE', 'EACCES'].includes((err as NodeJS.ErrnoException)?.code ?? '')) orderlyStop();
   if (err instanceof StartupStop) {
     console.error(err.message);
-    process.env.WATTLY_STOP_REASON = err.message; // la finestra di avvia_installato.mjs, che gira nello stesso processo
-  } else console.error('Fatal startup error:', err);
+    // Per la finestra di avvia_installato.mjs: si esce quando il messaggio è partito
+    void tellLauncher({ wattly: 'reason', text: err.message }).then(() => process.exit(1));
+    return;
+  }
+  console.error('Fatal startup error:', err);
   process.exit(1);
 }
 
@@ -68,18 +73,19 @@ const checkPort = () => new Promise<void>((resolve, reject) => {
 
 let server: http.Server | https.Server | undefined;
 
-// Chiusura ordinata, con Ctrl+C o chiesta dall'avvio della versione installata (scripts/windows/avvia_installato.mjs,
-// che a Ctrl+C manda anche SIGTERM): si finiscono le richieste e i modelli PDF in corso, poi si chiude il database.
+// Chiusura ordinata, con Ctrl+C o chiesta da chi tiene acceso il server (scripts/tieni-acceso.mjs, che a Ctrl+C manda anche il suo
+// messaggio): si finiscono le richieste e i modelli PDF in corso, poi si chiude il database. Con il codice di uscita per il riavvio
+// (services/system/launcher.ts) chi lo tiene acceso lo riaccende.
 // Durante l'avvio, anche mentre si carica un modulo, non c'è niente da finire: si chiude subito.
 // Le richieste ripetute si ignorano: senza un ascoltatore terminerebbero il processo a metà chiusura (per questo `on` e non `once`).
 // Se si chiude la finestra (SIGHUP) Windows termina il processo dopo pochi secondi: si aspetta al massimo 2 secondi.
 let closing = false;
 let hurry = () => {};
 const hurried = new Promise<void>((resolve) => { hurry = resolve; });
-async function shutdown() {
+async function shutdown(exitCode = 0) {
   if (closing) return;
   closing = true;
-  console.log('[Wattly] Chiusura in corso');
+  console.log(exitCode ? '[Wattly] Chiusura in corso, poi Wattly riparte' : '[Wattly] Chiusura in corso');
   try { orderlyStop(); } catch (e) { console.error('[Moduli]', (e as Error).message); }
   // Quanto dura ogni passo, scritto nella riga finale: se la chiusura tarda si vede dove (tests/installed_start_e2e.mjs)
   let mark = performance.now();
@@ -98,13 +104,15 @@ async function shutdown() {
   }
   sqlite.close();
   console.log(`[Wattly] Chiuso (richieste ${requests} ms, modelli PDF ${templates} ms, database ${lap()} ms)`);
-  process.exit(0);
+  process.exit(exitCode);
 }
+const shutdownNow = () => { setTimeout(hurry, 2_000); void shutdown(); };
 
 async function bootstrap() {
   installFileLogging();
   for (const s of ['SIGTERM', 'SIGINT', 'SIGBREAK']) process.on(s, () => { void shutdown(); });
-  process.on('SIGHUP', () => { setTimeout(hurry, 2_000); void shutdown(); });
+  process.on('SIGHUP', shutdownNow);
+  listenToLauncher({ close: () => { void shutdown(); }, closeNow: shutdownNow, restart: (code) => { void shutdown(code); } });
   await checkPort();
   await initDatabase();
   ensureAuditTable();
@@ -135,7 +143,8 @@ async function bootstrap() {
   app.use(auditLog);
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, time: new Date().toISOString() });
+    // `instance`: la pagina riconosce così il server nuovo dopo un riavvio
+    res.json({ ok: true, time: new Date().toISOString(), instance: INSTANCE });
   });
 
   app.use('/api/auth', authRouter);
@@ -158,6 +167,7 @@ async function bootstrap() {
   app.use('/api/portal', portalRouter);
   app.use('/api/settings', settingsRouter);
   app.use('/api/modules', modulesRouter);
+  app.use('/api/system', systemRouter);
   app.use('/api/preferences', preferencesRouter);
   app.use('/api/mandates', mandatesRouter);
   app.use('/api/commission-plans', commissionPlansRouter);
@@ -193,6 +203,7 @@ async function bootstrap() {
   server.listen(PORT, HOST, () => {
     server!.off('error', fatal);
     console.log(listenMessage(HOST, PORT, useHttps));
+    void tellLauncher({ wattly: 'listening' });
     confirmStart();
     startPortalScheduler();
     startBackupScheduler();

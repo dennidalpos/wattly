@@ -42,6 +42,28 @@ const CHANGES_DATA = /^\/api\/(clients|contracts|supply-points|io|settings|issue
 /** Evento della finestra quando il server chiede prima il cambio password (es. pagina già aperta durante l'aggiornamento). */
 export const PASSWORD_CHANGE_EVENT = 'wattly:password-change';
 
+/** Evento della finestra quando una richiesta non arriva al server: spento, in riavvio o senza rete (vedi ServerNotice). */
+export const SERVER_LOST_EVENT = 'wattly:server-lost';
+/** Evento della finestra quando il server ha accettato di riavviarsi; `detail` è l'`instance` di quello che si chiude. */
+export const RESTARTING_EVENT = 'wattly:restarting';
+
+/** Identità del server che risponde adesso: cambia a ogni avvio. Null se non risponde. */
+export async function serverInstance(): Promise<string | null> {
+  try {
+    const r = await fetch('/api/health', { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    return r.ok ? ((await r.json()) as { instance: string }).instance : null;
+  } catch { return null; }
+}
+
+/** `fetch` che, se il server non risponde, lo dice con parole comprensibili invece di «Failed to fetch». */
+export async function request(url: string, options: RequestInit): Promise<Response> {
+  try { return await fetch(url, options); } catch (e) {
+    if (!(e instanceof TypeError)) throw e; // richiesta annullata dalla pagina
+    window.dispatchEvent(new Event(SERVER_LOST_EVENT));
+    throw new Error(tr('Wattly non risponde: forse si sta riavviando. Riprova tra qualche secondo.'), { cause: e });
+  }
+}
+
 /** Errore della risposta con il messaggio del server, se c'è. */
 async function errorOf(res: Response, fallback: string): Promise<ApiError> {
   let msg = fallback;
@@ -66,7 +88,7 @@ const baseHeaders = (isFormData: boolean): Record<string, string> => ({
 export async function api<T = unknown>(url: string, options: RequestInit = {}): Promise<T> {
   const isFormData = options.body instanceof FormData;
   const headers = baseHeaders(isFormData);
-  const res = await fetch(url, {
+  const res = await request(url, {
     credentials: 'include',
     ...options,
     headers: {
@@ -84,7 +106,7 @@ export async function api<T = unknown>(url: string, options: RequestInit = {}): 
 export async function apiDownloadBlob(url: string, options: RequestInit = {}, defaultFilename = 'download.bin'): Promise<void> {
   const isFormData = options.body instanceof FormData;
   const headers = baseHeaders(isFormData);
-  const res = await fetch(url, {
+  const res = await request(url, {
     credentials: 'include',
     ...options,
     headers: { ...headers, ...(options.headers as Record<string, string> | undefined) }

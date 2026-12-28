@@ -1,0 +1,45 @@
+/**
+ * Chi tiene acceso il server: scripts/tieni-acceso.mjs, che lo avvia in un processo a parte e lo riaccende quando esce con il codice
+ * per il riavvio. Si presenta con un messaggio sul canale tra i due processi, dove è scritto anche il codice da usare: una variabile
+ * d'ambiente rimasta o il codice di un modulo non possono prendere il suo posto per sbaglio. Senza di lui nessuno riaccenderebbe
+ * Wattly, quindi non si riavvia (server avviato a mano con `node`, `npm run dev`).
+ */
+import crypto from 'node:crypto';
+
+/** Questo processo del server: cambia a ogni avvio e non dice altro. */
+export const INSTANCE = crypto.randomUUID();
+
+interface Closing {
+  /** Chiusura ordinata, senza fretta. */
+  close: () => void;
+  /** Chiusura ordinata in circa 2 secondi. */
+  closeNow: () => void;
+  /** Chiusura ordinata, poi uscita con il codice che fa riaccendere il server. */
+  restart: (exitCode: number) => void;
+}
+
+let closing: Closing | undefined;
+let restartCode: number | null = null;
+
+export function listenToLauncher(how: Closing): void {
+  closing = how;
+  process.on('message', (m: { wattly?: string; restartCode?: number; hurry?: boolean } | null) => {
+    if (m?.wattly === 'close') { if (m.hurry) how.closeNow(); else how.close(); }
+    if (m?.wattly !== 'launcher' || !Number.isInteger(m.restartCode) || restartCode !== null) return;
+    restartCode = m.restartCode!;
+    // Se chi lo tiene acceso sparisce, il server non resta acceso da solo. Su Windows di solito lo chiude già il sistema
+    if (process.connected) process.once('disconnect', how.closeNow); else how.closeNow();
+  });
+}
+
+/** Finisce quando il messaggio è partito, subito se non c'è nessuno ad ascoltare. */
+export const tellLauncher = (message: { wattly: 'listening' } | { wattly: 'reason'; text: string }): Promise<void> => new Promise((resolve) => {
+  if (process.send && process.connected) process.send(message, undefined, undefined, () => { resolve(); }); else resolve();
+});
+
+export const canRestart = (): boolean => restartCode !== null && process.connected;
+
+/** Finisce le richieste in corso, chiude il database e riparte. Prima si controlla `canRestart`. */
+export function restartServer(): void {
+  if (restartCode !== null) closing?.restart(restartCode);
+}

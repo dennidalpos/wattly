@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, ApiError } from '../../api/client';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Button, CardHeader, cardClass, EmptyState, LoadError, Notice, PageSkeleton, useToast } from '../../components/ui';
+import { RestartButton } from '../../components/layout/RestartButton';
 import { tr } from '../../i18n';
 
 interface ModuleInfo {
@@ -80,7 +81,10 @@ export function ModulesPage() {
   return (
     <div className="space-y-4 max-w-3xl text-xs">
       {data.allOff && <Notice tone="warning">{tr('Wattly è stato avviato senza moduli (WATTLY_NO_PRIVATE=1): sono tutti fermi, anche quelli accesi.')}</Notice>}
-      {!data.allOff && data.modules.some(isPending) && <Notice tone="warning" title={tr('Da riavviare')}>{tr('Chiudi e riapri Wattly per applicare le modifiche. Fino ad allora tutto resta com\'è.')}</Notice>}
+      {!data.allOff && data.modules.some(isPending) && <Notice tone="warning" title={tr('Da riavviare')}>
+        <p>{tr('Riavvia Wattly per applicare le modifiche. Fino ad allora tutto resta com\'è.')}</p>
+        <div className="mt-2"><RestartButton /></div>
+      </Notice>}
       <section className={cardClass}>
         <CardHeader title={tr('Moduli')} count={data.modules.length} />
         {data.modules.length === 0 ? (
@@ -118,7 +122,7 @@ export function ModulesPage() {
         <ol className="p-4 list-decimal pl-8 space-y-1 text-slate-700">
           <li>{tr('Copia la cartella del modulo dentro questa cartella del PC su cui gira Wattly:')} <span className="font-mono wrap-anywhere">{data.folder}</span></li>
           <li>{tr('Un modulo nuovo compare qui, spento: accendilo. Uno già acceso, se lo aggiorni, resta acceso.')}</li>
-          <li>{tr('Chiudi e riapri Wattly.')}</li>
+          <li>{tr('Riavvia Wattly.')}</li>
         </ol>
       </section>
     </div>

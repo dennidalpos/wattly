@@ -73,6 +73,11 @@ export function roleIdBySlug(slug: string): number | null {
   return r ? Number(r.id) : null;
 }
 
+/** Il ruolo Amministratore di sistema: per ciò che nessun permesso può affidare ad altri. */
+export function isAdminRole(roleId: number | null | undefined): boolean {
+  return Boolean(roleId) && roleId === roleIdBySlug('admin');
+}
+
 /** Permessi di un ruolo. L'Amministratore di sistema li ha sempre tutti. */
 export function permissionsOfRole(roleId: number | null | undefined): Permission[] {
   if (!roleId) return [];

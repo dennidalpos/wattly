@@ -169,6 +169,7 @@ function compose(items: Item[], appUrl: string, orgName: string) {
 }
 
 let running = false;
+export const sendingReminders = (): boolean => running;
 
 /** Manda a ogni agente le scadenze nuove; una scadenza si segna come avvisata solo dopo l'invio riuscito. */
 export async function sendReminders(trigger = 'manuale'): Promise<ReminderRun> {

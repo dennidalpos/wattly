@@ -12,9 +12,9 @@ const files = fs.readdirSync(ROOT, { recursive: true, withFileTypes: true })
 const required = ['node/node.exe', 'node/LICENSE', 'server/dist/server/src/index.js', 'server/dist/server/src/pdf/build-moduli-v3.mjs',
   'server/node_modules/express/package.json', 'server/node_modules/@napi-rs/canvas-win32-x64-msvc/package.json',
   'server/node_modules/@tesseract.js-data/ita/package.json', 'web/dist/index.html', 'shared/src/comuni-belfiore.ts',
-  'scripts/windows/avvia_installato.mjs', 'scripts/windows/ripristina_backup.ps1', 'LICENSE', 'wattly.ico'];
+  'scripts/tieni-acceso.mjs', 'scripts/windows/avvia_installato.mjs', 'scripts/windows/ripristina_backup.ps1', 'LICENSE', 'wattly.ico'];
 /** Tutto ciò che può stare nel pacchetto; unins000.* li aggiunge l'installatore. */
-const allowed = /^(node\/(node\.exe|LICENSE)|server\/(dist\/(build\.json|server\/src\/.+|shared\/src\/.+)|node_modules\/.+|package(-lock)?\.json)|web\/dist\/.+|shared\/src\/comuni-belfiore\.ts|scripts\/windows\/(avvia_installato\.mjs|ripristina_backup\.ps1|crea_certificato_https\.ps1)|LICENSE|wattly\.ico|unins\d{3}\.(exe|dat|msg))$/;
+const allowed = /^(node\/(node\.exe|LICENSE)|server\/(dist\/(build\.json|server\/src\/.+|shared\/src\/.+)|node_modules\/.+|package(-lock)?\.json)|web\/dist\/.+|shared\/src\/comuni-belfiore\.ts|scripts\/tieni-acceso\.mjs|scripts\/windows\/(avvia_installato\.mjs|ripristina_backup\.ps1|crea_certificato_https\.ps1)|LICENSE|wattly\.ico|unins\d{3}\.(exe|dat|msg))$/;
 const forbiddenFile = /(^|\/)(\.secret\.key|modulo\.json|\.env(\..*)?|[^/]*\.(pdf|db|db-wal|db-shm|sqlite|pfx|p12|pem|key|cer|crt|xlsx?|xlsm|docx?|log))$/i;
 const forbiddenFolder = /(^|\/)(private|data|documentazione|backup|uploads|modulistica|portale|moduli|templates\/pda)\//i;
 

@@ -1800,6 +1800,8 @@ try {
       check(await menuCounts(a) === '-,Pratiche KO: 1', 'KO solo dal portale: il numero del menu sta su Stato sul portale, non su Contratti', await menuCounts(a));
       await alert(a, 'Pratiche KO');
       const portal = () => a.eval("location.pathname + location.search + ' ' + document.querySelectorAll('main tbody tr td:first-child .font-semibold').length + ' ' + __t.button('KO')?.getAttribute('aria-pressed')");
+      // La pagina si carica a parte: su un PC lento può sembrare ferma prima che le righe siano arrivate
+      await a.until("document.querySelector('main tbody tr td:first-child .font-semibold')", 'righe del portale').catch(() => undefined);
       check(await portal() === '/pratiche/portale?gruppo=ko 1 true', 'KO solo dal portale: l\'avviso apre l\'elenco con la riga', await portal());
       await a.goto(`${srv.base}/pratiche/portale`);
       await a.click('button', 'Pagate');
@@ -3261,7 +3263,7 @@ try {
         await p.click('button', 'Accendi Modulo Prova');
         await p.click('button', 'Mi fido, accendi');
         await p.until(`${row('prova')}.includes('Si accende al prossimo avvio')`, 'modulo acceso dal prossimo avvio');
-        await p.see('Chiudi e riapri Wattly per applicare le modifiche');
+        await p.see('Riavvia Wattly per applicare le modifiche');
         await own.stop();
         own = start();
         await own.ready();
