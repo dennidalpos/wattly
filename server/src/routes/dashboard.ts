@@ -4,7 +4,7 @@ import { sqlite } from '../db/connection.js';
 import { can, canAccessAll, requireAuth, type AuthUser } from '../middleware/auth.js';
 import { endingMandates, endingRecordFiles } from '../services/suppliers/supplier-info.js';
 import { getSettings } from '../services/system/settings.js';
-import { contractFilter, contractOrigin, documentFilter, portalRowFilter, portalRowOrigin, scopeOf, type Scope } from '../services/clients/data-scope.js';
+import { contractFilter, contractOrigin, documentFilter, portalRowFilter, portalRowOrigin, scopeOf, visibleClient, visibleContract, type Scope } from '../services/clients/data-scope.js';
 import { issueGroups } from '../services/clients/issues.js';
 import { commissionSummary, heldRows } from '../services/contracts/commissions.js';
 import { localDay } from '../../../shared/src/local-day.js';
@@ -133,9 +133,9 @@ export function toHandle(user: AuthUser, scope: Scope) {
   const allPortalKo = sqlite
     .prepare(
       `${PORTAL_ROWS}
-       SELECT pc.id, pc.client_id as clientId, pc.ragione_sociale as cliente, pc.gestore, pc.tipologia, pc.stato, pc.esito_partner as esito,
+       SELECT pc.id, ${visibleClient(user)} as clientId, pc.ragione_sociale as cliente, pc.gestore, pc.tipologia, pc.stato, pc.esito_partner as esito,
               pc.data_contratto as dataContratto, pc.pod_pdr as podPdr, pc.status_changed_at as dal,
-              pc.contract_id as contractId, 'portale' as source, ${portalRowOrigin('pc')} as origin
+              ${visibleContract(user)} as contractId, 'portale' as source, ${portalRowOrigin('pc')} as origin
        FROM lette pc
        -- Uno storno senza pratica è solo sul portale; con la pratica, quella è già KO
        WHERE (portal_group(pc.stato) = 'ko' OR (portal_group(pc.stato) = 'storno' AND pc.contract_id IS NULL))
@@ -196,7 +196,7 @@ dashboardRouter.get('/today', (req, res) => {
   // 2. Cambi di stato degli ultimi 7 giorni
   const changes = sqlite
     .prepare(
-      `SELECT pc.id, pc.client_id as clientId, pc.ragione_sociale as cliente, pc.gestore, pc.tipologia, pc.previous_stato as da, pc.stato as a, pc.status_changed_at as quando, ${portalRowOrigin('pc')} as origin
+      `SELECT pc.id, ${visibleClient(user)} as clientId, pc.ragione_sociale as cliente, pc.gestore, pc.tipologia, pc.previous_stato as da, pc.stato as a, pc.status_changed_at as quando, ${portalRowOrigin('pc')} as origin
        FROM portal_contracts pc
        WHERE pc.previous_stato IS NOT NULL AND pc.status_changed_at >= ? AND NOT portal_is_pay(pc.tipologia)${pScope}
        ORDER BY pc.status_changed_at DESC LIMIT 30`

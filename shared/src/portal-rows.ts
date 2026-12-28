@@ -15,12 +15,12 @@ export function withoutUnpaid(state: string): { unpaid: boolean; rest: string } 
 }
 
 /** «Non stornato», «senza recesso», «non ancora annullato»: la parola c'è ma la cosa non è successa. */
-const NEGATED_RE = /(?<![a-z])(?:non|mai|senza|nessun[oa]?)(?:\s+|-|_)(?:(?:ancora|più|è|e'|stato|stata|da|di|alcun[oa]?)(?:\s+|-|_))*(?:storn|restitu|ripensament|recess|annullat|cessat|disdett)[a-z]*/g;
+const NEGATED_RE = /(?<![a-z])(?:non|mai|senza|nessun[oa]?)(?:\s+|-|_)(?:(?:ancora|più|è|e'|stato|stata|da|di|alcun[oa]?)(?:\s+|-|_))*(?:storn|restitu|ripensament|recess|annulla[tm]|cessat|disdett)[a-z]*/g;
 /** «In attesa di ripensamento», «periodo di recesso»: il contratto è ancora nel tempo per ripensarci, non è saltato. */
 const WAITING_RE = /(?<![a-z])(?:periodo|termin[ei]|attesa|scadenza|decorso|decorrenza|giorni)(?:\s+(?:di|del|dei|dello|per|il|al|fine|diritto|termin[ei]|periodo|scadenza|esercizio))*(?:\s+|\s*d['’])(?:ripensamento|recesso)/g;
 /** Provvigione ripresa: non è più pagata e non è un semplice KO. */
 const REVERSAL_RE = /(?<![a-z])(?:storn|restituzion|da(?:\s+|-|_)restituire)/;
-const CANCELLED_RE = /(?<![a-z])(?:ripensament|recess|annullat|cessat|disdett)/;
+const CANCELLED_RE = /(?<![a-z])(?:ripensament|recess|annulla[tm]|cessat|disdett)/;
 /** Parole ordinarie di una pratica ancora in corso: uno stato senza nessuna di queste è da segnalare. */
 const ONGOING_RE = /(?<![a-z])(?:lavorazion|lavorat|attes|inserit|inseriment|inviat|invio|valid|attiv|riattiv|sospes|precheck|pre-check|switch|firm|caricat|bozz|nuov|complet|approvat|accettat|verific|registrat|trasmess|quality)/;
 
@@ -35,10 +35,10 @@ export function withoutWaiting(state: string): { waiting: boolean; rest: string 
 export function portalGroup(state: string | null | undefined): PortalGroup | null {
   if (state == null) return null;
   const { rest } = withoutUnpaid(state);
-  if (rest.startsWith('ko')) return 'ko';
   const words = withoutWaiting(rest.replace(NEGATED_RE, ' ')).rest;
+  // Prima del KO: «KO - stornato» dice anche che la provvigione è stata ripresa
   if (REVERSAL_RE.test(words)) return 'storno';
-  if (CANCELLED_RE.test(words)) return 'ko';
+  if (rest.startsWith('ko') || CANCELLED_RE.test(words)) return 'ko';
   if (rest.includes('pagat')) return 'pagato';
   return rest.includes('fattur') ? 'fatturare' : 'lavorazione';
 }

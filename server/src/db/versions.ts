@@ -380,6 +380,20 @@ const MIGRATIONS: Migration[] = [
         if (!have.has(column.split(' ')[0])) sqlite.exec(`ALTER TABLE clients ADD COLUMN ${column}`);
       }
     }
+  },
+  {
+    version: 25,
+    name: 'Partial reversals: what a portal row paid before its reversal; expected commissions that were the amount of a reversal row',
+    up: () => {
+      const have = new Set((sqlite.prepare('PRAGMA table_info(portal_contracts)').all() as Array<{ name: string }>).map((c) => c.name));
+      // Vuota sulle righe già stornate: quanto pagavano prima non è scritto sulla riga
+      if (!have.has('paid_before_reversal')) sqlite.exec('ALTER TABLE portal_contracts ADD COLUMN paid_before_reversal REAL');
+      // Prima il modulo del portale scriveva come attesa l'importo di uno storno. Si toglie solo se è negativa e uguale a quello di una riga stornata
+      // della stessa pratica, che lo conserva: ogni altra negativa può averla scritta una persona (la pagina lo permette) e resta
+      sqlite.exec(`UPDATE contracts SET commission_expected = NULL WHERE commission_expected < 0 AND EXISTS (SELECT 1 FROM portal_contracts pc
+        WHERE pc.contract_id = contracts.id AND portal_group(pc.stato) = 'storno' AND ROUND(pc.provvigione, 2) = ROUND(contracts.commission_expected, 2))`);
+      for (const t of TRIGGERS) if (t.since === 25) sqlite.exec(t.sql);
+    }
   }
 ];
 

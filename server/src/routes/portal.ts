@@ -14,7 +14,7 @@ import { getAccount, getPortal, lastRun, LINK_ONLY, listPortals, loginSite } fro
 import { nextRunFor, scheduleOf } from '../services/portals/portal-schedule.js';
 import { ensurePortalMandate } from '../services/suppliers/mandates.js';
 import { commissionFilter, commissionRows, portalTotals } from '../services/contracts/commissions.js';
-import { portalRowFilter, portalRowOrigin, scopeOf } from '../services/clients/data-scope.js';
+import { portalRowFilter, portalRowOrigin, scopeOf, visibleClient, visibleContract } from '../services/clients/data-scope.js';
 import { portalPlansOf } from '../services/portals/portal-plans.js';
 import { sendStoredFile } from '../services/files/stored-files.js';
 
@@ -187,7 +187,7 @@ portalRouter.get('/contracts', (req, res) => {
       `SELECT pc.id, pc.contract_code as contractCode, pc.data_contratto as dataContratto, pc.ragione_sociale as cliente, pc.cf_piva as cfPiva,
               pc.gestore, pc.profilo, pc.tipologia, pc.offerta, pc.pod_pdr as podPdr, pc.stato, pc.previous_stato as statoPrecedente,
               pc.status_changed_at as statoCambiatoIl, pc.esito_partner as esitoPartner, pc.note, pc.provvigione, pc.data_pagamento as dataPagamento,
-              pc.client_id as clientId, pc.contract_id as contractId, pc.last_seen_at as lastSeenAt, u.full_name as agente, p.name as portale, ${portalRowOrigin('pc')} as origin,
+              ${visibleClient(user)} as clientId, ${visibleContract(user)} as contractId, pc.last_seen_at as lastSeenAt, u.full_name as agente, p.name as portale, ${portalRowOrigin('pc')} as origin,
               k.id as checkContractId, k.client_id as checkClientId, k.crm_contract_code as checkCode, k.sign_date as checkDate, k.status as checkStatus,
               kcl.display_name as checkClient, ku.full_name as checkAgent
        FROM portal_contracts pc JOIN users u ON u.id = pc.user_id JOIN portals p ON p.id = pc.portal_id

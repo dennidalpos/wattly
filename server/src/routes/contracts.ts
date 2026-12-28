@@ -16,6 +16,7 @@ import { CONTACT_COLUMNS } from '../services/clients/client-contact.js';
 import { rulesFor, savedDifferences } from '../services/suppliers/affiliations.js';
 import { getMandate, resolveContractMandate } from '../services/suppliers/mandates.js';
 import { endingMandates, endingRecordFiles, ruleSourcesInfo } from '../services/suppliers/supplier-info.js';
+import { reversedContracts } from '../services/contracts/commissions.js';
 import { findPlan } from '../services/contracts/mandate-plans.js';
 import { getSettings } from '../services/system/settings.js';
 import { latestBillDate } from '../services/documents/bill-date.js';
@@ -120,6 +121,8 @@ contractsRouter.get('/', (req, res) => {
     )
     .all(...params) as Array<Record<string, unknown>>;
 
+  const reversed = reversedContracts(all ? null : user.id);
+
   // Lo Scadenzario mostra anche i mandati e i loro documenti che finiscono
   const until = localDay(getSettings().expiryWarningDays);
   const followed = can(user, 'mandates.manage') ? null : user.id;
@@ -127,7 +130,8 @@ contractsRouter.get('/', (req, res) => {
     ...(onlySchedule ? { mandates: endingMandates(followed, until), recordFiles: endingRecordFiles(followed, until) } : {}),
     expiryWarningDays: getSettings().expiryWarningDays,
     contracts: rows.map((r) => {
-      const out: Record<string, unknown> = { supplyAddress: supplyAddressFromRow(r) };
+      // reversal: le cifre di Provvigioni per una pratica con uno storno, anche di una sola parte o di una sola fornitura
+      const out: Record<string, unknown> = { supplyAddress: supplyAddressFromRow(r), reversal: reversed.get(Number(r.id)) ?? null };
       for (const [k, v] of Object.entries(r)) if (!/^(sp|cl)[A-Z]/.test(k)) out[k] = v;
       return out;
     })

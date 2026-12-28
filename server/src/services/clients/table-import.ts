@@ -247,7 +247,7 @@ const STATUS_WORDS: Array<[RegExp, string | null]> = [
   [/\bnon\b/, null],
   [/fattur|da pagare|attesa (di )?pagament/, 'DA_FATTURARE'],
   [/pagat/, 'PAGATO'],
-  [/\bko\b|annullat|respint|scartat|rifiut|recess|ripensament/, 'KO'],
+  [/\bko\b|annulla[tm]|respint|scartat|rifiut|recess|ripensament/, 'KO'],
   [/da attivar|in attivazion|attesa|attivazione in corso/, 'IN_LAVORAZIONE'],
   [/superat|sostituit/, 'SUPERATO'],
   [/scadut/, 'SCADUTO'],

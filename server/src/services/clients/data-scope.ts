@@ -40,6 +40,12 @@ const only = (scope: Scope, expr: string) => (scope ? ` AND ${expr} = '${scope}'
 export const contractFilter = (scope: Scope, t = 'c') => only(scope, contractOrigin(t));
 export const portalRowFilter = (scope: Scope, t = 'pc') => only(scope, portalRowOrigin(t));
 
+/** Cliente e pratica di una riga di portale, solo se l'utente vede quel cliente: dopo un cambio di agente, o una risposta data prima, possono essere di un altro. */
+export const visibleClient = (user: AuthUser, t = 'pc') =>
+  (canAccessAll(user) ? `${t}.client_id` : `(SELECT vc.id FROM clients vc WHERE vc.id = ${t}.client_id AND vc.assigned_agent_id = ${Number(user.id)})`);
+export const visibleContract = (user: AuthUser, t = 'pc') =>
+  (canAccessAll(user) ? `${t}.contract_id` : `(SELECT vk.id FROM contracts vk JOIN clients vc ON vc.id = vk.client_id WHERE vk.id = ${t}.contract_id AND vc.assigned_agent_id = ${Number(user.id)})`);
+
 /** CTE e modulistica: i documenti del portale scelto e quelli caricati a mano dei fornitori di quella scelta. I mandati diretti sono quelli che l'utente vede: per un agente, i suoi. */
 export function documentFilter(scope: Scope, user: AuthUser, t = 'modulistica_items'): string {
   if (!scope) return '';

@@ -46,6 +46,8 @@ export interface ContractRow {
   commissionPaid: number | null;
   commissionReversed: number | null;
   reversalDate: string | null;
+  /** Pratica con uno storno: le cifre come in Provvigioni, dove ciò che non è stato ripreso resta pagato. */
+  reversal?: { paid: number; expected: number; reversed: number } | null;
   contactType: string | null;
   earlyExecution: boolean | number | null;
   summarySheetDate: string | null;
@@ -115,8 +117,14 @@ export const contractColumns = (warnDays: number): DataColumn<ContractRow, Contr
     { key: 'status', card: 'inline', label: tr('Stato'), sortValue: (c) => c.status, render: (c) => <StatusBadge status={c.status} /> },
     {
       key: 'commission', label: tr('Provv.'), align: 'right', className: 'tabular-nums whitespace-nowrap',
-      sortValue: (c) => c.commissionReversed ?? c.commissionPaid ?? c.commissionExpected ?? -1,
-      render: (c) => c.commissionReversed != null ? <>{fmtEuro(c.commissionReversed)}<div className="text-xs text-rose-700 max-md:inline max-md:ml-1">{tr('stornata')}</div></> : c.commissionPaid ? fmtEuro(c.commissionPaid) : c.commissionExpected ? <>{fmtEuro(c.commissionExpected)}<div className="text-xs text-muted max-md:inline max-md:ml-1">{tr('attesa')}</div></> : '—'
+      sortValue: (c) => c.reversal?.reversed ?? c.commissionReversed ?? c.commissionPaid ?? c.commissionExpected ?? -1,
+      render: (c) => c.reversal || c.commissionReversed != null ? (
+        <>
+          {fmtEuro(c.reversal ? c.reversal.reversed : c.commissionReversed)}<div className="text-xs text-rose-700 max-md:inline max-md:ml-1">{tr('stornata')}</div>
+          {c.reversal && c.reversal.paid > 0 && <div className="text-xs text-muted max-md:inline max-md:ml-1">{tr('{{v}} pagata', { v: fmtEuro(c.reversal.paid) })}</div>}
+          {c.reversal && c.reversal.expected > 0 && <div className="text-xs text-muted max-md:inline max-md:ml-1">{tr('{{v}} attesa', { v: fmtEuro(c.reversal.expected) })}</div>}
+        </>
+      ) : c.commissionPaid ? fmtEuro(c.commissionPaid) : c.commissionExpected ? <>{fmtEuro(c.commissionExpected)}<div className="text-xs text-muted max-md:inline max-md:ml-1">{tr('attesa')}</div></> : '—'
     },
     { key: 'mandateChannel', label: tr('Mandato / canale'), defaultVisible: false, sortValue: (c) => c.mandateChannel || '', render: (c) => channelLabel(c.mandateChannel) },
     { key: 'agentName', label: tr('Agente'), defaultVisible: false, className: 'text-slate-600', sortValue: (c) => c.agentName || '', render: (c) => c.agentName || '—' },

@@ -9,7 +9,7 @@ import { after, before, beforeEach, test } from 'node:test';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_check_'));
 process.env.APP_DATA_DIR = dir;
 const { sqlite } = await import('../src/db/connection.js');
-const { affiliationFigures, commissionSummary, portalTotals } = await import('../src/services/contracts/commissions.js');
+const { affiliationFigures, commissionSummary, portalTotals, reversedContracts } = await import('../src/services/contracts/commissions.js');
 
 type Values = Record<string, string | number | null>;
 const day = (n: number) => `2026-12-${String(n).padStart(2, '0')}T08:00:00.000Z`;
@@ -105,6 +105,82 @@ test('pratica aggiornata da file: vale contro la riga che conta, non contro quel
   sqlite.prepare("UPDATE contracts SET status = 'KO' WHERE id = ?").run(k);
   const { paid: left, reversed } = commissionSummary(null);
   assert.deepEqual([left, reversed], [0, 45], 'stornata: solo tra gli storni');
+});
+
+/** [pagato, in arrivo, stornato], uguali in Provvigioni, Riepilogo e Affiliazioni. */
+const figures = (agent: number | null) => {
+  const { paid: p, expected, reversed } = commissionSummary(agent);
+  const t = affiliationFigures(agent).total;
+  assert.deepEqual([t.paid.amount, t.toInvoice.amount + t.inProgress.amount, t.reversed.amount], [p, expected, reversed]);
+  return [p, expected, reversed];
+};
+const set = (table: 'clients' | 'contracts' | 'portal_contracts', id: number, o: Values) => { sqlite.prepare(`UPDATE ${table} SET ${Object.keys(o).map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...Object.values(o), id); };
+const clear = () => sqlite.exec('DELETE FROM portal_contracts; DELETE FROM contracts');
+
+test('storno di una parte: conta solo la parte ripresa, il resto resta pagato', () => {
+  // A mano o da file, senza righe del portale: [pagato, ripreso] -> [pagato, stornato]
+  for (const [amount, back, want] of [[70, 30, [40, 0, 30]], [70, 70, [0, 0, 70]], [70, 90, [0, 0, 90]], [70, null, [0, 0, 70]], [0.3, 0.1, [0.2, 0, 0.1]]] as Array<[number, number | null, number[]]>) {
+    const k = contract(ids.dopo, { commission_paid: amount });
+    set('contracts', k, { status: 'KO', ...(back === null ? {} : { commission_reversed: back }) });
+    assert.deepEqual([figures(null), figures(ids.dopo)], [want, want], `${amount} e ${back}`);
+    const { paid: left, reversed } = reversedContracts(null).get(k)!;
+    assert.deepEqual([left, reversed], [want[0], want[2]]);
+    clear();
+  }
+  // Pagato mai scritto: valeva la provvigione attesa
+  const planned = contract(ids.dopo, { commission_expected: 70 });
+  set('contracts', planned, { status: 'KO', commission_reversed: 30 });
+  assert.deepEqual(figures(null), [40, 0, 30]);
+  // Dal portale: la riga stornata porta solo la parte ripresa
+  for (const [linked, back, want] of [[true, -30, [40, 0, 30]], [true, null, [0, 0, 70]], [true, -90, [0, 0, 90]], [false, -30, [40, 0, 30]]] as Array<[boolean, number | null, number[]]>) {
+    clear();
+    const k = linked ? contract(ids.dopo, { commission_paid: 70 }) : null;
+    const l = line(ids.dopo, 70, { contract_id: k });
+    assert.deepEqual(figures(null), [70, 0, 0]);
+    set('portal_contracts', l, { stato: 'Stornato', provvigione: back });
+    if (k) set('contracts', k, { status: 'KO', ...(back === null ? {} : { commission_reversed: Math.abs(back) }) });
+    assert.deepEqual([figures(null), figures(ids.dopo)], [want, want], `portale ${back}, ${linked}`);
+  }
+});
+
+test('luce e gas con una fornitura stornata: ogni riga conta da sé, a pratica pagata, attiva o KO', () => {
+  const gas = { tipologia: 'Gas', pod_pdr: '00000000000001' };
+  for (const status of ['PAGATO', 'ATTIVO', 'KO']) {
+    clear();
+    const k = contract(ids.dopo, { commodity: 'DUAL', commission_paid: 70 });
+    const [luce, metano] = [line(ids.dopo, 40, { contract_id: k }), line(ids.dopo, 30, { contract_id: k, ...gas })];
+    set('portal_contracts', luce, { stato: 'Stornato', provvigione: -40 });
+    // Come il modulo 1.0.3: segna sulla pratica l'importo dell'ultima riga letta
+    set('contracts', k, { status, commission_reversed: 30, reversal_date: '2026-12-11' });
+    assert.deepEqual([figures(null), figures(ids.dopo)], [[30, 0, 40], [30, 0, 40]], status);
+    set('portal_contracts', metano, { stato: 'Stornato', provvigione: -30 });
+    assert.deepEqual([figures(null), figures(ids.dopo)], [[0, 0, 70], [0, 0, 70]], `${status}, tutte e due`);
+    set('portal_contracts', metano, { stato: 'Ko' });
+    assert.deepEqual(figures(null), [0, 0, 40], `${status}, una stornata e una KO`);
+    // Un importo corretto a mano sulla pratica chiusa resta
+    set('contracts', k, { status: 'KO', commission_reversed: 25 });
+    assert.equal(figures(null)[2], 25);
+  }
+});
+
+test('pratica stornata al nuovo agente: chi l\'ha passata vede ancora quanto gli paga il suo portale', () => {
+  const k = contract(ids.dopo, { commission_paid: 44 });
+  line(ids.prima, 70, { contract_id: k });
+  const l = line(ids.dopo, 44, { contract_id: k });
+  set('portal_contracts', l, { stato: 'Stornato', provvigione: -44 });
+  set('contracts', k, { status: 'KO', commission_reversed: 44 });
+  assert.deepEqual([figures(null), figures(ids.dopo), figures(ids.prima)], [[0, 0, 44], [0, 0, 44], [70, 0, 0]]);
+});
+
+test('riga collegata a un cliente passato a un altro: nessun id a chi non lo vede', async () => {
+  const k = contract(ids.dopo);
+  const l = line(ids.dopo, 40, { check_contract_id: k, ragione_sociale: 'NOME DELLA RIGA' });
+  assert.equal((await answer('dopo', l, true)).status, 200);
+  set('clients', rowOf(l).client_id as number, { assigned_agent_id: ids.terzo });
+  set('contracts', k, { assigned_agent_id: ids.terzo });
+  const seen = async (who: string) => (await call(who, '/portal/contracts')).body.rows.map((r: any) => [r.cliente, r.clientId, r.contractId, r.checkContractId]);
+  assert.deepEqual(await seen('dopo'), [['NOME DELLA RIGA', null, null, null]]);
+  assert.deepEqual(await seen('admin'), [['NOME DELLA RIGA', rowOf(l).client_id, k, null]]);
 });
 
 test('riga da controllare: non conta finché la pratica indicata ha una cifra nello stesso elenco', () => {

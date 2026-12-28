@@ -398,6 +398,7 @@ CREATE TABLE IF NOT EXISTS portal_contracts (
   previous_stato TEXT,
   check_contract_id INTEGER REFERENCES contracts(id) ON DELETE SET NULL,
   checked_at TEXT,
+  paid_before_reversal REAL,
   UNIQUE(portal_id, user_id, line_key)
 );
 

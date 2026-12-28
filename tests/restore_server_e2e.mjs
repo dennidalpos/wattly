@@ -110,6 +110,7 @@ const NOT_OPENING = `ALTER TABLE db_version RENAME TO versioni; CREATE TABLE db_
   INSERT INTO db_version SELECT version, name, applied_at FROM versioni WHERE version <= 20; DROP TABLE versioni`;
 const sql = (file, run) => { const db = new DatabaseSync(file); db.exec('PRAGMA busy_timeout = 5000'); try { return run(db); } finally { db.close(); } };
 const addClient = async (s, displayName) => { const r = await s.call('POST', '/api/clients', { clientType: 'PRIVATE', displayName }); if (r.status >= 300) throw new Error(JSON.stringify(r.body)); };
+const RULES = 'contracts_reversal,contracts_reversal_cleared,portal_contracts_paid_before';
 const rulesIn = (dir) => sql(path.join(dir, 'wattly.db'), (db) => db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name").all().map((r) => r.name)).join();
 /** Nomi dei clienti di un database, dai dati in uso o da una cartella messa da parte. */
 const clientsIn = (dir) => sql(path.join(dir, 'wattly.db'), (db) => db.prepare('SELECT display_name AS n FROM clients ORDER BY id').all().map((r) => r.n)).join();
@@ -253,14 +254,14 @@ async function sources() {
     // Copia più vecchia buona: si aggiorna al riavvio
     const older = 'wattly_2027-01-01_100000.db';
     fs.copyFileSync(path.join(dbs, copy), path.join(dbs, older));
-    sql(path.join(dbs, older), (db) => db.exec('DELETE FROM db_version WHERE version >= 19; DROP TRIGGER contracts_reversal; DROP TRIGGER contracts_reversal_cleared'));
+    sql(path.join(dbs, older), (db) => db.exec('DELETE FROM db_version WHERE version >= 19; DROP TRIGGER contracts_reversal; DROP TRIGGER contracts_reversal_cleared; DROP TRIGGER portal_contracts_paid_before; ALTER TABLE portal_contracts DROP COLUMN paid_before_reversal'));
     old = (await w.health()).instance;
     await ask(S, older);
     await w.renewed(old);
     S = await w.admin();
     const latest = (await listing(S)).body.latest;
     check(sql(path.join(w.DATA, 'wattly.db'), (db) => db.prepare('SELECT MAX(version) AS v FROM db_version').get().v) === latest && fs.existsSync(path.join(w.DATA, 'copie_aggiornamento')), 'copia di una versione prima: aggiornata al riavvio');
-    check(rulesIn(w.DATA) === 'contracts_reversal,contracts_reversal_cleared', 'e con le regole che Wattly tiene nel database', rulesIn(w.DATA));
+    check(rulesIn(w.DATA) === RULES && sql(path.join(w.DATA, 'wattly.db'), (db) => /commission_paid = CASE/.test(db.prepare("SELECT sql FROM sqlite_master WHERE name = 'contracts_reversal'").get().sql)), 'e con le regole che Wattly tiene nel database', rulesIn(w.DATA));
     await S.call('POST', '/api/system/restore/seen');
 
     // Rotazione: la copia che si ripristina è la più vecchia e se ne tiene una sola. La cartella impostata è scritta in un altro modo, e passa da un collegamento
@@ -562,7 +563,7 @@ async function choices() {
     shown = await again(tricky);
     const left = sql(path.join(w.DATA, 'wattly.db'), (x) => x.prepare('SELECT COUNT(*) AS n FROM sessions').get().n);
     check(last.ok && !shown.enabled && last.modulesOff.join() === 'Modulo di prova' && !fs.existsSync(mark), 'un modulo diverso da quello in uso torna spento e non parte, anche se la copia ha una regola che lo tiene acceso', JSON.stringify([shown, last]));
-    check(inside2 > 0 && left === 1 && rulesIn(w.DATA) === 'contracts_reversal,contracts_reversal_cleared', 'e le sessioni della copia non restano: nel database ci sono solo le regole di Wattly', `${inside2} ${left} ${rulesIn(w.DATA)}`);
+    check(inside2 > 0 && left === 1 && rulesIn(w.DATA) === RULES, 'e le sessioni della copia non restano: nel database ci sono solo le regole di Wattly', `${inside2} ${left} ${rulesIn(w.DATA)}`);
     // Un vincolo che fa ignorare la scrittura senza errori: si rilegge, e non ci si fida
     sql(path.join(w.BACKUP, 'db', tricky), (x) => x.exec(`DROP TABLE modules;
       CREATE TABLE modules (id TEXT PRIMARY KEY, enabled INTEGER UNIQUE ON CONFLICT IGNORE, enabled_at TEXT, loading_at TEXT, started_at TEXT, confirmed_version TEXT, bad_starts INTEGER, name TEXT, version TEXT, contents_json TEXT, error TEXT);

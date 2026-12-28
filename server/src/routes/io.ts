@@ -9,6 +9,7 @@ import { DATA_DIR, sqlite } from '../db/connection.js';
 import { canAccessAll, HttpError, requireAuth, requirePermission, resolveAssignee } from '../middleware/auth.js';
 import { contractFilter, scopeOf } from '../services/clients/data-scope.js';
 import { IMPORT_FIELDS, importTable, parseTable, suggestMapping } from '../services/clients/table-import.js';
+import { reversedContracts } from '../services/contracts/commissions.js';
 import { describeStatusFile, importStatuses, statusSources } from '../services/contracts/status-import.js';
 import { backupDir, lastBackup, listSnapshots, runBackup, snapshotDatabase } from '../services/system/backup.js';
 import { countImport } from '../services/system/long-work.js';
@@ -27,6 +28,16 @@ function jsonObject(text: unknown): Record<string, unknown> {
   return v as Record<string, unknown>;
 }
 
+/** Storno e pagato come in Provvigioni. Il pagato è quello di prima dello storno: tolto lo storno, resta ciò che conta tra le pagate. */
+function withReversals(rows: Array<Record<string, unknown>>, agentId: number | null) {
+  const reversed = reversedContracts(agentId);
+  for (const r of rows) {
+    const x = reversed.get(Number(r.id));
+    if (x) Object.assign(r, { commission_reversed: x.reversed, reversal_date: x.date }, x.paid > 0 ? { commission_paid: Math.round((x.paid + x.reversed) * 100) / 100 } : {});
+  }
+  return rows;
+}
+
 ioRouter.get('/export/xlsx', async (req, res, next) => {
   try {
     const user = req.user!;
@@ -34,7 +45,7 @@ ioRouter.get('/export/xlsx', async (req, res, next) => {
     const agentClause = `WHERE ${all ? '1=1' : 'c.assigned_agent_id = ?'}${contractFilter(scopeOf(req))}`;
     const agentParams = all ? [] : [user.id];
 
-    const contractRows = sqlite
+    const contractRows = withReversals(sqlite
       .prepare(
         `SELECT c.id, c.expiry_date, cl.display_name, cl.client_type, c.commodity, c.price_type,
                 c.supplier_name, c.offer_name, c.operation_type, c.status, c.sign_date, c.activation_date,
@@ -47,7 +58,7 @@ ioRouter.get('/export/xlsx', async (req, res, next) => {
          ${agentClause}
          ORDER BY CASE WHEN c.expiry_date IS NULL THEN 1 ELSE 0 END, c.expiry_date ASC, c.id DESC`
       )
-      .all(...agentParams) as Array<Record<string, unknown>>;
+      .all(...agentParams) as Array<Record<string, unknown>>, all ? null : user.id);
 
     const clientRows = sqlite
       .prepare(
@@ -135,9 +146,9 @@ ioRouter.get('/export/xlsx', async (req, res, next) => {
 ioRouter.get('/export/csv', (req, res) => {
   const user = req.user!;
   const all = canAccessAll(user);
-  const rows = sqlite
+  const rows = withReversals(sqlite
     .prepare(
-      `SELECT c.expiry_date, c.sign_date, cl.display_name, cl.client_type, c.commodity, sp.code as pod_pdr,
+      `SELECT c.id, c.expiry_date, c.sign_date, cl.display_name, cl.client_type, c.commodity, sp.code as pod_pdr,
               c.supplier_name, c.offer_name, c.price_type, c.status, c.crm_contract_code, c.commission_paid, c.commission_reversed, c.reversal_date, c.notes
        FROM contracts c
        INNER JOIN clients cl ON c.client_id = cl.id
@@ -145,7 +156,7 @@ ioRouter.get('/export/csv', (req, res) => {
        WHERE ${all ? '1=1' : 'c.assigned_agent_id = ?'}${contractFilter(scopeOf(req))}
        ORDER BY CASE WHEN c.expiry_date IS NULL THEN 1 ELSE 0 END, c.expiry_date ASC`
     )
-    .all(...(all ? [] : [user.id])) as Array<Record<string, unknown>>;
+    .all(...(all ? [] : [user.id])) as Array<Record<string, unknown>>, all ? null : user.id);
 
   // Importi con la virgola (Excel in italiano legge "12.5" come una data); un testo che Excel eseguirebbe come formula resta testo
   const esc = (v: unknown) => {

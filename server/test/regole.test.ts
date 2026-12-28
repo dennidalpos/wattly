@@ -504,6 +504,47 @@ describe('database', () => {
     assert.deepEqual(reversal()[2], [922, null, null], 'tornata pagata: lo storno si toglie');
     sqlite.exec('DELETE FROM contracts WHERE client_id = 919; DELETE FROM clients WHERE id = 919');
   });
+  test('migrazione 25: attese negative tolte solo se le conserva una riga stornata; quanto era pagato prima dello storno; regola nuova anche dopo quella vecchia', async () => {
+    const { applyVersionedMigrations, checkSchema } = await import('../src/db/versions.js');
+    // @ts-expect-error ESM mjs module
+    const { TRIGGERS } = await import('../src/db/triggers.mjs');
+    const { sqlite } = await import('../src/db/connection.js');
+    const { localDay } = await import('../../shared/src/local-day.js');
+    const user = Number(sqlite.prepare('SELECT id FROM users LIMIT 1').get()!.id);
+    // Com'era alla versione 24
+    const triggers = () => sqlite.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name").all().map((r) => ({ ...r }));
+    const latest = triggers();
+    sqlite.exec('DROP TRIGGER contracts_reversal; DROP TRIGGER portal_contracts_paid_before; ALTER TABLE portal_contracts DROP COLUMN paid_before_reversal; DELETE FROM db_version WHERE version >= 25');
+    sqlite.exec(TRIGGERS[0].sql);
+    sqlite.exec(`INSERT INTO portals (id, slug, name, base_url, adapter, created_at, updated_at) VALUES (925, 'venticinque', 'Portale Venticinque', 'https://venticinque.example.com', 'prova', 'x', 'x');
+      INSERT INTO clients (id, assigned_agent_id, client_type, display_name, created_at, updated_at) VALUES (925, ${user}, 'PRIVATE', 'VENTICINQUE PROVA', 'x', 'x')`);
+    const contract = sqlite.prepare("INSERT INTO contracts (id, client_id, assigned_agent_id, supplier_name, commodity, status, commission_expected, commission_paid, created_at, updated_at) VALUES (?, 925, ?, 'ALFA', 'LUCE', ?, ?, ?, 'x', 'x')");
+    const line = sqlite.prepare("INSERT INTO portal_contracts (portal_id, user_id, line_key, contract_id, stato, provvigione, first_seen_at, last_seen_at) VALUES (925, ?, ?, ?, ?, ?, 'x', 'x')");
+    // Da una riga stornata; scritta a mano senza righe; con una riga stornata di un altro importo; con una riga non stornata; positiva
+    for (const [id, expected, stato, amount] of [[950, -70, 'Stornato', -70], [951, -70, null, null], [952, -20, 'Stornato', -70], [953, -70, 'Ko', -70], [954, 70, 'Stornato', 70]] as Array<[number, number, string | null, number | null]>) {
+      contract.run(id, user, 'KO', expected, null);
+      if (stato) line.run(user, `r${id}`, id, stato, amount);
+    }
+    contract.run(955, user, 'PAGATO', 100, null);
+    contract.run(956, user, 'PAGATO', 100, 70);
+    contract.run(957, user, 'PAGATO', null, 70);
+    line.run(user, 'r957', 957, 'Pagato', 70);
+    const rows = () => sqlite.prepare('SELECT * FROM contracts WHERE client_id = 925 ORDER BY id').all().map((r) => ({ ...r }));
+    const lines = () => sqlite.prepare('SELECT * FROM portal_contracts WHERE portal_id = 925 ORDER BY id').all().map((r) => ({ ...r }));
+    const [before, saved] = [rows(), lines()];
+    applyVersionedMigrations();
+    assert.deepEqual(checkSchema(), []);
+    assert.deepEqual(triggers(), latest, 'le stesse regole di un database nuovo');
+    assert.deepEqual(rows(), before.map((r) => (r.id === 950 ? { ...r, commission_expected: null } : r)));
+    assert.deepEqual(lines(), saved.map((r) => ({ ...r, paid_before_reversal: null })), 'l\'importo resta sulla riga');
+    // Il pagato non scritto si scrive quando la pratica diventa stornata; un importo detto da chi cambia lo stato resta
+    sqlite.exec("UPDATE contracts SET status = 'KO', commission_reversed = 30 WHERE id = 955; UPDATE contracts SET status = 'KO' WHERE id IN (956, 957)");
+    assert.deepEqual(rows().slice(5).map((r) => [r.id, r.commission_paid, r.commission_reversed, r.reversal_date]), [[955, 100, 30, localDay()], [956, 70, 70, localDay()], [957, 70, 70, localDay()]]);
+    // Riga: pagata, stornata, corretta, stornata con altre parole, di nuovo pagata
+    const paidBefore = (stato: string, amount: number) => { sqlite.prepare("UPDATE portal_contracts SET stato = ?, provvigione = ? WHERE line_key = 'r957'").run(stato, amount); return lines().at(-1)!.paid_before_reversal; };
+    assert.deepEqual([paidBefore('Stornato', -30), paidBefore('Stornato', -50), paidBefore('Pagato - stornato', -50), paidBefore('Pagato', 70), paidBefore('Attivo', 70), paidBefore('Stornato', -70)], [70, 70, 70, null, null, null]);
+    sqlite.exec('DELETE FROM portal_contracts WHERE portal_id = 925; DELETE FROM contracts WHERE client_id = 925; DELETE FROM clients WHERE id = 925; DELETE FROM portals WHERE id = 925');
+  });
   test('migrazione 20: righe del portale da controllare, nessuna tra quelle già lette', async () => {
     const { applyVersionedMigrations, checkSchema } = await import('../src/db/versions.js');
     const { sqlite } = await import('../src/db/connection.js');
@@ -1060,7 +1101,7 @@ describe('stati del portale', async () => {
   });
   test('gli storni non sono pagati né in arrivo', () => {
     groups(['Stornato', 'Storno provvigione', 'Pagato - stornato', 'PAGATO_STORNATO', 'Da restituire', 'Provvigione in restituzione', 'Recesso - stornato', 'Non pagato - stornato'].map((s) => [s, 'storno'] as [string, string]));
-    groups([['KO - stornato', 'ko']]);
+    groups([['KO - stornato', 'storno'], ['Ko stornato', 'storno'], ['KO - non stornato', 'ko'], ['Annullamento', 'ko'], ['Annullamento cliente', 'ko'], ['Senza annullamento', 'lavorazione']]);
   });
   test('negazioni e periodo di ripensamento restano in corso', () => {
     groups([['Non stornato', 'lavorazione'], ['Non annullato', 'lavorazione'], ['Pagato - non stornato', 'pagato'], ['Senza recesso, da fatturare', 'fatturare'], ['In attesa di ripensamento', 'lavorazione'],

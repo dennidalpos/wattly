@@ -364,7 +364,18 @@ try {
   check(reversalRefused.status === 400 && reversalRefused.body.field === 'commissionReversed' && noAmount.status === 400 && noAmount.body.field === 'commissionReversed' && words.status === 400 && words.body.field === 'commissionReversed',
     'storni: importo e data controllati, con il campo', JSON.stringify([reversalRefused.body, noAmount.body, words.body]));
   await put(fromFile.id, { commissionReversed: -20, reversalDate: '10/04/2026' });
-  check(contract(fromFile.id).commission_reversed === 20 && contract(fromFile.id).reversal_date === '2026-04-10', 'storni: corretti a mano', JSON.stringify(contract(fromFile.id)));
+  check(contract(fromFile.id).commission_reversed === 20 && contract(fromFile.id).reversal_date === '2026-04-10' && same(await figures(), expected(141, 57, 5)), 'storni: corretti a mano, il resto è pagato', JSON.stringify([contract(fromFile.id), await figures()]));
+  const listed = async (id) => (await T.call('GET', '/api/contracts')).body.contracts.find((k) => k.id === id);
+  const both = await listed(fromFile.id);
+  check(same([both.reversal?.reversed, both.reversal?.paid, both.commissionPaid], [20, 30, 50]) && (await listed(stays.id)).reversal === null, 'storni: in Contratti la parte ripresa e il resto', JSON.stringify(both));
+  // Storno di una parte da file: conta l'importo del file, senza importo tutto il pagato
+  const [part, whole] = [paidDeal(70, 'IT001E60000005'), paidDeal(9, 'IT001E60000006')];
+  const partial = await send(T, csvFile(['POD;Stato;Provvigione', `${part.pod};Pagato - stornato;-30`, `${whole.pod};Pagato - stornato;`]), `a:${east}`, { pod: 0, status: 1, commission: 2 }, meaning, false);
+  check(partial.body.updated === 2 && contract(part.id).commission_reversed === 30 && contract(part.id).reversal_date === today && contract(part.id).commission_paid === 70 && contract(whole.id).commission_reversed === 9
+    && same(await figures(), expected(181, 96, 5)), 'storni: da file, solo la parte ripresa', JSON.stringify([partial.body, contract(part.id), await figures()]));
+  const partCsv = String((await T.call('GET', '/api/io/export/csv')).body).split('\n').find((l) => l.includes(part.pod));
+  check(/"70"/.test(partCsv) && partCsv.includes(`"30";"${today}"`), 'storni: nell\'esportazione pagato e parte ripresa', partCsv);
+  sql((db) => db.prepare('DELETE FROM contracts WHERE id IN (?, ?)').run(part.id, whole.id));
   await put(fromFile.id, { commissionReversed: '' });
   check(contract(fromFile.id).commission_reversed === null && contract(fromFile.id).reversal_date === null && same(await figures(), expected(111, 37, 5)), 'storni: tolti a mano', JSON.stringify(await figures()));
 } catch (e) {

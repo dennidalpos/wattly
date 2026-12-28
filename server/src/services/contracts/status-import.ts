@@ -146,11 +146,11 @@ export function describeStatusFile(table: ParsedTable, user: AuthUser, key: stri
 /** Colonne della pratica che un file può cambiare. La scadenza solo se la calcola Wattly dall'attivazione. */
 const COLUMNS = {
   status: 'status', partnerOutcome: 'partner_outcome', koReason: 'ko_reason', portalKoReason: 'portal_ko_reason', commissionExpected: 'commission_expected',
-  commissionPaid: 'commission_paid', paymentDate: 'payment_date', activationDate: 'activation_date', expiryDate: 'expiry_date', crmContractCode: 'crm_contract_code'
+  commissionPaid: 'commission_paid', commissionReversed: 'commission_reversed', paymentDate: 'payment_date', activationDate: 'activation_date', expiryDate: 'expiry_date', crmContractCode: 'crm_contract_code'
 } as const;
 type Column = keyof typeof COLUMNS;
 /** Le colonne che cambiano le cifre di Provvigioni e Riepilogo. */
-const MONEY_FIELDS = new Set<Column>(['status', 'commissionExpected', 'commissionPaid', 'paymentDate']);
+const MONEY_FIELDS = new Set<Column>(['status', 'commissionExpected', 'commissionPaid', 'commissionReversed', 'paymentDate']);
 type Value = string | number | null;
 
 interface Contract extends Record<Column, Value> {
@@ -373,8 +373,10 @@ export function importStatuses(table: ParsedTable, o: StatusImportOptions): Stat
       put('koReason', reason);
       put('portalKoReason', reason);
     }
-    // Con uno storno l'importo della riga è quello ripreso, non una provvigione attesa: lo storno lo segna il database
-    if (portalGroup(text) !== 'storno') put((asked ?? status) === 'PAGATO' ? 'commissionPaid' : 'commissionExpected', read('commission', 'Provvigione', toAmount));
+    // Con uno storno l'importo della riga è quello ripreso, non una provvigione attesa. Senza importo lo storno di tutto il pagato lo segna il database
+    if (portalGroup(text) === 'storno') {
+      if ((asked ?? status) === 'KO' && !kept) put('commissionReversed', Math.abs(read('commission', 'Provvigione', toAmount) ?? 0) || null);
+    } else put((asked ?? status) === 'PAGATO' ? 'commissionPaid' : 'commissionExpected', read('commission', 'Provvigione', toAmount));
     put('paymentDate', read('paymentDate', 'Data pagamento', toDate));
     const activation = read('activationDate', 'Data attivazione', toDate);
     if (activation && activation !== c.activationDate) {
@@ -402,6 +404,7 @@ export function importStatuses(table: ParsedTable, o: StatusImportOptions): Stat
 
     if (!fields.length) return { ...result, action: 'invariata', changes: [], kept, warnings };
     sqlite.prepare(`UPDATE contracts SET ${fields.map((k) => `${COLUMNS[k]} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...fields.map((k) => next[k] ?? null), now, c.id);
+    if (next.commissionReversed) sqlite.prepare('UPDATE contracts SET reversal_date = COALESCE(reversal_date, ?) WHERE id = ?').run(today, c.id);
     // Stato, importi o pagamento cambiati: in Provvigioni e Riepilogo valgono questi, finché il portale non viene riletto
     if (fields.some((k) => MONEY_FIELDS.has(k))) sqlite.prepare('UPDATE contracts SET file_updated_at = ? WHERE id = ?').run(now, c.id);
     const type = ({ KO: 'KO', PAGATO: 'PAGAMENTO', ATTIVO: 'ATTIVAZIONE' } as Record<string, string>)[String(next.status)] || 'AGGIORNAMENTO_PORTALE';

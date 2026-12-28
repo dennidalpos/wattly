@@ -916,6 +916,11 @@ try {
       await p.see('stornata');
       await p.click('button', 'Modifica');
       await p.until("__t.field('Provvigione stornata €')?.value === '45.5' && /^\\d{4}-\\d\\d-\\d\\d$/.test(__t.field('Data storno')?.value)", 'storni: importo e data nella modifica della pratica');
+      // Ripresa solo una parte: l'elenco dice quanto è stornato e quanto resta pagato
+      await S.call('PUT', `/api/contracts/${open}`, { commissionReversed: 30 });
+      await p.goto(`${srv.base}/pratiche/contratti?status=KO`);
+      await p.see('stornata');
+      check(await p.eval("/30,00\\s€\\s*stornata\\s*15,50\\s€ pagata/.test(__t.text())"), 'storni: di una parte, in elenco anche il resto pagato', await p.eval('__t.text().slice(0, 900)'));
       check(p.errors.length === 0, 'storni: in elenco e nella modifica della pratica', p.errors[0]);
     }),
     group('Scheda raccolta dati', async () => {

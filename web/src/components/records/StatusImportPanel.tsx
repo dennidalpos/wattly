@@ -22,7 +22,7 @@ interface Outcome {
 interface Summary { rows: number; updated: number; statusChanges: number; kept: number; unchanged: number; skipped: number; outcomes: Outcome[] }
 
 const CHANGED: Record<string, string> = {
-  status: tr('Stato'), partnerOutcome: tr('Esito'), koReason: tr('Motivo KO'), commissionExpected: tr('Provvigione attesa'), commissionPaid: tr('Provvigione pagata'),
+  status: tr('Stato'), partnerOutcome: tr('Esito'), koReason: tr('Motivo KO'), commissionExpected: tr('Provvigione attesa'), commissionPaid: tr('Provvigione pagata'), commissionReversed: tr('Provvigione stornata'),
   paymentDate: tr('Data pagamento'), activationDate: tr('Data attivazione'), expiryDate: tr('Scadenza'), crmContractCode: tr('Codice pratica')
 };
 const valueText = (field: string, v: string | number | null): string => {

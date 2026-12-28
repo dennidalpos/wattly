@@ -14,14 +14,15 @@ const SUPPLY = `CASE
     ELSE '' END`;
 
 /**
- * Le righe del portale con `titolare`, l'agente di cui contano per chi vede tutto: la stessa regola per gli importi e per Oggi.
- * Sono le prime parti di una WITH, fino a `lette`; `where` (su `pc`) toglie le righe prima della scelta.
+ * Le righe del portale con `titolare`, l'agente di cui contano per chi vede tutto, e `conta`, se per lui la riga conta: la stessa regola per
+ * gli importi, per Oggi e per Stato sul portale. Sono le prime parti di una WITH, fino a `lette`; `where` (su `pc`) toglie le righe prima della scelta.
  */
 export const heldRows = (where = '1=1') => `
   indicate AS (
     -- indicata: la pratica della riga o, se è da controllare, quella che può essere la stessa
     SELECT pc.*, k.id as indicata, k.assigned_agent_id as seguita_da, COALESCE(k.commodity = 'DUAL', 0) as dual, ${SUPPLY} as tipo,
-           CASE WHEN pc.contract_id IS NOT NULL THEN k.status END as stato_pratica, CASE WHEN pc.contract_id IS NOT NULL THEN k.file_updated_at END as file_updated_at
+           CASE WHEN pc.contract_id IS NOT NULL THEN k.status END as stato_pratica, CASE WHEN pc.contract_id IS NOT NULL THEN k.file_updated_at END as file_updated_at,
+           CASE WHEN pc.contract_id IS NOT NULL THEN k.commission_paid END as pagata_pratica
     FROM portal_contracts pc LEFT JOIN contracts k ON k.id = COALESCE(pc.contract_id, pc.check_contract_id)
     WHERE ${where}
   ), fornite AS (
@@ -31,7 +32,7 @@ export const heldRows = (where = '1=1') => `
            contract_id IS NOT NULL OR (dual AND tipo <> '' AND MAX(contract_id IS NOT NULL) OVER (PARTITION BY indicata, portal_id, user_id)
              AND NOT MAX(contract_id IS NOT NULL) OVER (PARTITION BY indicata, portal_id, user_id, tipo)) as sua
     FROM indicate
-  ), lette AS (
+  ), scelte AS (
     SELECT *, CASE WHEN contract_id IS NULL THEN user_id ELSE FIRST_VALUE(user_id) OVER (PARTITION BY indicata, portal_id, sua, fornitura
              ORDER BY user_id = seguita_da DESC, last_seen_at DESC, id DESC) END as titolare,
            MAX(last_seen_at) OVER (PARTITION BY contract_id, user_id) as letta,
@@ -39,6 +40,8 @@ export const heldRows = (where = '1=1') => `
            contract_id IS NOT NULL AND pod_pdr IS NOT NULL AND COALESCE(portal_group(stato), '') <> 'storno' AND last_seen_at < FIRST_VALUE(first_seen_at) OVER (
              PARTITION BY contract_id, portal_id, user_id, pod_pdr, LOWER(tipologia) ORDER BY last_seen_at DESC, id DESC) as sostituita
     FROM fornite
+  ), lette AS (
+    SELECT *, user_id = titolare AND NOT sostituita as conta FROM scelte
   )`;
 
 /**
@@ -49,12 +52,15 @@ export const heldRows = (where = '1=1') => `
  * loro posto; una senza righe conta anche con il modulo acceso, finché il portale non viene letto di nuovo.
  * Una pratica non si conta mai due volte; le bozze sono escluse, e così le pratiche chiuse o superate mai pagate:
  * quell'importo non arriverà più.
- * Una pratica con una provvigione stornata conta solo tra gli storni, con importo e data suoi: né lei né le sue righe
- * del portale stanno tra pagate o KO. Lo storno è sempre un importo positivo, anche se il portale lo scrive negativo.
+ * Uno storno conta per la parte ripresa, sempre positiva anche se il portale la scrive negativa; ciò che era stato pagato in più resta pagato.
+ * Senza un importo è tutto il pagato. Una pratica segnata stornata conta con importo e data suoi, al posto delle sue righe del portale.
+ * Fa eccezione una luce e gas con la riga di tutte e due le forniture, se almeno una è stornata o KO: ogni riga conta da sé, perché una può essere
+ * ripresa e l'altra pagata. Chiuse tutte e due, vale però l'importo corretto a mano sulla pratica (diverso da quelli che si ricavano dalle righe).
  * Dopo un cambio di agente una pratica può avere le righe di più agenti dello stesso portale: per chi vede tutto conta solo quella
  * dell'agente che la segue oggi o, se non ne ha, quella letta per ultima; le righe di uno stesso agente contano tutte. In una pratica
  * luce e gas si sceglie per la luce e per il gas, non per POD/PDR: un codice corretto dal portale è sempre la stessa fornitura.
- * Con `agentId` si guardano solo le righe di quell'agente: chi ha passato il cliente continua a vedere quanto gli paga il suo portale.
+ * Con `agentId` si guardano solo le righe di quell'agente: chi ha passato il cliente continua a vedere quanto gli paga il suo portale, anche se
+ * la pratica è poi stornata al nuovo agente.
  * Una riga da controllare è quasi certamente la pratica indicata: non conta se quella ha già un importo pagato o in arrivo nello stesso
  * elenco, per la stessa fornitura. Se è KO, stornata o senza importo la riga è l'unica cifra, e conta.
  * Gli importi sono al centesimo già qui, così le somme delle parti danno sempre il totale.
@@ -64,38 +70,69 @@ export const commissionRows = (agentId: number | null) => `
     SELECT contract_id as id FROM lette
     WHERE file_updated_at IS NOT NULL AND stato_pratica <> 'BOZZA' AND user_id = titolare
     GROUP BY contract_id HAVING MAX(file_updated_at) > MAX(last_seen_at)
+  ), pagate_prima AS (
+    -- Quanto pagava una riga prima dello storno. Se non è scritto lì e la riga è l'unica della pratica, lo dice la pratica
+    SELECT *, portal_group(stato) as gruppo, NULLIF(ABS(ROUND(provvigione, 2)), 0) as scritto,
+           ROUND(COALESCE(paid_before_reversal, CASE WHEN COUNT(*) OVER (PARTITION BY contract_id) = 1 THEN pagata_pratica END), 2) as prima
+    FROM lette
+  ), cifre AS (
+    SELECT *, COALESCE(scritto, prima) as ripreso FROM pagate_prima
+  ), a_righe AS (
+    -- Luce e gas segnata stornata, con le due righe e una almeno stornata o KO: conta ogni riga. Vale invece la pratica se una fornitura è ancora viva
+    -- ma qualcuno l'ha messa KO dopo l'ultima lettura o se, chiuse tutte e due, ha un importo che le righe non danno: è scritto a mano
+    SELECT c.id FROM contracts c JOIN (
+      SELECT contract_id, MIN(COALESCE(gruppo IN ('ko', 'storno'), 0)) as chiusa, MAX(gruppo = 'storno' AND ripreso IS NULL) as senza_importo
+      FROM cifre WHERE conta AND contract_id IS NOT NULL AND fornitura <> ''
+      GROUP BY contract_id HAVING COUNT(DISTINCT fornitura) = 2 AND MAX(COALESCE(gruppo IN ('ko', 'storno'), 0))
+    ) d ON d.contract_id = c.id
+    WHERE c.commission_reversed IS NOT NULL AND CASE WHEN NOT d.chiusa THEN c.status <> 'KO' OR COALESCE(c.updated_at <= c.portal_synced_at, 1)
+      ELSE NOT COALESCE(d.senza_importo, 0) AND (
+        ROUND(c.commission_reversed, 2) IN (ROUND(COALESCE(c.commission_paid, 0), 2), ROUND(COALESCE(c.commission_expected, 0), 2))
+          OR EXISTS (SELECT 1 FROM cifre r WHERE r.contract_id = c.id GROUP BY r.user_id
+            HAVING ROUND(c.commission_reversed, 2) IN (MIN(r.scritto), MAX(r.scritto), ROUND(SUM(r.scritto), 2)))) END
   ), stornate AS (
-    SELECT id FROM contracts WHERE commission_reversed IS NOT NULL AND status <> 'BOZZA'
+    -- pagata: di chi la segue, quando la pratica può avere quello di un altro agente o di una sola delle due forniture
+    SELECT c.id, ABS(ROUND(c.commission_reversed, 2)) as ripreso, ROUND(CASE WHEN x.contract_id IS NULL THEN c.commission_paid ELSE x.prima END, 2) as pagata
+    FROM contracts c LEFT JOIN (
+      SELECT contract_id, SUM(CASE WHEN conta THEN paid_before_reversal END) as prima FROM cifre WHERE contract_id IS NOT NULL
+      GROUP BY contract_id HAVING MAX(conta AND gruppo = 'storno') AND (COUNT(DISTINCT user_id) > 1 OR COUNT(DISTINCT fornitura) > 1)
+    ) x ON x.contract_id = c.id
+    WHERE c.commission_reversed IS NOT NULL AND c.status <> 'BOZZA' AND (c.id IN (SELECT id FROM da_file) OR c.id NOT IN (SELECT id FROM a_righe))
+  ), parti AS (
+    -- Uno storno di una parte fa due cifre: la parte ripresa e il resto, che è ancora pagato
+    SELECT 0 as resto UNION ALL SELECT 1
   ), tutte AS (
     SELECT user_id, gestore, ragione_sociale as cliente, stato,
-           CASE WHEN portal_group(stato) = 'storno' THEN ABS(ROUND(provvigione, 2)) ELSE ROUND(provvigione, 2) END as importo,
+           CASE WHEN resto THEN ROUND(prima - ripreso, 2) WHEN gruppo = 'storno' THEN ripreso ELSE ROUND(provvigione, 2) END as importo,
            -- Per uno storno conta il giorno in cui lo stato è cambiato; la data di pagamento è quella di prima
-           CASE WHEN portal_group(stato) = 'storno' THEN COALESCE(date(status_changed_at, 'localtime'), data_pagamento) ELSE data_pagamento END as data_pagamento,
-           portal_group(stato) as gruppo, ${portalRowOrigin('lette')} as origine, contract_id as pratica,
+           CASE WHEN gruppo = 'storno' AND NOT resto THEN COALESCE(date(status_changed_at, 'localtime'), data_pagamento) ELSE data_pagamento END as data_pagamento,
+           CASE WHEN resto THEN 'pagato' ELSE gruppo END as gruppo, ${portalRowOrigin('cifre')} as origine, contract_id as pratica,
            CASE WHEN contract_id IS NULL THEN indicata END as da_controllare, fornitura
-    FROM lette
+    FROM cifre JOIN parti ON NOT resto OR (gruppo = 'storno' AND prima > ripreso)
     WHERE ${agentId === null ? 'user_id = titolare' : `user_id = ${Number(agentId)}`} AND NOT sostituita
-      AND (contract_id IS NULL OR (contract_id NOT IN (SELECT id FROM stornate)
+      AND (contract_id IS NULL OR ((${agentId === null ? '' : `seguita_da <> ${Number(agentId)} OR `}contract_id NOT IN (SELECT id FROM stornate))
         AND CASE WHEN user_id = titolare THEN contract_id NOT IN (SELECT id FROM da_file)
           ELSE stato_pratica = 'BOZZA' OR COALESCE(file_updated_at, '') <= letta END))
     UNION ALL
     SELECT c.assigned_agent_id, c.supplier_name, (SELECT cl.display_name FROM clients cl WHERE cl.id = c.client_id), NULL,
-           ROUND(CASE WHEN c.commission_reversed IS NOT NULL THEN ABS(c.commission_reversed)
+           ROUND(CASE WHEN resto THEN s.pagata - s.ripreso WHEN s.id IS NOT NULL THEN s.ripreso
                 WHEN c.status = 'PAGATO' THEN COALESCE(c.commission_paid, c.commission_expected)
                 WHEN c.status <> 'KO' AND c.commission_paid > 0 THEN c.commission_paid
                 ELSE c.commission_expected END, 2),
-           CASE WHEN c.commission_reversed IS NOT NULL THEN c.reversal_date ELSE c.payment_date END,
-           CASE WHEN c.commission_reversed IS NOT NULL THEN 'storno'
+           CASE WHEN s.id IS NOT NULL AND NOT resto THEN c.reversal_date ELSE c.payment_date END,
+           CASE WHEN resto THEN 'pagato' WHEN s.id IS NOT NULL THEN 'storno'
                 WHEN c.status = 'KO' THEN 'ko'
                 WHEN c.status = 'PAGATO' OR c.commission_paid > 0 THEN 'pagato'
                 WHEN c.status = 'DA_FATTURARE' THEN 'fatturare'
                 ELSE 'lavorazione' END, ${contractOrigin('c')}, c.id, NULL, ''
     FROM contracts c
+    LEFT JOIN stornate s ON s.id = c.id
+    JOIN parti ON NOT resto OR s.pagata > s.ripreso
     LEFT JOIN agent_mandates m ON m.id = c.mandate_id
     LEFT JOIN agencies a ON a.id = m.agency_id
     LEFT JOIN portals p ON p.id = a.portal_id
-    WHERE c.status <> 'BOZZA'${agentId === null ? '' : ` AND c.assigned_agent_id = ${Number(agentId)}`} AND (c.commission_reversed IS NOT NULL OR (
-      NOT (c.status IN ('CHIUSO', 'SUPERATO') AND COALESCE(c.commission_paid, 0) <= 0)
+    WHERE c.status <> 'BOZZA'${agentId === null ? '' : ` AND c.assigned_agent_id = ${Number(agentId)}`} AND (s.id IS NOT NULL OR (
+      c.commission_reversed IS NULL AND NOT (c.status IN ('CHIUSO', 'SUPERATO') AND COALESCE(c.commission_paid, 0) <= 0)
         AND (m.id IS NOT NULL OR c.commission_paid IS NOT NULL OR c.commission_expected IS NOT NULL)
         AND (c.id IN (SELECT id FROM da_file)
           OR (NOT EXISTS (SELECT 1 FROM portal_contracts pc WHERE pc.contract_id = c.id)
@@ -105,13 +142,27 @@ export const commissionRows = (agentId: number | null) => `
   ), con_importo AS (
     SELECT DISTINCT pratica, fornitura FROM tutte WHERE pratica IS NOT NULL AND gruppo IN ('pagato', 'fatturare', 'lavorazione') AND importo <> 0
   ), righe AS (
-    -- Fornitura '': tutta la pratica, da una parte o dall'altra
-    SELECT * FROM tutte WHERE da_controllare IS NULL OR CASE WHEN fornitura = '' THEN da_controllare NOT IN (SELECT pratica FROM con_importo)
-      ELSE da_controllare NOT IN (SELECT pratica FROM con_importo WHERE fornitura = '') AND da_controllare || fornitura NOT IN (SELECT pratica || fornitura FROM con_importo) END
+    -- Fornitura '': tutta la pratica, da una parte o dall'altra. Un solo riferimento a con_importo: ognuno rifarebbe l'analisi di tutto quanto sopra
+    SELECT * FROM tutte t WHERE da_controllare IS NULL
+      OR NOT EXISTS (SELECT 1 FROM con_importo k WHERE k.pratica = t.da_controllare AND (t.fornitura = '' OR k.fornitura IN ('', t.fornitura)))
   )`;
 
 /** Filtro sulle `righe` per il portale o mandato scelto. */
 export const commissionFilter = (scope: Scope) => (scope ? ` AND origine = '${scope}'` : '');
+
+export interface ReversedFigures { paid: number; expected: number; reversed: number; date: string | null }
+/** Le pratiche con uno storno e le loro cifre, le stesse di Provvigioni: servono a Contratti e alle esportazioni, che elencano le pratiche. */
+export function reversedContracts(agentId: number | null): Map<number, ReversedFigures> {
+  const rows = sqlite
+    .prepare(
+      `${commissionRows(agentId)}
+       SELECT pratica, ROUND(TOTAL(importo) FILTER (WHERE gruppo = 'pagato'), 2) as paid, ROUND(TOTAL(importo) FILTER (WHERE gruppo IN ('fatturare', 'lavorazione')), 2) as expected,
+         ROUND(TOTAL(importo) FILTER (WHERE gruppo = 'storno'), 2) as reversed, MAX(data_pagamento) FILTER (WHERE gruppo = 'storno') as date
+       FROM righe WHERE pratica IS NOT NULL GROUP BY pratica HAVING MAX(gruppo = 'storno')`
+    )
+    .all() as unknown as Array<ReversedFigures & { pratica: number }>;
+  return new Map(rows.map(({ pratica, ...figures }) => [pratica, figures]));
+}
 
 /** Pagato, in arrivo (da fatturare + in lavorazione) e stornato, in totale; il pagato anche per fornitore, per il Riepilogo. */
 export function commissionSummary(agentId: number | null, scope: Scope = null): { paid: number; expected: number; reversed: number; lastReversal: string | null; paidBySupplier: Map<string, number> } {
