@@ -3700,7 +3700,7 @@ try {
       await p.until("document.documentElement.dataset.theme === 'dark'", 'tema scuro');
       await p.goto(`${srv.base}/impostazioni/crediti`);
       check(await p.eval("document.documentElement.dataset.theme === 'dark'"), 'tema scuro ricordato');
-      check(await p.eval("[...document.querySelectorAll('main tbody tr')].slice(0, 3).map((r) => r.cells[0].textContent.trim()).join()") === 'Node.js,OpenStreetMap,SQLite', 'crediti: prima la piattaforma');
+      check(await p.eval("[...document.querySelectorAll('main tbody tr')].slice(0, 4).map((r) => r.cells[0].textContent.trim()).join()") === 'Electron,Node.js,OpenStreetMap,SQLite', 'crediti: prima la piattaforma');
       // Riferimenti: la voce chiesta nell'indirizzo, con i testi ufficiali che si aprono a parte
       for (const [w, h, m] of [[390, 780, true], [1280, 800, false]]) {
         await p.size(w, h, 1, m);

@@ -798,12 +798,21 @@ async function troubles() {
   // Il server si chiude da solo, senza errori, e un altro programma prende la sua porta
   await app.goto('/clienti');
   const slow = await halfRequest(w.port);
-  await app.in("P.child.send({ wattly: 'close' })");
-  await until('porta libera', async () => !(await w.health()));
   const got = [];
   const impostor = http.createServer((r, a) => { got.push(`${r.method} ${r.url} ${r.headers.cookie ?? ''}`); a.setHeader('Content-Type', 'text/html'); a.end('<title>FALSO</title>'); });
   impostor.on('upgrade', (r, s) => { got.push(`ws ${r.url}`); s.destroy(); });
-  await new Promise((r) => { impostor.listen(w.port, '127.0.0.1', () => { r(undefined); }); });
+  // La prende appena è libera, mentre la pagina continua a chiedere e Wattly.exe, come su un PC lento, sa in ritardo che il server si chiude:
+  // nemmeno una richiesta partita all'ultimo momento deve arrivargli
+  await app.page("setInterval(() => { fetch('/api/clients?giro').catch(() => 0); }, 3); 1");
+  await app.in(`const heard = P.child.listeners('message');
+    P.child.removeAllListeners('message');
+    P.child.on('message', (m) => { setTimeout(() => { heard.forEach((f) => f(m)); }, 300); });
+    P.child.send({ wattly: 'close' })`);
+  const taken = () => new Promise((r) => {
+    impostor.once('error', () => { r(false); });
+    impostor.listen(w.port, '127.0.0.1', () => { r(true); });
+  });
+  for (const end = Date.now() + 60_000; !(await taken()) && Date.now() < end;) await pause(1);
   const tip = await app.in('return P.tip');
   await app.page(`fetch('/api/clients').catch(() => 0); try { new WebSocket('ws://127.0.0.1:${w.port}/x'); } catch {} const a = document.createElement('a'); a.href = '/pratiche'; a.target = '_blank'; document.body.append(a); a.click(); 1`);
   await pause(1500);

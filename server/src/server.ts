@@ -49,7 +49,7 @@ import { startReminderScheduler } from './services/system/reminders.js';
 import { startBackupScheduler } from './services/system/backup.js';
 import { refuseRestart } from './services/system/restore.js';
 import { recordRestore, restoreArrived } from './services/system/restore-outcome.js';
-import { INSTANCE, listenToLauncher, tellLauncher } from './services/system/launcher.js';
+import { countWindowRequest, INSTANCE, listenToLauncher, tellClosing, tellLauncher } from './services/system/launcher.js';
 import { ensureUniversalTemplates, templatesReady } from './services/documents/pdf-templates.js';
 import { listenMessage } from './listen-address.js';
 import { checkPort, HOST, PORT } from './port.js';
@@ -84,7 +84,7 @@ const hurried = new Promise<void>((resolve) => { hurry = resolve; });
 async function shutdown(exitCode = 0) {
   if (closing) return;
   closing = true;
-  void tellLauncher({ wattly: 'closing', restarting: exitCode !== 0 });
+  const told = tellClosing(exitCode !== 0);
   console.log(exitCode ? '[Wattly] Chiusura in corso, poi Wattly riparte' : '[Wattly] Chiusura in corso');
   try { orderlyStop(); } catch (e) { console.error('[Moduli]', (e as Error).message); }
   trialStopped(DATA_DIR);
@@ -96,6 +96,7 @@ async function shutdown(exitCode = 0) {
   if (server) {
     const running = server;
     const wait = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
+    await Promise.race([told, hurried]);
     running.keepAliveTimeout = 1; // finita l'ultima richiesta la connessione si chiude, non resta aperta ad aspettarne altre
     await Promise.race([new Promise<void>((resolve) => { running.close(() => resolve()); }), wait(10_000), hurried]);
     running.closeAllConnections();
@@ -206,6 +207,7 @@ async function bootstrap() {
   const useHttps = fs.existsSync(pfxPath);
   const secure = useHttps ? { pfx: fs.readFileSync(pfxPath), passphrase } : null;
   server = secure ? https.createServer(secure, app) : http.createServer(app);
+  server.on('request', countWindowRequest);
   // La finestra della versione installata accetta solo questo certificato (desktop/finestra.mjs): di solito Windows non lo conosce
   const certificate = secure ? localCertificate(secure) : undefined;
   // Dopo 5 secondi (il valore di Node) il server chiude una connessione ferma: se la richiesta successiva parte in quel momento, si perde

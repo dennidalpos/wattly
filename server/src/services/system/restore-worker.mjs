@@ -206,12 +206,10 @@ function sameFiles(a, b, which = () => true) {
       && fs.readFileSync(path.join(a, x.f)).equals(fs.readFileSync(path.join(b, x.f))));
   } catch { return false; }
 }
-/** Ciò che tutti i moduli possono usare: file sciolti e librerie accanto a loro. Quelli che Wattly riscrive a ogni avvio non contano (plugins/loader.ts). */
-const shared = (f) => {
-  const [first, second, ...more] = f.toLowerCase().split(path.sep);
-  if (second === undefined) return first !== 'package.json';
-  return first === 'node_modules' && !(second === 'wattly' && more.length > 0);
-};
+/** I file che Wattly riscrive a ogni avvio accanto ai moduli (plugins/loader.ts), e tutto ciò che sta al loro posto: dalla copia non si prende. */
+const REWRITTEN = /^(package\.json|node_modules[\\/]wattly)([\\/]|$)/i;
+/** Ciò che tutti i moduli possono usare: file sciolti e librerie accanto a loro. */
+const shared = (f) => !REWRITTEN.test(f) && (!f.includes(path.sep) || f.toLowerCase().startsWith(`node_modules${path.sep}`));
 /**
  * I moduli sono programmi, e una copia può averla preparata chiunque scriva nella sua cartella: resta acceso solo quello acceso anche adesso,
  * con gli stessi file di quello in uso.
@@ -267,7 +265,7 @@ async function prepare(job) {
 
   const found = listCopies(folder).find((c) => c.name === job.copy);
   if (!found) throw new Refused('gone');
-  const folders = sourceFolders(folder);
+  const folders = sourceFolders(folder).map((x) => (x.name === 'moduli' ? { ...x, files: x.files.filter(({ f }) => !REWRITTEN.test(f)) } : x));
   const https = path.join(job.data, 'https');
   if (realFolder(https)) folders.push({ name: 'https', dir: https, files: [...filesIn(https)] });
   const total = found.bytes + folders.reduce((n, x) => n + x.files.reduce((m, y) => m + y.bytes, 0), 0);

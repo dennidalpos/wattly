@@ -84,7 +84,7 @@ export function ServerNotice() {
           <h2 id="restart-title" className="text-lg font-semibold">{state === 'late' ? tr('Wattly non è ancora ripartito') : tr('Wattly si sta riavviando…')}</h2>
           <p className="text-slate-600">
             {state === 'late'
-              ? tr('Vai al PC su cui gira. Se la finestra di Wattly è chiusa, riaprilo come fai di solito; se è aperta, leggi che cosa dicono le ultime righe.')
+              ? tr('Vai al PC su cui gira e apri Wattly come fai di solito: riparte, oppure la sua finestra dice che cosa non va.')
               : tr('Di solito bastano pochi secondi.')}{' '}
             {tr('Questa pagina si ricarica da sola appena Wattly risponde.')}
           </p>

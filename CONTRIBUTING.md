@@ -31,7 +31,7 @@ other than 3000.
   (a browser folder still held open is tried again for 15 seconds). If browser waits time out,
   run it again with a lower `VERIFICA_PARALLELE`. If the browser closes or a page crashes, the test stops at once with `browser chiuso` or `pagina del browser caduta`.
 - `desktop/` is the Windows window of the installed version (Electron). Sources run without it. `tests/desktop_e2e.mjs` needs Electron: extract the official
-  `electron-v…-win32-x64.zip` in a folder outside the project and put its path in `WATTLY_ELECTRON`; without it the check is skipped and says so. The Setup does not include this window yet: it comes with 1.5.0.
+  `electron-v…-win32-x64.zip` in a folder outside the project and put its path in `WATTLY_ELECTRON`; without it the check is skipped and says so. The Setup includes this window from 1.5.0.
 - The GitHub runners use Windows in English: a check on a text that follows the Windows language (the start window, `scripts/windows/avvia_installato.mjs`) must accept both.
 - A red GitHub run can depend on time alone. Read the failed step and compare its duration with the last green runs; if the commit does not touch that part, run the failed job again on the
   same commit, and write down what failed. Do not raise a time limit or repeat a request in the test without knowing the cause.
@@ -115,6 +115,10 @@ At every public version check again the links and texts in `shared/src/sources.t
 The installer trial scripts (`installer/prova_*.ps1`) are only for the temporary GitHub runners: they install and remove the app and stop the Windows
 desktop, so that sign-in does not start Wattly during the trial. Do not run them on your own PC. A wait that times out lists the Node processes and
 what started them.
+
+`installer/prepara_pacchetto.mjs` takes two folders: Node.js for Windows, then Electron for Windows. The Electron version and its SHA256 values are pinned in
+both `ci.yml` and `release.yml`: change them together. A new Electron version may also need changes to the file list in `installer/controlla_pacchetto.mjs`
+and to `FUSES` in `desktop/prepara.mjs`.
 
 Actions in the workflows are pinned by commit, with the version in a comment: when you update one, change both, in `ci.yml` and `release.yml`.
 

@@ -235,9 +235,10 @@ async function sources() {
         await until('server acceso', w.health);
       }
     });
-    // La X della finestra: una richiesta lasciata a metà si aspetta 2 secondi, non 10. Il tempo è quello scritto dal programma nel registro
+    // La X della finestra: una richiesta lasciata a metà si aspetta 2 secondi, non 10. Il tempo è quello scritto dal programma nel registro.
+    // La richiesta finita in corsa, nel primo riavvio, dura almeno mezzo secondo
     const waits = [...w.log().matchAll(/\[Wattly\] Chiuso \(richieste (\d+) ms/g)].map((m) => Number(m[1]));
-    check(Math.max(...waits) >= 1000 && Math.max(...waits) < 6000, 'chiusura con la X durante un riavvio: non aspetta le richieste oltre il tempo che Windows concede', waits.join());
+    check(Math.max(...waits) >= 500 && Math.max(...waits) < 6000, 'chiusura con la X durante un riavvio: non aspetta le richieste oltre il tempo che Windows concede', waits.join());
     await w.start();
     w.proc.send('SIGINT');
     const end = await w.stopped(w.pids().length);

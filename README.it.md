@@ -45,26 +45,38 @@ laterale e nella pagina di accesso, dove una rete elettrica con i punti in legge
 I numeri del menu, visibili con la sezione *Pratiche* aperta, sono le forniture da ricontattare (accanto a *Scadenzario*) e le pratiche KO (accanto a *Contratti*, oppure a *Stato sul portale* se arrivano tutte dal portale), gli stessi di *Oggi*. Comprendono gli storni che ci sono solo sul portale, senza pratica: *Contratti* e *Stato sul portale* dicono quanti sono e portano a vederli. La barra in alto tiene a portata di mano la ricerca, **Nuovo** (cliente, anche da bolletta), **Aspetto** (tema, colore, testo, righe e larghezza, con ripristino), gli **Avvisi** (forniture da ricontattare, pratiche KO, portali con l'ultimo aggiornamento non riuscito) e il menu dell'utente (account, preferenze, lingua, uscita). **Cerca** (`Ctrl+K`)
 trova clienti, forniture, pratiche e pagine da qualsiasi punto, tra ciò che l'utente può vedere.
 Contratti, Scadenzario e *Offerte e CTE* tengono in vista i filtri principali e gli altri nel pannello *Filtri*, dove su telefono stanno tutti. L'elenco si aggiorna mentre si scrive nella ricerca. **Impostazioni → Informazioni e crediti** riporta versione, sviluppatore, licenza e le librerie
-open source usate, con versione e licenza; l'amministratore vi trova **Riavvia Wattly** (dalla versione 1.5.0, non ancora pubblicata: tutti perdono la connessione per qualche secondo).
+open source usate, con versione e licenza; l'amministratore vi trova **Riavvia Wattly** (tutti perdono la connessione per qualche secondo).
 
 ## Avvio (PC server d'ufficio)
 
 ### Con l'installatore (Windows)
 
 1. Scaricare `Wattly-<versione>-Setup.exe` dall'[ultima versione pubblicata](https://github.com/dennidalpos/wattly/releases/latest) ed eseguirlo.
-   Servono Windows 10 o 11 a 64 bit e nessun diritto di amministratore; Node.js è incluso.
+   Servono Windows 10 o 11 a 64 bit e nessun diritto di amministratore; tutto ciò che serve, anche Node.js, è incluso.
 2. L'installatore non ha un certificato a pagamento, quindi Windows può mostrare «PC protetto da Windows» con **autore sconosciuto**: scegliere
    **Ulteriori informazioni → Esegui comunque**. Scaricarlo solo da questa pagina; per controllare il file, confrontare il risultato di
    `Get-FileHash .\Wattly-<versione>-Setup.exe` (PowerShell) con il file `.sha256` accanto.
-3. Wattly parte in una finestra ridotta a icona e apre il browser su `http://localhost:3000`; dai PC dei colleghi `http://<IP-DEL-SERVER>:3000`.
+3. Wattly si apre nella [sua finestra](#la-finestra-di-wattly); dai PC dei colleghi si usa il browser, su `http://<IP-DEL-SERVER>:3000`.
    La prima volta Windows chiede di consentire Node.js sulla rete privata: confermare.
-4. Nel menu Start ci sono *Wattly*, *Chiudi Wattly* e *Dati di Wattly*. Anche chiudendo la finestra ridotta a icona Wattly si spegne. Per farlo partire
-   da solo all'accesso a Windows, spuntare la casella nell'installatore (per cambiare idea basta eseguirlo di nuovo).
+4. Nel menu Start ci sono *Wattly*, *Chiudi Wattly* e *Dati di Wattly*. Per far partire Wattly da solo all'accesso a Windows, spuntare la casella
+   nell'installatore (per cambiare idea basta eseguirlo di nuovo): compare solo l'icona accanto all'orologio, senza finestra.
 
 Il programma è in `%LOCALAPPDATA%\Programs\Wattly`, i dati in `%LOCALAPPDATA%\Wattly\data`. **Per aggiornare** si esegue il Setup della versione nuova,
 che prima chiude Wattly in modo ordinato. Dopo, ricaricare le pagine rimaste aperte nel browser (F5). Aggiornamento e disinstallazione non toccano i dati: per eliminarli si cancella a mano `%LOCALAPPDATA%\Wattly`.
+La disinstallazione toglie anche `%LOCALAPPDATA%\Wattly\finestra`: posizione della finestra, accesso e memoria delle pagine viste, come quella di un browser.
 Ogni utente di Windows ha la propria installazione e i propri dati. Per passare da una copia dei sorgenti, chiudere Wattly e copiare il contenuto della sua
 cartella `data` in `%LOCALAPPDATA%\Wattly\data`; l'installatore non contiene [moduli](#moduli).
+
+### La finestra di Wattly
+
+Nella versione installata, *Wattly* nel menu Start o sul desktop apre Wattly in una finestra sua, sul PC su cui gira. I colleghi continuano a usare il browser.
+
+- **La X chiude solo la finestra.** Wattly resta acceso per i colleghi e la sua icona rimane accanto all'orologio (a volte dietro la freccetta). La prima volta un avviso lo spiega.
+- **L'icona**: un clic riapre la finestra; con il tasto destro ci sono *Apri*, *Riavvia* ed *Esci*. Anche aprendo di nuovo *Wattly* la finestra torna in primo piano.
+- **Per spegnere Wattly per tutti**: *Esci* sull'icona, oppure *Chiudi Wattly* nel menu Start. Nei primi minuti dopo un avvio la chiusura può durare fino a un minuto. Dopo *Esci* si rientra con utente e password.
+- **Nella finestra**: prima di chiudere con modifiche non salvate lo chiede. I collegamenti ad altri siti si aprono nel browser abituale e per i file scaricati chiede dove salvarli. `F5` ricarica, `Ctrl+P` stampa,
+  `Ctrl` con `+` o `-` cambia la grandezza, `F11` va a schermo intero, `Alt` mostra il menu.
+- **Se Wattly si ferma o non parte**, un avviso dice perché, con *Riprova* e un pulsante che apre i registri.
 
 ### Dai sorgenti
 
@@ -96,7 +108,7 @@ Senza certificato il gestionale usa `http://`: in rete locale le password viaggi
 Per cifrare: eseguire una volta `scripts/windows/crea_certificato_https.ps1` (crea `data/https/certificato.pfx`), poi riavviare.
 Da quel momento l'indirizzo è `https://<IP-DEL-SERVER>:3000`; il browser avvisa che il certificato non è
 riconosciuto: si può installare `data/https/certificato.cer` sui PC dei colleghi
-(«Autorità di certificazione radice attendibili») per togliere l'avviso. In alternativa si può indicare
+(«Autorità di certificazione radice attendibili») per togliere l'avviso. La finestra di Wattly sul PC server lo accetta da sola. In alternativa si può indicare
 un certificato proprio con le variabili `HTTPS_PFX` e `HTTPS_PASSPHRASE`.
 Un certificato creato con la versione 1.3.2 o precedente può non essere accettato su un indirizzo con l'IP: rieseguire lo script e installare il nuovo `certificato.cer` sui PC dei colleghi.
 Nella versione installata il certificato va in `%LOCALAPPDATA%\Wattly\data\https` e lo script si esegue così:
@@ -116,7 +128,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
   I database messi a mano nella sua cartella `db` non si contano e non vengono tolti. Se l'installazione ha cartelle private fuori da Git
   (`server/src/private`, `tests/private`, `docs/private`, `documentazione`), vengono copiate in `privato/<data>` nei giorni in cui cambiano.
 - **Chi le può scaricare**: il permesso *Copie di sicurezza* dà accesso al database intero, quindi ai dati di tutti i clienti: va dato solo a chi può vederli.
-- **Ripristino dalla pagina** (dalla versione 1.5.0, non ancora pubblicata): in **Impostazioni → Copie di sicurezza → Ripristina una copia**, solo per l'Amministratore e con la sua password. Si sceglie una copia
+- **Ripristino dalla pagina**: in **Impostazioni → Copie di sicurezza → Ripristina una copia**, solo per l'Amministratore e con la sua password. Si sceglie una copia
   della cartella impostata, o di un'altra del PC su cui gira Wattly scrivendone il percorso. Wattly salva prima i dati di adesso, poi si riavvia con quelli della copia e tutti rientrano.
   I dati di prima restano accanto, in `data_prima_del_ripristino_<data>`; se la copia non si apre tornano da soli. Avvisi email e letture automatiche dei portali aspettano che
   l'Amministratore legga l'esito. Un modulo resta acceso solo se lo è adesso e nella copia ha gli stessi file: gli altri tornano spenti. Per tornare indietro si ripristina la copia fatta appena prima. Cartella delle copie e certificato HTTPS restano quelli di adesso.
@@ -135,7 +147,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
 I dati di una versione precedente si aprono con quella nuova: al primo avvio Wattly adegua da solo la struttura del database e scrive la versione nel registro.
 
 1. In **Impostazioni → Copie di sicurezza** premere *Esegui copia ora* e controllare che finisca senza errori.
-2. Chiudere Wattly e installare la versione nuova. Sullo stesso PC i dati restano al loro posto: non serve ripristinarli.
+2. Installare la versione nuova: il Setup chiude Wattly da solo (dai sorgenti, chiuderlo prima). Sullo stesso PC i dati restano al loro posto: non serve ripristinarli.
 3. Solo su un altro PC, o su un'installazione vuota: ripristinare la copia dalla pagina, indicando la sua cartella, oppure con lo script qui sopra prima di avviare.
 4. Avviare e controllare che clienti e pratiche ci siano tutti.
 
@@ -144,7 +156,7 @@ Prima di adeguare dati già in uso, Wattly salva da solo una copia del database 
 Se è l'aggiornamento a non riuscire, i dati restano com'erano: Wattly non parte e dice perché e che cosa fare.
 Il backup giornaliero e lo script di ripristino non usano questa cartella: la copia del punto 1 serve comunque, perché comprende anche i documenti.
 
-Una versione più vecchia non apre dati già passati a una più nuova: si ferma senza toccarli e dice perché, nella finestra e nel registro (`data/logs`); con l'avvio automatico all'accesso a Windows solo nel registro. Le versioni fino alla 1.3.2 non hanno questo controllo.
+Una versione più vecchia non apre dati già passati a una più nuova: si ferma senza toccarli e dice perché, nella finestra e nel registro (`data/logs`); con l'avvio automatico all'accesso a Windows solo nel registro (dalla 1.5.0 la versione installata lo mostra anche nella sua finestra). Le versioni fino alla 1.3.2 non hanno questo controllo.
 **Per tornare alla versione di prima** (ciò che si è scritto dopo l'aggiornamento resta solo nel database messo da parte):
 
 1. Chiudere Wattly.
@@ -166,6 +178,7 @@ quelle già in uso tengono il valore che avevano. Aggiornando, le scadenze già 
 ### Diagnostica
 
 - Registro del server: `data/logs/server_AAAA-MM-GG.log` (conservati 30 giorni).
+- Finestra di Wattly (versione installata): `finestra.log` e `avvio.log` in `%LOCALAPPDATA%\Wattly\finestra`.
 - Registro attività (chi ha salvato, eliminato, importato, con esito): **Impostazioni → Registro attività**. Le ricerche sulla mappa non vi compaiono.
 - Al riavvio il server controlla che la struttura del database corrisponda a quella attesa e lo scrive nel registro.
 
@@ -428,7 +441,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 
 - Il codice è sotto Git; `data/`, `backup/` e `documentazione/` sono esclusi (`.gitignore`): le copie di sicurezza
   riguardano i dati, Git il codice. Struttura: `server/` (API e database), `web/` (interfaccia), `shared/` (codice comune),
-  `tests/` (verifiche), `scripts/` (preparazione e script Windows in `scripts/windows/`), `docs/`. Guida per i contributi:
+  `tests/` (verifiche), `scripts/` (preparazione e script Windows in `scripts/windows/`), `desktop/` (finestra della versione installata, dalla 1.5.0), `docs/`. Guida per i contributi:
   [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Accesso ai dati**: le schermate CRUD usano Drizzle (`server/src/db/schema.ts`); SQL diretto (`sqlite.prepare`)
   per report, aggregazioni, import di massa e operazioni in transazione. Ogni query su clienti, pratiche e allegati

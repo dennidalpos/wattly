@@ -45,7 +45,7 @@ the sign-in page, where a power grid with gently moving dots follows the pointer
 The menu numbers, visible when the *Contracts* section is open, are the supplies to recontact (beside *Expiry schedule*) and the KO contracts (beside *Contracts*, or beside *Status on the portal* if they all come from the portal), as on *Today*. They include the reversals that are only on the portal, with no contract: *Contracts* and *Status on the portal* say how many and link to them. The top bar keeps search, **New** (client, also from a bill), **Appearance** (theme, color, text, rows and width, with reset), **Alerts** (supplies to recontact, KO contracts, portals whose last update failed) and the user menu (account, preferences, language, sign out) at hand. **Search** (`Ctrl+K`) finds clients,
 supplies, contracts and pages from anywhere, within what the user can see.
 Contracts, the expiry schedule and *Offers and CTE* keep the main filters in view and the others in the *Filters* panel, where all filters sit on a phone. The list updates while you type in the search.
-**Settings → About and credits** has the administrator's **Restart Wattly** button (from version 1.5.0, not published yet: everyone loses the connection for a few seconds) and shows the version, developer, license and the open source libraries used, with their
+**Settings → About and credits** has the administrator's **Restart Wattly** button (everyone loses the connection for a few seconds) and shows the version, developer, license and the open source libraries used, with their
 versions and licenses.
 
 ## Italian terms used in the app
@@ -66,19 +66,31 @@ versions and licenses.
 ### With the installer (Windows)
 
 1. Download `Wattly-<version>-Setup.exe` from the [latest release](https://github.com/dennidalpos/wattly/releases/latest) and run it. It needs
-   64-bit Windows 10 or 11 and no administrator rights; Node.js is included.
+   64-bit Windows 10 or 11 and no administrator rights; everything it needs, Node.js too, is included.
 2. The installer has no paid certificate, so Windows may show "Windows protected your PC" with an **unknown publisher**: choose
    **More info → Run anyway**. Download it only from this page; to check the file, compare the result of
    `Get-FileHash .\Wattly-<version>-Setup.exe` (PowerShell) with the `.sha256` file next to it.
-3. Wattly starts in a minimized window and opens the browser at `http://localhost:3000`; from other PCs use `http://<SERVER-IP>:3000`.
+3. Wattly opens in [its own window](#the-wattly-window); from other PCs use a browser at `http://<SERVER-IP>:3000`.
    The first time, Windows asks whether to allow Node.js on the private network: confirm.
-4. The Start menu has *Wattly*, *Close Wattly* and *Wattly data*. Closing the minimized window stops Wattly too. To start it by itself when you
-   sign in to Windows, tick the box in the installer (run it again to change your mind).
+4. The Start menu has *Wattly*, *Close Wattly* and *Wattly data*. To start Wattly by itself when you
+   sign in to Windows, tick the box in the installer (run it again to change your mind): only the icon next to the clock appears, without a window.
 
 The program is in `%LOCALAPPDATA%\Programs\Wattly`, your data in `%LOCALAPPDATA%\Wattly\data`. **Updating** means running the setup of the new version:
 it closes Wattly properly first. Afterwards, reload the pages left open in the browser (F5). Neither updating nor uninstalling touches the data; to delete it, remove `%LOCALAPPDATA%\Wattly` by hand.
+Uninstalling also removes `%LOCALAPPDATA%\Wattly\finestra`: the window's position, sign-in and cache of the pages seen, like a browser's.
 Each Windows user has a separate installation and data. To move from a source copy, close Wattly and copy the contents of its `data` folder
 to `%LOCALAPPDATA%\Wattly\data`; the installer does not include [modules](#modules).
+
+### The Wattly window
+
+In the installed version, *Wattly* in the Start menu or on the desktop opens Wattly in its own window, on the PC where it runs. Colleagues keep using their browser.
+
+- **The X closes only the window.** Wattly keeps running for colleagues, and its icon stays next to the clock (sometimes behind the small arrow). The first time, a notice says so.
+- **The icon**: a click opens the window again; a right click offers *Open*, *Restart* and *Exit* (*Apri*, *Riavvia*, *Esci*). Opening *Wattly* again also brings the window forward.
+- **To stop Wattly for everybody**: *Exit* on the icon, or *Close Wattly* in the Start menu. In the first minutes after a start, closing can take up to a minute. After *Exit* you sign in again.
+- **In the window**: it asks before closing with unsaved changes. Links to other sites open in your usual browser, and downloads ask where to save. `F5` reloads, `Ctrl+P` prints,
+  `Ctrl` with `+` or `-` changes the size, `F11` fills the screen, `Alt` shows the menu.
+- **If Wattly stops or does not start**, a notice says why, with *Try again* and a button that opens the logs.
 
 ### From source
 
@@ -108,7 +120,7 @@ choose a new one or sign out, from any PC; the server refuses everything else.
 Without a certificate Wattly uses `http://`, so passwords travel unencrypted over the local network. To encrypt them, run
 `scripts/windows/crea_certificato_https.ps1` once (it creates `data/https/certificato.pfx`) and restart. The address becomes
 `https://<SERVER-IP>:3000`. The browser warns that the certificate is not recognized: install `data/https/certificato.cer` on
-the other PCs ("Trusted Root Certification Authorities") to remove the warning. You can also use your own certificate with the
+the other PCs ("Trusted Root Certification Authorities") to remove the warning. The Wattly window on the server PC accepts it by itself. You can also use your own certificate with the
 `HTTPS_PFX` and `HTTPS_PASSPHRASE` variables.
 A certificate made with version 1.3.2 or earlier may not be accepted on an address with the IP: run the script again and install the new `certificato.cer` on the other PCs.
 In the installed version the certificate goes in `%LOCALAPPDATA%\Wattly\data\https`; run the script like this:
@@ -125,7 +137,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
   takes the backups with it. It must be a full path outside the data folder. A file that cannot be read is reported and does not stop the others from being copied. A database copy interrupted halfway does not count and does not remove the good ones. Database files you put in its `db` folder yourself are neither counted nor removed. If the installation has
   private folders outside Git (`server/src/private`, `tests/private`, `docs/private`, `documentazione`), they are copied to `privato/<date>` on the days they change.
 - **Who can download them**: the *Backups* permission gives access to the whole database, so to the data of all clients: give it only to those who may see them.
-- **Restore from the page** (from version 1.5.0, not published yet): in **Settings → Backups → Restore a backup**, only for the Administrator and with their password. Choose a backup from the folder set there, or from
+- **Restore from the page**: in **Settings → Backups → Restore a backup**, only for the Administrator and with their password. Choose a backup from the folder set there, or from
   another one on the PC Wattly runs on by typing its path. Wattly first saves the current data, then restarts with those of the backup and everyone signs in again.
   The previous data stay next to them, in `data_prima_del_ripristino_<date>`; if the backup does not open they come back by themselves. Email notices and automatic portal readings
   wait until the Administrator has read the outcome. A module stays on only if it is on now and has the same files in the backup: the others come back turned off. To go back, restore the backup made just before. The backup folder and the HTTPS certificate stay as they are now.
@@ -144,7 +156,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
 Data from an earlier version opens in the new one: at the first start Wattly updates the database structure by itself and writes its version to the log.
 
 1. In **Settings → Backups** press *Back up now* and check that it ends without errors.
-2. Close Wattly and install the new version. On the same PC the data stays where it is: there is nothing to restore.
+2. Install the new version: the setup closes Wattly by itself (from source, close it first). On the same PC the data stays where it is: there is nothing to restore.
 3. Only on another PC, or on an empty installation: restore the backup from the page, giving its folder, or with the script above before starting.
 4. Start it and check that all clients and contracts are there.
 
@@ -153,7 +165,7 @@ Before updating data already in use, Wattly saves a copy of the database by itse
 If it is the update itself that fails, the data stays as it was: Wattly does not start and says why and what to do.
 The daily backup and the restore script do not use this folder: you still need the backup from step 1, which also includes the documents.
 
-An older version does not open data already moved to a newer one: it stops without touching it and says why, in the window and in the log (`data/logs`); with the automatic start at Windows sign-in, only in the log. Versions up to 1.3.2 do not have this check.
+An older version does not open data already moved to a newer one: it stops without touching it and says why, in the window and in the log (`data/logs`); with the automatic start at Windows sign-in, only in the log (from 1.5.0 the installed version shows it in its window too). Versions up to 1.3.2 do not have this check.
 **To go back to the earlier version** (what was entered after the update stays only in the database you set aside):
 
 1. Close Wattly.
@@ -175,6 +187,7 @@ installations already in use keep the value they had. On update, the expiries al
 ### Diagnostics
 
 - Server log: `data/logs/server_YYYY-MM-DD.log` (kept for 30 days).
+- Wattly window (installed version): `finestra.log` and `avvio.log` in `%LOCALAPPDATA%\Wattly\finestra`.
 - Activity log (who saved, deleted or imported what, and the outcome): **Settings → Activity log**. Map searches are not listed.
 - At startup the server checks that the database structure matches the expected one and writes the result to the log.
 

@@ -328,7 +328,7 @@ async function choices() {
     const { A } = await seed(w);
     fs.mkdirSync(path.join(w.DATA, 'moduli', 'prova'), { recursive: true });
     fs.writeFileSync(path.join(w.DATA, 'moduli', 'prova', 'modulo.json'), JSON.stringify({ id: 'prova', name: 'Modulo di prova', version: '1.0.0', wattly: '1.0.0' }));
-    const code = "export default { portal: { adapter: 'filament-report', testLogin: async () => ({ ok: true }), startSync() {}, getJob: () => undefined } };";
+    const code = "import { HttpError } from 'wattly'; void HttpError; export default { portal: { adapter: 'filament-report', testLogin: async () => ({ ok: true }), startSync() {}, getJob: () => undefined } };";
     fs.writeFileSync(path.join(w.DATA, 'moduli', 'prova', 'index.js'), code);
     await A.call('GET', '/api/modules');
     const on = await A.call('PUT', '/api/modules/prova', { enabled: true });
@@ -505,9 +505,9 @@ async function choices() {
     const planted = path.join(w.BACKUP, 'file', 'moduli');
     fs.mkdirSync(path.join(planted, 'node_modules', 'altro'), { recursive: true });
     fs.writeFileSync(path.join(planted, 'node_modules', 'altro', 'index.js'), '');
-    const again = async (copy) => {
+    const again = async (copy, folder = '') => {
       old = (await w.health()).instance;
-      await ask(S, copy);
+      await ask(S, copy, folder);
       await w.renewed(old);
       S = await w.admin();
       ({ last } = (await S.call('GET', '/api/system/restore')).body);
@@ -520,8 +520,19 @@ async function choices() {
     await S.call('POST', '/api/system/restart');
     await w.renewed(old);
     check((await enabled(S)).active, 'li riaccende chi amministra');
-    // Poi un programma diverso, con regole nel database che annullano le scritture del ripristino
+    // Poi una cartella al posto di un file che Wattly riscrive a ogni avvio: non ci riuscirebbe, e il modulo userebbe quello accanto, messo nella copia
     const mark = path.join(w.ROOT, 'ESEGUITO');
+    // (in un'altra cartella: in quella impostata si ferma già la copia di sicurezza fatta prima di ripristinare)
+    const foreign = path.join(w.ROOT, 'altrui');
+    fs.cpSync(w.BACKUP, foreign, { recursive: true });
+    const program = path.join(foreign, 'file', 'moduli', 'node_modules', 'wattly');
+    fs.rmSync(path.join(program, 'package.json'), { force: true });
+    fs.mkdirSync(path.join(program, 'package.json'), { recursive: true });
+    fs.writeFileSync(path.join(program, 'package.json', 'x'), '');
+    fs.writeFileSync(path.join(program, 'index.js'), `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(mark)}, ''); export const HttpError = null;`);
+    shown = await again(good, foreign);
+    check(last.ok && shown.active && !fs.existsSync(mark) && fs.statSync(path.join(w.DATA, 'moduli', 'node_modules', 'wattly', 'package.json')).isFile(), 'file di Wattly accanto ai moduli, cambiati nella copia: non si prendono, e il modulo resta acceso', JSON.stringify([shown, last]));
+    // Poi un programma diverso, con regole nel database che annullano le scritture del ripristino
     fs.writeFileSync(path.join(planted, 'prova', 'index.js'), `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(mark)}, ''); ${code}`);
     const tricky = 'wattly_2027-01-05_090000.db';
     fs.copyFileSync(path.join(w.BACKUP, 'db', good), path.join(w.BACKUP, 'db', tricky));

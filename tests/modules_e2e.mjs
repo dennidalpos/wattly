@@ -531,6 +531,16 @@ async function fileAmounts() {
     await figures('spento di nuovo: la riga appena letta resta, la pratica senza riga torna', 0, 43, 4);
     const stamps = sql(DATA, (db) => db.prepare('SELECT id, file_updated_at as t FROM contracts WHERE file_updated_at IS NOT NULL ORDER BY id').all().map((r) => r.id));
     check(same(stamps, [alone, lined]), 'importi: segnate solo le pratiche cambiate dal file', JSON.stringify(stamps));
+
+    // Wattly non riesce a riscrivere i file da cui i moduli prendono il programma: al loro posto può esserci altro, quindi non se ne carica nessuno
+    const program = path.join(DATA, 'moduli', 'node_modules', 'wattly');
+    const mark = path.join(DATA, 'ESEGUITO');
+    fs.rmSync(path.join(program, 'package.json'));
+    fs.mkdirSync(path.join(program, 'package.json'));
+    fs.writeFileSync(path.join(program, 'index.js'), `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(mark)}, ''); export const sqlite = null;`);
+    await restart(true);
+    const refused = find(await modulesOf(A), 'letto');
+    check(refused.enabled && !refused.active && /non riesce a scrivere/.test(refused.reason) && !fs.existsSync(mark), 'cartella dei moduli non scrivibile: nessun modulo si carica, e si dice perché', JSON.stringify(refused));
   } finally { await srv.kill(); await removeData(DATA); }
 }
 

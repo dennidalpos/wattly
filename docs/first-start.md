@@ -9,7 +9,7 @@ Once completed, or hidden with *Hide*, the steps leave *Today* on every PC; the 
 ## 1. Start
 
 1. Install Wattly, or download the source and open `avvia_app.bat`, as explained in the [README](../README.md).
-2. On the same PC open `http://localhost:3000` and choose the administrator's password (user `admin`): you are signed in at once. Other PCs cannot do it.
+2. On the same PC, in the Wattly window (installed version) or at `http://localhost:3000` in a browser, choose the administrator's password (user `admin`): you are signed in at once. Other PCs cannot do it.
 3. Create the first agent, or choose *I work alone*. The rest can wait.
 
 ## 2. Administrator: set up Wattly

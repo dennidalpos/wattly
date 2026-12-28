@@ -6,8 +6,9 @@
 //   al server    { wattly: 'launcher', restartCode }  chi lo ha avviato sa riaccenderlo: per farlo si esce con questo codice
 //                { wattly: 'close', hurry }           chiusura ordinata; con `hurry` in circa 2 secondi (finestra chiusa con la X)
 //                { wattly: 'restart', english }       riavvio, con gli stessi rifiuti della pagina
+//                { wattly: 'heard' }                  saputo che si chiude: può lasciare la porta
 //   dal server   { wattly: 'listening', certificate } risponde alle richieste; `certificate` = impronta SHA-256 di quello usato, solo in HTTPS
-//                { wattly: 'closing', restarting }   comincia a chiudersi e non accetta più richieste; `restarting` se poi va riacceso
+//                { wattly: 'closing', restarting }   comincia a chiudersi e tra poco non accetta più richieste; `restarting` se poi va riacceso
 //                { wattly: 'refused', text }          perché adesso non si riavvia
 //                { wattly: 'reason', text }           perché non parte, da mostrare all'utente
 //                { wattly: 'restoring', on }          prova i dati di una copia appena ripristinata: se esce prima di rispondere si riaccende, e
@@ -133,7 +134,7 @@ export async function keepServerOn({ entry, data, onListening = () => {}, onClos
     child = started;
     started.on('message', (/** @type {any} */ m) => {
       if (m?.wattly === 'listening') { listening = on = true; onListening({ restarted, certificate: m.certificate }); }
-      if (m?.wattly === 'closing') { on = false; answer(null); onClosing({ restarting: Boolean(m.restarting) && !closing }); }
+      if (m?.wattly === 'closing') { on = false; answer(null); onClosing({ restarting: Boolean(m.restarting) && !closing }); tell({ wattly: 'heard' }); }
       if (m?.wattly === 'refused') answer(String(m.text));
       if (m?.wattly === 'reason') reason = String(m.text);
       if (m?.wattly === 'restoring') restoring = Boolean(m.on);

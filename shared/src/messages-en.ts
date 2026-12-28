@@ -709,6 +709,7 @@ const MESSAGES: Record<string, string> = {
   'Modulo non trovato': 'Module not found',
   'Questo modulo non si può accendere. {0}': 'This module cannot be turned on. {0}',
   'La cartella del modulo non c\'è più': 'The module\'s folder is no longer there',
+  'Wattly non riesce a scrivere nella cartella dei moduli': 'Wattly cannot write in the modules folder',
   'Manca il file modulo.json': 'The file modulo.json is missing',
   'Manca il file index.js': 'The file index.js is missing',
   'Il file modulo.json non si legge': 'The file modulo.json cannot be read',

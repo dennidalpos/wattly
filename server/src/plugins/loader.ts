@@ -201,8 +201,10 @@ async function loadAll(): Promise<void> {
   }
   if (!ready.length) return;
   try { await offerProgram(); } catch (e) {
-    // I moduli che non usano niente del programma possono funzionare lo stesso; gli altri diranno che cosa manca
+    // Al posto di quei file ci può essere qualunque cosa, e un modulo che importa da 'wattly' la eseguirebbe: non se ne carica nessuno
     console.error('[Moduli] Cartella dei moduli non scrivibile:', (e as Error).message);
+    for (const { id } of ready) failures.set(id, 'Wattly non riesce a scrivere nella cartella dei moduli');
+    return;
   }
   for (const m of ready) await loadOne(m);
 }
