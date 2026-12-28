@@ -2387,5 +2387,9 @@
   "Sulla stessa fornitura c'è già una pratica con il codice di un altro agente: può essere la stessa dopo un cambio di agente. Finché non rispondi non nasce una pratica nuova e il suo importo non si conta due volte.": "The same supply already has a contract with another agent's code: it may be the same one after a change of agent. Until you answer, no new contract is created and its amount is not counted twice.",
   "Riga collegata: i prossimi aggiornamenti dal portale seguono questa pratica": "Row linked: the next updates from the portal follow this contract",
   "La pratica nuova si crea al prossimo aggiornamento dal portale": "The new contract is created at the next update from the portal",
-  "Da controllare: {{n}}. Possono essere pratiche già in archivio con il codice di un altro agente.": "To check: {{n}}. They may be contracts already on file with another agent's code."
+  "Da controllare: {{n}}. Possono essere pratiche già in archivio con il codice di un altro agente.": "To check: {{n}}. They may be contracts already on file with another agent's code.",
+  "{{value}} è usato anche da altri clienti che non puoi vedere.": "{{value}} is also used by other clients you cannot see.",
+  "{{value}} è usato anche da:": "{{value}} is also used by:",
+  "e altri {{n}}": "and {{n}} more",
+  "e da altri clienti che non puoi vedere": "and by other clients you cannot see"
 }

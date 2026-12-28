@@ -12,6 +12,7 @@ import { Menu, MenuItem, Button, buttonClass, LoadError, PageSkeleton, TabBar, t
 import { fmtDate } from '../lib/format';
 import { copyText } from '../lib/clipboard';
 import { ClientAnagraficaTab } from './client/ClientAnagraficaTab';
+import type { ContactWarning } from '../components/records/SharedContactNote';
 import { ClientContractsTab, type MandateOpt, type SupplierOpt } from './client/ClientContractsTab';
 import { ClientMediaTab } from './client/ClientMediaTab';
 import { ClientSupplyTab } from './client/ClientSupplyTab';
@@ -26,6 +27,7 @@ type ClientTab = (typeof TABS)[number];
 
 interface ClientDetailResponse {
   client: Record<string, any>;
+  contactWarnings: ContactWarning[];
   agent: { id: number; fullName: string } | null;
   supplyPoints: Array<Record<string, any>>;
   contracts: Array<Record<string, any>>;
@@ -234,7 +236,9 @@ export function ClientDetailPage() {
           setForm={setForm}
           dirty={dirty}
           onReset={() => setForm(data.client)}
-          onSaved={(client) => { setForm(client); setData((prev) => (prev ? { ...prev, client } : prev)); }}
+          onSaved={(client, contactWarnings) => { setForm(client); setData((prev) => (prev ? { ...prev, client, contactWarnings } : prev)); }}
+          // Un recapito cambiato e non ancora salvato non ha più l'avviso di prima
+          contactWarnings={(data.contactWarnings || []).filter((w) => form[w.field] === data.client[w.field])}
           media={data.media}
           onMediaChanged={reload}
         />

@@ -2140,6 +2140,31 @@ try {
         check(true, 'piani dei mandati: Riprova carica i fornitori');
       }
 
+      // Recapiti scritti anche su altre schede: avviso sotto il campo, con il nome solo di chi si può vedere
+      const twin = (await F.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'GEMELLO', nome: 'UGO', cellulare: '+39 333 7654321' })).body.client;
+      const stranger = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'ALTRUI', nome: 'IDA', telefonoFisso: '333.765.4321', pec: 'ripetuta@example.com' })).body.client;
+      const notes = "[...document.querySelectorAll('main form [role=status]')].map((e) => e.textContent).filter((t) => t.includes('usato anche')).join(' | ')";
+      const wanted = '333 7654321 è usato anche da: GEMELLO UGO e da altri clienti che non puoi vedere.';
+      for (const width of [390, 1280]) {
+        await p.size(width, width === 390 ? 780 : 850, 1, width === 390);
+        await p.goto(`${srv.base}/clienti/${mobile.id}`);
+        const got = await p.until(notes, 'avviso dei recapiti', 5000).catch((e) => e.message);
+        const wide = await p.eval('document.documentElement.scrollWidth - document.documentElement.clientWidth');
+        check(got === wanted && wide <= 1 && !(await p.eval("__t.text().includes('ALTRUI')")), `recapito ripetuto a ${width} px: avviso sotto il campo, senza altri nomi`, `${got} (${wide})`);
+      }
+      await p.fill('Cellulare', '333 1010101');
+      check((await p.eval(notes)) === '', 'recapito ripetuto: cambiando il campo l\'avviso sparisce');
+      await p.eval("document.querySelector('main form details').open = true");
+      await p.fill('PEC', 'ripetuta@example.com');
+      await p.click('button', 'Salva');
+      await p.click('button', 'Salva comunque');
+      const after = await p.until(notes, 'avviso dopo il salvataggio', 5000).catch((e) => e.message);
+      check(after === 'ripetuta@example.com è usato anche da altri clienti che non puoi vedere.', 'recapito ripetuto: detto dopo il salvataggio, senza nomi', after);
+      await p.goto(`${srv.base}/clienti/${mobile.id}`);
+      check(await p.until("document.querySelector('main form details')?.open && __t.text().includes('ripetuta@example.com è usato')", 'Altri dati aperti', 5000).then(() => true, () => false), 'recapito ripetuto in «Altri dati»: riaprendo la scheda si vede senza aprirli');
+      await A.call('DELETE', `/api/clients/${stranger.id}`);
+      await F.call('DELETE', `/api/clients/${twin.id}`);
+
       await A.call('DELETE', `/api/mandates/${mandate.id}`);
       for (const c of [home, firm, mobile]) await F.call('DELETE', `/api/clients/${c.id}`);
     }),

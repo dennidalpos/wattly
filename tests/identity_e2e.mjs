@@ -210,6 +210,36 @@ try {
     const savedAfter = await saved();
     chk.check(savedAfter === savedBefore, 'formato non previsto: nessun modulo o file salvato', savedAfter);
   }
+
+  // 9. Email e telefoni ripetuti: si avvisa, non si blocca; delle schede di altri agenti si dice solo che esistono
+  const person = (who, cognome, more) => who.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome, nome: 'Prova', ...more });
+  const warned = (res) => JSON.stringify(res.body.contactWarnings);
+  r = await person(ag2, 'Segreto', { email: 'condivisa@example.com', cellulare: '0039 333 000 0000', telefonoFisso: '0376 700700' });
+  const hidden = r.body.client;
+  chk.check(r.status === 201 && warned(r) === '[]', 'recapiti nuovi: nessun avviso', warned(r));
+  r = await person(ag1, 'Visibile', { cellulare: '+39 333-000.00.00' });
+  const near = r.body.client;
+  chk.check(r.status === 201 && warned(r) === '[{"field":"cellulare","clients":[],"others":true}]', 'numero di un altro agente: salvato, solo il segnale', warned(r));
+  r = await ag1.call('POST', '/api/clients', { clientType: 'BUSINESS', ragioneSociale: 'Ditta Recapiti', emailAmm: ' Condivisa@Example.COM ', rappCellulare: '3330000000', telAziendale: '02 1234567 / 0376 700700' });
+  const firmId = r.body.client?.id;
+  const mine = `{"id":${near.id},"name":"VISIBILE PROVA"}`;
+  const expected = `[{"field":"emailAmm","clients":[],"others":true},{"field":"telAziendale","clients":[],"others":true},{"field":"rappCellulare","clients":[${mine}],"others":true}]`;
+  chk.check(r.status === 201 && warned(r) === expected, 'email e numeri confrontati tra campi diversi, anche con più numeri in un campo', warned(r));
+  const leaks = (res) => {
+    const text = JSON.stringify(res.body);
+    return ['SEGRETO', 'Agente agente2', `"id":${hidden.id}[,}]`].filter((x) => new RegExp(x, 'i').test(text));
+  };
+  chk.check(leaks(r).length === 0, 'nella risposta niente del cliente dell\'altro agente', leaks(r).join());
+  r = await ag1.call('PUT', `/api/clients/${firmId}`, { notes: 'nota' });
+  chk.check(r.status === 200 && warned(r) === expected && leaks(r).length === 0, 'in modifica lo stesso avviso', warned(r));
+  r = await ag1.call('GET', `/api/clients/${firmId}`);
+  chk.check(warned(r) === expected && leaks(r).length === 0, 'aprendo la scheda lo stesso avviso', warned(r));
+  r = await admin.call('GET', `/api/clients/${near.id}`);
+  chk.check(warned(r) === `[{"field":"cellulare","clients":[{"id":${firmId},"name":"DITTA RECAPITI"},{"id":${hidden.id},"name":"SEGRETO PROVA"}],"others":false}]`, 'chi vede tutti i clienti ha i nomi', warned(r));
+  r = await person(ag1, 'Solo', { email: 'solo@example.com', cellulare: '+39 1234', telefonoFisso: '+39 1234' });
+  chk.check(r.status === 201 && warned(r) === '[]', 'stessa scheda e numeri troppo corti: nessun avviso', warned(r));
+  r = await ag1.call('PUT', `/api/clients/${r.body.client.id}`, { email: 'condivisa@example.com' });
+  chk.check(r.status === 200 && r.body.client.email === 'condivisa@example.com' && r.body.contactWarnings?.[0]?.others === true, 'un recapito ripetuto non blocca il salvataggio', warned(r));
 } catch (e) {
   console.error(e);
   chk.fail();

@@ -194,7 +194,8 @@ installations already in use keep the value they had. On update, the expiries al
   recognized (codes, dates, statuses, provinces) are not guessed: the row outcome lists them. A row without codes goes to the record
   with the same name only if there is just one and it has no tax code or VAT number, and the outcome says so. A new record
   with the same name as another one, or the same words in another order, is created with a possible duplicate warning. By hand, a
-  POD/PDR already in another record can be added only by confirming a change of holder.
+  POD/PDR already in another record can be added only by confirming a change of holder. An email or phone number already written for another client
+  does not block: the record says so under the field, naming only the clients you can see.
 - **Users, roles and permissions**: each user has a role; each role has its own permissions. A role without permissions sees only
   its own clients. Only an Administrator changes roles; others manage only users and roles without permissions they lack, and set a new
   password for another user only if they see all clients. New password, deactivation and deletion are in the *More actions* (⋯) menu next to *Record*. In the user list only those who manage users see contacts, tax code, IBAN and notes. Agent codes belong to mandates, not to users.

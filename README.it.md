@@ -186,7 +186,7 @@ I valori del file che non si riconoscono (codici, date, stati, province) non ven
 nuove, restano nelle note. Una riga senza codici va sulla scheda con lo stesso nome solo se è una sola e non ha codice fiscale né P.IVA: l'esito lo dice. Una scheda nuova con lo stesso nome di un'altra, o con le stesse parole in un altro ordine, viene creata con un avviso di possibile doppione. Conviene sempre partire dalla simulazione. Al massimo 5000 righe per file.
 Nelle righe di un'azienda il codice fiscale del titolare compila anche il legale rappresentante, con il nome se è nel file o se si riconosce nella
 ragione sociale, da cui viene tolto "(P.IVA)". Per le ditte individuali senza codice fiscale aziendale, le PDA stampano quello del titolare. Il telefono fisso va nel telefono aziendale, quello che la scheda mostra.
-Un POD/PDR già in un'altra scheda si aggiunge a mano solo confermando voltura o subentro, e resta annotato in cronologia. Chi lascia una pagina con modifiche non salvate (menu, link o tasto
+Un POD/PDR già in un'altra scheda si aggiunge a mano solo confermando voltura o subentro, e resta annotato in cronologia. Un'email o un numero di telefono già scritto su un altro cliente non blocca: la scheda lo dice sotto il campo, con il nome solo dei clienti che si possono vedere. Chi lascia una pagina con modifiche non salvate (menu, link o tasto
 Indietro del browser) riceve una domanda di conferma: vale per tutti i moduli (schede, nuovi clienti, Scheda
 raccolta dati, impostazioni, mandati).
 

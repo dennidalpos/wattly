@@ -11,6 +11,7 @@ import {
 } from '../middleware/auth.js';
 import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow } from '../services/clients/address.js';
 import { CONTACT_COLUMNS } from '../services/clients/client-contact.js';
+import { contactWarnings } from '../services/clients/shared-contacts.js';
 import { contractOrigin } from '../services/clients/data-scope.js';
 import { moveClient, reassignClient } from '../services/clients/portfolio.js';
 import { setAsideFiles, storedFilesOf } from '../services/files/removed-files.js';
@@ -192,7 +193,7 @@ clientsRouter.post('/', async (req, res, next) => {
       createdAt: now
     });
 
-    res.status(201).json({ client: created });
+    res.status(201).json({ client: created, contactWarnings: contactWarnings(created.id, user) });
   } catch (err) {
     next(err);
   }
@@ -217,6 +218,7 @@ clientsRouter.get('/:id', async (req, res, next) => {
     const origins = new Map((sqlite.prepare(`SELECT c.id, ${contractOrigin('c')} as origin, EXISTS (SELECT 1 FROM portal_contracts pc WHERE pc.contract_id = c.id) as fromPortal FROM contracts c WHERE c.client_id = ?`).all(id) as Array<{ id: number; origin: string; fromPortal: number }>).map((r) => [r.id, r]));
     res.json({
       client,
+      contactWarnings: contactWarnings(id, req.user!),
       agent: agentRow[0] || null,
       supplyPoints: spRows,
       contracts: ctRows.map((c) => ({ ...c, origin: origins.get(c.id)?.origin, fromPortal: Boolean(origins.get(c.id)?.fromPortal) })),
@@ -254,7 +256,7 @@ clientsRouter.put('/:id', async (req, res, next) => {
       if (newOwner) moveClient(id, newOwner, req.user!.id);
     });
     const updated = await db.select().from(clients).where(eq(clients.id, id)).limit(1);
-    res.json({ client: updated[0] });
+    res.json({ client: updated[0], contactWarnings: contactWarnings(id, req.user!) });
   } catch (err) {
     next(err);
   }

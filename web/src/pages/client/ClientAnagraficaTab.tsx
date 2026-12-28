@@ -15,6 +15,7 @@ import { ComuneAutocomplete, type ComuneHit } from '../../components/address/Com
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { missingLabels, useConfirmMissing } from '../../components/records/useConfirmMissing';
 import { ViesCheck } from '../../components/records/ViesCheck';
+import { SharedContactNote, type ContactWarning } from '../../components/records/SharedContactNote';
 import { fieldToneClass, ValidationBadge } from '../../components/records/ValidationBadge';
 import { Checkbox, Button, Field, fieldErrorClass, Input, Select, Textarea, useAllowLeave, useToast, cardClass } from '../../components/ui';
 import { EXAMPLE } from '../../lib/examples';
@@ -48,13 +49,15 @@ function Block({ title, aside, children }: { title: string; aside?: React.ReactN
  * d'identità e alla visura c'è il file originale. I dati richiesti solo da alcune PDA stanno in "Altri dati".
  * I valori del modulo stanno nella pagina (servono anche a titolo, linguette e copia dati).
  */
-export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, onSaved, media, onMediaChanged }: {
+export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, onSaved, contactWarnings, media, onMediaChanged }: {
   clientId: number;
   form: Row;
   setForm: React.Dispatch<React.SetStateAction<Row>>;
   dirty: boolean;
   onReset: () => void;
-  onSaved: (client: Row) => void;
+  onSaved: (client: Row, contactWarnings: ContactWarning[]) => void;
+  /** Recapiti salvati che compaiono anche su altre schede */
+  contactWarnings: ContactWarning[];
   media: Row[];
   onMediaChanged: () => Promise<void> | void;
 }) {
@@ -127,12 +130,12 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
     if (!(await confirmMissing(missingLabels(missingClient(form)), { once: String(clientId) }))) return;
     setSaving(true);
     try {
-      const updated = await api<{ client: Record<string, any> }>(`/api/clients/${clientId}`, {
+      const updated = await api<{ client: Record<string, any>; contactWarnings: ContactWarning[] }>(`/api/clients/${clientId}`, {
         method: 'PUT',
         // L'agente qui non si cambia: se intanto il cliente è passato a un altro, il salvataggio non lo riporta indietro
         body: JSON.stringify({ ...form, assignedAgentId: undefined })
       });
-      onSaved(updated.client);
+      onSaved(updated.client, updated.contactWarnings);
       toast.success(tr('Anagrafica salvata.'));
     } catch (ex) {
       const errFieldName = ex instanceof ApiError && typeof ex.data.field === 'string' ? ex.data.field : '';
@@ -169,6 +172,13 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
   const check = (label: string, key: string) => (
     <Checkbox checked={Boolean(form[key])} onChange={(e) => setF(key, e.target.checked)} className="font-medium">{label}</Checkbox>
   );
+
+  const shared = (...fields: string[]) => <SharedContactNote warnings={contactWarnings} fields={fields} values={form} />;
+  // Fisso e PEC stanno in "Altri dati": l'avviso non deve restare nascosto
+  const hiddenShared = contactWarnings.some((w) => ['telefonoFisso', 'telAziendale', 'pec'].includes(w.field));
+  useEffect(() => {
+    if (hiddenShared) formRef.current?.querySelector('details')?.setAttribute('open', '');
+  }, [hiddenShared]);
 
   return (
     <form ref={formRef} onSubmit={saveClient} className={`${cardClass} text-xs`}>
@@ -225,12 +235,18 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
       </Block>
 
       <Block title={tr('Contatti e indirizzo')} aside={form.residenzaComune?.trim() ? <MapButton labelled address={`${[form.residenzaVia, form.residenzaCiv].filter(Boolean).join(' ')}, ${form.residenzaCap || ''} ${form.residenzaComune}${form.residenzaProv ? ` (${form.residenzaProv})` : ''}`} /> : undefined}>
-        <F label={tr('Cellulare')} badge={<ValidationBadge value={cellVal} isValid={validatePhone(cellVal)} />} error={errorOf(k.cell)}>
-          <Input placeholder={EXAMPLE.cellulare} value={(isPriv ? form.cellulare : (form.rappCellulare || form.cellulare)) || ''} onChange={(e) => setF(k.cell, e.target.value)} className={tone(k.cell, cellVal, validatePhone(cellVal))} />
-        </F>
-        <F label={tr('Email')} badge={<ValidationBadge value={emailVal} isValid={validateEmail(emailVal)} />} error={errorOf(k.email)}>
-          <Input type="email" placeholder={EXAMPLE.email} value={emailVal || ''} onChange={(e) => setF(k.email, e.target.value)} className={tone(k.email, emailVal, validateEmail(emailVal))} />
-        </F>
+        <div>
+          <F label={tr('Cellulare')} badge={<ValidationBadge value={cellVal} isValid={validatePhone(cellVal)} />} error={errorOf(k.cell)}>
+            <Input placeholder={EXAMPLE.cellulare} value={(isPriv ? form.cellulare : (form.rappCellulare || form.cellulare)) || ''} onChange={(e) => setF(k.cell, e.target.value)} className={tone(k.cell, cellVal, validatePhone(cellVal))} />
+          </F>
+          {shared('cellulare', 'rappCellulare')}
+        </div>
+        <div>
+          <F label={tr('Email')} badge={<ValidationBadge value={emailVal} isValid={validateEmail(emailVal)} />} error={errorOf(k.email)}>
+            <Input type="email" placeholder={EXAMPLE.email} value={emailVal || ''} onChange={(e) => setF(k.email, e.target.value)} className={tone(k.email, emailVal, validateEmail(emailVal))} />
+          </F>
+          {shared('email', 'emailAmm')}
+        </div>
         <F label={isPriv ? tr('Via di residenza') : tr('Via sede legale')} className="md:col-span-2" error={errorOf('residenzaVia')}>
           <AddressSearch placeholder={EXAMPLE.via} value={{ via: form.residenzaVia, civico: form.residenzaCiv, cap: form.residenzaCap, comune: form.residenzaComune, provincia: form.residenzaProv }} onVia={(v) => setF('residenzaVia', v)}
             onPick={(a: AddressValue) => setForm((p) => ({ ...p, residenzaVia: a.via, residenzaCiv: a.civico, residenzaCap: a.cap, residenzaComune: a.comune, residenzaProv: a.provincia }))} />
@@ -303,12 +319,18 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
           <ChevronDown className="w-4 h-4 transition group-open:rotate-180" aria-hidden="true" /> {tr('Altri dati (chiesti solo da alcuni fornitori)')}
         </summary>
         <div className="p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-          <F label={tr('Telefono fisso')} badge={<ValidationBadge value={form[k.tel]} isValid={validatePhone(form[k.tel])} />} error={errorOf(k.tel)}>
-            <Input placeholder={EXAMPLE.telefono} value={form[k.tel] || ''} onChange={(e) => setF(k.tel, e.target.value)} className={tone(k.tel, form[k.tel], validatePhone(form[k.tel]))} />
-          </F>
-          <F label="PEC" badge={<ValidationBadge value={form.pec} isValid={validateEmail(form.pec)} />} error={errorOf('pec')}>
-            <Input type="email" placeholder={EXAMPLE.pec} value={form.pec || ''} onChange={(e) => setF('pec', e.target.value)} className={tone('pec', form.pec, validateEmail(form.pec))} />
-          </F>
+          <div>
+            <F label={tr('Telefono fisso')} badge={<ValidationBadge value={form[k.tel]} isValid={validatePhone(form[k.tel])} />} error={errorOf(k.tel)}>
+              <Input placeholder={EXAMPLE.telefono} value={form[k.tel] || ''} onChange={(e) => setF(k.tel, e.target.value)} className={tone(k.tel, form[k.tel], validatePhone(form[k.tel]))} />
+            </F>
+            {shared('telefonoFisso', 'telAziendale')}
+          </div>
+          <div>
+            <F label="PEC" badge={<ValidationBadge value={form.pec} isValid={validateEmail(form.pec)} />} error={errorOf('pec')}>
+              <Input type="email" placeholder={EXAMPLE.pec} value={form.pec || ''} onChange={(e) => setF('pec', e.target.value)} className={tone('pec', form.pec, validateEmail(form.pec))} />
+            </F>
+            {shared('pec')}
+          </div>
           <F label={tr('Come è stato contattato')} hint={tr('Proposto nelle nuove pratiche: lì si può cambiare.')} error={errorOf('modalitaContatto')}>
             <Select value={form.modalitaContatto || ''} onChange={(e) => setF('modalitaContatto', e.target.value)}>
               <option value="">—</option><option value="APPUNTAMENTO">{tr('Appuntamento')}</option><option value="PORTA_A_PORTA">{tr('Porta a porta')}</option><option value="CONTATTO_CLIENTE">{tr('Contattato dal cliente')}</option>
