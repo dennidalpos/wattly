@@ -7,7 +7,7 @@ import { tr } from '../../i18n';
 import { fmtDateTime, fmtNumber } from '../../lib/format';
 
 type CopyState = 'checking' | 'ok' | 'damaged' | 'foreign' | 'newer' | 'unreadable';
-interface Copy { name: string; at: string; bytes: number; state: CopyState; version: number | null; passwords: 'ok' | 'unreadable' | 'none'; needed: number }
+interface Copy { name: string; at: string; bytes: number; state: CopyState; version: number | null; passwords: 'ok' | 'unreadable' | 'none'; needed: number; clients?: number; contracts?: number }
 interface Listing {
   aside: string; folder: string; hasKey: boolean; checking: boolean; latest: number; free: number;
   folders: Array<{ name: string; files: number; bytes: number }>; copies: Copy[];
@@ -15,6 +15,9 @@ interface Listing {
 interface Status { canRestart: boolean; job: { id: string; copy: string; step: string; copied: number; total: number } | null; failure: { id: string; copy: string; at: string; error: string } | null }
 
 const size = (b: number) => (b < 1024 ** 3 ? tr('{{v}} MB', { v: fmtNumber(b / 1024 ** 2, 1) }) : tr('{{v}} GB', { v: fmtNumber(b / 1024 ** 3, 1) }));
+/** Senza clienti né pratiche: succede con la copia di un'installazione nuova, e dalla data non si capisce. */
+const isEmpty = (c: Copy) => c.clients === 0 && c.contracts === 0;
+const contents = (c: Copy) => tr('Clienti: {{clients}} · Pratiche: {{contracts}}', { clients: fmtNumber(c.clients ?? 0), contracts: fmtNumber(c.contracts ?? 0) });
 /** Ciò che dice di una copia: quelle non utilizzabili si vedono lo stesso, con il motivo. */
 const stateText = (c: Copy, latest: number): string => {
   switch (c.state) {
@@ -113,6 +116,7 @@ export function RestoreSection({ dir }: { dir: string }) {
                   <div className="min-w-0">
                     <div className="font-semibold text-slate-900">{fmtDateTime(c.at)}</div>
                     <div className="text-slate-600">{size(c.bytes)}{c.version !== null && ` · ${tr('database versione {{n}}', { n: c.version })}`}</div>
+                    {c.clients !== undefined && <div className={isEmpty(c) ? 'text-amber-800 font-medium' : 'text-slate-600'}>{isEmpty(c) ? tr('Vuota: nessun cliente e nessuna pratica') : contents(c)}</div>}
                     <div className={c.state === 'ok' ? 'text-emerald-800' : c.state === 'checking' ? 'text-muted' : 'text-rose-700'}>{stateText(c, list.latest)}</div>
                   </div>
                   {c.state === 'ok' && <Button disabled={status?.canRestart === false} onClick={() => setChosen(c)} aria-label={tr('Ripristina la copia del {{at}}', { at: fmtDateTime(c.at) })} icon={<History className="w-4 h-4" aria-hidden="true" />}>{tr('Ripristina…')}</Button>}
@@ -149,6 +153,9 @@ function ConfirmRestore({ copy, list, folder, onClose, onStarted }: { copy: Copy
     <Dialog onClose={() => { if (!busy) onClose(); }} aria-labelledby="restore-title" className={DIALOG}>
       <form onSubmit={(e) => void start(e)} className="p-5 space-y-4 text-xs">
         <h2 id="restore-title" className="text-sm font-semibold">{tr('Ripristinare la copia del {{at}}?', { at })}</h2>
+        {isEmpty(copy)
+          ? <Notice tone="warning">{tr('Questa copia è vuota: dopo il ripristino non vedrai nessun cliente e nessuna pratica.')}</Notice>
+          : copy.clients !== undefined && <p className="text-slate-700">{contents(copy)}</p>}
         <ul className="list-disc pl-5 space-y-1.5 text-slate-700 wrap-anywhere">
           <li>{tr('Database, chiave delle password e file tornano come nella copia.')}</li>
           <li><strong>{tr('Quello che è stato inserito o modificato dopo il {{at}} non sarà più in Wattly.', { at })}</strong> {tr('Resta in una cartella messa da parte accanto ai dati, che si chiamerà {{name}} con data e ora.', { name: list.aside })}</li>

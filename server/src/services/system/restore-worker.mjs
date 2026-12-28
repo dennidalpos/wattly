@@ -97,7 +97,7 @@ function chooseKey(secrets, keys) {
   return { file: (right ?? keys.find((k) => k.own))?.file ?? null, passwords: !secrets.length ? 'none' : right ? 'ok' : 'unreadable' };
 }
 
-/** ok, damaged, foreign, newer, unreadable; la versione del database quando si legge. */
+/** ok, damaged, foreign, newer, unreadable; la versione del database quando si legge; di una copia utilizzabile anche quanti clienti e pratiche ha. */
 function checkCopy(file, latest, keys) {
   let db;
   try {
@@ -115,7 +115,8 @@ function checkCopy(file, latest, keys) {
       .filter((m) => m !== 'ok' && !/^(\S+ value in|CHECK constraint failed in) /.test(m));
     if (damage.length) return { state: 'damaged', version, passwords: 'none' };
     if (!ours) return { state: 'foreign', version: null, passwords: 'none' };
-    return { state: 'ok', version, passwords: chooseKey(secretsOf(db, tables), keys).passwords };
+    const count = (table) => Number(db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n);
+    return { state: 'ok', version, passwords: chooseKey(secretsOf(db, tables), keys).passwords, clients: count('clients'), contracts: count('contracts') };
   } catch (e) {
     // File occupato (5) o non apribile (14), o errore del disco: non dice nulla sulla copia
     const state = !e.errcode || [5, 10, 14].includes(e.errcode & 255) ? 'unreadable' : 'damaged';

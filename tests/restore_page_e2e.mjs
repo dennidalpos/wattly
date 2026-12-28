@@ -90,6 +90,7 @@ try {
   await admin.see('Danneggiata o incompleta');
   await admin.until("__t.text().includes('Utilizzabile')", 'copia controllata', SLOW);
   check(await admin.eval("[...document.querySelectorAll('button')].filter((b) => b.textContent.trim() === 'Ripristina…').length") === 1, 'elenco: solo la copia buona si può ripristinare');
+  check(await admin.eval("__t.text().includes('Clienti: 1 · Pratiche: 0') && !__t.text().includes('Vuota:')"), 'elenco: quanti clienti e pratiche ha la copia');
 
   await admin.click('button', 'Ripristina la copia del');
   await admin.until(`${DIALOG}.includes('Ripristina questa copia')`, 'conferma');
@@ -102,6 +103,25 @@ try {
   check(await admin.eval(`${DIALOG}.includes('Ripristina questa copia')`), 'password sbagliata: si resta nella conferma');
   await admin.click('button', 'Annulla');
   await admin.until("!document.querySelector('dialog[open]')", 'conferma chiusa');
+
+  // La copia di un'installazione ancora vuota è spesso la più recente: si dice nell'elenco e prima di confermare
+  const bare = path.join(`${data}_tmp`, 'vuota');
+  fs.mkdirSync(path.join(bare, 'db'), { recursive: true });
+  fs.copyFileSync(path.join(db, copy), path.join(bare, 'db', 'wattly_2027-01-02_090000.db'));
+  const none = new DatabaseSync(path.join(bare, 'db', 'wattly_2027-01-02_090000.db'));
+  none.exec('PRAGMA foreign_keys = OFF; DELETE FROM clients');
+  none.close();
+  await admin.fill('Cartella in cui cercare', bare);
+  await admin.click('button', 'Cerca le copie');
+  await admin.until("__t.text().includes('Vuota: nessun cliente e nessuna pratica')", 'copia vuota riconosciuta', SLOW);
+  await admin.click('button', 'Ripristina la copia del');
+  await admin.until(`${DIALOG}.includes('Ripristina questa copia')`, 'conferma');
+  check(await admin.eval(`${DIALOG}.includes('Questa copia è vuota')`), 'copia vuota: la conferma avvisa', await admin.eval(DIALOG));
+  await admin.click('button', 'Annulla');
+  await admin.until("!document.querySelector('dialog[open]')", 'conferma chiusa');
+  await admin.fill('Cartella in cui cercare', '');
+  await admin.click('button', 'Cerca le copie');
+  await admin.until("__t.text().includes('Clienti: 1 · Pratiche: 0')", 'di nuovo la cartella impostata', SLOW);
 
   // Due richieste perse (rete che va e viene) mentre si prepara, e la copia di sicurezza non riesce: non è un riavvio, e si dice perché
   const key = path.join(`${data}_backup`, 'chiave');

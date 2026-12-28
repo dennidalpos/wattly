@@ -129,7 +129,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
   (`server/src/private`, `tests/private`, `docs/private`, `documentazione`), vengono copiate in `privato/<data>` nei giorni in cui cambiano.
 - **Chi le può scaricare**: il permesso *Copie di sicurezza* dà accesso al database intero, quindi ai dati di tutti i clienti: va dato solo a chi può vederli. La cartella delle copie la cambia solo l'Amministratore; le altre impostazioni delle copie anche chi ha il permesso delle impostazioni.
 - **Ripristino dalla pagina**: in **Impostazioni → Copie di sicurezza → Ripristina una copia**, solo per l'Amministratore e con la sua password. Si sceglie una copia
-  della cartella impostata, o di un'altra del PC su cui gira Wattly scrivendone il percorso. Wattly salva prima i dati di adesso, poi si riavvia con quelli della copia e tutti rientrano.
+  della cartella impostata, o di un'altra del PC su cui gira Wattly scrivendone il percorso; di ognuna si vede quanti clienti e pratiche contiene. Wattly salva prima i dati di adesso, poi si riavvia con quelli della copia e tutti rientrano.
   I dati di prima restano accanto, in `data_prima_del_ripristino_<data>`; se la copia non si apre tornano da soli. Avvisi email e letture automatiche dei portali aspettano che
   l'Amministratore legga l'esito. Un modulo resta acceso solo se lo è adesso e nella copia ha gli stessi file: gli altri tornano spenti. Per tornare indietro si ripristina la copia fatta appena prima. Cartella delle copie e certificato HTTPS restano quelli di adesso.
 - **Ripristino senza la pagina**, quando Wattly non si apre: a gestionale spento, `scripts/windows/ripristina_backup.ps1 -Backup "<cartella delle copie>"` (elenca le copie con `-Elenco`, sceglie l'ultima

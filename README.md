@@ -138,7 +138,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
   private folders outside Git (`server/src/private`, `tests/private`, `docs/private`, `documentazione`), they are copied to `privato/<date>` on the days they change.
 - **Who can download them**: the *Backups* permission gives access to the whole database, so to the data of all clients: give it only to those who may see them. The backup folder is changed only by the Administrator: the other backup settings also by those with the settings permission.
 - **Restore from the page**: in **Settings → Backups → Restore a backup**, only for the Administrator and with their password. Choose a backup from the folder set there, or from
-  another one on the PC Wattly runs on by typing its path. Wattly first saves the current data, then restarts with those of the backup and everyone signs in again.
+  another one on the PC Wattly runs on by typing its path; each one shows how many clients and contracts it holds. Wattly first saves the current data, then restarts with those of the backup and everyone signs in again.
   The previous data stay next to them, in `data_prima_del_ripristino_<date>`; if the backup does not open they come back by themselves. Email notices and automatic portal readings
   wait until the Administrator has read the outcome. A module stays on only if it is on now and has the same files in the backup: the others come back turned off. To go back, restore the backup made just before. The backup folder and the HTTPS certificate stay as they are now.
 - **Restore without the page**, when Wattly does not open: with Wattly stopped, run `scripts/windows/ripristina_backup.ps1 -Backup "<backup folder>"` (`-Elenco` lists the copies; without a choice it

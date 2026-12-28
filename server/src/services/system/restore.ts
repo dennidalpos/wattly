@@ -21,7 +21,7 @@ import { refuseDuringLongWork } from './long-work.js';
 import { leftoversGone, settingsOfThisPc } from './restore-outcome.js';
 
 export type CopyState = 'checking' | 'ok' | 'damaged' | 'foreign' | 'newer' | 'unreadable';
-interface Checked { state: CopyState; version: number | null; passwords: 'ok' | 'unreadable' | 'none' }
+interface Checked { state: CopyState; version: number | null; passwords: 'ok' | 'unreadable' | 'none'; clients?: number; contracts?: number }
 interface CopyFile { name: string; bytes: number; at: string }
 interface Folder { path: string; hasKey: boolean; folders: Array<{ name: string; files: number; bytes: number }>; copies: CopyFile[] }
 interface Prepared { modulesOff: string[]; passwords: Checked['passwords']; sizes: { db: number; key: number } }

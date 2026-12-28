@@ -379,6 +379,9 @@ async function choices() {
     const state = Object.fromEntries((r.body.copies ?? []).map((x) => [x.name, x.state]));
     check(r.status === 200 && r.body.hasKey && state[good] === 'ok' && state['wattly_2027-01-02_090000.db'] === 'damaged' && state['wattly_2027-01-03_090000.db'] === 'damaged'
       && state['wattly_estraneo.db'] === 'foreign' && state['wattly_nuovo.db'] === 'newer' && state['wattly_wal.db'] === 'ok' && state['wattly_aperto.db'] === 'damaged', 'elenco: ogni copia con il suo stato', JSON.stringify(state));
+    const held = sql(path.join(db, good), (x) => ['clients', 'contracts'].map((n) => x.prepare(`SELECT COUNT(*) AS n FROM ${n}`).get().n)).join();
+    const counts = Object.fromEntries(r.body.copies.map((x) => [x.name, [x.clients, x.contracts].join()]));
+    check(counts[good] === held && counts['wattly_2027-01-02_090000.db'] === ',' && counts['wattly_nuovo.db'] === ',', 'elenco: clienti e pratiche solo delle copie utilizzabili', JSON.stringify([held, counts]));
     check(!JSON.stringify(r.body).includes('segreto') && r.body.folders.some((f) => f.name === 'moduli' && f.files >= 2) && treeOf(other, 'wattly_chiuso.db') === before, 'solo i nomi conosciuti, e nella cartella non resta niente', JSON.stringify([r.body.folders, treeOf(other, 'wattly_chiuso.db') === before]));
     check(state['wattly_nuvola.db'] === 'ok' && r.body.folders.find((f) => f.name === 'uploads').files === 2, 'file di una cartella sincronizzata: si vedono e si contano', JSON.stringify([state, r.body.folders]));
     check(closed === '0' && state['wattly_chiuso.db'] === 'unreadable', 'un file che Windows non lascia aprire non ferma l\'elenco', `${closed} ${JSON.stringify(state)}`);
