@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { openSteps, type FirstStep, type StepGap, type StepKey } from '@shared/first-steps';
+import { api } from '../../api/client';
 import { tr } from '../../i18n';
 import { StepCircle } from './StepCircle';
-import { buttonClass } from '../ui';
+import { Button, buttonClass, useToast } from '../ui';
 import { MISSING_LABEL } from '../records/useConfirmMissing';
 
 export interface FirstStepsData {
@@ -27,7 +29,7 @@ const STEP: Record<StepKey, { title: string; text: string; to: string; cta: stri
   copie: { title: tr('Copie di sicurezza'), text: tr('Scegli una cartella su un altro disco o sincronizzata: un guasto del PC non cancella i dati.'), to: '/impostazioni/copie', cta: tr('Scegli la cartella') },
   fornitori: { title: tr('Fornitori'), text: tr('Con chi lavorano gli agenti. Le agenzie, se servono, si aggiungono nella pagina dopo.'), to: '/mandati/fornitori', cta: tr('Aggiungi') },
   portale: { title: tr('Portale dell\'agenzia (facoltativo)'), text: tr('Abbina il portale all\'agenzia che lo usa: arrivano da soli stati, provvigioni e modulistica.'), to: '/mandati/agenzie', cta: tr('Abbina il portale') },
-  agente: { title: tr('Primo agente'), text: tr('Crea l\'utente e consegnagli nome utente e password provvisoria. Se segui tu i clienti, scegli «Lavoro da solo».'), to: '/impostazioni/utenti', cta: tr('Crea l\'agente') },
+  agente: { title: tr('Primo agente'), text: tr('Crea l\'utente e consegnagli nome utente e password provvisoria. Se segui tu i clienti, scegli «Lavoro da solo».'), to: '/impostazioni/utenti?nuovo=1', cta: tr('Crea l\'agente') },
   dati: { title: tr('I miei dati'), text: tr('Nome, codice fiscale o partita IVA, cellulare ed email.'), to: '/impostazioni/account', cta: tr('Completa i miei dati') },
   mandato: { title: tr('Il mio mandato'), text: tr('Con quali fornitori o agenzie lavori, e con quale codice agente.'), to: '/mandati/mandati', cta: tr('Aggiungi un mandato') },
   accesso: { title: tr('Accesso al portale (facoltativo)'), text: tr('Collega il tuo account per ricevere stato delle pratiche, provvigioni e modulistica.'), to: '/mandati/accessi', cta: tr('Collega il portale') },
@@ -62,6 +64,17 @@ export function NextStep({ steps }: { steps: FirstStep[] }) {
       <Link to={to} className={buttonClass('secondary', 'sm')}>{label}</Link>
     </div>
   );
+}
+
+/** «Lavoro da solo», accanto a «Crea l'agente». */
+export function WorkAloneButton({ onDone }: { onDone: () => void }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const choose = async () => {
+    setBusy(true);
+    try { await api('/api/settings', { method: 'PUT', body: JSON.stringify({ worksAlone: true }) }); onDone(); } catch (e) { toast.error((e as Error).message); setBusy(false); }
+  };
+  return <Button size="sm" disabled={busy} onClick={() => void choose()}>{tr('Lavoro da solo')}</Button>;
 }
 
 /** Elenco dei passi: cosa è fatto, cosa manca di preciso e dove si completa. */

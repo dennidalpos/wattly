@@ -117,6 +117,7 @@ export function auditLog(req: Request, res: Response, next: NextFunction) {
       let name = u?.fullName ?? null;
       // Login: l'utente non è ancora in req.user; si registra il nome usato (mai la password)
       if (!u && route === '/api/auth/login') name = String((req.body as { login?: string })?.login || '').slice(0, 80) || null;
+      if (route === '/api/auth/setup' && res.statusCode === 200) name = 'admin';
       sqlite
         .prepare('INSERT INTO audit_log (at, user_id, user_name, method, path, status, ip) VALUES (?, ?, ?, ?, ?, ?, ?)')
         .run(new Date().toISOString(), u?.id ?? null, name, req.method, url.slice(0, 300), res.statusCode, req.ip || null);

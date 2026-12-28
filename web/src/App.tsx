@@ -7,6 +7,7 @@ import { PortalProvider } from './context/PortalContext';
 import { PreferencesProvider, usePreferencesReady, usePreferencesSynced } from './context/PreferencesContext';
 import { clearLook, useApplyUiPrefs, useOpenMenus, useUiPrefs, WIDTH_CLASS } from './lib/ui-prefs';
 import { OrgLogo } from './components/layout/OrgLogo';
+import { FirstSetupPage } from './pages/FirstSetupPage';
 import { LoginPage } from './pages/LoginPage';
 import { TodayPage } from './pages/TodayPage';
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
@@ -107,7 +108,7 @@ function Shell() {
   useEffect(() => { if (!inside) setSearchOpen(false); }, [inside]);
 
   if (loading) return <div className="min-h-screen flex items-center justify-center text-slate-500 text-sm">{tr('Avvio…')}</div>;
-  if (!user) return <LoginPage />;
+  if (!user) return org.setup ? <FirstSetupPage allowed={org.setup.allowed} /> : <LoginPage />;
   if (user.mustChangePassword) return <ForcedPasswordChange name={user.fullName} onDone={refresh} onLogout={logout} />;
 
   // Linguette delle sezioni: le stesse servono alle pagine e ai sottomenu della barra laterale

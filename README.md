@@ -95,9 +95,13 @@ to `%LOCALAPPDATA%\Wattly\data`; the installer does not include [modules](#modul
 
 The steps from an empty app to the first contract, for the administrator and the agent, are in the [First start](docs/first-start.md) guide.
 
-On a new installation: user `admin`, password `admin`. Until you change it you can only
-choose a new password or sign out, from any PC; the server refuses everything else. This also applies to existing installations
-that still use the initial password, from the next start.
+A new installation has no initial password: the first page asks you to choose the administrator's (user `admin`), at least 8 characters,
+and signs you in. It works only once and only from the PC where Wattly runs, opened as `localhost`, with the PC's name or with one of its addresses; other PCs only show where to do it.
+With a proxy or a tunnel to Wattly, choose the password **before** turning it on: the server refuses those that declare themselves, but one that does not would make people outside look like this PC.
+Without a browser, from the same PC: `POST /api/auth/setup` with the JSON `{"password": "…", "confirm": "…"}`.
+
+An installation made with version 1.3.2 or earlier, or a restored backup of one, keeps its password. If that is still the one published at the time (`admin`), you can only
+choose a new one or sign out, from any PC; the server refuses everything else.
 
 ### Encrypted connection (HTTPS) on the local network
 
@@ -395,6 +399,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
   query on clients, contracts and attachments goes through the checks in `middleware/auth.ts`. Text searched by the user goes through `LIKE_TEXT` and `likeContains` (`db/like.ts`), so `%` and `_` stand for themselves;
   writes that must succeed together go in `inTransaction` (`db/connection.ts`).
 - **Users and roles**: `canHandleRole` in `server/src/routes/users.ts` decides who can manage a user or assign a role: any new action on users goes through it. The interface hides the buttons, but it is the server that refuses.
+- **First password**: until it is chosen, the hash is replaced by a text no password can produce (`SETUP_PENDING` in `server/src/db/init.ts`); `middleware/this-pc.ts` decides who is on this PC (tests in `server/test/this-pc.test.ts` and `tests/first_setup_e2e.mjs`).
 - **Sessions**: the token is only in the cookie, the `sessions` table holds its hash (`tokenHash` in `middleware/auth.ts`): a copy of the database does not let anyone in as someone else.
 - **Database**: the initial schema is in `db/schema-sql.ts`. Every later change is a new numbered version in `db/versions.ts`, also
   described in `schema.ts` (a test compares the two). People update with their own data: a migration keeps all of it, and a published

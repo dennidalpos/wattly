@@ -11,7 +11,7 @@ import { applyModuleRules } from '../services/suppliers/module-rules.js';
 import { ensureRoles } from '../services/system/permissions.js';
 import { copyBeforeUpdate, UPDATE_COPIES_DIR } from '../services/system/update-copy.js';
 
-/** Password of the first administrator, published in the README: whoever still has it can only change it. */
+/** First administrator's password up to version 1.3.2, published in the README: whoever still has it can only change it. */
 export const INITIAL_PASSWORD = 'admin';
 
 export function hashPassword(password: string): string {
@@ -27,6 +27,21 @@ export function verifyPassword(password: string, stored: string): boolean {
   const keyBuf = Buffer.from(key, 'hex');
   if (hashBuf.length !== keyBuf.length) return false;
   return crypto.timingSafeEqual(hashBuf, keyBuf);
+}
+
+/**
+ * In place of the administrator's password until someone chooses it on this PC: no password can match it, because it has no salt.
+ * It is the only sign that the setup is pending: it lives and dies with the row, so a restored copy brings its own state.
+ */
+const SETUP_PENDING = 'da-impostare';
+
+export const setupPending = (): boolean => Boolean(sqlite.prepare('SELECT 1 FROM users WHERE password_hash = ?').get(SETUP_PENDING));
+
+/** First password of the administrator, only once: of two requests at the same time one finds nothing to set and gets null. */
+export function completeSetup(password: string): number | null {
+  const row = sqlite.prepare('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE password_hash = ? RETURNING id')
+    .get(hashPassword(password), SETUP_PENDING) as { id: number } | undefined;
+  return row?.id ?? null;
 }
 
 /**
@@ -85,14 +100,14 @@ export async function initDatabase(): Promise<void> {
   await loadModules();
   applyModuleRules(activeModules);
 
-  // First installation: only the administrator, with a mandatory password change at first login
+  // First installation: only the administrator, who cannot sign in until the password is chosen (POST /api/auth/setup)
   if (!sqlite.prepare('SELECT id FROM users LIMIT 1').get()) {
     sqlite
       .prepare(
         `INSERT INTO users (email, username, password_hash, must_change_password, full_name, role, role_id, active, created_at)
          VALUES (NULL, 'admin', ?, 1, 'Amministratore', 'admin', (SELECT id FROM roles WHERE slug = 'admin'), 1, ?)`
       )
-      .run(hashPassword(INITIAL_PASSWORD), now);
+      .run(SETUP_PENDING, now);
   }
   requireInitialPasswordChange();
 

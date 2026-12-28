@@ -8,7 +8,7 @@ import { koLink } from '../context/MenuCounts';
 import { useOriginName } from '../context/ScopeContext';
 import { ContactBar } from '../components/records/ContactLinks';
 import { openSteps, type FirstStep } from '@shared/first-steps';
-import { FirstStepList, NextStep, stepsToShow, type FirstStepsData } from '../components/steps/FirstSteps';
+import { FirstStepList, NextStep, stepsToShow, WorkAloneButton, type FirstStepsData } from '../components/steps/FirstSteps';
 import { EndingRecords, type EndingRecordsData } from '../components/records/EndingRecords';
 import { operationLabel } from '../components/records/StatusBadge';
 import { Notice, Button, buttonClass, LoadError, PageSkeleton, Stat, StatRow, CardHeader, PageHeader, cardClass, ScrollBox, useToast } from '../components/ui';
@@ -61,7 +61,7 @@ const HIDDEN_PREF = 'primiPassi.nascosti';
  * Primi passi: una riga con il prossimo passo, da aprire per vederli tutti; aperta da sola solo se non se n'è fatto nessuno.
  * Compare finché non si completano la prima volta; si può nascondere e resta nel menu utente.
  */
-function GettingStarted({ steps, onHide }: { steps: FirstStep[]; onHide: () => void }) {
+function GettingStarted({ steps, onHide, onChange }: { steps: FirstStep[]; onHide: () => void; onChange: () => void }) {
   const done = steps.filter((s) => s.state === 'fatto').length;
   const [open, setOpen] = useState(done === 0);
   return (
@@ -79,7 +79,7 @@ function GettingStarted({ steps, onHide }: { steps: FirstStep[]; onHide: () => v
           <Button variant="link" onClick={onHide}>{tr('Nascondi')}</Button>
         </div>
       </header>
-      {open && <div id="primi-passi-elenco" className="border-t border-line"><FirstStepList steps={steps} /></div>}
+      {open && <div id="primi-passi-elenco" className="border-t border-line"><FirstStepList steps={steps} extra={{ agente: <WorkAloneButton onDone={onChange} /> }} /></div>}
     </section>
   );
 }
@@ -129,7 +129,7 @@ export function TodayPage() {
         }
       />
 
-      {steps && <GettingStarted steps={steps} onHide={() => void hide()} />}
+      {steps && <GettingStarted steps={steps} onHide={() => void hide()} onChange={load} />}
 
       {readable.length > 0 && !readable.some((p) => p.account) && first && (first.agentCompleted || !openSteps(first.agent)) && (
         <Notice tone="warning">

@@ -10,6 +10,8 @@ interface OrgInfo {
   mapsEnabled: boolean;
   /** Indirizzo del logo dell'organizzazione (cambia quando cambia il logo), null senza logo. */
   logoUrl: string | null;
+  /** Manca ancora la prima password dell'amministratore: `allowed` se da qui si può scegliere. Altrimenti null. */
+  setup: { allowed: boolean } | null;
 }
 
 interface AuthCtx {
@@ -17,19 +19,22 @@ interface AuthCtx {
   org: OrgInfo;
   loading: boolean;
   login: (login: string, password: string) => Promise<void>;
+  /** Entra con la sessione appena aperta dalla scelta della prima password. */
+  enter: (user: UserInfo) => void;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   /** Rilegge nome e logo dell'organizzazione (dopo averli cambiati). */
   reloadOrg: () => Promise<void>;
 }
 
-const DEFAULT_ORG: OrgInfo = { orgName: 'Wattly', orgSubtitle: '', logoUrl: null, mapsEnabled: false };
+const DEFAULT_ORG: OrgInfo = { orgName: 'Wattly', orgSubtitle: '', logoUrl: null, mapsEnabled: false, setup: null };
 
 const AuthContext = createContext<AuthCtx>({
   user: null,
   org: DEFAULT_ORG,
   loading: true,
   login: async () => {},
+  enter: () => {},
   logout: async () => {},
   refresh: async () => {},
   reloadOrg: async () => {}
@@ -42,11 +47,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const loadOrg = async () => {
     try {
-      const info = await api<{ orgName: string; orgSubtitle: string; logoVersion: string | null; mapsEnabled: boolean }>('/api/auth/public-info');
+      const info = await api<{ orgName: string; orgSubtitle: string; logoVersion: string | null; mapsEnabled: boolean; setup: { allowed: boolean } | null }>('/api/auth/public-info');
       setOrg({
         orgName: info.orgName,
         orgSubtitle: tr(info.orgSubtitle),
         mapsEnabled: info.mapsEnabled,
+        setup: info.setup,
         logoUrl: info.logoVersion ? `/api/auth/org-logo?v=${encodeURIComponent(info.logoVersion)}` : null
       });
       document.title = info.orgName;
@@ -60,14 +66,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(data.user);
     } catch {
       setUser(null);
-    } finally {
-      setLoading(false);
     }
   };
 
   useEffect(() => {
-    void loadOrg();
-    void refresh();
+    // Insieme: senza sapere se manca la prima password comparirebbe per un attimo la pagina di accesso
+    void Promise.all([loadOrg(), refresh()]).then(() => setLoading(false));
     window.addEventListener(PASSWORD_CHANGE_EVENT, refresh);
     return () => window.removeEventListener(PASSWORD_CHANGE_EVENT, refresh);
   }, []);
@@ -80,13 +84,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(data.user);
   };
 
+  const enter = (u: UserInfo) => { setUser(u); void loadOrg(); };
+
   const logout = async () => {
     await api('/api/auth/logout', { method: 'POST' });
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, org, loading, login, logout, refresh: async () => { await loadOrg(); await refresh(); }, reloadOrg: loadOrg }}>
+    <AuthContext.Provider value={{ user, org, loading, login, enter, logout, refresh: async () => { await loadOrg(); await refresh(); }, reloadOrg: loadOrg }}>
       {children}
     </AuthContext.Provider>
   );

@@ -20,12 +20,19 @@ try {
   const hide = (who) => who.call('PUT', '/api/preferences/primiPassi.nascosti', { value: true });
 
   let f = await steps(A);
-  check(!f.adminCompleted && !f.hidden && open(f.admin) === 'organizzazione,copie,fornitori,agente', 'gestionale nuovo: preparazione da fare', JSON.stringify(f));
+  check(!f.adminCompleted && !f.hidden && open(f.admin) === 'agente,organizzazione,copie,fornitori', 'gestionale nuovo: preparazione da fare, prima l\'agente', JSON.stringify(f));
+
+  // «Lavoro da solo», o il primo agente, prima dei fornitori
+  ok(await A.call('PUT', '/api/settings', { worksAlone: true }), 'lavoro da solo');
+  check(open((await steps(A)).admin) === 'organizzazione,copie,fornitori', 'chi lavora da solo ha il passo dell\'agente fatto');
+  ok(await A.call('PUT', '/api/settings', { worksAlone: false }), 'ci saranno agenti');
+  const none = (await A.call('GET', '/api/suppliers')).body.suppliers.length;
+  for (const username of ['agente1', 'agente2']) ok(await A.call('POST', '/api/users', { username, fullName: username, password: 'Provvisoria1' }), username);
+  check(none === 0 && open((await steps(A)).admin) === 'organizzazione,copie,fornitori', 'agenti creati con il catalogo dei fornitori vuoto');
 
   // Preparazione: vale per tutta l'installazione
   const supplier = ok(await A.call('POST', '/api/suppliers', { name: 'Fornitore Prova' }), 'fornitore').supplier;
   ok(await A.call('PUT', '/api/settings', { agencyName: 'AGENZIA PROVA', backupDir: `${DATA}_backup` }), 'organizzazione e copie');
-  for (const username of ['agente1', 'agente2']) ok(await A.call('POST', '/api/users', { username, fullName: username, password: 'Provvisoria1' }), username);
   f = await steps(A);
   check(f.adminCompleted && !open(f.admin), 'preparazione completata', JSON.stringify(f.admin));
   ok(await A.call('PUT', '/api/settings', { backupDir: '' }), 'cartella delle copie tolta');

@@ -118,6 +118,8 @@ const MESSAGES: Record<string, string> = {
   'Utente disabilitato: contatta l\'amministratore': 'User disabled: contact the administrator',
   'La nuova password deve avere almeno 8 caratteri': 'The new password must have at least 8 characters',
   'La nuova password deve essere diversa da quella attuale': 'The new password must be different from the current one',
+  'La prima password si sceglie sul PC dove è in funzione Wattly': 'The first password is chosen on the PC where Wattly runs',
+  'Le due password nuove non coincidono': 'The two new passwords do not match',
   'La nuova password non può essere quella iniziale': 'The new password cannot be the initial one',
   'Password attuale errata': 'Wrong current password',
   'ID non valido': 'ID not valid',

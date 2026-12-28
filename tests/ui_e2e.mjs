@@ -2685,6 +2685,88 @@ try {
       check(p.errors.length === 0 && q.errors.length === 0, 'primi passi: nessun errore JavaScript', p.errors[0] || q.errors[0]);
     }),
 
+    group('Prima password', async () => {
+      const dir = tempDataDir('wattly_prima_');
+      const fresh = startServer(dir, 3446);
+      try {
+        await fresh.ready();
+        const FITS = 'document.documentElement.scrollWidth <= window.innerWidth';
+        const pending = async () => (await session(fresh.base).call('GET', '/api/auth/public-info')).body.setup;
+        // Chi arriva da un altro PC, qui attraverso un proxy, o da un nome che non è di questo PC trova solo dove andare
+        const far = await browser.newPage();
+        await far.cmd('Network.setExtraHTTPHeaders', { headers: { 'X-Forwarded-For': '192.0.2.7' } });
+        const places = [];
+        for (const [address, w, h] of [[fresh.base, 1280, 800], [fresh.base, 390, 780], ['http://sito.localhost:3446', 1280, 800]]) {
+          if (address !== fresh.base) await far.cmd('Network.setExtraHTTPHeaders', { headers: {} });
+          await far.size(w, h);
+          await far.goto(address);
+          await far.see('Wattly è ancora da preparare');
+          places.push(await far.eval(`${FITS} && !document.querySelector('input') && !__t.button('Accedi') && document.body.innerText.includes('http://localhost:3446')`));
+        }
+        const asked = await far.eval("fetch('/api/auth/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'DaFuori2027', confirm: 'DaFuori2027' }) }).then((r) => r.status)");
+        check(places.every(Boolean) && asked === 403, 'prima password: da un altro PC, a 1280 e 390 px, e da un sito che punta qui si legge solo dove sceglierla; il server rifiuta', `${places} ${asked}`);
+        // Un altro sito aperto nel browser di questo PC: la risposta non si legge, ma la richiesta potrebbe arrivare lo stesso
+        await far.goto(srv.base);
+        for (const type of ['text/plain', 'application/json']) await far.eval(`fetch('${fresh.base}/api/auth/setup', { method: 'POST', mode: '${type === 'text/plain' ? 'no-cors' : 'cors'}', headers: { 'Content-Type': '${type}' }, body: JSON.stringify({ password: 'DaFuori2027', confirm: 'DaFuori2027' }) }).catch(() => 0).then(() => 0)`);
+        check((await pending())?.allowed === true, 'prima password: un altro sito aperto su questo PC non la può scegliere');
+
+        const p = await browser.newPage({ width: 390, height: 780 }), late = await browser.newPage();
+        for (const x of [p, late]) {
+          await x.goto(fresh.base);
+          await x.eval("localStorage.setItem('wattly.lang', 'it')");
+          await x.reload();
+          await x.see('Scegli la password dell\'amministratore');
+        }
+        check(await p.eval(`${FITS} && __t.field('Nome utente').value === 'admin' && __t.field('Nome utente').readOnly && !__t.button('Accedi')`) && await late.eval(FITS), 'prima password: al posto dell\'accesso, con il nome utente, a 390 e 1280 px');
+        const PASS = 'Password (min. 8 caratteri)', AGAIN = 'Ripeti la password';
+        await p.fill(PASS, 'corta');
+        await p.fill(AGAIN, 'corta');
+        await p.click('button', 'Salva ed entra');
+        await p.see('La nuova password deve avere almeno 8 caratteri');
+        await p.fill(PASS, PASSWORD);
+        await p.fill(AGAIN, `${PASSWORD}x`);
+        await p.click('button', 'Salva ed entra');
+        await p.see('Le due password nuove non coincidono');
+        check((await pending())?.allowed === true, 'prima password: ripetizione diversa, non si salva');
+        await p.fill(AGAIN, PASSWORD);
+        await p.press('Enter');
+        await p.see('Preparare Wattly');
+        const first = "document.querySelector('main ol > li')";
+        check(await p.eval(`location.pathname === '/primi-passi' && ${FITS} && ${first}.innerText.includes('Primo agente') && !!__t.button('Lavoro da solo') && ${first}.contains(__t.link('Crea l\\'agente'))`), 'prima password: si entra subito, sul primo agente o «Lavoro da solo»', await p.eval(`${first}.innerText`));
+        await late.fill(PASS, 'DaFuori2027');
+        await late.fill(AGAIN, 'DaFuori2027');
+        await late.click('button', 'Salva ed entra');
+        await late.see('La password è già stata scelta');
+        await late.reload();
+        check(await late.eval("!!__t.button('Accedi') && !__t.button('Salva ed entra')"), 'prima password: una seconda finestra non la cambia e poi trova l\'accesso');
+
+        // Il primo agente, senza ancora nessun fornitore
+        await p.click('link', 'Crea l\'agente');
+        await p.until("!!document.querySelector('dialog[open] #user-form')", 'pannello del nuovo utente già aperto');
+        await p.fill('Username (per l\'accesso) *', 'primoagente');
+        await p.fill('Nome', 'Primo');
+        await p.fill('Cognome', 'Agente');
+        await p.click('button', 'Crea utente');
+        await p.see('Utente creato: cosa consegnargli');
+        const E = session(fresh.base, 'UiTest/1.0');
+        await E.login('admin', PASSWORD);
+        const made = (await E.call('GET', '/api/users')).body.users.find((u) => u.username === 'primoagente');
+        const suppliers = (await E.call('GET', '/api/suppliers')).body.suppliers.length;
+        check(made?.role === 'agent' && suppliers === 0 && await p.eval("location.search === ''"), 'primo agente creato senza fornitori', JSON.stringify([made?.role, suppliers]));
+        // Chi lavora da solo lo dice anche da Oggi
+        await E.call('DELETE', `/api/users/${made.id}`);
+        await p.goto(`${fresh.base}/`);
+        await p.click('button', 'Lavoro da solo');
+        await p.see('Primo agente · fatto');
+        check((await E.call('GET', '/api/settings')).body.settings?.worksAlone === true, '«Lavoro da solo» si sceglie anche da Oggi');
+        const errors = [p, late, far].flatMap((x) => x.errors).filter((e) => !/40[34]/.test(e));
+        check(errors.length === 0, 'prima password: nessun errore JavaScript', errors[0]);
+      } finally {
+        fresh.stop();
+        await removeData(dir);
+      }
+    }),
+
     group('Da una base vuota', async () => {
       const dir = tempDataDir('wattly_vuota_');
       const empty = startServer(dir, 3432);

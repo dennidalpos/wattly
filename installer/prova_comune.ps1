@@ -92,7 +92,19 @@ function New-Password {
   Write-Host "::add-mask::$p"
   $p
 }
+# Dalla 1.4.0 la password dell'amministratore si sceglie al primo avvio; le versioni di prima, provate nell'aggiornamento, partono da admin / admin
 function Set-FirstPassword([string]$password) {
+  $script:web = [Microsoft.PowerShell.Commands.WebRequestSession]::new()
+  if ((Invoke-Api GET '/api/auth/public-info').setup) {
+    Check (-not (Test-Login 'admin')) 'nessuna password iniziale conosciuta'
+    $choice = @{ password = $password; confirm = $password }
+    Invoke-Api POST '/api/auth/setup' $choice | Out-Null
+    Check ($script:status -eq 200) "password dell'amministratore scelta"
+    Invoke-Api POST '/api/auth/setup' $choice | Out-Null
+    Check ($script:status -eq 404) 'la prima password si sceglie una volta sola'
+    Check (Test-Login $password) 'accesso con la password scelta'
+    return
+  }
   Check (Test-Login 'admin') 'accesso con la password iniziale'
   Invoke-Api GET '/api/clients' | Out-Null
   Check ($script:status -eq 403) 'con la password iniziale il resto è bloccato'

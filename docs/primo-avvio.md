@@ -9,18 +9,18 @@ Una volta completati, o nascosti con *Nascondi*, i passi spariscono da *Oggi* su
 ## 1. Avviare
 
 1. Installare Wattly o scaricare i sorgenti e aprire `avvia_app.bat`, come spiegato nel [README](../README.it.md#avvio-pc-server-dufficio).
-2. Aprire `http://localhost:3000` ed entrare con `admin` / `admin`.
-3. Scegliere la nuova password: finché non si cambia, il resto è chiuso.
+2. Sullo stesso PC aprire `http://localhost:3000` e scegliere la password dell'amministratore (utente `admin`): si entra subito. Dagli altri PC non si può.
+3. Creare il primo agente, o scegliere *Lavoro da solo*. Il resto si può fare dopo.
 
 ## 2. Amministratore: preparare Wattly
 
 | Passo | Dove | È fatto quando |
 |---|---|---|
+| Primo agente | Configurazione → Impostazioni → Utenti → Nuovo utente | C'è un agente attivo, oppure hai scelto *Lavoro da solo* |
 | Dati dell'organizzazione | Configurazione → Impostazioni → Organizzazione | La *Ragione sociale mandataria* è scritta |
 | Copie di sicurezza | Configurazione → Impostazioni → Copie di sicurezza | La cartella è scelta, meglio se su un altro disco |
 | Fornitori | Configurazione → Mandati e portali → Fornitori | C'è almeno un fornitore |
 | Portale (solo con un connettore) | Configurazione → Mandati e portali → Agenzie | Il portale è abbinato a un'agenzia |
-| Primo agente | Configurazione → Impostazioni → Utenti → Nuovo utente | C'è un agente attivo, oppure hai scelto *Lavoro da solo* |
 
 L'app parte senza fornitori, agenzie e portali. I fornitori si inseriscono in *Mandati e portali → Fornitori*, oppure mentre si scrive un'agenzia o un mandato: basta il nome. Le agenzie servono solo a chi lavora tramite loro.
 Un [modulo](../README.it.md#moduli) acceso aggiunge da sé i suoi fornitori: quelli che non servono si eliminano e non tornano.

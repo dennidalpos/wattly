@@ -61,7 +61,8 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: 'http://localhost:3000',
-        changeOrigin: true
+        // Resta l'indirizzo chiesto dal browser: la prima password si accetta solo se nome e sito di partenza coincidono
+        changeOrigin: false
       }
     }
   }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Check, Minus } from 'lucide-react';
 import { openSteps, type StepKey } from '@shared/first-steps';
 import { api } from '../api/client';
-import { FirstStepList, stepsToShow, type FirstStepsData } from '../components/steps/FirstSteps';
+import { FirstStepList, stepsToShow, WorkAloneButton, type FirstStepsData } from '../components/steps/FirstSteps';
 import { Button, CardHeader, cardClass, LoadError, Notice, PageHeader, PageSkeleton, useToast } from '../components/ui';
 import { tr } from '../i18n';
 
@@ -20,8 +20,8 @@ export function FirstStepsPage() {
   const [error, setError] = useState('');
   const load = () => { setError(''); api<FirstStepsData>('/api/first-steps').then(setData).catch((e) => setError((e as Error).message)); };
   useEffect(load, []);
-  const alone = async (worksAlone: boolean) => {
-    try { await api('/api/settings', { method: 'PUT', body: JSON.stringify({ worksAlone }) }); load(); } catch (e) { toast.error((e as Error).message); }
+  const notAlone = async () => {
+    try { await api('/api/settings', { method: 'PUT', body: JSON.stringify({ worksAlone: false }) }); load(); } catch (e) { toast.error((e as Error).message); }
   };
   if (error) return <LoadError message={error} onRetry={load} />;
   if (!data) return <PageSkeleton />;
@@ -34,8 +34,8 @@ export function FirstStepsPage() {
       {data.admin && (
         <section className={`${cardClass} overflow-hidden`}>
           <CardHeader title={tr('Preparare Wattly')} />
-          <FirstStepList steps={data.admin} extra={{ agente: <Button size="sm" onClick={() => void alone(true)}>{tr('Lavoro da solo')}</Button> }} />
-          {data.worksAlone && <p className="px-4 py-3 border-t border-line text-xs text-muted">{tr('Hai scelto di lavorare senza agenti.')} <Button variant="link" onClick={() => void alone(false)}>{tr('Aggiungerò degli agenti')}</Button></p>}
+          <FirstStepList steps={data.admin} extra={{ agente: <WorkAloneButton onDone={load} /> }} />
+          {data.worksAlone && <p className="px-4 py-3 border-t border-line text-xs text-muted">{tr('Hai scelto di lavorare senza agenti.')} <Button variant="link" onClick={() => void notAlone()}>{tr('Aggiungerò degli agenti')}</Button></p>}
         </section>
       )}
       {data.agent && (

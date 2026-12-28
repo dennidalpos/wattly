@@ -19,6 +19,13 @@ try {
   await srv.ready();
   const A = session(srv.base, 'AuthTest/1.0');
 
+  // An installation made with version 1.3.2 or earlier and never used: still on the published password
+  // (a new one has none: tests/first_setup_e2e.mjs)
+  const old = new DatabaseSync(path.join(DATA, 'wattly.db'));
+  old.exec('PRAGMA busy_timeout = 5000;');
+  old.prepare("UPDATE users SET password_hash = ?, must_change_password = 1 WHERE username = 'admin'").run(hashOf('admin'));
+  old.close();
+
   // Local login + mandatory password change
   check((await A.call('POST', '/api/auth/login', { login: 'admin', password: 'wrong' })).status === 401, 'wrong password rejected');
   const l = await A.call('POST', '/api/auth/login', { login: 'admin', password: 'admin' });

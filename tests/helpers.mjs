@@ -128,10 +128,14 @@ export function session(base, userAgent = 'E2E/1.0') {
   return s;
 }
 
-/** Primo accesso amministratore su base nuova: admin/admin → nuova password. */
+/** Primo accesso amministratore su base nuova: sceglie la password, che solo da questo PC si può, ed entra con quella. */
 export async function adminSession(base, ua) {
   const s = session(base, ua);
-  await s.login('admin', 'admin', 'AdminProva2027');
+  const password = 'AdminProva2027';
+  const r = await s.call('POST', '/api/auth/setup', { password, confirm: password });
+  if (r.status !== 200) throw new Error(`prima password: ${r.status}`);
+  await s.call('POST', '/api/auth/logout');
+  await s.login('admin', password);
   return s;
 }
 

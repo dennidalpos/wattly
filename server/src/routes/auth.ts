@@ -1,10 +1,11 @@
-import { Router } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { and, eq, lte, ne, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, sqlite } from '../db/connection.js';
 import { sessions, users } from '../db/schema.js';
-import { hashPassword, INITIAL_PASSWORD, verifyPassword } from '../db/init.js';
+import { completeSetup, hashPassword, INITIAL_PASSWORD, setupPending, verifyPassword } from '../db/init.js';
 import { createSession, deleteSession, requireAuth, SESSION_COOKIE_NAME, tokenHash } from '../middleware/auth.js';
+import { isThisPc } from '../middleware/this-pc.js';
 import { getOrgLogo, getSettings } from '../services/system/settings.js';
 import { permissionsOfRole } from '../services/system/permissions.js';
 
@@ -45,10 +46,38 @@ function registerFailure(key: string): void {
   }
 }
 
-// Dati pubblici per la schermata di accesso (nome organizzazione, versione del logo se c'è)
-authRouter.get('/public-info', (_req, res) => {
+/** Regola della password scelta da chi entra, al primo avvio e quando la cambia. */
+const chosenPassword = z.string().min(8);
+
+/** Apre la sessione e risponde con i dati dell'utente. */
+async function signIn(req: Request, res: Response, u: typeof users.$inferSelect): Promise<void> {
+  // Pulizia sessioni scadute dell'utente a ogni accesso
+  await db.delete(sessions).where(and(eq(sessions.userId, u.id), lte(sessions.expiresAt, new Date().toISOString())));
+  const token = await createSession(u.id, req.headers['user-agent']);
+  // Cookie di sessione del browser (nessuna scadenza persistente)
+  res.cookie(SESSION_COOKIE_NAME, token, { httpOnly: true, sameSite: 'lax', path: '/', secure: req.secure });
+  res.json({
+    user: {
+      id: u.id,
+      email: u.email,
+      username: u.username,
+      mustChangePassword: Boolean(u.mustChangePassword),
+      fullName: u.fullName,
+      role: u.role,
+      roleId: u.roleId ?? null,
+      roleName: (sqlite.prepare('SELECT name FROM roles WHERE id = ?').get(u.roleId ?? 0) as { name: string } | undefined)?.name ?? null,
+      permissions: permissionsOfRole(u.roleId),
+      vatNumber: u.vatNumber,
+      phone: u.phone
+    }
+  });
+}
+
+// Dati pubblici per la schermata di accesso (nome organizzazione, versione del logo se c'è).
+// `setup`: manca ancora la prima password dell'amministratore; `allowed` se chi chiede la può scegliere
+authRouter.get('/public-info', (req, res) => {
   const s = getSettings();
-  res.json({ orgName: s.orgName, orgSubtitle: s.orgSubtitle, logoVersion: getOrgLogo()?.version ?? null, mapsEnabled: s.mapsEnabled });
+  res.json({ orgName: s.orgName, orgSubtitle: s.orgSubtitle, logoVersion: getOrgLogo()?.version ?? null, mapsEnabled: s.mapsEnabled, setup: setupPending() ? { allowed: isThisPc(req) } : null });
 });
 
 /**
@@ -103,26 +132,40 @@ authRouter.post('/login', async (req, res, next) => {
       return;
     }
 
-    // Pulizia sessioni scadute dell'utente a ogni accesso
-    await db.delete(sessions).where(and(eq(sessions.userId, u.id), lte(sessions.expiresAt, new Date().toISOString())));
-    const token = await createSession(u.id, req.headers['user-agent']);
-    // Cookie di sessione del browser (nessuna scadenza persistente)
-    res.cookie(SESSION_COOKIE_NAME, token, { httpOnly: true, sameSite: 'lax', path: '/', secure: req.secure });
-    res.json({
-      user: {
-        id: u.id,
-        email: u.email,
-        username: u.username,
-        mustChangePassword: Boolean(u.mustChangePassword),
-        fullName: u.fullName,
-        role: u.role,
-        roleId: u.roleId ?? null,
-        roleName: (sqlite.prepare('SELECT name FROM roles WHERE id = ?').get(u.roleId ?? 0) as { name: string } | undefined)?.name ?? null,
-        permissions: permissionsOfRole(u.roleId),
-        vatNumber: u.vatNumber,
-        phone: u.phone
-      }
-    });
+    await signIn(req, res, u);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * Prima password dell'amministratore, su un'installazione nuova: solo dal PC dove gira Wattly e una volta sola. Dopo, l'indirizzo
+ * non esiste più. Nessun limite di tentativi: non c'è nulla da indovinare, e chi non è su questo PC è rifiutato subito.
+ */
+authRouter.post('/setup', async (req, res, next) => {
+  try {
+    if (!setupPending()) { next(); return; }
+    if (!isThisPc(req)) {
+      res.status(403).json({ error: 'La prima password si sceglie sul PC dove è in funzione Wattly' });
+      return;
+    }
+    // Un modulo di un altro sito può mandare solo altri tipi di dati
+    if (!req.is('application/json')) { res.status(400).json({ error: 'Dati inviati non validi' }); return; }
+    const { password, confirm } = req.body ?? {};
+    const parsed = chosenPassword.safeParse(password);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'La nuova password deve avere almeno 8 caratteri', field: 'password' });
+      return;
+    }
+    if (confirm !== password) {
+      res.status(400).json({ error: 'Le due password nuove non coincidono', field: 'confirm' });
+      return;
+    }
+    const id = completeSetup(parsed.data);
+    if (id === null) { next(); return; }
+    failures.clear(); // tentativi fatti quando nessuna password poteva entrare: non devono bloccare chi l'ha appena scelta
+    const [u] = await db.select().from(users).where(eq(users.id, id)).limit(1);
+    await signIn(req, res, u);
   } catch (err) {
     next(err);
   }
@@ -147,7 +190,7 @@ authRouter.post('/change-password', requireAuth, async (req, res, next) => {
   try {
     const schema = z.object({
       currentPassword: z.string().min(1),
-      newPassword: z.string().min(8)
+      newPassword: chosenPassword
     });
     if (req.body?.newPassword === INITIAL_PASSWORD) {
       res.status(400).json({ error: 'La nuova password non può essere quella iniziale', field: 'newPassword' });

@@ -82,9 +82,13 @@ cartella `data` in `%LOCALAPPDATA%\Wattly\data`; l'installatore non contiene [mo
 
 I passi dall'app vuota alla prima pratica, per amministratore e agente, sono nella guida [Primo avvio](docs/primo-avvio.md).
 
-Su un'installazione nuova: utente `admin`, password `admin`. Finché non la si cambia si può solo
-scegliere la nuova password o uscire, da qualunque PC: il server rifiuta tutto il resto. Vale anche per un'installazione esistente
-che usa ancora la password iniziale, dal prossimo avvio.
+Un'installazione nuova non ha una password iniziale: la prima pagina chiede di scegliere quella dell'amministratore (utente `admin`), almeno 8 caratteri,
+e fa entrare. Funziona una volta sola e solo dal PC dove gira Wattly, aperto come `localhost`, con il nome del PC o con un suo indirizzo; dagli altri PC si legge solo dove farlo.
+Con un proxy o un tunnel verso Wattly, scegliere la password **prima** di accenderlo: il server rifiuta quelli che si dichiarano, ma uno che non lo fa farebbe sembrare di questo PC chi sta fuori.
+Senza un browser, dallo stesso PC: `POST /api/auth/setup` con il JSON `{"password": "…", "confirm": "…"}`.
+
+Un'installazione fatta con la versione 1.3.2 o precedente, o una sua copia ripristinata, conserva la sua password. Se è ancora quella pubblicata allora (`admin`), si può solo
+sceglierne una nuova o uscire, da qualunque PC: il server rifiuta tutto il resto.
 
 ### Connessione cifrata (HTTPS) in rete locale
 
@@ -424,6 +428,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   deve passare dai controlli di `middleware/auth.ts` (`assertClientAccess`, `canAccessAll`, `assert…OfClient`).
   Un testo cercato dall'utente usa `LIKE_TEXT` e `likeContains` (`db/like.ts`), così `%` e `_` valgono come sé stessi; più scritture che devono riuscire insieme vanno in `inTransaction` (`db/connection.ts`).
 - **Utenti e ruoli**: chi può gestire un utente o assegnare un ruolo lo decide `canHandleRole` in `server/src/routes/users.ts`: una nuova azione sugli utenti passa da lì. L'interfaccia nasconde i pulsanti, ma è il server a rifiutare.
+- **Prima password**: finché manca, al posto dell'impronta c'è un testo che nessuna password può dare (`SETUP_PENDING` in `server/src/db/init.ts`); chi è su questo PC lo decide `middleware/this-pc.ts` (prove in `server/test/this-pc.test.ts` e `tests/first_setup_e2e.mjs`).
 - **Sessioni**: il token sta solo nel cookie, nella tabella `sessions` c'è la sua impronta (`tokenHash` in `middleware/auth.ts`): con una copia del database non si entra al posto di un altro.
 - **Database**: lo schema iniziale è in `db/schema-sql.ts`; ogni nuova modifica
   di struttura va aggiunta come versione numerata in `db/versions.ts` e descritta in `schema.ts`

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { KeyRound, MoreHorizontal, Pencil, Plus, Power, Shield, Trash2, UserPlus, X } from 'lucide-react';
 import { api, ApiError, can, type Permission, fieldErrorOf } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -344,6 +344,14 @@ export function UsersAdminPage() {
     } catch (e) { setLoadError((e as Error).message); }
   };
   useEffect(() => { void load(); }, []);
+
+  // Da «Crea l'agente» dei primi passi: il pannello si apre quando ci sono i ruoli, da cui prende quello proposto
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    if (searchParams.get('nuovo') !== '1' || !roles.length) return;
+    setPanel({ user: null });
+    setSearchParams((prev) => { const next = new URLSearchParams(prev); next.delete('nuovo'); return next; }, { replace: true });
+  }, [searchParams, setSearchParams, roles]);
 
   /** Utente appena creato: cosa consegnargli */
   const [handover, setHandover] = useState<{ username: string; password: string; agent: boolean } | null>(null);

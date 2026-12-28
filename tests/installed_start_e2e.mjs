@@ -69,7 +69,7 @@ try {
   srv = launch();
   await ready();
   const B = await adminSession(base).catch(() => null);
-  t.check(B === null, 'password iniziale non più valida dopo il riavvio');
+  t.check(B === null, 'la prima password non si sceglie di nuovo dopo il riavvio');
   t.check((await close(srv)).ok && (await srv.exited) === 0, 'seconda chiusura');
 
   // Aggiornamento di dati già in uso: prima si salva una copia; se non si può, o se i dati sono di una versione più nuova, non si parte

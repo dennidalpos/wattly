@@ -9,18 +9,18 @@ Once completed, or hidden with *Hide*, the steps leave *Today* on every PC; the 
 ## 1. Start
 
 1. Install Wattly, or download the source and open `avvia_app.bat`, as explained in the [README](../README.md).
-2. Open `http://localhost:3000` and sign in with `admin` / `admin`.
-3. Choose a new password: everything else stays closed until you do.
+2. On the same PC open `http://localhost:3000` and choose the administrator's password (user `admin`): you are signed in at once. Other PCs cannot do it.
+3. Create the first agent, or choose *I work alone*. The rest can wait.
 
 ## 2. Administrator: set up Wattly
 
 | Step | Where | Done when |
 |---|---|---|
+| First agent | Setup → Settings → Users → New user | There is an active agent, or you chose *I work alone* |
 | Organization details | Setup → Settings → Organization | The company name for contract proposals is filled in |
 | Backups | Setup → Settings → Backups | A folder is chosen, better on another disk |
 | Suppliers | Setup → Mandates and portals → Suppliers | There is at least one supplier |
 | Portal (only with a connector) | Setup → Mandates and portals → Agencies | The portal is linked to an agency |
-| First agent | Setup → Settings → Users → New user | There is an active agent, or you chose *I work alone* |
 
 The app starts with no suppliers, agencies or portals. Add suppliers in *Mandates and portals → Suppliers*, or while entering an agency or a mandate: the name is enough. Agencies are only for those who work through one.
 A [module](../README.md#modules) that is turned on adds its own suppliers: delete the ones you do not need, they do not come back.
