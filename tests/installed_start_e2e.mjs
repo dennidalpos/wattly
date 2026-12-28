@@ -46,6 +46,17 @@ async function halfRequest() {
 let srv;
 try {
   t.check(run('--chiudi').status === 0, 'chiusura a gestionale spento: niente da fare');
+  // Un processo di una pagina ancora acceso tiene occupato Wattly.exe: qui lo fa un node con quel nome, per tre secondi
+  const PROGRAM = path.join(ROOT, 'programma');
+  for (const f of ['tieni-acceso.mjs', path.join('windows', 'avvia_installato.mjs')]) fs.cpSync(path.join(APP, 'scripts', f), path.join(PROGRAM, 'scripts', f));
+  const windowExe = path.join(PROGRAM, 'electron', 'Wattly.exe');
+  fs.cpSync(process.execPath, windowExe);
+  const lingering = spawn(windowExe, ['-e', "console.log('acceso'); setTimeout(() => {}, 3000)"], { stdio: ['ignore', 'pipe', 'ignore'] });
+  await new Promise((resolve) => { lingering.stdout.once('data', resolve); });
+  const waited = spawnSync(process.execPath, [path.join(PROGRAM, 'scripts', 'windows', 'avvia_installato.mjs'), '--chiudi'], { env, encoding: 'utf8', timeout: 60_000 });
+  let writable = true;
+  try { fs.closeSync(fs.openSync(windowExe, 'r+')); } catch { writable = false; }
+  t.check(waited.status === 0 && writable, 'chiusura: finisce quando Wattly.exe si può sostituire', `${waited.status} ${waited.stdout}`);
   // Ripristino interrotto (manca data, accanto c'è la copia): avviando si creerebbe un archivio vuoto
   for (const left of ['data_ripristino_pronto', 'data_ripristino_in_corso']) {
     fs.mkdirSync(path.join(ROOT, 'Wattly', left), { recursive: true });

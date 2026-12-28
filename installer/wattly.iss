@@ -1,12 +1,18 @@
 ﻿; Installatore di Wattly per Windows (Inno Setup 6.7). Lo compila il workflow .github/workflows/release.yml:
 ;   iscc /DAppVersion=1.1.0 installer\wattly.iss      (prima: node installer/prepara_pacchetto.mjs)
 ; Il programma va in %LOCALAPPDATA%\Programs\Wattly, senza diritti di amministratore.
-; I dati stanno in %LOCALAPPDATA%\Wattly e l'installatore non li tocca mai, nemmeno alla disinstallazione.
+; I collegamenti aprono electron\Wattly.exe, la finestra. node\node.exe esegue il server e, con avvia_installato.mjs --chiudi, chiude Wattly.
+; I dati stanno in %LOCALAPPDATA%\Wattly e l'installatore non li tocca mai, nemmeno alla disinstallazione. Fa eccezione la cartella finestra,
+; che non contiene dati: posizione della finestra, accesso e memoria delle pagine. Si toglie solo disinstallando.
+; Sopra una versione fino alla 1.4.0 (finestra nera e browser) si installa allo stesso modo: stessi collegamenti, che ora aprono Wattly.exe.
 
 #ifndef AppVersion
   #error Indicare la versione con /DAppVersion=x.y.z
 #endif
 #define Launcher "scripts\windows\avvia_installato.mjs"
+#define Exe "electron\Wattly.exe"
+; Lo stesso di desktop/main.mjs: la barra delle applicazioni unisce così la finestra e il collegamento
+#define WindowId "DannyPerondi.Wattly"
 
 [Setup]
 AppId={{E47C1A52-6D0B-4C39-9E0F-5B7C3F2D8A61}
@@ -60,6 +66,8 @@ Name: "{localappdata}\Wattly"; Flags: uninsneveruninstall
 ; Aggiornamento: via i file del programma precedente, che i nuovi non sostituirebbero tutti
 Type: filesandordirs; Name: "{app}\server"; Check: IsUpgrade
 Type: filesandordirs; Name: "{app}\web"; Check: IsUpgrade
+Type: filesandordirs; Name: "{app}\electron"; Check: IsUpgrade
+Type: filesandordirs; Name: "{app}\desktop"; Check: IsUpgrade
 Type: files; Name: "{userstartup}\Wattly.lnk"; Tasks: not autostart
 Type: files; Name: "{userdesktop}\Wattly.lnk"; Tasks: not desktopicon
 
@@ -67,14 +75,18 @@ Type: files; Name: "{userdesktop}\Wattly.lnk"; Tasks: not desktopicon
 Source: "out\app\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\Wattly"; Filename: "{app}\node\node.exe"; Parameters: """{app}\{#Launcher}"""; WorkingDir: "{app}"; IconFilename: "{app}\wattly.ico"; Flags: runminimized
+Name: "{group}\Wattly"; Filename: "{app}\{#Exe}"; WorkingDir: "{app}"; IconFilename: "{app}\wattly.ico"; AppUserModelID: "{#WindowId}"
 Name: "{group}\{cm:CloseIcon}"; Filename: "{app}\node\node.exe"; Parameters: """{app}\{#Launcher}"" --chiudi"; WorkingDir: "{app}"; IconFilename: "{app}\wattly.ico"; Flags: runminimized
 Name: "{group}\{cm:DataIcon}"; Filename: "{localappdata}\Wattly"
-Name: "{userdesktop}\Wattly"; Filename: "{app}\node\node.exe"; Parameters: """{app}\{#Launcher}"""; WorkingDir: "{app}"; IconFilename: "{app}\wattly.ico"; Flags: runminimized; Tasks: desktopicon
-Name: "{userstartup}\Wattly"; Filename: "{app}\node\node.exe"; Parameters: """{app}\{#Launcher}"" --senza-browser"; WorkingDir: "{app}"; IconFilename: "{app}\wattly.ico"; Flags: runminimized; Tasks: autostart
+Name: "{userdesktop}\Wattly"; Filename: "{app}\{#Exe}"; WorkingDir: "{app}"; IconFilename: "{app}\wattly.ico"; AppUserModelID: "{#WindowId}"; Tasks: desktopicon
+Name: "{userstartup}\Wattly"; Filename: "{app}\{#Exe}"; Parameters: "--solo-icona"; WorkingDir: "{app}"; IconFilename: "{app}\wattly.ico"; AppUserModelID: "{#WindowId}"; Tasks: autostart
 
 [Run]
-Filename: "{app}\node\node.exe"; Parameters: """{app}\{#Launcher}"""; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,Wattly}"; Flags: postinstall nowait skipifsilent runminimized
+Filename: "{app}\{#Exe}"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,Wattly}"; Flags: postinstall nowait skipifsilent
+
+[UninstallDelete]
+; Solo i file della finestra, dopo che Wattly si è chiuso (InitializeUninstall): i dati, accanto, restano
+Type: filesandordirs; Name: "{localappdata}\Wattly\finestra"
 
 [Code]
 function IsUpgrade: Boolean;

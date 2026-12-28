@@ -1,19 +1,24 @@
-// Prepara in installer/out/app i file che finiscono nell'installatore: Node, server e pagina compilati, dipendenze di produzione.
+// Prepara in installer/out/app i file che finiscono nell'installatore: Node, server e pagina compilati, dipendenze di produzione, e Wattly.exe
+// con la sua finestra (desktop/prepara.mjs).
 // Si usa solo nel workflow di rilascio, dal checkout pubblico: si ferma se trova dati o moduli privati.
-// Uso, dopo `npm run build`:  node installer/prepara_pacchetto.mjs <cartella di Node per Windows x64 già estratta>
+// Uso, dopo `npm run build`:  node installer/prepara_pacchetto.mjs <cartella di Node> <cartella di Electron>
+// Tutti e due per Windows x64, già estratti: versioni e SHA256 in .github/workflows/release.yml.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { prepareDesktop } from '../desktop/prepara.mjs';
 
 const APP = path.resolve(import.meta.dirname, '..');
 const NODE_DIR = path.resolve(process.argv[2] || '');
+const ELECTRON_DIR = path.resolve(process.argv[3] || '');
 const OUT = path.join(APP, 'installer', 'out', 'app');
 
 const extra = ['data', 'documentazione', 'backup', 'moduli', 'server/src/private', 'server/dist/server/src/private', 'tests/private', 'docs/private']
   .filter((d) => fs.existsSync(path.join(APP, d)));
 if (extra.length) throw new Error(`Non è un checkout pubblico pulito, pacchetto non creato. Presenti: ${extra.join(', ')}`);
 if (!process.argv[2] || !fs.existsSync(path.join(NODE_DIR, 'node.exe'))) throw new Error('Indicare la cartella di Node per Windows x64 (con node.exe)');
+if (!process.argv[3] || !fs.existsSync(path.join(ELECTRON_DIR, 'electron.exe'))) throw new Error('Indicare, dopo quella di Node, la cartella di Electron per Windows x64 (con electron.exe)');
 
 fs.rmSync(OUT, { recursive: true, force: true });
 /** Solo i file elencati qui entrano nel pacchetto (origine → destinazione). */
@@ -64,4 +69,7 @@ images.forEach(({ size, png }, i) => {
   offset += png.length;
 });
 fs.writeFileSync(path.join(OUT, 'wattly.ico'), Buffer.concat([head, ...images.map((x) => x.png)]));
+
+// Dopo l'icona e il resto: Wattly.exe la prende da lì
+prepareDesktop(ELECTRON_DIR, OUT);
 console.log(`Pacchetto pronto in ${OUT}`);

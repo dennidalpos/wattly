@@ -903,14 +903,15 @@ async function packaged() {
     check(!seen.some((x) => x.hwnd === window.hwnd || (x.visible && x.cls === '#32770')) && Boolean(await w.health()), 'Wattly.exe: finestra e avviso chiusi, e Wattly resta acceso');
     from = Date.now();
     command = await w.script('--chiudi');
+    // L'installatore comincia subito dopo: nessun file resta occupato. Si apre in scrittura, perché rinominare si può anche un programma acceso
+    let used = '';
+    try { fs.closeSync(fs.openSync(EXE, 'r+')); } catch (e) { used = e.message; }
+    check(!used, 'Wattly.exe: finito il comando, l\'installatore lo può sovrascrivere', used);
     const gone = await until('tutti i processi usciti', async () => { const x = await hidden.state(); return x.active === 0 && x; }, 90).catch(() => hidden.state());
     check(command.code === 0 && gone.active === 0 && gone.code === 0 && await w.off(), `Wattly.exe: l'installatore chiude anche quello con la finestra in ${seconds(from, Date.now())}, senza lasciare processi`, JSON.stringify([command.code, gone]));
   } finally {
     await hidden.close();
   }
-  // Aggiornamento: nessun file resta occupato. Si apre in scrittura, perché rinominare si può anche un programma acceso
-  const free = () => { try { fs.closeSync(fs.openSync(EXE, 'r+')); return true; } catch { return false; } };
-  check(await until('Wattly.exe libero', free, 30).catch(() => false), 'Wattly.exe: chiuso, l\'installatore lo può sovrascrivere');
 }
 
 try {

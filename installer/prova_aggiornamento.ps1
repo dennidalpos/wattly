@@ -1,5 +1,6 @@
 ﻿# Prova dell'aggiornamento sul runner GitHub (PowerShell 7), senza il Node del runner: versione pubblica precedente con dati inventati,
 # installatore nuovo sopra a gestionale acceso, stessi dati dopo, disinstallazione con i dati ancora presenti.
+# Fino alla 1.4.0 i collegamenti aprono una finestra nera e il browser; dopo l'aggiornamento gli stessi aprono Wattly.exe.
 # Non si esegue su un PC: installa e disinstalla davvero.  Uso:  installer/prova_aggiornamento.ps1 -Previous <file> -Setup <file>
 param([Parameter(Mandatory = $true)][string]$Previous, [Parameter(Mandatory = $true)][string]$Setup)
 $ErrorActionPreference = 'Stop'
@@ -58,11 +59,11 @@ function Add-Record([string]$url, $body, [string]$label) {
   Check ($script:status -eq 201) $label
   $r
 }
-# Un privato e un'azienda con fornitura e pratica: tutto inventato
+# Un privato e un'azienda con fornitura e pratica: tutto inventato. EE = estero: dalla 1.4.0 una provincia che non esiste non si salva
 function Add-TrialData {
   $private = (Add-Record '/api/clients' @{ clientType = 'PRIVATE'; cognome = 'PROVA'; nome = 'AGGIORNAMENTO'; email = 'privato@example.com'; notes = 'Dati inventati' } 'cliente privato inventato creato').client
   $company = (Add-Record '/api/clients' @{ clientType = 'BUSINESS'; ragioneSociale = 'AZIENDA DI PROVA'; emailAmm = 'azienda@example.com' } 'azienda inventata creata').client
-  $supply = (Add-Record '/api/supply-points' @{ clientId = $company.id; commodity = 'LUCE'; via = 'VIA INVENTATA'; civico = '1'; cap = '00000'; comune = 'COMUNE INVENTATO'; provincia = 'XX'; indirizzoUgualePrincipale = $false; consumoAnnuo = '2700' } 'fornitura inventata creata').supplyPoint
+  $supply = (Add-Record '/api/supply-points' @{ clientId = $company.id; commodity = 'LUCE'; via = 'VIA INVENTATA'; civico = '1'; cap = '00000'; comune = 'COMUNE INVENTATO'; provincia = 'EE'; indirizzoUgualePrincipale = $false; consumoAnnuo = '2700' } 'fornitura inventata creata').supplyPoint
   Add-Record '/api/contracts' @{ clientId = $company.id; supplyPointId = $supply.id; supplierName = 'FORNITORE DI PROVA'; commodity = 'LUCE'; offerName = 'OFFERTA DI PROVA'; signDate = '2026-01-10'; activationDate = '2026-02-01'; durationMonths = 12 } 'pratica inventata creata' | Out-Null
   $private.id, $company.id
 }
@@ -94,6 +95,7 @@ Check ((Get-InstalledVersion) -eq $oldVersion) "programma $oldVersion"
 Start-FromLink "$menu\Wattly.lnk"
 $password = New-Password
 Set-FirstPassword $password
+Set-AgencyName
 $ids = Add-TrialData
 $png = New-Document
 $fileId = Send-Document $ids[1] $png
@@ -118,6 +120,7 @@ Check ($entries.Count -eq 1 -and $entries[0].DisplayVersion -eq $newVersion) "un
 Check ((Get-InstalledVersion) -eq $newVersion) "programma $newVersion"
 & "$app\node\node.exe" $checker $app
 Check ($LASTEXITCODE -eq 0) 'contenuto del programma aggiornato'
+Test-Shortcuts
 
 Write-Host '--- Stessi dati dopo l''aggiornamento'
 Start-FromLink "$menu\Wattly.lnk"

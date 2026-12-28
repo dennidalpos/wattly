@@ -19,11 +19,15 @@ env:
   NODE_SHA256: 97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc
   INNO_VERSION: 6.7.4
   INNO_SHA256: a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c
+  # Electron, the Windows window (github.com/electron/electron): change version and both SHA256 together, here and in ci.yml
+  ELECTRON_VERSION: 45.8.2
+  ELECTRON_SHA256: 995589212d0daceb6e37e828dcc565765c343aba9bf2b7acbc4f912c8b1be3b3
+  ELECTRON_TYPES_SHA256: a5d2e8ee8538632f00bfccca67c7d2454f2da9804352f6ac690e22c9f1db8151
 
 jobs:
   checks:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,7 +40,22 @@ jobs:
       - run: npm ci --prefix server
       - run: npm ci --prefix web
       - run: npm run build
+      # Outside the checkout. Without it the test of the window would be skipped; with a wrong folder it fails
+      - name: Electron and its types, with SHA256 check
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          function Get-Checked($url, $file, $sha) {
+            Invoke-WebRequest $url -OutFile $file
+            $got = (Get-FileHash $file -Algorithm SHA256).Hash
+            if ($got -ne $sha) { throw "SHA256 of $url is $got, expected $sha" }
+          }
+          $release = "https://github.com/electron/electron/releases/download/v$env:ELECTRON_VERSION"
+          Get-Checked "$release/electron-v$env:ELECTRON_VERSION-win32-x64.zip" "$env:RUNNER_TEMP\electron.zip" $env:ELECTRON_SHA256
+          Expand-Archive "$env:RUNNER_TEMP\electron.zip" "$env:RUNNER_TEMP\electron"
+          Get-Checked "$release/electron.d.ts" "$env:RUNNER_TEMP\electron\electron.d.ts" $env:ELECTRON_TYPES_SHA256
       - run: npm run verifica
+        env:
+          WATTLY_ELECTRON: ${{ runner.temp }}\electron
 
   installer:
     runs-on: windows-latest
@@ -60,7 +79,7 @@ jobs:
       - run: npm ci --prefix server
       - run: npm ci --prefix web
       - run: npm run build
-      - name: Node and Inno Setup, with SHA256 check
+      - name: Node, Electron and Inno Setup, with SHA256 check
         run: |
           $ProgressPreference = 'SilentlyContinue'
           function Get-Checked($url, $file, $sha) {
@@ -72,12 +91,14 @@ jobs:
           Get-Checked "https://nodejs.org/dist/v$env:NODE_VERSION/$name.zip" "$env:RUNNER_TEMP\node.zip" $env:NODE_SHA256
           Expand-Archive "$env:RUNNER_TEMP\node.zip" "$env:RUNNER_TEMP\node"
           Rename-Item "$env:RUNNER_TEMP\node\$name" win-x64
+          Get-Checked "https://github.com/electron/electron/releases/download/v$env:ELECTRON_VERSION/electron-v$env:ELECTRON_VERSION-win32-x64.zip" "$env:RUNNER_TEMP\electron.zip" $env:ELECTRON_SHA256
+          Expand-Archive "$env:RUNNER_TEMP\electron.zip" "$env:RUNNER_TEMP\electron"
           $tag = 'is-' + $env:INNO_VERSION.Replace('.', '_')
           Get-Checked "https://github.com/jrsoftware/issrc/releases/download/$tag/innosetup-$env:INNO_VERSION.exe" "$env:RUNNER_TEMP\inno.exe" $env:INNO_SHA256
           $p = Start-Process "$env:RUNNER_TEMP\inno.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=$env:RUNNER_TEMP\inno" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Inno Setup not installed: $($p.ExitCode)" }
       - name: Package
-        run: node installer/prepara_pacchetto.mjs "$env:RUNNER_TEMP\node\win-x64"
+        run: node installer/prepara_pacchetto.mjs "$env:RUNNER_TEMP\node\win-x64" "$env:RUNNER_TEMP\electron"
       - name: Package contents
         run: node installer/controlla_pacchetto.mjs installer/out/app installer/out/contents.txt
       - name: Installer

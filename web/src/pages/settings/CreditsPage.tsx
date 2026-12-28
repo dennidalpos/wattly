@@ -41,6 +41,7 @@ const ABOUT: Record<string, { what: string; url: string }> = {
 /** Componenti di base che non sono pacchetti npm. */
 const PLATFORM = [
   { name: 'Node.js', what: tr('Esegue il server'), license: 'MIT', url: 'https://nodejs.org' },
+  { name: 'Electron', what: tr('Finestra di Wattly, con Chromium (solo nell\'app per Windows)'), license: tr('MIT; Chromium: BSD e altre'), url: 'https://www.electronjs.org' },
   { name: 'SQLite', what: tr('Database (incluso in Node.js)'), license: tr('Pubblico dominio'), url: 'https://sqlite.org' },
   { name: 'OpenStreetMap', what: tr('Dati e immagini della mappa'), license: 'ODbL', url: 'https://www.openstreetmap.org/copyright' }
 ];
@@ -49,7 +50,7 @@ interface Row { name: string; version: string; license: string; what: string; ur
 
 const columns: DataColumn<Row, 'name' | 'what' | 'where' | 'version' | 'license'>[] = [
   {
-    // Node.js e SQLite prima delle librerie
+    // Node.js, Electron e SQLite prima delle librerie
     key: 'name', label: tr('Libreria'), primary: true, sortValue: (r) => `${r.platform ? 0 : 1}${r.name.toLowerCase()}`,
     render: (r) => r.url
       ? <a href={r.url} target="_blank" rel="noreferrer" className="font-semibold text-brand tap-link hover:underline inline-flex items-center gap-1">{r.name} <ExternalLink className="w-3 h-3" aria-hidden="true" /></a>
