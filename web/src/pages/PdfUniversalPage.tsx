@@ -38,6 +38,13 @@ const EXCLUSIVE = [
   ['condominio_con_amm', 'condominio_senza_amm']
 ];
 
+/** Caselle «Modalità contatto» del modulo, con il valore che hanno sulla scheda cliente: nello stesso ordine in cui le legge il server. */
+const CONTACT_BOXES = [
+  ['contatto_appuntamento', 'APPUNTAMENTO', tr('Appuntamento')],
+  ['contatto_porta', 'PORTA_A_PORTA', tr('Porta a porta')],
+  ['contatto_cliente', 'CONTATTO_CLIENTE', tr('Contatto cliente')]
+];
+
 /** Esempi nei campi del modulo (nomi dei campi del PDF). */
 const FORM_EXAMPLE: Record<string, string> = {
   fornitore_destinazione: EXAMPLE.fornitore, offerta_tariffa: EXAMPLE.offerta, codice_agente: EXAMPLE.agente, cognome: EXAMPLE.cognome, nome: EXAMPLE.nome,
@@ -110,6 +117,20 @@ export function PdfUniversalPage() {
   const [parsedSummary, setParsedSummary] = useState<{ fieldCount: number; matchedClients: ParsedMatch[] } | null>(null);
   /** Esito dell'import: resta in pagina perché contiene il link alla scheda; gli altri esiti sono notifiche. */
   const [imported, setImported] = useState<{ clientId: number; text: string } | null>(null);
+  /** Scheda del cliente scelto per l'aggiornamento, da confrontare con il modulo caricato. */
+  const [target, setTarget] = useState<{ id: number; modalitaContatto: string | null; rinunciaRipensamento: boolean } | null>(null);
+  /** Dati per cui l'agente vuole quelli del modulo: senza una scelta la scheda resta com'è. */
+  const [fromForm, setFromForm] = useState({ contatto: false, esecuzione: false });
+
+  useEffect(() => {
+    setTarget(null);
+    setFromForm({ contatto: false, esecuzione: false });
+    if (!parsedSummary || !selectedClientId) return;
+    let stale = false;
+    // Se non si legge non si confronta: l'importazione lascia comunque i valori della scheda
+    api<{ client: NonNullable<typeof target> }>(`/api/clients/${selectedClientId}`).then((r) => { if (!stale) setTarget(r.client); }).catch(() => {});
+    return () => { stale = true; };
+  }, [parsedSummary, selectedClientId, imported]);
 
   // Admin template settings
 
@@ -262,6 +283,8 @@ export function PdfUniversalPage() {
           values: formValues,
           checkboxes,
           targetClientId,
+          contattoDalModulo: targetClientId === target?.id && fromForm.contatto,
+          esecuzioneDalModulo: targetClientId === target?.id && fromForm.esecuzione,
           attachPdf: true,
           confermaVoltura
         })
@@ -418,6 +441,19 @@ export function PdfUniversalPage() {
     </Checkbox>
   );
 
+  // Dati del modulo diversi da quelli della scheda scelta: si mostrano tutti e due
+  const differences: Array<{ key: keyof typeof fromForm; title: string; mine: string; theirs: string }> = [];
+  if (target && String(target.id) === selectedClientId) {
+    const box = CONTACT_BOXES.find(([name]) => checkboxes[name]);
+    if (box && target.modalitaContatto && box[1] !== target.modalitaContatto) {
+      differences.push({ key: 'contatto', title: tr('Modalità di contatto'), mine: CONTACT_BOXES.find(([, value]) => value === target.modalitaContatto)?.[2] || target.modalitaContatto, theirs: box[2] });
+    }
+    const early = checkboxes.rinuncia_ripensamento;
+    if (early !== undefined && early !== Boolean(target.rinunciaRipensamento)) {
+      differences.push({ key: 'esecuzione', title: tr('Richiesta di esecuzione anticipata'), mine: target.rinunciaRipensamento ? tr('Sì') : tr('No'), theirs: early ? tr('Sì') : tr('No') });
+    }
+  }
+
   const { supply: fornPrefix, same: sameKey } = placeOf(mode);
   const sameAsMain = Boolean(checkboxes[sameKey]);
 
@@ -454,6 +490,23 @@ export function PdfUniversalPage() {
               />
             </label>
           </div>
+
+          {parsedSummary && differences.length > 0 && (
+            <Notice tone="warning" role="status" className="space-y-2" title={tr('Il modulo e la scheda del cliente scelto non dicono la stessa cosa')}>
+              <p>{tr('Scegli che cosa tenere quando aggiorni il cliente. Senza una scelta la scheda resta com\'è.')}</p>
+              {differences.map((d) => (
+                <fieldset key={d.key} className="flex flex-wrap gap-x-4 gap-y-1">
+                  <legend className="font-semibold">{d.title}</legend>
+                  {[false, true].map((form) => (
+                    <label key={String(form)} className="tap-link inline-flex items-center gap-1.5 cursor-pointer">
+                      <input type="radio" name={`tieni-${d.key}`} checked={fromForm[d.key] === form} onChange={() => setFromForm((p) => ({ ...p, [d.key]: form }))} />
+                      {form ? tr('Usa il modulo: {{valore}}', { valore: d.theirs }) : tr('Tieni la scheda: {{valore}}', { valore: d.mine })}
+                    </label>
+                  ))}
+                </fieldset>
+              ))}
+            </Notice>
+          )}
 
           {parsedSummary && (
             <div className="bg-white rounded-md border border-sky-200 p-3 flex flex-wrap items-center justify-between gap-3">

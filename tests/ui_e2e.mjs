@@ -953,6 +953,33 @@ try {
       await p.upload('main input[type=file]', [pdf]);
       await p.until("__t.field('Cognome')?.value === 'SCONOSCIUTI'", 'PDF letto', 60000);
       check((await chosen()) === '' && !(await p.eval("!!__t.button('Aggiorna il cliente scelto')")), 'modulo: con il PDF di un altro il cliente di prima non resta scelto', await chosen());
+      // Modulo con tipo di contatto ed esecuzione anticipata diversi dalla scheda: si vedono tutti e due, e senza scelta la scheda resta
+      const kept = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'TIENE', nome: 'PROVA', modalitaContatto: 'APPUNTAMENTO' })).body.client;
+      const own = async () => { const { client } = (await A.call('GET', `/api/clients/${kept.id}`)).body; return `${client.modalitaContatto} ${client.rinunciaRipensamento}`; };
+      const sheet = path.join(DATA, 'scheda-porta.pdf');
+      fs.writeFileSync(sheet, (await A.call('POST', '/api/pdf-forms/generate', { mode: 'privati', values: { cognome: 'TIENE', nome: 'PROVA' }, checkboxes: { contatto_porta: true, rinuncia_ripensamento: true } })).body);
+      const radios = "[...document.querySelectorAll('main input[type=radio]')].map((r) => r.parentElement.textContent + (r.checked ? '*' : '')).join(' | ')";
+      const load = async () => {
+        await p.goto(`${srv.base}/offerte/modulo`);
+        await p.until("!!document.querySelector('main input[type=file]')", 'pagina del modulo');
+        await p.upload('main input[type=file]', [sheet]);
+        await p.until(`${radios}.length > 0`, 'scelta tra modulo e scheda', 60000);
+      };
+      const update = async () => {
+        await p.click('button', 'Aggiorna il cliente scelto');
+        await p.click('button', 'Salva comunque');
+        await p.see('aggiornate dal PDF');
+      };
+      await load();
+      const shown = await p.eval(radios);
+      check(shown === 'Tieni la scheda: Appuntamento* | Usa il modulo: Porta a porta | Tieni la scheda: No* | Usa il modulo: Sì', 'modulo diverso dalla scheda: si vedono i due valori, con quello della scheda scelto', shown);
+      await update();
+      check((await own()) === 'APPUNTAMENTO false', 'senza una scelta la scheda resta com\'era', await own());
+      await load();
+      await p.eval("[...document.querySelectorAll('main input[type=radio]')].filter((r) => r.parentElement.textContent.startsWith('Usa il modulo')).forEach((r) => r.click())");
+      await update();
+      check((await own()) === 'PORTA_A_PORTA true', 'scelti i valori del modulo: passano sulla scheda', await own());
+      await p.until(`${radios} === ''`, 'niente più differenze');
       // Due clienti scelti di fila: restano i dati dell'ultimo
       await p.goto(`${srv.base}/offerte/modulo`);
       await p.until(`[...(${list}?.options || [])].some((o) => o.value === '${two.id}')`, 'elenco clienti');

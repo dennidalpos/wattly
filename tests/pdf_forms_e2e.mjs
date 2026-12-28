@@ -118,7 +118,7 @@ try {
   };
   for (const [mode, map] of Object.entries(flags)) {
     const { id } = dump[mode].import.client;
-    const again = async (checkboxes) => (await A.call('POST', '/api/pdf-forms/import', { mode, values: mode === 'privati' ? privati.values : business.values, checkboxes, targetClientId: id })).body.client;
+    const again = async (checkboxes) => (await A.call('POST', '/api/pdf-forms/import', { mode, values: mode === 'privati' ? privati.values : business.values, checkboxes, targetClientId: id, esecuzioneDalModulo: true })).body.client;
     const read = (x) => [...Object.keys(map).map((k) => `${k}=${Boolean(x[k])}`), ...(mode === 'business' ? [x.regimeIva] : [])].join();
     const all = (v) => Object.fromEntries([...Object.values(map), ...(mode === 'business' ? ['iva_agevolata'] : [])].map((k) => [k, v]));
     const set = read(await again(all(true)));
@@ -129,6 +129,16 @@ try {
     // Come prima, per le prove che seguono
     await again(mode === 'privati' ? privati.checkboxes : business.checkboxes);
   }
+
+  // Il modulo di una pratica torna su un cliente che ha già i suoi valori: restano, salvo scelta di quelli del modulo
+  const owner = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'VILLA', nome: 'SARA', modalitaContatto: 'APPUNTAMENTO' })).body.client;
+  const give = async (checkboxes, extra = {}) => { const x = (await A.call('POST', '/api/pdf-forms/import', { mode: 'privati', values: {}, checkboxes, targetClientId: owner.id, ...extra })).body.client; return `${x.modalitaContatto} ${x.rinunciaRipensamento}`; };
+  const door = { contatto_porta: true, rinuncia_ripensamento: true };
+  const picked = [await give(door), await give(door, { contattoDalModulo: true }), await give(door, { esecuzioneDalModulo: true }), await give({ contatto_cliente: true, rinuncia_ripensamento: false })];
+  check(picked.join(' / ') === 'APPUNTAMENTO false / PORTA_A_PORTA false / PORTA_A_PORTA true / PORTA_A_PORTA true', 'import su un cliente: tipo di contatto ed esecuzione anticipata restano, salvo scelta', picked.join(' / '));
+  const blankOwner = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'VILLA', nome: 'UGO' })).body.client;
+  const first = (await A.call('POST', '/api/pdf-forms/import', { mode: 'privati', values: {}, checkboxes: door, targetClientId: blankOwner.id })).body.client;
+  check(first.modalitaContatto === 'PORTA_A_PORTA' && !first.rinunciaRipensamento, 'cliente senza tipo di contatto: si prende quello del modulo', `${first.modalitaContatto} ${first.rinunciaRipensamento}`);
 
   // Importare il file PDF stesso, senza valori: si leggono dal PDF
   const gen2 = await A.call('POST', '/api/pdf-forms/generate', { mode: 'privati', values: { cognome: 'VERDI', nome: 'CARLA' }, checkboxes: { sesso_f: true } });

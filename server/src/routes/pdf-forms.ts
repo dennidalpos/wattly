@@ -338,6 +338,11 @@ pdfFormsRouter.post('/import', pdfMemUpload.single('file'), async (req, res, nex
       previous = existing;
       const updateData = buildClientPayloadFromPdf(mode, values, checkboxes, existing);
       delete updateData.clientType;
+      // Tipo di contatto ed esecuzione anticipata del modulo possono essere di una pratica: la scheda tiene i suoi (sono la proposta
+      // per le pratiche nuove) se chi importa non chiede quelli del modulo. Un tipo di contatto mai indicato si prende dal modulo;
+      // l'esecuzione anticipata non ha il «non indicato» (la scheda dice sì o no), quindi anche il no resta.
+      if (existing.modalitaContatto && body.contattoDalModulo !== true) delete updateData.modalitaContatto;
+      if (body.esecuzioneDalModulo !== true) delete updateData.rinunciaRipensamento;
       normalizeClientFields(updateData as Record<string, unknown>);
       checkClientIdentity(updateData as Record<string, unknown>, { user: req.user!, clientId: targetClientId, previous: existing as unknown as Record<string, unknown> });
       volture = checkSupplyCodesForClient(pdfSupplyCodes(values), { user: req.user!, clientId: targetClientId, confirmed: body.confermaVoltura === true });
