@@ -76,7 +76,7 @@ const PAGES = [
   '/mandati/fornitori', '/mandati/agenzie', '/mandati/portali', '/mandati/mandati', '/mandati/accessi',
   '/strumenti/importa', '/strumenti/stati', '/strumenti/esporta',
   '/impostazioni/account', '/impostazioni/preferenze', '/impostazioni/organizzazione', '/impostazioni/avvisi', '/impostazioni/utenti', '/impostazioni/ruoli',
-  '/impostazioni/trasferimenti', '/impostazioni/moduli', '/impostazioni/copie', '/impostazioni/registro', '/impostazioni/crediti'
+  '/impostazioni/trasferimenti', '/impostazioni/moduli', '/impostazioni/copie', '/impostazioni/registro', '/impostazioni/riferimenti', '/impostazioni/crediti'
 ];
 
 /** Risposta di /api/portal come con un modulo acceso che legge i portali: nelle prove pubbliche non ce n'è. */
@@ -1143,7 +1143,14 @@ try {
         await p.settled();
         const wide = await p.eval(`[document.documentElement.scrollWidth - innerWidth, ...[...${panel}.querySelectorAll('select, input, p')].map((e) => e.getBoundingClientRect().right - innerWidth)].filter((x) => x > 1).length`);
         check(wide === 0, `pratica: campi e avviso del ripensamento dentro la pagina a ${w} px`, wide);
+        const source = await p.eval(`[...${panel}.querySelectorAll('a')].filter((a) => a.textContent === 'Fonte').map((a) => [a.getAttribute('href'), a.target, a.getBoundingClientRect().right <= innerWidth].join()).join(';')`);
+        check(source === '/impostazioni/riferimenti#ripensamento,,true;/impostazioni/riferimenti#scheda-sintetica,,true', `pratica: collegamenti alle fonti di ripensamento e Scheda sintetica a ${w} px`, source);
       }
+      // La fonte non fa perdere le modifiche senza chiedere
+      await p.click('link', 'Fonte');
+      await p.see('Modifiche non salvate');
+      await p.click('button', 'Annulla');
+      await p.until(`!!${panel} && location.pathname.endsWith('/pratiche')`, 'pannello rimasto aperto');
       await p.size(1280, 800);
       await p.click('button', 'Salva');
       await p.see('Pratica aggiornata.');
@@ -3574,6 +3581,19 @@ try {
       await p.goto(`${srv.base}/impostazioni/crediti`);
       check(await p.eval("document.documentElement.dataset.theme === 'dark'"), 'tema scuro ricordato');
       check(await p.eval("[...document.querySelectorAll('main tbody tr')].slice(0, 3).map((r) => r.cells[0].textContent.trim()).join()") === 'Node.js,OpenStreetMap,SQLite', 'crediti: prima la piattaforma');
+      // Riferimenti: la voce chiesta nell'indirizzo, con i testi ufficiali che si aprono a parte
+      for (const [w, h, m] of [[390, 780, true], [1280, 800, false]]) {
+        await p.size(w, h, 1, m);
+        await p.goto(`${srv.base}/impostazioni/riferimenti#preavviso-rinnovo`);
+        await p.until("!!document.querySelector('#fonte-preavviso-rinnovo[aria-current]')", 'voce dei riferimenti');
+        const page = await p.eval(`(() => {
+          const links = [...document.querySelectorAll('main li[id^=fonte-] a')];
+          const at = document.querySelector('#fonte-preavviso-rinnovo').getBoundingClientRect();
+          return { all: links.length > 10 && links.every((a) => a.target === '_blank' && a.rel === 'noopener noreferrer' && a.href.startsWith('https://')),
+            seen: at.top < innerHeight && at.bottom > 0, wide: document.documentElement.scrollWidth - innerWidth };
+        })()`);
+        check(page.all && page.seen && page.wide <= 1, `riferimenti: voce in vista e testi ufficiali in un'altra scheda a ${w} px`, JSON.stringify(page));
+      }
       // Inglese scelto dal menu utente
       await p.click('button', 'Utente: Aspetto Prova');
       await p.until("!!document.querySelector('.app-topbar select')", 'menu utente aperto');

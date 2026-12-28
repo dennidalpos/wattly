@@ -51,6 +51,7 @@ const AccountPage = lazy(() => import('./pages/settings/AccountPage').then((m) =
 const FirstStepsPage = lazy(() => import('./pages/FirstStepsPage').then((m) => ({ default: m.FirstStepsPage })));
 const PreferencesPage = lazy(() => import('./pages/settings/PreferencesPage').then((m) => ({ default: m.PreferencesPage })));
 const CreditsPage = lazy(() => import('./pages/settings/CreditsPage').then((m) => ({ default: m.CreditsPage })));
+const SourcesPage = lazy(() => import('./pages/settings/SourcesPage').then((m) => ({ default: m.SourcesPage })));
 import { TabHub, tabTo, type HubTab } from './components/layout/TabHub';
 import { ForcedPasswordChange } from './components/layout/ChangePasswordForm';
 import { TopBar } from './components/layout/TopBar';
@@ -159,6 +160,7 @@ function Shell() {
     { path: 'moduli', group: sistema, label: tr('Moduli'), element: <ModulesPage />, hidden: !can(user, 'settings.manage') },
     { path: 'copie', group: sistema, label: tr('Copie di sicurezza'), element: <BackupSettingsPage />, hidden: !can(user, 'backup.manage') },
     { path: 'registro', group: sistema, label: tr('Registro attività'), element: <AuditLogPage />, hidden: !can(user, 'audit.view') },
+    { path: 'riferimenti', group: sistema, label: tr('Riferimenti'), element: <SourcesPage /> },
     { path: 'crediti', group: sistema, label: tr('Informazioni e crediti'), element: <CreditsPage /> }
   ];
 

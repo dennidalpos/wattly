@@ -10,6 +10,7 @@ import { SupplierLogo } from '../../components/suppliers/SupplierLogo';
 import { CommodityBadge } from '../../components/records/CommodityBadge';
 import { channelLabel, CONTRACT_STATUSES, operationLabel, StatusBadge, statusLabel } from '../../components/records/StatusBadge';
 import { WithdrawalNote } from '../../components/records/WithdrawalNote';
+import { SourceLink } from '../../components/records/SourceLink';
 import { Button, Checkbox, DateText, Field, Input, Select, SidePanel, Textarea, useFormSnapshot, usePanelClose, useToast, type DataColumn } from '../../components/ui';
 import { EXAMPLE } from '../../lib/examples';
 import { fmtDate, fmtEuro } from '../../lib/format';
@@ -275,7 +276,7 @@ export function ContractEditPanel({ contract, onClose, onSaved }: { contract: Co
               <WithdrawalNote className="col-span-2" clientType={editing.clientType} contract={editing} />
               <Field label={tr('Scheda sintetica consegnata il')} error={errOf('summarySheetDate')}><Input type="date" value={editing.summarySheetDate || ''} onChange={(e) => setE('summarySheetDate', e.target.value || null)} /></Field>
               <Field label={tr('Copia del contratto consegnata il')} error={errOf('contractCopyDate')}><Input type="date" value={editing.contractCopyDate || ''} onChange={(e) => setE('contractCopyDate', e.target.value || null)} /></Field>
-              <p className="col-span-2 text-xs text-muted">{tr('La Scheda sintetica si consegna prima di concludere il contratto; al cliente domestico va data una copia del contratto firmato. L\'obbligo è di chi vende: Wattly registra soltanto le date.')}</p>
+              <p className="col-span-2 text-xs text-muted">{tr('La Scheda sintetica si consegna prima di concludere il contratto; al cliente domestico va data una copia del contratto firmato. L\'obbligo è di chi vende: Wattly registra soltanto le date.')} <SourceLink entry="scheda-sintetica" /></p>
               <Field label={tr('Provvigione attesa €')} error={errOf('commissionExpected')}><Input type="number" step="0.01" placeholder={EXAMPLE.importo} value={editing.commissionExpected ?? ''} onChange={(e) => setE('commissionExpected', e.target.value ? Number(e.target.value) : null)}  />
               </Field>
               <Field label={tr('Provvigione pagata €')} error={errOf('commissionPaid')}><Input type="number" step="0.01" placeholder={EXAMPLE.importo} value={editing.commissionPaid ?? ''} onChange={(e) => setE('commissionPaid', e.target.value ? Number(e.target.value) : null)}  />

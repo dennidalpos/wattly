@@ -108,6 +108,7 @@ version with made-up data, and, only on a `v*` tag, publishes it with its SHA256
 and their lockfiles (`npm version <version> --no-git-tag-version` in the root, `server` and `web`), write `docs/releases/v<version>.md` and push `main`.
 Start the workflow by hand on that commit as a trial; when it and *Checks* are green, push the `v<version>` tag on the same commit. If a new version adds or
 removes rows of existing tables on purpose, list those tables in `installer/prova_aggiornamento.ps1`.
+At every public version check again the links and texts in `shared/src/sources.ts`, then update `SOURCES_CHECKED_ON`.
 
 The installer trial scripts (`installer/prova_*.ps1`) are only for the temporary GitHub runners: they install and remove the app and stop the Windows
 desktop, so that sign-in does not start Wattly during the trial. Do not run them on your own PC. A wait that times out lists the Node processes and
