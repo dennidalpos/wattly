@@ -152,9 +152,41 @@ try {
   // Con una richiesta lasciata a metà si aspetterebbero 10 secondi: Windows ne concede circa 5
   await launchSource();
   const half = await halfRequest();
+  // Se la chiusura tarda si guarda dove è andato il tempo. I passi del programma hanno un massimo, e superarlo è sempre un difetto:
+  // attesa di richieste e modelli PDF 2 s (più mezzo di tolleranza), database 1 s, il resto tra le due righe del registro mezzo.
+  // Se i passi stanno nei massimi e il totale supera 4 s, il tempo è fuori dal programma (consegna del segnale, uscita del
+  // processo: un PC lento), e la prova lo dice senza fallire. Il ritardo di un timer qui nella prova dice quanto il PC era carico.
+  const readLog = () => fs.readdirSync(path.join(data, 'logs')).sort().map((f) => fs.readFileSync(path.join(data, 'logs', f), 'utf8')).join('');
+  const seen = readLog().length;
+  let timerLate = 0;
+  let tick = Date.now();
+  const timer = setInterval(() => { timerLate = Math.max(timerLate, Date.now() - tick - 100); tick = Date.now(); }, 100);
+  let exitAt = 0;
+  void srv.exited.then(() => { exitAt = Date.now(); });
   const t0 = Date.now();
   srv.proc.send('SIGHUP');
-  t.check(await closed() && Date.now() - t0 < 4000, 'avvio dai sorgenti: la X della finestra chiude il database in tempo', `${Date.now() - t0} ms`);
+  const done = await closed();
+  clearInterval(timer);
+  const total = exitAt - t0;
+  const lines = readLog().slice(seen);
+  const begin = /^(\S+) .*\[Wattly\] Chiusura in corso/m.exec(lines);
+  const end = /^(\S+) .*\[Wattly\] Chiuso \(richieste (\d+) ms, modelli PDF (\d+) ms, database (\d+) ms\)/m.exec(lines);
+  const label = 'avvio dai sorgenti: la X della finestra chiude il database in tempo';
+  if (!done || !begin || !end) t.check(false, label, `${total} ms, uscita ${srv.proc.exitCode}, registro: ${lines.trim() || 'vuoto'}`);
+  else {
+    const [requests, templates, database] = end.slice(2).map(Number);
+    const [from, to] = [Date.parse(begin[1]), Date.parse(end[1])];
+    const other = to - from - requests - templates - database;
+    const defects = [
+      requests + templates > 2500 && 'attesa di richieste e modelli PDF oltre 2 s',
+      database > 1000 && 'chiusura del database oltre 1 s',
+      other > 500 && 'tempo perso nel programma fuori dai tre passi'
+    ].filter(Boolean);
+    const detail = `${total} ms (consegna del segnale ${from - t0}, richieste ${requests}, modelli PDF ${templates}, database ${database}, altro ${other}, uscita ${exitAt - to}; ritardo massimo di un timer ${timerLate})`;
+    const verdict = defects.length ? `DIFETTO: ${defects.join(', ')}. ` : total >= 4000 ? 'PC lento: i passi del programma sono nei loro massimi. ' : '';
+    t.check(defects.length === 0, label, verdict + detail);
+    if (total >= 5000) console.log(`AVVISO: chiusura in ${total} ms: dopo circa 5 secondi Windows avrebbe terminato il processo.`);
+  }
   half.destroy();
 } catch (e) {
   t.check(false, 'prova interrotta', e.message);

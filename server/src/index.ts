@@ -81,16 +81,23 @@ async function shutdown() {
   closing = true;
   console.log('[Wattly] Chiusura in corso');
   try { orderlyStop(); } catch (e) { console.error('[Moduli]', (e as Error).message); }
+  // Quanto dura ogni passo, scritto nella riga finale: se la chiusura tarda si vede dove (tests/installed_start_e2e.mjs)
+  let mark = performance.now();
+  const lap = () => { const from = mark; mark = performance.now(); return Math.round(mark - from); };
+  let requests = 0;
+  let templates = 0;
   if (server) {
     const running = server;
     const wait = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
     running.keepAliveTimeout = 1; // finita l'ultima richiesta la connessione si chiude, non resta aperta ad aspettarne altre
     await Promise.race([new Promise<void>((resolve) => { running.close(() => resolve()); }), wait(10_000), hurried]);
     running.closeAllConnections();
+    requests = lap();
     await Promise.race([templatesReady(), wait(40_000), hurried]);
+    templates = lap();
   }
   sqlite.close();
-  console.log('[Wattly] Chiuso');
+  console.log(`[Wattly] Chiuso (richieste ${requests} ms, modelli PDF ${templates} ms, database ${lap()} ms)`);
   process.exit(0);
 }
 
