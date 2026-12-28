@@ -539,6 +539,8 @@ try {
       await p.goto(`${srv.base}/pratiche/portale`);
       const rows = () => p.eval("document.querySelectorAll('main tbody tr td:first-child .font-semibold').length");
       await p.until("document.querySelectorAll('main tbody tr td:first-child .font-semibold').length === 50", 'prime 50 righe del portale');
+      // Altri gruppi aggiungono intanto righe loro, anche KO: la ricerca sul codice lascia solo quelle di portalData
+      await p.fill('Cerca pratiche', 'PRT-');
       await p.click('button', 'KO');
       await p.until("document.querySelectorAll('main tbody tr td:first-child .font-semibold').length === 15", 'solo le KO');
       check(await p.eval("__t.text().includes('prima: In lavorazione')"), 'pratiche del portale: elenco, filtro KO e stato precedente', await rows());
