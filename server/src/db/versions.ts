@@ -369,6 +369,15 @@ const MIGRATIONS: Migration[] = [
           UPDATE contracts SET early_execution = (SELECT NULLIF(cl.rinuncia_ripensamento, 0) FROM clients cl WHERE cl.id = contracts.client_id)`);
       }
     }
+  },
+  {
+    version: 23,
+    name: 'Delivery dates of the Scheda sintetica and of the copy of the signed contract',
+    up: () => {
+      const have = new Set((sqlite.prepare('PRAGMA table_info(contracts)').all() as Array<{ name: string }>).map((c) => c.name));
+      // Vuote: della consegna di prima non si sa niente
+      for (const column of ['summary_sheet_date', 'contract_copy_date']) if (!have.has(column)) sqlite.exec(`ALTER TABLE contracts ADD COLUMN ${column} TEXT`);
+    }
   }
 ];
 

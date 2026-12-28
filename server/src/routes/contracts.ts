@@ -108,7 +108,7 @@ contractsRouter.get('/', (req, res) => {
               c.crm_contract_code as crmContractCode, c.partner_outcome as partnerOutcome,
               c.ko_reason as koReason, c.rid_flag as ridFlag, c.web_flag as webFlag,
               c.commission_expected as commissionExpected, c.commission_paid as commissionPaid,
-              c.payment_date as paymentDate, c.commission_reversed as commissionReversed, c.reversal_date as reversalDate, c.contact_type as contactType, c.early_execution as earlyExecution, c.notes,
+              c.payment_date as paymentDate, c.commission_reversed as commissionReversed, c.reversal_date as reversalDate, c.contact_type as contactType, c.early_execution as earlyExecution, c.summary_sheet_date as summarySheetDate, c.contract_copy_date as contractCopyDate, c.notes,
               cl.display_name as clientName, cl.client_type as clientType, ${CONTACT_COLUMNS},
               sp.code as podPdr, u.full_name as agentName, ${SUPPLY_ADDRESS_COLUMNS}
        FROM contracts c
@@ -300,6 +300,8 @@ contractsRouter.post('/', async (req, res, next) => {
         // Se non arrivano, la proposta è quella del cliente (la stessa del modulo); il suo «no» può essere solo «mai chiesto»: resta non indicata
         contactType: b.contactType === undefined ? contactTypeFromClient(client.modalitaContatto) : b.contactType || null,
         earlyExecution: b.earlyExecution === undefined ? client.rinunciaRipensamento || null : yesNo(b.earlyExecution),
+        summarySheetDate: b.summarySheetDate || null,
+        contractCopyDate: b.contractCopyDate || null,
         sourceSection: 'MANUAL',
         notes: b.notes || null,
         createdAt: now,
@@ -447,6 +449,8 @@ contractsRouter.put('/:id', async (req, res, next) => {
         prevHolderCfPiva: b.prevHolderCfPiva !== undefined ? b.prevHolderCfPiva : existing.prevHolderCfPiva,
         contactType: b.contactType !== undefined ? (b.contactType || null) : existing.contactType,
         earlyExecution: b.earlyExecution !== undefined ? yesNo(b.earlyExecution) : existing.earlyExecution,
+        summarySheetDate: b.summarySheetDate !== undefined ? (b.summarySheetDate || null) : existing.summarySheetDate,
+        contractCopyDate: b.contractCopyDate !== undefined ? (b.contractCopyDate || null) : existing.contractCopyDate,
         notes: b.notes !== undefined ? b.notes : existing.notes,
         updatedAt: now
       })

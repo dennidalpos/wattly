@@ -45,6 +45,8 @@ export interface ContractRow {
   reversalDate: string | null;
   contactType: string | null;
   earlyExecution: boolean | number | null;
+  summarySheetDate: string | null;
+  contractCopyDate: string | null;
   commissionExpected: number | null;
   paymentDate: string | null;
   agentName: string | null;
@@ -180,7 +182,7 @@ export function ContactFields({ value, onChange, errorOf }: { value: { contactTy
   );
 }
 
-const EDITED = ['status', 'koReason', 'signDate', 'activationDate', 'durationMonths', 'isIndefinite', 'expiryDate', 'commissionExpected', 'commissionPaid', 'paymentDate', 'commissionReversed', 'reversalDate', 'contactType', 'earlyExecution', 'notes', 'supplierId', 'mandateId', 'supplyPointId', 'commodity', 'operationType', 'offerName', 'crmContractCode'] as const;
+const EDITED = ['status', 'koReason', 'signDate', 'activationDate', 'durationMonths', 'isIndefinite', 'expiryDate', 'commissionExpected', 'commissionPaid', 'paymentDate', 'commissionReversed', 'reversalDate', 'contactType', 'earlyExecution', 'summarySheetDate', 'contractCopyDate', 'notes', 'supplierId', 'mandateId', 'supplyPointId', 'commodity', 'operationType', 'offerName', 'crmContractCode'] as const;
 
 /** Modifica o eliminazione di una pratica nel pannello laterale: l'elenco resta visibile e filtrato sotto. */
 export function ContractEditPanel({ contract, onClose, onSaved }: { contract: ContractRow | null; onClose: () => void; onSaved: () => void | Promise<void> }) {
@@ -271,6 +273,9 @@ export function ContractEditPanel({ contract, onClose, onSaved }: { contract: Co
               <Checkbox className="col-span-2" checked={Boolean(editing.isIndefinite)} onChange={(e) => setE('isIndefinite', e.target.checked)}>{tr('A tempo indeterminato, senza scadenza')}</Checkbox>
               <ContactFields value={editing} onChange={(v) => setEditing((p) => p && { ...p, ...v })} errorOf={errOf} />
               <WithdrawalNote className="col-span-2" clientType={editing.clientType} contract={editing} />
+              <Field label={tr('Scheda sintetica consegnata il')} error={errOf('summarySheetDate')}><Input type="date" value={editing.summarySheetDate || ''} onChange={(e) => setE('summarySheetDate', e.target.value || null)} /></Field>
+              <Field label={tr('Copia del contratto consegnata il')} error={errOf('contractCopyDate')}><Input type="date" value={editing.contractCopyDate || ''} onChange={(e) => setE('contractCopyDate', e.target.value || null)} /></Field>
+              <p className="col-span-2 text-xs text-muted">{tr('La Scheda sintetica si consegna prima di concludere il contratto; al cliente domestico va data una copia del contratto firmato. L\'obbligo è di chi vende: Wattly registra soltanto le date.')}</p>
               <Field label={tr('Provvigione attesa €')} error={errOf('commissionExpected')}><Input type="number" step="0.01" placeholder={EXAMPLE.importo} value={editing.commissionExpected ?? ''} onChange={(e) => setE('commissionExpected', e.target.value ? Number(e.target.value) : null)}  />
               </Field>
               <Field label={tr('Provvigione pagata €')} error={errOf('commissionPaid')}><Input type="number" step="0.01" placeholder={EXAMPLE.importo} value={editing.commissionPaid ?? ''} onChange={(e) => setE('commissionPaid', e.target.value ? Number(e.target.value) : null)}  />

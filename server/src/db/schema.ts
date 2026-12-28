@@ -282,6 +282,8 @@ export const contracts = sqliteTable('contracts', {
   reversalDate: text('reversal_date'),
   contactType: text('contact_type'), // CONTACT_TYPE_CODES; vuoto = da confermare
   earlyExecution: integer('early_execution', { mode: 'boolean' }), // richiesta di esecuzione anticipata; vuoto = vale la scheda cliente
+  summarySheetDate: text('summary_sheet_date'), // Scheda sintetica consegnata il
+  contractCopyDate: text('contract_copy_date'), // copia del contratto firmato consegnata il
   prevHolderName: text('prev_holder_name'),
   prevHolderCfPiva: text('prev_holder_cf_piva'),
   sourceSection: text('source_section').default('MANUAL'),

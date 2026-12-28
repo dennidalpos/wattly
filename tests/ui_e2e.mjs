@@ -1133,6 +1133,11 @@ try {
       const still = 'Il contratto è già attivo, ma il cliente può ancora ripensarci.';
       check(JSON.stringify(notes) === JSON.stringify(['', `Il cliente può ripensarci fino al ${it(10)}, da confermare: manca il tipo di contatto ${still}`, `Periodo di ripensamento finito il ${it(-6)}.`, '',
         `Il cliente può ripensarci fino al ${it(10)} ${still} ${early}`]), 'pratica: fino a quando il cliente può ripensarci', JSON.stringify(notes));
+      // Consegna della Scheda sintetica e della copia del contratto, con la riga che dice di chi è l'obbligo
+      for (const [label, value] of [['Scheda sintetica consegnata il', localDay(-5)], ['Copia del contratto consegnata il', localDay(-4)]]) {
+        await p.eval(`(() => { const e = __t.field(${JSON.stringify(label)}); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, ${JSON.stringify(value)}); e.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+      }
+      check(await p.eval(`${panel}.textContent.includes('La Scheda sintetica si consegna prima di concludere il contratto')`), 'pratica: riga sulla consegna dei documenti');
       for (const [w, h, m] of [[1280, 800, false], [390, 780, true]]) {
         await p.size(w, h, 1, m);
         await p.settled();
@@ -1144,6 +1149,7 @@ try {
       await p.see('Pratica aggiornata.');
       const saved = (await card()).contracts[0];
       check(saved.contactType === 'VISITA_NON_RICHIESTA' && saved.earlyExecution === true, 'pratica: tipo di contatto ed esecuzione anticipata salvati', JSON.stringify([saved.contactType, saved.earlyExecution]));
+      check(saved.summarySheetDate === localDay(-5) && saved.contractCopyDate === localDay(-4), 'pratica: date di consegna salvate', JSON.stringify([saved.summarySheetDate, saved.contractCopyDate]));
       await p.until(`document.querySelector('main table, main').textContent.includes('Il cliente può ripensarci fino al ${it(10)}')`, 'termine anche nell\'elenco');
       // Scheda cliente cambiata senza ricaricare: la pratica nuova parte dai valori di adesso
       await p.click('button', 'Anagrafica');

@@ -547,6 +547,21 @@ describe('database', () => {
     assert.deepEqual({ ...sqlite.prepare('SELECT contact_type, early_execution FROM contracts WHERE id = 944').get() }, { contact_type: null, early_execution: null });
     sqlite.exec('DELETE FROM contracts WHERE id BETWEEN 940 AND 944; DELETE FROM clients WHERE id BETWEEN 940 AND 943');
   });
+  test('migrazione 23: date di consegna vuote, le pratiche restano com\'erano', async () => {
+    const { applyVersionedMigrations, checkSchema } = await import('../src/db/versions.js');
+    const { sqlite } = await import('../src/db/connection.js');
+    const user = Number(sqlite.prepare('SELECT id FROM users LIMIT 1').get()!.id);
+    sqlite.exec(`ALTER TABLE contracts DROP COLUMN summary_sheet_date; ALTER TABLE contracts DROP COLUMN contract_copy_date; DELETE FROM db_version WHERE version >= 23;
+      INSERT INTO clients (id, assigned_agent_id, client_type, display_name, created_at, updated_at) VALUES (950, ${user}, 'PRIVATE', 'VENTITRE PROVA', 'x', 'x');
+      INSERT INTO contracts (id, client_id, assigned_agent_id, supplier_name, commodity, status, sign_date, created_at, updated_at) VALUES (950, 950, ${user}, 'ALFA', 'LUCE', 'PAGATO', '2025-02-01', 'x', 'x');`);
+    const row = () => ({ ...sqlite.prepare('SELECT * FROM contracts WHERE id = 950').get() });
+    const before = row();
+    assert.deepEqual(checkSchema().map((i) => i.column), ['summary_sheet_date', 'contract_copy_date']);
+    applyVersionedMigrations();
+    assert.deepEqual(checkSchema(), []);
+    assert.deepEqual(row(), { ...before, summary_sheet_date: null, contract_copy_date: null });
+    sqlite.exec('DELETE FROM contracts WHERE id = 950; DELETE FROM clients WHERE id = 950');
+  });
   test('loghi: portale, poi sito, poi a mano; quello tolto dal portale non torna, l\'unione li conserva', async () => {
     const L = await import('../src/services/suppliers/supplier-logos.js');
     const png = (n: number) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20, n)]);

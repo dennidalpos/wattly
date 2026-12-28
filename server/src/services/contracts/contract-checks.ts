@@ -12,7 +12,7 @@ type Row = Record<string, unknown>;
 const CHOICES: Record<string, readonly string[]> = { status: CONTRACT_STATUS_CODES, commodity: COMMODITY_CODES, operationType: OPERATION_CODES };
 /** Come sopra, ma si possono lasciare vuote. */
 const OPTIONAL_CHOICES: Record<string, readonly string[]> = { contactType: CONTACT_TYPE_CODES, earlyExecution: ['true', 'false', '1', '0'] };
-const DATES = ['signDate', 'portalUploadDate', 'activationDate', 'expiryDate', 'paymentDate', 'reversalDate'];
+const DATES = ['signDate', 'portalUploadDate', 'activationDate', 'expiryDate', 'paymentDate', 'reversalDate', 'summarySheetDate', 'contractCopyDate'];
 const AMOUNTS = ['commissionExpected', 'commissionPaid', 'commissionReversed'];
 
 /** Mette le date in forma AAAA-MM-GG dentro `b` e rifiuta ciò che è di certo sbagliato, dicendo il campo. */

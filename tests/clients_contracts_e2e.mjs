@@ -89,6 +89,29 @@ try {
   check(listed.contactType === 'VISITA_RICHIESTA' && Boolean(listed.earlyExecution), 'tipo di contatto ed esecuzione anticipata nell\'elenco', terms(listed));
   const { client: unchanged } = (await A.call('GET', `/api/clients/${p.id}`)).body;
   check(unchanged.modalitaContatto === 'PORTA_A_PORTA' && unchanged.rinunciaRipensamento === true, 'la scheda cliente resta com\'era', unchanged.modalitaContatto);
+  // Consegna della Scheda sintetica e della copia del contratto: date facoltative, e nulla diventa «da sanare»
+  const toFix = async () => JSON.stringify((await A.call('GET', `/api/issues?clientId=${p.id}`)).body.issues);
+  const delivered = (x) => `${x.summarySheetDate}|${x.contractCopyDate}`;
+  const dates = [delivered((await contract({ commodity: 'LUCE', summarySheetDate: '10/02/2026', contractCopyDate: '' })).body.contract)];
+  for (const x of [{ summarySheetDate: '2026-02-10', contractCopyDate: '2026-02-12' }, { notes: 'consegne' }, { summarySheetDate: '' }]) dates.push(delivered((await put(x)).body.contract));
+  check(dates.join() === '2026-02-10|null,2026-02-10|2026-02-12,2026-02-10|2026-02-12,null|2026-02-12', 'date di consegna: salvate, facoltative, gli altri salvataggi non le toccano', dates.join());
+  check((await A.call('GET', '/api/contracts')).body.contracts.find((x) => x.id === k.id).contractCopyDate === '2026-02-12', 'date di consegna nell\'elenco');
+  for (const field of ['summarySheetDate', 'contractCopyDate']) {
+    const [r, n] = [await put({ [field]: '31/02/2026' }), await contract({ commodity: 'LUCE', [field]: 'domani' })];
+    check(r.status === 400 && r.body.field === field && n.status === 400 && n.body.field === field, `${field} non valida: rifiutata`, `${r.status} ${n.status}`);
+  }
+  // La pratica creata qui sopra ha i suoi punti da sanare come ogni altra: il confronto è sulle date e sull'allegato
+  const issuesWithDates = await toFix();
+  await put({ summarySheetDate: '', contractCopyDate: '' });
+  const sheet = new FormData();
+  for (const [name, value] of [['clientId', String(p.id)], ['contractId', String(k.id)], ['category', 'SCHEDA_SINTETICA']]) sheet.append(name, value);
+  sheet.append('files', new Blob(['%PDF-1.4 prova'], { type: 'application/pdf' }), 'sintetica.pdf');
+  check(await toFix() === issuesWithDates, 'date di consegna: nessun punto da sanare in più o in meno');
+  const file = (await A.call('POST', '/api/media/upload', sheet)).body.files?.[0];
+  check(file?.category === 'SCHEDA_SINTETICA' && file.contractId === k.id, 'Scheda sintetica allegata alla pratica', JSON.stringify(file));
+  check(await toFix() === issuesWithDates, 'Scheda sintetica allegata: non vale come contratto firmato');
+  const zip = (await A.call('GET', `/api/media/client/${p.id}/bundle.zip`)).body;
+  check(zip.includes('SCHEDA_SINTETICA_sintetica.pdf'), 'Scheda sintetica nel fascicolo ZIP');
   // La modifica rapida rimanda anche la scadenza di prima
   k = (await put({ activationDate: '2026-03-01', durationMonths: 12, expiryDate: k.expiryDate })).body.contract;
   check(k.expiryDate === '2027-02-28', 'attivazione e durata corrette: la scadenza calcolata le segue', k.expiryDate);

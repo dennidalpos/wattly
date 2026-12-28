@@ -275,6 +275,7 @@ Un testo modificato non si sostituisce senza conferma, e il pannello chiede prim
 **Ripensamento**: in ogni pratica si scrive il *Tipo di contatto*, e Wattly mostra fino a quando il cliente privato può ripensarci: 14 giorni dalla firma con una visita chiesta da lui o a distanza, 30 con una visita non chiesta,
 nessun termine in ufficio o negozio e per aziende e condomini. Se il tipo di contatto manca valgono 30 giorni, *da confermare*. Il termine non compare per bozze, KO e pratiche senza data firma. La *Richiesta di esecuzione anticipata* non toglie il diritto.
 Le pratiche nuove partono da ciò che è scritto nella scheda cliente; la PDA e la *Scheda raccolta dati* di una pratica usano i valori della pratica.
+Nella pratica si annota anche quando sono state consegnate la *Scheda sintetica* (prima di concludere il contratto) e la copia del contratto firmato (al cliente domestico): l'obbligo è di chi vende, Wattly registra soltanto, e la scheda si può allegare con il suo tipo.
 
 **Provvigioni senza portale**: per i mandati diretti e le agenzie senza portale gli importi concordati si scrivono in
 *Provvigioni → Piani dei mandati* (per fornitore e, se serve, offerta, livello, tipo cliente, fornitura e periodo).
