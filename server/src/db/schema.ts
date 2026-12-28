@@ -172,11 +172,12 @@ export const clients = sqliteTable('clients', {
 
   // Quality Call & Consensi
   fasciaOrariaQc: text('fascia_oraria_qc'),
-  modalitaContatto: text('modalita_contatto'), // 'APPUNTAMENTO' | 'PORTA_A_PORTA' | 'CONTATTO_CLIENTE'
+  modalitaContatto: text('modalita_contatto'), // 'APPUNTAMENTO' | 'PORTA_A_PORTA' | 'CONTATTO_CLIENTE': proposta per le pratiche nuove
   // Il consenso si dichiara, non si presume: nel database il valore di base storico è 1, chi inserisce lo scrive sempre
   consensoPrivacy: integer('consenso_privacy', { mode: 'boolean' }).notNull().default(false),
   consensoMarketing: integer('consenso_marketing', { mode: 'boolean' }).notNull().default(false),
   consensoProfilazione: integer('consenso_profilazione', { mode: 'boolean' }).notNull().default(false),
+  // Richiesta di esecuzione anticipata (non toglie il ripensamento): proposta per le pratiche nuove, il nome è quello storico
   rinunciaRipensamento: integer('rinuncia_ripensamento', { mode: 'boolean' }).notNull().default(false),
   // dati richiesti dalle PDA
   consensoTerzi: integer('consenso_terzi', { mode: 'boolean' }).notNull().default(false),
@@ -279,6 +280,8 @@ export const contracts = sqliteTable('contracts', {
   paymentDate: text('payment_date'),
   commissionReversed: real('commission_reversed'),
   reversalDate: text('reversal_date'),
+  contactType: text('contact_type'), // CONTACT_TYPE_CODES; vuoto = da confermare
+  earlyExecution: integer('early_execution', { mode: 'boolean' }), // richiesta di esecuzione anticipata; vuoto = vale la scheda cliente
   prevHolderName: text('prev_holder_name'),
   prevHolderCfPiva: text('prev_holder_cf_piva'),
   sourceSection: text('source_section').default('MANUAL'),

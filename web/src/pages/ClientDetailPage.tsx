@@ -5,6 +5,8 @@ import { api } from '../api/client';
 import { useConfirm } from '../components/ui/ConfirmDialog';
 import { ContactBar, EmailLink, PhoneLinks } from '../components/records/ContactLinks';
 import { callNumber } from '@shared/contact';
+import { clientJourney } from '@shared/client-journey';
+import { localDay } from '@shared/local-day';
 import { ClientTypeLabel } from '../components/records/StatusBadge';
 import { Menu, MenuItem, Button, buttonClass, LoadError, PageSkeleton, TabBar, tabClass, useAllowLeave, useGuardedLink, useToast, useUnsavedChanges, useUnsavedLabels } from '../components/ui';
 import { fmtDate } from '../lib/format';
@@ -149,6 +151,10 @@ export function ClientDetailPage() {
   }
   if (!data) return <PageSkeleton label={tr('Caricamento scheda cliente…')} />;
 
+  // Pratica ancora da concludere: la Scheda raccolta dati porta il suo tipo di contatto e la sua esecuzione anticipata
+  const journey = clientJourney(data, localDay(), data.expiryWarningDays);
+  const sheetTo = `/offerte/modulo?clientId=${id}${['bozza', 'invio', 'attesa'].includes(journey.situation) && journey.contract ? `&pratica=${journey.contract.id}` : ''}`;
+
   const phone = data.client.cellulare || data.client.rappCellulare;
   const landline = landlineOf(data.client);
   const shownPhone = callNumber(phone, landline) || phone || landline;
@@ -183,8 +189,8 @@ export function ClientDetailPage() {
             {copiedCrm ? tr('Copiato') : tr('Copia dati')}
           </Button>
           <Link
-            to={`/offerte/modulo?clientId=${id}`}
-            onClick={(e) => guardLink(e, `/offerte/modulo?clientId=${id}`)}
+            to={sheetTo}
+            onClick={(e) => guardLink(e, sheetTo)}
             className={buttonClass('secondary')}
           >
             <FileText className="w-4 h-4" />
@@ -237,7 +243,7 @@ export function ClientDetailPage() {
         <ClientSupplyTab key={clientId} client={data.client} supplyPoints={data.supplyPoints} media={data.media} onChanged={reload} />
       </div>
       <div hidden={tab !== 'pratiche'}>
-        <ClientContractsTab key={clientId} clientId={clientId} clientName={data.client.displayName} contracts={data.contracts} supplyPoints={data.supplyPoints} media={data.media} suppliers={suppliers} mandates={mandates} onChanged={reload} />
+        <ClientContractsTab key={clientId} clientId={clientId} client={data.client} contracts={data.contracts} supplyPoints={data.supplyPoints} media={data.media} suppliers={suppliers} mandates={mandates} onChanged={reload} />
       </div>
       <div hidden={tab !== 'cronologia'}>
         <ClientTimelineTab key={clientId} clientId={clientId} timeline={data.timeline} supplyPoints={data.supplyPoints} onChanged={reload} />

@@ -351,6 +351,24 @@ const MIGRATIONS: Migration[] = [
         sqlite.prepare(`INSERT OR IGNORE INTO deadline_notices (user_id, kind, ref_id, expiry_date, stage, sent_at) ${select}`).run(now, ...range);
       }
     }
+  },
+  {
+    version: 22,
+    name: 'Contact type and early execution request on each contract, taken from the client',
+    up: () => {
+      const have = new Set((sqlite.prepare('PRAGMA table_info(contracts)').all() as Array<{ name: string }>).map((c) => c.name));
+      // Con «Appuntamento» o senza valore non si sa chi ha chiesto la visita: resta vuoto, da confermare. La scheda cliente non cambia
+      if (!have.has('contact_type')) {
+        sqlite.exec(`ALTER TABLE contracts ADD COLUMN contact_type TEXT;
+          UPDATE contracts SET contact_type = (SELECT CASE cl.modalita_contatto WHEN 'PORTA_A_PORTA' THEN 'VISITA_NON_RICHIESTA' WHEN 'CONTATTO_CLIENTE' THEN 'VISITA_RICHIESTA' END
+            FROM clients cl WHERE cl.id = contracts.client_id)`);
+      }
+      // Nella scheda cliente 0 vuol dire anche «mai chiesto»: si copia solo il sì, altrimenti resta vuoto e vale la scheda cliente
+      if (!have.has('early_execution')) {
+        sqlite.exec(`ALTER TABLE contracts ADD COLUMN early_execution INTEGER;
+          UPDATE contracts SET early_execution = (SELECT NULLIF(cl.rinuncia_ripensamento, 0) FROM clients cl WHERE cl.id = contracts.client_id)`);
+      }
+    }
   }
 ];
 

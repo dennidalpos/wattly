@@ -524,6 +524,29 @@ describe('database', () => {
     assert.deepEqual(rows().map((r) => [r.contract_id, r.check_contract_id]), [[null, null], [null, null]], 'pratica eliminata: la riga non la indica più');
     sqlite.exec('DELETE FROM portals WHERE id = 920; DELETE FROM clients WHERE id = 920');
   });
+  test('migrazione 22: tipo di contatto ed esecuzione anticipata dalla scheda cliente, che non cambia', async () => {
+    const { applyVersionedMigrations, checkSchema } = await import('../src/db/versions.js');
+    const { sqlite } = await import('../src/db/connection.js');
+    const user = Number(sqlite.prepare('SELECT id FROM users LIMIT 1').get()!.id);
+    sqlite.exec('ALTER TABLE contracts DROP COLUMN contact_type; ALTER TABLE contracts DROP COLUMN early_execution; DELETE FROM db_version WHERE version >= 22');
+    const modes: Array<[string | null, number]> = [['PORTA_A_PORTA', 1], ['CONTATTO_CLIENTE', 0], ['APPUNTAMENTO', 1], [null, 0]];
+    for (const [i, [mode, early]] of modes.entries()) {
+      sqlite.prepare("INSERT INTO clients (id, assigned_agent_id, client_type, display_name, modalita_contatto, rinuncia_ripensamento, created_at, updated_at) VALUES (?, ?, 'PRIVATE', 'VENTIDUE PROVA', ?, ?, 'x', 'x')").run(940 + i, user, mode, early);
+      sqlite.prepare("INSERT INTO contracts (id, client_id, assigned_agent_id, supplier_name, commodity, status, commission_paid, created_at, updated_at) VALUES (?, ?, ?, 'ALFA', 'LUCE', 'PAGATO', 12, 'x', 'x')").run(940 + i, 940 + i, user);
+    }
+    const rows = (table: string) => sqlite.prepare(`SELECT * FROM ${table} WHERE id BETWEEN 940 AND 943 ORDER BY id`).all().map((r) => ({ ...r }));
+    const [clientsBefore, before] = [rows('clients'), rows('contracts')];
+    assert.deepEqual(checkSchema().map((i) => i.column), ['contact_type', 'early_execution']);
+    applyVersionedMigrations();
+    assert.deepEqual(checkSchema(), []);
+    const expected = [['VISITA_NON_RICHIESTA', 1], ['VISITA_RICHIESTA', null], [null, 1], [null, null]]; // si copia solo il sì
+    assert.deepEqual(rows('contracts'), before.map((r, i) => ({ ...r, contact_type: expected[i][0], early_execution: expected[i][1] })));
+    assert.deepEqual(rows('clients'), clientsBefore);
+    // Chi scrive le pratiche senza conoscere le colonne nuove (importazioni, portali) le lascia vuote
+    sqlite.exec(`INSERT INTO contracts (id, client_id, assigned_agent_id, supplier_name, commodity, created_at, updated_at) VALUES (944, 940, ${user}, 'ALFA', 'GAS', 'x', 'x')`);
+    assert.deepEqual({ ...sqlite.prepare('SELECT contact_type, early_execution FROM contracts WHERE id = 944').get() }, { contact_type: null, early_execution: null });
+    sqlite.exec('DELETE FROM contracts WHERE id BETWEEN 940 AND 944; DELETE FROM clients WHERE id BETWEEN 940 AND 943');
+  });
   test('loghi: portale, poi sito, poi a mano; quello tolto dal portale non torna, l\'unione li conserva', async () => {
     const L = await import('../src/services/suppliers/supplier-logos.js');
     const png = (n: number) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20, n)]);

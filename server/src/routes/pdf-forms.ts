@@ -6,8 +6,8 @@ import multer from 'multer';
 import { eq } from 'drizzle-orm';
 import { db, sqlite, TEMPLATES_DIR, UPLOADS_DIR } from '../db/connection.js';
 import { LIKE_TEXT, likeContains } from '../db/like.js';
-import { clients, mediaFiles, pdfTemplateSettings, supplyPoints, timelineEvents, users } from '../db/schema.js';
-import { assertClientAccess, canAccessAll, requireAuth, requirePermission } from '../middleware/auth.js';
+import { clients, contracts, mediaFiles, pdfTemplateSettings, supplyPoints, timelineEvents, users } from '../db/schema.js';
+import { assertClientAccess, assertContractOfClient, canAccessAll, requireAuth, requirePermission } from '../middleware/auth.js';
 import { extractPdfFormFields, fillPdfTemplateBytes } from '../../../shared/src/pdf-filler.js';
 import { computePdfValidationState, normIt } from '../../../shared/src/validators.js';
 // @ts-expect-error ESM mjs module
@@ -25,6 +25,12 @@ const pdfMemUpload = multer({ defParamCharset: 'utf8', storage: multer.memorySto
 
 function getTemplatePath(mode: 'privati' | 'business'): string {
   return path.join(TEMPLATES_DIR, mode === 'business' ? 'modulo-business-luce-gas-v3.pdf' : 'modulo-privati-luce-gas-v3.pdf');
+}
+
+/** Pratica per cui si compila il modulo, del cliente indicato; senza, il modulo è del solo cliente. */
+async function contractFor(contractId: unknown, clientId: number) {
+  const id = assertContractOfClient(contractId, clientId);
+  return id === null ? null : (await db.select().from(contracts).where(eq(contracts.id, id)).limit(1))[0];
 }
 
 pdfFormsRouter.get('/templates/settings', async (_req, res, next) => {
@@ -90,7 +96,8 @@ pdfFormsRouter.get('/prefill/:clientId', async (req, res, next) => {
       // Agente del cliente, non chi stampa (come nelle PDA)
       agente: agent?.fullName || req.user!.fullName,
       supplierName: String(req.query.supplierName || ''),
-      offerName: String(req.query.offerName || '')
+      offerName: String(req.query.offerName || ''),
+      contract: await contractFor(req.query.contractId, clientId)
     });
     res.json({ mode, values, checkboxes, supplyPoints: sps });
   } catch (err) {
@@ -133,6 +140,8 @@ pdfFormsRouter.post('/generate', async (req, res, next) => {
       assertFormMatchesClient(mode, client);
     }
 
+    const contractId = clientId ? assertContractOfClient(b.contractId, clientId) : null;
+
     // Prima il PDF, poi i salvataggi: se il modulo non si può fare la scheda resta com'era
     await templatesReady();
     const tplPath = getTemplatePath(mode);
@@ -146,6 +155,11 @@ pdfFormsRouter.post('/generate', async (req, res, next) => {
       const now = new Date().toISOString();
       const updateClient = buildClientPayloadFromPdf(mode, values, checkboxes, client);
       delete updateClient.clientType; // Preserve existing clientType unless imported fresh
+      if (contractId) {
+        // Modulo di una pratica: queste due caselle sono le sue, la scheda cliente tiene i propri valori
+        delete updateClient.modalitaContatto;
+        delete updateClient.rinunciaRipensamento;
+      }
       normalizeClientFields(updateClient as Record<string, unknown>);
       checkClientIdentity(updateClient as Record<string, unknown>, { user: req.user!, clientId, previous: client as unknown as Record<string, unknown> });
       const volture = checkSupplyCodesForClient(pdfSupplyCodes(values), { user: req.user!, clientId, confirmed: b.confermaVoltura === true });

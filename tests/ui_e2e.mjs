@@ -1040,7 +1040,7 @@ try {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'modifiche', PASSWORD);
       const id = (await M.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'CANCELLARE', nome: 'PROVA' })).body.client.id;
-      await M.call('POST', '/api/contracts', { clientId: id, supplierId: suppliers[0].id, commodity: 'LUCE', operationType: 'SWITCH', status: 'BOZZA' });
+      await M.call('POST', '/api/contracts', { clientId: id, supplierId: suppliers[0].id, commodity: 'LUCE', operationType: 'SWITCH', status: 'BOZZA', signDate: localDay(-20), activationDate: localDay(-2) });
       await M.call('POST', `/api/clients/${id}/timeline`, { title: 'Nota sbagliata', eventDate: '2026-02-03' });
       const card = async () => (await M.call('GET', `/api/clients/${id}`)).body;
       // Campo rifiutato dentro "Altri dati": la sezione si apre e l'errore sta sotto il campo
@@ -1089,10 +1089,89 @@ try {
       await p.click('button', 'Elimina');
       await p.see('Nota eliminata.');
       check(!(await card()).timeline.some((x) => x.title === 'Nota giusta'), 'nota eliminata');
+      // Scheda raccolta dati della pratica: dice dove si cambia il tipo di contatto; senza pratica no
+      const hint = "[...document.querySelectorAll('main p')].find((x) => x.textContent.includes('Il tipo di contatto vale per questo modulo'))";
+      const hints = [];
+      for (const q of ['', `&pratica=${(await card()).contracts[0].id}`]) {
+        await p.goto(`${srv.base}/offerte/modulo?clientId=${id}${q}`);
+        await p.until("__t.field('Cognome')?.value === 'CANCELLARE'", 'modulo del cliente');
+        await p.settled();
+        hints.push(await p.eval(`!!${hint}`));
+      }
+      check(hints.join() === 'false,true', 'modulo di una pratica: avviso sul tipo di contatto', hints.join());
+      for (const [w, h, m] of [[390, 780, true], [1280, 800, false]]) {
+        await p.size(w, h, 1, m);
+        await p.settled();
+        const wide = await p.eval(`[document.documentElement.scrollWidth - innerWidth, ${hint}.getBoundingClientRect().right - innerWidth].filter((x) => x > 1).length`);
+        check(wide === 0, `modulo di una pratica: avviso dentro la pagina a ${w} px`, wide);
+      }
       // Pratica: offerta e motivo del KO dal pannello, poi eliminata
       await p.goto(`${srv.base}/clienti/${id}/pratiche`);
       await p.click('button', 'Modifica');
       // Anche l'elenco ha un filtro "Stato": si aspetta il pannello, altrimenti la scelta finisce lì
+      await p.until("!!document.querySelector('dialog[open] #contract-quick-edit')", 'pannello di modifica');
+      // Ripensamento: niente in bozza, da confermare senza tipo di contatto, poi 14 o 30 giorni
+      const panel = "document.querySelector('dialog[open] #contract-quick-edit')";
+      const it = (n) => localDay(n).split('-').reverse().join('/');
+      const note = () => p.eval(`[...${panel}.querySelectorAll('p')].map((x) => x.textContent).filter((x) => /ripens/i.test(x)).join(' ')`);
+      const sheet = await p.eval("[...document.querySelectorAll('main a')].find((x) => x.textContent.includes('Scheda raccolta dati'))?.getAttribute('href')");
+      check(sheet === `/offerte/modulo?clientId=${id}&pratica=${(await card()).contracts[0].id}`, 'pratica in bozza: la Scheda raccolta dati si apre con i suoi valori', sheet);
+      const notes = [await note()];
+      const early = 'L\'esecuzione anticipata non toglie il ripensamento: il diritto resta finché il contratto non è stato eseguito del tutto.';
+      await p.choose('Richiesta di esecuzione anticipata', '1');
+      check(await note() === early, 'pratica in bozza: l\'esecuzione anticipata non toglie il ripensamento', await note());
+      await p.choose('Richiesta di esecuzione anticipata', '0');
+      await p.choose('Stato', 'ATTIVO');
+      notes.push(await note());
+      await p.choose('Tipo di contatto', 'VISITA_RICHIESTA');
+      notes.push(await note());
+      await p.choose('Tipo di contatto', 'UFFICIO');
+      notes.push(await note());
+      await p.choose('Tipo di contatto', 'VISITA_NON_RICHIESTA');
+      await p.choose('Richiesta di esecuzione anticipata', '1');
+      notes.push(await note());
+      const still = 'Il contratto è già attivo, ma il cliente può ancora ripensarci.';
+      check(JSON.stringify(notes) === JSON.stringify(['', `Il cliente può ripensarci fino al ${it(10)}, da confermare: manca il tipo di contatto ${still}`, `Periodo di ripensamento finito il ${it(-6)}.`, '',
+        `Il cliente può ripensarci fino al ${it(10)} ${still} ${early}`]), 'pratica: fino a quando il cliente può ripensarci', JSON.stringify(notes));
+      for (const [w, h, m] of [[1280, 800, false], [390, 780, true]]) {
+        await p.size(w, h, 1, m);
+        await p.settled();
+        const wide = await p.eval(`[document.documentElement.scrollWidth - innerWidth, ...[...${panel}.querySelectorAll('select, input, p')].map((e) => e.getBoundingClientRect().right - innerWidth)].filter((x) => x > 1).length`);
+        check(wide === 0, `pratica: campi e avviso del ripensamento dentro la pagina a ${w} px`, wide);
+      }
+      await p.size(1280, 800);
+      await p.click('button', 'Salva');
+      await p.see('Pratica aggiornata.');
+      const saved = (await card()).contracts[0];
+      check(saved.contactType === 'VISITA_NON_RICHIESTA' && saved.earlyExecution === true, 'pratica: tipo di contatto ed esecuzione anticipata salvati', JSON.stringify([saved.contactType, saved.earlyExecution]));
+      await p.until(`document.querySelector('main table, main').textContent.includes('Il cliente può ripensarci fino al ${it(10)}')`, 'termine anche nell\'elenco');
+      // Scheda cliente cambiata senza ricaricare: la pratica nuova parte dai valori di adesso
+      await p.click('button', 'Anagrafica');
+      await p.eval("document.querySelector('main form details').open = true");
+      await p.choose('Come è stato contattato', 'CONTATTO_CLIENTE');
+      await p.eval("__t.field('Richiesta di esecuzione anticipata').click()");
+      for (const [w, h, m] of [[390, 780, true], [1280, 800, false]]) {
+        await p.size(w, h, 1, m);
+        await p.settled();
+        const wide = await p.eval("[document.documentElement.scrollWidth - innerWidth, __t.field('Richiesta di esecuzione anticipata').closest('div').getBoundingClientRect().right - innerWidth].filter((x) => x > 1).length");
+        check(wide === 0, `scheda cliente: esecuzione anticipata dentro la pagina a ${w} px`, wide);
+      }
+      await p.click('button', 'Salva');
+      if (await p.eval("!!__t.button('Salva comunque')")) await p.click('button', 'Salva comunque');
+      await p.settled();
+      await p.click('button', 'Pratiche (1)');
+      await p.click('button', 'Nuova pratica');
+      await p.until("!!document.querySelector('dialog[open] #new-contract')", 'pratica nuova');
+      const proposed = await p.eval("[__t.field('Tipo di contatto').value, __t.field('Richiesta di esecuzione anticipata').value].join()");
+      await p.choose('Stato', 'FIRMATO');
+      const newNote = await p.eval("document.querySelector('dialog[open] #new-contract').textContent");
+      check(proposed === 'VISITA_RICHIESTA,1' && newNote.includes(`Il cliente può ripensarci fino al ${it(14)}`), 'pratica nuova: valori proposti dalla scheda cliente, con il termine', proposed);
+      await p.size(1280, 800);
+      await p.click('button', 'Annulla');
+      await p.click('button', 'Chiudi senza salvare');
+      await p.until("!document.querySelector('dialog[open]')", 'pannello chiuso');
+      await p.size(1280, 800);
+      await p.click('button', 'Modifica');
       await p.until("!!document.querySelector('dialog[open] #contract-quick-edit')", 'pannello di modifica');
       await p.choose('Stato', 'KO');
       await p.fill('Motivo del KO', 'Dati errati');

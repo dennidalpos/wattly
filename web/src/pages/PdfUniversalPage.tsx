@@ -93,6 +93,8 @@ export function PdfUniversalPage() {
   const [mode, setMode] = useState<'privati' | 'business'>('privati');
   const [clients, setClients] = useState<Array<{ id: number; displayName: string; clientType: string }>>([]);
   const [clientsError, setClientsError] = useState('');
+  /** Pratica per cui si compila il modulo: tipo di contatto ed esecuzione anticipata sono i suoi. Vale per il cliente dell'indirizzo */
+  const [contractId, setContractId] = useState<string | null>(null);
   const [selectedClientId, setSelectedClientId] = useState(searchParams.get('clientId') || '');
   const [values, setValues] = useState<Record<string, string>>({});
   const [checkboxes, setCheckboxes] = useState<Record<string, boolean>>({});
@@ -138,9 +140,10 @@ export function PdfUniversalPage() {
     setSelectedClientId(cid);
     setParsedSummary(null);
     setImported(null);
+    const pratica = cid === searchParams.get('clientId') ? searchParams.get('pratica') : null;
     let res: { mode: 'privati' | 'business'; values: Record<string, string>; checkboxes: Record<string, boolean> };
     try {
-      res = await api(`/api/pdf-forms/prefill/${cid}`);
+      res = await api(`/api/pdf-forms/prefill/${cid}${pratica ? `?contractId=${encodeURIComponent(pratica)}` : ''}`);
     } catch (e) {
       if (seq !== loadSeq.current) return;
       // Senza i suoi dati il modulo mostrerebbe ancora quelli di prima: il cliente non resta scelto
@@ -149,6 +152,7 @@ export function PdfUniversalPage() {
       return;
     }
     if (seq !== loadSeq.current) return;
+    setContractId(pratica);
     setMode(res.mode);
     setValues(res.values || {});
     setCheckboxes(res.checkboxes || {});
@@ -227,6 +231,7 @@ export function PdfUniversalPage() {
       }>('/api/pdf-forms/parse', { method: 'POST', body: fd });
       if (seq !== loadSeq.current) return;
       setUploadedPdfFile(file);
+      setContractId(null);
       setMode(res.mode);
       setValues(res.values || {});
       setCheckboxes(readCheckboxes({ mode: res.mode, values: res.values || {}, checkboxes: res.checkboxes || {} }));
@@ -347,6 +352,7 @@ export function PdfUniversalPage() {
             validFields: validation.validFields,
             invalidFields: validation.invalidFields,
             saveToClientId: saveToDb && selectedClientId ? Number(selectedClientId) : null,
+            contractId,
             attachToClient: attachToClient && selectedClientId ? true : false,
             attachClientId: selectedClientId ? Number(selectedClientId) : null,
             confermaVoltura
@@ -720,6 +726,7 @@ export function PdfUniversalPage() {
             {chk('contatto_appuntamento', tr('Appuntamento'))}
             {chk('contatto_porta', tr('Porta a porta'))}
             {chk('consenso_privacy', tr('Consenso privacy'))}
+            {contractId && <p className="w-full text-xs text-muted">{tr('Il tipo di contatto vale per questo modulo: nella pratica si cambia da «Modifica pratica».')}</p>}
           </div>
         </div>
 

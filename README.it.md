@@ -268,6 +268,10 @@ Un testo modificato non si sostituisce senza conferma, e il pannello chiede prim
 
 **Storni e recessi**: ripensamento, recesso, annullato, cessato e disdetto contano come KO, mai tra gli importi in arrivo. Uno storno (anche «Pagato - stornato») è una cifra a parte, con importo e data: Wattly la scrive quando una pratica pagata diventa KO, e si corregge o si toglie in *Modifica pratica*. Uno stato che non si riconosce conta in lavorazione, e *Provvigioni* lo segnala.
 
+**Ripensamento**: in ogni pratica si scrive il *Tipo di contatto*, e Wattly mostra fino a quando il cliente privato può ripensarci: 14 giorni dalla firma con una visita chiesta da lui o a distanza, 30 con una visita non chiesta,
+nessun termine in ufficio o negozio e per aziende e condomini. Se il tipo di contatto manca valgono 30 giorni, *da confermare*. Il termine non compare per bozze, KO e pratiche senza data firma. La *Richiesta di esecuzione anticipata* non toglie il diritto.
+Le pratiche nuove partono da ciò che è scritto nella scheda cliente; la PDA e la *Scheda raccolta dati* di una pratica usano i valori della pratica.
+
 **Provvigioni senza portale**: per i mandati diretti e le agenzie senza portale gli importi concordati si scrivono in
 *Provvigioni → Piani dei mandati* (per fornitore e, se serve, offerta, livello, tipo cliente, fornitura e periodo).
 Nelle nuove pratiche la provvigione attesa lasciata vuota si riempie da lì, con l'importo più preciso valido alla data di

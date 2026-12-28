@@ -429,7 +429,8 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
     consMarketing: Boolean(c.consenso_marketing),
     consProfilazione: Boolean(c.consenso_profilazione),
     consTerzi: Boolean(c.consenso_terzi),
-    rinunciaRipensamento: Boolean(c.rinuncia_ripensamento)
+    // Richiesta di esecuzione anticipata: della pratica che si stampa o, se lì non è indicata, del cliente
+    rinunciaRipensamento: Boolean(source?.early_execution ?? c.rinuncia_ripensamento)
   });
 }
 
@@ -521,7 +522,7 @@ export const PDA_FIELD_LABELS: Array<{ key: string; label: string; group: string
   { key: 'consMarketing', label: 'Consenso marketing', group: 'Consensi', kind: 'bool' },
   { key: 'consProfilazione', label: 'Consenso profilazione', group: 'Consensi', kind: 'bool' },
   { key: 'consTerzi', label: 'Consenso comunicazione a terzi', group: 'Consensi', kind: 'bool' },
-  { key: 'rinunciaRipensamento', label: 'Esecuzione anticipata (rinuncia ripensamento)', group: 'Consensi', kind: 'bool' },
+  { key: 'rinunciaRipensamento', label: 'Richiesta di esecuzione anticipata', group: 'Consensi', kind: 'bool' },
   { key: 'agenteNome', label: 'Agente / venditore', group: 'Agente' },
   { key: 'agenteCodice', label: 'Codice venditore', group: 'Agente' },
   { key: 'agenzia', label: 'Agenzia', group: 'Agente' }

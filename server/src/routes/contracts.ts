@@ -20,8 +20,9 @@ import { findPlan } from '../services/contracts/mandate-plans.js';
 import { getSettings } from '../services/system/settings.js';
 import { latestBillDate } from '../services/documents/bill-date.js';
 import { toPriceType } from '../services/contracts/price-type.js';
-import { checkContractFields, supplierNameOf } from '../services/contracts/contract-checks.js';
+import { checkContractFields, supplierNameOf, yesNo } from '../services/contracts/contract-checks.js';
 import { localDay, localDayOf } from '../../../shared/src/local-day.js';
+import { contactTypeFromClient } from '../../../shared/src/withdrawal.js';
 
 /** Tipo prezzo da salvare; un valore non previsto si rifiuta, perché i filtri non lo troverebbero. */
 function priceTypeForContract(v: unknown): string {
@@ -107,7 +108,7 @@ contractsRouter.get('/', (req, res) => {
               c.crm_contract_code as crmContractCode, c.partner_outcome as partnerOutcome,
               c.ko_reason as koReason, c.rid_flag as ridFlag, c.web_flag as webFlag,
               c.commission_expected as commissionExpected, c.commission_paid as commissionPaid,
-              c.payment_date as paymentDate, c.commission_reversed as commissionReversed, c.reversal_date as reversalDate, c.notes,
+              c.payment_date as paymentDate, c.commission_reversed as commissionReversed, c.reversal_date as reversalDate, c.contact_type as contactType, c.early_execution as earlyExecution, c.notes,
               cl.display_name as clientName, cl.client_type as clientType, ${CONTACT_COLUMNS},
               sp.code as podPdr, u.full_name as agentName, ${SUPPLY_ADDRESS_COLUMNS}
        FROM contracts c
@@ -196,6 +197,7 @@ contractsRouter.post('/validate-rules', async (req, res, next) => {
         operationType: b.operationType || 'SWITCH',
         priceType: b.priceType || 'FIX',
         ridFlag: b.ridFlag ?? (clientObj.modalitaPagamento === 'SDD'),
+        contactType: b.contactType || null,
         multisiteCount: b.multisiteCount ? Number(b.multisiteCount) : 1
       },
       mediaCategories: mediaCats,
@@ -295,6 +297,9 @@ contractsRouter.post('/', async (req, res, next) => {
         paymentDate: b.paymentDate || null,
         prevHolderName: b.prevHolderName || null,
         prevHolderCfPiva: b.prevHolderCfPiva || null,
+        // Se non arrivano, la proposta è quella del cliente (la stessa del modulo); il suo «no» può essere solo «mai chiesto»: resta non indicata
+        contactType: b.contactType === undefined ? contactTypeFromClient(client.modalitaContatto) : b.contactType || null,
+        earlyExecution: b.earlyExecution === undefined ? client.rinunciaRipensamento || null : yesNo(b.earlyExecution),
         sourceSection: 'MANUAL',
         notes: b.notes || null,
         createdAt: now,
@@ -440,6 +445,8 @@ contractsRouter.put('/:id', async (req, res, next) => {
         reversalDate,
         prevHolderName: b.prevHolderName !== undefined ? b.prevHolderName : existing.prevHolderName,
         prevHolderCfPiva: b.prevHolderCfPiva !== undefined ? b.prevHolderCfPiva : existing.prevHolderCfPiva,
+        contactType: b.contactType !== undefined ? (b.contactType || null) : existing.contactType,
+        earlyExecution: b.earlyExecution !== undefined ? yesNo(b.earlyExecution) : existing.earlyExecution,
         notes: b.notes !== undefined ? b.notes : existing.notes,
         updatedAt: now
       })

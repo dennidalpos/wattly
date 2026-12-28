@@ -1,7 +1,9 @@
 // PDA nata da una pratica: l'offerta è quella scritta sulla pratica, se è della fornitura e del fornitore del modulo.
 // Cartella dati temporanea, dati inventati.
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
@@ -50,4 +52,52 @@ test('fornitura cambiata nella pagina o fornitore diverso: l\'offerta della prat
   assert.equal(offers(other), offers(undefined));
   const foreign = contract(alfa, 'LUCE', null, 'Altro cliente', '2026-01-01', newClient());
   assert.throws(() => offers(foreign), /non appartenente a questo cliente/);
+});
+
+test('esecuzione anticipata: quella della pratica stampata, altrimenti quella del cliente', () => {
+  const early = (contractId?: number) => buildPdaData(loadPdaContext(client), { clientId: client, template, contractId }, user).rinunciaRipensamento;
+  const set = (ofClient: number, ofContract: number | null) => {
+    sqlite.prepare('UPDATE clients SET rinuncia_ripensamento = ? WHERE id = ?').run(ofClient, client);
+    sqlite.prepare('UPDATE contracts SET early_execution = ? WHERE id IN (?, ?)').run(ofContract, old, other);
+  };
+  set(0, 1);
+  assert.deepEqual([early(), early(old), early(other)], [false, true, false], 'senza pratica, o di un altro fornitore: il cliente');
+  set(1, 0);
+  assert.deepEqual([early(), early(old)], [true, false]);
+  set(1, null);
+  assert.equal(early(old), true, 'non indicata sulla pratica');
+});
+
+test('esecuzione anticipata chiesta dopo aver creato la pratica: PDA e scheda la riportano, salvo un no scritto nella pratica', async () => {
+  const { default: express } = await import('express');
+  const { default: cookies } = await import('cookie-parser');
+  const { contractsRouter } = await import('../src/routes/contracts.js');
+  const { buildPrefill } = await import('../src/pdf/scheda-prefill.js');
+  const { db } = await import('../src/db/connection.js');
+  const schema = await import('../src/db/schema.js');
+  sqlite.exec('UPDATE users SET must_change_password = 0 WHERE id = 1');
+  insert("INSERT INTO sessions (token, user_id, expires_at, created_at) VALUES (?, 1, '2999-01-01', 'x')", crypto.createHash('sha256').update('prova').digest('hex'));
+  const http = express().use(cookies()).use(express.json()).use(contractsRouter).listen(0, '127.0.0.1');
+  await new Promise((r) => { http.once('listening', r); });
+  try {
+    const own = newClient();
+    const create = async (x: object) => {
+      const r = await fetch(`http://127.0.0.1:${(http.address() as AddressInfo).port}/`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer prova' }, body: JSON.stringify({ clientId: own, supplierId: alfa, commodity: 'LUCE', ...x })
+      });
+      assert.equal(r.status, 201);
+      return ((await r.json()) as { contract: { id: number } }).contract.id;
+    };
+    const [unsaid, refused] = [await create({}), await create({ earlyExecution: false })];
+    const printed = async () => {
+      const [[card], deals] = [(await db.select().from(schema.clients)).filter((c) => c.id === own), await db.select().from(schema.contracts)];
+      return [unsaid, refused].map((id) => [
+        buildPdaData(loadPdaContext(own), { clientId: own, template, contractId: id }, user).rinunciaRipensamento,
+        buildPrefill(card, undefined, undefined, { agente: '', supplierName: '', offerName: '', contract: deals.find((d) => d.id === id) }).checkboxes.rinuncia_ripensamento
+      ]);
+    };
+    assert.deepEqual(await printed(), [[false, false], [false, false]]);
+    sqlite.prepare('UPDATE clients SET rinuncia_ripensamento = 1 WHERE id = ?').run(own);
+    assert.deepEqual(await printed(), [[true, true], [false, false]]);
+  } finally { http.close(); http.closeAllConnections(); }
 });

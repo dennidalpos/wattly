@@ -66,6 +66,29 @@ try {
   check((await A.call('GET', '/api/contracts')).body.contracts.find((x) => x.id === unsigned.id)?.signDate === null, 'data firma vuota: in elenco');
   check((await A.call('GET', '/api/io/export/csv')).status === 200 && (await A.call('GET', '/api/io/export/xlsx')).status === 200, 'data firma vuota: export');
   const put = async (x) => (await A.call('PUT', `/api/contracts/${k.id}`, x));
+  // Tipo di contatto ed esecuzione anticipata: proposti dalla scheda cliente, poi sono della pratica
+  const terms = (x) => `${x.contactType}|${x.earlyExecution}`;
+  const newTerms = async (x = {}) => terms((await contract({ commodity: 'LUCE', ...x })).body.contract);
+  const proposals = [await newTerms()];
+  for (const x of [{ modalitaContatto: 'APPUNTAMENTO' }, { modalitaContatto: 'CONTATTO_CLIENTE' }, { modalitaContatto: 'PORTA_A_PORTA', rinunciaRipensamento: true }]) {
+    await A.call('PUT', `/api/clients/${p.id}`, x);
+    proposals.push(await newTerms());
+  }
+  check(proposals.join() === 'null|null,null|null,VISITA_RICHIESTA|null,VISITA_NON_RICHIESTA|true', 'tipo di contatto ed esecuzione anticipata proposti dalla scheda cliente', proposals.join());
+  const written = [await newTerms({ contactType: 'UFFICIO', earlyExecution: false }), await newTerms({ contactType: null, earlyExecution: null }), await newTerms({ contactType: '', earlyExecution: '' })];
+  check(written.join() === 'UFFICIO|false,null|null,null|null', 'scritti nella pratica nuova: valgono quelli, anche vuoti', written.join());
+  const steps = [terms(k)];
+  for (const x of [{ contactType: 'A_DISTANZA', earlyExecution: true }, { notes: 'altro' }, { earlyExecution: '0' }, { contactType: '', earlyExecution: null }]) steps.push(terms((await put(x)).body.contract));
+  check(steps.join() === 'null|null,A_DISTANZA|true,A_DISTANZA|true,A_DISTANZA|false,null|null', 'modificati nella pratica: gli altri salvataggi non li toccano', steps.join());
+  for (const [bad, field] of [[{ contactType: 'APPUNTAMENTO' }, 'contactType'], [{ earlyExecution: 'forse' }, 'earlyExecution']]) {
+    const [r, n] = [await put(bad), await contract({ commodity: 'LUCE', ...bad })];
+    check(r.status === 400 && r.body.field === field && n.status === 400 && n.body.field === field, `${field} non previsto: rifiutato`, `${r.status} ${n.status}`);
+  }
+  await put({ contactType: 'VISITA_RICHIESTA', earlyExecution: true });
+  const listed = (await A.call('GET', '/api/contracts')).body.contracts.find((x) => x.id === k.id);
+  check(listed.contactType === 'VISITA_RICHIESTA' && Boolean(listed.earlyExecution), 'tipo di contatto ed esecuzione anticipata nell\'elenco', terms(listed));
+  const { client: unchanged } = (await A.call('GET', `/api/clients/${p.id}`)).body;
+  check(unchanged.modalitaContatto === 'PORTA_A_PORTA' && unchanged.rinunciaRipensamento === true, 'la scheda cliente resta com\'era', unchanged.modalitaContatto);
   // La modifica rapida rimanda anche la scadenza di prima
   k = (await put({ activationDate: '2026-03-01', durationMonths: 12, expiryDate: k.expiryDate })).body.contract;
   check(k.expiryDate === '2027-02-28', 'attivazione e durata corrette: la scadenza calcolata le segue', k.expiryDate);
@@ -192,6 +215,11 @@ try {
   const old = (await both.s.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'ANZIANI', nome: 'UGO', birthDate: `${new Date().getFullYear() - 70}-01-01` })).body.client;
   const verifyFor = async (x = {}, who = both.s, clientId = old.id) => (await who.call('POST', '/api/contracts/validate-rules', { clientId, supplierId: X.id, ...x }));
   const outcome = ({ body }) => [body.report.blockers.some((x) => /anni/.test(`${x.title} ${x.detail}`)), body.rulesOf.name, body.report.info.some((x) => x.code === 'REGOLE_GENERALI')].join();
+  // Il fornitore chiede come è stato contattato il cliente: vale anche il tipo di contatto della pratica
+  await general({ maxAgeYears: 60, requireContactModeDeclaration: true });
+  const declared = async (x) => (await verifyFor(x)).body.report.requiredDocuments.find((d) => /modalità contatto/.test(d.label))?.present;
+  check(await declared() === false && await declared({ contactType: 'UFFICIO' }) === true, 'verifica delle regole: tipo di contatto della pratica');
+  await general({ maxAgeYears: 60 });
   let res = await verifyFor();
   check(outcome(res) === 'true,,false' && !res.body.rulesOf.differs, 'nessuna affiliazione diversa: regole generali senza avvisi', outcome(res));
   const plainStatus = res.body.report.status;

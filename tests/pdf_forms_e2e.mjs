@@ -164,6 +164,38 @@ try {
   const same = (await detailOf(rev.id)).client;
   check(same.displayName === 'ANNA GALLI' && !same.ccIntestatarioNome, 'salvare senza modifiche non cambia il nome in elenco', `${same.displayName} ${same.ccIntestatarioNome}`);
 
+  // Modulo aperto da una pratica: tipo di contatto ed esecuzione anticipata sono i suoi, e la scheda cliente tiene i propri
+  const deal = async (x) => (await A.call('POST', '/api/contracts', { clientId: rev.id, supplierName: 'FORNITORE A', commodity: 'LUCE', ...x })).body.contract.id;
+  await A.call('PUT', `/api/clients/${rev.id}`, { modalitaContatto: 'APPUNTAMENTO', rinunciaRipensamento: false });
+  const sheet = async (id) => (await A.call('GET', `/api/pdf-forms/prefill/${rev.id}${id ? `?contractId=${id}` : ''}`)).body;
+  const ticked = ({ checkboxes: b }) => ['contatto_appuntamento', 'contatto_porta', 'contatto_cliente', 'rinuncia_ripensamento'].filter((x) => b[x]).join();
+  const deals = [null, await deal({ contactType: 'VISITA_NON_RICHIESTA', earlyExecution: true }), await deal({ contactType: 'VISITA_RICHIESTA', earlyExecution: false }), await deal({ contactType: 'UFFICIO', earlyExecution: true }), await deal({ contactType: null, earlyExecution: null })];
+  const boxes = [];
+  for (const id of deals) boxes.push(ticked(await sheet(id)));
+  check(boxes.join(' / ') === 'contatto_appuntamento / contatto_porta,rinuncia_ripensamento / contatto_cliente / rinuncia_ripensamento / contatto_appuntamento', 'modulo di una pratica: le sue caselle, o quelle del cliente se mancano', boxes.join(' / '));
+  // Pratica nata prima che il cliente lo chiedesse: vale il sì arrivato dopo sulla scheda; un «no» scritto nella pratica resta
+  const [unsaid, refused] = [await deal({}), await deal({ earlyExecution: false })];
+  const asked = async () => `${ticked(await sheet(unsaid))} / ${ticked(await sheet(refused))}`;
+  const askedBefore = await asked();
+  await A.call('PUT', `/api/clients/${rev.id}`, { rinunciaRipensamento: true });
+  const askedAfter = await asked();
+  await A.call('PUT', `/api/clients/${rev.id}`, { rinunciaRipensamento: false });
+  check(askedBefore === 'contatto_appuntamento / contatto_appuntamento' && askedAfter === 'contatto_appuntamento,rinuncia_ripensamento / contatto_appuntamento', 'esecuzione anticipata chiesta dopo la pratica: il modulo la riporta, salvo un no nella pratica', `${askedBefore} → ${askedAfter}`);
+  const ownChoices = async () => { const { client } = await detailOf(rev.id); return `${client.modalitaContatto} ${client.rinunciaRipensamento}`; };
+  const doorSheet = await sheet(deals[1]);
+  await save(rev.id, 'privati', doorSheet.values, doorSheet.checkboxes, { contractId: deals[1] });
+  const choices = [await ownChoices()];
+  // Casella sbagliata, poi corretta: la scheda cliente non cambia né prima né dopo
+  for (const x of [{ contatto_porta: false, contatto_cliente: true, rinuncia_ripensamento: false }, {}]) {
+    await save(rev.id, 'privati', doorSheet.values, { ...doorSheet.checkboxes, ...x }, { contractId: deals[1] });
+    choices.push(await ownChoices());
+  }
+  check(choices.every((x) => x === 'APPUNTAMENTO false'), 'salvare il modulo di una pratica: la scheda cliente tiene i suoi valori', choices.join(' / '));
+  await save(rev.id, 'privati', doorSheet.values, doorSheet.checkboxes);
+  check(await ownChoices() === 'PORTA_A_PORTA true', 'senza pratica il modulo aggiorna la scheda cliente come prima', await ownChoices());
+  const foreign = await A.call('GET', `/api/pdf-forms/prefill/${cid}?contractId=${deals[1]}`);
+  check(foreign.status === 400, 'modulo con la pratica di un altro cliente: rifiutato', foreign.status);
+
   const wrong = await save(cid, 'business', { ragione_sociale: 'ALTRA SRL' });
   check(wrong.status === 400 && /cliente privato/.test(wrong.body.error), 'modulo aziende su un cliente privato: rifiutato', JSON.stringify(wrong.body).slice(0, 160));
   check((await A.call('POST', '/api/pdf-forms/import', { mode: 'business', values: { ragione_sociale: 'ALTRA SRL' }, checkboxes: {}, targetClientId: cid })).status === 400, 'anche dall\'import');

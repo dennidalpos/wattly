@@ -1,6 +1,7 @@
-import type { clients, supplyPoints } from '../db/schema.js';
+import type { clients, contracts, supplyPoints } from '../db/schema.js';
 import { CLIENT_TO_COMPLETE, companyName } from '../../../shared/src/missing-data.js';
 import { sameAddress, supplyAddressParts, type AddressParts } from '../services/clients/address.js';
+import { clientContactMode } from '../../../shared/src/withdrawal.js';
 import { splitDateParts } from './date-parts.js';
 
 /* Dal gestionale alla Scheda raccolta dati: cliente e utenze diventano i valori precompilati del modulo.
@@ -14,7 +15,17 @@ export interface PrefillOptions {
   agente: string;
   supplierName: string;
   offerName: string;
+  /** Pratica per cui si compila il modulo */
+  contract?: ContractChoices | null;
 }
+
+type ContractChoices = Pick<typeof contracts.$inferSelect, 'contactType' | 'earlyExecution'>;
+
+/** Tipo di contatto ed esecuzione anticipata con i valori della scheda cliente: quelli della pratica, se c'è e li ha, altrimenti del cliente. */
+const contactChoices = (client: Client, contract?: ContractChoices | null): Pick<Client, 'modalitaContatto' | 'rinunciaRipensamento'> => ({
+  modalitaContatto: contract?.contactType ? clientContactMode(contract.contactType) : client.modalitaContatto,
+  rinunciaRipensamento: contract?.earlyExecution ?? client.rinunciaRipensamento
+});
 
 /** Indirizzo di fornitura per il modulo, tutto dell'utenza o tutto della residenza, e casella "uguale alla residenza". */
 function supplyBlock(client: Client, sp: SupplyPoint): { address: AddressParts; same: boolean } {
@@ -61,6 +72,7 @@ export function buildPrefill(
     note: client.notes || ''
   };
 
+  const { modalitaContatto, rinunciaRipensamento } = contactChoices(client, opts.contract);
   const chks: Record<string, boolean> = {
     fornitura_luce: !!luceSp,
     fornitura_gas: !!gasSp,
@@ -71,13 +83,13 @@ export function buildPrefill(
     bolletta_cartacea: client.bollettaModalita === 'CARTACEA',
     bolletta_solo_sdi: client.bollettaModalita === 'SOLO_SDI',
     fatturazione_diversa: Boolean(client.fatturazioneDiversa),
-    contatto_appuntamento: client.modalitaContatto === 'APPUNTAMENTO',
-    contatto_porta: client.modalitaContatto === 'PORTA_A_PORTA',
-    contatto_cliente: client.modalitaContatto === 'CONTATTO_CLIENTE',
+    contatto_appuntamento: modalitaContatto === 'APPUNTAMENTO',
+    contatto_porta: modalitaContatto === 'PORTA_A_PORTA',
+    contatto_cliente: modalitaContatto === 'CONTATTO_CLIENTE',
     consenso_privacy: Boolean(client.consensoPrivacy),
     consenso_marketing: Boolean(client.consensoMarketing),
     consenso_profilazione: Boolean(client.consensoProfilazione),
-    rinuncia_ripensamento: Boolean(client.rinunciaRipensamento)
+    rinuncia_ripensamento: rinunciaRipensamento
   };
 
   if (mode === 'privati') {

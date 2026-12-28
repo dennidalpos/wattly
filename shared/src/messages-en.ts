@@ -103,7 +103,7 @@ const MESSAGES: Record<string, string> = {
   'Consenso marketing': 'Marketing consent',
   'Consenso profilazione': 'Profiling consent',
   'Consenso comunicazione a terzi': 'Third-party disclosure consent',
-  'Esecuzione anticipata (rinuncia ripensamento)': 'Early performance (waiver of withdrawal period)',
+  'Richiesta di esecuzione anticipata': 'Early performance requested',
   'Agente / venditore': 'Agent / seller',
   'Codice venditore': 'Seller code',
   'Agenzia': 'Agency',

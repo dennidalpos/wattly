@@ -4,12 +4,14 @@
  */
 import { sqlite } from '../../db/connection.js';
 import { HttpError } from '../../middleware/auth.js';
-import { COMMODITY_CODES, CONTRACT_STATUS_CODES, OPERATION_CODES } from '../../../../shared/src/contract-values.js';
+import { COMMODITY_CODES, CONTACT_TYPE_CODES, CONTRACT_STATUS_CODES, OPERATION_CODES } from '../../../../shared/src/contract-values.js';
 import { addMonthsIso, parseDateFlexible } from '../../../../shared/src/validators.js';
 
 type Row = Record<string, unknown>;
 
 const CHOICES: Record<string, readonly string[]> = { status: CONTRACT_STATUS_CODES, commodity: COMMODITY_CODES, operationType: OPERATION_CODES };
+/** Come sopra, ma si possono lasciare vuote. */
+const OPTIONAL_CHOICES: Record<string, readonly string[]> = { contactType: CONTACT_TYPE_CODES, earlyExecution: ['true', 'false', '1', '0'] };
 const DATES = ['signDate', 'portalUploadDate', 'activationDate', 'expiryDate', 'paymentDate', 'reversalDate'];
 const AMOUNTS = ['commissionExpected', 'commissionPaid', 'commissionReversed'];
 
@@ -19,6 +21,9 @@ export function checkContractFields(b: Row, previous: Row | null): void {
   const changed = (k: string) => filled(k) && (!previous || String(b[k]) !== String(previous[k] ?? ''));
   for (const [k, values] of Object.entries(CHOICES)) {
     if (previous && b[k] === '') throw new HttpError(400, 'Scelta non prevista: usa una delle voci dell\'elenco.', { field: k });
+    if (changed(k) && !values.includes(String(b[k]))) throw new HttpError(400, 'Scelta non prevista: usa una delle voci dell\'elenco.', { field: k });
+  }
+  for (const [k, values] of Object.entries(OPTIONAL_CHOICES)) {
     if (changed(k) && !values.includes(String(b[k]))) throw new HttpError(400, 'Scelta non prevista: usa una delle voci dell\'elenco.', { field: k });
   }
   for (const k of DATES) {
@@ -52,6 +57,9 @@ export function checkContractFields(b: Row, previous: Row | null): void {
     throw new HttpError(400, 'La scadenza è prima della firma.', { field: changed('expiryDate') ? 'expiryDate' : 'signDate' });
   }
 }
+
+/** Sì, no o non indicato, dal valore già controllato qui sopra. */
+export const yesNo = (v: unknown): boolean | null => (v === null || v === undefined || v === '' ? null : ['true', '1'].includes(String(v)));
 
 /** Nome del fornitore scelto dall'elenco; un id che non esiste si rifiuta. */
 export function supplierNameOf(id: number | null): string | null {

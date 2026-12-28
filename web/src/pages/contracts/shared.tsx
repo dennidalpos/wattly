@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Trash2 } from 'lucide-react';
-import { OPERATION_CODES } from '@shared/contract-values';
+import { CONTACT_TYPE_CODES, OPERATION_CODES } from '@shared/contract-values';
 import { api, fieldErrorOf, type FieldError } from '../../api/client';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { OriginTag } from '../../context/ScopeContext';
@@ -9,6 +9,7 @@ import { AddressText } from '../../components/address/AddressMap';
 import { SupplierLogo } from '../../components/suppliers/SupplierLogo';
 import { CommodityBadge } from '../../components/records/CommodityBadge';
 import { channelLabel, CONTRACT_STATUSES, operationLabel, StatusBadge, statusLabel } from '../../components/records/StatusBadge';
+import { WithdrawalNote } from '../../components/records/WithdrawalNote';
 import { Button, Checkbox, DateText, Field, Input, Select, SidePanel, Textarea, useFormSnapshot, usePanelClose, useToast, type DataColumn } from '../../components/ui';
 import { EXAMPLE } from '../../lib/examples';
 import { fmtDate, fmtEuro } from '../../lib/format';
@@ -42,6 +43,8 @@ export interface ContractRow {
   commissionPaid: number | null;
   commissionReversed: number | null;
   reversalDate: string | null;
+  contactType: string | null;
+  earlyExecution: boolean | number | null;
   commissionExpected: number | null;
   paymentDate: string | null;
   agentName: string | null;
@@ -152,7 +155,32 @@ function OptionSelect({ value, current, options, empty, onChange, ...rest }: { v
   );
 }
 
-const EDITED = ['status', 'koReason', 'signDate', 'activationDate', 'durationMonths', 'isIndefinite', 'expiryDate', 'commissionExpected', 'commissionPaid', 'paymentDate', 'commissionReversed', 'reversalDate', 'notes', 'supplierId', 'mandateId', 'supplyPointId', 'commodity', 'operationType', 'offerName', 'crmContractCode'] as const;
+const CONTACT_LABEL: Record<(typeof CONTACT_TYPE_CODES)[number], string> = {
+  VISITA_RICHIESTA: tr('Visita chiesta dal cliente'), VISITA_NON_RICHIESTA: tr('Visita non chiesta dal cliente'), UFFICIO: tr('In ufficio o negozio'), A_DISTANZA: tr('A distanza (telefono, internet)')
+};
+
+/** Tipo di contatto ed esecuzione anticipata, nella pratica nuova e in quella da modificare; vuoti si salvano come null. */
+export function ContactFields({ value, onChange, errorOf }: { value: { contactType?: string | null; earlyExecution?: boolean | number | null }; onChange: (patch: { contactType: string | null } | { earlyExecution: boolean | null }) => void; errorOf?: (field: string) => React.ReactNode }) {
+  return (
+    <>
+      <Field className="col-span-2" label={tr('Tipo di contatto')} error={errorOf?.('contactType')}>
+        <Select value={value.contactType || ''} onChange={(e) => onChange({ contactType: e.target.value || null })}>
+          <option value="">{tr('Da confermare')}</option>
+          {CONTACT_TYPE_CODES.map((k) => <option key={k} value={k}>{CONTACT_LABEL[k]}</option>)}
+        </Select>
+      </Field>
+      <Field className="col-span-2" label={tr('Richiesta di esecuzione anticipata')} error={errorOf?.('earlyExecution')}>
+        <Select value={value.earlyExecution == null ? '' : value.earlyExecution ? '1' : '0'} onChange={(e) => onChange({ earlyExecution: e.target.value === '' ? null : e.target.value === '1' })}>
+          <option value="">{tr('Non indicata: vale la scheda cliente')}</option>
+          <option value="1">{tr('Sì')}</option>
+          <option value="0">{tr('No')}</option>
+        </Select>
+      </Field>
+    </>
+  );
+}
+
+const EDITED = ['status', 'koReason', 'signDate', 'activationDate', 'durationMonths', 'isIndefinite', 'expiryDate', 'commissionExpected', 'commissionPaid', 'paymentDate', 'commissionReversed', 'reversalDate', 'contactType', 'earlyExecution', 'notes', 'supplierId', 'mandateId', 'supplyPointId', 'commodity', 'operationType', 'offerName', 'crmContractCode'] as const;
 
 /** Modifica o eliminazione di una pratica nel pannello laterale: l'elenco resta visibile e filtrato sotto. */
 export function ContractEditPanel({ contract, onClose, onSaved }: { contract: ContractRow | null; onClose: () => void; onSaved: () => void | Promise<void> }) {
@@ -241,6 +269,8 @@ export function ContractEditPanel({ contract, onClose, onSaved }: { contract: Co
               <Field label={tr('Scadenza CE')} error={errOf('expiryDate')}><Input type="date" value={editing.expiryDate || ''} onChange={(e) => setE('expiryDate', e.target.value || null)}  />
               </Field>
               <Checkbox className="col-span-2" checked={Boolean(editing.isIndefinite)} onChange={(e) => setE('isIndefinite', e.target.checked)}>{tr('A tempo indeterminato, senza scadenza')}</Checkbox>
+              <ContactFields value={editing} onChange={(v) => setEditing((p) => p && { ...p, ...v })} errorOf={errOf} />
+              <WithdrawalNote className="col-span-2" clientType={editing.clientType} contract={editing} />
               <Field label={tr('Provvigione attesa €')} error={errOf('commissionExpected')}><Input type="number" step="0.01" placeholder={EXAMPLE.importo} value={editing.commissionExpected ?? ''} onChange={(e) => setE('commissionExpected', e.target.value ? Number(e.target.value) : null)}  />
               </Field>
               <Field label={tr('Provvigione pagata €')} error={errOf('commissionPaid')}><Input type="number" step="0.01" placeholder={EXAMPLE.importo} value={editing.commissionPaid ?? ''} onChange={(e) => setE('commissionPaid', e.target.value ? Number(e.target.value) : null)}  />

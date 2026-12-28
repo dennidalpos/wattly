@@ -147,6 +147,8 @@ export interface RuleCheckInput {
     operationType: 'SWITCH' | 'VOLTURA' | 'SUBENTRO' | 'PRIMA_ATTIVAZIONE' | 'RINNOVO' | 'PMU' | 'STORICO_BOLLETTA';
     priceType?: string | null;
     ridFlag?: boolean;
+    /** Tipo di contatto della pratica; senza, vale quello della scheda cliente */
+    contactType?: string | null;
     multisiteCount?: number;
   };
   mediaCategories?: string[];
@@ -655,7 +657,7 @@ export function evaluateSupplierRules(input: RuleCheckInput): RuleValidationRepo
   if (r.requireContactModeDeclaration) {
     reqDocs.push({
       label: 'Dichiarazione verifica modalità contatto',
-      present: !!c.modalitaContatto,
+      present: Boolean(ct.contactType || c.modalitaContatto),
       note: `Obbligatoria per ${r.name}.`
     });
   }

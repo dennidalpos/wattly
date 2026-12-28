@@ -25,8 +25,8 @@ type Row = Record<string, any>;
 
 
 /** Campo con etichetta (eventuale indicatore di validità accanto). */
-function F({ label, badge, error, className, children }: { label: string; badge?: React.ReactNode; error?: React.ReactNode; className?: string; children: React.ReactElement<Record<string, unknown>> }) {
-  return <Field label={badge ? <>{label}{badge}</> : label} error={error} className={className}>{children}</Field>;
+function F({ label, badge, hint, error, className, children }: { label: string; badge?: React.ReactNode; hint?: string; error?: React.ReactNode; className?: string; children: React.ReactElement<Record<string, unknown>> }) {
+  return <Field label={badge ? <>{label}{badge}</> : label} hint={hint} error={error} className={className}>{children}</Field>;
 }
 
 /** Blocco della scheda: titolo, campi e (se c'è) l'allegato originale affiancato. */
@@ -309,11 +309,15 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
           <F label="PEC" badge={<ValidationBadge value={form.pec} isValid={validateEmail(form.pec)} />} error={errorOf('pec')}>
             <Input type="email" placeholder={EXAMPLE.pec} value={form.pec || ''} onChange={(e) => setF('pec', e.target.value)} className={tone('pec', form.pec, validateEmail(form.pec))} />
           </F>
-          <F label={tr('Come è stato contattato')} error={errorOf('modalitaContatto')}>
+          <F label={tr('Come è stato contattato')} hint={tr('Proposto nelle nuove pratiche: lì si può cambiare.')} error={errorOf('modalitaContatto')}>
             <Select value={form.modalitaContatto || ''} onChange={(e) => setF('modalitaContatto', e.target.value)}>
               <option value="">—</option><option value="APPUNTAMENTO">{tr('Appuntamento')}</option><option value="PORTA_A_PORTA">{tr('Porta a porta')}</option><option value="CONTATTO_CLIENTE">{tr('Contattato dal cliente')}</option>
             </Select>
           </F>
+          <div className="self-center">
+            {check(tr('Richiesta di esecuzione anticipata'), 'rinunciaRipensamento')}
+            <p className="mt-1 text-xs text-muted">{tr('Proposta nelle nuove pratiche. Non toglie il ripensamento.')}</p>
+          </div>
           <F label={tr('Orario per la telefonata di conferma')} error={errorOf('fasciaOrariaQc')}>
             <Select value={form.fasciaOrariaQc || ''} onChange={(e) => setF('fasciaOrariaQc', e.target.value)}>
               <option value="">—</option>

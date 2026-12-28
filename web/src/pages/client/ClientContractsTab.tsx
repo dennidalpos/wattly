@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom';
 import { Plus, ShieldCheck } from 'lucide-react';
 import { missingContract } from '@shared/missing-data';
+import { contactTypeFromClient } from '@shared/withdrawal';
 import { api } from '../../api/client';
 import { AttachmentBox } from '../../components/files/Attachments';
 import { CommodityBadge } from '../../components/records/CommodityBadge';
@@ -9,13 +10,14 @@ import { ColumnPicker } from '../../components/ui/ColumnPicker';
 import type { RuleSourcesInfo } from '../../components/suppliers/RuleSources';
 import { RuleChecklistPanel, type RuleReport } from '../../components/suppliers/RuleChecklistPanel';
 import { CONTRACT_STATUSES, operationLabel, StatusBadge, statusLabel } from '../../components/records/StatusBadge';
+import { WithdrawalNote } from '../../components/records/WithdrawalNote';
 import { missingLabels, useConfirmMissing } from '../../components/records/useConfirmMissing';
 import { EXAMPLE } from '../../lib/examples';
 import type { RulesOf } from '../../lib/affiliations';
 import { fmtEuro } from '../../lib/format';
 import { useLatest } from '../../lib/useLatest';
 import { Button, DataTable, DateText, Field, Input, FilterBar, Select, SidePanel, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, cardClass } from '../../components/ui';
-import { ContractEditPanel, SupplierCell, type ContractRow } from '../contracts/shared';
+import { ContactFields, ContractEditPanel, SupplierCell, type ContractRow } from '../contracts/shared';
 import { tr } from '../../i18n';
 import { localDay } from '@shared/local-day';
 
@@ -23,13 +25,16 @@ type Row = Record<string, any>;
 export interface MandateOpt { id: number; label: string; suppliers: Array<{ id: number; name: string }> }
 export interface SupplierOpt { id: number; slug: string; name: string }
 
+/** Tipo di contatto ed esecuzione anticipata di una pratica nuova partono dalla scheda cliente; senza un sì la seconda resta non indicata. */
+const contactProposal = (client: Row): Row => ({ contactType: contactTypeFromClient(client.modalitaContatto), earlyExecution: client.rinunciaRipensamento ? true : null });
+
 /** Pratica nuova: fornitore e stato si scelgono, non si propongono, così non si salvano per sbaglio. */
-const emptyContract = (): Row => ({ supplierId: '', mandateId: '', commodity: 'LUCE', operationType: 'SWITCH', priceType: 'FIX', offerName: '', status: '', durationMonths: 12, signDate: localDay(), supplyPointId: '', commissionExpected: '', ridFlag: true });
+const emptyContract = (client: Row): Row => ({ ...contactProposal(client), supplierId: '', mandateId: '', commodity: 'LUCE', operationType: 'SWITCH', priceType: 'FIX', offerName: '', status: '', durationMonths: 12, signDate: localDay(), supplyPointId: '', commissionExpected: '', ridFlag: true });
 
 /** Scheda cliente → Pratiche: elenco con filtri e nuova pratica con verifica delle regole. */
-export function ClientContractsTab({ clientId, clientName, contracts, supplyPoints, media, suppliers, mandates, onChanged }: {
+export function ClientContractsTab({ clientId, client, contracts, supplyPoints, media, suppliers, mandates, onChanged }: {
   clientId: number;
-  clientName: string;
+  client: Row;
   contracts: Row[];
   supplyPoints: Row[];
   media: Row[];
@@ -43,7 +48,7 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
   const [ctStatusFilter, setCtStatusFilter] = useState('');
   const [ctCommFilter, setCtCommFilter] = useState('');
   const [showCtForm, setShowCtForm] = useState(false);
-  const [ctForm, setCtForm] = useState<Record<string, any>>(emptyContract);
+  const [ctForm, setCtForm] = useState<Record<string, any>>(() => emptyContract(client));
   const prefilled = useRef(false);
   /** Modulo come proposto all'apertura: ci si torna chiudendo senza salvare */
   const ctSaved = useRef(ctForm);
@@ -58,11 +63,19 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
   /** Toglie l'esito della verifica, anche quello ancora in arrivo */
   const dropCheck = useCallback(() => { startCheck(); setRuleReport(null); }, [startCheck]);
   // L'esito vale per le scelte con cui è stato chiesto
-  useEffect(dropCheck, [dropCheck, ctForm.mandateId, ctForm.supplierId, ctForm.supplyPointId, ctForm.commodity, ctForm.operationType]);
+  useEffect(dropCheck, [dropCheck, ctForm.mandateId, ctForm.supplierId, ctForm.supplyPointId, ctForm.commodity, ctForm.operationType, ctForm.contactType]);
 
   // D14: "Nuova pratica" aperta con dati scritti e non salvati (confronto con il modulo proposto o con l'ultima pratica creata)
   const ctSnap = useFormSnapshot(`client-${clientId}-new-ct`, ctForm, { enabled: showCtForm, scope: `/clienti/${clientId}`, label: tr('Pratiche') });
   const { markSaved: markCtSaved } = ctSnap;
+  // Scheda cliente cambiata nell'altra linguetta: la prossima pratica nuova parte dai valori di adesso
+  useEffect(() => {
+    if (showCtForm) return;
+    const next = { ...ctSaved.current, ...contactProposal(client) };
+    ctSaved.current = next;
+    setCtForm(next);
+    markCtSaved(next);
+  }, [showCtForm, client.modalitaContatto, client.rinunciaRipensamento]); // eslint-disable-line react-hooks/exhaustive-deps -- solo questi due dati del cliente
   // Una sola scelta possibile di mandato, fornitore del mandato o fornitura: già compilata, finché non si scrive nulla
   useEffect(() => {
     if (!showCtForm || JSON.stringify(ctForm) !== JSON.stringify(ctSaved.current)) return;
@@ -82,7 +95,7 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
   const [editing, setEditing] = useState<ContractRow | null>(null);
   const openEdit = (c: Row) => {
     const sp = supplyPoints.find((s) => s.id === c.supplyPointId);
-    setEditing({ ...c, clientName, podPdr: sp?.code || null, supplyAddress: sp?.comune || '' } as ContractRow);
+    setEditing({ ...c, clientName: client.displayName, clientType: client.clientType, podPdr: sp?.code || null, supplyAddress: sp?.comune || '' } as ContractRow);
   };
   const [params, setParams] = useSearchParams();
   useEffect(() => {
@@ -136,7 +149,8 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
           commodity: ctForm.commodity,
           operationType: ctForm.operationType,
           priceType: ctForm.priceType,
-          ridFlag: ctForm.ridFlag
+          ridFlag: ctForm.ridFlag,
+          contactType: ctForm.contactType
         })
       });
       if (!isLast()) return;
@@ -169,7 +183,7 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
         })
       });
       toast.success(res.commissionFromPlan != null ? tr('Pratica creata. Provvigione attesa {{commissionFromPlan}}, dal piano del mandato.', { commissionFromPlan: fmtEuro(res.commissionFromPlan) }) : tr('Pratica creata.'));
-      const next = emptyContract();
+      const next = emptyContract(client);
       setCtForm(next);
       ctSnap.markSaved(next);
       ctSaved.current = next;
@@ -205,7 +219,7 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
       render: (c) => <SupplierCell name={c.supplierName || ''} offer={c.offerName} origin={c.origin} always />
     },
     { key: 'commodity', label: tr('Fornitura / Op.'), className: 'font-medium', sortValue: (c) => `${c.commodity || ''} ${c.operationType || ''}`, render: (c) => <span className="inline-flex items-center gap-1.5"><CommodityBadge commodity={c.commodity} /> {operationLabel(c.operationType)}</span> },
-    { key: 'signDate', label: tr('Stipula'), className: 'whitespace-nowrap', sortValue: (c) => c.signDate || '', render: (c) => <DateText value={c.signDate} /> },
+    { key: 'signDate', label: tr('Stipula'), sortValue: (c) => c.signDate || '', render: (c) => <><DateText value={c.signDate} /><WithdrawalNote brief clientType={client.clientType} contract={c} className="min-w-32 max-w-52" /></> },
     {
       key: 'expiryDate', label: tr('Scadenza CE'), className: 'whitespace-nowrap', card: 'aside', sortValue: (c) => c.expiryDate || (c.isIndefinite ? '9998-12-31' : '9999-12-31'),
       render: (c) => (c.expiryDate ? <DateText value={c.expiryDate} relative={['ATTIVO', 'SCADUTO'].includes(c.status)} /> : (c.isIndefinite ? tr('Indeterminato') : tr('Da attivazione')))
@@ -227,7 +241,7 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
         return <span className="line-clamp-2" title={t}>{t}</span>;
       }
     }
-  ], [media, clientId, onChanged]);
+  ], [media, clientId, client.clientType, onChanged]);
   const ctTable = useDataTable({ rows: filteredContracts, columns: ctColumns, rowKey: (c) => c.id, persistKey: 'client-contracts', defaultSort: { key: 'expiryDate' } });
 
   return (
@@ -310,6 +324,8 @@ export function ClientContractsTab({ clientId, clientName, contracts, supplyPoin
             <Field className="col-span-2" label={tr('Offerta / CTE')}><Input placeholder={EXAMPLE.offerta} value={ctForm.offerName} onChange={(e) => setCtForm({ ...ctForm, offerName: e.target.value })} /></Field>
             <Field label={tr('Durata (mesi)')}><Input type="number" placeholder={EXAMPLE.durata} value={ctForm.durationMonths} onChange={(e) => setCtForm({ ...ctForm, durationMonths: e.target.value ? Number(e.target.value) : '' })} /></Field>
             <Field label={tr('Data firma')}><Input type="date" value={ctForm.signDate} onChange={(e) => setCtForm({ ...ctForm, signDate: e.target.value })} /></Field>
+            <ContactFields value={ctForm} onChange={(v) => setCtForm({ ...ctForm, ...v })} />
+            <WithdrawalNote className="col-span-2" clientType={client.clientType} contract={{ ...ctForm, status: ctForm.status || 'BOZZA' }} />
             <div>
               <label htmlFor="ct-commission" className="block font-semibold text-slate-600 mb-1">{tr('Provvigione attesa €')}</label>
               <Input id="ct-commission" placeholder={EXAMPLE.importo} type="number" step="0.01" min={0} value={ctForm.commissionExpected} onChange={(e) => setCtForm({ ...ctForm, commissionExpected: e.target.value })} aria-describedby="ct-commission-hint" />

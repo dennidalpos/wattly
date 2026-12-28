@@ -237,7 +237,9 @@ CREATE TABLE IF NOT EXISTS contracts (
   import_ref TEXT,
   file_updated_at TEXT,
   commission_reversed REAL,
-  reversal_date TEXT
+  reversal_date TEXT,
+  contact_type TEXT,
+  early_execution INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS timeline_events (

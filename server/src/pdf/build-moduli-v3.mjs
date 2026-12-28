@@ -719,7 +719,7 @@ function buildPrivatiHtml(cfg) {
         <div class="f"><div class="f-head"><span class="lbl">MODALITÀ CONTATTO</span></div><div class="chk-box compact">${chkHtml('contatto_appuntamento', 'Appuntamento', exclusiveJs(contattoGrp, 'contatto_appuntamento'))}${chkHtml('contatto_porta', 'Porta a Porta', exclusiveJs(contattoGrp, 'contatto_porta'))}${chkHtml('contatto_cliente', 'Contatto Cliente', exclusiveJs(contattoGrp, 'contatto_cliente'))}</div></div>
       </div>
       <div class="row" style="grid-template-columns: 1fr;">
-        <div class="f"><div class="f-head"><span class="lbl">CONSENSI PRIVACY &amp; DIRITTO DI RIPENSAMENTO</span></div><div class="chk-box compact">${chkHtml('consenso_privacy', 'Privacy Contrattuale (Obbl.)')}${chkHtml('consenso_marketing', 'Marketing Fornitore')}${chkHtml('consenso_profilazione', 'Profilazione / Terzi')}${chkHtml('rinuncia_ripensamento', 'Esecuzione anticipata (14gg)')}</div></div>
+        <div class="f"><div class="f-head"><span class="lbl">CONSENSI PRIVACY &amp; DIRITTO DI RIPENSAMENTO</span></div><div class="chk-box compact">${chkHtml('consenso_privacy', 'Privacy Contrattuale (Obbl.)')}${chkHtml('consenso_marketing', 'Marketing Fornitore')}${chkHtml('consenso_profilazione', 'Profilazione / Terzi')}${chkHtml('rinuncia_ripensamento', 'Richiesta di esecuzione anticipata')}</div></div>
       </div>
       <div class="row" style="grid-template-columns: 1fr;">
         <div class="f"><div class="f-head"><span class="lbl">NOTE / ANNOTAZIONI PRATICA</span></div><div class="box note" data-field="note" data-type="multiline" data-tu="Note"></div></div>
@@ -1002,7 +1002,7 @@ function buildBusinessHtml(cfg) {
         <div class="f"><div class="f-head"><span class="lbl">MODALITÀ CONTATTO</span></div><div class="chk-box compact">${chkHtml('contatto_appuntamento', 'Appuntamento', exclusiveJs(contattoGrp, 'contatto_appuntamento'))}${chkHtml('contatto_porta', 'Porta a Porta', exclusiveJs(contattoGrp, 'contatto_porta'))}${chkHtml('contatto_cliente', 'Contatto Cliente', exclusiveJs(contattoGrp, 'contatto_cliente'))}</div></div>
       </div>
       <div class="row" style="grid-template-columns: 1fr;">
-        <div class="f"><div class="f-head"><span class="lbl">CONSENSI PRIVACY &amp; DIRITTO DI RIPENSAMENTO</span></div><div class="chk-box compact">${chkHtml('consenso_privacy', 'Privacy Contrattuale (Obbl.)')}${chkHtml('consenso_marketing', 'Marketing Fornitore')}${chkHtml('consenso_profilazione', 'Profilazione / Terzi')}${chkHtml('rinuncia_ripensamento', 'Esecuzione anticipata (MT / Bus)')}</div></div>
+        <div class="f"><div class="f-head"><span class="lbl">CONSENSI PRIVACY &amp; DIRITTO DI RIPENSAMENTO</span></div><div class="chk-box compact">${chkHtml('consenso_privacy', 'Privacy Contrattuale (Obbl.)')}${chkHtml('consenso_marketing', 'Marketing Fornitore')}${chkHtml('consenso_profilazione', 'Profilazione / Terzi')}${chkHtml('rinuncia_ripensamento', 'Richiesta di esecuzione anticipata')}</div></div>
       </div>
       <div class="row" style="grid-template-columns: 1fr;">
         <div class="f"><div class="f-head"><span class="lbl">NOTE / ANNOTAZIONI PRATICA</span></div><div class="box note" data-field="note" data-type="multiline" data-tu="Note"></div></div>
