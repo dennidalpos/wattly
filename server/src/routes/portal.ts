@@ -147,10 +147,6 @@ portalRouter.post('/:portalId/sync', (req, res) => {
   res.status(202).json({ job: publicJob(req.user!.id, portalId) });
 });
 
-portalRouter.get('/:portalId/job', (req, res) => {
-  res.json({ job: publicJob(req.user!.id, Number(req.params.portalId)) });
-});
-
 // ---------------- Pratiche dal portale ----------------
 
 /**
