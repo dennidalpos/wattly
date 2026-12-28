@@ -32,7 +32,7 @@ other than 3000.
   run it again with a lower `VERIFICA_PARALLELE`. If the browser closes or a page crashes, the test stops at once with `browser chiuso` or `pagina del browser caduta`.
 - `desktop/` is the Windows window of the installed version (Electron). Sources run without it. `tests/desktop_e2e.mjs` needs Electron: extract the official
   `electron-v…-win32-x64.zip` in a folder outside the project and put its path in `WATTLY_ELECTRON`; without it the check is skipped and says so. The Setup includes this window from 1.5.0.
-  `PROVA=troubles` (or the name of another part) runs only that part. The GitHub PC is much slower than yours: before you push a change to the window or to how the server closes, run it a few times
+  `PROVA=troubles` (or the name of another part) runs only that part. The parts run together: only the one that tries `Wattly.exe` has it in its program folder, because the closing command waits up to 15 seconds for that file to be free. The GitHub PC is much slower than yours: before you push a change to the window or to how the server closes, run it a few times
   on two processors only. In PowerShell: `[Diagnostics.Process]::GetCurrentProcess().ProcessorAffinity = [IntPtr]3`, then the test from the same window. Two defects of 1.5.0 showed up only that way.
 - The GitHub runners use Windows in English: a check on a text that follows the Windows language (the start window, `scripts/windows/avvia_installato.mjs`) must accept both.
 - A red GitHub run can depend on time alone. Read the failed step and compare its duration with the last green runs; if the commit does not touch that part, run the failed job again on the
