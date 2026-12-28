@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
-import { addDataPortal, adminSession, APP, checker, removeData, roleId, serverTempEnv, session, startOrderly, tempDataDir } from './helpers.mjs';
+import { addDataPortal, adminSession, APP, checker, copyDir, removeData, roleId, serverTempEnv, session, startOrderly, tempDataDir } from './helpers.mjs';
 
 const t = checker();
 if (process.platform !== 'win32') { console.log('RIPRISTINO DAL SERVER E2E: TUTTO OK (solo Windows, saltato)'); process.exit(0); }
@@ -281,7 +281,7 @@ async function sources() {
     // Copia di sicurezza non riuscita: non si cambia niente
     await addClient(S, 'RESTA');
     const folder = path.join(w.ROOT, 'altra cartella è');
-    fs.cpSync(w.BACKUP, folder, { recursive: true });
+    copyDir(w.BACKUP, folder);
     fs.rmSync(path.join(w.BACKUP, 'chiave'), { recursive: true });
     fs.writeFileSync(path.join(w.BACKUP, 'chiave'), 'al posto della cartella');
     old = (await w.health()).instance;
@@ -349,7 +349,7 @@ async function choices() {
 
     // Un'altra cartella, con copie di ogni tipo
     const other = path.join(w.ROOT, 'copie di un altro è #1');
-    fs.cpSync(w.BACKUP, other, { recursive: true });
+    copyDir(w.BACKUP, other);
     const db = path.join(other, 'db');
     const bytes = fs.readFileSync(path.join(db, good));
     const half = bytes.length >> 1;
@@ -386,7 +386,7 @@ async function choices() {
     const link = path.join(w.ROOT, 'collegata');
     fs.symlinkSync(w.DATA, link, 'junction');
     const linked = path.join(w.ROOT, 'con collegamenti');
-    fs.cpSync(other, linked, { recursive: true });
+    copyDir(other, linked);
     fs.rmSync(path.join(linked, 'file', 'uploads'), { recursive: true });
     fs.symlinkSync(w.HOME, path.join(linked, 'file', 'uploads'), 'junction');
     const said = {};

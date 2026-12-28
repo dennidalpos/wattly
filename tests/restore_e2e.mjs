@@ -13,7 +13,8 @@ const t = checker();
 if (process.platform !== 'win32') { console.log('RIPRISTINO E2E: TUTTO OK (solo Windows, saltato)'); process.exit(0); }
 const PORT = 3421; // libera: sulla 3000 può esserci il gestionale vero
 const BUSY = 3422;
-const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_ripristino_'));
+// Percorso lungo: su GitHub la cartella temporanea ha il nome corto (RUNNER~1), lo script vede quello lungo e il nome del canale non coinciderebbe
+const ROOT = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_ripristino_')));
 const SCRIPT = path.join(APP, 'scripts', 'windows', 'ripristina_backup.ps1');
 const SYSTEM = path.join(process.env.SystemRoot, 'System32');
 const PS51 = path.join(SYSTEM, 'WindowsPowerShell', 'v1.0', 'powershell.exe');

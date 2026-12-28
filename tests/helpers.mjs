@@ -35,6 +35,13 @@ export function serverTempEnv(dataDir) {
   return { TEMP: tmp, TMP: tmp, TMPDIR: tmp };
 }
 
+/** Copia una cartella. Non fs.cpSync: su GitHub (Windows, Node 22) la copia verso un nome con un accento non c'era, senza nessun errore. */
+export function copyDir(from, to) {
+  fs.mkdirSync(to, { recursive: true });
+  for (const f of fs.readdirSync(from, { withFileTypes: true })) {
+    if (f.isDirectory()) copyDir(path.join(from, f.name), path.join(to, f.name)); else fs.copyFileSync(path.join(from, f.name), path.join(to, f.name));
+  }
+}
 /** Elimina le cartelle di prova con la copia di sicurezza e i file temporanei accanto; a server appena chiuso i file possono essere ancora in uso, quindi riprova. */
 export async function removeData(...dirs) {
   for (const d of dirs.flatMap((x) => [x, `${x}_backup`, `${x}_tmp`])) {

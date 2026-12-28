@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { openBrowser } from './browser.mjs';
-import { addDataPortal, adminSession, APP, checker, removeData, roleId, serverTempEnv, session, tempDataDir } from './helpers.mjs';
+import { addDataPortal, adminSession, APP, checker, copyDir, removeData, roleId, serverTempEnv, session, tempDataDir } from './helpers.mjs';
 
 const t = checker();
 const { check } = t;
@@ -166,7 +166,7 @@ try {
   check(!(await admin.eval("__t.text().includes('Copia ripristinata il')")), 'letto l\'esito, non ricompare');
 
   // Telefono: un'altra cartella, con una copia che non si apre
-  fs.cpSync(`${data}_backup`, other, { recursive: true });
+  copyDir(`${data}_backup`, other);
   for (const f of fs.readdirSync(path.join(other, 'db'))) if (f !== copy) fs.rmSync(path.join(other, 'db', f));
   const bad = new DatabaseSync(path.join(other, 'db', copy));
   bad.exec(`ALTER TABLE db_version RENAME TO versioni; CREATE TABLE db_version (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL, CONSTRAINT fermata_di_prova CHECK (version <= 20));
