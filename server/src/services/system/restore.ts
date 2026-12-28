@@ -13,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DATA_DIR, DB_PATH, sqlite } from '../../db/connection.js';
 import { moveFolder, removeCopy, writeNote, type RestoreNote } from '../../db/restore-exchange.js';
-import { LATEST_VERSION, TRIGGERS } from '../../db/versions.js';
+import { LATEST_VERSION } from '../../db/versions.js';
 import { HttpError } from '../../middleware/auth.js';
 import { backupDir, holdForRestore, runBackup, stamp } from './backup.js';
 import { canRestart, restartServer } from './launcher.js';
@@ -162,8 +162,6 @@ export function refuseRestart(): void {
   refuseDuringLongWork();
 }
 
-const TURNED_OFF = 'Spento dal ripristino: non è uguale a un modulo acceso prima. Riaccendilo solo se sai da dove arriva';
-
 /**
  * Comincia un ripristino: si controlla tutto, poi si prepara dopo la risposta. Password, ruolo e riavvio possibile li guarda già chi chiama;
  * da lì a `job` non ci sono attese, quindi di due richieste insieme ne passa una.
@@ -216,7 +214,7 @@ async function prepare(current: RestoreJob, note: RestoreNote, folder: string): 
   await Promise.all([leftoversGone(), removing]);
   let prepared: Prepared | null = null;
   const modulesOn = (sqlite.prepare('SELECT id FROM modules WHERE enabled = 1').all() as Array<{ id: string }>).map((m) => m.id);
-  await work({ type: 'prepare', folder, copy: note.copy, note, modulesOn, triggers: TRIGGERS, turnedOff: TURNED_OFF }, (m) => {
+  await work({ type: 'prepare', folder, copy: note.copy, note, modulesOn }, (m) => {
     if (m.progress) Object.assign(current, m.progress);
     if (m.prepared) prepared = m.prepared;
   }).done;

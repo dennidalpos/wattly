@@ -134,7 +134,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
 - **Automatic**: every day from the chosen time (13:00 by default) in **Settings → Backups**: a consistent copy of the
   database, the encryption key, all files and the [modules](#modules). The last 14 database copies are kept; files are copied only if new or changed.
   The default folder is `backup/` next to the app (`%LOCALAPPDATA%\Wattly\data_backup` in the installed version). **Choose one on another disk or a synced one**, otherwise a PC failure
-  takes the backups with it. It must be a full path outside the data folder. A file that cannot be read is reported and does not stop the others from being copied. A database copy interrupted halfway does not count and does not remove the good ones. Database files you put in its `db` folder yourself are neither counted nor removed. If the installation has
+  takes the backups with it. It must be a full path outside the data folder. A file that cannot be read is reported and does not stop the others from being copied. A database copy interrupted halfway does not count and does not remove the good ones. Database files you put in its `db` folder yourself are neither counted nor removed. Files deleted in Wattly stay in the backup; only what an installed module no longer has is removed from the copy of that module. If the installation has
   private folders outside Git (`server/src/private`, `tests/private`, `docs/private`, `documentazione`), they are copied to `privato/<date>` on the days they change.
 - **Who can download them**: the *Backups* permission gives access to the whole database, so to the data of all clients: give it only to those who may see them. The backup folder is changed only by the Administrator: the other backup settings also by those with the settings permission.
 - **Restore from the page**: in **Settings → Backups → Restore a backup**, only for the Administrator and with their password. Choose a backup from the folder set there, or from
@@ -144,6 +144,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
 - **Restore without the page**, when Wattly does not open: with Wattly stopped, run `scripts/windows/ripristina_backup.ps1 -Backup "<backup folder>"` (`-Elenco` lists the copies; without a choice it
   uses the latest). The current `data` folder is not deleted: it is renamed `data_prima_del_ripristino_<date>`,
   only once the copy is complete. Unusable database copies are skipped, and the script says so.
+  It does what the page does: everyone signs in again, and modules that differ from those on now come back turned off, and it says which. It needs Node.js (the installed version has its own).
   If the restore is interrupted (a power cut, for example), run the same command again: while the `data` folder is missing, Wattly does not start and says so.
   In the installed version, close Wattly from the Start menu and run:
 
@@ -157,7 +158,7 @@ Data from an earlier version opens in the new one: at the first start Wattly upd
 
 1. In **Settings → Backups** press *Back up now* and check that it ends without errors.
 2. Install the new version: the setup closes Wattly by itself (from source, close it first). On the same PC the data stays where it is: there is nothing to restore.
-3. Only on another PC, or on an empty installation: restore the backup from the page, giving its folder, or with the script above before starting.
+3. Only on another PC, or on an empty installation: restore the backup from the page, giving its folder, or with the script above before starting. Modules come back turned off there: the Administrator turns them on.
 4. Start it and check that all clients and contracts are there.
 
 Before updating data already in use, Wattly saves a copy of the database by itself in `data/copie_aggiornamento`, with the date, time and database version in the name

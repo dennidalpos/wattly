@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
-import { addDataPortal, adminSession, APP, checker, copyDir, removeData, roleId, serverTempEnv, session, startOrderly, tempDataDir } from './helpers.mjs';
+import { addDataPortal, adminSession, APP, checker, copyDir, copyRestoreScript, removeData, roleId, serverTempEnv, session, startOrderly, tempDataDir } from './helpers.mjs';
 
 const t = checker();
 if (process.platform !== 'win32') { console.log('RIPRISTINO DAL SERVER E2E: TUTTO OK (solo Windows, saltato)'); process.exit(0); }
@@ -296,7 +296,7 @@ async function sources() {
     await ask(S, oldest);
     await w.exited;
     const program = path.join(w.ROOT, 'programma');
-    fs.cpSync(path.join(APP, 'scripts', 'windows', 'ripristina_backup.ps1'), path.join(program, 'scripts', 'windows', 'ripristina_backup.ps1'));
+    copyRestoreScript(program);
     // Lo script cerca <programma>/data: un collegamento porta ai dati di prova
     const ps = (home) => spawnSync(path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
       ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(home, 'scripts', 'windows', 'ripristina_backup.ps1'), '-Backup', w.BACKUP], { input: 'SI\r\n', encoding: 'latin1', env: { ...process.env, PSModulePath: '', PORT: String(w.port), LOCALAPPDATA: path.join(w.ROOT, 'locale') } });
@@ -344,6 +344,11 @@ async function choices() {
     const enc = Buffer.concat([c.update('password inventata', 'utf8'), c.final()]);
     sql(path.join(w.DATA, 'wattly.db'), (db) => db.prepare("INSERT INTO portal_accounts (user_id, portal_id, username, secret_enc, auto_sync, created_at, updated_at) VALUES (1, ?, 'x', ?, 1, 'x', 'x')")
       .run(portalId, `v1:${iv.toString('base64')}:${c.getAuthTag().toString('base64')}:${enc.toString('base64')}`));
+    // Come dopo un aggiornamento del modulo che ha un file in meno
+    const gone = path.join(w.DATA, 'moduli', 'prova', 'vecchio.js');
+    fs.writeFileSync(gone, '');
+    await backup(A);
+    fs.rmSync(gone);
     const good = await backup(A);
     check(Boolean((await A.call('GET', '/api/portal')).body.portals[0].nextSyncAt), 'portale: la prossima lettura automatica è prevista');
 
@@ -525,6 +530,8 @@ async function choices() {
     // (in un'altra cartella: in quella impostata si ferma già la copia di sicurezza fatta prima di ripristinare)
     const foreign = path.join(w.ROOT, 'altrui');
     fs.cpSync(w.BACKUP, foreign, { recursive: true });
+    // I moduli di adesso: la copia di sicurezza ha tolto dalla cartella delle copie la libreria messa da altri, che ora è nei dati
+    fs.cpSync(path.join(w.DATA, 'moduli'), path.join(foreign, 'file', 'moduli'), { recursive: true });
     const program = path.join(foreign, 'file', 'moduli', 'node_modules', 'wattly');
     fs.rmSync(path.join(program, 'package.json'), { force: true });
     fs.mkdirSync(path.join(program, 'package.json'), { recursive: true });

@@ -42,6 +42,17 @@ export function copyDir(from, to) {
     if (f.isDirectory()) copyDir(path.join(from, f.name), path.join(to, f.name)); else fs.copyFileSync(path.join(from, f.name), path.join(to, f.name));
   }
 }
+/** Mette in un programma finto lo script di ripristino con i file del server che usa, compilati come nella versione installata o sorgenti. Restituisce lo script. */
+export function copyRestoreScript(program, { installed = false } = {}) {
+  const from = path.join('server', 'src');
+  const to = installed ? path.join('server', 'dist', 'server', 'src') : from;
+  const script = path.join('scripts', 'windows', 'ripristina_backup.ps1');
+  for (const [a, b] of [[script, script], ...[['services', 'system', 'restore-worker.mjs'], ['db', 'triggers.mjs']].map((f) => [path.join(from, ...f), path.join(to, ...f)])]) {
+    fs.mkdirSync(path.dirname(path.join(program, b)), { recursive: true });
+    fs.copyFileSync(path.join(APP, a), path.join(program, b));
+  }
+  return path.join(program, script);
+}
 /** Elimina le cartelle di prova con la copia di sicurezza e i file temporanei accanto; a server appena chiuso i file possono essere ancora in uso, quindi riprova. */
 export async function removeData(...dirs) {
   for (const d of dirs.flatMap((x) => [x, `${x}_backup`, `${x}_tmp`])) {

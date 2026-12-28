@@ -125,7 +125,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
   Cartella predefinita `backup/` accanto all'app (`%LOCALAPPDATA%\Wattly\data_backup` nella versione installata): **conviene indicarne una su un altro disco o sincronizzata**
   (OneDrive, Google Drive), altrimenti un guasto del PC fa perdere anche le copie. Serve un percorso completo, fuori dalla cartella dei dati.
   Un file che non si riesce a leggere viene segnalato e non ferma la copia degli altri. Una copia del database interrotta a metà non conta e non toglie quelle buone.
-  I database messi a mano nella sua cartella `db` non si contano e non vengono tolti. Se l'installazione ha cartelle private fuori da Git
+  I database messi a mano nella sua cartella `db` non si contano e non vengono tolti. I file eliminati in Wattly restano nella copia; solo dalla copia di un modulo si toglie ciò che il modulo installato non ha più. Se l'installazione ha cartelle private fuori da Git
   (`server/src/private`, `tests/private`, `docs/private`, `documentazione`), vengono copiate in `privato/<data>` nei giorni in cui cambiano.
 - **Chi le può scaricare**: il permesso *Copie di sicurezza* dà accesso al database intero, quindi ai dati di tutti i clienti: va dato solo a chi può vederli. La cartella delle copie la cambia solo l'Amministratore; le altre impostazioni delle copie anche chi ha il permesso delle impostazioni.
 - **Ripristino dalla pagina**: in **Impostazioni → Copie di sicurezza → Ripristina una copia**, solo per l'Amministratore e con la sua password. Si sceglie una copia
@@ -135,6 +135,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
 - **Ripristino senza la pagina**, quando Wattly non si apre: a gestionale spento, `scripts/windows/ripristina_backup.ps1 -Backup "<cartella delle copie>"` (elenca le copie con `-Elenco`, sceglie l'ultima
   se non indicata). La cartella `data` attuale non viene cancellata: è rinominata `data_prima_del_ripristino_<data>`,
   solo quando la copia è completa. Le copie del database non utilizzabili vengono saltate, dicendolo.
+  Vale ciò che fa la pagina: tutti devono entrare di nuovo, e i moduli non uguali a quelli accesi adesso tornano spenti, dicendo quali. Serve Node.js (nella versione installata c'è già).
   Se il ripristino si interrompe (per esempio manca la corrente), rilanciare lo stesso comando: finché la cartella `data` manca, Wattly non parte e lo ricorda.
   Nella versione installata, chiudere Wattly dal menu Start ed eseguire:
 
@@ -148,7 +149,7 @@ I dati di una versione precedente si aprono con quella nuova: al primo avvio Wat
 
 1. In **Impostazioni → Copie di sicurezza** premere *Esegui copia ora* e controllare che finisca senza errori.
 2. Installare la versione nuova: il Setup chiude Wattly da solo (dai sorgenti, chiuderlo prima). Sullo stesso PC i dati restano al loro posto: non serve ripristinarli.
-3. Solo su un altro PC, o su un'installazione vuota: ripristinare la copia dalla pagina, indicando la sua cartella, oppure con lo script qui sopra prima di avviare.
+3. Solo su un altro PC, o su un'installazione vuota: ripristinare la copia dalla pagina, indicando la sua cartella, oppure con lo script qui sopra prima di avviare. I moduli lì tornano spenti: li riaccende l'Amministratore.
 4. Avviare e controllare che clienti e pratiche ci siano tutti.
 
 Prima di adeguare dati già in uso, Wattly salva da solo una copia del database in `data/copie_aggiornamento`, con data, ora e versione del database nel nome

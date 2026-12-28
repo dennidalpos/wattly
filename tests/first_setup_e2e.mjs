@@ -9,7 +9,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { APP, checker, removeData, session, startServer } from './helpers.mjs';
+import { checker, copyRestoreScript, removeData, session, startServer } from './helpers.mjs';
 
 process.removeAllListeners('warning');
 const PORT = 3445;
@@ -161,9 +161,7 @@ try {
   const unprepared = 'wattly_2026-03-10_130000.db';
   fs.copyFileSync(fresh, path.join(COPIES, 'db', unprepared));
 
-  fs.mkdirSync(path.join(PROGRAM, 'scripts', 'windows'), { recursive: true });
-  const script = path.join(PROGRAM, 'scripts', 'windows', 'ripristina_backup.ps1');
-  fs.copyFileSync(path.join(APP, 'scripts', 'windows', 'ripristina_backup.ps1'), script);
+  const script = copyRestoreScript(PROGRAM);
   const restore = (name) => {
     if (process.platform !== 'win32') { fs.rmSync(DATA, { recursive: true }); fs.mkdirSync(DATA); fs.copyFileSync(path.join(COPIES, 'db', name), DB); return true; }
     const env = { ...process.env, PORT: String(PORT) };

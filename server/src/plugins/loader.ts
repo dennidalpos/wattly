@@ -9,6 +9,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { APP_ROOT, MODULES_DIR, sqlite } from '../db/connection.js';
 import { isRuleSource, readRuleValue, RULE_FIELD_OF } from '../../../shared/src/supplier-rule-fields.js';
+import { entriesOf } from '../services/files/entries.js';
 import { activeModules, type WattlyModule } from './index.js';
 import { afterCode, beforeCode, settleLastStart, turnOff } from './start-guard.js';
 import { TimeOver, withTimeLimit } from './watchdog.js';
@@ -55,7 +56,13 @@ function readManifest(folder: string): Manifest {
 }
 
 /** The backup does not follow links (symbolic links, junctions), so a module cannot be or contain one. */
-const hasLinks = (dir: string): boolean => fs.lstatSync(dir).isSymbolicLink() || fs.readdirSync(dir, { recursive: true, withFileTypes: true }).some((e) => e.isSymbolicLink());
+const hasLinks = (dir: string): boolean => fs.lstatSync(dir).isSymbolicLink() || entriesOf(dir).some(({ name, s, error }) => {
+  if (error) throw error;
+  return s.isSymbolicLink() || (s.isDirectory() && hasLinks(path.join(dir, name)));
+});
+function linkProblem(dir: string): string | null {
+  try { return hasLinks(dir) ? 'La cartella è un collegamento, o ne contiene: copia qui i file veri, altrimenti le copie di sicurezza non li salvano' : null; } catch (e) { return `La cartella non si legge: ${(e as Error).message}`; }
+}
 
 /** Folders in `moduli`, each with its manifest or the reason why it cannot be used. No code of the modules runs. */
 export function scanModules(): FoundModule[] {
@@ -72,11 +79,12 @@ export function scanModules(): FoundModule[] {
   for (const f of found) {
     const m = f.manifest;
     if (!m) continue;
+    const links = linkProblem(path.join(MODULES_DIR, f.folder));
     if (m.id !== f.folder) {
       f.problem = found.some((o) => o.folder === m.id && o.manifest?.id === m.id)
         ? `Stesso id del modulo nella cartella «${m.id}»: tieni una sola delle due cartelle`
         : `La cartella deve chiamarsi come l'id del modulo: «${m.id}»`;
-    } else if (hasLinks(path.join(MODULES_DIR, f.folder))) f.problem = 'La cartella è un collegamento, o ne contiene: copia qui i file veri, altrimenti le copie di sicurezza non li salvano';
+    } else if (links) f.problem = links;
     else if (!fs.statSync(path.join(MODULES_DIR, f.folder, 'index.js'), { throwIfNoEntry: false })?.isFile()) f.problem = 'Manca il file index.js';
     else if (newer(m.wattly, wattly)) f.problem = `Serve Wattly ${m.wattly} o più recente: questa è la versione ${wattly}`;
   }

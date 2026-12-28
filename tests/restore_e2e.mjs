@@ -7,7 +7,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { APP, checker, removeData } from './helpers.mjs';
+import { APP, checker, copyRestoreScript, removeData } from './helpers.mjs';
 
 const t = checker();
 if (process.platform !== 'win32') { console.log('RIPRISTINO E2E: TUTTO OK (solo Windows, saltato)'); process.exit(0); }
@@ -15,7 +15,6 @@ const PORT = 3421; // libera: sulla 3000 può esserci il gestionale vero
 const BUSY = 3422;
 // Percorso lungo: su GitHub la cartella temporanea ha il nome corto (RUNNER~1), lo script vede quello lungo e il nome del canale non coinciderebbe
 const ROOT = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_ripristino_')));
-const SCRIPT = path.join(APP, 'scripts', 'windows', 'ripristina_backup.ps1');
 const SYSTEM = path.join(process.env.SystemRoot, 'System32');
 const PS51 = path.join(SYSTEM, 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 const shells = [['5.1', PS51]];
@@ -43,6 +42,17 @@ function database(file, mark, { schema = SCHEMA, wal = false } = {}) {
   db.close();
   if (wal) fs.renameSync(`${file}.tmp`, file); else fs.rmSync(`${file}.tmp`);
 }
+const sql = (file, fn) => { const db = new DatabaseSync(file); try { return fn(db); } finally { db.close(); } };
+const rowsOf = (file, text) => sql(file, (db) => db.prepare(text).all().map((r) => Object.values(r).join(':')).join());
+/** Aggiunge a un database ciò che c'è dalla versione 19: moduli (id e se è acceso), e qualcuno collegato. */
+const withModules = (file, modules, enabled = 'INTEGER NOT NULL') => sql(file, (db) => {
+  db.exec(`PRAGMA foreign_keys = OFF; CREATE TABLE modules (id TEXT PRIMARY KEY, enabled ${enabled}, enabled_at TEXT, loading_at TEXT, started_at TEXT, confirmed_version TEXT, bad_starts INTEGER, name TEXT, version TEXT, error TEXT);
+    CREATE TABLE db_version (version INTEGER PRIMARY KEY, name TEXT, applied_at TEXT); INSERT INTO db_version VALUES (19, 'x', 'x');
+    INSERT INTO users (id, full_name, email, password_hash, role, created_at) VALUES (1, 'Prova', 'prova@example.com', 'x', 'admin', 'x');
+    INSERT INTO sessions (token, user_id, expires_at, created_at) VALUES ('di allora', 1, '2099-01-01', 'x')`);
+  for (const [id, on] of Object.entries(modules)) db.prepare('INSERT INTO modules (id, enabled, name, version) VALUES (?, ?, ?, 1)').run(id, on, `Modulo ${id}`);
+});
+const ON = "SELECT id || ' ' || enabled FROM modules ORDER BY id";
 function mark(dir) {
   const file = path.join(dir, 'wattly.db');
   if (!fs.existsSync(file)) return null;
@@ -63,7 +73,7 @@ const BAD = {
 const PROGRAM = path.join(ROOT, 'Programs', 'Wattly'); // versione installata, con il suo Node
 fs.mkdirSync(path.join(PROGRAM, 'node'), { recursive: true });
 fs.copyFileSync(process.execPath, path.join(PROGRAM, 'node', 'node.exe'));
-fs.cpSync(SCRIPT, path.join(PROGRAM, 'scripts', 'windows', 'ripristina_backup.ps1'));
+copyRestoreScript(PROGRAM, { installed: true });
 
 let count = 0;
 /** Programma, dati attuali e copie (una vecchia e una nuova, buone) in cartelle proprie, con spazi e accenti nei nomi. */
@@ -72,7 +82,7 @@ function setup([version, exe], { installed = false } = {}) {
   const app = installed ? PROGRAM : path.join(base, 'progetto');
   const home = installed ? path.join(base, 'Wattly') : app;
   const s = { version, exe, base, home, installed, data: path.join(home, 'data'), backup: path.join(base, 'copie'), script: path.join(app, 'scripts', 'windows', 'ripristina_backup.ps1') };
-  if (!installed) fs.cpSync(SCRIPT, s.script);
+  if (!installed) copyRestoreScript(app);
   fs.mkdirSync(s.data, { recursive: true });
   fs.copyFileSync(good('attuale'), path.join(s.data, 'wattly.db'));
   write(path.join(s.data, '.secret.key'), 'chiave attuale');
@@ -182,13 +192,53 @@ const scenarios = {
     r = await run(s, ['-Copia', 'wattly_wal #1.db']);
     check(r.code === 0 && restored(s, 'wal') && state(s.backup) === copies, 'copia WAL ripristinata', r);
   },
+  async 'accessi, moduli e regole della copia'(sh, check) {
+    const s = setup(sh);
+    const [db, copy] = [path.join(s.data, 'wattly.db'), path.join(s.db, NEW)];
+    // Wattly chiuso di colpo: che «uguale» è acceso e «spento» no è scritto solo nel file -wal
+    withModules(db, { diverso: 1, spento: 1, uguale: 0 });
+    const live = path.join(s.base, 'acceso.db');
+    fs.copyFileSync(db, live);
+    sql(live, (d) => {
+      d.exec("PRAGMA journal_mode = WAL; UPDATE modules SET enabled = 1 WHERE id = 'uguale'; UPDATE modules SET enabled = 0 WHERE id = 'spento'");
+      for (const end of ['', '-wal']) fs.copyFileSync(live + end, db + end);
+    });
+    withModules(copy, { diverso: 1, spento: 1, uguale: 1 });
+    sql(copy, (d) => d.exec(`CREATE TRIGGER [resta "acceso"] BEFORE UPDATE OF enabled ON modules BEGIN SELECT RAISE(IGNORE); END;
+      CREATE TRIGGER resta_dentro BEFORE DELETE ON sessions BEGIN SELECT RAISE(IGNORE); END`));
+    for (const id of ['diverso', 'spento', 'uguale']) for (const root of [s.data, path.join(s.backup, 'file')]) write(path.join(root, 'moduli', id, 'index.js'), id === 'diverso' && root !== s.data ? 'di qualcun altro' : 'uguale');
+    write(path.join(s.backup, 'file', 'moduli', 'node_modules', 'wattly', 'index.js'), 'al posto di quello di Wattly');
+    s.before = state(s.data);
+    const r = await run(s);
+    check(r.code === 0 && restored(s, 'nuova'), 'ripristinata, dati di prima intatti', r);
+    check(rowsOf(db, 'SELECT token FROM sessions') === '', 'chi era collegato il giorno della copia non rientra senza password', r);
+    check(rowsOf(db, ON) === 'diverso 0,spento 0,uguale 1' && /Modulo diverso, Modulo spento/.test(r.out), 'resta acceso solo il modulo acceso adesso e con gli stessi file, e si dice quali sono spenti', { ...r, out: `${rowsOf(db, ON)} ${r.out}` });
+    check(rowsOf(db, "SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name") === 'contracts_reversal,contracts_reversal_cleared', 'nel database restano solo le regole di Wattly', r);
+    check(!fs.existsSync(path.join(s.data, 'moduli', 'node_modules', 'wattly')), 'i file di Wattly accanto ai moduli non si prendono dalla copia', r);
+  },
+  async 'moduli della copia senza i dati di adesso'(sh, check) {
+    const s = setup(sh);
+    withModules(path.join(s.db, NEW), { prova: 1 });
+    fs.rmSync(s.data, { recursive: true });
+    const r = await run(s);
+    check(r.code === 0 && mark(s.data) === 'nuova' && rowsOf(path.join(s.data, 'wattly.db'), ON) === 'prova 0' && /Modulo prova/.test(r.out), 'nessuno è di fiducia: tornano spenti, e lo si dice', r);
+  },
+  async 'copia che non si lascia preparare'(sh, check) {
+    const s = setup(sh);
+    withModules(path.join(s.db, NEW), { altro: 0, prova: 1 }, 'INTEGER UNIQUE ON CONFLICT IGNORE');
+    const r = await run(s);
+    check(r.code === 1 && /non accetta le modifiche/.test(r.out) && unchanged(s), 'un modulo non si lascia spegnere: rifiutata, dati non toccati', r);
+  },
   async 'senza Node'(sh, check) {
     const s = setup(sh);
     fs.writeFileSync(path.join(s.db, NEW), BAD.troncata);
     const list = await run(s, ['-Elenco'], { node: false });
     check(/da verificare/.test(list.out) && DAMAGED.test(list.out), 'elenco: controllo rapido, dichiarato', list);
     const r = await run(s, [], { node: false });
-    check(r.code === 0 && restored(s, 'vecchia') && /controllate solo intestazione e dimensione/.test(r.out), 'la copia tronca si riconosce, il ripristino riesce e lo dice', r);
+    check(r.code === 1 && /serve Node\.js/.test(r.out) && unchanged(s), 'accessi e moduli della copia non si possono controllare: ci si ferma prima di toccare i dati', r);
+    fs.rmSync(path.join(path.dirname(s.script), '..', '..', 'server'), { recursive: true });
+    const partial = await run(s);
+    check(partial.code === 1 && /reinstallare Wattly/.test(partial.out) && unchanged(s), 'mancano i file del programma: lo stesso', partial);
   },
   async 'richieste non valide'(sh, check) {
     const s = setup(sh);

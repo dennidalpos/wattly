@@ -5,6 +5,7 @@
 #   .\scripts\windows\ripristina_backup.ps1 -Backup "D:\backup_wattly" -Elenco         -> mostra le copie disponibili
 # Versione installata (Setup.exe): lo script è in %LOCALAPPDATA%\Programs\Wattly\scripts\windows e ripristina %LOCALAPPDATA%\Wattly\data.
 # La cartella dati attuale non viene cancellata: viene rinominata in data_prima_del_ripristino_<data>.
+# Come dalla pagina: tutti devono entrare di nuovo, e resta acceso solo un modulo acceso anche adesso e con gli stessi file. Serve Node.
 # Da Wattly acceso si può fare anche in Impostazioni > Copie di sicurezza: questo script serve quando Wattly non si apre.
 # Se il ripristino si interrompe (es. manca la corrente) basta rilanciare lo stesso comando prima di avviare Wattly.
 param(
@@ -21,6 +22,23 @@ $data = if ($installata) { Join-Path $env:LOCALAPPDATA 'Wattly\data' } else { Jo
 $nuovi = "${data}_ripristino_in_corso" # copia ancora da finire: non diventa mai data
 $pronti = "${data}_ripristino_pronto"   # copia completa: prende questo nome solo alla fine
 $node = if ($installata) { $nodeInterno } else { (Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source }
+
+# Regole del ripristino uguali a quelle della pagina: accessi, moduli e regole scritte nel database. Nella versione installata ci sono solo i file compilati
+$regole = 'server\src', 'server\dist\server\src' | ForEach-Object { Join-Path $app "$_\services\system\restore-worker.mjs" } | Where-Object { Test-Path $_ } | Select-Object -First 1
+function Test-Node {
+  if (-not $node) { return $false }
+  $ErrorActionPreference = 'Continue'
+  try { & $node --no-warnings -e "require('node:sqlite')" 2>$null | Out-Null; return $LASTEXITCODE -eq 0 } catch { return $false }
+}
+# Prepara il database copiato in $nuovi e restituisce i moduli spenti
+function Set-Regole {
+  $ErrorActionPreference = 'Continue' # con Stop, PowerShell 5.1 si ferma se Node scrive un avviso
+  $esito = $null
+  try { $esito = "$(& $node --no-warnings $regole script $nuovi $data 2>$null)" | ConvertFrom-Json } catch { }
+  if (-not $esito) { throw 'il database copiato non si può preparare' }
+  if ($esito.error) { throw $esito.error }
+  $esito.modulesOff
+}
 
 # Controllo completo con il SQLite di Node, in sola lettura. Una copia in modalità WAL si apre come immutabile: altrimenti SQLite le
 # creerebbe accanto i file -wal e -shm. I valori fuori dai vincoli (NULL value in...) non sono danni: il gestionale li apre comunque.
@@ -126,7 +144,10 @@ if ($Copia) {
 if (-not $scelta -and -not $Copia) { Write-Host 'Nessuna copia automatica: indicare quale usare con -Copia (elenco con -Elenco)' -ForegroundColor Red; exit 1 }
 if (-not $scelta) { Write-Host "Copia $Copia non trovata (usa -Elenco)" -ForegroundColor Red; exit 1 }
 
-if ($esito -eq 'parziale') { Write-Host 'Controllo completo della copia non possibile (Node non disponibile o copia occupata): controllate solo intestazione e dimensione.' -ForegroundColor Yellow }
+# Senza, nei dati ripristinati varrebbero ancora gli accessi del giorno della copia, e partirebbero moduli messi nella copia da altri
+if (-not $regole) { Write-Host "Mancano dei file del programma in ${app}: reinstallare Wattly, poi rilanciare. Nessun dato è stato toccato." -ForegroundColor Red; exit 1 }
+if (-not (Test-Node)) { Write-Host 'Per ripristinare serve Node.js 22.13 o successivo, lo stesso di Wattly: installarlo, poi rilanciare. Nessun dato è stato toccato.' -ForegroundColor Red; exit 1 }
+if ($esito -eq 'parziale') { Write-Host 'Controllo completo della copia non possibile (copia occupata): controllate solo intestazione e dimensione.' -ForegroundColor Yellow }
 $stamp = Get-Date -Format 'yyyy-MM-dd_HHmmss'
 Write-Host "Ripristino da: $($scelta.FullName)"
 # Le chiavi di altre installazioni salvate nella stessa cartella (services/system/backup.ts): qui non si può sapere quale è quella di questa copia
@@ -157,6 +178,7 @@ try {
     $src = Join-Path $Backup "file\$n"
     if (Test-Path $src) { Copy-Item $src (Join-Path $nuovi $n) -Recurse; Write-Host "Ripristinati i file: $n" }
   }
+  $spenti = @(Set-Regole)
   # Su disco davvero, non solo nella memoria di Windows: se manca la corrente una copia pronta deve essere intera
   foreach ($file in Get-ChildItem $nuovi -Recurse -File -Force) {
     try { $f = [IO.File]::Open($file.FullName, 'Open', 'Write', 'ReadWrite, Delete'); try { $f.Flush($true) } finally { $f.Dispose() } } catch [UnauthorizedAccessException] { } # file di sola lettura
@@ -175,6 +197,10 @@ try {
   Write-Host 'I dati attuali sono rimasti come prima.' -ForegroundColor Yellow
   exit 1
 }
+if ($spenti) {
+  Write-Host "Moduli tornati spenti: $($spenti -join ', '). Non sono uguali a quelli accesi prima: riaccenderli in Impostazioni > Moduli solo se si sa da dove arrivano." -ForegroundColor Yellow
+}
+Write-Host 'Chi era collegato deve entrare di nuovo.'
 if (Test-Path (Join-Path $Backup 'privato')) { Write-Host "Le cartelle private si ricopiano a mano da: $(Join-Path $Backup 'privato')" }
 $avvio = if ($installata) { 'dal menu Start' } else { 'con avvia_app.bat' }
 Write-Host "Ripristino completato. Avviare Wattly $avvio." -ForegroundColor Green

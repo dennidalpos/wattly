@@ -8,11 +8,13 @@
  *                                 datata solo nei giorni in cui sono cambiate, così resta anche la versione precedente
  *   ultimo_backup.json            esito dell'ultima esecuzione
  * La rotazione toglie solo le copie automatiche: un file .db messo a mano nella cartella `db` non si conta e non si tocca.
- * I file eliminati nel gestionale restano nella copia (prudenza): si possono togliere a mano.
+ * I file eliminati nel gestionale restano nella copia (prudenza): si possono togliere a mano. Solo nelle cartelle dei moduli si toglie ciò che
+ * nel modulo installato non c'è più: con un file in più la copia non sarebbe uguale, e dopo un ripristino il modulo tornerebbe spento.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { APP_ROOT, DATA_DIR, MODULES_DIR, MODULISTICA_DIR, PORTAL_FILES_DIR, sqlite, TEMPLATES_DIR, UPLOADS_DIR } from '../../db/connection.js';
+import { entriesOf } from '../files/entries.js';
 import { getSettings } from './settings.js';
 
 export interface BackupResult {
@@ -108,13 +110,14 @@ interface Copied { copied: number; checked: number; failed: string[] }
 function mirror(src: string, dst: string, acc: Copied) {
   if (!fs.existsSync(src)) return;
   fs.mkdirSync(dst, { recursive: true });
-  for (const e of fs.readdirSync(src, { withFileTypes: true })) {
-    const s = path.join(src, e.name);
-    const d = path.join(dst, e.name);
-    if (e.isDirectory()) { mirror(s, d, acc); continue; }
-    if (!e.isFile()) continue;
+  for (const { name, s: found, error } of entriesOf(src)) {
+    const s = path.join(src, name);
+    const d = path.join(dst, name);
+    if (found?.isDirectory()) { mirror(s, d, acc); continue; }
+    if (found && !found.isFile()) continue; // collegamenti: porterebbero altrove
     acc.checked++;
     try {
+      if (error) throw error;
       if (sameFile(s, d)) continue;
       const ss = fs.statSync(s);
       fs.copyFileSync(s, d);
@@ -122,9 +125,58 @@ function mirror(src: string, dst: string, acc: Copied) {
       acc.copied++;
     } catch (err) {
       console.error('[Backup]', (err as Error).message);
-      acc.failed.push(e.name);
+      acc.failed.push(name);
     }
   }
+}
+
+/** File e cartelle di un modulo: percorso → è una cartella. Si ferma se c'è un collegamento o qualcosa che non si può guardare. */
+function moduleTree(dir: string, rel = '', out = new Map<string, boolean>()): Map<string, boolean> {
+  for (const { name, s, error } of entriesOf(path.join(dir, rel))) {
+    const f = path.join(rel, name);
+    if (error) throw error;
+    if (s.isSymbolicLink()) throw new Error(`${f} è un collegamento`);
+    out.set(f, s.isDirectory());
+    if (s.isDirectory()) moduleTree(dir, f, out);
+  }
+  return out;
+}
+
+/**
+ * Toglie dalla copia di un modulo ciò che in quello installato non c'è più. Prima di copiare: un file può essere diventato una cartella, o aver
+ * cambiato maiuscole. Se il modulo non si legge tutto, contenuto dei file nuovi compreso, non si toglie niente.
+ */
+function dropGone(src: string, dst: string): void {
+  if (!fs.lstatSync(dst, { throwIfNoEntry: false })?.isDirectory()) return;
+  let now: Map<string, boolean>;
+  try {
+    now = moduleTree(src);
+    for (const [f, folder] of now) if (!folder && !sameFile(path.join(src, f), path.join(dst, f))) fs.readFileSync(path.join(src, f));
+  } catch (e) { console.error('[Backup]', (e as Error).message); return; }
+  if (!now.size) return;
+  const clean = (rel: string) => {
+    for (const { name, s } of entriesOf(path.join(dst, rel))) {
+      const f = path.join(rel, name);
+      if (!s || s.isSymbolicLink()) continue;
+      if (now.get(f) !== s.isDirectory()) fs.rmSync(path.join(dst, f), { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+      else if (s.isDirectory()) clean(f);
+    }
+  };
+  clean('');
+}
+
+/** I moduli, e le librerie accanto a loro (`node_modules`). Una cartella tolta dall'installazione resta nella copia, come gli altri file. */
+function mirrorModules(src: string, dst: string, acc: Copied): void {
+  if (fs.existsSync(src)) {
+    for (const { name, s } of entriesOf(src)) {
+      if (!s?.isDirectory()) continue;
+      try { dropGone(path.join(src, name), path.join(dst, name)); } catch (e) {
+        console.error('[Backup]', (e as Error).message);
+        acc.failed.push(name);
+      }
+    }
+  }
+  mirror(src, dst, acc);
 }
 
 /** Copia datata delle cartelle private, solo se qualcosa è cambiato rispetto all'ultima. */
@@ -193,9 +245,10 @@ export function runBackup(trigger = 'manuale'): BackupResult {
 
     // 3. File (copia incrementale)
     const acc: Copied = { copied: 0, checked: 0, failed: [] };
-    for (const [src, name] of [[UPLOADS_DIR, 'uploads'], [MODULISTICA_DIR, 'modulistica'], [TEMPLATES_DIR, 'templates'], [PORTAL_FILES_DIR, 'portale'], [MODULES_DIR, 'moduli'], [path.join(DATA_DIR, 'https'), 'https']] as const) {
+    for (const [src, name] of [[UPLOADS_DIR, 'uploads'], [MODULISTICA_DIR, 'modulistica'], [TEMPLATES_DIR, 'templates'], [PORTAL_FILES_DIR, 'portale'], [path.join(DATA_DIR, 'https'), 'https']] as const) {
       mirror(src, path.join(dir, 'file', name), acc);
     }
+    mirrorModules(MODULES_DIR, path.join(dir, 'file', 'moduli'), acc);
     backupPrivateFolders(dir, acc);
     result.filesCopied = acc.copied;
     result.filesChecked = acc.checked;

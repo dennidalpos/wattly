@@ -3,12 +3,15 @@
  * server, un database rovinato non lo fa cadere, e alla chiusura di Wattly non c'è da aspettarlo. Riceve un messaggio con il lavoro:
  *   look     che cosa c'è in una cartella delle copie, e se ogni copia è utilizzabile
  *   prepare  copia completa in <dati>_ripristino_in_corso, scritta su disco davvero e ricontata. Il nome _pronto glielo dà il server, alla fine
+ * Lo usa anche scripts/windows/ripristina_backup.ps1, che i file li copia da sé: `node restore-worker.mjs script <cartella copiata> <dati di
+ * adesso>` prepara il database con le stesse regole e scrive l'esito in una riga (vedi in fondo).
  * JavaScript puro: gira con `node` anche quando il server parte dai sorgenti.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { TRIGGERS } from '../../db/triggers.mjs';
 
 const WINDOWS = process.platform === 'win32';
 /** Cartelle di file dentro `file/`, come in backup.ts e in ripristina_backup.ps1. `https` resta quella di questo PC. */
@@ -219,8 +222,10 @@ function trusted(copied, current, on) {
   return on.filter((id) => path.basename(id) === id && sameFiles(path.join(copied, id), path.join(current, id)));
 }
 
+const TURNED_OFF = 'Spento dal ripristino: non è uguale a un modulo acceso prima. Riaccendilo solo se sai da dove arriva';
+
 /** Il database copiato, pronto per questa installazione. Restituisce i moduli spenti. */
-function adapt(file, { id, keep, turnedOff, triggers }) {
+function adapt(file, { id, keep }) {
   const db = new DatabaseSync(file);
   try {
     db.exec('PRAGMA journal_mode = DELETE; PRAGMA foreign_keys = OFF; PRAGMA trusted_schema = OFF; BEGIN');
@@ -229,7 +234,7 @@ function adapt(file, { id, keep, turnedOff, triggers }) {
     // in un database più vecchio le mette l'aggiornamento, all'avvio
     for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger'").all()) db.exec(`DROP TRIGGER "${name.replaceAll('"', '""')}"`);
     const versions = kind('db_version') ? db.prepare('SELECT version FROM db_version').all().map((r) => Number(r.version)) : [];
-    for (const t of triggers) if (versions.includes(t.since)) db.exec(t.sql);
+    for (const t of TRIGGERS) if (versions.includes(t.since)) db.exec(t.sql);
     if ([kind('sessions'), kind('modules')].includes('view')) throw new Refused('odd');
     // Chi era collegato il giorno della copia non rientra senza password
     if (kind('sessions')) db.exec('DELETE FROM sessions');
@@ -239,7 +244,7 @@ function adapt(file, { id, keep, turnedOff, triggers }) {
       db.exec('UPDATE modules SET loading_at = NULL, started_at = NULL, bad_starts = 0');
       const off = db.prepare('SELECT id, name FROM modules WHERE enabled IS NOT 0 ORDER BY name').all().filter((m) => !keep.includes(m.id));
       const turnOff = db.prepare('UPDATE modules SET enabled = 0, confirmed_version = NULL, error = ? WHERE id = ?');
-      for (const m of off) turnOff.run(turnedOff, m.id);
+      for (const m of off) turnOff.run(TURNED_OFF, m.id);
       modulesOff = off.map((m) => m.name ?? m.id);
     }
     db.exec("DELETE FROM app_settings WHERE key = '_lastRestore'");
@@ -296,7 +301,7 @@ async function prepare(job) {
     }
   }
   const keep = trusted(path.join(target, 'moduli'), path.join(job.data, 'moduli'), job.modulesOn);
-  const modulesOff = adapt(file, { id: job.note.id, keep, turnedOff: job.turnedOff, triggers: job.triggers });
+  const modulesOff = adapt(file, { id: job.note.id, keep });
   const f = fs.openSync(file, 'r+');
   try { fs.fsyncSync(f); } finally { fs.closeSync(f); }
   // Ricontata: ogni file c'è, della dimensione giusta, e niente di più. Database e chiave li ricontrolla anche il server prima di chiedere lo scambio
@@ -308,6 +313,41 @@ async function prepare(job) {
   });
   if (!whole) throw new Refused('incomplete');
   await send({ prepared: { modulesOff, passwords: choice.passwords, sizes } });
+}
+
+// ---- Per ripristina_backup.ps1 ----
+
+/** Moduli accesi nei dati di adesso, che non si toccano. Nessuno se il database manca o non si legge: allora tornano tutti spenti. */
+function modulesOnIn(data, work) {
+  const file = path.join(data, 'wattly.db');
+  const copy = path.join(work, 'dati_di_adesso.db');
+  try {
+    if (!stat(file)?.isFile() || stat(`${file}-journal`)?.size) return [];
+    // Wattly chiuso di colpo: le ultime scelte sono ancora nel file -wal, e per leggerle si apre una copia
+    const pending = Boolean(stat(`${file}-wal`)?.size);
+    if (pending) for (const end of ['', '-wal']) fs.copyFileSync(file + end, copy + end);
+    const db = pending ? new DatabaseSync(copy) : openCopy(file);
+    try { return db.prepare('SELECT id FROM modules WHERE enabled = 1').all().map((m) => m.id); } finally { db.close(); }
+  } catch { return []; } finally { for (const end of ['', '-wal', '-shm']) fs.rmSync(copy + end, { force: true }); }
+}
+
+/** Ciò che la pagina fa con `prepare`, dopo che lo script ha copiato database e file. */
+function finishScript(target, data) {
+  const modules = path.join(target, 'moduli');
+  for (const f of ['package.json', path.join('node_modules', 'wattly')]) fs.rmSync(path.join(modules, f), { recursive: true, force: true }); // REWRITTEN
+  const keep = trusted(modules, path.join(data, 'moduli'), modulesOnIn(data, target));
+  const file = path.join(target, 'wattly.db');
+  fs.chmodSync(file, 0o666); // una copia di sola lettura non si potrebbe scrivere
+  return adapt(file, { id: crypto.randomUUID(), keep });
+}
+
+if (process.argv[2] === 'script') {
+  let said;
+  try { said = { modulesOff: finishScript(process.argv[3], process.argv[4]) }; } catch (e) {
+    said = { error: e instanceof Refused ? 'questa copia non accetta le modifiche che servono per ripristinarla: sceglierne un\'altra' : e.message };
+  }
+  // Solo caratteri semplici: PowerShell 5.1 leggerebbe male gli accenti
+  console.log(JSON.stringify(said).replace(/[^ -~]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`));
 }
 
 process.once('message', (job) => {
