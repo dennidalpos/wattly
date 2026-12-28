@@ -31,6 +31,9 @@ dist/
 *.tsbuildinfo
 /installer/out/
 
+# Setup scaricati o compilati
+/setup/
+
 # Sistema ed editor
 Thumbs.db
 desktop.ini
