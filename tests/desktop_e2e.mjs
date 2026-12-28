@@ -28,6 +28,11 @@ const { check } = t;
 const PORT = 3500;
 const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_finestra_'));
 const PROGRAM = path.join(ROOT, 'programma');
+/**
+ * Copia a parte per chi prova Wattly.exe: `--chiudi` aspetta che quello del suo programma sia libero, e con una cartella sola le altre parti,
+ * che girano insieme, aspetterebbero questo.
+ */
+const PACKAGE = path.join(ROOT, 'pacchetto');
 const pause = (ms) => new Promise((r) => { setTimeout(r, ms); });
 /** I tempi servono solo a non aspettare per sempre: il PC di GitHub è molto più lento di quello di chi sviluppa. */
 const until = async (what, fn, seconds = 180) => {
@@ -63,6 +68,10 @@ async function buildProgram() {
   fs.mkdirSync(path.join(PROGRAM, 'prova'));
   fs.writeFileSync(path.join(PROGRAM, 'prova', 'package.json'), JSON.stringify({ name: 'wattly', version: '0.0.0', main: 'spia.mjs' }));
   fs.writeFileSync(path.join(PROGRAM, 'prova', 'spia.mjs'), SPY);
+  fs.mkdirSync(PACKAGE);
+  for (const d of ['node', 'scripts', 'desktop', 'wattly.ico']) fs.cpSync(path.join(PROGRAM, d), path.join(PACKAGE, d), { recursive: true });
+  for (const d of ['server', 'web']) fs.symlinkSync(path.join(APP, d), path.join(PACKAGE, d), 'junction');
+  fs.renameSync(path.join(PROGRAM, 'electron'), path.join(PACKAGE, 'electron'));
 }
 
 /** Gira in electron.exe prima del programma: niente finestre, niente programmi esterni, e un canale con la prova. */
@@ -128,7 +137,7 @@ P.window = await import('../desktop/finestra.mjs');`;
 // ---------------- Un avvio ----------------
 
 /** Una cartella %LOCALAPPDATA% finta, con gli avvii che la usano. */
-function place(name, port = PORT) {
+function place(name, port = PORT, program = PROGRAM) {
   const LOCAL = path.join(ROOT, name);
   const DATA = path.join(LOCAL, 'Wattly', 'data');
   fs.mkdirSync(path.join(LOCAL, 'Wattly'), { recursive: true });
@@ -174,7 +183,7 @@ function place(name, port = PORT) {
   return {
     LOCAL, DATA, env, base, health, start, port,
     script: (...args) => {
-      const p = spawn(path.join(PROGRAM, 'node', 'node.exe'), [path.join(PROGRAM, 'scripts', 'windows', 'avvia_installato.mjs'), ...args], { env, stdio: 'ignore' });
+      const p = spawn(path.join(program, 'node', 'node.exe'), [path.join(program, 'scripts', 'windows', 'avvia_installato.mjs'), ...args], { env, stdio: 'ignore' });
       return new Promise((resolve) => { p.once('exit', (code) => { resolve({ code, at: Date.now() }); }); });
     },
     /** Quello che il programma ha detto o chiesto, anche dopo che è uscito. */
@@ -193,7 +202,7 @@ const endAll = () => {
 };
 async function cleanUp() {
   endAll();
-  for (const d of ['server', 'web']) try { fs.unlinkSync(path.join(PROGRAM, d)); } catch { /* non creato */ }
+  for (const p of [PROGRAM, PACKAGE]) for (const d of ['server', 'web']) try { fs.unlinkSync(path.join(p, d)); } catch { /* non creato */ }
   await removeData(ROOT);
 }
 for (const s of ['SIGINT', 'SIGBREAK', 'SIGTERM', 'SIGHUP']) process.once(s, () => { void cleanUp().finally(() => { process.exit(1); }); });
@@ -488,7 +497,8 @@ async function problems() {
   await app.answer(0);
   await app.loaded();
   check(true, 'liberata la porta, «Riprova» lo accende');
-  check((await w.script('--chiudi')).code === 0 && (await app.exited).code === 0, 'chiusura dall\'installatore senza modifiche in sospeso: nessuna domanda');
+  const codes = [(await w.script('--chiudi')).code, (await app.exited).code];
+  check(codes.join() === '0,0', 'chiusura dall\'installatore senza modifiche in sospeso: nessuna domanda', JSON.stringify(codes));
 
   // Acceso in un altro modo sugli stessi dati
   const black = w.script('--senza-browser');
@@ -870,8 +880,8 @@ async function troubles() {
 
 /** Wattly.exe come arriva a chi installa: nome, funzioni spente, niente comandi da fuori. */
 async function packaged() {
-  const w = place('pacchetto', PORT + 4);
-  const EXE = path.join(PROGRAM, 'electron', 'Wattly.exe');
+  const w = place('confezionato', PORT + 4, PACKAGE);
+  const EXE = path.join(PACKAGE, 'electron', 'Wattly.exe');
   const data = fs.readFileSync(EXE);
   const at = data.indexOf('dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX') + 34;
   check(data.toString('latin1', at, at + 9) === '010000001', 'Wattly.exe: funzioni che non servono spente', data.toString('latin1', at, at + 9));
@@ -880,8 +890,8 @@ async function packaged() {
   check(info[0] === `Wattly|Wattly|${version}` && info.length === 2, 'Wattly.exe: nome e versione nelle proprietà', info.join(' '));
   // Il centro dell'icona di Wattly: con quella di Electron, o con nessuna, ha un altro colore
   check(info[1] === 'ffffd230', 'Wattly.exe: ha l\'icona di Wattly', info[1]);
-  const left = fs.readdirSync(path.join(PROGRAM, 'electron', 'locales')).concat(fs.readdirSync(path.join(PROGRAM, 'electron', 'resources')));
-  check(left.join() === 'en-US.pak,it.pak,app' && ['LICENSE', 'LICENSES.chromium.html'].every((f) => fs.existsSync(path.join(PROGRAM, 'electron', f))), 'Wattly.exe: solo le lingue che servono, nessuna applicazione di prova, licenze presenti', left.join());
+  const left = fs.readdirSync(path.join(PACKAGE, 'electron', 'locales')).concat(fs.readdirSync(path.join(PACKAGE, 'electron', 'resources')));
+  check(left.join() === 'en-US.pak,it.pak,app' && ['LICENSE', 'LICENSES.chromium.html'].every((f) => fs.existsSync(path.join(PACKAGE, 'electron', f))), 'Wattly.exe: solo le lingue che servono, nessuna applicazione di prova, licenze presenti', left.join());
 
   const mark = path.join(w.LOCAL, 'entrato');
   const bad = path.join(w.LOCAL, 'entra.cjs');
