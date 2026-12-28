@@ -2,6 +2,7 @@
 import { activeModules } from '../../plugins/index.js';
 import type { PortalConnector, PortalSyncJob } from '../../plugins/types.js';
 import { sqlite } from '../../db/connection.js';
+import { automaticsPaused } from '../system/restore-outcome.js';
 import { dueAccounts } from './portal-schedule.js';
 
 /** Oltre questo tempo un aggiornamento non si aspetta più: gli altri accessi non restano fermi per lui. */
@@ -42,7 +43,7 @@ export function startPortalScheduler(): void {
     if (!connector) continue;
     let ticking = false; // un giro lungo non si accavalla con il successivo
     const tick = async () => {
-      if (ticking) return;
+      if (ticking || automaticsPaused()) return;
       ticking = true;
       try { await updateDue(connector); } catch (e) { console.error('[AutoSync]', (e as Error).message); } finally { ticking = false; }
     };

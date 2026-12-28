@@ -85,7 +85,7 @@ function updateDatabase({ version, pending }: { version: number; pending: boolea
     const reason = (((e as Error).cause ?? e) as Error).message;
     throw new StartupStop(`L'aggiornamento dei dati dalla versione ${version} alla ${LATEST_VERSION} non è riuscito: ${reason}. Wattly non parte e i dati sono com'erano prima.
 Installare di nuovo la versione di prima di Wattly, oppure chiedere assistenza allegando il registro (cartella ${path.join(DATA_DIR, 'logs')}).
-La copia dei dati fatta prima dell'aggiornamento è nella cartella ${UPDATE_COPIES_DIR}; i passi sono nel README, «Passare a una versione nuova con i propri dati».`);
+La copia dei dati fatta prima dell'aggiornamento è nella cartella ${UPDATE_COPIES_DIR}; i passi sono nel README, «Passare a una versione nuova con i propri dati».`, { cause: e });
   }
 }
 

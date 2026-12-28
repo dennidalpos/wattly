@@ -125,7 +125,11 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
   takes the backups with it. It must be a full path outside the data folder. A file that cannot be read is reported and does not stop the others from being copied. A database copy interrupted halfway does not count and does not remove the good ones. Database files you put in its `db` folder yourself are neither counted nor removed. If the installation has
   private folders outside Git (`server/src/private`, `tests/private`, `docs/private`, `documentazione`), they are copied to `privato/<date>` on the days they change.
 - **Who can download them**: the *Backups* permission gives access to the whole database, so to the data of all clients: give it only to those who may see them.
-- **Restore**: with Wattly stopped, run `scripts/windows/ripristina_backup.ps1 -Backup "<backup folder>"` (`-Elenco` lists the copies; without a choice it
+- **Restore from the page**: in **Settings → Backups → Restore a backup**, only for the Administrator and with their password. Choose a backup from the folder set there, or from
+  another one on the PC Wattly runs on by typing its path. Wattly first saves the current data, then restarts with those of the backup and everyone signs in again.
+  The previous data stay next to them, in `data_prima_del_ripristino_<date>`; if the backup does not open they come back by themselves. Email notices and automatic portal readings
+  wait until the Administrator has read the outcome. A module stays on only if it is on now and has the same files in the backup: the others come back turned off. To go back, restore the backup made just before. The backup folder and the HTTPS certificate stay as they are now.
+- **Restore without the page**, when Wattly does not open: with Wattly stopped, run `scripts/windows/ripristina_backup.ps1 -Backup "<backup folder>"` (`-Elenco` lists the copies; without a choice it
   uses the latest). The current `data` folder is not deleted: it is renamed `data_prima_del_ripristino_<date>`,
   only once the copy is complete. Unusable database copies are skipped, and the script says so.
   If the restore is interrupted (a power cut, for example), run the same command again: while the `data` folder is missing, Wattly does not start and says so.
@@ -141,7 +145,7 @@ Data from an earlier version opens in the new one: at the first start Wattly upd
 
 1. In **Settings → Backups** press *Back up now* and check that it ends without errors.
 2. Close Wattly and install the new version. On the same PC the data stays where it is: there is nothing to restore.
-3. Only on another PC, or on an empty installation: restore the backup with the script above, before starting.
+3. Only on another PC, or on an empty installation: restore the backup from the page, giving its folder, or with the script above before starting.
 4. Start it and check that all clients and contracts are there.
 
 Before updating data already in use, Wattly saves a copy of the database by itself in `data/copie_aggiornamento`, with the date, time and database version in the name

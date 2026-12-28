@@ -6,6 +6,7 @@ import { inTransaction, PORTAL_FILES_DIR, sqlite } from '../db/connection.js';
 import { LIKE_TEXT, likeContains } from '../db/like.js';
 import { type AuthUser, canAccessAll, HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
 import { contentDisposition } from '../middleware/security.js';
+import { automaticsPaused } from '../services/system/restore-outcome.js';
 import { encryptSecret } from '../services/system/secrets.js';
 import { connectorOf, readableAdapters } from '../plugins/index.js';
 import { connectorFor, isKnownAdapter, isUpdating, jobOf, MODULE_OFF, moduleOfAdapter } from '../services/portals/connectors.js';
@@ -37,6 +38,7 @@ function publicJob(userId: number, portalId: number) {
 // Stato portali + account dell'utente corrente
 portalRouter.get('/', (req, res) => {
   const user = req.user!;
+  const paused = automaticsPaused();
   const portals = listPortals(true).map((p) => {
     const a = getAccount(user.id, p.id);
     const run = lastRun(user.id, p.id);
@@ -49,7 +51,7 @@ portalRouter.get('/', (req, res) => {
       /** C'è un modulo acceso che lo legge: senza, i dati già letti restano ma non si aggiornano */
       moduleOn: Boolean(connectorOf(p.adapter)),
       schedule: scheduleOf(p),
-      nextSyncAt: connectorOf(p.adapter) ? nextRunFor(p, a)?.toISOString() ?? null : null,
+      nextSyncAt: connectorOf(p.adapter) && !paused ? nextRunFor(p, a)?.toISOString() ?? null : null,
       account: a
         ? {
             username: a.username,
@@ -67,7 +69,7 @@ portalRouter.get('/', (req, res) => {
     };
   });
   const readers = readableAdapters();
-  res.json({ portals, connector: readers.length > 0, readers });
+  res.json({ portals, connector: readers.length > 0, readers, paused });
 });
 
 const accountSchema = z.object({

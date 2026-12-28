@@ -4,6 +4,7 @@ import { api, fieldErrorOf, type FieldError } from '../../api/client';
 import { Notice, Checkbox, Button, Field, Input, Select, useToast, CardHeader, cardClass } from '../../components/ui';
 import { useDownload } from '../../components/files/useDownload';
 import { locale, tr } from '../../i18n';
+import { RestoreSection } from './RestoreSection';
 
 interface BackupResult {
   at: string; ok: boolean; dir: string; dbFile?: string; dbBytes?: number;
@@ -61,7 +62,7 @@ export function BackupSettingsPage() {
   return (
     <div className="space-y-5 max-w-3xl text-sm">
       <section className={cardClass}>
-        <CardHeader title={tr('Ultima copia di sicurezza')} info={tr('Per ripristinare una copia usa ripristina_backup.ps1 a gestionale spento.')} />
+        <CardHeader title={tr('Ultima copia di sicurezza')} />
         <div className="p-4 space-y-3">
           {last ? (
             <Notice tone={last.ok ? 'success' : 'error'} title={<>{last.ok ? tr('Riuscita') : tr('Non riuscita')} · {when(last.at)} · {tr(last.trigger)}</>}>
@@ -114,6 +115,8 @@ export function BackupSettingsPage() {
           </Button>
         </div>
       </form>
+
+      <RestoreSection dir={status.dir} />
     </div>
   );
 }

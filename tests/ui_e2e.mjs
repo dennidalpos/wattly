@@ -3202,6 +3202,17 @@ try {
           })()`);
           check(whole && wide, `PDA a ${width} px: l'affiliazione della pratica si legge per intero`, JSON.stringify([whole, wide]));
         }
+        // Anche questa richiesta dice con quali dati è stata aperta la pagina: dopo un ripristino il cliente può essere un altro
+        await p.eval(`(() => { const real = window.fetch; window.fetch = async (url, o) => {
+          if (!String(url).includes('/api/pda/fill')) return real(url, o);
+          window.__sent = new Headers(o.headers).get('X-Wattly-Data') ?? 'manca';
+          return new Response('{"error":"fermata di prova"}', { status: 400 });
+        }; })()`);
+        await p.click('button', 'Anteprima');
+        await p.until("window.__sent || !!document.querySelector('dialog[open]')", 'anteprima chiesta');
+        if (!(await p.eval('window.__sent'))) await p.click('button', 'Genera comunque');
+        await p.until('window.__sent', 'richiesta del PDF');
+        check(await p.eval("window.__sent === '0'"), 'PDA: la richiesta del PDF dice con quali dati è stata aperta la pagina', await p.eval('window.__sent'));
 
         // Una pratica vecchia di un cliente che ne ha molte: la proposta arriva lo stesso
         for (let i = 0; i < 31; i++) await contractOf({ commodity: 'LUCE' });

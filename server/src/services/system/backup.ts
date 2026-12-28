@@ -65,6 +65,21 @@ export function backupDirProblem(dir: string): string | null {
 
 let running = false;
 
+/** Copia che si sta ripristinando: nessuna rotazione la toglie, e la copia giornaliera aspetta. */
+let restoring: string | null = null;
+export const holdForRestore = (copy: string | null): void => { restoring = copy; };
+
+/**
+ * La chiave di un'altra installazione nella stessa cartella (PC cambiato, dati ripristinati da altrove) decifra le password delle copie di prima:
+ * si mette accanto con la data, invece di sostituirla. Nomi letti anche da restore-worker.mjs.
+ */
+function copyKey(key: string, dir: string) {
+  const target = path.join(dir, '.secret.key');
+  fs.mkdirSync(dir, { recursive: true });
+  if (fs.existsSync(target) && !fs.readFileSync(target).equals(fs.readFileSync(key))) fs.renameSync(target, path.join(dir, `.secret_${stamp()}.key`));
+  fs.copyFileSync(key, target);
+}
+
 export function stamp(d = new Date()) {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
@@ -76,6 +91,15 @@ const snapshotDay = (file: string) => path.basename(file).slice(0, 17);
 function sameFile(s: string, d: string): boolean {
   const ss = fs.statSync(s);
   try { const ds = fs.statSync(d); return ds.size === ss.size && Math.abs(ds.mtimeMs - ss.mtimeMs) < 2000; } catch { return false; /* manca */ }
+}
+
+/**
+ * Lo stesso file, anche se il percorso è scritto in un altro modo: maiuscole, nomi brevi, collegamenti, dischi di rete. Nel dubbio sì: qui
+ * serve a non eliminarlo.
+ */
+function sameOnDisk(a: string, b: string): boolean {
+  const real = (p: string) => (process.platform === 'win32' ? fs.realpathSync.native(p).toLowerCase() : fs.realpathSync.native(p));
+  try { return real(a) === real(b); } catch { return true; }
 }
 
 interface Copied { copied: number; checked: number; failed: string[] }
@@ -165,10 +189,7 @@ export function runBackup(trigger = 'manuale'): BackupResult {
 
     // 2. Chiave di cifratura
     const key = path.join(DATA_DIR, '.secret.key');
-    if (fs.existsSync(key)) {
-      fs.mkdirSync(path.join(dir, 'chiave'), { recursive: true });
-      fs.copyFileSync(key, path.join(dir, 'chiave', '.secret.key'));
-    }
+    if (fs.existsSync(key)) copyKey(key, path.join(dir, 'chiave'));
 
     // 3. File (copia incrementale)
     const acc: Copied = { copied: 0, checked: 0, failed: [] };
@@ -183,6 +204,8 @@ export function runBackup(trigger = 'manuale'): BackupResult {
     const keep = Math.max(1, getSettings().backupKeep);
     const snaps = fs.readdirSync(path.join(dir, 'db')).filter((f) => SNAPSHOT_RE.test(f)).sort();
     for (const old of snaps.slice(0, Math.max(0, snaps.length - keep))) {
+      // Per un ripristino servono tutte e due: quella scelta, e quella appena fatta anche se altre hanno una data più avanti
+      if (restoring && [restoring, dbFile].some((f) => sameOnDisk(f, path.join(dir, 'db', old)))) continue;
       fs.unlinkSync(path.join(dir, 'db', old));
       result.removedSnapshots++;
     }
@@ -228,7 +251,7 @@ export function startBackupScheduler() {
   const tick = () => {
     try {
       const s = getSettings();
-      if (!s.backupEnabled) return;
+      if (!s.backupEnabled || restoring) return;
       const now = new Date();
       if (now.getHours() < s.backupHour) return;
       const todayAt = new Date(now.getFullYear(), now.getMonth(), now.getDate(), s.backupHour).toISOString();

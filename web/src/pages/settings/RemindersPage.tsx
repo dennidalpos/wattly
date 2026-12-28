@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Save, Send } from 'lucide-react';
 import { api, fieldErrorOf, type FieldError } from '../../api/client';
+import { PausedNotice } from '../../components/layout/RestoreOutcomeNotice';
 import { Notice, Button, CardHeader, Checkbox, Field, Input, LoadError, PageSkeleton, Select, cardClass, useFormSnapshot, useToast } from '../../components/ui';
 import { locale, tr } from '../../i18n';
 
 interface MailSettings { enabled: boolean; hour: number; host: string; port: number; security: 'ssl' | 'starttls' | 'none'; user: string; from: string; appUrl: string }
 interface Run { at: string; ok: boolean; sent: number; items: number; withoutEmail: string[]; error?: string }
-interface Status { settings: MailSettings & { hasPassword: boolean }; last: Run | null; preview: Array<{ name: string; hasEmail: boolean; items: number }> }
+interface Status { settings: MailSettings & { hasPassword: boolean }; last: Run | null; preview: Array<{ name: string; hasEmail: boolean; items: number }>; paused: boolean }
 
 /** Porta abituale di ogni tipo di cifratura: si propone quando si cambia la scelta. */
 const PORTS = { ssl: 465, starttls: 587, none: 25 };
@@ -71,6 +72,7 @@ export function RemindersPage() {
 
   return (
     <div className="space-y-4 max-w-3xl">
+      {status.paused && status.settings.enabled && <PausedNotice title={tr('Avvisi automatici in pausa dopo un ripristino')} />}
       <form onSubmit={save} className={cardClass}>
         <CardHeader
           title={tr('Avvisi delle scadenze per email')}

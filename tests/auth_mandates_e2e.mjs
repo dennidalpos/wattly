@@ -32,7 +32,7 @@ try {
   check(l.status === 200 && l.body.user.mustChangePassword === true, 'first login: password change required');
 
   // Every API mounted by the server, called directly: only the account pages answer
-  const mounted = [...fs.readFileSync(path.join(APP, 'server', 'src', 'index.ts'), 'utf8').matchAll(/app\.use\('(\/api\/[\w-]+)', \w+Router\)/g)].map((m) => m[1]).filter((p) => p !== '/api/auth');
+  const mounted = [...fs.readFileSync(path.join(APP, 'server', 'src', 'server.ts'), 'utf8').matchAll(/app\.use\('(\/api\/[\w-]+)', \w+Router\)/g)].map((m) => m[1]).filter((p) => p !== '/api/auth');
   const blocked = async (who, label) => {
     const open = [];
     for (const p of [...mounted, '/api/dashboard/today', '/API/clients', '/api/clients/']) {

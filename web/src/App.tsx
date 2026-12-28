@@ -55,6 +55,7 @@ const SourcesPage = lazy(() => import('./pages/settings/SourcesPage').then((m) =
 import { TabHub, tabTo, type HubTab } from './components/layout/TabHub';
 import { ForcedPasswordChange } from './components/layout/ChangePasswordForm';
 import { TopBar } from './components/layout/TopBar';
+import { RestoreOutcomeNotice } from './components/layout/RestoreOutcomeNotice';
 import { ServerNotice } from './components/layout/ServerNotice';
 import { ContactDialogProvider } from './components/records/ContactDialog';
 import { AddressMapProvider } from './components/address/AddressMap';
@@ -301,6 +302,7 @@ function Shell() {
           <TopBar user={{ name: user.fullName, role: roleName }} onMenu={() => setNavOpen(true)} onSearch={() => setSearchOpen(true)} onLogout={logout} />
 
           <MainArea>
+            <RestoreOutcomeNotice />
             <ErrorBoundary resetKey={location.pathname}>
             <Suspense fallback={<PageSkeleton />}>
             <ScopedPages>

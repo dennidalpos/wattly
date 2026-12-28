@@ -47,17 +47,32 @@ export const SERVER_LOST_EVENT = 'wattly:server-lost';
 /** Evento della finestra quando il server ha accettato di riavviarsi; `detail` è l'`instance` di quello che si chiude. */
 export const RESTARTING_EVENT = 'wattly:restarting';
 
+/** Evento della finestra quando i dati del server non sono più quelli con cui è stata aperta la pagina: è stata ripristinata una copia. */
+export const DATA_RESTORED_EVENT = 'wattly:data-restored';
+/** Evento della finestra quando avvisi email e letture automatiche, fermi dopo un ripristino, sono stati fatti ripartire da qui. */
+export const AUTOMATICS_RESUMED_EVENT = 'wattly:automatics-resumed';
+/** Da quale ripristino vengono i dati di questa pagina: torna al server con ogni salvataggio, che con dati diversi non si fa. */
+let dataId = '';
+let restored = false;
+export const dataRestored = (): boolean => restored;
+function seeData(res: Response): Response {
+  const now = res.headers.get('X-Wattly-Data');
+  if (now && !dataId) dataId = now;
+  if (now && now !== dataId && !restored) { restored = true; window.dispatchEvent(new Event(DATA_RESTORED_EVENT)); }
+  return res;
+}
+
 /** Identità del server che risponde adesso: cambia a ogni avvio. Null se non risponde. */
 export async function serverInstance(): Promise<string | null> {
   try {
-    const r = await fetch('/api/health', { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    const r = seeData(await fetch('/api/health', { cache: 'no-store', signal: AbortSignal.timeout(5000) }));
     return r.ok ? ((await r.json()) as { instance: string }).instance : null;
   } catch { return null; }
 }
 
 /** `fetch` che, se il server non risponde, lo dice con parole comprensibili invece di «Failed to fetch». */
 export async function request(url: string, options: RequestInit): Promise<Response> {
-  try { return await fetch(url, options); } catch (e) {
+  try { return seeData(await fetch(url, options)); } catch (e) {
     if (!(e instanceof TypeError)) throw e; // richiesta annullata dalla pagina
     window.dispatchEvent(new Event(SERVER_LOST_EVENT));
     throw new Error(tr('Wattly non risponde: forse si sta riavviando. Riprova tra qualche secondo.'), { cause: e });
@@ -79,8 +94,10 @@ async function errorOf(res: Response, fallback: string): Promise<ApiError> {
 /** Portale o mandato scelto nella barra in alto, inviato con ogni richiesta: lo usa solo chi mostra pratiche, provvigioni e moduli. */
 let dataScope = '';
 export function setDataScope(scope: string): void { dataScope = scope; }
-const baseHeaders = (isFormData: boolean): Record<string, string> => ({
+/** Intestazioni di ogni richiesta: chi usa `request` da sé le mette tutte, altrimenti salverebbe anche su dati ripristinati nel frattempo. */
+export const baseHeaders = (isFormData = false): Record<string, string> => ({
   'X-Wattly-Lang': lang,
+  ...(dataId ? { 'X-Wattly-Data': dataId } : {}),
   ...(dataScope ? { 'X-Wattly-Scope': dataScope } : {}),
   ...(isFormData ? {} : { 'Content-Type': 'application/json' })
 });

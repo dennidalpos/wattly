@@ -10,6 +10,7 @@ import nodemailer, { type Transporter } from 'nodemailer';
 import { sqlite } from '../../db/connection.js';
 import { decryptSecret, encryptSecret } from './secrets.js';
 import { endingMandates, endingRecordFiles } from '../suppliers/supplier-info.js';
+import { automaticsPaused } from './restore-outcome.js';
 import { getSettings } from './settings.js';
 import { localDay, localDayOf } from '../../../../shared/src/local-day.js';
 
@@ -229,7 +230,7 @@ export function startReminderScheduler() {
   const tick = async () => {
     try {
       const s = getMailSettings();
-      if (!s.enabled || new Date().getHours() < s.hour) return;
+      if (!s.enabled || new Date().getHours() < s.hour || automaticsPaused()) return;
       const last = lastReminders();
       if (last && !last.ok && Date.now() - Date.parse(last.at) < 3600_000) return;
       if (last?.ok && localDayOf(last.at) === localDay()) return;

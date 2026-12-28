@@ -35,6 +35,8 @@ const steps = [
   { name: 'Riavvio chiesto dalle Impostazioni', args: ['tests/restart_e2e.mjs'], expect: 'RIAVVIO E2E: TUTTO OK' },
   { name: 'Riavvio visto dalla pagina', args: ['tests/restart_page_e2e.mjs'], expect: 'PAGINA RIAVVIO E2E: TUTTO OK' },
   { name: 'Ripristino da una copia', args: ['tests/restore_e2e.mjs'], expect: 'RIPRISTINO E2E: TUTTO OK' },
+  { name: 'Ripristino chiesto dalla pagina: server e interruzioni', args: ['tests/restore_server_e2e.mjs'], expect: 'RIPRISTINO DAL SERVER E2E: TUTTO OK' },
+  { name: 'Ripristino chiesto dalla pagina: interfaccia', args: ['tests/restore_page_e2e.mjs'], expect: 'PAGINA RIPRISTINO E2E: TUTTO OK' },
   { name: 'Moduli: accesi, spenti, rotti e aggiornati', args: ['tests/modules_e2e.mjs'], expect: 'MODULI E2E: TUTTO OK' },
   { name: 'Interfaccia nel browser', args: ['tests/ui_e2e.mjs'], expect: 'INTERFACCIA E2E: TUTTO OK' }
 ];

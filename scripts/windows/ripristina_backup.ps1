@@ -5,6 +5,7 @@
 #   .\scripts\windows\ripristina_backup.ps1 -Backup "D:\backup_wattly" -Elenco         -> mostra le copie disponibili
 # Versione installata (Setup.exe): lo script è in %LOCALAPPDATA%\Programs\Wattly\scripts\windows e ripristina %LOCALAPPDATA%\Wattly\data.
 # La cartella dati attuale non viene cancellata: viene rinominata in data_prima_del_ripristino_<data>.
+# Da Wattly acceso si può fare anche in Impostazioni > Copie di sicurezza: questo script serve quando Wattly non si apre.
 # Se il ripristino si interrompe (es. manca la corrente) basta rilanciare lo stesso comando prima di avviare Wattly.
 param(
   [Parameter(Mandatory = $true)][string]$Backup,
@@ -61,12 +62,22 @@ function Test-Copia([string]$file) {
 }
 $motivo = @{ danneggiata = 'danneggiata o incompleta'; estranea = 'non è un database di Wattly' }
 
-if (-not $Elenco) {
-  # Stessa porta usata dal gestionale: 3000, o quella indicata con PORT
+# Stessa porta usata dal gestionale: 3000, o quella indicata con PORT. Durante un riavvio la porta è libera, ma chi tiene acceso il server
+# c'è ancora: risponde sul canale che porta il nome della cartella dei dati (scripts/tieni-acceso.mjs)
+function Stop-SeAcceso {
   $porta = if ($env:PORT -as [int]) { [int]$env:PORT } else { 3000 }
-  if (Get-NetTCPConnection -LocalPort $porta -State Listen -ErrorAction SilentlyContinue) {
-    Write-Host "Wattly è in esecuzione (porta $porta): chiuderlo prima del ripristino." -ForegroundColor Red; exit 1
+  $dove = if (Get-NetTCPConnection -LocalPort $porta -State Listen -ErrorAction SilentlyContinue) { "porta $porta" }
+  if (-not $dove) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $nome = -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($data.ToLowerInvariant())) | ForEach-Object { $_.ToString('x2') })
+    $canale = New-Object IO.Pipes.NamedPipeClientStream '.', "wattly-$($nome.Substring(0, 24))", 'InOut'
+    try { $canale.Connect(500); $dove = 'si sta avviando o riavviando' } catch { } finally { $canale.Dispose() } # nessuno risponde: è spento
   }
+  if ($dove) { Write-Host "Wattly è in esecuzione ($dove): chiuderlo prima del ripristino." -ForegroundColor Red; exit 1 }
+}
+
+if (-not $Elenco) {
+  Stop-SeAcceso
   # Ripristino precedente interrotto dopo aver spostato i dati: se la copia nuova è completa si finisce, altrimenti si rimettono i dati di prima
   if (-not (Test-Path $data) -and ((Test-Path $pronti) -or (Test-Path $nuovi))) {
     try {
@@ -118,8 +129,15 @@ if (-not $scelta) { Write-Host "Copia $Copia non trovata (usa -Elenco)" -Foregro
 if ($esito -eq 'parziale') { Write-Host 'Controllo completo della copia non possibile (Node non disponibile o copia occupata): controllate solo intestazione e dimensione.' -ForegroundColor Yellow }
 $stamp = Get-Date -Format 'yyyy-MM-dd_HHmmss'
 Write-Host "Ripristino da: $($scelta.FullName)"
+# Le chiavi di altre installazioni salvate nella stessa cartella (services/system/backup.ts): qui non si può sapere quale è quella di questa copia
+$altre = @(Get-ChildItem (Join-Path $Backup 'chiave') -Filter '.secret_*.key' -Force -ErrorAction SilentlyContinue)
+if ($altre) {
+  Write-Host "Nella cartella chiave, oltre a .secret.key che è quella usata qui, ci sono: $($altre.Name -join ', ')." -ForegroundColor Yellow
+  Write-Host 'Se poi le password dei portali non si leggono, la copia era di una di queste: a Wattly chiuso metterla nella cartella data con il nome .secret.key.' -ForegroundColor Yellow
+}
 $ok = Read-Host 'Confermi? La cartella dati attuale verrà rinominata (non cancellata). Scrivi SI'
 if ($ok -ne 'SI') { Write-Host 'Annullato.'; exit 0 }
+Stop-SeAcceso # acceso nel frattempo
 
 # Si prepara tutto in una cartella accanto e la si scambia alla fine: un ripristino interrotto non lascia mai dati a metà in data
 function Remove-Resti {
@@ -143,6 +161,7 @@ try {
   foreach ($file in Get-ChildItem $nuovi -Recurse -File -Force) {
     try { $f = [IO.File]::Open($file.FullName, 'Open', 'Write', 'ReadWrite, Delete'); try { $f.Flush($true) } finally { $f.Dispose() } } catch [UnauthorizedAccessException] { } # file di sola lettura
   }
+  Stop-SeAcceso # la copia può durare minuti: i resti si tolgono al prossimo ripristino
   Rename-Item $nuovi (Split-Path -Leaf $pronti)
   if (Test-Path $data) { Rename-Item $data (Split-Path -Leaf $precedenti); $spostati = $true; Write-Host "Dati attuali spostati in data_prima_del_ripristino_$stamp" }
   Rename-Item $pronti (Split-Path -Leaf $data)

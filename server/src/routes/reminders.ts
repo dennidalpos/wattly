@@ -2,12 +2,13 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { getMailSettings, lastReminders, reminderPreview, saveMailSettings, sendReminders, sendTestMail } from '../services/system/reminders.js';
+import { automaticsPaused } from '../services/system/restore-outcome.js';
 
 /** Avvisi email delle scadenze: impostazioni della casella, prova e invio (solo chi gestisce le impostazioni). */
 export const remindersRouter = Router();
 remindersRouter.use(requireAuth, requirePermission('settings.manage'));
 
-const status = () => ({ settings: getMailSettings(), last: lastReminders(), preview: reminderPreview() });
+const status = () => ({ settings: getMailSettings(), last: lastReminders(), preview: reminderPreview(), paused: automaticsPaused() });
 
 remindersRouter.get('/', (_req, res) => { res.json(status()); });
 

@@ -115,6 +115,11 @@ try {
     fs.mkdirSync(path.join(PROJECT, left));
     r = prepare(['--forza']);
     t.check(r.code === 1 && r.calls === '' && r.out.includes('ripristina_backup.ps1') && !fs.existsSync(path.join(PROJECT, 'data')), `${left} senza data: non prepara l'avvio e lo dice`, `${r.code} ${r.calls}`);
+    // Chiesto dalla pagina: lo finisce il server
+    fs.writeFileSync(path.join(PROJECT, left, 'ripristino.json'), '{}');
+    r = prepare();
+    t.check(r.code === 0, `${left} chiesto dalla pagina, senza data: si avvia`, r.out);
+    fs.rmSync(path.join(PROJECT, left, 'ripristino.json'));
     fs.mkdirSync(path.join(PROJECT, 'data'));
     r = prepare();
     t.check(r.code === 0, `${left} con i dati al loro posto: si avvia`, r.out);

@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { api } from '../api/client';
+import { api, AUTOMATICS_RESUMED_EVENT } from '../api/client';
 import { tr } from '../i18n';
 
 export interface SyncJobInfo {
@@ -56,6 +56,8 @@ interface PortalCtx {
   readable: PortalInfo[];
   /** Tipi di portale letti dai moduli accesi */
   readers: PortalReader[];
+  /** Letture automatiche ferme dopo un ripristino, finché un amministratore non ne legge l'esito */
+  paused: boolean;
   /** Il primo elenco è arrivato */
   loaded: boolean;
   running: boolean;
@@ -68,6 +70,7 @@ const Ctx = createContext<PortalCtx>({
   portals: [],
   readable: [],
   readers: [],
+  paused: false,
   loaded: false,
   running: false,
   reload: async () => {},
@@ -78,15 +81,17 @@ const Ctx = createContext<PortalCtx>({
 export function PortalProvider({ children }: { children: React.ReactNode }) {
   const [portals, setPortals] = useState<PortalInfo[]>([]);
   const [readers, setReaders] = useState<PortalReader[]>([]);
+  const [paused, setPaused] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [lastFinishedAt, setLastFinishedAt] = useState<string | null>(null);
   const wasRunning = useRef(false);
 
   const reload = useCallback(async () => {
     try {
-      const r = await api<{ portals: PortalInfo[]; readers: PortalReader[] }>('/api/portal');
+      const r = await api<{ portals: PortalInfo[]; readers: PortalReader[]; paused: boolean }>('/api/portal');
       setPortals(r.portals);
       setReaders(r.readers);
+      setPaused(r.paused);
       setLoaded(true);
       const isRunning = r.portals.some((p) => p.job?.status === 'running');
       if (wasRunning.current && !isRunning) setLastFinishedAt(new Date().toISOString());
@@ -99,7 +104,9 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void reload();
     const t = setInterval(reload, running ? 2500 : 60000);
-    return () => clearInterval(t);
+    const onResumed = () => void reload();
+    window.addEventListener(AUTOMATICS_RESUMED_EVENT, onResumed);
+    return () => { clearInterval(t); window.removeEventListener(AUTOMATICS_RESUMED_EVENT, onResumed); };
   }, [reload, running]);
 
   const sync = async (portalId: number, opts: { password?: string; steps?: string[]; forceDocuments?: boolean } = {}) => {
@@ -109,7 +116,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <Ctx.Provider value={{ portals, readable: portals.filter((p) => !p.linkOnly), readers, loaded, running, reload, sync, lastFinishedAt }}>
+    <Ctx.Provider value={{ portals, readable: portals.filter((p) => !p.linkOnly), readers, loaded, running, paused, reload, sync, lastFinishedAt }}>
       {children}
     </Ctx.Provider>
   );

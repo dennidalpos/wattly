@@ -1,5 +1,5 @@
 /**
- * Lavori lunghi da non interrompere con un riavvio. Una chiusura aspetta le richieste in corso, ma al massimo 10 secondi, e non sa di
+ * Lavori lunghi da non interrompere con un riavvio o con un ripristino, che finisce con un riavvio. Una chiusura aspetta le richieste in corso, ma al massimo 10 secondi, e non sa di
  * ciò che continua dopo la risposta. La copia di sicurezza non c'è: `runBackup` occupa il server finché non ha finito, quindi la
  * richiesta di riavvio aspetta da sé. Le ricerche delle posizioni sulla mappa riprendono da sole al prossimo avvio.
  */
@@ -25,7 +25,7 @@ export function refuseDuringLongWork(): void {
     .all() as Array<{ userId: number; portalId: number; name: string }>;
   // Un modulo che non sa dire se sta leggendo (null) non blocca il riavvio: può essere proprio ciò che serve a rimetterlo a posto
   const reading = accounts.find((a) => isUpdating(a.userId, a.portalId));
-  if (reading) throw new HttpError(409, `Wattly sta leggendo i dati del portale «${reading.name}»: riavvialo quando ha finito`);
-  if (imports > 0) throw new HttpError(409, 'È in corso un\'importazione da file: riavvia Wattly quando ha finito');
-  if (sendingReminders()) throw new HttpError(409, 'Wattly sta mandando gli avvisi email: riavvialo tra qualche minuto');
+  if (reading) throw new HttpError(409, `Wattly sta leggendo i dati del portale «${reading.name}»: riprova quando ha finito`);
+  if (imports > 0) throw new HttpError(409, 'È in corso un\'importazione da file: riprova quando è finita');
+  if (sendingReminders()) throw new HttpError(409, 'Wattly sta mandando gli avvisi email: riprova tra qualche minuto');
 }

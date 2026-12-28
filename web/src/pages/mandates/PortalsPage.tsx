@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
+import { PausedNotice } from '../../components/layout/RestoreOutcomeNotice';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { usePortal } from '../../context/PortalContext';
 import { Button, buttonClass, CardHeader, cardClass, EmptyState, IconButton, LoadError, PageSkeleton, useToast } from '../../components/ui';
@@ -10,7 +11,7 @@ import { tr } from '../../i18n';
 
 /** Mandati e portali → Portali: quali portali o CRM esistono, di che tipo sono e quali agenzie li usano. */
 export function PortalsPage() {
-  const { reload: reloadPortals, readers, loaded } = usePortal();
+  const { reload: reloadPortals, readers, loaded, paused } = usePortal();
   const { agencies, reload: reloadMandates } = useMandateData();
   const [portals, setPortals] = useState<PortalAdmin[] | null>(null);
   const [error, setError] = useState('');
@@ -34,6 +35,7 @@ export function PortalsPage() {
   const add = <Button onClick={() => setEdit('new')} variant="primary"><Plus className="w-4 h-4" /> {tr('Nuovo portale')}</Button>;
   return (
     <div className="space-y-4 text-xs">
+      {paused && readers.length > 0 && <PausedNotice title={tr('Letture automatiche dei portali in pausa dopo un ripristino')} />}
       <div className={cardClass}>
         <CardHeader title={tr('Portali e CRM')} count={portals.length} actions={portals.length > 0 && add} />
         {portals.length === 0 ? (

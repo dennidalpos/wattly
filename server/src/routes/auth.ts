@@ -5,6 +5,7 @@ import { db, sqlite } from '../db/connection.js';
 import { sessions, users } from '../db/schema.js';
 import { completeSetup, hashPassword, INITIAL_PASSWORD, setupPending, verifyPassword } from '../db/init.js';
 import { createSession, deleteSession, requireAuth, SESSION_COOKIE_NAME, tokenHash } from '../middleware/auth.js';
+import { attemptKey, forgetAllFailures, forgetFailures, refuseLocked, registerFailure } from '../middleware/login-attempts.js';
 import { isThisPc } from '../middleware/this-pc.js';
 import { getOrgLogo, getSettings } from '../services/system/settings.js';
 import { permissionsOfRole } from '../services/system/permissions.js';
@@ -16,35 +17,7 @@ const loginSchema = z.object({
   password: z.string().min(1)
 });
 
-// Protezione da tentativi ripetuti: dopo MAX_FAILURES errori in FAILURE_WINDOW_MS blocco per LOCK_MS (per IP + utente)
-const MAX_FAILURES = 5;
-const FAILURE_WINDOW_MS = 15 * 60 * 1000;
-const LOCK_MS = 15 * 60 * 1000;
-const failures = new Map<string, { count: number; first: number; lockedUntil: number }>();
 const DUMMY_HASH = hashPassword('dummy-password-for-timing');
-
-function lockedForSeconds(key: string): number {
-  const f = failures.get(key);
-  if (!f) return 0;
-  const now = Date.now();
-  if (f.lockedUntil > now) return (f.lockedUntil - now) / 1000;
-  if (now - f.first > FAILURE_WINDOW_MS) failures.delete(key);
-  return 0;
-}
-
-function registerFailure(key: string): void {
-  const now = Date.now();
-  const f = failures.get(key);
-  if (!f || now - f.first > FAILURE_WINDOW_MS) {
-    failures.set(key, { count: 1, first: now, lockedUntil: 0 });
-  } else {
-    f.count += 1;
-    if (f.count >= MAX_FAILURES) f.lockedUntil = now + LOCK_MS;
-  }
-  if (failures.size > 5000) {
-    for (const [k, v] of failures) if (now - v.first > FAILURE_WINDOW_MS && v.lockedUntil < now) failures.delete(k);
-  }
-}
 
 /** Regola della password scelta da chi entra, al primo avvio e quando la cambia. */
 const chosenPassword = z.string().min(8);
@@ -107,12 +80,8 @@ authRouter.post('/login', async (req, res, next) => {
       return;
     }
     const login = parsed.data.login.toLowerCase();
-    const throttleKey = `${req.ip}|${login.slice(0, 200)}`;
-    const wait = lockedForSeconds(throttleKey);
-    if (wait > 0) {
-      res.status(429).json({ error: `Troppi tentativi falliti: riprova tra ${Math.ceil(wait / 60)} minuti` });
-      return;
-    }
+    const throttleKey = attemptKey(req, login);
+    refuseLocked(throttleKey);
     const rows = await db
       .select()
       .from(users)
@@ -126,7 +95,7 @@ authRouter.post('/login', async (req, res, next) => {
       res.status(401).json({ error: 'Utente o password non corretti' });
       return;
     }
-    failures.delete(throttleKey);
+    forgetFailures(throttleKey);
     if (!u.active) {
       res.status(403).json({ error: 'Utente disabilitato: contatta l\'amministratore' });
       return;
@@ -163,7 +132,7 @@ authRouter.post('/setup', async (req, res, next) => {
     }
     const id = completeSetup(parsed.data);
     if (id === null) { next(); return; }
-    failures.clear(); // tentativi fatti quando nessuna password poteva entrare: non devono bloccare chi l'ha appena scelta
+    forgetAllFailures(); // tentativi fatti quando nessuna password poteva entrare: non devono bloccare chi l'ha appena scelta
     const [u] = await db.select().from(users).where(eq(users.id, id)).limit(1);
     await signIn(req, res, u);
   } catch (err) {

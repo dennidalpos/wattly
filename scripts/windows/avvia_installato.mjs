@@ -7,7 +7,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
-import { connectRunning, keepServerOn, text } from '../tieni-acceso.mjs';
+import { connectRunning, keepServerOn, restoreNeedsScript, text } from '../tieni-acceso.mjs';
 
 const APP = path.resolve(import.meta.dirname, '..', '..');
 if (!process.env.LOCALAPPDATA) throw new Error('LOCALAPPDATA non impostata: avvio possibile solo su Windows');
@@ -58,7 +58,7 @@ async function stopRunning() {
 
 /** Ripristino interrotto: come in server/src/db/connection.ts, ma con una finestra, perché quella del server si chiude subito. */
 function warnInterruptedRestore() {
-  if (fs.existsSync(DATA) || !['pronto', 'in_corso'].some((s) => fs.existsSync(`${DATA}_ripristino_${s}`))) return false;
+  if (!restoreNeedsScript(DATA)) return false;
   const script = path.join(APP, 'scripts', 'windows', 'ripristina_backup.ps1');
   warn(text(`Un ripristino si è interrotto e la cartella dei dati manca: Wattly non parte per non crearne una vuota. I dati non sono persi.\n\nRilanciare lo stesso comando di ripristino, poi avviare Wattly:\n${script}`,
     `A restore was interrupted and the data folder is missing: Wattly does not start, so as not to create an empty one. Your data are not lost.\n\nRun the same restore command again, then start Wattly:\n${script}`));

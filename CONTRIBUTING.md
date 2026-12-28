@@ -99,7 +99,7 @@ People update Wattly on the data they work with, or restore a backup made with a
 - Add a check in `server/test/regole.test.ts` that goes back to the previous version, puts data in it and migrates: same rows, same values.
 - Before pushing, open a **copy** of a database that has been in use with the new version and compare the rows of every table, before and after. Turn off portal sync, email notices and
   backups in the copy first (README, *Second copy of the data*). Report only numbers, never its data.
-- A new kind of file in the data folder must also be in the backup and in `scripts/windows/ripristina_backup.ps1` (not `copie_aggiornamento`, which only serves to go back).
+- A new kind of file in the data folder must also be in the backup, in `scripts/windows/ripristina_backup.ps1` and in `server/src/services/system/restore-worker.mjs` (not `copie_aggiornamento`, which only serves to go back).
 
 ## Releases
 

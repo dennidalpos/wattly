@@ -7,8 +7,11 @@
 //                { wattly: 'close', hurry }           chiusura ordinata; con `hurry` in circa 2 secondi (finestra chiusa con la X)
 //   dal server   { wattly: 'listening' }              risponde alle richieste
 //                { wattly: 'reason', text }           perché non parte, da mostrare all'utente
+//                { wattly: 'restoring', on }          prova i dati di una copia appena ripristinata: se esce prima di rispondere si riaccende, e
+//                                                     sarà lui a rimettere quelli di prima (server/src/db/restore-exchange.ts)
 import { fork } from 'node:child_process';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import net from 'node:net';
 
 /** Codice di uscita con cui il server chiede di essere riacceso: non è di Node (1-13), né di un processo terminato (128 e oltre). */
@@ -29,6 +32,19 @@ export const connectRunning = (data) => new Promise((resolve) => {
   s.once('connect', () => resolve(s));
   s.once('error', () => resolve(null));
 });
+
+/**
+ * Manca la cartella dei dati e accanto c'è un ripristino a metà che si finisce solo con lo script: Wattly non parte per non creare un
+ * archivio vuoto. Quelli chiesti dalla pagina hanno dentro ripristino.json, e il server li finisce da solo.
+ */
+export function restoreNeedsScript(data) {
+  if (fs.existsSync(data)) return false;
+  const left = ['pronto', 'in_corso'].map((s) => `${data}_ripristino_${s}`).filter((d) => fs.existsSync(d));
+  return left.length > 0 && !left.some((d) => fs.existsSync(`${d}/ripristino.json`));
+}
+
+/** Avvii di fila con i dati di una copia che non si apre: due prove, poi quello che rimette i dati di prima. Uno in più per sicurezza. */
+const RESTORE_STARTS = 4;
 
 /**
  * Accende il server (`entry`) e lo tiene acceso. `onListening` è chiamata ogni volta che risponde: `restarted` dopo un riavvio.
@@ -58,14 +74,16 @@ export async function keepServerOn({ entry, data, onListening = () => {}, ...opt
   for (const s of ['SIGINT', 'SIGBREAK', 'SIGTERM']) process.on(s, () => { close(); });
   process.on('SIGHUP', () => { close(true); });
 
-  const turnOn = (restarted) => {
+  const turnOn = (restarted, attempt = 1) => {
     let listening = false;
+    let restoring = false;
     let reason = '';
     const started = fork(entry, [], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'], ...options });
     child = started;
     started.on('message', (m) => {
       if (m?.wattly === 'listening') { listening = true; onListening({ restarted }); }
       if (m?.wattly === 'reason') reason = String(m.text);
+      if (m?.wattly === 'restoring') restoring = Boolean(m.on);
     });
     started.once('error', (e) => { if (started.pid === undefined) done({ code: 1, reason: e.message }); });
     // `close` e non `exit`: arriva dopo l'ultimo messaggio del server
@@ -74,6 +92,11 @@ export async function keepServerOn({ entry, data, onListening = () => {}, ...opt
       if (code === RESTART_CODE && listening && !closing) {
         console.log(text('Wattly riparte.', 'Wattly is restarting.'));
         turnOn(true);
+        return;
+      }
+      if (restoring && !listening && !closing && attempt < RESTORE_STARTS) {
+        console.log(text('I dati della copia non si aprono: Wattly riparte.', 'The data of the backup do not open: Wattly is restarting.'));
+        turnOn(restarted, attempt + 1);
         return;
       }
       // 0xC000013A: Ctrl+C prima che il server potesse ascoltarlo. È una chiusura chiesta, non un errore

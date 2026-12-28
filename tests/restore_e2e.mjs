@@ -132,6 +132,13 @@ const scenarios = {
     check(r.code === 0 && restored(s, 'nuova'), 'database, chiave e file ripristinati, dati di prima conservati', r);
     check(state(s.backup) === copies, 'cartella delle copie non toccata', r);
     check(!/controllate solo/.test(r.out), 'controllo completo eseguito', r);
+    check(!/oltre a .secret.key/.test(r.out), 'una sola chiave: nessun avviso', r);
+  },
+  async 'più chiavi nella cartella delle copie'(sh, check) {
+    const s = setup(sh);
+    fs.writeFileSync(path.join(s.backup, 'chiave', '.secret_2027-01-10_090000.key'), 'di un altro PC');
+    const r = await run(s);
+    check(r.code === 0 && restored(s, 'nuova') && r.out.includes('.secret_2027-01-10_090000.key'), 'si usa .secret.key, e si dice che ce ne sono altre', r);
   },
   async 'versione installata'(sh, check) {
     const s = setup(sh, { installed: true });
@@ -199,6 +206,30 @@ const scenarios = {
     // Senza PORT conta la 3000: qui la risposta di Windows è finta, il gestionale vero non c'entra
     r = await run(s, [], { port: 0, before: `${YES}function global:Get-NetTCPConnection { param($LocalPort, $State) if ($LocalPort -eq 3000) { 'acceso' } }\n` });
     check(r.code === 1 && r.out.includes('porta 3000') && unchanged(s), 'senza PORT si controlla la porta 3000', r);
+  },
+  async 'gestionale che si riavvia, con la porta libera'(sh, check) {
+    // Stesso canale di scripts/tieni-acceso.mjs: vive anche quando il server non risponde
+    const open = (s) => new Promise((resolve, reject) => {
+      const pipe = net.createServer((c) => { c.on('error', () => undefined); c.destroy(); });
+      pipe.once('error', reject);
+      pipe.listen(`\\\\.\\pipe\\wattly-${crypto.createHash('sha256').update(s.data.toLowerCase()).digest('hex').slice(0, 24)}`, () => resolve(pipe));
+    });
+    const s = setup(sh);
+    let pipe = await open(s);
+    let r = await run(s);
+    check(r.code === 1 && /si sta avviando o riavviando/.test(r.out) && unchanged(s), 'si ferma, dati non toccati', r);
+    await new Promise((ok) => { pipe.close(ok); });
+    // Acceso mentre si copia: ci si accorge prima dello scambio
+    const flag = path.join(s.base, 'acceso');
+    const wait = `${YES}function global:Copy-Item { Microsoft.PowerShell.Management\\Copy-Item @args; if ("$args" -like '*uploads*') { Set-Content ${psPath(flag)} 'x'; Start-Sleep 5 } }\n`;
+    const running = run(s, [], { before: wait });
+    for (const end = Date.now() + 80_000; !fs.existsSync(flag) && Date.now() < end;) await new Promise((ok) => { setTimeout(ok, 50); });
+    pipe = await open(s);
+    r = await running;
+    check(r.code === 1 && /si sta avviando o riavviando/.test(r.out) && state(s.data) === s.before && !aside(s).length, 'acceso durante la copia: niente scambio', r);
+    await new Promise((ok) => { pipe.close(ok); });
+    r = await run(s);
+    check(r.code === 0 && restored(s, 'nuova'), 'spento: si ripristina', r);
   },
   async 'interrotto durante la copia'(sh, check) {
     const s = setup(sh);

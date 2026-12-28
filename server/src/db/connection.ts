@@ -2,13 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { drizzle } from 'drizzle-orm/sqlite-proxy';
+import { APP_ROOT, DATA_DIR } from './paths.js';
 import * as schema from './schema.js';
 import { isKnownPortalState, isPayRow, portalGroup } from '../../../shared/src/portal-rows.js';
 
-// Sorgenti: app/server/src/db → app. Compilato: app/server/dist/server/src/db → app/server/dist → app.
-const ROOT_GUESS = path.resolve(import.meta.dirname, '../../..');
-export const APP_ROOT = path.basename(ROOT_GUESS) === 'dist' ? path.resolve(ROOT_GUESS, '../..') : ROOT_GUESS;
-export const DATA_DIR = process.env.APP_DATA_DIR ? path.resolve(process.env.APP_DATA_DIR) : path.join(APP_ROOT, 'data');
+export { APP_ROOT, DATA_DIR };
 export const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
 export const MODULISTICA_DIR = path.join(DATA_DIR, 'modulistica');
 export const TEMPLATES_DIR = path.join(DATA_DIR, 'templates');
@@ -18,7 +16,7 @@ export const MODULES_DIR = path.join(DATA_DIR, 'moduli');
 export const DB_PATH = path.join(DATA_DIR, 'wattly.db');
 
 // Ripristino interrotto tra i due scambi finali: creare qui una cartella vuota farebbe credere persi i dati, e lo script non riprenderebbe più.
-// Stesso controllo in scripts/prepara-avvio.mjs e scripts/windows/avvia_installato.mjs, che lo dicono prima
+// Stesso controllo in scripts/tieni-acceso.mjs, per chi lo dice prima. Un ripristino chiesto dalla pagina lo ha già finito restore-exchange.ts
 if (!fs.existsSync(DATA_DIR) && ['pronto', 'in_corso'].some((s) => fs.existsSync(`${DATA_DIR}_ripristino_${s}`))) {
   console.error('Un ripristino si è interrotto e la cartella dei dati manca: Wattly non parte per non crearne una vuota. I dati non sono persi.');
   console.error('Rilanciare lo stesso comando di ripristino (scripts\\windows\\ripristina_backup.ps1 -Backup "<cartella delle copie>"), poi avviare Wattly.');

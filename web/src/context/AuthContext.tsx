@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { api, PASSWORD_CHANGE_EVENT, type UserInfo } from '../api/client';
+import { api, dataRestored, PASSWORD_CHANGE_EVENT, type UserInfo } from '../api/client';
 import { tr } from '../i18n';
 
 
@@ -81,6 +81,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       method: 'POST',
       body: JSON.stringify({ login: loginName, password })
     });
+    // Pagina rimasta aperta durante un ripristino: riparte con i dati di adesso, altrimenti non potrebbe salvare
+    if (dataRestored()) { window.location.reload(); return; }
     setUser(data.user);
   };
 

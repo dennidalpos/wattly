@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, ExternalLink, Link2, Loader2, RefreshCw, U
 import { api, can } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { fmtDateTime, syncResultText, type PortalInfo, usePortal } from '../../context/PortalContext';
+import { PausedNotice } from '../../components/layout/RestoreOutcomeNotice';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Checkbox, Button, buttonClass, EmptyState, Field, Input, Notice, useToast, useUnsavedChanges, CardHeader, cardClass } from '../../components/ui';
 import { useMandateData } from './data';
@@ -26,7 +27,7 @@ function LinkCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
 
 /** Stato del portale, ultimo e prossimo aggiornamento, e il suo pulsante. Senza password salvata la chiede sul momento, senza nome utente apre le credenziali. */
 function SyncStrip({ p, onCredentials }: { p: PortalInfo; onCredentials: () => void }) {
-  const { sync } = usePortal();
+  const { sync, paused } = usePortal();
   const [askPassword, setAskPassword] = useState(false);
   const [password, setPassword] = useState('');
   const [starting, setStarting] = useState(false);
@@ -54,6 +55,7 @@ function SyncStrip({ p, onCredentials }: { p: PortalInfo; onCredentials: () => v
     : !p.schedule.enabled ? tr('spento per questo portale')
     : !acc.hasSavedPassword ? tr('serve la password salvata')
       : !acc.autoSync ? tr('spento per il tuo accesso')
+        : paused ? tr('in pausa dopo un ripristino')
         : !p.nextSyncAt ? '—'
           : Date.parse(p.nextSyncAt) <= Date.now() ? tr('tra pochi minuti') : fmtDateTime(p.nextSyncAt);
 
@@ -225,7 +227,7 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
 
 /** Mandati e portali → I miei accessi: ogni agente collega il proprio account; qui è scritto cosa fa il gestionale una volta entrato. */
 export function AccessPage() {
-  const { portals } = usePortal();
+  const { portals, paused } = usePortal();
   const { user } = useAuth();
   const { mandates } = useMandateData();
   const usedBy = (id: number) => {
@@ -242,6 +244,7 @@ export function AccessPage() {
   return (
     <div className="grid lg:grid-cols-[3fr_2fr] items-start gap-4">
       <div className="space-y-4 min-w-0">
+        {paused && portals.some((p) => p.moduleOn) && <PausedNotice title={tr('Letture automatiche dei portali in pausa dopo un ripristino')} />}
         {portals.length === 0 && (
           <div className={cardClass}>
             <EmptyState
