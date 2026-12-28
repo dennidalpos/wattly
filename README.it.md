@@ -162,7 +162,7 @@ quelle già in uso tengono il valore che avevano. Aggiornando, le scadenze già 
 ### Diagnostica
 
 - Registro del server: `data/logs/server_AAAA-MM-GG.log` (conservati 30 giorni).
-- Registro attività (chi ha salvato, eliminato, importato, con esito): **Impostazioni → Registro attività** (solo amministratore). Le ricerche sulla mappa non vi compaiono.
+- Registro attività (chi ha salvato, eliminato, importato, con esito): **Impostazioni → Registro attività**. Le ricerche sulla mappa non vi compaiono.
 - Al riavvio il server controlla che la struttura del database corrisponda a quella attesa e lo scrive nel registro.
 
 ## Flusso di lavoro dell'agente
@@ -213,7 +213,7 @@ suoi campi, bollette accanto a ogni fornitura, contratto firmato accanto a ogni 
 file e permette di collegarlo a una fornitura o a una pratica. Un allegato si elimina da lì o accanto ai suoi dati, dopo una conferma: il file passa in `data/uploads/_eliminati`, da dove si recupera a mano. Wattly non svuota mai quella cartella: per cancellare un file per sempre, eliminarlo lì. Si vedono anche le foto HEIC dell'iPhone: l'anteprima è una copia convertita, il file originale non cambia.
 
 **Eliminare**: tutto ciò che si inserisce si può eliminare, sempre dopo una conferma: il cliente dalla sua scheda (*Altre azioni → Elimina cliente*), la pratica dal suo pannello di modifica, note della cronologia, forniture, allegati, mandati, agenzie, portali, utenti e fornitori.
-Un fornitore con pratiche o mandati, o un utente con clienti, non si elimina finché sono collegati: il fornitore si unisce a un altro (*Altre azioni → Unisci a un altro fornitore*), i clienti si passano a un altro agente. Chi vede solo i propri clienti elimina solo i propri.
+Un fornitore con pratiche o mandati, o scritto nel consenso di un cliente, o un utente con clienti, non si elimina finché sono collegati: il fornitore si unisce a un altro (*Altre azioni → Unisci a un altro fornitore*), i clienti si passano a un altro agente. Chi vede solo i propri clienti elimina solo i propri.
 
 **Fornitori e regole**: dati e recapiti del fornitore, documenti, regole. *Modifica regole* scrive ciò che *Verifica prima della firma* controlla: clienti e operazioni ammessi, regioni, province e CAP esclusi, età, pagamento, contatti. Una voce vuota non blocca nulla.
 Se lo stesso fornitore si vende con più agenzie, *Regole di* mostra e modifica ciò che cambia per ognuna e per i *Fornitori diretti*: sulle altre voci valgono le regole generali, anche quando vengono corrette. Una voce scritta per un'affiliazione resta sua finché non si torna alla regola generale. Se intanto qualcun altro ha cambiato le stesse regole, il salvataggio si ferma con un avviso e la pagina mostra quelle nuove.

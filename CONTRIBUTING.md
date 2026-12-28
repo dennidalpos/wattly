@@ -51,10 +51,10 @@ it is installed is in the README, under *Modules*.
 `modulo.json`:
 
 ```json
-{ "id": "my-module", "name": "My module", "version": "1.0.0", "wattly": "1.3.2", "description": "Optional, one line" }
+{ "id": "my-module", "name": "My module", "version": "1.0.0", "wattly": "1.4.0", "description": "Optional, one line" }
 ```
 
-`id` is the name of the folder (lower-case letters, digits and hyphens); `wattly` is the oldest Wattly version it works with; modules came after the published 1.3.2, so with the next release write that version. Increase `version` at every change.
+`id` is the name of the folder (lower-case letters, digits and hyphens); `wattly` is the oldest Wattly version it works with: modules came with 1.4.0, so it is never lower. Increase `version` at every change.
 
 `index.js` exports a `WattlyModule` (`server/src/plugins/types.ts`); every part is optional:
 

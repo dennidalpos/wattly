@@ -9,7 +9,8 @@ if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Prova prevista solo sui runner GitH
 # Tabelle in cui il numero di righe può cambiare: accessi (sessions), registro delle operazioni (audit_log), aggiornamenti
 # del database (db_version) e impostazioni, dove il backup automatico scrive il suo esito (app_settings).
 # Se una versione nuova aggiunge o toglie righe altrove di proposito, la tabella va aggiunta qui.
-$mayChange = 'sessions', 'audit_log', 'db_version', 'app_settings'
+# portals: dalla 1.4.0 il portale vuoto creato dalle versioni precedenti, se mai usato, si toglie (versione 14 del database).
+$mayChange = 'sessions', 'audit_log', 'db_version', 'app_settings', 'portals'
 
 function Get-SetupVersion([string]$file) {
   if ((Split-Path $file -Leaf) -notmatch '^Wattly-(\d+\.\d+\.\d+)-Setup\.exe$') { throw "Nome dell'installatore non previsto: $file" }
