@@ -127,7 +127,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
   Un file che non si riesce a leggere viene segnalato e non ferma la copia degli altri. Una copia del database interrotta a metà non conta e non toglie quelle buone.
   I database messi a mano nella sua cartella `db` non si contano e non vengono tolti. Se l'installazione ha cartelle private fuori da Git
   (`server/src/private`, `tests/private`, `docs/private`, `documentazione`), vengono copiate in `privato/<data>` nei giorni in cui cambiano.
-- **Chi le può scaricare**: il permesso *Copie di sicurezza* dà accesso al database intero, quindi ai dati di tutti i clienti: va dato solo a chi può vederli.
+- **Chi le può scaricare**: il permesso *Copie di sicurezza* dà accesso al database intero, quindi ai dati di tutti i clienti: va dato solo a chi può vederli. La cartella delle copie la cambia solo l'Amministratore; le altre impostazioni delle copie anche chi ha il permesso delle impostazioni.
 - **Ripristino dalla pagina**: in **Impostazioni → Copie di sicurezza → Ripristina una copia**, solo per l'Amministratore e con la sua password. Si sceglie una copia
   della cartella impostata, o di un'altra del PC su cui gira Wattly scrivendone il percorso. Wattly salva prima i dati di adesso, poi si riavvia con quelli della copia e tutti rientrano.
   I dati di prima restano accanto, in `data_prima_del_ripristino_<data>`; se la copia non si apre tornano da soli. Avvisi email e letture automatiche dei portali aspettano che

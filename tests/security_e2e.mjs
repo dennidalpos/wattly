@@ -215,6 +215,22 @@ try {
     const r = await A.call('PUT', '/api/settings', { backupDir });
     check(r.status === 400 && r.body.field === 'backupDir', `cartella di backup rifiutata: ${backupDir === 'copie' ? 'percorso non completo' : 'dentro i dati'}`, r.body.error);
   }
+  // La cartella la cambia solo il ruolo Amministratore: chi ha gli altri permessi la vede e salva il resto
+  const permissions = (await A.call('GET', '/api/roles')).body.permissions.map((p) => p.key);
+  const delegated = (await A.call('POST', '/api/roles', { name: 'Tutto tranne il ruolo', permissions })).body.role.id;
+  await A.call('POST', '/api/users', { username: 'delegato', fullName: 'Prova Delegato', password: 'Provvisoria1', roleId: delegated });
+  const D = session(srv.base, 'SecTest/1.0');
+  await D.login('delegato', 'Provvisoria1', 'DelegatoProva2027');
+  const settingsNow = async () => (await A.call('GET', '/api/settings')).body.settings;
+  for (const [backupDir, label] of [[path.join(os.tmpdir(), 'wattly_altrove'), 'spostata'], ['\\\\altro-pc\\copie', 'su un altro PC'], ['', 'tolta']]) {
+    const r = await D.call('PUT', '/api/settings', { backupDir, backupKeep: 9 });
+    const now = await settingsNow();
+    check(r.status === 403 && r.body.field === 'backupDir' && now.backupDir === BACKUP && now.backupKeep === 2, `cartella delle copie ${label} da chi non è Amministratore: rifiutata, e non si salva niente`, `${r.status} ${JSON.stringify(r.body)}`);
+  }
+  const kept = await D.call('PUT', '/api/settings', { backupDir: BACKUP, backupKeep: 3, backupHour: 14 });
+  check(kept.status === 200 && kept.body.settings.backupDir === BACKUP && kept.body.settings.backupKeep === 3 && kept.body.settings.backupHour === 14, 'con la stessa cartella salva le altre impostazioni, e la cartella la vede', JSON.stringify(kept.body));
+  await A.call('PUT', '/api/settings', { backupKeep: 2, backupHour: 13 });
+
   // Un file che non si copia (al suo posto c'è una cartella): gli altri si copiano, la rotazione avviene, l'esito lo dice
   const upDir = path.join(DATA, 'uploads', String(cl.id));
   fs.writeFileSync(path.join(upDir, 'a_bloccato.txt'), 'x');

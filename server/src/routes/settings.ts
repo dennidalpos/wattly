@@ -2,6 +2,7 @@ import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { requireAuth, requirePermission, can } from '../middleware/auth.js';
 import { backupDirProblem } from '../services/system/backup.js';
+import { isAdminRole } from '../services/system/permissions.js';
 import { ADMIN_ONLY_SETTINGS, getSettings, saveSettings, LOGO_DATA_URL_RE, LOGO_MAX_BYTES } from '../services/system/settings.js';
 
 export const settingsRouter = Router();
@@ -52,8 +53,13 @@ settingsRouter.put('/', requirePermission('settings.manage'), (req, res) => {
     res.status(400).json({ error: LIMITS[field] || 'Impostazioni non valide', field: field || undefined });
     return;
   }
-  const problem = parsed.data.backupDir && parsed.data.backupDir !== getSettings().backupDir ? backupDirProblem(parsed.data.backupDir) : null;
-  if (problem) { res.status(400).json({ error: problem, field: 'backupDir' }); return; }
+  const { backupDir } = parsed.data;
+  if (backupDir !== undefined && backupDir !== getSettings().backupDir.trim()) {
+    // Nella cartella vanno database, chiave delle password e file: chi la sposta decide dove finiscono, anche su un altro PC. Non basta il permesso
+    if (!isAdminRole(req.user!.roleId)) { res.status(403).json({ error: 'Solo un Amministratore può cambiare la cartella delle copie', field: 'backupDir' }); return; }
+    const problem = backupDir ? backupDirProblem(backupDir) : null;
+    if (problem) { res.status(400).json({ error: problem, field: 'backupDir' }); return; }
+  }
   saveSettings(parsed.data);
   res.json({ settings: publicSettings(req) });
 });

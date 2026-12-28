@@ -38,6 +38,9 @@ try {
   const client = (name) => A.call('POST', '/api/clients', { clientType: 'PRIVATE', displayName: name });
   await A.call('POST', '/api/users', { username: 'agente', fullName: 'Prova Agente', password: 'AgenteProva2027', roleId: await roleId(A, 'agent') });
   await session(base, 'Ripristino/1.0').login('agente', 'AgenteProva2027', 'AgenteProva2028');
+  const permissions = (await A.call('GET', '/api/roles')).body.permissions.map((p) => p.key);
+  await A.call('POST', '/api/users', { username: 'delegato', fullName: 'Prova Delegato', password: 'AgenteProva2027', roleId: (await A.call('POST', '/api/roles', { name: 'Tutto tranne il ruolo', permissions })).body.role.id });
+  await session(base, 'Ripristino/1.0').login('delegato', 'AgenteProva2027', 'AgenteProva2028');
   await client('CLIENTE DELLA COPIA');
   // Avvisi email accesi, e un portale letto da un modulo: dopo il ripristino stanno fermi, e le loro pagine lo dicono
   const module = path.join(data, 'moduli', 'lettore');
@@ -69,8 +72,20 @@ try {
   await agent.goto(`${base}/clienti`);
   await agent.eval('window.stessaPagina = true');
 
+  // La cartella delle copie la cambia solo il ruolo Amministratore; il resto della pagina si salva
+  const FOLDER = "__t.field('Cartella di destinazione')";
+  const delegate = await browser.newPage();
+  await delegate.signIn(base, 'delegato', 'AgenteProva2028');
+  await delegate.goto(`${base}/impostazioni/copie`);
+  await delegate.see('La cambia solo un Amministratore');
+  await delegate.fill('Copie del database da tenere', '15');
+  await delegate.click('button', 'Salva');
+  await delegate.see('Impostazioni salvate');
+  check(await delegate.eval(`${FOLDER}.readOnly`) && (await A.call('GET', '/api/settings')).body.settings.backupKeep === 15, 'chi non è Amministratore vede la cartella senza cambiarla, e salva le altre impostazioni');
+
   await admin.goto(`${base}/impostazioni/copie`);
   await admin.see('Ripristina una copia');
+  check(!(await admin.eval(`${FOLDER}.readOnly`)), 'l\'Amministratore la cambia');
   await admin.click('button', 'Cerca le copie');
   await admin.see('Danneggiata o incompleta');
   await admin.until("__t.text().includes('Utilizzabile')", 'copia controllata', SLOW);
@@ -191,7 +206,7 @@ try {
   check(await admin.eval(FITS) === '0,true,true', 'a 390 px l\'esito sta nello schermo', await admin.eval(FITS));
   await admin.goto(`${base}/clienti`);
   await admin.see('CLIENTE DELLA COPIA');
-  check(admin.errors.length === 0 && agent.errors.length === 0, 'nessun errore JavaScript', JSON.stringify([admin.errors, agent.errors]));
+  check([admin, agent, delegate].every((p) => p.errors.length === 0), 'nessun errore JavaScript', JSON.stringify([admin.errors, agent.errors, delegate.errors]));
 } catch (e) {
   check(false, 'prova interrotta', `${e.message}\n${out.slice(-1500)}`);
 } finally {

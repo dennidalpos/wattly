@@ -1136,6 +1136,7 @@
   "Va bene qualsiasi foglio con una riga per cliente o per fornitura. Scegli le colonne, guarda la simulazione, poi importa. I clienti già presenti non vengono duplicati.": "Any sheet with one row per client or supply point works. Choose the columns, check the simulation, then import. Existing clients are not duplicated.",
   "Viene verificata subito. Se la salvi, resta cifrata sul server dell'ufficio.": "It is checked right away. If you save it, it stays encrypted on the office server.",
   "Vuoto = cartella «backup» accanto all'app; nella versione installata, «data_backup» accanto ai dati": "Empty = “backup” folder next to the app; in the installed version, “data_backup” next to the data",
+  "La cambia solo un Amministratore: qui finiscono tutti i dati, con la chiave delle password.": "Only an Administrator can change it: all the data end up here, with the password key.",
   "Vuoto = tutte. Altrimenti scrivi il nome come nella pratica.": "Empty = all. Otherwise write the name as in the contract.",
   "{{doneCount}} di {{n}} fatti": "{{doneCount}} of {{n}} done",
   "{{n}} clienti": "{{n}} clients",

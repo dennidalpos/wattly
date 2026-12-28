@@ -3,6 +3,7 @@ import { Play, Save } from 'lucide-react';
 import { api, fieldErrorOf, type FieldError } from '../../api/client';
 import { Notice, Checkbox, Button, Field, Input, Select, useToast, CardHeader, cardClass } from '../../components/ui';
 import { useDownload } from '../../components/files/useDownload';
+import { useAuth } from '../../context/AuthContext';
 import { locale, tr } from '../../i18n';
 import { RestoreSection } from './RestoreSection';
 
@@ -21,6 +22,8 @@ export function BackupSettingsPage() {
   const [status, setStatus] = useState<BackupStatus | null>(null);
   const [s, setS] = useState<BackupSettings | null>(null);
   const [busy, setBusy] = useState(false);
+  // La cartella la cambia solo il ruolo Amministratore: lo stesso controllo è sul server
+  const admin = useAuth().user?.role === 'admin';
   const toast = useToast();
   const download = useDownload();
   const [err, setErr] = useState('');
@@ -41,7 +44,7 @@ export function BackupSettingsPage() {
     if (!s) return;
     setSaveErr(null);
     try {
-      await api('/api/settings', { method: 'PUT', body: JSON.stringify(s) });
+      await api('/api/settings', { method: 'PUT', body: JSON.stringify(admin ? s : { ...s, backupDir: undefined }) });
       toast.success(tr('Impostazioni salvate.'));
       await load();
     } catch (e2) { setSaveErr(fieldErrorOf(e2)); }
@@ -106,7 +109,7 @@ export function BackupSettingsPage() {
             <Field label={tr('Copie del database da tenere')} error={saveErr?.field === 'backupKeep' && saveErr.text}><Input type="number" min={1} max={365} value={s.backupKeep} onChange={(e) => setS({ ...s, backupKeep: Number(e.target.value) })}  />
             </Field>
           </div>
-          <Field label={tr('Cartella di destinazione')} error={saveErr?.field === 'backupDir' && saveErr.text} hint={tr('Vuoto = cartella «backup» accanto all\'app; nella versione installata, «data_backup» accanto ai dati')} info={tr('Meglio un altro disco o una cartella sincronizzata (OneDrive, Google Drive): la copia sopravvive a un guasto del PC.')}><Input value={s.backupDir} onChange={(e) => setS({ ...s, backupDir: e.target.value })} placeholder={tr('Es. D:\\CopieGestionale oppure una cartella sincronizzata nel cloud')} className="font-mono" />
+          <Field label={tr('Cartella di destinazione')} error={saveErr?.field === 'backupDir' && saveErr.text} hint={admin ? tr('Vuoto = cartella «backup» accanto all\'app; nella versione installata, «data_backup» accanto ai dati') : tr('La cambia solo un Amministratore: qui finiscono tutti i dati, con la chiave delle password.')} info={tr('Meglio un altro disco o una cartella sincronizzata (OneDrive, Google Drive): la copia sopravvive a un guasto del PC.')}><Input value={s.backupDir} readOnly={!admin} onChange={(e) => setS({ ...s, backupDir: e.target.value })} placeholder={tr('Es. D:\\CopieGestionale oppure una cartella sincronizzata nel cloud')} className={`font-mono ${admin ? '' : 'bg-slate-100'}`} />
           </Field>
           <p className="text-slate-700">{tr('La copia contiene la chiave delle password dei portali: conservala in un posto sicuro.')}</p>
           {saveErr && !['backupKeep', 'backupDir'].includes(saveErr.field) && <div role="alert" className="text-rose-700 font-medium">{saveErr.text}</div>}

@@ -19,6 +19,7 @@ const MESSAGES: Record<string, string> = {
   'Sessione scaduta per inattività': 'Session expired due to inactivity',
   'Cambio password obbligatorio prima di continuare': 'You must change your password before continuing',
   'Solo un Amministratore può ripristinare una copia': 'Only an Administrator can restore a backup',
+  'Solo un Amministratore può cambiare la cartella delle copie': 'Only an Administrator can change the backup folder',
   'È in corso un ripristino: Wattly riparte da solo quando ha finito': 'A restore is in progress: Wattly restarts by itself when it has finished',
   'Password errata': 'Wrong password',
   'È già in corso un ripristino': 'A restore is already in progress',
