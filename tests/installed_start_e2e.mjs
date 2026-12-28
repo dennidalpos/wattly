@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { adminSession, APP, checker, removeData, serverTempEnv } from './helpers.mjs';
+import { portBusy, portBusyText } from '../scripts/tieni-acceso.mjs';
 
 const t = checker();
 if (process.platform !== 'win32') { console.log('AVVIO INSTALLATO E2E: TUTTO OK (solo Windows, saltato)'); process.exit(0); }
@@ -64,6 +65,17 @@ try {
     t.check(r.status === 1 && r.stderr.includes('ripristina_backup.ps1') && !/registro|in the log/.test(r.stderr) && !fs.existsSync(DATA), `${left} senza data: non parte, lo dice e non crea nulla`, `${r.status} ${r.stderr}`);
     fs.rmSync(path.join(ROOT, 'Wattly'), { recursive: true });
   }
+  // Porta occupata dove il server ascolterà: con HOST=::1 non è 127.0.0.1. Un PC senza IPv6 non ha niente da provare
+  const other = net.createServer((s) => { s.destroy(); });
+  const v6 = await new Promise((resolve) => { other.once('error', () => resolve(false)); other.listen(PORT, '::1', () => resolve(true)); });
+  if (v6) {
+    const r = spawnSync(process.execPath, [SCRIPT, '--senza-browser'], { env: { ...env, HOST: '::1' }, encoding: 'utf8', timeout: 60_000 });
+    t.check(r.status === 1 && r.stderr.includes(portBusyText(PORT)) && !fs.existsSync(DATA), 'HOST=::1 e porta occupata: lo dice prima di avviare il server', `${r.status} ${r.stderr}`);
+    t.check(await portBusy(PORT, '::1') && await portBusy(PORT, 'localhost') && !(await portBusy(PORT, '127.0.0.1')) && !(await portBusy(PORT, undefined)) && !(await portBusy(PORT, '::')),
+      'occupata solo ::1: conta per HOST=::1 e localhost, non per gli altri');
+    await new Promise((resolve) => { other.close(resolve); });
+    fs.rmSync(path.join(ROOT, 'Wattly'), { recursive: true, force: true });
+  } else console.log('OK   porta su ::1 non provata: questo PC non ha IPv6');
   srv = launch();
   await ready();
   t.check(fs.existsSync(path.join(DATA, 'wattly.db')) && !fs.existsSync(path.join(ROOT, 'altrove')), 'dati in %LOCALAPPDATA%\\Wattly\\data');

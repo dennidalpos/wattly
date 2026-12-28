@@ -88,7 +88,7 @@ In the installed version, *Wattly* in the Start menu or on the desktop opens Wat
 - **The X closes only the window.** Wattly keeps running for colleagues, and its icon stays next to the clock (sometimes behind the small arrow). The first time, a notice says so.
 - **The icon**: a click opens the window again; a right click offers *Open*, *Restart* and *Exit* (*Apri*, *Riavvia*, *Esci*). Opening *Wattly* again also brings the window forward.
 - **To stop Wattly for everybody**: *Exit* on the icon, or *Close Wattly* in the Start menu. In the first minutes after a start, closing can take up to a minute. After *Exit* you sign in again.
-- **In the window**: it asks before closing with unsaved changes. Links to other sites open in your usual browser, and downloads ask where to save. `F5` reloads, `Ctrl+P` prints,
+- **In the window**: it asks before closing with unsaved changes. Links to other sites open in your usual browser, and downloads ask where to save. `F5` reloads; `Alt` with the left or right arrow, or the side buttons of the mouse, go back and forward, asking first in the same way. `Ctrl+P` prints,
   `Ctrl` with `+` or `-` changes the size, `F11` fills the screen, `Alt` shows the menu.
 - **If Wattly stops or does not start**, a notice says why, with *Try again* and a button that opens the logs.
 

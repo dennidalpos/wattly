@@ -49,8 +49,12 @@ export async function listenForClose(data, onAsked) {
   control.unref();
 }
 
-export const portBusy = (port) => new Promise((resolve) => {
-  const s = net.connect(port, '127.0.0.1');
+/**
+ * La porta è già presa dove il server ascolterà? `host` come in server/src/port.ts. Senza, o con tutti gli indirizzi, si prova da 127.0.0.1,
+ * da dove lo si userà; altrimenti a quell'indirizzo (un nome come `localhost` si prova in tutti i suoi). Senza IPv6 risulta libera.
+ */
+export const portBusy = (port, host = process.env.HOST) => new Promise((resolve) => {
+  const s = net.connect(port, !host || host === '0.0.0.0' || host === '::' ? '127.0.0.1' : host);
   s.once('connect', () => { s.destroy(); resolve(true); });
   s.once('error', () => resolve(false));
 });

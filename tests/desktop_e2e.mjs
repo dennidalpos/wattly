@@ -209,6 +209,10 @@ for (const s of ['SIGINT', 'SIGBREAK', 'SIGTERM', 'SIGHUP']) process.once(s, () 
 /** Scheda di un cliente con una modifica non salvata. */
 async function dirty(app, id) {
   await app.goto(`/clienti/${id}`);
+  await write(app);
+}
+/** Modifica non salvata nella scheda cliente già aperta. */
+async function write(app) {
   await until('campo cellulare', () => app.page("[...document.querySelectorAll('label')].some((l) => /^(Cellulare|Mobile)/.test(l.textContent.trim()))"), 60).catch(async (e) => { throw new Error(`${e.message}: ${await app.page('location.href + document.body.innerText.slice(0, 600)')}`); });
   await app.page(`(() => { const l = [...document.querySelectorAll('label')].find((x) => /^(Cellulare|Mobile)/.test(x.textContent.trim())); const i = l.htmlFor ? document.getElementById(l.htmlFor) : l.querySelector('input');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '3337654321'); i.dispatchEvent(new Event('input', { bubbles: true })); window.campo = i; window.stessa = true; })()`);
@@ -878,6 +882,102 @@ async function troubles() {
   await app.exited;
 }
 
+/** Indietro e Avanti, dal menu e dai pulsanti del mouse: tra documenti diversi come F5, tra le pagine di Wattly come sempre. */
+async function history() {
+  const w = place('cronologia', PORT + 9);
+  const app = w.start();
+  await app.loaded();
+  const { id } = await newClient(w);
+  await enter(app);
+  const card = `/clienti/${id}`;
+  const press = (n) => app.in(`const i = e.Menu.getApplicationMenu().items[0].submenu.items[${n}]; i.click(i, win())`);
+  const [back, forward] = [() => press(0), () => press(1)];
+  const side = (button) => app.in(`const d = win().webContents.debugger; d.attach(); try { for (const type of ['mousePressed', 'mouseReleased']) await d.sendCommand('Input.dispatchMouseEvent', { type, x: 300, y: 300, button: '${button}', clickCount: 1 }); } finally { d.detach(); }`);
+  const at = (where) => until(`pagina ${where}`, () => app.in(`return win().webContents.getURL() === ${JSON.stringify(w.base + where)} && !win().webContents.isLoading() && page("document.querySelector('#root')?.children.length > 0")`).catch(() => false), 60).then(() => true, () => false);
+  const asked = () => app.in('return P.asked.length');
+  /** Preme «Clienti» nel menu di Wattly, un passaggio dentro la stessa pagina; il menu può arrivare un attimo dopo il resto. */
+  const toList = () => until('collegamento all\'elenco', () => app.page("(() => { const a = document.querySelector('a[href=\"/clienti\"]'); a?.click(); return Boolean(a); })()"), 60);
+  /** La domanda che compare, o null: senza, si va avanti con le altre prove. */
+  const next = async (from) => until('domanda', async () => await asked() > from && app.in('return question()'), 30).catch(() => null);
+
+  // Due documenti diversi: l'elenco, poi la scheda caricata da capo
+  await app.goto('/clienti');
+  for (const [what, go] of [['Alt+Freccia', back], ['pulsante del mouse', () => side('back')]]) {
+    await dirty(app, id);
+    let from = await asked();
+    await go();
+    let q = await next(from);
+    check(q?.buttons[0] === 'Torna indietro senza salvare' || q?.buttons[0] === 'Go back without saving', `indietro con modifiche non salvate (${what}): la domanda dice che cosa succede`, JSON.stringify(q));
+    if (q) await app.answer(1);
+    await pause(500);
+    check(await written(app), `indietro (${what}) e «Resta»: la pagina e il testo restano`);
+    from = await asked();
+    await go();
+    q = await next(from);
+    if (q) await app.answer(0);
+    check(await at('/clienti'), `indietro senza salvare (${what}): si torna davvero alla pagina di prima`, await app.in('return win().webContents.getURL()'));
+  }
+  await forward();
+  check(await at(card), 'avanti dal menu');
+  await side('back');
+  check(await at('/clienti'), 'indietro con il mouse, senza modifiche');
+  await side('forward');
+  check(await at(card), 'avanti con il mouse');
+
+  // Pagina occupata per poco: si aspetta, e la domanda arriva. Occupata senza fine: lo si dice
+  await dirty(app, id);
+  let from = await asked();
+  await busy(app, 2500);
+  await back();
+  let q = await next(from);
+  check(has(q?.message ?? '', 'Modifiche non salvate', 'Unsaved changes') && has(q.buttons[0], 'Torna indietro senza salvare', 'Go back without saving'), 'indietro con la pagina occupata: non si perde niente senza chiedere', JSON.stringify(q));
+  if (q) await app.answer(1);
+  await pause(500);
+  from = await asked();
+  await busy(app);
+  await back();
+  q = await next(from);
+  check(has(q?.message ?? '', 'non risponde', 'not responding') && has(q.buttons[0], 'Torna indietro lo stesso', 'Go back anyway'), 'indietro con la pagina bloccata: lo si dice', JSON.stringify(q));
+  if (q) await app.answer(0);
+  check(await at('/clienti'), 'pagina bloccata, «Torna indietro lo stesso»: si torna alla pagina di prima', await app.in('return win().webContents.getURL()'));
+
+  // Tra le pagine di Wattly il documento resta quello: subito, e la domanda è quella della pagina
+  await app.goto(card);
+  await app.page('window.stessa = true');
+  await toList();
+  check(await at('/clienti'), 'collegamento all\'elenco');
+  from = await asked();
+  await back();
+  check(await at(card) && await app.page('window.stessa === true'), 'indietro tra le pagine di Wattly: senza ricaricare');
+  await forward();
+  check(await at('/clienti') && await app.page('window.stessa === true'), 'avanti tra le pagine di Wattly: senza ricaricare');
+  // Anche se la pagina di prima è dello stesso documento, una pagina bloccata si termina e si torna davvero lì
+  from = await asked();
+  await busy(app);
+  await back();
+  q = await next(from);
+  if (q) await app.answer(0);
+  check(Boolean(q) && await at(card), 'pagina di Wattly bloccata, «Torna indietro lo stesso»: si torna alla pagina di prima', await app.in('return win().webContents.getURL()'));
+  await app.goto('/clienti');
+  await app.goto(card);
+  await toList();
+  await at('/clienti');
+  await back();
+  await at(card);
+  from = await asked();
+  await write(app);
+  await forward();
+  check(await until('domanda della pagina', () => app.page("/Modifiche non salvate|Unsaved changes/.test(document.querySelector('dialog[open]')?.textContent ?? '')"), 30).catch(() => false) && await asked() === from && await written(app),
+    'avanti con modifiche non salvate tra le pagine di Wattly: chiede la pagina, non Windows', await app.page('location.pathname + document.body.innerText.slice(0, 300)'));
+  // La ricarica dopo un indietro resta una ricarica
+  await app.page('setTimeout(() => location.reload(), 0); 1');
+  q = await next(from);
+  check(has(q?.buttons[0] ?? '', 'Ricarica senza salvare', 'Reload without saving'), 'dopo un indietro rimasto a metà, la ricarica della pagina chiede di ricaricare', JSON.stringify(q));
+  if (q) await app.answer(0);
+  await w.script('--chiudi');
+  await app.exited;
+}
+
 /** Wattly.exe come arriva a chi installa: nome, funzioni spente, niente comandi da fuori. */
 async function packaged() {
   const w = place('confezionato', PORT + 4, PACKAGE);
@@ -958,7 +1058,7 @@ try {
   } else console.log('OK   tipi veri di Electron non controllati: electron.d.ts non è accanto a electron.exe');
   await buildProgram();
   // PROVA=nome ne esegue una sola
-  const all = { everyDay, problems, certificate, closings, troubles, packaged };
+  const all = { everyDay, problems, certificate, closings, history, troubles, packaged };
   await Promise.all(Object.entries(all).filter(([n]) => !process.env.PROVA || process.env.PROVA === n).map(([name, fn]) => fn().catch((e) => { check(false, `${name}: prova interrotta`, e.stack); })));
 } catch (e) {
   check(false, 'prova interrotta', e.stack);

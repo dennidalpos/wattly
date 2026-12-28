@@ -34,7 +34,7 @@ const serverOn = () => now.state === 'on';
 const pending = new Set();
 /**
  * Stato di ogni finestra aperta. `want` è quello che si sta per fare della pagina, finché non è fatto o si sceglie di restare.
- * @type {WeakMap<Electron.BrowserWindow, { waiting: boolean, asking: boolean, probing: boolean, forced: boolean, sure: boolean, leave: boolean, want: { closing: boolean, go: () => void } | null, back: string, fresh: boolean, stay: () => void }>}
+ * @type {WeakMap<Electron.BrowserWindow, { waiting: boolean, asking: boolean, probing: boolean, forced: boolean, sure: boolean, leave: boolean, want: { closing: boolean, way: Way, go: () => void } | null, after: (() => void) | null, back: string, fresh: boolean, stay: () => void }>}
  */
 const states = new WeakMap();
 /** @type {Electron.BrowserWindow | null} */
@@ -177,13 +177,35 @@ async function confirmOn(w, message, detail, yes, no) {
   return go;
 }
 
+/** Che cosa si fa di una pagina che resta aperta. @typedef {'reload' | 'back' | 'forward'} Way */
+/** Parole delle domande, secondo quello che si sta per fare: chiudere o `Way`. */
+const LEAVING = {
+  close: {
+    if: text('Se chiudi', 'If you close'), lost: text('Chiudi senza salvare', 'Close without saving'),
+    busyIf: text('Se chiudi lo stesso', 'If you close it anyway'), busy: text('Chiudi lo stesso', 'Close anyway')
+  },
+  reload: {
+    if: text('Se la pagina si ricarica', 'If the page reloads'), lost: text('Ricarica senza salvare', 'Reload without saving'),
+    busyIf: text('Se la ricarichi lo stesso', 'If you reload it anyway'), busy: text('Ricarica lo stesso', 'Reload anyway')
+  },
+  back: {
+    if: text('Se torni indietro', 'If you go back'), lost: text('Torna indietro senza salvare', 'Go back without saving'),
+    busyIf: text('Se torni indietro lo stesso', 'If you go back anyway'), busy: text('Torna indietro lo stesso', 'Go back anyway')
+  },
+  forward: {
+    if: text('Se vai avanti', 'If you go forward'), lost: text('Vai avanti senza salvare', 'Go forward without saving'),
+    busyIf: text('Se vai avanti lo stesso', 'If you go forward anyway'), busy: text('Vai avanti lo stesso', 'Go forward anyway')
+  }
+};
+
 /**
  * Chiude (`closing`) o cambia la pagina, con `go`. A una pagina occupata Chromium concede un secondo, poi la toglie senza chiedere delle
  * modifiche non salvate: quindi prima si aspetta che risponda, e se non risponde lo si dice. @param {Electron.BrowserWindow} w
+ * @param {boolean} closing @param {() => void} go @param {Way} [way]
  */
-async function leavePage(w, closing, go) {
+async function leavePage(w, closing, go, way = 'reload') {
   const s = stateOf(w);
-  if (!s.want?.closing) s.want = { closing, go }; // chiudere vale più di ricaricare
+  if (!s.want?.closing) s.want = { closing, way, go }; // chiudere vale più di ricaricare
   if (s.asking || s.probing) return;
   s.probing = true;
   const alive = await answers(w.webContents);
@@ -192,18 +214,30 @@ async function leavePage(w, closing, go) {
   if (alive) { s.want.go(); return; }
   note('Pagina che non risponde');
   if (!s.forced) {
+    const words = LEAVING[s.want.closing ? 'close' : s.want.way];
     const sure = await confirmOn(w, text('La pagina non risponde', 'The page is not responding'),
-      s.want.closing ? text('Puoi aspettare che finisca quello che sta facendo. Se chiudi lo stesso, le modifiche non salvate vanno perse.', 'You can wait until it finishes what it is doing. If you close it anyway, unsaved changes are lost.')
-        : text('Puoi aspettare che finisca quello che sta facendo. Se la ricarichi lo stesso, le modifiche non salvate vanno perse.', 'You can wait until it finishes what it is doing. If you reload it anyway, unsaved changes are lost.'),
-      s.want.closing ? text('Chiudi lo stesso', 'Close anyway') : text('Ricarica lo stesso', 'Reload anyway'), text('Aspetta', 'Wait'));
+      text(`Puoi aspettare che finisca quello che sta facendo. ${words.busyIf}, le modifiche non salvate vanno perse.`, `You can wait until it finishes what it is doing. ${words.busyIf}, unsaved changes are lost.`),
+      words.busy, text('Aspetta', 'Wait'));
     if (w.isDestroyed()) return;
     // Senza più niente da fare: intanto la pagina è caduta e si è già riaperta
     if (!sure || !s.want) { s.want = null; s.stay(); return; }
   }
   if (s.want.closing) { w.destroy(); return; }
-  // Una pagina bloccata non si ricarica: la si termina, e `render-process-gone` la riapre
-  s.back = w.webContents.getURL();
+  // Una pagina bloccata non si ricarica e non si lascia: la si termina, e `render-process-gone` la riapre o va dove si era chiesto
+  if (s.want.way === 'reload') s.back = w.webContents.getURL();
+  else s.after = s.want.go;
   w.webContents.forcefullyCrashRenderer();
+}
+
+/**
+ * Indietro o avanti nella cronologia, con le stesse attenzioni di una ricarica: la pagina di destinazione può essere un altro documento.
+ * Tra le pagine di Wattly il documento resta lo stesso, e la domanda sulle modifiche la fa la pagina.
+ * @param {Electron.BrowserWindow} w @param {'back' | 'forward'} way
+ */
+function travel(w, way) {
+  const history = w.webContents.navigationHistory;
+  if (way === 'back' ? !history.canGoBack() : !history.canGoForward()) return;
+  void leavePage(w, false, () => { if (way === 'back') history.goBack(); else history.goForward(); }, way);
 }
 
 /** Fuori da Wattly, con il programma scelto in Windows. */
@@ -260,7 +294,7 @@ const zoom = (page, step) => { page.setZoomLevel(Math.min(5, Math.max(-3, step ?
 /** @param {Electron.BrowserWindow} w */
 function follow(w) {
   /** @type {NonNullable<ReturnType<typeof states.get>>} */
-  const s = { waiting: false, asking: false, probing: false, forced: false, sure: false, leave: false, want: null, back: '', fresh: true, stay: () => {} };
+  const s = { waiting: false, asking: false, probing: false, forced: false, sure: false, leave: false, want: null, after: null, back: '', fresh: true, stay: () => {} };
   states.set(w, s);
   const page = w.webContents;
   w.on('close', (e) => {
@@ -268,6 +302,13 @@ function follow(w) {
     if (s.sure) { s.sure = false; return; }
     e.preventDefault();
     void leavePage(w, true, () => { s.sure = true; w.close(); });
+  });
+  // Pulsanti laterali del mouse: Chromium andrebbe indietro o avanti da solo, senza passare da `travel`
+  page.on('before-mouse-event', (e, mouse) => {
+    const button = String(mouse.button);
+    if (button !== 'back' && button !== 'forward') return;
+    e.preventDefault();
+    if (mouse.type === 'mouseUp') travel(w, button);
   });
   // Un PDF preparato dalla pagina avrebbe per titolo un codice
   w.on('page-title-updated', (e) => { if (page.getURL().startsWith('blob:')) e.preventDefault(); });
@@ -278,14 +319,17 @@ function follow(w) {
     // «Indietro» non riporta alla pagina di attesa
     if (!sameSite(url)) s.fresh = true; else if (s.fresh) { s.fresh = false; page.navigationHistory.clear(); }
   });
+  // Indietro o avanti dentro lo stesso documento: fatto, non resta niente da ripetere
+  page.on('did-navigate-in-page', (_e, _url, isMainFrame) => {
+    if (isMainFrame && s.want && !s.want.closing && s.want.way !== 'reload' && !s.asking && !s.probing) s.want = null;
+  });
   page.on('will-prevent-unload', async (e) => {
     if (s.leave) { e.preventDefault(); return; }
     if (s.asking) return;
-    const closing = s.want?.closing;
+    const words = LEAVING[s.want?.closing ? 'close' : s.want?.way ?? 'reload'];
     const go = await confirmOn(w, text('Modifiche non salvate', 'Unsaved changes'),
-      closing ? text('Hai modificato dei dati senza salvarli. Se chiudi, le modifiche vanno perse.', 'You changed some data without saving. If you close, the changes are lost.')
-        : text('Hai modificato dei dati senza salvarli. Se la pagina si ricarica, le modifiche vanno perse.', 'You changed some data without saving. If the page reloads, the changes are lost.'),
-      closing ? text('Chiudi senza salvare', 'Close without saving') : text('Ricarica senza salvare', 'Reload without saving'), text('Resta sulla pagina', 'Stay on the page'));
+      text(`Hai modificato dei dati senza salvarli. ${words.if}, le modifiche vanno perse.`, `You changed some data without saving. ${words.if}, the changes are lost.`),
+      words.lost, text('Resta sulla pagina', 'Stay on the page'));
     if (w.isDestroyed()) return;
     if (!go) { s.want = null; s.stay(); return; }
     // Finché la pagina non ha finito con la richiesta di prima, Chromium ignora sia una nuova chiusura sia una ricarica. Per chiudere non serve
@@ -325,7 +369,9 @@ function follow(w) {
   });
   page.on('render-process-gone', (_e, { reason }) => {
     note(`Pagina caduta: ${reason}`);
-    if (reason !== 'clean-exit') setTimeout(() => { if (!w.isDestroyed()) load(w); }, 1000);
+    const { after } = s;
+    s.after = null;
+    if (reason !== 'clean-exit') setTimeout(() => { if (!w.isDestroyed()) { if (after) after(); else load(w); } }, 1000);
   });
   return s;
 }
@@ -416,14 +462,15 @@ export function prepare({ icon, dir, onLastClosed }) {
   });
 
   const page = (/** @type {(p: Electron.WebContents) => void} */ fn) => (_item, w) => { if (w) fn(w.webContents); };
+  const history = (/** @type {'back' | 'forward'} */ way) => (_item, w) => { if (w) travel(w, way); };
   const reload = (_item, w) => { if (w) void leavePage(w, false, () => { w.webContents.reload(); }); };
   // La barra compare con Alt; i tasti valgono sempre
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     {
       label: text('&Pagina', '&Page'),
       submenu: [
-        { label: text('Indietro', 'Back'), accelerator: 'Alt+Left', click: page((p) => { p.navigationHistory.goBack(); }) },
-        { label: text('Avanti', 'Forward'), accelerator: 'Alt+Right', click: page((p) => { p.navigationHistory.goForward(); }) },
+        { label: text('Indietro', 'Back'), accelerator: 'Alt+Left', click: history('back') },
+        { label: text('Avanti', 'Forward'), accelerator: 'Alt+Right', click: history('forward') },
         { label: text('Ricarica', 'Reload'), accelerator: 'F5', click: reload },
         { label: text('Ricarica', 'Reload'), accelerator: 'Ctrl+R', visible: false, click: reload },
         { type: 'separator' },

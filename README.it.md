@@ -74,7 +74,7 @@ Nella versione installata, *Wattly* nel menu Start o sul desktop apre Wattly in 
 - **La X chiude solo la finestra.** Wattly resta acceso per i colleghi e la sua icona rimane accanto all'orologio (a volte dietro la freccetta). La prima volta un avviso lo spiega.
 - **L'icona**: un clic riapre la finestra; con il tasto destro ci sono *Apri*, *Riavvia* ed *Esci*. Anche aprendo di nuovo *Wattly* la finestra torna in primo piano.
 - **Per spegnere Wattly per tutti**: *Esci* sull'icona, oppure *Chiudi Wattly* nel menu Start. Nei primi minuti dopo un avvio la chiusura può durare fino a un minuto. Dopo *Esci* si rientra con utente e password.
-- **Nella finestra**: prima di chiudere con modifiche non salvate lo chiede. I collegamenti ad altri siti si aprono nel browser abituale e per i file scaricati chiede dove salvarli. `F5` ricarica, `Ctrl+P` stampa,
+- **Nella finestra**: prima di chiudere con modifiche non salvate lo chiede. I collegamenti ad altri siti si aprono nel browser abituale e per i file scaricati chiede dove salvarli. `F5` ricarica; `Alt` con la freccia sinistra o destra, o i pulsanti laterali del mouse, vanno indietro e avanti, chiedendo prima allo stesso modo. `Ctrl+P` stampa,
   `Ctrl` con `+` o `-` cambia la grandezza, `F11` va a schermo intero, `Alt` mostra il menu.
 - **Se Wattly si ferma o non parte**, un avviso dice perché, con *Riprova* e un pulsante che apre i registri.
 
