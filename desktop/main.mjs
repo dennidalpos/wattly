@@ -1,0 +1,212 @@
+// Wattly come programma di Windows: una finestra, l'icona accanto all'orologio e, dietro, il server di sempre. Electron fa solo da guscio:
+// il server è un processo a parte, con il Node incluso nel programma, tenuto acceso da scripts/tieni-acceso.mjs.
+//   Wattly.exe                avvia e apre la finestra; se è già acceso la porta in primo piano
+//   Wattly.exe --solo-icona   avvia senza finestra (accesso a Windows)
+// Con la X la finestra si chiude e il server resta acceso per i colleghi; si spegne tutto con Esci, quando lo chiede l'installatore
+// (canale di tieni-acceso.mjs) e alla fine della sessione di Windows. Se questo processo muore, Windows chiude anche il server.
+// I dati stanno in %LOCALAPPDATA%\Wattly\data, che qui non si crea e non si apre mai; i file di Electron in %LOCALAPPDATA%\Wattly\finestra.
+import { app, BaseWindow, Menu, shell, Tray } from 'electron';
+import fs from 'node:fs';
+import path from 'node:path';
+import { connectRunning, keepServerOn, listenForClose, portBusy, portBusyText, restoreNeedsScript, restoreNeedsScriptText, text } from '../scripts/tieni-acceso.mjs';
+import { ask, closeAll, dropQuestion, note, prepare, questionOpen, remember, remembered, rememberPlace, serverOn, showMain } from './finestra.mjs';
+
+const APP = path.resolve(import.meta.dirname, '..');
+if (!process.env.LOCALAPPDATA) throw new Error('LOCALAPPDATA non impostata: avvio possibile solo su Windows');
+const DATA = path.join(process.env.LOCALAPPDATA, 'Wattly', 'data');
+const OWN = path.join(process.env.LOCALAPPDATA, 'Wattly', 'finestra');
+const ICON = path.join(APP, 'wattly.ico');
+const PORT = Number(process.env.PORT || 3000);
+// Come la vede questo PC. Non `localhost`: può voler dire anche ::1, dove il server non ascolta e potrebbe rispondere altro
+const HOST = ['', '0.0.0.0', '::', 'localhost'].includes(process.env.HOST ?? '') ? '127.0.0.1' : process.env.HOST;
+const ICON_ONLY = '--solo-icona';
+/** Il server finisce le richieste (10 s) e i modelli PDF (40 s); l'installatore aspetta 90 s che qui non ci sia più nessuno. */
+const CLOSE_MS = 70_000;
+/** Alla fine della sessione Windows aspetta circa 5 secondi. */
+const SESSION_MS = 4500;
+
+app.setName('Wattly');
+app.setAppUserModelId('DannyPerondi.Wattly'); // lo stesso dei collegamenti creati dall'installatore: la barra delle applicazioni li unisce
+fs.mkdirSync(OWN, { recursive: true });
+app.setPath('userData', OWN);
+app.enableSandbox();
+if (app.isPackaged) for (const s of ['remote-debugging-port', 'remote-debugging-pipe']) app.commandLine.removeSwitch(s);
+
+/** @type {Awaited<ReturnType<typeof keepServerOn>> | null} */
+let server = null;
+let answering = false;
+/** Si sta chiudendo tutto: nessuna domanda, nessun nuovo avvio. */
+let leaving = false;
+/** Wattly riaperto mentre si chiudeva: riparte quando ha finito. */
+let again = false;
+/** @type {Electron.Tray} */
+let tray;
+
+function drawTray() {
+  const word = leaving ? text('Wattly si sta chiudendo…', 'Wattly is closing…') : answering ? 'Wattly' : text('Wattly si sta avviando…', 'Wattly is starting…');
+  tray.setToolTip(word);
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: text('Apri', 'Open'), enabled: !leaving, click: open },
+    { label: text('Riavvia', 'Restart'), enabled: answering && !leaving, click: () => { void restart(); } },
+    { type: 'separator' },
+    { label: text('Esci', 'Exit'), enabled: !leaving, click: () => { void exit(); } }
+  ]));
+}
+
+function open() {
+  if (leaving) again = true; else showMain();
+}
+
+/** Riavvio del server: la finestra aperta resta com'è, come quelle dei colleghi. */
+async function restart() {
+  const ok = await ask({
+    message: text('Riavviare Wattly?', 'Restart Wattly?'),
+    detail: text('Per qualche secondo Wattly non risponde, anche ai colleghi collegati. I dati salvati restano e non serve rientrare. Chi sta scrivendo non deve chiudere la pagina.', 'For a few seconds Wattly does not answer, for connected colleagues too. Saved data stay, and nobody has to sign in again. Anyone who is writing should not close the page.'),
+    buttons: [text('Riavvia', 'Restart'), text('Annulla', 'Cancel')]
+  }) === 0;
+  if (!ok || !server || leaving) return;
+  const refusal = await server.restart();
+  if (refusal && !leaving) await ask({ type: 'warning', buttons: ['OK'], message: text('Adesso Wattly non si può riavviare', 'Wattly cannot be restarted now'), detail: refusal });
+}
+
+async function exit() {
+  const ok = !server || await ask({
+    type: 'warning', safe: true,
+    message: text('Uscire da Wattly?', 'Exit Wattly?'),
+    detail: text('Wattly si spegne su questo PC: anche i colleghi che lo usano dagli altri PC perdono l\'accesso, finché qualcuno non lo riapre qui.\n\nPer chiudere solo la finestra basta la X.', 'Wattly stops on this PC: colleagues who use it from other PCs lose access too, until someone opens it again here.\n\nTo close only the window, use the X.'),
+    buttons: [text('Esci', 'Exit'), text('Annulla', 'Cancel')]
+  }) === 0;
+  if (ok) await leave();
+}
+
+/** Chiude le finestre, poi il server, poi il programma. Se chi scrive sceglie di restare sulla pagina non si chiude niente. */
+async function leave() {
+  if (leaving || !(await closeAll()) || leaving) return;
+  leaving = true;
+  dropQuestion();
+  drawTray();
+  if (server) server.close(); else end();
+  // Se il server non esce, Windows lo termina insieme a questo processo
+  setTimeout(() => { note('Il server non si è chiuso in tempo'); app.exit(0); }, CLOSE_MS);
+}
+function end() {
+  if (again) app.relaunch({ args: process.argv.slice(1).filter((a) => a !== ICON_ONLY) });
+  app.exit(0);
+}
+
+/** Fine della sessione di Windows: niente domande. Il server è uscito quando questa funzione finisce, perché dopo Windows può terminare tutto. */
+function endOfSession() {
+  leaving = true;
+  rememberPlace();
+  const pid = server?.pid;
+  server?.close(true);
+  const still = new Int32Array(new SharedArrayBuffer(4));
+  const on = () => { try { return Boolean(pid && process.kill(pid, 0)); } catch { return false; } };
+  for (const end = Date.now() + SESSION_MS; on() && Date.now() < end;) Atomics.wait(still, 0, 0, 25);
+  app.exit(0);
+}
+
+/** Il server ha risposto almeno una volta da quando lo si è acceso. */
+let worked = false;
+/** Il canale con l'installatore: c'è finché vive questo programma, anche mentre mostra un errore. */
+let channel = false;
+/**
+ * Accende il server e aspetta che finisca. Restituisce che cosa dire a chi usa Wattly, o null se è stato chiuso apposta.
+ * @returns {Promise<string | null>}
+ */
+async function run() {
+  worked = false;
+  if (!channel) {
+    const other = await connectRunning(DATA);
+    if (other) {
+      other.destroy();
+      return text('Wattly è già acceso su questo PC, avviato in un altro modo (una versione precedente, o la finestra nera del server). Chiudi quello, poi riprova.', 'Wattly is already running on this PC, started in another way (an earlier version, or the black server window). Close that one, then try again.');
+    }
+    await listenForClose(DATA, () => { again = false; void leave(); });
+    channel = true;
+  }
+  if (await portBusy(PORT)) return portBusyText(PORT);
+  if (restoreNeedsScript(DATA)) return restoreNeedsScriptText(APP);
+  if (leaving) return null;
+  // Quello che il server scrive prima di avere il suo registro. Un file e non un canale: chi lo legge può sparire, un file no
+  const output = fs.openSync(path.join(OWN, 'avvio.log'), 'w');
+  try {
+    server = await keepServerOn({
+      entry: path.join(APP, 'server', 'dist', 'server', 'src', 'index.js'),
+      execPath: path.join(APP, 'node', 'node.exe'), execArgv: [], cwd: APP, windowsHide: true, stdio: ['ignore', output, output, 'ipc'],
+      env: { ...process.env, APP_DATA_DIR: DATA },
+      onListening: ({ certificate }) => {
+        worked = answering = true;
+        drawTray();
+        serverOn(`${certificate ? 'https' : 'http'}://${HOST}:${PORT}`, certificate);
+      }
+    });
+    const { code, reason } = await server.finished;
+    if (leaving || code === 0) return null;
+    if (restoreNeedsScript(DATA)) return restoreNeedsScriptText(APP);
+    if (reason) return reason;
+    if (!worked && await portBusy(PORT)) return portBusyText(PORT);
+    return worked ? text('Il server di Wattly si è chiuso da solo. I dati salvati ci sono. Se una pagina è aperta, lasciala aperta: quello che hai scritto resta lì.', 'The Wattly server closed by itself. Saved data are safe. If a page is open, leave it open: what you wrote stays there.')
+      : text('Che cosa è successo è scritto nei registri.', 'What happened is written in the logs.');
+  } finally {
+    fs.closeSync(output);
+    server = null;
+    answering = false;
+    if (!leaving) drawTray();
+  }
+}
+
+/** Mostra perché Wattly non è acceso, e finisce quando si sceglie di riprovare. */
+async function explain(problem) {
+  note(problem);
+  // Anche se è partito da solo con Windows: senza server l'icona da sola non direbbe che cosa non va
+  showMain();
+  for (;;) {
+    const choice = await ask({
+      type: 'error', message: worked ? text('Wattly si è fermato', 'Wattly stopped') : text('Wattly non è partito', 'Wattly did not start'), detail: problem,
+      buttons: [text('Riprova', 'Try again'), text('Apri la cartella dei registri', 'Open the log folder'), text('Esci', 'Exit')]
+    });
+    if (choice === 0) return;
+    if (choice === 1) void shell.openPath([path.join(DATA, 'logs'), OWN].find((d) => fs.existsSync(d)) ?? OWN);
+    if (choice === 2) await leave();
+    // Al suo posto c'è la domanda sulle modifiche non salvate: questa torna dopo, se si resta
+    while (choice === -1 && (questionOpen() || leaving)) await new Promise((r) => { setTimeout(r, 200); });
+  }
+}
+
+async function live() {
+  prepare({ icon: ICON, dir: OWN, onLastClosed: windowsClosed });
+  tray = new Tray(ICON);
+  tray.on('click', open);
+  drawTray();
+  // Windows avvisa della fine della sessione le finestre: questa c'è sempre, e non si vede mai
+  const guard = new BaseWindow({ show: false, title: 'Wattly', skipTaskbar: true });
+  guard.on('session-end', endOfSession);
+  if (!process.argv.includes(ICON_ONLY)) showMain();
+  for (;;) {
+    const problem = await run().catch((e) => String(e?.message ?? e));
+    if (problem === null || leaving) break;
+    await explain(problem);
+  }
+  end();
+}
+
+/** La X non spegne Wattly: lo si dice la prima volta. */
+function windowsClosed() {
+  if (leaving || !server || remembered().explained) return;
+  remember({ explained: true });
+  void ask({
+    message: text('Wattly resta acceso', 'Wattly is still running'),
+    detail: text('Hai chiuso solo la finestra: Wattly continua a funzionare, così i colleghi possono lavorare. La sua icona è accanto all\'orologio, a volte dietro la freccetta.\n\nUn clic sull\'icona riapre Wattly. Per spegnerlo: tasto destro sull\'icona, poi Esci.', 'You closed only the window: Wattly keeps running, so that colleagues can work. Its icon is next to the clock, sometimes behind the small arrow.\n\nClick the icon to open Wattly again. To stop it: right-click the icon, then Exit.'),
+    buttons: [text('Ho capito', 'Got it')]
+  });
+}
+
+if (app.requestSingleInstanceLock()) {
+  app.on('second-instance', (_e, argv) => { if (!argv.includes(ICON_ONLY)) open(); });
+  // Un errore nella finestra non deve spegnere il server dei colleghi
+  process.on('uncaughtException', (e) => { note(e?.stack ?? e); });
+  app.on('window-all-closed', () => undefined); // senza, Electron uscirebbe
+  // Non si può aspettare qui: Electron è pronto solo quando questo file ha finito di caricarsi
+  void app.whenReady().then(live);
+} else app.exit(0);

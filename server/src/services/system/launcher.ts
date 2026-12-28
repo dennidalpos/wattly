@@ -5,6 +5,7 @@
  * Wattly, quindi non si riavvia (server avviato a mano con `node`, `npm run dev`).
  */
 import crypto from 'node:crypto';
+import { messageToEnglish } from '../../../../shared/src/messages-en.js';
 
 /** Questo processo del server: cambia a ogni avvio e non dice altro. */
 export const INSTANCE = crypto.randomUUID();
@@ -16,6 +17,8 @@ interface Closing {
   closeNow: () => void;
   /** Chiusura ordinata, poi uscita con il codice che fa riaccendere il server. */
   restart: (exitCode: number) => void;
+  /** Lancia un errore con il motivo se adesso non si può riavviare. */
+  refuseRestart: () => void;
 }
 
 let closing: Closing | undefined;
@@ -23,8 +26,17 @@ let restartCode: number | null = null;
 
 export function listenToLauncher(how: Closing): void {
   closing = how;
-  process.on('message', (m: { wattly?: string; restartCode?: number; hurry?: boolean } | null) => {
+  process.on('message', (m: { wattly?: string; restartCode?: number; hurry?: boolean; english?: boolean } | null) => {
     if (m?.wattly === 'close') { if (m.hurry) how.closeNow(); else how.close(); }
+    if (m?.wattly === 'restart') {
+      try { how.refuseRestart(); } catch (e) {
+        const text = (e as Error).message;
+        void tellLauncher({ wattly: 'refused', text: m.english ? messageToEnglish(text) : text });
+        return;
+      }
+      console.log('[Wattly] Riavvio chiesto dall\'icona accanto all\'orologio');
+      restartServer();
+    }
     if (m?.wattly !== 'launcher' || !Number.isInteger(m.restartCode) || restartCode !== null) return;
     restartCode = m.restartCode!;
     // Se chi lo tiene acceso sparisce, il server non resta acceso da solo. Su Windows di solito lo chiude già il sistema
@@ -33,7 +45,7 @@ export function listenToLauncher(how: Closing): void {
 }
 
 /** Finisce quando il messaggio è partito, subito se non c'è nessuno ad ascoltare. */
-export const tellLauncher = (message: { wattly: 'listening' } | { wattly: 'reason'; text: string } | { wattly: 'restoring'; on: boolean }): Promise<void> => new Promise((resolve) => {
+export const tellLauncher = (message: { wattly: 'listening'; certificate?: string } | { wattly: 'reason' | 'refused'; text: string } | { wattly: 'restoring'; on: boolean }): Promise<void> => new Promise((resolve) => {
   if (process.send && process.connected) process.send(message, undefined, undefined, () => { resolve(); }); else resolve();
 });
 

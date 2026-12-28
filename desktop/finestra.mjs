@@ -1,0 +1,307 @@
+// Finestre di Wattly: mostrano solo le pagine del server acceso su questo PC. Nessuna istruzione del programma arriva alle pagine (nessun
+// preload, nessun messaggio tra pagina e programma), quindi una pagina qui può fare quello che farebbe in un browser, e niente di più.
+// Le altre regole: indirizzi esterni nel browser di Windows e solo di quattro tipi, nessun permesso oltre alla copia negli appunti,
+// in HTTPS solo il certificato di questo server. Con modifiche non salvate Electron non chiude e non dice perché: qui lo si chiede.
+import { app, BrowserWindow, dialog, Menu, nativeTheme, screen, session, shell } from 'electron';
+import fs from 'node:fs';
+import path from 'node:path';
+import { text } from '../scripts/tieni-acceso.mjs';
+
+/** Il lettore di PDF compreso in Chromium: mostra il documento in un riquadro con un indirizzo suo. */
+const PDF_READER = 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/';
+const OUTSIDE = new Set(['http:', 'https:', 'mailto:', 'tel:']);
+
+/** Indirizzo del server quando risponde (`url`), impronta del suo certificato in HTTPS, icona, cartella dei file della finestra. */
+const now = { url: '', certificate: '', icon: '', dir: '', onLastClosed: () => {} };
+/** Stato di ogni finestra aperta. @type {WeakMap<Electron.BrowserWindow, { waiting: boolean, closing: boolean, asking: boolean, leave: boolean, next: string, back: string, fresh: boolean, stay: () => void }>} */
+const states = new WeakMap();
+/** @type {Electron.BrowserWindow | null} */
+let main = null;
+
+// ---------------- Domande e avvisi ----------------
+
+/** Una riga nel registro della finestra: un programma con le finestre non ha un posto dove scrivere. */
+export function note(what) {
+  try { fs.appendFileSync(path.join(now.dir, 'finestra.log'), `${new Date().toISOString()} ${what}\n`); } catch { /* disco pieno */ }
+}
+
+/** @type {AbortController | null} */
+let shown = null;
+/** Chiude la domanda aperta. */
+export const dropQuestion = () => { shown?.abort(); };
+export const questionOpen = () => shown !== null;
+/**
+ * Domanda o avviso in una finestra di Windows. Restituisce il pulsante scelto: Esc e la X valgono come l'ultimo. Una alla volta: se ne arriva un'altra, o si
+ * chiude il programma, questa si chiude e restituisce -1. Non è la versione «Sync»: fermerebbe tutto il programma, e l'installatore non potrebbe più chiuderlo.
+ * @param {{ message: string, detail?: string, buttons: string[], type?: 'none' | 'info' | 'warning' | 'error', safe?: boolean, parent?: Electron.BrowserWindow | null }} question
+ */
+export async function ask({ message, detail = '', buttons, type = 'info', safe = false, parent = main }) {
+  dropQuestion();
+  const mine = new AbortController();
+  shown = mine;
+  const last = buttons.length - 1;
+  const options = { title: 'Wattly', message, detail, buttons, type, defaultId: safe ? last : 0, cancelId: last, noLink: true, signal: mine.signal };
+  const over = parent && !parent.isDestroyed() && parent.isVisible() ? parent : null;
+  if (over?.isMinimized()) over.restore();
+  const { response } = await (over ? dialog.showMessageBox(over, options) : dialog.showMessageBox(options));
+  if (shown === mine) shown = null;
+  return mine.signal.aborted ? -1 : response;
+}
+
+// ---------------- Posizione e cose da ricordare ----------------
+
+const memoryFile = () => path.join(now.dir, 'finestra.json');
+/** @returns {{ bounds?: Electron.Rectangle, maximized?: boolean, explained?: boolean }} */
+export function remembered() {
+  try { return JSON.parse(fs.readFileSync(memoryFile(), 'utf8')) ?? {}; } catch { return {}; }
+}
+export function remember(more) {
+  try { fs.writeFileSync(memoryFile(), JSON.stringify({ ...remembered(), ...more })); } catch (e) { note(e.message); }
+}
+export function rememberPlace() {
+  if (main && !main.isDestroyed()) remember({ bounds: main.getNormalBounds(), maximized: main.isMaximized() });
+}
+
+/** L'ultima posizione, portata per intero dentro uno schermo che c'è ancora. */
+function place() {
+  const { bounds } = remembered();
+  const known = bounds && [bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isFinite);
+  const area = (known ? screen.getDisplayMatching(bounds) : screen.getPrimaryDisplay()).workArea;
+  const width = Math.min(known ? bounds.width : 1360, area.width);
+  const height = Math.min(known ? bounds.height : 900, area.height);
+  const inside = (at, from, room) => Math.round(Math.min(Math.max(at, from), from + room));
+  return {
+    width, height,
+    x: inside(known ? bounds.x : area.x + (area.width - width) / 2, area.x, area.width - width),
+    y: inside(known ? bounds.y : area.y + (area.height - height) / 2, area.y, area.height - height)
+  };
+}
+
+// ---------------- Pagine ----------------
+
+/** Pagina di attesa: niente script, niente indirizzi, niente file. */
+const waitingPage = () => `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><html lang="${text('it', 'en')}"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>Wattly</title>
+<style>:root{color-scheme:light dark}body{margin:0;height:100vh;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;font:15px 'Segoe UI',sans-serif;background:light-dark(#f8fafc,#0f172a);color:light-dark(#334155,#cbd5e1)}
+h1{margin:0;font-size:22px;font-weight:600}p{margin:0}i{width:34px;height:34px;border:4px solid light-dark(#cbd5e1,#334155);border-top-color:#0284c7;border-radius:50%;animation:g 1s linear infinite}@keyframes g{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){i{animation-duration:6s}}</style>
+<i></i><h1 role="status">${text('Wattly si sta avviando…', 'Wattly is starting…')}</h1><p>${text('La prima volta, o dopo un aggiornamento, può volerci qualche minuto.', 'The first time, or after an update, it can take a few minutes.')}</p></html>`)}`;
+
+const stateOf = (w) => states.get(w) ?? follow(w);
+const sameSite = (link) => { try { return now.url !== '' && new URL(link).origin === now.url; } catch { return false; } };
+
+/** Mostra la pagina del server se risponde, altrimenti quella di attesa. */
+function load(w) {
+  const s = stateOf(w);
+  s.waiting = !now.url;
+  s.next = '';
+  // Un caricamento fermato o non riuscito arriva anche a `did-fail-load`, che decide che cosa fare
+  w.loadURL(now.url ? (sameSite(s.back) ? s.back : now.url) : waitingPage()).catch(() => undefined);
+  if (now.url) s.back = '';
+}
+
+/** Il server risponde: `url` con il suo indirizzo. Le pagine già aperte restano come sono, tranne se l'indirizzo è cambiato (da http a https). */
+export function serverOn(url, certificate = '') {
+  const moved = url !== now.url;
+  now.url = url;
+  now.certificate = certificate;
+  for (const w of BrowserWindow.getAllWindows()) {
+    if (stateOf(w).waiting) load(w);
+    else if (moved) { stateOf(w).next = url; w.loadURL(url).catch(() => undefined); }
+  }
+}
+
+/** Fuori da Wattly, con il programma scelto in Windows. */
+function openOutside(link) {
+  let url;
+  try { url = new URL(link); } catch { return; }
+  if (!OUTSIDE.has(url.protocol)) return;
+  shell.openExternal(url.href).catch(() => ask({
+    type: 'warning', buttons: ['OK'],
+    message: text('Windows non è riuscito ad aprire questo collegamento', 'Windows could not open this link'),
+    detail: url.protocol === 'mailto:' || url.protocol === 'tel:' ? text('Forse manca un programma per la posta o per le telefonate.', 'A program for email or phone calls may be missing.') : ''
+  }));
+}
+
+const SAFE = { contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, webviewTag: false, navigateOnDragDrop: false, spellcheck: false };
+/** @returns {Electron.BrowserWindowConstructorOptions} */
+const look = () => ({
+  title: 'Wattly', icon: now.icon, show: false, minWidth: 400, minHeight: 400, autoHideMenuBar: true, backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f172a' : '#f8fafc',
+  // `plugins` è il lettore di PDF di Chromium
+  webPreferences: { ...SAFE, plugins: true, devTools: !app.isPackaged }
+});
+
+/** Regole di ogni pagina, anche di quelle che si aprono da un'altra. @param {Electron.WebContents} page */
+function guard(page) {
+  page.on('will-attach-webview', (e) => { e.preventDefault(); });
+  // Riquadri compresi: dentro la pagina stanno solo i documenti del server e quelli preparati dalla pagina stessa (blob:)
+  page.on('will-frame-navigate', (e) => {
+    if (sameSite(e.url)) return;
+    if (!e.isMainFrame && (/^about:(blank|srcdoc)$/.test(e.url) || e.url.startsWith(PDF_READER))) return;
+    e.preventDefault();
+    if (e.isMainFrame) openOutside(e.url);
+  });
+  page.on('will-redirect', (e) => { if (!sameSite(e.url)) e.preventDefault(); });
+  page.setWindowOpenHandler(({ url }) => {
+    if (sameSite(url)) return { action: 'allow', overrideBrowserWindowOptions: { ...look(), width: 1000, height: 860 } };
+    openOutside(url);
+    return { action: 'deny' };
+  });
+  page.on('zoom-changed', (_e, way) => { zoom(page, way === 'in' ? 0.5 : -0.5); });
+  page.on('context-menu', (_e, p) => {
+    /** @type {Electron.MenuItemConstructorOptions[]} */
+    const items = [];
+    if (p.isEditable) items.push({ role: 'cut', label: text('Taglia', 'Cut'), enabled: p.editFlags.canCut });
+    if (p.isEditable || p.selectionText.trim()) items.push({ role: 'copy', label: text('Copia', 'Copy'), enabled: p.editFlags.canCopy });
+    if (p.isEditable) items.push({ role: 'paste', label: text('Incolla', 'Paste'), enabled: p.editFlags.canPaste }, { role: 'selectAll', label: text('Seleziona tutto', 'Select all') });
+    if (items.length) Menu.buildFromTemplate(items).popup();
+  });
+}
+
+const zoom = (page, step) => { page.setZoomLevel(Math.min(5, Math.max(-3, step ? page.getZoomLevel() + step : 0))); };
+
+// ---------------- Finestre ----------------
+
+/** @param {Electron.BrowserWindow} w */
+function follow(w) {
+  const s = { waiting: false, closing: false, asking: false, leave: false, next: '', back: '', fresh: true, stay: () => {} };
+  states.set(w, s);
+  const page = w.webContents;
+  w.on('close', () => { s.closing = true; if (w === main) rememberPlace(); });
+  // Un PDF preparato dalla pagina avrebbe per titolo un codice
+  w.on('page-title-updated', (e) => { if (page.getURL().startsWith('blob:')) e.preventDefault(); });
+  w.on('closed', () => { if (!BrowserWindow.getAllWindows().length) now.onLastClosed(); });
+  page.on('did-navigate', (_e, url) => {
+    s.leave = false;
+    // «Indietro» non riporta alla pagina di attesa
+    if (!sameSite(url)) s.fresh = true; else if (s.fresh) { s.fresh = false; page.navigationHistory.clear(); }
+  });
+  page.on('will-prevent-unload', async (e) => {
+    if (s.leave) { e.preventDefault(); return; }
+    if (s.asking) return;
+    s.asking = true;
+    if (!w.isFocused()) w.show();
+    const { closing } = s;
+    const go = await ask({
+      type: 'warning', safe: true, parent: w,
+      message: text('Modifiche non salvate', 'Unsaved changes'),
+      detail: closing ? text('Hai modificato dei dati senza salvarli. Se chiudi, le modifiche vanno perse.', 'You changed some data without saving. If you close, the changes are lost.')
+        : text('Hai modificato dei dati senza salvarli. Se la pagina si ricarica, le modifiche vanno perse.', 'You changed some data without saving. If the page reloads, the changes are lost.'),
+      buttons: [closing ? text('Chiudi senza salvare', 'Close without saving') : text('Ricarica senza salvare', 'Reload without saving'), text('Resta sulla pagina', 'Stay on the page')]
+    }) === 0;
+    s.asking = false;
+    if (w.isDestroyed()) return;
+    if (!go) { s.closing = false; s.next = ''; s.stay(); return; }
+    s.leave = true;
+    if (closing) w.close(); else if (s.next) page.loadURL(s.next).catch(() => undefined); else page.reload();
+  });
+  // Server che si riavvia mentre si ricarica la pagina: si torna all'attesa e si riprova. -3 è un caricamento lasciato a metà di proposito
+  page.on('did-fail-load', async (_e, code, reason, url, isMainFrame) => {
+    if (!isMainFrame || code === -3 || s.waiting) return;
+    note(`Pagina non caricata: ${reason}`);
+    s.waiting = true;
+    s.back = url;
+    page.loadURL(waitingPage()).catch(() => undefined);
+    // Certificato rifiutato: riprovare da soli non cambia niente
+    if (code <= -200 && code > -300) {
+      await ask({
+        type: 'error', parent: w, buttons: [text('Riprova', 'Try again')], message: text('La pagina di Wattly non si apre', 'The page of Wattly does not open'),
+        detail: text('Il certificato HTTPS non è quello del server acceso su questo PC. Se il messaggio torna, riavvia Wattly dall\'icona accanto all\'orologio.', 'The HTTPS certificate is not the one of the server running on this PC. If this message comes back, restart Wattly from the icon next to the clock.')
+      });
+    } else await new Promise((r) => { setTimeout(r, 1000); });
+    if (!w.isDestroyed() && s.waiting) load(w);
+  });
+  page.on('render-process-gone', (_e, { reason }) => {
+    note(`Pagina caduta: ${reason}`);
+    if (reason !== 'clean-exit') setTimeout(() => { if (!w.isDestroyed()) load(w); }, 1000);
+  });
+  return s;
+}
+
+/** Porta in primo piano la finestra di Wattly, o la riapre. */
+export function showMain() {
+  /** @type {Electron.BrowserWindow} */
+  let w;
+  if (main && !main.isDestroyed()) w = main;
+  else {
+    w = new BrowserWindow({ ...look(), ...place() });
+    main = w;
+    if (remembered().maximized) w.maximize();
+    load(w);
+  }
+  if (w.isMinimized()) w.restore();
+  w.show();
+  w.focus();
+}
+
+/** Chiude una finestra. Falso se c'erano modifiche non salvate e chi scrive ha scelto di restare. @param {Electron.BrowserWindow} w */
+const closeOne = (w) => new Promise((resolve) => {
+  const s = stateOf(w);
+  w.once('closed', () => { resolve(true); });
+  s.stay = () => { resolve(false); };
+  // Una pagina che non risponde non trattiene la finestra: Chromium la aspetta circa un secondo
+  w.close();
+});
+/** Vero se si sono chiuse tutte. */
+export async function closeAll() {
+  for (const w of BrowserWindow.getAllWindows()) if (!(await closeOne(w))) return false;
+  return true;
+}
+
+/** Prima di aprire la prima finestra. */
+export function prepare({ icon, dir, onLastClosed }) {
+  Object.assign(now, { icon, dir, onLastClosed });
+  fs.rmSync(path.join(dir, 'finestra.log'), { force: true });
+  app.on('web-contents-created', (_e, page) => { guard(page); });
+  app.on('browser-window-created', (_e, w) => { setImmediate(() => { if (!w.isDestroyed() && !states.has(w)) { follow(w); w.show(); } }); });
+
+  app.on('certificate-error', (e, _page, url, _error, certificate, done) => {
+    // «AA:BB:…» detto dal server; Electron scrive la stessa impronta come «sha256/<base64>»
+    const ours = now.certificate && `sha256/${Buffer.from(now.certificate.replaceAll(':', ''), 'hex').toString('base64')}`;
+    if (!ours || certificate.fingerprint !== ours || !sameSite(url)) return;
+    e.preventDefault();
+    done(true);
+  });
+
+  const s = session.defaultSession;
+  const allowed = (what, from) => what === 'clipboard-sanitized-write' && sameSite(from);
+  s.setPermissionRequestHandler((_page, what, done, details) => { done(allowed(what, details.requestingUrl)); });
+  s.setPermissionCheckHandler((_page, what, from) => allowed(what, from));
+  // Senza un percorso scelto qui, Electron chiede dove salvare
+  s.on('will-download', (_e, item) => {
+    item.setSaveDialogOptions({ title: text('Salva il file', 'Save the file') });
+    item.once('done', (_e2, state) => {
+      if (state === 'interrupted') void ask({ type: 'warning', buttons: ['OK'], message: text('Il file non è stato salvato', 'The file was not saved'), detail: item.getFilename() });
+    });
+  });
+
+  const page = (/** @type {(p: Electron.WebContents) => void} */ fn) => (_item, w) => { if (w) fn(w.webContents); };
+  // La barra compare con Alt; i tasti valgono sempre
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    {
+      label: text('&Pagina', '&Page'),
+      submenu: [
+        { label: text('Indietro', 'Back'), accelerator: 'Alt+Left', click: page((p) => { p.navigationHistory.goBack(); }) },
+        { label: text('Avanti', 'Forward'), accelerator: 'Alt+Right', click: page((p) => { p.navigationHistory.goForward(); }) },
+        { label: text('Ricarica', 'Reload'), accelerator: 'F5', click: page((p) => { p.reload(); }) },
+        { label: text('Ricarica', 'Reload'), accelerator: 'Ctrl+R', visible: false, click: page((p) => { p.reload(); }) },
+        { type: 'separator' },
+        { label: text('Stampa…', 'Print…'), accelerator: 'Ctrl+P', click: page((p) => { p.print(); }) },
+        { type: 'separator' },
+        { label: text('Chiudi la finestra', 'Close the window'), accelerator: 'Ctrl+W', role: 'close' }
+      ]
+    },
+    {
+      label: text('&Visualizza', '&View'),
+      submenu: [
+        { label: text('Ingrandisci', 'Zoom in'), accelerator: 'Ctrl+Plus', click: page((p) => { zoom(p, 0.5); }) },
+        { label: text('Ingrandisci', 'Zoom in'), accelerator: 'Ctrl+numadd', visible: false, click: page((p) => { zoom(p, 0.5); }) },
+        { label: text('Riduci', 'Zoom out'), accelerator: 'Ctrl+-', click: page((p) => { zoom(p, -0.5); }) },
+        { label: text('Riduci', 'Zoom out'), accelerator: 'Ctrl+numsub', visible: false, click: page((p) => { zoom(p, -0.5); }) },
+        { label: text('Dimensione normale', 'Normal size'), accelerator: 'Ctrl+0', click: page((p) => { zoom(p, 0); }) },
+        { type: 'separator' },
+        { label: text('Schermo intero', 'Full screen'), role: 'togglefullscreen', accelerator: 'F11' }
+      ]
+    }
+  ]));
+}

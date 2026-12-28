@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
+import net from 'node:net';
 import path from 'node:path';
+import tls from 'node:tls';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import { APP_ROOT, DATA_DIR, sqlite } from './db/connection.js';
@@ -45,6 +47,7 @@ import { firstStepsRouter } from './routes/first-steps.js';
 import { remindersRouter } from './routes/reminders.js';
 import { startReminderScheduler } from './services/system/reminders.js';
 import { startBackupScheduler } from './services/system/backup.js';
+import { refuseRestart } from './services/system/restore.js';
 import { recordRestore, restoreArrived } from './services/system/restore-outcome.js';
 import { INSTANCE, listenToLauncher, tellLauncher } from './services/system/launcher.js';
 import { ensureUniversalTemplates, templatesReady } from './services/documents/pdf-templates.js';
@@ -105,11 +108,17 @@ async function shutdown(exitCode = 0) {
 }
 const shutdownNow = () => { setTimeout(hurry, 2_000); void shutdown(); };
 
+/** Impronta SHA-256 del certificato di questo server. Node lo dice solo a una connessione: se ne prepara una che non va da nessuna parte. */
+function localCertificate(secure: tls.SecureContextOptions): string | undefined {
+  const socket = new tls.TLSSocket(new net.Socket(), { isServer: true, secureContext: tls.createSecureContext(secure) });
+  try { return (socket.getCertificate() as tls.PeerCertificate | null)?.fingerprint256; } finally { socket.destroy(); }
+}
+
 async function bootstrap() {
   installFileLogging();
   for (const s of ['SIGTERM', 'SIGINT', 'SIGBREAK']) process.on(s, () => { void shutdown(); });
   process.on('SIGHUP', shutdownNow);
-  listenToLauncher({ close: () => { void shutdown(); }, closeNow: shutdownNow, restart: (code) => { void shutdown(code); } });
+  listenToLauncher({ close: () => { void shutdown(); }, closeNow: shutdownNow, restart: (code) => { void shutdown(code); }, refuseRestart });
   await checkPort();
   await initDatabase();
   ensureAuditTable();
@@ -194,7 +203,10 @@ async function bootstrap() {
   const passFile = path.join(DATA_DIR, 'https', 'password.txt');
   const passphrase = process.env.HTTPS_PASSPHRASE ?? (fs.existsSync(passFile) ? fs.readFileSync(passFile, 'utf8').trim() : undefined);
   const useHttps = fs.existsSync(pfxPath);
-  server = useHttps ? https.createServer({ pfx: fs.readFileSync(pfxPath), passphrase }, app) : http.createServer(app);
+  const secure = useHttps ? { pfx: fs.readFileSync(pfxPath), passphrase } : null;
+  server = secure ? https.createServer(secure, app) : http.createServer(app);
+  // La finestra della versione installata accetta solo questo certificato (desktop/finestra.mjs): di solito Windows non lo conosce
+  const certificate = secure ? localCertificate(secure) : undefined;
   // Dopo 5 secondi (il valore di Node) il server chiude una connessione ferma: se la richiesta successiva parte in quel momento, si perde
   server.keepAliveTimeout = 65_000;
   // Senza questo l'errore finirebbe tra quelli non gestiti (logging.ts), e il processo uscirebbe come se fosse andato tutto bene
@@ -202,7 +214,7 @@ async function bootstrap() {
   server.listen(PORT, HOST, () => {
     server!.off('error', fatal);
     console.log(listenMessage(HOST, PORT, useHttps));
-    void tellLauncher({ wattly: 'listening' });
+    void tellLauncher({ wattly: 'listening', certificate });
     restoreArrived();
     confirmStart();
     startPortalScheduler();

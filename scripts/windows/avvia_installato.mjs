@@ -1,13 +1,13 @@
-// Avvio della versione installata con Setup.exe (i collegamenti la chiamano con il Node incluso nel programma).
+// Avvio della versione installata con Setup.exe senza la finestra di Wattly (desktop/main.mjs): server in una finestra nera e pagina nel browser.
+// L'installatore usa `--chiudi`, con qualunque dei due avvii Wattly sia acceso.
 // I dati stanno in %LOCALAPPDATA%\Wattly\data, separati dal programma. Da sorgente si usa invece avvia_app.bat, con data/.
 //   node avvia_installato.mjs                  avvia il server in questa finestra (scripts/tieni-acceso.mjs) e apre il browser; se è già acceso, solo il browser
 //   node avvia_installato.mjs --senza-browser  avvia soltanto (avvio automatico all'accesso a Windows)
 //   node avvia_installato.mjs --chiudi         chiude il server in modo ordinato e aspetta che sia uscito
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import net from 'node:net';
 import path from 'node:path';
-import { connectRunning, keepServerOn, restoreNeedsScript, text } from '../tieni-acceso.mjs';
+import { connectRunning, keepServerOn, portBusy, portBusyText, restoreNeedsScript, restoreNeedsScriptText, text } from '../tieni-acceso.mjs';
 
 const APP = path.resolve(import.meta.dirname, '..', '..');
 if (!process.env.LOCALAPPDATA) throw new Error('LOCALAPPDATA non impostata: avvio possibile solo su Windows');
@@ -16,11 +16,6 @@ const PORT = Number(process.env.PORT || 3000);
 const CLOSE_TIMEOUT = 90_000;
 const quiet = process.argv.includes('--senza-browser');
 
-const portBusy = () => new Promise((resolve) => {
-  const s = net.connect(PORT, '127.0.0.1');
-  s.once('connect', () => { s.destroy(); resolve(true); });
-  s.once('error', () => resolve(false));
-});
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
 /** Messaggio in una finestra di Windows: quella del server è ridotta a icona e si chiude subito. */
@@ -33,7 +28,7 @@ function warn(message) {
 
 async function openBrowser() {
   // Prima si aspetta: all'avvio il server apre e richiude la porta per prova, e non risponde ancora
-  for (let i = 0; i < 240; i++) { await wait(250); if (await portBusy()) break; }
+  for (let i = 0; i < 240; i++) { await wait(250); if (await portBusy(PORT)) break; }
   if (quiet) return;
   const proto = fs.existsSync(path.join(DATA, 'https', 'certificato.pfx')) ? 'https' : 'http';
   spawn('cmd.exe', ['/c', 'start', '""', `${proto}://localhost:${PORT}`], { windowsHide: true, stdio: 'ignore', windowsVerbatimArguments: true });
@@ -56,12 +51,10 @@ async function stopRunning() {
   return done;
 }
 
-/** Ripristino interrotto: come in server/src/db/connection.ts, ma con una finestra, perché quella del server si chiude subito. */
+/** Ripristino interrotto: con una finestra, perché quella del server si chiude subito. */
 function warnInterruptedRestore() {
   if (!restoreNeedsScript(DATA)) return false;
-  const script = path.join(APP, 'scripts', 'windows', 'ripristina_backup.ps1');
-  warn(text(`Un ripristino si è interrotto e la cartella dei dati manca: Wattly non parte per non crearne una vuota. I dati non sono persi.\n\nRilanciare lo stesso comando di ripristino, poi avviare Wattly:\n${script}`,
-    `A restore was interrupted and the data folder is missing: Wattly does not start, so as not to create an empty one. Your data are not lost.\n\nRun the same restore command again, then start Wattly:\n${script}`));
+  warn(restoreNeedsScriptText(APP));
   return true;
 }
 
@@ -73,9 +66,8 @@ async function start() {
     await openBrowser();
     return;
   }
-  if (await portBusy()) {
-    warn(text(`La porta ${PORT} è già usata da un altro programma (o da un'altra copia di Wattly): chiuderlo e riprovare.`,
-      `Port ${PORT} is already used by another program (or another copy of Wattly): close it and try again.`));
+  if (await portBusy(PORT)) {
+    warn(portBusyText(PORT));
     process.exitCode = 1;
     return;
   }

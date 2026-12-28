@@ -156,6 +156,12 @@ let removing: Promise<void> = Promise.resolve();
 export const restoreRunning = (): boolean => job !== null;
 export const restoreStatus = () => ({ job, failure });
 
+/** Si ferma con un errore per l'utente se adesso Wattly non si può riavviare: vale per la pagina e per l'icona accanto all'orologio. */
+export function refuseRestart(): void {
+  if (restoreRunning()) throw new HttpError(409, 'È in corso un ripristino: Wattly riparte da solo quando ha finito');
+  refuseDuringLongWork();
+}
+
 const TURNED_OFF = 'Spento dal ripristino: non è uguale a un modulo acceso prima. Riaccendilo solo se sai da dove arriva';
 
 /**

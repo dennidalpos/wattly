@@ -45,7 +45,7 @@ the sign-in page, where a power grid with gently moving dots follows the pointer
 The menu numbers, visible when the *Contracts* section is open, are the supplies to recontact (beside *Expiry schedule*) and the KO contracts (beside *Contracts*, or beside *Status on the portal* if they all come from the portal), as on *Today*. They include the reversals that are only on the portal, with no contract: *Contracts* and *Status on the portal* say how many and link to them. The top bar keeps search, **New** (client, also from a bill), **Appearance** (theme, color, text, rows and width, with reset), **Alerts** (supplies to recontact, KO contracts, portals whose last update failed) and the user menu (account, preferences, language, sign out) at hand. **Search** (`Ctrl+K`) finds clients,
 supplies, contracts and pages from anywhere, within what the user can see.
 Contracts, the expiry schedule and *Offers and CTE* keep the main filters in view and the others in the *Filters* panel, where all filters sit on a phone. The list updates while you type in the search.
-**Settings → About and credits** has the administrator's **Restart Wattly** button (everyone loses the connection for a few seconds) and shows the version, developer, license and the open source libraries used, with their
+**Settings → About and credits** has the administrator's **Restart Wattly** button (from version 1.5.0, not published yet: everyone loses the connection for a few seconds) and shows the version, developer, license and the open source libraries used, with their
 versions and licenses.
 
 ## Italian terms used in the app
@@ -125,7 +125,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
   takes the backups with it. It must be a full path outside the data folder. A file that cannot be read is reported and does not stop the others from being copied. A database copy interrupted halfway does not count and does not remove the good ones. Database files you put in its `db` folder yourself are neither counted nor removed. If the installation has
   private folders outside Git (`server/src/private`, `tests/private`, `docs/private`, `documentazione`), they are copied to `privato/<date>` on the days they change.
 - **Who can download them**: the *Backups* permission gives access to the whole database, so to the data of all clients: give it only to those who may see them.
-- **Restore from the page**: in **Settings → Backups → Restore a backup**, only for the Administrator and with their password. Choose a backup from the folder set there, or from
+- **Restore from the page** (from version 1.5.0, not published yet): in **Settings → Backups → Restore a backup**, only for the Administrator and with their password. Choose a backup from the folder set there, or from
   another one on the PC Wattly runs on by typing its path. Wattly first saves the current data, then restarts with those of the backup and everyone signs in again.
   The previous data stay next to them, in `data_prima_del_ripristino_<date>`; if the backup does not open they come back by themselves. Email notices and automatic portal readings
   wait until the Administrator has read the outcome. A module stays on only if it is on now and has the same files in the backup: the others come back turned off. To go back, restore the backup made just before. The backup folder and the HTTPS certificate stay as they are now.
@@ -399,7 +399,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
 ## For developers
 
 - **Structure**: `server/` (Express API and SQLite database), `web/` (React interface), `shared/` (common code), `tests/` (end-to-end
-  checks), `scripts/` (setup and Windows scripts). See [CONTRIBUTING.md](CONTRIBUTING.md).
+  checks), `scripts/` (setup and Windows scripts), `desktop/` (window of the installed version, from 1.5.0). See [CONTRIBUTING.md](CONTRIBUTING.md).
 - **The server runs compiled** (`server/dist`): after a code change close Wattly, run `npm run prepara` and start it again.
 - **Data access**: CRUD screens use Drizzle (`server/src/db/schema.ts`); reports, bulk imports and transactions use direct SQL. Every
   query on clients, contracts and attachments goes through the checks in `middleware/auth.ts`. Text searched by the user goes through `LIKE_TEXT` and `likeContains` (`db/like.ts`), so `%` and `_` stand for themselves;

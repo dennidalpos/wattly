@@ -5,9 +5,8 @@ import { verifyPassword } from '../db/init.js';
 import { HttpError, requireAuth } from '../middleware/auth.js';
 import { attemptKey, forgetFailures, refuseLocked, registerFailure } from '../middleware/login-attempts.js';
 import { canRestart, INSTANCE, restartServer } from '../services/system/launcher.js';
-import { refuseDuringLongWork } from '../services/system/long-work.js';
 import { isAdminRole } from '../services/system/permissions.js';
-import { listCopies, restoreRunning, restoreStatus, startRestore } from '../services/system/restore.js';
+import { listCopies, refuseRestart, restoreStatus, startRestore } from '../services/system/restore.js';
 import { automaticsPaused, automaticsWaiting, lastRestore, markRestoreSeen } from '../services/system/restore-outcome.js';
 
 export const systemRouter = Router();
@@ -17,8 +16,7 @@ systemRouter.use(requireAuth);
 systemRouter.post('/restart', (req, res) => {
   if (!isAdminRole(req.user!.roleId)) throw new HttpError(403, 'Solo un Amministratore può riavviare Wattly');
   if (!canRestart()) throw new HttpError(409, 'Da qui Wattly non si può riavviare, perché nessuno lo riaccenderebbe: chiudilo e riaprilo dal PC su cui gira');
-  if (restoreRunning()) throw new HttpError(409, 'È in corso un ripristino: Wattly riparte da solo quando ha finito');
-  refuseDuringLongWork();
+  refuseRestart();
   console.log('[Wattly] Riavvio chiesto dalle Impostazioni');
   res.once('close', restartServer);
   res.json({ instance: INSTANCE });

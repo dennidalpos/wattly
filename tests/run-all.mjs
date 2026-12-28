@@ -9,12 +9,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pdaOut = fs.mkdtempSync(path.join(os.tmpdir(), 'pda_e2e_'));
-const tsc = (dir) => [path.join(APP, dir, 'node_modules', 'typescript', 'bin', 'tsc'), '--noEmit', '-p', path.join(APP, dir)];
+const tsc = (dir) => [path.join(APP, dir === 'desktop' ? 'server' : dir, 'node_modules', 'typescript', 'bin', 'tsc'), '--noEmit', '-p', path.join(APP, dir)];
 const steps = [
   { name: 'Lint', args: [path.join(APP, 'node_modules', 'oxlint', 'bin', 'oxlint'), '--type-aware', '--max-warnings=0'], expectCode: 0 },
   { name: 'Contenuto del repository', args: ['scripts/controllo-repo.mjs'], expect: 'REPOSITORY: TUTTO OK' },
   { name: 'Tipi server', args: tsc('server'), expectCode: 0 },
   { name: 'Tipi interfaccia', args: tsc('web'), expectCode: 0 },
+  { name: 'Tipi finestra di Windows', args: tsc('desktop'), expectCode: 0 },
   { name: 'Test unitari', cwd: path.join(APP, 'server'), args: ['--import', 'tsx', '--test', 'test/*.test.ts'], expectCode: 0 },
   { name: 'Prima password: solo da questo PC, una volta sola', args: ['tests/first_setup_e2e.mjs'], expect: 'PRIMA PASSWORD E2E: TUTTO OK' },
   { name: 'Login locale, mandati e isolamento', args: ['tests/auth_mandates_e2e.mjs'], expect: 'AUTH E2E: TUTTO OK' },
@@ -32,6 +33,8 @@ const steps = [
   { name: 'Primi passi salvati sul server', args: ['tests/first_steps_e2e.mjs'], expect: 'PRIMI PASSI E2E: TUTTO OK' },
   { name: 'Avvio dai sorgenti', args: ['tests/source_start_e2e.mjs'], expect: 'AVVIO SORGENTI E2E: TUTTO OK' },
   { name: 'Avvio e chiusura della versione installata', args: ['tests/installed_start_e2e.mjs'], expect: 'AVVIO INSTALLATO E2E: TUTTO OK' },
+  // Senza Electron si salta: chi lavora sui sorgenti non lo scarica (WATTLY_ELECTRON, vedi il file)
+  { name: 'Finestra di Windows', args: ['tests/desktop_e2e.mjs'], expect: 'FINESTRA E2E: TUTTO OK' },
   { name: 'Riavvio chiesto dalle Impostazioni', args: ['tests/restart_e2e.mjs'], expect: 'RIAVVIO E2E: TUTTO OK' },
   { name: 'Riavvio visto dalla pagina', args: ['tests/restart_page_e2e.mjs'], expect: 'PAGINA RIAVVIO E2E: TUTTO OK' },
   { name: 'Ripristino da una copia', args: ['tests/restore_e2e.mjs'], expect: 'RIPRISTINO E2E: TUTTO OK' },
@@ -71,7 +74,7 @@ function runStep(s) {
       clearTimeout(timer);
       const out = Buffer.concat(chunks).toString('utf8');
       const pass = s.expect ? out.includes(s.expect) && code === 0 : code === s.expectCode;
-      console.log(`${pass ? 'OK ' : 'ERR'} ${s.name} (${Math.round((Date.now() - t0) / 1000)}s)`);
+      console.log(`${pass ? 'OK ' : 'ERR'} ${s.name} (${Math.round((Date.now() - t0) / 1000)}s)${/ \(saltato: .*\)/.exec(out)?.[0] ?? ''}`);
       if (!pass) {
         // Le prove di un passo girano insieme: l'errore può stare molto prima delle ultime righe. Di ogni ERR precedente
         // si stampano anche le righe di dettaglio, fino al controllo successivo

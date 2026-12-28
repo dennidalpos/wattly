@@ -30,6 +30,8 @@ other than 3000.
 - Do not take screenshots or start other test browsers during `npm run verifica`: its last step counts the temporary folders left behind and would report yours
   (a browser folder still held open is tried again for 15 seconds). If browser waits time out,
   run it again with a lower `VERIFICA_PARALLELE`. If the browser closes or a page crashes, the test stops at once with `browser chiuso` or `pagina del browser caduta`.
+- `desktop/` is the Windows window of the installed version (Electron). Sources run without it. `tests/desktop_e2e.mjs` needs Electron: extract the official
+  `electron-v…-win32-x64.zip` in a folder outside the project and put its path in `WATTLY_ELECTRON`; without it the check is skipped and says so. The Setup does not include this window yet: it comes with 1.5.0.
 - The GitHub runners use Windows in English: a check on a text that follows the Windows language (the start window, `scripts/windows/avvia_installato.mjs`) must accept both.
 - A red GitHub run can depend on time alone. Read the failed step and compare its duration with the last green runs; if the commit does not touch that part, run the failed job again on the
   same commit, and write down what failed. Do not raise a time limit or repeat a request in the test without knowing the cause.

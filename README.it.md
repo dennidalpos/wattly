@@ -45,7 +45,7 @@ laterale e nella pagina di accesso, dove una rete elettrica con i punti in legge
 I numeri del menu, visibili con la sezione *Pratiche* aperta, sono le forniture da ricontattare (accanto a *Scadenzario*) e le pratiche KO (accanto a *Contratti*, oppure a *Stato sul portale* se arrivano tutte dal portale), gli stessi di *Oggi*. Comprendono gli storni che ci sono solo sul portale, senza pratica: *Contratti* e *Stato sul portale* dicono quanti sono e portano a vederli. La barra in alto tiene a portata di mano la ricerca, **Nuovo** (cliente, anche da bolletta), **Aspetto** (tema, colore, testo, righe e larghezza, con ripristino), gli **Avvisi** (forniture da ricontattare, pratiche KO, portali con l'ultimo aggiornamento non riuscito) e il menu dell'utente (account, preferenze, lingua, uscita). **Cerca** (`Ctrl+K`)
 trova clienti, forniture, pratiche e pagine da qualsiasi punto, tra ciò che l'utente può vedere.
 Contratti, Scadenzario e *Offerte e CTE* tengono in vista i filtri principali e gli altri nel pannello *Filtri*, dove su telefono stanno tutti. L'elenco si aggiorna mentre si scrive nella ricerca. **Impostazioni → Informazioni e crediti** riporta versione, sviluppatore, licenza e le librerie
-open source usate, con versione e licenza; l'amministratore vi trova **Riavvia Wattly** (tutti perdono la connessione per qualche secondo).
+open source usate, con versione e licenza; l'amministratore vi trova **Riavvia Wattly** (dalla versione 1.5.0, non ancora pubblicata: tutti perdono la connessione per qualche secondo).
 
 ## Avvio (PC server d'ufficio)
 
@@ -116,7 +116,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
   I database messi a mano nella sua cartella `db` non si contano e non vengono tolti. Se l'installazione ha cartelle private fuori da Git
   (`server/src/private`, `tests/private`, `docs/private`, `documentazione`), vengono copiate in `privato/<data>` nei giorni in cui cambiano.
 - **Chi le può scaricare**: il permesso *Copie di sicurezza* dà accesso al database intero, quindi ai dati di tutti i clienti: va dato solo a chi può vederli.
-- **Ripristino dalla pagina**: in **Impostazioni → Copie di sicurezza → Ripristina una copia**, solo per l'Amministratore e con la sua password. Si sceglie una copia
+- **Ripristino dalla pagina** (dalla versione 1.5.0, non ancora pubblicata): in **Impostazioni → Copie di sicurezza → Ripristina una copia**, solo per l'Amministratore e con la sua password. Si sceglie una copia
   della cartella impostata, o di un'altra del PC su cui gira Wattly scrivendone il percorso. Wattly salva prima i dati di adesso, poi si riavvia con quelli della copia e tutti rientrano.
   I dati di prima restano accanto, in `data_prima_del_ripristino_<data>`; se la copia non si apre tornano da soli. Avvisi email e letture automatiche dei portali aspettano che
   l'Amministratore legga l'esito. Un modulo resta acceso solo se lo è adesso e nella copia ha gli stessi file: gli altri tornano spenti. Per tornare indietro si ripristina la copia fatta appena prima. Cartella delle copie e certificato HTTPS restano quelli di adesso.
