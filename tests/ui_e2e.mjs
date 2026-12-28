@@ -3801,6 +3801,66 @@ try {
     await p.until("__t.text().includes('non è più da controllare') && !__t.text().includes('riga da controllare')", 'riga già decisa: avviso ed elenco aggiornato');
     check(p.errors.length === 0 && m.errors.length === 0, 'righe da controllare: nessun errore JavaScript', p.errors[0] || m.errors[0]);
   });
+
+  // Alla fine: aggiunge una riga che chi vede tutto conterebbe tra le KO
+  await group('Storni solo sul portale', async () => {
+    await A.call('POST', '/api/users', { username: 'storni', password: 'AgenteProva2027', fullName: 'Agente Storni' });
+    const S = session(srv.base, 'UiTest/1.0');
+    await S.login('storni', 'AgenteProva2027', PASSWORD);
+    const client = (await S.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'STORNATA', nome: 'PROVA' })).body.client;
+    const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
+    db.exec('PRAGMA busy_timeout = 5000;');
+    const now = new Date().toISOString();
+    db.prepare(`INSERT INTO portal_contracts (portal_id, user_id, line_key, ragione_sociale, gestore, tipologia, stato, first_seen_at, last_seen_at, status_changed_at)
+      VALUES (${PORTAL}, (SELECT id FROM users WHERE username = 'storni'), 'stornata-1', 'RIGA STORNATA', 'Mandante Uno', 'Residenziale', 'Storno', ?, ?, ?)`).run(now, now, now);
+    db.close();
+    const p = await browser.newPage({ width: 1280, height: 800 });
+    await p.signIn(srv.base, 'storni', PASSWORD);
+    const koRow = "[...document.querySelectorAll('main section')].find((x) => x.querySelector('h2')?.textContent === 'Pratiche KO')?.textContent || ''";
+    await p.until(`(${koRow}).includes('RIGA STORNATA')`, 'storno tra le pratiche KO di Oggi');
+    check(await p.eval(`(${koRow}).includes('Storno · Mandante Uno')`), 'Oggi: lo storno è scritto, non solo colorato', await p.eval(koRow));
+    check(await menuCounts(p) === '-,Pratiche KO: 1', 'menu: lo storno solo sul portale conta', await menuCounts(p));
+    const shown = "document.querySelector('main tbody')?.textContent.includes('RIGA STORNATA')";
+    await p.goto(`${srv.base}/pratiche/portale?gruppo=ko`);
+    await p.until("__t.text().includes('1 storno solo sul portale')", 'filtro KO del portale: avviso dello storno');
+    await p.click('button', 'Vedi gli storni');
+    await p.until(shown, 'filtro KO del portale: lo storno si raggiunge');
+    // Con una KO di Wattly il numero porta in Contratti
+    await S.call('POST', '/api/contracts', { clientId: client.id, supplierName: 'Alfa Energia', commodity: 'LUCE', operationType: 'SWITCH', status: 'KO' });
+    await p.goto(`${srv.base}/pratiche/contratti?status=KO`);
+    await p.until("__t.text().includes('1 storno solo sul portale')", 'Contratti: avviso dello storno');
+    await p.click('link', 'Vedi gli storni');
+    await p.until(shown, 'Contratti: lo storno si raggiunge');
+    check(p.errors.length === 0, 'storni: nessun errore JavaScript', p.errors[0]);
+  });
+
+  // Preavviso di 100 giorni: la scadenza tra 90 è vicina, anche per chi non apre le impostazioni
+  await group('Preavviso delle scadenze', async () => {
+    await A.call('POST', '/api/users', { username: 'preavviso', password: 'AgenteProva2027', fullName: 'Agente Preavviso' });
+    const S = session(srv.base, 'UiTest/1.0');
+    await S.login('preavviso', 'AgenteProva2027', PASSWORD);
+    const client = (await S.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'PREAVVISO', nome: 'LUNGO' })).body.client;
+    const expiry = localDay(90);
+    const made = await S.call('POST', '/api/contracts', { clientId: client.id, supplierName: 'Alfa Energia', commodity: 'LUCE', operationType: 'SWITCH', status: 'ATTIVO', expiryDate: expiry });
+    const p = await browser.newPage({ width: 1280, height: 800 });
+    await p.signIn(srv.base, 'preavviso', PASSWORD);
+    const before = (await A.call('GET', '/api/settings')).body;
+    const days = before.settings?.expiryWarningDays ?? before.expiryWarningDays;
+    const set = await A.call('PUT', '/api/settings', { expiryWarningDays: 100 });
+    check(made.status < 300 && set.status < 300, 'pratica in scadenza e preavviso di 100 giorni', JSON.stringify([made.body, set.body]));
+    const amber = `!!document.querySelector('main span[title="${expiry}"] .text-amber-700')`;
+    await S.call('PUT', '/api/preferences/filter.clients.expiry', { value: 'ce_soon' });
+    for (const [url, label] of [['/clienti', 'Clienti'], [`/clienti/${client.id}/pratiche`, 'pratiche del cliente'], ['/pratiche/contratti', 'Contratti'], ['/pratiche/scadenze', 'Scadenzario']]) {
+      await p.goto(srv.base + url);
+      await p.until(`!!document.querySelector('main tbody tr') || __t.text().includes('Nessun cliente con questa ricerca')`, `${label}: elenco`);
+      check(await p.eval(amber), `${label}: scadenza tra 90 giorni in ambra con preavviso di 100`);
+    }
+    await p.goto(`${srv.base}/clienti`);
+    await p.until("!!document.querySelector('main tbody tr') || __t.text().includes('Nessun cliente con questa ricerca')", 'Clienti: elenco filtrato');
+    check(await p.eval("__t.text().includes('≤ 100gg') && !!document.querySelector('main tbody')?.textContent.includes('PREAVVISO LUNGO')"), 'Clienti: filtro delle scadenze ed etichetta seguono il preavviso');
+    await A.call('PUT', '/api/settings', { expiryWarningDays: days });
+    check(p.errors.length === 0, 'preavviso: nessun errore JavaScript', p.errors[0]);
+  });
 } catch (e) {
   console.error(e);
   c.fail();

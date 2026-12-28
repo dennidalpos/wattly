@@ -77,6 +77,7 @@ export function ClientsPage() {
   const [type, setType] = useRememberedFilter('clients.type');
   const [agentFilter, setAgentFilter] = useRememberedFilter('clients.agent');
   const [expiryFilter, setExpiryFilter] = useRememberedFilter('clients.expiry');
+  const [warnDays, setWarnDays] = useState(120);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const start = useLatest();
@@ -108,9 +109,10 @@ export function ClientsPage() {
       const qs = new URLSearchParams();
       if (q.trim()) qs.set('q', q.trim());
       if (type) qs.set('type', type);
-      const data = await api<{ clients: ClientListRow[] }>(`/api/clients?${qs.toString()}`);
+      const data = await api<{ clients: ClientListRow[]; expiryWarningDays: number }>(`/api/clients?${qs.toString()}`);
       if (!isLast()) return;
       setClients(data.clients);
+      setWarnDays(data.expiryWarningDays);
       setLoadError('');
     } catch (e) {
       if (isLast()) setLoadError((e as Error).message);
@@ -131,16 +133,16 @@ export function ClientsPage() {
   }, [clients]);
 
   const filteredClients = useMemo(() => {
-    const in60 = localDay(60);
+    const until = localDay(warnDays);
     const in30 = localDay(30);
     return clients.filter((c) => {
       if (agentFilter && (c.agentName || '') !== agentFilter) return false;
-      if (expiryFilter === 'ce_soon' && (!c.nextExpiryDate || c.nextExpiryDate > in60)) return false;
+      if (expiryFilter === 'ce_soon' && (!c.nextExpiryDate || c.nextExpiryDate > until)) return false;
       if (expiryFilter === 'doc_soon' && (!c.docScadenza || c.docScadenza > in30)) return false;
       if (expiryFilter === 'no_sp' && c.supplyPointsCount > 0) return false;
       return true;
     });
-  }, [clients, agentFilter, expiryFilter]);
+  }, [clients, agentFilter, expiryFilter, warnDays]);
 
   // Tabella unica (lotto v13): chiave 'clients' mantenuta per colonne e ordinamento già salvati
   const columns = useMemo<DataColumn<ClientListRow, ClientCol>[]>(() => [
@@ -153,7 +155,7 @@ export function ClientsPage() {
         </>
       )
     },
-    { key: 'nextExpiryDate', card: 'aside', label: tr('Pross. scadenza'), className: 'whitespace-nowrap', sortValue: (c) => c.nextExpiryDate || '', render: (c) => <DateText value={c.nextExpiryDate} relative /> },
+    { key: 'nextExpiryDate', card: 'aside', label: tr('Pross. scadenza'), className: 'whitespace-nowrap', sortValue: (c) => c.nextExpiryDate || '', render: (c) => <DateText value={c.nextExpiryDate} relative warnDays={warnDays} /> },
     { key: 'clientType', card: 'inline', label: tr('Profilo'), sortValue: (c) => c.clientType, render: (c) => <ClientTypeLabel type={c.clientType} /> },
     {
       key: 'cfPiva', card: 'inline', label: tr('CF / P.IVA'), className: 'font-mono', sortValue: (c) => c.codiceFiscale || c.partitaIva || '',
@@ -186,7 +188,7 @@ export function ClientsPage() {
     },
     { key: 'docScadenza', label: tr('Scad. documento'), defaultVisible: false, className: 'whitespace-nowrap', sortValue: (c) => c.docScadenza || '', render: (c) => <DateText value={c.docScadenza} relative warnDays={30} /> },
     { key: 'agentName', card: 'inline', label: tr('Agente'), defaultVisible: can(user, 'clients.all'), className: 'text-slate-600', sortValue: (c) => c.agentName || '', render: (c) => c.agentName || '—' }
-  ], [user]);
+  ], [user, warnDays]);
   const table = useDataTable({ rows: filteredClients, columns, rowKey: (c) => c.id, persistKey: 'clients', defaultSort: { key: 'displayName' } });
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -238,7 +240,7 @@ export function ClientsPage() {
     {
       key: 'expiry', label: tr('Situazione'), value: expiryFilter, onChange: setExpiryFilter, allLabel: tr('Tutte le situazioni'), primary: true,
       options: [
-        { value: 'ce_soon', label: tr('Con scadenze CE (≤ 60gg / scadute)') },
+        { value: 'ce_soon', label: tr('Con scadenze CE (≤ {{warnDays}}gg / scadute)', { warnDays }) },
         { value: 'doc_soon', label: tr('Doc. identità in scadenza (≤ 30gg)') },
         { value: 'no_sp', label: tr('Senza forniture POD/PDR') }
       ]

@@ -154,6 +154,7 @@ clientsRouter.get('/', (req, res) => {
 
   const supplies = supplyAddressesByClient(rows.map((r) => Number(r.id)));
   res.json({
+    expiryWarningDays: getSettings().expiryWarningDays,
     clients: rows.map((r) => {
       const list = supplies.get(Number(r.id)) || [];
       const addresses = Array.from(new Set(list.map((s) => s.address).filter(Boolean)));

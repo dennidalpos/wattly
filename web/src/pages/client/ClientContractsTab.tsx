@@ -32,7 +32,7 @@ const contactProposal = (client: Row): Row => ({ contactType: contactTypeFromCli
 const emptyContract = (client: Row): Row => ({ ...contactProposal(client), supplierId: '', mandateId: '', commodity: 'LUCE', operationType: 'SWITCH', priceType: 'FIX', offerName: '', status: '', durationMonths: 12, signDate: localDay(), supplyPointId: '', commissionExpected: '', ridFlag: true });
 
 /** Scheda cliente → Pratiche: elenco con filtri e nuova pratica con verifica delle regole. */
-export function ClientContractsTab({ clientId, client, contracts, supplyPoints, media, suppliers, mandates, onChanged }: {
+export function ClientContractsTab({ clientId, client, contracts, supplyPoints, media, suppliers, mandates, warnDays, onChanged }: {
   clientId: number;
   client: Row;
   contracts: Row[];
@@ -40,6 +40,8 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
   media: Row[];
   suppliers: SupplierOpt[];
   mandates: MandateOpt[];
+  /** Preavviso delle scadenze nelle Impostazioni: colora quelle vicine */
+  warnDays?: number;
   onChanged: () => Promise<void> | void;
 }) {
   const toast = useToast();
@@ -222,7 +224,7 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
     { key: 'signDate', label: tr('Stipula'), sortValue: (c) => c.signDate || '', render: (c) => <><DateText value={c.signDate} /><WithdrawalNote brief clientType={client.clientType} contract={c} className="min-w-32 max-w-52" /></> },
     {
       key: 'expiryDate', label: tr('Scadenza CE'), className: 'whitespace-nowrap', card: 'aside', sortValue: (c) => c.expiryDate || (c.isIndefinite ? '9998-12-31' : '9999-12-31'),
-      render: (c) => (c.expiryDate ? <DateText value={c.expiryDate} relative={['ATTIVO', 'SCADUTO'].includes(c.status)} /> : (c.isIndefinite ? tr('Indeterminato') : tr('Da attivazione')))
+      render: (c) => (c.expiryDate ? <DateText value={c.expiryDate} relative={['ATTIVO', 'SCADUTO'].includes(c.status)} warnDays={warnDays} /> : (c.isIndefinite ? tr('Indeterminato') : tr('Da attivazione')))
     },
     { key: 'status', label: tr('Stato'), sortValue: (c) => c.status || '', render: (c) => <StatusBadge status={c.status} /> },
     // Fase 33: contratto firmato e altri documenti della pratica accanto alla pratica (le bollette stanno nelle Forniture)
@@ -241,7 +243,7 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
         return <span className="line-clamp-2" title={t}>{t}</span>;
       }
     }
-  ], [media, clientId, client.clientType, onChanged]);
+  ], [media, clientId, client.clientType, warnDays, onChanged]);
   const ctTable = useDataTable({ rows: filteredContracts, columns: ctColumns, rowKey: (c) => c.id, persistKey: 'client-contracts', defaultSort: { key: 'expiryDate' } });
 
   return (

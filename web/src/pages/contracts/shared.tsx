@@ -80,12 +80,12 @@ export function SupplierCell({ name, offer, origin, always }: { name: string; of
   );
 }
 
-/** Colonne comuni ai due elenchi; ogni pagina sceglie ordine e visibilità. */
-export const CONTRACT_COLUMNS: DataColumn<ContractRow, ContractCol>[] = ([
+/** Colonne comuni ai due elenchi; ogni pagina sceglie ordine e visibilità. `warnDays`: preavviso delle scadenze nelle Impostazioni. */
+export const contractColumns = (warnDays: number): DataColumn<ContractRow, ContractCol>[] => ([
     {
       key: 'expiryDate', card: 'aside', label: tr('Scadenza'),
       sortValue: (c) => c.expiryDate || (c.isIndefinite ? '9998-12-31' : '9999-12-31'),
-      render: (c) => <span className="text-slate-900">{c.expiryDate ? <DateText value={c.expiryDate} relative={['ATTIVO', 'SCADUTO'].includes(c.status)} /> : (c.isIndefinite ? tr('Indeterminato') : tr('Da attivazione'))}</span>
+      render: (c) => <span className="text-slate-900">{c.expiryDate ? <DateText value={c.expiryDate} relative={['ATTIVO', 'SCADUTO'].includes(c.status)} warnDays={warnDays} /> : (c.isIndefinite ? tr('Indeterminato') : tr('Da attivazione'))}</span>
     },
     { key: 'signDate', label: tr('Stipula'), className: 'whitespace-nowrap', sortValue: (c) => c.signDate || '', render: (c) => fmtDate(c.signDate) },
     {

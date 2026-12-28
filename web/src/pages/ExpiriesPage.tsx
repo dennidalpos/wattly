@@ -10,7 +10,7 @@ import { EndingRecords, type EndingRecordsData } from '../components/records/End
 import { OWN_FILTERS } from '../components/layout/TabHub';
 import { Button, choiceClass, buttonClass, DataTable, EmptyState, FilterBar, LoadError, useDataTable, type FilterDef, cardClass } from '../components/ui';
 import { daysUntil } from '../lib/format';
-import { CONTRACT_COLUMNS, ContractEditPanel, type ContractRow } from './contracts/shared';
+import { contractColumns, ContractEditPanel, type ContractRow } from './contracts/shared';
 import { tr } from '../i18n';
 
 /**
@@ -21,12 +21,15 @@ const expiryOrder = (c: ContractRow) => {
   const days = daysUntil(c.expiryDate) ?? 0;
   return days >= 0 ? days : 100000 - days;
 };
-const COLUMNS = ['expiryDate', 'clientName', 'commodity', 'supplierName', 'supplyAddress', 'status', 'signDate', 'operationType', 'mandateChannel', 'agentName', 'notes'].map((k) => {
-  const col = CONTRACT_COLUMNS.find((c) => c.key === k)!;
-  if (k === 'expiryDate') return { ...col, className: 'whitespace-nowrap', sortValue: expiryOrder };
-  // Qui ci sono solo forniture attive o scadute: lo dice già la data
-  return k === 'signDate' || k === 'status' ? { ...col, defaultVisible: false } : col;
-});
+const columnsFor = (warnDays: number) => {
+  const all = contractColumns(warnDays);
+  return ['expiryDate', 'clientName', 'commodity', 'supplierName', 'supplyAddress', 'status', 'signDate', 'operationType', 'mandateChannel', 'agentName', 'notes'].map((k) => {
+    const col = all.find((c) => c.key === k)!;
+    if (k === 'expiryDate') return { ...col, className: 'whitespace-nowrap', sortValue: expiryOrder };
+    // Qui ci sono solo forniture attive o scadute: lo dice già la data
+    return k === 'signDate' || k === 'status' ? { ...col, defaultVisible: false } : col;
+  });
+};
 
 type Range = '' | 'due' | '30' | '90' | 'expired';
 
@@ -41,6 +44,7 @@ export function ExpiriesPage() {
   const [contracts, setContracts] = useState<ContractRow[]>([]);
   const [ending, setEnding] = useState<EndingRecordsData>({});
   const [warnDays, setWarnDays] = useState(120);
+  const columns = useMemo(() => columnsFor(warnDays), [warnDays]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [editing, setEditing] = useState<ContractRow | null>(null);
@@ -94,7 +98,7 @@ export function ExpiriesPage() {
     { key: 'expired', label: tr('Già scadute') }
   ];
 
-  const table = useDataTable({ rows, columns: COLUMNS, rowKey: (c) => c.id, persistKey: 'expiries', defaultSort: { key: 'expiryDate' } });
+  const table = useDataTable({ rows, columns, rowKey: (c) => c.id, persistKey: 'expiries', defaultSort: { key: 'expiryDate' } });
   const reset = () => { setQ(''); setSupplier(''); setCommodity(''); setAgent(''); setRange(''); };
 
   return (

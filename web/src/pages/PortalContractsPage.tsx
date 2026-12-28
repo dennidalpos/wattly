@@ -12,6 +12,7 @@ type PortalCol = 'cliente' | 'gestore' | 'offerta' | 'podPdr' | 'dataContratto' 
 import { useAuth } from '../context/AuthContext';
 import { fmtDate, fmtDateTime, fmtEuro, usePortal } from '../context/PortalContext';
 import { fmtDayOf } from '../lib/format';
+import { ReversalNotice } from '../components/records/ReversalNotice';
 import { tr } from '../i18n';
 import { portalGroup } from '../../../shared/src/portal-rows';
 
@@ -190,6 +191,8 @@ export function PortalContractsPage() {
           <InfoTip about={tr('Stato sul portale')}>{tr('Lo stato è quello del portale. Le righe di sola domiciliazione (Pay) sono nascoste.')}</InfoTip>
         </div>
       )}
+
+      {group !== 'storno' && <ReversalNotice onOpen={() => setGroup('storno')} />}
 
       {toCheck > 0 && !error && (
         <Notice tone="warning" role="status" title={toCheck === 1 ? tr('1 riga da controllare') : tr('{{n}} righe da controllare', { n: toCheck })}>

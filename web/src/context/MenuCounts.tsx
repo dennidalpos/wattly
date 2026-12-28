@@ -5,7 +5,7 @@ import { tr } from '../i18n';
 import { useScope } from './ScopeContext';
 import { usePortal } from './PortalContext';
 
-interface Counts { expiring: number; ko: number; koOnPortal: boolean; toFix: number }
+interface Counts { expiring: number; ko: number; koOnPortal: boolean; koReversals: number; toFix: number }
 const Ctx = createContext<Counts | null>(null);
 
 /** Contatori del menu: gli stessi numeri di Oggi. Si aggiornano cambiando pagina, dopo un salvataggio e dopo il portale. */

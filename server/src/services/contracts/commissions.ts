@@ -14,6 +14,34 @@ const SUPPLY = `CASE
     ELSE '' END`;
 
 /**
+ * Le righe del portale con `titolare`, l'agente di cui contano per chi vede tutto: la stessa regola per gli importi e per Oggi.
+ * Sono le prime parti di una WITH, fino a `lette`; `where` (su `pc`) toglie le righe prima della scelta.
+ */
+export const heldRows = (where = '1=1') => `
+  indicate AS (
+    -- indicata: la pratica della riga o, se è da controllare, quella che può essere la stessa
+    SELECT pc.*, k.id as indicata, k.assigned_agent_id as seguita_da, COALESCE(k.commodity = 'DUAL', 0) as dual, ${SUPPLY} as tipo,
+           CASE WHEN pc.contract_id IS NOT NULL THEN k.status END as stato_pratica, CASE WHEN pc.contract_id IS NOT NULL THEN k.file_updated_at END as file_updated_at
+    FROM portal_contracts pc LEFT JOIN contracts k ON k.id = COALESCE(pc.contract_id, pc.check_contract_id)
+    WHERE ${where}
+  ), fornite AS (
+    -- Con una riga luce e gas insieme non si può dividere: la pratica resta intera
+    SELECT *, CASE WHEN dual AND NOT MAX(contract_id IS NOT NULL AND tipo = '') OVER (PARTITION BY indicata, portal_id) THEN tipo ELSE '' END as fornitura,
+           -- Una fornitura già collegata e l'altra ancora da controllare: l'agente ha detto che la pratica è questa, per l'altra vale la sua riga
+           contract_id IS NOT NULL OR (dual AND tipo <> '' AND MAX(contract_id IS NOT NULL) OVER (PARTITION BY indicata, portal_id, user_id)
+             AND NOT MAX(contract_id IS NOT NULL) OVER (PARTITION BY indicata, portal_id, user_id, tipo)) as sua
+    FROM indicate
+  ), lette AS (
+    SELECT *, CASE WHEN contract_id IS NULL THEN user_id ELSE FIRST_VALUE(user_id) OVER (PARTITION BY indicata, portal_id, sua, fornitura
+             ORDER BY user_id = seguita_da DESC, last_seen_at DESC, id DESC) END as titolare,
+           MAX(last_seen_at) OVER (PARTITION BY contract_id, user_id) as letta,
+           -- Righe passate con il portafoglio: quella con il codice di prima, sparita prima che arrivasse la nuova, non si somma. Uno storno resta
+           contract_id IS NOT NULL AND pod_pdr IS NOT NULL AND COALESCE(portal_group(stato), '') <> 'storno' AND last_seen_at < FIRST_VALUE(first_seen_at) OVER (
+             PARTITION BY contract_id, portal_id, user_id, pod_pdr, LOWER(tipologia) ORDER BY last_seen_at DESC, id DESC) as sostituita
+    FROM fornite
+  )`;
+
+/**
  * Righe con provvigione: quelle del portale, le pratiche dei mandati senza portale (D5) o di un portale che nessun
  * modulo acceso legge, e quelle senza mandato con un importo scritto a mano.
  * Le usano sia Provvigioni → Importi sia Pratiche → Riepilogo, che così mostrano le stesse cifre.
@@ -32,27 +60,7 @@ const SUPPLY = `CASE
  * Gli importi sono al centesimo già qui, così le somme delle parti danno sempre il totale.
  */
 export const commissionRows = (agentId: number | null) => `
-  WITH indicate AS (
-    -- indicata: la pratica della riga o, se è da controllare, quella che può essere la stessa
-    SELECT pc.*, k.id as indicata, k.assigned_agent_id as seguita_da, COALESCE(k.commodity = 'DUAL', 0) as dual, ${SUPPLY} as tipo,
-           CASE WHEN pc.contract_id IS NOT NULL THEN k.status END as stato_pratica, CASE WHEN pc.contract_id IS NOT NULL THEN k.file_updated_at END as file_updated_at
-    FROM portal_contracts pc LEFT JOIN contracts k ON k.id = COALESCE(pc.contract_id, pc.check_contract_id)
-  ), fornite AS (
-    -- Con una riga luce e gas insieme non si può dividere: la pratica resta intera
-    SELECT *, CASE WHEN dual AND NOT MAX(contract_id IS NOT NULL AND tipo = '') OVER (PARTITION BY indicata, portal_id) THEN tipo ELSE '' END as fornitura,
-           -- Una fornitura già collegata e l'altra ancora da controllare: l'agente ha detto che la pratica è questa, per l'altra vale la sua riga
-           contract_id IS NOT NULL OR (dual AND tipo <> '' AND MAX(contract_id IS NOT NULL) OVER (PARTITION BY indicata, portal_id, user_id)
-             AND NOT MAX(contract_id IS NOT NULL) OVER (PARTITION BY indicata, portal_id, user_id, tipo)) as sua
-    FROM indicate
-  ), lette AS (
-    SELECT *, CASE WHEN contract_id IS NULL THEN user_id ELSE FIRST_VALUE(user_id) OVER (PARTITION BY indicata, portal_id, sua, fornitura
-             ORDER BY user_id = seguita_da DESC, last_seen_at DESC, id DESC) END as titolare,
-           MAX(last_seen_at) OVER (PARTITION BY contract_id, user_id) as letta,
-           -- Righe passate con il portafoglio: quella con il codice di prima, sparita prima che arrivasse la nuova, non si somma. Uno storno resta
-           contract_id IS NOT NULL AND pod_pdr IS NOT NULL AND COALESCE(portal_group(stato), '') <> 'storno' AND last_seen_at < FIRST_VALUE(first_seen_at) OVER (
-             PARTITION BY contract_id, portal_id, user_id, pod_pdr, LOWER(tipologia) ORDER BY last_seen_at DESC, id DESC) as sostituita
-    FROM fornite
-  ), da_file AS (
+  WITH ${heldRows()}, da_file AS (
     SELECT contract_id as id FROM lette
     WHERE file_updated_at IS NOT NULL AND stato_pratica <> 'BOZZA' AND user_id = titolare
     GROUP BY contract_id HAVING MAX(file_updated_at) > MAX(last_seen_at)

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ChevronDown, Download, FileSpreadsheet, Link2, RotateCcw, Unlink } from 'lucide-react';
 import { api, can } from '../api/client';
+import { ReversalNotice } from '../components/records/ReversalNotice';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { channelLabel, CONTRACT_STATUSES, operationLabel, statusLabel } from '../components/records/StatusBadge';
 import { ColumnPicker } from '../components/ui/ColumnPicker';
@@ -9,7 +10,7 @@ import { HubHeader } from '../components/layout/TabHub';
 import { useConfirm } from '../components/ui/ConfirmDialog';
 import { useAuth } from '../context/AuthContext';
 import { Menu, MenuItem, Button, buttonClass, DataTable, EmptyState, FilterBar, LoadError, Select, useDataTable, useToast, type FilterDef, cardClass } from '../components/ui';
-import { CONTRACT_COLUMNS, ContractEditPanel, NO_MANDATE, type ContractRow } from './contracts/shared';
+import { contractColumns, ContractEditPanel, NO_MANDATE, type ContractRow } from './contracts/shared';
 import { countContracts } from '../lib/format';
 import { useLatest } from '../lib/useLatest';
 import { useDownload } from '../components/files/useDownload';
@@ -18,8 +19,11 @@ import { tr } from '../i18n';
 interface MandateOption { id: number; userId: number; userName: string | null; label: string; status: string }
 
 /** Colonne visibili in partenza: qui conta la data di stipula. */
-const COLUMNS = ['signDate', 'clientName', 'commodity', 'supplyAddress', 'supplierName', 'operationType', 'status', 'expiryDate', 'commission', 'mandateChannel', 'agentName', 'notes']
-  .map((k) => CONTRACT_COLUMNS.find((c) => c.key === k)!);
+const columnsFor = (warnDays: number) => {
+  const all = contractColumns(warnDays);
+  return ['signDate', 'clientName', 'commodity', 'supplyAddress', 'supplierName', 'operationType', 'status', 'expiryDate', 'commission', 'mandateChannel', 'agentName', 'notes']
+    .map((k) => all.find((c) => c.key === k)!);
+};
 
 /** Contratti: tutte le pratiche in archivio, dalla più recente. Le scadenze hanno la loro pagina (ExpiriesPage). */
 export function ContractsPage() {
@@ -37,6 +41,8 @@ export function ContractsPage() {
   const [operationFilter, setOperationFilter] = useRememberedFilter('contracts.operation', linked());
   const [agentFilter, setAgentFilter] = useRememberedFilter('contracts.agent', linked());
   const [channelFilter, setChannelFilter] = useRememberedFilter('contracts.channel', linked('canale'));
+  const [warnDays, setWarnDays] = useState(120);
+  const columns = useMemo(() => columnsFor(warnDays), [warnDays]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const start = useLatest();
@@ -65,9 +71,10 @@ export function ContractsPage() {
       if (status) qs.set('status', status);
       if (commodity) qs.set('commodity', commodity);
       if (modeFilter === 'pending') qs.set('onlyPending', '1');
-      const res = await api<{ contracts: ContractRow[] }>(`/api/contracts?${qs.toString()}`);
+      const res = await api<{ contracts: ContractRow[]; expiryWarningDays: number }>(`/api/contracts?${qs.toString()}`);
       if (!isLast()) return;
       setContracts(res.contracts);
+      setWarnDays(res.expiryWarningDays);
       setLoadError('');
     } catch (e) {
       if (isLast()) setLoadError((e as Error).message);
@@ -141,7 +148,7 @@ export function ContractsPage() {
     });
   }, [contracts, supplierFilter, priceTypeFilter, operationFilter, agentFilter, channelFilter]);
 
-  const table = useDataTable({ rows: filtered, columns: COLUMNS, rowKey: (c) => c.id, persistKey: 'contracts', defaultSort: { key: 'signDate', dir: 'desc' } });
+  const table = useDataTable({ rows: filtered, columns, rowKey: (c) => c.id, persistKey: 'contracts', defaultSort: { key: 'signDate', dir: 'desc' } });
   const sorted = table.rows;
 
   // Solo le pratiche selezionate ancora visibili con i filtri correnti
@@ -199,6 +206,8 @@ export function ContractsPage() {
       >
         <ColumnPicker cols={table.cols} />
       </FilterBar>
+
+      <ReversalNotice />
 
       <ContractEditPanel contract={editing} onClose={() => setEditing(null)} onSaved={load} />
 

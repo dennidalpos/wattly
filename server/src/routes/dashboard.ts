@@ -6,8 +6,9 @@ import { endingMandates, endingRecordFiles } from '../services/suppliers/supplie
 import { getSettings } from '../services/system/settings.js';
 import { contractFilter, contractOrigin, documentFilter, portalRowFilter, portalRowOrigin, scopeOf, type Scope } from '../services/clients/data-scope.js';
 import { issueGroups } from '../services/clients/issues.js';
-import { commissionSummary } from '../services/contracts/commissions.js';
+import { commissionSummary, heldRows } from '../services/contracts/commissions.js';
 import { localDay } from '../../../shared/src/local-day.js';
+import { portalGroup } from '../../../shared/src/portal-rows.js';
 
 export const dashboardRouter = Router();
 dashboardRouter.use(requireAuth);
@@ -113,6 +114,13 @@ dashboardRouter.get('/', (req, res) => {
   });
 });
 
+/**
+ * Righe del portale senza Pay di chi guarda. Per chi vede tutto una pratica conta una volta sola, come nei totali:
+ * dopo un cambio di agente vale la riga di chi la segue oggi. Le righe senza pratica restano tutte.
+ */
+const PORTAL_ROWS = `WITH ${heldRows('NOT portal_is_pay(pc.tipologia)')}`;
+const ownRows = (all: boolean) => (all ? ' AND pc.user_id = pc.titolare' : ' AND pc.user_id = ?');
+
 /** Pratiche KO da gestire (recenti dal portale e tutte quelle del gestionale) e forniture da ricontattare: Oggi e contatori del menu. */
 export function toHandle(user: AuthUser, scope: Scope) {
   const all = canAccessAll(user);
@@ -124,15 +132,17 @@ export function toHandle(user: AuthUser, scope: Scope) {
 
   const allPortalKo = sqlite
     .prepare(
-      `SELECT pc.id, pc.client_id as clientId, pc.ragione_sociale as cliente, pc.gestore, pc.tipologia, pc.stato, pc.esito_partner as esito,
+      `${PORTAL_ROWS}
+       SELECT pc.id, pc.client_id as clientId, pc.ragione_sociale as cliente, pc.gestore, pc.tipologia, pc.stato, pc.esito_partner as esito,
               pc.data_contratto as dataContratto, pc.pod_pdr as podPdr, pc.status_changed_at as dal,
               pc.contract_id as contractId, 'portale' as source, ${portalRowOrigin('pc')} as origin
-       FROM portal_contracts pc
-       WHERE portal_group(pc.stato) = 'ko' AND NOT portal_is_pay(pc.tipologia)
-         AND (COALESCE(pc.data_contratto, '') >= ? OR COALESCE(pc.status_changed_at, '') >= ?)${all ? '' : ' AND pc.user_id = ?'}
+       FROM lette pc
+       -- Uno storno senza pratica è solo sul portale; con la pratica, quella è già KO
+       WHERE (portal_group(pc.stato) = 'ko' OR (portal_group(pc.stato) = 'storno' AND pc.contract_id IS NULL))
+         AND (COALESCE(pc.data_contratto, '') >= ? OR COALESCE(pc.status_changed_at, '') >= ?)${ownRows(all)}
        ORDER BY COALESCE(pc.status_changed_at, pc.data_contratto) DESC`
     )
-    .all(ago120, ago7, ...args) as Array<{ contractId: number | null; origin: string }>;
+    .all(ago120, ago7, ...args) as Array<{ contractId: number | null; origin: string; stato: string }>;
   const portalKo = allPortalKo.filter((k) => !scope || k.origin === scope);
   // Una pratica già in elenco come riga del portale non si ripete, nemmeno se la riga è in un'altra scelta: la somma resta "Tutti"
   const listed = new Set(allPortalKo.map((k) => k.contractId).filter((id) => id != null));
@@ -153,14 +163,16 @@ export function toHandle(user: AuthUser, scope: Scope) {
     .prepare(`SELECT COUNT(*) as n FROM contracts c WHERE c.expiry_date IS NOT NULL AND c.expiry_date < ? AND c.status IN ('ATTIVO','SCADUTO')${cScope}`)
     .get(localDay(), ...args) as { n: number }).n;
   // koOnPortal: tutte le KO arrivano dal portale, quindi si aprono in Stato sul portale e non in Contratti
-  return { ko: [...portalKo, ...ownKo], koOnPortal: portalKo.length > 0 && ownKo.length === 0, expiringCount, expiredCount, horizon };
+  // Gli storni non stanno nel filtro KO del portale né in Contratti: le pagine dicono quanti sono e dove vederli
+  const koReversals = portalKo.filter((k) => portalGroup(k.stato) === 'storno').length;
+  return { ko: [...portalKo, ...ownKo], koOnPortal: portalKo.length > 0 && ownKo.length === 0, koReversals, expiringCount, expiredCount, horizon };
 }
 
 /** Contatori del menu: gli stessi numeri di Oggi. */
 dashboardRouter.get('/counts', (req, res) => {
-  const { ko, koOnPortal, expiringCount } = toHandle(req.user!, scopeOf(req));
+  const { ko, koOnPortal, koReversals, expiringCount } = toHandle(req.user!, scopeOf(req));
   const toFix = issueGroups(req.user!, scopeOf(req)).filter((g) => g.level === 'correggere' && !g.accepted).length;
-  res.json({ expiring: expiringCount, ko: ko.length, koOnPortal, toFix });
+  res.json({ expiring: expiringCount, ko: ko.length, koOnPortal, koReversals, toFix });
 });
 
 /**
@@ -214,7 +226,7 @@ dashboardRouter.get('/today', (req, res) => {
   // 5. Pratiche ancora aperte sul portale
   const open = sqlite
     .prepare(
-      `SELECT COUNT(*) as n FROM portal_contracts pc WHERE NOT portal_is_pay(pc.tipologia) AND portal_group(pc.stato) = 'lavorazione'${pScope}`
+      `${PORTAL_ROWS} SELECT COUNT(*) as n FROM lette pc WHERE portal_group(pc.stato) = 'lavorazione'${ownRows(all)}${portalRowFilter(scope)}`
     )
     .get(...args) as { n: number };
 

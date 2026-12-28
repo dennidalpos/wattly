@@ -8,6 +8,7 @@ import { koLink } from '../context/MenuCounts';
 import { useOriginName } from '../context/ScopeContext';
 import { consentOf, ContactBar } from '../components/records/ContactLinks';
 import { openSteps, type FirstStep } from '@shared/first-steps';
+import { portalGroup } from '@shared/portal-rows';
 import { FirstStepList, NextStep, stepsToShow, WorkAloneButton, type FirstStepsData } from '../components/steps/FirstSteps';
 import { EndingRecords, type EndingRecordsData } from '../components/records/EndingRecords';
 import { operationLabel } from '../components/records/StatusBadge';
@@ -40,7 +41,7 @@ function Section({ title, count, empty, children, link }: { title: string; count
 }
 
 /** Riga di un elenco, cliccabile per intero. Se è stretta i contatti vanno sotto, così il nome si legge. */
-function Row({ to, title, meta, note, tone = 'text-muted', contact }: { contact?: { clientId: number; contactPhone: string | null; contactLandline: string | null; contactEmail: string | null; contactClientType: string; contactConsent: number }; to?: string | null; title: string; meta?: string; note?: string; tone?: string }) {
+function Row({ to, title, meta, note, tone = 'text-muted', contact }: { contact?: { clientId: number; contactPhone: string | null; contactLandline: string | null; contactEmail: string | null; contactClientType: string; contactConsent: number }; to?: string | null; title: string; meta?: React.ReactNode; note?: string; tone?: string }) {
   const rows = meta ? '' : 'xl:row-span-2';
   return (
     <div className="relative grid grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 px-4 py-2 text-xs hover:bg-slate-50">
@@ -168,7 +169,7 @@ export function TodayPage() {
               <Section title={tr('Pratiche KO')} count={data.koCount} empty={tr('Nessuna pratica KO.')} link={{ to: koLink(data.koOnPortal), label: tr('Vedi tutte') }}>
                 {data.ko.map((k) => (
                   <Row key={`${k.source}-${k.id}`} to={k.clientId ? `/clienti/${k.clientId}/pratiche` : null} title={k.cliente}
-                    meta={`${k.gestore} · ${k.source === 'gestionale' ? operationLabel(k.tipologia) : k.tipologia}${k.esito ? ` · ${k.esito}` : ''}${originName(k.origin) && ` · ${originName(k.origin)}`}`} note={fmtDate(k.dataContratto)} />
+                    meta={<>{portalGroup(k.stato) === 'storno' && <span className="font-semibold text-amber-800">{tr('Storno')} · </span>}{`${k.gestore} · ${k.source === 'gestionale' ? operationLabel(k.tipologia) : k.tipologia}${k.esito ? ` · ${k.esito}` : ''}${originName(k.origin) && ` · ${originName(k.origin)}`}`}</>} note={fmtDate(k.dataContratto)} />
                 ))}
               </Section>
 
