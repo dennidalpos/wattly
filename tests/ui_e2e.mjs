@@ -3815,6 +3815,21 @@ try {
     await p.until(`__t.text().includes('non è più da controllare') && ${box('NUOVO-2')}.textContent.includes('VECCHIO-1')`, 'pratica indicata cambiata: avviso e pratica nuova');
     check(saved(2) === `,${deals[1]},false`, 'pratica indicata cambiata: riga non collegata', saved(2));
     await p.eval("document.querySelectorAll('[role=alert] button, [role=status] button').forEach((b) => b.click())");
+    // La stessa pratica nel portale di un altro agente: chi vede tutto la trova segnata, fuori dai numeri dei gruppi e dal loro elenco
+    db.prepare(`INSERT INTO portal_contracts (portal_id, user_id, line_key, contract_code, ragione_sociale, gestore, tipologia, stato, pod_pdr, provvigione, contract_id, client_id, first_seen_at, last_seen_at)
+      VALUES (${PORTAL}, (SELECT id FROM users WHERE username = 'tanteko'), 'passata-0', 'PASSATA-0', 'PASSATO DI MANO', 'Alfa Energia', 'Luce', 'Pagato', 'IT001E60000000', 10, ?, ?, '2026-12-01', '2026-12-01')`).run(deals[0], client.id);
+    const all = await browser.newPage({ width: 1280, height: 800 });
+    await all.signIn(srv.base, 'admin', PASSWORD);
+    await all.goto(`${srv.base}/pratiche/portale`);
+    const chip = (text) => all.eval(`Number([...document.querySelectorAll('main button[aria-pressed]')].find((b) => b.textContent.startsWith('${text}'))?.textContent.match(/[0-9]+/)?.[0] ?? -1)`);
+    await all.until("__t.text().includes('Non contate')", 'gruppo delle righe non contate');
+    const [leftOut, paidRows] = [await chip('Non contate'), await chip('Pagate')];
+    await all.click('button', 'Non contate');
+    await all.until(`document.querySelectorAll('main tbody tr').length === ${leftOut} && !!${box('PASSATA-0')}`, 'righe non contate: tante quante ne dice il numero');
+    check(await all.eval(`${box('PASSATA-0')}.textContent.includes('Non contata') && ${box('PASSATA-0')}.textContent.includes('conta quella di Agente Subentrato')`), 'riga non contata: etichetta e motivo', await all.eval(`${box('PASSATA-0')}.textContent`));
+    await all.click('button', 'Pagate');
+    await all.until(`document.querySelectorAll('main tbody tr').length === ${paidRows} && !!${box('NUOVO-0')}`, 'filtro per stato: tante righe quante ne dice il numero');
+    check(await all.eval(`!${box('PASSATA-0')}`) && all.errors.length === 0, 'filtro per stato: senza le righe non contate', all.errors[0]);
     // Decisa altrove con la pagina aperta: si dice perché e l'elenco si aggiorna
     db.prepare("UPDATE portal_contracts SET check_contract_id = NULL, checked_at = 'x' WHERE line_key = 'subentro-2'").run();
     db.close();

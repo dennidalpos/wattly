@@ -280,7 +280,7 @@ test('elenco: numero, filtro e pratica indicata, senza dire a un agente di un cl
   };
   assert.deepEqual(await seen('admin'), [2, [row, other]]);
   assert.deepEqual(await seen('dopo'), [1, [row]]);
-  assert.deepEqual(await seen('prima'), [null, []]);
+  assert.deepEqual(await seen('prima'), [0, []]);
   const { body } = await call('dopo', '/portal/contracts');
   const shown = body.rows.find((r: any) => r.id === row);
   assert.deepEqual([shown.checkContractId, shown.checkCode, shown.checkClient, shown.checkAgent], [mine, 'VECCHIO-1', 'CLIENTE PROVA', 'dopo']);

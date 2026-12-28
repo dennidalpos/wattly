@@ -13,7 +13,7 @@ import { connectorFor, isKnownAdapter, isUpdating, jobOf, MODULE_OFF, moduleOfAd
 import { getAccount, getPortal, lastRun, LINK_ONLY, listPortals, loginSite } from '../services/portals/portal-accounts.js';
 import { nextRunFor, scheduleOf } from '../services/portals/portal-schedule.js';
 import { ensurePortalMandate } from '../services/suppliers/mandates.js';
-import { commissionFilter, commissionRows, portalTotals } from '../services/contracts/commissions.js';
+import { commissionFilter, commissionRows, heldRows, portalTotals } from '../services/contracts/commissions.js';
 import { portalRowFilter, portalRowOrigin, scopeOf, visibleClient, visibleContract } from '../services/clients/data-scope.js';
 import { portalPlansOf } from '../services/portals/portal-plans.js';
 import { sendStoredFile } from '../services/files/stored-files.js';
@@ -159,6 +159,11 @@ portalRouter.get('/:portalId/job', (req, res) => {
  */
 const toCheck = (user: AuthUser) => `pc.contract_id IS NULL AND EXISTS (SELECT 1 FROM contracts kc WHERE kc.id = pc.check_contract_id${canAccessAll(user) ? '' : ` AND kc.assigned_agent_id = ${Number(user.id)}`})`;
 
+/**
+ * Elenca tutte le righe. Per chi vede tutto, quelle che non contano nei totali (dell'agente di prima, o con un codice poi sostituito) hanno in
+ * `notCounted` il perché, e non sono nei conteggi, uguali così a quelli di Oggi. Il filtro per stato elenca solo ciò che conta, tante righe quante ne
+ * dice il suo numero; quelle segnate si vedono con tutte le altre o nel loro gruppo, `escluse`. Le righe di un solo agente contano tutte.
+ */
 portalRouter.get('/contracts', (req, res) => {
   const user = req.user!;
   const all = canAccessAll(user);
@@ -167,13 +172,15 @@ portalRouter.get('/contracts', (req, res) => {
   if (!all) { where.push('pc.user_id = ?'); params.push(user.id); }
   const agent = Number(req.query.agentId);
   if (all && agent) { where.push('pc.user_id = ?'); params.push(agent); }
+  const notCounted = (t: string) => (all && !agent ? `CASE WHEN ${t}.user_id <> ${t}.titolare THEN 'agente' WHEN ${t}.sostituita THEN 'codice' END` : 'NULL');
   const scope = scopeOf(req);
   if (scope) where.push(portalRowFilter(scope).slice(5));
   // I conteggi seguono agente e portale o mandato scelti, non il gruppo e la ricerca
   const countWhere = [...where];
   const countParams = [...params];
   const group = String(req.query.group || '');
-  if (['ko', 'storno', 'lavorazione', 'fatturare', 'pagato'].includes(group)) { where.push('portal_group(pc.stato) = ?'); params.push(group); }
+  if (['ko', 'storno', 'lavorazione', 'fatturare', 'pagato'].includes(group)) { where.push(`portal_group(pc.stato) = ? AND ${notCounted('held')} IS NULL`); params.push(group); }
+  if (group === 'escluse') where.push(`${notCounted('held')} IS NOT NULL`);
   if (group === 'controllo') where.push(toCheck(user));
   const q = String(req.query.q || '').trim().toLowerCase();
   if (q) {
@@ -182,15 +189,18 @@ portalRouter.get('/contracts', (req, res) => {
     params.push(like, like, like, like);
   }
   if (req.query.includePay !== '1') where.push('NOT portal_is_pay(pc.tipologia)');
+  // Le righe Pay restano fuori dalla scelta, come in Oggi
+  const held = `WITH ${heldRows('NOT portal_is_pay(pc.tipologia)')}`;
   const rows = sqlite
     .prepare(
-      `SELECT pc.id, pc.contract_code as contractCode, pc.data_contratto as dataContratto, pc.ragione_sociale as cliente, pc.cf_piva as cfPiva,
+      `${held}
+       SELECT pc.id, pc.contract_code as contractCode, pc.data_contratto as dataContratto, pc.ragione_sociale as cliente, pc.cf_piva as cfPiva,
               pc.gestore, pc.profilo, pc.tipologia, pc.offerta, pc.pod_pdr as podPdr, pc.stato, pc.previous_stato as statoPrecedente,
               pc.status_changed_at as statoCambiatoIl, pc.esito_partner as esitoPartner, pc.note, pc.provvigione, pc.data_pagamento as dataPagamento,
               ${visibleClient(user)} as clientId, ${visibleContract(user)} as contractId, pc.last_seen_at as lastSeenAt, u.full_name as agente, p.name as portale, ${portalRowOrigin('pc')} as origin,
               k.id as checkContractId, k.client_id as checkClientId, k.crm_contract_code as checkCode, k.sign_date as checkDate, k.status as checkStatus,
-              kcl.display_name as checkClient, ku.full_name as checkAgent
-       FROM portal_contracts pc JOIN users u ON u.id = pc.user_id JOIN portals p ON p.id = pc.portal_id
+              kcl.display_name as checkClient, ku.full_name as checkAgent, ${notCounted('held')} as notCounted, hu.full_name as countedAgent
+       FROM portal_contracts pc LEFT JOIN lette held ON held.id = pc.id LEFT JOIN users hu ON hu.id = held.titolare AND ${notCounted('held')} = 'agente' JOIN users u ON u.id = pc.user_id JOIN portals p ON p.id = pc.portal_id
        LEFT JOIN contracts k ON k.id = pc.check_contract_id AND ${toCheck(user)}
        LEFT JOIN clients kcl ON kcl.id = k.client_id LEFT JOIN users ku ON ku.id = k.assigned_agent_id
        WHERE ${where.join(' AND ')}
@@ -200,15 +210,14 @@ portalRouter.get('/contracts', (req, res) => {
     .all(...params);
   const counts = sqlite
     .prepare(
-      `SELECT
-         SUM(CASE WHEN portal_group(stato) = 'ko' THEN 1 ELSE 0 END) as ko,
-         SUM(CASE WHEN portal_group(stato) = 'storno' THEN 1 ELSE 0 END) as storno,
-         SUM(CASE WHEN portal_group(stato) = 'fatturare' THEN 1 ELSE 0 END) as fatturare,
-         SUM(CASE WHEN portal_group(stato) = 'pagato' THEN 1 ELSE 0 END) as pagato,
-         SUM(CASE WHEN portal_group(stato) = 'lavorazione' THEN 1 ELSE 0 END) as lavorazione,
-         SUM(CASE WHEN ${toCheck(user)} THEN 1 ELSE 0 END) as controllo,
-         COUNT(*) as totale
-       FROM portal_contracts pc WHERE NOT portal_is_pay(tipologia) AND ${countWhere.join(' AND ')}`
+      `${held}, contate AS (
+         SELECT portal_group(pc.stato) as gruppo, ${toCheck(user)} as controllo, ${notCounted('pc')} IS NOT NULL as esclusa
+         FROM lette pc WHERE ${countWhere.join(' AND ')}
+       )
+       SELECT
+         ${['ko', 'storno', 'fatturare', 'pagato', 'lavorazione'].map((g) => `COUNT(*) FILTER (WHERE gruppo = '${g}' AND NOT esclusa) as ${g}`).join(', ')},
+         COUNT(*) FILTER (WHERE controllo) as controllo, COUNT(*) FILTER (WHERE esclusa) as escluse, COUNT(*) FILTER (WHERE NOT esclusa) as totale
+       FROM contate`
     )
     .get(...countParams);
   res.json({ rows, counts });

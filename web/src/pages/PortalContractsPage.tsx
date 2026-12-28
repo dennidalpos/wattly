@@ -46,6 +46,9 @@ interface Row {
   checkStatus: string | null;
   checkClient: string | null;
   checkAgent: string | null;
+  /** Perché la riga non conta nei totali, per chi vede tutto: è dell'agente di prima, o ha un codice sostituito. null se conta. */
+  notCounted: 'agente' | 'codice' | null;
+  countedAgent: string | null;
 }
 
 const GROUPS = [
@@ -57,6 +60,7 @@ const GROUPS = [
   { key: 'pagato', label: tr('Pagate') }
 ];
 const CHECK_GROUP = { key: 'controllo', label: tr('Da controllare') };
+const LEFT_OUT_GROUP = { key: 'escluse', label: tr('Non contate') };
 
 export function statoTone(stato: string | null): string {
   const group = portalGroup(stato);
@@ -81,6 +85,18 @@ function CheckRow({ row, busy, onAnswer }: { row: Row; busy: boolean; onAnswer: 
         <Button size="xs" disabled={busy} onClick={() => onAnswer(row, true)}>{tr('È la stessa pratica')}</Button>
         <Button size="xs" disabled={busy} onClick={() => onAnswer(row, false)}>{tr('È un\'altra pratica')}</Button>
       </div>
+    </div>
+  );
+}
+
+/** Sotto il nome del cliente, come la riga da controllare: l'etichetta e il perché. */
+function LeftOutRow({ row }: { row: Row }) {
+  return (
+    <div className="mt-1.5 max-w-sm text-xs font-normal wrap-anywhere">
+      <span className="inline-block px-2 py-0.5 rounded font-semibold bg-slate-100 text-slate-700">{tr('Non contata')}</span>{' '}
+      <span className="text-muted">
+        {row.notCounted === 'codice' ? tr('Codice sostituito: conta la riga con quello nuovo.') : tr('Riga di un altro agente per la stessa pratica: conta quella di {{agent}}.', { agent: row.countedAgent ?? '—' })}
+      </span>
     </div>
   );
 }
@@ -132,7 +148,7 @@ export function PortalContractsPage() {
 
   const toCheck = counts.controllo ?? 0;
   // Finita l'ultima, il gruppo resta visibile finché è quello scelto
-  const groups = toCheck > 0 || group === CHECK_GROUP.key ? [...GROUPS, CHECK_GROUP] : GROUPS;
+  const groups = [...GROUPS, ...[CHECK_GROUP, LEFT_OUT_GROUP].filter((g) => (counts[g.key] ?? 0) > 0 || group === g.key)];
   const countFor = (k: string) => (k === '' ? counts.totale : counts[k]) ?? 0;
 
   // Tabella unica (lotto v13): chiave 'portal-contracts' mantenuta per colonne e ordinamento salvati
@@ -144,6 +160,7 @@ export function PortalContractsPage() {
           {r.clientId ? <Link to={`/clienti/${r.clientId}`} className="font-semibold text-brand tap-link hover:underline">{r.cliente}</Link> : <span className="font-semibold">{r.cliente}</span>}
           <div className="text-xs text-muted">{[r.contractCode, r.cfPiva].filter(Boolean).join(' · ')}</div>
           {r.checkContractId != null && <CheckRow row={r} busy={answering} onAnswer={answer} />}
+          {r.notCounted && <LeftOutRow row={r} />}
         </>
       )
     },
@@ -188,7 +205,7 @@ export function PortalContractsPage() {
       {linked.length > 0 && (
         <div className="text-xs text-muted flex items-center gap-1">
           {tr('Ultimo aggiornamento:')} {linked.map((p) => (linked.length > 1 ? `${p.name} ${fmtDateTime(p.account!.lastSyncAt)}` : fmtDateTime(p.account!.lastSyncAt))).join(' · ')}
-          <InfoTip about={tr('Stato sul portale')}>{tr('Lo stato è quello del portale. Le righe di sola domiciliazione (Pay) sono nascoste.')}</InfoTip>
+          <InfoTip about={tr('Stato sul portale')}>{tr('Lo stato è quello del portale. Le righe di sola domiciliazione (Pay) sono nascoste.')}{(counts.escluse ?? 0) > 0 && ` ${tr('Una pratica conta una volta: le righe «Non contate» sono in elenco, ma non nei numeri dei gruppi.')}`}</InfoTip>
         </div>
       )}
 

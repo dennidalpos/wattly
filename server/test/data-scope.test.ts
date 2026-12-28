@@ -126,15 +126,30 @@ test('Oggi dopo un cambio di agente: chi vede tutto conta la pratica una volta, 
   row(after, null, 'storno-vecchio', 'Storno', { status_changed_at: `${localDay(-30)}T10:00:00.000Z`, data_contratto: localDay(-400) });
   row(after, null, 'storno-pay', 'Storno', { tipologia: 'Pay' });
   row(after, contract('ATTIVO'), 'storno-con-pratica', 'Storno');
-  const http = express().use('/dashboard', dashboardRouter).listen(0, '127.0.0.1');
+  // Lo stesso cambiamento nei due portali, e una riga KO con il codice di prima, già sparita quando è arrivata la nuova
+  sqlite.prepare("UPDATE portal_contracts SET previous_stato = 'In lavorazione', status_changed_at = ? WHERE portal_id = ? AND gestore IN ('ko-prima', 'ko-dopo')").run(new Date().toISOString(), portal);
+  const renewed = contract('IN_LAVORAZIONE');
+  row(after, renewed, 'codice-vecchio', 'KO', { pod_pdr: 'IT001E00000077', first_seen_at: '2026-01-01', last_seen_at: '2026-01-05' });
+  row(after, renewed, 'codice-nuovo', 'In lavorazione', { pod_pdr: 'IT001E00000077', first_seen_at: '2026-01-10', last_seen_at: '2026-01-20' });
+  const http = express().use('/dashboard', dashboardRouter).use('/portal', (await import('../src/routes/portal.js')).portalRouter).listen(0, '127.0.0.1');
   try {
     await new Promise((r) => { http.once('listening', r); });
-    const get = async (token: string, url: string, scope = 'all') => (await fetch(`http://127.0.0.1:${(http.address() as { port: number }).port}/dashboard${url}`, { headers: { Authorization: `Bearer ${token}`, 'X-Wattly-Scope': scope } })).json() as Promise<any>;
+    const get = async (token: string, url: string, scope = 'all') => (await fetch(`http://127.0.0.1:${(http.address() as { port: number }).port}${url.startsWith('/portal') ? '' : '/dashboard'}${url}`, { headers: { Authorization: `Bearer ${token}`, 'X-Wattly-Scope': scope } })).json() as Promise<any>;
     const listed = (t: any) => t.ko.map((k: any) => (k.source === 'portale' ? k.gestore : `pratica ${made.indexOf(k.contractId)}`)).sort();
 
     const all = await get('capo-prova', '/today');
     assert.deepEqual(listed(all), ['ko-dopo', 'pratica 3', 'senza-1', 'senza-2', 'solo-prima', 'storno']);
-    assert.equal(all.openOnPortal, 3, 'la pratica aperta nei due portali conta una volta, le righe senza pratica tutte');
+    assert.equal(all.openOnPortal, 4, 'la pratica aperta nei due portali conta una volta, le righe senza pratica tutte');
+    assert.deepEqual(all.changes.map((c: any) => c.gestore), ['ko-dopo'], 'lo stesso cambio di stato una volta sola');
+    // Stato sul portale: tutte le righe, quelle che non contano segnate; i numeri sono quelli di Oggi e ogni filtro ne elenca altrettante
+    const list = async (q = '', who = 'capo-prova', scope = 'all') => get(who, `/portal/contracts${q}`, scope);
+    const page = await list();
+    const marked = page.rows.filter((r: any) => r.notCounted).map((r: any) => [r.gestore, r.notCounted, r.countedAgent]).sort();
+    assert.deepEqual(marked, [['aperta-prima', 'agente', 'dopo-prova'], ['codice-vecchio', 'codice', null], ['ko-prima', 'agente', 'dopo-prova'], ['nostra-prima', 'agente', 'dopo-prova'], ['ripresa-prima', 'agente', 'dopo-prova']]);
+    assert.deepEqual([page.rows.length - page.counts.totale, page.counts.escluse], [5, 5]);
+    assert.deepEqual([page.counts.lavorazione, page.counts.ko], [all.openOnPortal, all.ko.filter((k: any) => k.source === 'portale' && k.stato === 'KO').length]);
+    for (const g of ['ko', 'storno', 'lavorazione', 'fatturare', 'pagato', 'controllo', 'escluse']) assert.equal((await list(`?group=${g}`)).rows.length, page.counts[g], g);
+    assert.deepEqual((await list('?group=escluse')).rows.map((r: any) => r.gestore).sort(), marked.map((m: any) => m[0]));
     const counts = await get('capo-prova', '/counts');
     assert.deepEqual([counts.ko, counts.koReversals], [all.koCount, 1]);
     const keys = S.scopeChoices(user(boss, true)).map((c) => c.key);
@@ -149,6 +164,9 @@ test('Oggi dopo un cambio di agente: chi vede tutto conta la pratica una volta, 
     const old = await get('prima-prova', '/today');
     assert.deepEqual(old.ko.filter((k: any) => k.source === 'portale').map((k: any) => k.gestore).sort(), ['ko-prima', 'nostra-prima', 'ripresa-prima', 'senza-1', 'solo-prima']);
     assert.equal(old.openOnPortal, 2);
+    assert.deepEqual(old.changes.map((c: any) => c.gestore), ['ko-prima']);
+    const mine = await list('', 'prima-prova');
+    assert.deepEqual([mine.rows.length, mine.counts.totale, mine.counts.lavorazione, mine.counts.escluse, mine.rows.some((r: any) => r.notCounted)], [7, 7, 2, 0, false]);
   } finally {
     http.close();
     sqlite.prepare('DELETE FROM portal_contracts WHERE portal_id = ?').run(portal);
@@ -232,7 +250,7 @@ test('righe del portale: «Non pagato» è in lavorazione e una riga RID vale co
     assert.deepEqual(await amounts('group=lavorazione'), [1, 10, 20, 40]);
     assert.deepEqual([await amounts('group=ko'), await amounts('group=fatturare')], [[7], [5]]);
     assert.equal((await amounts('includePay=1')).length, rows.length);
-    assert.deepEqual((await get('/portal/contracts')).counts, { ko: 1, storno: 0, fatturare: 1, pagato: 1, lavorazione: 4, controllo: 0, totale: 7 });
+    assert.deepEqual((await get('/portal/contracts')).counts, { ko: 1, storno: 0, fatturare: 1, pagato: 1, lavorazione: 4, controllo: 0, escluse: 0, totale: 7 });
     const today = await get('/dashboard/today');
     assert.deepEqual([today.koCount, today.changes.length, today.openOnPortal], [1, 7, 4]);
     const { paid, expected } = commissionSummary(admin);

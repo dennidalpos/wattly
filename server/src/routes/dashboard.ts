@@ -116,10 +116,11 @@ dashboardRouter.get('/', (req, res) => {
 
 /**
  * Righe del portale senza Pay di chi guarda. Per chi vede tutto una pratica conta una volta sola, come nei totali:
- * dopo un cambio di agente vale la riga di chi la segue oggi. Le righe senza pratica restano tutte.
+ * dopo un cambio di agente vale la riga di chi la segue oggi, e una riga con il codice di prima, sostituita da quella nuova, non conta.
+ * Le righe senza pratica restano tutte. Stato sul portale segue la stessa regola.
  */
 const PORTAL_ROWS = `WITH ${heldRows('NOT portal_is_pay(pc.tipologia)')}`;
-const ownRows = (all: boolean) => (all ? ' AND pc.user_id = pc.titolare' : ' AND pc.user_id = ?');
+const ownRows = (all: boolean) => (all ? ' AND pc.conta' : ' AND pc.user_id = ?');
 
 /** Pratiche KO da gestire (recenti dal portale e tutte quelle del gestionale) e forniture da ricontattare: Oggi e contatori del menu. */
 export function toHandle(user: AuthUser, scope: Scope) {
@@ -187,18 +188,18 @@ dashboardRouter.get('/today', (req, res) => {
   const ago7 = new Date(Date.now() - 7 * 86400000).toISOString();
   const scope = scopeOf(req);
   const cScope = all ? '' : ' AND c.assigned_agent_id = ?'; // anche per i clienti: la scelta di portale o mandato si aggiunge solo alle pratiche
-  const pScope = (all ? '' : ' AND pc.user_id = ?') + portalRowFilter(scope);
   const args = all ? [] : [user.id];
 
   // 1. Pratiche KO e quante forniture da ricontattare
   const { ko, koOnPortal, expiringCount, expiredCount, horizon } = toHandle(user, scope);
 
-  // 2. Cambi di stato degli ultimi 7 giorni
+  // 2. Cambi di stato degli ultimi 7 giorni: lo stesso cambiamento letto nei portali di due agenti è uno solo
   const changes = sqlite
     .prepare(
-      `SELECT pc.id, ${visibleClient(user)} as clientId, pc.ragione_sociale as cliente, pc.gestore, pc.tipologia, pc.previous_stato as da, pc.stato as a, pc.status_changed_at as quando, ${portalRowOrigin('pc')} as origin
-       FROM portal_contracts pc
-       WHERE pc.previous_stato IS NOT NULL AND pc.status_changed_at >= ? AND NOT portal_is_pay(pc.tipologia)${pScope}
+      `${PORTAL_ROWS}
+       SELECT pc.id, ${visibleClient(user)} as clientId, pc.ragione_sociale as cliente, pc.gestore, pc.tipologia, pc.previous_stato as da, pc.stato as a, pc.status_changed_at as quando, ${portalRowOrigin('pc')} as origin
+       FROM lette pc
+       WHERE pc.previous_stato IS NOT NULL AND pc.status_changed_at >= ?${ownRows(all)}${portalRowFilter(scope)}
        ORDER BY pc.status_changed_at DESC LIMIT 30`
     )
     .all(ago7, ...args);
