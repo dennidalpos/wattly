@@ -36,6 +36,21 @@ export function securityHeaders(req: Request, res: Response, next: NextFunction)
 }
 
 /**
+ * Rifiuta le modifiche chieste da una pagina di un altro programma o sito, che nel browser di chi è collegato userebbero il suo accesso: per
+ * i cookie un'altra porta dello stesso PC è lo stesso sito. Origine e sito di partenza li scrive il browser, e una pagina non li può cambiare;
+ * senza HTTPS manda solo l'origine. Uno script non manda nessuno dei due e passa. X-Forwarded-Host è il nome chiesto a un proxy davanti a Wattly.
+ */
+export function refuseOtherSites(req: Request, _res: Response, next: NextFunction): void {
+  if (req.method === 'GET' || req.method === 'HEAD') { next(); return; }
+  const { origin, host } = req.headers;
+  const site = req.get('sec-fetch-site');
+  const names = [host, ...(req.get('x-forwarded-host') ?? '').split(',')].map((n) => n?.trim().toLowerCase());
+  const same = site ? site === 'same-origin' : !origin || (URL.canParse(origin) && names.includes(new URL(origin).host));
+  if (!same) throw new HttpError(403, 'Richiesta arrivata da un\'altra pagina o da un altro programma: apri Wattly e riprova da lì');
+  next();
+}
+
+/**
  * Tipo con cui servire un file caricato: deciso dall'estensione (lista chiusa), mai da quanto dichiarato dal browser.
  * `inline` solo per PDF e immagini; tutto il resto si scarica.
  */

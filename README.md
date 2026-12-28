@@ -109,7 +109,7 @@ The steps from an empty app to the first contract, for the administrator and the
 
 A new installation has no initial password: the first page asks you to choose the administrator's (user `admin`), at least 8 characters,
 and signs you in. It works only once and only from the PC where Wattly runs, opened as `localhost`, with the PC's name or with one of its addresses; other PCs only show where to do it.
-With a proxy or a tunnel to Wattly, choose the password **before** turning it on: the server refuses those that declare themselves, but one that does not would make people outside look like this PC.
+With a proxy or a tunnel to Wattly, choose the password **before** turning it on: the server refuses those that declare themselves, but one that does not would make people outside look like this PC. It must pass on the address asked for (`Host` or `X-Forwarded-Host`): without HTTPS, if it changes it and does not say so, restart and restore from the page are refused.
 Without a browser, from the same PC: `POST /api/auth/setup` with the JSON `{"password": "…", "confirm": "…"}`.
 
 An installation made with version 1.3.2 or earlier, or a restored backup of one, keeps its password. If that is still the one published at the time (`admin`), you can only

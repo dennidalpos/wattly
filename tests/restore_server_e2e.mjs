@@ -328,7 +328,8 @@ async function choices() {
     const { A } = await seed(w);
     fs.mkdirSync(path.join(w.DATA, 'moduli', 'prova'), { recursive: true });
     fs.writeFileSync(path.join(w.DATA, 'moduli', 'prova', 'modulo.json'), JSON.stringify({ id: 'prova', name: 'Modulo di prova', version: '1.0.0', wattly: '1.0.0' }));
-    const code = "import { HttpError } from 'wattly'; void HttpError; export default { portal: { adapter: 'filament-report', testLogin: async () => ({ ok: true }), startSync() {}, getJob: () => undefined } };";
+    const code = `import fs from 'node:fs'; import { HttpError } from 'wattly'; void HttpError; export default { portal: { adapter: 'filament-report', testLogin: async () => ({ ok: true }), startSync() {}, getJob: () => undefined,
+      importContractsFile: async () => { while (fs.existsSync(${JSON.stringify(path.join(w.ROOT, 'IMPORTA'))})) await new Promise((r) => { setTimeout(r, 30); }); return {}; } } };`;
     fs.writeFileSync(path.join(w.DATA, 'moduli', 'prova', 'index.js'), code);
     await A.call('GET', '/api/modules');
     const on = await A.call('PUT', '/api/modules/prova', { enabled: true });
@@ -525,6 +526,17 @@ async function choices() {
     await S.call('POST', '/api/system/restart');
     await w.renewed(old);
     check((await enabled(S)).active, 'li riaccende chi amministra');
+    // Importazione in corso, letta da quel modulo
+    const form = new FormData();
+    form.append('portalId', String(portalId));
+    form.append('file', new Blob(['x']), 'pratiche.xlsx');
+    fs.writeFileSync(path.join(w.ROOT, 'IMPORTA'), '');
+    const importing = S.call('POST', '/api/io/import/portal-export', form);
+    await pause(700);
+    r = await ask(S, good);
+    check(r.status === 409 && /importazione/.test(r.body.error), 'lavoro lungo in corso: rifiutato', JSON.stringify(r.body));
+    fs.rmSync(path.join(w.ROOT, 'IMPORTA'));
+    check((await importing).status === 200, 'e l\'importazione finisce');
     // Poi una cartella al posto di un file che Wattly riscrive a ogni avvio: non ci riuscirebbe, e il modulo userebbe quello accanto, messo nella copia
     const mark = path.join(w.ROOT, 'ESEGUITO');
     // (in un'altra cartella: in quella impostata si ferma già la copia di sicurezza fatta prima di ripristinare)
@@ -560,14 +572,6 @@ async function choices() {
     const odd = await failure(S, r.body.id);
     check(/non accetta le modifiche/.test(odd) && (await w.health()).instance === old, 'copia in cui un modulo non si lascia spegnere: rifiutata', odd);
 
-    // Importazione in corso
-    const form = spawnSlowImport(w, S);
-    await pause(700);
-    r = await ask(S, good);
-    check(r.status === 409 && /importazione/.test(r.body.error), 'lavoro lungo in corso: rifiutato', JSON.stringify(r.body));
-    form.destroy();
-    await pause(500);
-
     // Password, con lo stesso conto dell'accesso
     sql(path.join(w.DATA, 'wattly.db'), (x) => x.exec("UPDATE users SET email = 'admin@example.com' WHERE username = 'admin'"));
     const tries = [];
@@ -579,15 +583,6 @@ async function choices() {
   } catch (e) {
     check(false, 'prova interrotta', `${e.stack}\n${w.out.slice(-1500)}`);
   } finally { await w.cleanup(); }
-}
-
-/** Importazione lasciata a metà: conta come lavoro in corso finché la connessione resta aperta. */
-function spawnSlowImport(w, s) {
-  const { port } = w;
-  const sock = net.connect(port, '127.0.0.1');
-  sock.on('error', () => undefined);
-  sock.write(`POST /api/io/import/table HTTP/1.1\r\nHost: x\r\nUser-Agent: Ripristino/1.0\r\nCookie: ${s.cookie}\r\nContent-Type: multipart/form-data; boundary=x\r\nContent-Length: 5000\r\n\r\n--x\r\n`);
-  return sock;
 }
 
 /** Un file che Windows non lascia aprire: quello di un socket Unix. Ha, come quelli di OneDrive, un'aggiunta che per `withFileTypes` è un collegamento. */

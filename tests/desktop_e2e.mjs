@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { connectRunning } from '../scripts/tieni-acceso.mjs';
-import { fakeBillPdf, adminSession, APP, checker, removeData, requireServer, serverTempEnv } from './helpers.mjs';
+import { fakeBillPdf, adminSession, APP, checker, localDay, removeData, requireServer, serverTempEnv } from './helpers.mjs';
 import { hiddenDesktop } from './hidden_desktop.mjs';
 
 const ELECTRON = process.env.WATTLY_ELECTRON && path.resolve(process.env.WATTLY_ELECTRON);
@@ -332,18 +332,26 @@ async function everyDay() {
   await app.answer(1);
   await pause(800);
   check((await w.health())?.instance === old, 'riavvio dall\'icona: con Annulla non succede niente', JSON.stringify(q.buttons));
-  const upload = net.connect(PORT, '127.0.0.1');
-  upload.on('error', () => undefined);
-  upload.write(`POST /api/io/import/table HTTP/1.1\r\nHost: x\r\nUser-Agent: Finestra/1.0\r\nCookie: ${A.cookie}\r\nContent-Type: multipart/form-data; boundary=x\r\nContent-Length: 5000\r\n\r\n--x\r\n`);
-  await pause(500);
+  // Un lavoro da non interrompere: avvisi email verso un server di posta che saluta e poi tace
+  const calls = [];
+  const post = net.createServer((x) => { calls.push(x); x.on('error', () => undefined); x.write('220 posta di prova\r\n'); });
+  await new Promise((ok) => { post.listen(0, '127.0.0.1', ok); });
+  const me = (await A.call('GET', '/api/users')).body.users.find((u) => u.username === 'admin');
+  const setup = [await A.call('PATCH', `/api/users/${me.id}`, { email: 'admin@example.com' }),
+    await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'SCADENZA', nome: 'PROVA', docScadenza: localDay(10) }),
+    await A.call('PUT', '/api/reminders', { enabled: false, hour: 8, host: '127.0.0.1', port: post.address().port, security: 'none', user: '', from: 'avvisi@example.com', appUrl: '' })];
+  check(setup.every((r) => r.status < 300), 'avvisi email pronti', JSON.stringify(setup.map((r) => [r.status, r.body?.error])));
+  const sending = A.call('POST', '/api/reminders/run');
+  await until('avvisi in partenza', () => calls.length > 0, 10);
   await app.in('tray(1)');
   await app.question('Riavviare Wattly', 'Restart Wattly');
   await app.answer(0);
-  q = await app.question('importazione', 'import');
-  check((await w.health())?.instance === old, 'riavvio dall\'icona durante un\'importazione: rifiutato con lo stesso motivo della pagina', q.detail);
+  q = await app.question('avvisi email', 'email notices');
+  check((await w.health())?.instance === old, 'riavvio dall\'icona mentre partono gli avvisi: rifiutato con lo stesso motivo della pagina', q.detail);
   await app.answer(0);
-  upload.destroy();
-  await pause(500);
+  for (const x of calls) x.destroy();
+  post.close();
+  await sending;
   let from = Date.now();
   await app.in('tray(1)');
   await app.question('Riavviare Wattly', 'Restart Wattly');

@@ -265,7 +265,8 @@ async function sources() {
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'modulo.json'), JSON.stringify({ id: 'lettore', name: 'Lettore', version: '1.0.0', wattly: '1.0.0' }));
     fs.writeFileSync(path.join(dir, 'index.js'), `import fs from 'node:fs';
-export default { portal: { adapter: 'filament-report', testLogin: async () => ({ ok: true }), startSync() {}, getJob: () => (fs.existsSync(${JSON.stringify(path.join(w.ROOT, 'LEGGE'))}) ? { status: 'running', log: [], result: { errors: [] } } : undefined) } };`);
+export default { portal: { adapter: 'filament-report', testLogin: async () => ({ ok: true }), startSync() {}, getJob: () => (fs.existsSync(${JSON.stringify(path.join(w.ROOT, 'LEGGE'))}) ? { status: 'running', log: [], result: { errors: [] } } : undefined),
+  importContractsFile: async () => { while (fs.existsSync(${JSON.stringify(path.join(w.ROOT, 'IMPORTA'))})) await new Promise((r) => { setTimeout(r, 30); }); return {}; } } };`);
     await A.call('PUT', '/api/modules/lettore', { enabled: true });
     await A.call('POST', '/api/system/restart');
     now = await w.renewed(now);
@@ -285,14 +286,36 @@ export default { portal: { adapter: 'filament-report', testLogin: async () => ({
     let refused = await A.call('POST', '/api/system/restart');
     check(refused.status === 409 && refused.body.error.includes('«Portale Lento»'), 'lettura di un portale in corso: rifiutato', JSON.stringify(refused.body));
     w.flag('LEGGE', false);
-    const upload = await halfRequest(w, `POST /api/io/import/table HTTP/1.1\r\nHost: x\r\nUser-Agent: Riavvio/1.0\r\nCookie: ${A.cookie}\r\nContent-Type: multipart/form-data; boundary=x\r\nContent-Length: 5000\r\n\r\n--x\r\n`);
+    const form = new FormData();
+    form.append('portalId', String(portal));
+    form.append('file', new Blob(['x']), 'pratiche.xlsx');
+    w.flag('IMPORTA', true);
+    const importing = A.call('POST', '/api/io/import/portal-export', form);
+    await pause(700);
     refused = await A.call('POST', '/api/system/restart');
     check(refused.status === 409 && refused.body.error.includes('importazione'), 'importazione in corso: rifiutato', JSON.stringify(refused.body));
     const english = await A.call('POST', '/api/system/restart', undefined, { 'X-Wattly-Lang': 'en' });
     check(english.status === 409 && english.body.error.startsWith('An import'), 'il motivo arriva anche in inglese', JSON.stringify(english.body));
+
+    // Da una pagina di un altro programma dello stesso PC: il cookie arriva lo stesso, e il browser dice da dove parte
+    const from = async (headers, url = '/api/system/restart') => (await A.call('POST', url, undefined, headers)).status;
+    const elsewhere = [{ 'Sec-Fetch-Site': 'same-site' }, { 'Sec-Fetch-Site': 'cross-site', Origin: w.base }, { 'Sec-Fetch-Site': 'none' }, { Origin: 'http://127.0.0.1:8080' }, { Origin: 'null' }];
+    const others = [await from({ Origin: 'http://127.0.0.1:8080' }, '/api/system/restore/seen')];
+    for (const h of elsewhere) others.push(await from(h));
+    check(others.every((x) => x === 403), 'riavvio ed esito letto chiesti da un\'altra pagina: rifiutati', others.join());
+    // 409 = arrivati fino all'importazione in corso
+    const own = [await from({ Origin: w.base }, '/api/system/restore/seen')];
+    for (const h of [{ 'Sec-Fetch-Site': 'same-origin', Origin: w.base }, { Origin: w.base }, { Origin: 'https://wattly.example.com', 'X-Forwarded-Host': 'wattly.example.com' }]) own.push(await from(h));
+    check(own.join() === '200,409,409,409', 'dalla pagina di Wattly, anche senza HTTPS o dietro un proxy: accettati', own.join());
+    w.flag('IMPORTA', false);
+    check((await importing).status === 200, 'l\'importazione finisce');
+
+    // Un file che sta ancora arrivando non è un lavoro da non interrompere
+    const upload = await halfRequest(w, `POST /api/io/import/table HTTP/1.1\r\nHost: x\r\nUser-Agent: Riavvio/1.0\r\nCookie: ${A.cookie}\r\nContent-Type: multipart/form-data; boundary=x\r\nContent-Length: 5000\r\n\r\n--x\r\n`);
     check((await w.health()).instance === now, 'rifiutato: il server resta quello di prima');
+    refused = await A.call('POST', '/api/system/restart');
+    check(refused.status === 200, 'file da importare non ancora arrivato: il riavvio si può fare', JSON.stringify(refused.body));
     upload.drop();
-    await until('importazione abbandonata', async () => (await A.call('POST', '/api/system/restart')).status === 200, 30);
     check(Boolean(await w.renewed(now)), 'finito il lavoro lungo il riavvio funziona');
   } catch (e) {
     check(false, 'prova interrotta', `${e.message}\n${w.out.slice(-1500)}`);

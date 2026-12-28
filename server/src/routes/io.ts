@@ -16,7 +16,6 @@ import { localDay } from '../../../shared/src/local-day.js';
 
 export const ioRouter = Router();
 ioRouter.use(requireAuth);
-ioRouter.use('/import', countImport);
 
 const memUpload = multer({ defParamCharset: 'utf8', storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
 
@@ -168,7 +167,7 @@ ioRouter.get('/export/csv', (req, res) => {
 });
 
 // Import manuale dell'export Excel "pratiche" scaricato dal portale (alternativa alla sincronizzazione automatica)
-ioRouter.post('/import/portal-export', memUpload.single('file'), async (req, res, next) => {
+ioRouter.post('/import/portal-export', memUpload.single('file'), countImport, async (req, res, next) => {
   try {
     if (!req.file) { res.status(400).json({ error: 'Carica il file Excel esportato dal portale' }); return; }
     // Senza un portale scelto: l'unico che si legge da file; con più di uno si chiede
@@ -190,7 +189,7 @@ ioRouter.post('/import/portal-export', memUpload.single('file'), async (req, res
 // Aggiorna stati da file: qualsiasi Excel o CSV di un portale, anche senza moduli. Prima affiliazioni, colonne e stati; poi simulazione e aggiornamento.
 ioRouter.get('/import/status', (req, res) => { res.json({ affiliations: statusSources(req.user!) }); });
 
-ioRouter.post('/import/status/columns', memUpload.single('file'), async (req, res, next) => {
+ioRouter.post('/import/status/columns', memUpload.single('file'), countImport, async (req, res, next) => {
   try {
     if (!req.file) { res.status(400).json({ error: 'Carica un file .xlsx o .csv' }); return; }
     const t = await parseTable(req.file.buffer, req.file.originalname, String(req.body?.sheet || ''));
@@ -200,7 +199,7 @@ ioRouter.post('/import/status/columns', memUpload.single('file'), async (req, re
   }
 });
 
-ioRouter.post('/import/status', memUpload.single('file'), async (req, res, next) => {
+ioRouter.post('/import/status', memUpload.single('file'), countImport, async (req, res, next) => {
   try {
     if (!req.file) { res.status(400).json({ error: 'Carica un file .xlsx o .csv' }); return; }
     const t = await parseTable(req.file.buffer, req.file.originalname, String(req.body?.sheet || ''));
@@ -219,7 +218,7 @@ ioRouter.post('/import/status', memUpload.single('file'), async (req, res, next)
 
 // Import universale da Excel / CSV con colonne abbinabili (qualsiasi elenco clienti, di qualsiasi portale o gestionale).
 // Passo 1: colonne e abbinamento proposto. Passo 2: simulazione (dryRun) e poi importazione.
-ioRouter.post('/import/table/columns', memUpload.single('file'), async (req, res, next) => {
+ioRouter.post('/import/table/columns', memUpload.single('file'), countImport, async (req, res, next) => {
   try {
     if (!req.file) { res.status(400).json({ error: 'Carica un file .xlsx o .csv' }); return; }
     const t = await parseTable(req.file.buffer, req.file.originalname, String(req.body?.sheet || ''));
@@ -229,7 +228,7 @@ ioRouter.post('/import/table/columns', memUpload.single('file'), async (req, res
   }
 });
 
-ioRouter.post('/import/table', memUpload.single('file'), async (req, res, next) => {
+ioRouter.post('/import/table', memUpload.single('file'), countImport, async (req, res, next) => {
   try {
     if (!req.file) { res.status(400).json({ error: 'Carica un file .xlsx o .csv' }); return; }
     let mapping: Record<string, number>;

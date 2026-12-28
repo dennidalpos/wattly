@@ -10,12 +10,10 @@ import { isUpdating } from '../portals/connectors.js';
 import { sendingReminders } from './reminders.js';
 
 let imports = 0;
-/** Importazioni in corso, dal primo byte del file alla risposta. */
-export function countImport(req: Request, res: Response, next: NextFunction): void {
-  if (req.method === 'POST') {
-    imports++;
-    res.once('close', () => { imports--; });
-  }
+/** Importazioni in corso, da quando il file è arrivato tutto alla risposta: prima non c'è niente da perdere, e un invio lento non deve bloccare. */
+export function countImport(_req: Request, res: Response, next: NextFunction): void {
+  imports++;
+  res.once('close', () => { imports--; });
   next();
 }
 

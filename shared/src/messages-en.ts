@@ -53,6 +53,7 @@ const MESSAGES: Record<string, string> = {
   'La cartella dei dati è in uso da un altro programma: chiudi le finestre aperte su quella cartella e riprova': 'The data folder is in use by another program: close the windows open on that folder and try again',
   'Il ripristino si era interrotto e da allora i dati sono stati usati: non è stato fatto': 'The restore had been interrupted and the data have been used since then: it was not done',
   'La cartella in cui mettere da parte i dati attuali esiste già': 'The folder in which to put the current data already exists',
+  'Richiesta arrivata da un\'altra pagina o da un altro programma: apri Wattly e riprova da lì': 'Request from another page or program: open Wattly and try again from there',
   'Solo un Amministratore può riavviare Wattly': 'Only an Administrator can restart Wattly',
   'Da qui Wattly non si può riavviare, perché nessuno lo riaccenderebbe: chiudilo e riaprilo dal PC su cui gira': 'Wattly cannot be restarted from here, because nothing would turn it on again: close it and open it again on the PC it runs on',
   'Wattly sta leggendo i dati del portale «{0}»: riprova quando ha finito': 'Wattly is reading the data of the portal “{0}”: try again when it has finished',
