@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { connectRunning, keepServerOn, listenForClose, portBusy, portBusyText, restoreNeedsScript, restoreNeedsScriptText, text } from '../scripts/tieni-acceso.mjs';
-import { ask, closeAll, dropQuestion, note, prepare, putAside, questionOpen, remember, remembered, rememberPlace, serverIs, showMain, STATE_WORDS } from './finestra.mjs';
+import { ask, closeAll, dropQuestion, note, prepare, putAside, questionOpen, remember, remembered, rememberPlace, requestsOver, serverIs, showMain, STATE_WORDS } from './finestra.mjs';
 
 const APP = path.resolve(import.meta.dirname, '..');
 if (!process.env.LOCALAPPDATA) throw new Error('LOCALAPPDATA non impostata: avvio possibile solo su Windows');
@@ -192,7 +192,8 @@ async function run() {
         worked = true;
         nowIs('on', new URL(`${certificate ? 'https' : 'http'}://${SITE}`).origin, certificate);
       },
-      onClosing: ({ restarting }) => { nowIs(restarting ? 'restarting' : 'closing'); }
+      // Meno dei 10 secondi che il server concede
+      onClosing: ({ restarting }) => { nowIs(restarting ? 'restarting' : 'closing'); return requestsOver(8_000); }
     });
     const { reason } = await server.finished;
     if (leaving) return null;

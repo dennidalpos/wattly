@@ -6,7 +6,7 @@
 //   al server    { wattly: 'launcher', restartCode }  chi lo ha avviato sa riaccenderlo: per farlo si esce con questo codice
 //                { wattly: 'close', hurry }           chiusura ordinata; con `hurry` in circa 2 secondi (finestra chiusa con la X)
 //                { wattly: 'restart', english }       riavvio, con gli stessi rifiuti della pagina
-//                { wattly: 'heard' }                  saputo che si chiude: può lasciare la porta
+//                { wattly: 'heard' }                  da qui non parte più niente: può lasciare la porta
 //   dal server   { wattly: 'listening', certificate } risponde alle richieste; `certificate` = impronta SHA-256 di quello usato, solo in HTTPS
 //                { wattly: 'closing', restarting }   comincia a chiudersi e tra poco non accetta più richieste; `restarting` se poi va riacceso
 //                { wattly: 'refused', text }          perché adesso non si riavvia
@@ -79,12 +79,12 @@ const RESTORE_STARTS = 4;
 
 /**
  * Accende il server (`entry`) e lo tiene acceso. `onListening` è chiamata ogni volta che risponde: `restarted` dopo un riavvio;
- * `onClosing` quando comincia a chiudersi. Restituisce `close`, per chiuderlo in ordine, `restart`, che dà il motivo del rifiuto o null
- * (anche quando non c'è niente da riavviare, perché sta già ripartendo), `pid` del server di adesso e `finished`:
+ * `onClosing` quando comincia a chiudersi, e il server lascia la porta quando ha finito. Restituisce `close`, per chiuderlo in ordine,
+ * `restart`, che dà il motivo del rifiuto o null (anche quando non c'è niente da riavviare, perché sta già ripartendo), `pid` del server di adesso e `finished`:
  * codice di uscita e motivo, quando il server è uscito e non riparte. Senza `data` il canale e i segnali restano a chi chiama.
  * `options` va a `spawn`: chi non è un `node` indica quale usare con `execPath`, e senza una finestra propria serve `windowsHide`. Non `fork`:
  * dentro Electron, chiuso com'è nella versione installata (desktop/prepara.mjs), non si può usare.
- * @param {{ entry: string, data?: string, onListening?: (how: { restarted: boolean, certificate?: string }) => void, onClosing?: (how: { restarting: boolean }) => void, execPath?: string, execArgv?: string[] } & import('node:child_process').SpawnOptions} how
+ * @param {{ entry: string, data?: string, onListening?: (how: { restarted: boolean, certificate?: string }) => void, onClosing?: (how: { restarting: boolean }) => void | Promise<void>, execPath?: string, execArgv?: string[] } & import('node:child_process').SpawnOptions} how
  */
 export async function keepServerOn({ entry, data, onListening = () => {}, onClosing = () => {}, execPath = process.execPath, execArgv = process.execArgv, ...options }) {
   /** @type {import('node:child_process').ChildProcess | null} */
@@ -134,7 +134,12 @@ export async function keepServerOn({ entry, data, onListening = () => {}, onClos
     child = started;
     started.on('message', (/** @type {any} */ m) => {
       if (m?.wattly === 'listening') { listening = on = true; onListening({ restarted, certificate: m.certificate }); }
-      if (m?.wattly === 'closing') { on = false; answer(null); onClosing({ restarting: Boolean(m.restarting) && !closing }); tell({ wattly: 'heard' }); }
+      if (m?.wattly === 'closing') {
+        on = false;
+        answer(null);
+        const heard = () => { started.send({ wattly: 'heard' }, () => {}); };
+        Promise.resolve(onClosing({ restarting: Boolean(m.restarting) && !closing })).then(heard, heard);
+      }
       if (m?.wattly === 'refused') answer(String(m.text));
       if (m?.wattly === 'reason') reason = String(m.text);
       if (m?.wattly === 'restoring') restoring = Boolean(m.on);

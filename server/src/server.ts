@@ -49,7 +49,7 @@ import { startReminderScheduler } from './services/system/reminders.js';
 import { startBackupScheduler } from './services/system/backup.js';
 import { refuseRestart } from './services/system/restore.js';
 import { recordRestore, restoreArrived } from './services/system/restore-outcome.js';
-import { countWindowRequest, INSTANCE, listenToLauncher, tellClosing, tellLauncher } from './services/system/launcher.js';
+import { INSTANCE, listenToLauncher, tellClosing, tellLauncher } from './services/system/launcher.js';
 import { ensureUniversalTemplates, templatesReady } from './services/documents/pdf-templates.js';
 import { listenMessage } from './listen-address.js';
 import { checkPort, HOST, PORT } from './port.js';
@@ -81,10 +81,13 @@ let server: http.Server | https.Server | undefined;
 let closing = false;
 let hurry = () => {};
 const hurried = new Promise<void>((resolve) => { hurry = resolve; });
-async function shutdown(exitCode = 0) {
+async function shutdown(exitCode = 0, inHurry = false) {
   if (closing) return;
   closing = true;
-  const told = tellClosing(exitCode !== 0);
+  // Dieci secondi in tutto per le richieste in corso: anche quelle che la finestra di Wattly aspetta prima di lasciar libera la porta
+  const requestsEnd = Date.now() + 10_000;
+  // In fretta è la fine di Windows: chi risponderebbe è fermo ad aspettare questa uscita
+  const told = tellClosing(exitCode !== 0, inHurry ? 1_000 : 9_000);
   console.log(exitCode ? '[Wattly] Chiusura in corso, poi Wattly riparte' : '[Wattly] Chiusura in corso');
   try { orderlyStop(); } catch (e) { console.error('[Moduli]', (e as Error).message); }
   trialStopped(DATA_DIR);
@@ -98,7 +101,7 @@ async function shutdown(exitCode = 0) {
     const wait = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
     await Promise.race([told, hurried]);
     running.keepAliveTimeout = 1; // finita l'ultima richiesta la connessione si chiude, non resta aperta ad aspettarne altre
-    await Promise.race([new Promise<void>((resolve) => { running.close(() => resolve()); }), wait(10_000), hurried]);
+    await Promise.race([new Promise<void>((resolve) => { running.close(() => resolve()); }), wait(requestsEnd - Date.now()), hurried]);
     running.closeAllConnections();
     requests = lap();
     await Promise.race([templatesReady(), wait(40_000), hurried]);
@@ -108,7 +111,7 @@ async function shutdown(exitCode = 0) {
   console.log(`[Wattly] Chiuso (richieste ${requests} ms, modelli PDF ${templates} ms, database ${lap()} ms)`);
   process.exit(exitCode);
 }
-const shutdownNow = () => { setTimeout(hurry, 2_000); void shutdown(); };
+const shutdownNow = () => { setTimeout(hurry, 2_000); void shutdown(0, true); };
 
 /** Impronta SHA-256 del certificato di questo server. Node lo dice solo a una connessione: se ne prepara una che non va da nessuna parte. */
 function localCertificate(secure: tls.SecureContextOptions): string | undefined {
@@ -207,7 +210,6 @@ async function bootstrap() {
   const useHttps = fs.existsSync(pfxPath);
   const secure = useHttps ? { pfx: fs.readFileSync(pfxPath), passphrase } : null;
   server = secure ? https.createServer(secure, app) : http.createServer(app);
-  server.on('request', countWindowRequest);
   // La finestra della versione installata accetta solo questo certificato (desktop/finestra.mjs): di solito Windows non lo conosce
   const certificate = secure ? localCertificate(secure) : undefined;
   // Dopo 5 secondi (il valore di Node) il server chiude una connessione ferma: se la richiesta successiva parte in quel momento, si perde

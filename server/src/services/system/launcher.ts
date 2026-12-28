@@ -5,7 +5,6 @@
  * Wattly, quindi non si riavvia (server avviato a mano con `node`, `npm run dev`).
  */
 import crypto from 'node:crypto';
-import type { IncomingMessage, ServerResponse } from 'node:http';
 import { messageToEnglish } from '../../../../shared/src/messages-en.js';
 
 /** Questo processo del server: cambia a ogni avvio e non dice altro. */
@@ -54,28 +53,14 @@ export const tellLauncher = (message: { wattly: 'listening'; certificate?: strin
 
 const wait = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
 
-/** Richieste della finestra di Wattly (Electron si nomina da sé): quante sono in corso, e quando si è mossa l'ultima. */
-const fromWindow = { open: 0, last: 0 };
-export function countWindowRequest(req: IncomingMessage, res: ServerResponse): void {
-  if (!req.headers['user-agent']?.includes(' Electron/')) return;
-  fromWindow.open += 1;
-  fromWindow.last = Date.now();
-  res.once('close', () => { fromWindow.open -= 1; fromWindow.last = Date.now(); });
-}
-
 /**
- * Il server si chiude. Finisce quando la sua porta si può lasciare, perché dopo può prenderla un altro programma: la finestra di Wattly
- * (desktop/finestra.mjs) sa di non doverle più mandare niente, e le richieste che aveva già in coda (ne manda poche per volta) hanno avuto
- * risposta. Al massimo 3 secondi: una richiesta ferma a metà non tiene acceso il server.
+ * Il server si chiude. Finisce quando la sua porta si può lasciare, perché dopo può prenderla un altro programma: chi lo tiene acceso risponde
+ * quando la finestra di Wattly (desktop/finestra.mjs) non ha più richieste per lui, nemmeno in coda. Al massimo `limit` millisecondi.
  */
-export async function tellClosing(restarting: boolean): Promise<void> {
+export async function tellClosing(restarting: boolean, limit: number): Promise<void> {
   const answered = new Promise<void>((resolve) => { heard = resolve; });
   void tellLauncher({ wattly: 'closing', restarting });
-  if (!canRestart()) return;
-  const end = Date.now() + 3_000;
-  await Promise.race([answered, wait(1_000)]);
-  const from = Date.now();
-  do await wait(20); while (Date.now() < end && (fromWindow.open > 0 || Date.now() - Math.max(from, fromWindow.last) < 100));
+  if (canRestart()) await Promise.race([answered, wait(limit)]);
 }
 
 export const canRestart = (): boolean => restartCode !== null && process.connected;

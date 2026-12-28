@@ -30,6 +30,8 @@ export const STATE_WORDS = {
  */
 const now = { state: 'starting', url: '', certificate: '', icon: '', dir: '', onLastClosed: () => {} };
 const serverOn = () => now.state === 'on';
+/** Richieste al server che non hanno ancora l'inizio della risposta: anche quelle che Chromium tiene in coda, o rimanda da solo se cade la connessione. */
+const pending = new Set();
 /**
  * Stato di ogni finestra aperta. `want` è quello che si sta per fare della pagina, finché non è fatto o si sceglie di restare.
  * @type {WeakMap<Electron.BrowserWindow, { waiting: boolean, asking: boolean, probing: boolean, forced: boolean, sure: boolean, leave: boolean, want: { closing: boolean, go: () => void } | null, back: string, fresh: boolean, stay: () => void }>}
@@ -286,6 +288,14 @@ function follow(w) {
       closing ? text('Chiudi senza salvare', 'Close without saving') : text('Ricarica senza salvare', 'Reload without saving'), text('Resta sulla pagina', 'Stay on the page'));
     if (w.isDestroyed()) return;
     if (!go) { s.want = null; s.stay(); return; }
+    // Finché la pagina non ha finito con la richiesta di prima, Chromium ignora sia una nuova chiusura sia una ricarica. Per chiudere non serve
+    // chiederglielo ancora; per ricaricare si aspetta che risponda
+    if (s.want?.closing) { w.destroy(); return; }
+    s.probing = true;
+    await answers(page);
+    s.probing = false;
+    if (w.isDestroyed()) return;
+    if (s.want?.closing) { w.destroy(); return; } // chiesto mentre si aspettava: che le modifiche si perdono è già stato accettato
     s.leave = true;
     if (s.want) s.want.go(); else page.reload();
   });
@@ -357,6 +367,17 @@ export async function closeAll() {
   return true;
 }
 
+/**
+ * Dopo che `serverIs` ha fermato le richieste nuove: finisce quando nessuna di quelle di prima può più partire, e il server può lasciare la
+ * porta. A quelle lente (un salvataggio, un documento) si lascia il tempo di avere risposta; poi si toglie quello che è in coda.
+ */
+export async function requestsOver(limit) {
+  for (const end = Date.now() + limit; pending.size && Date.now() < end;) await wait(20);
+  if (!pending.size) return;
+  note(`Richieste senza risposta alla chiusura del server: ${pending.size}`);
+  await session.defaultSession.closeAllConnections();
+}
+
 /** Prima di aprire la prima finestra. */
 export function prepare({ icon, dir, onLastClosed }) {
   Object.assign(now, { icon, dir, onLastClosed });
@@ -377,7 +398,15 @@ export function prepare({ icon, dir, onLastClosed }) {
   s.setPermissionRequestHandler((_page, what, done, details) => { done(allowed(what, details.requestingUrl)); });
   s.setPermissionCheckHandler((_page, what, from) => allowed(what, from));
   // Con il server spento la sua porta può prenderla un altro programma: non deve ricevere né le pagine né l'accesso di chi usa Wattly
-  s.webRequest.onBeforeRequest(({ url }, done) => { done({ cancel: !serverOn() && /^(http|ws)s?:/.test(url) }); });
+  s.webRequest.onBeforeRequest(({ id, url }, done) => {
+    const toServer = /^(http|ws)s?:/.test(url);
+    if (toServer && serverOn()) pending.add(id);
+    done({ cancel: toServer && !serverOn() });
+  });
+  const over = (/** @type {{ id: number }} */ { id }) => { pending.delete(id); };
+  s.webRequest.onResponseStarted(over);
+  s.webRequest.onCompleted(over);
+  s.webRequest.onErrorOccurred(over);
   // Senza un percorso scelto qui, Electron chiede dove salvare
   s.on('will-download', (_e, item) => {
     item.setSaveDialogOptions({ title: text('Salva il file', 'Save the file') });

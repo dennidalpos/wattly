@@ -607,7 +607,9 @@ async function damaged() {
     sql(file, (db) => {
       db.exec('CREATE TABLE guasto (x TEXT)');
       const add = db.prepare('INSERT INTO guasto VALUES (?)');
+      db.exec('BEGIN'); // una scrittura sola su disco: 500 su un PC lento durano più di un minuto, e intanto il server lascia la connessione ferma
       for (let i = 0; i < 500; i++) add.run(`DA ROVINARE ${i} ${'x'.repeat(80)}`);
+      db.exec('COMMIT');
       db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').all();
     });
     const page = fs.readFileSync(file).indexOf('DA ROVINARE 250');

@@ -89,13 +89,17 @@ e.dialog.showMessageBox = (...a) => new Promise((resolve) => {
   const q = { ...o, signal: undefined, at: Date.now(), answer: (n) => { open.delete(q); resolve({ response: n }); } };
   open.add(q); P.asked.push(q);
   tell(o.message);
+  // Risposta nello stesso istante, prima che la pagina riprenda: su un PC lento succede anche a chi clicca
+  if (P.atOnce?.test(o.message)) { const n = P.atOnce.n; P.atOnce = null; q.answer(n); return; }
   o.signal.addEventListener('abort', () => { q.dropped = true; q.answer(o.cancelId); });
 });
 e.shell.openExternal = async (u) => { P.outside.push(u); };
 e.shell.openPath = async (f) => { P.folders.push(f); return ''; };
 e.shell.showItemInFolder = (f) => { P.files.push(f); };
-e.BrowserWindow.prototype.show = function () { P.shows++; };
+e.BrowserWindow.prototype.show = function () { P.shows++; P.shownWith ??= P.tip; };
 e.BrowserWindow.prototype.maximize = function () {};
+// La pagina di attesa può durare un attimo: la segna chi c'è già, e non la si cerca da fuori quando è passata
+e.app.once('browser-window-created', (_e, w) => { w.webContents.once('did-start-navigation', (d) => { P.first = decodeURIComponent(d.url); }); });
 const build = e.Menu.buildFromTemplate;
 e.Menu.buildFromTemplate = (items) => { const m = build.call(e.Menu, items); m.popup = () => { P.popup = items.map((i) => i.label ?? '-'); }; return m; };
 for (const [k, f] of [['setContextMenu', (m) => { P.menu = m; }], ['setToolTip', (x) => { P.tip = x; }]]) {
@@ -143,10 +147,13 @@ function place(name, port = PORT) {
     const waiting = new Map();
     proc.on('message', (/** @type {any} */ m) => { const w = waiting.get(m.id); waiting.delete(m.id); if (m.error) w?.no(new Error(m.error)); else w?.yes(m.value); });
     const exit = new Promise((resolve) => { proc.once('exit', (code) => { for (const w of waiting.values()) w.no(new Error('programma uscito')); resolve({ code, at: Date.now() }); }); });
+    /** Che cosa mostra il programma, quando non fa quello che ci si aspetta. */
+    const state = async () => JSON.stringify(await app.in('return [P.tip, question(), P.window.questionOpen(), e.BrowserWindow.getAllWindows().map((x) => [x.webContents.getURL().slice(0, 80), x.webContents.isLoading()])]').catch((e) => e.message))
+      + (() => { try { return `\n${fs.readFileSync(path.join(LOCAL, 'Wattly', 'finestra', 'finestra.log'), 'utf8').slice(-600)}`; } catch { return ''; } })();
     const app = {
       proc, get out() { return out; },
       /** Con un limite, più lungo di quello che si dà il programma: altrimenti una chiusura che non finisce fermerebbe la prova. */
-      get exited() { return Promise.race([exit, pause(80_000).then(() => { throw new Error('il programma non si è chiuso in 80 s'); })]); },
+      get exited() { return Promise.race([exit, pause(80_000).then(async () => { throw new Error(`il programma non si è chiuso in 80 s: ${await state()}`); })]); },
       /** Esegue codice dentro il programma: `e` è Electron, `P` ciò che la spia ha raccolto. */
       in: (code) => new Promise((yes, no) => {
         if (proc.exitCode !== null) { no(new Error(`programma uscito con ${proc.exitCode}: ${out.slice(-800)}`)); return; }
@@ -159,7 +166,7 @@ function place(name, port = PORT) {
       question: (...words) => until(`domanda «${words[0]}»`, async () => { const q = await app.in('return question()'); return q && has(`${q.message} ${q.detail}`, ...words) && q; }),
       answer: (n) => app.in(`answer(${n})`),
       loaded: () => until('pagina di Wattly', () => app.in(`return Boolean(win()?.webContents.getURL().includes(':${port}')) && !win().webContents.isLoading() && page("document.querySelector('#root')?.children.length > 0")`).catch(() => false))
-        .catch(async (e) => { throw new Error(`${e.message}: ${JSON.stringify(await app.in('return [P.tip, question(), e.BrowserWindow.getAllWindows().map((x) => [x.webContents.getURL().slice(0, 80), x.webContents.isLoading()])]'))}`); }),
+        .catch(async (e) => { throw new Error(`${e.message}: ${await state()}`); }),
       goto: async (where) => { await app.in(`await win().loadURL(${JSON.stringify(base + where)})`); await app.loaded(); }
     };
     return app;
@@ -243,9 +250,9 @@ async function everyDay() {
   const w = place('utente');
   const t0 = Date.now();
   let app = w.start();
-  await until('finestra di attesa', () => app.in("return Boolean(win()) && P.shows > 0 && page(\"document.querySelector('h1')?.textContent ?? ''\")").then((s) => has(String(s), 'si sta avviando', 'is starting')).catch(() => false));
-  check(!(await w.health()), `primo avvio: la finestra c'è prima che il server risponda (${seconds(t0, Date.now())})`);
   await app.loaded();
+  const begin = await app.in('return [P.shownWith, P.first]');
+  check(begin.every((x) => has(x ?? '', 'si sta avviando', 'is starting')), 'primo avvio: la finestra c\'è prima che il server risponda', JSON.stringify(begin.map((x) => x?.slice(-200))));
   check(fs.existsSync(path.join(w.DATA, 'wattly.db')) && !fs.existsSync(path.join(w.LOCAL, 'altrove')) && await app.in("return e.app.getPath('userData')") === path.join(w.LOCAL, 'Wattly', 'finestra') && !fs.readdirSync(w.DATA).some((f) => /cache|local|network/i.test(f)),
     `primo avvio: pagina aperta (${seconds(t0, Date.now())}), dati e file della finestra in cartelle diverse`);
   check(await app.in('return win().webContents.navigationHistory.length()') === 1, '«Indietro» non torna alla pagina di attesa');
@@ -337,9 +344,9 @@ async function everyDay() {
   await app.answer(1);
   await pause(500);
   check(has(q.detail, 'ricarica', 'reloads') && q.defaultId === 1 && await written(app), 'ricarica con modifiche non salvate: domanda, e «Resta» tiene il testo', JSON.stringify(q));
+  // Confermata nello stesso istante in cui compare la domanda
+  await app.in('P.atOnce = Object.assign(/^(Modifiche non salvate|Unsaved changes)/, { n: 0 })');
   await app.page('setTimeout(() => location.reload(), 0); 1');
-  await app.question('Modifiche non salvate', 'Unsaved changes');
-  await app.answer(0);
   check(await until('pagina ricaricata', () => app.page('window.stessa === undefined && document.querySelector("#root")?.children.length > 0').catch(() => false), 60).catch(() => false), 'ricarica confermata: la pagina si ricarica');
 
   // La X
@@ -802,8 +809,9 @@ async function troubles() {
   const impostor = http.createServer((r, a) => { got.push(`${r.method} ${r.url} ${r.headers.cookie ?? ''}`); a.setHeader('Content-Type', 'text/html'); a.end('<title>FALSO</title>'); });
   impostor.on('upgrade', (r, s) => { got.push(`ws ${r.url}`); s.destroy(); });
   // La prende appena è libera, mentre la pagina continua a chiedere e Wattly.exe, come su un PC lento, sa in ritardo che il server si chiude:
-  // nemmeno una richiesta partita all'ultimo momento deve arrivargli
-  await app.page("setInterval(() => { fetch('/api/clients?giro').catch(() => 0); }, 3); 1");
+  // nemmeno una richiesta partita all'ultimo momento deve arrivargli. Fino a 12 insieme, il doppio di quelle che Chromium manda per volta: senza
+  // un limite la coda di un PC lento crescerebbe oltre i 3 secondi che il server concede
+  await app.page("window.aperte = 0; setInterval(() => { if (aperte < 12) { aperte++; fetch('/api/clients?giro').catch(() => 0).finally(() => { aperte--; }); } }, 3); 1");
   await app.in(`const heard = P.child.listeners('message');
     P.child.removeAllListeners('message');
     P.child.on('message', (m) => { setTimeout(() => { heard.forEach((f) => f(m)); }, 300); });
@@ -821,6 +829,7 @@ async function troubles() {
   await reload(app);
   await pause(1500);
   check(!got.length, 'server in chiusura, porta presa da un altro programma: non riceve pagine né accessi', got.join(' | '));
+  check(!fs.readFileSync(w.own('finestra.log'), 'utf8').includes('Richieste senza risposta'), 'server in chiusura: ogni richiesta della pagina ha avuto risposta, e la porta si lascia senza aspettare il limite');
   check(has(tip, 'si sta chiudendo', 'is closing') && !(await app.in('return P.outside.length')), 'server in chiusura: l\'icona lo dice, e i collegamenti interni non vanno nel browser', tip);
   slow.destroy();
   const stopped = await app.question('Wattly si è fermato', 'Wattly stopped').catch(() => null);
@@ -847,11 +856,9 @@ async function troubles() {
   const back = await until('errore di nuovo', async () => has((await app.in('return question()'))?.message ?? '', 'Wattly si è fermato', 'Wattly stopped'), 60).catch(() => false);
   check(back && await written(app), 'due chiusure insieme e «Resta»: finiscono tutte e due, e l\'avviso torna');
   if (back) {
-    await app.answer(2);
-    await app.question('Modifiche non salvate', 'Unsaved changes');
-    await app.answer(0);
+    await app.in("P.atOnce = Object.assign(/^(Modifiche non salvate|Unsaved changes)/, { n: 0 }); answer(2)");
   } else app.proc.kill('SIGKILL');
-  await app.exited;
+  check((await app.exited).code === 0, '«Chiudi senza salvare» cliccato appena compare: si chiude');
   asker.destroy();
 
   // Indirizzo IPv6
@@ -914,7 +921,15 @@ async function packaged() {
     command = await w.script('--chiudi');
     // L'installatore comincia subito dopo: nessun file resta occupato. Si apre in scrittura, perché rinominare si può anche un programma acceso
     let used = '';
-    try { fs.closeSync(fs.openSync(EXE, 'r+')); } catch (e) { used = e.message; }
+    const occupied = () => { try { fs.closeSync(fs.openSync(EXE, 'r+')); return ''; } catch (e) { return e.message; } };
+    if (occupied()) {
+      // Senza più processi di Wattly lo sta leggendo un altro programma, come un antivirus: deve durare poco
+      const { active } = await hidden.state();
+      const since = Date.now();
+      const free = await until('Wattly.exe libero', () => !occupied(), 3).catch(() => false);
+      used = `${active} processi di Wattly, ${free ? `libero dopo ${Date.now() - since} ms` : occupied()}`;
+      if (!active && free) { console.log(`Wattly.exe occupato da un altro programma: ${used}`); used = ''; }
+    }
     check(!used, 'Wattly.exe: finito il comando, l\'installatore lo può sovrascrivere', used);
     const gone = await until('tutti i processi usciti', async () => { const x = await hidden.state(); return x.active === 0 && x; }, 90).catch(() => hidden.state());
     check(command.code === 0 && gone.active === 0 && gone.code === 0 && await w.off(), `Wattly.exe: l'installatore chiude anche quello con la finestra in ${seconds(from, Date.now())}, senza lasciare processi`, JSON.stringify([command.code, gone]));
