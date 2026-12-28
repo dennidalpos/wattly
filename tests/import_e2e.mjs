@@ -86,8 +86,8 @@ try {
     const { mapping } = (await A.call('POST', '/api/io/import/table/columns', fd)).body;
     return Object.fromEntries(Object.entries(mapping).map(([k, i]) => [headers[i], k]));
   };
-  const own = await columnsOf(['Scadenza', 'Stipula', 'Cliente', 'Profilo', 'Utenza', 'POD_PDR', 'Fornitore', 'Offerta', 'Tipo', 'Stato', 'Cod_CRM', 'Provvigione_Pagata', 'Note']);
-  check(own.POD_PDR === 'spCode' && own.Utenza === 'spCommodity' && own.Stipula === 'ctSignDate' && own.Cod_CRM === 'ctCode' && !own.Provvigione_Pagata, 'CSV esportato dal gestionale: colonne riconosciute', JSON.stringify(own));
+  const own = await columnsOf(['Scadenza', 'Stipula', 'Cliente', 'Profilo', 'Utenza', 'POD_PDR', 'Fornitore', 'Offerta', 'Tipo', 'Stato', 'Cod_CRM', 'Provvigione_Pagata', 'Note', 'Tipo_Contatto', 'Esecuzione_Anticipata', 'Tipo di contatto', 'Esecuzione anticipata']);
+  check(own.POD_PDR === 'spCode' && own.Utenza === 'spCommodity' && own.Stipula === 'ctSignDate' && own.Cod_CRM === 'ctCode' && !own.Provvigione_Pagata && !own.Tipo_Contatto && !own.Esecuzione_Anticipata && !own['Tipo di contatto'] && !own['Esecuzione anticipata'], 'CSV esportato dal gestionale: colonne riconosciute', JSON.stringify(own));
   const ownXlsx = await columnsOf(['Scadenza CE', 'Cliente', 'POD / PDR', 'Consumo utenza', 'Durata (m)', 'Cod. CRM', 'Prov. residenza']);
   check(ownXlsx['POD / PDR'] === 'spCode' && ownXlsx['Consumo utenza'] === 'spConsumo' && ownXlsx['Durata (m)'] === 'ctDurationMonths' && ownXlsx['Cod. CRM'] === 'ctCode' && ownXlsx['Prov. residenza'] === 'residenzaProv', 'Excel esportato dal gestionale: colonne riconosciute', JSON.stringify(ownXlsx));
   const fdx2 = new FormData();
@@ -406,6 +406,18 @@ try {
   await A.call('POST', '/api/contracts', { clientId: bianchi.id, supplierId: (await A.call('GET', '/api/suppliers')).body.suppliers[0].id, commodity: 'LUCE', commissionPaid: 12.5, notes: '=1+1' });
   const csvOut = String((await A.call('GET', '/api/io/export/csv')).body);
   check(csvOut.includes('"12,5"') && csvOut.includes('"\'=1+1"'), 'CSV: 12,5 con la virgola e testo «=1+1» non eseguibile');
+
+  // Tipo di contatto ed esecuzione anticipata della pratica in fondo a CSV e fogli Excel
+  const termsOf = async (x) => A.call('POST', '/api/contracts', { clientId: bianchi.id, supplierName: 'Alfa Energia', commodity: 'LUCE', ...x });
+  await termsOf({ notes: 'CONTATTO-SI', contactType: 'VISITA_NON_RICHIESTA', earlyExecution: true });
+  await termsOf({ notes: 'CONTATTO-NO', contactType: 'UFFICIO', earlyExecution: false, expiryDate: '2027-05-01' });
+  const withTerms = String((await A.call('GET', '/api/io/export/csv')).body).replace('\uFEFF', '').split('\r\n');
+  const tail = (note) => withTerms.find((l) => l.includes(note))?.split(';').slice(-2).join(';');
+  check(withTerms[0].endsWith('"Note";"Tipo_Contatto";"Esecuzione_Anticipata"') && tail('CONTATTO-SI') === '"Visita non chiesta dal cliente";"Sì"' && tail('CONTATTO-NO') === '"In ufficio o negozio";"No"', 'CSV: tipo di contatto ed esecuzione anticipata in fondo', `${withTerms[0]} | ${tail('CONTATTO-SI')} | ${tail('CONTATTO-NO')}`);
+  const bookOut = (await A.call('GET', '/api/io/export/xlsx')).body;
+  const ends = [];
+  for (const name of ['Scadenze Datate', 'Da Attivazione & Lavorazione']) ends.push((await sheetCall(bookOut, name)).body.headers?.slice(-2).join('|'));
+  check(ends.every((x) => x === 'Tipo di contatto|Esecuzione anticipata'), 'Excel: le stesse colonne in fondo ai due fogli delle pratiche', ends.join(' / '));
 
   // Tipo prezzo: ibrido e fisso/variabile diventano MISTA, un valore sconosciuto non si indovina (#74)
   const kinds = [['HYBRID', 'MISTA'], ['ibrido', 'MISTA'], ['FIX / VAR', 'MISTA'], ['VAR', 'VAR'], ['STG', 'STG'], ['', 'FIX'], ['A sorpresa', 'FIX']];

@@ -947,6 +947,16 @@ try {
       await p.eval("__t.field('F').click()");
       await p.eval("__t.field('M').click()");
       check(await p.eval("__t.field('M').checked && !__t.field('F').checked"), 'modulo: M e F si escludono');
+      // Tutti i tipi di contatto del PDF, uno alla volta, e l'esecuzione anticipata
+      const terms = () => p.eval("['Appuntamento', 'Porta a porta', 'Contatto cliente', 'Richiesta di esecuzione anticipata'].map((x) => __t.field(x) ? Number(__t.field(x).checked) : '-').join('')");
+      const early = "__t.field('Richiesta di esecuzione anticipata')";
+      if (await p.eval(`${early}?.checked`)) await p.eval(`${early}.click()`);
+      const boxes = [];
+      for (const x of ['Appuntamento', 'Contatto cliente', 'Richiesta di esecuzione anticipata', 'Porta a porta']) {
+        await p.eval(`(() => { const el = __t.field('${x}'); if (el && !el.checked) el.click(); })()`);
+        boxes.push(await terms());
+      }
+      check(boxes.join() === '1000,0010,0011,0101', 'modulo: i tre tipi di contatto si escludono, l\'esecuzione anticipata a parte', boxes.join());
       // PDF di un'altra persona: il cliente scelto prima non resta selezionato
       const pdf = path.join(DATA, 'scheda-altra-persona.pdf');
       fs.writeFileSync(pdf, (await A.call('POST', '/api/pdf-forms/generate', { mode: 'privati', values: { cognome: 'SCONOSCIUTI', nome: 'ZENO' }, checkboxes: { sesso_m: true } })).body);
@@ -1125,7 +1135,7 @@ try {
       await p.see('Nota eliminata.');
       check(!(await card()).timeline.some((x) => x.title === 'Nota giusta'), 'nota eliminata');
       // Scheda raccolta dati della pratica: dice dove si cambia il tipo di contatto; senza pratica no
-      const hint = "[...document.querySelectorAll('main p')].find((x) => x.textContent.includes('Il tipo di contatto vale per questo modulo'))";
+      const hint = "[...document.querySelectorAll('main p')].find((x) => x.textContent.includes('valgono per questo modulo'))";
       const hints = [];
       for (const q of ['', `&pratica=${(await card()).contracts[0].id}`]) {
         await p.goto(`${srv.base}/offerte/modulo?clientId=${id}${q}`);

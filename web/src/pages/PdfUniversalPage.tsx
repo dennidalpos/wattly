@@ -778,8 +778,10 @@ export function PdfUniversalPage() {
           <div className="md:col-span-3 flex items-end gap-4 pb-1 flex-wrap">
             {chk('contatto_appuntamento', tr('Appuntamento'))}
             {chk('contatto_porta', tr('Porta a porta'))}
+            {chk('contatto_cliente', tr('Contatto cliente'))}
             {chk('consenso_privacy', tr('Consenso privacy'))}
-            {contractId && <p className="w-full text-xs text-muted">{tr('Il tipo di contatto vale per questo modulo: nella pratica si cambia da «Modifica pratica».')}</p>}
+            {chk('rinuncia_ripensamento', tr('Richiesta di esecuzione anticipata'))}
+            {contractId && <p className="w-full text-xs text-muted">{tr('Tipo di contatto ed esecuzione anticipata valgono per questo modulo: nella pratica si cambiano da «Modifica pratica».')}</p>}
           </div>
         </div>
 

@@ -14,6 +14,7 @@ import { describeStatusFile, importStatuses, statusSources } from '../services/c
 import { backupDir, lastBackup, listSnapshots, runBackup, snapshotDatabase } from '../services/system/backup.js';
 import { countImport } from '../services/system/long-work.js';
 import { localDay } from '../../../shared/src/local-day.js';
+import type { ContactType } from '../../../shared/src/contract-values.js';
 
 export const ioRouter = Router();
 ioRouter.use(requireAuth);
@@ -38,6 +39,16 @@ function withReversals(rows: Array<Record<string, unknown>>, agentId: number | n
   return rows;
 }
 
+/** Tipo di contatto di una pratica, con le stesse parole dell'interfaccia; le esportazioni restano in italiano. */
+const CONTACT_TYPE_LABELS: Record<ContactType, string> = { VISITA_RICHIESTA: 'Visita chiesta dal cliente', VISITA_NON_RICHIESTA: 'Visita non chiesta dal cliente', UFFICIO: 'In ufficio o negozio', A_DISTANZA: 'A distanza (telefono, internet)' };
+
+/** Dati della pratica aggiunti in fondo alle esportazioni, per non spostare le colonne di prima. */
+const withContractTerms = (r: Record<string, unknown>) => ({
+  ...r,
+  contact_type: CONTACT_TYPE_LABELS[r.contact_type as ContactType] ?? r.contact_type,
+  early_execution: r.early_execution == null ? '' : r.early_execution ? 'Sì' : 'No'
+});
+
 ioRouter.get('/export/xlsx', async (req, res, next) => {
   try {
     const user = req.user!;
@@ -50,7 +61,7 @@ ioRouter.get('/export/xlsx', async (req, res, next) => {
         `SELECT c.id, c.expiry_date, cl.display_name, cl.client_type, c.commodity, c.price_type,
                 c.supplier_name, c.offer_name, c.operation_type, c.status, c.sign_date, c.activation_date,
                 c.duration_months, c.crm_contract_code, c.commission_expected, c.commission_paid, c.payment_date, c.commission_reversed, c.reversal_date,
-                sp.code as pod_pdr, u.full_name as agent_name, c.notes
+                sp.code as pod_pdr, u.full_name as agent_name, c.notes, c.contact_type, c.early_execution
          FROM contracts c
          INNER JOIN clients cl ON c.client_id = cl.id
          LEFT JOIN supply_points sp ON c.supply_point_id = sp.id
@@ -58,7 +69,8 @@ ioRouter.get('/export/xlsx', async (req, res, next) => {
          ${agentClause}
          ORDER BY CASE WHEN c.expiry_date IS NULL THEN 1 ELSE 0 END, c.expiry_date ASC, c.id DESC`
       )
-      .all(...agentParams) as Array<Record<string, unknown>>, all ? null : user.id);
+      .all(...agentParams)
+      .map((r) => withContractTerms(r as Record<string, unknown>)) as Array<Record<string, unknown>>, all ? null : user.id);
 
     const clientRows = sqlite
       .prepare(
@@ -74,6 +86,10 @@ ioRouter.get('/export/xlsx', async (req, res, next) => {
 
     const wb = new ExcelJS.Workbook();
     wb.creator = 'Wattly';
+    const termColumns = [
+      { header: 'Tipo di contatto', key: 'contact_type', width: 30 },
+      { header: 'Esecuzione anticipata', key: 'early_execution', width: 22 }
+    ];
 
     const ws1 = wb.addWorksheet('Scadenze Datate');
     ws1.columns = [
@@ -87,7 +103,8 @@ ioRouter.get('/export/xlsx', async (req, res, next) => {
       { header: 'Offerta / CTE', key: 'offer_name', width: 26 },
       { header: 'Stato', key: 'status', width: 16 },
       { header: 'Agente', key: 'agent_name', width: 22 },
-      { header: 'Note', key: 'notes', width: 45 }
+      { header: 'Note', key: 'notes', width: 45 },
+      ...termColumns
     ];
     ws1.addRows(contractRows.filter((r) => r.expiry_date));
     ws1.getRow(1).font = { bold: true };
@@ -109,7 +126,8 @@ ioRouter.get('/export/xlsx', async (req, res, next) => {
       { header: 'Provv. Pagata €', key: 'commission_paid', width: 15 },
       { header: 'Data Pagamento', key: 'payment_date', width: 15 },
       { header: 'Storno €', key: 'commission_reversed', width: 12 },
-      { header: 'Data Storno', key: 'reversal_date', width: 13 }
+      { header: 'Data Storno', key: 'reversal_date', width: 13 },
+      ...termColumns
     ];
     ws2.addRows(contractRows.filter((r) => !r.expiry_date));
     ws2.getRow(1).font = { bold: true };
@@ -149,7 +167,8 @@ ioRouter.get('/export/csv', (req, res) => {
   const rows = withReversals(sqlite
     .prepare(
       `SELECT c.id, c.expiry_date, c.sign_date, cl.display_name, cl.client_type, c.commodity, sp.code as pod_pdr,
-              c.supplier_name, c.offer_name, c.price_type, c.status, c.crm_contract_code, c.commission_paid, c.commission_reversed, c.reversal_date, c.notes
+              c.supplier_name, c.offer_name, c.price_type, c.status, c.crm_contract_code, c.commission_paid, c.commission_reversed, c.reversal_date, c.notes,
+              c.contact_type, c.early_execution
        FROM contracts c
        INNER JOIN clients cl ON c.client_id = cl.id
        LEFT JOIN supply_points sp ON c.supply_point_id = sp.id
@@ -164,12 +183,12 @@ ioRouter.get('/export/csv', (req, res) => {
     const formula = typeof v !== 'number' && (/^[=@\t]/.test(s) || (/^[+-]/.test(s) && !/^[+-][\d\s.,/()-]*$/.test(s)));
     return `"${formula ? "'" : ''}${s.replace(/"/g, '""')}"`;
   };
-  const headers = ['Scadenza', 'Stipula', 'Cliente', 'Profilo', 'Utenza', 'POD_PDR', 'Fornitore', 'Offerta', 'Tipo', 'Stato', 'Cod_CRM', 'Provvigione_Pagata', 'Storno', 'Data_Storno', 'Note'];
+  const headers = ['Scadenza', 'Stipula', 'Cliente', 'Profilo', 'Utenza', 'POD_PDR', 'Fornitore', 'Offerta', 'Tipo', 'Stato', 'Cod_CRM', 'Provvigione_Pagata', 'Storno', 'Data_Storno', 'Note', 'Tipo_Contatto', 'Esecuzione_Anticipata'];
   const lines = [headers.map(esc).join(';')];
-  for (const r of rows) {
+  for (const r of rows.map(withContractTerms) as Array<Record<string, unknown>>) {
     lines.push([
       r.expiry_date, r.sign_date, r.display_name, r.client_type, r.commodity, r.pod_pdr,
-      r.supplier_name, r.offer_name, r.price_type, r.status, r.crm_contract_code, r.commission_paid, r.commission_reversed, r.reversal_date, r.notes
+      r.supplier_name, r.offer_name, r.price_type, r.status, r.crm_contract_code, r.commission_paid, r.commission_reversed, r.reversal_date, r.notes, r.contact_type, r.early_execution
     ].map(esc).join(';'));
   }
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');

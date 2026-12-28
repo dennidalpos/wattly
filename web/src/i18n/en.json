@@ -2171,7 +2171,7 @@
   "Non indicata: vale la scheda cliente": "Not stated: the client record applies",
   "Proposto nelle nuove pratiche: lì si può cambiare.": "Proposed in new contracts, where it can be changed.",
   "Proposta nelle nuove pratiche. Non toglie il ripensamento.": "Proposed in new contracts. It does not remove the right to withdraw.",
-  "Il tipo di contatto vale per questo modulo: nella pratica si cambia da «Modifica pratica».": "The type of contact applies to this form: to change it in the contract, use “Edit contract”.",
+  "Tipo di contatto ed esecuzione anticipata valgono per questo modulo: nella pratica si cambiano da «Modifica pratica».": "Contact type and early performance apply to this form: on the contract, change them from “Edit contract”.",
   "Il cliente può ripensarci fino al {{date}}": "The client can withdraw until {{date}}",
   "da confermare: manca il tipo di contatto": "to be confirmed: the type of contact is missing",
   "Il contratto è già attivo, ma il cliente può ancora ripensarci.": "The contract is already active, but the client can still withdraw.",
