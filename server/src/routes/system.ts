@@ -3,7 +3,7 @@ import { Router, type Request } from 'express';
 import { sqlite } from '../db/connection.js';
 import { verifyPassword } from '../db/init.js';
 import { HttpError, requireAuth } from '../middleware/auth.js';
-import { attemptKey, forgetFailures, refuseLocked, registerFailure } from '../middleware/login-attempts.js';
+import { countConfirm, type Person } from '../middleware/login-attempts.js';
 import { canRestart, INSTANCE, restartServer } from '../services/system/launcher.js';
 import { isAdminRole } from '../services/system/permissions.js';
 import { listCopies, refuseRestart, restoreStatus, startRestore } from '../services/system/restore.js';
@@ -40,14 +40,8 @@ systemRouter.get('/restore/copies', async (req, res) => {
 
 /** La password di chi è collegato, con lo stesso conto dei tentativi dell'accesso. */
 function askPassword(req: Request): void {
-  const u = sqlite.prepare('SELECT username, email, password_hash as hash FROM users WHERE id = ?').get(req.user!.id) as { username: string | null; email: string | null; hash: string };
-  const key = attemptKey(req, (u.username ?? u.email ?? '').toLowerCase());
-  refuseLocked(key);
-  if (!verifyPassword(String(req.body?.password ?? ''), u.hash)) {
-    registerFailure(key);
-    throw new HttpError(400, 'Password errata', { field: 'password' });
-  }
-  forgetFailures(key);
+  const u = sqlite.prepare('SELECT id, username, email, password_hash as hash FROM users WHERE id = ?').get(req.user!.id) as unknown as Person & { hash: string };
+  if (!countConfirm(req, u, () => verifyPassword(String(req.body?.password ?? ''), u.hash))) throw new HttpError(400, 'Password errata', { field: 'password' });
 }
 
 /** Risponde quando la richiesta è accettata; poi la pagina segue /restore finché Wattly riparte. */

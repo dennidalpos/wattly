@@ -5,7 +5,7 @@ import { db, sqlite } from '../db/connection.js';
 import { sessions, users } from '../db/schema.js';
 import { completeSetup, hashPassword, INITIAL_PASSWORD, setupPending, verifyPassword } from '../db/init.js';
 import { createSession, deleteSession, requireAuth, SESSION_COOKIE_NAME, tokenHash } from '../middleware/auth.js';
-import { attemptKey, forgetAllFailures, forgetFailures, refuseLocked, registerFailure } from '../middleware/login-attempts.js';
+import { countLogin, forgetAllFailures, refuseLockedName } from '../middleware/login-attempts.js';
 import { isThisPc } from '../middleware/this-pc.js';
 import { getOrgLogo, getSettings } from '../services/system/settings.js';
 import { permissionsOfRole } from '../services/system/permissions.js';
@@ -80,8 +80,7 @@ authRouter.post('/login', async (req, res, next) => {
       return;
     }
     const login = parsed.data.login.toLowerCase();
-    const throttleKey = attemptKey(req, login);
-    refuseLocked(throttleKey);
+    refuseLockedName(req, login);
     const rows = await db
       .select()
       .from(users)
@@ -90,12 +89,10 @@ authRouter.post('/login', async (req, res, next) => {
     const u = rows[0];
     // Verifica sempre una password (anche fittizia) per non rivelare quali utenti esistono dai tempi di risposta
     const ok = verifyPassword(parsed.data.password, u?.passwordHash || DUMMY_HASH);
-    if (!u || !ok) {
-      registerFailure(throttleKey);
+    if (!countLogin(req, login, u, ok)) {
       res.status(401).json({ error: 'Utente o password non corretti' });
       return;
     }
-    forgetFailures(throttleKey);
     if (!u.active) {
       res.status(403).json({ error: 'Utente disabilitato: contatta l\'amministratore' });
       return;

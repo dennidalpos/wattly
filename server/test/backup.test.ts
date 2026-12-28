@@ -47,6 +47,23 @@ test('copia del database non riuscita: non resta, non è in elenco e non scalza 
   assert.deepEqual(inDb(), [good[1], 'wattly_2026-05-04_130000.db']);
 });
 
+test('copie con una data più avanti: quella appena fatta resta, e il numero di copie è quello impostato', () => {
+  // Orologio del PC sbagliato per un giorno, o copie di un altro PC nella stessa cartella
+  fs.mkdirSync(path.join(backup, 'db'), { recursive: true });
+  for (const f of ['wattly_2031-01-01_130000.db', 'wattly_2031-01-02_130000.db']) fs.writeFileSync(path.join(backup, 'db', f), 'x');
+  const made = ['wattly_2026-05-01_130000.db', 'wattly_2026-05-02_130000.db'];
+  for (const [i, name] of made.entries()) {
+    const r = run(i + 1, 13);
+    assert.ok(r.ok && path.basename(r.dbFile!) === name && fs.existsSync(r.dbFile!), r.error);
+    assert.deepEqual(inDb(), [name, 'wattly_2031-01-02_130000.db']);
+  }
+  saveSettings({ backupKeep: 1 });
+  try {
+    assert.ok(run(3, 13).ok);
+    assert.deepEqual(inDb(), ['wattly_2026-05-03_130000.db'], 'con una copia sola è quella appena fatta');
+  } finally { saveSettings({ backupKeep: 2 }); }
+});
+
 test('copia lasciata a metà da un processo chiuso: non conta e si toglie alla copia successiva', () => {
   fs.mkdirSync(path.join(backup, 'db'), { recursive: true });
   for (const f of ['wattly_2026-05-01_130000.db.parziale', 'wattly_2026-05-01_130000.db.parziale-journal', 'wattly_a_mano.db']) fs.writeFileSync(path.join(backup, 'db', f), 'x');

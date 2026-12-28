@@ -275,7 +275,7 @@ async function sources() {
     await w.renewed(old);
     S = await w.admin();
     status = (await S.call('GET', '/api/system/restore')).body.last;
-    check(status.ok && copiesIn(w.BACKUP).join() === [oldest, status.safety, older].map(String).sort().join(), 'la copia di sicurezza toglie le vecchie, non quella che si ripristina', copiesIn(w.BACKUP).join());
+    check(status.ok && copiesIn(w.BACKUP).join() === [oldest, status.safety].map(String).sort().join(), 'la copia di sicurezza toglie le altre, anche con una data più avanti, non quella che si ripristina', copiesIn(w.BACKUP).join());
     check((await S.call('GET', '/api/settings')).body.settings.backupKeep === 1, 'le impostazioni delle copie restano quelle di adesso');
 
     // Copia di sicurezza non riuscita: non si cambia niente
@@ -562,11 +562,13 @@ async function choices() {
     await pause(500);
 
     // Password, con lo stesso conto dell'accesso
+    sql(path.join(w.DATA, 'wattly.db'), (x) => x.exec("UPDATE users SET email = 'admin@example.com' WHERE username = 'admin'"));
     const tries = [];
     for (let i = 0; i < 6; i++) { r = await ask(S, good, '', 'sbagliata'); tries.push(`${r.status}${r.body.field ?? ''}`); }
     const right = await ask(S, good);
-    const login = await session(w.base, 'Ripristino/1.0').call('POST', '/api/auth/login', { login: 'admin', password: PASSWORD });
-    check(tries.slice(0, 5).every((x) => x === '400password') && tries[5] === '429' && right.status === 429 && login.status === 429, 'password sbagliata: rifiutata, e dopo 5 volte ci si ferma come per l\'accesso', tries.join());
+    const enter = async (name) => (await session(w.base, 'Ripristino/1.0').call('POST', '/api/auth/login', { login: name, password: PASSWORD })).status;
+    const logins = [await enter('admin'), await enter('admin@example.com')].join();
+    check(tries.slice(0, 5).every((x) => x === '400password') && tries[5] === '429' && right.status === 429 && logins === '429,429', 'password sbagliata: rifiutata, e dopo 5 volte ci si ferma, anche per l\'accesso con il nome utente o con l\'email', `${tries} ${logins}`);
   } catch (e) {
     check(false, 'prova interrotta', `${e.stack}\n${w.out.slice(-1500)}`);
   } finally { await w.cleanup(); }

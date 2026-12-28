@@ -310,6 +310,28 @@ try {
     check(rows().length === 0, 'uscita: la sessione si toglie dal database');
     file.close();
   }
+
+  // Tentativi di indovinare una password: un conto solo per la persona, comunque scriva chi è, senza dire quali nomi esistono
+  {
+    await A.call('POST', '/api/users', { username: 'duenomi', email: 'due.nomi@example.com', fullName: 'Due Nomi', password: 'Provvisoria1' });
+    const attempt = async (login, password) => { const r = await session(srv.base, 'SecTest/1.0').call('POST', '/api/auth/login', { login, password }); return `${r.status} ${r.body.error ?? ''}`; };
+    // Chi sbaglia e poi entra riparte da zero, con tutti e due i nomi
+    const reset = [];
+    for (const login of ['due.nomi@example.com', 'duenomi']) { for (let i = 0; i < 4; i++) await attempt(login === 'duenomi' ? 'due.nomi@example.com' : 'DueNomi', 'sbagliata'); reset.push((await attempt(login, 'Provvisoria1')).slice(0, 3)); }
+    check(reset.join() === '200,200', 'quattro errori e poi quella giusta: si entra, e il conto riparte', reset.join());
+    const guess = async (username, email) => {
+      const said = [];
+      for (const login of [username, username, username, email, email]) said.push(await attempt(login, 'sbagliata'));
+      for (const login of [username, email, username, email]) said.push(await attempt(login, 'Provvisoria1'));
+      for (let i = 0; i < 2; i++) said.push(await attempt(email, 'sbagliata'));
+      return said;
+    };
+    const real = await guess('duenomi', 'due.nomi@example.com');
+    const invented = await guess('nessuno', 'nessuno@example.com');
+    check(!real.some((x) => x.startsWith('200')) && real.at(-1).startsWith('429'), 'tre errori con il nome utente e due con l\'email: la sesta non entra, nemmeno con la password giusta', real.join(' | '));
+    check(JSON.stringify(real) === JSON.stringify(invented), 'le risposte sono le stesse di una persona che non esiste', invented.join(' | '));
+    check((await attempt('admin', 'AdminProva2027')).startsWith('200'), 'gli altri, dallo stesso indirizzo, entrano');
+  }
 } catch (e) {
   c.fail();
   console.error(e);

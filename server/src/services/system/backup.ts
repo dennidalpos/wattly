@@ -202,10 +202,10 @@ export function runBackup(trigger = 'manuale'): BackupResult {
 
     // 4. Rotazione delle copie del database
     const keep = Math.max(1, getSettings().backupKeep);
-    const snaps = fs.readdirSync(path.join(dir, 'db')).filter((f) => SNAPSHOT_RE.test(f)).sort();
-    for (const old of snaps.slice(0, Math.max(0, snaps.length - keep))) {
-      // Per un ripristino servono tutte e due: quella scelta, e quella appena fatta anche se altre hanno una data più avanti
-      if (restoring && [restoring, dbFile].some((f) => sameOnDisk(f, path.join(dir, 'db', old)))) continue;
+    // Quella appena fatta conta e resta sempre, anche se altre hanno una data più avanti (orologio sbagliato per un giorno, copie di un altro PC)
+    const others = fs.readdirSync(path.join(dir, 'db')).filter((f) => SNAPSHOT_RE.test(f) && f !== path.basename(dbFile)).sort();
+    for (const old of others.slice(0, Math.max(0, others.length - (keep - 1)))) {
+      if (restoring && sameOnDisk(restoring, path.join(dir, 'db', old))) continue;
       fs.unlinkSync(path.join(dir, 'db', old));
       result.removedSnapshots++;
     }
