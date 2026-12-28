@@ -68,10 +68,12 @@ export function buildClientPayloadFromPdf(
   checkboxes: Record<string, boolean>,
   existing?: typeof clients.$inferSelect | null
 ): Record<string, unknown> {
+  // Casella che il modulo non ha (modulo di prima, dati parziali): resta il valore della scheda; presente e vuota lo toglie
+  const box = (name: string, current: boolean | null | undefined) => (checkboxes[name] !== undefined ? Boolean(checkboxes[name]) : (current ?? false));
   const payload: Record<string, unknown> = {
     modalitaPagamento: checkboxes.pag_bollettino ? 'BOLLETTINO' : (checkboxes.pag_sdd ? 'SDD' : (existing?.modalitaPagamento || 'SDD')),
     bollettaModalita: checkboxes.bolletta_solo_sdi ? 'SOLO_SDI' : checkboxes.bolletta_cartacea ? 'CARTACEA' : checkboxes.bolletta_web ? 'WEB' : (existing?.bollettaModalita || 'WEB'),
-    fatturazioneDiversa: Boolean(checkboxes.fatturazione_diversa),
+    fatturazioneDiversa: box('fatturazione_diversa', existing?.fatturazioneDiversa),
     fatturazioneVia: values.fatt_via || existing?.fatturazioneVia || null,
     fatturazioneCiv: values.fatt_civ || existing?.fatturazioneCiv || null,
     fatturazioneCap: values.fatt_cap || existing?.fatturazioneCap || null,
@@ -85,12 +87,12 @@ export function buildClientPayloadFromPdf(
         : checkboxes.contatto_cliente
           ? 'CONTATTO_CLIENTE'
           : (existing?.modalitaContatto || null),
-    consensoPrivacy: checkboxes.consenso_privacy !== undefined ? Boolean(checkboxes.consenso_privacy) : (existing?.consensoPrivacy ?? false),
-    consensoMarketing: Boolean(checkboxes.consenso_marketing),
+    consensoPrivacy: box('consenso_privacy', existing?.consensoPrivacy),
+    consensoMarketing: box('consenso_marketing', existing?.consensoMarketing),
     // Consenso dato di nuovo: data, origine e fornitore scritti erano di quello tolto, e non lo dimostrano
     ...(existing && !existing.consensoMarketing && checkboxes.consenso_marketing ? { consensoMarketingData: null, consensoMarketingOrigine: null, consensoMarketingFornitoreId: null } : {}),
-    consensoProfilazione: Boolean(checkboxes.consenso_profilazione),
-    rinunciaRipensamento: Boolean(checkboxes.rinuncia_ripensamento),
+    consensoProfilazione: box('consenso_profilazione', existing?.consensoProfilazione),
+    rinunciaRipensamento: box('rinuncia_ripensamento', existing?.rinunciaRipensamento),
     notes: values.note || existing?.notes || null
   };
 
@@ -129,10 +131,10 @@ export function buildClientPayloadFromPdf(
       cittadinanza: values.cittadinanza || existing?.cittadinanza || null,
       permessoSoggiornoNum: values.permesso_soggiorno_num || existing?.permessoSoggiornoNum || null,
       permessoSoggiornoScad: joinDateParts(values.permesso_scad_gg, values.permesso_scad_mm, values.permesso_scad_aaaa) || existing?.permessoSoggiornoScad || null,
-      tesseraSanitariaFlag: Boolean(checkboxes.tessera_sanitaria_si),
-      vulnerabileFlag: Boolean(checkboxes.vulnerabile_si),
-      bonusSocialeFlag: Boolean(checkboxes.bonus_sociale_si),
-      delegatoFlag: Boolean(checkboxes.delegato_si),
+      tesseraSanitariaFlag: box('tessera_sanitaria_si', existing?.tesseraSanitariaFlag),
+      vulnerabileFlag: box('vulnerabile_si', existing?.vulnerabileFlag),
+      bonusSocialeFlag: box('bonus_sociale_si', existing?.bonusSocialeFlag),
+      delegatoFlag: box('delegato_si', existing?.delegatoFlag),
       delegatoNome: values.delegato_nome || existing?.delegatoNome || null,
       delegatoCf: values.delegato_cf || existing?.delegatoCf || null,
       delegatoRelazione: values.delegato_relazione || existing?.delegatoRelazione || null,
@@ -166,13 +168,18 @@ export function buildClientPayloadFromPdf(
       emailAmm: values.email_amm || existing?.emailAmm || null,
       telAziendale: values.tel_aziendale || existing?.telAziendale || null,
       referenteOperativo: values.referente_operativo || existing?.referenteOperativo || null,
-      referenteInVisura: Boolean(checkboxes.referente_in_visura),
-      timbroDisponibile: Boolean(checkboxes.timbro_disponibile),
+      referenteInVisura: box('referente_in_visura', existing?.referenteInVisura),
+      timbroDisponibile: box('timbro_disponibile', existing?.timbroDisponibile),
       visuraDate: joinDateParts(values.visura_gg, values.visura_mm, values.visura_aaaa) || existing?.visuraDate || null,
       reaNumber: values.rea_number || existing?.reaNumber || null,
-      acciseAgevolate: Boolean(checkboxes.accise_si),
-      regimeIva: checkboxes.iva_agevolata ? 'AGEVOLATA_10' : checkboxes.iva_esente ? 'ESENTE' : 'ORDINARIA_22',
-      condominioConAmm: Boolean(checkboxes.condominio_con_amm),
+      // «No» spuntato senza la casella «Sì»: è un no
+      acciseAgevolate: box('accise_si', checkboxes.accise_no ? false : existing?.acciseAgevolate),
+      // Un regime agevolato o esente si toglie solo con la sua casella vuota o con un'altra spuntata
+      regimeIva: checkboxes.iva_agevolata ? 'AGEVOLATA_10' : checkboxes.iva_esente ? 'ESENTE'
+        : !checkboxes.iva_ordinaria && ((existing?.regimeIva === 'AGEVOLATA_10' && checkboxes.iva_agevolata === undefined) || (existing?.regimeIva === 'ESENTE' && checkboxes.iva_esente === undefined))
+          ? existing.regimeIva
+          : 'ORDINARIA_22',
+      condominioConAmm: box('condominio_con_amm', existing?.condominioConAmm),
       studioAmmNome: values.studio_amm_nome || existing?.studioAmmNome || null,
       studioAmmPiva: values.studio_amm_piva || existing?.studioAmmPiva || null,
       studioAmmContatti: values.studio_amm_contatti || existing?.studioAmmContatti || null,

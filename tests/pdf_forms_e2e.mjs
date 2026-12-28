@@ -111,6 +111,25 @@ try {
   const home = (x) => [x.rappResVia, x.rappResCiv, x.rappResCap, x.rappResComune, x.rappResProv].join('|');
   check(home(company) === 'VIA DEI MILLE|12/B|30121|VENEZIA|VE' && home(fromOld) === home(company), 'residenza del rappresentante: salvata, e tenuta con un modulo di prima', `${home(company)} → ${home(fromOld)}`);
 
+  // Un modulo senza una casella (di prima, o dati parziali) non toglie quello che la scheda ha; la casella presente e vuota sì
+  const flags = {
+    privati: { consensoMarketing: 'consenso_marketing', consensoProfilazione: 'consenso_profilazione', rinunciaRipensamento: 'rinuncia_ripensamento', consensoPrivacy: 'consenso_privacy', fatturazioneDiversa: 'fatturazione_diversa', tesseraSanitariaFlag: 'tessera_sanitaria_si', vulnerabileFlag: 'vulnerabile_si', bonusSocialeFlag: 'bonus_sociale_si', delegatoFlag: 'delegato_si' },
+    business: { acciseAgevolate: 'accise_si', referenteInVisura: 'referente_in_visura', timbroDisponibile: 'timbro_disponibile', condominioConAmm: 'condominio_con_amm' }
+  };
+  for (const [mode, map] of Object.entries(flags)) {
+    const { id } = dump[mode].import.client;
+    const again = async (checkboxes) => (await A.call('POST', '/api/pdf-forms/import', { mode, values: mode === 'privati' ? privati.values : business.values, checkboxes, targetClientId: id })).body.client;
+    const read = (x) => [...Object.keys(map).map((k) => `${k}=${Boolean(x[k])}`), ...(mode === 'business' ? [x.regimeIva] : [])].join();
+    const all = (v) => Object.fromEntries([...Object.values(map), ...(mode === 'business' ? ['iva_agevolata'] : [])].map((k) => [k, v]));
+    const set = read(await again(all(true)));
+    const missing = read(await again({}));
+    check(missing === set && !set.includes('=false'), `${mode}: caselle che il modulo non ha, la scheda resta`, `${set} → ${missing}`);
+    const off = read(await again(all(false)));
+    check(!off.includes('=true') && !off.includes('AGEVOLATA'), `${mode}: caselle presenti e vuote, si tolgono`, off);
+    // Come prima, per le prove che seguono
+    await again(mode === 'privati' ? privati.checkboxes : business.checkboxes);
+  }
+
   // Importare il file PDF stesso, senza valori: si leggono dal PDF
   const gen2 = await A.call('POST', '/api/pdf-forms/generate', { mode: 'privati', values: { cognome: 'VERDI', nome: 'CARLA' }, checkboxes: { sesso_f: true } });
   const fd2 = new FormData();
