@@ -177,7 +177,7 @@ export function useRemoveSupplier(onRemoved: () => void) {
   const toast = useToast();
   const confirm = useConfirm();
   return async (s: { id: number; name: string }) => {
-    if (!(await confirm({ title: tr('Eliminare il fornitore "{{name}}"?', { name: s.name }), message: tr('Vengono eliminati i suoi dati, le regole e i documenti. Se ha pratiche o mandati collegati non si elimina: si unisce a un altro.'), confirmLabel: tr('Elimina'), danger: true }))) return;
+    if (!(await confirm({ title: tr('Eliminare il fornitore "{{name}}"?', { name: s.name }), message: tr('Vengono eliminati i suoi dati, le regole e i documenti. Se ha pratiche, mandati o consensi di clienti collegati non si elimina: si unisce a un altro.'), confirmLabel: tr('Elimina'), danger: true }))) return;
     try {
       await api(`/api/suppliers/${s.id}`, { method: 'DELETE' });
       toast.success(tr('Fornitore eliminato.'));
@@ -210,7 +210,7 @@ export function MergePanel({ s, others, onClose, onSaved }: { s: SupplierForm; o
     e.preventDefault();
     const to = others.find((o) => String(o.id) === target);
     if (!to) return;
-    if (!(await confirm({ title: tr('Unire "{{from}}" a "{{to}}"?', { from: s.name, to: to.name }), message: tr('Pratiche, mandati, documenti e moduli passano a "{{to}}", che tiene le sue regole e i suoi dati. "{{from}}" viene eliminato e non si può tornare indietro.', { from: s.name, to: to.name }), confirmLabel: tr('Unisci'), danger: true }))) return;
+    if (!(await confirm({ title: tr('Unire "{{from}}" a "{{to}}"?', { from: s.name, to: to.name }), message: tr('Pratiche, mandati, consensi, documenti e moduli passano a "{{to}}", che tiene le sue regole e i suoi dati. "{{from}}" viene eliminato e non si può tornare indietro.', { from: s.name, to: to.name }), confirmLabel: tr('Unisci'), danger: true }))) return;
     setBusy(true);
     try {
       await api(`/api/suppliers/${s.id}/merge-into/${to.id}`, { method: 'POST' });

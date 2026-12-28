@@ -1,19 +1,28 @@
 import React, { createContext, useContext } from 'react';
 import { Mail, MessageCircle, Phone, Send } from 'lucide-react';
-import { callNumber, isPhone, mailAddress, mobileNumber, phoneNumbers, telHref, type Channel } from '@shared/contact';
+import { callNumber, isPhone, mailAddress, mobileNumber, needsConsentWarning, phoneNumbers, telHref, type Channel, type ConsentHolder } from '@shared/contact';
 import { useToast } from '../ui';
 import { tr } from '../../i18n';
 
 const LINK = 'inline-block max-md:py-1 text-brand hover:underline';
 
-/** `area`: dove cresce l'area da cliccare, se sopra o sotto ci sono altri collegamenti. */
-export function PhoneLinks({ value, area = 'md:tap-link' }: { value?: string | null; area?: string }) {
+/**
+ * `area`: dove cresce l'area da cliccare, se sopra o sotto ci sono altri collegamenti.
+ * `client`: solo per i numeri di un cliente, per l'avviso sul consenso (non per fornitori e agenzie).
+ */
+export function PhoneLinks({ value, area = 'md:tap-link', client }: { value?: string | null; area?: string; client?: ContactTarget }) {
+  const open = useContext(ContactContext);
+  const warn = (e: React.MouseEvent, href: string) => {
+    if (!client || !needsConsentWarning(client.consent, 'call')) return;
+    e.preventDefault();
+    open(client, 'call', { href, log: false });
+  };
   return (
     <>
       {phoneNumbers(value).map((p, i) => (
         <React.Fragment key={`${i}-${p}`}>
           {i > 0 && ' / '}
-          {isPhone(p) ? <a href={telHref(p)} title={tr('Chiama {{phone}}', { phone: p })} className={`${LINK} ${area} whitespace-nowrap`}>{p}</a> : p}
+          {isPhone(p) ? <a href={telHref(p)} onClick={(e) => warn(e, telHref(p))} title={tr('Chiama {{phone}}', { phone: p })} className={`${LINK} ${area} whitespace-nowrap`}>{p}</a> : p}
         </React.Fragment>
       ))}
     </>
@@ -25,7 +34,13 @@ export function EmailLink({ value, area = 'md:tap-link' }: { value?: string | nu
   return value.includes('@') ? <a href={`mailto:${value}`} title={value} className={`${LINK} ${area} max-w-full truncate align-bottom`}>{value}</a> : <>{value}</>;
 }
 
-export interface ContactTarget { clientId: number; name: string; phone?: string | null; landline?: string | null; email?: string | null; onLogged?: () => void }
+export interface ContactTarget { clientId: number; name: string; consent: ConsentHolder; phone?: string | null; landline?: string | null; email?: string | null; onLogged?: () => void }
+
+/** Telefonata da confermare perché manca il consenso: `log` chiede poi la nota in cronologia. */
+export interface PendingCall { href: string; log: boolean }
+
+/** Tipo di cliente e consenso nelle righe degli elenchi (`contactColumns` sul server). */
+export const consentOf = (row: { contactClientType?: string | null; contactConsent?: unknown }): ConsentHolder => ({ clientType: row.contactClientType, consensoMarketing: row.contactConsent });
 
 export const CHANNEL_NAME: Record<Channel | 'call', string> = { call: tr('Chiama'), whatsapp: 'WhatsApp', telegram: 'Telegram', mail: tr('Mail') };
 export const channelMissing = (channel: Channel | 'call', { phone, landline, email }: { phone?: string | null; landline?: string | null; email?: string | null }): string | null =>
@@ -34,7 +49,7 @@ export const channelMissing = (channel: Channel | 'call', { phone, landline, ema
       : mobileNumber(phone) ? null : tr('Serve un numero di cellulare nella scheda del cliente.');
 
 /** Apre la finestra comune (`ContactDialogProvider`): scrivere al cliente, o annotare la telefonata. */
-export const ContactContext = createContext<(target: ContactTarget, channel: Channel | 'call') => void>(() => undefined);
+export const ContactContext = createContext<(target: ContactTarget, channel: Channel | 'call', pending?: PendingCall) => void>(() => undefined);
 
 const ICONS = { call: Phone, whatsapp: MessageCircle, telegram: Send, mail: Mail };
 
@@ -54,9 +69,16 @@ export function ContactBar(target: ContactTarget) {
         };
         const body = <Icon className="w-4 h-4" aria-hidden="true" />;
         if (missing) return <button key={channel} type="button" aria-disabled="true" onClick={() => toast.info(missing)} {...props}>{body}</button>;
-        return channel === 'call'
-          ? <a key={channel} href={telHref(phoneNumbers(callNumber(target.phone, target.landline)).find(isPhone)!)} onClick={() => open(target, 'call')} {...props}>{body}</a>
-          : <button key={channel} type="button" onClick={() => open(target, channel)} {...props}>{body}</button>;
+        if (channel === 'call') {
+          const href = telHref(phoneNumbers(callNumber(target.phone, target.landline)).find(isPhone)!);
+          const call = (e: React.MouseEvent) => {
+            if (!needsConsentWarning(target.consent, 'call')) { open(target, 'call'); return; }
+            e.preventDefault();
+            open(target, 'call', { href, log: true });
+          };
+          return <a key={channel} href={href} onClick={call} {...props}>{body}</a>;
+        }
+        return <button key={channel} type="button" onClick={() => open(target, channel)} {...props}>{body}</button>;
       })}
     </span>
   );

@@ -9,7 +9,7 @@ import { useRememberedFilter } from '../context/PreferencesContext';
 import { ClientTypeLabel } from '../components/records/StatusBadge';
 import { CommodityBadge } from '../components/records/CommodityBadge';
 import { MapButton } from '../components/address/AddressMap';
-import { ContactBar, EmailLink, PhoneLinks } from '../components/records/ContactLinks';
+import { consentOf, ContactBar, EmailLink, PhoneLinks } from '../components/records/ContactLinks';
 import { callNumber } from '@shared/contact';
 import { ColumnPicker } from '../components/ui/ColumnPicker';
 import { useAuth } from '../context/AuthContext';
@@ -31,6 +31,8 @@ interface ClientListRow {
   /** Recapiti da usare: del cliente o, se mancano, del rappresentante. */
   contactPhone: string | null;
   contactLandline: string | null;
+  contactClientType: string;
+  contactConsent: number;
   contactEmail: string | null;
   docScadenza: string | null;
   agentName: string | null;
@@ -174,8 +176,8 @@ export function ClientsPage() {
         return (
           <>
             <div className="-my-1 flex flex-wrap items-center gap-x-1.5 md:max-w-32 min-[87.5rem]:max-w-none">
-              <span>{shown ? <PhoneLinks value={shown} area="md:pt-1.5 md:-mt-1.5" /> : '—'}</span>
-              <ContactBar clientId={c.id} name={c.displayName} phone={c.contactPhone} landline={c.contactLandline} email={c.contactEmail} />
+              <span>{shown ? <PhoneLinks value={shown} area="md:pt-1.5 md:-mt-1.5" client={{ clientId: c.id, name: c.displayName, consent: consentOf(c) }} /> : '—'}</span>
+              <ContactBar clientId={c.id} name={c.displayName} consent={consentOf(c)} phone={c.contactPhone} landline={c.contactLandline} email={c.contactEmail} />
             </div>
             {c.contactEmail && <div className="max-md:hidden md:max-w-32 min-[87.5rem]:max-w-48"><EmailLink value={c.contactEmail} area="md:pb-1.5 md:-mb-1.5" /></div>}
           </>

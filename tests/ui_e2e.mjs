@@ -2005,7 +2005,7 @@ try {
       }
 
       // Nota dopo la telefonata: chiudendo si chiede solo se è scritta
-      const mobile = (await F.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'CHIAMATO', nome: 'PAOLO', cellulare: '333 7654321' })).body.client;
+      const mobile = (await F.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'CHIAMATO', nome: 'PAOLO', cellulare: '333 7654321', consensoMarketing: true })).body.client;
       await p.goto(`${srv.base}/clienti/${mobile.id}`);
       await p.eval("document.addEventListener('click', (e) => { if (e.target.closest('a[href^=\"tel:\"]')) e.preventDefault(); }, true)");
       const closed = "!document.querySelector('dialog[open]')";
@@ -2031,6 +2031,111 @@ try {
         await p.click('button', 'Chiudi senza salvare');
         await p.until(closed, 'pannello chiuso');
       }
+
+      // Consumatore senza consenso marketing: avviso prima di chiamare o di proporre, poi tutto come prima
+      const noConsent = (await F.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'SENZA', nome: 'CONSENSO', cellulare: '333 2020201', email: 'senza@example.com' })).body.client;
+      const yes = (await F.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'ACCONSENTE', nome: 'ADA', cellulare: '333 2020202', consensoMarketing: true })).body.client;
+      const company = (await F.call('POST', '/api/clients', { clientType: 'BUSINESS', ragioneSociale: 'DITTA AVVISI', rappCellulare: '333 2020203' })).body.client;
+      const warned = "!!document.querySelector('dialog[open]')?.textContent.includes('non ha il consenso marketing')";
+      const note = "!!__t.field('Nota (facoltativa)')";
+      const shut = "!document.querySelector('dialog[open]')";
+      const open = async (c) => {
+        await p.goto(`${srv.base}/clienti/${c.id}`);
+        // Le telefonate e i messaggi non partono davvero: si annota se il programma li avrebbe aperti
+        await p.eval(`window.__opened = []; window.addEventListener('click', (e) => { const a = e.target.closest('a[href^="tel:"], a[target=_blank]'); if (!a) return; if (!e.defaultPrevented) window.__opened.push(a.getAttribute('href')); e.preventDefault(); }); true`);
+      };
+      const opened = () => p.eval('window.__opened.join()');
+      const fits = () => p.eval("document.documentElement.scrollWidth - document.documentElement.clientWidth <= 1 && (() => { const d = document.querySelector('dialog[open]'); return !d || d.scrollWidth - d.clientWidth <= 1; })()");
+      const step = async (what, run) => { try { await run(); } catch (e) { check(false, what, e.message); await p.goto(`${srv.base}/clienti`); } };
+      for (const width of [390, 1280]) {
+        await p.size(width, width === 390 ? 780 : 850, 1, width === 390);
+        await step(`avviso a ${width} px, Chiama`, async () => {
+          await open(noConsent);
+          await p.click('link', 'Chiama: ');
+          await p.until(warned, 'avviso', 4000);
+          check((await opened()) === '' && !(await p.eval(note)) && await fits(), `avviso a ${width} px: Chiama lo mostra senza avviare la telefonata`, await opened());
+          await p.click('button', 'Torna indietro');
+          await p.until(shut, 'finestra chiusa');
+          check((await opened()) === '', `avviso a ${width} px: tornando indietro non si chiama`);
+          await p.click('link', 'Chiama: ');
+          await p.until(warned, 'avviso', 4000);
+          await p.click('link', 'Continua e chiama');
+          await p.until(note, 'nota della telefonata');
+          check((await opened()) === 'tel:3332020201' && !(await p.eval(warned)), `avviso a ${width} px: continuando si chiama e si annota come prima`, await opened());
+          await p.press('Escape');
+          await p.until(shut, 'finestra chiusa');
+        });
+        await step(`avviso a ${width} px, numero scritto`, async () => {
+          await open(noConsent);
+          await p.eval("document.querySelector('main a[href=\"tel:3332020201\"]:not([aria-label])').click()");
+          await p.until(warned, 'avviso', 4000);
+          await p.click('link', 'Continua e chiama');
+          await p.until(shut, 'finestra chiusa');
+          check((await opened()) === 'tel:3332020201', `avviso a ${width} px: anche dal numero scritto; poi si chiama senza altro`, await opened());
+        });
+        await step(`avviso a ${width} px, messaggi`, async () => {
+          await open(noConsent);
+          await p.click('button', 'WhatsApp: ');
+          await p.until("!!__t.field('Testo del messaggio')?.value", 'messaggio proposto');
+          for (const kind of ['Proposta', 'Memo scadenza']) {
+            await p.click('button', kind);
+            await p.click('button', 'Apri WhatsApp');
+            await p.until(warned, 'avviso', 4000);
+            check((await opened()) === '' && await fits(), `avviso a ${width} px: ${kind} per WhatsApp lo mostra prima di aprire`, await opened());
+            await p.click('button', 'Torna indietro');
+            await p.until(`!(${warned}) && !!__t.field('Testo del messaggio')`, 'di nuovo il messaggio');
+          }
+          await p.click('button', 'Telegram');
+          await p.click('button', 'Apri Telegram');
+          check(await p.eval(warned), `avviso a ${width} px: anche per Telegram`);
+          await p.click('button', 'Mail');
+          check(!(await p.eval(warned)) && await p.eval("!!__t.link('Apri Mail')"), `avviso a ${width} px: nessuno per l'email`);
+          await p.click('button', 'WhatsApp');
+          for (const kind of ['Documenti mancanti', 'Testo libero']) {
+            await p.click('button', kind);
+            check(await p.eval("!!__t.link('Apri WhatsApp')"), `avviso a ${width} px: nessuno per «${kind}»`);
+          }
+          await p.click('button', 'Proposta');
+          await p.click('button', 'Apri WhatsApp');
+          await p.click('link', 'Continua e apri WhatsApp');
+          await p.until(note, 'messaggio aperto');
+          check((await opened()).startsWith('https://wa.me/393332020201?text='), `avviso a ${width} px: continuando il messaggio si apre come prima`, await opened());
+        });
+        for (const [who, c] of [['con consenso', yes], ['azienda', company]]) {
+          await step(`avviso a ${width} px, ${who}`, async () => {
+            await open(c);
+            await p.click('link', 'Chiama: ');
+            await p.until(note, 'nota della telefonata');
+            const called = !(await p.eval(warned)) && (await opened()).startsWith('tel:');
+            await p.press('Escape');
+            await p.until(shut, 'finestra chiusa');
+            await p.click('button', 'WhatsApp: ');
+            await p.until("!!__t.field('Testo del messaggio')?.value", 'messaggio proposto');
+            check(called && await p.eval("!!__t.link('Apri WhatsApp')"), `avviso a ${width} px: nessuno per ${who}`);
+          });
+        }
+        await step(`scheda del consenso a ${width} px`, async () => {
+          await open(yes);
+          const missing = "__t.text().includes('Mancano data o origine del consenso')";
+          check(await p.eval(missing) && !(await p.eval("__t.text().includes('Scheda incompleta')")) && await fits(), `consenso a ${width} px: la scheda dice che mancano data e origine`);
+          await p.eval(`(() => { const e = __t.field('Data del consenso'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, '2026-03-15'); e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+          await p.choose('Origine del consenso', 'FIRMATO_SU_MODULO');
+          check(!(await p.eval(missing)), `consenso a ${width} px: con data e origine l'avviso sparisce`);
+          await p.eval("__t.field('Consenso marketing').click()");
+          check(await p.eval("__t.text().includes('non è più dato') && __t.field('Data del consenso').value === '2026-03-15'"), `consenso a ${width} px: togliendolo i dati restano in vista, detti non validi`);
+          await p.eval("__t.field('Consenso marketing').click()");
+          check(await p.eval("__t.text().includes('Sono i dati del consenso di prima')"), `consenso a ${width} px: rimettendolo si chiede di controllarli`);
+        });
+        await step(`avviso a ${width} px, elenco clienti`, async () => {
+          await p.goto(`${srv.base}/clienti`);
+          await p.click('link', 'Chiama: SENZA CONSENSO');
+          await p.until(warned, 'avviso', 4000);
+          check(true, `avviso a ${width} px: anche dall'elenco clienti`);
+          await p.click('button', 'Torna indietro');
+          await p.until(shut, 'finestra chiusa');
+        });
+      }
+      for (const c of [noConsent, yes, company]) await F.call('DELETE', `/api/clients/${c.id}`);
 
       // Cronologia: tutti i tipi che il programma scrive e una riga quando non c'è nulla da mostrare
       await p.goto(`${srv.base}/clienti/${firm.id}/cronologia`);
@@ -2470,7 +2575,7 @@ try {
 
     group('Download', async () => {
       // Ogni pulsante che scarica: con il server a posto il file arriva, con un errore lo dice
-      const cl = (await X.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'SCARICHI', nome: 'PROVA', cellulare: '3331234567' })).body.client;
+      const cl = (await X.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'SCARICHI', nome: 'PROVA', cellulare: '3331234567', consensoMarketing: true })).body.client;
       for (const [category, name] of [['CI_FRONTE_RETRO', 'documento-scarico.pdf'], ['ALTRO', 'altro-scarico.pdf']]) {
         const doc = new FormData();
         doc.append('clientId', String(cl.id));

@@ -60,6 +60,21 @@ export function channelHref(channel: Channel, to: { phone?: string | null; email
 
 export type MessageKind = 'proposta' | 'scadenza' | 'documenti' | 'libero';
 
+/** Di chi si contatta, per l'avviso sul consenso. Il consenso arriva come 0/1 o vero/falso. */
+export interface ConsentHolder { clientType?: string | null; consensoMarketing?: unknown }
+
+/** Come è stato dato il consenso marketing. */
+export const CONSENT_ORIGINS = ['FIRMATO_SU_MODULO', 'RICHIESTA_SITO', 'VOCE_REGISTRATA', 'ALTRO'] as const;
+
+/**
+ * Codice del consumo art. 51 comma 8-bis: niente proposte di luce e gas per telefono o messaggio al consumatore senza richiesta
+ * o consenso. Avviso, non blocco: telefonata, e WhatsApp o Telegram con la proposta o il memo scadenza. Consumatore è il privato.
+ */
+export function needsConsentWarning(client: ConsentHolder, channel: Channel | 'call', kind?: MessageKind): boolean {
+  if (client.clientType !== 'PRIVATE' || client.consensoMarketing) return false;
+  return channel === 'call' || (channel !== 'mail' && (kind === 'proposta' || kind === 'scadenza'));
+}
+
 const itDate = (iso: string) => iso.split('-').reverse().join('/');
 const capital = (s: string) => s.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
 

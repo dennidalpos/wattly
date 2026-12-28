@@ -17,6 +17,7 @@ import {
   formatATECO, parseDateFlexible, validateATECO, validateCAP, validateCF, validateEmail, validateIBAN, validatePDR, validatePhone, validatePIVA, validatePOD, validateProv, validateSDI
 } from '../../../../shared/src/validators.js';
 import { localDay } from '../../../../shared/src/local-day.js';
+import { CONSENT_ORIGINS } from '../../../../shared/src/contact.js';
 
 type Fields = Record<string, unknown>;
 
@@ -30,13 +31,13 @@ const LOWER_KEYS = ['email', 'emailAmm', 'pec'];
 const PHONE_KEYS = ['cellulare', 'telefonoFisso', 'telAziendale', 'rappCellulare'];
 const CAP_KEYS = [['residenzaCap', 'residenzaProv'], ['fatturazioneCap', 'fatturazioneProv'], ['rappResCap', 'rappResProv']];
 const PROV_KEYS = ['birthProv', 'rappBirthProv', 'rappResProv', 'residenzaProv', 'fatturazioneProv'];
-const DATE_KEYS = ['birthDate', 'rappBirthDate', 'docRilascio', 'docScadenza', 'rappDocRilascio', 'rappDocScadenza', 'permessoSoggiornoScad', 'visuraDate'];
+const DATE_KEYS = ['birthDate', 'rappBirthDate', 'docRilascio', 'docScadenza', 'rappDocRilascio', 'rappDocScadenza', 'permessoSoggiornoScad', 'visuraDate', 'consensoMarketingData'];
 /** Date di cose già successe: non possono essere nel futuro. */
 const PAST_KEYS: Record<string, string> = {
   birthDate: 'La data di nascita', rappBirthDate: 'La data di nascita del rappresentante', docRilascio: 'La data di rilascio del documento',
-  rappDocRilascio: 'La data di rilascio del documento', visuraDate: 'La data della visura'
+  rappDocRilascio: 'La data di rilascio del documento', visuraDate: 'La data della visura', consensoMarketingData: 'La data del consenso marketing'
 };
-const CHOICES: Record<string, string[]> = { clientType: ['PRIVATE', 'BUSINESS', 'CONDOMINIUM'], sesso: ['M', 'F'], rappSesso: ['M', 'F'] };
+const CHOICES: Record<string, string[]> = { clientType: ['PRIVATE', 'BUSINESS', 'CONDOMINIUM'], sesso: ['M', 'F'], rappSesso: ['M', 'F'], consensoMarketingOrigine: [...CONSENT_ORIGINS] };
 
 /** Forma standard dei campi identificativi (maiuscolo, senza spazi, P.IVA senza "IT", email in minuscolo). */
 export function normalizeClientFields(f: Fields): Fields {
@@ -98,6 +99,9 @@ function checkClientFormats(f: Fields, prev: Fields | null, changed: (k: string)
   if (changed('ateco') && !validateATECO(String(f.ateco))) throw new HttpError(400, 'Codice ATECO non valido (es. 47.11.10).', { field: 'ateco' });
   if (changed('numUnitaImmobiliari') && !(Number.isInteger(f.numUnitaImmobiliari) && Number(f.numUnitaImmobiliari) >= 0)) {
     throw new HttpError(400, 'Numero di unità non valido: serve un numero intero.', { field: 'numUnitaImmobiliari' });
+  }
+  if (changed('consensoMarketingFornitoreId') && !sqlite.prepare('SELECT 1 FROM suppliers WHERE id = ?').get(Number(f.consensoMarketingFornitoreId) || 0)) {
+    throw new HttpError(400, 'Fornitore non trovato', { field: 'consensoMarketingFornitoreId' });
   }
   const today = localDay();
   for (const k of DATE_KEYS) {

@@ -5,6 +5,7 @@ import {
   cfMismatches, computeCF, validateATECO, validateCAP, validateCF, validateEmail,
   validateIBAN, validatePIVA, validatePhone, validateProv, validateSDI
 } from '@shared/validators';
+import { CONSENT_ORIGINS } from '@shared/contact';
 import { companyName, missingClient } from '@shared/missing-data';
 import { api, ApiError } from '../../api/client';
 import { MapButton } from '../../components/address/AddressMap';
@@ -24,6 +25,9 @@ import { tr } from '../../i18n';
 
 type Row = Record<string, any>;
 
+const ORIGIN_LABELS: Record<(typeof CONSENT_ORIGINS)[number], string> = {
+  FIRMATO_SU_MODULO: tr('Firmato su un modulo'), RICHIESTA_SITO: tr('Richiesta dal sito'), VOCE_REGISTRATA: tr('A voce, registrata'), ALTRO: tr('Altro')
+};
 
 /** Campo con etichetta (eventuale indicatore di validità accanto). */
 function F({ label, badge, hint, error, className, children }: { label: string; badge?: React.ReactNode; hint?: string; error?: React.ReactNode; className?: string; children: React.ReactElement<Record<string, unknown>> }) {
@@ -49,8 +53,9 @@ function Block({ title, aside, children }: { title: string; aside?: React.ReactN
  * d'identità e alla visura c'è il file originale. I dati richiesti solo da alcune PDA stanno in "Altri dati".
  * I valori del modulo stanno nella pagina (servono anche a titolo, linguette e copia dati).
  */
-export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, onSaved, contactWarnings, media, onMediaChanged }: {
+export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty, onReset, onSaved, contactWarnings, media, onMediaChanged }: {
   clientId: number;
+  suppliers: Array<{ id: number; name: string }>;
   form: Row;
   setForm: React.Dispatch<React.SetStateAction<Row>>;
   dirty: boolean;
@@ -68,6 +73,8 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
   const allowLeave = useAllowLeave();
   const [saving, setSaving] = useState(false);
   const [birthBelfiore, setBirthBelfiore] = useState('');
+  /** Consenso rimesso con i dati di quello di prima ancora scritti: vanno ricontrollati */
+  const [renewed, setRenewed] = useState(false);
   /** Fase 22: errore del server mostrato sotto il campo identificativo che l'ha causato (C.F., P.IVA, IBAN…). */
   const [fieldErr, setFieldErr] = useState<{ field: string; text: string } | null>(null);
   const setF = (k: string, v: unknown) => {
@@ -172,6 +179,8 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
   const check = (label: string, key: string) => (
     <Checkbox checked={Boolean(form[key])} onChange={(e) => setF(key, e.target.checked)} className="font-medium">{label}</Checkbox>
   );
+
+  const consentData = Boolean(form.consensoMarketingData || form.consensoMarketingOrigine || form.consensoMarketingFornitoreId);
 
   const shared = (...fields: string[]) => <SharedContactNote warnings={contactWarnings} fields={fields} values={form} />;
   // Fisso e PEC stanno in "Altri dati": l'avviso non deve restare nascosto
@@ -308,9 +317,32 @@ export function ClientAnagraficaTab({ clientId, form, setForm, dirty, onReset, o
 
       <Block title={tr('Consensi firmati')} aside={<AttachmentBox clientId={clientId} title={tr('Privacy firmata')} items={privacyForms} uploadCategory="PRIVACY_FIRMATA" onChanged={onMediaChanged} />}>
         {check(tr('Trattamento dei dati (privacy)'), 'consensoPrivacy')}
-        {check(tr('Consenso marketing'), 'consensoMarketing')}
+        <Checkbox checked={Boolean(form.consensoMarketing)} onChange={(e) => { setF('consensoMarketing', e.target.checked); setRenewed(e.target.checked && consentData); }} className="font-medium">{tr('Consenso marketing')}</Checkbox>
         {check(tr('Consenso profilazione'), 'consensoProfilazione')}
         {check(tr('Consenso a terzi'), 'consensoTerzi')}
+        {(Boolean(form.consensoMarketing) || consentData) && (
+          <fieldset className="col-span-full grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <legend className="mb-2 font-semibold text-slate-900">{tr('Quando e come è stato dato il consenso marketing')}</legend>
+            <F label={tr('Data del consenso')} error={errorOf('consensoMarketingData')}><Input type="date" value={form.consensoMarketingData || ''} onChange={(e) => setF('consensoMarketingData', e.target.value)} /></F>
+            <F label={tr('Origine del consenso')} error={errorOf('consensoMarketingOrigine')}>
+              <Select value={form.consensoMarketingOrigine || ''} onChange={(e) => setF('consensoMarketingOrigine', e.target.value)}>
+                <option value="">—</option>
+                {CONSENT_ORIGINS.map((o) => <option key={o} value={o}>{ORIGIN_LABELS[o]}</option>)}
+              </Select>
+            </F>
+            <F label={tr('Fornitore del consenso (facoltativo)')} error={errorOf('consensoMarketingFornitoreId')}>
+              <Select value={form.consensoMarketingFornitoreId || ''} onChange={(e) => setF('consensoMarketingFornitoreId', e.target.value ? Number(e.target.value) : null)}>
+                <option value="">—</option>
+                {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </Select>
+            </F>
+            {!form.consensoMarketing
+              ? <p role="status" className="col-span-full text-amber-800">{tr('Il consenso marketing non è più dato: questi dati restano scritti nella scheda, ma non valgono.')}</p>
+              : renewed
+                ? <p role="status" className="col-span-full text-amber-800">{tr('Sono i dati del consenso di prima: se è un consenso nuovo, aggiornali.')}</p>
+                : (!form.consensoMarketingData || !form.consensoMarketingOrigine) && <p role="status" className="col-span-full text-amber-800">{tr('Mancano data o origine del consenso: servono a dimostrarlo.')}</p>}
+          </fieldset>
+        )}
       </Block>
 
       {/* Dati chiesti solo da alcune PDA: chiusi finché non servono, o finché il browser rifiuta un campo (da chiusi non può mostrare perché) */}

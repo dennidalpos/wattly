@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { callNumber, channelHref, clientMessage, documentsToAsk, mailAddress, mobileNumber, phoneNumbers, telHref } from '../../shared/src/contact.js';
+import { callNumber, channelHref, clientMessage, documentsToAsk, mailAddress, mobileNumber, needsConsentWarning, phoneNumbers, telHref } from '../../shared/src/contact.js';
 import { CLIENT_TO_COMPLETE } from '../../shared/src/missing-data.js';
 
 test('cellulare: prefisso aggiunto solo se manca, fissi esclusi', () => {
@@ -9,6 +9,18 @@ test('cellulare: prefisso aggiunto solo se manca, fissi esclusi', () => {
     ['393 1234567', '393931234567'], ['02 1234567 / 347-1234567', '393471234567'], ['+41 79 123 45 67', '41791234567'],
     ['02 1234567', null], ['+39 02 1234567', null], ['333', null], ['', null], [null, null]
   ] as Array<[string | null, string | null]>) assert.equal(mobileNumber(value), expected, String(value));
+});
+
+test('avviso sul consenso: solo consumatori senza consenso, telefonata, proposta e memo scadenza', () => {
+  const channels = ['call', 'whatsapp', 'telegram', 'mail'] as const;
+  const kinds = ['proposta', 'scadenza', 'documenti', 'libero'] as const;
+  const warned = (client: Parameters<typeof needsConsentWarning>[0]) => channels.flatMap((c) => (c === 'call' ? [undefined] : kinds).filter((k) => needsConsentWarning(client, c, k)).map((k) => (k ? `${c} ${k}` : c)));
+  for (const consensoMarketing of [false, 0, null, undefined]) {
+    assert.deepEqual(warned({ clientType: 'PRIVATE', consensoMarketing }), ['call', 'whatsapp proposta', 'whatsapp scadenza', 'telegram proposta', 'telegram scadenza']);
+  }
+  for (const client of [{ clientType: 'PRIVATE', consensoMarketing: true }, { clientType: 'PRIVATE', consensoMarketing: 1 }, { clientType: 'BUSINESS', consensoMarketing: false }, { clientType: 'CONDOMINIUM', consensoMarketing: 0 }]) {
+    assert.deepEqual(warned(client), [], JSON.stringify(client));
+  }
 });
 
 test('barra: divide due numeri interi, non il prefisso dal resto', () => {

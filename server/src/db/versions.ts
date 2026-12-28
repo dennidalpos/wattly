@@ -378,6 +378,17 @@ const MIGRATIONS: Migration[] = [
       // Vuote: della consegna di prima non si sa niente
       for (const column of ['summary_sheet_date', 'contract_copy_date']) if (!have.has(column)) sqlite.exec(`ALTER TABLE contracts ADD COLUMN ${column} TEXT`);
     }
+  },
+  {
+    version: 24,
+    name: 'Date, origin and supplier of the marketing consent',
+    up: () => {
+      const have = new Set((sqlite.prepare('PRAGMA table_info(clients)').all() as Array<{ name: string }>).map((c) => c.name));
+      // I consensi di prima restano validi, con questi campi vuoti
+      for (const column of ['consenso_marketing_data TEXT', 'consenso_marketing_origine TEXT', 'consenso_marketing_fornitore_id INTEGER REFERENCES suppliers(id) ON DELETE SET NULL']) {
+        if (!have.has(column.split(' ')[0])) sqlite.exec(`ALTER TABLE clients ADD COLUMN ${column}`);
+      }
+    }
   }
 ];
 

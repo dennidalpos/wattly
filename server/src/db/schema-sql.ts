@@ -141,7 +141,10 @@ CREATE TABLE IF NOT EXISTS clients (
   consenso_terzi INTEGER NOT NULL DEFAULT 0,
   settore_merceologico TEXT,
   tipo_abitazione TEXT,
-  import_ref TEXT
+  import_ref TEXT,
+  consenso_marketing_data TEXT,
+  consenso_marketing_origine TEXT,
+  consenso_marketing_fornitore_id INTEGER REFERENCES suppliers(id) ON DELETE SET NULL
 );
 
 CREATE TABLE IF NOT EXISTS supply_points (

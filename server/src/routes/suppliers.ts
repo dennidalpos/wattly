@@ -21,7 +21,8 @@ export const suppliersRouter = Router();
 suppliersRouter.use(requireAuth);
 
 /** Fornitori che si possono eliminare: nessuna pratica, mandato, piano o codice li usa. Una lettura sola per tabella. */
-const UNUSED = `SELECT id FROM suppliers WHERE id NOT IN (${['contracts', 'agent_mandates', 'mandate_plans', 'mandate_codes'].map((t) => `SELECT supplier_id FROM ${t} WHERE supplier_id IS NOT NULL`).join(' UNION ')})`;
+const UNUSED = `SELECT id FROM suppliers WHERE id NOT IN (${['contracts', 'agent_mandates', 'mandate_plans', 'mandate_codes'].map((t) => `SELECT supplier_id FROM ${t} WHERE supplier_id IS NOT NULL`).join(' UNION ')}
+  UNION SELECT consenso_marketing_fornitore_id FROM clients WHERE consenso_marketing_fornitore_id IS NOT NULL)`;
 
 suppliersRouter.get('/', async (req, res, next) => {
   try {
@@ -260,16 +261,17 @@ function rememberRemoved(slug: string, name: string) {
   sqlite.prepare('INSERT OR REPLACE INTO removed_suppliers (slug, name, removed_at) VALUES (?, ?, ?)').run(slug, name, new Date().toISOString());
 }
 
-/** Elimina un fornitore che non ha pratiche, mandati o piani (gli stessi di `UNUSED`): con quelli si unisce a un altro o si lascia. */
+/** Elimina un fornitore che non ha pratiche, mandati, piani o consensi (gli stessi di `UNUSED`): con quelli si unisce a un altro o si lascia. */
 suppliersRouter.delete('/:id', requirePermission('suppliers.manage'), (req, res) => {
   const id = Number(req.params.id);
   const s = sqlite.prepare('SELECT id, slug, name FROM suppliers WHERE id = ?').get(id) as { id: number; slug: string; name: string } | undefined;
   if (!s) throw new HttpError(404, 'Fornitore non trovato');
   const used = sqlite.prepare(`SELECT (SELECT COUNT(*) FROM contracts WHERE supplier_id = ?) as contracts,
     (SELECT COUNT(*) FROM agent_mandates m WHERE m.supplier_id = ? OR EXISTS (SELECT 1 FROM mandate_plans p WHERE p.mandate_id = m.id AND p.supplier_id = ?)
-      OR EXISTS (SELECT 1 FROM mandate_codes c WHERE c.mandate_id = m.id AND c.supplier_id = ?)) as mandates`).get(id, id, id, id) as { contracts: number; mandates: number };
-  if (used.contracts || used.mandates) {
-    throw new HttpError(409, `Il fornitore ha ${used.contracts} pratiche e ${used.mandates} mandati collegati: uniscilo a un altro fornitore, oppure togli prima quelli.`, { code: 'FORNITORE_IN_USO' });
+      OR EXISTS (SELECT 1 FROM mandate_codes c WHERE c.mandate_id = m.id AND c.supplier_id = ?)) as mandates,
+    (SELECT COUNT(*) FROM clients WHERE consenso_marketing_fornitore_id = ?) as consents`).get(id, id, id, id, id) as { contracts: number; mandates: number; consents: number };
+  if (used.contracts || used.mandates || used.consents) {
+    throw new HttpError(409, `Il fornitore ha ${used.contracts} pratiche, ${used.mandates} mandati e ${used.consents} consensi di clienti collegati: uniscilo a un altro fornitore, oppure togli prima quelli.`, { code: 'FORNITORE_IN_USO' });
   }
   const files = recordFilesOf('supplier', id);
   sqlite.exec('BEGIN');
@@ -289,7 +291,7 @@ suppliersRouter.delete('/:id', requirePermission('suppliers.manage'), (req, res)
 
 /**
  * Unione di due fornitori doppi (G4, solo amministratore): es. "Alfa" inserito da un agente e "Alfa Energia" del catalogo.
- * Pratiche, mandati, agenzie, regole diverse per affiliazione, regole territoriali e modulistica passano al fornitore che resta; il doppione viene eliminato.
+ * Pratiche, mandati, consensi dei clienti, agenzie, regole diverse per affiliazione, regole territoriali e modulistica passano al fornitore che resta; il doppione viene eliminato.
  */
 suppliersRouter.post('/:id/merge-into/:targetId', requirePermission('suppliers.manage'), (req, res) => {
   const fromId = Number(req.params.id);
@@ -303,6 +305,7 @@ suppliersRouter.post('/:id/merge-into/:targetId', requirePermission('suppliers.m
   sqlite.exec('BEGIN');
   try {
     counts.pratiche = Number(sqlite.prepare('UPDATE contracts SET supplier_id = ?, supplier_name = ?, updated_at = ? WHERE supplier_id = ? OR (supplier_id IS NULL AND LOWER(TRIM(supplier_name)) = LOWER(?))').run(to.id, to.name, now, from.id, from.name).changes);
+    counts.consensi = Number(sqlite.prepare('UPDATE clients SET consenso_marketing_fornitore_id = ? WHERE consenso_marketing_fornitore_id = ?').run(to.id, from.id).changes);
     counts.mandati = Number(sqlite.prepare('UPDATE agent_mandates SET supplier_id = ?, updated_at = ? WHERE supplier_id = ?').run(to.id, now, from.id).changes);
     sqlite.prepare("UPDATE contracts SET mandate_channel = ? WHERE mandate_id IN (SELECT id FROM agent_mandates WHERE kind = 'DIRETTO' AND supplier_id = ?)").run(`Diretto ${to.name}`, to.id);
     counts.pianiProvvigionali = Number(sqlite.prepare('UPDATE mandate_plans SET supplier_id = ?, updated_at = ? WHERE supplier_id = ?').run(to.id, now, from.id).changes);

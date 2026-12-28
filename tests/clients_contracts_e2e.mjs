@@ -33,6 +33,33 @@ try {
   b = await edit(b, { ragioneSociale: 'ALFA SPA' });
   check(b.displayName === 'ALFA SPA', 'ragione sociale cambiata', b.displayName);
 
+  // Consenso marketing: data, origine e fornitore, controllati; togliendo il consenso restano scritti
+  const maker = async (name) => (await A.call('POST', '/api/suppliers', { name })).body.supplier.id;
+  const [given, kept2] = [await maker('Consenso Doppio'), await maker('Consenso Tenuto')];
+  const consent = { consensoMarketing: true, consensoMarketingData: '15/03/2026', consensoMarketingOrigine: 'VOCE_REGISTRATA', consensoMarketingFornitoreId: String(given) };
+  const consentOf = async (id) => {
+    const x = (await A.call('GET', `/api/clients/${id}`)).body.client;
+    return [x.consensoMarketing, x.consensoMarketingData, x.consensoMarketingOrigine, x.consensoMarketingFornitoreId].join();
+  };
+  const agreed = await newClient({ clientType: 'PRIVATE', cognome: 'ACCONSENTE', nome: 'ADA', ...consent });
+  check((await consentOf(agreed.id)) === `true,2026-03-15,VOCE_REGISTRATA,${given}`, 'consenso: data, origine e fornitore salvati alla creazione', await consentOf(agreed.id));
+  for (const [field, value] of [['consensoMarketingData', '31/02/2026'], ['consensoMarketingData', localDay(2)], ['consensoMarketingOrigine', 'SENTITO_DIRE'], ['consensoMarketingFornitoreId', 999999], ['consensoMarketingFornitoreId', 'abc']]) {
+    const r = await A.call('PUT', `/api/clients/${agreed.id}`, { [field]: value });
+    check(r.status === 400 && r.body.field === field, `consenso: ${field} «${value}» rifiutato`, `${r.status} ${JSON.stringify(r.body)}`);
+  }
+  await A.call('PUT', `/api/clients/${agreed.id}`, { consensoMarketing: false });
+  check((await consentOf(agreed.id)) === `false,2026-03-15,VOCE_REGISTRATA,${given}`, 'consenso tolto: data, origine e fornitore restano', await consentOf(agreed.id));
+  const blocked = await A.call('DELETE', `/api/suppliers/${given}`);
+  const supplierRow = (await A.call('GET', '/api/suppliers')).body.suppliers.find((s) => s.id === given);
+  check(blocked.status === 409 && supplierRow.canDelete === false, 'fornitore di un consenso: non si elimina', `${blocked.status} ${supplierRow.canDelete}`);
+  await A.call('POST', `/api/suppliers/${given}/merge-into/${kept2}`);
+  check((await consentOf(agreed.id)).endsWith(`,${kept2}`), 'fornitori uniti: il consenso passa a quello che resta', await consentOf(agreed.id));
+  const row = (await A.call('GET', '/api/clients?q=acconsente')).body.clients[0];
+  check(row.contactClientType === 'PRIVATE' && row.contactConsent === 0, 'elenco clienti: tipo e consenso per l\'avviso', JSON.stringify([row.contactClientType, row.contactConsent]));
+  await A.call('PUT', `/api/clients/${agreed.id}`, { consensoMarketingData: '', consensoMarketingOrigine: '', consensoMarketingFornitoreId: null });
+  check((await consentOf(agreed.id)) === 'false,,,' && (await A.call('DELETE', `/api/suppliers/${kept2}`)).status === 200, 'consenso svuotato: campi vuoti e fornitore eliminabile', await consentOf(agreed.id));
+  await A.call('DELETE', `/api/clients/${agreed.id}`);
+
   const sp = async (commodity, code) => (await A.call('POST', '/api/supply-points', { clientId: p.id, commodity, code })).body.supplyPoint.id;
   const pod = await sp('LUCE', 'IT001E12345678');
   const pdr = await sp('GAS', '00881234567890');

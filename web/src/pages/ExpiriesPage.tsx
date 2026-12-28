@@ -4,7 +4,7 @@ import { RotateCcw } from 'lucide-react';
 import { api, can } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useRememberedFilter } from '../context/PreferencesContext';
-import { ContactBar } from '../components/records/ContactLinks';
+import { consentOf, ContactBar } from '../components/records/ContactLinks';
 import { ColumnPicker } from '../components/ui/ColumnPicker';
 import { EndingRecords, type EndingRecordsData } from '../components/records/EndingRecords';
 import { OWN_FILTERS } from '../components/layout/TabHub';
@@ -134,7 +134,7 @@ export function ExpiriesPage() {
           caption={tr('Scadenze')}
           rowActions={(c) => (
             <span className="inline-flex max-md:flex-wrap items-center justify-end gap-x-2">
-              <ContactBar clientId={c.clientId} name={c.clientName} phone={c.contactPhone} landline={c.contactLandline} email={c.contactEmail} />
+              <ContactBar clientId={c.clientId} name={c.clientName} consent={consentOf(c)} phone={c.contactPhone} landline={c.contactLandline} email={c.contactEmail} />
               <Button onClick={() => setEditing(c)} variant="link" className="max-md:p-2">{tr('Modifica')}</Button>
             </span>
           )}

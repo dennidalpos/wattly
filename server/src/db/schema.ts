@@ -1,4 +1,4 @@
-import { blob, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { blob, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 
 export const users = sqliteTable('users', {
   id: integer('id').primaryKey({ autoIncrement: true }),
@@ -179,6 +179,10 @@ export const clients = sqliteTable('clients', {
   consensoProfilazione: integer('consenso_profilazione', { mode: 'boolean' }).notNull().default(false),
   // Richiesta di esecuzione anticipata (non toglie il ripensamento): proposta per le pratiche nuove, il nome è quello storico
   rinunciaRipensamento: integer('rinuncia_ripensamento', { mode: 'boolean' }).notNull().default(false),
+  // Prova del consenso marketing: quando, come e per quale fornitore. Vuoti sui consensi presi prima
+  consensoMarketingData: text('consenso_marketing_data'),
+  consensoMarketingOrigine: text('consenso_marketing_origine'), // CONSENT_ORIGINS
+  consensoMarketingFornitoreId: integer('consenso_marketing_fornitore_id').references((): AnySQLiteColumn => suppliers.id, { onDelete: 'set null' }),
   // dati richiesti dalle PDA
   consensoTerzi: integer('consenso_terzi', { mode: 'boolean' }).notNull().default(false),
   settoreMerceologico: text('settore_merceologico'),

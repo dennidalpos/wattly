@@ -76,11 +76,12 @@ export function pickClientFields(b: Record<string, unknown>, isCreate = false) {
     'modalitaPagamento', 'bollettaModalita', 'iban', 'ccIntestatarioTipo', 'ccIntestatarioNome', 'ccIntestatarioCf',
     'ccSecondoIntestatarioNome', 'ccSecondoIntestatarioCf',
     'fasciaOrariaQc', 'modalitaContatto', 'consensoPrivacy', 'consensoMarketing', 'consensoProfilazione',
+    'consensoMarketingData', 'consensoMarketingOrigine', 'consensoMarketingFornitoreId',
     'rinunciaRipensamento', 'consensoTerzi', 'settoreMerceologico', 'tipoAbitazione', 'tags', 'notes'
   ];
   for (const k of keys) {
     if (b[k] !== undefined) {
-      if (k === 'numUnitaImmobiliari') {
+      if (k === 'numUnitaImmobiliari' || k === 'consensoMarketingFornitoreId') {
         fields[k] = b[k] === '' || b[k] === null ? null : Number(b[k]);
       } else {
         fields[k] = b[k] === '' ? null : b[k];

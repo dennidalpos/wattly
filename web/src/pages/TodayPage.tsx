@@ -6,7 +6,7 @@ import { fmtDate, fmtDateTime, usePortal } from '../context/PortalContext';
 import { fmtDayOf } from '../lib/format';
 import { koLink } from '../context/MenuCounts';
 import { useOriginName } from '../context/ScopeContext';
-import { ContactBar } from '../components/records/ContactLinks';
+import { consentOf, ContactBar } from '../components/records/ContactLinks';
 import { openSteps, type FirstStep } from '@shared/first-steps';
 import { FirstStepList, NextStep, stepsToShow, WorkAloneButton, type FirstStepsData } from '../components/steps/FirstSteps';
 import { EndingRecords, type EndingRecordsData } from '../components/records/EndingRecords';
@@ -22,9 +22,9 @@ interface TodayData extends EndingRecordsData {
   koOnPortal: boolean;
   expiringCount: number;
   changes: Array<{ id: number; clientId: number | null; cliente: string; gestore: string; tipologia: string; da: string; a: string; quando: string; origin: string }>;
-  expiring: Array<{ id: number; clientId: number; cliente: string; contactPhone: string | null; contactLandline: string | null; contactEmail: string | null; fornitore: string; offerta: string | null; commodity: string; scadenza: string; podPdr: string | null; origin: string }>;
+  expiring: Array<{ id: number; clientId: number; cliente: string; contactPhone: string | null; contactLandline: string | null; contactEmail: string | null; contactClientType: string; contactConsent: number; fornitore: string; offerta: string | null; commodity: string; scadenza: string; podPdr: string | null; origin: string }>;
   expiredCount: number;
-  docs: Array<{ clientId: number; cliente: string; contactPhone: string | null; contactLandline: string | null; contactEmail: string | null; scadenza: string }>;
+  docs: Array<{ clientId: number; cliente: string; contactPhone: string | null; contactLandline: string | null; contactEmail: string | null; contactClientType: string; contactConsent: number; scadenza: string }>;
   openOnPortal: number;
   cteExpiring: number;
 }
@@ -40,7 +40,7 @@ function Section({ title, count, empty, children, link }: { title: string; count
 }
 
 /** Riga di un elenco, cliccabile per intero. Se è stretta i contatti vanno sotto, così il nome si legge. */
-function Row({ to, title, meta, note, tone = 'text-muted', contact }: { contact?: { clientId: number; contactPhone: string | null; contactLandline: string | null; contactEmail: string | null }; to?: string | null; title: string; meta?: string; note?: string; tone?: string }) {
+function Row({ to, title, meta, note, tone = 'text-muted', contact }: { contact?: { clientId: number; contactPhone: string | null; contactLandline: string | null; contactEmail: string | null; contactClientType: string; contactConsent: number }; to?: string | null; title: string; meta?: string; note?: string; tone?: string }) {
   const rows = meta ? '' : 'xl:row-span-2';
   return (
     <div className="relative grid grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 px-4 py-2 text-xs hover:bg-slate-50">
@@ -49,7 +49,7 @@ function Row({ to, title, meta, note, tone = 'text-muted', contact }: { contact?
         : <div className={`${rows} truncate font-medium text-slate-900`}>{title}</div>}
       {note && <span className={`justify-self-end tabular-nums xl:row-span-2 ${contact ? '' : 'xl:col-span-2'} ${tone}`}>{note}</span>}
       {meta && <div className="truncate text-muted xl:col-start-1 xl:row-start-2">{meta}</div>}
-      {contact && <span className="relative justify-self-end -mr-2 max-xl:col-start-2 max-xl:-mb-1 xl:col-start-3 xl:row-start-1 xl:row-span-2"><ContactBar clientId={contact.clientId} name={title} phone={contact.contactPhone} landline={contact.contactLandline} email={contact.contactEmail} /></span>}
+      {contact && <span className="relative justify-self-end -mr-2 max-xl:col-start-2 max-xl:-mb-1 xl:col-start-3 xl:row-start-1 xl:row-span-2"><ContactBar clientId={contact.clientId} name={title} consent={consentOf(contact)} phone={contact.contactPhone} landline={contact.contactLandline} email={contact.contactEmail} /></span>}
     </div>
   );
 }

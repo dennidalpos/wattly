@@ -1,14 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, ExternalLink } from 'lucide-react';
-import { channelHref, clientMessage, type Channel, type MessageKind } from '@shared/contact';
+import { channelHref, clientMessage, needsConsentWarning, type Channel, type MessageKind } from '@shared/contact';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { copyText } from '../../lib/clipboard';
 import { categoryLabel } from '../files/Attachments';
 import { useConfirm } from '../ui/ConfirmDialog';
-import { CHANNEL_NAME, channelMissing, ContactContext, type ContactTarget } from './ContactLinks';
+import { CHANNEL_NAME, channelMissing, ContactContext, type ContactTarget, type PendingCall } from './ContactLinks';
 import { Button, buttonClass, Checkbox, choiceClass, Field, Input, LoadError, Notice, PageSkeleton, SearchInput, SidePanel, Textarea, usePanelClose, useToast } from '../ui';
 import { useDownload } from '../files/useDownload';
+import { SourceLink } from './SourceLink';
 import { tr } from '../../i18n';
 import { localDay } from '@shared/local-day';
 
@@ -95,6 +96,22 @@ function LogStep({ target, channel, about, files, onEdited, onSkip, onClose }: {
   );
 }
 
+/** Avviso, non blocco, prima di una proposta a un consumatore senza consenso marketing. `children`: il link per proseguire. */
+function ConsentWarning({ call, onBack, children }: { call?: boolean; onBack: () => void; children: React.ReactNode }) {
+  return (
+    <div className="space-y-3">
+      <Notice tone="warning" role="alert" title={tr('Questo cliente non ha il consenso marketing.')}>
+        <p className="mt-1">{tr('La legge vieta di proporre a un consumatore contratti di luce e gas per telefono o con messaggi, salvo che lo abbia chiesto dal tuo sito o dalla tua app, o che sia già tuo cliente di luce e gas e abbia dato un consenso specifico a ricevere proposte. Un contratto nato da un contatto vietato è nullo.')} <SourceLink entry="contatti-telefonici" newTab /></p>
+        {call && <p className="mt-1">{tr('Il divieto riguarda le proposte commerciali: per una telefonata di servizio puoi continuare.')}</p>}
+      </Notice>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button autoFocus onClick={onBack}>{tr('Torna indietro')}</Button>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 interface Draft { subject: string; text: string }
 /** Testo che chiudendo andrebbe perso: diverso da quello proposto e da quello copiato con «Copia testo». */
 const isUnsent = (now: Draft, proposed: Draft, copied: Draft | null) => {
@@ -113,6 +130,8 @@ function WriteStep({ target, channel, setChannel, onEdited, onOpened }: { target
   const [subject, setSubject] = useState('');
   const [text, setText] = useState('');
   const [files, setFiles] = useState<FileChoice[]>([]);
+  /** Canale e testo per cui è aperto l'avviso sul consenso: cambiandoli si richiude */
+  const [asked, setAsked] = useState('');
   /** Messaggio proposto: se è diverso l'utente lo ha riscritto, e non va perso senza chiederlo */
   const [proposed, setProposed] = useState({ subject: '', text: '' });
   const edited = subject !== proposed.subject || text !== proposed.text;
@@ -144,6 +163,8 @@ function WriteStep({ target, channel, setChannel, onEdited, onOpened }: { target
     start(k, data);
   };
   const href = channelHref(channel, to, text, subject);
+  const warn = needsConsentWarning(data.client, channel, kind);
+  const asking = warn && asked === `${channel} ${kind}`;
 
   const opened = () => {
     // Dopo il clic: il link deve restare in pagina finché il browser non lo ha seguito
@@ -182,32 +203,46 @@ function WriteStep({ target, channel, setChannel, onEdited, onOpened }: { target
           : tr('Il messaggio si apre con il testo già scritto: lo invii tu. Wattly non invia nulla da solo.')}
         {channel === 'telegram' && ` ${tr('Telegram apre la chat solo se il cliente si fa trovare con il numero; se il testo non compare, usa «Copia testo».')}`}
       </p>
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button onClick={() => void copy()} icon={<Copy className="w-3.5 h-3.5" />}>{tr('Copia testo')}</Button>
-        {href
-          ? <a href={href} onClick={opened} {...(channel === 'mail' ? {} : { target: '_blank', rel: 'noreferrer' })} className={buttonClass('primary')}><ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Apri {{canale}}', { canale: CHANNEL_NAME[channel] })}</a>
-          : <Notice tone="warning">{channelMissing(channel, to)}</Notice>}
-      </div>
+      {asking && href ? (
+        <ConsentWarning onBack={() => setAsked('')}>
+          <a href={href} onClick={opened} target="_blank" rel="noreferrer" className={buttonClass('primary')}><ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Continua e apri {{canale}}', { canale: CHANNEL_NAME[channel] })}</a>
+        </ConsentWarning>
+      ) : (
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button onClick={() => void copy()} icon={<Copy className="w-3.5 h-3.5" />}>{tr('Copia testo')}</Button>
+          {!href ? <Notice tone="warning">{channelMissing(channel, to)}</Notice>
+            : warn ? <Button variant="primary" onClick={() => setAsked(`${channel} ${kind}`)} icon={<ExternalLink className="w-3.5 h-3.5" />}>{tr('Apri {{canale}}', { canale: CHANNEL_NAME[channel] })}</Button>
+              : <a href={href} onClick={opened} {...(channel === 'mail' ? {} : { target: '_blank', rel: 'noreferrer' })} className={buttonClass('primary')}><ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Apri {{canale}}', { canale: CHANNEL_NAME[channel] })}</a>}
+        </div>
+      )}
     </div>
   );
 }
 
 /** Finestra unica per tutta l'app: la aprono i tasti di `ContactBar`. */
 export function ContactDialogProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<{ target: ContactTarget; channel: Channel | 'call'; done?: { about: string; files: string[] } } | null>(null);
-  const open = useCallback((target: ContactTarget, channel: Channel | 'call') => {
+  const [state, setState] = useState<{ target: ContactTarget; channel: Channel | 'call'; pending?: PendingCall; done?: { about: string; files: string[] } } | null>(null);
+  const open = useCallback((target: ContactTarget, channel: Channel | 'call', pending?: PendingCall) => {
     // Il link della telefonata deve partire prima che la finestra copra la pagina
-    setTimeout(() => setState({ target, channel, done: channel === 'call' ? { about: '', files: [] } : undefined }), 0);
+    setTimeout(() => setState({ target, channel, pending, done: channel === 'call' && !pending ? { about: '', files: [] } : undefined }), 0);
   }, []);
   const close = () => setState(null);
   const [edited, setEdited] = useState(false);
   const askClose = usePanelClose(edited, close);
+  /** Telefonata confermata dopo l'avviso: poi tutto come senza avviso. Anche qui il link deve partire prima. */
+  const called = () => setTimeout(() => setState((s) => (s?.pending?.log ? { ...s, pending: undefined, done: { about: '', files: [] } } : null)), 0);
   return (
     <ContactContext.Provider value={open}>
       {children}
       {state && (
         <SidePanel open title={state.channel === 'call' ? tr('Telefonata') : tr('Scrivi al cliente')} subtitle={state.target.name} onClose={askClose} width="max-w-lg">
-          {state.done || state.channel === 'call'
+          {state.pending
+            ? (
+              <ConsentWarning call onBack={close}>
+                <a href={state.pending.href} onClick={called} className={buttonClass('primary')}>{tr('Continua e chiama')}</a>
+              </ConsentWarning>
+            )
+            : state.done || state.channel === 'call'
             ? <LogStep target={state.target} channel={state.channel} about={state.done?.about || ''} files={state.done?.files || []} onEdited={setEdited} onSkip={askClose} onClose={close} />
             : <WriteStep target={state.target} channel={state.channel} setChannel={(channel) => setState({ ...state, channel })} onEdited={setEdited} onOpened={(about, files) => setState((s) => (s ? { ...s, done: { about, files } } : s))} />}
         </SidePanel>

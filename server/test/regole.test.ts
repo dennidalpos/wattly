@@ -562,6 +562,26 @@ describe('database', () => {
     assert.deepEqual(row(), { ...before, summary_sheet_date: null, contract_copy_date: null });
     sqlite.exec('DELETE FROM contracts WHERE id = 950; DELETE FROM clients WHERE id = 950');
   });
+  test('migrazione 24: data, origine e fornitore del consenso marketing vuoti; il consenso dato prima resta', async () => {
+    const { applyVersionedMigrations, checkSchema } = await import('../src/db/versions.js');
+    const { sqlite } = await import('../src/db/connection.js');
+    const user = Number(sqlite.prepare('SELECT id FROM users LIMIT 1').get()!.id);
+    const columns = ['consenso_marketing_data', 'consenso_marketing_origine', 'consenso_marketing_fornitore_id'];
+    sqlite.exec(`${columns.map((c) => `ALTER TABLE clients DROP COLUMN ${c};`).join(' ')} DELETE FROM db_version WHERE version = 24`);
+    for (const [i, consent] of [1, 0].entries()) {
+      sqlite.prepare("INSERT INTO clients (id, assigned_agent_id, client_type, display_name, consenso_marketing, created_at, updated_at) VALUES (?, ?, 'PRIVATE', 'VENTIQUATTRO PROVA', ?, 'x', 'x')").run(960 + i, user, consent);
+    }
+    const rows = () => sqlite.prepare('SELECT * FROM clients WHERE id IN (960, 961) ORDER BY id').all().map((r) => ({ ...r }));
+    const before = rows();
+    assert.deepEqual(checkSchema().map((i) => i.column), columns);
+    applyVersionedMigrations();
+    assert.deepEqual(checkSchema(), []);
+    assert.deepEqual(rows(), before.map((r) => ({ ...r, consenso_marketing_data: null, consenso_marketing_origine: null, consenso_marketing_fornitore_id: null })));
+    // Il fornitore eliminato per altra via non lascia un riferimento a vuoto
+    sqlite.exec("INSERT INTO suppliers (id, slug, name, rules_json, updated_at) VALUES (960, 'prova-960', 'PROVA 960', '{}', 'x'); UPDATE clients SET consenso_marketing_fornitore_id = 960 WHERE id = 960; DELETE FROM suppliers WHERE id = 960");
+    assert.equal(sqlite.prepare('SELECT consenso_marketing_fornitore_id AS s FROM clients WHERE id = 960').get()!.s, null);
+    sqlite.exec('DELETE FROM clients WHERE id IN (960, 961)');
+  });
   test('loghi: portale, poi sito, poi a mano; quello tolto dal portale non torna, l\'unione li conserva', async () => {
     const L = await import('../src/services/suppliers/supplier-logos.js');
     const png = (n: number) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20, n)]);

@@ -175,9 +175,9 @@ export function ClientDetailPage() {
               <ClientTypeLabel type={data.client.clientType} /> · {tr('Agente titolare:')} {data.agent?.fullName || 'N/D'}
             </p>
             <div className="text-xs flex flex-wrap items-center gap-x-3">
-              {shownPhone && <span><PhoneLinks value={shownPhone} /></span>}
+              {shownPhone && <span><PhoneLinks value={shownPhone} client={{ clientId, name: data.client.displayName, consent: data.client, onLogged: () => void reload() }} /></span>}
               <EmailLink value={email} />
-              <span className="-ml-1.5 max-md:-ml-2"><ContactBar clientId={clientId} name={data.client.displayName} phone={phone} landline={landline} email={email} onLogged={() => void reload()} /></span>
+              <span className="-ml-1.5 max-md:-ml-2"><ContactBar clientId={clientId} name={data.client.displayName} consent={data.client} phone={phone} landline={landline} email={email} onLogged={() => void reload()} /></span>
             </div>
           </div>
         </div>
@@ -229,7 +229,7 @@ export function ClientDetailPage() {
       </TabBar>
 
       <div hidden={tab !== 'anagrafica'}>
-        <ClientAnagraficaTab
+        <ClientAnagraficaTab suppliers={suppliers}
           key={clientId}
           clientId={clientId}
           form={form}
