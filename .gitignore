@@ -31,7 +31,7 @@ dist/
 *.tsbuildinfo
 /installer/out/
 
-# Setup scaricati o compilati
+# Setup scaricati o compilati (npm run setup)
 /setup/
 
 # Sistema ed editor

@@ -27,6 +27,7 @@
     "prepara": "node scripts/prepara-avvio.mjs",
     "aggiorna": "node scripts/prepara-avvio.mjs --forza",
     "controllo": "node scripts/controllo-repo.mjs",
+    "setup": "node installer/setup_locale.mjs",
     "lint": "oxlint --type-aware --max-warnings=0"
   },
   "devDependencies": {

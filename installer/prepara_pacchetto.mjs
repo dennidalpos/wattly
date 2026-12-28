@@ -1,6 +1,6 @@
 // Prepara in installer/out/app i file che finiscono nell'installatore: Node, server e pagina compilati, dipendenze di produzione, e Wattly.exe
 // con la sua finestra (desktop/prepara.mjs).
-// Si usa solo nel workflow di rilascio, dal checkout pubblico: si ferma se trova dati o moduli privati.
+// Si usa da una copia pulita, nel workflow di rilascio e in installer/setup_locale.mjs: si ferma se trova dati o moduli privati.
 // Uso, dopo `npm run build`:  node installer/prepara_pacchetto.mjs <cartella di Node> <cartella di Electron>
 // Tutti e due per Windows x64, già estratti: versioni e SHA256 in .github/workflows/release.yml.
 import { spawnSync } from 'node:child_process';
