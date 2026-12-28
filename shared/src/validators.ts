@@ -1,6 +1,6 @@
 // Validatori condivisi (client + server) coerenti con backup-v2.0 e normative Italia ARERA/SII
 
-export interface CfResult {
+interface CfResult {
   empty: boolean;
   ok: boolean;
   cf?: string;
@@ -317,13 +317,13 @@ export function addMonthsIso(startDateIso: string, months: number): string | nul
   return `${y}-${m}-${d}`;
 }
 
-export interface PdfValidationIssue {
+interface PdfValidationIssue {
   field: string;
   label: string;
   message: string;
 }
 
-export interface PdfValidationResult {
+interface PdfValidationResult {
   validFields: Record<string, boolean>;
   invalidFields: Record<string, boolean>;
   issues: PdfValidationIssue[];

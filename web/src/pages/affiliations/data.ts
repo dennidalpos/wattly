@@ -12,7 +12,7 @@ export interface AffiliationRow extends ScopeChoice {
   /** Vuoto per un'agenzia senza elenco, che vale per tutti i fornitori */
   suppliers: Array<{ id: number; name: string; slug: string }>;
 }
-export interface AffiliationsData { total: Figures; affiliations: AffiliationRow[] }
+interface AffiliationsData { total: Figures; affiliations: AffiliationRow[] }
 
 /** Dati di una pagina, riletti dopo ogni aggiornamento dal portale. Con `origin` la richiesta vale per quell'affiliazione, qualunque sia la scelta nella barra in alto. */
 export function useLoaded<T>(url: string, origin?: string) {

@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { api } from '../../api/client';
 
 export interface SupplierLogoInfo { slug: string; version: string; origin: 'PORTALE' | 'SITO' | 'MANUALE'; source: string | null; hasOwn: boolean; names: string[] }
-export interface OtherSupplier { slug: string; name: string }
+interface OtherSupplier { slug: string; name: string }
 
 // Un solo elenco per tutta l'app: le righe di una tabella non chiedono ognuna la propria
 let logos: SupplierLogoInfo[] | null = null;

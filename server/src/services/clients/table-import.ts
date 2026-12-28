@@ -11,7 +11,7 @@ import { addMonthsIso, cleanCompanyName, ownerFromBusinessName, parseDateFlexibl
 import { localDayOf } from '../../../../shared/src/local-day.js';
 import { portalGroup, withoutUnpaid, withoutWaiting } from '../../../../shared/src/portal-rows.js';
 
-export interface ImportField { key: string; label: string; group: 'Cliente' | 'Fornitura' | 'Pratica'; hints: string[]; /** Sinonimi validi solo se sono tutta l'intestazione */ exact?: string[] }
+interface ImportField { key: string; label: string; group: 'Cliente' | 'Fornitura' | 'Pratica'; hints: string[]; /** Sinonimi validi solo se sono tutta l'intestazione */ exact?: string[] }
 
 /** Campi che si possono abbinare a una colonna, con le intestazioni riconosciute in automatico. */
 export const IMPORT_FIELDS: ImportField[] = [
@@ -324,7 +324,7 @@ export function matchSupplier<T extends { name: string }>(suppliers: T[], name: 
 
 // ---- importazione ---------------------------------------------------------------------------------
 
-export interface ImportOptions {
+interface ImportOptions {
   mapping: Record<string, number>;
   agentId: number;
   mandateId?: number | null;
@@ -336,8 +336,8 @@ export interface ImportOptions {
   fileName: string;
 }
 
-export interface RowOutcome { row: number; name: string; action: 'nuovo' | 'esistente' | 'saltata'; detail: string; /** Da controllare: la riga è stata importata lo stesso */ warnings?: string[] }
-export interface ImportSummary {
+interface RowOutcome { row: number; name: string; action: 'nuovo' | 'esistente' | 'saltata'; detail: string; /** Da controllare: la riga è stata importata lo stesso */ warnings?: string[] }
+interface ImportSummary {
   rows: number; newClients: number; existingClients: number; supplyPoints: number; contracts: number; skipped: number;
   outcomes: RowOutcome[];
 }

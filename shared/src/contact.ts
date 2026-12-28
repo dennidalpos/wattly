@@ -79,7 +79,7 @@ const itDate = (iso: string) => iso.split('-').reverse().join('/');
 const capital = (s: string) => s.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
 
 /** Pratica di cui parlare: la prima fornitura attiva o scaduta che finisce, altrimenti l'ultima firmata. */
-export function contractToMention(contracts: Row[]): Row | null {
+function contractToMention(contracts: Row[]): Row | null {
   const running = contracts.filter((c) => ['ATTIVO', 'SCADUTO'].includes(c.status) && c.expiryDate).sort((a, b) => String(a.expiryDate).localeCompare(String(b.expiryDate)));
   return running[0] || [...contracts].sort((a, b) => String(b.signDate || '').localeCompare(String(a.signDate || '')))[0] || null;
 }

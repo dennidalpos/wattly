@@ -1,5 +1,5 @@
 // Tipo prezzo della pratica: gli unici valori salvati (e cercati dai filtri) sono questi cinque.
-export type PriceType = 'FIX' | 'VAR' | 'MISTA' | 'TUTELA' | 'STG';
+type PriceType = 'FIX' | 'VAR' | 'MISTA' | 'TUTELA' | 'STG';
 
 const WORDS: Record<string, PriceType> = {
   fix: 'FIX', fisso: 'FIX', fissa: 'FIX', fixed: 'FIX',

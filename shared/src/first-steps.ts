@@ -16,8 +16,8 @@ export type StepGap =
   | 'mandatoNonAttivo' | 'mandatoFuoriDate' | 'mandatoSenzaFornitori' | 'codiceAgente';
 export interface FirstStep { key: StepKey; state: StepState; missing: StepGap[]; /** Cliente su cui continuare. */ clientId?: number }
 
-export interface AdminFacts { agencyName: string; backupDir: string; suppliers: number; portals: number; linkedPortals: number; agents: number; worksAlone: boolean }
-export interface MandateFacts { status: string; startDate: string | null; endDate: string | null; suppliers: number; codes: number }
+interface AdminFacts { agencyName: string; backupDir: string; suppliers: number; portals: number; linkedPortals: number; agents: number; worksAlone: boolean }
+interface MandateFacts { status: string; startDate: string | null; endDate: string | null; suppliers: number; codes: number }
 /** Riga di cliente, fornitura e pratica con i nomi dei campi delle API; `followsMain`: fornitura all'indirizzo della scheda. */
 export interface AgentFacts {
   profile: Row;

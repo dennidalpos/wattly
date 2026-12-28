@@ -4,7 +4,7 @@ import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
 import { tr } from '../../i18n';
 import { useTopDialog } from './Dialog';
 
-export type ToastKind = 'success' | 'error' | 'info';
+type ToastKind = 'success' | 'error' | 'info';
 interface ToastItem { id: number; kind: ToastKind; text: string }
 interface ToastApi {
   success: (text: string) => void;

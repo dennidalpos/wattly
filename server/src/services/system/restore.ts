@@ -146,14 +146,14 @@ export async function listCopies(asked: string, refresh: boolean) {
 
 // ---- Ripristino ----
 
-export interface RestoreJob { id: string; copy: string; step: 'controllo' | 'copia' | 'salvataggio' | 'riavvio'; copied: number; total: number }
+interface RestoreJob { id: string; copy: string; step: 'controllo' | 'copia' | 'salvataggio' | 'riavvio'; copied: number; total: number }
 let job: RestoreJob | null = null;
 /** L'ultimo non riuscito prima del riavvio, finché non se ne chiede un altro: chi aveva chiuso la pagina lo trova lì. */
 let failure: { id: string; copy: string; at: string; error: string } | null = null;
 /** Eliminazione di una copia preparata a metà: una preparazione nuova usa la stessa cartella, quindi la aspetta. */
 let removing: Promise<void> = Promise.resolve();
 
-export const restoreRunning = (): boolean => job !== null;
+const restoreRunning = (): boolean => job !== null;
 export const restoreStatus = () => ({ job, failure });
 
 /** Si ferma con un errore per l'utente se adesso Wattly non si può riavviare: vale per la pagina e per l'icona accanto all'orologio. */

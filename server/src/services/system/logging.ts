@@ -8,7 +8,7 @@ import { format } from 'node:util';
 import { DATA_DIR } from '../../db/connection.js';
 import { localDay } from '../../../../shared/src/local-day.js';
 
-export const LOG_DIR = path.join(DATA_DIR, 'logs');
+const LOG_DIR = path.join(DATA_DIR, 'logs');
 const KEEP_DAYS = 30;
 
 export function installFileLogging() {

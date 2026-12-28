@@ -20,7 +20,7 @@ import net from 'node:net';
 import path from 'node:path';
 
 /** Codice di uscita con cui il server chiede di essere riacceso: non è di Node (1-13), né di un processo terminato (128 e oltre). */
-export const RESTART_CODE = 75;
+const RESTART_CODE = 75;
 
 const WINDOWS = process.platform === 'win32';
 const italian = Intl.DateTimeFormat().resolvedOptions().locale.startsWith('it');

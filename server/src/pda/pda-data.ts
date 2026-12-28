@@ -118,7 +118,7 @@ const TENSION: Record<string, string> = { BT_230: '230', BT_400: '400', MT: 'MT'
  * POMERIGGIO = dopo le 16) oppure testo libero delle versioni precedenti (es. "14:00 - 18:00"):
  * il testo libero non viene interpretato (potrebbe coprire due fasce) e le caselle restano da spuntare a mano.
  */
-export function fasciaKey(v: unknown): 'MATTINA' | 'CENTRALE' | 'POMERIGGIO' | '' {
+function fasciaKey(v: unknown): 'MATTINA' | 'CENTRALE' | 'POMERIGGIO' | '' {
   const s = String(v || '').trim().toUpperCase();
   return s === 'MATTINA' || s === 'CENTRALE' || s === 'POMERIGGIO' ? s : '';
 }
@@ -156,7 +156,7 @@ export interface PdaContextOptions {
   affiliation?: string;
 }
 
-export interface PdaContext {
+interface PdaContext {
   client: Row;
   supplyPoints: Row[];
   contracts: Row[];

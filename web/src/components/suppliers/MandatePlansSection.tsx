@@ -12,12 +12,12 @@ import { tr } from '../../i18n';
 import { channelLabel } from '../records/StatusBadge';
 
 /** Piani provvigionali inseriti a mano per i mandati senza portale (D5). */
-export interface ManualPlan {
+interface ManualPlan {
   id: number; mandateId: number; mandateLabel: string; affiliation: string; userName: string | null; supplierId: number; supplierName: string;
   clientType: string | null; commodity: string | null; offerName: string | null; level: string | null; amount: number;
   validFrom: string | null; validTo: string | null; notes: string | null;
 }
-export interface ManualMandate { id: number; label: string; affiliation: string; userName: string | null; status: string; suppliers: Array<{ id: number; name: string }> }
+interface ManualMandate { id: number; label: string; affiliation: string; userName: string | null; status: string; suppliers: Array<{ id: number; name: string }> }
 export interface ManualPlansData { plans: ManualPlan[]; mandates: ManualMandate[] }
 
 interface PlanForm {

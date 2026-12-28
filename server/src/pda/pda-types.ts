@@ -15,7 +15,7 @@ export type PdaData = Record<string, PdaValue>;
 /** Sorgente del valore: chiave di PdaData oppure funzione calcolata. */
 export type PdaSource = string | ((d: PdaData) => PdaValue);
 
-export interface AcroTextSpec {
+interface AcroTextSpec {
   kind: 'acroText';
   /** Nome completo del campo AcroForm. */
   name: string;
@@ -28,7 +28,7 @@ export interface AcroTextSpec {
   fit?: boolean;
 }
 
-export interface AcroCheckSpec {
+interface AcroCheckSpec {
   kind: 'acroCheck';
   name: string;
   when: PdaSource;
@@ -36,7 +36,7 @@ export interface AcroCheckSpec {
   option?: string;
 }
 
-export interface OverlayTextSpec {
+interface OverlayTextSpec {
   kind: 'text';
   /** Pagina 1-based. */
   page: number;
@@ -58,7 +58,7 @@ export interface OverlayTextSpec {
   vertical?: boolean;
 }
 
-export interface OverlayMarkSpec {
+interface OverlayMarkSpec {
   kind: 'mark';
   page: number;
   x: number;

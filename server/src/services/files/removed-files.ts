@@ -3,7 +3,7 @@ import path from 'node:path';
 import { sqlite, UPLOADS_DIR } from '../../db/connection.js';
 
 /** Cartella, dentro gli allegati (e quindi nella copia di sicurezza), con i file degli allegati e dei clienti eliminati. */
-export const REMOVED_DIR = '_eliminati';
+const REMOVED_DIR = '_eliminati';
 
 /** Allegati registrati di un cliente: da leggere prima di eliminarlo. */
 export function storedFilesOf(clientId: number): string[] {

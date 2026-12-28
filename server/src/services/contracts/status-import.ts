@@ -51,7 +51,7 @@ const NOT_SURE = 'altre righe del file sono della stessa fornitura e questa non 
 // ---- affiliazioni -----------------------------------------------------------------------------------
 
 /** `portalId`: portale letto da un modulo acceso, che legge anche il file. */
-export interface StatusSource { key: string; name: string; portalId: number | null }
+interface StatusSource { key: string; name: string; portalId: number | null }
 
 /** Affiliazioni tra cui l'utente sceglie. In fondo i portali letti da un modulo che non ha ancora tra le sue: il loro file si carica come prima. */
 export function statusSources(user: AuthUser): StatusSource[] {
@@ -170,8 +170,8 @@ interface Row {
   pay: boolean;
 }
 
-export interface StatusChange { field: Column; from: Value; to: Value }
-export interface StatusOutcome {
+interface StatusChange { field: Column; from: Value; to: Value }
+interface StatusOutcome {
   row: number; name: string;
   /** Fornitore e codice della pratica; per una riga saltata, i codici scritti nel file */
   contract: string;
@@ -182,9 +182,9 @@ export interface StatusOutcome {
   reason?: string;
   warnings: string[];
 }
-export interface StatusSummary { rows: number; updated: number; statusChanges: number; kept: number; unchanged: number; skipped: number; outcomes: StatusOutcome[] }
+interface StatusSummary { rows: number; updated: number; statusChanges: number; kept: number; unchanged: number; skipped: number; outcomes: StatusOutcome[] }
 
-export interface StatusImportOptions { affiliation: string; mapping: Record<string, number>; states: Record<string, unknown>; dryRun: boolean; user: AuthUser; fileName: string }
+interface StatusImportOptions { affiliation: string; mapping: Record<string, number>; states: Record<string, unknown>; dryRun: boolean; user: AuthUser; fileName: string }
 
 const compact = (v: string | null) => (v || '').toUpperCase().replace(/\s/g, '');
 const supplyKey = (v: string | null) => readSupplyCode(v || '') || compact(v);

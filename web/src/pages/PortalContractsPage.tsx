@@ -62,7 +62,7 @@ const GROUPS = [
 const CHECK_GROUP = { key: 'controllo', label: tr('Da controllare') };
 const LEFT_OUT_GROUP = { key: 'escluse', label: tr('Non contate') };
 
-export function statoTone(stato: string | null): string {
+function statoTone(stato: string | null): string {
   const group = portalGroup(stato);
   if (group === 'ko') return 'bg-rose-100 text-rose-800';
   if (group === 'storno') return 'bg-amber-100 text-amber-800';

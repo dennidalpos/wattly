@@ -9,7 +9,7 @@ import { tr } from '../../i18n';
  * Ogni agente lavora con uno o più mandati: diretti con un fornitore, oppure tramite un'agenzia che offre
  * più fornitori e può avere un portale.
  */
-export interface Sup { id: number; name: string; slug: string; mandateToConfigure?: boolean }
+interface Sup { id: number; name: string; slug: string; mandateToConfigure?: boolean }
 /** Fornitore in catalogo; `canDelete`: l'utente li gestisce e nessuna pratica o mandato lo usa */
 export interface Supplier extends Sup, SupplierForm { canDelete: boolean }
 export interface MandateCode { id?: number; supplierId: number | null; supplierName?: string | null; code: string; notes?: string | null }

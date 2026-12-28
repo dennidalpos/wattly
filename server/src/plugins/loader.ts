@@ -24,11 +24,11 @@ export const programVersion = (): string => (JSON.parse(fs.readFileSync(path.joi
 /** Reason for the person who installs the module; other errors are defects of its code. */
 class ModuleProblem extends Error {}
 
-export interface Manifest { id: string; name: string; version: string; wattly: string; description: string }
-export interface FoundModule { folder: string; manifest: Manifest | null; problem: string | null }
+interface Manifest { id: string; name: string; version: string; wattly: string; description: string }
+interface FoundModule { folder: string; manifest: Manifest | null; problem: string | null }
 /** What a module brings, read the last time it was loaded. */
 export interface ModuleContents { suppliers: string[]; pda: number; portal: string | null; zones: boolean; bills: boolean }
-export interface ModuleRow { id: string; enabled: number; enabledAt: string | null; name: string; version: string; contents: string | null; error: string | null }
+interface ModuleRow { id: string; enabled: number; enabledAt: string | null; name: string; version: string; contents: string | null; error: string | null }
 
 /** Problems of this start, by module id: the choice of the user stays on, the next start tries again. */
 const failures = new Map<string, string>();

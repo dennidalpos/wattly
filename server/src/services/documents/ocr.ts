@@ -3,7 +3,7 @@
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 
-export interface OcrResult {
+interface OcrResult {
   text: string;
   /** Pages of the document (only the first ones are read). */
   pages: number;

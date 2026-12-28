@@ -40,10 +40,10 @@ export function ruleSourcesInfo(slug: string, rules: { sources?: RuleSource[] })
 /** Categoria dei fornitori precaricati su un'installazione nuova: finché non si registra un mandato è "da configurare". */
 export const MANDATE_TO_CONFIGURE = 'MANDATE_TO_CONFIGURE';
 
-export type SupplierMandateStatus = 'ATTIVO' | 'NON_INIZIATO' | 'SOSPESO' | 'SCADUTO' | 'CESSATO';
+type SupplierMandateStatus = 'ATTIVO' | 'NON_INIZIATO' | 'SOSPESO' | 'SCADUTO' | 'CESSATO';
 const MANDATE_ORDER: SupplierMandateStatus[] = ['ATTIVO', 'NON_INIZIATO', 'SOSPESO', 'SCADUTO', 'CESSATO'];
 
-export interface SupplierMandateInfo {
+interface SupplierMandateInfo {
   status: SupplierMandateStatus;
   /** Agenzia del mandato; vuoto se diretto con il fornitore. */
   agencyName: string | null;
@@ -107,7 +107,7 @@ export function supplierMandates(userId: number | null): Map<number, SupplierMan
   return best;
 }
 
-export interface TerritorialSource { file: string; date: string }
+interface TerritorialSource { file: string; date: string }
 
 /**
  * Tabelle di comuni e REMI caricate per un fornitore, con il file di origine e la data: le generali o, per un'affiliazione, quelle

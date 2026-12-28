@@ -63,7 +63,7 @@ export interface ContractRow {
   supplyAddress: string;
 }
 
-export type ContractCol = 'expiryDate' | 'signDate' | 'clientName' | 'commodity' | 'supplyAddress' | 'supplierName' | 'operationType' | 'status' | 'commission' | 'mandateChannel' | 'agentName' | 'notes';
+type ContractCol = 'expiryDate' | 'signDate' | 'clientName' | 'commodity' | 'supplyAddress' | 'supplierName' | 'operationType' | 'status' | 'commission' | 'mandateChannel' | 'agentName' | 'notes';
 
 /** Valore del filtro mandato (anche nell'indirizzo, `canale`) per le pratiche non ancora collegate a un mandato. */
 export const NO_MANDATE = '__senza__';

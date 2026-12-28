@@ -14,14 +14,14 @@ import { localDay, localDayOf } from '../../../shared/src/local-day.js';
 export const pdaRouter = Router();
 pdaRouter.use(requireAuth);
 
-export const PDA_TEMPLATES_DIR = path.join(TEMPLATES_DIR, 'pda');
+const PDA_TEMPLATES_DIR = path.join(TEMPLATES_DIR, 'pda');
 fs.mkdirSync(PDA_TEMPLATES_DIR, { recursive: true });
 
 /**
  * Restituisce il percorso del PDF base della PDA. Se manca nella cartella dei template,
  * lo recupera dall'archivio Modulistica interno (stesso fornitore e stesso nome file).
  */
-export function resolvePdaTemplateFile(t: PdaTemplate): string | null {
+function resolvePdaTemplateFile(t: PdaTemplate): string | null {
   const target = path.join(PDA_TEMPLATES_DIR, t.file);
   if (fs.existsSync(target)) return target;
   const row = sqlite
@@ -43,8 +43,8 @@ export function resolvePdaTemplateFile(t: PdaTemplate): string | null {
 // Se la Modulistica (sincronizzata dal portale) contiene una versione diversa dello stesso documento,
 // si avvisa: il modulo va ricontrollato/ricalibrato prima di usarlo con il cliente.
 
-export type PdaVersionStatus = 'OK' | 'AGGIORNATA' | 'NUOVA_VERSIONE' | 'NON_PUBBLICATA' | 'NON_VERIFICABILE';
-export interface PdaVersionCheck { status: PdaVersionStatus; message: string; newerFileName?: string }
+type PdaVersionStatus = 'OK' | 'AGGIORNATA' | 'NUOVA_VERSIONE' | 'NON_PUBBLICATA' | 'NON_VERIFICABILE';
+interface PdaVersionCheck { status: PdaVersionStatus; message: string; newerFileName?: string }
 
 const hashCache = new Map<string, { key: string; hash: string }>();
 function fileHash(file: string): string | null {
@@ -73,7 +73,7 @@ function versionlessName(name: string): string {
 
 interface ModRow { file_name: string; local_path: string | null; is_local: number; removed_at: string | null; updated_date: string | null; id: number }
 
-export function checkPdaVersion(t: PdaTemplate): PdaVersionCheck {
+function checkPdaVersion(t: PdaTemplate): PdaVersionCheck {
   const target = path.join(PDA_TEMPLATES_DIR, t.file);
   if (!fs.existsSync(target)) return { status: 'NON_VERIFICABILE', message: 'PDF base non ancora disponibile.' };
   const rows = sqlite

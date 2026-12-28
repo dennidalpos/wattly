@@ -8,7 +8,7 @@ import { Button } from '../ui';
 export interface MapPoint { key: string; lat: number; lon: number; precision?: Position['precision']; kind?: Kind | null; count?: number; label: string; popup?: () => HTMLElement }
 
 /** Colore = tipo di cliente, riempimento = quanto è preciso il punto. */
-export const dotClass = (kind?: Kind | null, precision?: Position['precision'], many = false): string =>
+const dotClass = (kind?: Kind | null, precision?: Position['precision'], many = false): string =>
   `map-dot map-dot-${kind ?? 'altro'} map-dot-${precision ?? 'via'}${many ? ' map-dot-many' : ''}`;
 
 const ITALY: L.LatLngBoundsLiteral = [[36.6, 6.6], [47.1, 18.6]];

@@ -31,7 +31,7 @@ export function provincesOfComune(name: string): string[] {
 }
 let _stati: ComuneIstat[] | null = null;
 /** Stati esteri come "comuni" con provincia EE (codici Z… del codice fiscale). */
-export function getStatiEsteriList(): ComuneIstat[] {
+function getStatiEsteriList(): ComuneIstat[] {
   if (!_stati) _stati = Object.entries(STATI_ESTERI).map(([belf, nome]) => ({ belf, prov: PROV_ESTERO, nome }));
   return _stati;
 }

@@ -56,7 +56,7 @@ const missing = (keys: MissingKey[], area: IssueArea, ref: number): Issue[] =>
   keys.map((code) => ({ code, level: OPTIONAL.has(code) ? 'facoltativi' : 'completare', area, ref, detail: '' }));
 
 /** Province di un comune (elenco vuoto se non è noto): la passa chi ha l'elenco dei comuni, che è troppo grande per il browser. */
-export type ProvincesOf = (comune: string) => string[];
+type ProvincesOf = (comune: string) => string[];
 
 /** Comune in una provincia diversa da quella scritta. Un comune sconosciuto non è un errore. */
 function wrongPlace(comune: unknown, prov: unknown, provincesOf?: ProvincesOf): string | null {

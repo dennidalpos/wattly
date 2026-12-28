@@ -28,7 +28,7 @@ export function buttonClass(variant: ButtonVariant = 'secondary', size: ButtonSi
   return `inline-flex items-center justify-center rounded-md font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-ring ${VARIANT[variant]} ${SIZE[size]} ${extra}`;
 }
 
-export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
   /** Mostra la rotellina e blocca il pulsante (evita il doppio clic). */

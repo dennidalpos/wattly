@@ -28,7 +28,7 @@ const FUSES = {
 const SENTINEL = 'dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX';
 
 /** Il byte di ogni funzione sta dopo la sentinella, la versione dell'elenco (1) e quante sono. */
-export function setFuses(exe) {
+function setFuses(exe) {
   const data = fs.readFileSync(exe);
   const at = data.indexOf(SENTINEL);
   if (at < 0 || data.indexOf(SENTINEL, at + 1) >= 0) throw new Error('Electron non riconosciuto: elenco delle funzioni non trovato');

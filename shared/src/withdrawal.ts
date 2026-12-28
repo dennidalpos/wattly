@@ -39,7 +39,7 @@ function isNonWorking(d: Date): boolean {
   return HOLIDAYS.includes(day) || (day === '10-04' && d.getFullYear() >= SAN_FRANCESCO_FROM) || day === localDay(1, easter(d.getFullYear())).slice(5);
 }
 
-export interface WithdrawalPeriod {
+interface WithdrawalPeriod {
   /** Ultimo giorno utile, AAAA-MM-GG: mai un sabato, una domenica o un festivo nazionale */
   lastDay: string;
   days: 14 | 30;
@@ -47,7 +47,7 @@ export interface WithdrawalPeriod {
   toConfirm: boolean;
 }
 
-export interface WithdrawalInput { clientType?: string | null; contactType?: string | null; signDate?: string | null; status?: string | null; operationType?: string | null }
+interface WithdrawalInput { clientType?: string | null; contactType?: string | null; signDate?: string | null; status?: string | null; operationType?: string | null }
 
 /**
  * Il diritto c'è, o ci sarà alla firma. Consumatore è il cliente privato: aziende (anche ditte individuali) e condomini hanno un tipo proprio,

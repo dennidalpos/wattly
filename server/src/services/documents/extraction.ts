@@ -35,7 +35,7 @@ export async function analyzeDocument(buf: Uint8Array, ext: string, ctx: { displ
   return { ...analyzeText(r.text, { ...full, ocr: true }), pages: r.pages, ocr: true };
 }
 
-export interface NewClientSuggestion {
+interface NewClientSuggestion {
   client: Record<string, string>;
   supplyPoints: Array<{ commodity: 'LUCE' | 'GAS'; code: string; fields: Record<string, string> }>;
   confidence: Record<string, number>;

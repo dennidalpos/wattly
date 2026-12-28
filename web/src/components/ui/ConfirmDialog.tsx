@@ -4,7 +4,7 @@ import { tr } from '../../i18n';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
 
-export interface ConfirmOptions {
+interface ConfirmOptions {
   title: string;
   /** Testo o elenco di cosa succederà */
   message?: React.ReactNode;

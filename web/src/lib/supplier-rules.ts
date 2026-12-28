@@ -4,8 +4,8 @@ import { operationLabel } from '../components/records/StatusBadge';
 import { tr } from '../i18n';
 import { fmtNumber } from './format';
 
-export interface RuleLine { label: string; value: string; tone?: 'stop' }
-export interface RuleSection { title: string; lines: RuleLine[] }
+interface RuleLine { label: string; value: string; tone?: 'stop' }
+interface RuleSection { title: string; lines: RuleLine[] }
 
 const PROFILES: Record<string, string> = {
   PRIVATE: tr('Privati'), BUSINESS: tr('Aziende'), CONDOMINIUM: tr('Condomini'), PARISH: tr('Parrocchie'), ALTRI_USI_CF: tr('Altri usi con codice fiscale')

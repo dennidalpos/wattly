@@ -2,7 +2,7 @@
  * Ricerca per telefono sulle sole cifre: "0376123456" trova "0376 123456" e viceversa, con o senza +39.
  * Si aggiunge alla ricerca del testo com'è scritto, non la sostituisce.
  */
-export const CLIENT_PHONE_COLUMNS = ['cellulare', 'telefono_fisso', 'tel_aziendale', 'rapp_cellulare'] as const;
+const CLIENT_PHONE_COLUMNS = ['cellulare', 'telefono_fisso', 'tel_aziendale', 'rapp_cellulare'] as const;
 
 /** Meno di 6 cifre (prefisso +39 escluso) si trovano solo come sono scritte: troverebbero troppi clienti. */
 const MIN_DIGITS = 6;

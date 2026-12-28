@@ -1,6 +1,6 @@
 import { sqlite } from '../../db/connection.js';
 
-export interface AppSettings {
+interface AppSettings {
   orgName: string;
   orgSubtitle: string;
   /** Ragione sociale della mandataria riportata sulle PDA (campo "Nome agenzia") */

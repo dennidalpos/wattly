@@ -3,7 +3,7 @@ import { sqlite } from '../../db/connection.js';
 import type { PortalAccountRow, PortalRow } from './portal-accounts.js';
 import { getSettings } from '../system/settings.js';
 
-export interface PortalSchedule {
+interface PortalSchedule {
   enabled: boolean;
   /** Ora locale del server, 0-23 */
   hour: number;

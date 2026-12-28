@@ -99,7 +99,7 @@ export function logoCandidates(html: string, base: string): string[] {
   return [...found].sort((a, b) => b[1] - a[1]).map(([u]) => u);
 }
 
-export interface SiteLogos { site: string; choices: Array<{ url: string; image: string }> }
+interface SiteLogos { site: string; choices: Array<{ url: string; image: string }> }
 
 export async function findSiteLogos(value: string): Promise<SiteLogos> {
   const raw = value.trim();

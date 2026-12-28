@@ -32,7 +32,7 @@ export const SESSION_COOKIE_NAME = 'wattly_session';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 8; // 8 hours max lifetime
 const SESSION_IDLE_TTL_MS = 1000 * 60 * 60 * 2; // 2 hours inactivity timeout
 
-export function hashUserAgent(userAgent?: string | null): string {
+function hashUserAgent(userAgent?: string | null): string {
   return crypto
     .createHash('sha256')
     .update(String(userAgent || 'unknown').trim())

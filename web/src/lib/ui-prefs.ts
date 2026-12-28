@@ -6,13 +6,13 @@ import { tr } from '../i18n';
  * Preferenze di aspetto e di lavoro dell'utente (Impostazioni → Preferenze), salvate come le altre per ogni utente.
  * Tema, colore, testo e densità diventano attributi di <html> letti da `index.css` e `theme-prefs.css`.
  */
-export type Theme = 'light' | 'dark' | 'contrast' | 'system';
-export type Accent = 'sky' | 'teal' | 'emerald' | 'indigo' | 'violet' | 'rose' | 'orange';
-export type Density = 'compact' | 'normal' | 'comfortable';
-export type TextSize = 'sm' | 'md' | 'lg' | 'xl';
-export type PageWidth = 'normal' | 'wide' | 'full';
+type Theme = 'light' | 'dark' | 'contrast' | 'system';
+type Accent = 'sky' | 'teal' | 'emerald' | 'indigo' | 'violet' | 'rose' | 'orange';
+type Density = 'compact' | 'normal' | 'comfortable';
+type TextSize = 'sm' | 'md' | 'lg' | 'xl';
+type PageWidth = 'normal' | 'wide' | 'full';
 
-export const UI_KEYS = {
+const UI_KEYS = {
   theme: 'ui.theme',
   accent: 'ui.accent',
   density: 'ui.density',

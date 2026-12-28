@@ -28,7 +28,7 @@ export interface MailSettings {
   appUrl: string;
 }
 
-export interface ReminderRun {
+interface ReminderRun {
   at: string;
   ok: boolean;
   sent: number;

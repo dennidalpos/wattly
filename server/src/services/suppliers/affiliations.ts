@@ -15,7 +15,7 @@ export const DIRECT_NAME = 'Fornitori diretti';
 
 export interface Affiliation { key: string; name: string }
 export interface AgentAffiliation extends Affiliation { agencyId: number | null }
-export interface SupplierRef { id: number; slug: string }
+interface SupplierRef { id: number; slug: string }
 
 export const affiliationKey = (agencyId: number | null): string => (agencyId === null ? DIRECT : `a:${agencyId}`);
 

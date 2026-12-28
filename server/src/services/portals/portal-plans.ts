@@ -2,7 +2,7 @@ import { sqlite } from '../../db/connection.js';
 import type { PortalConnector } from '../../plugins/types.js';
 import { documentOrigin } from '../clients/data-scope.js';
 
-export interface PortalPlanRow {
+interface PortalPlanRow {
   id: number;
   gestore: string;
   profilo: string | null;

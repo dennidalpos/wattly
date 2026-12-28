@@ -461,7 +461,7 @@ export function currentVersion(): number {
   return Number(r?.v || 0);
 }
 
-export interface SchemaIssue { table: string; column?: string; problem: 'TABELLA_MANCANTE' | 'COLONNA_MANCANTE' }
+interface SchemaIssue { table: string; column?: string; problem: 'TABELLA_MANCANTE' | 'COLONNA_MANCANTE' }
 
 /** Columns described in schema.ts but missing from the database (extra columns in the database are allowed). */
 export function checkSchema(): SchemaIssue[] {

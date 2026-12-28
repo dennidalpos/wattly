@@ -3,7 +3,7 @@ import { sqlite } from '../db/connection.js';
 import { HttpError } from './auth.js';
 
 /** Scritto nel database ripristinato (services/system/restore-worker.mjs): dice da quale ripristino vengono questi dati. */
-export const DATA_ID_KEY = '_dataId';
+const DATA_ID_KEY = '_dataId';
 let id: string | undefined;
 function dataId(): string {
   if (id === undefined) {

@@ -7,7 +7,7 @@ import { canPreview, FilePreview, isPdfName } from './FilePreview';
 import { Button, IconButton, Input, Select, SidePanel, useToast } from '../ui';
 import { useDownload } from './useDownload';
 
-export type RecordOwner = 'mandate' | 'agency' | 'supplier';
+type RecordOwner = 'mandate' | 'agency' | 'supplier';
 interface RecordFile { id: number; category: string; originalName: string; expiryDate: string | null }
 
 const CATEGORIES: Record<string, string> = {

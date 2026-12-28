@@ -12,7 +12,7 @@ import os from 'node:os';
 const PROXY_HEADER = /^(via|forwarded|.*-forwarded(-.*)?|x-original-.*|x-arr-.*|cf-.*|(.*-)?(client|real)-ip)$/;
 const LINK_LOCAL = /^fe[89ab]/i;
 
-export const ownAddresses = (): string[] => Object.values(os.networkInterfaces()).flatMap((list) => list ?? []).map((a) => a.address);
+const ownAddresses = (): string[] => Object.values(os.networkInterfaces()).flatMap((list) => list ?? []).map((a) => a.address);
 
 /** Indirizzo di questo PC: quello interno (anche scritto da IPv4 a IPv6) o quello di una sua scheda di rete. */
 export function isOwnAddress(address: string | undefined, own: string[]): boolean {

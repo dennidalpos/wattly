@@ -4,7 +4,7 @@ import { usePreference } from '../../context/PreferencesContext';
 
 export type SortDir = 'asc' | 'desc';
 
-export interface SortState<K extends string = string> {
+interface SortState<K extends string = string> {
   key: K;
   dir: SortDir;
 }

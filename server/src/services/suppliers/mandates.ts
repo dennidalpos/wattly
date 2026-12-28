@@ -8,7 +8,7 @@ import { parseDateFlexible } from '../../../../shared/src/validators.js';
  *  - DIRETTO  → con un solo fornitore;
  *  - AGENZIA  → tramite un'agenzia / terzista, che offre più fornitori e può avere un portale con sincronizzazione.
  */
-export type MandateKind = 'DIRETTO' | 'AGENZIA';
+type MandateKind = 'DIRETTO' | 'AGENZIA';
 export const MANDATE_STATUSES = ['ATTIVO', 'SOSPESO', 'CESSATO'] as const;
 
 export interface MandateRow {

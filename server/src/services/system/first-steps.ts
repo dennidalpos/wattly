@@ -73,7 +73,7 @@ function userCompleted(userId: number, steps: FirstStep[], hasBase: boolean): bo
   return now;
 }
 
-export interface AgentProgress { id: number; name: string; username: string | null; passwordChanged: boolean; steps: FirstStep[] }
+interface AgentProgress { id: number; name: string; username: string | null; passwordChanged: boolean; steps: FirstStep[] }
 export interface FirstSteps {
   /** Passi dell'amministratore; assente per gli altri. */
   admin?: FirstStep[];

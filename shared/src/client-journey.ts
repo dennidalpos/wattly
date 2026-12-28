@@ -8,15 +8,15 @@ import { localDayOf } from './local-day.js';
 type Row = Record<string, any>;
 
 export type JourneyStep = 'dati' | 'utenza' | 'verifica' | 'pda' | 'pratica' | 'esito';
-export type JourneyState = 'done' | 'todo' | 'neutral';
+type JourneyState = 'done' | 'todo' | 'neutral';
 /**
  * nuova: nessuna pratica · ko · rinnovo: fornitura in scadenza o scaduta · bozza: da firmare · invio: firmata, da caricare
  * attesa: esito non ancora arrivato · scadenza: attiva senza data di scadenza · ok: niente da fare
  */
-export type JourneySituation = 'nuova' | 'ko' | 'rinnovo' | 'bozza' | 'invio' | 'attesa' | 'scadenza' | 'ok';
-export type JourneyMissing = 'nome' | 'identita' | 'contatto' | 'documento' | null;
+type JourneySituation = 'nuova' | 'ko' | 'rinnovo' | 'bozza' | 'invio' | 'attesa' | 'scadenza' | 'ok';
+type JourneyMissing = 'nome' | 'identita' | 'contatto' | 'documento' | null;
 
-export interface ClientJourney {
+interface ClientJourney {
   situation: JourneySituation;
   /** Pratica a cui si riferisce il percorso */
   contract: Row | null;

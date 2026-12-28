@@ -6,7 +6,7 @@ import { sqlite } from '../../db/connection.js';
 import { nameToSlug } from './mandates.js';
 import { LOGO_MAX_BYTES } from '../system/settings.js';
 
-export type LogoOrigin = 'PORTALE' | 'SITO' | 'MANUALE';
+type LogoOrigin = 'PORTALE' | 'SITO' | 'MANUALE';
 const BEST = "CASE origin WHEN 'PORTALE' THEN 0 WHEN 'SITO' THEN 1 ELSE 2 END";
 
 /** Tipo ricavato dal contenuto, mai da quanto dichiarato; null se non è un'immagine accettata. */

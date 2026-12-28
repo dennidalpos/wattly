@@ -150,7 +150,7 @@ export const commissionRows = (agentId: number | null) => `
 /** Filtro sulle `righe` per il portale o mandato scelto. */
 export const commissionFilter = (scope: Scope) => (scope ? ` AND origine = '${scope}'` : '');
 
-export interface ReversedFigures { paid: number; expected: number; reversed: number; date: string | null }
+interface ReversedFigures { paid: number; expected: number; reversed: number; date: string | null }
 /** Le pratiche con uno storno e le loro cifre, le stesse di Provvigioni: servono a Contratti e alle esportazioni, che elencano le pratiche. */
 export function reversedContracts(agentId: number | null): Map<number, ReversedFigures> {
   const rows = sqlite
@@ -206,7 +206,7 @@ export function commissionSummary(agentId: number | null, scope: Scope = null): 
 const FIGURES = { pagato: 'paid', fatturare: 'toInvoice', lavorazione: 'inProgress', ko: 'ko', storno: 'reversed' } as const;
 export interface CommissionFigure { amount: number; rows: number }
 /** `contracts`: pratiche in archivio, come in Pratiche → Contratti; gli importi hanno le loro righe, che possono essere anche del solo portale. */
-export type AffiliationFigures = Record<Exclude<(typeof FIGURES)[keyof typeof FIGURES], 'reversed'>, CommissionFigure>
+type AffiliationFigures = Record<Exclude<(typeof FIGURES)[keyof typeof FIGURES], 'reversed'>, CommissionFigure>
   & { contracts: number; reversed: CommissionFigure & { last: string | null } };
 
 /** Le cifre di Provvigioni e Riepilogo per ogni provenienza. `total` si legge a parte, senza guardare la provenienza: non è la somma delle altre. */
@@ -238,7 +238,7 @@ export function affiliationFigures(agentId: number | null): { total: Affiliation
   return { total: read(false)(''), of: read(true) };
 }
 
-export interface PortalTotals {
+interface PortalTotals {
   portale: string; importo: number; contratti: number;
   energiaImporto: number; energia: number; luce: number; gas: number;
   ridImporto: number; rid: number; altroImporto: number; altro: number;

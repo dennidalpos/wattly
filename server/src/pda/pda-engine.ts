@@ -14,7 +14,7 @@ import {
 } from 'pdf-lib';
 import type { PdaData, PdaFieldSpec, PdaFillResult, PdaSource, PdaTemplate, PdaValue } from './pda-types.js';
 
-export function resolvePdaSource(src: PdaSource, data: PdaData): PdaValue {
+function resolvePdaSource(src: PdaSource, data: PdaData): PdaValue {
   if (typeof src === 'function') return src(data);
   return data[src];
 }

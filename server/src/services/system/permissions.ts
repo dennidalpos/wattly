@@ -25,7 +25,7 @@ export const PERMISSIONS = [
 export type Permission = (typeof PERMISSIONS)[number]['key'];
 export const ALL_PERMISSIONS: Permission[] = PERMISSIONS.map((p) => p.key);
 
-export const SYSTEM_ROLES: Array<{ slug: 'admin' | 'backoffice' | 'agent'; name: string; description: string; permissions: Permission[] }> = [
+const SYSTEM_ROLES: Array<{ slug: 'admin' | 'backoffice' | 'agent'; name: string; description: string; permissions: Permission[] }> = [
   { slug: 'admin', name: 'Amministratore', description: 'Tutti i permessi, compresa la gestione di utenti e ruoli.', permissions: ALL_PERMISSIONS },
   {
     slug: 'backoffice',

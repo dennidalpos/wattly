@@ -15,7 +15,7 @@ const PAUSE_MS = process.env.WATTLY_GEOCODER_URL ? 0 : 1100;
 const RETRY_MS = 30 * 86400000;
 
 /** Che cosa indica il punto; null = trovato prima che si distinguesse tra civico e via. */
-export type Precision = 'civico' | 'via' | 'comune';
+type Precision = 'civico' | 'via' | 'comune';
 export type Source = 'servizio' | 'manuale';
 export interface Position { lat: number; lon: number; precision: Precision | null; source: Source }
 interface Place { street: string; postalcode: string; city: string; prov: string }
@@ -200,7 +200,7 @@ export function placeByHand(address: string, lat: number, lon: number): Position
   return pos;
 }
 
-export interface AddressQuery { via: string; civico: string; cap: string; comune: string; provincia: string }
+interface AddressQuery { via: string; civico: string; cap: string; comune: string; provincia: string }
 export interface Suggestion extends AddressQuery { precision: Precision }
 
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, '');

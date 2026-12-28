@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { api, AUTOMATICS_RESUMED_EVENT } from '../api/client';
 import { tr } from '../i18n';
 
-export interface SyncJobInfo {
+interface SyncJobInfo {
   status: 'running' | 'ok' | 'partial' | 'error';
   trigger: string;
   startedAt: string;
@@ -48,7 +48,7 @@ export interface PortalInfo {
 export const syncResultText = (status: string | null): string =>
   status === 'ok' ? tr('Aggiornato') : status === 'partial' ? tr('Aggiornato con avvisi') : status ? tr('Aggiornamento non riuscito') : tr('Mai aggiornato');
 
-export interface PortalReader { adapter: string; name: string }
+interface PortalReader { adapter: string; name: string }
 
 interface PortalCtx {
   portals: PortalInfo[];

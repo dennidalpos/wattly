@@ -2,7 +2,7 @@
 import { HttpError } from '../../middleware/auth.js';
 import { validateEmail, validatePhone, validatePIVA } from '../../../../shared/src/validators.js';
 
-export type CompanyContacts = { partitaIva?: string | null; email?: string | null; pec?: string | null; telefono?: string | null };
+type CompanyContacts = { partitaIva?: string | null; email?: string | null; pec?: string | null; telefono?: string | null };
 
 const text = (v: unknown): string | null => String(v ?? '').trim() || null;
 

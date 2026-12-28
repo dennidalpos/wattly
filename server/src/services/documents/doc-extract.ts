@@ -6,7 +6,7 @@ import { findComuneByBelfiore, findComuneByName } from '../../../../shared/src/c
 import { normIt, parseDateFlexible, validateCF, validateIBAN, validatePIVA } from '../../../../shared/src/validators.js';
 import { localDay } from '../../../../shared/src/local-day.js';
 
-export type ExtractTarget = 'CLIENT' | 'SUPPLY_POINT' | 'NEW_SUPPLY_POINT';
+type ExtractTarget = 'CLIENT' | 'SUPPLY_POINT' | 'NEW_SUPPLY_POINT';
 
 export interface ExtractCandidate {
   target: ExtractTarget;
@@ -32,7 +32,7 @@ export interface DocAnalysis {
   candidates: ExtractCandidate[];
 }
 
-export interface ExtractContext {
+interface ExtractContext {
   displayName?: string | null;
   clientType?: string | null;
   /** Fornitori da riconoscere sulle bollette (nome canonico + parole chiave). */
@@ -119,7 +119,7 @@ const MONTHS: Record<string, number> = {
   settembre: 9, ottobre: 10, novembre: 11, dicembre: 12
 };
 
-export function parseItDate(s: string): string | null {
+function parseItDate(s: string): string | null {
   const t = s.trim().toLowerCase();
   let m = t.match(/(\d{1,2})[./-](\d{1,2})[./-](\d{4})/);
   if (m) return isoOf(+m[3], +m[2], +m[1]);
@@ -166,7 +166,7 @@ const NAME_NOISE = new Set([
 ]);
 
 /** Token "di persona" del nome cliente (senza note tra parentesi e parole di servizio). */
-export function personTokens(displayName: string): string[] {
+function personTokens(displayName: string): string[] {
   return normIt(displayName.replace(/\(.*?\)/g, ' '))
     .split(/[\s/]+/)
     .map((t) => t.replace(/[^A-Z']/g, ''))
@@ -174,7 +174,7 @@ export function personTokens(displayName: string): string[] {
 }
 
 /** Se il CF corrisponde al nome del cliente restituisce la divisione cognome/nome. */
-export function matchCfToName(cf: string, displayName: string): { cognome: string; nome: string } | null {
+function matchCfToName(cf: string, displayName: string): { cognome: string; nome: string } | null {
   const toks = personTokens(displayName);
   if (toks.length < 2) return null;
   const head = cf.slice(0, 6);
@@ -198,7 +198,7 @@ export function matchCfToName(cf: string, displayName: string): { cognome: strin
 const STREET_RE =
   "(?:VIA|V\\.LE|VIALE|PIAZZA|P\\.ZZA|PIAZZALE|P\\.LE|CORSO|C\\.SO|STRADA|STR\\.|VICOLO|V\\.LO|LARGO|LOCALITA'?|LOCALITÀ|LOC\\.|FRAZIONE|FRAZ\\.|BORGO|CONTRADA|C\\.DA|VIA\\s+LOTT\\.|STRADELLO|CORTE|VIALETTO|BORGATA|REGIONE|SALITA|LUNGO\\w*|RIONE|PODERE|CASCINA|CORTILE)";
 
-export interface ParsedAddress {
+interface ParsedAddress {
   via: string;
   civico: string | null;
   cap: string;
@@ -207,7 +207,7 @@ export interface ParsedAddress {
   verified: boolean; // comune+provincia trovati nell'elenco ISTAT
 }
 
-export function parseAddress(raw: string): ParsedAddress | null {
+function parseAddress(raw: string): ParsedAddress | null {
   const s = raw.replace(/\s+/g, ' ').replace(/\s*-\s*$/, '').trim().toUpperCase();
   const re = new RegExp(
     `(${STREET_RE}\\s+[A-ZÀ-Ü0-9'’.\\s]+?)\\s*,?\\s*(\\d+\\s?[A-Z]?(?:\\s?/\\s?[A-Z0-9]+)?|SNC|S\\.N\\.C\\.?|SN)?\\s*[,\\-–]?\\s*(\\d{5})\\s*[,\\-–]?\\s+(.*)$`
@@ -254,7 +254,7 @@ function findAddressAfter(lines: string[], idx: number, firstRest: string, maxLi
 // ---------------------------------------------------------------------------
 // Analisi principale
 
-export function detectSupplier(text: string, patterns: Array<{ name: string; re: RegExp }> = []): string | null {
+function detectSupplier(text: string, patterns: Array<{ name: string; re: RegExp }> = []): string | null {
   const lower = text.toLowerCase();
   let best: { name: string; score: number } | null = null;
   for (const s of patterns) {

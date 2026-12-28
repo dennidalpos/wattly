@@ -80,7 +80,7 @@ export interface SupplierRulesConfig {
   requireRidForMediumVoltage?: boolean;
 }
 
-export interface RuleCheckInput {
+interface RuleCheckInput {
   supplierSlug: string;
   supplierRules: SupplierRulesConfig;
   client: {
@@ -162,7 +162,7 @@ export interface RuleIssue {
   detail: string;
 }
 
-export interface RuleValidationReport {
+interface RuleValidationReport {
   status: 'OK' | 'WARNING' | 'BLOCKED';
   blockers: RuleIssue[];
   warnings: RuleIssue[];

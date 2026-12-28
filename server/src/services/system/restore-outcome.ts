@@ -7,7 +7,7 @@
 import { DATA_DIR, inTransaction, sqlite } from '../../db/connection.js';
 import { forgetNote, removeLeftovers, settled, type RestoreNote } from '../../db/restore-exchange.js';
 
-export interface RestoreOutcome {
+interface RestoreOutcome {
   id: string;
   ok: boolean;
   at: string;

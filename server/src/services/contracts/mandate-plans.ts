@@ -13,10 +13,10 @@ import { localDay } from '../../../../shared/src/local-day.js';
  * Per una pratica vale la riga più precisa tra quelle valide a quella data: prima l'offerta, poi il livello, poi il
  * tipo cliente, poi la fornitura. Due righe con gli stessi criteri non possono avere periodi sovrapposti.
  */
-export const PLAN_PROFILES = ['PRIVATE', 'BUSINESS', 'CONDOMINIUM'] as const;
-export const PLAN_COMMODITIES = ['LUCE', 'GAS', 'DUAL'] as const;
+const PLAN_PROFILES = ['PRIVATE', 'BUSINESS', 'CONDOMINIUM'] as const;
+const PLAN_COMMODITIES = ['LUCE', 'GAS', 'DUAL'] as const;
 
-export interface MandatePlanRow {
+interface MandatePlanRow {
   id: number;
   mandateId: number;
   supplierId: number;
@@ -32,7 +32,7 @@ export interface MandatePlanRow {
   updatedAt: string;
 }
 
-export type MandatePlanFields = Omit<MandatePlanRow, 'id' | 'mandateId' | 'supplierName' | 'updatedAt'>;
+type MandatePlanFields = Omit<MandatePlanRow, 'id' | 'mandateId' | 'supplierName' | 'updatedAt'>;
 
 const PLAN_SQL = `
   SELECT p.id, p.mandate_id as mandateId, p.supplier_id as supplierId, s.name as supplierName, p.client_type as clientType,
@@ -115,7 +115,7 @@ export function validatePlan(mandate: MandateRow, b: Record<string, unknown>, pl
   return f;
 }
 
-export interface PlanQuery { supplierId: number | null; commodity: string; offerName: string | null; clientType: string; signDate: string | null }
+interface PlanQuery { supplierId: number | null; commodity: string; offerName: string | null; clientType: string; signDate: string | null }
 
 /** Riga del piano che vale per una pratica con il livello dell'agente (null = non indicato), o null. */
 export function pickPlan(plans: MandatePlanRow[], q: PlanQuery, level: string | null): MandatePlanRow | null {

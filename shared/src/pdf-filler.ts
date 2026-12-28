@@ -364,7 +364,7 @@ function decodeDictValText(v?: PdfDictVal): string {
   return '';
 }
 
-export interface ParsedPdfFormResult {
+interface ParsedPdfFormResult {
   mode: 'privati' | 'business';
   values: Record<string, string>;
   checkboxes: Record<string, boolean>;

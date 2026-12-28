@@ -10,7 +10,7 @@ import { splitDateParts } from './date-parts.js';
 type Client = typeof clients.$inferSelect;
 type SupplyPoint = typeof supplyPoints.$inferSelect;
 
-export interface PrefillOptions {
+interface PrefillOptions {
   /** Agente del cliente. */
   agente: string;
   supplierName: string;

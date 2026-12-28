@@ -6,7 +6,7 @@ import { contracts, mediaFiles, suppliers, supplyPoints, timelineEvents } from '
 import { assertClientAccess, assertSupplyPointOfClient, can, canAccessAll, HttpError, requireAuth } from '../middleware/auth.js';
 import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow, supplyAddressParts } from '../services/clients/address.js';
 
-export const DEFAULT_MANDATE_CHANNEL = 'Portale mandante';
+const DEFAULT_MANDATE_CHANNEL = 'Portale mandante';
 import { addMonthsIso } from '../../../shared/src/validators.js';
 import { withDifferences } from '../../../shared/src/supplier-rule-fields.js';
 import { evaluateSupplierRules, type SupplierRulesConfig } from '../../../shared/src/supplier-rules-engine.js';
