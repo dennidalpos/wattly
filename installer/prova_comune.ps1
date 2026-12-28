@@ -118,8 +118,9 @@ function New-Document {
   [IO.File]::WriteAllBytes($file, [Convert]::FromBase64String('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='))
   $file
 }
+# `clientId` prima del file, come lo vuole il server: una tabella senza [ordered] li manda in ordine casuale
 function Send-Document([int]$clientId, [string]$file) {
-  $up = Invoke-RestMethod "$base/api/media/upload" -Method Post -WebSession $script:web -UserAgent $ua -Form @{ clientId = "$clientId"; files = Get-Item $file }
+  $up = Invoke-RestMethod "$base/api/media/upload" -Method Post -WebSession $script:web -UserAgent $ua -Form ([ordered]@{ clientId = "$clientId"; files = Get-Item $file })
   Check ([bool]$up.files[0].id) 'allegato inventato caricato'
   $up.files[0].id
 }
