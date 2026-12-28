@@ -358,6 +358,11 @@ try {
   check((await Promise.all(files.map(headerOf))).every((t) => t.includes('AGENZIA PROVA <B> & C.') && t.includes('9.7')), 'l\'intestazione salvata resta');
   const cli = spawnSync(process.execPath, ['server/src/pdf/build-moduli-v3.mjs'], { cwd: APP, env: { ...process.env, APP_DATA_DIR: DATA }, encoding: 'utf8' });
   check(cli.status === 0 && (await headerOf(files[0])).includes('AGENZIA PROVA'), 'npm run build-pdf tiene l\'intestazione', cli.stderr.slice(0, 200));
+  // Wattly aperto da un collegamento, su un'installazione nuova: Windows aggiunge questa variabile, con cui Edge si rilancia
+  const newData = `${DATA}_tmp/nuova`;
+  fs.mkdirSync(path.join(newData, 'templates'), { recursive: true });
+  const shortcut = spawnSync(process.execPath, ['server/src/pdf/build-moduli-v3.mjs'], { cwd: APP, env: { ...process.env, APP_DATA_DIR: newData, __COMPAT_LAYER: 'DetectorsAppHealth' }, encoding: 'utf8' });
+  check(shortcut.status === 0 && fs.readdirSync(path.join(newData, 'templates')).length === 2, 'modelli creati anche con Wattly aperto da un collegamento di Windows', shortcut.stderr.slice(0, 300));
   // Ripristino interrotto: creare la cartella dati farebbe credere persi i dati
   const half = `${DATA}_tmp/ripristino`;
   fs.mkdirSync(path.join(half, 'data_ripristino_pronto'), { recursive: true });

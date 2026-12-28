@@ -1218,6 +1218,8 @@ function injectAcroForm(pdfBuf, measureData, jsCode, mark = '') {
 
 // Da un prompt amministratore Edge e Chrome si rilanciano senza quei diritti e l'output andrebbe perso
 const BROWSER_ARGS = ['--do-not-de-elevate', '--headless=new', '--disable-gpu', '--no-sandbox'];
+// Windows la passa a ciò che si apre da un collegamento, come Wattly.exe: Edge con questa variabile si rilancia, e l'output andrebbe perso
+const BROWSER_ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toUpperCase() !== '__COMPAT_LAYER'));
 
 function buildOne(browser, name, htmlContent, outPath, jsCode, mark) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'moduli-v3-'));
@@ -1229,7 +1231,7 @@ function buildOne(browser, name, htmlContent, outPath, jsCode, mark) {
   try {
     const dom = execFileSync(browser, [
       ...BROWSER_ARGS, '--virtual-time-budget=2000', '--dump-dom', fileUrl
-    ], { encoding: 'utf8', maxBuffer: 25 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
+    ], { encoding: 'utf8', maxBuffer: 25 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], env: BROWSER_ENV });
 
     const m = dom.match(/<script id="__MEASURE_DATA__" type="application\/json">([\s\S]*?)<\/script>/);
     if (!m) throw new Error(`Impossibile estrarre coordinate DOM per ${name}`);
@@ -1240,7 +1242,7 @@ function buildOne(browser, name, htmlContent, outPath, jsCode, mark) {
 
     execFileSync(browser, [
       ...BROWSER_ARGS, '--no-pdf-header-footer', `--print-to-pdf=${rawPdfPath}`, fileUrl
-    ], { stdio: 'pipe' });
+    ], { stdio: 'pipe', env: BROWSER_ENV });
 
     const rawPdfBuf = fs.readFileSync(rawPdfPath);
     const pageMatches = rawPdfBuf.toString('latin1').match(/\/Type\s*\/Page\b/g);
