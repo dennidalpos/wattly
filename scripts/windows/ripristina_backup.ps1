@@ -30,14 +30,14 @@ function Test-Node {
   $ErrorActionPreference = 'Continue'
   try { & $node --no-warnings -e "require('node:sqlite')" 2>$null | Out-Null; return $LASTEXITCODE -eq 0 } catch { return $false }
 }
-# Prepara il database copiato in $nuovi e restituisce i moduli spenti
+# Prepara il database copiato in $nuovi, con la chiave che ne apre le password. Restituisce moduli spenti, chiave usata e se le password si leggono
 function Set-Regole {
   $ErrorActionPreference = 'Continue' # con Stop, PowerShell 5.1 si ferma se Node scrive un avviso
   $esito = $null
-  try { $esito = "$(& $node --no-warnings $regole script $nuovi $data 2>$null)" | ConvertFrom-Json } catch { }
+  try { $esito = "$(& $node --no-warnings $regole script $nuovi $data (Join-Path $Backup 'chiave') 2>$null)" | ConvertFrom-Json } catch { }
   if (-not $esito) { throw 'il database copiato non si può preparare' }
   if ($esito.error) { throw $esito.error }
-  $esito.modulesOff
+  $esito
 }
 
 # Controllo completo con il SQLite di Node, in sola lettura. Una copia in modalità WAL si apre come immutabile: altrimenti SQLite le
@@ -150,12 +150,6 @@ if (-not (Test-Node)) { Write-Host 'Per ripristinare serve Node.js 22.13 o succe
 if ($esito -eq 'parziale') { Write-Host 'Controllo completo della copia non possibile (copia occupata): controllate solo intestazione e dimensione.' -ForegroundColor Yellow }
 $stamp = Get-Date -Format 'yyyy-MM-dd_HHmmss'
 Write-Host "Ripristino da: $($scelta.FullName)"
-# Le chiavi di altre installazioni salvate nella stessa cartella (services/system/backup.ts): qui non si può sapere quale è quella di questa copia
-$altre = @(Get-ChildItem (Join-Path $Backup 'chiave') -Filter '.secret_*.key' -Force -ErrorAction SilentlyContinue)
-if ($altre) {
-  Write-Host "Nella cartella chiave, oltre a .secret.key che è quella usata qui, ci sono: $($altre.Name -join ', ')." -ForegroundColor Yellow
-  Write-Host 'Se poi le password dei portali non si leggono, la copia era di una di queste: a Wattly chiuso metterla nella cartella data con il nome .secret.key.' -ForegroundColor Yellow
-}
 $ok = Read-Host 'Confermi? La cartella dati attuale verrà rinominata (non cancellata). Scrivi SI'
 if ($ok -ne 'SI') { Write-Host 'Annullato.'; exit 0 }
 Stop-SeAcceso # acceso nel frattempo
@@ -178,7 +172,8 @@ try {
     $src = Join-Path $Backup "file\$n"
     if (Test-Path $src) { Copy-Item $src (Join-Path $nuovi $n) -Recurse; Write-Host "Ripristinati i file: $n" }
   }
-  $spenti = @(Set-Regole)
+  $preparata = Set-Regole
+  $spenti = @($preparata.modulesOff)
   # Su disco davvero, non solo nella memoria di Windows: se manca la corrente una copia pronta deve essere intera
   foreach ($file in Get-ChildItem $nuovi -Recurse -File -Force) {
     try { $f = [IO.File]::Open($file.FullName, 'Open', 'Write', 'ReadWrite, Delete'); try { $f.Flush($true) } finally { $f.Dispose() } } catch [UnauthorizedAccessException] { } # file di sola lettura
@@ -200,6 +195,9 @@ try {
 if ($spenti) {
   Write-Host "Moduli tornati spenti: $($spenti -join ', '). Non sono uguali a quelli accesi prima: riaccenderli in Impostazioni > Moduli solo se si sa da dove arrivano." -ForegroundColor Yellow
 }
+if ($preparata.key -eq 'attuale') { Write-Host 'Le password salvate si leggono con la chiave dei dati di prima, che è rimasta.' }
+elseif ($preparata.key) { Write-Host "Le password salvate si leggono con la chiave $($preparata.key), non con .secret.key: usata quella." }
+if ($preparata.passwords -eq 'unreadable') { Write-Host 'Le password salvate (portali e posta) non si leggono con nessuna delle chiavi trovate: riscriverle in Wattly.' -ForegroundColor Yellow }
 Write-Host 'Chi era collegato deve entrare di nuovo.'
 if (Test-Path (Join-Path $Backup 'privato')) { Write-Host "Le cartelle private si ricopiano a mano da: $(Join-Path $Backup 'privato')" }
 $avvio = if ($installata) { 'dal menu Start' } else { 'con avvia_app.bat' }

@@ -204,6 +204,17 @@ try {
   await A.call('POST', '/api/io/backup/run');
   const dates = fs.readdirSync(privBase).sort();
   check(dates.length === 2 && note(dates[0]) === 'prima' && note(dates[1]) === 'seconda', 'cartelle private cambiate: copia nuova, la precedente resta', dates.join(' '));
+  // Collegamenti nelle cartelle private, anche a una cartella che non c'è più: non si seguono, non fermano la copia e non la fanno sembrare cambiata
+  const outside = path.join(PRIVATE, 'fuori');
+  fs.mkdirSync(outside);
+  fs.writeFileSync(path.join(outside, 'altro.txt'), 'x');
+  fs.symlinkSync(outside, path.join(PRIVATE, 'documentazione', 'collegamento'), 'junction');
+  fs.symlinkSync(path.join(PRIVATE, 'sparita'), path.join(PRIVATE, 'documentazione', 'rotto'), 'junction');
+  fs.renameSync(path.join(privBase, dates[1]), path.join(privBase, '2020-01-02'));
+  const linked = (await A.call('POST', '/api/io/backup/run')).body;
+  const copies = fs.readdirSync(privBase).sort();
+  check(linked.ok && copies.join() === '2020-01-01,2020-01-02' && !fs.existsSync(path.join(privBase, '2020-01-02', 'documentazione', 'collegamento')), 'collegamenti nelle cartelle private: copia riuscita, nessuna copia in più', `${linked.error ?? ''} ${copies}`);
+  for (const l of ['collegamento', 'rotto']) fs.unlinkSync(path.join(PRIVATE, 'documentazione', l));
   const files = fs.readdirSync(path.join(BACKUP, 'file', 'uploads', String(cl.id)));
   check(files.length >= 2, 'allegati copiati nel backup', files.length);
   const keyCopy = path.join(BACKUP, 'chiave', '.secret.key');
@@ -230,6 +241,27 @@ try {
   const kept = await D.call('PUT', '/api/settings', { backupDir: BACKUP, backupKeep: 3, backupHour: 14 });
   check(kept.status === 200 && kept.body.settings.backupDir === BACKUP && kept.body.settings.backupKeep === 3 && kept.body.settings.backupHour === 14, 'con la stessa cartella salva le altre impostazioni, e la cartella la vede', JSON.stringify(kept.body));
   await A.call('PUT', '/api/settings', { backupKeep: 2, backupHour: 13 });
+  // Con il solo permesso delle copie: legge e salva le loro impostazioni tranne la cartella, e nessun'altra
+  const onlyCopies = (await A.call('POST', '/api/roles', { name: 'Solo copie', permissions: ['backup.manage'] })).body.role.id;
+  await A.call('POST', '/api/users', { username: 'copie', fullName: 'Prova Copie', password: 'Provvisoria1', roleId: onlyCopies });
+  const K = session(srv.base, 'SecTest/1.0');
+  await K.login('copie', 'Provvisoria1', 'CopieProva2027');
+  const read = (await K.call('GET', '/api/settings')).body.settings;
+  const saved = await K.call('PUT', '/api/settings', { backupEnabled: false, backupHour: 15, backupKeep: 4 });
+  const after = await settingsNow();
+  check(read.backupHour === 13 && read.backupDir === BACKUP && saved.status === 200 && saved.body.settings.backupHour === 15 && !after.backupEnabled && after.backupHour === 15 && after.backupKeep === 4, 'solo permesso delle copie: legge e salva la copia automatica', `${saved.status} ${JSON.stringify(saved.body)}`);
+  const others = [await K.call('PUT', '/api/settings', { backupDir: '', backupKeep: 9 }), await K.call('PUT', '/api/settings', { orgName: 'Cambiato', backupKeep: 9 })];
+  const still = await settingsNow();
+  check(others.map((r) => r.status).join() === '403,403' && others[0].body.field === 'backupDir' && still.backupDir === BACKUP && still.backupKeep === 4 && still.orgName === after.orgName, 'solo permesso delle copie: cartella e altre impostazioni rifiutate, e non si salva niente', JSON.stringify(others.map((r) => r.body)));
+  await A.call('PUT', '/api/settings', { backupEnabled: true, backupKeep: 2, backupHour: 13 });
+
+  // Una pagina di un altro programma sullo stesso PC manda anche il cookie di chi è collegato: nessuna modifica, nemmeno senza dati
+  const snapshots = () => fs.readdirSync(path.join(BACKUP, 'db')).join();
+  const [had, page] = [snapshots(), { Origin: 'http://127.0.0.1:9999' }];
+  const foreign = [];
+  for (const [method, url, body] of [['POST', '/api/io/backup/run'], ['POST', '/api/auth/logout'], ['PUT', '/api/settings', { orgName: 'Cambiato' }], ['DELETE', `/api/clients/${cl.id}`]]) foreign.push((await A.call(method, url, body, page)).status);
+  const own = await A.call('PUT', '/api/settings', { backupKeep: 2 }, { Origin: srv.base });
+  check(foreign.join() === '403,403,403,403' && snapshots() === had && (await A.call('GET', `/api/clients/${cl.id}`)).status === 200 && own.status === 200, 'modifiche chieste dalla pagina di un altro programma: rifiutate ovunque; dalla propria no', `${foreign} ${own.status}`);
 
   // Un file che non si copia (al suo posto c'è una cartella): gli altri si copiano, la rotazione avviene, l'esito lo dice
   const upDir = path.join(DATA, 'uploads', String(cl.id));
@@ -331,6 +363,15 @@ try {
     check(!real.some((x) => x.startsWith('200')) && real.at(-1).startsWith('429'), 'tre errori con il nome utente e due con l\'email: la sesta non entra, nemmeno con la password giusta', real.join(' | '));
     check(JSON.stringify(real) === JSON.stringify(invented), 'le risposte sono le stesse di una persona che non esiste', invented.join(' | '));
     check((await attempt('admin', 'AdminProva2027')).startsWith('200'), 'gli altri, dallo stesso indirizzo, entrano');
+    // Da una sessione lasciata aperta: il cambio della password non è un modo per provarle tutte
+    await A.call('POST', '/api/users', { username: 'cambiapassword', fullName: 'Cambia Password', password: 'Provvisoria1' });
+    const S = session(srv.base, 'SecTest/1.0');
+    await S.login('cambiapassword', 'Provvisoria1');
+    const change = async (currentPassword) => (await S.call('POST', '/api/auth/change-password', { currentPassword, newPassword: 'CambiataProva2027' })).status;
+    const changes = [];
+    for (let i = 0; i < 5; i++) changes.push(await change('sbagliata'));
+    changes.push(await change('Provvisoria1'));
+    check(changes.join() === '400,400,400,400,400,429' && (await attempt('cambiapassword', 'Provvisoria1')).startsWith('429'), 'cambio password: dopo cinque password attuali sbagliate ci si ferma, anche per l\'accesso', changes.join());
   }
 } catch (e) {
   c.fail();

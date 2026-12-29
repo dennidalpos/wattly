@@ -40,8 +40,8 @@ const DEFAULTS: AppSettings = {
   worksAlone: false
 };
 
-/** Impostazioni che vedono solo gli amministratori (percorsi del server). */
-export const ADMIN_ONLY_SETTINGS = ['backupEnabled', 'backupHour', 'backupDir', 'backupKeep'] as const;
+/** Impostazioni delle copie di sicurezza: le vede e le salva anche chi ha solo il permesso delle copie, gli altri ruoli no. */
+export const BACKUP_SETTINGS = ['backupEnabled', 'backupHour', 'backupDir', 'backupKeep'] as const;
 
 export function getSettings(): AppSettings {
   const rows = sqlite.prepare('SELECT key, value FROM app_settings').all() as Array<{ key: string; value: string }>;

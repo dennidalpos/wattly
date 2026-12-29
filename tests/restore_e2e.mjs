@@ -52,6 +52,13 @@ const withModules = (file, modules, enabled = 'INTEGER NOT NULL') => sql(file, (
     INSERT INTO sessions (token, user_id, expires_at, created_at) VALUES ('di allora', 1, '2099-01-01', 'x')`);
   for (const [id, on] of Object.entries(modules)) db.prepare('INSERT INTO modules (id, enabled, name, version) VALUES (?, ?, ?, 1)').run(id, on, `Modulo ${id}`);
 });
+/** Mette in un database una password della posta cifrata con `key`, come fa Wattly (services/system/secrets.ts). */
+const withSecret = (file, key) => sql(file, (db) => {
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const enc = Buffer.concat([c.update('password inventata', 'utf8'), c.final()]);
+  db.prepare("INSERT INTO app_settings (key, value, updated_at) VALUES ('_mail', ?, 'x')").run(JSON.stringify({ secret: `v1:${iv.toString('base64')}:${c.getAuthTag().toString('base64')}:${enc.toString('base64')}` }));
+});
 const ON = "SELECT id || ' ' || enabled FROM modules ORDER BY id";
 function mark(dir) {
   const file = path.join(dir, 'wattly.db');
@@ -143,13 +150,27 @@ const scenarios = {
     check(r.code === 0 && restored(s, 'nuova'), 'database, chiave e file ripristinati, dati di prima conservati', r);
     check(state(s.backup) === copies, 'cartella delle copie non toccata', r);
     check(!/controllate solo/.test(r.out), 'controllo completo eseguito', r);
-    check(!/oltre a .secret.key/.test(r.out), 'una sola chiave: nessun avviso', r);
+    check(!/password salvate/.test(r.out), 'nessuna password salvata: nessun avviso sulle chiavi', r);
   },
   async 'più chiavi nella cartella delle copie'(sh, check) {
-    const s = setup(sh);
-    fs.writeFileSync(path.join(s.backup, 'chiave', '.secret_2027-01-10_090000.key'), 'di un altro PC');
-    const r = await run(s);
-    check(r.code === 0 && restored(s, 'nuova') && r.out.includes('.secret_2027-01-10_090000.key'), 'si usa .secret.key, e si dice che ce ne sono altre', r);
+    const [last, first, now, lost] = Array.from({ length: 4 }, () => crypto.randomBytes(32));
+    const OTHER = '.secret_2027-01-10_090000.key';
+    for (const [key, used, says, what] of [
+      [last, last, null, 'aperta da .secret.key: si usa quella'],
+      [first, first, OTHER, 'aperta da un\'altra: si usa quella, e lo si dice'],
+      [now, now, 'dei dati di prima', 'aperta solo dalla chiave dei dati di adesso: resta quella'],
+      [lost, last, 'riscriverle', 'aperta da nessuna: resta .secret.key, e si dice di riscrivere le password']
+    ]) {
+      const s = setup(sh);
+      withSecret(path.join(s.db, NEW), key);
+      fs.writeFileSync(path.join(s.data, '.secret.key'), now.toString('base64'));
+      fs.writeFileSync(path.join(s.backup, 'chiave', '.secret.key'), last.toString('base64'));
+      fs.writeFileSync(path.join(s.backup, 'chiave', OTHER), first.toString('base64'));
+      fs.chmodSync(path.join(s.backup, 'chiave', '.secret.key'), 0o444);
+      const r = await run(s);
+      const quiet = says !== null || !/password salvate/.test(r.out);
+      check(r.code === 0 && mark(s.data) === 'nuova' && read(s.data, '.secret.key') === used.toString('base64') && quiet && (!says || r.out.includes(says)), `copia ${what}`, r);
+    }
   },
   async 'versione installata'(sh, check) {
     const s = setup(sh, { installed: true });

@@ -179,6 +179,13 @@ function mirrorModules(src: string, dst: string, acc: Copied): void {
   mirror(src, dst, acc);
 }
 
+/** I file di una cartella, anche quelli che non si possono guardare: a dirlo è `mirror`, che come qui non segue i collegamenti. */
+const filesOf = (dir: string, rel: string): string[] => entriesOf(path.join(dir, rel)).flatMap(({ name, s }) => {
+  const f = path.join(rel, name);
+  if (s?.isDirectory()) return filesOf(dir, f);
+  return !s || s.isFile() ? [f] : [];
+});
+
 /** Copia datata delle cartelle private, solo se qualcosa è cambiato rispetto all'ultima. */
 function backupPrivateFolders(dir: string, acc: Copied) {
   const root = privateRoot();
@@ -187,9 +194,9 @@ function backupPrivateFolders(dir: string, acc: Copied) {
   if (!folders.length) return;
   const base = path.join(dir, 'privato');
   const last = fs.existsSync(base) ? fs.readdirSync(base).filter((f) => /^\d{4}-\d{2}-\d{2}$/.test(f)).sort().at(-1) : undefined;
-  const files = folders.flatMap((f) => (fs.readdirSync(path.join(root, f), { recursive: true }) as string[]).map((x) => path.join(f, x)))
-    .filter((f) => fs.statSync(path.join(root, f)).isFile());
-  if (last && files.every((f) => sameFile(path.join(root, f), path.join(base, last, f)))) {
+  const files = folders.flatMap((f) => filesOf(root, path.normalize(f)));
+  const same = (f: string) => { try { return sameFile(path.join(root, f), path.join(base, last!, f)); } catch { return false; } };
+  if (last && files.every(same)) {
     acc.checked += files.length;
     return;
   }

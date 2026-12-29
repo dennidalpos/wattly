@@ -4,7 +4,7 @@ import { type NextFunction, type Request, type Response, Router } from 'express'
 import { z } from 'zod';
 import { askPassword } from '../middleware/ask-password.js';
 import { HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
-import { auditNow, contentDisposition, refuseOtherSites } from '../middleware/security.js';
+import { auditNow, contentDisposition } from '../middleware/security.js';
 import { MODULES_DIR } from '../db/connection.js';
 import { activeModules } from '../plugins/index.js';
 import { allOff, contentsOf, failureOf, type ModuleContents, moduleRows, programVersion, scanModules, setModuleEnabled } from '../plugins/loader.js';
@@ -65,7 +65,7 @@ modulesRouter.put('/:id', (req, res) => {
 
 // ---- Esportazione: il file può contenere i dati di tutti gli agenti e l'accesso di chi lo chiede, quindi solo l'Amministratore ----
 
-modulesRouter.use('/:id/export', refuseOtherSites, (req, _res, next) => {
+modulesRouter.use('/:id/export', (req, _res, next) => {
   if (!isAdminRole(req.user!.roleId)) throw new HttpError(403, 'Solo un Amministratore può esportare un modulo');
   next();
 });
@@ -104,7 +104,7 @@ modulesRouter.post('/:id/export', async (req, res, next) => {
 
 // ---- Importazione: il file si carica, si apre, si guarda il riepilogo e si conferma (module-import.ts). Il codice lega ogni passo allo stesso file ----
 
-modulesRouter.use('/import', refuseOtherSites, (req, _res, next) => {
+modulesRouter.use('/import', (req, _res, next) => {
   if (!isAdminRole(req.user!.roleId)) throw new HttpError(403, 'Solo un Amministratore può importare un modulo');
   next();
 });
@@ -163,10 +163,10 @@ modulesRouter.post('/import/cancel', async (req, res) => {
 
 // ---- Eliminazione, con tutti i suoi dati (module-remove.ts) ----
 
-const removal = [refuseOtherSites, (req: Request, _res: Response, next: NextFunction) => {
+const removal = (req: Request, _res: Response, next: NextFunction) => {
   if (!isAdminRole(req.user!.roleId)) throw new HttpError(403, 'Solo un Amministratore può eliminare un modulo');
   next();
-}];
+};
 
 /** Che cosa si perde e che cosa resta. */
 modulesRouter.get('/:id/removal', removal, (req: Request, res: Response) => { res.json(previewRemoval(String(req.params.id))); });

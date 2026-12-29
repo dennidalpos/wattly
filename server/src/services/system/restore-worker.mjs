@@ -332,19 +332,39 @@ function modulesOnIn(data, work) {
   } catch { return []; } finally { for (const end of ['', '-wal', '-shm']) fs.rmSync(copy + end, { force: true }); }
 }
 
+/**
+ * Mette accanto alla copia la chiave che ne apre le password, se non è quella già copiata dallo script. `dir` è la cartella `chiave` delle copie.
+ * Dice se le password si leggeranno, e il nome della chiave quando non è la solita. Un database che non si lascia leggere qui tiene la chiave che ha.
+ */
+function rightKey(file, target, dir, data) {
+  let db;
+  try {
+    db = openCopy(file);
+    const secrets = secretsOf(db, db.prepare('SELECT name FROM sqlite_master').all().map((r) => r.name));
+    const { file: key, passwords } = chooseKey(secrets, keysOf(path.dirname(dir), data));
+    if (passwords !== 'ok' || !key) return { passwords, key: null };
+    const mine = path.join(target, '.secret.key');
+    if (stat(mine)?.isFile() && fs.readFileSync(mine).equals(fs.readFileSync(key))) return { passwords, key: null };
+    if (stat(mine)) fs.chmodSync(mine, 0o666); // può essere di sola lettura
+    fs.copyFileSync(key, mine);
+    return { passwords, key: key === path.join(data, '.secret.key') ? 'attuale' : path.basename(key) };
+  } catch { return { passwords: 'none', key: null }; } finally { db?.close(); }
+}
+
 /** Ciò che la pagina fa con `prepare`, dopo che lo script ha copiato database e file. */
-function finishScript(target, data) {
+function finishScript(target, data, keys) {
   const modules = path.join(target, 'moduli');
   for (const f of ['package.json', path.join('node_modules', 'wattly')]) fs.rmSync(path.join(modules, f), { recursive: true, force: true }); // REWRITTEN
   const keep = trusted(modules, path.join(data, 'moduli'), modulesOnIn(data, target));
   const file = path.join(target, 'wattly.db');
   fs.chmodSync(file, 0o666); // una copia di sola lettura non si potrebbe scrivere
-  return adapt(file, { id: crypto.randomUUID(), keep });
+  const chosen = rightKey(file, target, keys, data);
+  return { modulesOff: adapt(file, { id: crypto.randomUUID(), keep }), ...chosen };
 }
 
 if (process.argv[2] === 'script') {
   let said;
-  try { said = { modulesOff: finishScript(process.argv[3], process.argv[4]) }; } catch (e) {
+  try { said = finishScript(process.argv[3], process.argv[4], process.argv[5]); } catch (e) {
     said = { error: e instanceof Refused ? 'questa copia non accetta le modifiche che servono per ripristinarla: sceglierne un\'altra' : e.message };
   }
   // Solo caratteri semplici: PowerShell 5.1 leggerebbe male gli accenti

@@ -5,7 +5,7 @@ import { db, sqlite } from '../db/connection.js';
 import { sessions, users } from '../db/schema.js';
 import { completeSetup, hashPassword, INITIAL_PASSWORD, setupPending, verifyPassword } from '../db/init.js';
 import { createSession, deleteSession, requireAuth, SESSION_COOKIE_NAME, tokenHash } from '../middleware/auth.js';
-import { countLogin, forgetAllFailures, refuseLockedName } from '../middleware/login-attempts.js';
+import { countConfirm, countLogin, forgetAllFailures, refuseLockedName } from '../middleware/login-attempts.js';
 import { isThisPc } from '../middleware/this-pc.js';
 import { getOrgLogo, getSettings } from '../services/system/settings.js';
 import { permissionsOfRole } from '../services/system/permissions.js';
@@ -172,7 +172,8 @@ authRouter.post('/change-password', requireAuth, async (req, res, next) => {
       return;
     }
     const rows = await db.select().from(users).where(eq(users.id, req.user!.id)).limit(1);
-    if (rows.length === 0 || !verifyPassword(parsed.data.currentPassword, rows[0].passwordHash)) {
+    // Stesso conto dei tentativi dell'accesso: da una sessione lasciata aperta non si può provare una password dopo l'altra
+    if (rows.length === 0 || !countConfirm(req, rows[0], () => verifyPassword(parsed.data.currentPassword, rows[0].passwordHash))) {
       res.status(400).json({ error: 'Password attuale errata', field: 'currentPassword' });
       return;
     }

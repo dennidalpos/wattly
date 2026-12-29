@@ -20,7 +20,7 @@ const pick = (s: BackupSettings): BackupSettings => ({ backupEnabled: s.backupEn
 const mb = (b?: number) => (b ? tr('{{v}} MB', { v: (b / 1024 / 1024).toFixed(1) }) : '—');
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleString(locale) : '—');
 
-/** Impostazioni → Dati → Copie di sicurezza (solo amministratore): copia automatica giornaliera, stato, copia immediata. */
+/** Impostazioni → Dati → Copie di sicurezza (permesso backup.manage): copia automatica giornaliera, stato, copia immediata. */
 export function BackupSettingsPage() {
   const { hasPortals } = usePortal();
   const [status, setStatus] = useState<BackupStatus | null>(null);

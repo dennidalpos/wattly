@@ -31,7 +31,7 @@ import { extractionRouter } from './routes/extraction.js';
 import { portalRouter } from './routes/portal.js';
 import { settingsRouter } from './routes/settings.js';
 import { preferencesRouter } from './routes/preferences.js';
-import { auditLog, ensureAuditTable, errorHandler, securityHeaders } from './middleware/security.js';
+import { auditLog, ensureAuditTable, errorHandler, refuseOtherSites, securityHeaders } from './middleware/security.js';
 import { responseLanguage } from './middleware/language.js';
 import { sameData } from './middleware/same-data.js';
 import { auditRouter } from './routes/audit.js';
@@ -156,6 +156,7 @@ async function bootstrap() {
   app.use(cookieParser());
   app.use(express.json({ limit: '10mb' }));
   app.use(auditLog);
+  app.use('/api', refuseOtherSites); // dopo il registro: anche una richiesta rifiutata resta scritta
 
   app.get('/api/health', (_req, res) => {
     // `instance`: la pagina riconosce così il server nuovo dopo un riavvio

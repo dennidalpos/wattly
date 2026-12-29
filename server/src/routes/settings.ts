@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { requireAuth, requirePermission, can } from '../middleware/auth.js';
 import { backupDirProblem } from '../services/system/backup.js';
 import { isAdminRole } from '../services/system/permissions.js';
-import { ADMIN_ONLY_SETTINGS, getSettings, saveSettings, LOGO_DATA_URL_RE, LOGO_MAX_BYTES } from '../services/system/settings.js';
+import { BACKUP_SETTINGS, getSettings, saveSettings, LOGO_DATA_URL_RE, LOGO_MAX_BYTES } from '../services/system/settings.js';
 
 export const settingsRouter = Router();
 settingsRouter.use(requireAuth);
@@ -12,7 +12,7 @@ settingsRouter.use(requireAuth);
 function publicSettings(req: Request) {
   const { orgLogo, ...rest } = getSettings();
   const s: Record<string, unknown> = { ...rest, hasLogo: Boolean(orgLogo) };
-  if (!can(req.user, 'settings.manage')) for (const k of ADMIN_ONLY_SETTINGS) delete s[k];
+  if (!can(req.user, 'settings.manage') && !can(req.user, 'backup.manage')) for (const k of BACKUP_SETTINGS) delete s[k];
   return s;
 }
 
@@ -31,7 +31,7 @@ const LIMITS: Record<string, string> = {
   orgLogo: 'Logo: immagine PNG, JPEG, WebP o SVG fino a 512 KB'
 };
 
-settingsRouter.put('/', requirePermission('settings.manage'), (req, res) => {
+settingsRouter.put('/', requirePermission('settings.manage', 'backup.manage'), (req, res) => {
   const schema = z.object({
     orgName: z.string().trim().max(80).refine((v) => v.length !== 1).optional(),
     orgSubtitle: z.string().trim().max(120).optional(),
@@ -51,6 +51,11 @@ settingsRouter.put('/', requirePermission('settings.manage'), (req, res) => {
   if (!parsed.success) {
     const field = String(parsed.error.issues[0]?.path[0] ?? '');
     res.status(400).json({ error: LIMITS[field] || 'Impostazioni non valide', field: field || undefined });
+    return;
+  }
+  // Con il solo permesso delle copie si salvano solo le loro impostazioni
+  if (!can(req.user, 'settings.manage') && Object.keys(parsed.data).some((k) => !(BACKUP_SETTINGS as readonly string[]).includes(k))) {
+    res.status(403).json({ error: 'Il tuo ruolo non ha il permesso per questa operazione' });
     return;
   }
   const { backupDir } = parsed.data;

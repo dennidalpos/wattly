@@ -2,14 +2,13 @@
 import { Router } from 'express';
 import { askPassword } from '../middleware/ask-password.js';
 import { HttpError, requireAuth } from '../middleware/auth.js';
-import { refuseOtherSites } from '../middleware/security.js';
 import { canRestart, INSTANCE, restartServer } from '../services/system/launcher.js';
 import { isAdminRole } from '../services/system/permissions.js';
 import { listCopies, refuseRestart, restoreStatus, startRestore } from '../services/system/restore.js';
 import { automaticsPaused, automaticsWaiting, lastRestore, markRestoreSeen } from '../services/system/restore-outcome.js';
 
 export const systemRouter = Router();
-systemRouter.use(requireAuth, refuseOtherSites);
+systemRouter.use(requireAuth);
 
 /** Risponde prima di chiudersi, con `instance` del server che si chiude: quando /api/health ne dà un altro, Wattly è ripartito. */
 systemRouter.post('/restart', (req, res) => {

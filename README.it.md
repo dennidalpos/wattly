@@ -98,7 +98,7 @@ I passi dall'app vuota alla prima pratica, per amministratore e agente, sono nel
 
 Un'installazione nuova non ha una password iniziale: la prima pagina chiede di scegliere quella dell'amministratore (utente `admin`), almeno 8 caratteri,
 e fa entrare. Funziona una volta sola e solo dal PC dove gira Wattly, aperto come `localhost`, con il nome del PC o con un suo indirizzo; dagli altri PC si legge solo dove farlo.
-Con un proxy o un tunnel verso Wattly, scegliere la password **prima** di accenderlo: il server rifiuta quelli che si dichiarano, ma uno che non lo fa farebbe sembrare di questo PC chi sta fuori. Deve passare l'indirizzo chiesto (`Host` o `X-Forwarded-Host`): senza HTTPS, se lo cambia e non lo dice, riavvio e ripristino dalla pagina vengono rifiutati.
+Con un proxy o un tunnel verso Wattly, scegliere la password **prima** di accenderlo: il server rifiuta quelli che si dichiarano, ma uno che non lo fa farebbe sembrare di questo PC chi sta fuori. Deve passare l'indirizzo chiesto (`Host` o `X-Forwarded-Host`): senza HTTPS, se lo cambia e non lo dice, Wattly rifiuta l'accesso e ogni modifica fatta dalla pagina.
 Senza un browser, dallo stesso PC: `POST /api/auth/setup` con il JSON `{"password": "…", "confirm": "…"}`.
 
 Un'installazione fatta con la versione 1.3.2 o precedente, o una sua copia ripristinata, conserva la sua password. Se è ancora quella pubblicata allora (`admin`), si può solo
