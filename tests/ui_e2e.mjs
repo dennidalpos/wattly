@@ -3012,9 +3012,12 @@ try {
         check(/Primo agente .*Nome dell'azienda .*Primo fornitore .*Copie di sicurezza · facoltativo/.test(guide) && await p.eval("document.title === 'Wattly' && !document.querySelector('.app-sidebar').innerText.includes('plurimandataria')"), 'base vuota: i passi necessari, poi le copie facoltative; in alto solo «Wattly»', guide);
         await p.goto(`${empty.base}/impostazioni/dati/copie`);
         await p.see('Cartella da scegliere');
+        // Dopo le 13, un minuto dopo l'avvio, parte da sola anche quella automatica: si conta solo quella chiesta qui
+        const copies = () => { const db = path.join(`${dir}_backup`, 'db'); return fs.existsSync(db) ? fs.readdirSync(db).length : 0; };
+        const already = copies();
         await p.click('button', 'Esegui copia ora');
         await p.see('Copia completata');
-        check(fs.readdirSync(path.join(`${dir}_backup`, 'db')).length === 1, 'base vuota: senza una cartella scelta la pagina lo dice e la copia si fa accanto ai dati');
+        check(copies() > already, 'base vuota: senza una cartella scelta la pagina lo dice e la copia si fa accanto ai dati');
 
         await p.goto(`${empty.base}/impostazioni/dati/stati`);
         await p.see('Ancora nessuna agenzia');
