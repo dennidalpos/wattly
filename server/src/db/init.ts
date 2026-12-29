@@ -116,11 +116,11 @@ export async function initDatabase(): Promise<void> {
   }
   requireInitialPasswordChange();
 
-  // Data collection sheet (PDF): default header
+  // Data collection sheet (PDF): standard texts of the form, the agency's name is left to whoever uses it
   if ((await db.select().from(pdfTemplateSettings).limit(1)).length === 0) {
     await db.insert(pdfTemplateSettings).values({
       id: 1,
-      agencyName: 'WATTLY',
+      agencyName: '',
       subtitle: 'SCHEDA UNIVERSALE RACCOLTA DATI LUCE & GAS',
       versionLabel: '1.0',
       defaultFooterNote: 'Modulo universale di raccolta dati per le forniture di luce e gas.'

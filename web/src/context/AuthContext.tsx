@@ -4,7 +4,10 @@ import { tr } from '../i18n';
 
 
 interface OrgInfo {
+  /** Nome da mostrare: «Wattly» finché l'organizzazione non scrive il suo. */
   orgName: string;
+  /** Il nome scritto dall'organizzazione, anche vuoto: è quello che firma i messaggi ai clienti. */
+  ownName: string;
   orgSubtitle: string;
   /** Mappa degli indirizzi accesa in Impostazioni → Organizzazione */
   mapsEnabled: boolean;
@@ -27,7 +30,7 @@ interface AuthCtx {
   reloadOrg: () => Promise<void>;
 }
 
-const DEFAULT_ORG: OrgInfo = { orgName: 'Wattly', orgSubtitle: '', logoUrl: null, mapsEnabled: false, setup: null };
+const DEFAULT_ORG: OrgInfo = { orgName: 'Wattly', ownName: '', orgSubtitle: '', logoUrl: null, mapsEnabled: false, setup: null };
 
 const AuthContext = createContext<AuthCtx>({
   user: null,
@@ -49,13 +52,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const info = await api<{ orgName: string; orgSubtitle: string; logoVersion: string | null; mapsEnabled: boolean; setup: { allowed: boolean } | null }>('/api/auth/public-info');
       setOrg({
-        orgName: info.orgName,
+        orgName: info.orgName || DEFAULT_ORG.orgName,
+        ownName: info.orgName,
         orgSubtitle: tr(info.orgSubtitle),
         mapsEnabled: info.mapsEnabled,
         setup: info.setup,
         logoUrl: info.logoVersion ? `/api/auth/org-logo?v=${encodeURIComponent(info.logoVersion)}` : null
       });
-      document.title = info.orgName;
+      document.title = info.orgName || DEFAULT_ORG.orgName;
       document.querySelector('link[rel="icon"]')?.setAttribute('href', info.logoVersion ? `/api/auth/org-logo?v=${encodeURIComponent(info.logoVersion)}` : '/favicon.svg');
     } catch { /* default */ }
   };

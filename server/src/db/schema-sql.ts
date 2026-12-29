@@ -344,7 +344,7 @@ CREATE TABLE IF NOT EXISTS portals (
   slug TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL,
   base_url TEXT NOT NULL,
-  adapter TEXT NOT NULL DEFAULT 'filament-report',
+  adapter TEXT NOT NULL DEFAULT '',
   config_json TEXT NOT NULL DEFAULT '{}',
   active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL,

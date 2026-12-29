@@ -109,7 +109,7 @@ export function firstSteps(user: AuthUser): FirstSteps {
   const adminCompleted = admin ? setupCompleted(admin, suppliers > 0 || settings.agencyName.trim() !== '') : false;
   const agentCompleted = agent ? userCompleted(user.id, agent, hasWork) : false;
   return {
-    // La cartella delle copie la sceglie solo l'Amministratore: agli altri quel passo non si propone, ma per il completamento conta
+    // La cartella delle copie la sceglie solo l'Amministratore: agli altri quel passo non si propone
     ...(admin ? { admin: isAdminRole(user.roleId) ? admin : admin.filter((s) => s.key !== 'copie' || s.state === 'fatto') } : {}),
     ...(agent ? { agent } : {}),
     adminCompleted, agentCompleted, hidden: userFlag(user.id, USER_HIDDEN),

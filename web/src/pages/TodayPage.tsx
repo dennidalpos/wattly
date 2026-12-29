@@ -63,14 +63,16 @@ const HIDDEN_PREF = 'primiPassi.nascosti';
  * Compare finché non si completano la prima volta; si può nascondere e resta nel menu utente.
  */
 function GettingStarted({ steps, onHide, onChange }: { steps: FirstStep[]; onHide: () => void; onChange: () => void }) {
-  const done = steps.filter((s) => s.state === 'fatto').length;
+  // Si contano i passi necessari: quelli facoltativi non tengono aperta la guida
+  const needed = steps.filter((s) => s.state !== 'facoltativo');
+  const done = needed.filter((s) => s.state === 'fatto').length;
   const [open, setOpen] = useState(done === 0);
   return (
     <section className={`${cardClass} overflow-hidden`} aria-labelledby="primi-passi">
       <header className="px-4 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
         <div className="flex items-baseline gap-2">
           <h2 id="primi-passi" className="text-sm font-semibold text-slate-900">{tr('Primi passi')}</h2>
-          <span className="text-muted tabular-nums">{tr('{{doneCount}} di {{n}} fatti', { doneCount: done, n: steps.length })}</span>
+          <span className="text-muted tabular-nums">{tr('{{doneCount}} di {{n}} fatti', { doneCount: done, n: needed.length })}</span>
         </div>
         {!open && <NextStep steps={steps} />}
         <div className="ml-auto flex items-center gap-4">

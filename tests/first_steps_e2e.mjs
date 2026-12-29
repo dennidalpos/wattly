@@ -20,24 +20,26 @@ try {
   const hide = (who) => who.call('PUT', '/api/preferences/primiPassi.nascosti', { value: true });
 
   let f = await steps(A);
-  check(!f.adminCompleted && !f.hidden && open(f.admin) === 'agente,organizzazione,copie,fornitori', 'gestionale nuovo: preparazione da fare, prima l\'agente', JSON.stringify(f));
+  check(!f.adminCompleted && !f.hidden && open(f.admin) === 'agente,organizzazione,fornitori', 'gestionale nuovo: preparazione da fare, prima l\'agente', JSON.stringify(f));
+  check(f.admin.map((s) => `${s.key}:${s.state}`).join().endsWith('fornitori:daFare,copie:facoltativo'), 'copie facoltative, nessun passo del portale senza un modulo', JSON.stringify(f.admin));
 
   // «Lavoro da solo», o il primo agente, prima dei fornitori
   ok(await A.call('PUT', '/api/settings', { worksAlone: true }), 'lavoro da solo');
-  check(open((await steps(A)).admin) === 'organizzazione,copie,fornitori', 'chi lavora da solo ha il passo dell\'agente fatto');
+  check(open((await steps(A)).admin) === 'organizzazione,fornitori', 'chi lavora da solo ha il passo dell\'agente fatto');
   ok(await A.call('PUT', '/api/settings', { worksAlone: false }), 'ci saranno agenti');
   const none = (await A.call('GET', '/api/suppliers')).body.suppliers.length;
   for (const username of ['agente1', 'agente2']) ok(await A.call('POST', '/api/users', { username, fullName: username, password: 'Provvisoria1' }), username);
-  check(none === 0 && open((await steps(A)).admin) === 'organizzazione,copie,fornitori', 'agenti creati con il catalogo dei fornitori vuoto');
+  check(none === 0 && open((await steps(A)).admin) === 'organizzazione,fornitori', 'agenti creati con il catalogo dei fornitori vuoto');
 
   // Preparazione: vale per tutta l'installazione
   const supplier = ok(await A.call('POST', '/api/suppliers', { name: 'Fornitore Prova' }), 'fornitore').supplier;
-  ok(await A.call('PUT', '/api/settings', { agencyName: 'AGENZIA PROVA', backupDir: `${DATA}_backup` }), 'organizzazione e copie');
+  ok(await A.call('PUT', '/api/settings', { agencyName: 'AGENZIA PROVA' }), 'nome dell\'azienda');
   f = await steps(A);
-  check(f.adminCompleted && !open(f.admin), 'preparazione completata', JSON.stringify(f.admin));
-  ok(await A.call('PUT', '/api/settings', { backupDir: '' }), 'cartella delle copie tolta');
+  check(f.adminCompleted && !open(f.admin) && f.admin.at(-1).state === 'facoltativo', 'preparazione completata, anche senza scegliere la cartella delle copie', JSON.stringify(f.admin));
+  ok(await A.call('PUT', '/api/settings', { agencyName: '' }), 'nome dell\'azienda tolto');
   f = await steps(A);
-  check(f.adminCompleted && open(f.admin) === 'copie', 'manca di nuovo un dato: la preparazione resta completata', JSON.stringify(f.admin));
+  check(f.adminCompleted && open(f.admin) === 'organizzazione', 'manca di nuovo un dato: la preparazione resta completata', JSON.stringify(f.admin));
+  ok(await A.call('PUT', '/api/settings', { agencyName: 'AGENZIA PROVA' }), 'nome dell\'azienda rimesso');
 
   // La cartella delle copie la sceglie solo l'Amministratore: a chi ha soltanto il permesso delle impostazioni quel passo non si propone
   const manager = ok(await A.call('POST', '/api/roles', { name: 'Impostazioni', permissions: ['settings.manage'] }), 'ruolo con le impostazioni').role;

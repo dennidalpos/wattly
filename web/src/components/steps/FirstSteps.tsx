@@ -25,10 +25,10 @@ const GAP: Record<Exclude<StepGap, keyof typeof MISSING_LABEL>, string> = {
 const gapLabel = (g: StepGap): string => (g in MISSING_LABEL ? MISSING_LABEL[g as keyof typeof MISSING_LABEL] : GAP[g as keyof typeof GAP]);
 
 const STEP: Record<StepKey, { title: string; text: string; to: string; cta: string; extra?: { to: string; label: string } }> = {
-  organizzazione: { title: tr('Dati dell\'organizzazione'), text: tr('La ragione sociale da riportare sulle PDA quando l\'agente non ha un\'agenzia.'), to: '/impostazioni/organizzazione', cta: tr('Apri Organizzazione') },
-  copie: { title: tr('Copie di sicurezza'), text: tr('Scegli una cartella su un altro disco o sincronizzata: un guasto del PC non cancella i dati.'), to: '/impostazioni/copie', cta: tr('Scegli la cartella') },
-  fornitori: { title: tr('Fornitori'), text: tr('Con chi lavorano gli agenti. Le agenzie, se servono, si aggiungono nella pagina dopo.'), to: '/mandati/fornitori', cta: tr('Aggiungi') },
-  portale: { title: tr('Portale dell\'agenzia (facoltativo)'), text: tr('Abbina il portale all\'agenzia che lo usa: arrivano da soli stati, provvigioni e modulistica.'), to: '/mandati/agenzie', cta: tr('Abbina il portale') },
+  organizzazione: { title: tr('Nome dell\'azienda'), text: tr('La ragione sociale mandataria, da riportare sulle PDA quando l\'agente non ha un\'agenzia.'), to: '/impostazioni/organizzazione', cta: tr('Apri Organizzazione') },
+  copie: { title: tr('Copie di sicurezza'), text: tr('Per ora si fanno accanto ai dati, sullo stesso disco. In una cartella su un altro disco o sincronizzata restano anche se il PC si guasta.'), to: '/impostazioni/copie', cta: tr('Scegli la cartella') },
+  fornitori: { title: tr('Primo fornitore'), text: tr('Con chi lavorano gli agenti. Le agenzie, se servono, si aggiungono nella pagina dopo.'), to: '/mandati/fornitori', cta: tr('Aggiungi') },
+  portale: { title: tr('Portale dell\'agenzia'), text: tr('Abbina il portale all\'agenzia che lo usa: arrivano da soli stati, provvigioni e modulistica.'), to: '/mandati/agenzie', cta: tr('Abbina il portale') },
   agente: { title: tr('Primo agente'), text: tr('Crea l\'utente e consegnagli nome utente e password provvisoria. Se segui tu i clienti, scegli «Lavoro da solo».'), to: '/impostazioni/utenti?nuovo=1', cta: tr('Crea l\'agente') },
   dati: { title: tr('I miei dati'), text: tr('Nome, codice fiscale o partita IVA, cellulare ed email.'), to: '/impostazioni/account', cta: tr('Completa i miei dati') },
   mandato: { title: tr('Il mio mandato'), text: tr('Con quali fornitori o agenzie lavori, e con quale codice agente.'), to: '/mandati/mandati', cta: tr('Aggiungi un mandato') },
@@ -89,7 +89,7 @@ export function FirstStepList({ steps, extra }: { steps: FirstStep[]; extra?: Pa
           <li key={s.key} className="px-4 py-3 flex flex-wrap items-center gap-3">
             <StepCircle n={i + 1} done={finished} current={i === next} />
             <div className="min-w-48 flex-1">
-              <div className={`text-xs font-semibold ${finished ? 'text-muted' : 'text-slate-900'}`}>{title}{finished && <span className="font-normal"> · {tr('fatto')}</span>}</div>
+              <div className={`text-xs font-semibold ${finished ? 'text-muted' : 'text-slate-900'}`}>{title}{s.state !== 'daFare' && <span className="font-normal"> · {finished ? tr('fatto') : tr('facoltativo')}</span>}</div>
               {!finished && <div className="text-xs text-muted">{text}</div>}
               {s.missing.length > 0 && <div className="text-xs text-amber-800">{finished ? tr('Da ricordare:') : tr('Manca:')} {s.missing.map(gapLabel).join(', ')}</div>}
             </div>

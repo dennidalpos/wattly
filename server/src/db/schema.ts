@@ -489,7 +489,7 @@ export const portals = sqliteTable('portals', {
   slug: text('slug').notNull().unique(),
   name: text('name').notNull(),
   baseUrl: text('base_url').notNull(),
-  adapter: text('adapter').notNull().default('filament-report'),
+  adapter: text('adapter').notNull().default(''),
   configJson: text('config_json').notNull().default('{}'),
   active: integer('active', { mode: 'boolean' }).notNull().default(true),
   moduleId: text('module_id'), // module that reads it

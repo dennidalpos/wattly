@@ -145,3 +145,11 @@ test('moduli: la copia è uguale a quelli installati, senza i file tolti con un 
   assert.ok(run(4, 13).ok);
   assert.deepEqual(tree(saved('moduli', 'prova')), tree(module), 'letto tutto, la copia torna uguale');
 });
+
+test('cartella da scegliere: la copia automatica si fa lo stesso, accanto ai dati', () => {
+  saveSettings({ backupDir: '' });
+  const r = run(20, 13);
+  assert.deepEqual([r.ok, r.dir], [true, path.join(dir, 'data_backup')], r.error);
+  assert.deepEqual(listSnapshots().map((s) => s.name), [path.basename(r.dbFile!)]);
+  saveSettings({ backupDir: backup });
+});

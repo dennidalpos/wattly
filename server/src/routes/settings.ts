@@ -22,7 +22,7 @@ settingsRouter.get('/', (req, res) => {
 
 /** Messaggi per i limiti dei campi: quelli di zod sono in inglese. */
 const LIMITS: Record<string, string> = {
-  orgName: 'Nome agenzia: da 2 a 80 caratteri',
+  orgName: 'Nome agenzia: da 2 a 80 caratteri, oppure vuoto',
   orgSubtitle: 'Sottotitolo: al massimo 120 caratteri',
   agencyName: 'Ragione sociale: al massimo 120 caratteri',
   expiryWarningDays: 'Avviso scadenze: da 15 a 365 giorni',
@@ -33,7 +33,7 @@ const LIMITS: Record<string, string> = {
 
 settingsRouter.put('/', requirePermission('settings.manage'), (req, res) => {
   const schema = z.object({
-    orgName: z.string().trim().min(2).max(80).optional(),
+    orgName: z.string().trim().max(80).refine((v) => v.length !== 1).optional(),
     orgSubtitle: z.string().trim().max(120).optional(),
     agencyName: z.string().trim().max(120).optional(),
     autoSyncEnabled: z.boolean().optional(),

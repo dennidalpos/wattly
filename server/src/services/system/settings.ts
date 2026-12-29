@@ -1,6 +1,7 @@
 import { sqlite } from '../../db/connection.js';
 
 interface AppSettings {
+  /** Vuoto finché non lo si scrive: al suo posto compare «Wattly» */
   orgName: string;
   orgSubtitle: string;
   /** Ragione sociale della mandataria riportata sulle PDA (campo "Nome agenzia") */
@@ -23,8 +24,8 @@ interface AppSettings {
 }
 
 const DEFAULTS: AppSettings = {
-  orgName: 'Wattly',
-  orgSubtitle: 'Agenzia plurimandataria',
+  orgName: '',
+  orgSubtitle: '',
   agencyName: '',
   autoSyncEnabled: true,
   autoSyncHour: 6,

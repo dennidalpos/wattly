@@ -17,10 +17,10 @@ Once completed, or hidden with *Hide*, the steps leave *Today* on every PC; the 
 | Step | Where | Done when |
 |---|---|---|
 | First agent | Setup → Settings → Users → New user | There is an active agent, or you chose *I work alone* |
-| Organization details | Setup → Settings → Organization | The company name for contract proposals is filled in |
-| Backups | Setup → Settings → Backups | A folder is chosen, better on another disk |
-| Suppliers | Setup → Mandates and portals → Suppliers | There is at least one supplier |
-| Portal (only with a connector) | Setup → Mandates and portals → Agencies | The portal is linked to an agency |
+| Company name | Setup → Settings → Organization | The company name for contract proposals is filled in |
+| First supplier | Setup → Mandates and portals → Suppliers | There is at least one supplier |
+| Backups (optional) | Setup → Settings → Backups | A folder is chosen, better on another disk. Until then backups are saved next to the data |
+| Portal (optional, only with a module turned on that reads it) | Setup → Mandates and portals → Agencies | The portal is linked to an agency |
 
 The app starts with no suppliers, agencies or portals. Add suppliers in *Mandates and portals → Suppliers*, or while entering an agency or a mandate: the name is enough. Agencies are only for those who work through one.
 A [module](../README.md#modules) that is turned on adds its own suppliers: delete the ones you do not need, they do not come back.

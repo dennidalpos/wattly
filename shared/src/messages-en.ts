@@ -305,7 +305,7 @@ const MESSAGES: Record<string, string> = {
   'Impostazioni non valide': 'Settings not valid',
   'Nome del portale: almeno 2 caratteri': 'Portal name: at least 2 characters',
   'Indirizzo non valido: scrivilo per intero, es. https://portale.example.com': 'Invalid address: write it in full, e.g. https://portal.example.com',
-  'Nome agenzia: da 2 a 80 caratteri': 'Agency name: 2 to 80 characters',
+  'Nome agenzia: da 2 a 80 caratteri, oppure vuoto': 'Agency name: 2 to 80 characters, or empty',
   'Sottotitolo: al massimo 120 caratteri': 'Subtitle: at most 120 characters',
   'Logo: immagine PNG, JPEG, WebP o SVG fino a 512 KB': 'Logo: PNG, JPEG, WebP or SVG image up to 512 KB',
   'Selezione di portale o mandato non valida': 'Invalid portal or mandate selection',

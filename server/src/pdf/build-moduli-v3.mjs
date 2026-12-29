@@ -468,6 +468,9 @@ function measureScript() {
   </script>`;
 }
 
+/** Versione e nome dell'agenzia in cima a ogni pagina: finché il nome non è scritto c'è solo la versione. */
+const versionLine = (cfg) => `VERSIONE ${cfg.versionLabel}${cfg.agencyName ? ` · ${cfg.agencyName}` : ''}`;
+
 function buildPrivatiHtml(cfg) {
   const opGrp = ['op_switch', 'op_voltura', 'op_subentro', 'op_prima_att'];
   const sexGrp = ['sesso_m', 'sesso_f'];
@@ -493,7 +496,7 @@ function buildPrivatiHtml(cfg) {
   <div class="hdr">
     <div class="hdr-left">
       <div class="hdr-ver-row">
-        <span class="hdr-ver">VERSIONE ${cfg.versionLabel} · ${cfg.agencyName}</span>
+        <span class="hdr-ver">${versionLine(cfg)}</span>
       </div>
       <div class="hdr-badge"><span class="hdr-badge-title">MODULO PRIVATO UNIVERSALE</span></div>
       <span class="hdr-sub">${cfg.subtitle} · PAG. 1/2</span>
@@ -651,7 +654,7 @@ function buildPrivatiHtml(cfg) {
 <div class="page">
   <div class="hdr">
     <div class="hdr-left">
-      <div class="hdr-ver-row"><span class="hdr-ver">VERSIONE ${cfg.versionLabel} · ${cfg.agencyName}</span></div>
+      <div class="hdr-ver-row"><span class="hdr-ver">${versionLine(cfg)}</span></div>
       <div class="hdr-badge"><span class="hdr-badge-title long">MODULO PRIVATO — ALLEGATO ESTESO</span></div>
       <span class="hdr-sub">REQUISITI SPECIFICI FORNITORI, DELEGHE, QUALITY CALL &amp; FIRME · PAG. 2/2</span>
     </div>
@@ -769,7 +772,7 @@ function buildBusinessHtml(cfg) {
 <div class="page">
   <div class="hdr">
     <div class="hdr-left">
-      <div class="hdr-ver-row"><span class="hdr-ver">VERSIONE ${cfg.versionLabel} · ${cfg.agencyName}</span></div>
+      <div class="hdr-ver-row"><span class="hdr-ver">${versionLine(cfg)}</span></div>
       <div class="hdr-badge"><span class="hdr-badge-title medium">MODULO AZIENDE &amp; CONDOMINI</span></div>
       <span class="hdr-sub">${cfg.subtitle} · PAG. 1/2</span>
     </div>
@@ -941,7 +944,7 @@ function buildBusinessHtml(cfg) {
 <div class="page">
   <div class="hdr">
     <div class="hdr-left">
-      <div class="hdr-ver-row"><span class="hdr-ver">VERSIONE ${cfg.versionLabel} · ${cfg.agencyName}</span></div>
+      <div class="hdr-ver-row"><span class="hdr-ver">${versionLine(cfg)}</span></div>
       <div class="hdr-badge"><span class="hdr-badge-title long">MODULO AZIENDE — ALLEGATO ESTESO</span></div>
       <span class="hdr-sub">VISURA, CONDOMINI, COMPLIANCE MULTIFORNITORE &amp; FIRME · PAG. 2/2</span>
     </div>
@@ -1261,7 +1264,7 @@ function buildOne(browser, name, htmlContent, outPath, jsCode, mark) {
 }
 
 const DEFAULT_CONFIG = {
-  agencyName: 'WATTLY',
+  agencyName: '',
   subtitle: 'SCHEDA UNIVERSALE RACCOLTA DATI LUCE & GAS',
   versionLabel: '3.0',
   defaultFooterNote: 'Modulo universale raccolta dati conforme ai requisiti dei mandanti Energia & Gas.'

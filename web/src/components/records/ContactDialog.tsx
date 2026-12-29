@@ -145,10 +145,10 @@ function WriteStep({ target, channel, setChannel, onEdited, onOpened }: { target
   useEffect(() => () => onEdited(false), [onEdited]);
 
   const start = useCallback((k: MessageKind, d: ClientData) => {
-    const m = clientMessage(k, { ...d, agent: user?.fullName, org: org.orgName, today: localDay() });
+    const m = clientMessage(k, { ...d, agent: user?.fullName, org: org.ownName, today: localDay() });
     setKind(k); setSubject(m.subject); setText(m.text); setProposed({ subject: m.subject, text: m.text });
     onEdited(false);
-  }, [user?.fullName, org.orgName, onEdited]);
+  }, [user?.fullName, org.ownName, onEdited]);
   const load = useCallback(() => {
     setError('');
     api<ClientData>(`/api/clients/${target.clientId}`).then((d) => { setData(d); start('proposta', d); }).catch((e) => setError((e as Error).message));

@@ -14,6 +14,7 @@ import { reversedContracts } from '../services/contracts/commissions.js';
 import { describeStatusFile, importStatuses, statusSources } from '../services/contracts/status-import.js';
 import { backupDir, lastBackup, listSnapshots, runBackup, snapshotDatabase } from '../services/system/backup.js';
 import { countImport } from '../services/system/long-work.js';
+import { getSettings } from '../services/system/settings.js';
 import { localDay } from '../../../shared/src/local-day.js';
 import type { ContactType } from '../../../shared/src/contract-values.js';
 
@@ -304,7 +305,7 @@ ioRouter.get('/backup/db', requirePermission('backup.manage'), (_req, res, next)
 
 // Backup completo automatico: stato, esecuzione immediata
 ioRouter.get('/backup/status', requirePermission('backup.manage'), (_req, res) => {
-  res.json({ dir: backupDir(), last: lastBackup(), snapshots: listSnapshots() });
+  res.json({ dir: backupDir(), chosen: Boolean(getSettings().backupDir.trim()), last: lastBackup(), snapshots: listSnapshots() });
 });
 
 ioRouter.post('/backup/run', requirePermission('backup.manage'), (_req, res) => {

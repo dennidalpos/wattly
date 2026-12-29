@@ -80,8 +80,9 @@ export function adminSteps(f: AdminFacts): FirstStep[] {
     // Prima chi seguirà i clienti: non serve avere già dei fornitori
     step('agente', done(f.agents > 0 || f.worksAlone)),
     step('organizzazione', done(has(f.agencyName))),
-    step('copie', done(has(f.backupDir))),
     step('fornitori', done(f.suppliers > 0)),
+    // Senza una cartella scelta le copie si fanno lo stesso, accanto ai dati
+    step('copie', done(has(f.backupDir)), true),
     ...(f.portals > 0 ? [step('portale', done(f.linkedPortals > 0), true)] : [])
   ];
 }

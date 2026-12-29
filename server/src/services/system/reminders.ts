@@ -169,6 +169,9 @@ function compose(items: Item[], appUrl: string, orgName: string) {
   return { subject: items.length === 1 ? '1 scadenza da seguire' : `${items.length} scadenze da seguire`, text, html };
 }
 
+/** Chi manda gli avvisi: il nome dell'organizzazione, o il programma finché non è scritto. */
+const senderName = () => getSettings().orgName || 'Wattly';
+
 let running = false;
 export const sendingReminders = (): boolean => running;
 
@@ -180,7 +183,7 @@ export async function sendReminders(trigger = 'manuale'): Promise<ReminderRun> {
   try {
     const s = getMailSettings();
     if (!s.host || !s.from) throw new Error('Indicare server di posta e mittente');
-    const orgName = getSettings().orgName;
+    const orgName = senderName();
     const mail = transport(s);
     const mark = sqlite.prepare('INSERT OR IGNORE INTO deadline_notices (user_id, kind, ref_id, expiry_date, stage, sent_at) VALUES (?, ?, ?, ?, ?, ?)');
     try {
@@ -214,7 +217,7 @@ export async function sendTestMail(to: string) {
   const s = getMailSettings();
   if (!s.host || !s.from) throw new Error('Indicare server di posta e mittente');
   const mail = transport(s);
-  const orgName = getSettings().orgName;
+  const orgName = senderName();
   try {
     await mail.sendMail({ from: { name: orgName, address: s.from }, to, subject: 'Prova degli avvisi', text: `La posta è configurata: gli avvisi delle scadenze di ${orgName} possono partire.` });
   } catch (e) {

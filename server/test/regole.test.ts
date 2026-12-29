@@ -254,6 +254,10 @@ describe('database', () => {
     assert.deepEqual(checkSchema(), []);
     assert.ok(currentVersion() >= 1);
     assert.deepEqual(sqlite.prepare('SELECT * FROM portals').all(), [], 'nessun portale già pronto');
+    const { getSettings } = await import('../src/services/system/settings.js');
+    const { orgName, orgSubtitle, agencyName, backupDir, orgLogo } = getSettings();
+    assert.deepEqual([orgName, orgSubtitle, agencyName, backupDir, orgLogo], ['', '', '', '', ''], 'nessun nome e nessuna cartella già scritti');
+    assert.equal(sqlite.prepare('SELECT agency_name AS name FROM pdf_template_settings').get()!.name, '');
   });
   test('base alla versione 1: l\'aggiornamento aggiunge la residenza del rappresentante e tiene i dati', async () => {
     const { applyVersionedMigrations, checkSchema, currentVersion } = await import('../src/db/versions.js');
@@ -548,7 +552,14 @@ describe('database', () => {
   test('migrazione 26: sito delle agenzie dai portali di solo collegamento, modulo di fornitori e portali, pagine iniziali; nessuna riga persa', async () => {
     const { applyVersionedMigrations, checkSchema } = await import('../src/db/versions.js');
     const { sqlite } = await import('../src/db/connection.js');
+    const { getSettings } = await import('../src/services/system/settings.js');
     const user = Number(sqlite.prepare('SELECT id FROM users LIMIT 1').get()!.id);
+    const portalColumns = () => sqlite.prepare('PRAGMA table_info(portals)').all().map((r) => ({ ...r }));
+    const fresh = portalColumns();
+    // Come nelle versioni pubblicate: il tipo di portale di una sola agenzia già scritto come predefinito
+    sqlite.exec(`ALTER TABLE portals ADD COLUMN adapter_old TEXT NOT NULL DEFAULT 'filament-report'; UPDATE portals SET adapter_old = adapter;
+      ALTER TABLE portals DROP COLUMN adapter; ALTER TABLE portals RENAME COLUMN adapter_old TO adapter;
+      INSERT INTO app_settings (key, value, updated_at) VALUES ('orgSubtitle', '"Agenzia plurimandataria"', 'x')`);
     sqlite.exec(`ALTER TABLE agencies DROP COLUMN website; ALTER TABLE suppliers DROP COLUMN module_id; ALTER TABLE portals DROP COLUMN module_id; DELETE FROM db_version WHERE version >= 26;
       INSERT INTO modules (id, enabled, enabled_at, name, version, contents_json) VALUES ('m-prova', 0, 'x', 'Modulo', '1.0.0', '{"portal":"letto-26"}');
       INSERT INTO portals (id, slug, name, base_url, adapter, created_at, updated_at) VALUES (926, 'crm-26', 'CRM', 'https://crm.example.com/area', 'solo-link', 'x', 'x'), (927, 'vuoto-26', 'Da completare', 'https://', 'solo-link', 'x', 'x'),
@@ -571,6 +582,11 @@ describe('database', () => {
     assert.deepEqual(checkSchema().map((i) => `${i.table}.${i.column}`).sort(), ['agencies.website', 'portals.module_id', 'suppliers.module_id']);
     applyVersionedMigrations();
     assert.deepEqual(checkSchema(), []);
+    assert.deepEqual(portalColumns(), fresh, 'portali: stesse colonne di una base nuova');
+    assert.equal(fresh.find((r) => r.name === 'adapter')!.dflt_value, "''", 'nessun tipo di portale già scritto');
+    assert.equal(getSettings().orgSubtitle, 'Agenzia plurimandataria', 'il sottotitolo salvato resta');
+    sqlite.exec("DELETE FROM app_settings WHERE key = 'orgSubtitle'");
+    assert.equal(getSettings().orgSubtitle, '', 'mai salvato: non c\'è');
     const sites: Record<number, object> = { 926: { website: 'https://crm.example.com/area', portal_id: null }, 927: { website: 'https://crm.example.com/area', portal_id: null }, 928: { portal_id: null }, 929: { website: 'https://ex.example.com' } };
     const starts: Record<number, string> = { 926: '"/clienti/da-sistemare"', 928: '"/pratiche"' };
     const expected: Record<string, (r: Record<string, unknown>) => object> = {

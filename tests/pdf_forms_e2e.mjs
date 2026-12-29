@@ -363,6 +363,9 @@ try {
   fs.mkdirSync(path.join(newData, 'templates'), { recursive: true });
   const shortcut = spawnSync(process.execPath, ['server/src/pdf/build-moduli-v3.mjs'], { cwd: APP, env: { ...process.env, APP_DATA_DIR: newData, __COMPAT_LAYER: 'DetectorsAppHealth' }, encoding: 'utf8' });
   check(shortcut.status === 0 && fs.readdirSync(path.join(newData, 'templates')).length === 2, 'modelli creati anche con Wattly aperto da un collegamento di Windows', shortcut.stderr.slice(0, 300));
+  // Il nome dell'agenzia non è ancora scritto: in cima resta la versione, senza un nome qualsiasi né un punto a vuoto
+  const plain = await Promise.all(['privati', 'business'].map((m) => headerOf(path.join(newData, 'templates', `modulo-${m}-luce-gas-v3.pdf`))));
+  check(plain.every((t) => /VERSIONE 3\.0(?!\s*·)/.test(t) && t.includes('SCHEDA UNIVERSALE') && !/WATTLY|undefined/.test(t)), 'installazione nuova: intestazione sensata anche senza il nome dell\'agenzia', plain[0].slice(0, 200));
   // Ripristino interrotto: creare la cartella dati farebbe credere persi i dati
   const half = `${DATA}_tmp/ripristino`;
   fs.mkdirSync(path.join(half, 'data_ripristino_pronto'), { recursive: true });

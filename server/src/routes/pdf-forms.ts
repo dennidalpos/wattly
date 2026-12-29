@@ -46,7 +46,7 @@ pdfFormsRouter.put('/templates/settings', requirePermission('settings.manage'), 
   try {
     const b = req.body || {};
     const cfg = {
-      agencyName: String(b.agencyName || 'WATTLY').trim(),
+      agencyName: String(b.agencyName || '').trim(),
       subtitle: String(b.subtitle || 'SCHEDA UNIVERSALE RACCOLTA DATI LUCE & GAS').trim(),
       versionLabel: String(b.versionLabel || '3.0').trim(),
       defaultFooterNote: String(b.defaultFooterNote || 'Modulo universale raccolta dati conforme ai requisiti dei mandanti Energia & Gas.').trim()

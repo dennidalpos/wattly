@@ -12,7 +12,7 @@ interface BackupResult {
   at: string; ok: boolean; dir: string; dbFile?: string; dbBytes?: number;
   filesCopied: number; filesChecked: number; removedSnapshots: number; durationMs: number; error?: string; trigger: string;
 }
-interface BackupStatus { dir: string; last: BackupResult | null; snapshots: Array<{ name: string; bytes: number }> }
+interface BackupStatus { dir: string; /** Cartella scelta, non quella accanto ai dati. */ chosen: boolean; last: BackupResult | null; snapshots: Array<{ name: string; bytes: number }> }
 interface BackupSettings { backupEnabled: boolean; backupHour: number; backupDir: string; backupKeep: number }
 
 const mb = (b?: number) => (b ? tr('{{v}} MB', { v: (b / 1024 / 1024).toFixed(1) }) : '—');
@@ -76,6 +76,7 @@ export function BackupSettingsPage() {
                 : <div>{last.error}</div>}
             </Notice>
           ) : <Notice tone="warning">{tr('Nessuna copia eseguita finora.')}</Notice>}
+          {!status.chosen && <Notice tone="warning" title={tr('Cartella da scegliere')}>{tr('Per ora le copie si fanno accanto ai dati, sullo stesso disco: un guasto del PC può cancellare gli uni e le altre.')}</Notice>}
           <div className="text-xs text-slate-600">{tr('Cartella:')} <span className="font-mono break-all">{status.dir}</span></div>
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => void runNow()} disabled={busy} variant="primary">
@@ -111,7 +112,7 @@ export function BackupSettingsPage() {
             <Field label={tr('Copie del database da tenere')} error={saveErr?.field === 'backupKeep' && saveErr.text}><Input type="number" min={1} max={365} value={s.backupKeep} onChange={(e) => setS({ ...s, backupKeep: Number(e.target.value) })}  />
             </Field>
           </div>
-          <Field label={tr('Cartella di destinazione')} error={saveErr?.field === 'backupDir' && saveErr.text} hint={admin ? tr('Vuoto = cartella «backup» accanto all\'app; nella versione installata, «data_backup» accanto ai dati') : tr('La cambia solo un Amministratore: qui finiscono tutti i dati, con la chiave delle password.')} info={tr('Meglio un altro disco o una cartella sincronizzata (OneDrive, Google Drive): la copia sopravvive a un guasto del PC.')}><Input value={s.backupDir} readOnly={!admin} onChange={(e) => setS({ ...s, backupDir: e.target.value })} placeholder={tr('Es. D:\\CopieGestionale oppure una cartella sincronizzata nel cloud')} className={`font-mono ${admin ? '' : 'bg-slate-100'}`} />
+          <Field label={tr('Cartella di destinazione')} error={saveErr?.field === 'backupDir' && saveErr.text} hint={admin ? tr('Finché è vuota, le copie si fanno accanto ai dati.') : tr('La cambia solo un Amministratore: qui finiscono tutti i dati, con la chiave delle password.')} info={tr('Meglio un altro disco o una cartella sincronizzata (OneDrive, Google Drive): la copia sopravvive a un guasto del PC.')}><Input value={s.backupDir} readOnly={!admin} onChange={(e) => setS({ ...s, backupDir: e.target.value })} placeholder={tr('Es. D:\\CopieGestionale oppure una cartella sincronizzata nel cloud')} className={`font-mono ${admin ? '' : 'bg-slate-100'}`} />
           </Field>
           <p className="text-slate-700">{hasPortals ? tr('La copia contiene la chiave delle password dei portali: conservala in un posto sicuro.') : tr('La copia contiene la chiave delle password salvate: conservala in un posto sicuro.')}</p>
           {saveErr && !['backupKeep', 'backupDir'].includes(saveErr.field) && <div role="alert" className="text-rose-700 font-medium">{saveErr.text}</div>}

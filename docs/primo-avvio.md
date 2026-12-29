@@ -17,10 +17,10 @@ Una volta completati, o nascosti con *Nascondi*, i passi spariscono da *Oggi* su
 | Passo | Dove | È fatto quando |
 |---|---|---|
 | Primo agente | Configurazione → Impostazioni → Utenti → Nuovo utente | C'è un agente attivo, oppure hai scelto *Lavoro da solo* |
-| Dati dell'organizzazione | Configurazione → Impostazioni → Organizzazione | La *Ragione sociale mandataria* è scritta |
-| Copie di sicurezza | Configurazione → Impostazioni → Copie di sicurezza | La cartella è scelta, meglio se su un altro disco |
-| Fornitori | Configurazione → Mandati e portali → Fornitori | C'è almeno un fornitore |
-| Portale (solo con un connettore) | Configurazione → Mandati e portali → Agenzie | Il portale è abbinato a un'agenzia |
+| Nome dell'azienda | Configurazione → Impostazioni → Organizzazione | La *Ragione sociale mandataria* è scritta |
+| Primo fornitore | Configurazione → Mandati e portali → Fornitori | C'è almeno un fornitore |
+| Copie di sicurezza (facoltativo) | Configurazione → Impostazioni → Copie di sicurezza | La cartella è scelta, meglio se su un altro disco. Fino ad allora le copie si fanno accanto ai dati |
+| Portale (facoltativo, solo con un modulo acceso che lo legge) | Configurazione → Mandati e portali → Agenzie | Il portale è abbinato a un'agenzia |
 
 L'app parte senza fornitori, agenzie e portali. I fornitori si inseriscono in *Mandati e portali → Fornitori*, oppure mentre si scrive un'agenzia o un mandato: basta il nome. Le agenzie servono solo a chi lavora tramite loro.
 Un [modulo](../README.it.md#moduli) acceso aggiunge da sé i suoi fornitori: quelli che non servono si eliminano e non tornano.

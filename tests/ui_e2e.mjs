@@ -12,7 +12,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
 import { createDemoData } from '../scripts/dati-demo.mjs';
 import { openBrowser } from './browser.mjs';
-import { addDataPortal, addPortalModule, adminSession, APP, checker, fakeBillImages, fakeBillPdf, localDay, MODULES_ON, PAGES, removeData, requireServer, roleId, session, startOrderly, startServer, tempDataDir } from './helpers.mjs';
+import { addDataPortal, addPortalModule, adminSession, APP, checker, fakeBillImages, fakeBillPdf, localDay, MODULES_ON, PAGES, PORTAL_WORDS, removeData, requireServer, roleId, session, startOrderly, startServer, tempDataDir } from './helpers.mjs';
 import { fakeHeic } from './heic.mjs';
 
 const PASSWORD = 'AdminProva2027';
@@ -2962,6 +2962,33 @@ try {
         };
         const steps = () => p.eval("[...document.querySelectorAll('main nav a, main ol a')].map((x) => x.innerText.replace(/\\s+/g, ' ').trim()).join(' | ')");
         const closed = () => p.until("!document.querySelector('dialog[open]')", 'pannello chiuso');
+
+        // Pagina per pagina: nessun nome, indirizzo o cartella già scritto nei campi, e la parola «portale» solo in Moduli
+        const typed = "[...document.querySelectorAll('main input:not([type=checkbox], [type=radio], [type=hidden], [type=file]), main textarea')].map((e) => e.value.trim()).filter(Boolean)";
+        const [values, words] = [{}, []];
+        for (const url of PAGES) {
+          await p.goto(empty.base + url);
+          await p.eval("document.querySelectorAll('main button[aria-expanded=false]:not([aria-haspopup])').forEach((b) => b.click()); document.querySelectorAll('details').forEach((d) => { d.open = true; }); true");
+          await p.settled();
+          const written = await p.eval(typed);
+          if (written.length) values[url] = written;
+          if (url !== '/impostazioni/moduli') words.push(...(await p.eval(PORTAL_WORDS)).map((x) => `${url}: ${x}`));
+        }
+        const standard = {
+          '/offerte/modelli': ['SCHEDA UNIVERSALE RACCOLTA DATI LUCE & GAS', '1.0', 'Modulo universale di raccolta dati per le forniture di luce e gas.'],
+          '/impostazioni/organizzazione': ['120'], '/impostazioni/avvisi': ['465'], '/impostazioni/copie': ['14']
+        };
+        check(isDeepStrictEqual(values, standard), 'base vuota: nei campi solo i testi della scheda PDF e i numeri delle impostazioni', JSON.stringify(values));
+        check(words.length === 0, 'base vuota: nessuna pagina nomina un portale', words.join(' | '));
+        await p.goto(`${empty.base}/`);
+        await p.see('0 di 3 fatti');
+        const guide = await p.eval("document.querySelector('#primi-passi-elenco').innerText.replace(/\\s+/g, ' ')");
+        check(/Primo agente .*Nome dell'azienda .*Primo fornitore .*Copie di sicurezza · facoltativo/.test(guide) && await p.eval("document.title === 'Wattly' && !document.querySelector('.app-sidebar').innerText.includes('plurimandataria')"), 'base vuota: i passi necessari, poi le copie facoltative; in alto solo «Wattly»', guide);
+        await p.goto(`${empty.base}/impostazioni/copie`);
+        await p.see('Cartella da scegliere');
+        await p.click('button', 'Esegui copia ora');
+        await p.see('Copia completata');
+        check(fs.readdirSync(path.join(`${dir}_backup`, 'db')).length === 1, 'base vuota: senza una cartella scelta la pagina lo dice e la copia si fa accanto ai dati');
 
         await p.goto(`${empty.base}/strumenti/stati`);
         await p.see('Ancora nessuna affiliazione');

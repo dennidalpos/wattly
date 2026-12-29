@@ -272,7 +272,7 @@ try {
   const G = session(srv.base, 'SecTest/1.0');
   await G.login('agentesec', 'Provvisoria1', 'AgenteSec2027');
   const gs = (await G.call('GET', '/api/settings')).body.settings;
-  check(gs.backupDir === undefined && gs.orgName, 'agente: percorso di backup non visibile');
+  check(gs.backupDir === undefined && gs.orgName === '', 'agente: percorso di backup non visibile');
   check((await G.call('GET', '/api/audit')).status === 403, 'agente: registro negato');
 
   // Sessioni: nel database solo l'impronta del token, che da sola non fa entrare nessuno

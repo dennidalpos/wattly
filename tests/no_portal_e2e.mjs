@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { openBrowser } from './browser.mjs';
-import { addPortalModule, adminSession, APP, checker, localDay, MODULES_ON, PAGES, removeData, roleId, session, startOrderly, tempDataDir } from './helpers.mjs';
+import { addPortalModule, adminSession, APP, checker, localDay, MODULES_ON, PAGES, PORTAL_WORDS, removeData, roleId, session, startOrderly, tempDataDir } from './helpers.mjs';
 
 const PORT = 3447;
 const PASSWORD = 'AdminProva2027';
@@ -17,17 +17,6 @@ const sql = (run) => { const db = new DatabaseSync(path.join(DATA, 'wattly.db'))
 const USERS = ['admin', 'agente', 'ufficio'];
 /** Moduli è la pagina che lo può nominare: dice che cosa porta un modulo. */
 const WITHOUT = PAGES.filter((p) => p !== '/impostazioni/moduli');
-/** Tutto ciò che la pagina scrive, anche nei menu chiusi, nei suggerimenti e nei campi: le frasi con la parola. */
-const WORDS = `(() => {
-  const found = new Set();
-  const keep = (text) => { for (const m of String(text || '').replace(/\\s+/g, ' ').matchAll(/.{0,50}portal[ei].{0,30}/gi)) found.add(m[0].trim()); };
-  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  while (walk.nextNode()) if (!walk.currentNode.parentElement.closest('script, style')) keep(walk.currentNode.textContent);
-  for (const e of document.querySelectorAll('*')) for (const a of ['title', 'aria-label', 'placeholder', 'alt']) keep(e.getAttribute(a));
-  for (const e of document.querySelectorAll('input, textarea')) keep(e.value);
-  keep(document.title);
-  return [...found];
-})()`;
 const INVITE = "/Collega il tuo account|Collega il portale/.test(__t.text())";
 
 const portal = addPortalModule(DATA, { name: 'Portale Nascosto', config: { schedule: { enabled: true, hour: 6 } } });
@@ -79,7 +68,7 @@ try {
   check(invited.length === 0, 'modulo acceso: Oggi non invita a collegarsi, lo fa I miei accessi', invited.join());
   const on = await pageOf('agente');
   await on.goto(`${srv.base}/pratiche/portale`);
-  check(await on.eval("location.pathname") === '/pratiche/portale' && (await on.eval(WORDS)).length > 0, 'modulo acceso: Stato sul portale c\'è');
+  check(await on.eval("location.pathname") === '/pratiche/portale' && (await on.eval(PORTAL_WORDS)).length > 0, 'modulo acceso: Stato sul portale c\'è');
   await on.goto(`${srv.base}/mandati/accessi`);
   check(await on.eval("location.pathname === '/mandati/accessi' && __t.text().includes('Portale Nascosto') && !!document.querySelector('main input[type=password]')"), 'modulo acceso: l\'account si collega da I miei accessi');
   const totals = async (s) => { const { totals: t, byMonth } = (await s.call('GET', '/api/portal/commissions')).body; return JSON.stringify([t, byMonth]); };
@@ -104,7 +93,7 @@ try {
       // Le sezioni chiuse del menu e della pagina scrivono le loro voci solo aperte
       await p.eval("document.querySelectorAll('.app-sidebar nav button[aria-expanded=false], main button[aria-expanded=false]:not([aria-haspopup])').forEach((b) => b.click()); document.querySelectorAll('details').forEach((d) => { d.open = true; }); true");
       await p.settled();
-      const words = await p.eval(WORDS);
+      const words = await p.eval(PORTAL_WORDS);
       const over = await p.eval('document.documentElement.scrollWidth - document.documentElement.clientWidth');
       if (words.length || p.errors.length || over > 1) bad.push(`${url}: ${[...words, ...p.errors, ...(over > 1 ? [`più larga di ${over} px`] : [])].join(' | ')}`);
     }
@@ -114,11 +103,11 @@ try {
     check(await p.eval('location.pathname') !== '/pratiche/portale', `${name}: l'indirizzo di Stato sul portale porta altrove`);
     await p.press('k', { ctrl: true });
     await p.until("!!document.querySelector('dialog[open] input')", 'ricerca aperta');
-    const empty = await p.eval(WORDS);
+    const empty = await p.eval(PORTAL_WORDS);
     await p.eval("document.querySelector('dialog[open] input').focus(); true");
     await p.cmd('Input.insertText', { text: 'stato sul' });
     await p.settled();
-    const all = await p.eval(WORDS);
+    const all = await p.eval(PORTAL_WORDS);
     check([...empty, ...all].length === 0, `${name}: la ricerca non lo propone`, [...empty, ...all].join(' | '));
   }));
 } catch (e) {

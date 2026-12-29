@@ -23,6 +23,18 @@ export const PAGES = [
   '/impostazioni/trasferimenti', '/impostazioni/moduli', '/impostazioni/copie', '/impostazioni/registro', '/impostazioni/riferimenti', '/impostazioni/crediti'
 ];
 
+/** Tutto ciò che la pagina scrive, anche nei menu chiusi, nei suggerimenti e nei campi: le frasi con la parola «portale». */
+export const PORTAL_WORDS = `(() => {
+  const found = new Set();
+  const keep = (text) => { for (const m of String(text || '').replace(/\\s+/g, ' ').matchAll(/.{0,50}portal[ei].{0,30}/gi)) found.add(m[0].trim()); };
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) if (!walk.currentNode.parentElement.closest('script, style')) keep(walk.currentNode.textContent);
+  for (const e of document.querySelectorAll('*')) for (const a of ['title', 'aria-label', 'placeholder', 'alt']) keep(e.getAttribute(a));
+  for (const e of document.querySelectorAll('input, textarea')) keep(e.value);
+  keep(document.title);
+  return [...found];
+})()`;
+
 /** Oggi sull'orologio del PC, o `n` giorni più in là: AAAA-MM-GG, come il gestionale (shared/src/local-day.ts). */
 export function localDay(n = 0) {
   const now = new Date();

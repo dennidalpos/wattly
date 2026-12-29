@@ -402,6 +402,12 @@ const MIGRATIONS: Migration[] = [
       for (const [table, column] of [['agencies', 'website'], ['suppliers', 'module_id'], ['portals', 'module_id']]) {
         if (!(sqlite.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).some((c) => c.name === column)) sqlite.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`);
       }
+      // Il tipo di portale lo dice sempre il modulo: via il valore già scritto. SQLite non cambia il predefinito di una colonna, e rifare la tabella
+      // cancellerebbe gli accessi collegati. Si fa anche su una base nuova: le colonne restano nello stesso ordine
+      sqlite.exec(`ALTER TABLE portals ADD COLUMN adapter_new TEXT NOT NULL DEFAULT '';
+        UPDATE portals SET adapter_new = adapter;
+        ALTER TABLE portals DROP COLUMN adapter;
+        ALTER TABLE portals RENAME COLUMN adapter_new TO adapter`);
       // Vuoto = inserito a mano. I fornitori del vecchio catalogo non dicono da dove vengono: si riconoscono alla prima accensione (module-rules.ts)
       sqlite.exec(`UPDATE suppliers SET module_id = (SELECT o.module_id FROM supplier_module_rules o WHERE o.supplier_id = suppliers.id) WHERE module_id IS NULL;
         UPDATE portals SET module_id = (SELECT m.id FROM modules m WHERE json_extract(m.contents_json, '$.portal') = portals.adapter ORDER BY m.enabled DESC, m.enabled_at LIMIT 1) WHERE module_id IS NULL`);

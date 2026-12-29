@@ -51,8 +51,10 @@ test('cliente, fornitura e pratica: si continua sulla riga a cui manca meno', ()
 
 test('amministratore: app vuota tutta da fare, senza agenti se lavora da solo', () => {
   const empty = { agencyName: '', backupDir: '', suppliers: 0, portals: 0, linkedPortals: 0, agents: 0, worksAlone: false };
-  assert.deepEqual(adminSteps(empty).map((s) => `${s.key}:${s.state}`), ['agente:daFare', 'organizzazione:daFare', 'copie:daFare', 'fornitori:daFare']);
+  assert.deepEqual(adminSteps(empty).map((s) => `${s.key}:${s.state}`), ['agente:daFare', 'organizzazione:daFare', 'fornitori:daFare', 'copie:facoltativo']);
   assert.deepEqual(adminSteps({ agencyName: 'PROVA', backupDir: 'X', suppliers: 1, portals: 1, linkedPortals: 0, agents: 0, worksAlone: true }).map((s) => s.state), ['fatto', 'fatto', 'fatto', 'fatto', 'facoltativo']);
+  // Copie e portale non tengono aperta la preparazione
+  assert.equal(openSteps(adminSteps({ ...empty, agencyName: 'PROVA', suppliers: 1, portals: 1, worksAlone: true })), 0);
 });
 
 test('completati una volta: un dato che manca non li riapre, i dati di base spariti sì', () => {
