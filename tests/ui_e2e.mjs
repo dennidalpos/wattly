@@ -12,7 +12,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
 import { createDemoData } from '../scripts/dati-demo.mjs';
 import { openBrowser } from './browser.mjs';
-import { addDataPortal, addPortalModule, adminSession, APP, checker, fakeBillImages, fakeBillPdf, localDay, MODULES_ON, PAGES, PORTAL_WORDS, removeData, requireServer, roleId, session, startOrderly, startServer, tempDataDir } from './helpers.mjs';
+import { addDataPortal, addPortalModule, adminSession, APP, checker, fakeBillImages, fakeBillPdf, localDay, MODULES_ON, PAGES, PARTS, PORTAL_WORDS, removeData, requireServer, roleId, session, startOrderly, startServer, tempDataDir } from './helpers.mjs';
 import { fakeHeic } from './heic.mjs';
 
 const PASSWORD = 'AdminProva2027';
@@ -82,7 +82,7 @@ async function tour(page, pages, label) {
     })`);
     const why = [
       page.errors.length && `errori: ${page.errors[0].slice(0, 200)}`, s.broken && 'pagina di errore', !s.title && 'senza titolo',
-      s.path !== url && `porta a ${s.path}`, s.wide > 1 && `più larga di ${s.wide} px`
+      s.path !== url.split('?')[0] && `porta a ${s.path}`, s.wide > 1 && `più larga di ${s.wide} px`
     ].filter(Boolean);
     if (why.length) bad.push(`${url} (${why.join(', ')})`);
   }
@@ -194,7 +194,7 @@ try {
   browser = await openBrowser();
   const contracts = async () => (await A.call('GET', '/api/contracts')).body.contracts;
 
-  const allPages = [...PAGES, ...['', '/utenze', '/pratiche', '/cronologia', '/allegati'].map((t) => `/clienti/${clients[0].id}${t}`)];
+  const allPages = [...PAGES, ...PARTS, ...['', '/utenze', '/pratiche', '/cronologia', '/allegati'].map((t) => `/clienti/${clients[0].id}${t}`)];
 
   await Promise.all([
     // Giro delle pagine diviso in due metà per formato, che si aprono insieme
@@ -521,13 +521,21 @@ try {
       check(true, 'ricerca: da un cliente alla pratica di un altro');
       await p.press('Escape');
       await p.until("!document.querySelector('dialog[open]')", 'pannello chiuso');
-      // Pagine, e nessun risultato
+      // Pagine, anche una parte di una pagina, e nessun risultato
       await p.press('k', { ctrl: true });
+      for (const [text, page, at] of [['raccolta dati', 'Scheda raccolta dati', '/offerte/moduli?modulo=scheda'], ['piani portale', 'Piani dal portale', '/provvigioni/piani#portale']]) {
+        await p.fill('Cerca nel gestionale', text);
+        await p.until(`document.querySelector('dialog [role=option]')?.textContent.startsWith('${page}')`, `${page} trovata`);
+        await p.eval("document.querySelector('dialog [role=option]').click()");
+        await p.until(`location.pathname + location.search + location.hash === '${at}' && !document.querySelector('dialog[open]')`, `${page} aperta`);
+        await p.settled();
+        await p.press('k', { ctrl: true });
+      }
       await p.fill('Cerca nel gestionale', 'registro');
       await p.until("document.querySelector('dialog [role=option]')?.textContent.startsWith('Registro attività')", 'pagina trovata');
       await p.fill('Cerca nel gestionale', 'zzz niente');
       await p.see('Nessun risultato per «zzz niente».');
-      check(p.errors.length === 0, 'ricerca: pagine del gestionale, nessun risultato spiegato', p.errors[0]);
+      check(p.errors.length === 0, 'ricerca: pagine del gestionale e loro parti, nessun risultato spiegato', p.errors[0]);
     }),
 
     group('Dati del portale', async () => {
@@ -541,7 +549,7 @@ try {
       await p.click('button', 'KO');
       await p.until("document.querySelectorAll('main tbody tr td:first-child .font-semibold').length === 15", 'solo le KO');
       check(await p.eval("__t.text().includes('prima: In lavorazione')"), 'pratiche del portale: elenco, filtro KO e stato precedente', await rows());
-      await p.goto(`${srv.base}/provvigioni/piani/portale`);
+      await p.goto(`${srv.base}/provvigioni/piani`);
       const mandante = `document.querySelector('select[aria-label="Fornitore"]')`;
       await p.until(`!!${mandante}`, 'mandanti dei piani');
       await p.eval(`__t.choose(${mandante}, 'Mandante Uno')`);
@@ -552,7 +560,7 @@ try {
       await p.goto(`${srv.base}/provvigioni/riepilogo`);
       await p.eval(`Promise.all([['gestore', 'Mandante Sparito'], ['profilo', 'Profilo Sparito']].map(([k, value]) =>
         fetch('/api/preferences/filter.commissions.' + k, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value }) })))`);
-      await p.goto(`${srv.base}/provvigioni/piani/portale`);
+      await p.goto(`${srv.base}/provvigioni/piani`);
       await p.until(`${mandante}?.value === 'Mandante Due'`, 'primo mandante al posto di quello sparito');
       check(await p.eval(`document.querySelector('select[aria-label="Profilo"]').value === '' && __t.text().includes('Offerta 3')`), 'piani dal portale: mandante e profilo ricordati ma spariti non svuotano la tabella');
       // Tabelle interne: le colonne scelte restano dopo il ricaricamento
@@ -567,6 +575,68 @@ try {
       await p.goto(`${srv.base}/provvigioni/riepilogo`);
       const after = await heads();
       check(before.includes('KO') && !after.includes('KO') && after.includes('Fornitore'), 'Riepilogo: colonne scelte ricordate', `${before} → ${after}`);
+    }),
+
+    group('Piani e azioni degli elenchi', async () => {
+      await A.call('POST', '/api/users', { username: 'capoazioni', password: 'AgenteProva2027', fullName: 'Capo Azioni', roleId: await roleId(A, 'admin') });
+      for (const [username, role] of [['agenteazioni', 'agent'], ['ufficioazioni', 'backoffice']]) await A.call('POST', '/api/users', { username, password: 'AgenteProva2027', fullName: username, roleId: await roleId(A, role) });
+      for (const username of ['capoazioni', 'agenteazioni', 'ufficioazioni']) {
+        await session(srv.base, 'UiTest/1.0').login(username, 'AgenteProva2027', PASSWORD);
+        const bad = [];
+        for (const [width, mobile] of [[1280, false], [375, true]]) {
+          const p = await controlledPage(username, { width, height: 780, mobile });
+          const head = "[...document.querySelector('main h1').parentElement.parentElement.parentElement.querySelectorAll('a, button')].filter((x) => x.checkVisibility() && !x.closest('[popover]')).map((x) => x.getAttribute('aria-label') || x.textContent.trim()).join()";
+          const wide = "Math.max(document.documentElement.scrollWidth, ...[...document.querySelectorAll('main h1 ~ *, main button, main a')].filter((x) => x.checkVisibility() && x.closest('.contents')).map((x) => x.getBoundingClientRect().right)) - innerWidth > 1";
+          for (const [url, label, to, wanted] of [
+            ['/clienti', 'Importa', '/impostazioni/dati/importa', mobile ? 'Altre azioni,Da bolletta,Nuovo cliente' : 'Importa,Esporta,Da bolletta,Nuovo cliente'],
+            ['/pratiche', 'Aggiorna stati', '/impostazioni/dati/stati', 'Aggiorna stati,Esporta']
+          ]) {
+            await p.goto(srv.base + url);
+            const shown = await p.eval(head);
+            if (shown !== wanted) bad.push(`${url} a ${width} px: ${shown}`);
+            if (await p.eval(wide)) bad.push(`${url} a ${width} px: scorre di lato`);
+            const folded = shown.startsWith('Altre azioni');
+            await p.click('button', folded ? 'Altre azioni' : 'Esporta');
+            await p.until("!!__t.button('Esporta in Excel') && !!__t.button('Esporta in CSV')", 'formati da scaricare');
+            if (await p.eval("(() => { const r = document.querySelector('main [popover]:popover-open').getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + 1; })()")) bad.push(`${url} a ${width} px: menu fuori dallo schermo`);
+            if (!folded) await p.press('Escape');
+            await p.click('link', label);
+            await p.until(`location.pathname === '${to}'`, `${label}: pagina aperta`);
+            await p.settled();
+            if (await p.eval("/Pagina non trovata|Non puoi aprire/.test(__t.text())")) bad.push(`${to}: non si apre`);
+          }
+          // Piani: una pagina sola, divisa per origine
+          await p.goto(`${srv.base}/provvigioni/piani`);
+          const titles = () => p.eval("[...document.querySelectorAll('main h2')].map((x) => x.textContent).join()");
+          if (await titles() !== 'Piani scritti a mano,Piani dal portale') bad.push(`Piani a ${width} px: ${await titles()}`);
+          if (await p.eval(wide)) bad.push(`Piani a ${width} px: scorre di lato`);
+          if (p.errors.length) bad.push(p.errors[0]);
+        }
+        check(bad.length === 0, `${username}: Importa, Aggiorna stati ed Esporta dagli elenchi e i piani per origine, su PC e a 375 px`, bad.join('; '));
+      }
+      // Una parte che non si carica non nasconde l'altra
+      const p = await controlledPage('capoazioni');
+      const seen = async (fail) => {
+        await p.goto(`${srv.base}/provvigioni/riepilogo`);
+        await p.eval(`window.__fail = ${fail}; true`);
+        await p.click('link', 'Piani');
+        await p.until("document.querySelectorAll('main h2').length === 2 && !!__t.button('Riprova')", 'una parte in errore');
+        await p.settled();
+        const parts = await p.eval("[...document.querySelectorAll('main h2')].map((h) => h.textContent + ': ' + (h.closest('section').textContent.includes('Errore di prova') ? 'errore' : 'letta')).join()");
+        await p.eval('window.__fail = null; true');
+        await p.click('button', 'Riprova');
+        await p.until("!__t.text().includes('Errore di prova')", 'caricata con Riprova');
+        return parts;
+      };
+      const failed = [await seen('/commission-plans/'), await seen('/portal.commissions/')];
+      check(failed.join(' | ') === 'Piani scritti a mano: errore,Piani dal portale: letta | Piani scritti a mano: letta,Piani dal portale: errore', 'Piani: una parte che non si carica lo dice e lascia in uso l\'altra', failed.join(' | '));
+      // Dallo spazio di un'agenzia si arriva alla parte del portale, in vista anche se quella sopra è lunga
+      await p.size(1280, 420);
+      await p.goto(`${srv.base}/provvigioni/piani#portale`);
+      await p.see('Offerta');
+      const top = await p.eval("(() => { const r = [...document.querySelectorAll('main h2')].find((h) => h.textContent === 'Piani dal portale').getBoundingClientRect(); return [Math.round(r.top), r.top >= 0 && r.bottom <= innerHeight].join(); })()");
+      check(top.endsWith('true'), 'Piani: il collegamento alla parte del portale la porta in vista', top);
+      check(p.errors.length === 0, 'Piani: nessun errore JavaScript', p.errors[0]);
     }),
 
     group('Allegati', async () => {
@@ -923,7 +993,7 @@ try {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'admin', PASSWORD);
       const [one, two] = clients.filter((x) => x.clientType === 'PRIVATE').slice(3, 5);
-      await p.goto(`${srv.base}/offerte/moduli/scheda?clientId=${one.id}`);
+      await p.goto(`${srv.base}/offerte/moduli?modulo=scheda&clientId=${one.id}`);
       const value = (label) => p.eval(`__t.field(${JSON.stringify(label)})?.value`);
       // Per nome si troverebbe la casella "Cliente vulnerabile"
       const list = `document.querySelector('select[aria-label="Cliente"]')`;
@@ -966,7 +1036,7 @@ try {
       fs.writeFileSync(sheet, (await A.call('POST', '/api/pdf-forms/generate', { mode: 'privati', values: { cognome: 'TIENE', nome: 'PROVA' }, checkboxes: { contatto_porta: true, rinuncia_ripensamento: true } })).body);
       const radios = "[...document.querySelectorAll('main input[type=radio]')].map((r) => r.parentElement.textContent + (r.checked ? '*' : '')).join(' | ')";
       const load = async () => {
-        await p.goto(`${srv.base}/offerte/moduli/scheda`);
+        await p.goto(`${srv.base}/offerte/moduli?modulo=scheda`);
         await p.until("!!document.querySelector('main input[type=file]')", 'pagina del modulo');
         await p.upload('main input[type=file]', [sheet]);
         await p.until(`${radios}.length > 0`, 'scelta tra modulo e scheda', 60000);
@@ -987,7 +1057,7 @@ try {
       check((await own()) === 'PORTA_A_PORTA true', 'scelti i valori del modulo: passano sulla scheda', await own());
       await p.until(`${radios} === ''`, 'niente più differenze');
       // Due clienti scelti di fila: restano i dati dell'ultimo
-      await p.goto(`${srv.base}/offerte/moduli/scheda`);
+      await p.goto(`${srv.base}/offerte/moduli?modulo=scheda`);
       await p.until(`[...(${list}?.options || [])].some((o) => o.value === '${two.id}')`, 'elenco clienti');
       await p.eval(`__t.choose(${list}, '${one.id}')`);
       await p.eval(`__t.choose(${list}, '${two.id}')`);
@@ -1134,7 +1204,7 @@ try {
       const hint = "[...document.querySelectorAll('main p')].find((x) => x.textContent.includes('valgono per questo modulo'))";
       const hints = [];
       for (const q of ['', `&pratica=${(await card()).contracts[0].id}`]) {
-        await p.goto(`${srv.base}/offerte/moduli/scheda?clientId=${id}${q}`);
+        await p.goto(`${srv.base}/offerte/moduli?modulo=scheda&clientId=${id}${q}`);
         await p.until("__t.field('Cognome')?.value === 'CANCELLARE'", 'modulo del cliente');
         await p.settled();
         hints.push(await p.eval(`!!${hint}`));
@@ -1181,7 +1251,7 @@ try {
       const ends = (contactType, signDate = localDay(-20)) => withdrawalPeriod({ clientType: 'PRIVATE', contactType, signDate, status: 'ATTIVO' }).lastDay.split('-').reverse().join('/');
       const note = () => p.eval(`[...${panel}.querySelectorAll('p')].map((x) => x.textContent).filter((x) => /ripens/i.test(x)).join(' ')`);
       const sheet = await p.eval("[...document.querySelectorAll('main a')].find((x) => x.textContent.includes('Scheda raccolta dati'))?.getAttribute('href')");
-      check(sheet === `/offerte/moduli/scheda?clientId=${id}&pratica=${(await card()).contracts[0].id}`, 'pratica in bozza: la Scheda raccolta dati si apre con i suoi valori', sheet);
+      check(sheet === `/offerte/moduli?modulo=scheda&clientId=${id}&pratica=${(await card()).contracts[0].id}`, 'pratica in bozza: la Scheda raccolta dati si apre con i suoi valori', sheet);
       const notes = [await note()];
       const early = 'L\'esecuzione anticipata non toglie il ripensamento: il diritto resta finché il contratto non è stato eseguito del tutto.';
       await p.choose('Richiesta di esecuzione anticipata', '1');
@@ -1685,7 +1755,7 @@ try {
     group('Colori', async () => {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'colori', PASSWORD);
-      const pages = ['/', '/clienti', '/pratiche/scadenze', '/pratiche', '/provvigioni/riepilogo', '/provvigioni', '/fornitori/mandati', '/fornitori', '/impostazioni/profilo/preferenze', '/impostazioni/dati/registro', `/clienti/${clients[0].id}`, `/clienti/${clients[0].id}/pratiche`];
+      const pages = ['/', '/clienti', '/pratiche/scadenze', '/pratiche', '/provvigioni/riepilogo', '/provvigioni', '/provvigioni/piani', '/offerte/moduli', '/offerte/moduli?modulo=scheda', '/fornitori/mandati', '/fornitori', '/impostazioni/profilo/preferenze', '/impostazioni/dati/registro', `/clienti/${clients[0].id}`, `/clienti/${clients[0].id}/pratiche`];
       for (const [theme, label] of [['light', 'chiaro'], ['dark', 'scuro'], ['contrast', 'alto contrasto']]) {
         await p.eval(`fetch('/api/preferences/ui.theme', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value: '${theme}' }) }).then((r) => r.status)`);
         await p.goto(srv.base);
@@ -1979,11 +2049,11 @@ try {
         `${offered}.includes(${JSON.stringify(agents[1].label)}) && !${offered}.includes(${JSON.stringify(agents[0].label)})`);
 
       // Codice fiscale: se la ricerca del comune non riesce lo si dice
-      for (const [label, url] of [['scheda cliente', `/clienti/${made[0].id}`], ['scheda raccolta dati', '/offerte/moduli/scheda']]) {
+      for (const [label, url] of [['scheda cliente', `/clienti/${made[0].id}`], ['scheda raccolta dati', '/offerte/moduli?modulo=scheda']]) {
         for (const button of ['Ricava i dati di nascita', 'Calcola']) {
           await p.goto(srv.base + url);
           await p.eval('window.__fail = /comuni/; true');
-          if (button === 'Calcola' && url === '/offerte/moduli/scheda') {
+          if (button === 'Calcola' && url === '/offerte/moduli?modulo=scheda') {
             await p.fill('Comune di nascita', 'Mantova');
           } else await p.fill('Codice fiscale', 'RSSMRA80A01F205X');
           await p.click('button', button);
@@ -2696,7 +2766,7 @@ try {
       };
       const preview = async () => { await open(`${card}/allegati`)(); await p.click('button', 'Anteprima altro-scarico.pdf'); await p.until("!!document.querySelector('dialog[open]')", 'anteprima aperta'); };
       const moduleRow = () => p.eval("[...[...document.querySelectorAll('main tbody tr')].find((r) => r.textContent.includes('fonte-scarico.csv')).querySelectorAll('button')].find((b) => b.textContent.trim() === 'Scarica').click()");
-      const exportMenu = async () => { await open('/pratiche')(); await p.click('button', 'Esporta'); };
+      const exportMenu = async (url = '/pratiche') => { await open(url)(); await p.click('button', 'Esporta'); };
       const rules = async () => { await open('/fornitori')(); await p.click('button', 'Fonte Scarico'); };
       const downloads = [
         ['riquadro allegati', open(card), press('Scarica documento-scarico.pdf'), 'documento-scarico.pdf'],
@@ -2704,14 +2774,16 @@ try {
         ['fascicolo ZIP', open(`${card}/allegati`), press('Scarica tutto (ZIP)'), `Fascicolo_${cl.id}.zip`],
         ['anteprima', preview, press('Scarica'), 'altro-scarico.pdf'],
         ['file del messaggio', contact, () => p.click('link', 'Apri WhatsApp'), 'altro-scarico.pdf'],
-        ['pratiche in Excel', exportMenu, press('Esporta in Excel'), 'wattly_export.xlsx'],
-        ['pratiche in CSV', exportMenu, press('Esporta in CSV'), 'wattly_scadenze.csv'],
+        ['pratiche in Excel', () => exportMenu(), press('Esporta in Excel'), 'wattly_export.xlsx'],
+        ['clienti in Excel', () => exportMenu('/clienti'), press('Esporta in Excel'), 'wattly_export.xlsx'],
+        ['clienti in CSV', () => exportMenu('/clienti'), press('Esporta in CSV'), 'wattly_scadenze.csv'],
+        ['pratiche in CSV', () => exportMenu(), press('Esporta in CSV'), 'wattly_scadenze.csv'],
         ['Esporta, Excel', open('/impostazioni/dati/esporta'), press('Excel (.xlsx)'), 'wattly_export.xlsx'],
         ['Esporta, CSV', open('/impostazioni/dati/esporta'), press('CSV'), 'wattly_scadenze.csv'],
         ['documento in Modulistica', open('/offerte'), moduleRow, 'fonte-scarico.csv'],
         ['fonte delle regole', rules, press('fonte-scarico.csv'), 'fonte-scarico.csv'],
         ['PDF vuoto nei modelli', open('/impostazioni/azienda/modelli'), press('Scarica PDF vuoto (Privati)'), 'modulo-privati-vuoto-v3.pdf'],
-        ['PDF vuoto nella scheda dati', open('/offerte/moduli/scheda'), press('Scarica PDF vuoto (Privati)'), 'modulo-privati-vuoto-v3.pdf'],
+        ['PDF vuoto nella scheda dati', open('/offerte/moduli?modulo=scheda'), press('Scarica PDF vuoto (Privati)'), 'modulo-privati-vuoto-v3.pdf'],
         ['database', open('/impostazioni/dati/copie'), press('Scarica il database su questo PC'), 'wattly.db']
       ];
       for (const [label, show, go, name] of downloads) {
@@ -2992,7 +3064,7 @@ try {
         // Pagina per pagina: nessun nome, indirizzo o cartella già scritto nei campi, e la parola «portale» solo in Moduli
         const typed = "[...document.querySelectorAll('main input:not([type=checkbox], [type=radio], [type=hidden], [type=file]), main textarea')].map((e) => e.value.trim()).filter(Boolean)";
         const [values, words] = [{}, []];
-        for (const url of PAGES) {
+        for (const url of [...PAGES, ...PARTS]) {
           await p.goto(empty.base + url);
           await p.eval("document.querySelectorAll('main button[aria-expanded=false]:not([aria-haspopup])').forEach((b) => b.click()); document.querySelectorAll('details').forEach((d) => { d.open = true; }); true");
           await p.settled();
@@ -3006,6 +3078,9 @@ try {
         };
         check(isDeepStrictEqual(values, standard), 'base vuota: nei campi solo i testi della scheda PDF e i numeri delle impostazioni', JSON.stringify(values));
         check(words.length === 0, 'base vuota: nessuna pagina nomina un portale', words.join(' | '));
+        await p.goto(`${empty.base}/provvigioni/piani#portale`);
+        const plans = await p.eval("[...document.querySelectorAll('main h2')].map((x) => x.textContent).join()");
+        check(plans === 'Piani scritti a mano', 'Piani senza un modulo con un portale: solo quelli scritti a mano', plans);
         await p.goto(`${empty.base}/`);
         await p.see('0 di 3 fatti');
         const guide = await p.eval("document.querySelector('#primi-passi-elenco').innerText.replace(/\\s+/g, ' ')");
@@ -3270,6 +3345,7 @@ try {
         await answer('/\\/api\\/pda\\/templates$/', `() => (${JSON.stringify({ templates: [model('luce', ['LUCE']), model('gas', ['GAS']), model('dual', ['LUCE', 'GAS'])] })})`);
         await answer('/\\/api\\/pda\\/context\\//', `(x) => ({ ...x, affiliations: ${JSON.stringify({ [supplier.slug]: agencies.map((a) => ({ key: `a:${a.id}`, name: a.name })) })} })`);
         const client = (await E.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'DUE', nome: 'FORNITURE' })).body.client;
+        const second = (await E.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'ALTRA', nome: 'PERSONA' })).body.client;
         const points = [];
         for (const [commodity, code] of [['LUCE', 'IT001E11112222'], ['LUCE', 'IT001E33334444'], ['GAS', '00881111222233'], ['GAS', '00883333444455']]) points.push((await E.call('POST', '/api/supply-points', { clientId: client.id, commodity, code })).body.supplyPoint.id);
         const contractOf = async (x) => (await E.call('POST', '/api/contracts', { clientId: client.id, supplierId: supplier.id, mandateId: mandates[0].id, status: 'BOZZA', offerName: 'Offerta Prova', ...x })).body.contract.id;
@@ -3311,6 +3387,76 @@ try {
         for (let i = 0; i < 31; i++) await contractOf({ commodity: 'LUCE' });
         const older = await shown(gas);
         check(older === `1,auto,${points[3]}`, 'PDA di una pratica con più di 30 pratiche dopo: modulo e fornitura sono i suoi', older);
+
+        // Moduli da compilare: PDA e Scheda sono due viste dello stesso indirizzo, con lo stesso cliente e la stessa pratica
+        const forms = "document.querySelector('main nav[aria-label=\"Quale modulo compilare\"]')";
+        const at = () => p.eval(`[location.search, [...${forms}.querySelectorAll('a')].map((a) => (a.getAttribute('aria-current') ? '*' : '') + a.firstChild.textContent).join('/')].join(' ')`);
+        const ask = "!!document.querySelector('dialog[role=alertdialog]')";
+        const sheetReady = "!!document.querySelector('main select[aria-label=\"Cliente\"]') && __t.field('Cognome')?.value === 'DUE'";
+        const pdaReady = "!!document.querySelector('input[name=pda]:checked') && __t.field('Cognome')?.value === 'DUE'";
+        const refuse = async (what) => {
+          await p.until(ask, `domanda: ${what}`);
+          await p.click('button', 'Annulla');
+          await p.until(`!(${ask})`, 'domanda chiusa');
+        };
+        for (const [width, mobile] of [[1280, false], [375, true]]) {
+          await p.size(width, 800, 1, mobile);
+          await p.goto(`${own.base}/offerte/moduli?clientId=${client.id}&pratica=${power}`);
+          await p.until(pdaReady, 'PDA dal suo indirizzo');
+          const seen = [await at()];
+          await p.click('link', 'Scheda raccolta dati');
+          await p.until(sheetReady, 'Scheda con lo stesso cliente');
+          await p.settled();
+          seen.push(await at(), await p.eval("document.querySelector('main select[aria-label=\"Cliente\"]').value"), await p.eval("__t.text().includes('valgono per questo modulo')"));
+          await p.goto(`${own.base}/offerte/moduli?modulo=scheda&clientId=${client.id}&pratica=${power}`);
+          await p.until(sheetReady, 'Scheda dal suo indirizzo');
+          await p.settled();
+          seen.push(await at());
+          // Modifiche nella Scheda: cambiando modulo, dalla scelta in alto o con Indietro, si chiede prima
+          await p.fill('Nome', 'CAMBIATO');
+          await p.click('link', 'PDA precompilate');
+          await refuse('dalla Scheda alla PDA');
+          await p.eval('history.back(); true');
+          await refuse('Indietro dalla Scheda');
+          check(await p.eval("__t.field('Nome').value === 'CAMBIATO'"), `Moduli a ${width} px: rinunciando a cambiare le modifiche alla Scheda restano`);
+          await p.click('link', 'PDA precompilate');
+          await p.click('button', 'Esci senza salvare');
+          await p.until(pdaReady, 'PDA con lo stesso cliente');
+          await p.settled();
+          seen.push(await at());
+          check(seen.join(' | ') === [
+            `?clientId=${client.id}&pratica=${power} *PDA precompilate/Scheda raccolta dati`, `?modulo=scheda&clientId=${client.id}&pratica=${power} PDA precompilate/*Scheda raccolta dati`, client.id, true,
+            `?modulo=scheda&clientId=${client.id}&pratica=${power} PDA precompilate/*Scheda raccolta dati`, `?clientId=${client.id}&pratica=${power} *PDA precompilate/Scheda raccolta dati`
+          ].join(' | '), `Moduli a ${width} px: ognuno si apre dal suo indirizzo e passando dall'uno all'altro cliente e pratica restano`, seen.join(' | '));
+          // Correzioni scritte nella PDA: cambiando modulo o cliente si chiede prima
+          await p.fill('Cellulare', '3330001122');
+          await p.click('link', 'Scheda raccolta dati');
+          await refuse('dalla PDA alla Scheda');
+          await p.fill('Cerca clienti', 'ALTRA');
+          await p.click('button', 'ALTRA');
+          await refuse('altro cliente nella PDA');
+          check(await p.eval(`__t.field('Cellulare').value === '3330001122' && location.search.includes('clientId=${client.id}&')`), `Moduli a ${width} px: rinunciando a cambiare le correzioni della PDA restano`);
+          await p.fill('Cerca clienti', 'ALTRA');
+          await p.click('button', 'ALTRA');
+          await p.click('button', 'Esci senza salvare');
+          await p.until("__t.field('Cognome')?.value === 'ALTRA'", 'PDA di un altro cliente');
+          // Il cliente cambiato qui resta anche nell'altro modulo, senza la pratica del primo
+          await p.click('link', 'Scheda raccolta dati');
+          await p.until("!!document.querySelector('main select[aria-label=\"Cliente\"]') && __t.field('Cognome')?.value === 'ALTRA'", 'Scheda di un altro cliente');
+          await p.settled();
+          const moved = await at();
+          // E un cliente scelto nella Scheda si ritrova nella PDA; Indietro torna alla Scheda con lui
+          await p.eval(`__t.choose(document.querySelector('main select[aria-label="Cliente"]'), '${client.id}')`);
+          await p.until(sheetReady, 'cliente cambiato nella Scheda');
+          await p.settled();
+          await p.click('link', 'PDA precompilate');
+          await p.until(pdaReady, 'PDA del cliente scelto nella Scheda');
+          await p.eval('history.back(); true');
+          await p.until(sheetReady, 'Indietro: di nuovo la Scheda con il suo cliente');
+          check(moved === `?modulo=scheda&clientId=${second.id} PDA precompilate/*Scheda raccolta dati` && await p.eval('location.search') === `?modulo=scheda&clientId=${client.id}`, `Moduli a ${width} px: il cliente cambiato in uno resta nell'altro, anche con Indietro`, moved);
+          const wide = await p.eval(`(() => { const r = [...${forms}.querySelectorAll('a')].map((a) => a.getBoundingClientRect()); return [document.documentElement.scrollWidth - innerWidth, ...r.map((x) => x.right - innerWidth)].filter((x) => x > 1).length; })()`);
+          check(wide === 0, `Moduli a ${width} px: la scelta sta nello schermo`, wide);
+        }
 
         // Barra dei passi con gli stati più lunghi: si leggono per intero e la pagina non scorre di lato
         for (const m of (await E.call('GET', '/api/mandates')).body.mandates.filter((x) => x.kind === 'AGENZIA')) await E.call('PUT', `/api/mandates/${m.id}`, { status: 'SOSPESO' });
@@ -3637,7 +3783,7 @@ try {
       await p.fill('Cerca nei documenti', 'Offerta');
       await p.until(failed('Dati non caricati'), 'errore nella ricerca');
       check(await p.eval("!document.querySelector('main table')"), 'modulistica: ricerca non riuscita, niente risultati di prima');
-      await p.goto(`${srv.base}/offerte/moduli/scheda`);
+      await p.goto(`${srv.base}/offerte/moduli?modulo=scheda`);
       await p.until(failed('Elenco clienti non caricato'), 'errore nella scheda raccolta dati');
       await p.eval('window.__fail = null');
       await p.click('button', 'Riprova');

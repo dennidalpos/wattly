@@ -7,7 +7,7 @@ import { SupplierLogo } from '../components/suppliers/SupplierLogo';
 import { useConfirmMissing } from '../components/records/useConfirmMissing';
 import { affiliationName, type Affiliation } from '../lib/affiliations';
 import { EXAMPLE } from '../lib/examples';
-import { Checkbox, Button, Field, Input, SearchInput, Select, useToast, CardHeader, cardClass } from '../components/ui';
+import { Checkbox, Button, Field, Input, SearchInput, Select, useFormSnapshot, useToast, CardHeader, cardClass } from '../components/ui';
 import { messageToEnglish } from '@shared/messages-en';
 import { lang, tr } from '../i18n';
 
@@ -71,12 +71,13 @@ function readWarnings(res: Response): string[] {
   }
 }
 
+/** Compilazione della PDA di un fornitore. Il cliente sta nell'indirizzo. */
 export function PdaPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [templates, setTemplates] = useState<PdaTemplateMeta[]>([]);
   const [clientQuery, setClientQuery] = useState('');
   const [clientHits, setClientHits] = useState<ClientRow[]>([]);
-  const [clientId, setClientId] = useState<number | null>(searchParams.get('clientId') ? Number(searchParams.get('clientId')) : null);
+  const clientId = Number(searchParams.get('clientId')) || null;
   const [ctx, setCtx] = useState<PdaContextResponse | null>(null);
   const [templateId, setTemplateId] = useState('');
   /** Fornitura scelta nella pagina; vuota = quella proposta */
@@ -87,6 +88,8 @@ export function PdaPage() {
   const [baseData, setBaseData] = useState<Record<string, PdaValue>>({});
   const [labels, setLabels] = useState<FieldLabel[]>([]);
   const [overrides, setOverrides] = useState<Record<string, PdaValue>>({});
+  // Le correzioni valgono per questo cliente: si perdono cambiando lui o il modulo
+  const { markSaved } = useFormSnapshot('pda', overrides, { scope: `/offerte/moduli?modulo=&clientId=${clientId ?? ''}`, enabled: Object.keys(overrides).length > 0 });
   const [flatten, setFlatten] = useState(false);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
@@ -118,6 +121,7 @@ export function PdaPage() {
     setCtx(null);
     setBaseData({});
     setOverrides({});
+    markSaved({});
     setChosenSp({ LUCE: '', GAS: '' });
     setWarnings([]);
     if (!clientId) return;
@@ -126,7 +130,7 @@ export function PdaPage() {
       .then((r) => { if (!stale) setCtx(r); })
       .catch((e) => { if (!stale) setErr(e.message); });
     return () => { stale = true; };
-  }, [clientId]);
+  }, [clientId, markSaved]);
 
   const segment: 'privati' | 'business' | null = ctx ? (ctx.client.clientType === 'PRIVATE' ? 'privati' : 'business') : null;
 
@@ -215,7 +219,6 @@ export function PdaPage() {
   }));
 
   const selectClient = (c: ClientRow) => {
-    setClientId(c.id);
     setClientQuery('');
     setClientHits([]);
     setSearchParams({ clientId: String(c.id) });
@@ -229,6 +232,7 @@ export function PdaPage() {
       const body = JSON.stringify({ clientId, templateId, luceSpId, gasSpId, contractId: source?.id, affiliation: chosenAffiliation, overrides, flatten, save: action === 'save' });
       if (action === 'save') {
         const r = await api<{ fileName: string; warnings: string[]; missingFields: string[]; filled: number }>('/api/pda/fill', { method: 'POST', body });
+        markSaved(overrides);
         setWarnings([...r.warnings, ...r.missingFields.map((f) => tr('Campo non trovato: {{f}}', { f }))]);
         toast.success(tr('Salvata nel fascicolo del cliente: {{fileName}} ({{filled}} campi compilati).', { fileName: r.fileName, filled: r.filled }));
         return;
@@ -255,6 +259,7 @@ export function PdaPage() {
         a.remove();
       }
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      if (action === 'download') markSaved(overrides);
       toast.success(action === 'preview' ? tr('Anteprima aperta in una nuova scheda.') : tr('PDA scaricata.'));
     } catch (e) {
       toast.error(tr('PDA non compilata: {{message}}', { message: (e as Error).message }));

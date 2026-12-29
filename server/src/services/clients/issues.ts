@@ -106,7 +106,7 @@ export function issueGroups(user: AuthUser, scope: Scope, clientId?: number): Is
   return [...groups.values()].map((g) => ({ ...g, keys: [...new Set(g.keys)] }));
 }
 
-/** "Va bene così" (o di nuovo da sanare) per tutte le righe di un problema del cliente. */
+/** "Va bene così" (o di nuovo da sistemare) per tutte le righe di un problema del cliente. */
 export function acceptIssue(user: AuthUser, scope: Scope, clientId: number, code: string, accept: boolean): number {
   const keys = issueGroups(user, scope, clientId).filter((g) => g.code === code && g.accepted !== accept).flatMap((g) => g.keys);
   const add = sqlite.prepare('INSERT OR IGNORE INTO accepted_issues (client_id, issue_key, user_id, accepted_at) VALUES (?, ?, ?, ?)');

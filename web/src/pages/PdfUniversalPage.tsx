@@ -90,19 +90,26 @@ function readCheckboxes({ mode, values, checkboxes }: Form): Record<string, bool
   return checkboxes[p.same] && written && differs ? { ...checkboxes, [p.same]: false } : checkboxes;
 }
 
+/** Scheda raccolta dati: compilazione, lettura da un PDF già compilato, creazione o aggiornamento del cliente. */
 export function PdfUniversalPage() {
   const nav = useNavigate();
   const confirm = useConfirm();
   const confirmMissing = useConfirmMissing();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  /** Cliente e pratica dell'indirizzo con cui la pagina è stata aperta: la pratica vale solo per quel cliente */
+  const [opened] = useState({ clientId: searchParams.get('clientId') || '', pratica: searchParams.get('pratica') });
   /** Campo del modulo segnalato dal server (Fase 22): l'errore compare anche sotto quel campo. */
   const [errField, setErrField] = useState<{ key: string; text: string } | null>(null);
   const [mode, setMode] = useState<'privati' | 'business'>('privati');
   const [clients, setClients] = useState<Array<{ id: number; displayName: string; clientType: string }>>([]);
   const [clientsError, setClientsError] = useState('');
-  /** Pratica per cui si compila il modulo: tipo di contatto ed esecuzione anticipata sono i suoi. Vale per il cliente dell'indirizzo */
+  /** Pratica per cui si compila il modulo: tipo di contatto ed esecuzione anticipata sono i suoi */
   const [contractId, setContractId] = useState<string | null>(null);
-  const [selectedClientId, setSelectedClientId] = useState(searchParams.get('clientId') || '');
+  const [selectedClientId, setSelectedClientId] = useState(opened.clientId);
+  // L'indirizzo segue il cliente scelto: passando alla PDA, o tornando indietro, resta lui
+  useEffect(() => {
+    setSearchParams({ modulo: 'scheda', ...(selectedClientId ? { clientId: selectedClientId } : {}), ...(selectedClientId === opened.clientId && opened.pratica ? { pratica: opened.pratica } : {}) }, { replace: true });
+  }, [selectedClientId]); // eslint-disable-line react-hooks/exhaustive-deps -- solo quando cambia il cliente
   const [values, setValues] = useState<Record<string, string>>({});
   const [checkboxes, setCheckboxes] = useState<Record<string, boolean>>({});
   const [saveToDb, setSaveToDb] = useState(true);
@@ -135,7 +142,7 @@ export function PdfUniversalPage() {
   // Admin template settings
 
   // D14: dati del modulo diversi dall'ultimo caricamento/salvataggio (scheda cliente, import PDF o PDF generato).
-  const { markSaved } = useFormSnapshot('scheda-raccolta-dati', { mode, values, checkboxes });
+  const { markSaved } = useFormSnapshot('scheda-raccolta-dati', { mode, values, checkboxes }, { scope: '/offerte/moduli?modulo=scheda' });
   const allowLeave = useAllowLeave();
 
   const loadClientsList = async () => {
@@ -161,7 +168,7 @@ export function PdfUniversalPage() {
     setSelectedClientId(cid);
     setParsedSummary(null);
     setImported(null);
-    const pratica = cid === searchParams.get('clientId') ? searchParams.get('pratica') : null;
+    const pratica = cid === opened.clientId ? opened.pratica : null;
     let res: { mode: 'privati' | 'business'; values: Record<string, string>; checkboxes: Record<string, boolean> };
     try {
       res = await api(`/api/pdf-forms/prefill/${cid}${pratica ? `?contractId=${encodeURIComponent(pratica)}` : ''}`);
@@ -182,8 +189,7 @@ export function PdfUniversalPage() {
   };
 
   useEffect(() => {
-    const cid = searchParams.get('clientId');
-    if (cid) void loadFromClient(cid);
+    if (opened.clientId) void loadFromClient(opened.clientId);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- solo il cliente indicato nell'indirizzo all'apertura
 
   const setV = (k: string, val: string) => {

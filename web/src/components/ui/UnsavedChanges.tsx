@@ -9,7 +9,8 @@ import { tr } from '../../i18n';
  * - chiudendo o ricaricando la scheda del browser compare l'avviso del browser;
  * - qualsiasi cambio di pagina dentro l'app (menu, schede, link, tasto Indietro/Avanti del browser) che esce
  *   dall'ambito del modulo chiede conferma. L'ambito è un prefisso di indirizzo (es. `/clienti/12`, così le
- *   linguette della scheda cliente non chiedono nulla); se manca vale l'indirizzo della pagina.
+ *   linguette della scheda cliente non chiedono nulla); se manca vale l'indirizzo della pagina. Può indicare anche dei
+ *   parametri (es. `/offerte/moduli?modulo=scheda`): si esce dal modulo anche quando cambia uno di quelli.
  * Dove i moduli sono più di uno si passa anche un nome (`label`, es. la linguetta): la domanda dice dove sono le
  * modifiche e la pagina può segnarle con `useUnsavedLabels` (D16).
  */
@@ -35,9 +36,11 @@ function confirmOpts(entries: Entry[]) {
   };
 }
 
-function inScope(pathname: string, scope: string): boolean {
-  const s = scope.replace(/\/+$/, '');
-  return pathname === s || pathname.startsWith(`${s}/`);
+function inScope({ pathname, search }: { pathname: string; search: string }, scope: string): boolean {
+  const [address, query] = scope.split('?');
+  const s = address.replace(/\/+$/, '');
+  const now = new URLSearchParams(search);
+  return (pathname === s || pathname.startsWith(`${s}/`)) && [...new URLSearchParams(query)].every(([k, v]) => (now.get(k) ?? '') === v);
 }
 
 export function UnsavedChangesProvider({ children }: { children: React.ReactNode }) {
@@ -70,15 +73,15 @@ export function UnsavedChangesProvider({ children }: { children: React.ReactNode
   const blocker = useBlocker(({ nextLocation }) => {
     if (!dirty) return false;
     if (allowRef.current) { allowRef.current = false; return false; }
-    return Array.from(entries.values()).some((e) => !inScope(nextLocation.pathname, e.scope));
+    return Array.from(entries.values()).some((e) => !inScope(nextLocation, e.scope));
   });
   const confirm = useConfirm();
   const entriesRef = useRef(entries);
   entriesRef.current = entries;
   useEffect(() => {
     if (blocker.state !== 'blocked') return;
-    const { pathname } = blocker.location;
-    const leaving = Array.from(entriesRef.current.values()).filter((e) => !inScope(pathname, e.scope));
+    const next = blocker.location;
+    const leaving = Array.from(entriesRef.current.values()).filter((e) => !inScope(next, e.scope));
     void confirm(confirmOpts(leaving)).then((ok) => (ok ? blocker.proceed() : blocker.reset()));
   }, [blocker, confirm]);
 

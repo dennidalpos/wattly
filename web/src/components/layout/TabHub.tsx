@@ -18,6 +18,8 @@ export interface HubTab {
   pending?: boolean;
   /** I filtri possono stare nell'indirizzo: un link con filtri fa ripartire la pagina anche se è già aperta */
   linkFilters?: boolean;
+  /** Parti della pagina che la ricerca generale trova con il loro nome */
+  contains?: Array<{ link: string; label: string }>;
   /** Pagine ancora separate sotto la stessa linguetta: si scelgono da una seconda riga */
   parts?: HubTab[];
 }

@@ -82,13 +82,13 @@ try {
   check((await contract({ supplyPointId: pdr, commodity: 'DUAL' })).status === 201, 'pratica dual su un PDR: ammessa');
   let k = (await contract({ supplyPointId: pod, commodity: 'LUCE', activationDate: '2026-01-31', durationMonths: 1 })).body.contract;
   check(k.expiryDate === '2026-02-28', 'scadenza a fine mese', k.expiryDate);
-  // Data firma lasciata vuota nel modulo: resta vuota, si vede in Da sanare, elenco ed export la accettano
+  // Data firma lasciata vuota nel modulo: resta vuota, si vede in Da sistemare, elenco ed export la accettano
   let since = localDay();
   const unsigned = (await contract({ supplyPointId: pod, commodity: 'LUCE', offerName: 'Senza firma', signDate: '' })).body.contract;
   check(unsigned.signDate === null, 'data firma vuota: resta vuota', unsigned.signDate);
   check(isToday((await contract({ commodity: 'LUCE' })).body.contract.signDate, since), 'data firma non mandata: oggi');
   const noSign = (await A.call('GET', `/api/issues?clientId=${p.id}`)).body.issues.find((x) => x.code === 'dataFirma');
-  check(noSign?.refs.length === 1 && noSign.refs[0] === unsigned.id, 'data firma vuota: in Da sanare', JSON.stringify(noSign));
+  check(noSign?.refs.length === 1 && noSign.refs[0] === unsigned.id, 'data firma vuota: in Da sistemare', JSON.stringify(noSign));
   const card = (await A.call('GET', `/api/clients/${p.id}`)).body;
   check(isToday(card.timeline.find((x) => x.contractId === unsigned.id)?.eventDate, since), 'data firma vuota: in cronologia il giorno di inserimento');
   check((await A.call('GET', '/api/contracts')).body.contracts.find((x) => x.id === unsigned.id)?.signDate === null, 'data firma vuota: in elenco');
@@ -117,7 +117,7 @@ try {
   check(listed.contactType === 'VISITA_RICHIESTA' && Boolean(listed.earlyExecution), 'tipo di contatto ed esecuzione anticipata nell\'elenco', terms(listed));
   const { client: unchanged } = (await A.call('GET', `/api/clients/${p.id}`)).body;
   check(unchanged.modalitaContatto === 'PORTA_A_PORTA' && unchanged.rinunciaRipensamento === true, 'la scheda cliente resta com\'era', unchanged.modalitaContatto);
-  // Consegna della Scheda sintetica e della copia del contratto: date facoltative, e nulla diventa «da sanare»
+  // Consegna della Scheda sintetica e della copia del contratto: date facoltative, e nulla diventa «da sistemare»
   const toFix = async () => JSON.stringify((await A.call('GET', `/api/issues?clientId=${p.id}`)).body.issues);
   const delivered = (x) => `${x.summarySheetDate}|${x.contractCopyDate}`;
   const dates = [delivered((await contract({ commodity: 'LUCE', summarySheetDate: '10/02/2026', contractCopyDate: '' })).body.contract)];
@@ -128,13 +128,13 @@ try {
     const [r, n] = [await put({ [field]: '31/02/2026' }), await contract({ commodity: 'LUCE', [field]: 'domani' })];
     check(r.status === 400 && r.body.field === field && n.status === 400 && n.body.field === field, `${field} non valida: rifiutata`, `${r.status} ${n.status}`);
   }
-  // La pratica creata qui sopra ha i suoi punti da sanare come ogni altra: il confronto è sulle date e sull'allegato
+  // La pratica creata qui sopra ha i suoi punti da sistemare come ogni altra: il confronto è sulle date e sull'allegato
   const issuesWithDates = await toFix();
   await put({ summarySheetDate: '', contractCopyDate: '' });
   const sheet = new FormData();
   for (const [name, value] of [['clientId', String(p.id)], ['contractId', String(k.id)], ['category', 'SCHEDA_SINTETICA']]) sheet.append(name, value);
   sheet.append('files', new Blob(['%PDF-1.4 prova'], { type: 'application/pdf' }), 'sintetica.pdf');
-  check(await toFix() === issuesWithDates, 'date di consegna: nessun punto da sanare in più o in meno');
+  check(await toFix() === issuesWithDates, 'date di consegna: nessun punto da sistemare in più o in meno');
   const file = (await A.call('POST', '/api/media/upload', sheet)).body.files?.[0];
   check(file?.category === 'SCHEDA_SINTETICA' && file.contractId === k.id, 'Scheda sintetica allegata alla pratica', JSON.stringify(file));
   check(await toFix() === issuesWithDates, 'Scheda sintetica allegata: non vale come contratto firmato');

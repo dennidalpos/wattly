@@ -1,4 +1,4 @@
-// Da sanare: livelli, storico delle bollette, doppioni, "va bene così" e permessi dell'agente. Dati inventati.
+// Da sistemare: livelli, storico delle bollette, doppioni, "va bene così" e permessi dell'agente. Dati inventati.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';

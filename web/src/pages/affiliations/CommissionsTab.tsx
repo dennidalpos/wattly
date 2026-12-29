@@ -35,9 +35,9 @@ export function CommissionsTab({ a }: { a: AffiliationRow }) {
   const failed = error || manual.error;
   if (failed) return <LoadError message={failed} onRetry={() => { load(); manual.load(); }} />;
   if (!data || !manual.data) return <PageSkeleton />;
-  const toManual = <Link to={`/provvigioni/piani${mandates.length === 1 ? `?mandato=${mandates[0].id}` : ''}`} className={buttonClass('secondary', 'sm')}>{tr('Apri Piani dei mandati')}</Link>;
+  const toManual = <Link to={`/provvigioni/piani${mandates.length === 1 ? `?mandato=${mandates[0].id}` : ''}`} className={buttonClass('secondary', 'sm')}>{tr('Apri i piani scritti a mano')}</Link>;
   const byHand = mandates.length > 0 || a.kind === 'diretto' || !hasPortals;
-  const toPortal = <Link to="/provvigioni/piani/portale" className={buttonClass('secondary', 'sm')}>{tr('Apri Piani dal portale')}</Link>;
+  const toPortal = <Link to="/provvigioni/piani#portale" className={buttonClass('secondary', 'sm')}>{tr('Apri i piani dal portale')}</Link>;
   return (
     <div className="space-y-4">
       <section className={`${cardClass} overflow-hidden`}>
@@ -52,14 +52,14 @@ export function CommissionsTab({ a }: { a: AffiliationRow }) {
       )}
       {mandatePlans.length > 0 && (
         <section className={`${cardClass} overflow-hidden`}>
-          <CardHeader title={tr('Piani dei mandati')} count={mandatePlans.length} info={tr('Importi inseriti a mano: compilano la provvigione attesa delle nuove pratiche.')} actions={toManual} />
-          <DataTable table={manualTable} caption={tr('Piani dei mandati')} />
+          <CardHeader title={tr('Piani scritti a mano')} count={mandatePlans.length} info={tr('Importi inseriti a mano: compilano la provvigione attesa delle nuove pratiche.')} actions={toManual} />
+          <DataTable table={manualTable} caption={tr('Piani scritti a mano')} />
         </section>
       )}
       {portalPlans.length === 0 && mandatePlans.length === 0 && (
         <section className={cardClass}>
           <EmptyState title={tr('Nessun piano provvigionale')}
-            description={byHand ? tr('Gli importi concordati si scrivono in Piani dei mandati.') : tr('Quelli del portale arrivano con l\'aggiornamento del tuo accesso.')}
+            description={byHand ? tr('Gli importi concordati si scrivono in Provvigioni → Piani.') : tr('Quelli del portale arrivano con l\'aggiornamento del tuo accesso.')}
             action={byHand ? toManual : toPortal} />
         </section>
       )}

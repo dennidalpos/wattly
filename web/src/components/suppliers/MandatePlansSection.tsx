@@ -53,7 +53,7 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
   const { user } = useAuth();
   const canAll = can(user, 'mandates.manage');
   const { hasPortals } = usePortal();
-  const title = hasPortals ? tr('Piani dei mandati senza portale') : tr('Piani dei mandati');
+  const title = tr('Piani scritti a mano');
   const toast = useToast();
   const confirm = useConfirm();
   const [params] = useSearchParams();
@@ -191,7 +191,7 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
     <section className={cardClass}>
       <CardHeader
         title={title}
-        info={tr('Importi inseriti a mano: compilano la provvigione attesa delle nuove pratiche.')}
+        info={hasPortals ? tr('Importi per i mandati senza portale: compilano la provvigione attesa delle nuove pratiche.') : tr('Importi inseriti a mano: compilano la provvigione attesa delle nuove pratiche.')}
         actions={mandates.length > 0 && (
           <>
             {mandates.length > 1 && (

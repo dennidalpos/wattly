@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { FileSpreadsheet, FileUp, Plus, RotateCcw, UserPlus, Users } from 'lucide-react';
+import { FileSpreadsheet, FileUp, Plus, RotateCcw, Upload, UserPlus, Users } from 'lucide-react';
 import { missingIdentity } from '@shared/missing-data';
 import { api, ApiError, can } from '../api/client';
 import { useConfirm } from '../components/ui/ConfirmDialog';
+import { ListActions } from '../components/records/ListActions';
 import { missingLabels, useConfirmMissing } from '../components/records/useConfirmMissing';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { ClientTypeLabel } from '../components/records/StatusBadge';
@@ -258,6 +259,7 @@ export function ClientsPage() {
         subtitle={countClients(table.rows.length)}
         actions={
           <>
+            <ListActions to="/impostazioni/dati/importa" label={tr('Importa')} icon={Upload} compact />
             <Link to="/clienti/nuovo-da-documento" className={buttonClass('secondary')}><FileUp className="w-3.5 h-3.5" /> {tr('Da bolletta')}</Link>
             <Button onClick={() => setShowNew(true)} variant="primary"><UserPlus className="w-3.5 h-3.5" /> {tr('Nuovo cliente')}</Button>
           </>

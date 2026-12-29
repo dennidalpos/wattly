@@ -17,8 +17,7 @@ const IssuesPage = lazy(() => import('../pages/IssuesPage').then((m) => ({ defau
 const MapPage = lazy(() => import('../pages/MapPage').then((m) => ({ default: m.MapPage })));
 const ExpiriesPage = lazy(() => import('../pages/ExpiriesPage').then((m) => ({ default: m.ExpiriesPage })));
 const CommissionAmountsPage = lazy(() => import('../pages/commissions/CommissionAmountsPage').then((m) => ({ default: m.CommissionAmountsPage })));
-const PortalPlansPage = lazy(() => import('../pages/commissions/PortalPlansPage').then((m) => ({ default: m.PortalPlansPage })));
-const MandatePlansPage = lazy(() => import('../pages/commissions/MandatePlansPage').then((m) => ({ default: m.MandatePlansPage })));
+const PlansPage = lazy(() => import('../pages/commissions/PlansPage').then((m) => ({ default: m.PlansPage })));
 const FeasibilityPage = lazy(() => import('../pages/FeasibilityPage').then((m) => ({ default: m.FeasibilityPage })));
 const PdfTemplatesPage = lazy(() => import('../pages/PdfTemplatesPage').then((m) => ({ default: m.PdfTemplatesPage })));
 const TableImportPanel = lazy(() => import('../components/records/TableImportPanel').then((m) => ({ default: m.TableImportPanel })));
@@ -32,8 +31,7 @@ const AgenciesPage = lazy(() => import('../pages/mandates/AgenciesPage').then((m
 const MandatesPage = lazy(() => import('../pages/mandates/MandatesPage').then((m) => ({ default: m.MandatesPage })));
 const AccessPage = lazy(() => import('../pages/mandates/AccessPage').then((m) => ({ default: m.AccessPage })));
 const PortalContractsPage = lazy(() => import('../pages/PortalContractsPage').then((m) => ({ default: m.PortalContractsPage })));
-const PdfUniversalPage = lazy(() => import('../pages/PdfUniversalPage').then((m) => ({ default: m.PdfUniversalPage })));
-const PdaPage = lazy(() => import('../pages/PdaPage').then((m) => ({ default: m.PdaPage })));
+const FormsPage = lazy(() => import('../pages/FormsPage').then((m) => ({ default: m.FormsPage })));
 const ModulisticaPage = lazy(() => import('../pages/ModulisticaPage').then((m) => ({ default: m.ModulisticaPage })));
 const UsersAdminPage = lazy(() => import('../pages/UsersAdminPage').then((m) => ({ default: m.UsersAdminPage })));
 const NewClientFromDocPage = lazy(() => import('../pages/NewClientFromDocPage').then((m) => ({ default: m.NewClientFromDocPage })));
@@ -115,11 +113,8 @@ export function useSiteMap(): SiteSection[] {
         { to: '/provvigioni', label: tr('Importi'), element: <CommissionAmountsPage /> },
         { to: '/provvigioni/riepilogo', label: tr('Riepilogo'), element: <DashboardPage /> },
         {
-          to: '/provvigioni/piani', label: tr('Piani'),
-          parts: [
-            { to: '/provvigioni/piani', label: tr('Piani dei mandati'), element: <MandatePlansPage /> },
-            { to: '/provvigioni/piani/portale', label: tr('Piani dal portale'), element: <PortalPlansPage />, ...portalPage }
-          ]
+          to: '/provvigioni/piani', label: tr('Piani'), element: <PlansPage />,
+          contains: [{ link: '/provvigioni/piani', label: tr('Piani scritti a mano') }, ...(hasPortals ? [{ link: '/provvigioni/piani#portale', label: tr('Piani dal portale') }] : [])]
         }
       ]
     },
@@ -129,11 +124,8 @@ export function useSiteMap(): SiteSection[] {
         { to: '/offerte', label: tr('Documenti e CTE'), element: <ModulisticaPage /> },
         { to: '/offerte/verifica', label: tr('Verifica'), element: <FeasibilityPage /> },
         {
-          to: '/offerte/moduli', label: tr('Moduli da compilare'),
-          parts: [
-            { to: '/offerte/moduli', label: tr('PDA precompilate'), element: <PdaPage /> },
-            { to: '/offerte/moduli/scheda', label: tr('Scheda raccolta dati'), element: <PdfUniversalPage /> }
-          ]
+          to: '/offerte/moduli', label: tr('Moduli da compilare'), element: <FormsPage />,
+          contains: [{ link: '/offerte/moduli', label: tr('PDA precompilate') }, { link: '/offerte/moduli?modulo=scheda', label: tr('Scheda raccolta dati') }]
         }
       ]
     },

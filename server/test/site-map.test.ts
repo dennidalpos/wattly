@@ -58,6 +58,12 @@ test('elenco: gli indirizzi della mappa del sito, senza doppioni', () => {
   assert.deepEqual(['/affiliazioni', '/da-sanare', '/mappa', '/pratiche/contratti', '/mandati/portali', '/strumenti/importa', '/fornitori/regole', '/fornitori/agenzie/cifre'].filter(exists), [], 'gli indirizzi vecchi non ci sono');
 });
 
+test('parti di una pagina, trovate dalla ricerca: il collegamento porta a una pagina dell\'elenco', () => {
+  const parts = [...map.matchAll(/\blink: '([^']+)'/g)].map((m) => m[1]);
+  assert.ok(parts.length >= 4, `parti: ${parts.join()}`);
+  assert.deepEqual(parts.filter((a) => !exists(a)), []);
+});
+
 test('le prove nel browser aprono ogni pagina dell\'elenco', () => {
   // Primi passi ha le sue prove (ui_e2e, first_steps_e2e)
   assert.deepEqual([...PAGES].sort(), fixed.filter((a) => !OPEN_FIRST.includes(a) && a !== '/primi-passi').sort());

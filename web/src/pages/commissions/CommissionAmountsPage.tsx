@@ -26,7 +26,7 @@ export function CommissionAmountsPage() {
   const reversalTable = useDataTable({ rows: reversals, columns: REVERSAL_COLUMNS, rowKey: (r) => (r as (typeof reversals)[number]).id, persistKey: 'commissions-reversals', defaultSort: { key: 'data', dir: 'desc' } });
   if (error) return <LoadError message={error} onRetry={load} />;
   if (!data) return <PageSkeleton />;
-  const toPlans = <Link to="/provvigioni/piani" className="font-semibold text-brand underline">{tr('Piani dei mandati')}</Link>;
+  const toPlans = <Link to="/provvigioni/piani" className="font-semibold text-brand underline">{tr('Piani')}</Link>;
   const maxMonth = Math.max(1, ...data.byMonth.map((m) => m.importo || 0));
 
   return (

@@ -76,9 +76,10 @@ function Frame({ user }: { user: UserInfo }) {
   const isHere = (s: SiteSection) => location.pathname === s.base || (s.base !== '/' && location.pathname.startsWith(`${s.base}/`));
   const firstSteps = { to: '/primi-passi', label: tr('Primi passi') };
   const pages: PageLink[] = [
-    ...sections.flatMap((s) => s.pages.flatMap((t) => leavesOf(t).filter((x) => !x.hidden).map((x) => ({
-      to: x.to, label: x.label, section: [s.label, ...(t.parts ? [t.label] : [])].filter((name) => name !== x.label).join(' → ')
-    })))),
+    ...sections.flatMap((s) => s.pages.flatMap((t) => leavesOf(t).filter((x) => !x.hidden).flatMap((x) => [
+      { to: x.to, label: x.label, section: [s.label, ...(t.parts ? [t.label] : [])].filter((name) => name !== x.label).join(' → ') },
+      ...(x.contains ?? []).map((c) => ({ to: c.link, label: c.label, section: `${s.label} → ${x.label}` }))
+    ]))),
     firstSteps
   ];
 

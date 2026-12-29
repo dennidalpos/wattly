@@ -76,7 +76,7 @@ export function GlobalSearch({ menu, pages, onClose }: { menu: PageLink[]; pages
       {
         title: tr('Pagine'), icon: FileText,
         items: (text ? pages.filter((p) => { const s = plain(`${p.section || ''} ${p.label}`); return words.every((w) => s.includes(w)); }) : menu)
-          .slice(0, MAX_PAGES).map((p) => ({ key: p.to, to: p.to, title: p.label, detail: p.section || '' }))
+          .slice(0, MAX_PAGES).map((p) => ({ key: `${p.to} ${p.label}`, to: p.to, title: p.label, detail: p.section || '' }))
       }
     ].filter((g) => g.items.length > 0);
   }, [found, menu, pages, text]);

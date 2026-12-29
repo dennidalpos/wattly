@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ChevronDown, Download, FileSpreadsheet, Link2, RotateCcw, Unlink } from 'lucide-react';
+import { Link2, RefreshCw, RotateCcw, Unlink } from 'lucide-react';
 import { api, can } from '../api/client';
+import { ListActions } from '../components/records/ListActions';
 import { ReversalNotice } from '../components/records/ReversalNotice';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { channelLabel, CONTRACT_STATUSES, isNoMandate, operationLabel, statusLabel } from '../components/records/StatusBadge';
@@ -9,11 +10,10 @@ import { ColumnPicker } from '../components/ui/ColumnPicker';
 import { HubHeader } from '../components/layout/TabHub';
 import { useConfirm } from '../components/ui/ConfirmDialog';
 import { useAuth } from '../context/AuthContext';
-import { Menu, MenuItem, Button, buttonClass, DataTable, EmptyState, FilterBar, LoadError, Select, useDataTable, useToast, type FilterDef, cardClass } from '../components/ui';
+import { Button, buttonClass, DataTable, EmptyState, FilterBar, LoadError, Select, useDataTable, useToast, type FilterDef, cardClass } from '../components/ui';
 import { contractColumns, ContractEditPanel, NO_MANDATE, type ContractRow } from './contracts/shared';
 import { countContracts } from '../lib/format';
 import { useLatest } from '../lib/useLatest';
-import { useDownload } from '../components/files/useDownload';
 import { usePortal } from '../context/PortalContext';
 import { tr } from '../i18n';
 
@@ -51,7 +51,6 @@ export function ContractsPage() {
   const [editing, setEditing] = useState<ContractRow | null>(null);
   const confirm = useConfirm();
   const toast = useToast();
-  const download = useDownload();
   const { user } = useAuth();
   const { hasPortals } = usePortal();
   const canAll = can(user, 'clients.all');
@@ -192,12 +191,7 @@ export function ContractsPage() {
     <div className="space-y-4">
       <HubHeader
         subtitle={countContracts(sorted.length)}
-        actions={(
-          <Menu label={tr('Esporta')} variant="secondary" size="md" trigger={<><Download className="w-4 h-4" aria-hidden="true" /> {tr('Esporta')} <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" /></>}>
-            <MenuItem onClick={() => void download('/api/io/export/xlsx', 'wattly_export.xlsx')} icon={<FileSpreadsheet className="w-4 h-4" aria-hidden="true" />}>{tr('Esporta in Excel')}</MenuItem>
-            <MenuItem onClick={() => void download('/api/io/export/csv', 'wattly_scadenze.csv')} icon={<Download className="w-4 h-4" aria-hidden="true" />}>{tr('Esporta in CSV')}</MenuItem>
-          </Menu>
-        )}
+        actions={<ListActions to="/impostazioni/dati/stati" label={tr('Aggiorna stati')} icon={RefreshCw} />}
       />
 
       <FilterBar

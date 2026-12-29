@@ -15,14 +15,16 @@ export const requireServer = createRequire(path.join(APP, 'server', 'package.jso
 export const PAGES = [
   '/', '/clienti', '/clienti/nuovo-da-documento', '/clienti/mappa', '/clienti/da-sistemare',
   '/pratiche', '/pratiche/scadenze', '/pratiche/portale',
-  '/provvigioni', '/provvigioni/riepilogo', '/provvigioni/piani', '/provvigioni/piani/portale',
-  '/offerte', '/offerte/verifica', '/offerte/moduli', '/offerte/moduli/scheda',
+  '/provvigioni', '/provvigioni/riepilogo', '/provvigioni/piani',
+  '/offerte', '/offerte/verifica', '/offerte/moduli',
   '/fornitori', '/fornitori/agenzie', '/fornitori/mandati', '/fornitori/accessi',
   '/impostazioni/profilo', '/impostazioni/profilo/preferenze', '/impostazioni/azienda', '/impostazioni/azienda/modelli', '/impostazioni/azienda/avvisi',
   '/impostazioni/utenti', '/impostazioni/utenti/ruoli', '/impostazioni/utenti/passaggio',
   '/impostazioni/dati/copie', '/impostazioni/dati/importa', '/impostazioni/dati/stati', '/impostazioni/dati/esporta', '/impostazioni/dati/registro',
   '/impostazioni/moduli', '/impostazioni/informazioni', '/impostazioni/informazioni/riferimenti'
 ];
+/** Pagine che cambiano del tutto con un parametro: si aprono anche queste. */
+export const PARTS = ['/offerte/moduli?modulo=scheda'];
 
 /** Tutto ciò che la pagina scrive, anche nei menu chiusi, nei suggerimenti e nei campi: le frasi con la parola «portale». */
 export const PORTAL_WORDS = `(() => {

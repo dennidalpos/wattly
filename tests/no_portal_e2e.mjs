@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { openBrowser } from './browser.mjs';
-import { addPortalModule, adminSession, APP, checker, localDay, MODULES_ON, PAGES, PORTAL_WORDS, removeData, roleId, session, startOrderly, tempDataDir } from './helpers.mjs';
+import { addPortalModule, adminSession, APP, checker, localDay, MODULES_ON, PAGES, PARTS, PORTAL_WORDS, removeData, roleId, session, startOrderly, tempDataDir } from './helpers.mjs';
 
 const PORT = 3447;
 const PASSWORD = 'AdminProva2027';
@@ -16,7 +16,7 @@ const { check } = c;
 const sql = (run) => { const db = new DatabaseSync(path.join(DATA, 'wattly.db')); db.exec('PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;'); try { return run(db); } finally { db.close(); } };
 const USERS = ['admin', 'agente', 'ufficio'];
 /** Moduli è la pagina che lo può nominare: dice che cosa porta un modulo. */
-const WITHOUT = PAGES.filter((p) => p !== '/impostazioni/moduli');
+const WITHOUT = [...PAGES, ...PARTS].filter((p) => p !== '/impostazioni/moduli');
 const INVITE = "/Collega il tuo account|Collega il portale/.test(__t.text())";
 
 /** Le linguette di ogni voce del menu, come le vede un Amministratore; `portal` quelle che ci sono solo con un portale in funzione. */
