@@ -11,6 +11,10 @@ import { type Item, zipOf } from './zip-builder.js';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_zip_'));
 // Prima di ogni file del server: anche uno solo importato in cima aprirebbe la cartella dati del progetto
 process.env.APP_DATA_DIR = path.join(dir, 'dati');
+// Quante volte si calcola la chiave: il tempo che ci mette dipende dal PC. Va sostituita prima che module-file.ts la prenda
+let keys = 0;
+const realScrypt = crypto.scrypt as (...args: unknown[]) => void;
+crypto.scrypt = ((...args: unknown[]) => { keys++; realScrypt(...args); }) as typeof crypto.scrypt;
 const { HttpError } = await import('../src/middleware/auth.js');
 const { sqlite } = await import('../src/db/connection.js');
 const { initDatabase } = await import('../src/db/init.js');
@@ -139,12 +143,13 @@ test('password sbagliata o un byte cambiato: rifiutati; parametri di scrypt fuor
   const field = (e: unknown) => e instanceof HttpError && e.details?.field === 'filePassword';
   await assert.rejects(open(good, 'Finestra-Verde-89'), field);
   for (const i of [20, 30, 45, good.length - 1]) { const b = Buffer.from(good); b[i] ^= 1; await assert.rejects(open(b), field); }
+  const before = keys;
+  assert.ok(before >= 6, 'ogni file scritto o aperto con la password calcola la chiave');
   for (const [i, v] of [[9, 30], [9, 18], [9, 1], [10, 200], [11, 100]]) {
     const b = Buffer.from(good);
     b[i] = v;
-    const t = Date.now();
     await assert.rejects(open(b), why('scrypt'));
-    assert.ok(Date.now() - t < 200, 'nessun calcolo');
+    assert.equal(keys, before, 'nessun calcolo');
   }
   await assert.rejects(open(good.subarray(0, 50)), why('troncato'));
 });

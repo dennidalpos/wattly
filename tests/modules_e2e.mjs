@@ -657,7 +657,8 @@ async function cycle() {
     await A.call('PUT', `/api/suppliers/${alfa.id}`, { rulesVersion: alfa.rulesVersion, rules: { ...alfa.rules, maxAgeYears: 66 } });
     const [{ id: portal }] = (await get('/api/portal/admin/portals')).portals;
     await A.call('PUT', `/api/portal/admin/portals/${portal}`, { name: 'Portale Uno', baseUrl: 'https://finto-uno.example.com' });
-    await A.call('PUT', `/api/portal/${portal}/account`, { username: 'agente', password: 'uno' });
+    // Senza aggiornamento automatico: parte un minuto dopo l'avvio e su un PC lento aggiungerebbe una riga in mezzo ai confronti
+    await A.call('PUT', `/api/portal/${portal}/account`, { username: 'agente', password: 'uno', autoSync: false });
     const agency = (await get('/api/mandates/agencies')).agencies[0];
     await A.call('PUT', `/api/mandates/agencies/${agency.id}`, { name: 'Agenzia Giro', supplierIds: [alfa.id, hand.id] });
     await A.call('PUT', `/api/suppliers/${alfa.id}/affiliations/a:${agency.id}`, { rules: { maxAgeYears: 50 } });
