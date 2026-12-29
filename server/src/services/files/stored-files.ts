@@ -1,4 +1,4 @@
-// File degli allegati sul disco.
+// File degli allegati e dell'archivio sul disco.
 import fs from 'node:fs';
 import path from 'node:path';
 import type { NextFunction, Response } from 'express';
@@ -12,6 +12,14 @@ export function resolveStoredFile(row: { storedPath: string }): string | null {
   if (!target.startsWith(base + path.sep)) return null;
   if (!fs.existsSync(target)) return null;
   return target;
+}
+
+/** File salvato in una cartella dell'archivio (CTE, piani), scritto come percorso relativo o completo; null se manca o se ne uscirebbe. */
+export function fileInside(base: string, stored: string | null): string | null {
+  if (!stored) return null;
+  const folder = path.resolve(base) + path.sep;
+  const target = path.resolve(folder, stored);
+  return target.toLowerCase().startsWith(folder.toLowerCase()) && fs.existsSync(target) ? target : null;
 }
 
 /** Invia un file già controllato. Se non si legge (tolto o bloccato nel frattempo) risponde con un errore, invece di lasciare la richiesta in attesa. */

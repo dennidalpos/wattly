@@ -10,17 +10,25 @@ interface AuditRow { id: number; at: string; userId: number | null; userName: st
 
 const METHOD_LABEL: Record<string, string> = { POST: tr('Crea / esegue'), PUT: tr('Modifica'), PATCH: tr('Modifica'), DELETE: tr('Elimina') };
 
+/** Che cosa è andato nel file di un modulo: la rotta lo scrive dopo il «?» dell'indirizzo. */
+const EXPORTED: Record<string, string> = { programma: tr('programma'), regole: tr('regole'), documenti: tr('documenti'), impostazioni: tr('impostazioni'), pratiche: tr('pratiche lette'), accesso: tr('accesso salvato') };
+function choice(query: string): string {
+  const q = new URLSearchParams(query);
+  const list = (q.get('contenuto') ?? '').split(',').filter(Boolean).map((k) => EXPORTED[k] ?? k);
+  return `(${[...list, q.get('password') === 'si' ? tr('con password') : tr('senza password')].join(', ')})`;
+}
+
 /** Descrizione leggibile dell'indirizzo chiamato (es. /api/clients/12 → Clienti #12). */
 function describe(path: string, hasPortals: boolean): string {
-  const p = path.replace(/^\/api\//, '').split('?')[0];
+  const [p, query] = path.replace(/^\/api\//, '').split('?');
   const [area, id, sub] = p.split('/');
   const AREA: Record<string, string> = {
     clients: tr('Clienti'), contracts: tr('Pratiche'), 'supply-points': tr('Forniture'), media: tr('Allegati'), auth: tr('Accesso'),
     users: tr('Utenti'), mandates: tr('Mandati'), settings: tr('Impostazioni'), system: tr('Sistema'), io: tr('Import / Export'), portal: hasPortals ? tr('Portale') : tr('Accessi salvati'),
-    extraction: tr('Dati dai documenti'), pda: 'PDA', modulistica: tr('Modulistica'), suppliers: tr('Fornitori'), commissions: tr('Provvigioni'), 'commission-plans': tr('Piani provvigionali')
+    extraction: tr('Dati dai documenti'), pda: 'PDA', modulistica: tr('Modulistica'), suppliers: tr('Fornitori'), modules: tr('Moduli'), commissions: tr('Provvigioni'), 'commission-plans': tr('Piani provvigionali')
   };
   const name = AREA[area] || area;
-  return [name, id && /^\d+$/.test(id) ? `#${id}` : id, sub].filter(Boolean).join(' · ');
+  return [name, id && /^\d+$/.test(id) ? `#${id}` : id, sub].filter(Boolean).join(' · ') + (query ? ` ${choice(query)}` : '');
 }
 
 const esito = (s: number) => (s < 400 ? 'OK' : s === 401 || s === 403 ? tr('Negato') : s === 404 ? tr('Non trovato') : tr('Errore {{s}}', { s }));

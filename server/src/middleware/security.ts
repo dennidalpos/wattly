@@ -118,6 +118,25 @@ export function ensureAuditTable() {
 // La ricerca di una posizione sulla mappa non modifica dati dell'agenzia: una riga per indirizzo coprirebbe le altre
 const SKIP_AUDIT = [/^\/api\/preferences/, /^\/api\/health/, /^\/api\/map\/(locate|suggest)$/];
 
+function writeAudit(req: Request, name: string | null, url: string, status: number): void {
+  try {
+    sqlite
+      .prepare('INSERT INTO audit_log (at, user_id, user_name, method, path, status, ip) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(new Date().toISOString(), req.user?.id ?? null, name, req.method, url.slice(0, 300), status, req.ip || null);
+  } catch (e) {
+    console.error('[Registro attività] scrittura non riuscita:', (e as Error).message);
+  }
+}
+
+/**
+ * Per un'operazione di cui interessa anche che cosa si è scelto: la rotta la registra da sé, con la scelta dopo il «?» (la legge AuditLogPage), e
+ * auditLog non la ripete. Prima di mandare un file: uno scaricamento interrotto non finisce, ma una parte dei dati è già uscita.
+ */
+export function auditNow(req: Request, res: Response, choice: string): void {
+  writeAudit(req, req.user?.fullName ?? null, `${req.baseUrl}${req.path}?${choice}`, 200);
+  res.locals.audited = true;
+}
+
 /** Registra ogni operazione che modifica dati (POST/PUT/PATCH/DELETE) con utente ed esito; mai il contenuto inviato. */
 export function auditLog(req: Request, res: Response, next: NextFunction) {
   if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
@@ -127,18 +146,12 @@ export function auditLog(req: Request, res: Response, next: NextFunction) {
   const route = url.toLowerCase().replace(/\/+$/, '');
   if (!route.startsWith('/api/') || SKIP_AUDIT.some((r) => r.test(route))) return next();
   res.on('finish', () => {
-    try {
-      const u = req.user;
-      let name = u?.fullName ?? null;
-      // Login: l'utente non è ancora in req.user; si registra il nome usato (mai la password)
-      if (!u && route === '/api/auth/login') name = String((req.body as { login?: string })?.login || '').slice(0, 80) || null;
-      if (route === '/api/auth/setup' && res.statusCode === 200) name = 'admin';
-      sqlite
-        .prepare('INSERT INTO audit_log (at, user_id, user_name, method, path, status, ip) VALUES (?, ?, ?, ?, ?, ?, ?)')
-        .run(new Date().toISOString(), u?.id ?? null, name, req.method, url.slice(0, 300), res.statusCode, req.ip || null);
-    } catch (e) {
-      console.error('[Registro attività] scrittura non riuscita:', (e as Error).message);
-    }
+    if (res.locals.audited) return;
+    let name = req.user?.fullName ?? null;
+    // Login: l'utente non è ancora in req.user; si registra il nome usato (mai la password)
+    if (!req.user && route === '/api/auth/login') name = String((req.body as { login?: string })?.login || '').slice(0, 80) || null;
+    if (route === '/api/auth/setup' && res.statusCode === 200) name = 'admin';
+    writeAudit(req, name, url, res.statusCode);
   });
   next();
 }

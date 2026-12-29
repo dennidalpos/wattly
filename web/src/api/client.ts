@@ -120,7 +120,8 @@ export async function api<T = unknown>(url: string, options: RequestInit = {}): 
   return res as unknown as T;
 }
 
-export async function apiDownloadBlob(url: string, options: RequestInit = {}, defaultFilename = 'download.bin'): Promise<void> {
+/** Scarica la risposta come file; restituisce le intestazioni, per chi ci legge altro. */
+export async function apiDownloadBlob(url: string, options: RequestInit = {}, defaultFilename = 'download.bin'): Promise<Headers> {
   const isFormData = options.body instanceof FormData;
   const headers = baseHeaders(isFormData);
   const res = await request(url, {
@@ -140,6 +141,7 @@ export async function apiDownloadBlob(url: string, options: RequestInit = {}, de
   document.body.appendChild(a);
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  return res.headers;
 }
 
 /** Errore da mostrare in un modulo: `field` è il campo indicato dal server, vuoto se riguarda tutto il modulo. */

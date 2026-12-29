@@ -37,6 +37,7 @@ import { sameData } from './middleware/same-data.js';
 import { auditRouter } from './routes/audit.js';
 import { realignContractOwners } from './services/clients/portfolio.js';
 import { modulesRouter } from './routes/modules.js';
+import { clearTempFiles } from './services/modules/module-export.js';
 import { confirmStart, orderlyStop } from './plugins/start-guard.js';
 import { startPortalScheduler } from './services/portals/portal-scheduler.js';
 import { mandatesRouter } from './routes/mandates.js';
@@ -129,6 +130,7 @@ async function bootstrap() {
   ensureAuditTable();
   verifyDatabase();
   recordRestore();
+  await clearTempFiles();
 
   // Purge expired sessions on startup
   sqlite.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(new Date().toISOString());

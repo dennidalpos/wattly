@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
+import { Download } from 'lucide-react';
 import { api, ApiError } from '../../api/client';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Button, CardHeader, cardClass, EmptyState, LoadError, Notice, PageSkeleton, useToast } from '../../components/ui';
 import { RestartButton } from '../../components/layout/RestartButton';
 import { PausedNotice } from '../../components/layout/RestoreOutcomeNotice';
+import { useAuth } from '../../context/AuthContext';
 import { usePortal } from '../../context/PortalContext';
+import { ModuleExport } from './ModuleExport';
 import { ModulePortals, useModulePortals } from './ModulePortal';
 import { tr } from '../../i18n';
 
@@ -53,6 +56,8 @@ export function ModulesPage() {
   const [data, setData] = useState<ModuleList | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
+  const [exporting, setExporting] = useState<ModuleInfo | null>(null);
+  const admin = useAuth().user?.role === 'admin';
   const { paused } = usePortal();
   const portals = useModulePortals();
   const confirm = useConfirm();
@@ -116,9 +121,12 @@ export function ModulesPage() {
                     {list.length > 0 ? <ul className="list-disc pl-4 text-slate-700 wrap-anywhere">{list.map((x) => <li key={x}>{x}</li>)}</ul>
                       : m.usable && !m.contents && <p className="text-muted">{tr('Che cosa aggiunge si vede dopo la prima accensione.')}</p>}
                   </div>
-                  {m.enabled
-                    ? <Button size="sm" loading={busy === m.id} aria-label={tr('Spegni {{name}}', { name: m.name })} onClick={() => void turn(m, false)}>{tr('Spegni')}</Button>
-                    : m.usable && <Button size="sm" variant="primary" loading={busy === m.id} aria-label={tr('Accendi {{name}}', { name: m.name })} onClick={() => void turn(m, true)}>{tr('Accendi')}</Button>}
+                  <div className="flex flex-wrap gap-2">
+                    {admin && m.usable && <Button size="sm" icon={<Download className="w-3.5 h-3.5" aria-hidden="true" />} aria-label={tr('Esporta {{name}}', { name: m.name })} onClick={() => setExporting(m)}>{tr('Esporta')}</Button>}
+                    {m.enabled
+                      ? <Button size="sm" loading={busy === m.id} aria-label={tr('Spegni {{name}}', { name: m.name })} onClick={() => void turn(m, false)}>{tr('Spegni')}</Button>
+                      : m.usable && <Button size="sm" variant="primary" loading={busy === m.id} aria-label={tr('Accendi {{name}}', { name: m.name })} onClick={() => void turn(m, true)}>{tr('Accendi')}</Button>}
+                  </div>
                   {readsPortal(m) && portals.data && <ModulePortals moduleId={m.id} data={portals.data} onSaved={portals.load} />}
                 </li>
               );
@@ -134,6 +142,7 @@ export function ModulesPage() {
           <li>{tr('Riavvia Wattly.')}</li>
         </ol>
       </section>
+      {exporting && <ModuleExport id={exporting.id} name={exporting.name} onClose={() => setExporting(null)} />}
     </div>
   );
 }

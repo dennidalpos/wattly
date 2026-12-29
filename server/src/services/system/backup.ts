@@ -131,7 +131,7 @@ function mirror(src: string, dst: string, acc: Copied) {
 }
 
 /** File e cartelle di un modulo: percorso → è una cartella. Si ferma se c'è un collegamento o qualcosa che non si può guardare. */
-function moduleTree(dir: string, rel = '', out = new Map<string, boolean>()): Map<string, boolean> {
+export function moduleTree(dir: string, rel = '', out = new Map<string, boolean>()): Map<string, boolean> {
   for (const { name, s, error } of entriesOf(path.join(dir, rel))) {
     const f = path.join(rel, name);
     if (error) throw error;

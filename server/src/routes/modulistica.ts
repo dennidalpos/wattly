@@ -11,6 +11,7 @@ import { computeOfferStatus } from '../services/documents/offer-status.js';
 import { dayOrNull } from '../services/documents/form-dates.js';
 import { documentFilter, documentOrigin, scopeOf } from '../services/clients/data-scope.js';
 import { assertDocumentVisible, assertSupplierVisible, visibleDocument } from '../services/modules/module-scope.js';
+import { fileInside } from '../services/files/stored-files.js';
 import { dropThumbnails, hasThumbnail, thumbnail } from '../services/files/thumbnails.js';
 import { localDayOf } from '../../../shared/src/local-day.js';
 
@@ -69,15 +70,7 @@ interface ModulisticaDbRow {
   synced_at: string;
 }
 
-function resolveModulisticaPath(localPath: string | null): string | null {
-  if (!localPath) return null;
-  const baseResolved = path.resolve(MODULISTICA_DIR);
-  const targetResolved = path.isAbsolute(localPath) ? path.resolve(localPath) : path.resolve(baseResolved, localPath);
-  const baseWithSep = baseResolved.endsWith(path.sep) ? baseResolved : baseResolved + path.sep;
-  if (!targetResolved.toLowerCase().startsWith(baseWithSep.toLowerCase())) return null;
-  if (!fs.existsSync(targetResolved)) return null;
-  return targetResolved;
-}
+const resolveModulisticaPath = (localPath: string | null): string | null => fileInside(MODULISTICA_DIR, localPath);
 
 modulisticaRouter.get('/', (req, res) => {
   const supplierSlug = String(req.query.supplierSlug || '').trim().toLowerCase();

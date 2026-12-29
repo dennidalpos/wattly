@@ -1,9 +1,7 @@
 // Riavvio di Wattly e ripristino di una copia dalle Impostazioni: solo l'Amministratore, non è un permesso che si può dare ad altri.
-import { Router, type Request } from 'express';
-import { sqlite } from '../db/connection.js';
-import { verifyPassword } from '../db/init.js';
+import { Router } from 'express';
+import { askPassword } from '../middleware/ask-password.js';
 import { HttpError, requireAuth } from '../middleware/auth.js';
-import { countConfirm, type Person } from '../middleware/login-attempts.js';
 import { refuseOtherSites } from '../middleware/security.js';
 import { canRestart, INSTANCE, restartServer } from '../services/system/launcher.js';
 import { isAdminRole } from '../services/system/permissions.js';
@@ -38,12 +36,6 @@ systemRouter.get('/restore', (_req, res) => {
 systemRouter.get('/restore/copies', async (req, res) => {
   res.json(await listCopies(String(req.query.folder ?? '').trim().slice(0, 400), req.query.refresh === '1'));
 });
-
-/** La password di chi è collegato, con lo stesso conto dei tentativi dell'accesso. */
-function askPassword(req: Request): void {
-  const u = sqlite.prepare('SELECT id, username, email, password_hash as hash FROM users WHERE id = ?').get(req.user!.id) as unknown as Person & { hash: string };
-  if (!countConfirm(req, u, () => verifyPassword(String(req.body?.password ?? ''), u.hash))) throw new HttpError(400, 'Password errata', { field: 'password' });
-}
 
 /** Risponde quando la richiesta è accettata; poi la pagina segue /restore finché Wattly riparte. */
 systemRouter.post('/restore', async (req, res) => {
