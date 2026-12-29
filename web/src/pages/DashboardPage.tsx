@@ -59,8 +59,8 @@ function AffiliationTotals() {
   if (data && rows.length === 0) return null;
   return (
     <section className={`${cardClass} overflow-hidden`}>
-      <CardHeader title={tr('Totali per affiliazione')} actions={<Link to="/affiliazioni" className={buttonClass('secondary', 'sm')}>{tr('Apri Affiliazioni')}</Link>} />
-      <DataTable table={table} loading={!data} scroll={false} caption={tr('Totali per affiliazione')} />
+      <CardHeader title={tr('Totali per agenzia')} actions={<Link to="/fornitori/agenzie/cifre" className={buttonClass('secondary', 'sm')}>{tr('Apri le cifre per agenzia')}</Link>} />
+      <DataTable table={table} loading={!data} scroll={false} caption={tr('Totali per agenzia')} />
     </section>
   );
 }
@@ -93,10 +93,10 @@ export function DashboardPage() {
         <Stat to="/clienti" label={tr('Clienti')} value={kpis.clientsCount} detail={countSupplies(kpis.supplyPointsCount)} />
         <Stat to="/pratiche/scadenze?filter=due" label={tr('Scadute o entro {{n}} giorni', { n: kpis.warnDays })} value={kpis.expiredActiveCount + kpis.expiringDue} alert={kpis.expiredActiveCount + kpis.expiringDue > 0 && 'amber'}
           detail={tr('{{expired}} scadute, {{soon}} entro 30 giorni', { expired: kpis.expiredActiveCount, soon: kpis.expiring30 })} />
-        <Stat to="/pratiche/contratti?filter=pending" label={tr('Da attivare')} value={kpis.pendingActivationCount} detail={tr('{{n}} firmate o in lavorazione', { n: kpis.inLavorazioneCount })} />
-        <Stat to="/pratiche/contratti?status=KO" label={tr('Pratiche KO')} value={kpis.koCount} alert={kpis.koCount > 0 && 'red'} />
-        <Stat to="/provvigioni/importi" label={tr('Provvigioni')} value={fmtEuro(kpis.commissionPaid)} detail={tr('{{v}} in maturazione', { v: fmtEuro(kpis.commissionExpected) })} />
-        <Stat to="/provvigioni/importi" label={tr('Storni')} value={fmtEuro(kpis.commissionReversed)} alert={kpis.commissionReversed > 0 && 'red'}
+        <Stat to="/pratiche?filter=pending" label={tr('Da attivare')} value={kpis.pendingActivationCount} detail={tr('{{n}} firmate o in lavorazione', { n: kpis.inLavorazioneCount })} />
+        <Stat to="/pratiche?status=KO" label={tr('Pratiche KO')} value={kpis.koCount} alert={kpis.koCount > 0 && 'red'} />
+        <Stat to="/provvigioni" label={tr('Provvigioni')} value={fmtEuro(kpis.commissionPaid)} detail={tr('{{v}} in maturazione', { v: fmtEuro(kpis.commissionExpected) })} />
+        <Stat to="/provvigioni" label={tr('Storni')} value={fmtEuro(kpis.commissionReversed)} alert={kpis.commissionReversed > 0 && 'red'}
           detail={kpis.lastReversal && tr('ultimo il {{date}}', { date: fmtDate(kpis.lastReversal) })} />
       </StatRow>
 
@@ -106,9 +106,9 @@ export function DashboardPage() {
         <section className="space-y-2">
           <h2 className="text-sm font-semibold text-slate-900">{tr('CTE dei fornitori')}</h2>
           <StatRow>
-            <Stat to="/offerte/modulistica" label={tr('Scadute')} value={data.cte.expired} alert={data.cte.expired > 0 && 'red'} />
-            <Stat to="/offerte/modulistica" label={tr('In scadenza entro 30 giorni')} value={data.cte.expiring} alert={data.cte.expiring > 0 && 'amber'} />
-            <Stat to="/offerte/modulistica" label={tr('Valide')} value={data.cte.valid} />
+            <Stat to="/offerte" label={tr('Scadute')} value={data.cte.expired} alert={data.cte.expired > 0 && 'red'} />
+            <Stat to="/offerte" label={tr('In scadenza entro 30 giorni')} value={data.cte.expiring} alert={data.cte.expiring > 0 && 'amber'} />
+            <Stat to="/offerte" label={tr('Valide')} value={data.cte.valid} />
           </StatRow>
         </section>
       )}

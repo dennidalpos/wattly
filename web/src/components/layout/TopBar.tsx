@@ -40,7 +40,7 @@ function AlertsMenu() {
       {!!counts?.expiring && <Item to="/pratiche/scadenze?filter=due" icon={CalendarClock} tone="text-amber-700">{tr('Forniture da ricontattare')} <strong className="tabular-nums">{counts.expiring}</strong></Item>}
       {!!counts?.ko && <Item to={koLink(counts.koOnPortal)} icon={CircleX} tone="text-rose-700">{tr('Pratiche KO')} <strong className="tabular-nums">{counts.ko}</strong></Item>}
       {failed.map((p) => (
-        <Item key={p.id} to="/mandati/accessi" icon={AlertTriangle} tone="text-amber-700">
+        <Item key={p.id} to="/fornitori/accessi" icon={AlertTriangle} tone="text-amber-700">
           <span className="min-w-0">
             <span className="block font-medium truncate">{p.name}</span>
             <span className="block text-muted">{p.account?.lastSyncStatus === 'error' ? tr('Ultimo aggiornamento non riuscito') : tr('Ultimo aggiornamento con avvisi')}</span>
@@ -63,7 +63,7 @@ function LookMenu() {
         <button type="button" onClick={() => removeWhere(isLook)} disabled={!changed} className={`${menuItemClass} disabled:cursor-not-allowed disabled:opacity-60`}>
           <RotateCcw className="w-4 h-4 shrink-0 text-muted" aria-hidden="true" /> {tr('Ripristina aspetto')}
         </button>
-        <Item to="/impostazioni/preferenze" icon={SlidersHorizontal}>{tr('Tutte le preferenze')}</Item>
+        <Item to="/impostazioni/profilo/preferenze" icon={SlidersHorizontal}>{tr('Tutte le preferenze')}</Item>
       </div>
     </Menu>
   );
@@ -102,8 +102,8 @@ export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: str
             {user.role !== user.name && <div className="text-muted truncate">{user.role}</div>}
           </div>
           <Item to="/primi-passi" icon={ListChecks}>{tr('Primi passi')}</Item>
-          <Item to="/impostazioni/account" icon={UserRound}>{tr('Il mio account')}</Item>
-          <Item to="/impostazioni/preferenze" icon={SlidersHorizontal}>{tr('Preferenze')}</Item>
+          <Item to="/impostazioni/profilo" icon={UserRound}>{tr('Il mio account')}</Item>
+          <Item to="/impostazioni/profilo/preferenze" icon={SlidersHorizontal}>{tr('Preferenze')}</Item>
           <LanguageSelect onPick={saveLanguage} className="px-3 py-1.5 text-slate-700" />
           <button type="button" onClick={onLogout} className={`${menuItemClass} mt-1`}><LogOut className="w-4 h-4 shrink-0 text-muted" aria-hidden="true" /> {tr('Esci')}</button>
         </Menu>

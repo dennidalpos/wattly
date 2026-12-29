@@ -207,7 +207,7 @@ export function ModulisticaPage() {
             </Select>
             </Field>
             {catalog.length === 0 && (
-              <p className="mt-1 text-xs text-muted">{tr('Catalogo fornitori vuoto: aggiungili in')} <Link to="/mandati/fornitori" className="font-semibold text-brand underline">{hasPortals ? tr('Mandati e portali → Fornitori') : tr('Mandati → Fornitori')}</Link>.</p>
+              <p className="mt-1 text-xs text-muted">{tr('Catalogo fornitori vuoto: aggiungili in')} <Link to="/fornitori" className="font-semibold text-brand underline">{tr('Fornitori e agenzie → Fornitori')}</Link>.</p>
             )}
           </div>
           <Field label={tr('Categoria')}>
@@ -254,7 +254,7 @@ export function ModulisticaPage() {
         <DataTable
           table={table}
           loading={!data}
-          caption={tr('Offerte e CTE')}
+          caption={tr('Documenti e CTE')}
           empty={supplierSlug || category || statusFilter || fileTypeFilter || q.trim() ? (
             <EmptyState
               title={tr('Nessun documento con questa ricerca o questi filtri')}
@@ -268,7 +268,7 @@ export function ModulisticaPage() {
                   ? hasPortals ? tr('Caricali con «Carica documento o CTE» oppure collega il portale dell\'agenzia.') : tr('Caricali con «Carica documento o CTE».')
                   : hasPortals ? tr('L\'ufficio non ha ancora caricato documenti. Se la tua agenzia ha un portale, collegalo.') : tr('L\'ufficio non ha ancora caricato documenti.')
               }
-              action={hasPortals && <Link to="/mandati/accessi" className={buttonClass('secondary')}>{tr('I miei accessi')}</Link>}
+              action={hasPortals && <Link to="/fornitori/accessi" className={buttonClass('secondary')}>{tr('I miei accessi')}</Link>}
             />
           )}
         />

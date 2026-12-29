@@ -22,7 +22,7 @@ export function contractAffiliation(contract: Row, agentId: number): AgentAffili
 /**
  * Agency name and agent code on the PDAs, from one affiliation: the one chosen, the one of the contract the PDA is made from,
  * or the only one through which the agent sells the supplier. When none is certain the name stays empty (written in the review).
- * The name in Settings → Organization is used only when there is no agency.
+ * The name in Settings → Company is used only when there is no agency.
  */
 function pdaSeller(agentId: number, opts: PdaContextOptions, contract: Row | undefined, user: AuthUser): { agency: string; code: string } {
   const slug = opts.template?.supplierSlug;

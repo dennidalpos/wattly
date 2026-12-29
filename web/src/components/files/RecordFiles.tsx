@@ -68,7 +68,7 @@ function FileRow({ file, canEdit, onChanged }: { file: RecordFile; canEdit: bool
   );
 }
 
-/** Documenti di un mandato, di un'agenzia o di un fornitore; con una scadenza compaiono in Oggi e nello Scadenzario. */
+/** Documenti di un mandato, di un'agenzia o di un fornitore; con una scadenza compaiono in Oggi e in Scadenze. */
 export function RecordFiles({ owner, ownerId, canEdit }: { owner: RecordOwner; ownerId: number; canEdit: boolean }) {
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
@@ -113,7 +113,7 @@ export function RecordFiles({ owner, ownerId, canEdit }: { owner: RecordOwner; o
       {error ? <p role="alert" className="text-rose-700">{error}</p> : files && (files.length === 0
         ? <p className="text-muted">{tr('Nessun file.')}</p>
         : <ul className="space-y-1">{files.map((f) => <FileRow key={f.id} file={f} canEdit={canEdit} onChanged={load} />)}</ul>)}
-      <p className="text-muted">{tr('Se indichi la scadenza, il documento compare in Oggi e nello Scadenzario.')}</p>
+      <p className="text-muted">{tr('Se indichi la scadenza, il documento compare in Oggi e in Scadenze.')}</p>
     </div>
   );
 }

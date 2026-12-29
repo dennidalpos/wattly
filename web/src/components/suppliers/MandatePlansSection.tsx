@@ -211,7 +211,7 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
       <div className="overflow-x-auto">
         {mandates.length === 0 ? (
           <p className="p-4 text-xs text-muted">
-            {hasPortals ? tr('Nessun mandato senza portale. I mandati diretti e le agenzie senza portale si aggiungono in') : tr('Nessun mandato: si aggiungono in')} <Link to="/mandati/mandati" className="font-semibold text-brand underline">{hasPortals ? tr('Mandati e portali → Mandati') : tr('Mandati → Mandati')}</Link>.
+            {hasPortals ? tr('Nessun mandato senza portale. I mandati diretti e le agenzie senza portale si aggiungono in') : tr('Nessun mandato: si aggiungono in')} <Link to="/fornitori/mandati" className="font-semibold text-brand underline">{tr('Fornitori e agenzie → Mandati')}</Link>.
           </p>
         ) : (
           <DataTable

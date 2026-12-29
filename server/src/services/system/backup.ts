@@ -1,6 +1,6 @@
 /**
  * Backup automatico completo (audit 19/12/2026).
- * Nella cartella di backup (Impostazioni → Organizzazione; predefinita `app/backup`, meglio un disco esterno o di rete):
+ * Nella cartella di backup (Impostazioni → Dati → Copie di sicurezza; predefinita `app/backup`, meglio un disco esterno o di rete):
  *   db/wattly_<data_ora>.db   copie coerenti del database (VACUUM INTO), le più vecchie oltre il numero impostato vengono tolte
  *   chiave/.secret.key            chiave che decifra le password del portale salvate
  *   file/uploads|modulistica|templates|portale|moduli|https   copia speculare dei file: si copiano solo quelli nuovi o cambiati

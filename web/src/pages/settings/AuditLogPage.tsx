@@ -47,7 +47,7 @@ const auditColumns = (hasPortals: boolean): DataColumn<AuditRow, 'at' | 'user' |
   { key: 'status', label: tr('Esito'), sortValue: (r) => r.status, render: (r) => <span className={`font-semibold ${r.status >= 400 ? 'text-rose-700' : 'text-emerald-700'}`}>{esito(r.status)}</span> }
 ];
 
-/** Impostazioni → Registro attività (solo amministratore): ogni modifica fatta nel gestionale, con utente ed esito. */
+/** Impostazioni → Dati → Registro attività (solo amministratore): ogni modifica fatta nel gestionale, con utente ed esito. */
 export function AuditLogPage() {
   const [rows, setRows] = useState<AuditRow[]>([]);
   const [q, setQ] = useState('');

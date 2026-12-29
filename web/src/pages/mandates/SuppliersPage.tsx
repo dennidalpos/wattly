@@ -9,7 +9,7 @@ import { MergePanel, SupplierContacts, SupplierPanel, useRemoveSupplier } from '
 import { useMandateData, type Supplier } from './data';
 import { tr } from '../../i18n';
 
-/** Mandati e portali → Fornitori: nome e recapiti di ognuno. Le regole restano in Vendita → Fornitori e regole. */
+/** Fornitori e agenzie → Fornitori: nome e recapiti di ognuno. Le regole hanno la loro pagina, accanto. */
 export function SuppliersPage() {
   const { user } = useAuth();
   const canManage = can(user, 'suppliers.manage');
@@ -44,7 +44,7 @@ export function SuppliersPage() {
                 {s.notes && <div className="text-muted italic break-words">{s.notes}</div>}
               </div>
               <div className="flex items-center gap-1">
-                <Link to={`/offerte/regole?supplier=${s.slug}`} aria-label={tr('Regole di {{name}}', { name: s.name })} className={buttonClass('secondary', 'xs')}><BookOpen className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Regole')}</Link>
+                <Link to={`/fornitori/regole?supplier=${s.slug}`} aria-label={tr('Regole di {{name}}', { name: s.name })} className={buttonClass('secondary', 'xs')}><BookOpen className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Regole')}</Link>
                 {canManage && <IconButton onClick={() => setEdit(s)} title={tr('Modifica')} label={tr('Modifica {{label}}', { label: s.name })}><Pencil className="w-4 h-4" /></IconButton>}
                 {canManage && suppliers.length > 1 && <IconButton onClick={() => setMerge(s)} title={tr('Unisci a un altro fornitore')} label={tr('Unisci {{label}} a un altro fornitore', { label: s.name })}><Merge className="w-4 h-4" /></IconButton>}
                 {s.canDelete && <IconButton onClick={() => void remove(s)} title={tr('Elimina')} label={tr('Elimina {{label}}', { label: s.name })} danger><Trash2 className="w-4 h-4" /></IconButton>}

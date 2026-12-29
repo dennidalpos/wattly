@@ -35,13 +35,13 @@ export function CommissionsTab({ a }: { a: AffiliationRow }) {
   const failed = error || manual.error;
   if (failed) return <LoadError message={failed} onRetry={() => { load(); manual.load(); }} />;
   if (!data || !manual.data) return <PageSkeleton />;
-  const toManual = <Link to={`/provvigioni/mandati${mandates.length === 1 ? `?mandato=${mandates[0].id}` : ''}`} className={buttonClass('secondary', 'sm')}>{tr('Apri Piani dei mandati')}</Link>;
+  const toManual = <Link to={`/provvigioni/piani${mandates.length === 1 ? `?mandato=${mandates[0].id}` : ''}`} className={buttonClass('secondary', 'sm')}>{tr('Apri Piani dei mandati')}</Link>;
   const byHand = mandates.length > 0 || a.kind === 'diretto' || !hasPortals;
-  const toPortal = <Link to="/provvigioni/portale" className={buttonClass('secondary', 'sm')}>{tr('Apri Piani dal portale')}</Link>;
+  const toPortal = <Link to="/provvigioni/piani/portale" className={buttonClass('secondary', 'sm')}>{tr('Apri Piani dal portale')}</Link>;
   return (
     <div className="space-y-4">
       <section className={`${cardClass} overflow-hidden`}>
-        <CardHeader title={tr('Provvigioni per fornitore')} actions={<Link to="/provvigioni/importi" onClick={follow} className={buttonClass('secondary', 'sm')}>{tr('Apri Provvigioni')}</Link>} />
+        <CardHeader title={tr('Provvigioni per fornitore')} actions={<Link to="/provvigioni" onClick={follow} className={buttonClass('secondary', 'sm')}>{tr('Apri Provvigioni')}</Link>} />
         <DataTable table={supplierTable} scroll={false} caption={tr('Provvigioni per fornitore')} empty={<div className="p-4 text-xs text-muted">{tr('Nessuna pratica con provvigione.')}</div>} />
       </section>
       {portalPlans.length > 0 && (

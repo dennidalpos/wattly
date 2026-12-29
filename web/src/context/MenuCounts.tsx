@@ -32,17 +32,17 @@ export function MenuCountsProvider({ children }: { children: React.ReactNode }) 
 export const useMenuCounts = () => useContext(Ctx);
 
 /** Dove si vedono le pratiche KO: con sole righe del portale il portale, altrimenti l'elenco delle pratiche, che le comprende. */
-export const koLink = (onPortal?: boolean) => (onPortal ? '/pratiche/portale?gruppo=ko' : '/pratiche/contratti?status=KO');
+export const koLink = (onPortal?: boolean) => (onPortal ? '/pratiche/portale?gruppo=ko' : '/pratiche?status=KO');
 
-/** Numero accanto a una voce del menu; con zero non compare nulla. */
+/** Numero di una pagina, accanto alla sua voce del menu e alla sua linguetta; con zero non compare nulla. */
 export function MenuCount({ to }: { to: string }) {
   const counts = useContext(Ctx);
-  // Le KO stanno accanto alla voce che le mostra, come il link di Oggi e degli avvisi (le due voci le vedono tutti)
+  // Le KO stanno accanto alla pagina che le mostra, come il link di Oggi e degli avvisi (le due pagine le vedono tutti)
   const koPage = koLink(counts?.koOnPortal).split('?')[0];
-  const n = to === '/pratiche/scadenze' ? counts?.expiring : to === koPage ? counts?.ko : to === '/da-sanare' ? counts?.toFix : 0;
+  const n = to === '/pratiche/scadenze' ? counts?.expiring : to === koPage ? counts?.ko : to === '/clienti/da-sistemare' ? counts?.toFix : 0;
   if (!n) return null;
   const ko = to !== '/pratiche/scadenze';
-  const label = to === '/da-sanare' ? tr('Da correggere: {{n}}', { n }) : ko ? tr('Pratiche KO: {{n}}', { n }) : tr('Forniture da ricontattare: {{n}}', { n });
+  const label = to === '/clienti/da-sistemare' ? tr('Da correggere: {{n}}', { n }) : ko ? tr('Pratiche KO: {{n}}', { n }) : tr('Forniture da ricontattare: {{n}}', { n });
   return (
     <span title={label} className={`shrink-0 rounded px-1.5 text-xs font-medium tabular-nums ${ko ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-900'}`}>
       <span aria-hidden="true">{n}</span><span className="sr-only">{label}</span>

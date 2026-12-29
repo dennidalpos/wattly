@@ -49,7 +49,7 @@ try {
   const agent = await browser.newPage();
   await agent.signIn(base, 'agente', 'AgenteProva2028');
 
-  await agent.goto(`${base}/impostazioni/crediti`);
+  await agent.goto(`${base}/impostazioni/informazioni`);
   await agent.see('Codice sorgente su GitHub');
   check(!(await agent.eval("!!__t.button('Riavvia Wattly')")), 'un agente non vede il pulsante');
 
@@ -67,7 +67,7 @@ try {
 
   // Annulla non riavvia; su telefono il pulsante e l'avviso stanno nello schermo
   await admin.size(390, 800);
-  await admin.goto(`${base}/impostazioni/crediti`);
+  await admin.goto(`${base}/impostazioni/informazioni`);
   const old = await instance();
   await admin.eval('window.stessaPagina = true');
   await admin.click('button', 'Riavvia Wattly');

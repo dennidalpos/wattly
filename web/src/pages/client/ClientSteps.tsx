@@ -26,7 +26,7 @@ export function ClientSteps({ clientId, data, tab }: {
   const checkTo = `/offerte/verifica?clientId=${clientId}`;
   const renew = j.situation === 'rinnovo';
   // La PDA di una pratica già inserita porta l'agenzia del suo mandato; quella di un rinnovo o dopo un KO è di una pratica nuova
-  const pdaTo = `/offerte/pda?clientId=${clientId}${c && !renew && j.situation !== 'ko' ? `&pratica=${c.id}` : ''}`;
+  const pdaTo = `/offerte/moduli?clientId=${clientId}${c && !renew && j.situation !== 'ko' ? `&pratica=${c.id}` : ''}`;
 
   const withPda = data.pdaAvailable !== false;
   const allSteps: Step[] = [
@@ -66,7 +66,7 @@ export function ClientSteps({ clientId, data, tab }: {
           ? { text: hasPortals ? tr('Carica la pratica sul portale del mandante') : tr('Invia la pratica al mandante'), detail: tr('«Copia dati», qui sopra, prepara i dati da incollare. Poi imposta lo stato In lavorazione.'), to: editTo, cta: tr('Aggiorna la pratica') }
           : j.situation === 'attesa'
             ? { text: tr('Attendi l\'esito e aggiorna lo stato'), detail: tr('Quando la fornitura parte, imposta Attivo e la data di attivazione.'), to: editTo, cta: tr('Aggiorna la pratica') }
-            : { text: tr('Inserisci la data di scadenza'), detail: tr('La fornitura è attiva ma senza scadenza non compare nello Scadenzario.'), to: editTo, cta: tr('Aggiorna la pratica') };
+            : { text: tr('Inserisci la data di scadenza'), detail: tr('La fornitura è attiva ma senza scadenza non compare in Scadenze.'), to: editTo, cta: tr('Aggiorna la pratica') };
     }
   };
 

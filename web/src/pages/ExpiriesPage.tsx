@@ -33,7 +33,7 @@ const columnsFor = (warnDays: number) => {
 
 type Range = '' | 'due' | '30' | '90' | 'expired';
 
-/** Scadenzario: solo le forniture attive o scadute con una data di scadenza. Il resto sta in Contratti. */
+/** Pratiche → Scadenze: solo le forniture attive o scadute con una data di scadenza. Il resto sta in Tutte. */
 export function ExpiriesPage() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -150,8 +150,8 @@ export function ExpiriesPage() {
           ) : (
             <EmptyState
               title={tr('Nessuna scadenza')}
-              description={tr('Qui compaiono le forniture attive o scadute con una data di scadenza. Le altre pratiche sono in Contratti.')}
-              action={<Link to="/pratiche/contratti" className={buttonClass('primary')}>{tr('Vai ai contratti')}</Link>}
+              description={tr('Qui compaiono le forniture attive o scadute con una data di scadenza. Le altre pratiche sono in «Tutte».')}
+              action={<Link to="/pratiche" className={buttonClass('primary')}>{tr('Vai alle pratiche')}</Link>}
             />
           )}
         />

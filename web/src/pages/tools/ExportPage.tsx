@@ -3,7 +3,7 @@ import { Button, CardHeader, cardClass } from '../../components/ui';
 import { useDownload } from '../../components/files/useDownload';
 import { tr } from '../../i18n';
 
-/** Importa ed esporta → Esporta: scarica clienti e pratiche visibili all'utente. */
+/** Impostazioni → Dati → Esporta: scarica clienti e pratiche visibili all'utente. */
 export function ExportPage() {
   const download = useDownload();
   return (

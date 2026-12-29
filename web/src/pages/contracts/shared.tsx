@@ -17,7 +17,7 @@ import { fmtDate, fmtEuro } from '../../lib/format';
 import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
 
-/** Riga di /api/contracts, comune a Scadenzario e Contratti. */
+/** Riga di /api/contracts, comune a Tutte e Scadenze. */
 export interface ContractRow {
   id: number;
   clientId: number;

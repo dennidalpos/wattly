@@ -1,116 +1,119 @@
 import React, { createContext, useContext, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, Navigate, useLocation, useNavigationType } from 'react-router-dom';
-import { TabBar, tabClass } from '../ui/Tabs';
+import { Link, matchPath, Navigate, useLocation, useNavigationType } from 'react-router-dom';
+import { choiceClass, TabBar, tabClass } from '../ui/Tabs';
 import { useGuardedLink, useHasUnsaved } from '../ui/UnsavedChanges';
-import { PageHeader, PageSkeleton } from '../ui';
+import { InfoTip, PageHeader, PageSkeleton } from '../ui';
+import { MenuCount } from '../../context/MenuCounts';
+import { PageNotFound } from './PageNotFound';
 
 export interface HubTab {
-  path: string; // segmento relativo, es. "scadenze"
+  /** Indirizzo intero: da qui nascono linguette, menu, ricerca e rotte */
+  to: string;
   label: string;
-  element: React.ReactNode;
+  /** Manca solo quando la pagina è divisa in `parts` */
+  element?: React.ReactNode;
   hidden?: boolean;
-  /** Non si sa ancora se la pagina c'è: nel menu non compare, ma chi ha seguito un link aspetta invece di essere mandato altrove */
+  /** Non si sa ancora se la pagina c'è: nel menu non compare, ma chi ha seguito un link aspetta invece di leggere che non c'è */
   pending?: boolean;
   /** I filtri possono stare nell'indirizzo: un link con filtri fa ripartire la pagina anche se è già aperta */
   linkFilters?: boolean;
-  /** Titolo del gruppo nell'elenco laterale (Impostazioni) */
-  group?: string;
-  /** Indirizzo diverso da /sezione/pagina, per le pagine spostate in un'altra sezione */
-  to?: string;
+  /** Pagine ancora separate sotto la stessa linguetta: si scelgono da una seconda riga */
+  parts?: HubTab[];
 }
 
 /** Da mettere in `state` quando è la pagina stessa a cambiare i filtri nell'indirizzo: non è un link seguito e non riparte. */
 export const OWN_FILTERS = { ownFilters: true };
 
-export const tabTo = (base: string, t: HubTab): string => t.to ?? `${base}/${t.path}`;
+/** Le pagine vere di una linguetta: lei stessa, o le sue parti. */
+export const leavesOf = (t: HubTab): HubTab[] => t.parts ?? [t];
+/** La prima pagina che l'utente può aprire; se non ce n'è nessuna la linguetta non compare. */
+export const firstOf = (tabs: HubTab[]): HubTab | undefined => tabs.flatMap(leavesOf).find((t) => !t.hidden);
+const isOpen = (pathname: string, to: string) => matchPath(to, pathname) !== null;
 
-/** Linguette di una sezione: su telefono, dove il menu laterale è nascosto, e con `wide` sempre, se il menu ha solo la sezione. */
-export function HubTabs({ base, title, tabs, wide = false, className = wide ? '' : 'md:hidden' }: { base: string; title: string; tabs: HubTab[]; wide?: boolean; className?: string }) {
+/** Linguette di una sezione, uguali su PC e telefono. */
+export function HubTabs({ title, tabs }: { title: string; tabs: HubTab[] }) {
   const { pathname } = useLocation();
   const guardLink = useGuardedLink();
-  const visible = tabs.filter((t) => !t.hidden);
+  const visible = tabs.flatMap((t) => { const first = firstOf([t]); return first ? [{ ...t, first: first.to }] : []; });
   if (visible.length < 2) return null;
   return (
-    <TabBar role="navigation" aria-label={title} className={className}>
+    <TabBar role="navigation" aria-label={title}>
       {visible.map((t) => {
-        const to = tabTo(base, t);
-        const active = isOpen(pathname, to);
-        return <Link key={t.path} to={to} onClick={(e) => guardLink(e, to)} aria-current={active ? 'page' : undefined} className={tabClass(active)}>{t.label}</Link>;
+        const active = leavesOf(t).some((x) => isOpen(pathname, x.to));
+        return (
+          <Link key={t.to} to={t.first} onClick={(e) => guardLink(e, t.first)} aria-current={active ? (isOpen(pathname, t.first) ? 'page' : 'true') : undefined} className={`${tabClass(active)} flex items-center gap-1.5`}>
+            {t.label}{leavesOf(t).map((x) => <MenuCount key={x.to} to={x.to} />)}
+          </Link>
+        );
       })}
     </TabBar>
   );
 }
 
-const isOpen = (pathname: string, to: string) => pathname === to || pathname.startsWith(`${to}/`);
-
-/** Pagine di una sezione in un elenco laterale a gruppi: su schermi larghi, quando le linguette andrebbero a capo. */
-function HubSideNav({ base, title, tabs }: { base: string; title: string; tabs: HubTab[] }) {
+/** Seconda riga: le parti della linguetta aperta. */
+function HubParts({ tab }: { tab: HubTab }) {
   const { pathname } = useLocation();
   const guardLink = useGuardedLink();
-  const groups = [...new Set(tabs.map((t) => t.group ?? ''))];
+  const parts = (tab.parts ?? []).filter((t) => !t.hidden);
+  if (parts.length < 2) return null;
   return (
-    <nav aria-label={title} className="max-xl:hidden space-y-4 text-xs">
-      {groups.map((g) => (
-        <div key={g}>
-          <div className="px-2.5 pb-1 font-semibold text-slate-900">{g}</div>
-          <ul>
-            {tabs.filter((t) => (t.group ?? '') === g).map((t) => {
-              const to = tabTo(base, t);
-              const active = isOpen(pathname, to);
-              return (
-                <li key={t.path}>
-                  <Link to={to} onClick={(e) => guardLink(e, to)} aria-current={active ? 'page' : undefined}
-                    className={`block rounded-md px-2.5 py-1.5 transition-colors focus-ring-inset ${active ? 'bg-sky-100 font-medium text-brand-strong' : 'text-slate-700 hover:bg-slate-100'}`}>{t.label}</Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+    <nav aria-label={tab.label} className="flex flex-wrap gap-2">
+      {parts.map((t) => {
+        const active = isOpen(pathname, t.to);
+        return <Link key={t.to} to={t.to} onClick={(e) => guardLink(e, t.to)} aria-current={active ? 'page' : undefined} className={choiceClass(active)}>{t.label}</Link>;
+      })}
     </nav>
   );
 }
 
-const HeaderSlots = createContext<{ subtitle: HTMLElement | null; actions: HTMLElement | null }>({ subtitle: null, actions: null });
+const HeaderSlots = createContext<{ info: HTMLElement | null; subtitle: HTMLElement | null; actions: HTMLElement | null; about: string }>({ info: null, subtitle: null, actions: null, about: '' });
 
-/** Conteggio e pulsanti di una pagina, accanto al titolo della sezione che la contiene: una sola testata invece di due righe. */
-export function HubHeader({ subtitle, actions }: { subtitle?: React.ReactNode; actions?: React.ReactNode }) {
+/** Spiegazione in ⓘ, conteggio e pulsanti di una pagina, accanto al titolo della sezione che la contiene: una sola testata invece di due righe. */
+export function HubHeader({ info, subtitle, actions }: { info?: React.ReactNode; subtitle?: React.ReactNode; actions?: React.ReactNode }) {
   const slots = useContext(HeaderSlots);
-  return <>{subtitle && slots.subtitle && createPortal(subtitle, slots.subtitle)}{actions && slots.actions && createPortal(actions, slots.actions)}</>;
+  return (
+    <>
+      {info && slots.info && createPortal(<InfoTip about={slots.about}>{info}</InfoTip>, slots.info)}
+      {subtitle && slots.subtitle && createPortal(subtitle, slots.subtitle)}
+      {actions && slots.actions && createPortal(actions, slots.actions)}
+    </>
+  );
 }
 
 /**
- * Sezione con più pagine: ognuna ha il proprio indirizzo (/sezione/pagina). Su schermi larghi si sceglie dal menu
- * laterale e il titolo è quello della pagina; su telefono, o con `wide`, il titolo è la sezione con le linguette sotto.
- * `heading` è il titolo da mostrare con `wide`, se non basta il testo.
- * `nav` sostituisce le linguette (es. barra dei passi). Con i gruppi (`HubTab.group`) su schermi larghi c'è l'elenco laterale.
+ * Sezione con più pagine, ognuna con il suo indirizzo: in alto il nome della sezione, sotto le linguette, uguali su PC e telefono.
+ * `base` è l'indirizzo della sezione: senza una pagina sua apre la prima che l'utente può vedere.
+ * `heading` è il titolo da mostrare, se non basta il testo; `nav` prende il posto delle linguette (es. barra dei passi).
  */
-export function TabHub({ base, title, heading = title, tabs, nav, wide = false }: { base: string; title: string; heading?: React.ReactNode; tabs: HubTab[]; nav?: React.ReactNode; wide?: boolean }) {
-  const { pathname, search, key, state } = useLocation();
+export function TabHub({ base, title, heading = title, tabs, nav }: { base: string; title: string; heading?: React.ReactNode; tabs: HubTab[]; nav?: React.ReactNode }) {
+  const { pathname, search, hash, key, state } = useLocation();
   // Ultimo link con filtri seguito, anche due volte lo stesso. Indietro/Avanti non fa perdere un modulo con modifiche
   const back = useNavigationType() === 'POP';
   const unsaved = useHasUnsaved();
+  const [info, setInfo] = useState<HTMLElement | null>(null);
   const [subtitle, setSubtitle] = useState<HTMLElement | null>(null);
   const [actions, setActions] = useState<HTMLElement | null>(null);
-  const slots = useMemo(() => ({ subtitle, actions }), [subtitle, actions]);
+  const tab = tabs.find((t) => leavesOf(t).some((x) => isOpen(pathname, x.to)));
+  const page = tab && leavesOf(tab).find((x) => isOpen(pathname, x.to));
+  const about = page?.label ?? title;
+  const slots = useMemo(() => ({ info, subtitle, actions, about }), [info, subtitle, actions, about]);
   const [seen, setSeen] = useState({ key, link: key });
   if (seen.key !== key) setSeen({ key, link: search && !state?.ownFilters && !(back && unsaved) ? key : seen.link });
-  const routable = tabs.filter((t) => !t.hidden);
-  const page = routable.find((t) => isOpen(pathname, tabTo(base, t)));
-  if (!page && tabs.some((t) => t.pending && isOpen(pathname, tabTo(base, t)))) return <PageSkeleton />;
-  if (!page) return <Navigate to={routable[0] ? tabTo(base, routable[0]) : '/'} replace />;
-  const grouped = routable.some((t) => t.group);
+  if (page?.pending) return <PageSkeleton />;
+  if (!tab || !page || page.hidden) {
+    // Indirizzo di una sezione, o di una linguetta con le parti: si apre la prima che c'è
+    const group = isOpen(pathname, base) ? tabs : tabs.filter((t) => t.parts && isOpen(pathname, t.to));
+    const first = firstOf(group);
+    return first ? <Navigate to={{ pathname: first.to, search, hash }} replace /> : <PageNotFound hidden={Boolean(page)} />;
+  }
   return (
     <div className="space-y-4">
-      <PageHeader title={wide ? heading : <><span className="md:hidden">{title}</span><span className="max-md:hidden">{page.label}</span></>}
-        subtitle={<span ref={setSubtitle} />} actions={<div ref={setActions} className="contents" />} />
-      {nav ?? <HubTabs base={base} title={title} tabs={tabs} wide={wide} className={grouped ? 'xl:hidden' : undefined} />}
+      <PageHeader title={heading} beside={<span ref={setInfo} />} subtitle={<span ref={setSubtitle} />} actions={<div ref={setActions} className="contents" />} />
+      {nav ?? <HubTabs title={title} tabs={tabs} />}
+      <HubParts tab={tab} />
       <HeaderSlots value={slots}>
-        <div className={grouped ? 'xl:grid xl:grid-cols-[11rem_minmax(0,1fr)] xl:items-start xl:gap-6' : undefined}>
-          {grouped && <HubSideNav base={base} title={title} tabs={routable} />}
-          <div key={page.linkFilters ? `${page.path} ${seen.link}` : page.path} className="hub-tab">{page.element}</div>
-        </div>
+        <div key={page.linkFilters ? `${page.to} ${seen.link}` : page.to} className="hub-tab">{page.element}</div>
       </HeaderSlots>
     </div>
   );

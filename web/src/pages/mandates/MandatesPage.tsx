@@ -15,7 +15,7 @@ import { tr } from '../../i18n';
 
 type MCol = 'agent' | 'label' | 'suppliers' | 'code' | 'period' | 'status' | 'modules';
 
-/** Mandati e portali → Mandati: con chi lavora ogni agente. */
+/** Fornitori e agenzie → Mandati: con chi lavora ogni agente. */
 export function MandatesPage() {
   const confirm = useConfirm();
   const toast = useToast();
@@ -49,7 +49,7 @@ export function MandatesPage() {
   const portalLink = (m: Mandate) => {
     if (m.portalLinked) return <span className="flex items-center gap-1 text-emerald-700"><Plug className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Portale collegato')}</span>;
     return m.userId === user?.id
-      ? <Link to="/mandati/accessi" className="flex min-h-6 items-center gap-1 text-amber-700 hover:underline"><Plug className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Collega il portale')}</Link>
+      ? <Link to="/fornitori/accessi" className="flex min-h-6 items-center gap-1 text-amber-700 hover:underline"><Plug className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Collega il portale')}</Link>
       : <span className="flex items-center gap-1 text-muted"><Plug className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Portale non collegato')}</span>;
   };
 
@@ -67,8 +67,8 @@ export function MandatesPage() {
       key: 'modules', label: tr('Collegati'), sortValue: (m) => m.contracts,
       render: (m) => (
         <>
-          <Link to={`/pratiche/contratti?canale=${encodeURIComponent(m.label)}`} className="block py-0.75 text-brand hover:underline">{countContracts(m.contracts)}</Link>
-          {!m.portalSync && m.status !== 'CESSATO' && <Link to="/provvigioni/mandati" className="block py-0.75 text-brand hover:underline">{m.plans ? tr('Piano provvigionale ({{plans}})', { plans: m.plans }) : tr('Aggiungi il piano provvigionale')}</Link>}
+          <Link to={`/pratiche?canale=${encodeURIComponent(m.label)}`} className="block py-0.75 text-brand hover:underline">{countContracts(m.contracts)}</Link>
+          {!m.portalSync && m.status !== 'CESSATO' && <Link to="/provvigioni/piani" className="block py-0.75 text-brand hover:underline">{m.plans ? tr('Piano provvigionale ({{plans}})', { plans: m.plans }) : tr('Aggiungi il piano provvigionale')}</Link>}
           {m.portalSync && portalLink(m)}
         </>
       )

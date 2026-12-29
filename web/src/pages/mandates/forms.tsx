@@ -203,7 +203,7 @@ export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () =>
             </div>
           )}
           <Field label={tr('Inizio')} error={err?.field === 'startDate' && err.text}><Input type="date" value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} /></Field>
-          <Field label={tr('Fine')} info={tr('Scadenza del mandato o giorno in cui è cessato. Prima della scadenza compare in Oggi e nello Scadenzario.')} error={err?.field === 'endDate' && err.text}><Input type="date" value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} /></Field>
+          <Field label={tr('Fine')} info={tr('Scadenza del mandato o giorno in cui è cessato. Prima della scadenza compare in Oggi e in Scadenze.')} error={err?.field === 'endDate' && err.text}><Input type="date" value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} /></Field>
           <Field className="col-span-2" label={tr('Stato')}><Select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as Mandate['status'] })}>
               <option value="ATTIVO">{tr('Attivo')}</option><option value="SOSPESO">{tr('Sospeso')}</option><option value="CESSATO">{tr('Cessato')}</option>
             </Select>

@@ -15,7 +15,7 @@ function validity(text: SourceText, today: string): string {
   return [text.from && tr('dal {{date}}', { date: fmtDate(text.from) }), text.to && tr('fino al {{date}}', { date: fmtDate(text.to) }), STATUS[status]].filter(Boolean).join(' · ');
 }
 
-/** Impostazioni → Riferimenti: le norme usate dal gestionale, per argomento. L'indirizzo con `#chiave` porta alla voce. */
+/** Impostazioni → Informazioni → Riferimenti: le norme usate dal gestionale, per argomento. L'indirizzo con `#chiave` porta alla voce. */
 export function SourcesPage() {
   const { hash } = useLocation();
   const open = hash.slice(1);

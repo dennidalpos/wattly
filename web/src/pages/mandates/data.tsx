@@ -5,7 +5,7 @@ import type { SupplierForm } from '../suppliers/forms';
 import { tr } from '../../i18n';
 
 /**
- * Dati della sezione Mandati e portali, comuni alle sue pagine e alla barra dei passi.
+ * Dati della sezione Fornitori e agenzie, comuni alle sue pagine e alla barra dei passi.
  * Ogni agente lavora con uno o più mandati: diretti con un fornitore, oppure tramite un'agenzia che offre
  * più fornitori e può avere un portale.
  */

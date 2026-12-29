@@ -8,6 +8,7 @@ import type { Request, Response } from 'express';
 import { responseLanguage } from '../src/middleware/language.js';
 import { messageSources, messageToEnglish } from '../../shared/src/messages-en.js';
 import { computePdfValidationState } from '../../shared/src/validators.js';
+import { HOLE, readLiteral } from './source-text.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const WEB = path.join(ROOT, 'web', 'src');
@@ -17,32 +18,6 @@ const placeholders = (s: string) => (s.match(/\{\{\w+\}\}/g) || []).sort().join(
 function sources(dir: string, ext = /\.tsx?$/): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.name === 'private' ? [] : e.isDirectory() ? sources(path.join(dir, e.name), ext) : ext.test(e.name) ? [path.join(dir, e.name)] : []);
-}
-
-const HOLE = '\u0000';
-
-/** Legge la stringa che inizia in `src[i]` ('…', "…" o `…`); le parti `${…}` diventano HOLE. Restituisce testo e fine. */
-function readLiteral(src: string, i: number): { text: string; end: number } {
-  const q = src[i];
-  let text = '';
-  let j = i + 1;
-  while (j < src.length && src[j] !== q) {
-    if (src[j] === '\\') { text += src[j + 1]; j += 2; continue; }
-    if (q === '`' && src.startsWith('${', j)) {
-      j += 2;
-      for (let depth = 1; j < src.length && depth > 0;) {
-        const c = src[j];
-        if (c === "'" || c === '"' || c === '`') { j = readLiteral(src, j).end; continue; }
-        if (c === '{') depth++;
-        if (c === '}') depth--;
-        j++;
-      }
-      text += HOLE;
-      continue;
-    }
-    text += src[j++];
-  }
-  return { text, end: j + 1 };
 }
 
 /** Messaggi di errore e di avviso scritti nel codice del server e nelle regole condivise (moduli privati esclusi). */

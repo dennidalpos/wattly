@@ -9,7 +9,7 @@ import { acceptIssue, byKind, issueDetail, issueLabel, issueTo, type IssueGroup 
 import { OtherClient } from '../IssuesPage';
 import { tr } from '../../i18n';
 
-/** Avviso nella scheda: cosa correggere o completare per questo cliente. I dati facoltativi restano nella pagina Da sanare. */
+/** Avviso nella scheda: cosa correggere o completare per questo cliente. I dati facoltativi restano nella pagina Da sistemare. */
 export function ClientIssues({ clientId, data }: { clientId: number; data: unknown }) {
   const [issues, setIssues] = useState<IssueGroup[]>([]);
   const toast = useToast();
@@ -29,7 +29,7 @@ export function ClientIssues({ clientId, data }: { clientId: number; data: unkno
   };
   return (
     <details className={`rounded-md border text-xs ${wrong ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
-      <summary className="cursor-pointer px-3 py-2 font-medium">{tr('Da sanare')}: {parts.join(', ')}</summary>
+      <summary className="cursor-pointer px-3 py-2 font-medium">{tr('Da sistemare')}: {parts.join(', ')}</summary>
       <ul className="border-t border-line bg-white text-slate-700 divide-y divide-line rounded-b-md">
         {issues.map((g, i) => (
           <li key={g.code} className="flex flex-wrap items-center justify-between gap-x-3 px-3 py-1.5">

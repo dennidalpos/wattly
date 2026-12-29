@@ -7,9 +7,10 @@ import { MapButton } from '../components/address/AddressMap';
 import { IssueKindTag, issueKindLabel } from '../components/records/IssueKindTag';
 import { useAuth } from '../context/AuthContext';
 import { useRememberedFilter } from '../context/PreferencesContext';
-import { Button, cardClass, Checkbox, DataTable, EmptyState, FilterBar, LoadError, PageHeader, PageSkeleton, useDataTable, useToast, type DataColumn, type FilterDef } from '../components/ui';
+import { Button, cardClass, Checkbox, DataTable, EmptyState, FilterBar, LoadError, PageSkeleton, useDataTable, useToast, type DataColumn, type FilterDef } from '../components/ui';
 import { countClients } from '../lib/format';
 import { acceptIssue, byKind, issueDetail, issueLabel, issueTo, type IssueGroup } from '../lib/issues';
+import { HubHeader } from '../components/layout/TabHub';
 import { tr } from '../i18n';
 
 const LEVELS: Array<{ key: IssueLevel; title: string; hint: string; tone: string }> = [
@@ -95,7 +96,7 @@ function LevelSection({ level, issues, wide, onAccept }: { level: (typeof LEVELS
   );
 }
 
-/** Da sanare: tutto ciò che è sbagliato o manca nelle schede, in tre livelli. */
+/** Clienti → Da sistemare: tutto ciò che è sbagliato o manca nelle schede, in tre livelli. */
 export function IssuesPage() {
   const { user } = useAuth();
   const toast = useToast();
@@ -144,7 +145,7 @@ export function IssuesPage() {
   const accept = useCallback(async (g: IssueGroup) => {
     try {
       await acceptIssue(g, !g.accepted);
-      toast.success(g.accepted ? tr('Rimesso tra le cose da sanare.') : tr('Segnato come va bene così.'));
+      toast.success(g.accepted ? tr('Rimesso tra le cose da sistemare.') : tr('Segnato come va bene così.'));
     } catch (e) { toast.error((e as Error).message); }
   }, [toast]);
 
@@ -160,8 +161,8 @@ export function IssuesPage() {
   ];
   return (
     <div className="space-y-4">
-      <PageHeader title={tr('Da sanare')} info={tr('Una riga per cliente, con tutto ciò che c\'è da sistemare: ogni voce dice se manca un allegato, manca un campo o un campo è errato. «Va bene così» toglie il problema dall\'elenco; se il dato cambia ed è ancora sbagliato, torna a vedersi.')} />
-      <FilterBar compact search={{ value: q, onChange: setQ, placeholder: tr('Cerca cliente o problema...'), label: tr('Cerca tra le cose da sanare') }} filters={filters} resultCount={rows.length} onReset={() => { setQ(''); setKind(''); setCode(''); setAgent(''); }}>
+      <HubHeader info={tr('Una riga per cliente, con tutto ciò che c\'è da sistemare: ogni voce dice se manca un allegato, manca un campo o un campo è errato. «Va bene così» toglie il problema dall\'elenco; se il dato cambia ed è ancora sbagliato, torna a vedersi.')} />
+      <FilterBar compact search={{ value: q, onChange: setQ, placeholder: tr('Cerca cliente o problema...'), label: tr('Cerca tra le cose da sistemare') }} filters={filters} resultCount={rows.length} onReset={() => { setQ(''); setKind(''); setCode(''); setAgent(''); }}>
         {(acceptedCount > 0 || showAccepted) && <Checkbox checked={showAccepted} onChange={(e) => setShowAccepted(e.target.checked)}>{tr('Mostra quelle accettate ({{n}})', { n: acceptedCount })}</Checkbox>}
       </FilterBar>
       {LEVELS.map((l) => <LevelSection key={l.key} level={l} wide={all} issues={rows.filter((g) => g.level === l.key)} onAccept={accept} />)}

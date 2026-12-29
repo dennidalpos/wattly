@@ -9,7 +9,7 @@ import { tr } from '../../i18n';
 import { PLAN_COLUMNS } from './columns';
 import { useCommissions } from './data';
 
-/** Provvigioni → Piani dal portale: sola consultazione di quanto scaricato dal portale dell'agenzia. */
+/** Provvigioni → Piani → Piani dal portale: sola consultazione di quanto scaricato dal portale dell'agenzia. */
 export function PortalPlansPage() {
   const { data, error, load } = useCommissions();
   const [savedGestore, setGestore] = useRememberedFilter('commissions.gestore');

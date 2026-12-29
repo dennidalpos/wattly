@@ -26,7 +26,7 @@ export function RulesTab({ a }: { a: AffiliationRow }) {
     <section className={`${cardClass} overflow-hidden text-xs`}>
       <CardHeader title={tr('Fornitori')} count={rows.length}
         info={tr('Le regole di un fornitore sono generali: ogni affiliazione tiene solo ciò che per lei cambia.')}
-        actions={<Link to={a.kind === 'agenzia' ? '/mandati/agenzie' : '/mandati/mandati'} className={buttonClass('secondary', 'sm')}>{a.kind === 'agenzia' ? tr('Apri Agenzie') : tr('Apri i mandati')}</Link>} />
+        actions={<Link to={a.kind === 'agenzia' ? '/fornitori/agenzie' : '/fornitori/mandati'} className={buttonClass('secondary', 'sm')}>{a.kind === 'agenzia' ? tr('Apri Agenzie') : tr('Apri i mandati')}</Link>} />
       {everyone && rows.length > 0 && <p className="border-b border-line px-4 py-3 text-slate-700">{tr('Questa agenzia non ha un elenco di fornitori: valgono tutti quelli registrati.')}</p>}
       {rows.length === 0 ? <EmptyState title={tr('Nessun fornitore')} description={a.kind === 'agenzia' ? tr('Si indicano nella scheda dell\'agenzia.') : tr('Compaiono qui i fornitori dei mandati diretti in corso.')} /> : (
         <ul className="divide-y divide-line">
@@ -42,7 +42,7 @@ export function RulesTab({ a }: { a: AffiliationRow }) {
                   </>
                 ) : <p className="text-muted">{s.own || canReadAll ? tr('Nessuna differenza: valgono le regole generali.') : tr('Le differenze le vede chi vende questo fornitore con questa affiliazione.')}</p>}
               </div>
-              <Link to={`/offerte/regole?supplier=${encodeURIComponent(s.slug)}&affiliazione=${encodeURIComponent(a.key)}`} aria-label={tr('Apri le regole di {{name}}', { name: s.name })} className={buttonClass('secondary', 'sm')}>{tr('Apri le regole')}</Link>
+              <Link to={`/fornitori/regole?supplier=${encodeURIComponent(s.slug)}&affiliazione=${encodeURIComponent(a.key)}`} aria-label={tr('Apri le regole di {{name}}', { name: s.name })} className={buttonClass('secondary', 'sm')}>{tr('Apri le regole')}</Link>
             </li>
           ))}
         </ul>

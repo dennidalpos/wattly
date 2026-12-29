@@ -12,7 +12,7 @@ interface Status { settings: MailSettings & { hasPassword: boolean }; last: Run 
 /** Porta abituale di ogni tipo di cifratura: si propone quando si cambia la scelta. */
 const PORTS = { ssl: 465, starttls: 587, none: 25 };
 
-/** Impostazioni → Avvisi email: casella di invio, prova, stato e scadenze da mandare agli agenti. */
+/** Impostazioni → Azienda → Avvisi email: casella di invio, prova, stato e scadenze da mandare agli agenti. */
 export function RemindersPage() {
   const toast = useToast();
   const [status, setStatus] = useState<Status | null>(null);

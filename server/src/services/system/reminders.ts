@@ -104,7 +104,7 @@ function readable(e: unknown): Error {
   }
 }
 
-const RECORD_PAGE = { mandate: '/mandati/mandati', agency: '/mandati/agenzie', supplier: '/offerte/regole' };
+const RECORD_PAGE = { mandate: '/fornitori/mandati', agency: '/fornitori/agenzie', supplier: '/fornitori/regole' };
 
 /** Scadenze di un agente ancora da segnalare. */
 function pendingItems(agentId: number): Item[] {
@@ -128,7 +128,7 @@ function pendingItems(agentId: number): Item[] {
   // Solo mandati e documenti dell'agente: chi li gestisce per tutti li vede in Oggi
   const own: Item[] = [
     ...endingMandates(agentId, until).filter((m) => m.endDate >= today)
-      .map((m): Item => ({ kind: 'MANDATE', id: m.id, path: '/mandati/mandati', client: m.label, expiry: m.endDate, stage: stage(m.endDate), what: 'Fine del mandato' })),
+      .map((m): Item => ({ kind: 'MANDATE', id: m.id, path: '/fornitori/mandati', client: m.label, expiry: m.endDate, stage: stage(m.endDate), what: 'Fine del mandato' })),
     ...endingRecordFiles(agentId, until).filter((f) => f.expiryDate >= today)
       .map((f): Item => ({ kind: 'FILE', id: f.id, path: RECORD_PAGE[f.kind], client: f.owner, expiry: f.expiryDate, stage: stage(f.expiryDate), what: `Documento: ${f.name}` }))
   ];

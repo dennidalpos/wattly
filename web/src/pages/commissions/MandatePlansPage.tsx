@@ -3,7 +3,7 @@ import { api } from '../../api/client';
 import { MandatePlansSection, type ManualPlansData } from '../../components/suppliers/MandatePlansSection';
 import { LoadError, PageSkeleton } from '../../components/ui';
 
-/** Provvigioni → Piani dei mandati: importi scritti a mano per i mandati senza dati dal portale. */
+/** Provvigioni → Piani → Piani dei mandati: importi scritti a mano per i mandati senza dati dal portale. */
 export function MandatePlansPage() {
   const [data, setData] = useState<ManualPlansData | null>(null);
   const [error, setError] = useState('');

@@ -5,7 +5,7 @@ export function TabBar({ className = '', children, ...rest }: React.HTMLAttribut
   const bar = useRef<HTMLDivElement>(null);
   const shown = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    const active = bar.current?.querySelector<HTMLElement>('[aria-current="page"], [aria-selected="true"]') ?? null;
+    const active = bar.current?.querySelector<HTMLElement>('[aria-current], [aria-selected="true"]') ?? null;
     if (!bar.current || !active || active === shown.current) return;
     shown.current = active;
     const b = bar.current.getBoundingClientRect();

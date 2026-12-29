@@ -228,7 +228,7 @@ try {
       await page.until("!document.querySelector('dialog[open]') && !document.querySelector('button[aria-label=\"Elimina Lettore di prova\"]')", 'modulo sparito dall\'elenco');
       check(!fs.existsSync(at(DIR, 'moduli', 'lettore')), `${width} px: eliminato dalla pagina`);
       await looks('fine');
-      await page.goto(`${srv.base}/impostazioni/registro`);
+      await page.goto(`${srv.base}/impostazioni/dati/registro`);
       await page.see('Fornitori: 1');
       await looks('registro');
       // «Password sbagliata» e «riepilogo cambiato» sono risposte volute, non errori della pagina

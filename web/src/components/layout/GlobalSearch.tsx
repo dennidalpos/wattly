@@ -38,8 +38,8 @@ export function useSearchShortcut(open: () => void) {
   }, [dialog]);
 }
 
-/** Finestra di ricerca: clienti, utenze, pratiche (dal server) e pagine del gestionale. Frecce per scorrere, Invio per aprire. */
-export function GlobalSearch({ pages, onClose }: { pages: PageLink[]; onClose: () => void }) {
+/** Finestra di ricerca: clienti, utenze, pratiche (dal server) e pagine del gestionale; prima di scrivere, le voci del menu. Frecce per scorrere, Invio per aprire. */
+export function GlobalSearch({ menu, pages, onClose }: { menu: PageLink[]; pages: PageLink[]; onClose: () => void }) {
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const [found, setFound] = useState<Found>(NONE);
@@ -75,11 +75,11 @@ export function GlobalSearch({ pages, onClose }: { pages: PageLink[]; onClose: (
       },
       {
         title: tr('Pagine'), icon: FileText,
-        items: (text ? pages.filter((p) => { const s = plain(`${p.section || ''} ${p.label}`); return words.every((w) => s.includes(w)); }) : pages.filter((p) => !p.section))
+        items: (text ? pages.filter((p) => { const s = plain(`${p.section || ''} ${p.label}`); return words.every((w) => s.includes(w)); }) : menu)
           .slice(0, MAX_PAGES).map((p) => ({ key: p.to, to: p.to, title: p.label, detail: p.section || '' }))
       }
     ].filter((g) => g.items.length > 0);
-  }, [found, pages, text]);
+  }, [found, menu, pages, text]);
   const items = groups.flatMap((g) => g.items);
   const current = Math.min(active, items.length - 1);
   const searching = ask && answered !== text;

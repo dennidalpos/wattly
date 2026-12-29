@@ -281,7 +281,7 @@ export function ensurePortalMandate(userId: number, portalId: number, create = t
   let agency = sqlite.prepare('SELECT id, name FROM agencies WHERE portal_id = ? ORDER BY active DESC, id LIMIT 1').get(portalId) as { id: number; name: string } | undefined;
   if (!agency) {
     if (!create) return null;
-    // Portale senza agenzia (base nuova): l'agenzia nasce con il nome del portale, rinominabile da Mandati → Agenzie
+    // Portale senza agenzia (base nuova): l'agenzia nasce con il nome del portale, rinominabile da Fornitori e agenzie → Agenzie
     const p = sqlite.prepare('SELECT name FROM portals WHERE id = ?').get(portalId) as { name: string } | undefined;
     if (!p) return null;
     const ts = new Date().toISOString();

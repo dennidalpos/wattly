@@ -687,7 +687,7 @@ export const supplierLogos = sqliteTable(
   (t) => [primaryKey({ columns: [t.slug, t.origin] })]
 );
 
-/** Segnalazioni di "Da sanare" che l'utente ha segnato come "va bene così". */
+/** Segnalazioni di "Da sistemare" che l'utente ha segnato come "va bene così". */
 export const acceptedIssues = sqliteTable(
   'accepted_issues',
   {

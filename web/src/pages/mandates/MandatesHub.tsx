@@ -9,14 +9,12 @@ import { isWebAddress } from '@shared/validators';
 import { MandateDataProvider, useMandateData } from './data';
 import { tr } from '../../i18n';
 
-const BASE = '/mandati';
-
 /** Cosa si fa in ogni pagina, in parole semplici. */
 const INTRO: Record<string, string> = {
-  fornitori: tr('Inserisci i fornitori con cui lavori, diretti o tramite un\'agenzia: basta il nome. Le loro regole stanno in Vendita → Fornitori e regole.'),
-  agenzie: tr('Inserisci le agenzie con cui lavori e i fornitori che offrono. Se lavori solo in modo diretto con i fornitori, passa ai mandati.'),
-  mandati: tr('Un mandato dice con chi lavora un agente: tramite un\'agenzia o diretto con un fornitore. Ogni pratica si collega al suo mandato.'),
-  accessi: tr('Ogni agente collega qui il proprio accesso ai portali delle sue agenzie. Da quel momento stati, provvigioni e moduli arrivano da soli.')
+  '/fornitori': tr('Inserisci i fornitori con cui lavori, diretti o tramite un\'agenzia: basta il nome. Le loro regole sono in Regole dei fornitori.'),
+  '/fornitori/agenzie': tr('Inserisci le agenzie con cui lavori e i fornitori che offrono. Se lavori solo in modo diretto con i fornitori, passa ai mandati.'),
+  '/fornitori/mandati': tr('Un mandato dice con chi lavora un agente: tramite un\'agenzia o diretto con un fornitore. Ogni pratica si collega al suo mandato.'),
+  '/fornitori/accessi': tr('Ogni agente collega qui il proprio accesso ai portali delle sue agenzie. Da quel momento stati, provvigioni e moduli arrivano da soli.')
 };
 
 /** Finché manca qualcosa mostra i passi, calcolati dai dati registrati; quando è tutto fatto resta solo la spiegazione della pagina. */
@@ -25,9 +23,8 @@ function MandateSteps({ title, tabs }: { title: string; tabs: HubTab[] }) {
   const { portals: myPortals, hasPortals } = usePortal();
   const { mandates, agencies, suppliers, loading, error, reload } = useMandateData();
   const { pathname } = useLocation();
-  if (error) return <LoadError message={error} onRetry={() => void reload()} />;
+  if (error) return <><HubTabs title={title} tabs={tabs} /><LoadError message={error} onRetry={() => void reload()} /></>;
 
-  const current = pathname.split('/')[2] || 'fornitori';
   const agenciesOn = agencies.filter((a) => a.active);
   const direct = mandates.some((m) => m.kind === 'DIRETTO' && m.status === 'ATTIVO');
   const mine = mandates.filter((m) => m.userId === user?.id && m.status === 'ATTIVO');
@@ -42,21 +39,21 @@ function MandateSteps({ title, tabs }: { title: string; tabs: HubTab[] }) {
 
   const steps: Step[] = [
     {
-      key: 'fornitori', to: `${BASE}/fornitori`, label: tr('Fornitori'),
+      key: '/fornitori', to: '/fornitori', label: tr('Fornitori'),
       ...(suppliers.length ? { state: 'done' as const, status: suppliers.length === 1 ? tr('1 inserito') : tr('{{n}} inseriti', { n: suppliers.length }) } : { state: 'todo' as const, status: tr('Da inserire') })
     },
     {
-      key: 'agenzie', to: `${BASE}/agenzie`, label: tr('Agenzie'),
+      key: '/fornitori/agenzie', to: '/fornitori/agenzie', label: tr('Agenzie'),
       ...(agenciesOn.length ? { state: 'done' as const, status: agenciesOn.length === 1 ? tr('1 inserita') : tr('{{n}} inserite', { n: agenciesOn.length }) }
         : direct ? { state: 'optional' as const, status: tr('Non servono: mandato diretto') }
           : { state: 'todo' as const, status: tr('Da inserire') })
     },
     {
-      key: 'mandati', to: `${BASE}/mandati`, label: tr('Mandati'),
+      key: '/fornitori/mandati', to: '/fornitori/mandati', label: tr('Mandati'),
       ...(active.length ? { state: 'done' as const, status: active.length === 1 ? tr('1 attivo') : tr('{{n}} attivi', { n: active.length }) } : { state: 'todo' as const, status: tr('Da inserire') })
     },
     ...(hasPortals ? [{
-      key: 'accessi', to: `${BASE}/accessi`, label: tr('I miei accessi'),
+      key: '/fornitori/accessi', to: '/fornitori/accessi', label: tr('I miei accessi'),
       ...(missing.length ? (toLink.length ? { state: 'todo' as const, status: toLink.length === 1 ? tr('1 portale da collegare') : tr('{{n}} portali da collegare', { n: toLink.length }) } : { state: 'optional' as const, status: tr('Indirizzo del portale da inserire') })
         : linked.length ? { state: 'done' as const, status: linked.length === 1 ? tr('1 collegato') : tr('{{n}} collegati', { n: linked.length }) }
           : { state: 'optional' as const, status: tr('Nessuno da collegare') })
@@ -64,29 +61,31 @@ function MandateSteps({ title, tabs }: { title: string; tabs: HubTab[] }) {
   ];
 
   const NEXT: Record<string, { text: string; cta: string }> = {
-    fornitori: { text: tr('Inserisci un fornitore'), cta: tr('Vai ai fornitori') },
-    agenzie: { text: tr('Inserisci un\'agenzia'), cta: tr('Vai alle agenzie') },
-    mandati: { text: tr('Aggiungi un mandato'), cta: tr('Vai ai mandati') },
-    accessi: { text: tr('Collega il tuo accesso'), cta: tr('Vai ai miei accessi') }
+    '/fornitori': { text: tr('Inserisci un fornitore'), cta: tr('Vai ai fornitori') },
+    '/fornitori/agenzie': { text: tr('Inserisci un\'agenzia'), cta: tr('Vai alle agenzie') },
+    '/fornitori/mandati': { text: tr('Aggiungi un mandato'), cta: tr('Vai ai mandati') },
+    '/fornitori/accessi': { text: tr('Collega il tuo accesso'), cta: tr('Vai ai miei accessi') }
   };
+  // Una pagina divisa in parti (es. le regole dei fornitori) resta sotto il suo passo
+  const current = [...steps].reverse().find((s) => pathname === s.to || pathname.startsWith(`${s.to}/`))?.key;
   const todo = steps.find((s) => s.state === 'todo');
   if (loading || !todo) {
     return (
       <>
-        <HubTabs base={BASE} title={title} tabs={tabs} wide />
-        {INTRO[current] && <p className="max-w-3xl text-xs text-muted">{INTRO[current]}</p>}
+        <HubTabs title={title} tabs={tabs} />
+        {INTRO[pathname] && <p className="max-w-3xl text-xs text-muted">{INTRO[pathname]}</p>}
       </>
     );
   }
   // Sulla pagina del passo da fare il pulsante è già lì
-  const next = { text: NEXT[todo.key].text, cta: todo.key === current ? undefined : NEXT[todo.key].cta, key: todo.key, to: todo.to };
-  return <StepBar label={tr('Passi da seguire')} steps={steps} current={current} next={next} intro={INTRO[current]} />;
+  const next = { text: NEXT[todo.key].text, cta: todo.to === pathname ? undefined : NEXT[todo.key].cta, key: todo.key, to: todo.to };
+  return <StepBar label={tr('Passi da seguire')} steps={steps} current={current} next={next} intro={INTRO[pathname]} />;
 }
 
-export function MandatesHub({ title, tabs }: { title: string; tabs: HubTab[] }) {
+export function MandatesHub({ base, title, tabs }: { base: string; title: string; tabs: HubTab[] }) {
   return (
     <MandateDataProvider>
-      <TabHub base={BASE} title={title} tabs={tabs} wide nav={<MandateSteps title={title} tabs={tabs} />} />
+      <TabHub base={base} title={title} tabs={tabs} nav={<MandateSteps title={title} tabs={tabs} />} />
     </MandateDataProvider>
   );
 }

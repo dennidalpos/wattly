@@ -11,7 +11,7 @@ import { tr } from '../../i18n';
 /** `portalId`: portale letto da un modulo acceso, che legge anche il file. */
 interface Source { key: string; name: string; portalId: number | null }
 
-/** Importa ed esporta → Aggiorna stati da file: aggiorna le pratiche già presenti dal file di un portale scaricato a mano. */
+/** Impostazioni → Dati → Aggiorna stati da file: aggiorna le pratiche già presenti dal file di un portale scaricato a mano. */
 export function ImportStatusPage() {
   const { hasPortals } = usePortal();
   const [sources, setSources] = useState<Source[] | null>(null);
@@ -40,9 +40,9 @@ export function ImportStatusPage() {
       />
       {sources.length === 0 ? (
         <EmptyState
-          title={tr('Ancora nessuna affiliazione')}
+          title={tr('Ancora nessuna agenzia')}
           description={tr('Per leggere un file serve sapere con chi sono state fatte le pratiche: registra un mandato con un\'agenzia o diretto con un fornitore, poi collega le pratiche al mandato.')}
-          action={<Link to="/mandati/mandati" className={buttonClass('primary')}>{tr('Vai ai mandati')}</Link>}
+          action={<Link to="/fornitori/mandati" className={buttonClass('primary')}>{tr('Vai ai mandati')}</Link>}
         />
       ) : (
         <div className="p-4 space-y-4">

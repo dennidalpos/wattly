@@ -69,7 +69,7 @@ authRouter.get('/org-logo', (_req, res) => {
 
 /**
  * Accesso al gestionale con le credenziali LOCALI dell'utente (username o email).
- * Il collegamento ai portali dei mandanti è un passo separato (Mandati e portali → I miei accessi).
+ * Il collegamento ai portali dei mandanti è un passo separato (Fornitori e agenzie → I miei accessi).
  */
 authRouter.post('/login', async (req, res, next) => {
   try {

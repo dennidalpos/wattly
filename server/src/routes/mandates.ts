@@ -23,7 +23,7 @@ mandatesRouter.get('/scope', (req, res) => {
 });
 
 /**
- * Pagina Affiliazioni: ogni provenienza con le sue cifre e i suoi fornitori, più il totale generale. Mostra sempre tutto: la scelta del
+ * Pagina Cifre per agenzia: ogni provenienza con le sue cifre e i suoi fornitori, più il totale generale. Mostra sempre tutto: la scelta del
  * selettore (X-Wattly-Scope) qui non si legge apposta, e la pagina lo dice.
  */
 mandatesRouter.get('/affiliations', (req, res) => {

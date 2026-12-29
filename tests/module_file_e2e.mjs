@@ -290,7 +290,7 @@ try {
       let file = '';
       for (let i = 0; i < 100 && !file; i++) { file = fs.readdirSync(downloads).find((f) => f.endsWith('.wattly-modulo')) ?? ''; await wait(100); }
       check(file === 'lettore-1.0.0.wattly-modulo' && unzip(decrypt(fs.readFileSync(path.join(downloads, file)), FILE_PASSWORD)).has('accesso.json'), `${width} px: file scaricato e apribile con la sua password`, file);
-      await page.goto(`${srv.base}/impostazioni/registro`);
+      await page.goto(`${srv.base}/impostazioni/dati/registro`);
       await page.see('Moduli · lettore · export (programma, regole, documenti, impostazioni, pratiche lette, accesso salvato, con password)');
       // La password sbagliata dà una risposta 400, che il browser scrive da sé in console: non è un errore della pagina
       check(!page.errors.length, `${width} px: nessun errore nella pagina`, page.errors.join('; '));

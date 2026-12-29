@@ -56,7 +56,7 @@ export interface PortalConnector {
    */
   startSync(userId: number, portalId: number, opts?: PortalSyncOptions): PortalSyncJob;
   getJob(userId: number, portalId: number): PortalSyncJob | undefined;
-  /** Contract status file exported from the portal (Tools → contract status from a portal file). */
+  /** Contract status file exported from the portal (Settings → Data → contract status from a file). */
   importContractsFile?: (portalId: number, userId: number, file: Buffer, source: string) => Promise<unknown>;
   /**
    * Downloaded commission plans not to show (they stay in the database): receives all the entries of one supplier,

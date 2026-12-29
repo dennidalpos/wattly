@@ -29,14 +29,15 @@ export function CardHeader({ title, count, info, actions, level = 2, id }: { tit
   );
 }
 
-/** Intestazione di pagina: titolo, spiegazione in ⓘ, riga di dati (conteggi, data) e azioni. */
-export function PageHeader({ title, info, subtitle, actions }: { title: React.ReactNode; info?: React.ReactNode; subtitle?: React.ReactNode; actions?: React.ReactNode }) {
+/** Intestazione di pagina: titolo, spiegazione in ⓘ, riga di dati (conteggi, data) e azioni. `beside` è un posto accanto al titolo, riempito dalla pagina aperta (`HubHeader`). */
+export function PageHeader({ title, info, beside, subtitle, actions }: { title: React.ReactNode; info?: React.ReactNode; beside?: React.ReactNode; subtitle?: React.ReactNode; actions?: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
         <div className="flex items-center gap-1">
           <h1 className="text-xl font-semibold text-slate-900">{title}</h1>
           {info && <InfoTip about={typeof title === 'string' ? title : ''}>{info}</InfoTip>}
+          {beside}
         </div>
         {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
       </div>

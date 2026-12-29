@@ -16,7 +16,7 @@ import { channelLabel } from '../components/records/StatusBadge';
  * Utenti, ruoli e permessi (Fase 32).
  * - Ogni dato identificativo dell'utente ha il suo campo; il nome mostrato si calcola da nome e cognome.
  * - I codici agente non stanno sulla scheda utente: dipendono dai mandati (nessuno, uno o più) e si gestiscono
- *   in Mandati e portali → Mandati.
+ *   in Fornitori e agenzie → Mandati.
  * - Ogni utente ha un ruolo; i permessi dei ruoli si scelgono qui sotto (l'Amministratore li ha sempre tutti).
  */
 
@@ -193,7 +193,7 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
             ) : (
               <div className="text-muted italic">{tr('Nessun codice agente{{v}}.', { v: user.mandates ? tr(' nei suoi mandati') : tr(' (nessun mandato)') })}</div>
             )}
-            <Link to="/mandati/mandati" className="inline-block font-medium text-brand tap-link hover:underline">{tr('Gestisci mandati e codici →')}</Link>
+            <Link to="/fornitori/mandati" className="inline-block font-medium text-brand tap-link hover:underline">{tr('Gestisci mandati e codici →')}</Link>
           </div>
         )}
       </form>
@@ -302,7 +302,7 @@ function RolesSection({ roles, permissions, canEdit, onChanged }: { roles: RoleR
 
 interface RolesData { roles: RoleRow[]; permissions: PermissionDef[]; canEdit: boolean }
 
-/** Impostazioni → Ruoli e permessi. */
+/** Impostazioni → Utenti → Ruoli e permessi. */
 export function RolesPage() {
   const { hasPortals } = usePortal();
   const [data, setData] = useState<RolesData | null>(null);
@@ -472,7 +472,7 @@ export function UsersAdminPage() {
       {(msg || err) && (
         <Notice role="status" tone={err ? 'error' : 'success'} className="sticky top-2 z-20 shadow-sm flex items-start gap-3">
           <span className="flex-1 select-all">{err || msg}</span>
-          {orphanOf != null && can(me, 'clients.assign') && can(me, 'clients.all') && <Link to={`/impostazioni/trasferimenti?da=${orphanOf}`} className="tap-link underline">{tr('Trasferisci i clienti')}</Link>}
+          {orphanOf != null && can(me, 'clients.assign') && can(me, 'clients.all') && <Link to={`/impostazioni/utenti/passaggio?da=${orphanOf}`} className="tap-link underline">{tr('Trasferisci i clienti')}</Link>}
           <IconButton label={tr('Chiudi')} onClick={() => flash('')}><X className="w-4 h-4" /></IconButton>
         </Notice>
       )}
@@ -499,7 +499,7 @@ export function UsersAdminPage() {
           <div className={`${cardClass} overflow-hidden`}>
             <CardHeader
               title={tr('Utenti del gestionale')}
-              info={hasPortals ? tr('Cosa vede e può fare un utente dipende dal ruolo. I codici agente si inseriscono in Mandati e portali → Mandati; il portale lo collega ciascun agente.') : tr('Cosa vede e può fare un utente dipende dal ruolo. I codici agente si inseriscono in Mandati → Mandati.')}
+              info={hasPortals ? tr('Cosa vede e può fare un utente dipende dal ruolo. I codici agente si inseriscono in Fornitori e agenzie → Mandati; il portale lo collega ciascun agente.') : tr('Cosa vede e può fare un utente dipende dal ruolo. I codici agente si inseriscono in Fornitori e agenzie → Mandati.')}
               actions={
                 <>
                   <SearchInput label={tr('Cerca per nome, username, C.F., codice…')} className="w-72 max-w-full" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr('Cerca per nome, username, C.F., codice…')} />

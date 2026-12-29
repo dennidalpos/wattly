@@ -87,7 +87,7 @@ contractsRouter.get('/', (req, res) => {
     where.push("c.expiry_date IS NOT NULL AND c.expiry_date <= ? AND c.status IN ('ATTIVO','SCADUTO')");
     params.push(localDay(getSettings().expiryWarningDays));
   }
-  // Scadenzario: solo forniture in corso o scadute con una data di scadenza
+  // Scadenze: solo forniture in corso o scadute con una data di scadenza
   if (onlySchedule) where.push("c.expiry_date IS NOT NULL AND c.status IN ('ATTIVO','SCADUTO')");
   if (onlyPending) { where.push("c.expiry_date IS NULL AND c.is_indefinite = 0 AND c.status NOT IN ('KO','CHIUSO','SUPERATO')"); }
   if (q) {
@@ -124,7 +124,7 @@ contractsRouter.get('/', (req, res) => {
 
   const reversed = reversedContracts(all ? null : user.id);
 
-  // Lo Scadenzario mostra anche i mandati e i loro documenti che finiscono
+  // Scadenze mostra anche i mandati e i loro documenti che finiscono
   const until = localDay(getSettings().expiryWarningDays);
   const followed = can(user, 'mandates.manage') ? null : user.id;
   res.json({
@@ -265,7 +265,7 @@ contractsRouter.post('/', async (req, res, next) => {
     const mandate = resolveContractMandate(b.mandateId, client.assignedAgentId);
     // Provvigione attesa lasciata vuota: si prende dal piano del mandato, se c'è (D5)
     const typedCommission = b.commissionExpected !== '' && b.commissionExpected != null ? Number(b.commissionExpected) : null;
-    // Data firma lasciata vuota: resta vuota e si vede in Da sanare; oggi vale solo se il campo non arriva e per scegliere il piano
+    // Data firma lasciata vuota: resta vuota e si vede in Da sistemare; oggi vale solo se il campo non arriva e per scegliere il piano
     const signDate: string | null = b.signDate === undefined ? localDayOf(now) : b.signDate || null;
     const plan = mandate && typedCommission === null && (b.commissionPaid === '' || b.commissionPaid == null)
       ? findPlan(mandate.id, { supplierId, commodity: b.commodity || 'LUCE', offerName: b.offerName || null, clientType: client.clientType, signDate })

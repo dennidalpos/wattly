@@ -8,14 +8,12 @@ import { Notice, Button, buttonClass, CardHeader, cardClass, EmptyState, Field, 
 import { affiliationName, hasDifferences, rulesOfText, type RulesOf, type SupplierAffiliation } from '../lib/affiliations';
 import { fmtDate } from '../lib/format';
 import { useLatest } from '../lib/useLatest';
-import { usePortal } from '../context/PortalContext';
 import { tr } from '../i18n';
 
 interface SupplierOpt { id: number; slug: string; name: string; rules: object; territorialSources: Array<{ file: string; date: string }>; affiliations: SupplierAffiliation[]; stats: { total: number } }
 
-/** Verifica prima della firma: un cliente (o un comune) rispetta le regole di un fornitore? Le regole si leggono in Fornitori e regole. */
+/** Offerte → Verifica, prima della firma: un cliente (o un comune) rispetta le regole di un fornitore? Le regole si leggono in Regole dei fornitori. */
 export function FeasibilityPage() {
-  const { hasPortals } = usePortal();
   const [searchParams] = useSearchParams();
   const [suppliers, setSuppliers] = useState<SupplierOpt[] | null>(null);
   const [supplierId, setSupplierId] = useState('');
@@ -115,7 +113,7 @@ export function FeasibilityPage() {
   if (error) return <LoadError message={error} onRetry={load} />;
   if (!suppliers) return <PageSkeleton />;
   if (suppliers.length === 0) {
-    return <div className={cardClass}><EmptyState title={tr('Nessun fornitore in catalogo')} description={hasPortals ? tr('I fornitori si aggiungono in Mandati e portali.') : tr('I fornitori si aggiungono in Mandati → Fornitori.')} action={<Link to="/mandati/fornitori" className={buttonClass('primary')}>{tr('Vai ai fornitori')}</Link>} /></div>;
+    return <div className={cardClass}><EmptyState title={tr('Nessun fornitore in catalogo')} description={tr('I fornitori si aggiungono in Fornitori e agenzie → Fornitori.')} action={<Link to="/fornitori" className={buttonClass('primary')}>{tr('Vai ai fornitori')}</Link>} /></div>;
   }
   return (
     <div className="space-y-4">
@@ -133,7 +131,7 @@ export function FeasibilityPage() {
             </Select>
           </Field>
         )}
-        <Link to="/offerte/regole" className="py-0.75 mb-1.25 text-xs font-semibold text-brand hover:underline">{tr('Leggi le regole dei fornitori')}</Link>
+        <Link to="/fornitori/regole" className="py-0.75 mb-1.25 text-xs font-semibold text-brand hover:underline">{tr('Leggi le regole dei fornitori')}</Link>
       </div>
       {checkError && <Notice tone="error">{checkError}</Notice>}
       {selected && (

@@ -44,7 +44,7 @@ export const heldRows = (where = '1=1') => `
 /**
  * Righe con provvigione: quelle del portale, le pratiche dei mandati senza portale (D5) o di un portale che nessun
  * modulo acceso legge, e quelle senza mandato con un importo scritto a mano.
- * Le usano sia Provvigioni → Importi sia Pratiche → Riepilogo, che così mostrano le stesse cifre.
+ * Le usano sia Provvigioni → Importi sia Provvigioni → Riepilogo, che così mostrano le stesse cifre.
  * Vale il dato più recente: una pratica aggiornata da file dopo l'ultima lettura delle sue righe del portale conta al
  * loro posto; una senza righe conta anche con il modulo acceso, finché il portale non viene letto di nuovo.
  * Una pratica non si conta mai due volte; le bozze sono escluse, e così le pratiche chiuse o superate mai pagate:
@@ -202,7 +202,7 @@ export function commissionSummary(agentId: number | null, scope: Scope = null): 
 
 const FIGURES = { pagato: 'paid', fatturare: 'toInvoice', lavorazione: 'inProgress', ko: 'ko', storno: 'reversed' } as const;
 export interface CommissionFigure { amount: number; rows: number }
-/** `contracts`: pratiche in archivio, come in Pratiche → Contratti; gli importi hanno le loro righe, che possono essere anche del solo portale. */
+/** `contracts`: pratiche in archivio, come in Pratiche → Tutte; gli importi hanno le loro righe, che possono essere anche del solo portale. */
 type AffiliationFigures = Record<Exclude<(typeof FIGURES)[keyof typeof FIGURES], 'reversed'>, CommissionFigure>
   & { contracts: number; reversed: CommissionFigure & { last: string | null } };
 

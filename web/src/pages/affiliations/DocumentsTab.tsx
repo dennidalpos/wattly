@@ -38,7 +38,7 @@ export function DocumentsTab({ a }: { a: AffiliationRow }) {
         </StatRow>
       )}
       <section className={`${cardClass} overflow-hidden`}>
-        <CardHeader title={tr('Documenti')} count={total} actions={<Link to="/offerte/modulistica?supplier=" onClick={follow} className={buttonClass('secondary', 'sm')}>{tr('Apri Offerte e CTE')}</Link>} />
+        <CardHeader title={tr('Documenti')} count={total} actions={<Link to="/offerte?supplier=" onClick={follow} className={buttonClass('secondary', 'sm')}>{tr('Apri Documenti e CTE')}</Link>} />
         <DataTable table={table} caption={tr('Documenti')}
           empty={<EmptyState title={tr('Nessun documento')} description={a.kind !== 'agenzia' ? tr('Compaiono qui quelli caricati a mano dei fornitori con un mandato diretto.') : hasPortals ? tr('Compaiono qui quelli del suo portale e quelli caricati a mano dei suoi fornitori.') : tr('Compaiono qui quelli caricati a mano dei suoi fornitori.')} />} />
       </section>

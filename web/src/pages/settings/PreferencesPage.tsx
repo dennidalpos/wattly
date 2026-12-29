@@ -5,22 +5,8 @@ import { LookControls } from '../../components/layout/LookControls';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Checkbox, Button, CardHeader, Field, Select, cardClass, useToast } from '../../components/ui';
 import { PAGE_SIZES, useUiPrefs } from '../../lib/ui-prefs';
-import { usePortal } from '../../context/PortalContext';
+import { useSiteMap } from '../../lib/site-map';
 import { tr } from '../../i18n';
-
-/** Pagine che si possono aprire all'accesso. */
-const START_PAGES = [
-  { value: '/', label: tr('Oggi') },
-  { value: '/clienti', label: tr('Clienti') },
-  { value: '/affiliazioni', label: tr('Affiliazioni') },
-  { value: '/da-sanare', label: tr('Da sanare') },
-  { value: '/pratiche/portale', label: tr('Pratiche → Stato sul portale') },
-  { value: '/pratiche/scadenze', label: tr('Pratiche → Scadenzario') },
-  { value: '/pratiche/contratti', label: tr('Pratiche → Contratti') },
-  { value: '/pratiche/riepilogo', label: tr('Pratiche → Riepilogo') },
-  { value: '/provvigioni/importi', label: tr('Provvigioni') },
-  { value: '/offerte/modulistica', label: tr('Vendita → Offerte e CTE') }
-];
 
 /**
  * Preferenze dell'utente: aspetto (tema, colore, testo, densità, larghezza), elenchi e filtri, lingua.
@@ -28,7 +14,9 @@ const START_PAGES = [
  */
 export function PreferencesPage() {
   const p = useUiPrefs();
-  const { hasPortals } = usePortal();
+  // Pagine che si possono aprire all'accesso: quelle di lavoro, che questo utente vede
+  const startPages = useSiteMap().filter((s) => s.base !== '/impostazioni')
+    .flatMap((s) => s.pages.filter((t) => !t.hidden).map((t) => ({ to: t.to, label: s.pages.length > 1 ? `${s.label} → ${t.label}` : s.label })));
   const toast = useToast();
   const confirm = useConfirm();
   const { keys, removeWhere } = usePreferenceKeys();
@@ -73,7 +61,7 @@ export function PreferencesPage() {
           <div className="grid sm:grid-cols-2 gap-3">
             <Field label={tr('Pagina all\'accesso')}>
               <Select value={p.startPage} onChange={(e) => p.setStartPage(e.target.value)}>
-                {START_PAGES.filter((o) => hasPortals || o.value !== '/pratiche/portale').map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {startPages.map((o) => <option key={o.to} value={o.to}>{o.label}</option>)}
               </Select>
             </Field>
             <Field label={tr('Righe mostrate per volta nelle tabelle')}>

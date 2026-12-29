@@ -19,20 +19,20 @@ export interface FirstStepsData {
 
 const GAP: Record<Exclude<StepGap, keyof typeof MISSING_LABEL>, string> = {
   nomeCompleto: tr('Nome e cognome, o ragione sociale'), codiceFiscaleOPiva: tr('Codice fiscale o partita IVA validi'), cellulare: tr('Cellulare'), email: tr('Email'),
-  datiErrati: tr('Un dato da correggere: lo trovi in Da sanare'), mandatoNonAttivo: tr('Mandato sospeso o cessato'), mandatoFuoriDate: tr('Mandato fuori dalle sue date'),
+  datiErrati: tr('Un dato da correggere: lo trovi in Da sistemare'), mandatoNonAttivo: tr('Mandato sospeso o cessato'), mandatoFuoriDate: tr('Mandato fuori dalle sue date'),
   mandatoSenzaFornitori: tr('Nessun fornitore nell\'agenzia del mandato'), codiceAgente: tr('Codice agente: aggiungilo quando lo ricevi')
 };
 const gapLabel = (g: StepGap): string => (g in MISSING_LABEL ? MISSING_LABEL[g as keyof typeof MISSING_LABEL] : GAP[g as keyof typeof GAP]);
 
 const STEP: Record<StepKey, { title: string; text: string; to: string; cta: string; extra?: { to: string; label: string } }> = {
-  organizzazione: { title: tr('Nome dell\'azienda'), text: tr('La ragione sociale mandataria, da riportare sulle PDA quando l\'agente non ha un\'agenzia.'), to: '/impostazioni/organizzazione', cta: tr('Apri Organizzazione') },
-  copie: { title: tr('Copie di sicurezza'), text: tr('Per ora si fanno accanto ai dati, sullo stesso disco. In una cartella su un altro disco o sincronizzata restano anche se il PC si guasta.'), to: '/impostazioni/copie', cta: tr('Scegli la cartella') },
-  fornitori: { title: tr('Primo fornitore'), text: tr('Con chi lavorano gli agenti. Le agenzie, se servono, si aggiungono nella pagina dopo.'), to: '/mandati/fornitori', cta: tr('Aggiungi') },
-  portale: { title: tr('Portale dell\'agenzia'), text: tr('Abbina il portale all\'agenzia che lo usa: arrivano da soli stati, provvigioni e modulistica.'), to: '/mandati/agenzie', cta: tr('Abbina il portale') },
+  organizzazione: { title: tr('Nome dell\'azienda'), text: tr('La ragione sociale mandataria, da riportare sulle PDA quando l\'agente non ha un\'agenzia.'), to: '/impostazioni/azienda', cta: tr('Apri Organizzazione') },
+  copie: { title: tr('Copie di sicurezza'), text: tr('Per ora si fanno accanto ai dati, sullo stesso disco. In una cartella su un altro disco o sincronizzata restano anche se il PC si guasta.'), to: '/impostazioni/dati/copie', cta: tr('Scegli la cartella') },
+  fornitori: { title: tr('Primo fornitore'), text: tr('Con chi lavorano gli agenti. Le agenzie, se servono, si aggiungono nella pagina dopo.'), to: '/fornitori', cta: tr('Aggiungi') },
+  portale: { title: tr('Portale dell\'agenzia'), text: tr('Abbina il portale all\'agenzia che lo usa: arrivano da soli stati, provvigioni e modulistica.'), to: '/fornitori/agenzie', cta: tr('Abbina il portale') },
   agente: { title: tr('Primo agente'), text: tr('Crea l\'utente e consegnagli nome utente e password provvisoria. Se segui tu i clienti, scegli «Lavoro da solo».'), to: '/impostazioni/utenti?nuovo=1', cta: tr('Crea l\'agente') },
-  dati: { title: tr('I miei dati'), text: tr('Nome, codice fiscale o partita IVA, cellulare ed email.'), to: '/impostazioni/account', cta: tr('Completa i miei dati') },
-  mandato: { title: tr('Il mio mandato'), text: tr('Con quali fornitori o agenzie lavori, e con quale codice agente.'), to: '/mandati/mandati', cta: tr('Aggiungi un mandato') },
-  cliente: { title: tr('Primo cliente'), text: tr('A mano, da una bolletta o importando l\'elenco che usavi finora.'), to: '/clienti?nuovo=1', cta: tr('Nuovo cliente'), extra: { to: '/strumenti/importa', label: tr('Importa da Excel/CSV') } },
+  dati: { title: tr('I miei dati'), text: tr('Nome, codice fiscale o partita IVA, cellulare ed email.'), to: '/impostazioni/profilo', cta: tr('Completa i miei dati') },
+  mandato: { title: tr('Il mio mandato'), text: tr('Con quali fornitori o agenzie lavori, e con quale codice agente.'), to: '/fornitori/mandati', cta: tr('Aggiungi un mandato') },
+  cliente: { title: tr('Primo cliente'), text: tr('A mano, da una bolletta o importando l\'elenco che usavi finora.'), to: '/clienti?nuovo=1', cta: tr('Nuovo cliente'), extra: { to: '/impostazioni/dati/importa', label: tr('Importa da Excel/CSV') } },
   fornitura: { title: tr('Prima fornitura'), text: tr('POD o PDR valido e indirizzo completo.'), to: '/clienti', cta: tr('Aggiungi la fornitura') },
   pratica: { title: tr('Prima pratica'), text: tr('Collegata al mandato e alla fornitura.'), to: '/clienti', cta: tr('Aggiungi la pratica') }
 };

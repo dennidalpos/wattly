@@ -3,7 +3,7 @@ import { usePreference, usePreferencesReady } from '../context/PreferencesContex
 import { tr } from '../i18n';
 
 /**
- * Preferenze di aspetto e di lavoro dell'utente (Impostazioni → Preferenze), salvate come le altre per ogni utente.
+ * Preferenze di aspetto e di lavoro dell'utente (Impostazioni → Profilo → Preferenze), salvate come le altre per ogni utente.
  * Tema, colore, testo e densità diventano attributi di <html> letti da `index.css` e `theme-prefs.css`.
  */
 type Theme = 'light' | 'dark' | 'contrast' | 'system';
@@ -21,7 +21,6 @@ const UI_KEYS = {
   scrollBoxes: 'ui.scrollBoxes',
   startPage: 'ui.startPage',
   pageSize: 'ui.pageSize',
-  openMenus: 'ui.openMenus',
   navMini: 'ui.navMini'
 } as const;
 
@@ -93,16 +92,6 @@ export function useUiPrefs() {
     startPage: typeof startPage === 'string' && startPage.startsWith('/') ? startPage : '/', setStartPage,
     pageSize: (PAGE_SIZES as readonly number[]).includes(pageSize) ? pageSize : 50, setPageSize,
     navMini: navMini === true, setNavMini
-  };
-}
-
-/** Sezioni del menu laterale aperte dall'utente (indirizzo della sezione); in partenza sono tutte chiuse. */
-export function useOpenMenus(): { isOpen: (section: string) => boolean; toggle: (section: string) => void } {
-  const [saved, setSaved] = usePreference<string[]>(UI_KEYS.openMenus, []);
-  const opened = Array.isArray(saved) ? saved : [];
-  return {
-    isOpen: (section) => opened.includes(section),
-    toggle: (section) => setSaved(opened.includes(section) ? opened.filter((s) => s !== section) : [...opened, section])
   };
 }
 

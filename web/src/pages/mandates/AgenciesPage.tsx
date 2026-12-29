@@ -10,7 +10,7 @@ import { countMandates } from '../../lib/format';
 import { isWebAddress } from '@shared/validators';
 import { tr } from '../../i18n';
 
-/** Mandati e portali → Agenzie: elenco condiviso di agenzie e terzisti con i fornitori che offrono. */
+/** Fornitori e agenzie → Agenzie: elenco condiviso di agenzie e terzisti con i fornitori che offrono. */
 export function AgenciesPage() {
   const confirm = useConfirm();
   const toast = useToast();

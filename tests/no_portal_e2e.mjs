@@ -19,9 +19,52 @@ const USERS = ['admin', 'agente', 'ufficio'];
 const WITHOUT = PAGES.filter((p) => p !== '/impostazioni/moduli');
 const INVITE = "/Collega il tuo account|Collega il portale/.test(__t.text())";
 
+/** Le linguette di ogni voce del menu, come le vede un Amministratore; `portal` quelle che ci sono solo con un portale in funzione. */
+const TABS = {
+  Oggi: [], Clienti: ['Elenco', 'Mappa', 'Da sistemare'], Pratiche: ['Tutte', 'Scadenze', 'Stato sul portale'], Provvigioni: ['Importi', 'Riepilogo', 'Piani'],
+  Offerte: ['Documenti e CTE', 'Verifica', 'Moduli da compilare'], 'Fornitori e agenzie': ['Fornitori', 'Agenzie', 'Mandati', 'I miei accessi'],
+  Impostazioni: ['Profilo', 'Azienda', 'Utenti', 'Dati', 'Moduli', 'Informazioni']
+};
+const ONLY_PORTAL = ['Stato sul portale', 'I miei accessi'];
+/** Linguette di amministrazione che il ruolo non vede. */
+const HIDDEN = { admin: [], agente: ['Azienda', 'Utenti', 'Moduli'], ufficio: ['Azienda', 'Moduli'] };
+
+/** Apre ogni voce del menu e ogni sua linguetta con un clic, come farebbe la persona, su PC e su telefono da 375 px. */
+async function walkMenu(name, portalOn) {
+  for (const [label, size] of [['PC', undefined], ['telefono', { width: 375, height: 780, mobile: true }]]) {
+    const p = await pageOf(name, size);
+    const bad = [];
+    const menu = "[...document.querySelectorAll('.app-sidebar nav a')].map((a) => a.querySelector('span').textContent).join()";
+    if (await p.eval(menu) !== Object.keys(TABS).join()) bad.push(`menu: ${await p.eval(menu)}`);
+    for (const [section, all] of Object.entries(TABS)) {
+      const wanted = all.filter((t) => !HIDDEN[name].includes(t) && (portalOn || !ONLY_PORTAL.includes(t)));
+      if (size) await p.click('button', 'Apri menu');
+      await p.click('link', section);
+      await p.until(`document.querySelector('.app-sidebar nav [aria-current=page] span')?.textContent === '${section}' && document.querySelector('h1')?.innerText.trim() === '${section}'`, `${name}, ${label}: ${section}`);
+      await p.settled();
+      // Con i passi ancora da fare, Fornitori e agenzie ha la barra dei passi al posto delle linguette
+      const row = "(document.querySelector('main nav[aria-label=\"Passi da seguire\"]') || document.querySelector('main [role=navigation]'))";
+      const shown = await p.eval(`[...(${row}?.querySelectorAll('a') || [])].map((a) => a.innerText.trim()).join('|')`);
+      if (shown.split('|').filter(Boolean).length !== wanted.length || !wanted.every((t) => shown.includes(t))) bad.push(`${section}: ${shown} invece di ${wanted.join('|')}`);
+      for (const [i, tab] of wanted.entries()) {
+        p.errors.length = 0;
+        await p.eval(`${row}.querySelectorAll('a')[${i}].click()`);
+        await p.until(`${row}?.querySelectorAll('a')[${i}]?.getAttribute('aria-current')`, `${name}, ${label}: ${section} → ${tab}`);
+        await p.settled();
+        const over = await p.eval('document.documentElement.scrollWidth - document.documentElement.clientWidth');
+        const box = await p.eval(`(() => { const r = ${row}.querySelectorAll('a')[${i}].getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1; })()`);
+        const lost = await p.eval("/Pagina non (trovata|disponibile)|non si è caricata/.test(__t.text())");
+        if (over > 1 || !box || lost || p.errors.length) bad.push(`${section} → ${tab}: ${[over > 1 && `più larga di ${over} px`, !box && 'linguetta aperta fuori vista', lost && 'pagina non trovata', p.errors[0]].filter(Boolean).join(', ')}`);
+      }
+    }
+    check(bad.length === 0, `${name}, ${label}, ${portalOn ? 'con' : 'senza'} il modulo: ogni voce del menu e ogni linguetta`, bad.join('\n     '));
+  }
+}
+
 const portal = addPortalModule(DATA, { name: 'Portale Nascosto', config: { schedule: { enabled: true, hour: 6 } } });
 let srv = startOrderly(DATA, PORT, MODULES_ON);
 let browser;
+const pageOf = async (name, size) => { const p = await browser.newPage(size); await p.signIn(srv.base, name, PASSWORD); await p.goto(`${srv.base}/`); return p; };
 try {
   if (!fs.existsSync(path.join(APP, 'web', 'dist', 'index.html'))) throw new Error('Interfaccia non compilata: eseguire prima npm run build');
   await srv.ready();
@@ -60,8 +103,7 @@ try {
     for (const title of ['Portale: In lavorazione → KO', 'Pratica dal portale: Alfa Prova']) event.run(client.id, linked.id, localDay(), title, now);
   });
   const pages = [...WITHOUT, ...['', '/utenze', '/pratiche', '/cronologia', '/allegati'].map((t) => `/clienti/${client.id}${t}`),
-    ...[`a:${agency.id}`, 'diretti', 'none'].flatMap((k) => ['', '/regole', '/documenti', '/provvigioni', '/accesso'].map((t) => `/affiliazioni/${k}${t}`))];
-  const pageOf = async (name, size) => { const p = await browser.newPage(size); await p.signIn(srv.base, name, PASSWORD); await p.goto(`${srv.base}/`); return p; };
+    ...[`a:${agency.id}`, 'diretti', 'none'].flatMap((k) => ['', '/regole', '/documenti', '/provvigioni', '/accesso'].map((t) => `/fornitori/agenzie/${k}${t}`))];
 
   const invited = [];
   for (const name of ['agente', 'ufficio']) if (await (await pageOf(name)).eval(INVITE)) invited.push(name);
@@ -69,8 +111,14 @@ try {
   const on = await pageOf('agente');
   await on.goto(`${srv.base}/pratiche/portale`);
   check(await on.eval("location.pathname") === '/pratiche/portale' && (await on.eval(PORTAL_WORDS)).length > 0, 'modulo acceso: Stato sul portale c\'è');
-  await on.goto(`${srv.base}/mandati/accessi`);
-  check(await on.eval("location.pathname === '/mandati/accessi' && __t.text().includes('Portale Nascosto') && !!document.querySelector('main input[type=password]')"), 'modulo acceso: l\'account si collega da I miei accessi');
+  await on.goto(`${srv.base}/fornitori/accessi`);
+  check(await on.eval("location.pathname === '/fornitori/accessi' && __t.text().includes('Portale Nascosto') && !!document.querySelector('main input[type=password]')"), 'modulo acceso: l\'account si collega da I miei accessi');
+  // La mappa accesa, così la sua linguetta c'è; e una pagina iniziale che sparirà con il modulo
+  check((await A.call('PUT', '/api/settings', { mapsEnabled: true })).status === 200, 'mappa accesa');
+  await Promise.all(USERS.map((name) => walkMenu(name, true)));
+  await G.call('PUT', '/api/preferences/ui.startPage', { value: '/pratiche/portale' });
+  const start = async () => { const p = await browser.newPage(); await p.signIn(srv.base, 'agente', PASSWORD); await p.settled(); return p.eval('location.pathname'); };
+  check(await start() === '/pratiche/portale', 'modulo acceso: Stato sul portale come pagina iniziale');
   const totals = async (s) => { const { totals: t, byMonth } = (await s.call('GET', '/api/portal/commissions')).body; return JSON.stringify([t, byMonth]); };
   const before = await totals(G);
 
@@ -82,6 +130,8 @@ try {
   await G.login('agente', PASSWORD);
   check(await totals(G) === before, 'modulo assente: totali delle provvigioni uguali', `${before} ${await totals(G)}`);
   check(sql((db) => db.prepare('SELECT (SELECT COUNT(*) FROM portals) + (SELECT COUNT(*) FROM portal_accounts) + (SELECT COUNT(*) FROM portal_contracts) AS n').get().n) === 7, 'modulo assente: portale, accesso e righe restano salvati');
+  check(await start() === '/', 'modulo assente: la pagina iniziale che non c\'è più lascia il posto a Oggi');
+  await Promise.all(USERS.map((name) => walkMenu(name, false)));
   await Promise.all(USERS.map(async (name) => {
     // Un agente dal telefono: le pagine senza le parti del portale stanno nello schermo
     const p = await pageOf(name, name === 'agente' ? { width: 375, height: 780, mobile: true } : undefined);
@@ -90,8 +140,8 @@ try {
     for (const url of pages) {
       p.errors.length = 0;
       await p.goto(srv.base + url);
-      // Le sezioni chiuse del menu e della pagina scrivono le loro voci solo aperte
-      await p.eval("document.querySelectorAll('.app-sidebar nav button[aria-expanded=false], main button[aria-expanded=false]:not([aria-haspopup])').forEach((b) => b.click()); document.querySelectorAll('details').forEach((d) => { d.open = true; }); true");
+      // Le sezioni chiuse della pagina scrivono le loro voci solo aperte
+      await p.eval("document.querySelectorAll('main button[aria-expanded=false]:not([aria-haspopup])').forEach((b) => b.click()); document.querySelectorAll('details').forEach((d) => { d.open = true; }); true");
       await p.settled();
       const words = await p.eval(PORTAL_WORDS);
       const over = await p.eval('document.documentElement.scrollWidth - document.documentElement.clientWidth');
@@ -100,7 +150,7 @@ try {
     check(bad.length === 0, `${name}: ${pages.length} pagine senza errori e senza la parola «portale»`, bad.join('\n     '));
     // Ricerca generale, menu in alto e l'indirizzo di prima
     await p.goto(`${srv.base}/pratiche/portale`);
-    check(await p.eval('location.pathname') !== '/pratiche/portale', `${name}: l'indirizzo di Stato sul portale porta altrove`);
+    check(await p.eval("__t.text().includes('Non puoi aprire questa pagina') && !!__t.link('Vai a Oggi')") && (await p.eval(PORTAL_WORDS)).length === 0, `${name}: l'indirizzo di Stato sul portale non si apre, e non lo nomina`, await p.eval("document.querySelector('main').innerText.slice(0, 200)"));
     await p.press('k', { ctrl: true });
     await p.until("!!document.querySelector('dialog[open] input')", 'ricerca aperta');
     const empty = await p.eval(PORTAL_WORDS);

@@ -11,16 +11,17 @@ import { fileURLToPath } from 'node:url';
 export const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const requireServer = createRequire(path.join(APP, 'server', 'package.json'));
 
-/** Le pagine di Wattly, per le prove che le aprono tutte. */
+/** Le pagine di Wattly, per le prove che le aprono tutte: `server/test/site-map.test.ts` controlla che siano quelle dell'elenco del programma. */
 export const PAGES = [
-  '/', '/clienti', '/clienti/nuovo-da-documento', '/affiliazioni', '/da-sanare', '/mappa',
-  '/pratiche/scadenze', '/pratiche/contratti', '/pratiche/portale', '/pratiche/riepilogo',
-  '/provvigioni/importi', '/provvigioni/portale', '/provvigioni/mandati',
-  '/offerte/modulistica', '/offerte/pda', '/offerte/modulo', '/offerte/modelli', '/offerte/regole', '/offerte/verifica',
-  '/mandati/fornitori', '/mandati/agenzie', '/mandati/mandati', '/mandati/accessi',
-  '/strumenti/importa', '/strumenti/stati', '/strumenti/esporta',
-  '/impostazioni/account', '/impostazioni/preferenze', '/impostazioni/organizzazione', '/impostazioni/avvisi', '/impostazioni/utenti', '/impostazioni/ruoli',
-  '/impostazioni/trasferimenti', '/impostazioni/moduli', '/impostazioni/copie', '/impostazioni/registro', '/impostazioni/riferimenti', '/impostazioni/crediti'
+  '/', '/clienti', '/clienti/nuovo-da-documento', '/clienti/mappa', '/clienti/da-sistemare',
+  '/pratiche', '/pratiche/scadenze', '/pratiche/portale',
+  '/provvigioni', '/provvigioni/riepilogo', '/provvigioni/piani', '/provvigioni/piani/portale',
+  '/offerte', '/offerte/verifica', '/offerte/moduli', '/offerte/moduli/scheda',
+  '/fornitori', '/fornitori/regole', '/fornitori/agenzie', '/fornitori/agenzie/cifre', '/fornitori/mandati', '/fornitori/accessi',
+  '/impostazioni/profilo', '/impostazioni/profilo/preferenze', '/impostazioni/azienda', '/impostazioni/azienda/modelli', '/impostazioni/azienda/avvisi',
+  '/impostazioni/utenti', '/impostazioni/utenti/ruoli', '/impostazioni/utenti/passaggio',
+  '/impostazioni/dati/copie', '/impostazioni/dati/importa', '/impostazioni/dati/stati', '/impostazioni/dati/esporta', '/impostazioni/dati/registro',
+  '/impostazioni/moduli', '/impostazioni/informazioni', '/impostazioni/informazioni/riferimenti'
 ];
 
 /** Tutto ciò che la pagina scrive, anche nei menu chiusi, nei suggerimenti e nei campi: le frasi con la parola «portale». */

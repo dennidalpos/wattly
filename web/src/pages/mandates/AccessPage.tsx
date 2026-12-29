@@ -214,7 +214,7 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
   );
 }
 
-/** Mandati e portali → I miei accessi: ogni agente collega il proprio account; qui è scritto cosa fa il gestionale una volta entrato. */
+/** Fornitori e agenzie → I miei accessi: ogni agente collega il proprio account; qui è scritto cosa fa il gestionale una volta entrato. */
 export function AccessPage() {
   const { portals, paused } = usePortal();
   const { user } = useAuth();

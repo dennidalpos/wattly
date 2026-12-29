@@ -139,7 +139,7 @@ function ask(params: Record<string, string>, prov: string, line: keyof typeof wa
 }
 
 function assertMapsOn(): void {
-  if (!getSettings().mapsEnabled) throw new HttpError(403, 'La mappa è spenta in Impostazioni → Organizzazione');
+  if (!getSettings().mapsEnabled) throw new HttpError(403, 'La mappa è spenta in Impostazioni → Azienda');
 }
 function placeOrFail(address: string): Place {
   const p = placeOf(address);

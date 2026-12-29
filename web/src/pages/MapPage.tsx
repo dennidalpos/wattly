@@ -5,8 +5,8 @@ import { api } from '../api/client';
 import { locateAddress, type Kind, type Position } from '../components/address/AddressMap';
 import type { MapPoint } from '../components/address/LeafletMap';
 import { useConfirm } from '../components/ui/ConfirmDialog';
-import { Button, buttonClass, cardClass, EmptyState, InfoTip, LoadError, Notice, PageHeader, PageSkeleton, SearchInput } from '../components/ui';
-import { useAuth } from '../context/AuthContext';
+import { Button, buttonClass, cardClass, EmptyState, InfoTip, LoadError, Notice, PageSkeleton, SearchInput } from '../components/ui';
+import { HubHeader } from '../components/layout/TabHub';
 import { tr } from '../i18n';
 
 const LeafletMap = lazy(() => import('../components/address/LeafletMap'));
@@ -22,7 +22,6 @@ const TYPE_LABEL: Record<string, string> = { PRIVATE: tr('Privato'), BUSINESS: t
 
 /** Tutte le forniture sulla mappa. Le ricerche partono, una al secondo, solo dopo la conferma. */
 export function MapPage() {
-  const { org } = useAuth();
   const confirm = useConfirm();
   const navigate = useNavigate();
   const [places, setPlaces] = useState<Place[] | null>(null);
@@ -78,7 +77,6 @@ export function MapPage() {
     }));
   }, [shown, navigate]);
 
-  if (!org.mapsEnabled) return <EmptyState title={tr('La mappa è spenta')} description={tr('Un amministratore può accenderla in Impostazioni → Organizzazione.')} />;
   if (error) return <LoadError message={error} onRetry={load} />;
   if (!places) return <PageSkeleton />;
 
@@ -109,7 +107,7 @@ export function MapPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={tr('Mappa forniture')} info={tr('Le forniture dei tuoi clienti. Il numero dice quanti indirizzi stanno nello stesso punto.')} subtitle={tr('{{n}} indirizzi sulla mappa', { n: shown.filter((p) => p.state === 'trovato').length })} />
+      <HubHeader info={tr('Le forniture dei tuoi clienti. Il numero dice quanti indirizzi stanno nello stesso punto.')} subtitle={tr('{{n}} indirizzi sulla mappa', { n: shown.filter((p) => p.state === 'trovato').length })} />
       {places.length === 0 ? (
         <EmptyState title={tr('Nessuna fornitura con un indirizzo')} description={tr('Qui compaiono le forniture dei clienti con almeno il comune.')} action={<Link to="/clienti" className={buttonClass('primary')}>{tr('Vai ai clienti')}</Link>} />
       ) : (
@@ -141,7 +139,7 @@ export function MapPage() {
               <summary className="cursor-pointer px-4 py-2.5 font-medium">{tr('Fuori dalla mappa: {{n}}', { n: absent.length + without })}</summary>
               <ul className="border-t border-line divide-y divide-line">
                 {absent.map((p) => <li key={p.key} className="px-4 py-1.5">{p.address} · {p.supplies.map((s, i) => <span key={i}>{i > 0 && ', '}<Link to={`/clienti/${s.clientId}/utenze`} className="text-brand underline">{s.clientName}</Link></span>)}</li>)}
-                {without > 0 && <li className="px-4 py-1.5">{tr('Forniture senza comune: {{n}}.', { n: without })} <Link to="/da-sanare" className="text-brand underline">{tr('Vedi Da sanare')}</Link></li>}
+                {without > 0 && <li className="px-4 py-1.5">{tr('Forniture senza comune: {{n}}.', { n: without })} <Link to="/clienti/da-sistemare" className="text-brand underline">{tr('Vedi Da sistemare')}</Link></li>}
               </ul>
             </details>
           )}

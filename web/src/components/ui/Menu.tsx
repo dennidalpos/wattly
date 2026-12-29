@@ -20,11 +20,11 @@ export function MenuItem({ icon, danger = false, onClick, children }: { icon?: R
 }
 
 /**
- * Pulsante con un riquadro a comparsa, allineato al suo bordo destro (con `side="right"` si apre di fianco, per il menu laterale a icone). È un `popover` nativo: si chiude con Esc, con un
+ * Pulsante con un riquadro a comparsa, allineato al suo bordo destro. È un `popover` nativo: si chiude con Esc, con un
  * clic fuori o scegliendo un link, e il browser riporta il focus sul pulsante.
  * `label` è il nome letto dai lettori di schermo e quello del riquadro.
  */
-export function Menu({ label, trigger, variant = 'ghost', size = 'sm', side = 'bottom', wide = false, className, current, children }: { label: string; trigger: React.ReactNode; variant?: ButtonVariant; size?: ButtonSize; side?: 'bottom' | 'right'; wide?: boolean; className?: string; current?: boolean; children: React.ReactNode }) {
+export function Menu({ label, trigger, variant = 'ghost', size = 'sm', wide = false, children }: { label: string; trigger: React.ReactNode; variant?: ButtonVariant; size?: ButtonSize; wide?: boolean; children: React.ReactNode }) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -35,15 +35,6 @@ export function Menu({ label, trigger, variant = 'ghost', size = 'sm', side = 'b
     const p = panel.current;
     if (!b || !p) return;
     const at = b.getBoundingClientRect();
-    if (side === 'right') {
-      // Verso l'alto dalla metà bassa dello schermo, così le voci restano visibili
-      const up = at.top > window.innerHeight / 2;
-      p.style.left = `${at.right + GAP + MARGIN}px`;
-      p.style.top = up ? 'auto' : `${at.top}px`;
-      p.style.bottom = up ? `${Math.max(MARGIN, window.innerHeight - at.bottom)}px` : 'auto';
-      p.style.maxHeight = `${(up ? at.bottom : window.innerHeight - at.top) - MARGIN}px`;
-      return;
-    }
     p.style.top = `${at.bottom + GAP}px`;
     p.style.maxHeight = `${window.innerHeight - at.bottom - GAP - MARGIN}px`;
     // Allineato al pulsante, ma sempre dentro lo schermo (telefono)
@@ -53,7 +44,7 @@ export function Menu({ label, trigger, variant = 'ghost', size = 'sm', side = 'b
 
   return (
     <>
-      <button ref={button} type="button" popoverTarget={id} aria-label={label} title={label} aria-expanded={open} aria-current={current ? 'true' : undefined} className={className ?? buttonClass(variant, size)}>
+      <button ref={button} type="button" popoverTarget={id} aria-label={label} title={label} aria-expanded={open} className={buttonClass(variant, size)}>
         {trigger}
       </button>
       <div

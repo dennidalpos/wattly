@@ -26,7 +26,7 @@ const columnsFor = (warnDays: number) => {
     .map((k) => all.find((c) => c.key === k)!);
 };
 
-/** Contratti: tutte le pratiche in archivio, dalla più recente. Le scadenze hanno la loro pagina (ExpiriesPage). */
+/** Pratiche → Tutte: tutte le pratiche in archivio, dalla più recente. Le scadenze hanno la loro pagina (ExpiriesPage). */
 export function ContractsPage() {
   const [searchParams] = useSearchParams();
   // Un link con filtri (es. da Oggi) mostra solo ciò che promette: i filtri salvati restano da parte per questa visita
@@ -228,7 +228,7 @@ export function ContractsPage() {
             <Unlink className="w-3.5 h-3.5" /> {tr('Scollega')}
           </Button>
           <Button variant="link" onClick={() => setSelected(new Set())} className="ml-auto px-3 py-1.5 text-slate-600">{tr('Annulla selezione')}</Button>
-          {mandates.length === 0 && <span className="w-full text-slate-600">{tr('Nessun mandato attivo: aggiungilo in')} <Link to="/mandati/mandati" className="font-semibold text-brand underline">{hasPortals ? tr('Mandati e portali → Mandati') : tr('Mandati → Mandati')}</Link>.</span>}
+          {mandates.length === 0 && <span className="w-full text-slate-600">{tr('Nessun mandato attivo: aggiungilo in')} <Link to="/fornitori/mandati" className="font-semibold text-brand underline">{tr('Fornitori e agenzie → Mandati')}</Link>.</span>}
         </div>
       )}
 

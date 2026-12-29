@@ -4,7 +4,7 @@ import { api, fieldErrorOf, type FieldError } from '../../api/client';
 import { ChangePasswordForm } from '../../components/layout/ChangePasswordForm';
 import { AddressSearch } from '../../components/address/AddressSearch';
 import { Button, CardHeader, cardClass, Field, Input, LoadError, PageSkeleton, useFormSnapshot, useToast } from '../../components/ui';
-import { useAuth } from '../../context/AuthContext';
+import { roleLabel, useAuth } from '../../context/AuthContext';
 import { tr } from '../../i18n';
 
 type Profile = Record<string, string>;
@@ -68,8 +68,8 @@ function ProfileForm() {
   );
 }
 
-/** Impostazioni → Il mio account: propri dati e password. */
-export function AccountPage({ role }: { role: string }) {
+/** Impostazioni → Profilo → Il mio account: propri dati e password. */
+export function AccountPage() {
   const { user } = useAuth();
   return (
     <div className="grid lg:grid-cols-[2fr_1fr] items-start gap-4 max-w-5xl">
@@ -77,7 +77,7 @@ export function AccountPage({ role }: { role: string }) {
       <section className={cardClass}>
         <CardHeader title={tr('Accesso')} />
         <div className="p-4 space-y-3">
-          <div className="text-xs text-slate-600">{tr('Utente:')} <strong className="font-mono">{user?.username}</strong> · {role}</div>
+          <div className="text-xs text-slate-600">{tr('Utente:')} <strong className="font-mono">{user?.username}</strong> · {user && roleLabel(user)}</div>
           <ChangePasswordForm />
         </div>
       </section>

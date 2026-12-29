@@ -76,21 +76,22 @@ export function ScopeMenu() {
 }
 
 /** Pagine in cui la scelta filtra i dati. */
-const SCOPED = /^\/($|da-sanare$|pratiche(\/|$)|provvigioni\/importi|offerte\/modulistica|strumenti\/esporta)/;
+const SCOPED = ['/', '/clienti/da-sistemare', '/pratiche', '/pratiche/scadenze', '/pratiche/portale', '/provvigioni', '/provvigioni/riepilogo', '/offerte', '/impostazioni/dati/esporta'];
 
-/** In cima alle pagine filtrate: cosa si sta vedendo e come tornare a vedere tutto. Affiliazioni non segue la scelta, e lo dice. */
+/** In cima alle pagine filtrate: cosa si sta vedendo e come tornare a vedere tutto. Le cifre per agenzia non seguono la scelta, e lo dicono. */
 export function ScopeNotice({ pathname }: { pathname: string }) {
   const { scope, choices, choose } = useScope();
-  const space = matchPath('/affiliazioni/:key/*', pathname)?.params.key;
-  const everything = pathname.startsWith('/affiliazioni') && space !== scope;
-  if (!scope || !(everything || SCOPED.test(pathname))) return null;
+  const all = pathname === '/fornitori/agenzie/cifre';
+  const space = all ? undefined : matchPath('/fornitori/agenzie/:key/*', pathname)?.params.key;
+  const everything = all || (space !== undefined && space !== scope);
+  if (!scope || !(everything || SCOPED.includes(pathname))) return null;
   const c = choices.find((x) => x.key === scope);
   const name = c ? originName(c) : '…';
   return (
     <div role="status" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-line bg-white px-3 py-2 text-xs text-slate-700">
       <Layers className="w-4 h-4 text-brand" aria-hidden="true" />
       <span className="min-w-0 wrap-anywhere">{!everything ? tr('Vedi solo: {{name}}', { name })
-        : space ? tr('In alto hai scelto {{name}}: vale per le altre pagine, non per questa affiliazione.', { name })
+        : space ? tr('In alto hai scelto {{name}}: vale per le altre pagine, non per questa agenzia.', { name })
           : tr('In alto hai scelto {{name}}: vale per le altre pagine, qui le vedi tutte.', { name })}</span>
       <Button size="xs" variant="link" onClick={() => void choose('')}>{tr('Mostra tutti')}</Button>
     </div>

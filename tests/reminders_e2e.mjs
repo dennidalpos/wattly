@@ -1,7 +1,7 @@
 // Avvisi email delle scadenze: invio per agente, nessuna ripetizione, errori, password mai restituita.
 // Server di posta finto su questo PC: nessuna email esce. Uso: node tests/reminders_e2e.mjs
 import net from 'node:net';
-import { adminSession, checker, localDay, removeData, session, startServer, tempDataDir } from './helpers.mjs';
+import { adminSession, checker, localDay, PAGES, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
 const DATA = tempDataDir('wattly_avvisi_');
 const srv = startServer(DATA, 3417);
@@ -110,7 +110,11 @@ try {
   check(/Entro 120 giorni:[^\n]*\r?\n[^\n]*CLIENTE TRE MESI/.test(t1) && /a 120 giorni, una a 60 e una a 30/.test(t1), 'oltre 60 giorni: gruppo a 120', t1.slice(0, 600));
   check(/CLIENTE &#60;VICINO&#62;/.test(t1) && t1.includes(`http://wattly.example.com:3000/clienti/${near.cl.id}`), 'nome reso sicuro e collegamento alla scheda');
   check(m2 && /DI DUE/.test(text(m2)) && !/VICINO/.test(text(m2)), 'il secondo agente vede solo i suoi');
-  check(m2 && /Fine del mandato/.test(text(m2)) && /lettera\.pdf/.test(text(m2)) && text(m2).includes('http://wattly.example.com:3000/mandati/mandati') && !/Fine del mandato/.test(t1), 'mandato e suo documento in scadenza: solo al loro agente');
+  check(m2 && /Fine del mandato/.test(text(m2)) && /lettera\.pdf/.test(text(m2)) && text(m2).includes('http://wattly.example.com:3000/fornitori/mandati') && !/Fine del mandato/.test(t1), 'mandato e suo documento in scadenza: solo al loro agente');
+  // Un indirizzo che non esiste più aprirebbe «Pagina non trovata»: si guardano tutti quelli scritti nelle email
+  const links = inbox.flatMap((m) => [...text(m).matchAll(/http:\/\/wattly\.example\.com:3000(\/[^\s"<?&]*)/g)].map((x) => x[1]));
+  const lost = links.filter((x) => !PAGES.includes(x) && !/^\/clienti\/\d+(\/(utenze|pratiche|cronologia|allegati))?$/.test(x));
+  check(links.length > 3 && lost.length === 0, 'collegamenti delle email: tutti a pagine che ci sono', lost.join(', ') || String(links.length));
 
   // Nessuna ripetizione; una data cambiata riparte
   inbox.length = 0;

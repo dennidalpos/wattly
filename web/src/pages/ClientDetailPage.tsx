@@ -19,6 +19,7 @@ import { ClientSupplyTab } from './client/ClientSupplyTab';
 import { ClientTimelineTab } from './client/ClientTimelineTab';
 import { ClientIssues } from './client/ClientIssues';
 import { ClientSteps } from './client/ClientSteps';
+import { PageNotFound } from '../components/layout/PageNotFound';
 import { usePortal } from '../context/PortalContext';
 import { tr } from '../i18n';
 
@@ -145,6 +146,7 @@ export function ClientDetailPage() {
   // Linguette con modifiche non salvate (D16): pallino accanto al nome; i moduli dichiarano il nome della linguetta
   const unsaved = useUnsavedLabels();
 
+  if (tabParam && tabParam !== tab) return <PageNotFound />;
   if (error) {
     return (
       <div className="space-y-3">
@@ -157,7 +159,7 @@ export function ClientDetailPage() {
 
   // Pratica ancora da concludere: la Scheda raccolta dati porta il suo tipo di contatto e la sua esecuzione anticipata
   const journey = clientJourney(data, localDay(), data.expiryWarningDays);
-  const sheetTo = `/offerte/modulo?clientId=${id}${['bozza', 'invio', 'attesa'].includes(journey.situation) && journey.contract ? `&pratica=${journey.contract.id}` : ''}`;
+  const sheetTo = `/offerte/moduli/scheda?clientId=${id}${['bozza', 'invio', 'attesa'].includes(journey.situation) && journey.contract ? `&pratica=${journey.contract.id}` : ''}`;
 
   const phone = data.client.cellulare || data.client.rappCellulare;
   const landline = landlineOf(data.client);

@@ -76,14 +76,14 @@ try {
   const FOLDER = "__t.field('Cartella di destinazione')";
   const delegate = await browser.newPage();
   await delegate.signIn(base, 'delegato', 'AgenteProva2028');
-  await delegate.goto(`${base}/impostazioni/copie`);
+  await delegate.goto(`${base}/impostazioni/dati/copie`);
   await delegate.see('La cambia solo un Amministratore');
   await delegate.fill('Copie del database da tenere', '15');
   await delegate.click('button', 'Salva');
   await delegate.see('Impostazioni salvate');
   check(await delegate.eval(`${FOLDER}.readOnly`) && (await A.call('GET', '/api/settings')).body.settings.backupKeep === 15, 'chi non è Amministratore vede la cartella senza cambiarla, e salva le altre impostazioni');
 
-  await admin.goto(`${base}/impostazioni/copie`);
+  await admin.goto(`${base}/impostazioni/dati/copie`);
   await admin.see('Ripristina una copia');
   check(!(await admin.eval(`${FOLDER}.readOnly`)), 'l\'Amministratore la cambia');
   await admin.click('button', 'Cerca le copie');
@@ -168,7 +168,7 @@ try {
   check(notice.includes(copy) && notice.includes(`${path.basename(data)}_prima_del_ripristino_`), 'dopo l\'accesso: quale copia, e dove sono i dati di prima', notice);
   const { body: now } = await (async () => { const s = session(base, 'Ripristino/1.0'); await s.login('admin', PASSWORD); return s.call('GET', '/api/system/restore'); })();
   check(now.last.safety && fs.existsSync(path.join(db, now.last.safety)) && notice.includes(now.last.safety) && notice.includes('registro delle attività'), 'e come tornare indietro, con il nome della copia fatta appena prima', `${now.last.safety} ${notice}`);
-  await admin.goto(`${base}/mandati/accessi`);
+  await admin.goto(`${base}/fornitori/accessi`);
   await admin.see('Letture automatiche dei portali in pausa dopo un ripristino');
   check(await admin.eval("/Prossimo automatico: in pausa dopo un ripristino/.test(__t.text())"), 'pagina dei portali: la prossima lettura è in pausa, e si dice chi la fa ripartire');
   await admin.goto(`${base}/impostazioni/moduli`);
@@ -187,11 +187,11 @@ try {
   await agent.signIn(base, 'agente', 'AgenteProva2028');
   await agent.goto(`${base}/clienti`);
   check(!(await agent.eval("__t.text().includes('Copia ripristinata il')")), 'e l\'esito lo vede solo chi amministra');
-  await agent.goto(`${base}/impostazioni/copie`);
+  await agent.goto(`${base}/impostazioni/dati/copie`);
   await pause(1000);
   check(!(await agent.eval("__t.text().includes('Ripristina una copia')")), 'un agente non vede il ripristino');
 
-  await admin.goto(`${base}/impostazioni/avvisi`);
+  await admin.goto(`${base}/impostazioni/azienda/avvisi`);
   await admin.see('Avvisi automatici in pausa dopo un ripristino');
   await admin.click('button', 'Ho letto');
   await admin.until("!__t.text().includes('Copia ripristinata il') && !__t.text().includes('in pausa dopo un ripristino')", 'esito letto, e gli avvisi non sono più in pausa');
@@ -208,7 +208,7 @@ try {
     INSERT INTO db_version SELECT version, name, applied_at FROM versioni WHERE version <= 20; DROP TABLE versioni`);
   bad.close();
   await admin.size(390, 800);
-  await admin.goto(`${base}/impostazioni/copie`);
+  await admin.goto(`${base}/impostazioni/dati/copie`);
   await admin.fill('Cartella in cui cercare', 'copie');
   await admin.click('button', 'Cerca le copie');
   await admin.see('Scrivi il percorso completo');

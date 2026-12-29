@@ -32,7 +32,7 @@ function PortalCard({ agency, portal }: { agency: Agency; portal?: PortalOpt }) 
   const state = !p ? tr('Portale non attivo') : linked ? tr('Portale collegato') : tr('Portale non collegato');
   return (
     <section className={cardClass}>
-      <CardHeader title={tr('Portale')} actions={portal && <Link to="/mandati/accessi" className={buttonClass('secondary', 'sm')}>{tr('Apri I miei accessi')}</Link>} />
+      <CardHeader title={tr('Portale')} actions={portal && <Link to="/fornitori/accessi" className={buttonClass('secondary', 'sm')}>{tr('Apri I miei accessi')}</Link>} />
       {!portal ? <p className="p-4 text-slate-700">{tr('Questa agenzia non ha un portale: pratiche e importi si inseriscono a mano.')}</p> : (
         <Lines rows={[
           [tr('Nome del portale'), portal.name],
@@ -76,7 +76,7 @@ export function AccessTab({ a }: { a: AffiliationRow }) {
       {agency && (
         <div className="grid items-start gap-4 lg:grid-cols-2 *:min-w-0">
           <section className={cardClass}>
-            <CardHeader title={tr('Contatti dell\'agenzia')} actions={<Link to="/mandati/agenzie" className={buttonClass('secondary', 'sm')}>{tr('Apri Agenzie')}</Link>} />
+            <CardHeader title={tr('Contatti dell\'agenzia')} actions={<Link to="/fornitori/agenzie" className={buttonClass('secondary', 'sm')}>{tr('Apri Agenzie')}</Link>} />
             <Lines rows={[
               [tr('Referente'), agency.referente],
               [tr('Telefono'), agency.telefono && <PhoneLinks value={agency.telefono} />],
@@ -89,7 +89,7 @@ export function AccessTab({ a }: { a: AffiliationRow }) {
         </div>
       )}
       <section className={`${cardClass} overflow-hidden`}>
-        <CardHeader title={canAll ? tr('Mandati degli agenti') : tr('I miei mandati')} count={rows.length} actions={<Link to="/mandati/mandati" className={buttonClass('secondary', 'sm')}>{tr('Apri i mandati')}</Link>} />
+        <CardHeader title={canAll ? tr('Mandati degli agenti') : tr('I miei mandati')} count={rows.length} actions={<Link to="/fornitori/mandati" className={buttonClass('secondary', 'sm')}>{tr('Apri i mandati')}</Link>} />
         <DataTable table={table} scroll={false} caption={tr('Mandati')}
           empty={<EmptyState title={tr('Nessun mandato')} description={canAll ? tr('Nessun agente ha un mandato con questa affiliazione.') : tr('Non hai un mandato con questa affiliazione.')} />} />
       </section>

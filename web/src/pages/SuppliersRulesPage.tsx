@@ -24,7 +24,7 @@ interface SupplierRow {
   id: number;
   slug: string;
   name: string;
-  /** Dal mandato registrato in Mandati e portali; null se non c'è. */
+  /** Dal mandato registrato in Fornitori e agenzie; null se non c'è. */
   mandate: SupplierMandate | null;
   /** Fornitore precaricato per cui non è ancora stato registrato un mandato. */
   mandateToConfigure: boolean;
@@ -194,14 +194,14 @@ export function SuppliersRulesPage() {
                 title={selected.name}
                 actions={
                   <>
-                    <Link to={`/mandati/fornitori?supplier=${selected.slug}`} className={buttonClass('secondary', 'xs')}>
+                    <Link to={`/fornitori?supplier=${selected.slug}`} className={buttonClass('secondary', 'xs')}>
                       <Building2 className="w-3.5 h-3.5" /> {tr('Dati del fornitore')}
                     </Link>
-                    <Link to={`/offerte/modulistica?supplier=${selected.slug}`} className={buttonClass('secondary', 'xs')}>
-                      <BookOpen className="w-3.5 h-3.5" /> {tr('Offerte e CTE')}
+                    <Link to={`/offerte?supplier=${selected.slug}`} className={buttonClass('secondary', 'xs')}>
+                      <BookOpen className="w-3.5 h-3.5" /> {tr('Documenti e CTE')}
                     </Link>
                     <Link to={`/offerte/verifica?supplier=${selected.slug}`} className={buttonClass('secondary', 'xs')}>
-                      <ShieldCheck className="w-3.5 h-3.5" /> {tr('Verifica prima della firma')}
+                      <ShieldCheck className="w-3.5 h-3.5" /> {tr('Verifica')}
                     </Link>
                     <span className={`px-2.5 py-1 rounded text-xs font-semibold ${mandateTone(selected)}`}>{mandateLabel(selected)}</span>
                   </>
@@ -225,7 +225,7 @@ export function SuppliersRulesPage() {
                   {selected.rulesOrigin && <ModuleRules key={selected.id} s={selected} origin={selected.rulesOrigin} onSaved={load} />}
                   <p className="text-slate-700">
                     {selected.mandate ? mandateDetail(selected.mandate) : selected.mandateToConfigure ? tr('Le regole ci sono già: per lavorare con questo fornitore registra il mandato.') : tr('Nessun mandato registrato per questo fornitore.')}{' '}
-                    <Link to="/mandati/mandati" className="font-semibold text-brand underline">{tr('Apri i mandati')}</Link>
+                    <Link to="/fornitori/mandati" className="font-semibold text-brand underline">{tr('Apri i mandati')}</Link>
                   </p>
                 </div>
                 <RecordFiles owner="supplier" ownerId={selected.id} canEdit={canManage} />

@@ -10,7 +10,7 @@ import { tr } from '../../i18n';
 
 interface TransferUser { id: number; fullName: string; active: boolean; clients: number; mandates: number; portalAccounts: number }
 
-/** Impostazioni → Passaggio clienti: passare clienti e pratiche da un agente all'altro. */
+/** Impostazioni → Utenti → Passaggio clienti: passare clienti e pratiche da un agente all'altro. */
 export function TransfersPage() {
   const confirm = useConfirm();
   const toast = useToast();
@@ -46,7 +46,7 @@ export function TransfersPage() {
     const what = !transfer.includeMandates ? tr('tutti i clienti e le pratiche') : hasPortals ? tr('tutti i clienti, le pratiche, i mandati e i collegamenti al portale') : tr('tutti i clienti, le pratiche e i mandati');
     if (!(await confirm({
       title: tr('Spostare {{what}} di {{fullName}} a {{fullName2}}?', { what, fullName: from?.fullName, fullName2: to?.fullName }),
-      message: transfer.includeMandates && hasPortals && tr('Nome utente e password del portale non passano: {{fullName}} dovrà accedere con i suoi in Mandati e portali → I miei accessi.', { fullName: to?.fullName })
+      message: transfer.includeMandates && hasPortals && tr('Nome utente e password del portale non passano: {{fullName}} dovrà accedere con i suoi in Fornitori e agenzie → I miei accessi.', { fullName: to?.fullName })
     }))) return;
     try {
       const r = await api<{ clients: number; contracts: number; mandates: number; portalAccounts: number }>(`/api/users/${transfer.to}/transfer-portfolio`, {

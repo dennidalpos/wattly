@@ -50,7 +50,7 @@ export function SupplierPanel({ s, onClose, onSaved }: { s: SupplierForm | null;
         <Field label={tr('Email')} error={errOf('email')}>{input('email', EXAMPLE.email)}</Field>
         <Field label={tr('PEC')} error={errOf('pec')}>{input('pec', EXAMPLE.pec)}</Field>
         <Field className="col-span-2" label={tr('Note')}><Textarea rows={3} placeholder={EXAMPLE.note} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
-        {!s && <p className="col-span-2 text-muted">{tr('Un fornitore nuovo nasce senza limiti: le sue regole si scrivono in Vendita → Fornitori e regole.')}</p>}
+        {!s && <p className="col-span-2 text-muted">{tr('Un fornitore nuovo nasce senza limiti: le sue regole si scrivono in Fornitori → Regole dei fornitori.')}</p>}
         {err && !['name', 'partitaIva', 'referente', 'telefono', 'email', 'pec'].includes(err.field) && <p role="alert" className="col-span-2 text-rose-700 font-medium">{err.text}</p>}
       </form>
     </SidePanel>

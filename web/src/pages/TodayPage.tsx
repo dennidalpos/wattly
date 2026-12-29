@@ -12,7 +12,8 @@ import { portalGroup } from '@shared/portal-rows';
 import { FirstStepList, NextStep, stepsToShow, WorkAloneButton, type FirstStepsData } from '../components/steps/FirstSteps';
 import { EndingRecords, type EndingRecordsData } from '../components/records/EndingRecords';
 import { operationLabel } from '../components/records/StatusBadge';
-import { Notice, Button, buttonClass, LoadError, PageSkeleton, Stat, StatRow, CardHeader, PageHeader, cardClass, ScrollBox, useToast } from '../components/ui';
+import { Notice, Button, buttonClass, LoadError, PageSkeleton, Stat, StatRow, CardHeader, cardClass, ScrollBox, useToast } from '../components/ui';
+import { HubHeader } from '../components/layout/TabHub';
 import { locale, tr } from '../i18n';
 
 interface TodayData extends EndingRecordsData {
@@ -117,8 +118,7 @@ export function TodayPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title={tr('Oggi')}
+      <HubHeader
         subtitle={<span className="inline-block first-letter:uppercase">{new Date().toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}</span>}
         actions={
           <>
@@ -147,11 +147,11 @@ export function TodayPage() {
             <Stat to={koLink(data.koOnPortal)} label={tr('Pratiche KO da gestire')} value={data.koCount} alert={data.koCount > 0 && 'red'} />
             <Stat to="/pratiche/scadenze?filter=due" label={tr('Scadenze entro {{horizonDays}} giorni', { horizonDays: data.horizonDays })} value={data.expiringCount} alert={data.expiringCount > 0 && 'amber'} />
             {hasPortals && <Stat to="/pratiche/portale?gruppo=lavorazione" label={tr('Aperte sul portale')} value={data.openOnPortal} />}
-            <Stat to="/offerte/modulistica" label={tr('CTE in scadenza entro 30 giorni')} value={data.cteExpiring} alert={data.cteExpiring > 0 && 'amber'} />
+            <Stat to="/offerte" label={tr('CTE in scadenza entro 30 giorni')} value={data.cteExpiring} alert={data.cteExpiring > 0 && 'amber'} />
           </StatRow>
 
           <div className="grid lg:grid-cols-2 items-start gap-4 *:min-w-0">
-            <Section title={tr('Da ricontattare')} count={data.expiringCount} empty={tr('Nessuna fornitura in scadenza.')} link={{ to: '/pratiche/scadenze?filter=due', label: tr('Apri lo Scadenzario') }}>
+            <Section title={tr('Da ricontattare')} count={data.expiringCount} empty={tr('Nessuna fornitura in scadenza.')} link={{ to: '/pratiche/scadenze?filter=due', label: tr('Apri Scadenze') }}>
               {data.expiring.map((e) => (
                 <Row key={e.id} to={`/clienti/${e.clientId}`} title={e.cliente} contact={e}
                   meta={[`${tr(e.commodity)} ${e.fornitore}`, e.offerta, originName(e.origin)].filter(Boolean).join(' · ')}

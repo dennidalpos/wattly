@@ -9,7 +9,7 @@ export interface EndingRecordsData {
   recordFiles?: Array<{ id: number; name: string; owner: string; kind: 'mandate' | 'agency' | 'supplier'; ownerId: number; expiryDate: string }>;
 }
 
-const PAGE = { mandate: '/mandati/mandati', agency: '/mandati/agenzie', supplier: '/offerte/regole' };
+const PAGE = { mandate: '/fornitori/mandati', agency: '/fornitori/agenzie', supplier: '/fornitori/regole' };
 
 /** Mandati che finiscono e loro documenti in scadenza: compare solo se ce ne sono. */
 export function EndingRecords({ mandates = [], recordFiles = [] }: EndingRecordsData) {

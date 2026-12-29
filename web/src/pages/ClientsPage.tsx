@@ -13,10 +13,11 @@ import { consentOf, ContactBar, EmailLink, PhoneLinks } from '../components/reco
 import { callNumber } from '@shared/contact';
 import { ColumnPicker } from '../components/ui/ColumnPicker';
 import { useAuth } from '../context/AuthContext';
-import { Button, buttonClass, DataTable, DateText, EmptyState, Field, fieldErrorClass, FilterBar, Input, LoadError, PageHeader, Select, SidePanel, useAllowLeave, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
+import { Button, buttonClass, DataTable, DateText, EmptyState, Field, fieldErrorClass, FilterBar, Input, LoadError, Select, SidePanel, useAllowLeave, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
 import { EXAMPLE } from '../lib/examples';
 import { countClients, countContracts, countSupplies } from '../lib/format';
 import { useLatest } from '../lib/useLatest';
+import { HubHeader } from '../components/layout/TabHub';
 import { tr } from '../i18n';
 import { localDay } from '@shared/local-day';
 
@@ -253,8 +254,7 @@ export function ClientsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title={tr('Clienti')}
+      <HubHeader
         subtitle={countClients(table.rows.length)}
         actions={
           <>
@@ -346,7 +346,7 @@ export function ClientsPage() {
                 <div className="flex flex-wrap justify-center gap-2">
                   <Button onClick={() => setShowNew(true)} variant="primary"><UserPlus className="w-4 h-4" /> {tr('Nuovo cliente')}</Button>
                   <Link to="/clienti/nuovo-da-documento" className={buttonClass('secondary')}><FileUp className="w-4 h-4" /> {tr('Da bolletta')}</Link>
-                  <Link to="/strumenti/importa" className={buttonClass('secondary')}><FileSpreadsheet className="w-4 h-4" /> {tr('Importa da Excel/CSV')}</Link>
+                  <Link to="/impostazioni/dati/importa" className={buttonClass('secondary')}><FileSpreadsheet className="w-4 h-4" /> {tr('Importa da Excel/CSV')}</Link>
                 </div>
               }
             />

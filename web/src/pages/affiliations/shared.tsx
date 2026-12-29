@@ -6,7 +6,7 @@ import { tr } from '../../i18n';
 import type { AffiliationRow, CommissionFigure, Figures } from './data';
 
 const countRows = (n: number) => (n === 1 ? tr('1 riga') : tr('{{n}} righe', { n }));
-export const spaceOf = (key: string) => `/affiliazioni/${key}`;
+export const spaceOf = (key: string) => `/fornitori/agenzie/${key}`;
 
 /** Per i collegamenti alle pagine filtrate dalla barra in alto: se lì è scelta un'altra affiliazione passa a questa, altrimenti si vedrebbero i dati dell'altra. */
 export function useFollow(key: string): () => void {
@@ -32,7 +32,7 @@ export function FiguresRow({ figures: f }: { figures: Figures }) {
 const money = (f: CommissionFigure) => <><div>{fmtEuro(f.amount)}</div><div className="text-xs font-normal text-muted">{countRows(f.rows)}</div></>;
 type Col = 'name' | 'contracts' | 'paid' | 'toInvoice' | 'inProgress' | 'ko' | 'reversed';
 
-/** Elenco delle affiliazioni con le loro cifre: in Affiliazioni e in Pratiche → Riepilogo. */
+/** Elenco delle affiliazioni con le loro cifre: in Agenzie → Cifre e in Provvigioni → Riepilogo. */
 export const AFFILIATION_COLUMNS: DataColumn<AffiliationRow, Col>[] = [
   {
     key: 'name', label: tr('Affiliazione'), primary: true, required: true, className: 'min-w-40', sortValue: originName,

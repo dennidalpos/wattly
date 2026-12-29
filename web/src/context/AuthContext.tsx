@@ -2,6 +2,9 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { api, dataRestored, PASSWORD_CHANGE_EVENT, type UserInfo } from '../api/client';
 import { tr } from '../i18n';
 
+const ROLE_LABEL: Record<string, string> = { agent: tr('Agente'), backoffice: tr('Backoffice'), admin: tr('Amministratore') };
+/** Ruolo dell'utente, da mostrare. */
+export const roleLabel = (user: UserInfo): string => user.roleName || ROLE_LABEL[user.role];
 
 interface OrgInfo {
   /** Nome da mostrare: «Wattly» finché l'organizzazione non scrive il suo. */
@@ -9,7 +12,7 @@ interface OrgInfo {
   /** Il nome scritto dall'organizzazione, anche vuoto: è quello che firma i messaggi ai clienti. */
   ownName: string;
   orgSubtitle: string;
-  /** Mappa degli indirizzi accesa in Impostazioni → Organizzazione */
+  /** Mappa degli indirizzi accesa in Impostazioni → Azienda */
   mapsEnabled: boolean;
   /** Indirizzo del logo dell'organizzazione (cambia quando cambia il logo), null senza logo. */
   logoUrl: string | null;
