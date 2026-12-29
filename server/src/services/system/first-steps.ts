@@ -14,6 +14,9 @@ const camel = (row: Row): Row => Object.fromEntries(Object.entries(row).map(([k,
 const rows = (sql: string, ...args: number[]) => (sqlite.prepare(sql).all(...args) as Row[]).map(camel);
 const count = (sql: string) => Number((sqlite.prepare(sql).get() as { n: number }).n);
 
+/** Chi segue clienti propri, qualunque ruolo abbia: lo dice la sua scheda, o un mandato a suo nome. */
+const followsClients = (u: string) => `(${u}.own_clients = 1 OR EXISTS (SELECT 1 FROM agent_mandates am WHERE am.user_id = ${u}.id))`;
+
 /** Basta una riga valida: si guardano le più recenti, così Oggi resta veloce anche con molti clienti. */
 const RECENT = 'ORDER BY 1 DESC LIMIT 200';
 
@@ -92,15 +95,15 @@ export function firstSteps(user: AuthUser): FirstSteps {
   const isAdmin = can(user, 'settings.manage');
   const portals = count(`SELECT COUNT(*) AS n FROM portals p WHERE p.active = 1 AND ${visiblePortal('p')}`);
   const agents = can(user, 'users.manage')
-    ? (rows("SELECT u.id, u.full_name, u.username, u.must_change_password FROM users u WHERE u.active = 1 AND u.role = 'agent' ORDER BY u.full_name") as Array<{ id: number; fullName: string; username: string | null; mustChangePassword: number }>)
+    ? (rows(`SELECT u.id, u.full_name, u.username, u.must_change_password FROM users u WHERE u.active = 1 AND ${followsClients('u')} ORDER BY u.full_name`) as Array<{ id: number; fullName: string; username: string | null; mustChangePassword: number }>)
     : [];
   const hasMandate = rows('SELECT id FROM agent_mandates WHERE user_id = ? LIMIT 1', user.id).length > 0;
-  const ownWork = !isAdmin || settings.worksAlone || hasMandate;
+  const ownWork = !isAdmin || settings.worksAlone || rows(`SELECT u.id FROM users u WHERE u.id = ? AND ${followsClients('u')}`, user.id).length > 0;
   const suppliers = count(`SELECT COUNT(*) AS n FROM suppliers s WHERE ${visibleSupplier('s')}`);
   const admin = isAdmin ? adminSteps({
     agencyName: settings.agencyName, backupDir: settings.backupDir, worksAlone: settings.worksAlone, portals, suppliers,
     linkedPortals: count(`SELECT COUNT(DISTINCT a.portal_id) AS n FROM agencies a JOIN portals p ON p.id = a.portal_id AND ${visiblePortal('p')}`),
-    agents: count("SELECT COUNT(*) AS n FROM users WHERE active = 1 AND role = 'agent'")
+    agents: count(`SELECT COUNT(*) AS n FROM users u WHERE u.active = 1 AND ${followsClients('u')}`)
   }) : undefined;
   // Il backoffice vede tutti i clienti e di solito non ha mandati propri
   const all = can(user, 'clients.all');

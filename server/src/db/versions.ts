@@ -431,6 +431,16 @@ const MIGRATIONS: Migration[] = [
         ['/provvigioni/importi', '/provvigioni'], ['/offerte/modulistica', '/offerte']
       ]) move.run(JSON.stringify(after), JSON.stringify(before));
     }
+  },
+  {
+    version: 27,
+    name: 'Users who follow clients of their own',
+    up: () => {
+      if (!(sqlite.prepare('PRAGMA table_info(users)').all() as Array<{ name: string }>).some((c) => c.name === 'own_clients')) sqlite.exec('ALTER TABLE users ADD COLUMN own_clients INTEGER NOT NULL DEFAULT 0');
+      // Anche chi non è più Agente ma ha già mandati o clienti suoi
+      sqlite.exec(`UPDATE users SET own_clients = 1 WHERE role = 'agent' OR EXISTS (SELECT 1 FROM agent_mandates m WHERE m.user_id = users.id)
+        OR EXISTS (SELECT 1 FROM clients c WHERE c.assigned_agent_id = users.id)`);
+    }
   }
 ];
 

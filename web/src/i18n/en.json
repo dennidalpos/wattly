@@ -980,6 +980,8 @@
   "Crea utente": "Create user",
   "Username (per l'accesso) *": "Username (for sign-in) *",
   "Ruolo *": "Role *",
+  "Segue clienti propri": "Has clients of their own",
+  "Vale con qualsiasi ruolo: anche un Amministratore può essere un agente. In Primi passi si vede a che punto è.": "Works with any role: an Administrator can be an agent too. First steps shows how far they are.",
   "Password provvisoria *": "Temporary password *",
   "Da cambiare al primo accesso": "To be changed on first sign-in",
   "Email (facoltativa, vale anche per l'accesso)": "Email (optional, also works for sign-in)",

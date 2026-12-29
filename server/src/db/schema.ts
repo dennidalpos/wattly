@@ -32,7 +32,8 @@ export const users = sqliteTable('users', {
   indirizzoProv: text('indirizzo_prov'),
   iban: text('iban'),
   enasarco: text('enasarco'),
-  notes: text('notes')
+  notes: text('notes'),
+  ownClients: integer('own_clients', { mode: 'boolean' }).notNull().default(false) // segue clienti propri, anche da Amministratore
 });
 
 // Ruoli e permessi (RBAC, migrazione 8): i ruoli di sistema non si eliminano; l'Amministratore ha sempre tutti i permessi

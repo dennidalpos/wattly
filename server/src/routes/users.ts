@@ -60,7 +60,7 @@ const USER_SQL = `
          u.pec, u.phone, u.cellulare, u.birth_date as birthDate, u.birth_place as birthPlace, u.birth_prov as birthProv,
          u.indirizzo_via as indirizzoVia, u.indirizzo_civ as indirizzoCiv, u.indirizzo_cap as indirizzoCap,
          u.indirizzo_comune as indirizzoComune, u.indirizzo_prov as indirizzoProv, u.iban, u.enasarco, u.notes,
-         u.active, u.must_change_password as mustChangePassword, u.created_at as createdAt,
+         u.active, u.own_clients as ownClients, u.must_change_password as mustChangePassword, u.created_at as createdAt,
          (SELECT COUNT(*) FROM clients c WHERE c.assigned_agent_id = u.id) as clients,
          (SELECT COUNT(*) FROM contracts k WHERE k.assigned_agent_id = u.id) as contracts,
          (SELECT MAX(last_sync_at) FROM portal_accounts pa JOIN portals p ON p.id = pa.portal_id WHERE pa.user_id = u.id AND ${visiblePortal('p')}) as lastPortalSync,
@@ -92,6 +92,7 @@ function decorate(r: Row) {
     ...r,
     id,
     active: Boolean(r.active),
+    ownClients: Boolean(r.ownClients),
     mustChangePassword: Boolean(r.mustChangePassword),
     clients: Number(r.clients || 0),
     contracts: Number(r.contracts || 0),
@@ -259,13 +260,14 @@ usersRouter.post('/', requirePermission('users.manage'), (req, res) => {
   if (profile.email && loginTaken(profile.email)) throw new HttpError(409, 'Esiste già un utente con questa email', { field: 'email' });
   const roleId = resolveRole(b) ?? roleIdBySlug('agent')!;
   assertAssignable(req.user!, roleId);
+  const profileOfRole = baseProfileOfRole(roleId);
   const cols = Object.keys(profile).map((k) => PROFILE_COLS[k]);
   const info = sqlite
     .prepare(
-      `INSERT INTO users (username, password_hash, must_change_password, full_name, role, role_id, active, created_at${cols.map((c) => ', ' + c).join('')})
-       VALUES (?, ?, 1, ?, ?, ?, 1, ?${cols.map(() => ', ?').join('')})`
+      `INSERT INTO users (username, password_hash, must_change_password, full_name, role, role_id, own_clients, active, created_at${cols.map((c) => ', ' + c).join('')})
+       VALUES (?, ?, 1, ?, ?, ?, ?, 1, ?${cols.map(() => ', ?').join('')})`
     )
-    .run(username.data, hashPassword(password), fullName, baseProfileOfRole(roleId), roleId, new Date().toISOString(), ...Object.values(profile));
+    .run(username.data, hashPassword(password), fullName, profileOfRole, roleId, Number(typeof b.ownClients === 'boolean' ? b.ownClients : profileOfRole === 'agent'), new Date().toISOString(), ...Object.values(profile));
   res.status(201).json({ user: getUser(Number(info.lastInsertRowid)) });
 });
 
@@ -299,6 +301,9 @@ usersRouter.patch('/:id', requirePermission('users.manage'), (req, res) => {
   if (id === me && (active === false || losesAdmin)) throw new HttpError(400, 'Non puoi disattivare il tuo account o togliergli il ruolo Amministratore');
   if (losesAdmin && activeAdminsExcept(id) === 0) throw new HttpError(400, 'Deve restare almeno un amministratore attivo');
   if (newRole !== undefined) { set.role_id = newRole; set.role = baseProfileOfRole(newRole); }
+  // Resta com'è cambiando ruolo: un agente che diventa Amministratore continua a seguire i suoi clienti
+  if (typeof b.ownClients === 'boolean') set.own_clients = b.ownClients ? 1 : 0;
+  else if (set.role === 'agent' && target.role !== 'agent') set.own_clients = 1;
   if (active !== undefined) set.active = active ? 1 : 0;
   if (b.newPassword !== undefined) {
     const p = String(b.newPassword || '');

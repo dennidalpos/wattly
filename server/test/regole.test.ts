@@ -560,7 +560,7 @@ describe('database', () => {
     sqlite.exec(`ALTER TABLE portals ADD COLUMN adapter_old TEXT NOT NULL DEFAULT 'filament-report'; UPDATE portals SET adapter_old = adapter;
       ALTER TABLE portals DROP COLUMN adapter; ALTER TABLE portals RENAME COLUMN adapter_old TO adapter;
       INSERT INTO app_settings (key, value, updated_at) VALUES ('orgSubtitle', '"Agenzia plurimandataria"', 'x')`);
-    sqlite.exec(`ALTER TABLE agencies DROP COLUMN website; ALTER TABLE suppliers DROP COLUMN module_id; ALTER TABLE portals DROP COLUMN module_id; DELETE FROM db_version WHERE version >= 26;
+    sqlite.exec(`ALTER TABLE agencies DROP COLUMN website; ALTER TABLE suppliers DROP COLUMN module_id; ALTER TABLE portals DROP COLUMN module_id; ALTER TABLE users DROP COLUMN own_clients; DELETE FROM db_version WHERE version >= 26;
       INSERT INTO modules (id, enabled, enabled_at, name, version, contents_json) VALUES ('m-prova', 0, 'x', 'Modulo', '1.0.0', '{"portal":"letto-26"}');
       INSERT INTO portals (id, slug, name, base_url, adapter, created_at, updated_at) VALUES (926, 'crm-26', 'CRM', 'https://crm.example.com/area', 'solo-link', 'x', 'x'), (927, 'vuoto-26', 'Da completare', 'https://', 'solo-link', 'x', 'x'),
         (928, 'ex-26', 'Letto una volta', 'https://ex.example.com', 'solo-link', 'x', 'x'), (929, 'letto-26', 'Letto', 'https://letto.example.com', 'letto-26', 'x', 'x'), (930, 'altro-26', 'Di nessuno', 'https://altro.example.com', 'altro-26', 'x', 'x');
@@ -569,17 +569,17 @@ describe('database', () => {
       INSERT INTO portal_contracts (portal_id, user_id, line_key, first_seen_at, last_seen_at) VALUES (928, ${user}, 'riga-26', 'x', 'x');
       INSERT INTO suppliers (id, slug, name, rules_json, updated_at) VALUES (926, 'del-modulo-26', 'DEL MODULO', '{}', 'x'), (927, 'a-mano-26', 'A MANO', '{}', 'x');
       INSERT INTO supplier_module_rules VALUES (926, 'm-prova', '{}', '{}', 'x');
-      INSERT INTO users (id, username, password_hash, full_name, role, created_at) VALUES (926, 'uno-26', 'x', 'Uno', 'agent', 'x'), (927, 'due-26', 'x', 'Due', 'agent', 'x'), (928, 'tre-26', 'x', 'Tre', 'agent', 'x');
+      INSERT INTO users (id, username, password_hash, full_name, role, created_at) VALUES (926, 'uno-26', 'x', 'Uno', 'agent', 'x'), (927, 'due-26', 'x', 'Due', 'agent', 'x'), (928, 'tre-26', 'x', 'Tre', 'agent', 'x'), (929, 'capo-26', 'x', 'Capo', 'admin', 'x'), (930, 'ufficio-26', 'x', 'Ufficio', 'backoffice', 'x');
       INSERT INTO user_preferences (user_id, pref_key, value_json, updated_at) VALUES (926, 'ui.startPage', '"/da-sanare"', 'x'), (927, 'ui.startPage', '"/pratiche/scadenze"', 'x'), (928, 'ui.startPage', '"/pratiche/contratti"', 'x'),
         (926, 'filter.prova', '"/da-sanare"', 'x');
       UPDATE agencies SET notes = 'Creata al collegamento del portale: completare ragione sociale e fornitori.' WHERE id = 930;
       UPDATE agencies SET notes = 'Creata al collegamento del portale: chiamare Mario' WHERE id = 931;
-      INSERT INTO agent_mandates (id, user_id, kind, agency_id, status, notes, created_at, updated_at) VALUES (926, 926, 'AGENZIA', 930, 'ATTIVO', 'Creato al collegamento dell''account portale', 'x', 'x'), (927, 926, 'AGENZIA', 931, 'ATTIVO', 'Portale da chiedere', 'x', 'x');
+      INSERT INTO agent_mandates (id, user_id, kind, agency_id, status, notes, created_at, updated_at) VALUES (926, 926, 'AGENZIA', 930, 'ATTIVO', 'Creato al collegamento dell''account portale', 'x', 'x'), (927, 926, 'AGENZIA', 931, 'ATTIVO', 'Portale da chiedere', 'x', 'x'), (928, 929, 'AGENZIA', 931, 'ATTIVO', NULL, 'x', 'x');
       UPDATE roles SET description = 'Vede e gestisce solo i propri clienti, mandati e collegamenti al portale.' WHERE slug = 'agent'`);
     const tables = ['agencies', 'suppliers', 'portals', 'portal_contracts', 'supplier_module_rules', 'users', 'user_preferences', 'agent_mandates', 'roles'];
     const rows = () => new Map(tables.map((t) => [t, sqlite.prepare(`SELECT * FROM ${t} ORDER BY rowid`).all().map((r) => ({ ...r }))]));
     const before = rows();
-    assert.deepEqual(checkSchema().map((i) => `${i.table}.${i.column}`).sort(), ['agencies.website', 'portals.module_id', 'suppliers.module_id']);
+    assert.deepEqual(checkSchema().map((i) => `${i.table}.${i.column}`).sort(), ['agencies.website', 'portals.module_id', 'suppliers.module_id', 'users.own_clients']);
     applyVersionedMigrations();
     assert.deepEqual(checkSchema(), []);
     assert.deepEqual(portalColumns(), fresh, 'portali: stesse colonne di una base nuova');
@@ -596,12 +596,14 @@ describe('database', () => {
       roles: (r) => (r.slug === 'agent' ? { ...r, description: 'Vede e gestisce solo i propri clienti e mandati.' } : r),
       suppliers: (r) => ({ ...r, module_id: r.id === 926 ? 'm-prova' : null }),
       portals: (r) => ({ ...r, module_id: r.id === 929 ? 'm-prova' : null }),
+      // Migrazione 27: segue clienti propri chi è Agente, e chi non lo è più ma ha un mandato o un cliente
+      users: (r) => ({ ...r, own_clients: r.role === 'agent' || r.id === 929 ? 1 : 0 }),
       user_preferences: (r) => (r.pref_key === 'ui.startPage' && starts[Number(r.user_id)] ? { ...r, value_json: starts[Number(r.user_id)] } : r)
     };
     const after = rows();
     for (const t of tables) assert.deepEqual(after.get(t), before.get(t)!.map(expected[t] ?? ((r) => r)), t);
-    sqlite.exec(`DELETE FROM portal_contracts WHERE portal_id = 928; DELETE FROM agent_mandates WHERE id IN (926, 927); DELETE FROM agencies WHERE id BETWEEN 926 AND 931; DELETE FROM portals WHERE id BETWEEN 926 AND 930;
-      DELETE FROM suppliers WHERE id IN (926, 927); DELETE FROM users WHERE id IN (926, 927, 928); DELETE FROM modules WHERE id = 'm-prova'`);
+    sqlite.exec(`DELETE FROM portal_contracts WHERE portal_id = 928; DELETE FROM agent_mandates WHERE id IN (926, 927, 928); DELETE FROM agencies WHERE id BETWEEN 926 AND 931; DELETE FROM portals WHERE id BETWEEN 926 AND 930;
+      DELETE FROM suppliers WHERE id IN (926, 927); DELETE FROM users WHERE id BETWEEN 926 AND 930; DELETE FROM modules WHERE id = 'm-prova'`);
   });
   test('migrazione 20: righe del portale da controllare, nessuna tra quelle già lette', async () => {
     const { applyVersionedMigrations, checkSchema } = await import('../src/db/versions.js');

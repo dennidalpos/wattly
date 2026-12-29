@@ -35,6 +35,7 @@ interface UserRow {
   birthDate: string | null; birthPlace: string | null; birthProv: string | null;
   indirizzoVia: string | null; indirizzoCiv: string | null; indirizzoCap: string | null; indirizzoComune: string | null; indirizzoProv: string | null;
   iban: string | null; enasarco: string | null; notes: string | null;
+  ownClients: boolean;
   active: boolean;
   mustChangePassword: boolean;
   clients: number;
@@ -56,7 +57,7 @@ const PROFILE_KEYS = [
   'iban', 'enasarco', 'notes'
 ] as const;
 type ProfileKey = (typeof PROFILE_KEYS)[number];
-type UserForm = Record<ProfileKey, string> & { username: string; roleId: string; password: string };
+type UserForm = Record<ProfileKey, string> & { username: string; roleId: string; password: string; ownClients: boolean };
 
 function tempPassword(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
@@ -64,7 +65,7 @@ function tempPassword(): string {
 }
 
 function formOf(u: UserRow | null, defaultRoleId: string): UserForm {
-  const f = { username: u?.username || '', roleId: u?.roleId ? String(u.roleId) : defaultRoleId, password: u ? '' : tempPassword() } as UserForm;
+  const f = { username: u?.username || '', roleId: u?.roleId ? String(u.roleId) : defaultRoleId, password: u ? '' : tempPassword(), ownClients: u ? u.ownClients : defaultRoleId !== '' } as UserForm;
   for (const k of PROFILE_KEYS) f[k] = (u?.[k] as string | null) || '';
   return f;
 }
@@ -90,7 +91,7 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); setErr(null);
-    const body: Record<string, unknown> = { username: f.username, roleId: Number(f.roleId) };
+    const body: Record<string, unknown> = { username: f.username, roleId: Number(f.roleId), ownClients: f.ownClients };
     for (const k of PROFILE_KEYS) body[k] = f[k];
     if (!user) body.password = f.password;
     try {
@@ -129,7 +130,7 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
             <Input required pattern="[a-zA-Z0-9._\-]{3,40}" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value.toLowerCase() })} className="font-mono" />
           </Field>
           <Field label={tr('Ruolo *')} error={errOf('roleId')} hint={roles.find((r) => String(r.id) === f.roleId)?.description || undefined}>
-            <Select required value={f.roleId} onChange={set('roleId')}>
+            <Select required value={f.roleId} onChange={(e) => setF({ ...f, roleId: e.target.value, ownClients: user ? f.ownClients || e.target.value === agentRoleId : e.target.value === agentRoleId })}>
               {!user && !agentRoleId && <option value="">{tr('— scegli —')}</option>}
               {roles.map((r) => <option key={r.id} value={r.id}>{r.isSystem ? tr(r.name) : r.name}</option>)}
             </Select>
@@ -140,6 +141,9 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
             </Field>
           )}
           {txt('email', tr('Email (facoltativa, vale anche per l\'accesso)'), { type: 'email' })}
+          <Checkbox checked={f.ownClients} onChange={(e) => setF({ ...f, ownClients: e.target.checked })} className="items-start sm:col-span-2">
+            <span>{tr('Segue clienti propri')}<span className="block text-muted">{tr('Vale con qualsiasi ruolo: anche un Amministratore può essere un agente. In Primi passi si vede a che punto è.')}</span></span>
+          </Checkbox>
         </fieldset>
 
         <fieldset className="grid grid-cols-1 sm:grid-cols-2 gap-3">

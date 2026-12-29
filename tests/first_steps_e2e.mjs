@@ -31,6 +31,20 @@ try {
   for (const username of ['agente1', 'agente2']) ok(await A.call('POST', '/api/users', { username, fullName: username, password: 'Provvisoria1' }), username);
   check(none === 0 && open((await steps(A)).admin) === 'organizzazione,fornitori', 'agenti creati con il catalogo dei fornitori vuoto');
 
+  // Il passo degli agenti guarda chi segue clienti propri, non il ruolo: un agente diventato Amministratore conta ancora
+  const users = (await A.call('GET', '/api/users')).body.users, idOf = (u) => users.find((x) => x.username === u).id;
+  const roleId = (await A.call('GET', '/api/roles')).body.roles.find((r) => r.slug === 'admin').id;
+  const agentStep = async () => (await steps(A)).admin.find((s) => s.key === 'agente').state;
+  ok(await A.call('PATCH', `/api/users/${idOf('agente2')}`, { active: false }), 'agente2 disattivato');
+  let promoted = ok(await A.call('PATCH', `/api/users/${idOf('agente1')}`, { roleId }), 'agente1 Amministratore').user;
+  f = await steps(A);
+  check(promoted.ownClients && await agentStep() === 'fatto' && f.agents.map((a) => a.username).join() === 'agente1', 'agente diventato Amministratore: il passo resta fatto e lo si segue ancora', JSON.stringify(f.agents));
+  ok(await A.call('PATCH', `/api/users/${idOf('agente1')}`, { ownClients: false }), 'non segue clienti');
+  check(await agentStep() === 'daFare', 'nessuno segue clienti propri: il passo è da fare');
+  promoted = ok(await A.call('PATCH', `/api/users/${idOf('agente1')}`, { roleId: users.find((x) => x.username === 'agente1').roleId }), 'di nuovo Agente').user;
+  check(promoted.ownClients, 'chi torna Agente segue di nuovo clienti propri');
+  ok(await A.call('PATCH', `/api/users/${idOf('agente2')}`, { active: true }), 'agente2 riattivato');
+
   // Preparazione: vale per tutta l'installazione
   const supplier = ok(await A.call('POST', '/api/suppliers', { name: 'Fornitore Prova' }), 'fornitore').supplier;
   ok(await A.call('PUT', '/api/settings', { agencyName: 'AGENZIA PROVA' }), 'nome dell\'azienda');
