@@ -3,6 +3,7 @@
 // La pagina si prova su web/dist: prima va compilata (npm run build).
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import zlib from 'node:zlib';
@@ -225,11 +226,16 @@ try {
   const audits = () => sql((d) => d.prepare("SELECT path, status, user_name AS who FROM audit_log WHERE path LIKE '/api/modules/%/export%' ORDER BY id").all().map((x) => ({ ...x })));
   const before = audits().length;
   const stop = new AbortController();
-  const left = fetch(srv.base + URL_, { method: 'POST', signal: stop.signal, headers: { 'Content-Type': 'application/json', Cookie: A.cookie, 'User-Agent': 'Esporta/1.0' }, body: JSON.stringify({ groups: ['documenti'] }) }).then(() => 'risposta', (e) => e.name);
+  // Connessione sua (`agent: false`): una già aperta può cadere proprio mentre parte la richiesta. L'errore si riporta intero: il solo nome non dice perché
+  const left = new Promise((done) => {
+    const r = http.request(srv.base + URL_, { method: 'POST', agent: false, signal: stop.signal, headers: { 'Content-Type': 'application/json', Cookie: A.cookie, 'User-Agent': 'Esporta/1.0' } }, (res) => { res.resume(); done(`risposta ${res.statusCode}`); });
+    r.on('error', (e) => done(e.name === 'AbortError' ? e.name : `${e.name} ${e.code} ${e.message}`));
+    r.end(JSON.stringify({ groups: ['documenti'] }));
+  });
   for (let i = 0; i < 100 && !(fs.existsSync(TEMP) && fs.readdirSync(TEMP).length); i++) await wait(20);
   const twice = await A.call('POST', URL_, { groups: [] });
   stop.abort();
-  check(await left === 'AbortError' && twice.status === 409 && await tempEmpty(), 'chiusa la pagina mentre il file si prepara: tolto; una esportazione per volta', JSON.stringify([await left, twice.body]));
+  check(await left === 'AbortError' && twice.status === 409 && await tempEmpty(), 'chiusa la pagina mentre il file si prepara: tolto; una esportazione per volta', JSON.stringify([await left, twice.status, twice.body?.error]));
   const cut = new AbortController();
   const partial = await fetch(srv.base + URL_, { method: 'POST', signal: cut.signal, headers: { 'Content-Type': 'application/json', Cookie: A.cookie, 'User-Agent': 'Esporta/1.0' }, body: JSON.stringify({ groups: ['documenti'] }) });
   await partial.body.getReader().read();
