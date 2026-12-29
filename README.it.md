@@ -390,7 +390,7 @@ regole, modelli PDA, indizi per leggere le bollette, il controllo delle zone di 
 
 **Installare o aggiornare**: copiare la cartella del modulo in `data/moduli` (`%LOCALAPPDATA%\Wattly\data\moduli` nella versione installata), poi in **Impostazioni → Moduli**
 accenderlo e riavviare Wattly. La pagina mostra la cartella esatta, che cosa porta ogni modulo e, se non si può usare, perché. Un modulo nuovo è sempre spento; uno già
-acceso resta acceso quando si sostituisce la sua cartella. La pagina la vede solo chi gestisce le impostazioni, e dal browser non si carica nulla.
+acceso resta acceso quando si sostituisce la sua cartella. La pagina la vede solo chi gestisce le impostazioni. In alternativa un Amministratore importa un file preso da *Esporta*, vedi sotto.
 **Un modulo è un programma che gira su questo PC e può leggere e cambiare tutti i dati: usare solo moduli di persone fidate.**
 
 - **Più moduli** lavorano insieme. Se due portano lo stesso fornitore, le regole generali sono quelle del primo acceso, e *Fornitori e regole* lo dice. Se due leggono lo
@@ -399,6 +399,7 @@ acceso resta acceso quando si sostituisce la sua cartella. La pagina la vede sol
   e le riporta al suo valore una per volta. Un fornitore eliminato non torna.
 - **Spento**: il suo portale e i suoi fornitori, con regole, CTE e PDA, non si vedono e non si cambiano; si fermano indizi per le bollette, controllo delle zone e aggiornamento del portale. I dati restano salvati e tornano riaccendendolo. Clienti, pratiche e provvigioni si vedono sempre, con ciò che è inserito a mano.
 - **Esporta** (solo gli Amministratori): un file `.wattly-modulo` con il programma del modulo e, a scelta, regole e fornitori, CTE e documenti, impostazioni e piani del portale, pratiche lette dal portale e il proprio accesso al portale, mai quello dei colleghi. Una password cifra tutto il file, ed è obbligatoria per metterci l'accesso: se si perde, il file non si apre più. Senza, chi ha il file lo può leggere.
+- **Importa modulo** (solo gli Amministratori, con la propria password): legge un file `.wattly-modulo`, lo controlla tutto e mostra che cosa entra prima di scrivere. Per le voci diverse si tengono le proprie o quelle del file; righe e piani vanno agli agenti scelti. Non crea agenzie, utenti, clienti o pratiche. Prima fa una copia di sicurezza; se qualcosa va storto, o Wattly si chiude a metà, resta tutto com'era. Un modulo nuovo resta spento. Wattly controlla che il file sia intatto, non chi l'ha scritto.
 - **Un modulo rotto** non ferma Wattly: resta fuori, con il motivo. Se chiude il programma o impiega più di 10 secondi a caricarsi, viene spento.
 - **Se Wattly si interrompe poco dopo l'avvio** (si chiude da solo, o non risponde più e bisogna terminarlo), al riavvio spegne un modulo: quello che l'ha chiuso, se si può sapere, altrimenti
   l'ultimo acceso tra quelli che non hanno ancora funzionato per due minuti. Quelli che nella stessa versione hanno già funzionato si spengono solo se succede due volte di fila. Chiudere Wattly normalmente, anche subito dopo averlo aperto, non spegne niente.

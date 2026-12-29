@@ -1,5 +1,6 @@
 /**
- * File di un modulo, `<id>-<versione>.wattly-modulo`: lo scrive l'esportazione (module-export.ts) e si rilegge con il solo node:zlib. Formato 1.
+ * File di un modulo, `<id>-<versione>.wattly-modulo`: lo scrive l'esportazione (module-export.ts) e lo rilegge l'importazione (module-reader.ts), con il
+ * solo node:zlib. Formato 1.
  *
  * Senza password è uno zip. Con la password: testata di 40 byte, lo zip cifrato con AES-256-GCM, 16 byte di etichetta di autenticazione.
  *   testata   0-7 «WATTLYMD» · 8 numero di formato · 9 log2(N), 10 r, 11 p di scrypt · 12-27 sale · 28-39 iv
@@ -23,22 +24,30 @@ import { promisify } from 'node:util';
 import { ZipArchive } from 'archiver';
 import { HttpError } from '../../middleware/auth.js';
 
-const FORMAT = 1;
-const MAGIC = 'WATTLYMD';
+export const FORMAT = 1;
+export const MAGIC = 'WATTLYMD';
+/** Testata del file con la password, e etichetta in fondo. */
+export const HEADER_BYTES = 40;
+export const TAG_BYTES = 16;
 /** 2^17: circa 128 MB e mezzo secondo per ogni password provata. */
 const SCRYPT = { log2N: 17, r: 8, p: 1 };
 /** Sotto i 4 GB e le 65.535 voci oltre cui uno zip cambia forma (zip64). */
-const MAX_BYTES = 3 * 1024 ** 3;
-const MAX_ENTRIES = 60_000;
+export const MAX_BYTES = 3 * 1024 ** 3;
+export const MAX_ENTRIES = 60_000;
 
-const deriveKey = promisify<crypto.BinaryLike, crypto.BinaryLike, number, crypto.ScryptOptions, Buffer>(crypto.scrypt);
+const scrypt = promisify<crypto.BinaryLike, crypto.BinaryLike, number, crypto.ScryptOptions, Buffer>(crypto.scrypt);
+export const deriveKey = (password: string, salt: Buffer, { log2N, r, p }: typeof SCRYPT): Promise<Buffer> =>
+  scrypt(password.normalize('NFC'), salt, 32, { N: 2 ** log2N, r, p, maxmem: 256 * 1024 ** 2 });
+
+/** Nomi che su Windows non si possono scrivere, o si scriverebbero altrove. */
+export const BAD_NAME = /[\\:*?"<>|\u0000-\u001f]|[. ]$|^(con|prn|aux|nul|conin\$|conout\$|com[\d¹²³]|lpt[\d¹²³]) *(\.|$)/i; // eslint-disable-line no-control-regex
 
 /** Cifra ciò che passa, con la testata davanti e l'etichetta in fondo. */
 async function sealWith(password: string): Promise<(source: AsyncIterable<Buffer>) => AsyncGenerator<Buffer>> {
   const { log2N, r, p } = SCRYPT;
   const [salt, iv] = [crypto.randomBytes(16), crypto.randomBytes(12)];
   const header = Buffer.concat([Buffer.from(MAGIC, 'latin1'), Buffer.from([FORMAT, log2N, r, p]), salt, iv]);
-  const key = await deriveKey(password.normalize('NFC'), salt, 32, { N: 2 ** log2N, r, p, maxmem: 256 * 1024 ** 2 });
+  const key = await deriveKey(password, salt, SCRYPT);
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv).setAAD(header);
   return async function* seal(source) {
     yield header;

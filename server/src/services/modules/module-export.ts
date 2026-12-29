@@ -20,20 +20,20 @@ import { loginSite, type PortalRow } from '../portals/portal-accounts.js';
 import { scheduleOf } from '../portals/portal-schedule.js';
 import { moduleTree } from '../system/backup.js';
 import { decryptSecret } from '../system/secrets.js';
-import { refuseTooLarge, writeModuleFile } from './module-file.js';
+import { BAD_NAME, refuseTooLarge, writeModuleFile } from './module-file.js';
 
 type Row = Record<string, unknown>;
 interface StoredFile { from: string; label: string; bytes: number; /** Righe che lo usano */ rows: Row[] }
 interface Group { counts: Record<string, number>; data: Row; files: StoredFile[]; /** File che non ci sono più */ missing: number; /** Password salvate che non si leggono */ unreadable: number }
 
 const all = (query: string, ...values: Array<string | number>): Row[] => sqlite.prepare(query).all(...values) as Row[];
-const ZONE = ['rule_kind', 'comune_norm', 'comune_display', 'provincia', 'regione', 'cap', 'belfiore', 'remi_code', 'servizio_ee', 'societa_ee', 'servizio_gas', 'societa_gas', 'stato_zona', 'distributore', 'source_file'];
+export const ZONE = ['rule_kind', 'comune_norm', 'comune_display', 'provincia', 'regione', 'cap', 'belfiore', 'remi_code', 'servizio_ee', 'societa_ee', 'servizio_gas', 'societa_gas', 'stato_zona', 'distributore', 'source_file'];
 const DOCUMENT = ['supplier_label', 'supplier_slug', 'folder_path', 'file_name', 'category', 'file_type', 'size_kb', 'updated_date', 'created_date', 'expiry_date', 'offer_status', 'box_url', 'remote_file_id', 'synced_at', 'removed_at'];
-const PLAN = ['gestore', 'profilo', 'tipologia', 'offerta', 'livello', 'importo', 'importo_text', 'synced_at'];
-const LINE = ['line_key', 'source_page', 'contract_code', 'data_contratto', 'data_inserimento', 'ragione_sociale', 'cf_piva', 'gestore', 'profilo', 'tipologia', 'offerta', 'pod_pdr', 'potenza', 'stato', 'note',
+export const PLAN = ['gestore', 'profilo', 'tipologia', 'offerta', 'livello', 'importo', 'importo_text', 'synced_at'];
+export const LINE = ['line_key', 'source_page', 'contract_code', 'data_contratto', 'data_inserimento', 'ragione_sociale', 'cf_piva', 'gestore', 'profilo', 'tipologia', 'offerta', 'pod_pdr', 'potenza', 'stato', 'note',
   'esito_partner', 'provvigione', 'data_pagamento', 'first_seen_at', 'last_seen_at', 'status_changed_at', 'previous_stato', 'paid_before_reversal', 'checked_at'];
 /** Le pagine che si impostano a mano: altro, scritto lì da un modulo, non si sa che cosa sia. */
-const CONFIG = ['loginPath', 'contractPages', 'plansPage', 'documentsPage', 'documentSections'];
+export const CONFIG = ['loginPath', 'contractPages', 'plansPage', 'documentsPage', 'documentSections'];
 const columns = (names: string[], t: string) => names.map((n) => `${t}.${n}`).join(', ');
 
 type Portal = PortalRow & { ref: { n: number; adapter: string } };
@@ -135,9 +135,6 @@ export const GROUP_IDS = Object.keys(GROUPS) as GroupId[];
 
 const isEmpty = (g: Group) => Object.values(g.counts).every((n) => n === 0);
 const sum = (list: Array<{ bytes: number }>) => list.reduce((n, f) => n + f.bytes, 0);
-
-/** Nomi che su Windows non si possono scrivere, o si scriverebbero altrove. */
-const BAD_NAME = /[\\:*?"<>|\u0000-\u001f]|[. ]$|^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i; // eslint-disable-line no-control-regex
 
 /** Il modulo nella sua cartella, acceso o spento, con i suoi file. */
 function programOf(id: string): { module: { id: string; name: string; version: string }; files: StoredFile[] } {

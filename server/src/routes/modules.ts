@@ -1,5 +1,6 @@
-// Moduli dell'installazione: elenco e scelta di quelli accesi. Si installano copiando la cartella, mai dal browser.
-import { Router } from 'express';
+// Moduli dell'installazione: elenco e scelta di quelli accesi. Si installano copiando la cartella o, per scelta del titolare, importando dal browser un
+// file scritto da Wattly: solo l'Amministratore, con la sua password, e un modulo nuovo resta spento finché non lo si accende da qui.
+import { type NextFunction, type Request, type Response, Router } from 'express';
 import { z } from 'zod';
 import { askPassword } from '../middleware/ask-password.js';
 import { HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
@@ -7,8 +8,11 @@ import { auditNow, contentDisposition, refuseOtherSites } from '../middleware/se
 import { MODULES_DIR } from '../db/connection.js';
 import { activeModules } from '../plugins/index.js';
 import { allOff, contentsOf, failureOf, type ModuleContents, moduleRows, programVersion, scanModules, setModuleEnabled } from '../plugins/loader.js';
+import { cancelImport, confirmImport, openModule, previewImport, receiveModule } from '../services/modules/module-import.js';
 import { exportChoices, type ExportedFile, exportModule, GROUP_IDS } from '../services/modules/module-export.js';
+import { countImport } from '../services/system/long-work.js';
 import { isAdminRole } from '../services/system/permissions.js';
+import { refuseRestart } from '../services/system/restore.js';
 
 export const modulesRouter = Router();
 modulesRouter.use(requireAuth, requirePermission('settings.manage'));
@@ -90,4 +94,63 @@ modulesRouter.post('/:id/export', async (req, res, next) => {
     void file.remove();
     if (err && !res.headersSent) next(err);
   });
+});
+
+// ---- Importazione: il file si carica, si apre, si guarda il riepilogo e si conferma (module-import.ts). Il codice lega ogni passo allo stesso file ----
+
+modulesRouter.use('/import', refuseOtherSites, (req, _res, next) => {
+  if (!isAdminRole(req.user!.roleId)) throw new HttpError(403, 'Solo un Amministratore può importare un modulo');
+  next();
+});
+
+/** Non durante un ripristino o un altro lavoro lungo, e nel frattempo un riavvio aspetta. */
+const alone = [(_req: Request, _res: Response, next: NextFunction) => { refuseRestart(); next(); }, countImport];
+
+function read<T>(schema: z.ZodType<T>, body: unknown): T {
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) throw new HttpError(400, 'Dati inviati non validi');
+  return parsed.data;
+}
+/** Risponde con il risultato di `run`, che si ferma se la pagina si chiude. */
+async function whileOpen(res: Response, run: (signal: AbortSignal) => Promise<unknown>): Promise<void> {
+  const left = new AbortController();
+  res.once('close', () => { left.abort(); });
+  let result: unknown;
+  try { result = await run(left.signal); } catch (e) {
+    if (left.signal.aborted) return; // nessuno a cui rispondere
+    throw e;
+  }
+  res.json(result);
+}
+
+const code = z.string().max(64);
+const choicesSchema = z.object({ groups: z.array(z.enum(GROUP_IDS)).max(GROUP_IDS.length), keep: z.enum(['mine', 'file']), agents: z.record(z.string().max(500), z.number().int()) });
+const openSchema = z.object({ code, filePassword: z.string().max(200).default('') });
+const previewSchema = z.object({ code, choices: choicesSchema });
+const confirmSchema = previewSchema.extend({ check: z.string().max(100), trust: z.boolean().default(false), older: z.boolean().default(false) });
+
+/** Il corpo della richiesta è il file così com'è: va sul disco un pezzo per volta. */
+modulesRouter.post('/import', (req, _res, next) => { refuseRestart(); if (!req.is('application/octet-stream')) throw new HttpError(400, 'Dati inviati non validi'); next(); }, (req, res) =>
+  whileOpen(res, (signal) => receiveModule(req.user!.id, req, Number(req.headers['content-length'] ?? 0), signal)));
+
+modulesRouter.post('/import/open', alone, (req: Request, res: Response) => {
+  const d = read(openSchema, req.body);
+  return whileOpen(res, (signal) => openModule(req.user!.id, d.code, d.filePassword, signal));
+});
+
+modulesRouter.post('/import/preview', async (req, res) => {
+  const d = read(previewSchema, req.body);
+  res.json(await previewImport(req.user!.id, d.code, d.choices));
+});
+
+modulesRouter.post('/import/confirm', alone, async (req: Request, res: Response) => {
+  const d = read(confirmSchema, req.body);
+  const done = await confirmImport(req.user!.id, d.code, d, () => { askPassword(req); });
+  auditNow(req, res, `modulo=${done.module.id}&versione=${done.module.version}&contenuto=${['programma', ...done.choices.groups].join(',')}&scelta=${done.choices.keep === 'mine' ? 'miei' : 'file'}`);
+  res.json(done);
+});
+
+modulesRouter.post('/import/cancel', async (req, res) => {
+  await cancelImport(req.user!.id, read(z.object({ code }), req.body).code);
+  res.json({ ok: true });
 });

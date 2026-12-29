@@ -3,25 +3,22 @@ import { api, apiDownloadBlob, fieldErrorOf, type FieldError } from '../../api/c
 import { Button, Checkbox, Field, Input, LoadError, Notice, SidePanel, Skeleton, useToast } from '../../components/ui';
 import { tr } from '../../i18n';
 import { fmtNumber } from '../../lib/format';
+import { MODULE_COUNTS, MODULE_GROUPS, type GroupId } from './module-groups';
 
-type GroupId = 'regole' | 'documenti' | 'impostazioni' | 'pratiche' | 'accesso';
 interface Group { id: GroupId; counts: Record<string, number>; bytes: number; missing: number; unreadable: number }
 interface Choices { module: { id: string; name: string; version: string }; program: { files: number; bytes: number }; groups: Group[] }
 
-const TEXTS: Record<GroupId, { label: string; what: string }> = {
-  regole: { label: tr('Regole e fornitori'), what: tr('I fornitori del modulo con le regole, anche quelle cambiate a mano, le regole per agenzia e le zone.') },
-  documenti: { label: tr('CTE e documenti'), what: tr('I documenti dei suoi portali e dei suoi fornitori, con i file.') },
-  impostazioni: { label: tr('Impostazioni e piani'), what: tr('I portali con indirizzo, orario e agenzie, e i piani provvigionali con i PDF.') },
-  pratiche: { label: tr('Pratiche lette dal portale'), what: tr('Stati, importi, nomi e codici fiscali dei clienti di tutti gli agenti.') },
-  accesso: { label: tr('Il mio accesso al portale'), what: tr('Il tuo nome utente e la tua password del portale, mai quelli dei colleghi.') }
-};
-const COUNTS: Record<string, string> = {
-  suppliers: tr('Fornitori'), agencyRules: tr('Regole per agenzia'), zones: tr('Zone'), documents: tr('Documenti'), portals: tr('Portali'), plans: tr('Voci dei piani'), rows: tr('Righe'), accounts: tr('Accessi')
+const WHAT: Record<GroupId, string> = {
+  regole: tr('I fornitori del modulo con le regole, anche quelle cambiate a mano, le regole per agenzia e le zone.'),
+  documenti: tr('I documenti dei suoi portali e dei suoi fornitori, con i file.'),
+  impostazioni: tr('I portali con indirizzo, orario e agenzie, e i piani provvigionali con i PDF.'),
+  pratiche: tr('Stati, importi, nomi e codici fiscali dei clienti di tutti gli agenti.'),
+  accesso: tr('Il tuo nome utente e la tua password del portale, mai quelli dei colleghi.')
 };
 const START: GroupId[] = ['regole', 'documenti', 'impostazioni'];
 const isEmpty = (g: Group) => Object.values(g.counts).every((n) => n === 0);
 const about = (bytes: number) => (bytes < 1024 ** 2 ? tr('circa {{v}} KB', { v: fmtNumber(Math.max(1, bytes / 1024)) }) : tr('circa {{v}} MB', { v: fmtNumber(bytes / 1024 ** 2, 1) }));
-const amounts = (g: Group) => [...Object.entries(g.counts).filter(([, n]) => n > 0).map(([k, n]) => `${COUNTS[k]}: ${fmtNumber(n)}`), about(g.bytes)].join(' · ');
+const amounts = (g: Group) => [...Object.entries(g.counts).filter(([, n]) => n > 0).map(([k, n]) => `${MODULE_COUNTS[k]}: ${fmtNumber(n)}`), about(g.bytes)].join(' · ');
 const missingText = (n: number) => tr('File che non ci sono più sul disco, e che nel file esportato mancano: {{n}}.', { n });
 const unreadableText = tr('La password salvata non si legge: nel file va solo il nome utente.');
 
@@ -90,8 +87,8 @@ export function ModuleExport({ id, name, onClose }: { id: string; name: string; 
                 <Checkbox className="items-start" disabled={isEmpty(g)} checked={groups.includes(g.id)}
                   onChange={(e) => setChosen(e.target.checked ? [...chosen, g.id] : chosen.filter((x) => x !== g.id))}>
                   <span className="min-w-0">
-                    <span className={`font-semibold ${isEmpty(g) ? 'text-muted' : 'text-slate-900'}`}>{TEXTS[g.id].label}</span>
-                    {!isEmpty(g) && <span className="block text-slate-700">{TEXTS[g.id].what}</span>}
+                    <span className={`font-semibold ${isEmpty(g) ? 'text-muted' : 'text-slate-900'}`}>{MODULE_GROUPS[g.id]}</span>
+                    {!isEmpty(g) && <span className="block text-slate-700">{WHAT[g.id]}</span>}
                     <span className="block text-muted">{isEmpty(g) ? tr('Niente da esportare') : amounts(g)}</span>
                     {g.missing > 0 && <span className="block text-amber-800">{missingText(g.missing)}</span>}
                     {g.unreadable > 0 && <span className="block text-amber-800">{unreadableText}</span>}

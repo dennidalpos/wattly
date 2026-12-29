@@ -9,6 +9,7 @@ import { loadModules } from '../plugins/loader.js';
 import { orderlyStop } from '../plugins/start-guard.js';
 import { applyModulePortals } from '../services/portals/module-portals.js';
 import { applyModuleRules } from '../services/suppliers/module-rules.js';
+import { settleImport } from '../services/modules/module-import.js';
 import { ensureRoles } from '../services/system/permissions.js';
 import { copyBeforeUpdate, UPDATE_COPIES_DIR } from '../services/system/update-copy.js';
 
@@ -97,6 +98,8 @@ export async function initDatabase(): Promise<void> {
   updateDatabase(found);
   const now = new Date().toISOString();
 
+  // An import of a module interrupted by the end of the program is finished or undone before its folder is read
+  settleImport();
   // Modules turned on, then the suppliers and the portal they bring (the public project starts with an empty catalog)
   await loadModules();
   applyModuleRules(activeModules);

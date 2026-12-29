@@ -1,0 +1,400 @@
+/**
+ * Scrive nel database i gruppi scelti di un file (module-content.ts). Si chiama dentro una transazione, che chi chiama conferma o annulla: annullata, le
+ * stesse righe dicono prima della conferma che cosa cambierebbe. I file dei documenti li sistema `place`.
+ *
+ * Una voce del file è nuova, uguale o diversa da quella di qui. Le nuove entrano, le uguali non si toccano, delle diverse decide una scelta sola.
+ * Ciò che qui c'è e nel file no resta. Agenzie, utenti, clienti e pratiche non si creano mai: ciò che ne ha bisogno resta fuori, e `left` lo dice.
+ */
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import type { SQLInputValue } from 'node:sqlite';
+import { MODULISTICA_DIR, PORTAL_FILES_DIR, sqlite } from '../../db/connection.js';
+import { isWebAddress } from '../../../../shared/src/validators.js';
+import { computeOfferStatus } from '../documents/offer-status.js';
+import { DOCUMENT_EXTS, fileInside, safeBase } from '../files/stored-files.js';
+import { freeSlug, TO_COMPLETE } from '../portals/module-portals.js';
+import { getAccount, LINK_ONLY, loginSite, type PortalRow } from '../portals/portal-accounts.js';
+import { scheduleOf } from '../portals/portal-schedule.js';
+import { linkerByCode } from '../portals/row-links.js';
+import { canonical, saveOrigin } from '../suppliers/module-rules.js';
+import { MANDATE_TO_CONFIGURE } from '../suppliers/supplier-info.js';
+import { decryptSecret, encryptSecret } from '../system/secrets.js';
+import { agentKey, type FileAgent, type FileDocument, type FileLine, type FilePortal, type FileSupplier, type ModuleContent, portalRefs } from './module-content.js';
+import { CONFIG, type GroupId, LINE, PLAN, ZONE } from './module-export.js';
+import type { ModuleFile } from './module-reader.js';
+
+interface Tally { fresh: number; same: number; different: number }
+export interface Choices {
+  groups: GroupId[];
+  /** Per le voci diverse: le proprie o quelle del file */
+  keep: 'mine' | 'file';
+  /** Utente di qui per ogni agente del file (agentKey); chi manca non si importa */
+  agents: Map<string, number>;
+}
+/** Motivi per cui una parte del file resta fuori, o va riguardata dopo: i testi li scrive la pagina. */
+type Reason = 'agencies' | 'agencyTaken' | 'ownSuppliers' | 'removedSuppliers' | 'fileType' | 'otherPortal' | 'otherModule' | 'agents' | 'site' | 'passwords' | 'unlinked';
+export interface Outcome {
+  groups: Partial<Record<GroupId, Record<string, Tally>>>;
+  left: Array<{ why: Reason; n: number; names: string[] }>;
+  /** Portali del file e a quale di qui corrispondono; null = si crea */
+  portals: Array<{ name: string; here: string | null }>;
+}
+export interface Placer {
+  /** Mette un file del pacchetto nella cartella da portare in `base`: restituisce il percorso da scrivere nel database */
+  place(entry: string, base: 'modulistica' | 'portale', name: string): string;
+  /** Un file di prima che nessuna riga usa più */
+  drop(file: string): void;
+}
+
+const clean = (s: string) => s.trim().toLowerCase();
+const all = <T>(query: string, ...values: SQLInputValue[]): T[] => sqlite.prepare(query).all(...values) as T[];
+const pick = (row: object, keys: string[]) => keys.map((k) => (row as Record<string, SQLInputValue>)[k] ?? null);
+const sorted = (rows: unknown[][]) => JSON.stringify(rows.map((r) => JSON.stringify(r)).sort());
+const byKey = (o: object) => JSON.stringify(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
+const insertInto = (table: string, columns: string[]) => sqlite.prepare(`INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`);
+
+/** Impronte dei file di qui, tenute tra una prova e l'altra: cambiano nome alla voce se cambiano peso o data. */
+export type HashCache = Map<string, string>;
+function hashOf(file: string, cache: HashCache): string {
+  const s = fs.statSync(file);
+  const key = `${file}|${s.size}|${s.mtimeMs}`;
+  let hash = cache.get(key);
+  if (hash === undefined) {
+    const h = crypto.createHash('sha256');
+    const f = fs.openSync(file, 'r');
+    try {
+      const b = Buffer.alloc(1024 ** 2);
+      for (let n = fs.readSync(f, b); n > 0; n = fs.readSync(f, b)) h.update(b.subarray(0, n));
+    } finally { fs.closeSync(f); }
+    hash = h.digest('hex');
+    cache.set(key, hash);
+  }
+  return hash;
+}
+
+export function applyContent(moduleName: string, file: ModuleFile, content: ModuleContent, choices: Choices, userId: number, placer: Placer, cache: HashCache): Outcome {
+  const moduleId = file.manifest.id;
+  const now = new Date().toISOString();
+  const useFile = choices.keep === 'file';
+  const outcome: Outcome = { groups: {}, left: [], portals: [] };
+  const wanted = <K extends GroupId>(g: K): ModuleContent[K] => (choices.groups.includes(g) ? content[g] : undefined);
+  const count = (g: GroupId, part: string, kind: keyof Tally, n = 1) => {
+    const parts = (outcome.groups[g] ??= {});
+    (parts[part] ??= { fresh: 0, same: 0, different: 0 })[kind] += n;
+  };
+  const why = new Map<Reason, { n: number; names: Set<string> }>();
+  const leave = (reason: Reason, name: string | null = null, n = 1) => {
+    const x = why.get(reason) ?? { n: 0, names: new Set() };
+    x.n += n;
+    if (name !== null && x.names.size < 50) x.names.add(name);
+    why.set(reason, x);
+  };
+  const sameFile = (here: string | null, entry: string): boolean => here !== null && fs.statSync(here).size === file.bytes.get(entry) && hashOf(here, cache) === file.hashes.get(entry);
+
+  // Un nome che qui hanno due agenzie non dice quale
+  const agencies = new Map<string, Array<{ id: number; name: string; portalId: number | null }>>();
+  for (const a of all<{ id: number; name: string; portalId: number | null }>('SELECT id, name, portal_id as portalId FROM agencies ORDER BY id')) agencies.set(clean(a.name), [...(agencies.get(clean(a.name)) ?? []), a]);
+  const agencyOf = (name: string) => { const found = agencies.get(clean(name)); return found?.length === 1 ? found[0] : null; };
+
+  const regole = wanted('regole');
+  if (regole) for (const s of regole.suppliers) applySupplier(s);
+
+  function applySupplier(s: FileSupplier): void {
+    const here = all<{ id: number; slug: string; name: string; moduleId: string | null; rules: string; rank: number; active: number; notes: string | null }>(
+      'SELECT id, slug, name, module_id as moduleId, rules_json as rules, priority_rank as rank, is_active_mandate as active, notes FROM suppliers');
+    const found = here.find((x) => x.slug === s.slug);
+    // Con lo stesso codice o lo stesso nome, ma inserito a mano o di un altro modulo: resta com'è, e non se ne aggiunge un altro
+    if (found ? found.moduleId !== moduleId : here.some((x) => clean(x.slug) === s.slug || clean(x.name) === clean(s.name))) { leave('ownSuppliers', s.name); return; }
+    if (!found && sqlite.prepare('SELECT 1 FROM removed_suppliers WHERE slug = ?').get(s.slug)) { leave('removedSuppliers', s.name); return; }
+    const rules = JSON.stringify({ ...s.rules, slug: s.slug, name: found?.name ?? s.name, priorityRank: s.priority_rank, isActiveMandate: Boolean(s.is_active_mandate) });
+    const origin = s.module?.module_id === moduleId ? s.module : null;
+    let id: number;
+    if (!found) {
+      count('regole', 'suppliers', 'fresh');
+      id = Number(insertInto('suppliers', ['slug', 'name', 'category', 'priority_rank', 'is_active_mandate', 'rules_json', 'notes', 'module_id', 'updated_at'])
+        .run(s.slug, s.name.trim(), s.category === 'MANDATE_AVAILABLE' ? s.category : MANDATE_TO_CONFIGURE, s.priority_rank, s.is_active_mandate, rules, s.notes, moduleId, now).lastInsertRowid);
+      if (origin) saveOrigin(id, moduleId, origin.rules, origin.hand);
+    } else {
+      id = found.id;
+      const hand = all<{ hand: string }>('SELECT hand_json as hand FROM supplier_module_rules WHERE supplier_id = ? AND module_id = ?', id, moduleId)[0]?.hand;
+      const same = canonical(found.rules) === canonical(rules) && (found.notes ?? '') === (s.notes ?? '') && found.rank === s.priority_rank && found.active === s.is_active_mandate
+        && (!origin || byKey(JSON.parse(hand ?? '{}') as object) === byKey(origin.hand));
+      count('regole', 'suppliers', same ? 'same' : 'different');
+      if (!same && useFile) {
+        sqlite.prepare('UPDATE suppliers SET rules_json = ?, notes = ?, priority_rank = ?, is_active_mandate = ?, updated_at = ? WHERE id = ?').run(rules, s.notes, s.priority_rank, s.is_active_mandate, now, id);
+        if (origin) saveOrigin(id, moduleId, origin.rules, origin.hand);
+        else sqlite.prepare('DELETE FROM supplier_module_rules WHERE supplier_id = ?').run(id);
+      }
+    }
+    applyAgencyRules(id, s);
+    applyZones(s);
+  }
+
+  function applyAgencyRules(supplierId: number, s: FileSupplier): void {
+    for (const a of s.agencies) {
+      const agency = a.agency === null ? null : agencyOf(a.agency);
+      if (a.agency === null ? !a.direct : !agency) { leave('agencies', a.agency ?? ''); continue; }
+      const here = all<{ rules: string }>('SELECT rules_json as rules FROM affiliation_supplier_rules WHERE supplier_id = ? AND agency_id IS ?', supplierId, agency?.id ?? null)[0];
+      const same = here && byKey(JSON.parse(here.rules) as object) === byKey(a.rules);
+      count('regole', 'agencyRules', !here ? 'fresh' : same ? 'same' : 'different');
+      if (same || (here && !useFile)) continue;
+      sqlite.prepare('DELETE FROM affiliation_supplier_rules WHERE supplier_id = ? AND agency_id IS ?').run(supplierId, agency?.id ?? null);
+      insertInto('affiliation_supplier_rules', ['agency_id', 'supplier_id', 'rules_json', 'updated_at']).run(agency?.id ?? null, supplierId, JSON.stringify(a.rules), now);
+    }
+  }
+
+  /** Le zone generali, dei fornitori diretti o di un'agenzia si confrontano e si sostituiscono tutte insieme: una sola non dice niente. */
+  function applyZones(s: FileSupplier): void {
+    const sets = new Map<string, { agencyId: number | null; direct: number; rows: SQLInputValue[][] }>();
+    for (const z of s.zones) {
+      const agency = z.agency === null ? null : agencyOf(z.agency);
+      if (z.agency !== null && !agency) { leave('agencies', z.agency); continue; }
+      const direct = agency ? 0 : z.direct;
+      const key = `${agency?.id ?? 0}|${direct}`;
+      const set = sets.get(key) ?? { agencyId: agency?.id ?? null, direct, rows: [] };
+      set.rows.push(pick(z, ZONE));
+      sets.set(key, set);
+    }
+    const insert = insertInto('territorial_rules', ['supplier_slug', 'agency_id', 'direct', 'updated_at', ...ZONE]);
+    for (const { agencyId, direct, rows } of sets.values()) {
+      const here = all<object>(`SELECT ${ZONE.join(', ')} FROM territorial_rules WHERE supplier_slug = ? AND agency_id IS ? AND direct = ?`, s.slug, agencyId, direct).map((r) => pick(r, ZONE));
+      const same = here.length > 0 && sorted(here) === sorted(rows);
+      count('regole', 'zones', !here.length ? 'fresh' : same ? 'same' : 'different', rows.length);
+      if (same || (here.length && !useFile)) continue;
+      sqlite.prepare('DELETE FROM territorial_rules WHERE supplier_slug = ? AND agency_id IS ? AND direct = ?').run(s.slug, agencyId, direct);
+      for (const r of rows) insert.run(s.slug, agencyId, direct, now, ...r);
+    }
+  }
+
+  // ---- Portali ----
+
+  const settings = wanted('impostazioni');
+  const created = new Set<number>();
+  const portals = matchPortals();
+
+  /** Il portale di qui per ognuno di quelli nominati nei gruppi scelti. Nessuno se è di un altro modulo. */
+  function matchPortals(): Map<number, PortalRow | null> {
+    const chosen = Object.fromEntries(choices.groups.map((g) => [g, content[g]])) as ModuleContent;
+    const adapters = new Map(portalRefs(chosen).map((r) => [r.n, r.adapter]));
+    const out = new Map<number, PortalRow | null>();
+    // Nome e indirizzo servono a riconoscerlo anche quando le impostazioni non si importano
+    const info = new Map(content.impostazioni?.portals.map((p) => [p.portal.n, p]));
+    const here = (sqlite.prepare('SELECT * FROM portals WHERE adapter <> ? ORDER BY id').all(LINK_ONLY) as unknown as PortalRow[]).filter((p) => [...adapters.values()].includes(p.adapter));
+    const taken = new Set<number>();
+    const left = [...adapters.keys()].sort((a, b) => a - b);
+    const address = (u: string) => u.trim().replace(/\/$/, '').toLowerCase();
+    const rules: Array<(p: PortalRow, f: FilePortal | undefined) => boolean> = [
+      (p, f) => Boolean(f) && address(p.base_url) === address(f!.base_url) && clean(p.name) === clean(f!.name),
+      (p, f) => Boolean(f) && address(p.base_url) === address(f!.base_url), (p, f) => Boolean(f) && clean(p.name) === clean(f!.name), () => true
+    ];
+    for (const fits of rules) {
+      for (const n of left) {
+        const p = out.has(n) ? undefined : here.find((x) => !taken.has(x.id) && x.adapter === adapters.get(n) && fits(x, info.get(n)));
+        if (!p) continue;
+        taken.add(p.id);
+        out.set(n, p);
+      }
+    }
+    for (const n of left) {
+      const f = info.get(n);
+      const name = f?.name ?? moduleName;
+      const p = out.get(n);
+      if (p?.module_id && p.module_id !== moduleId) { out.set(n, null); leave('otherModule', p.name); continue; }
+      outcome.portals.push({ name, here: p?.name ?? null });
+      if (!p) out.set(n, createPortal(adapters.get(n)!, name, settings && f));
+    }
+    return out;
+  }
+
+  /** Senza le impostazioni nasce da completare: l'indirizzo lo mette il modulo quando si accende, o chi lo gestisce. */
+  function createPortal(adapter: string, name: string, f: FilePortal | undefined): PortalRow {
+    const id = Number(insertInto('portals', ['slug', 'name', 'base_url', 'adapter', 'config_json', 'active', 'module_id', 'created_at', 'updated_at'])
+      .run(freeSlug(name, adapter), name.trim(), f && f.base_url !== TO_COMPLETE ? f.base_url.replace(/\/$/, '') : TO_COMPLETE, adapter, JSON.stringify(f ? { ...f.config, schedule: f.schedule } : {}), f?.active ?? 1, moduleId, now, now).lastInsertRowid);
+    if (f) count('impostazioni', 'portals', 'fresh');
+    created.add(id);
+    return portalById(id);
+  }
+  function portalById(id: number): PortalRow { return sqlite.prepare('SELECT * FROM portals WHERE id = ?').get(id) as unknown as PortalRow; }
+
+  for (const f of settings?.portals ?? []) {
+    const p = portals.get(f.portal.n);
+    if (!p) continue;
+    if (!created.has(p.id)) portals.set(f.portal.n, updatePortal(p, f));
+    for (const name of f.agencies) {
+      const a = agencyOf(name);
+      if (!a) leave('agencies', name);
+      // Togliere un'agenzia a un altro portale sposterebbe i conti delle sue pratiche
+      else if (a.portalId !== null && a.portalId !== p.id) leave('agencyTaken', a.name);
+      else if (a.portalId === null) { sqlite.prepare('UPDATE agencies SET portal_id = ?, updated_at = ? WHERE id = ?').run(p.id, now, a.id); a.portalId = p.id; }
+    }
+  }
+
+  function updatePortal(p: PortalRow, f: FilePortal): PortalRow {
+    const stored = JSON.parse(p.config_json || '{}') as Record<string, unknown>;
+    const known = (c: Record<string, unknown>) => Object.fromEntries(CONFIG.flatMap((k) => (c[k] === undefined ? [] : [[k, c[k]]])));
+    // Un indirizzo da completare non sostituisce quello che c'è
+    const url = isWebAddress(f.base_url) ? f.base_url.replace(/\/$/, '') : p.base_url;
+    const same = p.name === f.name.trim() && p.base_url === url && p.active === f.active && byKey(known(stored)) === byKey(known(f.config)) && byKey(scheduleOf(p)) === byKey(f.schedule);
+    // Senza indirizzo non è ancora un portale che qualcuno usa: lo completa il file, qualunque sia la scelta
+    const unfinished = p.base_url === TO_COMPLETE && url !== p.base_url;
+    count('impostazioni', 'portals', unfinished ? 'fresh' : same ? 'same' : 'different');
+    if (!unfinished && (same || !useFile)) return p;
+    const others = Object.fromEntries(Object.entries(stored).filter(([k]) => !CONFIG.includes(k)));
+    const next = { base_url: url, config_json: JSON.stringify({ ...others, ...known(f.config), schedule: f.schedule }) };
+    // Come nella pagina del portale: una password vale per il sito su cui è stata scritta, su un altro non si manda
+    if (loginSite(next) !== loginSite(p)) {
+      const { changes } = sqlite.prepare('UPDATE portal_accounts SET secret_enc = NULL, last_error = ?, updated_at = ? WHERE portal_id = ? AND secret_enc IS NOT NULL')
+        .run('L\'indirizzo del portale è cambiato: controllalo e riscrivi la password', now, p.id);
+      if (changes) leave('passwords', p.name, Number(changes));
+    }
+    sqlite.prepare('UPDATE portals SET name = ?, base_url = ?, config_json = ?, active = ?, updated_at = ? WHERE id = ?').run(f.name.trim(), next.base_url, next.config_json, f.active, now, p.id);
+    return portalById(p.id);
+  }
+
+  // ---- Documenti ----
+
+  interface Doc { id: number; portal_id: number | null; supplier_slug: string | null; folder_path: string; file_name: string; local_path: string | null; remote_file_id: string | null }
+  const gone: Array<[string, string]> = [];
+  const documenti = wanted('documenti');
+  if (documenti) applyDocuments(documenti.documents);
+
+  function applyDocuments(list: FileDocument[]): void {
+    const byRemote = new Map<string, Doc>();
+    const byPlace = new Map<string, Doc[]>();
+    const placeOf = (portalId: number | null, d: Pick<Doc, 'supplier_slug' | 'folder_path' | 'file_name'>) => JSON.stringify([portalId, clean(d.supplier_slug ?? ''), d.folder_path, d.file_name]);
+    for (const d of all<Doc>('SELECT * FROM modulistica_items ORDER BY id')) {
+      if (d.remote_file_id) byRemote.set(d.remote_file_id, d);
+      const at = placeOf(d.portal_id, d);
+      byPlace.set(at, [...(byPlace.get(at) ?? []), d]);
+    }
+    const used = new Set<number>();
+    const names = new Map(all<{ slug: string; name: string }>('SELECT LOWER(slug) as slug, name FROM suppliers').map((s) => [s.slug, s.name]));
+    const COMPARED = ['folder_path', 'file_name', 'category', 'file_type', 'updated_date', 'created_date', 'expiry_date', 'box_url', 'remote_file_id', 'removed_at'];
+    const WRITTEN = ['supplier_label', 'supplier_slug', ...COMPARED, 'size_kb', 'synced_at', 'offer_status', 'is_local', 'local_path', 'portal_id'];
+    const insert = insertInto('modulistica_items', WRITTEN);
+    const update = sqlite.prepare(`UPDATE modulistica_items SET ${WRITTEN.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`);
+    for (const d of list) {
+      const portalId = d.portal ? portals.get(d.portal.n)?.id : null;
+      if (portalId === undefined) continue; // portale di un altro modulo: detto una volta sola
+      if (d.file && !DOCUMENT_EXTS.has(path.extname(d.file_name).toLowerCase())) { leave('fileType', d.file_name); continue; }
+      // Il portale riconosce i suoi documenti da questo codice: due righe con lo stesso si confonderebbero
+      const remote = d.remote_file_id ? byRemote.get(d.remote_file_id) : undefined;
+      if (remote && (used.has(remote.id) || (remote.portal_id !== null && remote.portal_id !== portalId))) { leave('otherPortal', d.file_name); continue; }
+      const here = remote ?? byPlace.get(placeOf(portalId, d))?.find((x) => !used.has(x.id) && !(d.remote_file_id && x.remote_file_id));
+      const localFile = here ? fileInside(MODULISTICA_DIR, here.local_path) : null;
+      const sameContent = !d.file || sameFile(localFile, d.file);
+      if (here) used.add(here.id);
+      const same = here && sameContent && clean(here.supplier_slug ?? '') === clean(d.supplier_slug ?? '') && JSON.stringify(pick(here, COMPARED)) === JSON.stringify(pick(d, COMPARED));
+      count('documenti', 'documents', !here ? 'fresh' : same ? 'same' : 'different');
+      if (same || (here && !useFile)) continue;
+      // Se il file è lo stesso, o nel pacchetto manca, resta quello di qui
+      const stored = d.file && !sameContent ? placer.place(d.file, 'modulistica', d.file_name) : here?.local_path ?? null;
+      if (here?.local_path && stored !== here.local_path) gone.push(['modulistica', here.local_path]);
+      const slug = d.supplier_slug?.trim() || null;
+      const values = [names.get(clean(slug ?? '')) ?? d.supplier_label, slug, ...pick(d, COMPARED), Math.round(d.size_kb), d.synced_at, computeOfferStatus(d.expiry_date, d.offer_status), d.file || localFile ? 1 : 0, stored, portalId];
+      if (here) update.run(...values, here.id);
+      else {
+        const id = Number(insert.run(...values).lastInsertRowid);
+        used.add(id);
+        if (d.remote_file_id) byRemote.set(d.remote_file_id, { ...d, id, portal_id: portalId, local_path: stored });
+      }
+    }
+  }
+
+  // ---- Piani e righe lette, di un agente e di un portale ----
+
+  const agentOf = (a: FileAgent): number | null => choices.agents.get(agentKey(a)) ?? null;
+  const agentName = (a: FileAgent) => a.name || a.email || '';
+
+  if (settings) {
+    const sets = new Map<string, { portalId: number; agentId: number; rows: typeof settings.plans }>();
+    for (const p of settings.plans) {
+      const [portalId, agentId] = [portals.get(p.portal.n)?.id, agentOf(p.agent)];
+      if (portalId === undefined) continue;
+      if (agentId === null) { leave('agents', agentName(p.agent)); continue; }
+      const key = `${portalId}|${agentId}`;
+      const set = sets.get(key) ?? { portalId, agentId, rows: [] };
+      set.rows.push(p);
+      sets.set(key, set);
+    }
+    for (const { portalId, agentId, rows } of sets.values()) applyPlans(portalId, agentId, rows);
+  }
+
+  /** Il portale li dà tutti insieme, e così si confrontano e si sostituiscono. */
+  function applyPlans(portalId: number, agentId: number, rows: NonNullable<ModuleContent['impostazioni']>['plans']): void {
+    const compared = PLAN.filter((c) => c !== 'synced_at');
+    const here = all<{ pdf_path: string | null }>('SELECT * FROM commission_plans WHERE portal_id = ? AND user_id = ?', portalId, agentId);
+    const pdfHere = (p: { pdf_path: string | null }) => { const f = fileInside(PORTAL_FILES_DIR, p.pdf_path); return f ? hashOf(f, cache) : null; };
+    const same = here.length === rows.length && sorted(here.map((p) => [...pick(p, compared), pdfHere(p)])) === sorted(rows.map((p) => [...pick(p, compared), p.file ? file.hashes.get(p.file) : null]));
+    count('impostazioni', 'plans', !here.length ? 'fresh' : same ? 'same' : 'different', rows.length);
+    if (same || (here.length && !useFile)) return;
+    for (const p of here) if (p.pdf_path) gone.push(['portale', p.pdf_path]);
+    sqlite.prepare('DELETE FROM commission_plans WHERE portal_id = ? AND user_id = ?').run(portalId, agentId);
+    const insert = insertInto('commission_plans', ['portal_id', 'user_id', 'pdf_path', ...PLAN]);
+    for (const p of rows) insert.run(portalId, agentId, p.file ? placer.place(p.file, 'portale', 'piano.pdf') : null, ...pick(p, PLAN));
+  }
+
+  const pratiche = wanted('pratiche');
+  if (pratiche) applyLines(pratiche.rows);
+
+  function applyLines(rows: FileLine[]): void {
+    const link = linkerByCode();
+    const compared = LINE.filter((c) => !['first_seen_at', 'last_seen_at'].includes(c));
+    const find = sqlite.prepare('SELECT * FROM portal_contracts WHERE portal_id = ? AND user_id = ? AND line_key = ?');
+    const insert = insertInto('portal_contracts', ['portal_id', 'user_id', ...LINE]);
+    const update = sqlite.prepare(`UPDATE portal_contracts SET ${LINE.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`);
+    // Quando cambia lo stato il database riscrive da sé quanto pagava la riga prima dello storno: poi si rimette quello del file
+    const paidBefore = sqlite.prepare('UPDATE portal_contracts SET paid_before_reversal = ? WHERE id = ?');
+    for (const r of rows) {
+      const [portalId, agentId] = [portals.get(r.portal.n)?.id, agentOf(r.agent)];
+      if (portalId === undefined) continue;
+      if (agentId === null) { leave('agents', agentName(r.agent)); continue; }
+      const here = find.get(portalId, agentId, r.line_key) as { id: number; contract_id: number | null; client_id: number | null } | undefined;
+      const same = here && JSON.stringify(pick(here, compared)) === JSON.stringify(pick(r, compared));
+      count('pratiche', 'rows', !here ? 'fresh' : same ? 'same' : 'different');
+      if (same || (here && !useFile)) continue;
+      let id = here?.id;
+      if (id === undefined) id = Number(insert.run(portalId, agentId, ...pick(r, LINE)).lastInsertRowid);
+      else {
+        update.run(...pick(r, LINE), id);
+        paidBefore.run(r.paid_before_reversal, id);
+      }
+      // Con il cliente e senza pratica: la sua è stata eliminata a mano, e non se ne cerca un'altra
+      if (!here?.contract_id && !here?.client_id && !link(id, portalId, agentId, r)) leave('unlinked');
+    }
+  }
+
+  // ---- Il proprio accesso ----
+
+  for (const a of wanted('accesso')?.accounts ?? []) {
+    const portal = portals.get(a.portal.n);
+    if (!portal) continue;
+    const site = loginSite(portal);
+    // La password si manda solo al sito per cui era stata scritta
+    const trusted = site !== '' && a.site === site;
+    const mine = getAccount(userId, portal.id);
+    const saved = mine?.username ? mine : undefined;
+    const password = trusted ? a.password : null;
+    const same = saved && saved.username === a.username && Boolean(saved.auto_sync) === Boolean(a.auto_sync) && decryptSecret(saved.secret_enc) === a.password;
+    count('accesso', 'accounts', !saved ? 'fresh' : same ? 'same' : 'different');
+    if (!same && a.password !== null && !trusted) leave('site', portal.name);
+    // Con un sito diverso si perderebbe la password che c'è, senza averne un'altra
+    if (same || (saved && (!useFile || (saved.secret_enc && password === null)))) continue;
+    const values = [a.username, password === null ? null : encryptSecret(password), password !== null && a.auto_sync ? 1 : 0, now];
+    if (mine) sqlite.prepare('UPDATE portal_accounts SET username = ?, secret_enc = ?, auto_sync = ?, updated_at = ?, last_error = NULL WHERE id = ?').run(...values, mine.id);
+    else insertInto('portal_accounts', ['username', 'secret_enc', 'auto_sync', 'updated_at', 'created_at', 'user_id', 'portal_id']).run(...values, now, userId, portal.id);
+  }
+
+  // I file sostituiti si tolgono solo se nessuna riga li usa ancora
+  for (const [base, stored] of gone) {
+    const [folder, query] = base === 'modulistica' ? [MODULISTICA_DIR, 'SELECT 1 FROM modulistica_items WHERE local_path = ?'] : [PORTAL_FILES_DIR, 'SELECT 1 FROM commission_plans WHERE pdf_path = ?'];
+    const at = fileInside(folder, stored);
+    if (at && !sqlite.prepare(query).get(stored)) placer.drop(at);
+  }
+  outcome.left = [...why].map(([reason, x]) => ({ why: reason, n: x.n, names: [...x.names].filter(Boolean) }));
+  return outcome;
+}
+
+/** Nome sul disco: lo sceglie Wattly, con un numero davanti e solo lettere semplici. */
+export const diskName = (n: number, name: string): string => `${String(n).padStart(6, '0')}_${safeBase(name)}${path.extname(name).toLowerCase()}`;

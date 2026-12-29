@@ -37,7 +37,8 @@ interface OriginRow { supplierId: number; moduleId: string; rules: string; hand:
 const originOf = (supplierId: number): OriginRow | undefined =>
   sqlite.prepare('SELECT supplier_id as supplierId, module_id as moduleId, rules_json as rules, hand_json as hand FROM supplier_module_rules WHERE supplier_id = ?').get(supplierId) as OriginRow | undefined;
 
-function save(supplierId: number, moduleId: string, module: Rules, hand: RuleDifferences): void {
+/** Da quale modulo vengono le regole di un fornitore, con quali valori, e che cosa è cambiato a mano. */
+export function saveOrigin(supplierId: number, moduleId: string, module: Rules, hand: RuleDifferences): void {
   sqlite.prepare(`INSERT INTO supplier_module_rules (supplier_id, module_id, rules_json, hand_json, updated_at) VALUES (?, ?, ?, ?, ?)
     ON CONFLICT(supplier_id) DO UPDATE SET module_id = excluded.module_id, rules_json = excluded.rules_json, hand_json = excluded.hand_json, updated_at = excluded.updated_at`)
     .run(supplierId, moduleId, JSON.stringify(module), JSON.stringify(hand), new Date().toISOString());
@@ -85,7 +86,7 @@ export function applyModuleRules(modules: ActiveModule[]): void {
           if (removed.get(s.slug)) continue;
           const info = sqlite.prepare(`INSERT INTO suppliers (slug, name, category, priority_rank, is_active_mandate, rules_json, notes, module_id, updated_at) VALUES (?, ?, ?, 99, 0, ?, NULL, ?, ?)`)
             .run(s.slug, s.name, MANDATE_TO_CONFIGURE, JSON.stringify({ ...module, slug: s.slug, name: s.name, priorityRank: 99, isActiveMandate: false }), m.id, now);
-          save(Number(info.lastInsertRowid), m.id, module, {});
+          saveOrigin(Number(info.lastInsertRowid), m.id, module, {});
           continue;
         }
         const inForce = JSON.parse(found.rules) as Rules;
@@ -103,14 +104,14 @@ export function applyModuleRules(modules: ActiveModule[]): void {
         if (origin ? found.moduleId !== null && found.moduleId !== m.id : found.moduleId === null && isFromCatalog(found, inForce)) {
           sqlite.prepare('UPDATE suppliers SET module_id = ? WHERE id = ?').run(m.id, found.id);
         }
-        if (!origin || origin.moduleId !== m.id || origin.rules !== JSON.stringify(module) || origin.hand !== JSON.stringify(hand)) save(found.id, m.id, module, hand);
+        if (!origin || origin.moduleId !== m.id || origin.rules !== JSON.stringify(module) || origin.hand !== JSON.stringify(hand)) saveOrigin(found.id, m.id, module, hand);
       }
     });
   }
 }
 
 /** Same rules in another order, or with an empty field instead of a missing one, are not a change. */
-function canonical(json: string): string {
+export function canonical(json: string): string {
   const rules = JSON.parse(json) as Rules;
   const plain = Object.entries(rules).flatMap(([k, v]) => { const f = RULE_FIELD_OF.get(k); const x = f ? plainRuleValue(f, v) : v; return x === null ? [] : [[k, x] as const]; });
   return JSON.stringify(plain.sort(([a], [b]) => (a < b ? -1 : 1)));
@@ -128,7 +129,7 @@ export function rulesAfterEdit(supplierId: number, inForce: Rules, back: string[
   const reset = back.filter((k) => RULE_FIELD_OF.has(k));
   for (const k of reset) delete hand[k];
   const rules = withDifferences(inForce, Object.fromEntries(reset.map((k) => [k, module[k] ?? null])));
-  return { rules, saveOrigin: () => { save(supplierId, origin.moduleId, module, changedByHand(module, rules, hand)); } };
+  return { rules, saveOrigin: () => { saveOrigin(supplierId, origin.moduleId, module, changedByHand(module, rules, hand)); } };
 }
 
 export interface RulesOrigin {

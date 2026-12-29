@@ -11,14 +11,12 @@ import { computeOfferStatus } from '../services/documents/offer-status.js';
 import { dayOrNull } from '../services/documents/form-dates.js';
 import { documentFilter, documentOrigin, scopeOf } from '../services/clients/data-scope.js';
 import { assertDocumentVisible, assertSupplierVisible, visibleDocument } from '../services/modules/module-scope.js';
-import { fileInside } from '../services/files/stored-files.js';
+import { DOCUMENT_EXTS, fileInside, safeBase } from '../services/files/stored-files.js';
 import { dropThumbnails, hasThumbnail, thumbnail } from '../services/files/thumbnails.js';
 import { localDayOf } from '../../../shared/src/local-day.js';
 
 export const modulisticaRouter = Router();
 modulisticaRouter.use(requireAuth);
-
-const ALLOWED_MOD_EXTS = new Set(['.pdf', '.xlsx', '.xls', '.docx', '.doc', '.csv', '.txt', '.zip']);
 
 const modStorage = multer.diskStorage({
   destination: (req, _file, cb) => {
@@ -30,8 +28,7 @@ const modStorage = multer.diskStorage({
   },
   filename: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
-    const safeBase = path.basename(file.originalname, ext).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 70);
-    cb(null, `${Date.now()}_${crypto.randomBytes(3).toString('hex')}_${safeBase}${ext}`);
+    cb(null, `${Date.now()}_${crypto.randomBytes(3).toString('hex')}_${safeBase(file.originalname)}${ext}`);
   }
 });
 
@@ -41,7 +38,7 @@ const modUpload = multer({
   limits: { fileSize: 25 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
-    if (!ALLOWED_MOD_EXTS.has(ext)) {
+    if (!DOCUMENT_EXTS.has(ext)) {
       cb(new HttpError(400, `Formato documento non supportato: ${ext || 'senza estensione'}`));
       return;
     }

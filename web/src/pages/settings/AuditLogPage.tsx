@@ -10,11 +10,13 @@ interface AuditRow { id: number; at: string; userId: number | null; userName: st
 
 const METHOD_LABEL: Record<string, string> = { POST: tr('Crea / esegue'), PUT: tr('Modifica'), PATCH: tr('Modifica'), DELETE: tr('Elimina') };
 
-/** Che cosa è andato nel file di un modulo: la rotta lo scrive dopo il «?» dell'indirizzo. */
+/** Che cosa è andato nel file di un modulo, o ne è entrato: la rotta lo scrive dopo il «?» dell'indirizzo. */
 const EXPORTED: Record<string, string> = { programma: tr('programma'), regole: tr('regole'), documenti: tr('documenti'), impostazioni: tr('impostazioni'), pratiche: tr('pratiche lette'), accesso: tr('accesso salvato') };
 function choice(query: string): string {
   const q = new URLSearchParams(query);
   const list = (q.get('contenuto') ?? '').split(',').filter(Boolean).map((k) => EXPORTED[k] ?? k);
+  const chosen = q.get('scelta');
+  if (chosen) return `(${[`${q.get('modulo')} ${q.get('versione')}`, ...list, chosen === 'file' ? tr('differenze dal file') : tr('differenze lasciate com\'erano')].join(', ')})`;
   return `(${[...list, q.get('password') === 'si' ? tr('con password') : tr('senza password')].join(', ')})`;
 }
 

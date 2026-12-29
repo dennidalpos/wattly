@@ -362,7 +362,7 @@ templates, hints for reading bills, a check of the sales zones and the connector
 
 **Install or update**: copy the module's folder into `data/moduli` (`%LOCALAPPDATA%\Wattly\data\moduli` in the installed version), then open **Settings → Modules**, turn it on
 and restart Wattly. The page shows the exact folder, what each module brings and, if one cannot be used, why. A new module is always off; one that is
-already on stays on when its folder is replaced. Only those who can manage the settings see the page, and nothing can be uploaded from the browser.
+already on stays on when its folder is replaced. Only those who can manage the settings see the page. Alternatively an Administrator imports a file made with *Export*, see below.
 **A module is a program that runs on this PC and can read and change all data: use only modules from people you trust.**
 
 - **Several modules** work together. If two bring the same supplier, its general rules come from the one turned on first, and *Suppliers and rules* says so. If two read
@@ -371,6 +371,7 @@ already on stays on when its folder is replaced. Only those who can manage the s
   module and takes them back to its value one at a time. A supplier you deleted does not come back.
 - **Turned off**: its portal and its suppliers, with their rules, CTEs and PDA templates, are not shown and cannot be changed; its bill hints, zone check and portal updates stop. The data stay saved and come back when it is turned on again. Clients, contracts and commissions are always shown, with whatever was entered by hand.
 - **Export** (Administrators only): one `.wattly-modulo` file with the module's program and, as you choose, its rules and suppliers, CTEs and documents, portal settings and plans, contracts read from the portal and your own portal sign-in, never your colleagues'. A password encrypts the whole file, and is required to include your sign-in: if it is lost, the file cannot be opened. Without one, whoever has the file can read it.
+- **Import module** (Administrators only, with their own password): reads a `.wattly-modulo` file, checks all of it and shows what will come in before writing. For items that differ you keep yours or take those in the file; rows and plans go to the agents you choose. It never creates agencies, users, clients or contracts. It makes a backup first; if something goes wrong, or Wattly closes halfway, everything stays as it was. A new module stays off. Wattly checks that the file is intact, not who wrote it.
 - **A broken module** does not stop Wattly: it is left out, with the reason. One that closes the program or takes more than 10 seconds to load is turned off.
 - **If Wattly stops soon after starting** (it closes by itself, or no longer answers and you have to end it), at the next start it turns off one module: the one that closed it, if it can tell, otherwise the
   last one turned on among those that have not yet worked for two minutes. Modules that already worked in the same version go off only if it happens twice in a row. Closing Wattly normally, even right after opening it, turns nothing off.

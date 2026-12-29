@@ -1,6 +1,6 @@
 /**
- * Modules of the installation: one folder each in `<data>/moduli/<id>`, copied there by hand, with `modulo.json` and `index.js` (compiled
- * JavaScript). They all start off; an administrator turns them on in Settings → Modules, from the next start (table `modules`).
+ * Modules of the installation: one folder each in `<data>/moduli/<id>`, copied there by hand or imported from a file (`module-import.ts`), with
+ * `modulo.json` and `index.js` (compiled JavaScript). They all start off; an administrator turns them on in Settings → Modules, from the next start (table `modules`).
  * A module that cannot be used never stops Wattly: it stays out, with its reason, and the others work. One that closes the program or never
  * ends loading is turned off, so the next start does not repeat it: see `start-guard.ts`.
  */
@@ -16,16 +16,16 @@ import { afterCode, beforeCode, settleLastStart, turnOff } from './start-guard.j
 import { TimeOver, withTimeLimit } from './watchdog.js';
 
 const LOAD_LIMIT_MS = 10_000;
-const ID_RE = /^[a-z0-9][a-z0-9-]{1,39}$/;
+export const ID_RE = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const VERSION_RE = /^\d{1,5}\.\d{1,5}\.\d{1,5}$/;
 
 export const allOff = (): boolean => process.env.WATTLY_NO_PRIVATE === '1';
 export const programVersion = (): string => (JSON.parse(fs.readFileSync(path.join(APP_ROOT, 'server', 'package.json'), 'utf8')) as { version: string }).version;
 
 /** Reason for the person who installs the module; other errors are defects of its code. */
-class ModuleProblem extends Error {}
+export class ModuleProblem extends Error {}
 
-interface Manifest { id: string; name: string; version: string; wattly: string; description: string }
+export interface Manifest { id: string; name: string; version: string; wattly: string; description: string }
 interface FoundModule { folder: string; manifest: Manifest | null; problem: string | null }
 /** What a module brings, read the last time it was loaded. */
 export interface ModuleContents { suppliers: string[]; pda: number; portal: string | null; zones: boolean; bills: boolean }
@@ -36,7 +36,7 @@ const failures = new Map<string, string>();
 export const failureOf = (id: string): string | null => failures.get(id) ?? null;
 export const reportFailure = (id: string, reason: string): void => { failures.set(id, reason); };
 
-const newer = (a: string, b: string): boolean => {
+export const newer = (a: string, b: string): boolean => {
   const [x, y] = [a, b].map((v) => v.split('.').map(Number));
   const i = x.findIndex((n, k) => n !== y[k]);
   return i >= 0 && x[i] > y[i];
@@ -46,14 +46,26 @@ function readManifest(folder: string): Manifest {
   const dir = path.join(MODULES_DIR, folder);
   const file = path.join(dir, 'modulo.json');
   if (!fs.existsSync(file)) throw new ModuleProblem('Manca il file modulo.json');
+  let text: string;
+  try { text = fs.readFileSync(file, 'utf8'); } catch { throw new ModuleProblem('Il file modulo.json non si legge'); }
+  return manifestOf(text);
+}
+
+/** From the text of `modulo.json`, also when the module is still in a file to import. */
+export function manifestOf(json: string): Manifest {
   let m: Record<string, unknown>;
-  try { m = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')) as Record<string, unknown>; } catch { throw new ModuleProblem('Il file modulo.json non si legge'); }
+  try { m = JSON.parse(json.replace(/^\uFEFF/, '')) as Record<string, unknown>; } catch { throw new ModuleProblem('Il file modulo.json non si legge'); }
   const text = (k: string, max: number) => { const v = m?.[k]; return typeof v === 'string' && v.trim().length <= max ? v.trim() : ''; };
   const [id, name, version, wattly] = [text('id', 40), text('name', 80), text('version', 20), text('wattly', 20)];
   if (!ID_RE.test(id)) throw new ModuleProblem('In modulo.json l\'id manca o non va bene: lettere minuscole, numeri e trattini');
   if (!name) throw new ModuleProblem('In modulo.json manca il nome');
   if (!VERSION_RE.test(version) || !VERSION_RE.test(wattly)) throw new ModuleProblem('In modulo.json manca la versione del modulo o quella richiesta di Wattly (tre numeri, es. 1.0.0)');
   return { id, name, version, wattly, description: text('description', 300) };
+}
+
+/** Why this program cannot run the module, or null. */
+export function versionProblem(m: Manifest, wattly = programVersion()): string | null {
+  return newer(m.wattly, wattly) ? `Serve Wattly ${m.wattly} o più recente: questa è la versione ${wattly}` : null;
 }
 
 /** The backup does not follow links (symbolic links, junctions), so a module cannot be or contain one. */
@@ -87,7 +99,7 @@ export function scanModules(): FoundModule[] {
         : `La cartella deve chiamarsi come l'id del modulo: «${m.id}»`;
     } else if (links) f.problem = links;
     else if (!fs.statSync(path.join(MODULES_DIR, f.folder, 'index.js'), { throwIfNoEntry: false })?.isFile()) f.problem = 'Manca il file index.js';
-    else if (newer(m.wattly, wattly)) f.problem = `Serve Wattly ${m.wattly} o più recente: questa è la versione ${wattly}`;
+    else f.problem = versionProblem(m, wattly);
   }
   return found;
 }
@@ -124,6 +136,15 @@ async function offerProgram(): Promise<void> {
   write(path.join(dir, 'index.js'), `// Scritto da Wattly a ogni avvio\nexport const { ${Object.keys(api).sort().join(', ')} } = globalThis[Symbol.for('wattly.modules')];\n`);
 }
 
+export const SUPPLIER_SLUG_RE = /^[a-z0-9-]+$/;
+/** Which part of the rules of a supplier Wattly could not use, or null. */
+export function wrongRule(rules: Record<string, unknown>): string | null {
+  const { sources } = rules;
+  if (sources !== undefined && !(Array.isArray(sources) && sources.every(isRuleSource))) return 'sources';
+  for (const [k, field] of RULE_FIELD_OF) if (readRuleValue(field, rules[k]) === null) return k;
+  return null;
+}
+
 /** Only what would break Wattly later: the shape of each part, not its content. */
 function checkPlugin(p: unknown): asserts p is WattlyModule {
   const wrong = (part: string) => new ModuleProblem(`Il modulo non è fatto come Wattly si aspetta: ${part}`);
@@ -132,11 +153,10 @@ function checkPlugin(p: unknown): asserts p is WattlyModule {
   const texts = (o: Record<string, unknown>, ...keys: string[]) => keys.every((k) => typeof o[k] === 'string' && o[k]);
   const named = (x: unknown) => list(x, (i) => texts(i, 'name') && i.re instanceof RegExp);
   if (!isObject(p)) throw wrong('index.js senza export default');
-  if (!list(p.suppliers, (s) => texts(s, 'slug', 'name') && /^[a-z0-9-]+$/.test(String(s.slug)) && isObject(s.rules)) || !uniqueKeys(p.suppliers, 'slug')) throw wrong('suppliers');
+  if (!list(p.suppliers, (s) => texts(s, 'slug', 'name') && SUPPLIER_SLUG_RE.test(String(s.slug)) && isObject(s.rules)) || !uniqueKeys(p.suppliers, 'slug')) throw wrong('suppliers');
   for (const s of (p.suppliers ?? []) as Array<{ slug: string; rules: Record<string, unknown> }>) {
-    const { sources } = s.rules;
-    if (sources !== undefined && !(Array.isArray(sources) && sources.every(isRuleSource))) throw wrong(`suppliers, ${s.slug}, sources`);
-    for (const [k, field] of RULE_FIELD_OF) if (readRuleValue(field, s.rules[k]) === null) throw wrong(`suppliers, ${s.slug}, ${k}`);
+    const bad = wrongRule(s.rules);
+    if (bad) throw wrong(`suppliers, ${s.slug}, ${bad}`);
   }
   if (!list(p.pdaTemplates, (t) => texts(t, 'id', 'supplierSlug', 'supplierLabel', 'label', 'segment', 'mode', 'file', 'sourceFileName') && path.basename(String(t.file)) === t.file
     && ['commodities', 'previewPages', 'fields'].every((k) => Array.isArray(t[k]))) || !uniqueKeys(p.pdaTemplates, 'id')) throw wrong('pdaTemplates');
@@ -206,7 +226,8 @@ async function loadAll(): Promise<void> {
   const ready: Manifest[] = [];
   for (const { id } of on) {
     const f = found.find((x) => x.folder === id);
-    const problem = f ? f.problem : 'La cartella del modulo non c\'è più';
+    // Set before loading: the import of this module was interrupted and could not be settled, so its folder may be half changed
+    const problem = failures.get(id) ?? (f ? f.problem : 'La cartella del modulo non c\'è più');
     if (!problem) { ready.push(f!.manifest!); continue; }
     failures.set(id, problem);
     console.error(`[Moduli] ${id}: ${problem}`);

@@ -115,8 +115,8 @@ export function ensureAuditTable() {
   sqlite.prepare('DELETE FROM audit_log WHERE at < ?').run(limit);
 }
 
-// La ricerca di una posizione sulla mappa non modifica dati dell'agenzia: una riga per indirizzo coprirebbe le altre
-const SKIP_AUDIT = [/^\/api\/preferences/, /^\/api\/health/, /^\/api\/map\/(locate|suggest)$/];
+// La ricerca di una posizione sulla mappa e il riepilogo di un modulo da importare non modificano dati dell'agenzia: tante righe coprirebbero le altre
+const SKIP_AUDIT = [/^\/api\/preferences/, /^\/api\/health/, /^\/api\/map\/(locate|suggest)$/, /^\/api\/modules\/import\/preview$/];
 
 function writeAudit(req: Request, name: string | null, url: string, status: number): void {
   try {

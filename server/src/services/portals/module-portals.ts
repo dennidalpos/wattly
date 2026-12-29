@@ -9,10 +9,10 @@ import type { ActiveModule } from '../../plugins/index.js';
 import { reportFailure } from '../../plugins/loader.js';
 
 /** Portale senza indirizzo: come quello proposto dalle versioni di prima, la pagina lo mostra da completare. */
-const TO_COMPLETE = 'https://';
+export const TO_COMPLETE = 'https://';
 
 /** Lo slug è unico anche rispetto alle righe che non si vedono. */
-function freeSlug(name: string, adapter: string): string {
+export function freeSlug(name: string, adapter: string): string {
   const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || adapter;
   const taken = sqlite.prepare('SELECT 1 FROM portals WHERE slug = ?');
   let slug = base;

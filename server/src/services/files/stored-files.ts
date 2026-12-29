@@ -14,6 +14,11 @@ export function resolveStoredFile(row: { storedPath: string }): string | null {
   return target;
 }
 
+/** Estensioni dei documenti dell'archivio (CTE e modulistica): caricati a mano o importati con un modulo. */
+export const DOCUMENT_EXTS = new Set(['.pdf', '.xlsx', '.xls', '.docx', '.doc', '.csv', '.txt', '.zip']);
+/** Parte leggibile del nome sul disco: il nome vero resta nel database. */
+export const safeBase = (fileName: string): string => path.parse(fileName).name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 70);
+
 /** File salvato in una cartella dell'archivio (CTE, piani), scritto come percorso relativo o completo; null se manca o se ne uscirebbe. */
 export function fileInside(base: string, stored: string | null): string | null {
   if (!stored) return null;
