@@ -10,7 +10,7 @@ const PROGRESS: Array<[StepKey, string]> = [['dati', tr('Dati')], ['mandato', tr
 
 function Mark({ ok }: { ok: boolean }) {
   const Icon = ok ? Check : Minus;
-  return <span className="inline-flex justify-center"><Icon className={`w-4 h-4 ${ok ? 'text-emerald-700' : 'text-muted'}`} aria-hidden="true" /><span className="sr-only">{ok ? tr('fatto') : tr('da fare')}</span></span>;
+  return <span className="relative inline-flex justify-center"><Icon className={`w-4 h-4 ${ok ? 'text-emerald-700' : 'text-muted'}`} aria-hidden="true" /><span className="sr-only">{ok ? tr('fatto') : tr('da fare')}</span></span>;
 }
 
 /** Primi passi: guida di chi inizia, sempre raggiungibile dal menu utente. */
@@ -47,7 +47,7 @@ export function FirstStepsPage() {
       {data.agents.length > 0 && (
         <section className={`${cardClass} overflow-hidden`}>
           <CardHeader title={tr('A che punto sono gli agenti')} />
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-xs">
               <thead><tr className="border-b border-line text-left"><th className="px-4 py-2 font-medium">{tr('Agente')}</th><th className="px-2 py-2 font-medium text-center">{tr('Password cambiata')}</th>{PROGRESS.map(([k, label]) => <th key={k} className="px-2 py-2 font-medium text-center">{label}</th>)}</tr></thead>
               <tbody className="divide-y divide-line">

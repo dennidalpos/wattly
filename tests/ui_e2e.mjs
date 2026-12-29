@@ -2908,6 +2908,12 @@ try {
       await p.goto(`${srv.base}/primi-passi`);
       await p.see('Preparare Wattly');
       await p.see('A che punto sono gli agenti');
+      // A 390 px con almeno un agente i testi sr-only della tabella non devono allargare la pagina (#293)
+      await p.size(390, 800, 1, true);
+      await p.settled();
+      const firstStepsOverflow = await p.eval('document.documentElement.scrollWidth - document.documentElement.clientWidth');
+      check(firstStepsOverflow <= 1, 'primi passi a 390 px: tabella agenti non allarga la pagina', `${firstStepsOverflow} px`);
+      await p.size(1280, 800, 1, false);
       // Dall'utente nuovo alla scheda da consegnare
       await p.goto(`${srv.base}/impostazioni/utenti`);
       await p.click('button', 'Nuovo utente');
