@@ -6,7 +6,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { adminSession, APP, checker, closingTimes, readLogs, removeData, serverTempEnv } from './helpers.mjs';
+import { adminSession, APP, checker, closingTimes, diskClosing, readLogs, removeData, serverTempEnv, walSize } from './helpers.mjs';
 import { portBusy, portBusyText } from '../scripts/tieni-acceso.mjs';
 
 const t = checker();
@@ -177,10 +177,12 @@ try {
   const half = await halfRequest();
   // Se la chiusura tarda si guarda dove è andato il tempo. Le attese decise dal programma hanno un massimo, e superarlo è sempre un difetto:
   // richieste e modelli PDF 2 s (più mezzo di tolleranza), il resto tra le due righe del registro mezzo. Chiudere il database è scrivere
-  // sul disco: su GitHub ha preso 1219 ms (2026-12-28). Oltre 1 s è un difetto solo se la chiusura intera arriva a 4 s, vicino ai 5 di Windows.
+  // sul disco: su GitHub ha preso 1219 ms (2026-12-28) e 4553 (2026-12-29). Oltre 1 s, se la chiusura intera arriva a 4 s, vicino ai 5 di Windows,
+  // si misura lo stesso lavoro sullo stesso disco: è un difetto se il server ci mette più di 1 s oltre quello, altrimenti è lento il disco.
   // Se i passi stanno nei massimi e il totale supera 4 s, il tempo è fuori dal programma (consegna del segnale, uscita del
   // processo: un PC lento), e la prova lo dice senza fallire. Il ritardo di un timer qui nella prova dice quanto il PC era carico.
   const seen = readLogs(data).length;
+  const wal = walSize(data);
   let timerLate = 0;
   let tick = Date.now();
   const timer = setInterval(() => { timerLate = Math.max(timerLate, Date.now() - tick - 100); tick = Date.now(); }, 100);
@@ -197,13 +199,14 @@ try {
   if (!done || !times) t.check(false, label, `${total} ms, uscita ${srv.proc.exitCode}, registro: ${lines.trim() || 'vuoto'}`);
   else {
     const { from, to, requests, templates, database, other } = times;
+    const disk = database > 1000 && total >= 4000 ? diskClosing(ROOT, wal) : null;
     const defects = [
       requests + templates > 2500 && 'attesa di richieste e modelli PDF oltre 2 s',
-      database > 1000 && total >= 4000 && 'chiusura del database oltre 1 s',
+      disk !== null && database - disk > 1000 && 'chiusura del database oltre 1 s in più del disco',
       other > 500 && 'tempo perso nel programma fuori dai tre passi'
     ].filter(Boolean);
-    const detail = `${total} ms (consegna del segnale ${from - t0}, ${times.steps}, uscita ${exitAt - to}; ritardo massimo di un timer ${timerLate})`;
-    const verdict = defects.length ? `DIFETTO: ${defects.join(', ')}. ` : total >= 4000 ? 'PC lento: i passi del programma sono nei loro massimi. ' : database > 1000 ? 'PC lento: database chiuso in più di 1 s, ma in tempo. ' : '';
+    const detail = `${total} ms (consegna del segnale ${from - t0}, ${times.steps}, uscita ${exitAt - to}; ritardo massimo di un timer ${timerLate}${disk === null ? '' : `; lo stesso lavoro sul disco, senza il server: ${disk}, WAL di ${wal} byte`})`;
+    const verdict = defects.length ? `DIFETTO: ${defects.join(', ')}. ` : disk !== null ? 'DISCO LENTO: il database si chiude piano anche senza il server. ' : total >= 4000 ? 'PC lento: i passi del programma sono nei loro massimi. ' : database > 1000 ? 'PC lento: database chiuso in più di 1 s, ma in tempo. ' : '';
     t.check(defects.length === 0, label, verdict + detail);
     if (total >= 5000) console.log(`AVVISO: chiusura in ${total} ms: dopo circa 5 secondi Windows avrebbe terminato il processo.`);
   }

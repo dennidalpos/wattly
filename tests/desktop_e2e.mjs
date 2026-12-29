@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { connectRunning } from '../scripts/tieni-acceso.mjs';
-import { fakeBillPdf, adminSession, APP, checker, closingTimes, localDay, readLogs, removeData, requireServer, serverTempEnv } from './helpers.mjs';
+import { fakeBillPdf, adminSession, APP, checker, closingTimes, diskClosing, localDay, readLogs, removeData, requireServer, serverTempEnv, walSize } from './helpers.mjs';
 import { hiddenDesktop } from './hidden_desktop.mjs';
 
 const ELECTRON = process.env.WATTLY_ELECTRON && path.resolve(process.env.WATTLY_ELECTRON);
@@ -489,6 +489,7 @@ async function everyDay() {
   const hwnd = await app.in('return e.BaseWindow.getAllWindows().find((x) => !x.webContents).getNativeWindowHandle().readUInt32LE(0)');
   const asked = w.said().length;
   const seen = readLogs(w.DATA).length;
+  const wal = walSize(w.DATA);
   const ms = Number((await endSession(hwnd)).trim());
   end = await app.exited;
   half.destroy();
@@ -496,7 +497,15 @@ async function everyDay() {
   const lines = readLogs(w.DATA).slice(seen);
   const times = closingTimes(lines);
   const where = times ? `${times.steps}, fuori dal server ${ms - (times.to - times.from)}` : `il server non si è chiuso in ordine, registro: ${lines.trim() || 'vuoto'}`;
-  check(end.code === 0 && ms > 0 && ms < 5000 && w.said().length === asked && await w.off(), `fine della sessione di Windows: nessuna domanda, database chiuso in ${ms} ms (${where})`, JSON.stringify([end.code, w.said().length - asked]));
+  // Oltre i 5 secondi di Windows, o se il server viene chiuso prima di finire (la finestra lo aspetta 4,5 s), si misura subito lo stesso lavoro sullo
+  // stesso disco. È lento il disco solo se tolta quella parte si torna nei limiti: 5 s in tutto, o 2,5 s per le richieste di un server non finito,
+  // che lascia il WAL. Altrimenti è un difetto
+  const late = ms >= 5000 || (!times && lines.includes('Chiusura in corso'));
+  const disk = late ? diskClosing(ROOT, wal) : 0;
+  const slowDisk = disk > 1000 && ms - Math.min(disk, times?.database ?? disk) < (times ? 5000 : 2500);
+  const compared = late ? `; lo stesso lavoro sul disco, senza il server: ${disk}, WAL di ${wal} byte: ${slowDisk ? 'DISCO LENTO' : 'DIFETTO'}` : '';
+  const closed = slowDisk && !times ? !(await w.health()) : await w.off();
+  check(end.code === 0 && ms > 0 && (ms < 5000 || slowDisk) && w.said().length === asked && closed, `fine della sessione di Windows: nessuna domanda, in ${ms} ms (${where}${compared})`, JSON.stringify([end.code, w.said().length - asked]));
 }
 
 /** Perché non parte. */

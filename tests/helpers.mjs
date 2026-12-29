@@ -153,6 +153,30 @@ export function closingTimes(lines) {
   return { from, to, requests, templates, database, other, steps: `richieste ${requests}, modelli PDF ${templates}, database ${database}, altro ${other}` };
 }
 
+/** Byte del WAL di un database acceso: quanto resta da scrivere quando si chiude. */
+export const walSize = (dataDir) => { try { return fs.statSync(path.join(dataDir, 'wattly.db-wal')).size; } catch { return 0; } };
+
+/**
+ * Millisecondi che serve a questo disco per chiudere un database con un WAL di `bytes`, in `dir`: lo stesso lavoro del server che si chiude, senza
+ * il server. Il più lento di tre, perché un disco lento lo è a tratti. Si misura subito dopo una chiusura lenta: ciò che il server ci ha messo in
+ * più è suo.
+ */
+export function diskClosing(dir, bytes) {
+  const times = [1, 2, 3].map((n) => {
+    const file = path.join(dir, `confronto_${n}.db`);
+    const db = new DatabaseSync(file);
+    db.exec('PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0; CREATE TABLE prova (dati BLOB)');
+    const add = db.prepare('INSERT INTO prova VALUES (randomblob(3000))');
+    do add.run(); while (fs.statSync(`${file}-wal`).size < bytes);
+    const from = performance.now();
+    db.close();
+    const ms = Math.round(performance.now() - from);
+    fs.rmSync(file, { force: true });
+    return ms;
+  });
+  return Math.max(...times);
+}
+
 /** Sessione API: conserva il cookie, restituisce { status, headers, body }. */
 export function session(base, userAgent = 'E2E/1.0') {
   let cookie = '';
