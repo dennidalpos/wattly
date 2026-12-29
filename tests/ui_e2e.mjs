@@ -1346,7 +1346,7 @@ try {
       // Fornitore: nuovo, regole, eliminato
       await p.goto(`${srv.base}/fornitori`);
       await p.click('button', 'Nuovo fornitore');
-      await p.fill('Nome', 'Fornitore Di Prova');
+      await p.fill('Nome del fornitore', 'Fornitore Di Prova');
       await p.click('button', 'Salva fornitore');
       await p.see('Fornitore salvato.');
       await p.click('button', 'Modifica regole');
@@ -3108,7 +3108,7 @@ try {
         await p.see('Nessun fornitore inserito.');
         check(await p.eval('location.pathname') === '/fornitori' && (await steps()).includes('Da inserire'), 'base vuota: Fornitori e agenzie si apre dai fornitori, da inserire', await steps());
         await p.click('button', 'Nuovo fornitore');
-        await p.fill('Nome', 'Diretto Prova');
+        await p.fill('Nome del fornitore', 'Diretto Prova');
         await p.fill('Referente', 'Rita Prova');
         await p.fill('Email', 'rita@example.com');
         await look('nuovo fornitore');
