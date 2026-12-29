@@ -103,14 +103,16 @@ async function contrast(page, pages, label) {
 
 /**
  * Richieste della pagina sotto controllo: `__fail` e `__hold` si confrontano con "METODO indirizzo". Le prime non riescono; delle seconde
- * il server risponde subito, ma la pagina riceve la risposta solo con `__release(i)` (senza numero: tutte).
+ * il server risponde subito, ma la pagina riceve la risposta solo con `__release(i)` (senza numero: tutte). `__asked` le elenca tutte.
  */
 const CONTROL = `(() => {
   const real = window.fetch;
   window.__held = [];
+  window.__asked = [];
   window.__release = async (i) => { for (const go of i === undefined ? window.__held.splice(0) : window.__held.splice(i, 1)) go(); };
   window.fetch = async (url, o) => {
     const what = (o?.method || 'GET') + ' ' + String(url?.url || url);
+    window.__asked.push(what);
     if (window.__fail?.test(what)) return new Response('{"error":"Errore di prova"}', { status: 500, headers: { 'Content-Type': 'application/json' } });
     const r = await real(url, o);
     if (window.__hold?.test(what)) await new Promise((go) => { window.__held.push(go); });
@@ -2016,9 +2018,14 @@ try {
       const p = await controlledPage('ritardi');
       /** La prima richiesta resta ferma e la seconda risponde; poi arriva la prima: in pagina resta quello che vale per la seconda. */
       const late = async (label, hold, first, second, shown) => {
-        await p.eval(`window.__hold = ${hold}; true`);
+        await p.eval(`window.__hold = ${hold}; window.__asked.length = 0; true`);
         await first();
-        await p.until('window.__held.length === 1', `${label}: prima richiesta in attesa`);
+        try { await p.until('window.__held.length === 1', `${label}: prima richiesta in attesa`); } catch (e) {
+          // Vista una volta, mai ripetuta (#237): testo perso, richiesta mai partita o server lento si distinguono da qui
+          const facts = await p.eval(`JSON.stringify({ campi: [...document.querySelectorAll('main input')].map((x) => (x.getAttribute('aria-label') || x.labels?.[0]?.textContent || x.name) + '=' + x.value),
+            ferme: window.__held.length, attesa: String(window.__hold), partita: window.__asked.some((x) => window.__hold?.test(x)), richieste: window.__asked.slice(-15) })`);
+          throw new Error(`${e.message}\n     ${facts}`, { cause: e });
+        }
         await p.eval('window.__hold = null');
         await second();
         await p.until(shown, `${label}: seconda risposta in vista`);
