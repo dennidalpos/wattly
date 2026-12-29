@@ -72,13 +72,14 @@ export default {
   supplierPatterns: [{ name: 'Example', re: /example energy/gi }],
   billHints: { distributors: [], issuerTaxIds: new Set() },
   territorial: { check: (place) => ({ status: 'OK', blockers: [], warnings: [], info: [], matches: [] }) },
-  portal: { adapter: 'example-portal', testLogin, startSync, getJob }
+  portal: { adapter: 'example-portal', site: { name: 'Example portal', url: 'https://portal.example.com' }, testLogin, startSync, getJob }
 };
 ```
 
 - `'wattly'` is the running program, from source or compiled: the same database connection and the same functions. Everything it offers is in `server/src/plugins/api.ts`; do not import
   other files of the program. Removing or changing something there breaks installed modules: add instead.
 - `portal.adapter` is the kind of portal the connector reads, kept with each portal: do not change it once in use. Wattly decides when to update (`portal-scheduler.ts`).
+- `portal.site` (optional) is the name and address of the portal. When the module is turned on Wattly creates the portal, or adopts the saved one with the same `adapter` and keeps its sign-ins, times, agencies and rows. Without it, the address is asked in the module's card. Portals are never created by hand.
 - The blank PDFs of the PDA templates are not in the module: they are uploaded in **Settings**, like before.
 - The code of a module runs once, at startup, and has 10 seconds: no downloads or long work while loading. Never call `process.exit`.
 - A start is confirmed after two minutes of listening (`server/src/plugins/start-guard.ts`); one that ends before, without an orderly stop, turns a module off. Ending the process from the Task Manager,

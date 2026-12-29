@@ -11,9 +11,9 @@ The interface and messages are in **Italian and English**. The language follows 
 user menu at the top right or the sign-in page; the choice is saved for each user. Excel/CSV exports and PDF forms stay in Italian, because
 they are meant for the Italian market.
 
-The agency name and expiry notices are set in **Setup → Settings → Organization**, portals and update times in **Setup → Mandates and portals → Portals**. Several
+The agency name and expiry notices are set in **Settings → Company**; the portal of a [module](#modules) and its update times in **Settings → Modules**. Several
 agencies can be managed: the PDAs (supplier contract forms) show the agency name and agent code of the contract's mandate, or of the agent's mandate
-for the chosen supplier (*Mandates and portals*); when several agencies are possible, *Affiliation* on the page chooses one.
+for the chosen supplier (*Suppliers and agencies → Mandates*); when several agencies are possible, *Affiliation* on the page chooses one.
 
 ## Screenshots
 
@@ -22,18 +22,18 @@ Made-up data.
 | Today | Contracts and expiries |
 |---|---|
 | ![Today page: expiries, KO contracts and identity documents](docs/images/today-en.png) | ![Contracts table with expiry dates and statuses](docs/images/contracts-en.png) |
-| **Next step for each client** | **Mandates and portals, step by step** |
-| ![Client record: numbered steps with the next one highlighted](docs/images/client-en.png) | ![Mandates and portals: an agency with its suppliers, portal and mandates](docs/images/mandates-en.png) |
+| **Next step for each client** | **Suppliers and agencies, step by step** |
+| ![Client record: numbered steps with the next one highlighted](docs/images/client-en.png) | ![Suppliers and agencies: an agency with its suppliers, portal and mandates](docs/images/mandates-en.png) |
 | **Commissions** | **On a phone** |
 | ![Commissions: totals, payments by month and plans](docs/images/commissions-en.png) | <img src="docs/images/phone-en.png" alt="Client record on a phone" width="260"> |
-| **Affiliations** | **The space of one affiliation** |
-| ![Affiliations: overall total and the figures of each agency and of direct suppliers](docs/images/affiliations-en.png) | ![An agency's space: summary, contacts, portal and mandates](docs/images/affiliation-en.png) |
+| **Figures by agency** | **The space of one agency** |
+| ![Figures by agency: overall total and the figures of each agency and of direct suppliers](docs/images/affiliations-en.png) | ![An agency's space: summary, contacts, portal and mandates](docs/images/affiliation-en.png) |
 | **Preferences** | **About and credits** |
 | ![Preferences: theme, accent color, text size, density, width, lists and filters](docs/images/preferences-en.png) | ![About and credits: developer, license and open source libraries](docs/images/credits-en.png) |
 
 ## Preferences and customization
 
-In **Settings → Preferences** each user chooses, for themselves and on every PC they sign in from:
+In **Settings → Profile → Preferences** each user chooses, for themselves and on every PC they sign in from:
 
 - a **light, dark, high-contrast or system theme** and an **accent color** (blue, teal, green, indigo, violet, rose, orange);
 - **text size**, **row spacing** in tables and lists, and **page width**;
@@ -42,10 +42,10 @@ In **Settings → Preferences** each user chooses, for themselves and on every P
 
 Users who manage settings can also upload the **organization logo** (PNG, JPEG, WebP or SVG up to 512 KB), shown in the side menu and on
 the sign-in page, where a power grid with gently moving dots follows the pointer with small sparks and answers a click with a couple of lightning bolts (still when the system asks for reduced motion). The sign-in page is always dark and keeps the last accent color used in that browser. Sections in the side menu start closed: a click on the name shows or hides the sub-pages (the choice is remembered). **Collapse the menu**, at the bottom, shrinks it to icons: the sub-pages open beside it. The numbers next to
-The menu numbers, visible when the *Contracts* section is open, are the supplies to recontact (beside *Expiry schedule*) and the KO contracts (beside *Contracts*, or beside *Status on the portal* if they all come from the portal), as on *Today*. They include the reversals that are only on the portal, with no contract: *Contracts* and *Status on the portal* say how many and link to them. The top bar keeps search, **New** (client, also from a bill), **Appearance** (theme, color, text, rows and width, with reset), **Alerts** (supplies to recontact, KO contracts, portals whose last update failed) and the user menu (account, preferences, language, sign out) at hand. **Search** (`Ctrl+K`) finds clients,
+The menu numbers, repeated on the tabs, are the data to correct (*Clients → To fix*), the supplies to recontact (*Contracts → Expiries*) and the KO contracts (*Contracts → All*, or beside *Status on the portal* if they all come from the portal), as on *Today*. They include the reversals that are only on the portal, with no contract: *All* and *Status on the portal* say how many and link to them. The top bar keeps search, **New** (client, also from a bill), **Appearance** (theme, color, text, rows and width, with reset), **Alerts** (supplies to recontact, KO contracts, portals whose last update failed) and the user menu (account, preferences, language, sign out) at hand. **Search** (`Ctrl+K`) finds clients,
 supplies, contracts and pages from anywhere, within what the user can see.
-Contracts, the expiry schedule and *Offers and CTE* keep the main filters in view and the others in the *Filters* panel, where all filters sit on a phone. The list updates while you type in the search.
-**Settings → About and credits** has the administrator's **Restart Wattly** button (everyone loses the connection for a few seconds) and shows the version, developer, license and the open source libraries used, with their
+*All*, *Expiries* and *Documents and CTE* keep the main filters in view and the others in the *Filters* panel, where all filters sit on a phone. The list updates while you type in the search.
+**Settings → About** has the administrator's **Restart Wattly** button (everyone loses the connection for a few seconds) and shows the version, developer, license and the open source libraries used, with their
 versions and licenses.
 
 ## Italian terms used in the app
@@ -131,13 +131,13 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
 
 ### Backups and restore
 
-- **Automatic**: every day from the chosen time (13:00 by default) in **Settings → Backups**: a consistent copy of the
+- **Automatic**: every day from the chosen time (13:00 by default) in **Settings → Data → Backups**: a consistent copy of the
   database, the encryption key, all files and the [modules](#modules). The last 14 database copies are kept; files are copied only if new or changed.
   The default folder is `backup/` next to the app (`%LOCALAPPDATA%\Wattly\data_backup` in the installed version). **Choose one on another disk or a synced one**, otherwise a PC failure
   takes the backups with it. It must be a full path outside the data folder. A file that cannot be read is reported and does not stop the others from being copied. A database copy interrupted halfway does not count and does not remove the good ones. Database files you put in its `db` folder yourself are neither counted nor removed. Files deleted in Wattly stay in the backup; only what an installed module no longer has is removed from the copy of that module. If the installation has
   private folders outside Git (`server/src/private`, `tests/private`, `docs/private`, `documentazione`), they are copied to `privato/<date>` on the days they change.
 - **Who can download them**: the *Backups* permission gives access to the whole database, so to the data of all clients: give it only to those who may see them. The backup folder is changed only by the Administrator: the other backup settings also by those with the settings permission.
-- **Restore from the page**: in **Settings → Backups → Restore a backup**, only for the Administrator and with their password. Choose a backup from the folder set there, or from
+- **Restore from the page**: in **Settings → Data → Backups → Restore a backup**, only for the Administrator and with their password. Choose a backup from the folder set there, or from
   another one on the PC Wattly runs on by typing its path; each one shows how many clients and contracts it holds. Wattly first saves the current data, then restarts with those of the backup and everyone signs in again.
   The previous data stay next to them, in `data_prima_del_ripristino_<date>`; if the backup does not open they come back by themselves. Email notices and automatic portal readings
   wait until the Administrator has read the outcome. A module stays on only if it is on now and has the same files in the backup: the others come back turned off. To go back, restore the backup made just before. The backup folder and the HTTPS certificate stay as they are now.
@@ -156,7 +156,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
 
 Data from an earlier version opens in the new one: at the first start Wattly updates the database structure by itself and writes its version to the log.
 
-1. In **Settings → Backups** press *Back up now* and check that it ends without errors.
+1. In **Settings → Data → Backups** press *Back up now* and check that it ends without errors.
 2. Install the new version: the setup closes Wattly by itself (from source, close it first). On the same PC the data stays where it is: there is nothing to restore.
 3. Only on another PC, or on an empty installation: restore the backup from the page, giving its folder, or with the script above before starting. Modules come back turned off there: the Administrator turns them on.
 4. Start it and check that all clients and contracts are there.
@@ -177,19 +177,19 @@ An older version does not open data already moved to a newer one: it stops witho
 
 ### Expiry notices by email
 
-In **Settings → Email notices**, off until you turn them on. Enter your mailbox (SMTP server, port, encryption, user, password, sender) and send a test.
+In **Settings → Company → Email notices**, off until you turn them on. Enter your mailbox (SMTP server, port, encryption, user, password, sender) and send a test.
 Each agent then gets at most one email a day, at the address in their user record, with their own clients' supplies and identity documents,
 their own mandates and the documents expiring within 120, 60 or 30 days; each expiry is reported once at 120 days, once at 60 and once at 30. Nothing is sent to clients. The messages contain client names and
 supply codes. The mailbox password is stored encrypted and must be entered again when the server or the user changes.
 
-The notice period of *Today* and of *To contact again*, also used by the offer expiry filter in *Clients* and by the amber colour of supply expiries, is separate (**Settings → Organization**): 120 days on new installations, to get there before the renewal offers;
+The notice period of *Today* and of *To contact again*, also used by the offer expiry filter in *Clients* and by the amber colour of supply expiries, is separate (**Settings → Company**): 120 days on new installations, to get there before the renewal offers;
 installations already in use keep the value they had. On update, the expiries already within 120 days are not all emailed at once: they follow the steps at 60 and 30.
 
 ### Diagnostics
 
 - Server log: `data/logs/server_YYYY-MM-DD.log` (kept for 30 days).
 - Wattly window (installed version): `finestra.log` and `avvio.log` in `%LOCALAPPDATA%\Wattly\finestra`.
-- Activity log (who saved, deleted or imported what, and the outcome): **Settings → Activity log**. Map searches are not listed.
+- Activity log (who saved, deleted or imported what, and the outcome): **Settings → Data → Activity log**. Map searches are not listed.
 - At startup the server checks that the database structure matches the expected one and writes the result to the log.
 
 ## What it does
@@ -197,16 +197,12 @@ installations already in use keep the value they had. On update, the expiries al
 | Menu item | Purpose |
 |---|---|
 | **Today** | Only what needs action: KO contracts (from the portal and entered by hand) and reversals that are only on the portal (a contract counts once, also after a change of agent), status changes, supplies, identity documents, mandates and their documents about to expire. On a new installation it shows the **Getting started**; once the first step is done, one row stays with the next step, and *Show the steps* opens them all. They stay in the user menu; once completed (or hidden) they do not come back, from any PC, until Wattly starts again without data. |
-| **Clients** | View, update and add clients. The steps at the top of each record (details, supply, check, PDA, contract, outcome) highlight the next one (the PDA only if there are templates) for the client's situation: new contract, KO, renewal due, signed and to be uploaded, waiting for the outcome, expired document. Tabs: details, supplies, contracts, notes and history, attachments. A new client can also be started from a bill. |
-| **Affiliations** | The channels you sell through: each agency, and *Direct suppliers*, which groups all the direct mandates. It shows the overall total and the figures of each one; every name opens its own space, already filtered: *Commissions and plans*, *Suppliers and rules*, *Documents*, *Access*. Changes are made on the usual pages, opened by the buttons. |
-| **Supply map** | The clients' supplies on an OpenStreetMap map. |
-| **To fix** | Everything wrong or missing in the records, in three levels: *To correct* (invalid codes and postcodes, possible duplicates, expired contracts to renew or close), *To complete* (contacts, addresses, POD/PDR, mandate, privacy consent without a signed form, addresses not found on the map) and *Optional*. Each item says whether an attachment is missing, a field is missing or a field is wrong. |
-| **Sales** | *Offers and CTE* with the forms, *Check before signing*, *Pre-filled PDAs*, *Data collection form*, *Suppliers and rules*. |
-| **Contracts** | *Expiry schedule* (supplies with an expiry date, nearest first; already expired at the bottom; above them, mandates and documents about to end), *Contracts* (all; **Export** saves them as Excel or CSV), *Status on the portal*, *Summary* (totals of clients, expiries and contracts; commissions with the same figures as *Commissions*, also split by affiliation). |
-| **Earnings** | *Commissions* (paid, to be invoiced, in progress, lost to a KO, reversed; with a portal connected, also the totals counted as on its dashboard), *Plans from the portal*, *Mandate plans* entered by hand when no portal is connected. |
-| **Setup → Mandates and portals** | The setup steps in order: *Suppliers* (name and contacts), *Agencies*, *Portals*, *Mandates*, *My sign-ins*. While something is missing, the bar at the top shows what is done and the next step. |
-| **Setup → Import and export** | *Import clients* from any Excel/CSV with column mapping and choice of the sheet, also when the first one cannot be read, *Update statuses from file*: statuses, outcomes, commissions and dates of contracts already on record from the Excel/CSV of any portal (see [below](#update-statuses-from-file)), *Export* to Excel/CSV and database copy. |
-| **Setup → Settings** | Your own details and password, personal preferences, about and credits and, depending on the role, organization and logo, email notices, users, roles, client handover, PDF templates, backups and activity log. On wide screens the pages are in a list on the left, grouped as *Personal*, *Agency*, *People* and *System*. *References* lists, for every user, the rules the app takes into account, with links to the official texts. |
+| **Clients** | View, update and add clients. The steps at the top of each record (details, supply, check, PDA, contract, outcome) highlight the next one (the PDA only if there are templates) for the client's situation: new contract, KO, renewal due, signed and to be uploaded, waiting for the outcome, expired document. Tabs: details, supplies, contracts, notes and history, attachments. A new client can also be started from a bill. *Map* shows the supplies on OpenStreetMap, if it is on. *To fix* gathers everything wrong or missing in the records, in three levels: *To correct* (invalid codes and postcodes, possible duplicates, expired contracts to renew or close), *To complete* (contacts, addresses, POD/PDR, mandate, privacy consent without a signed form, addresses not found on the map) and *Optional*; each item says whether an attachment is missing, a field is missing or a field is wrong. |
+| **Contracts** | *All* (**Export** saves them as Excel or CSV), *Expiries* (supplies with an expiry date, nearest first; already expired at the bottom; above them, mandates and documents about to end) and, with a module that reads a portal, *Status on the portal*. |
+| **Commissions** | *Amounts* (paid, to be invoiced, in progress, lost to a KO, reversed; with a portal connected, also the totals counted as on its dashboard), *Summary* (totals of clients, expiries and contracts; commissions with the same figures as *Amounts*, also split by agency), *Plans*: those of the mandates, entered by hand when no portal is connected, and those read from the portal. |
+| **Offers** | *Documents and CTE* with the forms, *Check* before signing, *Forms to fill in*: pre-filled PDAs and data collection form. |
+| **Suppliers and agencies** | *Suppliers* (name, contacts and rules), *Agencies* (their details and, in *Figures by agency*, the overall total and the figures of each one and of *Direct suppliers*, which groups the direct mandates: every name opens its own space, already filtered), *Mandates* and, with a module that reads a portal, *My sign-ins*. While something is missing, the bar at the top shows what is done and the next step. |
+| **Settings** | At the bottom of the menu; everyone sees only what their role allows. *Profile*: your own details, password and preferences. *Company*: organization and logo, PDF templates, email notices. *Users*: list, roles and permissions, client handover. *Data*: backups, *Import clients* from any Excel/CSV with column mapping and choice of the sheet, also when the first one cannot be read, *Update statuses from file* (see [below](#update-statuses-from-file)), *Export* to Excel/CSV, activity log. [*Modules*](#modules). *About*: version, credits and *References*, that is the rules the app takes into account, with links to the official texts. |
 
 - **Checks on entry**: tax code, VAT number, IBAN, email, phones, postcode, province, dates, SDI, ATECO, POD/PDR and duplicates (also between agents), and in
   contracts status, dates, duration and amounts, are checked on save, and the error appears under the field. Only what changes is checked, so an old record can still be edited.
@@ -227,12 +223,12 @@ installations already in use keep the value they had. On update, the expiries al
 - **Deleting**: everything you enter can be deleted, always after a confirmation: clients from their record (*More actions*), contracts from their edit panel, history notes, supplies,
   attachments, mandates, agencies, portals, users and suppliers. A supplier with contracts or mandates, or named in a client's consent, or a user with clients, cannot be deleted while they are
   linked: merge the supplier into another one (*More actions*), hand the clients over to another agent. Those who see only their own clients delete only their own.
-- **Suppliers and rules**: supplier details and contacts, documents, rules. *Edit rules* sets what *Check before signing* checks: allowed clients and
+- **Supplier rules**: supplier details and contacts, documents, rules. *Edit rules* sets what *Offers → Check* checks: allowed clients and
   operations, excluded regions, provinces and postcodes, age, payment, contacts. An empty item blocks nothing.
   When the same supplier is sold through several agencies, *Rules of* shows and edits what differs for each of them and for *Direct suppliers*: the general rules
-  apply to everything else, also when they are corrected. An item set for an affiliation stays its own until you go back to the general rule. If someone else changed the same rules in the meantime, saving stops with a notice and the page shows the new ones.
-- **Documents of mandates, agencies and suppliers**: the paperclip in *Mandates and portals* and the box in *Suppliers and rules* keep appointment letters, price
-  lists and conditions. With an expiry date they appear in *Today*, in the *Expiry schedule* and in the email notices, like the end of the mandate.
+  apply to everything else, also when they are corrected. An item set for an agency stays its own until you go back to the general rule. If someone else changed the same rules in the meantime, saving stops with a notice and the page shows the new ones.
+- **Documents of mandates, agencies and suppliers**: the paperclip in *Suppliers and agencies* and the box in *Supplier rules* keep appointment letters, price
+  lists and conditions. With an expiry date they appear in *Today*, in *Expiries* and in the email notices, like the end of the mandate.
   The documents of a mandate are visible only to its agent and to those who manage all mandates.
 - **VAT number on VIES**: *Check on VIES* asks the European Commission whether the VAT number is active and whose it is. It runs only when you press the button and sends
   only the number. VIES lists only VAT numbers enabled for trade with other countries: one that is missing may still be valid.
@@ -268,9 +264,9 @@ installations already in use keep the value they had. On update, the expiries al
 - **Rule checks**: an identity document is valid through its expiry date; for companies and condominiums the representative's document counts.
   When a supplier asks for a recent bill, the date is read from the PDFs attached to the supply: one that is too old gives a warning, never
   a block. With photos, scans or dates that cannot be found, the check asks you to look at it yourself.
-  The rules and zones of the chosen mandate's agency apply; without a mandate, those of the only affiliation through which the agent sells the supplier, otherwise
+  The rules and zones of the chosen mandate's agency apply; without a mandate, those of the only agency (or direct mandate) through which the agent sells the supplier, otherwise
   the general ones, with a notice if something differs for that agent.
-- **Tables**: click the headers to sort; **Columns** chooses what to show (in the *Expiry schedule* the status is hidden at first). On a phone, rows become cards.
+- **Tables**: click the headers to sort; **Columns** chooses what to show (in *Expiries* the status is hidden at first). On a phone, rows become cards.
 
 **Missing data**: clients, supplies, contracts, PDAs and data collection forms can be saved incomplete. Wattly first lists what is missing and asks for
 confirmation; the client record keeps pointing it out. Wrong codes and duplicate clients stay blocked. A contract always needs a client and a supplier. In the client details, **Save** appears only when there are changes to save.
@@ -278,7 +274,7 @@ With a direct debit on somebody else's account, the account holder's name is amo
 
 **CTEs and forms**: the thumbnail and the name open the document inside Wattly, from the copy already downloaded; from there it can be downloaded or
 opened at its original web address. Excel and Word files are download only. Each supplier shows its **logo**: the portal connector's
-one if there is one, otherwise the one you picked from the supplier's website (*Suppliers and rules → Get from website*), otherwise the one you uploaded.
+one if there is one, otherwise the one you picked from the supplier's website (*Supplier rules → Get from website*), otherwise the one you uploaded.
 Remove the automatic one to use your own. Without a logo the initials are shown. Logos belong to their owners: they stay in your installation's data
 and are never part of this repository.
 
@@ -291,26 +287,26 @@ Each item has its type, which is also a filter: *Wrong field* (with the value en
 **Addresses**: while you type a street, addresses already in Wattly are suggested; **Search** or Enter asks OpenStreetMap, and the result you pick fills in everything.
 If it is not found, type it by hand. There is no search at every letter because OpenStreetMap's rules forbid it.
 
-**Supply map**: it opens on all the points; the icon beside an address also shows it on a map ([Leaflet](https://leafletjs.com), © OpenStreetMap contributors). Only the address is sent to OpenStreetMap,
+**Map**: it opens on all the points; the icon beside an address also shows it on a map ([Leaflet](https://leafletjs.com), © OpenStreetMap contributors). Only the address is sent to OpenStreetMap,
 never the client's name or code fields (a name after a comma in the street field is left out, but it is better not to write any), and the position found is saved. The **quick update** looks up new addresses and inexact ones older than 30 days; the **full update** checks them all again. Both run, one per second, only after you confirm.
 Colours tell private clients from businesses and condominiums; a full marker is the house number, a light one the street only, an empty one the town only; the number says how many addresses share the point. House numbers are found only where OpenStreetMap has them.
-*Move the marker* places a point by hand, and no search changes it afterwards. Addresses not found exactly are listed in *To fix*. Map images come from OpenStreetMap too. Switch it all off in **Settings → Organization**.
+*Move the marker* places a point by hand, and no search changes it afterwards. Addresses not found exactly are listed in *To fix*. Map images come from OpenStreetMap too. Switch it all off in **Settings → Company**.
 
 **Consent before offering**: if a private client has no marketing consent, *Call* and the *Offer* and *Expiry reminder* messages by WhatsApp or Telegram first show a warning, which you can pass: for electricity and gas Italian law restricts offers to consumers by phone or message (art. 51, paragraph 8-bis, Consumer Code). On the client record, under *Signed consents*, you note the date, source and (if needed) supplier of the consent; removing the consent keeps these details on the record, but they no longer count.
 
-**Contacting clients**: *Call*, *WhatsApp*, *Telegram* and *Email* are icons on the client record, the client list, *Today* and the *Expiry schedule*. Without a mobile number, *Call* uses the landline or company phone; *WhatsApp* and *Telegram* need a mobile. Searches also find a client by landline, company or representative's number, with or without spaces and the +39 prefix; at least six digits are needed. The message
+**Contacting clients**: *Call*, *WhatsApp*, *Telegram* and *Email* are icons on the client record, the client list, *Today* and *Expiries*. Without a mobile number, *Call* uses the landline or company phone; *WhatsApp* and *Telegram* need a mobile. Searches also find a client by landline, company or representative's number, with or without spaces and the +39 prefix; at least six digits are needed. The message
 (offer, expiry reminder, missing documents or free text) opens already written and can be edited; files are downloaded and attached by hand.
 An edited text is not replaced without asking, and the panel asks before closing unless it was copied with *Copy text*. Wattly never sends anything by itself; afterwards it asks whether to note the contact in the history, and it asks again before closing on a note you wrote but did not save.
 
 **Several mandates and portals**: with at least two sources a selector appears at the top: all, an agency, *Direct suppliers*, a portal without an agency, or
-*Without a mandate*. It filters Today, contracts, commission amounts, forms and the contracts export, and is remembered. Clients are always all visible, and *Affiliations* always shows everything. The entries add up to the total. If two agencies use the same portal, rows not linked to a contract, downloaded documents and plans go to the first active agency; the other rows follow the mandate of their contract.
+*Without a mandate*. It filters Today, contracts, commission amounts, forms and the contracts export, and is remembered. Clients are always all visible, and *Figures by agency* always shows everything. The entries add up to the total. If two agencies use the same portal, rows not linked to a contract, downloaded documents and plans go to the first active agency; the other rows follow the mandate of their contract.
 
 ## Portal sync
 
 This needs a [module](#modules) with a **connector** for that kind of portal: the public project does not include one. Without a connector,
 Wattly works with data entered by hand or imported from Excel/CSV.
 
-With a connector, each agent enters their portal credentials in **Mandates and portals → My sign-ins**. They are checked immediately and,
+With a connector, each agent enters their portal credentials in **Suppliers and agencies → My sign-ins**. They are checked immediately and,
 if the agent agrees, saved **encrypted** (AES-256-GCM, key in `data/.secret.key` or in the `APP_SECRET` variable). Each sync uses an
 isolated session and downloads contracts with their status history, commission plans (energy only: telephony and entertainment plans are not downloaded, and those already downloaded are no longer shown; if the portal lists no suppliers or the session expires, the plans already downloaded stay) and forms. It **only reads**: it never submits
 contracts or changes anything on the portal. Sign-ins with a verification code (2FA) are not supported.
@@ -328,16 +324,18 @@ How the portal rows are read:
 - If a column is missing from the file, the value already saved stays; an empty cell empties it. Without the state column no state changes; without a column that identifies the row (code, date, name, type, supplier, POD/PDR) the file is refused.
 
 In *My sign-ins* each portal shows its status, last and next update, and has its own **Update now** button. If the agent saved the password, the
-portal also updates by itself once a day, from the time chosen for that portal in *Portals* (06:00 by default); if the server is off at that time,
+portal also updates by itself once a day, from the time chosen for that portal in *Settings → Modules* (06:00 by default); if the server is off at that time,
 the update starts as soon as it is back on.
 
-**Other portals and CRMs** are registered as *Link only*, like every new portal: Wattly keeps the address and opens it in the browser, where agents sign in
-with their own credentials. It saves no password and reads no data, so statuses and commissions are entered by hand or [from a file](#update-statuses-from-file). *Reads data* can be chosen only with a module that reads portals turned on. The page paths and forms sections of such a portal are
-optional: an empty field uses the connector's value, *All sections of the forms* downloads all of them.
+**Where a portal comes from**: only from a module that is on, with its name and address; if the module does not bring them, you write them in its card. Portals are not created by hand.
+
+**Other portals and CRMs**: write their address in *Website* of the agency, and open it in the browser. Wattly saves no password and reads no data, so statuses and commissions are entered by hand or [from a file](#update-statuses-from-file).
+
+The page paths and forms sections of a portal (*Settings → Modules*, in the module's card) are optional: an empty field uses the connector's value, *All sections of the forms* downloads all of them.
 
 ### Update statuses from file
 
-*Setup → Import and export → Update statuses from file* reads the Excel or CSV of any portal, also without modules.
+*Settings → Data → Update statuses from file* reads the Excel or CSV of any portal, also without modules.
 
 1. Choose the affiliation (an agency or the direct suppliers), then the file. If a module that is on reads that portal's file, it does so as always.
 2. Map the columns: at least the contract code or the POD/PDR is needed, plus one value to update (status, outcome or KO reason, commission, payment date, activation date).
@@ -353,7 +351,7 @@ When the file is not read by a module:
 - Empty cells and columns that are not mapped delete nothing; a KO reason written by hand stays, and a KO row without an outcome does not shorten the one on record. The contract code is added only if missing.
 - If the activation date changes, the calculated expiry follows it; one written by hand stays, and a later activation date is not saved.
 - Each changed contract gets one line in its history with the file name. Loading the same file twice with the same choices changes nothing the second time.
-- In *Commissions*, *Summary* and *Affiliations* the most recent figure counts, and no contract is counted twice. With the module that reads the portal turned off, contracts the portal does not list count too; a contract updated from a file (status, commission or payment date) after the last reading of the portal counts with the figures of the file, until the next reading. The comparison with the portal's own dashboard only ever uses what was read from the portal.
+- In *Amounts*, *Summary* and *Figures by agency* the most recent figure counts, and no contract is counted twice. With the module that reads the portal turned off, contracts the portal does not list count too; a contract updated from a file (status, commission or payment date) after the last reading of the portal counts with the figures of the file, until the next reading. The comparison with the portal's own dashboard only ever uses what was read from the portal.
 
 ## Modules
 
@@ -365,9 +363,9 @@ and restart Wattly. The page shows the exact folder, what each module brings and
 already on stays on when its folder is replaced. Only those who can manage the settings see the page. Alternatively an Administrator imports a file made with *Export*, see below.
 **A module is a program that runs on this PC and can read and change all data: use only modules from people you trust.**
 
-- **Several modules** work together. If two bring the same supplier, its general rules come from the one turned on first, and *Suppliers and rules* says so. If two read
+- **Several modules** work together. If two bring the same supplier, its general rules come from the one turned on first, and *Supplier rules* says so. If two read
   the same kind of portal or have a PDA with the same id, the one turned on later stays out.
-- **Rules**: what you change by hand stays when the module is updated; the other items follow the new version. A supplier you added by hand takes the module's rules only if you never wrote any. *Suppliers and rules* shows the items that differ from the
+- **Rules**: what you change by hand stays when the module is updated; the other items follow the new version. A supplier you added by hand takes the module's rules only if you never wrote any. *Supplier rules* shows the items that differ from the
   module and takes them back to its value one at a time. A supplier you deleted does not come back.
 - **Turned off**: its portal and its suppliers, with their rules, CTEs and PDA templates, are not shown and cannot be changed; its bill hints, zone check and portal updates stop. The data stay saved and come back when it is turned on again. Clients, contracts and commissions are always shown, with whatever was entered by hand.
 - **Export** (Administrators only): one `.wattly-modulo` file with the module's program and, as you choose, its rules and suppliers, CTEs and documents, portal settings and plans, contracts read from the portal and your own portal sign-in, never your colleagues'. A password encrypts the whole file, and is required to include your sign-in: if it is lost, the file cannot be opened. Without one, whoever has the file can read it.
@@ -432,11 +430,11 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
   which decides its type: `issueKind` treats any code it does not find there as *Missing field*. Attachments are read by `server/src/services/clients/issues.ts`: callers that run the rules without that data get no attachment items.
 - **Other checks on save**: contracts in `services/contracts/contract-checks.ts`, agencies and suppliers in `services/suppliers/company-checks.ts`, supplier rules with the list in `shared/src/supplier-rule-fields.ts`. As for clients, only what is new or
   changed is checked, so historical data stays editable. The server accepts the statuses and operations in `shared/src/contract-values.ts`: a new status also goes in `web/src/components/records/StatusBadge.tsx`, with its text. VIES (`services/clients/vies.ts`) is called only from the *Check on VIES* button, with the number alone.
-- **Affiliations**: a supplier's rules and zones per agency or for *Direct suppliers* are in `affiliation_supplier_rules` (only the items set in place of those in `suppliers.rules_json`) and in `territorial_rules` (`agency_id`, `direct`). Only `server/src/services/suppliers/affiliations.ts` decides which apply (tested in `server/test/affiliations.test.ts`). The selector and the *Affiliations* page use the same keys (`a:<id>`, `diretti`): only `server/src/services/clients/data-scope.ts` decides where a row comes from, and `affiliationFigures` in `commissions.ts` works out the totals (tested in `server/test/data-scope.test.ts`).
+- **Affiliations** (*Agencies* and *Direct suppliers* on screen): a supplier's rules and zones per agency or for *Direct suppliers* are in `affiliation_supplier_rules` (only the items set in place of those in `suppliers.rules_json`) and in `territorial_rules` (`agency_id`, `direct`). Only `server/src/services/suppliers/affiliations.ts` decides which apply (tested in `server/test/affiliations.test.ts`). The selector and the *Figures by agency* page use the same keys (`a:<id>`, `diretti`): only `server/src/services/clients/data-scope.ts` decides where a row comes from, and `affiliationFigures` in `commissions.ts` works out the totals (tested in `server/test/data-scope.test.ts`).
 - **Identity checks**: every save of clients and supplies goes through `server/src/services/clients/client-identity.ts`; errors carry `field`.
 - **Folders**: server services are grouped by area in `server/src/services` (`clients`, `contracts`, `suppliers`, `portals`, `documents` for reading documents,
   `files` for files on disk, `system`); components in `web/src/components` (`ui` for the basic ones, then `layout`, `address`, `files`, `records`, `steps`, `suppliers`).
-- **Commissions**: totals are worked out only in `server/src/services/contracts/commissions.ts`, used by *Commissions*, *Summary* and *Affiliations*: portal rows,
+- **Commissions**: totals are worked out only in `server/src/services/contracts/commissions.ts`, used by *Amounts*, *Summary* and *Figures by agency*: portal rows,
   contracts of mandates without a portal (or of a portal that no active module reads) and contracts without a mandate that have a typed amount;
   a contract changed from a file after its portal rows were read replaces them. Do not add up amounts from the `contracts` table: portal rows without a contract (such as
   direct debits) would be missing.
@@ -456,7 +454,7 @@ Everything the app uses is in `data/` (excluded from Git), or in `%LOCALAPPDATA%
   `server/test/i18n.test.ts` reports interface texts without a translation.
 - **Interface**: use the shared components in `web/src/components/ui` (buttons, fields, search boxes, tabs, figure cards) instead of
   hand-made ones. Every window and side panel is built on `Dialog.tsx` (native `<dialog>`). The main colours (`brand`, `muted`, `line`,
-  `field`, `page`, `head`) are defined once in `web/src/index.css`. A box is a `Card` (or `cardClass`) with a `CardHeader`; the figures at the top of a page are a `StatRow`. One `primary` button per view; red and amber only for what needs attention. On a PC the title is the open page and pages are chosen from the menu; section tabs (`TabHub`) are only on phones, except in the *Setup* sections (`wide`), where the title is the section; in *Settings* (`group`) wide screens show a side list. The count and buttons of a page go next to the title with `HubHeader`. Fixed messages are a `Notice`, the filters of a list a `FilterBar`, rare or deleting actions are entries of a `Menu` (`MenuItem`). Box headers have no icons. A text link outside a sentence has `tap-link`: at least 24 px to click without a taller row. Explanations go in
+  `field`, `page`, `head`) are defined once in `web/src/index.css`. A box is a `Card` (or `cardClass`) with a `CardHeader`; the figures at the top of a page are a `StatRow`. One `primary` button per view; red and amber only for what needs attention. Menu, tabs, titles, search, routes and start page all come from one list, `web/src/lib/site-map.tsx`: add a new page there and to `PAGES` in `tests/helpers.mjs`; `server/test/site-map.test.ts` checks that every link leads to an address in the list. The title is the menu entry and its pages are tabs (`TabHub`), the same on a PC and on a phone. The count and buttons of a page go next to the title with `HubHeader`. Fixed messages are a `Notice`, the filters of a list a `FilterBar`, rare or deleting actions are entries of a `Menu` (`MenuItem`). Box headers have no icons. A text link outside a sentence has `tap-link`: at least 24 px to click without a taller row. Explanations go in
   `InfoTip`, the ⓘ next to the title or label; errors, warnings and limits stay visible. A collapsible section (`<details>`) with fields inside a form opens with `onInvalidCapture`, as in `pages/suppliers/forms.tsx`: otherwise an invalid value in a closed section blocks the save without a word. Do not define a component inside a page component: its fields would lose focus at
   every letter. Forms use `useUnsavedChanges` or `useFormSnapshot` and show a server error under the `field` it names, with `fieldErrorOf` and the `error` of `Field`; tables use
   `useDataTable` + `DataTable`, and their `persistKey` must not change. In the phone cards, a column whose value explains itself takes `card` (`aside`, `inline` or `line`) and loses its visible label. The supplier of a contract is a `SupplierCell`, a choice among a few options uses `choiceClass`, the keyboard outline is `focus-ring` or `focus-ring-inset`. Minimum text size is 12 px (`text-xs`).

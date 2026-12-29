@@ -11,9 +11,9 @@ L'interfaccia e i messaggi sono in **italiano e inglese**: la lingua segue il br
 dalla pagina di accesso; la scelta resta salvata per ogni utente. Export Excel/CSV e moduli PDF restano in italiano,
 perché riguardano il mercato italiano.
 
-Nome dell'agenzia e soglie di avviso si configurano in **Configurazione → Impostazioni → Organizzazione**, portali e orari di aggiornamento in
-**Configurazione → Mandati e portali → Portali**: l'app non contiene riferimenti a percorsi del PC. Si possono gestire più
-agenzie: sulle PDA compaiono nome e codice agente del mandato della pratica o dell'agente per il fornitore scelto (*Mandati e portali*); se le agenzie possibili sono più di una, si sceglie *Affiliazione* nella pagina.
+Nome dell'agenzia e soglie di avviso si configurano in **Impostazioni → Azienda**; il portale di un [modulo](#moduli) e i suoi orari di aggiornamento in
+**Impostazioni → Moduli**: l'app non contiene riferimenti a percorsi del PC. Si possono gestire più
+agenzie: sulle PDA compaiono nome e codice agente del mandato della pratica o dell'agente per il fornitore scelto (*Fornitori e agenzie → Mandati*); se le agenzie possibili sono più di una, si sceglie *Affiliazione* nella pagina.
 
 ## Schermate
 
@@ -22,18 +22,18 @@ Dati inventati.
 | Oggi | Pratiche e scadenze |
 |---|---|
 | ![Pagina Oggi: scadenze, pratiche KO e documenti d'identità](docs/images/today-it.png) | ![Tabella delle pratiche con scadenze e stati](docs/images/contracts-it.png) |
-| **Passo successivo per ogni cliente** | **Mandati e portali, passo per passo** |
-| ![Scheda cliente: passi numerati con il prossimo in evidenza](docs/images/client-it.png) | ![Mandati e portali: un'agenzia con i suoi fornitori, il portale e i mandati](docs/images/mandates-it.png) |
+| **Passo successivo per ogni cliente** | **Fornitori e agenzie, passo per passo** |
+| ![Scheda cliente: passi numerati con il prossimo in evidenza](docs/images/client-it.png) | ![Fornitori e agenzie: un'agenzia con i suoi fornitori, il portale e i mandati](docs/images/mandates-it.png) |
 | **Provvigioni** | **Su telefono** |
 | ![Provvigioni: totali, pagamenti per mese e piani](docs/images/commissions-it.png) | <img src="docs/images/phone-it.png" alt="Scheda cliente su telefono" width="260"> |
-| **Affiliazioni** | **Lo spazio di un'affiliazione** |
-| ![Affiliazioni: totale generale e cifre di ogni agenzia e dei fornitori diretti](docs/images/affiliations-it.png) | ![Spazio di un'agenzia: riepilogo, contatti, portale e mandati](docs/images/affiliation-it.png) |
+| **Cifre per agenzia** | **Lo spazio di un'agenzia** |
+| ![Cifre per agenzia: totale generale e cifre di ogni agenzia e dei fornitori diretti](docs/images/affiliations-it.png) | ![Spazio di un'agenzia: riepilogo, contatti, portale e mandati](docs/images/affiliation-it.png) |
 | **Preferenze** | **Informazioni e crediti** |
 | ![Preferenze: tema, colore principale, testo, densità, larghezza, elenchi e filtri](docs/images/preferences-it.png) | ![Informazioni e crediti: sviluppatore, licenza e librerie open source](docs/images/credits-it.png) |
 
 ## Preferenze e personalizzazione
 
-In **Impostazioni → Preferenze** ogni utente sceglie, per sé e su ogni PC da cui entra:
+In **Impostazioni → Profilo → Preferenze** ogni utente sceglie, per sé e su ogni PC da cui entra:
 
 - **tema** chiaro, scuro, ad alto contrasto o come il sistema, e **colore principale** (azzurro, verde acqua, verde, indaco, viola, rosa, arancio);
 - **dimensione del testo**, **spazio tra le righe** di tabelle ed elenchi, **larghezza delle pagine**;
@@ -42,9 +42,9 @@ In **Impostazioni → Preferenze** ogni utente sceglie, per sé e su ogni PC da 
 
 Chi gestisce le impostazioni carica anche il **logo dell'organizzazione** (PNG, JPEG, WebP o SVG fino a 512 KB), che compare nel menu
 laterale e nella pagina di accesso, dove una rete elettrica con i punti in leggero movimento segue il puntatore con piccole scariche e al clic lancia un paio di fulmini (ferma se nel sistema è attivo «riduci movimento»). La pagina di accesso è sempre scura e riprende l'ultimo colore principale usato in quel browser. Nel menu laterale le sezioni partono chiuse: un clic sul nome mostra o nasconde le sottovoci (la scelta resta ricordata). **Riduci il menu**, in basso, lo stringe alle sole icone: le sottovoci si aprono di fianco.
-I numeri del menu, visibili con la sezione *Pratiche* aperta, sono le forniture da ricontattare (accanto a *Scadenzario*) e le pratiche KO (accanto a *Contratti*, oppure a *Stato sul portale* se arrivano tutte dal portale), gli stessi di *Oggi*. Comprendono gli storni che ci sono solo sul portale, senza pratica: *Contratti* e *Stato sul portale* dicono quanti sono e portano a vederli. La barra in alto tiene a portata di mano la ricerca, **Nuovo** (cliente, anche da bolletta), **Aspetto** (tema, colore, testo, righe e larghezza, con ripristino), gli **Avvisi** (forniture da ricontattare, pratiche KO, portali con l'ultimo aggiornamento non riuscito) e il menu dell'utente (account, preferenze, lingua, uscita). **Cerca** (`Ctrl+K`)
+I numeri del menu, ripetuti sulle linguette, sono i dati da correggere (*Clienti → Da sistemare*), le forniture da ricontattare (*Pratiche → Scadenze*) e le pratiche KO (*Pratiche → Tutte*, oppure a *Stato sul portale* se arrivano tutte dal portale), gli stessi di *Oggi*. Comprendono gli storni che ci sono solo sul portale, senza pratica: *Tutte* e *Stato sul portale* dicono quanti sono e portano a vederli. La barra in alto tiene a portata di mano la ricerca, **Nuovo** (cliente, anche da bolletta), **Aspetto** (tema, colore, testo, righe e larghezza, con ripristino), gli **Avvisi** (forniture da ricontattare, pratiche KO, portali con l'ultimo aggiornamento non riuscito) e il menu dell'utente (account, preferenze, lingua, uscita). **Cerca** (`Ctrl+K`)
 trova clienti, forniture, pratiche e pagine da qualsiasi punto, tra ciò che l'utente può vedere.
-Contratti, Scadenzario e *Offerte e CTE* tengono in vista i filtri principali e gli altri nel pannello *Filtri*, dove su telefono stanno tutti. L'elenco si aggiorna mentre si scrive nella ricerca. **Impostazioni → Informazioni e crediti** riporta versione, sviluppatore, licenza e le librerie
+*Tutte*, *Scadenze* e *Documenti e CTE* tengono in vista i filtri principali e gli altri nel pannello *Filtri*, dove su telefono stanno tutti. L'elenco si aggiorna mentre si scrive nella ricerca. **Impostazioni → Informazioni** riporta versione, sviluppatore, licenza e le librerie
 open source usate, con versione e licenza; l'amministratore vi trova **Riavvia Wattly** (tutti perdono la connessione per qualche secondo).
 
 ## Avvio (PC server d'ufficio)
@@ -119,7 +119,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
 
 ### Copie di sicurezza e ripristino
 
-- **Automatiche**: ogni giorno dall'ora scelta (predefinita 13:00) in **Impostazioni → Copie di sicurezza**:
+- **Automatiche**: ogni giorno dall'ora scelta (predefinita 13:00) in **Impostazioni → Dati → Copie di sicurezza**:
   copia coerente del database, chiave di cifratura e tutti i file (documenti, modulistica, modelli, [moduli](#moduli)).
   Si tengono le ultime 14 copie del database; i file sono copiati solo se nuovi o modificati.
   Cartella predefinita `backup/` accanto all'app (`%LOCALAPPDATA%\Wattly\data_backup` nella versione installata): **conviene indicarne una su un altro disco o sincronizzata**
@@ -128,7 +128,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
   I database messi a mano nella sua cartella `db` non si contano e non vengono tolti. I file eliminati in Wattly restano nella copia; solo dalla copia di un modulo si toglie ciò che il modulo installato non ha più. Se l'installazione ha cartelle private fuori da Git
   (`server/src/private`, `tests/private`, `docs/private`, `documentazione`), vengono copiate in `privato/<data>` nei giorni in cui cambiano.
 - **Chi le può scaricare**: il permesso *Copie di sicurezza* dà accesso al database intero, quindi ai dati di tutti i clienti: va dato solo a chi può vederli. La cartella delle copie la cambia solo l'Amministratore; le altre impostazioni delle copie anche chi ha il permesso delle impostazioni.
-- **Ripristino dalla pagina**: in **Impostazioni → Copie di sicurezza → Ripristina una copia**, solo per l'Amministratore e con la sua password. Si sceglie una copia
+- **Ripristino dalla pagina**: in **Impostazioni → Dati → Copie di sicurezza → Ripristina una copia**, solo per l'Amministratore e con la sua password. Si sceglie una copia
   della cartella impostata, o di un'altra del PC su cui gira Wattly scrivendone il percorso; di ognuna si vede quanti clienti e pratiche contiene. Wattly salva prima i dati di adesso, poi si riavvia con quelli della copia e tutti rientrano.
   I dati di prima restano accanto, in `data_prima_del_ripristino_<data>`; se la copia non si apre tornano da soli. Avvisi email e letture automatiche dei portali aspettano che
   l'Amministratore legga l'esito. Un modulo resta acceso solo se lo è adesso e nella copia ha gli stessi file: gli altri tornano spenti. Per tornare indietro si ripristina la copia fatta appena prima. Cartella delle copie e certificato HTTPS restano quelli di adesso.
@@ -147,7 +147,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Wattly\scri
 
 I dati di una versione precedente si aprono con quella nuova: al primo avvio Wattly adegua da solo la struttura del database e scrive la versione nel registro.
 
-1. In **Impostazioni → Copie di sicurezza** premere *Esegui copia ora* e controllare che finisca senza errori.
+1. In **Impostazioni → Dati → Copie di sicurezza** premere *Esegui copia ora* e controllare che finisca senza errori.
 2. Installare la versione nuova: il Setup chiude Wattly da solo (dai sorgenti, chiuderlo prima). Sullo stesso PC i dati restano al loro posto: non serve ripristinarli.
 3. Solo su un altro PC, o su un'installazione vuota: ripristinare la copia dalla pagina, indicando la sua cartella, oppure con lo script qui sopra prima di avviare. I moduli lì tornano spenti: li riaccende l'Amministratore.
 4. Avviare e controllare che clienti e pratiche ci siano tutti.
@@ -168,19 +168,19 @@ Una versione più vecchia non apre dati già passati a una più nuova: si ferma 
 
 ### Avvisi delle scadenze per email
 
-In **Impostazioni → Avvisi email**, spenti finché non si attivano. Si indica la casella (server SMTP, porta, cifratura, utente, password, mittente) e si manda una prova.
+In **Impostazioni → Azienda → Avvisi email**, spenti finché non si attivano. Si indica la casella (server SMTP, porta, cifratura, utente, password, mittente) e si manda una prova.
 Ogni agente riceve poi al massimo un'email al giorno, all'indirizzo della sua scheda utente, con le forniture e i documenti d'identità dei propri clienti,
 i propri mandati e i documenti che scadono entro 120, 60 o 30 giorni; ogni scadenza è segnalata una volta a 120 giorni, una a 60 e una a 30. Ai clienti non viene scritto nulla. I messaggi contengono nomi dei
 clienti e codici delle forniture. La password della casella è cifrata e va riscritta se cambiano il server o l'utente.
 
-Il preavviso di *Oggi* e di *Da ricontattare*, usato anche dal filtro delle scadenze CE in *Clienti* e dal colore ambra delle scadenze delle forniture, è a parte (**Impostazioni → Organizzazione**): 120 giorni nelle installazioni nuove, per arrivare prima delle proposte di rinnovo;
+Il preavviso di *Oggi* e di *Da ricontattare*, usato anche dal filtro delle scadenze CE in *Clienti* e dal colore ambra delle scadenze delle forniture, è a parte (**Impostazioni → Azienda**): 120 giorni nelle installazioni nuove, per arrivare prima delle proposte di rinnovo;
 quelle già in uso tengono il valore che avevano. Aggiornando, le scadenze già entro 120 giorni non partono tutte insieme per email: seguono i passi a 60 e a 30.
 
 ### Diagnostica
 
 - Registro del server: `data/logs/server_AAAA-MM-GG.log` (conservati 30 giorni).
 - Finestra di Wattly (versione installata): `finestra.log` e `avvio.log` in `%LOCALAPPDATA%\Wattly\finestra`.
-- Registro attività (chi ha salvato, eliminato, importato, con esito): **Impostazioni → Registro attività**. Le ricerche sulla mappa non vi compaiono.
+- Registro attività (chi ha salvato, eliminato, importato, con esito): **Impostazioni → Dati → Registro attività**. Le ricerche sulla mappa non vi compaiono.
 - Al riavvio il server controlla che la struttura del database corrisponda a quella attesa e lo scrive nel registro.
 
 ## Flusso di lavoro dell'agente
@@ -188,20 +188,16 @@ quelle già in uso tengono il valore che avevano. Aggiornando, le scadenze già 
 | Voce di menu | A cosa serve |
 |---|---|
 | **Oggi** | Solo ciò che richiede un'azione: pratiche KO (dal portale e inserite a mano) e storni che ci sono solo sul portale (una pratica conta una volta, anche dopo un cambio di agente), cambi di stato dal portale, clienti con fornitura in scadenza, documenti d'identità, mandati e loro documenti in scadenza. Su un gestionale nuovo mostra i **Primi passi**; completato il primo, resta una riga con il prossimo e *Mostra i passi* per vederli tutti. Restano nel menu utente; una volta completati (o nascosti) non tornano, da qualsiasi PC, finché Wattly non riparte senza dati. |
-| **Clienti** | Consultare, aggiornare e inserire clienti. In cima alla scheda il percorso della pratica (dati, fornitura, verifica, PDA, pratica, esito) evidenzia il passo successivo (la PDA solo se ci sono modelli) in base alla situazione: pratica nuova, KO, rinnovo in scadenza, firmata da caricare, in attesa di esito, documento scaduto. Nella scheda: Anagrafica, Forniture, Pratiche, Note e cronologia, Tutti gli allegati. Nuovo cliente anche partendo da una bolletta. |
-| **Affiliazioni** | I canali con cui si vende: ogni agenzia e i *Fornitori diretti*, che riuniscono tutti i mandati diretti. Mostra il totale generale e le cifre di ognuno; ogni nome apre il suo spazio, già filtrato: *Provvigioni e piani*, *Fornitori e regole*, *Documenti*, *Accesso*. Le modifiche si fanno nelle pagine di sempre, aperte dai pulsanti. |
-| **Mappa forniture** | Le forniture dei clienti su una mappa OpenStreetMap. |
-| **Da sanare** | Tutto ciò che è sbagliato o manca nelle schede, in tre livelli: *Da correggere* (codici e CAP errati, possibili doppioni, contratti scaduti da rinnovare o chiudere), *Da completare* (contatti, indirizzi, POD/PDR, mandato, consenso privacy senza modulo firmato, indirizzi non trovati sulla mappa) e *Facoltativi*. Ogni voce dice se manca un allegato, manca un campo o un campo è errato. |
-| **Vendita** | *Offerte e CTE* con la modulistica, *Verifica prima della firma*, *PDA precompilate*, *Scheda raccolta dati*, *Fornitori e regole*. |
-| **Pratiche** | *Scadenzario* (forniture con una scadenza, la più vicina in alto; le già scadute in fondo; sopra, mandati e documenti in scadenza), *Contratti* (tutti; **Esporta** li salva in Excel o CSV), *Stato sul portale* (come risulta al mandante), *Riepilogo* (totali di clienti, scadenze e pratiche; provvigioni con le stesse cifre di *Provvigioni*, anche divise per affiliazione). |
-| **Guadagni** | *Provvigioni* (pagate, da fatturare, in lavorazione, perse per KO, stornate; con un portale collegato, anche i totali contati come nella sua dashboard), *Piani dal portale* con PDF, *Piani dei mandati* inseriti a mano per chi non ha un portale collegato. |
-| **Configurazione → Mandati e portali** | I passi per iniziare, in ordine: *Fornitori* (nome e recapiti), *Agenzie*, *Portali*, *Mandati* (con i codici agente: nessuno, uno o più per mandato), *I miei accessi*. Finché manca qualcosa, in alto si vede cosa è fatto e qual è il prossimo passo. |
-| **Configurazione → Importa ed esporta** | *Importa clienti* da qualsiasi Excel/CSV con colonne abbinabili e scelta del foglio, anche quando il primo non si legge, *Aggiorna stati da file*: stati, esiti, provvigioni e date delle pratiche già presenti dall'Excel/CSV di qualsiasi portale (vedi [sotto](#aggiorna-stati-da-file)), *Esporta* in Excel/CSV e copia del database. |
-| **Configurazione → Impostazioni** | I propri dati e la password, preferenze personali, informazioni e crediti; secondo i permessi del ruolo: organizzazione e logo, avvisi email, utenti, ruoli e permessi, passaggio clienti, modelli PDF, copie di sicurezza e registro attività. Su schermi larghi le pagine sono in un elenco a sinistra, divise in *Personali*, *Agenzia*, *Persone* e *Sistema*. *Riferimenti* riporta, per tutti gli utenti, le norme di cui tiene conto il gestionale, con i collegamenti ai testi ufficiali. |
+| **Clienti** | Consultare, aggiornare e inserire clienti. In cima alla scheda il percorso della pratica (dati, fornitura, verifica, PDA, pratica, esito) evidenzia il passo successivo (la PDA solo se ci sono modelli) in base alla situazione: pratica nuova, KO, rinnovo in scadenza, firmata da caricare, in attesa di esito, documento scaduto. Nella scheda: Anagrafica, Forniture, Pratiche, Note e cronologia, Tutti gli allegati. Nuovo cliente anche partendo da una bolletta. *Mappa* mostra le forniture su OpenStreetMap, se è accesa. *Da sistemare* raccoglie tutto ciò che è sbagliato o manca nelle schede, in tre livelli: *Da correggere* (codici e CAP errati, possibili doppioni, contratti scaduti da rinnovare o chiudere), *Da completare* (contatti, indirizzi, POD/PDR, mandato, consenso privacy senza modulo firmato, indirizzi non trovati sulla mappa) e *Facoltativi*; ogni voce dice se manca un allegato, manca un campo o un campo è errato. |
+| **Pratiche** | *Tutte* (**Esporta** le salva in Excel o CSV), *Scadenze* (forniture con una scadenza, la più vicina in alto; le già scadute in fondo; sopra, mandati e documenti in scadenza) e, con un modulo che legge un portale, *Stato sul portale* (come risulta al mandante). |
+| **Provvigioni** | *Importi* (pagati, da fatturare, in lavorazione, persi per KO, stornati; con un portale collegato, anche i totali contati come nella sua dashboard), *Riepilogo* (totali di clienti, scadenze e pratiche; provvigioni con le stesse cifre di *Importi*, anche divise per agenzia), *Piani*: quelli dei mandati, scritti a mano per chi non ha un portale collegato, e quelli letti dal portale, con PDF. |
+| **Offerte** | *Documenti e CTE* con la modulistica, *Verifica* prima della firma, *Moduli da compilare*: PDA precompilate e scheda raccolta dati. |
+| **Fornitori e agenzie** | *Fornitori* (nome, recapiti e regole), *Agenzie* (i loro dati e, in *Cifre per agenzia*, il totale generale e le cifre di ognuna e dei *Fornitori diretti*, che riuniscono i mandati diretti: ogni nome apre il suo spazio, già filtrato), *Mandati* (con i codici agente: nessuno, uno o più per mandato) e, con un modulo che legge un portale, *I miei accessi*. Finché manca qualcosa, in alto si vede cosa è fatto e qual è il prossimo passo. |
+| **Impostazioni** | In fondo al menu; ognuno vede solo ciò che il suo ruolo permette. *Profilo*: i propri dati, la password e le preferenze. *Azienda*: organizzazione e logo, modelli PDF, avvisi email. *Utenti*: elenco, ruoli e permessi, passaggio clienti. *Dati*: copie di sicurezza, *Importa clienti* da qualsiasi Excel/CSV con colonne abbinabili e scelta del foglio, anche quando il primo non si legge, *Aggiorna stati da file* (vedi [sotto](#aggiorna-stati-da-file)), *Esporta* in Excel/CSV, registro attività. [*Moduli*](#moduli). *Informazioni*: versione, crediti e *Riferimenti*, cioè le norme di cui tiene conto il gestionale, con i collegamenti ai testi ufficiali. |
 
 I dati inseriti a mano sono controllati al salvataggio (codice fiscale, P.IVA, IBAN, email, telefoni, CAP, provincia, date, SDI, ATECO, POD/PDR, doppioni anche tra
 agenti; nelle pratiche stato, date, durata e importi): l'errore compare sotto il campo. Si controlla solo ciò che cambia, quindi una scheda vecchia resta modificabile.
-Due dati validi che si contraddicono (codice fiscale e nome, comune e provincia, rilascio e scadenza del documento) non bloccano: compaiono in *Da sanare*. La stessa persona può avere una scheda privata e una aziendale con lo stesso
+Due dati validi che si contraddicono (codice fiscale e nome, comune e provincia, rilascio e scadenza del documento) non bloccano: compaiono in *Da sistemare*. La stessa persona può avere una scheda privata e una aziendale con lo stesso
 codice fiscale, non di più. Un POD è `IT` + 3 cifre + `E` + 8 cifre; quelli di Areti (Roma, `IT002E`) possono finire con 7 cifre e una lettera. *Importa clienti* segue la stessa regola: conta prima la scheda che ha già il POD/PDR, poi il
 tipo indicato dalla riga (colonna del tipo cliente, P.IVA o forma societaria); senza tipo la riga va sulla scheda privata.
 I valori del file che non si riconoscono (codici, date, stati, province) non vengono indovinati: l'esito della riga li elenca e, per le schede
@@ -213,7 +209,7 @@ Indietro del browser) riceve una domanda di conferma: vale per tutti i moduli (s
 raccolta dati, impostazioni, mandati).
 
 **Utenti, ruoli e permessi**: in *Impostazioni → Utenti* ogni utente ha una scheda con i dati anagrafici in campi
-separati (nome, cognome, C.F., P.IVA, contatti, indirizzo, IBAN…) e un ruolo. In *Impostazioni → Ruoli e permessi* si
+separati (nome, cognome, C.F., P.IVA, contatti, indirizzo, IBAN…) e un ruolo. In *Impostazioni → Utenti → Ruoli e permessi* si
 scelgono i permessi di ogni ruolo e se ne creano di nuovi; l'Amministratore ha sempre tutti i permessi, un ruolo senza
 permessi vede solo i propri clienti. Solo un Amministratore cambia i ruoli; gli altri gestiscono solo utenti e
 ruoli senza permessi che a loro mancano, e danno una nuova password a un altro utente solo se vedono tutti i clienti. Nuova password, disattivazione ed eliminazione sono nel menu *Altre azioni* (⋯) accanto a *Scheda*. Nell'elenco degli utenti
@@ -233,10 +229,10 @@ file e permette di collegarlo a una fornitura o a una pratica. Un allegato si el
 **Eliminare**: tutto ciò che si inserisce si può eliminare, sempre dopo una conferma: il cliente dalla sua scheda (*Altre azioni → Elimina cliente*), la pratica dal suo pannello di modifica, note della cronologia, forniture, allegati, mandati, agenzie, portali, utenti e fornitori.
 Un fornitore con pratiche o mandati, o scritto nel consenso di un cliente, o un utente con clienti, non si elimina finché sono collegati: il fornitore si unisce a un altro (*Altre azioni → Unisci a un altro fornitore*), i clienti si passano a un altro agente. Chi vede solo i propri clienti elimina solo i propri.
 
-**Fornitori e regole**: dati e recapiti del fornitore, documenti, regole. *Modifica regole* scrive ciò che *Verifica prima della firma* controlla: clienti e operazioni ammessi, regioni, province e CAP esclusi, età, pagamento, contatti. Una voce vuota non blocca nulla.
-Se lo stesso fornitore si vende con più agenzie, *Regole di* mostra e modifica ciò che cambia per ognuna e per i *Fornitori diretti*: sulle altre voci valgono le regole generali, anche quando vengono corrette. Una voce scritta per un'affiliazione resta sua finché non si torna alla regola generale. Se intanto qualcun altro ha cambiato le stesse regole, il salvataggio si ferma con un avviso e la pagina mostra quelle nuove.
+**Regole dei fornitori**: dati e recapiti del fornitore, documenti, regole. *Modifica regole* scrive ciò che *Offerte → Verifica* controlla: clienti e operazioni ammessi, regioni, province e CAP esclusi, età, pagamento, contatti. Una voce vuota non blocca nulla.
+Se lo stesso fornitore si vende con più agenzie, *Regole di* mostra e modifica ciò che cambia per ognuna e per i *Fornitori diretti*: sulle altre voci valgono le regole generali, anche quando vengono corrette. Una voce scritta per un'agenzia resta sua finché non si torna alla regola generale. Se intanto qualcun altro ha cambiato le stesse regole, il salvataggio si ferma con un avviso e la pagina mostra quelle nuove.
 
-**Documenti di mandati, agenzie e fornitori**: la graffetta in *Mandati e portali* e il riquadro in *Fornitori e regole* tengono lettere d'incarico, listini e condizioni. Con una scadenza compaiono in *Oggi*, nello *Scadenzario* e negli avvisi email, come la fine del mandato. Quelli di un mandato li vede solo il suo agente e chi gestisce tutti i mandati.
+**Documenti di mandati, agenzie e fornitori**: la graffetta in *Fornitori e agenzie* e il riquadro in *Regole dei fornitori* tengono lettere d'incarico, listini e condizioni. Con una scadenza compaiono in *Oggi*, in *Scadenze* e negli avvisi email, come la fine del mandato. Quelli di un mandato li vede solo il suo agente e chi gestisce tutti i mandati.
 
 **Partita IVA sul VIES**: *Verifica sul VIES* chiede alla Commissione europea se la partita IVA è attiva e a chi è intestata. Parte solo premendo il pulsante e invia solo il numero. Nel VIES ci sono solo le partite IVA abilitate agli scambi con l'estero: se una manca può essere valida lo stesso.
 
@@ -264,10 +260,10 @@ Con l'addebito su un conto di un'altra persona, il nome di chi lo intesta è tra
 
 **CTE e modulistica**: miniatura e nome aprono il documento dentro Wattly, dalla copia già scaricata; da lì si scarica o si apre l'originale sul web.
 Excel e Word si scaricano soltanto. Accanto al fornitore compare il suo **logo**: quello del connettore del portale, se
-c'è; altrimenti quello scelto dal sito del fornitore (*Fornitori e regole → Prendi dal sito*); altrimenti quello caricato a mano. Per usare il proprio si toglie quello
+c'è; altrimenti quello scelto dal sito del fornitore (*Regole dei fornitori → Prendi dal sito*); altrimenti quello caricato a mano. Per usare il proprio si toglie quello
 automatico. Senza logo si vedono le iniziali. I loghi appartengono ai rispettivi titolari: restano nei dati dell'installazione e non fanno parte di questo repository.
 
-**Da sanare**: il menu mostra quante cose sono sbagliate. C'è una riga per cliente con tutto ciò che va sistemato; ogni problema apre la linguetta giusta del cliente. *Va bene così* toglie quel problema dall'elenco, e torna a vedersi se
+**Da sistemare**: il menu mostra quante cose sono sbagliate. C'è una riga per cliente con tutto ciò che va sistemato; ogni problema apre la linguetta giusta del cliente. *Va bene così* toglie quel problema dall'elenco, e torna a vedersi se
 il dato cambia ed è ancora sbagliato. Lo stesso avviso compare nella scheda cliente. Alle forniture passate lette da una bolletta non si chiedono mandato e data firma.
 Una pratica nuova salvata senza data firma resta senza data e compare qui.
 Un consenso privacy spuntato compare qui finché tra gli allegati non c'è un *Contratto firmato* o una *Privacy firmata*, che si carica in Anagrafica accanto ai consensi. La Scheda raccolta dati non basta, perché può non essere firmata. Il consenso salvato non viene cambiato.
@@ -276,21 +272,21 @@ Ogni voce ha il suo tipo, che è anche un filtro: *Campo errato* (con il valore 
 **Indirizzi**: nel campo della via compaiono mentre si scrive gli indirizzi già presenti in Wattly; **Cerca** o Invio chiede a OpenStreetMap e la proposta scelta compila tutto.
 Se non si trova, si scrive a mano. La ricerca a ogni lettera non c'è perché le regole di OpenStreetMap la vietano.
 
-**Mappa forniture**: si apre su tutti i punti; anche l'icona accanto a un indirizzo lo mostra su una mappa ([Leaflet](https://leafletjs.com), © OpenStreetMap contributors). A OpenStreetMap si invia solo
+**Mappa**: si apre su tutti i punti; anche l'icona accanto a un indirizzo lo mostra su una mappa ([Leaflet](https://leafletjs.com), © OpenStreetMap contributors). A OpenStreetMap si invia solo
 l'indirizzo, mai i campi con nome e codici del cliente (un nome dopo una virgola nella via viene tolto, ma è meglio non scriverne), e la posizione trovata resta salvata. L'**aggiornamento veloce** cerca gli indirizzi nuovi e quelli non esatti fermi da oltre 30 giorni; il **completo** li ricontrolla tutti. Partono, uno al secondo, solo dopo la conferma.
 Il colore distingue privati, aziende e condomini; pieno è il civico, chiaro la sola via, vuoto il solo comune; il numero dice quanti indirizzi stanno nello stesso punto. Il civico si trova solo dove OpenStreetMap lo conosce.
-Con *Sposta il segno* si mette il punto a mano, e nessuna ricerca lo cambia più. Gli indirizzi non trovati con esattezza sono in *Da sanare*. Anche le immagini della mappa arrivano da OpenStreetMap. Si spegne tutto in **Impostazioni → Organizzazione**.
+Con *Sposta il segno* si mette il punto a mano, e nessuna ricerca lo cambia più. Gli indirizzi non trovati con esattezza sono in *Da sistemare*. Anche le immagini della mappa arrivano da OpenStreetMap. Si spegne tutto in **Impostazioni → Azienda**.
 
 **Consenso prima di proporre**: se un cliente privato non ha il consenso marketing, *Chiama* e i messaggi *Proposta* e *Memo scadenza* per WhatsApp o Telegram mostrano prima un avviso, che si può superare: per luce e gas la legge limita le proposte per telefono o messaggio ai consumatori (art. 51, comma 8-bis, del Codice del consumo). Nella scheda, sotto *Consensi firmati*, si annotano data, origine e (se serve) fornitore del consenso; togliendo il consenso questi dati restano scritti, ma non valgono.
 
-**Contattare i clienti**: *Chiama*, *WhatsApp*, *Telegram* e *Mail* sono icone nella scheda, nell'elenco clienti, in *Oggi* e nello *Scadenzario*. Senza cellulare, *Chiama* usa il telefono fisso o aziendale; *WhatsApp* e *Telegram* chiedono un cellulare. Le ricerche trovano un cliente anche dal telefono fisso, aziendale o del rappresentante, con o senza spazi e prefisso +39; servono almeno sei cifre. Il messaggio
+**Contattare i clienti**: *Chiama*, *WhatsApp*, *Telegram* e *Mail* sono icone nella scheda, nell'elenco clienti, in *Oggi* e in *Scadenze*. Senza cellulare, *Chiama* usa il telefono fisso o aziendale; *WhatsApp* e *Telegram* chiedono un cellulare. Le ricerche trovano un cliente anche dal telefono fisso, aziendale o del rappresentante, con o senza spazi e prefisso +39; servono almeno sei cifre. Il messaggio
 (proposta, memo scadenza, documenti mancanti o testo libero) si apre già scritto e si può modificare; i file si scaricano e si allegano a mano.
 Un testo modificato non si sostituisce senza conferma, e il pannello chiede prima di chiudersi se non è stato copiato con *Copia testo*. Wattly non invia nulla da solo; dopo l'apertura chiede se annotare il contatto in cronologia, e prima di chiudersi con una nota scritta e non registrata lo domanda.
 
 **Più mandati e portali**: con almeno due provenienze, in alto compare il selettore: tutti, un'agenzia, *Fornitori diretti*, un portale senza agenzia o
-*Senza mandato*. Filtra Oggi, pratiche, provvigioni (importi), modulistica ed esportazione delle pratiche, e resta ricordato. I clienti si vedono sempre tutti, e *Affiliazioni* mostra sempre tutto. La somma delle voci è uguale al totale. Se due agenzie usano lo stesso portale, le righe non collegate a una pratica, i documenti e i piani scaricati vanno alla prima agenzia attiva; le altre righe seguono il mandato della pratica.
+*Senza mandato*. Filtra Oggi, pratiche, provvigioni (importi), modulistica ed esportazione delle pratiche, e resta ricordato. I clienti si vedono sempre tutti, e *Cifre per agenzia* mostra sempre tutto. La somma delle voci è uguale al totale. Se due agenzie usano lo stesso portale, le righe non collegate a una pratica, i documenti e i piani scaricati vanno alla prima agenzia attiva; le altre righe seguono il mandato della pratica.
 
-**Storni e recessi**: ripensamento, recesso, annullato, annullamento, cessato e disdetto contano come KO, mai tra gli importi in arrivo. Uno storno (anche «Pagato - stornato») è una cifra a parte, con importo e data: Wattly la scrive quando una pratica pagata diventa KO, e si corregge o si toglie in *Modifica pratica*. Conta solo la parte ripresa: con 70 € pagati e 30 € stornati restano 40 € tra le pagate, anche in *Contratti* e nelle esportazioni; senza un importo è stornato tutto il pagato. In una pratica luce e gas letta dal portale ogni fornitura conta da sé: stornata la luce, il gas resta pagato. In un file di stati, l'importo di una riga stornata è la parte ripresa. Uno stato che non si riconosce conta in lavorazione, e *Provvigioni* lo segnala.
+**Storni e recessi**: ripensamento, recesso, annullato, annullamento, cessato e disdetto contano come KO, mai tra gli importi in arrivo. Uno storno (anche «Pagato - stornato») è una cifra a parte, con importo e data: Wattly la scrive quando una pratica pagata diventa KO, e si corregge o si toglie in *Modifica pratica*. Conta solo la parte ripresa: con 70 € pagati e 30 € stornati restano 40 € tra le pagate, anche in *Pratiche* e nelle esportazioni; senza un importo è stornato tutto il pagato. In una pratica luce e gas letta dal portale ogni fornitura conta da sé: stornata la luce, il gas resta pagato. In un file di stati, l'importo di una riga stornata è la parte ripresa. Uno stato che non si riconosce conta in lavorazione, e *Provvigioni* lo segnala.
 
 **Ripensamento**: in ogni pratica si scrive il *Tipo di contatto*, e Wattly mostra fino a quando il cliente privato può ripensarci: 14 giorni dalla firma con una visita chiesta da lui o a distanza, 30 con una visita non chiesta,
 nessun termine in ufficio o negozio e per aziende e condomini. Se il tipo di contatto manca valgono 30 giorni, *da confermare*. Se l'ultimo giorno è sabato, domenica o un festivo nazionale (il santo patrono non conta), il termine passa al giorno lavorativo successivo. Il termine non compare per bozze, KO e pratiche senza data firma. La *Richiesta di esecuzione anticipata* non toglie il diritto.
@@ -310,15 +306,15 @@ Gli importi servono a seguire le pratiche: Wattly non calcola ritenute, contribu
 **Verifica delle regole**: il documento d'identità vale fino al giorno della scadenza compreso; per aziende e condomini conta quello di chi li rappresenta.
 Se il fornitore chiede una bolletta recente, la data si legge dai PDF allegati alla fornitura e una troppo vecchia dà un avviso, mai un blocco.
 Con foto, scansioni o date che non si trovano, la verifica chiede di guardarla a mano.
-Valgono le regole e le zone dell'agenzia del mandato scelto; senza mandato, quelle dell'unica affiliazione con cui l'agente vende il fornitore, altrimenti le generali, con un avviso se per lui cambia qualcosa.
+Valgono le regole e le zone dell'agenzia del mandato scelto; senza mandato, quelle dell'unica agenzia (o del mandato diretto) con cui l'agente vende il fornitore, altrimenti le generali, con un avviso se per lui cambia qualcosa.
 
 Le tabelle si ordinano cliccando le intestazioni; nelle principali il pulsante **Colonne** sceglie cosa mostrare e
-la scelta viene ricordata per ogni utente (nello *Scadenzario* lo stato all'inizio è nascosto). Su telefono le righe diventano schede, con il menu **Ordina per** al posto delle intestazioni. In *Scadenzario* e *Contratti*
+la scelta viene ricordata per ogni utente (in *Scadenze* lo stato all'inizio è nascosto). Su telefono le righe diventano schede, con il menu **Ordina per** al posto delle intestazioni. In *Scadenze* e *Tutte*
 **Modifica** apre un pannello laterale per le modifiche rapide, senza perdere l'elenco.
 
-In **Mandati e portali → I miei accessi** ogni portale mostra stato, ultimo e prossimo aggiornamento e ha il suo pulsante
+In **Fornitori e agenzie → I miei accessi** ogni portale mostra stato, ultimo e prossimo aggiornamento e ha il suo pulsante
 **Aggiorna ora**. Se l'agente salva la password, il portale si aggiorna anche da solo una volta al giorno, dall'ora scelta per quel
-portale in *Portali* (predefinita 06:00); se a quell'ora il server è spento, l'aggiornamento parte appena si riaccende.
+portale in *Impostazioni → Moduli* (predefinita 06:00); se a quell'ora il server è spento, l'aggiornamento parte appena si riaccende.
 
 ## Sincronizzazione con il portale del mandante
 
@@ -328,7 +324,7 @@ Senza connettore l'app funziona con i dati inseriti a mano o importati da Excel/
 L'accesso al gestionale e l'accesso al portale sono separati:
 
 1. l'agente entra nel gestionale con il proprio utente locale;
-2. in **Mandati e portali → I miei accessi** inserisce le proprie credenziali del portale: vengono verificate
+2. in **Fornitori e agenzie → I miei accessi** inserisce le proprie credenziali del portale: vengono verificate
    subito e, se l'agente lo sceglie, salvate **cifrate** (AES-256-GCM, chiave in `data/.secret.key`
    oppure nella variabile d'ambiente `APP_SECRET`). Se il portale passa a un altro sito le password salvate si cancellano:
    ogni agente controlla il nuovo indirizzo e riscrive la sua;
@@ -342,7 +338,7 @@ L'accesso al gestionale e l'accesso al portale sono separati:
      solo i file nuovi o modificati nell'archivio interno (`data/modulistica`), quelli non più pubblicati
      vengono segnati come rimossi. Le tabelle di vendibilità territoriale e REMI dei mandanti che le
      pubblicano si aggiornano di conseguenza. I documenti si possono anche caricare a mano: il fornitore si
-     sceglie dal catalogo fornitori (*Mandati e portali → Fornitori*).
+     sceglie dal catalogo fornitori (*Fornitori e agenzie → Fornitori*).
 
 Come si leggono le righe del portale:
 
@@ -355,17 +351,18 @@ Come si leggono le righe del portale:
 - Se il nuovo agente ha la stessa fornitura con un altro codice, dopo un cambio di agente può essere la stessa pratica: la riga resta *Da controllare* in *Stato sul portale*, senza creare niente. *È la stessa pratica* la collega a quella già in archivio, che tiene il suo codice; *È un'altra pratica* la fa creare al prossimo aggiornamento. Finché non si risponde, nei totali generali il suo importo non si somma a quello della pratica indicata; se quella è KO, stornata o senza importo, conta la riga. Oltre 60 giorni di distanza fra le date è sempre un'altra pratica.
 - Se nel file manca una colonna, il valore già salvato resta; una cella vuota invece lo svuota. Senza la colonna dello stato non cambia nessuno stato; senza una colonna che identifica la riga (codice, data, nome, tipo, gestore, POD/PDR) il file è rifiutato.
 
-Percorsi delle pagine e sezioni della modulistica sono facoltativi per ciascun portale (*Mandati e portali → Portali*): un campo vuoto usa il valore del connettore, *Tutte le sezioni della modulistica* le scarica tutte.
+Percorsi delle pagine e sezioni della modulistica sono facoltativi per ciascun portale (*Impostazioni → Moduli*, nella scheda del modulo): un campo vuoto usa il valore del connettore, *Tutte le sezioni della modulistica* le scarica tutte.
 
 La sincronizzazione **legge soltanto**: non inserisce contratti e non modifica nulla sul portale. Gli accessi con codice di
 verifica (2FA) non sono supportati.
 
-**Altri portali e CRM**: si registrano come *Solo collegamento*, come ogni portale nuovo. Wattly tiene l'indirizzo e lo apre nel browser, dove l'agente
-entra con le sue credenziali; non salva password e non legge dati, quindi provvigioni e stati si inseriscono a mano o [da file](#aggiorna-stati-da-file). *Lettura dei dati* si può scegliere solo con un modulo acceso che legge i portali.
+**Da dove viene un portale**: solo da un modulo acceso, con il suo nome e il suo indirizzo; se il modulo non li porta, si scrivono nella sua scheda. Non si creano portali a mano.
+
+**Altri portali e CRM**: il loro indirizzo si scrive in *Sito web* dell'agenzia, e si apre nel browser. Wattly non salva la password e non legge dati, quindi provvigioni e stati si inseriscono a mano o [da file](#aggiorna-stati-da-file).
 
 ### Aggiorna stati da file
 
-*Configurazione → Importa ed esporta → Aggiorna stati da file* legge l'Excel o il CSV di qualsiasi portale, anche senza moduli.
+*Impostazioni → Dati → Aggiorna stati da file* legge l'Excel o il CSV di qualsiasi portale, anche senza moduli.
 
 1. Si sceglie l'affiliazione (un'agenzia o i fornitori diretti), poi il file. Se un modulo acceso legge il file di quel portale, lo fa lui come sempre.
 2. Si abbinano le colonne: serve almeno il codice pratica o il POD/PDR, più un dato da aggiornare (stato, esito o motivo KO, provvigione, data pagamento, data attivazione).
@@ -381,7 +378,7 @@ Quando il file non lo legge un modulo:
 - Celle vuote e colonne non abbinate non cancellano niente; un motivo KO scritto a mano resta, e una riga KO senza esito non accorcia quello che c'è. Il codice pratica si aggiunge solo se manca.
 - Se cambia la data di attivazione, la scadenza calcolata la segue; quella scritta a mano resta, e un'attivazione successiva non si salva.
 - Ogni pratica cambiata ha una riga in cronologia con il nome del file. Lo stesso file caricato due volte con le stesse scelte la seconda volta non cambia niente.
-- In *Provvigioni*, *Riepilogo* e *Affiliazioni* vale il dato più recente, senza contare due volte una pratica. Con il modulo che legge il portale spento contano anche le pratiche che il portale non elenca; una pratica aggiornata da file (stato, provvigione o data di pagamento) dopo l'ultima lettura del portale conta con i dati del file, fino alla lettura successiva. Il confronto con la dashboard del portale usa sempre e solo i dati letti dal portale.
+- In *Importi*, *Riepilogo* e *Cifre per agenzia* vale il dato più recente, senza contare due volte una pratica. Con il modulo che legge il portale spento contano anche le pratiche che il portale non elenca; una pratica aggiornata da file (stato, provvigione o data di pagamento) dopo l'ultima lettura del portale conta con i dati del file, fino alla lettura successiva. Il confronto con la dashboard del portale usa sempre e solo i dati letti dal portale.
 
 ## Moduli
 
@@ -393,9 +390,9 @@ accenderlo e riavviare Wattly. La pagina mostra la cartella esatta, che cosa por
 acceso resta acceso quando si sostituisce la sua cartella. La pagina la vede solo chi gestisce le impostazioni. In alternativa un Amministratore importa un file preso da *Esporta*, vedi sotto.
 **Un modulo è un programma che gira su questo PC e può leggere e cambiare tutti i dati: usare solo moduli di persone fidate.**
 
-- **Più moduli** lavorano insieme. Se due portano lo stesso fornitore, le regole generali sono quelle del primo acceso, e *Fornitori e regole* lo dice. Se due leggono lo
+- **Più moduli** lavorano insieme. Se due portano lo stesso fornitore, le regole generali sono quelle del primo acceso, e *Regole dei fornitori* lo dice. Se due leggono lo
   stesso tipo di portale o hanno una PDA con lo stesso id, resta fuori quello acceso dopo.
-- **Regole**: ciò che si cambia a mano resta quando il modulo si aggiorna; le altre voci seguono la versione nuova. Un fornitore aggiunto a mano prende le regole del modulo solo se non ne sono mai state scritte. *Fornitori e regole* mostra le voci diverse dal modulo
+- **Regole**: ciò che si cambia a mano resta quando il modulo si aggiorna; le altre voci seguono la versione nuova. Un fornitore aggiunto a mano prende le regole del modulo solo se non ne sono mai state scritte. *Regole dei fornitori* mostra le voci diverse dal modulo
   e le riporta al suo valore una per volta. Un fornitore eliminato non torna.
 - **Spento**: il suo portale e i suoi fornitori, con regole, CTE e PDA, non si vedono e non si cambiano; si fermano indizi per le bollette, controllo delle zone e aggiornamento del portale. I dati restano salvati e tornano riaccendendolo. Clienti, pratiche e provvigioni si vedono sempre, con ciò che è inserito a mano.
 - **Esporta** (solo gli Amministratori): un file `.wattly-modulo` con il programma del modulo e, a scelta, regole e fornitori, CTE e documenti, impostazioni e piani del portale, pratiche lette dal portale e il proprio accesso al portale, mai quello dei colleghi. Una password cifra tutto il file, ed è obbligatoria per metterci l'accesso: se si perde, il file non si apre più. Senza, chi ha il file lo può leggere.
@@ -470,11 +467,11 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   sono in `middleware/security.ts`.
 - **Il server gira compilato** (`server/dist`): dopo ogni modifica al codice chiudere Wattly, eseguire `npm run prepara`
   e riavviarlo; `npm run verifica` prova il codice ma non lo compila.
-- **Da sanare**: le regole sono in `shared/src/issues.ts` e `missing-data.ts`, senza testi (prove in `server/test/issues.test.ts`); i testi in `web/src/lib/issues.ts`. Un codice nuovo che non è un campo vuoto va in `KIND`,
+- **Da sistemare**: le regole sono in `shared/src/issues.ts` e `missing-data.ts`, senza testi (prove in `server/test/issues.test.ts`); i testi in `web/src/lib/issues.ts`. Un codice nuovo che non è un campo vuoto va in `KIND`,
   che ne decide il tipo: `issueKind` considera *Campo mancante* ogni codice che non trova lì. Gli allegati li legge `server/src/services/clients/issues.ts`: chi chiama le regole senza quei dati non riceve avvisi sugli allegati.
 - **Altri controlli in salvataggio**: pratiche in `services/contracts/contract-checks.ts`, agenzie e fornitori in `services/suppliers/company-checks.ts`, regole dei fornitori con l'elenco di `shared/src/supplier-rule-fields.ts`. Come per i clienti
   si controlla solo ciò che è nuovo o cambiato, così i dati storici restano modificabili. Il server accetta gli stati e le operazioni di `shared/src/contract-values.ts`: uno stato nuovo va aggiunto anche in `web/src/components/records/StatusBadge.tsx`, con il suo testo. Il VIES (`services/clients/vies.ts`) si chiama solo dal pulsante *Verifica sul VIES*, con il solo numero.
-- **Affiliazioni**: regole e zone di un fornitore per agenzia o per i *Fornitori diretti* stanno in `affiliation_supplier_rules` (solo le voci fissate al posto di quelle di `suppliers.rules_json`) e in `territorial_rules` (`agency_id`, `direct`). Quali valgono lo decide solo `server/src/services/suppliers/affiliations.ts` (prove in `server/test/affiliations.test.ts`). Le stesse chiavi (`a:<id>`, `diretti`) valgono per il selettore e per la pagina *Affiliazioni*: da dove viene ogni riga lo decide solo `server/src/services/clients/data-scope.ts`, i totali `affiliationFigures` in `commissions.ts` (prove in `server/test/data-scope.test.ts`).
+- **Affiliazioni** (nell'interfaccia *Agenzie* e *Fornitori diretti*): regole e zone di un fornitore per agenzia o per i *Fornitori diretti* stanno in `affiliation_supplier_rules` (solo le voci fissate al posto di quelle di `suppliers.rules_json`) e in `territorial_rules` (`agency_id`, `direct`). Quali valgono lo decide solo `server/src/services/suppliers/affiliations.ts` (prove in `server/test/affiliations.test.ts`). Le stesse chiavi (`a:<id>`, `diretti`) valgono per il selettore e per la pagina *Cifre per agenzia*: da dove viene ogni riga lo decide solo `server/src/services/clients/data-scope.ts`, i totali `affiliationFigures` in `commissions.ts` (prove in `server/test/data-scope.test.ts`).
 - **Controlli d'identità**: tutti i salvataggi di clienti e forniture passano da `server/src/services/clients/client-identity.ts`;
   gli errori portano `field` (nome del campo del modulo) per mostrare il messaggio sotto il campo.
 - **Cartelle**: i servizi del server sono divisi per area in `server/src/services` (`clients`, `contracts`, `suppliers`, `portals`, `documents` per la lettura dei documenti,
@@ -482,7 +479,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
 - **Interfaccia**: usare i componenti condivisi di `web/src/components/ui` (pulsanti, campi, ricerche, linguette, riquadri numerici),
   non versioni fatte a mano. Finestre e pannelli si basano su `Dialog.tsx` (`<dialog>` nativo). I colori principali (`brand`, `muted`,
   `line`, `field`, `page`, `head`) sono definiti una volta sola in `web/src/index.css`. Un riquadro è un `Card` (o `cardClass`) con
-  `CardHeader`; i numeri in cima a una pagina sono una `StatRow`. Un solo pulsante `primary` per vista; rosso e ambra solo per ciò che richiede attenzione. Su PC il titolo è la pagina aperta e le pagine si scelgono dal menu, le linguette di sezione (`TabHub`) ci sono solo su telefono, tranne nelle sezioni di *Configurazione* (`wide`), dove il titolo è la sezione; in *Impostazioni* (`group`) su schermi larghi c'è l'elenco laterale. Conteggio e pulsanti di una pagina vanno accanto al titolo con `HubHeader`. I messaggi fissi sono `Notice`, i filtri di un elenco `FilterBar`, le azioni rare o che eliminano voci di un `Menu` (`MenuItem`). Le testate dei riquadri non hanno icone. Un collegamento di testo fuori da una frase ha `tap-link`: almeno 24 px da cliccare senza alzare la riga. Le spiegazioni vanno in `InfoTip`, la ⓘ accanto al titolo o all'etichetta; errori, avvisi e limiti restano visibili. Una sezione richiudibile (`<details>`) con campi dentro un modulo si apre con `onInvalidCapture`, come in `pages/suppliers/forms.tsx`: altrimenti un valore non valido in una sezione chiusa blocca il salvataggio senza dirlo. Non definire un componente dentro una pagina: i suoi campi
+  `CardHeader`; i numeri in cima a una pagina sono una `StatRow`. Un solo pulsante `primary` per vista; rosso e ambra solo per ciò che richiede attenzione. Menu, linguette, titoli, ricerca, rotte e pagina iniziale nascono da un solo elenco, `web/src/lib/site-map.tsx`: una pagina nuova si aggiunge lì e in `PAGES` di `tests/helpers.mjs`, e `server/test/site-map.test.ts` controlla che ogni collegamento porti a un indirizzo dell'elenco. Il titolo è la voce del menu, le sue pagine sono linguette (`TabHub`), uguali su PC e telefono. Conteggio e pulsanti di una pagina vanno accanto al titolo con `HubHeader`. I messaggi fissi sono `Notice`, i filtri di un elenco `FilterBar`, le azioni rare o che eliminano voci di un `Menu` (`MenuItem`). Le testate dei riquadri non hanno icone. Un collegamento di testo fuori da una frase ha `tap-link`: almeno 24 px da cliccare senza alzare la riga. Le spiegazioni vanno in `InfoTip`, la ⓘ accanto al titolo o all'etichetta; errori, avvisi e limiti restano visibili. Una sezione richiudibile (`<details>`) con campi dentro un modulo si apre con `onInvalidCapture`, come in `pages/suppliers/forms.tsx`: altrimenti un valore non valido in una sezione chiusa blocca il salvataggio senza dirlo. Non definire un componente dentro una pagina: i suoi campi
   perderebbero il cursore a ogni lettera. Le pagine con un modulo dichiarano
   `useUnsavedChanges(chiave, modificato, ambito?)` oppure `useFormSnapshot(chiave, valore, { scope, enabled })`
   (confronto con l'ultima versione caricata/salvata, `markSaved()` dopo il salvataggio); con più moduli nella stessa
@@ -511,7 +508,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   vanno in `clearFields`; `fit` riduce il testo che non sta nel campo. Una casella si segna solo se il dato è nella scheda.
 - **Provvigioni**: `commission_plans` contiene i piani del portale, `mandate_plans` quelli inseriti a mano
   (`server/src/services/contracts/mandate-plans.ts`, solo mandati senza portale). I totali si calcolano solo in
-  `server/src/services/contracts/commissions.ts`, usato da *Provvigioni*, *Riepilogo* e *Affiliazioni*: righe del portale, pratiche dei mandati senza portale (o di un portale che nessun modulo acceso legge) e pratiche senza mandato con un importo scritto a mano; una pratica cambiata da file dopo la lettura delle sue righe del portale le sostituisce.
+  `server/src/services/contracts/commissions.ts`, usato da *Importi*, *Riepilogo* e *Cifre per agenzia*: righe del portale, pratiche dei mandati senza portale (o di un portale che nessun modulo acceso legge) e pratiche senza mandato con un importo scritto a mano; una pratica cambiata da file dopo la lettura delle sue righe del portale le sostituisce.
   Non sommare gli importi dalla tabella `contracts`: mancherebbero le righe del portale senza pratica (es. domiciliazioni).
 - **Caricamenti e scaricamenti**: ogni `multer(...)` vuole `defParamCharset: 'utf8'`, altrimenti i nomi dei file con accenti si storpiano.
   `res.download` su un percorso assoluto vuole `{ dotfiles: 'allow' }`: Express 5 rifiuta i percorsi con una cartella che inizia con un punto.
