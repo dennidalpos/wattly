@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -18,7 +17,7 @@ import { commissionFilter, commissionRows, heldRows, portalTotals } from '../ser
 import { portalRowFilter, portalRowOrigin, scopeOf, visibleClient, visibleContract } from '../services/clients/data-scope.js';
 import { assertPortalVisible, visiblePortal } from '../services/modules/module-scope.js';
 import { portalPlansOf } from '../services/portals/portal-plans.js';
-import { sendStoredFile } from '../services/files/stored-files.js';
+import { fileInside, sendStoredFile } from '../services/files/stored-files.js';
 
 export const portalRouter = Router();
 portalRouter.use(requireAuth);
@@ -328,8 +327,8 @@ portalRouter.get('/plans/:id/pdf', (req, res, next) => {
     | undefined;
   if (!row?.pdf_path || (row.user_id !== req.user!.id && !canAccessAll(req.user!))) { res.status(404).json({ error: 'PDF non disponibile' }); return; }
   assertPortalVisible(row.portal_id);
-  const full = path.resolve(PORTAL_FILES_DIR, row.pdf_path);
-  if (!full.startsWith(path.resolve(PORTAL_FILES_DIR)) || !fs.existsSync(full)) { res.status(404).json({ error: 'PDF non disponibile' }); return; }
+  const full = fileInside(PORTAL_FILES_DIR, row.pdf_path);
+  if (!full) { res.status(404).json({ error: 'PDF non disponibile' }); return; }
   sendStoredFile(res, next, full, 'application/pdf', contentDisposition('inline', path.basename(full)));
 });
 

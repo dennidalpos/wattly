@@ -182,6 +182,19 @@ async function together() {
     });
     const plans = async () => (await A.call('GET', '/api/portal/commissions')).body.plans.map((x) => x.offerta).sort().join();
     check(await plans() === 'Nascosta due,Nascosta uno', 'piani nascosti: ogni modulo decide solo sui suoi', await plans());
+    // PDF dei piani: una cartella accanto con lo stesso prefisso non deve aprirsi (#290)
+    const outsideDir = path.join(DATA, 'portale_x');
+    fs.mkdirSync(outsideDir, { recursive: true });
+    fs.writeFileSync(path.join(DATA, 'portale', 'piano_ok.pdf'), '%PDF-1.4 ok');
+    fs.writeFileSync(path.join(outsideDir, 'segreto.pdf'), '%PDF-1.4 segreto');
+    const [okPlanId, badPlanId] = sql(DATA, (db) => {
+      const add = db.prepare("INSERT INTO commission_plans (portal_id, user_id, gestore, offerta, pdf_path, synced_at) VALUES (?, 1, 'Alfa Prova', ?, ?, 'x')");
+      return [Number(add.run(p1, 'Pdf valido', 'piano_ok.pdf').lastInsertRowid), Number(add.run(p1, 'Pdf fuori', '../portale_x/segreto.pdf').lastInsertRowid)];
+    });
+    const [okPdf, badPdf] = [await A.call('GET', `/api/portal/plans/${okPlanId}/pdf`), await A.call('GET', `/api/portal/plans/${badPlanId}/pdf`)];
+    check(okPdf.status === 200 && badPdf.status === 404, 'PDF di un piano: rifiutata una cartella accanto con lo stesso prefisso', `${okPdf.status},${badPdf.status}`);
+    sql(DATA, (db) => { db.prepare('DELETE FROM commission_plans WHERE id IN (?, ?)').run(okPlanId, badPlanId); });
+    fs.rmSync(outsideDir, { recursive: true, force: true });
 
     // Voci cambiate a mano e ritorno al valore del modulo, una per volta
     const save = async (slug, body) => { const x = (await suppliersOf(A)).get(slug); return A.call('PUT', `/api/suppliers/${x.id}`, { rulesVersion: x.rulesVersion, ...body }); };
