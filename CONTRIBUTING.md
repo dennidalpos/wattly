@@ -28,7 +28,8 @@ other than 3000.
   the GitHub runners. A wait that times out prints what the page was showing and the requests still pending.
   After opening a side panel, wait for the panel itself: the list behind it can have a filter with the same label as a field, such as *Stato*, and the test would change that one.
 - Do not take screenshots or start other test browsers during `npm run verifica`: its last step counts the temporary folders left behind and would report yours
-  (a browser folder still held open is tried again for 15 seconds). If browser waits time out,
+  (a browser folder still held open is tried again for 15 seconds). Never run the same test twice at once, not even from two copies of the project: its ports are fixed.
+  If browser waits time out,
   run it again with a lower `VERIFICA_PARALLELE`. If the browser closes or a page crashes, the test stops at once with `browser chiuso` or `pagina del browser caduta`.
 - `desktop/` is the Windows window of the installed version (Electron). Sources run without it. `tests/desktop_e2e.mjs` needs Electron: extract the official
   `electron-v…-win32-x64.zip` in a folder outside the project and put its path in `WATTLY_ELECTRON`; without it the check is skipped and says so. The Setup includes this window from 1.5.0.
