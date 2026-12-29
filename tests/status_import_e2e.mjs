@@ -164,7 +164,7 @@ try {
   check(contract(blank.id).updated_at === 'x' && eventsOf(blank.id).length === 0 && contract(blank.id).payment_date === '2026-02-02', 'celle vuote: niente cancellato, niente scritto');
   check(contract(draft.id).status === 'BOZZA' && contract(draft.id).updated_at === 'x' && same(outcome(done, 8).kept, { from: 'BOZZA', to: 'PAGATO' }), 'bozza: lo stato resta e si dice');
   const why = (row) => outcome(done, row)?.reason || '';
-  check(why(9).includes('senza mandato') && why(10).includes('altra affiliazione') && why(12).includes('codice fiscale') && why(13).includes('più pratiche possibili (2)') && why(14).startsWith('nessuna pratica') && why(15) === 'pratica già aggiornata dalla riga 2' && !outcome(done, 16) && why(17).startsWith('riga senza codice'),
+  check(why(9).includes('senza mandato') && why(10).includes('altra agenzia') && why(12).includes('codice fiscale') && why(13).includes('più pratiche possibili (2)') && why(14).startsWith('nessuna pratica') && why(15) === 'pratica già aggiornata dalla riga 2' && !outcome(done, 16) && why(17).startsWith('riga senza codice'),
     'righe non applicate: ognuna con il suo motivo', JSON.stringify(done.body.outcomes.filter((o) => o.action === 'saltata').map((o) => [o.row, o.reason])));
   check(why(11) === why(14) && !JSON.stringify(done.body).includes('SEGRETO') && outcome(done, 11).name === 'Riga altrui', 'pratica di un altro agente: come se non ci fosse', JSON.stringify(outcome(done, 11)));
   check([noMandate, elsewhere, foreign, holder, twins, twin2].every((d) => contract(d.id).updated_at === 'x' && eventsOf(d.id).length === 0), 'le loro pratiche non sono toccate');
@@ -310,7 +310,7 @@ try {
   sql((db) => db.prepare('DELETE FROM agencies WHERE id = ?').run(north));
   check(same(had, [null, north]) && same(rows(), [null]), 'un abbinamento per affiliazione, eliminato con l\'agenzia', JSON.stringify([had, rows()]));
   const en = await uno.s.call('POST', '/api/io/import/status/columns', form(csv, { affiliation: 'a:999' }), { 'X-Wattly-Lang': 'en' });
-  check(en.body.error === 'Affiliation not available: choose one from the list', 'messaggi in inglese', en.body.error);
+  check(en.body.error === 'Agency or direct mandate not available: choose one from the list', 'messaggi in inglese', en.body.error);
 
   // Storni: cifra a parte nei tre posti, da modifica a mano, da file e da chi scrive nel database da sé come i moduli
   const { user: third } = (await A.call('POST', '/api/users', { username: 'tre', password: 'AgenteProva2027', fullName: 'Agente tre' })).body;

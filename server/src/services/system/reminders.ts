@@ -104,7 +104,12 @@ function readable(e: unknown): Error {
   }
 }
 
-const RECORD_PAGE = { mandate: '/fornitori/mandati', agency: '/fornitori/agenzie', supplier: '/fornitori/regole' };
+/** Dove si trova un documento in scadenza; `id` = mandato, agenzia o fornitore a cui è allegato. */
+const RECORD_PAGE = {
+  mandate: () => '/fornitori/mandati',
+  agency: (id: number) => { const key = `a:${id}`; return `/fornitori/agenzie/${key}/documenti`; },
+  supplier: (id: number) => `/fornitori?fornitore=${id}`
+};
 
 /** Scadenze di un agente ancora da segnalare. */
 function pendingItems(agentId: number): Item[] {
@@ -130,7 +135,7 @@ function pendingItems(agentId: number): Item[] {
     ...endingMandates(agentId, until).filter((m) => m.endDate >= today)
       .map((m): Item => ({ kind: 'MANDATE', id: m.id, path: '/fornitori/mandati', client: m.label, expiry: m.endDate, stage: stage(m.endDate), what: 'Fine del mandato' })),
     ...endingRecordFiles(agentId, until).filter((f) => f.expiryDate >= today)
-      .map((f): Item => ({ kind: 'FILE', id: f.id, path: RECORD_PAGE[f.kind], client: f.owner, expiry: f.expiryDate, stage: stage(f.expiryDate), what: `Documento: ${f.name}` }))
+      .map((f): Item => ({ kind: 'FILE', id: f.id, path: RECORD_PAGE[f.kind](f.ownerId), client: f.owner, expiry: f.expiryDate, stage: stage(f.expiryDate), what: `Documento: ${f.name}` }))
   ];
   return [...rows
     .map((r): Item => ({

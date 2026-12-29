@@ -12,7 +12,6 @@ const DashboardPage = lazy(() => import('../pages/DashboardPage').then((m) => ({
 const ClientsPage = lazy(() => import('../pages/ClientsPage').then((m) => ({ default: m.ClientsPage })));
 const ClientDetailPage = lazy(() => import('../pages/ClientDetailPage').then((m) => ({ default: m.ClientDetailPage })));
 const ContractsPage = lazy(() => import('../pages/ContractsPage').then((m) => ({ default: m.ContractsPage })));
-const AffiliationsPage = lazy(() => import('../pages/affiliations/AffiliationsPage').then((m) => ({ default: m.AffiliationsPage })));
 const AffiliationPage = lazy(() => import('../pages/affiliations/AffiliationPage').then((m) => ({ default: m.AffiliationPage })));
 const IssuesPage = lazy(() => import('../pages/IssuesPage').then((m) => ({ default: m.IssuesPage })));
 const MapPage = lazy(() => import('../pages/MapPage').then((m) => ({ default: m.MapPage })));
@@ -33,7 +32,6 @@ const AgenciesPage = lazy(() => import('../pages/mandates/AgenciesPage').then((m
 const MandatesPage = lazy(() => import('../pages/mandates/MandatesPage').then((m) => ({ default: m.MandatesPage })));
 const AccessPage = lazy(() => import('../pages/mandates/AccessPage').then((m) => ({ default: m.AccessPage })));
 const PortalContractsPage = lazy(() => import('../pages/PortalContractsPage').then((m) => ({ default: m.PortalContractsPage })));
-const SuppliersRulesPage = lazy(() => import('../pages/SuppliersRulesPage').then((m) => ({ default: m.SuppliersRulesPage })));
 const PdfUniversalPage = lazy(() => import('../pages/PdfUniversalPage').then((m) => ({ default: m.PdfUniversalPage })));
 const PdaPage = lazy(() => import('../pages/PdaPage').then((m) => ({ default: m.PdaPage })));
 const ModulisticaPage = lazy(() => import('../pages/ModulisticaPage').then((m) => ({ default: m.ModulisticaPage })));
@@ -142,20 +140,8 @@ export function useSiteMap(): SiteSection[] {
     {
       base: '/fornitori', label: tr('Fornitori e agenzie'), icon: Handshake, Hub: MandatesHub,
       pages: [
-        {
-          to: '/fornitori', label: tr('Fornitori'),
-          parts: [
-            { to: '/fornitori', label: tr('Elenco dei fornitori'), element: <SuppliersPage /> },
-            { to: '/fornitori/regole', label: tr('Regole dei fornitori'), element: <SuppliersRulesPage /> }
-          ]
-        },
-        {
-          to: '/fornitori/agenzie', label: tr('Agenzie'),
-          parts: [
-            { to: '/fornitori/agenzie', label: tr('Elenco delle agenzie'), element: <AgenciesPage /> },
-            { to: '/fornitori/agenzie/cifre', label: tr('Cifre per agenzia'), element: <AffiliationsPage /> }
-          ]
-        },
+        { to: '/fornitori', label: tr('Fornitori'), element: <SuppliersPage /> },
+        { to: '/fornitori/agenzie', label: tr('Agenzie'), element: <AgenciesPage /> },
         { to: '/fornitori/mandati', label: tr('Mandati'), element: <MandatesPage /> },
         { to: '/fornitori/accessi', label: tr('I miei accessi'), element: <AccessPage />, ...portalPage }
       ]

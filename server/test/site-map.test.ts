@@ -50,12 +50,12 @@ const ROOTS = new RegExp(`^/(${[...new Set([...fixed.map((a) => a.split('/')[1])
 test('elenco: gli indirizzi della mappa del sito, senza doppioni', () => {
   assert.ok(fixed.length > 35, `indirizzi trovati: ${fixed.length}`);
   assert.deepEqual(CLIENT_TABS, ['anagrafica', 'utenze', 'pratiche', 'cronologia', 'allegati']);
-  assert.deepEqual(AGENCY_TABS, ['provvigioni', 'regole', 'documenti', 'accesso']);
+  assert.deepEqual(AGENCY_TABS, ['accesso', 'provvigioni', 'regole', 'documenti']);
   const chosen = ['/', '/clienti', '/clienti/mappa', '/clienti/da-sistemare', '/pratiche', '/pratiche/scadenze', '/pratiche/portale', '/provvigioni', '/provvigioni/riepilogo', '/provvigioni/piani',
     '/offerte', '/offerte/verifica', '/offerte/moduli', '/fornitori', '/fornitori/agenzie', '/fornitori/mandati', '/fornitori/accessi',
     ...['profilo', 'azienda', 'utenti', 'dati', 'moduli', 'informazioni'].map((p) => `/impostazioni/${p}`)];
   assert.deepEqual(chosen.filter((a) => !fixed.includes(a)), []);
-  assert.deepEqual(['/affiliazioni', '/da-sanare', '/mappa', '/pratiche/contratti', '/mandati/portali', '/strumenti/importa'].filter(exists), [], 'gli indirizzi vecchi non ci sono');
+  assert.deepEqual(['/affiliazioni', '/da-sanare', '/mappa', '/pratiche/contratti', '/mandati/portali', '/strumenti/importa', '/fornitori/regole', '/fornitori/agenzie/cifre'].filter(exists), [], 'gli indirizzi vecchi non ci sono');
 });
 
 test('le prove nel browser aprono ogni pagina dell\'elenco', () => {

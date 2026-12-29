@@ -69,7 +69,7 @@ function FileRow({ file, canEdit, onChanged }: { file: RecordFile; canEdit: bool
 }
 
 /** Documenti di un mandato, di un'agenzia o di un fornitore; con una scadenza compaiono in Oggi e in Scadenze. */
-export function RecordFiles({ owner, ownerId, canEdit }: { owner: RecordOwner; ownerId: number; canEdit: boolean }) {
+export function RecordFiles({ owner, ownerId, canEdit, title = tr('Documenti') }: { owner: RecordOwner; ownerId: number; canEdit: boolean; title?: string }) {
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<RecordFile[] | null>(null);
@@ -101,7 +101,7 @@ export function RecordFiles({ owner, ownerId, canEdit }: { owner: RecordOwner; o
   return (
     <div className="rounded-md border border-line bg-head p-3 text-xs space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-semibold text-slate-700 inline-flex items-center gap-1"><Paperclip className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Documenti')}</span>
+        <span className="font-semibold text-slate-700 inline-flex items-center gap-1"><Paperclip className="w-3.5 h-3.5" aria-hidden="true" /> {title}</span>
         {canEdit && (
           <>
             <Button disabled={busy} onClick={() => input.current?.click()} size="xs"><Upload className="w-3.5 h-3.5" aria-hidden="true" /> {busy ? tr('Caricamento…') : tr('Carica')}</Button>
@@ -118,7 +118,7 @@ export function RecordFiles({ owner, ownerId, canEdit }: { owner: RecordOwner; o
   );
 }
 
-/** Gli stessi documenti nel pannello laterale, dagli elenchi di mandati e agenzie. */
+/** Gli stessi documenti nel pannello laterale, dall'elenco dei mandati. */
 export function RecordFilesPanel({ name, onClose, ...files }: { owner: RecordOwner; ownerId: number; canEdit: boolean; name: string; onClose: () => void }) {
   return (
     <SidePanel open title={tr('Documenti')} subtitle={name} onClose={onClose} footer={<Button onClick={onClose}>{tr('Chiudi')}</Button>}>

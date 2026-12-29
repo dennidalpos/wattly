@@ -1,17 +1,35 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, can } from '../../api/client';
+import type { RulesOrigin } from '../../components/suppliers/ModuleRules';
+import type { RuleSourcesInfo } from '../../components/suppliers/RuleSources';
 import { useAuth } from '../../context/AuthContext';
+import { usePortal } from '../../context/PortalContext';
+import type { SupplierAffiliation } from '../../lib/affiliations';
 import type { SupplierForm } from '../suppliers/forms';
 import { tr } from '../../i18n';
 
 /**
- * Dati della sezione Fornitori e agenzie, comuni alle sue pagine e alla barra dei passi.
+ * Dati della sezione Fornitori e agenzie, comuni alle sue pagine, alla pagina di un'agenzia e alla barra dei passi.
  * Ogni agente lavora con uno o più mandati: diretti con un fornitore, oppure tramite un'agenzia che offre
  * più fornitori e può avere un portale.
  */
 interface Sup { id: number; name: string; slug: string; mandateToConfigure?: boolean }
-/** Fornitore in catalogo; `canDelete`: l'utente li gestisce e nessuna pratica o mandato lo usa */
-export interface Supplier extends Sup, SupplierForm { canDelete: boolean }
+export interface SupplierMandate { status: 'ATTIVO' | 'NON_INIZIATO' | 'SOSPESO' | 'SCADUTO' | 'CESSATO'; agencyName: string | null; userName: string | null; startDate: string | null; endDate: string | null }
+export interface Supplier extends Sup, SupplierForm {
+  /** L'utente li gestisce e nessuna pratica o mandato lo usa */
+  canDelete: boolean;
+  /** Mandato registrato in Fornitori e agenzie → Mandati; null se non c'è */
+  mandate: SupplierMandate | null;
+  /** Fornitore precaricato per cui non è ancora stato registrato un mandato */
+  mandateToConfigure: boolean;
+  sources: RuleSourcesInfo;
+  /** Modulo da cui vengono le regole; null se scritte a mano o per chi non le gestisce */
+  rulesOrigin: RulesOrigin | null;
+  /** Agenzie e fornitori diretti che l'utente può leggere, con ciò che cambia rispetto a `rules`, che sono le regole generali */
+  affiliations: SupplierAffiliation[];
+  stats: { total: number; koCount: number; okCount: number };
+  cte?: { expired: number; expiring: number; total: number };
+}
 export interface MandateCode { id?: number; supplierId: number | null; supplierName?: string | null; code: string; notes?: string | null }
 export interface MandateLevel { supplierId: number | null; supplierName: string | null; level: string; validFrom: string | null }
 /** `suppliers` sono quelli da mostrare; `anySupplier` = l'agenzia non ha un elenco e li ammette tutti */
@@ -52,6 +70,7 @@ const Ctx = createContext<MandateData | null>(null);
 export function MandateDataProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const canAll = can(user, 'mandates.manage');
+  const { lastFinishedAt } = usePortal();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [mandates, setMandates] = useState<Mandate[]>([]);
@@ -75,7 +94,8 @@ export function MandateDataProvider({ children }: { children: React.ReactNode })
       setError('');
     } catch (e) { setError((e as Error).message); } finally { setLoading(false); }
   }, []);
-  useEffect(() => { void reload(); }, [reload]);
+  // Anche dopo ogni aggiornamento dal portale
+  useEffect(() => { void reload(); }, [reload, lastFinishedAt]);
   const addSupplier = useCallback(async (name: string) => {
     const { supplier } = await api<{ supplier: Sup }>('/api/suppliers', { method: 'POST', body: JSON.stringify({ name }) });
     setAdded((p) => [...p, supplier]);

@@ -31,7 +31,7 @@ function pdaSeller(agentId: number, opts: PdaContextOptions, contract: Row | und
     const ofContract = contract ? contractAffiliation(contract, agentId) : null;
     const own = agentAffiliations(agentId, slug);
     const asked = opts.affiliation && opts.affiliation !== ofContract?.key ? pdaAffiliations(agentId, slug, user).find((a) => a.key === opts.affiliation) : null;
-    if (asked === undefined) throw new HttpError(403, 'Affiliazione non disponibile per questo fornitore', { field: 'affiliation' });
+    if (asked === undefined) throw new HttpError(403, 'Agenzia o mandato diretto non disponibile per questo fornitore', { field: 'affiliation' });
     const used = asked || ofContract || (own.length === 1 ? own[0] : null);
     if (used) {
       const supplier = sqlite.prepare('SELECT id FROM suppliers WHERE slug = ?').get(slug) as { id: number } | undefined;

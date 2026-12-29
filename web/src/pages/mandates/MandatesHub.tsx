@@ -11,8 +11,8 @@ import { tr } from '../../i18n';
 
 /** Cosa si fa in ogni pagina, in parole semplici. */
 const INTRO: Record<string, string> = {
-  '/fornitori': tr('Inserisci i fornitori con cui lavori, diretti o tramite un\'agenzia: basta il nome. Le loro regole sono in Regole dei fornitori.'),
-  '/fornitori/agenzie': tr('Inserisci le agenzie con cui lavori e i fornitori che offrono. Se lavori solo in modo diretto con i fornitori, passa ai mandati.'),
+  '/fornitori': tr('Inserisci i fornitori con cui lavori, diretti o tramite un\'agenzia: basta il nome. Aprendone uno trovi recapiti, documenti e regole.'),
+  '/fornitori/agenzie': tr('Inserisci le agenzie con cui lavori e i fornitori che offrono: aprendone una trovi dati, cifre, mandati e regole. Se lavori solo in modo diretto con i fornitori, passa ai mandati.'),
   '/fornitori/mandati': tr('Un mandato dice con chi lavora un agente: tramite un\'agenzia o diretto con un fornitore. Ogni pratica si collega al suo mandato.'),
   '/fornitori/accessi': tr('Ogni agente collega qui il proprio accesso ai portali delle sue agenzie. Da quel momento stati, provvigioni e moduli arrivano da soli.')
 };
@@ -66,8 +66,6 @@ function MandateSteps({ title, tabs }: { title: string; tabs: HubTab[] }) {
     '/fornitori/mandati': { text: tr('Aggiungi un mandato'), cta: tr('Vai ai mandati') },
     '/fornitori/accessi': { text: tr('Collega il tuo accesso'), cta: tr('Vai ai miei accessi') }
   };
-  // Una pagina divisa in parti (es. le regole dei fornitori) resta sotto il suo passo
-  const current = [...steps].reverse().find((s) => pathname === s.to || pathname.startsWith(`${s.to}/`))?.key;
   const todo = steps.find((s) => s.state === 'todo');
   if (loading || !todo) {
     return (
@@ -79,7 +77,7 @@ function MandateSteps({ title, tabs }: { title: string; tabs: HubTab[] }) {
   }
   // Sulla pagina del passo da fare il pulsante è già lì
   const next = { text: NEXT[todo.key].text, cta: todo.to === pathname ? undefined : NEXT[todo.key].cta, key: todo.key, to: todo.to };
-  return <StepBar label={tr('Passi da seguire')} steps={steps} current={current} next={next} intro={INTRO[pathname]} />;
+  return <StepBar label={tr('Passi da seguire')} steps={steps} current={pathname} next={next} intro={INTRO[pathname]} />;
 }
 
 export function MandatesHub({ base, title, tabs }: { base: string; title: string; tabs: HubTab[] }) {

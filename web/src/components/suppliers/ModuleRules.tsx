@@ -23,7 +23,7 @@ const STATE = (o: RulesOrigin): string => ({
 })[o.state];
 
 /** Da dove vengono le regole e quali voci sono state cambiate a mano, con il ritorno al valore del modulo. */
-export function ModuleRules({ s, origin, onSaved }: { s: { id: number; rules: Record<string, unknown>; rulesVersion: string }; origin: RulesOrigin; onSaved: (id: number) => void }) {
+export function ModuleRules({ s, origin, onSaved }: { s: { id: number; rules: Record<string, unknown>; rulesVersion: string }; origin: RulesOrigin; onSaved: () => void }) {
   const confirm = useConfirm();
   const toast = useToast();
   const [busy, setBusy] = useState('');
@@ -41,7 +41,7 @@ export function ModuleRules({ s, origin, onSaved }: { s: { id: number; rules: Re
       toast.success(tr('Regole salvate.'));
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(''); }
     // Anche se il salvataggio è rifiutato: le regole possono essere cambiate intanto
-    onSaved(s.id);
+    onSaved();
   };
   return (
     <div className="space-y-2" data-rules-origin={origin.state}>

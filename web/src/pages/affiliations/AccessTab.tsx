@@ -1,28 +1,20 @@
-import React, { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
 import { can } from '../../api/client';
-import { EmailLink, PhoneLinks } from '../../components/records/ContactLinks';
 import { channelLabel } from '../../components/records/StatusBadge';
 import { useAuth } from '../../context/AuthContext';
 import { syncResultText, usePortal } from '../../context/PortalContext';
-import { buttonClass, CardHeader, cardClass, DataTable, EmptyState, LoadError, PageSkeleton, useDataTable, type DataColumn } from '../../components/ui';
+import { buttonClass, CardHeader, cardClass, DataTable, EmptyState, useDataTable, type DataColumn } from '../../components/ui';
 import { fmtDate, fmtDateTime } from '../../lib/format';
-import { MandateStatus, type Agency, type Mandate, type PortalOpt } from '../mandates/data';
-import { useLoaded, type AffiliationRow } from './data';
+import { MandateStatus, useMandateData, type Agency, type Mandate, type PortalOpt } from '../mandates/data';
+import { AgencyDetails, Lines } from './AgencyDetails';
+import type { AffiliationRow } from './data';
 import { isWebAddress } from '@shared/validators';
 import { tr } from '../../i18n';
 
 type Col = 'agent' | 'label' | 'status' | 'period' | 'code' | 'level' | 'portal';
 const levelsText = (m: Mandate) => m.levels.map((l) => [l.level, l.supplierName && `(${l.supplierName})`, l.validFrom && tr('dal {{date}}', { date: fmtDate(l.validFrom) })].filter(Boolean).join(' ')).join(', ');
-
-function Lines({ rows }: { rows: Array<[string, React.ReactNode]> }) {
-  return (
-    <dl className="grid items-baseline grid-cols-[minmax(7rem,auto)_1fr] gap-x-3 gap-y-1.5 p-4">
-      {rows.map(([label, value]) => <React.Fragment key={label}><dt className="text-muted">{label}</dt><dd className="min-w-0 text-slate-800 wrap-anywhere">{value || '—'}</dd></React.Fragment>)}
-    </dl>
-  );
-}
 
 /** Il portale dell'agenzia e com'è collegato l'utente: nome utente e password restano in I miei accessi. */
 function PortalCard({ agency, portal }: { agency: Agency; portal?: PortalOpt }) {
@@ -41,22 +33,21 @@ function PortalCard({ agency, portal }: { agency: Agency; portal?: PortalOpt }) 
           ...(linked ? [
             [tr('Ultimo aggiornamento'), fmtDateTime(p!.account!.lastSyncAt)],
             [tr('Esito'), syncResultText(p!.account!.lastSyncStatus)]
-          ] as Array<[string, React.ReactNode]> : [])
+          ] as Array<[string, ReactNode]> : [])
         ]} />
       )}
     </section>
   );
 }
 
-/** Con chi si lavora in un'affiliazione: recapiti dell'agenzia, mandati e portale. Gli altri agenti li vede solo chi gestisce i mandati. */
-export function AccessTab({ a }: { a: AffiliationRow }) {
+/** Dati dell'agenzia, il suo portale e i mandati; per i fornitori diretti solo i mandati. Gli altri agenti li vede solo chi gestisce i mandati. */
+export function AccessTab({ a, agency }: { a: AffiliationRow; agency?: Agency }) {
   const { user } = useAuth();
   const canAll = can(user, 'mandates.manage');
   const { hasPortals } = usePortal();
-  const mandates = useLoaded<{ mandates: Mandate[] }>('/api/mandates', a.key);
-  const agencies = useLoaded<{ agencies: Agency[]; portals: PortalOpt[] }>('/api/mandates/agencies', a.key);
+  const { mandates, portals } = useMandateData();
   const agencyId = a.kind === 'agenzia' ? Number(a.key.slice(2)) : null;
-  const rows = useMemo(() => (mandates.data?.mandates || []).filter((m) => (agencyId === null ? m.kind === 'DIRETTO' : m.agencyId === agencyId)), [mandates.data, agencyId]);
+  const rows = useMemo(() => mandates.filter((m) => (agencyId === null ? m.kind === 'DIRETTO' : m.agencyId === agencyId)), [mandates, agencyId]);
   const columns = useMemo<DataColumn<Mandate, Col>[]>(() => [
     ...(canAll ? [{ key: 'agent' as const, label: tr('Agente'), className: 'font-medium', sortValue: (m: Mandate) => m.userName || '', render: (m: Mandate) => m.userName }] : []),
     { key: 'label', label: tr('Mandato'), primary: true, required: true, className: 'font-semibold text-slate-900 wrap-anywhere min-w-32', sortValue: (m) => m.label, render: (m) => channelLabel(m.label) },
@@ -67,31 +58,18 @@ export function AccessTab({ a }: { a: AffiliationRow }) {
     ...(agencyId !== null && hasPortals ? [{ key: 'portal' as const, label: tr('Portale'), render: (m: Mandate) => (m.portalSync ? (m.portalLinked ? tr('Portale collegato') : tr('Portale non collegato')) : '—') }] : [])
   ], [canAll, agencyId, hasPortals]);
   const table = useDataTable({ rows, columns, rowKey: (m) => m.id, defaultSort: { key: canAll ? 'agent' : 'label' } });
-  const error = mandates.error || agencies.error;
-  if (error) return <LoadError message={error} onRetry={() => { mandates.load(); agencies.load(); }} />;
-  if (!mandates.data || !agencies.data) return <PageSkeleton />;
-  const agency = agencies.data.agencies.find((x) => x.id === agencyId);
   return (
     <div className="space-y-4 text-xs">
       {agency && (
         <div className="grid items-start gap-4 lg:grid-cols-2 *:min-w-0">
-          <section className={cardClass}>
-            <CardHeader title={tr('Contatti dell\'agenzia')} actions={<Link to="/fornitori/agenzie" className={buttonClass('secondary', 'sm')}>{tr('Apri Agenzie')}</Link>} />
-            <Lines rows={[
-              [tr('Referente'), agency.referente],
-              [tr('Telefono'), agency.telefono && <PhoneLinks value={agency.telefono} />],
-              [tr('Email'), agency.email && <EmailLink value={agency.email} />],
-              [tr('Partita IVA'), agency.partitaIva],
-              ...(agency.active ? [] : [[tr('Stato'), tr('non attiva')] as [string, React.ReactNode]])
-            ]} />
-          </section>
-          {hasPortals && <PortalCard agency={agency} portal={agencies.data.portals.find((x) => x.id === agency.portalId)} />}
+          <AgencyDetails agency={agency} />
+          {hasPortals && <PortalCard agency={agency} portal={portals.find((x) => x.id === agency.portalId)} />}
         </div>
       )}
       <section className={`${cardClass} overflow-hidden`}>
         <CardHeader title={canAll ? tr('Mandati degli agenti') : tr('I miei mandati')} count={rows.length} actions={<Link to="/fornitori/mandati" className={buttonClass('secondary', 'sm')}>{tr('Apri i mandati')}</Link>} />
         <DataTable table={table} scroll={false} caption={tr('Mandati')}
-          empty={<EmptyState title={tr('Nessun mandato')} description={canAll ? tr('Nessun agente ha un mandato con questa affiliazione.') : tr('Non hai un mandato con questa affiliazione.')} />} />
+          empty={<EmptyState title={tr('Nessun mandato')} description={agencyId !== null ? (canAll ? tr('Nessun agente ha un mandato con questa agenzia.') : tr('Non hai un mandato con questa agenzia.')) : canAll ? tr('Nessun agente ha un mandato diretto.') : tr('Non hai un mandato diretto.')} />} />
       </section>
     </div>
   );

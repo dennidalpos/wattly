@@ -80,6 +80,10 @@ try {
   letter.append('expiryDate', localDay(15));
   letter.append('files', new Blob(['%PDF-1.4']), 'lettera.pdf');
   await U2.call('POST', `/api/record-files?owner=mandate&ownerId=${mandate.id}`, letter);
+  const list = new FormData();
+  list.append('expiryDate', localDay(16));
+  list.append('files', new Blob(['%PDF-1.4']), 'listino.pdf');
+  await U2.call('POST', `/api/record-files?owner=agency&ownerId=${agency.id}`, list);
 
   // Spento di partenza, solo per chi gestisce le impostazioni
   const first = (await A.call('GET', '/api/reminders')).body;
@@ -103,7 +107,7 @@ try {
   const run = await A.call('POST', '/api/reminders/run');
   const m1 = inbox.find((m) => m.to === 'uno@example.com');
   const m2 = inbox.find((m) => m.to === 'due@example.com');
-  check(run.status === 200 && inbox.length === 2 && run.body.sent === 2 && run.body.items === 7, 'una email per agente', JSON.stringify(run.body));
+  check(run.status === 200 && inbox.length === 2 && run.body.sent === 2 && run.body.items === 8, 'una email per agente', JSON.stringify(run.body));
   check(run.body.withoutEmail.join() === 'Agente tre', 'agente senza email segnalato', JSON.stringify(run.body.withoutEmail));
   const t1 = m1 ? text(m1) : '';
   check(/CLIENTE <VICINO>/.test(t1) && /MEDIO/.test(t1) && /CLIENTE DOCUMENTO/.test(t1) && !/LONTANO|SCADUTO|DI DUE/.test(t1), 'solo le proprie scadenze entro 120 giorni', t1.slice(0, 400));
@@ -111,9 +115,10 @@ try {
   check(/CLIENTE &#60;VICINO&#62;/.test(t1) && t1.includes(`http://wattly.example.com:3000/clienti/${near.cl.id}`), 'nome reso sicuro e collegamento alla scheda');
   check(m2 && /DI DUE/.test(text(m2)) && !/VICINO/.test(text(m2)), 'il secondo agente vede solo i suoi');
   check(m2 && /Fine del mandato/.test(text(m2)) && /lettera\.pdf/.test(text(m2)) && text(m2).includes('http://wattly.example.com:3000/fornitori/mandati') && !/Fine del mandato/.test(t1), 'mandato e suo documento in scadenza: solo al loro agente');
+  check(m2 && /listino\.pdf/.test(text(m2)) && text(m2).includes(`http://wattly.example.com:3000/fornitori/agenzie/a:${agency.id}/documenti`), 'documento di un\'agenzia in scadenza: il collegamento apre i suoi documenti');
   // Un indirizzo che non esiste più aprirebbe «Pagina non trovata»: si guardano tutti quelli scritti nelle email
   const links = inbox.flatMap((m) => [...text(m).matchAll(/http:\/\/wattly\.example\.com:3000(\/[^\s"<?&]*)/g)].map((x) => x[1]));
-  const lost = links.filter((x) => !PAGES.includes(x) && !/^\/clienti\/\d+(\/(utenze|pratiche|cronologia|allegati))?$/.test(x));
+  const lost = links.filter((x) => !PAGES.includes(x) && !/^\/clienti\/\d+(\/(utenze|pratiche|cronologia|allegati))?$|^\/fornitori\/agenzie\/a:\d+\/documenti$/.test(x));
   check(links.length > 3 && lost.length === 0, 'collegamenti delle email: tutti a pagine che ci sono', lost.join(', ') || String(links.length));
 
   // Nessuna ripetizione; una data cambiata riparte

@@ -375,7 +375,7 @@ export function PdaPage() {
                   </div>
                 )}
                 {affiliations.length > 1 && (
-                  <Field label={tr('Affiliazione')} className="max-w-xl py-1"
+                  <Field label={tr('Agenzia o fornitori diretti')} className="max-w-xl py-1"
                     hint={<>{usedAffiliation && usedAffiliation === ofContract?.affiliation?.key && <span className="block break-words text-slate-700">{tr('Della pratica: {{name}}', { name: affiliationName(ofContract.affiliation) })}</span>}{tr('Nome dell\'agenzia e codice agente stampati sulla PDA.')}</>}>
                     <Select value={usedAffiliation} onChange={(e) => setAffiliation({ scope: `${clientId} ${supplierSlug}`, key: e.target.value })}>
                       {!ofContract && <option value="">{tr('— scegli —')}</option>}

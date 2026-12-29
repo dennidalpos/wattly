@@ -160,7 +160,7 @@ export function StatusImportPanel({ affiliation, busy, setBusy }: { affiliation:
     if (!preview) return;
     const ok = await confirm({
       title: tr('Aggiornare le pratiche?'),
-      message: tr('{{v}} da aggiornare, con {{statusChanges}} cambi di stato; {{skipped}} righe non applicate.\nColonne e stati scelti si ricordano per questa affiliazione, per tutti gli utenti.', { v: countContracts(preview.updated), statusChanges: preview.statusChanges, skipped: preview.skipped }),
+      message: tr('{{v}} da aggiornare, con {{statusChanges}} cambi di stato; {{skipped}} righe non applicate.\nColonne e stati scelti si ricordano per i file con la stessa provenienza, per tutti gli utenti.', { v: countContracts(preview.updated), statusChanges: preview.statusChanges, skipped: preview.skipped }),
       confirmLabel: tr('Aggiorna')
     });
     if (!ok) return;

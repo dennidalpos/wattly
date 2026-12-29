@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import { usePortal } from '../../context/PortalContext';
 import type { ScopeChoice } from '../../context/ScopeContext';
+import type { Agency } from '../mandates/data';
 
 export interface CommissionFigure { amount: number; rows: number }
 /** `contracts` = pratiche in archivio; gli importi contano anche le righe del solo portale. */
@@ -14,6 +15,16 @@ export interface AffiliationRow extends ScopeChoice {
   anySupplier: boolean;
 }
 interface AffiliationsData { total: Figures; affiliations: AffiliationRow[] }
+
+/** Agenzia di una voce; nessuna per i fornitori diretti e le altre provenienze. */
+export const agencyOf = (key: string, agencies: Agency[]) => agencies.find((x) => key === `a:${x.id}`);
+
+const NOTHING: CommissionFigure = { amount: 0, rows: 0 };
+/** Voce di un'agenzia con cui l'utente non ha pratiche né mandati: tutte le cifre a zero. */
+export const agencyRow = (x: Agency): AffiliationRow => ({
+  key: `a:${x.id}`, kind: 'agenzia', name: x.name, portal: x.portalName, suppliers: x.suppliers, anySupplier: x.anySupplier,
+  figures: { contracts: 0, paid: NOTHING, toInvoice: NOTHING, inProgress: NOTHING, ko: NOTHING, reversed: { ...NOTHING, last: null } }
+});
 
 /** Dati di una pagina, riletti dopo ogni aggiornamento dal portale. Con `origin` la richiesta vale per quell'affiliazione, qualunque sia la scelta nella barra in alto. */
 export function useLoaded<T>(url: string, origin?: string) {

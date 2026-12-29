@@ -15,7 +15,7 @@ type Rules = Record<string, unknown>;
 export interface SupplierForm { id: number; name: string; partitaIva: string | null; referente: string | null; email: string | null; pec: string | null; telefono: string | null; notes: string | null; rules: Rules; /** Impronta delle regole lette: si rimanda salvando */ rulesVersion: string }
 
 /** Nuovo fornitore o dati di quello scelto. */
-export function SupplierPanel({ s, onClose, onSaved }: { s: SupplierForm | null; onClose: () => void; onSaved: (id: number) => void }) {
+export function SupplierPanel({ s, onClose, onSaved }: { s: SupplierForm | null; onClose: () => void; /** `slug` = nome breve del fornitore salvato */ onSaved: (slug: string) => void }) {
   const toast = useToast();
   const [f, setF] = useState({ name: s?.name || '', partitaIva: s?.partitaIva || '', referente: s?.referente || '', email: s?.email || '', pec: s?.pec || '', telefono: s?.telefono || '', notes: s?.notes || '' });
   const [err, setErr] = useState<FieldError | null>(null);
@@ -28,11 +28,11 @@ export function SupplierPanel({ s, onClose, onSaved }: { s: SupplierForm | null;
     e.preventDefault();
     setBusy(true); setErr(null);
     try {
-      const r = await api<{ supplier: { id: number }; existing?: boolean }>(s ? `/api/suppliers/${s.id}` : '/api/suppliers', { method: s ? 'PUT' : 'POST', body: JSON.stringify(f) });
+      const r = await api<{ supplier: { slug: string }; existing?: boolean }>(s ? `/api/suppliers/${s.id}` : '/api/suppliers', { method: s ? 'PUT' : 'POST', body: JSON.stringify(f) });
       if (r.existing) { setErr({ field: 'name', text: tr('Questo fornitore c\'è già.') }); return; }
       markSaved();
       toast.success(tr('Fornitore salvato.'));
-      onSaved(r.supplier.id);
+      onSaved(r.supplier.slug);
       onClose();
     } catch (e2) { setErr(fieldErrorOf(e2)); } finally { setBusy(false); }
   };
@@ -50,7 +50,7 @@ export function SupplierPanel({ s, onClose, onSaved }: { s: SupplierForm | null;
         <Field label={tr('Email')} error={errOf('email')}>{input('email', EXAMPLE.email)}</Field>
         <Field label={tr('PEC')} error={errOf('pec')}>{input('pec', EXAMPLE.pec)}</Field>
         <Field className="col-span-2" label={tr('Note')}><Textarea rows={3} placeholder={EXAMPLE.note} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
-        {!s && <p className="col-span-2 text-muted">{tr('Un fornitore nuovo nasce senza limiti: le sue regole si scrivono in Fornitori → Regole dei fornitori.')}</p>}
+        {!s && <p className="col-span-2 text-muted">{tr('Un fornitore nuovo nasce senza limiti: le sue regole si scrivono nella sua pagina, con «Modifica regole».')}</p>}
         {err && !['name', 'partitaIva', 'referente', 'telefono', 'email', 'pec'].includes(err.field) && <p role="alert" className="col-span-2 text-rose-700 font-medium">{err.text}</p>}
       </form>
     </SidePanel>
@@ -96,7 +96,7 @@ function RuleInput({ name, field, value, error, onChange }: { name: string; fiel
  * Regole del fornitore: le stesse voci lette nella pagina e usate da «Verifica regole». Con un'affiliazione si parte dalle regole che
  * valgono per lei e si salvano solo le voci diverse da quelle generali, più quelle già fissate per lei e non toccate.
  */
-export function RulesPanel({ s, affiliation, onClose, onSaved }: { s: SupplierForm; affiliation?: SupplierAffiliation | null; onClose: () => void; onSaved: (id: number) => void }) {
+export function RulesPanel({ s, affiliation, onClose, onSaved }: { s: SupplierForm; affiliation?: SupplierAffiliation | null; onClose: () => void; onSaved: () => void }) {
   const toast = useToast();
   const [f, setF] = useState<Rules>(() => toForm(affiliation ? withDifferences(s.rules, affiliation.differences) : s.rules));
   /** Voci già fissate per l'affiliazione: restano anche se oggi uguali alle generali, finché non si torna alla regola generale */
@@ -118,13 +118,13 @@ export function RulesPanel({ s, affiliation, onClose, onSaved }: { s: SupplierFo
       await api(`/api/suppliers/${s.id}${affiliation ? `/affiliations/${encodeURIComponent(affiliation.key)}` : ''}`, { method: 'PUT', body: JSON.stringify({ rules, rulesVersion: (affiliation || s).rulesVersion }) });
       markSaved();
       toast.success(tr('Regole salvate.'));
-      onSaved(s.id);
+      onSaved();
       onClose();
     } catch (e2) {
       const fe = fieldErrorOf(e2);
       toast.error(fe.text);
       // Cambiate intanto da un altro: il pannello parte da regole vecchie, si chiude e la pagina rilegge quelle di adesso
-      if (e2 instanceof ApiError && e2.data.code === 'REGOLE_CAMBIATE') { markSaved(); onSaved(s.id); onClose(); return; }
+      if (e2 instanceof ApiError && e2.data.code === 'REGOLE_CAMBIATE') { markSaved(); onSaved(); onClose(); return; }
       setErr(fe);
     } finally { setBusy(false); }
   };
@@ -151,7 +151,7 @@ export function RulesPanel({ s, affiliation, onClose, onSaved }: { s: SupplierFo
                     <div className={`mt-1 border-l-2 pl-2 ${k in changed ? 'border-amber-400 text-amber-900' : 'border-slate-400 text-slate-700'}`}>
                       <p className="break-words">{k in changed
                         ? <><b>{tr('Diversa.')}</b> {tr('Regola generale: {{value}}', { value: ruleText(k, s.rules[k]) })}</>
-                        : <><b>{tr('Fissata per questa affiliazione.')}</b> {tr('Oggi è uguale alla regola generale: resta così anche se quella cambia.')}</>}</p>
+                        : <><b>{affiliation!.key === 'diretti' ? tr('Fissata per i fornitori diretti.') : tr('Fissata per questa agenzia.')}</b> {tr('Oggi è uguale alla regola generale: resta così anche se quella cambia.')}</>}</p>
                       {(field.kind === 'list' || field.kind === 'choices') && <p>{tr('Vale tutto l\'elenco: ciò che si aggiunge a quello generale non arriva qui.')}</p>}
                       <Button variant="link" className="text-xs" aria-label={tr('Torna alla regola generale: {{rule}}', { rule: RULE_LABELS[k] || k })}
                         onClick={(e) => {
@@ -201,7 +201,7 @@ export function SupplierContacts({ s }: { s: Pick<SupplierForm, 'partitaIva' | '
 }
 
 /** Unisce un doppione al fornitore da tenere. */
-export function MergePanel({ s, others, onClose, onSaved }: { s: SupplierForm; others: Array<{ id: number; name: string }>; onClose: () => void; onSaved: (id: number) => void }) {
+export function MergePanel({ s, others, onClose, onSaved }: { s: SupplierForm; others: Array<{ id: number; name: string; slug: string }>; onClose: () => void; /** `slug` = nome breve del fornitore che resta */ onSaved: (slug: string) => void }) {
   const toast = useToast();
   const confirm = useConfirm();
   const [target, setTarget] = useState('');
@@ -217,7 +217,7 @@ export function MergePanel({ s, others, onClose, onSaved }: { s: SupplierForm; o
       toast.success(tr('Fornitori uniti.'));
       // Il logo passa al fornitore che resta
       void reloadSupplierLogos();
-      onSaved(to.id);
+      onSaved(to.slug);
       onClose();
     } catch (e2) { toast.error((e2 as Error).message); } finally { setBusy(false); }
   };

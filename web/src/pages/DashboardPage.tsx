@@ -59,7 +59,7 @@ function AffiliationTotals() {
   if (data && rows.length === 0) return null;
   return (
     <section className={`${cardClass} overflow-hidden`}>
-      <CardHeader title={tr('Totali per agenzia')} actions={<Link to="/fornitori/agenzie/cifre" className={buttonClass('secondary', 'sm')}>{tr('Apri le cifre per agenzia')}</Link>} />
+      <CardHeader title={tr('Totali per agenzia')} actions={<Link to="/fornitori/agenzie" className={buttonClass('secondary', 'sm')}>{tr('Apri Agenzie')}</Link>} />
       <DataTable table={table} loading={!data} scroll={false} caption={tr('Totali per agenzia')} />
     </section>
   );

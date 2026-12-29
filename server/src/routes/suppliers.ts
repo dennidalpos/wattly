@@ -144,7 +144,7 @@ suppliersRouter.delete('/logo/:slug', requirePermission('suppliers.manage'), (re
 
 /**
  * Nuovo fornitore (lotto v7): qualsiasi utente può aggiungerlo per un mandato diretto o per un'agenzia.
- * Nasce con regole "tutto ammesso" da completare in Regole mandanti; se il nome esiste già restituisce quello.
+ * Nasce con regole "tutto ammesso" da completare nella sua pagina; se il nome esiste già restituisce quello.
  */
 suppliersRouter.post('/', (req, res) => {
   const name = String(req.body?.name || '').trim().replace(/\s+/g, ' ');

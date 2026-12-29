@@ -78,11 +78,11 @@ export function ScopeMenu() {
 /** Pagine in cui la scelta filtra i dati. */
 const SCOPED = ['/', '/clienti/da-sistemare', '/pratiche', '/pratiche/scadenze', '/pratiche/portale', '/provvigioni', '/provvigioni/riepilogo', '/offerte', '/impostazioni/dati/esporta'];
 
-/** In cima alle pagine filtrate: cosa si sta vedendo e come tornare a vedere tutto. Le cifre per agenzia non seguono la scelta, e lo dicono. */
+/** In cima alle pagine filtrate: cosa si sta vedendo e come tornare a vedere tutto. Le agenzie con le loro cifre non seguono la scelta, e lo dicono. */
 export function ScopeNotice({ pathname }: { pathname: string }) {
   const { scope, choices, choose } = useScope();
-  const all = pathname === '/fornitori/agenzie/cifre';
-  const space = all ? undefined : matchPath('/fornitori/agenzie/:key/*', pathname)?.params.key;
+  const all = pathname === '/fornitori/agenzie';
+  const space = matchPath('/fornitori/agenzie/:key/*', pathname)?.params.key;
   const everything = all || (space !== undefined && space !== scope);
   if (!scope || !(everything || SCOPED.includes(pathname))) return null;
   const c = choices.find((x) => x.key === scope);

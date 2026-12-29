@@ -17,7 +17,7 @@ export const PAGES = [
   '/pratiche', '/pratiche/scadenze', '/pratiche/portale',
   '/provvigioni', '/provvigioni/riepilogo', '/provvigioni/piani', '/provvigioni/piani/portale',
   '/offerte', '/offerte/verifica', '/offerte/moduli', '/offerte/moduli/scheda',
-  '/fornitori', '/fornitori/regole', '/fornitori/agenzie', '/fornitori/agenzie/cifre', '/fornitori/mandati', '/fornitori/accessi',
+  '/fornitori', '/fornitori/agenzie', '/fornitori/mandati', '/fornitori/accessi',
   '/impostazioni/profilo', '/impostazioni/profilo/preferenze', '/impostazioni/azienda', '/impostazioni/azienda/modelli', '/impostazioni/azienda/avvisi',
   '/impostazioni/utenti', '/impostazioni/utenti/ruoli', '/impostazioni/utenti/passaggio',
   '/impostazioni/dati/copie', '/impostazioni/dati/importa', '/impostazioni/dati/stati', '/impostazioni/dati/esporta', '/impostazioni/dati/registro',

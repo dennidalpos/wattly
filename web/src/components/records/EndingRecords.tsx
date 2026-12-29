@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { agencyPage } from '../../lib/affiliations';
 import { fmtDate } from '../../lib/format';
 import { tr } from '../../i18n';
 import { localDay } from '@shared/local-day';
@@ -9,13 +10,17 @@ export interface EndingRecordsData {
   recordFiles?: Array<{ id: number; name: string; owner: string; kind: 'mandate' | 'agency' | 'supplier'; ownerId: number; expiryDate: string }>;
 }
 
-const PAGE = { mandate: '/fornitori/mandati', agency: '/fornitori/agenzie', supplier: '/fornitori/regole' };
+const PAGE = {
+  mandate: () => '/fornitori/mandati',
+  agency: (id: number) => `${agencyPage(`a:${id}`)}/documenti`,
+  supplier: (id: number) => `/fornitori?fornitore=${id}`
+};
 
 /** Mandati che finiscono e loro documenti in scadenza: compare solo se ce ne sono. */
 export function EndingRecords({ mandates = [], recordFiles = [] }: EndingRecordsData) {
   const rows = [
-    ...mandates.map((m) => ({ key: `m${m.id}`, to: PAGE.mandate, title: m.label, meta: [tr('Fine del mandato'), m.userName].filter(Boolean).join(' · '), date: m.endDate })),
-    ...recordFiles.map((f) => ({ key: `f${f.id}`, to: f.kind === 'supplier' ? `${PAGE.supplier}?fornitore=${f.ownerId}` : PAGE[f.kind], title: f.name, meta: tr('Documento di {{name}}', { name: f.owner }), date: f.expiryDate }))
+    ...mandates.map((m) => ({ key: `m${m.id}`, to: PAGE.mandate(), title: m.label, meta: [tr('Fine del mandato'), m.userName].filter(Boolean).join(' · '), date: m.endDate })),
+    ...recordFiles.map((f) => ({ key: `f${f.id}`, to: PAGE[f.kind](f.ownerId), title: f.name, meta: tr('Documento di {{name}}', { name: f.owner }), date: f.expiryDate }))
   ].sort((a, b) => a.date.localeCompare(b.date));
   if (rows.length === 0) return null;
   const today = localDay();

@@ -8,7 +8,7 @@ import { Button, Field, Input, Notice, SidePanel, useToast } from '../ui';
 import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
 
-/** Logo del fornitore in Regole dei fornitori: dal sito del fornitore, caricato a mano, tolto. Quello automatico viene prima. */
+/** Logo del fornitore, nella sua pagina: dal sito del fornitore, caricato a mano, tolto. Quello automatico viene prima. */
 export function SupplierLogoEditor({ slug, name }: { slug: string; name: string }) {
   const logo = useSupplierLogo({ slug });
   const { hasPortals } = usePortal();

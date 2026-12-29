@@ -693,7 +693,7 @@ try {
           }))))`));
         }
         const who = type === 'PRIVATE' ? 'privato' : 'azienda';
-        check(seen.every((x) => x.over <= 0), `nuovo cliente da documento, ${who}: nessuno scorrimento di lato a 390, 768, 1024, 1280 e 1440 px`, JSON.stringify(seen));
+        check(seen.every((x) => x.over <= 0), `nuovo cliente da documento, ${who}: nessuno scorrimento di lato a 375, 768, 1024, 1280 e 1440 px`, JSON.stringify(seen));
         check(seen[0].narrowest >= 120, `nuovo cliente da documento, ${who}: al telefono i campi dell'anagrafica sono larghi almeno 120 px`, String(seen[0].narrowest));
         check(seen[0].code >= 200, `nuovo cliente da documento, ${who}: al telefono il codice POD o PDR ha una riga intera`, String(seen[0].code));
       }
@@ -824,7 +824,7 @@ try {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'statifile', PASSWORD);
       await p.goto(`${srv.base}/impostazioni/dati/stati`);
-      await p.until("__t.field('Affiliazione da cui viene il file')?.value === 'diretti'", 'affiliazione unica già scelta');
+      await p.until("__t.field('Agenzia o fornitori diretti da cui viene il file')?.value === 'diretti'", 'affiliazione unica già scelta');
       await p.upload('main input[type=file]', [file]);
       await p.see('Stati ancora da scegliere: 1');
       check(await p.eval("__t.field('Codice pratica / contratto').value === '0' && __t.field('Stato').value === '1' && __t.field('«KO» (1 righe)').value === 'KO' && __t.field('«Liquidata» (2 righe)').value === '' && __t.button('1. Simula').disabled"),
@@ -870,16 +870,16 @@ try {
         };
       })()` });
       await p.goto(`${srv.base}/impostazioni/dati/stati`);
-      await p.until("!!__t.field('Affiliazione da cui viene il file')", 'scelta dell\'affiliazione');
+      await p.until("!!__t.field('Agenzia o fornitori diretti da cui viene il file')", 'scelta dell\'affiliazione');
       check(await p.eval("!document.querySelector('main input[type=file]')"), 'stati da file: con più affiliazioni prima si sceglie');
-      await p.choose('Affiliazione da cui viene il file', 'a:77');
+      await p.choose('Agenzia o fornitori diretti da cui viene il file', 'a:77');
       await p.until("!!document.querySelector('main input[type=file]')", 'caricamento del file');
       await p.upload('main input[type=file]', [file]);
       await p.see('Import completato: 7 righe · 5 pratiche aggiornate · 1 nuove · 2 cambi di stato.');
       check(await p.eval("!!__t.link('Stato sul portale') && __t.text().includes('Da controllare: 3.') && [...document.querySelectorAll('main a')].some((x) => x.getAttribute('href') === '/pratiche/portale?gruppo=controllo')"), 'file letto dal modulo: righe da controllare, con il collegamento');
       check(await p.eval('window.__portal') === '77', 'stati da file: con il modulo acceso legge lui, come prima');
       // Mentre simula non si cambia niente: la risposta varrebbe per altre scelte
-      await p.choose('Affiliazione da cui viene il file', 'diretti');
+      await p.choose('Agenzia o fornitori diretti da cui viene il file', 'diretti');
       await p.until("!document.querySelector('main [role=status]')", 'altra affiliazione');
       await p.upload('main input[type=file]', [file]);
       await p.until("__t.field('«Liquidata» (2 righe)')?.value === 'PAGATO' && !__t.button('1. Simula').disabled", 'colonne lette');
@@ -890,14 +890,14 @@ try {
       await p.eval('window.__answer()');
       await p.until("!__t.button('2. Aggiorna le pratiche').disabled", 'simulazione finita');
       // Scelte cambiate a mano e non ancora usate: prima di cambiare affiliazione si chiede
-      await p.choose('Affiliazione da cui viene il file', 'a:77');
+      await p.choose('Agenzia o fornitori diretti da cui viene il file', 'a:77');
       await p.see('Modifiche non salvate');
       await p.click('button', 'Annulla');
       await p.until("!document.querySelector('dialog[open]')", 'domanda chiusa');
-      check(await p.eval("__t.field('Affiliazione da cui viene il file').value === 'diretti' && __t.field('«Liquidata» (2 righe)').value === 'DA_FATTURARE'"), 'stati da file: annullando restano affiliazione e scelte');
-      await p.choose('Affiliazione da cui viene il file', 'a:77');
+      check(await p.eval("__t.field('Agenzia o fornitori diretti da cui viene il file').value === 'diretti' && __t.field('«Liquidata» (2 righe)').value === 'DA_FATTURARE'"), 'stati da file: annullando restano affiliazione e scelte');
+      await p.choose('Agenzia o fornitori diretti da cui viene il file', 'a:77');
       await p.click('button', 'Esci senza salvare');
-      await p.until("!__t.field('Stato') && __t.field('Affiliazione da cui viene il file').value === 'a:77'", 'affiliazione cambiata');
+      await p.until("!__t.field('Stato') && __t.field('Agenzia o fornitori diretti da cui viene il file').value === 'a:77'", 'affiliazione cambiata');
       check(true, 'stati da file: confermando si cambia affiliazione');
       // La pratica pagata diventa KO: in Provvigioni è uno storno, con importo e data, e si corregge dalla pratica
       await S.call('PUT', `/api/contracts/${open}`, { status: 'KO' });
@@ -1274,7 +1274,7 @@ try {
       await p.until("location.pathname === '/clienti'", 'elenco dei clienti');
       check((await M.call('GET', `/api/clients/${id}`)).status === 404, 'cliente eliminato');
       // Fornitore: nuovo, regole, eliminato
-      await p.goto(`${srv.base}/fornitori/regole`);
+      await p.goto(`${srv.base}/fornitori`);
       await p.click('button', 'Nuovo fornitore');
       await p.fill('Nome', 'Fornitore Di Prova');
       await p.click('button', 'Salva fornitore');
@@ -1325,7 +1325,7 @@ try {
         check(await p.eval(`!__t.text().includes(${JSON.stringify(result)})`), `${label}: esito di una scelta cambiata intanto, non mostrato`);
       };
       // Regole di una sola affiliazione: si parte da quelle generali, le voci diverse lo dicono
-      await p.goto(`${srv.base}/fornitori/regole?fornitore=${sold.id}`);
+      await p.goto(`${srv.base}/fornitori?fornitore=${sold.id}`);
       const options = await p.eval("[...__t.field('Regole di').options].map((o) => o.text).join()");
       check(options === 'Generali,Agenzia Rossa,Agenzia Verde,Fornitori diretti', 'regole: scelta tra generali e affiliazioni', options);
       await p.choose('Regole di', `a:${agencies[0].id}`);
@@ -1346,6 +1346,11 @@ try {
       await p.see('Regola generale: 60');
       check(JSON.stringify(await differences()) === '{"maxAgeYears":75}', 'salvata solo la voce diversa', JSON.stringify(await differences()));
       check(await p.eval("[...document.querySelectorAll('main dd')].filter((d) => d.textContent.endsWith('diversa')).length === 1"), 'regole: la riga diversa lo dice a parole');
+      // La scelta resta nell'indirizzo: il collegamento apre le regole di quell'agenzia
+      const link = await p.eval('location.pathname + location.search');
+      check(link === `/fornitori?supplier=${sold.slug}&affiliazione=a%3A${agencies[0].id}`, 'regole di un\'agenzia: hanno il loro indirizzo', link);
+      await p.goto(srv.base + link);
+      check(await p.eval(`__t.field('Regole di').value === 'a:${agencies[0].id}' && __t.text().includes('oltre 75 anni')`), 'collegamento diretto: aperte le regole di quell\'agenzia');
       await p.choose('Regole di', '');
       await p.until("!__t.text().includes('Cosa cambia rispetto alle regole generali')", 'regole generali');
       check(await p.eval("__t.text().includes('oltre 60 anni') && !__t.text().includes('oltre 75 anni')"), 'le regole generali non cambiano');
@@ -1396,10 +1401,10 @@ try {
       // Verifica prima della firma: stessa scelta, solo perché le regole cambiano
       await p.goto(`${srv.base}/offerte/verifica?clientId=${old.id}`);
       await p.choose('Fornitore', String(sold.id));
-      await p.choose('Affiliazione', `a:${agencies[0].id}`);
+      await p.choose('Agenzia o fornitori diretti', `a:${agencies[0].id}`);
       await p.click('button', 'Verifica');
       await p.see('Regole di Agenzia Rossa');
-      await outdated('verifica prima della firma', '/validate-rules/', () => p.click('button', 'Verifica'), () => p.choose('Affiliazione', `a:${agencies[1].id}`), 'Regole di Agenzia');
+      await outdated('verifica prima della firma', '/validate-rules/', () => p.click('button', 'Verifica'), () => p.choose('Agenzia o fornitori diretti', `a:${agencies[1].id}`), 'Regole di Agenzia');
       // Zone proprie: la fonte è quella dell'unica affiliazione con cui vende l'utente, anche se può sceglierne altre
       const zoned = (await F.call('POST', '/api/suppliers', { name: 'Fornitore Con Zone' })).body.supplier;
       const blue = (await F.call('POST', '/api/mandates/agencies', { name: 'Agenzia Blu', supplierIds: [zoned.id] })).body.agency;
@@ -1415,21 +1420,21 @@ try {
       await p.click('button', 'Controlla');
       await p.see('Regole di Agenzia Blu');
       sources.push(await source());
-      await p.choose('Affiliazione', 'diretti');
+      await p.choose('Agenzia o fornitori diretti', 'diretti');
       sources.push(await source());
       check(sources.join(' ') === 'blu.xlsx blu.xlsx generale.xlsx', 'verifica: fonte delle zone usate davvero', sources.join(' '));
-      await outdated('comune o REMI', '/territorial-check/', () => p.click('button', 'Controlla'), () => p.choose('Affiliazione', `a:${blue.id}`), 'Regole di Fornitori diretti');
+      await outdated('comune o REMI', '/territorial-check/', () => p.click('button', 'Controlla'), () => p.choose('Agenzia o fornitori diretti', `a:${blue.id}`), 'Regole di Fornitori diretti');
       // La regola generale diventa uguale: la voce resta fissata, finché non si torna alla generale. Una voce di una versione futura non rompe la pagina
       await F.call('PUT', `/api/suppliers/${sold.id}`, { rules: { maxAgeYears: 75 } });
       db.prepare('UPDATE affiliation_supplier_rules SET rules_json = ? WHERE agency_id = ?').run('{"maxAgeYears":75,"voceFutura":1}', agencies[0].id);
       db.close();
-      await p.goto(`${srv.base}/fornitori/regole?fornitore=${sold.id}`);
+      await p.goto(`${srv.base}/fornitori?fornitore=${sold.id}`);
       await p.choose('Regole di', `a:${agencies[0].id}`);
       await p.see('Nessuna differenza: valgono le regole generali.');
       check(await p.eval("!__t.text().includes('con differenze') && ![...document.querySelectorAll('main dd')].some((d) => d.textContent.endsWith('diversa'))"), 'voce fissata ma uguale alla generale: nessun segno nella pagina');
       await p.click('button', 'Modifica regole');
       await openAll();
-      await p.see('Fissata per questa affiliazione.');
+      await p.see('Fissata per questa agenzia.');
       await p.fill('CAP esclusi', '46100');
       await p.see("Vale tutto l'elenco: ciò che si aggiunge a quello generale non arriva qui.");
       await p.click('button', 'Salva regole');
@@ -1439,12 +1444,12 @@ try {
       await p.click('button', 'Modifica regole');
       await openAll();
       await p.click('button', 'Torna alla regola generale: Età massima del cliente (anni)');
-      await p.until("!__t.text().includes('Fissata per questa affiliazione.')", 'voce non più fissata');
+      await p.until("!__t.text().includes('Fissata per questa agenzia.')", 'voce non più fissata');
       await p.click('button', 'Salva regole');
       await p.until("!document.querySelector('dialog[open]')", 'pannello chiuso');
       check(JSON.stringify(await differences()) === '{"excludedCaps":["46100"]}', 'tornata alla regola generale: la voce non è più fissata', JSON.stringify(await differences()));
       // Tutte le voci tornano generali
-      await p.goto(`${srv.base}/fornitori/regole?fornitore=${sold.id}`);
+      await p.goto(`${srv.base}/fornitori?fornitore=${sold.id}`);
       await p.choose('Regole di', `a:${agencies[0].id}`);
       await p.click('button', 'Modifica regole');
       await p.click('button', 'Torna a tutte le regole generali');
@@ -1454,7 +1459,7 @@ try {
       await p.goto(`${srv.base}/offerte/verifica?clientId=${old.id}`);
       await p.choose('Fornitore', String(sold.id));
       await p.settled();
-      check(await p.eval("!__t.field('Affiliazione')"), 'verifica: nessuna scelta se le regole sono uguali');
+      check(await p.eval("!__t.field('Agenzia o fornitori diretti')"), 'verifica: nessuna scelta se le regole sono uguali');
       check(p.errors.length === 0, 'affiliazioni: nessun errore JavaScript', p.errors[0]);
     }),
 
@@ -1529,11 +1534,16 @@ try {
       await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const real = window.fetch; window.__asked = []; window.fetch = (url, o) => { window.__asked.push([String(url?.url || url), o?.headers?.['X-Wattly-Scope'] || '']); return real(url, o); }; })()` });
       await p.signIn(srv.base, 'spazi', PASSWORD);
       await p.goto(`${srv.base}/fornitori/agenzie`);
-      await p.click('link', 'Cifre per agenzia');
       await p.see('Totale di tutte le agenzie');
-      check(await p.eval("document.querySelectorAll('main tbody tr').length") === 5 && await p.eval("__t.text().includes('Portale senza agenzia') && __t.text().includes('80,85')"), 'pagina Cifre per agenzia: cinque voci e il totale');
+      // L'elenco è di tutti: anche le agenzie con cui questo agente non ha niente, con le cifre a zero
+      const listed = await p.eval("[...document.querySelectorAll('main tbody tr')].map((r) => r.innerText.replace(/\\s+/g, ' '))");
+      const others = ['Fornitori diretti Tutti i mandati diretti', 'Portale Spaiato Portale senza agenzia', 'Senza mandato Pratiche da collegare a un mandato'];
+      check([nord.name, sud.name, empty.name, ...others].every((x) => listed.filter((r) => r.startsWith(x)).length === 1) && listed.find((r) => r.startsWith(empty.name)).includes('0,00') && await p.eval("__t.text().includes('80,85')"),
+        'pagina Agenzie: un solo elenco con le cifre, i fornitori diretti, le altre provenienze con la loro spiegazione e il totale', JSON.stringify(listed));
       await p.click('link', 'Fornitori diretti');
-      await p.until("location.pathname === '/fornitori/agenzie/diretti/provvigioni'", 'spazio aperto');
+      await p.until("location.pathname === '/fornitori/agenzie/diretti/accesso'", 'spazio aperto');
+      check(await p.eval("!__t.button('Modifica dati') && !__t.text().includes(\"Dati dell'agenzia\")"), 'fornitori diretti: nessun dato di un\'agenzia da modificare');
+      await p.click('link', 'Provvigioni e piani');
       await p.see('Offerta Spaziale');
       check(await p.eval("__t.text().includes('Spazio Due') && __t.text().includes('Spazio Tre') && !__t.text().includes('Spazio Uno')"), 'spazio: solo i fornitori di quella affiliazione');
       // Con un'altra scelta in alto le richieste valgono per lo spazio e la scelta salvata non cambia
@@ -1546,7 +1556,7 @@ try {
       await p.see('Regola generale: 60');
       await p.click('link', 'Apri le regole di Spazio Tre');
       await p.until("__t.field('Regole di')?.value === 'diretti'", 'regole aperte su quella affiliazione');
-      check(await p.eval("document.querySelector('main button[aria-current=true]')?.textContent.includes('Spazio Tre')"), 'spazio: il collegamento apre le regole del fornitore per quella affiliazione');
+      check(await p.eval("location.pathname === '/fornitori' && document.querySelector('main button[aria-current=true]')?.textContent.includes('Spazio Tre') && __t.text().includes('oltre 75 anni') && !__t.text().includes('oltre 60 anni')"), 'spazio: il collegamento apre le regole del fornitore per quella affiliazione');
       await p.goto(`${srv.base}/fornitori/agenzie/diretti/documenti`);
       check(/^diretti(,diretti)*$/.test(await asked('/api/modulistica')) && await p.eval("__t.text().includes('Nessun documento')"), 'spazio: documenti della sua affiliazione', await asked('/api/modulistica'));
       const saved = (await S.call('GET', '/api/preferences')).body;
@@ -1563,7 +1573,10 @@ try {
       await S.call('PUT', '/api/preferences/scope', { value: `a:${sud.id}` });
       await p.goto(`${srv.base}/fornitori/agenzie/p:${alone}`);
       check(await p.eval("__t.text().includes('Lo abbina l') && !__t.link('Vai alle agenzie')"), 'portale senza agenzia: chi non può abbinarlo sa a chi rivolgersi');
-      for (const key of [`a:${empty.id}`, 'a:999999', 'boh', '%25']) {
+      // Un'agenzia senza un suo mandato: i dati, che sono di tutti, e niente altro
+      await p.goto(`${srv.base}/fornitori/agenzie/a:${empty.id}/regole`);
+      check(await p.eval("document.querySelector('h1').textContent === 'Agenzia Spazi Vuota' && __t.text().includes('Spazio Uno') && __t.text().includes('Nessun mandato e nessuna pratica') && !__t.button('Modifica dati') && !__t.button('Elimina agenzia') && !document.querySelector('main [role=navigation]') && !__t.text().includes(\"Documenti dell'agenzia\")"), 'agenzia senza un proprio mandato: solo i dati, da leggere');
+      for (const key of ['a:999999', 'boh', '%25']) {
         await p.goto(`${srv.base}/fornitori/agenzie/${key}/regole`);
         check(await p.eval("__t.text().includes('Agenzia non trovata') && !!__t.link('Tutte le agenzie')"), `spazio non visibile (${key}): messaggio e via d'uscita`);
       }
@@ -1579,15 +1592,15 @@ try {
       await p.goto(`${srv.base}/provvigioni/riepilogo`);
       check((await shown()).split('|').length === 5, 'Riepilogo: una riga per affiliazione', await shown());
       const wide = [];
-      for (const [w, h] of [[390, 780], [768, 1024], [1024, 768], [1280, 800], [1440, 900]]) {
-        await p.size(w, h, 1, w === 390);
-        for (const url of ['/cifre', ...['provvigioni', 'regole', 'documenti', 'accesso'].map((t) => `/a:${nord.id}/${t}`), '/diretti/provvigioni', '/none', `/p:${alone}`]) {
+      for (const [w, h] of [[375, 780], [768, 1024], [1024, 768], [1280, 800], [1440, 900]]) {
+        await p.size(w, h, 1, w === 375);
+        for (const url of ['', `/a:${empty.id}`, ...['provvigioni', 'regole', 'documenti', 'accesso'].map((t) => `/a:${nord.id}/${t}`), '/diretti/provvigioni', '/none', `/p:${alone}`]) {
           await p.goto(`${srv.base}/fornitori/agenzie${url}`);
           const over = await p.eval('document.documentElement.scrollWidth - document.documentElement.clientWidth');
           if (over > 1) wide.push(`${w} ${url}: ${over}`);
         }
       }
-      check(wide.length === 0, 'affiliazioni: nessuno scorrimento di lato a 390, 768, 1024, 1280 e 1440', wide.join('; '));
+      check(wide.length === 0, 'affiliazioni: nessuno scorrimento di lato a 375, 768, 1024, 1280 e 1440', wide.join('; '));
       // Scheda Documenti: un file caricato a mano per un fornitore dell'agenzia si apre in anteprima. Poi si toglie, gli altri gruppi non lo vedono più
       const sheet = new FormData();
       for (const [k, v] of Object.entries({ supplierSlug: uno.slug, category: 'ALTRO' })) sheet.append(k, v);
@@ -1672,7 +1685,7 @@ try {
     group('Colori', async () => {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'colori', PASSWORD);
-      const pages = ['/', '/clienti', '/pratiche/scadenze', '/pratiche', '/provvigioni/riepilogo', '/provvigioni', '/fornitori/mandati', '/fornitori/regole', '/impostazioni/profilo/preferenze', '/impostazioni/dati/registro', `/clienti/${clients[0].id}`, `/clienti/${clients[0].id}/pratiche`];
+      const pages = ['/', '/clienti', '/pratiche/scadenze', '/pratiche', '/provvigioni/riepilogo', '/provvigioni', '/fornitori/mandati', '/fornitori', '/impostazioni/profilo/preferenze', '/impostazioni/dati/registro', `/clienti/${clients[0].id}`, `/clienti/${clients[0].id}/pratiche`];
       for (const [theme, label] of [['light', 'chiaro'], ['dark', 'scuro'], ['contrast', 'alto contrasto']]) {
         await p.eval(`fetch('/api/preferences/ui.theme', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value: '${theme}' }) }).then((r) => r.status)`);
         await p.goto(srv.base);
@@ -2684,7 +2697,7 @@ try {
       const preview = async () => { await open(`${card}/allegati`)(); await p.click('button', 'Anteprima altro-scarico.pdf'); await p.until("!!document.querySelector('dialog[open]')", 'anteprima aperta'); };
       const moduleRow = () => p.eval("[...[...document.querySelectorAll('main tbody tr')].find((r) => r.textContent.includes('fonte-scarico.csv')).querySelectorAll('button')].find((b) => b.textContent.trim() === 'Scarica').click()");
       const exportMenu = async () => { await open('/pratiche')(); await p.click('button', 'Esporta'); };
-      const rules = async () => { await open('/fornitori/regole')(); await p.click('button', 'Fonte Scarico'); };
+      const rules = async () => { await open('/fornitori')(); await p.click('button', 'Fonte Scarico'); };
       const downloads = [
         ['riquadro allegati', open(card), press('Scarica documento-scarico.pdf'), 'documento-scarico.pdf'],
         ['riga degli allegati', open(`${card}/allegati`), press('Scarica altro-scarico.pdf'), 'altro-scarico.pdf'],
@@ -3034,13 +3047,34 @@ try {
         await p.fill('Sito web', 'https://crm.example.com/entra');
         await p.click('button', 'Salva agenzia');
         await closed();
-        await p.see('Agenzia Prova');
+        await p.see('1 inserita');
         const site = await p.eval("(() => { const a = __t.link('https://crm.example.com/entra'); return a && [a.getAttribute('href'), a.target, a.rel].join(' '); })()");
         check(site === 'https://crm.example.com/entra _blank noreferrer', 'agenzia: il sito si apre dall\'elenco in una nuova scheda', site);
+        // La pagina dell'agenzia: dati, sito e documenti; chi può la modifica da lì. Si elimina solo senza mandati
+        const agencyRow = "[...document.querySelectorAll('main tbody tr')].find((r) => r.innerText.includes('Agenzia Prova'))";
+        check(await p.eval(`/Offerto Prova/.test(${agencyRow}?.innerText) && /nessun mandato|0 mandati/i.test(${agencyRow}.innerText)`), 'agenzie: l\'elenco dice fornitori e mandati di ognuna', await p.eval(`${agencyRow}?.innerText`));
+        await p.click('link', 'Agenzia Prova');
+        await p.until("document.querySelector('h1')?.textContent === 'Agenzia Prova'", 'pagina dell\'agenzia');
+        await p.click('button', 'Modifica dati');
+        await p.fill('Referente', 'Sara Prova');
+        await p.fill('Note', 'Nota dell\'agenzia');
+        await p.fill('Sito web', 'https://crm.example.com/nuovo');
+        await p.click('button', 'Salva agenzia');
+        await closed();
+        await p.see('Sara Prova');
+        check(await p.eval("!!__t.link('https://crm.example.com/nuovo') && __t.text().includes(\"Nota dell'agenzia\") && !!__t.button('Elimina agenzia')"), 'agenzia: dati e sito si modificano dalla sua pagina');
+        await E.call('POST', '/api/mandates/agencies', { name: 'Agenzia Di Troppo' });
+        await p.goto(`${empty.base}/fornitori/agenzie`);
+        await p.click('link', 'Agenzia Di Troppo');
+        await p.click('button', 'Elimina agenzia');
+        await p.until("!!document.querySelector('dialog[open]')", 'conferma');
+        await p.click('button', 'Elimina');
+        await p.until("location.pathname === '/fornitori/agenzie' && !__t.text().includes('Di Troppo')", 'elenco senza l\'agenzia eliminata');
+        check((await E.call('GET', '/api/mandates/agencies')).body.agencies.map((a) => a.name).join() === 'Agenzia Prova', 'agenzia: eliminata dalla sua pagina, si torna all\'elenco');
 
         // Gli indirizzi di prima non ci sono più: chi li ha nei preferiti trova una pagina che lo dice, con la strada per Oggi
         const old = [];
-        for (const url of ['/mandati/portali', '/mandati', '/affiliazioni', '/da-sanare', '/pratiche/contratti', '/strumenti/importa', '/clienti/1/boh']) {
+        for (const url of ['/mandati/portali', '/mandati', '/affiliazioni', '/da-sanare', '/pratiche/contratti', '/strumenti/importa', '/clienti/1/boh', '/fornitori/regole']) {
           await p.goto(empty.base + url);
           if (!(await p.eval("__t.text().includes('Questo indirizzo non esiste') && __t.link('Vai a Oggi')?.getAttribute('href') === '/' && document.querySelector('h1')?.textContent === 'Pagina non trovata'")) || await p.eval('location.pathname') !== url) old.push(url);
         }
@@ -3068,46 +3102,79 @@ try {
         // Un fornitore aggiunto da un'agenzia si modifica senza perdere ciò che ha
         await E.call('PUT', `/api/suppliers/${direct.id}`, { ...direct, notes: 'Nota da tenere' });
         await p.goto(`${empty.base}/fornitori`);
-        const row = (name) => `[...document.querySelectorAll('main li')].find((x) => x.innerText.includes('${name}'))`;
-        await p.until(`!!${row('Diretto Prova')}`, 'elenco dei fornitori');
-        check(!(await p.eval(`!!${row('Diretto Prova')}.querySelector('[aria-label^="Elimina"]')`)) && await p.eval(`!!${row('Offerto Prova')}.querySelector('[aria-label^="Elimina"]')`), 'fornitori: Elimina solo dove si può');
-        await p.click('button', 'Modifica Diretto Prova');
+        const current = (name) => p.until(`document.querySelector('main button[aria-current=true]')?.innerText.includes('${name}')`, `fornitore aperto: ${name}`);
+        /** Voci di «Altre azioni» del fornitore aperto. */
+        const more = async (name) => {
+          await p.click('button', name);
+          await current(name);
+          await p.click('button', 'Altre azioni');
+          await p.until("!!document.querySelector('main [popover]:popover-open button')", 'menu aperto');
+          const items = await p.eval("[...document.querySelectorAll('main [popover]:popover-open button')].map((b) => b.textContent.trim()).join('|')");
+          await p.press('Escape');
+          return items;
+        };
+        const actions = [await more('Offerto Prova'), await more('Diretto Prova')];
+        check(actions.join(' ') === 'Unisci a un altro fornitore|Elimina fornitore Unisci a un altro fornitore', 'fornitori: Elimina solo dove si può', actions.join(' '));
+        check(await p.eval("['rita@example.com', 'Nota da tenere', 'Documenti', 'Mandato attivo'].every((x) => __t.text().includes(x)) && ['Modifica regole', 'Modifica dati', 'Carica logo', 'Carica'].every((x) => !!__t.button(x))"), 'fornitore, amministratore: recapiti, documenti e regole in una sola pagina, con tutti i comandi');
+        await p.click('button', 'Modifica dati');
         await p.fill('Telefono', '3331234567');
         await p.click('button', 'Salva fornitore');
         await closed();
         const kept = (await E.call('GET', '/api/suppliers')).body.suppliers.find((s) => s.id === direct.id);
         check(kept.telefono?.includes('3331234567') && kept.notes === 'Nota da tenere' && kept.email === 'rita@example.com', 'fornitori: una modifica lascia il resto com\'è', JSON.stringify(kept));
 
-        // Dai dati alle regole e ritorno
-        await p.click('link', 'Regole di Offerto Prova');
-        await p.see('Offerto Prova');
-        await p.click('link', 'Dati del fornitore');
-        await p.until("document.querySelector('main li[aria-current=true]')?.innerText.includes('Offerto Prova')", 'riga del fornitore segnata');
-        check(await p.eval("location.pathname + location.search") === '/fornitori?supplier=offerto-prova', 'fornitori: dai dati alle regole dello stesso fornitore, e ritorno', await p.eval('location.href'));
-        // Il fornitore scelto nell'elenco delle regole si ritrova tornando indietro; sul telefono si arriva alle sue regole, non all'elenco
-        await p.goto(`${empty.base}/fornitori/regole?supplier=offerto-prova`);
+        // Il fornitore scelto resta nell'indirizzo: ricaricando e tornando indietro si ritrova
+        await p.reload();
+        await current('Diretto Prova');
+        check(await p.eval("location.pathname + location.search") === '/fornitori?supplier=diretto-prova', 'fornitori: ognuno ha il suo indirizzo', await p.eval('location.href'));
+        await p.click('link', 'Verifica');
+        await p.until("location.pathname === '/offerte/verifica'", 'verifica');
+        await p.click('link', 'Leggi le regole del fornitore');
+        await current('Diretto Prova');
+        await p.goto(`${empty.base}/fornitori?supplier=offerto-prova`);
+        await current('Offerto Prova');
         await p.click('button', 'Diretto Prova');
-        await p.click('link', 'Dati del fornitore');
-        await p.until("document.querySelector('main li[aria-current=true]')?.innerText.includes('Diretto Prova')", 'riga del fornitore scelto');
+        await current('Diretto Prova');
+        await p.click('link', 'Apri i mandati');
+        await p.until("location.pathname === '/fornitori/mandati'", 'mandati');
         await p.eval('history.back()');
-        await p.until("document.querySelector('main button[aria-current=true]')?.innerText.includes('Diretto Prova')", 'fornitore ritrovato tornando indietro');
-        check(await p.eval('location.search') === '?supplier=diretto-prova', 'regole: il fornitore scelto resta nell\'indirizzo', await p.eval('location.href'));
-        await p.size(390, 800);
-        await p.goto(`${empty.base}/fornitori/regole?supplier=offerto-prova`);
-        await p.see('Dati del fornitore');
-        const top = await p.eval("[...document.querySelectorAll('main a')].find((x) => x.innerText.includes('Dati del fornitore')).getBoundingClientRect().top");
-        check(top > 40 && top < 400, 'regole sul telefono: dal fornitore si arriva alle sue regole', String(top));
-        await p.size(1280, 800);
+        await current('Diretto Prova');
+        check(await p.eval('location.search') === '?supplier=diretto-prova', 'fornitori: quello scelto si ritrova tornando indietro', await p.eval('location.href'));
 
-        // Un agente aggiunge fornitori e legge le regole, ma non vede pulsanti che non può usare
+        // Un agente aggiunge fornitori e legge tutto, ma non vede pulsanti che non può usare
         await E.call('POST', '/api/users', { username: 'agente', password: 'AgenteProva2027', fullName: 'Agente Prova' });
         await session(empty.base, 'UiTest/1.0').login('agente', 'AgenteProva2027', PASSWORD);
         const q = await browser.newPage();
         await q.signIn(empty.base, 'agente', PASSWORD);
-        await q.goto(`${empty.base}/fornitori`);
-        await q.see('Diretto Prova');
-        const offered = await q.eval("[...document.querySelectorAll('main button, main li a')].map((x) => x.getAttribute('aria-label') || x.innerText.trim()).filter((x) => /^(Nuovo|Regole|Modifica|Unisci|Elimina)/.test(x)).join('|')");
-        check(offered === 'Nuovo fornitore|Regole di Diretto Prova|Regole di Offerto Prova', 'fornitori, agente: solo aggiungere e leggere le regole', offered);
+        await q.goto(`${empty.base}/fornitori?supplier=diretto-prova`);
+        const commands = "[...document.querySelectorAll('main button')].map((x) => x.getAttribute('aria-label') || x.innerText.trim()).filter((x) => /^(Nuov|Modifica|Altre|Unisci|Elimina|Carica|Cambia|Prendi|Togli|Loghi)/.test(x)).join('|')";
+        check(await q.eval(commands) === 'Nuovo fornitore' && await q.eval("['rita@example.com', 'Nota da tenere', 'Documenti', 'Nessun mandato registrato'].every((x) => __t.text().includes(x)) && document.querySelectorAll('main section h3').length > 0"), 'fornitore, agente: legge recapiti, documenti e regole; può solo aggiungerne', await q.eval(commands));
+        await q.goto(`${empty.base}/fornitori/agenzie`);
+        check(await q.eval(commands) === 'Nuova agenzia', 'agenzie, agente: può solo aggiungerne', await q.eval(commands));
+        await q.click('link', 'Agenzia Prova');
+        await q.see('Sara Prova');
+        check(await q.eval(commands) === '' && await q.eval("!!__t.link('https://crm.example.com/nuovo') && !__t.text().includes(\"Documenti dell'agenzia\")"), 'agenzia di altri, agente: dati e sito da leggere, nessun comando', await q.eval(commands));
+
+        // Sul telefono elenco e fornitore uno alla volta; niente scorre di lato, per tutti e due i ruoli
+        for (const [who, page] of [['amministratore', p], ['agente', q]]) {
+          await page.size(375, 780, 1, true);
+          await page.goto(`${empty.base}/fornitori`);
+          const list = await page.eval("[!!__t.field('Filtra fornitore...'), !!__t.link('Verifica')].join()");
+          await page.click('button', 'Offerto Prova');
+          await page.until("!!__t.link('Tutti i fornitori') && !__t.field('Filtra fornitore...')", 'fornitore aperto sul telefono');
+          const top = await page.eval("__t.link('Verifica').getBoundingClientRect().top");
+          const over = [];
+          for (const url of ['/fornitori', '/fornitori?supplier=diretto-prova', '/fornitori/agenzie', `/fornitori/agenzie/a:${agency.id}`]) {
+            await page.goto(empty.base + url);
+            const extra = await page.eval('document.documentElement.scrollWidth - document.documentElement.clientWidth');
+            if (extra > 1) over.push(`${url}: ${extra}`);
+          }
+          await page.goto(`${empty.base}/fornitori?supplier=offerto-prova`);
+          await page.click('link', 'Tutti i fornitori');
+          await page.until("location.search === '' && !!__t.field('Filtra fornitore...') && !__t.link('Verifica')", 'ritorno all\'elenco');
+          check(list === 'true,false' && top > 40 && top < 400 && over.length === 0, `fornitori a 375 px, ${who}: prima l'elenco, poi il fornitore scelto, e ritorno`, JSON.stringify([list, top, over]));
+          await page.size(1280, 800);
+        }
 
         check(p.errors.length === 0 && q.errors.length === 0, 'da una base vuota: nessun errore JavaScript', p.errors[0] || q.errors[0]);
       } finally {
@@ -3165,7 +3232,7 @@ try {
 
         // Due persone cambiano le stesse regole: la seconda lo sa, e la pagina mostra quelle di adesso
         const clash = async (key, url, theirs, seen) => {
-          await p.goto(`${own.base}/fornitori/regole?fornitore=${supplier.id}`);
+          await p.goto(`${own.base}/fornitori?fornitore=${supplier.id}`);
           await p.choose('Regole di', key);
           await p.click('button', 'Modifica regole');
           await p.eval("[...document.querySelectorAll('dialog[open] details')].forEach((d) => { d.open = true; })");
@@ -3373,7 +3440,7 @@ try {
         check(true, 'accessi: con l\'indirizzo si scrivono le credenziali');
         await p.size(390, 800);
         // Voce cambiata a mano e ritorno al valore del modulo
-        await p.goto(`${own.base}/fornitori/regole?supplier=inventato`);
+        await p.goto(`${own.base}/fornitori?supplier=inventato`);
         await p.see('Regole dal modulo «Modulo Prova»');
         await p.click('button', 'Modifica regole');
         await p.eval("document.querySelectorAll('#rules-form details').forEach((d) => { d.open = true; }); true");
@@ -3395,8 +3462,9 @@ try {
         await own.stop();
         own = start();
         await own.ready();
-        await p.goto(`${own.base}/fornitori/regole?supplier=inventato`);
+        await p.goto(`${own.base}/fornitori?supplier=inventato`);
         await p.see('ora spento: restano in vigore');
+        await p.goto(`${own.base}/fornitori`);
         await p.see('Modulo spento');
         check(!(await p.eval(listed)), 'regole: spento il modulo, il suo fornitore non si vede');
         await p.goto(`${own.base}/impostazioni/moduli`);
@@ -3416,7 +3484,9 @@ try {
         await own.stop();
         own = start();
         await own.ready();
-        await p.goto(`${own.base}/fornitori/regole?supplier=inventato`);
+        await p.goto(`${own.base}/fornitori?supplier=inventato`);
+        await p.see('non ha più questo fornitore');
+        await p.goto(`${own.base}/fornitori`);
         await p.see('Non più nel suo modulo');
         check(await p.eval("!document.body.innerText.includes('Modulo spento')"), 'regole: fornitore tolto dal modulo, scritto diverso da modulo spento');
         check(p.errors.length === 0, 'moduli: nessun errore JavaScript', p.errors[0]);
@@ -3436,7 +3506,7 @@ try {
       check((await A.call('POST', '/api/suppliers/logo-from-site', { site: 'http://127.0.0.1:3431' })).status === 400, 'logo: la rete interna non si legge');
       const p = await browser.newPage();
       await p.signIn(srv.base, 'colori', PASSWORD);
-      await p.goto(`${srv.base}/fornitori/regole?supplier=${slug}`);
+      await p.goto(`${srv.base}/fornitori?supplier=${slug}`);
       await p.click('button', 'Prendi dal sito');
       await p.until("document.querySelector('dialog[open]')?.textContent.includes('Sito ufficiale')", 'pannello del sito');
       check(p.errors.length === 0, 'loghi dal sito: nessun errore JavaScript', p.errors[0]);
@@ -3698,18 +3768,18 @@ try {
       await p.reload();
       check(await p.eval("document.querySelector('main input[type=checkbox]').checked"), 'Registro: «solo errori» ricordato');
       check(await p.eval("!!__t.button('Colonne')"), 'Registro: colonne da scegliere');
-      // Regole dei fornitori: migliaia con il punto
+      // Regole del fornitore: migliaia con il punto
       const rules = { slug: 'x', name: 'x', priorityRank: 1, isActiveMandate: true, allowedProfiles: ['BUSINESS'], allowedOperations: ['SWITCH'], maxBusinessKwh: 2400 };
       await A.call('PUT', `/api/suppliers/${suppliers[0].id}`, { rules });
-      await p.goto(`${srv.base}/fornitori/regole`);
+      await p.goto(`${srv.base}/fornitori`);
       const seen = await p.eval("__t.text().includes('2.400 kWh')");
       if (!seen) await p.click('button', suppliers[0].name);
       await p.see('2.400 kWh');
-      check(true, 'Regole dei fornitori: 2.400 kWh con il punto delle migliaia');
-      // Logo del fornitore: caricato in Regole dei fornitori, si vede anche in pratiche e moduli; tolto, tornano le iniziali
+      check(true, 'Regole del fornitore: 2.400 kWh con il punto delle migliaia');
+      // Logo del fornitore: caricato nella sua pagina, si vede anche in pratiche e moduli; tolto, tornano le iniziali
       const logoFile = path.join(DATA, 'logo-prova.svg');
       fs.writeFileSync(logoFile, '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="60"><rect width="80" height="60" fill="#0a7"/></svg>');
-      await p.goto(`${srv.base}/fornitori/regole`);
+      await p.goto(`${srv.base}/fornitori`);
       const current = () => p.eval("[...document.querySelectorAll('main button[aria-current=true]')].map((b) => b.textContent).join()");
       await p.eval("[...document.querySelectorAll('main button')].find((b) => b.textContent.includes('Beta Gas')).click()");
       await p.until("document.querySelector('main')?.textContent.includes('Beta Gas')", 'fornitore scelto');
@@ -3775,10 +3845,10 @@ try {
       const preset = Number(db.prepare(`INSERT INTO suppliers (slug, name, category, priority_rank, is_active_mandate, rules_json, notes, updated_at)
         VALUES ('precaricato', 'Omega Precaricata', 'MANDATE_TO_CONFIGURE', 99, 0, ?, NULL, ?)`).run(JSON.stringify({ ...rules, slug: 'precaricato', name: 'Omega Precaricata' }), new Date().toISOString()).lastInsertRowid);
       db.close();
-      await p.goto(`${srv.base}/fornitori/regole`);
+      await p.goto(`${srv.base}/fornitori`);
       await p.click('button', 'Omega Precaricata');
       await p.see('registra il mandato');
-      check(await p.eval("__t.text().includes('Mandato da configurare')"), 'Regole dei fornitori: mandato da configurare');
+      check(await p.eval("__t.text().includes('Mandato da configurare')"), 'Regole del fornitore: mandato da configurare');
       await p.goto(`${srv.base}/fornitori/mandati`);
       check(await p.eval("/mandato da configurare: .*Omega Precaricata/.test(__t.text())"), 'Mandati: elenco dei fornitori da configurare');
       await p.goto(`${srv.base}/offerte/verifica?supplier=precaricato`);

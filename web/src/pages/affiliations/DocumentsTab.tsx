@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { FilePreview } from '../../components/files/FilePreview';
 import { buttonClass, CardHeader, cardClass, DataTable, DateText, EmptyState, LoadError, PageSkeleton, Stat, StatRow, useDataTable, type DataColumn } from '../../components/ui';
 import { CATEGORY_LABELS, DocumentCell, OfferStatus, type ModulisticaItem, type ModulisticaResponse } from '../modulistica/shared';
+import type { Agency } from '../mandates/data';
+import { AgencyFiles } from './AgencyDetails';
 import { useLoaded, type AffiliationRow } from './data';
 import { useFollow } from './shared';
 import { usePortal } from '../../context/PortalContext';
@@ -10,8 +12,8 @@ import { tr } from '../../i18n';
 
 type Col = 'supplier' | 'category' | 'file' | 'expiry' | 'status';
 
-/** CTE e moduli di un'affiliazione: quelli del suo portale e quelli caricati a mano dei suoi fornitori. */
-export function DocumentsTab({ a }: { a: AffiliationRow }) {
+/** Documenti dell'agenzia, poi CTE e moduli: quelli del suo portale e quelli caricati a mano dei suoi fornitori. */
+export function DocumentsTab({ a, agency }: { a: AffiliationRow; agency?: Agency }) {
   const { data, error, load } = useLoaded<ModulisticaResponse>('/api/modulistica', a.key);
   const follow = useFollow(a.key);
   const { hasPortals } = usePortal();
@@ -30,6 +32,7 @@ export function DocumentsTab({ a }: { a: AffiliationRow }) {
   const { valid, expiring30, expired, total } = data.summary;
   return (
     <div className="space-y-4">
+      <AgencyFiles agency={agency} />
       {total > 0 && (
         <StatRow>
           <Stat label={tr('CTE valide')} value={valid} />
@@ -38,8 +41,8 @@ export function DocumentsTab({ a }: { a: AffiliationRow }) {
         </StatRow>
       )}
       <section className={`${cardClass} overflow-hidden`}>
-        <CardHeader title={tr('Documenti')} count={total} actions={<Link to="/offerte?supplier=" onClick={follow} className={buttonClass('secondary', 'sm')}>{tr('Apri Documenti e CTE')}</Link>} />
-        <DataTable table={table} caption={tr('Documenti')}
+        <CardHeader title={tr('Documenti e CTE')} count={total} actions={<Link to="/offerte?supplier=" onClick={follow} className={buttonClass('secondary', 'sm')}>{tr('Apri Documenti e CTE')}</Link>} />
+        <DataTable table={table} caption={tr('Documenti e CTE')}
           empty={<EmptyState title={tr('Nessun documento')} description={a.kind !== 'agenzia' ? tr('Compaiono qui quelli caricati a mano dei fornitori con un mandato diretto.') : hasPortals ? tr('Compaiono qui quelli del suo portale e quelli caricati a mano dei suoi fornitori.') : tr('Compaiono qui quelli caricati a mano dei suoi fornitori.')} />} />
       </section>
       {preview && <FilePreview name={preview.fileName} viewUrl={`/api/modulistica/${preview.id}/view`} downloadUrl={`/api/modulistica/${preview.id}/download`} originalUrl={preview.boxUrl} onClose={() => setPreview(null)} />}

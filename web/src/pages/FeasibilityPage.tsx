@@ -12,7 +12,7 @@ import { tr } from '../i18n';
 
 interface SupplierOpt { id: number; slug: string; name: string; rules: object; territorialSources: Array<{ file: string; date: string }>; affiliations: SupplierAffiliation[]; stats: { total: number } }
 
-/** Offerte → Verifica, prima della firma: un cliente (o un comune) rispetta le regole di un fornitore? Le regole si leggono in Regole dei fornitori. */
+/** Offerte → Verifica, prima della firma: un cliente (o un comune) rispetta le regole di un fornitore? Le regole si leggono nella pagina del fornitore. */
 export function FeasibilityPage() {
   const [searchParams] = useSearchParams();
   const [suppliers, setSuppliers] = useState<SupplierOpt[] | null>(null);
@@ -124,14 +124,14 @@ export function FeasibilityPage() {
           </Select>
         </Field>
         {canChoose && (
-          <Field label={tr('Affiliazione')} className="w-72 max-w-full">
+          <Field label={tr('Agenzia o fornitori diretti')} className="w-72 max-w-full">
             <Select value={affiliation} onChange={(e) => { setAffiliation(e.target.value); reset(); }}>
               <option value="">{tr('Dai mandati dell\'agente')}</option>
               {affiliations.map((a) => <option key={a.key} value={a.key}>{affiliationName(a)}</option>)}
             </Select>
           </Field>
         )}
-        <Link to="/fornitori/regole" className="py-0.75 mb-1.25 text-xs font-semibold text-brand hover:underline">{tr('Leggi le regole dei fornitori')}</Link>
+        <Link to={selected ? `/fornitori?supplier=${selected.slug}` : '/fornitori'} className="py-0.75 mb-1.25 text-xs font-semibold text-brand hover:underline">{tr('Leggi le regole del fornitore')}</Link>
       </div>
       {checkError && <Notice tone="error">{checkError}</Notice>}
       {selected && (

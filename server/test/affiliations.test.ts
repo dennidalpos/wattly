@@ -38,7 +38,7 @@ const keys = (s: { slug: string }) => A.agentAffiliations(1, s.slug).map((a) => 
 test('chiave di un\'affiliazione: solo le due forme previste', () => {
   assert.equal(A.agencyOfKey(A.affiliationKey(12)), 12);
   assert.equal(A.agencyOfKey(A.affiliationKey(null)), null);
-  for (const bad of ['', 'a:', 'a:0', 'a:1 OR 1=1', 'd:3', 'A:1', 'diretti ']) assert.throws(() => A.agencyOfKey(bad), /Affiliazione non valida/, bad);
+  for (const bad of ['', 'a:', 'a:0', 'a:1 OR 1=1', 'd:3', 'A:1', 'diretti ']) assert.throws(() => A.agencyOfKey(bad), /Agenzia non valida/, bad);
 });
 
 test('affiliazioni di un agente: elenco dei fornitori, agenzia senza elenco, mandati sospesi e cessati', () => {

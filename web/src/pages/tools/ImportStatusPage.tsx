@@ -46,7 +46,7 @@ export function ImportStatusPage() {
         />
       ) : (
         <div className="p-4 space-y-4">
-          <Field label={tr('Affiliazione da cui viene il file')} className="max-w-sm">
+          <Field label={tr('Agenzia o fornitori diretti da cui viene il file')} className="max-w-sm">
             <Select value={source?.key || ''} disabled={busy || sources.length === 1} onChange={(e) => void choose(e.target.value)}>
               {sources.length > 1 && <option value="">{tr('— scegli —')}</option>}
               {sources.map((s) => <option key={s.key} value={s.key}>{affiliationName(s)}</option>)}

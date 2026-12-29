@@ -17,6 +17,8 @@ export interface SupplierAffiliation extends Affiliation {
 /** Regole usate da una verifica; `key` vuoto = generali. `differs` = per questo fornitore cambia da un'affiliazione all'altra. */
 export interface RulesOf { key: string | null; name: string | null; differs: boolean }
 
+/** Pagina di un'agenzia, dei fornitori diretti o di un'altra provenienza. */
+export const agencyPage = (key: string): string => `/fornitori/agenzie/${key}`;
 export const affiliationName = (a: Affiliation): string => (a.key === 'diretti' ? tr('Fornitori diretti') : a.name);
 /** Le regole o le zone cambiano davvero rispetto a quelle generali (`rules`). */
 export const hasDifferences = (a: SupplierAffiliation, rules: object): boolean => a.ownZones || Object.keys(onlyDifferences(rules, a.differences)).length > 0;

@@ -1,59 +1,78 @@
-import { useState } from 'react';
-import { ExternalLink, Paperclip, Pencil, Plug, Plus, Trash2 } from 'lucide-react';
-import { api } from '../../api/client';
-import { useConfirm } from '../../components/ui/ConfirmDialog';
-import { Button, CardHeader, cardClass, EmptyState, IconButton, PageSkeleton, useToast } from '../../components/ui';
-import { RecordFilesPanel } from '../../components/files/RecordFiles';
-import { AgencyPanel } from './forms';
-import { useMandateData, type Agency } from './data';
-import { countMandates } from '../../lib/format';
+import { useMemo, useState } from 'react';
+import { ExternalLink, Plus } from 'lucide-react';
 import { isWebAddress } from '@shared/validators';
+import { HubHeader } from '../../components/layout/TabHub';
+import { Button, CardHeader, cardClass, DataTable, EmptyState, LoadError, PageSkeleton, useDataTable, type DataColumn } from '../../components/ui';
+import { ColumnPicker } from '../../components/ui/ColumnPicker';
+import { usePortal } from '../../context/PortalContext';
+import { countMandates } from '../../lib/format';
+import { agencyOf, agencyRow, useAffiliations, type AffiliationRow } from '../affiliations/data';
+import { AFFILIATION_COLUMNS, FiguresRow } from '../affiliations/shared';
+import { useMandateData, type Agency } from './data';
+import { AgencyPanel } from './forms';
 import { tr } from '../../i18n';
 
-/** Fornitori e agenzie → Agenzie: elenco condiviso di agenzie e terzisti con i fornitori che offrono. */
+type Row = AffiliationRow & { agency?: Agency };
+const [NAME, ...FIGURES] = AFFILIATION_COLUMNS;
+const COLUMNS: DataColumn<Row, (typeof AFFILIATION_COLUMNS)[number]['key'] | 'mandates'>[] = [
+  {
+    ...NAME,
+    render: (a) => (
+      <>
+        {NAME.render(a)}
+        {a.agency && (
+          <div className="space-y-1 text-xs wrap-anywhere">
+            {!a.agency.active && <span className="inline-block px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-semibold">{tr('non attiva')}</span>}
+            <div className="text-slate-600">{tr('Fornitori:')} {a.agency.suppliers.map((s) => s.name).join(', ') || (a.agency.anySupplier ? tr('non indicati') : '—')}</div>
+            {isWebAddress(a.agency.website) && <a href={a.agency.website!} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-center gap-1 text-brand tap-link hover:underline"><ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> {a.agency.website}</a>}
+          </div>
+        )}
+      </>
+    )
+  },
+  {
+    key: 'mandates', label: tr('Mandati'), sortValue: (a) => a.agency?.activeMandates ?? 0,
+    render: (a) => (a.agency ? <>{countMandates(a.agency.activeMandates)}{a.agency.myMandates ? tr(' (anche tuo)') : ''}</> : '—')
+  },
+  ...FIGURES
+];
+
+/**
+ * Fornitori e agenzie → Agenzie: tutte le agenzie con le loro cifre, i «Fornitori diretti» e ciò che non è ancora di nessuna agenzia. Ognuna ha la
+ * sua pagina. Mostra sempre tutto, qualunque sia la scelta in alto.
+ */
 export function AgenciesPage() {
-  const confirm = useConfirm();
-  const toast = useToast();
-  const { agencies, loading, reload } = useMandateData();
-  const [edit, setEdit] = useState<Agency | 'new' | null>(null);
-  const [docs, setDocs] = useState<Agency | null>(null);
-  const remove = async (a: Agency) => {
-    if (!(await confirm({ title: tr('Eliminare l\'agenzia "{{name}}"?', { name: a.name }), confirmLabel: tr('Elimina'), danger: true }))) return;
-    try { await api(`/api/mandates/agencies/${a.id}`, { method: 'DELETE' }); await reload(); } catch (e) { toast.error((e as Error).message); }
-  };
-  if (loading) return <PageSkeleton />;
-  const add = <Button onClick={() => setEdit('new')} variant="primary"><Plus className="w-4 h-4" /> {tr('Nuova agenzia')}</Button>;
+  const { agencies, loading } = useMandateData();
+  const { data, error, load } = useAffiliations();
+  const { hasPortals } = usePortal();
+  const [adding, setAdding] = useState(false);
+  const rows = useMemo<Row[]>(() => {
+    const seen = data?.affiliations || [];
+    // Un'agenzia con cui l'utente non ha niente non ha cifre da mostrare, ma l'elenco è di tutti
+    const others = agencies.filter((x) => !seen.some((a) => agencyOf(a.key, [x]))).map(agencyRow);
+    return [...seen, ...others].map((a) => ({ ...a, agency: agencyOf(a.key, agencies) }));
+  }, [data, agencies]);
+  const table = useDataTable({ rows, columns: COLUMNS, rowKey: (a) => a.key, persistKey: 'affiliations', defaultSort: { key: 'paid', dir: 'desc' } });
+  if (error && !data) return <LoadError message={error} onRetry={load} />;
+  if (loading || !data) return <PageSkeleton />;
+  const add = <Button onClick={() => setAdding(true)} variant="primary"><Plus className="w-4 h-4" /> {tr('Nuova agenzia')}</Button>;
   return (
-    <div className={`${cardClass} text-xs`}>
-      <CardHeader
-        title={tr('Agenzie e terzisti')}
-        count={agencies.length}
-        info={tr('Elenco condiviso: un\'agenzia inserita da un agente è disponibile per tutti.')}
-        actions={agencies.length > 0 && add}
-      />
-      {agencies.length === 0 ? <EmptyState title={tr('Nessuna agenzia inserita.')} description={tr('Serve solo se lavori tramite un\'agenzia o un terzista.')} action={add} /> : (
-        <ul className="divide-y divide-line">
-          {agencies.map((a) => (
-            <li key={a.id} className={`px-4 py-3 space-y-1 ${a.active ? '' : 'opacity-60'}`}>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold text-sm text-slate-900">{a.name}</span>
-                {!a.active && <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-semibold">{tr('non attiva')}</span>}
-                {a.portalName && <span className="px-1.5 py-0.5 rounded bg-sky-100 text-brand font-semibold flex items-center gap-1"><Plug className="w-3 h-3" aria-hidden="true" />{a.portalName}</span>}
-                <span className="ml-auto text-muted">{countMandates(a.activeMandates)}{a.myMandates ? tr(' (anche tuo)') : ''}</span>
-                {a.canEdit && <IconButton onClick={() => setEdit(a)} title={tr('Modifica')} label={tr('Modifica {{label}}', { label: a.name })}><Pencil className="w-4 h-4" /></IconButton>}
-                {(a.canEdit || a.myMandates > 0) && <IconButton onClick={() => setDocs(a)} title={tr('Documenti')} label={tr('Documenti di {{name}}', { name: a.name })}><Paperclip className="w-4 h-4" /></IconButton>}
-                {a.canEdit && a.activeMandates === 0 && <IconButton onClick={() => remove(a)} title={tr('Elimina')} label={tr('Elimina {{label}}', { label: a.name })} danger><Trash2 className="w-4 h-4" /></IconButton>}
-              </div>
-              <div className="text-slate-600">{tr('Fornitori:')} {a.suppliers.length ? a.suppliers.map((s) => s.name).join(', ') : <span className="text-muted">{a.anySupplier ? tr('non indicati') : '—'}</span>}</div>
-              <div className="text-muted">{[a.partitaIva && tr('P.IVA {{partitaIva}}', { partitaIva: a.partitaIva }), a.referente, a.email, a.telefono].filter(Boolean).join(' · ') || '—'}</div>
-              {isWebAddress(a.website) && <a href={a.website!} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-center gap-1 text-brand tap-link wrap-anywhere hover:underline"><ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> {a.website}</a>}
-              {a.notes && <div className="text-muted italic">{a.notes}</div>}
-            </li>
-          ))}
-        </ul>
+    <div className="space-y-4">
+      <HubHeader info={hasPortals ? tr('I canali con cui vendi: un\'agenzia, con il suo portale se ce l\'ha, oppure «Fornitori diretti», che riunisce tutti i mandati diretti. I clienti sono in comune.') : tr('I canali con cui vendi: un\'agenzia oppure «Fornitori diretti», che riunisce tutti i mandati diretti. I clienti sono in comune.')} />
+      <div className={`${cardClass} overflow-hidden text-xs`}>
+        <CardHeader title={tr('Agenzie e terzisti')} count={rows.length}
+          info={<>{tr('Elenco condiviso: un\'agenzia inserita da un agente è disponibile per tutti.')} {hasPortals ? tr('Gli importi sono quelli di Provvigioni → Importi: le righe lette dal portale e, dove non c\'è un portale che legge i dati, quelli delle pratiche.') : tr('Gli importi sono quelli di Provvigioni → Importi.')}</>}
+          actions={rows.length > 0 && <><ColumnPicker cols={table.cols} />{add}</>} />
+        <DataTable table={table} scroll={false} caption={tr('Agenzie con le loro cifre')} rowClassName={(a) => (a.agency?.active === false ? 'opacity-60' : '')}
+          empty={<EmptyState title={tr('Nessuna agenzia inserita.')} description={tr('Serve solo se lavori tramite un\'agenzia o un terzista.')} action={add} />} />
+      </div>
+      {rows.length > 0 && (
+        <section aria-label={tr('Totale di tutte le agenzie')} className="space-y-2">
+          <h2 className="text-sm font-semibold text-slate-900">{tr('Totale di tutte le agenzie')}</h2>
+          <FiguresRow figures={data.total} />
+        </section>
       )}
-      {docs && <RecordFilesPanel owner="agency" ownerId={docs.id} name={docs.name} canEdit={docs.canEdit} onClose={() => setDocs(null)} />}
-      {edit && <AgencyPanel key={edit === 'new' ? 'new' : edit.id} a={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
+      {adding && <AgencyPanel a={null} onClose={() => setAdding(false)} onSaved={load} />}
     </div>
   );
 }

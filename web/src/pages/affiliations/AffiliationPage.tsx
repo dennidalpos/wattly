@@ -4,17 +4,20 @@ import { HubTabs, TabHub, type HubTab } from '../../components/layout/TabHub';
 import { useAuth } from '../../context/AuthContext';
 import { originDetail, originName } from '../../context/ScopeContext';
 import { buttonClass, cardClass, EmptyState, LoadError, Notice, PageHeader, PageSkeleton } from '../../components/ui';
+import { agencyPage } from '../../lib/affiliations';
 import { NO_MANDATE } from '../contracts/shared';
+import { MandateDataProvider, useMandateData } from '../mandates/data';
 import { AccessTab } from './AccessTab';
 import { CommissionsTab } from './CommissionsTab';
-import { useAffiliations, type AffiliationRow } from './data';
+import { AgencyActions, AgencyDetails, AgencyFiles } from './AgencyDetails';
+import { agencyOf, agencyRow, useAffiliations, type AffiliationRow } from './data';
 import { DocumentsTab } from './DocumentsTab';
 import { RulesTab } from './RulesTab';
-import { FiguresRow, spaceOf, useFollow } from './shared';
+import { FiguresRow, useFollow } from './shared';
 import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
 
-const BackLink = () => <Link to="/fornitori/agenzie/cifre" className="inline-block text-xs font-semibold text-brand tap-link hover:underline">{tr('Tutte le agenzie')}</Link>;
+const BackLink = () => <Link to="/fornitori/agenzie" className="inline-block text-xs font-semibold text-brand tap-link hover:underline">{tr('Tutte le agenzie')}</Link>;
 
 /** Dati che non hanno ancora un'affiliazione: si dice perché e dove si sistema. */
 function Loose({ a }: { a: AffiliationRow }) {
@@ -24,7 +27,7 @@ function Loose({ a }: { a: AffiliationRow }) {
   if (a.kind === 'nessuno') {
     return (
       <Notice tone="neutral" title={tr('Pratiche non ancora collegate a un mandato')}>
-        <p className="mt-1.5">{hasPortals ? tr('Collegandole a un mandato passano nella sua affiliazione. Se una è già letta da un portale, il suo importo è contato nell\'agenzia di quel portale.') : tr('Collegandole a un mandato passano nella sua affiliazione.')}</p>
+        <p className="mt-1.5">{hasPortals ? tr('Collegandole a un mandato passano alla sua agenzia, o ai fornitori diretti. Se una è già letta da un portale, il suo importo è contato nell\'agenzia di quel portale.') : tr('Collegandole a un mandato passano alla sua agenzia, o ai fornitori diretti.')}</p>
         <Link to={`/pratiche?canale=${NO_MANDATE}`} onClick={follow} className={buttonClass('primary', 'sm', 'mt-3')}>{tr('Collega le pratiche')}</Link>
       </Notice>
     );
@@ -35,18 +38,28 @@ function Loose({ a }: { a: AffiliationRow }) {
   const manage = can(user, 'mandates.manage');
   return (
     <Notice tone="neutral" title={tr('Questo portale non è abbinato a un\'agenzia')}>
-      <p className="mt-1.5">{manage ? tr('Scegli il portale nella scheda della sua agenzia: le righe lette passano nella sua affiliazione.') : tr('Lo abbina l\'amministrazione: poi le righe lette passano nell\'affiliazione di quell\'agenzia.')}</p>
+      <p className="mt-1.5">{manage ? tr('Scegli il portale nei dati della sua agenzia: le righe lette passano a quell\'agenzia.') : tr('Lo abbina l\'amministrazione: poi le righe lette passano a quell\'agenzia.')}</p>
       {manage && <Link to="/fornitori/agenzie" className={buttonClass('primary', 'sm', 'mt-3')}>{tr('Vai alle agenzie')}</Link>}
     </Notice>
   );
 }
 
-/** Spazio di un'affiliazione: riepilogo e schede da leggere, già filtrate. Per cambiare qualcosa si apre la pagina di sempre. */
+/**
+ * Pagina di un'agenzia, dei fornitori diretti o di un'altra provenienza: cifre e schede già filtrate. I dati dell'agenzia si modificano qui, il resto
+ * nella pagina di sempre.
+ */
 export function AffiliationPage({ origin }: { origin: string }) {
+  return <MandateDataProvider><Space origin={origin} /></MandateDataProvider>;
+}
+
+function Space({ origin }: { origin: string }) {
   const { data, error, load } = useAffiliations();
-  if (error) return <LoadError message={error} onRetry={load} />;
-  if (!data) return <PageSkeleton />;
-  const a = data.affiliations.find((x) => x.key === origin);
+  const { agencies, loading, error: agenciesError, reload } = useMandateData();
+  if ((error && !data) || (agenciesError && !agencies.length)) return <LoadError message={error || agenciesError} onRetry={() => { load(); void reload(); }} />;
+  if (loading || !data) return <PageSkeleton />;
+  const seen = data.affiliations.find((x) => x.key === origin);
+  const agency = agencyOf(origin, agencies);
+  const a = seen || (agency && agencyRow(agency));
   if (!a) {
     return (
       <div className="space-y-4">
@@ -54,24 +67,42 @@ export function AffiliationPage({ origin }: { origin: string }) {
         <div className={cardClass}>
           <EmptyState
             title={tr('Agenzia non trovata')}
-            description={tr('Non c\'è più, oppure non hai un mandato o pratiche con lei.')}
-            action={<Link to="/fornitori/agenzie/cifre" className={buttonClass('primary')}>{tr('Tutte le agenzie')}</Link>}
+            description={tr('Non c\'è più, oppure l\'indirizzo è sbagliato.')}
+            action={<Link to="/fornitori/agenzie" className={buttonClass('primary')}>{tr('Tutte le agenzie')}</Link>}
           />
         </div>
       </div>
     );
   }
   const title = <span className="wrap-anywhere">{originName(a)}</span>;
-  const summary = <><p className="-mt-3 text-xs text-muted wrap-anywhere">{originDetail(a)}</p><FiguresRow figures={a.figures} /></>;
+  const summary = (
+    <>
+      <div className="-mt-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-muted wrap-anywhere">{originDetail(a)}{agency && !agency.active && ` · ${tr('non attiva')}`}</p>
+        {agency && <AgencyActions agency={agency} onSaved={load} />}
+      </div>
+      {seen && <FiguresRow figures={a.figures} />}
+    </>
+  );
+  // Un'agenzia con cui l'utente non ha niente: solo i suoi dati, che sono di tutti
+  if (!seen) {
+    return (
+      <div className="space-y-4">
+        <BackLink /><PageHeader title={title} />{summary}
+        <p className="text-xs text-slate-700">{tr('Nessun mandato e nessuna pratica da mostrare con questa agenzia: cifre, provvigioni e regole compaiono qui quando ci sono.')}</p>
+        <AgencyDetails agency={agency!} /><AgencyFiles agency={agency} />
+      </div>
+    );
+  }
   if (a.kind === 'nessuno' || a.kind === 'portale' || a.kind === 'letto') {
     return <div className="space-y-4"><BackLink /><PageHeader title={title} />{summary}<Loose a={a} /></div>;
   }
-  const base = spaceOf(a.key);
+  const base = agencyPage(a.key);
   const tabs: HubTab[] = [
+    { to: `${base}/accesso`, label: a.kind === 'agenzia' ? tr('Dati e mandati') : tr('Mandati'), element: <AccessTab a={a} agency={agency} /> },
     { to: `${base}/provvigioni`, label: tr('Provvigioni e piani'), element: <CommissionsTab a={a} /> },
     { to: `${base}/regole`, label: tr('Fornitori e regole'), element: <RulesTab a={a} /> },
-    { to: `${base}/documenti`, label: tr('Documenti'), element: <DocumentsTab a={a} /> },
-    { to: `${base}/accesso`, label: tr('Accesso'), element: <AccessTab a={a} /> }
+    { to: `${base}/documenti`, label: tr('Documenti'), element: <DocumentsTab a={a} agency={agency} /> }
   ];
   return (
     <div className="space-y-2">

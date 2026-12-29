@@ -67,7 +67,7 @@ export function statusSources(user: AuthUser): StatusSource[] {
 /** Agenzia della chiave (null per i fornitori diretti), se è tra le affiliazioni dell'utente. */
 function agencyFor(user: AuthUser, key: string): number | null {
   const agencyId = agencyOfKey(key);
-  if (!statusSources(user).some((s) => s.key === key)) throw new HttpError(403, 'Affiliazione non disponibile: scegline una dell\'elenco', { field: 'affiliation' });
+  if (!statusSources(user).some((s) => s.key === key)) throw new HttpError(403, 'Agenzia o mandato diretto non disponibile: scegli una voce dell\'elenco', { field: 'affiliation' });
   return agencyId;
 }
 
@@ -289,9 +289,9 @@ export function importStatuses(table: ParsedTable, o: StatusImportOptions): Stat
     if (!possible.length) {
       if (list.length) return { reason: 'il codice fiscale o la P.IVA della riga non è del cliente di questa pratica' };
       const elsewhere = candidates(otherIndex, r).list.filter((c) => sameHolder(r, c));
-      if (elsewhere.some((c) => c.origin === 'none')) return { reason: 'la pratica è senza mandato: collegala a un mandato di questa affiliazione, poi ripeti' };
-      if (elsewhere.length) return { reason: 'la pratica è di un\'altra affiliazione' };
-      return { reason: 'nessuna pratica corrispondente in questa affiliazione' };
+      if (elsewhere.some((c) => c.origin === 'none')) return { reason: 'la pratica è senza mandato: collegala al mandato da cui viene il file, poi ripeti' };
+      if (elsewhere.length) return { reason: 'la pratica è di un\'altra agenzia o di un mandato diretto' };
+      return { reason: 'nessuna pratica corrispondente tra quelle dell\'agenzia o dei fornitori diretti scelti' };
     }
     if (by === 'unsure') return { reason: 'nel file questo codice è su più POD/PDR, nessuno certo per questa pratica' };
     let c = byDate(possible, r.signDate);

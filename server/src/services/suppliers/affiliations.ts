@@ -23,7 +23,7 @@ export const affiliationKey = (agencyId: number | null): string => (agencyId ===
 export function agencyOfKey(key: string): number | null {
   if (key === DIRECT) return null;
   const id = /^a:([1-9]\d{0,9})$/.exec(key)?.[1];
-  if (!id) throw new HttpError(400, 'Affiliazione non valida', { field: 'affiliation' });
+  if (!id) throw new HttpError(400, 'Agenzia non valida', { field: 'affiliation' });
   return Number(id);
 }
 
@@ -182,7 +182,7 @@ export function rulesFor(o: {
     const key = String(o.asked);
     agencyOfKey(key);
     const found = visibleAffiliations(o.user, supplier).find((a) => a.key === key);
-    if (!found) throw new HttpError(403, 'Affiliazione non disponibile per questo fornitore', { field: 'affiliation' });
+    if (!found) throw new HttpError(403, 'Agenzia o mandato diretto non disponibile per questo fornitore', { field: 'affiliation' });
     return use(found, 'SCELTA');
   }
   const own = agentAffiliations(o.agentId, supplier.slug);
@@ -193,8 +193,8 @@ export function rulesFor(o: {
     code: 'REGOLE_GENERALI',
     title: 'Usate le regole generali del fornitore',
     detail: own.length
-      ? 'L\'agente vende questo fornitore con più affiliazioni, e almeno una ha regole diverse: scegli il mandato o l\'affiliazione per usare le sue.'
-      : 'L\'agente non ha un mandato attivo per questo fornitore, e almeno un\'affiliazione ha regole diverse: scegli il mandato o l\'affiliazione per usare le sue.'
+      ? 'L\'agente vende questo fornitore in più modi, tramite agenzie o diretto, e almeno uno ha regole diverse: scegli il mandato, l\'agenzia o i fornitori diretti per usare le sue.'
+      : 'L\'agente non ha un mandato attivo per questo fornitore, e le regole cambiano secondo l\'agenzia o il mandato diretto: scegli il mandato, l\'agenzia o i fornitori diretti per usare le sue.'
   };
   return { rulesOf: { key: null, name: null, why: own.length ? 'PIU_DI_UNA' : 'NESSUNA', differs: different.size > 0 }, note };
 }

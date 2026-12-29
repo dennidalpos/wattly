@@ -75,7 +75,7 @@ export function scopeChoices(user: AuthUser): ScopeChoice[] {
   `).all() as Array<{ k: string | null }>);
 }
 
-/** Affiliazioni e altre provenienze della pagina Cifre per agenzia: le voci del selettore, i mandati sospesi e, per chi segue tutti, anche le agenzie attive ancora senza pratiche né mandati. */
+/** Affiliazioni e altre provenienze della pagina Agenzie: le voci del selettore, i mandati sospesi e, per chi segue tutti, anche le agenzie attive ancora senza pratiche né mandati. */
 export function affiliationChoices(user: AuthUser): ScopeChoice[] {
   const all = canAccessAll(user) || can(user, 'mandates.manage');
   const others = sqlite.prepare(`SELECT ${mandateKey('m.id')} AS k FROM agent_mandates m WHERE m.status <> 'CESSATO'${all ? " UNION SELECT 'a:' || id FROM agencies WHERE active = 1" : ` AND m.user_id = ${Number(user.id)}`}`).all() as Array<{ k: string | null }>;
