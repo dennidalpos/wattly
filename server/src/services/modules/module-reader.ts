@@ -71,7 +71,7 @@ export interface ModuleFile {
   groups: Map<GroupId, unknown>;
 }
 
-export const parseJson = (b: Buffer): unknown => {
+const parseJson = (b: Buffer): unknown => {
   try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(b)); } catch { throw damaged('json'); }
 };
 

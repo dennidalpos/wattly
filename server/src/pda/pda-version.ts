@@ -36,7 +36,7 @@ export function resolvePdaTemplateFile(t: PdaTemplate): string | null {
 }
 
 type PdaVersionStatus = 'OK' | 'AGGIORNATA' | 'NUOVA_VERSIONE' | 'NON_PUBBLICATA' | 'NON_VERIFICABILE';
-export interface PdaVersionCheck { status: PdaVersionStatus; /** Superata: non si sceglie e non si compila */ superseded: boolean; message: string; newerFileName?: string }
+interface PdaVersionCheck { status: PdaVersionStatus; /** Superata: non si sceglie e non si compila */ superseded: boolean; message: string; newerFileName?: string }
 
 const hashCache = new Map<string, { key: string; hash: string }>();
 function fileHash(file: string): string | null {

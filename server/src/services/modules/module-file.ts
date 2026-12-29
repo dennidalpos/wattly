@@ -62,7 +62,7 @@ export function refuseTooLarge(bytes: number, entries: number): void {
 }
 
 interface ModuleHead { wattly: string; module: { id: string; name: string; version: string } }
-export interface ModuleFileWriter {
+interface ModuleFileWriter {
   text(name: string, content: string): Promise<void>;
   /** `label` = come si chiama per l'utente. Falso se il file non c'è più: la voce non si scrive. */
   file(name: string, from: string, label: string): Promise<boolean>;

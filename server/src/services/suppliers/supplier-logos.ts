@@ -58,7 +58,7 @@ export const portalLogoIsOld = (slug: string): boolean => Boolean(sqlite.prepare
   .get(slug.toLowerCase(), new Date(Date.now() - 30 * 86_400_000).toISOString()));
 
 /** Loghi di un fornitore come vanno nel file di un modulo. Senza immagine è il segno di quello del portale, tolto a mano. */
-export interface PackedLogo { origin: LogoOrigin; source: string | null; data: string | null }
+interface PackedLogo { origin: LogoOrigin; source: string | null; data: string | null }
 export const packLogos = (slug: string): PackedLogo[] =>
   (sqlite.prepare(`SELECT origin, source, data FROM supplier_logos WHERE slug = ? ORDER BY ${BEST}`).all(slug.toLowerCase()) as Array<{ origin: LogoOrigin; source: string | null; data: Uint8Array | null }>)
     .map((l) => ({ ...l, data: l.data && Buffer.from(l.data).toString('base64') }));
