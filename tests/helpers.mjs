@@ -22,7 +22,7 @@ export const PAGES = [
 ];
 /** Parti di una pagina che si aprono dal loro indirizzo: si aprono anche queste. */
 export const PARTS = [
-  '/offerte/moduli?modulo=scheda',
+  '/offerte/moduli?modulo=scheda', '/offerte?vista=storico',
   ...Object.entries({
     profilo: ['account', 'preferenze'], azienda: ['organizzazione', 'modelli', 'avvisi'], utenti: ['elenco', 'ruoli', 'passaggio'],
     dati: ['copie', 'importa', 'stati', 'esporta', 'registro'], informazioni: ['crediti', 'riferimenti']

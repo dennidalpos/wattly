@@ -7,7 +7,7 @@ import { SupplierLogo } from '../components/suppliers/SupplierLogo';
 import { useConfirmMissing } from '../components/records/useConfirmMissing';
 import { affiliationName, type Affiliation } from '../lib/affiliations';
 import { EXAMPLE } from '../lib/examples';
-import { Checkbox, Button, Field, Input, SearchInput, Select, useFormSnapshot, useToast, CardHeader, cardClass } from '../components/ui';
+import { Checkbox, Button, Field, Input, SearchInput, Select, useFormSnapshot, useToast, CardHeader, Notice, cardClass } from '../components/ui';
 import { messageToEnglish } from '@shared/messages-en';
 import { lang, tr } from '../i18n';
 
@@ -23,10 +23,13 @@ interface PdaTemplateMeta {
   notes: string[];
   sourceFileName: string;
   available: boolean;
-  version?: { status: 'OK' | 'AGGIORNATA' | 'NUOVA_VERSIONE' | 'NON_PUBBLICATA' | 'NON_VERIFICABILE'; message: string; newerFileName?: string };
+  /** Superata da un documento nuovo, cambiato o ritirato: non si sceglie, `message` dice perché e che cosa fare */
+  version?: { superseded: boolean; message: string };
 }
 
-const VERSION_WARN = new Set(['AGGIORNATA', 'NUOVA_VERSIONE', 'NON_PUBBLICATA']);
+const isUsable = (t: PdaTemplateMeta): boolean => !t.version?.superseded;
+/** Nome della PDA senza quello del fornitore, che è già scritto sopra. */
+const shortLabel = (t: PdaTemplateMeta): string => t.label.replace(`${t.supplierLabel} – `, '').replace(/^.* – /, '');
 
 interface ClientRow {
   id: number;
@@ -134,21 +137,26 @@ export function PdaPage() {
 
   const segment: 'privati' | 'business' | null = ctx ? (ctx.client.clientType === 'PRIVATE' ? 'privati' : 'business') : null;
 
-  // Preseleziona la PDA in base al segmento e all'ultimo contratto del cliente
-  useEffect(() => {
-    if (!ctx || !templates.length) return;
-    const current = templates.find((t) => t.id === templateId);
-    if (current && current.segment === segment) return;
-    const usable = ctx.contracts.filter((c) => c.supplierSlug && templates.some((t) => t.supplierSlug === c.supplierSlug && t.segment === segment));
-    const source = usable.find((c) => c.id === fromContract);
-    const ofSupplier = templates.filter((t) => t.segment === segment && t.supplierSlug === (source || usable[0])?.supplierSlug);
+  // La PDA del cliente, in base al segmento e alla pratica o all'ultimo contratto. Se è superata non se ne propone una di un altro fornitore
+  const proposed = useMemo((): { pick?: PdaTemplateMeta; superseded?: PdaTemplateMeta } => {
+    if (!ctx) return {};
+    const inSegment = templates.filter((t) => t.segment === segment);
+    const known = ctx.contracts.filter((c) => c.supplierSlug && inSegment.some((t) => t.supplierSlug === c.supplierSlug));
+    const from = known.find((c) => c.id === fromContract);
+    const ofSupplier = inSegment.filter((t) => t.supplierSlug === (from || known[0])?.supplierSlug);
     // Aperta da una pratica: il modulo della sua fornitura, se il fornitore ne ha uno per la luce e uno per il gas
-    const pick = (source && ofSupplier.find((t) => (source.commodity === 'DUAL' ? t.commodities.length === 2 : t.commodities.some((k) => k === source.commodity))))
-      || ofSupplier[0] || templates.find((t) => t.segment === segment);
-    if (pick) setTemplateId(pick.id);
-  }, [ctx, templates]); // eslint-disable-line react-hooks/exhaustive-deps
+    const fitting = from ? ofSupplier.filter((t) => (from.commodity === 'DUAL' ? t.commodities.length === 2 : t.commodities.some((k) => k === from.commodity))) : [];
+    const choices = fitting.length ? fitting : ofSupplier;
+    const pick = choices.find(isUsable);
+    return pick || !choices.length ? { pick: pick || inSegment.find(isUsable) } : { superseded: choices[0] };
+  }, [ctx, templates, segment, fromContract]);
+  useEffect(() => {
+    if (proposed.pick && templates.find((t) => t.id === templateId)?.segment !== segment) setTemplateId(proposed.pick.id);
+  }, [proposed]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const template = templates.find((t) => t.id === templateId);
+  const usable = useMemo(() => templates.filter(isUsable), [templates]);
+  const unavailable = templates.filter((t) => !isUsable(t));
+  const template = usable.find((t) => t.id === templateId);
   const supplierSlug = template?.supplierSlug || '';
   const active = ctx?.affiliations[supplierSlug] || [];
   const source = ctx?.contracts.find((c) => c.id === fromContract && c.supplierSlug === supplierSlug);
@@ -270,9 +278,9 @@ export function PdaPage() {
 
   const bySupplier = useMemo(() => {
     const m = new Map<string, PdaTemplateMeta[]>();
-    templates.forEach((t) => { m.set(t.supplierLabel, [...(m.get(t.supplierLabel) || []), t]); });
+    usable.forEach((t) => { m.set(t.supplierLabel, [...(m.get(t.supplierLabel) || []), t]); });
     return [...m.entries()];
-  }, [templates]);
+  }, [usable]);
 
   const spOptions = (commodity: 'LUCE' | 'GAS') => (ctx?.supplyPoints || []).filter((s) => s.commodity === commodity);
 
@@ -337,9 +345,12 @@ export function PdaPage() {
 
         {/* PDA */}
         <div className={`${cardClass} lg:col-span-2`}>
-          <CardHeader title={tr('2. PDA del fornitore')} count={templates.length} info={tr('L\'originale del fornitore si compila con i dati del cliente già nel gestionale.')} />
+          <CardHeader title={tr('2. PDA del fornitore')} count={usable.length} info={tr('L\'originale del fornitore si compila con i dati del cliente già nel gestionale.')} />
           <div className="p-4 space-y-3 text-xs">
-            {templates.length === 0 && <p className="text-muted">{tr('Nessuna PDA disponibile.')}</p>}
+            {usable.length === 0 && <p className="text-muted">{tr('Nessuna PDA disponibile.')}</p>}
+            {proposed.superseded && template?.supplierSlug !== proposed.superseded.supplierSlug && (
+              <Notice tone="warning" role="status" title={tr('La PDA di {{name}} non è disponibile', { name: proposed.superseded.supplierLabel })}>{proposed.superseded.version!.message}</Notice>
+            )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               {bySupplier.map(([supplier, list]) => (
                 <div key={supplier} className="rounded-md border border-line p-2">
@@ -351,15 +362,10 @@ export function PdaPage() {
                         <label key={t.id} className={`flex items-start gap-2 rounded px-1.5 py-1 cursor-pointer ${templateId === t.id ? 'bg-sky-50' : 'hover:bg-slate-50'} ${!t.available ? 'opacity-50' : ''}`}>
                           <input type="radio" name="pda" checked={templateId === t.id} disabled={!t.available} onChange={() => setTemplateId(t.id)} className="mt-0.5" />
                           <span>
-                            <span className="font-medium text-slate-800">{t.label.replace(`${t.supplierLabel} – `, '').replace(/^.* – /, '')}</span>
+                            <span className="font-medium text-slate-800">{shortLabel(t)}</span>
                             <span className="ml-1.5 text-xs text-muted">{t.segment === 'privati' ? tr('Privati') : tr('Business')} · {t.commodities.join('+')}</span>
                             {mismatch && <span className="ml-1.5 text-xs font-semibold text-amber-700">{tr('segmento diverso')}</span>}
                             {!t.available && <span className="ml-1.5 text-xs font-semibold text-rose-700">{tr('PDF assente')}</span>}
-                            {t.available && t.version && VERSION_WARN.has(t.version.status) && (
-                              <span className="ml-1.5 text-xs font-semibold text-amber-700" title={t.version.message}>
-                                {t.version.status === 'NON_PUBBLICATA' ? tr('non più pubblicata') : tr('nuova versione')}
-                              </span>
-                            )}
                           </span>
                         </label>
                       );
@@ -368,17 +374,24 @@ export function PdaPage() {
                 </div>
               ))}
             </div>
+            {unavailable.length > 0 && (
+              <details className="rounded-md border border-line px-3 py-2">
+                <summary className="font-semibold text-slate-700 cursor-pointer">{unavailable.length === 1 ? tr('1 PDA non disponibile: il documento del fornitore è cambiato') : tr('{{n}} PDA non disponibili: i documenti dei fornitori sono cambiati', { n: unavailable.length })}</summary>
+                <ul className="mt-2 space-y-2">
+                  {unavailable.map((t) => (
+                    <li key={t.id} className="wrap-anywhere">
+                      <span className="font-medium text-slate-800">{t.supplierLabel} · {shortLabel(t)}</span>
+                      <span className="block text-muted">{t.version!.message}</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
             {template && (
               <div className="rounded-md border border-line bg-head px-3 py-2 space-y-1">
                 <div className="text-xs text-slate-600">
                   <span className="font-semibold">{template.mode === 'acroform' ? tr('PDF con campi compilabili') : tr('PDF stampato: testo in sovrimpressione')}</span> {tr('· file originale «{{sourceFileName}}»', { sourceFileName: template.sourceFileName })}
                 </div>
-                {template.version && VERSION_WARN.has(template.version.status) && (
-                  <div className="flex items-start gap-1.5 rounded border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                    <span>{template.version.message}</span>
-                  </div>
-                )}
                 {affiliations.length > 1 && (
                   <Field label={tr('Agenzia o fornitori diretti')} className="max-w-xl py-1"
                     hint={<>{usedAffiliation && usedAffiliation === ofContract?.affiliation?.key && <span className="block break-words text-slate-700">{tr('Della pratica: {{name}}', { name: affiliationName(ofContract.affiliation) })}</span>}{tr('Nome dell\'agenzia e codice agente stampati sulla PDA.')}</>}>

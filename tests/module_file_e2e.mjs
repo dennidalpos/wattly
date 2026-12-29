@@ -125,6 +125,10 @@ try {
     d.prepare("INSERT INTO affiliation_supplier_rules (agency_id, supplier_id, rules_json, updated_at) VALUES (NULL, ?, '{\"borderlineNotes\":[\"REGOLA-AGENZIA\"]}', ?)").run(supplier, now);
     d.prepare("INSERT INTO affiliation_supplier_rules (agency_id, supplier_id, rules_json, updated_at) VALUES (?, ?, '{\"maxAgeYears\":70}', ?)").run(agency, supplier, now);
     d.prepare("INSERT INTO territorial_rules (supplier_slug, rule_kind, comune_display, provincia, updated_at) VALUES ('alfa-inventata', 'comuni', 'Comune Zona Prova', 'MN', ?)").run(now);
+    const logo = d.prepare("INSERT INTO supplier_logos (slug, type, data, version, origin, updated_at) VALUES (?, 'image/png', ?, 'v1', ?, ?)");
+    logo.run('alfa-inventata', Buffer.from('logo-del-fornitore'), 'MANUALE', now);
+    logo.run('alfa-inventata', null, 'PORTALE', now);
+    logo.run('estraneo', Buffer.from('documento-estraneo'), 'MANUALE', now);
     const doc = d.prepare("INSERT INTO modulistica_items (supplier_label, supplier_slug, folder_path, file_name, category, is_local, local_path, portal_id, synced_at) VALUES (?, ?, 'x', ?, 'CTE', 1, ?, ?, ?)");
     doc.run('Alfa Inventata', 'alfa-inventata', 'Condizioni prova.pdf', 'prova/a.pdf', portal, now);
     doc.run('Alfa Inventata', 'ALFA-inventata', 'Listino a mano.pdf', path.join(docs, 'b.pdf'), null, now);
@@ -138,13 +142,14 @@ try {
     const line = d.prepare('INSERT INTO portal_contracts (portal_id, user_id, line_key, contract_code, ragione_sociale, cf_piva, pod_pdr, provvigione, stato, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, 33.5, \'OK\', ?, ?)');
     line.run(portal, anna, 'r1', 'COD-777', 'CLIENTE INVENTATO UNO', 'RSSMRA80A01F205X', 'IT001E12345678', now, now);
     line.run(portal, bruno, 'r2', 'COD-778', 'CLIENTE INVENTATO DUE', '12345678903', '00881234567890', now, now);
+    d.prepare("UPDATE modulistica_items SET removed_at = '2026-01-15T12:00:00.000Z' WHERE file_name = 'Listino a mano.pdf'").run();
     line.run(other, bruno, 'r3', 'COD-999', 'CLIENTE ESTRANEO', '00743110157', '', now, now);
   });
 
   // ---- Che cosa si può esportare ----
   const choices = await A.call('GET', URL_);
   const counts = Object.fromEntries((choices.body.groups ?? []).map((g) => [g.id, g.counts]));
-  check(same(counts, { regole: { suppliers: 1, agencyRules: 2, zones: 1 }, documenti: { documents: 5 }, impostazioni: { portals: 1, plans: 2 }, pratiche: { rows: 2 }, accesso: { accounts: 1 } })
+  check(same(counts, { regole: { suppliers: 1, agencyRules: 2, zones: 1, logos: 1 }, documenti: { documents: 5 }, impostazioni: { portals: 1, plans: 2 }, pratiche: { rows: 2 }, accesso: { accounts: 1 } })
     && choices.body.program.files === 3 && choices.body.groups.find((g) => g.id === 'documenti').missing === 3 && choices.body.groups.every((g) => g.bytes > 0), 'quantità, peso e file mancanti di ogni casella', JSON.stringify(choices.body));
 
   // ---- Una casella per volta ----
@@ -168,11 +173,14 @@ try {
         'documenti: quelli spariti o fuori dalla cartella si saltano e si contano', files.get('documenti.json').toString());
       check(r.headers.get('content-disposition').includes('lettore-1.0.0.wattly-modulo') && r.headers.get('cache-control') === 'no-store', 'nome del file, mai tenuto dal browser', r.headers.get('content-disposition'));
     }
+    if (groups[0] === 'documenti') check(same(json(files, 'documenti.json').documents.map((d) => d.removed_at).filter(Boolean), ['2026-01-15T12:00:00.000Z']), 'documenti: uno ritirato lo dice anche nel file');
+    if (groups[0] === 'pratiche') check(same(json(files, 'pratiche.json').rows.map((r) => r.linked), [0, 0]), 'pratiche: ogni riga dice se aveva la sua pratica');
     if (groups[0] === 'impostazioni') {
       const s = json(files, 'impostazioni.json');
       check(same(s.plans.map((p) => [p.agent.email, p.file]), [['anna@example.com', 'file/000001'], ['bruno@example.com', 'file/000001']]) && s.portals[0].agencies.includes('Agenzia Inventata') && same(Object.keys(s.portals[0].config), ['contractPages']), 'impostazioni: piani di ogni agente, lo stesso PDF una volta sola, solo le voci conosciute', files.get('impostazioni.json').toString());
     }
     if (groups[0] === 'regole') {
+      check(same(json(files, 'regole.json').suppliers[0].logos, [{ origin: 'PORTALE', source: null, data: null }, { origin: 'MANUALE', source: null, data: Buffer.from('logo-del-fornitore').toString('base64') }]), 'regole: i loghi del fornitore, e il segno di quello del portale tolto a mano');
       const s = json(files, 'regole.json').suppliers[0];
       check(s.module?.module_id === 'lettore' && same(s.agencies.map((a) => [a.agency, a.direct]), [[null, 1], ['Agenzia Inventata', 0]]) && s.zones[0].direct === 0 && s.rules.maxAgeYears === 80, 'regole: del modulo, dei fornitori diretti, delle agenzie per nome e zone', JSON.stringify(s));
     }

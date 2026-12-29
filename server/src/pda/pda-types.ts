@@ -6,7 +6,8 @@
  *  - 'overlay' : PDF "piatto" (testuale o scansione) → si scrive il testo in
  *                sovrimpressione a coordinate fisse (punti PDF, origine in basso a sinistra).
  * Le coordinate sono calibrate sulla copia del PDF archiviata nell'app
- * (data/templates/pda/<file>), per cui il template è "bloccato" a quella versione.
+ * (data/templates/pda/<file>), per cui il template è "bloccato" a quella versione. La copia si fa una volta sola: un template ricalibrato su un documento nuovo deve avere
+ * anche un nome nuovo in `file`, altrimenti resta quella vecchia e la PDA continua a risultare superata (pda-version.ts).
  */
 
 export type PdaValue = string | boolean | null | undefined;

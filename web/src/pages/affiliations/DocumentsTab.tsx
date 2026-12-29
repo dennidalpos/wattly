@@ -29,7 +29,7 @@ export function DocumentsTab({ a, agency }: { a: AffiliationRow; agency?: Agency
   const table = useDataTable({ rows, columns, rowKey: (it) => it.id, defaultSort: { key: 'supplier' } });
   if (error) return <LoadError message={error} onRetry={load} />;
   if (!data) return <PageSkeleton />;
-  const { valid, expiring30, expired, total } = data.summary;
+  const { valid, expiring30, total } = data.summary;
   return (
     <div className="space-y-4">
       <AgencyFiles agency={agency} />
@@ -37,7 +37,6 @@ export function DocumentsTab({ a, agency }: { a: AffiliationRow; agency?: Agency
         <StatRow>
           <Stat label={tr('CTE valide')} value={valid} />
           <Stat label={tr('In scadenza entro 30 giorni')} value={expiring30} alert={expiring30 > 0 && 'amber'} />
-          <Stat label={tr('Offerte scadute')} value={expired} alert={expired > 0 && 'red'} />
         </StatRow>
       )}
       <section className={`${cardClass} overflow-hidden`}>

@@ -908,10 +908,27 @@ describe('fonti delle regole dei fornitori', () => {
     const rules = { sources: [{ file: 'Vademecum Alfa.pdf', docDate: '2026-03-01', readAt: '2026-04-10' }] };
     const id = add('Vademecum Alfa.pdf', 'VADEMECUM', '2026-03-01');
     add('CTE Alfa.pdf', 'CTE', '2026-06-01');
-    assert.deepEqual(ruleSourcesInfo('alfa', rules), { items: [{ ...rules.sources[0], documentId: id }], newer: null }, 'una CTE nuova non cambia le regole');
+    assert.deepEqual(ruleSourcesInfo('alfa', rules), { items: [{ ...rules.sources[0], documentId: id, removedDate: null }], newer: null, withdrawnZones: [] }, 'una CTE nuova non cambia le regole');
     const id2 = add('Vademecum Alfa 2.pdf', 'VADEMECUM', '2026-05-02');
     assert.deepEqual(ruleSourcesInfo('alfa', rules).newer, { documentId: id2, file: 'Vademecum Alfa 2.pdf', date: '2026-05-02' });
-    assert.deepEqual(ruleSourcesInfo('alfa', {}), { items: [], newer: null }, 'senza fonte registrata');
+    assert.deepEqual(ruleSourcesInfo('alfa', {}), { items: [], newer: null, withdrawnZones: [] }, 'senza fonte registrata');
+  });
+  test('documento ritirato: la fonte si apre ancora, le tabelle delle zone restano e sono da ricontrollare', async () => {
+    const { ruleSourcesInfo, territorialSources } = await import('../src/services/suppliers/supplier-info.js');
+    const add = (file: string, removedAt: string | null, date = '2026-03-01') => Number(sqlite
+      .prepare("INSERT INTO modulistica_items (supplier_label, supplier_slug, folder_path, file_name, category, updated_date, synced_at, removed_at) VALUES ('Beta', 'beta', '', ?, 'VADEMECUM', ?, ?, ?)")
+      .run(file, date, date, removedAt).lastInsertRowid);
+    sqlite.prepare("INSERT INTO territorial_rules (supplier_slug, rule_kind, source_file, updated_at) VALUES ('beta', 'ZONE', 'Zone Beta.xlsx', '2026-04-10')").run();
+    const zones = add('zone beta.xlsx', '2026-05-02T12:00:00.000Z');
+    const source = add('Vademecum Beta.pdf', '2026-05-03T12:00:00.000Z');
+    const rules = { sources: [{ file: 'Vademecum Beta.pdf', docDate: '2026-03-01', readAt: '2026-04-10' }] };
+    const withdrawn = [{ documentId: zones, file: 'Zone Beta.xlsx', date: '2026-05-02' }];
+    assert.deepEqual(ruleSourcesInfo('beta', rules), { items: [{ ...rules.sources[0], documentId: source, removedDate: '2026-05-03' }], newer: null, withdrawnZones: withdrawn });
+    assert.deepEqual(ruleSourcesInfo('beta', {}).withdrawnZones, withdrawn, 'anche senza una fonte scritta nelle regole');
+    assert.equal(territorialSources()('beta').length, 1, 'le tabelle valgono ancora');
+    add('Zone Beta.xlsx', null, '2026-06-01');
+    assert.deepEqual(ruleSourcesInfo('beta', rules).withdrawnZones, [], 'ripubblicato: niente da ricontrollare');
+    assert.equal(territorialSources()('beta')[0].date, '2026-06-01');
   });
   test('stato del mandato in base alle date', async () => {
     const { mandateStatusOn } = await import('../src/services/suppliers/supplier-info.js');

@@ -4,9 +4,14 @@ import { Notice } from '../ui';
 import { useDownload } from '../files/useDownload';
 import { tr } from '../../i18n';
 
+/** Regole o zone da ricontrollare: è arrivato un documento più recente, o quello delle zone è stato ritirato. */
+export const toRecheck = (s: RuleSourcesInfo): boolean => s.newer !== null || s.withdrawnZones.length > 0;
+
 export interface RuleSourcesInfo {
-  items: Array<{ file: string; docDate: string; readAt: string; documentId: number | null }>;
+  items: Array<{ file: string; docDate: string; readAt: string; documentId: number | null; removedDate: string | null }>;
   newer: { documentId: number; file: string; date: string } | null;
+  /** Tabelle di comuni e REMI di un documento ritirato e non sostituito */
+  withdrawnZones: Array<{ documentId: number; file: string; date: string }>;
 }
 
 function DocLink({ id, file }: { id: number | null; file: string }) {
@@ -29,12 +34,18 @@ export function RuleSources({ sources }: { sources: RuleSourcesInfo }) {
       {sources.items.map((s) => (
         <p key={s.file} className="flex items-start gap-1.5 text-slate-700">
           <FileText className="w-4 h-4 shrink-0 text-muted" aria-hidden="true" />
-          <span>{tr('Fonte:')} <DocLink id={s.documentId} file={s.file} /> {tr('del {{date}} · regole controllate il {{read}}', { date: fmtDate(s.docDate), read: fmtDate(s.readAt) })}</span>
+          <span>{tr('Fonte:')} <DocLink id={s.documentId} file={s.file} /> {tr('del {{date}} · regole controllate il {{read}}', { date: fmtDate(s.docDate), read: fmtDate(s.readAt) })}{s.removedDate && ` · ${tr('ritirato il {{date}}', { date: fmtDate(s.removedDate) })}`}</span>
         </p>
       ))}
       {sources.newer && (
         <Notice tone="warning" role="status" title={tr('Regole da ricontrollare')}>
           {tr('In Modulistica c\'è un documento più recente,')} <DocLink id={sources.newer.documentId} file={sources.newer.file} /> ({fmtDate(sources.newer.date)}).
+        </Notice>
+      )}
+      {sources.withdrawnZones.length > 0 && (
+        <Notice tone="warning" role="status" title={tr('Comuni e REMI da ricontrollare')}>
+          {tr('Il fornitore ha ritirato il documento da cui vengono. Per ora Wattly usa ancora queste zone: controllale con lui.')}
+          {sources.withdrawnZones.map((z) => <span key={z.file} className="block"><DocLink id={z.documentId} file={z.file} /> · {tr('ritirato il {{date}}', { date: fmtDate(z.date) })}</span>)}
         </Notice>
       )}
     </div>

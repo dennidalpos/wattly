@@ -2,7 +2,8 @@
  * Che cosa va nel file di un modulo (il formato è in module-file.ts): il programma sempre, e i gruppi scelti. Un gruppo è un JSON con i campi chiamati
  * come le colonne. Mai i numeri interni: un portale è { n, adapter }, con n uguale in tutto il file; un agente è { name, email }; un'agenzia è il suo nome;
  * clienti e pratiche restano i codici scritti nella riga.
- *   regole        { suppliers: [{ slug, name, …, rules, module: { module_id, rules, hand } | null, agencies: [{ agency, direct, rules }], zones: [{ agency, direct, … }] }] }
+ *   regole        { suppliers: [{ slug, name, …, rules, module: { module_id, rules, hand } | null, agencies: [{ agency, direct, rules }], zones: [{ agency, direct, … }],
+ *                   logos: [{ origin, source, data | null }] }] }: data = immagine in base64; nei primi file `logos` manca
  *   documenti     { documents: [{ portal | null, …, file | null }] }: file = voce dello zip, vuoto se il documento non è sul disco
  *   impostazioni  { portals: [{ portal, name, base_url, active, config, schedule, agencies }], plans: [{ portal, agent, …, file | null }] }
  *   pratiche      { rows: [{ portal, agent, …, linked }] }: linked = qui la riga ha la sua pratica
@@ -18,6 +19,7 @@ import { programVersion, scanModules } from '../../plugins/loader.js';
 import { realFileInside } from '../files/stored-files.js';
 import { loginSite, type PortalRow } from '../portals/portal-accounts.js';
 import { scheduleOf } from '../portals/portal-schedule.js';
+import { packLogos } from '../suppliers/supplier-logos.js';
 import { moduleTree } from '../system/backup.js';
 import { decryptSecret } from '../system/secrets.js';
 import { BAD_NAME, refuseTooLarge, writeModuleFile } from './module-file.js';
@@ -63,7 +65,7 @@ function storedFile(base: string, stored: string, label: string): StoredFile | n
 
 function rules(moduleId: string): Group {
   const suppliers = all('SELECT id, slug, name, category, priority_rank, is_active_mandate, notes, rules_json as rules FROM suppliers WHERE module_id = ? ORDER BY slug', moduleId);
-  const counts = { suppliers: suppliers.length, agencyRules: 0, zones: 0 };
+  const counts = { suppliers: suppliers.length, agencyRules: 0, zones: 0, logos: 0 };
   const parsed = ({ rules: json, ...r }: Row): Row => ({ ...r, rules: JSON.parse(String(json)) });
   const list = suppliers.map(({ id, ...s }) => {
     const own = all('SELECT module_id, rules_json as rules, hand_json as hand FROM supplier_module_rules WHERE supplier_id = ?', Number(id))[0];
@@ -72,7 +74,9 @@ function rules(moduleId: string): Group {
     const zones = all(`SELECT a.name as agency, t.direct, ${columns(ZONE, 't')} FROM territorial_rules t LEFT JOIN agencies a ON a.id = t.agency_id WHERE t.supplier_slug = ? ORDER BY t.id`, String(s.slug));
     counts.agencyRules += agencies.length;
     counts.zones += zones.length;
-    return { ...parsed(s), module: own ? { ...parsed(own), hand: JSON.parse(String(own.hand)) } : null, agencies, zones };
+    const logos = packLogos(String(s.slug));
+    counts.logos += logos.filter((l) => l.data !== null).length;
+    return { ...parsed(s), module: own ? { ...parsed(own), hand: JSON.parse(String(own.hand)) } : null, agencies, zones, logos };
   });
   return { counts, data: { suppliers: list }, files: [], missing: 0, unreadable: 0 };
 }

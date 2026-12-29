@@ -10,7 +10,7 @@ import { AFFILIATION_COLUMNS } from './affiliations/shared';
 import { tr } from '../i18n';
 
 interface DashboardData {
-  cte?: { expired: number; expiring: number; valid: number; total: number };
+  cte?: { expiring: number; valid: number; total: number };
   kpis: {
     clientsCount: number;
     supplyPointsCount: number;
@@ -106,7 +106,6 @@ export function DashboardPage() {
         <section className="space-y-2">
           <h2 className="text-sm font-semibold text-slate-900">{tr('CTE dei fornitori')}</h2>
           <StatRow>
-            <Stat to="/offerte" label={tr('Scadute')} value={data.cte.expired} alert={data.cte.expired > 0 && 'red'} />
             <Stat to="/offerte" label={tr('In scadenza entro 30 giorni')} value={data.cte.expiring} alert={data.cte.expiring > 0 && 'amber'} />
             <Stat to="/offerte" label={tr('Valide')} value={data.cte.valid} />
           </StatRow>

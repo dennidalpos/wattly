@@ -34,6 +34,7 @@ export function moduleData(dir, admin) {
       hand: q('SELECT s.slug, m.module_id, m.hand_json FROM supplier_module_rules m JOIN suppliers s ON s.id = m.supplier_id ORDER BY s.slug'),
       agencyRules: q('SELECT s.slug, a.name, r.rules_json FROM affiliation_supplier_rules r JOIN suppliers s ON s.id = r.supplier_id LEFT JOIN agencies a ON a.id = r.agency_id ORDER BY s.slug, a.name'),
       zones: q('SELECT z.supplier_slug, a.name, z.direct, z.rule_kind, z.comune_display, z.provincia FROM territorial_rules z LEFT JOIN agencies a ON a.id = z.agency_id ORDER BY z.comune_display'),
+      logos: q('SELECT slug, origin, source, version, data IS NULL AS removed FROM supplier_logos ORDER BY slug, origin'),
       portals: q('SELECT name, base_url, adapter, active, module_id, config_json FROM portals ORDER BY id').map((p) => ({ ...p, config_json: JSON.parse(p.config_json).contractPages })),
       agencies: q('SELECT a.name, p.name AS portal FROM agencies a JOIN portals p ON p.id = a.portal_id ORDER BY a.name'),
       documents: q('SELECT supplier_label, supplier_slug, folder_path, file_name, category, portal_id IS NULL AS free, local_path FROM modulistica_items ORDER BY file_name').map((x) => ({ ...x, local_path: file('modulistica', x.local_path) })),

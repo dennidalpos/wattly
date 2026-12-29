@@ -31,7 +31,7 @@ export { sameAddress } from '../services/clients/address.js';
 export { computeOfferStatus } from '../services/documents/offer-status.js';
 export { zoneCondition } from '../services/suppliers/affiliations.js';
 export { ensurePortalMandate } from '../services/suppliers/mandates.js';
-export { saveSupplierLogo, wantsPortalLogo } from '../services/suppliers/supplier-logos.js';
+export { portalLogoIsOld, saveSupplierLogo, wantsPortalLogo } from '../services/suppliers/supplier-logos.js';
 
 // Portals: accounts, passwords, permissions of the user
 export { getAccount, getPortal, lastRun, listPortals, loginSite } from '../services/portals/portal-accounts.js';

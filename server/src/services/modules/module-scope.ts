@@ -7,11 +7,15 @@
 import { sqlite } from '../../db/connection.js';
 import { HttpError } from '../../middleware/auth.js';
 import { activeModules, connectorOf } from '../../plugins/index.js';
+import { cteExpired } from '../documents/offer-status.js';
 
 // I moduli si caricano dopo il database: si chiede a ogni lettura, quindi le funzioni non sono deterministiche
 sqlite.function('portal_read', (adapter) => (connectorOf(String(adapter)) ? 1 : 0));
 /** Il modulo da cui il fornitore ha preso le regole o, se quello non funziona, un altro che porta lo stesso fornitore. */
 sqlite.function('supplier_brought', (moduleId, slug) => (activeModules.some((m) => m.id === moduleId || m.plugin.suppliers?.some((s) => s.slug === slug)) ? 1 : 0));
+
+/** Con il passare dei giorni la risposta cambia senza che nessuno scriva nel database. */
+sqlite.function('cte_expired', (category, expiry) => (cteExpired(String(category), expiry === null ? null : String(expiry)) ? 1 : 0));
 
 /** `t` = nome o alias della tabella portals. */
 export const visiblePortal = (t = 'p') => `portal_read(${t}.adapter)`;
@@ -24,6 +28,12 @@ export const visibleSupplier = (t = 's') =>
 export const visibleDocument = (t = 'modulistica_items') => `CASE WHEN ${t}.portal_id IS NOT NULL
     THEN EXISTS (SELECT 1 FROM portals vp WHERE vp.id = ${t}.portal_id AND ${visiblePortal('vp')})
     ELSE NOT EXISTS (SELECT 1 FROM suppliers vs WHERE LOWER(vs.slug) = LOWER(${t}.supplier_slug) AND NOT (${visibleSupplier('vs')})) END`;
+
+/**
+ * Un documento che si può usare: ancora pubblicato e, se è una CTE, non scaduta. Gli altri stanno solo nello Storico di Offerte.
+ * Va insieme a `visibleDocument`. Dove serve sapere che un file è stato sostituito (versione delle PDA, fonti delle regole) si guardano tutti.
+ */
+export const availableDocument = (t = 'modulistica_items') => `(${t}.removed_at IS NULL AND NOT cte_expired(${t}.category, ${t}.expiry_date))`;
 
 // ---- Ciò che è nascosto si rifiuta anche a chi lo chiede per indirizzo o per numero, con lo stesso avviso ovunque ----
 

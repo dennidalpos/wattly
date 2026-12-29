@@ -7,10 +7,10 @@ import { MODULISTICA_DIR, sqlite } from '../db/connection.js';
 import { LIKE_TEXT, likeContains } from '../db/like.js';
 import { HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
 import { contentDisposition, safeFileType } from '../middleware/security.js';
-import { computeOfferStatus } from '../services/documents/offer-status.js';
+import { computeOfferStatus, cteExpired } from '../services/documents/offer-status.js';
 import { dayOrNull } from '../services/documents/form-dates.js';
 import { documentFilter, documentOrigin, scopeOf } from '../services/clients/data-scope.js';
-import { assertDocumentVisible, assertSupplierVisible, visibleDocument } from '../services/modules/module-scope.js';
+import { assertDocumentVisible, assertSupplierVisible, availableDocument, visibleDocument } from '../services/modules/module-scope.js';
 import { DOCUMENT_EXTS, fileInside, safeBase } from '../services/files/stored-files.js';
 import { dropThumbnails, hasThumbnail, thumbnail } from '../services/files/thumbnails.js';
 import { localDayOf } from '../../../shared/src/local-day.js';
@@ -63,20 +63,24 @@ interface ModulisticaDbRow {
   local_path: string | null;
   box_url: string | null;
   portal_id: number | null;
+  removed_at: string | null;
   origin?: string | null;
   synced_at: string;
 }
 
 const resolveModulisticaPath = (localPath: string | null): string | null => fileInside(MODULISTICA_DIR, localPath);
 
+/** I documenti che si possono usare o, con `storico=1`, solo quelli superati: ritirati dal portale e CTE scadute, ognuno con il suo perché. */
 modulisticaRouter.get('/', (req, res) => {
+  const history = req.query.storico === '1';
+  const reason = String(req.query.reason || '').trim().toUpperCase();
   const supplierSlug = String(req.query.supplierSlug || '').trim().toLowerCase();
   const category = String(req.query.category || '').trim().toUpperCase();
   const statusFilter = String(req.query.status || '').trim().toUpperCase();
   const fileTypeFilter = String(req.query.fileType || '').trim().toUpperCase();
   const q = String(req.query.q || '').trim().toLowerCase();
 
-  const where: string[] = [req.query.showRemoved === '1' ? '1=1' : 'removed_at IS NULL'];
+  const where: string[] = [history ? `NOT ${availableDocument()}` : availableDocument()];
   const params: Array<string | number> = [];
   const inScope = ` AND ${visibleDocument()}${documentFilter(scopeOf(req), req.user!)}`;
 
@@ -92,6 +96,8 @@ modulisticaRouter.get('/', (req, res) => {
     where.push("UPPER(COALESCE(file_type, '')) = ?");
     params.push(fileTypeFilter);
   }
+  if (reason === 'RITIRATO') where.push('removed_at IS NOT NULL');
+  if (reason === 'SCADUTA') where.push('cte_expired(category, expiry_date)');
   if (q) {
     const like = likeContains(q);
     where.push(`(LOWER(file_name) ${LIKE_TEXT} OR LOWER(folder_path) ${LIKE_TEXT} OR LOWER(supplier_label) ${LIKE_TEXT})`);
@@ -122,6 +128,9 @@ modulisticaRouter.get('/', (req, res) => {
       createdDate: r.created_date,
       expiryDate: r.expiry_date,
       offerStatus: dynamicStatus,
+      /** Perché è nello Storico: giorno del ritiro, CTE scaduta, o tutti e due */
+      removedDate: r.removed_at && localDayOf(r.removed_at),
+      expired: cteExpired(r.category, r.expiry_date),
       isLocal: Boolean(localFile),
       hasThumb: Boolean(localFile && hasThumbnail(localFile)),
       boxUrl: r.box_url,
@@ -131,26 +140,22 @@ modulisticaRouter.get('/', (req, res) => {
     };
   });
 
-  const bySupplierMap = new Map<string, { supplierLabel: string; supplierSlug: string | null; total: number; expired: number; expiring30: number }>();
+  const bySupplierMap = new Map<string, { supplierLabel: string; supplierSlug: string | null; total: number; expiring30: number }>();
   let valid = 0;
   let expiring30 = 0;
-  let expired = 0;
 
   for (const it of mappedAll) {
     if (it.offerStatus === 'VALIDA') valid++;
     else if (it.offerStatus === 'IN_SCADENZA') expiring30++;
-    else if (it.offerStatus === 'SCADUTA') expired++;
 
     const key = it.supplierSlug || it.supplierLabel;
     const cur = bySupplierMap.get(key) || {
       supplierLabel: it.supplierLabel,
       supplierSlug: it.supplierSlug,
       total: 0,
-      expired: 0,
       expiring30: 0
     };
     cur.total++;
-    if (it.offerStatus === 'SCADUTA') cur.expired++;
     if (it.offerStatus === 'IN_SCADENZA') cur.expiring30++;
     bySupplierMap.set(key, cur);
   }
@@ -168,18 +173,23 @@ modulisticaRouter.get('/', (req, res) => {
   const archiveSuppliers = sqlite
     .prepare(
       `SELECT LOWER(supplier_slug) as slug, MIN(supplier_label) as label FROM modulistica_items
-       WHERE removed_at IS NULL AND COALESCE(supplier_slug, '') <> ''${inScope} GROUP BY LOWER(supplier_slug) ORDER BY 2`
+       WHERE ${where[0]} AND COALESCE(supplier_slug, '') <> ''${inScope} GROUP BY LOWER(supplier_slug) ORDER BY 2`
     )
     .all() as Array<{ slug: string; label: string }>;
 
+  // Quanti in ognuna delle due viste, senza i filtri della pagina
+  const counts = sqlite
+    .prepare(`SELECT COALESCE(SUM(${availableDocument()}), 0) as available, COALESCE(SUM(NOT ${availableDocument()}), 0) as history FROM modulistica_items WHERE 1=1${inScope}`)
+    .get();
+
   res.json({
     items,
+    counts,
     suppliers: archiveSuppliers,
     summary: {
       total: mappedAll.length,
       valid,
       expiring30,
-      expired,
       bySupplier: Array.from(bySupplierMap.values())
     },
     lastUpdate: lastLog?.created_at || (mappedAll[0]?.syncedAt ?? null)

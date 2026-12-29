@@ -14,8 +14,10 @@ export function resolveStoredFile(row: { storedPath: string }): string | null {
   return target;
 }
 
-/** Estensioni dei documenti dell'archivio (CTE e modulistica): caricati a mano o importati con un modulo. */
+/** Estensioni dei documenti dell'archivio (CTE e modulistica) che si possono caricare a mano. */
 export const DOCUMENT_EXTS = new Set(['.pdf', '.xlsx', '.xls', '.docx', '.doc', '.csv', '.txt', '.zip']);
+/** Un portale ne dà anche altri: arrivano con lui, o importando il suo modulo. */
+export const PORTAL_DOCUMENT_EXTS = new Set([...DOCUMENT_EXTS, '.jpg', '.jpeg', '.png', '.xlsm']);
 /** Parte leggibile del nome sul disco: il nome vero resta nel database. */
 export const safeBase = (fileName: string): string => path.parse(fileName).name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 70);
 

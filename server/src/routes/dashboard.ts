@@ -5,7 +5,7 @@ import { can, canAccessAll, requireAuth, type AuthUser } from '../middleware/aut
 import { endingMandates, endingRecordFiles } from '../services/suppliers/supplier-info.js';
 import { getSettings } from '../services/system/settings.js';
 import { contractFilter, contractOrigin, documentFilter, portalRowFilter, portalRowOrigin, scopeOf, visibleClient, visibleContract, type Scope } from '../services/clients/data-scope.js';
-import { visibleDocument, visiblePortal } from '../services/modules/module-scope.js';
+import { availableDocument, visibleDocument, visiblePortal } from '../services/modules/module-scope.js';
 import { issueGroups } from '../services/clients/issues.js';
 import { commissionSummary, heldRows } from '../services/contracts/commissions.js';
 import { localDay } from '../../../shared/src/local-day.js';
@@ -88,12 +88,12 @@ dashboardRouter.get('/', (req, res) => {
 
   // 5B.4 — CTE della Modulistica: stato calcolato sulla data di scadenza (non sul valore salvato al sync)
   const cte = sqlite.prepare(
-    `SELECT SUM(expiry_date < ?) as expired, SUM(expiry_date >= ? AND expiry_date <= ?) as expiring, SUM(expiry_date > ?) as valid, COUNT(*) as total
-     FROM modulistica_items WHERE category = 'CTE' AND removed_at IS NULL AND expiry_date IS NOT NULL AND expiry_date <> '' AND ${visibleDocument()}${documentFilter(scope, user)}`
-  ).get(today, today, in30, in30) as { expired: number | null; expiring: number | null; valid: number | null; total: number };
+    `SELECT SUM(expiry_date <= ?) as expiring, SUM(expiry_date > ?) as valid, COUNT(*) as total
+     FROM modulistica_items WHERE category = 'CTE' AND ${availableDocument()} AND expiry_date IS NOT NULL AND expiry_date <> '' AND ${visibleDocument()}${documentFilter(scope, user)}`
+  ).get(in30, in30) as { expiring: number | null; valid: number | null; total: number };
 
   res.json({
-    cte: { expired: cte.expired || 0, expiring: cte.expiring || 0, valid: cte.valid || 0, total: cte.total || 0 },
+    cte: { expiring: cte.expiring || 0, valid: cte.valid || 0, total: cte.total || 0 },
     kpis: {
       clientsCount,
       supplyPointsCount: spCount,
@@ -236,9 +236,9 @@ dashboardRouter.get('/today', (req, res) => {
 
   const cte = sqlite
     .prepare(
-      `SELECT COUNT(*) as n FROM modulistica_items WHERE category = 'CTE' AND removed_at IS NULL AND expiry_date IS NOT NULL AND expiry_date >= ? AND expiry_date <= ? AND ${visibleDocument()}${documentFilter(scope, user)}`
+      `SELECT COUNT(*) as n FROM modulistica_items WHERE category = 'CTE' AND ${availableDocument()} AND expiry_date <> '' AND expiry_date <= ? AND ${visibleDocument()}${documentFilter(scope, user)}`
     )
-    .get(today, in30) as { n: number };
+    .get(in30) as { n: number };
 
   res.json({
     today,

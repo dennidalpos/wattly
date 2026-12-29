@@ -5,32 +5,38 @@ import { api, can } from '../api/client';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { useAuth } from '../context/AuthContext';
 import { ColumnPicker } from '../components/ui/ColumnPicker';
-import { CATEGORIES, DocumentCell, OfferStatus, type ModulisticaItem, type ModulisticaResponse, type SupplierOption } from './modulistica/shared';
+import { CATEGORIES, DocumentCell, HistoryReason, OfferStatus, type ModulisticaItem, type ModulisticaResponse, type SupplierOption } from './modulistica/shared';
 import { HubHeader } from '../components/layout/TabHub';
 import { useConfirm } from '../components/ui/ConfirmDialog';
 import { FilePreview } from '../components/files/FilePreview';
 import { OriginTag } from '../context/ScopeContext';
 import { SupplierLogo } from '../components/suppliers/SupplierLogo';
-import { Button, buttonClass, DataTable, DateText, EmptyState, Field, FilterBar, Input, LoadError, Select, SidePanel, Stat, StatRow, useDataTable, useFormSnapshot, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
+import { Button, buttonClass, choiceClass, DataTable, DateText, EmptyState, Field, FilterBar, Input, LoadError, Select, SidePanel, Stat, StatRow, useDataTable, useFormSnapshot, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
 import { fmtDateTime, fmtDayOf } from '../lib/format';
 import { useDownload } from '../components/files/useDownload';
 import { usePortal } from '../context/PortalContext';
+import { localDay } from '@shared/local-day';
 import { tr } from '../i18n';
 
 type ModCol = 'supplierLabel' | 'category' | 'fileName' | 'updatedDate' | 'origin' | 'sizeKb' | 'expiryDate' | 'offerStatus' | 'actions';
 
 const GENERAL_SLUG = 'generale';
 
+/** Offerte → Documenti e CTE. Quelli che si possono usare o, con `vista=storico` nell'indirizzo, quelli superati: si leggono e basta. */
 export function ModulisticaPage() {
   const { hasPortals } = usePortal();
   const confirm = useConfirm();
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
-  const [data, setData] = useState<ModulisticaResponse | null>(null);
+  const history = searchParams.get('vista') === 'storico';
+  const [loaded, setLoaded] = useState<{ history: boolean; data: ModulisticaResponse } | null>(null);
+  // Passando da una vista all'altra le righe di prima non restano sotto il nome sbagliato
+  const data = loaded?.history === history ? loaded.data : null;
   const [loadError, setLoadError] = useState('');
   const [supplierSlug, setSupplierSlug] = useRememberedFilter('modulistica.supplier', searchParams.get('supplier'));
   const [category, setCategory] = useRememberedFilter('modulistica.category');
   const [statusFilter, setStatusFilter] = useRememberedFilter('modulistica.status');
+  const [reason, setReason] = useState('');
   const [fileTypeFilter, setFileTypeFilter] = useRememberedFilter('modulistica.fileType');
   const [q, setQ] = useState('');
   const [showUpload, setShowUpload] = useState(false);
@@ -61,18 +67,19 @@ export function ModulisticaPage() {
     const qs = new URLSearchParams();
     if (supplierSlug) qs.set('supplierSlug', supplierSlug);
     if (category) qs.set('category', category);
-    if (statusFilter) qs.set('status', statusFilter);
+    if (history) qs.set('storico', '1');
+    if (history ? reason : statusFilter) qs.set(history ? 'reason' : 'status', history ? reason : statusFilter);
     if (fileTypeFilter) qs.set('fileType', fileTypeFilter);
     if (q.trim()) qs.set('q', q.trim());
     try {
       const res = await api<ModulisticaResponse>(`/api/modulistica?${qs.toString()}`);
       if (seq !== loadSeq.current) return;
-      setData(res);
+      setLoaded({ history, data: res });
       setLoadError('');
     } catch (e) {
       if (seq === loadSeq.current) setLoadError((e as Error).message);
     }
-  }, [supplierSlug, category, statusFilter, fileTypeFilter, q]);
+  }, [supplierSlug, category, statusFilter, reason, history, fileTypeFilter, q]);
 
   // Una breve attesa, così scrivendo non parte una ricerca per lettera
   useEffect(() => {
@@ -106,7 +113,9 @@ export function ModulisticaPage() {
       if (upExpiry) fd.append('expiryDate', upExpiry);
       fd.append('file', file);
       await api('/api/modulistica/upload', { method: 'POST', body: fd });
-      toast.success(tr('Documento "{{name}}" caricato nell\'archivio interno.', { name: file.name }));
+      toast.success(upCategory === 'CTE' && upExpiry && upExpiry < localDay()
+        ? tr('CTE "{{name}}" già scaduta: è nello Storico.', { name: file.name })
+        : tr('Documento "{{name}}" caricato nell\'archivio interno.', { name: file.name }));
       setUpExpiry('');
       // Fornitore e categoria restano scelti per il documento successivo: non sono modifiche da salvare
       upSnap.markSaved({ upSupplierSlug, upCategory, upExpiry: '' });
@@ -134,16 +143,25 @@ export function ModulisticaPage() {
   const filters: FilterDef[] = [
     { key: 'supplier', label: tr('Fornitore'), value: supplierSlug, onChange: setSupplierSlug, allLabel: tr('Tutti i fornitori'), primary: true, options: supplierOptions.map((s) => ({ value: s.slug, label: s.label })) },
     { key: 'category', label: tr('Categoria'), value: category, onChange: setCategory, allLabel: tr('Tutte le categorie'), primary: true, options: CATEGORIES },
-    {
+    history ? {
+      key: 'reason', label: tr('Motivo'), value: reason, onChange: setReason, allLabel: tr('Tutti i motivi'), primary: true,
+      options: [{ value: 'RITIRATO', label: tr('Ritirati') }, { value: 'SCADUTA', label: tr('CTE scadute') }]
+    } : {
       key: 'status', label: tr('Scadenza'), value: statusFilter, onChange: setStatusFilter, allLabel: tr('Tutte le scadenze'), primary: true,
       options: [
         { value: 'VALIDA', label: tr('Solo valide') }, { value: 'IN_SCADENZA', label: tr('In scadenza (≤ 30 gg)') },
-        { value: 'SCADUTA', label: tr('Scadute') }, { value: 'ND', label: tr('Senza scadenza esplicita') }
+        { value: 'SCADUTA', label: tr('Con data già passata') }, { value: 'ND', label: tr('Senza scadenza esplicita') }
       ]
     },
     { key: 'fileType', label: tr('Formato'), value: fileTypeFilter, onChange: setFileTypeFilter, allLabel: tr('Tutti i formati'), options: fileTypes.map((t) => ({ value: t, label: t })) }
   ];
-  const resetFilters = () => { setSupplierSlug(''); setCategory(''); setStatusFilter(''); setFileTypeFilter(''); setQ(''); };
+  const linkTo = (toHistory: boolean) => {
+    const next = new URLSearchParams(searchParams);
+    if (toHistory) next.set('vista', 'storico'); else next.delete('vista');
+    const query = next.toString();
+    return `/offerte${query ? `?${query}` : ''}`;
+  };
+  const resetFilters = () => { setSupplierSlug(''); setCategory(''); setStatusFilter(''); setReason(''); setFileTypeFilter(''); setQ(''); };
 
   // Tabella unica (lotto v13): chiave 'modulistica' mantenuta (anche la colonna Azioni, già nelle preferenze salvate)
   const columns = useMemo<DataColumn<ModulisticaItem, ModCol>[]>(() => [
@@ -157,7 +175,10 @@ export function ModulisticaPage() {
     { key: 'origin', label: tr('Origine'), className: 'md:max-w-32', sortValue: (it) => (it.fromPortal ? 0 : 1), render: (it) => <><div>{it.fromPortal ? tr('Portale agenzia') : tr('Archivio interno')}</div><OriginTag origin={it.origin} /><div className="text-xs text-muted">{it.fromPortal ? tr('sincronizzato il {{date}}', { date: fmtDayOf(it.syncedAt) }) : tr('caricato il {{date}}', { date: fmtDayOf(it.syncedAt) })}</div></> },
     { key: 'sizeKb', label: tr('Dim.'), align: 'right', className: 'font-mono text-slate-600 whitespace-nowrap', sortValue: (it) => it.sizeKb, render: (it) => tr('{{sizeKb}} KB', { sizeKb: it.sizeKb }) },
     { key: 'expiryDate', label: tr('Scadenza'), className: 'whitespace-nowrap', sortValue: (it) => it.expiryDate || '9999-12-31', render: (it) => <DateText value={it.expiryDate} relative warnDays={30} /> },
-    {
+    history ? {
+      key: 'offerStatus', label: tr('Perché è qui'), required: true, className: 'whitespace-nowrap', sortValue: (it) => it.removedDate || it.expiryDate || '',
+      render: (it) => <HistoryReason it={it} />
+    } : {
       key: 'offerStatus', label: tr('Stato'), className: 'whitespace-nowrap', sortValue: (it) => it.offerStatus,
       render: (it) => <OfferStatus status={it.offerStatus} />
     },
@@ -183,7 +204,7 @@ export function ModulisticaPage() {
         </>
       )
     }
-  ], [canManage, handleDelete, download]);
+  ], [canManage, handleDelete, download, history]);
   const table = useDataTable({ rows: data?.items || [], columns, rowKey: (it) => it.id, persistKey: 'modulistica', defaultSort: { key: 'supplierLabel' } });
 
   return (
@@ -226,12 +247,20 @@ export function ModulisticaPage() {
         </div>
       </SidePanel>
 
-      {data && data.summary.total > 0 && (
+      <nav aria-label={tr('Quali documenti vedere')} className="flex flex-wrap items-center gap-2">
+        {[false, true].map((h) => (
+          <Link key={String(h)} to={linkTo(h)} aria-current={h === history ? 'true' : undefined} className={choiceClass(h === history)}>
+            {h ? tr('Storico') : tr('Disponibili')}{loaded && <span className="tabular-nums">{' '}{h ? loaded.data.counts.history : loaded.data.counts.available}</span>}
+          </Link>
+        ))}
+        {history && <p className="basis-full text-xs text-muted">{tr('CTE scadute e documenti ritirati dal fornitore: si aprono e si scaricano, ma non si usano più altrove.')}</p>}
+      </nav>
+
+      {!history && data && data.summary.total > 0 && (
         <StatRow>
           <Stat label={tr('Documenti in archivio')} value={data.summary.total} />
           <Stat label={tr('CTE valide')} value={data.summary.valid} />
           <Stat label={tr('In scadenza entro 30 giorni')} value={data.summary.expiring30} alert={data.summary.expiring30 > 0 && 'amber'} />
-          <Stat label={tr('Offerte scadute')} value={data.summary.expired} alert={data.summary.expired > 0 && 'red'} />
         </StatRow>
       )}
 
@@ -255,11 +284,13 @@ export function ModulisticaPage() {
           table={table}
           loading={!data}
           caption={tr('Documenti e CTE')}
-          empty={supplierSlug || category || statusFilter || fileTypeFilter || q.trim() ? (
+          empty={supplierSlug || category || (history ? reason : statusFilter) || fileTypeFilter || q.trim() ? (
             <EmptyState
               title={tr('Nessun documento con questa ricerca o questi filtri')}
               action={<Button onClick={resetFilters}><RotateCcw className="w-3.5 h-3.5" /> {tr('Togli i filtri')}</Button>}
             />
+          ) : history ? (
+            <EmptyState title={tr('Storico vuoto')} description={tr('Le CTE scadute e i documenti ritirati dal fornitore arrivano qui da soli.')} />
           ) : (
             <EmptyState
               title={tr('Archivio CTE e modulistica vuoto')}

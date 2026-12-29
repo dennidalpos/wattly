@@ -3816,7 +3816,7 @@ try {
         const real = window.fetch; window.__syncs = [];
         window.fetch = async (url, o) => {
           const u = String(url?.url || url);
-          if (/\\/api\\/portal\\/\\d+\\/sync$/.test(u)) { window.__syncs.push(u.match(/portal\\/(\\d+)/)[1]); return new Response('{"job":null}', { status: 202, headers: { 'Content-Type': 'application/json' } }); }
+          if (/\\/api\\/portal\\/\\d+\\/sync$/.test(u)) { window.__syncs.push(u.match(/portal\\/(\\d+)/)[1]); window.__forced = JSON.parse(o.body).forceDocuments; return new Response('{"job":null}', { status: 202, headers: { 'Content-Type': 'application/json' } }); }
           return real(url, o);
         };
       })()` });
@@ -3840,7 +3840,7 @@ try {
       check(a?.includes('Aggiornato') && b?.includes('Aggiornamento non riuscito') && [a, b].every((t) => t.includes('Prossimo automatico:') && t.includes('Aggiorna ora')), 'accessi: stato, prossimo giro e pulsante per ogni portale', `${a} | ${b}`);
       await p.click('button', 'Aggiorna ora Portale Beta');
       await p.until('window.__syncs.length > 0', 'aggiornamento richiesto');
-      check(await p.eval('window.__syncs.join()') === String(beta), 'accessi: il pulsante aggiorna solo il suo portale');
+      check(await p.eval('window.__syncs.join()') === String(beta) && await p.eval('window.__forced') === true, 'accessi: il pulsante aggiorna solo il suo portale, documenti compresi');
       const card = `document.querySelector('[data-portal="${gamma}"]').closest('section')`;
       const given = await p.eval(`${card}.innerText.replace(/\\s+/g, ' ')`);
       check(/Utente portale: da inserire Password: da inserire/.test(given) && !given.includes('Collegato'), 'accessi: collegamento arrivato da un altro utente, credenziali da inserire', given);

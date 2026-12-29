@@ -28,7 +28,7 @@ export interface Supplier extends Sup, SupplierForm {
   /** Agenzie e fornitori diretti che l'utente può leggere, con ciò che cambia rispetto a `rules`, che sono le regole generali */
   affiliations: SupplierAffiliation[];
   stats: { total: number; koCount: number; okCount: number };
-  cte?: { expired: number; expiring: number; total: number };
+  cte?: { expiring: number; total: number };
 }
 export interface MandateCode { id?: number; supplierId: number | null; supplierName?: string | null; code: string; notes?: string | null }
 export interface MandateLevel { supplierId: number | null; supplierName: string | null; level: string; validFrom: string | null }

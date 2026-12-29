@@ -7,7 +7,8 @@ import { visibleDocument } from '../modules/module-scope.js';
 import { nameToSlug } from './mandates.js';
 import { LOGO_MAX_BYTES } from '../system/settings.js';
 
-type LogoOrigin = 'PORTALE' | 'SITO' | 'MANUALE';
+export const LOGO_ORIGINS = ['PORTALE', 'SITO', 'MANUALE'] as const;
+type LogoOrigin = (typeof LOGO_ORIGINS)[number];
 const BEST = "CASE origin WHEN 'PORTALE' THEN 0 WHEN 'SITO' THEN 1 ELSE 2 END";
 
 /** Tipo ricavato dal contenuto, mai da quanto dichiarato; null se non è un'immagine accettata. */
@@ -51,6 +52,26 @@ export function removeSupplierLogo(slug: string): void {
 
 /** Il portale scarica un logo solo se il suo non c'è ancora (e nessuno l'ha tolto). */
 export const wantsPortalLogo = (slug: string): boolean => !sqlite.prepare("SELECT 1 FROM supplier_logos WHERE slug = ? AND origin = 'PORTALE'").get(slug.toLowerCase());
+
+/** Quello del portale è di più di 30 giorni fa: si rilegge, perché il fornitore può averlo cambiato. Uno tolto a mano non torna. */
+export const portalLogoIsOld = (slug: string): boolean => Boolean(sqlite.prepare("SELECT 1 FROM supplier_logos WHERE slug = ? AND origin = 'PORTALE' AND data IS NOT NULL AND updated_at < ?")
+  .get(slug.toLowerCase(), new Date(Date.now() - 30 * 86_400_000).toISOString()));
+
+/** Loghi di un fornitore come vanno nel file di un modulo. Senza immagine è il segno di quello del portale, tolto a mano. */
+export interface PackedLogo { origin: LogoOrigin; source: string | null; data: string | null }
+export const packLogos = (slug: string): PackedLogo[] =>
+  (sqlite.prepare(`SELECT origin, source, data FROM supplier_logos WHERE slug = ? ORDER BY ${BEST}`).all(slug.toLowerCase()) as Array<{ origin: LogoOrigin; source: string | null; data: Uint8Array | null }>)
+    .map((l) => ({ ...l, data: l.data && Buffer.from(l.data).toString('base64') }));
+export const isLogo = (data: Buffer): boolean => data.length <= LOGO_MAX_BYTES && logoType(data) !== null;
+
+/** Al posto di quelli che ha: sono già controllati. */
+export function replaceLogos(slug: string, logos: PackedLogo[]): void {
+  sqlite.prepare('DELETE FROM supplier_logos WHERE slug = ?').run(slug.toLowerCase());
+  for (const l of logos) {
+    if (l.data !== null) saveSupplierLogo(slug, Buffer.from(l.data, 'base64'), l.origin, l.source);
+    else sqlite.prepare("INSERT INTO supplier_logos (slug, type, version, origin, updated_at) VALUES (?, '', '', ?, ?)").run(slug.toLowerCase(), l.origin, new Date().toISOString());
+  }
+}
 
 /** Unione di due fornitori: restano i loghi di quello che rimane, altrimenti passano quelli del doppione. */
 export function mergeSupplierLogos(from: string, to: string): void {

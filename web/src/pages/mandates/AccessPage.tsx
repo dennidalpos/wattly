@@ -27,7 +27,8 @@ function SyncStrip({ p, onCredentials }: { p: PortalInfo; onCredentials: () => v
     if (!pwd && !acc.hasSavedPassword) { setAskPassword(true); return; }
     setErr(''); setStarting(true);
     try {
-      await sync(p.id, pwd ? { password: pwd } : {});
+      // Chi lo chiede a mano vuole anche i documenti di adesso; quello automatico li rilegge al massimo ogni 12 ore
+      await sync(p.id, { forceDocuments: true, ...(pwd && { password: pwd }) });
       setAskPassword(false);
       setPassword('');
     } catch (e) { setErr((e as Error).message); } finally { setStarting(false); }
@@ -188,10 +189,6 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
             {p.account.lastError && <Notice tone="warning">{lang === 'en' ? messageToEnglish(p.account.lastError) : p.account.lastError}</Notice>}
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => setEditing(true)} disabled={!ready} size="sm">{tr('Cambia credenziali')}</Button>
-              <Button onClick={() => sync(p.id, { forceDocuments: true }).catch((e2) => setErr((e2 as Error).message))} disabled={job?.status === 'running' || !p.account.hasSavedPassword || !ready}
-                size="sm">
-                {tr('Aggiorna tutto (anche modulistica)')}
-              </Button>
               <Button onClick={disconnect} variant="dangerOutline" size="sm"><Unlink className="w-3.5 h-3.5" /> {tr('Scollega')}</Button>
             </div>
             {err && <Notice tone="error">{err}</Notice>}

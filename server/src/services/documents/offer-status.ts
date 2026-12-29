@@ -1,4 +1,5 @@
 import { localDay } from '../../../../shared/src/local-day.js';
+
 /** Stato di un'offerta (CTE) dalla data di scadenza o dallo stato scritto nel file. */
 export function computeOfferStatus(expiryDateIso: string | null, rawStatus?: string): string {
   if (expiryDateIso) {
@@ -14,3 +15,6 @@ export function computeOfferStatus(expiryDateIso: string | null, rawStatus?: str
   if (s.includes('VALID')) return 'VALIDA';
   return 'ND';
 }
+
+/** Una CTE con la data di scadenza passata; il giorno della scadenza vale ancora. Le altre categorie non scadono. */
+export const cteExpired = (category: string, expiryDateIso: string | null): boolean => category === 'CTE' && Boolean(expiryDateIso) && computeOfferStatus(expiryDateIso) === 'SCADUTA';

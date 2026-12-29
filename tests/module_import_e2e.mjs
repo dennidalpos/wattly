@@ -1,5 +1,5 @@
 // Importazione di un modulo da un file: casella per casella in un Wattly vuoto, poi dove il modulo c'è già con tutte e due le scelte; file cattivi, password
-// sbagliate, chi non può, copia di sicurezza che non riesce, server chiuso di colpo in ogni punto della scrittura, e la pagina. Dopo ogni rifiuto
+// sbagliate, chi non può, esportato eliminato e importato di nuovo (pratiche, provvigioni, immagini, loghi), copia di sicurezza che non riesce, server chiuso di colpo in ogni punto della scrittura, e la pagina. Dopo ogni rifiuto
 // database e cartelle sono quelli di prima. Dati inventati, cartelle temporanee, nessuna richiesta verso l'esterno.
 // La pagina si prova su web/dist: prima va compilata (npm run build).
 import fs from 'node:fs';
@@ -81,7 +81,8 @@ const confirm = (who, o, p = o, more = {}) => who.call('POST', '/api/modules/imp
 
 const SRC = tempDataDir('wattly_importa_da_');
 const DST = tempDataDir('wattly_importa_a_');
-const all = [SRC, DST];
+const ROUND = tempDataDir('wattly_importa_giro_');
+const all = [SRC, DST, ROUND];
 let srv;
 const start = async (dir, env = {}) => { srv = startOrderly(dir, PORT, { ...MODULES_ON, ...env }); await srv.ready(); return srv; };
 const signedIn = async () => { const s = session(srv.base, UA); await s.login('admin', PASSWORD); return s; };
@@ -112,6 +113,7 @@ try {
     const doc = d.prepare("INSERT INTO modulistica_items (supplier_label, supplier_slug, folder_path, file_name, category, is_local, local_path, portal_id, synced_at) VALUES ('Alfa Inventata', 'alfa-inventata', 'x', ?, 'CTE', 1, ?, ?, ?)");
     doc.run('Condizioni.pdf', 'prova/a.pdf', portal, now);
     doc.run('Listino.pdf', 'prova/b.pdf', null, now);
+    d.exec("UPDATE modulistica_items SET removed_at = '2026-01-15T12:00:00.000Z' WHERE file_name = 'Listino.pdf'");
     const plan = d.prepare("INSERT INTO commission_plans (portal_id, user_id, gestore, offerta, importo, pdf_path, synced_at) VALUES (?, ?, 'Alfa Inventata', ?, 12.5, 'piano.pdf', ?)");
     plan.run(portal, anna, 'Offerta 1', now);
     plan.run(portal, bruno, 'Offerta 2', now);
@@ -222,6 +224,10 @@ try {
   check(ran(DST), 'dopo l\'accensione e il riavvio il modulo gira');
   const lower = (x) => JSON.parse(JSON.stringify(x).replaceAll('Agenzia Inventata', 'agenzia inventata'));
   check(!differs(lower(source), moduleData(DST, 'admin')), 'fornitori, regole a mano, zone, portale, CTE, piani, righe e accesso uguali all\'altro Wattly', differs(lower(source), moduleData(DST, 'admin')));
+
+  const names = async (q) => (await A.call('GET', `/api/modulistica${q}`)).body.items.map((it) => [it.fileName, it.removedDate, it.isLocal]);
+  const views = [await names(''), await names('?storico=1')];
+  check(same(views, [[['Condizioni.pdf', null, true]], [['Listino.pdf', '2026-01-15', true]]]), 'documento ritirato: arriva con il suo file e resta solo nello Storico', JSON.stringify(views));
 
   // ==== Il modulo c'è già, acceso ====
   let o = await opened(srv, A, full, FILE_PASSWORD);
@@ -380,6 +386,149 @@ try {
     }
   } finally { await browser.close(); }
   check(noTemp(DST), 'alla fine nessun file provvisorio');
+
+  // ==== Esportato, eliminato e importato di nuovo nello stesso Wattly ====
+  await srv.stop();
+  addPortalModule(ROUND, { name: 'Portale Inventato' });
+  fs.writeFileSync(at(ROUND, 'moduli', 'lettore', 'index.js'), CODE);
+  await start(ROUND);
+  A = await adminSession(srv.base, UA);
+  await addPeople([['anna', 'agent'], ['bruno', 'agent']]);
+  const png = (n) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20, n)]);
+  const LOGOS = "SELECT origin, source, data FROM supplier_logos WHERE slug = 'alfa-inventata' ORDER BY origin";
+  const logosNow = () => sql(ROUND, (d) => d.prepare(LOGOS).all().map((l) => [l.origin, l.source, l.data && Buffer.from(l.data).toString('base64')]));
+  /** Una pratica con la sua fornitura, e le righe che la riguardano. `client` = di chi è il cliente */
+  const adder = (d) => {
+    const insert = (table, row) => Number(d.prepare(`INSERT INTO ${table} (${Object.keys(row).join()}) VALUES (${Object.keys(row).map(() => '?').join()})`).run(...Object.values(row)).lastInsertRowid);
+    // Importato di nuovo, il portale ha un altro numero
+    const round = d.prepare('SELECT id FROM portals').get().id;
+    const user = (name) => d.prepare('SELECT id FROM users WHERE username = ?').get(name).id;
+    const times = { created_at: now, updated_at: now };
+    const contract = (owner, pod, more) => {
+      const client = insert('clients', { assigned_agent_id: user(owner), client_type: 'PRIVATE', display_name: `CLIENTE ${pod}`, ...times });
+      const point = insert('supply_points', { client_id: client, commodity: 'LUCE', code: pod, ...times });
+      return insert('contracts', { client_id: client, supply_point_id: point, assigned_agent_id: user(owner), supplier_name: 'Alfa Inventata', commodity: 'LUCE', status: 'PAGATO', commission_paid: 30, payment_date: '2026-06-30', ...more, ...times });
+    };
+    const row = (key, pod, date, contractId, more = {}) => insert('portal_contracts', {
+      portal_id: round, user_id: user('anna'), line_key: key, pod_pdr: pod, data_contratto: date, tipologia: 'Luce', gestore: 'Alfa Inventata', stato: 'Pagato', provvigione: 30, data_pagamento: '2026-06-30', first_seen_at: now, last_seen_at: now,
+      contract_id: contractId, client_id: contractId && d.prepare('SELECT client_id AS c FROM contracts WHERE id = ?').get(contractId).c, ...more
+    });
+    return { contract, row, round };
+  };
+  const links = () => sql(ROUND, (d) => Object.fromEntries(d.prepare('SELECT line_key, contract_id FROM portal_contracts ORDER BY line_key').all().map((r) => [r.line_key, r.contract_id])));
+  fs.mkdirSync(at(ROUND, 'modulistica'), { recursive: true });
+  const DOCS = ['foto.jpg', 'foto.jpeg', 'foto.png', 'listino.xlsm', 'pagina.html', 'disegno.svg'];
+  sql(ROUND, (d) => {
+    const { contract, row, round } = adder(d);
+    row('codice', 'IT001E00000001', '2026-03-01', contract('anna', 'IT001E00000001', { crm_contract_code: 'COD-1', portal_upload_date: '2026-03-01' }), { contract_code: 'COD-1' });
+    row('caricamento', 'it001e 0000 0002', '2026-03-02', contract('anna', 'IT001E00000002', { portal_upload_date: '2026-03-02', sign_date: '2026-02-20' }));
+    row('italiana', 'IT001E00000003', '03/04/2026', contract('anna', 'IT 001E00000003', { portal_upload_date: '2026-04-03' }));
+    row('firma', 'IT001E00000004', '04/03/2026', contract('anna', 'IT001E00000004', { portal_upload_date: '2026-03-09', sign_date: '2026-03-04' }));
+    const doc = d.prepare("INSERT INTO modulistica_items (supplier_label, supplier_slug, folder_path, file_name, category, is_local, local_path, portal_id, synced_at) VALUES ('Alfa Inventata', 'alfa-inventata', 'x', ?, 'ALTRO', 1, ?, ?, ?)");
+    for (const name of DOCS) { fs.writeFileSync(at(ROUND, 'modulistica', name), `contenuto di ${name}`); doc.run(name, name, round, now); }
+    const logo = d.prepare("INSERT INTO supplier_logos (slug, type, data, version, origin, source, updated_at) VALUES ('alfa-inventata', 'image/png', ?, ?, ?, ?, ?)");
+    logo.run(png(1), 'v1', 'PORTALE', null, now);
+    logo.run(png(2), 'v2', 'SITO', 'https://alfa.example.com', now);
+  });
+  const good = { links: links(), logos: logosNow() };
+  const roundFile = await exported(ALL.slice(0, 4));
+  await A.call('PUT', '/api/modules/lettore', { enabled: false });
+  await srv.stop();
+  await start(ROUND);
+  A = await signedIn();
+  const goodbye = (await A.call('GET', '/api/modules/lettore/removal')).body;
+  const removed = await A.call('DELETE', '/api/modules/lettore', { check: goodbye.check, password: PASSWORD });
+  check(removed.status === 200 && !logosNow().length && !Object.keys(links()).length, 'eliminato: righe e loghi non ci sono più', JSON.stringify(removed.body));
+  let back = await opened(srv, A, roundFile);
+  const returned = await confirm(A, back);
+  const left2 = Object.fromEntries((returned.body.outcome?.left ?? []).map((x) => [x.why, x.n]));
+  check(returned.status === 200 && same(links(), good.links) && !left2.unlinked, 'importato di nuovo: ogni riga ritrova la sua pratica, con il codice, il giorno di caricamento o quello della firma', JSON.stringify([links(), good.links, left2]));
+  check(same(goodbye.totals.before, back.body.totals.after) && goodbye.totals.before.paid === 120, 'totali delle provvigioni uguali a prima dell\'esportazione: nessuna pratica contata due volte', JSON.stringify([goodbye.totals.before, back.body.totals.after]));
+  check(same(logosNow(), good.logos), 'loghi del fornitore: tornati tutti', String(logosNow().length));
+
+  // ---- Immagini e fogli con macro letti dal portale ----
+  await A.call('PUT', '/api/modules/lettore', { enabled: true });
+  await srv.stop();
+  await start(ROUND);
+  A = await signedIn();
+  const list = (await A.call('GET', '/api/modulistica')).body.items;
+  check(same(list.map((x) => x.fileName).sort(), DOCS.slice(0, 4).sort()) && left2.fileType === 2, 'immagini e .xlsm tornano, .html e .svg no', JSON.stringify([list.map((x) => x.fileName), left2]));
+  const seenAs = [];
+  for (const name of DOCS.slice(0, 4)) {
+    const get = (what) => fetch(`${srv.base}/api/modulistica/${list.find((x) => x.fileName === name)?.id}/${what}`, { headers: { Cookie: A.cookie, 'User-Agent': UA } });
+    const [view, down] = [await get('view'), await get('download')];
+    seenAs.push([view.headers.get('content-type'), view.headers.get('content-disposition').split(';')[0], view.headers.get('x-content-type-options'), down.headers.get('content-disposition').split(';')[0], down.headers.get('x-content-type-options'), await view.text() === `contenuto di ${name}`]);
+  }
+  const image = (type) => [type, 'inline', 'nosniff', 'attachment', 'nosniff', true];
+  check(same(seenAs, [image('image/jpeg'), image('image/jpeg'), image('image/png'), ['application/octet-stream', 'attachment', 'nosniff', 'attachment', 'nosniff', true]]), 'immagini aperte come immagini, .xlsm solo da scaricare', JSON.stringify(seenAs));
+  const byHand = [];
+  for (const name of DOCS) {
+    const form = new FormData();
+    form.append('file', new Blob(['x']), name);
+    byHand.push((await fetch(`${srv.base}/api/modulistica/upload`, { method: 'POST', headers: { Cookie: A.cookie, 'User-Agent': UA }, body: form })).status);
+  }
+  check(byHand.every((s) => s === 400), 'a mano questi tipi restano rifiutati', byHand.join());
+
+  // ---- Loghi: quello dell'utente, il file di prima, immagini che non vanno bene ----
+  await A.call('PUT', '/api/suppliers/logo/alfa-inventata', { image: `data:image/png;base64,${png(9).toString('base64')}` });
+  const own = logosNow();
+  const [rulesOnly, choose] = [await exported(['regole']), async (file, keep) => { const o1 = await opened(srv, A, file); const p1 = o1.status === 200 ? await preview(A, o1, { keep }) : o1; return p1.status === 200 ? confirm(A, o1, p1, { trust: true }) : p1; }];
+  const logoFile = (change) => rebuilt(rulesOnly, (f) => editJson(f, 'regole.json', (x) => { change(x.suppliers[0]); }));
+  const theirs = [{ origin: 'PORTALE', source: 'javascript:alert(1)', data: png(5).toString('base64') }];
+  const keepMine = await choose(logoFile((s) => { s.logos = theirs; }), 'mine');
+  check(keepMine.status === 200 && same(logosNow(), own) && keepMine.body.outcome.groups.regole.logos.different === 1, 'logo dell\'utente: «Tieni i miei» non lo tocca e non lo copre', JSON.stringify(keepMine.body));
+  const old = await choose(logoFile((s) => { delete s.logos; }), 'file');
+  check(old.status === 200 && same(logosNow(), own), 'file di prima, senza loghi: entra e i loghi restano', JSON.stringify(old.body.error));
+  const useTheirs = await choose(logoFile((s) => { s.logos = theirs; }), 'file');
+  check(useTheirs.status === 200 && same(logosNow(), [['PORTALE', null, png(5).toString('base64')]]), '«Usa quelli del file»: i suoi loghi, senza un indirizzo che non è di un sito', JSON.stringify(logosNow()));
+  const refusedLogos = [];
+  for (const logos of [[{ ...theirs[0], data: Buffer.from('<html><script>1</script></html>').toString('base64') }], [{ ...theirs[0], data: Buffer.concat([png(1), Buffer.alloc(512 * 1024)]).toString('base64') }], [theirs[0], theirs[0]], [{ origin: 'MANUALE', source: null, data: null }], [{ ...theirs[0], origin: 'ALTRO' }]]) {
+    refusedLogos.push((await opened(srv, A, logoFile((s) => { s.logos = logos; }))).status);
+  }
+  check(refusedLogos.every((s) => s === 400) && logosNow().length === 1, 'loghi che non sono immagini, troppo grandi o doppi: file rifiutato', refusedLogos.join());
+
+  // ---- Righe che nel dubbio restano senza pratica ----
+  const expected = sql(ROUND, (d) => {
+    const { contract, row } = adder(d);
+    const day = '2026-05-01';
+    const date = { portal_upload_date: day };
+    const x = (n) => `IT001E000001${String(n).padStart(2, '0')}`;
+    // Due pratiche possibili sulla stessa fornitura e lo stesso giorno
+    const twin = contract('anna', x(1), date);
+    contract('anna', x(1), date);
+    row('a-due pratiche', x(1), day, twin);
+    // Luce e gas, stessa pratica
+    const dual = contract('anna', x(2), { ...date, commodity: 'DUAL' });
+    row('b-due righe', x(2), day, dual);
+    row('b-due righe gas', x(2), day, dual, { tipologia: 'Gas' });
+    contract('anna', x(3), date);
+    row('c-mai collegata', x(3), day, null);
+    // La prende la riga con il codice
+    const taken = contract('anna', x(4), { ...date, crm_contract_code: 'COD-4' });
+    row('d-gia presa', x(4), day, taken);
+    row('d-con il codice', x(4), day, taken, { contract_code: 'COD-4' });
+    row('e-di un altro', x(5), day, contract('bruno', x(5), date));
+    row('f-altro codice', x(6), day, contract('anna', x(6), { ...date, crm_contract_code: 'COD-6' }), { contract_code: 'COD-X' });
+    row('g-altro giorno', x(7), '2026-05-02', contract('anna', x(7), date));
+    row('h-tipo ignoto', x(8), day, contract('anna', x(8), date), { tipologia: 'Fibra' });
+    // Vale prima il giorno di caricamento: la seconda pratica ha quello solo come firma
+    const first1 = contract('anna', x(9), date);
+    contract('anna', x(9), { portal_upload_date: '2026-05-20', sign_date: day });
+    row('i-caricata prima', x(9), day, first1);
+    // Il codice non c'è ancora sulla pratica
+    const bare = contract('anna', x(10), date);
+    row('l-codice nuovo', x(10), day, bare, { contract_code: 'COD-10' });
+    return { 'd-con il codice': taken, 'i-caricata prima': first1, 'l-codice nuovo': bare };
+  });
+  const doubtful = await exported(['pratiche']);
+  sql(ROUND, (d) => d.exec('DELETE FROM portal_contracts'));
+  const again = await choose(doubtful, 'mine');
+  const found = links();
+  const unlinked = Object.entries(found).filter(([, k]) => k === null).map(([key]) => key[0]).sort().join('');
+  check(again.status === 200 && unlinked === 'abbcdefgh' && Object.entries({ ...good.links, ...expected }).every(([key, k]) => found[key] === k), 'due pratiche, due righe, mai collegata, già presa, di un altro agente, altro codice o giorno: restano senza pratica; le altre la ritrovano', JSON.stringify(found));
+  check(again.body.outcome.left.find((x) => x.why === 'unlinked')?.n === 9, 'il riepilogo dice quante restano senza pratica', JSON.stringify(again.body.outcome.left));
+  const sameAgain = await choose(doubtful, 'file');
+  check(sameAgain.status === 200 && same(links(), found), 'importato un\'altra volta: non cambia niente');
 } catch (e) { console.error('ERR ', e); c.fail(); } finally {
   await srv?.stop();
   await removeData(...all);

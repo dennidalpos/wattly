@@ -13,7 +13,7 @@ import { LOGO_DATA_URL_RE } from '../services/system/settings.js';
 import { findSiteLogos } from '../services/suppliers/site-logos.js';
 import { getSupplierLogo, isKnownSupplier, listSupplierLogos, mergeSupplierLogos, removeSupplierLogo, saveSupplierLogo } from '../services/suppliers/supplier-logos.js';
 import { companyContacts } from '../services/suppliers/company-checks.js';
-import { assertNotHiddenName, assertSupplierVisible, visibleDocument, visibleSupplier } from '../services/modules/module-scope.js';
+import { assertNotHiddenName, assertSupplierVisible, availableDocument, visibleDocument, visibleSupplier } from '../services/modules/module-scope.js';
 import { recordFilesOf, setAsideFiles } from '../services/files/removed-files.js';
 import { readRuleValue, RULE_FIELD_OF, type RuleField } from '../../../shared/src/supplier-rule-fields.js';
 import { localDay } from '../../../shared/src/local-day.js';
@@ -55,17 +55,16 @@ suppliersRouter.get('/', async (req, res, next) => {
       }
     }
 
-    // 5B.4 — CTE scadute / in scadenza (30 gg) per fornitore, calcolate sulla data di scadenza
-    const today = localDay();
+    // 5B.4 — CTE in scadenza (30 gg) per fornitore, calcolate sulla data di scadenza
     const in30 = localDay(30);
     const cteRows = sqlite
       .prepare(
-        `SELECT supplier_slug as slug, SUM(expiry_date < ?) as expired, SUM(expiry_date >= ? AND expiry_date <= ?) as expiring, COUNT(*) as total
-         FROM modulistica_items WHERE category = 'CTE' AND removed_at IS NULL AND supplier_slug IS NOT NULL AND expiry_date IS NOT NULL AND expiry_date <> '' AND ${visibleDocument()}
+        `SELECT supplier_slug as slug, SUM(expiry_date <= ?) as expiring, COUNT(*) as total
+         FROM modulistica_items WHERE category = 'CTE' AND ${availableDocument()} AND supplier_slug IS NOT NULL AND expiry_date IS NOT NULL AND expiry_date <> '' AND ${visibleDocument()}
          GROUP BY supplier_slug`
       )
-      .all(today, today, in30) as unknown as Array<{ slug: string; expired: number; expiring: number; total: number }>;
-    const cteMap = new Map(cteRows.map((r) => [r.slug, { expired: Number(r.expired || 0), expiring: Number(r.expiring || 0), total: Number(r.total || 0) }]));
+      .all(in30) as unknown as Array<{ slug: string; expiring: number; total: number }>;
+    const cteMap = new Map(cteRows.map((r) => [r.slug, { expiring: Number(r.expiring || 0), total: Number(r.total || 0) }]));
 
     // Stato del mandato dai mandati registrati: tutti per chi li gestisce, solo i propri per gli altri
     const mandates = supplierMandates(can(user, 'mandates.manage') ? null : user.id);
@@ -95,7 +94,7 @@ suppliersRouter.get('/', async (req, res, next) => {
         affiliations: affiliations(s),
         canDelete: unused.has(s.id),
         stats: statsMap.get(s.id) || { total: 0, koCount: 0, okCount: 0 },
-        cte: cteMap.get(s.slug) || { expired: 0, expiring: 0, total: 0 }
+        cte: cteMap.get(s.slug) || { expiring: 0, total: 0 }
       }))
     });
   } catch (err) {

@@ -5,7 +5,7 @@ import { can } from '../../api/client';
 import { RecordFiles } from '../../components/files/RecordFiles';
 import { ModuleRules } from '../../components/suppliers/ModuleRules';
 import { RuleDifferencesList } from '../../components/suppliers/RuleDifferencesList';
-import { RuleSources } from '../../components/suppliers/RuleSources';
+import { RuleSources, toRecheck } from '../../components/suppliers/RuleSources';
 import { SupplierLogo } from '../../components/suppliers/SupplierLogo';
 import { OtherSupplierLogos, SupplierLogoEditor } from '../../components/suppliers/SupplierLogoEditor';
 import { Button, buttonClass, CardHeader, cardClass, EmptyState, Field, Menu, MenuItem, Notice, PageSkeleton, ScrollBox, SearchInput, Select } from '../../components/ui';
@@ -134,14 +134,11 @@ function SupplierRow({ s, active, onOpen }: { s: Supplier; active: boolean; onOp
         <div className="font-semibold text-sm text-slate-900 break-words">{s.name}</div>
         <div className="text-xs text-muted">{mandateLabel(s)}</div>
         {s.rulesOrigin && s.rulesOrigin.state !== 'ON' && <div className="text-xs text-amber-800">{s.rulesOrigin.state === 'DROPPED' ? tr('Non più nel suo modulo') : s.rulesOrigin.state === 'PROBLEM' ? tr('Il suo modulo non funziona') : tr('Modulo spento')}</div>}
-        {s.sources.newer && <div className="text-xs font-medium text-amber-800">{tr('Regole da ricontrollare')}</div>}
+        {toRecheck(s.sources) && <div className="text-xs font-medium text-amber-800">{tr('Regole da ricontrollare')}</div>}
       </div>
       <div className="text-right text-xs">
         <div className="font-semibold text-slate-800">{tr('{{total}} prat.', { total: s.stats.total })}</div>
         {s.stats.koCount > 0 && <div className="text-xs text-rose-700 font-medium">{tr('{{koCount}} KO', { koCount: s.stats.koCount })}</div>}
-        {s.cte && s.cte.expired > 0 && (
-          <div title={tr('CTE scadute in Modulistica')} className="mt-0.5 inline-block px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-xs font-semibold">{tr('{{expired}} CTE scadute', { expired: s.cte.expired })}</div>
-        )}
         {s.cte && s.cte.expiring > 0 && (
           <div title={tr('CTE in scadenza entro 30 giorni')} className="mt-0.5 inline-block px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-xs font-semibold">{tr('{{expiring}} in scadenza', { expiring: s.cte.expiring })}</div>
         )}

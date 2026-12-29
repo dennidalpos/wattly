@@ -9,6 +9,8 @@ import { isWebAddress } from '../../../../shared/src/validators.js';
 import { isRuleSource, OTHER_RULE_KEYS, readRuleValue, RULE_FIELD_OF, type RuleDifferences } from '../../../../shared/src/supplier-rule-fields.js';
 import { LINK_ONLY, loginSite } from '../portals/portal-accounts.js';
 import { TO_COMPLETE } from '../portals/module-portals.js';
+import { isLogo, LOGO_ORIGINS } from '../suppliers/supplier-logos.js';
+import { LOGO_MAX_BYTES } from '../system/settings.js';
 import type { GroupId } from './module-export.js';
 import type { ModuleFile } from './module-reader.js';
 import { damaged } from './zip-reader.js';
@@ -59,6 +61,12 @@ function someRules(slug: string, raw: Rules): RuleDifferences {
 }
 const rules = z.custom<Rules>((x) => Boolean(x) && typeof x === 'object' && !Array.isArray(x));
 
+/** Come quando si salva un logo: tipo ricavato dall'immagine, al massimo 512 KB. Senza immagine può esserci solo quello del portale, tolto a mano. */
+const logo = z.object({
+  origin: z.enum(LOGO_ORIGINS), source: some(400).transform((s) => (s && /^https:\/\/\S{4,300}$/.test(s) ? s : null)),
+  data: text(LOGO_MAX_BYTES * 2).regex(/^[A-Za-z0-9+/]+={0,2}$/).refine((s) => isLogo(Buffer.from(s, 'base64'))).nullable()
+}).refine((l) => l.data !== null || l.origin === 'PORTALE');
+
 const supplier = z.object({
   slug: z.string().max(100).regex(SUPPLIER_SLUG_RE), name: named(200), category: text(40), priority_rank: z.number().int().min(0).max(100_000), is_active_mandate: flag, notes: some(20_000), rules,
   module: z.object({ module_id: text(40), rules, hand: rules }).nullable(),
@@ -66,7 +74,8 @@ const supplier = z.object({
   zones: z.array(z.object({
     agency: some(200), direct: flag, rule_kind: named(40), comune_norm: some(200), comune_display: some(200), provincia: some(100), regione: some(100), cap: some(20), belfiore: some(20), remi_code: some(60),
     servizio_ee: flag.nullable(), societa_ee: some(200), servizio_gas: flag.nullable(), societa_gas: some(200), stato_zona: some(200), distributore: some(200), source_file: some(300)
-  })).max(200_000)
+  })).max(200_000),
+  logos: z.array(logo).max(LOGO_ORIGINS.length).refine((list) => new Set(list.map((l) => l.origin)).size === list.length).default([])
 }).transform((s) => ({
   ...s, rules: fullRules(s.slug, s.rules), agencies: s.agencies.map((a) => ({ ...a, rules: someRules(s.slug, a.rules) })),
   module: s.module && { module_id: s.module.module_id, rules: fullRules(s.slug, s.module.rules), hand: someRules(s.slug, s.module.hand) }
@@ -95,7 +104,7 @@ const plan = z.object({
 const line = z.object({
   portal, agent, line_key: named(3000), source_page: some(1000), contract_code: some(200), data_contratto: some(60), data_inserimento: some(60), ragione_sociale: some(500), cf_piva: some(60), gestore: some(300),
   profilo: some(300), tipologia: some(300), offerta: some(1000), pod_pdr: some(100), potenza: some(100), stato: some(500), note: some(20_000), esito_partner: some(2000), provvigione: amount, data_pagamento: some(60),
-  first_seen_at: stamp, last_seen_at: stamp, status_changed_at: some(40), previous_stato: some(500), paid_before_reversal: amount, checked_at: some(40)
+  first_seen_at: stamp, last_seen_at: stamp, status_changed_at: some(40), previous_stato: some(500), paid_before_reversal: amount, checked_at: some(40), linked: flag.default(0)
 });
 const account = z.object({ portal, site: text(500), username: named(300), auto_sync: flag, password: text(1000).nullable() });
 

@@ -122,7 +122,7 @@ export function useSiteMap(): SiteSection[] {
     {
       base: '/offerte', label: tr('Offerte'), icon: BookOpen,
       pages: [
-        { to: '/offerte', label: tr('Documenti e CTE'), element: <ModulisticaPage /> },
+        { to: '/offerte', label: tr('Documenti e CTE'), element: <ModulisticaPage />, contains: [{ link: '/offerte?vista=storico', label: tr('Storico di CTE e documenti') }] },
         { to: '/offerte/verifica', label: tr('Verifica'), element: <FeasibilityPage /> },
         {
           to: '/offerte/moduli', label: tr('Moduli da compilare'), element: <FormsPage />,

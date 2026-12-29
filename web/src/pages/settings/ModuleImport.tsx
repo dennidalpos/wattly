@@ -40,7 +40,7 @@ const LEFT: Record<string, string> = {
   agents: tr('Voci di agenti che hai scelto di non importare'),
   site: tr('La password del portale non entra: qui l\'indirizzo è un altro, o manca. Dovrai scriverla tu'),
   passwords: tr('Cambia l\'indirizzo del portale: le password salvate dai colleghi si tolgono e vanno riscritte'),
-  unlinked: tr('Righe che qui non hanno una pratica con lo stesso codice: restano senza pratica')
+  unlinked: tr('Righe di cui qui non si riconosce con certezza la pratica: restano senza pratica')
 };
 const LOCAL = ['filePassword', 'agents', 'trust', 'older', 'password'];
 

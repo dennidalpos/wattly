@@ -7,34 +7,46 @@ import { listMandates, type MandateRow } from './mandates.js';
 import { localDay, localDayOf } from '../../../../shared/src/local-day.js';
 
 export interface RuleSourcesInfo {
-  /** Documenti da cui vengono le regole; `documentId` è il file in Modulistica, se c'è ancora. */
-  items: Array<RuleSource & { documentId: number | null }>;
+  /** Documenti da cui vengono le regole; `documentId` è il file in Modulistica, anche solo nello Storico: allora `removedDate` è il giorno del ritiro. */
+  items: Array<RuleSource & { documentId: number | null; removedDate: string | null }>;
   /** Documento arrivato in Modulistica dopo la lettura delle regole: vanno ricontrollate. */
   newer: { documentId: number; file: string; date: string } | null;
+  /** Tabelle di comuni e REMI lette da un documento che il fornitore ha ritirato senza sostituirlo: valgono ancora, ma vanno ricontrollate. */
+  withdrawnZones: Array<{ documentId: number; file: string; date: string }>;
 }
 
-interface DocRow { id: number; file: string; category: string; date: string | null }
+interface DocRow { id: number; file: string; category: string; date: string | null; removedAt: string | null }
 
 /** Fonti delle regole di un fornitore, confrontate con i documenti presenti in Modulistica. */
 export function ruleSourcesInfo(slug: string, rules: { sources?: RuleSource[] }): RuleSourcesInfo {
   const sources = Array.isArray(rules.sources) ? rules.sources.filter(isRuleSource) : [];
-  if (!sources.length) return { items: [], newer: null };
-  const docs = sqlite
+  const zoneFiles = (sqlite.prepare('SELECT DISTINCT source_file as file FROM territorial_rules WHERE LOWER(supplier_slug) = LOWER(?) AND source_file IS NOT NULL ORDER BY 1').all(slug) as Array<{ file: string }>).map((r) => r.file);
+  if (!sources.length && !zoneFiles.length) return { items: [], newer: null, withdrawnZones: [] };
+  // Anche i ritirati: dicono da dove vengono le regole. Prima quelli ancora pubblicati, poi i più recenti
+  const all = sqlite
     .prepare(
-      `SELECT id, file_name as file, category, updated_date as date FROM modulistica_items
-       WHERE LOWER(supplier_slug) = LOWER(?) AND removed_at IS NULL AND ${visibleDocument()} ORDER BY updated_date DESC, id DESC`
+      `SELECT id, file_name as file, category, updated_date as date, removed_at as removedAt FROM modulistica_items
+       WHERE LOWER(supplier_slug) = LOWER(?) AND ${visibleDocument()} ORDER BY removed_at IS NOT NULL, updated_date DESC, id DESC`
     )
     .all(slug) as unknown as DocRow[];
-  const same = (d: DocRow, s: RuleSource) => d.file.toLowerCase() === s.file.toLowerCase();
-  const lastRead = sources.map((s) => s.readAt).sort().at(-1)!;
+  const docs = all.filter((d) => !d.removedAt);
+  const same = (d: DocRow, s: { file: string }) => d.file.toLowerCase() === s.file.toLowerCase();
+  const lastRead = sources.map((s) => s.readAt).sort().at(-1);
   // Una nuova versione può avere lo stesso nome oppure essere un altro vademecum arrivato dopo la lettura
   const newer = docs.find((d) => d.date && (
     sources.some((s) => same(d, s) && d.date! > s.docDate) ||
-    (d.category === 'VADEMECUM' && /vademecum/i.test(d.file) && d.date > lastRead)
+    (lastRead && d.category === 'VADEMECUM' && /vademecum/i.test(d.file) && d.date > lastRead)
   ));
   return {
-    items: sources.map((s) => ({ ...s, documentId: docs.find((d) => same(d, s))?.id ?? null })),
-    newer: newer ? { documentId: newer.id, file: newer.file, date: newer.date! } : null
+    items: sources.map((s) => {
+      const doc = all.find((d) => same(d, s));
+      return { ...s, documentId: doc?.id ?? null, removedDate: doc?.removedAt ? localDayOf(doc.removedAt) : null };
+    }),
+    newer: newer ? { documentId: newer.id, file: newer.file, date: newer.date! } : null,
+    withdrawnZones: zoneFiles.flatMap((file) => {
+      const doc = all.find((d) => same(d, { file }));
+      return doc?.removedAt ? [{ documentId: doc.id, file, date: localDayOf(doc.removedAt) }] : [];
+    })
   };
 }
 
@@ -122,8 +134,8 @@ export function territorialSources(): (slug: string, affiliation?: string) => Te
   const rows = sqlite
     .prepare(
       `SELECT t.supplier_slug as slug, t.rule_kind as kind, t.agency_id as agencyId, t.direct, t.source_file as file, MAX(t.updated_at) as loadedAt,
-              (SELECT MAX(m.updated_date) FROM modulistica_items m
-               WHERE m.supplier_slug = t.supplier_slug AND m.file_name = t.source_file AND m.removed_at IS NULL) as docDate
+              (SELECT m.updated_date FROM modulistica_items m WHERE m.supplier_slug = t.supplier_slug AND m.file_name = t.source_file
+               ORDER BY m.removed_at IS NOT NULL, m.updated_date DESC LIMIT 1) as docDate
        FROM territorial_rules t GROUP BY t.supplier_slug, t.rule_kind, t.agency_id, t.direct, t.source_file ORDER BY t.source_file`
     )
     .all() as Array<{ slug: string; kind: string; agencyId: number | null; direct: number; file: string | null; loadedAt: string; docDate: string | null }>;

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, FileText, XCircle } from 'lucide-react';
 import { canPreview } from '../../components/files/FilePreview';
+import { fmtDate } from '../../lib/format';
 import { tr } from '../../i18n';
 
 export const CATEGORIES = [
@@ -32,6 +33,9 @@ export interface ModulisticaItem {
   createdDate: string | null;
   expiryDate: string | null;
   offerStatus: 'VALIDA' | 'IN_SCADENZA' | 'SCADUTA' | 'ND';
+  /** Giorno in cui è stato ritirato; con `expired`, una CTE scaduta, dice perché sta nello Storico */
+  removedDate: string | null;
+  expired: boolean;
   /** Il file è salvato nel gestionale (si apre e si scarica da qui). */
   isLocal: boolean;
   hasThumb: boolean;
@@ -43,13 +47,14 @@ export interface ModulisticaItem {
 
 export interface ModulisticaResponse {
   items: ModulisticaItem[];
+  /** Quanti si possono usare e quanti sono nello Storico, senza filtri */
+  counts: { available: number; history: number };
   suppliers?: SupplierOption[];
   summary: {
     total: number;
     valid: number;
     expiring30: number;
-    expired: number;
-    bySupplier: Array<{ supplierLabel: string; supplierSlug: string | null; total: number; expired: number; expiring30: number }>;
+    bySupplier: Array<{ supplierLabel: string; supplierSlug: string | null; total: number; expiring30: number }>;
   };
   lastUpdate: string | null;
 }
@@ -82,6 +87,17 @@ export function DocumentCell({ it, onOpen }: { it: ModulisticaItem; onOpen: (it:
   return opens
     ? <button type="button" onClick={() => onOpen(it)} aria-label={tr('Apri {{originalName}}', { originalName: it.fileName })} className="group flex items-center gap-3 text-left cursor-pointer">{body}</button>
     : <span className="flex items-center gap-3">{body}</span>;
+}
+
+/** Perché un documento è nello Storico: ritirato, scaduto o tutti e due. */
+export function HistoryReason({ it }: { it: ModulisticaItem }) {
+  const badge = 'block w-fit px-2 py-0.5 rounded font-semibold';
+  return (
+    <span className="inline-flex flex-col gap-1">
+      {it.removedDate && <span className={`${badge} bg-slate-200 text-slate-800`}>{tr('Ritirato il {{date}}', { date: fmtDate(it.removedDate) })}</span>}
+      {it.expired && <span className={`${badge} bg-rose-100 text-rose-800`}>{tr('Scaduta il {{date}}', { date: fmtDate(it.expiryDate) })}</span>}
+    </span>
+  );
 }
 
 /** Stato di un'offerta secondo la sua scadenza. */

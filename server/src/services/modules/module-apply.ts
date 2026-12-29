@@ -12,13 +12,14 @@ import type { SQLInputValue } from 'node:sqlite';
 import { MODULISTICA_DIR, PORTAL_FILES_DIR, sqlite } from '../../db/connection.js';
 import { isWebAddress } from '../../../../shared/src/validators.js';
 import { computeOfferStatus } from '../documents/offer-status.js';
-import { DOCUMENT_EXTS, fileInside, safeBase } from '../files/stored-files.js';
+import { fileInside, PORTAL_DOCUMENT_EXTS, safeBase } from '../files/stored-files.js';
 import { freeSlug, TO_COMPLETE } from '../portals/module-portals.js';
 import { getAccount, LINK_ONLY, loginSite, type PortalRow } from '../portals/portal-accounts.js';
 import { scheduleOf } from '../portals/portal-schedule.js';
-import { linkerByCode } from '../portals/row-links.js';
+import { linkBySupplyAndDay, linkerByCode, type WaitingRow } from '../portals/row-links.js';
 import { canonical, saveOrigin } from '../suppliers/module-rules.js';
 import { MANDATE_TO_CONFIGURE } from '../suppliers/supplier-info.js';
+import { packLogos, replaceLogos } from '../suppliers/supplier-logos.js';
 import { decryptSecret, encryptSecret } from '../system/secrets.js';
 import { agentKey, type FileAgent, type FileDocument, type FileLine, type FilePortal, type FileSupplier, type ModuleContent, portalRefs } from './module-content.js';
 import { CONFIG, type GroupId, LINE, PLAN, ZONE } from './module-export.js';
@@ -129,6 +130,16 @@ export function applyContent(moduleName: string, file: ModuleFile, content: Modu
     }
     applyAgencyRules(id, s);
     applyZones(s);
+    applyLogos(s);
+  }
+
+  /** Come le zone, quelli di un fornitore si tengono o si sostituiscono tutti insieme: aggiungerne uno del portale coprirebbe quello messo a mano. */
+  function applyLogos({ slug, logos }: FileSupplier): void {
+    if (!logos.length) return;
+    const here = packLogos(slug);
+    const same = here.length > 0 && sorted(here.map((l) => [l.origin, l.data])) === sorted(logos.map((l) => [l.origin, l.data]));
+    count('regole', 'logos', !here.length ? 'fresh' : same ? 'same' : 'different', logos.length);
+    if (!here.length || (!same && useFile)) replaceLogos(slug, logos);
   }
 
   function applyAgencyRules(supplierId: number, s: FileSupplier): void {
@@ -277,7 +288,7 @@ export function applyContent(moduleName: string, file: ModuleFile, content: Modu
     for (const d of list) {
       const portalId = d.portal ? portals.get(d.portal.n)?.id : null;
       if (portalId === undefined) continue; // portale di un altro modulo: detto una volta sola
-      if (d.file && !DOCUMENT_EXTS.has(path.extname(d.file_name).toLowerCase())) { leave('fileType', d.file_name); continue; }
+      if (d.file && !PORTAL_DOCUMENT_EXTS.has(path.extname(d.file_name).toLowerCase())) { leave('fileType', d.file_name); continue; }
       // Il portale riconosce i suoi documenti da questo codice: due righe con lo stesso si confonderebbero
       const remote = d.remote_file_id ? byRemote.get(d.remote_file_id) : undefined;
       if (remote && (used.has(remote.id) || (remote.portal_id !== null && remote.portal_id !== portalId))) { leave('otherPortal', d.file_name); continue; }
@@ -340,6 +351,7 @@ export function applyContent(moduleName: string, file: ModuleFile, content: Modu
 
   function applyLines(rows: FileLine[]): void {
     const link = linkerByCode();
+    const waiting: Array<WaitingRow & { linked: number }> = [];
     const compared = LINE.filter((c) => !['first_seen_at', 'last_seen_at'].includes(c));
     const find = sqlite.prepare('SELECT * FROM portal_contracts WHERE portal_id = ? AND user_id = ? AND line_key = ?');
     const insert = insertInto('portal_contracts', ['portal_id', 'user_id', ...LINE]);
@@ -361,8 +373,11 @@ export function applyContent(moduleName: string, file: ModuleFile, content: Modu
         paidBefore.run(r.paid_before_reversal, id);
       }
       // Con il cliente e senza pratica: la sua è stata eliminata a mano, e non se ne cerca un'altra
-      if (!here?.contract_id && !here?.client_id && !link(id, portalId, agentId, r)) leave('unlinked');
+      if (!here?.contract_id && !here?.client_id && !link(id, portalId, agentId, r)) waiting.push({ id, portalId, userId: agentId, row: r, linked: r.linked });
     }
+    // Solo dopo tutti i codici: una pratica già presa da un codice non è più libera
+    const missing = waiting.length - linkBySupplyAndDay(waiting.filter((w) => w.linked));
+    if (missing) leave('unlinked', null, missing);
   }
 
   // ---- Il proprio accesso ----
