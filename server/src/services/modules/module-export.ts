@@ -15,7 +15,7 @@ import path from 'node:path';
 import { DATA_DIR, MODULES_DIR, MODULISTICA_DIR, PORTAL_FILES_DIR, sqlite } from '../../db/connection.js';
 import { HttpError } from '../../middleware/auth.js';
 import { programVersion, scanModules } from '../../plugins/loader.js';
-import { fileInside } from '../files/stored-files.js';
+import { realFileInside } from '../files/stored-files.js';
 import { loginSite, type PortalRow } from '../portals/portal-accounts.js';
 import { scheduleOf } from '../portals/portal-schedule.js';
 import { moduleTree } from '../system/backup.js';
@@ -56,15 +56,9 @@ function withFiles(base: string, rows: Row[], stored: string, label: (r: Row) =>
   const list = [...found.values()];
   return { files: list.filter((f) => f !== null), missing: list.filter((f) => !f).length };
 }
-/** Un file vero dentro la sua cartella: un collegamento porterebbe nel file altro, per esempio la chiave delle password. */
 function storedFile(base: string, stored: string, label: string): StoredFile | null {
-  const at = fileInside(base, stored);
-  if (!at) return null;
-  try {
-    const from = fileInside(fs.realpathSync.native(base), fs.realpathSync.native(at));
-    const s = fs.lstatSync(at);
-    return from && s.isFile() ? { from, label, bytes: s.size, rows: [] } : null;
-  } catch { return null; }
+  const f = realFileInside(base, stored);
+  return f && { from: f.real, label, bytes: f.bytes, rows: [] };
 }
 
 function rules(moduleId: string): Group {

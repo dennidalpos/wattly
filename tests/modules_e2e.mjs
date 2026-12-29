@@ -252,7 +252,7 @@ async function together() {
     check(!s.has('tolto') && !s.has('unito') && !s.has('beta'), 'fornitori eliminati o uniti a un altro: non tornano nemmeno con il loro modulo di nuovo acceso');
     check(find(list, 'due').reason === 'La cartella del modulo non c\'è più' && find(list, 'uno').active && s.get('comune').rulesOrigin.state === 'PROBLEM' && s.get('comune').rulesOrigin.moduleId === 'due' && s.get('alfa').rules.maxAgeYears === 70, 'cartella tolta: il motivo si vede, le regole restano', JSON.stringify([list, s.get('comune').rulesOrigin]));
     list = (await turn(A, 'due', false)).body;
-    check(!find(list, 'due'), 'modulo senza cartella: si può spegnere e non si vede più');
+    check(find(list, 'due').enabled === false && find(list, 'due').removable && !find(list, 'uno').removable, 'modulo senza cartella: si può spegnere e, finché restano i suoi dati, eliminare', JSON.stringify(list.modules));
   } finally { await srv.stop(); await removeData(DATA); }
 }
 

@@ -15,6 +15,16 @@ export function recordFilesOf(owner: 'mandate' | 'agency' | 'supplier', id: numb
   return (sqlite.prepare(`SELECT stored_path p FROM record_files WHERE ${owner}_id = ?`).all(id) as Array<{ p: string }>).map((r) => r.p);
 }
 
+/** Dove va in `_eliminati` il file di un allegato già tolto dal database; null se non c'è, se è fuori dagli allegati o se un altro allegato lo usa ancora. */
+export function asidePath(stored: string): { from: string; to: string } | null {
+  const base = path.resolve(UPLOADS_DIR);
+  if (!stored || path.isAbsolute(stored)) return null;
+  const from = path.resolve(base, stored);
+  if (!from.startsWith(base + path.sep) || !fs.existsSync(from)) return null;
+  if (sqlite.prepare('SELECT 1 FROM media_files WHERE stored_path = ? UNION ALL SELECT 1 FROM record_files WHERE stored_path = ? LIMIT 1').get(stored, stored)) return null;
+  return { from, to: path.join(base, REMOVED_DIR, path.relative(base, from)) };
+}
+
 /**
  * Sposta in `_eliminati` i file di allegati già tolti dal database, con lo stesso percorso di prima: si recuperano a mano.
  * Un file usato ancora da un altro allegato resta al suo posto. Le righe non ci sono più: un errore non blocca, si annota.
@@ -23,12 +33,10 @@ export function setAsideFiles(storedPaths: string[]): number {
   const base = path.resolve(UPLOADS_DIR);
   let moved = 0;
   for (const stored of new Set(storedPaths)) {
-    if (!stored || path.isAbsolute(stored)) continue;
-    const from = path.resolve(base, stored);
-    if (!from.startsWith(base + path.sep) || !fs.existsSync(from)) continue;
-    if (sqlite.prepare('SELECT 1 FROM media_files WHERE stored_path = ? UNION ALL SELECT 1 FROM record_files WHERE stored_path = ? LIMIT 1').get(stored, stored)) continue;
+    const place = asidePath(stored);
+    if (!place) continue;
+    const { from, to } = place;
     try {
-      const to = path.join(base, REMOVED_DIR, path.relative(base, from));
       fs.mkdirSync(path.dirname(to), { recursive: true });
       fs.renameSync(from, to);
       moved++;

@@ -27,6 +27,20 @@ export function fileInside(base: string, stored: string | null): string | null {
   return target.toLowerCase().startsWith(folder.toLowerCase()) && fs.existsSync(target) ? target : null;
 }
 
+/**
+ * Come `fileInside`, ma solo un file vero: un collegamento porterebbe altrove, per esempio alla chiave delle password. `at` è il percorso dentro la
+ * cartella, `real` quello sul disco.
+ */
+export function realFileInside(base: string, stored: string | null): { at: string; real: string; bytes: number } | null {
+  const at = fileInside(base, stored);
+  if (!at) return null;
+  try {
+    const real = fileInside(fs.realpathSync.native(base), fs.realpathSync.native(at));
+    const s = fs.lstatSync(at);
+    return real && s.isFile() ? { at, real, bytes: s.size } : null;
+  } catch { return null; }
+}
+
 /** Invia un file già controllato. Se non si legge (tolto o bloccato nel frattempo) risponde con un errore, invece di lasciare la richiesta in attesa. */
 export function sendStoredFile(res: Response, next: NextFunction, file: string, type: string, disposition: string): void {
   res.sendFile(file, { dotfiles: 'allow', headers: { 'Content-Type': type, 'Content-Disposition': disposition } }, (err) => { if (err && !res.headersSent) next(err); });

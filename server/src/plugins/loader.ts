@@ -35,6 +35,7 @@ interface ModuleRow { id: string; enabled: number; enabledAt: string | null; nam
 const failures = new Map<string, string>();
 export const failureOf = (id: string): string | null => failures.get(id) ?? null;
 export const reportFailure = (id: string, reason: string): void => { failures.set(id, reason); };
+export const forgetFailure = (id: string): void => { failures.delete(id); };
 
 export const newer = (a: string, b: string): boolean => {
   const [x, y] = [a, b].map((v) => v.split('.').map(Number));

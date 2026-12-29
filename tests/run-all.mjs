@@ -43,6 +43,7 @@ const steps = [
   { name: 'Moduli: accesi, spenti, rotti e aggiornati', args: ['tests/modules_e2e.mjs'], expect: 'MODULI E2E: TUTTO OK' },
   { name: 'Moduli: esportazione in un file', args: ['tests/module_file_e2e.mjs'], expect: 'FILE DEL MODULO E2E: TUTTO OK' },
   { name: 'Moduli: importazione da un file', args: ['tests/module_import_e2e.mjs'], expect: 'IMPORTAZIONE DEL MODULO E2E: TUTTO OK' },
+  { name: 'Moduli: eliminazione con i dati', args: ['tests/module_remove_e2e.mjs'], expect: 'ELIMINAZIONE DEL MODULO E2E: TUTTO OK' },
   { name: 'Modulo del portale tolto: nessuna pagina lo nomina', args: ['tests/no_portal_e2e.mjs'], expect: 'SENZA PORTALE E2E: TUTTO OK' },
   { name: 'Interfaccia nel browser', args: ['tests/ui_e2e.mjs'], expect: 'INTERFACCIA E2E: TUTTO OK' }
 ];

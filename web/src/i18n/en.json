@@ -2642,5 +2642,18 @@
   "Le voci diverse sono rimaste le tue.": "The different items are still yours.",
   "Le voci diverse ora sono quelle del file.": "The different items are now those in the file.",
   "Con un file preso da «Esporta» di un altro Wattly: porta il programma e, se vuoi, i dati che ci sono dentro.": "With a file from “Export” in another Wattly: it brings the program and, if you want, the data inside it.",
-  "Oppure a mano:": "Or by hand:"
+  "Oppure a mano:": "Or by hand:",
+  "Elimina modulo e dati": "Delete module and data",
+  "Elimino…": "Deleting…",
+  "Modulo «{{name}}» eliminato.": "Module “{{name}}” deleted.",
+  "Prima esportalo": "Export it first",
+  "Con il file di «Esporta» puoi rimettere il modulo e i dati che ci metti, anche su un altro PC. Gli accessi dei colleghi e gli allegati dei fornitori non si esportano.": "With the file from “Export” you can put back the module and the data you include, also on another PC. Your colleagues' sign-ins and the suppliers' attachments are not exported.",
+  "Che cosa si elimina": "What will be deleted",
+  "Che cosa resta": "What stays",
+  "Il modulo non ha lasciato dati.": "The module left no data.",
+  "Gli accessi sono di tutti gli agenti, con le password salvate.": "The sign-ins are those of all agents, with their saved passwords.",
+  "Clienti, pratiche con i loro importi, agenzie e mandati.": "Clients, contracts with their amounts, agencies and mandates.",
+  "Fornitori usati da pratiche, mandati o clienti, che diventano tuoi con le regole che hanno adesso: {{names}}.": "Suppliers used by contracts, mandates or clients, which become yours with the rules they have now: {{names}}.",
+  "Prima di eliminare Wattly fa una copia di sicurezza: se non riesce, non elimina niente.": "Before deleting, Wattly makes a backup: if it fails, nothing is deleted.",
+  "Elimina {{name}}": "Delete {{name}}"
 }

@@ -21,6 +21,8 @@ const SUSPECT = 'Spento da Wattly: il programma si è interrotto poco dopo l\'av
 /** Modules whose code has run in this process, also those then left out: a timer of theirs can still be there. */
 const started = new Set<string>();
 let loading: string | null = null;
+/** Until the next start, whatever the page says. */
+export const hasRun = (id: string): boolean => started.has(id);
 let orderly = false;
 
 export const turnOff = (id: string, reason: string): void => {

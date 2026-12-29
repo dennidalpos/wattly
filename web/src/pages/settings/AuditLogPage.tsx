@@ -5,15 +5,18 @@ import { useRememberedFilter } from '../../context/PreferencesContext';
 import { Notice, Checkbox, Button, DataTable, Field, Input, useDataTable, type DataColumn, CardHeader, cardClass } from '../../components/ui';
 import { usePortal } from '../../context/PortalContext';
 import { locale, tr } from '../../i18n';
+import { MODULE_COUNTS } from './module-groups';
 
 interface AuditRow { id: number; at: string; userId: number | null; userName: string | null; method: string; path: string; status: number; ip: string | null }
 
 const METHOD_LABEL: Record<string, string> = { POST: tr('Crea / esegue'), PUT: tr('Modifica'), PATCH: tr('Modifica'), DELETE: tr('Elimina') };
 
-/** Che cosa è andato nel file di un modulo, o ne è entrato: la rotta lo scrive dopo il «?» dell'indirizzo. */
+/** Che cosa è andato nel file di un modulo, o ne è entrato, o è stato eliminato con lui: la rotta lo scrive dopo il «?» dell'indirizzo. */
 const EXPORTED: Record<string, string> = { programma: tr('programma'), regole: tr('regole'), documenti: tr('documenti'), impostazioni: tr('impostazioni'), pratiche: tr('pratiche lette'), accesso: tr('accesso salvato') };
 function choice(query: string): string {
   const q = new URLSearchParams(query);
+  const removed = q.get('eliminati');
+  if (removed !== null) return `(${[q.get('versione'), ...removed.split(',').map((x) => x.split(':')).filter(([k, n]) => MODULE_COUNTS[k] && n !== '0').map(([k, n]) => `${MODULE_COUNTS[k]}: ${n}`)].filter(Boolean).join(', ')})`;
   const list = (q.get('contenuto') ?? '').split(',').filter(Boolean).map((k) => EXPORTED[k] ?? k);
   const chosen = q.get('scelta');
   if (chosen) return `(${[`${q.get('modulo')} ${q.get('versione')}`, ...list, chosen === 'file' ? tr('differenze dal file') : tr('differenze lasciate com\'erano')].join(', ')})`;

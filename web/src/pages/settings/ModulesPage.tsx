@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Download, Upload } from 'lucide-react';
+import { Download, Trash2, Upload } from 'lucide-react';
 import { api, ApiError } from '../../api/client';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Button, CardHeader, cardClass, EmptyState, LoadError, Notice, PageSkeleton, useToast } from '../../components/ui';
@@ -9,6 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import { usePortal } from '../../context/PortalContext';
 import { ModuleExport } from './ModuleExport';
 import { ModuleImport } from './ModuleImport';
+import { ModuleRemove } from './ModuleRemove';
 import { ModulePortals, useModulePortals } from './ModulePortal';
 import { tr } from '../../i18n';
 
@@ -24,6 +25,8 @@ interface ModuleInfo {
   usable: boolean;
   reason: string | null;
   runningVersion: string | null;
+  /** Spento e fermo: si può eliminare con i suoi dati */
+  removable: boolean;
   contents: { suppliers: string[]; pda: number; portal: string | null; zones: boolean; bills: boolean } | null;
 }
 interface ModuleList { modules: ModuleInfo[]; folder: string; allOff: boolean }
@@ -59,6 +62,7 @@ export function ModulesPage() {
   const [busy, setBusy] = useState('');
   const [exporting, setExporting] = useState<ModuleInfo | null>(null);
   const [importing, setImporting] = useState(false);
+  const [removing, setRemoving] = useState<ModuleInfo | null>(null);
   const admin = useAuth().user?.role === 'admin';
   const { paused } = usePortal();
   const portals = useModulePortals();
@@ -128,6 +132,7 @@ export function ModulesPage() {
                     {m.enabled
                       ? <Button size="sm" loading={busy === m.id} aria-label={tr('Spegni {{name}}', { name: m.name })} onClick={() => void turn(m, false)}>{tr('Spegni')}</Button>
                       : m.usable && <Button size="sm" variant="primary" loading={busy === m.id} aria-label={tr('Accendi {{name}}', { name: m.name })} onClick={() => void turn(m, true)}>{tr('Accendi')}</Button>}
+                    {admin && m.removable && <Button size="sm" variant="dangerOutline" icon={<Trash2 className="w-3.5 h-3.5" aria-hidden="true" />} aria-label={tr('Elimina {{name}}', { name: m.name })} onClick={() => setRemoving(m)}>{tr('Elimina')}</Button>}
                   </div>
                   {readsPortal(m) && portals.data && <ModulePortals moduleId={m.id} data={portals.data} onSaved={portals.load} />}
                 </li>
@@ -151,6 +156,8 @@ export function ModulesPage() {
           <li>{tr('Riavvia Wattly.')}</li>
         </ol>
       </section>
+      {removing && <ModuleRemove id={removing.id} name={removing.name} onExport={removing.usable ? () => setExporting(removing) : undefined} onClose={() => setRemoving(null)} onDone={() => { setRemoving(null); load(); }} />}
+      {/* Dopo: si apre anche sopra «Elimina» */}
       {exporting && <ModuleExport id={exporting.id} name={exporting.name} onClose={() => setExporting(null)} />}
       {importing && <ModuleImport onClose={() => setImporting(false)} onDone={load} />}
     </div>

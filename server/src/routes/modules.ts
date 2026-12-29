@@ -1,5 +1,5 @@
 // Moduli dell'installazione: elenco e scelta di quelli accesi. Si installano copiando la cartella o, per scelta del titolare, importando dal browser un
-// file scritto da Wattly: solo l'Amministratore, con la sua password, e un modulo nuovo resta spento finché non lo si accende da qui.
+// file scritto da Wattly: solo l'Amministratore, con la sua password, e un modulo nuovo resta spento finché non lo si accende da qui. Lo stesso per eliminarne uno.
 import { type NextFunction, type Request, type Response, Router } from 'express';
 import { z } from 'zod';
 import { askPassword } from '../middleware/ask-password.js';
@@ -9,6 +9,7 @@ import { MODULES_DIR } from '../db/connection.js';
 import { activeModules } from '../plugins/index.js';
 import { allOff, contentsOf, failureOf, type ModuleContents, moduleRows, programVersion, scanModules, setModuleEnabled } from '../plugins/loader.js';
 import { cancelImport, confirmImport, openModule, previewImport, receiveModule } from '../services/modules/module-import.js';
+import { knownModules, modulesWithData, previewRemoval, removeModule } from '../services/modules/module-remove.js';
 import { exportChoices, type ExportedFile, exportModule, GROUP_IDS } from '../services/modules/module-export.js';
 import { countImport } from '../services/system/long-work.js';
 import { isAdminRole } from '../services/system/permissions.js';
@@ -20,6 +21,7 @@ modulesRouter.use(requireAuth, requirePermission('settings.manage'));
 function moduleList() {
   const rows = new Map(moduleRows().map((r) => [r.id, r]));
   const found = scanModules();
+  const known = knownModules();
   const folders = new Set(found.map((f) => f.folder));
   const list = found.map(({ folder, manifest, problem }) => {
     const row = rows.get(folder);
@@ -32,14 +34,18 @@ function moduleList() {
       enabled, active: Boolean(active), usable: !problem, reason,
       /** Versione in funzione, se la cartella è stata aggiornata dopo l'avvio */
       runningVersion: active && active.version !== manifest?.version ? active.version : null,
+      removable: !enabled && !active && known.has(folder),
       contents: active ? contentsOf(active.plugin) : row?.contents ? (JSON.parse(row.contents) as ModuleContents) : null
     };
   });
-  // Accesi, ma la cartella non c'è più: si possono spegnere
-  for (const r of rows.values()) {
-    if (folders.has(r.id) || (!r.enabled && !activeModules.some((m) => m.id === r.id))) continue;
-    list.push({ id: r.id, name: r.name, version: r.version, description: '', enabled: Boolean(r.enabled), active: activeModules.some((m) => m.id === r.id), usable: false,
-      reason: 'La cartella del modulo non c\'è più', runningVersion: null, contents: r.contents ? (JSON.parse(r.contents) as ModuleContents) : null });
+  // La cartella non c'è più: uno acceso si può spegnere, uno che ha lasciato qui dei dati si può eliminare con loro
+  const withData = modulesWithData();
+  for (const id of new Set([...rows.keys(), ...withData])) {
+    const r = rows.get(id);
+    const [enabled, active] = [Boolean(r?.enabled), activeModules.some((m) => m.id === id)];
+    if (folders.has(id) || (!enabled && !active && !withData.includes(id))) continue;
+    list.push({ id, name: r?.name ?? id, version: r?.version ?? '', description: '', enabled, active, usable: false,
+      reason: failureOf(id) ?? 'La cartella del modulo non c\'è più', runningVersion: null, removable: !enabled && !active && known.has(id), contents: r?.contents ? (JSON.parse(r.contents) as ModuleContents) : null });
   }
   return { modules: list, folder: MODULES_DIR, allOff: allOff(), wattly: programVersion() };
 }
@@ -153,4 +159,21 @@ modulesRouter.post('/import/confirm', alone, async (req: Request, res: Response)
 modulesRouter.post('/import/cancel', async (req, res) => {
   await cancelImport(req.user!.id, read(z.object({ code }), req.body).code);
   res.json({ ok: true });
+});
+
+// ---- Eliminazione, con tutti i suoi dati (module-remove.ts) ----
+
+const removal = [refuseOtherSites, (req: Request, _res: Response, next: NextFunction) => {
+  if (!isAdminRole(req.user!.roleId)) throw new HttpError(403, 'Solo un Amministratore può eliminare un modulo');
+  next();
+}];
+
+/** Che cosa si perde e che cosa resta. */
+modulesRouter.get('/:id/removal', removal, (req: Request, res: Response) => { res.json(previewRemoval(String(req.params.id))); });
+
+modulesRouter.delete('/:id', removal, alone, async (req: Request, res: Response) => {
+  const d = read(z.object({ check: z.string().max(100) }), req.body);
+  const done = await removeModule(String(req.params.id), d.check, () => { askPassword(req); });
+  auditNow(req, res, `versione=${done.module.version}&eliminati=${Object.entries(done.counts).map(([k, n]) => `${k}:${n}`).join(',')}`);
+  res.json(done);
 });

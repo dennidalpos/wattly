@@ -4,11 +4,11 @@ import { api, ApiError, fieldErrorOf, type FieldError } from '../../api/client';
 import { Button, buttonClass, Checkbox, Field, Input, Notice, SidePanel, Select } from '../../components/ui';
 import { RestartButton } from '../../components/layout/RestartButton';
 import { tr } from '../../i18n';
-import { fmtEuro, fmtNumber } from '../../lib/format';
+import { fmtNumber } from '../../lib/format';
 import { MODULE_COUNTS, MODULE_GROUPS, type GroupId } from './module-groups';
+import { ModuleTotals, type BothTotals } from './ModuleTotals';
 
 interface Tally { fresh: number; same: number; different: number }
-interface Totals { paid: number; expected: number; reversed: number }
 interface Choices { groups: GroupId[]; keep: 'mine' | 'file'; agents: Record<string, number> }
 interface Preview {
   module: { id: string; name: string; version: string; description: string; files: number };
@@ -24,7 +24,7 @@ interface Preview {
     left: Array<{ why: string; n: number; names: string[] }>;
     portals: Array<{ name: string; here: string | null }>;
   };
-  totals: { before: Totals; after: Totals };
+  totals: BothTotals;
   check: string;
 }
 
@@ -42,7 +42,6 @@ const LEFT: Record<string, string> = {
   passwords: tr('Cambia l\'indirizzo del portale: le password salvate dai colleghi si tolgono e vanno riscritte'),
   unlinked: tr('Righe che qui non hanno una pratica con lo stesso codice: restano senza pratica')
 };
-const TOTALS: Array<[keyof Totals, string]> = [['paid', tr('Pagate')], ['expected', tr('In arrivo')], ['reversed', tr('Stornate')]];
 const LOCAL = ['filePassword', 'agents', 'trust', 'older', 'password'];
 
 function tallyText(t: Tally): string {
@@ -125,7 +124,6 @@ export function ModuleImport({ onClose, onDone }: { onClose: () => void; onDone:
   const submit = (e: React.FormEvent) => { e.preventDefault(); void (data ? confirm() : unlock(code, f.filePassword)); };
 
   const different = data ? Object.values(data.outcome.groups).some((g) => Object.values(g).some((t) => t.different > 0)) : false;
-  const changes = data ? TOTALS.filter(([k]) => data.totals.before[k] !== data.totals.after[k]) : [];
   const picked = data?.agents.filter((a) => (a.plans > 0 && data.choices.groups.includes('impostazioni')) || (a.rows > 0 && data.choices.groups.includes('pratiche'))) ?? [];
   let n = 1;
 
@@ -219,11 +217,7 @@ export function ModuleImport({ onClose, onDone }: { onClose: () => void; onDone:
             )}
 
             <Step n={n++} title={tr('Conferma')}>
-              {changes.length > 0 && (
-                <Notice tone="warning" title={tr('Cambiano i totali delle provvigioni')}>
-                  <ul>{changes.map(([k, label]) => <li key={k}>{label}: {fmtEuro(data.totals.before[k])} → {fmtEuro(data.totals.after[k])}</li>)}</ul>
-                </Notice>
-              )}
+              <ModuleTotals totals={data.totals} />
               <p className="text-slate-700">{tr('Prima di scrivere Wattly fa una copia di sicurezza: se non riesce, non importa niente.')} {!data.installed && tr('Il modulo resta spento: lo accendi tu dalla pagina Moduli.')}</p>
               {data.older && (
                 <div>

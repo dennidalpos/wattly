@@ -4,7 +4,7 @@ import { db, inTransaction, sqlite } from '../db/connection.js';
 import { suppliers } from '../db/schema.js';
 import { can, canAccessAll, HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
 import { checkTerritorialSellability } from '../services/suppliers/territorial.js';
-import { MANDATE_TO_CONFIGURE, ruleSourcesInfo, supplierMandates, territorialSources } from '../services/suppliers/supplier-info.js';
+import { MANDATE_TO_CONFIGURE, ruleSourcesInfo, supplierMandates, territorialSources, UNUSED_SUPPLIERS } from '../services/suppliers/supplier-info.js';
 import { affiliationKey, agencyOfKey, agentAffiliations, assertRulesVersion, mergeDifferences, rulesFor, rulesVersion, saveDifferences, savedDifferences, visibleAffiliations, zoneAffiliations } from '../services/suppliers/affiliations.js';
 import { rulesAfterEdit, rulesOrigins } from '../services/suppliers/module-rules.js';
 import { activeModules } from '../plugins/index.js';
@@ -20,10 +20,6 @@ import { localDay } from '../../../shared/src/local-day.js';
 
 export const suppliersRouter = Router();
 suppliersRouter.use(requireAuth);
-
-/** Fornitori che si possono eliminare: nessuna pratica, mandato, piano o codice li usa. Una lettura sola per tabella. */
-const UNUSED = `SELECT id FROM suppliers WHERE id NOT IN (${['contracts', 'agent_mandates', 'mandate_plans', 'mandate_codes'].map((t) => `SELECT supplier_id FROM ${t} WHERE supplier_id IS NOT NULL`).join(' UNION ')}
-  UNION SELECT consenso_marketing_fornitore_id FROM clients WHERE consenso_marketing_fornitore_id IS NOT NULL)`;
 
 suppliersRouter.get('/', async (req, res, next) => {
   try {
@@ -75,7 +71,7 @@ suppliersRouter.get('/', async (req, res, next) => {
     const mandates = supplierMandates(can(user, 'mandates.manage') ? null : user.id);
     const territorial = territorialSources();
     const origins = can(user, 'suppliers.manage') ? rulesOrigins(activeModules) : null;
-    const unused = new Set(can(user, 'suppliers.manage') ? (sqlite.prepare(UNUSED).all() as Array<{ id: number }>).map((s) => s.id) : []);
+    const unused = new Set(can(user, 'suppliers.manage') ? (sqlite.prepare(UNUSED_SUPPLIERS).all() as Array<{ id: number }>).map((s) => s.id) : []);
     /** Affiliazioni del fornitore che l'utente può leggere, con le voci fissate al posto di quelle generali; `own` = la vende anche l'utente */
     const affiliations = (s: (typeof list)[number]) => {
       const visible = visibleAffiliations(user, s);
@@ -268,7 +264,7 @@ function rememberRemoved(slug: string, name: string) {
   sqlite.prepare('INSERT OR REPLACE INTO removed_suppliers (slug, name, removed_at) VALUES (?, ?, ?)').run(slug, name, new Date().toISOString());
 }
 
-/** Elimina un fornitore che non ha pratiche, mandati, piani o consensi (gli stessi di `UNUSED`): con quelli si unisce a un altro o si lascia. */
+/** Elimina un fornitore che non ha pratiche, mandati, piani o consensi (gli stessi di `UNUSED_SUPPLIERS`): con quelli si unisce a un altro o si lascia. */
 suppliersRouter.delete('/:id', requirePermission('suppliers.manage'), (req, res) => {
   const id = Number(req.params.id);
   const s = sqlite.prepare('SELECT id, slug, name FROM suppliers WHERE id = ?').get(id) as { id: number; slug: string; name: string } | undefined;

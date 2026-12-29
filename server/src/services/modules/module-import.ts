@@ -2,91 +2,29 @@
  * Importa un modulo da un file scritto dall'esportazione. Il file non è fidato: si controlla tutto (module-reader.ts, module-content.ts) prima di
  * scrivere, e nessun codice del modulo gira qui.
  *
- * Tutto o niente, anche se Wattly si chiude a metà:
- *  1. il file si apre in <dati>/importazione/<codice>: finché si guarda il riepilogo, fuori da lì non cambia niente;
- *  2. alla conferma, in una transazione sola, si scrivono le righe; poi `stato.json` dice quali cartelle si spostano (sullo stesso disco, quindi
- *     ognuna in un colpo), si spostano, e nella stessa transazione si scrive il codice di questa importazione;
- *  3. il COMMIT decide. Con quel codice nel database l'importazione è fatta e `settle` finisce gli spostamenti; senza, li rimette com'erano.
- * `settle` è lo stesso subito dopo, riuscita o no, e al prossimo avvio, prima di caricare i moduli. La cartella `importazione` si toglie sempre.
+ * Il file si apre in una cartella provvisoria: finché si guarda il riepilogo, fuori da lì non cambia niente. Alla conferma righe e file cambiano
+ * insieme, tutto o niente anche se Wattly si chiude a metà (module-change.ts).
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Transform, type Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { DATA_DIR, inTransaction, MODULES_DIR, sqlite } from '../../db/connection.js';
+import { DATA_DIR, MODULES_DIR, sqlite } from '../../db/connection.js';
 import { HttpError } from '../../middleware/auth.js';
 import { activeModules } from '../../plugins/index.js';
-import { moduleRows, newer, reportFailure, scanModules } from '../../plugins/loader.js';
-import { commissionSummary } from '../contracts/commissions.js';
+import { moduleRows, newer, scanModules } from '../../plugins/loader.js';
 import { moduleTree, runBackup } from '../system/backup.js';
 import { applyContent, type Choices, diskName, type HashCache, type Outcome, type Placer } from './module-apply.js';
+import { type BothTotals, changeTogether, exists, type Note, removeTemp, settleBefore, tempPath, tryOut, unsettled } from './module-change.js';
 import { agentKey, type FileAgent, type ModuleContent, readContent } from './module-content.js';
 import { GROUP_IDS, type GroupId } from './module-export.js';
 import { MAX_BYTES } from './module-file.js';
 import { decryptFile, type ModuleFile, needsPassword, unpack } from './module-reader.js';
 
-const DIR = path.join(DATA_DIR, 'importazione');
-const NOTE = path.join(DIR, 'stato.json');
-/** Nel database: il codice dell'ultima importazione confermata. Non si toglie: se la corrente manca subito dopo, `stato.json` potrebbe ricomparire. */
-const MARK = '_moduleImport';
 /** Il file caricato può avere qualche byte in più dei dati: testata, elenco, indice. */
 const MAX_UPLOAD = MAX_BYTES + 64 * 1024 ** 2;
 const EXPIRES_MS = 30 * 60_000;
-
-// ---- Spostamenti ----
-
-/** Percorsi dentro la cartella dei dati. */
-interface Note { id: string; module: string; moves: Array<{ from: string; to: string }>; /** File sostituiti */ drop: string[] }
-const inData = (p: string) => path.join(DATA_DIR, p);
-const exists = (p: string) => fs.lstatSync(p, { throwIfNoEntry: false }) !== undefined;
-
-/** Un antivirus può tenere aperta per un attimo una cartella appena scritta. */
-function move(from: string, to: string): void {
-  for (let i = 1; ; i++) {
-    try { fs.renameSync(from, to); return; } catch (e) {
-      if (i >= 15 || !['EPERM', 'EBUSY', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e;
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
-    }
-  }
-}
-
-/** `WATTLY_IMPORT_STOP`: solo per le prove, chiude il programma di colpo a quel punto. */
-function step(name: string): void { if (process.env.WATTLY_IMPORT_STOP === name) process.kill(process.pid, 'SIGKILL'); }
-
-function writeNote(note: Note): void {
-  const f = fs.openSync(`${NOTE}.tmp`, 'w', 0o600);
-  try { fs.writeFileSync(f, JSON.stringify(note)); fs.fsyncSync(f); } finally { fs.closeSync(f); }
-  fs.renameSync(`${NOTE}.tmp`, NOTE);
-}
-
-/** Finisce o annulla l'ultima importazione. Ripeterla non fa danni: ogni spostamento guarda che cosa c'è già. */
-function settle(): void {
-  if (!exists(NOTE)) return;
-  const mark = (sqlite.prepare('SELECT value FROM app_settings WHERE key = ?').get(MARK) as { value: string } | undefined)?.value;
-  const note = JSON.parse(fs.readFileSync(NOTE, 'utf8')) as Note;
-  const moves = note.moves.map(({ from, to }) => ({ from: inData(from), to: inData(to) }));
-  if (mark === note.id) {
-    // Se il programma nuovo è già al suo posto, quella che c'è non è più la cartella di prima
-    const placed = (p: string) => moves.some((m) => m.to === p && !exists(m.from));
-    for (const { from, to } of moves) if (exists(from) && !exists(to) && !placed(from)) move(from, to);
-    for (const f of note.drop) try { fs.rmSync(inData(f), { force: true }); } catch (e) { console.error('[Moduli] File sostituito non eliminato:', (e as Error).message); }
-  } else for (const { from, to } of moves.reverse()) if (!exists(from) && exists(to)) move(to, from);
-  // Prima questo, poi il resto: senza la cartella di prima le regole qui sopra direbbero altro
-  fs.rmSync(NOTE);
-}
-
-/** All'avvio, prima di caricare i moduli. Se una cartella non si può rimettere a posto il suo modulo non si carica, e si riprova al prossimo avvio. */
-export function settleImport(): void {
-  try { settle(); } catch (e) {
-    console.error('[Moduli] Importazione interrotta, non ancora sistemata:', e);
-    try {
-      reportFailure((JSON.parse(fs.readFileSync(NOTE, 'utf8')) as Note).module, 'L\'importazione di questo modulo si è interrotta e i suoi file non si riescono a rimettere a posto: chiudi i programmi che li usano e riavvia Wattly');
-    } catch (e2) { console.error('[Moduli]', (e2 as Error).message); }
-    return;
-  }
-  try { fs.rmSync(DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { console.error('[Moduli] File provvisori non eliminati:', (e as Error).message); }
-}
 
 // ---- Una importazione per volta, di un utente ----
 
@@ -100,12 +38,13 @@ interface Session {
   opened?: { file: ModuleFile; content: ModuleContent; hashes: HashCache };
 }
 let current: Session | null = null;
+/** Vero mentre una richiesta ci lavora; non mentre si guarda il riepilogo. */
+export const importing = (): boolean => Boolean(current?.busy);
 
-const removeDir = (dir: string) => fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch((e: Error) => { console.error('[Moduli] File provvisori non eliminati:', e.message); });
 async function discard(s: Session): Promise<void> {
   clearTimeout(s.expires);
   if (current === s) current = null;
-  await removeDir(s.dir);
+  await removeTemp(s.code);
 }
 
 /** Il riepilogo vale solo per chi ha caricato il file, con il codice che ha ricevuto. */
@@ -137,15 +76,12 @@ export async function receiveModule(userId: number, source: Readable, declared: 
   const before = current;
   if (before && (before.busy || before.userId !== userId)) throw new HttpError(409, 'È già in corso un\'importazione: riprova quando è finita');
   const code = crypto.randomBytes(16).toString('hex');
-  const s: Session = { code, userId, dir: path.join(DIR, code), busy: false };
+  const s: Session = { code, userId, dir: path.join(DATA_DIR, tempPath(code)), busy: false };
   current = s;
   return working(s, async () => {
     try {
       if (before) await discard(before);
-      try { settle(); } catch (e) {
-        console.error('[Moduli]', e);
-        throw new HttpError(409, 'L\'importazione di prima si è interrotta e va ancora sistemata: riavvia Wattly, poi riprova');
-      }
+      settleBefore();
       fs.mkdirSync(s.dir, { recursive: true, mode: 0o700 });
       let bytes = 0;
       const limit = new Transform({ transform(piece: Buffer, _enc, done) {
@@ -227,7 +163,6 @@ function sameProgram(file: ModuleFile): boolean {
 
 // ---- Riepilogo ----
 
-interface Totals { paid: number; expected: number; reversed: number }
 interface AgentInFile extends FileAgent { key: string; plans: number; rows: number }
 interface ImportPreview {
   module: { id: string; name: string; version: string; description: string; files: number };
@@ -239,8 +174,7 @@ interface ImportPreview {
   agents: AgentInFile[];
   users: Array<{ id: number; name: string; email: string | null }>;
   outcome: Outcome;
-  /** Provvigioni di tutti, prima e dopo */
-  totals: { before: Totals; after: Totals };
+  totals: BothTotals;
   /** Impronta di tutto ciò che si è visto: la conferma vale solo se è ancora così */
   check: string;
 }
@@ -281,26 +215,16 @@ function checkedChoices(content: ModuleContent, c: ImportPreview['choices']): Ch
   return { groups: GROUP_IDS.filter((g) => c.groups.includes(g) && content[g]), keep: c.keep, agents };
 }
 
-const totals = (): Totals => { const { paid, expected, reversed } = commissionSummary(null); return { paid, expected, reversed }; };
-
-/** Prova a scrivere e annulla: quantità e totali sono quelli che si avrebbero davvero. */
 function previewOf(s: Session, choices: Choices): ImportPreview {
   const { file, content, hashes } = s.opened!;
   const installed = installedOf(file);
   const { manifest } = file;
-  sqlite.exec('BEGIN IMMEDIATE');
-  let outcome: Outcome;
-  let both: ImportPreview['totals'];
-  try {
-    const before = totals();
-    outcome = applyContent(manifest.name, file, content, choices, s.userId, { place: (entry) => `prova/${entry}`, drop: () => {} }, hashes);
-    both = { before, after: totals() };
-  } finally { sqlite.exec('ROLLBACK'); }
+  const { result: outcome, totals } = tryOut(() => applyContent(manifest.name, file, content, choices, s.userId, { place: (entry) => `prova/${entry}`, drop: () => {} }, hashes));
   const seen = {
     module: { id: manifest.id, name: manifest.name, version: manifest.version, description: manifest.description, files: [...file.hashes.keys()].filter((n) => n.startsWith('programma/')).length },
     installed, sameProgram: installed !== null && sameProgram(file), older: installed !== null && newer(installed.version, manifest.version),
     present: GROUP_IDS.filter((g) => content[g]), choices: { groups: choices.groups, keep: choices.keep, agents: Object.fromEntries([...choices.agents].sort(([a], [b]) => (a < b ? -1 : 1))) },
-    outcome, totals: both
+    outcome, totals
   };
   return { ...seen, agents: agentsOf(content), users: activeUsers(), check: crypto.createHash('sha256').update(JSON.stringify(seen)).digest('hex') };
 }
@@ -341,43 +265,23 @@ export async function confirmImport(userId: number, code: string, c: Confirmatio
 function write(s: Session, choices: Choices, seen: ImportPreview): void {
   const { file, content, hashes } = s.opened!;
   const { id } = file.manifest;
-  const staged = (...parts: string[]) => path.join('importazione', s.code, ...parts);
   const note: Note = { id: s.code, module: id, moves: [], drop: [] };
   if (!seen.sameProgram) {
-    if (seen.installed) note.moves.push({ from: path.join('moduli', id), to: staged('prima') });
-    note.moves.push({ from: staged('programma'), to: path.join('moduli', id) });
+    if (seen.installed) note.moves.push({ from: path.join('moduli', id), to: tempPath(s.code, 'prima') });
+    note.moves.push({ from: tempPath(s.code, 'programma'), to: path.join('moduli', id) });
   }
   try {
-    inTransaction(() => {
+    changeTogether(note, () => {
       applyContent(file.manifest.name, file, content, choices, s.userId, placerOf(s, note), hashes);
       // Un modulo nuovo resta spento, anche se il database ne ricorda uno acceso che aveva perso la cartella
       if (!seen.installed) sqlite.prepare('UPDATE modules SET enabled = 0, error = NULL, loading_at = NULL, started_at = NULL, bad_starts = 0, confirmed_version = NULL WHERE id = ?').run(id);
-      writeNote(note);
-      step('nota');
-      fs.mkdirSync(MODULES_DIR, { recursive: true });
-      for (const [i, m] of note.moves.entries()) { move(inData(m.from), inData(m.to)); step(`spostamento ${i + 1}`); }
-      sqlite.prepare('INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(MARK, s.code, new Date().toISOString());
-      step('prima del commit');
     });
-    step('dopo il commit');
   } catch (e) {
-    try { settle(); } catch (e2) {
-      // La cartella di prima può essere ancora fra i file provvisori: non si toglie niente, ci pensa il prossimo avvio
-      console.error('[Moduli] Importazione non annullata del tutto:', e2);
-      current = null;
-      throw new HttpError(500, 'L\'importazione si è interrotta e i file del modulo non si riescono a rimettere a posto: riavvia Wattly, che lo farà prima di ripartire');
-    }
-    for (const base of ['modulistica', 'portale']) fs.rmSync(path.join(s.dir, base), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-    if (['EPERM', 'EBUSY', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '')) {
-      console.error('[Moduli]', e);
-      throw new HttpError(409, 'I file del modulo sono in uso e non si riescono a sostituire. Non è cambiato niente: riavvia Wattly e riprova');
-    }
+    if (!unsettled()) for (const base of ['modulistica', 'portale']) fs.rmSync(path.join(s.dir, base), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     throw explained(e);
-  }
-  // Da qui è fatta. Se resta qualcosa da finire lo finisce il prossimo avvio, che ha bisogno anche dei file provvisori
-  try { settle(); } catch (e) {
-    console.error('[Moduli] Importazione riuscita, da finire al prossimo avvio:', e);
-    current = null;
+  } finally {
+    // La cartella di prima può essere ancora fra i file provvisori: non si toglie niente, ci pensa il prossimo avvio
+    if (unsettled()) current = null;
   }
 }
 
@@ -393,7 +297,7 @@ function placerOf(s: Session, note: Note): Placer {
       const dir = path.join(s.dir, base);
       if (!exists(dir)) {
         fs.mkdirSync(dir);
-        note.moves.push({ from: path.join('importazione', s.code, base), to: path.join(base, folder) });
+        note.moves.push({ from: tempPath(s.code, base), to: path.join(base, folder) });
       }
       const target = diskName(placed.size + 1, name);
       // Un secondo nome, non uno spostamento: se la scrittura non riesce il riepilogo resta buono e si può riprovare
