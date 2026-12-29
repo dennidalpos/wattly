@@ -244,17 +244,25 @@ http.Server.prototype.listen = function () { process.nextTick(() => this.emit('e
     busy = http.createServer((q, res) => { res.statusCode = q.url === '/api/health' ? 200 : 404; res.end(); });
     await new Promise((resolve, reject) => { busy.once('error', reject); busy.listen(PORT, '127.0.0.1', resolve); });
   };
+  // Il turno è di chi lo ha scritto nel file: su un PC carico un'attesa può partire anche dopo più di un secondo
+  const turn = path.join(os.tmpdir(), `wattly-attesa-127.0.0.1_${PORT}.txt`);
+  const hasTurn = async ({ child }) => {
+    for (const end = Date.now() + 20_000; Date.now() < end; await pause(50)) {
+      try { if (fs.readFileSync(turn, 'utf8').startsWith(`${child.pid}-`)) return; } catch { /* non ancora scritto */ }
+    }
+    throw new Error('un\'attesa non è partita in 20 s');
+  };
   const first = launch();
-  await pause(1_000);
+  await hasTurn(first);
   const second = launch();
-  await pause(1_000);
+  await hasTurn(second);
   await answer();
   const both = await Promise.all([first, second]);
   t.check(both.map((x) => x.code).join() === '1,0' && !both[0].said, 'due attese insieme: si apre il browser una volta sola, l\'altra finisce in silenzio', JSON.stringify(both));
   await new Promise((resolve) => { busy.close(resolve); });
   // La finestra dell'ultimo avvio chiusa prima che il server risponda: uno di quelli sostituiti riprende il turno, uno solo
   const waiters = [];
-  for (let i = 0; i < 3; i++) { waiters.push(launch()); await pause(1_000); }
+  for (let i = 0; i < 3; i++) { waiters.push(launch()); await hasTurn(waiters[i]); }
   waiters[2].child.kill();
   await pause(1_000);
   await answer();

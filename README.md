@@ -223,7 +223,7 @@ installations already in use keep the value they had. On update, the expiries al
   those who do not see all clients hand over only their own portfolio. With the mandates, portal connections move too, but not the username and password: the new
   agent signs in with their own in *My sign-ins*. While one of those portals is updating, the handover with the mandates is refused.
 - **Deleting**: everything you enter can be deleted, always after a confirmation: clients from their record (*More actions*), contracts from their edit panel, history notes, supplies,
-  attachments, mandates, agencies, portals, users and suppliers. A supplier with contracts or mandates, or named in a client's consent, or a user with clients, cannot be deleted while they are
+  attachments, mandates, agencies, portals, users and suppliers. A supplier with contracts or mandates (even just a commission level written in a mandate), or named in a client's consent, or a user with clients, cannot be deleted while they are
   linked: merge the supplier into another one (*More actions*), hand the clients over to another agent. Those who see only their own clients delete only their own.
 - **A supplier**: its page, in *Suppliers and agencies → Suppliers*, keeps contacts, logo, documents and rules together. *Edit rules* sets what *Offers → Check* checks: allowed clients and
   operations, excluded regions, provinces and postcodes, age, payment, contacts. An empty item blocks nothing.
