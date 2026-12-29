@@ -3,6 +3,7 @@ import { History, Loader2, Search } from 'lucide-react';
 import { api, ApiError, fieldErrorOf, RESTARTING_EVENT, serverInstance, type FieldError } from '../../api/client';
 import { Button, CardHeader, cardClass, Dialog, Field, Input, Notice } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
+import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
 import { fmtDateTime, fmtNumber } from '../../lib/format';
 
@@ -139,6 +140,7 @@ function ConfirmRestore({ copy, list, folder, onClose, onStarted }: { copy: Copy
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<FieldError | null>(null);
   const at = fmtDateTime(copy.at);
+  const { hasPortals } = usePortal();
   const noSpace = list.free < copy.needed;
 
   const start = async (e: React.FormEvent) => {
@@ -162,7 +164,7 @@ function ConfirmRestore({ copy, list, folder, onClose, onStarted }: { copy: Copy
           <li>{tr('Anche il registro delle attività torna quello della copia.')}</li>
           <li>{tr('Utenti e password sono quelli della copia: tutti, te compreso, devono entrare di nuovo.')}</li>
           <li>{tr('I file caricati non hanno una data: tornano gli ultimi salvati, non quelli di quel giorno.')}</li>
-          {copy.passwords === 'unreadable' && <li className="text-rose-700 font-medium">{tr('La chiave di questa copia non c\'è: le password salvate dei portali e della posta non si leggono e andranno inserite di nuovo.')}</li>}
+          {copy.passwords === 'unreadable' && <li className="text-rose-700 font-medium">{hasPortals ? tr('La chiave di questa copia non c\'è: le password salvate dei portali e della posta non si leggono e andranno inserite di nuovo.') : tr('La chiave di questa copia non c\'è: le password salvate non si leggono e andranno inserite di nuovo.')}</li>}
           <li>{tr('Un modulo resta acceso solo se è acceso adesso e nella copia ha gli stessi file: gli altri tornano spenti, e li riaccendi tu in Impostazioni → Moduli.')}</li>
           <li>{tr('Cartella e orario delle copie di sicurezza restano quelli di adesso.')}</li>
           <li>{tr('Prima Wattly salva una copia dei dati di adesso, poi si riavvia. Se la copia non si apre, tornano da soli i dati di prima.')}</li>

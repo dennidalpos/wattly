@@ -3,10 +3,11 @@
 // Cartella dati temporanea, dati inventati. Uso (da app/): node tests/users_roles_e2e.mjs
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { adminSession, checker, fakeBillPdf, removeData, session, startServer, tempDataDir } from './helpers.mjs';
+import { addPortalModule, adminSession, checker, fakeBillPdf, MODULES_ON, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
 const DATA = tempDataDir('wattly_ruoli_');
-const srv = startServer(DATA, 3415);
+const portalId = addPortalModule(DATA, { name: 'Portale Passaggio' });
+const srv = startServer(DATA, 3415, MODULES_ON);
 const c = checker();
 const { check } = c;
 const UA = 'RuoliTest/1.0';
@@ -327,12 +328,10 @@ try {
   const from = await newUser('cedeportale', role('agent').id), to = await signedIn('riceveportale', role('agent').id);
   const withDb = (fn) => { const d = new DatabaseSync(path.join(DATA, 'wattly.db')); d.exec('PRAGMA busy_timeout = 5000;'); try { return fn(d); } finally { d.close(); } };
   const day = '2026-01-10T08:00:00.000Z';
-  const portalId = withDb((d) => {
-    const id = Number(d.prepare("INSERT INTO portals (slug, name, base_url, adapter, config_json, active, created_at, updated_at) VALUES ('passaggio', 'Portale Passaggio', 'https://portale.example.com', 'finto', '{}', 1, ?, ?)").run(day, day).lastInsertRowid);
-    d.prepare("INSERT INTO portal_accounts (user_id, portal_id, username, secret_enc, auto_sync, last_sync_at, created_at, updated_at) VALUES (?, ?, 'agente.prova', 'segreto-cifrato', 1, ?, ?, ?)").run(from.id, id, day, day, day);
-    d.prepare("INSERT INTO portal_contracts (portal_id, user_id, line_key, first_seen_at, last_seen_at) VALUES (?, ?, 'passaggio-1', ?, ?)").run(id, from.id, day, day);
-    d.prepare("INSERT INTO commission_plans (portal_id, user_id, gestore, synced_at) VALUES (?, ?, 'Mandante Prova', ?)").run(id, from.id, day);
-    return id;
+  withDb((d) => {
+    d.prepare("INSERT INTO portal_accounts (user_id, portal_id, username, secret_enc, auto_sync, last_sync_at, created_at, updated_at) VALUES (?, ?, 'agente.prova', 'segreto-cifrato', 1, ?, ?, ?)").run(from.id, portalId, day, day, day);
+    d.prepare("INSERT INTO portal_contracts (portal_id, user_id, line_key, first_seen_at, last_seen_at) VALUES (?, ?, 'passaggio-1', ?, ?)").run(portalId, from.id, day, day);
+    d.prepare("INSERT INTO commission_plans (portal_id, user_id, gestore, synced_at) VALUES (?, ?, 'Mandante Prova', ?)").run(portalId, from.id, day);
   });
   r = await A.call('POST', `/api/users/${to.id}/transfer-portfolio`, { fromUserId: from.id, includeMandates: true });
   const moved2 = withDb((d) => ({

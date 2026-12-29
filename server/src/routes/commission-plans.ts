@@ -34,7 +34,7 @@ commissionPlansRouter.get('/', (req, res) => {
     plans,
     mandates: mandates
       .filter((m) => m.status !== 'CESSATO' || plans.some((p) => p.mandateId === m.id))
-      .map((m) => ({ id: m.id, label: m.label, affiliation: affiliationKey(m.agencyId), userId: m.userId, userName: m.userName, status: m.status, suppliers: m.suppliers }))
+      .map((m) => ({ id: m.id, label: m.label, affiliation: affiliationKey(m.agencyId), userId: m.userId, userName: m.userName, status: m.status, suppliers: m.suppliers, anySupplier: m.anySupplier }))
   });
 });
 

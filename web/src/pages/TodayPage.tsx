@@ -7,7 +7,7 @@ import { fmtDayOf } from '../lib/format';
 import { koLink } from '../context/MenuCounts';
 import { useOriginName } from '../context/ScopeContext';
 import { consentOf, ContactBar } from '../components/records/ContactLinks';
-import { openSteps, type FirstStep } from '@shared/first-steps';
+import type { FirstStep } from '@shared/first-steps';
 import { portalGroup } from '@shared/portal-rows';
 import { FirstStepList, NextStep, stepsToShow, WorkAloneButton, type FirstStepsData } from '../components/steps/FirstSteps';
 import { EndingRecords, type EndingRecordsData } from '../components/records/EndingRecords';
@@ -87,7 +87,7 @@ function GettingStarted({ steps, onHide, onChange }: { steps: FirstStep[]; onHid
 
 export function TodayPage() {
   const originName = useOriginName();
-  const { portals, lastFinishedAt } = usePortal();
+  const { portals, hasPortals, lastFinishedAt } = usePortal();
   const [data, setData] = useState<TodayData | null>(null);
   const [first, setFirst] = useState<FirstStepsData | null>(null);
   const toast = useToast();
@@ -132,13 +132,6 @@ export function TodayPage() {
 
       {steps && <GettingStarted steps={steps} onHide={() => void hide()} onChange={load} />}
 
-      {portals.length > 0 && !portals.some((p) => p.account) && first && (first.agentCompleted || !openSteps(first.agent)) && (
-        <Notice tone="warning">
-          <strong>{tr('Collega il tuo account {{name}}', { name: portals.map((p) => p.name).join(' · ') })}</strong> {tr('per ricevere automaticamente stato delle pratiche, provvigioni e modulistica aggiornata.')}{' '}
-          <Link to="/mandati/accessi" className="font-semibold underline">{tr('Collega ora')}</Link>
-        </Notice>
-      )}
-
       {news.map((n) => (
         <Notice key={n.id}>
           {tr('{{name}}, ultimo aggiornamento ({{finishedAt}}):', { name: n.name, finishedAt: fmtDateTime(n.finishedAt) })} <strong>{n.statusChanges}</strong> {tr('cambi di stato,')}{' '}
@@ -151,7 +144,7 @@ export function TodayPage() {
           <StatRow>
             <Stat to={koLink(data.koOnPortal)} label={tr('Pratiche KO da gestire')} value={data.koCount} alert={data.koCount > 0 && 'red'} />
             <Stat to="/pratiche/scadenze?filter=due" label={tr('Scadenze entro {{horizonDays}} giorni', { horizonDays: data.horizonDays })} value={data.expiringCount} alert={data.expiringCount > 0 && 'amber'} />
-            <Stat to="/pratiche/portale?gruppo=lavorazione" label={tr('Aperte sul portale')} value={data.openOnPortal} />
+            {hasPortals && <Stat to="/pratiche/portale?gruppo=lavorazione" label={tr('Aperte sul portale')} value={data.openOnPortal} />}
             <Stat to="/offerte/modulistica" label={tr('CTE in scadenza entro 30 giorni')} value={data.cteExpiring} alert={data.cteExpiring > 0 && 'amber'} />
           </StatRow>
 
@@ -182,7 +175,7 @@ export function TodayPage() {
                 ))}
               </Section>
 
-              <Section title={tr('Cambi di stato, ultimi 7 giorni')} count={data.changes.length} empty={tr('Nessun cambio di stato dal portale.')} link={{ to: '/pratiche/portale', label: tr('Stato sul portale') }}>
+              <Section title={tr('Cambi di stato, ultimi 7 giorni')} count={data.changes.length} empty={hasPortals ? tr('Nessun cambio di stato dal portale.') : tr('Nessun cambio di stato.')} link={hasPortals ? { to: '/pratiche/portale', label: tr('Stato sul portale') } : undefined}>
                 {data.changes.map((c) => (
                   <Row key={c.id} to={c.clientId ? `/clienti/${c.clientId}` : null} title={c.cliente}
                     meta={[c.gestore, c.tipologia, `${c.da} → ${c.a}`, originName(c.origin)].filter(Boolean).join(' · ')} note={fmtDayOf(c.quando)} />

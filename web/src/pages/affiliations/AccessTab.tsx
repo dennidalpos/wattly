@@ -29,7 +29,7 @@ function PortalCard({ agency, portal }: { agency: Agency; portal?: PortalOpt }) 
   const { portals } = usePortal();
   const p = portals.find((x) => x.id === agency.portalId);
   const linked = Boolean(p?.account?.username);
-  const state = !p ? tr('Portale non attivo') : !p.moduleOn ? tr('Modulo del portale non attivo') : linked ? tr('Portale collegato') : tr('Portale non collegato');
+  const state = !p ? tr('Portale non attivo') : linked ? tr('Portale collegato') : tr('Portale non collegato');
   return (
     <section className={cardClass}>
       <CardHeader title={tr('Portale')} actions={portal && <Link to="/mandati/accessi" className={buttonClass('secondary', 'sm')}>{tr('Apri I miei accessi')}</Link>} />
@@ -52,6 +52,7 @@ function PortalCard({ agency, portal }: { agency: Agency; portal?: PortalOpt }) 
 export function AccessTab({ a }: { a: AffiliationRow }) {
   const { user } = useAuth();
   const canAll = can(user, 'mandates.manage');
+  const { hasPortals } = usePortal();
   const mandates = useLoaded<{ mandates: Mandate[] }>('/api/mandates', a.key);
   const agencies = useLoaded<{ agencies: Agency[]; portals: PortalOpt[] }>('/api/mandates/agencies', a.key);
   const agencyId = a.kind === 'agenzia' ? Number(a.key.slice(2)) : null;
@@ -63,8 +64,8 @@ export function AccessTab({ a }: { a: AffiliationRow }) {
     { key: 'period', label: tr('Periodo'), className: 'whitespace-nowrap', sortValue: (m) => m.startDate || '', render: (m) => <>{fmtDate(m.startDate)}{m.endDate ? ` → ${fmtDate(m.endDate)}` : ''}</> },
     { key: 'code', label: tr('Codici'), className: 'font-mono wrap-anywhere', sortValue: (m) => m.agentCode || '', render: (m) => m.agentCode || '—' },
     { key: 'level', label: tr('Livello'), render: (m) => levelsText(m) || '—' },
-    ...(agencyId !== null ? [{ key: 'portal' as const, label: tr('Portale'), render: (m: Mandate) => (m.portalSync ? (m.portalLinked ? tr('Portale collegato') : tr('Portale non collegato')) : '—') }] : [])
-  ], [canAll, agencyId]);
+    ...(agencyId !== null && hasPortals ? [{ key: 'portal' as const, label: tr('Portale'), render: (m: Mandate) => (m.portalSync ? (m.portalLinked ? tr('Portale collegato') : tr('Portale non collegato')) : '—') }] : [])
+  ], [canAll, agencyId, hasPortals]);
   const table = useDataTable({ rows, columns, rowKey: (m) => m.id, defaultSort: { key: canAll ? 'agent' : 'label' } });
   const error = mandates.error || agencies.error;
   if (error) return <LoadError message={error} onRetry={() => { mandates.load(); agencies.load(); }} />;
@@ -84,7 +85,7 @@ export function AccessTab({ a }: { a: AffiliationRow }) {
               ...(agency.active ? [] : [[tr('Stato'), tr('non attiva')] as [string, React.ReactNode]])
             ]} />
           </section>
-          <PortalCard agency={agency} portal={agencies.data.portals.find((x) => x.id === agency.portalId)} />
+          {hasPortals && <PortalCard agency={agency} portal={agencies.data.portals.find((x) => x.id === agency.portalId)} />}
         </div>
       )}
       <section className={`${cardClass} overflow-hidden`}>

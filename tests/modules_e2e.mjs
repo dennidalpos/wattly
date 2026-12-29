@@ -169,7 +169,7 @@ async function together() {
     const jobs = [];
     for (const id of [p1, p2]) jobs.push((await A.call('POST', `/api/portal/${id}/sync`, {})).body.job?.log[0]);
     const mine = (await A.call('GET', '/api/portal')).body;
-    check(same(jobs, ['Letto da uno', 'Letto da due']) && same(mine.portals.map((p) => [p.moduleOn, p.job?.log[0], Boolean(p.nextSyncAt)]), [[true, 'Letto da uno', true], [true, 'Letto da due', true]]) && mine.readers.length === 2, 'aggiornamento e stato dal connettore giusto', JSON.stringify([jobs, mine]));
+    check(same(jobs, ['Letto da uno', 'Letto da due']) && same(mine.portals.map((p) => [p.job?.log[0], Boolean(p.nextSyncAt)]), [['Letto da uno', true], ['Letto da due', true]]) && mine.readers.length === 2, 'aggiornamento e stato dal connettore giusto', JSON.stringify([jobs, mine]));
     const upload = async (id) => { const f = new FormData(); f.append('file', new Blob(['righe']), 'stati.xlsx'); if (id) f.append('portalId', String(id)); return A.call('POST', '/api/io/import/portal-export', f); };
     const files = [await upload(p1), await upload(p2), await upload()];
     check(files[0].body.reader === 'uno' && files[1].body.reader === 'due' && files[2].status === 400 && files[2].body.field === 'portalId', 'file degli stati: letto dal modulo del portale scelto; con due portali si chiede', JSON.stringify(files.map((f) => f.body)));
@@ -218,28 +218,30 @@ async function together() {
     check(find(list, 'due').active && !find(list, 'due').runningVersion && !find(list, 'uno').active && find(list, 'uno').contents.pda === 1, 'dopo il riavvio: uno spento, due aggiornato e ancora acceso');
     check(beta.rules.maxAgeYears === 66 && !beta.rules.requireStampForBusiness && beta.rules.maxBillAgeMonths === 6 && beta.rules.requireColorId === true && same(beta.rulesOrigin.changed, { maxAgeYears: 77, requireStampForBusiness: true }) && beta.rules.sources[0].docDate === '2026-06-06',
       'modulo aggiornato: le voci a mano restano, le altre lo seguono', JSON.stringify([beta.rules, beta.rulesOrigin]));
-    check(s.get('alfa').rulesOrigin.state === 'OFF' && s.get('alfa').rulesOrigin.moduleName === 'Modulo uno' && s.get('alfa').rules.maxAgeYears === 70 && s.get('alfa').rules.requireColorId === true, 'modulo spento: fornitore e regole restano, segnati', JSON.stringify(s.get('alfa').rulesOrigin));
+    const inDb = (slug) => sql(DATA, (db) => JSON.parse(db.prepare('SELECT rules_json AS r FROM suppliers WHERE slug = ?').get(slug).r));
+    check(!s.has('alfa') && inDb('alfa').maxAgeYears === 70 && inDb('alfa').requireColorId === true, 'modulo spento: il suo fornitore non si vede, le regole restano salvate', JSON.stringify(inDb('alfa')));
     check(s.get('comune').rulesOrigin.moduleId === 'due' && s.get('comune').rules.maxAgeYears === 60 && !s.has('tolto') && !s.has('unito'), 'fornitore in comune: passa al modulo rimasto acceso', JSON.stringify(s.get('comune').rulesOrigin));
     z = await zones(A);
     check((await A.call('GET', '/api/pda/templates')).body.templates.length === 1 && z.warnings.length === 1 && await readBill('uno') !== 'Letto da uno', 'modulo spento: niente PDA, zone e bollette sue');
-    const after = (await A.call('GET', '/api/portal')).body.portals.find((p) => p.id === p1);
+    const after = (await A.call('GET', '/api/portal')).body.portals.map((p) => p.id);
     const rows = (await A.call('GET', '/api/portal/contracts')).body.rows;
     const off = [await A.call('POST', `/api/portal/${p1}/sync`, {}), await link(p1, 'uno'), await upload(p1)];
-    check(after.moduleOn === false && after.nextSyncAt === null && after.account.lastSyncStatus === 'ok' && rows.length === 2 && off.every((r) => r.status === 501 && r.body.error.includes('spento')) && (await upload()).body.reader === 'due', 'portale del modulo spento: dati visibili, nessun aggiornamento, motivo chiaro', JSON.stringify([after, off.map((r) => r.body)]));
+    check(same(after, [p2]) && rows.length === 1 && off.every((r) => r.status === 409 && r.body.error.includes('«Modulo uno»')) && (await upload()).body.reader === 'due', 'portale del modulo spento: non si vede e non si usa, motivo chiaro', JSON.stringify([after, off.map((r) => r.body)]));
+    // La sua agenzia vale come una senza portale: il nome è quello dell'agenzia, che la prova aveva preso dal portale
     const sources = Object.fromEntries((await from(A)).map((x) => [x.name, x]));
     const generic = new FormData();
     generic.append('file', new Blob(['Codice pratica;Stato\r\nMAI-1;KO']), 'stati.csv');
     generic.append('affiliation', sources['Portale Uno'].key);
     check(sources['Portale Uno'].portalId === null && sources['Portale Due'].portalId === p2 && (await A.call('POST', '/api/io/import/status/columns', generic)).body.mapping?.status === 1, 'modulo spento: il file degli stati si legge abbinando le colonne', JSON.stringify(sources));
     const kept = await A.call('PUT', `/api/portal/admin/portals/${p1}`, { name: 'Portale Uno Bis', baseUrl: 'https://finto-uno.example.com' });
-    const admin = (await portals()).find((p) => p.id === p1);
-    check(kept.status === 200 && admin.adapter === 'finto-uno' && admin.module === 'Modulo uno' && await plans() === 'Nascosta due,Nascosta uno,Nascosta uno', 'portale del modulo spento: si modifica e resta del suo tipo, i piani si vedono tutti', JSON.stringify(admin));
+    const stored = sql(DATA, (db) => ({ ...db.prepare('SELECT name, adapter FROM portals WHERE id = ?').get(p1) }));
+    check(kept.status === 409 && !(await portals()).some((p) => p.id === p1) && same(stored, { name: 'Portale Uno', adapter: 'finto-uno' }) && await plans() === 'Nascosta uno', 'portale del modulo spento: non si modifica, resta salvato, i suoi piani non si vedono', JSON.stringify([kept.body, stored, await plans()]));
 
     // Variabile che spegne tutto: la scelta resta
     A = await restart({ WATTLY_NO_PRIVATE: '1' });
     list = await modulesOf(A);
     s = await suppliersOf(A);
-    check(list.allOff && list.modules.every((m) => !m.active) && find(list, 'due').enabled && (await A.call('GET', '/api/pda/templates')).body.templates.length === 0 && s.get('beta').rules.maxAgeYears === 66 && s.get('beta').rulesOrigin.state === 'OFF', 'WATTLY_NO_PRIVATE=1: tutto fermo, scelte e regole restano', JSON.stringify(list));
+    check(list.allOff && list.modules.every((m) => !m.active) && find(list, 'due').enabled && (await A.call('GET', '/api/pda/templates')).body.templates.length === 0 && s.size === 0 && inDb('beta').maxAgeYears === 66, 'WATTLY_NO_PRIVATE=1: tutto fermo e nascosto, scelte e regole restano salvate', JSON.stringify([list, [...s.keys()]]));
 
     // Cartella tolta e «uno» riacceso, che non riprende il fornitore in comune finché l'altro è acceso
     await turn(A, 'uno', true);
@@ -247,8 +249,8 @@ async function together() {
     A = await restart();
     list = await modulesOf(A);
     s = await suppliersOf(A);
-    check(!s.has('tolto') && !s.has('unito') && s.has('beta'), 'fornitori eliminati o uniti a un altro: non tornano nemmeno con il loro modulo di nuovo acceso');
-    check(find(list, 'due').reason === 'La cartella del modulo non c\'è più' && find(list, 'uno').active && s.get('beta').rulesOrigin.state === 'PROBLEM' && s.get('comune').rulesOrigin.moduleId === 'due' && s.get('alfa').rules.maxAgeYears === 70, 'cartella tolta: il motivo si vede, le regole restano', JSON.stringify([list, s.get('comune').rulesOrigin]));
+    check(!s.has('tolto') && !s.has('unito') && !s.has('beta'), 'fornitori eliminati o uniti a un altro: non tornano nemmeno con il loro modulo di nuovo acceso');
+    check(find(list, 'due').reason === 'La cartella del modulo non c\'è più' && find(list, 'uno').active && s.get('comune').rulesOrigin.state === 'PROBLEM' && s.get('comune').rulesOrigin.moduleId === 'due' && s.get('alfa').rules.maxAgeYears === 70, 'cartella tolta: il motivo si vede, le regole restano', JSON.stringify([list, s.get('comune').rulesOrigin]));
     list = (await turn(A, 'due', false)).body;
     check(!find(list, 'due'), 'modulo senza cartella: si può spegnere e non si vede più');
   } finally { await srv.stop(); await removeData(DATA); }
@@ -531,7 +533,7 @@ async function fileAmounts() {
     check(sent.body.updated === 2, 'importi: file degli stati caricato con il modulo spento', JSON.stringify(sent.body));
     const off = await figures('dal file, al posto della riga più vecchia', 25, 23, 4);
     check(same(off.byMonth.map((m) => [m.mese, m.importo]), [['2026-03', 25]]), 'importi: la data di pagamento è quella del file', JSON.stringify(off.byMonth));
-    check(same(off.portals, onPortal), 'importi: il confronto con la dashboard del portale legge ancora le righe', JSON.stringify(off.portals));
+    check(onPortal.length === 1 && off.portals.length === 0, 'importi: il confronto con la dashboard del portale c\'è solo con il modulo acceso', JSON.stringify([onPortal, off.portals]));
 
     await restart(true);
     await figures('modulo riacceso e non ancora letto: vale ancora il file', 25, 23, 4);
@@ -595,10 +597,23 @@ async function ownPortals() {
     check(same(now.filter((p) => p !== made), was.map((p) => ({ ...p, module_id: p.adapter === 'finto-prima' ? 'adotta' : null }))), 'portali di prima: adottati tutti e due, cambia solo il modulo; il solo collegamento resta com\'è', JSON.stringify(now));
     check(same(others(), kept), 'portali adottati: accessi, password, righe, piani e agenzie uguali a prima');
     const seen = (await A.call('GET', '/api/portal/admin/portals')).body.portals;
+    // Dalla scheda del modulo si modifica soltanto: il tipo non cambia, l'indirizzo va scritto per intero
+    const primo = seen.find((p) => p.name === 'Portale Primo');
+    const edits = [];
+    for (const type of [{}, { adapter: 'solo-link' }]) {
+      const { status } = await A.call('PUT', `/api/portal/admin/portals/${primo.id}`, { name: primo.name, baseUrl: primo.baseUrl, config: primo.config, ...type });
+      const p = rows('portals').find((x) => x.id === primo.id);
+      edits.push([status, p.adapter, JSON.parse(p.config_json).plansPage]);
+    }
+    const wrong = [];
+    for (const baseUrl of ['https://', 'javascript:alert(1)', 'crm.example.com']) wrong.push(await A.call('PUT', `/api/portal/admin/portals/${primo.id}`, { name: primo.name, baseUrl }));
+    check(same(edits, Array(2).fill([200, 'finto-prima', '/miei'])) && wrong.every((x) => x.status === 400 && x.body.field === 'baseUrl') && (await A.call('POST', '/api/portal/admin/portals', { name: 'X Prova', baseUrl: 'https://x.example.com' })).status === 404,
+      'portale salvato: resta del suo tipo, solo con un indirizzo completo', JSON.stringify([edits, wrong.map((x) => x.body)]));
     check(same(seen.map((p) => [p.name, p.moduleId, p.module, p.accounts, p.schedule.hour]).sort(), [['Portale Inventato', 'nuovo', 'Modulo nuovo', 0, 6], ['Portale Primo', 'adotta', 'Modulo adotta', 1, 21], ['Portale Secondo', 'adotta', 'Modulo adotta', 1, 6]]), 'elenco: ogni portale dice il suo modulo, senza i soli collegamenti', JSON.stringify(seen));
 
     await restart();
-    check(same(rows('portals'), now) && same(others(), kept), 'riavvio: nessun portale doppio e niente cambia');
+    const plain = (list) => list.map((p) => ({ ...p, updated_at: '' }));
+    check(same(plain(rows('portals')), plain(now)) && same(others(), kept), 'riavvio: nessun portale doppio e niente cambia');
     // Aggiornato e poi spento: ciò che ha scritto l'utente resta
     await A.call('PUT', `/api/portal/admin/portals/${made.id}`, { name: 'Nome Mio', baseUrl: 'https://mio.example.com' });
     put(DATA, 'nuovo', code('finto-nuovo', { name: 'Altro Nome', url: 'https://altro.example.com' }), { version: '1.1.0' });
@@ -611,7 +626,91 @@ async function ownPortals() {
   } finally { await srv.stop(); await removeData(DATA); }
 }
 
-const results = await Promise.allSettled([together(), broken(), compiled(), crashing(3444, true), packaged(), fileAmounts(), ownPortals()]);
+/** Vuoto, acceso, spento e riacceso: spento sparisce ed è rifiutato anche per indirizzo, riacceso torna tutto com'era. */
+async function cycle() {
+  const DATA = tempDataDir('wattly_moduli_giro_');
+  let srv = startOrderly(DATA, 3450, ON);
+  let A;
+  const restart = async () => { await srv.stop(); srv = startOrderly(DATA, 3450, ON); await srv.ready(); A = await again(srv, 'Giro/1.0'); };
+  const get = async (url) => (await A.call('GET', url)).body;
+  /** Ciò che si vede nelle pagine. */
+  const visible = async () => ({
+    suppliers: (await get('/api/suppliers')).suppliers, scope: (await get('/api/mandates/scope')).choices, portals: (await get('/api/portal/admin/portals')).portals,
+    documents: (await get('/api/modulistica')).items, pda: (await get('/api/pda/templates')).templates, plans: (await get('/api/portal/commissions')).plans,
+    agencies: (await get('/api/mandates/agencies')).agencies, mandates: (await get('/api/mandates')).mandates
+  });
+  const totals = async () => { const { totals: t, byMonth, bySupplier } = await get('/api/portal/commissions'); const d = await get('/api/dashboard'); return { t, byMonth, bySupplier, paid: d.kpis.commissionPaid, expected: d.kpis.commissionExpected }; };
+  const always = async () => ({ clients: (await get('/api/clients')).clients.map((x) => x.displayName), contracts: (await get('/api/contracts')).contracts.map((x) => [x.id, x.supplierName, x.status]) });
+  const suppliersInDb = () => sql(DATA, (db) => db.prepare('SELECT COUNT(*) AS n FROM suppliers').get().n);
+  try {
+    putFull(DATA, 'uno', UNO);
+    await srv.ready();
+    A = await adminSession(srv.base, 'Giro/1.0');
+    const none = await visible();
+    check(Object.values(none).every((list) => list.length === 0), 'giro: installazione vuota, niente dai moduli', JSON.stringify(none));
+
+    await turn(A, 'uno', true);
+    await restart();
+    const s = await suppliersOf(A);
+    const [alfa, comune, tolto] = ['alfa', 'comune', 'tolto'].map((k) => s.get(k));
+    const hand = (await A.call('POST', '/api/suppliers', { name: 'A Mano' })).body.supplier;
+    await A.call('PUT', `/api/suppliers/${alfa.id}`, { rulesVersion: alfa.rulesVersion, rules: { ...alfa.rules, maxAgeYears: 66 } });
+    const [{ id: portal }] = (await get('/api/portal/admin/portals')).portals;
+    await A.call('PUT', `/api/portal/admin/portals/${portal}`, { name: 'Portale Uno', baseUrl: 'https://finto-uno.example.com' });
+    await A.call('PUT', `/api/portal/${portal}/account`, { username: 'agente', password: 'uno' });
+    const agency = (await get('/api/mandates/agencies')).agencies[0];
+    await A.call('PUT', `/api/mandates/agencies/${agency.id}`, { name: 'Agenzia Giro', supplierIds: [alfa.id, hand.id] });
+    await A.call('PUT', `/api/suppliers/${alfa.id}/affiliations/a:${agency.id}`, { rules: { maxAgeYears: 50 } });
+    const direct = (await A.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: alfa.id })).body.mandate;
+    const client = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'PROVA', nome: 'GIRO' })).body.client;
+    const deal = (await A.call('POST', '/api/contracts', { clientId: client.id, supplierId: alfa.id, commodity: 'LUCE', mandateId: direct.id, status: 'PAGATO', commissionPaid: 20, paymentDate: '2026-03-01' })).body.contract;
+    const [cte, byHand] = sql(DATA, (db) => {
+      const line = db.prepare("INSERT INTO portal_contracts (portal_id, user_id, line_key, gestore, stato, provvigione, data_pagamento, first_seen_at, last_seen_at) VALUES (?, 1, ?, 'Alfa Prova', ?, ?, ?, 'x', 'x')");
+      for (const [key, state, amount, day] of [['a', 'Pagato', 30, '2026-02-01'], ['b', 'Da fatturare', 7, null], ['c', 'KO', 4, null]]) line.run(portal, key, state, amount, day);
+      db.prepare("INSERT INTO commission_plans (portal_id, user_id, gestore, offerta, importo, synced_at) VALUES (?, 1, 'Alfa Prova', 'Offerta', 50, 'x')").run(portal);
+      const doc = db.prepare("INSERT INTO modulistica_items (supplier_label, supplier_slug, folder_path, file_name, category, synced_at, portal_id) VALUES (?, ?, 'CTE', ?, 'CTE', '2026-01-01', ?)");
+      return [doc.run('Alfa Prova', 'alfa', 'cte alfa.pdf', portal), doc.run('A Mano', hand.slug, 'cte a mano.pdf', null)].map((r) => Number(r.lastInsertRowid));
+    });
+    const [on, sums, rest, count] = [await visible(), await totals(), await always(), suppliersInDb()];
+    check(on.suppliers.length === 5 && on.portals.length === 1 && on.documents.length === 2 && on.pda.length === 1 && on.plans.length === 1 && sums.t.pagate === 50 && sums.t.daFatturare === 7, 'giro: acceso, ci sono fornitori, portale, CTE, PDA e piani', JSON.stringify([on, sums]));
+
+    await turn(A, 'uno', false);
+    await restart();
+    const off = await visible();
+    check(same(off.suppliers.map((x) => x.name), ['A Mano']) && !off.portals.length && !off.pda.length && !off.plans.length && same(off.documents.map((x) => x.id), [byHand]) && same(off.agencies.map((a) => [a.name, a.portalId, a.suppliers.map((x) => x.name)]), [['Agenzia Giro', null, ['A Mano']]]),
+      'giro: spento, resta solo ciò che è inserito a mano', JSON.stringify(off));
+    check(!/portal[ei]/i.test(JSON.stringify([off.scope, off.agencies.map((a) => a.portalName), off.mandates.map((m) => m.portalName)])), 'giro: spento, nessuna provenienza nomina il portale', JSON.stringify(off.scope));
+    check(same(await totals(), sums) && same(await always(), rest), 'giro: spento, totali, clienti e pratiche uguali', JSON.stringify([await totals(), sums]));
+    const form = (fields, name) => { const f = new FormData(); f.append('file', new Blob(['%PDF-1.4']), name); for (const [k, v] of Object.entries(fields)) f.append(k, v); return f; };
+    const refused = {
+      'collegare il portale': ['PUT', `/api/portal/${portal}/account`, { username: 'x', password: 'uno' }], 'aggiornare il portale': ['POST', `/api/portal/${portal}/sync`, {}],
+      'modificare il portale': ['PUT', `/api/portal/admin/portals/${portal}`, { name: 'Altro', baseUrl: 'https://altro.example.com' }],
+      'cambiare le regole': ['PUT', `/api/suppliers/${alfa.id}`, { rules: { maxAgeYears: 40 } }], 'regole di un\'agenzia': ['PUT', `/api/suppliers/${alfa.id}/affiliations/a:${agency.id}`, { rules: { maxAgeYears: 40 } }],
+      'eliminare un fornitore': ['DELETE', `/api/suppliers/${tolto.id}`], 'unire un fornitore': ['POST', `/api/suppliers/${comune.id}/merge-into/${hand.id}`],
+      'rifare un fornitore': ['POST', '/api/suppliers', { name: 'alfa prova' }], 'scaricare una CTE': ['GET', `/api/modulistica/${cte}/download`], 'aprire una CTE': ['GET', `/api/modulistica/${cte}/view`],
+      'eliminare una CTE': ['DELETE', `/api/modulistica/${cte}`], 'caricare una CTE': ['POST', '/api/modulistica/upload', form({ supplierSlug: 'alfa', category: 'CTE' }, 'nuova.pdf')],
+      'mandato nuovo': ['POST', '/api/mandates', { kind: 'DIRETTO', supplierId: comune.id }], 'pratica nuova': ['POST', '/api/contracts', { clientId: client.id, supplierId: alfa.id, commodity: 'LUCE' }]
+    };
+    const wrong = [];
+    for (const [what, args] of Object.entries(refused)) {
+      const r = await A.call(...args);
+      const text = r.body?.error ?? '';
+      if (r.status !== 409 || !text.includes('«Modulo uno»') || !text.includes('Impostazioni → Moduli')) wrong.push(`${what}: ${r.status} ${text}`);
+    }
+    check(wrong.length === 0, `giro: spento, ${Object.keys(refused).length} richieste dirette rifiutate con il nome del modulo`, wrong.join('; '));
+    const saved = [await A.call('PUT', `/api/contracts/${deal.id}`, { supplierId: alfa.id, notes: 'x' }), await A.call('PUT', `/api/contracts/${deal.id}`, { notes: null }), await A.call('PUT', `/api/mandates/${direct.id}`, { supplierId: alfa.id })].map((r) => r.status);
+    check(same(saved, [200, 200, 200]) && suppliersInDb() === count, 'giro: pratica e mandato che lo usano già si salvano, nessun fornitore doppio', JSON.stringify([saved, suppliersInDb(), count]));
+
+    await turn(A, 'uno', true);
+    await restart();
+    const back = await visible();
+    const differ = Object.keys(on).filter((k) => !same(on[k], back[k]));
+    check(differ.length === 0, 'giro: riacceso, fornitori, regole a mano, CTE, PDA, piani, agenzie e portale come prima', differ.map((k) => `${k}: ${JSON.stringify([on[k], back[k]])}`).join('; '));
+    check(same(await totals(), sums) && same(await always(), rest) && suppliersInDb() === count, 'giro: riacceso, totali uguali e nessun doppione', JSON.stringify([await totals(), sums]));
+  } finally { await srv.stop(); await removeData(DATA); }
+}
+
+const results = await Promise.allSettled([cycle(), together(), broken(), compiled(), crashing(3444, true), packaged(), fileAmounts(), ownPortals()]);
 for (const r of results) if (r.status === 'rejected') { console.error('ERR ', r.reason); c.fail(); }
 console.log(c.ok ? 'MODULI E2E: TUTTO OK' : 'MODULI E2E: ERRORI');
 process.exitCode = c.ok ? 0 : 1;

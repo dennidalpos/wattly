@@ -3,11 +3,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { addDataPortal, adminSession, checker, fakeBillPdf, localDay, removeData, session, startServer, tempDataDir } from './helpers.mjs';
+import { addPortalModule, adminSession, checker, fakeBillPdf, localDay, MODULES_ON, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
 process.removeAllListeners('warning');
 const DATA = tempDataDir('wattly_pratiche_');
-const srv = startServer(DATA, 3416);
+const portalId = addPortalModule(DATA, { name: 'Portale Ricerche' });
+const srv = startServer(DATA, 3416, MODULES_ON);
 const c = checker();
 const { check } = c;
 // La mezzanotte può passare durante la prova: vale un giorno tra quello prima dell'azione e quello del controllo
@@ -377,10 +378,12 @@ try {
     const x = await newClient({ clientType: 'PRIVATE', cognome, nome: 'JOLLY' });
     check((await A.call('POST', '/api/contracts', { clientId: x.id, supplierName, commodity: 'LUCE' })).status === 201, `pratica di prova: ${supplierName}`);
   }
-  const portalId = addDataPortal(DATA, { name: 'Portale Ricerche' });
   const me = dbs.prepare("SELECT id FROM users WHERE username = 'admin'").get().id;
   for (const [i, name] of ['RIGA_UNO', 'RIGAXUNO'].entries()) {
     dbs.prepare("INSERT INTO portal_contracts (portal_id, user_id, line_key, ragione_sociale, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, '2026-01-01', '2026-01-01')").run(portalId, me, `q${i}`, name);
+  }
+  for (const [i, state] of ['Pagato - stornato', 'Stornato', 'Pagato', 'KO'].entries()) {
+    dbs.prepare("INSERT INTO portal_contracts (portal_id, user_id, line_key, stato, provvigione, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, 5, '2026-01-01', '2026-01-01')").run(portalId, me, `s${i}`, state);
   }
   for (const name of ['sconto 5%.pdf', 'sconto 5 euro.pdf']) {
     dbs.prepare("INSERT INTO modulistica_items (supplier_label, folder_path, file_name, category, synced_at) VALUES ('Prova', 'CTE', ?, 'CTE', '2026-01-01')").run(name);
@@ -398,6 +401,8 @@ try {
     for (const [q, expected] of cases) { const r = await found(url, q, list, name); if (r !== expected) got.push(`${q} → ${r}`); }
     check(got.length === 0, `ricerca ${what}: % _ e \\ come testo`, got.join('; '));
   }
+  const reversed = (await A.call('GET', '/api/portal/contracts?group=storno')).body;
+  check(reversed.counts.storno === 2 && reversed.rows.length === 2, 'righe del portale: gruppo Storni', JSON.stringify(reversed.counts));
   const logged = async (q) => (await A.call('GET', `/api/audit?q=${encodeURIComponent(q)}`)).body.rows.length;
   const [byPath, byJolly, byPercent] = [await logged('api/clients'), await logged('api_clients'), await logged('api%clients')];
   check(byPath > 0 && byJolly === 0 && byPercent === 0, 'ricerca nel registro: % e _ come testo', `${byPath} ${byJolly} ${byPercent}`);

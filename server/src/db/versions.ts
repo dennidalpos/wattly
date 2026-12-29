@@ -413,6 +413,12 @@ const MIGRATIONS: Migration[] = [
           AND NOT EXISTS (SELECT 1 FROM portal_contracts pc WHERE pc.portal_id = agencies.portal_id)
           AND NOT EXISTS (SELECT 1 FROM commission_plans cp WHERE cp.portal_id = agencies.portal_id)
           AND NOT EXISTS (SELECT 1 FROM modulistica_items d WHERE d.portal_id = agencies.portal_id)`);
+      // Testi scritti dal programma, non dalle persone: senza un modulo acceso la parola «portale» non si deve leggere
+      for (const [table, column, before, after] of [
+        ['agencies', 'notes', 'Creata al collegamento del portale: completare ragione sociale e fornitori.', 'Creata al primo accesso: completare ragione sociale e fornitori.'],
+        ['agent_mandates', 'notes', "Creato al collegamento dell'account portale", 'Creato al primo accesso'],
+        ['roles', 'description', 'Vede e gestisce solo i propri clienti, mandati e collegamenti al portale.', 'Vede e gestisce solo i propri clienti e mandati.']
+      ]) sqlite.prepare(`UPDATE ${table} SET ${column} = ? WHERE ${column} = ?`).run(after, before);
       const move = sqlite.prepare("UPDATE user_preferences SET value_json = ? WHERE pref_key = 'ui.startPage' AND value_json = ?");
       for (const [before, after] of [
         ['/affiliazioni', '/fornitori/agenzie'], ['/da-sanare', '/clienti/da-sistemare'], ['/pratiche/contratti', '/pratiche'], ['/pratiche/riepilogo', '/provvigioni/riepilogo'],

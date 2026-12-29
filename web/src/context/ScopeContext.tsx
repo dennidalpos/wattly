@@ -8,15 +8,15 @@ import { affiliationName } from '../lib/affiliations';
 import { usePortal } from './PortalContext';
 import { usePreference } from './PreferencesContext';
 
-export interface ScopeChoice { key: string; kind: 'agenzia' | 'diretto' | 'portale' | 'nessuno'; name: string; portal: string | null }
+export interface ScopeChoice { key: string; kind: 'agenzia' | 'diretto' | 'portale' | 'letto' | 'nessuno'; name: string; portal: string | null }
 interface ScopeCtx { scope: string; choices: ScopeChoice[]; choose: (key: string) => Promise<void> }
 const Ctx = createContext<ScopeCtx>({ scope: '', choices: [], choose: async () => undefined });
 export const useScope = () => useContext(Ctx);
 
-export const originName = (c: ScopeChoice) => (c.kind === 'nessuno' ? tr('Senza mandato') : affiliationName(c));
+export const originName = (c: ScopeChoice) => (c.kind === 'nessuno' ? tr('Senza mandato') : c.kind === 'letto' ? tr('Righe già lette') : affiliationName(c));
 export const originDetail = (c: ScopeChoice) => ({
   agenzia: c.portal && c.portal !== c.name ? (/^portal/i.test(c.portal) ? `${tr('Agenzia')} · ${c.portal}` : tr('Agenzia · portale {{name}}', { name: c.portal })) : tr('Agenzia'),
-  diretto: tr('Tutti i mandati diretti'), portale: tr('Portale senza agenzia'), nessuno: tr('Pratiche da collegare a un mandato')
+  diretto: tr('Tutti i mandati diretti'), portale: tr('Portale senza agenzia'), letto: tr('Senza agenzia'), nessuno: tr('Pratiche da collegare a un mandato')
 })[c.kind];
 
 /** Scelta di portale o mandato, ricordata per ogni utente. Le richieste al server la portano da sole (`setDataScope`). */

@@ -67,7 +67,7 @@ export function ModulesPage() {
       confirmLabel: tr('Mi fido, accendi'), danger: true
     } : {
       title: tr('Spegnere il modulo «{{name}}»?', { name: m.name }),
-      message: tr('Dal prossimo avvio non si useranno più le sue PDA, il suo portale, il controllo delle zone e gli aiuti per le bollette. Fornitori, regole e dati già letti restano.'),
+      message: tr('Dal prossimo avvio non si vedranno più il suo portale, i suoi fornitori con regole, CTE e PDA, e non si useranno il controllo delle zone e gli aiuti per le bollette. Non si perde niente: riaccendendolo torna tutto com\'era. Clienti, pratiche e provvigioni restano visibili.'),
       confirmLabel: tr('Spegni')
     });
     if (!ok) return;

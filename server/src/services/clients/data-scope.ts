@@ -8,6 +8,7 @@
 import type { Request } from 'express';
 import { sqlite } from '../../db/connection.js';
 import { can, canAccessAll, HttpError, type AuthUser } from '../../middleware/auth.js';
+import { visiblePortal } from '../modules/module-scope.js';
 import { DIRECT, DIRECT_NAME } from '../suppliers/affiliations.js';
 
 /** Provenienza scelta, o null per tutte. Il formato è verificato: si può scrivere nell'SQL. */
@@ -60,7 +61,8 @@ export function documentFilter(scope: Scope, user: AuthUser, t = 'modulistica_it
   return ` AND (${documentOrigin(t)} = '${scope}' OR (${t}.portal_id IS NULL AND ${manual}))`;
 }
 
-export interface ScopeChoice { key: string; kind: 'agenzia' | 'diretto' | 'portale' | 'nessuno'; name: string; portal: string | null }
+/** `letto` = righe lette da un portale senza agenzia quando il suo modulo è spento: contano come prima, ma senza il nome del portale. */
+export interface ScopeChoice { key: string; kind: 'agenzia' | 'diretto' | 'portale' | 'letto' | 'nessuno'; name: string; portal: string | null }
 
 /** Voci del selettore: le provenienze dei dati che l'utente può vedere e dei suoi mandati attivi. */
 export function scopeChoices(user: AuthUser): ScopeChoice[] {
@@ -82,16 +84,17 @@ export function affiliationChoices(user: AuthUser): ScopeChoice[] {
 
 function choicesOf(rows: Array<{ k: string | null }>): ScopeChoice[] {
   const keys = [...new Set(rows.map((r) => r.k).filter((k): k is string => Boolean(k)))];
-  const agency = sqlite.prepare('SELECT a.name, p.name AS portal FROM agencies a LEFT JOIN portals p ON p.id = a.portal_id WHERE a.id = ?');
-  const portal = sqlite.prepare('SELECT name, NULL AS portal FROM portals WHERE id = ?');
+  const agency = sqlite.prepare(`SELECT a.name, p.name AS portal FROM agencies a LEFT JOIN portals p ON p.id = a.portal_id AND ${visiblePortal('p')} WHERE a.id = ?`);
+  const portal = sqlite.prepare(`SELECT name, NULL AS portal FROM portals p WHERE id = ? AND ${visiblePortal('p')}`);
   const kinds = { a: ['agenzia', agency], p: ['portale', portal] } as const;
-  const order = ['agenzia', 'diretto', 'portale', 'nessuno'];
+  const order = ['agenzia', 'diretto', 'portale', 'letto', 'nessuno'];
   return keys.map((key): ScopeChoice => {
     if (key === 'none') return { key, kind: 'nessuno', name: '', portal: null };
     if (key === DIRECT) return { key, kind: 'diretto', name: DIRECT_NAME, portal: null };
     const [k, id] = key.split(':') as ['a' | 'p', string];
     const [kind, query] = kinds[k];
     const r = query.get(Number(id)) as { name: string; portal: string | null } | undefined;
+    if (!r && k === 'p') return { key, kind: 'letto', name: '', portal: null };
     return { key, kind, name: r?.name || `#${id}`, portal: r?.portal ?? null };
   }).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.name.localeCompare(b.name, 'it'));
 }

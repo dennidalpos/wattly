@@ -9,7 +9,7 @@ const mandate = { status: 'ATTIVO', startDate: '2026-01-01', endDate: null, supp
 const client = { id: 1, clientType: 'PRIVATE', cognome: 'ROSSI', nome: 'MARIO', codiceFiscale: 'RSSMRA80A01F205X', cellulare: '3331234567', residenzaVia: 'VIA ROMA', residenzaComune: 'MANTOVA' };
 const supply = { id: 1, clientId: 1, commodity: 'LUCE', code: 'IT001E12345678', via: '', comune: '' };
 const full: AgentFacts = {
-  profile, needsMandate: true, mandates: [mandate], portals: 0, portalAccounts: 0, clients: [client],
+  profile, needsMandate: true, mandates: [mandate], clients: [client],
   supplies: [{ supply, client, followsMain: true }], contracts: [{ id: 1, clientId: 1, mandateId: 1, supplyPointId: 1 }]
 };
 const states = (f: Partial<AgentFacts>) => Object.fromEntries(agentSteps({ ...full, ...f }, TODAY).map((s) => [s.key, s.state === 'fatto' ? s.missing : s.missing.length ? s.missing : s.state]));
@@ -18,10 +18,9 @@ test('tutto valido: ogni passo è fatto', () => {
   assert.deepEqual(states({}), { dati: [], mandato: [], cliente: [], fornitura: [], pratica: [] });
 });
 
-test('agente nuovo: tutto da fare, il portale solo se c\'è ed è facoltativo', () => {
+test('agente nuovo: tutto da fare', () => {
   const empty = { profile: {}, mandates: [], clients: [], supplies: [], contracts: [] };
   assert.deepEqual(states(empty), { dati: ['nomeCompleto', 'codiceFiscaleOPiva', 'cellulare', 'email'], mandato: 'daFare', cliente: 'daFare', fornitura: 'daFare', pratica: 'daFare' });
-  assert.equal(states({ ...empty, portals: 1 }).accesso, 'facoltativo');
   assert.equal('mandato' in states({ ...empty, needsMandate: false }), false);
 });
 

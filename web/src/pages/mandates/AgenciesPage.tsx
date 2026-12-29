@@ -44,7 +44,7 @@ export function AgenciesPage() {
                 {(a.canEdit || a.myMandates > 0) && <IconButton onClick={() => setDocs(a)} title={tr('Documenti')} label={tr('Documenti di {{name}}', { name: a.name })}><Paperclip className="w-4 h-4" /></IconButton>}
                 {a.canEdit && a.activeMandates === 0 && <IconButton onClick={() => remove(a)} title={tr('Elimina')} label={tr('Elimina {{label}}', { label: a.name })} danger><Trash2 className="w-4 h-4" /></IconButton>}
               </div>
-              <div className="text-slate-600">{tr('Fornitori:')} {a.suppliers.length ? a.suppliers.map((s) => s.name).join(', ') : <span className="text-muted">{tr('non indicati')}</span>}</div>
+              <div className="text-slate-600">{tr('Fornitori:')} {a.suppliers.length ? a.suppliers.map((s) => s.name).join(', ') : <span className="text-muted">{a.anySupplier ? tr('non indicati') : '—'}</span>}</div>
               <div className="text-muted">{[a.partitaIva && tr('P.IVA {{partitaIva}}', { partitaIva: a.partitaIva }), a.referente, a.email, a.telefono].filter(Boolean).join(' · ') || '—'}</div>
               {isWebAddress(a.website) && <a href={a.website!} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-center gap-1 text-brand tap-link wrap-anywhere hover:underline"><ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> {a.website}</a>}
               {a.notes && <div className="text-muted italic">{a.notes}</div>}

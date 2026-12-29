@@ -8,7 +8,7 @@ import { validateCF, validateEmail, validatePhone, validatePIVA } from './valida
 
 type Row = Record<string, any>;
 
-export type StepKey = 'organizzazione' | 'copie' | 'fornitori' | 'portale' | 'agente' | 'dati' | 'mandato' | 'accesso' | 'cliente' | 'fornitura' | 'pratica';
+export type StepKey = 'organizzazione' | 'copie' | 'fornitori' | 'portale' | 'agente' | 'dati' | 'mandato' | 'cliente' | 'fornitura' | 'pratica';
 export type StepState = 'fatto' | 'daFare' | 'facoltativo';
 /** Ciò che manca a un passo, oltre ai dati mancanti già noti di clienti e forniture. */
 export type StepGap =
@@ -24,8 +24,6 @@ export interface AgentFacts {
   /** Falso per chi lavora su tutti i clienti senza mandati propri (backoffice). */
   needsMandate: boolean;
   mandates: MandateFacts[];
-  portals: number;
-  portalAccounts: number;
   clients: Row[];
   supplies: Array<{ supply: Row; client: Row; followsMain: boolean }>;
   contracts: Row[];
@@ -103,7 +101,6 @@ export function agentSteps(f: AgentFacts, today: string): FirstStep[] {
   return [
     step('dati', profileGaps(f.profile)),
     ...(f.needsMandate ? [{ ...step('mandato', mandate), ...(noCode ? { missing: ['codiceAgente' as const] } : {}) }] : []),
-    ...(f.portals > 0 ? [step('accesso', done(f.portalAccounts > 0), true)] : []),
     { ...step('cliente', client?.gaps ?? null), ...(client ? { clientId: Number(client.row.id) } : {}) },
     { ...step('fornitura', supply?.gaps ?? null), ...on(supply?.row.supply.clientId) },
     { ...step('pratica', contract?.gaps ?? null), ...on(contract?.row.clientId) }

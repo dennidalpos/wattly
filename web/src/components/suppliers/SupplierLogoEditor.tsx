@@ -5,11 +5,13 @@ import { LOGO_TYPES, readLogoFile } from '../../lib/logo-file';
 import { useConfirm } from '../ui/ConfirmDialog';
 import { reloadSupplierLogos, SupplierLogo, useOtherSuppliers, useSupplierLogo } from './SupplierLogo';
 import { Button, Field, Input, Notice, SidePanel, useToast } from '../ui';
+import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
 
 /** Logo del fornitore in Fornitori e regole: dal sito del fornitore, caricato a mano, tolto. Quello automatico viene prima. */
 export function SupplierLogoEditor({ slug, name }: { slug: string; name: string }) {
   const logo = useSupplierLogo({ slug });
+  const { hasPortals } = usePortal();
   const toast = useToast();
   const confirm = useConfirm();
   const input = useRef<HTMLInputElement>(null);
@@ -38,6 +40,7 @@ export function SupplierLogoEditor({ slug, name }: { slug: string; name: string 
   const remove = async () => {
     const message = logo?.origin !== 'MANUALE' && logo?.hasOwn
       ? tr('Al suo posto compare quello caricato a mano.')
+      : !hasPortals ? tr('Al suo posto restano le iniziali.')
       : logo?.origin === 'PORTALE'
         ? tr('Al suo posto restano le iniziali: il portale non lo scaricherà di nuovo.')
         : tr('Al suo posto restano le iniziali, o il logo del portale al prossimo aggiornamento.');
@@ -52,10 +55,10 @@ export function SupplierLogoEditor({ slug, name }: { slug: string; name: string 
       <Button size="xs" disabled={busy} onClick={() => setSiteOpen(true)} icon={<Globe className="w-3.5 h-3.5" />}>{tr('Prendi dal sito')}</Button>
       {logo && <Button size="xs" variant="dangerOutline" disabled={busy} onClick={() => void remove()} icon={<Trash2 className="w-3.5 h-3.5" />}>{tr('Togli il logo')}</Button>}
       <span className="text-muted">
-        {logo?.origin === 'PORTALE' ? tr('Preso dal portale.') : logo?.origin === 'SITO' ? tr('Preso dal sito del fornitore.') : tr('PNG, JPEG, WebP o SVG fino a 512 KB.')}
+        {logo?.origin === 'PORTALE' ? (hasPortals ? tr('Preso dal portale.') : tr('Preso in automatico.')) : logo?.origin === 'SITO' ? tr('Preso dal sito del fornitore.') : tr('PNG, JPEG, WebP o SVG fino a 512 KB.')}
         {automatic && logo?.hasOwn && ` ${tr('Per usare quello caricato a mano, togli questo.')}`}
       </span>
-      {siteOpen && <SiteLogoPanel name={name} source={logo?.source ?? ''} onClose={() => setSiteOpen(false)} onPick={(image, site) => { setSiteOpen(false); void run(() => api(url, { method: 'PUT', body: JSON.stringify({ image, site }) }), logo?.origin === 'PORTALE' ? tr('Logo salvato: si vede quello del portale finché non lo togli.') : tr('Logo aggiornato.')); }} />}
+      {siteOpen && <SiteLogoPanel name={name} source={logo?.source ?? ''} onClose={() => setSiteOpen(false)} onPick={(image, site) => { setSiteOpen(false); void run(() => api(url, { method: 'PUT', body: JSON.stringify({ image, site }) }), logo?.origin === 'PORTALE' ? (hasPortals ? tr('Logo salvato: si vede quello del portale finché non lo togli.') : tr('Logo caricato: si vedrà togliendo quello automatico.')) : tr('Logo aggiornato.')); }} />}
     </div>
   );
 }

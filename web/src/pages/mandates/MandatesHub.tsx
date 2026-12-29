@@ -22,7 +22,7 @@ const INTRO: Record<string, string> = {
 /** Finché manca qualcosa mostra i passi, calcolati dai dati registrati; quando è tutto fatto resta solo la spiegazione della pagina. */
 function MandateSteps({ title, tabs }: { title: string; tabs: HubTab[] }) {
   const { user } = useAuth();
-  const { portals: myPortals } = usePortal();
+  const { portals: myPortals, hasPortals } = usePortal();
   const { mandates, agencies, suppliers, loading, error, reload } = useMandateData();
   const { pathname } = useLocation();
   if (error) return <LoadError message={error} onRetry={() => void reload()} />;
@@ -37,9 +37,8 @@ function MandateSteps({ title, tabs }: { title: string; tabs: HubTab[] }) {
   const needed = [...new Set(mine.filter((m) => m.portalSync && myPortals.some((p) => p.id === m.portalId)).map((m) => m.portalId))];
   const linked = myPortals.filter((p) => p.account?.username);
   const missing = needed.filter((id) => !linked.some((p) => p.id === id));
-  // Senza il suo modulo, o senza indirizzo, un portale non si collega: non è un passo da fare
-  const readable = missing.filter((id) => myPortals.some((p) => p.id === id && p.moduleOn));
-  const toLink = readable.filter((id) => myPortals.some((p) => p.id === id && isWebAddress(p.baseUrl)));
+  // Senza indirizzo un portale non si collega: non è un passo da fare
+  const toLink = missing.filter((id) => myPortals.some((p) => p.id === id && isWebAddress(p.baseUrl)));
 
   const steps: Step[] = [
     {
@@ -56,12 +55,12 @@ function MandateSteps({ title, tabs }: { title: string; tabs: HubTab[] }) {
       key: 'mandati', to: `${BASE}/mandati`, label: tr('Mandati'),
       ...(active.length ? { state: 'done' as const, status: active.length === 1 ? tr('1 attivo') : tr('{{n}} attivi', { n: active.length }) } : { state: 'todo' as const, status: tr('Da inserire') })
     },
-    {
+    ...(hasPortals ? [{
       key: 'accessi', to: `${BASE}/accessi`, label: tr('I miei accessi'),
-      ...(missing.length ? (toLink.length ? { state: 'todo' as const, status: toLink.length === 1 ? tr('1 portale da collegare') : tr('{{n}} portali da collegare', { n: toLink.length }) } : { state: 'optional' as const, status: readable.length ? tr('Indirizzo del portale da inserire') : tr('Modulo del portale non attivo') })
+      ...(missing.length ? (toLink.length ? { state: 'todo' as const, status: toLink.length === 1 ? tr('1 portale da collegare') : tr('{{n}} portali da collegare', { n: toLink.length }) } : { state: 'optional' as const, status: tr('Indirizzo del portale da inserire') })
         : linked.length ? { state: 'done' as const, status: linked.length === 1 ? tr('1 collegato') : tr('{{n}} collegati', { n: linked.length }) }
           : { state: 'optional' as const, status: tr('Nessuno da collegare') })
-    }
+    }] : [])
   ];
 
   const NEXT: Record<string, { text: string; cta: string }> = {

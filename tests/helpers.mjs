@@ -11,6 +11,18 @@ import { fileURLToPath } from 'node:url';
 export const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const requireServer = createRequire(path.join(APP, 'server', 'package.json'));
 
+/** Le pagine di Wattly, per le prove che le aprono tutte. */
+export const PAGES = [
+  '/', '/clienti', '/clienti/nuovo-da-documento', '/affiliazioni', '/da-sanare', '/mappa',
+  '/pratiche/scadenze', '/pratiche/contratti', '/pratiche/portale', '/pratiche/riepilogo',
+  '/provvigioni/importi', '/provvigioni/portale', '/provvigioni/mandati',
+  '/offerte/modulistica', '/offerte/pda', '/offerte/modulo', '/offerte/modelli', '/offerte/regole', '/offerte/verifica',
+  '/mandati/fornitori', '/mandati/agenzie', '/mandati/mandati', '/mandati/accessi',
+  '/strumenti/importa', '/strumenti/stati', '/strumenti/esporta',
+  '/impostazioni/account', '/impostazioni/preferenze', '/impostazioni/organizzazione', '/impostazioni/avvisi', '/impostazioni/utenti', '/impostazioni/ruoli',
+  '/impostazioni/trasferimenti', '/impostazioni/moduli', '/impostazioni/copie', '/impostazioni/registro', '/impostazioni/riferimenti', '/impostazioni/crediti'
+];
+
 /** Oggi sull'orologio del PC, o `n` giorni più in là: AAAA-MM-GG, come il gestionale (shared/src/local-day.ts). */
 export function localDay(n = 0) {
   const now = new Date();
@@ -169,6 +181,28 @@ export function addDataPortal(dataDir, { name, baseUrl = 'https://portale.exampl
     .run(name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name, baseUrl, adapter, JSON.stringify(config), active, now, now);
   db.close();
   return Number(lastInsertRowid);
+}
+
+/** Ambiente del server per una prova con un modulo: anche se fuori è scritto di lasciarli tutti spenti. */
+export const MODULES_ON = { WATTLY_NO_PRIVATE: '' };
+
+/**
+ * Dati nuovi con un modulo finto già acceso, che legge i portali di tipo `filament-report`, e il suo primo portale: senza un modulo in
+ * funzione i portali non si vedono. Va chiamata prima di avviare il server, con MODULES_ON. Restituisce l'id del portale.
+ */
+export function addPortalModule(dataDir, portal) {
+  const folder = path.join(dataDir, 'moduli', 'lettore');
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, 'modulo.json'), JSON.stringify({ id: 'lettore', name: 'Lettore di prova', version: '1.0.0', wattly: '1.0.0' }));
+  fs.writeFileSync(path.join(folder, 'index.js'), "export default { portal: { adapter: 'filament-report', testLogin: async () => ({ ok: true, code: 'OK' }), startSync: () => undefined, getJob: () => undefined } };");
+  // Database creato e modulo acceso con il codice del programma, senza avviare il server una volta in più
+  const code = "const { initDatabase } = await import('./src/db/init.ts'); await initDatabase(); (await import('./src/plugins/loader.ts')).setModuleEnabled('lettore', true);";
+  // Il nome in fondo serve a init.ts, che guarda come è stato avviato
+  const r = spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', code, 'prova'], {
+    cwd: path.join(APP, 'server'), env: { ...process.env, ...MODULES_ON, APP_DATA_DIR: dataDir, ...serverTempEnv(dataDir) }, encoding: 'utf8'
+  });
+  if (r.status !== 0) throw new Error(`modulo di prova non acceso: ${r.stderr}`);
+  return addDataPortal(dataDir, portal);
 }
 
 /** Id di un ruolo di sistema (admin, backoffice, agent). */

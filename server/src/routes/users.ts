@@ -4,6 +4,7 @@ import { inTransaction, sqlite } from '../db/connection.js';
 import { hashPassword } from '../db/init.js';
 import { activeAssignee, type AuthUser, can, canAccessAll, HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
 import { recordFilesOf, setAsideFiles } from '../services/files/removed-files.js';
+import { visiblePortal } from '../services/modules/module-scope.js';
 import { transferPortfolio } from '../services/clients/portfolio.js';
 import { isValidTaxCode } from '../services/clients/client-identity.js';
 import { validateIBAN, validatePIVA } from '../../../shared/src/validators.js';
@@ -62,8 +63,8 @@ const USER_SQL = `
          u.active, u.must_change_password as mustChangePassword, u.created_at as createdAt,
          (SELECT COUNT(*) FROM clients c WHERE c.assigned_agent_id = u.id) as clients,
          (SELECT COUNT(*) FROM contracts k WHERE k.assigned_agent_id = u.id) as contracts,
-         (SELECT MAX(last_sync_at) FROM portal_accounts pa WHERE pa.user_id = u.id) as lastPortalSync,
-         (SELECT COUNT(*) FROM portal_accounts pa WHERE pa.user_id = u.id) as portalAccounts
+         (SELECT MAX(last_sync_at) FROM portal_accounts pa JOIN portals p ON p.id = pa.portal_id WHERE pa.user_id = u.id AND ${visiblePortal('p')}) as lastPortalSync,
+         (SELECT COUNT(*) FROM portal_accounts pa JOIN portals p ON p.id = pa.portal_id WHERE pa.user_id = u.id AND ${visiblePortal('p')}) as portalAccounts
   FROM users u LEFT JOIN roles r ON r.id = u.role_id`;
 
 type Row = Record<string, unknown>;

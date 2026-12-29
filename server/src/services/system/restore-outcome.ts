@@ -5,6 +5,7 @@
  * l'esito e li fa ripartire. A mano si può sempre.
  */
 import { DATA_DIR, inTransaction, sqlite } from '../../db/connection.js';
+import { visiblePortal } from '../modules/module-scope.js';
 import { forgetNote, removeLeftovers, settled, type RestoreNote } from '../../db/restore-exchange.js';
 
 interface RestoreOutcome {
@@ -58,7 +59,7 @@ export function automaticsPaused(): boolean {
 export function automaticsWaiting(): boolean {
   let mail: { enabled?: boolean } | null = null;
   try { mail = JSON.parse(read('_mail') ?? 'null') as { enabled?: boolean } | null; } catch { /* illeggibile: gli avvisi non partono */ }
-  return Boolean(mail?.enabled) || Boolean(sqlite.prepare('SELECT 1 FROM portal_accounts WHERE auto_sync = 1 AND secret_enc IS NOT NULL LIMIT 1').get());
+  return Boolean(mail?.enabled) || Boolean(sqlite.prepare(`SELECT 1 FROM portal_accounts pa JOIN portals p ON p.id = pa.portal_id WHERE pa.auto_sync = 1 AND pa.secret_enc IS NOT NULL AND ${visiblePortal('p')} LIMIT 1`).get());
 }
 
 function record(note: RestoreNote, ok: boolean): void {

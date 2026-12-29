@@ -27,8 +27,12 @@ const OPERATION_MAP: Record<string, string> = {
 /** Testo del tipo di operazione nella lingua scelta; un codice sconosciuto resta com'è. */
 export const operationLabel = (code?: string | null): string => OPERATION_MAP[(code || '').toUpperCase()] || code || '—';
 
+/** Valori scritti sulle pratiche non collegate a un mandato: inserite a mano ('Portale mandante') o arrivate da un portale ('Portale'). */
+export const isNoMandate = (channel?: string | null): boolean => channel === 'Portale mandante' || channel === 'Portale';
+
 /** Mandato scritto sulla pratica: quelli diretti sono salvati come "Diretto <fornitore>". */
 export const channelLabel = (channel?: string | null): string => {
+  if (isNoMandate(channel)) return tr('Senza mandato');
   const direct = /^Diretto (.+)$/.exec(channel || '');
   return direct ? tr('Diretto {{name}}', { name: direct[1] }) : channel || '—';
 };

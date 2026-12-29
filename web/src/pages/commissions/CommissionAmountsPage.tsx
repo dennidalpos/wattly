@@ -2,7 +2,8 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ColumnPicker } from '../../components/ui/ColumnPicker';
 import { PortalEmptyHint } from '../../components/suppliers/PortalEmptyHint';
-import { CardHeader, cardClass, DataTable, LoadError, PageSkeleton, Stat, StatRow, useDataTable } from '../../components/ui';
+import { usePortal } from '../../context/PortalContext';
+import { CardHeader, cardClass, DataTable, EmptyState, LoadError, PageSkeleton, Stat, StatRow, useDataTable } from '../../components/ui';
 import { fmtDate, fmtEuro } from '../../lib/format';
 import { locale, tr } from '../../i18n';
 import { REVERSAL_COLUMNS, SUPPLIER_COLUMNS } from './columns';
@@ -17,6 +18,7 @@ const fmtMese = (m: string) => {
 /** Provvigioni → Importi: quanto è stato pagato, quanto è da fatturare e quanto è atteso. */
 export function CommissionAmountsPage() {
   const { data, error, load } = useCommissions();
+  const { hasPortals } = usePortal();
   const rows = useMemo(() => data?.bySupplier || [], [data]);
   const supplierTable = useDataTable({ rows, columns: SUPPLIER_COLUMNS, rowKey: (s) => s.gestore, persistKey: 'commissions-suppliers', defaultSort: { key: 'pagate', dir: 'desc' } });
   // Le righe non hanno un identificativo: basta la loro posizione
@@ -24,13 +26,15 @@ export function CommissionAmountsPage() {
   const reversalTable = useDataTable({ rows: reversals, columns: REVERSAL_COLUMNS, rowKey: (r) => (r as (typeof reversals)[number]).id, persistKey: 'commissions-reversals', defaultSort: { key: 'data', dir: 'desc' } });
   if (error) return <LoadError message={error} onRetry={load} />;
   if (!data) return <PageSkeleton />;
+  const toPlans = <Link to="/provvigioni/mandati" className="font-semibold text-brand underline">{tr('Piani dei mandati')}</Link>;
   const maxMonth = Math.max(1, ...data.byMonth.map((m) => m.importo || 0));
 
   return (
     <div className="space-y-5">
           {data.bySupplier.length === 0 && (
             <section className={cardClass}>
-              <PortalEmptyHint what={tr('gli importi delle provvigioni')} manual={<>{tr('Per i mandati senza portale gli importi si scrivono in')} <Link to="/provvigioni/mandati" className="font-semibold text-brand underline">{tr('Piani dei mandati')}</Link>.</>} />
+              {hasPortals ? <PortalEmptyHint what={tr('gli importi delle provvigioni')} manual={<>{tr('Per i mandati senza portale gli importi si scrivono in')} {toPlans}.</>} />
+                : <EmptyState title={tr('Ancora nessuna provvigione')} description={<>{tr('Arrivano dalle pratiche. Gli importi concordati si scrivono in')} {toPlans}.</>} />}
             </section>
           )}
           <StatRow>

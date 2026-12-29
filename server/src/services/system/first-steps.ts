@@ -3,7 +3,8 @@ import { adminSteps, agentSteps, stepsCompleted, type FirstStep } from '../../..
 import { sqlite } from '../../db/connection.js';
 import { can, type AuthUser } from '../../middleware/auth.js';
 import { supplyAddressParts } from '../clients/address.js';
-import { listMandates } from '../suppliers/mandates.js';
+import { visiblePortal, visibleSupplier } from '../modules/module-scope.js';
+import { agencySupplierList, listMandates } from '../suppliers/mandates.js';
 import { isAdminRole } from './permissions.js';
 import { getSettings } from './settings.js';
 import { localDay } from '../../../../shared/src/local-day.js';
@@ -16,7 +17,7 @@ const count = (sql: string) => Number((sqlite.prepare(sql).get() as { n: number 
 /** Basta una riga valida: si guardano le più recenti, così Oggi resta veloce anche con molti clienti. */
 const RECENT = 'ORDER BY 1 DESC LIMIT 200';
 
-function stepsOfAgent(userId: number, needsMandate: boolean, allClients: boolean, portals: number): FirstStep[] {
+function stepsOfAgent(userId: number, needsMandate: boolean, allClients: boolean): FirstStep[] {
   // Numero intero già verificato: si può scrivere nell'SQL
   const mine = allClients ? '' : ` AND cl.assigned_agent_id = ${Number(userId)}`;
   const supplies = rows(`SELECT sp.*, cl.residenza_via, cl.residenza_civ, cl.residenza_cap, cl.residenza_comune, cl.residenza_prov
@@ -27,10 +28,8 @@ function stepsOfAgent(userId: number, needsMandate: boolean, allClients: boolean
     needsMandate,
     mandates: listMandates({ userId }).map((m) => ({
       status: m.status, startDate: m.startDate, endDate: m.endDate,
-      suppliers: m.kind === 'DIRETTO' ? Number(Boolean(m.supplierId)) : m.suppliers.length, codes: m.codes.length
+      suppliers: m.kind === 'DIRETTO' ? Number(Boolean(m.supplierId)) : agencySupplierList(Number(m.agencyId)).length, codes: m.codes.length
     })),
-    portals,
-    portalAccounts: rows("SELECT id FROM portal_accounts WHERE user_id = ? AND username <> ''", userId).length,
     clients: rows(`SELECT cl.* FROM clients cl WHERE 1=1${mine} ${RECENT}`),
     supplies: supplies.map((s) => {
       const main = { via: s.residenzaVia, civico: s.residenzaCiv, cap: s.residenzaCap, comune: s.residenzaComune, provincia: s.residenzaProv };
@@ -91,21 +90,21 @@ export interface FirstSteps {
 export function firstSteps(user: AuthUser): FirstSteps {
   const settings = getSettings();
   const isAdmin = can(user, 'settings.manage');
-  const portals = count("SELECT COUNT(*) AS n FROM portals WHERE active = 1 AND adapter <> 'solo-link'");
+  const portals = count(`SELECT COUNT(*) AS n FROM portals p WHERE p.active = 1 AND ${visiblePortal('p')}`);
   const agents = can(user, 'users.manage')
     ? (rows("SELECT u.id, u.full_name, u.username, u.must_change_password FROM users u WHERE u.active = 1 AND u.role = 'agent' ORDER BY u.full_name") as Array<{ id: number; fullName: string; username: string | null; mustChangePassword: number }>)
     : [];
   const hasMandate = rows('SELECT id FROM agent_mandates WHERE user_id = ? LIMIT 1', user.id).length > 0;
   const ownWork = !isAdmin || settings.worksAlone || hasMandate;
-  const suppliers = count('SELECT COUNT(*) AS n FROM suppliers');
+  const suppliers = count(`SELECT COUNT(*) AS n FROM suppliers s WHERE ${visibleSupplier('s')}`);
   const admin = isAdmin ? adminSteps({
     agencyName: settings.agencyName, backupDir: settings.backupDir, worksAlone: settings.worksAlone, portals, suppliers,
-    linkedPortals: count('SELECT COUNT(DISTINCT portal_id) AS n FROM agencies WHERE portal_id IS NOT NULL'),
+    linkedPortals: count(`SELECT COUNT(DISTINCT a.portal_id) AS n FROM agencies a JOIN portals p ON p.id = a.portal_id AND ${visiblePortal('p')}`),
     agents: count("SELECT COUNT(*) AS n FROM users WHERE active = 1 AND role = 'agent'")
   }) : undefined;
   // Il backoffice vede tutti i clienti e di solito non ha mandati propri
   const all = can(user, 'clients.all');
-  const agent = ownWork ? stepsOfAgent(user.id, isAdmin || !all, all, portals) : undefined;
+  const agent = ownWork ? stepsOfAgent(user.id, isAdmin || !all, all) : undefined;
   const hasWork = hasMandate || rows(`SELECT id FROM clients${all ? '' : ` WHERE assigned_agent_id = ${Number(user.id)}`} LIMIT 1`).length > 0;
   const adminCompleted = admin ? setupCompleted(admin, suppliers > 0 || settings.agencyName.trim() !== '') : false;
   const agentCompleted = agent ? userCompleted(user.id, agent, hasWork) : false;
@@ -115,6 +114,6 @@ export function firstSteps(user: AuthUser): FirstSteps {
     ...(agent ? { agent } : {}),
     adminCompleted, agentCompleted, hidden: userFlag(user.id, USER_HIDDEN),
     worksAlone: settings.worksAlone,
-    agents: agents.map((a) => ({ id: a.id, name: a.fullName, username: a.username, passwordChanged: !a.mustChangePassword, steps: stepsOfAgent(a.id, true, false, portals) }))
+    agents: agents.map((a) => ({ id: a.id, name: a.fullName, username: a.username, passwordChanged: !a.mustChangePassword, steps: stepsOfAgent(a.id, true, false) }))
   };
 }

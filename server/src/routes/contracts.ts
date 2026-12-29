@@ -13,6 +13,7 @@ import { evaluateSupplierRules, type SupplierRulesConfig } from '../../../shared
 import { checkTerritorialSellability } from '../services/suppliers/territorial.js';
 import { contractFilter, contractOrigin, scopeOf } from '../services/clients/data-scope.js';
 import { CONTACT_COLUMNS } from '../services/clients/client-contact.js';
+import { assertSupplierVisible } from '../services/modules/module-scope.js';
 import { rulesFor, savedDifferences } from '../services/suppliers/affiliations.js';
 import { getMandate, resolveContractMandate } from '../services/suppliers/mandates.js';
 import { endingMandates, endingRecordFiles, ruleSourcesInfo } from '../services/suppliers/supplier-info.js';
@@ -157,6 +158,7 @@ contractsRouter.post('/validate-rules', async (req, res, next) => {
       res.status(404).json({ error: 'Fornitore non trovato per la verifica regole' });
       return;
     }
+    assertSupplierVisible('id', supRow.id, 'supplierId');
 
     let clientObj = b.clientOverride || null;
     let mediaCats: string[] = Array.isArray(b.mediaCategories) ? b.mediaCategories : [];

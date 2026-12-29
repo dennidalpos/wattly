@@ -1,6 +1,6 @@
 import { sqlite } from '../../db/connection.js';
 import { HttpError } from '../../middleware/auth.js';
-import { LINK_ONLY } from '../portals/portal-accounts.js';
+import { assertSupplierVisible, visiblePortal, visibleSupplier } from '../modules/module-scope.js';
 import { parseDateFlexible } from '../../../../shared/src/validators.js';
 
 /**
@@ -22,7 +22,7 @@ export interface MandateRow {
   agencyName: string | null;
   portalId: number | null;
   portalName: string | null;
-  /** Il portale manda dati al gestionale; falso senza portale */
+  /** Un modulo in funzione legge il portale dell'agenzia; con il modulo spento l'agenzia vale come una senza portale */
   portalSync: boolean;
   /** Codici dell'agente in questo mandato, separati da virgola (testo pronto da mostrare) */
   agentCode: string | null;
@@ -35,7 +35,10 @@ export interface MandateRow {
   status: string;
   notes: string | null;
   label: string;
+  /** Fornitori tra cui scegliere: quelli di un modulo spento no, ma restano del mandato (`sellsSupplier`) */
   suppliers: Array<{ id: number; name: string; slug: string }>;
+  /** Agenzia senza elenco dei fornitori: li ammette tutti. Con soli fornitori nascosti l'elenco è vuoto ma non vuol dire "tutti" */
+  anySupplier: boolean;
   contracts: number;
   plans: number;
   portalLinked: boolean;
@@ -70,11 +73,19 @@ export function levelAt(levels: MandateLevel[], supplierId: number | null, date:
   return ((supplierId !== null && inForce(supplierId)) || inForce(null))?.level ?? null;
 }
 
-function mandateSupplier(m: MandateRow, v: unknown, error: string, field: string): number | null {
+/** Il fornitore è di questo mandato, anche se il suo modulo è spento; un'agenzia senza elenco li ha tutti. */
+export function sellsSupplier(m: Pick<MandateRow, 'kind' | 'supplierId' | 'agencyId'>, supplierId: number): boolean {
+  if (m.kind === 'DIRETTO') return m.supplierId === supplierId;
+  const list = m.agencyId ? agencySupplierList(m.agencyId) : [];
+  return !list.length || list.some((s) => s.id === supplierId);
+}
+
+/** `used` = fornitori che il mandato usa già: si salvano di nuovo anche con il loro modulo spento, uno nuovo no. */
+function mandateSupplier(m: MandateRow, v: unknown, used: Array<number | null>, error: string, field: string): number | null {
   if (v === undefined || v === null || v === '') return null;
   const sid = Number(v);
-  // agenzia senza fornitori indicati: tutti selezionabili (come nelle pratiche)
-  if (m.suppliers.length ? !m.suppliers.some((s) => s.id === sid) : !sqlite.prepare('SELECT 1 FROM suppliers WHERE id = ?').get(sid)) throw new HttpError(400, error, { field });
+  if (!sqlite.prepare('SELECT 1 FROM suppliers WHERE id = ?').get(sid) || !sellsSupplier(m, sid)) throw new HttpError(400, error, { field });
+  if (!used.includes(sid)) assertSupplierVisible('id', sid, field);
   return sid;
 }
 
@@ -84,11 +95,12 @@ export function setMandateLevels(mandateId: number, input: unknown): void {
   const m = getMandate(mandateId);
   if (!m) throw new HttpError(404, 'Mandato non trovato');
   const seen = new Set<string>();
+  const used = [m.supplierId, ...m.levels.map((l) => l.supplierId)];
   const rows: Array<[number | null, string, string | null]> = [];
   for (const raw of input as Array<Record<string, unknown>>) {
     const level = levelText(raw?.level);
     if (!level) continue;
-    const sid = mandateSupplier(m, raw.supplierId, 'Il fornitore del livello non è tra quelli del mandato', 'levels');
+    const sid = mandateSupplier(m, raw.supplierId, used, 'Il fornitore del livello non è tra quelli del mandato', 'levels');
     const from = String(raw.validFrom ?? '').trim() || null;
     if (from && parseDateFlexible(from)?.iso !== from) throw new HttpError(400, `Data non valida: ${from}`, { field: 'levels' });
     const key = `${sid ?? ''}|${from ?? ''}`;
@@ -125,12 +137,13 @@ export function setMandateCodes(mandateId: number, input: unknown): void {
   const m = getMandate(mandateId);
   if (!m) throw new HttpError(404, 'Mandato non trovato');
   const seen = new Set<string>();
+  const used = [m.supplierId, ...m.codes.map((c) => c.supplierId)];
   const rows: Array<{ supplierId: number | null; code: string; notes: string | null }> = [];
   for (const raw of input as Array<Record<string, unknown>>) {
     const code = String(raw?.code ?? '').trim();
     if (!code) continue;
     if (code.length > 60) throw new HttpError(400, 'Codice agente troppo lungo (massimo 60 caratteri)');
-    const sid = mandateSupplier(m, raw?.supplierId, 'Il fornitore del codice non è tra quelli del mandato', 'codes');
+    const sid = mandateSupplier(m, raw?.supplierId, used, 'Il fornitore del codice non è tra quelli del mandato', 'codes');
     const key = `${sid ?? ''}|${code.toUpperCase()}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -177,21 +190,22 @@ export function agentCodeFor(userId: number, supplierSlug?: string | null): stri
 
 const MANDATE_SQL = `
   SELECT m.id, m.user_id as userId, u.full_name as userName, m.kind, m.supplier_id as supplierId, s.name as supplierName,
-         m.agency_id as agencyId, a.name as agencyName, a.portal_id as portalId, p.name as portalName, p.adapter as portalAdapter,
+         m.agency_id as agencyId, a.name as agencyName, p.id as portalId, p.name as portalName,
          m.agent_code as agentCode, m.start_date as startDate, m.end_date as endDate, m.status, m.notes,
          (SELECT COUNT(*) FROM contracts c WHERE c.mandate_id = m.id) as contracts,
          (SELECT COUNT(*) FROM mandate_plans mp WHERE mp.mandate_id = m.id) as plans,
-         (SELECT COUNT(*) FROM portal_accounts pa WHERE pa.user_id = m.user_id AND pa.portal_id = a.portal_id AND pa.username <> '') as portalLinked
+         (SELECT COUNT(*) FROM portal_accounts pa WHERE pa.user_id = m.user_id AND pa.portal_id = p.id AND pa.username <> '') as portalLinked
   FROM agent_mandates m
   LEFT JOIN users u ON u.id = m.user_id
   LEFT JOIN suppliers s ON s.id = m.supplier_id
   LEFT JOIN agencies a ON a.id = m.agency_id
-  LEFT JOIN portals p ON p.id = a.portal_id`;
+  LEFT JOIN portals p ON p.id = a.portal_id AND ${visiblePortal('p')}`;
 
 export function mandateLabel(m: { kind: string; supplierName?: string | null; agencyName?: string | null }): string {
   return m.kind === 'DIRETTO' ? `Diretto ${m.supplierName || 'fornitore'}` : m.agencyName || 'Agenzia';
 }
 
+/** Tutti i fornitori salvati per l'agenzia, anche quelli di un modulo spento: per mostrarli si passa da `visibleOnly`. */
 export function agencySupplierList(agencyId: number): Array<{ id: number; name: string; slug: string }> {
   return sqlite
     .prepare(
@@ -201,12 +215,18 @@ export function agencySupplierList(agencyId: number): Array<{ id: number; name: 
     .all(agencyId) as unknown as Array<{ id: number; name: string; slug: string }>;
 }
 
-/** Fornitori dei mandati diretti non cessati; `userId` null = di tutti gli agenti. */
+/** Fornitori da mostrare e tra cui scegliere: senza quelli di un modulo spento. */
+export function visibleOnly<T extends { id: number }>(list: T[]): T[] {
+  const shown = new Set((sqlite.prepare(`SELECT s.id FROM suppliers s WHERE ${visibleSupplier('s')}`).all() as Array<{ id: number }>).map((s) => s.id));
+  return list.filter((s) => shown.has(s.id));
+}
+
+/** Fornitori da mostrare dei mandati diretti non cessati; `userId` null = di tutti gli agenti. */
 export function directSuppliers(userId: number | null): Array<{ id: number; name: string; slug: string }> {
   return sqlite
     .prepare(
       `SELECT s.id, s.name, s.slug FROM suppliers s
-       WHERE s.id IN (SELECT supplier_id FROM agent_mandates WHERE kind = 'DIRETTO' AND status <> 'CESSATO'${userId === null ? '' : ' AND user_id = ?'}) ORDER BY s.priority_rank, s.name`
+       WHERE s.id IN (SELECT supplier_id FROM agent_mandates WHERE kind = 'DIRETTO' AND status <> 'CESSATO'${userId === null ? '' : ' AND user_id = ?'}) AND ${visibleSupplier('s')} ORDER BY s.priority_rank, s.name`
     )
     .all(...(userId === null ? [] : [userId])) as unknown as Array<{ id: number; name: string; slug: string }>;
 }
@@ -222,9 +242,7 @@ function decorate(r: Record<string, unknown>): MandateRow {
         ? agencySupplierList(Number(row.agencyId))
         : [];
   const codes = mandateCodes(Number(row.id));
-  const { portalAdapter, ...clean } = r;
-  const portalSync = Boolean(row.portalId) && portalAdapter !== LINK_ONLY;
-  return { ...(clean as unknown as MandateRow), portalSync, codes, levels: mandateLevels(Number(row.id)), agentCode: codesText(codes), contracts: Number(row.contracts || 0), plans: Number(row.plans || 0), portalLinked: Boolean(row.portalId) && Number(r.portalLinked || 0) > 0, label: mandateLabel(row), suppliers };
+  return { ...row, portalSync: Boolean(row.portalId), codes, levels: mandateLevels(Number(row.id)), agentCode: codesText(codes), contracts: Number(row.contracts || 0), plans: Number(row.plans || 0), portalLinked: Boolean(row.portalId) && Number(r.portalLinked || 0) > 0, label: mandateLabel(row), suppliers: visibleOnly(suppliers), anySupplier: row.kind === 'AGENZIA' && suppliers.length === 0 };
 }
 
 export function listMandates(filter: { userId?: number | null; activeOnly?: boolean }): MandateRow[] {
@@ -263,14 +281,14 @@ export function ensurePortalMandate(userId: number, portalId: number, create = t
   let agency = sqlite.prepare('SELECT id, name FROM agencies WHERE portal_id = ? ORDER BY active DESC, id LIMIT 1').get(portalId) as { id: number; name: string } | undefined;
   if (!agency) {
     if (!create) return null;
-    // Portale senza agenzia (base nuova): l'agenzia nasce con il nome del portale, rinominabile da Mandati e portali
+    // Portale senza agenzia (base nuova): l'agenzia nasce con il nome del portale, rinominabile da Mandati → Agenzie
     const p = sqlite.prepare('SELECT name FROM portals WHERE id = ?').get(portalId) as { name: string } | undefined;
     if (!p) return null;
     const ts = new Date().toISOString();
     const id = Number(
       sqlite
         .prepare('INSERT INTO agencies (name, portal_id, notes, created_by_user_id, active, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?)')
-        .run(p.name, portalId, 'Creata al collegamento del portale: completare ragione sociale e fornitori.', userId, ts, ts).lastInsertRowid
+        .run(p.name, portalId, 'Creata al primo accesso: completare ragione sociale e fornitori.', userId, ts, ts).lastInsertRowid
     );
     agency = { id, name: p.name };
   }
@@ -283,7 +301,7 @@ export function ensurePortalMandate(userId: number, portalId: number, create = t
   const id = Number(
     sqlite
       .prepare("INSERT INTO agent_mandates (user_id, kind, agency_id, status, notes, created_at, updated_at) VALUES (?, 'AGENZIA', ?, 'ATTIVO', ?, ?, ?)")
-      .run(userId, agency.id, 'Creato al collegamento dell\'account portale', now, now).lastInsertRowid
+      .run(userId, agency.id, 'Creato al primo accesso', now, now).lastInsertRowid
   );
   return { id, label: agency.name };
 }

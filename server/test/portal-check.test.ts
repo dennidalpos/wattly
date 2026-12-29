@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
+import { readPortals } from './portal-module.js';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_check_'));
 process.env.APP_DATA_DIR = dir;
@@ -43,6 +44,7 @@ const call = async (who: string, url: string, body?: unknown) => {
 before(async () => {
   const { initDatabase } = await import('../src/db/init.js');
   await initDatabase();
+  readPortals('filament-report');
   const role = (slug: string) => Number(sqlite.prepare('SELECT id FROM roles WHERE slug = ?').get(slug)!.id);
   for (const [name, slug] of [['admin', 'admin'], ['prima', 'agent'], ['dopo', 'agent'], ['terzo', 'agent']]) {
     ids[name] = add('users', { full_name: name, username: `${name}-prova`, role_id: role(slug), role: slug, must_change_password: 0, active: 1 });

@@ -41,6 +41,7 @@ const steps = [
   { name: 'Ripristino chiesto dalla pagina: server e interruzioni', args: ['tests/restore_server_e2e.mjs'], expect: 'RIPRISTINO DAL SERVER E2E: TUTTO OK' },
   { name: 'Ripristino chiesto dalla pagina: interfaccia', args: ['tests/restore_page_e2e.mjs'], expect: 'PAGINA RIPRISTINO E2E: TUTTO OK' },
   { name: 'Moduli: accesi, spenti, rotti e aggiornati', args: ['tests/modules_e2e.mjs'], expect: 'MODULI E2E: TUTTO OK' },
+  { name: 'Modulo del portale tolto: nessuna pagina lo nomina', args: ['tests/no_portal_e2e.mjs'], expect: 'SENZA PORTALE E2E: TUTTO OK' },
   { name: 'Interfaccia nel browser', args: ['tests/ui_e2e.mjs'], expect: 'INTERFACCIA E2E: TUTTO OK' }
 ];
 

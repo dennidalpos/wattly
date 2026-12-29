@@ -9,8 +9,9 @@ export interface Figures { contracts: number; paid: CommissionFigure; toInvoice:
 /** Affiliazione, o un'altra provenienza (portale senza agenzia, senza mandato), con le sue cifre. */
 export interface AffiliationRow extends ScopeChoice {
   figures: Figures;
-  /** Vuoto per un'agenzia senza elenco, che vale per tutti i fornitori */
   suppliers: Array<{ id: number; name: string; slug: string }>;
+  /** Agenzia senza elenco: vale per tutti i fornitori */
+  anySupplier: boolean;
 }
 interface AffiliationsData { total: Figures; affiliations: AffiliationRow[] }
 

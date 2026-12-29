@@ -8,6 +8,7 @@ import { fmtDate, fmtEuro } from '../../lib/format';
 import { ColumnPicker } from '../ui/ColumnPicker';
 import { useConfirm } from '../ui/ConfirmDialog';
 import { Button, DataTable, EmptyState, Field, IconButton, Input, Select, LoadError, SidePanel, useDataTable, useFormSnapshot, useToast, type DataColumn, CardHeader, cardClass } from '../ui';
+import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
 import { channelLabel } from '../records/StatusBadge';
 
@@ -17,7 +18,7 @@ interface ManualPlan {
   clientType: string | null; commodity: string | null; offerName: string | null; level: string | null; amount: number;
   validFrom: string | null; validTo: string | null; notes: string | null;
 }
-interface ManualMandate { id: number; label: string; affiliation: string; userName: string | null; status: string; suppliers: Array<{ id: number; name: string }> }
+interface ManualMandate { id: number; label: string; affiliation: string; userName: string | null; status: string; suppliers: Array<{ id: number; name: string }>; anySupplier: boolean }
 export interface ManualPlansData { plans: ManualPlan[]; mandates: ManualMandate[] }
 
 interface PlanForm {
@@ -51,6 +52,8 @@ export const manualPlanColumns = (canAll: boolean): DataColumn<ManualPlan, Col>[
 export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData; onChanged: () => Promise<void> | void }) {
   const { user } = useAuth();
   const canAll = can(user, 'mandates.manage');
+  const { hasPortals } = usePortal();
+  const title = hasPortals ? tr('Piani dei mandati senza portale') : tr('Piani dei mandati');
   const toast = useToast();
   const confirm = useConfirm();
   const [params] = useSearchParams();
@@ -68,7 +71,7 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
 
   const { plans, mandates } = data;
   // Un'agenzia senza elenco fornitori li ammette tutti: serve il catalogo
-  const needsCatalog = mandates.some((m) => m.suppliers.length === 0);
+  const needsCatalog = mandates.some((m) => m.anySupplier);
   const [supplierError, setSupplierError] = useState('');
   const loadSuppliers = useCallback(() => {
     setSupplierError('');
@@ -80,7 +83,7 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
   const mandateText = (m: ManualMandate) => `${canAll && m.userName ? `${m.userName} · ` : ''}${m.label}${m.status !== 'ATTIVO' ? ` (${tr(m.status).toLowerCase()})` : ''}`;
   const suppliersOf = (id: string) => {
     const m = mandates.find((x) => String(x.id) === id);
-    return !m ? [] : m.suppliers.length ? m.suppliers : suppliers;
+    return !m ? [] : m.anySupplier ? suppliers : m.suppliers;
   };
   const rows = useMemo(() => plans.filter((p) => !mandate || String(p.mandateId) === mandate), [plans, mandate]);
 
@@ -143,7 +146,7 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
       const m = mandates.find((x) => String(x.id) === mandate);
       const ok = await confirm({
         title: tr('Scrivere la provvigione attesa su {{matched}}?', { matched: nPratiche(p.matched) }),
-        message: tr('Mandato: {{v}}\nTotale: {{total}}{{v2}}\nGli importi già scritti non cambiano.', { v: m ? mandateText(m) : tr('tutti quelli senza portale'), total: fmtEuro(p.total), v2: p.missing > p.matched ? tr('\nSenza un piano corrispondente: {{missing}}, senza modifiche.', { missing: nPratiche(p.missing - p.matched) }) : '' }),
+        message: tr('Mandato: {{v}}\nTotale: {{total}}{{v2}}\nGli importi già scritti non cambiano.', { v: m ? mandateText(m) : hasPortals ? tr('tutti quelli senza portale') : tr('tutti'), total: fmtEuro(p.total), v2: p.missing > p.matched ? tr('\nSenza un piano corrispondente: {{missing}}, senza modifiche.', { missing: nPratiche(p.missing - p.matched) }) : '' }),
         confirmLabel: tr('Scrivi gli importi')
       });
       if (!ok) return;
@@ -181,15 +184,18 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
   };
 
   const formSuppliers = form ? suppliersOf(form.mandateId) : [];
+  // Un importo già scritto per un fornitore ora nascosto si corregge ancora: il suo nome resta scelto
+  const kept = form && form.supplierId && !formSuppliers.some((s) => String(s.id) === form.supplierId)
+    ? plans.find((p) => String(p.supplierId) === form.supplierId && String(p.mandateId) === form.mandateId) : undefined;
   return (
     <section className={cardClass}>
       <CardHeader
-        title={tr('Piani dei mandati senza portale')}
+        title={title}
         info={tr('Importi inseriti a mano: compilano la provvigione attesa delle nuove pratiche.')}
         actions={mandates.length > 0 && (
           <>
             {mandates.length > 1 && (
-              <Select value={mandate} onChange={(e) => setMandate(e.target.value)} aria-label={tr('Mandato senza portale')} className="w-auto max-w-[240px]">
+              <Select value={mandate} onChange={(e) => setMandate(e.target.value)} aria-label={tr('Mandato')} className="w-auto max-w-[240px]">
                 <option value="">{tr('Tutti i mandati')}</option>
                 {mandates.map((m) => <option key={m.id} value={m.id}>{mandateText(m)}</option>)}
               </Select>
@@ -205,12 +211,12 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
       <div className="overflow-x-auto">
         {mandates.length === 0 ? (
           <p className="p-4 text-xs text-muted">
-            {tr('Nessun mandato senza portale. I mandati diretti e le agenzie senza portale si aggiungono in')} <Link to="/mandati/mandati" className="font-semibold text-brand underline">{tr('Mandati e portali → Mandati')}</Link>.
+            {hasPortals ? tr('Nessun mandato senza portale. I mandati diretti e le agenzie senza portale si aggiungono in') : tr('Nessun mandato: si aggiungono in')} <Link to="/mandati/mandati" className="font-semibold text-brand underline">{hasPortals ? tr('Mandati e portali → Mandati') : tr('Mandati → Mandati')}</Link>.
           </p>
         ) : (
           <DataTable
             table={table}
-            caption={tr('Piani dei mandati senza portale')}
+            caption={title}
             actionsLabel=""
             rowActions={(p) => (
               <>
@@ -251,6 +257,7 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
               <Field label={tr('Fornitore')} error={errors.supplierId} className="col-span-2">
                 <Select required value={form.supplierId} onChange={(e) => set({ supplierId: e.target.value })}>
                   <option value="">{form.mandateId ? tr('— scegli —') : tr('Scegli prima il mandato')}</option>
+                  {kept && <option value={kept.supplierId}>{kept.supplierName}</option>}
                   {formSuppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </Select>
               </Field>

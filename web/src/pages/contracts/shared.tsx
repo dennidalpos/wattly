@@ -14,6 +14,7 @@ import { SourceLink } from '../../components/records/SourceLink';
 import { Button, Checkbox, DateText, Field, Input, Select, SidePanel, Textarea, useFormSnapshot, usePanelClose, useToast, type DataColumn } from '../../components/ui';
 import { EXAMPLE } from '../../lib/examples';
 import { fmtDate, fmtEuro } from '../../lib/format';
+import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
 
 /** Riga di /api/contracts, comune a Scadenzario e Contratti. */
@@ -202,6 +203,7 @@ export function ContractEditPanel({ contract, onClose, onSaved }: { contract: Co
   const [err, setErr] = useState<FieldError | null>(null);
   const toast = useToast();
   const confirm = useConfirm();
+  const { hasPortals } = usePortal();
   const options = useContractOptions(contract?.clientId);
   const snap = useFormSnapshot('contract-quick-edit', editing, { enabled: editing != null });
   const { markSaved } = snap;
@@ -236,7 +238,7 @@ export function ContractEditPanel({ contract, onClose, onSaved }: { contract: Co
     const message = [
       tr('La pratica {{supplierName}} di {{clientName}} viene eliminata e non si può recuperare. Il cliente, la fornitura e gli allegati restano.', { supplierName: editing.supplierName, clientName: editing.clientName }),
       tr('Se è finita male, imposta invece lo stato KO: resta nello storico.'),
-      ...(editing.fromPortal ? [tr('È arrivata dal portale: al prossimo aggiornamento può tornare.')] : [])
+      ...(hasPortals && editing.fromPortal ? [tr('È arrivata dal portale: al prossimo aggiornamento può tornare.')] : [])
     ].join('\n');
     if (!(await confirm({ title: tr('Eliminare la pratica?'), message, confirmLabel: tr('Elimina'), danger: true }))) return;
     setSaving(true);

@@ -4,6 +4,7 @@
 import ExcelJS from 'exceljs';
 import { sqlite } from '../../db/connection.js';
 import { HttpError } from '../../middleware/auth.js';
+import { hiddenSupplier } from '../modules/module-scope.js';
 import { resolveContractMandate } from '../suppliers/mandates.js';
 import { toPriceType } from '../contracts/price-type.js';
 import { getComuniList } from '../../../../shared/src/comuni-belfiore.js';
@@ -517,6 +518,9 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
       const supplierName = get(r, 'ctSupplier');
       if (supplierName) {
         const sup = matchSupplier(suppliers, supplierName);
+        // Il collegamento resta anche se il modulo è spento: senza, lo stesso file caricato di nuovo darebbe pratiche doppie
+        const hidden = sup && hiddenSupplier('id', sup.id);
+        if (hidden) warnings.push(`il fornitore «${hidden.name}» è del modulo «${hidden.module}», che è spento o non funziona: la pratica ne tiene il nome, per usarlo va acceso il modulo`);
         const asideBefore = setAside.length;
         const signDate = read('ctSignDate', 'Data firma', toIsoDate);
         const activationDate = read('ctActivationDate', 'Data attivazione', toIsoDate);

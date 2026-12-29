@@ -19,6 +19,7 @@ import { ClientSupplyTab } from './client/ClientSupplyTab';
 import { ClientTimelineTab } from './client/ClientTimelineTab';
 import { ClientIssues } from './client/ClientIssues';
 import { ClientSteps } from './client/ClientSteps';
+import { usePortal } from '../context/PortalContext';
 import { tr } from '../i18n';
 
 /** Linguette della scheda cliente e segmento dell'indirizzo (/clienti/12/pratiche); l'anagrafica non ha segmento. */
@@ -95,6 +96,7 @@ export function ClientDetailPage() {
   useEffect(firstLoad, [id]); // eslint-disable-line react-hooks/exhaustive-deps -- si ricarica solo cambiando cliente
 
   const confirm = useConfirm();
+  const { hasPortals } = usePortal();
   const allowLeave = useAllowLeave();
   const removeClient = async () => {
     if (!data) return;
@@ -104,7 +106,7 @@ export function ClientDetailPage() {
         tr('Forniture ({{n}})', { n: supplyPoints.length }), tr('Pratiche ({{n}})', { n: contracts.length }), tr('Note ({{n}})', { n: timeline.length }), tr('Allegati ({{n}})', { n: media.length })
       ].join(', ') }),
       tr('Non si può annullare. I file degli allegati restano sul server, nella cartella degli allegati eliminati.'),
-      ...(contracts.some((c) => c.fromPortal) ? [tr('Ha pratiche arrivate dal portale: al prossimo aggiornamento possono tornare.')] : [])
+      ...(hasPortals && contracts.some((c) => c.fromPortal) ? [tr('Ha pratiche arrivate dal portale: al prossimo aggiornamento possono tornare.')] : [])
     ].join('\n');
     if (!(await confirm({ title: tr('Eliminare {{name}}?', { name: client.displayName }), message, confirmLabel: tr('Elimina cliente'), danger: true }))) return;
     try {
@@ -185,7 +187,7 @@ export function ClientDetailPage() {
         <div className="flex flex-wrap gap-2">
           <Button
             onClick={copyForPortal}
-            title={tr('Copia i dati principali per incollarli nel portale del fornitore')}
+            title={hasPortals ? tr('Copia i dati principali per incollarli nel portale del fornitore') : tr('Copia i dati principali per incollarli dove servono')}
           >
             {copiedCrm ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
             {copiedCrm ? tr('Copiato') : tr('Copia dati')}

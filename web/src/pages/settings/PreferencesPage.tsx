@@ -5,6 +5,7 @@ import { LookControls } from '../../components/layout/LookControls';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Checkbox, Button, CardHeader, Field, Select, cardClass, useToast } from '../../components/ui';
 import { PAGE_SIZES, useUiPrefs } from '../../lib/ui-prefs';
+import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
 
 /** Pagine che si possono aprire all'accesso. */
@@ -27,6 +28,7 @@ const START_PAGES = [
  */
 export function PreferencesPage() {
   const p = useUiPrefs();
+  const { hasPortals } = usePortal();
   const toast = useToast();
   const confirm = useConfirm();
   const { keys, removeWhere } = usePreferenceKeys();
@@ -71,7 +73,7 @@ export function PreferencesPage() {
           <div className="grid sm:grid-cols-2 gap-3">
             <Field label={tr('Pagina all\'accesso')}>
               <Select value={p.startPage} onChange={(e) => p.setStartPage(e.target.value)}>
-                {START_PAGES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {START_PAGES.filter((o) => hasPortals || o.value !== '/pratiche/portale').map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </Select>
             </Field>
             <Field label={tr('Righe mostrate per volta nelle tabelle')}>

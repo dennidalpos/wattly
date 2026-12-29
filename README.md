@@ -369,7 +369,7 @@ already on stays on when its folder is replaced. Only those who can manage the s
   the same kind of portal or have a PDA with the same id, the one turned on later stays out.
 - **Rules**: what you change by hand stays when the module is updated; the other items follow the new version. A supplier you added by hand takes the module's rules only if you never wrote any. *Suppliers and rules* shows the items that differ from the
   module and takes them back to its value one at a time. A supplier you deleted does not come back.
-- **Turned off**: its suppliers and rules stay in force, marked; its PDA templates, bill hints, zone check and portal updates stop. The data already read stay visible.
+- **Turned off**: its portal and its suppliers, with their rules, CTEs and PDA templates, are not shown and cannot be changed; its bill hints, zone check and portal updates stop. The data stay saved and come back when it is turned on again. Clients, contracts and commissions are always shown, with whatever was entered by hand.
 - **A broken module** does not stop Wattly: it is left out, with the reason. One that closes the program or takes more than 10 seconds to load is turned off.
 - **If Wattly stops soon after starting** (it closes by itself, or no longer answers and you have to end it), at the next start it turns off one module: the one that closed it, if it can tell, otherwise the
   last one turned on among those that have not yet worked for two minutes. Modules that already worked in the same version go off only if it happens twice in a row. Closing Wattly normally, even right after opening it, turns nothing off.

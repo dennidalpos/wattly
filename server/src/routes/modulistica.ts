@@ -10,6 +10,7 @@ import { contentDisposition, safeFileType } from '../middleware/security.js';
 import { computeOfferStatus } from '../services/documents/offer-status.js';
 import { dayOrNull } from '../services/documents/form-dates.js';
 import { documentFilter, documentOrigin, scopeOf } from '../services/clients/data-scope.js';
+import { assertDocumentVisible, assertSupplierVisible, visibleDocument } from '../services/modules/module-scope.js';
 import { dropThumbnails, hasThumbnail, thumbnail } from '../services/files/thumbnails.js';
 import { localDayOf } from '../../../shared/src/local-day.js';
 
@@ -87,7 +88,7 @@ modulisticaRouter.get('/', (req, res) => {
 
   const where: string[] = [req.query.showRemoved === '1' ? '1=1' : 'removed_at IS NULL'];
   const params: Array<string | number> = [];
-  const inScope = documentFilter(scopeOf(req), req.user!);
+  const inScope = ` AND ${visibleDocument()}${documentFilter(scopeOf(req), req.user!)}`;
 
   if (supplierSlug) {
     where.push("LOWER(COALESCE(supplier_slug, '')) = ?");
@@ -169,7 +170,7 @@ modulisticaRouter.get('/', (req, res) => {
     : mappedAll;
 
   const lastLog = sqlite
-    .prepare('SELECT MAX(synced_at) as created_at FROM modulistica_items WHERE portal_id IS NOT NULL')
+    .prepare(`SELECT MAX(synced_at) as created_at FROM modulistica_items WHERE portal_id IS NOT NULL AND ${visibleDocument()}`)
     .get() as { created_at: string | null } | undefined;
 
   // Fornitori presenti nell'archivio (senza filtri): servono al filtro dell'interfaccia insieme al catalogo
@@ -210,6 +211,9 @@ modulisticaRouter.post('/upload', requirePermission('modulistica.manage'), modUp
   const folderPath = String(req.body?.folderPath || category).trim();
   let expiryDate: string | null;
   try {
+    // Con il suo codice o scritto a mano con il suo nome: il documento sparirebbe appena caricato
+    if (supplierSlug) assertSupplierVisible('slug', supplierSlug, 'supplierSlug');
+    assertSupplierVisible('name', supplierLabel, 'supplierSlug');
     expiryDate = dayOrNull(req.body?.expiryDate, 'expiryDate');
   } catch (e) {
     fs.rmSync(req.file.path, { force: true });
@@ -252,6 +256,7 @@ function requestedFile(req: Request, res: Response): { row: ModulisticaDbRow; fi
   if (isNaN(id)) { res.status(400).json({ error: 'ID non valido' }); return null; }
   const row = sqlite.prepare('SELECT * FROM modulistica_items WHERE id = ? LIMIT 1').get(id) as ModulisticaDbRow | undefined;
   if (!row) { res.status(404).json({ error: 'Documento modulistica non trovato' }); return null; }
+  assertDocumentVisible(id);
   const file = resolveModulisticaPath(row.local_path);
   if (!file) { res.status(404).json({ error: 'File non presente nell\'archivio interno', boxUrl: row.box_url }); return null; }
   return { row, file };
@@ -290,6 +295,7 @@ modulisticaRouter.delete('/:id', requirePermission('modulistica.manage'), (req, 
   if (isNaN(id)) { res.status(400).json({ error: 'ID non valido' }); return; }
   const row = sqlite.prepare('SELECT * FROM modulistica_items WHERE id = ? LIMIT 1').get(id) as ModulisticaDbRow | undefined;
   if (!row) { res.status(404).json({ error: 'Documento non trovato' }); return; }
+  assertDocumentVisible(id);
 
   const resolved = resolveModulisticaPath(row.local_path);
   if (resolved && fs.existsSync(resolved)) {

@@ -2,6 +2,7 @@ import { clientJourney, type JourneyStep } from '../../../../shared/src/client-j
 import { StepBar, type NextStep, type Step } from '../../components/steps/StepBar';
 import { statusLabel } from '../../components/records/StatusBadge';
 import { fmtDate } from '../../lib/format';
+import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
 import { localDay } from '@shared/local-day';
 
@@ -14,6 +15,7 @@ export function ClientSteps({ clientId, data, tab }: {
   tab: string;
 }) {
   const { supplyPoints, contracts } = data;
+  const { hasPortals } = usePortal();
   const j = clientJourney(data, localDay(), data.expiryWarningDays);
   const base = `/clienti/${clientId}`;
   const c = j.contract;
@@ -61,7 +63,7 @@ export function ClientSteps({ clientId, data, tab }: {
       default: return j.situation === 'ko'
         ? { text: tr('Risolvi il KO'), detail: c?.koReason ? tr('Motivo: {{reason}}. Correggi e aggiorna lo stato, oppure crea una pratica nuova.', { reason: c.koReason }) : tr('Correggi il problema e aggiorna lo stato, oppure crea una pratica nuova.'), to: editTo, cta: tr('Aggiorna la pratica'), extra: { to: newTo, label: tr('Nuova pratica') } }
         : j.situation === 'invio'
-          ? { text: tr('Carica la pratica sul portale del mandante'), detail: tr('«Copia dati», qui sopra, prepara i dati da incollare. Poi imposta lo stato In lavorazione.'), to: editTo, cta: tr('Aggiorna la pratica') }
+          ? { text: hasPortals ? tr('Carica la pratica sul portale del mandante') : tr('Invia la pratica al mandante'), detail: tr('«Copia dati», qui sopra, prepara i dati da incollare. Poi imposta lo stato In lavorazione.'), to: editTo, cta: tr('Aggiorna la pratica') }
           : j.situation === 'attesa'
             ? { text: tr('Attendi l\'esito e aggiorna lo stato'), detail: tr('Quando la fornitura parte, imposta Attivo e la data di attivazione.'), to: editTo, cta: tr('Aggiorna la pratica') }
             : { text: tr('Inserisci la data di scadenza'), detail: tr('La fornitura è attiva ma senza scadenza non compare nello Scadenzario.'), to: editTo, cta: tr('Aggiorna la pratica') };

@@ -4,6 +4,7 @@
  */
 import { sqlite } from '../../db/connection.js';
 import { HttpError } from '../../middleware/auth.js';
+import { assertSupplierVisible } from '../modules/module-scope.js';
 import { COMMODITY_CODES, CONTACT_TYPE_CODES, CONTRACT_STATUS_CODES, OPERATION_CODES } from '../../../../shared/src/contract-values.js';
 import { addMonthsIso, parseDateFlexible } from '../../../../shared/src/validators.js';
 
@@ -61,10 +62,11 @@ export function checkContractFields(b: Row, previous: Row | null): void {
 /** Sì, no o non indicato, dal valore già controllato qui sopra. */
 export const yesNo = (v: unknown): boolean | null => (v === null || v === undefined || v === '' ? null : ['true', '1'].includes(String(v)));
 
-/** Nome del fornitore scelto dall'elenco; un id che non esiste si rifiuta. */
+/** Nome del fornitore scelto dall'elenco; un id che non esiste, o di un modulo spento, si rifiuta. */
 export function supplierNameOf(id: number | null): string | null {
   if (id === null) return null;
   const r = Number.isInteger(id) ? sqlite.prepare('SELECT name FROM suppliers WHERE id = ?').get(id) as { name: string } | undefined : undefined;
   if (!r) throw new HttpError(400, 'Fornitore inesistente', { field: 'supplierId' });
+  assertSupplierVisible('id', id, 'supplierId');
   return r.name;
 }

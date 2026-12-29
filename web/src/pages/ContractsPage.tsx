@@ -4,7 +4,7 @@ import { ChevronDown, Download, FileSpreadsheet, Link2, RotateCcw, Unlink } from
 import { api, can } from '../api/client';
 import { ReversalNotice } from '../components/records/ReversalNotice';
 import { useRememberedFilter } from '../context/PreferencesContext';
-import { channelLabel, CONTRACT_STATUSES, operationLabel, statusLabel } from '../components/records/StatusBadge';
+import { channelLabel, CONTRACT_STATUSES, isNoMandate, operationLabel, statusLabel } from '../components/records/StatusBadge';
 import { ColumnPicker } from '../components/ui/ColumnPicker';
 import { HubHeader } from '../components/layout/TabHub';
 import { useConfirm } from '../components/ui/ConfirmDialog';
@@ -14,6 +14,7 @@ import { contractColumns, ContractEditPanel, NO_MANDATE, type ContractRow } from
 import { countContracts } from '../lib/format';
 import { useLatest } from '../lib/useLatest';
 import { useDownload } from '../components/files/useDownload';
+import { usePortal } from '../context/PortalContext';
 import { tr } from '../i18n';
 
 interface MandateOption { id: number; userId: number; userName: string | null; label: string; status: string }
@@ -40,7 +41,8 @@ export function ContractsPage() {
   const [priceTypeFilter, setPriceTypeFilter] = useRememberedFilter('contracts.priceType', linked());
   const [operationFilter, setOperationFilter] = useRememberedFilter('contracts.operation', linked());
   const [agentFilter, setAgentFilter] = useRememberedFilter('contracts.agent', linked());
-  const [channelFilter, setChannelFilter] = useRememberedFilter('contracts.channel', linked('canale'));
+  const [savedChannel, setChannelFilter] = useRememberedFilter('contracts.channel', linked('canale'));
+  const channelFilter = isNoMandate(savedChannel) ? NO_MANDATE : savedChannel;
   const [warnDays, setWarnDays] = useState(120);
   const columns = useMemo(() => columnsFor(warnDays), [warnDays]);
   const [loading, setLoading] = useState(true);
@@ -51,6 +53,7 @@ export function ContractsPage() {
   const toast = useToast();
   const download = useDownload();
   const { user } = useAuth();
+  const { hasPortals } = usePortal();
   const canAll = can(user, 'clients.all');
   // Collegamento in blocco al mandato (lotto v10, 5I.3)
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -96,7 +99,7 @@ export function ContractsPage() {
 
   const channelOptions = useMemo(() => {
     const s = new Set<string>();
-    for (const c of contracts) if (c.mandateChannel) s.add(c.mandateChannel);
+    for (const c of contracts) if (c.mandateChannel && !isNoMandate(c.mandateChannel)) s.add(c.mandateChannel);
     return Array.from(s).sort((a, b) => a.localeCompare(b, 'it'));
   }, [contracts]);
 
@@ -225,7 +228,7 @@ export function ContractsPage() {
             <Unlink className="w-3.5 h-3.5" /> {tr('Scollega')}
           </Button>
           <Button variant="link" onClick={() => setSelected(new Set())} className="ml-auto px-3 py-1.5 text-slate-600">{tr('Annulla selezione')}</Button>
-          {mandates.length === 0 && <span className="w-full text-slate-600">{tr('Nessun mandato attivo: aggiungilo in')} <Link to="/mandati/mandati" className="font-semibold text-brand underline">{tr('Mandati e portali → Mandati')}</Link>.</span>}
+          {mandates.length === 0 && <span className="w-full text-slate-600">{tr('Nessun mandato attivo: aggiungilo in')} <Link to="/mandati/mandati" className="font-semibold text-brand underline">{hasPortals ? tr('Mandati e portali → Mandati') : tr('Mandati → Mandati')}</Link>.</span>}
         </div>
       )}
 
@@ -244,7 +247,7 @@ export function ContractsPage() {
           ) : (
             <EmptyState
               title={tr('Ancora nessuna pratica')}
-              description={tr('Le pratiche si aggiungono dalla scheda del cliente (scheda Pratiche), arrivano dall\'import Excel/CSV oppure dal portale dell\'agenzia, se collegato.')}
+              description={hasPortals ? tr('Le pratiche si aggiungono dalla scheda del cliente (scheda Pratiche), arrivano dall\'import Excel/CSV oppure dal portale dell\'agenzia, se collegato.') : tr('Le pratiche si aggiungono dalla scheda del cliente (scheda Pratiche) o con l\'import Excel/CSV.')}
               action={<Link to="/clienti" className={buttonClass('primary')}>{tr('Vai ai clienti')}</Link>}
             />
           )}

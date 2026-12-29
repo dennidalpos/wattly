@@ -8,6 +8,7 @@ import { PLAN_COLUMNS, SUPPLIER_COLUMNS, type Plan } from '../commissions/column
 import { useCommissions } from '../commissions/data';
 import { useLoaded, type AffiliationRow } from './data';
 import { useFollow } from './shared';
+import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
 
 const PORTAL_PLAN_COLUMNS: DataColumn<Plan, 'gestore' | (typeof PLAN_COLUMNS)[number]['key']>[] = [
@@ -20,6 +21,7 @@ export function CommissionsTab({ a }: { a: AffiliationRow }) {
   const { user } = useAuth();
   const canAll = can(user, 'mandates.manage');
   const follow = useFollow(a.key);
+  const { hasPortals } = usePortal();
   const { data, error, load } = useCommissions(a.key);
   const manual = useLoaded<ManualPlansData>('/api/commission-plans', a.key);
   const suppliers = useMemo(() => data?.bySupplier || [], [data]);
@@ -34,6 +36,7 @@ export function CommissionsTab({ a }: { a: AffiliationRow }) {
   if (failed) return <LoadError message={failed} onRetry={() => { load(); manual.load(); }} />;
   if (!data || !manual.data) return <PageSkeleton />;
   const toManual = <Link to={`/provvigioni/mandati${mandates.length === 1 ? `?mandato=${mandates[0].id}` : ''}`} className={buttonClass('secondary', 'sm')}>{tr('Apri Piani dei mandati')}</Link>;
+  const byHand = mandates.length > 0 || a.kind === 'diretto' || !hasPortals;
   const toPortal = <Link to="/provvigioni/portale" className={buttonClass('secondary', 'sm')}>{tr('Apri Piani dal portale')}</Link>;
   return (
     <div className="space-y-4">
@@ -56,8 +59,8 @@ export function CommissionsTab({ a }: { a: AffiliationRow }) {
       {portalPlans.length === 0 && mandatePlans.length === 0 && (
         <section className={cardClass}>
           <EmptyState title={tr('Nessun piano provvigionale')}
-            description={mandates.length > 0 || a.kind === 'diretto' ? tr('Gli importi concordati si scrivono in Piani dei mandati.') : tr('Quelli del portale arrivano con l\'aggiornamento del tuo accesso.')}
-            action={mandates.length > 0 || a.kind === 'diretto' ? toManual : toPortal} />
+            description={byHand ? tr('Gli importi concordati si scrivono in Piani dei mandati.') : tr('Quelli del portale arrivano con l\'aggiornamento del tuo accesso.')}
+            action={byHand ? toManual : toPortal} />
         </section>
       )}
     </div>

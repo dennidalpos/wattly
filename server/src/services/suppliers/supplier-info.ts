@@ -2,6 +2,7 @@ import { sqlite } from '../../db/connection.js';
 import type { RuleSource } from '../../../../shared/src/supplier-rules-engine.js';
 import { isRuleSource } from '../../../../shared/src/supplier-rule-fields.js';
 import { affiliationKey } from './affiliations.js';
+import { visibleDocument, visibleSupplier } from '../modules/module-scope.js';
 import { listMandates, type MandateRow } from './mandates.js';
 import { localDay, localDayOf } from '../../../../shared/src/local-day.js';
 
@@ -21,7 +22,7 @@ export function ruleSourcesInfo(slug: string, rules: { sources?: RuleSource[] })
   const docs = sqlite
     .prepare(
       `SELECT id, file_name as file, category, updated_date as date FROM modulistica_items
-       WHERE LOWER(supplier_slug) = LOWER(?) AND removed_at IS NULL ORDER BY updated_date DESC, id DESC`
+       WHERE LOWER(supplier_slug) = LOWER(?) AND removed_at IS NULL AND ${visibleDocument()} ORDER BY updated_date DESC, id DESC`
     )
     .all(slug) as unknown as DocRow[];
   const same = (d: DocRow, s: RuleSource) => d.file.toLowerCase() === s.file.toLowerCase();
@@ -63,11 +64,11 @@ export function endingMandates(userId: number | null, until: string): Array<{ id
 export function endingRecordFiles(userId: number | null, until: string): Array<{ id: number; name: string; owner: string; kind: 'mandate' | 'agency' | 'supplier'; ownerId: number; expiryDate: string }> {
   const mandates = listMandates({ userId }).filter((m) => m.status !== 'CESSATO');
   // Chi segue tutto vede anche agenzie e fornitori senza mandato
-  const everyName = (table: 'agencies' | 'suppliers') => new Map((sqlite.prepare(`SELECT id, name FROM ${table}`).all() as Array<{ id: number; name: string }>).map((r) => [r.id, r.name]));
+  const everyName = (from: string) => new Map((sqlite.prepare(`SELECT id, name FROM ${from}`).all() as Array<{ id: number; name: string }>).map((r) => [r.id, r.name]));
   const labels = {
     mandate: new Map(mandates.map((m) => [m.id, m.label])),
     agency: userId === null ? everyName('agencies') : new Map(mandates.filter((m) => m.agencyId).map((m) => [Number(m.agencyId), m.agencyName || ''])),
-    supplier: userId === null ? everyName('suppliers') : new Map(mandates.flatMap((m) => m.suppliers).map((s) => [s.id, s.name]))
+    supplier: userId === null ? everyName(`suppliers s WHERE ${visibleSupplier('s')}`) : new Map(mandates.flatMap((m) => m.suppliers).map((s) => [s.id, s.name]))
   };
   const rows = sqlite.prepare(`SELECT id, original_name as name, mandate_id as mandateId, agency_id as agencyId, supplier_id as supplierId, expiry_date as expiryDate
     FROM record_files WHERE expiry_date IS NOT NULL AND expiry_date <= ? ORDER BY expiry_date`).all(until) as Array<{ id: number; name: string; mandateId: number | null; agencyId: number | null; supplierId: number | null; expiryDate: string }>;

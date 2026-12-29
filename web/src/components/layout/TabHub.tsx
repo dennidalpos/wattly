@@ -3,13 +3,15 @@ import { createPortal } from 'react-dom';
 import { Link, Navigate, useLocation, useNavigationType } from 'react-router-dom';
 import { TabBar, tabClass } from '../ui/Tabs';
 import { useGuardedLink, useHasUnsaved } from '../ui/UnsavedChanges';
-import { PageHeader } from '../ui';
+import { PageHeader, PageSkeleton } from '../ui';
 
 export interface HubTab {
   path: string; // segmento relativo, es. "scadenze"
   label: string;
   element: React.ReactNode;
   hidden?: boolean;
+  /** Non si sa ancora se la pagina c'è: nel menu non compare, ma chi ha seguito un link aspetta invece di essere mandato altrove */
+  pending?: boolean;
   /** I filtri possono stare nell'indirizzo: un link con filtri fa ripartire la pagina anche se è già aperta */
   linkFilters?: boolean;
   /** Titolo del gruppo nell'elenco laterale (Impostazioni) */
@@ -96,6 +98,7 @@ export function TabHub({ base, title, heading = title, tabs, nav, wide = false }
   if (seen.key !== key) setSeen({ key, link: search && !state?.ownFilters && !(back && unsaved) ? key : seen.link });
   const routable = tabs.filter((t) => !t.hidden);
   const page = routable.find((t) => isOpen(pathname, tabTo(base, t)));
+  if (!page && tabs.some((t) => t.pending && isOpen(pathname, tabTo(base, t)))) return <PageSkeleton />;
   if (!page) return <Navigate to={routable[0] ? tabTo(base, routable[0]) : '/'} replace />;
   const grouped = routable.some((t) => t.group);
   return (

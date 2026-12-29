@@ -12,7 +12,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
 import { createDemoData } from '../scripts/dati-demo.mjs';
 import { openBrowser } from './browser.mjs';
-import { addDataPortal, adminSession, APP, checker, fakeBillImages, fakeBillPdf, localDay, removeData, requireServer, roleId, session, startOrderly, startServer, tempDataDir } from './helpers.mjs';
+import { addDataPortal, addPortalModule, adminSession, APP, checker, fakeBillImages, fakeBillPdf, localDay, MODULES_ON, PAGES, removeData, requireServer, roleId, session, startOrderly, startServer, tempDataDir } from './helpers.mjs';
 import { fakeHeic } from './heic.mjs';
 
 const PASSWORD = 'AdminProva2027';
@@ -36,13 +36,12 @@ const mapServer = http.createServer((req, res) => {
   res.end(JSON.stringify(q.get('street') && !inMantova ? [] : [{ lat: String(inMantova ? 45.15 + spot : 45.4), lon: inMantova ? '10.79' : '10.99', address: q.get('street') ? { house_number: /\d+/.exec(q.get('street'))?.[0] } : {} }]));
 });
 await new Promise((ok) => mapServer.listen(3431, '127.0.0.1', ok));
-const srv = startServer(DATA, 3430, { WATTLY_GEOCODER_URL: 'http://127.0.0.1:3431/search' });
+/** Portale di un modulo finto, a cui appartengono le righe inventate. */
+const PORTAL = addPortalModule(DATA, { name: 'Portale Dati' });
+const srv = startServer(DATA, 3430, { ...MODULES_ON, WATTLY_GEOCODER_URL: 'http://127.0.0.1:3431/search' });
 const c = checker();
 const { check } = c;
 let browser;
-
-/** Portale non attivo a cui appartengono le righe inventate. */
-let PORTAL = 0;
 
 /** Righe inventate come se le avesse scaricate un collegamento (i portali veri stanno nei moduli privati): le pagine si provano piene. */
 function portalData(clients) {
@@ -68,20 +67,6 @@ function portalData(clients) {
   db.exec('COMMIT');
   db.close();
 }
-
-const PAGES = [
-  '/', '/clienti', '/clienti/nuovo-da-documento', '/affiliazioni', '/da-sanare', '/mappa',
-  '/pratiche/scadenze', '/pratiche/contratti', '/pratiche/portale', '/pratiche/riepilogo',
-  '/provvigioni/importi', '/provvigioni/portale', '/provvigioni/mandati',
-  '/offerte/modulistica', '/offerte/pda', '/offerte/modulo', '/offerte/modelli', '/offerte/regole', '/offerte/verifica',
-  '/mandati/fornitori', '/mandati/agenzie', '/mandati/mandati', '/mandati/accessi',
-  '/strumenti/importa', '/strumenti/stati', '/strumenti/esporta',
-  '/impostazioni/account', '/impostazioni/preferenze', '/impostazioni/organizzazione', '/impostazioni/avvisi', '/impostazioni/utenti', '/impostazioni/ruoli',
-  '/impostazioni/trasferimenti', '/impostazioni/moduli', '/impostazioni/copie', '/impostazioni/registro', '/impostazioni/riferimenti', '/impostazioni/crediti'
-];
-
-/** Risposta di /api/portal come con un modulo acceso che legge i portali: nelle prove pubbliche non ce n'è. */
-const WITH_READER = "(x) => ({ ...x, portals: x.portals.map((p) => ({ ...p, moduleOn: true })) })";
 
 /** Apre le pagine e segnala errori JavaScript, pagina di errore, dati non caricati, indirizzo cambiato, scorrimento orizzontale. */
 async function tour(page, pages, label) {
@@ -168,7 +153,6 @@ try {
   await srv.ready();
   const A = await adminSession(srv.base, 'UiTest/1.0');
   const { clients, suppliers } = await createDemoData(A);
-  PORTAL = addDataPortal(DATA, { name: 'Portale Dati', active: 0 });
   portalData(clients);
   await A.call('POST', '/api/users', { username: 'agente', password: 'AgenteProva2027', fullName: 'Agente Prova' });
   // Utente a parte per le preferenze, così i gruppi non si cambiano menu e filtri a vicenda
@@ -1473,7 +1457,7 @@ try {
       const { s: T, id: other } = await own('spazidue');
       const made = async (who, url, body) => { const r = await who.call('POST', url, body); if (r.status >= 300) throw new Error(`${url}: ${JSON.stringify(r.body)}`); return Object.values(r.body)[0]; };
       const [uno, due, tre] = [await made(A, '/api/suppliers', { name: 'Spazio Uno' }), await made(A, '/api/suppliers', { name: 'Spazio Due' }), await made(A, '/api/suppliers', { name: 'Spazio Tre' })];
-      const [portal, alone] = ['Portale Spazi', 'Portale Spaiato'].map((name) => addDataPortal(DATA, { name, active: 0 }));
+      const [portal, alone] = ['Portale Spazi', 'Portale Spaiato'].map((name) => addDataPortal(DATA, { name }));
       const nord = await made(A, '/api/mandates/agencies', { name: 'Agenzia Spazi dal nome davvero molto lungo per la vendita di energia elettrica e gas nelle province del Nord', supplierIds: [uno.id], portalId: portal, email: 'spazi@example.com' });
       const sud = await made(A, '/api/mandates/agencies', { name: 'Agenzia Spazi Sud', supplierIds: [uno.id] });
       const empty = await made(A, '/api/mandates/agencies', { name: 'Agenzia Spazi Vuota', supplierIds: [uno.id] });
@@ -2984,7 +2968,7 @@ try {
         check(await p.eval("!!__t.link('Vai ai mandati') && !document.querySelector('main input[type=file]')"), 'installazione vuota: per gli stati da file si parte dai mandati');
         await p.goto(`${empty.base}/mandati`);
         await p.see('Nessun fornitore inserito.');
-        check(await p.eval('location.pathname') === '/mandati/fornitori' && (await steps()).includes('Da inserire'), 'base vuota: Mandati e portali si apre dai fornitori, da inserire', await steps());
+        check(await p.eval('location.pathname') === '/mandati/fornitori' && (await steps()).includes('Da inserire'), 'base vuota: Mandati si apre dai fornitori, da inserire', await steps());
         await p.click('button', 'Nuovo fornitore');
         await p.fill('Nome', 'Diretto Prova');
         await p.fill('Referente', 'Rita Prova');
@@ -3085,7 +3069,8 @@ try {
 
     group('Mandati, regole e PDA di una pratica', async () => {
       const dir = tempDataDir('wattly_mandati_');
-      const own = startServer(dir, 3433);
+      const readId = addPortalModule(dir, { name: 'Portale Attivo' });
+      const own = startServer(dir, 3433, MODULES_ON);
       try {
         await own.ready();
         const E = await adminSession(own.base, 'UiTest/1.0');
@@ -3210,16 +3195,15 @@ try {
 
         // Barra dei passi con gli stati più lunghi: si leggono per intero e la pagina non scorre di lato
         for (const m of (await E.call('GET', '/api/mandates')).body.mandates.filter((x) => x.kind === 'AGENZIA')) await E.call('PUT', `/api/mandates/${m.id}`, { status: 'SOSPESO' });
-        const readId = addDataPortal(dir, { name: 'Portale Attivo' });
         const inactive = (await E.call('POST', '/api/mandates/agencies', { name: 'Agenzia Con Portale', portalId: readId })).body.agency;
         await E.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: inactive.id });
         for (const a of (await E.call('GET', '/api/mandates/agencies')).body.agencies) await E.call('PUT', `/api/mandates/agencies/${a.id}`, { active: false });
         const bar = "document.querySelector('nav[aria-label=\"Passi da seguire\"]')";
-        // Senza il modulo, o senza indirizzo, il portale non si può collegare: il passo da fare è un altro
+        // Senza indirizzo il portale non si può collegare: il passo da fare è un altro. Senza il modulo quel passo non c'è
         const states = [
-          [WITH_READER, 'Non servono: mandato diretto', '1 portale da collegare'],
+          ['(x) => x', 'Non servono: mandato diretto', '1 portale da collegare'],
           ["(x) => ({ ...x, portals: x.portals.map((p) => ({ ...p, baseUrl: 'https://' })) })", 'Da inserire', 'Indirizzo del portale da inserire'],
-          ['(x) => ({ ...x, portals: x.portals.map((p) => ({ ...p, moduleOn: false })) })', 'Da inserire', 'Modulo del portale non attivo']
+          ['(x) => ({ ...x, portals: [] })', 'Da inserire', '']
         ];
         for (const [change, agencyStep, status] of states) {
           await answer('/\\/api\\/portal$/', change);
@@ -3232,7 +3216,7 @@ try {
               const all = [...${bar}.querySelectorAll('li a span span')].filter((x) => !x.className.includes('sr-only'));
               return [all.filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent), all.map((x) => x.textContent).join('|'), document.documentElement.scrollWidth <= window.innerWidth];
             })()`);
-            check(cut.length === 0 && wide && [agencyStep, status].every((x) => texts.includes(x)), `passi di Mandati e portali a ${width} px, ${status}: stati interi, senza scorrere di lato`, JSON.stringify([cut, texts, wide]));
+            check(cut.length === 0 && wide && [agencyStep, status].every((x) => texts.includes(x)) && Boolean(status) === /portale/i.test(texts), `passi di Mandati e portali a ${width} px, ${status || 'senza modulo'}: stati interi, senza scorrere di lato`, JSON.stringify([cut, texts, wide]));
           }
         }
         check(p.errors.length === 0, 'mandati, regole e PDA: nessun errore JavaScript', p.errors[0]);
@@ -3248,12 +3232,13 @@ try {
       fs.mkdirSync(folder, { recursive: true });
       fs.mkdirSync(path.join(dir, 'moduli', 'cartella-vuota'));
       fs.writeFileSync(path.join(folder, 'modulo.json'), JSON.stringify({ id: 'prova', name: 'Modulo Prova', version: '1.2.3', wattly: '1.0.0', description: 'Fatto per la prova.' }));
-      fs.writeFileSync(path.join(folder, 'index.js'), "export default { suppliers: [{ slug: 'inventato', name: 'Inventato', rules: { allowedProfiles: ['PRIVATE'], allowedOperations: ['SWITCH'], maxAgeYears: 80 } }], portal: { adapter: 'finto-prova', testLogin: async () => ({ ok: true, code: 'OK' }), startSync: () => undefined, getJob: () => undefined } };");
+      fs.writeFileSync(path.join(folder, 'index.js'), "export default { suppliers: [{ slug: 'inventato', name: 'Inventato', rules: { allowedProfiles: ['PRIVATE'], allowedOperations: ['SWITCH'], maxAgeYears: 80 } }, { slug: 'sparito', name: 'Sparito Prova', rules: { allowedProfiles: ['PRIVATE'], allowedOperations: ['SWITCH'] } }], portal: { adapter: 'finto-prova', testLogin: async () => ({ ok: true, code: 'OK' }), startSync: () => undefined, getJob: () => undefined } };");
       const start = () => startOrderly(dir, 3443, { WATTLY_NO_PRIVATE: '' });
       let own = start();
       try {
         await own.ready();
-        await adminSession(own.base, 'UiTest/1.0');
+        // Uno dei due fornitori del modulo c'era già, scritto a mano: resta di chi l'ha scritto anche a modulo spento
+        await (await adminSession(own.base, 'UiTest/1.0')).call('POST', '/api/suppliers', { name: 'Inventato' });
         const p = await browser.newPage();
         await p.signIn(own.base, 'admin', PASSWORD);
         await p.size(390, 800);
@@ -3351,7 +3336,9 @@ try {
         await p.until("!!document.querySelector('dialog[open]')", 'conferma del ritorno al modulo');
         await p.eval("[...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent.trim() === 'Usa il valore del modulo').click()");
         await p.until("!document.querySelector('[data-rules-origin]')?.innerText.includes('66') && !document.body.innerText.includes('1 voce cambiata a mano')", 'voce tornata al valore del modulo');
-        // Spento: le regole restano, segnate
+        const listed = "[...document.querySelectorAll('main button')].some((b) => b.textContent.includes('Sparito Prova'))";
+        check(await p.eval(listed), 'regole: ci sono i fornitori del modulo');
+        // Spento: le regole di un fornitore scritto a mano restano, segnate; quello del modulo sparisce
         await p.goto(`${own.base}/impostazioni/moduli`);
         await p.click('button', 'Spegni Modulo Prova');
         await p.click('button', 'Spegni');
@@ -3362,11 +3349,15 @@ try {
         await p.goto(`${own.base}/offerte/regole?supplier=inventato`);
         await p.see('ora spento: restano in vigore');
         await p.see('Modulo spento');
+        check(!(await p.eval(listed)), 'regole: spento il modulo, il suo fornitore non si vede');
         await p.goto(`${own.base}/impostazioni/moduli`);
         await p.until(`${row('prova')}.includes('Spento')`, 'modulo spento');
         M = session(own.base, 'UiTest/1.0');
         await M.login('admin', PASSWORD);
-        check(await p.eval("!document.querySelector('[data-portal]')") && (await portalNow(full)).config.contractPages.length === 2, 'moduli: spento il modulo, i suoi portali non si vedono e restano');
+        const stored = new DatabaseSync(path.join(dir, 'wattly.db'), { readOnly: true });
+        const { config_json: saved } = stored.prepare('SELECT config_json FROM portals WHERE id = ?').get(full);
+        stored.close();
+        check(await p.eval("!document.querySelector('[data-portal]')") && !(await portalNow(full)) && JSON.parse(saved).contractPages.length === 2, 'moduli: spento il modulo, i suoi portali non si vedono e restano');
         // Riacceso, ma la versione nuova non ha più quel fornitore: non è «spento»
         fs.writeFileSync(path.join(folder, 'index.js'), 'export default {};');
         await p.goto(`${own.base}/impostazioni/moduli`);
@@ -3541,16 +3532,13 @@ try {
       db.prepare("UPDATE portal_accounts SET username = '', secret_enc = NULL, auto_sync = 0 WHERE portal_id = ?").run(gamma);
       db.close();
       const p = await browser.newPage();
-      // Nessun connettore nelle prove pubbliche: la pagina crede che ci sia e le richieste di aggiornamento si annotano soltanto
+      // Le richieste di aggiornamento si annotano soltanto
       await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
-        const withReader = ${WITH_READER};
         const real = window.fetch; window.__syncs = [];
         window.fetch = async (url, o) => {
           const u = String(url?.url || url);
           if (/\\/api\\/portal\\/\\d+\\/sync$/.test(u)) { window.__syncs.push(u.match(/portal\\/(\\d+)/)[1]); return new Response('{"job":null}', { status: 202, headers: { 'Content-Type': 'application/json' } }); }
-          const r = await real(url, o);
-          if (!/\\/api\\/portal$/.test(u)) return r;
-          return new Response(JSON.stringify(withReader(await r.json())), { status: r.status, headers: { 'Content-Type': 'application/json' } });
+          return real(url, o);
         };
       })()` });
       await p.signIn(srv.base, 'portali', PASSWORD);

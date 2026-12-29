@@ -22,8 +22,6 @@ export interface PortalInfo {
   slug: string;
   name: string;
   baseUrl: string;
-  /** Un modulo acceso lo legge: senza, i dati già letti restano ma non si aggiornano */
-  moduleOn: boolean;
   /** Regola automatica del portale, uguale per tutti gli agenti */
   schedule: { enabled: boolean; hour: number };
   /** Prossimo giro automatico con l'accesso dell'utente; null se non è previsto */
@@ -47,7 +45,12 @@ export const syncResultText = (status: string | null): string =>
   status === 'ok' ? tr('Aggiornato') : status === 'partial' ? tr('Aggiornato con avvisi') : status ? tr('Aggiornamento non riuscito') : tr('Mai aggiornato');
 
 interface PortalCtx {
+  /** Solo i portali di un modulo in funzione: gli altri il server non li manda */
   portals: PortalInfo[];
+  /** L'interruttore delle pagine: senza un portale in funzione la parola «portale» non compare da nessuna parte (tranne Moduli) */
+  hasPortals: boolean;
+  /** La prima risposta è arrivata, o non arriverà: prima non si sa ancora se `hasPortals` è vero */
+  loaded: boolean;
   /** Letture automatiche ferme dopo un ripristino, finché un amministratore non ne legge l'esito */
   paused: boolean;
   running: boolean;
@@ -58,6 +61,8 @@ interface PortalCtx {
 
 const Ctx = createContext<PortalCtx>({
   portals: [],
+  hasPortals: false,
+  loaded: false,
   paused: false,
   running: false,
   reload: async () => {},
@@ -67,6 +72,7 @@ const Ctx = createContext<PortalCtx>({
 
 export function PortalProvider({ children }: { children: React.ReactNode }) {
   const [portals, setPortals] = useState<PortalInfo[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [paused, setPaused] = useState(false);
   const [lastFinishedAt, setLastFinishedAt] = useState<string | null>(null);
   const wasRunning = useRef(false);
@@ -79,7 +85,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       const isRunning = r.portals.some((p) => p.job?.status === 'running');
       if (wasRunning.current && !isRunning) setLastFinishedAt(new Date().toISOString());
       wasRunning.current = isRunning;
-    } catch { /* offline */ }
+    } catch { /* offline */ } finally { setLoaded(true); }
   }, []);
 
   const running = portals.some((p) => p.job?.status === 'running');
@@ -99,7 +105,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <Ctx.Provider value={{ portals, running, paused, reload, sync, lastFinishedAt }}>
+    <Ctx.Provider value={{ portals, hasPortals: portals.length > 0, loaded, running, paused, reload, sync, lastFinishedAt }}>
       {children}
     </Ctx.Provider>
   );

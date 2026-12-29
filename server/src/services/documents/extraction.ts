@@ -3,6 +3,7 @@
 // (Fase 33: tolte la revisione delle proposte sui documenti importati e la scansione dell'archivio, servite una tantum.)
 
 import { sqlite } from '../../db/connection.js';
+import { visibleSupplier } from '../modules/module-scope.js';
 import { analyzeText, FIELD_LABELS, type DocAnalysis, type ExtractCandidate } from './doc-extract.js';
 import { ocrDocument, type OcrOptions } from './ocr.js';
 import { extractPdfText } from './pdf-text.js';
@@ -14,7 +15,7 @@ type Row = Record<string, unknown>;
 export function supplierPatterns(): Array<{ name: string; re: RegExp }> {
   const list = [...modulePatterns()];
   const known = new Set(list.map((s) => s.name.toLowerCase()));
-  const names = sqlite.prepare('SELECT name FROM suppliers').all() as Array<{ name: string }>;
+  const names = sqlite.prepare(`SELECT s.name FROM suppliers s WHERE ${visibleSupplier('s')}`).all() as Array<{ name: string }>;
   for (const { name } of names) {
     if (!name || known.has(name.toLowerCase())) continue;
     const escaped = name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

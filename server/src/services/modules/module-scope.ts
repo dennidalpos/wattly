@@ -5,6 +5,7 @@
  * In funzione = acceso e caricato: uno acceso ma guasto, o senza la cartella, vale come spento, e Moduli dice perché.
  */
 import { sqlite } from '../../db/connection.js';
+import { HttpError } from '../../middleware/auth.js';
 import { activeModules, connectorOf } from '../../plugins/index.js';
 
 // I moduli si caricano dopo il database: si chiede a ogni lettura, quindi le funzioni non sono deterministiche
@@ -23,3 +24,57 @@ export const visibleSupplier = (t = 's') =>
 export const visibleDocument = (t = 'modulistica_items') => `CASE WHEN ${t}.portal_id IS NOT NULL
     THEN EXISTS (SELECT 1 FROM portals vp WHERE vp.id = ${t}.portal_id AND ${visiblePortal('vp')})
     ELSE NOT EXISTS (SELECT 1 FROM suppliers vs WHERE LOWER(vs.slug) = LOWER(${t}.supplier_slug) AND NOT (${visibleSupplier('vs')})) END`;
+
+// ---- Ciò che è nascosto si rifiuta anche a chi lo chiede per indirizzo o per numero, con lo stesso avviso ovunque ----
+
+/** Nome del modulo come lo mostra la pagina Moduli; anche di uno tolto dalla cartella. */
+const moduleName = (id: string): string => (sqlite.prepare('SELECT name FROM modules WHERE id = ?').get(id) as { name: string } | undefined)?.name || id;
+
+interface HiddenSupplier { id: number; name: string; module: string }
+type SupplierKey = 'id' | 'name' | 'slug';
+const SUPPLIER_BY: Record<SupplierKey, string> = { id: 's.id = ?', name: 'LOWER(TRIM(s.name)) = LOWER(TRIM(?))', slug: 'LOWER(s.slug) = LOWER(?)' };
+
+/** Il fornitore nascosto con questo numero, nome o slug; null se si vede o non c'è. */
+export function hiddenSupplier(by: SupplierKey, value: string | number): HiddenSupplier | null {
+  const r = sqlite.prepare(`SELECT s.id, s.name, s.module_id as moduleId FROM suppliers s WHERE ${SUPPLIER_BY[by]} AND NOT ${visibleSupplier('s')}`).get(value) as
+    | { id: number; name: string; moduleId: string }
+    | undefined;
+  return r ? { id: r.id, name: r.name, module: moduleName(r.moduleId) } : null;
+}
+
+const hiddenSupplierText = (s: HiddenSupplier): string =>
+  `Il fornitore «${s.name}» è del modulo «${s.module}», che è spento o non funziona: per usarlo o cambiarlo va acceso il modulo in Impostazioni → Moduli.`;
+
+/** Rifiuta un fornitore nascosto da scegliere o da cambiare. */
+export function assertSupplierVisible(by: SupplierKey, value: string | number, field?: string): void {
+  const hidden = hiddenSupplier(by, value);
+  if (hidden) throw new HttpError(409, hiddenSupplierText(hidden), field ? { field } : undefined);
+}
+
+/** Un fornitore scritto a mano con il nome di uno nascosto sarebbe un doppione appena il modulo torna acceso. */
+export function assertNotHiddenName(name: string, field?: string): void {
+  const hidden = hiddenSupplier('name', name);
+  if (hidden) {
+    throw new HttpError(409, `«${hidden.name}» c'è già: è un fornitore del modulo «${hidden.module}», che è spento o non funziona. Accendi il modulo in Impostazioni → Moduli invece di inserirlo di nuovo.`, field ? { field } : undefined);
+  }
+}
+
+/** Rifiuta un portale che nessun modulo in funzione legge: i suoi dati restano salvi e tornano con il modulo. */
+export function assertPortalVisible(portalId: number): void {
+  const p = sqlite.prepare(`SELECT p.name, p.module_id as moduleId FROM portals p WHERE p.id = ? AND NOT ${visiblePortal('p')}`).get(portalId) as { name: string; moduleId: string | null } | undefined;
+  if (!p) return;
+  throw new HttpError(409, p.moduleId
+    ? `Il portale «${p.name}» è del modulo «${moduleName(p.moduleId)}», che è spento o non funziona: per usarlo va acceso il modulo in Impostazioni → Moduli.`
+    : `Nessun modulo acceso legge il portale «${p.name}»: per usarlo va acceso il suo modulo in Impostazioni → Moduli.`);
+}
+
+/** Rifiuta un documento nascosto con il suo portale o il suo fornitore. */
+export function assertDocumentVisible(id: number): void {
+  const d = sqlite.prepare(`SELECT d.file_name as name, COALESCE(p.module_id, s.module_id) as moduleId FROM modulistica_items d
+    LEFT JOIN portals p ON p.id = d.portal_id LEFT JOIN suppliers s ON LOWER(s.slug) = LOWER(d.supplier_slug)
+    WHERE d.id = ? AND NOT (${visibleDocument('d')})`).get(id) as { name: string; moduleId: string | null } | undefined;
+  if (!d) return;
+  throw new HttpError(409, d.moduleId
+    ? `Il documento «${d.name}» è del modulo «${moduleName(d.moduleId)}», che è spento o non funziona: per aprirlo o cambiarlo va acceso il modulo in Impostazioni → Moduli.`
+    : `Il documento «${d.name}» è di un modulo spento: per aprirlo o cambiarlo va acceso il modulo in Impostazioni → Moduli.`);
+}

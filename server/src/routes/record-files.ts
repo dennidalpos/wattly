@@ -11,6 +11,7 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import multer from 'multer';
 import { sqlite, UPLOADS_DIR } from '../db/connection.js';
 import { can, HttpError, requireAuth, type AuthUser } from '../middleware/auth.js';
+import { assertSupplierVisible } from '../services/modules/module-scope.js';
 import { contentDisposition, safeFileType } from '../middleware/security.js';
 import { setAsideFiles } from '../services/files/removed-files.js';
 import { resolveStoredFile, sendStoredFile } from '../services/files/stored-files.js';
@@ -30,6 +31,7 @@ const COLUMNS = `id, mandate_id as mandateId, agency_id as agencyId, supplier_id
 function assertOwner(user: AuthUser, owner: Owner, id: number, write: boolean): void {
   if (owner === 'supplier') {
     if (!sqlite.prepare('SELECT 1 FROM suppliers WHERE id = ?').get(id)) throw new HttpError(404, 'Fornitore non trovato');
+    assertSupplierVisible('id', id);
     if (write && !can(user, 'suppliers.manage')) throw new HttpError(403, 'Il tuo ruolo non ha il permesso per questa operazione');
     return;
   }

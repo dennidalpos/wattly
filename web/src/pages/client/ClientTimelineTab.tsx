@@ -4,6 +4,7 @@ import { api, fieldErrorOf, type FieldError } from '../../api/client';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { fmtDate } from '../../lib/format';
 import { Button, Field, IconButton, Input, SearchInput, Select, Textarea, useFormSnapshot, useToast, CardHeader, cardClass, ScrollBox, EmptyState } from '../../components/ui';
+import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
 import { localDay } from '@shared/local-day';
 
@@ -29,6 +30,9 @@ export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged 
   const [editingId, setEditingId] = useState<number | null>(null);
   const [err, setErr] = useState<FieldError | null>(null);
   const confirm = useConfirm();
+  const { hasPortals } = usePortal();
+  /** Gli eventi scritti leggendo un portale lo nominano nel titolo: senza un portale in funzione se ne legge solo il fatto. */
+  const titleOf = (ev: Row): string => (hasPortals || !ev.title ? ev.title : ev.title.replace(/^Portale: /, tr('Stato: ')).replace(/^Pratica dal portale: /, tr('Pratica: ')));
   const toast = useToast();
   const formRef = useRef<HTMLFormElement>(null);
   // 5S.4: nota scritta e non registrata (ambito: tutta la scheda, le linguette non chiedono)
@@ -60,7 +64,7 @@ export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged 
     formRef.current?.querySelector<HTMLInputElement>('input:not([type=date])')?.focus();
   };
   const remove = async (ev: Row) => {
-    if (!(await confirm({ title: tr('Eliminare questa nota?'), message: `${fmtDate(ev.eventDate)} · ${ev.title}`, confirmLabel: tr('Elimina'), danger: true }))) return;
+    if (!(await confirm({ title: tr('Eliminare questa nota?'), message: `${fmtDate(ev.eventDate)} · ${titleOf(ev)}`, confirmLabel: tr('Elimina'), danger: true }))) return;
     try {
       await api(`/api/clients/${clientId}/timeline/${ev.id}`, { method: 'DELETE' });
       if (editingId === ev.id) resetForm();
@@ -96,7 +100,7 @@ export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged 
               <SearchInput value={tlSearch} onChange={(e) => setTlSearch(e.target.value)} placeholder={tr('Filtra evento/CTE...')} label={tr('Filtra eventi')} />
               <Select value={tlType} onChange={(e) => setTlType(e.target.value)} aria-label={tr('Tipo di evento')} className="w-auto">
                 <option value="">{tr('Tutti gli eventi')}</option>
-                {EVENT_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                {EVENT_TYPES.map(([value, label]) => <option key={value} value={value}>{value === 'AGGIORNAMENTO_PORTALE' && !hasPortals ? tr('Aggiornamento dello stato') : label}</option>)}
               </Select>
               <Select value={tlFilterSp} onChange={(e) => setTlFilterSp(e.target.value)} aria-label={tr('Fornitura')} className="w-auto">
                 <option value="">{tr('Tutte le forniture')}</option>
@@ -122,11 +126,11 @@ export function ClientTimelineTab({ clientId, timeline, supplyPoints, onChanged 
                 }`} />
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="font-mono font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">{fmtDate(ev.eventDate)}</span>
-                  <span className="font-semibold text-slate-900">{ev.title}</span>
+                  <span className="font-semibold text-slate-900">{titleOf(ev)}</span>
                   {ev.offerCte && <span className="px-2 py-0.5 rounded bg-sky-50 text-brand font-medium">{tr('CTE:')} {ev.offerCte}</span>}
                   <span className="ml-auto">
-                    <IconButton onClick={() => void startEdit(ev)} title={tr('Modifica')} label={tr('Modifica {{label}}', { label: ev.title })}><Pencil className="w-3.5 h-3.5" /></IconButton>
-                    <IconButton danger onClick={() => void remove(ev)} title={tr('Elimina')} label={tr('Elimina {{label}}', { label: ev.title })}><Trash2 className="w-3.5 h-3.5" /></IconButton>
+                    <IconButton onClick={() => void startEdit(ev)} title={tr('Modifica')} label={tr('Modifica {{label}}', { label: titleOf(ev) })}><Pencil className="w-3.5 h-3.5" /></IconButton>
+                    <IconButton danger onClick={() => void remove(ev)} title={tr('Elimina')} label={tr('Elimina {{label}}', { label: titleOf(ev) })}><Trash2 className="w-3.5 h-3.5" /></IconButton>
                   </span>
                 </div>
                 {ev.description && <p className="text-xs text-slate-600 mt-1">{ev.description}</p>}

@@ -5,8 +5,9 @@ import { companyContacts } from '../services/suppliers/company-checks.js';
 import { recordFilesOf, setAsideFiles } from '../services/files/removed-files.js';
 import { can, canAccessAll, HttpError, requireAuth, type AuthUser } from '../middleware/auth.js';
 import { affiliationChoices, scopeChoices } from '../services/clients/data-scope.js';
+import { assertPortalVisible, assertSupplierVisible, hiddenSupplier, visiblePortal } from '../services/modules/module-scope.js';
 import { affiliationFigures } from '../services/contracts/commissions.js';
-import { agencySupplierList, directSuppliers, getMandate, listMandates, MANDATE_STATUSES, setMandateCodes, setMandateLevels } from '../services/suppliers/mandates.js';
+import { agencySupplierList, directSuppliers, getMandate, listMandates, MANDATE_STATUSES, setMandateCodes, setMandateLevels, visibleOnly } from '../services/suppliers/mandates.js';
 
 /**
  * Mandati degli agenti e anagrafica agenzie / terzisti (lotto v7).
@@ -31,9 +32,15 @@ mandatesRouter.get('/affiliations', (req, res) => {
   const direct = directSuppliers(canAccessAll(user) || can(user, 'mandates.manage') ? null : user.id);
   res.json({
     total: figures.total,
-    affiliations: affiliationChoices(user).map((c) => ({ ...c, figures: figures.of(c.key), suppliers: c.kind === 'agenzia' ? agencySupplierList(Number(c.key.slice(2))) : c.kind === 'diretto' ? direct : [] }))
+    affiliations: affiliationChoices(user).map((c) => ({ ...c, figures: figures.of(c.key), ...(c.kind === 'agenzia' ? shownSuppliers(Number(c.key.slice(2))) : { suppliers: c.kind === 'diretto' ? direct : [], anySupplier: false }) }))
   });
 });
+
+/** Fornitori di un'agenzia da mostrare; `anySupplier` = l'agenzia non ne indica nessuno e li ammette tutti. */
+function shownSuppliers(agencyId: number) {
+  const all = agencySupplierList(agencyId);
+  return { suppliers: visibleOnly(all), anySupplier: all.length === 0 };
+}
 
 const str = (v: unknown): string | null => {
   const s = typeof v === 'string' ? v.trim() : v == null ? '' : String(v).trim();
@@ -45,9 +52,11 @@ const isoDate = (v: unknown, field: string): string | null => {
   if (parseDateFlexible(s)?.iso !== s) throw new HttpError(400, `Data non valida: ${s}`, { field });
   return s;
 };
-function assertSupplier(id: unknown): number {
+/** `current` = fornitore che il mandato ha già: si salva di nuovo anche con il suo modulo spento. */
+function assertSupplier(id: unknown, current: number | null): number {
   const n = Number(id);
   if (!Number.isInteger(n) || !sqlite.prepare('SELECT 1 FROM suppliers WHERE id = ?').get(n)) throw new HttpError(400, 'Fornitore inesistente');
+  if (n !== current) assertSupplierVisible('id', n, 'supplierId');
   return n;
 }
 function assertAgency(id: unknown): number {
@@ -69,7 +78,7 @@ function assertMandateAccess(user: AuthUser, id: number) {
 }
 
 /** Campi del mandato da body (comuni a creazione e modifica). */
-function mandateFields(b: Record<string, unknown>) {
+function mandateFields(b: Record<string, unknown>, currentSupplier: number | null = null) {
   const kind = b.kind === 'DIRETTO' ? 'DIRETTO' : b.kind === 'AGENZIA' ? 'AGENZIA' : null;
   if (!kind) throw new HttpError(400, 'Tipo di mandato non valido (DIRETTO o AGENZIA)');
   const status = MANDATE_STATUSES.includes(String(b.status || 'ATTIVO') as never) ? String(b.status || 'ATTIVO') : 'ATTIVO';
@@ -77,7 +86,7 @@ function mandateFields(b: Record<string, unknown>) {
   if (startDate && endDate && endDate < startDate) throw new HttpError(400, 'La fine del mandato è prima dell\'inizio', { field: 'endDate' });
   return {
     kind,
-    supplierId: kind === 'DIRETTO' ? assertSupplier(b.supplierId) : null,
+    supplierId: kind === 'DIRETTO' ? assertSupplier(b.supplierId, currentSupplier) : null,
     agencyId: kind === 'AGENZIA' ? assertAgency(b.agencyId) : null,
     startDate,
     endDate,
@@ -111,7 +120,7 @@ mandatesRouter.get('/choices', (req, res) => {
   const user = req.user!;
   const userId = can(user, 'mandates.manage') || canAccessAll(user) ? (req.query.userId ? Number(req.query.userId) : null) : user.id;
   const mandates = listMandates({ userId, activeOnly: req.query.active === '1' }).filter((m) => m.status !== 'CESSATO')
-    .map((m) => ({ id: m.id, userId: m.userId, userName: m.userName, label: m.label, status: m.status, suppliers: m.suppliers.map((s) => ({ id: s.id, name: s.name })) }));
+    .map((m) => ({ id: m.id, userId: m.userId, userName: m.userName, label: m.label, status: m.status, suppliers: m.suppliers.map((s) => ({ id: s.id, name: s.name })), anySupplier: m.anySupplier }));
   res.json({ mandates });
 });
 
@@ -139,7 +148,7 @@ mandatesRouter.post('/', (req, res) => {
 mandatesRouter.put('/:id', (req, res) => {
   const user = req.user!;
   const m = assertMandateAccess(user, Number(req.params.id));
-  const f = mandateFields({ ...m, ...req.body });
+  const f = mandateFields({ ...m, ...req.body }, m.supplierId);
   assertNoDuplicateMandate(m.userId, f, m.id);
   const now = new Date().toISOString();
   const updated = inTransaction(() => {
@@ -174,11 +183,11 @@ mandatesRouter.delete('/:id', (req, res) => {
 function agencyRows(user: AuthUser) {
   const rows = sqlite
     .prepare(
-      `SELECT a.id, a.name, a.partita_iva as partitaIva, a.referente, a.email, a.telefono, a.website, a.portal_id as portalId, p.name as portalName,
+      `SELECT a.id, a.name, a.partita_iva as partitaIva, a.referente, a.email, a.telefono, a.website, p.id as portalId, p.name as portalName,
               a.notes, a.active, a.created_by_user_id as createdByUserId, u.full_name as createdByName,
               (SELECT COUNT(*) FROM agent_mandates m WHERE m.agency_id = a.id AND m.status <> 'CESSATO') as activeMandates,
               (SELECT COUNT(*) FROM agent_mandates m WHERE m.agency_id = a.id AND m.user_id = ? AND m.status <> 'CESSATO') as myMandates
-       FROM agencies a LEFT JOIN portals p ON p.id = a.portal_id AND p.adapter <> 'solo-link' LEFT JOIN users u ON u.id = a.created_by_user_id
+       FROM agencies a LEFT JOIN portals p ON p.id = a.portal_id AND ${visiblePortal('p')} LEFT JOIN users u ON u.id = a.created_by_user_id
        ORDER BY a.active DESC, a.name`
     )
     .all(user.id) as Array<Record<string, unknown>>;
@@ -188,7 +197,7 @@ function agencyRows(user: AuthUser) {
     active: Boolean(r.active),
     activeMandates: Number(r.activeMandates || 0),
     myMandates: Number(r.myMandates || 0),
-    suppliers: agencySupplierList(Number(r.id)),
+    ...shownSuppliers(Number(r.id)),
     canEdit: can(user, 'mandates.manage') || Number(r.createdByUserId) === user.id
   }));
 }
@@ -211,17 +220,23 @@ function assertAgencyNameFree(name: string, exceptId = 0) {
 function setAgencySuppliers(agencyId: number, ids: unknown) {
   if (!Array.isArray(ids)) return;
   const valid = ids.map(Number).filter((n) => Number.isInteger(n) && sqlite.prepare('SELECT 1 FROM suppliers WHERE id = ?').get(n));
+  // Quelli di un modulo spento la pagina non li mostra: restano dell'agenzia, ma non se ne aggiungono
+  const hidden = agencySupplierList(agencyId).map((s) => s.id).filter((s) => hiddenSupplier('id', s));
+  for (const s of valid) if (!hidden.includes(s)) assertSupplierVisible('id', s, 'supplierIds');
   sqlite.prepare('DELETE FROM agency_suppliers WHERE agency_id = ?').run(agencyId);
   const ins = sqlite.prepare('INSERT OR IGNORE INTO agency_suppliers (agency_id, supplier_id) VALUES (?, ?)');
-  for (const s of valid) ins.run(agencyId, s);
+  for (const s of [...valid, ...hidden]) ins.run(agencyId, s);
 }
 
 function portalFor(user: AuthUser, v: unknown, current: number | null): number | null {
   if (v === undefined) return current;
   const id = v === null || v === '' ? null : Number(v);
   if (id === current) return current;
+  // Con il modulo spento la pagina non mostra il portale e manda "nessuno": l'abbinamento resta per quando il modulo torna acceso
+  if (id === null && !sqlite.prepare(`SELECT 1 FROM portals p WHERE p.id = ? AND ${visiblePortal('p')}`).get(current)) return current;
   if (!can(user, 'mandates.manage')) throw new HttpError(403, "Il collegamento di un portale lo imposta l'amministrazione");
   if (id !== null && !sqlite.prepare("SELECT 1 FROM portals WHERE id = ? AND adapter <> 'solo-link'").get(id)) throw new HttpError(400, 'Portale inesistente');
+  if (id !== null) assertPortalVisible(id);
   return id;
 }
 
@@ -234,7 +249,7 @@ function websiteFor(v: unknown, current: string | null): string | null {
 }
 
 mandatesRouter.get('/agencies', (req, res) => {
-  const portals = sqlite.prepare("SELECT id, name, active, base_url as baseUrl FROM portals WHERE adapter <> 'solo-link' ORDER BY name").all();
+  const portals = sqlite.prepare(`SELECT p.id, p.name, p.active, p.base_url as baseUrl FROM portals p WHERE ${visiblePortal('p')} ORDER BY p.name`).all();
   res.json({ agencies: agencyRows(req.user!), portals });
 });
 

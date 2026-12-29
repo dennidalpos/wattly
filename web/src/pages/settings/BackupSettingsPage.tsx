@@ -4,6 +4,7 @@ import { api, fieldErrorOf, type FieldError } from '../../api/client';
 import { Notice, Checkbox, Button, Field, Input, Select, useToast, CardHeader, cardClass } from '../../components/ui';
 import { useDownload } from '../../components/files/useDownload';
 import { useAuth } from '../../context/AuthContext';
+import { usePortal } from '../../context/PortalContext';
 import { locale, tr } from '../../i18n';
 import { RestoreSection } from './RestoreSection';
 
@@ -19,6 +20,7 @@ const when = (iso?: string) => (iso ? new Date(iso).toLocaleString(locale) : '�
 
 /** Impostazioni → Copie di sicurezza (solo amministratore): copia automatica giornaliera, stato, copia immediata. */
 export function BackupSettingsPage() {
+  const { hasPortals } = usePortal();
   const [status, setStatus] = useState<BackupStatus | null>(null);
   const [s, setS] = useState<BackupSettings | null>(null);
   const [busy, setBusy] = useState(false);
@@ -111,7 +113,7 @@ export function BackupSettingsPage() {
           </div>
           <Field label={tr('Cartella di destinazione')} error={saveErr?.field === 'backupDir' && saveErr.text} hint={admin ? tr('Vuoto = cartella «backup» accanto all\'app; nella versione installata, «data_backup» accanto ai dati') : tr('La cambia solo un Amministratore: qui finiscono tutti i dati, con la chiave delle password.')} info={tr('Meglio un altro disco o una cartella sincronizzata (OneDrive, Google Drive): la copia sopravvive a un guasto del PC.')}><Input value={s.backupDir} readOnly={!admin} onChange={(e) => setS({ ...s, backupDir: e.target.value })} placeholder={tr('Es. D:\\CopieGestionale oppure una cartella sincronizzata nel cloud')} className={`font-mono ${admin ? '' : 'bg-slate-100'}`} />
           </Field>
-          <p className="text-slate-700">{tr('La copia contiene la chiave delle password dei portali: conservala in un posto sicuro.')}</p>
+          <p className="text-slate-700">{hasPortals ? tr('La copia contiene la chiave delle password dei portali: conservala in un posto sicuro.') : tr('La copia contiene la chiave delle password salvate: conservala in un posto sicuro.')}</p>
           {saveErr && !['backupKeep', 'backupDir'].includes(saveErr.field) && <div role="alert" className="text-rose-700 font-medium">{saveErr.text}</div>}
           <Button type="submit" variant="primary">
             <Save className="w-4 h-4" aria-hidden="true" /> {tr('Salva')}

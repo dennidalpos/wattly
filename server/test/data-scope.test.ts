@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { localDay } from '../../shared/src/local-day.js';
+import { activeModules } from '../src/plugins/index.js';
+import { readPortals } from './portal-module.js';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_scope_'));
 process.env.APP_DATA_DIR = dir;
@@ -28,6 +30,7 @@ function add(table: string, row: Record<string, string | number | null>): number
 before(async () => {
   const { initDatabase } = await import('../src/db/init.js');
   await initDatabase();
+  readPortals('filament-report');
   sqlite.exec('PRAGMA foreign_keys = OFF');
   ids.anna = add('users', { full_name: 'Anna', username: 'anna-prova' });
   ids.bruno = add('users', { full_name: 'Bruno', username: 'bruno-prova' });
@@ -78,6 +81,26 @@ test('la somma delle voci è uguale a "Tutti": pratiche, righe di portale, provv
   assert.equal(count(`${commissionRows(ids.bruno)} SELECT COUNT(*) n FROM righe WHERE 1=1${commissionFilter(`a:${ids.agency}`)}`), 0, 'la scelta si aggiunge ai permessi');
 });
 
+test('modulo del portale spento: totali e provenienze uguali, senza il nome del portale', () => {
+  const read = () => ({
+    all: commissionSummary(null), figures: affiliationFigures(null).total,
+    each: Object.fromEntries(S.scopeChoices(user(1, true)).map((c) => [c.key, commissionSummary(null, c.key).paid]))
+  });
+  // Un importo a mano su una pratica mai letta dal portale conta solo con il modulo spento (prove e2e dei moduli): qui si guardano le righe lette
+  sqlite.exec("UPDATE contracts SET status = 'BOZZA' WHERE commission_paid = 1");
+  const before = read();
+  const on = activeModules.splice(0);
+  try {
+    assert.deepEqual(read(), before);
+    const choices = S.scopeChoices(user(1, true));
+    assert.deepEqual(choices.find((c) => c.key === `p:${ids.loose}`), { key: `p:${ids.loose}`, kind: 'letto', name: '', portal: null });
+    assert.deepEqual(choices.find((c) => c.key === `a:${ids.agency}`), { key: `a:${ids.agency}`, kind: 'agenzia', name: 'Agenzia Uno', portal: null });
+    assert.deepEqual(portalTotals(null), []);
+  } finally { activeModules.push(...on); }
+  assert.deepEqual(read(), before);
+  sqlite.exec("UPDATE contracts SET status = 'PAGATO' WHERE commission_paid = 1");
+});
+
 test('pratiche KO da gestire: la somma delle voci è uguale a "Tutti"', () => {
   const ko = (id: number, all: boolean, k: string | null) => toHandle(user(id, all), k).ko as unknown as Array<{ source: string; contractId: number | null }>;
   const today = localDay();
@@ -93,6 +116,12 @@ test('pratiche KO da gestire: la somma delle voci è uguale a "Tutti"', () => {
     assert.deepEqual(ko(id, all, `a:${ids.agency}`).map((k) => [k.source, k.contractId]), [['portale', linked]]);
   }
   assert.equal(ko(ids.bruno, false, null).length, 0, 'ogni agente vede le sue');
+  // Modulo spento: la riga del portale sparisce, le due pratiche KO contano con il loro stato; una riga senza pratica non conta
+  add('portal_contracts', { user_id: ids.anna, portal_id: ids.portal, contract_id: null, stato: 'KO', tipologia: 'Luce', gestore: 'ALFA', data_contratto: today });
+  assert.equal(ko(1, true, null).length, 3);
+  const on = activeModules.splice(0);
+  try { assert.deepEqual(new Set(ko(1, true, null).map((k) => `${k.source} ${k.contractId}`)), new Set([`gestionale ${linked}`, `gestionale ${own}`])); } finally { activeModules.push(...on); }
+  sqlite.prepare("DELETE FROM portal_contracts WHERE stato = 'KO'").run();
   sqlite.prepare('DELETE FROM portal_contracts WHERE id = ?').run(row);
   sqlite.prepare('DELETE FROM contracts WHERE id IN (?, ?)').run(linked, own);
 });
@@ -209,7 +238,7 @@ test('portale usato da due agenzie: ciò che non è collegato a una pratica va a
     active(a, b);
     assert.deepEqual([paid(first), paid(second)], owner === first ? [10, 20] : [0, 30], `attive ${a} ${b}`);
     assert.deepEqual([documents(first), documents(second)], owner === first ? [1, 0] : [0, 1], `documenti, attive ${a} ${b}`);
-    assert.equal(portalPlansOf(ids.bruno, () => undefined).find((p) => p.id === plan)?.origin, `a:${owner}`, `piani, attive ${a} ${b}`);
+    assert.equal(portalPlansOf(ids.bruno, () => ({})).find((p) => p.id === plan)?.origin, `a:${owner}`, `piani, attive ${a} ${b}`);
     const { total, of } = affiliationFigures(ids.bruno);
     const keys = S.scopeChoices(user(ids.bruno, false)).map((c) => c.key);
     assert.equal(keys.reduce((n, k) => n + Math.round(of(k).paid.amount * 100), 0), Math.round(total.paid.amount * 100));

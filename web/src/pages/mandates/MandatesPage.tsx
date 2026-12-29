@@ -59,7 +59,7 @@ export function MandatesPage() {
       key: 'label', label: tr('Mandato'), primary: true, required: true, sortValue: (m) => m.label,
       render: (m) => <><div className="font-semibold text-slate-900">{m.label}</div><div className="text-muted">{m.kind === 'DIRETTO' ? tr('Mandato diretto') : tr('Tramite agenzia / terzista')}</div></>
     },
-    { key: 'suppliers', label: tr('Fornitori'), className: 'max-w-xs', render: (m) => (m.suppliers.length ? m.suppliers.map((s) => s.name).join(', ') : <span className="text-muted">{tr('tutti')}</span>) },
+    { key: 'suppliers', label: tr('Fornitori'), className: 'max-w-xs', render: (m) => (m.suppliers.length ? m.suppliers.map((s) => s.name).join(', ') : m.anySupplier ? <span className="text-muted">{tr('tutti')}</span> : m.supplierName || '—') },
     { key: 'code', label: tr('Codici'), className: 'font-mono', sortValue: (m) => m.agentCode || '', render: (m) => m.agentCode || '—' },
     { key: 'period', label: tr('Periodo'), className: 'whitespace-nowrap', sortValue: (m) => m.startDate || '', render: (m) => <>{fmtDate(m.startDate)}{m.endDate ? ` → ${fmtDate(m.endDate)}` : ''}</> },
     { key: 'status', label: tr('Stato'), sortValue: (m) => m.status, render: (m) => <MandateStatus status={m.status} /> },

@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../api/client';
 import { ColumnPicker } from '../../components/ui/ColumnPicker';
 import { useRememberedFilter } from '../../context/PreferencesContext';
 import { Notice, Checkbox, Button, DataTable, Field, Input, useDataTable, type DataColumn, CardHeader, cardClass } from '../../components/ui';
+import { usePortal } from '../../context/PortalContext';
 import { locale, tr } from '../../i18n';
 
 interface AuditRow { id: number; at: string; userId: number | null; userName: string | null; method: string; path: string; status: number; ip: string | null }
@@ -10,12 +11,12 @@ interface AuditRow { id: number; at: string; userId: number | null; userName: st
 const METHOD_LABEL: Record<string, string> = { POST: tr('Crea / esegue'), PUT: tr('Modifica'), PATCH: tr('Modifica'), DELETE: tr('Elimina') };
 
 /** Descrizione leggibile dell'indirizzo chiamato (es. /api/clients/12 → Clienti #12). */
-function describe(path: string): string {
+function describe(path: string, hasPortals: boolean): string {
   const p = path.replace(/^\/api\//, '').split('?')[0];
   const [area, id, sub] = p.split('/');
   const AREA: Record<string, string> = {
     clients: tr('Clienti'), contracts: tr('Pratiche'), 'supply-points': tr('Forniture'), media: tr('Allegati'), auth: tr('Accesso'),
-    users: tr('Utenti'), mandates: tr('Mandati'), settings: tr('Impostazioni'), system: tr('Sistema'), io: tr('Import / Export'), portal: tr('Portale'),
+    users: tr('Utenti'), mandates: tr('Mandati'), settings: tr('Impostazioni'), system: tr('Sistema'), io: tr('Import / Export'), portal: hasPortals ? tr('Portale') : tr('Accessi salvati'),
     extraction: tr('Dati dai documenti'), pda: 'PDA', modulistica: tr('Modulistica'), suppliers: tr('Fornitori'), commissions: tr('Provvigioni'), 'commission-plans': tr('Piani provvigionali')
   };
   const name = AREA[area] || area;
@@ -25,11 +26,11 @@ function describe(path: string): string {
 const esito = (s: number) => (s < 400 ? 'OK' : s === 401 || s === 403 ? tr('Negato') : s === 404 ? tr('Non trovato') : tr('Errore {{s}}', { s }));
 
 // Tabella unica (lotto v13): ordinabile per colonna, schede su telefono
-const AUDIT_COLUMNS: DataColumn<AuditRow, 'at' | 'user' | 'method' | 'path' | 'status'>[] = [
+const auditColumns = (hasPortals: boolean): DataColumn<AuditRow, 'at' | 'user' | 'method' | 'path' | 'status'>[] => [
   { key: 'at', label: tr('Quando'), primary: true, required: true, className: 'whitespace-nowrap font-mono', sortValue: (r) => r.at, render: (r) => new Date(r.at).toLocaleString(locale) },
   { key: 'user', label: tr('Utente'), sortValue: (r) => r.userName || '', render: (r) => r.userName || '—' },
   { key: 'method', label: tr('Azione'), sortValue: (r) => METHOD_LABEL[r.method] || r.method, render: (r) => METHOD_LABEL[r.method] || r.method },
-  { key: 'path', label: tr('Dove'), sortValue: (r) => describe(r.path), render: (r) => <span title={r.path}>{describe(r.path)}</span> },
+  { key: 'path', label: tr('Dove'), sortValue: (r) => describe(r.path, hasPortals), render: (r) => <span title={r.path}>{describe(r.path, hasPortals)}</span> },
   { key: 'status', label: tr('Esito'), sortValue: (r) => r.status, render: (r) => <span className={`font-semibold ${r.status >= 400 ? 'text-rose-700' : 'text-emerald-700'}`}>{esito(r.status)}</span> }
 ];
 
@@ -56,7 +57,9 @@ export function AuditLogPage() {
     finally { setLoading(false); }
   };
   useEffect(() => { void load(); }, [errorsOnly, from, to]); // eslint-disable-line react-hooks/exhaustive-deps
-  const table = useDataTable({ rows, columns: AUDIT_COLUMNS, rowKey: (r) => r.id, persistKey: 'audit', defaultSort: { key: 'at', dir: 'desc' } });
+  const { hasPortals } = usePortal();
+  const columns = useMemo(() => auditColumns(hasPortals), [hasPortals]);
+  const table = useDataTable({ rows, columns, rowKey: (r) => r.id, persistKey: 'audit', defaultSort: { key: 'at', dir: 'desc' } });
 
   return (
     <div className="space-y-3 text-xs">

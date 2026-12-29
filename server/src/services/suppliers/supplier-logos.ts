@@ -3,6 +3,7 @@
 // La chiave è lo slug: ce l'hanno anche i documenti di fornitori non in catalogo, per le pratiche si ricava dal nome.
 import crypto from 'node:crypto';
 import { sqlite } from '../../db/connection.js';
+import { visibleDocument } from '../modules/module-scope.js';
 import { nameToSlug } from './mandates.js';
 import { LOGO_MAX_BYTES } from '../system/settings.js';
 
@@ -85,6 +86,8 @@ export function listSupplierLogos(): { logos: SupplierLogoInfo[]; others: Array<
     else shown.set(r.slug, { ...r, hasOwn: r.origin === 'MANUALE', names: names.filter((n) => n.slug === r.slug).map((n) => n.name) });
   }
   const catalog = new Set((sqlite.prepare('SELECT LOWER(slug) AS slug FROM suppliers').all() as Array<{ slug: string }>).map((r) => r.slug));
-  const others = new Map(names.filter((n) => !catalog.has(n.slug)).map((n) => [n.slug, n]));
+  // Fuori catalogo ci sono anche i nomi dei documenti: quelli di un modulo spento non si propongono
+  const hidden = new Set((sqlite.prepare(`SELECT LOWER(supplier_slug) AS slug FROM modulistica_items WHERE supplier_slug IS NOT NULL GROUP BY 1 HAVING MAX(${visibleDocument()}) = 0`).all() as Array<{ slug: string }>).map((r) => r.slug));
+  const others = new Map(names.filter((n) => !catalog.has(n.slug) && !hidden.has(n.slug)).map((n) => [n.slug, n]));
   return { logos: [...shown.values()], others: [...others.values()].sort((a, b) => a.name.localeCompare(b.name, 'it')) };
 }

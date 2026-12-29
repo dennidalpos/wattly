@@ -5,7 +5,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
-import { addDataPortal, adminSession, checker, localDay, removeData, session, startServer, tempDataDir } from './helpers.mjs';
+import { addPortalModule, adminSession, checker, localDay, MODULES_ON, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
 process.removeAllListeners('warning');
 const vies = { asked: [], reply: { valid: true, name: 'ALFA PROVA SRL', address: 'VIA ROMA 1 \n37121 VERONA VR' } };
@@ -17,7 +17,9 @@ const viesServer = http.createServer((req, res) => {
 await new Promise((ok) => viesServer.listen(0, '127.0.0.1', ok));
 
 const DATA = tempDataDir('wattly_archivi_');
-const ENV = { WATTLY_VIES_URL: `http://127.0.0.1:${viesServer.address().port}/` };
+const ENV = { ...MODULES_ON, WATTLY_VIES_URL: `http://127.0.0.1:${viesServer.address().port}/` };
+const site = { name: 'Portale Password', baseUrl: 'https://vecchio.example.com', config: { loginPath: '/login' } };
+const pid = addPortalModule(DATA, site);
 let srv = startServer(DATA, 3424, ENV);
 const c = checker();
 const { check } = c;
@@ -141,8 +143,6 @@ try {
   check((await A.call('DELETE', `/api/users/${me}`)).status === 400, 'non ci si elimina da soli');
   check((await A.call('PUT', '/api/portal/admin/portals/999999', { name: 'Inesistente', baseUrl: 'https://crm.example.com' })).status === 404, 'portale inesistente: 404');
   // Portale su un altro sito: le password salvate si cancellano, l'accesso resta
-  const site = { name: 'Portale Password', baseUrl: 'https://vecchio.example.com', config: { loginPath: '/login' } };
-  const pid = addDataPortal(DATA, site);
   const setSecret = () => {
     const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
     db.exec('PRAGMA busy_timeout = 5000');

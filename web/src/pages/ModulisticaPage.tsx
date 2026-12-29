@@ -14,6 +14,7 @@ import { SupplierLogo } from '../components/suppliers/SupplierLogo';
 import { Button, buttonClass, DataTable, DateText, EmptyState, Field, FilterBar, Input, LoadError, Select, SidePanel, Stat, StatRow, useDataTable, useFormSnapshot, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
 import { fmtDateTime, fmtDayOf } from '../lib/format';
 import { useDownload } from '../components/files/useDownload';
+import { usePortal } from '../context/PortalContext';
 import { tr } from '../i18n';
 
 type ModCol = 'supplierLabel' | 'category' | 'fileName' | 'updatedDate' | 'origin' | 'sizeKb' | 'expiryDate' | 'offerStatus' | 'actions';
@@ -21,6 +22,7 @@ type ModCol = 'supplierLabel' | 'category' | 'fileName' | 'updatedDate' | 'origi
 const GENERAL_SLUG = 'generale';
 
 export function ModulisticaPage() {
+  const { hasPortals } = usePortal();
   const confirm = useConfirm();
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
@@ -205,7 +207,7 @@ export function ModulisticaPage() {
             </Select>
             </Field>
             {catalog.length === 0 && (
-              <p className="mt-1 text-xs text-muted">{tr('Catalogo fornitori vuoto: aggiungili in')} <Link to="/mandati/fornitori" className="font-semibold text-brand underline">{tr('Mandati e portali → Fornitori')}</Link>.</p>
+              <p className="mt-1 text-xs text-muted">{tr('Catalogo fornitori vuoto: aggiungili in')} <Link to="/mandati/fornitori" className="font-semibold text-brand underline">{hasPortals ? tr('Mandati e portali → Fornitori') : tr('Mandati → Fornitori')}</Link>.</p>
             )}
           </div>
           <Field label={tr('Categoria')}>
@@ -263,10 +265,10 @@ export function ModulisticaPage() {
               title={tr('Archivio CTE e modulistica vuoto')}
               description={
                 canManage
-                  ? tr('Caricali con «Carica documento o CTE» oppure collega il portale dell\'agenzia.')
-                  : tr('L\'ufficio non ha ancora caricato documenti. Se la tua agenzia ha un portale, collegalo.')
+                  ? hasPortals ? tr('Caricali con «Carica documento o CTE» oppure collega il portale dell\'agenzia.') : tr('Caricali con «Carica documento o CTE».')
+                  : hasPortals ? tr('L\'ufficio non ha ancora caricato documenti. Se la tua agenzia ha un portale, collegalo.') : tr('L\'ufficio non ha ancora caricato documenti.')
               }
-              action={<Link to="/mandati/accessi" className={buttonClass('secondary')}>{tr('I miei accessi')}</Link>}
+              action={hasPortals && <Link to="/mandati/accessi" className={buttonClass('secondary')}>{tr('I miei accessi')}</Link>}
             />
           )}
         />

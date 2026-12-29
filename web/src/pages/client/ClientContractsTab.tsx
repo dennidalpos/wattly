@@ -22,7 +22,7 @@ import { tr } from '../../i18n';
 import { localDay } from '@shared/local-day';
 
 type Row = Record<string, any>;
-export interface MandateOpt { id: number; label: string; suppliers: Array<{ id: number; name: string }> }
+export interface MandateOpt { id: number; label: string; suppliers: Array<{ id: number; name: string }>; anySupplier: boolean }
 export interface SupplierOpt { id: number; slug: string; name: string }
 
 /** Tipo di contatto ed esecuzione anticipata di una pratica nuova partono dalla scheda cliente; senza un sì la seconda resta non indicata. */
@@ -273,7 +273,7 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
                 onChange={(e) => {
                   const m = mandates.find((x) => String(x.id) === e.target.value);
                   // Il fornitore deve essere tra quelli del mandato (se il mandato li elenca)
-                  const keep = !m || m.suppliers.length === 0 || m.suppliers.some((s) => String(s.id) === String(ctForm.supplierId));
+                  const keep = !m || m.anySupplier || m.suppliers.some((s) => String(s.id) === String(ctForm.supplierId));
                   setCtForm({ ...ctForm, mandateId: e.target.value, supplierId: m?.suppliers.length === 1 ? String(m.suppliers[0].id) : keep ? ctForm.supplierId : '' });
                 }}
               >
@@ -288,7 +288,7 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
                 <option value="">{tr('Scegli il fornitore')}</option>
                 {(() => {
                   const m = mandates.find((x) => String(x.id) === String(ctForm.mandateId));
-                  const list = m && m.suppliers.length ? suppliers.filter((s) => m.suppliers.some((ms) => ms.id === s.id)) : suppliers;
+                  const list = m && !m.anySupplier ? suppliers.filter((s) => m.suppliers.some((ms) => ms.id === s.id)) : suppliers;
                   return list.map((s) => <option key={s.id} value={s.id}>{s.name}</option>);
                 })()}
               </Select>

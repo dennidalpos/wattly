@@ -3,10 +3,11 @@
 // Cartella dati temporanea, dati inventati. Uso (da app/): node tests/commission_plans_e2e.mjs
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { addDataPortal, adminSession, checker, removeData, session, startServer, tempDataDir } from './helpers.mjs';
+import { addDataPortal, addPortalModule, adminSession, checker, MODULES_ON, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
 const DATA = tempDataDir('wattly_piani_');
-const srv = startServer(DATA, 3414);
+const portalId = addPortalModule(DATA, { name: 'Portale Dati' });
+const srv = startServer(DATA, 3414, MODULES_ON);
 const c = checker();
 const { check } = c;
 
@@ -30,7 +31,6 @@ try {
   const direct = (await G1.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: alfa.id })).body.mandate;
   const agency = (await A.call('POST', '/api/mandates/agencies', { name: 'Agenzia Senza Portale' })).body.agency;
   const viaAgency = (await G1.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: agency.id })).body.mandate;
-  const portalId = addDataPortal(DATA, { name: 'Portale Dati', active: 0 });
   const withPortal = (await A.call('POST', '/api/mandates/agencies', { name: 'Agenzia Con Portale', portalId })).body.agency;
   const portalMandate = (await G1.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: withPortal.id })).body.mandate;
 
@@ -141,8 +141,8 @@ try {
   check(t.bySupplier.find((s) => s.gestore === alfa.name)?.pagate === 38, 'riga per mandante');
   check((await com(G2)).totals.inLavorazione === 0, 'un altro agente non vede gli importi');
   await contract({ mandateId: portalMandate.id, commissionExpected: 500 });
-  // Nessun modulo acceso legge questo portale: la pratica senza riga conta
-  check((await com(G1)).totals.inLavorazione === 1864.5, 'mandato con un portale che nessuno legge: conta la pratica');
+  // Con il modulo acceso contano le righe lette; spento, conta la pratica (modules_e2e)
+  check((await com(G1)).totals.inLavorazione === 1364.5, 'mandato con un portale letto dal suo modulo: la pratica senza riga non conta');
 
   // Righe del portale scritte direttamente nel database di prova (il connettore sta in un modulo)
   const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
@@ -175,7 +175,7 @@ try {
   more.close();
   const dash = (await G1.call('GET', '/api/dashboard')).body;
   check(dash.kpis.commissionPaid === t.totals.pagate && t.totals.pagate === 144, 'Riepilogo: pagate uguali a Importi, RID e archivio compresi', `${dash.kpis.commissionPaid} ${t.totals.pagate}`);
-  check(dash.kpis.commissionExpected === t.totals.daFatturare + t.totals.inLavorazione && dash.kpis.commissionExpected === 1914.5, 'Riepilogo: in arrivo senza pagate e KO', dash.kpis.commissionExpected);
+  check(dash.kpis.commissionExpected === t.totals.daFatturare + t.totals.inLavorazione && dash.kpis.commissionExpected === 1414.5, 'Riepilogo: in arrivo senza pagate e KO', dash.kpis.commissionExpected);
   const linkedName = (await list()).find((x) => x.id === linked.id).supplierName;
   const supSum = dash.bySupplier.reduce((n, s) => n + s.provvigioni, 0);
   check(supSum === 144 && dash.bySupplier.find((s) => s.supplier_name === linkedName)?.provvigioni >= 106, 'Riepilogo: importi per fornitore con il nome del catalogo', JSON.stringify(dash.bySupplier.map((s) => [s.supplier_name, s.provvigioni])));

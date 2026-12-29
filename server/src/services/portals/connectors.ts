@@ -20,8 +20,5 @@ export function isUpdating(userId: number, portalId: number): boolean | null {
   }
 }
 
-/** Il tipo di portale non è letto da nessun modulo acceso: i dati restano, non si aggiorna. */
-export const MODULE_OFF = 'Il modulo che legge questo portale è spento o non funziona: i dati già letti restano, ma non si possono aggiornare. Chiedi all\'amministratore (Impostazioni → Moduli).';
-
 /** Portale di un modulo che non dice il suo indirizzo: finché non si scrive non c'è un sito a cui mandare la password. */
 export const ADDRESS_MISSING = 'L\'indirizzo di questo portale è ancora da inserire: lo scrive l\'amministratore in Impostazioni → Moduli, nella scheda del modulo.';

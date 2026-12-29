@@ -13,10 +13,10 @@ import { sqlite } from '../../db/connection.js';
 export const PERMISSIONS = [
   { key: 'clients.all', group: 'Clienti', label: 'Vedere e gestire i clienti e le pratiche di tutti gli agenti' },
   { key: 'clients.assign', group: 'Clienti', label: 'Riassegnare clienti e trasferire portafogli tra agenti' },
-  { key: 'mandates.manage', group: 'Mandati', label: 'Gestire agenzie e mandati di tutti gli agenti, collegare i portali alle agenzie' },
+  { key: 'mandates.manage', group: 'Mandati', label: 'Gestire agenzie e mandati di tutti gli agenti' },
   { key: 'modulistica.manage', group: 'Documenti', label: 'Caricare ed eliminare CTE e modulistica' },
   { key: 'suppliers.manage', group: 'Impostazioni', label: 'Modificare e unire i fornitori e le loro regole' },
-  { key: 'settings.manage', group: 'Impostazioni', label: "Impostazioni dell'organizzazione, modelli PDF e portali" },
+  { key: 'settings.manage', group: 'Impostazioni', label: "Impostazioni dell'organizzazione e modelli PDF" },
   { key: 'users.manage', group: 'Impostazioni', label: 'Gestire gli utenti con permessi pari o inferiori ai propri' },
   { key: 'backup.manage', group: 'Sicurezza', label: 'Copie di sicurezza e download del database' },
   { key: 'audit.view', group: 'Sicurezza', label: 'Consultare il registro attività' }
@@ -33,7 +33,7 @@ const SYSTEM_ROLES: Array<{ slug: 'admin' | 'backoffice' | 'agent'; name: string
     description: 'Vede e gestisce i clienti di tutti gli agenti.',
     permissions: ['clients.all', 'clients.assign', 'mandates.manage', 'modulistica.manage']
   },
-  { slug: 'agent', name: 'Agente', description: 'Vede e gestisce solo i propri clienti, mandati e collegamenti al portale.', permissions: [] }
+  { slug: 'agent', name: 'Agente', description: 'Vede e gestisce solo i propri clienti e mandati.', permissions: [] }
 ];
 
 export function isPermission(v: unknown): v is Permission {

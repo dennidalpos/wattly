@@ -17,7 +17,7 @@ export function RulesTab({ a }: { a: AffiliationRow }) {
   if (error) return <LoadError message={error} onRetry={load} />;
   if (!data) return <PageSkeleton />;
   // Un'agenzia senza elenco vale per tutti i fornitori
-  const everyone = a.kind === 'agenzia' && a.suppliers.length === 0;
+  const everyone = a.kind === 'agenzia' && a.anySupplier;
   const canReadAll = can(user, 'mandates.manage') || can(user, 'suppliers.manage');
   const rows = data.suppliers.map((s) => ({ ...s, own: s.affiliations.find((x) => x.key === a.key) }))
     .filter((s) => everyone || a.suppliers.some((x) => x.id === s.id) || (s.own && hasDifferences(s.own, s.rules)))

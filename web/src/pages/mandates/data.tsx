@@ -14,6 +14,7 @@ interface Sup { id: number; name: string; slug: string; mandateToConfigure?: boo
 export interface Supplier extends Sup, SupplierForm { canDelete: boolean }
 export interface MandateCode { id?: number; supplierId: number | null; supplierName?: string | null; code: string; notes?: string | null }
 export interface MandateLevel { supplierId: number | null; supplierName: string | null; level: string; validFrom: string | null }
+/** `suppliers` sono quelli da mostrare; `anySupplier` = l'agenzia non ha un elenco e li ammette tutti */
 export interface Mandate {
   id: number; userId: number; userName: string | null; kind: 'DIRETTO' | 'AGENZIA';
   supplierId: number | null; supplierName: string | null; agencyId: number | null; agencyName: string | null;
@@ -21,12 +22,12 @@ export interface Mandate {
   /** Il portale manda dati al gestionale; falso senza portale */
   portalSync: boolean;
   agentCode: string | null; codes: MandateCode[]; levels: MandateLevel[]; startDate: string | null; endDate: string | null;
-  status: 'ATTIVO' | 'SOSPESO' | 'CESSATO'; notes: string | null; label: string; suppliers: Sup[]; contracts: number; plans: number; portalLinked: boolean;
+  status: 'ATTIVO' | 'SOSPESO' | 'CESSATO'; notes: string | null; label: string; suppliers: Sup[]; anySupplier: boolean; contracts: number; plans: number; portalLinked: boolean;
 }
 export interface Agency {
   id: number; name: string; partitaIva: string | null; referente: string | null; email: string | null; telefono: string | null; website: string | null;
   portalId: number | null; portalName: string | null; notes: string | null; active: boolean; createdByName: string | null;
-  activeMandates: number; myMandates: number; suppliers: Sup[]; canEdit: boolean;
+  activeMandates: number; myMandates: number; suppliers: Sup[]; anySupplier: boolean; canEdit: boolean;
 }
 export interface PortalOpt { id: number; name: string; active: number; baseUrl: string }
 export interface UserOpt { id: number; fullName: string; role: string }

@@ -1,6 +1,7 @@
 import { sqlite } from '../../db/connection.js';
 import { HttpError } from '../../middleware/auth.js';
-import { getMandate, levelAt, levelText, type MandateRow } from '../suppliers/mandates.js';
+import { assertSupplierVisible, hiddenSupplier } from '../modules/module-scope.js';
+import { getMandate, levelAt, levelText, sellsSupplier, type MandateRow } from '../suppliers/mandates.js';
 import { parseDateFlexible } from '../../../../shared/src/validators.js';
 import { localDay } from '../../../../shared/src/local-day.js';
 
@@ -86,9 +87,9 @@ export function validatePlan(mandate: MandateRow, b: Record<string, unknown>, pl
     throw new HttpError(400, 'Scegli il fornitore', { field: 'supplierId' });
   }
   // Un'agenzia senza elenco fornitori li ammette tutti (come in Nuova pratica)
-  if (mandate.suppliers.length > 0 && !mandate.suppliers.some((s) => s.id === supplierId)) {
-    throw new HttpError(400, 'Il fornitore non è tra quelli del mandato', { field: 'supplierId' });
-  }
+  if (!sellsSupplier(mandate, supplierId)) throw new HttpError(400, 'Il fornitore non è tra quelli del mandato', { field: 'supplierId' });
+  // Un importo già scritto si può correggere anche con il modulo del fornitore spento
+  if (planId === null || getPlan(planId)?.supplierId !== supplierId) assertSupplierVisible('id', supplierId, 'supplierId');
   const f: MandatePlanFields = {
     supplierId,
     clientType: choice(b.clientType, PLAN_PROFILES, 'clientType'),
@@ -160,7 +161,7 @@ export function copyPlans(from: MandateRow, to: MandateRow): { copied: number; e
   sqlite.exec('BEGIN IMMEDIATE');
   try {
     for (const p of rows) {
-      if (to.suppliers.length > 0 && !to.suppliers.some((s) => s.id === p.supplierId)) { out.otherSuppliers++; continue; }
+      if (!sellsSupplier(to, p.supplierId) || hiddenSupplier('id', p.supplierId)) { out.otherSuppliers++; continue; }
       let f: MandatePlanFields;
       try { f = validatePlan(to, { ...p }, null); } catch (e) {
         if (e instanceof HttpError && e.details?.planId) { out.existing++; continue; }

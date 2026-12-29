@@ -1,9 +1,9 @@
 import React, { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { can } from './api/client';
+import { can, type UserInfo } from './api/client';
 import { createBrowserRouter, Link, RouterProvider, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { BookOpen, CalendarCheck2, ChevronDown, Euro, Handshake, PanelLeftClose, ListChecks, MapPinned, PanelLeftOpen, Settings, Users, X, ClipboardList } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { PortalProvider } from './context/PortalContext';
+import { PortalProvider, usePortal } from './context/PortalContext';
 import { PreferencesProvider, usePreferencesReady, usePreferencesSynced } from './context/PreferencesContext';
 import { clearLook, useApplyUiPrefs, useOpenMenus, useUiPrefs, WIDTH_CLASS } from './lib/ui-prefs';
 import { OrgLogo } from './components/layout/OrgLogo';
@@ -80,23 +80,9 @@ const START_DONE_KEY = 'wattly.startPageDone';
 const rowClass = (active: boolean, open: boolean) =>
   `flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors ${active ? (open ? 'font-semibold text-slate-900 hover:bg-slate-100' : 'bg-sky-100 font-semibold text-brand-strong') : 'font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900'}`;
 
+/** Accesso, primo avvio e cambio della password; dentro, il programma. */
 function Shell() {
   const { user, org, loading, logout, refresh } = useAuth();
-  const location = useLocation();
-  // Menu più alto dello schermo: la voce aperta resta in vista
-  const menuRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const active = menuRef.current?.querySelectorAll('[aria-current]');
-    active?.[active.length - 1]?.scrollIntoView({ block: 'nearest' });
-  }, [location.pathname, user?.id]);
-  const [navOpen, setNavOpen] = useState(false);
-  const guardLink = useGuardedLink();
-  const menus = useOpenMenus();
-  const { navMini, setNavMini } = useUiPrefs();
-  // Solo icone: su telefono il menu si apre sopra la pagina e resta intero
-  const mini = !useIsNarrow() && navMini;
-  const [searchOpen, setSearchOpen] = useState(false);
-
   // Pagina di accesso (scura) e cambio password obbligatorio: aspetto di base, messo prima di disegnare la pagina
   const inside = Boolean(user && !user.mustChangePassword);
   const login = !loading && !user;
@@ -106,23 +92,45 @@ function Shell() {
     // Entrando il tema scuro si toglie: poi arriva quello scelto dall'utente
     return () => { if (login) document.documentElement.removeAttribute('data-theme'); };
   }, [loading, inside, login]);
-  useSearchShortcut(() => { if (inside) { setNavOpen(false); setSearchOpen(true); } });
-  useEffect(() => { if (!inside) setSearchOpen(false); }, [inside]);
 
   if (loading) return <div className="min-h-screen flex items-center justify-center text-slate-500 text-sm">{tr('Avvio…')}</div>;
   if (!user) return org.setup ? <FirstSetupPage allowed={org.setup.allowed} /> : <LoginPage />;
   if (user.mustChangePassword) return <ForcedPasswordChange name={user.fullName} onDone={refresh} onLogout={logout} />;
+  return <PortalProvider><Frame user={user} /></PortalProvider>;
+}
+
+/** Menu, barra in alto e pagine. */
+function Frame({ user }: { user: UserInfo }) {
+  const { org, logout } = useAuth();
+  const { hasPortals, loaded } = usePortal();
+  // Senza un portale in funzione le sue pagine non ci sono: né nel menu, né nella ricerca, né dal loro indirizzo
+  const portalPage = { hidden: !hasPortals, pending: !loaded };
+  const location = useLocation();
+  // Menu più alto dello schermo: la voce aperta resta in vista
+  const menuRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const active = menuRef.current?.querySelectorAll('[aria-current]');
+    active?.[active.length - 1]?.scrollIntoView({ block: 'nearest' });
+  }, [location.pathname, user.id]);
+  const [navOpen, setNavOpen] = useState(false);
+  const guardLink = useGuardedLink();
+  const menus = useOpenMenus();
+  const { navMini, setNavMini } = useUiPrefs();
+  // Solo icone: su telefono il menu si apre sopra la pagina e resta intero
+  const mini = !useIsNarrow() && navMini;
+  const [searchOpen, setSearchOpen] = useState(false);
+  useSearchShortcut(() => { setNavOpen(false); setSearchOpen(true); });
 
   // Linguette delle sezioni: le stesse servono alle pagine e ai sottomenu della barra laterale
   const praticheTabs: HubTab[] = [
     { path: 'scadenze', label: tr('Scadenzario'), element: <ExpiriesPage />, linkFilters: true },
     { path: 'contratti', label: tr('Contratti'), element: <ContractsPage />, linkFilters: true },
-    { path: 'portale', label: tr('Stato sul portale'), element: <PortalContractsPage />, linkFilters: true },
+    { path: 'portale', label: tr('Stato sul portale'), element: <PortalContractsPage />, linkFilters: true, ...portalPage },
     { path: 'riepilogo', label: tr('Riepilogo'), element: <DashboardPage /> }
   ];
   const provvigioniTabs: HubTab[] = [
     { path: 'importi', label: tr('Provvigioni'), element: <CommissionAmountsPage /> },
-    { path: 'portale', label: tr('Piani dal portale'), element: <PortalPlansPage /> },
+    { path: 'portale', label: tr('Piani dal portale'), element: <PortalPlansPage />, ...portalPage },
     { path: 'mandati', label: tr('Piani dei mandati'), element: <MandatePlansPage /> }
   ];
   const offerteTabs: HubTab[] = [
@@ -136,8 +144,9 @@ function Shell() {
     { path: 'fornitori', label: tr('Fornitori'), element: <SuppliersPage /> },
     { path: 'agenzie', label: tr('Agenzie'), element: <AgenciesPage /> },
     { path: 'mandati', label: tr('Mandati'), element: <MandatesPage /> },
-    { path: 'accessi', label: tr('I miei accessi'), element: <AccessPage /> }
+    { path: 'accessi', label: tr('I miei accessi'), element: <AccessPage />, ...portalPage }
   ];
+  const mandatiTitle = hasPortals ? tr('Mandati e portali') : tr('Mandati');
   const strumentiTabs: HubTab[] = [
     { path: 'importa', label: tr('Importa clienti'), element: <TableImportPanel /> },
     { path: 'stati', label: tr('Aggiorna stati da file'), element: <ImportStatusPage /> },
@@ -182,7 +191,7 @@ function Shell() {
     {
       key: '/configurazione', label: tr('Configurazione'), icon: Settings,
       items: [
-        { to: '/mandati', label: tr('Mandati e portali'), pages: itemsOf('/mandati', mandatiTabs) },
+        { to: '/mandati', label: mandatiTitle, pages: itemsOf('/mandati', mandatiTabs) },
         { to: '/strumenti', label: tr('Importa ed esporta'), pages: itemsOf('/strumenti', strumentiTabs) },
         { to: '/impostazioni', label: tr('Impostazioni'), pages: itemsOf('/impostazioni', impostazioniTabs) }
       ]
@@ -200,7 +209,6 @@ function Shell() {
   ].map(({ to, label, ...rest }) => ({ to, label, ...('section' in rest ? { section: rest.section as string } : {}) }));
 
   return (
-    <PortalProvider>
     <ScopeProvider>
     <MenuCountsProvider>
       <UiPrefsEffects />
@@ -322,7 +330,7 @@ function Shell() {
               <Route path="/offerte/*" element={<TabHub base="/offerte" title={tr('Vendita')} tabs={offerteTabs} />} />
               {/* Pagina dei portali fino alla 1.5: ora sono nelle schede dei moduli */}
               <Route path="/mandati/portali" element={<Navigate to="/impostazioni/moduli" replace />} />
-              <Route path="/mandati/*" element={<MandatesHub title={tr('Mandati e portali')} tabs={mandatiTabs} />} />
+              <Route path="/mandati/*" element={<MandatesHub title={mandatiTitle} tabs={mandatiTabs} />} />
               <Route path="/strumenti/*" element={<TabHub base="/strumenti" title={tr('Importa ed esporta')} tabs={strumentiTabs} wide />} />
               <Route path="/impostazioni/*" element={<TabHub base="/impostazioni" title={tr('Impostazioni')} tabs={impostazioniTabs} wide />} />
               <Route path="*" element={<Navigate to="/" replace />} />
@@ -335,7 +343,6 @@ function Shell() {
       </div>
     </MenuCountsProvider>
     </ScopeProvider>
-    </PortalProvider>
   );
 }
 

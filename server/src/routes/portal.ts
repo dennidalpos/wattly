@@ -10,12 +10,13 @@ import { contentDisposition } from '../middleware/security.js';
 import { automaticsPaused } from '../services/system/restore-outcome.js';
 import { encryptSecret } from '../services/system/secrets.js';
 import { connectorOf, readableAdapters } from '../plugins/index.js';
-import { ADDRESS_MISSING, connectorFor, jobOf, MODULE_OFF } from '../services/portals/connectors.js';
+import { ADDRESS_MISSING, connectorFor, jobOf } from '../services/portals/connectors.js';
 import { getAccount, getPortal, lastRun, LINK_ONLY, listPortals, loginSite } from '../services/portals/portal-accounts.js';
 import { nextRunFor, scheduleOf } from '../services/portals/portal-schedule.js';
 import { ensurePortalMandate } from '../services/suppliers/mandates.js';
 import { commissionFilter, commissionRows, heldRows, portalTotals } from '../services/contracts/commissions.js';
 import { portalRowFilter, portalRowOrigin, scopeOf, visibleClient, visibleContract } from '../services/clients/data-scope.js';
+import { assertPortalVisible, visiblePortal } from '../services/modules/module-scope.js';
 import { portalPlansOf } from '../services/portals/portal-plans.js';
 import { sendStoredFile } from '../services/files/stored-files.js';
 
@@ -36,11 +37,11 @@ function publicJob(userId: number, portalId: number) {
   };
 }
 
-// Stato portali + account dell'utente corrente
+// Portali in funzione + account dell'utente corrente: quelli di un modulo spento restano salvi ma non si vedono
 portalRouter.get('/', (req, res) => {
   const user = req.user!;
   const paused = automaticsPaused();
-  const portals = listPortals(true).filter((p) => p.adapter !== LINK_ONLY).map((p) => {
+  const portals = listPortals(true).filter((p) => connectorOf(p.adapter)).map((p) => {
     const a = getAccount(user.id, p.id);
     const run = lastRun(user.id, p.id);
     return {
@@ -48,10 +49,8 @@ portalRouter.get('/', (req, res) => {
       slug: p.slug,
       name: p.name,
       baseUrl: p.base_url,
-      /** C'è un modulo acceso che lo legge: senza, i dati già letti restano ma non si aggiornano */
-      moduleOn: Boolean(connectorOf(p.adapter)),
       schedule: scheduleOf(p),
-      nextSyncAt: connectorOf(p.adapter) && !paused ? nextRunFor(p, a)?.toISOString() ?? null : null,
+      nextSyncAt: !paused ? nextRunFor(p, a)?.toISOString() ?? null : null,
       account: a
         ? {
             username: a.username,
@@ -85,11 +84,11 @@ portalRouter.put('/:portalId/account', async (req, res, next) => {
     const portalId = Number(req.params.portalId);
     const portal = getPortal(portalId);
     if (!portal || !portal.active || portal.adapter === LINK_ONLY) { res.status(404).json({ error: 'Portale non trovato' }); return; }
+    assertPortalVisible(portalId);
     const parsed = accountSchema.safeParse(req.body);
     if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message || 'Dati non validi' }); return; }
     const d = parsed.data;
-    const connector = connectorOf(portal.adapter);
-    if (!connector) { res.status(501).json({ error: MODULE_OFF }); return; }
+    const connector = connectorOf(portal.adapter)!;
     if (!isWebAddress(portal.base_url)) { res.status(409).json({ error: ADDRESS_MISSING }); return; }
     const check = await connector.testLogin(portal, d.username, d.password);
     if (!check.ok) {
@@ -121,12 +120,14 @@ portalRouter.patch('/:portalId/account', (req, res) => {
   const portalId = Number(req.params.portalId);
   const a = getAccount(req.user!.id, portalId);
   if (!a) { res.status(404).json({ error: 'Account portale non collegato' }); return; }
+  assertPortalVisible(portalId);
   if (typeof req.body?.autoSync === 'boolean') {
     sqlite.prepare('UPDATE portal_accounts SET auto_sync = ?, updated_at = ? WHERE id = ?').run(req.body.autoSync && a.secret_enc ? 1 : 0, new Date().toISOString(), a.id);
   }
   res.json({ ok: true });
 });
 
+// Anche con il modulo spento: togliere la propria password salvata si può sempre
 portalRouter.delete('/:portalId/account', (req, res) => {
   sqlite.prepare('DELETE FROM portal_accounts WHERE user_id = ? AND portal_id = ?').run(req.user!.id, Number(req.params.portalId));
   res.json({ ok: true });
@@ -134,6 +135,7 @@ portalRouter.delete('/:portalId/account', (req, res) => {
 
 portalRouter.post('/:portalId/sync', (req, res) => {
   const portalId = Number(req.params.portalId);
+  assertPortalVisible(portalId);
   const a = getAccount(req.user!.id, portalId);
   if (!a) { res.status(400).json({ error: 'Collega prima il tuo account del portale (Mandati e portali → I miei accessi)' }); return; }
   // Collegamento arrivato da un altro utente: il nome utente è ancora da scrivere
@@ -142,7 +144,7 @@ portalRouter.post('/:portalId/sync', (req, res) => {
   if (!a.secret_enc && !password) { res.status(400).json({ error: 'Password del portale richiesta', code: 'PASSWORD_REQUIRED' }); return; }
   const steps = Array.isArray(req.body?.steps) ? req.body.steps : undefined;
   const connector = connectorFor(portalId);
-  if (!connector) { res.status(501).json({ error: MODULE_OFF }); return; }
+  if (!connector) { res.status(404).json({ error: 'Portale non trovato' }); return; }
   if (!isWebAddress(getPortal(portalId)?.base_url)) { res.status(409).json({ error: ADDRESS_MISSING }); return; }
   connector.startSync(req.user!.id, portalId, { trigger: 'manuale', password, steps, forceDocuments: Boolean(req.body?.forceDocuments) });
   res.status(202).json({ job: publicJob(req.user!.id, portalId) });
@@ -164,7 +166,7 @@ const toCheck = (user: AuthUser) => `pc.contract_id IS NULL AND EXISTS (SELECT 1
 portalRouter.get('/contracts', (req, res) => {
   const user = req.user!;
   const all = canAccessAll(user);
-  const where: string[] = ['1=1'];
+  const where: string[] = [`EXISTS (SELECT 1 FROM portals vp WHERE vp.id = pc.portal_id AND ${visiblePortal('vp')})`];
   const params: Array<string | number> = [];
   if (!all) { where.push('pc.user_id = ?'); params.push(user.id); }
   const agent = Number(req.query.agentId);
@@ -232,11 +234,12 @@ portalRouter.post('/contracts/:id/check', (req, res) => {
   inTransaction(() => {
     const row = sqlite
       .prepare(
-        `SELECT pc.id, k.id as contractId, k.client_id as clientId, k.commodity, ${toCheck(user)} as open FROM portal_contracts pc LEFT JOIN contracts k ON k.id = pc.check_contract_id
+        `SELECT pc.id, pc.portal_id as portalId, k.id as contractId, k.client_id as clientId, k.commodity, ${toCheck(user)} as open FROM portal_contracts pc LEFT JOIN contracts k ON k.id = pc.check_contract_id
          WHERE pc.id = ?${canAccessAll(user) ? '' : ' AND pc.user_id = ?'}`
       )
-      .get(Number(req.params.id), ...(canAccessAll(user) ? [] : [user.id])) as { id: number; contractId: number | null; clientId: number; commodity: string; open: number } | undefined;
+      .get(Number(req.params.id), ...(canAccessAll(user) ? [] : [user.id])) as { id: number; portalId: number; contractId: number | null; clientId: number; commodity: string; open: number } | undefined;
     if (!row) throw new HttpError(404, 'Riga del portale non trovata');
+    assertPortalVisible(row.portalId);
     // Stessa risposta se la pratica indicata è di un cliente che l'utente non vede
     if (!row.open || req.body.checkContractId !== row.contractId) throw new HttpError(409, 'Questa riga non è più da controllare: aggiorna la pagina');
     const now = new Date().toISOString();
@@ -320,10 +323,11 @@ portalRouter.get('/commissions', (req, res) => {
 });
 
 portalRouter.get('/plans/:id/pdf', (req, res, next) => {
-  const row = sqlite.prepare('SELECT user_id, gestore, pdf_path FROM commission_plans WHERE id = ?').get(Number(req.params.id)) as
-    | { user_id: number; gestore: string; pdf_path: string | null }
+  const row = sqlite.prepare('SELECT user_id, portal_id, pdf_path FROM commission_plans WHERE id = ?').get(Number(req.params.id)) as
+    | { user_id: number; portal_id: number; pdf_path: string | null }
     | undefined;
   if (!row?.pdf_path || (row.user_id !== req.user!.id && !canAccessAll(req.user!))) { res.status(404).json({ error: 'PDF non disponibile' }); return; }
+  assertPortalVisible(row.portal_id);
   const full = path.resolve(PORTAL_FILES_DIR, row.pdf_path);
   if (!full.startsWith(path.resolve(PORTAL_FILES_DIR)) || !fs.existsSync(full)) { res.status(404).json({ error: 'PDF non disponibile' }); return; }
   sendStoredFile(res, next, full, 'application/pdf', contentDisposition('inline', path.basename(full)));
@@ -335,13 +339,13 @@ portalRouter.get('/plans/:id/pdf', (req, res, next) => {
 
 portalRouter.get('/admin/portals', requirePermission('settings.manage'), (_req, res) => {
   const modules = new Map((sqlite.prepare('SELECT id, name FROM modules').all() as Array<{ id: string; name: string }>).map((m) => [m.id, m.name]));
-  const rows = listPortals(false).filter((p) => p.adapter !== LINK_ONLY).map((p) => ({
+  const rows = listPortals(false).filter((p) => connectorOf(p.adapter)).map((p) => ({
     id: p.id,
     slug: p.slug,
     name: p.name,
     baseUrl: p.base_url,
     adapter: p.adapter,
-    /** Modulo che lo legge, o che lo leggeva: null se non si sa */
+    /** Modulo che lo legge: null se non si sa */
     moduleId: p.module_id,
     module: modules.get(p.module_id ?? '') ?? null,
     active: Boolean(p.active),
@@ -379,6 +383,7 @@ portalRouter.put('/admin/portals/:id', requirePermission('settings.manage'), (re
   const id = Number(req.params.id);
   const portal = getPortal(id);
   if (!portal || portal.adapter === LINK_ONLY) { res.status(404).json({ error: 'Portale inesistente' }); return; }
+  assertPortalVisible(id);
   const stored = JSON.parse(portal.config_json || '{}') as { schedule?: unknown };
   const next = { base_url: d.baseUrl.replace(/\/$/, ''), config_json: JSON.stringify({ ...(d.config ?? stored), schedule: d.schedule ?? stored.schedule }) };
   const now = new Date().toISOString();

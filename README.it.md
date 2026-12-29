@@ -397,7 +397,7 @@ acceso resta acceso quando si sostituisce la sua cartella. La pagina la vede sol
   stesso tipo di portale o hanno una PDA con lo stesso id, resta fuori quello acceso dopo.
 - **Regole**: ciò che si cambia a mano resta quando il modulo si aggiorna; le altre voci seguono la versione nuova. Un fornitore aggiunto a mano prende le regole del modulo solo se non ne sono mai state scritte. *Fornitori e regole* mostra le voci diverse dal modulo
   e le riporta al suo valore una per volta. Un fornitore eliminato non torna.
-- **Spento**: i suoi fornitori e le regole restano in vigore, segnati; si fermano PDA, indizi per le bollette, controllo delle zone e aggiornamento del portale. I dati già letti si vedono ancora.
+- **Spento**: il suo portale e i suoi fornitori, con regole, CTE e PDA, non si vedono e non si cambiano; si fermano indizi per le bollette, controllo delle zone e aggiornamento del portale. I dati restano salvati e tornano riaccendendolo. Clienti, pratiche e provvigioni si vedono sempre, con ciò che è inserito a mano.
 - **Un modulo rotto** non ferma Wattly: resta fuori, con il motivo. Se chiude il programma o impiega più di 10 secondi a caricarsi, viene spento.
 - **Se Wattly si interrompe poco dopo l'avvio** (si chiude da solo, o non risponde più e bisogna terminarlo), al riavvio spegne un modulo: quello che l'ha chiuso, se si può sapere, altrimenti
   l'ultimo acceso tra quelli che non hanno ancora funzionato per due minuti. Quelli che nella stessa versione hanno già funzionato si spengono solo se succede due volte di fila. Chiudere Wattly normalmente, anche subito dopo averlo aperto, non spegne niente.

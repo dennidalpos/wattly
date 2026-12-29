@@ -5,6 +5,7 @@ import { buttonClass, CardHeader, cardClass, DataTable, DateText, EmptyState, Lo
 import { CATEGORY_LABELS, DocumentCell, OfferStatus, type ModulisticaItem, type ModulisticaResponse } from '../modulistica/shared';
 import { useLoaded, type AffiliationRow } from './data';
 import { useFollow } from './shared';
+import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
 
 type Col = 'supplier' | 'category' | 'file' | 'expiry' | 'status';
@@ -13,6 +14,7 @@ type Col = 'supplier' | 'category' | 'file' | 'expiry' | 'status';
 export function DocumentsTab({ a }: { a: AffiliationRow }) {
   const { data, error, load } = useLoaded<ModulisticaResponse>('/api/modulistica', a.key);
   const follow = useFollow(a.key);
+  const { hasPortals } = usePortal();
   const [preview, setPreview] = useState<ModulisticaItem | null>(null);
   const rows = useMemo(() => data?.items || [], [data]);
   const columns = useMemo<DataColumn<ModulisticaItem, Col>[]>(() => [
@@ -38,7 +40,7 @@ export function DocumentsTab({ a }: { a: AffiliationRow }) {
       <section className={`${cardClass} overflow-hidden`}>
         <CardHeader title={tr('Documenti')} count={total} actions={<Link to="/offerte/modulistica?supplier=" onClick={follow} className={buttonClass('secondary', 'sm')}>{tr('Apri Offerte e CTE')}</Link>} />
         <DataTable table={table} caption={tr('Documenti')}
-          empty={<EmptyState title={tr('Nessun documento')} description={a.kind === 'agenzia' ? tr('Compaiono qui quelli del suo portale e quelli caricati a mano dei suoi fornitori.') : tr('Compaiono qui quelli caricati a mano dei fornitori con un mandato diretto.')} />} />
+          empty={<EmptyState title={tr('Nessun documento')} description={a.kind !== 'agenzia' ? tr('Compaiono qui quelli caricati a mano dei fornitori con un mandato diretto.') : hasPortals ? tr('Compaiono qui quelli del suo portale e quelli caricati a mano dei suoi fornitori.') : tr('Compaiono qui quelli caricati a mano dei suoi fornitori.')} />} />
       </section>
       {preview && <FilePreview name={preview.fileName} viewUrl={`/api/modulistica/${preview.id}/view`} downloadUrl={`/api/modulistica/${preview.id}/download`} originalUrl={preview.boxUrl} onClose={() => setPreview(null)} />}
     </div>

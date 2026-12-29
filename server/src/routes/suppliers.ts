@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import { db, inTransaction, sqlite } from '../db/connection.js';
 import { suppliers } from '../db/schema.js';
 import { can, canAccessAll, HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
@@ -13,6 +13,7 @@ import { LOGO_DATA_URL_RE } from '../services/system/settings.js';
 import { findSiteLogos } from '../services/suppliers/site-logos.js';
 import { getSupplierLogo, isKnownSupplier, listSupplierLogos, mergeSupplierLogos, removeSupplierLogo, saveSupplierLogo } from '../services/suppliers/supplier-logos.js';
 import { companyContacts } from '../services/suppliers/company-checks.js';
+import { assertNotHiddenName, assertSupplierVisible, visibleDocument, visibleSupplier } from '../services/modules/module-scope.js';
 import { recordFilesOf, setAsideFiles } from '../services/files/removed-files.js';
 import { readRuleValue, RULE_FIELD_OF, type RuleField } from '../../../shared/src/supplier-rule-fields.js';
 import { localDay } from '../../../shared/src/local-day.js';
@@ -28,7 +29,7 @@ suppliersRouter.get('/', async (req, res, next) => {
   try {
     const user = req.user!;
     const all = canAccessAll(user);
-    const list = await db.select().from(suppliers).orderBy(asc(suppliers.priorityRank));
+    const list = await db.select().from(suppliers).where(sql.raw(visibleSupplier('suppliers'))).orderBy(asc(suppliers.priorityRank));
 
     const statsRows = sqlite
       .prepare(
@@ -64,7 +65,7 @@ suppliersRouter.get('/', async (req, res, next) => {
     const cteRows = sqlite
       .prepare(
         `SELECT supplier_slug as slug, SUM(expiry_date < ?) as expired, SUM(expiry_date >= ? AND expiry_date <= ?) as expiring, COUNT(*) as total
-         FROM modulistica_items WHERE category = 'CTE' AND removed_at IS NULL AND supplier_slug IS NOT NULL AND expiry_date IS NOT NULL AND expiry_date <> ''
+         FROM modulistica_items WHERE category = 'CTE' AND removed_at IS NULL AND supplier_slug IS NOT NULL AND expiry_date IS NOT NULL AND expiry_date <> '' AND ${visibleDocument()}
          GROUP BY supplier_slug`
       )
       .all(today, today, in30) as unknown as Array<{ slug: string; expired: number; expiring: number; total: number }>;
@@ -126,6 +127,7 @@ suppliersRouter.get('/logo/:slug', (req, res) => {
 suppliersRouter.put('/logo/:slug', requirePermission('suppliers.manage'), (req, res) => {
   const slug = String(req.params.slug).toLowerCase();
   if (!isKnownSupplier(slug)) { res.status(404).json({ error: 'Fornitore non trovato' }); return; }
+  assertSupplierVisible('slug', slug);
   const m = LOGO_DATA_URL_RE.exec(String(req.body?.image || ''));
   // Scelto tra le immagini del sito del fornitore: si ricorda da quale sito
   const site = typeof req.body?.site === 'string' && /^https:\/\/\S{4,300}$/.test(req.body.site) ? req.body.site : null;
@@ -139,6 +141,7 @@ suppliersRouter.post('/logo-from-site', requirePermission('suppliers.manage'), a
 });
 
 suppliersRouter.delete('/logo/:slug', requirePermission('suppliers.manage'), (req, res) => {
+  assertSupplierVisible('slug', String(req.params.slug));
   removeSupplierLogo(String(req.params.slug));
   res.json({ ok: true });
 });
@@ -150,6 +153,7 @@ suppliersRouter.delete('/logo/:slug', requirePermission('suppliers.manage'), (re
 suppliersRouter.post('/', (req, res) => {
   const name = String(req.body?.name || '').trim().replace(/\s+/g, ' ');
   if (name.length < 2) { res.status(400).json({ error: 'Nome del fornitore obbligatorio' }); return; }
+  assertNotHiddenName(name, 'name');
   const existing = sqlite.prepare('SELECT * FROM suppliers WHERE LOWER(TRIM(name)) = LOWER(?)').get(name) as Record<string, unknown> | undefined;
   if (existing) { res.json({ supplier: { id: existing.id, slug: existing.slug, name: existing.name }, existing: true }); return; }
   const contacts = companyContacts(req.body || {}, null);
@@ -171,6 +175,7 @@ suppliersRouter.put('/:id', requirePermission('suppliers.manage'), async (req, r
     if (isNaN(id)) { res.status(400).json({ error: 'ID non valido' }); return; }
     const existing = (await db.select().from(suppliers).where(eq(suppliers.id, id)).limit(1))[0];
     if (!existing) { res.status(404).json({ error: 'Fornitore non trovato' }); return; }
+    assertSupplierVisible('id', id);
     const b = (req.body || {}) as Record<string, unknown>;
     const { isActiveMandate, notes, rules } = b;
     const now = new Date().toISOString();
@@ -182,6 +187,7 @@ suppliersRouter.put('/:id', requirePermission('suppliers.manage'), async (req, r
     if (name.length < 2) throw new HttpError(400, 'Nome del fornitore obbligatorio', { field: 'name' });
     const savedRules = JSON.parse(existing.rulesJson) as Record<string, unknown>;
     if (name !== existing.name) {
+      assertNotHiddenName(name, 'name');
       const same = sqlite.prepare('SELECT 1 FROM suppliers WHERE LOWER(TRIM(name)) = LOWER(?) AND id <> ?').get(name, id);
       if (same) throw new HttpError(409, 'Esiste già un fornitore con questo nome: se sono lo stesso, usa Unisci', { field: 'name' });
       update.name = name;
@@ -224,6 +230,7 @@ suppliersRouter.put('/:id/affiliations/:key', requirePermission('suppliers.manag
   const id = Number(req.params.id);
   const s = sqlite.prepare('SELECT rules_json as rules FROM suppliers WHERE id = ?').get(id) as { rules: string } | undefined;
   if (!s) throw new HttpError(404, 'Fornitore non trovato');
+  assertSupplierVisible('id', id);
   const agencyId = agencyOfKey(String(req.params.key));
   if (agencyId !== null && !sqlite.prepare('SELECT 1 FROM agencies WHERE id = ?').get(agencyId)) throw new HttpError(404, 'Agenzia non trovata');
   const edited = req.body?.rules as Record<string, unknown> | undefined;
@@ -266,6 +273,7 @@ suppliersRouter.delete('/:id', requirePermission('suppliers.manage'), (req, res)
   const id = Number(req.params.id);
   const s = sqlite.prepare('SELECT id, slug, name FROM suppliers WHERE id = ?').get(id) as { id: number; slug: string; name: string } | undefined;
   if (!s) throw new HttpError(404, 'Fornitore non trovato');
+  assertSupplierVisible('id', id);
   const used = sqlite.prepare(`SELECT (SELECT COUNT(*) FROM contracts WHERE supplier_id = ?) as contracts,
     (SELECT COUNT(*) FROM agent_mandates m WHERE m.supplier_id = ? OR EXISTS (SELECT 1 FROM mandate_plans p WHERE p.mandate_id = m.id AND p.supplier_id = ?)
       OR EXISTS (SELECT 1 FROM mandate_codes c WHERE c.mandate_id = m.id AND c.supplier_id = ?)) as mandates,
@@ -300,6 +308,7 @@ suppliersRouter.post('/:id/merge-into/:targetId', requirePermission('suppliers.m
   const from = sqlite.prepare('SELECT id, slug, name FROM suppliers WHERE id = ?').get(fromId) as { id: number; slug: string; name: string } | undefined;
   const to = sqlite.prepare('SELECT id, slug, name, rules_json as rules FROM suppliers WHERE id = ?').get(toId) as { id: number; slug: string; name: string; rules: string } | undefined;
   if (!from || !to) { res.status(404).json({ error: 'Fornitore non trovato' }); return; }
+  for (const s of [from, to]) assertSupplierVisible('id', s.id);
   const now = new Date().toISOString();
   const counts: Record<string, number> = {};
   sqlite.exec('BEGIN');
@@ -338,6 +347,7 @@ suppliersRouter.get('/territorial-check', (req, res) => {
   const commodityRaw = String(req.query.commodity || 'LUCE').toUpperCase();
   const commodity: 'LUCE' | 'GAS' | 'DUAL' =
     commodityRaw === 'GAS' ? 'GAS' : commodityRaw === 'DUAL' ? 'DUAL' : 'LUCE';
+  assertSupplierVisible('slug', supplierSlug);
   // Zone dell'affiliazione scelta o dell'unica dell'utente; senza una scelta certa le generali, con una nota
   const supplier = sqlite.prepare('SELECT id, slug FROM suppliers WHERE slug = ?').get(supplierSlug.toLowerCase()) as { id: number; slug: string } | undefined;
   const chosen = supplier && rulesFor({ user: req.user!, supplier, agentId: req.user!.id, asked: req.query.affiliation, zonesOnly: true });

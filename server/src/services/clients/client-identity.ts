@@ -16,6 +16,7 @@ import { canAccessAll, HttpError, type AuthUser } from '../../middleware/auth.js
 import {
   formatATECO, parseDateFlexible, validateATECO, validateCAP, validateCF, validateEmail, validateIBAN, validatePDR, validatePhone, validatePIVA, validatePOD, validateProv, validateSDI
 } from '../../../../shared/src/validators.js';
+import { assertSupplierVisible } from '../modules/module-scope.js';
 import { localDay } from '../../../../shared/src/local-day.js';
 import { CONSENT_ORIGINS } from '../../../../shared/src/contact.js';
 
@@ -100,8 +101,10 @@ function checkClientFormats(f: Fields, prev: Fields | null, changed: (k: string)
   if (changed('numUnitaImmobiliari') && !(Number.isInteger(f.numUnitaImmobiliari) && Number(f.numUnitaImmobiliari) >= 0)) {
     throw new HttpError(400, 'Numero di unità non valido: serve un numero intero.', { field: 'numUnitaImmobiliari' });
   }
-  if (changed('consensoMarketingFornitoreId') && !sqlite.prepare('SELECT 1 FROM suppliers WHERE id = ?').get(Number(f.consensoMarketingFornitoreId) || 0)) {
-    throw new HttpError(400, 'Fornitore non trovato', { field: 'consensoMarketingFornitoreId' });
+  if (changed('consensoMarketingFornitoreId')) {
+    const id = Number(f.consensoMarketingFornitoreId) || 0;
+    if (!sqlite.prepare('SELECT 1 FROM suppliers WHERE id = ?').get(id)) throw new HttpError(400, 'Fornitore non trovato', { field: 'consensoMarketingFornitoreId' });
+    assertSupplierVisible('id', id, 'consensoMarketingFornitoreId');
   }
   const today = localDay();
   for (const k of DATE_KEYS) {

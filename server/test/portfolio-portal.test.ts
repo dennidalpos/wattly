@@ -20,7 +20,6 @@ const { errorHandler } = await import('../src/middleware/security.js');
 const { activeModules } = await import('../src/plugins/index.js');
 const { portalRouter } = await import('../src/routes/portal.js');
 const { usersRouter } = await import('../src/routes/users.js');
-const { firstSteps } = await import('../src/services/system/first-steps.js');
 const { listMandates } = await import('../src/services/suppliers/mandates.js');
 
 /** Aggiornamenti in corso, come `utente:portale`. */
@@ -161,15 +160,14 @@ test('chi riceve il collegamento lo trova da completare e accede con le sue cred
   assert.equal((await handOver(true)).status, 200);
   assert.deepEqual({ ...account(to) }, { username: '', secret_enc: null, auto_sync: 0 });
   const linked = () => listMandates({ userId: to }).map((m) => m.portalLinked);
-  const step = () => firstSteps({ id: to, permissions: [] } as unknown as Parameters<typeof firstSteps>[0]).agent?.find((s) => s.key === 'accesso')?.state;
-  assert.deepEqual([linked(), step()], [[false], 'facoltativo']);
+  assert.deepEqual(linked(), [false]);
   // Con la sola password non si parte: il nome utente è vuoto
   const refused = await call(to, 'POST', `/api/portal/${portal}/sync`, { password: 'PasswordDiProva1' });
   assert.deepEqual([refused.status, started], [400, []]);
   assert.match(String(refused.body.error), /Accedi prima al portale con le tue credenziali/);
   const own = await call(to, 'PUT', `/api/portal/${portal}/account`, { username: 'agente.riceve', password: 'PasswordDiProva1', savePassword: true, autoSync: true });
   assert.equal(own.status, 200);
-  assert.deepEqual([account(to)?.username, account(to)?.auto_sync, linked(), step()], ['agente.riceve', 1, [true], 'fatto']);
+  assert.deepEqual([account(to)?.username, account(to)?.auto_sync, linked()], ['agente.riceve', 1, [true]]);
   assert.equal((await call(to, 'POST', `/api/portal/${portal}/sync`, {})).status, 202);
   assert.deepEqual(started, [`${to}:${portal}`]);
 });

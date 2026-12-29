@@ -4,12 +4,13 @@ import { api, can, fieldErrorOf, type FieldError } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { ViesCheck } from '../../components/records/ViesCheck';
 import { Checkbox, Button, choiceClass, Field, fieldErrorClass, IconButton, InfoTip, Input, Select, SidePanel, useFormSnapshot, usePanelClose, useToast } from '../../components/ui';
+import { usePortal } from '../../context/PortalContext';
 import { useMandateData, type Agency, type Mandate } from './data';
 import { EXAMPLE } from '../../lib/examples';
 import { tr } from '../../i18n';
 
 /** Selettore fornitore con inserimento di un fornitore nuovo (disponibile a tutti gli utenti). */
-function SupplierPicker({ value, onChange, error }: { value: string; onChange: (v: string) => void; error?: string }) {
+function SupplierPicker({ value, current, onChange, error }: { value: string; /** Fornitore già scelto: resta in elenco anche se ora è nascosto */ current?: { id: number | null; name: string | null }; onChange: (v: string) => void; error?: string }) {
   const { supplierChoices, addSupplier } = useMandateData();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
@@ -38,6 +39,7 @@ function SupplierPicker({ value, onChange, error }: { value: string; onChange: (
     <div className="flex gap-1">
       <Select required value={value} onChange={(e) => onChange(e.target.value)} aria-label={tr('Fornitore')} aria-invalid={error ? true : undefined} aria-describedby={error ? 'mandate-supplier-error' : undefined} className={error ? fieldErrorClass : ''}>
         <option value="">{tr('— scegli —')}</option>
+        {current?.id && !supplierChoices.some((s) => s.id === current.id) && <option value={current.id}>{current.name}</option>}
         {supplierChoices.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
       </Select>
       <Button onClick={() => setAdding(true)} title={tr('Fornitore non in elenco')} className="whitespace-nowrap">{tr('+ Nuovo')}</Button>
@@ -92,7 +94,12 @@ export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () =>
   const agencyErr = err?.field === 'agencyId' ? err.text : '';
   const supplierErr = err?.field === 'supplierId' ? err.text : '';
   // Fornitori a cui legare un codice: quelli dell'agenzia (tutti se non indicati); nel mandato diretto il codice vale per il fornitore
-  const codeSuppliers = f.kind === 'AGENZIA' ? (agency?.suppliers.length ? agency.suppliers : supplierChoices) : [];
+  const codeSuppliers = f.kind === 'AGENZIA' ? (agency && !agency.anySupplier ? agency.suppliers : supplierChoices) : [];
+  /** Le scelte di una riga: un fornitore già salvato e ora nascosto resta scritto con il suo nome. */
+  const rowSuppliers = (id: string) => {
+    const saved = id && !codeSuppliers.some((s) => String(s.id) === id) ? [...(m?.codes ?? []), ...(m?.levels ?? [])].find((x) => String(x.supplierId) === id) : undefined;
+    return saved?.supplierName ? [...codeSuppliers, { id: Number(id), name: saved.supplierName }] : codeSuppliers;
+  };
   // Con un portale che manda i dati gli importi arrivano da lì: il livello non serve
   const portal = agencyKind ? portals.find((p) => p.id === agency?.portalId) : undefined;
   const manual = !portal;
@@ -144,13 +151,13 @@ export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () =>
               {agencyErr && <p id="mandate-agency-error" role="alert" className="mt-1 text-xs text-rose-700 font-medium">{agencyErr}</p>}
               {agency && (
                 <div className="mt-1 font-normal text-muted">
-                  {tr('Fornitori: {{v}}{{v2}}', { v: agency.suppliers.length ? agency.suppliers.map((s) => s.name).join(', ') : tr('non indicati (tutti selezionabili)'), v2: agency.portalName ? tr(' · Portale: {{portalName}}', { portalName: agency.portalName }) : '' })}
+                  {tr('Fornitori: {{v}}{{v2}}', { v: agency.suppliers.length ? agency.suppliers.map((s) => s.name).join(', ') : agency.anySupplier ? tr('non indicati (tutti selezionabili)') : '—', v2: agency.portalName ? tr(' · Portale: {{portalName}}', { portalName: agency.portalName }) : '' })}
                 </div>
               )}
             </div>
           ) : (
             <div className="col-span-2 font-semibold text-slate-600">{tr('Fornitore')}
-              <div className="mt-1 font-normal"><SupplierPicker value={f.supplierId} onChange={(v) => setF({ ...f, supplierId: v })} error={supplierErr} /></div>
+              <div className="mt-1 font-normal"><SupplierPicker value={f.supplierId} current={m ? { id: m.supplierId, name: m.supplierName } : undefined} onChange={(v) => setF({ ...f, supplierId: v })} error={supplierErr} /></div>
               {supplierErr && <p id="mandate-supplier-error" role="alert" className="mt-1 text-xs text-rose-700 font-medium">{supplierErr}</p>}
             </div>
           )}
@@ -163,7 +170,7 @@ export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () =>
                   {f.kind === 'AGENZIA' && (
                     <Select value={c.supplierId} onChange={(e) => setCode(i, { supplierId: e.target.value })} aria-label={tr('Fornitore del codice {{i}}', { i: i + 1 })} className="flex-1 min-w-0">
                       <option value="">{tr('Tutti i fornitori del mandato')}</option>
-                      {codeSuppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                      {rowSuppliers(c.supplierId).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                     </Select>
                   )}
                   <IconButton onClick={() => setCodes((p) => p.filter((_, j) => j !== i))} label={tr('Togli il codice {{i}}', { i: i + 1 })} outlined danger><Trash2 className="w-3.5 h-3.5 text-rose-700" /></IconButton>
@@ -182,7 +189,7 @@ export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () =>
                     {agencyKind && (
                       <Select value={l.supplierId} onChange={(e) => setLevel(i, { supplierId: e.target.value })} aria-label={tr('Fornitore del livello {{i}}', { i: i + 1 })} className="flex-1 min-w-[9rem]">
                         <option value="">{tr('Tutti i fornitori del mandato')}</option>
-                        {codeSuppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                        {rowSuppliers(l.supplierId).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                       </Select>
                     )}
                     <span>{tr('dal')}</span>
@@ -215,6 +222,7 @@ export function AgencyPanel({ a, onClose, onSaved }: { a: Agency | null; onClose
   const { user } = useAuth();
   const canAll = can(user, 'mandates.manage');
   const { supplierChoices, addSupplier, portals, reload } = useMandateData();
+  const { hasPortals } = usePortal();
   const toast = useToast();
   const [f, setF] = useState({
     name: a?.name || '', partitaIva: a?.partitaIva || '', referente: a?.referente || '', email: a?.email || '', telefono: a?.telefono || '', website: a?.website || '',
@@ -282,12 +290,12 @@ export function AgencyPanel({ a, onClose, onSaved }: { a: Agency | null; onClose
           </div>
           {err?.field === 'supplier' && <p role="alert" className="mt-1 text-rose-700 font-medium">{err.text}</p>}
         </div>
-        <Field className="col-span-2" label={tr('Portale')} hint={canAll ? undefined : tr('Il collegamento al portale lo imposta l\'amministrazione.')}>
+        {hasPortals && <Field className="col-span-2" label={tr('Portale')} hint={canAll ? undefined : tr('Il collegamento al portale lo imposta l\'amministrazione.')}>
           <Select disabled={!canAll} value={f.portalId} onChange={(e) => setF({ ...f, portalId: e.target.value })}>
             <option value="">{tr('Nessun portale (pratiche gestite a mano)')}</option>
             {portals.map((p) => <option key={p.id} value={p.id}>{p.name}{p.active ? '' : tr(' (non attivo)')}</option>)}
           </Select>
-        </Field>
+        </Field>}
         <div>
           <Field label={tr('Partita IVA')} error={errOf('partitaIva')}><Input placeholder={EXAMPLE.partitaIva} value={f.partitaIva} onChange={(e) => setF({ ...f, partitaIva: e.target.value })} /></Field>
           {f.partitaIva.trim() && <ViesCheck value={f.partitaIva} />}

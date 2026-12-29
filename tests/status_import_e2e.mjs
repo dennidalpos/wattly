@@ -352,8 +352,7 @@ try {
   check(page.totals.inLavorazione === 3 && same(page.unknownStates, [{ stato: 'Stato misterioso', righe: 1 }]) && page.reversals.length === 4 && page.reversals.every((r) => r.importo > 0 && r.cliente),
     'storni: elenco con importi positivi, stato non riconosciuto segnalato e contato in lavorazione', JSON.stringify(page));
   check((await uno.s.call('GET', '/api/portal/commissions')).body.unknownStates.length === 0, 'stati non riconosciuti: ogni agente vede solo i suoi');
-  const inPortal = (await T.call('GET', '/api/portal/contracts?group=storno')).body;
-  check(inPortal.counts.storno === 2 && inPortal.rows.length === 2, 'righe del portale: gruppo Storni', JSON.stringify(inPortal.counts));
+  check((await T.call('GET', '/api/portal/contracts')).body.rows.length === 0, 'senza un modulo le righe lette contano, ma non si elencano');
   const csvOut = await T.call('GET', '/api/io/export/csv');
   check(String(csvOut.body).includes('"Storno";"Data_Storno"') && String(csvOut.body).includes(`"100";"${today}"`), 'storni: nell\'esportazione', String(csvOut.body).slice(0, 400));
   await put(manual.id, { status: 'PAGATO' });

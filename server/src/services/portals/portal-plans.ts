@@ -19,7 +19,7 @@ interface PortalPlanRow {
 
 /**
  * Piani scaricati dal portale, senza le voci che il connettore dice di non mostrare: restano nel database con il loro PDF.
- * Il connettore del portale valuta insieme tutte le voci di un gestore; senza connettore, o se dà un errore, si mostra tutto.
+ * Il connettore del portale valuta insieme tutte le voci di un gestore; se dà un errore si mostrano tutte. Senza connettore il portale è nascosto, e con lui i piani.
  */
 export function portalPlansOf(userId: number, connectorOf: (adapter: string) => Pick<PortalConnector, 'hiddenPlans'> | undefined): PortalPlanRow[] {
   const rows = sqlite
@@ -38,7 +38,8 @@ export function portalPlansOf(userId: number, connectorOf: (adapter: string) => 
   const hidden = new Set<number>();
   for (const group of groups.values()) {
     const connector = connectorOf(group[0].adapter);
-    if (!connector?.hiddenPlans) continue;
+    if (!connector) { for (const r of group) hidden.add(r.id); continue; }
+    if (!connector.hiddenPlans) continue;
     try {
       const flags = connector.hiddenPlans(group.map(({ tipologia, offerta }) => ({ tipologia, offerta })));
       group.forEach((r, i) => { if (flags[i] === true) hidden.add(r.id); });

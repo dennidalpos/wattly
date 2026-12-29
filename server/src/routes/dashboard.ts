@@ -5,6 +5,7 @@ import { can, canAccessAll, requireAuth, type AuthUser } from '../middleware/aut
 import { endingMandates, endingRecordFiles } from '../services/suppliers/supplier-info.js';
 import { getSettings } from '../services/system/settings.js';
 import { contractFilter, contractOrigin, documentFilter, portalRowFilter, portalRowOrigin, scopeOf, visibleClient, visibleContract, type Scope } from '../services/clients/data-scope.js';
+import { visibleDocument, visiblePortal } from '../services/modules/module-scope.js';
 import { issueGroups } from '../services/clients/issues.js';
 import { commissionSummary, heldRows } from '../services/contracts/commissions.js';
 import { localDay } from '../../../shared/src/local-day.js';
@@ -88,7 +89,7 @@ dashboardRouter.get('/', (req, res) => {
   // 5B.4 — CTE della Modulistica: stato calcolato sulla data di scadenza (non sul valore salvato al sync)
   const cte = sqlite.prepare(
     `SELECT SUM(expiry_date < ?) as expired, SUM(expiry_date >= ? AND expiry_date <= ?) as expiring, SUM(expiry_date > ?) as valid, COUNT(*) as total
-     FROM modulistica_items WHERE category = 'CTE' AND removed_at IS NULL AND expiry_date IS NOT NULL AND expiry_date <> ''${documentFilter(scope, user)}`
+     FROM modulistica_items WHERE category = 'CTE' AND removed_at IS NULL AND expiry_date IS NOT NULL AND expiry_date <> '' AND ${visibleDocument()}${documentFilter(scope, user)}`
   ).get(today, today, in30, in30) as { expired: number | null; expiring: number | null; valid: number | null; total: number };
 
   res.json({
@@ -121,6 +122,8 @@ dashboardRouter.get('/', (req, res) => {
  */
 const PORTAL_ROWS = `WITH ${heldRows('NOT portal_is_pay(pc.tipologia)')}`;
 const ownRows = (all: boolean) => (all ? ' AND pc.conta' : ' AND pc.user_id = ?');
+/** Con il modulo spento le righe del suo portale non si vedono; quelle con una pratica restano come pratica, con il suo stato. */
+const PORTAL_ON = `EXISTS (SELECT 1 FROM portals vp WHERE vp.id = pc.portal_id AND ${visiblePortal('vp')})`;
 
 /** Pratiche KO da gestire (recenti dal portale e tutte quelle del gestionale) e forniture da ricontattare: Oggi e contatori del menu. */
 export function toHandle(user: AuthUser, scope: Scope) {
@@ -140,7 +143,7 @@ export function toHandle(user: AuthUser, scope: Scope) {
        FROM lette pc
        -- Uno storno senza pratica è solo sul portale; con la pratica, quella è già KO
        WHERE (portal_group(pc.stato) = 'ko' OR (portal_group(pc.stato) = 'storno' AND pc.contract_id IS NULL))
-         AND (COALESCE(pc.data_contratto, '') >= ? OR COALESCE(pc.status_changed_at, '') >= ?)${ownRows(all)}
+         AND (COALESCE(pc.data_contratto, '') >= ? OR COALESCE(pc.status_changed_at, '') >= ?)${ownRows(all)} AND ${PORTAL_ON}
        ORDER BY COALESCE(pc.status_changed_at, pc.data_contratto) DESC`
     )
     .all(ago120, ago7, ...args) as Array<{ contractId: number | null; origin: string; stato: string }>;
@@ -199,7 +202,7 @@ dashboardRouter.get('/today', (req, res) => {
       `${PORTAL_ROWS}
        SELECT pc.id, ${visibleClient(user)} as clientId, pc.ragione_sociale as cliente, pc.gestore, pc.tipologia, pc.previous_stato as da, pc.stato as a, pc.status_changed_at as quando, ${portalRowOrigin('pc')} as origin
        FROM lette pc
-       WHERE pc.previous_stato IS NOT NULL AND pc.status_changed_at >= ?${ownRows(all)}${portalRowFilter(scope)}
+       WHERE pc.previous_stato IS NOT NULL AND pc.status_changed_at >= ?${ownRows(all)} AND (${PORTAL_ON} OR ${visibleContract(user)} IS NOT NULL)${portalRowFilter(scope)}
        ORDER BY pc.status_changed_at DESC LIMIT 30`
     )
     .all(ago7, ...args);
@@ -227,13 +230,13 @@ dashboardRouter.get('/today', (req, res) => {
   // 5. Pratiche ancora aperte sul portale
   const open = sqlite
     .prepare(
-      `${PORTAL_ROWS} SELECT COUNT(*) as n FROM lette pc WHERE portal_group(pc.stato) = 'lavorazione'${ownRows(all)}${portalRowFilter(scope)}`
+      `${PORTAL_ROWS} SELECT COUNT(*) as n FROM lette pc WHERE portal_group(pc.stato) = 'lavorazione'${ownRows(all)} AND ${PORTAL_ON}${portalRowFilter(scope)}`
     )
     .get(...args) as { n: number };
 
   const cte = sqlite
     .prepare(
-      `SELECT COUNT(*) as n FROM modulistica_items WHERE category = 'CTE' AND removed_at IS NULL AND expiry_date IS NOT NULL AND expiry_date >= ? AND expiry_date <= ?${documentFilter(scope, user)}`
+      `SELECT COUNT(*) as n FROM modulistica_items WHERE category = 'CTE' AND removed_at IS NULL AND expiry_date IS NOT NULL AND expiry_date >= ? AND expiry_date <= ? AND ${visibleDocument()}${documentFilter(scope, user)}`
     )
     .get(today, in30) as { n: number };
 

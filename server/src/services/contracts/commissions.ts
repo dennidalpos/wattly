@@ -257,7 +257,7 @@ export function portalTotals(agentId: number | null, scope: Scope = null): Porta
                 WHEN LOWER(pc.tipologia) LIKE '%power%' OR LOWER(pc.tipologia) LIKE '%luce%' THEN 'luce'
                 ELSE 'altro' END as tipo
          FROM portal_contracts pc JOIN portals p ON p.id = pc.portal_id
-         WHERE COALESCE(portal_group(pc.stato), '') NOT IN ('ko', 'storno') ${agentId === null ? '' : 'AND pc.user_id = ?'}${portalRowFilter(scope)}
+         WHERE COALESCE(portal_group(pc.stato), '') NOT IN ('ko', 'storno') ${agentId === null ? '' : 'AND pc.user_id = ?'}${portalRowFilter(scope)} AND ${visiblePortal('p')}
        )
        SELECT portale, ROUND(TOTAL(importo) FILTER (WHERE NOT arch), 2) as importo, COUNT(*) FILTER (WHERE NOT arch) as contratti,
          ROUND(TOTAL(importo) FILTER (WHERE NOT arch AND tipo IN ('luce', 'gas')), 2) as energiaImporto,

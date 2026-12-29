@@ -8,6 +8,7 @@ import { ColumnPicker } from '../components/ui/ColumnPicker';
 import { Menu, MenuItem, Notice, Checkbox, Button, DataTable, Field, IconButton, Input, SearchInput, Select, SidePanel, Textarea, useDataTable, useFormSnapshot, useToast, type DataColumn, CardHeader, cardClass, LoadError, PageSkeleton } from '../components/ui';
 import { useConfirm } from '../components/ui/ConfirmDialog';
 import { countClients, countContracts, countMandates } from '../lib/format';
+import { usePortal } from '../context/PortalContext';
 import { tr } from '../i18n';
 import { channelLabel } from '../components/records/StatusBadge';
 
@@ -303,6 +304,7 @@ interface RolesData { roles: RoleRow[]; permissions: PermissionDef[]; canEdit: b
 
 /** Impostazioni → Ruoli e permessi. */
 export function RolesPage() {
+  const { hasPortals } = usePortal();
   const [data, setData] = useState<RolesData | null>(null);
   const [error, setError] = useState('');
   const load = () => {
@@ -313,7 +315,7 @@ export function RolesPage() {
   if (!data) return <PageSkeleton />;
   return (
     <div className="space-y-3">
-      <p className="text-xs text-muted">{tr('Senza permessi un ruolo vede e gestisce solo i propri clienti, mandati e collegamenti al portale. L\'Amministratore li ha sempre tutti.')}</p>
+      <p className="text-xs text-muted">{hasPortals ? tr('Senza permessi un ruolo vede e gestisce solo i propri clienti, mandati e collegamenti al portale. L\'Amministratore li ha sempre tutti.') : tr('Senza permessi un ruolo vede e gestisce solo i propri clienti e mandati. L\'Amministratore li ha sempre tutti.')}</p>
       {!data.canEdit && <Notice>{tr('Puoi consultare i ruoli ma non cambiarli: solo un Amministratore li crea, li modifica e li elimina.')}</Notice>}
       <RolesSection roles={data.roles} permissions={data.permissions} canEdit={data.canEdit} onChanged={load} />
     </div>
@@ -322,6 +324,7 @@ export function RolesPage() {
 
 /** Impostazioni → Utenti. */
 export function UsersAdminPage() {
+  const { hasPortals } = usePortal();
   const confirm = useConfirm();
   const { user: me } = useAuth();
   const [users, setUsers] = useState<UserRow[]>([]);
@@ -383,7 +386,7 @@ export function UsersAdminPage() {
 
 
   const removeUser = async (u: UserRow) => {
-    if (!(await confirm({ title: tr('Eliminare l\'utente {{fullName}}?', { fullName: u.fullName }), message: tr('Vengono eliminati anche i suoi mandati, i loro documenti e il collegamento al portale. Con clienti o pratiche ancora suoi non si elimina: prima passali a un altro utente.'), confirmLabel: tr('Elimina'), danger: true }))) return;
+    if (!(await confirm({ title: tr('Eliminare l\'utente {{fullName}}?', { fullName: u.fullName }), message: hasPortals ? tr('Vengono eliminati anche i suoi mandati, i loro documenti e il collegamento al portale. Con clienti o pratiche ancora suoi non si elimina: prima passali a un altro utente.') : tr('Vengono eliminati anche i suoi mandati, i loro documenti e i suoi accessi salvati. Con clienti o pratiche ancora suoi non si elimina: prima passali a un altro utente.'), confirmLabel: tr('Elimina'), danger: true }))) return;
     try {
       await api(`/api/users/${u.id}`, { method: 'DELETE' });
       flash(tr('Utente eliminato.'));
@@ -435,7 +438,7 @@ export function UsersAdminPage() {
     },
     { key: 'portfolio', label: tr('Portafoglio'), className: 'text-slate-600', sortValue: (u) => u.clients ?? 0, render: (u) => [countClients(u.clients ?? 0), countContracts(u.contracts ?? 0), countMandates(u.mandates ?? 0)].join(', ') },
     // Nascosta all'inizio: con i pulsanti della riga la tabella sta nello schermo senza scorrere di lato
-    { key: 'portal', label: tr('Portale'), defaultVisible: false, className: 'text-slate-600', sortValue: (u) => u.lastPortalSync || '', render: (u) => (u.portalAccounts ? tr('collegato · {{lastPortalSync}}', { lastPortalSync: fmtDateTime(u.lastPortalSync) }) : '—') },
+    ...(hasPortals ? [{ key: 'portal' as const, label: tr('Portale'), defaultVisible: false, className: 'text-slate-600', sortValue: (u: UserRow) => u.lastPortalSync || '', render: (u: UserRow) => (u.portalAccounts ? tr('collegato · {{lastPortalSync}}', { lastPortalSync: fmtDateTime(u.lastPortalSync) }) : '—') }] : []),
     {
       key: 'status', label: tr('Stato'), sortValue: (u) => (u.active ? 0 : 1),
       render: (u) => (
@@ -496,7 +499,7 @@ export function UsersAdminPage() {
           <div className={`${cardClass} overflow-hidden`}>
             <CardHeader
               title={tr('Utenti del gestionale')}
-              info={tr('Cosa vede e può fare un utente dipende dal ruolo. I codici agente si inseriscono in Mandati e portali → Mandati; il portale lo collega ciascun agente.')}
+              info={hasPortals ? tr('Cosa vede e può fare un utente dipende dal ruolo. I codici agente si inseriscono in Mandati e portali → Mandati; il portale lo collega ciascun agente.') : tr('Cosa vede e può fare un utente dipende dal ruolo. I codici agente si inseriscono in Mandati → Mandati.')}
               actions={
                 <>
                   <SearchInput label={tr('Cerca per nome, username, C.F., codice…')} className="w-72 max-w-full" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr('Cerca per nome, username, C.F., codice…')} />

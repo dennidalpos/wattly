@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Checkbox, Button, CardHeader, cardClass, Input, LoadError, PageSkeleton, Select, useToast } from '../../components/ui';
 import { countClients, countContracts } from '../../lib/format';
+import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
 
 interface TransferUser { id: number; fullName: string; active: boolean; clients: number; mandates: number; portalAccounts: number }
@@ -14,6 +15,7 @@ export function TransfersPage() {
   const confirm = useConfirm();
   const toast = useToast();
   const { user: me } = useAuth();
+  const { hasPortals } = usePortal();
   /** Chi non vede tutti i clienti può cedere solo i propri (regola del server) */
   const all = can(me, 'clients.all');
   const [searchParams] = useSearchParams();
@@ -41,16 +43,16 @@ export function TransfersPage() {
     if (!transfer.from || !transfer.to) return;
     const from = users.find((u) => u.id === Number(transfer.from));
     const to = users.find((u) => u.id === Number(transfer.to));
-    const what = transfer.includeMandates ? tr('tutti i clienti, le pratiche, i mandati e i collegamenti al portale') : tr('tutti i clienti e le pratiche');
+    const what = !transfer.includeMandates ? tr('tutti i clienti e le pratiche') : hasPortals ? tr('tutti i clienti, le pratiche, i mandati e i collegamenti al portale') : tr('tutti i clienti, le pratiche e i mandati');
     if (!(await confirm({
       title: tr('Spostare {{what}} di {{fullName}} a {{fullName2}}?', { what, fullName: from?.fullName, fullName2: to?.fullName }),
-      message: transfer.includeMandates && tr('Nome utente e password del portale non passano: {{fullName}} dovrà accedere con i suoi in Mandati e portali → I miei accessi.', { fullName: to?.fullName })
+      message: transfer.includeMandates && hasPortals && tr('Nome utente e password del portale non passano: {{fullName}} dovrà accedere con i suoi in Mandati e portali → I miei accessi.', { fullName: to?.fullName })
     }))) return;
     try {
       const r = await api<{ clients: number; contracts: number; mandates: number; portalAccounts: number }>(`/api/users/${transfer.to}/transfer-portfolio`, {
         method: 'POST', body: JSON.stringify({ fromUserId: Number(transfer.from), includeMandates: transfer.includeMandates })
       });
-      flash(tr('Trasferiti: {{clients}}, {{contracts}}{{v}}.', { clients: countClients(r.clients), contracts: countContracts(r.contracts), v: transfer.includeMandates ? tr(', {{mandates}} mandati e {{portalAccounts}} collegamenti al portale', { mandates: r.mandates, portalAccounts: r.portalAccounts }) : '' }));
+      flash(tr('Trasferiti: {{clients}}, {{contracts}}{{v}}.', { clients: countClients(r.clients), contracts: countContracts(r.contracts), v: !transfer.includeMandates ? '' : hasPortals ? tr(', {{mandates}} mandati e {{portalAccounts}} collegamenti al portale', { mandates: r.mandates, portalAccounts: r.portalAccounts }) : tr(', {{mandates}} mandati', { mandates: r.mandates }) }));
       setTransfer({ from: '', to: '', includeMandates: false });
       await load();
     } catch (e2) { flash((e2 as Error).message, true); }
@@ -85,7 +87,7 @@ export function TransfersPage() {
             </Select>
           </div>
           <Checkbox checked={transfer.includeMandates} onChange={(e) => setTransfer({ ...transfer, includeMandates: e.target.checked })} className="items-start">
-            <span>{tr('Anche mandati, codici, piani provvigionali, collegamenti e dati del portale. Non quando un agente lascia il team.')}</span>
+            <span>{hasPortals ? tr('Anche mandati, codici, piani provvigionali, collegamenti e dati del portale. Non quando un agente lascia il team.') : tr('Anche mandati, codici, piani provvigionali e accessi salvati. Non quando un agente lascia il team.')}</span>
           </Checkbox>
           <Button type="submit">{tr('Trasferisci')}</Button>
         </div>

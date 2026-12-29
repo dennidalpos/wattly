@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useMenuCounts } from '../../context/MenuCounts';
+import { usePortal } from '../../context/PortalContext';
 import { Button, Notice } from '../ui';
 import { tr } from '../../i18n';
 
@@ -9,7 +10,9 @@ import { tr } from '../../i18n';
  */
 export function ReversalNotice({ onOpen }: { onOpen?: () => void }) {
   const n = useMenuCounts()?.koReversals;
-  if (!n) return null;
+  const { hasPortals } = usePortal();
+  // Senza il portale la loro pagina non c'è
+  if (!n || !hasPortals) return null;
   return (
     <Notice tone="warning">
       {n === 1 ? tr('Tra le pratiche KO c\'è 1 storno solo sul portale.') : tr('Tra le pratiche KO ci sono {{n}} storni solo sul portale.', { n })}{' '}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, AUTOMATICS_RESUMED_EVENT } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
 import { fmtDateTime } from '../../lib/format';
 import { Button, Notice, useToast } from '../ui';
@@ -13,6 +14,7 @@ interface Outcome {
 /** Com'è andato l'ultimo ripristino, su ogni pagina finché un amministratore non dice di averlo letto: solo allora ripartono avvisi e letture. */
 export function RestoreOutcomeNotice() {
   const { user } = useAuth();
+  const { hasPortals } = usePortal();
   const [state, setState] = useState<{ last: Outcome | null; waiting: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
@@ -41,11 +43,11 @@ export function RestoreOutcomeNotice() {
         {last.ok && last.safety && <li>{tr('Per tornare indietro ripristina {{safety}}, la copia fatta appena prima: è nella cartella impostata per le copie di sicurezza.', { safety: last.safety })}</li>}
         {last.ok && <li>{tr('Anche il registro delle attività è quello della copia: ciò che è stato fatto dopo è nella copia fatta appena prima.')}</li>}
         {last.reason && <li>{tr('Motivo: {{reason}}', { reason: last.reason })}</li>}
-        {last.ok && last.passwords === 'unreadable' && <li>{tr('Le password salvate dei portali e della posta non si leggono, perché manca la loro chiave: vanno inserite di nuovo.')}</li>}
+        {last.ok && last.passwords === 'unreadable' && <li>{hasPortals ? tr('Le password salvate dei portali e della posta non si leggono, perché manca la loro chiave: vanno inserite di nuovo.') : tr('Le password salvate non si leggono, perché manca la loro chiave: vanno inserite di nuovo.')}</li>}
         {last.ok && last.modulesOff.length > 0 && <li>{tr('Moduli spenti perché non sono uguali a quelli accesi prima: {{names}}. Riaccendili in Impostazioni → Moduli solo se sai da dove arrivano.', { names: last.modulesOff.join(', ') })}</li>}
-        {state.waiting && <li>{tr('Gli avvisi email e le letture automatiche dei portali sono fermi: con i dati di qualche giorno fa manderebbero di nuovo avvisi già mandati. Ripartono con il pulsante qui sotto.')}</li>}
+        {state.waiting && <li>{hasPortals ? tr('Gli avvisi email e le letture automatiche dei portali sono fermi: con i dati di qualche giorno fa manderebbero di nuovo avvisi già mandati. Ripartono con il pulsante qui sotto.') : tr('Gli avvisi email sono fermi: con i dati di qualche giorno fa manderebbero di nuovo avvisi già mandati. Ripartono con il pulsante qui sotto.')}</li>}
       </ul>
-      <div className="mt-2"><Button size="sm" loading={busy} onClick={() => void read()}>{state.waiting ? tr('Ho letto: fai ripartire avvisi e letture') : tr('Ho letto')}</Button></div>
+      <div className="mt-2"><Button size="sm" loading={busy} onClick={() => void read()}>{!state.waiting ? tr('Ho letto') : hasPortals ? tr('Ho letto: fai ripartire avvisi e letture') : tr('Ho letto: fai ripartire gli avvisi')}</Button></div>
     </Notice>
   );
 }

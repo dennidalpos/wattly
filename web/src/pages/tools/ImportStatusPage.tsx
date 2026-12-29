@@ -5,6 +5,7 @@ import { api } from '../../api/client';
 import { StatusImportPanel } from '../../components/records/StatusImportPanel';
 import { Notice, buttonClass, CardHeader, cardClass, EmptyState, Field, LoadError, PageSkeleton, Select, useConfirmLeave } from '../../components/ui';
 import { affiliationName } from '../../lib/affiliations';
+import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
 
 /** `portalId`: portale letto da un modulo acceso, che legge anche il file. */
@@ -12,6 +13,7 @@ interface Source { key: string; name: string; portalId: number | null }
 
 /** Importa ed esporta → Aggiorna stati da file: aggiorna le pratiche già presenti dal file di un portale scaricato a mano. */
 export function ImportStatusPage() {
+  const { hasPortals } = usePortal();
   const [sources, setSources] = useState<Source[] | null>(null);
   const [loadErr, setLoadErr] = useState('');
   const [key, setKey] = useState('');
@@ -33,8 +35,8 @@ export function ImportStatusPage() {
   return (
     <div className={cardClass}>
       <CardHeader
-        title={tr('Stati delle pratiche da un file del portale')}
-        info={tr('Va bene l\'elenco delle pratiche scaricato da qualsiasi portale. Se il portale si aggiorna da solo, di solito non serve.')}
+        title={hasPortals ? tr('Stati delle pratiche da un file del portale') : tr('Stati delle pratiche da un file')}
+        info={hasPortals ? tr('Va bene l\'elenco delle pratiche scaricato da qualsiasi portale. Se il portale si aggiorna da solo, di solito non serve.') : tr('Va bene l\'elenco delle pratiche ricevuto o scaricato da chi le gestisce.')}
       />
       {sources.length === 0 ? (
         <EmptyState

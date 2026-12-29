@@ -77,9 +77,9 @@ try {
   const u = await A.call('POST', '/api/users', { username: 'mario', fullName: 'Mario Agente', password: 'Provvisoria1' });
   check(u.status === 201 && u.body.user.mustChangePassword === true, 'agent created with temporary password', JSON.stringify(u.body));
 
-  // No portal connector in the public project
+  // No module in the public project, so no portal
   const portals = await A.call('GET', '/api/portal');
-  check(portals.status === 200 && portals.body.connector === false, 'no portal connector installed');
+  check(portals.status === 200 && portals.body.portals.length === 0, 'no portal without a module');
 
   const admin = '/api/portal/admin/portals';
   const listed = async () => (await A.call('GET', admin)).body.portals;
@@ -89,22 +89,13 @@ try {
   const linkId = addDataPortal(DATA, { name: 'Vecchio CRM', adapter: 'solo-link' });
   const dataId = addDataPortal(DATA, { name: 'Portale Dati', config: { plansPage: '/piani-miei' } });
   const gone = [await A.call('POST', admin, crm), await A.call('DELETE', `${admin}/${dataId}`), await A.call('DELETE', `${admin}/${linkId}`)].map((x) => x.status);
-  check(gone.join() === '404,404,404' && (await listed()).map((p) => p.id).join() === String(dataId), 'portals are neither added nor deleted by hand', gone.join());
+  check(gone.join() === '404,404,404' && (await listed()).length === 0, 'portals are neither added nor deleted by hand, and without their module they are not listed', gone.join());
   const hidden = [(await A.call('GET', '/api/portal')).body.portals, (await A.call('GET', '/api/mandates/agencies')).body.portals].map((x) => x.map((p) => p.id).join());
   const refused = [await A.call('PUT', `${admin}/${linkId}`, crm), await A.call('PUT', `/api/portal/${linkId}/account`, { username: 'x', password: 'y' }), await A.call('POST', '/api/mandates/agencies', { name: 'Agenzia CRM', portalId: linkId })].map((x) => x.status);
-  check(hidden.join('|') === `${dataId}|${dataId}` && refused.join() === '404,404,400', 'old link-only portal: not listed, not edited, not chosen for an agency', JSON.stringify([hidden, refused]));
-  const edits = [];
-  for (const type of [{}, { adapter: 'solo-link' }]) {
-    const status = (await A.call('PUT', `${admin}/${dataId}`, { ...crm, name: 'Portale Dati Due', config: { plansPage: '/piani-miei' }, ...type })).status;
-    const now = (await listed()).find((p) => p.id === dataId);
-    edits.push(`${status} ${now?.adapter} ${now?.config.plansPage}`);
-  }
-  check(edits.every((e) => e === '200 filament-report /piani-miei'), 'portal saved: its type stays, whatever is asked', edits.join());
-  const badAddress = [];
-  for (const baseUrl of ['https://', 'javascript:alert(1)', 'crm.example.com']) badAddress.push(await A.call('PUT', `${admin}/${dataId}`, { ...crm, baseUrl }));
-  check(badAddress.every((x) => x.status === 400 && x.body.field === 'baseUrl'), 'portal address: only a full http/https one', JSON.stringify(badAddress.map((x) => x.body)));
-  const linking = await A.call('PUT', `/api/portal/${dataId}/account`, { username: 'x', password: 'y' });
-  check(linking.status === 501, 'portal account cannot be linked without a connector', `${linking.status} ${JSON.stringify(linking.body)}`);
+  check(hidden.join('|') === '|' && refused.join() === '404,404,400', 'old link-only portal: not listed, not edited, not chosen for an agency', JSON.stringify([hidden, refused]));
+  // How a portal in use is edited is in modules_e2e
+  const unread = [await A.call('PUT', `${admin}/${dataId}`, crm), await A.call('PUT', `/api/portal/${dataId}/account`, { username: 'x', password: 'y' }), await A.call('POST', `/api/portal/${dataId}/sync`, {}), await A.call('POST', '/api/mandates/agencies', { name: 'Agenzia Dati', portalId: dataId })];
+  check(unread.every((x) => x.status === 409 && x.body.error.includes('Impostazioni → Moduli')), 'portal without its module: not edited, linked, updated or chosen for an agency', JSON.stringify(unread.map((x) => [x.status, x.body])));
   const raw = new DatabaseSync(path.join(DATA, 'wattly.db'));
   raw.exec('PRAGMA busy_timeout = 5000;');
 
@@ -123,7 +114,7 @@ try {
   // An old link-only portal with downloaded rows keeps its agency, whose figures come from them: saving the agency does not detach it
   raw.prepare('UPDATE agencies SET portal_id = ? WHERE id = ?').run(linkId, withSite.id);
   const tied = await A.call('PUT', `/api/mandates/agencies/${withSite.id}`, { name: 'Agenzia Sito Due', portalId: linkId });
-  check(tied.status === 200 && tied.body.agency.portalId === linkId && tied.body.agency.portalName === null, 'agency of an old link-only portal: saved, still tied, portal not named', JSON.stringify(tied.body));
+  check(tied.status === 200 && raw.prepare('SELECT portal_id AS p FROM agencies WHERE id = ?').get(withSite.id).p === linkId && tied.body.agency.portalId === null && tied.body.agency.portalName === null, 'agency of an old link-only portal: saved, still tied, portal not named', JSON.stringify(tied.body));
   raw.exec('DELETE FROM agencies; DELETE FROM portals');
   raw.close();
 
@@ -215,7 +206,7 @@ try {
   await M.call('PUT', `/api/mandates/${agMandate.body.mandate.id}`, { notes: 'Nota riservata', codes: [{ code: 'SEGRETO-1' }], levels: [{ level: '9,9' }] });
   const choices = async (who, q = '') => (await who.call('GET', `/api/mandates/choices${q}`)).body.mandates;
   const seen = await choices(V, `?active=1&userId=${marioId}`);
-  check(seen.length === 1 && seen[0].id === agMandate.body.mandate.id && Object.keys(seen[0]).sort().join() === 'id,label,status,suppliers,userId,userName' && !/riservata|SEGRETO|9,9/.test(JSON.stringify(seen)),
+  check(seen.length === 1 && seen[0].id === agMandate.body.mandate.id && Object.keys(seen[0]).sort().join() === 'anySupplier,id,label,status,suppliers,userId,userName' && !/riservata|SEGRETO|9,9/.test(JSON.stringify(seen)),
     'whoever sees all clients: the agent\'s mandates with only what is needed to choose one', JSON.stringify(seen));
   check((await V.call('GET', `/api/mandates?userId=${marioId}`)).body.mandates.length === 0, 'whoever sees all clients: the full list is still only their own');
   const forLuigi = [await choices(L), await choices(L, `?userId=${marioId}`), await choices(L, '?userId=1&active=1')];

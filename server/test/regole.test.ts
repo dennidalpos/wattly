@@ -560,8 +560,12 @@ describe('database', () => {
       INSERT INTO supplier_module_rules VALUES (926, 'm-prova', '{}', '{}', 'x');
       INSERT INTO users (id, username, password_hash, full_name, role, created_at) VALUES (926, 'uno-26', 'x', 'Uno', 'agent', 'x'), (927, 'due-26', 'x', 'Due', 'agent', 'x'), (928, 'tre-26', 'x', 'Tre', 'agent', 'x');
       INSERT INTO user_preferences (user_id, pref_key, value_json, updated_at) VALUES (926, 'ui.startPage', '"/da-sanare"', 'x'), (927, 'ui.startPage', '"/pratiche/scadenze"', 'x'), (928, 'ui.startPage', '"/pratiche/contratti"', 'x'),
-        (926, 'filter.prova', '"/da-sanare"', 'x')`);
-    const tables = ['agencies', 'suppliers', 'portals', 'portal_contracts', 'supplier_module_rules', 'users', 'user_preferences'];
+        (926, 'filter.prova', '"/da-sanare"', 'x');
+      UPDATE agencies SET notes = 'Creata al collegamento del portale: completare ragione sociale e fornitori.' WHERE id = 930;
+      UPDATE agencies SET notes = 'Creata al collegamento del portale: chiamare Mario' WHERE id = 931;
+      INSERT INTO agent_mandates (id, user_id, kind, agency_id, status, notes, created_at, updated_at) VALUES (926, 926, 'AGENZIA', 930, 'ATTIVO', 'Creato al collegamento dell''account portale', 'x', 'x'), (927, 926, 'AGENZIA', 931, 'ATTIVO', 'Portale da chiedere', 'x', 'x');
+      UPDATE roles SET description = 'Vede e gestisce solo i propri clienti, mandati e collegamenti al portale.' WHERE slug = 'agent'`);
+    const tables = ['agencies', 'suppliers', 'portals', 'portal_contracts', 'supplier_module_rules', 'users', 'user_preferences', 'agent_mandates', 'roles'];
     const rows = () => new Map(tables.map((t) => [t, sqlite.prepare(`SELECT * FROM ${t} ORDER BY rowid`).all().map((r) => ({ ...r }))]));
     const before = rows();
     assert.deepEqual(checkSchema().map((i) => `${i.table}.${i.column}`).sort(), ['agencies.website', 'portals.module_id', 'suppliers.module_id']);
@@ -570,14 +574,17 @@ describe('database', () => {
     const sites: Record<number, object> = { 926: { website: 'https://crm.example.com/area', portal_id: null }, 927: { website: 'https://crm.example.com/area', portal_id: null }, 928: { portal_id: null }, 929: { website: 'https://ex.example.com' } };
     const starts: Record<number, string> = { 926: '"/clienti/da-sistemare"', 928: '"/pratiche"' };
     const expected: Record<string, (r: Record<string, unknown>) => object> = {
-      agencies: (r) => ({ ...r, website: null, ...sites[Number(r.id)] }),
+      agencies: (r) => ({ ...r, website: null, ...sites[Number(r.id)], ...(r.id === 930 ? { notes: 'Creata al primo accesso: completare ragione sociale e fornitori.' } : {}) }),
+      // I testi scritti dal programma perdono la parola «portale»; quelli delle persone restano come sono
+      agent_mandates: (r) => (r.id === 926 ? { ...r, notes: 'Creato al primo accesso' } : r),
+      roles: (r) => (r.slug === 'agent' ? { ...r, description: 'Vede e gestisce solo i propri clienti e mandati.' } : r),
       suppliers: (r) => ({ ...r, module_id: r.id === 926 ? 'm-prova' : null }),
       portals: (r) => ({ ...r, module_id: r.id === 929 ? 'm-prova' : null }),
       user_preferences: (r) => (r.pref_key === 'ui.startPage' && starts[Number(r.user_id)] ? { ...r, value_json: starts[Number(r.user_id)] } : r)
     };
     const after = rows();
     for (const t of tables) assert.deepEqual(after.get(t), before.get(t)!.map(expected[t] ?? ((r) => r)), t);
-    sqlite.exec(`DELETE FROM portal_contracts WHERE portal_id = 928; DELETE FROM agencies WHERE id BETWEEN 926 AND 931; DELETE FROM portals WHERE id BETWEEN 926 AND 930;
+    sqlite.exec(`DELETE FROM portal_contracts WHERE portal_id = 928; DELETE FROM agent_mandates WHERE id IN (926, 927); DELETE FROM agencies WHERE id BETWEEN 926 AND 931; DELETE FROM portals WHERE id BETWEEN 926 AND 930;
       DELETE FROM suppliers WHERE id IN (926, 927); DELETE FROM users WHERE id IN (926, 927, 928); DELETE FROM modules WHERE id = 'm-prova'`);
   });
   test('migrazione 20: righe del portale da controllare, nessuna tra quelle già lette', async () => {
@@ -1196,7 +1203,7 @@ describe('piani del portale', () => {
     };
     assert.equal(offers({ hiddenPlans }), 'A2|B1|G1', 'vuote e sconosciute visibili');
     assert.deepEqual(calls.sort(), ['A1+A2', 'A3', 'B1', 'G1'], 'valutate per portale e gestore');
-    assert.equal(offers(undefined), 'A1|A2|A3|B1|G1', 'senza il modulo del portale si vede tutto');
+    assert.equal(offers(undefined), '', 'senza il modulo del portale non si vede niente, e niente si perde');
     assert.equal(offers({}), 'A1|A2|A3|B1|G1', 'connettore che non nasconde nulla');
     assert.equal(offers({ hiddenPlans: () => [] }), 'A1|A2|A3|B1|G1', 'risposta incompleta: la voce resta visibile');
     assert.equal(offers({ hiddenPlans: () => { throw new Error('modulo rotto'); } }), 'A1|A2|A3|B1|G1', 'errore del connettore: si vede tutto');

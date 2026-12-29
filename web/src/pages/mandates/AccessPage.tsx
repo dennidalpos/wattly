@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { fmtDateTime, syncResultText, type PortalInfo, usePortal } from '../../context/PortalContext';
 import { PausedNotice } from '../../components/layout/RestoreOutcomeNotice';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
-import { Checkbox, Button, buttonClass, EmptyState, Field, Input, Notice, useToast, useUnsavedChanges, CardHeader, cardClass } from '../../components/ui';
+import { Checkbox, Button, buttonClass, Field, Input, Notice, useToast, useUnsavedChanges, CardHeader, cardClass } from '../../components/ui';
 import { useMandateData } from './data';
 import { isWebAddress } from '@shared/validators';
 import { messageToEnglish } from '@shared/messages-en';
@@ -38,8 +38,7 @@ function SyncStrip({ p, onCredentials }: { p: PortalInfo; onCredentials: () => v
       : acc.lastSyncStatus === 'partial' ? [AlertTriangle, 'text-amber-700'] as const
         : acc.lastSyncStatus ? [AlertTriangle, 'text-rose-700'] as const
           : [RefreshCw, 'text-muted'] as const), syncResultText(acc.lastSyncStatus)] as const;
-  const next = !p.moduleOn ? tr('fermo, manca il modulo')
-    : !isWebAddress(p.baseUrl) ? tr('fermo, manca l\'indirizzo')
+  const next = !isWebAddress(p.baseUrl) ? tr('fermo, manca l\'indirizzo')
     : !p.schedule.enabled ? tr('spento per questo portale')
     : !acc.hasSavedPassword ? tr('serve la password salvata')
       : !acc.autoSync ? tr('spento per il tuo accesso')
@@ -60,7 +59,7 @@ function SyncStrip({ p, onCredentials }: { p: PortalInfo; onCredentials: () => v
           <Button type="submit" variant="primary" loading={starting}>{tr('Avvia')}</Button>
         </form>
       ) : (
-        <Button variant="primary" onClick={() => void start()} loading={starting || running} disabled={!p.moduleOn || !isWebAddress(p.baseUrl)} icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />} aria-label={tr('Aggiorna ora {{name}}', { name: p.name })} title={tr('Scarica stati pratiche, provvigioni e modulistica aggiornati dal portale')}>
+        <Button variant="primary" onClick={() => void start()} loading={starting || running} disabled={!isWebAddress(p.baseUrl)} icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />} aria-label={tr('Aggiorna ora {{name}}', { name: p.name })} title={tr('Scarica stati pratiche, provvigioni e modulistica aggiornati dal portale')}>
           {running ? tr('Aggiornamento…') : tr('Aggiorna ora')}
         </Button>
       )}
@@ -127,9 +126,8 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
   };
 
   const job = p.job;
-  const hasAddress = isWebAddress(p.baseUrl);
-  /** Si può entrare: c'è chi lo legge e dove */
-  const ready = p.moduleOn && hasAddress;
+  /** Senza indirizzo non si può entrare */
+  const ready = isWebAddress(p.baseUrl);
   const autoLabel = p.schedule.enabled
     ? tr('Aggiorna da solo ogni giorno dalle {{hour}}:00', { hour: String(p.schedule.hour).padStart(2, '0') })
     : tr('Aggiorna da solo ogni giorno (ora spento per questo portale)');
@@ -148,13 +146,9 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
       <div className="p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="text-muted">{usedBy}</span>
-          {hasAddress && <a href={p.baseUrl} target="_blank" rel="noreferrer" className={buttonClass('secondary', 'sm')}><ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Apri nel browser')}</a>}
+          {ready && <a href={p.baseUrl} target="_blank" rel="noreferrer" className={buttonClass('secondary', 'sm')}><ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Apri nel browser')}</a>}
         </div>
-        {!p.moduleOn && (
-          <Notice tone="warning">{tr('Il modulo che legge questo portale è spento, non installato o non funziona: i dati già letti restano, ma non si aggiornano.')}{' '}
-            {can(user, 'settings.manage') ? <Link to="/impostazioni/moduli" className="font-semibold underline">{tr('Apri i moduli')}</Link> : tr('Chiedi all\'amministratore.')}</Notice>
-        )}
-        {p.moduleOn && !hasAddress && (
+        {!ready && (
           <Notice tone="warning">{tr('L\'indirizzo di questo portale è ancora da inserire: finché manca non ci si può collegare.')}{' '}
             {can(user, 'settings.manage') ? <Link to="/impostazioni/moduli" className="font-semibold underline">{tr('Apri i moduli')}</Link> : tr('Chiedi all\'amministratore.')}</Notice>
         )}
@@ -239,18 +233,7 @@ export function AccessPage() {
   return (
     <div className="grid lg:grid-cols-[3fr_2fr] items-start gap-4">
       <div className="space-y-4 min-w-0">
-        {paused && portals.some((p) => p.moduleOn) && <PausedNotice title={tr('Letture automatiche dei portali in pausa dopo un ripristino')} />}
-        {portals.length === 0 && (
-          <div className={cardClass}>
-            <EmptyState
-              title={tr('Nessun portale da collegare')}
-              description={can(user, 'settings.manage')
-                ? tr('È facoltativo. Un portale arriva con il modulo che lo legge: accendilo, poi abbina il portale all\'agenzia nella scheda del modulo.')
-                : tr('È facoltativo. Un portale arriva con il modulo che lo legge: lo accende l\'amministratore.')}
-              action={can(user, 'settings.manage') ? <Link to="/impostazioni/moduli" className={buttonClass('primary')}>{tr('Apri i moduli')}</Link> : undefined}
-            />
-          </div>
-        )}
+        {paused && <PausedNotice title={tr('Letture automatiche dei portali in pausa dopo un ripristino')} />}
         {portals.map((p) => <PortalCard key={p.id} p={p} usedBy={usedBy(p.id)} />)}
       </div>
       <section className={cardClass}>
