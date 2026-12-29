@@ -394,6 +394,31 @@ const MIGRATIONS: Migration[] = [
         WHERE pc.contract_id = contracts.id AND portal_group(pc.stato) = 'storno' AND ROUND(pc.provvigione, 2) = ROUND(contracts.commission_expected, 2))`);
       for (const t of TRIGGERS) if (t.since === 25) sqlite.exec(t.sql);
     }
+  },
+  {
+    version: 26,
+    name: 'Site of the agencies, module of portals and suppliers, start pages at their new addresses',
+    up: () => {
+      for (const [table, column] of [['agencies', 'website'], ['suppliers', 'module_id'], ['portals', 'module_id']]) {
+        if (!(sqlite.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).some((c) => c.name === column)) sqlite.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`);
+      }
+      // Vuoto = inserito a mano. I fornitori del vecchio catalogo non dicono da dove vengono: si riconoscono alla prima accensione (module-rules.ts)
+      sqlite.exec(`UPDATE suppliers SET module_id = (SELECT o.module_id FROM supplier_module_rules o WHERE o.supplier_id = suppliers.id) WHERE module_id IS NULL;
+        UPDATE portals SET module_id = (SELECT m.id FROM modules m WHERE json_extract(m.contents_json, '$.portal') = portals.adapter ORDER BY m.enabled DESC, m.enabled_at LIMIT 1) WHERE module_id IS NULL`);
+      // Un portale di solo collegamento era il sito dell'agenzia: l'indirizzo passa lì e il portale resta, senza agenzia. Se ha righe lette quando era
+      // un portale vero l'agenzia non si stacca: quelle righe si contano sotto di lei
+      sqlite.exec(`UPDATE agencies SET website = (SELECT p.base_url FROM portals p WHERE p.id = agencies.portal_id AND p.base_url LIKE 'http%://_%')
+          WHERE website IS NULL AND portal_id IN (SELECT id FROM portals WHERE adapter = 'solo-link');
+        UPDATE agencies SET portal_id = NULL WHERE portal_id IN (SELECT id FROM portals WHERE adapter = 'solo-link')
+          AND NOT EXISTS (SELECT 1 FROM portal_contracts pc WHERE pc.portal_id = agencies.portal_id)
+          AND NOT EXISTS (SELECT 1 FROM commission_plans cp WHERE cp.portal_id = agencies.portal_id)
+          AND NOT EXISTS (SELECT 1 FROM modulistica_items d WHERE d.portal_id = agencies.portal_id)`);
+      const move = sqlite.prepare("UPDATE user_preferences SET value_json = ? WHERE pref_key = 'ui.startPage' AND value_json = ?");
+      for (const [before, after] of [
+        ['/affiliazioni', '/fornitori/agenzie'], ['/da-sanare', '/clienti/da-sistemare'], ['/pratiche/contratti', '/pratiche'], ['/pratiche/riepilogo', '/provvigioni/riepilogo'],
+        ['/provvigioni/importi', '/provvigioni'], ['/offerte/modulistica', '/offerte']
+      ]) move.run(JSON.stringify(after), JSON.stringify(before));
+    }
   }
 ];
 

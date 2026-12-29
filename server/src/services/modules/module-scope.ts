@@ -17,7 +17,7 @@ export const visiblePortal = (t = 'p') => `portal_read(${t}.adapter)`;
 
 /** `t` = nome o alias della tabella suppliers. */
 export const visibleSupplier = (t = 's') =>
-  `NOT EXISTS (SELECT 1 FROM supplier_module_rules vo WHERE vo.supplier_id = ${t}.id AND NOT supplier_brought(vo.module_id, ${t}.slug))`;
+  `(${t}.module_id IS NULL OR supplier_brought(${t}.module_id, ${t}.slug))`;
 
 /** `t` = nome o alias della tabella modulistica_items. Un documento senza portale né fornitore del catalogo è di chi l'ha caricato. */
 export const visibleDocument = (t = 'modulistica_items') => `CASE WHEN ${t}.portal_id IS NOT NULL

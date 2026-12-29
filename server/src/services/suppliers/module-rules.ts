@@ -3,6 +3,7 @@
  * which module they come from, its values (`rules_json`) and the fields changed by hand (`hand_json`, null = left empty by hand).
  * A field changed by hand stays when the module is updated, the others follow it; with the module off everything stays as it is.
  * A supplier in several modules follows one only: the first turned on, until it is turned off or no longer brings it.
+ * `suppliers.module_id` = the supplier itself is the module's, so it is hidden with it (`module-scope.ts`): one added by hand only follows the rules.
  */
 import { inTransaction, sqlite } from '../../db/connection.js';
 import type { ActiveModule } from '../../plugins/index.js';
@@ -48,12 +49,19 @@ const isPlaceholder = (rules: Rules): boolean => {
   return Object.keys(otherParts(rules)).length === 0 && Object.keys(onlyDifferences(defaultSupplierRules(String(slug), String(name)), everyField(rules))).length === 0;
 };
 
+/**
+ * Fornitore del catalogo delle versioni senza moduli: ha una priorità sua, la categoria «da configurare» o parti che nessuno scrive a mano. La
+ * pagina crea ogni fornitore con priorità 99 e categoria «disponibile», e non le cambia più: nel dubbio il fornitore è dell'utente.
+ */
+const isFromCatalog = (s: { category: string; rank: number }, rules: Rules): boolean =>
+  s.rank !== 99 || s.category === MANDATE_TO_CONFIGURE || Object.keys(otherParts(rules)).length > 0;
+
 /** At startup: adds the missing suppliers and brings the rules in line with the active modules. */
 export function applyModuleRules(modules: ActiveModule[]): void {
   const enabled = new Set((sqlite.prepare('SELECT id FROM modules WHERE enabled = 1').all() as Array<{ id: string }>).map((m) => m.id));
   const brings = (id: string, slug: string) => modules.some((m) => m.id === id && m.plugin.suppliers?.some((s) => s.slug === slug));
   const loaded = new Set(modules.map((m) => m.id));
-  const find = sqlite.prepare('SELECT id, rules_json as rules FROM suppliers WHERE slug = ?');
+  const find = sqlite.prepare('SELECT id, rules_json as rules, module_id as moduleId, category, priority_rank as rank FROM suppliers WHERE slug = ?');
   const removed = sqlite.prepare('SELECT 1 FROM removed_suppliers WHERE slug = ?');
   const now = new Date().toISOString();
 
@@ -71,12 +79,12 @@ export function applyModuleRules(modules: ActiveModule[]): void {
     inTransaction(() => {
       for (const s of [...(m.plugin.suppliers ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'it'))) {
         const module = moduleValues(s.rules);
-        const found = find.get(s.slug) as { id: number; rules: string } | undefined;
+        const found = find.get(s.slug) as { id: number; rules: string; moduleId: string | null; category: string; rank: number } | undefined;
         if (!found) {
           // Eliminato o unito a un altro dall'utente: non torna a ogni avvio
           if (removed.get(s.slug)) continue;
-          const info = sqlite.prepare(`INSERT INTO suppliers (slug, name, category, priority_rank, is_active_mandate, rules_json, notes, updated_at) VALUES (?, ?, ?, 99, 0, ?, NULL, ?)`)
-            .run(s.slug, s.name, MANDATE_TO_CONFIGURE, JSON.stringify({ ...module, slug: s.slug, name: s.name, priorityRank: 99, isActiveMandate: false }), now);
+          const info = sqlite.prepare(`INSERT INTO suppliers (slug, name, category, priority_rank, is_active_mandate, rules_json, notes, module_id, updated_at) VALUES (?, ?, ?, 99, 0, ?, NULL, ?, ?)`)
+            .run(s.slug, s.name, MANDATE_TO_CONFIGURE, JSON.stringify({ ...module, slug: s.slug, name: s.name, priorityRank: 99, isActiveMandate: false }), m.id, now);
           save(Number(info.lastInsertRowid), m.id, module, {});
           continue;
         }
@@ -91,6 +99,10 @@ export function applyModuleRules(modules: ActiveModule[]): void {
         const own = Object.fromEntries(Object.entries(inForce).filter(([k]) => OWN_KEYS.has(k)));
         const next = JSON.stringify(withDifferences({ ...others, ...Object.fromEntries(Object.entries(module).filter(([k]) => RULE_FIELD_OF.has(k))), ...own }, hand));
         if (canonical(next) !== canonical(found.rules)) sqlite.prepare('UPDATE suppliers SET rules_json = ?, updated_at = ? WHERE id = ?').run(next, now, found.id);
+        // Prima volta: è del modulo se viene dal vecchio catalogo, altrimenti l'ha inserito l'utente e resta suo
+        if (origin ? found.moduleId !== null && found.moduleId !== m.id : found.moduleId === null && isFromCatalog(found, inForce)) {
+          sqlite.prepare('UPDATE suppliers SET module_id = ? WHERE id = ?').run(m.id, found.id);
+        }
         if (!origin || origin.moduleId !== m.id || origin.rules !== JSON.stringify(module) || origin.hand !== JSON.stringify(hand)) save(found.id, m.id, module, hand);
       }
     });

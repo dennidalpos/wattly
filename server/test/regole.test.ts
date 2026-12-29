@@ -545,6 +545,41 @@ describe('database', () => {
     assert.deepEqual([paidBefore('Stornato', -30), paidBefore('Stornato', -50), paidBefore('Pagato - stornato', -50), paidBefore('Pagato', 70), paidBefore('Attivo', 70), paidBefore('Stornato', -70)], [70, 70, 70, null, null, null]);
     sqlite.exec('DELETE FROM portal_contracts WHERE portal_id = 925; DELETE FROM contracts WHERE client_id = 925; DELETE FROM clients WHERE id = 925; DELETE FROM portals WHERE id = 925');
   });
+  test('migrazione 26: sito delle agenzie dai portali di solo collegamento, modulo di fornitori e portali, pagine iniziali; nessuna riga persa', async () => {
+    const { applyVersionedMigrations, checkSchema } = await import('../src/db/versions.js');
+    const { sqlite } = await import('../src/db/connection.js');
+    const user = Number(sqlite.prepare('SELECT id FROM users LIMIT 1').get()!.id);
+    sqlite.exec(`ALTER TABLE agencies DROP COLUMN website; ALTER TABLE suppliers DROP COLUMN module_id; ALTER TABLE portals DROP COLUMN module_id; DELETE FROM db_version WHERE version >= 26;
+      INSERT INTO modules (id, enabled, enabled_at, name, version, contents_json) VALUES ('m-prova', 0, 'x', 'Modulo', '1.0.0', '{"portal":"letto-26"}');
+      INSERT INTO portals (id, slug, name, base_url, adapter, created_at, updated_at) VALUES (926, 'crm-26', 'CRM', 'https://crm.example.com/area', 'solo-link', 'x', 'x'), (927, 'vuoto-26', 'Da completare', 'https://', 'solo-link', 'x', 'x'),
+        (928, 'ex-26', 'Letto una volta', 'https://ex.example.com', 'solo-link', 'x', 'x'), (929, 'letto-26', 'Letto', 'https://letto.example.com', 'letto-26', 'x', 'x'), (930, 'altro-26', 'Di nessuno', 'https://altro.example.com', 'altro-26', 'x', 'x');
+      INSERT INTO agencies (id, name, portal_id, created_at, updated_at) VALUES (926, 'Con sito', 926, 'x', 'x'), (927, 'Anche lei', 926, 'x', 'x'), (928, 'Indirizzo da completare', 927, 'x', 'x'),
+        (929, 'Con righe lette', 928, 'x', 'x'), (930, 'Con portale', 929, 'x', 'x'), (931, 'Senza', NULL, 'x', 'x');
+      INSERT INTO portal_contracts (portal_id, user_id, line_key, first_seen_at, last_seen_at) VALUES (928, ${user}, 'riga-26', 'x', 'x');
+      INSERT INTO suppliers (id, slug, name, rules_json, updated_at) VALUES (926, 'del-modulo-26', 'DEL MODULO', '{}', 'x'), (927, 'a-mano-26', 'A MANO', '{}', 'x');
+      INSERT INTO supplier_module_rules VALUES (926, 'm-prova', '{}', '{}', 'x');
+      INSERT INTO users (id, username, password_hash, full_name, role, created_at) VALUES (926, 'uno-26', 'x', 'Uno', 'agent', 'x'), (927, 'due-26', 'x', 'Due', 'agent', 'x'), (928, 'tre-26', 'x', 'Tre', 'agent', 'x');
+      INSERT INTO user_preferences (user_id, pref_key, value_json, updated_at) VALUES (926, 'ui.startPage', '"/da-sanare"', 'x'), (927, 'ui.startPage', '"/pratiche/scadenze"', 'x'), (928, 'ui.startPage', '"/pratiche/contratti"', 'x'),
+        (926, 'filter.prova', '"/da-sanare"', 'x')`);
+    const tables = ['agencies', 'suppliers', 'portals', 'portal_contracts', 'supplier_module_rules', 'users', 'user_preferences'];
+    const rows = () => new Map(tables.map((t) => [t, sqlite.prepare(`SELECT * FROM ${t} ORDER BY rowid`).all().map((r) => ({ ...r }))]));
+    const before = rows();
+    assert.deepEqual(checkSchema().map((i) => `${i.table}.${i.column}`).sort(), ['agencies.website', 'portals.module_id', 'suppliers.module_id']);
+    applyVersionedMigrations();
+    assert.deepEqual(checkSchema(), []);
+    const sites: Record<number, object> = { 926: { website: 'https://crm.example.com/area', portal_id: null }, 927: { website: 'https://crm.example.com/area', portal_id: null }, 928: { portal_id: null }, 929: { website: 'https://ex.example.com' } };
+    const starts: Record<number, string> = { 926: '"/clienti/da-sistemare"', 928: '"/pratiche"' };
+    const expected: Record<string, (r: Record<string, unknown>) => object> = {
+      agencies: (r) => ({ ...r, website: null, ...sites[Number(r.id)] }),
+      suppliers: (r) => ({ ...r, module_id: r.id === 926 ? 'm-prova' : null }),
+      portals: (r) => ({ ...r, module_id: r.id === 929 ? 'm-prova' : null }),
+      user_preferences: (r) => (r.pref_key === 'ui.startPage' && starts[Number(r.user_id)] ? { ...r, value_json: starts[Number(r.user_id)] } : r)
+    };
+    const after = rows();
+    for (const t of tables) assert.deepEqual(after.get(t), before.get(t)!.map(expected[t] ?? ((r) => r)), t);
+    sqlite.exec(`DELETE FROM portal_contracts WHERE portal_id = 928; DELETE FROM agencies WHERE id BETWEEN 926 AND 931; DELETE FROM portals WHERE id BETWEEN 926 AND 930;
+      DELETE FROM suppliers WHERE id IN (926, 927); DELETE FROM users WHERE id IN (926, 927, 928); DELETE FROM modules WHERE id = 'm-prova'`);
+  });
   test('migrazione 20: righe del portale da controllare, nessuna tra quelle già lette', async () => {
     const { applyVersionedMigrations, checkSchema } = await import('../src/db/versions.js');
     const { sqlite } = await import('../src/db/connection.js');
@@ -901,6 +936,31 @@ describe('moduli', () => {
     assert.deepEqual(read('mod-vuoto'), { name: 'Mio', hand: [], rules: { ...rules, slug: 'mod-vuoto', name: 'Mio', priorityRank: 99, isActiveMandate: true } });
     const touched = read('mod-toccato');
     assert.deepEqual([touched.rules.allowedProfiles, touched.hand], [['PRIVATE', 'BUSINESS'], ['allowVolturaGasWithBonusSociale', 'allowedOperations', 'allowedProfiles', 'borderlineNotes', 'maxAgeYears']], 'nel dubbio è una scelta a mano');
+    clean();
+  });
+
+  test('di chi è un fornitore: del modulo se nuovo o del vecchio catalogo, dell\'utente se inserito a mano; passa a un altro modulo con le sue regole', async () => {
+    const { applyModuleRules } = await import('../src/services/suppliers/module-rules.js');
+    const { defaultSupplierRules } = await import('../src/services/suppliers/mandates.js');
+    turnedOn('primo');
+    turnedOn('secondo');
+    const add = (slug: string, change: object) => sqlite.prepare("INSERT INTO suppliers (slug, name, rules_json, updated_at) VALUES (?, 'X', ?, 'x')").run(slug, JSON.stringify({ ...defaultSupplierRules(slug, 'X'), ...change }));
+    add('mod-catalogo', { sources: [{ file: 'Vademecum.pdf', docDate: '2026-01-01', readAt: '2026-01-01' }] });
+    add('mod-mano', { maxAgeYears: 70 });
+    add('mod-primo', {});
+    add('mod-seme', {});
+    // Il catalogo delle prime versioni dava una priorità, quello dopo una categoria: non sempre aveva i documenti delle regole
+    sqlite.exec("UPDATE suppliers SET priority_rank = 10 WHERE slug = 'mod-primo'; UPDATE suppliers SET category = 'MANDATE_TO_CONFIGURE' WHERE slug = 'mod-seme'");
+    const suppliers = ['mod-catalogo', 'mod-mano', 'mod-nuovo', 'mod-primo', 'mod-seme'].map((slug) => ({ slug, name: 'X', rules }));
+    const owners = () => sqlite.prepare("SELECT s.module_id as m, o.module_id as r FROM suppliers s LEFT JOIN supplier_module_rules o ON o.supplier_id = s.id WHERE slug LIKE 'mod-%' ORDER BY slug").all().map((x) => [x.m, x.r]);
+    applyModuleRules([module('primo', { suppliers })]);
+    assert.deepEqual(owners(), [['primo', 'primo'], [null, 'primo'], ['primo', 'primo'], ['primo', 'primo'], ['primo', 'primo']]);
+    // Al secondo avvio le regole di quello inserito a mano hanno le parti del modulo: resta comunque dell'utente
+    applyModuleRules([module('primo', { suppliers })]);
+    assert.deepEqual(owners(), [['primo', 'primo'], [null, 'primo'], ['primo', 'primo'], ['primo', 'primo'], ['primo', 'primo']]);
+    sqlite.exec("UPDATE modules SET enabled = 0 WHERE id = 'primo'");
+    applyModuleRules([module('secondo', { suppliers })]);
+    assert.deepEqual(owners(), [['secondo', 'secondo'], [null, 'secondo'], ['secondo', 'secondo'], ['secondo', 'secondo'], ['secondo', 'secondo']]);
     clean();
   });
 

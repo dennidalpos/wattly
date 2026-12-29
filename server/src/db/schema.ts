@@ -250,6 +250,7 @@ export const suppliers = sqliteTable('suppliers', {
   email: text('email'),
   pec: text('pec'),
   telefono: text('telefono'),
+  moduleId: text('module_id'), // module that brought it; null = added by hand
   updatedAt: text('updated_at').notNull()
 });
 
@@ -491,6 +492,7 @@ export const portals = sqliteTable('portals', {
   adapter: text('adapter').notNull().default('filament-report'),
   configJson: text('config_json').notNull().default('{}'),
   active: integer('active', { mode: 'boolean' }).notNull().default(true),
+  moduleId: text('module_id'), // module that reads it
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 });
@@ -584,6 +586,7 @@ export const agencies = sqliteTable('agencies', {
   referente: text('referente'),
   email: text('email'),
   telefono: text('telefono'),
+  website: text('website'),
   portalId: integer('portal_id').references(() => portals.id, { onDelete: 'set null' }),
   notes: text('notes'),
   createdByUserId: integer('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
