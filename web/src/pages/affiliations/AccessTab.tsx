@@ -10,6 +10,7 @@ import { buttonClass, CardHeader, cardClass, DataTable, EmptyState, LoadError, P
 import { fmtDate, fmtDateTime } from '../../lib/format';
 import { MandateStatus, type Agency, type Mandate, type PortalOpt } from '../mandates/data';
 import { useLoaded, type AffiliationRow } from './data';
+import { isWebAddress } from '@shared/validators';
 import { tr } from '../../i18n';
 
 type Col = 'agent' | 'label' | 'status' | 'period' | 'code' | 'level' | 'portal';
@@ -28,16 +29,16 @@ function PortalCard({ agency, portal }: { agency: Agency; portal?: PortalOpt }) 
   const { portals } = usePortal();
   const p = portals.find((x) => x.id === agency.portalId);
   const linked = Boolean(p?.account?.username);
-  const state = !p ? tr('Portale non attivo') : p.linkOnly ? tr('Solo collegamento') : !p.moduleOn ? tr('Modulo del portale non attivo') : linked ? tr('Portale collegato') : tr('Portale non collegato');
+  const state = !p ? tr('Portale non attivo') : !p.moduleOn ? tr('Modulo del portale non attivo') : linked ? tr('Portale collegato') : tr('Portale non collegato');
   return (
     <section className={cardClass}>
-      <CardHeader title={tr('Portale')} actions={agency.portalId && <Link to="/mandati/accessi" className={buttonClass('secondary', 'sm')}>{tr('Apri I miei accessi')}</Link>} />
-      {!agency.portalId ? <p className="p-4 text-slate-700">{tr('Questa agenzia non ha un portale: pratiche e importi si inseriscono a mano.')}</p> : (
+      <CardHeader title={tr('Portale')} actions={portal && <Link to="/mandati/accessi" className={buttonClass('secondary', 'sm')}>{tr('Apri I miei accessi')}</Link>} />
+      {!portal ? <p className="p-4 text-slate-700">{tr('Questa agenzia non ha un portale: pratiche e importi si inseriscono a mano.')}</p> : (
         <Lines rows={[
-          [tr('Nome del portale'), agency.portalName],
-          [tr('Indirizzo'), portal?.baseUrl && <a href={portal.baseUrl} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-center gap-1 text-brand tap-link hover:underline"><ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> {portal.baseUrl}</a>],
+          [tr('Nome del portale'), portal.name],
+          [tr('Indirizzo'), isWebAddress(portal.baseUrl) && <a href={portal.baseUrl} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-center gap-1 text-brand tap-link hover:underline"><ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> {portal.baseUrl}</a>],
           [tr('Il tuo accesso'), state],
-          ...(linked && !p?.linkOnly ? [
+          ...(linked ? [
             [tr('Ultimo aggiornamento'), fmtDateTime(p!.account!.lastSyncAt)],
             [tr('Esito'), syncResultText(p!.account!.lastSyncStatus)]
           ] as Array<[string, React.ReactNode]> : [])

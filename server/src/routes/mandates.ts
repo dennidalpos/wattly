@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { inTransaction, sqlite } from '../db/connection.js';
-import { parseDateFlexible } from '../../../shared/src/validators.js';
+import { isWebAddress, parseDateFlexible } from '../../../shared/src/validators.js';
 import { companyContacts } from '../services/suppliers/company-checks.js';
 import { recordFilesOf, setAsideFiles } from '../services/files/removed-files.js';
 import { can, canAccessAll, HttpError, requireAuth, type AuthUser } from '../middleware/auth.js';
@@ -174,11 +174,11 @@ mandatesRouter.delete('/:id', (req, res) => {
 function agencyRows(user: AuthUser) {
   const rows = sqlite
     .prepare(
-      `SELECT a.id, a.name, a.partita_iva as partitaIva, a.referente, a.email, a.telefono, a.portal_id as portalId, p.name as portalName,
+      `SELECT a.id, a.name, a.partita_iva as partitaIva, a.referente, a.email, a.telefono, a.website, a.portal_id as portalId, p.name as portalName,
               a.notes, a.active, a.created_by_user_id as createdByUserId, u.full_name as createdByName,
               (SELECT COUNT(*) FROM agent_mandates m WHERE m.agency_id = a.id AND m.status <> 'CESSATO') as activeMandates,
               (SELECT COUNT(*) FROM agent_mandates m WHERE m.agency_id = a.id AND m.user_id = ? AND m.status <> 'CESSATO') as myMandates
-       FROM agencies a LEFT JOIN portals p ON p.id = a.portal_id LEFT JOIN users u ON u.id = a.created_by_user_id
+       FROM agencies a LEFT JOIN portals p ON p.id = a.portal_id AND p.adapter <> 'solo-link' LEFT JOIN users u ON u.id = a.created_by_user_id
        ORDER BY a.active DESC, a.name`
     )
     .all(user.id) as Array<Record<string, unknown>>;
@@ -221,12 +221,20 @@ function portalFor(user: AuthUser, v: unknown, current: number | null): number |
   const id = v === null || v === '' ? null : Number(v);
   if (id === current) return current;
   if (!can(user, 'mandates.manage')) throw new HttpError(403, "Il collegamento di un portale lo imposta l'amministrazione");
-  if (id !== null && !sqlite.prepare('SELECT 1 FROM portals WHERE id = ?').get(id)) throw new HttpError(400, 'Portale inesistente');
+  if (id !== null && !sqlite.prepare("SELECT 1 FROM portals WHERE id = ? AND adapter <> 'solo-link'").get(id)) throw new HttpError(400, 'Portale inesistente');
   return id;
 }
 
+/** Un sito già salvato non si ricontrolla; uno nuovo si deve poter aprire dall'elenco. */
+function websiteFor(v: unknown, current: string | null): string | null {
+  if (v === undefined) return current;
+  const site = str(v);
+  if (site && site !== current && !isWebAddress(site)) throw new HttpError(400, 'Sito web non valido: scrivilo per intero, es. https://www.example.com', { field: 'website' });
+  return site;
+}
+
 mandatesRouter.get('/agencies', (req, res) => {
-  const portals = sqlite.prepare("SELECT id, name, active, base_url as baseUrl, adapter = 'solo-link' as linkOnly FROM portals ORDER BY name").all();
+  const portals = sqlite.prepare("SELECT id, name, active, base_url as baseUrl FROM portals WHERE adapter <> 'solo-link' ORDER BY name").all();
   res.json({ agencies: agencyRows(req.user!), portals });
 });
 
@@ -238,14 +246,15 @@ mandatesRouter.post('/agencies', (req, res) => {
   assertAgencyNameFree(name);
   const c = companyContacts(b, null);
   const now = new Date().toISOString();
+  const website = websiteFor(b.website, null);
   const portalId = portalFor(user, b.portalId ?? null, null);
   const id = Number(
     sqlite
       .prepare(
-        `INSERT INTO agencies (name, partita_iva, referente, email, telefono, portal_id, notes, created_by_user_id, active, created_at, updated_at)
-         VALUES (?,?,?,?,?,?,?,?,1,?,?)`
+        `INSERT INTO agencies (name, partita_iva, referente, email, telefono, website, portal_id, notes, created_by_user_id, active, created_at, updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,1,?,?)`
       )
-      .run(name, c.partitaIva ?? null, str(b.referente), c.email ?? null, c.telefono ?? null, portalId, str(b.notes), user.id, now, now).lastInsertRowid
+      .run(name, c.partitaIva ?? null, str(b.referente), c.email ?? null, c.telefono ?? null, website, portalId, str(b.notes), user.id, now, now).lastInsertRowid
   );
   setAgencySuppliers(id, b.supplierIds);
   res.status(201).json({ agency: agencyRows(user).find((a) => a.id === id) });
@@ -265,10 +274,10 @@ mandatesRouter.put('/agencies/:id', (req, res) => {
   const now = new Date().toISOString();
   sqlite
     .prepare(
-      `UPDATE agencies SET name = ?, partita_iva = ?, referente = ?, email = ?, telefono = ?, portal_id = ?, notes = ?, active = ?, updated_at = ? WHERE id = ?`
+      `UPDATE agencies SET name = ?, partita_iva = ?, referente = ?, email = ?, telefono = ?, website = ?, portal_id = ?, notes = ?, active = ?, updated_at = ? WHERE id = ?`
     )
     .run(name, contact('partitaIva', 'partita_iva'), pick('referente', 'referente'), contact('email', 'email'), contact('telefono', 'telefono'),
-      portalFor(user, b.portalId, row.portalId), pick('notes', 'notes'), b.active !== undefined ? (b.active ? 1 : 0) : Number(cur.active), now, row.id);
+      websiteFor(b.website, cur.website as string | null), portalFor(user, b.portalId, row.portalId), pick('notes', 'notes'), b.active !== undefined ? (b.active ? 1 : 0) : Number(cur.active), now, row.id);
   setAgencySuppliers(row.id, b.supplierIds);
   // Nome del canale aggiornato sulle pratiche già collegate
   sqlite.prepare("UPDATE contracts SET mandate_channel = ? WHERE mandate_id IN (SELECT id FROM agent_mandates WHERE agency_id = ?)").run(name, row.id);

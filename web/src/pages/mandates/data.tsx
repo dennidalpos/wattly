@@ -18,17 +18,17 @@ export interface Mandate {
   id: number; userId: number; userName: string | null; kind: 'DIRETTO' | 'AGENZIA';
   supplierId: number | null; supplierName: string | null; agencyId: number | null; agencyName: string | null;
   portalId: number | null; portalName: string | null;
-  /** Il portale manda dati al gestionale; falso senza portale o con un portale di solo collegamento */
+  /** Il portale manda dati al gestionale; falso senza portale */
   portalSync: boolean;
   agentCode: string | null; codes: MandateCode[]; levels: MandateLevel[]; startDate: string | null; endDate: string | null;
   status: 'ATTIVO' | 'SOSPESO' | 'CESSATO'; notes: string | null; label: string; suppliers: Sup[]; contracts: number; plans: number; portalLinked: boolean;
 }
 export interface Agency {
-  id: number; name: string; partitaIva: string | null; referente: string | null; email: string | null; telefono: string | null;
+  id: number; name: string; partitaIva: string | null; referente: string | null; email: string | null; telefono: string | null; website: string | null;
   portalId: number | null; portalName: string | null; notes: string | null; active: boolean; createdByName: string | null;
   activeMandates: number; myMandates: number; suppliers: Sup[]; canEdit: boolean;
 }
-export interface PortalOpt { id: number; name: string; active: number; baseUrl: string; linkOnly: number }
+export interface PortalOpt { id: number; name: string; active: number; baseUrl: string }
 export interface UserOpt { id: number; fullName: string; role: string }
 
 interface MandateData {

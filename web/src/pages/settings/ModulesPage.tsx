@@ -3,6 +3,9 @@ import { api, ApiError } from '../../api/client';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Button, CardHeader, cardClass, EmptyState, LoadError, Notice, PageSkeleton, useToast } from '../../components/ui';
 import { RestartButton } from '../../components/layout/RestartButton';
+import { PausedNotice } from '../../components/layout/RestoreOutcomeNotice';
+import { usePortal } from '../../context/PortalContext';
+import { ModulePortals, useModulePortals } from './ModulePortal';
 import { tr } from '../../i18n';
 
 interface ModuleInfo {
@@ -50,6 +53,8 @@ export function ModulesPage() {
   const [data, setData] = useState<ModuleList | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
+  const { paused } = usePortal();
+  const portals = useModulePortals();
   const confirm = useConfirm();
   const toast = useToast();
   const load = () => { api<ModuleList>('/api/modules').then((r) => { setData(r); setError(''); }).catch((e) => setError((e as Error).message)); };
@@ -78,6 +83,7 @@ export function ModulesPage() {
 
   if (error) return <LoadError message={error} onRetry={load} />;
   if (!data) return <PageSkeleton />;
+  const readsPortal = (m: ModuleInfo) => m.active && Boolean(m.contents?.portal);
   return (
     <div className="space-y-4 max-w-3xl text-xs">
       {data.allOff && <Notice tone="warning">{tr('Wattly è stato avviato senza moduli (WATTLY_NO_PRIVATE=1): sono tutti fermi, anche quelli accesi.')}</Notice>}
@@ -85,6 +91,8 @@ export function ModulesPage() {
         <p>{tr('Riavvia Wattly per applicare le modifiche. Fino ad allora tutto resta com\'è.')}</p>
         <div className="mt-2"><RestartButton /></div>
       </Notice>}
+      {paused && data.modules.some(readsPortal) && <PausedNotice title={tr('Letture automatiche dei portali in pausa dopo un ripristino')} />}
+      {portals.error && data.modules.some(readsPortal) && <LoadError message={portals.error} onRetry={portals.load} />}
       <section className={cardClass}>
         <CardHeader title={tr('Moduli')} count={data.modules.length} />
         {data.modules.length === 0 ? (
@@ -111,6 +119,7 @@ export function ModulesPage() {
                   {m.enabled
                     ? <Button size="sm" loading={busy === m.id} aria-label={tr('Spegni {{name}}', { name: m.name })} onClick={() => void turn(m, false)}>{tr('Spegni')}</Button>
                     : m.usable && <Button size="sm" variant="primary" loading={busy === m.id} aria-label={tr('Accendi {{name}}', { name: m.name })} onClick={() => void turn(m, true)}>{tr('Accendi')}</Button>}
+                  {readsPortal(m) && portals.data && <ModulePortals moduleId={m.id} data={portals.data} onSaved={portals.load} />}
                 </li>
               );
             })}

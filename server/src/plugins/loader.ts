@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { APP_ROOT, MODULES_DIR, sqlite } from '../db/connection.js';
+import { isWebAddress } from '../../../shared/src/validators.js';
 import { isRuleSource, readRuleValue, RULE_FIELD_OF } from '../../../shared/src/supplier-rule-fields.js';
 import { entriesOf } from '../services/files/entries.js';
 import { activeModules, type WattlyModule } from './index.js';
@@ -146,6 +147,9 @@ function checkPlugin(p: unknown): asserts p is WattlyModule {
   const c = p.portal;
   if (c !== undefined && !(isObject(c) && ID_RE.test(String(c.adapter)) && c.adapter !== 'solo-link' && ['testLogin', 'startSync', 'getJob'].every((k) => typeof c[k] === 'function')
     && ['importContractsFile', 'hiddenPlans'].every((k) => c[k] === undefined || typeof c[k] === 'function'))) throw wrong('portal');
+  if (c?.site !== undefined && !(isObject(c.site) && typeof c.site.name === 'string' && c.site.name.trim().length >= 2 && typeof c.site.url === 'string' && isWebAddress(c.site.url))) {
+    throw new ModuleProblem('Il portale del modulo è scritto male (portal.site): servono un nome di almeno 2 caratteri e un indirizzo completo, es. https://portale.example.com');
+  }
   if (p.territorial !== undefined && !(isObject(p.territorial) && typeof p.territorial.check === 'function')) throw wrong('territorial');
 }
 const uniqueKeys = (x: unknown, key: string): boolean => { const all = ((x ?? []) as Array<Record<string, unknown>>).map((i) => i[key]); return new Set(all).size === all.length; };

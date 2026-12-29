@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Paperclip, Pencil, Plug, Plus, Trash2 } from 'lucide-react';
+import { ExternalLink, Paperclip, Pencil, Plug, Plus, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Button, CardHeader, cardClass, EmptyState, IconButton, PageSkeleton, useToast } from '../../components/ui';
@@ -7,6 +7,7 @@ import { RecordFilesPanel } from '../../components/files/RecordFiles';
 import { AgencyPanel } from './forms';
 import { useMandateData, type Agency } from './data';
 import { countMandates } from '../../lib/format';
+import { isWebAddress } from '@shared/validators';
 import { tr } from '../../i18n';
 
 /** Mandati e portali → Agenzie: elenco condiviso di agenzie e terzisti con i fornitori che offrono. */
@@ -45,6 +46,7 @@ export function AgenciesPage() {
               </div>
               <div className="text-slate-600">{tr('Fornitori:')} {a.suppliers.length ? a.suppliers.map((s) => s.name).join(', ') : <span className="text-muted">{tr('non indicati')}</span>}</div>
               <div className="text-muted">{[a.partitaIva && tr('P.IVA {{partitaIva}}', { partitaIva: a.partitaIva }), a.referente, a.email, a.telefono].filter(Boolean).join(' · ') || '—'}</div>
+              {isWebAddress(a.website) && <a href={a.website!} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-center gap-1 text-brand tap-link wrap-anywhere hover:underline"><ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> {a.website}</a>}
               {a.notes && <div className="text-muted italic">{a.notes}</div>}
             </li>
           ))}

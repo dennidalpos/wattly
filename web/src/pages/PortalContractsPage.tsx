@@ -103,8 +103,8 @@ function LeftOutRow({ row }: { row: Row }) {
 
 export function PortalContractsPage() {
   const { user } = useAuth();
-  const { readable, lastFinishedAt } = usePortal();
-  const linked = readable.filter((p) => p.account);
+  const { portals, lastFinishedAt } = usePortal();
+  const linked = portals.filter((p) => p.account);
   const [params, setParams] = useSearchParams();
   // Gruppo ricordato (lotto v10): un link con ?gruppo=… (es. da Oggi) vale solo per la visita
   const [group, setGroupSaved] = useRememberedFilter('portal.group', params.get('gruppo'));

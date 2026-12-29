@@ -4,12 +4,13 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { inTransaction, PORTAL_FILES_DIR, sqlite } from '../db/connection.js';
 import { LIKE_TEXT, likeContains } from '../db/like.js';
+import { isWebAddress } from '../../../shared/src/validators.js';
 import { type AuthUser, canAccessAll, HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
 import { contentDisposition } from '../middleware/security.js';
 import { automaticsPaused } from '../services/system/restore-outcome.js';
 import { encryptSecret } from '../services/system/secrets.js';
 import { connectorOf, readableAdapters } from '../plugins/index.js';
-import { connectorFor, isKnownAdapter, isUpdating, jobOf, MODULE_OFF, moduleOfAdapter } from '../services/portals/connectors.js';
+import { ADDRESS_MISSING, connectorFor, jobOf, MODULE_OFF } from '../services/portals/connectors.js';
 import { getAccount, getPortal, lastRun, LINK_ONLY, listPortals, loginSite } from '../services/portals/portal-accounts.js';
 import { nextRunFor, scheduleOf } from '../services/portals/portal-schedule.js';
 import { ensurePortalMandate } from '../services/suppliers/mandates.js';
@@ -39,7 +40,7 @@ function publicJob(userId: number, portalId: number) {
 portalRouter.get('/', (req, res) => {
   const user = req.user!;
   const paused = automaticsPaused();
-  const portals = listPortals(true).map((p) => {
+  const portals = listPortals(true).filter((p) => p.adapter !== LINK_ONLY).map((p) => {
     const a = getAccount(user.id, p.id);
     const run = lastRun(user.id, p.id);
     return {
@@ -47,7 +48,6 @@ portalRouter.get('/', (req, res) => {
       slug: p.slug,
       name: p.name,
       baseUrl: p.base_url,
-      linkOnly: p.adapter === LINK_ONLY,
       /** C'è un modulo acceso che lo legge: senza, i dati già letti restano ma non si aggiornano */
       moduleOn: Boolean(connectorOf(p.adapter)),
       schedule: scheduleOf(p),
@@ -84,13 +84,13 @@ portalRouter.put('/:portalId/account', async (req, res, next) => {
   try {
     const portalId = Number(req.params.portalId);
     const portal = getPortal(portalId);
-    if (!portal || !portal.active) { res.status(404).json({ error: 'Portale non trovato' }); return; }
-    if (portal.adapter === LINK_ONLY) { res.status(409).json({ error: 'Portale di solo collegamento: si apre dal browser, il gestionale non salva le credenziali' }); return; }
+    if (!portal || !portal.active || portal.adapter === LINK_ONLY) { res.status(404).json({ error: 'Portale non trovato' }); return; }
     const parsed = accountSchema.safeParse(req.body);
     if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message || 'Dati non validi' }); return; }
     const d = parsed.data;
     const connector = connectorOf(portal.adapter);
     if (!connector) { res.status(501).json({ error: MODULE_OFF }); return; }
+    if (!isWebAddress(portal.base_url)) { res.status(409).json({ error: ADDRESS_MISSING }); return; }
     const check = await connector.testLogin(portal, d.username, d.password);
     if (!check.ok) {
       res.status(check.code === 'UNREACHABLE' ? 503 : 401).json({ error: check.message || 'Accesso al portale non riuscito' });
@@ -143,6 +143,7 @@ portalRouter.post('/:portalId/sync', (req, res) => {
   const steps = Array.isArray(req.body?.steps) ? req.body.steps : undefined;
   const connector = connectorFor(portalId);
   if (!connector) { res.status(501).json({ error: MODULE_OFF }); return; }
+  if (!isWebAddress(getPortal(portalId)?.base_url)) { res.status(409).json({ error: ADDRESS_MISSING }); return; }
   connector.startSync(req.user!.id, portalId, { trigger: 'manuale', password, steps, forceDocuments: Boolean(req.body?.forceDocuments) });
   res.status(202).json({ job: publicJob(req.user!.id, portalId) });
 });
@@ -330,32 +331,31 @@ portalRouter.get('/plans/:id/pdf', (req, res, next) => {
 
 // ---------------- Amministrazione portali ----------------
 
+// I portali li porta il loro modulo (services/portals/module-portals.ts): qui si vedono e si impostano, non si creano e non si eliminano
+
 portalRouter.get('/admin/portals', requirePermission('settings.manage'), (_req, res) => {
-  const rows = listPortals(false).map((p) => ({
+  const modules = new Map((sqlite.prepare('SELECT id, name FROM modules').all() as Array<{ id: string; name: string }>).map((m) => [m.id, m.name]));
+  const rows = listPortals(false).filter((p) => p.adapter !== LINK_ONLY).map((p) => ({
     id: p.id,
     slug: p.slug,
     name: p.name,
     baseUrl: p.base_url,
     adapter: p.adapter,
     /** Modulo che lo legge, o che lo leggeva: null se non si sa */
-    module: p.adapter === LINK_ONLY ? null : moduleOfAdapter(p.adapter),
+    moduleId: p.module_id,
+    module: modules.get(p.module_id ?? '') ?? null,
     active: Boolean(p.active),
     config: JSON.parse(p.config_json || '{}'),
     schedule: scheduleOf(p),
-    accounts: (sqlite.prepare('SELECT COUNT(*) as c FROM portal_accounts WHERE portal_id = ?').get(p.id) as { c: number }).c,
-    /** Righe di pratiche e di piani scaricate: si perdono eliminando il portale */
-    rows: (sqlite.prepare('SELECT (SELECT COUNT(*) FROM portal_contracts WHERE portal_id = ?) + (SELECT COUNT(*) FROM commission_plans WHERE portal_id = ?) as c').get(p.id, p.id) as { c: number }).c
+    accounts: (sqlite.prepare('SELECT COUNT(*) as c FROM portal_accounts WHERE portal_id = ?').get(p.id) as { c: number }).c
   }));
   res.json({ portals: rows });
 });
 
 const portalSchema = z.object({
   name: z.string().trim().min(2, 'Nome del portale: almeno 2 caratteri'),
-  baseUrl: z.string().trim().url('Indirizzo non valido: scrivilo per intero, es. https://portale.example.com')
-    .refine((v) => /^https?:\/\//i.test(v), 'Indirizzo non valido: scrivilo per intero, es. https://portale.example.com'),
-  /** Se manca: solo collegamento per un portale nuovo, il tipo di prima per uno già registrato */
-  adapter: z.string().max(40).optional(),
-  /** Se manca: attivo per un portale nuovo, come prima per uno già registrato */
+  baseUrl: z.string().trim().refine(isWebAddress, 'Indirizzo non valido: scrivilo per intero, es. https://portale.example.com'),
+  /** Se manca: come prima */
   active: z.boolean().optional(),
   /** Pagine da leggere. Se manca restano quelle salvate; se c'è le sostituisce tutte. */
   config: z
@@ -371,59 +371,14 @@ const portalSchema = z.object({
   schedule: z.object({ enabled: z.boolean(), hour: z.number().int().min(0).max(23) }).optional()
 });
 
-const NO_CONNECTOR = { error: 'Nessun modulo acceso legge i dati di questo tipo di portale: registralo come solo collegamento', field: 'adapter' };
-
-portalRouter.post('/admin/portals', requirePermission('settings.manage'), (req, res) => {
-  const parsed = portalSchema.safeParse(req.body);
-  if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message || 'Dati non validi', field: parsed.error.issues[0]?.path[0] }); return; }
-  const d = parsed.data;
-  const adapter = d.adapter ?? LINK_ONLY;
-  if (!isKnownAdapter(adapter)) { res.status(400).json(NO_CONNECTOR); return; }
-  const slug = d.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `portale-${Date.now()}`;
-  const now = new Date().toISOString();
-  try {
-    const info = sqlite
-      .prepare('INSERT INTO portals (slug, name, base_url, adapter, config_json, active, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)')
-      .run(slug, d.name, d.baseUrl.replace(/\/$/, ''), adapter, JSON.stringify({ ...d.config, schedule: d.schedule }), (d.active ?? true) ? 1 : 0, now, now);
-    res.status(201).json({ id: Number(info.lastInsertRowid) });
-  } catch {
-    res.status(409).json({ error: 'Esiste già un portale con questo nome', field: 'name' });
-  }
-});
-
-/** Elimina un portale con le righe e i piani scaricati; le agenzie collegate restano, senza portale. */
-portalRouter.delete('/admin/portals/:id', requirePermission('settings.manage'), (req, res) => {
-  const id = Number(req.params.id);
-  if (!getPortal(id)) { res.status(404).json({ error: 'Portale inesistente' }); return; }
-  const linked = (sqlite.prepare('SELECT COUNT(*) as c FROM portal_accounts WHERE portal_id = ?').get(id) as { c: number }).c;
-  if (linked > 0) {
-    res.status(409).json({ error: 'Ci sono agenti collegati a questo portale: prima devono scollegare il loro accesso' });
-    return;
-  }
-  sqlite.prepare('DELETE FROM portals WHERE id = ?').run(id);
-  res.json({ ok: true });
-});
-
+/** Il tipo non si cambia: lo dà il modulo che legge il portale. */
 portalRouter.put('/admin/portals/:id', requirePermission('settings.manage'), (req, res) => {
   const parsed = portalSchema.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message || 'Dati non validi', field: parsed.error.issues[0]?.path[0] }); return; }
   const d = parsed.data;
   const id = Number(req.params.id);
   const portal = getPortal(id);
-  if (!portal) { res.status(404).json({ error: 'Portale inesistente' }); return; }
-  const adapter = d.adapter ?? portal.adapter;
-  // Un portale che legge già i dati si modifica anche senza il suo modulo; per cambiare tipo serve un modulo che lo legge
-  if (adapter !== portal.adapter && !isKnownAdapter(adapter)) { res.status(400).json(NO_CONNECTOR); return; }
-  const linked = (sqlite.prepare('SELECT COUNT(*) as c FROM portal_accounts WHERE portal_id = ?').get(id) as { c: number }).c;
-  if (d.adapter === LINK_ONLY && linked > 0) {
-    res.status(409).json({ error: 'Ci sono agenti collegati a questo portale: prima devono scollegare il loro accesso', field: 'adapter' });
-    return;
-  }
-  // Cambiato il tipo, l'aggiornamento in corso non si vedrebbe più. Contano tutti gli utenti: l'accesso può essere stato scollegato intanto
-  if (adapter !== portal.adapter && (sqlite.prepare('SELECT id FROM users').all() as Array<{ id: number }>).some((u) => isUpdating(u.id, id) !== false)) {
-    res.status(409).json({ error: 'Un aggiornamento di questo portale è in corso, o non si riesce a sapere se è finito: cambia il tipo più tardi', field: 'adapter' });
-    return;
-  }
+  if (!portal || portal.adapter === LINK_ONLY) { res.status(404).json({ error: 'Portale inesistente' }); return; }
   const stored = JSON.parse(portal.config_json || '{}') as { schedule?: unknown };
   const next = { base_url: d.baseUrl.replace(/\/$/, ''), config_json: JSON.stringify({ ...(d.config ?? stored), schedule: d.schedule ?? stored.schedule }) };
   const now = new Date().toISOString();
@@ -436,8 +391,8 @@ portalRouter.put('/admin/portals/:id', requirePermission('settings.manage'), (re
         .run('L\'indirizzo del portale è cambiato: controllalo e riscrivi la password', now, id).changes);
     }
     sqlite
-      .prepare('UPDATE portals SET name = ?, base_url = ?, adapter = ?, config_json = ?, active = ?, updated_at = ? WHERE id = ?')
-      .run(d.name, next.base_url, adapter, next.config_json, (d.active ?? Boolean(portal.active)) ? 1 : 0, now, id);
+      .prepare('UPDATE portals SET name = ?, base_url = ?, config_json = ?, active = ?, updated_at = ? WHERE id = ?')
+      .run(d.name, next.base_url, next.config_json, (d.active ?? Boolean(portal.active)) ? 1 : 0, now, id);
     sqlite.exec('COMMIT');
   } catch (e) {
     sqlite.exec('ROLLBACK');

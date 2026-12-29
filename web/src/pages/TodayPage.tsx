@@ -87,7 +87,7 @@ function GettingStarted({ steps, onHide, onChange }: { steps: FirstStep[]; onHid
 
 export function TodayPage() {
   const originName = useOriginName();
-  const { readable, lastFinishedAt } = usePortal();
+  const { portals, lastFinishedAt } = usePortal();
   const [data, setData] = useState<TodayData | null>(null);
   const [first, setFirst] = useState<FirstStepsData | null>(null);
   const toast = useToast();
@@ -108,7 +108,7 @@ export function TodayPage() {
     } catch (e) { toast.error((e as Error).message); }
   };
 
-  const news = readable.flatMap((p) => {
+  const news = portals.flatMap((p) => {
     const r = p.job && p.job.status !== 'running' ? p.job.result.pratiche : undefined;
     return r && (r.statusChanges > 0 || r.createdContracts > 0) ? [{ id: p.id, name: p.name, finishedAt: p.job!.finishedAt, ...r }] : [];
   });
@@ -132,9 +132,9 @@ export function TodayPage() {
 
       {steps && <GettingStarted steps={steps} onHide={() => void hide()} onChange={load} />}
 
-      {readable.length > 0 && !readable.some((p) => p.account) && first && (first.agentCompleted || !openSteps(first.agent)) && (
+      {portals.length > 0 && !portals.some((p) => p.account) && first && (first.agentCompleted || !openSteps(first.agent)) && (
         <Notice tone="warning">
-          <strong>{tr('Collega il tuo account {{name}}', { name: readable.map((p) => p.name).join(' · ') })}</strong> {tr('per ricevere automaticamente stato delle pratiche, provvigioni e modulistica aggiornata.')}{' '}
+          <strong>{tr('Collega il tuo account {{name}}', { name: portals.map((p) => p.name).join(' · ') })}</strong> {tr('per ricevere automaticamente stato delle pratiche, provvigioni e modulistica aggiornata.')}{' '}
           <Link to="/mandati/accessi" className="font-semibold underline">{tr('Collega ora')}</Link>
         </Notice>
       )}

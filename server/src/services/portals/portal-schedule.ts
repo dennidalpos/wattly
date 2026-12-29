@@ -1,5 +1,6 @@
 // Aggiornamento automatico dei portali: ogni portale ha la sua regola (attiva o no, ora di partenza), una volta al giorno.
 import { sqlite } from '../../db/connection.js';
+import { isWebAddress } from '../../../../shared/src/validators.js';
 import type { PortalAccountRow, PortalRow } from './portal-accounts.js';
 import { getSettings } from '../system/settings.js';
 
@@ -39,9 +40,9 @@ export function nextRun(schedule: PortalSchedule, lastSyncAt: string | null, now
   return reached ? slot(now, schedule.hour, 1) : today;
 }
 
-/** Prossimo giro per l'accesso di un agente: serve la password salvata e l'automatico acceso anche da lui. */
+/** Prossimo giro per l'accesso di un agente: serve l'indirizzo, la password salvata e l'automatico acceso anche da lui. */
 export function nextRunFor(portal: PortalRow, account: PortalAccountRow | undefined, now = new Date()): Date | null {
-  if (!account?.secret_enc || !account.auto_sync || !portal.active) return null;
+  if (!account?.secret_enc || !account.auto_sync || !portal.active || !isWebAddress(portal.base_url)) return null;
   return nextRun(scheduleOf(portal), account.last_sync_at, now);
 }
 
@@ -49,13 +50,13 @@ export function nextRunFor(portal: PortalRow, account: PortalAccountRow | undefi
 export function dueAccounts(now = new Date(), adapter?: string): Array<{ userId: number; portalId: number }> {
   const rows = sqlite
     .prepare(
-      `SELECT pa.user_id as userId, pa.portal_id as portalId, pa.last_sync_at as lastSyncAt, p.config_json, p.adapter FROM portal_accounts pa
+      `SELECT pa.user_id as userId, pa.portal_id as portalId, pa.last_sync_at as lastSyncAt, p.config_json, p.adapter, p.base_url FROM portal_accounts pa
        JOIN users u ON u.id = pa.user_id JOIN portals p ON p.id = pa.portal_id
        WHERE pa.auto_sync = 1 AND pa.secret_enc IS NOT NULL AND u.active = 1 AND p.active = 1 ORDER BY pa.id`
     )
-    .all() as Array<{ userId: number; portalId: number; lastSyncAt: string | null; config_json: string; adapter: string }>;
+    .all() as Array<{ userId: number; portalId: number; lastSyncAt: string | null; config_json: string; adapter: string; base_url: string }>;
   return rows
-    .filter((r) => !adapter || r.adapter === adapter)
+    .filter((r) => (!adapter || r.adapter === adapter) && isWebAddress(r.base_url))
     .filter((r) => { const next = nextRun(scheduleOf(r), r.lastSyncAt, now); return next !== null && next <= now; })
     .map(({ userId, portalId }) => ({ userId, portalId }));
 }

@@ -74,14 +74,14 @@ const PAGES = [
   '/pratiche/scadenze', '/pratiche/contratti', '/pratiche/portale', '/pratiche/riepilogo',
   '/provvigioni/importi', '/provvigioni/portale', '/provvigioni/mandati',
   '/offerte/modulistica', '/offerte/pda', '/offerte/modulo', '/offerte/modelli', '/offerte/regole', '/offerte/verifica',
-  '/mandati/fornitori', '/mandati/agenzie', '/mandati/portali', '/mandati/mandati', '/mandati/accessi',
+  '/mandati/fornitori', '/mandati/agenzie', '/mandati/mandati', '/mandati/accessi',
   '/strumenti/importa', '/strumenti/stati', '/strumenti/esporta',
   '/impostazioni/account', '/impostazioni/preferenze', '/impostazioni/organizzazione', '/impostazioni/avvisi', '/impostazioni/utenti', '/impostazioni/ruoli',
   '/impostazioni/trasferimenti', '/impostazioni/moduli', '/impostazioni/copie', '/impostazioni/registro', '/impostazioni/riferimenti', '/impostazioni/crediti'
 ];
 
 /** Risposta di /api/portal come con un modulo acceso che legge i portali: nelle prove pubbliche non ce n'è. */
-const WITH_READER = "(x) => ({ ...x, readers: [{ adapter: 'filament-report', name: 'Modulo Prova' }], portals: x.portals.map((p) => ({ ...p, moduleOn: !p.linkOnly })) })";
+const WITH_READER = "(x) => ({ ...x, portals: x.portals.map((p) => ({ ...p, moduleOn: true })) })";
 
 /** Apre le pagine e segnala errori JavaScript, pagina di errore, dati non caricati, indirizzo cambiato, scorrimento orizzontale. */
 async function tour(page, pages, label) {
@@ -2007,7 +2007,10 @@ try {
         await p.click('button', 'Conferma');
       }, 'Scollega');
       check(p.errors.length === 0, 'ritardi ed errori: nessun errore JavaScript', p.errors[0]);
-      await A.call('DELETE', `/api/portal/admin/portals/${portal}`);
+      const raw = new DatabaseSync(path.join(DATA, 'wattly.db'));
+      raw.exec('PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;');
+      raw.prepare('DELETE FROM portals WHERE id = ?').run(portal);
+      raw.close();
       for (const c of made) await R.call('DELETE', `/api/clients/${c.id}`);
     }),
 
@@ -2999,21 +3002,22 @@ try {
         await p.click('button', 'Aggiungi');
         await p.until("[...document.querySelectorAll('dialog[open] label')].some((x) => x.textContent.includes('Offerto Prova') && x.querySelector('input').checked)", 'fornitore dell\'agenzia');
         await look('nuova agenzia');
+        await p.fill('Sito web', 'www.example.com');
+        await p.click('button', 'Salva agenzia');
+        await p.see('Sito web non valido');
+        check(await p.eval("__t.field('Sito web').getAttribute('aria-invalid') === 'true' && !!document.querySelector('dialog[open]')"), 'agenzia: sito scritto male, errore sul campo');
+        await p.fill('Sito web', 'https://crm.example.com/entra');
         await p.click('button', 'Salva agenzia');
         await closed();
         await p.see('Agenzia Prova');
+        const site = await p.eval("(() => { const a = __t.link('https://crm.example.com/entra'); return a && [a.getAttribute('href'), a.target, a.rel].join(' '); })()");
+        check(site === 'https://crm.example.com/entra _blank noreferrer', 'agenzia: il sito si apre dall\'elenco in una nuova scheda', site);
 
+        // La pagina dei portali non c'è più: chi l'ha nei preferiti arriva ai moduli
         await p.goto(`${empty.base}/mandati/portali`);
-        await look('portali');
-        await p.click('button', 'Nuovo portale');
-        await p.fill('Nome del portale', 'CRM Prova');
-        await p.fill('Indirizzo del portale', 'https://crm.example.com');
-        await look('nuovo portale');
-        const form = "document.querySelector('#portal-form')";
-        const extra = await p.eval(`[...${form}.querySelectorAll('input[type=radio], details')].length + (/Lettura dei dati/.test(${form}.innerText) ? 1 : 0)`);
-        check(extra === 0 && await p.eval(`/Tiene l'indirizzo/.test(${form}.innerText)`), 'base vuota: un portale nuovo chiede solo ciò che serve a un collegamento', extra);
-        await p.click('button', 'Salva portale');
-        await closed();
+        await p.see('Nessun modulo');
+        check(await p.eval('location.pathname') === '/impostazioni/moduli' && !(await steps()).includes('Portali'), 'base vuota: niente scheda Portali, il vecchio indirizzo porta ai moduli', await p.eval('location.pathname'));
+        await look('moduli');
 
         await p.goto(`${empty.base}/mandati/mandati`);
         await p.click('button', 'Nuovo mandato');
@@ -3072,58 +3076,6 @@ try {
         const offered = await q.eval("[...document.querySelectorAll('main button, main li a')].map((x) => x.getAttribute('aria-label') || x.innerText.trim()).filter((x) => /^(Nuovo|Regole|Modifica|Unisci|Elimina)/.test(x)).join('|')");
         check(offered === 'Nuovo fornitore|Regole di Diretto Prova|Regole di Offerto Prova', 'fornitori, agente: solo aggiungere e leggere le regole', offered);
 
-        // Un portale che legge già i dati resta suo anche senza il modulo: salvare senza toccare non cambia nulla, un campo vuotato non si manda
-        const config = { loginPath: '/entra', plansPage: '/piani-miei', documentSections: [], schedule: { enabled: true, hour: 6 } };
-        const dataId = addDataPortal(dir, { name: 'Portale Letto', config });
-        const now = async () => (await E.call('GET', '/api/portal/admin/portals')).body.portals.find((x) => x.id === dataId);
-        const open = async () => {
-          await p.goto(`${empty.base}/mandati/portali`);
-          await p.click('button', 'Modifica Portale Letto');
-          await p.until(`!!${form}`, 'pannello del portale');
-        };
-        await open();
-        const shown = await p.eval(`(() => { ${form}.querySelectorAll('details').forEach((d) => { d.open = true; }); const v = (l) => __t.field(l).value; return [v('Pagine report pratiche (separate da virgola)'), v('Pagina piani provvigionali'), v('Pagina modulistica'), v('Sezioni modulistica da scaricare')].join('|'); })()`);
-        check(shown === '|/piani-miei||', 'portale già registrato: si vedono solo i valori salvati', shown);
-        await p.click('button', 'Salva portale');
-        await closed();
-        const same = await now();
-        check(same.adapter === 'filament-report' && isDeepStrictEqual(same.config, config), 'portale già registrato: salvato senza toccarlo resta identico', JSON.stringify(same));
-        await open();
-        await p.eval(`${form}.querySelectorAll('details').forEach((d) => { d.open = true; })`);
-        await p.fill('Pagina piani provvigionali', '');
-        await p.fill('Pagine report pratiche (separate da virgola)', '/una, /due');
-        await p.click('button', 'Salva portale');
-        await closed();
-        const { config: changed } = await now();
-        check(!('plansPage' in changed) && changed.contractPages.join() === '/una,/due' && Array.isArray(changed.documentSections), 'portale già registrato: un campo vuotato torna al valore del modulo', JSON.stringify(changed));
-
-        await open();
-        await p.eval(`${form}.querySelectorAll('details').forEach((d) => { d.open = true; })`);
-        check(await p.eval("__t.field('Tutte le sezioni della modulistica').checked"), 'portale già registrato: un elenco vuoto si legge come tutte le sezioni');
-        await p.click('field', 'Tutte le sezioni della modulistica');
-        await p.click('button', 'Salva portale');
-        await closed();
-        check(!('documentSections' in (await now()).config), 'portale: tolte tutte le sezioni vale quella del modulo');
-
-        // Con un modulo che legge i dati la scelta c'è, ma si parte dal solo collegamento e le pagine sono vuote
-        await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
-          const withReader = ${WITH_READER};
-          const real = window.fetch;
-          window.fetch = async (url, o) => {
-            const r = await real(url, o);
-            if (!/\\/api\\/portal$/.test(String(url?.url || url))) return r;
-            return new Response(JSON.stringify(withReader(await r.json())), { status: r.status, headers: { 'Content-Type': 'application/json' } });
-          };
-        })()` });
-        await p.goto(`${empty.base}/mandati/portali`);
-        await p.click('button', 'Nuovo portale');
-        const kinds = `[...${form}.querySelectorAll('input[type=radio]')]`;
-        await p.until(`${kinds}.length === 2`, 'scelta del tipo di portale');
-        check(await p.eval(`${kinds}[0].checked && ${kinds}[0].closest('label').innerText.includes('Solo collegamento') && !${form}.querySelector('details')`), 'con un modulo: si può leggere i dati, ma si parte dal solo collegamento');
-        await p.eval(`${kinds}[1].click()`);
-        await p.until(`!!${form}.querySelector('details')`, 'pagine del portale');
-        const pages = await p.eval(`(() => { ${form}.querySelector('details').open = true; return [...${form}.querySelectorAll('details input')].map((x) => (x.type === 'checkbox' ? (x.checked ? 'spuntata' : '') : x.value)).join('') + ' ' + /Facoltativi/.test(${form}.innerText); })()`);
-        check(pages === ' true', 'con un modulo: le pagine da leggere partono vuote e facoltative', pages);
         check(p.errors.length === 0 && q.errors.length === 0, 'da una base vuota: nessun errore JavaScript', p.errors[0] || q.errors[0]);
       } finally {
         empty.stop();
@@ -3200,33 +3152,7 @@ try {
         await clash('', `/api/suppliers/${supplier.id}`, 64, 'oltre 64 anni');
         await clash(`a:${agencies[1].id}`, `/api/suppliers/${supplier.id}/affiliations/a:${agencies[1].id}`, 65, 'oltre 65 anni');
 
-        // Tornare indietro da «Solo collegamento» non si può senza il modulo: si chiede prima
-        const adapterOf = async (id) => (await E.call('GET', '/api/portal/admin/portals')).body.portals.find((x) => x.id === id).adapter;
-        const dataId = addDataPortal(dir, { name: 'Portale Letto', config: { plansPage: '/piani-miei' } });
-        const toLink = async () => {
-          await p.goto(`${own.base}/mandati/portali`);
-          await p.click('button', 'Modifica Portale Letto');
-          await p.until("document.querySelectorAll('#portal-form input[type=radio]').length === 2", 'tipo di portale');
-          await p.eval("document.querySelector('#portal-form input[type=radio]').click()");
-          await p.click('button', 'Salva portale');
-        };
-        await toLink();
-        await p.see('non potrai tornare a Lettura dei dati');
-        await p.click('button', 'Annulla');
-        check(await p.eval("!!document.querySelector('#portal-form')") && await adapterOf(dataId) === 'filament-report', 'portale, senza modulo: con Annulla non si salva niente');
-        await p.click('button', 'Salva portale');
-        await p.click('button', 'Passa a Solo collegamento');
-        await closed();
-        check(await adapterOf(dataId) === 'solo-link', 'portale, senza modulo: con la conferma diventa solo collegamento');
-        await p.click('button', 'Modifica Portale Letto');
-        await p.click('button', 'Salva portale');
-        await closed();
-        check(true, 'portale già di solo collegamento: nessuna domanda');
-        const db = new DatabaseSync(path.join(dir, 'wattly.db'));
-        db.exec('PRAGMA busy_timeout = 5000;');
-        db.prepare("UPDATE portals SET adapter = 'filament-report' WHERE id = ?").run(dataId);
-        db.close();
-        // Risposte cambiate in arrivo: con un modulo installato, e un modello di PDA (quelli veri stanno nei moduli privati)
+        // Risposte cambiate in arrivo: con un modello di PDA (quelli veri stanno nei moduli privati)
         const answer = (test, change) => p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
           const real = window.fetch;
           window.fetch = async (url, o) => {
@@ -3235,11 +3161,6 @@ try {
             return new Response(JSON.stringify((${change})(await r.json())), { status: r.status, headers: { 'Content-Type': 'application/json' } });
           };
         })()` });
-        await answer('/\\/api\\/portal$/', `(x) => (window.__noModule ? x : (${WITH_READER})(x))`);
-        await toLink();
-        await closed();
-        check(await adapterOf(dataId) === 'solo-link', 'portale, con il modulo: si può tornare indietro, nessuna domanda');
-
         // PDA aperta da una pratica: la sua fornitura è già scelta, l'affiliazione si legge per intero
         const model = (id, commodities) => ({ id, supplierSlug: supplier.slug, supplierLabel: 'Fornitore Prova', label: `Modulo ${id}`, segment: 'privati', commodities, mode: 'overlay', notes: [], sourceFileName: `${id}.pdf`, available: true });
         await answer('/\\/api\\/pda\\/templates$/', `() => (${JSON.stringify({ templates: [model('luce', ['LUCE']), model('gas', ['GAS']), model('dual', ['LUCE', 'GAS'])] })})`);
@@ -3290,23 +3211,29 @@ try {
         // Barra dei passi con gli stati più lunghi: si leggono per intero e la pagina non scorre di lato
         for (const m of (await E.call('GET', '/api/mandates')).body.mandates.filter((x) => x.kind === 'AGENZIA')) await E.call('PUT', `/api/mandates/${m.id}`, { status: 'SOSPESO' });
         const readId = addDataPortal(dir, { name: 'Portale Attivo' });
-        addDataPortal(dir, { name: 'Portale Senza Agenzia' });
         const inactive = (await E.call('POST', '/api/mandates/agencies', { name: 'Agenzia Con Portale', portalId: readId })).body.agency;
         await E.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: inactive.id });
         for (const a of (await E.call('GET', '/api/mandates/agencies')).body.agencies) await E.call('PUT', `/api/mandates/agencies/${a.id}`, { active: false });
-        await p.goto(`${own.base}/mandati/mandati`);
-        await p.eval('window.__noModule = true; true');
-        await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__noModule = true;' });
         const bar = "document.querySelector('nav[aria-label=\"Passi da seguire\"]')";
-        for (const width of [390, 1024, 1280, 1440]) {
-          await p.size(width, 800);
-          await p.goto(`${own.base}/mandati/mandati`);
-          await p.until(`!!${bar}`, 'barra dei passi');
-          const [cut, texts, wide] = await p.eval(`(() => {
-            const all = [...${bar}.querySelectorAll('li a span span')].filter((x) => !x.className.includes('sr-only'));
-            return [all.filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent), all.map((x) => x.textContent).join('|'), document.documentElement.scrollWidth <= window.innerWidth];
-          })()`);
-          check(cut.length === 0 && wide && ['Non servono: mandato diretto', 'da abbinare a un\'agenzia', 'Modulo del portale non attivo'].every((x) => texts.includes(x)), `passi di Mandati e portali a ${width} px: stati interi, senza scorrere di lato`, JSON.stringify([cut, texts, wide]));
+        // Senza il modulo, o senza indirizzo, il portale non si può collegare: il passo da fare è un altro
+        const states = [
+          [WITH_READER, 'Non servono: mandato diretto', '1 portale da collegare'],
+          ["(x) => ({ ...x, portals: x.portals.map((p) => ({ ...p, baseUrl: 'https://' })) })", 'Da inserire', 'Indirizzo del portale da inserire'],
+          ['(x) => ({ ...x, portals: x.portals.map((p) => ({ ...p, moduleOn: false })) })', 'Da inserire', 'Modulo del portale non attivo']
+        ];
+        for (const [change, agencyStep, status] of states) {
+          await answer('/\\/api\\/portal$/', change);
+          if (agencyStep === 'Da inserire') for (const m of (await E.call('GET', '/api/mandates')).body.mandates.filter((x) => x.kind === 'DIRETTO')) await E.call('PUT', `/api/mandates/${m.id}`, { status: 'SOSPESO' });
+          for (const width of [390, 1024, 1280, 1440]) {
+            await p.size(width, 800);
+            await p.goto(`${own.base}/mandati/mandati`);
+            await p.until(`!!${bar}`, 'barra dei passi');
+            const [cut, texts, wide] = await p.eval(`(() => {
+              const all = [...${bar}.querySelectorAll('li a span span')].filter((x) => !x.className.includes('sr-only'));
+              return [all.filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent), all.map((x) => x.textContent).join('|'), document.documentElement.scrollWidth <= window.innerWidth];
+            })()`);
+            check(cut.length === 0 && wide && [agencyStep, status].every((x) => texts.includes(x)), `passi di Mandati e portali a ${width} px, ${status}: stati interi, senza scorrere di lato`, JSON.stringify([cut, texts, wide]));
+          }
         }
         check(p.errors.length === 0, 'mandati, regole e PDA: nessun errore JavaScript', p.errors[0]);
       } finally {
@@ -3321,7 +3248,7 @@ try {
       fs.mkdirSync(folder, { recursive: true });
       fs.mkdirSync(path.join(dir, 'moduli', 'cartella-vuota'));
       fs.writeFileSync(path.join(folder, 'modulo.json'), JSON.stringify({ id: 'prova', name: 'Modulo Prova', version: '1.2.3', wattly: '1.0.0', description: 'Fatto per la prova.' }));
-      fs.writeFileSync(path.join(folder, 'index.js'), "export default { suppliers: [{ slug: 'inventato', name: 'Inventato', rules: { allowedProfiles: ['PRIVATE'], allowedOperations: ['SWITCH'], maxAgeYears: 80 } }] };");
+      fs.writeFileSync(path.join(folder, 'index.js'), "export default { suppliers: [{ slug: 'inventato', name: 'Inventato', rules: { allowedProfiles: ['PRIVATE'], allowedOperations: ['SWITCH'], maxAgeYears: 80 } }], portal: { adapter: 'finto-prova', testLogin: async () => ({ ok: true, code: 'OK' }), startSync: () => undefined, getJob: () => undefined } };");
       const start = () => startOrderly(dir, 3443, { WATTLY_NO_PRIVATE: '' });
       let own = start();
       try {
@@ -3343,12 +3270,74 @@ try {
         await p.click('button', 'Mi fido, accendi');
         await p.until(`${row('prova')}.includes('Si accende al prossimo avvio')`, 'modulo acceso dal prossimo avvio');
         await p.see('Riavvia Wattly per applicare le modifiche');
+        // Due portali del suo tipo registrati con una versione di prima: uno a posto, uno senza indirizzo
+        const config = { loginPath: '/entra', plansPage: '/piani-miei', documentSections: [], schedule: { enabled: true, hour: 6 } };
+        const [full, bare] = [addDataPortal(dir, { name: 'Portale Letto', adapter: 'finto-prova', config }), addDataPortal(dir, { name: 'Portale Vuoto', adapter: 'finto-prova', baseUrl: 'https://' })];
+        check(await p.eval("!document.querySelector('[data-portal]')"), 'moduli: finché il modulo è spento i suoi portali non si vedono');
         await own.stop();
         own = start();
         await own.ready();
         await p.goto(`${own.base}/impostazioni/moduli`);
         await p.until(`${row('prova')}.includes('Acceso') && ${row('prova')}.includes('Inventato')`, 'modulo acceso, con ciò che porta');
         check(await p.eval("!document.body.innerText.includes('Da riavviare')"), 'moduli: dopo il riavvio niente in sospeso');
+        // I suoi portali, con le impostazioni nella scheda
+        let M = session(own.base, 'UiTest/1.0');
+        await M.login('admin', PASSWORD);
+        await M.call('POST', '/api/mandates/agencies', { name: 'Agenzia Portale' });
+        const strip = (id) => `(document.querySelector('[data-module="prova"] [data-portal="${id}"]')?.innerText || '')`;
+        const portalNow = async (id) => (await M.call('GET', '/api/portal/admin/portals')).body.portals.find((x) => x.id === id);
+        const closed = () => p.until("!document.querySelector('dialog[open]')", 'pannello chiuso');
+        const form = "document.querySelector('#portal-form')";
+        const open = async (name) => {
+          await p.goto(`${own.base}/impostazioni/moduli`);
+          await p.click('button', `Modifica ${name}`);
+          await p.until(`!!${form}`, 'pannello del portale');
+          await p.eval(`${form}.querySelectorAll('details').forEach((d) => { d.open = true; })`);
+        };
+        await p.goto(`${own.base}/impostazioni/moduli`);
+        await p.until(`${strip(full)} && ${strip(bare)}`, 'portali del modulo');
+        const cards = [await p.eval(strip(full)), await p.eval(strip(bare))];
+        check(cards[0].includes('https://portale.example.com') && cards[0].includes('Si aggiorna ogni giorno dalle 06:00') && cards[0].includes('0 agenti collegati') && !cards[0].includes('Indirizzo da inserire') && cards[1].includes('Indirizzo da inserire') && cards.every((x) => x.includes('Non ancora abbinato')),
+          'portali nella scheda del modulo: tutti e due, con indirizzo, orario, accessi e quello da completare', JSON.stringify(cards));
+        for (const width of [375, 1280]) {
+          await p.size(width, 800);
+          check(await p.eval('document.documentElement.scrollWidth <= window.innerWidth'), `portali nella scheda del modulo a ${width} px: la pagina non scorre di lato`);
+        }
+        await open('Portale Letto');
+        const shown = await p.eval("['Pagine report pratiche (separate da virgola)', 'Pagina piani provvigionali', 'Pagina modulistica', 'Sezioni modulistica da scaricare'].map((l) => __t.field(l).value).join('|')");
+        check(shown === '|/piani-miei||' && await p.eval(`__t.field('Tutte le sezioni della modulistica').checked && !${form}.querySelector('input[type=radio]')`), 'portale: si vedono solo i valori salvati, il tipo non si sceglie', shown);
+        await p.click('button', 'Salva portale');
+        await closed();
+        const kept = await portalNow(full);
+        check(kept.adapter === 'finto-prova' && isDeepStrictEqual(kept.config, config), 'portale: salvato senza toccarlo resta identico', JSON.stringify(kept));
+        await open('Portale Letto');
+        await p.fill('Pagina piani provvigionali', '');
+        await p.fill('Pagine report pratiche (separate da virgola)', '/una, /due');
+        await p.click('field', 'Tutte le sezioni della modulistica');
+        await p.choose('dalle ore', '9');
+        await p.click('field', 'Agenzia Portale');
+        await p.click('button', 'Salva portale');
+        await closed();
+        await p.until(`${strip(full)}.includes('Agenzie: Agenzia Portale') && ${strip(full)}.includes('dalle 09:00')`, 'scheda aggiornata');
+        const [changed, other] = [await portalNow(full), await portalNow(bare)];
+        check(!('plansPage' in changed.config) && !('documentSections' in changed.config) && changed.config.contractPages.join() === '/una,/due' && changed.config.loginPath === '/entra' && changed.schedule.hour === 9 && other.schedule.hour === 6,
+          'portale: un campo vuotato torna al valore del modulo, l\'ora cambia solo qui', JSON.stringify([changed, other]));
+        // Senza indirizzo non ci si collega: I miei accessi lo dice e porta qui
+        const access = "[...document.querySelectorAll('main section')].find((x) => x.querySelector('h2, h3')?.textContent.includes('Portale Vuoto'))";
+        await p.goto(`${own.base}/mandati/accessi`);
+        await p.until(`!!${access}`, 'riquadro del portale senza indirizzo');
+        check(await p.eval(`${access}.innerText.includes('ancora da inserire') && !${access}.querySelector('input') && !!${access}.querySelector('a[href="/impostazioni/moduli"]')`), 'accessi: portale senza indirizzo, si dice cosa manca', await p.eval(`${access}.innerText`));
+        await open('Portale Vuoto');
+        await p.click('button', 'Salva portale');
+        await p.see('Indirizzo non valido');
+        await p.fill('Indirizzo del portale', 'https://vuoto.example.com');
+        await p.click('button', 'Salva portale');
+        await closed();
+        await p.until(`${strip(bare)}.includes('https://vuoto.example.com')`, 'indirizzo inserito');
+        await p.goto(`${own.base}/mandati/accessi`);
+        await p.until(`!!${access}?.querySelector('input[type=password]')`, 'credenziali da scrivere');
+        check(true, 'accessi: con l\'indirizzo si scrivono le credenziali');
+        await p.size(390, 800);
         // Voce cambiata a mano e ritorno al valore del modulo
         await p.goto(`${own.base}/offerte/regole?supplier=inventato`);
         await p.see('Regole dal modulo «Modulo Prova»');
@@ -3373,6 +3362,11 @@ try {
         await p.goto(`${own.base}/offerte/regole?supplier=inventato`);
         await p.see('ora spento: restano in vigore');
         await p.see('Modulo spento');
+        await p.goto(`${own.base}/impostazioni/moduli`);
+        await p.until(`${row('prova')}.includes('Spento')`, 'modulo spento');
+        M = session(own.base, 'UiTest/1.0');
+        await M.login('admin', PASSWORD);
+        check(await p.eval("!document.querySelector('[data-portal]')") && (await portalNow(full)).config.contractPages.length === 2, 'moduli: spento il modulo, i suoi portali non si vedono e restano');
         // Riacceso, ma la versione nuova non ha più quel fornitore: non è «spento»
         fs.writeFileSync(path.join(folder, 'index.js'), 'export default {};');
         await p.goto(`${own.base}/impostazioni/moduli`);
@@ -3586,15 +3580,6 @@ try {
       await p.click('button', 'Aggiorna ora Portale Gamma');
       await p.until("document.querySelector('main input[autocomplete=\"off\"]:not([type=password])')?.value === ''", 'credenziali da scrivere');
       check(await p.eval('window.__syncs.join()') === String(beta), 'accessi: senza nome utente «Aggiorna ora» chiede le credenziali e non parte');
-      // Regola automatica: ora cambiata su un portale, l'altro resta com'è
-      await p.goto(`${srv.base}/mandati/portali`);
-      check(await p.eval("__t.text().includes('Si aggiorna ogni giorno dalle 21:00')"), 'portali: ora automatica in elenco');
-      await p.click('button', 'Modifica Portale Beta');
-      await p.choose('dalle ore', '9');
-      await p.click('button', 'Salva portale');
-      await p.see('Si aggiorna ogni giorno dalle 09:00');
-      const rules = Object.fromEntries((await A.call('GET', '/api/portal/admin/portals')).body.portals.map((x) => [x.id, x.schedule.hour]));
-      check(rules[beta] === 9 && rules[alfa] === 6, 'portali: ora cambiata solo per il portale scelto', JSON.stringify(rules));
       // Nuovo cliente dalla barra, anche stando già in Clienti
       await p.goto(`${srv.base}/clienti`);
       await p.click('button', 'Nuovo');

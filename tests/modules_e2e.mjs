@@ -153,12 +153,16 @@ async function together() {
     let z = await zones(A);
     check(z.status === 'BLOCKED' && z.blockers.length === 1 && z.warnings.length === 1, 'zone: vale il controllo più severo, l\'avviso uguale una volta sola', JSON.stringify(z));
 
-    // Portali: ognuno con il connettore del suo tipo
-    const portal = async (name, adapter) => (await A.call('POST', '/api/portal/admin/portals', { name, adapter, baseUrl: `https://${adapter}.example.com` }));
-    const [p1, p2] = [(await portal('Portale Uno', 'finto-uno')).body.id, (await portal('Portale Due', 'finto-due')).body.id];
-    const refused = await portal('Portale Tre', 'finto-tre');
-    check(p1 && p2 && refused.status === 400 && refused.body.field === 'adapter', 'portali: solo dei tipi letti dai moduli accesi', JSON.stringify(refused.body));
+    // Portali: ognuno con il connettore del suo tipo. Li hanno registrati i moduli all'avvio, senza indirizzo perché non lo dicono
+    const portals = async () => (await A.call('GET', '/api/portal/admin/portals')).body.portals;
+    const born = (await portals()).sort((x, y) => x.adapter.localeCompare(y.adapter));
+    check(same(born.map((p) => [p.name, p.baseUrl, p.adapter, p.moduleId, p.active]), [['Modulo due', 'https://', 'finto-due', 'due', true], ['Modulo uno', 'https://', 'finto-uno', 'uno', true]]),
+      'portali: ogni modulo acceso ha il suo, con l\'indirizzo da inserire', JSON.stringify(born));
+    const [p1, p2] = ['uno', 'due'].map((id) => born.find((p) => p.moduleId === id).id);
     const link = (id, password) => A.call('PUT', `/api/portal/${id}/account`, { username: 'agente', password, savePassword: true, autoSync: true });
+    const early = await link(p1, 'uno');
+    check(early.status === 409 && early.body.error.includes('Impostazioni → Moduli'), 'portale senza indirizzo: non ci si collega e si dice dove si scrive', JSON.stringify(early.body));
+    for (const [id, name, adapter] of [[p1, 'Portale Uno', 'finto-uno'], [p2, 'Portale Due', 'finto-due']]) await A.call('PUT', `/api/portal/admin/portals/${id}`, { name, baseUrl: `https://${adapter}.example.com` });
     const wrong = await link(p2, 'uno');
     const linked = [await link(p1, 'uno'), await link(p2, 'due')].map((r) => r.body.displayName);
     check(wrong.status === 401 && same(linked, ['Agente uno true', 'Agente due true']), 'prova della password: dal connettore del portale', JSON.stringify([wrong.body, linked]));
@@ -227,8 +231,8 @@ async function together() {
     generic.append('file', new Blob(['Codice pratica;Stato\r\nMAI-1;KO']), 'stati.csv');
     generic.append('affiliation', sources['Portale Uno'].key);
     check(sources['Portale Uno'].portalId === null && sources['Portale Due'].portalId === p2 && (await A.call('POST', '/api/io/import/status/columns', generic)).body.mapping?.status === 1, 'modulo spento: il file degli stati si legge abbinando le colonne', JSON.stringify(sources));
-    const kept = await A.call('PUT', `/api/portal/admin/portals/${p1}`, { name: 'Portale Uno Bis', adapter: 'finto-uno', baseUrl: 'https://finto-uno.example.com' });
-    const admin = (await A.call('GET', '/api/portal/admin/portals')).body.portals.find((p) => p.id === p1);
+    const kept = await A.call('PUT', `/api/portal/admin/portals/${p1}`, { name: 'Portale Uno Bis', baseUrl: 'https://finto-uno.example.com' });
+    const admin = (await portals()).find((p) => p.id === p1);
     check(kept.status === 200 && admin.adapter === 'finto-uno' && admin.module === 'Modulo uno' && await plans() === 'Nascosta due,Nascosta uno,Nascosta uno', 'portale del modulo spento: si modifica e resta del suo tipo, i piani si vedono tutti', JSON.stringify(admin));
 
     // Variabile che spegne tutto: la scelta resta
@@ -256,7 +260,7 @@ async function broken() {
   let srv = startOrderly(DATA, 3441, ON);
   try {
     const good = 'export default { suppliers: [] };';
-    const portal = (adapter) => `export default { portal: { adapter: '${adapter}', testLogin() {}, startSync() {}, getJob() {} } };`;
+    const portal = (adapter, site) => `export default { portal: { adapter: '${adapter}', ${site ? `site: ${site}, ` : ''}testLogin() {}, startSync() {}, getJob() {} } };`;
     const pda = "export default { pdaTemplates: [{ id: 'doppia', supplierSlug: 'x', supplierLabel: 'X', label: 'X', segment: 'privati', commodities: ['LUCE'], mode: 'overlay', file: 'x.pdf', sourceFileName: 'x.pdf', previewPages: [1], fields: [] }] };";
     // Non accendibili: motivo letto dalla cartella
     put(DATA, 'senza-manifesto', good, null);
@@ -282,6 +286,10 @@ async function broken() {
       'senza-export': ['export const a = 1;', 'senza export default'],
       'forma-sbagliata': ['export default { suppliers: [{ slug: "x", name: "X", rules: { allowedProfiles: "tutti" } }] };', 'non è fatto come Wattly si aspetta'],
       'stesso-portale': [portal('finto'), 'In conflitto con il modulo «Modulo primo-portale»'],
+      'sito-senza-nome': [portal('finto-a', "{ name: 'X', url: 'https://portale.example.com' }"), 'portal.site'],
+      'sito-incompleto': [portal('finto-b', "{ name: 'Portale Prova', url: 'portale.example.com' }"), 'portal.site'],
+      'sito-non-web': [portal('finto-c', "{ name: 'Portale Prova', url: 'javascript:alert(1)' }"), 'portal.site'],
+      'sito-testo': [portal('finto-d', "'https://portale.example.com'"), 'portal.site'],
       'fonti-rotte': ['export default { suppliers: [{ slug: "x", name: "X", rules: { allowedProfiles: ["PRIVATE"], allowedOperations: ["SWITCH"], sources: [null] } }] };', 'suppliers, x, sources'],
       'prima-pda': [pda, null],
       'stessa-pda': [pda, 'hanno tutti e due la PDA doppia'],
@@ -315,6 +323,8 @@ async function broken() {
     check(['chiude', 'attesa', 'ciclo'].every((id) => !find(list, id).enabled) && find(list, 'eccezione').enabled, 'chi chiude il programma o non finisce viene spento, un errore si riprova', '');
     const s = await suppliersOf(A);
     check(s.has('buona') && !s.has('x'), 'i fornitori del modulo buono ci sono, quelli dei rotti no');
+    const own = (await A.call('GET', '/api/portal/admin/portals')).body.portals;
+    check(same(own.map((p) => p.moduleId), ['primo-portale']), 'portali: solo quello del modulo che funziona', JSON.stringify(own));
     const z = (await A.call('GET', '/api/suppliers/territorial-check?supplierSlug=buona&provincia=MN')).body;
     check(z.status === 'WARNING' && z.warnings[0].code === 'ZONE_NON_CONTROLLATE', 'controllo delle zone che dà errore: avviso, non «tutto a posto»', JSON.stringify(z));
     // Fonti rovinate già salvate da una versione di prima
@@ -351,8 +361,8 @@ async function compiled() {
     await srv.ready();
     const A = await again(srv, 'Compilato/1.0');
     const m = find(await modulesOf(A), 'uno');
-    const id = addDataPortal(DATA, { name: 'Portale Uno' });
-    sql(DATA, (db) => db.prepare("UPDATE portals SET adapter = 'finto-uno' WHERE id = ?").run(id));
+    const { id } = (await A.call('GET', '/api/portal/admin/portals')).body.portals[0];
+    await A.call('PUT', `/api/portal/admin/portals/${id}`, { name: 'Portale Uno', baseUrl: 'https://finto-uno.example.com' });
     const link = await A.call('PUT', `/api/portal/${id}/account`, { username: 'agente', password: 'uno' });
     const job = await A.call('POST', `/api/portal/${id}/sync`, {});
     check(m.active && link.body.displayName === 'Agente uno true' && job.body.job?.status === 'ok' && (await suppliersOf(A)).size === 4, 'programma compilato: il modulo usa lo stesso database e le funzioni del programma', JSON.stringify([m, link.body, job.body]));
@@ -475,10 +485,12 @@ async function fileAmounts() {
     A = await adminSession(srv.base, 'Importi/1.0');
     await restart(true);
     const supplierId = (await A.call('POST', '/api/suppliers', { name: 'Gamma Prova' })).body.supplier.id;
-    const portalOf = async (name, adapter) => (await A.call('POST', '/api/portal/admin/portals', { name, adapter, baseUrl: `https://${adapter}.example.com` })).body.id;
-    const [read, link] = [await portalOf('Portale Letto', 'finto-letto'), await portalOf('Portale Collegato', 'solo-link')];
+    const read = (await A.call('GET', '/api/portal/admin/portals')).body.portals[0].id;
+    const link = addDataPortal(DATA, { name: 'Portale Collegato', adapter: 'solo-link' });
     const agency = async (name, portalId) => (await A.call('POST', '/api/mandates/agencies', { name, portalId })).body.agency.id;
-    const [north, linked] = [await agency('Agenzia Letta', read), await agency('Agenzia Collegata', link)];
+    const [north, linked] = [await agency('Agenzia Letta', read), await agency('Agenzia Collegata')];
+    // Resta così anche con la 1.6 se il vecchio portale ha righe lette
+    sql(DATA, (db) => db.prepare('UPDATE agencies SET portal_id = ? WHERE id = ?').run(link, linked));
     const mandate = async (body) => (await A.call('POST', '/api/mandates', body)).body.mandate.id;
     const [viaRead, viaLink, direct] = [await mandate({ kind: 'AGENZIA', agencyId: north }), await mandate({ kind: 'AGENZIA', agencyId: linked }), await mandate({ kind: 'DIRETTO', supplierId })];
     const client = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'PROVA', nome: 'IMPORTI' })).body.client;
@@ -544,7 +556,62 @@ async function fileAmounts() {
   } finally { await srv.kill(); await removeData(DATA); }
 }
 
-const results = await Promise.allSettled([together(), broken(), compiled(), crashing(3444, true), packaged(), fileAmounts()]);
+/** Portali portati dai moduli: nuovo, con il nome e l'indirizzo del modulo, o già registrati prima e adottati senza perdere niente. */
+async function ownPortals() {
+  const DATA = tempDataDir('wattly_moduli_portali_');
+  let srv = startOrderly(DATA, 3449, ON);
+  let A;
+  const restart = async () => { await srv.stop(); srv = startOrderly(DATA, 3449, ON); await srv.ready(); A = await again(srv, 'Portali/1.0'); };
+  const code = (adapter, site) => `export default { portal: { adapter: '${adapter}', ${site ? `site: ${JSON.stringify(site)}, ` : ''}testLogin: async () => ({ ok: true, code: 'OK' }), startSync: () => undefined, getJob: () => undefined } };`;
+  const rows = (table) => sql(DATA, (db) => db.prepare(`SELECT * FROM ${table} ORDER BY id`).all().map((r) => ({ ...r })));
+  const others = () => ['portal_accounts', 'portal_contracts', 'commission_plans', 'agencies'].map(rows);
+  try {
+    put(DATA, 'nuovo', code('finto-nuovo', { name: 'Portale Inventato', url: 'https://portale.example.com/crm/' }));
+    put(DATA, 'adotta', code('finto-prima', { name: 'Nome Del Modulo', url: 'https://modulo.example.com' }));
+    await srv.ready();
+    A = await adminSession(srv.base, 'Portali/1.0');
+    // Registrati con una versione di prima: due dello stesso tipo, con accessi, orari, percorsi, agenzie e righe, e un solo collegamento
+    const [one, two] = [
+      addDataPortal(DATA, { name: 'Portale Primo', adapter: 'finto-prima', baseUrl: 'https://primo.example.com', config: { plansPage: '/miei', schedule: { enabled: true, hour: 21 } } }),
+      addDataPortal(DATA, { name: 'Portale Secondo', adapter: 'finto-prima', baseUrl: 'https://secondo.example.com', active: 0 })
+    ];
+    addDataPortal(DATA, { name: 'Vecchio CRM', adapter: 'solo-link' });
+    for (const id of [one, two]) {
+      await A.call('POST', '/api/mandates/agencies', { name: `Agenzia ${id}`, portalId: id });
+      sql(DATA, (db) => {
+        db.prepare("INSERT INTO portal_accounts (user_id, portal_id, username, secret_enc, auto_sync, last_sync_at, created_at, updated_at) VALUES (1, ?, 'agente', 'v1:prova', 1, ?, 'x', 'x')").run(id, new Date().toISOString());
+        db.prepare("INSERT INTO portal_contracts (portal_id, user_id, line_key, ragione_sociale, first_seen_at, last_seen_at) VALUES (?, 1, 'riga', 'Cliente Prova', 'x', 'x')").run(id);
+        db.prepare("INSERT INTO commission_plans (portal_id, user_id, gestore, offerta, synced_at) VALUES (?, 1, 'Mandante Prova', 'Offerta', 'x')").run(id);
+      });
+    }
+    const [was, kept] = [rows('portals'), others()];
+    for (const id of ['nuovo', 'adotta']) await turn(A, id, true);
+    check(same(rows('portals'), was), 'portali: accendere il modulo vale dal prossimo avvio');
+
+    await restart();
+    const now = rows('portals');
+    const made = now.find((p) => p.adapter === 'finto-nuovo');
+    check(now.length === 4 && same([made.name, made.base_url, made.module_id, made.active, made.config_json], ['Portale Inventato', 'https://portale.example.com/crm', 'nuovo', 1, '{}']), 'portale nuovo: nome e indirizzo del modulo', JSON.stringify(now));
+    check(same(now.filter((p) => p !== made), was.map((p) => ({ ...p, module_id: p.adapter === 'finto-prima' ? 'adotta' : null }))), 'portali di prima: adottati tutti e due, cambia solo il modulo; il solo collegamento resta com\'è', JSON.stringify(now));
+    check(same(others(), kept), 'portali adottati: accessi, password, righe, piani e agenzie uguali a prima');
+    const seen = (await A.call('GET', '/api/portal/admin/portals')).body.portals;
+    check(same(seen.map((p) => [p.name, p.moduleId, p.module, p.accounts, p.schedule.hour]).sort(), [['Portale Inventato', 'nuovo', 'Modulo nuovo', 0, 6], ['Portale Primo', 'adotta', 'Modulo adotta', 1, 21], ['Portale Secondo', 'adotta', 'Modulo adotta', 1, 6]]), 'elenco: ogni portale dice il suo modulo, senza i soli collegamenti', JSON.stringify(seen));
+
+    await restart();
+    check(same(rows('portals'), now) && same(others(), kept), 'riavvio: nessun portale doppio e niente cambia');
+    // Aggiornato e poi spento: ciò che ha scritto l'utente resta
+    await A.call('PUT', `/api/portal/admin/portals/${made.id}`, { name: 'Nome Mio', baseUrl: 'https://mio.example.com' });
+    put(DATA, 'nuovo', code('finto-nuovo', { name: 'Altro Nome', url: 'https://altro.example.com' }), { version: '1.1.0' });
+    await restart();
+    const mine = rows('portals');
+    check(same(mine.filter((p) => p.id === made.id).map((p) => [p.name, p.base_url]), [['Nome Mio', 'https://mio.example.com']]) && mine.length === 4, 'modulo aggiornato: nome e indirizzo scritti a mano restano', JSON.stringify(mine));
+    for (const id of ['nuovo', 'adotta']) await turn(A, id, false);
+    await restart();
+    check(same(rows('portals'), mine) && same(others(), kept), 'moduli spenti: portali e dati non si toccano');
+  } finally { await srv.stop(); await removeData(DATA); }
+}
+
+const results = await Promise.allSettled([together(), broken(), compiled(), crashing(3444, true), packaged(), fileAmounts(), ownPortals()]);
 for (const r of results) if (r.status === 'rejected') { console.error('ERR ', r.reason); c.fail(); }
 console.log(c.ok ? 'MODULI E2E: TUTTO OK' : 'MODULI E2E: ERRORI');
 process.exitCode = c.ok ? 0 : 1;

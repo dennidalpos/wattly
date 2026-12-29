@@ -7,6 +7,7 @@ import { applyVersionedMigrations, checkSchema, currentVersion, LATEST_VERSION, 
 import { activeModules } from '../plugins/index.js';
 import { loadModules } from '../plugins/loader.js';
 import { orderlyStop } from '../plugins/start-guard.js';
+import { applyModulePortals } from '../services/portals/module-portals.js';
 import { applyModuleRules } from '../services/suppliers/module-rules.js';
 import { ensureRoles } from '../services/system/permissions.js';
 import { copyBeforeUpdate, UPDATE_COPIES_DIR } from '../services/system/update-copy.js';
@@ -96,9 +97,10 @@ export async function initDatabase(): Promise<void> {
   updateDatabase(found);
   const now = new Date().toISOString();
 
-  // Modules turned on, then the suppliers they bring (the public project starts with an empty catalog)
+  // Modules turned on, then the suppliers and the portal they bring (the public project starts with an empty catalog)
   await loadModules();
   applyModuleRules(activeModules);
+  applyModulePortals(activeModules);
 
   // First installation: only the administrator, who cannot sign in until the password is chosen (POST /api/auth/setup)
   if (!sqlite.prepare('SELECT id FROM users LIMIT 1').get()) {

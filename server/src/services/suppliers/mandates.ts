@@ -22,7 +22,7 @@ export interface MandateRow {
   agencyName: string | null;
   portalId: number | null;
   portalName: string | null;
-  /** Il portale manda dati al gestionale; falso senza portale o con un portale di solo collegamento */
+  /** Il portale manda dati al gestionale; falso senza portale */
   portalSync: boolean;
   /** Codici dell'agente in questo mandato, separati da virgola (testo pronto da mostrare) */
   agentCode: string | null;

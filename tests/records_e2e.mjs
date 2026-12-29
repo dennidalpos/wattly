@@ -139,7 +139,7 @@ try {
   check((await A.call('DELETE', `/api/users/${U2.id}`)).status === 200 && (await U2.call('GET', '/api/auth/me')).status === 401 && stored(path.join(DATA, 'uploads', 'mandati')) === 0, 'utente senza clienti eliminato: accesso chiuso, documenti messi da parte');
   const me = query("SELECT id FROM users WHERE username = 'admin'")[0].id;
   check((await A.call('DELETE', `/api/users/${me}`)).status === 400, 'non ci si elimina da soli');
-  check((await A.call('PUT', '/api/portal/admin/portals/999999', { name: 'Inesistente', baseUrl: 'https://crm.example.com', adapter: 'solo-link' })).status === 404, 'portale inesistente: 404');
+  check((await A.call('PUT', '/api/portal/admin/portals/999999', { name: 'Inesistente', baseUrl: 'https://crm.example.com' })).status === 404, 'portale inesistente: 404');
   // Portale su un altro sito: le password salvate si cancellano, l'accesso resta
   const site = { name: 'Portale Password', baseUrl: 'https://vecchio.example.com', config: { loginPath: '/login' } };
   const pid = addDataPortal(DATA, site);
@@ -172,7 +172,7 @@ try {
   check(isDeepStrictEqual(config(), { ...kept, schedule: { enabled: true, hour: 7 } }), 'portale: orario nuovo senza le pagine, restano', JSON.stringify(config()));
   const emptied = await A.call('PUT', `/api/portal/admin/portals/${pid}`, { ...plain, config: {} });
   check(emptied.body.passwordsRemoved === 1 && isDeepStrictEqual(config(), { schedule: { enabled: true, hour: 7 } }), 'portale: pagine mandate vuote, sostituiscono quelle salvate', JSON.stringify([emptied.body, config()]));
-  // Senza `active` il portale resta acceso o spento com'era; uno nuovo nasce attivo
+  // Senza `active` il portale resta acceso o spento com'era
   const active = (id) => query('SELECT active FROM portals WHERE id = ?', id)[0].active;
   const save = (more) => A.call('PUT', `/api/portal/admin/portals/${pid}`, { ...plain, ...more });
   await save({ active: false });
@@ -181,11 +181,10 @@ try {
   await save({ active: true });
   await save({});
   check(active(pid) === 1, 'portale acceso salvato senza `active`: resta acceso');
-  const fresh = await A.call('POST', '/api/portal/admin/portals', { name: 'Portale Nuovo', baseUrl: 'https://altro.example.com' });
-  check(fresh.status === 201 && active(fresh.body.id) === 1, 'portale nuovo senza `active`: nasce attivo', JSON.stringify(fresh.body));
+  // I portali li porta il modulo: a mano non se ne aggiungono e non se ne tolgono
+  const byHand = [await A.call('POST', '/api/portal/admin/portals', { name: 'Portale Nuovo', baseUrl: 'https://altro.example.com' }), await A.call('DELETE', `/api/portal/admin/portals/${pid}`)].map((r) => r.status);
+  check(byHand.join() === '404,404' && query('SELECT id FROM portals').map((p) => p.id).join() === String(pid) && access().username === 'agente', 'portale: non si crea e non si elimina a mano, l\'accesso resta', byHand.join());
   await U1.call('DELETE', `/api/portal/${pid}/account`);
-  const portals = async () => (await A.call('GET', '/api/portal/admin/portals')).body.portals;
-  for (const p of await portals()) check((await A.call('DELETE', `/api/portal/admin/portals/${p.id}`)).status === 200, `portale eliminato: ${p.name}`);
 
   // VIES: solo numeri validi, solo il numero; senza risposta non si dice che manca
   const ask = (vatNumber) => U1.call('POST', '/api/utils/vies', { vatNumber });
@@ -205,7 +204,7 @@ try {
   A = session(srv.base, 'Archivi/1.0');
   await A.call('POST', '/api/auth/login', { login: 'admin', password: 'AdminProva2027' });
   const names = query('SELECT name FROM suppliers').map((s) => s.name);
-  check(query('SELECT 1 FROM portals').length === 0 && !names.includes('Alfa Doppio') && !names.includes('Da Eliminare'), 'dopo il riavvio portale e fornitori tolti non tornano', names.join());
+  check(query('SELECT 1 FROM portals').length === 1 && !names.includes('Alfa Doppio') && !names.includes('Da Eliminare'), 'dopo il riavvio i fornitori tolti non tornano e il portale resta uno', names.join());
 } catch (e) {
   console.error(e);
   c.fail();

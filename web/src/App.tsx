@@ -32,7 +32,6 @@ const TransfersPage = lazy(() => import('./pages/settings/TransfersPage').then((
 const MandatesHub = lazy(() => import('./pages/mandates/MandatesHub').then((m) => ({ default: m.MandatesHub })));
 const SuppliersPage = lazy(() => import('./pages/mandates/SuppliersPage').then((m) => ({ default: m.SuppliersPage })));
 const AgenciesPage = lazy(() => import('./pages/mandates/AgenciesPage').then((m) => ({ default: m.AgenciesPage })));
-const PortalsPage = lazy(() => import('./pages/mandates/PortalsPage').then((m) => ({ default: m.PortalsPage })));
 const MandatesPage = lazy(() => import('./pages/mandates/MandatesPage').then((m) => ({ default: m.MandatesPage })));
 const AccessPage = lazy(() => import('./pages/mandates/AccessPage').then((m) => ({ default: m.AccessPage })));
 const PortalContractsPage = lazy(() => import('./pages/PortalContractsPage').then((m) => ({ default: m.PortalContractsPage })));
@@ -136,7 +135,6 @@ function Shell() {
   const mandatiTabs: HubTab[] = [
     { path: 'fornitori', label: tr('Fornitori'), element: <SuppliersPage /> },
     { path: 'agenzie', label: tr('Agenzie'), element: <AgenciesPage /> },
-    { path: 'portali', label: tr('Portali'), element: <PortalsPage />, hidden: !can(user, 'settings.manage') },
     { path: 'mandati', label: tr('Mandati'), element: <MandatesPage /> },
     { path: 'accessi', label: tr('I miei accessi'), element: <AccessPage /> }
   ];
@@ -322,6 +320,8 @@ function Shell() {
               <Route path="/provvigioni/*" element={<TabHub base="/provvigioni" title={tr('Guadagni')} tabs={provvigioniTabs} />} />
               <Route path="/offerte/modelli" element={<TabHub base="/impostazioni" title={tr('Impostazioni')} tabs={impostazioniTabs} wide />} />
               <Route path="/offerte/*" element={<TabHub base="/offerte" title={tr('Vendita')} tabs={offerteTabs} />} />
+              {/* Pagina dei portali fino alla 1.5: ora sono nelle schede dei moduli */}
+              <Route path="/mandati/portali" element={<Navigate to="/impostazioni/moduli" replace />} />
               <Route path="/mandati/*" element={<MandatesHub title={tr('Mandati e portali')} tabs={mandatiTabs} />} />
               <Route path="/strumenti/*" element={<TabHub base="/strumenti" title={tr('Importa ed esporta')} tabs={strumentiTabs} wide />} />
               <Route path="/impostazioni/*" element={<TabHub base="/impostazioni" title={tr('Impostazioni')} tabs={impostazioniTabs} wide />} />

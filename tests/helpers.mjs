@@ -158,15 +158,15 @@ export async function adminSession(base, ua) {
 }
 
 /**
- * Portale che legge i dati, scritto nel database di prova: dalle pagine si registra solo con un modulo di collegamento, che le prove
- * pubbliche non hanno. Restituisce il suo id.
+ * Portale scritto nel database di prova: di suo lo registra un modulo all'avvio, e le prove pubbliche di solito non ne hanno.
+ * Con `adapter: 'solo-link'` è uno dei vecchi portali di solo collegamento, che dalle pagine non si vedono più.
  */
-export function addDataPortal(dataDir, { name, baseUrl = 'https://portale.example.com', config = {}, active = 1 }) {
+export function addDataPortal(dataDir, { name, baseUrl = 'https://portale.example.com', config = {}, active = 1, adapter = 'filament-report' }) {
   const db = new DatabaseSync(path.join(dataDir, 'wattly.db'));
   db.exec('PRAGMA busy_timeout = 5000;');
   const now = new Date().toISOString();
-  const { lastInsertRowid } = db.prepare("INSERT INTO portals (slug, name, base_url, adapter, config_json, active, created_at, updated_at) VALUES (?, ?, ?, 'filament-report', ?, ?, ?, ?)")
-    .run(name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name, baseUrl, JSON.stringify(config), active, now, now);
+  const { lastInsertRowid } = db.prepare("INSERT INTO portals (slug, name, base_url, adapter, config_json, active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+    .run(name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name, baseUrl, adapter, JSON.stringify(config), active, now, now);
   db.close();
   return Number(lastInsertRowid);
 }

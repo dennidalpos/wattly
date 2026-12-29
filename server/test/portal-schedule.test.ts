@@ -9,7 +9,8 @@ const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_orari_'));
 process.env.APP_DATA_DIR = DATA;
 const { sqlite } = await import('../src/db/connection.js');
 const { initDatabase } = await import('../src/db/init.js');
-const { dueAccounts, nextRun, scheduleOf } = await import('../src/services/portals/portal-schedule.js');
+const { getAccount, getPortal } = await import('../src/services/portals/portal-accounts.js');
+const { dueAccounts, nextRun, nextRunFor, scheduleOf } = await import('../src/services/portals/portal-schedule.js');
 const { saveSettings } = await import('../src/services/system/settings.js');
 await initDatabase();
 after(() => { sqlite.close(); fs.rmSync(DATA, { recursive: true, force: true }); });
@@ -56,10 +57,15 @@ test('accounts to update now: each portal at its own hour', () => {
   link(portal('non-attivo', { enabled: true, hour: 6 }, 0), 'x');
   link(portal('senza-password', { enabled: true, hour: 6 }), null);
   link(portal('manuale', { enabled: true, hour: 6 }), 'x', 0);
+  const noAddress = portal('senza-indirizzo', { enabled: true, hour: 6 });
+  link(noAddress, 'x');
+  sqlite.prepare("UPDATE portals SET base_url = 'https://' WHERE id = ?").run(noAddress);
   const due = (d: Date) => dueAccounts(d).map((a) => a.portalId);
   assert.deepEqual(due(at(9, 13)), []);
   assert.deepEqual(due(at(9, 20)), [evening]);
   assert.deepEqual(due(at(10, 7)), [morning, evening]);
+  const nextOf = (id: number) => nextRunFor(getPortal(id)!, getAccount(user, id), at(10, 7));
+  assert.deepEqual([nextOf(morning), nextOf(noAddress)], [at(10, 7), null], 'without an address there is no next update');
   assert.deepEqual(dueAccounts(at(10, 7), 'altro-tipo'), [], 'only the portals of the kind asked for');
 });
 

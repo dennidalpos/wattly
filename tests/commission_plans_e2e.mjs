@@ -2,6 +2,7 @@
 // provvigione attesa delle pratiche nuove, applicazione alle pratiche senza importo, totali, permessi.
 // Cartella dati temporanea, dati inventati. Uso (da app/): node tests/commission_plans_e2e.mjs
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { addDataPortal, adminSession, checker, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
 const DATA = tempDataDir('wattly_piani_');
@@ -51,17 +52,14 @@ try {
   r = await add({ amount: 50, mandateId: portalMandate.id });
   check(r.status === 409, 'mandato con portale: piano a mano rifiutato', r.status);
 
-  // Portale "solo collegamento": indirizzo da aprire nel browser, nessun accesso salvato, piani e stati a mano
-  const crm = { name: 'CRM di prova', baseUrl: 'https://crm.example.com', adapter: 'solo-link' };
-  check((await A.call('POST', '/api/portal/admin/portals', { ...crm, baseUrl: 'javascript:alert(1)' })).status === 400, 'indirizzo che non è http(s) rifiutato');
-  check((await G1.call('POST', '/api/portal/admin/portals', crm)).status === 403, 'un agente non registra portali');
-  r = await A.call('POST', '/api/portal/admin/portals', crm);
-  check(r.status < 300, 'portale solo collegamento registrato', r.status);
-  const link = (await G1.call('GET', '/api/portal')).body.portals.find((p) => p.name === crm.name);
-  check(Boolean(link?.linkOnly), 'segnato come solo collegamento');
-  r = await G1.call('PUT', `/api/portal/${link.id}/account`, { username: 'prova', password: 'prova' });
-  check(r.status === 409, 'solo collegamento: nessuna credenziale accettata', r.status);
-  const viaCrm = (await A.call('POST', '/api/mandates/agencies', { name: 'Agenzia Con CRM', portalId: link.id })).body.agency;
+  // Agenzia con un vecchio portale di solo collegamento: vale come senza portale, piani e stati a mano
+  check((await G1.call('PUT', `/api/portal/admin/portals/${portalId}`, { name: 'Portale Dati', baseUrl: 'https://crm.example.com' })).status === 403, 'un agente non cambia i portali');
+  const viaCrm = (await A.call('POST', '/api/mandates/agencies', { name: 'Agenzia Con CRM' })).body.agency;
+  const oldLink = addDataPortal(DATA, { name: 'CRM di prova', adapter: 'solo-link' });
+  const dbs = new DatabaseSync(path.join(DATA, 'wattly.db'));
+  dbs.exec('PRAGMA busy_timeout = 5000;');
+  dbs.prepare('UPDATE agencies SET portal_id = ? WHERE id = ?').run(oldLink, viaCrm.id);
+  dbs.close();
   const crmMandate = (await G2.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: viaCrm.id })).body.mandate;
   r = await add({ amount: 20, mandateId: crmMandate.id }, G2);
   check(r.status === 201, 'solo collegamento: piano a mano ammesso', r.status);
@@ -147,7 +145,6 @@ try {
   check((await com(G1)).totals.inLavorazione === 1864.5, 'mandato con un portale che nessuno legge: conta la pratica');
 
   // Righe del portale scritte direttamente nel database di prova (il connettore sta in un modulo)
-  const { DatabaseSync } = await import('node:sqlite');
   const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
   db.exec('PRAGMA busy_timeout = 5000');
   const ownerId = db.prepare('SELECT assigned_agent_id as id FROM contracts WHERE id = ?').get(c1.id).id;

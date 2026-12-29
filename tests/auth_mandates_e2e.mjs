@@ -84,28 +84,48 @@ try {
   const admin = '/api/portal/admin/portals';
   const listed = async () => (await A.call('GET', admin)).body.portals;
   check((await listed()).length === 0 && (await A.call('GET', '/api/mandates/agencies')).body.portals.length === 0, 'new database: no ready-made portal');
-  // New portals are links; data reading only with a module, but a portal that already has it stays editable
+  // Portals come with their module: from here they are only edited, and their type never changes
   const crm = { name: 'CRM Prova', baseUrl: 'https://crm.example.com' };
-  const reading = await A.call('POST', admin, { ...crm, adapter: 'filament-report' });
-  check(reading.status === 400 && reading.body.field === 'adapter' && (await listed()).length === 0, 'data-reading portal refused without a module', JSON.stringify(reading.body));
-  const crmId = (await A.call('POST', admin, { ...crm, config: { plansPage: '/piani-crm' }, schedule: { enabled: true, hour: 21 } })).body.id;
-  const made = (await listed()).find((p) => p.id === crmId);
-  check(made?.adapter === 'solo-link', 'portal without a type: link only');
-  check(made.config.plansPage === '/piani-crm' && made.schedule.enabled && made.schedule.hour === 21, 'new portal: pages and daily update are stored', JSON.stringify(made));
-  const turned = await A.call('PUT', `${admin}/${crmId}`, { ...crm, adapter: 'filament-report' });
-  check(turned.status === 400 && turned.body.field === 'adapter' && (await listed())[0].adapter === 'solo-link', 'a link does not become data-reading without a module', JSON.stringify(turned.body));
+  const linkId = addDataPortal(DATA, { name: 'Vecchio CRM', adapter: 'solo-link' });
   const dataId = addDataPortal(DATA, { name: 'Portale Dati', config: { plansPage: '/piani-miei' } });
+  const gone = [await A.call('POST', admin, crm), await A.call('DELETE', `${admin}/${dataId}`), await A.call('DELETE', `${admin}/${linkId}`)].map((x) => x.status);
+  check(gone.join() === '404,404,404' && (await listed()).map((p) => p.id).join() === String(dataId), 'portals are neither added nor deleted by hand', gone.join());
+  const hidden = [(await A.call('GET', '/api/portal')).body.portals, (await A.call('GET', '/api/mandates/agencies')).body.portals].map((x) => x.map((p) => p.id).join());
+  const refused = [await A.call('PUT', `${admin}/${linkId}`, crm), await A.call('PUT', `/api/portal/${linkId}/account`, { username: 'x', password: 'y' }), await A.call('POST', '/api/mandates/agencies', { name: 'Agenzia CRM', portalId: linkId })].map((x) => x.status);
+  check(hidden.join('|') === `${dataId}|${dataId}` && refused.join() === '404,404,400', 'old link-only portal: not listed, not edited, not chosen for an agency', JSON.stringify([hidden, refused]));
   const edits = [];
-  for (const type of [{}, { adapter: 'filament-report' }]) {
+  for (const type of [{}, { adapter: 'solo-link' }]) {
     const status = (await A.call('PUT', `${admin}/${dataId}`, { ...crm, name: 'Portale Dati Due', config: { plansPage: '/piani-miei' }, ...type })).status;
     const now = (await listed()).find((p) => p.id === dataId);
-    edits.push(`${status} ${now.adapter} ${now.config.plansPage}`);
+    edits.push(`${status} ${now?.adapter} ${now?.config.plansPage}`);
   }
-  await A.call('PUT', `${admin}/${crmId}`, { ...crm, name: 'CRM Due' });
-  check(edits.every((e) => e === '200 filament-report /piani-miei') && (await listed()).find((p) => p.id === crmId).adapter === 'solo-link', 'saving without a type keeps the one it has', edits.join());
+  check(edits.every((e) => e === '200 filament-report /piani-miei'), 'portal saved: its type stays, whatever is asked', edits.join());
+  const badAddress = [];
+  for (const baseUrl of ['https://', 'javascript:alert(1)', 'crm.example.com']) badAddress.push(await A.call('PUT', `${admin}/${dataId}`, { ...crm, baseUrl }));
+  check(badAddress.every((x) => x.status === 400 && x.body.field === 'baseUrl'), 'portal address: only a full http/https one', JSON.stringify(badAddress.map((x) => x.body)));
   const linking = await A.call('PUT', `/api/portal/${dataId}/account`, { username: 'x', password: 'y' });
   check(linking.status === 501, 'portal account cannot be linked without a connector', `${linking.status} ${JSON.stringify(linking.body)}`);
-  for (const id of [crmId, dataId]) await A.call('DELETE', `${admin}/${id}`);
+  const raw = new DatabaseSync(path.join(DATA, 'wattly.db'));
+  raw.exec('PRAGMA busy_timeout = 5000;');
+
+  // Agency website: optional, a full http/https address; one already stored is not checked again
+  const site = (website, id) => A.call(id ? 'PUT' : 'POST', `/api/mandates/agencies${id ? `/${id}` : ''}`, { ...(id ? {} : { name: 'Agenzia Sito' }), website });
+  const badSites = [];
+  for (const w of ['www.example.com', 'https://', 'javascript:alert(1)', 'ftp://example.com']) badSites.push(await site(w));
+  check(badSites.every((x) => x.status === 400 && x.body.field === 'website'), 'agency website: refused when it is not a full address', JSON.stringify(badSites.map((x) => x.body)));
+  const withSite = (await site(' https://crm.example.com/entra ')).body.agency;
+  const siteNow = async () => (await A.call('GET', '/api/mandates/agencies')).body.agencies.find((a) => a.id === withSite.id).website;
+  check(withSite.website === 'https://crm.example.com/entra' && await siteNow() === withSite.website, 'agency website stored', JSON.stringify(withSite));
+  const untouched = await A.call('PUT', `/api/mandates/agencies/${withSite.id}`, { notes: 'Nota' });
+  check(untouched.status === 200 && await siteNow() === withSite.website && (await site('www.example.com', withSite.id)).status === 400, 'agency saved without the website: it stays; a wrong one is refused');
+  raw.prepare("UPDATE agencies SET website = 'vecchio sito' WHERE id = ?").run(withSite.id);
+  check((await site('vecchio sito', withSite.id)).status === 200 && (await site('', withSite.id)).status === 200 && await siteNow() === null, 'website already stored: saved again as it is, or emptied');
+  // An old link-only portal with downloaded rows keeps its agency, whose figures come from them: saving the agency does not detach it
+  raw.prepare('UPDATE agencies SET portal_id = ? WHERE id = ?').run(linkId, withSite.id);
+  const tied = await A.call('PUT', `/api/mandates/agencies/${withSite.id}`, { name: 'Agenzia Sito Due', portalId: linkId });
+  check(tied.status === 200 && tied.body.agency.portalId === linkId && tied.body.agency.portalName === null, 'agency of an old link-only portal: saved, still tied, portal not named', JSON.stringify(tied.body));
+  raw.exec('DELETE FROM agencies; DELETE FROM portals');
+  raw.close();
 
   const M = session(srv.base, 'AuthTest/1.0');
   await M.login('mario', 'Provvisoria1', 'MarioPass2027');

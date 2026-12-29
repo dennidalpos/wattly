@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { adminSession, checker, fakeBillPdf, localDay, removeData, session, startServer, tempDataDir } from './helpers.mjs';
+import { addDataPortal, adminSession, checker, fakeBillPdf, localDay, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
 process.removeAllListeners('warning');
 const DATA = tempDataDir('wattly_pratiche_');
@@ -377,7 +377,7 @@ try {
     const x = await newClient({ clientType: 'PRIVATE', cognome, nome: 'JOLLY' });
     check((await A.call('POST', '/api/contracts', { clientId: x.id, supplierName, commodity: 'LUCE' })).status === 201, `pratica di prova: ${supplierName}`);
   }
-  const portalId = (await A.call('POST', '/api/portal/admin/portals', { name: 'Portale Ricerche', baseUrl: 'https://crm.example.com', adapter: 'solo-link' })).body.id;
+  const portalId = addDataPortal(DATA, { name: 'Portale Ricerche' });
   const me = dbs.prepare("SELECT id FROM users WHERE username = 'admin'").get().id;
   for (const [i, name] of ['RIGA_UNO', 'RIGAXUNO'].entries()) {
     dbs.prepare("INSERT INTO portal_contracts (portal_id, user_id, line_key, ragione_sociale, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, '2026-01-01', '2026-01-01')").run(portalId, me, `q${i}`, name);

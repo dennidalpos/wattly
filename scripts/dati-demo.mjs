@@ -39,10 +39,8 @@ export async function createDemoData(admin) {
   const suppliers = [];
   for (const name of SUPPLIERS) suppliers.push((await must('POST', '/api/suppliers', { name })).supplier);
 
-  await must('POST', '/api/portal/admin/portals', { name: 'CRM Demo', baseUrl: 'https://crm.example.com', adapter: 'solo-link' });
-  const portalId = (await must('GET', '/api/portal')).portals.find((p) => p.name === 'CRM Demo').id;
   const { agency } = await must('POST', '/api/mandates/agencies', {
-    name: 'Agenzia Nord Demo', referente: 'Laura Prova', email: 'agenzia@example.com', portalId, supplierIds: suppliers.slice(0, 3).map((s) => s.id)
+    name: 'Agenzia Nord Demo', referente: 'Laura Prova', email: 'agenzia@example.com', website: 'https://crm.example.com', supplierIds: suppliers.slice(0, 3).map((s) => s.id)
   });
   const viaAgency = (await must('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: agency.id })).mandate;
   const direct = (await must('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: suppliers[3].id })).mandate;

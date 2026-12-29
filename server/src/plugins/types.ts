@@ -47,6 +47,8 @@ export interface PortalSyncJob {
 export interface PortalConnector {
   /** Kind of portal it reads, saved with each portal (`portals.adapter`): lowercase letters, digits, hyphens. Two active modules cannot share it. */
   adapter: string;
+  /** Name and address (complete, http or https) of the portal: Wattly registers it at the first start with the module on. Without it the name is the module's and the user writes the address. */
+  site?: { name: string; url: string };
   testLogin(portal: PortalRow, username: string, password: string): Promise<PortalLoginResult>;
   /**
    * Starts an update and returns at once. Wattly calls it for the button and once a day (`portal-scheduler.ts`): when the update ends, also

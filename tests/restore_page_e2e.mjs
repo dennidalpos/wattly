@@ -171,7 +171,7 @@ try {
   await admin.goto(`${base}/mandati/accessi`);
   await admin.see('Letture automatiche dei portali in pausa dopo un ripristino');
   check(await admin.eval("/Prossimo automatico: in pausa dopo un ripristino/.test(__t.text())"), 'pagina dei portali: la prossima lettura è in pausa, e si dice chi la fa ripartire');
-  await admin.goto(`${base}/mandati/portali`);
+  await admin.goto(`${base}/impostazioni/moduli`);
   await admin.see('Letture automatiche dei portali in pausa dopo un ripristino');
   await admin.goto(`${base}/clienti`);
   await admin.see('CLIENTE DELLA COPIA');

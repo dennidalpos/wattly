@@ -352,7 +352,7 @@ async function choices() {
     await backup(A);
     fs.rmSync(gone);
     const good = await backup(A);
-    check(Boolean((await A.call('GET', '/api/portal')).body.portals[0].nextSyncAt), 'portale: la prossima lettura automatica è prevista');
+    check(Boolean((await A.call('GET', '/api/portal')).body.portals.find((p) => p.id === portalId).nextSyncAt), 'portale: la prossima lettura automatica è prevista');
 
     // Un'altra cartella, con copie di ogni tipo
     const other = path.join(w.ROOT, 'copie di un altro è #1');
@@ -437,7 +437,7 @@ async function choices() {
     check(m?.enabled && m.active && !last.modulesOff.length, 'un modulo uguale a quello acceso resta acceso, anche da un\'altra cartella', JSON.stringify([m, last]));
     check(last.passwords === 'ok', 'con la chiave le password dei portali si leggono');
     check(fs.existsSync(path.join(w.DATA, 'uploads', 'nuvola.txt')), 'i file di una cartella sincronizzata si copiano');
-    const portals = async (s) => { const { body } = await s.call('GET', '/api/portal'); return [body.paused, Boolean(body.portals[0].moduleOn), Boolean(body.portals[0].nextSyncAt)].join(); };
+    const portals = async (s) => { const { body } = await s.call('GET', '/api/portal'); const mine = body.portals.find((p) => p.id === portalId); return [body.paused, Boolean(mine.moduleOn), Boolean(mine.nextSyncAt)].join(); };
     const waiting = [await portals(S), (await S.call('GET', '/api/reminders')).body.paused];
     await S.call('POST', '/api/system/restore/seen');
     check(waiting.join() === 'true,true,false,true' && await portals(S) === 'false,true,true' && !(await S.call('GET', '/api/reminders')).body.paused, 'finché l\'esito non è letto portali e avvisi dicono che sono in pausa, e non si annuncia una lettura che non parte', JSON.stringify(waiting));

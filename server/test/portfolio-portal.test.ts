@@ -58,7 +58,9 @@ before(async () => {
   const { id: role } = sqlite.prepare("SELECT id FROM roles WHERE slug = 'agent'").get() as { id: number };
   const user = (name: string) => insert("INSERT INTO users (username, password_hash, must_change_password, full_name, role, role_id, active, created_at) VALUES (?, 'x', 0, ?, 'agent', ?, 1, ?)", name.toLowerCase(), `${name} Prova`, role, DAY);
   [from, to] = [user('Cede'), user('Riceve')];
-  portal = insert("INSERT INTO portals (slug, name, base_url, adapter, config_json, active, created_at, updated_at) VALUES ('prova', 'Portale Prova', 'https://portale.example.com', 'finto', '{}', 1, ?, ?)", DAY, DAY);
+  // Il portale lo registra l'avvio, dal modulo
+  portal = (sqlite.prepare("SELECT id FROM portals WHERE adapter = 'finto'").get() as { id: number }).id;
+  sqlite.prepare("UPDATE portals SET name = 'Portale Prova', base_url = 'https://portale.example.com' WHERE id = ?").run(portal);
   agency = insert("INSERT INTO agencies (name, portal_id, active, created_at, updated_at) VALUES ('Agenzia Prova', ?, 1, ?, ?)", portal, DAY, DAY);
   server = app.listen(0, '127.0.0.1');
   await new Promise((ok) => server.once('listening', ok));
@@ -127,23 +129,17 @@ test('aggiornamenti che il passaggio non tocca: non lo fermano', async () => {
   assert.deepEqual([account(from)?.username, account(to)?.username], ['agente.cede', 'agente.riceve']);
 });
 
-test('stato dell\'aggiornamento non leggibile: il passaggio si rifiuta, e il portale non cambia tipo', async () => {
+test('stato dell\'aggiornamento non leggibile: il passaggio si rifiuta, il portale si modifica lo stesso', async () => {
   const untouched = everything();
-  const change = (adapter: string) => call(admin, 'PUT', `/api/portal/admin/portals/${portal}`, { name: 'Portale Prova', baseUrl: 'https://portale.example.com', adapter });
-  activeModules.push({ id: 'altro', name: 'Altro', version: '1.0.0', plugin: { portal: { adapter: 'finto-due', testLogin: async () => ({ ok: true, code: 'OK' }), startSync: () => job('ok'), getJob: () => undefined } } });
   try {
     jobError = true;
     const refused = await handOver(true);
     assert.deepEqual([refused.status, everything()], [409, untouched]);
     assert.match(String(refused.body.error), /^Non si riesce a sapere se il portale «Portale Prova» si sta aggiornando/);
-    assert.deepEqual([(await change('finto-due')).status, (await change('finto')).status], [409, 200], 'senza cambiare tipo si salva');
-    jobError = false;
-    running.add(`${from}:${portal}`);
-    const busy = await change('finto-due');
-    assert.deepEqual([busy.status, busy.body.field], [409, 'adapter']);
-    running.clear();
-    assert.deepEqual([(await change('finto-due')).status, (await change('finto')).status], [200, 200], 'finito: si cambia');
-  } finally { jobError = false; running.clear(); activeModules.pop(); }
+    const saved = await call(admin, 'PUT', `/api/portal/admin/portals/${portal}`, { name: 'Portale Prova', baseUrl: 'https://portale.example.com', adapter: 'finto-due' });
+    assert.equal(saved.status, 200);
+    assert.equal((sqlite.prepare('SELECT adapter FROM portals WHERE id = ?').get(portal) as { adapter: string }).adapter, 'finto', 'il tipo lo dà il modulo: non cambia');
+  } finally { jobError = false; }
 });
 
 test('senza i mandati: il collegamento non si muove e l\'aggiornamento non ferma il passaggio', async () => {

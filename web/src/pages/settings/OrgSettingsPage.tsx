@@ -10,7 +10,7 @@ import { tr } from '../../i18n';
 interface OrgSettings { orgName: string; orgSubtitle: string; agencyName: string; expiryWarningDays: number; mapsEnabled: boolean }
 const pick = (s: OrgSettings): OrgSettings => ({ orgName: s.orgName, orgSubtitle: s.orgSubtitle, agencyName: s.agencyName, expiryWarningDays: s.expiryWarningDays, mapsEnabled: s.mapsEnabled });
 
-/** Dati e logo dell'organizzazione. I portali e il loro aggiornamento stanno in Mandati e portali → Portali. */
+/** Dati e logo dell'organizzazione. I portali e il loro aggiornamento stanno in Moduli. */
 export function OrgSettingsPage() {
   const { refresh, reloadOrg } = useAuth();
   const toast = useToast();

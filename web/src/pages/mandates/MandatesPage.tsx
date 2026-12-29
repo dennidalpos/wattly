@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ExternalLink, Paperclip, Pencil, Plug, Plus, Trash2 } from 'lucide-react';
+import { Paperclip, Pencil, Plug, Plus, Trash2 } from 'lucide-react';
 import { api, can } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useRememberedFilter } from '../../context/PreferencesContext';
@@ -21,7 +21,7 @@ export function MandatesPage() {
   const toast = useToast();
   const { user } = useAuth();
   const canAll = can(user, 'mandates.manage');
-  const { mandates, portals, suppliers, users, loading, reload } = useMandateData();
+  const { mandates, suppliers, users, loading, reload } = useMandateData();
   const [savedAgent, setAgentFilter] = useRememberedFilter('mandates.agent');
   const [ceasedPref, setCeasedPref] = useRememberedFilter('mandates.ceased');
   const showCeased = ceasedPref === '1';
@@ -47,8 +47,6 @@ export function MandatesPage() {
   };
 
   const portalLink = (m: Mandate) => {
-    const p = portals.find((x) => x.id === m.portalId);
-    if (!m.portalSync) return p && <a href={p.baseUrl} target="_blank" rel="noreferrer" className="flex min-h-6 items-center gap-1 text-brand hover:underline"><ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Apri {{name}}', { name: p.name })}</a>;
     if (m.portalLinked) return <span className="flex items-center gap-1 text-emerald-700"><Plug className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Portale collegato')}</span>;
     return m.userId === user?.id
       ? <Link to="/mandati/accessi" className="flex min-h-6 items-center gap-1 text-amber-700 hover:underline"><Plug className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Collega il portale')}</Link>
@@ -71,7 +69,7 @@ export function MandatesPage() {
         <>
           <Link to={`/pratiche/contratti?canale=${encodeURIComponent(m.label)}`} className="block py-0.75 text-brand hover:underline">{countContracts(m.contracts)}</Link>
           {!m.portalSync && m.status !== 'CESSATO' && <Link to="/provvigioni/mandati" className="block py-0.75 text-brand hover:underline">{m.plans ? tr('Piano provvigionale ({{plans}})', { plans: m.plans }) : tr('Aggiungi il piano provvigionale')}</Link>}
-          {m.portalId && portalLink(m)}
+          {m.portalSync && portalLink(m)}
         </>
       )
     }

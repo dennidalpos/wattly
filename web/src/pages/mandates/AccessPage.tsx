@@ -8,22 +8,9 @@ import { PausedNotice } from '../../components/layout/RestoreOutcomeNotice';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Checkbox, Button, buttonClass, EmptyState, Field, Input, Notice, useToast, useUnsavedChanges, CardHeader, cardClass } from '../../components/ui';
 import { useMandateData } from './data';
+import { isWebAddress } from '@shared/validators';
 import { messageToEnglish } from '@shared/messages-en';
 import { lang, tr } from '../../i18n';
-
-/** Portale o CRM che il gestionale non legge: solo il pulsante per aprirlo nel browser. */
-function LinkCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
-  return (
-    <section className={cardClass}>
-      <CardHeader title={p.name} actions={<span className="text-xs font-semibold text-slate-700 bg-slate-200 px-2 py-1 rounded">{tr('Solo collegamento')}</span>} />
-      <div className="p-4 space-y-3 text-xs">
-        {usedBy && <div className="text-muted">{usedBy}</div>}
-        <p className="text-slate-700">{tr('Si apre in una nuova scheda: entri con le tue credenziali, che il gestionale non conosce. Stati e provvigioni si aggiornano a mano.')}</p>
-        <a href={p.baseUrl} target="_blank" rel="noreferrer" className={buttonClass('primary')}><ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Apri {{name}}', { name: p.name })}</a>
-      </div>
-    </section>
-  );
-}
 
 /** Stato del portale, ultimo e prossimo aggiornamento, e il suo pulsante. Senza password salvata la chiede sul momento, senza nome utente apre le credenziali. */
 function SyncStrip({ p, onCredentials }: { p: PortalInfo; onCredentials: () => void }) {
@@ -52,6 +39,7 @@ function SyncStrip({ p, onCredentials }: { p: PortalInfo; onCredentials: () => v
         : acc.lastSyncStatus ? [AlertTriangle, 'text-rose-700'] as const
           : [RefreshCw, 'text-muted'] as const), syncResultText(acc.lastSyncStatus)] as const;
   const next = !p.moduleOn ? tr('fermo, manca il modulo')
+    : !isWebAddress(p.baseUrl) ? tr('fermo, manca l\'indirizzo')
     : !p.schedule.enabled ? tr('spento per questo portale')
     : !acc.hasSavedPassword ? tr('serve la password salvata')
       : !acc.autoSync ? tr('spento per il tuo accesso')
@@ -72,7 +60,7 @@ function SyncStrip({ p, onCredentials }: { p: PortalInfo; onCredentials: () => v
           <Button type="submit" variant="primary" loading={starting}>{tr('Avvia')}</Button>
         </form>
       ) : (
-        <Button variant="primary" onClick={() => void start()} loading={starting || running} disabled={!p.moduleOn} icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />} aria-label={tr('Aggiorna ora {{name}}', { name: p.name })} title={tr('Scarica stati pratiche, provvigioni e modulistica aggiornati dal portale')}>
+        <Button variant="primary" onClick={() => void start()} loading={starting || running} disabled={!p.moduleOn || !isWebAddress(p.baseUrl)} icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />} aria-label={tr('Aggiorna ora {{name}}', { name: p.name })} title={tr('Scarica stati pratiche, provvigioni e modulistica aggiornati dal portale')}>
           {running ? tr('Aggiornamento…') : tr('Aggiorna ora')}
         </Button>
       )}
@@ -139,6 +127,9 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
   };
 
   const job = p.job;
+  const hasAddress = isWebAddress(p.baseUrl);
+  /** Si può entrare: c'è chi lo legge e dove */
+  const ready = p.moduleOn && hasAddress;
   const autoLabel = p.schedule.enabled
     ? tr('Aggiorna da solo ogni giorno dalle {{hour}}:00', { hour: String(p.schedule.hour).padStart(2, '0') })
     : tr('Aggiorna da solo ogni giorno (ora spento per questo portale)');
@@ -156,14 +147,18 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
       />
       <div className="p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="text-muted">{usedBy || p.baseUrl}</span>
-          <a href={p.baseUrl} target="_blank" rel="noreferrer" className={buttonClass('secondary', 'sm')}><ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Apri nel browser')}</a>
+          <span className="text-muted">{usedBy}</span>
+          {hasAddress && <a href={p.baseUrl} target="_blank" rel="noreferrer" className={buttonClass('secondary', 'sm')}><ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Apri nel browser')}</a>}
         </div>
         {!p.moduleOn && (
           <Notice tone="warning">{tr('Il modulo che legge questo portale è spento, non installato o non funziona: i dati già letti restano, ma non si aggiornano.')}{' '}
             {can(user, 'settings.manage') ? <Link to="/impostazioni/moduli" className="font-semibold underline">{tr('Apri i moduli')}</Link> : tr('Chiedi all\'amministratore.')}</Notice>
         )}
-        {!p.moduleOn && !p.account ? null : editing && p.moduleOn ? (
+        {p.moduleOn && !hasAddress && (
+          <Notice tone="warning">{tr('L\'indirizzo di questo portale è ancora da inserire: finché manca non ci si può collegare.')}{' '}
+            {can(user, 'settings.manage') ? <Link to="/impostazioni/moduli" className="font-semibold underline">{tr('Apri i moduli')}</Link> : tr('Chiedi all\'amministratore.')}</Notice>
+        )}
+        {!ready && !p.account ? null : editing && ready ? (
           <form onSubmit={connect} className="space-y-3">
             <Field label={tr('Nome utente del portale')}><Input required autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)}  />
             </Field>
@@ -198,8 +193,8 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
             )}
             {p.account.lastError && <Notice tone="warning">{lang === 'en' ? messageToEnglish(p.account.lastError) : p.account.lastError}</Notice>}
             <div className="flex flex-wrap gap-2">
-              <Button onClick={() => setEditing(true)} disabled={!p.moduleOn} size="sm">{tr('Cambia credenziali')}</Button>
-              <Button onClick={() => sync(p.id, { forceDocuments: true }).catch((e2) => setErr((e2 as Error).message))} disabled={job?.status === 'running' || !p.account.hasSavedPassword || !p.moduleOn}
+              <Button onClick={() => setEditing(true)} disabled={!ready} size="sm">{tr('Cambia credenziali')}</Button>
+              <Button onClick={() => sync(p.id, { forceDocuments: true }).catch((e2) => setErr((e2 as Error).message))} disabled={job?.status === 'running' || !p.account.hasSavedPassword || !ready}
                 size="sm">
                 {tr('Aggiorna tutto (anche modulistica)')}
               </Button>
@@ -239,7 +234,7 @@ export function AccessPage() {
     [tr('Cosa legge'), tr('Stati delle pratiche, provvigioni, piani provvigionali, CTE e moduli. Ogni agente riceve solo quello che vede sul portale con il suo accesso.')],
     [tr('Cosa non fa'), tr('Non inserisce contratti e non modifica nulla sul portale. Una pratica nuova la carichi tu: «Copia dati» nella scheda del cliente prepara i dati da incollare.')],
     [tr('Dove sta la password'), tr('Se la fai ricordare resta cifrata sul server e serve per l\'aggiornamento automatico. Altrimenti viene chiesta a ogni aggiornamento. Gli accessi con codice di verifica non sono supportati.')],
-    [tr('Un altro portale o CRM'), tr('L\'amministrazione lo aggiunge in Portali come «Solo collegamento» e lo abbina all\'agenzia: da qui lo apri nel browser. Per leggerne i dati da soli serve un modulo fatto per quel portale.')]
+    [tr('Un altro portale o CRM'), tr('Scrivi il suo indirizzo nell\'agenzia, in Sito web: lo apri da Agenzie e stati e provvigioni si inseriscono a mano. Per leggerne i dati da soli serve un modulo fatto per quel portale.')]
   ];
   return (
     <div className="grid lg:grid-cols-[3fr_2fr] items-start gap-4">
@@ -250,13 +245,13 @@ export function AccessPage() {
             <EmptyState
               title={tr('Nessun portale da collegare')}
               description={can(user, 'settings.manage')
-                ? tr('È facoltativo. Se un\'agenzia ha un portale o un CRM, registralo e abbinalo a lei.')
-                : tr('È facoltativo. Se la tua agenzia ha un portale o un CRM, chiedi all\'amministrazione di registrarlo.')}
-              action={can(user, 'settings.manage') ? <Link to="/mandati/portali" className={buttonClass('primary')}>{tr('Vai ai portali')}</Link> : undefined}
+                ? tr('È facoltativo. Un portale arriva con il modulo che lo legge: accendilo, poi abbina il portale all\'agenzia nella scheda del modulo.')
+                : tr('È facoltativo. Un portale arriva con il modulo che lo legge: lo accende l\'amministratore.')}
+              action={can(user, 'settings.manage') ? <Link to="/impostazioni/moduli" className={buttonClass('primary')}>{tr('Apri i moduli')}</Link> : undefined}
             />
           </div>
         )}
-        {portals.map((p) => (p.linkOnly ? <LinkCard key={p.id} p={p} usedBy={usedBy(p.id)} /> : <PortalCard key={p.id} p={p} usedBy={usedBy(p.id)} />))}
+        {portals.map((p) => <PortalCard key={p.id} p={p} usedBy={usedBy(p.id)} />)}
       </div>
       <section className={cardClass}>
         <CardHeader title={tr('Come funziona il collegamento')} />

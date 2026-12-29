@@ -8,6 +8,7 @@ import path from 'node:path';
 import { after, before, test } from 'node:test';
 import cookieParser from 'cookie-parser';
 import express from 'express';
+import { messageToEnglish } from '../../shared/src/messages-en.js';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_account_'));
 process.env.APP_DATA_DIR = dir;
@@ -18,11 +19,12 @@ const { errorHandler } = await import('../src/middleware/security.js');
 const { activeModules } = await import('../src/plugins/index.js');
 const { portalRouter } = await import('../src/routes/portal.js');
 
+let tried = 0;
 /** Cosa succede al portale mentre il connettore prova la password. */
 let during = () => {};
 activeModules.push({ id: 'prova', name: 'Prova', version: '1.0.0', plugin: { portal: {
   adapter: 'finto',
-  testLogin: async () => { during(); return { ok: true }; },
+  testLogin: async () => { tried++; during(); return { ok: true }; },
   startSync: () => { throw new Error('non usato'); },
   getJob: () => undefined
 } } });
@@ -40,18 +42,33 @@ before(async () => {
   sqlite.exec('UPDATE users SET must_change_password = 0');
   const { id } = sqlite.prepare('SELECT id FROM users LIMIT 1').get() as { id: number };
   token = await createSession(id, 'prova');
-  portalId = Number(sqlite.prepare("INSERT INTO portals (slug, name, base_url, adapter, config_json, active, created_at, updated_at) VALUES ('prova', 'Portale Prova', 'https://vecchio.example.com', 'finto', '{}', 1, '2026-01-01', '2026-01-01')").run().lastInsertRowid);
+  // Il portale lo registra l'avvio, dal modulo: che non dice l'indirizzo
+  portalId = (sqlite.prepare("SELECT id FROM portals WHERE adapter = 'finto'").get() as { id: number }).id;
   server = app.listen(0, '127.0.0.1');
   await new Promise((ok) => server.once('listening', ok));
 });
 after(() => { server.close(); sqlite.close(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
 
-const connect = (password: string) => fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/portal/${portalId}/account`, {
-  method: 'PUT',
+const send = (method: string, what: string, body: unknown) => fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/portal/${portalId}/${what}`, {
+  method,
   headers: { Authorization: `Bearer ${token}`, 'User-Agent': 'prova', 'Content-Type': 'application/json' },
-  body: JSON.stringify({ username: 'agente', password })
+  body: JSON.stringify(body)
 });
+const connect = (password: string) => send('PUT', 'account', { username: 'agente', password });
 const saved = () => sqlite.prepare('SELECT secret_enc FROM portal_accounts WHERE portal_id = ?').get(portalId) as { secret_enc: string } | undefined;
+
+test('indirizzo da inserire: accesso e aggiornamento si fermano e dicono dove si scrive', async () => {
+  sqlite.prepare("INSERT INTO portal_accounts (user_id, portal_id, username, created_at, updated_at) VALUES (1, ?, 'agente', '2026-01-01', '2026-01-01')").run(portalId);
+  for (const r of [await connect('PasswordDiProva1'), await send('POST', 'sync', { password: 'PasswordDiProva1' })]) {
+    assert.equal(r.status, 409);
+    const { error } = (await r.json()) as { error: string };
+    assert.match(error, /da inserire.*Impostazioni → Moduli/);
+    assert.match(messageToEnglish(error), /still has to be entered.*Settings → Modules/);
+  }
+  assert.equal(tried, 0, 'la password non esce');
+  sqlite.exec('DELETE FROM portal_accounts');
+  sqlite.prepare("UPDATE portals SET base_url = 'https://vecchio.example.com' WHERE id = ?").run(portalId);
+});
 
 test('indirizzo cambiato durante la verifica: 409 e la password non si salva', async () => {
   during = () => { sqlite.prepare("UPDATE portals SET base_url = 'https://nuovo.example.com' WHERE id = ?").run(portalId); };

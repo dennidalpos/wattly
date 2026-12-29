@@ -1,7 +1,6 @@
 // Connettore di un portale: quello del modulo acceso che legge portali del suo tipo (`portals.adapter`).
-import { activeModules, connectorOf } from '../../plugins/index.js';
+import { connectorOf } from '../../plugins/index.js';
 import type { PortalConnector, PortalSyncJob } from '../../plugins/types.js';
-import { sqlite } from '../../db/connection.js';
 import { getPortal, LINK_ONLY } from './portal-accounts.js';
 
 export const connectorFor = (portalId: number): PortalConnector | undefined => connectorOf(getPortal(portalId)?.adapter ?? LINK_ONLY);
@@ -24,13 +23,5 @@ export function isUpdating(userId: number, portalId: number): boolean | null {
 /** Il tipo di portale non è letto da nessun modulo acceso: i dati restano, non si aggiorna. */
 export const MODULE_OFF = 'Il modulo che legge questo portale è spento o non funziona: i dati già letti restano, ma non si possono aggiornare. Chiedi all\'amministratore (Impostazioni → Moduli).';
 
-/** Tipi di portale che si possono scegliere: di un modulo acceso, oppure solo collegamento. */
-export const isKnownAdapter = (adapter: string): boolean => adapter === LINK_ONLY || Boolean(connectorOf(adapter));
-
-/** Modulo che leggeva questo tipo di portale l'ultima volta che è stato acceso. */
-export function moduleOfAdapter(adapter: string): string | null {
-  const active = activeModules.find((m) => m.plugin.portal?.adapter === adapter);
-  if (active) return active.name;
-  const r = sqlite.prepare("SELECT name FROM modules WHERE json_extract(contents_json, '$.portal') = ? ORDER BY enabled DESC, enabled_at LIMIT 1").get(adapter) as { name: string } | undefined;
-  return r?.name ?? null;
-}
+/** Portale di un modulo che non dice il suo indirizzo: finché non si scrive non c'è un sito a cui mandare la password. */
+export const ADDRESS_MISSING = 'L\'indirizzo di questo portale è ancora da inserire: lo scrive l\'amministratore in Impostazioni → Moduli, nella scheda del modulo.';

@@ -260,6 +260,13 @@ export function validatePhone(v?: string | null): boolean {
   return digits.length >= 6 && digits.length <= 15;
 }
 
+/** Indirizzo web scritto per intero, http o https: si può aprire. Vuoto, o con solo «https://», no. */
+export function isWebAddress(v?: string | null): boolean {
+  const s = String(v || '').trim();
+  if (!/^https?:\/\/[^/\s]/i.test(s)) return false;
+  try { return Boolean(new URL(s).hostname); } catch { return false; }
+}
+
 export function validateGasProfile(v?: string | null): boolean {
   const s = String(v || '').trim().toUpperCase();
   if (!s) return true;
