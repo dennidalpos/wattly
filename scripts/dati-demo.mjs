@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { adminSession, localDay, startServer, tempDataDir } from '../tests/helpers.mjs';
+import { adminSession, localDay, requireServer, startServer, tempDataDir } from '../tests/helpers.mjs';
 
 /** Partita IVA con la cifra di controllo giusta. */
 function vatNumber(n) {
@@ -81,7 +81,36 @@ export async function createDemoData(admin) {
       else await must('POST', '/api/contracts', { ...recent, status: i % 2 ? 'DA_FATTURARE' : 'FIRMATO' });
     }
   }
-  return { clients, suppliers, agency };
+  return { clients, suppliers, agency, viaAgency, direct };
+}
+
+/** Piani scritti a mano e qualche documento, uno già scaduto: solo per guardare le pagine, le prove non ne hanno bisogno. */
+export async function createDemoOffers(admin, { suppliers, viaAgency, direct }) {
+  const { PDFDocument, StandardFonts } = requireServer('pdf-lib');
+  const plans = [
+    [viaAgency, suppliers[0], { offerName: OFFERS[0], clientType: 'PRIVATE', commodity: 'LUCE', amount: 70 }],
+    [viaAgency, suppliers[0], { offerName: OFFERS[2], clientType: 'BUSINESS', amount: 140 }],
+    [viaAgency, suppliers[1], { commodity: 'GAS', amount: 65 }],
+    [viaAgency, suppliers[2], { level: '4,5', amount: 82.5 }],
+    [direct, suppliers[3], { clientType: 'PRIVATE', amount: 95 }]
+  ];
+  for (const [mandate, supplier, body] of plans) {
+    const r = await admin.call('POST', '/api/commission-plans', { mandateId: mandate.id, supplierId: supplier.id, ...body });
+    if (r.status >= 300) throw new Error(`piano: ${r.status} ${JSON.stringify(r.body)}`);
+  }
+  const documents = [
+    [suppliers[0], 'CTE', 'CTE Casa Sicura 24 luce.pdf', localDay(45)], [suppliers[1], 'CTE', 'CTE Variabile Web gas.pdf', localDay(20)], [suppliers[2], 'VADEMECUM', 'Vademecum Gamma Luce.pdf', ''],
+    [suppliers[0], 'CTE', 'CTE Casa Sicura 24 luce - edizione di prima.pdf', localDay(-30)], [suppliers[3], 'CTE', 'CTE Business Flex - edizione di prima.pdf', localDay(-12)]
+  ];
+  for (const [supplier, category, name, expiryDate] of documents) {
+    const pdf = await PDFDocument.create();
+    pdf.addPage([595, 842]).drawText(name.replace('.pdf', ''), { x: 50, y: 770, size: 18, font: await pdf.embedFont(StandardFonts.HelveticaBold) });
+    const form = new FormData();
+    for (const [k, v] of Object.entries({ supplierSlug: supplier.slug, supplierLabel: supplier.name, category, expiryDate })) if (v) form.append(k, v);
+    form.append('file', new Blob([await pdf.save()], { type: 'application/pdf' }), name);
+    const r = await admin.call('POST', '/api/modulistica/upload', form);
+    if (r.status >= 300) throw new Error(`${name}: ${r.status} ${JSON.stringify(r.body)}`);
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -96,7 +125,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(s, stop);
   try {
     await srv.ready();
-    await createDemoData(await adminSession(srv.base, 'Demo/1.0'));
+    const admin = await adminSession(srv.base, 'Demo/1.0');
+    await createDemoOffers(admin, await createDemoData(admin));
     console.log(`Dati inventati pronti: ${srv.base}\nUtente admin, password AdminProva2027. Ctrl+C per chiudere e cancellare tutto.`);
     // Resta aperto finché non si chiude
     setInterval(() => {}, 60000);

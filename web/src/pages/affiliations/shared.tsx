@@ -35,7 +35,7 @@ type Col = 'name' | 'contracts' | 'paid' | 'toInvoice' | 'inProgress' | 'ko' | '
 /** Elenco delle affiliazioni con le loro cifre: in Fornitori e agenzie → Agenzie e in Provvigioni → Riepilogo. */
 export const AFFILIATION_COLUMNS: DataColumn<AffiliationRow, Col>[] = [
   {
-    key: 'name', label: tr('Nome'), primary: true, required: true, className: 'min-w-40', sortValue: originName,
+    key: 'name', label: tr('Agenzia'), primary: true, required: true, className: 'min-w-40', sortValue: originName,
     render: (a) => <><Link to={agencyPage(a.key)} className="font-semibold text-brand hover:underline wrap-anywhere max-md:inline-block max-md:py-1">{originName(a)}</Link><div className="text-xs text-muted wrap-anywhere">{originDetail(a)}</div></>
   },
   { key: 'contracts', label: tr('Pratiche'), align: 'right', className: 'tabular-nums', sortValue: (a) => a.figures.contracts, render: (a) => a.figures.contracts },

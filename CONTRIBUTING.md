@@ -80,7 +80,9 @@ export default {
   other files of the program. Removing or changing something there breaks installed modules: add instead.
 - `portal.adapter` is the kind of portal the connector reads, kept with each portal: do not change it once in use. Wattly decides when to update (`portal-scheduler.ts`).
 - `portal.site` (optional) is the name and address of the portal. When the module is turned on Wattly creates the portal, or adopts the saved one with the same `adapter` and keeps its sign-ins, times, agencies and rows. Without it, the address is asked in the module's card. Portals are never created by hand.
-- The blank PDFs of the PDA templates are not in the module: they are uploaded in **Settings**, like before.
+- A PDA template (`server/src/pda/pda-types.ts`) is measured on one document of the supplier, `sourceFileName`: Wattly copies it once into `templates/pda`, under the name in `file`, from the documents under *Offers*. If that document is changed, replaced or withdrawn, the PDA cannot be used. When you measure the template again on the new document, give `file` a new name too, or the old copy is still used.
+- Logos: a connector saves those it finds with `saveSupplierLogo`, when `wantsPortalLogo` says so; `portalLogoIsOld` tells whether a saved one is due for another reading.
+- Documents withdrawn by the portal are marked with `removed_at` in `modulistica_items`, never deleted: Wattly moves them to the *History*. If a folder cannot be read, leave its documents as they are.
 - The code of a module runs once, at startup, and has 10 seconds: no downloads or long work while loading. Never call `process.exit`.
 - A start is confirmed after two minutes of listening (`server/src/plugins/start-guard.ts`); one that ends before, without an orderly stop, turns a module off. Ending the process from the Task Manager,
   or a restart of `npm run dev` on Windows, looks like a crash: while you write a module use Ctrl+C.

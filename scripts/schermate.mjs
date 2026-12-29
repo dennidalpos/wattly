@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { openBrowser } from '../tests/browser.mjs';
 import { adminSession, APP, startServer, tempDataDir } from '../tests/helpers.mjs';
-import { createDemoData } from './dati-demo.mjs';
+import { createDemoData, createDemoOffers } from './dati-demo.mjs';
 
 const out = path.resolve(process.argv[2] || path.join(APP, 'docs', 'images'));
 fs.mkdirSync(out, { recursive: true });
@@ -13,9 +13,15 @@ const srv = startServer(dir, 3101);
 let browser;
 try {
   await srv.ready();
-  const { clients, agency } = await createDemoData(await adminSession(srv.base, 'Schermate/1.0'));
+  const admin = await adminSession(srv.base, 'Schermate/1.0');
+  const data = await createDemoData(admin);
+  await createDemoOffers(admin, data);
+  const { clients, agency } = data;
   const client = `/clienti/${clients[0].id}`;
-  const shots = { today: '/', contracts: '/pratiche/scadenze', client, mandates: '/fornitori/agenzie', commissions: '/provvigioni', affiliations: '/fornitori/agenzie/cifre', affiliation: `/fornitori/agenzie/a:${agency.id}/accesso`, preferences: '/impostazioni/profilo/preferenze', credits: '/impostazioni/informazioni' };
+  const shots = {
+    today: '/', contracts: '/pratiche/scadenze', clients: '/clienti', client, commissions: '/provvigioni', plans: '/provvigioni/piani', offers: '/offerte?vista=storico',
+    suppliers: '/fornitori', mandates: '/fornitori/agenzie', affiliation: `/fornitori/agenzie/a:${agency.id}`, preferences: '/impostazioni/profilo#preferenze'
+  };
   browser = await openBrowser();
   for (const lang of ['it', 'en']) {
     const page = await browser.newPage();

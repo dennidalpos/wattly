@@ -19,7 +19,7 @@ Once completed, or hidden with *Hide*, the steps leave *Today* on every PC; the 
 | First agent | Settings → Users → New user | There is an active agent, or you chose *I work alone* |
 | Company name | Settings → Company | The company name for contract proposals is filled in |
 | First supplier | Suppliers and agencies → Suppliers | There is at least one supplier |
-| Backups (optional) | Settings → Data → Backups | A folder is chosen, better on another disk. Until then backups are saved next to the data |
+| Backups (optional) | Settings → Data → Backups and restore | A folder is chosen, better on another disk. Until then backups are saved next to the data |
 | Portal (optional, only with a module turned on that reads it) | Suppliers and agencies → Agencies | The portal is linked to an agency |
 
 The app starts with no suppliers, agencies or portals. Add suppliers in *Suppliers and agencies → Suppliers*, or while entering an agency or a mandate: the name is enough. Agencies are only for those who work through one.
@@ -38,7 +38,7 @@ At first sign-in the agent chooses a password, then finds these steps.
 | My details | Settings → Profile | Name, valid tax code or VAT number, mobile and email are there |
 | My mandate | Suppliers and agencies → Mandates | It is active, within its dates and has at least one supplier |
 | Portal access (if any) | Suppliers and agencies → My sign-ins | The account is connected |
-| First client | Clients → New client, from a bill or from Excel | Name, tax code or VAT number and a contact, with no wrong codes |
+| First client | Clients → New client, From bill or Import (Excel, CSV) | Name, tax code or VAT number and a contact, with no wrong codes |
 | First supply | Client record → Supplies | Valid POD or PDR and a full address |
 | First contract | Client record → Contracts | It is linked to the mandate and the supply |
 

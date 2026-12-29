@@ -19,7 +19,7 @@ Una volta completati, o nascosti con *Nascondi*, i passi spariscono da *Oggi* su
 | Primo agente | Impostazioni → Utenti → Nuovo utente | C'è un agente attivo, oppure hai scelto *Lavoro da solo* |
 | Nome dell'azienda | Impostazioni → Azienda | La *Ragione sociale mandataria* è scritta |
 | Primo fornitore | Fornitori e agenzie → Fornitori | C'è almeno un fornitore |
-| Copie di sicurezza (facoltativo) | Impostazioni → Dati → Copie di sicurezza | La cartella è scelta, meglio se su un altro disco. Fino ad allora le copie si fanno accanto ai dati |
+| Copie di sicurezza (facoltativo) | Impostazioni → Dati → Copie di sicurezza e ripristino | La cartella è scelta, meglio se su un altro disco. Fino ad allora le copie si fanno accanto ai dati |
 | Portale (facoltativo, solo con un modulo acceso che lo legge) | Fornitori e agenzie → Agenzie | Il portale è abbinato a un'agenzia |
 
 L'app parte senza fornitori, agenzie e portali. I fornitori si inseriscono in *Fornitori e agenzie → Fornitori*, oppure mentre si scrive un'agenzia o un mandato: basta il nome. Le agenzie servono solo a chi lavora tramite loro.
@@ -38,7 +38,7 @@ Al primo accesso l'agente sceglie la sua password, poi trova questi passi.
 | I miei dati | Impostazioni → Profilo | Ci sono nome, codice fiscale o partita IVA validi, cellulare ed email |
 | Il mio mandato | Fornitori e agenzie → Mandati | È attivo, nelle sue date e ha almeno un fornitore |
 | Accesso al portale (se c'è) | Fornitori e agenzie → I miei accessi | L'account è collegato |
-| Primo cliente | Clienti → Nuovo cliente, da bolletta o da Excel | Nome, codice fiscale o partita IVA e un contatto, senza codici errati |
+| Primo cliente | Clienti → Nuovo cliente, Da bolletta o Importa (Excel, CSV) | Nome, codice fiscale o partita IVA e un contatto, senza codici errati |
 | Prima fornitura | Scheda cliente → Forniture | POD o PDR valido e indirizzo completo |
 | Prima pratica | Scheda cliente → Pratiche | È collegata al mandato e alla fornitura |
 
