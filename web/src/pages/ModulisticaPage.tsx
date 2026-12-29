@@ -173,8 +173,8 @@ export function ModulisticaPage() {
     },
     { key: 'updatedDate', label: tr('Data documento'), className: 'whitespace-nowrap', sortValue: (it) => it.updatedDate || '', render: (it) => <DateText value={it.updatedDate} /> },
     { key: 'origin', label: tr('Origine'), className: 'md:max-w-32', sortValue: (it) => (it.fromPortal ? 0 : 1), render: (it) => <><div>{it.fromPortal ? tr('Portale agenzia') : tr('Archivio interno')}</div><OriginTag origin={it.origin} /><div className="text-xs text-muted">{it.fromPortal ? tr('sincronizzato il {{date}}', { date: fmtDayOf(it.syncedAt) }) : tr('caricato il {{date}}', { date: fmtDayOf(it.syncedAt) })}</div></> },
-    { key: 'sizeKb', label: tr('Dim.'), align: 'right', className: 'font-mono text-slate-600 whitespace-nowrap', sortValue: (it) => it.sizeKb, render: (it) => tr('{{sizeKb}} KB', { sizeKb: it.sizeKb }) },
-    { key: 'expiryDate', label: tr('Scadenza'), className: 'whitespace-nowrap', sortValue: (it) => it.expiryDate || '9999-12-31', render: (it) => <DateText value={it.expiryDate} relative warnDays={30} /> },
+    { key: 'sizeKb', label: tr('Dim.'), defaultVisible: false, align: 'right', className: 'font-mono text-slate-600 whitespace-nowrap', sortValue: (it) => it.sizeKb, render: (it) => tr('{{sizeKb}} KB', { sizeKb: it.sizeKb }) },
+    ...(history ? [] : [{ key: 'expiryDate', label: tr('Scadenza'), className: 'whitespace-nowrap', sortValue: (it) => it.expiryDate || '9999-12-31', render: (it) => <DateText value={it.expiryDate} relative warnDays={30} /> } as DataColumn<ModulisticaItem, ModCol>]),
     history ? {
       key: 'offerStatus', label: tr('Perché è qui'), required: true, className: 'whitespace-nowrap', sortValue: (it) => it.removedDate || it.expiryDate || '',
       render: (it) => <HistoryReason it={it} />

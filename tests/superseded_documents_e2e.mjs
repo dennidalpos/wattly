@@ -92,6 +92,17 @@ try {
     await p.press('Escape');
     await p.until("!document.querySelector('dialog[open]')", 'anteprima chiusa');
     if (width > 800) {
+      // A 1280 px lo Storico non deve tagliare «Perché è qui» o far scorrere la tabella di lato (#299)
+      const fit = await p.eval(`(() => {
+        const tbl = document.querySelector('main table');
+        const box = tbl?.closest('.overflow-x-auto') || tbl?.parentElement;
+        const th = [...document.querySelectorAll('main table thead th')].find((x) => x.innerText.includes('Perché è qui'));
+        if (!box || !th) return { ok: false, reason: 'tabella mancante' };
+        const br = box.getBoundingClientRect();
+        const tr = th.getBoundingClientRect();
+        return { ok: box.scrollWidth <= box.clientWidth + 1 && tr.right <= br.right + 1, scroll: box.scrollWidth, client: box.clientWidth, thRight: Math.round(tr.right), boxRight: Math.round(br.right) };
+      })()`);
+      check(fit.ok, `${who}: nello Storico la tabella sta nei 1280 px e «Perché è qui» è intera`, JSON.stringify(fit));
       await p.choose('Motivo', 'SCADUTA');
       await p.until(`${ROWS}.length === 2`, 'filtro per motivo');
       check(same(await p.eval(ROWS), ['a-mano.pdf', 'cte-ieri.pdf']), `${who}: filtro per motivo`);
