@@ -7,7 +7,7 @@ import { getSettings } from '../services/system/settings.js';
 import { contractFilter, contractOrigin, documentFilter, portalRowFilter, portalRowOrigin, scopeOf, visibleClient, visibleContract, type Scope } from '../services/clients/data-scope.js';
 import { availableDocument, visibleDocument, visiblePortal } from '../services/modules/module-scope.js';
 import { issueGroups } from '../services/clients/issues.js';
-import { commissionSummary, heldRows } from '../services/contracts/commissions.js';
+import { commissionSummary, heldRows, koToHandle } from '../services/contracts/commissions.js';
 import { localDay } from '../../../shared/src/local-day.js';
 import { portalGroup } from '../../../shared/src/portal-rows.js';
 
@@ -129,8 +129,6 @@ const PORTAL_ON = `EXISTS (SELECT 1 FROM portals vp WHERE vp.id = pc.portal_id A
 export function toHandle(user: AuthUser, scope: Scope) {
   const all = canAccessAll(user);
   const horizon = localDay(getSettings().expiryWarningDays);
-  const ago7 = new Date(Date.now() - 7 * 86400000).toISOString();
-  const ago120 = localDay(-120);
   const cScope = (all ? '' : ' AND c.assigned_agent_id = ?') + contractFilter(scope);
   const args = all ? [] : [user.id];
 
@@ -141,12 +139,10 @@ export function toHandle(user: AuthUser, scope: Scope) {
               pc.data_contratto as dataContratto, pc.pod_pdr as podPdr, pc.status_changed_at as dal,
               ${visibleContract(user)} as contractId, 'portale' as source, ${portalRowOrigin('pc')} as origin
        FROM lette pc
-       -- Uno storno senza pratica è solo sul portale; con la pratica, quella è già KO
-       WHERE (portal_group(pc.stato) = 'ko' OR (portal_group(pc.stato) = 'storno' AND pc.contract_id IS NULL))
-         AND (COALESCE(pc.data_contratto, '') >= ? OR COALESCE(pc.status_changed_at, '') >= ?)${ownRows(all)} AND ${PORTAL_ON}
+       WHERE ${koToHandle(all ? null : user.id, 'pc')} AND ${PORTAL_ON}
        ORDER BY COALESCE(pc.status_changed_at, pc.data_contratto) DESC`
     )
-    .all(ago120, ago7, ...args) as Array<{ contractId: number | null; origin: string; stato: string }>;
+    .all() as Array<{ contractId: number | null; origin: string; stato: string }>;
   const portalKo = allPortalKo.filter((k) => !scope || k.origin === scope);
   // Una pratica già in elenco come riga del portale non si ripete, nemmeno se la riga è in un'altra scelta: la somma resta "Tutti"
   const listed = new Set(allPortalKo.map((k) => k.contractId).filter((id) => id != null));
@@ -167,7 +163,7 @@ export function toHandle(user: AuthUser, scope: Scope) {
     .prepare(`SELECT COUNT(*) as n FROM contracts c WHERE c.expiry_date IS NOT NULL AND c.expiry_date < ? AND c.status IN ('ATTIVO','SCADUTO')${cScope}`)
     .get(localDay(), ...args) as { n: number }).n;
   // koOnPortal: tutte le KO arrivano dal portale, quindi si aprono in Stato sul portale e non in Contratti
-  // Gli storni non stanno nel filtro KO del portale né in Contratti: le pagine dicono quanti sono e dove vederli
+  // Gli storni non stanno nel gruppo KO del portale né in Contratti: le pagine dicono quanti sono e dove vederli
   const koReversals = portalKo.filter((k) => portalGroup(k.stato) === 'storno').length;
   return { ko: [...portalKo, ...ownKo], koOnPortal: portalKo.length > 0 && ownKo.length === 0, koReversals, expiringCount, expiredCount, horizon };
 }

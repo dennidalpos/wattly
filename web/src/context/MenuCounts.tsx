@@ -31,8 +31,8 @@ export function MenuCountsProvider({ children }: { children: React.ReactNode }) 
 
 export const useMenuCounts = () => useContext(Ctx);
 
-/** Dove si vedono le pratiche KO: con sole righe del portale il portale, altrimenti l'elenco delle pratiche, che le comprende. */
-export const koLink = (onPortal?: boolean) => (onPortal ? '/pratiche/portale?gruppo=ko' : '/pratiche?status=KO');
+/** Dove si vedono le pratiche KO: con sole righe del portale il portale, con le stesse righe contate, altrimenti l'elenco delle pratiche, che le comprende. */
+export const koLink = (onPortal?: boolean) => (onPortal ? '/pratiche/portale?gruppo=gestire' : '/pratiche?status=KO');
 
 /** Numero di una pagina, accanto alla sua voce del menu e alla sua linguetta; con zero non compare nulla. */
 export function MenuCount({ to }: { to: string }) {

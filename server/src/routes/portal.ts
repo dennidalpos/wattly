@@ -13,7 +13,7 @@ import { ADDRESS_MISSING, connectorFor, jobOf } from '../services/portals/connec
 import { getAccount, getPortal, lastRun, LINK_ONLY, listPortals, loginSite } from '../services/portals/portal-accounts.js';
 import { nextRunFor, scheduleOf } from '../services/portals/portal-schedule.js';
 import { ensurePortalMandate } from '../services/suppliers/mandates.js';
-import { commissionFilter, commissionRows, heldRows, portalTotals } from '../services/contracts/commissions.js';
+import { commissionFilter, commissionRows, heldRows, koToHandle, portalTotals } from '../services/contracts/commissions.js';
 import { portalRowFilter, portalRowOrigin, scopeOf, visibleClient, visibleContract } from '../services/clients/data-scope.js';
 import { assertPortalVisible, visiblePortal } from '../services/modules/module-scope.js';
 import { portalPlansOf } from '../services/portals/portal-plans.js';
@@ -161,6 +161,7 @@ const toCheck = (user: AuthUser) => `pc.contract_id IS NULL AND EXISTS (SELECT 1
  * Elenca tutte le righe. Per chi vede tutto, quelle che non contano nei totali (dell'agente di prima, o con un codice poi sostituito) hanno in
  * `notCounted` il perché, e non sono nei conteggi, uguali così a quelli di Oggi. Il filtro per stato elenca solo ciò che conta, tante righe quante ne
  * dice il suo numero; quelle segnate si vedono con tutte le altre o nel loro gruppo, `escluse`. Le righe di un solo agente contano tutte.
+ * `gestire` sono le KO che Oggi e il menu contano e che aprono qui: solo le recenti, storni senza pratica compresi (`koToHandle`).
  */
 portalRouter.get('/contracts', (req, res) => {
   const user = req.user!;
@@ -171,6 +172,7 @@ portalRouter.get('/contracts', (req, res) => {
   const agent = Number(req.query.agentId);
   if (all && agent) { where.push('pc.user_id = ?'); params.push(agent); }
   const notCounted = (t: string) => (all && !agent ? `CASE WHEN ${t}.user_id <> ${t}.titolare THEN 'agente' WHEN ${t}.sostituita THEN 'codice' END` : 'NULL');
+  const toHandle = (t: string) => koToHandle(all ? agent || null : user.id, t);
   const scope = scopeOf(req);
   if (scope) where.push(portalRowFilter(scope).slice(5));
   // I conteggi seguono agente e portale o mandato scelti, non il gruppo e la ricerca
@@ -178,6 +180,7 @@ portalRouter.get('/contracts', (req, res) => {
   const countParams = [...params];
   const group = String(req.query.group || '');
   if (['ko', 'storno', 'lavorazione', 'fatturare', 'pagato'].includes(group)) { where.push(`portal_group(pc.stato) = ? AND ${notCounted('held')} IS NULL`); params.push(group); }
+  if (group === 'gestire') where.push(toHandle('held'));
   if (group === 'escluse') where.push(`${notCounted('held')} IS NOT NULL`);
   if (group === 'controllo') where.push(toCheck(user));
   const q = String(req.query.q || '').trim().toLowerCase();
@@ -209,12 +212,12 @@ portalRouter.get('/contracts', (req, res) => {
   const counts = sqlite
     .prepare(
       `${held}, contate AS (
-         SELECT portal_group(pc.stato) as gruppo, ${toCheck(user)} as controllo, ${notCounted('pc')} IS NOT NULL as esclusa
+         SELECT portal_group(pc.stato) as gruppo, ${toCheck(user)} as controllo, ${notCounted('pc')} IS NOT NULL as esclusa, ${toHandle('pc')} as da_gestire
          FROM lette pc WHERE ${countWhere.join(' AND ')}
        )
        SELECT
          ${['ko', 'storno', 'fatturare', 'pagato', 'lavorazione'].map((g) => `COUNT(*) FILTER (WHERE gruppo = '${g}' AND NOT esclusa) as ${g}`).join(', ')},
-         COUNT(*) FILTER (WHERE controllo) as controllo, COUNT(*) FILTER (WHERE esclusa) as escluse, COUNT(*) FILTER (WHERE NOT esclusa) as totale
+         COUNT(*) FILTER (WHERE da_gestire) as gestire, COUNT(*) FILTER (WHERE controllo) as controllo, COUNT(*) FILTER (WHERE esclusa) as escluse, COUNT(*) FILTER (WHERE NOT esclusa) as totale
        FROM contate`
     )
     .get(...countParams);

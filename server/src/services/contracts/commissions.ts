@@ -1,6 +1,7 @@
 import { sqlite } from '../../db/connection.js';
 import { contractOrigin, portalRowFilter, portalRowOrigin, type Scope } from '../clients/data-scope.js';
 import { visiblePortal } from '../modules/module-scope.js';
+import { localDay } from '../../../../shared/src/local-day.js';
 
 /** Che cosa fornisce una riga del portale: 'luce', 'gas' o '' se tutte e due o non si sa. Se il tipo non lo dice, decide il codice POD/PDR. */
 const SUPPLY = `CASE
@@ -40,6 +41,15 @@ export const heldRows = (where = '1=1') => `
   ), lette AS (
     SELECT *, user_id = titolare AND NOT sostituita as conta FROM scelte
   )`;
+
+/**
+ * Vero se una riga di `lette` è una KO da gestire: firmata negli ultimi 120 giorni o cambiata negli ultimi 7, KO o stornata senza pratica (con la
+ * pratica, quella è già KO). La stessa regola per Oggi, per il menu e per Stato sul portale, che così danno lo stesso numero. Una pratica conta una
+ * volta e un codice sostituito mai; con `agentId` si guardano solo le righe di quell'agente.
+ */
+export const koToHandle = (agentId: number | null, t: string) => `((portal_group(${t}.stato) = 'ko' OR (portal_group(${t}.stato) = 'storno' AND ${t}.contract_id IS NULL))
+  AND (COALESCE(${t}.data_contratto, '') >= '${localDay(-120)}' OR COALESCE(${t}.status_changed_at, '') >= '${new Date(Date.now() - 7 * 86400000).toISOString()}')
+  AND ${t}.user_id = ${agentId === null ? `${t}.titolare` : Number(agentId)} AND NOT ${t}.sostituita)`;
 
 /**
  * Righe con provvigione: quelle del portale, le pratiche dei mandati senza portale (D5) o di un portale che nessun

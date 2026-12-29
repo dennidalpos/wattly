@@ -1952,18 +1952,18 @@ try {
       // Solo KO del portale: avviso e Oggi portano al portale, dove la riga c'è
       const a = await browser.newPage();
       await a.signIn(srv.base, 'soloportale', PASSWORD);
-      check(await a.eval("[...document.querySelectorAll('main a')].filter((x) => /Pratiche KO da gestire|Vedi tutte/.test(x.textContent)).map((x) => x.getAttribute('href')).join() === '/pratiche/portale?gruppo=ko,/pratiche/portale?gruppo=ko'"), 'KO solo dal portale: Oggi porta al portale');
+      check(await a.eval("[...document.querySelectorAll('main a')].filter((x) => /Pratiche KO da gestire|Vedi tutte/.test(x.textContent)).map((x) => x.getAttribute('href')).join() === '/pratiche/portale?gruppo=gestire,/pratiche/portale?gruppo=gestire'"), 'KO solo dal portale: Oggi porta al portale');
       check(await menuCounts(a) === '-,Pratiche KO: 1', 'KO solo dal portale: il numero sta su Stato sul portale, non su Tutte', await menuCounts(a));
       await alert(a, 'Pratiche KO');
-      const portal = () => a.eval("location.pathname + location.search + ' ' + document.querySelectorAll('main tbody tr td:first-child .font-semibold').length + ' ' + __t.button('KO')?.getAttribute('aria-pressed')");
+      const portal = () => a.eval("location.pathname + location.search + ' ' + document.querySelectorAll('main tbody tr td:first-child .font-semibold').length + ' ' + __t.button('KO da gestire')?.getAttribute('aria-pressed')");
       // La pagina si carica a parte: su un PC lento può sembrare ferma prima che le righe siano arrivate
       await a.until("document.querySelector('main tbody tr td:first-child .font-semibold')", 'righe del portale').catch(() => undefined);
-      check(await portal() === '/pratiche/portale?gruppo=ko 1 true', 'KO solo dal portale: l\'avviso apre l\'elenco con la riga', await portal());
+      check(await portal() === '/pratiche/portale?gruppo=gestire 1 true', 'KO solo dal portale: l\'avviso apre l\'elenco con la riga', await portal());
       await a.goto(`${srv.base}/pratiche/portale`);
       await a.click('button', 'Pagate');
       await a.settled();
       await alert(a, 'Pratiche KO');
-      check(await portal() === '/pratiche/portale?gruppo=ko 1 true', 'avviso premuto stando già in Stato sul portale: gruppo KO', await portal());
+      check(await portal() === '/pratiche/portale?gruppo=gestire 1 true', 'avviso premuto stando già in Stato sul portale: gruppo KO da gestire', await portal());
 
       // Anche KO inserite in Wattly: Contratti, con i soli filtri del link, anche se la pagina è già aperta
       const p = await browser.newPage();
@@ -4252,7 +4252,7 @@ try {
       const links = [...document.querySelectorAll('main a')].filter((x) => /Pratiche KO da gestire|Vedi tutte/.test(x.textContent));
       return [links[0].textContent.match(/[0-9]+/)?.[0], ...links.map((x) => x.getAttribute('href'))].join();
     })()`);
-    const portalLink = '/pratiche/portale?gruppo=ko';
+    const portalLink = '/pratiche/portale?gruppo=gestire';
     check(await today() === `31,${portalLink},${portalLink}`, 'Oggi, 31 KO solo dal portale: numero giusto e portale', await today());
     check(await menuCounts(p) === '-,Pratiche KO: 31', 'menu, KO solo dal portale: numero sulla linguetta Stato sul portale', await menuCounts(p));
     // Una KO inserita in Wattly, oltre le 30 righe mostrate: conta per il link
@@ -4352,6 +4352,11 @@ try {
     check(await p.eval(`(${koRow}).includes('Storno · Mandante Uno')`), 'Oggi: lo storno è scritto, non solo colorato', await p.eval(koRow));
     check(await menuCounts(p) === '-,Pratiche KO: 1', 'menu: lo storno solo sul portale conta', await menuCounts(p));
     const shown = "document.querySelector('main tbody')?.textContent.includes('RIGA STORNATA')";
+    // Aperta da Oggi la pagina ha tante righe quante ne dice il numero, storno compreso
+    await p.goto(`${srv.base}/`);
+    await p.eval("[...document.querySelectorAll('main a')].find((x) => x.textContent.includes('Pratiche KO da gestire')).click()");
+    await p.until(`location.search === '?gruppo=gestire' && ${shown} && document.querySelectorAll('main tbody tr').length === 1`, 'da Oggi a Stato sul portale: lo storno contato è in elenco');
+    check(await p.eval("__t.button('KO da gestire').textContent.match(/[0-9]+/)?.[0] === '1' && __t.text().includes('Le stesse di Oggi') && !__t.text().includes('storno solo sul portale')"), 'da Oggi a Stato sul portale: stesso numero, e si dice quali sono');
     await p.goto(`${srv.base}/pratiche/portale?gruppo=ko`);
     await p.until("__t.text().includes('1 storno solo sul portale')", 'filtro KO del portale: avviso dello storno');
     await p.click('button', 'Vedi gli storni');

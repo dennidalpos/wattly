@@ -2305,6 +2305,8 @@
   "Data storno": "Reversal date",
   "Provvigione stornata €": "Reversed commission €",
   "stornata": "reversed",
+  "KO da gestire": "KO to handle",
+  "Le stesse di Oggi: KO e storni senza pratica, con contratto degli ultimi 120 giorni o cambiati negli ultimi 7. Gli altri sono in «KO» e «Storni».": "The same as Today: KO and reversals with no contract on file, signed in the last 120 days or changed in the last 7. The others are in “KO” and “Reversals”.",
   "Non contate": "Not counted",
   "Non contata": "Not counted",
   "Codice sostituito: conta la riga con quello nuovo.": "Replaced code: the row with the new one counts.",

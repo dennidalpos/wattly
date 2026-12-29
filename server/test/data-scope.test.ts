@@ -279,7 +279,7 @@ test('righe del portale: «Non pagato» è in lavorazione e una riga RID vale co
     assert.deepEqual(await amounts('group=lavorazione'), [1, 10, 20, 40]);
     assert.deepEqual([await amounts('group=ko'), await amounts('group=fatturare')], [[7], [5]]);
     assert.equal((await amounts('includePay=1')).length, rows.length);
-    assert.deepEqual((await get('/portal/contracts')).counts, { ko: 1, storno: 0, fatturare: 1, pagato: 1, lavorazione: 4, controllo: 0, escluse: 0, totale: 7 });
+    assert.deepEqual((await get('/portal/contracts')).counts, { ko: 1, storno: 0, fatturare: 1, pagato: 1, lavorazione: 4, gestire: 1, controllo: 0, escluse: 0, totale: 7 });
     const today = await get('/dashboard/today');
     assert.deepEqual([today.koCount, today.changes.length, today.openOnPortal], [1, 7, 4]);
     const { paid, expected } = commissionSummary(admin);

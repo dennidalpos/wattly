@@ -59,6 +59,8 @@ const GROUPS = [
   { key: 'fatturare', label: tr('Da fatturare') },
   { key: 'pagato', label: tr('Pagate') }
 ];
+/** Le KO contate in Oggi e nel menu, che aprono qui. */
+const TO_HANDLE_GROUP = { key: 'gestire', label: tr('KO da gestire') };
 const CHECK_GROUP = { key: 'controllo', label: tr('Da controllare') };
 const LEFT_OUT_GROUP = { key: 'escluse', label: tr('Non contate') };
 
@@ -148,7 +150,7 @@ export function PortalContractsPage() {
 
   const toCheck = counts.controllo ?? 0;
   // Finita l'ultima, il gruppo resta visibile finché è quello scelto
-  const groups = [...GROUPS, ...[CHECK_GROUP, LEFT_OUT_GROUP].filter((g) => (counts[g.key] ?? 0) > 0 || group === g.key)];
+  const groups = [...GROUPS, ...[TO_HANDLE_GROUP, CHECK_GROUP, LEFT_OUT_GROUP].filter((g) => (counts[g.key] ?? 0) > 0 || group === g.key)];
   const countFor = (k: string) => (k === '' ? counts.totale : counts[k]) ?? 0;
 
   // Tabella unica (lotto v13): chiave 'portal-contracts' mantenuta per colonne e ordinamento salvati
@@ -209,7 +211,8 @@ export function PortalContractsPage() {
         </div>
       )}
 
-      {group !== 'storno' && <ReversalNotice onOpen={() => setGroup('storno')} />}
+      {group === 'gestire' && <p className="text-xs text-muted">{tr('Le stesse di Oggi: KO e storni senza pratica, con contratto degli ultimi 120 giorni o cambiati negli ultimi 7. Gli altri sono in «KO» e «Storni».')}</p>}
+      {!['storno', 'gestire'].includes(group) && <ReversalNotice onOpen={() => setGroup('storno')} />}
 
       {toCheck > 0 && !error && (
         <Notice tone="warning" role="status" title={toCheck === 1 ? tr('1 riga da controllare') : tr('{{n}} righe da controllare', { n: toCheck })}>

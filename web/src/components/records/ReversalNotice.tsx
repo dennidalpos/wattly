@@ -5,7 +5,7 @@ import { Button, Notice } from '../ui';
 import { tr } from '../../i18n';
 
 /**
- * Gli storni solo sul portale contano tra le pratiche KO, ma né Pratiche → Tutte né il filtro KO del portale li mostrano:
+ * Gli storni solo sul portale contano tra le pratiche KO, ma né Pratiche → Tutte né il gruppo KO del portale li mostrano:
  * da qui si raggiungono. In Stato sul portale si passa al filtro senza cambiare pagina (`onOpen`).
  */
 export function ReversalNotice({ onOpen }: { onOpen?: () => void }) {

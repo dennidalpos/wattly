@@ -3,7 +3,7 @@
 // Cartella dati temporanea, dati inventati. Uso (da app/): node tests/users_roles_e2e.mjs
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { addPortalModule, adminSession, checker, fakeBillPdf, MODULES_ON, removeData, session, startServer, tempDataDir } from './helpers.mjs';
+import { addPortalModule, adminSession, checker, fakeBillPdf, localDay, MODULES_ON, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
 const DATA = tempDataDir('wattly_ruoli_');
 const portalId = addPortalModule(DATA, { name: 'Portale Passaggio' });
@@ -371,6 +371,45 @@ try {
   sql('DROP TRIGGER prova_blocco');
   r = await A.call('PUT', `/api/roles/${half}`, { name: 'Cambiato intero', permissions: ['audit.view'] });
   check(r.status === 200 && r.body.role.name === 'Cambiato intero' && r.body.role.permissions.join() === 'audit.view', 'ruolo salvato tutto insieme', seen(r));
+
+  // KO del portale: Oggi, il menu e Stato sul portale aperto da lì danno lo stesso numero
+  const people = [];
+  for (const username of ['ko.prima', 'ko.adesso']) {
+    const { user } = (await A.call('POST', '/api/users', { username, password: 'Provvisoria1', fullName: `Prova ${username}`, roleId: role('agent').id })).body;
+    const s = session(srv.base, UA);
+    await s.login(username, 'Provvisoria1', 'AgenteKo2027');
+    people.push({ id: user.id, s });
+  }
+  const [previous, agent] = people;
+  const { client: koClient } = (await agent.s.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'KO', nome: 'PROVA' })).body;
+  const deal = async (status) => (await agent.s.call('POST', '/api/contracts', { clientId: koClient.id, supplierName: 'Alfa Energia', commodity: 'LUCE', operationType: 'SWITCH', status })).body.contract.id;
+  const [koDeal, openDeal] = [await deal('KO'), await deal('IN_LAVORAZIONE')];
+  const now = new Date().toISOString();
+  const row = (who, key, { stato = 'KO', signed = null, changed = null, contract = null, pod = null, first = '2026-01-01', last = now }) =>
+    sql(`INSERT INTO portal_contracts (portal_id, user_id, line_key, contract_code, ragione_sociale, gestore, tipologia, stato, data_contratto, status_changed_at, contract_id, pod_pdr, first_seen_at, last_seen_at)
+      VALUES (${[portalId, who.id, `'${key}'`, `'${key}'`, "'RIGA DI PROVA'", "'Alfa Energia'", "'Luce'", `'${stato}'`, signed && `'${signed}'`, changed && `'${changed}'`, contract, pod && `'${pod}'`, `'${first}'`, `'${last}'`].map((v) => v ?? 'NULL').join()})`);
+  row(agent, 'firmata', { signed: localDay(-100) });
+  row(agent, 'cambiata', { signed: '2025-01-01', changed: now });
+  row(agent, 'vecchia', { signed: localDay(-121), changed: new Date(Date.now() - 8 * 86400000).toISOString() });
+  row(agent, 'stornata', { stato: 'Storno', changed: now });
+  row(agent, 'con-pratica', { changed: now, contract: koDeal, pod: 'IT001E00000001' });
+  row(previous, 'di-prima', { changed: now, contract: koDeal, pod: 'IT001E00000001' });
+  row(agent, 'codice-vecchio', { changed: now, contract: openDeal, pod: 'IT001E00000002', last: '2026-02-01' });
+  row(agent, 'codice-nuovo', { stato: 'In lavorazione', contract: openDeal, pod: 'IT001E00000002', first: '2026-03-01' });
+  const numbers = async (s) => {
+    const [today, menu, page] = [(await s.call('GET', '/api/dashboard/today')).body, (await s.call('GET', '/api/dashboard/counts')).body, (await s.call('GET', '/api/portal/contracts?group=gestire')).body];
+    const ofPortal = today.ko.filter((k) => k.source === 'portale');
+    return { today: today.koCount, menu: menu.ko, onPortal: menu.koOnPortal, shown: ofPortal.length, page: page.rows.length, chip: page.counts.gestire, codes: page.rows.map((x) => x.contractCode).sort().join(), counts: page.counts };
+  };
+  const ofAgent = await numbers(agent.s);
+  check([ofAgent.today, ofAgent.menu, ofAgent.page, ofAgent.chip].join() === '4,4,4,4' && ofAgent.onPortal && ofAgent.codes === 'cambiata,con-pratica,firmata,stornata', 'KO, agente: stesso numero in Oggi, nel menu e in Stato sul portale; fuori le vecchie e i codici sostituiti', JSON.stringify(ofAgent));
+  const before4 = await numbers(previous.s);
+  check([before4.today, before4.menu, before4.page, before4.chip].join() === '1,1,1,1', 'KO, agente di prima: la sua riga', JSON.stringify(before4));
+  const everyone = await numbers(A);
+  check(everyone.shown === 4 && everyone.page === 4 && everyone.chip === 4 && everyone.today === everyone.menu && everyone.codes === ofAgent.codes, 'KO, chi vede tutto: la pratica passata di mano conta una volta', JSON.stringify(everyone));
+  const oneAgent = (await A.call('GET', `/api/portal/contracts?group=gestire&agentId=${agent.id}`)).body;
+  const old = (await agent.s.call('GET', '/api/portal/contracts?group=ko')).body.rows.map((x) => x.contractCode);
+  check(oneAgent.rows.length === 4 && oneAgent.counts.gestire === 4 && old.includes('vecchia') && !old.includes('stornata'), 'KO: per un solo agente le sue, e le vecchie restano nel gruppo KO', JSON.stringify([oneAgent.counts, old]));
 } catch (e) {
   console.error(e);
   c.fail();
