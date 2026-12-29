@@ -2,6 +2,7 @@ import { lazy } from 'react';
 import { BookOpen, CalendarCheck2, ClipboardList, Euro, Handshake, Settings, Users } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import { can } from '../api/client';
+import { panelsPage } from '../components/layout/Panels';
 import type { HubTab } from '../components/layout/TabHub';
 import { useAuth } from '../context/AuthContext';
 import { usePortal } from '../context/PortalContext';
@@ -143,44 +144,44 @@ export function useSiteMap(): SiteSection[] {
       pages: [
         {
           to: '/impostazioni/profilo', label: tr('Profilo'),
-          parts: [
-            { to: '/impostazioni/profilo', label: tr('Il mio account'), element: <AccountPage /> },
-            { to: '/impostazioni/profilo/preferenze', label: tr('Preferenze'), element: <PreferencesPage /> }
-          ]
+          ...panelsPage([
+            { link: '/impostazioni/profilo#account', label: tr('Il mio account'), element: <AccountPage /> },
+            { link: '/impostazioni/profilo#preferenze', label: tr('Preferenze'), element: <PreferencesPage /> }
+          ])
         },
         {
           to: '/impostazioni/azienda', label: tr('Azienda'),
-          parts: [
-            { to: '/impostazioni/azienda', label: tr('Organizzazione'), element: <OrgSettingsPage />, ...settings },
-            { to: '/impostazioni/azienda/modelli', label: tr('Modelli PDF'), element: <PdfTemplatesPage />, ...settings },
-            { to: '/impostazioni/azienda/avvisi', label: tr('Avvisi email'), element: <RemindersPage />, ...settings }
-          ]
+          ...panelsPage([
+            { link: '/impostazioni/azienda#organizzazione', label: tr('Organizzazione'), element: <OrgSettingsPage />, ...settings },
+            { link: '/impostazioni/azienda#modelli', label: tr('Intestazione e modelli PDF'), element: <PdfTemplatesPage />, ...settings },
+            { link: '/impostazioni/azienda#avvisi', label: tr('Avvisi email'), element: <RemindersPage />, ...settings }
+          ])
         },
         {
           to: '/impostazioni/utenti', label: tr('Utenti'),
-          parts: [
-            { to: '/impostazioni/utenti', label: tr('Elenco degli utenti'), element: <UsersAdminPage />, ...users },
-            { to: '/impostazioni/utenti/ruoli', label: tr('Ruoli e permessi'), element: <RolesPage />, ...users },
-            { to: '/impostazioni/utenti/passaggio', label: tr('Passaggio clienti'), element: <TransfersPage />, hidden: !can(user, 'clients.assign') }
-          ]
+          ...panelsPage([
+            { link: '/impostazioni/utenti#elenco', label: tr('Elenco degli utenti'), element: <UsersAdminPage />, ...users },
+            { link: '/impostazioni/utenti#ruoli', label: tr('Ruoli e permessi'), element: <RolesPage />, ...users },
+            { link: '/impostazioni/utenti#passaggio', label: tr('Passaggio clienti'), element: <TransfersPage />, hidden: !can(user, 'clients.assign') }
+          ])
         },
         {
           to: '/impostazioni/dati', label: tr('Dati'),
-          parts: [
-            { to: '/impostazioni/dati/copie', label: tr('Copie di sicurezza'), element: <BackupSettingsPage />, hidden: !can(user, 'backup.manage') },
-            { to: '/impostazioni/dati/importa', label: tr('Importa clienti'), element: <TableImportPanel /> },
-            { to: '/impostazioni/dati/stati', label: tr('Aggiorna stati da file'), element: <ImportStatusPage /> },
-            { to: '/impostazioni/dati/esporta', label: tr('Esporta'), element: <ExportPage /> },
-            { to: '/impostazioni/dati/registro', label: tr('Registro attività'), element: <AuditLogPage />, hidden: !can(user, 'audit.view') }
-          ]
+          ...panelsPage([
+            { link: '/impostazioni/dati#copie', label: tr('Copie di sicurezza e ripristino'), element: <BackupSettingsPage />, hidden: !can(user, 'backup.manage') },
+            { link: '/impostazioni/dati#importa', label: tr('Importa clienti'), element: <TableImportPanel /> },
+            { link: '/impostazioni/dati#stati', label: tr('Aggiorna stati da file'), element: <ImportStatusPage /> },
+            { link: '/impostazioni/dati#esporta', label: tr('Esporta'), element: <ExportPage /> },
+            { link: '/impostazioni/dati#registro', label: tr('Registro attività'), element: <AuditLogPage />, hidden: !can(user, 'audit.view') }
+          ])
         },
         { to: '/impostazioni/moduli', label: tr('Moduli'), element: <ModulesPage />, ...settings },
         {
           to: '/impostazioni/informazioni', label: tr('Informazioni'),
-          parts: [
-            { to: '/impostazioni/informazioni', label: tr('Informazioni e crediti'), element: <CreditsPage /> },
-            { to: '/impostazioni/informazioni/riferimenti', label: tr('Riferimenti'), element: <SourcesPage /> }
-          ]
+          ...panelsPage([
+            { link: '/impostazioni/informazioni#crediti', label: tr('Informazioni e crediti'), element: <CreditsPage /> },
+            { link: '/impostazioni/informazioni#riferimenti', label: tr('Riferimenti'), element: <SourcesPage /> }
+          ])
         }
       ]
     }

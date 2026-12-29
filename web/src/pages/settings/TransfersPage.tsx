@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { api, can } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Checkbox, Button, CardHeader, cardClass, Input, LoadError, PageSkeleton, Select, useToast } from '../../components/ui';
 import { countClients, countContracts } from '../../lib/format';
+import { useFreshData } from '../../lib/useFreshData';
 import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
 
@@ -22,7 +23,7 @@ export function TransfersPage() {
   const [users, setUsers] = useState<TransferUser[] | null>(null);
   const [clients, setClients] = useState<Array<{ id: number; displayName: string; agentName: string | null }>>([]);
   const [error, setError] = useState('');
-  const [transfer, setTransfer] = useState({ from: (all && searchParams.get('da')) || '', to: '', includeMandates: false });
+  const [transfer, setTransfer] = useState({ from: '', to: '', includeMandates: false });
   const [assign, setAssign] = useState({ filter: '', clientId: '', agentId: '' });
   const flash = (m: string, isErr = false) => { if (isErr) toast.error(m); else toast.success(m); };
   const load = async () => {
@@ -34,9 +35,13 @@ export function TransfersPage() {
       setUsers(u.users); setClients(c.clients); setError('');
     } catch (e) { setError((e as Error).message); }
   };
-  useEffect(() => { void load(); }, []);
-  if (error) return <LoadError message={error} onRetry={() => void load()} />;
-  if (!users) return <PageSkeleton />;
+  useFreshData(() => void load());
+  // Dall'avviso di un utente disattivato: anche con il riquadro già aperto
+  const { key: visit } = useLocation();
+  const asked = all && searchParams.get('da');
+  useEffect(() => { if (asked) setTransfer((t) => ({ ...t, from: asked })); }, [asked, visit]);
+  const failed = error && <LoadError message={error} onRetry={() => void load()} />;
+  if (!users) return failed || <PageSkeleton />;
 
   const doTransfer = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,7 +59,6 @@ export function TransfersPage() {
       });
       flash(tr('Trasferiti: {{clients}}, {{contracts}}{{v}}.', { clients: countClients(r.clients), contracts: countContracts(r.contracts), v: !transfer.includeMandates ? '' : hasPortals ? tr(', {{mandates}} mandati e {{portalAccounts}} collegamenti al portale', { mandates: r.mandates, portalAccounts: r.portalAccounts }) : tr(', {{mandates}} mandati', { mandates: r.mandates }) }));
       setTransfer({ from: '', to: '', includeMandates: false });
-      await load();
     } catch (e2) { flash((e2 as Error).message, true); }
   };
 
@@ -65,7 +69,6 @@ export function TransfersPage() {
       const r = await api<{ contracts: number }>(`/api/clients/${assign.clientId}/assign`, { method: 'PATCH', body: JSON.stringify({ assignedAgentId: Number(assign.agentId) }) });
       flash(tr('Cliente riassegnato, con {{contracts}}.', { contracts: countContracts(r.contracts) }));
       setAssign({ ...assign, clientId: '' });
-      await load();
     } catch (e2) { flash((e2 as Error).message, true); }
   };
 
@@ -73,8 +76,9 @@ export function TransfersPage() {
 
   return (
     <div className="grid lg:grid-cols-2 gap-4">
+      {failed && <div className="lg:col-span-2">{failed}</div>}
       <form onSubmit={doTransfer} className={cardClass}>
-        <CardHeader title={tr('Trasferisci tutto il portafoglio')} info={tr('Quando un agente lascia il team o i suoi clienti li ha caricati un altro utente.')} />
+        <CardHeader level={3} title={tr('Trasferisci tutto il portafoglio')} info={tr('Quando un agente lascia il team o i suoi clienti li ha caricati un altro utente.')} />
         <div className="p-4 space-y-3 text-xs">
           <div className="grid grid-cols-2 gap-2">
             <Select required value={transfer.from} onChange={(e) => setTransfer({ ...transfer, from: e.target.value })} aria-label={tr('Da')}>
@@ -94,7 +98,7 @@ export function TransfersPage() {
       </form>
 
       <form onSubmit={doAssign} className={cardClass}>
-        <CardHeader title={tr('Riassegna un singolo cliente')} />
+        <CardHeader level={3} title={tr('Riassegna un singolo cliente')} />
         <div className="p-4 space-y-3 text-xs">
           <Input value={assign.filter} onChange={(e) => setAssign({ ...assign, filter: e.target.value })} placeholder={tr('Cerca cliente…')} aria-label={tr('Cerca clienti')} />
           <div className="grid grid-cols-2 gap-2">

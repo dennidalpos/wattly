@@ -18,13 +18,16 @@ export const PAGES = [
   '/provvigioni', '/provvigioni/riepilogo', '/provvigioni/piani',
   '/offerte', '/offerte/verifica', '/offerte/moduli',
   '/fornitori', '/fornitori/agenzie', '/fornitori/mandati', '/fornitori/accessi',
-  '/impostazioni/profilo', '/impostazioni/profilo/preferenze', '/impostazioni/azienda', '/impostazioni/azienda/modelli', '/impostazioni/azienda/avvisi',
-  '/impostazioni/utenti', '/impostazioni/utenti/ruoli', '/impostazioni/utenti/passaggio',
-  '/impostazioni/dati/copie', '/impostazioni/dati/importa', '/impostazioni/dati/stati', '/impostazioni/dati/esporta', '/impostazioni/dati/registro',
-  '/impostazioni/moduli', '/impostazioni/informazioni', '/impostazioni/informazioni/riferimenti'
+  '/impostazioni/profilo', '/impostazioni/azienda', '/impostazioni/utenti', '/impostazioni/dati', '/impostazioni/moduli', '/impostazioni/informazioni'
 ];
-/** Pagine che cambiano del tutto con un parametro: si aprono anche queste. */
-export const PARTS = ['/offerte/moduli?modulo=scheda'];
+/** Parti di una pagina che si aprono dal loro indirizzo: si aprono anche queste. */
+export const PARTS = [
+  '/offerte/moduli?modulo=scheda',
+  ...Object.entries({
+    profilo: ['account', 'preferenze'], azienda: ['organizzazione', 'modelli', 'avvisi'], utenti: ['elenco', 'ruoli', 'passaggio'],
+    dati: ['copie', 'importa', 'stati', 'esporta', 'registro'], informazioni: ['crediti', 'riferimenti']
+  }).flatMap(([page, panels]) => panels.map((name) => `/impostazioni/${page}#${name}`))
+];
 
 /** Tutto ciò che la pagina scrive, anche nei menu chiusi, nei suggerimenti e nei campi: le frasi con la parola «portale». */
 export const PORTAL_WORDS = `(() => {

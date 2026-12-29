@@ -82,7 +82,7 @@ async function tour(page, pages, label) {
     })`);
     const why = [
       page.errors.length && `errori: ${page.errors[0].slice(0, 200)}`, s.broken && 'pagina di errore', !s.title && 'senza titolo',
-      s.path !== url.split('?')[0] && `porta a ${s.path}`, s.wide > 1 && `più larga di ${s.wide} px`
+      s.path !== url.split(/[?#]/)[0] && `porta a ${s.path}`, s.wide > 1 && `più larga di ${s.wide} px`
     ].filter(Boolean);
     if (why.length) bad.push(`${url} (${why.join(', ')})`);
   }
@@ -305,11 +305,11 @@ try {
       await p.goto(srv.base);
       await p.settled();
       await p.click('link', 'Impostazioni');
-      await p.until("location.pathname === '/impostazioni/profilo' && !!__t.link('Preferenze')", 'sezione Impostazioni aperta');
-      check(await p.eval("!__t.link('Utenti') && !__t.link('Azienda') && !__t.link('Moduli') && !!__t.link('Preferenze')"), 'agente: niente voci di amministrazione');
+      await p.until("location.pathname === '/impostazioni/profilo' && !!__t.button('Preferenze')", 'sezione Impostazioni aperta');
+      check(await p.eval("!__t.link('Utenti') && !__t.link('Azienda') && !__t.link('Moduli') && !!__t.button('Preferenze')"), 'agente: niente voci di amministrazione');
       await p.click('link', 'Dati');
-      await p.until("location.pathname === '/impostazioni/dati/importa' && !!__t.link('Esporta')", 'agente: Dati si apre sulla prima pagina che può vedere');
-      check(await p.eval("!__t.link('Copie di sicurezza') && !__t.link('Registro attività')"), 'agente: in Dati niente copie né registro');
+      await p.until("location.pathname === '/impostazioni/dati' && !!document.querySelector('#importa input[type=file]') && __t.button('Importa clienti').getAttribute('aria-expanded') === 'true'", 'agente: Dati si apre sul primo riquadro che può vedere');
+      check(await p.eval("!__t.button('Copie di sicurezza') && !__t.button('Registro attività')"), 'agente: in Dati niente copie né registro');
       await p.goto(`${srv.base}/clienti`);
       await p.see('Ancora nessun cliente');
       check(true, 'agente nuovo: elenco vuoto spiegato');
@@ -318,7 +318,7 @@ try {
     group('Gestore utenti', async () => {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'gestore', PASSWORD);
-      await p.goto(`${srv.base}/impostazioni/utenti/ruoli`);
+      await p.goto(`${srv.base}/impostazioni/utenti#ruoli`);
       await p.see('solo un Amministratore li crea');
       const [boxes, open] = await p.eval("[document.querySelectorAll('main input[type=checkbox]').length, document.querySelectorAll('main input:not(:disabled)').length]");
       check(boxes > 0 && open === 0 && !(await p.eval("!!__t.button('Crea ruolo') || !!__t.button('Salva permessi') || !!document.querySelector('main [aria-label^=\"Elimina il ruolo\"]')")), 'gestore: ruoli in sola lettura', `${boxes} caselle, ${open} attive`);
@@ -337,9 +337,9 @@ try {
       };
       const [other, self] = [await actions('Tante Pratiche'), await actions('Gestore Prova')];
       check(other === 'Disattiva,Elimina' && self === 'Reset password', 'gestore: nuova password solo per sé, non per un agente di cui non vede i clienti', `${other} — ${self}`);
-      check(await p.eval("!!__t.link('Utenti') && !__t.link('Passaggio clienti')"), 'gestore: Passaggio clienti non si vede');
-      await p.goto(`${srv.base}/impostazioni/utenti/passaggio`);
-      check(await p.eval("__t.text().includes('Non puoi aprire questa pagina') && !!__t.link('Vai a Oggi') && !__t.text().includes('Trasferisci tutto il portafoglio')"), 'gestore: Passaggio clienti non si apre nemmeno dall\'indirizzo', await p.eval("document.querySelector('main').innerText.slice(0, 200)"));
+      check(await p.eval("!!__t.link('Utenti') && !!__t.button('Ruoli e permessi') && !__t.button('Passaggio clienti')"), 'gestore: Passaggio clienti non si vede');
+      await p.goto(`${srv.base}/impostazioni/utenti#passaggio`);
+      check(await p.eval("__t.text().includes('La parte di pagina chiesta non c') && !__t.text().includes('Passaggio clienti') && !__t.text().includes('Trasferisci tutto il portafoglio')"), 'gestore: Passaggio clienti non si apre nemmeno dall\'indirizzo', await p.eval("document.querySelector('main').innerText.slice(0, 200)"));
       check(p.errors.length === 0, 'gestore: nessun errore JavaScript', p.errors[0]);
     }),
 
@@ -359,8 +359,8 @@ try {
       // La linguetta Utenti contiene anche il passaggio dei clienti: chi può solo quello la apre lì e non vede altro
       await p.click('link', 'Utenti');
       await p.see('Trasferisci tutto il portafoglio');
-      check(await p.eval("location.pathname === '/impostazioni/utenti/passaggio' && !__t.link('Elenco degli utenti') && !__t.link('Ruoli e permessi')"), 'backoffice: tra le impostazioni c\'è Passaggio clienti, non l\'elenco degli utenti');
-      await p.until(`location.pathname === '/impostazioni/utenti/passaggio' && [...(__t.field('Da')?.options || [])].some((o) => o.value === '${gives.id}')`, 'Passaggio clienti aperto');
+      check(await p.eval("location.pathname === '/impostazioni/utenti' && !__t.button('Elenco degli utenti') && !__t.button('Ruoli e permessi')"), 'backoffice: tra le impostazioni c\'è Passaggio clienti, non l\'elenco degli utenti');
+      await p.until(`[...(__t.field('Da')?.options || [])].some((o) => o.value === '${gives.id}')`, 'Passaggio clienti aperto');
       const asks = async () => {
         for (const [label, id] of [['Da', gives.id], ['A', takes.id]]) await p.eval(`__t.choose(document.querySelector('main select[aria-label="${label}"]'), '${id}')`);
         await p.click('button', 'Trasferisci');
@@ -588,8 +588,8 @@ try {
           const head = "[...document.querySelector('main h1').parentElement.parentElement.parentElement.querySelectorAll('a, button')].filter((x) => x.checkVisibility() && !x.closest('[popover]')).map((x) => x.getAttribute('aria-label') || x.textContent.trim()).join()";
           const wide = "Math.max(document.documentElement.scrollWidth, ...[...document.querySelectorAll('main h1 ~ *, main button, main a')].filter((x) => x.checkVisibility() && x.closest('.contents')).map((x) => x.getBoundingClientRect().right)) - innerWidth > 1";
           for (const [url, label, to, wanted] of [
-            ['/clienti', 'Importa', '/impostazioni/dati/importa', mobile ? 'Altre azioni,Da bolletta,Nuovo cliente' : 'Importa,Esporta,Da bolletta,Nuovo cliente'],
-            ['/pratiche', 'Aggiorna stati', '/impostazioni/dati/stati', 'Aggiorna stati,Esporta']
+            ['/clienti', 'Importa', '/impostazioni/dati#importa', mobile ? 'Altre azioni,Da bolletta,Nuovo cliente' : 'Importa,Esporta,Da bolletta,Nuovo cliente'],
+            ['/pratiche', 'Aggiorna stati', '/impostazioni/dati#stati', 'Aggiorna stati,Esporta']
           ]) {
             await p.goto(srv.base + url);
             const shown = await p.eval(head);
@@ -601,7 +601,7 @@ try {
             if (await p.eval("(() => { const r = document.querySelector('main [popover]:popover-open').getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + 1; })()")) bad.push(`${url} a ${width} px: menu fuori dallo schermo`);
             if (!folded) await p.press('Escape');
             await p.click('link', label);
-            await p.until(`location.pathname === '${to}'`, `${label}: pagina aperta`);
+            await p.until(`location.pathname + location.hash === '${to}'`, `${label}: pagina aperta`);
             await p.settled();
             if (await p.eval("/Pagina non trovata|Non puoi aprire/.test(__t.text())")) bad.push(`${to}: non si apre`);
           }
@@ -824,7 +824,7 @@ try {
       await wb.xlsx.writeFile(xlsx);
       const p = await browser.newPage();
       await p.signIn(srv.base, 'admin', PASSWORD);
-      await p.goto(`${srv.base}/impostazioni/dati/importa`);
+      await p.goto(`${srv.base}/impostazioni/dati#importa`);
       await p.upload('main input[type=file]', [xlsx]);
       await p.see('Foglio «Primo»');
       check(await p.eval("__t.field('Nome completo / Ragione sociale').value === '0'"), 'importazione: foglio predefinito, colonne abbinate');
@@ -893,7 +893,7 @@ try {
       fs.writeFileSync(file, 'Codice pratica;Stato;Provvigione;Avanzamento\r\nUI-1;Liquidata;45,50;uno\r\nUI-2;Liquidata;;due\r\nUI-9;KO;;tre');
       const p = await browser.newPage();
       await p.signIn(srv.base, 'statifile', PASSWORD);
-      await p.goto(`${srv.base}/impostazioni/dati/stati`);
+      await p.goto(`${srv.base}/impostazioni/dati#stati`);
       await p.until("__t.field('Agenzia o fornitori diretti da cui viene il file')?.value === 'diretti'", 'affiliazione unica già scelta');
       await p.upload('main input[type=file]', [file]);
       await p.see('Stati ancora da scegliere: 1');
@@ -939,7 +939,7 @@ try {
           return real(url, o);
         };
       })()` });
-      await p.goto(`${srv.base}/impostazioni/dati/stati`);
+      await p.goto(`${srv.base}/impostazioni/dati#stati`);
       await p.until("!!__t.field('Agenzia o fornitori diretti da cui viene il file')", 'scelta dell\'affiliazione');
       check(await p.eval("!document.querySelector('main input[type=file]')"), 'stati da file: con più affiliazioni prima si sceglie');
       await p.choose('Agenzia o fornitori diretti da cui viene il file', 'a:77');
@@ -1280,7 +1280,7 @@ try {
         const wide = await p.eval(`[document.documentElement.scrollWidth - innerWidth, ...[...${panel}.querySelectorAll('select, input, p')].map((e) => e.getBoundingClientRect().right - innerWidth)].filter((x) => x > 1).length`);
         check(wide === 0, `pratica: campi e avviso del ripensamento dentro la pagina a ${w} px`, wide);
         const source = await p.eval(`[...${panel}.querySelectorAll('a')].filter((a) => a.textContent === 'Fonte').map((a) => [a.getAttribute('href'), a.target, a.getBoundingClientRect().right <= innerWidth].join()).join(';')`);
-        check(source === '/impostazioni/informazioni/riferimenti#ripensamento,,true;/impostazioni/informazioni/riferimenti#scheda-sintetica,,true', `pratica: collegamenti alle fonti di ripensamento e Scheda sintetica a ${w} px`, source);
+        check(source === '/impostazioni/informazioni#riferimenti/ripensamento,,true;/impostazioni/informazioni#riferimenti/scheda-sintetica,,true', `pratica: collegamenti alle fonti di ripensamento e Scheda sintetica a ${w} px`, source);
       }
       // La fonte non fa perdere le modifiche senza chiedere
       await p.click('link', 'Fonte');
@@ -1755,7 +1755,7 @@ try {
     group('Colori', async () => {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'colori', PASSWORD);
-      const pages = ['/', '/clienti', '/pratiche/scadenze', '/pratiche', '/provvigioni/riepilogo', '/provvigioni', '/provvigioni/piani', '/offerte/moduli', '/offerte/moduli?modulo=scheda', '/fornitori/mandati', '/fornitori', '/impostazioni/profilo/preferenze', '/impostazioni/dati/registro', `/clienti/${clients[0].id}`, `/clienti/${clients[0].id}/pratiche`];
+      const pages = ['/', '/clienti', '/pratiche/scadenze', '/pratiche', '/provvigioni/riepilogo', '/provvigioni', '/provvigioni/piani', '/offerte/moduli', '/offerte/moduli?modulo=scheda', '/fornitori/mandati', '/fornitori', '/impostazioni/profilo#preferenze', '/impostazioni/dati#registro', `/clienti/${clients[0].id}`, `/clienti/${clients[0].id}/pratiche`];
       for (const [theme, label] of [['light', 'chiaro'], ['dark', 'scuro'], ['contrast', 'alto contrasto']]) {
         await p.eval(`fetch('/api/preferences/ui.theme', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value: '${theme}' }) }).then((r) => r.status)`);
         await p.goto(srv.base);
@@ -2041,7 +2041,7 @@ try {
       }
       const csv = path.join(DATA, 'portafogli.csv');
       fs.writeFileSync(csv, 'Cliente\nRIGA DI PROVA\n');
-      await p.goto(`${srv.base}/impostazioni/dati/importa`);
+      await p.goto(`${srv.base}/impostazioni/dati#importa`);
       await p.upload('main input[type=file]', [csv]);
       await p.until(`[...(__t.field('Portafoglio di')?.options || [])].some((o) => o.value === '${agents[1].id}')`, 'elenco dei portafogli');
       const offered = "[...__t.field('Mandato delle pratiche').options].map((o) => o.textContent).join()";
@@ -2492,7 +2492,7 @@ try {
       await p.until("!!document.querySelector('dialog[open]')", 'anteprima aperta');
       await p.click('button', 'Scarica');
       await p.until("document.querySelector('dialog[open]')?.textContent.includes('«scarico.pdf» non scaricato: Errore di prova')", 'errore del download nell\'anteprima');
-      await p.goto(`${srv.base}/impostazioni/dati/esporta`);
+      await p.goto(`${srv.base}/impostazioni/dati#esporta`);
       await fail('/export/');
       await p.click('button', 'CSV');
       await p.see('«wattly_scadenze.csv» non scaricato: Errore di prova');
@@ -2778,13 +2778,13 @@ try {
         ['clienti in Excel', () => exportMenu('/clienti'), press('Esporta in Excel'), 'wattly_export.xlsx'],
         ['clienti in CSV', () => exportMenu('/clienti'), press('Esporta in CSV'), 'wattly_scadenze.csv'],
         ['pratiche in CSV', () => exportMenu(), press('Esporta in CSV'), 'wattly_scadenze.csv'],
-        ['Esporta, Excel', open('/impostazioni/dati/esporta'), press('Excel (.xlsx)'), 'wattly_export.xlsx'],
-        ['Esporta, CSV', open('/impostazioni/dati/esporta'), press('CSV'), 'wattly_scadenze.csv'],
+        ['Esporta, Excel', open('/impostazioni/dati#esporta'), press('Excel (.xlsx)'), 'wattly_export.xlsx'],
+        ['Esporta, CSV', open('/impostazioni/dati#esporta'), press('CSV'), 'wattly_scadenze.csv'],
         ['documento in Modulistica', open('/offerte'), moduleRow, 'fonte-scarico.csv'],
         ['fonte delle regole', rules, press('fonte-scarico.csv'), 'fonte-scarico.csv'],
-        ['PDF vuoto nei modelli', open('/impostazioni/azienda/modelli'), press('Scarica PDF vuoto (Privati)'), 'modulo-privati-vuoto-v3.pdf'],
+        ['PDF vuoto nei modelli', open('/impostazioni/azienda#modelli'), press('Scarica PDF vuoto (Privati)'), 'modulo-privati-vuoto-v3.pdf'],
         ['PDF vuoto nella scheda dati', open('/offerte/moduli?modulo=scheda'), press('Scarica PDF vuoto (Privati)'), 'modulo-privati-vuoto-v3.pdf'],
-        ['database', open('/impostazioni/dati/copie'), press('Scarica il database su questo PC'), 'wattly.db']
+        ['database', open('/impostazioni/dati#copie'), press('Scarica il database su questo PC'), 'wattly.db']
       ];
       for (const [label, show, go, name] of downloads) {
         try {
@@ -2944,13 +2944,13 @@ try {
       await q.until(`(${steps} > 0) !== ${before > 0}`, 'elenco dei passi aperto o chiuso');
       if (before) await q.see('Prossimo:');
       check(true, 'primi passi: in Oggi una riga con il prossimo, da aprire per vederli tutti');
-      await q.goto(`${srv.base}/impostazioni/profilo/preferenze`);
+      await q.goto(`${srv.base}/impostazioni/profilo#preferenze`);
       await q.size(1440, 900, 1, false);
       const side = "[...document.querySelectorAll('main nav, main [role=navigation]')].filter((n) => n.checkVisibility()).map((n) => [...n.querySelectorAll('a')].map((a) => a.innerText.trim()).join())";
       const wideNav = await q.eval(side);
       await q.size(1024, 768, 1, false);
       const tabsNav = await q.eval(side);
-      check(wideNav.join(' | ') === 'Profilo,Dati,Informazioni | Il mio account,Preferenze' && tabsNav.join() === wideNav.join(), 'impostazioni: le stesse linguette su ogni schermo, solo le pagine permesse', JSON.stringify([wideNav, tabsNav]));
+      check(wideNav.join(' | ') === 'Profilo,Dati,Informazioni' && tabsNav.join() === wideNav.join(), 'impostazioni: le stesse linguette su ogni schermo, solo le pagine permesse', JSON.stringify([wideNav, tabsNav]));
       await q.goto(`${srv.base}/`);
       await q.click('button', 'Nascondi');
       await q.until(`!${guide}`, 'guida nascosta');
@@ -3064,7 +3064,7 @@ try {
         // Pagina per pagina: nessun nome, indirizzo o cartella già scritto nei campi, e la parola «portale» solo in Moduli
         const typed = "[...document.querySelectorAll('main input:not([type=checkbox], [type=radio], [type=hidden], [type=file]), main textarea')].map((e) => e.value.trim()).filter(Boolean)";
         const [values, words] = [{}, []];
-        for (const url of [...PAGES, ...PARTS]) {
+        for (const url of [...PAGES, ...PARTS.filter((x) => !x.includes('#'))]) {
           await p.goto(empty.base + url);
           await p.eval("document.querySelectorAll('main button[aria-expanded=false]:not([aria-haspopup])').forEach((b) => b.click()); document.querySelectorAll('details').forEach((d) => { d.open = true; }); true");
           await p.settled();
@@ -3073,8 +3073,8 @@ try {
           if (url !== '/impostazioni/moduli') words.push(...(await p.eval(PORTAL_WORDS)).map((x) => `${url}: ${x}`));
         }
         const standard = {
-          '/impostazioni/azienda/modelli': ['SCHEDA UNIVERSALE RACCOLTA DATI LUCE & GAS', '1.0', 'Modulo universale di raccolta dati per le forniture di luce e gas.'],
-          '/impostazioni/azienda': ['120'], '/impostazioni/azienda/avvisi': ['465'], '/impostazioni/dati/copie': ['14']
+          '/impostazioni/azienda': ['120', 'SCHEDA UNIVERSALE RACCOLTA DATI LUCE & GAS', '1.0', 'Modulo universale di raccolta dati per le forniture di luce e gas.', '465'],
+          '/impostazioni/dati': ['14']
         };
         check(isDeepStrictEqual(values, standard), 'base vuota: nei campi solo i testi della scheda PDF e i numeri delle impostazioni', JSON.stringify(values));
         check(words.length === 0, 'base vuota: nessuna pagina nomina un portale', words.join(' | '));
@@ -3085,7 +3085,7 @@ try {
         await p.see('0 di 3 fatti');
         const guide = await p.eval("document.querySelector('#primi-passi-elenco').innerText.replace(/\\s+/g, ' ')");
         check(/Primo agente .*Nome dell'azienda .*Primo fornitore .*Copie di sicurezza · facoltativo/.test(guide) && await p.eval("document.title === 'Wattly' && !document.querySelector('.app-sidebar').innerText.includes('plurimandataria')"), 'base vuota: i passi necessari, poi le copie facoltative; in alto solo «Wattly»', guide);
-        await p.goto(`${empty.base}/impostazioni/dati/copie`);
+        await p.goto(`${empty.base}/impostazioni/dati#copie`);
         await p.see('Cartella da scegliere');
         // Dopo le 13, un minuto dopo l'avvio, parte da sola anche quella automatica: si conta solo quella chiesta qui
         const copies = () => { const db = path.join(`${dir}_backup`, 'db'); return fs.existsSync(db) ? fs.readdirSync(db).length : 0; };
@@ -3094,7 +3094,7 @@ try {
         await p.see('Copia completata');
         check(copies() > already, 'base vuota: senza una cartella scelta la pagina lo dice e la copia si fa accanto ai dati');
 
-        await p.goto(`${empty.base}/impostazioni/dati/stati`);
+        await p.goto(`${empty.base}/impostazioni/dati#stati`);
         await p.see('Ancora nessuna agenzia');
         check(await p.eval("!!__t.link('Vai ai mandati') && !document.querySelector('main input[type=file]')"), 'installazione vuota: per gli stati da file si parte dai mandati');
         await p.goto(`${empty.base}/`);
@@ -3695,7 +3695,7 @@ try {
       await p.until("location.pathname === '/impostazioni/profilo' && !document.querySelector('[popover]:popover-open')", 'pagina aperta dal menu a icone');
       await p.settled();
       check(await p.eval("document.querySelector('.app-sidebar nav [aria-current=page]')?.title === 'Impostazioni'"), 'menu a icone: sezione corrente segnata');
-      await contrast(p, ['/', '/impostazioni/profilo/preferenze'], 'menu a icone');
+      await contrast(p, ['/', '/impostazioni/profilo#preferenze'], 'menu a icone');
       check(await p.eval(`${width} < 80`), 'menu a icone: resta dopo il ricaricamento');
       await p.click('button', 'Allarga il menu');
       await p.until(`${width} > 200`, 'menu intero');
@@ -3878,6 +3878,178 @@ try {
       check(p.errors.length === 0, 'barra e portali: nessun errore JavaScript', p.errors[0]);
     }),
 
+    // Su una sua installazione: ruoli e impostazioni cambiano senza toccare gli altri gruppi
+    group('Impostazioni a riquadri', async () => {
+      const dir = tempDataDir('wattly_riquadri_');
+      const own = startServer(dir, 3454);
+      try {
+        await own.ready();
+        const O = await adminSession(own.base, 'UiTest/1.0');
+        const ALL = {
+          profilo: ['account', 'preferenze'], azienda: ['organizzazione', 'modelli', 'avvisi'], utenti: ['elenco', 'ruoli', 'passaggio'],
+          dati: ['copie', 'importa', 'stati', 'esporta', 'registro'], moduli: [], informazioni: ['crediti', 'riferimenti']
+        };
+        const EVERYONE = ['profilo#account', 'profilo#preferenze', 'dati#importa', 'dati#stati', 'dati#esporta', 'informazioni#crediti', 'informazioni#riferimenti'];
+        const everything = Object.entries(ALL).flatMap(([page, names]) => names.map((name) => `${page}#${name}`));
+        const only = (permission) => ({ permission, sees: [] });
+        const roles = {
+          capo: { slug: 'admin', sees: everything, modules: true }, agente: { slug: 'agent', sees: [] }, ufficio: { slug: 'backoffice', sees: ['utenti#passaggio'] },
+          impostazioni: { ...only('settings.manage'), sees: ['azienda#organizzazione', 'azienda#modelli', 'azienda#avvisi'], modules: true },
+          utenti: { ...only('users.manage'), sees: ['utenti#elenco', 'utenti#ruoli'] }, passaggi: { ...only('clients.assign'), sees: ['utenti#passaggio'] },
+          copie: { ...only('backup.manage'), sees: ['dati#copie'] }, registro: { ...only('audit.view'), sees: ['dati#registro'] }
+        };
+        for (const [username, { slug, permission }] of Object.entries(roles)) {
+          const id = slug ? await roleId(O, slug) : (await O.call('POST', '/api/roles', { name: `Solo ${username}`, permissions: [permission] })).body.role.id;
+          await O.call('POST', '/api/users', { username, password: 'AgenteProva2027', fullName: `Prova ${username}`, roleId: id });
+          await session(own.base, 'UiTest/1.0').login(username, 'AgenteProva2027', PASSWORD);
+        }
+
+        const shown = "[...document.querySelectorAll('main section[id] > h2 > button')].map((b) => b.closest('section').id + (b.getAttribute('aria-expanded') === 'true' ? '+' : '')).join()";
+        const inView = (id) => `(() => { const top = document.getElementById('${id}').getBoundingClientRect().top; return top >= -1 && top < innerHeight; })()`;
+        const missing = "/Non puoi aprire questa pagina|Pagina non trovata/.test(__t.text())";
+        // Ogni riquadro di ogni ruolo, dal suo collegamento, su PC e a 375 px
+        for (const [username, { sees, modules }] of Object.entries(roles)) {
+          const allowed = [...EVERYONE, ...sees];
+          const bad = [];
+          for (const [width, mobile] of [[1280, false], [375, true]]) {
+            const p = await browser.newPage({ width, height: 780, mobile });
+            await p.signIn(own.base, username, PASSWORD);
+            for (const [page, names] of Object.entries(ALL)) {
+              const mine = names.filter((name) => allowed.includes(`${page}#${name}`));
+              await p.goto(`${own.base}/impostazioni/${page}`);
+              const there = page === 'moduli' ? Boolean(modules) : mine.length > 0;
+              if (await p.eval(missing) === there || await p.eval(`!!document.querySelector('main [role=navigation] a[href="/impostazioni/${page}"]')`) !== there) bad.push(`${page} a ${width} px: ${there ? 'non c\'è' : 'c\'è'}`);
+              const start = mine.map((name, i) => name + (i ? '' : '+')).join();
+              if (await p.eval(shown) !== start) bad.push(`${page} a ${width} px: ${await p.eval(shown)} invece di ${start}`);
+              for (const name of mine) {
+                await p.goto(`${own.base}/impostazioni/${page}#${name}`);
+                const wanted = mine.map((x) => x + (x === name ? '+' : '')).join();
+                const now = await p.eval(`({ open: ${shown}, seen: ${inView(name)}, wide: document.documentElement.scrollWidth - innerWidth, empty: document.getElementById('${name}-contenuto').innerText.trim().length < 20, broken: /Questa pagina non si è caricata|non caricat/.test(document.getElementById('${name}').innerText) })`);
+                if (now.open !== wanted || !now.seen || now.wide > 1 || now.empty || now.broken) bad.push(`${page}#${name} a ${width} px: ${JSON.stringify(now)}`);
+              }
+              // Chiesto dall'indirizzo, un riquadro non permesso non c'è e lo si dice
+              const denied = there && names.find((name) => !mine.includes(name));
+              if (denied) {
+                await p.goto(`${own.base}/impostazioni/${page}#${denied}`);
+                if (!(await p.eval(`__t.text().includes('La parte di pagina chiesta non c') && !document.getElementById('${denied}')`))) bad.push(`${page}#${denied} a ${width} px: non permesso, ma non lo dice`);
+              }
+            }
+            if (p.errors.length) bad.push(`errori a ${width} px: ${p.errors[0]}`);
+          }
+          check(bad.length === 0, `impostazioni, ${username}: solo i suoi riquadri, ognuno aperto dal suo collegamento, su PC e a 375 px`, bad.join('\n     '));
+        }
+
+        // Tutti aperti insieme: nessun identificativo doppio, niente esce di lato
+        const p = await browser.newPage({ width: 1280, height: 800 });
+        await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: CONTROL });
+        await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: "(() => { const real = window.fetch; window.__asked = []; window.fetch = (url, o) => { window.__asked.push((o?.method || 'GET') + ' ' + String(url?.url || url)); return real(url, o); }; })()" });
+        await p.signIn(own.base, 'capo', PASSWORD);
+        const messy = [];
+        for (const page of Object.keys(ALL)) {
+          await p.goto(`${own.base}/impostazioni/${page}`);
+          await p.eval("document.querySelectorAll('main section[id] > h2 > button[aria-expanded=false]').forEach((b) => b.click()); true");
+          await p.settled();
+          for (const [w, h, m] of [[1280, 800, false], [375, 780, true]]) {
+            await p.size(w, h, 1, m);
+            await p.settled();
+            const now = await p.eval("(() => { const ids = [...document.querySelectorAll('[id]')].map((e) => e.id); return { twice: ids.filter((x, i) => ids.indexOf(x) !== i), wide: document.documentElement.scrollWidth - innerWidth, closed: document.querySelectorAll('main section[id] > h2 > button[aria-expanded=false]').length }; })()");
+            if (now.twice.length || now.wide > 1 || now.closed) messy.push(`${page} a ${w} px: ${JSON.stringify(now)}`);
+          }
+          await p.size(1280, 800);
+        }
+        check(messy.length === 0, 'impostazioni: con tutti i riquadri aperti niente esce di lato e nessun identificativo è doppio', messy.join('; '));
+
+        // Un riquadro chiuso non chiede i suoi dati
+        const asked = (what) => p.eval(`window.__asked.filter((x) => ${what}.test(x)).length`);
+        await p.goto(`${own.base}/impostazioni/dati#esporta`);
+        const early = await asked('/api.(audit|io.backup|system.restore.copies|io.import)/');
+        await p.click('button', 'Registro attività');
+        await p.until("!!document.querySelector('#registro-contenuto table')", 'registro caricato');
+        check(early === 0 && await asked('/api.audit/') > 0, 'impostazioni: copie, importazioni e registro chiedono i dati solo da aperti', String(early));
+        check(await p.eval("location.pathname + location.search + location.hash") === '/impostazioni/dati#registro', 'impostazioni: aperto a mano, l\'indirizzo lo ricorda');
+        await p.reload();
+        check((await p.eval(shown)).includes('registro+') && await p.eval(inView('registro')), 'impostazioni: ricaricando la pagina si torna allo stesso riquadro');
+
+        // Uno in errore non nasconde gli altri
+        await p.goto(`${own.base}/impostazioni/dati#esporta`);
+        await p.eval('window.__fail = /api.audit/; true');
+        await p.click('button', 'Registro attività');
+        await p.until("document.getElementById('registro').innerText.includes('Errore di prova')", 'registro in errore');
+        await p.click('button', 'Importa clienti');
+        await p.until("!!document.querySelector('#importa input[type=file]')", 'importazione aperta');
+        check(await p.eval("!!__t.button('Excel (.xlsx)') && !!document.querySelector('#importa input[type=file]') && document.getElementById('registro').innerText.includes('Errore di prova')"), 'impostazioni: un riquadro che non si carica non nasconde gli altri');
+        await p.eval('window.__fail = null; true');
+        await p.click('button', 'Riprova');
+        await p.until("!!document.querySelector('#registro table')", 'registro riletto');
+
+        // Due moduli modificati insieme
+        const NAME = 'Nome agenzia / team', MAIL = 'Mittente';
+        const value = (label) => p.eval(`__t.field('${label}')?.value`);
+        const marked = "[...document.querySelectorAll('main section[id] > h2 > button')].filter((b) => b.innerText.includes('•')).map((b) => b.closest('section').id).join()";
+        await p.goto(`${own.base}/impostazioni/azienda`);
+        await p.fill(NAME, 'Agenzia Riquadri');
+        await p.click('button', 'Avvisi email');
+        await p.fill(MAIL, 'avvisi@example.com');
+        check(await p.eval(marked) === 'organizzazione,avvisi', 'impostazioni: i riquadri con modifiche non salvate sono segnati', await p.eval(marked));
+        for (const label of ['Organizzazione', 'Avvisi email', 'Organizzazione', 'Avvisi email']) await p.click('button', label);
+        await p.settled();
+        check(await value(NAME) === 'Agenzia Riquadri' && await value(MAIL) === 'avvisi@example.com', 'impostazioni: chiudere e riaprire i riquadri non perde quello che si è scritto');
+        // Un'altra àncora della stessa pagina, dalla ricerca
+        await p.press('k', { ctrl: true });
+        await p.fill('Cerca nel gestionale', 'modelli pdf');
+        await p.until("document.querySelector('dialog [role=option]')?.textContent.startsWith('Intestazione e modelli PDF')", 'riquadro trovato');
+        await p.eval("document.querySelector('dialog [role=option]').click()");
+        await p.until(`location.hash === '#modelli' && ${shown}.includes('modelli+') && !!__t.button('Salva e rigenera')`, 'riquadro aperto dalla ricerca');
+        await p.settled();
+        check(await p.eval(inView('modelli')) && await p.eval("!document.querySelector('dialog[open]')") && await value(NAME) === 'Agenzia Riquadri' && await value(MAIL) === 'avvisi@example.com', 'impostazioni: saltare a un altro riquadro non chiede e non perde niente');
+        // Uscendo l'avviso vale per tutti
+        await p.click('link', 'Clienti');
+        await p.until("!!document.querySelector('dialog[open]')", 'domanda di uscita');
+        const question = await p.eval("document.querySelector('dialog[open]').innerText");
+        check(question.includes('Organizzazione') && question.includes('Avvisi email'), 'impostazioni: uscendo la domanda nomina tutti i riquadri modificati', question);
+        await p.click('button', 'Annulla');
+        // Salvarne uno lascia stare l'altro
+        await p.eval("document.querySelector('#organizzazione form').requestSubmit()");
+        await p.until(`${marked} === 'avvisi'`, 'Organizzazione salvata');
+        await p.settled();
+        check(await value(MAIL) === 'avvisi@example.com' && (await O.call('GET', '/api/settings')).body.settings.orgName === 'Agenzia Riquadri', 'impostazioni: salvare un modulo non fa perdere le modifiche dell\'altro');
+        await p.eval("[...document.querySelectorAll('#avvisi form')][0].requestSubmit()");
+        await p.until(`${marked} === ''`, 'Avvisi email salvati');
+        check((await O.call('GET', '/api/reminders')).body.settings.from === 'avvisi@example.com', 'impostazioni: poi si salva anche l\'altro');
+
+        // La copia chiesta mentre si cambiano le impostazioni delle copie non le perde
+        await p.goto(`${own.base}/impostazioni/dati#copie`);
+        await p.fill('Copie del database da tenere', '21');
+        await p.click('button', 'Esegui copia ora');
+        await p.see('Copia completata');
+        await p.settled();
+        check(await value('Copie del database da tenere') === '21' && await p.eval(marked) === 'copie', 'copie di sicurezza: «Esegui copia ora» non perde le impostazioni non salvate');
+
+        // Utenti: quello che cambia in un riquadro si vede negli altri già aperti
+        const added = (await O.call('POST', '/api/users', { username: 'lascia', password: 'AgenteProva2027', fullName: 'Lascia Prova', roleId: await roleId(O, 'agent') })).body.user;
+        const L = session(own.base, 'UiTest/1.0');
+        await L.login('lascia', 'AgenteProva2027', PASSWORD);
+        await L.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'ORFANO', nome: 'PROVA' });
+        await p.goto(`${own.base}/impostazioni/utenti#passaggio`);
+        await p.click('button', 'Elenco degli utenti');
+        await p.click('button', 'Ruoli e permessi');
+        await p.fill('Nome *', 'Ruolo Nuovo');
+        await p.until(`${marked} === 'ruoli'`, 'ruolo ancora da creare segnato');
+        await p.click('button', 'Crea ruolo');
+        await p.until("[...document.querySelectorAll('#elenco select')].some((x) => [...x.options].some((o) => o.textContent === 'Ruolo Nuovo'))", 'ruolo nuovo nell\'elenco degli utenti');
+        check(await p.eval(marked) === '', 'utenti: un ruolo creato si può dare subito dall\'elenco già aperto');
+        await p.click('button', 'Altre azioni per Lascia Prova');
+        await p.click('button', 'Disattiva');
+        await p.click('link', 'Trasferisci i clienti');
+        await p.until(`__t.field('Da')?.value === '${added.id}'`, 'agente già scelto');
+        check(await p.eval("location.pathname + location.search + location.hash") === `/impostazioni/utenti?da=${added.id}#passaggio`, 'utenti: disattivato chi ha clienti, il collegamento porta al passaggio con l\'agente già scelto, anche se era già aperto');
+        check(p.errors.every((e) => /Errore di prova|500/.test(e)), 'impostazioni a riquadri: nessun errore JavaScript', p.errors.join('; '));
+      } finally {
+        own.stop();
+        await removeData(dir);
+      }
+    }),
+
     group('Aspetto', async () => {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'aspetto', PASSWORD);
@@ -3887,7 +4059,7 @@ try {
       check(await p.eval("(() => { const [last, prev] = [...document.querySelectorAll('.app-sidebar nav a')].reverse().map((a) => a.getBoundingClientRect()); return last.top - prev.bottom > 20 && last.bottom <= document.querySelector('.app-sidebar nav').getBoundingClientRect().bottom; })()"), 'menu: Impostazioni in fondo, staccata dalle altre');
       const here = "[document.querySelector('.app-sidebar nav [aria-current=page]')?.innerText.split('\\n')[0].trim(), document.querySelector('h1')?.innerText.trim(), [...document.querySelectorAll('main [role=navigation] [aria-current], main nav [aria-current]')].map((a) => a.innerText.split('\\n')[0].trim()).join('/')].join(' | ')";
       const places = [];
-      for (const [url, expected] of [['/provvigioni/riepilogo', 'Provvigioni | Provvigioni | Riepilogo'], ['/clienti/da-sistemare', 'Clienti | Clienti | Da sistemare'], ['/impostazioni/azienda/modelli', 'Impostazioni | Impostazioni | Azienda/Modelli PDF'], ['/offerte/moduli', 'Offerte | Offerte | Moduli da compilare/PDA precompilate']]) {
+      for (const [url, expected] of [['/provvigioni/riepilogo', 'Provvigioni | Provvigioni | Riepilogo'], ['/clienti/da-sistemare', 'Clienti | Clienti | Da sistemare'], ['/impostazioni/azienda#modelli', 'Impostazioni | Impostazioni | Azienda'], ['/offerte/moduli', 'Offerte | Offerte | Moduli da compilare/PDA precompilate']]) {
         await p.goto(srv.base + url);
         const now = await p.eval(here);
         if (now !== expected) places.push(`${url}: ${now}`);
@@ -3912,7 +4084,7 @@ try {
       await p.until(`document.querySelectorAll('main tbody tr').length === ${total}`, 'filtro tolto');
       check(true, 'filtro tolto dalla sua etichetta');
       // Registro e mandati: scelte ricordate dopo il ricaricamento
-      await p.goto(`${srv.base}/impostazioni/dati/registro`);
+      await p.goto(`${srv.base}/impostazioni/dati#registro`);
       await p.eval("document.querySelector('main input[type=checkbox]').click()");
       await p.reload();
       check(await p.eval("document.querySelector('main input[type=checkbox]').checked"), 'Registro: «solo errori» ricordato');
@@ -3983,6 +4155,8 @@ try {
       check(await p.eval("__t.text().includes('Vedi solo: Senza mandato')"), 'selettore: scelta ricordata tra le pagine');
       await p.goto(`${srv.base}/clienti`);
       check(!(await p.eval("__t.text().includes('Vedi solo:')")), 'selettore: i clienti restano tutti');
+      await p.goto(`${srv.base}/impostazioni/dati#esporta`);
+      check(await p.eval("document.getElementById('esporta').innerText.includes('Vedi solo: Senza mandato')"), 'selettore: Esporta dice che cosa comprende il file');
       await p.goto(`${srv.base}/pratiche`);
       await p.click('button', 'Mostra tutti');
       await p.until("!__t.text().includes('Vedi solo:')", 'di nuovo tutti');
@@ -4010,7 +4184,7 @@ try {
       check(listed.mandate?.status === 'ATTIVO' && listed.mandateToConfigure === false, 'fornitore precaricato con mandato attivo');
       await A.call('DELETE', `/api/mandates/${presetMandate.body.mandate?.id}`);
       // Tema scuro ricordato, crediti
-      await p.goto(`${srv.base}/impostazioni/profilo/preferenze`);
+      await p.goto(`${srv.base}/impostazioni/profilo#preferenze`);
       await p.click('button', 'Scuro');
       await p.until("document.documentElement.dataset.theme === 'dark'", 'tema scuro');
       await p.goto(`${srv.base}/impostazioni/informazioni`);
@@ -4019,7 +4193,7 @@ try {
       // Riferimenti: la voce chiesta nell'indirizzo, con i testi ufficiali che si aprono a parte
       for (const [w, h, m] of [[390, 780, true], [1280, 800, false]]) {
         await p.size(w, h, 1, m);
-        await p.goto(`${srv.base}/impostazioni/informazioni/riferimenti#preavviso-rinnovo`);
+        await p.goto(`${srv.base}/impostazioni/informazioni#riferimenti/preavviso-rinnovo`);
         await p.until("!!document.querySelector('#fonte-preavviso-rinnovo[aria-current]')", 'voce dei riferimenti');
         const page = await p.eval(`(() => {
           const links = [...document.querySelectorAll('main li[id^=fonte-] a')];
@@ -4036,7 +4210,7 @@ try {
       await p.until("document.documentElement.lang === 'en' && !!__t.link('Clients')", 'interfaccia in inglese');
       check(true, 'lingua cambiata dal menu');
       // Uscita: la pagina di accesso prende il colore principale dell'ultimo utente
-      await p.goto(`${srv.base}/impostazioni/profilo/preferenze`);
+      await p.goto(`${srv.base}/impostazioni/profilo#preferenze`);
       await p.click('button', 'Violet');
       await p.until("document.documentElement.dataset.accent === 'violet'", 'colore principale viola');
       await p.click('button', 'User: Aspetto Prova');

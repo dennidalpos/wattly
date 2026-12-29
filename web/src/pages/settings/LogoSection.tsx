@@ -47,7 +47,7 @@ export function LogoSection() {
 
   return (
     <section className={cardClass}>
-      <CardHeader title={tr('Logo dell\'organizzazione')} info={tr('Compare nel menu laterale e nella pagina di accesso, per tutti gli utenti. Nome e sottotitolo si cambiano qui sopra.')} />
+      <CardHeader level={3} title={tr('Logo dell\'organizzazione')} info={tr('Compare nel menu laterale e nella pagina di accesso, per tutti gli utenti. Nome e sottotitolo si cambiano qui sopra.')} />
       <div className="p-4 flex flex-wrap items-center gap-4">
         <div className="flex items-center gap-3 rounded-md border border-line px-4 py-3">
           <OrgLogo size="lg" />

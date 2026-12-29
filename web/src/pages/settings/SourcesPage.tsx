@@ -15,20 +15,20 @@ function validity(text: SourceText, today: string): string {
   return [text.from && tr('dal {{date}}', { date: fmtDate(text.from) }), text.to && tr('fino al {{date}}', { date: fmtDate(text.to) }), STATUS[status]].filter(Boolean).join(' · ');
 }
 
-/** Impostazioni → Informazioni → Riferimenti: le norme usate dal gestionale, per argomento. L'indirizzo con `#chiave` porta alla voce. */
+/** Impostazioni → Informazioni → Riferimenti: le norme usate dal gestionale, per argomento. L'indirizzo con `#riferimenti/chiave` porta alla voce. */
 export function SourcesPage() {
-  const { hash } = useLocation();
-  const open = hash.slice(1);
+  const { hash, key: visit } = useLocation();
+  const open = hash.split('/')[1];
   const today = localDay();
   const date = fmtDate(SOURCES_CHECKED_ON);
-  useEffect(() => { document.getElementById(`fonte-${open}`)?.scrollIntoView({ block: 'center' }); }, [open]);
+  useEffect(() => { document.getElementById(`fonte-${open}`)?.scrollIntoView({ block: 'center' }); }, [open, visit]);
 
   return (
     <div className="space-y-4 max-w-3xl">
       <p className="text-xs text-muted">{tr('Questi riferimenti aiutano a controllare il gestionale: non sono una consulenza legale o fiscale. Ultimo controllo: {{date}}.', { date })}</p>
       {Object.entries(SOURCE_SUBJECTS).map(([subject, title]) => (
         <section key={subject} className={cardClass}>
-          <CardHeader title={tr(title)} />
+          <CardHeader level={3} title={tr(title)} />
           <ul className="divide-y divide-line">
             {Object.entries(SOURCES).filter(([, s]) => s.subject === subject).map(([key, s]) => (
               <li key={key} id={`fonte-${key}`} aria-current={open === key ? 'true' : undefined} className={`p-4 text-xs space-y-1.5 ${open === key ? 'bg-sky-100' : ''}`}>

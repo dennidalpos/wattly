@@ -20,7 +20,7 @@ export function ImportStatusPage() {
   const [busy, setBusy] = useState(false);
   const confirmLeave = useConfirmLeave();
   /** Con un abbinamento cambiato a mano e non ancora usato, prima si chiede. */
-  const choose = async (next: string) => { if (await confirmLeave()) setKey(next); };
+  const choose = async (next: string) => { if (await confirmLeave('import-status')) setKey(next); };
   const load = useCallback(() => {
     setLoadErr('');
     api<{ affiliations: Source[] }>('/api/io/import/status').then((r) => setSources(r.affiliations)).catch((e) => setLoadErr((e as Error).message));
@@ -34,7 +34,7 @@ export function ImportStatusPage() {
 
   return (
     <div className={cardClass}>
-      <CardHeader
+      <CardHeader level={3}
         title={hasPortals ? tr('Stati delle pratiche da un file del portale') : tr('Stati delle pratiche da un file')}
         info={hasPortals ? tr('Va bene l\'elenco delle pratiche scaricato da qualsiasi portale. Se il portale si aggiorna da solo, di solito non serve.') : tr('Va bene l\'elenco delle pratiche ricevuto o scaricato da chi le gestisce.')}
       />

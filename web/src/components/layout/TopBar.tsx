@@ -63,7 +63,7 @@ function LookMenu() {
         <button type="button" onClick={() => removeWhere(isLook)} disabled={!changed} className={`${menuItemClass} disabled:cursor-not-allowed disabled:opacity-60`}>
           <RotateCcw className="w-4 h-4 shrink-0 text-muted" aria-hidden="true" /> {tr('Ripristina aspetto')}
         </button>
-        <Item to="/impostazioni/profilo/preferenze" icon={SlidersHorizontal}>{tr('Tutte le preferenze')}</Item>
+        <Item to="/impostazioni/profilo#preferenze" icon={SlidersHorizontal}>{tr('Tutte le preferenze')}</Item>
       </div>
     </Menu>
   );
@@ -102,8 +102,8 @@ export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: str
             {user.role !== user.name && <div className="text-muted truncate">{user.role}</div>}
           </div>
           <Item to="/primi-passi" icon={ListChecks}>{tr('Primi passi')}</Item>
-          <Item to="/impostazioni/profilo" icon={UserRound}>{tr('Il mio account')}</Item>
-          <Item to="/impostazioni/profilo/preferenze" icon={SlidersHorizontal}>{tr('Preferenze')}</Item>
+          <Item to="/impostazioni/profilo#account" icon={UserRound}>{tr('Il mio account')}</Item>
+          <Item to="/impostazioni/profilo#preferenze" icon={SlidersHorizontal}>{tr('Preferenze')}</Item>
           <LanguageSelect onPick={saveLanguage} className="px-3 py-1.5 text-slate-700" />
           <button type="button" onClick={onLogout} className={`${menuItemClass} mt-1`}><LogOut className="w-4 h-4 shrink-0 text-muted" aria-hidden="true" /> {tr('Esci')}</button>
         </Menu>

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Play, Save } from 'lucide-react';
 import { api, fieldErrorOf, type FieldError } from '../../api/client';
-import { Notice, Checkbox, Button, Field, Input, Select, useToast, CardHeader, cardClass } from '../../components/ui';
+import { Notice, Checkbox, Button, Field, Input, LoadError, PageSkeleton, Select, useFormSnapshot, useToast, CardHeader, cardClass } from '../../components/ui';
 import { useDownload } from '../../components/files/useDownload';
 import { useAuth } from '../../context/AuthContext';
 import { usePortal } from '../../context/PortalContext';
@@ -14,6 +14,8 @@ interface BackupResult {
 }
 interface BackupStatus { dir: string; /** Cartella scelta, non quella accanto ai dati. */ chosen: boolean; last: BackupResult | null; snapshots: Array<{ name: string; bytes: number }> }
 interface BackupSettings { backupEnabled: boolean; backupHour: number; backupDir: string; backupKeep: number }
+
+const pick = (s: BackupSettings): BackupSettings => ({ backupEnabled: s.backupEnabled, backupHour: s.backupHour, backupDir: s.backupDir, backupKeep: s.backupKeep });
 
 const mb = (b?: number) => (b ? tr('{{v}} MB', { v: (b / 1024 / 1024).toFixed(1) }) : '—');
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleString(locale) : '—');
@@ -28,27 +30,28 @@ export function BackupSettingsPage() {
   const admin = useAuth().user?.role === 'admin';
   const toast = useToast();
   const download = useDownload();
+  const [loadError, setLoadError] = useState('');
   const [err, setErr] = useState('');
   const [saveErr, setSaveErr] = useState<FieldError | null>(null);
 
-  const load = async () => {
-    const [st, set] = await Promise.all([
-      api<BackupStatus>('/api/io/backup/status'),
-      api<{ settings: BackupSettings }>('/api/settings')
-    ]);
-    setStatus(st);
-    setS({ backupEnabled: set.settings.backupEnabled, backupHour: set.settings.backupHour, backupDir: set.settings.backupDir, backupKeep: set.settings.backupKeep });
+  const { markSaved } = useFormSnapshot('backup-settings', s, { enabled: s != null });
+
+  const readStatus = async () => setStatus(await api<BackupStatus>('/api/io/backup/status'));
+  const show = (settings: BackupSettings) => { const v = pick(settings); setS(v); markSaved(v); };
+  const load = () => {
+    setLoadError('');
+    Promise.all([api<{ settings: BackupSettings }>('/api/settings'), readStatus()]).then(([r]) => show(r.settings)).catch((e) => setLoadError((e as Error).message));
   };
-  useEffect(() => { load().catch((e) => setErr((e as Error).message)); }, []);
+  useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps -- solo all'apertura
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!s) return;
     setSaveErr(null);
     try {
-      await api('/api/settings', { method: 'PUT', body: JSON.stringify(admin ? s : { ...s, backupDir: undefined }) });
+      show((await api<{ settings: BackupSettings }>('/api/settings', { method: 'PUT', body: JSON.stringify(admin ? s : { ...s, backupDir: undefined }) })).settings);
       toast.success(tr('Impostazioni salvate.'));
-      await load();
+      await readStatus();
     } catch (e2) { setSaveErr(fieldErrorOf(e2)); }
   };
 
@@ -58,16 +61,17 @@ export function BackupSettingsPage() {
       const r = await api<BackupResult>('/api/io/backup/run', { method: 'POST' });
       toast.success(tr('Copia completata in {{v}} s: database {{dbBytes}}, {{filesCopied}} file nuovi o modificati.', { v: (r.durationMs / 1000).toFixed(1), dbBytes: mb(r.dbBytes), filesCopied: r.filesCopied }));
     } catch (e2) { setErr((e2 as Error).message); }
-    finally { setBusy(false); await load().catch(() => undefined); }
+    finally { setBusy(false); await readStatus().catch(() => undefined); }
   };
 
-  if (!s || !status) return <div className="text-sm text-muted">{err || tr('Caricamento…')}</div>;
+  if (loadError) return <LoadError message={loadError} onRetry={load} />;
+  if (!s || !status) return <PageSkeleton />;
   const last = status.last;
 
   return (
     <div className="space-y-5 max-w-3xl text-sm">
       <section className={cardClass}>
-        <CardHeader title={tr('Ultima copia di sicurezza')} />
+        <CardHeader level={3} title={tr('Ultima copia di sicurezza')} />
         <div className="p-4 space-y-3">
           {last ? (
             <Notice tone={last.ok ? 'success' : 'error'} title={<>{last.ok ? tr('Riuscita') : tr('Non riuscita')} · {when(last.at)} · {tr(last.trigger)}</>}>
@@ -99,7 +103,7 @@ export function BackupSettingsPage() {
       </section>
 
       <form onSubmit={save} className={cardClass}>
-        <CardHeader title={tr('Copia automatica')} />
+        <CardHeader level={3} title={tr('Copia automatica')} />
         <div className="p-4 space-y-3 text-xs">
           <Checkbox checked={s.backupEnabled} onChange={(e) => setS({ ...s, backupEnabled: e.target.checked })} className="font-semibold text-slate-700">
             {tr('Esegui una copia ogni giorno')}

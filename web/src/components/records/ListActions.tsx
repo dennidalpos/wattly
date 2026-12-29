@@ -5,7 +5,7 @@ import { buttonClass, Menu, MenuItem, menuItemClass } from '../ui';
 import { useExports } from './useExports';
 
 /**
- * Azioni in testa a un elenco: il collegamento alla sua pagina di Impostazioni → Dati e lo scarico immediato.
+ * Azioni in testa a un elenco: il collegamento al suo riquadro di Impostazioni → Dati e lo scarico immediato.
  * Con `compact` su telefono stanno in un solo menu, dove la testata ha già altri pulsanti.
  */
 export function ListActions({ to, label, icon: Icon, compact = false }: { to: string; label: string; icon: LucideIcon; compact?: boolean }) {

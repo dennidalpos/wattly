@@ -5,9 +5,10 @@ import { api, ApiError, can, type Permission, fieldErrorOf } from '../api/client
 import { useAuth } from '../context/AuthContext';
 import { fmtDateTime } from '../context/PortalContext';
 import { ColumnPicker } from '../components/ui/ColumnPicker';
-import { Menu, MenuItem, Notice, Checkbox, Button, DataTable, Field, IconButton, Input, SearchInput, Select, SidePanel, Textarea, useDataTable, useFormSnapshot, useToast, type DataColumn, CardHeader, cardClass, LoadError, PageSkeleton } from '../components/ui';
+import { Menu, MenuItem, Notice, Checkbox, Button, DataTable, Field, IconButton, Input, SearchInput, Select, SidePanel, Textarea, useDataTable, useFormSnapshot, useToast, useUnsavedChanges, type DataColumn, CardHeader, cardClass, LoadError, PageSkeleton } from '../components/ui';
 import { useConfirm } from '../components/ui/ConfirmDialog';
 import { countClients, countContracts, countMandates } from '../lib/format';
+import { useFreshData } from '../lib/useFreshData';
 import { usePortal } from '../context/PortalContext';
 import { tr } from '../i18n';
 import { channelLabel } from '../components/records/StatusBadge';
@@ -202,7 +203,7 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
 }
 
 /** Ruoli e permessi: ogni ruolo è una scheda con i permessi da spuntare; chi non è Amministratore li consulta soltanto. */
-function RolesSection({ roles, permissions, canEdit, onChanged }: { roles: RoleRow[]; permissions: PermissionDef[]; canEdit: boolean; onChanged: () => void }) {
+function RolesSection({ roles, permissions, canEdit }: RolesData) {
   const toast = useToast();
   const confirm = useConfirm();
   const [drafts, setDrafts] = useState<Record<number, Set<Permission>>>({});
@@ -214,7 +215,7 @@ function RolesSection({ roles, permissions, canEdit, onChanged }: { roles: RoleR
     const d = drafts[r.id];
     return Boolean(d) && (d.size !== r.permissions.length || r.permissions.some((p) => !d.has(p)));
   };
-  useFormSnapshot('roles', Object.fromEntries(Object.entries(drafts).map(([k, v]) => [k, [...v].sort()])), { enabled: Object.keys(drafts).length > 0 });
+  useUnsavedChanges('roles', roles.some(changed) || newRole.name !== '' || newRole.description !== '');
 
   const toggle = (r: RoleRow, p: Permission) => {
     const next = new Set(draftOf(r));
@@ -227,7 +228,6 @@ function RolesSection({ roles, permissions, canEdit, onChanged }: { roles: RoleR
       const { [r.id]: _done, ...rest } = drafts;
       setDrafts(rest);
       toast.success(tr('Permessi del ruolo "{{name}}" salvati. Gli utenti con questo ruolo li hanno dal prossimo caricamento della pagina.', { name: r.name }));
-      onChanged();
     } catch (e) { toast.error((e as Error).message); }
   };
   const create = async (e: React.FormEvent) => {
@@ -237,7 +237,6 @@ function RolesSection({ roles, permissions, canEdit, onChanged }: { roles: RoleR
       await api('/api/roles', { method: 'POST', body: JSON.stringify({ ...newRole, permissions: [] }) });
       setNewRole({ name: '', description: '' });
       toast.success(tr('Ruolo creato: scegli i suoi permessi.'));
-      onChanged();
     } catch (e2) {
       const fe = fieldErrorOf(e2);
       if (fe.field === 'name') setRoleErr(fe.text); else toast.error(fe.text);
@@ -248,7 +247,6 @@ function RolesSection({ roles, permissions, canEdit, onChanged }: { roles: RoleR
     try {
       await api(`/api/roles/${r.id}`, { method: 'DELETE' });
       toast.success(tr('Ruolo eliminato.'));
-      onChanged();
     } catch (e) { toast.error((e as Error).message); }
   };
 
@@ -261,7 +259,7 @@ function RolesSection({ roles, permissions, canEdit, onChanged }: { roles: RoleR
           const d = draftOf(r);
           return (
             <div key={r.id} className={cardClass}>
-              <CardHeader
+              <CardHeader level={3}
                 title={r.isSystem ? tr(r.name) : r.name}
                 count={`${r.users} ${r.users === 1 ? tr('utente') : tr('utenti')}`}
                 info={r.description}
@@ -310,19 +308,20 @@ export function RolesPage() {
   const load = () => {
     api<RolesData>('/api/roles').then((r) => { setData(r); setError(''); }).catch((e) => setError((e as Error).message));
   };
-  useEffect(load, []);
-  if (error) return <LoadError message={error} onRetry={load} />;
-  if (!data) return <PageSkeleton />;
+  useFreshData(load);
+  const failed = error && <LoadError message={error} onRetry={load} />;
+  if (!data) return failed || <PageSkeleton />;
   return (
     <div className="space-y-3">
+      {failed}
       <p className="text-xs text-muted">{hasPortals ? tr('Senza permessi un ruolo vede e gestisce solo i propri clienti, mandati e collegamenti al portale. L\'Amministratore li ha sempre tutti.') : tr('Senza permessi un ruolo vede e gestisce solo i propri clienti e mandati. L\'Amministratore li ha sempre tutti.')}</p>
       {!data.canEdit && <Notice>{tr('Puoi consultare i ruoli ma non cambiarli: solo un Amministratore li crea, li modifica e li elimina.')}</Notice>}
-      <RolesSection roles={data.roles} permissions={data.permissions} canEdit={data.canEdit} onChanged={load} />
+      <RolesSection roles={data.roles} permissions={data.permissions} canEdit={data.canEdit} />
     </div>
   );
 }
 
-/** Impostazioni → Utenti. */
+/** Impostazioni → Utenti → Elenco degli utenti. */
 export function UsersAdminPage() {
   const { hasPortals } = usePortal();
   const confirm = useConfirm();
@@ -346,7 +345,7 @@ export function UsersAdminPage() {
       setLoadError('');
     } catch (e) { setLoadError((e as Error).message); }
   };
-  useEffect(() => { void load(); }, []);
+  useFreshData(() => void load());
 
   // Da «Crea l'agente» dei primi passi: il pannello si apre quando ci sono i ruoli, da cui prende quello proposto
   const [searchParams, setSearchParams] = useSearchParams();
@@ -374,7 +373,6 @@ export function UsersAdminPage() {
         ? tr('{{okMsg}} Attenzione: ha ancora {{orphanClients}} clienti assegnati, visibili solo a chi vede tutti i clienti.', { okMsg, orphanClients: r.orphanClients })
         : okMsg);
       if (r.orphanClients) setOrphanOf(u.id);
-      await load();
     } catch (e2) { flash((e2 as Error).message, true); }
   };
 
@@ -390,7 +388,6 @@ export function UsersAdminPage() {
     try {
       await api(`/api/users/${u.id}`, { method: 'DELETE' });
       flash(tr('Utente eliminato.'));
-      await load();
     } catch (e2) {
       flash((e2 as Error).message, true);
       if (u.clients) setOrphanOf(u.id);
@@ -472,14 +469,14 @@ export function UsersAdminPage() {
       {(msg || err) && (
         <Notice role="status" tone={err ? 'error' : 'success'} className="sticky top-2 z-20 shadow-sm flex items-start gap-3">
           <span className="flex-1 select-all">{err || msg}</span>
-          {orphanOf != null && can(me, 'clients.assign') && can(me, 'clients.all') && <Link to={`/impostazioni/utenti/passaggio?da=${orphanOf}`} className="tap-link underline">{tr('Trasferisci i clienti')}</Link>}
+          {orphanOf != null && can(me, 'clients.assign') && can(me, 'clients.all') && <Link to={`/impostazioni/utenti?da=${orphanOf}#passaggio`} className="tap-link underline">{tr('Trasferisci i clienti')}</Link>}
           <IconButton label={tr('Chiudi')} onClick={() => flash('')}><X className="w-4 h-4" /></IconButton>
         </Notice>
       )}
 
       {handover && (
         <section role="status" className={`${cardClass} overflow-hidden border-emerald-300`}>
-          <CardHeader title={tr('Utente creato: cosa consegnargli')} actions={<IconButton label={tr('Chiudi')} onClick={() => setHandover(null)}><X className="w-4 h-4" /></IconButton>} />
+          <CardHeader level={3} title={tr('Utente creato: cosa consegnargli')} actions={<IconButton label={tr('Chiudi')} onClick={() => setHandover(null)}><X className="w-4 h-4" /></IconButton>} />
           <div className="p-4 space-y-3 text-xs">
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 select-text">
               <dt className="text-muted">{tr('Indirizzo')}</dt><dd className="font-mono">{location.origin}{['localhost', '127.0.0.1'].includes(location.hostname) && <span className="font-sans text-muted"> · {tr('da un altro PC metti l\'indirizzo IP di questo al posto di localhost')}</span>}</dd>
@@ -497,7 +494,7 @@ export function UsersAdminPage() {
       {loadError && <LoadError message={loadError} onRetry={() => void load()} />}
 
           <div className={`${cardClass} overflow-hidden`}>
-            <CardHeader
+            <CardHeader level={3}
               title={tr('Utenti del gestionale')}
               info={hasPortals ? tr('Cosa vede e può fare un utente dipende dal ruolo. I codici agente si inseriscono in Fornitori e agenzie → Mandati; il portale lo collega ciascun agente.') : tr('Cosa vede e può fare un utente dipende dal ruolo. I codici agente si inseriscono in Fornitori e agenzie → Mandati.')}
               actions={
@@ -518,7 +515,7 @@ export function UsersAdminPage() {
           user={panel.user}
           roles={rolesFor(panel.user)}
           onClose={() => setPanel(null)}
-          onSaved={async (m, created) => { setPanel(null); flash(created ? '' : m); setHandover(created ?? null); await load(); }}
+          onSaved={(m, created) => { setPanel(null); flash(created ? '' : m); setHandover(created ?? null); }}
         />
       )}
     </div>

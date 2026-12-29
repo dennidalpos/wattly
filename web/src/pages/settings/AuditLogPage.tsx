@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../api/client';
 import { ColumnPicker } from '../../components/ui/ColumnPicker';
 import { useRememberedFilter } from '../../context/PreferencesContext';
-import { Notice, Checkbox, Button, DataTable, Field, Input, useDataTable, type DataColumn, CardHeader, cardClass } from '../../components/ui';
+import { LoadError, Checkbox, Button, DataTable, Field, Input, useDataTable, type DataColumn, CardHeader, cardClass } from '../../components/ui';
 import { usePortal } from '../../context/PortalContext';
 import { locale, tr } from '../../i18n';
 import { MODULE_COUNTS } from './module-groups';
@@ -83,9 +83,9 @@ export function AuditLogPage() {
         <Checkbox checked={errorsOnly} onChange={(e) => setErrorsPref(e.target.checked ? '1' : '')} className="gap-1.5 font-semibold text-slate-600 pb-2">{tr('Solo errori e accessi negati')}</Checkbox>
         <Button type="submit" variant="primary">{tr('Cerca')}</Button>
       </form>
-      {err && <Notice tone="error">{err}</Notice>}
+      {err && <LoadError message={err} onRetry={() => void load()} />}
       <div className={`${cardClass} overflow-hidden`}>
-        <CardHeader title={tr('Eventi registrati')} info={tr('Salvataggi, eliminazioni, accessi e importazioni degli ultimi due anni. Le password non vengono mai registrate.')} actions={<ColumnPicker cols={table.cols} />} />
+        <CardHeader level={3} title={tr('Eventi registrati')} info={tr('Salvataggi, eliminazioni, accessi e importazioni degli ultimi due anni. Le password non vengono mai registrate.')} actions={<ColumnPicker cols={table.cols} />} />
         <DataTable
           table={table}
           loading={loading && rows.length === 0}

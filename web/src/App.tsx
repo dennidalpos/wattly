@@ -10,7 +10,7 @@ import { SINGLE_PAGES, useSiteMap, type SiteSection } from './lib/site-map';
 import { OrgLogo } from './components/layout/OrgLogo';
 import { FirstSetupPage } from './pages/FirstSetupPage';
 import { LoginPage } from './pages/LoginPage';
-import { firstOf, leavesOf, TabHub } from './components/layout/TabHub';
+import { firstOf, TabHub } from './components/layout/TabHub';
 import { PageNotFound } from './components/layout/PageNotFound';
 import { ForcedPasswordChange } from './components/layout/ChangePasswordForm';
 import { TopBar } from './components/layout/TopBar';
@@ -76,10 +76,10 @@ function Frame({ user }: { user: UserInfo }) {
   const isHere = (s: SiteSection) => location.pathname === s.base || (s.base !== '/' && location.pathname.startsWith(`${s.base}/`));
   const firstSteps = { to: '/primi-passi', label: tr('Primi passi') };
   const pages: PageLink[] = [
-    ...sections.flatMap((s) => s.pages.flatMap((t) => leavesOf(t).filter((x) => !x.hidden).flatMap((x) => [
-      { to: x.to, label: x.label, section: [s.label, ...(t.parts ? [t.label] : [])].filter((name) => name !== x.label).join(' → ') },
-      ...(x.contains ?? []).map((c) => ({ to: c.link, label: c.label, section: `${s.label} → ${x.label}` }))
-    ]))),
+    ...sections.flatMap((s) => s.pages.filter((t) => !t.hidden).flatMap((t) => [
+      { to: t.to, label: t.label, section: s.label === t.label ? '' : s.label },
+      ...(t.contains ?? []).map((c) => ({ to: c.link, label: c.label, section: `${s.label} → ${t.label}` }))
+    ])),
     firstSteps
   ];
 
@@ -117,7 +117,7 @@ function Frame({ user }: { user: UserInfo }) {
                 >
                   <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span className={mini ? 'sr-only' : 'flex-1'}>{s.label}</span>
-                  {!mini && s.pages.flatMap(leavesOf).map((x) => <MenuCount key={x.to} to={x.to} />)}
+                  {!mini && s.pages.map((t) => <MenuCount key={t.to} to={t.to} />)}
                 </Link>
               );
             })}
@@ -141,7 +141,7 @@ function Frame({ user }: { user: UserInfo }) {
               {sections.map((s) => {
                 const Hub = s.Hub ?? TabHub;
                 const hub = <Hub base={s.base} title={s.label} tabs={s.pages} />;
-                return [...new Set([s.base, ...s.pages.flatMap((t) => [t, ...leavesOf(t)]).map((t) => t.to)])].map((to) => <Route key={to} path={to} element={hub} />);
+                return [...new Set([s.base, ...s.pages.map((t) => t.to)])].map((to) => <Route key={to} path={to} element={hub} />);
               })}
               {SINGLE_PAGES.map((p) => <Route key={p.to} path={p.to} element={p.element} />)}
               <Route path="*" element={<PageNotFound />} />
@@ -176,7 +176,7 @@ function UiPrefsEffects({ sections }: { sections: SiteSection[] }) {
   const ready = usePreferencesReady();
   const synced = usePreferencesSynced();
   const { startPage } = useUiPrefs();
-  const start = sections.flatMap((s) => s.pages).flatMap(leavesOf).find((t) => t.to === startPage);
+  const start = sections.flatMap((s) => s.pages).find((t) => t.to === startPage);
   const startPending = Boolean(start?.pending);
   const startTo = start && !start.hidden ? start.to : '/';
   const location = useLocation();

@@ -49,7 +49,7 @@ export function OrgSettingsPage() {
   return (
     <div className="space-y-4 max-w-3xl">
       <form onSubmit={save} className={cardClass}>
-        <CardHeader title={tr('Organizzazione')} />
+        <CardHeader level={3} title={tr('Dati dell\'organizzazione')} />
         <div className="p-4 space-y-3">
           <div className="grid sm:grid-cols-2 gap-3">
             <Field label={tr('Nome agenzia / team')} error={errOf('orgName')}><Input value={s.orgName} onChange={(e) => setS({ ...s, orgName: e.target.value })} /></Field>

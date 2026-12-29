@@ -37,7 +37,7 @@ export function PreferencesPage() {
   return (
     <div className="space-y-4 max-w-4xl">
       <section className={cardClass}>
-        <CardHeader title={tr('Aspetto')} info={tr('Valgono solo per te, su ogni PC da cui entri, e si salvano appena le scegli.')} />
+        <CardHeader level={3} title={tr('Aspetto')} info={tr('Valgono solo per te, su ogni PC da cui entri, e si salvano appena le scegli.')} />
         <div className="p-4 space-y-4">
           <LookControls />
           <Checkbox checked={p.navMini} onChange={(e) => p.setNavMini(e.target.checked)} className="items-start text-xs max-md:hidden">
@@ -50,7 +50,7 @@ export function PreferencesPage() {
       </section>
 
       <section className={cardClass}>
-        <CardHeader title={tr('Elenchi e filtri')} />
+        <CardHeader level={3} title={tr('Elenchi e filtri')} />
         <div className="p-4 space-y-4">
           <Checkbox checked={p.scrollBoxes} onChange={(e) => p.setScrollBoxes(e.target.checked)} className="items-start text-xs">
             <span>
@@ -82,7 +82,7 @@ export function PreferencesPage() {
       </section>
 
       <section className={cardClass}>
-        <CardHeader title={tr('Lingua')} info={tr('Cambiarla ricarica la pagina.')} />
+        <CardHeader level={3} title={tr('Lingua')} info={tr('Cambiarla ricarica la pagina.')} />
         <div className="p-4">
           <LanguageSelect onPick={saveLanguage} className="text-slate-800" />
         </div>

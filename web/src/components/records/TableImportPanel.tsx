@@ -138,7 +138,7 @@ export function TableImportPanel() {
 
   return (
     <div className={cardClass}>
-      <CardHeader
+      <CardHeader level={3}
         title={tr('Importa clienti e pratiche da Excel o CSV')}
         info={tr('Va bene qualsiasi foglio con una riga per cliente o per fornitura. Scegli le colonne, guarda la simulazione, poi importa. I clienti già presenti non vengono duplicati.')}
       />

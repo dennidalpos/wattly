@@ -91,7 +91,7 @@ export function CreditsPage() {
     <div className="space-y-4 max-w-5xl">
       <div className="grid md:grid-cols-3 gap-4">
         <section className={cardClass}>
-          <CardHeader title="Wattly" />
+          <CardHeader level={3} title="Wattly" />
           <div className="p-4 text-xs space-y-1.5">
             <p>{tr('Gestionale per agenti plurimandatari di luce e gas: clienti, forniture, pratiche, scadenze, provvigioni, moduli.')}</p>
             <p>{tr('Versione')} <strong className="font-mono">{__WATTLY_VERSION__}</strong></p>
@@ -100,7 +100,7 @@ export function CreditsPage() {
           </div>
         </section>
         <section className={cardClass}>
-          <CardHeader title={tr('Sviluppo')} />
+          <CardHeader level={3} title={tr('Sviluppo')} />
           <div className="p-4 text-xs space-y-1.5">
             <p className="text-sm font-semibold text-slate-900">{DEVELOPER.name}</p>
             <p className="text-muted">{tr('Ideazione, sviluppo e manutenzione')}</p>
@@ -108,7 +108,7 @@ export function CreditsPage() {
           </div>
         </section>
         <section className={cardClass}>
-          <CardHeader title={tr('Licenza')} />
+          <CardHeader level={3} title={tr('Licenza')} />
           <div className="p-4 text-xs space-y-1.5">
             <p><strong>MIT</strong> · © 2026 {DEVELOPER.name}</p>
             <p className="text-muted">{tr('Si può usare, modificare e distribuire liberamente, mantenendo l\'avviso di copyright. Nessuna garanzia.')}</p>
@@ -118,7 +118,7 @@ export function CreditsPage() {
       </div>
 
       <section className={`${cardClass} overflow-hidden`}>
-        <CardHeader
+        <CardHeader level={3}
           title={tr('Librerie open source')}
           count={rows.length}
           info={tr('Le librerie usate direttamente (e quelle indirette che chiedono di essere citate), con la versione installata e la licenza del pacchetto. Ognuna porta con sé altre librerie minori, elencate nei file package-lock.json del codice sorgente.')}

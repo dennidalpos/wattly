@@ -12,7 +12,7 @@ import { tr } from '../../i18n';
  *   linguette della scheda cliente non chiedono nulla); se manca vale l'indirizzo della pagina. Può indicare anche dei
  *   parametri (es. `/offerte/moduli?modulo=scheda`): si esce dal modulo anche quando cambia uno di quelli.
  * Dove i moduli sono più di uno si passa anche un nome (`label`, es. la linguetta): la domanda dice dove sono le
- * modifiche e la pagina può segnarle con `useUnsavedLabels` (D16).
+ * modifiche e la pagina può segnarle con `useUnsavedLabels` (D16). Nelle pagine a riquadri il nome è quello del riquadro (`UnsavedPlace`).
  */
 interface Entry { scope: string; label?: string }
 interface Ctx {
@@ -23,6 +23,8 @@ interface Ctx {
 }
 
 const UnsavedContext = createContext<Ctx>({ dirty: false, entries: new Map(), setDirty: () => {}, allowNext: () => {} });
+/** Nome del riquadro che contiene i moduli: vale per quelli che non ne passano uno loro. */
+export const UnsavedPlace = createContext<string | undefined>(undefined);
 
 /** Domanda di uscita; con i nomi dei moduli modificati dice dove sono le modifiche. */
 function confirmOpts(entries: Entry[]) {
@@ -94,7 +96,9 @@ export function useUnsavedChanges(key: string, isDirty: boolean, scope?: string,
   const { setDirty } = useContext(UnsavedContext);
   const { pathname } = useLocation();
   const effectiveScope = scope || pathname;
-  useEffect(() => { setDirty(key, isDirty, effectiveScope, label); }, [key, isDirty, effectiveScope, label, setDirty]);
+  const place = useContext(UnsavedPlace);
+  const name = label ?? place;
+  useEffect(() => { setDirty(key, isDirty, effectiveScope, name); }, [key, isDirty, effectiveScope, name, setDirty]);
   useEffect(() => () => setDirty(key, false), [key, setDirty]);
 }
 
@@ -129,17 +133,20 @@ export function useFormSnapshot<T>(key: string, value: T, opts?: { scope?: strin
 
 /**
  * Da usare nell'onClick dei link (menu, schede): con modifiche non salvate blocca il link, chiede conferma
- * e solo se l'utente accetta porta all'indirizzo `to`.
+ * e solo se l'utente accetta porta all'indirizzo `to`. Un link a un altro riquadro della stessa pagina non fa perdere nulla e non chiede.
  */
 export function useGuardedLink(): (e: React.MouseEvent, to: string) => void {
-  const { dirty } = useContext(UnsavedContext);
+  const { dirty, entries } = useContext(UnsavedContext);
   const confirmLeave = useConfirmLeave();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   return useCallback((e: React.MouseEvent, to: string) => {
     if (!dirty || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+    const next = new URL(to, window.location.origin);
+    if (next.hash && next.pathname === pathname && [...entries.values()].every((x) => inScope(next, x.scope))) return;
     e.preventDefault();
     void confirmLeave().then((ok) => { if (ok) void navigate(to); });
-  }, [dirty, confirmLeave, navigate]);
+  }, [dirty, entries, pathname, confirmLeave, navigate]);
 }
 
 /** Per uscite già confermate dalla pagina con una sua domanda: la navigazione subito dopo non chiede di nuovo. */
@@ -147,16 +154,20 @@ export function useAllowLeave(): () => void {
   return useContext(UnsavedContext).allowNext;
 }
 
-/** Restituisce una funzione che, se ci sono modifiche non salvate, chiede conferma prima di lasciare la pagina. */
-export function useConfirmLeave(): () => Promise<boolean> {
+/**
+ * Restituisce una funzione che, se ci sono modifiche non salvate, chiede conferma prima di lasciare la pagina. Con `only` conta solo il
+ * modulo con quella chiave: lo si svuota restando nella pagina, e gli altri non c'entrano.
+ */
+export function useConfirmLeave(): (only?: string) => Promise<boolean> {
   const { entries, allowNext } = useContext(UnsavedContext);
   const confirm = useConfirm();
   const entriesRef = useRef(entries);
   entriesRef.current = entries;
-  return useCallback(async () => {
-    if (entriesRef.current.size === 0) return true;
-    const ok = await confirm(confirmOpts(Array.from(entriesRef.current.values())));
-    if (ok) allowNext();
+  return useCallback(async (only?: string) => {
+    const lost = [...entriesRef.current].filter(([key]) => !only || key === only).map(([, entry]) => entry);
+    if (lost.length === 0) return true;
+    const ok = await confirm(confirmOpts(lost));
+    if (ok && !only) allowNext();
     return ok;
   }, [confirm, allowNext]);
 }

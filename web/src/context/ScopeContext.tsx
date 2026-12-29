@@ -76,23 +76,28 @@ export function ScopeMenu() {
 }
 
 /** Pagine in cui la scelta filtra i dati. */
-const SCOPED = ['/', '/clienti/da-sistemare', '/pratiche', '/pratiche/scadenze', '/pratiche/portale', '/provvigioni', '/provvigioni/riepilogo', '/offerte', '/impostazioni/dati/esporta'];
+const SCOPED = ['/', '/clienti/da-sistemare', '/pratiche', '/pratiche/scadenze', '/pratiche/portale', '/provvigioni', '/provvigioni/riepilogo', '/offerte'];
 
 /** In cima alle pagine filtrate: cosa si sta vedendo e come tornare a vedere tutto. Le agenzie con le loro cifre non seguono la scelta, e lo dicono. */
 export function ScopeNotice({ pathname }: { pathname: string }) {
-  const { scope, choices, choose } = useScope();
+  const { scope } = useScope();
   const all = pathname === '/fornitori/agenzie';
   const space = matchPath('/fornitori/agenzie/:key/*', pathname)?.params.key;
   const everything = all || (space !== undefined && space !== scope);
-  if (!scope || !(everything || SCOPED.includes(pathname))) return null;
+  if (!everything) return SCOPED.includes(pathname) ? <ScopeLine /> : null;
+  return <ScopeLine text={(name) => (space ? tr('In alto hai scelto {{name}}: vale per le altre pagine, non per questa agenzia.', { name })
+    : tr('In alto hai scelto {{name}}: vale per le altre pagine, qui le vedi tutte.', { name }))} />;
+}
+
+/** La riga dell'avviso, anche dentro un riquadro filtrato di una pagina che per il resto non lo è. */
+export function ScopeLine({ text = (name) => tr('Vedi solo: {{name}}', { name }) }: { text?: (name: string) => string }) {
+  const { scope, choices, choose } = useScope();
+  if (!scope) return null;
   const c = choices.find((x) => x.key === scope);
-  const name = c ? originName(c) : '…';
   return (
     <div role="status" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-line bg-white px-3 py-2 text-xs text-slate-700">
       <Layers className="w-4 h-4 text-brand" aria-hidden="true" />
-      <span className="min-w-0 wrap-anywhere">{!everything ? tr('Vedi solo: {{name}}', { name })
-        : space ? tr('In alto hai scelto {{name}}: vale per le altre pagine, non per questa agenzia.', { name })
-          : tr('In alto hai scelto {{name}}: vale per le altre pagine, qui le vedi tutte.', { name })}</span>
+      <span className="min-w-0 wrap-anywhere">{text(c ? originName(c) : '…')}</span>
       <Button size="xs" variant="link" onClick={() => void choose('')}>{tr('Mostra tutti')}</Button>
     </div>
   );

@@ -39,7 +39,7 @@ export function PdfTemplatesPage() {
   const field = (k: keyof TemplateSettings, label: string) => <Field label={label}><Input value={f[k] || ''} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></Field>;
   return (
     <form onSubmit={save} className={`${cardClass} max-w-3xl`}>
-      <CardHeader title={tr('Intestazione dei PDF')} info={tr('Vale per la scheda raccolta dati, versione privati e versione aziende. Salvando si rigenerano tutte e due.')} />
+      <CardHeader level={3} title={tr('Intestazione dei PDF')} info={tr('Vale per la scheda raccolta dati, versione privati e versione aziende. Salvando si rigenerano tutte e due.')} />
       <div className="p-4 space-y-4 text-xs">
         <div className="grid sm:grid-cols-2 gap-3">
           {field('agencyName', tr('Nome agenzia'))}

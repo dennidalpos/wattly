@@ -9,6 +9,6 @@ import { tr } from '../../i18n';
  */
 export function SourceLink({ entry, newTab }: { entry: SourceKey; newTab?: boolean }) {
   const guardLink = useGuardedLink();
-  const to = `/impostazioni/informazioni/riferimenti#${entry}`;
+  const to = `/impostazioni/informazioni#riferimenti/${entry}`;
   return <Link to={to} {...(newTab ? { target: '_blank', rel: 'noreferrer' } : { onClick: (e: React.MouseEvent) => guardLink(e, to) })} className="font-semibold text-brand tap-link hover:underline">{tr('Fonte')}</Link>;
 }

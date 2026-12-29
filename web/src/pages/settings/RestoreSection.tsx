@@ -85,7 +85,7 @@ export function RestoreSection({ dir }: { dir: string }) {
 
   return (
     <section className={cardClass}>
-      <CardHeader title={tr('Ripristina una copia')} info={tr('Se Wattly non si apre più, si può ripristinare anche senza la pagina: il README spiega come, con ripristina_backup.ps1.')} />
+      <CardHeader level={3} title={tr('Ripristina una copia')} info={tr('Se Wattly non si apre più, si può ripristinare anche senza la pagina: il README spiega come, con ripristina_backup.ps1.')} />
       <div className="p-4 space-y-3 text-xs">
         <p className="text-slate-700">{tr('Riporta clienti, pratiche e impostazioni a com\'erano in una copia. I dati di adesso si mettono da parte, non si eliminano.')}</p>
         {status && !status.canRestart && <Notice tone="warning">{tr('Da qui non si può: un ripristino finisce con un riavvio, e nessuno riaccenderebbe Wattly. Chiudilo e riaprilo come fai di solito, poi torna qui.')}</Notice>}

@@ -372,7 +372,7 @@ try {
       await page.see('Riavvia Wattly per usare la versione del file');
       check(await page.eval("!!__t.button('Riavvia')"), `${width} px: alla fine c'è «Riavvia»`);
       await looks('fine');
-      await page.goto(`${srv.base}/impostazioni/dati/registro`);
+      await page.goto(`${srv.base}/impostazioni/dati#registro`);
       await page.see('differenze dal file');
       check(!page.errors.length, `${width} px: nessun errore nella pagina`, page.errors.join('; '));
       // La seconda larghezza riparte dalla versione nuova

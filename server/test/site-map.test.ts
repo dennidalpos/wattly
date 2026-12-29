@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { PAGES } from '../../tests/helpers.mjs';
+import { PAGES, PARTS } from '../../tests/helpers.mjs';
 import { HOLE, readLiteral } from './source-text.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -17,15 +17,19 @@ const map = read('web', 'src', 'lib', 'site-map.tsx');
 /** Indirizzi dell'elenco; quelli con `:` sono schede (un cliente, un'agenzia). */
 const addresses = [...new Set([...map.matchAll(/\bto: '([^']+)'/g)].map((m) => m[1]))];
 const fixed = addresses.filter((a) => !a.includes(':'));
+/** Parti di una pagina con un indirizzo loro: i riquadri di Impostazioni (`#nome`) e le pagine divise in due. */
+const links = [...map.matchAll(/\blink: '([^']+)'/g)].map((m) => m[1]);
 /** Indirizzi senza una pagina loro: aprono la prima che l'utente può vedere. */
-const OPEN_FIRST = ['/impostazioni', '/impostazioni/dati'];
+const OPEN_FIRST = ['/impostazioni'];
 const CLIENT_TABS = [...read('web', 'src', 'pages', 'ClientDetailPage.tsx').match(/const TABS = \[(.*?)\]/)![1].matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
 const AGENCY_TABS = [...read('web', 'src', 'pages', 'affiliations', 'AffiliationPage.tsx').matchAll(/to: `\$\{base\}\/([a-z]+)`/g)].map((m) => m[1]);
 const CARDS = [`/clienti/${HOLE}`, `/fornitori/agenzie/${HOLE}`].map((card, i) => ({ card, tabs: [...(i ? AGENCY_TABS : CLIENT_TABS), HOLE] }));
 
-/** Vero se l'indirizzo è di una pagina, senza guardare i filtri. */
+/** Vero se l'indirizzo è di una pagina, senza guardare i filtri; se nomina un riquadro (`#nome`, `#nome/voce`) c'è anche quello. */
 function exists(link: string): boolean {
   const address = link.replace(/[?#].*$/s, '');
+  const part = link.match(/#([^/]*)/)?.[1];
+  if (part && !links.includes(`${address}#${part}`)) return false;
   return fixed.includes(address) || OPEN_FIRST.includes(address) || CARDS.some(({ card, tabs }) => address === card || tabs.some((t) => address === `${card}/${t}`));
 }
 /**
@@ -37,7 +41,7 @@ function literals(src: string) {
   return [...src.matchAll(/['"`](?=\/)/g)].flatMap((m) => {
     if (/^\s*(\*|\/[/*])/.test(src.slice(src.lastIndexOf('\n', m.index) + 1, m.index))) return [];
     const { text: raw, end } = readLiteral(src, m.index);
-    const own = raw.replace(/\/:[a-z]+/g, `/${HOLE}`).replace(/\/\*$/, '').replace(new RegExp(`([^/])${HOLE}.*$`, 's'), '$1');
+    const own = raw.replace(/\/:[a-z]+/g, `/${HOLE}`).replace(/\/\*$/, '').replace(new RegExp(`([^/])${HOLE}[^#]*`, 'gs'), '$1');
     const text = m.index < outer.end ? outer.text + own : own;
     if (m.index >= outer.end) outer = { text, end };
     return [{ text, line: src.slice(0, m.index).split('\n').length }];
@@ -48,25 +52,28 @@ function literals(src: string) {
 const ROOTS = new RegExp(`^/(${[...new Set([...fixed.map((a) => a.split('/')[1]).filter(Boolean), 'affiliazioni', 'da-sanare', 'mandati', 'mappa', 'strumenti'])].join('|')})(?![\\w-])`);
 
 test('elenco: gli indirizzi della mappa del sito, senza doppioni', () => {
-  assert.ok(fixed.length > 35, `indirizzi trovati: ${fixed.length}`);
+  assert.ok(fixed.length > 22, `indirizzi trovati: ${fixed.length}`);
   assert.deepEqual(CLIENT_TABS, ['anagrafica', 'utenze', 'pratiche', 'cronologia', 'allegati']);
   assert.deepEqual(AGENCY_TABS, ['accesso', 'provvigioni', 'regole', 'documenti']);
   const chosen = ['/', '/clienti', '/clienti/mappa', '/clienti/da-sistemare', '/pratiche', '/pratiche/scadenze', '/pratiche/portale', '/provvigioni', '/provvigioni/riepilogo', '/provvigioni/piani',
     '/offerte', '/offerte/verifica', '/offerte/moduli', '/fornitori', '/fornitori/agenzie', '/fornitori/mandati', '/fornitori/accessi',
     ...['profilo', 'azienda', 'utenti', 'dati', 'moduli', 'informazioni'].map((p) => `/impostazioni/${p}`)];
   assert.deepEqual(chosen.filter((a) => !fixed.includes(a)), []);
-  assert.deepEqual(['/affiliazioni', '/da-sanare', '/mappa', '/pratiche/contratti', '/mandati/portali', '/strumenti/importa', '/fornitori/regole', '/fornitori/agenzie/cifre'].filter(exists), [], 'gli indirizzi vecchi non ci sono');
+  assert.deepEqual(['/affiliazioni', '/da-sanare', '/mappa', '/pratiche/contratti', '/mandati/portali', '/strumenti/importa', '/fornitori/regole', '/fornitori/agenzie/cifre', '/impostazioni/profilo/preferenze', '/impostazioni/azienda/modelli', '/impostazioni/azienda/avvisi',
+    '/impostazioni/utenti/ruoli', '/impostazioni/utenti/passaggio?da=1', ...['copie', 'importa', 'stati', 'esporta', 'registro'].map((p) => `/impostazioni/dati/${p}`), '/impostazioni/informazioni/riferimenti#ripensamento',
+    '/impostazioni/dati#sparito'].filter(exists), [], 'gli indirizzi vecchi non ci sono');
 });
 
 test('parti di una pagina, trovate dalla ricerca: il collegamento porta a una pagina dell\'elenco', () => {
-  const parts = [...map.matchAll(/\blink: '([^']+)'/g)].map((m) => m[1]);
-  assert.ok(parts.length >= 4, `parti: ${parts.join()}`);
-  assert.deepEqual(parts.filter((a) => !exists(a)), []);
+  assert.ok(links.length >= 19, `parti: ${links.join()}`);
+  assert.deepEqual(links.filter((a) => !exists(a)), []);
+  assert.equal(new Set(links).size, links.length, 'parti senza doppioni');
 });
 
 test('le prove nel browser aprono ogni pagina dell\'elenco', () => {
   // Primi passi ha le sue prove (ui_e2e, first_steps_e2e)
-  assert.deepEqual([...PAGES].sort(), fixed.filter((a) => !OPEN_FIRST.includes(a) && a !== '/primi-passi').sort());
+  assert.deepEqual([...PAGES].sort(), fixed.filter((a) => a !== '/primi-passi').sort());
+  assert.deepEqual(links.filter((a) => a.startsWith('/impostazioni/') && !PARTS.includes(a)), [], 'riquadri di Impostazioni');
 });
 
 test('ogni collegamento delle pagine porta a un indirizzo dell\'elenco', () => {

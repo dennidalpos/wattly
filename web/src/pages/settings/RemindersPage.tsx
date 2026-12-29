@@ -74,7 +74,7 @@ export function RemindersPage() {
     <div className="space-y-4 max-w-3xl">
       {status.paused && status.settings.enabled && <PausedNotice title={tr('Avvisi automatici in pausa dopo un ripristino')} />}
       <form onSubmit={save} className={cardClass}>
-        <CardHeader
+        <CardHeader level={3}
           title={tr('Avvisi delle scadenze per email')}
           info={tr('Ogni agente riceve al massimo un\'email al giorno, con le forniture e i documenti d\'identità dei propri clienti che scadono entro 120, 60 o 30 giorni. Ogni scadenza è segnalata una volta a 120 giorni, una a 60 e una a 30. Ai clienti non viene scritto nulla.')}
         />
@@ -115,7 +115,7 @@ export function RemindersPage() {
       </form>
 
       <section className={cardClass}>
-        <CardHeader title={tr('Prova e invio')} info={tr('Usano le impostazioni salvate.')} />
+        <CardHeader level={3} title={tr('Prova e invio')} info={tr('Usano le impostazioni salvate.')} />
         <div className="p-4 space-y-3 text-xs">
           <div className="flex flex-wrap items-end gap-2">
             <Field label={tr('Manda una prova a')} error={errOf('to')} className="w-64"><Input type="email" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
