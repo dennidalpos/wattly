@@ -50,8 +50,8 @@ export function ruleSourcesInfo(slug: string, rules: { sources?: RuleSource[] })
   };
 }
 
-/** Fornitori che si possono eliminare: nessuna pratica, mandato, piano, codice o consenso li usa. Una lettura sola per tabella. */
-export const UNUSED_SUPPLIERS = `SELECT id FROM suppliers WHERE id NOT IN (${['contracts', 'agent_mandates', 'mandate_plans', 'mandate_codes'].map((t) => `SELECT supplier_id FROM ${t} WHERE supplier_id IS NOT NULL`).join(' UNION ')}
+/** Fornitori che si possono eliminare: nessuna pratica, mandato, piano, codice, livello o consenso li usa. Una lettura sola per tabella. */
+export const UNUSED_SUPPLIERS = `SELECT id FROM suppliers WHERE id NOT IN (${['contracts', 'agent_mandates', 'mandate_plans', 'mandate_codes', 'mandate_levels'].map((t) => `SELECT supplier_id FROM ${t} WHERE supplier_id IS NOT NULL`).join(' UNION ')}
   UNION SELECT consenso_marketing_fornitore_id FROM clients WHERE consenso_marketing_fornitore_id IS NOT NULL)`;
 
 /** Categoria dei fornitori precaricati su un'installazione nuova: finché non si registra un mandato è "da configurare". */

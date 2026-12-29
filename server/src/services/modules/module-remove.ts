@@ -40,8 +40,8 @@ interface Removed {
 /** Toglie le righe, dentro la transazione di chi chiama; i file li dice e basta. */
 function removeRows(id: string): Removed {
   const portals = 'SELECT id FROM portals WHERE module_id = ?';
-  // Un livello provvigionale è parte del mandato, e con il fornitore sparirebbe
-  const suppliers = all(`SELECT id, slug FROM suppliers WHERE module_id = ? AND id IN (${UNUSED_SUPPLIERS}) AND id NOT IN (SELECT supplier_id FROM mandate_levels WHERE supplier_id IS NOT NULL) ORDER BY id`, id);
+  // Un livello provvigionale è parte del mandato (compreso in UNUSED_SUPPLIERS), e con il fornitore sparirebbe
+  const suppliers = all(`SELECT id, slug FROM suppliers WHERE module_id = ? AND id IN (${UNUSED_SUPPLIERS}) ORDER BY id`, id);
   const [ids, slugs] = [JSON.stringify(suppliers.map((s) => s.id)), JSON.stringify(suppliers.map((s) => s.slug))];
   const each = 'SELECT value FROM json_each(?)';
   const drop = (table: string, where: string, values: string[], extra = '') => all(`DELETE FROM ${table} WHERE ${where} RETURNING id${extra}`, ...values);

@@ -132,6 +132,14 @@ try {
   check(byAdmin.includes(solo.id) && !byAdmin.includes(alfa.id) && (await A.call('DELETE', `/api/suppliers/${alfa.id}`)).status === 409 && byAgent.length === 0, 'fornitori eliminabili: non quelli in uso, nessuno per un agente', JSON.stringify([byAdmin, byAgent]));
   await send(A, 'supplier', solo.id, 'listino.pdf');
   check((await A.call('DELETE', `/api/suppliers/${solo.id}`)).status === 200 && !(await sup(solo.id)) && query('SELECT 1 FROM record_files WHERE supplier_id = ?', solo.id).length === 0, 'fornitore senza pratiche eliminato con i suoi documenti');
+  // Fornitore usato solo da un livello provvigionale di un mandato: non si elimina finché il livello c'è (#291)
+  const soloLiv = (await A.call('POST', '/api/suppliers', { name: 'Con Solo Livello' })).body.supplier;
+  const livMandate = (await U1.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: lone.agency.id, levels: [{ supplierId: soloLiv.id, level: 'L1' }] })).body.mandate;
+  const delLiv = await A.call('DELETE', `/api/suppliers/${soloLiv.id}`);
+  check(!(await deletable(A)).includes(soloLiv.id) && delLiv.status === 409 && delLiv.body.code === 'FORNITORE_IN_USO' && query('SELECT 1 FROM mandate_levels WHERE supplier_id = ?', soloLiv.id).length === 1, 'fornitore con solo un livello del mandato: non si elimina e il livello resta', `${delLiv.status} ${JSON.stringify(delLiv.body)}`);
+  await U1.call('PUT', `/api/mandates/${livMandate.id}`, { levels: [] });
+  check((await deletable(A)).includes(soloLiv.id) && (await A.call('DELETE', `/api/suppliers/${soloLiv.id}`)).status === 200, 'tolto il livello del mandato, il fornitore si elimina');
+  await U1.call('DELETE', `/api/mandates/${livMandate.id}`);
 
   // Utente e portale
   check((await A.call('DELETE', `/api/users/${U1.id}`)).status === 409, 'utente con clienti: non si elimina');
