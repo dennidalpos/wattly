@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { connectRunning } from '../scripts/tieni-acceso.mjs';
-import { fakeBillPdf, adminSession, APP, checker, localDay, removeData, requireServer, serverTempEnv } from './helpers.mjs';
+import { fakeBillPdf, adminSession, APP, checker, closingTimes, localDay, readLogs, removeData, requireServer, serverTempEnv } from './helpers.mjs';
 import { hiddenDesktop } from './hidden_desktop.mjs';
 
 const ELECTRON = process.env.WATTLY_ELECTRON && path.resolve(process.env.WATTLY_ELECTRON);
@@ -488,10 +488,15 @@ async function everyDay() {
   const half = await halfRequest(PORT);
   const hwnd = await app.in('return e.BaseWindow.getAllWindows().find((x) => !x.webContents).getNativeWindowHandle().readUInt32LE(0)');
   const asked = w.said().length;
+  const seen = readLogs(w.DATA).length;
   const ms = Number((await endSession(hwnd)).trim());
   end = await app.exited;
   half.destroy();
-  check(end.code === 0 && ms > 0 && ms < 5000 && w.said().length === asked && await w.off(), `fine della sessione di Windows: nessuna domanda, database chiuso in ${ms} ms`, JSON.stringify([end.code, w.said().length - asked]));
+  // Se tarda si guarda dove è andato il tempo: nei passi del server, o fuori (il messaggio, la finestra che aspetta la sua uscita)
+  const lines = readLogs(w.DATA).slice(seen);
+  const times = closingTimes(lines);
+  const where = times ? `${times.steps}, fuori dal server ${ms - (times.to - times.from)}` : `il server non si è chiuso in ordine, registro: ${lines.trim() || 'vuoto'}`;
+  check(end.code === 0 && ms > 0 && ms < 5000 && w.said().length === asked && await w.off(), `fine della sessione di Windows: nessuna domanda, database chiuso in ${ms} ms (${where})`, JSON.stringify([end.code, w.said().length - asked]));
 }
 
 /** Perché non parte. */
@@ -563,6 +568,17 @@ async function problems() {
   check(fs.existsSync(w.own('avvio.prima.log')) && fs.readFileSync(w.own('avvio.prima.log'), 'utf8') === why, '«Riprova» non cancella il motivo di prima');
   await app.answer(2);
   check((await app.exited).code === 0, 'errore a video: Esci chiude tutto');
+}
+
+/** HOST=localhost: il server ascolta 127.0.0.1 o ::1, secondo il PC, e la finestra deve andare lì. */
+async function localhost() {
+  const w = place('localhost', PORT + 10);
+  const app = w.start([], { extra: { HOST: 'localhost' } });
+  await app.loaded();
+  const { hostname } = new URL(await app.in('return win().webContents.getURL()'));
+  check(['127.0.0.1', '[::1]'].includes(hostname) && await app.page("fetch('/api/health').then((r) => r.ok)") === true, `HOST=localhost: la finestra apre Wattly dove il server ascolta (${hostname})`);
+  await w.script('--chiudi');
+  check((await app.exited).code === 0, 'HOST=localhost: si chiude in ordine');
 }
 
 /** HTTPS con il certificato dello script: solo quello, solo su questo indirizzo. */
@@ -1066,7 +1082,7 @@ try {
   } else console.log('OK   tipi veri di Electron non controllati: electron.d.ts non è accanto a electron.exe');
   await buildProgram();
   // PROVA=nome ne esegue una sola
-  const all = { everyDay, problems, certificate, closings, history, troubles, packaged };
+  const all = { everyDay, problems, localhost, certificate, closings, history, troubles, packaged };
   await Promise.all(Object.entries(all).filter(([n]) => !process.env.PROVA || process.env.PROVA === n).map(([name, fn]) => fn().catch((e) => { check(false, `${name}: prova interrotta`, e.stack); })));
 } catch (e) {
   check(false, 'prova interrotta', e.stack);

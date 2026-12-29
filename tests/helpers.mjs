@@ -139,6 +139,20 @@ export function startOrderly(dataDir, port, env = {}, { compiled = false } = {})
   };
 }
 
+/** Tutto il registro del server, dal file più vecchio. */
+export const readLogs = (dataDir) => fs.readdirSync(path.join(dataDir, 'logs')).sort().map((f) => fs.readFileSync(path.join(dataDir, 'logs', f), 'utf8')).join('');
+
+/** Quanto è durato ogni passo della chiusura del server, dalle sue righe del registro (server/src/server.ts). null se mancano: non si è chiuso in ordine. */
+export function closingTimes(lines) {
+  const begin = /^(\S+) .*\[Wattly\] Chiusura in corso/m.exec(lines);
+  const end = /^(\S+) .*\[Wattly\] Chiuso \(richieste (\d+) ms, modelli PDF (\d+) ms, database (\d+) ms\)/m.exec(lines);
+  if (!begin || !end) return null;
+  const [requests, templates, database] = end.slice(2).map(Number);
+  const [from, to] = [Date.parse(begin[1]), Date.parse(end[1])];
+  const other = to - from - requests - templates - database;
+  return { from, to, requests, templates, database, other, steps: `richieste ${requests}, modelli PDF ${templates}, database ${database}, altro ${other}` };
+}
+
 /** Sessione API: conserva il cookie, restituisce { status, headers, body }. */
 export function session(base, userAgent = 'E2E/1.0') {
   let cookie = '';

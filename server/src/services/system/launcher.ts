@@ -47,7 +47,7 @@ export function listenToLauncher(how: Closing): void {
 }
 
 /** Finisce quando il messaggio è partito, subito se non c'è nessuno ad ascoltare. */
-export const tellLauncher = (message: { wattly: 'listening'; certificate?: string } | { wattly: 'reason' | 'refused'; text: string } | { wattly: 'restoring'; on: boolean } | { wattly: 'closing'; restarting: boolean }): Promise<void> => new Promise((resolve) => {
+export const tellLauncher = (message: { wattly: 'listening'; certificate?: string; address?: string } | { wattly: 'reason' | 'refused'; text: string } | { wattly: 'restoring'; on: boolean } | { wattly: 'closing'; restarting: boolean }): Promise<void> => new Promise((resolve) => {
   if (process.send && process.connected) process.send(message, undefined, undefined, () => { resolve(); }); else resolve();
 });
 

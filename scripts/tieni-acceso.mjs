@@ -88,7 +88,7 @@ const RESTORE_STARTS = 4;
  * codice di uscita e motivo, quando il server è uscito e non riparte. Senza `data` il canale e i segnali restano a chi chiama.
  * `options` va a `spawn`: chi non è un `node` indica quale usare con `execPath`, e senza una finestra propria serve `windowsHide`. Non `fork`:
  * dentro Electron, chiuso com'è nella versione installata (desktop/prepara.mjs), non si può usare.
- * @param {{ entry: string, data?: string, onListening?: (how: { restarted: boolean, certificate?: string }) => void, onClosing?: (how: { restarting: boolean }) => void | Promise<void>, execPath?: string, execArgv?: string[] } & import('node:child_process').SpawnOptions} how
+ * @param {{ entry: string, data?: string, onListening?: (how: { restarted: boolean, certificate?: string, address?: string }) => void, onClosing?: (how: { restarting: boolean }) => void | Promise<void>, execPath?: string, execArgv?: string[] } & import('node:child_process').SpawnOptions} how
  */
 export async function keepServerOn({ entry, data, onListening = () => {}, onClosing = () => {}, execPath = process.execPath, execArgv = process.execArgv, ...options }) {
   /** @type {import('node:child_process').ChildProcess | null} */
@@ -137,7 +137,7 @@ export async function keepServerOn({ entry, data, onListening = () => {}, onClos
     try { started = spawn(execPath, [...execArgv, entry], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'], ...options }); } catch (e) { failed(e); return; }
     child = started;
     started.on('message', (/** @type {any} */ m) => {
-      if (m?.wattly === 'listening') { listening = on = true; onListening({ restarted, certificate: m.certificate }); }
+      if (m?.wattly === 'listening') { listening = on = true; onListening({ restarted, certificate: m.certificate, address: m.address }); }
       if (m?.wattly === 'closing') {
         on = false;
         answer(null);

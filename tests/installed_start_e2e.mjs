@@ -6,7 +6,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { adminSession, APP, checker, removeData, serverTempEnv } from './helpers.mjs';
+import { adminSession, APP, checker, closingTimes, readLogs, removeData, serverTempEnv } from './helpers.mjs';
 import { portBusy, portBusyText } from '../scripts/tieni-acceso.mjs';
 
 const t = checker();
@@ -180,8 +180,7 @@ try {
   // sul disco: su GitHub ha preso 1219 ms (2026-12-28). Oltre 1 s è un difetto solo se la chiusura intera arriva a 4 s, vicino ai 5 di Windows.
   // Se i passi stanno nei massimi e il totale supera 4 s, il tempo è fuori dal programma (consegna del segnale, uscita del
   // processo: un PC lento), e la prova lo dice senza fallire. Il ritardo di un timer qui nella prova dice quanto il PC era carico.
-  const readLog = () => fs.readdirSync(path.join(data, 'logs')).sort().map((f) => fs.readFileSync(path.join(data, 'logs', f), 'utf8')).join('');
-  const seen = readLog().length;
+  const seen = readLogs(data).length;
   let timerLate = 0;
   let tick = Date.now();
   const timer = setInterval(() => { timerLate = Math.max(timerLate, Date.now() - tick - 100); tick = Date.now(); }, 100);
@@ -192,21 +191,18 @@ try {
   const done = await closed();
   clearInterval(timer);
   const total = exitAt - t0;
-  const lines = readLog().slice(seen);
-  const begin = /^(\S+) .*\[Wattly\] Chiusura in corso/m.exec(lines);
-  const end = /^(\S+) .*\[Wattly\] Chiuso \(richieste (\d+) ms, modelli PDF (\d+) ms, database (\d+) ms\)/m.exec(lines);
+  const lines = readLogs(data).slice(seen);
+  const times = closingTimes(lines);
   const label = 'avvio dai sorgenti: la X della finestra chiude il database in tempo';
-  if (!done || !begin || !end) t.check(false, label, `${total} ms, uscita ${srv.proc.exitCode}, registro: ${lines.trim() || 'vuoto'}`);
+  if (!done || !times) t.check(false, label, `${total} ms, uscita ${srv.proc.exitCode}, registro: ${lines.trim() || 'vuoto'}`);
   else {
-    const [requests, templates, database] = end.slice(2).map(Number);
-    const [from, to] = [Date.parse(begin[1]), Date.parse(end[1])];
-    const other = to - from - requests - templates - database;
+    const { from, to, requests, templates, database, other } = times;
     const defects = [
       requests + templates > 2500 && 'attesa di richieste e modelli PDF oltre 2 s',
       database > 1000 && total >= 4000 && 'chiusura del database oltre 1 s',
       other > 500 && 'tempo perso nel programma fuori dai tre passi'
     ].filter(Boolean);
-    const detail = `${total} ms (consegna del segnale ${from - t0}, richieste ${requests}, modelli PDF ${templates}, database ${database}, altro ${other}, uscita ${exitAt - to}; ritardo massimo di un timer ${timerLate})`;
+    const detail = `${total} ms (consegna del segnale ${from - t0}, ${times.steps}, uscita ${exitAt - to}; ritardo massimo di un timer ${timerLate})`;
     const verdict = defects.length ? `DIFETTO: ${defects.join(', ')}. ` : total >= 4000 ? 'PC lento: i passi del programma sono nei loro massimi. ' : database > 1000 ? 'PC lento: database chiuso in più di 1 s, ma in tempo. ' : '';
     t.check(defects.length === 0, label, verdict + detail);
     if (total >= 5000) console.log(`AVVISO: chiusura in ${total} ms: dopo circa 5 secondi Windows avrebbe terminato il processo.`);

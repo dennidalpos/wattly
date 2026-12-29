@@ -18,10 +18,16 @@ const DATA = path.join(process.env.LOCALAPPDATA, 'Wattly', 'data');
 const OWN = path.join(process.env.LOCALAPPDATA, 'Wattly', 'finestra');
 const ICON = path.join(APP, 'wattly.ico');
 const PORT = Number(process.env.PORT || 3000);
-// Come la vede questo PC. Non `localhost`: può voler dire anche ::1, dove il server non ascolta e potrebbe rispondere altro
-const HOST = !process.env.HOST || ['0.0.0.0', '::', 'localhost'].includes(process.env.HOST) ? '127.0.0.1' : process.env.HOST;
-/** Indirizzo del server senza protocollo: quelli IPv6 vanno tra parentesi quadre. */
-const SITE = `${net.isIPv6(HOST) ? `[${HOST}]` : HOST}:${PORT}`;
+/**
+ * Indirizzo del server senza protocollo, come lo vede questo PC. Mai `localhost`, che può voler dire 127.0.0.1 o ::1: il server ne ascolta uno
+ * solo, lo dice lui (`address`), e all'altro potrebbe rispondere un altro programma. Quelli IPv6 vanno tra parentesi quadre.
+ * @param {string | undefined} address
+ */
+const siteOf = (address) => {
+  const { HOST } = process.env;
+  const host = !HOST || HOST === '0.0.0.0' || HOST === '::' ? '127.0.0.1' : HOST.toLowerCase() === 'localhost' ? address ?? '127.0.0.1' : HOST;
+  return `${net.isIPv6(host) ? `[${host}]` : host}:${PORT}`;
+};
 const ICON_ONLY = '--solo-icona';
 /** Il server finisce le richieste (10 s) e i modelli PDF (40 s); l'installatore aspetta 90 s che qui non ci sia più nessuno. */
 const CLOSE_MS = 70_000;
@@ -188,9 +194,9 @@ async function run() {
       entry: path.join(APP, 'server', 'dist', 'server', 'src', 'index.js'),
       execPath: path.join(APP, 'node', 'node.exe'), execArgv: [], cwd: APP, windowsHide: true, stdio: ['ignore', output ?? 'ignore', output ?? 'ignore', 'ipc'],
       env: { ...process.env, APP_DATA_DIR: DATA },
-      onListening: ({ certificate }) => {
+      onListening: ({ certificate, address }) => {
         worked = true;
-        nowIs('on', new URL(`${certificate ? 'https' : 'http'}://${SITE}`).origin, certificate);
+        nowIs('on', new URL(`${certificate ? 'https' : 'http'}://${siteOf(address)}`).origin, certificate);
       },
       // Meno dei 10 secondi che il server concede
       onClosing: ({ restarting }) => { nowIs(restarting ? 'restarting' : 'closing'); return requestsOver(8_000); }

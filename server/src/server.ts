@@ -221,7 +221,8 @@ async function bootstrap() {
   server.listen(PORT, HOST, () => {
     server!.off('error', fatal);
     console.log(listenMessage(HOST, PORT, useHttps));
-    void tellLauncher({ wattly: 'listening', certificate });
+    const at = server!.address();
+    void tellLauncher({ wattly: 'listening', certificate, address: typeof at === 'object' ? at?.address : undefined });
     restoreArrived();
     confirmStart();
     startPortalScheduler();

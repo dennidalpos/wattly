@@ -23,10 +23,10 @@ const write = (rel, text) => {
   fs.writeFileSync(p, text);
 };
 const lock = (version) => JSON.stringify({ packages: { '': {}, 'node_modules/a': { version }, 'node_modules/altro-sistema': { version: '1.0.0', optional: true } } });
-const listen = () => new Promise((resolve, reject) => {
+const listen = (host = '127.0.0.1') => new Promise((resolve, reject) => {
   const s = net.createServer((c) => c.destroy());
   s.once('error', reject);
-  s.listen(PORT, '127.0.0.1', () => resolve(s));
+  s.listen(PORT, host, () => resolve(s));
 });
 
 // Al posto di npm: stessi effetti su node_modules e dist. NPM_FINTO_ERRORE fa fallire il comando che lo contiene
@@ -151,8 +151,8 @@ try {
     fs.mkdirSync(path.join(manual, part));
     fs.writeFileSync(path.join(manual, part, 'package.json'), JSON.stringify({ scripts: { build: `node -e "require('fs').writeFileSync('compilato','')"` } }));
   }
-  const build = (script, port = PORT) => {
-    const b = spawnSync(`npm run ${script}`, { cwd: manual, shell: true, env: { ...process.env, PORT: String(port) }, encoding: 'utf8', timeout: 60_000 });
+  const build = (script, port = PORT, env = {}) => {
+    const b = spawnSync(`npm run ${script}`, { cwd: manual, shell: true, env: { ...process.env, PORT: String(port), ...env }, encoding: 'utf8', timeout: 60_000 });
     const done = ['web', 'server'].filter((part) => fs.existsSync(path.join(manual, part, 'compilato')));
     for (const part of done) fs.rmSync(path.join(manual, part, 'compilato'));
     return { code: b.status, out: b.stdout + b.stderr, done: done.join(', ') };
@@ -183,6 +183,13 @@ try {
   t.check(s.code === 1 && /ERRORE Fatal startup error:.*EADDRINUSE/.test(s.log), 'server con la porta occupata: errore nel registro e codice 1', s.code);
   t.check(s.tables === 0, 'server con la porta occupata: database non toccato', `${s.tables} tabelle`);
   await new Promise((resolve) => { busy.close(resolve); });
+  // Si prova l'indirizzo su cui il server ascolterà, non sempre 127.0.0.1. Un PC senza IPv6 non ha niente da provare
+  busy = await listen('::1').catch(() => null);
+  if (busy) {
+    const [there, elsewhere] = [build('build', PORT, { HOST: '::1' }), build('build', PORT, { HOST: '127.0.0.1' })];
+    t.check(there.code !== 0 && there.done === '' && there.out.includes(`La porta ${PORT} è già in uso`) && elsewhere.done === 'web, server', 'porta occupata solo su ::1: non si compila con HOST=::1, con 127.0.0.1 sì', JSON.stringify([there.code, there.done, elsewhere.done]));
+    await new Promise((resolve) => { busy.close(resolve); });
+  } else console.log('OK   porta su ::1 non provata: questo PC non ha IPv6');
   busy = null;
   // Porta persa dopo la prova iniziale, o vietata da Windows: l'errore arriva dal server vero
   const denied = `data:text/javascript,${encodeURIComponent(`import http from 'node:http';
