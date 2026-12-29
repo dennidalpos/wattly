@@ -1,9 +1,6 @@
 import { sqlite } from '../../db/connection.js';
-import { connectorOf } from '../../plugins/index.js';
 import { contractOrigin, portalRowFilter, portalRowOrigin, type Scope } from '../clients/data-scope.js';
-
-// I moduli si caricano dopo il database: si chiede a ogni lettura, quindi la funzione non è deterministica
-sqlite.function('portal_read', (adapter) => (connectorOf(String(adapter)) ? 1 : 0));
+import { visiblePortal } from '../modules/module-scope.js';
 
 /** Che cosa fornisce una riga del portale: 'luce', 'gas' o '' se tutte e due o non si sa. Se il tipo non lo dice, decide il codice POD/PDR. */
 const SUPPLY = `CASE
@@ -136,7 +133,7 @@ export const commissionRows = (agentId: number | null) => `
         AND (m.id IS NOT NULL OR c.commission_paid IS NOT NULL OR c.commission_expected IS NOT NULL)
         AND (c.id IN (SELECT id FROM da_file)
           OR (NOT EXISTS (SELECT 1 FROM portal_contracts pc WHERE pc.contract_id = c.id)
-            AND (p.id IS NULL OR p.adapter = 'solo-link' OR NOT portal_read(p.adapter)
+            AND (p.id IS NULL OR NOT ${visiblePortal('p')}
               -- Modulo riacceso: il file vale finché il portale non è stato letto di nuovo per l'agente della pratica
               OR c.file_updated_at > COALESCE((SELECT MAX(pc.last_seen_at) FROM portal_contracts pc WHERE pc.user_id = c.assigned_agent_id AND pc.portal_id = p.id), ''))))))
   ), con_importo AS (
