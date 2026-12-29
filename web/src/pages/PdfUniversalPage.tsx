@@ -786,6 +786,8 @@ export function PdfUniversalPage() {
             {chk('contatto_porta', tr('Porta a porta'))}
             {chk('contatto_cliente', tr('Contatto cliente'))}
             {chk('consenso_privacy', tr('Consenso privacy'))}
+            {chk('consenso_marketing', tr('Consenso marketing'))}
+            {chk('consenso_profilazione', tr('Consenso profilazione'))}
             {chk('rinuncia_ripensamento', tr('Richiesta di esecuzione anticipata'))}
             {contractId && <p className="w-full text-xs text-muted">{tr('Tipo di contatto ed esecuzione anticipata valgono per questo modulo: nella pratica si cambiano da «Modifica pratica».')}</p>}
           </div>

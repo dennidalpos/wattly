@@ -1013,6 +1013,14 @@ try {
       await p.eval("__t.field('F').click()");
       await p.eval("__t.field('M').click()");
       check(await p.eval("__t.field('M').checked && !__t.field('F').checked"), 'modulo: M e F si escludono');
+      // Consensi marketing e profilazione visibili e modificabili sulla pagina (#263)
+      for (const cLabel of ['Consenso marketing', 'Consenso profilazione']) {
+        const beforeC = await p.eval(`__t.field(${JSON.stringify(cLabel)})?.checked`);
+        await p.eval(`__t.field(${JSON.stringify(cLabel)})?.click()`);
+        const afterC = await p.eval(`__t.field(${JSON.stringify(cLabel)})?.checked`);
+        await p.eval(`__t.field(${JSON.stringify(cLabel)})?.click()`);
+        check(typeof beforeC === 'boolean' && afterC === !beforeC, `modulo: casella ${cLabel} presente e modificabile`);
+      }
       // Tutti i tipi di contatto del PDF, uno alla volta, e l'esecuzione anticipata
       const terms = () => p.eval("['Appuntamento', 'Porta a porta', 'Contatto cliente', 'Richiesta di esecuzione anticipata'].map((x) => __t.field(x) ? Number(__t.field(x).checked) : '-').join('')");
       const early = "__t.field('Richiesta di esecuzione anticipata')";
