@@ -33,6 +33,7 @@ export const IMPORT_FIELDS: ImportField[] = [
   { key: 'residenzaProv', label: 'Provincia', group: 'Cliente', hints: ['provincia', 'prov', 'pr'] },
   { key: 'iban', label: 'IBAN', group: 'Cliente', hints: ['iban'] },
   { key: 'clientNotes', label: 'Note cliente', group: 'Cliente', hints: ['note', 'note cliente'] },
+  { key: 'agentName', label: 'Agente', group: 'Cliente', hints: ['agente', 'assegnatario', 'commerciale', 'consulente'] },
   { key: 'spCode', label: 'POD / PDR', group: 'Fornitura', hints: ['pod', 'pdr', 'pod/pdr', 'pod / pdr', 'pod pdr', 'codice pod', 'codice pdr', 'punto di prelievo', 'punto di fornitura'] },
   { key: 'spCommodity', label: 'Luce o gas', group: 'Fornitura', hints: ['commodity', 'fornitura', 'tipo fornitura', 'servizio', 'vettore'], exact: ['utenza'] },
   { key: 'spConsumo', label: 'Consumo annuo', group: 'Fornitura', hints: ['consumo', 'consumo annuo', 'kwh', 'smc'] },
@@ -328,6 +329,8 @@ export function matchSupplier<T extends { name: string }>(suppliers: T[], name: 
 interface ImportOptions {
   mapping: Record<string, number>;
   agentId: number;
+  /** True per chi può assegnare righe a qualsiasi agente attivo tramite la colonna Agente. */
+  canAssignAny?: boolean;
   mandateId?: number | null;
   /** Se un cliente esiste già (stesso CF / P.IVA / POD tra i clienti dell'agente): aggiungere utenza e pratica a quella scheda */
   mergeExisting: boolean;
@@ -352,33 +355,58 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
   const mandate = o.mandateId ? resolveContractMandate(o.mandateId, o.agentId) : null;
   const suppliers = sqlite.prepare('SELECT id, name FROM suppliers').all() as Array<{ id: number; name: string }>;
 
+  // Mappa utenti attivi per assegnazione riga per riga tramite colonna Agente (solo se autorizzati)
+  const activeUsersByKey = new Map<string, number>();
+  if (o.canAssignAny) {
+    const usersList = sqlite.prepare('SELECT id, full_name, username, email FROM users WHERE active = 1').all() as Array<{ id: number; full_name: string; username: string | null; email: string | null }>;
+    const uniqueInsert = (raw: string | null, id: number, taken: Map<string, number[]>) => {
+      const k = raw ? raw.trim().toLowerCase() : '';
+      if (k) taken.set(k, [...(taken.get(k) ?? []), id]);
+    };
+    const taken = new Map<string, number[]>();
+    for (const u of usersList) {
+      uniqueInsert(u.username, u.id, taken);
+      uniqueInsert(u.email, u.id, taken);
+      uniqueInsert(u.full_name, u.id, taken);
+    }
+    for (const [k, ids] of taken) if (ids.length === 1) activeUsersByKey.set(k, ids[0]);
+  }
+
   const get = (r: string[], k: string) => filled(m[k] === undefined ? '' : r[m[k]]);
   const sum: ImportSummary = { rows: table.rows.length, newClients: 0, existingClients: 0, supplyPoints: 0, contracts: 0, skipped: 0, outcomes: [] };
   const now = new Date().toISOString();
   const today = localDayOf(now);
   const ref = `import:${o.fileName}:${today}`;
-  // Clienti creati in questo file (stesso cliente su più righe = più utenze)
-  const createdByKey = new Map<string, number>();
-  const matched = new Set<number>();
-  // Schede salvate senza codice fiscale né P.IVA: si riconoscono solo dal nome, se è di una scheda sola
-  const uncoded = new Map<string, number[]>();
-  // Nomi già usati nel portafoglio di destinazione (mai in quelli di altri agenti): null se la scheda c'era già, altrimenti la riga che l'ha creata
-  const usedNames = new Map<string, number | null>();
-  // Gli stessi nomi senza l'ordine delle parole
-  const usedWords = new Map<string, number | null>();
-  for (const x of sqlite.prepare("SELECT id, display_name as name, COALESCE(codice_fiscale, '') = '' AND COALESCE(partita_iva, '') = '' as uncoded FROM clients WHERE assigned_agent_id = ?").all(o.agentId) as Array<{ id: number; name: string; uncoded: number }>) {
-    usedNames.set(norm(x.name), null);
-    usedWords.set(anyOrder(x.name), null);
-    if (x.uncoded) uncoded.set(norm(x.name), [...(uncoded.get(norm(x.name)) || []), x.id]);
+  const isPersonCf = (v: string) => /^[A-Z0-9]{16}$/.test(v);
+
+  interface PortfolioState {
+    createdByKey: Map<string, number>;
+    uncoded: Map<string, number[]>;
+    usedNames: Map<string, number | null>;
+    usedWords: Map<string, number | null>;
   }
+  const portfolios = new Map<number, PortfolioState>();
+  const matched = new Set<number>();
+  const portfolioOf = (agentId: number): PortfolioState => {
+    const existing = portfolios.get(agentId);
+    if (existing) return existing;
+    const state: PortfolioState = { createdByKey: new Map(), uncoded: new Map(), usedNames: new Map(), usedWords: new Map() };
+    for (const x of sqlite.prepare("SELECT id, display_name as name, COALESCE(codice_fiscale, '') = '' AND COALESCE(partita_iva, '') = '' as uncoded FROM clients WHERE assigned_agent_id = ?").all(agentId) as Array<{ id: number; name: string; uncoded: number }>) {
+      state.usedNames.set(norm(x.name), null);
+      state.usedWords.set(anyOrder(x.name), null);
+      if (x.uncoded) state.uncoded.set(norm(x.name), [...(state.uncoded.get(norm(x.name)) || []), x.id]);
+    }
+    portfolios.set(agentId, state);
+    return state;
+  };
 
   // Una persona può avere una scheda privata e una aziendale con lo stesso codice fiscale: se la riga dice il tipo
   // si usa la scheda di quel tipo. Il POD/PDR già su una delle due schede ha la precedenza (niente utenze doppie).
-  const findExisting = (cf: string, piva: string, code: string, type: string | null): number | null => {
+  const findExisting = (agentId: number, cf: string, piva: string, code: string, type: string | null): number | null => {
     let otherCard = false;
     if (cf) {
       const cards = sqlite.prepare("SELECT id, client_type = 'PRIVATE' as priv FROM clients WHERE assigned_agent_id = ? AND UPPER(codice_fiscale) = ? ORDER BY priv DESC, id")
-        .all(o.agentId, cf) as Array<{ id: number; priv: number }>;
+        .all(agentId, cf) as Array<{ id: number; priv: number }>;
       const same = cards.find((x) => !type || !isPersonCf(cf) || Boolean(x.priv) === (type === 'PRIVATE'));
       if (isPersonCf(cf) && code) {
         const withCode = cards.filter((x) => sqlite.prepare('SELECT 1 FROM supply_points WHERE client_id = ? AND UPPER(code) = ?').get(x.id, code));
@@ -387,12 +415,10 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
       if (same) return same.id;
       otherCard = cards.length > 0;
     }
-    if (piva) { const r = sqlite.prepare('SELECT id FROM clients WHERE assigned_agent_id = ? AND partita_iva = ? LIMIT 1').get(o.agentId, piva) as { id: number } | undefined; if (r) return r.id; }
-    if (code && !otherCard) { const r = sqlite.prepare('SELECT c.id FROM supply_points sp JOIN clients c ON c.id = sp.client_id WHERE c.assigned_agent_id = ? AND UPPER(sp.code) = ? LIMIT 1').get(o.agentId, code) as { id: number } | undefined; if (r) return r.id; }
+    if (piva) { const r = sqlite.prepare('SELECT id FROM clients WHERE assigned_agent_id = ? AND partita_iva = ? LIMIT 1').get(agentId, piva) as { id: number } | undefined; if (r) return r.id; }
+    if (code && !otherCard) { const r = sqlite.prepare('SELECT c.id FROM supply_points sp JOIN clients c ON c.id = sp.client_id WHERE c.assigned_agent_id = ? AND UPPER(sp.code) = ? LIMIT 1').get(agentId, code) as { id: number } | undefined; if (r) return r.id; }
     return null;
   };
-
-  const isPersonCf = (v: string) => /^[A-Z0-9]{16}$/.test(v);
 
   const savedWithCode = sqlite.prepare('SELECT 1 FROM supply_points sp JOIN clients c ON c.id = sp.client_id WHERE c.assigned_agent_id = ? AND UPPER(c.codice_fiscale) = ? AND UPPER(sp.code) = ?');
   const savedPrivate = sqlite.prepare("SELECT 1 FROM clients WHERE assigned_agent_id = ? AND UPPER(codice_fiscale) = ? AND client_type = 'PRIVATE'");
@@ -402,6 +428,14 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
       const rowNo = table.rowNumbers[i];
       const details: string[] = [];
       const warnings: string[] = [];
+      let rowAgentId = o.agentId;
+      const rawAgent = get(r, 'agentName');
+      if (o.canAssignAny && rawAgent) {
+        const foundAgent = activeUsersByKey.get(rawAgent.trim().toLowerCase());
+        if (foundAgent !== undefined) rowAgentId = foundAgent;
+        else warnings.push(`Agente «${rawAgent}» non trovato: assegnato all'agente predefinito`);
+      }
+      const { createdByKey, uncoded, usedNames, usedWords } = portfolioOf(rowAgentId);
       // Valori che non si possono salvare al loro posto: detti nell'esito e tenuti nelle note della scheda nuova
       const setAside: string[] = [];
       const read = <T>(k: string, label: string, parse: (v: string) => T | null): T | null => {
@@ -429,9 +463,9 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
       const fileKeys = (type: string) => (person ? [...(code ? [`${cf}|${code}`] : []), `${cf}|${type}`, ...(piva ? [`${cf}|${piva}`] : [])] : [key]);
       const known = fileKeys(rowType || 'PRIVATE');
       // POD/PDR già su una scheda salvata della persona: vale quella, non la scheda creata da questo file
-      if (person && code && !createdByKey.has(`${cf}|${code}`) && savedWithCode.get(o.agentId, cf, code)) known.length = 0;
+      if (person && code && !createdByKey.has(`${cf}|${code}`) && savedWithCode.get(rowAgentId, cf, code)) known.length = 0;
       // Riga senza tipo: scheda privata se c'è (nel file o già salvata), altrimenti quella aziendale
-      if (known.length && person && !rowType && !savedPrivate.get(o.agentId, cf)) known.push(`${cf}|BUSINESS`);
+      if (known.length && person && !rowType && !savedPrivate.get(rowAgentId, cf)) known.push(`${cf}|BUSINESS`);
       let clientId = known.map((k) => createdByKey.get(k)).find((x) => x !== undefined) ?? null;
       const fromFile = clientId !== null;
       let action: RowOutcome['action'] = 'nuovo';
@@ -439,7 +473,7 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
       else {
         const sameName = nameOnly ? uncoded.get(norm(name)) || [] : [];
         const byName = sameName.length === 1 ? sameName[0] : null;
-        const existing = findExisting(cf, piva, code, rowType) ?? byName;
+        const existing = findExisting(rowAgentId, cf, piva, code, rowType) ?? byName;
         if (existing) {
           if (!o.mergeExisting) { sum.skipped++; sum.outcomes.push({ row: rowNo, name, action: 'saltata', detail: byName ? 'cliente già presente (stesso nome, scheda senza codici)' : 'cliente già presente (stesso CF, P.IVA o POD/PDR)' }); return; }
           clientId = existing; action = 'esistente';
@@ -462,7 +496,7 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
              email, pec, cellulare, ${clientType === 'PRIVATE' ? 'telefono_fisso' : 'tel_aziendale'}, residenza_via, residenza_civ, residenza_cap, residenza_comune, residenza_prov, iban, notes,
              import_ref, created_at, updated_at, consenso_privacy) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)`
         ).run(
-          o.agentId, clientType, name, cognome || null, nome || null, cf || null, piva || null, clientType === 'PRIVATE' ? null : cleanCompanyName(name),
+          rowAgentId, clientType, name, cognome || null, nome || null, cf || null, piva || null, clientType === 'PRIVATE' ? null : cleanCompanyName(name),
           owner?.cognome ?? null, owner?.nome ?? null, isBusiness && person ? cf : null,
           get(r, 'email') || null, get(r, 'pec') || null, get(r, 'cellulare') || null, get(r, 'telefonoFisso') || null,
           get(r, 'residenzaVia') || null, get(r, 'residenzaCiv') || null, cap, get(r, 'residenzaComune') || null,
@@ -551,7 +585,7 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
                commodity, operation_type, offer_name, price_type, status, sign_date, activation_date, duration_months, expiry_date, crm_contract_code,
                source_section, notes, import_ref, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?, 'SWITCH', ?,?,?,?,?,?,?,?, 'IMPORT', ?,?,?,?)`
           ).run(
-            clientId, spId, o.agentId, sup?.id ?? null, finalName, mandate?.id ?? null, mandate?.label || 'Importazione',
+            clientId, spId, rowAgentId, sup?.id ?? null, finalName, rowAgentId === o.agentId ? (mandate?.id ?? null) : null, rowAgentId === o.agentId ? (mandate?.label || 'Importazione') : 'Importazione',
             contractCommodity, offer, priceType, status, signDate, activationDate, duration, expiryDate, crm,
             [get(r, 'ctNotes'), ...setAside.slice(asideBefore)].filter(Boolean).join('\n') || null, ref, now, now
           );

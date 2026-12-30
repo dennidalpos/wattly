@@ -273,6 +273,7 @@ ioRouter.post('/import/table', memUpload.single('file'), countImport, async (req
     const summary = importTable(t, {
       mapping,
       agentId,
+      canAssignAny: canAccessAll(user),
       mandateId: req.body?.mandateId ? Number(req.body.mandateId) : null,
       mergeExisting: req.body?.mergeExisting !== 'false',
       dryRun: req.body?.dryRun === 'true',

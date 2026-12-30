@@ -17,7 +17,7 @@ interface Preview {
   older: boolean;
   present: GroupId[];
   choices: Choices;
-  agents: Array<{ key: string; name: string | null; email: string | null; plans: number; rows: number }>;
+  agents: Array<{ key: string; name: string | null; email: string | null; plans: number; rows: number; accounts?: number }>;
   users: Array<{ id: number; name: string; email: string | null }>;
   outcome: {
     groups: Partial<Record<GroupId, Record<string, Tally>>>;
@@ -124,7 +124,7 @@ export function ModuleImport({ onClose, onDone }: { onClose: () => void; onDone:
   const submit = (e: React.FormEvent) => { e.preventDefault(); void (data ? confirm() : unlock(code, f.filePassword)); };
 
   const different = data ? Object.values(data.outcome.groups).some((g) => Object.values(g).some((t) => t.different > 0)) : false;
-  const picked = data?.agents.filter((a) => (a.plans > 0 && data.choices.groups.includes('impostazioni')) || (a.rows > 0 && data.choices.groups.includes('pratiche'))) ?? [];
+  const picked = data?.agents.filter((a) => (a.plans > 0 && data.choices.groups.includes('impostazioni')) || (a.rows > 0 && data.choices.groups.includes('pratiche')) || ((a.accounts ?? 0) > 0 && data.choices.groups.includes('accesso'))) ?? [];
   let n = 1;
 
   return (
@@ -202,7 +202,7 @@ export function ModuleImport({ onClose, onDone }: { onClose: () => void; onDone:
               <Step n={n++} title={tr('A chi vanno')}>
                 <p className="text-slate-700">{tr('Righe e piani sono di un agente: scegli chi è qui.')}</p>
                 {picked.map((a) => (
-                  <Field key={a.key} label={[a.name, a.email].filter(Boolean).join(' · ') || tr('Agente senza nome')} hint={[a.rows > 0 && tr('Righe: {{n}}', { n: fmtNumber(a.rows) }), a.plans > 0 && tr('Voci dei piani: {{n}}', { n: fmtNumber(a.plans) })].filter(Boolean).join(' · ')}>
+                  <Field key={a.key} label={[a.name, a.email].filter(Boolean).join(' · ') || tr('Agente senza nome')} hint={[a.rows > 0 && tr('Righe: {{n}}', { n: fmtNumber(a.rows) }), a.plans > 0 && tr('Voci dei piani: {{n}}', { n: fmtNumber(a.plans) }), (a.accounts ?? 0) > 0 && tr('Accessi: {{n}}', { n: fmtNumber(a.accounts!) })].filter(Boolean).join(' · ')}>
                     <Select disabled={Boolean(busy)} value={data.choices.agents[a.key] ?? ''} onChange={(e) => {
                       const agents = Object.fromEntries(Object.entries(data.choices.agents).filter(([k]) => k !== a.key));
                       void choose({ agents: e.target.value ? { ...agents, [a.key]: Number(e.target.value) } : agents });

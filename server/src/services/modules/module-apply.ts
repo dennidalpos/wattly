@@ -12,7 +12,8 @@ import type { SQLInputValue } from 'node:sqlite';
 import { MODULISTICA_DIR, PORTAL_FILES_DIR, sqlite } from '../../db/connection.js';
 import { isWebAddress } from '../../../../shared/src/validators.js';
 import { computeOfferStatus } from '../documents/offer-status.js';
-import { fileInside, PORTAL_DOCUMENT_EXTS, safeBase } from '../files/stored-files.js';
+import { fileInside, PORTAL_DOCUMENT_EXTS } from '../files/stored-files.js';
+import { cleanFileName, docSubdirs, planFileName, planSubdirs } from '../files/folder-cleanup.js';
 import { freeSlug, TO_COMPLETE } from '../portals/module-portals.js';
 import { getAccount, LINK_ONLY, loginSite, type PortalRow } from '../portals/portal-accounts.js';
 import { scheduleOf } from '../portals/portal-schedule.js';
@@ -42,8 +43,8 @@ export interface Outcome {
   portals: Array<{ name: string; here: string | null }>;
 }
 export interface Placer {
-  /** Mette un file del pacchetto nella cartella da portare in `base`: restituisce il percorso da scrivere nel database */
-  place(entry: string, base: 'modulistica' | 'portale', name: string): string;
+  /** Mette un file del pacchetto nell'alberatura canonica di `base`: restituisce il percorso da scrivere nel database */
+  place(entry: string, base: 'modulistica' | 'portale', name: string, subdirs?: string[]): string;
   /** Un file di prima che nessuna riga usa più */
   drop(file: string): void;
 }
@@ -300,7 +301,9 @@ export function applyContent(moduleName: string, file: ModuleFile, content: Modu
       count('documenti', 'documents', !here ? 'fresh' : same ? 'same' : 'different');
       if (same || (here && !useFile)) continue;
       // Se il file è lo stesso, o nel pacchetto manca, resta quello di qui
-      const stored = d.file && !sameContent ? placer.place(d.file, 'modulistica', d.file_name) : here?.local_path ?? null;
+      const stored = d.file && !sameContent
+        ? placer.place(d.file, 'modulistica', cleanFileName(d.file_name, d.remote_file_id), docSubdirs(d.supplier_slug, d.supplier_label, d.folder_path))
+        : here?.local_path ?? null;
       if (here?.local_path && stored !== here.local_path) gone.push(['modulistica', here.local_path]);
       const slug = d.supplier_slug?.trim() || null;
       const values = [names.get(clean(slug ?? '')) ?? d.supplier_label, slug, ...pick(d, COMPARED), Math.round(d.size_kb), d.synced_at, computeOfferStatus(d.expiry_date, d.offer_status), d.file || localFile ? 1 : 0, stored, portalId];
@@ -343,7 +346,9 @@ export function applyContent(moduleName: string, file: ModuleFile, content: Modu
     for (const p of here) if (p.pdf_path) gone.push(['portale', p.pdf_path]);
     sqlite.prepare('DELETE FROM commission_plans WHERE portal_id = ? AND user_id = ?').run(portalId, agentId);
     const insert = insertInto('commission_plans', ['portal_id', 'user_id', 'pdf_path', ...PLAN]);
-    for (const p of rows) insert.run(portalId, agentId, p.file ? placer.place(p.file, 'portale', 'piano.pdf') : null, ...pick(p, PLAN));
+    const portalSlug = (sqlite.prepare('SELECT slug FROM portals WHERE id = ?').get(portalId) as { slug: string } | undefined)?.slug;
+    const subdirs = planSubdirs(portalSlug, agentId);
+    for (const p of rows) insert.run(portalId, agentId, p.file ? placer.place(p.file, 'portale', planFileName(p.gestore), subdirs) : null, ...pick(p, PLAN));
   }
 
   const pratiche = wanted('pratiche');
@@ -385,10 +390,13 @@ export function applyContent(moduleName: string, file: ModuleFile, content: Modu
   for (const a of wanted('accesso')?.accounts ?? []) {
     const portal = portals.get(a.portal.n);
     if (!portal) continue;
+    // Mai assegnare silenziosamente ad Admin l'accesso di un altro agente
+    const ownerId = a.agent ? agentOf(a.agent) : userId;
+    if (ownerId === null) { leave('agents', agentName(a.agent!)); continue; }
     const site = loginSite(portal);
     // La password si manda solo al sito per cui era stata scritta
     const trusted = site !== '' && a.site === site;
-    const mine = getAccount(userId, portal.id);
+    const mine = getAccount(ownerId, portal.id);
     const saved = mine?.username ? mine : undefined;
     const password = trusted ? a.password : null;
     const same = saved && saved.username === a.username && Boolean(saved.auto_sync) === Boolean(a.auto_sync) && decryptSecret(saved.secret_enc) === a.password;
@@ -398,7 +406,7 @@ export function applyContent(moduleName: string, file: ModuleFile, content: Modu
     if (same || (saved && (!useFile || (saved.secret_enc && password === null)))) continue;
     const values = [a.username, password === null ? null : encryptSecret(password), password !== null && a.auto_sync ? 1 : 0, now];
     if (mine) sqlite.prepare('UPDATE portal_accounts SET username = ?, secret_enc = ?, auto_sync = ?, updated_at = ?, last_error = NULL WHERE id = ?').run(...values, mine.id);
-    else insertInto('portal_accounts', ['username', 'secret_enc', 'auto_sync', 'updated_at', 'created_at', 'user_id', 'portal_id']).run(...values, now, userId, portal.id);
+    else insertInto('portal_accounts', ['username', 'secret_enc', 'auto_sync', 'updated_at', 'created_at', 'user_id', 'portal_id']).run(...values, now, ownerId, portal.id);
   }
 
   // I file sostituiti si tolgono solo se nessuna riga li usa ancora
@@ -410,6 +418,3 @@ export function applyContent(moduleName: string, file: ModuleFile, content: Modu
   outcome.left = [...why].map(([reason, x]) => ({ why: reason, n: x.n, names: [...x.names].filter(Boolean) }));
   return outcome;
 }
-
-/** Nome sul disco: lo sceglie Wattly, con un numero davanti e solo lettere semplici. */
-export const diskName = (n: number, name: string): string => `${String(n).padStart(6, '0')}_${safeBase(name)}${path.extname(name).toLowerCase()}`;

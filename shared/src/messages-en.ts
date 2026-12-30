@@ -233,6 +233,7 @@ const MESSAGES: Record<string, string> = {
   'Il documento «{0}» è del modulo «{1}», che è spento o non funziona: per aprirlo o cambiarlo va acceso il modulo in Impostazioni → Moduli.': 'The document “{0}” belongs to the module “{1}”, which is off or not working: to open or change it, turn the module on in Settings → Modules.',
   'Il documento «{0}» è di un modulo spento: per aprirlo o cambiarlo va acceso il modulo in Impostazioni → Moduli.': 'The document “{0}” belongs to a module that is off: to open or change it, turn the module on in Settings → Modules.',
   'il fornitore «{0}» è del modulo «{1}», che è spento o non funziona: la pratica ne tiene il nome, per usarlo va acceso il modulo': 'the supplier “{0}” belongs to the module “{1}”, which is off or not working: the contract keeps its name, to use it turn the module on',
+  'Agente «{0}» non trovato: assegnato all\'agente predefinito': 'Agent “{0}” not found: assigned to the default agent',
   'Scegli da quale portale viene il file': 'Choose which portal the file comes from',
   'Il modulo di questo portale non legge i file': 'This portal\'s module does not read files',
   'Carica un file .xlsx o .csv': 'Upload an .xlsx or .csv file',

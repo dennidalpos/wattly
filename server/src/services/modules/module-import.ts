@@ -15,7 +15,7 @@ import { HttpError } from '../../middleware/auth.js';
 import { activeModules } from '../../plugins/index.js';
 import { moduleRows, newer, scanModules } from '../../plugins/loader.js';
 import { moduleTree, runBackup } from '../system/backup.js';
-import { applyContent, type Choices, diskName, type HashCache, type Outcome, type Placer } from './module-apply.js';
+import { applyContent, type Choices, type HashCache, type Outcome, type Placer } from './module-apply.js';
 import { type BothTotals, changeTogether, exists, type Note, removeTemp, settleBefore, tempPath, tryOut, unsettled } from './module-change.js';
 import { agentKey, type FileAgent, type ModuleContent, readContent } from './module-content.js';
 import { GROUP_IDS, type GroupId } from './module-export.js';
@@ -163,7 +163,7 @@ function sameProgram(file: ModuleFile): boolean {
 
 // ---- Riepilogo ----
 
-interface AgentInFile extends FileAgent { key: string; plans: number; rows: number }
+interface AgentInFile extends FileAgent { key: string; plans: number; rows: number; accounts: number }
 interface ImportPreview {
   module: { id: string; name: string; version: string; description: string; files: number };
   installed: Installed | null;
@@ -183,22 +183,31 @@ const activeUsers = () => sqlite.prepare('SELECT id, full_name as name, email FR
 
 function agentsOf(content: ModuleContent): AgentInFile[] {
   const out = new Map<string, AgentInFile>();
-  const add = (a: FileAgent, part: 'plans' | 'rows') => {
+  const add = (a: FileAgent, part: 'plans' | 'rows' | 'accounts') => {
     const key = agentKey(a);
-    const x = out.get(key) ?? { ...a, key, plans: 0, rows: 0 };
+    const x = out.get(key) ?? { ...a, key, plans: 0, rows: 0, accounts: 0 };
     x[part]++;
     out.set(key, x);
   };
   for (const p of content.impostazioni?.plans ?? []) add(p.agent, 'plans');
   for (const r of content.pratiche?.rows ?? []) add(r.agent, 'rows');
+  for (const acc of content.accesso?.accounts ?? []) if (acc.agent) add(acc.agent, 'accounts');
   return [...out.values()];
 }
-/** Con la stessa email si propone; il nome non basta. */
+/** Abbinamento proposto: prima per email, poi per nome completo univoco (case-insensitive). */
 function proposedAgents(content: ModuleContent): Map<string, number> {
-  const users = new Map(activeUsers().flatMap((u) => (u.email ? [[u.email.trim().toLowerCase(), u.id]] : [])));
+  const allUsers = activeUsers();
+  const byEmail = new Map(allUsers.flatMap((u) => (u.email ? [[u.email.trim().toLowerCase(), u.id]] : [])));
+  const byName = new Map<string, number[]>();
+  for (const u of allUsers) {
+    const n = u.name.trim().toLowerCase();
+    if (n) byName.set(n, [...(byName.get(n) ?? []), u.id]);
+  }
   const out = new Map<string, number>();
   for (const a of agentsOf(content)) {
-    const id = users.get(a.email?.trim().toLowerCase() ?? '');
+    const emailId = byEmail.get(a.email?.trim().toLowerCase() ?? '');
+    const nameMatches = byName.get(a.name?.trim().toLowerCase() ?? '') ?? [];
+    const id = emailId ?? (nameMatches.length === 1 ? nameMatches[0] : undefined);
     if (id !== undefined && ![...out.values()].includes(id)) out.set(a.key, id);
   }
   return out;
@@ -285,25 +294,50 @@ function write(s: Session, choices: Choices, seen: ImportPreview): void {
   }
 }
 
-/** I file che servono si raccolgono in una cartella nuova per i documenti e una per i PDF dei piani, che poi si spostano intere. */
+/** I file che servono si preparano nell'alberatura canonica di `modulistica/` o `portale/` e si spostano uno a uno (mai `importati_<hash>`). */
 function placerOf(s: Session, note: Note): Placer {
   const placed = new Map<string, string>();
-  const folder = `importati_${s.code}`;
+  const usedTargets = new Set<string>();
+  let replacedIdx = 0;
   return {
-    place(entry, base, name) {
-      const key = `${base}|${entry}|${path.extname(name).toLowerCase()}`;
+    place(entry, base, name, subdirs = []) {
+      const folderRel = subdirs.join('/');
+      const key = `${base}|${folderRel}|${entry}|${name.toLowerCase()}`;
       const known = placed.get(key);
       if (known) return known;
-      const dir = path.join(s.dir, base);
-      if (!exists(dir)) {
-        fs.mkdirSync(dir);
-        note.moves.push({ from: tempPath(s.code, base), to: path.join(base, folder) });
+      const ext = path.extname(name);
+      const stem = name.slice(0, name.length - ext.length) || 'file';
+      let targetName = name;
+      let stored = [...subdirs, targetName].join('/');
+      for (let i = 2; usedTargets.has(`${base}|${stored.toLowerCase()}`) || (exists(path.join(DATA_DIR, base, ...stored.split('/'))) && !note.moves.some((m) => m.to === path.join(base, ...stored.split('/')))); i++) {
+        // Se il file già sul disco ha lo stesso identico contenuto non serve duplicarlo
+        const existingFull = path.join(DATA_DIR, base, ...stored.split('/'));
+        const fromFull = path.join(s.dir, ...entry.split('/'));
+        if (!usedTargets.has(`${base}|${stored.toLowerCase()}`) && exists(existingFull)) {
+          try {
+            if (fs.statSync(existingFull).size === fs.statSync(fromFull).size && fs.readFileSync(existingFull).equals(fs.readFileSync(fromFull))) {
+              placed.set(key, stored);
+              usedTargets.add(`${base}|${stored.toLowerCase()}`);
+              return stored;
+            }
+          } catch { /* si genera un nome distinto */ }
+        }
+        targetName = `${stem}_${i}${ext}`;
+        stored = [...subdirs, targetName].join('/');
       }
-      const target = diskName(placed.size + 1, name);
-      // Un secondo nome, non uno spostamento: se la scrittura non riesce il riepilogo resta buono e si può riprovare
+      usedTargets.add(`${base}|${stored.toLowerCase()}`);
+      const stagedRel = tempPath(s.code, base, ...subdirs, targetName);
+      const stagedFull = path.join(DATA_DIR, stagedRel);
+      fs.mkdirSync(path.dirname(stagedFull), { recursive: true });
       const from = path.join(s.dir, ...entry.split('/'));
-      try { fs.linkSync(from, path.join(dir, target)); } catch { fs.copyFileSync(from, path.join(dir, target)); } // non tutti i dischi hanno i nomi doppi
-      const stored = `${folder}/${target}`;
+      try { fs.linkSync(from, stagedFull); } catch { fs.copyFileSync(from, stagedFull); }
+      const destRel = path.join(base, ...subdirs, targetName);
+      const destFull = path.join(DATA_DIR, destRel);
+      if (exists(destFull)) {
+        const backupRel = tempPath(s.code, 'sostituiti', String(++replacedIdx));
+        note.moves.push({ from: destRel, to: backupRel });
+      }
+      note.moves.push({ from: stagedRel, to: destRel });
       placed.set(key, stored);
       return stored;
     },

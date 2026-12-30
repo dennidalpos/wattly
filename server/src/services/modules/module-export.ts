@@ -116,12 +116,14 @@ function lines(moduleId: string): Group {
 
 function account(moduleId: string, userId: number): Group {
   let unreadable = 0;
+  const userRow = sqlite.prepare('SELECT full_name as name, email FROM users WHERE id = ?').get(userId) as { name: string; email: string | null } | undefined;
+  const agentInfo = userRow ? { name: userRow.name, email: userRow.email } : null;
   const accounts = portalsOf(moduleId).flatMap((p) => {
     // Senza nome utente è un collegamento passato da un collega, ancora da completare
     return all("SELECT username, secret_enc, auto_sync FROM portal_accounts WHERE portal_id = ? AND user_id = ? AND username <> ''", p.id, userId).map(({ secret_enc: secret, ...a }) => {
       const password = decryptSecret(secret as string | null);
       if (secret && password === null) unreadable++;
-      return { portal: p.ref, site: loginSite(p), ...a, password };
+      return { portal: p.ref, agent: agentInfo, site: loginSite(p), ...a, password };
     });
   });
   return { counts: { accounts: accounts.length }, data: { accounts }, files: [], missing: 0, unreadable };

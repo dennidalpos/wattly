@@ -106,7 +106,7 @@ const line = z.object({
   profilo: some(300), tipologia: some(300), offerta: some(1000), pod_pdr: some(100), potenza: some(100), stato: some(500), note: some(20_000), esito_partner: some(2000), provvigione: amount, data_pagamento: some(60),
   first_seen_at: stamp, last_seen_at: stamp, status_changed_at: some(40), previous_stato: some(500), paid_before_reversal: amount, checked_at: some(40), linked: flag.default(0)
 });
-const account = z.object({ portal, site: text(500), username: named(300), auto_sync: flag, password: text(1000).nullable() });
+const account = z.object({ portal, agent: agent.nullable().optional().default(null), site: text(500), username: named(300), auto_sync: flag, password: text(1000).nullable() });
 
 const GROUPS = {
   regole: z.object({ suppliers: z.array(supplier).max(5000) }),

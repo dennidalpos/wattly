@@ -2712,5 +2712,7 @@
   "Log copiato negli appunti.": "Log copied to clipboard.",
   "Nessuna esecuzione registrata finora. Premi «Aggiorna ora» per avviare la lettura.": "No run recorded yet. Click “Update now” to start reading.",
   "Normale (1152 px)": "Normal (1152 px)",
-  "Larga (1600 px)": "Wide (1600 px)"
+  "Larga (1600 px)": "Wide (1600 px)",
+  "Portafoglio predefinito (se la colonna Agente è vuota)": "Default portfolio (when the Agent column is empty)",
+  "Accessi: {{n}}": "Sign-ins: {{n}}"
 }

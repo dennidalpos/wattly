@@ -176,7 +176,7 @@ export function TableImportPanel() {
             ))}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {canAll && (
-                <Field label={tr('Portafoglio di')}><Select value={agentId} disabled={busy} onChange={(e) => { reset(); setAgentId(e.target.value); }} >
+                <Field label={mapping.agentName !== undefined ? tr('Portafoglio predefinito (se la colonna Agente è vuota)') : tr('Portafoglio di')}><Select value={agentId} disabled={busy} onChange={(e) => { reset(); setAgentId(e.target.value); }} >
                     {users.map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
                   </Select>
                 </Field>

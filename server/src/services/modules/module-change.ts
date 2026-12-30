@@ -58,9 +58,21 @@ function settle(): void {
   if (mark === note.id) {
     // Se il programma nuovo è già al suo posto, quella che c'è non è più la cartella di prima
     const placed = (p: string) => moves.some((m) => m.to === p && !exists(m.from));
-    for (const { from, to } of moves) if (exists(from) && !exists(to) && !placed(from)) move(from, to);
+    for (const { from, to } of moves) {
+      if (exists(from) && !exists(to) && !placed(from)) {
+        fs.mkdirSync(path.dirname(to), { recursive: true });
+        move(from, to);
+      }
+    }
     for (const f of note.drop) try { fs.rmSync(inData(f), { force: true }); } catch (e) { console.error('[Moduli] File sostituito non eliminato:', (e as Error).message); }
-  } else for (const { from, to } of moves.reverse()) if (!exists(from) && exists(to)) move(to, from);
+  } else {
+    for (const { from, to } of moves.reverse()) {
+      if (!exists(from) && exists(to)) {
+        fs.mkdirSync(path.dirname(from), { recursive: true });
+        move(to, from);
+      }
+    }
+  }
   // Prima questo, poi il resto: senza la cartella di prima le regole qui sopra direbbero altro
   fs.rmSync(NOTE);
 }

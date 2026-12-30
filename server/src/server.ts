@@ -38,6 +38,7 @@ import { auditRouter } from './routes/audit.js';
 import { realignContractOwners } from './services/clients/portfolio.js';
 import { modulesRouter } from './routes/modules.js';
 import { clearTempFiles } from './services/modules/module-export.js';
+import { normalizeImportedFolders } from './services/files/folder-cleanup.js';
 import { confirmStart, orderlyStop } from './plugins/start-guard.js';
 import { startPortalScheduler } from './services/portals/portal-scheduler.js';
 import { mandatesRouter } from './routes/mandates.js';
@@ -131,6 +132,7 @@ async function bootstrap() {
   verifyDatabase();
   recordRestore();
   await clearTempFiles();
+  try { normalizeImportedFolders(); } catch (e) { console.error('[Cartelle] Riordino non riuscito:', (e as Error).message); }
 
   // Purge expired sessions on startup
   sqlite.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(new Date().toISOString());
