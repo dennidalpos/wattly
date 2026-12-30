@@ -92,7 +92,8 @@ export default {
 - `portal.getJob` returns the running update, or nothing when it has ended; if it throws, client handovers with the mandates are refused.
 - No symbolic links or junctions in the folder.
 - Regular expressions in `supplierPatterns` need the `g` flag: matches are counted.
-- Supplier rules: a module's values and hand changes are kept apart in `supplier_module_rules` (`server/src/services/suppliers/module-rules.ts`).
+- Supplier rules: a module's values are in `supplier_module_rules` (`server/src/services/suppliers/module-rules.ts`), never on the supplier. They apply to the agencies linked to its portal, or to everyone until one is linked; hand changes stay with each agency.
+- Sales zones: a module that writes `territorial_rules` puts its own id in `module_id` and replaces only the rows with that id.
 - `tests/modules_e2e.mjs` has complete made-up modules and one for each failure. To try yours, use a temporary `APP_DATA_DIR` and another `PORT`.
 
 ## Database changes
