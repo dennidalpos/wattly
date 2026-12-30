@@ -40,7 +40,7 @@ Al primo accesso l'agente sceglie la sua password, poi trova questi passi.
 | I miei dati | Impostazioni → Profilo | Ci sono nome, codice fiscale o partita IVA validi, cellulare ed email |
 | Il mio mandato | Fornitori e agenzie → Mandati | È attivo, nelle sue date e ha almeno un fornitore |
 | Accesso al portale (se c'è) | Fornitori e agenzie → I miei accessi | L'account è collegato |
-| Primo cliente | Clienti → Nuovo cliente, Da bolletta o Importa (Excel, CSV) | Nome, codice fiscale o partita IVA e un contatto, senza codici errati |
+| Primo cliente | Clienti → Nuovo cliente, Da bolletta, Scheda PDF o Importa (modello Excel, CSV) | Nome, codice fiscale o partita IVA e un contatto, senza codici errati |
 | Prima fornitura | Scheda cliente → Forniture | POD o PDR valido e indirizzo completo |
 | Prima pratica | Scheda cliente → Pratiche | È collegata al mandato e alla fornitura |
 

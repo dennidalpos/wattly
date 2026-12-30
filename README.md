@@ -210,7 +210,7 @@ installations already in use keep the value they had. On update, the expiries al
 - **Checks on entry**: tax code, VAT number, IBAN, email, phones, postcode, province, dates, SDI, ATECO, POD/PDR and duplicates (also between agents), and in
   contracts status, dates, duration and amounts, are checked on save, and the error appears under the field. Only what changes is checked, so an old record can still be edited.
   Two valid values that contradict each other (tax code and name, town and province, issue and expiry of the document) do not block: they are listed in *To fix*. The same person can have one private and one business record with the same tax code,
-  no more. *Import clients* follows the same rule: the record that already has the POD/PDR comes first, then the type given by
+  no more. *Import clients* (at `/clienti/importa`) includes a downloadable 3-sheet Excel template (`Dati`, `Istruzioni`, `Esempi`): filling the `Dati` sheet lets you import without manual column mapping, while any other Excel or CSV file is mapped by hand. *Import clients* follows the same rule: the record that already has the POD/PDR comes first, then the type given by
   the row (client type column, VAT number or company form); without a type the row goes to the private record. Values that are not
   recognized (codes, dates, statuses, provinces) are not guessed: the row outcome lists them. A row without codes goes to the record
   with the same name only if there is just one and it has no tax code or VAT number, and the outcome says so. A new record
@@ -338,7 +338,7 @@ the update starts as soon as it is back on.
 
 **Where a portal comes from**: only from a module that is on, with its name and address; if the module does not bring them, you write them in its card. Portals are not created by hand.
 
-**Other portals and CRMs**: write their address in *Website* of the agency, and open it in the browser. Wattly saves no password and reads no data, so statuses and commissions are entered by hand or [from a file](#update-statuses-from-file).
+**Other portals and CRMs**: write their address in *Website* of the agency, and open it in the browser. Wattly saves no password and reads no data, so statuses and commissions are entered by hand or [from a file](#update-from-file).
 
 The page paths and forms sections of a portal (*Settings → Modules*, in the module's card) are optional: an empty field uses the connector's value, *All sections of the forms* downloads all of them.
 
