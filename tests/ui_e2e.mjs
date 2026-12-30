@@ -4136,11 +4136,11 @@ try {
 
         // La copia chiesta mentre si cambiano le impostazioni delle copie non le perde
         await p.goto(`${own.base}/impostazioni/dati#copie`);
-        await p.fill('Copie del database da tenere', '21');
+        await p.fill('Copie di sicurezza da tenere', '21');
         await p.click('button', 'Esegui copia ora');
         await p.see('Copia completata');
         await p.settled();
-        check(await value('Copie del database da tenere') === '21' && await p.eval(marked) === 'copie', 'copie di sicurezza: «Esegui copia ora» non perde le impostazioni non salvate');
+        check(await value('Copie di sicurezza da tenere') === '21' && await p.eval(marked) === 'copie', 'copie di sicurezza: «Esegui copia ora» non perde le impostazioni non salvate');
 
         // Utenti: quello che cambia in un riquadro si vede negli altri già aperti
         const added = (await O.call('POST', '/api/users', { username: 'lascia', password: 'AgenteProva2027', fullName: 'Lascia Prova', roleId: await roleId(O, 'agent') })).body.user;

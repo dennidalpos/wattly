@@ -128,7 +128,7 @@ export function BackupSettingsPage() {
                 {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
               </Select>
             </Field>
-            <Field label={tr('Copie del database da tenere')} error={saveErr?.field === 'backupKeep' && saveErr.text}><Input type="number" min={1} max={365} value={s.backupKeep} onChange={(e) => setS({ ...s, backupKeep: Number(e.target.value) })}  />
+            <Field label={tr('Copie di sicurezza da tenere')} error={saveErr?.field === 'backupKeep' && saveErr.text}><Input type="number" min={1} max={365} value={s.backupKeep} onChange={(e) => setS({ ...s, backupKeep: Number(e.target.value) })}  />
             </Field>
           </div>
           <Field label={tr('Cartella di destinazione')} error={saveErr?.field === 'backupDir' && saveErr.text} hint={admin ? tr('Finché è vuota, le copie si fanno accanto ai dati.') : tr('La cambia solo un Amministratore: qui finiscono tutti i dati, con la chiave delle password.')} info={tr('Meglio un altro disco o una cartella sincronizzata (OneDrive, Google Drive): la copia sopravvive a un guasto del PC.')}><Input value={s.backupDir} readOnly={!admin} onChange={(e) => setS({ ...s, backupDir: e.target.value })} placeholder={tr('Es. D:\\CopieGestionale oppure una cartella sincronizzata nel cloud')} className={`font-mono ${admin ? '' : 'bg-slate-100'}`} />

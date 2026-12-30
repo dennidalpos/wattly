@@ -11,7 +11,7 @@ process.env.APP_DATA_DIR = path.join(dir, 'data');
 const { DB_PATH, MODULES_DIR, sqlite, UPLOADS_DIR } = await import('../src/db/connection.js');
 const { removeAside, removeOldAsides } = await import('../src/db/restore-exchange.js');
 const { initDatabase } = await import('../src/db/init.js');
-const { currentName, holdForRestore, listSnapshots, runBackup, SLOT_RE, snapshotDatabase } = await import('../src/services/system/backup.js');
+const { BEFORE_RESTORE, currentName, holdForRestore, listSnapshots, runBackup, SLOT_RE, snapshotDatabase } = await import('../src/services/system/backup.js');
 const { saveSettings } = await import('../src/services/system/settings.js');
 const { programVersion, scanModules } = await import('../src/plugins/loader.js');
 await initDatabase();
@@ -252,12 +252,32 @@ test('interrotta mentre la copia nuova prende il suo posto: con una sola da tene
   } finally { saveSettings({ backupKeep: 2 }); }
 });
 
-test('la rotazione non tocca le copie del formato di prima né ciò che non è una copia', () => {
+test('la rotazione applica il limite alle copie Formato 1 solo dopo copie Formato 2 riuscite e non tocca ciò che non è una copia', () => {
   write(backup, { 'db/wattly_2026-01-01_130000.db': 'x', 'file/uploads/a.txt': 'x', 'chiave/.secret.key': 'x', 'backup_07_2020-01-01_000000/foto.jpg': 'mia', 'backup_vecchio/wattly.db': 'x' });
-  const mine = tree(backup);
-  for (const day of [1, 2, 3, 4]) assert.ok(run(day, 13).ok);
-  assert.deepEqual(tree(backup).filter((f) => !/^(backup_0[12]_2026|ultimo_backup)/.test(f)), mine);
-  assert.deepEqual(listSnapshots().map((s) => [s.slot, s.format]), [[1, 2], [2, 2], [null, 1]]);
+  const nonLegacy = tree(backup).filter((f) => !f.startsWith('db/wattly_2026-01-01_130000.db='));
+  const first = run(1, 13);
+  assert.ok(first.ok);
+  assert.equal(first.removedSnapshots, 0);
+  assert.deepEqual(listSnapshots().map((s) => [s.slot, s.format]), [[1, 2], [null, 1]]);
+  // Una copia Formato 2 fallita non deve mai togliere la copia Formato 1
+  failing('renameSync', (from) => path.basename(from).startsWith('_backup_in_corso_') && 'EIO', () => assert.equal(run(2, 13).ok, false));
+  assert.deepEqual(listSnapshots().map((s) => s.format), [2, 1]);
+  // Con backupKeep=2, la seconda copia Formato 2 riuscita elimina la copia Formato 1
+  const second = run(3, 13);
+  assert.ok(second.ok);
+  assert.equal(second.removedSnapshots, 1);
+  assert.deepEqual(listSnapshots().map((s) => [s.slot, s.format]), [[1, 2], [2, 2]]);
+  assert.deepEqual(tree(backup).filter((f) => !/^(backup_0[12]_2026|ultimo_backup)/.test(f)), nonLegacy);
+});
+
+test('una copia Formato 1 in uso per il ripristino non viene tolta dalla rotazione', () => {
+  write(backup, { 'db/wattly_2026-01-01_130000.db': 'x' });
+  holdForRestore(path.join(backup, 'db', 'wattly_2026-01-01_130000.db'));
+  try {
+    assert.ok(runBackup(BEFORE_RESTORE).ok);
+    assert.ok(runBackup(BEFORE_RESTORE).ok);
+    assert.deepEqual(listSnapshots().map((s) => [s.slot, s.format]), [[1, 2], [2, 2], [null, 1]]);
+  } finally { holdForRestore(null); }
 });
 
 test('allegati di sola lettura: si copiano, e la rotazione riesce a toglierli', () => {

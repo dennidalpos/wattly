@@ -79,7 +79,7 @@ try {
   await delegate.signIn(base, 'delegato', 'AgenteProva2028');
   await delegate.goto(`${base}/impostazioni/dati#copie`);
   await delegate.see('La cambia solo un Amministratore');
-  await delegate.fill('Copie del database da tenere', '15');
+  await delegate.fill('Copie di sicurezza da tenere', '15');
   await delegate.click('button', 'Salva');
   await delegate.see('Impostazioni salvate');
   check(await delegate.eval(`${FOLDER}.readOnly`) && (await A.call('GET', '/api/settings')).body.settings.backupKeep === 15, 'chi non è Amministratore vede la cartella senza cambiarla, e salva le altre impostazioni');

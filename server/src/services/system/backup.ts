@@ -414,6 +414,20 @@ export function runBackup(trigger = 'manuale'): BackupResult {
     for (const e of extra) if (dropSlot(dir, e.name) && e !== replaced) result.removedSnapshots++;
 
     if (acc.failed.length) throw new Error(`Database copiato, ma ${acc.failed.length} file non si leggono: ${acc.failed.slice(0, 5).join(', ')}`);
+    // Retention anche per le vecchie copie Formato 1 (`db/wattly_*.db`), solo dopo una copia Formato 2 riuscita
+    const legacyDir = path.join(dir, 'db');
+    if (fs.existsSync(legacyDir)) {
+      const legacyFiles = fs.readdirSync(legacyDir).filter((f) => SNAPSHOT_RE.test(f)).sort().reverse();
+      const allowedLegacy = Math.max(0, keep - readSlots(dir).length);
+      for (const name of legacyFiles.slice(allowedLegacy)) {
+        const legacyPath = path.join(legacyDir, name);
+        if (restoring && (sameOnDisk(restoring, legacyPath) || path.basename(restoring) === name)) continue;
+        try {
+          fs.rmSync(legacyPath, { force: true });
+          result.removedSnapshots++;
+        } catch (e) { console.error('[Backup] Vecchia copia Formato 1 in uso, si toglie la prossima volta:', (e as Error).message); }
+      }
+    }
     result.ok = true;
   } catch (e) {
     result.error = (e as Error).message;

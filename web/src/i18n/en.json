@@ -881,7 +881,7 @@
   "Copia automatica": "Automatic backup",
   "Esegui una copia ogni giorno": "Make a backup every day",
   "Dalle ore": "From",
-  "Copie del database da tenere": "Database copies to keep",
+  "Copie di sicurezza da tenere": "Backups to keep",
   "Es. D:\\CopieGestionale oppure una cartella sincronizzata nel cloud": "E.g. D:\\WattlyBackups or a folder synced to the cloud",
   "Nome del nuovo fornitore": "New supplier name",
   "Nome del fornitore": "Supplier name",
