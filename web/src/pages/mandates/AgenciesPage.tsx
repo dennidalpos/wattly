@@ -7,19 +7,18 @@ import { ColumnPicker } from '../../components/ui/ColumnPicker';
 import { usePortal } from '../../context/PortalContext';
 import { countMandates } from '../../lib/format';
 import { agencyOf, agencyRow, useAffiliations, type AffiliationRow } from '../affiliations/data';
-import { AFFILIATION_COLUMNS, FiguresRow } from '../affiliations/shared';
+import { AFFILIATION_NAME, FIGURE_COLUMNS, FiguresRow } from '../affiliations/shared';
 import { useMandateData, type Agency } from './data';
 import { AgencyPanel } from './forms';
 import { tr } from '../../i18n';
 
 type Row = AffiliationRow & { agency?: Agency };
-const [NAME, ...FIGURES] = AFFILIATION_COLUMNS;
-const COLUMNS: DataColumn<Row, (typeof AFFILIATION_COLUMNS)[number]['key'] | 'mandates'>[] = [
+const COLUMNS: DataColumn<Row, 'name' | 'mandates' | (typeof FIGURE_COLUMNS)[number]['key']>[] = [
   {
-    ...NAME,
+    ...AFFILIATION_NAME,
     render: (a) => (
       <>
-        {NAME.render(a)}
+        {AFFILIATION_NAME.render(a)}
         {a.agency && (
           <div className="space-y-1 text-xs wrap-anywhere">
             {!a.agency.active && <span className="inline-block px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-semibold">{tr('non attiva')}</span>}
@@ -34,7 +33,7 @@ const COLUMNS: DataColumn<Row, (typeof AFFILIATION_COLUMNS)[number]['key'] | 'ma
     key: 'mandates', label: tr('Mandati'), sortValue: (a) => a.agency?.activeMandates ?? 0,
     render: (a) => (a.agency ? <>{countMandates(a.agency.activeMandates)}{a.agency.myMandates ? tr(' (anche tuo)') : ''}</> : '—')
   },
-  ...FIGURES
+  ...FIGURE_COLUMNS
 ];
 
 /**

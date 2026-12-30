@@ -1,6 +1,7 @@
 import { sqlite } from '../../db/connection.js';
 import type { PortalConnector } from '../../plugins/types.js';
-import { documentOrigin } from '../clients/data-scope.js';
+import { getMandate } from '../suppliers/mandates.js';
+import { documentOrigin, portalAgencyName, portalMandate } from '../clients/data-scope.js';
 
 interface PortalPlanRow {
   id: number;
@@ -15,6 +16,11 @@ interface PortalPlanRow {
   syncedAt: string;
   /** Affiliazione del portale (o `p:<id>` senza agenzia) */
   origin: string;
+  /** Nome dell'agenzia del portale (o del portale, senza agenzia) */
+  agency: string;
+  /** Mandato dell'agente verso quell'agenzia, con il suo codice */
+  mandateId: number | null;
+  mandateCode: string | null;
 }
 
 /**
@@ -24,10 +30,10 @@ interface PortalPlanRow {
 export function portalPlansOf(userId: number, connectorOf: (adapter: string) => Pick<PortalConnector, 'hiddenPlans'> | undefined): PortalPlanRow[] {
   const rows = sqlite
     .prepare(
-      `SELECT id, portal_id as portalId, (SELECT adapter FROM portals p WHERE p.id = portal_id) as adapter, gestore, profilo, tipologia, offerta, livello, importo, importo_text as importoText, pdf_path IS NOT NULL as hasPdf, synced_at as syncedAt, ${documentOrigin('commission_plans')} as origin
+      `SELECT id, portal_id as portalId, (SELECT adapter FROM portals p WHERE p.id = portal_id) as adapter, gestore, profilo, tipologia, offerta, livello, importo, importo_text as importoText, pdf_path IS NOT NULL as hasPdf, synced_at as syncedAt, ${documentOrigin('commission_plans')} as origin, ${portalMandate('commission_plans')} as mandateId, ${portalAgencyName('commission_plans')} as agency
        FROM commission_plans WHERE user_id = ? ORDER BY gestore, profilo, tipologia, offerta`
     )
-    .all(userId) as unknown as Array<PortalPlanRow & { portalId: number; adapter: string }>;
+    .all(userId) as unknown as Array<Omit<PortalPlanRow, 'mandateCode'> & { portalId: number; adapter: string }>;
   const groups = new Map<string, typeof rows>();
   for (const r of rows) {
     const key = `${r.portalId}:${r.gestore}`;
@@ -47,5 +53,6 @@ export function portalPlansOf(userId: number, connectorOf: (adapter: string) => 
       console.error('[Portali] Voci da nascondere non valutate:', (e as Error).message);
     }
   }
-  return rows.filter((r) => !hidden.has(r.id)).map(({ portalId: _portalId, adapter: _adapter, ...r }) => r);
+  const codes = new Map([...new Set(rows.map((r) => r.mandateId))].map((id) => [id, id === null ? null : getMandate(id)?.agentCode ?? null]));
+  return rows.filter((r) => !hidden.has(r.id)).map(({ portalId: _portalId, adapter: _adapter, ...r }) => ({ ...r, mandateCode: codes.get(r.mandateId) ?? null }));
 }

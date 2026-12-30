@@ -1,5 +1,6 @@
 import type { DataColumn } from '../../components/ui';
 import { fmtDate, fmtEuro } from '../../lib/format';
+import { mandateName } from '../../components/suppliers/MandatePlansSection';
 import { tr } from '../../i18n';
 import type { CommissionsData } from './data';
 
@@ -25,10 +26,13 @@ export const REVERSAL_COLUMNS: DataColumn<Reversal, 'cliente' | 'data' | 'gestor
 ];
 
 export type Plan = CommissionsData['plans'][number];
-type PlanCol = 'profilo' | 'tipologia' | 'offerta' | 'livello' | 'importo';
+type PlanCol = 'agency' | 'mandate' | 'profilo' | 'tipologia' | 'offerta' | 'livello' | 'importo';
 
+export const planMandate = (p: Plan) => (p.mandateId === null ? tr('Senza mandato') : mandateName(p.agency, p.mandateCode));
 /** Voci dei piani scaricati dal portale. */
 export const PLAN_COLUMNS: DataColumn<Plan, PlanCol>[] = [
+  { key: 'agency', label: tr('Agenzia'), sortValue: (p) => p.agency, render: (p) => p.agency },
+  { key: 'mandate', label: tr('Mandato'), sortValue: planMandate, render: planMandate },
   { key: 'profilo', label: tr('Profilo'), sortValue: (p) => p.profilo || '', render: (p) => p.profilo },
   { key: 'tipologia', label: tr('Tipologia'), sortValue: (p) => p.tipologia || '', render: (p) => p.tipologia },
   { key: 'offerta', label: tr('Offerta'), required: true, primary: true, className: 'font-medium', sortValue: (p) => p.offerta || '', render: (p) => p.offerta },

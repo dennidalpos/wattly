@@ -30,14 +30,8 @@ export function FiguresRow({ figures: f }: { figures: Figures }) {
 }
 
 const money = (f: CommissionFigure) => <><div>{fmtEuro(f.amount)}</div><div className="text-xs font-normal text-muted">{countRows(f.rows)}</div></>;
-type Col = 'name' | 'contracts' | 'paid' | 'toInvoice' | 'inProgress' | 'ko' | 'reversed';
-
-/** Elenco delle affiliazioni con le loro cifre: in Fornitori e agenzie → Agenzie e in Provvigioni → Riepilogo. */
-export const AFFILIATION_COLUMNS: DataColumn<AffiliationRow, Col>[] = [
-  {
-    key: 'name', label: tr('Agenzia'), primary: true, required: true, className: 'min-w-40', sortValue: originName,
-    render: (a) => <><Link to={agencyPage(a.key)} className="font-semibold text-brand hover:underline wrap-anywhere max-md:inline-block max-md:py-1">{originName(a)}</Link><div className="text-xs text-muted wrap-anywhere">{originDetail(a)}</div></>
-  },
+/** Le cifre di una riga, una per colonna: in Fornitori e agenzie → Agenzie e in Provvigioni → Riepilogo. */
+export const FIGURE_COLUMNS: DataColumn<{ figures: Figures }, 'contracts' | 'paid' | 'toInvoice' | 'inProgress' | 'ko' | 'reversed'>[] = [
   { key: 'contracts', label: tr('Pratiche'), align: 'right', className: 'tabular-nums', sortValue: (a) => a.figures.contracts, render: (a) => a.figures.contracts },
   { key: 'paid', label: tr('Pagate'), align: 'right', className: 'tabular-nums whitespace-nowrap', sortValue: (a) => a.figures.paid.amount, render: (a) => money(a.figures.paid) },
   { key: 'toInvoice', label: tr('Da fatturare'), align: 'right', className: 'tabular-nums whitespace-nowrap', sortValue: (a) => a.figures.toInvoice.amount, render: (a) => money(a.figures.toInvoice) },
@@ -48,3 +42,9 @@ export const AFFILIATION_COLUMNS: DataColumn<AffiliationRow, Col>[] = [
     render: (a) => <>{money(a.figures.reversed)}{a.figures.reversed.last && <div className="text-xs font-normal text-muted">{fmtDate(a.figures.reversed.last)}</div>}</>
   }
 ];
+
+/** Nome di un'affiliazione, con il collegamento alla sua pagina. */
+export const AFFILIATION_NAME: DataColumn<AffiliationRow, 'name'> = {
+  key: 'name', label: tr('Agenzia'), primary: true, required: true, className: 'min-w-40', sortValue: originName,
+  render: (a) => <><Link to={agencyPage(a.key)} className="font-semibold text-brand hover:underline wrap-anywhere max-md:inline-block max-md:py-1">{originName(a)}</Link><div className="text-xs text-muted wrap-anywhere">{originDetail(a)}</div></>
+};

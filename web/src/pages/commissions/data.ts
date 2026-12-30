@@ -15,10 +15,10 @@ export interface CommissionsData {
     portale: string; importo: number; contratti: number; energiaImporto: number; energia: number; luce: number; gas: number;
     ridImporto: number; rid: number; altroImporto: number; altro: number; dal: string | null; al: string | null; archivioImporto: number; archivio: number;
   }>;
-  plans: Array<{ id: number; gestore: string; profilo: string | null; tipologia: string | null; offerta: string | null; livello: string | null; importo: number | null; importoText: string | null; hasPdf: number; syncedAt: string; origin: string }>;
+  plans: Array<{ id: number; gestore: string; profilo: string | null; tipologia: string | null; offerta: string | null; livello: string | null; importo: number | null; importoText: string | null; hasPdf: number; syncedAt: string; origin: string; agency: string; mandateId: number | null; mandateCode: string | null }>;
 }
 
-/** Importi e piani arrivati dal portale: si ricaricano da soli dopo ogni aggiornamento. Con `origin` gli importi sono di quell'affiliazione, qualunque sia la scelta in alto. */
+/** Importi e piani arrivati dal portale: si ricaricano da soli dopo ogni aggiornamento. Con `origin` gli importi sono di quell'affiliazione (`all`: di tutte), qualunque sia la scelta in alto. */
 export function useCommissions(origin?: string) {
   const { lastFinishedAt } = usePortal();
   const [data, setData] = useState<CommissionsData | null>(null);

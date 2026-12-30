@@ -328,7 +328,7 @@ test('pagina Affiliazioni: ogni cifra divisa per provenienza dà il totale, al c
   for (const who of [user(1, true), user(ids.anna, false), user(ids.bruno, false)]) {
     const { id, permissions } = who as { id: number; permissions: string[] };
     const agent = permissions.length ? null : id;
-    const { total, of } = affiliationFigures(agent);
+    const { total, of, mandates } = affiliationFigures(agent);
     const keys = S.affiliationChoices(who).map((c) => c.key);
     assert.equal(keys.includes(`a:${idle}`), agent === null, 'agenzia attiva senza pratiche: la vede chi segue tutti');
     for (const f of ['paid', 'toInvoice', 'inProgress', 'ko'] as const) {
@@ -336,6 +336,16 @@ test('pagina Affiliazioni: ogni cifra divisa per provenienza dà il totale, al c
       assert.equal(keys.reduce((n, k) => n + of(k)[f].rows, 0), total[f].rows, `righe ${f} di ${id}`);
     }
     assert.equal(keys.reduce((n, k) => n + of(k).contracts, 0), total.contracts);
+    // Riepilogo: ogni provenienza è la somma dei suoi mandati e ogni mandato dei suoi fornitori; un agente vede solo mandati suoi, della stessa provenienza
+    for (const k of keys) {
+      const cents = (list: Array<{ figures: ReturnType<typeof of> }>) => [list.reduce((n, x) => n + x.figures.contracts, 0), ...(['paid', 'toInvoice', 'inProgress', 'ko', 'reversed'] as const).flatMap((f) => [list.reduce((n, x) => n + Math.round(x.figures[f].amount * 100), 0), list.reduce((n, x) => n + x.figures[f].rows, 0)])];
+      assert.deepEqual(cents(mandates(k)), cents([{ figures: of(k) }]), `mandati di ${k} per ${id}`);
+      for (const m of mandates(k)) {
+        assert.deepEqual(cents(m.suppliers), cents([m]), `fornitori del mandato ${m.id} per ${id}`);
+        const row = m.id === null ? null : sqlite.prepare("SELECT user_id AS u, CASE WHEN agency_id IS NULL THEN 'diretti' ELSE 'a:' || agency_id END AS k FROM agent_mandates WHERE id = ?").get(m.id) as { u: number; k: string };
+        if (row) assert.deepEqual([row.k, agent === null || row.u === agent], [k, true], `mandato ${m.id} per ${id}`);
+      }
+    }
     // Stesse cifre del Riepilogo, in totale e per ogni scelta
     for (const k of [null, ...keys]) {
       const f = k ? of(k) : total;
@@ -346,6 +356,19 @@ test('pagina Affiliazioni: ogni cifra divisa per provenienza dà il totale, al c
   assert.deepEqual(affiliationFigures(null).of('diretti').toInvoice, { amount: 34.64, rows: 4 });
   assert.deepEqual(affiliationFigures(null).of(`a:${idle}`), { contracts: 0, paid: { amount: 0, rows: 0 }, toInvoice: { amount: 0, rows: 0 }, inProgress: { amount: 0, rows: 0 }, ko: { amount: 0, rows: 0 }, reversed: { amount: 0, rows: 0, last: null } });
   assert.deepEqual(affiliationFigures(null).of(`a:${ids.agency}`).inProgress.rows, 0, 'le bozze non contano');
+});
+
+test('Riepilogo: una riga di portale senza pratica va al mandato dell\'agente verso quell\'agenzia, o tra quelle senza mandato', () => {
+  const agency = add('agencies', { name: 'Agenzia Righe', portal_id: add('portals', { slug: 'righe', name: 'Portale Righe', adapter: 'filament-report' }) });
+  const portal = Number(sqlite.prepare('SELECT portal_id AS p FROM agencies WHERE id = ?').get(agency)!.p);
+  const [con, senza] = ['con', 'senza'].map((n) => add('users', { full_name: n, username: `righe-${n}` }));
+  const old = add('agent_mandates', { user_id: con, kind: 'AGENZIA', agency_id: agency, supplier_id: null, status: 'CESSATO' });
+  const now = add('agent_mandates', { user_id: con, kind: 'AGENZIA', agency_id: agency, supplier_id: null, status: 'ATTIVO' });
+  for (const u of [con, senza]) add('portal_contracts', { user_id: u, portal_id: portal, contract_id: null, stato: 'Pagato', tipologia: 'Luce', gestore: 'Mai Visto', provvigione: 10 });
+  const parts = affiliationFigures(null).mandates(`a:${agency}`).map((m) => [m.id, m.figures.paid.amount, m.suppliers.map((s) => s.name)]);
+  assert.deepEqual(parts.sort((a, b) => Number(b[0]) - Number(a[0])), [[now, 10, ['Mai Visto']], [null, 10, ['Mai Visto']]]);
+  sqlite.prepare("UPDATE agent_mandates SET status = 'CESSATO' WHERE id = ?").run(now);
+  assert.equal(affiliationFigures(con).mandates(`a:${agency}`)[0].id, old, 'senza uno attivo vale il primo');
 });
 
 test('pagina Affiliazioni: un mandato sospeso ha il suo spazio, uno cessato senza pratiche no', () => {

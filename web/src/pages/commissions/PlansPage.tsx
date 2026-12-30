@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FileText } from 'lucide-react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client';
 import { fmtDateTime, usePortal } from '../../context/PortalContext';
 import { useRememberedFilter } from '../../context/PreferencesContext';
 import { ColumnPicker } from '../../components/ui/ColumnPicker';
-import { MandatePlansSection, type ManualPlansData } from '../../components/suppliers/MandatePlansSection';
+import { agencyText, mandateName, MandatePlansSection, type ManualPlansData, type PlansFilter } from '../../components/suppliers/MandatePlansSection';
 import { PortalEmptyHint } from '../../components/suppliers/PortalEmptyHint';
 import { FilePreview } from '../../components/files/FilePreview';
 import { Button, CardHeader, cardClass, DataTable, LoadError, PageSkeleton, SearchInput, Select, useDataTable } from '../../components/ui';
 import { tr } from '../../i18n';
 import { PLAN_COLUMNS } from './columns';
-import { useCommissions } from './data';
+import { useCommissions, type CommissionsData } from './data';
 
 /** Provvigioni → Piani, divisi per origine: quelli scritti a mano per i mandati e, con un portale, quelli scaricati da lì (`#portale`). */
 export function PlansPage() {
@@ -26,13 +26,51 @@ export function PlansPage() {
     } catch (e) { setError((e as Error).message); }
   };
   useEffect(() => { void load(); }, []);
+  const portal = useCommissions();
+  const [params] = useSearchParams();
+  const [savedAgency, setAgency] = useRememberedFilter('commissions.plansAgency', params.get('mandato') ? '' : null);
+  const [savedMandate, setMandate] = useRememberedFilter('commissions.manualMandate', params.get('mandato'));
+  const { agencies, mandates } = useMemo(() => plansOwners(manual, hasPortals ? portal.data : null), [manual, hasPortals, portal.data]);
+  // Una scelta ricordata che non esiste più vale «tutte»; un mandato di un'altra agenzia non svuota la pagina
+  const agency = agencies.some((a) => a.value === savedAgency) ? savedAgency : '';
+  const ofAgency = mandates.filter((m) => !agency || m.agency === agency);
+  const mandate = ofAgency.some((m) => m.value === savedMandate) ? savedMandate : '';
+  const filter = useMemo<PlansFilter>(() => ({ agency, mandate }), [agency, mandate]);
   return (
     <div className="space-y-5">
+      {mandates.length + agencies.length > 2 && (
+        <div className="flex flex-wrap gap-2.5 text-xs">
+          <Select value={agency} onChange={(e) => { setAgency(e.target.value); setMandate(''); }} aria-label={tr('Agenzia')} className="w-full sm:w-56">
+            <option value="">{tr('Tutte le agenzie')}</option>
+            {agencies.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
+          </Select>
+          <Select value={mandate} onChange={(e) => setMandate(e.target.value)} aria-label={tr('Mandato')} className="w-full sm:w-64">
+            <option value="">{tr('Tutti i mandati')}</option>
+            {ofAgency.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+          </Select>
+        </div>
+      )}
       {error ? <FailedSection title={tr('Piani scritti a mano')} message={error} onRetry={() => void load()} />
-        : manual ? <MandatePlansSection data={manual} onChanged={load} /> : <PageSkeleton />}
-      {hasPortals && <PortalPlans show={hash === '#portale' && Boolean(manual || error)} />}
+        : manual ? <MandatePlansSection data={manual} filter={filter} onChanged={load} /> : <PageSkeleton />}
+      {hasPortals && <PortalPlans {...portal} filter={filter} show={hash === '#portale' && Boolean(manual || error)} />}
     </div>
   );
+}
+
+/** Agenzie e mandati che si possono scegliere: quelli scritti a mano e quelli dei piani del portale. */
+function plansOwners(manual: ManualPlansData | null, portal: CommissionsData | null) {
+  const agencies = new Map<string, string>();
+  const mandates = new Map<string, { value: string; label: string; agency: string }>();
+  for (const m of manual?.mandates || []) {
+    agencies.set(m.affiliation, agencyText(m));
+    mandates.set(String(m.id), { value: String(m.id), agency: m.affiliation, label: [m.userName, mandateName(m.label, m.code)].filter(Boolean).join(' · ') });
+  }
+  for (const p of portal?.plans || []) {
+    agencies.set(p.origin, p.agency);
+    if (p.mandateId !== null) mandates.set(String(p.mandateId), { value: String(p.mandateId), agency: p.origin, label: mandateName(p.agency, p.mandateCode) });
+  }
+  const byLabel = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label, 'it');
+  return { agencies: [...agencies].map(([value, label]) => ({ value, label })).sort(byLabel), mandates: [...mandates.values()].sort(byLabel) };
 }
 
 /** Una parte che non si carica dice quale: l'altra resta in uso. */
@@ -46,8 +84,8 @@ function FailedSection({ title, message, onRetry }: { title: string; message: st
 }
 
 /** Sola consultazione di quanto scaricato dal portale dell'agenzia. `show` la porta in vista, quando la parte sopra non si sposta più. */
-function PortalPlans({ show }: { show: boolean }) {
-  const { data, error, load } = useCommissions();
+function PortalPlans({ data: all, error, load, filter, show }: ReturnType<typeof useCommissions> & { filter: PlansFilter; show: boolean }) {
+  const data = useMemo(() => all && { ...all, plans: all.plans.filter((p) => (!filter.agency || p.origin === filter.agency) && (!filter.mandate || String(p.mandateId) === filter.mandate)) }, [all, filter]);
   const [savedGestore, setGestore] = useRememberedFilter('commissions.gestore');
   const [savedProfilo, setProfiloFilter] = useRememberedFilter('commissions.profilo');
   const [q, setQ] = useState('');
@@ -105,7 +143,8 @@ function PortalPlans({ show }: { show: boolean }) {
               </>
             )}
           />
-          {gestori.length === 0 ? <PortalEmptyHint what={tr('i piani provvigionali')} /> : (
+          {gestori.length === 0 && all!.plans.length > 0 ? <p className="p-4 text-xs text-muted">{tr('Nessun piano dal portale per l\'agenzia o il mandato scelti.')}</p>
+            : gestori.length === 0 ? <PortalEmptyHint what={tr('i piani provvigionali')} /> : (
             <div className="p-4 space-y-3">
               <DataTable table={planTable} caption={title} empty={<div className="px-2 py-4 text-center text-muted">{tr('Nessuna offerta con i filtri scelti.')}</div>} />
               <p className="text-xs text-muted">{tr('{{n}} offerte · aggiornato: {{syncedAt}}', { n: planTable.rows.length, syncedAt: fmtDateTime(ofGestore[0]?.syncedAt || pdfPlan?.syncedAt) })}</p>

@@ -76,17 +76,19 @@ export function ScopeMenu() {
 }
 
 /** Pagine in cui la scelta filtra i dati. */
-const SCOPED = ['/', '/clienti/da-sistemare', '/pratiche', '/pratiche/scadenze', '/pratiche/portale', '/provvigioni', '/provvigioni/riepilogo', '/offerte'];
+const SCOPED = ['/', '/clienti/da-sistemare', '/pratiche', '/pratiche/scadenze', '/pratiche/portale', '/provvigioni/riepilogo', '/offerte'];
 
-/** In cima alle pagine filtrate: cosa si sta vedendo e come tornare a vedere tutto. Le agenzie con le loro cifre non seguono la scelta, e lo dicono. */
+/** In cima alle pagine filtrate: cosa si sta vedendo e come tornare a vedere tutto. Agenzie e Importi non seguono la scelta, e lo dicono. */
 export function ScopeNotice({ pathname }: { pathname: string }) {
   const { scope } = useScope();
-  const all = pathname === '/fornitori/agenzie';
+  const total = pathname === '/provvigioni';
+  const all = total || pathname === '/fornitori/agenzie';
   const space = matchPath('/fornitori/agenzie/:key/*', pathname)?.params.key;
   const everything = all || (space !== undefined && space !== scope);
   if (!everything) return SCOPED.includes(pathname) ? <ScopeLine /> : null;
   return <ScopeLine text={(name) => (space ? tr('In alto hai scelto {{name}}: vale per le altre pagine, non per questa agenzia.', { name })
-    : tr('In alto hai scelto {{name}}: vale per le altre pagine, qui le vedi tutte.', { name }))} />;
+    : total ? tr('In alto hai scelto {{name}}: qui il totale è sempre di tutte le agenzie e di tutti i mandati.', { name })
+      : tr('In alto hai scelto {{name}}: vale per le altre pagine, qui le vedi tutte.', { name }))} />;
 }
 
 /** La riga dell'avviso, anche dentro un riquadro filtrato di una pagina che per il resto non lo è. */

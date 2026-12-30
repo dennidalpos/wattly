@@ -569,7 +569,7 @@ try {
       check(await p.eval(`document.querySelector('select[aria-label="Profilo"]').value === '' && __t.text().includes('Offerta 3')`), 'piani dal portale: mandante e profilo ricordati ma spariti non svuotano la tabella');
       // Tabelle interne: le colonne scelte restano dopo il ricaricamento
       await p.goto(`${srv.base}/provvigioni/riepilogo`);
-      const volumes = "[...document.querySelectorAll('main table')].find((x) => x.caption?.textContent === 'Volumi per fornitore')";
+      const volumes = "[...document.querySelectorAll('main table')].find((x) => x.caption?.textContent === 'Per agenzia, mandato e fornitore')";
       const heads = () => p.eval(`[...${volumes}.querySelectorAll('th')].map((x) => x.textContent.trim()).join('|')`);
       const before = await heads();
       await p.click('button', 'Colonne');
@@ -578,7 +578,7 @@ try {
       await p.settled();
       await p.goto(`${srv.base}/provvigioni/riepilogo`);
       const after = await heads();
-      check(before.includes('KO') && !after.includes('KO') && after.includes('Fornitore'), 'Riepilogo: colonne scelte ricordate', `${before} → ${after}`);
+      check(before.includes('KO') && !after.includes('KO') && after.includes('Pagate'), 'Riepilogo: colonne scelte ricordate', `${before} → ${after}`);
     }),
 
     group('Piani e azioni degli elenchi', async () => {
@@ -1597,9 +1597,9 @@ try {
       for (const [key, f] of [['all', total], ...affiliations.map((a) => [a.key, a.figures]), [`d:${due.id}`, affiliations.find((a) => a.key === 'diretti').figures]]) {
         const head = { 'X-Wattly-Scope': key };
         const { totals: t } = (await S.call('GET', '/api/portal/commissions', undefined, head)).body;
-        const { kpis: k } = (await S.call('GET', '/api/dashboard', undefined, head)).body;
+        const { total: k } = (await S.call('GET', '/api/dashboard', undefined, head)).body;
         const list = (await S.call('GET', '/api/contracts', undefined, head)).body.contracts;
-        const a = [t.pagate, t.daFatturare, t.inLavorazione, t.perseKo, k.commissionPaid, k.commissionExpected].map(cents).concat(list.length).join();
+        const a = [t.pagate, t.daFatturare, t.inLavorazione, t.perseKo, k.paid.amount, k.toInvoice.amount + k.inProgress.amount].map(cents).concat(list.length).join();
         const b = [...FIGURES.map((x) => cents(f[x].amount)), cents(f.paid.amount), cents(f.toInvoice.amount) + cents(f.inProgress.amount), f.contracts].join();
         if (a !== b) wrong.push(`${key}: ${a} invece di ${b}`);
       }
@@ -1663,7 +1663,7 @@ try {
         check(await p.eval("__t.text().includes('Agenzia non trovata') && !!__t.link('Tutte le agenzie')"), `spazio non visibile (${key}): messaggio e via d'uscita`);
       }
       // Riepilogo: tutte le affiliazioni, o solo quella scelta; una scelta salvata prima (d:) vale Fornitori diretti
-      const block = "[...document.querySelectorAll('main section')].find((x) => x.textContent.includes('Totali per agenzia'))";
+      const block = "[...document.querySelectorAll('main section')].find((x) => x.textContent.includes('Per agenzia, mandato e fornitore'))";
       const shown = () => p.eval(`[...${block}.querySelectorAll('tbody a')].map((a) => a.textContent).join('|')`);
       await p.goto(`${srv.base}/provvigioni/riepilogo`);
       check(await shown() === 'Agenzia Spazi Sud', 'Riepilogo: con una scelta, solo la sua riga', await shown());
@@ -1673,6 +1673,38 @@ try {
       await S.call('PUT', '/api/preferences/scope', { value: '' });
       await p.goto(`${srv.base}/provvigioni/riepilogo`);
       check((await shown()).split('|').length === 5, 'Riepilogo: una riga per affiliazione', await shown());
+      // Agenzia → mandato → fornitore: i mandati in vista, i fornitori aprendoli
+      const parts = () => p.eval(`[...${block}.querySelectorAll('tbody tr')].map((r) => r.cells[0].innerText.split('\\n')[0].trim() + ' ' + r.cells[2].innerText.split('\\n')[0].replace(/\\s/g, ' '))`);
+      const closed = await parts();
+      check(closed.includes('Mandato di Prova spazi 0,10 €') && closed.includes('Diretto Spazio Tre 20,15 €') && !closed.includes('Spazio Uno 0,10 €'), 'Riepilogo: i mandati sotto la loro agenzia', closed.join('; '));
+      await p.click('button', 'Apri tutto');
+      const opened = await parts();
+      check(opened.includes('Spazio Uno 0,10 €') && opened.length > closed.length && await p.eval("!!__t.button('Chiudi tutto')"), 'Riepilogo: i fornitori dentro i mandati', opened.join('; '));
+      await p.click('button', 'Chiudi tutto');
+      check((await parts()).length === 5, 'Riepilogo: chiuse, restano le agenzie');
+      // Importi: con una scelta in alto il totale resta quello di tutti, e la pagina lo dice
+      await S.call('PUT', '/api/preferences/scope', { value: `a:${sud.id}` });
+      await p.goto(`${srv.base}/provvigioni`);
+      const everything = `${total.paid.amount.toLocaleString('it-IT', { minimumFractionDigits: 2 })} €`;
+      check(await p.eval(`__t.text().includes(${JSON.stringify(everything)}) && __t.text().includes('qui il totale è sempre di tutte le agenzie')`), 'Importi: sempre il totale di tutti i mandati', everything);
+      await S.call('PUT', '/api/preferences/scope', { value: '' });
+      // Piani: agenzia e mandato valgono per tutte e due le parti
+      const plan = new DatabaseSync(path.join(DATA, 'wattly.db'));
+      plan.exec('PRAGMA busy_timeout = 5000;');
+      plan.prepare("INSERT INTO commission_plans (portal_id, user_id, gestore, offerta, importo, synced_at) VALUES (?, ?, 'Spazio Uno', 'Offerta dal Nord', 50, '2026-01-01')").run(portal, me);
+      plan.close();
+      await p.goto(`${srv.base}/provvigioni/piani`);
+      const plans = () => p.eval("['Offerta Spaziale', 'Offerta dal Nord'].filter((x) => __t.text().includes(x)).join()");
+      await p.see('Offerta Spaziale');
+      const both = await plans();
+      await p.choose('Agenzia', `a:${nord.id}`);
+      await p.settled();
+      const north = [await plans(), await p.eval("[...document.querySelectorAll('select[aria-label=Mandato] option')].length")];
+      await p.choose('Agenzia', 'diretti');
+      await p.choose('Mandato', String(mandate.tre));
+      await p.settled();
+      check([both, ...north, await plans()].join(' | ') === 'Offerta Spaziale,Offerta dal Nord | Offerta dal Nord | 2 | Offerta Spaziale', 'Piani: agenzia e mandato filtrano i piani a mano e quelli del portale', [both, ...north, await plans()].join(' | '));
+      await p.choose('Agenzia', '');
       const wide = [];
       for (const [w, h] of [[375, 780], [768, 1024], [1024, 768], [1280, 800], [1440, 900]]) {
         await p.size(w, h, 1, w === 375);
@@ -4092,7 +4124,7 @@ try {
       await p.click('button', 'Pagine di Clienti');
       await p.until("document.getElementById('menu-clienti')?.hidden === false", 'sottovoci di Clienti riaperte');
       await p.goto(`${srv.base}/provvigioni/riepilogo`);
-      const amounts = await p.eval("fetch('/api/dashboard').then((r) => r.json()).then((d) => d.kpis.commissionPaid.toLocaleString('it-IT', { style: 'currency', currency: 'EUR', useGrouping: 'always' }))");
+      const amounts = await p.eval("fetch('/api/dashboard').then((r) => r.json()).then((d) => d.total.paid.amount.toLocaleString('it-IT', { style: 'currency', currency: 'EUR', useGrouping: 'always' }))");
       check(await p.eval(`__t.text().includes(${JSON.stringify(amounts)}.replace(/\\s/g, ' '))`), 'Riepilogo: provvigioni nello stesso formato di Importi', amounts);
       // Filtri: tre in vista, gli altri nel pannello, etichetta da togliere
       await p.goto(`${srv.base}/pratiche`);

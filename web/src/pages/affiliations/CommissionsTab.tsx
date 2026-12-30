@@ -13,7 +13,7 @@ import { tr } from '../../i18n';
 
 const PORTAL_PLAN_COLUMNS: DataColumn<Plan, 'gestore' | (typeof PLAN_COLUMNS)[number]['key']>[] = [
   { key: 'gestore', label: tr('Fornitore'), className: 'font-semibold', sortValue: (p) => p.gestore, render: (p) => p.gestore },
-  ...PLAN_COLUMNS
+  ...PLAN_COLUMNS.filter((c) => c.key !== 'agency' && c.key !== 'mandate')
 ];
 
 /** Importi per fornitore e piani provvigionali di un'affiliazione: quelli del portale e quelli scritti per i mandati. */
@@ -28,7 +28,7 @@ export function CommissionsTab({ a }: { a: AffiliationRow }) {
   const portalPlans = useMemo(() => (data?.plans || []).filter((p) => p.origin === a.key && p.offerta), [data, a.key]);
   const mandatePlans = useMemo(() => (manual.data?.plans || []).filter((p) => p.affiliation === a.key), [manual.data, a.key]);
   const mandates = (manual.data?.mandates || []).filter((m) => m.affiliation === a.key);
-  const manualColumns = useMemo(() => manualPlanColumns(canAll).filter((c) => canAll || c.key !== 'agent'), [canAll]);
+  const manualColumns = useMemo(() => manualPlanColumns(canAll).filter((c) => c.key !== 'agency' && (canAll || c.key !== 'agent')), [canAll]);
   const supplierTable = useDataTable({ rows: suppliers, columns: SUPPLIER_COLUMNS, rowKey: (s) => s.gestore, defaultSort: { key: 'pagate', dir: 'desc' } });
   const portalTable = useDataTable({ rows: portalPlans, columns: PORTAL_PLAN_COLUMNS, rowKey: (p) => p.id, defaultSort: { key: 'gestore' } });
   const manualTable = useDataTable({ rows: mandatePlans, columns: manualColumns, rowKey: (p) => p.id, defaultSort: { key: 'supplier' } });
@@ -41,7 +41,7 @@ export function CommissionsTab({ a }: { a: AffiliationRow }) {
   return (
     <div className="space-y-4">
       <section className={`${cardClass} overflow-hidden`}>
-        <CardHeader title={tr('Provvigioni per fornitore')} actions={<Link to="/provvigioni" onClick={follow} className={buttonClass('secondary', 'sm')}>{tr('Apri Provvigioni')}</Link>} />
+        <CardHeader title={tr('Provvigioni per fornitore')} actions={<Link to="/provvigioni/riepilogo" onClick={follow} className={buttonClass('secondary', 'sm')}>{tr('Apri Riepilogo')}</Link>} />
         <DataTable table={supplierTable} scroll={false} caption={tr('Provvigioni per fornitore')} empty={<div className="p-4 text-xs text-muted">{tr('Nessuna pratica con provvigione.')}</div>} />
       </section>
       {portalPlans.length > 0 && (

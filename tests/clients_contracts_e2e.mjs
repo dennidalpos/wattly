@@ -203,9 +203,8 @@ try {
   cte.run(sup.slug, 'scaduta.pdf', '2020-01-01', localDay(), null);
   cte.run(sup.slug, 'tolta.pdf', localDay(5), localDay(), localDay());
   db.close();
-  const totals = (await A.call('GET', '/api/dashboard')).body.cte;
   const bySup = (await A.call('GET', '/api/suppliers')).body.suppliers.find((s) => s.slug === sup.slug).cte;
-  check(totals.expiring === 1 && totals.total === 1 && bySup.expiring === 1 && bySup.total === 1, 'CTE ritirate o scadute non contate', `${JSON.stringify(totals)} ${JSON.stringify(bySup)}`);
+  check(bySup.expiring === 1 && bySup.total === 1, 'CTE ritirate o scadute non contate', JSON.stringify(bySup));
 
   // Verifica Regole: data della bolletta allegata letta dal PDF; se è vecchia avvisa, non blocca
   const dbr = new DatabaseSync(path.join(DATA, 'wattly.db'));
@@ -356,21 +355,16 @@ try {
   check(removed.every((x) => x.status === 200) && saved().split(' ').length === 4, 'fornitore e agenzia eliminati: le loro differenze non restano', saved());
   dba.close();
 
-  // Riepilogo: in scadenza entro 30, 60 e 90 giorni si contano le stesse pratiche dello Scadenzario, attive e scadute
-  const kpis = async () => { const { expiring30, expiring60, expiring90 } = (await A.call('GET', '/api/dashboard')).body.kpis; return [expiring30, expiring60, expiring90]; };
-  const board = async () => (await A.call('GET', '/api/dashboard')).body.kpis;
+  // Oggi: in scadenza con il preavviso scelto (120 giorni su una base nuova) si contano le sole pratiche attive e scadute
+  const board = async () => (await A.call('GET', '/api/dashboard/today')).body;
   const before = await board();
-  const was = await kpis();
   for (const days of [10, 45, 75]) {
     for (const status of ['ATTIVO', 'SCADUTO', 'IN_LAVORAZIONE', 'FIRMATO']) {
       check((await contract({ commodity: 'LUCE', status, expiryDate: localDay(days) })).status === 201, `pratica ${status} in scadenza tra ${days} giorni`);
     }
   }
-  const added = (await kpis()).map((n, i) => n - was[i]).join();
-  check(added === '2,4,6', 'Riepilogo: 30/60/90 giorni con le sole attive e scadute', added);
-  // La scheda che apre «Da ricontattare» conta con il preavviso scelto (120 su una base nuova)
   const later = await board();
-  check(later.warnDays === 120 && later.expiringDue - before.expiringDue === 6, 'Riepilogo: in scadenza entro il preavviso', `${later.warnDays} ${later.expiringDue - before.expiringDue}`);
+  check(later.horizonDays === 120 && later.expiringCount - before.expiringCount === 6, 'Oggi: in scadenza entro il preavviso, le sole attive e scadute', `${later.horizonDays} ${later.expiringCount - before.expiringCount}`);
 
   // Ricerche: % _ e \ scritti dall'utente valgono come sé stessi
   const dbs = new DatabaseSync(path.join(DATA, 'wattly.db'));
@@ -380,6 +374,9 @@ try {
     check((await A.call('POST', '/api/contracts', { clientId: x.id, supplierName, commodity: 'LUCE' })).status === 201, `pratica di prova: ${supplierName}`);
   }
   const me = dbs.prepare("SELECT id FROM users WHERE username = 'admin'").get().id;
+  // Le righe si vedono solo con un portale configurato: abbinato a un'agenzia e con un account
+  dbs.prepare("INSERT INTO agencies (name, portal_id, created_at, updated_at) VALUES ('Agenzia Ricerche', ?, 'x', 'x')").run(portalId);
+  dbs.prepare("INSERT INTO portal_accounts (user_id, portal_id, username, secret_enc, created_at, updated_at) VALUES (?, ?, 'ricerche', 'x', 'x', 'x')").run(me, portalId);
   for (const [i, name] of ['RIGA_UNO', 'RIGAXUNO'].entries()) {
     dbs.prepare("INSERT INTO portal_contracts (portal_id, user_id, line_key, ragione_sociale, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, '2026-01-01', '2026-01-01')").run(portalId, me, `q${i}`, name);
   }

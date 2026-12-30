@@ -2,116 +2,36 @@ import { Router } from 'express';
 import { CONTACT_COLUMNS, contactColumns } from '../services/clients/client-contact.js';
 import { sqlite } from '../db/connection.js';
 import { can, canAccessAll, requireAuth, type AuthUser } from '../middleware/auth.js';
+import { listMandates } from '../services/suppliers/mandates.js';
 import { endingMandates, endingRecordFiles } from '../services/suppliers/supplier-info.js';
 import { getSettings } from '../services/system/settings.js';
-import { contractFilter, contractOrigin, documentFilter, listedPortalRow, portalRowFilter, portalRowOrigin, scopeOf, visibleClient, visibleContract, type Scope } from '../services/clients/data-scope.js';
+import { affiliationChoices, contractFilter, contractOrigin, documentFilter, listedPortalRow, portalRowFilter, portalRowOrigin, scopeOf, visibleClient, visibleContract, type Scope } from '../services/clients/data-scope.js';
 import { availableDocument, visibleDocument } from '../services/modules/module-scope.js';
 import { issueGroups } from '../services/clients/issues.js';
-import { commissionSummary, heldRows, koToHandle } from '../services/contracts/commissions.js';
+import { affiliationFigures, heldRows, koToHandle } from '../services/contracts/commissions.js';
 import { localDay } from '../../../shared/src/local-day.js';
 import { portalGroup } from '../../../shared/src/portal-rows.js';
 
 export const dashboardRouter = Router();
 dashboardRouter.use(requireAuth);
 
+/** Provvigioni → Riepilogo: le cifre di ogni provenienza, divise per mandato e per fornitore. Con una scelta in alto resta solo quella, e il totale è il suo. */
 dashboardRouter.get('/', (req, res) => {
   const user = req.user!;
   const all = canAccessAll(user);
-  const agentFilter = all ? '' : ' AND assigned_agent_id = ?';
-  const agentParams = all ? [] : [user.id];
   const scope = scopeOf(req);
-  // I clienti si contano sempre tutti: la scelta di portale o mandato vale per le pratiche
-  const ctFilter = agentFilter + contractFilter(scope, 'contracts');
-
-  const today = localDay();
-  const in30 = localDay(30);
-  const in60 = localDay(60);
-  const in90 = localDay(90);
-
-  const clientsCount = (sqlite.prepare(`SELECT COUNT(*) as c FROM clients WHERE 1=1${agentFilter}`).get(...agentParams) as { c: number }).c;
-  const spCount = (sqlite.prepare(
-    all
-      ? 'SELECT COUNT(*) as c FROM supply_points'
-      : 'SELECT COUNT(*) as c FROM supply_points sp INNER JOIN clients cl ON sp.client_id = cl.id WHERE cl.assigned_agent_id = ?'
-  ).get(...agentParams) as { c: number }).c;
-
-  const expiredActiveCount = (sqlite.prepare(
-    `SELECT COUNT(*) as c FROM contracts WHERE expiry_date IS NOT NULL AND expiry_date < ? AND status IN ('ATTIVO','SCADUTO')${ctFilter}`
-  ).get(today, ...agentParams) as { c: number }).c;
-
-  const expiring30 = (sqlite.prepare(
-    `SELECT COUNT(*) as c FROM contracts WHERE expiry_date >= ? AND expiry_date <= ? AND status IN ('ATTIVO','SCADUTO')${ctFilter}`
-  ).get(today, in30, ...agentParams) as { c: number }).c;
-
-  const expiring60 = (sqlite.prepare(
-    `SELECT COUNT(*) as c FROM contracts WHERE expiry_date >= ? AND expiry_date <= ? AND status IN ('ATTIVO','SCADUTO')${ctFilter}`
-  ).get(today, in60, ...agentParams) as { c: number }).c;
-
-  // La scheda apre «Da ricontattare»: conta con lo stesso preavviso
-  const warnDays = getSettings().expiryWarningDays;
-  const expiringDue = (sqlite.prepare(
-    `SELECT COUNT(*) as c FROM contracts WHERE expiry_date >= ? AND expiry_date <= ? AND status IN ('ATTIVO','SCADUTO')${ctFilter}`
-  ).get(today, localDay(warnDays), ...agentParams) as { c: number }).c;
-
-  const expiring90 = (sqlite.prepare(
-    `SELECT COUNT(*) as c FROM contracts WHERE expiry_date >= ? AND expiry_date <= ? AND status IN ('ATTIVO','SCADUTO')${ctFilter}`
-  ).get(today, in90, ...agentParams) as { c: number }).c;
-
-  const pendingActivationCount = (sqlite.prepare(
-    `SELECT COUNT(*) as c FROM contracts WHERE expiry_date IS NULL AND is_indefinite = 0 AND status IN ('FIRMATO','IN_LAVORAZIONE','QUALITY_CALL_OTP','PAGATO','DA_FATTURARE')${ctFilter}`
-  ).get(...agentParams) as { c: number }).c;
-
-  const koCount = (sqlite.prepare(
-    `SELECT COUNT(*) as c FROM contracts WHERE status = 'KO'${ctFilter}`
-  ).get(...agentParams) as { c: number }).c;
-
-  const inLavorazioneCount = (sqlite.prepare(
-    `SELECT COUNT(*) as c FROM contracts WHERE status IN ('IN_LAVORAZIONE','QUALITY_CALL_OTP','FIRMATO')${ctFilter}`
-  ).get(...agentParams) as { c: number }).c;
-
-  // Stesse righe di Provvigioni → Importi, così le due pagine coincidono
-  const commissions = commissionSummary(all ? null : user.id, scope);
-
-  const bySupplier = sqlite.prepare(
-    // Raggruppa per fornitore censito (supplier_id) quando presente, così le varianti del nome
-    // ("Alfa"/"ALFA", "Alfa"/"Alfa Energia") finiscono nella stessa riga.
-    `SELECT COALESCE(s.name, c.supplier_name) as supplier_name, COUNT(*) as total,
-      SUM(CASE WHEN c.status = 'ATTIVO' THEN 1 ELSE 0 END) as attivi,
-      SUM(CASE WHEN c.status = 'PAGATO' THEN 1 ELSE 0 END) as pagati,
-      SUM(CASE WHEN c.status = 'KO' THEN 1 ELSE 0 END) as ko
-     FROM contracts c LEFT JOIN suppliers s ON s.id = c.supplier_id
-     WHERE 1=1${all ? '' : ' AND c.assigned_agent_id = ?'}${contractFilter(scope)}
-     GROUP BY COALESCE(s.name, c.supplier_name)
-     ORDER BY total DESC
-     LIMIT 12`
-  ).all(...agentParams);
-
-  // 5B.4 — CTE della Modulistica: stato calcolato sulla data di scadenza (non sul valore salvato al sync)
-  const cte = sqlite.prepare(
-    `SELECT SUM(expiry_date <= ?) as expiring, SUM(expiry_date > ?) as valid, COUNT(*) as total
-     FROM modulistica_items WHERE category = 'CTE' AND ${availableDocument()} AND expiry_date IS NOT NULL AND expiry_date <> '' AND ${visibleDocument()}${documentFilter(scope, user)}`
-  ).get(in30, in30) as { expiring: number | null; valid: number | null; total: number };
-
+  const figures = affiliationFigures(all ? null : user.id);
+  const mandates = new Map(listMandates({ userId: all ? null : user.id }).map((m) => [m.id, m]));
   res.json({
-    cte: { expiring: cte.expiring || 0, valid: cte.valid || 0, total: cte.total || 0 },
-    kpis: {
-      clientsCount,
-      supplyPointsCount: spCount,
-      expiredActiveCount,
-      expiring30,
-      expiring60,
-      expiring90,
-      expiringDue,
-      warnDays,
-      pendingActivationCount,
-      koCount,
-      inLavorazioneCount,
-      commissionPaid: Math.round(commissions.paid * 100) / 100,
-      commissionExpected: Math.round(commissions.expected * 100) / 100,
-      commissionReversed: Math.round(commissions.reversed * 100) / 100,
-      lastReversal: commissions.lastReversal
-    },
-    bySupplier: bySupplier.map((s) => ({ ...s, provvigioni: Math.round((commissions.paidBySupplier.get(String(s.supplier_name)) || 0) * 100) / 100 }))
+    total: scope ? figures.of(scope) : figures.total,
+    affiliations: affiliationChoices(user).filter((c) => !scope || c.key === scope).map((c) => ({
+      ...c,
+      figures: figures.of(c.key),
+      mandates: figures.mandates(c.key).map(({ id, ...rest }) => {
+        const m = id === null ? undefined : mandates.get(id);
+        return { id, label: m?.label ?? null, userName: m?.userName ?? null, agentCode: m?.agentCode ?? null, ...rest };
+      })
+    }))
   });
 });
 

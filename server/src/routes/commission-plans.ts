@@ -29,12 +29,12 @@ function manualMandates(user: AuthUser): MandateRow[] {
 
 commissionPlansRouter.get('/', (req, res) => {
   const mandates = manualMandates(req.user!);
-  const plans = mandates.flatMap((m) => plansOfMandate(m.id).map((p) => ({ ...p, mandateLabel: m.label, affiliation: affiliationKey(m.agencyId), userId: m.userId, userName: m.userName })));
+  const plans = mandates.flatMap((m) => plansOfMandate(m.id).map((p) => ({ ...p, mandateLabel: m.label, mandateCode: m.agentCode, affiliation: affiliationKey(m.agencyId), userId: m.userId, userName: m.userName })));
   res.json({
     plans,
     mandates: mandates
       .filter((m) => m.status !== 'CESSATO' || plans.some((p) => p.mandateId === m.id))
-      .map((m) => ({ id: m.id, label: m.label, affiliation: affiliationKey(m.agencyId), userId: m.userId, userName: m.userName, status: m.status, suppliers: m.suppliers, anySupplier: m.anySupplier }))
+      .map((m) => ({ id: m.id, label: m.label, code: m.agentCode, affiliation: affiliationKey(m.agencyId), userId: m.userId, userName: m.userName, status: m.status, suppliers: m.suppliers, anySupplier: m.anySupplier }))
   });
 });
 
@@ -80,10 +80,10 @@ commissionPlansRouter.post('/copy', (req, res) => {
   res.json(copyPlans(from, to));
 });
 
-/** Applica i piani alle pratiche senza importo: un mandato, oppure tutti quelli visibili. `preview` conta senza scrivere. */
+/** Applica i piani alle pratiche senza importo: un mandato, un'agenzia (`affiliation`), oppure tutti quelli visibili. `preview` conta senza scrivere. */
 commissionPlansRouter.post('/apply', (req, res) => {
   const b = req.body || {};
-  const mandates = b.mandateId ? [assertMandate(req.user!, b.mandateId)] : manualMandates(req.user!);
+  const mandates = b.mandateId ? [assertMandate(req.user!, b.mandateId)] : manualMandates(req.user!).filter((m) => !b.affiliation || affiliationKey(m.agencyId) === b.affiliation);
   res.json(applyPlansToMissing(mandates, b.preview === true));
 });
 

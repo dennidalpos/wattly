@@ -107,6 +107,5 @@ test('nuova pratica e Oggi, con l\'orologio poco dopo mezzanotte', async (t) => 
     await call('/contracts', { commodity: 'GAS', status: 'ATTIVO', expiryDate: today });
     const board = await call('/dashboard/today');
     assert.deepEqual([board.today, board.expiredCount, board.expiringCount], [today, 1, 2], 'scaduta ieri, in scadenza oggi');
-    assert.equal((await call('/dashboard')).kpis.expiredActiveCount, 1);
   }
 });

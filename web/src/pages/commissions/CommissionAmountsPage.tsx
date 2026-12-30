@@ -15,9 +15,9 @@ const fmtMese = (m: string) => {
   return y && mm ? new Date(y, mm - 1, 1).toLocaleDateString(locale, { month: 'short', year: 'numeric' }) : m;
 };
 
-/** Provvigioni → Importi: quanto è stato pagato, quanto è da fatturare e quanto è atteso. */
+/** Provvigioni → Importi: quanto è stato pagato, quanto è da fatturare e quanto è atteso, sempre di tutte le agenzie e di tutti i mandati. */
 export function CommissionAmountsPage() {
-  const { data, error, load } = useCommissions();
+  const { data, error, load } = useCommissions('all');
   const { hasPortals } = usePortal();
   const rows = useMemo(() => data?.bySupplier || [], [data]);
   const supplierTable = useDataTable({ rows, columns: SUPPLIER_COLUMNS, rowKey: (s) => s.gestore, persistKey: 'commissions-suppliers', defaultSort: { key: 'pagate', dir: 'desc' } });

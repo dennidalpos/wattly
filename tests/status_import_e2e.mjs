@@ -324,9 +324,9 @@ try {
   /** [pagato, stornato, perse per KO] in Provvigioni, Riepilogo e Affiliazioni. */
   const figures = async () => {
     const t = (await T.call('GET', '/api/portal/commissions')).body.totals;
-    const k = (await T.call('GET', '/api/dashboard')).body.kpis;
+    const k = (await T.call('GET', '/api/dashboard')).body.total;
     const f = (await T.call('GET', '/api/mandates/affiliations')).body.total;
-    return [[t.pagate, t.storni, t.perseKo], [k.commissionPaid, k.commissionReversed], [f.paid?.amount, f.reversed?.amount, f.ko?.amount]].map((x) => x.map((n) => (n === undefined ? n : euro(n))));
+    return [[t.pagate, t.storni, t.perseKo], [k.paid?.amount, k.reversed?.amount], [f.paid?.amount, f.reversed?.amount, f.ko?.amount]].map((x) => x.map((n) => (n === undefined ? n : euro(n))));
   };
   const expected = (paid, reversed, ko = 0) => [[paid, reversed, ko], [paid, reversed], [paid, reversed, ko]];
   check(same(await figures(), expected(191, 0)), 'storni: all\'inizio tutto pagato', JSON.stringify(await figures()));

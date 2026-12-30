@@ -1,24 +1,26 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Copy, CopyPlus, Pencil, Plus, Trash2, Wand2 } from 'lucide-react';
 import { api, ApiError, can } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
-import { useRememberedFilter } from '../../context/PreferencesContext';
 import { fmtDate, fmtEuro } from '../../lib/format';
 import { ColumnPicker } from '../ui/ColumnPicker';
 import { useConfirm } from '../ui/ConfirmDialog';
 import { Button, DataTable, EmptyState, Field, IconButton, Input, Select, LoadError, SidePanel, useDataTable, useFormSnapshot, useToast, type DataColumn, CardHeader, cardClass } from '../ui';
 import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
+import { affiliationName } from '../../lib/affiliations';
 import { channelLabel } from '../records/StatusBadge';
 
 /** Piani provvigionali inseriti a mano per i mandati senza portale (D5). */
 interface ManualPlan {
-  id: number; mandateId: number; mandateLabel: string; affiliation: string; userName: string | null; supplierId: number; supplierName: string;
+  id: number; mandateId: number; mandateLabel: string; mandateCode: string | null; affiliation: string; userName: string | null; supplierId: number; supplierName: string;
   clientType: string | null; commodity: string | null; offerName: string | null; level: string | null; amount: number;
   validFrom: string | null; validTo: string | null; notes: string | null;
 }
-interface ManualMandate { id: number; label: string; affiliation: string; userName: string | null; status: string; suppliers: Array<{ id: number; name: string }>; anySupplier: boolean }
+interface ManualMandate { id: number; label: string; code: string | null; affiliation: string; userName: string | null; status: string; suppliers: Array<{ id: number; name: string }>; anySupplier: boolean }
+/** Scelte in cima a Piani: vuote = tutte. */
+export interface PlansFilter { agency: string; mandate: string }
 export interface ManualPlansData { plans: ManualPlan[]; mandates: ManualMandate[] }
 
 interface PlanForm {
@@ -33,11 +35,16 @@ const nPratiche = (n: number) => (n === 1 ? tr('1 pratica') : tr('{{n}} pratiche
 const validity = (p: ManualPlan) =>
   p.validFrom || p.validTo ? `${p.validFrom ? tr('dal {{validFrom}}', { validFrom: fmtDate(p.validFrom) }) : ''} ${p.validTo ? tr('al {{validTo}}', { validTo: fmtDate(p.validTo) }) : ''}`.trim() : tr('sempre');
 
-type Col = 'mandate' | 'agent' | 'supplier' | 'offer' | 'level' | 'clientType' | 'commodity' | 'amount' | 'validity' | 'notes';
+/** Agenzia di un mandato, o «Fornitori diretti». */
+export const agencyText = (m: { affiliation: string; label: string }) => affiliationName({ key: m.affiliation, name: m.label });
+export const mandateName = (label: string, code: string | null) => [channelLabel(label), code].filter(Boolean).join(' · ');
+
+type Col = 'agency' | 'mandate' | 'agent' | 'supplier' | 'offer' | 'level' | 'clientType' | 'commodity' | 'amount' | 'validity' | 'notes';
 
 /** Voci dei piani scritti a mano: qui e nello spazio di un'affiliazione. L'agente serve a chi vede i mandati di tutti. */
 export const manualPlanColumns = (canAll: boolean): DataColumn<ManualPlan, Col>[] => [
-  { key: 'mandate', label: tr('Mandato'), sortValue: (p) => p.mandateLabel, render: (p) => channelLabel(p.mandateLabel) },
+  { key: 'agency', label: tr('Agenzia'), sortValue: (p) => agencyText({ affiliation: p.affiliation, label: p.mandateLabel }), render: (p) => agencyText({ affiliation: p.affiliation, label: p.mandateLabel }) },
+  { key: 'mandate', label: tr('Mandato'), sortValue: (p) => mandateName(p.mandateLabel, p.mandateCode), render: (p) => mandateName(p.mandateLabel, p.mandateCode) },
   { key: 'agent', label: tr('Agente'), defaultVisible: canAll, sortValue: (p) => p.userName || '', render: (p) => p.userName || '—' },
   { key: 'supplier', label: tr('Fornitore'), required: true, primary: true, className: 'font-semibold', sortValue: (p) => p.supplierName, render: (p) => <span className="font-semibold">{p.supplierName}</span> },
   { key: 'offer', label: tr('Offerta'), sortValue: (p) => p.offerName || '', render: (p) => p.offerName || <span className="text-muted">{tr('tutte')}</span> },
@@ -49,15 +56,13 @@ export const manualPlanColumns = (canAll: boolean): DataColumn<ManualPlan, Col>[
   { key: 'notes', label: tr('Note'), defaultVisible: false, className: 'text-slate-600 max-w-xs', sortValue: (p) => p.notes || '', render: (p) => p.notes || '—' }
 ];
 
-export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData; onChanged: () => Promise<void> | void }) {
+export function MandatePlansSection({ data, filter, onChanged }: { data: ManualPlansData; filter: PlansFilter; onChanged: () => Promise<void> | void }) {
   const { user } = useAuth();
   const canAll = can(user, 'mandates.manage');
   const { hasPortals } = usePortal();
   const title = tr('Piani scritti a mano');
   const toast = useToast();
   const confirm = useConfirm();
-  const [params] = useSearchParams();
-  const [savedMandate, setMandate] = useRememberedFilter('commissions.manualMandate', params.get('mandato'));
   const [form, setForm] = useState<PlanForm | null>(null);
   const [suppliers, setSuppliers] = useState<Array<{ id: number; name: string }>>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -79,20 +84,22 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
   }, []);
   useEffect(() => { if (needsCatalog) loadSuppliers(); }, [needsCatalog, loadSuppliers]);
 
-  const mandate = mandates.some((m) => String(m.id) === savedMandate) ? savedMandate : '';
+  // La scelta in cima alla pagina può essere un mandato con portale: qui non ha importi
+  const mandate = mandates.some((m) => String(m.id) === filter.mandate) ? filter.mandate : '';
+  const shown = useMemo(() => mandates.filter((m) => (!filter.agency || m.affiliation === filter.agency) && (!filter.mandate || String(m.id) === filter.mandate)), [mandates, filter.agency, filter.mandate]);
   const mandateText = (m: ManualMandate) => `${canAll && m.userName ? `${m.userName} · ` : ''}${m.label}${m.status !== 'ATTIVO' ? ` (${tr(m.status).toLowerCase()})` : ''}`;
   const suppliersOf = (id: string) => {
     const m = mandates.find((x) => String(x.id) === id);
     return !m ? [] : m.anySupplier ? suppliers : m.suppliers;
   };
-  const rows = useMemo(() => plans.filter((p) => !mandate || String(p.mandateId) === mandate), [plans, mandate]);
+  const rows = useMemo(() => plans.filter((p) => shown.some((m) => m.id === p.mandateId)), [plans, shown]);
 
   const columns = useMemo(() => manualPlanColumns(canAll), [canAll]);
   const table = useDataTable({ rows, columns, rowKey: (p) => p.id, persistKey: 'mandate-plans', defaultSort: { key: 'supplier' } });
 
   const openForm = (f: PlanForm) => { setErrors({}); setForm(f); setOpen((n) => n + 1); };
   const newForm = () => {
-    const usable = mandates.filter((m) => m.status !== 'CESSATO');
+    const usable = shown.filter((m) => m.status !== 'CESSATO');
     const mandateId = mandate || (usable.length === 1 ? String(usable[0].id) : '');
     const list = suppliersOf(mandateId);
     openForm({ id: null, mandateId, supplierId: list.length === 1 ? String(list[0].id) : '', clientType: '', commodity: '', offerName: '', level: '', amount: '', validFrom: '', validTo: '', notes: '' });
@@ -138,15 +145,16 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
   const apply = async () => {
     setApplying(true);
     const call = (preview: boolean) =>
-      api<{ missing: number; matched: number; total: number }>('/api/commission-plans/apply', { method: 'POST', body: JSON.stringify({ mandateId: mandate ? Number(mandate) : null, preview }) });
+      api<{ missing: number; matched: number; total: number }>('/api/commission-plans/apply', { method: 'POST', body: JSON.stringify({ mandateId: mandate ? Number(mandate) : null, affiliation: filter.agency || null, preview }) });
     try {
       const p = await call(true);
       if (p.missing === 0) { toast.info(tr('Tutte le pratiche di questi mandati hanno già un importo.')); return; }
       if (p.matched === 0) { toast.info(tr('Nessun piano corrisponde ({{missing}} senza importo).', { missing: nPratiche(p.missing) })); return; }
       const m = mandates.find((x) => String(x.id) === mandate);
+      const ofAgency = filter.agency && shown.length > 0 ? tr('tutti quelli di {{name}}', { name: agencyText(shown[0]) }) : '';
       const ok = await confirm({
         title: tr('Scrivere la provvigione attesa su {{matched}}?', { matched: nPratiche(p.matched) }),
-        message: tr('Mandato: {{v}}\nTotale: {{total}}{{v2}}\nGli importi già scritti non cambiano.', { v: m ? mandateText(m) : hasPortals ? tr('tutti quelli senza portale') : tr('tutti'), total: fmtEuro(p.total), v2: p.missing > p.matched ? tr('\nSenza un piano corrispondente: {{missing}}, senza modifiche.', { missing: nPratiche(p.missing - p.matched) }) : '' }),
+        message: tr('Mandato: {{v}}\nTotale: {{total}}{{v2}}\nGli importi già scritti non cambiano.', { v: m ? mandateText(m) : ofAgency || (hasPortals ? tr('tutti quelli senza portale') : tr('tutti')), total: fmtEuro(p.total), v2: p.missing > p.matched ? tr('\nSenza un piano corrispondente: {{missing}}, senza modifiche.', { missing: nPratiche(p.missing - p.matched) }) : '' }),
         confirmLabel: tr('Scrivi gli importi')
       });
       if (!ok) return;
@@ -194,12 +202,6 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
         info={hasPortals ? tr('Importi per i mandati senza portale: compilano la provvigione attesa delle nuove pratiche.') : tr('Importi inseriti a mano: compilano la provvigione attesa delle nuove pratiche.')}
         actions={mandates.length > 0 && (
           <>
-            {mandates.length > 1 && (
-              <Select value={mandate} onChange={(e) => setMandate(e.target.value)} aria-label={tr('Mandato')} className="w-auto max-w-[240px]">
-                <option value="">{tr('Tutti i mandati')}</option>
-                {mandates.map((m) => <option key={m.id} value={m.id}>{mandateText(m)}</option>)}
-              </Select>
-            )}
             {plans.length > 0 && <ColumnPicker cols={table.cols} />}
             {rows.length > 0 && <Button size="sm" onClick={apply} loading={applying} icon={<Wand2 className="w-3.5 h-3.5" />}>{tr('Applica alle pratiche senza importo')}</Button>}
             {mandates.length > 1 && plans.length > 0 && <Button size="sm" onClick={openCopy} icon={<CopyPlus className="w-3.5 h-3.5" />}>{tr('Copia da un altro mandato')}</Button>}
@@ -227,7 +229,7 @@ export function MandatePlansSection({ data, onChanged }: { data: ManualPlansData
             )}
             empty={plans.length === 0
               ? <EmptyState title={tr('Ancora nessun importo')} description={tr('Aggiungi gli importi concordati per fornitore, offerta o tipo di cliente.')} />
-              : <EmptyState title={tr('Nessun importo per questo mandato')} />}
+              : <EmptyState title={tr('Nessun importo per l\'agenzia o il mandato scelti')} />}
           />
         )}
         <SidePanel

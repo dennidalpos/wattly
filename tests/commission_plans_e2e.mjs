@@ -173,12 +173,14 @@ try {
   check(words.rid === 3 && words.ridImporto === 11 && words.altro === 1 && words.altroImporto === 7, 'RID come parola intera: «Ibrido» resta tra le altre', JSON.stringify(words));
   more.exec("DELETE FROM portal_contracts WHERE line_key LIKE 'parola-%'");
   more.close();
+  const arriving = (d) => d.total.toInvoice.amount + d.total.inProgress.amount;
   const dash = (await G1.call('GET', '/api/dashboard')).body;
-  check(dash.kpis.commissionPaid === t.totals.pagate && t.totals.pagate === 144, 'Riepilogo: pagate uguali a Importi, RID e archivio compresi', `${dash.kpis.commissionPaid} ${t.totals.pagate}`);
-  check(dash.kpis.commissionExpected === t.totals.daFatturare + t.totals.inLavorazione && dash.kpis.commissionExpected === 1414.5, 'Riepilogo: in arrivo senza pagate e KO', dash.kpis.commissionExpected);
+  check(dash.total.paid.amount === t.totals.pagate && t.totals.pagate === 144, 'Riepilogo: pagate uguali a Importi, RID e archivio compresi', `${dash.total.paid.amount} ${t.totals.pagate}`);
+  check(arriving(dash) === t.totals.daFatturare + t.totals.inLavorazione && arriving(dash) === 1414.5, 'Riepilogo: in arrivo senza pagate e KO', arriving(dash));
   const linkedName = (await list()).find((x) => x.id === linked.id).supplierName;
-  const supSum = dash.bySupplier.reduce((n, s) => n + s.provvigioni, 0);
-  check(supSum === 144 && dash.bySupplier.find((s) => s.supplier_name === linkedName)?.provvigioni >= 106, 'Riepilogo: importi per fornitore con il nome del catalogo', JSON.stringify(dash.bySupplier.map((s) => [s.supplier_name, s.provvigioni])));
+  const bySup = dash.affiliations.flatMap((a) => a.mandates.flatMap((m) => m.suppliers.map((s) => [s.name, s.figures.paid.amount])));
+  const paidTo = (name) => bySup.filter(([n]) => name === undefined || n === name).reduce((sum, [, paid]) => sum + paid, 0);
+  check(paidTo() === 144 && paidTo(linkedName) >= 106, 'Riepilogo: importi per fornitore con il nome del catalogo', JSON.stringify(bySup));
 
   // Pratiche senza mandato: contano solo con un importo scritto a mano, e non se sono già una riga del portale
   await contract({ mandateId: null });
@@ -189,9 +191,9 @@ try {
   check(same.totals.inLavorazione === t.totals.inLavorazione + 25, 'senza mandato con importo: attesa contata', same.totals.inLavorazione);
   await G1.call('PUT', `/api/contracts/${loose.id}`, { status: 'PAGATO', commissionPaid: 20, paymentDate: '2026-05-10' });
   same = await com(G1);
-  let sum = (await G1.call('GET', '/api/dashboard')).body.kpis;
+  let sum = (await G1.call('GET', '/api/dashboard')).body;
   check(same.totals.pagate === 164 && same.totals.inLavorazione === t.totals.inLavorazione, 'senza mandato: pagata con il suo importo', JSON.stringify(same.totals));
-  check(sum.commissionPaid === 164 && sum.commissionExpected === same.totals.daFatturare + same.totals.inLavorazione, 'senza mandato: Riepilogo uguale a Importi', `${sum.commissionPaid} ${sum.commissionExpected}`);
+  check(sum.total.paid.amount === 164 && arriving(sum) === same.totals.daFatturare + same.totals.inLavorazione, 'senza mandato: Riepilogo uguale a Importi', `${sum.total.paid.amount} ${arriving(sum)}`);
   // Chiusa o superata: l'attesa mai pagata non è più in arrivo, il pagato resta
   const over = (await contract({ mandateId: null, commissionExpected: 25 })).body.contract;
   for (const status of ['CHIUSO', 'SUPERATO']) {
@@ -207,8 +209,8 @@ try {
   db2.prepare("UPDATE portal_contracts SET contract_id = ? WHERE line_key = 'riga-5'").run(loose.id);
   db2.close();
   same = await com(G1);
-  sum = (await G1.call('GET', '/api/dashboard')).body.kpis;
-  check(same.totals.pagate === 144 && sum.commissionPaid === 144, 'senza mandato ma collegata al portale: non si conta due volte', same.totals.pagate);
+  sum = (await G1.call('GET', '/api/dashboard')).body;
+  check(same.totals.pagate === 144 && sum.total.paid.amount === 144, 'senza mandato ma collegata al portale: non si conta due volte', same.totals.pagate);
 
   // Unione di fornitori: anche il nome del mandato diretto scritto nelle pratiche
   const oldName = await supplier('Fornitore Vecchio'), newName = await supplier('Fornitore Nuovo');

@@ -9,7 +9,7 @@ import { usePortal } from '../context/PortalContext';
 import { tr } from '../i18n';
 import { TodayPage } from '../pages/TodayPage';
 
-const DashboardPage = lazy(() => import('../pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
+const SummaryPage = lazy(() => import('../pages/commissions/SummaryPage').then((m) => ({ default: m.SummaryPage })));
 const ClientsPage = lazy(() => import('../pages/ClientsPage').then((m) => ({ default: m.ClientsPage })));
 const ClientDetailPage = lazy(() => import('../pages/ClientDetailPage').then((m) => ({ default: m.ClientDetailPage })));
 const ContractsPage = lazy(() => import('../pages/ContractsPage').then((m) => ({ default: m.ContractsPage })));
@@ -112,7 +112,7 @@ export function useSiteMap(): SiteSection[] {
       base: '/provvigioni', label: tr('Provvigioni'), icon: Euro,
       pages: [
         { to: '/provvigioni', label: tr('Importi'), element: <CommissionAmountsPage /> },
-        { to: '/provvigioni/riepilogo', label: tr('Riepilogo'), element: <DashboardPage /> },
+        { to: '/provvigioni/riepilogo', label: tr('Riepilogo'), element: <SummaryPage /> },
         {
           to: '/provvigioni/piani', label: tr('Piani'), element: <PlansPage />,
           contains: [{ link: '/provvigioni/piani', label: tr('Piani scritti a mano') }, ...(hasPortals ? [{ link: '/provvigioni/piani#portale', label: tr('Piani dal portale') }] : [])]

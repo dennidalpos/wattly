@@ -526,10 +526,10 @@ async function fileAmounts() {
     /** Le stesse cifre in Provvigioni, Riepilogo e Affiliazioni: [pagate, in arrivo, righe]. */
     const figures = async (label, paid, expected, rows) => {
       const com = (await A.call('GET', '/api/portal/commissions?year=2026')).body;
-      const kpis = (await A.call('GET', '/api/dashboard')).body.kpis;
+      const summary = (await A.call('GET', '/api/dashboard')).body.total;
       const { total, affiliations } = (await A.call('GET', '/api/mandates/affiliations')).body;
       const count = (f) => f.paid.rows + f.toInvoice.rows + f.inProgress.rows + f.ko.rows;
-      const got = [[com.totals.pagate, com.totals.inLavorazione], [kpis.commissionPaid, kpis.commissionExpected], [total.paid.amount, total.inProgress.amount]];
+      const got = [[com.totals.pagate, com.totals.inLavorazione], [summary.paid.amount, summary.toInvoice.amount + summary.inProgress.amount], [total.paid.amount, total.inProgress.amount]];
       const bySupplier = com.bySupplier.reduce((n, x) => n + x.righe, 0);
       check(got.every((x) => same(x, [paid, expected])) && count(total) === rows && bySupplier === rows && affiliations.reduce((n, x) => n + count(x.figures), 0) === rows,
         `importi: ${label}`, JSON.stringify({ got, rows: [count(total), bySupplier] }));
@@ -652,7 +652,7 @@ async function cycle() {
     documents: (await get('/api/modulistica')).items, pda: (await get('/api/pda/templates')).templates, plans: (await get('/api/portal/commissions')).plans,
     agencies: (await get('/api/mandates/agencies')).agencies, mandates: (await get('/api/mandates')).mandates
   });
-  const totals = async () => { const { totals: t, byMonth, bySupplier } = await get('/api/portal/commissions'); const d = await get('/api/dashboard'); return { t, byMonth, bySupplier, paid: d.kpis.commissionPaid, expected: d.kpis.commissionExpected }; };
+  const totals = async () => { const { totals: t, byMonth, bySupplier } = await get('/api/portal/commissions'); const d = await get('/api/dashboard'); return { t, byMonth, bySupplier, paid: d.total.paid.amount, expected: d.total.toInvoice.amount + d.total.inProgress.amount }; };
   const always = async () => ({ clients: (await get('/api/clients')).clients.map((x) => x.displayName), contracts: (await get('/api/contracts')).contracts.map((x) => [x.id, x.supplierName, x.status]) });
   const suppliersInDb = () => sql(DATA, (db) => db.prepare('SELECT COUNT(*) AS n FROM suppliers').get().n);
   try {

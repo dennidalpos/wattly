@@ -1,5 +1,5 @@
 import { sqlite } from '../../db/connection.js';
-import { contractOrigin, portalRowFilter, portalRowOrigin, type Scope } from '../clients/data-scope.js';
+import { contractOrigin, portalRowFilter, portalRowMandate, portalRowOrigin, type Scope } from '../clients/data-scope.js';
 import { visiblePortal } from '../modules/module-scope.js';
 import { localDay } from '../../../../shared/src/local-day.js';
 
@@ -114,7 +114,7 @@ export const commissionRows = (agentId: number | null) => `
            -- Per uno storno conta il giorno in cui lo stato è cambiato; la data di pagamento è quella di prima
            CASE WHEN gruppo = 'storno' AND NOT resto THEN COALESCE(date(status_changed_at, 'localtime'), data_pagamento) ELSE data_pagamento END as data_pagamento,
            CASE WHEN resto THEN 'pagato' ELSE gruppo END as gruppo, ${portalRowOrigin('cifre')} as origine, contract_id as pratica,
-           CASE WHEN contract_id IS NULL THEN indicata END as da_controllare, fornitura
+           CASE WHEN contract_id IS NULL THEN indicata END as da_controllare, fornitura, ${portalRowMandate('cifre')} as mandato
     FROM cifre JOIN parti ON NOT resto OR (gruppo = 'storno' AND prima > ripreso)
     WHERE ${agentId === null ? 'user_id = titolare' : `user_id = ${Number(agentId)}`} AND NOT sostituita
       AND (contract_id IS NULL OR ((${agentId === null ? '' : `seguita_da <> ${Number(agentId)} OR `}contract_id NOT IN (SELECT id FROM stornate))
@@ -131,7 +131,7 @@ export const commissionRows = (agentId: number | null) => `
                 WHEN c.status = 'KO' THEN 'ko'
                 WHEN c.status = 'PAGATO' OR c.commission_paid > 0 THEN 'pagato'
                 WHEN c.status = 'DA_FATTURARE' THEN 'fatturare'
-                ELSE 'lavorazione' END, ${contractOrigin('c')}, c.id, NULL, ''
+                ELSE 'lavorazione' END, ${contractOrigin('c')}, c.id, NULL, '', c.mandate_id
     FROM contracts c
     LEFT JOIN stornate s ON s.id = c.id
     JOIN parti ON NOT resto OR s.pagata > s.ripreso
@@ -171,19 +171,20 @@ export function reversedContracts(agentId: number | null): Map<number, ReversedF
   return new Map(rows.map(({ pratica, ...figures }) => [pratica, figures]));
 }
 
-/** Pagato, in arrivo (da fatturare + in lavorazione) e stornato, in totale; il pagato anche per fornitore, per il Riepilogo. */
-export function commissionSummary(agentId: number | null, scope: Scope = null): { paid: number; expected: number; reversed: number; lastReversal: string | null; paidBySupplier: Map<string, number> } {
-  const rows = sqlite
+/** Pagato, in arrivo (da fatturare + in lavorazione) e stornato, in totale. */
+export function commissionSummary(agentId: number | null, scope: Scope = null): { paid: number; expected: number; reversed: number } {
+  return sqlite
     .prepare(
       `${commissionRows(agentId)}
-       SELECT gestore, SUM(CASE WHEN gruppo = 'pagato' THEN importo END) as pagate,
-         SUM(CASE WHEN gruppo IN ('fatturare', 'lavorazione') THEN importo END) as attese,
-         SUM(CASE WHEN gruppo = 'storno' THEN importo END) as stornate,
-         MAX(CASE WHEN gruppo = 'storno' THEN data_pagamento END) as ultimo
-       FROM righe WHERE 1=1${commissionFilter(scope)} GROUP BY gestore`
+       SELECT TOTAL(importo) FILTER (WHERE gruppo = 'pagato') as paid, TOTAL(importo) FILTER (WHERE gruppo IN ('fatturare', 'lavorazione')) as expected,
+         TOTAL(importo) FILTER (WHERE gruppo = 'storno') as reversed
+       FROM righe WHERE 1=1${commissionFilter(scope)}`
     )
-    .all() as Array<{ gestore: string | null; pagate: number | null; attese: number | null; stornate: number | null; ultimo: string | null }>;
-  // Il portale può scrivere il fornitore in modo diverso dal catalogo: vale il nome più usato sulle pratiche collegate
+    .get() as { paid: number; expected: number; reversed: number };
+}
+
+/** Nome da mostrare per un fornitore: il portale può scriverlo in modo diverso dal catalogo, e vale il nome più usato sulle pratiche collegate. */
+function supplierNames(): (written: string | null) => string {
   const names = new Map((sqlite
     .prepare(
       `SELECT da, nome FROM (
@@ -194,20 +195,7 @@ export function commissionSummary(agentId: number | null, scope: Scope = null): 
        ) ORDER BY n`
     )
     .all() as Array<{ da: string | null; nome: string }>).map((r) => [r.da, r.nome]));
-  const paidBySupplier = new Map<string, number>();
-  let paid = 0;
-  let expected = 0;
-  let reversed = 0;
-  let lastReversal: string | null = null;
-  for (const r of rows) {
-    paid += r.pagate || 0;
-    expected += r.attese || 0;
-    reversed += r.stornate || 0;
-    if (r.ultimo && (!lastReversal || r.ultimo > lastReversal)) lastReversal = r.ultimo;
-    const name = names.get(r.gestore) || r.gestore || '';
-    paidBySupplier.set(name, (paidBySupplier.get(name) || 0) + (r.pagate || 0));
-  }
-  return { paid, expected, reversed, lastReversal, paidBySupplier };
+  return (written) => names.get(written) || written || '';
 }
 
 const FIGURES = { pagato: 'paid', fatturare: 'toInvoice', lavorazione: 'inProgress', ko: 'ko', storno: 'reversed' } as const;
@@ -215,34 +203,63 @@ export interface CommissionFigure { amount: number; rows: number }
 /** `contracts`: pratiche in archivio, come in Pratiche → Tutte; gli importi hanno le loro righe, che possono essere anche del solo portale. */
 type AffiliationFigures = Record<Exclude<(typeof FIGURES)[keyof typeof FIGURES], 'reversed'>, CommissionFigure>
   & { contracts: number; reversed: CommissionFigure & { last: string | null } };
+interface SupplierFigures { name: string; figures: AffiliationFigures }
+/** `id` null: righe e pratiche di quella provenienza senza un mandato dell'agente. */
+export interface MandateFigures { id: number | null; figures: AffiliationFigures; suppliers: SupplierFigures[] }
 
-/** Le cifre di Provvigioni e Riepilogo per ogni provenienza. `total` si legge a parte, senza guardare la provenienza: non è la somma delle altre. */
-export function affiliationFigures(agentId: number | null): { total: AffiliationFigures; of: (key: string) => AffiliationFigures } {
+const noFigures = (): AffiliationFigures => {
+  const zero = () => ({ amount: 0, rows: 0 });
+  return { contracts: 0, paid: zero(), toInvoice: zero(), inProgress: zero(), ko: zero(), reversed: { ...zero(), last: null } };
+};
+/** Aggiunge in centesimi interi: con i decimali un totale potrebbe differire dalle sue parti. */
+function addFigure(to: AffiliationFigures, group: keyof typeof FIGURES, cents: number, rows: number, last: string | null): void {
+  const f = to[FIGURES[group]];
+  f.amount = (Math.round(f.amount * 100) + cents) / 100;
+  f.rows += rows;
+  if (group === 'storno' && last && (!to.reversed.last || last > to.reversed.last)) to.reversed.last = last;
+}
+
+/**
+ * Le cifre di Provvigioni, Agenzie e Riepilogo per ogni provenienza, divise per mandato e poi per fornitore: ogni livello è la somma di quello sotto.
+ * `total` si legge a parte, senza guardare la divisione: non è la somma delle altre.
+ */
+export function affiliationFigures(agentId: number | null): { total: AffiliationFigures; of: (key: string) => AffiliationFigures; mandates: (key: string) => MandateFigures[] } {
   const args = agentId === null ? [] : [agentId];
-  const mine = (column: string) => (agentId === null ? '1=1' : `${column} = ?`);
-  const read = (byOrigin: boolean) => {
-    const out = new Map<string, AffiliationFigures>();
-    const at = (key: string) => {
-      const zero = () => ({ amount: 0, rows: 0 });
-      if (!out.has(key)) out.set(key, { contracts: 0, paid: zero(), toInvoice: zero(), inProgress: zero(), ko: zero(), reversed: { ...zero(), last: null } });
-      return out.get(key)!;
-    };
-    const origin = (column: string) => (byOrigin ? column : "''");
-    // Somme in centesimi interi: con i decimali del database un totale potrebbe differire dalle sue parti
-    const amounts = sqlite
-      .prepare(`${commissionRows(agentId)} SELECT ${origin('origine')} as k, gruppo, COUNT(*) as n, SUM(CAST(ROUND(COALESCE(importo, 0) * 100) AS INTEGER)) as cents, MAX(data_pagamento) as last
-        FROM righe WHERE gruppo IS NOT NULL GROUP BY 1, 2`)
-      .all() as Array<{ k: string; gruppo: keyof typeof FIGURES; n: number; cents: number; last: string | null }>;
-    for (const r of amounts) {
-      const figure = { amount: r.cents / 100, rows: r.n };
-      if (r.gruppo === 'storno') at(r.k).reversed = { ...figure, last: r.last };
-      else at(r.k)[FIGURES[r.gruppo] as Exclude<(typeof FIGURES)[keyof typeof FIGURES], 'reversed'>] = figure;
-    }
-    const contracts = sqlite.prepare(`SELECT ${origin(contractOrigin('c'))} as k, COUNT(*) as n FROM contracts c WHERE ${mine('c.assigned_agent_id')} GROUP BY 1`).all(...args) as Array<{ k: string; n: number }>;
-    for (const r of contracts) at(r.k).contracts = r.n;
-    return at;
+  const mine = agentId === null ? '1=1' : 'c.assigned_agent_id = ?';
+  type Row = { k: string; m: number | null; s: string | null; gruppo: keyof typeof FIGURES; n: number; cents: number; last: string | null };
+  const read = (divided: boolean) => ({
+    amounts: sqlite
+      .prepare(`${commissionRows(agentId)} SELECT ${divided ? 'origine as k, mandato as m, gestore as s' : "'' as k, NULL as m, NULL as s"}, gruppo, COUNT(*) as n, SUM(CAST(ROUND(COALESCE(importo, 0) * 100) AS INTEGER)) as cents, MAX(data_pagamento) as last
+        FROM righe WHERE gruppo IS NOT NULL GROUP BY 1, 2, 3, 4`)
+      .all() as unknown as Row[],
+    contracts: sqlite
+      .prepare(`SELECT ${divided ? `${contractOrigin('c')} as k, c.mandate_id as m, COALESCE(s.name, c.supplier_name) as s` : "'' as k, NULL as m, NULL as s"}, COUNT(*) as n
+        FROM contracts c LEFT JOIN suppliers s ON s.id = c.supplier_id WHERE ${mine} GROUP BY 1, 2, 3`)
+      .all(...args) as unknown as Array<Pick<Row, 'k' | 'm' | 's' | 'n'>>
+  });
+
+  const total = noFigures();
+  const whole = read(false);
+  for (const r of whole.amounts) addFigure(total, r.gruppo, r.cents, r.n, r.last);
+  for (const r of whole.contracts) total.contracts += r.n;
+
+  const nameOf = supplierNames();
+  const origins = new Map<string, { figures: AffiliationFigures; mandates: Map<number | null, { figures: AffiliationFigures; suppliers: Map<string, AffiliationFigures> }> }>();
+  const get = <K, V>(map: Map<K, V>, key: K, make: () => V): V => { if (!map.has(key)) map.set(key, make()); return map.get(key)!; };
+  /** Le cifre da aggiornare per una riga: provenienza, mandato e fornitore. */
+  const levels = (r: Pick<Row, 'k' | 'm' | 's'>): AffiliationFigures[] => {
+    const origin = get(origins, r.k, () => ({ figures: noFigures(), mandates: new Map() }));
+    const mandate = get(origin.mandates, r.k === 'none' ? null : r.m, () => ({ figures: noFigures(), suppliers: new Map() }));
+    return [origin.figures, mandate.figures, get(mandate.suppliers, nameOf(r.s), noFigures)];
   };
-  return { total: read(false)(''), of: read(true) };
+  const parts = read(true);
+  for (const r of parts.amounts) for (const f of levels(r)) addFigure(f, r.gruppo, r.cents, r.n, r.last);
+  for (const r of parts.contracts) for (const f of levels(r)) f.contracts += r.n;
+  return {
+    total,
+    of: (key) => origins.get(key)?.figures ?? noFigures(),
+    mandates: (key) => [...(origins.get(key)?.mandates ?? [])].map(([id, m]) => ({ id, figures: m.figures, suppliers: [...m.suppliers].map(([name, figures]) => ({ name, figures })) }))
+  };
 }
 
 interface PortalTotals {

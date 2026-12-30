@@ -99,7 +99,6 @@ test('una CTE vale fino al giorno della scadenza; le altre categorie non scadono
 
   // I conteggi delle altre pagine contano solo ciò che si può usare; le scadenze vicine si vedono ancora
   assert.equal((await call('GET', '/dashboard/today')).body.cteExpiring, 2);
-  assert.deepEqual((await call('GET', '/dashboard')).body.cte, { expiring: 2, valid: 0, total: 2 });
   assert.deepEqual((await call('GET', '/suppliers')).body.suppliers.find((s: any) => s.slug === 'alfa').cte, { expiring: 2, total: 2 });
 
   // Un documento storico si apre ancora, e chi li gestisce può eliminarlo

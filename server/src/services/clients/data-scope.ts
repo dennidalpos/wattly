@@ -38,6 +38,18 @@ export const portalRowOrigin = (t: string) => `COALESCE(${mandateKey(`(SELECT sc
 /** Id dell'agenzia di una riga di portale: come `portalRowOrigin`, ma con una pratica di un mandato diretto vale quella del portale, da cui viene lo stato. */
 export const portalRowAgency = (t: string) =>
   `COALESCE((SELECT sm.agency_id FROM contracts sc JOIN agent_mandates sm ON sm.id = sc.mandate_id WHERE sc.id = ${t}.contract_id), ${portalAgency(`${t}.portal_id`)})`;
+/** Mandato di un agente verso un'agenzia: quello attivo, se ne ha uno. */
+const mandateWith = (userId: string, agencyId: string) => `(SELECT sm.id FROM agent_mandates sm WHERE sm.user_id = ${userId} AND sm.agency_id = ${agencyId} ORDER BY sm.status = 'ATTIVO' DESC, sm.id LIMIT 1)`;
+/**
+ * Mandato di una riga di portale, sempre dell'agente della riga: quello della pratica collegata o, se è di un collega o manca, il suo verso l'agenzia da
+ * cui viene la riga. NULL se non ce l'ha. Sta sempre dentro `portalRowOrigin`: chi raggruppa per provenienza e poi per mandato non sposta righe.
+ */
+export const portalRowMandate = (t: string) => `CASE WHEN EXISTS (SELECT 1 FROM contracts sc JOIN agent_mandates sm ON sm.id = sc.mandate_id WHERE sc.id = ${t}.contract_id AND (sm.agency_id IS NOT NULL OR sm.supplier_id IS NOT NULL))
+  THEN (SELECT CASE WHEN om.user_id = ${t}.user_id THEN om.id WHEN om.agency_id IS NOT NULL THEN ${mandateWith(`${t}.user_id`, 'om.agency_id')} END FROM contracts oc JOIN agent_mandates om ON om.id = oc.mandate_id WHERE oc.id = ${t}.contract_id)
+  ELSE ${mandateWith(`${t}.user_id`, portalAgency(`${t}.portal_id`))} END`;
+/** Di ciò che un agente (`t`.user_id) ha scaricato da un portale, cioè i piani: il nome dell'agenzia, o del portale se non ne ha, e il suo mandato verso quella. */
+export const portalAgencyName = (t: string) => `COALESCE((SELECT na.name FROM agencies na WHERE na.id = ${portalAgency(`${t}.portal_id`)}), (SELECT np.name FROM portals np WHERE np.id = ${t}.portal_id))`;
+export const portalMandate = (t: string) => mandateWith(`${t}.user_id`, portalAgency(`${t}.portal_id`));
 /**
  * Portale configurato (`t` = portals): abbinato a un'agenzia e con un account collegato. Basta quello di un agente qualsiasi: le righe di un collega,
  * o passate con il portafoglio, restano in vista anche se chi le ha lette non ha più il suo.
