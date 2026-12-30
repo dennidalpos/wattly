@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Paperclip, Pencil, Plug, Plus, Trash2 } from 'lucide-react';
 import { api, can } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import { useAgentView } from '../../context/AgentViewContext';
 import { useRememberedFilter } from '../../context/PreferencesContext';
 import { ColumnPicker } from '../../components/ui/ColumnPicker';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
@@ -22,11 +23,12 @@ export function MandatesPage() {
   const { user } = useAuth();
   const canAll = can(user, 'mandates.manage');
   const { mandates, suppliers, users, loading, reload } = useMandateData();
+  const { narrowed } = useAgentView();
   const [savedAgent, setAgentFilter] = useRememberedFilter('mandates.agent');
   const [ceasedPref, setCeasedPref] = useRememberedFilter('mandates.ceased');
   const showCeased = ceasedPref === '1';
   // Un agente ricordato ma non più in elenco non deve nascondere i mandati senza dirlo
-  const agentFilter = canAll && users.length > 1 && users.some((u) => String(u.id) === savedAgent) ? savedAgent : '';
+  const agentFilter = canAll && !narrowed && users.length > 1 && users.some((u) => String(u.id) === savedAgent) ? savedAgent : '';
   const [edit, setEdit] = useState<Mandate | 'new' | null>(null);
   const [docs, setDocs] = useState<Mandate | null>(null);
 
@@ -84,7 +86,7 @@ export function MandatesPage() {
         info={tr('Un mandato è diretto con un fornitore oppure tramite un\'agenzia che ne offre più d\'uno. Ogni pratica si collega al mandato con cui è stata firmata.')}
         actions={
           <>
-            {canAll && users.length > 1 && (
+            {canAll && !narrowed && users.length > 1 && (
               <Select aria-label={tr('Agente')} value={agentFilter} onChange={(e) => setAgentFilter(e.target.value)} className="w-auto">
                 <option value="">{tr('Tutti gli utenti')}</option>
                 {users.map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}

@@ -30,7 +30,7 @@ export function TransfersPage() {
     try {
       const [u, c] = await Promise.all([
         api<{ users: TransferUser[] }>('/api/users'),
-        api<{ clients: Array<{ id: number; displayName: string; agentName: string | null }> }>('/api/clients')
+        api<{ clients: Array<{ id: number; displayName: string; agentName: string | null }> }>('/api/clients', { headers: { 'X-Wattly-Agent': 'all' } }) // da qui si spostano i clienti di chiunque
       ]);
       setUsers(u.users); setClients(c.clients); setError('');
     } catch (e) { setError((e as Error).message); }

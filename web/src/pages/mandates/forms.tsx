@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { api, can, fieldErrorOf, type FieldError } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import { useAgentView } from '../../context/AgentViewContext';
 import { ViesCheck } from '../../components/records/ViesCheck';
 import { Checkbox, Button, choiceClass, Field, fieldErrorClass, IconButton, InfoTip, Input, Select, SidePanel, useFormSnapshot, usePanelClose, useToast } from '../../components/ui';
 import { usePortal } from '../../context/PortalContext';
@@ -51,12 +52,13 @@ function SupplierPicker({ value, current, onChange, error }: { value: string; /*
 interface LevelRow { supplierId: string; level: string; validFrom: string }
 
 export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () => void }) {
+  const { ownerId } = useAgentView();
   const { user } = useAuth();
   const canAll = can(user, 'mandates.manage');
   const { agencies, supplierChoices, users, portals, reload } = useMandateData();
   const toast = useToast();
   const [f, setF] = useState({
-    userId: String(m?.userId ?? user?.id ?? ''),
+    userId: String(m?.userId ?? ((canAll && ownerId) || user?.id) ?? ''),
     kind: m?.kind ?? 'AGENZIA',
     agencyId: m?.agencyId ? String(m.agencyId) : '',
     supplierId: m?.supplierId ? String(m.supplierId) : '',

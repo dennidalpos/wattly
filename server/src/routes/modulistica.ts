@@ -9,7 +9,7 @@ import { HttpError, requireAuth, requirePermission } from '../middleware/auth.js
 import { contentDisposition, safeFileType } from '../middleware/security.js';
 import { computeOfferStatus, cteExpired } from '../services/documents/offer-status.js';
 import { dayOrNull } from '../services/documents/form-dates.js';
-import { documentFilter, documentOrigin, scopeOf } from '../services/clients/data-scope.js';
+import { documentFilter, documentOrigin, scopeOf, viewerOf } from '../services/clients/data-scope.js';
 import { assertDocumentVisible, assertSupplierVisible, availableDocument, visibleDocument } from '../services/modules/module-scope.js';
 import { DOCUMENT_EXTS, fileInside, safeBase } from '../services/files/stored-files.js';
 import { usesOf } from '../services/files/folder-cleanup.js';
@@ -83,7 +83,7 @@ modulisticaRouter.get('/', (req, res) => {
 
   const where: string[] = [history ? `NOT ${availableDocument()}` : availableDocument()];
   const params: Array<string | number> = [];
-  const inScope = ` AND ${visibleDocument()}${documentFilter(scopeOf(req), req.user!)}`;
+  const inScope = ` AND ${visibleDocument()}${documentFilter(scopeOf(req), viewerOf(req))}`;
 
   if (supplierSlug) {
     where.push("LOWER(COALESCE(supplier_slug, '')) = ?");

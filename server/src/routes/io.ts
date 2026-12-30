@@ -7,7 +7,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import { DATA_DIR, sqlite } from '../db/connection.js';
 import { canAccessAll, HttpError, requireAuth, requirePermission, resolveAssignee } from '../middleware/auth.js';
-import { contractFilter, scopeOf } from '../services/clients/data-scope.js';
+import { contractFilter, scopeOf, viewerOf } from '../services/clients/data-scope.js';
 import { buildImportTemplateSheets, IMPORT_FIELDS, importTable, parseTable, suggestMapping } from '../services/clients/table-import.js';
 import { reversedContracts } from '../services/contracts/commissions.js';
 import { describeStatusFile, importStatuses, statusSources } from '../services/contracts/status-import.js';
@@ -53,7 +53,7 @@ const withContractTerms = (r: Record<string, unknown>) => ({
 
 ioRouter.get('/export/xlsx', async (req, res, next) => {
   try {
-    const user = req.user!;
+    const user = viewerOf(req);
     const all = canAccessAll(user);
     const agentClause = `WHERE ${all ? '1=1' : 'c.assigned_agent_id = ?'}${contractFilter(scopeOf(req))}`;
     const agentParams = all ? [] : [user.id];
@@ -168,7 +168,7 @@ ioRouter.post('/export/table', async (req, res) => {
 });
 
 ioRouter.get('/export/csv', (req, res) => {
-  const user = req.user!;
+  const user = viewerOf(req);
   const all = canAccessAll(user);
   const rows = withReversals(sqlite
     .prepare(
@@ -250,6 +250,7 @@ ioRouter.post('/import/status', memUpload.single('file'), countImport, async (re
       states: jsonObject(req.body?.states),
       dryRun: req.body?.dryRun === 'true',
       user: req.user!,
+      viewer: viewerOf(req),
       fileName: req.file.originalname.slice(0, 120)
     }));
   } catch (err) {
@@ -284,7 +285,7 @@ ioRouter.post('/import/table', memUpload.single('file'), countImport, async (req
     let mapping: Record<string, number>;
     try { mapping = JSON.parse(String(req.body?.mapping || '{}')); } catch { res.status(400).json({ error: 'Abbinamento colonne non valido' }); return; }
     const user = req.user!;
-    const agentId = resolveAssignee(user, req.body?.agentId);
+    const agentId = resolveAssignee(user, req.body?.agentId || viewerOf(req).id);
     const t = await parseTable(req.file.buffer, req.file.originalname, String(req.body?.sheet || ''));
     const summary = importTable(t, {
       mapping,

@@ -143,6 +143,7 @@ const MESSAGES: Record<string, string> = {
   'Partita IVA': 'VAT number',
   'Codice fiscale azienda': 'Company tax code',
   'Codice destinatario SDI': 'SDI recipient code',
+  'Selezione dell\'agente non valida': 'Agent selection not valid',
   'Codice ATECO': 'ATECO code',
   'Settore / attività merceologica': 'Sector / line of business',
   'Numero REA': 'REA number',

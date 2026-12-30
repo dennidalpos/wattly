@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Download, Paperclip, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { api, can } from '../../api/client';
+import { api, baseHeaders, can } from '../../api/client';
 import { SourceLink } from '../../components/records/SourceLink';
 import {
   Button,
@@ -688,7 +688,7 @@ export function EarningsRegisterPage() {
 
   const handleExportXlsx = async () => {
     try {
-      const res = await fetch(`/api/earnings/export/xlsx?${query}`, { credentials: 'same-origin' });
+      const res = await fetch(`/api/earnings/export/xlsx?${query}`, { credentials: 'same-origin', headers: baseHeaders(true) });
       if (!res.ok) {
         const body = await res.json().catch(() => ({})) as { error?: string };
         throw new Error(body.error || tr('Errore nell\'esportazione Excel'));

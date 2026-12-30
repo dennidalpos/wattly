@@ -1,6 +1,7 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { sqlite } from '../db/connection.js';
 import { assertClientAccess, can, HttpError, requireAuth, type AuthUser } from '../middleware/auth.js';
+import { mandateOwner } from '../services/clients/data-scope.js';
 import { affiliationKey } from '../services/suppliers/affiliations.js';
 import { getMandate, listMandates, type MandateRow } from '../services/suppliers/mandates.js';
 import { applyPlansToMissing, copyPlans, findPlan, getPlan, insertPlan, isLevelMissing, plansOfMandate, validatePlan } from '../services/contracts/mandate-plans.js';
@@ -22,13 +23,13 @@ function assertPlan(user: AuthUser, id: unknown) {
   if (!plan) throw new HttpError(404, 'Importo non trovato');
   return { plan, mandate: assertMandate(user, plan.mandateId) };
 }
-/** Mandati senza portale visibili all'utente. */
-function manualMandates(user: AuthUser): MandateRow[] {
-  return listMandates({ userId: can(user, 'mandates.manage') ? null : user.id }).filter((m) => !m.portalSync);
+/** Mandati senza portale dell'agente scelto in alto, o di tutti. */
+function manualMandates(req: Request): MandateRow[] {
+  return listMandates({ userId: mandateOwner(req) }).filter((m) => !m.portalSync);
 }
 
 commissionPlansRouter.get('/', (req, res) => {
-  const mandates = manualMandates(req.user!);
+  const mandates = manualMandates(req);
   const plans = mandates.flatMap((m) => plansOfMandate(m.id).map((p) => ({ ...p, mandateLabel: m.label, mandateCode: m.agentCode, affiliation: affiliationKey(m.agencyId), userId: m.userId, userName: m.userName })));
   res.json({
     plans,
@@ -83,7 +84,7 @@ commissionPlansRouter.post('/copy', (req, res) => {
 /** Applica i piani alle pratiche senza importo: un mandato, un'agenzia (`affiliation`), oppure tutti quelli visibili. `preview` conta senza scrivere. */
 commissionPlansRouter.post('/apply', (req, res) => {
   const b = req.body || {};
-  const mandates = b.mandateId ? [assertMandate(req.user!, b.mandateId)] : manualMandates(req.user!).filter((m) => !b.affiliation || affiliationKey(m.agencyId) === b.affiliation);
+  const mandates = b.mandateId ? [assertMandate(req.user!, b.mandateId)] : manualMandates(req).filter((m) => !b.affiliation || affiliationKey(m.agencyId) === b.affiliation);
   res.json(applyPlansToMissing(mandates, b.preview === true));
 });
 

@@ -3,6 +3,7 @@ import { sqlite } from '../db/connection.js';
 import { LIKE_TEXT, likeContains } from '../db/like.js';
 import { phoneMatch, splitPhones } from '../db/phone.js';
 import { canAccessAll, requireAuth } from '../middleware/auth.js';
+import { viewerOf } from '../services/clients/data-scope.js';
 import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow } from '../services/clients/address.js';
 
 /** Risultati per gruppo: bastano per riconoscere quello giusto, altrimenti si scrive una parola in più. */
@@ -39,7 +40,7 @@ searchRouter.get('/', (req, res) => {
   if (q.length < 2) { res.json({ clients: [], supplies: [], contracts: [] }); return; }
   const allWords = q.split(/\s+/);
   const words = allWords.slice(0, MAX_WORDS);
-  const user = req.user!;
+  const user = viewerOf(req);
   const all = canAccessAll(user);
   const scope = (alias: string) => (all ? '' : ` AND ${alias}.assigned_agent_id = ?`);
   const own = all ? [] : [user.id];

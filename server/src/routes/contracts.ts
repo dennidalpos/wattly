@@ -3,14 +3,14 @@ import { eq } from 'drizzle-orm';
 import { db, sqlite } from '../db/connection.js';
 import { LIKE_TEXT, likeContains } from '../db/like.js';
 import { contracts, mediaFiles, suppliers, supplyPoints, timelineEvents } from '../db/schema.js';
-import { assertClientAccess, assertSupplyPointOfClient, can, canAccessAll, HttpError, requireAuth } from '../middleware/auth.js';
+import { assertClientAccess, assertSupplyPointOfClient, canAccessAll, HttpError, requireAuth } from '../middleware/auth.js';
 import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow, supplyAddressParts } from '../services/clients/address.js';
 
 const DEFAULT_MANDATE_CHANNEL = 'Senza mandato';
 import { addMonthsIso } from '../../../shared/src/validators.js';
 import { evaluateSupplierRules, type SupplierRulesConfig } from '../../../shared/src/supplier-rules-engine.js';
 import { checkTerritorialSellability } from '../services/suppliers/territorial.js';
-import { contractFilter, contractOrigin, scopeOf } from '../services/clients/data-scope.js';
+import { contractFilter, contractOrigin, mandateOwner, scopeOf, viewerOf } from '../services/clients/data-scope.js';
 import { CONTACT_COLUMNS } from '../services/clients/client-contact.js';
 import { assertSupplierVisible } from '../services/modules/module-scope.js';
 import { hasRules, rulesFor, rulesLevel } from '../services/suppliers/affiliations.js';
@@ -48,7 +48,7 @@ export const contractsRouter = Router();
 contractsRouter.use(requireAuth);
 
 contractsRouter.get('/', (req, res) => {
-  const user = req.user!;
+  const user = viewerOf(req);
   const all = canAccessAll(user);
   const status = String(req.query.status || '').trim();
   const supplier = String(req.query.supplier || '').trim();
@@ -126,7 +126,7 @@ contractsRouter.get('/', (req, res) => {
 
   // Scadenze mostra anche i mandati e i loro documenti che finiscono
   const until = localDay(getSettings().expiryWarningDays);
-  const followed = can(user, 'mandates.manage') ? null : user.id;
+  const followed = mandateOwner(req);
   res.json({
     ...(onlySchedule ? { mandates: endingMandates(followed, until), recordFiles: endingRecordFiles(followed, until) } : {}),
     expiryWarningDays: getSettings().expiryWarningDays,

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { sqlite } from '../db/connection.js';
 import { canAccessAll, HttpError, requireAuth, type AuthUser } from '../middleware/auth.js';
+import { viewerOf } from '../services/clients/data-scope.js';
 import { formatAddress, inheritedAddressFrom, SUPPLY_ADDRESS_COLUMNS, supplyPartsFromRow, type AddressParts } from '../services/clients/address.js';
 import { knownPosition, locate, needsQuickUpdate, placeByHand, placeKey, placeOf, suggest } from '../services/clients/geocoding.js';
 
@@ -83,7 +84,7 @@ mapRouter.get('/saved', (req, res) => {
 mapRouter.get('/supplies', (req, res) => {
   const places = new Map<string, Row & { supplies: unknown[] }>();
   let withoutAddress = 0;
-  for (const { row: r, address } of supplies(req.user!)) {
+  for (const { row: r, address } of supplies(viewerOf(req))) {
     const place = placeOf(address);
     if (!place) { withoutAddress++; continue; }
     const key = placeKey(place);

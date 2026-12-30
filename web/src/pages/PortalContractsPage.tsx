@@ -11,6 +11,7 @@ import { statusLabel } from '../components/records/StatusBadge';
 
 type PortalCol = 'cliente' | 'agenzia' | 'gestore' | 'offerta' | 'podPdr' | 'dataContratto' | 'stato' | 'esito' | 'provvigione' | 'agente';
 import { useAuth } from '../context/AuthContext';
+import { useAgentView } from '../context/AgentViewContext';
 import { fmtDate, fmtDateTime, fmtEuro, usePortal } from '../context/PortalContext';
 import { fmtDayOf } from '../lib/format';
 import { ReversalNotice } from '../components/records/ReversalNotice';
@@ -153,7 +154,8 @@ export function PortalContractsPage() {
   const [retry, setRetry] = useState(0);
   const [answering, setAnswering] = useState(false);
   const toast = useToast();
-  const showAgent = can(user, 'clients.all');
+  const { narrowed } = useAgentView();
+  const showAgent = can(user, 'clients.all') && !narrowed;
 
   useEffect(() => {
     let stale = false;

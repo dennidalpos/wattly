@@ -7,7 +7,8 @@ import { eq } from 'drizzle-orm';
 import { db, sqlite, TEMPLATES_DIR, UPLOADS_DIR } from '../db/connection.js';
 import { LIKE_TEXT, likeContains } from '../db/like.js';
 import { clients, contracts, mediaFiles, pdfTemplateSettings, supplyPoints, timelineEvents, users } from '../db/schema.js';
-import { assertClientAccess, assertContractOfClient, canAccessAll, requireAuth, requirePermission } from '../middleware/auth.js';
+import { assertClientAccess, assertContractOfClient, canAccessAll, requireAuth, requirePermission, resolveAssignee } from '../middleware/auth.js';
+import { viewerOf } from '../services/clients/data-scope.js';
 import { extractPdfFormFields, fillPdfTemplateBytes } from '../../../shared/src/pdf-filler.js';
 import { computePdfValidationState, normIt } from '../../../shared/src/validators.js';
 // @ts-expect-error ESM mjs module
@@ -369,7 +370,7 @@ pdfFormsRouter.post('/import', pdfMemUpload.single('file'), async (req, res, nex
         .insert(clients)
         .values({
           ...insertData,
-          assignedAgentId: req.user!.id,
+          assignedAgentId: resolveAssignee(req.user!, viewerOf(req).id),
           createdAt: now,
           updatedAt: now
         } as typeof clients.$inferInsert)

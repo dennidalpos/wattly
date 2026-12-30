@@ -178,6 +178,12 @@ An older version does not open data already moved to a newer one: it stops witho
    are in `data/uploads/_eliminati`: to open them from the records that came back, move them by hand to the same folder of `data/uploads`.
 4. Put the earlier version back and start it. The new one would update the data again.
 
+### Data of one agent or of everyone
+
+Users who can see all clients (Administrator, back office) start from **only their own data**. From the selector at the top they pick an active agent or **All agents**: lists, totals, search, map, mandates,
+earnings and exports follow the choice. With an agent picked, a notice says so: records can be edited, new clients go to that agent, and the activity log keeps the name of whoever wrote. Every sign-in starts from your own data again.
+Clients of a deactivated user are visible with *All agents*.
+
 ### Expiry notices by email
 
 In **Settings → Company → Email notices**, off until you turn them on. Enter your mailbox (SMTP server, port, encryption, user, password, sender) and send a test.

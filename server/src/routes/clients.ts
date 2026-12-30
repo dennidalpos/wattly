@@ -12,7 +12,7 @@ import {
 import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow } from '../services/clients/address.js';
 import { CONTACT_COLUMNS } from '../services/clients/client-contact.js';
 import { contactWarnings } from '../services/clients/shared-contacts.js';
-import { contractOrigin } from '../services/clients/data-scope.js';
+import { contractOrigin, viewerOf } from '../services/clients/data-scope.js';
 import { moveClient, reassignClient } from '../services/clients/portfolio.js';
 import { setAsideFiles, storedFilesOf } from '../services/files/removed-files.js';
 import { CLIENT_TO_COMPLETE } from '../../../shared/src/missing-data.js';
@@ -95,7 +95,7 @@ export function pickClientFields(b: Record<string, unknown>, isCreate = false) {
 }
 
 clientsRouter.get('/', (req, res) => {
-  const user = req.user!;
+  const user = viewerOf(req);
   const all = canAccessAll(user);
   const q = String(req.query.q || '').trim().toLowerCase();
   const type = String(req.query.type || '').trim();
@@ -168,7 +168,7 @@ clientsRouter.post('/', async (req, res, next) => {
     const user = req.user!;
     const b = req.body || {};
     const now = new Date().toISOString();
-    const assignedAgentId = resolveAssignee(user, b.assignedAgentId);
+    const assignedAgentId = resolveAssignee(user, b.assignedAgentId || viewerOf(req).id);
 
     const fields = normalizeClientFields(pickClientFields(b, true));
     checkClientIdentity(fields, { user });

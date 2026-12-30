@@ -3,6 +3,7 @@ import { asc, eq, sql } from 'drizzle-orm';
 import { db, inTransaction, sqlite } from '../db/connection.js';
 import { suppliers } from '../db/schema.js';
 import { can, canAccessAll, HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
+import { mandateOwner, viewerOf } from '../services/clients/data-scope.js';
 import { checkTerritorialSellability } from '../services/suppliers/territorial.js';
 import { MANDATE_TO_CONFIGURE, ruleSourcesInfo, supplierMandates, territorialSources, UNUSED_SUPPLIERS } from '../services/suppliers/supplier-info.js';
 import { affiliationKey, agencyOfKey, agentAffiliations, assertRulesVersion, hasRules, isPlaceholder, mergeDifferences, rulesFor, rulesLevel, rulesVersion, saveDifferences, savedDifferences, visibleAffiliations, zoneAffiliations } from '../services/suppliers/affiliations.js';
@@ -24,7 +25,8 @@ suppliersRouter.use(requireAuth);
 suppliersRouter.get('/', async (req, res, next) => {
   try {
     const user = req.user!;
-    const all = canAccessAll(user);
+    const viewer = viewerOf(req);
+    const all = canAccessAll(viewer);
     const list = await db.select().from(suppliers).where(sql.raw(visibleSupplier('suppliers'))).orderBy(asc(suppliers.priorityRank));
 
     const statsRows = sqlite
@@ -36,7 +38,7 @@ suppliersRouter.get('/', async (req, res, next) => {
          ${all ? '' : 'WHERE assigned_agent_id = ?'}
          GROUP BY supplier_id, supplier_name`
       )
-      .all(...(all ? [] : [user.id])) as Array<{
+      .all(...(all ? [] : [viewer.id])) as Array<{
       supplier_id: number | null;
       supplier_name: string;
       total: number;
@@ -67,7 +69,7 @@ suppliersRouter.get('/', async (req, res, next) => {
     const cteMap = new Map(cteRows.map((r) => [r.slug, { expiring: Number(r.expiring || 0), total: Number(r.total || 0) }]));
 
     // Stato del mandato dai mandati registrati: tutti per chi li gestisce, solo i propri per gli altri
-    const mandates = supplierMandates(can(user, 'mandates.manage') ? null : user.id);
+    const mandates = supplierMandates(mandateOwner(req));
     const territorial = territorialSources();
     const origins = can(user, 'suppliers.manage') ? rulesOrigins(activeModules) : null;
     const unused = new Set(can(user, 'suppliers.manage') ? (sqlite.prepare(UNUSED_SUPPLIERS).all() as Array<{ id: number }>).map((s) => s.id) : []);

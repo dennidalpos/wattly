@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Download, Upload } from 'lucide-react';
 import { api, ApiError, can } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import { useAgentView } from '../../context/AgentViewContext';
 import { useDownload } from '../files/useDownload';
 import { useConfirm } from '../ui/ConfirmDialog';
 import { Notice, Checkbox, Button, buttonClass, Field, Select, useFormSnapshot, CardHeader, cardClass } from '../ui';
@@ -33,6 +34,7 @@ export function TableImportPanel() {
   const confirm = useConfirm();
   const download = useDownload();
   const canAll = can(user, 'clients.all');
+  const { ownerId } = useAgentView();
   const [file, setFile] = useState<File | null>(null);
   const [cols, setCols] = useState<Columns | null>(null);
   /** Foglio predefinito che non si legge: si mostrano i fogli del file per sceglierne un altro */
@@ -41,7 +43,7 @@ export function TableImportPanel() {
   const [templateMatched, setTemplateMatched] = useState(false);
   const [showMapping, setShowMapping] = useState(true);
   const [users, setUsers] = useState<UserOpt[]>([]);
-  const [agentId, setAgentId] = useState<string>(user ? String(user.id) : '');
+  const [agentId, setAgentId] = useState<string>(user ? String(ownerId || user.id) : '');
   const [mandates, setMandates] = useState<MandateOpt[]>([]);
   const [mandateId, setMandateId] = useState('');
   const [mergeExisting, setMergeExisting] = useState(true);

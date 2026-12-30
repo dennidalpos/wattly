@@ -4,6 +4,7 @@ import { ArrowLeft, FileUp, Loader2, Plus, Save, Trash2 } from 'lucide-react';
 import { AddressSearch } from '../components/address/AddressSearch';
 import { api, ApiError, can } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useAgentView } from '../context/AgentViewContext';
 import { missingClient, type MissingKey } from '@shared/missing-data';
 import { validateCF, validateIBAN, validatePIVA } from '@shared/validators';
 import { missingLabels, useConfirmMissing } from '../components/records/useConfirmMissing';
@@ -83,6 +84,7 @@ export function NewClientFromDocPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const canAll = can(user, 'clients.all');
+  const { other } = useAgentView();
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   /** Perché l'anteprima non si vede: formato che il browser non disegna, o foto HEIC che il server non converte. */
@@ -472,7 +474,7 @@ export function NewClientFromDocPage() {
             <div className="flex flex-wrap items-center justify-end gap-3">
               {canAll && agents.length > 0 && (
                 <Select aria-label={tr('Agente')} value={agentId} onChange={(e) => setAgentId(e.target.value)} className="w-auto">
-                  <option value="">{tr('Assegna a me')}</option>
+                  <option value="">{other ? tr('Assegna a {{name}}', { name: other.fullName }) : tr('Assegna a me')}</option>
                   {agents.map((a) => <option key={a.id} value={a.id}>{a.fullName} ({a.role})</option>)}
                 </Select>
               )}

@@ -26,6 +26,25 @@ export function parseScope(value: string | undefined): Scope {
 }
 export const scopeOf = (req: Request): Scope => parseScope(req.get('X-Wattly-Scope'));
 
+/**
+ * Di chi sono i dati da elencare e sommare. Chi ha il permesso su tutti i clienti sceglie in alto un agente (se stesso, entrando): la pagina ne manda
+ * l'id in X-Wattly-Agent e qui l'utente diventa quell'agente, che vede solo il suo. Senza intestazione, o con «all», tutti. Serve solo a elenchi,
+ * totali, ricerca ed esportazioni: permessi, singole schede e firma nel registro restano di `req.user`.
+ */
+export function viewerOf(req: Request): AuthUser {
+  const user = req.user!;
+  const chosen = (req.get('X-Wattly-Agent') || '').trim();
+  if (!chosen || chosen === 'all' || !canAccessAll(user)) return user;
+  if (!/^[1-9]\d{0,9}$/.test(chosen)) throw new HttpError(400, 'Selezione dell\'agente non valida');
+  return { ...user, id: Number(chosen), permissions: user.permissions.filter((p) => p !== 'clients.all' && p !== 'mandates.manage') };
+}
+/** Di chi sono i mandati e i piani da elencare; null = di tutti. Quelli di un collega li vede solo chi gestisce i mandati. */
+export function mandateOwner(req: Request): number | null {
+  if (!can(req.user, 'mandates.manage')) return req.user!.id;
+  const viewer = viewerOf(req);
+  return can(viewer, 'mandates.manage') ? null : viewer.id;
+}
+
 const mandateKey = (id: string) => `(SELECT CASE WHEN sm.agency_id IS NOT NULL THEN 'a:' || sm.agency_id WHEN sm.supplier_id IS NOT NULL THEN '${DIRECT}' END FROM agent_mandates sm WHERE sm.id = ${id})`;
 /** Agenzia di un portale. Se più agenzie lo usano, la prima attiva: la stessa regola di ensurePortalMandate. */
 const portalAgency = (id: string) => `(SELECT sa.id FROM agencies sa WHERE sa.portal_id = ${id} ORDER BY sa.active DESC, sa.id LIMIT 1)`;

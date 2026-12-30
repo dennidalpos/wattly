@@ -94,11 +94,15 @@ async function errorOf(res: Response, fallback: string): Promise<ApiError> {
 /** Portale o mandato scelto nella barra in alto, inviato con ogni richiesta: lo usa solo chi mostra pratiche, provvigioni e moduli. */
 let dataScope = '';
 export function setDataScope(scope: string): void { dataScope = scope; }
+/** Di chi sono i dati da mostrare, per chi può vedere quelli di tutti: l'id di un utente o «all» (`AgentViewContext`). */
+let dataAgent = '';
+export function setDataAgent(agent: string): void { dataAgent = agent; }
 /** Intestazioni di ogni richiesta: chi usa `request` da sé le mette tutte, altrimenti salverebbe anche su dati ripristinati nel frattempo. */
 export const baseHeaders = (isFormData = false): Record<string, string> => ({
   'X-Wattly-Lang': lang,
   ...(dataId ? { 'X-Wattly-Data': dataId } : {}),
   ...(dataScope ? { 'X-Wattly-Scope': dataScope } : {}),
+  ...(dataAgent ? { 'X-Wattly-Agent': dataAgent } : {}),
   ...(isFormData ? {} : { 'Content-Type': 'application/json' })
 });
 

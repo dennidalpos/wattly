@@ -7,6 +7,9 @@ const ROLE_LABEL: Record<string, string> = { agent: tr('Agente'), backoffice: tr
 export const LAST_LOGIN_KEY = 'wattly.lastLogin';
 /** Pagina iniziale scelta in Preferenze: si apre una volta per sessione del browser, entrando da "/". */
 export const START_DONE_KEY = 'wattly.startPageDone';
+/** Agente di cui si vedono i dati (`AgentViewContext`): a ogni accesso si riparte dai propri. */
+export const AGENT_VIEW_KEY = 'wattly.agentView';
+function forgetAgentView(): void { try { sessionStorage.removeItem(AGENT_VIEW_KEY); } catch { /* non disponibile */ } }
 
 function rememberLastLogin(value: string): void {
   const clean = value.trim();
@@ -100,6 +103,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify({ login: loginName, password })
     });
     rememberLastLogin(data.user.username || loginName);
+    forgetAgentView();
     // Pagina rimasta aperta durante un ripristino: riparte con i dati di adesso, altrimenti non potrebbe salvare
     if (dataRestored()) { window.location.reload(); return; }
     setUser(data.user);
@@ -107,6 +111,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const enter = (u: UserInfo) => {
     rememberLastLogin(u.username || u.email || '');
+    forgetAgentView();
     setUser(u);
     void loadOrg();
   };
@@ -114,6 +119,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = async () => {
     await api('/api/auth/logout', { method: 'POST' });
     try { sessionStorage.removeItem(START_DONE_KEY); } catch { /* non disponibile */ }
+    forgetAgentView();
     setUser(null);
   };
 

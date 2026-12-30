@@ -184,7 +184,7 @@ interface StatusOutcome {
 }
 interface StatusSummary { rows: number; updated: number; statusChanges: number; kept: number; unchanged: number; skipped: number; outcomes: StatusOutcome[] }
 
-interface StatusImportOptions { affiliation: string; mapping: Record<string, number>; states: Record<string, unknown>; dryRun: boolean; user: AuthUser; fileName: string }
+interface StatusImportOptions { affiliation: string; mapping: Record<string, number>; states: Record<string, unknown>; dryRun: boolean; user: AuthUser; /** Di chi sono le pratiche da aggiornare (`viewerOf`); senza, quelle che vede chi carica il file */ viewer?: AuthUser; fileName: string }
 
 const compact = (v: string | null) => (v || '').toUpperCase().replace(/\s/g, '');
 const supplyKey = (v: string | null) => readSupplyCode(v || '') || compact(v);
@@ -236,7 +236,8 @@ export function importStatuses(table: ParsedTable, o: StatusImportOptions): Stat
   });
 
   // Solo il portafoglio dell'utente: una pratica di un altro agente è come se non ci fosse
-  const all = canAccessAll(o.user);
+  const viewer = o.viewer ?? o.user;
+  const all = canAccessAll(viewer);
   const contracts = (sqlite.prepare(
     `SELECT c.id, c.client_id as clientId, c.supply_point_id as supplyPointId, c.supplier_id as supplierId, c.supplier_name as supplierName, c.offer_name as offerName, c.commodity,
        c.operation_type as operationType, c.sign_date as signDate, c.duration_months as durationMonths, c.is_indefinite as isIndefinite,
@@ -244,7 +245,7 @@ export function importStatuses(table: ParsedTable, o: StatusImportOptions): Stat
        cl.display_name as client, cl.codice_fiscale as cf, cl.partita_iva as piva, cl.cf_azienda as companyCf, cl.rapp_cf as ownerCf
      FROM contracts c JOIN clients cl ON cl.id = c.client_id LEFT JOIN supply_points sp ON sp.id = c.supply_point_id
      ${all ? '' : 'WHERE cl.assigned_agent_id = ?'} ORDER BY c.id`
-  ).all(...(all ? [] : [o.user.id])) as unknown as Contract[]).map((c): Contract => ({
+  ).all(...(all ? [] : [viewer.id])) as unknown as Contract[]).map((c): Contract => ({
     ...c, supplierId: c.supplierId ?? supplierIdOf(c.supplierName), code: compact(c.crmContractCode as string | null), pod: supplyKey(c.podText),
     tax: [c.cf, c.piva, c.companyCf, c.ownerCf].map(compact).filter(Boolean)
   }));

@@ -196,6 +196,20 @@ try {
   await A.call('POST', '/api/users', { profileUnlocked: true, username: 'gestore', password: 'AgenteProva2027', fullName: 'Gestore Prova', roleId: managers.id });
   await session(srv.base, 'UiTest/1.0').login('gestore', 'AgenteProva2027', PASSWORD);
   browser = await openBrowser();
+  // Chi può vedere i dati di tutti entra vedendo i propri (agent_view_e2e.mjs): qui si guardano sempre quelli di tutti
+  const plain = { ...browser };
+  browser.newPage = async (...size) => {
+    const page = await plain.newPage(...size);
+    const own = { ...page };
+    page.signIn = async (...who) => {
+      await own.signIn(...who);
+      if (!(await page.eval("!!(__t.button('Dati mostrati: ') || __t.button('Data shown: '))"))) return;
+      await page.eval("fetch('/api/auth/me').then((r) => r.json()).then((r) => { sessionStorage.setItem('wattly.agentView', JSON.stringify({ user: r.user.id, id: 0, name: '' })); return true; })");
+      await page.reload();
+      await page.settled();
+    };
+    return page;
+  };
   const contracts = async () => (await A.call('GET', '/api/contracts')).body.contracts;
 
   const allPages = [...PAGES, ...PARTS, ...['', '/utenze', '/pratiche', '/cronologia', '/allegati'].map((t) => `/clienti/${clients[0].id}${t}`)];

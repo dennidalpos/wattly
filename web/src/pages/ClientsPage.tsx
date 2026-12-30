@@ -14,6 +14,7 @@ import { consentOf, ContactBar, EmailLink, PhoneLinks } from '../components/reco
 import { callNumber } from '@shared/contact';
 import { ColumnPicker } from '../components/ui/ColumnPicker';
 import { useAuth } from '../context/AuthContext';
+import { useAgentView } from '../context/AgentViewContext';
 import { useDownload } from '../components/files/useDownload';
 import { Button, buttonClass, DataTable, TableExport, DateText, EmptyState, Field, fieldErrorClass, FilterBar, Input, LoadError, Menu, MenuItem, Select, SidePanel, useAllowLeave, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
 import { EXAMPLE } from '../lib/examples';
@@ -80,7 +81,9 @@ export function ClientsPage() {
   const [clients, setClients] = useState<ClientListRow[]>([]);
   const [q, setQ] = useState('');
   const [type, setType] = useRememberedFilter('clients.type');
-  const [agentFilter, setAgentFilter] = useRememberedFilter('clients.agent');
+  const { narrowed } = useAgentView();
+  const [savedAgent, setAgentFilter] = useRememberedFilter('clients.agent');
+  const agentFilter = narrowed ? '' : savedAgent;
   const [expiryFilter, setExpiryFilter] = useRememberedFilter('clients.expiry');
   const [warnDays, setWarnDays] = useState(120);
   const [loading, setLoading] = useState(true);
@@ -192,8 +195,8 @@ export function ClientsPage() {
       }
     },
     { key: 'docScadenza', label: tr('Scad. documento'), defaultVisible: false, className: 'whitespace-nowrap', sortValue: (c) => c.docScadenza || '', render: (c) => <DateText value={c.docScadenza} relative warnDays={30} /> },
-    { key: 'agentName', card: 'inline', label: tr('Agente'), defaultVisible: can(user, 'clients.all'), className: 'text-slate-600', sortValue: (c) => c.agentName || '', render: (c) => c.agentName || '—' }
-  ], [user, warnDays]);
+    { key: 'agentName', card: 'inline', label: tr('Agente'), defaultVisible: can(user, 'clients.all') && !narrowed, className: 'text-slate-600', sortValue: (c) => c.agentName || '', render: (c) => c.agentName || '—' }
+  ], [user, narrowed, warnDays]);
   const table = useDataTable({ rows: filteredClients, columns, rowKey: (c) => c.id, persistKey: 'clients', defaultSort: { key: 'displayName' } });
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -250,7 +253,7 @@ export function ClientsPage() {
         { value: 'no_sp', label: tr('Senza forniture POD/PDR') }
       ]
     },
-    ...(can(user, 'clients.all')
+    ...(can(user, 'clients.all') && !narrowed
       ? [{ key: 'agent', label: tr('Agente'), value: agentFilter, onChange: setAgentFilter, allLabel: tr('Tutti gli agenti'), primary: true, options: agentsList.map((a) => ({ value: a, label: a })) }]
       : [])
   ];

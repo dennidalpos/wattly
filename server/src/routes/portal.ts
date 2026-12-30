@@ -14,7 +14,7 @@ import { getAccount, getPortal, lastRun, LINK_ONLY, listPortals, loginSite } fro
 import { nextRunFor, scheduleOf } from '../services/portals/portal-schedule.js';
 import { ensurePortalMandate } from '../services/suppliers/mandates.js';
 import { commissionFilter, commissionRows, heldRows, koToHandle, portalTotals } from '../services/contracts/commissions.js';
-import { listedPortalRow, portalHasAccount, portalHasAgency, portalRowAgency, portalRowFilter, portalRowOrigin, scopeOf, visibleClient, visibleContract } from '../services/clients/data-scope.js';
+import { listedPortalRow, portalHasAccount, portalHasAgency, portalRowAgency, portalRowFilter, portalRowOrigin, scopeOf, viewerOf, visibleClient, visibleContract } from '../services/clients/data-scope.js';
 import { assertPortalVisible, visiblePortal } from '../services/modules/module-scope.js';
 import { portalPlansOf } from '../services/portals/portal-plans.js';
 import { fileInside, sendStoredFile } from '../services/files/stored-files.js';
@@ -176,7 +176,7 @@ const toCheck = (user: AuthUser) => `pc.contract_id IS NULL AND EXISTS (SELECT 1
  * `gestire` sono le KO che Oggi e il menu contano e che aprono qui: solo le recenti, storni senza pratica compresi (`koToHandle`).
  */
 portalRouter.get('/contracts', (req, res) => {
-  const user = req.user!;
+  const user = viewerOf(req);
   const all = canAccessAll(user);
   const where: string[] = [req.query.includePay === '1' ? '1=1' : 'NOT portal_is_pay(pc.tipologia)'];
   const params: Array<string | number> = [];
@@ -293,7 +293,7 @@ portalRouter.post('/contracts/:id/check', (req, res) => {
 // ---------------- Provvigioni ----------------
 
 portalRouter.get('/commissions', (req, res) => {
-  const user = req.user!;
+  const user = viewerOf(req);
   const all = canAccessAll(user);
   const agent = Number(req.query.agentId);
   const chosen = scopeOf(req);

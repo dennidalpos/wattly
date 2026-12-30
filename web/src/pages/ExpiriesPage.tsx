@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { RotateCcw } from 'lucide-react';
 import { api, can } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useAgentView } from '../context/AgentViewContext';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { consentOf, ContactBar } from '../components/records/ContactLinks';
 import { ColumnPicker } from '../components/ui/ColumnPicker';
@@ -53,7 +54,9 @@ export function ExpiriesPage() {
   const [fromLink] = useState(asked ? '' : null);
   const [supplier, setSupplier] = useRememberedFilter('expiries.supplier', fromLink);
   const [commodity, setCommodity] = useRememberedFilter('expiries.commodity', fromLink);
-  const [agent, setAgent] = useRememberedFilter('expiries.agent', fromLink);
+  const { narrowed } = useAgentView();
+  const [savedAgent, setAgent] = useRememberedFilter('expiries.agent', fromLink);
+  const agent = narrowed ? '' : savedAgent;
 
   const load = async () => {
     try {
@@ -75,7 +78,7 @@ export function ExpiriesPage() {
   const filters: FilterDef[] = [
     { key: 'supplier', label: tr('Fornitore'), value: supplier, onChange: setSupplier, allLabel: tr('Tutti i fornitori'), primary: true, options: names((c) => c.supplierName) },
     { key: 'commodity', label: tr('Fornitura'), value: commodity, onChange: setCommodity, allLabel: tr('Luce + Gas + Dual'), primary: true, options: [{ value: 'LUCE', label: tr('Solo LUCE') }, { value: 'GAS', label: tr('Solo GAS') }, { value: 'DUAL', label: tr('Solo DUAL') }] },
-    ...(can(user, 'clients.all') || agent ? [{ key: 'agent', label: tr('Agente'), value: agent, onChange: setAgent, allLabel: tr('Tutti gli agenti'), options: names((c) => c.agentName) }] : [])
+    ...((can(user, 'clients.all') && !narrowed) || agent ? [{ key: 'agent', label: tr('Agente'), value: agent, onChange: setAgent, allLabel: tr('Tutti gli agenti'), options: names((c) => c.agentName) }] : [])
   ];
 
   const found = useMemo(() => {

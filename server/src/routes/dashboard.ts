@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import { CONTACT_COLUMNS, contactColumns } from '../services/clients/client-contact.js';
 import { sqlite } from '../db/connection.js';
-import { can, canAccessAll, requireAuth, type AuthUser } from '../middleware/auth.js';
+import { canAccessAll, requireAuth, type AuthUser } from '../middleware/auth.js';
 import { listMandates } from '../services/suppliers/mandates.js';
 import { endingMandates, endingRecordFiles } from '../services/suppliers/supplier-info.js';
 import { getSettings } from '../services/system/settings.js';
-import { affiliationChoices, contractFilter, contractOrigin, documentFilter, listedPortalRow, portalRowFilter, portalRowOrigin, scopeOf, visibleClient, visibleContract, type Scope } from '../services/clients/data-scope.js';
+import { affiliationChoices, contractFilter, contractOrigin, documentFilter, listedPortalRow, mandateOwner, portalRowFilter, portalRowOrigin, scopeOf, visibleClient, viewerOf, visibleContract, type Scope } from '../services/clients/data-scope.js';
 import { availableDocument, visibleDocument } from '../services/modules/module-scope.js';
 import { issueGroups } from '../services/clients/issues.js';
 import { affiliationFigures, heldRows, koToHandle } from '../services/contracts/commissions.js';
@@ -17,7 +17,7 @@ dashboardRouter.use(requireAuth);
 
 /** Provvigioni → Riepilogo: le cifre di ogni provenienza, divise per mandato e per fornitore. Con una scelta in alto resta solo quella, e il totale è il suo. */
 dashboardRouter.get('/', (req, res) => {
-  const user = req.user!;
+  const user = viewerOf(req);
   const all = canAccessAll(user);
   const scope = scopeOf(req);
   const figures = affiliationFigures(all ? null : user.id);
@@ -93,8 +93,8 @@ export function toHandle(user: AuthUser, scope: Scope) {
 
 /** Contatori del menu: gli stessi numeri di Oggi. */
 dashboardRouter.get('/counts', (req, res) => {
-  const { ko, koOnPortal, koReversals, expiringCount } = toHandle(req.user!, scopeOf(req));
-  const toFix = issueGroups(req.user!, scopeOf(req)).filter((g) => g.level === 'correggere' && !g.accepted).length;
+  const { ko, koOnPortal, koReversals, expiringCount } = toHandle(viewerOf(req), scopeOf(req));
+  const toFix = issueGroups(viewerOf(req), scopeOf(req)).filter((g) => g.level === 'correggere' && !g.accepted).length;
   res.json({ expiring: expiringCount, ko: ko.length, koOnPortal, koReversals, toFix });
 });
 
@@ -102,7 +102,7 @@ dashboardRouter.get('/counts', (req, res) => {
  * "Oggi": solo ciò su cui l'agente deve agire, in ordine di urgenza.
  */
 dashboardRouter.get('/today', (req, res) => {
-  const user = req.user!;
+  const user = viewerOf(req);
   const all = canAccessAll(user);
   const settings = getSettings();
   const today = localDay();
@@ -172,7 +172,7 @@ dashboardRouter.get('/today', (req, res) => {
     docs,
     openOnPortal: open.n,
     cteExpiring: cte.n,
-    mandates: endingMandates(can(user, 'mandates.manage') ? null : user.id, horizon),
-    recordFiles: endingRecordFiles(can(user, 'mandates.manage') ? null : user.id, horizon)
+    mandates: endingMandates(mandateOwner(req), horizon),
+    recordFiles: endingRecordFiles(mandateOwner(req), horizon)
   });
 });

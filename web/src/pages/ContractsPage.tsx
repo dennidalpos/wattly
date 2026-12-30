@@ -10,6 +10,7 @@ import { ColumnPicker } from '../components/ui/ColumnPicker';
 import { HubHeader } from '../components/layout/TabHub';
 import { useConfirm } from '../components/ui/ConfirmDialog';
 import { useAuth } from '../context/AuthContext';
+import { useAgentView } from '../context/AgentViewContext';
 import { Button, buttonClass, DataTable, TableExport, EmptyState, FilterBar, LoadError, Select, useDataTable, useToast, type FilterDef, cardClass } from '../components/ui';
 import { contractColumns, ContractEditPanel, NO_MANDATE, type ContractRow } from './contracts/shared';
 import { countContracts } from '../lib/format';
@@ -40,7 +41,9 @@ export function ContractsPage() {
   const [supplierFilter, setSupplierFilter] = useRememberedFilter('contracts.supplier', linked());
   const [priceTypeFilter, setPriceTypeFilter] = useRememberedFilter('contracts.priceType', linked());
   const [operationFilter, setOperationFilter] = useRememberedFilter('contracts.operation', linked());
-  const [agentFilter, setAgentFilter] = useRememberedFilter('contracts.agent', linked());
+  const { narrowed } = useAgentView();
+  const [savedAgent, setAgentFilter] = useRememberedFilter('contracts.agent', linked());
+  const agentFilter = narrowed ? '' : savedAgent;
   const [savedChannel, setChannelFilter] = useRememberedFilter('contracts.channel', linked('canale'));
   const channelFilter = isNoMandate(savedChannel) ? NO_MANDATE : savedChannel;
   const [warnDays, setWarnDays] = useState(120);
@@ -131,7 +134,7 @@ export function ContractsPage() {
       key: 'channel', label: tr('Mandato / canale'), value: channelFilter, onChange: setChannelFilter, allLabel: tr('Tutti i mandati / canali'),
       options: [{ value: NO_MANDATE, label: tr('Senza mandato collegato') }, ...channelOptions.map((a) => ({ value: a, label: channelLabel(a) }))]
     },
-    { key: 'agent', label: tr('Agente'), value: agentFilter, onChange: setAgentFilter, allLabel: tr('Tutti gli agenti'), options: names(agentOptions) }
+    ...(narrowed ? [] : [{ key: 'agent', label: tr('Agente'), value: agentFilter, onChange: setAgentFilter, allLabel: tr('Tutti gli agenti'), options: names(agentOptions) }])
   ];
   const resetFilters = () => {
     setQ(''); setModeFilter(''); setStatus(''); setCommodity('');
@@ -156,7 +159,7 @@ export function ContractsPage() {
   // Solo le pratiche selezionate ancora visibili con i filtri correnti
   const visibleIds = useMemo(() => sorted.map((c) => c.id), [sorted]);
   const selectedVisible = useMemo(() => visibleIds.filter((id) => selected.has(id)), [visibleIds, selected]);
-  const mandateText = (m: MandateOption) => `${canAll && m.userName ? `${m.userName} · ` : ''}${m.label}${m.status !== 'ATTIVO' ? ` (${m.status.toLowerCase()})` : ''}`;
+  const mandateText = (m: MandateOption) => `${canAll && !narrowed && m.userName ? `${m.userName} · ` : ''}${m.label}${m.status !== 'ATTIVO' ? ` (${m.status.toLowerCase()})` : ''}`;
 
   const runBulk = async (unlink: boolean) => {
     const ids = selectedVisible;

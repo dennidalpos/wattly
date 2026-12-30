@@ -23,6 +23,7 @@ import { AddressMapProvider } from './components/address/AddressMap';
 import { ConfirmProvider } from './components/ui/ConfirmDialog';
 import { ErrorBoundary } from './components/layout/ErrorBoundary';
 import { GlobalSearch, useSearchShortcut, type PageLink } from './components/layout/GlobalSearch';
+import { AgentViewNotice, AgentViewProvider, useAgentView } from './context/AgentViewContext';
 import { ScopeNotice, ScopeProvider, useScope } from './context/ScopeContext';
 import { MenuCount, MenuCountsProvider } from './context/MenuCounts';
 import { PageSkeleton, ToastProvider, UnsavedChangesProvider, useGuardedLink } from './components/ui';
@@ -83,7 +84,8 @@ function Frame({ user }: { user: UserInfo }) {
   ];
 
   return (
-    <ScopeProvider>
+    <AgentViewProvider key={user.id} user={user}>
+    <AgentScope>
     <MenuCountsProvider>
       <UiPrefsEffects sections={sections} />
       <IdleDimmer />
@@ -174,15 +176,22 @@ function Frame({ user }: { user: UserInfo }) {
         </div>
       </div>
     </MenuCountsProvider>
-    </ScopeProvider>
+    </AgentScope>
+    </AgentViewProvider>
   );
+}
+
+/** Cambiando agente riparte tutto: mandati tra cui scegliere, contatori del menu e pagina. */
+function AgentScope({ children }: { children: React.ReactNode }) {
+  const { view } = useAgentView();
+  return <ScopeProvider key={view}>{children}</ScopeProvider>;
 }
 
 /** Cambiando portale o mandato la pagina riparte, così tutti i suoi dati seguono la scelta. */
 function ScopedPages({ children }: { children: React.ReactNode }) {
   const { scope } = useScope();
   const { pathname } = useLocation();
-  return <><ScopeNotice pathname={pathname} /><React.Fragment key={scope}>{children}</React.Fragment></>;
+  return <><AgentViewNotice pathname={pathname} /><ScopeNotice pathname={pathname} /><React.Fragment key={scope}>{children}</React.Fragment></>;
 }
 
 /** Area del contenuto, larga quanto scelto in Preferenze. */

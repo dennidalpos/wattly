@@ -9,6 +9,7 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import multer from 'multer';
 import { sqlite, UPLOADS_DIR } from '../db/connection.js';
 import { can, HttpError, requireAuth } from '../middleware/auth.js';
+import { viewerOf } from '../services/clients/data-scope.js';
 import { contentDisposition, safeFileType } from '../middleware/security.js';
 import { setAsideFiles } from '../services/files/removed-files.js';
 import { resolveStoredFile, sendStoredFile } from '../services/files/stored-files.js';
@@ -32,9 +33,8 @@ const ALLOWED_EXTS = new Set(['.pdf', '.jpg', '.jpeg', '.png', '.webp', '.doc', 
 
 function resolveTargetUserId(req: Request, rawId?: unknown): number {
   const user = req.user!;
-  const param = rawId ?? req.query.userId;
-  if (param === undefined || param === null || String(param).trim() === '') return user.id;
-  const targetId = Number(param);
+  // Senza una scelta nella pagina vale l'agente scelto in alto
+  const targetId = Number(String(rawId ?? req.query.userId ?? '').trim() || viewerOf(req).id);
   if (!Number.isInteger(targetId) || targetId < 1) throw new HttpError(400, 'Utente non valido', { field: 'userId' });
   if (targetId === user.id) return user.id;
   if (!can(user, 'users.manage')) throw new HttpError(403, 'Non puoi accedere ai compensi di un altro utente');

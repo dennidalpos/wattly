@@ -7,6 +7,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import { sqlite, UPLOADS_DIR } from '../db/connection.js';
 import { canAccessAll, HttpError, requireAuth, resolveAssignee } from '../middleware/auth.js';
+import { viewerOf } from '../services/clients/data-scope.js';
 import { FIELD_LABELS } from '../services/documents/doc-extract.js';
 import { heicPreview } from '../services/files/heic-preview.js';
 import { analyzeDocument, findDuplicates, suggestFromAnalysis } from '../services/documents/extraction.js';
@@ -120,7 +121,7 @@ extractionRouter.post('/create-client', memUpload.single('file'), async (req, re
     }
     const body = payload.client || {};
     const now = new Date().toISOString();
-    const assignedAgentId = resolveAssignee(user, payload.assignedAgentId);
+    const assignedAgentId = resolveAssignee(user, payload.assignedAgentId || viewerOf(req).id);
     const fields = normalizeClientFields(pickClientFields(body, true));
     checkClientIdentity(fields, { user });
     // Il consenso si dichiara: se non arriva, non c'è (il valore di base della tabella è 1)

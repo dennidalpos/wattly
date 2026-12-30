@@ -5,7 +5,7 @@ import { isWebAddress, parseDateFlexible } from '../../../shared/src/validators.
 import { companyContacts } from '../services/suppliers/company-checks.js';
 import { recordFilesOf, setAsideFiles } from '../services/files/removed-files.js';
 import { can, canAccessAll, HttpError, requireAuth, type AuthUser } from '../middleware/auth.js';
-import { affiliationChoices, scopeChoices } from '../services/clients/data-scope.js';
+import { affiliationChoices, mandateOwner, scopeChoices, viewerOf } from '../services/clients/data-scope.js';
 import { assertPortalVisible, assertSupplierVisible, hiddenSupplier, visiblePortal } from '../services/modules/module-scope.js';
 import { affiliationFigures } from '../services/contracts/commissions.js';
 import { agencySupplierList, directSuppliers, getMandate, listMandates, MANDATE_STATUSES, setMandateCodes, setMandateLevels, visibleOnly } from '../services/suppliers/mandates.js';
@@ -21,7 +21,7 @@ mandatesRouter.use(requireAuth);
 
 /** Voci del selettore di portali e mandati nella barra in alto. */
 mandatesRouter.get('/scope', (req, res) => {
-  res.json({ choices: scopeChoices(req.user!) });
+  res.json({ choices: scopeChoices(viewerOf(req)) });
 });
 
 /**
@@ -29,12 +29,13 @@ mandatesRouter.get('/scope', (req, res) => {
  * selettore (X-Wattly-Scope) qui non si legge apposta, e la pagina lo dice.
  */
 mandatesRouter.get('/affiliations', (req, res) => {
-  const user = req.user!;
+  const user = viewerOf(req);
   const figures = affiliationFigures(canAccessAll(user) ? null : user.id);
   const direct = directSuppliers(canAccessAll(user) || can(user, 'mandates.manage') ? null : user.id);
   res.json({
     total: figures.total,
-    affiliations: affiliationChoices(user).map((c) => ({ ...c, figures: figures.of(c.key), ...(c.kind === 'agenzia' ? shownSuppliers(Number(c.key.slice(2))) : { suppliers: c.kind === 'diretto' ? direct : [], anySupplier: false }) }))
+    // Le agenzie sono di tutti: chi le gestisce le trova anche guardando i dati di un solo agente
+    affiliations: affiliationChoices(req.user!).map((c) => ({ ...c, figures: figures.of(c.key), ...(c.kind === 'agenzia' ? shownSuppliers(Number(c.key.slice(2))) : { suppliers: c.kind === 'diretto' ? direct : [], anySupplier: false }) }))
   });
 });
 
@@ -110,7 +111,7 @@ function assertNoDuplicateMandate(userId: number, f: ReturnType<typeof mandateFi
 
 mandatesRouter.get('/', (req, res) => {
   const user = req.user!;
-  const userId = can(user, 'mandates.manage') ? (req.query.userId ? Number(req.query.userId) : null) : user.id;
+  const userId = can(user, 'mandates.manage') && req.query.userId ? Number(req.query.userId) : mandateOwner(req);
   res.json({ mandates: listMandates({ userId, activeOnly: req.query.active === '1' }) });
 });
 
@@ -120,7 +121,9 @@ mandatesRouter.get('/', (req, res) => {
  */
 mandatesRouter.get('/choices', (req, res) => {
   const user = req.user!;
-  const userId = can(user, 'mandates.manage') || canAccessAll(user) ? (req.query.userId ? Number(req.query.userId) : null) : user.id;
+  const wide = (u: AuthUser) => can(u, 'mandates.manage') || canAccessAll(u);
+  const viewer = viewerOf(req);
+  const userId = wide(user) && req.query.userId ? Number(req.query.userId) : wide(viewer) ? null : viewer.id;
   const mandates = listMandates({ userId, activeOnly: req.query.active === '1' }).filter((m) => m.status !== 'CESSATO')
     .map((m) => ({ id: m.id, userId: m.userId, userName: m.userName, label: m.label, status: m.status, suppliers: m.suppliers.map((s) => ({ id: s.id, name: s.name })), anySupplier: m.anySupplier }));
   res.json({ mandates });

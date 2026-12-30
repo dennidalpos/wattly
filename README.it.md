@@ -167,6 +167,12 @@ Una versione più vecchia non apre dati già passati a una più nuova: si ferma 
    sono in `data/uploads/_eliminati`: per riaprirli dalle schede tornate vanno rimessi a mano nella stessa cartella di `data/uploads`.
 4. Rimettere la versione di prima e avviarla. Con quella nuova i dati verrebbero adeguati di nuovo.
 
+### Dati di un agente o di tutti
+
+Chi può vedere i clienti di tutti (Amministratore, backoffice) entrando vede **solo i propri dati**. Dal selettore in alto sceglie un agente attivo o **Tutti gli agenti**: elenchi, totali, ricerca, mappa,
+mandati, compensi ed esportazioni seguono la scelta. Con un agente scelto un avviso lo ricorda: si può modificare, i clienti nuovi vanno a lui e nel registro resta il nome di chi scrive. A ogni accesso si riparte dai propri dati.
+I clienti di un utente disattivato si vedono con *Tutti gli agenti*.
+
 ### Avvisi delle scadenze per email
 
 In **Impostazioni → Azienda → Avvisi email**, spenti finché non si attivano. Si indica la casella (server SMTP, porta, cifratura, utente, password, mittente) e si manda una prova.
@@ -511,6 +517,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   i colori dei temi sono in `web/src/theme-prefs.css` (scuro: le scale Tailwind si rovesciano, i fondi pieni restano scuri; solo i colori già usati, uno nuovo va aggiunto lì). `web/src/components/layout/IdleDimmer.tsx` gestisce l'oscuramento visivo su inattività e si riaccende su `wattly:pc-activity`, inviato da `desktop/finestra.mjs` tramite `powerMonitor.getSystemIdleTime()`. Usare le
   classi di colore di Tailwind e i colori `brand`, `muted`… senza valori scritti a mano, così valgono in tutti i temi. Modifiche rapide in `SidePanel`. Testo minimo 12 px (`text-xs`).
 - **Cartelle canoniche e backup profili**: `server/src/services/files/folder-cleanup.ts` definisce i percorsi canonici (`modulistica/<supplier_slug>/<folder_path>/…`, `portale/<portal_slug>/<user_id>/provvigioni/…`) ed esegue `normalizeImportedFolders()` all'avvio. `server/src/services/system/profile-file.ts` definisce ed esporta i file `.wattly-profilo` (stesso contenitore di `module-file.ts`) e `profile-restore.ts` li ripristina.
+- **Dati mostrati**: la pagina manda `X-Wattly-Agent` (`web/src/context/AgentViewContext.tsx`). Elenchi e totali usano `viewerOf(req)` e `mandateOwner(req)` di `data-scope.ts`; permessi, singole schede e firme restano di `req.user`.
 - **Scheda cliente**: dati comuni in `pages/ClientDetailPage.tsx`, una linguetta per file in `pages/client/`; quelle con un modulo
   restano montate (nascoste con `hidden`), così ciò che si è scritto non si perde cambiando linguetta.
 - **PDF**: Scheda raccolta dati in `server/src/pdf/` (`scheda-to-client.ts` dal modulo alla scheda, `scheda-prefill.ts` il contrario:

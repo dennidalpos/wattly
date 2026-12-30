@@ -6,6 +6,7 @@ import { api, can, DATA_CHANGED_EVENT } from '../api/client';
 import { MapButton } from '../components/address/AddressMap';
 import { IssueKindTag, issueKindLabel } from '../components/records/IssueKindTag';
 import { useAuth } from '../context/AuthContext';
+import { useAgentView } from '../context/AgentViewContext';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { Button, cardClass, Checkbox, DataTable, EmptyState, FilterBar, LoadError, PageSkeleton, useDataTable, useToast, type DataColumn, type FilterDef } from '../components/ui';
 import { countClients } from '../lib/format';
@@ -105,9 +106,11 @@ export function IssuesPage() {
   const [q, setQ] = useState('');
   const [kind, setKind] = useRememberedFilter('issues.kind');
   const [code, setCode] = useRememberedFilter('issues.code');
-  const [agent, setAgent] = useRememberedFilter('issues.agent');
+  const { narrowed } = useAgentView();
+  const [savedAgent, setAgent] = useRememberedFilter('issues.agent');
+  const agent = narrowed ? '' : savedAgent;
   const [showAccepted, setShowAccepted] = useState(false);
-  const all = can(user, 'clients.all');
+  const all = can(user, 'clients.all') && !narrowed;
 
   /** Ultima lettura chiesta: le risposte più vecchie si scartano. */
   const seq = useRef(0);
