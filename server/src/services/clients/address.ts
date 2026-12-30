@@ -49,12 +49,24 @@ export function supplyAddressFromRow(r: Record<string, unknown>): string {
   return r.spSameAsMain == null && r.spVia == null && r.spComune == null ? '' : formatAddress(supplyPartsFromRow(r));
 }
 
-export function supplyPartsFromRow(r: Record<string, unknown>): AddressParts {
+const rowAddresses = (r: Record<string, unknown>) => {
   const s = (k: string) => (r[k] == null ? null : String(r[k]));
-  return supplyAddressParts(
-    { sameAsMain: Number(r.spSameAsMain), via: s('spVia'), civico: s('spCivico'), scalaInterno: s('spScala'), cap: s('spCap'), comune: s('spComune'), provincia: s('spProv') },
-    { via: s('clVia'), civico: s('clCiv'), cap: s('clCap'), comune: s('clComune'), provincia: s('clProv') }
-  );
+  return {
+    own: { sameAsMain: Number(r.spSameAsMain), via: s('spVia'), civico: s('spCivico'), scalaInterno: s('spScala'), cap: s('spCap'), comune: s('spComune'), provincia: s('spProv') },
+    main: { via: s('clVia'), civico: s('clCiv'), cap: s('clCap'), comune: s('clComune'), provincia: s('clProv') }
+  };
+};
+
+export function supplyPartsFromRow(r: Record<string, unknown>): AddressParts {
+  const { own, main } = rowAddresses(r);
+  return supplyAddressParts(own, main);
+}
+
+/** Da dove viene l'indirizzo se l'utenza non ne ha uno suo: residenza di un privato, sede degli altri; null se è dell'utenza. */
+export function inheritedAddressFrom(r: Record<string, unknown>, clientType: unknown): 'residenza' | 'sede' | null {
+  const { own, main } = rowAddresses(r);
+  if (supplyAddressParts(own, main) !== main) return null;
+  return clientType === 'PRIVATE' ? 'residenza' : 'sede';
 }
 
 /** Espressione SQL testuale (per LIKE) dell'indirizzo di fornitura; alias `sp` e `cl`. */

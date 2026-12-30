@@ -11,7 +11,7 @@ import { tr } from '../i18n';
 
 const LeafletMap = lazy(() => import('../components/address/LeafletMap'));
 
-interface Supply { clientId: number; clientName: string; clientType: string; commodity: string; code: string | null }
+interface Supply { clientId: number; clientName: string; clientType: string; commodity: string; code: string | null; /** L'utenza non ha un indirizzo suo */ inherited: 'residenza' | 'sede' | null }
 interface Place extends Partial<Position> { key: string; address: string; state: 'trovato' | 'assente' | 'da_cercare'; /** Da cercare con l'aggiornamento veloce */ quick: boolean; supplies: Supply[] }
 
 const kindOf = (list: Place[]): Kind => {
@@ -19,6 +19,7 @@ const kindOf = (list: Place[]): Kind => {
   return !types.includes('PRIVATE') ? 'aziende' : types.every((t) => t === 'PRIVATE') ? 'privati' : 'misti';
 };
 const TYPE_LABEL: Record<string, string> = { PRIVATE: tr('Privato'), BUSINESS: tr('Azienda'), CONDOMINIUM: tr('Condominio') };
+const INHERITED_LABEL = { residenza: tr('Indirizzo della residenza del cliente'), sede: tr('Indirizzo della sede del cliente') };
 
 /** Tutte le forniture sulla mappa. Le ricerche partono, una al secondo, solo dopo la conferma. */
 export function MapPage() {
@@ -68,7 +69,7 @@ export function MapPage() {
             const a = el.appendChild(document.createElement('a'));
             a.className = 'map-client';
             a.href = `/clienti/${s.clientId}/utenze`;
-            a.textContent = [s.clientName, TYPE_LABEL[s.clientType], tr(s.commodity), s.code].filter(Boolean).join(' · ');
+            a.textContent = [s.clientName, TYPE_LABEL[s.clientType], tr(s.commodity), s.code, s.inherited && INHERITED_LABEL[s.inherited]].filter(Boolean).join(' · ');
             a.onclick = (e) => { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); void navigate(`/clienti/${s.clientId}/utenze`); };
           }
         }
@@ -138,7 +139,7 @@ export function MapPage() {
             <details className={`${cardClass} text-xs`}>
               <summary className="cursor-pointer px-4 py-2.5 font-medium">{tr('Fuori dalla mappa: {{n}}', { n: absent.length + without })}</summary>
               <ul className="border-t border-line divide-y divide-line">
-                {absent.map((p) => <li key={p.key} className="px-4 py-1.5">{p.address} · {p.supplies.map((s, i) => <span key={i}>{i > 0 && ', '}<Link to={`/clienti/${s.clientId}/utenze`} className="text-brand underline">{s.clientName}</Link></span>)}</li>)}
+                {absent.map((p) => <li key={p.key} className="px-4 py-1.5">{p.address} · {p.supplies.map((s, i) => <span key={i}>{i > 0 && ', '}<Link to={`/clienti/${s.clientId}/utenze`} className="text-brand underline">{s.clientName}</Link>{s.inherited && ` (${INHERITED_LABEL[s.inherited]})`}</span>)}</li>)}
                 {without > 0 && <li className="px-4 py-1.5">{tr('Forniture senza comune: {{n}}.', { n: without })} <Link to="/clienti/da-sistemare" className="text-brand underline">{tr('Vedi Da sistemare')}</Link></li>}
               </ul>
             </details>

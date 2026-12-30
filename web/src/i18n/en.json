@@ -1898,6 +1898,8 @@
   "Aggiornamento veloce ({{n}})": "Quick update ({{n}})",
   "Entrambi": "Both",
   "Punto messo a mano": "Point placed by hand",
+  "Indirizzo della residenza del cliente": "The client's home address",
+  "Indirizzo della sede del cliente": "The client's registered office address",
   "Gli indirizzi vengono inviati a OpenStreetMap uno al secondo, senza nomi né codici. Durata: circa {{m}} minuti, tenendo aperta questa pagina.": "Addresses are sent to OpenStreetMap one per second, without names or codes. It takes about {{m}} minutes, keeping this page open.",
   "I punti messi a mano non cambiano. OpenStreetMap chiede di non ripetere spesso le stesse ricerche: usalo solo se serve.": "Points placed by hand do not change. OpenStreetMap asks not to repeat the same searches often: use it only when needed.",
   "Quelli già trovati al civico esatto si saltano.": "Those already found at the exact house number are skipped.",

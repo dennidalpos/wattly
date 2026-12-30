@@ -715,7 +715,7 @@ describe('database', () => {
 });
 
 describe('indirizzo di fornitura', async () => {
-  const { formatAddress, sameAddress, supplyAddressParts } = await import('../src/services/clients/address.js');
+  const { formatAddress, inheritedAddressFrom, sameAddress, supplyAddressParts } = await import('../src/services/clients/address.js');
   const home = { via: 'VIA ROMA', civico: '10', cap: '46100', comune: 'MANTOVA', provincia: 'MN' };
   const none = { via: null, civico: null, cap: null, comune: null, provincia: null };
   test('tutto dell\'utenza o tutto della residenza, mai un misto', () => {
@@ -724,6 +724,12 @@ describe('indirizzo di fornitura', async () => {
     assert.equal(formatAddress(supplyAddressParts({ ...none, cap: '37100', comune: 'VERONA', provincia: 'VR', sameAsMain: 1 }, home)), '37100 VERONA (VR)');
     assert.equal(formatAddress(supplyAddressParts({ ...none, via: 'VIA PO', comune: 'VERONA', sameAsMain: 1 }, home)), 'VIA PO, VERONA');
     assert.equal(formatAddress(supplyAddressParts({ ...none, sameAsMain: 0 }, home)), '');
+  });
+  test('origine: dell\'utenza, della residenza di un privato o della sede degli altri', () => {
+    const row = { spSameAsMain: 1, clVia: 'VIA ROMA', clCiv: '10', clComune: 'MANTOVA' };
+    assert.deepEqual(['PRIVATE', 'BUSINESS', 'CONDOMINIUM'].map((t) => inheritedAddressFrom(row, t)), ['residenza', 'sede', 'sede']);
+    assert.equal(inheritedAddressFrom({ ...row, spComune: 'Mantova' }, 'PRIVATE'), 'residenza', 'solo lo stesso comune');
+    for (const own of [{ spVia: 'VIA PO' }, { spComune: 'VERONA' }, { spSameAsMain: 0 }]) assert.equal(inheritedAddressFrom({ ...row, ...own }, 'PRIVATE'), null);
   });
   test('confronto senza badare a maiuscole e punteggiatura', () => {
     assert.ok(sameAddress(home, { ...home, via: 'Via  Roma,', comune: 'Mantova ' }));

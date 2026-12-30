@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { sqlite } from '../db/connection.js';
 import { canAccessAll, HttpError, requireAuth, type AuthUser } from '../middleware/auth.js';
-import { formatAddress, SUPPLY_ADDRESS_COLUMNS, supplyPartsFromRow, type AddressParts } from '../services/clients/address.js';
+import { formatAddress, inheritedAddressFrom, SUPPLY_ADDRESS_COLUMNS, supplyPartsFromRow, type AddressParts } from '../services/clients/address.js';
 import { knownPosition, locate, needsQuickUpdate, placeByHand, placeKey, placeOf, suggest } from '../services/clients/geocoding.js';
 
 export const mapRouter = Router();
@@ -93,7 +93,7 @@ mapRouter.get('/supplies', (req, res) => {
       p = { key, address, state: pos ? 'trovato' : pos === null ? 'assente' : 'da_cercare', quick: needsQuickUpdate(place), ...pos, supplies: [] };
       places.set(key, p);
     }
-    p.supplies.push({ clientId: r.clientId, clientName: r.clientName, clientType: r.clientType, commodity: r.commodity, code: r.code });
+    p.supplies.push({ clientId: r.clientId, clientName: r.clientName, clientType: r.clientType, commodity: r.commodity, code: r.code, inherited: inheritedAddressFrom(r, r.clientType) });
   }
   res.json({ places: [...places.values()], withoutAddress });
 });
