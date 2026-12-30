@@ -27,7 +27,7 @@ const TABS = {
 };
 const ONLY_PORTAL = ['Stato sul portale', 'I miei accessi'];
 /** Linguette di amministrazione che il ruolo non vede. */
-const HIDDEN = { admin: [], agente: ['Azienda', 'Utenti', 'Moduli'], ufficio: ['Azienda', 'Moduli'] };
+const HIDDEN = { admin: [], agente: ['Azienda', 'Utenti', 'Dati', 'Moduli'], ufficio: ['Azienda', 'Dati', 'Moduli'] };
 
 /** Apre ogni voce del menu e ogni sua linguetta con un clic, come farebbe la persona, su PC e su telefono da 375 px. */
 async function walkMenu(name, portalOn) {

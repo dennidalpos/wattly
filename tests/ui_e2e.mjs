@@ -1103,7 +1103,8 @@ try {
       await p.settled();
       check((await value('Cognome')) === two.cognome && (await chosen()) === String(two.id), 'modulo: due clienti di fila, dati dell\'ultimo', await value('Cognome'));
       // Dalla pagina Clienti: menu Scheda PDF (moduli vuoti e importazione PDF compilato verso il modulo)
-      const clientsBefore = (await A.call('GET', '/api/clients')).body.clients.length;
+      const countTiene = async () => (await A.call('GET', '/api/clients')).body.clients.filter((c) => /TIENE/.test(c.displayName || '')).length;
+      const tieneBefore = await countTiene();
       await p.size(390, 780);
       await p.goto(`${srv.base}/clienti`);
       await p.see('Scheda PDF');
@@ -1126,8 +1127,8 @@ try {
       await p.until("location.pathname === '/offerte/moduli' && location.search.includes('modulo=scheda') && __t.field('Cognome')?.value === 'TIENE'", 'scheda aperta con i dati del PDF', 60000);
       const dupShown = await p.eval("__t.text().includes('Clienti che potrebbero essere già in archivio:') && __t.text().includes('TIENE')");
       const stateCleared = await p.eval('!history.state?.usr?.importPdfFile');
-      const clientsAfter = (await A.call('GET', '/api/clients')).body.clients.length;
-      check(dupShown && stateCleared && clientsAfter === clientsBefore, 'clienti: import scheda PDF apre il modulo con avviso doppione, state pulito e senza creare subito il cliente', JSON.stringify({ dupShown, stateCleared, clientsBefore, clientsAfter }));
+      const tieneAfter = await countTiene();
+      check(dupShown && stateCleared && tieneAfter === tieneBefore, 'clienti: import scheda PDF apre il modulo con avviso doppione, state pulito e senza creare subito il cliente', JSON.stringify({ dupShown, stateCleared, tieneBefore, tieneAfter }));
       check(p.errors.length === 0, 'modulo: nessun errore JavaScript', p.errors[0]);
     }),
 
@@ -3069,7 +3070,7 @@ try {
       const wideNav = await q.eval(side);
       await q.size(1024, 768, 1, false);
       const tabsNav = await q.eval(side);
-      check(wideNav.join(' | ') === 'Profilo,Dati,Informazioni' && tabsNav.join() === wideNav.join(), 'impostazioni: le stesse linguette su ogni schermo, solo le pagine permesse', JSON.stringify([wideNav, tabsNav]));
+      check(wideNav.join(' | ') === 'Profilo,Informazioni' && tabsNav.join() === wideNav.join(), 'impostazioni: le stesse linguette su ogni schermo, solo le pagine permesse', JSON.stringify([wideNav, tabsNav]));
       await q.goto(`${srv.base}/`);
       await q.click('button', 'Nascondi');
       await q.until(`!${guide}`, 'guida nascosta');
