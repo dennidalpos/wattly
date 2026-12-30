@@ -285,7 +285,7 @@ export const contracts = sqliteTable('contracts', {
   assignedAgentId: integer('assigned_agent_id').notNull().references(() => users.id),
   supplierId: integer('supplier_id').references(() => suppliers.id, { onDelete: 'set null' }),
   supplierName: text('supplier_name').notNull(),
-  mandateChannel: text('mandate_channel').default('Portale mandante'),
+  mandateChannel: text('mandate_channel').default('Senza mandato'),
   commodity: text('commodity').notNull(), // 'LUCE' | 'GAS' | 'DUAL'
   operationType: text('operation_type').notNull().default('SWITCH'),
   offerName: text('offer_name'),
@@ -316,7 +316,6 @@ export const contracts = sqliteTable('contracts', {
   prevHolderName: text('prev_holder_name'),
   prevHolderCfPiva: text('prev_holder_cf_piva'),
   sourceSection: text('source_section').default('MANUAL'),
-  legacyFileRef: text('legacy_file_ref'),
   notes: text('notes'),
   mandateId: integer('mandate_id'), // → agent_mandates.id
   importRef: text('import_ref'), // origine dati pregressi

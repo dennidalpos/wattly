@@ -507,6 +507,16 @@ const MIGRATIONS: Migration[] = [
     up: () => {
       createEarningsTables();
     }
+  },
+  {
+    version: 32,
+    name: 'Contracts without a mandate say so, unused column removed',
+    up: () => {
+      // Solo le pratiche davvero senza mandato: le altre portano l'etichetta del proprio
+      sqlite.exec("UPDATE contracts SET mandate_channel = 'Senza mandato' WHERE mandate_id IS NULL AND mandate_channel = 'Portale mandante'");
+      const cols = sqlite.prepare('PRAGMA table_info(contracts)').all() as Array<{ name: string }>;
+      if (cols.some((c) => c.name === 'legacy_file_ref')) sqlite.exec('ALTER TABLE contracts DROP COLUMN legacy_file_ref');
+    }
   }
 ];
 
