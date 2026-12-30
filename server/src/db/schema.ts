@@ -384,6 +384,19 @@ export const supplierModuleRules = sqliteTable('supplier_module_rules', {
   updatedAt: text('updated_at').notNull()
 }, (t) => [primaryKey({ columns: [t.supplierId, t.moduleId] })]);
 
+/** Elenco ufficiale dei venditori di luce e gas (ARERA), per sceglierne i propri fornitori. Vedi services/suppliers/supplier-catalog.ts */
+export const supplierCatalog = sqliteTable('supplier_catalog', {
+  commodity: text('commodity').notNull(), // 'POWER' | 'GAS'
+  vatNumber: text('vat_number').notNull(),
+  name: text('name').notNull(),
+  address: text('address'),
+  site: text('site'),
+  contacts: text('contacts'),
+  sourceFile: text('source_file').notNull(),
+  sourceDate: text('source_date'),
+  loadedAt: text('loaded_at').notNull()
+}, (t) => [primaryKey({ columns: [t.commodity, t.vatNumber] })]);
+
 export const pdfTemplateSettings = sqliteTable('pdf_template_settings', {
   id: integer('id').primaryKey(),
   agencyName: text('agency_name').notNull(),

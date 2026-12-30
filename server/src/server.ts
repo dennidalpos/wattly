@@ -22,6 +22,7 @@ import { recordFilesRouter } from './routes/record-files.js';
 import { modulisticaRouter } from './routes/modulistica.js';
 import { pdfFormsRouter } from './routes/pdf-forms.js';
 import { pdaRouter } from './routes/pda.js';
+import { supplierCatalogRouter } from './routes/supplier-catalog.js';
 import { suppliersRouter } from './routes/suppliers.js';
 import { supplyPointsRouter } from './routes/supply-points.js';
 import { rolesRouter, usersRouter } from './routes/users.js';
@@ -177,6 +178,7 @@ async function bootstrap() {
   app.use('/api/media', mediaRouter);
   app.use('/api/record-files', recordFilesRouter);
   app.use('/api/suppliers', suppliersRouter);
+  app.use('/api/supplier-catalog', supplierCatalogRouter);
   app.use('/api/pdf-forms', pdfFormsRouter);
   app.use('/api/pda', pdaRouter);
   app.use('/api/io', ioRouter);

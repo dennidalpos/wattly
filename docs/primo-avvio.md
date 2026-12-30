@@ -18,11 +18,13 @@ Una volta completati, o nascosti con *Nascondi*, i passi spariscono da *Oggi* su
 |---|---|---|
 | Primo agente | Impostazioni → Utenti → Nuovo utente | C'è un agente attivo, oppure hai scelto *Lavoro da solo* |
 | Nome dell'azienda | Impostazioni → Azienda | La *Ragione sociale mandataria* è scritta |
-| Primo fornitore | Fornitori e agenzie → Fornitori | C'è almeno un fornitore |
-| Copie di sicurezza (facoltativo) | Impostazioni → Dati → Copie di sicurezza e ripristino | La cartella è scelta, meglio se su un altro disco. Fino ad allora le copie si fanno accanto ai dati |
+| Fornitori | Fornitori e agenzie → Fornitori → *Elenco ufficiale* o *Nuovo fornitore* | C'è almeno un fornitore |
+| Agenzie e mandati (facoltativo) | Fornitori e agenzie → Agenzie o Mandati | Un'agenzia ha i suoi fornitori, o c'è un mandato diretto |
+| Modulo dell'agenzia (facoltativo) | Impostazioni → Moduli | Un modulo è acceso |
 | Portale (facoltativo, solo con un modulo acceso che lo legge) | Fornitori e agenzie → Agenzie | Il portale è abbinato a un'agenzia |
+| Copie di sicurezza (facoltativo) | Impostazioni → Dati → Copie di sicurezza e ripristino | La cartella è scelta, meglio se su un altro disco. Fino ad allora le copie si fanno accanto ai dati |
 
-L'app parte senza fornitori, agenzie e portali. I fornitori si inseriscono in *Fornitori e agenzie → Fornitori*, oppure mentre si scrive un'agenzia o un mandato: basta il nome. Le agenzie servono solo a chi lavora tramite loro.
+L'app parte senza fornitori, agenzie e portali. I fornitori si inseriscono in *Fornitori e agenzie → Fornitori*, oppure mentre si scrive un'agenzia o un mandato: basta il nome. Con *Elenco ufficiale* si scelgono dai venditori di luce e gas pubblicati da ARERA, con la partita IVA già scritta: l'elenco si scarica da arera.it solo premendo il pulsante, oppure si caricano a mano i due file della pagina *Ricerca operatori*. Un fornitore già presente si riconosce dalla partita IVA; se ha solo lo stesso nome, Wattly chiede conferma. Le agenzie servono solo a chi lavora tramite loro.
 Un [modulo](../README.it.md#moduli) acceso aggiunge da sé i suoi fornitori: quelli che non servono si eliminano e non tornano.
 Un portale arriva solo da un modulo acceso che lo legge. Il sito di un'agenzia si scrive nella sua scheda, in *Sito web*.
 

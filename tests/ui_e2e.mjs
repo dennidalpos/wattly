@@ -2963,6 +2963,12 @@ try {
       await p.goto(`${srv.base}/primi-passi`);
       await p.see('Preparare Wattly');
       await p.see('A che punto sono gli agenti');
+      // L'elenco ufficiale si apre dai primi passi e non si scarica da solo
+      await p.goto(`${srv.base}/fornitori?elenco=1`);
+      await p.see('Elenco non ancora scaricato');
+      check(await p.eval("!!__t.button('Scarica da ARERA') && performance.getEntriesByType('resource').every((r) => new URL(r.name).origin === location.origin)"), 'elenco ufficiale: niente scaricato senza premere il pulsante');
+      await p.goto(`${srv.base}/primi-passi`);
+      await p.see('A che punto sono gli agenti');
       // A 390 px con almeno un agente i testi sr-only della tabella non devono allargare la pagina (#293)
       await p.size(390, 800, 1, true);
       await p.settled();
@@ -3145,7 +3151,7 @@ try {
         await p.goto(`${empty.base}/`);
         await p.see('0 di 3 fatti');
         const guide = await p.eval("document.querySelector('#primi-passi-elenco').innerText.replace(/\\s+/g, ' ')");
-        check(/Primo agente .*Nome dell'azienda .*Primo fornitore .*Copie di sicurezza · facoltativo/.test(guide) && await p.eval("document.title === 'Wattly' && !document.querySelector('.app-sidebar').innerText.includes('plurimandataria')"), 'base vuota: i passi necessari, poi le copie facoltative; in alto solo «Wattly»', guide);
+        check(/Primo agente .*Nome dell'azienda .*Fornitori .*Agenzie e mandati · facoltativo.*Modulo dell'agenzia · facoltativo.*Copie di sicurezza · facoltativo/.test(guide) && await p.eval("document.title === 'Wattly' && !document.querySelector('.app-sidebar').innerText.includes('plurimandataria')"), 'base vuota: i passi necessari, poi le copie facoltative; in alto solo «Wattly»', guide);
         await p.goto(`${empty.base}/impostazioni/dati#copie`);
         await p.see('Cartella da scegliere');
         // Dopo le 13, un minuto dopo l'avvio, parte da sola anche quella automatica: si conta solo quella chiesta qui

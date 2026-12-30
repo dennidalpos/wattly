@@ -7,7 +7,7 @@
 /** Giorno dell'ultimo controllo di collegamenti e testi. */
 export const SOURCES_CHECKED_ON = '2026-12-28';
 
-export const SOURCE_SUBJECTS = { clienti: 'Contratti con i clienti', rinnovi: 'Rinnovi e nuove condizioni', agenti: 'Agenti' } as const;
+export const SOURCE_SUBJECTS = { clienti: 'Contratti con i clienti', rinnovi: 'Rinnovi e nuove condizioni', agenti: 'Agenti', fornitori: 'Fornitori' } as const;
 
 export interface SourceText {
   act: string;
@@ -137,6 +137,12 @@ const LIST = {
     rule: 'Il procacciatore d\'affari non si iscrive a Enasarco se l\'attività è davvero occasionale; se l\'incarico è stabile può essere considerato un agente.',
     links: [{ act: 'Fondazione Enasarco, Vademecum', url: 'https://www.enasarco.it/wp-content/uploads/2020/04/enasarco_vademecum.pdf' }],
     state: 'da confermare'
+  },
+  'elenco-venditori': {
+    subject: 'fornitori',
+    rule: 'ARERA pubblica l\'elenco dei venditori di energia elettrica e di gas naturale, con ragione sociale, partita IVA e contatti.',
+    links: [{ act: 'ARERA, Ricerca operatori', url: 'https://www.arera.it/area-operatori/ricerca-operatori' }],
+    state: 'letto'
   }
 } satisfies Record<string, Source>;
 

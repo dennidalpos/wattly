@@ -18,11 +18,13 @@ Once completed, or hidden with *Hide*, the steps leave *Today* on every PC; the 
 |---|---|---|
 | First agent | Settings → Users → New user | There is an active agent, or you chose *I work alone* |
 | Company name | Settings → Company | The company name for contract proposals is filled in |
-| First supplier | Suppliers and agencies → Suppliers | There is at least one supplier |
-| Backups (optional) | Settings → Data → Backups and restore | A folder is chosen, better on another disk. Until then backups are saved next to the data |
+| Suppliers | Suppliers and agencies → Suppliers → *Official list* or *New supplier* | There is at least one supplier |
+| Agencies and mandates (optional) | Suppliers and agencies → Agencies or Mandates | An agency has its suppliers, or there is a direct mandate |
+| The agency's module (optional) | Settings → Modules | A module is turned on |
 | Portal (optional, only with a module turned on that reads it) | Suppliers and agencies → Agencies | The portal is linked to an agency |
+| Backups (optional) | Settings → Data → Backups and restore | A folder is chosen, better on another disk. Until then backups are saved next to the data |
 
-The app starts with no suppliers, agencies or portals. Add suppliers in *Suppliers and agencies → Suppliers*, or while entering an agency or a mandate: the name is enough. Agencies are only for those who work through one.
+The app starts with no suppliers, agencies or portals. Add suppliers in *Suppliers and agencies → Suppliers*, or while entering an agency or a mandate: the name is enough. *Official list* lets you choose them from the electricity and gas sellers published by ARERA, VAT number included: the list is downloaded from arera.it only when you press the button, or you upload the two files of its *Ricerca operatori* page by hand. A supplier you already have is recognised by its VAT number; when only the name matches, Wattly asks you to confirm. Agencies are only for those who work through one.
 A [module](../README.md#modules) that is turned on adds its own suppliers: delete the ones you do not need, they do not come back.
 A portal comes only from a module that is turned on and reads it. The website of an agency goes in its record, under *Website*.
 

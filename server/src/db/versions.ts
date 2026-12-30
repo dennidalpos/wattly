@@ -443,7 +443,21 @@ const MIGRATIONS: Migration[] = [
         OR EXISTS (SELECT 1 FROM clients c WHERE c.assigned_agent_id = users.id)`);
     }
   },
-  { version: 28, name: 'Supplier rules on three levels: supplier, agency with its module, changes by hand', up: splitRuleLevels }
+  { version: 28, name: 'Supplier rules on three levels: supplier, agency with its module, changes by hand; official list of sellers', up: () => {
+    splitRuleLevels();
+    sqlite.exec(`CREATE TABLE IF NOT EXISTS supplier_catalog (
+      commodity TEXT NOT NULL,
+      vat_number TEXT NOT NULL,
+      name TEXT NOT NULL,
+      address TEXT,
+      site TEXT,
+      contacts TEXT,
+      source_file TEXT NOT NULL,
+      source_date TEXT,
+      loaded_at TEXT NOT NULL,
+      PRIMARY KEY (commodity, vat_number)
+    );`);
+  } }
 ];
 
 /** Version of the database this program works with. */

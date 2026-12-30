@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { BookOpen, ChevronDown, Merge, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { BookOpen, ChevronDown, ListChecks, Merge, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { can } from '../../api/client';
 import { RecordFiles } from '../../components/files/RecordFiles';
 import { ModuleRules } from '../../components/suppliers/ModuleRules';
@@ -13,6 +13,7 @@ import { affiliationName, changesFrom, rulesInForce, type SupplierAffiliation } 
 import { fmtDate } from '../../lib/format';
 import { describeRules } from '../../lib/supplier-rules';
 import { MergePanel, RulesPanel, SupplierContacts, SupplierPanel, useRemoveSupplier } from '../suppliers/forms';
+import { SupplierCatalogPanel } from './SupplierCatalogPanel';
 import { useMandateData, type Supplier, type SupplierMandate } from './data';
 import { tr } from '../../i18n';
 
@@ -53,6 +54,8 @@ export function SuppliersPage() {
   const [sort, setSort] = useState<'name' | 'total' | 'ko'>('total');
   const [panel, setPanel] = useState<Panel | null>(null);
   const [params, setParams] = useSearchParams();
+  // I primi passi aprono qui l'elenco ufficiale
+  const [catalogOpen, setCatalogOpen] = useState(params.get('elenco') === '1');
   const asked = suppliers.find((s) => s.id === Number(params.get('fornitore')) || s.slug === params.get('supplier'));
   // Senza una scelta si vede quello con più pratiche; sul telefono solo l'elenco
   const selected = asked || [...suppliers].sort((a, b) => b.stats.total - a.stats.total)[0];
@@ -78,19 +81,21 @@ export function SuppliersPage() {
   // Dati non arrivati: lo dice la testata, con Riprova
   if (error && !suppliers.length) return null;
   const add = <Button variant="primary" onClick={() => setPanel({ kind: 'new' })}><Plus className="w-4 h-4" /> {tr('Nuovo fornitore')}</Button>;
+  const catalog = <Button onClick={() => setCatalogOpen(true)}><ListChecks className="w-4 h-4" /> {tr('Elenco ufficiale')}</Button>;
   const closePanel = () => setPanel(null);
   return (
     <>
       {!selected ? (
         <div className={cardClass}>
           <CardHeader title={tr('Fornitori')} count={0} actions={canManage && <OtherSupplierLogos />} />
-          <EmptyState title={tr('Nessun fornitore inserito.')} description={tr('Con chi lavori in modo diretto o tramite un\'agenzia.')} action={add} />
+          <EmptyState title={tr('Nessun fornitore inserito.')} description={tr('Con chi lavori in modo diretto o tramite un\'agenzia.')} action={<div className="flex flex-wrap justify-center gap-2">{catalog}{add}</div>} />
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className={`${cardClass} overflow-hidden h-fit ${asked ? 'max-lg:hidden' : ''}`}>
             <CardHeader title={tr('Fornitori')} count={suppliers.length} info={tr('Elenco condiviso: un fornitore inserito da un agente è disponibile per tutti.')} actions={add} />
             <div className="p-3 border-b border-line bg-head space-y-2 text-xs">
+              {catalog}
               <SearchInput label={tr('Filtra fornitore...')} value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr('Filtra fornitore...')} />
               {agencies.length > 1 && (
                 <Select aria-label={tr('Agenzia')} value={agency} onChange={(e) => setAgency(e.target.value)}>
@@ -125,6 +130,7 @@ export function SuppliersPage() {
           </div>
         </div>
       )}
+      {catalogOpen && <SupplierCatalogPanel onClose={() => setCatalogOpen(false)} onChanged={() => void reload()} />}
       {(panel?.kind === 'new' || panel?.kind === 'data') && <SupplierPanel s={panel.kind === 'data' ? panel.s : null} onClose={closePanel} onSaved={(slug) => void saved(slug)} />}
       {panel?.kind === 'rules' && <RulesPanel s={panel.s} affiliation={panel.affiliation} onClose={closePanel} onSaved={() => void reload()} />}
       {panel?.kind === 'merge' && <MergePanel s={panel.s} others={suppliers.filter((x) => x.id !== panel.s.id).sort((a, b) => a.name.localeCompare(b.name, 'it'))} onClose={closePanel} onSaved={(slug) => void saved(slug)} />}

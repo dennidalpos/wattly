@@ -102,6 +102,8 @@ export function firstSteps(user: AuthUser): FirstSteps {
   const suppliers = count(`SELECT COUNT(*) AS n FROM suppliers s WHERE ${visibleSupplier('s')}`);
   const admin = isAdmin ? adminSteps({
     agencyName: settings.agencyName, backupDir: settings.backupDir, worksAlone: settings.worksAlone, portals, suppliers,
+    mandates: count("SELECT (SELECT COUNT(*) FROM agency_suppliers) + (SELECT COUNT(*) FROM agent_mandates WHERE kind = 'DIRETTO' AND supplier_id IS NOT NULL) AS n"),
+    modules: count('SELECT COUNT(*) AS n FROM modules WHERE enabled = 1'),
     linkedPortals: count(`SELECT COUNT(DISTINCT a.portal_id) AS n FROM agencies a JOIN portals p ON p.id = a.portal_id AND ${visiblePortal('p')}`),
     agents: count(`SELECT COUNT(*) AS n FROM users u WHERE u.active = 1 AND ${followsClients('u')}`)
   }) : undefined;

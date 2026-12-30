@@ -8,7 +8,7 @@ import { validateCF, validateEmail, validatePhone, validatePIVA } from './valida
 
 type Row = Record<string, any>;
 
-export type StepKey = 'organizzazione' | 'copie' | 'fornitori' | 'portale' | 'agente' | 'dati' | 'mandato' | 'cliente' | 'fornitura' | 'pratica';
+export type StepKey = 'organizzazione' | 'copie' | 'fornitori' | 'agenzie' | 'modulo' | 'portale' | 'agente' | 'dati' | 'mandato' | 'cliente' | 'fornitura' | 'pratica';
 export type StepState = 'fatto' | 'daFare' | 'facoltativo';
 /** Ciò che manca a un passo, oltre ai dati mancanti già noti di clienti e forniture. */
 export type StepGap =
@@ -16,7 +16,7 @@ export type StepGap =
   | 'mandatoNonAttivo' | 'mandatoFuoriDate' | 'mandatoSenzaFornitori' | 'codiceAgente';
 export interface FirstStep { key: StepKey; state: StepState; missing: StepGap[]; /** Cliente su cui continuare. */ clientId?: number }
 
-interface AdminFacts { agencyName: string; backupDir: string; suppliers: number; portals: number; linkedPortals: number; agents: number; worksAlone: boolean }
+interface AdminFacts { agencyName: string; backupDir: string; suppliers: number; /** Agenzie con fornitori e mandati diretti. */ mandates: number; modules: number; portals: number; linkedPortals: number; agents: number; worksAlone: boolean }
 interface MandateFacts { status: string; startDate: string | null; endDate: string | null; suppliers: number; codes: number }
 /** Riga di cliente, fornitura e pratica con i nomi dei campi delle API; `followsMain`: fornitura all'indirizzo della scheda. */
 export interface AgentFacts {
@@ -81,9 +81,12 @@ export function adminSteps(f: AdminFacts): FirstStep[] {
     step('agente', done(f.agents > 0 || f.worksAlone)),
     step('organizzazione', done(has(f.agencyName))),
     step('fornitori', done(f.suppliers > 0)),
+    // Facoltativi: il mandato di ogni agente è tra i suoi passi, e un'agenzia può non avere un modulo
+    step('agenzie', done(f.mandates > 0), true),
+    step('modulo', done(f.modules > 0), true),
+    ...(f.portals > 0 ? [step('portale', done(f.linkedPortals > 0), true)] : []),
     // Senza una cartella scelta le copie si fanno lo stesso, accanto ai dati
-    step('copie', done(has(f.backupDir)), true),
-    ...(f.portals > 0 ? [step('portale', done(f.linkedPortals > 0), true)] : [])
+    step('copie', done(has(f.backupDir)), true)
   ];
 }
 
