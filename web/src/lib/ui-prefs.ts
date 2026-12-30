@@ -88,7 +88,6 @@ export function useUiPrefs() {
   /** Sezioni del menu laterale chiuse (il loro `base`). */
   const [navClosed, setNavClosed] = usePreference<string[]>(UI_KEYS.navClosed, []);
   const [idleDimMinutes, setIdleDimMinutes] = usePreference<number>(UI_KEYS.idleDimMinutes, 0);
-  const safeIdle = typeof idleDimMinutes === 'number' && Number.isFinite(idleDimMinutes) && idleDimMinutes >= 0 && idleDimMinutes <= 120 ? idleDimMinutes : 0;
   return {
     theme: pick(theme, THEMES, 'light'), setTheme,
     accent: pick(accent, ACCENTS, 'sky'), setAccent,
@@ -100,7 +99,7 @@ export function useUiPrefs() {
     pageSize: (PAGE_SIZES as readonly number[]).includes(pageSize) ? pageSize : 50, setPageSize,
     navMini: navMini === true, setNavMini,
     navClosed: Array.isArray(navClosed) ? navClosed : [], setNavClosed,
-    idleDimMinutes: safeIdle, setIdleDimMinutes
+    idleDimMinutes: (IDLE_DIM_OPTIONS as readonly number[]).includes(idleDimMinutes) ? idleDimMinutes : 0, setIdleDimMinutes
   };
 }
 

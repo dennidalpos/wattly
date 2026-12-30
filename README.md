@@ -40,7 +40,7 @@ In **Settings → Profile → Preferences** each user chooses, for themselves an
 - a **light, dark, high-contrast or system theme** and an **accent color** (blue, teal, green, indigo, violet, rose, orange);
 - **text size**, **row spacing** in tables and lists, and **page width**;
 - **scrolling boxes**: long tables and lists scroll inside their box with a fixed header, instead of making the page longer;
-- **idle screen dimming**: an optional visual overlay after 1–60 minutes of inactivity (Off by default) without signing out; it wakes on any PC activity in the Wattly window and on page activity in the browser;
+- **idle screen dimming**: an optional visual overlay after 1–60 minutes of inactivity (Off by default) without signing out; it wakes on any PC activity in the Wattly window and on page activity in the browser, and the click or key that wakes it does nothing else;
 - the **page after sign-in**, the **rows shown at a time** in tables, and buttons to remove remembered filters and restore columns and sorting.
 
 Users who manage settings can also upload the **organization logo** (PNG, JPEG, WebP or SVG up to 512 KB), shown in the side menu and on

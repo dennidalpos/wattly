@@ -1,93 +1,99 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Moon } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useUiPrefs } from '../../lib/ui-prefs';
 import { locale, tr } from '../../i18n';
+import { useTopDialog } from '../ui/Dialog';
 
-/** Evento inviato dalla finestra Electron quando rileva attività su tutto il PC (`powerMonitor.getSystemIdleTime()`). */
-export const PC_ACTIVITY_EVENT = 'wattly:pc-activity';
-
-const ACTIVITY_EVENTS = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll', 'focus'] as const;
+/** Mandato dalla finestra di Windows (`desktop/finestra.mjs`) finché si usa il PC, anche in altri programmi. */
+const PC_ACTIVITY_EVENT = 'wattly:pc-activity';
+/** Gesti della persona. Non `scroll`: scorre da sola anche la pagina, per esempio la console di un portale che si aggiorna. */
+const GESTURES = ['pointermove', 'pointerdown', 'pointerup', 'pointercancel', 'click', 'auxclick', 'contextmenu', 'keydown', 'wheel'] as const;
 
 /**
- * Oscuramento visivo dopo inattività configurabile in Preferenze (`ui.idleDimMinutes`):
- * nessun logout e nessuna richiesta password; torna luminosa appena si usa la pagina o (in Electron) il PC.
+ * Oscura la vista dopo i minuti senza attività scelti in Preferenze. È solo un velo: niente uscita, niente password, e ciò che si stava
+ * scrivendo resta dov'è. Il gesto che riaccende non arriva alla pagina: premerebbe un pulsante o chiuderebbe una finestra che non si vede.
  */
 export function IdleDimmer() {
   const { idleDimMinutes } = useUiPrefs();
-  const { org } = useAuth();
   const [dimmed, setDimmed] = useState(false);
-  const [clock, setClock] = useState(() => new Date());
-  const lastActivityRef = useRef(Date.now());
-  const lastThrottleRef = useRef(0);
-  const dimmedRef = useRef(false);
-  dimmedRef.current = dimmed;
 
   useEffect(() => {
-    if (idleDimMinutes <= 0) { setDimmed(false); return; }
-    lastActivityRef.current = Date.now();
-    const limitMs = idleDimMinutes * 60_000;
-
-    const markActive = () => {
-      const now = Date.now();
-      if (dimmedRef.current) {
-        lastActivityRef.current = now;
-        lastThrottleRef.current = now;
-        setDimmed(false);
-        return;
-      }
-      if (now - lastThrottleRef.current < 400) return;
-      lastThrottleRef.current = now;
-      lastActivityRef.current = now;
+    if (!idleDimMinutes) return;
+    let last = Date.now();
+    let dark = false;
+    let pressed = false;
+    let soon = 0;
+    const show = (value: boolean) => { dark = value; setDimmed(value); };
+    /** Con il pulsante premuto il velo aspetta il clic, che altrimenti finirebbe su ciò che sta sotto. */
+    const awake = () => {
+      if (pressed) return;
+      clearTimeout(soon);
+      last = Date.now();
+      if (dark) show(false);
     };
+    const awakeSoon = () => { clearTimeout(soon); soon = window.setTimeout(awake, 300); };
 
-    const onVisibility = () => {
-      if (!document.hidden) markActive();
+    const onGesture = (e: Event) => {
+      last = Date.now();
+      if (!dark) return;
+      if (e.type === 'pointermove' && (e as PointerEvent).buttons) return;
+      if (e.type !== 'wheel') e.preventDefault();
+      e.stopImmediatePropagation();
+      pressed = e.type === 'pointerdown';
+      // Dopo il rilascio di solito arriva il clic; dopo uno scorrimento con il dito no
+      if (e.type === 'pointerup' || e.type === 'pointercancel') awakeSoon();
+      else awake();
     };
+    const onVisible = () => { if (!document.hidden) awake(); };
 
-    for (const ev of ACTIVITY_EVENTS) window.addEventListener(ev, markActive, { passive: true, capture: true });
-    window.addEventListener(PC_ACTIVITY_EVENT, markActive);
-    document.addEventListener('visibilitychange', onVisibility);
-
-    const timer = window.setInterval(() => {
-      const now = Date.now();
-      if (now - lastActivityRef.current >= limitMs) {
-        setClock(new Date(now));
-        if (!dimmedRef.current) setDimmed(true);
-      }
-    }, 1000);
-
+    for (const type of GESTURES) window.addEventListener(type, onGesture, { capture: true, passive: type === 'wheel' });
+    window.addEventListener(PC_ACTIVITY_EVENT, awake);
+    // Il clic che porta in primo piano la finestra arriva subito dopo
+    window.addEventListener('focus', awakeSoon);
+    document.addEventListener('visibilitychange', onVisible);
+    const timer = window.setInterval(() => { if (!dark && Date.now() - last >= idleDimMinutes * 60_000) show(true); }, 1000);
     return () => {
-      window.clearInterval(timer);
-      for (const ev of ACTIVITY_EVENTS) window.removeEventListener(ev, markActive, { capture: true });
-      window.removeEventListener(PC_ACTIVITY_EVENT, markActive);
-      document.removeEventListener('visibilitychange', onVisibility);
+      clearInterval(timer);
+      clearTimeout(soon);
+      for (const type of GESTURES) window.removeEventListener(type, onGesture, { capture: true });
+      window.removeEventListener(PC_ACTIVITY_EVENT, awake);
+      window.removeEventListener('focus', awakeSoon);
+      document.removeEventListener('visibilitychange', onVisible);
+      setDimmed(false);
     };
   }, [idleDimMinutes]);
 
-  if (!dimmed || idleDimMinutes <= 0) return null;
+  return dimmed ? <DimmedView /> : null;
+}
 
-  const wake = (e: React.PointerEvent | React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    lastActivityRef.current = Date.now();
-    setDimmed(false);
-  };
+/** Il velo: un popover, che sta sopra anche alle finestre aperte, dentro quella in primo piano perché il resto della pagina è fermo. */
+function DimmedView() {
+  const { org } = useAuth();
+  const dialog = useTopDialog();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 5000);
+    return () => clearInterval(timer);
+  }, []);
+  const open = useCallback((el: HTMLDivElement | null) => { el?.showPopover?.(); }, []);
 
-  return (
+  return createPortal(
     <div
+      ref={open}
+      popover="manual"
       role="status"
-      aria-live="polite"
-      onPointerDown={wake}
-      onClick={wake}
-      className="fixed inset-0 z-[9999] flex flex-col items-center justify-center gap-3 bg-black/82 backdrop-blur-[2px] text-white select-none transition-opacity duration-500"
+      data-idle-dimmer
+      className="fixed inset-0 z-[9999] m-0 w-full h-full max-w-none max-h-none border-0 p-4 flex flex-col items-center justify-center gap-3 bg-black/85 text-white text-center select-none touch-none cursor-default"
     >
       <Moon className="w-8 h-8 text-white/70" aria-hidden="true" />
-      <div className="text-4xl font-light tabular-nums tracking-tight text-white/90">
-        {clock.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
+      <div className="text-4xl font-light tabular-nums tracking-tight text-white/90" aria-hidden="true">
+        {now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
       </div>
-      <div className="text-sm font-medium text-white/75">{org.orgName}</div>
-      <div className="text-xs text-white/55">{tr('Vista oscurata per inattività · Muovi il mouse o premi un tasto')}</div>
-    </div>
+      <div className="text-sm font-medium text-white/80">{org.orgName}</div>
+      <div className="text-xs text-white/70">{tr('Vista oscurata per inattività · Muovi il mouse o premi un tasto')}</div>
+    </div>,
+    dialog ?? document.body
   );
 }

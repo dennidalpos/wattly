@@ -40,7 +40,7 @@ In **Impostazioni → Profilo → Preferenze** ogni utente sceglie, per sé e su
 - **tema** chiaro, scuro, ad alto contrasto o come il sistema, e **colore principale** (azzurro, verde acqua, verde, indaco, viola, rosa, arancio);
 - **dimensione del testo**, **spazio tra le righe** di tabelle ed elenchi, **larghezza delle pagine**;
 - **riquadri a scorrimento**: tabelle ed elenchi lunghi scorrono dentro il loro riquadro con l'intestazione fissa, invece di allungare la pagina;
-- **oscuramento su inattività**: overlay visivo opzionale dopo 1–60 minuti di inattività (spento di default), senza uscita dall'account; si riaccende su attività del PC nella finestra di Wattly e su attività della pagina nel browser;
+- **oscuramento su inattività**: overlay visivo opzionale dopo 1–60 minuti di inattività (spento di default), senza uscita dall'account; si riaccende su attività del PC nella finestra di Wattly e su attività della pagina nel browser, e il clic o il tasto che la riaccende non fa altro;
 - **pagina all'accesso**, **righe mostrate per volta** nelle tabelle, e due pulsanti per togliere i filtri ricordati e ripristinare colonne e ordinamenti.
 
 Chi gestisce le impostazioni carica anche il **logo dell'organizzazione** (PNG, JPEG, WebP o SVG fino a 512 KB), che compare nel menu

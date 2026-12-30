@@ -48,7 +48,7 @@ export function PreferencesPage() {
           </Checkbox>
           <Field
             label={tr('Oscuramento vista per inattività')}
-            hint={tr('Dopo questo tempo senza attività sul PC la vista si oscura; torna luminosa appena riprendi a usarlo.')}
+            hint={tr('Dopo questo tempo senza attività la vista si oscura, senza uscire dall\'account. Nella finestra di Wattly conta l\'uso di tutto il PC, nel browser solo quello di questa pagina.')}
             className="max-w-xs"
           >
             <Select value={String(p.idleDimMinutes)} onChange={(e) => p.setIdleDimMinutes(Number(e.target.value))}>
