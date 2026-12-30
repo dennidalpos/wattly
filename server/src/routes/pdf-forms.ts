@@ -24,9 +24,27 @@ pdfFormsRouter.use(requireAuth);
 
 const pdfMemUpload = multer({ defParamCharset: 'utf8', storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
 
-function getTemplatePath(mode: 'privati' | 'business'): string {
-  return path.join(TEMPLATES_DIR, mode === 'business' ? 'modulo-business-luce-gas-v3.pdf' : 'modulo-privati-luce-gas-v3.pdf');
+type PdfFormMode = 'privati' | 'condomini' | 'business';
+
+function parsePdfMode(v: unknown): PdfFormMode {
+  return v === 'business' ? 'business' : v === 'condomini' ? 'condomini' : 'privati';
 }
+
+function getTemplatePath(mode: PdfFormMode): string {
+  const file = mode === 'business'
+    ? 'modulo-business-luce-gas-v3.pdf'
+    : mode === 'condomini'
+      ? 'modulo-condomini-luce-gas-v3.pdf'
+      : 'modulo-privati-luce-gas-v3.pdf';
+  return path.join(TEMPLATES_DIR, file);
+}
+
+const MODE_LABEL: Record<PdfFormMode, string> = { privati: 'Privato', condomini: 'Condominio', business: 'Azienda' };
+const MODE_FILE: Record<PdfFormMode, string> = {
+  privati: 'modulo-privati-universale-v3.pdf',
+  condomini: 'modulo-condomini-universale-v3.pdf',
+  business: 'modulo-aziende-universale-v3.pdf'
+};
 
 /** Pratica per cui si compila il modulo, del cliente indicato; senza, il modulo è del solo cliente. */
 async function contractFor(contractId: unknown, clientId: number) {
@@ -72,9 +90,9 @@ pdfFormsRouter.put('/templates/settings', requirePermission('settings.manage'), 
 
 pdfFormsRouter.get('/templates/:mode/blank', async (req, res, next) => {
   await templatesReady();
-  const mode = req.params.mode === 'business' ? 'business' : 'privati';
+  const mode = parsePdfMode(req.params.mode);
   const filePath = getTemplatePath(mode);
-  const name = mode === 'business' ? 'modulo-aziende-universale-v3.pdf' : 'modulo-privati-universale-v3.pdf';
+  const name = MODE_FILE[mode];
   if (!fs.existsSync(filePath)) {
     res.status(404).json({ error: 'Template PDF non ancora generato' });
     return;
@@ -124,7 +142,7 @@ const inflater = () => {
 pdfFormsRouter.post('/generate', async (req, res, next) => {
   try {
     const b = req.body || {};
-    const mode: 'privati' | 'business' = b.mode === 'business' ? 'business' : 'privati';
+    const mode = parsePdfMode(b.mode);
     const values: Record<string, string> = b.values || {};
     const checkboxes: Record<string, boolean> = b.checkboxes || {};
     const computedValidation = computePdfValidationState(mode, values);
@@ -143,7 +161,7 @@ pdfFormsRouter.post('/generate', async (req, res, next) => {
     const client = clientId ? await assertClientAccess(clientId, req.user!) : null;
     if (clientId) {
       if (!client) { res.status(403).json({ error: 'Cliente non trovato o accesso negato' }); return; }
-      assertFormMatchesClient(mode, client);
+      assertFormMatchesClient(mode, client, checkboxes);
     }
 
     const contractId = clientId ? assertContractOfClient(b.contractId, clientId) : null;
@@ -209,7 +227,7 @@ pdfFormsRouter.post('/generate', async (req, res, next) => {
         eventType: 'PDF_GENERATO',
         supplierName: values.fornitore_destinazione || null,
         offerCte: values.offerta_tariffa || null,
-        title: `Generato Modulo Universale PDF (${mode === 'business' ? 'Azienda' : 'Privato'})`,
+        title: `Generato Modulo Universale PDF (${MODE_LABEL[mode]})`,
         documentRef: fileName,
         createdByUserId: req.user!.id,
         createdAt: now
@@ -322,7 +340,7 @@ pdfFormsRouter.post('/import', pdfMemUpload.single('file'), async (req, res, nex
       }
     }
 
-    let mode: 'privati' | 'business' = body.mode === 'business' ? 'business' : 'privati';
+    let mode = parsePdfMode(body.mode);
     let values: Record<string, string> = body.values || {};
     let checkboxes: Record<string, boolean> = body.checkboxes || {};
 
@@ -346,7 +364,7 @@ pdfFormsRouter.post('/import', pdfMemUpload.single('file'), async (req, res, nex
     if (targetClientId) {
       const existing = await assertClientAccess(targetClientId, req.user!);
       if (!existing) { res.status(403).json({ error: 'Cliente non trovato o accesso negato' }); return; }
-      assertFormMatchesClient(mode, existing);
+      assertFormMatchesClient(mode, existing, checkboxes);
       previous = existing;
       const updateData = buildClientPayloadFromPdf(mode, values, checkboxes, existing);
       delete updateData.clientType;
@@ -411,7 +429,7 @@ pdfFormsRouter.post('/import', pdfMemUpload.single('file'), async (req, res, nex
       supplierName: values.fornitore_destinazione || null,
       offerCte: values.offerta_tariffa || null,
       title: created
-        ? `Creato cliente da Modulo PDF v3.0 (${mode === 'business' ? 'Azienda' : 'Privato'})`
+        ? `Creato cliente da Modulo PDF v3.0 (${MODE_LABEL[mode]})`
         : `Aggiornato cliente e forniture da Modulo PDF v3.0`,
       documentRef: savedMediaName,
       createdByUserId: req.user!.id,

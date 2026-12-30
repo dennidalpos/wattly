@@ -54,7 +54,8 @@ interface PdaContextResponse {
 type PdaValue = string | boolean | null | undefined;
 interface FieldLabel { key: string; label: string; group: string; kind?: 'bool' }
 
-const GROUP_ORDER = ['Intestatario', 'Azienda', 'Contatti', 'Indirizzo', 'Pagamento', 'Luce', 'Gas', 'Consensi', 'Agente'];
+const GROUP_ORDER = ['Intestatario', 'Azienda', 'Condominio', 'Contatti', 'Indirizzo', 'Pagamento', 'Luce', 'Gas', 'Consensi', 'Agente'];
+const BUSINESS_ONLY_PDA_KEYS = new Set(['piva', 'ateco', 'rea', 'settoreMerceologico', 'formaGiuridica']);
 
 /** Esempi per i dati della PDA (nomi di `PDA_FIELD_LABELS` sul server). */
 const PDA_EXAMPLE: Record<string, string> = {
@@ -153,7 +154,9 @@ export function PdaPage() {
     // Aperta da una pratica: il modulo della sua fornitura, se il fornitore ne ha uno per la luce e uno per il gas
     const fitting = from ? ofSupplier.filter((t) => (from.commodity === 'DUAL' ? t.commodities.length === 2 : t.commodities.some((k) => k === from.commodity))) : [];
     const choices = fitting.length ? fitting : ofSupplier;
-    const pick = choices.find(isUsable);
+    const isCondo = ctx.client.clientType === 'CONDOMINIUM';
+    const condoPick = isCondo ? choices.find((t) => isUsable(t) && t.id.includes('condominio')) || inSegment.find((t) => isUsable(t) && t.id.includes('condominio')) : undefined;
+    const pick = condoPick || choices.find(isUsable);
     return pick || !choices.length ? { pick: pick || inSegment.find(isUsable) } : { superseded: choices[0] };
   }, [ctx, templates, segment, fromContract]);
   useEffect(() => {
@@ -199,16 +202,21 @@ export function PdaPage() {
   }, [baseData, overrides]);
   const grouped = useMemo(() => {
     const isBusiness = Boolean(baseData.isBusiness);
-    const out: Array<{ group: string; fields: FieldLabel[] }> = [];
+    const isCondo = Boolean(baseData.isCondominio);
+    const out: Array<{ group: string; title: string; fields: FieldLabel[] }> = [];
     for (const g of GROUP_ORDER) {
       if (g === 'Azienda' && !isBusiness) continue;
+      if (g === 'Condominio' && !isCondo) continue;
       if (g === 'Luce' && template && !template.commodities.includes('LUCE')) continue;
       if (g === 'Gas' && template && !template.commodities.includes('GAS')) continue;
-      const fields = labels.filter((l) => l.group === g);
-      if (fields.length) out.push({ group: g, fields });
+      const fields = labels
+        .filter((l) => l.group === g)
+        .filter((l) => !(isCondo && g === 'Azienda' && BUSINESS_ONLY_PDA_KEYS.has(l.key)))
+        .map((l) => (isCondo && l.key === 'ragioneSociale' ? { ...l, label: tr('Denominazione condominio') } : isCondo && l.key === 'cfAzienda' ? { ...l, label: tr('Codice fiscale condominio') } : l));
+      if (fields.length) out.push({ group: g, title: isCondo && g === 'Azienda' ? tr('Dati condominio e amministratore') : tr(g), fields });
     }
     return out;
-  }, [labels, baseData.isBusiness, template]);
+  }, [labels, baseData.isBusiness, baseData.isCondominio, template]);
 
   const essentialMissing = useMemo(
     () => (template ? missingPda(merged, template.commodities, overrides.pagamentoSdd === false).map((k) => labels.find((l) => l.key === k)?.label || k) : []),
@@ -469,9 +477,9 @@ export function PdaPage() {
               </fieldset>
             )}
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {grouped.map(({ group, fields }) => (
+              {grouped.map(({ group, title, fields }) => (
                 <div key={group} className="rounded-md border border-line p-3 space-y-2">
-                  <div className="font-semibold text-slate-700">{tr(group)}</div>
+                  <div className="font-semibold text-slate-700">{title}</div>
                   {fields.map((f) => {
                     const v = merged[f.key];
                     const changed = f.key in overrides;

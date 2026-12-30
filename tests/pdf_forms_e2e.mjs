@@ -377,10 +377,25 @@ try {
   const newData = `${DATA}_tmp/nuova`;
   fs.mkdirSync(path.join(newData, 'templates'), { recursive: true });
   const shortcut = spawnSync(process.execPath, ['server/src/pdf/build-moduli-v3.mjs'], { cwd: APP, env: { ...process.env, APP_DATA_DIR: newData, __COMPAT_LAYER: 'DetectorsAppHealth' }, encoding: 'utf8' });
-  check(shortcut.status === 0 && fs.readdirSync(path.join(newData, 'templates')).length === 2, 'modelli creati anche con Wattly aperto da un collegamento di Windows', shortcut.stderr.slice(0, 300));
+  check(shortcut.status === 0 && fs.readdirSync(path.join(newData, 'templates')).length === 3, 'modelli creati anche con Wattly aperto da un collegamento di Windows', shortcut.stderr.slice(0, 300));
   // Il nome dell'agenzia non è ancora scritto: in cima resta la versione, senza un nome qualsiasi né un punto a vuoto
-  const plain = await Promise.all(['privati', 'business'].map((m) => headerOf(path.join(newData, 'templates', `modulo-${m}-luce-gas-v3.pdf`))));
+  const plain = await Promise.all(['privati', 'condomini', 'business'].map((m) => headerOf(path.join(newData, 'templates', `modulo-${m}-luce-gas-v3.pdf`))));
   check(plain.every((t) => /VERSIONE 3\.0(?!\s*·)/.test(t) && t.includes('SCHEDA UNIVERSALE') && !/WATTLY|undefined/.test(t)), 'installazione nuova: intestazione sensata anche senza il nome dell\'agenzia', plain[0].slice(0, 200));
+  // Giro completo per il nuovo modello Condomini (blank, prefill, generate, parse, import)
+  const condBlank = await A.call('GET', '/api/pdf-forms/templates/condomini/blank');
+  check(condBlank.status === 200 && Buffer.isBuffer(condBlank.body) && condBlank.body.subarray(0, 5).toString() === '%PDF-', 'condomini: scarico modello vuoto');
+  const condCreated = await A.call('POST', '/api/clients', { clientType: 'CONDOMINIUM', ragioneSociale: 'CONDOMINIO PROVA E2E', cfAzienda: '93012340209', studioAmmNome: 'STUDIO TEST', numUnitaImmobiliari: 12, condominioConAmm: true, residenzaVia: 'Via Roma', residenzaCiv: '5', residenzaCap: '46100', residenzaComune: 'Mantova', residenzaProv: 'MN' });
+  const condId = condCreated.body.client.id;
+  const condPre = await A.call('GET', `/api/pdf-forms/prefill/${condId}`);
+  check(condPre.status === 200 && condPre.body.mode === 'condomini' && condPre.body.values.studio_amm_nome === 'STUDIO TEST', 'condomini: precompilazione', condPre.body.mode);
+  const condGen = await A.call('POST', '/api/pdf-forms/generate', { mode: 'condomini', values: condPre.body.values, checkboxes: condPre.body.checkboxes, saveToClientId: condId });
+  check(condGen.status === 200 && condGen.body.subarray(0, 5).toString() === '%PDF-', 'condomini: generazione PDF');
+  const condForm = new FormData();
+  condForm.append('file', new Blob([condGen.body], { type: 'application/pdf' }), 'condominio.pdf');
+  const condParsed = await A.call('POST', '/api/pdf-forms/parse', condForm);
+  check(condParsed.status === 200 && condParsed.body.mode === 'condomini' && condParsed.body.values.cf_azienda === '93012340209', 'condomini: lettura e riconoscimento modulo', condParsed.body.mode);
+  check((await A.call('POST', '/api/pdf-forms/import', { mode: 'condomini', values: { ...condPre.body.values, num_unita: '16' }, checkboxes: condPre.body.checkboxes, targetClientId: condId })).status === 200, 'condomini: import su scheda esistente');
+  check((await detailOf(condId)).client.numUnitaImmobiliari === 16, 'condomini: aggiornamento numero unità');
   // Ripristino interrotto: creare la cartella dati farebbe credere persi i dati
   const half = `${DATA}_tmp/ripristino`;
   fs.mkdirSync(path.join(half, 'data_ripristino_pronto'), { recursive: true });

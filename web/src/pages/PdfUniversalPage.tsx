@@ -66,13 +66,14 @@ const FORM_EXAMPLE: Record<string, string> = {
   fascia_oraria_qc: EXAMPLE.fascia, firma_luogo_data: EXAMPLE.luogoData
 };
 
-/** Colori dei due moduli, gli stessi dei PDF. */
+/** Colori dei tre moduli, gli stessi dei PDF. */
 const AUDIENCE = {
   privati: { label: tr('Privati'), choice: 'bg-privati-soft border-privati text-privati', card: 'border-privati', head: 'bg-privati-soft text-privati border-privati', title: 'text-privati' },
-  business: { label: tr('Aziende e condomini'), choice: 'bg-aziende-soft border-aziende text-aziende', card: 'border-aziende', head: 'bg-aziende-soft text-aziende border-aziende', title: 'text-aziende' }
+  condomini: { label: tr('Condomini'), choice: 'bg-teal-50 border-teal-700 text-teal-800', card: 'border-teal-700', head: 'bg-teal-50 text-teal-800 border-teal-700', title: 'text-teal-800' },
+  business: { label: tr('Aziende / P.IVA'), choice: 'bg-aziende-soft border-aziende text-aziende', card: 'border-aziende', head: 'bg-aziende-soft text-aziende border-aziende', title: 'text-aziende' }
 };
 
-type Form = { mode: 'privati' | 'business'; values: Record<string, string>; checkboxes: Record<string, boolean> };
+type Form = { mode: 'privati' | 'condomini' | 'business'; values: Record<string, string>; checkboxes: Record<string, boolean> };
 const PLACE_PARTS = ['via', 'civ', 'cap', 'comune', 'prov'];
 /** Nomi dei campi dell'indirizzo di fornitura e della casella "uguale alla residenza / sede legale" nei due moduli. */
 const placeOf = (mode: Form['mode']) => mode === 'privati'
@@ -106,7 +107,7 @@ export function PdfUniversalPage() {
   const [opened] = useState({ clientId: searchParams.get('clientId') || '', pratica: searchParams.get('pratica') });
   /** Campo del modulo segnalato dal server (Fase 22): l'errore compare anche sotto quel campo. */
   const [errField, setErrField] = useState<{ key: string; text: string } | null>(null);
-  const [mode, setMode] = useState<'privati' | 'business'>('privati');
+  const [mode, setMode] = useState<'privati' | 'condomini' | 'business'>('privati');
   const [clients, setClients] = useState<Array<{ id: number; displayName: string; clientType: string }>>([]);
   const [clientsError, setClientsError] = useState('');
   /** Pratica per cui si compila il modulo: tipo di contatto ed esecuzione anticipata sono i suoi */
@@ -177,7 +178,7 @@ export function PdfUniversalPage() {
     setParsedSummary(null);
     setImported(null);
     const pratica = cid === opened.clientId ? opened.pratica : null;
-    let res: { mode: 'privati' | 'business'; values: Record<string, string>; checkboxes: Record<string, boolean> };
+    let res: { mode: 'privati' | 'condomini' | 'business'; values: Record<string, string>; checkboxes: Record<string, boolean> };
     try {
       res = await api(`/api/pdf-forms/prefill/${cid}${pratica ? `?contractId=${encodeURIComponent(pratica)}` : ''}`);
     } catch (e) {
@@ -224,7 +225,7 @@ export function PdfUniversalPage() {
     const serverField = typeof data.field === 'string' ? data.field : '';
     const fieldMap: Record<string, string> = {
       codiceFiscale: 'codice_fiscale', partitaIva: 'partita_iva', cfAzienda: 'cf_azienda', rappCf: 'rapp_cf',
-      iban: mode === 'business' ? 'iban_aziendale' : 'iban', luce_pod: 'luce_pod', gas_pdr: 'gas_pdr'
+      iban: mode === 'privati' ? 'iban' : 'iban_aziendale', luce_pod: 'luce_pod', gas_pdr: 'gas_pdr'
     };
     if (data.code === 'UTENZA_ALTRA_SCHEDA') {
       const ok = await confirm({ title: tr('POD/PDR già in un\'altra scheda'), message, confirmLabel: tr('Sì, è una voltura o un subentro') });
@@ -266,7 +267,7 @@ export function PdfUniversalPage() {
       const fd = new FormData();
       fd.append('file', file);
       const res = await api<{
-        mode: 'privati' | 'business';
+        mode: 'privati' | 'condomini' | 'business';
         values: Record<string, string>;
         checkboxes: Record<string, boolean>;
         fieldCount: number;
@@ -281,7 +282,7 @@ export function PdfUniversalPage() {
       setParsedSummary({ fieldCount: res.fieldCount, matchedClients: res.matchedClients || [] });
       // Il cliente scelto prima non c'entra con questo PDF: resta scelto solo quello riconosciuto con certezza
       const only = res.matchedClients?.length === 1 ? res.matchedClients[0] : null;
-      setSelectedClientId(only && (only.clientType === 'PRIVATE') === (res.mode === 'privati') ? String(only.id) : '');
+      setSelectedClientId(only && ((res.mode === 'privati' && only.clientType === 'PRIVATE') || (res.mode === 'condomini' && only.clientType === 'CONDOMINIUM') || (res.mode === 'business' && only.clientType === 'BUSINESS')) ? String(only.id) : '');
       toast.success(tr('PDF letto: {{fieldCount}} campi trovati. Controlla i dati e scegli se creare o aggiornare il cliente.', { fieldCount: res.fieldCount }));
     } catch (e) {
       toast.error(tr('PDF non letto: {{message}}', { message: (e as Error).message }));
@@ -508,7 +509,7 @@ export function PdfUniversalPage() {
       />
       <HubHeader actions={(
         <Button onClick={() => download(`/api/pdf-forms/templates/${mode}/blank`, `modulo-${mode}-vuoto-v3.pdf`)}>
-          <Download className="w-4 h-4" /> {tr('Scarica PDF vuoto ({{v}})', { v: mode === 'privati' ? tr('Privati') : tr('Aziende') })}
+          <Download className="w-4 h-4" /> {tr('Scarica PDF vuoto ({{v}})', { v: AUDIENCE[mode].label })}
         </Button>
       )} />
 
@@ -601,9 +602,9 @@ export function PdfUniversalPage() {
         </Notice>
       )}
 
-      {/* Top Controls: Switch Privati / Aziende + Carica da DB */}
+      {/* Top Controls: Switch Privati / Condomini / Aziende + Carica da DB */}
       <div className={`${cardClass} p-4 flex flex-wrap items-center justify-between gap-4`}>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
             aria-pressed={mode === 'privati'}
@@ -614,11 +615,19 @@ export function PdfUniversalPage() {
           </button>
           <button
             type="button"
+            aria-pressed={mode === 'condomini'}
+            onClick={() => setMode('condomini')}
+            className={choiceClass(mode === 'condomini', AUDIENCE.condomini.choice)}
+          >
+            {tr('Condomini')}
+          </button>
+          <button
+            type="button"
             aria-pressed={mode === 'business'}
             onClick={() => setMode('business')}
             className={choiceClass(mode === 'business', AUDIENCE.business.choice)}
           >
-            {tr('Aziende e condomini')}
+            {tr('Aziende / P.IVA')}
           </button>
         </div>
 
@@ -762,9 +771,69 @@ export function PdfUniversalPage() {
               {chk('delegato_si', tr('Delegato over 80 o tutore'))}
             </div>
           </div>
+        ) : mode === 'condomini' ? (
+          <div className="space-y-4 border-t border-line pt-4">
+            <h3 className={`font-semibold text-sm ${AUDIENCE[mode].title}`}>{tr('Condominio')}</h3>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+              {vInput({ k: 'ragione_sociale', label: tr('Denominazione condominio'), upper: true, span: 'md:col-span-2' })}
+              {vInput({ k: 'cf_azienda', label: tr('Codice fiscale condominio'), mono: true, upper: true })}
+              {vInput({ k: 'num_unita', label: tr('N. unità immobiliari') })}
+              {vInput({ k: 'studio_amm_nome', label: tr('Studio di amministrazione'), upper: true, span: 'md:col-span-2' })}
+              {vInput({ k: 'studio_amm_piva', label: tr('P.IVA / CF studio'), mono: true, upper: true })}
+              {vInput({ k: 'studio_amm_contatti', label: tr('Contatti studio') })}
+              {vInput({ k: 'codice_sdi', label: tr('Codice SDI'), mono: true, upper: true, maxLength: 7 })}
+              {vInput({ k: 'pec_aziendale', label: tr('PEC condominio / studio') })}
+              {vInput({ k: 'email_amm', label: tr('Email amministrazione') })}
+              {vInput({ k: 'tel_aziendale', label: tr('Telefono studio') })}
+              {vInput({ k: 'rapp_cognome', label: tr('Cognome amministratore'), upper: true })}
+              {vInput({ k: 'rapp_nome', label: tr('Nome amministratore'), upper: true })}
+              {vInput({ k: 'rapp_cf', label: tr('CF amministratore'), mono: true, upper: true })}
+              {vInput({ k: 'rapp_cellulare', label: tr('Cellulare amministratore') })}
+              {street('sede_legale', tr('Indirizzo del condominio (via)'))}
+              {vInput({ k: 'sede_legale_cap', label: 'CAP', mono: true, maxLength: 5 })}
+              <Field label={tr('Comune del condominio')}>
+                <ComuneAutocomplete
+                  value={values.sede_legale_comune || ''}
+                  onChange={(v) => setV('sede_legale_comune', v)}
+                  onSelect={(c) => setValues((p) => ({ ...p, sede_legale_comune: c.nome, sede_legale_prov: c.prov }))}
+                />
+              </Field>
+              {vInput({ k: 'sede_legale_prov', label: tr('Prov.'), upper: true, maxLength: 2 })}
+              {vInput({ k: 'iban_aziendale', label: tr('IBAN condominio'), mono: true, upper: true, span: 'md:col-span-2' })}
+            </div>
+            <div className="rounded-md border border-line bg-slate-50/60 p-3 space-y-3">
+              <div className="flex flex-wrap gap-4 text-xs">
+                <span className="font-semibold text-slate-800">{tr('Pagamento e intestatario C/C:')}</span>
+                {chk('pag_sdd', tr('SDD (IBAN)'))}
+                {chk('pag_bollettino', tr('Bollettino'))}
+                {chk('cc_azienda_societa', tr('Stesso condominio'))}
+                {chk('cc_diverso', tr('Intestatario C/C diverso'))}
+                {chk('cc_cointestato', tr('Cointestato'))}
+              </div>
+              {(checkboxes.cc_diverso || checkboxes.cc_cointestato) && (
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                  {vInput({ k: 'cc_intestatario_nome', label: tr('Nome / Rag. sociale intestatario C/C'), upper: true, span: 'md:col-span-2' })}
+                  {vInput({ k: 'cc_intestatario_cf', label: tr('CF / P.IVA intestatario C/C'), mono: true, upper: true })}
+                  {vInput({ k: 'cc_intestatario_relazione', label: tr('Relazione / qualifica') })}
+                  {checkboxes.cc_cointestato && (
+                    <>
+                      {vInput({ k: 'cc_secondo_nome', label: tr('2° intestatario C/C'), upper: true, span: 'md:col-span-2' })}
+                      {vInput({ k: 'cc_secondo_cf', label: tr('CF 2° intestatario'), mono: true, upper: true, span: 'md:col-span-2' })}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-4 pt-1">
+              {chk('condominio_con_amm', tr('Condominio con amministratore'))}
+              {chk('condominio_senza_amm', tr('Condominio senza amministratore'))}
+              {chk('accise_si', tr('Accise agevolate'))}
+              {chk('iva_agevolata', tr('IVA agevolata al 10%'))}
+            </div>
+          </div>
         ) : (
           <div className="space-y-4 border-t border-line pt-4">
-            <h3 className={`font-semibold text-sm ${AUDIENCE[mode].title}`}>{tr('Azienda o condominio')}</h3>
+            <h3 className={`font-semibold text-sm ${AUDIENCE[mode].title}`}>{tr('Azienda / Partita IVA')}</h3>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
               {vInput({ k: 'ragione_sociale', label: tr('Ragione sociale o condominio'), upper: true, span: 'md:col-span-2' })}
               {vInput({ k: 'partita_iva', label: tr('Partita IVA'), mono: true, maxLength: 11 })}

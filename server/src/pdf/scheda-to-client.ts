@@ -53,17 +53,22 @@ export function parseItalianNumber(val: string | null | undefined, opts?: { deci
 const keepIfSameBox = (current: string | null | undefined, chosen: string | null, sameBox: string[]) =>
   chosen && current && sameBox.includes(chosen) && sameBox.includes(current) ? current : chosen;
 
-/** Il modulo per privati va su una scheda privata, quello per aziende su un'azienda o un condominio. */
-export function assertFormMatchesClient(mode: 'privati' | 'business', client: { clientType: string; displayName: string }) {
-  const isPrivate = client.clientType === 'PRIVATE';
-  if (isPrivate === (mode === 'privati')) return;
-  throw new HttpError(400, isPrivate
-    ? `Questo è il modulo per aziende, ma «${client.displayName}» è un cliente privato: scegli un altro cliente o usa il modulo per privati.`
-    : `Questo è il modulo per privati, ma «${client.displayName}» è un'azienda o un condominio: scegli un altro cliente o usa il modulo per aziende.`);
+/** Il modulo per privati va su una scheda privata, condomini su condominio, aziende su azienda (retrocompatibile con vecchi PDF aziende+condomini). */
+export function assertFormMatchesClient(
+  mode: 'privati' | 'condomini' | 'business',
+  client: { clientType: string; displayName: string },
+  checkboxes?: Record<string, boolean>
+) {
+  if (mode === 'privati' && client.clientType === 'PRIVATE') return;
+  if (mode === 'condomini' && client.clientType === 'CONDOMINIUM') return;
+  if (mode === 'business' && (client.clientType === 'BUSINESS' || (client.clientType === 'CONDOMINIUM' && checkboxes?.fg_condominio))) return;
+  const actual = client.clientType === 'PRIVATE' ? 'un cliente privato' : client.clientType === 'CONDOMINIUM' ? 'un condominio' : 'un\'azienda';
+  const expected = mode === 'privati' ? 'privati' : mode === 'condomini' ? 'condomini' : 'aziende';
+  throw new HttpError(400, `Questo è il modulo per ${expected}, ma «${client.displayName}» è ${actual}.`);
 }
 
 export function buildClientPayloadFromPdf(
-  mode: 'privati' | 'business',
+  mode: 'privati' | 'condomini' | 'business',
   values: Record<string, string>,
   checkboxes: Record<string, boolean>,
   existing?: typeof clients.$inferSelect | null
@@ -155,12 +160,12 @@ export function buildClientPayloadFromPdf(
     });
   } else {
     const ragSoc = (values.ragione_sociale || companyName(existing || {})).trim();
-    const isCond = Boolean(checkboxes.fg_condominio) || existing?.clientType === 'CONDOMINIUM';
+    const isCond = mode === 'condomini' || Boolean(checkboxes.fg_condominio) || existing?.clientType === 'CONDOMINIUM';
     Object.assign(payload, {
       clientType: isCond ? 'CONDOMINIUM' : 'BUSINESS',
       ragioneSociale: ragSoc.toUpperCase() || null,
       displayName: (existing?.ragioneSociale && displayNameAfterEdit(existing, { ragioneSociale: ragSoc })) || ragSoc.toUpperCase() || CLIENT_TO_COMPLETE,
-      formaGiuridica: checkboxes.fg_condominio
+      formaGiuridica: isCond
         ? 'CONDOMINIO'
         : checkboxes.fg_ditta_ind
           ? 'DITTA_IND'
@@ -250,7 +255,7 @@ export function buildClientPayloadFromPdf(
 
 export async function syncSupplyPointsFromPdf(
   clientId: number,
-  mode: 'privati' | 'business',
+  mode: 'privati' | 'condomini' | 'business',
   values: Record<string, string>,
   checkboxes: Record<string, boolean>,
   opts?: { luceSpId?: number | null; gasSpId?: number | null; previous?: typeof clients.$inferSelect | null }

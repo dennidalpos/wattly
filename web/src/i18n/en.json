@@ -2703,6 +2703,7 @@
   "Aggiorno il riepilogo…": "Updating the summary…",
   "Importo…": "Importing…",
   "Importa modulo": "Import module",
+  "Scarica guida moduli (.md)": "Download module guide (.md)",
   "Apri il file": "Open the file",
   "Un modulo è un programma: gira su questo PC e può leggere e cambiare tutti i dati di Wattly, anche le password dei portali. Wattly controlla che il file sia intatto, non chi l'ha scritto: importalo solo se ti fidi di chi te l'ha dato.": "A module is a program: it runs on this PC and can read and change all of Wattly's data, including the portal passwords. Wattly checks that the file is intact, not who wrote it: import it only if you trust whoever gave it to you.",
   "Scegli un altro file": "Choose another file",

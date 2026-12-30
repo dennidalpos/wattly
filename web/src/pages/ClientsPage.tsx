@@ -16,7 +16,7 @@ import { ColumnPicker } from '../components/ui/ColumnPicker';
 import { useAuth } from '../context/AuthContext';
 import { useAgentView } from '../context/AgentViewContext';
 import { useDownload } from '../components/files/useDownload';
-import { Button, buttonClass, DataTable, TableExport, DateText, EmptyState, Field, fieldErrorClass, FilterBar, Input, LoadError, Menu, MenuItem, Select, SidePanel, useAllowLeave, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
+import { Button, buttonClass, DataTable, TableExport, DateText, EmptyState, Field, fieldErrorClass, FilterBar, Input, LoadError, Menu, MenuItem, Select, SidePanel, TabBar, tabClass, useAllowLeave, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
 import { EXAMPLE } from '../lib/examples';
 import { countClients, countContracts, countSupplies } from '../lib/format';
 import { useLatest } from '../lib/useLatest';
@@ -30,6 +30,9 @@ interface ClientListRow {
   displayName: string;
   codiceFiscale: string | null;
   partitaIva: string | null;
+  cfAzienda: string | null;
+  studioAmmNome: string | null;
+  numUnitaImmobiliari: number | null;
   cellulare: string | null;
   email: string | null;
   /** Recapiti da usare: del cliente o, se mancano, del rappresentante. */
@@ -79,6 +82,7 @@ export function ClientsPage() {
   const pdfInputRef = useRef<HTMLInputElement>(null);
   const { user } = useAuth();
   const [clients, setClients] = useState<ClientListRow[]>([]);
+  const [counts, setCounts] = useState<{ all: number; PRIVATE: number; CONDOMINIUM: number; BUSINESS: number }>({ all: 0, PRIVATE: 0, CONDOMINIUM: 0, BUSINESS: 0 });
   const [q, setQ] = useState('');
   const [type, setType] = useRememberedFilter('clients.type');
   const { narrowed } = useAgentView();
@@ -117,9 +121,10 @@ export function ClientsPage() {
       const qs = new URLSearchParams();
       if (q.trim()) qs.set('q', q.trim());
       if (type) qs.set('type', type);
-      const data = await api<{ clients: ClientListRow[]; expiryWarningDays: number }>(`/api/clients?${qs.toString()}`);
+      const data = await api<{ clients: ClientListRow[]; counts?: { all: number; PRIVATE: number; CONDOMINIUM: number; BUSINESS: number }; expiryWarningDays: number }>(`/api/clients?${qs.toString()}`);
       if (!isLast()) return;
       setClients(data.clients);
+      if (data.counts) setCounts(data.counts);
       setWarnDays(data.expiryWarningDays);
       setLoadError('');
     } catch (e) {
@@ -159,17 +164,21 @@ export function ClientsPage() {
       render: (c) => (
         <>
           <Link to={`/clienti/${c.id}`} className="inline-block max-md:py-1 md:tap-link font-semibold text-brand-strong hover:underline">{c.displayName}</Link>
-          <div className="text-xs text-muted">{countSupplies(c.supplyPointsCount)}, {countContracts(c.contractsCount)}</div>
+          <div className="text-xs text-muted">
+            {countSupplies(c.supplyPointsCount)}, {countContracts(c.contractsCount)}
+            {c.clientType === 'CONDOMINIUM' && c.studioAmmNome ? ` · ${c.studioAmmNome}` : ''}
+          </div>
         </>
       )
     },
     { key: 'nextExpiryDate', card: 'aside', label: tr('Pross. scadenza'), className: 'whitespace-nowrap', sortValue: (c) => c.nextExpiryDate || '', render: (c) => <DateText value={c.nextExpiryDate} relative warnDays={warnDays} /> },
     { key: 'clientType', card: 'inline', label: tr('Profilo'), sortValue: (c) => c.clientType, render: (c) => <ClientTypeLabel type={c.clientType} /> },
     {
-      key: 'cfPiva', card: 'inline', label: tr('CF / P.IVA'), className: 'font-mono', sortValue: (c) => c.codiceFiscale || c.partitaIva || '',
+      key: 'cfPiva', card: 'inline', label: tr('CF / P.IVA'), className: 'font-mono', sortValue: (c) => c.codiceFiscale || c.partitaIva || c.cfAzienda || '',
       render: (c) => (
         <>
           {c.codiceFiscale && <div>{c.codiceFiscale}</div>}
+          {c.cfAzienda && c.cfAzienda !== c.partitaIva && c.cfAzienda !== c.codiceFiscale && <div>{tr('CF {{cf}}', { cf: c.cfAzienda })}</div>}
           {c.partitaIva && <div>{tr('P.IVA {{partitaIva}}', { partitaIva: c.partitaIva })}</div>}
         </>
       )
@@ -294,9 +303,15 @@ export function ClientsPage() {
               </MenuItem>
               <MenuItem
                 icon={<Download className="w-4 h-4" aria-hidden="true" />}
+                onClick={() => void download('/api/pdf-forms/templates/condomini/blank', 'modulo-condomini-vuoto-v3.pdf')}
+              >
+                {tr('Scarica vuota — Condomini')}
+              </MenuItem>
+              <MenuItem
+                icon={<Download className="w-4 h-4" aria-hidden="true" />}
                 onClick={() => void download('/api/pdf-forms/templates/business/blank', 'modulo-business-vuoto-v3.pdf')}
               >
-                {tr('Scarica vuota — Aziende e condomini')}
+                {tr('Scarica vuota — Aziende / P.IVA')}
               </MenuItem>
               <div className="my-1 border-t border-line" />
               <MenuItem
@@ -309,7 +324,7 @@ export function ClientsPage() {
             {/* Fuori dal popover del Menu: chiudendolo, un input interno sparirebbe prima di ricevere il file. */}
             <input ref={pdfInputRef} type="file" accept=".pdf,application/pdf" className="hidden" onChange={handlePdfFile} />
             <Link to="/clienti/nuovo-da-documento" className={buttonClass('secondary')}><FileUp className="w-3.5 h-3.5" /> {tr('Da bolletta')}</Link>
-            <Button onClick={() => setShowNew(true)} variant="primary"><UserPlus className="w-3.5 h-3.5" /> {tr('Nuovo cliente')}</Button>
+            <Button onClick={() => { setNewForm({ ...EMPTY_CLIENT, clientType: type === 'CONDOMINIUM' || type === 'BUSINESS' ? type : 'PRIVATE' }); setShowNew(true); }} variant="primary"><UserPlus className="w-3.5 h-3.5" /> {tr('Nuovo cliente')}</Button>
           </>
         }
       />
@@ -377,8 +392,29 @@ export function ClientsPage() {
         </form>
       </SidePanel>
 
+      <TabBar role="tablist" aria-label={tr('Anagrafiche per profilo')}>
+        {([
+          ['', tr('Tutti'), counts.all],
+          ['PRIVATE', tr('Privati'), counts.PRIVATE],
+          ['CONDOMINIUM', tr('Condomini'), counts.CONDOMINIUM],
+          ['BUSINESS', tr('Aziende / P.IVA'), counts.BUSINESS]
+        ] as const).map(([val, label, n]) => (
+          <button
+            key={val || 'all'}
+            type="button"
+            role="tab"
+            aria-selected={type === val}
+            onClick={() => setType(val)}
+            className={`${tabClass(type === val)} inline-flex items-center gap-1.5`}
+          >
+            {label}
+            <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-semibold ${type === val ? 'bg-brand-soft text-brand-strong' : 'bg-slate-100 text-slate-600'}`}>{n}</span>
+          </button>
+        ))}
+      </TabBar>
+
       <FilterBar
-        search={{ value: q, onChange: setQ, placeholder: tr('Cerca per nome, CF, P.IVA, POD/PDR, indirizzo fornitura, cellulare...'), label: tr('Cerca clienti') }}
+        search={{ value: q, onChange: setQ, placeholder: tr('Cerca per nome, CF, P.IVA, studio amm., POD/PDR, indirizzo fornitura, cellulare...'), label: tr('Cerca clienti') }}
         filters={filters}
         resultCount={table.rows.length}
         onReset={resetFilters}

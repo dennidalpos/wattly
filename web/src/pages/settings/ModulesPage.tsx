@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Download, Trash2, Upload } from 'lucide-react';
+import { BookOpen, Download, Trash2, Upload } from 'lucide-react';
 import { api, ApiError } from '../../api/client';
+import { useDownload } from '../../components/files/useDownload';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Button, CardHeader, cardClass, EmptyState, LoadError, Notice, PageSkeleton, useToast } from '../../components/ui';
 import { RestartButton } from '../../components/layout/RestartButton';
@@ -68,6 +69,7 @@ export function ModulesPage() {
   const portals = useModulePortals();
   const confirm = useConfirm();
   const toast = useToast();
+  const download = useDownload();
   const load = () => { api<ModuleList>('/api/modules').then((r) => { setData(r); setError(''); }).catch((e) => setError((e as Error).message)); };
   useEffect(load, []);
 
@@ -143,13 +145,21 @@ export function ModulesPage() {
       </section>
       <section className={cardClass}>
         <CardHeader title={tr('Aggiungere o aggiornare un modulo')} />
-        {admin && (
-          <div className="px-4 pt-4 space-y-2">
-            <p className="text-slate-700">{tr('Con un file preso da «Esporta» di un altro Wattly: porta il programma e, se vuoi, i dati che ci sono dentro.')}</p>
-            <Button icon={<Upload className="w-4 h-4" aria-hidden="true" />} onClick={() => setImporting(true)}>{tr('Importa modulo')}</Button>
-            <p className="pt-2 text-slate-700">{tr('Oppure a mano:')}</p>
-          </div>
-        )}
+        <div className="px-4 pt-4 space-y-2">
+          {admin && (
+            <>
+              <p className="text-slate-700">{tr('Con un file preso da «Esporta» di un altro Wattly: porta il programma e, se vuoi, i dati che ci sono dentro.')}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button icon={<Upload className="w-4 h-4" aria-hidden="true" />} onClick={() => setImporting(true)}>{tr('Importa modulo')}</Button>
+                <Button icon={<BookOpen className="w-4 h-4" aria-hidden="true" />} onClick={() => void download('/api/modules/guide', 'guida-moduli-personalizzabili-wattly.md')}>{tr('Scarica guida moduli (.md)')}</Button>
+              </div>
+              <p className="pt-2 text-slate-700">{tr('Oppure a mano:')}</p>
+            </>
+          )}
+          {!admin && (
+            <Button icon={<BookOpen className="w-4 h-4" aria-hidden="true" />} onClick={() => void download('/api/modules/guide', 'guida-moduli-personalizzabili-wattly.md')}>{tr('Scarica guida moduli (.md)')}</Button>
+          )}
+        </div>
         <ol className="p-4 list-decimal pl-8 space-y-1 text-slate-700">
           <li>{tr('Copia la cartella del modulo dentro questa cartella del PC su cui gira Wattly:')} <span className="font-mono wrap-anywhere">{data.folder}</span></li>
           <li>{tr('Un modulo nuovo compare qui, spento: accendilo. Uno già acceso, se lo aggiorni, resta acceso.')}</li>

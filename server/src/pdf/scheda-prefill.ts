@@ -51,8 +51,8 @@ export function buildPrefill(
   luceSp: SupplyPoint | undefined,
   gasSp: SupplyPoint | undefined,
   opts: PrefillOptions
-): { mode: 'privati' | 'business'; values: Record<string, string>; checkboxes: Record<string, boolean> } {
-  const mode: 'privati' | 'business' = client.clientType === 'PRIVATE' ? 'privati' : 'business';
+): { mode: 'privati' | 'condomini' | 'business'; values: Record<string, string>; checkboxes: Record<string, boolean> } {
+  const mode: 'privati' | 'condomini' | 'business' = client.clientType === 'PRIVATE' ? 'privati' : client.clientType === 'CONDOMINIUM' ? 'condomini' : 'business';
   const today = new Date();
   const vals: Record<string, string> = {
     mese_anno_mm: String(today.getMonth() + 1).padStart(2, '0'),

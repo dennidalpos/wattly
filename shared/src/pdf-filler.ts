@@ -365,7 +365,7 @@ function decodeDictValText(v?: PdfDictVal): string {
 }
 
 interface ParsedPdfFormResult {
-  mode: 'privati' | 'business';
+  mode: 'privati' | 'condomini' | 'business';
   values: Record<string, string>;
   checkboxes: Record<string, boolean>;
   fieldCount: number;
@@ -480,14 +480,17 @@ export function extractPdfFormFields(
     }
   }
 
+  const isCondomini =
+    seenNames.has('condominio_con_amm') && !seenNames.has('partita_iva');
   const isBusiness =
-    seenNames.has('ragione_sociale') ||
-    seenNames.has('partita_iva') ||
-    seenNames.has('iban_aziendale') ||
-    seenNames.has('sede_legale_via');
+    !isCondomini &&
+    (seenNames.has('ragione_sociale') ||
+      seenNames.has('partita_iva') ||
+      seenNames.has('iban_aziendale') ||
+      seenNames.has('sede_legale_via'));
 
   return {
-    mode: isBusiness ? 'business' : 'privati',
+    mode: isCondomini ? 'condomini' : isBusiness ? 'business' : 'privati',
     values,
     checkboxes,
     fieldCount: seenNames.size

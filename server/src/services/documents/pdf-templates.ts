@@ -10,7 +10,7 @@ import { formFingerprint, templateFingerprint } from '../../pdf/build-moduli-v3.
  * a separate process does it, so the server answers right away. Routes that need a template await `templatesReady()`.
  * Templates made by an earlier version of the program are generated again with the saved header, so new fields reach the PDF.
  */
-const FILES = ['modulo-privati-luce-gas-v3.pdf', 'modulo-business-luce-gas-v3.pdf'];
+const FILES = ['modulo-privati-luce-gas-v3.pdf', 'modulo-condomini-luce-gas-v3.pdf', 'modulo-business-luce-gas-v3.pdf'];
 const BUILDER = path.resolve(import.meta.dirname, '../../pdf/build-moduli-v3.mjs');
 
 let pending: Promise<void> = Promise.resolve();

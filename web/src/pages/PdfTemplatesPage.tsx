@@ -13,7 +13,7 @@ export function PdfTemplatesPage() {
   const [f, setF] = useState<TemplateSettings | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState<'privati' | 'aziende' | null>(null);
+  const [preview, setPreview] = useState<'privati' | 'condomini' | 'aziende' | null>(null);
   const toast = useToast();
   const download = useDownload();
   const { markSaved } = useFormSnapshot('pdf-templates', f, { enabled: f != null });
@@ -39,9 +39,11 @@ export function PdfTemplatesPage() {
     } finally { setBusy(false); }
   };
   const field = (k: keyof TemplateSettings, label: string) => <Field label={label}><Input value={f[k] || ''} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></Field>;
+  const apiMode = (m: 'privati' | 'condomini' | 'aziende') => (m === 'aziende' ? 'business' : m);
+  const modeLabel = (m: 'privati' | 'condomini' | 'aziende') => (m === 'privati' ? tr('Privati') : m === 'condomini' ? tr('Condomini') : tr('Aziende'));
   return (
     <form onSubmit={save} className={`${cardClass} max-w-3xl page-measure`}>
-      <CardHeader level={3} title={tr('Intestazione dei PDF')} info={tr('Vale per la scheda raccolta dati, versione privati e versione aziende. Salvando si rigenerano tutte e due.')} />
+      <CardHeader level={3} title={tr('Intestazione dei PDF')} info={tr('Vale per la scheda raccolta dati, versioni privati, condomini e aziende. Salvando si rigenerano tutte e tre.')} />
       <div className="p-4 space-y-4 text-xs">
         <div className="grid sm:grid-cols-2 gap-3">
           {field('agencyName', tr('Nome agenzia'))}
@@ -50,14 +52,14 @@ export function PdfTemplatesPage() {
           {field('defaultFooterNote', tr('Nota a piè di pagina'))}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" loading={busy} variant="primary" icon={<RefreshCw className="w-4 h-4" />}>{tr('Salva e rigenera i due PDF')}</Button>
-          {(['privati', 'aziende'] as const).map((m) => (
+          <Button type="submit" loading={busy} variant="primary" icon={<RefreshCw className="w-4 h-4" />}>{tr('Salva e rigenera i tre PDF')}</Button>
+          {(['privati', 'condomini', 'aziende'] as const).map((m) => (
             <span key={m} className="inline-flex items-center gap-1">
               <Button onClick={() => setPreview(m)} icon={<Eye className="w-4 h-4" />}>
-                {tr('Anteprima ({{v}})', { v: m === 'privati' ? tr('Privati') : tr('Aziende') })}
+                {tr('Anteprima ({{v}})', { v: modeLabel(m) })}
               </Button>
-              <Button onClick={() => download(`/api/pdf-forms/templates/${m === 'aziende' ? 'business' : 'privati'}/blank`, `modulo-${m}-vuoto-v3.pdf`)} icon={<Download className="w-4 h-4" />}>
-                {tr('Scarica PDF vuoto ({{v}})', { v: m === 'privati' ? tr('Privati') : tr('Aziende') })}
+              <Button onClick={() => download(`/api/pdf-forms/templates/${apiMode(m)}/blank`, `modulo-${m}-vuoto-v3.pdf`)} icon={<Download className="w-4 h-4" />}>
+                {tr('Scarica PDF vuoto ({{v}})', { v: modeLabel(m) })}
               </Button>
             </span>
           ))}
@@ -66,8 +68,8 @@ export function PdfTemplatesPage() {
       {preview && (
         <FilePreview
           name={`modulo-${preview}-vuoto-v3.pdf`}
-          viewUrl={`/api/pdf-forms/templates/${preview === 'aziende' ? 'business' : 'privati'}/blank?inline=1`}
-          downloadUrl={`/api/pdf-forms/templates/${preview === 'aziende' ? 'business' : 'privati'}/blank`}
+          viewUrl={`/api/pdf-forms/templates/${apiMode(preview)}/blank?inline=1`}
+          downloadUrl={`/api/pdf-forms/templates/${apiMode(preview)}/blank`}
           pdf
           onClose={() => setPreview(null)}
         />

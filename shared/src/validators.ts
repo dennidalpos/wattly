@@ -337,7 +337,7 @@ interface PdfValidationResult {
 }
 
 export function computePdfValidationState(
-  mode: 'privati' | 'business',
+  mode: 'privati' | 'condomini' | 'business',
   values: Record<string, string>
 ): PdfValidationResult {
   const validFields: Record<string, boolean> = {};
@@ -370,6 +370,24 @@ export function computePdfValidationState(
     check('prov_nascita', 'Prov. Nascita', validateProv(values.prov_nascita), 'Provincia inesistente: usa la sigla, es. MN');
     check('fornitura_cap', 'CAP Fornitura', capOk(values.fornitura_cap, values.fornitura_prov), 'CAP deve avere 5 cifre');
     check('fornitura_prov', 'Prov. Fornitura', validateProv(values.fornitura_prov), 'Provincia inesistente: usa la sigla, es. MN');
+  } else if (mode === 'condomini') {
+    check('cf_azienda', 'CF Condominio', (values.cf_azienda || '').trim().length === 11 ? validatePIVA(values.cf_azienda).ok : validateCF(values.cf_azienda).ok, 'Codice Fiscale Condominio non valido');
+    check('studio_amm_piva', 'P.IVA/CF Studio Amministratore', (values.studio_amm_piva || '').trim().length === 11 ? validatePIVA(values.studio_amm_piva).ok : validateCF(values.studio_amm_piva).ok, 'P.IVA/CF Studio non valido');
+    check('cc_intestatario_cf', 'CF/P.IVA Intestatario C/C', (values.cc_intestatario_cf || '').trim().length === 11 ? validatePIVA(values.cc_intestatario_cf).ok : validateCF(values.cc_intestatario_cf).ok, 'CF/P.IVA Intestatario C/C non valido');
+    check('codice_sdi', 'Codice SDI', validateSDI(values.codice_sdi), 'SDI: 7 caratteri tra lettere e cifre, 6 per la pubblica amministrazione');
+    check('pec_aziendale', 'PEC Condominio / Studio', validateEmail(values.pec_aziendale), 'PEC non valida');
+    check('email_amm', 'Email Amministrazione', validateEmail(values.email_amm), 'Email non valida');
+    check('tel_aziendale', 'Telefono Studio', validatePhone(values.tel_aziendale), 'Telefono non valido');
+    check('rapp_cf', 'CF Amministratore', validateCF(values.rapp_cf).ok, 'CF Amministratore non valido');
+    check('rapp_cellulare', 'Cellulare Amministratore', validatePhone(values.rapp_cellulare), 'Cellulare non valido');
+    check('rapp_prov_nascita', 'Prov. Nascita Amm.', validateProv(values.rapp_prov_nascita), 'Provincia inesistente: usa la sigla, es. MN');
+    check('rapp_res_cap', 'CAP Residenza Amm.', capOk(values.rapp_res_cap, values.rapp_res_prov), 'CAP deve avere 5 cifre');
+    check('rapp_res_prov', 'Prov. Residenza Amm.', validateProv(values.rapp_res_prov), 'Provincia inesistente: usa la sigla, es. MN');
+    check('sede_legale_cap', 'CAP Condominio', capOk(values.sede_legale_cap, values.sede_legale_prov), 'CAP deve avere 5 cifre');
+    check('sede_legale_prov', 'Prov. Condominio', validateProv(values.sede_legale_prov), 'Provincia inesistente: usa la sigla, es. MN');
+    check('sede_forn_cap', 'CAP Fornitura', capOk(values.sede_forn_cap, values.sede_forn_prov), 'CAP deve avere 5 cifre');
+    check('sede_forn_prov', 'Prov. Fornitura', validateProv(values.sede_forn_prov), 'Provincia inesistente: usa la sigla, es. MN');
+    check('iban_aziendale', 'IBAN Condominio', validateIBAN(values.iban_aziendale).ok, 'IBAN non valido');
   } else {
     check('partita_iva', 'Partita IVA', validatePIVA(values.partita_iva).ok, 'Partita IVA non valida (11 cifre)');
     check('cf_azienda', 'CF Azienda', (values.cf_azienda || '').trim().length === 11 ? validatePIVA(values.cf_azienda).ok : validateCF(values.cf_azienda).ok, 'Codice Fiscale Azienda non valido');

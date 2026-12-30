@@ -336,22 +336,25 @@ function exclusiveJs(groupIds, currentId, extra = '') {
   return `if(event.target.value!=='Off'){${others}}${extra}`;
 }
 
-function sharedCss(isBusiness) {
-  const padY = isBusiness ? '4.5mm' : '4.8mm';
-  const boxH = isBusiness ? '5.4mm' : '5.8mm';
-  const noteH = isBusiness ? '9.5mm' : '10.5mm';
-  const secGap = isBusiness ? '1.35mm' : '1.6mm';
-  const rowGap = isBusiness ? '0.95mm' : '1.1mm';
-  const cardPad = isBusiness ? '1.15mm 1.9mm 1.35mm' : '1.3mm 1.9mm 1.55mm';
+function sharedCss(variant) {
+  const mode = variant === true ? 'business' : variant === false || !variant ? 'privati' : variant;
+  const compact = mode === 'business';
+  const isCondo = mode === 'condomini';
+  const padY = compact ? '4.5mm' : '4.8mm';
+  const boxH = compact ? '5.4mm' : '5.8mm';
+  const noteH = compact ? '9.5mm' : '10.5mm';
+  const secGap = compact ? '1.35mm' : '1.6mm';
+  const rowGap = compact ? '0.95mm' : '1.1mm';
+  const cardPad = compact ? '1.15mm 1.9mm 1.35mm' : '1.3mm 1.9mm 1.55mm';
   const secHdrH = '4.2mm';
   const lblSize = '5.6pt';
-  const chkRowH = isBusiness ? '4.7mm' : '5.0mm';
-  const accentBg = isBusiness ? '#9a3412' : '#0c4a6e';
-  const accentBorder = isBusiness ? '#7c2d12' : '#082f49';
-  const accentSoft = isBusiness ? '#fff7ed' : '#f0f9ff';
-  // Section headers: orange for companies, blue for private customers, dark enough on paper also in black and white
-  const accentHead = isBusiness ? '#ffedd5' : '#e0f2fe';
-  const accentLine = isBusiness ? '#c2703d' : '#5b8fb0';
+  const chkRowH = compact ? '4.7mm' : '5.0mm';
+  const accentBg = compact ? '#9a3412' : isCondo ? '#0f766e' : '#0c4a6e';
+  const accentBorder = compact ? '#7c2d12' : isCondo ? '#115e59' : '#082f49';
+  const accentSoft = compact ? '#fff7ed' : isCondo ? '#f0fdfa' : '#f0f9ff';
+  // Section headers: orange for companies, teal for condominiums, blue for private customers
+  const accentHead = compact ? '#ffedd5' : isCondo ? '#ccfbf1' : '#e0f2fe';
+  const accentLine = compact ? '#c2703d' : isCondo ? '#0d9488' : '#5b8fb0';
   return `
     @page { size: 210mm 297mm; margin: 0; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -788,7 +791,7 @@ function buildBusinessHtml(cfg) {
   <div class="hdr">
     <div class="hdr-left">
       <div class="hdr-ver-row"><span class="hdr-ver">${versionLine(cfg)}</span></div>
-      <div class="hdr-badge"><span class="hdr-badge-title medium">MODULO AZIENDE &amp; CONDOMINI</span></div>
+      <div class="hdr-badge"><span class="hdr-badge-title medium">MODULO AZIENDE / P.IVA</span></div>
       <span class="hdr-sub">${cfg.subtitle} · PAG. 1/2</span>
     </div>
     <div class="hdr-right">
@@ -1064,6 +1067,271 @@ ${measureScript()}
 </body></html>`;
 }
 
+function buildCondominiHtml(cfg) {
+  const opGrp = ['op_switch', 'op_voltura', 'op_subentro', 'op_prima_att'];
+  const condGrp = ['condominio_con_amm', 'condominio_senza_amm'];
+  const accGrp = ['accise_si', 'accise_no'];
+  const ivaGrp = ['iva_ordinaria', 'iva_agevolata', 'iva_esente'];
+  const rappSexGrp = ['rapp_sesso_m', 'rapp_sesso_f'];
+  const rappDocGrp = ['rapp_doc_ci', 'rapp_doc_patente', 'rapp_doc_passaporto'];
+  const titGrp = ['titolo_proprieta', 'titolo_locazione', 'titolo_comodato'];
+  const lTenGrp = ['luce_bt_230', 'luce_bt_400', 'luce_mt'];
+  const lFasGrp = ['luce_monofase', 'luce_trifase'];
+  const lMerGrp = ['luce_mercato_libero', 'luce_mercato_stg'];
+  const pagGrp = ['pag_sdd', 'pag_bollettino'];
+  const ccTipoGrp = ['cc_azienda_societa', 'cc_diverso', 'cc_cointestato'];
+  const contattoGrp = ['contatto_appuntamento', 'contatto_porta', 'contatto_cliente'];
+
+  const copySedeJs = `if(event.target.value!=='Off'){['via','civ','cap','comune','prov'].forEach(function(k){var s=this.getField('sede_legale_'+k),d=this.getField('sede_forn_'+k);if(s&&d)d.value=s.value;},this);}`;
+
+  return `<!DOCTYPE html><html lang="it"><head><meta charset="UTF-8"><title>Modulo Condomini Luce &amp; Gas (v${cfg.versionLabel})</title>
+<style>${sharedCss('condomini')}</style></head><body>
+<div class="page">
+  <div class="hdr">
+    <div class="hdr-left">
+      <div class="hdr-ver-row"><span class="hdr-ver">${versionLine(cfg)}</span></div>
+      <div class="hdr-badge"><span class="hdr-badge-title">MODULO CONDOMINI</span></div>
+      <span class="hdr-sub">${cfg.subtitle} · PAG. 1/2</span>
+    </div>
+    <div class="hdr-right">
+      <div class="hdr-top-row">
+        <div class="f">
+          <div class="f-head"><span class="lbl">MESE / ANNO</span>${hintHtml('mese_anno_mm', true)}</div>
+          <div class="ma-row">${combHtml('mese_anno_mm', 2, 'Mese', 'digits', 'mese_anno_aaaa', 'mm')}<span class="slash">/</span>${combHtml('mese_anno_aaaa', 4, 'Anno', 'digits', 'data_gg', 'aaaa')}</div>
+        </div>
+        <div class="f">
+          <div class="f-head"><span class="lbl">DATA COMPILAZIONE</span>${hintHtml('data_aaaa')}</div>
+          ${dateCombHtml('data', 'Data', 'offerta_tariffa')}
+        </div>
+      </div>
+      <div class="f"><div class="f-head"><span class="lbl">OFFERTA / TARIFFA / CTE</span></div>${textHtml('offerta_tariffa', 'Offerta / Tariffa', '', '')}</div>
+    </div>
+  </div>
+
+  <div class="strip">
+    <div class="strip-group"><span class="strip-lbl">FORNITURA:</span>${chkHtml('fornitura_luce', 'Luce')}${chkHtml('fornitura_gas', 'Gas')}</div>
+    <div class="strip-sep"></div>
+    <div class="strip-group"><span class="strip-lbl">OPERAZIONE:</span>${chkHtml('op_switch', 'Switch', exclusiveJs(opGrp, 'op_switch'))}${chkHtml('op_voltura', 'Voltura', exclusiveJs(opGrp, 'op_voltura'))}${chkHtml('op_subentro', 'Subentro', exclusiveJs(opGrp, 'op_subentro'))}${chkHtml('op_prima_att', 'Prima Attiv.', exclusiveJs(opGrp, 'op_prima_att'))}</div>
+  </div>
+
+  <div class="card">
+    <div class="card-hdr"><span class="card-hdr-title">1. DATI DEL CONDOMINIO</span></div>
+    <div class="card-body">
+      <div class="row" style="grid-template-columns: 1.4fr 1.0fr 0.45fr;">
+        <div class="f"><div class="f-head"><span class="lbl">DENOMINAZIONE CONDOMINIO</span></div>${textHtml('ragione_sociale', 'Denominazione condominio', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">CODICE FISCALE CONDOMINIO</span>${hintHtml('cf_azienda')}</div>${textHtml('cf_azienda', 'CF condominio', 'alnum_upper', 'pivacf')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">N° UNITÀ</span></div>${textHtml('num_unita', 'Numero unità immobiliari', '', 'num')}</div>
+      </div>
+      <div class="row" style="grid-template-columns: 1.2fr 0.65fr 1fr;">
+        <div class="f"><div class="f-head"><span class="lbl">GESTIONE CONDOMINIO</span></div><div class="chk-box compact">${chkHtml('condominio_con_amm', 'Con Amministratore', exclusiveJs(condGrp, 'condominio_con_amm'))}${chkHtml('condominio_senza_amm', 'Senza Amministratore', exclusiveJs(condGrp, 'condominio_senza_amm'))}</div></div>
+        <div class="f"><div class="f-head"><span class="lbl">CODICE SDI</span>${hintHtml('codice_sdi', true)}</div>${combHtml('codice_sdi', 7, 'Codice SDI', 'alnum_upper', 'sede_legale_via', 'sdi', [3])}</div>
+        <div class="f"><div class="f-head"><span class="lbl">PEC CONDOMINIO / STUDIO</span>${hintHtml('pec_aziendale')}</div>${textHtml('pec_aziendale', 'PEC condominio', '', 'email')}</div>
+      </div>
+      <div class="row" style="grid-template-columns: 1fr 16mm 25mm 46mm 13mm;">
+        <div class="f"><div class="f-head"><span class="lbl">INDIRIZZO CONDOMINIO (VIA / PIAZZA)</span></div>${textHtml('sede_legale_via', 'Via condominio', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">N° CIV.</span></div>${textHtml('sede_legale_civ', 'Civico condominio', '', 'sync')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">CAP</span>${hintHtml('sede_legale_cap', true)}</div>${combHtml('sede_legale_cap', 5, 'CAP condominio', 'digits', 'sede_legale_comune', 'cap')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">COMUNE</span></div>${textHtml('sede_legale_comune', 'Comune condominio', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">PROV.</span>${hintHtml('sede_legale_prov', true)}</div>${combHtml('sede_legale_prov', 2, 'Provincia condominio', 'alpha_upper', 'studio_amm_nome', 'prov')}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hdr"><span class="card-hdr-title">2. AMMINISTRATORE / STUDIO DI AMMINISTRAZIONE E DOCUMENTO</span></div>
+    <div class="card-body">
+      <div class="row" style="grid-template-columns: 1.15fr 0.85fr 1.15fr;">
+        <div class="f"><div class="f-head"><span class="lbl">STUDIO DI AMMINISTRAZIONE</span></div>${textHtml('studio_amm_nome', 'Studio amministrazione', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">P.IVA / C.F. STUDIO</span>${hintHtml('studio_amm_piva')}</div>${textHtml('studio_amm_piva', 'P.IVA/CF studio', 'alnum_upper', 'pivacf')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">CONTATTI STUDIO (EMAIL / TEL / PEC)</span></div>${textHtml('studio_amm_contatti', 'Contatti studio', '', '')}</div>
+      </div>
+      <div class="row" style="grid-template-columns: 1fr 1fr 24mm 60mm;">
+        <div class="f"><div class="f-head"><span class="lbl">COGNOME AMMINISTRATORE / REF.</span></div>${textHtml('rapp_cognome', 'Cognome amministratore', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">NOME</span></div>${textHtml('rapp_nome', 'Nome amministratore', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">SESSO</span></div><div class="chk-box">${chkHtml('rapp_sesso_m', 'M', exclusiveJs(rappSexGrp, 'rapp_sesso_m'))}${chkHtml('rapp_sesso_f', 'F', exclusiveJs(rappSexGrp, 'rapp_sesso_f'))}</div></div>
+        <div class="f"><div class="f-head"><span class="lbl">TEL. FISSO STUDIO</span>${hintHtml('tel_aziendale')}</div>${textHtml('tel_aziendale', 'Telefono studio', '', 'phone')}</div>
+      </div>
+      <div class="row" style="grid-template-columns: 1fr 13mm 47mm 85mm;">
+        <div class="f"><div class="f-head"><span class="lbl">NATO/A A</span></div>${textHtml('rapp_luogo_nascita', 'Comune nascita', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">PROV.</span>${hintHtml('rapp_prov_nascita', true)}</div>${combHtml('rapp_prov_nascita', 2, 'Provincia nascita', 'alpha_upper', 'rapp_nascita_gg', 'prov')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">DATA NASCITA</span>${hintHtml('rapp_nascita_aaaa', true)}</div>${dateCombHtml('rapp_nascita', 'Data nascita', 'rapp_cf')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">CODICE FISCALE AMMINISTRATORE</span>${hintHtml('rapp_cf')}</div>${combHtml('rapp_cf', 16, 'CF amministratore', 'alnum_upper', 'rapp_cellulare', 'cf_rapp', [3, 6, 11, 15])}</div>
+      </div>
+      <div class="row" style="grid-template-columns: 0.9fr 1.1fr 1.2fr 1.0fr;">
+        <div class="f"><div class="f-head"><span class="lbl">CELLULARE (QC / OTP)</span>${hintHtml('rapp_cellulare')}</div>${textHtml('rapp_cellulare', 'Cellulare amministratore', '', 'phone')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">E-MAIL AMMINISTRAZIONE</span>${hintHtml('email_amm')}</div>${textHtml('email_amm', 'E-mail amministrazione', '', 'email')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">DOCUMENTO</span></div><div class="chk-box">${chkHtml('rapp_doc_ci', 'C.I./CIE', exclusiveJs(rappDocGrp, 'rapp_doc_ci'))}${chkHtml('rapp_doc_patente', 'Patente', exclusiveJs(rappDocGrp, 'rapp_doc_patente'))}${chkHtml('rapp_doc_passaporto', 'Passap.', exclusiveJs(rappDocGrp, 'rapp_doc_passaporto'))}</div></div>
+        <div class="f"><div class="f-head"><span class="lbl">N° DOCUMENTO</span></div>${textHtml('rapp_num_doc', 'Numero documento', 'upper', 'upper')}</div>
+      </div>
+      <div class="row" style="grid-template-columns: 1fr 47mm 47mm;">
+        <div class="f"><div class="f-head"><span class="lbl">EMESSO DA</span></div>${textHtml('rapp_emesso_da', 'Emesso da', '', '')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">DATA RILASCIO</span>${hintHtml('rapp_rilascio_aaaa', true)}</div>${dateCombHtml('rapp_rilascio', 'Data rilascio', 'rapp_scadenza_gg')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">DATA SCADENZA</span>${hintHtml('rapp_scadenza_aaaa', true)}</div>${dateCombHtml('rapp_scadenza', 'Data scadenza', 'sede_forn_via')}</div>
+      </div>
+      <div class="row" style="grid-template-columns: 1fr 16mm 25mm 46mm 13mm;">
+        <div class="f"><div class="f-head"><span class="lbl">RESIDENZA AMMINISTRATORE (VIA / PIAZZA)</span></div>${textHtml('rapp_res_via', 'Residenza amministratore via', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">N° CIV.</span></div>${textHtml('rapp_res_civ', 'Civico residenza amministratore', '', '')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">CAP</span>${hintHtml('rapp_res_cap', true)}</div>${combHtml('rapp_res_cap', 5, 'CAP residenza amministratore', 'digits', 'rapp_res_comune', 'cap')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">COMUNE</span></div>${textHtml('rapp_res_comune', 'Comune residenza amministratore', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">PROV.</span>${hintHtml('rapp_res_prov', true)}</div>${combHtml('rapp_res_prov', 2, 'Provincia residenza amministratore', 'alpha_upper', 'sede_forn_via', 'prov')}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hdr"><span class="card-hdr-title">3. FORNITURA LUCE &amp; GAS CONDOMINIO</span>${chkHtml('sede_forn_uguale', 'Fornitura come indirizzo condominio', copySedeJs)}</div>
+    <div class="card-body">
+      <div class="row" style="grid-template-columns: 1fr 16mm 25mm 46mm 13mm;">
+        <div class="f"><div class="f-head"><span class="lbl">INDIRIZZO FORNITURA (SE DIVERSO)</span></div>${textHtml('sede_forn_via', 'Indirizzo fornitura', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">N° CIV.</span></div>${textHtml('sede_forn_civ', 'Civico fornitura', '', '')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">CAP</span>${hintHtml('sede_forn_cap', true)}</div>${combHtml('sede_forn_cap', 5, 'CAP fornitura', 'digits', 'sede_forn_comune', 'cap')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">COMUNE</span></div>${textHtml('sede_forn_comune', 'Comune fornitura', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">PROV.</span>${hintHtml('sede_forn_prov', true)}</div>${combHtml('sede_forn_prov', 2, 'Provincia fornitura', 'alpha_upper', 'luce_pod', 'prov')}</div>
+      </div>
+      <div class="row" style="grid-template-columns: 72mm 1fr;">
+        <div class="f"><div class="f-head"><span class="lbl">CODICE POD (LUCE)</span>${hintHtml('luce_pod')}</div>${combHtml('luce_pod', 15, 'Codice POD', 'alnum_upper', 'luce_fornitore_uscente', 'pod', [2, 5, 6, 14])}</div>
+        <div class="f"><div class="f-head"><span class="lbl">FORNITORE USCENTE LUCE</span></div>${textHtml('luce_fornitore_uscente', 'Fornitore uscente luce', '', '')}</div>
+      </div>
+      <div class="row" style="grid-template-columns: 0.72fr 0.72fr 0.96fr 0.84fr 1.48fr;">
+        <div class="f"><div class="f-head"><span class="lbl">POT. IMP. (KW)</span>${hintHtml('luce_pot_imp', true)}</div>${textHtml('luce_pot_imp', 'Pot. impegnata', '', 'num')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">POT. DISP. (KW)</span>${hintHtml('luce_pot_disp', true)}</div>${textHtml('luce_pot_disp', 'Pot. disponibile', '', 'num')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">CONSUMO (KWH/A)</span>${hintHtml('luce_consumo_annuo', true)}</div>${textHtml('luce_consumo_annuo', 'Consumo kWh', '', 'num')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">SPESA (€)</span>${hintHtml('luce_spesa_annua', true)}</div>${textHtml('luce_spesa_annua', 'Spesa luce', '', 'num')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">DISTRIBUTORE LOCALE LUCE</span></div>${textHtml('luce_distributore', 'Distributore luce', '', '')}</div>
+      </div>
+      <div class="row" style="grid-template-columns: 1.25fr 0.9fr 1.0fr;">
+        <div class="f"><div class="f-head"><span class="lbl">TENSIONE</span></div><div class="chk-box compact">${chkHtml('luce_bt_230', 'BT 230V', exclusiveJs(lTenGrp, 'luce_bt_230'))}${chkHtml('luce_bt_400', 'BT 400V', exclusiveJs(lTenGrp, 'luce_bt_400'))}${chkHtml('luce_mt', 'MT', exclusiveJs(lTenGrp, 'luce_mt'))}</div></div>
+        <div class="f"><div class="f-head"><span class="lbl">FASI</span></div><div class="chk-box compact">${chkHtml('luce_monofase', 'Monof.', exclusiveJs(lFasGrp, 'luce_monofase'))}${chkHtml('luce_trifase', 'Trif.', exclusiveJs(lFasGrp, 'luce_trifase'))}</div></div>
+        <div class="f"><div class="f-head"><span class="lbl">MERCATO</span></div><div class="chk-box compact">${chkHtml('luce_mercato_libero', 'Libero', exclusiveJs(lMerGrp, 'luce_mercato_libero'))}${chkHtml('luce_mercato_stg', 'STG/Tutela', exclusiveJs(lMerGrp, 'luce_mercato_stg'))}</div></div>
+      </div>
+      <div class="row" style="grid-template-columns: 68mm 1fr;">
+        <div class="f"><div class="f-head"><span class="lbl">CODICE PDR (GAS)</span>${hintHtml('gas_pdr')}</div>${combHtml('gas_pdr', 14, 'Codice PDR', 'digits', 'gas_fornitore_uscente', 'pdr', [4, 8, 12])}</div>
+        <div class="f"><div class="f-head"><span class="lbl">FORNITORE USCENTE GAS</span></div>${textHtml('gas_fornitore_uscente', 'Fornitore uscente gas', '', '')}</div>
+      </div>
+      <div class="row" style="grid-template-columns: 2.35fr 0.78fr 0.72fr;">
+        <div class="f"><div class="f-head"><span class="lbl">DESTINAZIONE D'USO GAS</span></div><div class="chk-box">${chkHtml('gas_uso_risc', 'Riscaldamento')}${chkHtml('gas_uso_cottura', 'Cottura')}${chkHtml('gas_uso_acqua', 'Acqua Calda')}${chkHtml('gas_uso_proc', 'Altro')}</div></div>
+        <div class="f"><div class="f-head"><span class="lbl">CONSUMO (SMC)</span>${hintHtml('gas_consumo_annuo', true)}</div>${textHtml('gas_consumo_annuo', 'Consumo Smc', '', 'num')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">SPESA (€)</span>${hintHtml('gas_spesa_annua', true)}</div>${textHtml('gas_spesa_annua', 'Spesa gas', '', 'num')}</div>
+      </div>
+      <div class="row" style="grid-template-columns: 1.05fr 0.72fr 1.45fr 0.76fr;">
+        <div class="f"><div class="f-head"><span class="lbl">MATRICOLA GAS</span></div>${textHtml('gas_matricola', 'Matricola', '', '')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">CLASSE/CALIBRO</span></div>${textHtml('gas_classe_calibro', 'Classe/Calibro', '', '')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">DISTRIBUTORE / CODICE REMI</span></div>${textHtml('gas_distributore_remi', 'Distributore/REMI', '', '')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">LETTURA (MC)</span>${hintHtml('gas_lettura', true)}</div>${textHtml('gas_lettura', 'Lettura', '', 'num')}</div>
+      </div>
+    </div>
+  </div>
+  <div class="footer-note"><span>${cfg.defaultFooterNote}</span><span>Pag. 1 di 2</span></div>
+</div>
+
+<!-- PAGINA 2 CONDOMINI: CATASTO, PAGAMENTO, FATTURAZIONE, CONSENSI & FIRME -->
+<div class="page">
+  <div class="hdr">
+    <div class="hdr-left">
+      <div class="hdr-ver-row"><span class="hdr-ver">${versionLine(cfg)}</span></div>
+      <div class="hdr-badge"><span class="hdr-badge-title long">MODULO CONDOMINI — ALLEGATO</span></div>
+      <span class="hdr-sub">CATASTO, PAGAMENTO, FATTURAZIONE &amp; FIRME · PAG. 2/2</span>
+    </div>
+    <div class="hdr-right">
+      <div class="row" style="grid-template-columns: 1fr 1fr;">
+        <div class="f"><div class="f-head"><span class="lbl">FORNITORE DESTINAZIONE</span></div>${textHtml('fornitore_destinazione', 'Fornitore destinazione', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">CANALE / CODICE AGENTE</span></div>${textHtml('codice_agente', 'Codice Agente / Canale', 'upper', 'upper')}</div>
+      </div>
+      <div class="f"><div class="f-head"><span class="lbl">PROFILO PRELIEVO GAS 4 CARATTERI (ES. C3E1)</span></div>${textHtml('gas_profilo_prelievo', 'Profilo prelievo Gas', 'alnum_upper', 'alnum_upper')}</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hdr"><span class="card-hdr-title">4. CATASTO, TITOLO IMMOBILE, REGIME IVA &amp; ACCISE</span></div>
+    <div class="card-body">
+      <div class="row" style="grid-template-columns: 1.4fr 1fr 1.1fr;">
+        <div class="f"><div class="f-head"><span class="lbl">TITOLO IMMOBILE</span></div><div class="chk-box">${chkHtml('titolo_proprieta', 'Proprietà', exclusiveJs(titGrp, 'titolo_proprieta'))}${chkHtml('titolo_locazione', 'Locazione', exclusiveJs(titGrp, 'titolo_locazione'))}${chkHtml('titolo_comodato', 'Comodato', exclusiveJs(titGrp, 'titolo_comodato'))}</div></div>
+        <div class="f"><div class="f-head"><span class="lbl">CATASTO (FG / PART / SUB)</span></div><div class="catasto-row">${textHtml('catasto_fg', 'Foglio', '', '')}<span class="slash">/</span>${textHtml('catasto_part', 'Particella', '', '')}<span class="slash">/</span>${textHtml('catasto_sub', 'Subalterno', '', '')}</div></div>
+        <div class="f"><div class="f-head"><span class="lbl">ACCISE AGEVOLATE</span></div><div class="chk-box">${chkHtml('accise_si', 'Sì', exclusiveJs(accGrp, 'accise_si'))}${chkHtml('accise_no', 'No', exclusiveJs(accGrp, 'accise_no'))}</div></div>
+      </div>
+      <div class="row" style="grid-template-columns: 1fr;">
+        <div class="f"><div class="f-head"><span class="lbl">REGIME IVA CONDOMINIO</span></div><div class="chk-box compact">${chkHtml('iva_ordinaria', 'Ordinaria 22%', exclusiveJs(ivaGrp, 'iva_ordinaria'))}${chkHtml('iva_agevolata', 'Agevolata 10% (Solo usi domestici / parti comuni)', exclusiveJs(ivaGrp, 'iva_agevolata'))}${chkHtml('iva_esente', 'Esente', exclusiveJs(ivaGrp, 'iva_esente'))}</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hdr"><span class="card-hdr-title">5. PAGAMENTO SDD / IBAN CONDOMINIO &amp; INTESTAZIONE C/C</span></div>
+    <div class="card-body">
+      <div class="row" style="grid-template-columns: 1.2fr 1fr;">
+        <div class="f"><div class="f-head"><span class="lbl">MODALITÀ DI PAGAMENTO</span></div><div class="chk-box compact">${chkHtml('pag_sdd', 'Addebito SDD', exclusiveJs(pagGrp, 'pag_sdd'))}${chkHtml('pag_bollettino', 'Bollettino', exclusiveJs(pagGrp, 'pag_bollettino'))}</div></div>
+        <div class="f"><div class="f-head"><span class="lbl">INVIO BOLLETTA</span></div><div class="chk-box compact">${chkHtml('bolletta_web', 'Digitale Email')}${chkHtml('bolletta_cartacea', 'Cartacea')}${chkHtml('bolletta_solo_sdi', 'Solo SDI')}</div></div>
+      </div>
+      <div class="row" style="grid-template-columns: 1fr;">
+        <div class="f"><div class="f-head"><span class="lbl">CODICE IBAN CONDOMINIO</span>${hintHtml('iban_aziendale')}</div>${combHtml('iban_aziendale', 27, 'Codice IBAN condominio', 'alnum_upper', 'cc_intestatario_nome', 'iban', [4, 8, 12, 16, 20, 24])}</div>
+      </div>
+      <div class="row" style="grid-template-columns: 1fr;">
+        <div class="f"><div class="f-head"><span class="lbl">INTESTAZIONE C/C</span></div><div class="chk-box compact">${chkHtml('cc_azienda_societa', 'Stesso Condominio', exclusiveJs(ccTipoGrp, 'cc_azienda_societa'))}${chkHtml('cc_diverso', 'Intestatario Diverso', exclusiveJs(ccTipoGrp, 'cc_diverso'))}${chkHtml('cc_cointestato', 'Cointestato', exclusiveJs(ccTipoGrp, 'cc_cointestato'))}</div></div>
+      </div>
+      <div class="row" style="grid-template-columns: 1fr 85mm;">
+        <div class="f"><div class="f-head"><span class="lbl">INTESTATARIO C/C DIVERSO / 1° INTESTATARIO</span></div>${textHtml('cc_intestatario_nome', 'Intestatario C/C diverso', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">C.F. / P.IVA INTESTATARIO C/C</span>${hintHtml('cc_intestatario_cf')}</div>${textHtml('cc_intestatario_cf', 'CF/P.IVA intestatario C/C', 'alnum_upper', 'pivacf')}</div>
+      </div>
+      <div class="row" style="grid-template-columns: 0.9fr 1.1fr 0.45fr 0.55fr 0.9fr 0.4fr;">
+        <div class="f"><div class="f-head"><span class="lbl">RELAZIONE / QUALIFICA</span></div>${textHtml('cc_intestatario_relazione', 'Relazione intestatario C/C', '', '')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">VIA INTESTATARIO C/C</span></div>${textHtml('cc_intestatario_via', 'Via intestatario C/C', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">CIV.</span></div>${textHtml('cc_intestatario_civ', 'Civico intestatario C/C', '', '')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">CAP</span></div>${textHtml('cc_intestatario_cap', 'CAP intestatario C/C', 'digits', 'cap')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">COMUNE</span></div>${textHtml('cc_intestatario_comune', 'Comune intestatario C/C', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">PROV.</span></div>${textHtml('cc_intestatario_prov', 'Prov. intestatario C/C', 'upper', 'prov')}</div>
+      </div>
+      <div class="row" style="grid-template-columns: 1fr 85mm;">
+        <div class="f"><div class="f-head"><span class="lbl">2° INTESTATARIO (SE COINTESTATO)</span></div>${textHtml('cc_secondo_nome', 'Secondo intestatario', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">C.F. 2° INTESTATARIO</span>${hintHtml('cc_secondo_cf')}</div>${textHtml('cc_secondo_cf', 'CF secondo intestatario', 'alnum_upper', 'cf_rapp')}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hdr"><span class="card-hdr-title">6. INDIRIZZO DI FATTURAZIONE DIVERSO</span>${chkHtml('fatturazione_diversa', 'Indirizzo fatturazione diverso')}</div>
+    <div class="card-body">
+      <div class="row" style="grid-template-columns: 1fr 16mm 25mm 46mm 13mm;">
+        <div class="f"><div class="f-head"><span class="lbl">VIA / PIAZZA FATTURAZIONE</span></div>${textHtml('fatt_via', 'Via fatturazione', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">N° CIV.</span></div>${textHtml('fatt_civ', 'Civico fatturazione', '', '')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">CAP</span>${hintHtml('fatt_cap', true)}</div>${combHtml('fatt_cap', 5, 'CAP fatturazione', 'digits', 'fatt_comune', 'cap')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">COMUNE FATTURAZIONE</span></div>${textHtml('fatt_comune', 'Comune fatturazione', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">PROV.</span>${hintHtml('fatt_prov', true)}</div>${combHtml('fatt_prov', 2, 'Provincia fatturazione', 'alpha_upper', 'fascia_oraria_qc', 'prov')}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hdr"><span class="card-hdr-title">7. QUALITY CALL, MODALITÀ CONTATTO, CONSENSI &amp; NOTE</span></div>
+    <div class="card-body">
+      <div class="row" style="grid-template-columns: 0.9fr 1.6fr;">
+        <div class="f"><div class="f-head"><span class="lbl">FASCIA ORARIA PREFERITA QC</span></div>${textHtml('fascia_oraria_qc', 'Fascia oraria QC', '', '')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">MODALITÀ CONTATTO</span></div><div class="chk-box compact">${chkHtml('contatto_appuntamento', 'Appuntamento', exclusiveJs(contattoGrp, 'contatto_appuntamento'))}${chkHtml('contatto_porta', 'Porta a Porta', exclusiveJs(contattoGrp, 'contatto_porta'))}${chkHtml('contatto_cliente', 'Contatto Cliente', exclusiveJs(contattoGrp, 'contatto_cliente'))}</div></div>
+      </div>
+      <div class="row" style="grid-template-columns: 1fr;">
+        <div class="f"><div class="f-head"><span class="lbl">CONSENSI PRIVACY &amp; DIRITTO DI RIPENSAMENTO</span></div><div class="chk-box compact">${chkHtml('consenso_privacy', 'Privacy Contrattuale (OBBLIGATORIO)')}${chkHtml('consenso_marketing', 'Marketing Fornitore')}${chkHtml('consenso_profilazione', 'Profilazione')}${chkHtml('consenso_terzi', 'Terzi')}${chkHtml('rinuncia_ripensamento', 'Richiesta di esecuzione anticipata')}</div></div>
+      </div>
+      <div class="row" style="grid-template-columns: 1fr;">
+        <div class="f"><div class="f-head"><span class="lbl">NOTE / ANNOTAZIONI PRATICA</span></div><div class="box note" data-field="note" data-type="multiline" data-tu="Note"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hdr"><span class="card-hdr-title">8. SOTTOSCRIZIONE E FIRMA AMMINISTRATORE / REFERENTE</span></div>
+    <div class="card-body">
+      <div class="row" style="grid-template-columns: 0.85fr 1.1fr 1.1fr;">
+        <div class="f"><div class="f-head"><span class="lbl">LUOGO E DATA FIRMA</span></div>${textHtml('firma_luogo_data', 'Luogo e data firma', '', '')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">FIRMA AMMINISTRATORE / REFERENTE</span></div><div class="box sig"></div></div>
+        <div class="f"><div class="f-head"><span class="lbl">TIMBRO STUDIO / FIRMA INTESTATARIO C/C</span></div><div class="box sig"></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="footer-note"><span>${cfg.defaultFooterNote}</span><span>Pag. 2 di 2</span></div>
+</div>
+${measureScript()}
+</body></html>`;
+}
+
 function pdfEscape(str) {
   return String(str).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
 }
@@ -1313,7 +1581,7 @@ const MARK_PREFIX = '%WattlyForm ';
  * changing the header does not make a template old, changing the program does.
  */
 export function formFingerprint() {
-  const parts = [buildPrivatiHtml(DEFAULT_CONFIG), buildBusinessHtml(DEFAULT_CONFIG), buildPdfValidationJs(getBelfioreTableString()), injectAcroForm.toString()];
+  const parts = [buildPrivatiHtml(DEFAULT_CONFIG), buildCondominiHtml(DEFAULT_CONFIG), buildBusinessHtml(DEFAULT_CONFIG), buildPdfValidationJs(getBelfioreTableString()), injectAcroForm.toString()];
   return crypto.createHash('sha256').update(parts.join('\n').replace(/\r\n/g, '\n')).digest('hex').slice(0, 16);
 }
 
@@ -1355,11 +1623,13 @@ export function buildUniversalTemplates(customConfig = {}, templatesDir = TEMPLA
   const jsCode = buildPdfValidationJs(belfTable);
   const mark = formFingerprint();
   const privOut = path.join(templatesDir, 'modulo-privati-luce-gas-v3.pdf');
+  const condOut = path.join(templatesDir, 'modulo-condomini-luce-gas-v3.pdf');
   const busOut = path.join(templatesDir, 'modulo-business-luce-gas-v3.pdf');
 
   const privInfo = buildOne(browser, 'privati-v3', buildPrivatiHtml(cfg), privOut, jsCode, mark);
+  const condInfo = buildOne(browser, 'condomini-v3', buildCondominiHtml(cfg), condOut, jsCode, mark);
   const busInfo = buildOne(browser, 'business-v3', buildBusinessHtml(cfg), busOut, jsCode, mark);
-  return { privOut, busOut, privInfo, busInfo };
+  return { privOut, condOut, busOut, privInfo, condInfo, busInfo };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename)) {

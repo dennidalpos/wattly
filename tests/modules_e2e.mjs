@@ -96,6 +96,9 @@ async function together() {
 
     // Tutti spenti finché non si accendono
     let list = await modulesOf(A);
+    const guide = await A.call('GET', '/api/modules/guide');
+    const guideText = Buffer.isBuffer(guide.body) ? guide.body.toString('utf8') : String(guide.body ?? '');
+    check(guide.status === 200 && String(guide.headers.get('content-type') || '').includes('text/markdown') && guideText.includes('WattlyModule'), 'guida moduli scaricabile (.md)', `${guide.status} ${guide.headers.get('content-type')} len=${guideText.length}`);
     check(list.modules.length === 2 && list.modules.every((m) => !m.enabled && !m.active && m.usable && !m.contents) && find(list, 'uno').description === 'Descrizione inventata' && find(list, 'uno').version === '1.0.0', 'moduli trovati nella cartella: spenti, con nome e versione', JSON.stringify(list));
     check((await suppliersOf(A)).size === 0 && !fs.existsSync(path.join(DATA, 'moduli', 'node_modules')), 'spenti: nessun fornitore, nessun codice caricato');
 

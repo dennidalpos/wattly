@@ -30,6 +30,7 @@ const copies = [
   [path.join(APP, 'server', 'package-lock.json'), 'server/package-lock.json'],
   [path.join(APP, 'web', 'dist'), 'web/dist'],
   [path.join(APP, 'shared', 'src', 'comuni-belfiore.ts'), 'shared/src/comuni-belfiore.ts'], // letto da build-moduli-v3.mjs
+  [path.join(APP, 'docs', 'guida-moduli-personalizzabili.md'), 'docs/guida-moduli-personalizzabili.md'], // scaricabile da Impostazioni → Moduli
   [path.join(APP, 'scripts', 'tieni-acceso.mjs'), 'scripts/tieni-acceso.mjs'], // usato da avvia_installato.mjs
   ...['avvia_installato.mjs', 'ripristina_backup.ps1', 'crea_certificato_https.ps1'].map((f) => [path.join(APP, 'scripts', 'windows', f), `scripts/windows/${f}`]),
   [path.join(APP, 'LICENSE'), 'LICENSE']

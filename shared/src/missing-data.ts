@@ -19,13 +19,18 @@ const pick = (checks: Array<[MissingKey, boolean]>): MissingKey[] => checks.filt
 export const companyName = (c: Row): string =>
   String(c.ragioneSociale || (c.displayName === CLIENT_TO_COMPLETE ? '' : c.displayName) || '').trim();
 
+/** Modalità dei moduli PDF raccolta dati: privati, condomini e aziende. */
+export type PdfFormMode = 'privati' | 'condomini' | 'business';
+
 /** Chi è il cliente e come contattarlo: basta per aprire una scheda. */
 export function missingIdentity(c: Row): MissingKey[] {
   return pick([
     ...(c.clientType === 'PRIVATE'
       ? [['cognome', has(c.cognome)], ['nome', has(c.nome)], ['codiceFiscale', has(c.codiceFiscale)]] as Array<[MissingKey, boolean]>
-      // Un condominio ha solo il codice fiscale
-      : [['ragioneSociale', has(companyName(c))], ['partitaIva', has(c.partitaIva, c.cfAzienda, c.codiceFiscale)]] as Array<[MissingKey, boolean]>),
+      : c.clientType === 'CONDOMINIUM'
+        // Un condominio ha denominazione e codice fiscale (non partita IVA)
+        ? [['ragioneSociale', has(companyName(c))], ['codiceFiscale', has(c.cfAzienda, c.codiceFiscale)]] as Array<[MissingKey, boolean]>
+        : [['ragioneSociale', has(companyName(c))], ['partitaIva', has(c.partitaIva, c.cfAzienda, c.codiceFiscale)]] as Array<[MissingKey, boolean]>),
     ['contatto', has(c.cellulare, c.email, c.rappCellulare, c.emailAmm)]
   ]);
 }
@@ -63,12 +68,14 @@ export function missingContract(ct: Row): MissingKey[] {
 }
 
 /** Scheda raccolta dati: `values` e `checkboxes` con i nomi dei campi del PDF. */
-export function missingDataForm(mode: 'privati' | 'business', v: Row, boxes: Record<string, boolean>): MissingKey[] {
+export function missingDataForm(mode: PdfFormMode, v: Row, boxes: Record<string, boolean>): MissingKey[] {
   const main = mode === 'privati' ? 'residenza' : 'sede_legale';
   return pick([
     ...(mode === 'privati'
       ? [['cognome', has(v.cognome)], ['nome', has(v.nome)], ['codiceFiscale', has(v.codice_fiscale)], ['contatto', has(v.cellulare, v.email)], ['documento', has(v.num_documento)]] as Array<[MissingKey, boolean]>
-      : [['ragioneSociale', has(v.ragione_sociale)], ['partitaIva', has(v.partita_iva, v.cf_azienda)], ['rappresentante', has(v.rapp_cognome, v.rapp_nome)], ['contatto', has(v.rapp_cellulare, v.email_amm)]] as Array<[MissingKey, boolean]>),
+      : mode === 'condomini'
+        ? [['ragioneSociale', has(v.ragione_sociale)], ['codiceFiscale', has(v.cf_azienda)], ['rappresentante', has(v.rapp_cognome, v.rapp_nome)], ['contatto', has(v.rapp_cellulare, v.email_amm)]] as Array<[MissingKey, boolean]>
+        : [['ragioneSociale', has(v.ragione_sociale)], ['partitaIva', has(v.partita_iva, v.cf_azienda)], ['rappresentante', has(v.rapp_cognome, v.rapp_nome)], ['contatto', has(v.rapp_cellulare, v.email_amm)]] as Array<[MissingKey, boolean]>),
     ['indirizzo', has(v[`${main}_via`]) && has(v[`${main}_comune`])],
     ['commodity', Boolean(boxes.fornitura_luce || boxes.fornitura_gas) || has(v.luce_pod, v.gas_pdr)],
     ['pod', !boxes.fornitura_luce || has(v.luce_pod)],
@@ -79,7 +86,11 @@ export function missingDataForm(mode: 'privati' | 'business', v: Row, boxes: Rec
 
 /** PDA: dati essenziali da riportare sul modulo del fornitore (nomi di `PDA_FIELD_LABELS`). */
 export function missingPda(d: Row, commodities: string[], sddRefused: boolean): string[] {
-  const keys = d.isBusiness ? ['ragioneSociale', 'piva', 'rappNomeCognome', 'email'] : ['cognome', 'nome', 'cf', 'email', 'cellulare'];
+  const keys = d.isCondominio
+    ? ['ragioneSociale', 'cfAzienda', 'rappNomeCognome', 'email']
+    : d.isBusiness
+      ? ['ragioneSociale', 'piva', 'rappNomeCognome', 'email']
+      : ['cognome', 'nome', 'cf', 'email', 'cellulare'];
   if (commodities.includes('LUCE') && (d.haLuce || d.pod)) keys.push('pod');
   if (commodities.includes('GAS') && (d.haGas || d.pdr)) keys.push('pdr');
   if (!d.pagamentoBollettino && !sddRefused) {

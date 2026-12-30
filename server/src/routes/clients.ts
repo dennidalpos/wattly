@@ -124,15 +124,17 @@ clientsRouter.get('/', (req, res) => {
     const digits = phoneDigits(q);
     const phone = digits ? phoneMatch('cl', digits) : null;
     whereParts.push(`(
-      LOWER(cl.display_name) ${LIKE_TEXT} OR LOWER(COALESCE(cl.codice_fiscale,'')) ${LIKE_TEXT} OR
-      LOWER(COALESCE(cl.partita_iva,'')) ${LIKE_TEXT} OR LOWER(COALESCE(cl.cellulare,'')) ${LIKE_TEXT} OR
-      LOWER(COALESCE(cl.email,'')) ${LIKE_TEXT} OR LOWER(COALESCE(cl.telefono_fisso,'')) ${LIKE_TEXT} OR
-      LOWER(COALESCE(cl.tel_aziendale,'')) ${LIKE_TEXT} OR LOWER(COALESCE(cl.rapp_cellulare,'')) ${LIKE_TEXT} OR
+      LOWER(cl.display_name) ${LIKE_TEXT} OR LOWER(COALESCE(cl.ragione_sociale,'')) ${LIKE_TEXT} OR
+      LOWER(COALESCE(cl.codice_fiscale,'')) ${LIKE_TEXT} OR LOWER(COALESCE(cl.partita_iva,'')) ${LIKE_TEXT} OR
+      LOWER(COALESCE(cl.cf_azienda,'')) ${LIKE_TEXT} OR LOWER(COALESCE(cl.studio_amm_nome,'')) ${LIKE_TEXT} OR
+      LOWER(COALESCE(cl.cellulare,'')) ${LIKE_TEXT} OR LOWER(COALESCE(cl.email,'')) ${LIKE_TEXT} OR
+      LOWER(COALESCE(cl.telefono_fisso,'')) ${LIKE_TEXT} OR LOWER(COALESCE(cl.tel_aziendale,'')) ${LIKE_TEXT} OR
+      LOWER(COALESCE(cl.rapp_cellulare,'')) ${LIKE_TEXT} OR
       EXISTS (SELECT 1 FROM supply_points sp WHERE sp.client_id = cl.id AND (
         LOWER(COALESCE(sp.code,'')) ${LIKE_TEXT} OR LOWER(${SUPPLY_ADDRESS_SQL}) ${LIKE_TEXT}
       ))${phone ? ` OR ${phone.sql}` : ''}
     )`);
-    params.push(...Array<string>(10).fill(like), ...(phone?.params || []));
+    params.push(...Array<string>(13).fill(like), ...(phone?.params || []));
   }
 
   const rows = sqlite
@@ -140,6 +142,7 @@ clientsRouter.get('/', (req, res) => {
       `SELECT cl.id, cl.assigned_agent_id as assignedAgentId, u.full_name as agentName,
          cl.client_type as clientType, cl.display_name as displayName,
          cl.codice_fiscale as codiceFiscale, cl.partita_iva as partitaIva,
+         cl.cf_azienda as cfAzienda, cl.studio_amm_nome as studioAmmNome, cl.num_unita_immobiliari as numUnitaImmobiliari,
          cl.cellulare, cl.email, ${CONTACT_COLUMNS}, cl.pec, cl.iban,
          CASE WHEN cl.client_type = 'PRIVATE' THEN cl.doc_scadenza ELSE cl.rapp_doc_scadenza END as docScadenza,
          cl.tags, cl.updated_at as updatedAt,
@@ -154,9 +157,29 @@ clientsRouter.get('/', (req, res) => {
     )
     .all(...params) as Array<Record<string, unknown> & { id: number }>;
 
+  const countWhere: string[] = ['1=1'];
+  const countParams: Array<string | number> = [];
+  if (!all) {
+    countWhere.push('assigned_agent_id = ?');
+    countParams.push(user.id);
+  } else if (agentFilterId && !isNaN(agentFilterId)) {
+    countWhere.push('assigned_agent_id = ?');
+    countParams.push(agentFilterId);
+  }
+  const countRows = sqlite
+    .prepare(`SELECT client_type as t, COUNT(*) as c FROM clients WHERE ${countWhere.join(' AND ')} GROUP BY client_type`)
+    .all(...countParams) as Array<{ t: string; c: number }>;
+  const counts = { all: 0, PRIVATE: 0, CONDOMINIUM: 0, BUSINESS: 0 };
+  for (const r of countRows) {
+    const n = Number(r.c) || 0;
+    counts.all += n;
+    if (r.t === 'PRIVATE' || r.t === 'CONDOMINIUM' || r.t === 'BUSINESS') counts[r.t] = n;
+  }
+
   const supplies = supplyAddressesByClient(rows.map((r) => Number(r.id)));
   res.json({
     expiryWarningDays: getSettings().expiryWarningDays,
+    counts,
     clients: rows.map((r) => {
       const list = supplies.get(Number(r.id)) || [];
       const addresses = Array.from(new Set(list.map((s) => s.address).filter(Boolean)));

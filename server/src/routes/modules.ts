@@ -1,11 +1,13 @@
 // Moduli dell'installazione: elenco e scelta di quelli accesi. Si installano copiando la cartella o, per scelta del titolare, importando dal browser un
 // file scritto da Wattly: solo l'Amministratore, con la sua password, e un modulo nuovo resta spento finché non lo si accende da qui. Lo stesso per eliminarne uno.
+import fs from 'node:fs';
+import path from 'node:path';
 import { type NextFunction, type Request, type Response, Router } from 'express';
 import { z } from 'zod';
 import { askPassword } from '../middleware/ask-password.js';
 import { HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
 import { auditNow, contentDisposition } from '../middleware/security.js';
-import { MODULES_DIR } from '../db/connection.js';
+import { APP_ROOT, MODULES_DIR } from '../db/connection.js';
 import { activeModules } from '../plugins/index.js';
 import { allOff, contentsOf, failureOf, type ModuleContents, moduleRows, programVersion, scanModules, setModuleEnabled } from '../plugins/loader.js';
 import { cancelImport, confirmImport, openModule, previewImport, receiveModule } from '../services/modules/module-import.js';
@@ -51,6 +53,18 @@ function moduleList() {
 }
 
 modulesRouter.get('/', (_req, res) => { res.json(moduleList()); });
+
+/** Guida pubblica per costruire moduli personalizzabili (.md). */
+modulesRouter.get('/guide', (_req, res, next) => {
+  const filePath = path.join(APP_ROOT, 'docs', 'guida-moduli-personalizzabili.md');
+  if (!fs.existsSync(filePath)) {
+    res.status(404).json({ error: 'Guida moduli non trovata' });
+    return;
+  }
+  res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+  res.setHeader('Content-Disposition', contentDisposition('attachment', 'guida-moduli-personalizzabili-wattly.md'));
+  res.sendFile(filePath, { dotfiles: 'allow' }, (err) => { if (err && !res.headersSent) next(err); });
+});
 
 /** Vale dal prossimo avvio. */
 modulesRouter.put('/:id', (req, res) => {

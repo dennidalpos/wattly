@@ -166,6 +166,7 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
 
   const isPriv = form.clientType === 'PRIVATE';
   const isCondo = form.clientType === 'CONDOMINIUM';
+  const isBiz = !isPriv && !isCondo;
   const mismatches = isPriv
     ? cfMismatches(form.codiceFiscale, form)
     : cfMismatches(form.rappCf, { cognome: form.rappCognome, nome: form.rappNome, sesso: form.rappSesso, birthDate: form.rappBirthDate });
@@ -209,7 +210,7 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
 
   return (
     <form ref={formRef} onSubmit={saveClient} className={`${cardClass} text-xs`}>
-      <Block title={isPriv ? tr('Cliente') : tr('Azienda')}>
+      <Block title={isPriv ? tr('Cliente') : isCondo ? tr('Condominio') : tr('Azienda / Partita IVA')}>
         <F label={tr('Tipo cliente')} error={errorOf('clientType')}>
           <Select value={form.clientType || 'PRIVATE'} onChange={(e) => setF('clientType', e.target.value)}>
             <option value="PRIVATE">{tr('Privato')}</option>
@@ -254,6 +255,12 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
             <F label={tr('Codice fiscale condominio')} badge={<ValidationBadge value={form.cfAzienda} isValid={taxCodeOk(form.cfAzienda)} />} error={errorOf('cfAzienda')}>
               <Input placeholder={EXAMPLE.cfAzienda} value={form.cfAzienda || ''} onChange={(e) => setF('cfAzienda', e.target.value.toUpperCase())} className={`${tone('cfAzienda', form.cfAzienda, taxCodeOk(form.cfAzienda))} font-mono`} />
             </F>
+            <F label={tr('N. unità immobiliari')} error={errorOf('numUnitaImmobiliari')}>
+              <Input type="number" min={0} step={1} placeholder="12" value={form.numUnitaImmobiliari ?? ''} onChange={(e) => setF('numUnitaImmobiliari', e.target.value === '' ? null : Number(e.target.value))} />
+            </F>
+            <div className="col-span-full flex flex-wrap gap-4 pt-1">
+              {check(tr('Condominio con amministratore'), 'condominioConAmm')}
+            </div>
           </>
         ) : (
           <>
@@ -268,7 +275,7 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
         )}
       </Block>
 
-      <Block title={tr('Contatti e indirizzo')} aside={form.residenzaComune?.trim() ? <MapButton labelled address={`${[form.residenzaVia, form.residenzaCiv].filter(Boolean).join(' ')}, ${form.residenzaCap || ''} ${form.residenzaComune}${form.residenzaProv ? ` (${form.residenzaProv})` : ''}`} /> : undefined}>
+      <Block title={isPriv ? tr('Contatti e indirizzo') : isCondo ? tr('Contatti e indirizzo del condominio') : tr('Contatti e sede legale')} aside={form.residenzaComune?.trim() ? <MapButton labelled address={`${[form.residenzaVia, form.residenzaCiv].filter(Boolean).join(' ')}, ${form.residenzaCap || ''} ${form.residenzaComune}${form.residenzaProv ? ` (${form.residenzaProv})` : ''}`} /> : undefined}>
         <div>
           <F label={tr('Cellulare')} badge={<ValidationBadge value={cellVal} isValid={validatePhone(cellVal)} />} error={errorOf(k.cell)}>
             <Input placeholder={EXAMPLE.cellulare} value={cellVal || ''} onChange={(e) => setF(k.cell, e.target.value)} className={tone(k.cell, cellVal, validatePhone(cellVal))} />
@@ -281,7 +288,7 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
           </F>
           {shared('email', 'emailAmm')}
         </div>
-        <F label={isPriv ? tr('Via di residenza') : tr('Via sede legale')} className="md:col-span-2" error={errorOf('residenzaVia')}>
+        <F label={isPriv ? tr('Via di residenza') : isCondo ? tr('Via del condominio') : tr('Via sede legale')} className="md:col-span-2" error={errorOf('residenzaVia')}>
           <AddressSearch placeholder={EXAMPLE.via} value={{ via: form.residenzaVia, civico: form.residenzaCiv, cap: form.residenzaCap, comune: form.residenzaComune, provincia: form.residenzaProv }} onVia={(v) => setF('residenzaVia', v)}
             onPick={(a: AddressValue) => setForm((p) => ({ ...p, residenzaVia: a.via, residenzaCiv: a.civico, residenzaCap: a.cap, residenzaComune: a.comune, residenzaProv: a.provincia }))} />
         </F>
@@ -297,12 +304,50 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
             <Input maxLength={2} aria-label={tr('Provincia')} placeholder={EXAMPLE.provincia} value={form.residenzaProv || ''} onChange={(e) => setF('residenzaProv', e.target.value.toUpperCase())} className={`w-14 text-center ${tone('residenzaProv', form.residenzaProv, validateProv(form.residenzaProv))}`} />
           </div>
         </F>
+        {!isPriv && (
+          <div className="col-span-full space-y-3 pt-1">
+            {check(tr('Indirizzo di fatturazione diverso'), 'fatturazioneDiversa')}
+            {Boolean(form.fatturazioneDiversa) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 rounded-md border border-line bg-slate-50/60 p-3">
+                <F label={tr('Via fatturazione')} className="md:col-span-2" error={errorOf('fatturazioneVia')}>
+                  <AddressSearch placeholder={EXAMPLE.via} value={{ via: form.fatturazioneVia, civico: form.fatturazioneCiv, cap: form.fatturazioneCap, comune: form.fatturazioneComune, provincia: form.fatturazioneProv }} onVia={(v) => setF('fatturazioneVia', v)}
+                    onPick={(a: AddressValue) => setForm((p) => ({ ...p, fatturazioneVia: a.via, fatturazioneCiv: a.civico, fatturazioneCap: a.cap, fatturazioneComune: a.comune, fatturazioneProv: a.provincia }))} />
+                </F>
+                <F label={tr('Civico')} error={errorOf('fatturazioneCiv')}><Input placeholder={EXAMPLE.civico} value={form.fatturazioneCiv || ''} onChange={(e) => setF('fatturazioneCiv', e.target.value)} /></F>
+                <F label="CAP" badge={<ValidationBadge value={form.fatturazioneCap} isValid={capValid(form.fatturazioneCap, form.fatturazioneProv)} />} error={errorOf('fatturazioneCap')}>
+                  <Input maxLength={5} placeholder={EXAMPLE.cap} value={form.fatturazioneCap || ''} onChange={(e) => setF('fatturazioneCap', e.target.value)} className={`${tone('fatturazioneCap', form.fatturazioneCap, capValid(form.fatturazioneCap, form.fatturazioneProv))} font-mono`} />
+                </F>
+                <F label={tr('Comune e provincia fatturazione')} badge={<ValidationBadge value={form.fatturazioneProv} isValid={validateProv(form.fatturazioneProv)} />} className="md:col-span-2" error={errorOf('fatturazioneComune') || errorOf('fatturazioneProv')}>
+                  <div className="flex gap-1">
+                    <div className="flex-1">
+                      <ComuneAutocomplete aria-label={tr('Comune fatturazione')} value={form.fatturazioneComune || ''} onChange={(v) => setF('fatturazioneComune', v)} onSelect={(c) => setForm((p) => ({ ...p, fatturazioneComune: c.nome, fatturazioneProv: c.prov }))} />
+                    </div>
+                    <Input maxLength={2} aria-label={tr('Provincia fatturazione')} placeholder={EXAMPLE.provincia} value={form.fatturazioneProv || ''} onChange={(e) => setF('fatturazioneProv', e.target.value.toUpperCase())} className={`w-14 text-center ${tone('fatturazioneProv', form.fatturazioneProv, validateProv(form.fatturazioneProv))}`} />
+                  </div>
+                </F>
+              </div>
+            )}
+          </div>
+        )}
       </Block>
 
       <Block
-        title={isPriv ? tr('Documento d\'identità') : tr('Legale rappresentante e suo documento')}
+        title={isPriv ? tr('Documento d\'identità') : isCondo ? tr('Amministratore / Studio e documento') : tr('Legale rappresentante e suo documento')}
         aside={<AttachmentBox clientId={clientId} title={tr('Documento originale')} items={idDocs} uploadCategory={ID_DOC_CATEGORY_OF[docTipo] || 'CI_FRONTE_RETRO'} onChanged={onMediaChanged} />}
       >
+        {isCondo && (
+          <>
+            <F label={tr('Studio di amministrazione')} className="sm:col-span-2" error={errorOf('studioAmmNome')}>
+              <Input placeholder={EXAMPLE.studio} value={form.studioAmmNome || ''} onChange={(e) => setF('studioAmmNome', e.target.value.toUpperCase())} />
+            </F>
+            <F label={tr('P.IVA / CF studio')} badge={<ValidationBadge value={form.studioAmmPiva} isValid={taxCodeOk(form.studioAmmPiva)} />} error={errorOf('studioAmmPiva')}>
+              <Input placeholder={EXAMPLE.partitaIva} value={form.studioAmmPiva || ''} onChange={(e) => setF('studioAmmPiva', e.target.value.toUpperCase())} className={`${tone('studioAmmPiva', form.studioAmmPiva, taxCodeOk(form.studioAmmPiva))} font-mono`} />
+            </F>
+            <F label={tr('Contatti studio (email/tel/PEC)')} error={errorOf('studioAmmContatti')}>
+              <Input value={form.studioAmmContatti || ''} onChange={(e) => setF('studioAmmContatti', e.target.value)} />
+            </F>
+          </>
+        )}
         {!isPriv && (
           <>
             <F label={tr('Cognome')} error={errorOf('rappCognome')}><Input placeholder={EXAMPLE.cognome} value={form.rappCognome || ''} onChange={(e) => setF('rappCognome', e.target.value.toUpperCase())} /></F>
@@ -341,10 +386,11 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
         <F label={tr('Scade il')} error={errorOf(k.docScadenza)}><Input type="date" value={form[k.docScadenza] || ''} onChange={(e) => setF(k.docScadenza, e.target.value)} /></F>
       </Block>
 
-      {!isPriv && (
+      {isBiz && (
         <Block title={tr('Visura camerale')} aside={<AttachmentBox clientId={clientId} title={tr('Visura originale')} items={visure} uploadCategory="VISURA_CAMERALE" onChanged={onMediaChanged} />}>
           <F label={tr('Data della visura')} error={errorOf('visuraDate')}><Input type="date" value={form.visuraDate || ''} onChange={(e) => setF('visuraDate', e.target.value)} /></F>
-          <div className="md:col-span-3 flex items-end pb-2">{check(tr('Il referente compare in visura'), 'referenteInVisura')}</div>
+          <F label={tr('Numero REA')} error={errorOf('reaNumber')}><Input placeholder={EXAMPLE.rea} value={form.reaNumber || ''} onChange={(e) => setF('reaNumber', e.target.value.toUpperCase())} /></F>
+          <div className="md:col-span-2 flex items-end pb-2">{check(tr('Il referente compare in visura'), 'referenteInVisura')}</div>
         </Block>
       )}
 
@@ -369,8 +415,8 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
         </F>
         <F label={tr('Intestatario del conto')} error={errorOf('ccIntestatarioTipo')} className="sm:col-span-2">
           <Select value={ccTipo} onChange={(e) => setF('ccIntestatarioTipo', e.target.value)}>
-            <option value="STESSO">{isPriv ? tr('Stesso cliente') : tr('Stessa azienda / condominio')}</option>
-            {!isPriv && <option value="DITTA_PF">{tr('Titolare ditta individuale (persona fisica)')}</option>}
+            <option value="STESSO">{isPriv ? tr('Stesso cliente') : isCondo ? tr('Stesso condominio') : tr('Stessa azienda')}</option>
+            {isBiz && <option value="DITTA_PF">{tr('Titolare ditta individuale (persona fisica)')}</option>}
             <option value="DIVERSO">{tr('Intestatario C/C diverso (soggetto terzo)')}</option>
             <option value="COINTESTATO">{tr('Conto cointestato')}</option>
           </Select>
@@ -526,12 +572,54 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
               </F>
               <F label={tr('Cittadinanza')} error={errorOf('cittadinanza')}><Input placeholder={EXAMPLE.cittadinanza} value={form.cittadinanza || ''} onChange={(e) => setF('cittadinanza', e.target.value.toUpperCase())} /></F>
               <F label={tr('N. permesso di soggiorno')} error={errorOf('permessoSoggiornoNum')}><Input placeholder={EXAMPLE.permesso} value={form.permessoSoggiornoNum || ''} onChange={(e) => setF('permessoSoggiornoNum', e.target.value)} /></F>
+              <F label={tr('Scadenza permesso')} error={errorOf('permessoSoggiornoScad')}><Input type="date" value={form.permessoSoggiornoScad || ''} onChange={(e) => setF('permessoSoggiornoScad', e.target.value)} /></F>
+              {Boolean(form.vulnerabileFlag) && (
+                <F label={tr('Motivo vulnerabilità')} className="sm:col-span-2" error={errorOf('vulnerabileMotivo')}>
+                  <Input value={form.vulnerabileMotivo || ''} onChange={(e) => setF('vulnerabileMotivo', e.target.value)} />
+                </F>
+              )}
+              {Boolean(form.delegatoFlag) && (
+                <>
+                  <F label={tr('Nome delegato / tutore')} error={errorOf('delegatoNome')}><Input value={form.delegatoNome || ''} onChange={(e) => setF('delegatoNome', e.target.value.toUpperCase())} /></F>
+                  <F label={tr('CF delegato')} badge={<ValidationBadge value={form.delegatoCf} isValid={validateCF(form.delegatoCf).ok} />} error={errorOf('delegatoCf')}><Input value={form.delegatoCf || ''} onChange={(e) => setF('delegatoCf', e.target.value.toUpperCase())} className={`${tone('delegatoCf', form.delegatoCf, validateCF(form.delegatoCf).ok)} font-mono`} /></F>
+                  <F label={tr('Relazione delegato')} error={errorOf('delegatoRelazione')}><Input value={form.delegatoRelazione || ''} onChange={(e) => setF('delegatoRelazione', e.target.value)} /></F>
+                  <F label={tr('N. doc. delegato')} error={errorOf('delegatoDocNum')}><Input value={form.delegatoDocNum || ''} onChange={(e) => setF('delegatoDocNum', e.target.value.toUpperCase())} className="font-mono" /></F>
+                </>
+              )}
+            </>
+          ) : isCondo ? (
+            <>
+              <F label={tr('Codice SDI')} badge={<ValidationBadge value={form.sdi} isValid={validateSDI(form.sdi)} />} error={errorOf('sdi')}>
+                <Input maxLength={7} placeholder={EXAMPLE.sdi} value={form.sdi || ''} onChange={(e) => setF('sdi', e.target.value.toUpperCase())} className={`${tone('sdi', form.sdi, validateSDI(form.sdi))} font-mono`} />
+              </F>
+              <F label={tr('Regime IVA')} error={errorOf('regimeIva')}>
+                <Select value={form.regimeIva || 'ORDINARIA_22'} onChange={(e) => setF('regimeIva', e.target.value)}>
+                  <option value="ORDINARIA_22">{tr('Ordinaria 22%')}</option><option value="AGEVOLATA_10">{tr('Agevolata 10%')}</option><option value="ESENTE">{tr('Esente')}</option>
+                </Select>
+              </F>
+              <F label={tr('Residenza amministratore: via')} className="md:col-span-2" error={errorOf('rappResVia')}>
+                <AddressSearch placeholder={EXAMPLE.via} value={{ via: form.rappResVia, civico: form.rappResCiv, cap: form.rappResCap, comune: form.rappResComune, provincia: form.rappResProv }} onVia={(v) => setF('rappResVia', v)}
+                  onPick={(a: AddressValue) => setForm((p) => ({ ...p, rappResVia: a.via, rappResCiv: a.civico, rappResCap: a.cap, rappResComune: a.comune, rappResProv: a.provincia }))} />
+              </F>
+              <F label={tr('Residenza amministratore: civico')} error={errorOf('rappResCiv')}><Input placeholder={EXAMPLE.civico} value={form.rappResCiv || ''} onChange={(e) => setF('rappResCiv', e.target.value)} /></F>
+              <F label={tr('Residenza amministratore: CAP')} badge={<ValidationBadge value={form.rappResCap} isValid={capValid(form.rappResCap, form.rappResProv)} />} error={errorOf('rappResCap')}>
+                <Input maxLength={5} placeholder={EXAMPLE.cap} value={form.rappResCap || ''} onChange={(e) => setF('rappResCap', e.target.value)} className={`${tone('rappResCap', form.rappResCap, capValid(form.rappResCap, form.rappResProv))} font-mono`} />
+              </F>
+              <F label={tr('Residenza amministratore: comune e provincia')} badge={<ValidationBadge value={form.rappResProv} isValid={validateProv(form.rappResProv)} />} className="md:col-span-2" error={errorOf('rappResComune') || errorOf('rappResProv')}>
+                <div className="flex gap-1">
+                  <div className="flex-1">
+                    <ComuneAutocomplete aria-label={tr('Comune')} value={form.rappResComune || ''} onChange={(v) => setF('rappResComune', v)} onSelect={(c) => setForm((p) => ({ ...p, rappResComune: c.nome, rappResProv: c.prov }))} />
+                  </div>
+                  <Input maxLength={2} aria-label={tr('Provincia')} placeholder={EXAMPLE.provincia} value={form.rappResProv || ''} onChange={(e) => setF('rappResProv', e.target.value.toUpperCase())} className={`w-14 text-center ${tone('rappResProv', form.rappResProv, validateProv(form.rappResProv))}`} />
+                </div>
+              </F>
             </>
           ) : (
             <>
               <F label={tr('Forma giuridica')} error={errorOf('formaGiuridica')}>
                 <Select value={form.formaGiuridica || ''} onChange={(e) => setF('formaGiuridica', e.target.value)}>
-                  <option value="">—</option><option value="DITTA_IND">{tr('Ditta individuale')}</option><option value="SRL_SPA">{tr('SRL / SPA')}</option><option value="SNC_SAS">{tr('SNC / SAS')}</option><option value="CONDOMINIO">{tr('Condominio')}</option><option value="ASS_ENTE">{tr('Associazione / Ente')}</option>
+                  <option value="">—</option><option value="DITTA_IND">{tr('Ditta individuale')}</option><option value="SRL_SPA">{tr('SRL / SPA')}</option><option value="SNC_SAS">{tr('SNC / SAS')}</option><option value="ASS_ENTE">{tr('Associazione / Ente')}</option>
+                  {form.formaGiuridica === 'CONDOMINIO' && <option value="CONDOMINIO">{tr('Condominio')}</option>}
                 </Select>
               </F>
               <F label={tr('C.F. azienda')} badge={<ValidationBadge value={form.cfAzienda} isValid={(form.cfAzienda || '').trim().length === 11 ? validatePIVA(form.cfAzienda).ok : validateCF(form.cfAzienda).ok} />} error={errorOf('cfAzienda')}>
@@ -543,6 +631,7 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
               <F label={tr('Codice SDI')} badge={<ValidationBadge value={form.sdi} isValid={validateSDI(form.sdi)} />} error={errorOf('sdi')}>
                 <Input maxLength={7} placeholder={EXAMPLE.sdi} value={form.sdi || ''} onChange={(e) => setF('sdi', e.target.value.toUpperCase())} className={`${tone('sdi', form.sdi, validateSDI(form.sdi))} font-mono`} />
               </F>
+              <F label={tr('Referente operativo')} error={errorOf('referenteOperativo')}><Input value={form.referenteOperativo || ''} onChange={(e) => setF('referenteOperativo', e.target.value.toUpperCase())} /></F>
               <F label={tr('Residenza del rappresentante: via')} className="md:col-span-2" error={errorOf('rappResVia')}>
                 <AddressSearch placeholder={EXAMPLE.via} value={{ via: form.rappResVia, civico: form.rappResCiv, cap: form.rappResCap, comune: form.rappResComune, provincia: form.rappResProv }} onVia={(v) => setF('rappResVia', v)}
                   onPick={(a: AddressValue) => setForm((p) => ({ ...p, rappResVia: a.via, rappResCiv: a.civico, rappResCap: a.cap, rappResComune: a.comune, rappResProv: a.provincia }))} />
@@ -571,8 +660,14 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
         <div className="px-4 pb-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2">
           {isPriv ? (
             <>
+              {check(tr('Tessera sanitaria disponibile'), 'tesseraSanitariaFlag')}
               {check(tr('Cliente vulnerabile'), 'vulnerabileFlag')}
+              {check(tr('Bonus sociale attivo'), 'bonusSocialeFlag')}
               {check(tr('Firma un delegato / tutore'), 'delegatoFlag')}
+            </>
+          ) : isCondo ? (
+            <>
+              {check(tr('Accise agevolate'), 'acciseAgevolate')}
             </>
           ) : (
             <>
