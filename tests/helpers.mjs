@@ -65,7 +65,7 @@ export function serverTempEnv(dataDir) {
   return { TEMP: tmp, TMP: tmp, TMPDIR: tmp };
 }
 
-/** Copia una cartella. Non fs.cpSync: su GitHub (Windows, Node 22) la copia verso un nome con un accento non c'era, senza nessun errore. */
+/** Copia una cartella. Non fs.cpSync: su GitHub (Windows, Node 22) con un accento nel percorso la copia non c'era, o il processo si chiudeva, senza nessun errore. */
 export function copyDir(from, to) {
   fs.mkdirSync(to, { recursive: true });
   for (const f of fs.readdirSync(from, { withFileTypes: true })) {

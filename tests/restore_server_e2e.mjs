@@ -117,7 +117,7 @@ const clientsIn = (dir) => sql(path.join(dir, 'wattly.db'), (db) => db.prepare('
 const copiesIn = (dir) => fs.readdirSync(dir).filter((f) => /^backup_\d{2,3}_/.test(f)).sort();
 const stampOf = (slot) => slot.replace(/^backup_\d{2,3}_/, '');
 const slotOf = (dir, slot) => copiesIn(dir).find((f) => stampOf(f) === stampOf(slot));
-const cloneSlot = (baseDir, fromSlot, toSlot) => fs.cpSync(path.join(baseDir, fromSlot), path.join(baseDir, toSlot), { recursive: true });
+const cloneSlot = (baseDir, fromSlot, toSlot) => copyDir(path.join(baseDir, fromSlot), path.join(baseDir, toSlot));
 const listing = async (s, folder = '') => {
   let r = await s.call('GET', `/api/system/restore/copies?folder=${encodeURIComponent(folder)}&refresh=1`);
   await until('controllo finito', async () => { if (r.status !== 200 || !r.body.checking) return true; r = await s.call('GET', `/api/system/restore/copies?folder=${encodeURIComponent(folder)}`); return false; });
@@ -562,11 +562,11 @@ async function choices() {
     const mark = path.join(w.ROOT, 'ESEGUITO');
     // (in un'altra cartella: in quella impostata si ferma già la copia di sicurezza fatta prima di ripristinare)
     const foreign = path.join(w.ROOT, 'altrui');
-    fs.cpSync(w.BACKUP, foreign, { recursive: true });
+    copyDir(w.BACKUP, foreign);
     const foreignGood = slotOf(foreign, good);
     // I moduli di adesso: la copia di sicurezza ha tolto dalla cartella delle copie la libreria messa da altri, che ora è nei dati
     fs.rmSync(path.join(foreign, foreignGood, 'moduli'), { recursive: true, force: true });
-    fs.cpSync(path.join(w.DATA, 'moduli'), path.join(foreign, foreignGood, 'moduli'), { recursive: true });
+    copyDir(path.join(w.DATA, 'moduli'), path.join(foreign, foreignGood, 'moduli'));
     const program = path.join(foreign, foreignGood, 'moduli', 'node_modules', 'wattly');
     fs.rmSync(path.join(program, 'package.json'), { force: true });
     fs.mkdirSync(path.join(program, 'package.json'), { recursive: true });

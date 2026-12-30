@@ -15,6 +15,7 @@ const DATA = tempDataDir('wattly_anteprima_', { withTemplates: true });
 const c = checker();
 const { check } = c;
 const { createCanvas } = requireServer('@napi-rs/canvas');
+const { PDFDocument } = requireServer('pdf-lib');
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
 /** Immagine inventata: metà alta rossa, metà bassa blu. */
@@ -60,7 +61,10 @@ try {
     await session(srv.base, 'Anteprima/1.0').login(username, 'Provvisoria1', PASSWORD);
   }
   const { client } = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'PROVA', nome: 'ANNA', modalitaContatto: 'APPUNTAMENTO' })).body;
-  const files = { 'alta.png': picture(300, 1200), 'foto.heic': fakeHeic({ width: 160, height: 96 }), 'documento.pdf': fs.readFileSync(path.join(DATA, 'templates', fs.readdirSync(path.join(DATA, 'templates')).find((f) => f.endsWith('.pdf')))) };
+  // Inventato: i modelli PDF dell'installazione su GitHub non ci sono
+  const pdf = await PDFDocument.create();
+  for (let i = 0; i < 3; i++) pdf.addPage([595, 842]).drawText(`Pagina inventata ${i + 1}`, { x: 40, y: 780 });
+  const files = { 'alta.png': picture(300, 1200), 'foto.heic': fakeHeic({ width: 160, height: 96 }), 'documento.pdf': Buffer.from(await pdf.save()) };
   const form = new FormData();
   form.append('clientId', String(client.id));
   for (const [name, bytes] of Object.entries(files)) form.append('files', new Blob([bytes]), name);

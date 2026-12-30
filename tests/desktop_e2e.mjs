@@ -429,7 +429,7 @@ async function everyDay() {
   app = w.start();
   await app.loaded();
   const slow = await halfRequest(PORT);
-  const first = (await w.health()).instance;
+  const first = await until('server che risponde', async () => (await w.health())?.instance);
   await app.in('tray(2)');
   await app.question('Uscire da Wattly', 'Exit Wattly');
   await app.answer(0);

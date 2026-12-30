@@ -7,7 +7,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { APP, checker, copyRestoreScript, removeData } from './helpers.mjs';
+import { APP, checker, copyDir, copyRestoreScript, removeData } from './helpers.mjs';
 
 const t = checker();
 if (process.platform !== 'win32') { console.log('RIPRISTINO E2E: TUTTO OK (solo Windows, saltato)'); process.exit(0); }
@@ -159,7 +159,7 @@ const scenarios = {
       const s = setup(sh);
       for (const [slot, name] of [[newest, 'nuova'], [busy, 'vecchia'], [older, 'wal']]) {
         const dir = path.join(s.backup, slot);
-        fs.cpSync(path.join(s.backup, 'file'), dir, { recursive: true });
+        copyDir(path.join(s.backup, 'file'), dir);
         fs.copyFileSync(path.join(s.backup, 'chiave', '.secret.key'), path.join(dir, '.secret.key'));
         fs.copyFileSync(good(name), path.join(dir, 'wattly.db'));
       }
