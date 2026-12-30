@@ -55,6 +55,8 @@ function portalData(clients) {
   const states = ['In lavorazione', 'KO', 'Da fatturare', 'Pagato'];
   // Una transazione sola: riga per riga ogni scrittura aspetta il disco e ferma la prova, con le sue connessioni aperte
   db.exec('BEGIN');
+  db.prepare("INSERT INTO agencies (name, portal_id, active, created_at, updated_at) VALUES ('Agenzia Portale Dati', ?, 1, ?, ?)").run(portal, now, now);
+  db.prepare("INSERT INTO portal_accounts (portal_id, user_id, username, secret_enc, created_at, updated_at) VALUES (?, ?, 'admin-portale', 'x', ?, ?)").run(portal, user, now, now);
   for (let i = 0; i < 60; i++) {
     const cl = clients[i % clients.length];
     const state = states[i % 4];
@@ -308,7 +310,7 @@ try {
       await p.settled();
       await p.click('link', 'Impostazioni');
       await p.until("location.pathname === '/impostazioni/profilo' && !!__t.button('Preferenze')", 'sezione Impostazioni aperta');
-      check(await p.eval("!__t.link('Utenti') && !__t.link('Azienda') && !__t.link('Moduli') && !!__t.button('Preferenze')"), 'agente: niente voci di amministrazione');
+      check(await p.eval("!document.querySelector('a[href=\"/impostazioni/utenti\"], a[href=\"/impostazioni/azienda\"], a[href=\"/impostazioni/moduli\"]') && !!__t.button('Preferenze')"), 'agente: niente voci di amministrazione');
       await p.click('link', 'Dati');
       await p.until("location.pathname === '/impostazioni/dati' && !!document.querySelector('#importa input[type=file]') && __t.button('Importa clienti').getAttribute('aria-expanded') === 'true'", 'agente: Dati si apre sul primo riquadro che può vedere');
       check(await p.eval("!__t.button('Copie di sicurezza') && !__t.button('Registro attività')"), 'agente: in Dati niente copie né registro');
@@ -322,7 +324,7 @@ try {
       await p.signIn(srv.base, 'gestore', PASSWORD);
       await p.goto(`${srv.base}/impostazioni/utenti#ruoli`);
       await p.see('solo un Amministratore li crea');
-      const [boxes, open] = await p.eval("[document.querySelectorAll('main input[type=checkbox]').length, document.querySelectorAll('main input:not(:disabled)').length]");
+      const [boxes, open] = await p.eval("[document.querySelectorAll('#ruoli input[type=checkbox]').length, document.querySelectorAll('#ruoli input:not(:disabled)').length]");
       check(boxes > 0 && open === 0 && !(await p.eval("!!__t.button('Crea ruolo') || !!__t.button('Salva permessi') || !!document.querySelector('main [aria-label^=\"Elimina il ruolo\"]')")), 'gestore: ruoli in sola lettura', `${boxes} caselle, ${open} attive`);
       await p.goto(`${srv.base}/impostazioni/utenti`);
       const row = (name) => p.eval(`(() => { const r = [...document.querySelectorAll('main tbody tr')].find((x) => x.innerText.includes('${name}')); return [r.querySelectorAll('button').length, r.querySelector('select').disabled, [...r.querySelectorAll('option')].map((o) => o.textContent).join()].join(' | '); })()`);
@@ -496,8 +498,8 @@ try {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'admin', PASSWORD);
       const today = (await A.call('GET', '/api/dashboard/today')).body;
-      await p.until("document.querySelectorAll('.app-sidebar a[href=\"/pratiche\"] [title]').length === 2", 'contatori nel menu');
-      const inMenu = await p.eval("[...document.querySelectorAll('.app-sidebar a[href=\"/pratiche\"] [title]')].map((x) => x.title).sort().join()");
+      await p.until("document.querySelectorAll('.app-sidebar nav > div > div > a[href=\"/pratiche\"] [title]').length === 2", 'contatori nel menu');
+      const inMenu = await p.eval("[...document.querySelectorAll('.app-sidebar nav > div > div > a[href=\"/pratiche\"] [title]')].map((x) => x.title).sort().join()");
       await p.goto(`${srv.base}/pratiche`);
       const badge = (path) => p.eval(`document.querySelector('main [role=navigation] a[href="${path}"] [title]')?.title`);
       await p.until("!!document.querySelector('main [role=navigation] a[href=\"/pratiche/scadenze\"] [title]')", 'contatori nelle linguette');
@@ -827,7 +829,7 @@ try {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'admin', PASSWORD);
       await p.goto(`${srv.base}/impostazioni/dati#importa`);
-      await p.upload('main input[type=file]', [xlsx]);
+      await p.upload('#importa input[type=file]', [xlsx]);
       await p.see('Foglio «Primo»');
       check(await p.eval("__t.field('Nome completo / Ragione sociale').value === '0'"), 'importazione: foglio predefinito, colonne abbinate');
       await p.choose('Foglio da importare', 'Secondo');
@@ -842,7 +844,7 @@ try {
       wbLong.addWorksheet('Pochi').addRows([['Note', 'Cliente'], ['x', 'FOGLIO SCELTO']]);
       const xlsxLong = path.join(DATA, 'fogli-lungo.xlsx');
       await wbLong.xlsx.writeFile(xlsxLong);
-      await p.upload('main input[type=file]', [xlsxLong]);
+      await p.upload('#importa input[type=file]', [xlsxLong]);
       await p.see('Il foglio ha 5001 righe di dati');
       await p.see('Il foglio «Archivio» non si può importare');
       check(await p.eval("__t.field('Foglio da importare').value === 'Archivio' && !__t.button('1. Simula importazione')"), 'importazione: primo foglio troppo lungo, motivo e scelta del foglio');
@@ -897,7 +899,7 @@ try {
       await p.signIn(srv.base, 'statifile', PASSWORD);
       await p.goto(`${srv.base}/impostazioni/dati#stati`);
       await p.until("__t.field('Agenzia o fornitori diretti da cui viene il file')?.value === 'diretti'", 'affiliazione unica già scelta');
-      await p.upload('main input[type=file]', [file]);
+      await p.upload('#stati input[type=file]', [file]);
       await p.see('Stati ancora da scegliere: 1');
       check(await p.eval("__t.field('Codice pratica / contratto').value === '0' && __t.field('Stato').value === '1' && __t.field('«KO» (1 righe)').value === 'KO' && __t.field('«Liquidata» (2 righe)').value === '' && __t.button('1. Simula').disabled"),
         'stati da file: colonne e stati proposti, senza tutti gli stati non si va avanti');
@@ -943,10 +945,10 @@ try {
       })()` });
       await p.goto(`${srv.base}/impostazioni/dati#stati`);
       await p.until("!!__t.field('Agenzia o fornitori diretti da cui viene il file')", 'scelta dell\'affiliazione');
-      check(await p.eval("!document.querySelector('main input[type=file]')"), 'stati da file: con più affiliazioni prima si sceglie');
+      check(await p.eval("!document.querySelector('#stati input[type=file]')"), 'stati da file: con più affiliazioni prima si sceglie');
       await p.choose('Agenzia o fornitori diretti da cui viene il file', 'a:77');
-      await p.until("!!document.querySelector('main input[type=file]')", 'caricamento del file');
-      await p.upload('main input[type=file]', [file]);
+      await p.until("!!document.querySelector('#stati input[type=file]')", 'caricamento del file');
+      await p.upload('#stati input[type=file]', [file]);
       await p.see('Import completato: 7 righe · 5 pratiche aggiornate · 1 nuove · 2 cambi di stato.');
       check(await p.eval("!!__t.link('Stato sul portale') && __t.text().includes('Da controllare: 3.') && [...document.querySelectorAll('main a')].some((x) => x.getAttribute('href') === '/pratiche/portale?gruppo=controllo')"), 'file letto dal modulo: righe da controllare, con il collegamento');
       check(await p.eval('window.__portal') === '77', 'stati da file: con il modulo acceso legge lui, come prima');
@@ -1407,7 +1409,7 @@ try {
       // Regole di una sola affiliazione: si parte da quelle generali, le voci diverse lo dicono
       await p.goto(`${srv.base}/fornitori?fornitore=${sold.id}`);
       const options = await p.eval("[...__t.field('Regole di').options].map((o) => o.text).join()");
-      check(options === 'Generali,Agenzia Rossa,Agenzia Verde,Fornitori diretti', 'regole: scelta tra generali e affiliazioni', options);
+      check(options === 'Generali,Agenzia Rossa,Agenzia Verde,Agenzia Portale Dati,Fornitori diretti', 'regole: scelta tra generali e affiliazioni', options);
       await p.choose('Regole di', `a:${agencies[0].id}`);
       await p.see('Nessuna differenza: valgono le regole generali.');
       await p.click('button', 'Modifica regole');
@@ -1962,7 +1964,7 @@ try {
       await a.until("document.querySelector('main tbody tr td:first-child .font-semibold')", 'righe del portale').catch(() => undefined);
       check(await portal() === '/pratiche/portale?gruppo=gestire 1 true', 'KO solo dal portale: l\'avviso apre l\'elenco con la riga', await portal());
       await a.goto(`${srv.base}/pratiche/portale`);
-      await a.click('button', 'Pagate');
+      await a.click('button', 'Tutte');
       await a.settled();
       await alert(a, 'Pratiche KO');
       check(await portal() === '/pratiche/portale?gruppo=gestire 1 true', 'avviso premuto stando già in Stato sul portale: gruppo KO da gestire', await portal());
@@ -2057,7 +2059,7 @@ try {
       const csv = path.join(DATA, 'portafogli.csv');
       fs.writeFileSync(csv, 'Cliente\nRIGA DI PROVA\n');
       await p.goto(`${srv.base}/impostazioni/dati#importa`);
-      await p.upload('main input[type=file]', [csv]);
+      await p.upload('#importa input[type=file]', [csv]);
       await p.until(`[...(__t.field('Portafoglio di')?.options || [])].some((o) => o.value === '${agents[1].id}')`, 'elenco dei portafogli');
       const offered = "[...__t.field('Mandato delle pratiche').options].map((o) => o.textContent).join()";
       await late('importazione', `/api.mandates.choices.userId=${agents[0].id}$/`, () => p.choose('Portafoglio di', String(agents[0].id)), () => p.choose('Portafoglio di', String(agents[1].id)),
@@ -2551,8 +2553,8 @@ try {
       await p.click('button', 'Crea utente');
       await p.until(both('Provvisoria2027'), 'utente creato ed errore insieme');
       await fail('null');
-      await p.click('button', 'Riprova');
-      await p.until("!document.querySelector('main [role=alert]') && __t.text().includes('consegnato')", 'elenco ricaricato');
+      await p.eval("[...document.querySelectorAll('#elenco button')].find((b) => b.textContent.trim() === 'Riprova').click(); true");
+      await p.until("!document.querySelector('#elenco [role=alert]') && __t.text().includes('consegnato')", 'elenco ricaricato');
       check(await p.eval("__t.text().includes('Provvisoria2027')") && p.errors.length === 0, 'utenti: la password provvisoria resta in vista con l\'errore e dopo Riprova', p.errors[0]);
       await X.call('DELETE', `/api/clients/${cl.id}`);
     }),
@@ -3117,7 +3119,7 @@ try {
 
         await p.goto(`${empty.base}/impostazioni/dati#stati`);
         await p.see('Ancora nessuna agenzia');
-        check(await p.eval("!!__t.link('Vai ai mandati') && !document.querySelector('main input[type=file]')"), 'installazione vuota: per gli stati da file si parte dai mandati');
+        check(await p.eval("!!__t.link('Vai ai mandati') && !document.querySelector('#stati input[type=file]')"), 'installazione vuota: per gli stati da file si parte dai mandati');
         await p.goto(`${empty.base}/`);
         await p.click('link', 'Fornitori e agenzie');
         await p.see('Nessun fornitore inserito.');
@@ -3258,7 +3260,7 @@ try {
         for (const [who, page] of [['amministratore', p], ['agente', q]]) {
           await page.size(375, 780, 1, true);
           await page.goto(`${empty.base}/fornitori`);
-          const list = await page.eval("[!!__t.field('Filtra fornitore...'), !!__t.link('Verifica')].join()");
+          const list = await page.eval("[!!__t.field('Filtra fornitore...'), !!document.querySelector('main a[href^=\"/offerte/verifica\"]')].join()");
           await page.click('button', 'Offerto Prova');
           await page.until("!!__t.link('Tutti i fornitori') && !__t.field('Filtra fornitore...')", 'fornitore aperto sul telefono');
           const top = await page.eval("__t.link('Verifica').getBoundingClientRect().top");
@@ -3270,7 +3272,7 @@ try {
           }
           await page.goto(`${empty.base}/fornitori?supplier=offerto-prova`);
           await page.click('link', 'Tutti i fornitori');
-          await page.until("location.search === '' && !!__t.field('Filtra fornitore...') && !__t.link('Verifica')", 'ritorno all\'elenco');
+          await page.until("location.search === '' && !!__t.field('Filtra fornitore...') && !document.querySelector('main a[href^=\"/offerte/verifica\"]')", 'ritorno all\'elenco');
           check(list === 'true,false' && top > 40 && top < 400 && over.length === 0, `fornitori a 375 px, ${who}: prima l'elenco, poi il fornitore scelto, e ritorno`, JSON.stringify([list, top, over]));
           await page.size(1280, 800);
         }
@@ -3991,8 +3993,9 @@ try {
         check((await p.eval(shown)).includes('registro+') && await p.eval(inView('registro')), 'impostazioni: ricaricando la pagina si torna allo stesso riquadro');
 
         // Uno in errore non nasconde gli altri
-        await p.eval('window.__fail = /api.audit/; true');
         await p.goto(`${own.base}/impostazioni/dati#esporta`);
+        await p.until("!!document.querySelector('#registro table')", 'registro caricato prima dell\'errore');
+        await p.eval('window.__fail = /api.audit/; document.querySelector("#registro form").requestSubmit(); true');
         await p.until("document.getElementById('registro').innerText.includes('Errore di prova')", 'registro in errore');
         await p.until("!!document.querySelector('#importa input[type=file]')", 'importazione aperta');
         check(await p.eval("!!__t.button('Excel (.xlsx)') && !!document.querySelector('#importa input[type=file]') && document.getElementById('registro').innerText.includes('Errore di prova')"), 'impostazioni: un riquadro che non si carica non nasconde gli altri');
@@ -4048,8 +4051,6 @@ try {
         await L.login('lascia', 'AgenteProva2027', PASSWORD);
         await L.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'ORFANO', nome: 'PROVA' });
         await p.goto(`${own.base}/impostazioni/utenti#passaggio`);
-        await p.click('button', 'Elenco degli utenti');
-        await p.click('button', 'Ruoli e permessi');
         await p.fill('Nome *', 'Ruolo Nuovo');
         await p.until(`${marked} === 'ruoli'`, 'ruolo ancora da creare segnato');
         await p.click('button', 'Crea ruolo');
@@ -4070,18 +4071,26 @@ try {
     group('Aspetto', async () => {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'aspetto', PASSWORD);
-      // Menu: voci piatte, niente da aprire, Impostazioni in fondo; la voce aperta è segnata in ogni sua pagina
-      const menu = "[...document.querySelectorAll('.app-sidebar nav a')].map((a) => a.getAttribute('href')).join()";
-      check(await p.eval(menu) === '/,/clienti,/pratiche,/provvigioni,/offerte,/fornitori,/impostazioni/profilo' && await p.eval("!document.querySelector('.app-sidebar nav button, .app-sidebar nav ul')"), 'menu: sette voci sempre in vista, senza gruppi da aprire', await p.eval(menu));
-      check(await p.eval("(() => { const [last, prev] = [...document.querySelectorAll('.app-sidebar nav a')].reverse().map((a) => a.getBoundingClientRect()); return last.top - prev.bottom > 20 && last.bottom <= document.querySelector('.app-sidebar nav').getBoundingClientRect().bottom; })()"), 'menu: Impostazioni in fondo, staccata dalle altre');
-      const here = "[document.querySelector('.app-sidebar nav [aria-current=page]')?.innerText.split('\\n')[0].trim(), document.querySelector('h1')?.innerText.trim(), [...document.querySelectorAll('main [role=navigation] [aria-current], main nav [aria-current]')].map((a) => a.innerText.split('\\n')[0].trim()).join('/')].join(' | ')";
+      // Menu: sette sezioni con sottovoci aperte di default e richiudibili; Impostazioni in fondo; la pagina aperta è segnata una volta sola
+      const topMenu = "[...document.querySelectorAll('.app-sidebar nav > div > div > a')].map((a) => a.getAttribute('href')).join()";
+      const allOpen = "document.querySelectorAll('.app-sidebar nav > div > ul').length > 0 && document.querySelectorAll('.app-sidebar nav > div > ul[hidden]').length === 0";
+      check(await p.eval(topMenu) === '/,/clienti,/pratiche,/provvigioni,/offerte,/fornitori,/impostazioni/profilo' && await p.eval(allOpen), 'menu: sette sezioni con sottovoci aperte di default', await p.eval(topMenu));
+      check(await p.eval("(() => { const divs = [...document.querySelectorAll('.app-sidebar nav > div')]; return divs.at(-1).classList.contains('mt-auto') && divs.at(-1).querySelector('a')?.getAttribute('href') === '/impostazioni/profilo'; })()"), 'menu: Impostazioni in fondo, staccata dalle altre');
+      const here = "[document.querySelector('.app-sidebar nav [aria-current=page]')?.innerText.split('\\n')[0].trim(), document.querySelector('.app-sidebar nav [aria-current=true]')?.innerText.split('\\n')[0].trim(), document.querySelector('h1')?.innerText.trim(), [...document.querySelectorAll('main [role=navigation] [aria-current], main nav [aria-current]')].map((a) => a.innerText.split('\\n')[0].trim()).join('/')].join(' | ')";
       const places = [];
-      for (const [url, expected] of [['/provvigioni/riepilogo', 'Provvigioni | Provvigioni | Riepilogo'], ['/clienti/da-sistemare', 'Clienti | Clienti | Da sistemare'], ['/impostazioni/azienda#modelli', 'Impostazioni | Impostazioni | Azienda'], ['/offerte/moduli', 'Offerte | Offerte | Moduli da compilare/PDA precompilate']]) {
+      for (const [url, expected] of [['/provvigioni/riepilogo', 'Riepilogo | Provvigioni | Provvigioni | Riepilogo'], ['/clienti/da-sistemare', 'Da sistemare | Clienti | Clienti | Da sistemare'], ['/impostazioni/azienda#modelli', 'Azienda | Impostazioni | Impostazioni | Azienda'], ['/offerte/moduli', 'Moduli da compilare | Offerte | Offerte | Moduli da compilare/PDA precompilate']]) {
         await p.goto(srv.base + url);
         const now = await p.eval(here);
         if (now !== expected) places.push(`${url}: ${now}`);
       }
       check(places.length === 0, 'menu e linguette: la pagina aperta è segnata, il titolo è la sezione', places.join('; '));
+      // Chiudere una sezione si ricorda anche dopo il ricaricamento
+      await p.click('button', 'Pagine di Clienti');
+      await p.until("document.getElementById('menu-clienti')?.hidden === true", 'sottovoci di Clienti chiuse');
+      await p.reload();
+      check(await p.eval("document.getElementById('menu-clienti')?.hidden === true"), 'menu: sezione chiusa ricordata dopo il ricaricamento');
+      await p.click('button', 'Pagine di Clienti');
+      await p.until("document.getElementById('menu-clienti')?.hidden === false", 'sottovoci di Clienti riaperte');
       await p.goto(`${srv.base}/provvigioni/riepilogo`);
       const amounts = await p.eval("fetch('/api/dashboard').then((r) => r.json()).then((d) => d.kpis.commissionPaid.toLocaleString('it-IT', { style: 'currency', currency: 'EUR', useGrouping: 'always' }))");
       check(await p.eval(`__t.text().includes(${JSON.stringify(amounts)}.replace(/\\s/g, ' '))`), 'Riepilogo: provvigioni nello stesso formato di Importi', amounts);
@@ -4102,9 +4111,9 @@ try {
       check(true, 'filtro tolto dalla sua etichetta');
       // Registro e mandati: scelte ricordate dopo il ricaricamento
       await p.goto(`${srv.base}/impostazioni/dati#registro`);
-      await p.eval("document.querySelector('main input[type=checkbox]').click()");
+      await p.eval("document.querySelector('#registro input[type=checkbox]').click()");
       await p.reload();
-      check(await p.eval("document.querySelector('main input[type=checkbox]').checked"), 'Registro: «solo errori» ricordato');
+      check(await p.eval("document.querySelector('#registro input[type=checkbox]').checked"), 'Registro: «solo errori» ricordato');
       check(await p.eval("!!__t.button('Colonne')"), 'Registro: colonne da scegliere');
       // Regole del fornitore: migliaia con il punto
       const rules = { slug: 'x', name: 'x', priorityRank: 1, isActiveMandate: true, allowedProfiles: ['BUSINESS'], allowedOperations: ['SWITCH'], maxBusinessKwh: 2400 };
