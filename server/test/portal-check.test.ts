@@ -51,6 +51,8 @@ before(async () => {
     sqlite.prepare("INSERT INTO sessions (token, user_id, expires_at, created_at) VALUES (?, ?, '2999-01-01', 'x')").run(crypto.createHash('sha256').update(name).digest('hex'), ids[name]);
   }
   ids.portal = add('portals', { slug: 'uno', name: 'Portale Uno', adapter: 'filament-report' });
+  add('agencies', { name: 'Agenzia Uno', portal_id: ids.portal });
+  add('portal_accounts', { user_id: ids.admin, portal_id: ids.portal, username: 'admin-uno', secret_enc: 'x' });
   const express = (await import('express')).default;
   const { portalRouter } = await import('../src/routes/portal.js');
   const { HttpError } = await import('../src/middleware/auth.js');

@@ -183,15 +183,22 @@ test('documenti: fuori da elenchi e conteggi, e non si aprono dal loro indirizzo
 });
 
 test('Oggi: le righe lette dal portale senza una pratica spariscono da elenchi e conteggi', async () => {
-  insert("INSERT INTO portal_contracts (portal_id, user_id, line_key, stato, gestore, tipologia, ragione_sociale, data_contratto, first_seen_at, last_seen_at) VALUES (?, ?, 'ko', 'KO', 'ALFA', 'Luce', 'ROSSI', ?, ?, ?)", ids.portal, ids.user, localDay(), NOW, NOW);
-  insert("INSERT INTO portal_contracts (portal_id, user_id, line_key, stato, previous_stato, status_changed_at, gestore, tipologia, ragione_sociale, data_contratto, first_seen_at, last_seen_at) VALUES (?, ?, 'aperta', 'In lavorazione', 'Inserito', ?, 'ALFA', 'Luce', 'BIANCHI', ?, ?, ?)", ids.portal, ids.user, new Date().toISOString(), localDay(), NOW, NOW);
-  const read = async () => {
-    const t = (await call('GET', '/dashboard/today')).body;
-    return [t.ko.length, t.koCount, t.openOnPortal, t.changes.length, (await call('GET', '/dashboard/counts')).body.ko];
-  };
-  assert.deepEqual(await read(), [1, 1, 1, 1, 1]);
-  await off(async () => { assert.deepEqual(await read(), [0, 0, 0, 0, 0]); });
-  assert.deepEqual(await read(), [1, 1, 1, 1, 1]);
+  const agency = insert("INSERT INTO agencies (name, portal_id, active, created_at, updated_at) VALUES ('Agenzia Prova', ?, 1, ?, ?)", ids.portal, NOW, NOW);
+  const account = insert("INSERT INTO portal_accounts (portal_id, user_id, username, secret_enc, created_at, updated_at) VALUES (?, ?, 'prova', 'x', ?, ?)", ids.portal, ids.user, NOW, NOW);
+  try {
+    insert("INSERT INTO portal_contracts (portal_id, user_id, line_key, stato, gestore, tipologia, ragione_sociale, data_contratto, first_seen_at, last_seen_at) VALUES (?, ?, 'ko', 'KO', 'ALFA', 'Luce', 'ROSSI', ?, ?, ?)", ids.portal, ids.user, localDay(), NOW, NOW);
+    insert("INSERT INTO portal_contracts (portal_id, user_id, line_key, stato, previous_stato, status_changed_at, gestore, tipologia, ragione_sociale, data_contratto, first_seen_at, last_seen_at) VALUES (?, ?, 'aperta', 'In lavorazione', 'Inserito', ?, 'ALFA', 'Luce', 'BIANCHI', ?, ?, ?)", ids.portal, ids.user, new Date().toISOString(), localDay(), NOW, NOW);
+    const read = async () => {
+      const t = (await call('GET', '/dashboard/today')).body;
+      return [t.ko.length, t.koCount, t.openOnPortal, t.changes.length, (await call('GET', '/dashboard/counts')).body.ko];
+    };
+    assert.deepEqual(await read(), [1, 1, 1, 1, 1]);
+    await off(async () => { assert.deepEqual(await read(), [0, 0, 0, 0, 0]); });
+    assert.deepEqual(await read(), [1, 1, 1, 1, 1]);
+  } finally {
+    sqlite.prepare('DELETE FROM portal_accounts WHERE id = ?').run(account);
+    sqlite.prepare('DELETE FROM agencies WHERE id = ?').run(agency);
+  }
 });
 
 test('importazione: la pratica resta del fornitore nascosto e lo dice; lo stesso file due volte non fa doppioni', async () => {
