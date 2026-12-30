@@ -164,6 +164,12 @@ pdfFormsRouter.post('/generate', async (req, res, next) => {
         // Modulo di una pratica: queste due caselle sono le sue, la scheda cliente tiene i propri valori
         delete updateClient.modalitaContatto;
         delete updateClient.rinunciaRipensamento;
+      } else {
+        // Anche generando il PDF con «Aggiorna scheda cliente»: tipo di contatto ed esecuzione anticipata
+        // della scheda restano com'erano se non si sceglie esplicitamente di prendere quelli del modulo
+        // (un tipo di contatto mai indicato sulla scheda si prende comunque dal modulo, come in /import).
+        if (client.modalitaContatto && b.contattoDalModulo !== true) delete updateClient.modalitaContatto;
+        if (b.esecuzioneDalModulo !== true) delete updateClient.rinunciaRipensamento;
       }
       normalizeClientFields(updateClient as Record<string, unknown>);
       checkClientIdentity(updateClient as Record<string, unknown>, { user: req.user!, clientId, previous: client as unknown as Record<string, unknown> });

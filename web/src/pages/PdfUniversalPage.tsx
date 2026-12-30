@@ -128,16 +128,17 @@ export function PdfUniversalPage() {
   const [target, setTarget] = useState<{ id: number; modalitaContatto: string | null; rinunciaRipensamento: boolean } | null>(null);
   /** Dati per cui l'agente vuole quelli del modulo: senza una scelta la scheda resta com'è. */
   const [fromForm, setFromForm] = useState({ contatto: false, esecuzione: false });
+  const [targetTick, setTargetTick] = useState(0);
 
   useEffect(() => {
     setTarget(null);
     setFromForm({ contatto: false, esecuzione: false });
-    if (!parsedSummary || !selectedClientId) return;
+    if (!selectedClientId) return;
     let stale = false;
     // Se non si legge non si confronta: l'importazione lascia comunque i valori della scheda
     api<{ client: NonNullable<typeof target> }>(`/api/clients/${selectedClientId}`).then((r) => { if (!stale) setTarget(r.client); }).catch(() => {});
     return () => { stale = true; };
-  }, [parsedSummary, selectedClientId, imported]);
+  }, [selectedClientId, parsedSummary, imported, targetTick]);
 
   // Admin template settings
 
@@ -382,6 +383,8 @@ export function PdfUniversalPage() {
             invalidFields: validation.invalidFields,
             saveToClientId: saveToDb && selectedClientId ? Number(selectedClientId) : null,
             contractId,
+            contattoDalModulo: !contractId && Number(selectedClientId) === target?.id && fromForm.contatto,
+            esecuzioneDalModulo: !contractId && Number(selectedClientId) === target?.id && fromForm.esecuzione,
             attachToClient: attachToClient && selectedClientId ? true : false,
             attachClientId: selectedClientId ? Number(selectedClientId) : null,
             confermaVoltura
@@ -390,6 +393,7 @@ export function PdfUniversalPage() {
         `modulo-${mode}-compilato-v3.pdf`
       );
       markSaved();
+      if (selectedClientId && saveToDb) setTargetTick((n) => n + 1);
       toast.success(
         selectedClientId && saveToDb
           ? tr('PDF editabile v3.0 scaricato e anagrafica + forniture salvate nel database!')
@@ -460,6 +464,23 @@ export function PdfUniversalPage() {
     }
   }
 
+  const renderDifferences = () => (
+    <Notice tone="warning" role="status" className="space-y-2" title={tr('Il modulo e la scheda del cliente scelto non dicono la stessa cosa')}>
+      <p>{tr('Scegli che cosa tenere quando aggiorni il cliente. Senza una scelta la scheda resta com\'è.')}</p>
+      {differences.map((d) => (
+        <fieldset key={d.key} className="flex flex-wrap gap-x-4 gap-y-1">
+          <legend className="font-semibold">{d.title}</legend>
+          {[false, true].map((form) => (
+            <label key={String(form)} className="tap-link inline-flex items-center gap-1.5 cursor-pointer">
+              <input type="radio" name={`tieni-${d.key}`} checked={fromForm[d.key] === form} onChange={() => setFromForm((p) => ({ ...p, [d.key]: form }))} />
+              {form ? tr('Usa il modulo: {{valore}}', { valore: d.theirs }) : tr('Tieni la scheda: {{valore}}', { valore: d.mine })}
+            </label>
+          ))}
+        </fieldset>
+      ))}
+    </Notice>
+  );
+
   const { supply: fornPrefix, same: sameKey } = placeOf(mode);
   const sameAsMain = Boolean(checkboxes[sameKey]);
 
@@ -497,22 +518,7 @@ export function PdfUniversalPage() {
             </label>
           </div>
 
-          {parsedSummary && differences.length > 0 && (
-            <Notice tone="warning" role="status" className="space-y-2" title={tr('Il modulo e la scheda del cliente scelto non dicono la stessa cosa')}>
-              <p>{tr('Scegli che cosa tenere quando aggiorni il cliente. Senza una scelta la scheda resta com\'è.')}</p>
-              {differences.map((d) => (
-                <fieldset key={d.key} className="flex flex-wrap gap-x-4 gap-y-1">
-                  <legend className="font-semibold">{d.title}</legend>
-                  {[false, true].map((form) => (
-                    <label key={String(form)} className="tap-link inline-flex items-center gap-1.5 cursor-pointer">
-                      <input type="radio" name={`tieni-${d.key}`} checked={fromForm[d.key] === form} onChange={() => setFromForm((p) => ({ ...p, [d.key]: form }))} />
-                      {form ? tr('Usa il modulo: {{valore}}', { valore: d.theirs }) : tr('Tieni la scheda: {{valore}}', { valore: d.mine })}
-                    </label>
-                  ))}
-                </fieldset>
-              ))}
-            </Notice>
-          )}
+          {parsedSummary && differences.length > 0 && renderDifferences()}
 
           {parsedSummary && (
             <div className="bg-white rounded-md border border-sky-200 p-3 flex flex-wrap items-center justify-between gap-3">
@@ -792,6 +798,12 @@ export function PdfUniversalPage() {
             {contractId && <p className="w-full text-xs text-muted">{tr('Tipo di contatto ed esecuzione anticipata valgono per questo modulo: nella pratica si cambiano da «Modifica pratica».')}</p>}
           </div>
         </div>
+
+        {!parsedSummary && selectedClientId && saveToDb && !contractId && differences.length > 0 && (
+          <div className="border-t border-line pt-4">
+            {renderDifferences()}
+          </div>
+        )}
 
         <div className="border-t border-line pt-4 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap gap-4 text-xs">

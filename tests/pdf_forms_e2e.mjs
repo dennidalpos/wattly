@@ -220,8 +220,23 @@ try {
     choices.push(await ownChoices());
   }
   check(choices.every((x) => x === 'APPUNTAMENTO false'), 'salvare il modulo di una pratica: la scheda cliente tiene i suoi valori', choices.join(' / '));
+  // Anche generando il PDF senza pratica: tipo di contatto ed esecuzione anticipata restano, salvo scelta esplicita
   await save(rev.id, 'privati', doorSheet.values, doorSheet.checkboxes);
-  check(await ownChoices() === 'PORTA_A_PORTA true', 'senza pratica il modulo aggiorna la scheda cliente come prima', await ownChoices());
+  const genPicked = [await ownChoices()];
+  await save(rev.id, 'privati', doorSheet.values, doorSheet.checkboxes, { contattoDalModulo: true });
+  genPicked.push(await ownChoices());
+  await save(rev.id, 'privati', doorSheet.values, doorSheet.checkboxes, { esecuzioneDalModulo: true });
+  genPicked.push(await ownChoices());
+  await save(rev.id, 'privati', doorSheet.values, { ...doorSheet.checkboxes, contatto_porta: false, contatto_cliente: true, rinuncia_ripensamento: false });
+  genPicked.push(await ownChoices());
+  check(genPicked.join(' / ') === 'APPUNTAMENTO false / PORTA_A_PORTA false / PORTA_A_PORTA true / PORTA_A_PORTA true', 'generazione PDF senza pratica: tipo di contatto ed esecuzione anticipata restano, salvo scelta', genPicked.join(' / '));
+  const blankGen = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'GALLI', nome: 'IVO' })).body.client;
+  await save(blankGen.id, 'privati', {}, door);
+  const blankAfter1 = (await detailOf(blankGen.id)).client;
+  check(blankAfter1.modalitaContatto === 'PORTA_A_PORTA' && !blankAfter1.rinunciaRipensamento, 'generazione PDF su cliente senza tipo di contatto: prende solo il tipo di contatto', `${blankAfter1.modalitaContatto} ${blankAfter1.rinunciaRipensamento}`);
+  await save(blankGen.id, 'privati', {}, door, { esecuzioneDalModulo: true });
+  const blankAfter2 = (await detailOf(blankGen.id)).client;
+  check(blankAfter2.rinunciaRipensamento === true, 'generazione PDF con esecuzioneDalModulo: aggiorna esecuzione anticipata', String(blankAfter2.rinunciaRipensamento));
   const foreign = await A.call('GET', `/api/pdf-forms/prefill/${cid}?contractId=${deals[1]}`);
   check(foreign.status === 400, 'modulo con la pratica di un altro cliente: rifiutato', foreign.status);
 
