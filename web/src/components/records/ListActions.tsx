@@ -12,8 +12,8 @@ export function ListActions({ to, label, icon: Icon, compact = false }: { to: st
   const exports = useExports();
   const items = (
     <>
-      <MenuItem onClick={exports.excel} icon={<FileSpreadsheet className="w-4 h-4" aria-hidden="true" />}>{tr('Esporta in Excel')}</MenuItem>
-      <MenuItem onClick={exports.csv} icon={<Download className="w-4 h-4" aria-hidden="true" />}>{tr('Esporta in CSV')}</MenuItem>
+      <MenuItem onClick={exports.excel} icon={<FileSpreadsheet className="w-4 h-4" aria-hidden="true" />}>{tr('Tutto l\'archivio in Excel')}</MenuItem>
+      <MenuItem onClick={exports.csv} icon={<Download className="w-4 h-4" aria-hidden="true" />}>{tr('Tutto l\'archivio in CSV')}</MenuItem>
     </>
   );
   return (
@@ -28,7 +28,7 @@ export function ListActions({ to, label, icon: Icon, compact = false }: { to: st
       )}
       <span className={compact ? 'contents max-md:hidden' : 'contents'}>
         <Link to={to} className={buttonClass('secondary')}><Icon className="w-3.5 h-3.5" aria-hidden="true" /> {label}</Link>
-        <Menu label={tr('Esporta')} variant="secondary" size="md" trigger={<><Download className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Esporta')} <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" /></>}>
+        <Menu label={tr('Esporta tutto')} variant="secondary" size="md" trigger={<><Download className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Esporta tutto')} <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" /></>}>
           {items}
         </Menu>
       </span>

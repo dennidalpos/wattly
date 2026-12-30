@@ -4,12 +4,13 @@ import { tr } from '../../i18n';
 export function fieldToneClass(
   value: string | null | undefined,
   isValid: boolean,
-  opts?: { required?: boolean; forceInvalid?: boolean }
+  opts?: { forceInvalid?: boolean }
 ): string {
   const hasVal = String(value ?? '').trim().length > 0;
   if (opts?.forceInvalid) return 'border-rose-500 bg-rose-50/50 focus:border-rose-600';
   if (!hasVal) {
-    return opts?.required ? 'border-rose-500 bg-rose-50/50 focus:border-rose-600' : 'border-field';
+    // Vuoto non è un errore: lo diventa scrivendo un valore sbagliato o salvando
+    return 'border-field';
   }
   return isValid
     ? 'border-emerald-400/90 focus:border-emerald-600'
@@ -36,7 +37,8 @@ export function ValidationBadge({
   const hasVal = String(value ?? '').trim().length > 0;
   if (!hasVal && !required && !forceInvalid) return null;
 
-  if (!hasVal && (required || forceInvalid)) {
+  if (!hasVal && !forceInvalid) return <span className="ml-1.5 text-xs font-normal text-muted">{missingText}</span>;
+  if (!hasVal) {
     return (
       <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-rose-700 ml-1.5" title={missingText}>
         <XCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> {missingText}
@@ -83,7 +85,7 @@ export function AttachmentValidationBadge({
 
 export function ValidationSummaryBanner({
   errors,
-  okText = tr('Tutti i controlli di validazione superati')
+  okText = tr('Anagrafica completa')
 }: {
   errors: Array<{ label: string; detail?: string }>;
   okText?: string;
@@ -97,19 +99,18 @@ export function ValidationSummaryBanner({
     );
   }
   return (
-    <details className="rounded-md border border-rose-300 bg-rose-50/80 text-xs text-rose-900" role="alert">
+    <details className="rounded-md border border-amber-200 bg-amber-50 text-xs text-amber-900" role="status">
       <summary className="cursor-pointer flex items-center gap-1.5 px-3 py-2 font-semibold">
-        <AlertTriangle className="w-4 h-4 text-rose-700 shrink-0" aria-hidden="true" />
+        <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
         <span>
           {errors.length === 1
-            ? tr('1 campo o allegato non supera la validazione')
-            : tr('{{n}} campi o allegati non superano la validazione', { n: errors.length })}
+            ? tr('In questa scheda: 1 campo o allegato da correggere o completare')
+            : tr('In questa scheda: {{n}} campi o allegati da correggere o completare', { n: errors.length })}
         </span>
       </summary>
-      <ul className="border-t border-rose-200 bg-white/90 px-4 py-2 space-y-1 rounded-b-md">
+      <ul className="border-t border-amber-200 bg-white/90 px-4 py-2 space-y-1 rounded-b-md">
         {errors.map((err, i) => (
-          <li key={`${err.label}-${i}`} className="flex items-start gap-1.5 text-rose-800">
-            <XCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-rose-600" aria-hidden="true" />
+          <li key={`${err.label}-${i}`} className="flex items-start gap-1.5 text-slate-800">
             <span>
               <b>{err.label}</b>
               {err.detail ? <span className="text-slate-600"> — {err.detail}</span> : null}

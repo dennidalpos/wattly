@@ -27,7 +27,7 @@ function valueOf(text: string, value: unknown): string | number {
 }
 
 /**
- * «Esporta tabella», accanto a «Colonne»: scarica le righe filtrate, tutte, con le colonne che si vedono e nello stesso ordine.
+ * «Esporta questa vista», accanto a «Colonne»: scarica le righe filtrate, tutte, con le colonne che si vedono e nello stesso ordine.
  * Le celle si leggono come sono scritte nella pagina: per un attimo si disegna, nascosto, tutto l'elenco.
  */
 export function TableExport<T, K extends string>({ table, name, only, label }: { table: DataTableState<T, K>; /** Nome dell'elenco: titolo del foglio e del file. */ name: string; /** Solo queste righe (le selezionate), invece di tutte. */ only?: T[]; label?: string }) {
@@ -36,7 +36,7 @@ export function TableExport<T, K extends string>({ table, name, only, label }: {
   const body = useRef<HTMLTableSectionElement>(null);
   const { visible, rowKey } = table;
   const rows = only ?? table.rows;
-  const title = label ?? tr('Esporta tabella');
+  const title = label ?? tr('Esporta questa vista');
   useEffect(() => {
     if (!format || !body.current) return;
     const cells = [...body.current.rows].map((tr, r) => [...tr.cells].map((td, c) => valueOf(textOf(td), visible[c].sortValue?.(rows[r]))));

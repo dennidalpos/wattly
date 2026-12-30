@@ -96,7 +96,7 @@ export function PdaPage() {
   const [labels, setLabels] = useState<FieldLabel[]>([]);
   const [overrides, setOverrides] = useState<Record<string, PdaValue>>({});
   // Le correzioni valgono per questo cliente: si perdono cambiando lui o il modulo
-  const { markSaved } = useFormSnapshot('pda', overrides, { scope: `/offerte/moduli?modulo=&clientId=${clientId ?? ''}`, enabled: Object.keys(overrides).length > 0 });
+  const { markSaved } = useFormSnapshot('pda', overrides, { scope: `/pratiche/moduli?modulo=&clientId=${clientId ?? ''}`, enabled: Object.keys(overrides).length > 0 });
   const [flatten, setFlatten] = useState(false);
   const [busy, setBusy] = useState(false);
   const toast = useToast();

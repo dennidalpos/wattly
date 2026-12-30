@@ -10,6 +10,8 @@ import { ColumnPicker } from '../components/ui/ColumnPicker';
 import { EndingRecords, type EndingRecordsData } from '../components/records/EndingRecords';
 import { OWN_FILTERS } from '../components/layout/TabHub';
 import { Button, choiceClass, buttonClass, DataTable, TableExport, EmptyState, FilterBar, LoadError, useDataTable, type FilterDef, cardClass } from '../components/ui';
+import { hasSource, sourceFilter } from '../lib/contract-source';
+import { usePortal } from '../context/PortalContext';
 import { daysUntil } from '../lib/format';
 import { contractColumns, ContractEditPanel, type ContractRow } from './contracts/shared';
 import { BulkMandate } from './contracts/BulkMandate';
@@ -35,7 +37,7 @@ const columnsFor = (warnDays: number) => {
 
 type Range = '' | 'due' | '30' | '90' | 'expired';
 
-/** Pratiche → Scadenze: solo le forniture attive o scadute con una data di scadenza. Il resto sta in Tutte. */
+/** Pratiche → Scadenze: solo le forniture attive o scadute con una data di scadenza. Il resto sta in Elenco. */
 export function ExpiriesPage() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -55,6 +57,8 @@ export function ExpiriesPage() {
   const [fromLink] = useState(asked ? '' : null);
   const [supplier, setSupplier] = useRememberedFilter('expiries.supplier', fromLink);
   const [commodity, setCommodity] = useRememberedFilter('expiries.commodity', fromLink);
+  const [source, setSource] = useRememberedFilter('expiries.source', fromLink);
+  const { hasPortals } = usePortal();
   const { narrowed } = useAgentView();
   const [savedAgent, setAgent] = useRememberedFilter('expiries.agent', fromLink);
   const agent = narrowed ? '' : savedAgent;
@@ -79,15 +83,16 @@ export function ExpiriesPage() {
   const filters: FilterDef[] = [
     { key: 'supplier', label: tr('Fornitore'), value: supplier, onChange: setSupplier, allLabel: tr('Tutti i fornitori'), primary: true, options: names((c) => c.supplierName) },
     { key: 'commodity', label: tr('Fornitura'), value: commodity, onChange: setCommodity, allLabel: tr('Luce + Gas + Dual'), primary: true, options: [{ value: 'LUCE', label: tr('Solo LUCE') }, { value: 'GAS', label: tr('Solo GAS') }, { value: 'DUAL', label: tr('Solo DUAL') }] },
+    ...sourceFilter(contracts, source, setSource, hasPortals),
     ...((can(user, 'clients.all') && !narrowed) || agent ? [{ key: 'agent', label: tr('Agente'), value: agent, onChange: setAgent, allLabel: tr('Tutti gli agenti'), options: names((c) => c.agentName) }] : [])
   ];
 
   const found = useMemo(() => {
     const n = q.trim().toLowerCase();
     return contracts.filter((c) =>
-      (!supplier || c.supplierName === supplier) && (!commodity || c.commodity === commodity) && (!agent || c.agentName === agent) &&
+      (!supplier || c.supplierName === supplier) && (!commodity || c.commodity === commodity) && (!agent || c.agentName === agent) && (!hasPortals || hasSource(c, source)) &&
       (!n || [c.clientName, c.supplierName, c.offerName, c.podPdr, c.supplyAddress, c.crmContractCode].some((v) => (v || '').toLowerCase().includes(n))));
-  }, [contracts, q, supplier, commodity, agent]);
+  }, [contracts, q, supplier, commodity, agent, source, hasPortals]);
 
   const inRange = useCallback((c: ContractRow, r: Range) => {
     const d = daysUntil(c.expiryDate) ?? 0;
@@ -103,7 +108,7 @@ export function ExpiriesPage() {
   ];
 
   const table = useDataTable({ rows, columns, rowKey: (c) => c.id, persistKey: 'expiries', defaultSort: { key: 'expiryDate' } });
-  const reset = () => { setQ(''); setSupplier(''); setCommodity(''); setAgent(''); setRange(''); };
+  const reset = () => { setQ(''); setSupplier(''); setCommodity(''); setAgent(''); setSource(''); setRange(''); };
 
   return (
     <div className="space-y-4">

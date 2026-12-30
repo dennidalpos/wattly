@@ -59,7 +59,7 @@ try {
   await page.see('Ruolo: Agente');
   await page.size(390, 800);
   check(await page.eval('document.documentElement.scrollWidth <= innerWidth'), 'a 390 px sta nello schermo');
-  await page.fill('Username del nuovo utente', 'anna.copia');
+  await page.fill('Nome utente del nuovo utente', 'anna.copia');
   await page.fill('Password provvisoria', 'Provvisoria-1');
   const CONFIRM = `[...document.querySelectorAll('form')].find((f) => f.innerText.includes('Ripristina profilo')).querySelector('input[autocomplete="current-password"]')`;
   await type(CONFIRM, 'sbagliata');

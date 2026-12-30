@@ -166,7 +166,7 @@ try {
   check(notice.includes(copy) && notice.includes(`${path.basename(data)}_prima_del_ripristino_`), 'dopo l\'accesso: quale copia, e dove sono i dati di prima', notice);
   const { body: now } = await (async () => { const s = session(base, 'Ripristino/1.0'); await s.login('admin', PASSWORD); return s.call('GET', '/api/system/restore'); })();
   check(now.last.safety && fs.existsSync(path.join(`${data}_backup`, now.last.safety, 'wattly.db')) && notice.includes(now.last.safety) && notice.includes('registro delle attività'), 'e come tornare indietro, con il nome della copia fatta appena prima', `${now.last.safety} ${notice}`);
-  await admin.goto(`${base}/fornitori/accessi`);
+  await admin.goto(`${base}/portali/accessi`);
   await admin.see('Letture automatiche dei portali in pausa dopo un ripristino');
   check(await admin.eval("/Prossimo automatico: in pausa dopo un ripristino/.test(__t.text())"), 'pagina dei portali: la prossima lettura è in pausa, e si dice chi la fa ripartire');
   await admin.goto(`${base}/impostazioni/moduli`);

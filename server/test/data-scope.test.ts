@@ -174,7 +174,7 @@ test('Oggi dopo un cambio di agente: chi vede tutto conta la pratica una volta, 
     assert.deepEqual(listed(all), ['ko-dopo', 'pratica 3', 'senza-1', 'senza-2', 'solo-prima', 'storno']);
     assert.equal(all.openOnPortal, 4, 'la pratica aperta nei due portali conta una volta, le righe senza pratica tutte');
     assert.deepEqual(all.changes.map((c: any) => c.gestore), ['ko-dopo'], 'lo stesso cambio di stato una volta sola');
-    // Stato sul portale: tutte le righe, quelle che non contano segnate; i numeri sono quelli di Oggi e ogni filtro ne elenca altrettante
+    // Pratiche dal portale: tutte le righe, quelle che non contano segnate; i numeri sono quelli di Oggi e ogni filtro ne elenca altrettante
     const list = async (q = '', who = 'capo-prova', scope = 'all') => get(who, `/portal/contracts${q}`, scope);
     const page = await list();
     const marked = page.rows.filter((r: any) => r.notCounted).map((r: any) => [r.gestore, r.notCounted, r.countedAgent]).sort();

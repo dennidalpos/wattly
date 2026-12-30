@@ -9,7 +9,7 @@ import { tr } from '../../i18n';
 
 interface MandateOption { id: number; userId: number; userName: string | null; label: string; status: string }
 
-/** Collega o scollega dal mandato le pratiche scelte con le caselle (stessa azione di Pratiche → Tutte). */
+/** Collega o scollega dal mandato le pratiche scelte con le caselle (stessa azione di Pratiche → Elenco). */
 export function BulkMandate({ ids, onDone, clear }: { ids: number[]; onDone: () => void | Promise<void>; clear: () => void }) {
   const confirm = useConfirm();
   const toast = useToast();

@@ -14,7 +14,7 @@ import { tr } from '../i18n';
 
 interface SupplierOpt { id: number; slug: string; name: string; rules: object; territorialSources: Array<{ file: string; date: string }>; affiliations: SupplierAffiliation[]; stats: { total: number } }
 
-/** Offerte → Verifica, prima della firma: un cliente (o un comune) rispetta le regole di un fornitore? Le regole si leggono nella pagina del fornitore. */
+/** Pratiche → Verifica regole, prima della firma: un cliente (o un comune) rispetta le regole di un fornitore? Le regole si leggono nella pagina del fornitore. */
 export function FeasibilityPage() {
   const [searchParams] = useSearchParams();
   const fromHere = useFromHere();
@@ -154,7 +154,7 @@ export function FeasibilityPage() {
                     {clients.map((c) => <option key={c.id} value={c.id}>{c.displayName}</option>)}
                   </Select>
                   <Select aria-label={tr('Operazione')} value={simOp} onChange={(e) => { setSimOp(e.target.value); drop(); setSimReport(null); }} className="w-auto">
-                    <option value="SWITCH">{tr('Switch')}</option><option value="VOLTURA">{tr('Voltura')}</option><option value="SUBENTRO">{tr('Subentro')}</option><option value="PRIMA_ATTIVAZIONE">{tr('Prima attivazione')}</option>
+                    <option value="SWITCH">{tr('Cambio fornitore (switch)')}</option><option value="VOLTURA">{tr('Voltura')}</option><option value="SUBENTRO">{tr('Subentro')}</option><option value="PRIMA_ATTIVAZIONE">{tr('Prima attivazione')}</option>
                   </Select>
                   <div className="flex gap-2">
                     <Select aria-label={tr('Fornitura')} value={simCommodity} onChange={(e) => { setSimCommodity(e.target.value); drop(); setSimReport(null); }} className="flex-1 min-w-0">

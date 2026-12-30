@@ -28,11 +28,16 @@ function manualMandates(req: Request): MandateRow[] {
   return listMandates({ userId: mandateOwner(req) }).filter((m) => !m.portalSync);
 }
 
+const listedPlans = (mandates: MandateRow[]) =>
+  mandates.flatMap((m) => plansOfMandate(m.id).map((p) => ({ ...p, mandateLabel: m.label, mandateCode: m.agentCode, affiliation: affiliationKey(m.agencyId), userId: m.userId, userName: m.userName })));
+
 commissionPlansRouter.get('/', (req, res) => {
   const mandates = manualMandates(req);
-  const plans = mandates.flatMap((m) => plansOfMandate(m.id).map((p) => ({ ...p, mandateLabel: m.label, mandateCode: m.agentCode, affiliation: affiliationKey(m.agencyId), userId: m.userId, userName: m.userName })));
+  const plans = listedPlans(mandates);
   res.json({
     plans,
+    // Scritti quando il portale non c'era: restano salvi e tornano a valere senza portale, intanto si possono solo leggere
+    suspended: listedPlans(listMandates({ userId: mandateOwner(req) }).filter((m) => m.portalSync)),
     mandates: mandates
       .filter((m) => m.status !== 'CESSATO' || plans.some((p) => p.mandateId === m.id))
       .map((m) => ({ id: m.id, label: m.label, code: m.agentCode, affiliation: affiliationKey(m.agencyId), userId: m.userId, userName: m.userName, status: m.status, suppliers: m.suppliers, anySupplier: m.anySupplier }))

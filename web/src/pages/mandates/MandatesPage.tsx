@@ -51,7 +51,7 @@ export function MandatesPage() {
   const portalLink = (m: Mandate) => {
     if (m.portalLinked) return <span className="flex items-center gap-1 text-emerald-700"><Plug className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Portale collegato')}</span>;
     return m.userId === user?.id
-      ? <Link to="/fornitori/accessi" className="flex min-h-6 items-center gap-1 text-amber-700 hover:underline"><Plug className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Collega il portale')}</Link>
+      ? <Link to="/portali/accessi" className="flex min-h-6 items-center gap-1 text-amber-700 hover:underline"><Plug className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Collega il portale')}</Link>
       : <span className="flex items-center gap-1 text-muted"><Plug className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Portale non collegato')}</span>;
   };
 
@@ -59,7 +59,7 @@ export function MandatesPage() {
     { key: 'agent', label: tr('Agente'), defaultVisible: canAll, className: 'font-medium', sortValue: (m) => m.userName || '', render: (m) => m.userName },
     {
       key: 'label', label: tr('Mandato'), primary: true, required: true, sortValue: (m) => m.label,
-      render: (m) => <><div className="font-semibold text-slate-900">{m.label}</div><div className="text-muted">{m.kind === 'DIRETTO' ? tr('Mandato diretto') : tr('Tramite agenzia / terzista')}</div></>
+      render: (m) => <><div className="font-semibold text-slate-900">{m.label}</div><div className="text-muted">{m.kind === 'DIRETTO' ? tr('Mandato diretto') : tr('Tramite agenzia')}</div></>
     },
     { key: 'suppliers', label: tr('Fornitori'), className: 'max-w-xs', render: (m) => (m.suppliers.length ? m.suppliers.map((s) => s.name).join(', ') : m.anySupplier ? <span className="text-muted">{tr('tutti')}</span> : m.supplierName || '—') },
     { key: 'code', label: tr('Codici'), className: 'font-mono', sortValue: (m) => m.agentCode || '', render: (m) => m.agentCode || '—' },

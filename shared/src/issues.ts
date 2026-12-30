@@ -1,5 +1,5 @@
 /**
- * "Da sistemare": dati sbagliati o mancanti di clienti, utenze e pratiche, in tre livelli. Solo regole: nessun testo e
+ * "Da completare": dati sbagliati o mancanti di clienti, utenze e pratiche, in tre livelli. Solo regole: nessun testo e
  * nessun accesso al database. Riusa i controlli di `validators.ts` e i dati mancanti di `missing-data.ts`.
  */
 import { missingClient, missingContract, missingSupply, type MissingKey } from './missing-data.js';

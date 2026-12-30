@@ -150,7 +150,7 @@ export function PdfUniversalPage() {
   // Admin template settings
 
   // D14: dati del modulo diversi dall'ultimo caricamento/salvataggio (scheda cliente, import PDF o PDF generato).
-  const { markSaved } = useFormSnapshot('scheda-raccolta-dati', { mode, values, checkboxes }, { scope: '/offerte/moduli?modulo=scheda' });
+  const { markSaved } = useFormSnapshot('scheda-raccolta-dati', { mode, values, checkboxes }, { scope: '/pratiche/moduli?modulo=scheda' });
   const allowLeave = useAllowLeave();
 
   const loadClientsList = async () => {

@@ -22,7 +22,7 @@ export function FiguresRow({ figures: f }: { figures: Figures }) {
       <Stat label={tr('Pagate (totale)')} value={fmtEuro(f.paid.amount)} detail={countRows(f.paid.rows)} />
       <Stat label={tr('Da fatturare')} value={fmtEuro(f.toInvoice.amount)} detail={countRows(f.toInvoice.rows)} />
       <Stat label={tr('In lavorazione (attese)')} value={fmtEuro(f.inProgress.amount)} detail={countRows(f.inProgress.rows)} />
-      <Stat label={tr('Non maturate (KO)')} value={fmtEuro(f.ko.amount)} detail={countRows(f.ko.rows)} alert={f.ko.amount > 0 && 'red'} />
+      <Stat label={tr('Perse per KO')} value={fmtEuro(f.ko.amount)} detail={countRows(f.ko.rows)} alert={f.ko.amount > 0 && 'red'} />
       <Stat label={tr('Storni')} value={fmtEuro(f.reversed.amount)} alert={f.reversed.amount > 0 && 'red'}
         detail={<>{countRows(f.reversed.rows)}{f.reversed.last && <> · {tr('ultimo il {{date}}', { date: fmtDate(f.reversed.last) })}</>}</>} />
     </StatRow>

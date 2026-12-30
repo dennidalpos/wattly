@@ -209,6 +209,7 @@ export function AttachmentBox({
           <Upload className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Carica')}
         </Button>
       </div>
+      {/* Mancante: il motivo sta scritto una volta sola, qui */}
       {(required || present) && (
         <div>
           <AttachmentValidationBadge
@@ -219,11 +220,7 @@ export function AttachmentBox({
           />
         </div>
       )}
-      {sorted.length === 0 ? (
-        <p className={missingRequired ? 'text-rose-700 font-medium' : 'text-muted'}>
-          {missingRequired ? (requiredReason || tr('Nessun file: allegato obbligatorio.')) : tr('Nessun file.')}
-        </p>
-      ) : (
+      {sorted.length === 0 ? !missingRequired && <p className="text-muted">{tr('Nessun file.')}</p> : (
         <ul className="space-y-1">
           {sorted.map((m) => (
             <li key={m.id} className="flex items-center gap-2 bg-white border border-line rounded px-2 py-1.5">

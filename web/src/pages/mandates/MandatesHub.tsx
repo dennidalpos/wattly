@@ -14,8 +14,7 @@ import { tr } from '../../i18n';
 const INTRO: Record<string, string> = {
   '/fornitori': tr('Inserisci i fornitori con cui lavori, diretti o tramite un\'agenzia: basta il nome. Aprendone uno trovi recapiti, documenti e regole.'),
   '/fornitori/agenzie': tr('Inserisci le agenzie con cui lavori e i fornitori che offrono: aprendone una trovi dati, cifre, mandati e regole. Se lavori solo in modo diretto con i fornitori, passa ai mandati.'),
-  '/fornitori/mandati': tr('Un mandato dice con chi lavora un agente: tramite un\'agenzia o diretto con un fornitore. Ogni pratica si collega al suo mandato.'),
-  '/fornitori/accessi': tr('Ogni agente collega qui il proprio accesso ai portali delle sue agenzie. Da quel momento stati, provvigioni e moduli arrivano da soli.')
+  '/fornitori/mandati': tr('Un mandato dice con chi lavora un agente: tramite un\'agenzia o diretto con un fornitore. Ogni pratica si collega al suo mandato.')
 };
 
 /** Finché manca qualcosa mostra i passi, calcolati dai dati registrati; quando è tutto fatto resta solo la spiegazione della pagina. */
@@ -54,7 +53,7 @@ function MandateSteps({ title, tabs }: { title: string; tabs: HubTab[] }) {
       ...(active.length ? { state: 'done' as const, status: active.length === 1 ? tr('1 attivo') : tr('{{n}} attivi', { n: active.length }) } : { state: 'todo' as const, status: tr('Da inserire') })
     },
     ...(hasPortals ? [{
-      key: '/fornitori/accessi', to: '/fornitori/accessi', label: tr('I miei accessi'),
+      key: '/portali/accessi', to: '/portali/accessi', label: tr('Accessi ai portali'),
       ...(missing.length ? (toLink.length ? { state: 'todo' as const, status: toLink.length === 1 ? tr('1 portale da collegare') : tr('{{n}} portali da collegare', { n: toLink.length }) } : { state: 'optional' as const, status: tr('Indirizzo del portale da inserire') })
         : linked.length ? { state: 'done' as const, status: linked.length === 1 ? tr('1 collegato') : tr('{{n}} collegati', { n: linked.length }) }
           : { state: 'optional' as const, status: tr('Nessuno da collegare') })
@@ -65,7 +64,7 @@ function MandateSteps({ title, tabs }: { title: string; tabs: HubTab[] }) {
     '/fornitori': { text: tr('Inserisci un fornitore'), cta: tr('Vai ai fornitori') },
     '/fornitori/agenzie': { text: tr('Inserisci un\'agenzia'), cta: tr('Vai alle agenzie') },
     '/fornitori/mandati': { text: tr('Aggiungi un mandato'), cta: tr('Vai ai mandati') },
-    '/fornitori/accessi': { text: tr('Collega il tuo accesso'), cta: tr('Vai ai miei accessi') }
+    '/portali/accessi': { text: tr('Collega il tuo accesso'), cta: tr('Vai agli accessi ai portali') }
   };
   const todo = steps.find((s) => s.state === 'todo');
   if (loading || !todo) {

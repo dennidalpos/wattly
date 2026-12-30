@@ -117,7 +117,7 @@ try {
     check(await p.eval("__t.text().includes('cte-oggi.pdf') && !/cte-ieri|beta-dual/.test(__t.text())"), `${who}: nella pagina dell'agenzia solo i disponibili`);
 
     // PDA: una sola si può scegliere, le altre due si leggono con il motivo
-    await p.goto(`${srv.base}/offerte/moduli?clientId=${client.id}`);
+    await p.goto(`${srv.base}/pratiche/moduli?clientId=${client.id}`);
     const radios = "[...document.querySelectorAll('input[name=pda]')].map((x) => x.closest('label').innerText.split('\\n')[0].trim() + (x.checked ? '*' : ''))";
     await p.until("!!document.querySelector('main details summary')", 'PDA non disponibili');
     await p.eval("document.querySelector('main details').open = true; true");
@@ -125,7 +125,7 @@ try {
     const forms = await p.eval(radios);
     check(forms.length === 1 && forms[0].startsWith('Gas') && list.startsWith('2 PDA non disponibili') && /Alfa Prova · Luce[\s\S]*ha cambiato «alfa-luce\.pdf»[\s\S]*Beta Prova · Luce e gas[\s\S]*non pubblica più «beta-dual\.pdf»/.test(list) && await p.eval(noOverflow),
       `${who}: PDA superate contate, con il motivo, e non si possono scegliere`, JSON.stringify([forms, list]));
-    const open = async (sale_) => { await p.goto(`${srv.base}/offerte/moduli?clientId=${client.id}&pratica=${sale_.id}`); return p.eval(`[!!document.querySelector('input[name=pda]:checked'), document.querySelector('main [role=status]')?.innerText || '', !!__t.button('Anteprima')]`); };
+    const open = async (sale_) => { await p.goto(`${srv.base}/pratiche/moduli?clientId=${client.id}&pratica=${sale_.id}`); return p.eval(`[!!document.querySelector('input[name=pda]:checked'), document.querySelector('main [role=status]')?.innerText || '', !!__t.button('Anteprima')]`); };
     const [fromLuce, fromDual, fromGas] = [await open(luce), await open(dual), await open(gas)];
     check(!fromLuce[0] && !fromLuce[2] && fromLuce[1].includes('La PDA di Alfa Prova non è disponibile') && !fromDual[0] && fromDual[1].includes('La PDA di Beta Prova non è disponibile') && fromGas[0] && !fromGas[1] && fromGas[2],
       `${who}: aperta da una pratica con la PDA superata lo dice e non ne propone un'altra`, JSON.stringify([fromLuce, fromDual, fromGas]));

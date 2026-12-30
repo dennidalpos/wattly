@@ -10,7 +10,7 @@ import { tr } from '../../i18n';
  * - qualsiasi cambio di pagina dentro l'app (menu, schede, link, tasto Indietro/Avanti del browser) che esce
  *   dall'ambito del modulo chiede conferma. L'ambito è un prefisso di indirizzo (es. `/clienti/12`, così le
  *   linguette della scheda cliente non chiedono nulla); se manca vale l'indirizzo della pagina. Può indicare anche dei
- *   parametri (es. `/offerte/moduli?modulo=scheda`): si esce dal modulo anche quando cambia uno di quelli.
+ *   parametri (es. `/pratiche/moduli?modulo=scheda`): si esce dal modulo anche quando cambia uno di quelli.
  * Dove i moduli sono più di uno si passa anche un nome (`label`, es. la linguetta): la domanda dice dove sono le
  * modifiche e la pagina può segnarle con `useUnsavedLabels` (D16). Nelle pagine a riquadri il nome è quello del riquadro (`UnsavedPlace`).
  */

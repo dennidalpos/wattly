@@ -41,10 +41,10 @@ At first sign-in the agent chooses a password, then finds these steps.
 |---|---|---|
 | My details | Settings → Profile | Tax profile with the details it requires, name, valid tax code or VAT number, mobile and email are there |
 | My mandate | Suppliers and agencies → Mandates | It is active, within its dates and has at least one supplier |
-| Portal access (if any) | Suppliers and agencies → My sign-ins | The account is connected |
+| Portal access (if any) | Portals → Portal sign-ins | The account is connected |
 | First client | Clients → New client, From bill, PDF form or Import (Excel template, CSV) | Name, tax code or VAT number and a contact, with no wrong codes |
 | First supply | Client record → Supplies | Valid POD or PDR and a full address |
-| First contract | Client record → Contracts | It is linked to the mandate and the supply |
+| First contract | New → Contract, or Client record → Contracts | It is linked to the mandate and the supply |
 
 The agent code can be added later: Wattly reminds you, but the step stays done.
 

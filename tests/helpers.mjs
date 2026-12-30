@@ -14,15 +14,15 @@ export const requireServer = createRequire(path.join(APP, 'server', 'package.jso
 /** Le pagine di Wattly, per le prove che le aprono tutte: `server/test/site-map.test.ts` controlla che siano quelle dell'elenco del programma. */
 export const PAGES = [
   '/', '/clienti', '/clienti/nuovo-da-documento', '/clienti/importa', '/clienti/mappa', '/clienti/da-sistemare',
-  '/pratiche', '/pratiche/scadenze', '/pratiche/portale', '/pratiche/aggiorna-da-file',
-  '/provvigioni', '/provvigioni/riepilogo', '/provvigioni/compensi', '/provvigioni/piani',
-  '/offerte', '/offerte/verifica', '/offerte/moduli',
-  '/fornitori', '/fornitori/agenzie', '/fornitori/mandati', '/fornitori/accessi',
+  '/pratiche', '/pratiche/scadenze', '/pratiche/verifica', '/pratiche/moduli', '/pratiche/aggiorna-da-file',
+  '/provvigioni', '/provvigioni/compensi', '/provvigioni/piani',
+  '/offerte',
+  '/fornitori', '/fornitori/agenzie', '/fornitori/mandati', '/portali/pratiche', '/portali/accessi',
   '/impostazioni/profilo', '/impostazioni/azienda', '/impostazioni/utenti', '/impostazioni/dati', '/impostazioni/moduli', '/impostazioni/informazioni'
 ];
 /** Parti di una pagina che si aprono dal loro indirizzo: si aprono anche queste. */
 export const PARTS = [
-  '/offerte/moduli?modulo=scheda', '/offerte?vista=storico',
+  '/pratiche/moduli?modulo=scheda', '/offerte?vista=storico',
   ...Object.entries({
     profilo: ['account', 'preferenze'], azienda: ['organizzazione', 'modelli', 'avvisi'], utenti: ['elenco', 'ruoli', 'passaggio'],
     dati: ['copie', 'registro'], informazioni: ['crediti', 'riferimenti']

@@ -5,7 +5,7 @@ import { api } from '../../api/client';
 import { fmtDateTime, usePortal } from '../../context/PortalContext';
 import { useRememberedFilter } from '../../context/PreferencesContext';
 import { ColumnPicker } from '../../components/ui/ColumnPicker';
-import { agencyText, mandateName, MandatePlansSection, type ManualPlansData, type PlansFilter } from '../../components/suppliers/MandatePlansSection';
+import { agencyText, mandateName, MandatePlansSection, SuspendedPlans, type ManualPlansData, type PlansFilter } from '../../components/suppliers/MandatePlansSection';
 import { PortalEmptyHint } from '../../components/suppliers/PortalEmptyHint';
 import { FilePreview } from '../../components/files/FilePreview';
 import { Button, CardHeader, cardClass, DataTable, TableExport, LoadError, PageSkeleton, SearchInput, Select, useDataTable } from '../../components/ui';
@@ -52,6 +52,7 @@ export function PlansPage() {
       )}
       {error ? <FailedSection title={tr('Piani scritti a mano')} message={error} onRetry={() => void load()} />
         : manual ? <MandatePlansSection data={manual} filter={filter} onChanged={load} /> : <PageSkeleton />}
+      {hasPortals && manual && <SuspendedPlans plans={manual.suspended} filter={filter} />}
       {hasPortals && <PortalPlans {...portal} filter={filter} show={hash === '#portale' && Boolean(manual || error)} />}
     </div>
   );
@@ -64,6 +65,10 @@ function plansOwners(manual: ManualPlansData | null, portal: CommissionsData | n
   for (const m of manual?.mandates || []) {
     agencies.set(m.affiliation, agencyText(m));
     mandates.set(String(m.id), { value: String(m.id), agency: m.affiliation, label: [m.userName, mandateName(m.label, m.code)].filter(Boolean).join(' · ') });
+  }
+  for (const p of portal ? manual?.suspended || [] : []) {
+    agencies.set(p.affiliation, agencyText({ affiliation: p.affiliation, label: p.mandateLabel }));
+    mandates.set(String(p.mandateId), { value: String(p.mandateId), agency: p.affiliation, label: [p.userName, mandateName(p.mandateLabel, p.mandateCode)].filter(Boolean).join(' · ') });
   }
   for (const p of portal?.plans || []) {
     agencies.set(p.origin, p.agency);

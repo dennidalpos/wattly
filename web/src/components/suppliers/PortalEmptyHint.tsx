@@ -21,15 +21,15 @@ export function PortalEmptyHint({ what, manual }: { what: string; manual?: React
         icon={<PlugZap className="w-8 h-8" />}
         title={tr('Collega il tuo account {{name}}', { name: portals.map((p) => p.name).join(' · ') })}
         description={<>{tr('Dopo il collegamento {{what}} arrivano da soli, insieme allo stato delle pratiche e alla modulistica.', { what })} {manual}</>}
-        action={<Link to="/fornitori/accessi" className={linkCls}>{tr('Collega il portale')}</Link>}
+        action={<Link to="/portali/accessi" className={linkCls}>{tr('Collega il portale')}</Link>}
       />
     );
   }
   return (
     <EmptyState
       title={tr('Ancora nulla da {{name}}', { name: linked.map((p) => p.name).join(' · ') })}
-      description={<>{tr('In «I miei accessi» premi «Aggiorna ora» per scaricare {{what}}.', { what })} {manual}</>}
-      action={<Link to="/fornitori/accessi" className={linkCls}>{tr('Vai ai miei accessi')}</Link>}
+      description={<>{tr('In «Accessi ai portali» premi «Aggiorna ora» per scaricare {{what}}.', { what })} {manual}</>}
+      action={<Link to="/portali/accessi" className={linkCls}>{tr('Vai agli accessi ai portali')}</Link>}
     />
   );
 }

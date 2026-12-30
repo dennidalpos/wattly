@@ -20,7 +20,7 @@ export interface FirstStepsData {
 const GAP: Record<Exclude<StepGap, keyof typeof MISSING_LABEL>, string> = {
   inquadramento: tr('Inquadramento'), datiInquadramento: tr('Gli altri dati richiesti dal tuo inquadramento'),
   nomeCompleto: tr('Nome e cognome, o ragione sociale'), codiceFiscaleOPiva: tr('Codice fiscale o partita IVA validi'), cellulare: tr('Cellulare'), email: tr('Email'),
-  datiErrati: tr('Un dato da correggere: lo trovi in Da sistemare'), mandatoNonAttivo: tr('Mandato sospeso o cessato'), mandatoFuoriDate: tr('Mandato fuori dalle sue date'),
+  datiErrati: tr('Un dato da correggere: lo trovi in Da completare'), mandatoNonAttivo: tr('Mandato sospeso o cessato'), mandatoFuoriDate: tr('Mandato fuori dalle sue date'),
   mandatoSenzaFornitori: tr('Nessun fornitore nell\'agenzia del mandato'), codiceAgente: tr('Codice agente: aggiungilo quando lo ricevi')
 };
 const gapLabel = (g: StepGap): string => (g in MISSING_LABEL ? MISSING_LABEL[g as keyof typeof MISSING_LABEL] : GAP[g as keyof typeof GAP]);

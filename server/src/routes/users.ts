@@ -370,13 +370,13 @@ usersRouter.get('/:id', requirePermission('users.manage'), (req, res) => {
 usersRouter.post('/', requirePermission('users.manage'), (req, res) => {
   const b = (req.body || {}) as Row;
   const username = usernameRule.safeParse(b.username);
-  if (!username.success) fieldError('username', username.error.issues[0]?.message || 'Username non valido');
+  if (!username.success) fieldError('username', username.error.issues[0]?.message || 'Nome utente non valido');
   const password = String(b.password || '');
   if (password.length < 8) fieldError('password', 'Password provvisoria di almeno 8 caratteri');
   const profile = profileFrom(b, fieldError);
   const fullName = displayName(profile.nome, profile.cognome, profile.ragioneSociale, b.fullName);
   if (fullName.length < 2) fieldError('nome', 'Scrivi nome e cognome (o la ragione sociale)');
-  if (loginTaken(username.data)) throw new HttpError(409, 'Username già in uso', { field: 'username' });
+  if (loginTaken(username.data)) throw new HttpError(409, 'Nome utente già in uso', { field: 'username' });
   if (typeof profile.email === 'string' && loginTaken(profile.email)) throw new HttpError(409, 'Esiste già un utente con questa email', { field: 'email' });
   const roleId = resolveRole(b) ?? roleIdBySlug('agent')!;
   assertAssignable(req.user!, roleId);
@@ -410,8 +410,8 @@ usersRouter.patch('/:id', requirePermission('users.manage'), (req, res) => {
   const set: Record<string, unknown> = {};
   if (b.username !== undefined) {
     const u = usernameRule.safeParse(b.username);
-    if (!u.success) fieldError('username', u.error.issues[0]?.message || 'Username non valido');
-    if (loginTaken(u.data, id)) throw new HttpError(409, 'Username già in uso', { field: 'username' });
+    if (!u.success) fieldError('username', u.error.issues[0]?.message || 'Nome utente non valido');
+    if (loginTaken(u.data, id)) throw new HttpError(409, 'Nome utente già in uso', { field: 'username' });
     set.username = u.data;
   }
   Object.assign(set, profileChanges(b, target));

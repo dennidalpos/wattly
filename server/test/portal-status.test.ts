@@ -1,4 +1,4 @@
-// Stato sul portale: solo portali con modulo acceso, agenzia abbinata e account collegato; colonna e filtri per agenzia e stato; totali provvigioni invariati.
+// Pratiche dal portale: solo portali con modulo acceso, agenzia abbinata e account collegato; colonna e filtri per agenzia e stato; totali provvigioni invariati.
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -14,7 +14,7 @@ process.env.APP_DATA_DIR = dir;
 const { sqlite } = await import('../src/db/connection.js');
 const { portalRouter } = await import('../src/routes/portal.js');
 const { toHandle } = await import('../src/routes/dashboard.js');
-const { commissionSummary, portalTotals } = await import('../src/services/contracts/commissions.js');
+const { commissionSummary, commissionsBySource, portalTotals, uncountedContracts } = await import('../src/services/contracts/commissions.js');
 
 const ids: Record<string, number> = {};
 const NOW = '2026-12-01T00:00:00.000Z';
@@ -62,7 +62,7 @@ before(async () => {
 
 after(() => { sqlite.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 
-test('Stato sul portale: solo portali configurati, avviso notSetUp, filtri agenzia e stato, provvigioni invariate', async () => {
+test('Pratiche dal portale: solo portali configurati, avviso notSetUp, filtri agenzia e stato, provvigioni invariate', async () => {
   const http = express().use('/portal', portalRouter).listen(0, '127.0.0.1');
   try {
     await new Promise((r) => { http.once('listening', r); });
@@ -101,4 +101,25 @@ test('Stato sul portale: solo portali configurati, avviso notSetUp, filtri agenz
   } finally {
     http.close();
   }
+});
+
+// Le righe comprendono le KO, che non portano importi
+test('Provvigioni per origine: ogni portale a parte, e fuori dai totali le pratiche a mano che il portale non ha ancora', () => {
+  assert.deepEqual(commissionsBySource(null).map((r) => [r.portal, r.rows, r.paid, r.toInvoice, r.inProgress]), [
+    ['Portale Alfa', 2, 100, 0, 0],
+    ['Portale Beta', 1, 0, 0, 50],
+    ['Portale Senza Account', 1, 0, 75, 0],
+    ['Portale Senza Agenzia', 2, 200, 0, 0]
+  ]);
+  assert.deepEqual(uncountedContracts(null), []);
+  const client = add('clients', { display_name: 'CLIENTE PROVA', assigned_agent_id: ids.admin });
+  const mandate = add('agent_mandates', { user_id: ids.admin, agency_id: ids.agAlfa });
+  const contract = (row: Record<string, string | number | null>) => add('contracts', { client_id: client, assigned_agent_id: ids.admin, supplier_name: 'Fornitore Prova', ...row });
+  const waiting = contract({ mandate_id: mandate, status: 'ATTIVO', commission_expected: 40 });
+  contract({ mandate_id: mandate, status: 'BOZZA', commission_expected: 30 });
+  contract({ mandate_id: null, status: 'ATTIVO', commission_expected: 25 });
+  assert.deepEqual(uncountedContracts(null).map((c) => [c.id, c.portal, c.amount]), [[waiting, 'Portale Alfa', 40]]);
+  // La pratica senza mandato conta tra quelle inserite in Wattly, l'altra no
+  const own = commissionsBySource(null).filter((r) => !r.fromPortal);
+  assert.equal(own.reduce((sum, r) => sum + r.toInvoice + r.inProgress, 0), 25);
 });

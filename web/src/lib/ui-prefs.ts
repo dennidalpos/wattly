@@ -34,7 +34,8 @@ const UI_KEYS = {
   startPage: 'ui.startPage',
   pageSize: 'ui.pageSize',
   navMini: 'ui.navMini',
-  navClosed: 'ui.navClosed',
+  navExpanded: 'ui.navExpanded',
+  navChanged: 'ui.navChanged',
   idleDimMinutes: 'ui.idleDimMinutes',
   idleLock: 'ui.idleLock'
 } as const;
@@ -143,8 +144,10 @@ export function useUiPrefs() {
   const [startPage, setStartPage] = usePreference<string>(UI_KEYS.startPage, '/');
   const [pageSize, setPageSize] = usePreference<number>(UI_KEYS.pageSize, 50);
   const [navMini, setNavMini] = usePreference<boolean>(UI_KEYS.navMini, false);
-  /** Sezioni del menu laterale chiuse (il loro `base`). */
-  const [navClosed, setNavClosed] = usePreference<string[]>(UI_KEYS.navClosed, []);
+  /** Voci del menu laterale: espanse o, come all'inizio, collassate sotto il titolo della sezione. */
+  const [navExpanded, setNavExpanded] = usePreference<boolean>(UI_KEYS.navExpanded, false);
+  /** Sezioni (il loro `base`) che fanno il contrario di `navExpanded`. */
+  const [navChanged, setNavChanged] = usePreference<string[]>(UI_KEYS.navChanged, []);
   const [idleDimMinutes, setIdleDimMinutes] = usePreference<number>(UI_KEYS.idleDimMinutes, 0);
   /** Dopo l'oscuramento si chiede la password */
   const [idleLock, setIdleLock] = usePreference<boolean>(UI_KEYS.idleLock, false);
@@ -165,7 +168,9 @@ export function useUiPrefs() {
     startPage: typeof startPage === 'string' && startPage.startsWith('/') ? startPage : '/', setStartPage,
     pageSize: (PAGE_SIZES as readonly number[]).includes(pageSize) ? pageSize : 50, setPageSize,
     navMini: navMini === true, setNavMini,
-    navClosed: Array.isArray(navClosed) ? navClosed : [], setNavClosed,
+    // Cambiando la scelta generale si riparte da quella, per ogni sezione
+    navExpanded: navExpanded === true, setNavExpanded: (v: boolean) => { setNavExpanded(v); setNavChanged([]); },
+    navChanged: Array.isArray(navChanged) ? navChanged : [], setNavChanged,
     idleDimMinutes: (IDLE_DIM_OPTIONS as readonly number[]).includes(idleDimMinutes) ? idleDimMinutes : 0, setIdleDimMinutes,
     idleLock: idleLock === true, setIdleLock
   };

@@ -1,4 +1,4 @@
-// Da sistemare: livelli, storico delle bollette, doppioni, "va bene così" e permessi dell'agente. Dati inventati.
+// Da completare: livelli, storico delle bollette, doppioni, «Ignora avviso» e permessi dell'agente. Dati inventati.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -136,7 +136,7 @@ test('cliente doppio: l\'id della scheda di un altro agente non esce, chi vede t
   assert.equal(acceptIssue(user(ids.anna, false), null, ids.uno, 'clienteDoppio', false), 1);
   set(null);
 });
-test('va bene così: vale per quel valore, un nuovo errore torna a vedersi', () => {
+test('ignora avviso: vale per quel valore, un nuovo errore torna a vedersi', () => {
   const anna = user(ids.anna, false);
   const wrong = () => issueGroups(anna, null, ids.uno).filter((g) => g.code === 'pivaErrata').map((g) => [g.details[0], g.accepted]);
   assert.deepEqual(wrong(), [['123', false]]);

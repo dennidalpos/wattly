@@ -9,7 +9,7 @@ import { PortalConsole } from '../../components/suppliers/PortalConsole';
 import { PausedNotice } from '../../components/layout/RestoreOutcomeNotice';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Checkbox, Button, buttonClass, Field, Input, Notice, useToast, useUnsavedChanges, CardHeader, cardClass } from '../../components/ui';
-import { useMandateData } from './data';
+import { MandateDataProvider, useMandateData } from './data';
 import { isWebAddress } from '@shared/validators';
 import { messageToEnglish } from '@shared/messages-en';
 import { lang, tr } from '../../i18n';
@@ -237,8 +237,12 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
   );
 }
 
-/** Fornitori e agenzie → I miei accessi: ogni agente collega il proprio account; qui è scritto cosa fa il gestionale una volta entrato. */
+/** Portali → Accessi ai portali: ogni agente collega il proprio account; qui è scritto cosa fa il gestionale una volta entrato. */
 export function AccessPage() {
+  return <MandateDataProvider><Access /></MandateDataProvider>;
+}
+
+function Access() {
   const { portals, paused } = usePortal();
   const { user } = useAuth();
   const { mandates } = useMandateData();
@@ -249,11 +253,13 @@ export function AccessPage() {
   const how: Array<[string, string]> = [
     [tr('Come entra'), tr('Con il nome utente e la password che hai sul portale. Il gestionale fa l\'accesso dal server dell\'ufficio, separato dal tuo browser: ogni agente entra con il suo account.')],
     [tr('Cosa legge'), tr('Stati delle pratiche, provvigioni, piani provvigionali, CTE e moduli. Ogni agente riceve solo quello che vede sul portale con il suo accesso.')],
-    [tr('Cosa non fa'), tr('Non inserisce contratti e non modifica nulla sul portale. Una pratica nuova la carichi tu: «Copia dati» nella scheda del cliente prepara i dati da incollare.')],
+    [tr('Cosa non fa'), tr('Non inserisce contratti e non modifica nulla sul portale. Una pratica nuova la carichi tu: «Copia dati per il portale» nella scheda del cliente prepara i dati da incollare.')],
     [tr('Dove sta la password'), tr('Se la fai ricordare resta cifrata sul server e serve per l\'aggiornamento automatico. Altrimenti viene chiesta a ogni aggiornamento. Gli accessi con codice di verifica non sono supportati.')],
     [tr('Un altro portale o CRM'), tr('Scrivi il suo indirizzo nell\'agenzia, in Sito web: lo apri da Agenzie e stati e provvigioni si inseriscono a mano. Per leggerne i dati da soli serve un modulo fatto per quel portale.')]
   ];
   return (
+    <div className="space-y-3">
+    <p className="max-w-3xl text-xs text-muted">{tr('Ogni agente collega qui il proprio accesso ai portali delle sue agenzie. Da quel momento stati, provvigioni e moduli arrivano da soli.')}</p>
     <div className="grid lg:grid-cols-[3fr_2fr] items-start gap-4">
       <div className="space-y-4 min-w-0">
         {paused && <PausedNotice title={tr('Letture automatiche dei portali in pausa dopo un ripristino')} />}
@@ -265,6 +271,7 @@ export function AccessPage() {
           {how.map(([t, d]) => <div key={t}><dt className="font-semibold text-slate-900">{t}</dt><dd className="text-slate-700">{d}</dd></div>)}
         </dl>
       </section>
+    </div>
     </div>
   );
 }

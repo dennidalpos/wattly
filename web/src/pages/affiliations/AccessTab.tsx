@@ -17,7 +17,7 @@ import { tr } from '../../i18n';
 type Col = 'agent' | 'label' | 'status' | 'period' | 'code' | 'level' | 'portal';
 const levelsText = (m: Mandate) => m.levels.map((l) => [l.level, l.supplierName && `(${l.supplierName})`, l.validFrom && tr('dal {{date}}', { date: fmtDate(l.validFrom) })].filter(Boolean).join(' ')).join(', ');
 
-/** Il portale dell'agenzia e com'è collegato l'utente: nome utente e password restano in I miei accessi. */
+/** Il portale dell'agenzia e com'è collegato l'utente: nome utente e password restano in Accessi ai portali. */
 function PortalCard({ agency, portal }: { agency: Agency; portal?: PortalOpt }) {
   const { portals } = usePortal();
   const p = portals.find((x) => x.id === agency.portalId);
@@ -26,7 +26,7 @@ function PortalCard({ agency, portal }: { agency: Agency; portal?: PortalOpt }) 
   const consoleLines = p?.job ? p.job.log : (p?.lastRun?.log ?? []);
   return (
     <section className={cardClass}>
-      <CardHeader title={tr('Portale')} actions={portal && <Link to="/fornitori/accessi" className={buttonClass('secondary', 'sm')}>{tr('Apri I miei accessi')}</Link>} />
+      <CardHeader title={tr('Portale')} actions={portal && <Link to="/portali/accessi" className={buttonClass('secondary', 'sm')}>{tr('Apri Accessi ai portali')}</Link>} />
       {!portal ? <p className="p-4 text-slate-700">{tr('Questa agenzia non ha un portale: pratiche e importi si inseriscono a mano.')}</p> : (
         <>
           <Lines rows={[

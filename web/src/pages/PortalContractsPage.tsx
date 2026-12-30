@@ -130,7 +130,7 @@ function NotSetUpNotice({ portals }: { portals: NotSetUp[] }) {
             : tr('Chiedi all\'amministrazione di abbinarlo a un\'agenzia.')}
         </p>
       )}
-      {noAccount.length > 0 && <p className="mt-1">{tr('Senza un account collegato: {{names}}.', { names: names(noAccount) })} <Link to="/fornitori/accessi" className={link}>{tr('Vai ai miei accessi')}</Link></p>}
+      {noAccount.length > 0 && <p className="mt-1">{tr('Senza un account collegato: {{names}}.', { names: names(noAccount) })} <Link to="/portali/accessi" className={link}>{tr('Vai agli accessi ai portali')}</Link></p>}
       <p className="mt-1">{tr('Le righe restano salvate e contano nelle provvigioni, ma non in Oggi e nei numeri del menu.')}</p>
     </Notice>
   );
@@ -254,12 +254,12 @@ export function PortalContractsPage() {
         resultCount={rows.length}
         onReset={() => { setQ(''); setAgency(''); setState(''); }}
       >
-        <ColumnPicker cols={table.cols} /><TableExport table={table} name={tr('Stato sul portale')} />
+        <ColumnPicker cols={table.cols} /><TableExport table={table} name={tr('Pratiche dal portale')} />
       </FilterBar>
       {linked.length > 0 && (
         <div className="text-xs text-muted flex items-center gap-1">
           {tr('Ultimo aggiornamento:')} {linked.map((p) => (linked.length > 1 ? `${p.name} ${fmtDateTime(p.account!.lastSyncAt)}` : fmtDateTime(p.account!.lastSyncAt))).join(' · ')}
-          <InfoTip about={tr('Stato sul portale')}>{tr('Lo stato è quello del portale. Le righe di sola domiciliazione (Pay) sono nascoste.')}{(counts.escluse ?? 0) > 0 && ` ${tr('Una pratica conta una volta: le righe «Non contate» sono in elenco, ma non nei numeri dei gruppi.')}`}</InfoTip>
+          <InfoTip about={tr('Pratiche dal portale')}>{tr('Lo stato è quello del portale. Le righe di sola domiciliazione (Pay) sono nascoste.')}{(counts.escluse ?? 0) > 0 && ` ${tr('Una pratica conta una volta: le righe «Non contate» sono in elenco, ma non nei numeri dei gruppi.')}`}</InfoTip>
         </div>
       )}
 
@@ -284,7 +284,7 @@ export function PortalContractsPage() {
           ) : notSetUp.length > 0 ? (
             <p className="px-3 py-6 text-center text-muted">{tr('Nessuna pratica da mostrare finché il portale non è completo.')}</p>
           ) : (
-            <PortalEmptyHint what={tr('le pratiche')} manual={<>{tr('Le pratiche inserite a mano sono in')} <Link to="/pratiche" className="font-semibold text-brand underline">{tr('Pratiche → Tutte')}</Link>.</>} />
+            <PortalEmptyHint what={tr('le pratiche')} manual={<>{tr('Le pratiche inserite a mano sono in')} <Link to="/pratiche" className="font-semibold text-brand underline">{tr('Pratiche → Elenco')}</Link>.</>} />
           )}
         />
       </div>}

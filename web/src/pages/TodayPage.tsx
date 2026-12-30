@@ -149,7 +149,7 @@ export function TodayPage() {
           <StatRow>
             <Stat to={koLink(data.koOnPortal)} label={tr('Pratiche KO da gestire')} value={data.koCount} alert={data.koCount > 0 && 'red'} />
             <Stat to="/pratiche/scadenze?filter=due" label={tr('Scadenze entro {{horizonDays}} giorni', { horizonDays: data.horizonDays })} value={data.expiringCount} alert={data.expiringCount > 0 && 'amber'} />
-            {hasPortals && <Stat to="/pratiche/portale?gruppo=lavorazione" label={tr('Aperte sul portale')} value={data.openOnPortal} />}
+            {hasPortals && <Stat to="/portali/pratiche?gruppo=lavorazione" label={tr('In lavorazione sul portale')} value={data.openOnPortal} />}
             <Stat to="/offerte" label={tr('CTE in scadenza entro 30 giorni')} value={data.cteExpiring} alert={data.cteExpiring > 0 && 'amber'} />
           </StatRow>
 
@@ -180,7 +180,7 @@ export function TodayPage() {
                 ))}
               </Section>
 
-              <Section title={tr('Cambi di stato, ultimi 7 giorni')} count={data.changes.length} empty={hasPortals ? tr('Nessun cambio di stato dal portale.') : tr('Nessun cambio di stato.')} link={hasPortals ? { to: '/pratiche/portale', label: tr('Stato sul portale') } : undefined}>
+              <Section title={tr('Cambi di stato, ultimi 7 giorni')} count={data.changes.length} empty={hasPortals ? tr('Nessun cambio di stato dal portale.') : tr('Nessun cambio di stato.')} link={hasPortals ? { to: '/portali/pratiche', label: tr('Pratiche dal portale') } : undefined}>
                 {data.changes.map((c) => (
                   <Row key={c.id} to={c.clientId ? `/clienti/${c.clientId}` : null} title={c.cliente}
                     meta={[c.gestore, c.tipologia, `${c.da} → ${c.a}`, originName(c.origin)].filter(Boolean).join(' · ')} note={fmtDayOf(c.quando)} />

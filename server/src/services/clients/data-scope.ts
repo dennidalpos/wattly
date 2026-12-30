@@ -75,7 +75,7 @@ export const portalMandate = (t: string) => mandateWith(`${t}.user_id`, portalAg
  */
 export const portalHasAgency = (t: string) => `EXISTS (SELECT 1 FROM agencies sa WHERE sa.portal_id = ${t}.id)`;
 export const portalHasAccount = (t: string) => `EXISTS (SELECT 1 FROM portal_accounts sp WHERE sp.portal_id = ${t}.id)`;
-/** Riga di portale in elenco e nei numeri di Oggi, del menu e di Stato sul portale: il suo portale si vede ed è configurato. Le provvigioni non la usano. */
+/** Riga di portale in elenco e nei numeri di Oggi, del menu e di Pratiche dal portale: il suo portale si vede ed è configurato. Le provvigioni non la usano. */
 export const listedPortalRow = (t: string) =>
   `EXISTS (SELECT 1 FROM portals vp WHERE vp.id = ${t}.portal_id AND ${visiblePortal('vp')} AND ${portalHasAgency('vp')} AND ${portalHasAccount('vp')})`;
 /** Provenienza di ciò che si scarica da un portale (documenti, piani); NULL per un documento caricato a mano. */

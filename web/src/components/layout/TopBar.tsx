@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Bell, CalendarClock, CircleUserRound, CircleX, FileUp, ListChecks, LogOut, Menu as MenuIcon, Palette, Plus, RotateCcw, Search, SlidersHorizontal, UserPlus, UserRound } from 'lucide-react';
+import { AlertTriangle, Bell, CalendarClock, CircleUserRound, CircleX, ClipboardPlus, FileUp, ListChecks, LogOut, Menu as MenuIcon, Palette, Plus, RotateCcw, Search, SlidersHorizontal, UserPlus, UserRound } from 'lucide-react';
 import { koLink, useMenuCounts } from '../../context/MenuCounts';
 import { usePortal } from '../../context/PortalContext';
 import { AgentViewMenu } from '../../context/AgentViewContext';
@@ -42,7 +42,7 @@ function AlertsMenu() {
       {!!counts?.expiring && <Item to="/pratiche/scadenze?filter=due" icon={CalendarClock} tone="text-amber-700">{tr('Forniture da ricontattare')} <strong className="tabular-nums">{counts.expiring}</strong></Item>}
       {!!counts?.ko && <Item to={koLink(counts.koOnPortal)} icon={CircleX} tone="text-rose-700">{tr('Pratiche KO')} <strong className="tabular-nums">{counts.ko}</strong></Item>}
       {failed.map((p) => (
-        <Item key={p.id} to="/fornitori/accessi" icon={AlertTriangle} tone="text-amber-700">
+        <Item key={p.id} to="/portali/accessi" icon={AlertTriangle} tone="text-amber-700">
           <span className="min-w-0">
             <span className="block font-medium truncate">{p.name}</span>
             <span className="block text-muted">{p.account?.lastSyncStatus === 'error' ? tr('Ultimo aggiornamento non riuscito') : tr('Ultimo aggiornamento con avvisi')}</span>
@@ -90,12 +90,13 @@ export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: str
         <span className="flex-1 min-w-0 text-left truncate">{tr('Cerca clienti, POD/PDR, pratiche e pagine')}</span>
         <kbd className="shrink-0 whitespace-nowrap font-sans text-xs" aria-hidden="true">Ctrl K</kbd>
       </button>
-      <div className="ml-auto flex items-center gap-1.5">
+      <div className="ml-auto flex items-center gap-1.5 max-md:gap-1 max-md:[&_[popovertarget]]:px-2">
         <AgentViewMenu />
         <ScopeMenu />
         <Menu label={tr('Nuovo')} variant="secondary" trigger={<><Plus className="w-4 h-4" aria-hidden="true" /> <span className="max-md:hidden">{tr('Nuovo')}</span></>}>
           <Item to="/clienti?nuovo=1" icon={UserPlus}>{tr('Cliente')}</Item>
           <Item to="/clienti/nuovo-da-documento" icon={FileUp}>{tr('Cliente da bolletta')}</Item>
+          <Item to="/pratiche?nuova=1" icon={ClipboardPlus}>{tr('Pratica')}</Item>
         </Menu>
         <JobsMenu />
         <LookMenu />

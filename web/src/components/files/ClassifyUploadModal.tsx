@@ -82,7 +82,7 @@ export function DocumentClassifyFields({
         <Select
           value={category}
           onChange={(e) => onCategoryChange(e.target.value)}
-          className={fieldToneClass(category, Boolean(category), { required: true })}
+          className={fieldToneClass(category, Boolean(category))}
           aria-invalid={!category || undefined}
         >
           <option value="">{tr('— Scegli il tipo di documento…')}</option>

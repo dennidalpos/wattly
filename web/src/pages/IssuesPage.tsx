@@ -44,7 +44,7 @@ function byClient(issues: IssueGroup[]): ClientIssueRow[] {
 /** Un problema: porta alla linguetta dove si sistema, con il dettaglio e il pulsante per accettarlo. */
 function IssueLine({ g, repeated, onAccept }: { g: IssueGroup; repeated: boolean; onAccept: (g: IssueGroup) => Promise<void> }) {
   const detail = issueDetail(g);
-  const action = g.accepted ? tr('Rimetti in elenco') : tr('Va bene così');
+  const action = g.accepted ? tr('Rimetti in elenco') : tr('Ignora avviso');
   return (
     <li className="flex items-start justify-between gap-3">
       <div className="flex min-w-0 flex-1 flex-col gap-x-3 gap-y-0.5 xl:flex-row">
@@ -100,7 +100,7 @@ function LevelSection({ level, issues, wide, onAccept }: { level: (typeof LEVELS
             table={table}
             caption={level.title}
             bulkActions={(chosen, clear) => (
-              <Button size="sm" onClick={() => void acceptMany(chosen, clear)}>{chosen.every((r) => r.issues.every((g) => g.accepted)) ? tr('Rimetti in elenco') : tr('Va bene così')}</Button>
+              <Button size="sm" onClick={() => void acceptMany(chosen, clear)}>{chosen.every((r) => r.issues.every((g) => g.accepted)) ? tr('Rimetti in elenco') : tr('Ignora avviso')}</Button>
             )}
             empty={<EmptyState title={tr('Niente da sistemare qui')} />}
           />
@@ -110,7 +110,7 @@ function LevelSection({ level, issues, wide, onAccept }: { level: (typeof LEVELS
   );
 }
 
-/** Clienti → Da sistemare: tutto ciò che è sbagliato o manca nelle schede, in tre livelli. */
+/** Clienti → Da completare: tutto ciò che è sbagliato o manca nelle schede, in tre livelli. */
 export function IssuesPage() {
   const { user } = useAuth();
   const toast = useToast();
@@ -161,7 +161,7 @@ export function IssuesPage() {
   const accept = useCallback(async (g: IssueGroup) => {
     try {
       await acceptIssue(g, !g.accepted);
-      toast.success(g.accepted ? tr('Rimesso tra le cose da sistemare.') : tr('Segnato come va bene così.'));
+      toast.success(g.accepted ? tr('Rimesso tra le cose da sistemare.') : tr('Avviso ignorato.'));
     } catch (e) { toast.error((e as Error).message); }
   }, [toast]);
 

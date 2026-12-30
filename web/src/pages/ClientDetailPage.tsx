@@ -24,7 +24,7 @@ import { usePortal } from '../context/PortalContext';
 import { tr } from '../i18n';
 
 /** Linguette della scheda cliente e segmento dell'indirizzo (/clienti/12/pratiche); l'anagrafica non ha segmento. */
-const TABS = ['anagrafica', 'utenze', 'pratiche', 'cronologia', 'allegati'] as const;
+const TABS = ['anagrafica', 'utenze', 'pratiche', 'allegati', 'cronologia'] as const;
 type ClientTab = (typeof TABS)[number];
 
 interface ClientDetailResponse {
@@ -36,7 +36,7 @@ interface ClientDetailResponse {
   timeline: Array<Record<string, any>>;
   media: Array<Record<string, any>>;
   expiryWarningDays?: number;
-  /** Falso senza moduli PDA installati: il percorso non chiede la PDA */
+  /** Falso senza moduli PDA installati: «Compila PDA» non c'è */
   pdaAvailable?: boolean;
 }
 
@@ -65,6 +65,8 @@ export function ClientDetailPage() {
   // Scheda nell'indirizzo (lotto v11, U1): ricaricando la pagina o tornando indietro resta quella aperta.
   const tab: ClientTab = (TABS as readonly string[]).includes(tabParam || '') ? (tabParam as ClientTab) : 'anagrafica';
   const setTab = (t: ClientTab) => navigate(t === 'anagrafica' ? `/clienti/${id}` : `/clienti/${id}/${t}`);
+  /** Campi e allegati dell'anagrafica da correggere o completare: lo stesso numero dell'avviso nella linguetta */
+  const [anagraficaTodo, setAnagraficaTodo] = useState(0);
   const [copiedCrm, setCopiedCrm] = useState(false);
 
   const load = async () => {
@@ -167,7 +169,7 @@ export function ClientDetailPage() {
 
   // Pratica ancora da concludere: la Scheda raccolta dati porta il suo tipo di contatto e la sua esecuzione anticipata
   const journey = clientJourney(data, localDay(), data.expiryWarningDays);
-  const sheetTo = `/offerte/moduli?modulo=scheda&clientId=${id}${['bozza', 'invio', 'attesa'].includes(journey.situation) && journey.contract ? `&pratica=${journey.contract.id}` : ''}`;
+  const sheetTo = `/pratiche/moduli?modulo=scheda&clientId=${id}${['bozza', 'invio', 'attesa'].includes(journey.situation) && journey.contract ? `&pratica=${journey.contract.id}` : ''}`;
 
   const phone = data.client.cellulare || data.client.rappCellulare;
   const landline = landlineOf(data.client);
@@ -200,7 +202,7 @@ export function ClientDetailPage() {
             title={hasPortals ? tr('Copia i dati principali per incollarli nel portale del fornitore') : tr('Copia i dati principali per incollarli dove servono')}
           >
             {copiedCrm ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
-            {copiedCrm ? tr('Copiato') : tr('Copia dati')}
+            {copiedCrm ? tr('Copiato') : hasPortals ? tr('Copia dati per il portale') : tr('Copia dati cliente')}
           </Button>
           <Link
             to={sheetTo}
@@ -222,11 +224,11 @@ export function ClientDetailPage() {
       {/* Linguette uniche nella stessa pagina, con stato rapido al posto dello stepper */}
       <TabBar role="navigation" aria-label={tr('Scheda cliente')}>
         {[
-          { key: 'anagrafica', name: tr('Anagrafica'), label: tr('Anagrafica'), state: journey.steps.dati },
+          { key: 'anagrafica', name: tr('Anagrafica'), label: tr('Anagrafica'), state: anagraficaTodo ? 'todo' : 'done' },
           { key: 'utenze', name: tr('Forniture'), label: tr('Forniture ({{n}})', { n: data.supplyPoints.length }), state: journey.steps.utenza },
           { key: 'pratiche', name: tr('Pratiche'), label: tr('Pratiche ({{n}})', { n: data.contracts.length }), state: journey.steps.pratica === 'done' && journey.steps.esito === 'todo' ? 'todo' : journey.steps.pratica },
-          { key: 'cronologia', name: tr('Cronologia'), label: tr('Note e cronologia'), state: 'neutral' as const },
-          { key: 'allegati', name: tr('Allegati'), label: tr('Tutti gli allegati ({{n}})', { n: data.media.length }), state: data.media.some((m) => String(m.category).startsWith('PDA_') || String(m.category).startsWith('CTE_')) ? 'done' : 'neutral' as const }
+          { key: 'allegati', name: tr('Allegati'), label: tr('Tutti gli allegati ({{n}})', { n: data.media.length }), state: 'neutral' as const },
+          { key: 'cronologia', name: tr('Cronologia'), label: tr('Note e cronologia'), state: 'neutral' as const }
         ].map((t) => (
           <button
             key={t.key}
@@ -256,13 +258,14 @@ export function ClientDetailPage() {
           media={data.media}
           hasActiveContract={data.contracts.some((c) => c.operationType !== 'STORICO_BOLLETTA' && !['KO', 'SUPERATO', 'CHIUSO'].includes(c.status))}
           onMediaChanged={reload}
+          onTodo={setAnagraficaTodo}
         />
       </div>
       <div hidden={tab !== 'utenze'}>
         <ClientSupplyTab key={clientId} client={data.client} supplyPoints={data.supplyPoints} media={data.media} onChanged={reload} />
       </div>
       <div hidden={tab !== 'pratiche'}>
-        <ClientContractsTab key={clientId} clientId={clientId} client={data.client} contracts={data.contracts} supplyPoints={data.supplyPoints} media={data.media} suppliers={suppliers} mandates={mandates} warnDays={data.expiryWarningDays} onChanged={reload} />
+        <ClientContractsTab key={clientId} clientId={clientId} client={data.client} contracts={data.contracts} supplyPoints={data.supplyPoints} media={data.media} suppliers={suppliers} mandates={mandates} warnDays={data.expiryWarningDays} withPda={data.pdaAvailable !== false} onChanged={reload} />
       </div>
       <div hidden={tab !== 'cronologia'}>
         <ClientTimelineTab key={clientId} clientId={clientId} timeline={data.timeline} supplyPoints={data.supplyPoints} onChanged={reload} />

@@ -96,14 +96,14 @@ export function checkPdaVersion(t: PdaTemplate): PdaVersionCheck {
   const newer = rows.find(
     (r) => !r.removed_at && r.file_name !== t.sourceFileName && /\.pdf$/i.test(r.file_name) && base.includes('#') && versionlessName(r.file_name) === base && laterEdition(r.file_name, t.sourceFileName)
   );
-  if (newer) return superseded('NUOVA_VERSIONE', `Il fornitore ha pubblicato una versione più recente («${newer.file_name}») e questa PDA usa ancora «${t.sourceFileName}». Compila a mano quella nuova, in Offerte → Documenti e CTE: la PDA torna disponibile quando viene aggiornato il modulo che la porta.`, newer.file_name);
+  if (newer) return superseded('NUOVA_VERSIONE', `Il fornitore ha pubblicato una versione più recente («${newer.file_name}») e questa PDA usa ancora «${t.sourceFileName}». Compila a mano quella nuova, in Documenti e CTE: la PDA torna disponibile quando viene aggiornato il modulo che la porta.`, newer.file_name);
 
   const files = live.flatMap((r) => (r.is_local ? fileInside(MODULISTICA_DIR, r.local_path) ?? [] : []));
   const own = files.length ? fileHash(target) : null;
   const hashes = own ? files.map(fileHash).filter(Boolean) : [];
   // Lo stesso documento può esserci due volte (due portali, una copia a mano): basta che una corrisponda
   if (hashes.length && !hashes.includes(own)) {
-    return superseded('AGGIORNATA', `Il fornitore ha cambiato «${t.sourceFileName}» dopo che questa PDA è stata preparata. Compila a mano il documento attuale, in Offerte → Documenti e CTE: la PDA torna disponibile quando viene aggiornato il modulo che la porta.`);
+    return superseded('AGGIORNATA', `Il fornitore ha cambiato «${t.sourceFileName}» dopo che questa PDA è stata preparata. Compila a mano il documento attuale, in Documenti e CTE: la PDA torna disponibile quando viene aggiornato il modulo che la porta.`);
   }
   if (hashes.length) return usable('OK', 'Corrisponde al documento pubblicato in Modulistica.');
   if (same.length && !live.length) {

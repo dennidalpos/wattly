@@ -5,7 +5,7 @@ import { api, can } from '../api/client';
 import { ListActions } from '../components/records/ListActions';
 import { ReversalNotice } from '../components/records/ReversalNotice';
 import { useRememberedFilter } from '../context/PreferencesContext';
-import { channelLabel, CONTRACT_STATUSES, isNoMandate, operationLabel, statusLabel } from '../components/records/StatusBadge';
+import { channelLabel, CONTRACT_STATUSES, isNoMandate, operationLabel, PRICE_TYPES, statusLabel } from '../components/records/StatusBadge';
 import { ColumnPicker } from '../components/ui/ColumnPicker';
 import { HubHeader } from '../components/layout/TabHub';
 import { useConfirm } from '../components/ui/ConfirmDialog';
@@ -13,7 +13,9 @@ import { useAuth } from '../context/AuthContext';
 import { useAgentView } from '../context/AgentViewContext';
 import { Button, buttonClass, DataTable, TableExport, EmptyState, FilterBar, LoadError, Select, useDataTable, useToast, type FilterDef, cardClass } from '../components/ui';
 import { contractColumns, ContractEditPanel, NO_MANDATE, type ContractRow } from './contracts/shared';
+import { NewContractButton } from './contracts/NewContractDialog';
 import { countContracts } from '../lib/format';
+import { hasSource, sourceFilter } from '../lib/contract-source';
 import { useLatest } from '../lib/useLatest';
 import { usePortal } from '../context/PortalContext';
 import { tr } from '../i18n';
@@ -27,7 +29,7 @@ const columnsFor = (warnDays: number) => {
     .map((k) => all.find((c) => c.key === k)!);
 };
 
-/** Pratiche → Tutte: tutte le pratiche in archivio, dalla più recente. Le scadenze hanno la loro pagina (ExpiriesPage). */
+/** Pratiche → Elenco: tutte le pratiche in archivio, dalla più recente. Le scadenze hanno la loro pagina (ExpiriesPage). */
 export function ContractsPage() {
   const [searchParams] = useSearchParams();
   // Un link con filtri (es. da Oggi) mostra solo ciò che promette: i filtri salvati restano da parte per questa visita
@@ -41,6 +43,7 @@ export function ContractsPage() {
   const [supplierFilter, setSupplierFilter] = useRememberedFilter('contracts.supplier', linked());
   const [priceTypeFilter, setPriceTypeFilter] = useRememberedFilter('contracts.priceType', linked());
   const [operationFilter, setOperationFilter] = useRememberedFilter('contracts.operation', linked());
+  const [source, setSource] = useRememberedFilter('contracts.source', linked());
   const { narrowed } = useAgentView();
   const [savedAgent, setAgentFilter] = useRememberedFilter('contracts.agent', linked());
   const agentFilter = narrowed ? '' : savedAgent;
@@ -111,7 +114,7 @@ export function ContractsPage() {
     return Array.from(s).sort((a, b) => a.localeCompare(b, 'it'));
   }, [contracts]);
 
-  const filtersActive = Boolean(q.trim() || status || commodity || modeFilter || supplierFilter || priceTypeFilter || operationFilter || agentFilter || channelFilter);
+  const filtersActive = Boolean(q.trim() || status || commodity || modeFilter || supplierFilter || priceTypeFilter || operationFilter || agentFilter || channelFilter || (hasPortals && source));
   const pairs = (list: Array<[string, string]>) => list.map(([value, label]) => ({ value, label }));
   const names = (list: string[]) => list.map((s) => ({ value: s, label: s }));
   const filters: FilterDef[] = [
@@ -124,21 +127,22 @@ export function ContractsPage() {
     { key: 'commodity', label: tr('Fornitura'), value: commodity, onChange: setCommodity, allLabel: tr('Luce + Gas + Dual'), options: pairs([['LUCE', tr('Solo LUCE')], ['GAS', tr('Solo GAS')], ['DUAL', tr('Solo DUAL')]]) },
     {
       key: 'priceType', label: tr('Tipo prezzo'), value: priceTypeFilter, onChange: setPriceTypeFilter, allLabel: tr('Tutti i tipi prezzo'),
-      options: pairs([['FIX', tr('Fisso (FIX)')], ['VAR', tr('Variabile (VAR)')], ['MISTA', tr('Mista')], ['TUTELA', tr('Tutela')], ['STG', tr('STG')]])
+      options: pairs(PRICE_TYPES)
     },
     {
       key: 'operation', label: tr('Operazione'), value: operationFilter, onChange: setOperationFilter, allLabel: tr('Tutte le operazioni'),
       options: ['SWITCH', 'VOLTURA', 'SUBENTRO', 'PRIMA_ATTIVAZIONE', 'RINNOVO'].map((o) => ({ value: o, label: operationLabel(o) }))
     },
     {
-      key: 'channel', label: tr('Mandato / canale'), value: channelFilter, onChange: setChannelFilter, allLabel: tr('Tutti i mandati / canali'),
+      key: 'channel', label: tr('Mandato'), value: channelFilter, onChange: setChannelFilter, allLabel: tr('Tutti i mandati'),
       options: [{ value: NO_MANDATE, label: tr('Senza mandato collegato') }, ...channelOptions.map((a) => ({ value: a, label: channelLabel(a) }))]
     },
+    ...sourceFilter(contracts, source, setSource, hasPortals),
     ...(narrowed ? [] : [{ key: 'agent', label: tr('Agente'), value: agentFilter, onChange: setAgentFilter, allLabel: tr('Tutti gli agenti'), options: names(agentOptions) }])
   ];
   const resetFilters = () => {
     setQ(''); setModeFilter(''); setStatus(''); setCommodity('');
-    setSupplierFilter(''); setPriceTypeFilter(''); setOperationFilter(''); setAgentFilter(''); setChannelFilter('');
+    setSupplierFilter(''); setPriceTypeFilter(''); setOperationFilter(''); setAgentFilter(''); setChannelFilter(''); setSource('');
   };
 
   const filtered = useMemo(() => {
@@ -146,12 +150,13 @@ export function ContractsPage() {
       if (supplierFilter && c.supplierName !== supplierFilter) return false;
       if (priceTypeFilter && (c.priceType || '') !== priceTypeFilter) return false;
       if (operationFilter && (c.operationType || '') !== operationFilter) return false;
+      if (hasPortals && !hasSource(c, source)) return false;
       if (agentFilter && (c.agentName || '') !== agentFilter) return false;
       if (channelFilter === NO_MANDATE) { if (c.mandateId != null) return false; }
       else if (channelFilter && (c.mandateChannel || '') !== channelFilter) return false;
       return true;
     });
-  }, [contracts, supplierFilter, priceTypeFilter, operationFilter, agentFilter, channelFilter]);
+  }, [contracts, supplierFilter, priceTypeFilter, operationFilter, agentFilter, channelFilter, source, hasPortals]);
 
   const table = useDataTable({ rows: filtered, columns, rowKey: (c) => c.id, persistKey: 'contracts', defaultSort: { key: 'signDate', dir: 'desc' } });
   const sorted = table.rows;
@@ -194,7 +199,12 @@ export function ContractsPage() {
     <div className="space-y-4">
       <HubHeader
         subtitle={countContracts(sorted.length)}
-        actions={<ListActions to="/pratiche/aggiorna-da-file" label={tr('Aggiorna da file')} icon={RefreshCw} />}
+        actions={
+          <>
+            <ListActions to="/pratiche/aggiorna-da-file" label={tr('Aggiorna da file')} icon={RefreshCw} compact />
+            <NewContractButton />
+          </>
+        }
       />
 
       <FilterBar

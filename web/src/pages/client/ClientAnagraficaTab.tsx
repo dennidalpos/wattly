@@ -56,7 +56,7 @@ function Block({ title, aside, children }: { title: string; aside?: React.ReactN
  * d'identità e alla visura c'è il file originale. I dati richiesti solo da alcune PDA stanno in "Altri dati".
  * I valori del modulo stanno nella pagina (servono anche a titolo, linguette e copia dati).
  */
-export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty, onReset, onSaved, contactWarnings, media, hasActiveContract = false, onMediaChanged }: {
+export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty, onReset, onSaved, contactWarnings, media, hasActiveContract = false, onMediaChanged, onTodo }: {
   clientId: number;
   suppliers: Array<{ id: number; name: string }>;
   form: Row;
@@ -69,6 +69,8 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
   media: Row[];
   hasActiveContract?: boolean;
   onMediaChanged: () => Promise<void> | void;
+  /** Quanti campi e allegati restano da correggere o completare */
+  onTodo: (n: number) => void;
 }) {
   const navigate = useNavigate();
   const toast = useToast();
@@ -144,8 +146,8 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
   }, [fieldErr]);
   const errorOf = (k: string) => fieldErr?.field === k && fieldErr.text;
   /** Classe del campo: rosso se il server l'ha rifiutato, altrimenti colore di validità. */
-  const tone = (k: string, value: unknown, ok: boolean, opts?: { required?: boolean }) =>
-    fieldErr?.field === k ? fieldErrorClass : fieldToneClass(value as string, ok, opts);
+  const tone = (k: string, value: unknown, ok: boolean) =>
+    fieldErr?.field === k ? fieldErrorClass : fieldToneClass(value as string, ok);
 
   const handleComputeCf = async () => {
     let belf = birthBelfiore;
@@ -325,6 +327,9 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
   ].filter(Boolean);
   for (const label of otherSectionErrors) summaryErrors.push({ label, detail: tr('in «Altri dati»') });
 
+  const todo = summaryErrors.length;
+  useEffect(() => { onTodo(todo); }, [todo, onTodo]);
+
   const consentData = Boolean(form.consensoMarketingData || form.consensoMarketingOrigine || form.consensoMarketingFornitoreId);
 
   const shared = (...fields: string[]) => <SharedContactNote warnings={contactWarnings} fields={fields} values={form} />;
@@ -349,8 +354,8 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
         </F>
         {isPriv ? (
           <>
-            <F label={tr('Cognome')} badge={<ValidationBadge value={form.cognome} isValid={Boolean(String(form.cognome || '').trim())} required />} error={errorOf('cognome')}><Input placeholder={EXAMPLE.cognome} value={form.cognome || ''} onChange={(e) => setF('cognome', e.target.value.toUpperCase())} className={tone('cognome', form.cognome, Boolean(String(form.cognome || '').trim()), { required: true })} /></F>
-            <F label={tr('Nome')} badge={<ValidationBadge value={form.nome} isValid={Boolean(String(form.nome || '').trim())} required />} error={errorOf('nome')}><Input placeholder={EXAMPLE.nome} value={form.nome || ''} onChange={(e) => setF('nome', e.target.value.toUpperCase())} className={tone('nome', form.nome, Boolean(String(form.nome || '').trim()), { required: true })} /></F>
+            <F label={tr('Cognome')} badge={<ValidationBadge value={form.cognome} isValid={Boolean(String(form.cognome || '').trim())} required />} error={errorOf('cognome')}><Input placeholder={EXAMPLE.cognome} value={form.cognome || ''} onChange={(e) => setF('cognome', e.target.value.toUpperCase())} className={tone('cognome', form.cognome, Boolean(String(form.cognome || '').trim()))} /></F>
+            <F label={tr('Nome')} badge={<ValidationBadge value={form.nome} isValid={Boolean(String(form.nome || '').trim())} required />} error={errorOf('nome')}><Input placeholder={EXAMPLE.nome} value={form.nome || ''} onChange={(e) => setF('nome', e.target.value.toUpperCase())} className={tone('nome', form.nome, Boolean(String(form.nome || '').trim()))} /></F>
             <div>
               <F label={tr('Codice fiscale')} badge={<ValidationBadge value={form.codiceFiscale} isValid={personCfOk && mismatches.length === 0} validText={personCfText} invalidText={mismatches.length > 0 ? tr('Non corrisponde ai dati') : tr('Non valido')} />} error={errorOf('codiceFiscale')}>
               <Input placeholder={EXAMPLE.codiceFiscale} value={form.codiceFiscale || ''} onChange={(e) => setF('codiceFiscale', e.target.value.toUpperCase())} className={`${tone('codiceFiscale', form.codiceFiscale, personCfOk && mismatches.length === 0)} font-mono`} />
@@ -380,7 +385,7 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
           </>
         ) : isCondo ? (
           <>
-            <F label={tr('Denominazione condominio')} badge={<ValidationBadge value={companyName(form)} isValid={Boolean(companyName(form))} required />} className="md:col-span-2" error={errorOf('ragioneSociale')}><Input placeholder={EXAMPLE.ragioneSociale} value={companyName(form)} onChange={(e) => setF('ragioneSociale', e.target.value.toUpperCase())} className={tone('ragioneSociale', companyName(form), Boolean(companyName(form)), { required: true })} /></F>
+            <F label={tr('Denominazione condominio')} badge={<ValidationBadge value={companyName(form)} isValid={Boolean(companyName(form))} required />} className="md:col-span-2" error={errorOf('ragioneSociale')}><Input placeholder={EXAMPLE.ragioneSociale} value={companyName(form)} onChange={(e) => setF('ragioneSociale', e.target.value.toUpperCase())} className={tone('ragioneSociale', companyName(form), Boolean(companyName(form)))} /></F>
             <F label={tr('Codice fiscale condominio')} badge={<ValidationBadge value={form.cfAzienda} isValid={taxCodeOk(form.cfAzienda)} />} error={errorOf('cfAzienda')}>
               <Input placeholder={EXAMPLE.cfAzienda} value={form.cfAzienda || ''} onChange={(e) => setF('cfAzienda', e.target.value.toUpperCase())} className={`${tone('cfAzienda', form.cfAzienda, taxCodeOk(form.cfAzienda))} font-mono`} />
             </F>
@@ -393,7 +398,7 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
           </>
         ) : (
           <>
-            <F label={tr('Ragione sociale')} badge={<ValidationBadge value={companyName(form)} isValid={Boolean(companyName(form))} required />} className="md:col-span-2" error={errorOf('ragioneSociale')}><Input placeholder={EXAMPLE.ragioneSociale} value={companyName(form)} onChange={(e) => setF('ragioneSociale', e.target.value.toUpperCase())} className={tone('ragioneSociale', companyName(form), Boolean(companyName(form)), { required: true })} /></F>
+            <F label={tr('Ragione sociale')} badge={<ValidationBadge value={companyName(form)} isValid={Boolean(companyName(form))} required />} className="md:col-span-2" error={errorOf('ragioneSociale')}><Input placeholder={EXAMPLE.ragioneSociale} value={companyName(form)} onChange={(e) => setF('ragioneSociale', e.target.value.toUpperCase())} className={tone('ragioneSociale', companyName(form), Boolean(companyName(form)))} /></F>
             <div>
             <F label={tr('Partita IVA')} badge={<ValidationBadge value={form.partitaIva} isValid={validatePIVA(form.partitaIva).ok} />} error={errorOf('partitaIva')}>
               <Input placeholder={EXAMPLE.partitaIva} value={form.partitaIva || ''} onChange={(e) => setF('partitaIva', e.target.value)} className={`${tone('partitaIva', form.partitaIva, validatePIVA(form.partitaIva).ok)} font-mono`} />
@@ -407,13 +412,13 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
       <Block title={isPriv ? tr('Contatti e indirizzo') : isCondo ? tr('Contatti e indirizzo del condominio') : tr('Contatti e sede legale')} aside={form.residenzaComune?.trim() ? <MapButton labelled address={`${[form.residenzaVia, form.residenzaCiv].filter(Boolean).join(' ')}, ${form.residenzaCap || ''} ${form.residenzaComune}${form.residenzaProv ? ` (${form.residenzaProv})` : ''}`} /> : undefined}>
         <div>
           <F label={tr('Cellulare')} badge={<ValidationBadge value={cellVal} isValid={validatePhone(cellVal)} required={contactMissing} missingText={tr('Cellulare o email')} />} error={errorOf(k.cell)}>
-            <Input placeholder={EXAMPLE.cellulare} value={cellVal || ''} onChange={(e) => setF(k.cell, e.target.value)} className={tone(k.cell, cellVal, validatePhone(cellVal), { required: contactMissing })} />
+            <Input placeholder={EXAMPLE.cellulare} value={cellVal || ''} onChange={(e) => setF(k.cell, e.target.value)} className={tone(k.cell, cellVal, validatePhone(cellVal))} />
           </F>
           {shared('cellulare', 'rappCellulare')}
         </div>
         <div>
           <F label={tr('Email')} badge={<ValidationBadge value={emailVal} isValid={validateEmail(emailVal)} required={contactMissing} missingText={tr('Email o cellulare')} />} error={errorOf(k.email)}>
-            <Input type="email" placeholder={EXAMPLE.email} value={emailVal || ''} onChange={(e) => setF(k.email, e.target.value)} className={tone(k.email, emailVal, validateEmail(emailVal), { required: contactMissing })} />
+            <Input type="email" placeholder={EXAMPLE.email} value={emailVal || ''} onChange={(e) => setF(k.email, e.target.value)} className={tone(k.email, emailVal, validateEmail(emailVal))} />
           </F>
           {shared('email', 'emailAmm')}
         </div>
@@ -602,7 +607,7 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
           </Select>
         </F>
         <F label="IBAN" badge={<ValidationBadge value={form.iban} isValid={ibanCheck.ok} required={form.modalitaPagamento !== 'BOLLETTINO'} validText={ibanCheck.abi ? tr('Valido · CIN e MOD-97 verificati') : tr('Valido')} invalidText={ibanCheck.reason === 'cin' ? tr('CIN italiano errato') : tr('Non valido')} />} error={errorOf('iban')} className="sm:col-span-2">
-          <Input placeholder={EXAMPLE.iban} value={form.iban || ''} onChange={(e) => setF('iban', e.target.value.toUpperCase())} className={`${tone('iban', form.iban, ibanCheck.ok, { required: form.modalitaPagamento !== 'BOLLETTINO' })} font-mono`} />
+          <Input placeholder={EXAMPLE.iban} value={form.iban || ''} onChange={(e) => setF('iban', e.target.value.toUpperCase())} className={`${tone('iban', form.iban, ibanCheck.ok)} font-mono`} />
         </F>
         <F label={tr('Intestatario del conto')} error={errorOf('ccIntestatarioTipo')} className="sm:col-span-2">
           <Select value={ccTipo} onChange={(e) => setF('ccIntestatarioTipo', e.target.value)}>

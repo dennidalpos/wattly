@@ -11,4 +11,4 @@ export const usernameRule = z
   .string()
   .trim()
   .toLowerCase()
-  .regex(/^[a-z0-9._-]{3,40}$/, 'Username: 3-40 caratteri tra lettere, numeri, punto, trattino');
+  .regex(/^[a-z0-9._-]{3,40}$/, 'Nome utente: 3-40 caratteri tra lettere, numeri, punto, trattino');

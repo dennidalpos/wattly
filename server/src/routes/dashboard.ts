@@ -38,12 +38,12 @@ dashboardRouter.get('/', (req, res) => {
 /**
  * Righe del portale senza Pay di chi guarda. Per chi vede tutto una pratica conta una volta sola, come nei totali:
  * dopo un cambio di agente vale la riga di chi la segue oggi, e una riga con il codice di prima, sostituita da quella nuova, non conta.
- * Le righe senza pratica restano tutte. Stato sul portale segue la stessa regola.
+ * Le righe senza pratica restano tutte. Pratiche dal portale segue la stessa regola.
  */
 const PORTAL_ROWS = `WITH ${heldRows('NOT portal_is_pay(pc.tipologia)')}`;
 const ownRows = (all: boolean) => (all ? ' AND pc.conta' : ' AND pc.user_id = ?');
 /**
- * Con il modulo spento, o con un portale senza agenzia o senza account, le righe non si vedono, come in Stato sul portale che dice quante sono;
+ * Con il modulo spento, o con un portale senza agenzia o senza account, le righe non si vedono, come in Pratiche dal portale che dice quante sono;
  * quelle con una pratica restano come pratica, con il suo stato.
  */
 const PORTAL_ON = listedPortalRow('pc');
@@ -85,7 +85,7 @@ export function toHandle(user: AuthUser, scope: Scope) {
   const expiredCount = (sqlite
     .prepare(`SELECT COUNT(*) as n FROM contracts c WHERE c.expiry_date IS NOT NULL AND c.expiry_date < ? AND c.status IN ('ATTIVO','SCADUTO')${cScope}`)
     .get(localDay(), ...args) as { n: number }).n;
-  // koOnPortal: tutte le KO arrivano dal portale, quindi si aprono in Stato sul portale e non in Contratti
+  // koOnPortal: tutte le KO arrivano dal portale, quindi si aprono in Pratiche dal portale e non in Contratti
   // Gli storni non stanno nel gruppo KO del portale né in Contratti: le pagine dicono quanti sono e dove vederli
   const koReversals = portalKo.filter((k) => portalGroup(k.stato) === 'storno').length;
   return { ko: [...portalKo, ...ownKo], koOnPortal: portalKo.length > 0 && ownKo.length === 0, koReversals, expiringCount, expiredCount, horizon };

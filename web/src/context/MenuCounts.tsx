@@ -32,14 +32,29 @@ export function MenuCountsProvider({ children }: { children: React.ReactNode }) 
 export const useMenuCounts = () => useContext(Ctx);
 
 /** Dove si vedono le pratiche KO: con sole righe del portale il portale, con le stesse righe contate, altrimenti l'elenco delle pratiche, che le comprende. */
-export const koLink = (onPortal?: boolean) => (onPortal ? '/pratiche/portale?gruppo=gestire' : '/pratiche?status=KO');
+export const koLink = (onPortal?: boolean) => (onPortal ? '/portali/pratiche?gruppo=gestire' : '/pratiche?status=KO');
+
+function countOf(counts: Counts | null, to: string): number {
+  // Le KO stanno accanto alla pagina che le mostra, come il link di Oggi e degli avvisi (le due pagine le vedono tutti)
+  const koPage = koLink(counts?.koOnPortal).split('?')[0];
+  return (to === '/pratiche/scadenze' ? counts?.expiring : to === koPage ? counts?.ko : to === '/clienti/da-sistemare' ? counts?.toFix : 0) ?? 0;
+}
+
+/** Menu a icone: il totale della sezione sopra la sua icona. */
+export function SectionCount({ pages }: { pages: Array<{ to: string; hidden?: boolean }> }) {
+  const counts = useContext(Ctx);
+  const n = pages.reduce((sum, p) => sum + (p.hidden ? 0 : countOf(counts, p.to)), 0);
+  if (!n) return null;
+  return (
+    <span className="absolute -top-2 left-2.5 rounded bg-rose-100 px-1 text-xs leading-4 font-semibold tabular-nums text-rose-800">
+      <span aria-hidden="true">{n > 99 ? '99+' : n}</span><span className="sr-only">{tr('Da gestire: {{n}}', { n })}</span>
+    </span>
+  );
+}
 
 /** Numero di una pagina, accanto alla sua voce del menu e alla sua linguetta; con zero non compare nulla. */
 export function MenuCount({ to }: { to: string }) {
-  const counts = useContext(Ctx);
-  // Le KO stanno accanto alla pagina che le mostra, come il link di Oggi e degli avvisi (le due pagine le vedono tutti)
-  const koPage = koLink(counts?.koOnPortal).split('?')[0];
-  const n = to === '/pratiche/scadenze' ? counts?.expiring : to === koPage ? counts?.ko : to === '/clienti/da-sistemare' ? counts?.toFix : 0;
+  const n = countOf(useContext(Ctx), to);
   if (!n) return null;
   const ko = to !== '/pratiche/scadenze';
   const label = to === '/clienti/da-sistemare' ? tr('Da correggere: {{n}}', { n }) : ko ? tr('Pratiche KO: {{n}}', { n }) : tr('Forniture da ricontattare: {{n}}', { n });

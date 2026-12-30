@@ -1,5 +1,7 @@
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { choiceClass, useGuardedLink } from '../components/ui';
+import { api } from '../api/client';
+import { choiceClass, PageSkeleton, useGuardedLink } from '../components/ui';
 import { tr } from '../i18n';
 import { PdaPage } from './PdaPage';
 import { PdfUniversalPage } from './PdfUniversalPage';
@@ -9,20 +11,26 @@ const FORMS = [
   { value: 'scheda', label: tr('Scheda raccolta dati'), text: tr('Un modulo uguale per tutti i fornitori: si compila qui o si legge da un PDF già compilato.') }
 ];
 
-/** Offerte → Moduli da compilare: quale modulo dice l'indirizzo (`modulo=scheda`, altrimenti la PDA), con il cliente e la pratica già scelti. */
+/** Pratiche → Moduli da compilare: quale modulo dice l'indirizzo (`modulo=scheda`, altrimenti la PDA), con il cliente e la pratica già scelti. Senza PDA installate c'è solo la scheda. */
 export function FormsPage() {
   const [searchParams] = useSearchParams();
   const guardLink = useGuardedLink();
-  const sheet = searchParams.get('modulo') === 'scheda';
+  const [withPda, setWithPda] = useState<boolean | null>(null);
+  useEffect(() => {
+    // Se l'elenco non arriva la pagina delle PDA dice da sola che cosa non va
+    api<{ templates: unknown[] }>('/api/pda/templates').then((r) => setWithPda(r.templates.length > 0)).catch(() => setWithPda(true));
+  }, []);
+  const asked = searchParams.get('modulo') === 'scheda';
+  const sheet = asked || withPda === false;
   const linkTo = (value: string) => {
     const next = new URLSearchParams(searchParams);
     if (value === 'scheda') next.set('modulo', value); else next.delete('modulo');
     const query = next.toString();
-    return `/offerte/moduli${query ? `?${query}` : ''}`;
+    return `/pratiche/moduli${query ? `?${query}` : ''}`;
   };
   return (
     <div className="space-y-5">
-      <nav aria-label={tr('Quale modulo compilare')} className="grid gap-2 sm:grid-cols-2">
+      {withPda && <nav aria-label={tr('Quale modulo compilare')} className="grid gap-2 sm:grid-cols-2">
         {FORMS.map((f) => {
           const active = sheet === (f.value === 'scheda');
           const to = linkTo(f.value);
@@ -33,8 +41,8 @@ export function FormsPage() {
             </Link>
           );
         })}
-      </nav>
-      {sheet ? <PdfUniversalPage /> : <PdaPage />}
+      </nav>}
+      {sheet ? <PdfUniversalPage /> : withPda === null ? <PageSkeleton label={tr('Caricamento…')} /> : <PdaPage />}
     </div>
   );
 }

@@ -137,7 +137,7 @@ function UserPanel({ user, roles, isAdmin, onClose, onSaved }: { user: UserRow |
         {err && !err.field && <Notice tone="error">{err.text}</Notice>}
         <fieldset className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <legend className="font-semibold text-sm text-slate-800 mb-2">{tr('Accesso')}</legend>
-          <Field label={tr('Username (per l\'accesso) *')} error={errOf('username')}>
+          <Field label={tr('Nome utente (per l\'accesso) *')} error={errOf('username')}>
             <Input required pattern="[a-zA-Z0-9._\-]{3,40}" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value.toLowerCase() })} className="font-mono" />
           </Field>
           <Field label={tr('Ruolo *')} error={errOf('roleId')} hint={roles.find((r) => String(r.id) === f.roleId)?.description || undefined}>
@@ -147,6 +147,12 @@ function UserPanel({ user, roles, isAdmin, onClose, onSaved }: { user: UserRow |
             </Select>
           </Field>
           {!user && (
+            <>
+              <Field label={tr('Nome')} error={errOf('nome')}><Input value={f.nome} onChange={set('nome')} /></Field>
+              <Field label={tr('Cognome')} error={errOf('cognome')}><Input value={f.cognome} onChange={set('cognome')} /></Field>
+            </>
+          )}
+          {!user && (
             <Field label={tr('Password provvisoria *')} error={errOf('password')} hint={tr('Da cambiare al primo accesso')}>
               <Input required minLength={8} value={f.password} onChange={set('password')} className="font-mono" />
             </Field>
@@ -155,22 +161,24 @@ function UserPanel({ user, roles, isAdmin, onClose, onSaved }: { user: UserRow |
             <Input type="email" value={f.email} onChange={set('email')} />
           </Field>
           <Checkbox checked={f.ownClients} onChange={(e) => setF({ ...f, ownClients: e.target.checked })} className="items-start sm:col-span-2">
-            <span>{tr('Segue clienti propri')}<span className="block text-muted">{tr('Vale con qualsiasi ruolo: anche un Amministratore può essere un agente. In Primi passi si vede a che punto è.')}</span></span>
+            <span>{tr('Segue clienti propri')}<span className="block text-muted">{tr('Vale con qualsiasi ruolo: anche un Amministratore può essere un agente.')}</span></span>
           </Checkbox>
           {isAdmin && (
             <Checkbox checked={f.profileUnlocked} onChange={(e) => setF({ ...f, profileUnlocked: e.target.checked })} className="items-start sm:col-span-2">
-              <span>{tr('Sblocca creazione pratiche e PDA (deroga profilo incompleto)')}<span className="block text-muted">{tr('Permette all\'utente di creare pratiche e PDA anche se il profilo fiscale non è ancora completo.')}</span></span>
+              <span>{tr('Può creare pratiche anche con profilo incompleto')}<span className="block text-muted">{tr('Permette all\'utente di creare pratiche e PDA anche se il profilo fiscale non è ancora completo.')}</span></span>
             </Checkbox>
           )}
         </fieldset>
 
-        <AgentProfileFields
+        {/* Un utente nuovo ha solo l'accesso: il profilo fiscale lo completa lui, o si scrive poi nella sua scheda */}
+        {!user && <p className="text-muted">{tr('Il profilo fiscale si completa dopo: lo fa l\'utente dal suo Profilo, oppure tu dalla sua scheda.')}</p>}
+        {user && <AgentProfileFields
           value={f}
           onChange={(next) => setF({ ...f, ...next })}
           errOf={errOf}
           hideEmail
-          idPrefix={`user-${user?.id ?? 'new'}`}
-        />
+          idPrefix={`user-${user.id}`}
+        />}
 
         <Field label={tr('Note')} error={errOf('notes')}><Textarea rows={2} value={f.notes} onChange={set('notes')} /></Field>
 
@@ -501,7 +509,7 @@ export function UsersAdminPage() {
               info={hasPortals ? tr('Cosa vede e può fare un utente dipende dal ruolo. I codici agente si inseriscono in Fornitori e agenzie → Mandati; il portale lo collega ciascun agente.') : tr('Cosa vede e può fare un utente dipende dal ruolo. I codici agente si inseriscono in Fornitori e agenzie → Mandati.')}
               actions={
                 <>
-                  <SearchInput label={tr('Cerca per nome, username, C.F., codice…')} className="w-72 max-w-full" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr('Cerca per nome, username, C.F., codice…')} />
+                  <SearchInput label={tr('Cerca per nome, nome utente, C.F., codice…')} className="w-72 max-w-full" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr('Cerca per nome, nome utente, C.F., codice…')} />
                   <ColumnPicker cols={table.cols} />
                   <Button onClick={() => setPanel({ user: null })} variant="primary"><UserPlus className="w-3.5 h-3.5" /> {tr('Nuovo utente')}</Button>
                 </>

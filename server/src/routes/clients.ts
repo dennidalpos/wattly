@@ -1,4 +1,5 @@
 import { Router, type Request } from 'express';
+import { contractPortalName } from '../services/contracts/commissions.js';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { db, inTransaction, runNow, sqlite } from '../db/connection.js';
 import { LIKE_TEXT, likeContains } from '../db/like.js';
@@ -243,13 +244,13 @@ clientsRouter.get('/:id', async (req, res, next) => {
       db.select().from(mediaFiles).where(eq(mediaFiles.clientId, id)).orderBy(desc(mediaFiles.createdAt))
     ]);
 
-    const origins = new Map((sqlite.prepare(`SELECT c.id, ${contractOrigin('c')} as origin, EXISTS (SELECT 1 FROM portal_contracts pc WHERE pc.contract_id = c.id) as fromPortal FROM contracts c WHERE c.client_id = ?`).all(id) as Array<{ id: number; origin: string; fromPortal: number }>).map((r) => [r.id, r]));
+    const origins = new Map((sqlite.prepare(`SELECT c.id, ${contractOrigin('c')} as origin, EXISTS (SELECT 1 FROM portal_contracts pc WHERE pc.contract_id = c.id) as fromPortal, ${contractPortalName('c')} as portalName FROM contracts c WHERE c.client_id = ?`).all(id) as Array<{ id: number; origin: string; fromPortal: number; portalName: string | null }>).map((r) => [r.id, r]));
     res.json({
       client,
       contactWarnings: contactWarnings(id, req.user!),
       agent: agentRow[0] || null,
       supplyPoints: spRows,
-      contracts: ctRows.map((c) => ({ ...c, origin: origins.get(c.id)?.origin, fromPortal: Boolean(origins.get(c.id)?.fromPortal) })),
+      contracts: ctRows.map((c) => ({ ...c, origin: origins.get(c.id)?.origin, fromPortal: Boolean(origins.get(c.id)?.fromPortal), portalName: origins.get(c.id)?.portalName ?? null })),
       timeline: tlRows,
       media: mdRows,
       expiryWarningDays: getSettings().expiryWarningDays,

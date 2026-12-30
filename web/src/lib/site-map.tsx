@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import { BookOpen, CalendarCheck2, ClipboardList, Euro, Handshake, Settings, Users } from 'lucide-react';
+import { BookOpen, CalendarCheck2, ClipboardList, Euro, Handshake, PlugZap, Settings, Users } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import { can } from '../api/client';
 import { panelsPage } from '../components/layout/Panels';
@@ -9,7 +9,6 @@ import { usePortal } from '../context/PortalContext';
 import { tr } from '../i18n';
 import { TodayPage } from '../pages/TodayPage';
 
-const SummaryPage = lazy(() => import('../pages/commissions/SummaryPage').then((m) => ({ default: m.SummaryPage })));
 const ClientsPage = lazy(() => import('../pages/ClientsPage').then((m) => ({ default: m.ClientsPage })));
 const ClientDetailPage = lazy(() => import('../pages/ClientDetailPage').then((m) => ({ default: m.ClientDetailPage })));
 const ContractsPage = lazy(() => import('../pages/ContractsPage').then((m) => ({ default: m.ContractsPage })));
@@ -80,6 +79,16 @@ export const SINGLE_PAGES = [
   { to: '/fornitori/agenzie/:key/:tab?', element: <AgencyRoute /> }
 ];
 
+/** Indirizzi di prima e pagina che li ha sostituiti: restano nei preferiti, nelle email già partite e nella pagina iniziale scelta. */
+export const MOVED = [
+  { from: '/pratiche/portale', into: '/portali/pratiche' },
+  { from: '/fornitori/accessi', into: '/portali/accessi' },
+  { from: '/offerte/verifica', into: '/pratiche/verifica' },
+  { from: '/offerte/moduli', into: '/pratiche/moduli' },
+  { from: '/provvigioni/riepilogo', into: '/provvigioni' }
+];
+export const movedTo = (address: string): string => MOVED.find((m) => m.from === address)?.into ?? address;
+
 /**
  * L'unico elenco delle pagine: da qui nascono menu, linguette, titoli, ricerca, rotte e scelta della pagina iniziale.
  * `hidden` dice chi non le vede. Gli indirizzi si scrivono per intero: `server/test/site-map.test.ts` li legge da qui e controlla
@@ -99,47 +108,49 @@ export function useSiteMap(): SiteSection[] {
       pages: [
         { to: '/clienti', label: tr('Elenco'), element: <ClientsPage /> },
         { to: '/clienti/mappa', label: tr('Mappa'), element: <MapPage />, hidden: !org.mapsEnabled },
-        { to: '/clienti/da-sistemare', label: tr('Da sistemare'), element: <IssuesPage /> }
+        { to: '/clienti/da-sistemare', label: tr('Da completare'), element: <IssuesPage /> }
       ]
     },
     {
       base: '/pratiche', label: tr('Pratiche'), icon: ClipboardList,
       pages: [
-        { to: '/pratiche', label: tr('Tutte'), element: <ContractsPage />, linkFilters: true },
+        { to: '/pratiche', label: tr('Elenco'), element: <ContractsPage />, linkFilters: true },
         { to: '/pratiche/scadenze', label: tr('Scadenze'), element: <ExpiriesPage />, linkFilters: true },
-        { to: '/pratiche/portale', label: tr('Stato sul portale'), element: <PortalContractsPage />, linkFilters: true, ...portalPage }
+        { to: '/pratiche/verifica', label: tr('Verifica regole'), element: <FeasibilityPage /> },
+        {
+          to: '/pratiche/moduli', label: tr('Moduli da compilare'), element: <FormsPage />,
+          contains: [{ link: '/pratiche/moduli', label: tr('PDA precompilate') }, { link: '/pratiche/moduli?modulo=scheda', label: tr('Scheda raccolta dati') }]
+        }
       ]
     },
     {
       base: '/provvigioni', label: tr('Provvigioni'), icon: Euro,
       pages: [
-        { to: '/provvigioni', label: tr('Importi'), element: <CommissionAmountsPage /> },
-        { to: '/provvigioni/riepilogo', label: tr('Riepilogo'), element: <SummaryPage /> },
-        { to: '/provvigioni/compensi', label: tr('Registro compensi'), element: <EarningsRegisterPage /> },
+        { to: '/provvigioni', label: tr('Riepilogo'), element: <CommissionAmountsPage /> },
         {
           to: '/provvigioni/piani', label: tr('Piani'), element: <PlansPage />,
           contains: [{ link: '/provvigioni/piani', label: tr('Piani scritti a mano') }, ...(hasPortals ? [{ link: '/provvigioni/piani#portale', label: tr('Piani dal portale') }] : [])]
-        }
+        },
+        { to: '/provvigioni/compensi', label: tr('Registro compensi'), element: <EarningsRegisterPage /> }
       ]
     },
     {
-      base: '/offerte', label: tr('Offerte'), icon: BookOpen,
-      pages: [
-        { to: '/offerte', label: tr('Documenti e CTE'), element: <ModulisticaPage />, contains: [{ link: '/offerte?vista=storico', label: tr('Storico di CTE e documenti') }] },
-        { to: '/offerte/verifica', label: tr('Verifica'), element: <FeasibilityPage /> },
-        {
-          to: '/offerte/moduli', label: tr('Moduli da compilare'), element: <FormsPage />,
-          contains: [{ link: '/offerte/moduli', label: tr('PDA precompilate') }, { link: '/offerte/moduli?modulo=scheda', label: tr('Scheda raccolta dati') }]
-        }
-      ]
+      base: '/offerte', label: tr('Documenti e CTE'), icon: BookOpen,
+      pages: [{ to: '/offerte', label: tr('Documenti e CTE'), element: <ModulisticaPage />, contains: [{ link: '/offerte?vista=storico', label: tr('Storico di CTE e documenti') }] }]
     },
     {
       base: '/fornitori', label: tr('Fornitori e agenzie'), icon: Handshake, Hub: MandatesHub,
       pages: [
         { to: '/fornitori', label: tr('Fornitori'), element: <SuppliersPage /> },
         { to: '/fornitori/agenzie', label: tr('Agenzie'), element: <AgenciesPage /> },
-        { to: '/fornitori/mandati', label: tr('Mandati'), element: <MandatesPage /> },
-        { to: '/fornitori/accessi', label: tr('I miei accessi'), element: <AccessPage />, ...portalPage }
+        { to: '/fornitori/mandati', label: tr('Mandati'), element: <MandatesPage /> }
+      ]
+    },
+    {
+      base: '/portali', label: tr('Portali'), icon: PlugZap,
+      pages: [
+        { to: '/portali/pratiche', label: tr('Pratiche dal portale'), element: <PortalContractsPage />, linkFilters: true, ...portalPage },
+        { to: '/portali/accessi', label: tr('Accessi ai portali'), element: <AccessPage />, ...portalPage }
       ]
     },
     {

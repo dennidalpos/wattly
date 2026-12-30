@@ -23,7 +23,7 @@ type ModCol = 'supplierLabel' | 'category' | 'fileName' | 'updatedDate' | 'origi
 
 const GENERAL_SLUG = 'generale';
 
-/** Offerte → Documenti e CTE. Quelli che si possono usare o, con `vista=storico` nell'indirizzo, quelli superati: si leggono e basta. */
+/** Documenti e CTE. Quelli che si possono usare o, con `vista=storico` nell'indirizzo, quelli superati: si leggono e basta. */
 export function ModulisticaPage() {
   const { hasPortals } = usePortal();
   const confirm = useConfirm();
@@ -39,6 +39,7 @@ export function ModulisticaPage() {
   const [statusFilter, setStatusFilter] = useRememberedFilter('modulistica.status');
   const [reason, setReason] = useState('');
   const [fileTypeFilter, setFileTypeFilter] = useRememberedFilter('modulistica.fileType');
+  const [source, setSource] = useRememberedFilter('modulistica.source');
   const [q, setQ] = useState('');
   const [showUpload, setShowUpload] = useState(false);
   const [preview, setPreview] = useState<ModulisticaItem | null>(null);
@@ -163,7 +164,8 @@ export function ModulisticaPage() {
         { value: 'SCADUTA', label: tr('Con data già passata') }, { value: 'ND', label: tr('Senza scadenza esplicita') }
       ]
     },
-    { key: 'fileType', label: tr('Formato'), value: fileTypeFilter, onChange: setFileTypeFilter, allLabel: tr('Tutti i formati'), options: fileTypes.map((t) => ({ value: t, label: t })) }
+    { key: 'fileType', label: tr('Formato'), value: fileTypeFilter, onChange: setFileTypeFilter, allLabel: tr('Tutti i formati'), options: fileTypes.map((t) => ({ value: t, label: t })) },
+    ...(hasPortals ? [{ key: 'source', label: tr('Origine'), value: source, onChange: setSource, allLabel: tr('Tutte le origini'), options: [{ value: 'interno', label: tr('Archivio interno') }, { value: 'portale', label: tr('Portale agenzia') }] }] : [])
   ];
   const linkTo = (toHistory: boolean) => {
     const next = new URLSearchParams(searchParams);
@@ -171,7 +173,7 @@ export function ModulisticaPage() {
     const query = next.toString();
     return `/offerte${query ? `?${query}` : ''}`;
   };
-  const resetFilters = () => { setSupplierSlug(''); setCategory(''); setStatusFilter(''); setReason(''); setFileTypeFilter(''); setQ(''); };
+  const resetFilters = () => { setSupplierSlug(''); setCategory(''); setStatusFilter(''); setReason(''); setFileTypeFilter(''); setSource(''); setQ(''); };
 
   // Tabella unica (lotto v13): chiave 'modulistica' mantenuta (anche la colonna Azioni, già nelle preferenze salvate)
   const columns = useMemo<DataColumn<ModulisticaItem, ModCol>[]>(() => [
@@ -215,7 +217,8 @@ export function ModulisticaPage() {
       )
     }
   ], [canManage, handleDelete, download, history]);
-  const table = useDataTable({ rows: data?.items || [], columns, rowKey: (it) => it.id, persistKey: 'modulistica', defaultSort: { key: 'supplierLabel' } });
+  const shown = useMemo(() => (data?.items || []).filter((it) => !hasPortals || !source || (source === 'portale') === Boolean(it.fromPortal)), [data?.items, hasPortals, source]);
+  const table = useDataTable({ rows: shown, columns, rowKey: (it) => it.id, persistKey: 'modulistica', defaultSort: { key: 'supplierLabel' } });
 
   return (
     <div className="space-y-5">
@@ -312,7 +315,7 @@ export function ModulisticaPage() {
                   ? hasPortals ? tr('Caricali con «Carica documento o CTE» oppure collega il portale dell\'agenzia.') : tr('Caricali con «Carica documento o CTE».')
                   : hasPortals ? tr('L\'ufficio non ha ancora caricato documenti. Se la tua agenzia ha un portale, collegalo.') : tr('L\'ufficio non ha ancora caricato documenti.')
               }
-              action={hasPortals && <Link to="/fornitori/accessi" className={buttonClass('secondary')}>{tr('I miei accessi')}</Link>}
+              action={hasPortals && <Link to="/portali/accessi" className={buttonClass('secondary')}>{tr('Accessi ai portali')}</Link>}
             />
           )}
         />

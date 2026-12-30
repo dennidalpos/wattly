@@ -16,9 +16,9 @@ interface Source { key: string; name: string; portalId: number | null }
 export function ImportStatusPage() {
   const { hasPortals } = usePortal();
   const [searchParams] = useSearchParams();
-  // Da Stato sul portale si torna lì; altrimenti alle pratiche
+  // Da Pratiche dal portale si torna lì; altrimenti alle pratiche
   const fromPortal = searchParams.get('da') === 'portale';
-  const backTo = fromPortal ? '/pratiche/portale' : '/pratiche';
+  const backTo = fromPortal ? '/portali/pratiche' : '/pratiche';
   const backLabel = fromPortal ? tr('Torna allo stato sul portale') : tr('Torna alle pratiche');
   const [sources, setSources] = useState<Source[] | null>(null);
   const [loadErr, setLoadErr] = useState('');
@@ -131,7 +131,7 @@ function PortalFile({ portalId, importing, setImporting }: { portalId: number; i
       {Boolean(result?.toCheck) && (
         <Notice tone="warning" role="status">
           {tr('Da controllare: {{n}}. Possono essere pratiche già in archivio con il codice di un altro agente.', { n: result!.toCheck! })}{' '}
-          <Link to="/pratiche/portale?gruppo=controllo" className="font-semibold underline">{tr('Stato sul portale')}</Link>
+          <Link to="/portali/pratiche?gruppo=controllo" className="font-semibold underline">{tr('Pratiche dal portale')}</Link>
         </Notice>
       )}
     </>

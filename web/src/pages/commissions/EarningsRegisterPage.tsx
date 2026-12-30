@@ -469,7 +469,7 @@ function StatementsSection({
                       <span>{tr('Da fatturare')}: <strong className="text-slate-800">{fmtEuro(row.toInvoiceAmount)}</strong></span>
                       <span>{tr('In lavorazione')}: <strong className="text-slate-800">{fmtEuro(row.inProgressAmount)}</strong></span>
                       <span>{tr('Storni')}: <strong className="text-rose-700">{fmtEuro(row.reversedAmount)}</strong></span>
-                      {row.koAmount > 0 && <span>{tr('Non maturate (KO)')}: <strong className="text-slate-800">{fmtEuro(row.koAmount)}</strong></span>}
+                      {row.koAmount > 0 && <span>{tr('Perse per KO')}: <strong className="text-slate-800">{fmtEuro(row.koAmount)}</strong></span>}
                     </div>
                     {row.explainingContracts.length === 0 ? (
                       <p className="text-muted">{tr('Nessuna pratica collegata a questo trimestre.')}</p>

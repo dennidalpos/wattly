@@ -8,12 +8,12 @@ import { originDetail, originName, type ScopeChoice } from '../../context/ScopeC
 import { agencyPage } from '../../lib/affiliations';
 import { tr } from '../../i18n';
 import { useLoaded, type Figures } from '../affiliations/data';
-import { FIGURE_COLUMNS, FiguresRow } from '../affiliations/shared';
+import { FIGURE_COLUMNS } from '../affiliations/shared';
 
 interface SupplierPart { name: string; figures: Figures }
 /** `id` null: pratiche e righe del portale senza un mandato dell'agente. */
 interface MandatePart { id: number | null; label: string | null; userName: string | null; agentCode: string | null; figures: Figures; suppliers: SupplierPart[] }
-interface Summary { total: Figures; affiliations: Array<ScopeChoice & { figures: Figures; mandates: MandatePart[] }> }
+interface Summary { affiliations: Array<ScopeChoice & { figures: Figures; mandates: MandatePart[] }> }
 
 interface Row { key: string; level: 0 | 1 | 2; name: string; detail: string; to?: string; figures: Figures; parts: Row[] }
 
@@ -44,9 +44,9 @@ function rowsOf(data: Summary): Row[] {
 const FIGURES = FIGURE_COLUMNS.map(({ sortValue: _sortValue, ...c }) => c);
 const INDENT = ['', 'pl-6', 'pl-12'];
 
-/** Provvigioni → Riepilogo: le cifre di Importi divise per agenzia, mandato e fornitore. Ogni riga è la somma di quelle che contiene. */
-export function SummaryPage() {
-  const { data, error, load } = useLoaded<Summary>('/api/dashboard');
+/** In Provvigioni → Riepilogo: le cifre dei totali divise per agenzia, mandato e fornitore. Ogni riga è la somma di quelle che contiene. */
+export function AgencyBreakdown() {
+  const { data, error, load } = useLoaded<Summary>('/api/dashboard', 'all');
   // Le agenzie nascono aperte sui mandati, i mandati chiusi: si ricorda solo ciò che è stato cambiato
   const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
   const tree = useMemo(() => (data ? rowsOf(data) : []), [data]);
@@ -83,11 +83,9 @@ export function SummaryPage() {
   if (error && !data) return <LoadError message={error} onRetry={load} />;
   if (!data) return <PageSkeleton />;
   return (
-    <div className="space-y-5">
-      <FiguresRow figures={data.total} />
       <section className={`${cardClass} overflow-hidden`}>
         <CardHeader title={tr('Per agenzia, mandato e fornitore')}
-          info={tr('Le stesse cifre di Importi. Ogni riga è la somma di quelle che contiene.')}
+          info={tr('Le stesse cifre dei totali. Ogni riga è la somma di quelle che contiene.')}
           actions={tree.length > 0 && (
             <>
               {inside.length > 0 && <Button onClick={() => showAll(!allOpen)}>{allOpen ? tr('Chiudi tutto') : tr('Apri tutto')}</Button>}
@@ -97,6 +95,5 @@ export function SummaryPage() {
         <DataTable table={table} scroll={false} selectable={false} caption={tr('Per agenzia, mandato e fornitore')} rowClassName={(r) => (r.level === 0 ? 'bg-slate-50' : '')}
           empty={<EmptyState title={tr('Ancora nessuna provvigione')} description={tr('Arrivano dalle pratiche e dai mandati che inserisci.')} />} />
       </section>
-    </div>
   );
 }

@@ -380,7 +380,7 @@ export function ProfileBackupSection() {
                 {mode === 'create' && (
                   <div className="grid sm:grid-cols-2 gap-3 pl-5 max-w-xl">
                     <p className="sm:col-span-2 text-muted">{tr('Ruolo: {{role}}. Si cambia in Impostazioni → Utenti → Elenco degli utenti.', { role: preview.newRole })}</p>
-                    <Field label={tr('Username del nuovo utente')} error={err?.field === 'newUsername' && err.text}>
+                    <Field label={tr('Nome utente del nuovo utente')} error={err?.field === 'newUsername' && err.text}>
                       <Input required value={newUsername} onChange={(e) => setNewUsername(e.target.value)} />
                     </Field>
                     <Field label={tr('Password provvisoria')} error={err?.field === 'newPassword' && err.text}>

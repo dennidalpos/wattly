@@ -19,6 +19,8 @@ const addresses = [...new Set([...map.matchAll(/\bto: '([^']+)'/g)].map((m) => m
 const fixed = addresses.filter((a) => !a.includes(':'));
 /** Parti di una pagina con un indirizzo loro: i riquadri di Impostazioni (`#nome`) e le pagine divise in due. */
 const links = [...map.matchAll(/\blink: '([^']+)'/g)].map((m) => m[1]);
+/** Indirizzi fino alla 1.6.0: chi li ha salvati arriva alla pagina che li ha sostituiti. */
+const moved = [...map.matchAll(/from: '([^']+)', into: '([^']+)'/g)].map((m) => ({ from: m[1], into: m[2] }));
 /** Indirizzi senza una pagina loro: aprono la prima che l'utente può vedere. */
 const OPEN_FIRST = ['/impostazioni'];
 const CLIENT_TABS = [...read('web', 'src', 'pages', 'ClientDetailPage.tsx').match(/const TABS = \[(.*?)\]/)![1].matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
@@ -53,15 +55,20 @@ const ROOTS = new RegExp(`^/(${[...new Set([...fixed.map((a) => a.split('/')[1])
 
 test('elenco: gli indirizzi della mappa del sito, senza doppioni', () => {
   assert.ok(fixed.length > 22, `indirizzi trovati: ${fixed.length}`);
-  assert.deepEqual(CLIENT_TABS, ['anagrafica', 'utenze', 'pratiche', 'cronologia', 'allegati']);
+  assert.deepEqual(CLIENT_TABS, ['anagrafica', 'utenze', 'pratiche', 'allegati', 'cronologia']);
   assert.deepEqual(AGENCY_TABS, ['accesso', 'provvigioni', 'regole', 'documenti']);
-  const chosen = ['/', '/clienti', '/clienti/mappa', '/clienti/da-sistemare', '/pratiche', '/pratiche/scadenze', '/pratiche/portale', '/provvigioni', '/provvigioni/riepilogo', '/provvigioni/piani',
-    '/offerte', '/offerte/verifica', '/offerte/moduli', '/fornitori', '/fornitori/agenzie', '/fornitori/mandati', '/fornitori/accessi',
+  const chosen = ['/', '/clienti', '/clienti/mappa', '/clienti/da-sistemare', '/pratiche', '/pratiche/scadenze', '/pratiche/verifica', '/pratiche/moduli', '/provvigioni', '/provvigioni/compensi', '/provvigioni/piani',
+    '/offerte', '/fornitori', '/fornitori/agenzie', '/fornitori/mandati', '/portali/pratiche', '/portali/accessi',
     ...['profilo', 'azienda', 'utenti', 'dati', 'moduli', 'informazioni'].map((p) => `/impostazioni/${p}`)];
   assert.deepEqual(chosen.filter((a) => !fixed.includes(a)), []);
-  assert.deepEqual(['/affiliazioni', '/da-sanare', '/mappa', '/pratiche/contratti', '/mandati/portali', '/strumenti/importa', '/fornitori/regole', '/fornitori/agenzie/cifre', '/impostazioni/profilo/preferenze', '/impostazioni/azienda/modelli', '/impostazioni/azienda/avvisi',
+  assert.deepEqual(['/affiliazioni', '/da-sanare', '/mappa', '/pratiche/contratti', ...moved.map((m) => m.from), '/mandati/portali', '/strumenti/importa', '/fornitori/regole', '/fornitori/agenzie/cifre', '/impostazioni/profilo/preferenze', '/impostazioni/azienda/modelli', '/impostazioni/azienda/avvisi',
     '/impostazioni/utenti/ruoli', '/impostazioni/utenti/passaggio?da=1', ...['copie', 'importa', 'stati', 'esporta', 'registro'].map((p) => `/impostazioni/dati/${p}`), '/impostazioni/informazioni/riferimenti#ripensamento',
     '/impostazioni/dati#stati', '/impostazioni/dati#esporta', '/impostazioni/dati#importa', '/impostazioni/dati#sparito'].filter(exists), [], 'gli indirizzi vecchi non ci sono');
+});
+
+test('indirizzi spostati: portano a una pagina dell\'elenco', () => {
+  assert.equal(moved.length, 5);
+  assert.deepEqual(moved.filter((m) => !fixed.includes(m.into) || fixed.includes(m.from)), []);
 });
 
 test('parti di una pagina, trovate dalla ricerca: il collegamento porta a una pagina dell\'elenco', () => {
@@ -108,9 +115,11 @@ test('ogni collegamento scritto dal server, email comprese, porta a un indirizzo
 
 test('pagina iniziale salvata: la migrazione 26 la porta a un indirizzo dell\'elenco, e quelle non toccate ci sono ancora', () => {
   const moves = [...read('server', 'src', 'db', 'versions.ts').matchAll(/\['(\/[^']+)', '(\/[^']+)'\]/g)];
+  // La migrazione resta com'era: un indirizzo spostato dopo lo segue l'interfaccia
+  const lives = (a: string) => fixed.includes(moved.find((m) => m.from === a)?.into ?? a);
   assert.ok(moves.length >= 6, `spostamenti: ${moves.length}`);
-  assert.deepEqual(moves.filter((m) => !fixed.includes(m[2]) || fixed.includes(m[1])).map((m) => m[0]), []);
+  assert.deepEqual(moves.filter((m) => !lives(m[2]) || fixed.includes(m[1])).map((m) => m[0]), []);
   // Le scelte offerte fino alla 1.5
   const before = ['/', '/clienti', '/affiliazioni', '/da-sanare', '/pratiche/portale', '/pratiche/scadenze', '/pratiche/contratti', '/pratiche/riepilogo', '/provvigioni/importi', '/offerte/modulistica'];
-  assert.deepEqual(before.filter((a) => !fixed.includes(a) && !moves.some((m) => m[1] === a)), []);
+  assert.deepEqual(before.filter((a) => !lives(a) && !moves.some((m) => m[1] === a)), []);
 });

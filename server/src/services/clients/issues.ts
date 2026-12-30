@@ -1,4 +1,4 @@
-/** Raccoglie le segnalazioni di "Da sistemare" per i clienti che l'utente può vedere (regole in shared/src/issues.ts). */
+/** Raccoglie le segnalazioni di "Da completare" per i clienti che l'utente può vedere (regole in shared/src/issues.ts). */
 import { clientIssues, contractIssues, ID_COPY_CATEGORIES, issueKey, mapIssues, SIGNED_CATEGORIES, supplyIssues, type Issue, type IssueArea, type IssueCode, type IssueLevel } from '../../../../shared/src/issues.js';
 import { findComuneByBelfiore, provincesOfComune } from '../../../../shared/src/comuni-belfiore.js';
 import { sqlite } from '../../db/connection.js';

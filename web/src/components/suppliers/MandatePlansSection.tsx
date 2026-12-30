@@ -21,7 +21,8 @@ interface ManualPlan {
 interface ManualMandate { id: number; label: string; code: string | null; affiliation: string; userName: string | null; status: string; suppliers: Array<{ id: number; name: string }>; anySupplier: boolean }
 /** Scelte in cima a Piani: vuote = tutte. */
 export interface PlansFilter { agency: string; mandate: string }
-export interface ManualPlansData { plans: ManualPlan[]; mandates: ManualMandate[] }
+/** `suspended`: importi scritti a mano per mandati che ora leggono dal portale. Restano salvi, ma non si usano. */
+export interface ManualPlansData { plans: ManualPlan[]; suspended: ManualPlan[]; mandates: ManualMandate[] }
 
 interface PlanForm {
   id: number | null; mandateId: string; supplierId: string; clientType: string; commodity: string; offerName: string; level: string;
@@ -320,6 +321,23 @@ export function MandatePlansSection({ data, filter, onChanged }: { data: ManualP
           )}
         </SidePanel>
       </div>
+    </section>
+  );
+}
+
+/** Importi scritti a mano che adesso non valgono, da leggere soltanto: chi li ha scritti sa che ci sono ancora e perché non si usano. */
+export function SuspendedPlans({ plans, filter }: { plans: ManualPlan[]; filter: PlansFilter }) {
+  const canAll = can(useAuth().user, 'mandates.manage');
+  const rows = useMemo(() => plans.filter((p) => (!filter.agency || p.affiliation === filter.agency) && (!filter.mandate || String(p.mandateId) === filter.mandate)), [plans, filter]);
+  const columns = useMemo(() => manualPlanColumns(canAll), [canAll]);
+  const table = useDataTable({ rows, columns, rowKey: (p) => p.id, persistKey: 'mandate-plans-suspended', defaultSort: { key: 'supplier' } });
+  if (rows.length === 0) return null;
+  const title = tr('Piani scritti a mano, sospesi');
+  return (
+    <section className={cardClass}>
+      <CardHeader title={title} />
+      <p className="px-4 pt-3 text-xs text-slate-700">{tr('Questi mandati leggono i piani dal portale, quindi gli importi scritti a mano non si usano. Restano salvi e tornano a valere se il mandato smette di leggere dal portale.')}</p>
+      <div className="overflow-x-auto"><DataTable table={table} caption={title} /></div>
     </section>
   );
 }

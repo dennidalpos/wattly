@@ -82,13 +82,13 @@ try {
   check((await contract({ supplyPointId: pdr, commodity: 'DUAL' })).status === 201, 'pratica dual su un PDR: ammessa');
   let k = (await contract({ supplyPointId: pod, commodity: 'LUCE', activationDate: '2026-01-31', durationMonths: 1 })).body.contract;
   check(k.expiryDate === '2026-02-28', 'scadenza a fine mese', k.expiryDate);
-  // Data firma lasciata vuota nel modulo: resta vuota, si vede in Da sistemare, elenco ed export la accettano
+  // Data firma lasciata vuota nel modulo: resta vuota, si vede in Da completare, elenco ed export la accettano
   let since = localDay();
   const unsigned = (await contract({ supplyPointId: pod, commodity: 'LUCE', offerName: 'Senza firma', signDate: '' })).body.contract;
   check(unsigned.signDate === null, 'data firma vuota: resta vuota', unsigned.signDate);
   check(isToday((await contract({ commodity: 'LUCE' })).body.contract.signDate, since), 'data firma non mandata: oggi');
   const noSign = (await A.call('GET', `/api/issues?clientId=${p.id}`)).body.issues.find((x) => x.code === 'dataFirma');
-  check(noSign?.refs.length === 1 && noSign.refs[0] === unsigned.id, 'data firma vuota: in Da sistemare', JSON.stringify(noSign));
+  check(noSign?.refs.length === 1 && noSign.refs[0] === unsigned.id, 'data firma vuota: in Da completare', JSON.stringify(noSign));
   const card = (await A.call('GET', `/api/clients/${p.id}`)).body;
   check(isToday(card.timeline.find((x) => x.contractId === unsigned.id)?.eventDate, since), 'data firma vuota: in cronologia il giorno di inserimento');
   check((await A.call('GET', '/api/contracts')).body.contracts.find((x) => x.id === unsigned.id)?.signDate === null, 'data firma vuota: in elenco');

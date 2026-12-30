@@ -76,9 +76,9 @@ export function ScopeMenu() {
 }
 
 /** Pagine in cui la scelta filtra i dati. */
-const SCOPED = ['/', '/clienti/da-sistemare', '/pratiche', '/pratiche/scadenze', '/pratiche/portale', '/provvigioni/riepilogo', '/offerte'];
+const SCOPED = ['/', '/clienti/da-sistemare', '/pratiche', '/pratiche/scadenze', '/portali/pratiche', '/offerte'];
 
-/** In cima alle pagine filtrate: cosa si sta vedendo e come tornare a vedere tutto. Agenzie e Importi non seguono la scelta, e lo dicono. */
+/** In cima alle pagine filtrate: cosa si sta vedendo e come tornare a vedere tutto. Agenzie e Provvigioni non seguono la scelta, e lo dicono. */
 export function ScopeNotice({ pathname }: { pathname: string }) {
   const { scope } = useScope();
   const total = pathname === '/provvigioni';

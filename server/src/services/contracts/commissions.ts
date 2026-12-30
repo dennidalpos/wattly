@@ -3,6 +3,12 @@ import { contractOrigin, portalRowFilter, portalRowMandate, portalRowOrigin, typ
 import { visiblePortal } from '../modules/module-scope.js';
 import { localDay } from '../../../../shared/src/local-day.js';
 
+/** Il portale da cui arriva una pratica; NULL se è stata inserita in Wattly. */
+export const contractPortal = (c: string) => `(SELECT pc.portal_id FROM portal_contracts pc WHERE pc.contract_id = ${c}.id ORDER BY pc.last_seen_at DESC, pc.id DESC LIMIT 1)`;
+
+/** Il suo nome; NULL anche se il portale non è in funzione, perché allora non si nomina. */
+export const contractPortalName = (c: string) => `(SELECT p.name FROM portals p WHERE p.id = ${contractPortal(c)} AND ${visiblePortal('p')})`;
+
 /** Che cosa fornisce una riga del portale: 'luce', 'gas' o '' se tutte e due o non si sa. Se il tipo non lo dice, decide il codice POD/PDR. */
 const SUPPLY = `CASE
     WHEN LOWER(pc.tipologia) LIKE '%dual%' OR (LOWER(pc.tipologia) LIKE '%gas%' AND (LOWER(pc.tipologia) LIKE '%power%' OR LOWER(pc.tipologia) LIKE '%luce%')) THEN ''
@@ -13,7 +19,7 @@ const SUPPLY = `CASE
 
 /**
  * Le righe del portale con `titolare`, l'agente di cui contano per chi vede tutto, e `conta`, se per lui la riga conta: la stessa regola per
- * gli importi, per Oggi e per Stato sul portale. Sono le prime parti di una WITH, fino a `lette`; `where` (su `pc`) toglie le righe prima della scelta.
+ * gli importi, per Oggi e per Pratiche dal portale. Sono le prime parti di una WITH, fino a `lette`; `where` (su `pc`) toglie le righe prima della scelta.
  */
 export const heldRows = (where = '1=1') => `
   indicate AS (
@@ -44,7 +50,7 @@ export const heldRows = (where = '1=1') => `
 
 /**
  * Vero se una riga di `lette` è una KO da gestire: firmata negli ultimi 120 giorni o cambiata negli ultimi 7, KO o stornata senza pratica (con la
- * pratica, quella è già KO). La stessa regola per Oggi, per il menu e per Stato sul portale, che così danno lo stesso numero. Una pratica conta una
+ * pratica, quella è già KO). La stessa regola per Oggi, per il menu e per Pratiche dal portale, che così danno lo stesso numero. Una pratica conta una
  * volta e un codice sostituito mai; con `agentId` si guardano solo le righe di quell'agente.
  */
 export const koToHandle = (agentId: number | null, t: string) => `((portal_group(${t}.stato) = 'ko' OR (portal_group(${t}.stato) = 'storno' AND ${t}.contract_id IS NULL))
@@ -54,7 +60,7 @@ export const koToHandle = (agentId: number | null, t: string) => `((portal_group
 /**
  * Righe con provvigione: quelle del portale, le pratiche dei mandati senza portale (D5) o di un portale che nessun
  * modulo acceso legge, e quelle senza mandato con un importo scritto a mano.
- * Le usano sia Provvigioni → Importi sia Provvigioni → Riepilogo, che così mostrano le stesse cifre.
+ * Le usano sia i totali sia la divisione per agenzia di Provvigioni → Riepilogo, che così mostrano le stesse cifre.
  * Vale il dato più recente: una pratica aggiornata da file dopo l'ultima lettura delle sue righe del portale conta al
  * loro posto; una senza righe conta anche con il modulo acceso, finché il portale non viene letto di nuovo.
  * Una pratica non si conta mai due volte; le bozze sono escluse, e così le pratiche chiuse o superate mai pagate:
@@ -114,7 +120,7 @@ export const commissionRows = (agentId: number | null) => `
            -- Per uno storno conta il giorno in cui lo stato è cambiato; la data di pagamento è quella di prima
            CASE WHEN gruppo = 'storno' AND NOT resto THEN COALESCE(date(status_changed_at, 'localtime'), data_pagamento) ELSE data_pagamento END as data_pagamento,
            CASE WHEN resto THEN 'pagato' ELSE gruppo END as gruppo, ${portalRowOrigin('cifre')} as origine, contract_id as pratica,
-           CASE WHEN contract_id IS NULL THEN indicata END as da_controllare, fornitura, ${portalRowMandate('cifre')} as mandato
+           CASE WHEN contract_id IS NULL THEN indicata END as da_controllare, fornitura, ${portalRowMandate('cifre')} as mandato, portal_id as da_portale
     FROM cifre JOIN parti ON NOT resto OR (gruppo = 'storno' AND prima > ripreso)
     WHERE ${agentId === null ? 'user_id = titolare' : `user_id = ${Number(agentId)}`} AND NOT sostituita
       AND (contract_id IS NULL OR ((${agentId === null ? '' : `seguita_da <> ${Number(agentId)} OR `}contract_id NOT IN (SELECT id FROM stornate))
@@ -131,7 +137,7 @@ export const commissionRows = (agentId: number | null) => `
                 WHEN c.status = 'KO' THEN 'ko'
                 WHEN c.status = 'PAGATO' OR c.commission_paid > 0 THEN 'pagato'
                 WHEN c.status = 'DA_FATTURARE' THEN 'fatturare'
-                ELSE 'lavorazione' END, ${contractOrigin('c')}, c.id, NULL, '', c.mandate_id
+                ELSE 'lavorazione' END, ${contractOrigin('c')}, c.id, NULL, '', c.mandate_id, ${contractPortal('c')}
     FROM contracts c
     LEFT JOIN stornate s ON s.id = c.id
     JOIN parti ON NOT resto OR s.pagata > s.ripreso
@@ -153,6 +159,38 @@ export const commissionRows = (agentId: number | null) => `
     SELECT * FROM tutte t WHERE da_controllare IS NULL
       OR NOT EXISTS (SELECT 1 FROM con_importo k WHERE k.pratica = t.da_controllare AND (t.fornitura = '' OR k.fornitura IN ('', t.fornitura)))
   )`;
+
+/** Le cifre divise per chi ha portato la pratica: il portale da cui arriva o, senza, chi l'ha inserita in Wattly. */
+export function commissionsBySource(agentId: number | null, scope: Scope = null) {
+  return sqlite
+    .prepare(
+      `${commissionRows(agentId)}
+       SELECT da_portale IS NOT NULL as fromPortal, p.name as portal, COUNT(*) as rows, ROUND(TOTAL(importo) FILTER (WHERE gruppo = 'pagato'), 2) as paid, ROUND(TOTAL(importo) FILTER (WHERE gruppo = 'fatturare'), 2) as toInvoice,
+         ROUND(TOTAL(importo) FILTER (WHERE gruppo = 'lavorazione'), 2) as inProgress, ROUND(TOTAL(importo) FILTER (WHERE gruppo = 'storno'), 2) as reversed
+       FROM righe LEFT JOIN portals p ON p.id = da_portale AND ${visiblePortal('p')} WHERE gruppo IS NOT NULL${commissionFilter(scope)}
+       GROUP BY da_portale ORDER BY fromPortal, p.name`
+    )
+    .all() as unknown as Array<{ fromPortal: number; portal: string | null; rows: number; paid: number; toInvoice: number; inProgress: number; reversed: number }>;
+}
+
+/**
+ * Pratiche con un importo che i totali lasciano fuori: inserite a mano su un mandato il cui portale si legge, e che il portale non ha (ancora) mostrato.
+ * Sono le uniche: bozze e pratiche chiuse mai pagate non aspettano più niente.
+ */
+export function uncountedContracts(agentId: number | null, scope: Scope = null) {
+  return sqlite
+    .prepare(
+      `${commissionRows(agentId)}
+       SELECT c.id, c.client_id as clientId, cl.display_name as clientName, c.supplier_name as supplierName, p.name as portal,
+         ROUND(CASE WHEN c.commission_paid > 0 THEN c.commission_paid ELSE COALESCE(c.commission_expected, 0) END, 2) as amount
+       FROM contracts c JOIN clients cl ON cl.id = c.client_id JOIN agent_mandates m ON m.id = c.mandate_id JOIN agencies a ON a.id = m.agency_id JOIN portals p ON p.id = a.portal_id
+       WHERE ${visiblePortal('p')} AND c.status NOT IN ('BOZZA', 'KO') AND NOT (c.status IN ('CHIUSO', 'SUPERATO') AND COALESCE(c.commission_paid, 0) <= 0)
+         AND (c.commission_paid > 0 OR c.commission_expected > 0)${agentId === null ? '' : ` AND c.assigned_agent_id = ${Number(agentId)}`}${scope ? ` AND ${contractOrigin('c')} = '${scope}'` : ''}
+         AND NOT EXISTS (SELECT 1 FROM portal_contracts pc WHERE pc.contract_id = c.id) AND c.id NOT IN (SELECT pratica FROM tutte WHERE pratica IS NOT NULL)
+       ORDER BY c.sign_date DESC, c.id DESC`
+    )
+    .all() as unknown as Array<{ id: number; clientId: number; clientName: string; supplierName: string; portal: string; amount: number }>;
+}
 
 /** Filtro sulle `righe` per il portale o mandato scelto. */
 export const commissionFilter = (scope: Scope) => (scope ? ` AND origine = '${scope}'` : '');
@@ -200,7 +238,7 @@ function supplierNames(): (written: string | null) => string {
 
 const FIGURES = { pagato: 'paid', fatturare: 'toInvoice', lavorazione: 'inProgress', ko: 'ko', storno: 'reversed' } as const;
 export interface CommissionFigure { amount: number; rows: number }
-/** `contracts`: pratiche in archivio, come in Pratiche → Tutte; gli importi hanno le loro righe, che possono essere anche del solo portale. */
+/** `contracts`: pratiche in archivio, come in Pratiche → Elenco; gli importi hanno le loro righe, che possono essere anche del solo portale. */
 type AffiliationFigures = Record<Exclude<(typeof FIGURES)[keyof typeof FIGURES], 'reversed'>, CommissionFigure>
   & { contracts: number; reversed: CommissionFigure & { last: string | null } };
 interface SupplierFigures { name: string; figures: AffiliationFigures }

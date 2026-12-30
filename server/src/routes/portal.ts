@@ -13,7 +13,7 @@ import { ADDRESS_MISSING, connectorFor, jobOf } from '../services/portals/connec
 import { getAccount, getPortal, lastRun, LINK_ONLY, listPortals, loginSite } from '../services/portals/portal-accounts.js';
 import { nextRunFor, scheduleOf } from '../services/portals/portal-schedule.js';
 import { ensurePortalMandate } from '../services/suppliers/mandates.js';
-import { commissionFilter, commissionRows, heldRows, koToHandle, portalTotals } from '../services/contracts/commissions.js';
+import { commissionFilter, commissionRows, commissionsBySource, heldRows, koToHandle, portalTotals, uncountedContracts } from '../services/contracts/commissions.js';
 import { listedPortalRow, portalHasAccount, portalHasAgency, portalRowAgency, portalRowFilter, portalRowOrigin, scopeOf, viewerOf, visibleClient, visibleContract } from '../services/clients/data-scope.js';
 import { assertPortalVisible, visiblePortal } from '../services/modules/module-scope.js';
 import { portalPlansOf } from '../services/portals/portal-plans.js';
@@ -146,9 +146,9 @@ portalRouter.post('/:portalId/sync', (req, res) => {
   const portalId = Number(req.params.portalId);
   assertPortalVisible(portalId);
   const a = getAccount(req.user!.id, portalId);
-  if (!a) { res.status(400).json({ error: 'Collega prima il tuo account del portale (Fornitori e agenzie → I miei accessi)' }); return; }
+  if (!a) { res.status(400).json({ error: 'Collega prima il tuo account del portale (Portali → Accessi ai portali)' }); return; }
   // Collegamento arrivato da un altro utente: il nome utente è ancora da scrivere
-  if (!a.username) { res.status(400).json({ error: 'Accedi prima al portale con le tue credenziali: in I miei accessi premi Cambia credenziali' }); return; }
+  if (!a.username) { res.status(400).json({ error: 'Accedi prima al portale con le tue credenziali: in Accessi ai portali premi Cambia credenziali' }); return; }
   const password = typeof req.body?.password === 'string' && req.body.password ? String(req.body.password) : undefined;
   if (!a.secret_enc && !password) { res.status(400).json({ error: 'Password del portale richiesta', code: 'PASSWORD_REQUIRED' }); return; }
   const steps = Array.isArray(req.body?.steps) ? req.body.steps : undefined;
@@ -349,7 +349,8 @@ portalRouter.get('/commissions', (req, res) => {
     )
     .all();
   const plans = portalPlansOf(agent && all ? agent : user.id, connectorOf);
-  res.json({ year, totals, byMonth, bySupplier, reversals, unknownStates, plans, portals: portalTotals(all ? agent || null : user.id, chosen) });
+  const whose = all ? agent || null : user.id;
+  res.json({ year, totals, byMonth, bySupplier, reversals, unknownStates, plans, bySource: commissionsBySource(whose, chosen), uncounted: uncountedContracts(whose, chosen), portals: portalTotals(whose, chosen) });
 });
 
 portalRouter.get('/plans/:id/pdf', (req, res, next) => {

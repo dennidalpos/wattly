@@ -16,7 +16,7 @@ import { assertSupplierVisible } from '../services/modules/module-scope.js';
 import { hasRules, rulesFor, rulesLevel } from '../services/suppliers/affiliations.js';
 import { getMandate, resolveContractMandate } from '../services/suppliers/mandates.js';
 import { endingMandates, endingRecordFiles, ruleSourcesInfo, territorialSources } from '../services/suppliers/supplier-info.js';
-import { reversedContracts } from '../services/contracts/commissions.js';
+import { contractPortalName, reversedContracts } from '../services/contracts/commissions.js';
 import { findPlan } from '../services/contracts/mandate-plans.js';
 import { getSettings } from '../services/system/settings.js';
 import { latestBillDate } from '../services/documents/bill-date.js';
@@ -103,7 +103,7 @@ contractsRouter.get('/', (req, res) => {
       `SELECT c.id, c.client_id as clientId, c.supply_point_id as supplyPointId,
               c.assigned_agent_id as assignedAgentId, c.supplier_id as supplierId,
               c.supplier_name as supplierName, c.mandate_channel as mandateChannel, c.mandate_id as mandateId, ${contractOrigin('c')} as origin,
-              EXISTS (SELECT 1 FROM portal_contracts pc WHERE pc.contract_id = c.id) as fromPortal, c.commodity, c.operation_type as operationType, c.offer_name as offerName,
+              EXISTS (SELECT 1 FROM portal_contracts pc WHERE pc.contract_id = c.id) as fromPortal, ${contractPortalName('c')} as portalName, c.commodity, c.operation_type as operationType, c.offer_name as offerName,
               c.cte_code as cteCode, c.price_type as priceType, c.status,
               c.sign_date as signDate, c.portal_upload_date as portalUploadDate,
               c.activation_date as activationDate, c.duration_months as durationMonths,
@@ -275,7 +275,7 @@ contractsRouter.post('/', async (req, res, next) => {
     const mandate = resolveContractMandate(b.mandateId, client.assignedAgentId);
     // Provvigione attesa lasciata vuota: si prende dal piano del mandato, se c'è (D5)
     const typedCommission = b.commissionExpected !== '' && b.commissionExpected != null ? Number(b.commissionExpected) : null;
-    // Data firma lasciata vuota: resta vuota e si vede in Da sistemare; oggi vale solo se il campo non arriva e per scegliere il piano
+    // Data firma lasciata vuota: resta vuota e si vede in Da completare; oggi vale solo se il campo non arriva e per scegliere il piano
     const signDate: string | null = b.signDate === undefined ? localDayOf(now) : b.signDate || null;
     const plan = mandate && typedCommission === null && (b.commissionPaid === '' || b.commissionPaid == null)
       ? findPlan(mandate.id, { supplierId, commodity: b.commodity || 'LUCE', offerName: b.offerName || null, clientType: client.clientType, signDate })

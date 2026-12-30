@@ -76,7 +76,7 @@ const emptySp = (commodity: 'LUCE' | 'GAS' = 'LUCE'): SpDraft => ({
 const hasData = (s: SpDraft) => Object.entries(s).some(([k, v]) => !['commodity', 'mercatoAttuale'].includes(k) && v.trim());
 
 /** Bolletta del gas se le forniture scritte sono solo del gas, altrimenti della luce. */
-const billCategory = (typed: SpDraft[]) => (typed.length && typed.every((s) => s.commodity === 'GAS') ? 'BOLLETTA_GAS' : 'BOLLETTA_LUCE');
+const billCategory = (typed: Array<{ commodity: string }>) => (typed.length && typed.every((s) => s.commodity === 'GAS') ? 'BOLLETTA_GAS' : 'BOLLETTA_LUCE');
 
 function progressText(p: ReadProgress | null): string {
   if (p && p.ahead > 0) return tr('In attesa: documenti da leggere prima di questo: {{ahead}}', { ahead: p.ahead });
@@ -104,7 +104,7 @@ export function NewClientFromDocPage() {
   const [client, setClient] = useState<Record<string, string>>(EMPTY_CLIENT);
   const [conf, setConf] = useState<Record<string, number>>({});
   const [sps, setSps] = useState<SpDraft[]>([]);
-  /** Classificazione obbligatoria scelta prima di importare il documento + testo opzionale per rinomina standard. */
+  /** Tipo di documento con cui si archivia: lo propone la lettura, chi importa lo corregge. Più il testo facoltativo del nome. */
   const [docType, setDocType] = useState('');
   const [customLabel, setCustomLabel] = useState('');
   const [agents, setAgents] = useState<Array<{ id: number; fullName: string; role: string }>>([]);
@@ -170,6 +170,10 @@ export function NewClientFromDocPage() {
         ? s.supplyPoints.map((p) => ({ ...emptySp(p.commodity), code: p.code, ...Object.fromEntries(Object.entries(p.fields).map(([k, v]) => [k, String(v)])) }) as SpDraft)
         : [emptySp()]
     );
+    // Una scansione che non si è potuta leggere non dice che cos'è: il tipo si sceglie prima di salvare
+    const kind = r.analysis?.docKind;
+    const read = kind === 'CARTA_IDENTITA' ? ID_DOC_CATEGORY_OF[s?.client.docTipo ?? ''] || 'CI_FRONTE_RETRO' : s?.supplyPoints.length ? billCategory(s.supplyPoints) : '';
+    if (read) setDocType((chosen) => chosen || read);
   };
   // Lettura lasciata andare avanti da un'altra pagina: tornano il documento, il suo tipo e i dati letti
   useResumedJob(['document-read'], (job) => {
@@ -195,11 +199,6 @@ export function NewClientFromDocPage() {
   });
 
   const onFile = async (f: File | null) => {
-    if (f && !docType) {
-      setErr(tr('Scegli prima il tipo di documento dal menu a tendina.'));
-      setErrField('category');
-      return;
-    }
     if (reading.current) { reading.current.abort(); jobs.stop(); }
     reading.current = null;
     setErr('');
@@ -207,6 +206,7 @@ export function NewClientFromDocPage() {
     setProgress(null);
     setDupId(null);
     setErrField('');
+    setDocType('');
     setFile(f);
     if (!f) { setBusy(false); return; }
     setBusy(true);
@@ -269,11 +269,9 @@ export function NewClientFromDocPage() {
   }, [client]);
 
   const isPriv = client.clientType === 'PRIVATE';
-  /** Categoria con cui si archivia il documento (obbligatoria dal menu a tendina). */
-  const effectiveCategory = () => docType || (res?.analysis?.docKind === 'CARTA_IDENTITA' ? (ID_DOC_CATEGORY_OF[client.docTipo] || 'CI_FRONTE_RETRO') : billCategory(sps.filter(hasData)));
   const askDocType = () => {
     if (!file || docType) return false;
-    setErr(tr('Scegliere prima il tipo di documento dal menu a tendina.'));
+    setErr(tr('Scegli il tipo di documento: serve per archiviarlo.'));
     setErrField('category');
     return true;
   };
@@ -293,7 +291,7 @@ export function NewClientFromDocPage() {
       const fd = new FormData();
       if (file) {
         fd.append('file', file);
-        fd.append('category', effectiveCategory());
+        fd.append('category', docType);
         fd.append('customLabel', customLabel);
         fd.append('renameStandard', '1');
       }
@@ -322,7 +320,7 @@ export function NewClientFromDocPage() {
     try {
       const fd = new FormData();
       fd.append('clientId', String(clientId));
-      fd.append('category', effectiveCategory());
+      fd.append('category', docType);
       fd.append('customLabel', customLabel);
       fd.append('renameStandard', '1');
       fd.append('files', file);
@@ -352,7 +350,7 @@ export function NewClientFromDocPage() {
           placeholder={opts.ex}
           value={val}
           onChange={(e) => setC(k, e.target.value)}
-          className={errField === k ? fieldErrorClass : hasBadge ? fieldToneClass(val, isValid, { required: opts.required }) : (conf[k] !== undefined && val ? 'border-emerald-300 bg-emerald-50/40' : '')}
+          className={errField === k ? fieldErrorClass : hasBadge ? fieldToneClass(val, isValid) : (conf[k] !== undefined && val ? 'border-emerald-300 bg-emerald-50/40' : '')}
           aria-invalid={opts.bad || errField === k || undefined}
         />
       </Field>
@@ -381,41 +379,27 @@ export function NewClientFromDocPage() {
         <PageHeader title={tr('Nuovo cliente da bolletta')} info={tr('I dati letti dal documento riempiono il modulo: controllali e salva. Con foto e scansioni qualche carattere può essere sbagliato.')} />
       </div>
 
-      <div className={`${cardClass} p-4`}>
-        <DocumentClassifyFields
-          category={docType}
-          onCategoryChange={(v) => { setDocType(v); if (errField === 'category') { setErrField(''); setErr(''); } }}
-          customLabel={customLabel}
-          onCustomLabelChange={setCustomLabel}
-          sampleFilename={file?.name || 'documento.pdf'}
-          errorText={errField === 'category' && err}
-          compact
-        />
-      </div>
-
-      <label
-        className={`flex flex-col items-center justify-center gap-2 p-6 rounded-lg border-2 border-dashed ${
-          docType
-            ? 'border-brand bg-white hover:bg-sky-50 cursor-pointer'
-            : 'border-slate-300 bg-slate-100 text-muted cursor-not-allowed'
-        }`}
-        onClick={(e) => {
-          if (!docType) {
-            e.preventDefault();
-            setErr(tr('Scegli prima il tipo di documento dal menu a tendina.'));
-            setErrField('category');
-          }
-        }}
-      >
-        {busy && !res ? <Loader2 className="w-6 h-6 text-sky-700 animate-spin" /> : <FileUp className={`w-6 h-6 ${docType ? 'text-sky-700' : 'text-muted'}`} />}
-        <span className={`font-semibold ${docType ? 'text-brand-strong' : 'text-slate-600'}`}>{file ? file.name : tr('Scegli la bolletta (PDF) o la foto del documento')}</span>
-        <span className="text-muted" aria-live="polite">
-          {!docType
-            ? tr('Seleziona prima il tipo di documento qui sopra per abilitare l\'importazione.')
-            : busy && !res ? progressText(progress) : tr('PDF, JPG, PNG, HEIC, BMP fino a 25 MB')}
-        </span>
-        <input type="file" disabled={!docType} accept=".pdf,.jpg,.jpeg,.png,.heic,.bmp,.webp" className="hidden" onChange={(e) => onFile(e.target.files?.[0] || null)} />
+      <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-lg border-2 border-dashed border-brand bg-white hover:bg-sky-50 cursor-pointer">
+        {busy && !res ? <Loader2 className="w-6 h-6 text-sky-700 animate-spin" /> : <FileUp className="w-6 h-6 text-sky-700" />}
+        <span className="font-semibold text-brand-strong">{file ? file.name : tr('Scegli la bolletta (PDF) o la foto del documento')}</span>
+        <span className="text-muted" aria-live="polite">{busy && !res ? progressText(progress) : tr('PDF, JPG, PNG, HEIC, BMP fino a 25 MB')}</span>
+        <input type="file" accept=".pdf,.jpg,.jpeg,.png,.heic,.bmp,.webp" className="hidden" onChange={(e) => onFile(e.target.files?.[0] || null)} />
       </label>
+
+      {/* Il tipo lo propone la lettura: compare insieme ai dati, da confermare o correggere */}
+      {file && !busy && (
+        <div className={`${cardClass} p-4`}>
+          <DocumentClassifyFields
+            category={docType}
+            onCategoryChange={(v) => { setDocType(v); if (errField === 'category') { setErrField(''); setErr(''); } }}
+            customLabel={customLabel}
+            onCustomLabelChange={setCustomLabel}
+            sampleFilename={file?.name || 'documento.pdf'}
+            errorText={errField === 'category' && err}
+            compact
+          />
+        </div>
+      )}
 
       {err && (
         <Notice ref={errRef} tone="error" className="flex flex-wrap items-center gap-x-3 gap-y-1.5">

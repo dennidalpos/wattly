@@ -17,7 +17,7 @@ const PAGES: Partial<Record<JobInfo['kind'], { to: string; resume?: boolean }>> 
   'profile-import': { to: '/impostazioni/dati#copie', resume: true },
   'table-import': { to: '/clienti/importa', resume: true },
   'status-import': { to: '/pratiche/aggiorna-da-file', resume: true },
-  'portal-file': { to: '/pratiche/portale' },
+  'portal-file': { to: '/portali/pratiche' },
   'document-read': { to: '/clienti/nuovo-da-documento', resume: true }
 };
 /** Numeri dell'esito, nell'ordine in cui si leggono; gli altri non si mostrano. */

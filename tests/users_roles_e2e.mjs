@@ -341,7 +341,7 @@ try {
   check(r.body.portalAccounts === 1 && moved2.account.user_id === to.id && moved2.account.last_sync_at === day && moved2.rows === '1,1', 'passaggio con mandati: collegamento, righe e piani passano', JSON.stringify(moved2));
   check(moved2.account.username === '' && moved2.account.secret_enc === null && moved2.account.auto_sync === 0, 'passaggio con mandati: nome utente e password del portale non passano', JSON.stringify(moved2.account));
   const link = (await to.call('GET', '/api/portal')).body.portals?.find((x) => x.id === portalId)?.account;
-  check(link?.hasSavedPassword === false && /arriva da un altro utente, senza password/.test(link.lastError), '  e chi lo riceve lo legge in I miei accessi', JSON.stringify(link));
+  check(link?.hasSavedPassword === false && /arriva da un altro utente, senza password/.test(link.lastError), '  e chi lo riceve lo legge in Accessi ai portali', JSON.stringify(link));
 
   // Salvataggio di un ruolo non riuscito a metà: nome, permessi e profili restano tutti com'erano
   const half = (await newRole('Intero', ['clients.all', 'backup.manage'])).id;
@@ -372,7 +372,7 @@ try {
   r = await A.call('PUT', `/api/roles/${half}`, { name: 'Cambiato intero', permissions: ['audit.view'] });
   check(r.status === 200 && r.body.role.name === 'Cambiato intero' && r.body.role.permissions.join() === 'audit.view', 'ruolo salvato tutto insieme', seen(r));
 
-  // KO del portale: Oggi, il menu e Stato sul portale aperto da lì danno lo stesso numero
+  // KO del portale: Oggi, il menu e Pratiche dal portale aperto da lì danno lo stesso numero
   const people = [];
   for (const username of ['ko.prima', 'ko.adesso']) {
     const { user } = (await A.call('POST', '/api/users', { username, password: 'Provvisoria1', fullName: `Prova ${username}`, roleId: role('agent').id, profileUnlocked: true })).body;
@@ -407,7 +407,7 @@ try {
   sql(`INSERT INTO agencies (name, portal_id, created_at, updated_at) VALUES ('Agenzia Passaggio', ${portalId}, 'x', 'x')`);
   sql(`INSERT OR IGNORE INTO portal_accounts (user_id, portal_id, username, secret_enc, created_at, updated_at) VALUES (${agent.id}, ${portalId}, 'ko', 'x', 'x', 'x')`);
   const ofAgent = await numbers(agent.s);
-  check([ofAgent.today, ofAgent.menu, ofAgent.page, ofAgent.chip].join() === '4,4,4,4' && ofAgent.onPortal && ofAgent.codes === 'cambiata,con-pratica,firmata,stornata', 'KO, agente: stesso numero in Oggi, nel menu e in Stato sul portale; fuori le vecchie e i codici sostituiti', JSON.stringify(ofAgent));
+  check([ofAgent.today, ofAgent.menu, ofAgent.page, ofAgent.chip].join() === '4,4,4,4' && ofAgent.onPortal && ofAgent.codes === 'cambiata,con-pratica,firmata,stornata', 'KO, agente: stesso numero in Oggi, nel menu e in Pratiche dal portale; fuori le vecchie e i codici sostituiti', JSON.stringify(ofAgent));
   const before4 = await numbers(previous.s);
   check([before4.today, before4.menu, before4.page, before4.chip].join() === '1,1,1,1', 'KO, agente di prima: la sua riga', JSON.stringify(before4));
   const everyone = await numbers(A);

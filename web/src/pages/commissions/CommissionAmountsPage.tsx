@@ -10,7 +10,9 @@ import { CardHeader, cardClass, DataTable, TableExport, EmptyState, LoadError, N
 import { fmtDate, fmtEuro } from '../../lib/format';
 import { locale, tr } from '../../i18n';
 import { REVERSAL_COLUMNS, SUPPLIER_COLUMNS } from './columns';
+import { AgencyBreakdown } from './AgencyBreakdown';
 import { useCommissions } from './data';
+import { SourceSplit } from './SourceSplit';
 
 /** "2026-11" → "nov 2026", nella lingua scelta. */
 const fmtMese = (m: string) => {
@@ -18,7 +20,7 @@ const fmtMese = (m: string) => {
   return y && mm ? new Date(y, mm - 1, 1).toLocaleDateString(locale, { month: 'short', year: 'numeric' }) : m;
 };
 
-/** Provvigioni → Importi: quanto è stato pagato, quanto è da fatturare e quanto è atteso, sempre di tutte le agenzie e di tutti i mandati. */
+/** Provvigioni → Riepilogo: quanto è stato pagato, quanto è da fatturare e quanto è atteso, sempre di tutte le agenzie e di tutti i mandati. */
 export function CommissionAmountsPage() {
   const { data, error, load } = useCommissions('all');
   const { user } = useAuth();
@@ -52,7 +54,7 @@ export function CommissionAmountsPage() {
             <Stat label={tr('Pagate (totale)')} value={fmtEuro(data.totals.pagate)} />
             <Stat label={tr('Da fatturare')} value={fmtEuro(data.totals.daFatturare)} />
             <Stat label={tr('In lavorazione (attese)')} value={fmtEuro(data.totals.inLavorazione)} />
-            <Stat label={tr('Non maturate (KO)')} value={fmtEuro(data.totals.perseKo)} alert={data.totals.perseKo > 0 && 'red'} />
+            <Stat label={tr('Perse per KO')} value={fmtEuro(data.totals.perseKo)} alert={data.totals.perseKo > 0 && 'red'} />
             <Stat label={tr('Storni')} value={fmtEuro(data.totals.storni)} alert={data.totals.storni > 0 && 'red'} />
           </StatRow>
 
@@ -62,6 +64,10 @@ export function CommissionAmountsPage() {
               {data.unknownStates.map((s) => `«${s.stato}» (${s.righe === 1 ? tr('1 riga') : tr('{{n}} righe', { n: s.righe })})`).join(', ')}
             </p>
           )}
+
+          {hasPortals && <SourceSplit data={data} />}
+
+          {data.bySupplier.length > 0 && <AgencyBreakdown />}
 
           {data.portals.map((p) => (
             <section key={p.portale} className={cardClass}>

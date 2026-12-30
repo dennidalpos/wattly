@@ -319,7 +319,7 @@ try {
     check(!mine.includes('PasswordDiProva1') && !mine.includes('log_text'), 'console: nessuna password nella risposta');
 
     const p = await pageOf('mara');
-    await p.goto(`${srv.base}/fornitori/accessi`);
+    await p.goto(`${srv.base}/portali/accessi`);
     const shown = await p.eval("(() => { const e = document.querySelector('.portal-console'); return e && e.innerText.includes('<img src=x') && !e.querySelector('img') && !window.__run && e.checkVisibility(); })()");
     check(shown && await p.eval("!!__t.button('Copia log')"), 'console: l\'ultima esecuzione si vede, come testo, e si copia');
     const colors = [];
@@ -327,7 +327,7 @@ try {
     check(new Set(colors).size === 1, 'console: stessi colori in ogni tema', colors.join(' / '));
 
     const r = await pageOf('corre');
-    await r.goto(`${srv.base}/fornitori/accessi`);
+    await r.goto(`${srv.base}/portali/accessi`);
     const line = "Number(document.querySelector('.portal-console').innerText.match(/riga (\\d+)\\s*$/)[1])";
     const gap = "(() => { const e = document.querySelector('.portal-console'); return e.scrollHeight - e.scrollTop - e.clientHeight; })()";
     const first = await r.eval(line);
@@ -342,7 +342,7 @@ try {
 
   await part('PDF generato con «Aggiorna scheda cliente»', async () => {
     const p = await pageOf('admin');
-    await p.goto(`${srv.base}/offerte/moduli?modulo=scheda&clientId=${client.id}`);
+    await p.goto(`${srv.base}/pratiche/moduli?modulo=scheda&clientId=${client.id}`);
     const saved = async () => { const x = (await A.call('GET', `/api/clients/${client.id}`)).body.client; return `${x.modalitaContatto} ${x.rinunciaRipensamento}`; };
     const asked = "__t.text().includes('Il modulo e la scheda del cliente scelto non dicono la stessa cosa')";
     const generate = async (what) => {

@@ -43,6 +43,12 @@ export function PreferencesPage() {
         <CardHeader level={3} title={tr('Aspetto')} info={tr('Valgono solo per te, su ogni PC da cui entri, e si salvano appena le scegli.')} />
         <div className="p-4 space-y-4">
           <LookControls />
+          <Field label={tr('Voci del menu laterale')} hint={tr('Collassate: si vedono solo i titoli, e si apre la sezione in cui ti trovi. Espanse: tutte le voci sempre in vista.')} className="max-w-xs">
+            <Select value={p.navExpanded ? 'espanse' : 'collassate'} onChange={(e) => p.setNavExpanded(e.target.value === 'espanse')}>
+              <option value="collassate">{tr('Collassate')}</option>
+              <option value="espanse">{tr('Espanse')}</option>
+            </Select>
+          </Field>
           <Checkbox checked={p.navMini} onChange={(e) => p.setNavMini(e.target.checked)} className="items-start text-xs max-md:hidden">
             <span>
               <span className="font-semibold text-slate-800">{tr('Menu laterale a icone')}</span>

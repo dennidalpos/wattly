@@ -94,7 +94,7 @@ function PortalPanel({ p, agencies, onClose, onSaved }: { p: PortalAdmin; agenci
         }
       }
       markSaved();
-      toast.success(r.passwordsRemoved ? tr('Portale salvato. Password cancellate: {{n}}. Gli agenti le riscrivono in I miei accessi.', { n: r.passwordsRemoved }) : tr('Portale salvato.'));
+      toast.success(r.passwordsRemoved ? tr('Portale salvato. Password cancellate: {{n}}. Gli agenti le riscrivono in Accessi ai portali.', { n: r.passwordsRemoved }) : tr('Portale salvato.'));
       onSaved();
       onClose();
     } catch (e2) { setErr(fieldErrorOf(e2)); } finally { setBusy(false); }
@@ -117,7 +117,7 @@ function PortalPanel({ p, agencies, onClose, onSaved }: { p: PortalAdmin; agenci
       <form id="portal-form" onSubmit={save} className="space-y-4 text-xs">
         <Field label={tr('Nome del portale')} error={errOf('name')}><Input required placeholder={tr('Es. CRM Agenzia')} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <Field label={tr('Indirizzo del portale')} error={errOf('baseUrl')}><Input required placeholder={tr('Es. https://crm.example.com')} value={f.baseUrl} onChange={(e) => setF({ ...f, baseUrl: e.target.value })} /></Field>
-        {newSite && <Notice tone="warning">{tr('Con un altro sito le password salvate dagli agenti si cancellano: ognuno riscrive la sua in I miei accessi.')}</Notice>}
+        {newSite && <Notice tone="warning">{tr('Con un altro sito le password salvate dagli agenti si cancellano: ognuno riscrive la sua in Accessi ai portali.')}</Notice>}
         <fieldset className="space-y-2">
           <legend className="font-semibold text-slate-600 mb-1">{tr('Aggiornamento automatico')}</legend>
           <div className="flex flex-wrap items-center gap-3">

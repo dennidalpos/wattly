@@ -1,14 +1,14 @@
 import React, { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { UserInfo } from './api/client';
-import { createBrowserRouter, Link, RouterProvider, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { createBrowserRouter, Link, Navigate, RouterProvider, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronDown, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { AuthProvider, roleLabel, START_DONE_KEY, useAuth } from './context/AuthContext';
 import { PortalProvider } from './context/PortalContext';
 import { JobsProvider } from './context/JobsContext';
 import { PreferencesProvider, usePreferencesReady, usePreferencesSynced } from './context/PreferencesContext';
 import { clearLook, useApplyUiPrefs, useUiPrefs, WIDTH_CLASS } from './lib/ui-prefs';
-import { sideMenu, toggleClosed } from './lib/side-menu';
-import { SINGLE_PAGES, useSiteMap, type SiteSection } from './lib/site-map';
+import { sideMenu, toggleSection } from './lib/side-menu';
+import { MOVED, movedTo, SINGLE_PAGES, useSiteMap, type SiteSection } from './lib/site-map';
 import { OrgLogo } from './components/layout/OrgLogo';
 import { FirstSetupPage } from './pages/FirstSetupPage';
 import { LoginPage } from './pages/LoginPage';
@@ -29,7 +29,7 @@ import { GlobalSearch, useSearchShortcut, type PageLink } from './components/lay
 import { AgentViewNotice, AgentViewProvider, useAgentView } from './context/AgentViewContext';
 import { ScopeNotice, ScopeProvider, useScope } from './context/ScopeContext';
 import { NavigationTrailProvider } from './context/NavigationTrailContext';
-import { MenuCount, MenuCountsProvider } from './context/MenuCounts';
+import { MenuCount, MenuCountsProvider, SectionCount } from './context/MenuCounts';
 import { PageSkeleton, ToastProvider, UnsavedChangesProvider, useGuardedLink } from './components/ui';
 import { useIsNarrow } from './components/ui/DataTable';
 import { tr } from './i18n';
@@ -73,13 +73,21 @@ function Frame({ user }: { user: UserInfo }) {
   }, [location.pathname, user.id]);
   const [navOpen, setNavOpen] = useState(false);
   const guardLink = useGuardedLink();
-  const { navMini, setNavMini, navClosed, setNavClosed } = useUiPrefs();
+  const { navMini, setNavMini, navExpanded, navChanged, setNavChanged } = useUiPrefs();
   // Solo icone: su telefono il menu si apre sopra la pagina e resta intero
   const mini = !useIsNarrow() && navMini;
   const [searchOpen, setSearchOpen] = useState(false);
   useSearchShortcut(() => { setNavOpen(false); setSearchOpen(true); });
 
-  const menu = sideMenu(sections, location.pathname, { closed: navClosed, mini });
+  // Collassate: la sezione in cui ci si trova si apre da sola; chiusa a mano, resta chiusa finché non se ne apre un'altra
+  const [folded, setFolded] = useState('');
+  const menu = sideMenu(sections, location.pathname, { expanded: navExpanded, changed: navChanged, folded, mini });
+  const inside = menu.find((s) => s.inside)?.base ?? '';
+  if (folded && folded !== inside) setFolded('');
+  const toggle = (base: string) => {
+    if (navExpanded || base !== inside) setNavChanged(toggleSection(navChanged, base));
+    else setFolded(folded ? '' : base);
+  };
   const firstSteps = { to: '/primi-passi', label: tr('Primi passi') };
   const pages: PageLink[] = [
     ...sections.flatMap((s) => s.pages.filter((t) => !t.hidden).flatMap((t) => [
@@ -124,12 +132,12 @@ function Frame({ user }: { user: UserInfo }) {
                       onClick={(e) => { setNavOpen(false); guardLink(e, s.to); }}
                       className={`${rowClass(s.current)} ${s.entries.length ? 'pr-10' : ''}`}
                     >
-                      <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      {mini ? <span className="relative shrink-0"><Icon className="w-4 h-4" aria-hidden="true" /><SectionCount pages={s.pages} /></span> : <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />}
                       <span className={mini ? 'sr-only' : 'flex-1'}>{s.label}</span>
                       {!mini && s.pages.map((t) => <MenuCount key={t.to} to={t.to} />)}
                     </Link>
                     {s.entries.length > 0 && (
-                      <button type="button" aria-expanded={s.open} aria-controls={list} aria-label={tr('Pagine di {{name}}', { name: s.label })} onClick={() => setNavClosed(toggleClosed(navClosed, s.base))}
+                      <button type="button" aria-expanded={s.open} aria-controls={list} aria-label={tr('Pagine di {{name}}', { name: s.label })} onClick={() => toggle(s.base)}
                         className="absolute inset-y-0 right-0.5 my-auto h-8 w-8 flex items-center justify-center rounded-md text-muted hover:text-slate-900 cursor-pointer">
                         <ChevronDown className={`w-4 h-4 transition-transform ${s.open ? '' : '-rotate-90'}`} aria-hidden="true" />
                       </button>
@@ -173,6 +181,7 @@ function Frame({ user }: { user: UserInfo }) {
                 return [...new Set([s.base, ...s.pages.map((t) => t.to)])].map((to) => <Route key={to} path={to} element={hub} />);
               })}
               {SINGLE_PAGES.map((p) => <Route key={p.to} path={p.to} element={p.element} />)}
+              {MOVED.map((m) => <Route key={m.from} path={m.from} element={<Moved to={m.into} />} />)}
               <Route path="*" element={<PageNotFound />} />
             </Routes>
             </ScopedPages>
@@ -200,6 +209,12 @@ function ScopedPages({ children }: { children: React.ReactNode }) {
   return <><AgentViewNotice pathname={pathname} /><ScopeNotice pathname={pathname} /><React.Fragment key={scope}>{children}</React.Fragment></>;
 }
 
+/** Un indirizzo di prima (preferiti, email, versioni precedenti): stessi filtri, pagina di adesso. */
+function Moved({ to }: { to: string }) {
+  const { search, hash } = useLocation();
+  return <Navigate to={{ pathname: to, search, hash }} replace />;
+}
+
 /** Area del contenuto, larga quanto scelto in Preferenze. */
 function MainArea({ children }: { children: React.ReactNode }) {
   const { width } = useUiPrefs();
@@ -212,7 +227,7 @@ function UiPrefsEffects({ sections }: { sections: SiteSection[] }) {
   const ready = usePreferencesReady();
   const synced = usePreferencesSynced();
   const { startPage } = useUiPrefs();
-  const start = sections.flatMap((s) => s.pages).find((t) => t.to === startPage);
+  const start = sections.flatMap((s) => s.pages).find((t) => t.to === movedTo(startPage));
   const startPending = Boolean(start?.pending);
   const startTo = start && !start.hidden ? start.to : '/';
   const location = useLocation();

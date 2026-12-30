@@ -5,8 +5,8 @@ import { Button, Notice } from '../ui';
 import { tr } from '../../i18n';
 
 /**
- * Gli storni solo sul portale contano tra le pratiche KO, ma né Pratiche → Tutte né il gruppo KO del portale li mostrano:
- * da qui si raggiungono. In Stato sul portale si passa al filtro senza cambiare pagina (`onOpen`).
+ * Gli storni solo sul portale contano tra le pratiche KO, ma né Pratiche → Elenco né il gruppo KO del portale li mostrano:
+ * da qui si raggiungono. In Pratiche dal portale si passa al filtro senza cambiare pagina (`onOpen`).
  */
 export function ReversalNotice({ onOpen }: { onOpen?: () => void }) {
   const n = useMenuCounts()?.koReversals;
@@ -18,7 +18,7 @@ export function ReversalNotice({ onOpen }: { onOpen?: () => void }) {
       {n === 1 ? tr('Tra le pratiche KO c\'è 1 storno solo sul portale.') : tr('Tra le pratiche KO ci sono {{n}} storni solo sul portale.', { n })}{' '}
       {onOpen
         ? <Button variant="link" onClick={onOpen}>{tr('Vedi gli storni')}</Button>
-        : <Link to="/pratiche/portale?gruppo=storno" className="font-semibold underline">{tr('Vedi gli storni')}</Link>}
+        : <Link to="/portali/pratiche?gruppo=storno" className="font-semibold underline">{tr('Vedi gli storni')}</Link>}
     </Notice>
   );
 }

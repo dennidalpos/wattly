@@ -301,7 +301,7 @@ export function ClientsPage() {
     const file = e.target.files?.[0];
     // Azzera il campo così lo stesso file può essere scelto di nuovo.
     e.target.value = '';
-    if (file) void nav('/offerte/moduli?modulo=scheda', { state: { importPdfFile: file } });
+    if (file) void nav('/pratiche/moduli?modulo=scheda', { state: { importPdfFile: file } });
   };
 
   return (
@@ -377,10 +377,10 @@ export function ClientsPage() {
             {newForm.clientType === 'PRIVATE' ? (
               <>
                 <Field label={<>{tr('Cognome')}<ValidationBadge value={newForm.cognome} isValid={Boolean(newForm.cognome.trim())} required /></>}>
-                  <Input placeholder={EXAMPLE.cognome} value={newForm.cognome} onChange={(e) => setNewForm({ ...newForm, cognome: e.target.value.toUpperCase() })} className={fieldToneClass(newForm.cognome, Boolean(newForm.cognome.trim()), { required: true })} />
+                  <Input placeholder={EXAMPLE.cognome} value={newForm.cognome} onChange={(e) => setNewForm({ ...newForm, cognome: e.target.value.toUpperCase() })} className={fieldToneClass(newForm.cognome, Boolean(newForm.cognome.trim()))} />
                 </Field>
                 <Field label={<>{tr('Nome')}<ValidationBadge value={newForm.nome} isValid={Boolean(newForm.nome.trim())} required /></>}>
-                  <Input placeholder={EXAMPLE.nome} value={newForm.nome} onChange={(e) => setNewForm({ ...newForm, nome: e.target.value.toUpperCase() })} className={fieldToneClass(newForm.nome, Boolean(newForm.nome.trim()), { required: true })} />
+                  <Input placeholder={EXAMPLE.nome} value={newForm.nome} onChange={(e) => setNewForm({ ...newForm, nome: e.target.value.toUpperCase() })} className={fieldToneClass(newForm.nome, Boolean(newForm.nome.trim()))} />
                 </Field>
                 <Field className="col-span-2" label={<>{tr('Codice fiscale')}<ValidationBadge value={newForm.codiceFiscale} isValid={validateCF(newForm.codiceFiscale).ok} /></>} error={fieldErr?.field === 'codiceFiscale' && fieldErr.text}>
                   <Input placeholder={EXAMPLE.codiceFiscale} value={newForm.codiceFiscale} onChange={(e) => setNew('codiceFiscale', e.target.value.toUpperCase())} className={`font-mono ${fieldErr?.field === 'codiceFiscale' ? fieldErrorClass : fieldToneClass(newForm.codiceFiscale, validateCF(newForm.codiceFiscale).ok)}`} />
@@ -389,7 +389,7 @@ export function ClientsPage() {
             ) : newForm.clientType === 'CONDOMINIUM' ? (
               <>
                 <Field className="col-span-2" label={<>{tr('Denominazione condominio')}<ValidationBadge value={newForm.ragioneSociale} isValid={Boolean(newForm.ragioneSociale.trim())} required /></>}>
-                  <Input placeholder={EXAMPLE.ragioneSociale} value={newForm.ragioneSociale} onChange={(e) => setNewForm({ ...newForm, ragioneSociale: e.target.value.toUpperCase() })} className={fieldToneClass(newForm.ragioneSociale, Boolean(newForm.ragioneSociale.trim()), { required: true })} />
+                  <Input placeholder={EXAMPLE.ragioneSociale} value={newForm.ragioneSociale} onChange={(e) => setNewForm({ ...newForm, ragioneSociale: e.target.value.toUpperCase() })} className={fieldToneClass(newForm.ragioneSociale, Boolean(newForm.ragioneSociale.trim()))} />
                 </Field>
                 <Field className="col-span-2" label={<>{tr('Codice fiscale condominio')}<ValidationBadge value={newForm.cfAzienda} isValid={(newForm.cfAzienda || '').trim().length === 11 ? validatePIVA(newForm.cfAzienda).ok : validateCF(newForm.cfAzienda).ok} /></>} error={fieldErr?.field === 'cfAzienda' && fieldErr.text}>
                   <Input placeholder={EXAMPLE.cfAzienda} value={newForm.cfAzienda || ''} onChange={(e) => setNew('cfAzienda', e.target.value.toUpperCase())} className={`font-mono ${fieldErr?.field === 'cfAzienda' ? fieldErrorClass : fieldToneClass(newForm.cfAzienda, (newForm.cfAzienda || '').trim().length === 11 ? validatePIVA(newForm.cfAzienda).ok : validateCF(newForm.cfAzienda).ok)}`} />
@@ -398,7 +398,7 @@ export function ClientsPage() {
             ) : (
               <>
                 <Field className="col-span-2" label={<>{tr('Ragione sociale o denominazione')}<ValidationBadge value={newForm.ragioneSociale} isValid={Boolean(newForm.ragioneSociale.trim())} required /></>}>
-                  <Input placeholder={EXAMPLE.ragioneSociale} value={newForm.ragioneSociale} onChange={(e) => setNewForm({ ...newForm, ragioneSociale: e.target.value.toUpperCase() })} className={fieldToneClass(newForm.ragioneSociale, Boolean(newForm.ragioneSociale.trim()), { required: true })} />
+                  <Input placeholder={EXAMPLE.ragioneSociale} value={newForm.ragioneSociale} onChange={(e) => setNewForm({ ...newForm, ragioneSociale: e.target.value.toUpperCase() })} className={fieldToneClass(newForm.ragioneSociale, Boolean(newForm.ragioneSociale.trim()))} />
                 </Field>
                 <Field className="col-span-2" label={<>{tr('Partita IVA')}<ValidationBadge value={newForm.partitaIva} isValid={validatePIVA(newForm.partitaIva).ok} /></>} error={fieldErr?.field === 'partitaIva' && fieldErr.text}>
                   <Input placeholder={EXAMPLE.partitaIva} value={newForm.partitaIva} onChange={(e) => setNew('partitaIva', e.target.value)} className={`font-mono ${fieldErr?.field === 'partitaIva' ? fieldErrorClass : fieldToneClass(newForm.partitaIva, validatePIVA(newForm.partitaIva).ok)}`} />

@@ -41,7 +41,7 @@ export function CommissionsTab({ a }: { a: AffiliationRow }) {
   return (
     <div className="space-y-4">
       <section className={`${cardClass} overflow-hidden`}>
-        <CardHeader title={tr('Provvigioni per fornitore')} actions={<Link to="/provvigioni/riepilogo" onClick={follow} className={buttonClass('secondary', 'sm')}>{tr('Apri Riepilogo')}</Link>} />
+        <CardHeader title={tr('Provvigioni per fornitore')} actions={<Link to="/provvigioni" onClick={follow} className={buttonClass('secondary', 'sm')}>{tr('Apri Riepilogo')}</Link>} />
         <DataTable table={supplierTable} scroll={false} caption={tr('Provvigioni per fornitore')} empty={<div className="p-4 text-xs text-muted">{tr('Nessuna pratica con provvigione.')}</div>} />
       </section>
       {portalPlans.length > 0 && (

@@ -135,7 +135,7 @@ export function MapPage() {
               <summary className="cursor-pointer px-4 py-2.5 font-medium">{tr('Fuori dalla mappa: {{n}}', { n: absent.length + without })}</summary>
               <ul className="border-t border-line divide-y divide-line">
                 {absent.map((p) => <li key={p.key} className="px-4 py-1.5">{p.address} · {p.supplies.map((s, i) => <span key={i}>{i > 0 && ', '}<Link to={`/clienti/${s.clientId}/utenze`} className="text-brand underline">{s.clientName}</Link>{s.inherited && ` (${INHERITED_LABEL[s.inherited]})`}</span>)}</li>)}
-                {without > 0 && <li className="px-4 py-1.5">{tr('Forniture senza comune: {{n}}.', { n: without })} <Link to="/clienti/da-sistemare" className="text-brand underline">{tr('Vedi Da sistemare')}</Link></li>}
+                {without > 0 && <li className="px-4 py-1.5">{tr('Forniture senza comune: {{n}}.', { n: without })} <Link to="/clienti/da-sistemare" className="text-brand underline">{tr('Vedi Da completare')}</Link></li>}
               </ul>
             </details>
           )}

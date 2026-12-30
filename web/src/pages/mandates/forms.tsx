@@ -141,9 +141,9 @@ export function MandatePanel({ m, onClose }: { m: Mandate | null; onClose: () =>
             </div>
           </div>
           {f.kind === 'AGENZIA' ? (
-            <div className="col-span-2 font-semibold text-slate-600">{tr('Agenzia / terzista')}
+            <div className="col-span-2 font-semibold text-slate-600">{tr('Agenzia')}
               <div className="mt-1 flex gap-1">
-                <Select required value={f.agencyId} onChange={(e) => setF({ ...f, agencyId: e.target.value })} aria-label={tr('Agenzia / terzista')}
+                <Select required value={f.agencyId} onChange={(e) => setF({ ...f, agencyId: e.target.value })} aria-label={tr('Agenzia')}
                   aria-invalid={agencyErr ? true : undefined} aria-describedby={agencyErr ? 'mandate-agency-error' : undefined} className={agencyErr ? fieldErrorClass : ''}>
                   <option value="">{tr('— scegli —')}</option>
                   {agencies.filter((a) => a.active || String(a.id) === f.agencyId).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
@@ -276,7 +276,7 @@ export function AgencyPanel({ a, onClose, onSaved }: { a: Agency | null; onClose
       }
     >
       <form id="agency-form" onSubmit={save} className="grid grid-cols-2 gap-3 text-xs">
-        <Field className="col-span-2" label={tr('Ragione sociale agenzia / terzista')} error={err?.field === 'name' && err.text}><Input required placeholder={tr('Es. Agenzia Prova Srl')} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+        <Field className="col-span-2" label={tr('Ragione sociale dell\'agenzia')} error={err?.field === 'name' && err.text}><Input required placeholder={tr('Es. Agenzia Prova Srl')} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <div className="col-span-2">
           <div className="font-semibold text-slate-600 mb-1">{tr('Fornitori offerti dall\'agenzia')}</div>
           <div className="flex flex-wrap gap-1.5">
