@@ -104,7 +104,7 @@ html[data-density='comfortable'] dialog th { padding-top: 0.75rem; padding-botto
 html[data-density='comfortable'] main .divide-y > *,
 html[data-density='comfortable'] dialog .divide-y > *,
 html[data-density='comfortable'] main [role='listitem'] { padding-top: 0.875rem; padding-bottom: 0.875rem; }
-html[data-width='wide'] .page-measure { max-width: 1600px; }
+html[data-width='wide'] .page-measure { max-width: 1920px; }
 html[data-width='full'] .page-measure { max-width: none; }
 
 /* Riquadri a scorrimento interno: barra sottile, visibile, che segue i colori del tema. */

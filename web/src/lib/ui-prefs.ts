@@ -61,8 +61,8 @@ export const TEXT_SIZES: Array<{ value: TextSize; label: string }> = [
 ];
 
 export const WIDTHS: Array<{ value: PageWidth; label: string }> = [
-  { value: 'normal', label: tr('Normale (1152 px)') },
-  { value: 'wide', label: tr('Larga (1600 px)') },
+  { value: 'normal', label: tr('Normale (1440 px)') },
+  { value: 'wide', label: tr('Larga (1920 px)') },
   { value: 'full', label: tr('Tutto lo schermo') }
 ];
 
@@ -70,7 +70,7 @@ export const PAGE_SIZES = [25, 50, 100, 200] as const;
 export const IDLE_DIM_OPTIONS = [0, 1, 2, 5, 10, 15, 30, 60] as const;
 
 /** Classe della larghezza massima del contenuto. */
-export const WIDTH_CLASS: Record<PageWidth, string> = { normal: 'max-w-6xl', wide: 'max-w-[1600px]', full: 'max-w-none' };
+export const WIDTH_CLASS: Record<PageWidth, string> = { normal: 'max-w-[1440px]', wide: 'max-w-[1920px]', full: 'max-w-none' };
 
 const pick = <T extends string>(v: unknown, allowed: readonly { value: T }[], fallback: T): T =>
   allowed.some((a) => a.value === v) ? (v as T) : fallback;
