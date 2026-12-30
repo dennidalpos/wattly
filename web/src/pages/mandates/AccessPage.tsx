@@ -1,10 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, Copy, ExternalLink, Link2, Loader2, RefreshCw, Unlink } from 'lucide-react';
 import { api, can } from '../../api/client';
 import { copyText } from '../../lib/clipboard';
 import { useAuth } from '../../context/AuthContext';
 import { fmtDateTime, syncResultText, type PortalInfo, usePortal } from '../../context/PortalContext';
+import { PortalConsole } from '../../components/suppliers/PortalConsole';
 import { PausedNotice } from '../../components/layout/RestoreOutcomeNotice';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Checkbox, Button, buttonClass, Field, Input, Notice, useToast, useUnsavedChanges, CardHeader, cardClass } from '../../components/ui';
@@ -82,7 +83,6 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const toast = useToast();
-  const consoleRef = useRef<HTMLPreElement>(null);
   // D14: credenziali scritte e non ancora verificate contano come modifiche non salvate.
   useUnsavedChanges(`portal-account-${p.id}`, editing && (password !== '' || username.trim() !== (p.account?.username || '')));
 
@@ -134,15 +134,8 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
   const consoleFinishedAt = job?.finishedAt ?? run?.finished_at ?? null;
   const consoleErrors = job?.result.errors ?? run?.summary?.errors ?? [];
   const consoleLines = job ? job.log : (run?.log ?? []);
-  useEffect(() => {
-    if (job?.status === 'running' && consoleRef.current) {
-      consoleRef.current.scrollTop = consoleRef.current.scrollHeight;
-    }
-  }, [job?.status, consoleLines.length]);
   const copyLog = async () => {
-    if (!consoleLines.length) return;
-    const ok = await copyText(consoleLines.join('\n'));
-    if (ok) toast.success(tr('Log copiato negli appunti.'));
+    if (await copyText(consoleLines.join('\n'))) toast.success(tr('Log copiato negli appunti.'));
     else toast.error(tr('Impossibile copiare negli appunti.'));
   };
   /** Senza indirizzo non si può entrare */
@@ -232,13 +225,11 @@ function PortalCard({ p, usedBy }: { p: PortalInfo; usedBy: string }) {
             {consoleErrors.length > 0 && consoleStatus !== 'running' && (
               <ul className="text-xs text-amber-800 list-disc pl-4">{consoleErrors.slice(0, 8).map((e, i) => <li key={i}>{e}</li>)}</ul>
             )}
-            <pre ref={consoleRef} className="portal-console text-xs leading-relaxed rounded-md p-3 max-h-56 overflow-y-auto whitespace-pre-wrap font-mono">
-              {consoleLines.length > 0
-                ? consoleLines.join('\n')
-                : consoleStatus === 'running'
-                  ? '…'
-                  : tr('Nessuna esecuzione registrata finora. Premi «Aggiorna ora» per avviare la lettura.')}
-            </pre>
+            <PortalConsole
+              lines={consoleLines}
+              running={consoleStatus === 'running'}
+              empty={run ? tr('Questa esecuzione non ha scritto un log.') : tr('Nessuna esecuzione registrata finora. Premi «Aggiorna ora» per avviare la lettura.')}
+            />
           </div>
         )}
       </div>

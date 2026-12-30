@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
 import { can } from '../../api/client';
 import { channelLabel } from '../../components/records/StatusBadge';
+import { PortalConsole } from '../../components/suppliers/PortalConsole';
 import { useAuth } from '../../context/AuthContext';
 import { syncResultText, usePortal } from '../../context/PortalContext';
 import { buttonClass, CardHeader, cardClass, DataTable, EmptyState, useDataTable, type DataColumn } from '../../components/ui';
@@ -37,13 +38,11 @@ function PortalCard({ agency, portal }: { agency: Agency; portal?: PortalOpt }) 
               [tr('Esito'), syncResultText(p!.account!.lastSyncStatus)]
             ] as Array<[string, ReactNode]> : [])
           ]} />
-          {linked && (p?.job || consoleLines.length > 0) && (
-            <details open={p?.job?.status === 'running'} className="px-4 pb-4 pt-2 border-t border-line space-y-2">
-              <summary className="cursor-pointer font-semibold text-slate-700">{tr('Console portale')}</summary>
-              <pre className="portal-console mt-2 text-xs leading-relaxed rounded-md p-3 max-h-48 overflow-y-auto whitespace-pre-wrap font-mono">
-                {consoleLines.length > 0 ? consoleLines.join('\n') : '…'}
-              </pre>
-            </details>
+          {linked && consoleLines.length > 0 && (
+            <div className="p-4 border-t border-line space-y-2">
+              <h3 className="font-semibold text-slate-700">{tr('Console portale')}</h3>
+              <PortalConsole lines={consoleLines} running={p?.job?.status === 'running'} empty="" />
+            </div>
           )}
         </>
       )}
