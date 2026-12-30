@@ -46,6 +46,8 @@ At first sign-in the agent chooses a password, then finds these steps.
 
 The agent code can be added later: Wattly reminds you, but the step stays done.
 
+New agents complete their tax profile and way of working in *Settings → Profile* before creating new contracts or PDAs (Wattly checks only the format of the fields and does not replace your accountant). Existing users upgrading from an earlier version get 30 days to complete it; edits to existing contracts and the data collection form stay available, and the Administrator can grant an override.
+
 ## Addresses
 
 While you type a street, addresses already in Wattly are suggested. **Search** (or Enter) asks OpenStreetMap: picking a result fills in street, number, postcode,

@@ -46,6 +46,8 @@ Al primo accesso l'agente sceglie la sua password, poi trova questi passi.
 
 Il codice agente si può aggiungere dopo: Wattly lo ricorda, ma il passo resta fatto.
 
+I nuovi agenti completano inquadramento fiscale e metodo di lavoro in *Impostazioni → Profilo* prima di creare nuove pratiche o PDA (Wattly controlla solo la forma dei dati e non sostituisce il commercialista). Gli utenti già presenti al passaggio da una versione precedente hanno 30 giorni per completarlo; la modifica delle pratiche esistenti e la Scheda raccolta dati restano possibili e l'Amministratore può attivare una deroga.
+
 ## Indirizzi
 
 Nel campo della via compaiono mentre si scrive gli indirizzi già presenti in Wattly. **Cerca** (o Invio) chiede a OpenStreetMap: scegliendo una proposta si compilano

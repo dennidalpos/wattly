@@ -542,6 +542,7 @@ Le copie di sicurezza sono descritte sopra (*Copie di sicurezza e ripristino*). 
   anche per un gestionale vuoto: per provarla avviare il server con `APP_DATA_DIR` su una cartella temporanea
   e `PORT` diversa da 3000. Al primo avvio i modelli PDF si preparano con Edge in sottofondo (circa 20 secondi);
   il resto del programma si può usare subito.
+- **Profilo agente, regole e registro compensi**: `shared/src/agent-profile.ts` definisce le quattro figure, i campi richiesti e i controlli di forma; `server/src/services/system/agent-rules.ts` valuta il periodo di grazia di 30 giorni, il blocco nuove pratiche/PDA, il controllo monomandatario e gli avvisi non bloccanti sulle soglie; `server/src/services/contracts/earnings.ts` gestisce `earnings_entries`, `commission_statements`, allegati in `uploads/compensi/<userId>/` (coperti da copie, ripristino e `.wattly-profilo`) ed Excel italiano a 4 fogli con ExcelJS.
 
 ## Licenza
 
