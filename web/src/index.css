@@ -107,6 +107,9 @@ html[data-density='comfortable'] main [role='listitem'] { padding-top: 0.875rem;
 html[data-width='wide'] .page-measure { max-width: 1920px; }
 html[data-width='full'] .page-measure { max-width: none; }
 
+/* Vicino all'oscuramento per inattività il primo gesto sopra un PDF arriva alla pagina (`IdleDimmer`). */
+html[data-idle-listening] iframe { pointer-events: none; }
+
 /* Riquadri a scorrimento interno: barra sottile, visibile, che segue i colori del tema. */
 .scroll-box {
   scrollbar-width: thin;

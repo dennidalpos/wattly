@@ -26,17 +26,20 @@ export function IdleDimmer() {
     let pressed = false;
     let soon = 0;
     const show = (value: boolean) => { dark = value; setDimmed(value); };
+    /** Un PDF aperto si tiene i gesti: a metà del tempo il suo riquadro li lascia passare, e il primo dice che si sta ancora leggendo. */
+    const listenOverFrames = (on: boolean) => { document.documentElement.toggleAttribute('data-idle-listening', on); };
+    const active = () => { last = Date.now(); listenOverFrames(false); };
     /** Con il pulsante premuto il velo aspetta il clic, che altrimenti finirebbe su ciò che sta sotto. */
     const awake = () => {
       if (pressed) return;
       clearTimeout(soon);
-      last = Date.now();
+      active();
       if (dark) show(false);
     };
     const awakeSoon = () => { clearTimeout(soon); soon = window.setTimeout(awake, 300); };
 
     const onGesture = (e: Event) => {
-      last = Date.now();
+      active();
       if (!dark) return;
       if (e.type === 'pointermove' && (e as PointerEvent).buttons) return;
       if (e.type !== 'wheel') e.preventDefault();
@@ -53,9 +56,15 @@ export function IdleDimmer() {
     // Il clic che porta in primo piano la finestra arriva subito dopo
     window.addEventListener('focus', awakeSoon);
     document.addEventListener('visibilitychange', onVisible);
-    const timer = window.setInterval(() => { if (!dark && Date.now() - last >= idleDimMinutes * 60_000) show(true); }, 1000);
+    const timer = window.setInterval(() => {
+      if (dark) return;
+      const idle = Date.now() - last;
+      if (idle >= idleDimMinutes * 60_000) show(true);
+      else if (idle >= idleDimMinutes * 30_000) listenOverFrames(true);
+    }, 1000);
     return () => {
       clearInterval(timer);
+      listenOverFrames(false);
       clearTimeout(soon);
       for (const type of GESTURES) window.removeEventListener(type, onGesture, { capture: true });
       window.removeEventListener(PC_ACTIVITY_EVENT, awake);

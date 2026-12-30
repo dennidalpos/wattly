@@ -259,6 +259,26 @@ try {
     await q.press('Escape');
     await q.until(`!(${VEIL})`, 'riacceso con Esc');
     check(await q.eval("!!document.querySelector('dialog[open] img')"), 'velo: Esc riaccende e la finestra resta aperta');
+    // Chi legge un PDF muove il mouse sopra il documento, che i gesti se li tiene
+    await q.press('Escape');
+    await q.until("!document.querySelector('dialog[open]')", 'chiusa');
+    await open(q, 'documento.pdf');
+    const onPdf = await q.eval("(() => { const r = document.querySelector('dialog[open] iframe').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()");
+    const under = `document.elementFromPoint(${onPdf.x}, ${onPdf.y}).tagName`;
+    await mouse(q, 'mouseMoved', onPdf.x, onPdf.y - 60);
+    const held = await q.eval(under);
+    for (const step of [1, 2]) {
+      await wait(q, 40 / 60);
+      await sleep(1300);
+      if (await q.eval(VEIL)) { check(false, 'velo: leggere un PDF conta come attività', `giro ${step}`); break; }
+      await mouse(q, 'mouseMoved', onPdf.x, onPdf.y + 20 * step);
+      await sleep(100);
+    }
+    check(held === 'IFRAME' && await q.eval(under) === 'IFRAME' && !(await q.eval(VEIL)), 'velo: leggere un PDF conta come attività, e dopo il gesto il PDF riprende il mouse', held);
+    await dim(q);
+    check(await q.eval(VEIL), 'velo: con un PDF aperto e nessun gesto si oscura');
+    await mouse(q, 'mouseMoved', onPdf.x, onPdf.y);
+    await q.until(`!(${VEIL})`, 'riacceso sopra il PDF');
     // Un tocco sul telefono
     const t = await browser.newPage({ width: 390, height: 780, mobile: true });
     await t.signIn(srv.base, 'admin', PASSWORD);
