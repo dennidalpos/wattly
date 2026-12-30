@@ -31,6 +31,8 @@ A portal comes only from a module that is turned on and reads it. The website of
 Once the agent is created, Wattly shows **what to hand over**: address, username and temporary password. The password cannot be seen again; generate a new one if needed.
 From another PC the address is `http://<SERVER-IP>:3000`. *Getting started* then shows where each agent is.
 
+Users who can see all clients (Administrator, Backoffice) start from their own data only: to see the agents' data, pick a name, or **All agents**, from the selector at the top.
+
 ## 3. Agent: get to the first contract
 
 At first sign-in the agent chooses a password, then finds these steps.

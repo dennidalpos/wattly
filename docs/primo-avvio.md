@@ -31,6 +31,8 @@ Un portale arriva solo da un modulo acceso che lo legge. Il sito di un'agenzia s
 Creato l'agente, Wattly mostra **cosa consegnargli**: indirizzo, nome utente e password provvisoria. La password non si rivede più; al bisogno se ne genera un'altra.
 Da un altro PC l'indirizzo è `http://<IP-DEL-SERVER>:3000`. *Primi passi* dice poi a che punto è ogni agente.
 
+Chi può vedere i clienti di tutti (Amministratore, Backoffice) entrando vede solo i propri dati: per quelli degli agenti si sceglie un nome, o **Tutti gli agenti**, dal selettore in alto.
+
 ## 3. Agente: arrivare alla prima pratica
 
 Al primo accesso l'agente sceglie la sua password, poi trova questi passi.
