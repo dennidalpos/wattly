@@ -212,9 +212,12 @@ async function sources() {
     const restart = await C.call('POST', '/api/system/restart');
     check(r.status === 202 && second.status === 409 && restart.status === 409, 'durante un ripristino: né un altro né un riavvio', `${second.status} ${restart.status}`);
     check((await C.call('GET', '/api/clients')).status === 200, 'mentre si prepara il server risponde');
+    // taskkill chiude prima chi copia: il server, se è lento a chiudersi, toglierebbe la copia a metà. Senza corrente si fermano insieme
+    w.flag('NON_TOGLIE', '');
     await w.cut();
     w.flag('FERMO_COPIA', null);
-    check(w.beside('ripristino_').join() === 'data_ripristino_in_corso' && copiesIn(w.BACKUP).length === before, 'corrente mancata durante la preparazione: resta una copia a metà riconoscibile');
+    w.flag('NON_TOGLIE', null);
+    check(w.beside('ripristino_').join() === 'data_ripristino_in_corso' && copiesIn(w.BACKUP).length === before, 'corrente mancata durante la preparazione: resta una copia a metà riconoscibile', `${w.beside().join()} ${copiesIn(w.BACKUP).length}/${before}`);
     await w.start();
     let S = await w.admin();
     check(clientsIn(w.DATA) === 'PRIMA,INTERROTTO', 'l\'avvio dopo usa i dati di sempre');
