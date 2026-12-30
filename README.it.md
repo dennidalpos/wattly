@@ -313,7 +313,7 @@ Importando un modulo compilato, o generando il PDF con «Aggiorna scheda cliente
 Nella pratica si annota anche quando sono state consegnate la *Scheda sintetica* (prima di concludere il contratto) e la copia del contratto firmato (al cliente domestico): l'obbligo è di chi vende, Wattly registra soltanto, e la scheda si può allegare con il suo tipo, anche dalla colonna *Contratto* della pratica.
 
 **Provvigioni senza portale**: per i mandati diretti e le agenzie senza portale gli importi concordati si scrivono in
-*Provvigioni → Piani*, sotto *Piani scritti a mano* (per fornitore e, se serve, offerta, livello, tipo cliente, fornitura e periodo).
+*Provvigioni → Piani*, sotto *Piani scritti a mano* (per fornitore e, se serve, offerta, livello, tipo cliente, fornitura e periodo). La colonna Agenzia è nascosta all'inizio: si aggiunge da *Colonne*.
 Nelle nuove pratiche la provvigione attesa lasciata vuota si riempie da lì, con l'importo più preciso valido alla data di
 stipula; *Applica alle pratiche senza importo* completa quelle già inserite, senza toccare importi già scritti.
 Il **livello provvigionale** dell'agente (es. 4,5) si scrive nel mandato, uguale per tutti i fornitori o diverso per ognuno, con il giorno da cui vale:
