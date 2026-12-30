@@ -6,13 +6,16 @@ import { Router, type Request } from 'express';
 import { eq } from 'drizzle-orm';
 import multer from 'multer';
 import { db, UPLOADS_DIR } from '../db/connection.js';
-import { mediaFiles } from '../db/schema.js';
+import { mediaFiles, timelineEvents } from '../db/schema.js';
 import { assertClientAccess, assertContractOfClient, assertSupplyPointOfClient, HttpError, requireAuth } from '../middleware/auth.js';
 import { contentDisposition, safeFileType } from '../middleware/security.js';
 import { heicPreview } from '../services/files/heic-preview.js';
 import { setAsideFiles } from '../services/files/removed-files.js';
 import { dayOrNull } from '../services/documents/form-dates.js';
-import { resolveStoredFile, sendStoredFile } from '../services/files/stored-files.js';
+import { resolveStoredFile, safeBase, sendStoredFile } from '../services/files/stored-files.js';
+import { applyPdfEdits, copyModulisticaToClientMedia, mergeMediaToSinglePdf } from '../services/documents/pdf-ops.js';
+import { dropThumbnails } from '../services/files/thumbnails.js';
+import { localDayOf } from '../../../shared/src/local-day.js';
 
 export const mediaRouter = Router();
 mediaRouter.use(requireAuth);
@@ -283,6 +286,232 @@ mediaRouter.get('/client/:clientId/bundle.zip', async (req, res, next) => {
       archive.append(`Fascicolo cliente: ${client.displayName}\nNessun file allegato presente in archivio.`, { name: 'README.txt' });
     }
     await archive.finalize();
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Salva modifiche AcroForm / annotazioni fatte in anteprima su un allegato PDF del cliente. */
+mediaRouter.post('/:id/save-edits', async (req, res, next) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) { res.status(400).json({ error: 'ID non valido' }); return; }
+    const rows = await db.select().from(mediaFiles).where(eq(mediaFiles.id, id)).limit(1);
+    if (rows.length === 0) { res.status(404).json({ error: 'File non trovato' }); return; }
+    const item = rows[0];
+    const client = await assertClientAccess(item.clientId, req.user!);
+    if (!client) { res.status(403).json({ error: 'Accesso negato' }); return; }
+    if (!/\.pdf$/i.test(item.originalName)) throw new HttpError(400, 'Solo i file PDF si possono modificare in anteprima.');
+    const srcPath = resolveStoredFile(item);
+    if (!srcPath) throw new HttpError(404, 'File originale non trovato sul disco.');
+
+    const b = req.body || {};
+    const mode = b.mode === 'copy' ? 'copy' : 'overwrite';
+    const edited = await applyPdfEdits(new Uint8Array(fs.readFileSync(srcPath)), {
+      fields: b.fields,
+      annotations: b.annotations,
+      flatten: Boolean(b.flatten)
+    });
+
+    const clientDir = path.join(UPLOADS_DIR, String(item.clientId));
+    fs.mkdirSync(clientDir, { recursive: true });
+    const now = new Date().toISOString();
+
+    if (mode === 'overwrite') {
+      const ext = path.extname(item.originalName).toLowerCase() || '.pdf';
+      const base = safeBase(item.originalName) || 'documento';
+      const storedName = `${Date.now()}_${crypto.randomBytes(4).toString('hex')}_${base}${ext}`;
+      const absNew = path.join(clientDir, storedName);
+      fs.writeFileSync(absNew, edited);
+      const oldStored = item.storedPath;
+      await db.update(mediaFiles).set({
+        storedPath: path.relative(UPLOADS_DIR, absNew),
+        sizeBytes: edited.length
+      }).where(eq(mediaFiles.id, id));
+      setAsideFiles([oldStored]);
+      dropThumbnails(id);
+      const updated = await db.select().from(mediaFiles).where(eq(mediaFiles.id, id)).limit(1);
+      res.json({ file: updated[0], mode });
+      return;
+    }
+
+    const origBase = path.basename(item.originalName, path.extname(item.originalName));
+    const newOrigName = `${origBase}_modificato.pdf`;
+    const storedName = `${Date.now()}_${crypto.randomBytes(4).toString('hex')}_${safeBase(newOrigName)}.pdf`;
+    const absNew = path.join(clientDir, storedName);
+    fs.writeFileSync(absNew, edited);
+    const inserted = await db.insert(mediaFiles).values({
+      clientId: item.clientId,
+      supplyPointId: item.supplyPointId,
+      contractId: item.contractId,
+      category: b.category || item.category,
+      originalName: newOrigName,
+      storedPath: path.relative(UPLOADS_DIR, absNew),
+      mimeType: 'application/pdf',
+      sizeBytes: edited.length,
+      notes: item.notes ? `${item.notes} (modificato)` : 'Copia modificata in anteprima',
+      uploadedByUserId: req.user!.id,
+      createdAt: now
+    }).returning();
+    res.status(201).json({ file: inserted[0], mode });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Unisce PDF e immagini del cliente nell'ordine scelto e con selezione/rimozione pagine. */
+mediaRouter.post('/client/:clientId/merge', async (req, res, next) => {
+  try {
+    const clientId = parseInt(req.params.clientId, 10);
+    if (isNaN(clientId)) { res.status(400).json({ error: 'ID non valido' }); return; }
+    const client = await assertClientAccess(clientId, req.user!);
+    if (!client) { res.status(403).json({ error: 'Cliente non trovato o accesso negato' }); return; }
+
+    const b = req.body || {};
+    const specs = Array.isArray(b.items) ? b.items as Array<{ mediaId: number; pages?: number[] }> : [];
+    if (specs.length === 0) throw new HttpError(400, 'Seleziona almeno un allegato.');
+
+    const allClientMedia = await db.select().from(mediaFiles).where(eq(mediaFiles.clientId, clientId));
+    const byId = new Map(allClientMedia.map((m) => [m.id, m]));
+    const mergeInputs: Array<{ absPath: string; mimeType: string; originalName: string; pages?: number[] }> = [];
+    for (const s of specs) {
+      const m = byId.get(Number(s.mediaId));
+      if (!m) throw new HttpError(404, `Allegato #${s.mediaId} non trovato per questo cliente.`);
+      const fp = resolveStoredFile(m);
+      if (!fp) throw new HttpError(404, `File "${m.originalName}" non trovato sul disco.`);
+      mergeInputs.push({ absPath: fp, mimeType: m.mimeType, originalName: m.originalName, pages: s.pages });
+    }
+
+    const { bytes, pageCount } = await mergeMediaToSinglePdf(mergeInputs);
+    const rawName = String(b.fileName || `Fascicolo_${client.displayName}`).trim().replace(/\.pdf$/i, '');
+    const safeOut = `${safeBase(rawName) || 'fascicolo'}.pdf`;
+
+    if (b.downloadOnly) {
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', contentDisposition('attachment', safeOut));
+      res.setHeader('X-Page-Count', String(pageCount));
+      res.send(Buffer.from(bytes));
+      return;
+    }
+
+    const clientDir = path.join(UPLOADS_DIR, String(clientId));
+    fs.mkdirSync(clientDir, { recursive: true });
+    const storedName = `${Date.now()}_${crypto.randomBytes(4).toString('hex')}_${safeBase(safeOut)}.pdf`;
+    const absOut = path.join(clientDir, storedName);
+    fs.writeFileSync(absOut, bytes);
+    const now = new Date().toISOString();
+    const contractId = b.contractId ? assertContractOfClient(Number(b.contractId), clientId) : null;
+    const inserted = await db.insert(mediaFiles).values({
+      clientId,
+      supplyPointId: null,
+      contractId,
+      category: b.category || 'ALTRO',
+      originalName: safeOut,
+      storedPath: path.relative(UPLOADS_DIR, absOut),
+      mimeType: 'application/pdf',
+      sizeBytes: bytes.length,
+      notes: `PDF unico (${mergeInputs.length} file, ${pageCount} pagine)`,
+      uploadedByUserId: req.user!.id,
+      createdAt: now
+    }).returning();
+
+    res.status(201).json({ file: inserted[0], pageCount });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Copia un documento dall'archivio Modulistica (es. CTE Evergreen) nella scheda/pratica cliente. */
+mediaRouter.post('/client/:clientId/attach-modulistica', async (req, res, next) => {
+  try {
+    const clientId = parseInt(req.params.clientId, 10);
+    if (isNaN(clientId)) { res.status(400).json({ error: 'ID non valido' }); return; }
+    const client = await assertClientAccess(clientId, req.user!);
+    if (!client) { res.status(403).json({ error: 'Cliente non trovato o accesso negato' }); return; }
+
+    const b = req.body || {};
+    const modulisticaItemId = Number(b.modulisticaItemId);
+    if (!modulisticaItemId) throw new HttpError(400, 'Documento di modulistica obbligatorio.');
+    const contractId = b.contractId ? assertContractOfClient(Number(b.contractId), clientId) : null;
+    const supplyPointId = b.supplyPointId ? assertSupplyPointOfClient(Number(b.supplyPointId), clientId) : null;
+
+    const result = await copyModulisticaToClientMedia({
+      modulisticaItemId,
+      clientId,
+      contractId,
+      supplyPointId,
+      category: b.category || undefined,
+      userId: req.user!.id,
+      autoPrefill: b.autoPrefill !== false,
+      notes: b.notes || null
+    });
+    const rows = await db.select().from(mediaFiles).where(eq(mediaFiles.id, result.mediaId)).limit(1);
+    res.status(201).json({ file: rows[0], filledCount: result.filledCount });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Marca una PDA o CTE da firmare come «firmata» (conservando eventuale copia precompilata per storico se `keepCopy`). */
+mediaRouter.post('/:id/mark-signed', async (req, res, next) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) { res.status(400).json({ error: 'ID non valido' }); return; }
+    const rows = await db.select().from(mediaFiles).where(eq(mediaFiles.id, id)).limit(1);
+    if (rows.length === 0) { res.status(404).json({ error: 'File non trovato' }); return; }
+    const item = rows[0];
+    const client = await assertClientAccess(item.clientId, req.user!);
+    if (!client) { res.status(403).json({ error: 'Accesso negato' }); return; }
+
+    const targetCategory = item.category === 'CTE_PRECOMPILATA'
+      ? 'CTE_FIRMATA'
+      : item.category === 'PDA_PRECOMPILATA'
+        ? 'PDA_FIRMATA'
+        : (req.body?.category || item.category);
+    const now = new Date().toISOString();
+    const keepCopy = req.body?.keepCopy !== false;
+
+    if (keepCopy && targetCategory !== item.category) {
+      const srcPath = resolveStoredFile(item);
+      if (!srcPath) throw new HttpError(404, 'File originale non trovato.');
+      const clientDir = path.join(UPLOADS_DIR, String(item.clientId));
+      const ext = path.extname(item.originalName).toLowerCase() || '.pdf';
+      const base = path.basename(item.originalName, ext);
+      const signedName = `${base}_firmata${ext}`;
+      const storedName = `${Date.now()}_${crypto.randomBytes(4).toString('hex')}_${safeBase(signedName)}${ext}`;
+      const absDest = path.join(clientDir, storedName);
+      fs.copyFileSync(srcPath, absDest);
+      const inserted = await db.insert(mediaFiles).values({
+        clientId: item.clientId,
+        supplyPointId: item.supplyPointId,
+        contractId: item.contractId,
+        category: targetCategory,
+        originalName: signedName,
+        storedPath: path.relative(UPLOADS_DIR, absDest),
+        mimeType: item.mimeType,
+        sizeBytes: item.sizeBytes,
+        notes: 'Versione marcata come firmata (copia precompilata conservata in storico)',
+        uploadedByUserId: req.user!.id,
+        createdAt: now
+      }).returning();
+      await db.insert(timelineEvents).values({
+        clientId: item.clientId,
+        supplyPointId: item.supplyPointId,
+        contractId: item.contractId,
+        eventDate: localDayOf(now),
+        eventType: 'NOTA',
+        title: `Documento marcato come firmato: ${signedName}`,
+        documentRef: signedName,
+        createdByUserId: req.user!.id,
+        createdAt: now
+      });
+      res.status(201).json({ file: inserted[0], keptOriginal: true });
+      return;
+    }
+
+    await db.update(mediaFiles).set({ category: targetCategory }).where(eq(mediaFiles.id, id));
+    const updated = await db.select().from(mediaFiles).where(eq(mediaFiles.id, id)).limit(1);
+    res.json({ file: updated[0], keptOriginal: false });
   } catch (err) {
     next(err);
   }

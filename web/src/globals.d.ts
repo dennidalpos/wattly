@@ -4,3 +4,8 @@ declare const __WATTLY_CREDITS__: Array<{ name: string; version: string; license
 
 /** Fogli di stile importati per il solo effetto (TypeScript 7 chiede la dichiarazione). */
 declare module "*.css";
+/** Asset importati come URL da Vite (es. worker pdf.js locale). */
+declare module "*?url" {
+  const src: string;
+  export default src;
+}

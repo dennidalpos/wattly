@@ -23,6 +23,7 @@ import { latestBillDate } from '../services/documents/bill-date.js';
 import { toPriceType } from '../services/contracts/price-type.js';
 import { checkContractFields, supplierNameOf, yesNo } from '../services/contracts/contract-checks.js';
 import { assertAgentCanCreateWork } from '../services/system/agent-rules.js';
+import { copyModulisticaToClientMedia } from '../services/documents/pdf-ops.js';
 import { localDay, localDayOf } from '../../../shared/src/local-day.js';
 import { contactTypeFromClient } from '../../../shared/src/withdrawal.js';
 
@@ -317,6 +318,9 @@ contractsRouter.post('/', async (req, res, next) => {
         earlyExecution: b.earlyExecution === undefined ? client.rinunciaRipensamento || null : yesNo(b.earlyExecution),
         summarySheetDate: b.summarySheetDate || null,
         contractCopyDate: b.contractCopyDate || null,
+        cteModulisticaId: b.cteModulisticaId ? Number(b.cteModulisticaId) : null,
+        hasPenalties: b.hasPenalties === true || b.hasPenalties === '1' ? true : b.hasPenalties === false || b.hasPenalties === '0' ? false : null,
+        penaltiesNotes: b.penaltiesNotes || null,
         sourceSection: 'MANUAL',
         notes: b.notes || null,
         createdAt: now,
@@ -325,6 +329,22 @@ contractsRouter.post('/', async (req, res, next) => {
       .returning();
 
     const created = inserted[0];
+    let attachedCte: { mediaId: number; fileName: string; filledCount: number } | null = null;
+    if (created.cteModulisticaId && b.attachCteToClient !== false) {
+      try {
+        attachedCte = await copyModulisticaToClientMedia({
+          modulisticaItemId: created.cteModulisticaId,
+          clientId,
+          contractId: created.id,
+          supplyPointId: created.supplyPointId,
+          category: 'CTE_PRECOMPILATA',
+          userId: user.id,
+          autoPrefill: b.autoPrefillCte !== false
+        });
+      } catch {
+        // Non blocca la creazione della pratica se il file sorgente manca sul disco
+      }
+    }
     await db.insert(timelineEvents).values({
       clientId,
       supplyPointId: created.supplyPointId,
@@ -334,12 +354,12 @@ contractsRouter.post('/', async (req, res, next) => {
       supplierName: created.supplierName,
       offerCte: created.offerName || created.cteCode,
       title: `Nuova pratica ${created.operationType}: ${created.supplierName} (${created.commodity})`,
-      description: [created.offerName, `Stato: ${created.status}`, created.expiryDate ? `Scadenza: ${created.expiryDate}` : null].filter(Boolean).join(' · '),
+      description: [created.offerName, `Stato: ${created.status}`, created.hasPenalties ? 'Con penali' : null, created.expiryDate ? `Scadenza: ${created.expiryDate}` : null].filter(Boolean).join(' · '),
       createdByUserId: user.id,
       createdAt: now
     });
 
-    res.status(201).json({ contract: created, commissionFromPlan: plan ? plan.amount : null });
+    res.status(201).json({ contract: created, commissionFromPlan: plan ? plan.amount : null, attachedCte });
   } catch (err) {
     next(err);
   }
@@ -466,6 +486,11 @@ contractsRouter.put('/:id', async (req, res, next) => {
         earlyExecution: b.earlyExecution !== undefined ? yesNo(b.earlyExecution) : existing.earlyExecution,
         summarySheetDate: b.summarySheetDate !== undefined ? (b.summarySheetDate || null) : existing.summarySheetDate,
         contractCopyDate: b.contractCopyDate !== undefined ? (b.contractCopyDate || null) : existing.contractCopyDate,
+        cteModulisticaId: b.cteModulisticaId !== undefined ? (b.cteModulisticaId ? Number(b.cteModulisticaId) : null) : existing.cteModulisticaId,
+        hasPenalties: b.hasPenalties !== undefined
+          ? (b.hasPenalties === true || b.hasPenalties === '1' ? true : b.hasPenalties === false || b.hasPenalties === '0' ? false : null)
+          : existing.hasPenalties,
+        penaltiesNotes: b.penaltiesNotes !== undefined ? (b.penaltiesNotes || null) : existing.penaltiesNotes,
         notes: b.notes !== undefined ? b.notes : existing.notes,
         updatedAt: now
       })

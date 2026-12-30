@@ -35,7 +35,6 @@ export function ClientSteps({ clientId, data, tab }: {
       status: j.missing === 'nome' ? tr('Manca il nome') : j.missing === 'identita' ? tr('Manca CF o P.IVA') : j.missing === 'contatto' ? tr('Manca un contatto') : j.missing === 'documento' ? tr('Documento scaduto') : tr('Completi')
     },
     { key: 'utenza', to: `${base}/utenze`, label: tr('Fornitura'), state: j.steps.utenza, status: supplyPoints.length === 0 ? tr('Da inserire') : supplyPoints.length === 1 ? tr('1 fornitura') : tr('{{n}} forniture', { n: supplyPoints.length }) },
-    { key: 'verifica', to: checkTo, label: tr('Verifica regole'), state: j.steps.verifica, status: tr('Prima di ogni pratica') },
     { key: 'pda', to: pdaTo, label: 'PDA', state: j.steps.pda, status: j.steps.pda === 'done' ? tr('In archivio') : j.steps.pda === 'todo' ? tr('Da compilare') : tr('Non in archivio') },
     { key: 'pratica', to: `${base}/pratiche`, label: tr('Pratica'), state: j.steps.pratica, status: renew ? tr('Rinnovo da creare') : contracts.length === 0 ? tr('Da creare') : contracts.length === 1 ? tr('1 pratica') : tr('{{n}} pratiche', { n: contracts.length }) },
     { key: 'esito', to: editTo, label: tr('Esito'), state: j.steps.esito, status: c ? statusLabel(c.status) : tr('Dopo la pratica') }

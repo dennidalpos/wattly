@@ -25,6 +25,7 @@ import { ErrorBoundary } from './components/layout/ErrorBoundary';
 import { GlobalSearch, useSearchShortcut, type PageLink } from './components/layout/GlobalSearch';
 import { AgentViewNotice, AgentViewProvider, useAgentView } from './context/AgentViewContext';
 import { ScopeNotice, ScopeProvider, useScope } from './context/ScopeContext';
+import { NavigationTrailProvider } from './context/NavigationTrailContext';
 import { MenuCount, MenuCountsProvider } from './context/MenuCounts';
 import { PageSkeleton, ToastProvider, UnsavedChangesProvider, useGuardedLink } from './components/ui';
 import { useIsNarrow } from './components/ui/DataTable';
@@ -245,7 +246,9 @@ function Root() {
                 <ErrorBoundary>
                   <ContactDialogProvider>
                     <AddressMapProvider>
-                      <Shell />
+                      <NavigationTrailProvider>
+                        <Shell />
+                      </NavigationTrailProvider>
                     </AddressMapProvider>
                   </ContactDialogProvider>
                 </ErrorBoundary>

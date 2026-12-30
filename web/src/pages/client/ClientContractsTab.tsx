@@ -1,11 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Plus, ShieldCheck } from 'lucide-react';
+import { FileStack, Plus, ShieldCheck, FileText, Paperclip } from 'lucide-react';
+import { clientJourney } from '@shared/client-journey';
 import { missingContract } from '@shared/missing-data';
 import { contactTypeFromClient } from '@shared/withdrawal';
 import { api, ApiError } from '../../api/client';
+import { useFromHere } from '../../context/NavigationTrailContext';
 import { AgentWarningsBanner } from '../../components/records/AgentWarningsBanner';
 import { AttachmentBox } from '../../components/files/Attachments';
+import { PdfComposerModal } from '../../components/files/PdfComposerModal';
+import { AttachCteModal } from '../../components/files/AttachCteModal';
 import { CommodityBadge } from '../../components/records/CommodityBadge';
 import { ColumnPicker } from '../../components/ui/ColumnPicker';
 import type { RuleSourcesInfo } from '../../components/suppliers/RuleSources';
@@ -30,7 +34,7 @@ export interface SupplierOpt { id: number; slug: string; name: string }
 const contactProposal = (client: Row): Row => ({ contactType: contactTypeFromClient(client.modalitaContatto), earlyExecution: client.rinunciaRipensamento ? true : null });
 
 /** Pratica nuova: fornitore e stato si scelgono, non si propongono, così non si salvano per sbaglio. */
-const emptyContract = (client: Row): Row => ({ ...contactProposal(client), supplierId: '', mandateId: '', commodity: 'LUCE', operationType: 'SWITCH', priceType: 'FIX', offerName: '', status: '', durationMonths: 12, signDate: localDay(), supplyPointId: '', commissionExpected: '', ridFlag: true });
+const emptyContract = (client: Row): Row => ({ ...contactProposal(client), supplierId: '', mandateId: '', commodity: 'LUCE', operationType: 'SWITCH', priceType: 'FIX', offerName: '', cteModulisticaId: '', attachCteToClient: true, hasPenalties: '', penaltiesNotes: '', status: '', durationMonths: 12, signDate: localDay(), supplyPointId: '', commissionExpected: '', ridFlag: true });
 
 /** Scheda cliente → Pratiche: elenco con filtri e nuova pratica con verifica delle regole. */
 export function ClientContractsTab({ clientId, client, contracts, supplyPoints, media, suppliers, mandates, warnDays, onChanged }: {
@@ -47,6 +51,7 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
 }) {
   const toast = useToast();
   const confirmMissing = useConfirmMissing();
+  const fromHere = useFromHere();
   const [ctSearch, setCtSearch] = useState('');
   const [ctStatusFilter, setCtStatusFilter] = useState('');
   const [ctCommFilter, setCtCommFilter] = useState('');
@@ -57,6 +62,11 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
   const ctSaved = useRef(ctForm);
   const [planAmount, setPlanAmount] = useState<number | null>(null);
   const [levelMissing, setLevelMissing] = useState(false);
+  const [cteOptions, setCteOptions] = useState<Array<{ id: number; fileName: string; expiryDate: string | null; sourceLabel: string; hasLocalFile: boolean }>>([]);
+  const [manualCteFile, setManualCteFile] = useState<File | null>(null);
+  const [attachCteContract, setAttachCteContract] = useState<Row | null>(null);
+  const [composerContractId, setComposerContractId] = useState<number | null>(null);
+  const [showComposer, setShowComposer] = useState(false);
   const [creating, setCreating] = useState(false);
   const [blockError, setBlockError] = useState<{ message: string; link: string } | null>(null);
   const [ruleReport, setRuleReport] = useState<RuleReport | null>(null);
@@ -123,6 +133,18 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
   }, [showCtForm, ctForm, markCtSaved]);
   const closeCt = usePanelClose(ctSnap.dirty, () => { setShowCtForm(false); dropCheck(); setCtForm(ctSaved.current); ctSnap.markSaved(ctSaved.current); });
 
+  // Offerte CTE disponibili in archivio per il fornitore scelto
+  useEffect(() => {
+    setCteOptions([]);
+    if (!showCtForm || !ctForm.supplierId) return;
+    let stale = false;
+    const qs = new URLSearchParams({ supplierId: String(ctForm.supplierId), commodity: String(ctForm.commodity || '') });
+    api<{ options: Array<{ id: number; fileName: string; expiryDate: string | null; sourceLabel: string; hasLocalFile: boolean }> }>(`/api/modulistica/cte-options?${qs}`)
+      .then((r) => { if (!stale) setCteOptions(r.options); })
+      .catch(() => {});
+    return () => { stale = true; };
+  }, [showCtForm, ctForm.supplierId, ctForm.commodity]);
+
   // Importo previsto dal piano del mandato (D5): se il campo resta vuoto lo scrive il server al salvataggio
   useEffect(() => {
     setPlanAmount(null); setLevelMissing(false);
@@ -175,7 +197,7 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
     setCreating(true);
     setBlockError(null);
     try {
-      const res = await api<{ commissionFromPlan: number | null }>('/api/contracts', {
+      const res = await api<{ contract: { id: number }; commissionFromPlan: number | null; attachedCte?: { filledCount: number } | null }>('/api/contracts', {
         method: 'POST',
         body: JSON.stringify({
           ...ctForm,
@@ -184,12 +206,26 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
           supplierName: sup.name,
           status: ctForm.status || 'BOZZA',
           mandateId: ctForm.mandateId ? Number(ctForm.mandateId) : null,
-          supplyPointId: ctForm.supplyPointId ? Number(ctForm.supplyPointId) : null
+          supplyPointId: ctForm.supplyPointId ? Number(ctForm.supplyPointId) : null,
+          cteModulisticaId: ctForm.cteModulisticaId ? Number(ctForm.cteModulisticaId) : null,
+          attachCteToClient: Boolean(ctForm.attachCteToClient),
+          hasPenalties: ctForm.hasPenalties === '' ? null : ctForm.hasPenalties === '1',
+          penaltiesNotes: ctForm.hasPenalties === '1' ? ctForm.penaltiesNotes || null : null
         })
       });
+      if (manualCteFile && res.contract?.id) {
+        const fd = new FormData();
+        fd.append('clientId', String(clientId));
+        fd.append('category', 'CTE_PRECOMPILATA');
+        fd.append('contractId', String(res.contract.id));
+        if (ctForm.supplyPointId) fd.append('supplyPointId', String(ctForm.supplyPointId));
+        fd.append('files', manualCteFile);
+        await api('/api/media/upload', { method: 'POST', body: fd }).catch(() => {});
+      }
       toast.success(res.commissionFromPlan != null ? tr('Pratica creata. Provvigione attesa {{commissionFromPlan}}, dal piano del mandato.', { commissionFromPlan: fmtEuro(res.commissionFromPlan) }) : tr('Pratica creata.'));
       const next = emptyContract(client);
       setCtForm(next);
+      setManualCteFile(null);
       ctSnap.markSaved(next);
       ctSaved.current = next;
       setShowCtForm(false);
@@ -227,7 +263,16 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
   const ctColumns = useMemo<DataColumn<Record<string, any>, CtCol>[]>(() => [
     {
       key: 'supplierName', label: tr('Fornitore / Offerta'), required: true, primary: true, sortValue: (c) => c.supplierName || '',
-      render: (c) => <SupplierCell name={c.supplierName || ''} offer={c.offerName} origin={c.origin} always />
+      render: (c) => (
+        <div className="space-y-0.5">
+          <SupplierCell name={c.supplierName || ''} offer={c.offerName} origin={c.origin} always />
+          {c.hasPenalties ? (
+            <span title={c.penaltiesNotes || tr('Penali di contratto presenti')} className="inline-block rounded-full bg-amber-100 border border-amber-300 px-1.5 py-0 text-[10px] font-semibold text-amber-900">
+              {tr('Penali')}
+            </span>
+          ) : null}
+        </div>
+      )
     },
     { key: 'commodity', label: tr('Fornitura / Op.'), className: 'font-medium', sortValue: (c) => `${c.commodity || ''} ${c.operationType || ''}`, render: (c) => <span className="inline-flex items-center gap-1.5"><CommodityBadge commodity={c.commodity} /> {operationLabel(c.operationType)}</span> },
     { key: 'signDate', label: tr('Stipula'), sortValue: (c) => c.signDate || '', render: (c) => <><DateText value={c.signDate} /><WithdrawalNote brief clientType={client.clientType} contract={c} className="min-w-32 max-w-52" /></> },
@@ -238,10 +283,22 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
     { key: 'status', label: tr('Stato'), sortValue: (c) => c.status || '', render: (c) => <StatusBadge status={c.status} /> },
     // Fase 33: contratto firmato e altri documenti della pratica accanto alla pratica (le bollette stanno nelle Forniture)
     {
-      key: 'docs', label: tr('Contratto'), render: (c) => (
-        <AttachmentBox compact clientId={clientId} title={tr('contratto firmato')} uploadCategory="PDA_FIRMATA" otherCategories={['SCHEDA_SINTETICA']} contractId={c.id} onChanged={onChanged}
-          linkedTo={tr('Pratica {{supplierName}} {{commodity}}{{v}}', { supplierName: c.supplierName, commodity: tr(c.commodity), v: c.signDate ? ` (${String(c.signDate).slice(0, 4)})` : '' })}
-          items={media.filter((m) => m.contractId === c.id && !String(m.category).startsWith('BOLLETTA_'))} />
+      key: 'docs', label: tr('Documenti'), render: (c) => (
+        <div className="space-y-1">
+          <AttachmentBox compact clientId={clientId} title={tr('contratto firmato')} uploadCategory="PDA_FIRMATA" otherCategories={['PDA_PRECOMPILATA', 'CTE_PRECOMPILATA', 'CTE_FIRMATA', 'SCHEDA_SINTETICA']} contractId={c.id} onChanged={onChanged}
+            linkedTo={tr('Pratica {{supplierName}} {{commodity}}{{v}}', { supplierName: c.supplierName, commodity: tr(c.commodity), v: c.signDate ? ` (${String(c.signDate).slice(0, 4)})` : '' })}
+            items={media.filter((m) => m.contractId === c.id && !String(m.category).startsWith('BOLLETTA_'))} />
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <button type="button" onClick={() => setAttachCteContract(c)} className="inline-flex items-center gap-0.5 font-medium text-brand hover:underline cursor-pointer">
+              <Paperclip className="w-3 h-3" aria-hidden="true" /> {tr('Allega CTE')}
+            </button>
+            {media.some((m) => m.contractId === c.id) && (
+              <button type="button" onClick={() => { setComposerContractId(c.id); setShowComposer(true); }} className="inline-flex items-center gap-0.5 font-medium text-slate-600 hover:text-brand hover:underline cursor-pointer">
+                <FileStack className="w-3 h-3" aria-hidden="true" /> {tr('PDF unico')}
+              </button>
+            )}
+          </div>
+        </div>
       )
     },
     {
@@ -254,6 +311,8 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
     }
   ], [media, clientId, client.clientType, warnDays, onChanged]);
   const ctTable = useDataTable({ rows: filteredContracts, columns: ctColumns, rowKey: (c) => c.id, persistKey: 'client-contracts', defaultSort: { key: 'expiryDate' } });
+  const journey = clientJourney({ client, supplyPoints, contracts, media }, localDay(), warnDays);
+  const pdaTo = `/offerte/moduli?clientId=${clientId}${journey.contract && journey.situation !== 'rinnovo' && journey.situation !== 'ko' ? `&pratica=${journey.contract.id}` : ''}`;
 
   return (
     <div className="space-y-4">
@@ -338,7 +397,49 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
                 {CONTRACT_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
               </Select>
             </Field>
+            <Field className="col-span-2" label={tr('Offerta CTE da archivio (scaricate/aggiornate)')}>
+              <Select
+                value={ctForm.cteModulisticaId || ''}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  const opt = cteOptions.find((o) => String(o.id) === id);
+                  setCtForm({
+                    ...ctForm,
+                    cteModulisticaId: id,
+                    offerName: opt ? opt.fileName.replace(/\.pdf$/i, '') : ctForm.offerName
+                  });
+                }}
+              >
+                <option value="">{cteOptions.length > 0 ? tr('Inserimento manuale / scegli una CTE…') : tr('Nessuna CTE disponibile per questo fornitore')}</option>
+                {cteOptions.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.fileName}{o.expiryDate ? ` (scad. ${o.expiryDate})` : ''} [{o.sourceLabel}]
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            {ctForm.cteModulisticaId && (
+              <div className="col-span-2">
+                <label className="inline-flex items-center gap-2 text-slate-700 cursor-pointer">
+                  <input type="checkbox" checked={Boolean(ctForm.attachCteToClient)} onChange={(e) => setCtForm({ ...ctForm, attachCteToClient: e.target.checked })} className="accent-brand" />
+                  <span>{tr('Allega copia storica della CTE alla pratica (precompilabile e da firmare)')}</span>
+                </label>
+              </div>
+            )}
             <Field className="col-span-2" label={tr('Offerta / CTE')}><Input placeholder={EXAMPLE.offerta} value={ctForm.offerName} onChange={(e) => setCtForm({ ...ctForm, offerName: e.target.value })} /></Field>
+            <Field className="col-span-2" label={tr('Oppure carica CTE manuale (PDF)')}>
+              <input type="file" accept=".pdf,application/pdf" onChange={(e) => setManualCteFile(e.target.files?.[0] || null)} className="block w-full text-xs text-slate-600 file:mr-2 file:rounded file:border file:border-field file:bg-slate-50 file:px-2 file:py-1 file:text-xs file:font-medium hover:file:bg-slate-100" />
+            </Field>
+            <Field label={tr('Penali di contratto')}>
+              <Select value={ctForm.hasPenalties} onChange={(e) => setCtForm({ ...ctForm, hasPenalties: e.target.value })}>
+                <option value="">{tr('Da verificare')}</option>
+                <option value="0">{tr('No')}</option>
+                <option value="1">{tr('Sì, presenti')}</option>
+              </Select>
+            </Field>
+            <Field label={tr('Dettagli penali')}>
+              <Input disabled={ctForm.hasPenalties !== '1'} placeholder={tr('Es. importo o vincolo mesi')} value={ctForm.penaltiesNotes} onChange={(e) => setCtForm({ ...ctForm, penaltiesNotes: e.target.value })} />
+            </Field>
             <Field label={tr('Durata (mesi)')}><Input type="number" placeholder={EXAMPLE.durata} value={ctForm.durationMonths} onChange={(e) => setCtForm({ ...ctForm, durationMonths: e.target.value ? Number(e.target.value) : '' })} /></Field>
             <Field label={tr('Data firma')}><Input type="date" value={ctForm.signDate} onChange={(e) => setCtForm({ ...ctForm, signDate: e.target.value })} /></Field>
             <ContactFields value={ctForm} onChange={(v) => setCtForm({ ...ctForm, ...v })} />
@@ -365,6 +466,20 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
         onReset={() => { setCtSearch(''); setCtCommFilter(''); setCtStatusFilter(''); }}
       >
         <ColumnPicker cols={ctTable.cols} />
+        <Link
+          to={`/offerte/verifica?clientId=${clientId}`}
+          state={fromHere(client.displayName)}
+          className="inline-flex items-center gap-1.5 rounded-md border border-field bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-ring"
+        >
+          <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Verifica regole')}
+        </Link>
+        <Link
+          to={pdaTo}
+          state={fromHere(client.displayName)}
+          className="inline-flex items-center gap-1.5 rounded-md border border-field bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-ring"
+        >
+          <FileText className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Compila PDA')}
+        </Link>
         <Button onClick={() => setShowCtForm(true)} variant="primary"><Plus className="w-4 h-4" /> {tr('Nuova pratica')}</Button>
       </FilterBar>
 
@@ -372,6 +487,27 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
         <DataTable table={ctTable} rowActions={(c) => <Button variant="link" className="max-md:p-2" onClick={() => openEdit(c)}>{tr('Modifica')}</Button>} caption={tr('Pratiche del cliente')} empty={<div className="px-4 py-6 text-center text-muted">{tr('Nessuna pratica trovata.')}</div>} />
       </div>
       <ContractEditPanel contract={editing} onClose={() => setEditing(null)} onSaved={() => onChanged()} />
+      {attachCteContract && (
+        <AttachCteModal
+          clientId={clientId}
+          contractId={attachCteContract.id}
+          supplyPointId={attachCteContract.supplyPointId}
+          suppliers={suppliers}
+          defaultSupplierId={attachCteContract.supplierId}
+          onDone={onChanged}
+          onClose={() => setAttachCteContract(null)}
+        />
+      )}
+      {showComposer && (
+        <PdfComposerModal
+          clientId={clientId}
+          media={media}
+          contracts={contracts}
+          defaultContractId={composerContractId}
+          onSaved={onChanged}
+          onClose={() => { setShowComposer(false); setComposerContractId(null); }}
+        />
+      )}
     </div>
   );
 }

@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { MODULISTICA_DIR, PORTAL_FILES_DIR, sqlite } from '../../db/connection.js';
-import { realFileInside, safeBase } from './stored-files.js';
+import { realFileInside } from './stored-files.js';
 
 const IMPORTED_DIR_RE = /^importati_[0-9a-f]{16,64}$/i;
 
@@ -25,22 +25,47 @@ export function safeSegment(value: string | null | undefined, fallback = 'genera
   return clean || fallback;
 }
 
-/** Sottocartelle sicure ricavate da `folder_path` (ignora `.` e `..` e segmenti vuoti). */
+/** Segmento di cartella con lo stesso nome pulito del portale online (spazi e maiuscole preservati). */
+export function safeOnlineSegment(value: string | null | undefined, fallback = 'cartella'): string {
+  // oxlint-disable-next-line no-control-regex -- intenzionale: rimuove caratteri di controllo non validi nei nomi file
+  const clean = String(value ?? '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/^\.+/, '').trim().slice(0, 90);
+  return clean && clean !== '.' && clean !== '..' ? clean : fallback;
+}
+
+/** Sottocartelle sicure ricavate da `folder_path` allineate a `documents-sync.ts`. */
 export function splitSafeSubdirs(folderPath: string | null | undefined): string[] {
   return String(folderPath ?? '')
     .split(/[/\\]+/)
     .map((s) => s.trim())
     .filter((s) => s !== '' && s !== '.' && s !== '..')
     .slice(0, 8)
-    .map((s) => safeSegment(s, 'cartella'));
+    .map((s) => safeOnlineSegment(s, 'cartella'));
 }
 
-/** Nome pulito di un file preservando l'estensione. */
-export function cleanFileName(originalName: string, remoteFileId?: string | null): string {
-  const ext = path.extname(originalName).replace(/[^.a-zA-Z0-9]/g, '').toLowerCase();
-  const base = safeBase(originalName) || 'file';
-  const prefix = remoteFileId ? `${String(remoteFileId).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32)}_` : '';
-  return `${prefix}${base}${ext}`;
+/** Nome file pulito esatto lato portale (senza prefisso `<remoteFileId>_`, usato solo su collisione). */
+export function cleanFileName(originalName: string, _remoteFileId?: string | null): string {
+  const ext = path.extname(originalName);
+  // oxlint-disable-next-line no-control-regex -- intenzionale: rimuove caratteri di controllo non validi nei nomi file
+  const base = path.basename(originalName, ext).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim().slice(0, 90) || 'file';
+  return `${base}${ext.replace(/[^.a-zA-Z0-9]/g, '')}`;
+}
+
+/** Rimuove risalendo le cartelle vuote da `startDir` fino a `stopDir` (senza mai cancellare `stopDir`). */
+export function pruneEmptyDirs(startDir: string, stopDir: string): number {
+  const stop = path.resolve(stopDir);
+  let cur = path.resolve(startDir);
+  let removed = 0;
+  while (cur !== stop && cur.startsWith(`${stop}${path.sep}`)) {
+    try {
+      if (!fs.existsSync(cur) || fs.readdirSync(cur).length > 0) break;
+      fs.rmdirSync(cur);
+      removed++;
+    } catch {
+      break;
+    }
+    cur = path.dirname(cur);
+  }
+  return removed;
 }
 
 /** Sottocartelle canoniche di un documento in `modulistica/`. */
@@ -176,9 +201,40 @@ export function normalizeImportedFolders(): { docsMoved: number; plansMoved: num
     WHERE cp.id = ? AND cp.pdf_path = ? AND o.portal_id = cp.portal_id AND o.user_id = cp.user_id AND o.gestore = cp.gestore AND o.pdf_path LIKE '%/provvigioni/%'`);
   for (const p of plans) if (IMPORTED_DIR_RE.test(p.pdf_path.split('/')[0]) && !fs.existsSync(path.join(PORTAL_FILES_DIR, p.pdf_path))) relink.run(p.id, p.pdf_path);
 
-  const dirsRemoved = pruneEmptyImportedDirs(MODULISTICA_DIR) + pruneEmptyImportedDirs(PORTAL_FILES_DIR);
-  if (docsMoved || plansMoved || dirsRemoved) {
-    console.log(`[Cartelle] Riordinate vecchie cartelle importati_*: ${docsMoved} documenti, ${plansMoved} piani, ${dirsRemoved} cartelle vuote rimosse`);
+  // Normalizza anche vecchi file di modulistica ancora salvati con il prefisso `<remoteFileId>_` (inclusi storici `removed_at`)
+  const prefixed = sqlite
+    .prepare("SELECT id, supplier_slug, supplier_label, folder_path, file_name, remote_file_id, local_path FROM modulistica_items WHERE remote_file_id IS NOT NULL AND local_path IS NOT NULL AND local_path NOT LIKE 'importati_%' ORDER BY id")
+    .all() as Array<{ id: number; supplier_slug: string | null; supplier_label: string; folder_path: string; file_name: string; remote_file_id: string; local_path: string }>;
+  let prefixedMoved = 0;
+  const updDoc = sqlite.prepare('UPDATE modulistica_items SET local_path = ? WHERE id = ?');
+  for (const d of prefixed) {
+    const baseOnDisk = path.basename(d.local_path);
+    const legacyPrefix = `${d.remote_file_id}_`;
+    if (!baseOnDisk.startsWith(legacyPrefix)) continue;
+    const from = realFileInside(MODULISTICA_DIR, d.local_path)?.at;
+    if (!from) continue;
+    const subdirs = docSubdirs(d.supplier_slug, d.supplier_label, d.folder_path);
+    const clean = cleanFileName(d.file_name);
+    const rel = freePath(subdirs, clean, (r) => r.toLowerCase() === d.local_path.replaceAll('\\', '/').toLowerCase() || !fs.existsSync(path.join(MODULISTICA_DIR, r)) || isLeftover('modulistica', r, from));
+    const to = path.join(MODULISTICA_DIR, rel);
+    if (path.resolve(from).toLowerCase() === path.resolve(to).toLowerCase()) continue;
+    try {
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      if (!fs.existsSync(to)) try { fs.linkSync(from, to); } catch { fs.copyFileSync(from, to); }
+      updDoc.run(rel, d.id);
+      if (usesOf('modulistica', d.local_path) === 0) {
+        try { fs.rmSync(from, { force: true }); } catch { /* file in uso */ }
+        pruneEmptyDirs(path.dirname(from), MODULISTICA_DIR);
+      }
+      prefixedMoved++;
+    } catch (e) {
+      console.error('[Cartelle] File con prefisso legacy non riordinato:', d.local_path, (e as Error).message);
+    }
   }
-  return { docsMoved, plansMoved, dirsRemoved };
+
+  const dirsRemoved = pruneEmptyImportedDirs(MODULISTICA_DIR) + pruneEmptyImportedDirs(PORTAL_FILES_DIR);
+  if (docsMoved || prefixedMoved || plansMoved || dirsRemoved) {
+    console.log(`[Cartelle] Riordinate vecchie cartelle/nomi: ${docsMoved} importati, ${prefixedMoved} prefissi legacy, ${plansMoved} piani, ${dirsRemoved} cartelle vuote rimosse`);
+  }
+  return { docsMoved: docsMoved + prefixedMoved, plansMoved, dirsRemoved };
 }

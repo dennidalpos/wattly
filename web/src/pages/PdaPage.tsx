@@ -4,6 +4,7 @@ import { AlertTriangle, Download, Eye, RotateCcw, Save } from 'lucide-react';
 import { missingPda } from '@shared/missing-data';
 import { api, ApiError, baseHeaders, request, saveAs } from '../api/client';
 import { AgentWarningsBanner } from '../components/records/AgentWarningsBanner';
+import { Breadcrumbs } from '../components/layout/Breadcrumbs';
 import { SupplierLogo } from '../components/suppliers/SupplierLogo';
 import { FilePreview } from '../components/files/FilePreview';
 import { useConfirmMissing } from '../components/records/useConfirmMissing';
@@ -299,6 +300,10 @@ export function PdaPage() {
 
   return (
     <div className="space-y-5">
+      <Breadcrumbs
+        currentLabel={tr('Compila PDA')}
+        fallbackBack={ctx ? { path: `/clienti/${ctx.client.id}/pratiche`, label: ctx.client.displayName } : null}
+      />
       <AgentWarningsBanner />
       {blockError && (
         <Notice tone="error" role="alert">
@@ -521,6 +526,26 @@ export function PdaPage() {
           viewUrl={preview.url}
           downloadUrl={preview.url}
           pdf
+          editable
+          onSaveEdits={async (edits) => {
+            const res = await api<{ fileName: string; filled: number }>('/api/pda/fill', {
+              method: 'POST',
+              body: JSON.stringify({
+                clientId,
+                templateId,
+                luceSpId,
+                gasSpId,
+                contractId: source?.id,
+                affiliation: chosenAffiliation,
+                overrides,
+                flatten,
+                save: true,
+                edits
+              })
+            });
+            markSaved(overrides);
+            toast.success(tr('PDA modificata salvata nel fascicolo cliente: {{fileName}}.', { fileName: res.fileName }));
+          }}
           onClose={() => setPreview(null)}
         />
       )}

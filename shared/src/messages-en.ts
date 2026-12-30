@@ -893,7 +893,22 @@ const MESSAGES: Record<string, string> = {
   'Campo del profilo fiscale agente da completare': 'Agent fiscal profile field to complete',
   'Voce #{0} non incassata: non rientra nei totali fiscali del {1}': 'Entry #{0} uncollected: excluded from {1} fiscal totals',
   'Incassato il {0}': 'Collected on {0}',
-  'Nessun file caricato per questa voce': 'No file uploaded for this entry'
+  'Nessun file caricato per questa voce': 'No file uploaded for this entry',
+  'Solo i file PDF si possono modificare in anteprima.': 'Only PDF files can be edited in preview.',
+  'File originale non trovato sul disco.': 'Original file not found on disk.',
+  'Seleziona almeno un allegato.': 'Select at least one attachment.',
+  'Allegato #{0} non trovato per questo cliente.': 'Attachment #{0} not found for this client.',
+  'File "{0}" non trovato sul disco.': 'File "{0}" not found on disk.',
+  'Documento di modulistica obbligatorio.': 'Archive document is required.',
+  'File originale non trovato.': 'Original file not found.',
+  '{0} non valido: servono 16 caratteri di una persona fisica.': 'Invalid {0}: 16 characters for an individual are required.',
+  'Seleziona almeno un file da unire.': 'Select at least one file to merge.',
+  'Formato non unibile in PDF: {0}': 'Format cannot be merged into PDF: {0}',
+  'Nessuna pagina selezionata per creare il PDF unico.': 'No page selected to create the merged PDF.',
+  'Documento di modulistica non trovato.': 'Archive document not found.',
+  'Il file "{0}" non è presente sul disco locale.': 'The file "{0}" is not on the local disk.',
+  'Verifica le 11 cifre o i 16 caratteri del CF.': 'Check the 11 digits or 16 characters of the tax code.',
+  'Servono 16 caratteri di una persona fisica.': '16 characters for an individual are required.'
 };
 
 interface Pattern { re: RegExp; order: number[]; target: string }

@@ -74,6 +74,8 @@ export function pickClientFields(b: Record<string, unknown>, isCreate = false) {
     'residenzaVia', 'residenzaCiv', 'residenzaCap', 'residenzaComune', 'residenzaProv',
     'fatturazioneDiversa', 'fatturazioneVia', 'fatturazioneCiv', 'fatturazioneCap', 'fatturazioneComune', 'fatturazioneProv',
     'modalitaPagamento', 'bollettaModalita', 'iban', 'ccIntestatarioTipo', 'ccIntestatarioNome', 'ccIntestatarioCf',
+    'ccIntestatarioRelazione', 'ccIntestatarioVia', 'ccIntestatarioCivico', 'ccIntestatarioCap', 'ccIntestatarioComune', 'ccIntestatarioProv',
+    'ccIntestatarioDocTipo', 'ccIntestatarioDocNum', 'ccIntestatarioDocEmessoDa', 'ccIntestatarioDocScadenza',
     'ccSecondoIntestatarioNome', 'ccSecondoIntestatarioCf',
     'fasciaOrariaQc', 'modalitaContatto', 'consensoPrivacy', 'consensoMarketing', 'consensoProfilazione',
     'consensoMarketingData', 'consensoMarketingOrigine', 'consensoMarketingFornitoreId',
@@ -178,6 +180,7 @@ clientsRouter.post('/', async (req, res, next) => {
         assignedAgentId,
         clientType: (fields.clientType as string) || 'PRIVATE',
         displayName: fields.displayName as string,
+        consensoPrivacy: Boolean(fields.consensoPrivacy),
         ...fields,
         createdAt: now,
         updatedAt: now

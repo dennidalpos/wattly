@@ -7,6 +7,7 @@ import { copyText } from '../../lib/clipboard';
 import { tr } from '../../i18n';
 import { Button, buttonClass, Dialog, IconButton, useToast } from '../ui';
 import { ImageView } from './ImageView';
+import { PdfInteractiveViewer, type PdfEditsPayload } from './PdfInteractiveViewer';
 import { useDownload } from './useDownload';
 
 export const isPdfName = (name: string) => /\.pdf$/i.test(name);
@@ -98,7 +99,7 @@ function useConverted(url: string | undefined): { src: string; error: string } {
  * Finestra di anteprima di un documento (PDF o immagine), che si allarga e si stringe: zoom e rotazione per le immagini, copia, salva,
  * stampa, ingrandisci, originale sul web e chiudi. Un PDF ha lo zoom e le pagine del visualizzatore del browser.
  */
-export function FilePreview({ name, viewUrl, downloadUrl, originalUrl, heicPreviewUrl, pdf = isPdfName(name), onClose }: {
+export function FilePreview({ name, viewUrl, downloadUrl, originalUrl, heicPreviewUrl, pdf = isPdfName(name), editable = false, allowCopySave = false, onSaveEdits, onClose }: {
   name: string;
   viewUrl: string;
   downloadUrl: string;
@@ -106,11 +107,13 @@ export function FilePreview({ name, viewUrl, downloadUrl, originalUrl, heicPrevi
   /** Indirizzo della copia JPEG di una foto HEIC: da lì è un'immagine come le altre. */
   heicPreviewUrl?: string;
   pdf?: boolean;
+  editable?: boolean;
+  allowCopySave?: boolean;
+  onSaveEdits?: (edits: PdfEditsPayload, mode: 'overwrite' | 'copy') => Promise<void>;
   onClose: () => void;
 }) {
   const download = useDownload();
   const toast = useToast();
-  const pdfFrame = useRef<HTMLIFrameElement>(null);
   const image = useRef<HTMLImageElement>(null);
   const [size, setSize] = useState(savedSize);
   const [maximized, setMaximized] = useState(false);
@@ -182,12 +185,22 @@ export function FilePreview({ name, viewUrl, downloadUrl, originalUrl, heicPrevi
   const print = () => {
     if (isImage) { printImage(drawTurned(image.current!, rotation), name); return; }
     try {
-      const page = pdfFrame.current!.contentWindow!;
-      page.focus();
-      page.print();
+      const frame = document.createElement('iframe');
+      frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+      frame.src = viewUrl;
+      frame.onload = () => {
+        try {
+          frame.contentWindow?.focus();
+          frame.contentWindow?.print();
+          setTimeout(() => frame.remove(), 60_000);
+        } catch {
+          frame.remove();
+          toast.error(tr('Da qui non si può stampare: usa Salva e stampa il file.'));
+        }
+      };
+      document.body.append(frame);
     } catch {
-      // Il visualizzatore PDF di alcuni browser non si lascia comandare dalla pagina
-      toast.error(tr('Da qui non si può stampare: usa il pulsante di stampa del documento, oppure salva il file.'));
+      toast.error(tr('Da qui non si può stampare: usa Salva e stampa il file.'));
     }
   };
 
@@ -245,11 +258,11 @@ export function FilePreview({ name, viewUrl, downloadUrl, originalUrl, heicPrevi
         </div>
 
         <div className="relative flex-1 min-h-0 flex bg-slate-100">
-          {pdf ? <iframe ref={pdfFrame} src={viewUrl} className="w-full h-full bg-white" title={tr('Anteprima PDF')} />
+          {pdf ? <PdfInteractiveViewer src={viewUrl} editable={editable} allowCopySave={allowCopySave} onSaveEdits={onSaveEdits} />
             : heic.error ? message('alert', heic.error)
               : imageState === 'failed' ? message('alert', tr('Il documento non si può mostrare: usa Salva.'))
                 : isImage && !imageSrc ? message('status', tr('Preparazione dell\'anteprima…'))
-                  : isImage ? <ImageView ref={image} src={imageSrc} name={name} zoom={zoom} rotation={rotation} onState={setImageState} />
+                  : isImage ? <ImageView ref={image} src={imageSrc} name={name} zoom={zoom} rotation={rotation} onZoomChange={setZoom} onState={setImageState} />
                     : message('status', tr('Anteprima non disponibile per questo formato: usa Salva.'))}
           {/* Durante il trascinamento copre il PDF, che altrimenti si prende il puntatore */}
           {dragging && <div className="absolute inset-0 z-20" aria-hidden="true" />}

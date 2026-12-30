@@ -27,18 +27,24 @@ const pivaDigits = (v: unknown) => compact(v).replace(/^IT/, '');
 
 const CF_KEYS = ['codiceFiscale', 'cfAzienda', 'rappCf', 'delegatoCf', 'ccIntestatarioCf', 'ccSecondoIntestatarioCf'];
 const PIVA_KEYS = ['partitaIva', 'studioAmmPiva'];
-const UPPER_KEYS = ['birthProv', 'rappBirthProv', 'rappResProv', 'residenzaProv', 'fatturazioneProv', 'sdi'];
+const UPPER_KEYS = ['birthProv', 'rappBirthProv', 'rappResProv', 'residenzaProv', 'fatturazioneProv', 'ccIntestatarioProv', 'sdi'];
 const LOWER_KEYS = ['email', 'emailAmm', 'pec'];
 const PHONE_KEYS = ['cellulare', 'telefonoFisso', 'telAziendale', 'rappCellulare'];
-const CAP_KEYS = [['residenzaCap', 'residenzaProv'], ['fatturazioneCap', 'fatturazioneProv'], ['rappResCap', 'rappResProv']];
-const PROV_KEYS = ['birthProv', 'rappBirthProv', 'rappResProv', 'residenzaProv', 'fatturazioneProv'];
-const DATE_KEYS = ['birthDate', 'rappBirthDate', 'docRilascio', 'docScadenza', 'rappDocRilascio', 'rappDocScadenza', 'permessoSoggiornoScad', 'visuraDate', 'consensoMarketingData'];
+const CAP_KEYS = [['residenzaCap', 'residenzaProv'], ['fatturazioneCap', 'fatturazioneProv'], ['rappResCap', 'rappResProv'], ['ccIntestatarioCap', 'ccIntestatarioProv']];
+const PROV_KEYS = ['birthProv', 'rappBirthProv', 'rappResProv', 'residenzaProv', 'fatturazioneProv', 'ccIntestatarioProv'];
+const DATE_KEYS = ['birthDate', 'rappBirthDate', 'docRilascio', 'docScadenza', 'rappDocRilascio', 'rappDocScadenza', 'permessoSoggiornoScad', 'visuraDate', 'consensoMarketingData', 'ccIntestatarioDocScadenza'];
 /** Date di cose già successe: non possono essere nel futuro. */
 const PAST_KEYS: Record<string, string> = {
   birthDate: 'La data di nascita', rappBirthDate: 'La data di nascita del rappresentante', docRilascio: 'La data di rilascio del documento',
   rappDocRilascio: 'La data di rilascio del documento', visuraDate: 'La data della visura', consensoMarketingData: 'La data del consenso marketing'
 };
-const CHOICES: Record<string, string[]> = { clientType: ['PRIVATE', 'BUSINESS', 'CONDOMINIUM'], sesso: ['M', 'F'], rappSesso: ['M', 'F'], consensoMarketingOrigine: [...CONSENT_ORIGINS] };
+const CHOICES: Record<string, string[]> = {
+  clientType: ['PRIVATE', 'BUSINESS', 'CONDOMINIUM'],
+  sesso: ['M', 'F'],
+  rappSesso: ['M', 'F'],
+  ccIntestatarioTipo: ['STESSO', 'DIVERSO', 'COINTESTATO', 'DITTA_PF'],
+  consensoMarketingOrigine: [...CONSENT_ORIGINS]
+};
 
 /** Forma standard dei campi identificativi (maiuscolo, senza spazi, P.IVA senza "IT", email in minuscolo). */
 export function normalizeClientFields(f: Fields): Fields {
@@ -145,8 +151,22 @@ export function checkClientIdentity(f: Fields, opts: { user: AuthUser; clientId?
   const changed = (k: string) => f[k] != null && f[k] !== '' && (!prev || f[k] !== prev[k]);
   const selfId = opts.clientId ?? 0;
 
-  for (const [k, label] of [['codiceFiscale', 'Codice fiscale'], ['rappCf', 'Codice fiscale del rappresentante'], ['delegatoCf', 'Codice fiscale del delegato'], ['cfAzienda', 'Codice fiscale dell\'azienda'],
-    ['ccIntestatarioCf', 'Codice fiscale dell\'intestatario del conto'], ['ccSecondoIntestatarioCf', 'Codice fiscale del secondo intestatario del conto']] as const) {
+  const effectiveType = String(f.clientType ?? prev?.clientType ?? 'PRIVATE');
+  // CF strettamente a 16 caratteri per persone fisiche (privato, legale rappresentante, delegato, secondo cointestatario)
+  for (const [k, label] of [['rappCf', 'Codice fiscale del rappresentante'], ['delegatoCf', 'Codice fiscale del delegato'], ['ccSecondoIntestatarioCf', 'Codice fiscale del secondo intestatario del conto']] as const) {
+    if (changed(k) && !validateCF(String(f[k])).ok) {
+      throw new HttpError(400, `${label} non valido: servono 16 caratteri di una persona fisica.`, { field: k });
+    }
+  }
+  if (changed('codiceFiscale')) {
+    const ok = effectiveType === 'PRIVATE' ? validateCF(String(f.codiceFiscale)).ok : isValidTaxCode(String(f.codiceFiscale));
+    if (!ok) {
+      throw new HttpError(400, effectiveType === 'PRIVATE'
+        ? 'Codice fiscale non valido: per un privato servono 16 caratteri.'
+        : 'Codice fiscale non valido: controlla i caratteri (16 per una persona, 11 cifre per una società).', { field: 'codiceFiscale' });
+    }
+  }
+  for (const [k, label] of [['cfAzienda', 'Codice fiscale dell\'azienda/condominio'], ['ccIntestatarioCf', 'Codice fiscale dell\'intestatario del conto']] as const) {
     if (changed(k) && !isValidTaxCode(String(f[k]))) {
       throw new HttpError(400, `${label} non valido: controlla i caratteri (16 per una persona, 11 cifre per una società).`, { field: k });
     }
@@ -167,13 +187,18 @@ export function checkClientIdentity(f: Fields, opts: { user: AuthUser; clientId?
     // Scheda dell'altro tipo ammessa, ma non se è di un altro agente (la vede e la assegna l'amministrazione)
     const blocks = "(client_type = 'PRIVATE') = ?" + (canAccessAll(opts.user) ? '' : ' OR assigned_agent_id IS NOT ?');
     const other = /^\d{11}$/.test(cf)
-      ? find("UPPER(REPLACE(TRIM(codice_fiscale), ' ', '')) = ? OR REPLACE(REPLACE(UPPER(TRIM(partita_iva)), ' ', ''), 'IT', '') = ?", cf, cf)
+      ? find("UPPER(REPLACE(TRIM(codice_fiscale), ' ', '')) = ? OR UPPER(REPLACE(TRIM(cf_azienda), ' ', '')) = ? OR REPLACE(REPLACE(UPPER(TRIM(partita_iva)), ' ', ''), 'IT', '') = ?", cf, cf, cf)
       : find(`UPPER(REPLACE(TRIM(codice_fiscale), ' ', '')) = ? AND (${blocks})`, cf, isPrivate ? 1 : 0, ...(canAccessAll(opts.user) ? [] : [opts.user.id]));
     if (other) throw duplicateError(opts.user, 'Questo codice fiscale', other, 'codiceFiscale');
   }
+  if (changed('cfAzienda')) {
+    const cfa = String(f.cfAzienda);
+    const other = find("UPPER(REPLACE(TRIM(cf_azienda), ' ', '')) = ? OR UPPER(REPLACE(TRIM(codice_fiscale), ' ', '')) = ? OR REPLACE(REPLACE(UPPER(TRIM(partita_iva)), ' ', ''), 'IT', '') = ?", cfa, cfa, cfa);
+    if (other) throw duplicateError(opts.user, 'Questo codice fiscale aziendale/condominio', other, 'cfAzienda');
+  }
   if (changed('partitaIva')) {
     const piva = String(f.partitaIva);
-    const other = find("REPLACE(REPLACE(UPPER(TRIM(partita_iva)), ' ', ''), 'IT', '') = ? OR UPPER(REPLACE(TRIM(codice_fiscale), ' ', '')) = ?", piva, piva);
+    const other = find("REPLACE(REPLACE(UPPER(TRIM(partita_iva)), ' ', ''), 'IT', '') = ? OR UPPER(REPLACE(TRIM(codice_fiscale), ' ', '')) = ? OR UPPER(REPLACE(TRIM(cf_azienda), ' ', '')) = ?", piva, piva, piva);
     if (other) throw duplicateError(opts.user, 'Questa partita IVA', other, 'partitaIva');
   }
 }

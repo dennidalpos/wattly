@@ -88,7 +88,7 @@ try {
     const old = [await p.eval(ROWS), await p.eval(noOverflow), await p.eval(`${VIEWS}.innerText.replace(/\\s+/g, ' ').trim().startsWith('Disponibili 3 Storico 3')`), await p.eval("__t.css('main button[aria-label^=\"Elimina \"]') ? true : false"), await p.eval("!!__t.button('Scarica')")];
     check(same(old, [OLD, true, true, name !== 'agente', true]) && same(why, [`Ritirato il ${day(WITHDRAWN)}`, `Scaduta il ${day(localDay(-1))}`]), `${who}: nello Storico ogni riga dice perché, si scarica, e la elimina solo chi può`, JSON.stringify([old, why]));
     await p.click('button', 'Apri beta-dual.pdf');
-    check(await p.eval("fetch(document.querySelector('dialog iframe').src).then((r) => r.status)") === 200, `${who}: un documento storico si apre`);
+    check(await p.eval("fetch(document.querySelector('dialog [data-pdf-src]').getAttribute('data-pdf-src')).then((r) => r.status)") === 200, `${who}: un documento storico si apre`);
     await p.press('Escape');
     await p.until("!document.querySelector('dialog[open]')", 'anteprima chiusa');
     if (width > 800) {

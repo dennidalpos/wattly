@@ -5,6 +5,8 @@ import { api } from '../api/client';
 import { RuleChecklistPanel, type RuleReport } from '../components/suppliers/RuleChecklistPanel';
 import { ComuneAutocomplete } from '../components/address/ComuneAutocomplete';
 import { Notice, Button, buttonClass, CardHeader, cardClass, EmptyState, Field, Input, LoadError, PageSkeleton, Select } from '../components/ui';
+import { Breadcrumbs } from '../components/layout/Breadcrumbs';
+import { useFromHere } from '../context/NavigationTrailContext';
 import { affiliationName, hasDifferences, rulesOfText, type RulesOf, type SupplierAffiliation } from '../lib/affiliations';
 import { fmtDate } from '../lib/format';
 import { useLatest } from '../lib/useLatest';
@@ -15,6 +17,7 @@ interface SupplierOpt { id: number; slug: string; name: string; rules: object; t
 /** Offerte → Verifica, prima della firma: un cliente (o un comune) rispetta le regole di un fornitore? Le regole si leggono nella pagina del fornitore. */
 export function FeasibilityPage() {
   const [searchParams] = useSearchParams();
+  const fromHere = useFromHere();
   const [suppliers, setSuppliers] = useState<SupplierOpt[] | null>(null);
   const [supplierId, setSupplierId] = useState('');
   const [affiliation, setAffiliation] = useState('');
@@ -115,8 +118,14 @@ export function FeasibilityPage() {
   if (suppliers.length === 0) {
     return <div className={cardClass}><EmptyState title={tr('Nessun fornitore in catalogo')} description={tr('I fornitori si aggiungono in Fornitori e agenzie → Fornitori.')} action={<Link to="/fornitori" className={buttonClass('primary')}>{tr('Vai ai fornitori')}</Link>} /></div>;
   }
+  const queryClientId = searchParams.get('clientId');
+  const queryClient = queryClientId ? clients.find((x) => String(x.id) === queryClientId) : null;
   return (
     <div className="space-y-4">
+      <Breadcrumbs
+        currentLabel={tr('Verifica regole')}
+        fallbackBack={queryClient ? { path: `/clienti/${queryClient.id}/pratiche`, label: queryClient.displayName } : null}
+      />
       <div className={`${cardClass} p-4 flex flex-wrap items-end gap-3`}>
         <Field label={tr('Fornitore')} className="w-72 max-w-full">
           <Select value={supplierId} onChange={(e) => { setSupplierId(e.target.value); setAffiliation(''); reset(); }}>
@@ -131,7 +140,7 @@ export function FeasibilityPage() {
             </Select>
           </Field>
         )}
-        <Link to={selected ? `/fornitori?supplier=${selected.slug}` : '/fornitori'} className="py-0.75 mb-1.25 text-xs font-semibold text-brand hover:underline">{tr('Leggi le regole del fornitore')}</Link>
+        <Link to={selected ? `/fornitori?supplier=${selected.slug}` : '/fornitori'} state={fromHere(tr('Verifica regole'))} className="py-0.75 mb-1.25 text-xs font-semibold text-brand hover:underline">{tr('Leggi le regole del fornitore')}</Link>
       </div>
       {checkError && <Notice tone="error">{checkError}</Notice>}
       {selected && (

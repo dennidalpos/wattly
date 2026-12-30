@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Download, Eye, FileText, Image as ImageIcon, Paperclip, Trash2, Upload } from 'lucide-react';
+import { CheckCircle2, Download, Eye, FileText, Image as ImageIcon, Paperclip, Trash2, Upload } from 'lucide-react';
 import { api } from '../../api/client';
 import { useConfirm } from '../ui/ConfirmDialog';
 import { FilePreview, isImageName, isPdfName } from './FilePreview';
@@ -23,7 +23,10 @@ export const MEDIA_CATEGORIES = [
   { value: 'PDA_FIRMATA', label: tr('Contratto firmato') },
   { value: 'PRIVACY_FIRMATA', label: tr('Privacy firmata') },
   { value: 'PDA_PRECOMPILATA', label: tr('PDA da firmare') },
+  { value: 'CTE_PRECOMPILATA', label: tr('CTE da firmare') },
+  { value: 'CTE_FIRMATA', label: tr('CTE firmata') },
   { value: 'CTE_RINNOVO_PMU', label: tr('CTE / rinnovo') },
+  { value: 'DOC_INTESTATARIO_CC', label: tr('Documento intestatario C/C diverso') },
   { value: 'MODULO_IVA_ACCISE', label: tr('Modulo IVA / accise') },
   { value: 'DELEGA_TITOLO_IMMOBILE', label: tr('Delega / titolo immobile') },
   { value: 'MODULO_UNIVERSALE_PDF', label: tr('Scheda raccolta dati') },
@@ -39,15 +42,29 @@ const isPdf = (m: Row) => isPdfName(String(m.originalName || '')) || String(m.mi
 const isImage = (m: Row) => isImageName(String(m.originalName || ''));
 const isHeic = (m: Row) => /\.heic$/i.test(String(m.originalName || ''));
 
-/** Finestra di anteprima di un allegato (PDF o immagine, incluse foto HEIC convertite dal server). */
-export function MediaPreview({ item, onClose }: { item: Row; onClose: () => void }) {
+/** Finestra di anteprima di un allegato (PDF modificabile e salvabile nel gestionale, o immagine con scroll-zoom). */
+export function MediaPreview({ item, onChanged, onClose }: { item: Row; onChanged?: () => Promise<void> | void; onClose: () => void }) {
+  const toast = useToast();
+  const [rev, setRev] = useState(0);
+  const isPdfDoc = isPdf(item);
   return (
     <FilePreview
       name={item.originalName}
-      pdf={isPdf(item)}
-      viewUrl={`/api/media/${item.id}/view`}
+      pdf={isPdfDoc}
+      editable={isPdfDoc}
+      allowCopySave={isPdfDoc}
+      viewUrl={`/api/media/${item.id}/view${rev ? `?v=${rev}` : ''}`}
       downloadUrl={`/api/media/${item.id}/download`}
       heicPreviewUrl={isHeic(item) ? `/api/media/${item.id}/preview` : undefined}
+      onSaveEdits={isPdfDoc ? async (edits, mode) => {
+        await api(`/api/media/${item.id}/save-edits`, {
+          method: 'POST',
+          body: JSON.stringify({ ...edits, mode })
+        });
+        toast.success(mode === 'copy' ? tr('Copia modificata salvata negli allegati.') : tr('Modifiche salvate nel documento.'));
+        setRev((r) => r + 1);
+        if (onChanged) await onChanged();
+      } : undefined}
       onClose={onClose}
     />
   );
@@ -136,6 +153,17 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, otherCat
       onChange={(e) => { void upload(e.target.files); e.target.value = ''; }} />
   );
 
+  const markSigned = async (m: Row) => {
+    try {
+      await api(`/api/media/${m.id}/mark-signed`, { method: 'POST', body: JSON.stringify({ keepCopy: true }) });
+      toast.success(tr('Versione firmata creata (copia precompilata conservata in storico).'));
+      await onChanged();
+    } catch (e) {
+      toast.error(tr('Operazione non riuscita: {{message}}', { message: (e as Error).message }));
+    }
+  };
+  const canMarkSigned = (m: Row) => m.category === 'PDA_PRECOMPILATA' || m.category === 'CTE_PRECOMPILATA';
+
   if (compact) {
     const uploadTitle = otherCategories ? categoryLabel(category).toLowerCase() : title;
     return (
@@ -143,9 +171,15 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, otherCat
         {sorted.map((m) => (
           <span key={m.id} className="inline-flex items-stretch rounded border border-field">
             <button type="button" onClick={() => setPreview(m)} title={m.originalName} aria-label={tr('Apri {{originalName}}', { originalName: m.originalName })}
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-l hover:bg-slate-100 cursor-pointer">
+              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-l hover:bg-slate-100 cursor-pointer ${canMarkSigned(m) ? 'bg-amber-50 text-amber-900' : (m.category === 'PDA_FIRMATA' || m.category === 'CTE_FIRMATA') ? 'bg-emerald-50 text-emerald-900' : ''}`}>
               <FileText className="w-3.5 h-3.5" aria-hidden="true" /> {categoryLabel(m.category)}
             </button>
+            {canMarkSigned(m) && (
+              <button type="button" onClick={() => void markSigned(m)} title={tr('Marca come firmata (conserva copia precompilata)')} aria-label={tr('Marca {{originalName}} come firmata', { originalName: m.originalName })}
+                className="inline-flex items-center px-1 border-l border-field text-emerald-700 hover:bg-emerald-50 cursor-pointer">
+                <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
             <button type="button" onClick={() => void remove(m)} title={tr('Elimina')} aria-label={tr('Elimina {{originalName}}', { originalName: m.originalName })}
               className="inline-flex items-center px-1 rounded-r border-l border-field text-rose-700 hover:bg-rose-50 cursor-pointer">
               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -162,7 +196,7 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, otherCat
           <Upload className="w-3.5 h-3.5" aria-hidden="true" />{sorted.length === 0 && tr(' Carica')}
         </button>
         {picker}
-        {preview && <MediaPreview item={preview} onClose={() => setPreview(null)} />}
+        {preview && <MediaPreview item={preview} onChanged={onChanged} onClose={() => setPreview(null)} />}
       </span>
     );
   }
@@ -186,6 +220,9 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, otherCat
               <button type="button" onClick={() => setPreview(m)} className="flex-1 min-w-0 text-left truncate font-medium text-slate-800 hover:text-brand cursor-pointer" title={m.originalName}>
                 {m.originalName}
               </button>
+              {canMarkSigned(m) && (
+                <IconButton onClick={() => void markSigned(m)} label={tr('Marca {{originalName}} come firmata', { originalName: m.originalName })} title={tr('Marca firmata')}><CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" /></IconButton>
+              )}
               <IconButton onClick={() => setPreview(m)} label={tr('Anteprima {{originalName}}', { originalName: m.originalName })} title={tr('Anteprima')}><Eye className="w-3.5 h-3.5" /></IconButton>
               <IconButton onClick={() => download(`/api/media/${m.id}/download`, m.originalName)} label={tr('Scarica {{originalName}}', { originalName: m.originalName })} title={tr('Scarica')}><Download className="w-3.5 h-3.5" /></IconButton>
               <IconButton danger onClick={() => void remove(m)} label={tr('Elimina {{originalName}}', { originalName: m.originalName })} title={tr('Elimina')}><Trash2 className="w-3.5 h-3.5" /></IconButton>
@@ -193,7 +230,7 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, otherCat
           ))}
         </ul>
       )}
-      {preview && <MediaPreview item={preview} onClose={() => setPreview(null)} />}
+      {preview && <MediaPreview item={preview} onChanged={onChanged} onClose={() => setPreview(null)} />}
     </div>
   );
 }

@@ -53,6 +53,9 @@ export interface ContractRow {
   earlyExecution: boolean | number | null;
   summarySheetDate: string | null;
   contractCopyDate: string | null;
+  cteModulisticaId?: number | null;
+  hasPenalties?: boolean | number | null;
+  penaltiesNotes?: string | null;
   commissionExpected: number | null;
   paymentDate: string | null;
   agentName: string | null;
@@ -194,7 +197,7 @@ export function ContactFields({ value, onChange, errorOf }: { value: { contactTy
   );
 }
 
-const EDITED = ['status', 'koReason', 'signDate', 'activationDate', 'durationMonths', 'isIndefinite', 'expiryDate', 'commissionExpected', 'commissionPaid', 'paymentDate', 'commissionReversed', 'reversalDate', 'contactType', 'earlyExecution', 'summarySheetDate', 'contractCopyDate', 'notes', 'supplierId', 'mandateId', 'supplyPointId', 'commodity', 'operationType', 'offerName', 'crmContractCode'] as const;
+const EDITED = ['status', 'koReason', 'signDate', 'activationDate', 'durationMonths', 'isIndefinite', 'expiryDate', 'commissionExpected', 'commissionPaid', 'paymentDate', 'commissionReversed', 'reversalDate', 'contactType', 'earlyExecution', 'summarySheetDate', 'contractCopyDate', 'cteModulisticaId', 'hasPenalties', 'penaltiesNotes', 'notes', 'supplierId', 'mandateId', 'supplyPointId', 'commodity', 'operationType', 'offerName', 'crmContractCode'] as const;
 
 /** Modifica o eliminazione di una pratica nel pannello laterale: l'elenco resta visibile e filtrato sotto. */
 export function ContractEditPanel({ contract, onClose, onSaved }: { contract: ContractRow | null; onClose: () => void; onSaved: () => void | Promise<void> }) {
@@ -301,6 +304,16 @@ export function ContractEditPanel({ contract, onClose, onSaved }: { contract: Co
                   <Field label={tr('Data storno')} error={errOf('reversalDate')}><Input type="date" value={editing.reversalDate || ''} onChange={(e) => setE('reversalDate', e.target.value || null)} /></Field>
                 </>
               )}
+              <Field label={tr('Penali di contratto')} error={errOf('hasPenalties')}>
+                <Select value={editing.hasPenalties == null ? '' : editing.hasPenalties ? '1' : '0'} onChange={(e) => setE('hasPenalties', e.target.value === '' ? null : e.target.value === '1')}>
+                  <option value="">{tr('Da verificare')}</option>
+                  <option value="0">{tr('No')}</option>
+                  <option value="1">{tr('Sì, presenti')}</option>
+                </Select>
+              </Field>
+              <Field label={tr('Dettagli penali')} error={errOf('penaltiesNotes')}>
+                <Input placeholder={tr('Es. importo, vincolo mesi')} value={editing.penaltiesNotes || ''} onChange={(e) => setE('penaltiesNotes', e.target.value || null)} />
+              </Field>
               <Field className="col-span-2" label={tr('Note')}><Textarea rows={3} placeholder={EXAMPLE.note} value={editing.notes || ''} onChange={(e) => setE('notes', e.target.value)}  />
               </Field>
             </div>

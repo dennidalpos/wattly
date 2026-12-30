@@ -189,12 +189,17 @@ export function AgentProfileFields({
   return (
     <div ref={rootRef} className="space-y-4 text-xs">
       <Notice tone="info">
-        {tr('Wattly controlla solo la forma dei dati e non sostituisce il commercialista.')}{' '}
-        <SourceLink entry="ritenuta-provvigioni" />{' '}
-        <SourceLink entry="forfettario" />{' '}
-        <SourceLink entry="vendita-domicilio" />{' '}
-        <SourceLink entry="contributi-occasionali" />{' '}
-        <SourceLink entry="procacciatore-enasarco" />
+        <p>{tr('Wattly controlla solo la forma dei dati e non sostituisce il commercialista.')}</p>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <span className="font-semibold text-slate-700 mr-1">{tr('Fonti normative:')}</span>
+          {(['ritenuta-provvigioni', 'forfettario', 'vendita-domicilio', 'contributi-occasionali', 'procacciatore-enasarco'] as const).map((entry) => (
+            <SourceLink
+              key={entry}
+              entry={entry}
+              className="rounded-full border border-sky-200 bg-white/80 px-2 py-0.5 text-[11px] font-medium hover:bg-sky-50 hover:no-underline"
+            />
+          ))}
+        </div>
       </Notice>
 
       {cfIssues.length > 0 && (

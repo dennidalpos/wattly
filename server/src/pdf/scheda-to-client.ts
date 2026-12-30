@@ -92,6 +92,7 @@ export function buildClientPayloadFromPdf(
     // Consenso dato di nuovo: data, origine e fornitore scritti erano di quello tolto, e non lo dimostrano
     ...(existing && !existing.consensoMarketing && checkboxes.consenso_marketing ? { consensoMarketingData: null, consensoMarketingOrigine: null, consensoMarketingFornitoreId: null } : {}),
     consensoProfilazione: box('consenso_profilazione', existing?.consensoProfilazione),
+    consensoTerzi: box('consenso_terzi', existing?.consensoTerzi),
     rinunciaRipensamento: box('rinuncia_ripensamento', existing?.rinunciaRipensamento),
     notes: values.note || existing?.notes || null
   };
@@ -125,9 +126,19 @@ export function buildClientPayloadFromPdf(
       residenzaProv: values.residenza_prov || existing?.residenzaProv || null,
       iban: values.iban ? values.iban.toUpperCase().replace(/\s+/g, '') : (existing?.iban || null),
       ccIntestatarioTipo: checkboxes.cc_cointestato ? 'COINTESTATO' : checkboxes.cc_diverso ? 'DIVERSO' : checkboxes.cc_stesso_cliente ? 'STESSO' : (existing?.ccIntestatarioTipo || 'STESSO'),
-      // Conto del cliente stesso: il nome è quello della scheda, non se ne salva una copia che poi resterebbe vecchia
-      ccIntestatarioNome: (!checkboxes.cc_stesso_cliente && values.cc_intestatario_nome) || existing?.ccIntestatarioNome || null,
-      ccIntestatarioCf: (!checkboxes.cc_stesso_cliente && values.cc_intestatario_cf) || existing?.ccIntestatarioCf || null,
+      // Conto del cliente stesso: svuota eventuali vecchi dati di un intestatario diverso
+      ccIntestatarioNome: checkboxes.cc_stesso_cliente ? null : (values.cc_intestatario_nome || existing?.ccIntestatarioNome || null),
+      ccIntestatarioCf: checkboxes.cc_stesso_cliente ? null : (values.cc_intestatario_cf || existing?.ccIntestatarioCf || null),
+      ccIntestatarioRelazione: checkboxes.cc_stesso_cliente ? null : (values.cc_intestatario_relazione || existing?.ccIntestatarioRelazione || null),
+      ccIntestatarioVia: checkboxes.cc_stesso_cliente ? null : (values.cc_intestatario_via || existing?.ccIntestatarioVia || null),
+      ccIntestatarioCivico: checkboxes.cc_stesso_cliente ? null : (values.cc_intestatario_civ || existing?.ccIntestatarioCivico || null),
+      ccIntestatarioCap: checkboxes.cc_stesso_cliente ? null : (values.cc_intestatario_cap || existing?.ccIntestatarioCap || null),
+      ccIntestatarioComune: checkboxes.cc_stesso_cliente ? null : (values.cc_intestatario_comune || existing?.ccIntestatarioComune || null),
+      ccIntestatarioProv: checkboxes.cc_stesso_cliente ? null : (values.cc_intestatario_prov || existing?.ccIntestatarioProv || null),
+      ccIntestatarioDocTipo: checkboxes.cc_stesso_cliente ? null : (values.cc_intestatario_doc_tipo || existing?.ccIntestatarioDocTipo || null),
+      ccIntestatarioDocNum: checkboxes.cc_stesso_cliente ? null : (values.cc_intestatario_doc_num || existing?.ccIntestatarioDocNum || null),
+      ccIntestatarioDocEmessoDa: checkboxes.cc_stesso_cliente ? null : (values.cc_intestatario_doc_emesso_da || existing?.ccIntestatarioDocEmessoDa || null),
+      ccIntestatarioDocScadenza: checkboxes.cc_stesso_cliente ? null : (values.cc_intestatario_doc_scadenza || existing?.ccIntestatarioDocScadenza || null),
       cittadinanza: values.cittadinanza || existing?.cittadinanza || null,
       permessoSoggiornoNum: values.permesso_soggiorno_num || existing?.permessoSoggiornoNum || null,
       permessoSoggiornoScad: joinDateParts(values.permesso_scad_gg, values.permesso_scad_mm, values.permesso_scad_aaaa) || existing?.permessoSoggiornoScad || null,
@@ -209,11 +220,29 @@ export function buildClientPayloadFromPdf(
       residenzaComune: values.sede_legale_comune || existing?.residenzaComune || null,
       residenzaProv: values.sede_legale_prov || existing?.residenzaProv || null,
       iban: values.iban_aziendale ? values.iban_aziendale.toUpperCase().replace(/\s+/g, '') : (existing?.iban || null),
-      ccIntestatarioTipo: checkboxes.cc_ditta_pf
-        ? 'DITTA_PF'
-        : checkboxes.cc_azienda_societa
-          ? keepIfSameBox(existing?.ccIntestatarioTipo, 'STESSO', ['STESSO', 'DIVERSO', 'COINTESTATO'])
-          : (existing?.ccIntestatarioTipo || 'STESSO')
+      ccIntestatarioTipo: checkboxes.cc_cointestato
+        ? 'COINTESTATO'
+        : checkboxes.cc_diverso
+          ? 'DIVERSO'
+          : checkboxes.cc_ditta_pf
+            ? 'DITTA_PF'
+            : checkboxes.cc_azienda_societa
+              ? 'STESSO'
+              : (existing?.ccIntestatarioTipo || 'STESSO'),
+      ccIntestatarioNome: checkboxes.cc_azienda_societa ? null : (values.cc_intestatario_nome || existing?.ccIntestatarioNome || null),
+      ccIntestatarioCf: checkboxes.cc_azienda_societa ? null : (values.cc_intestatario_cf || existing?.ccIntestatarioCf || null),
+      ccIntestatarioRelazione: checkboxes.cc_azienda_societa ? null : (values.cc_intestatario_relazione || existing?.ccIntestatarioRelazione || null),
+      ccIntestatarioVia: checkboxes.cc_azienda_societa ? null : (values.cc_intestatario_via || existing?.ccIntestatarioVia || null),
+      ccIntestatarioCivico: checkboxes.cc_azienda_societa ? null : (values.cc_intestatario_civ || existing?.ccIntestatarioCivico || null),
+      ccIntestatarioCap: checkboxes.cc_azienda_societa ? null : (values.cc_intestatario_cap || existing?.ccIntestatarioCap || null),
+      ccIntestatarioComune: checkboxes.cc_azienda_societa ? null : (values.cc_intestatario_comune || existing?.ccIntestatarioComune || null),
+      ccIntestatarioProv: checkboxes.cc_azienda_societa ? null : (values.cc_intestatario_prov || existing?.ccIntestatarioProv || null),
+      ccIntestatarioDocTipo: checkboxes.cc_azienda_societa ? null : (values.cc_intestatario_doc_tipo || existing?.ccIntestatarioDocTipo || null),
+      ccIntestatarioDocNum: checkboxes.cc_azienda_societa ? null : (values.cc_intestatario_doc_num || existing?.ccIntestatarioDocNum || null),
+      ccIntestatarioDocEmessoDa: checkboxes.cc_azienda_societa ? null : (values.cc_intestatario_doc_emesso_da || existing?.ccIntestatarioDocEmessoDa || null),
+      ccIntestatarioDocScadenza: checkboxes.cc_azienda_societa ? null : (values.cc_intestatario_doc_scadenza || existing?.ccIntestatarioDocScadenza || null),
+      ccSecondoIntestatarioNome: values.cc_secondo_nome || existing?.ccSecondoIntestatarioNome || null,
+      ccSecondoIntestatarioCf: values.cc_secondo_cf || existing?.ccSecondoIntestatarioCf || null
     });
   }
   return payload;

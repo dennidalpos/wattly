@@ -92,6 +92,7 @@ interface RuleCheckInput {
     codiceFiscale?: string | null;
     partitaIva?: string | null;
     cfAzienda?: string | null;
+    rappCf?: string | null;
     email?: string | null;
     emailAmm?: string | null;
     pec?: string | null;
@@ -553,8 +554,22 @@ export function evaluateSupplierRules(input: RuleCheckInput): RuleValidationRepo
   }
 
   // 9. Validità formale codici anagrafici / fornitura
-  if (c.codiceFiscale && !validateCF(c.codiceFiscale).ok) {
-    blockers.push({ severity: 'BLOCKER', code: 'CF_INVALID', title: 'Codice Fiscale non valido', detail: 'Verifica carattere di controllo e struttura CF.' });
+  if (c.codiceFiscale) {
+    const cfOk = c.clientType === 'PRIVATE'
+      ? validateCF(c.codiceFiscale).ok
+      : (/^\d{11}$/.test(String(c.codiceFiscale).trim()) ? validatePIVA(c.codiceFiscale).ok : validateCF(c.codiceFiscale).ok);
+    if (!cfOk) {
+      blockers.push({ severity: 'BLOCKER', code: 'CF_INVALID', title: 'Codice Fiscale non valido', detail: 'Verifica carattere di controllo e struttura CF.' });
+    }
+  }
+  if (c.cfAzienda) {
+    const cfaOk = /^\d{11}$/.test(String(c.cfAzienda).trim()) ? validatePIVA(c.cfAzienda).ok : validateCF(c.cfAzienda).ok;
+    if (!cfaOk) {
+      blockers.push({ severity: 'BLOCKER', code: 'CF_AZIENDA_INVALID', title: 'Codice Fiscale azienda/condominio non valido', detail: 'Verifica le 11 cifre o i 16 caratteri del CF.' });
+    }
+  }
+  if (c.rappCf && !validateCF(c.rappCf).ok) {
+    blockers.push({ severity: 'BLOCKER', code: 'RAPP_CF_INVALID', title: 'Codice Fiscale legale rappresentante non valido', detail: 'Servono 16 caratteri di una persona fisica.' });
   }
   if (c.partitaIva && !validatePIVA(c.partitaIva).ok) {
     blockers.push({ severity: 'BLOCKER', code: 'PIVA_INVALID', title: 'Partita IVA non valida', detail: 'Verifica le 11 cifre della Partita IVA.' });

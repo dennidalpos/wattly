@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { X } from 'lucide-react';
 import type { SourceKey } from '@shared/sources';
 import { api, DATA_CHANGED_EVENT } from '../../api/client';
+import { useFromHere } from '../../context/NavigationTrailContext';
+import { usePreference } from '../../context/PreferencesContext';
 import { SourceLink } from './SourceLink';
 import { Notice } from '../ui';
 import { tr } from '../../i18n';
+
+export const DISMISSED_WARNINGS_KEY = 'ui.dismissedAgentWarnings';
 
 export interface AgentWarning {
   code: string;
@@ -39,7 +44,7 @@ export function useAgentStatus(refreshKey = 0): AgentStatus | null {
   return status;
 }
 
-/** Avvisi fiscali/operativi del profilo agente e blocco per profilo incompleto (#229). */
+/** Avvisi fiscali/operativi del profilo agente e blocco per profilo incompleto (#229). Gli avvisi non bloccanti sono dimissibili. */
 export function AgentWarningsBanner({
   status: passed,
   refreshKey = 0,
@@ -51,13 +56,22 @@ export function AgentWarningsBanner({
   className?: string;
   showGraceAndBlock?: boolean;
 }) {
+  const fromHere = useFromHere();
+  const [dismissed, setDismissed] = usePreference<string[]>(DISMISSED_WARNINGS_KEY, []);
   const fetched = useAgentStatus(passed === undefined ? refreshKey : 0);
   const status = passed === undefined ? fetched : passed;
   if (!status) return null;
 
-  const warnings = showGraceAndBlock ? status.warnings : status.warnings.filter((w) => w.code !== 'PROFILE_GRACE');
+  const dismissedSet = new Set(Array.isArray(dismissed) ? dismissed : []);
+  const warnings = (showGraceAndBlock ? status.warnings : status.warnings.filter((w) => w.code !== 'PROFILE_GRACE'))
+    .filter((w) => !dismissedSet.has(w.code));
   const showBlock = showGraceAndBlock && status.blockedForNewWork;
   if (!showBlock && warnings.length === 0) return null;
+
+  const dismiss = (code: string) => {
+    const next = [...new Set([...(Array.isArray(dismissed) ? dismissed : []), code])];
+    setDismissed(next);
+  };
 
   const firstField = status.missing[0]?.field;
   const profileLink = firstField ? `/impostazioni/profilo?campo=${firstField}#account` : '/impostazioni/profilo#account';
@@ -75,7 +89,7 @@ export function AgentWarningsBanner({
                 })}
               </p>
             )}
-            <Link to={profileLink} className="inline-block font-semibold underline tap-link">
+            <Link to={profileLink} state={fromHere()} className="inline-block font-semibold underline tap-link">
               {tr('Completa il profilo')}
             </Link>
           </div>
@@ -83,17 +97,31 @@ export function AgentWarningsBanner({
       )}
       {warnings.map((w) => (
         <Notice key={w.code} tone={w.severity === 'warning' ? 'warning' : 'info'} role="status">
-          <span>{w.message}</span>
-          {(w.link || w.sourceKey) && (
-            <span className="ml-2 inline-flex flex-wrap items-center gap-2">
-              {w.link && (
-                <Link to={w.link} className="font-semibold text-brand tap-link hover:underline">
-                  {w.code === 'PROFILE_GRACE' ? tr('Completa il profilo') : tr('Apri profilo')}
-                </Link>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <span>{w.message}</span>
+              {(w.link || w.sourceKey) && (
+                <span className="ml-2 inline-flex flex-wrap items-center gap-2">
+                  {w.link && (
+                    <Link to={w.link} state={fromHere()} className="font-semibold text-brand tap-link hover:underline">
+                      {w.code === 'PROFILE_GRACE' ? tr('Completa il profilo') : tr('Apri profilo')}
+                    </Link>
+                  )}
+                  {w.sourceKey && <SourceLink entry={w.sourceKey} />}
+                </span>
               )}
-              {w.sourceKey && <SourceLink entry={w.sourceKey} />}
-            </span>
-          )}
+            </div>
+            <button
+              type="button"
+              onClick={() => dismiss(w.code)}
+              aria-label={tr('Nascondi avviso')}
+              title={tr('Nascondi questo avviso (puoi ripristinarlo nelle Impostazioni)')}
+              className="shrink-0 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-black/5 hover:text-slate-900 cursor-pointer focus-ring"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">{tr('Nascondi')}</span>
+            </button>
+          </div>
         </Notice>
       ))}
     </div>

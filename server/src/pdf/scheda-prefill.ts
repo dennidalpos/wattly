@@ -89,6 +89,7 @@ export function buildPrefill(
     consenso_privacy: Boolean(client.consensoPrivacy),
     consenso_marketing: Boolean(client.consensoMarketing),
     consenso_profilazione: Boolean(client.consensoProfilazione),
+    consenso_terzi: Boolean(client.consensoTerzi),
     rinuncia_ripensamento: rinunciaRipensamento
   };
 
@@ -119,6 +120,16 @@ export function buildPrefill(
       iban: client.iban || '',
       cc_intestatario_nome: client.ccIntestatarioTipo === 'STESSO' ? (client.displayName === CLIENT_TO_COMPLETE ? '' : client.displayName) : client.ccIntestatarioNome || '',
       cc_intestatario_cf: client.ccIntestatarioTipo === 'STESSO' ? client.codiceFiscale || '' : client.ccIntestatarioCf || '',
+      cc_intestatario_relazione: client.ccIntestatarioTipo === 'DIVERSO' ? client.ccIntestatarioRelazione || '' : '',
+      cc_intestatario_via: client.ccIntestatarioTipo === 'DIVERSO' ? client.ccIntestatarioVia || '' : '',
+      cc_intestatario_civ: client.ccIntestatarioTipo === 'DIVERSO' ? client.ccIntestatarioCivico || '' : '',
+      cc_intestatario_cap: client.ccIntestatarioTipo === 'DIVERSO' ? client.ccIntestatarioCap || '' : '',
+      cc_intestatario_comune: client.ccIntestatarioTipo === 'DIVERSO' ? client.ccIntestatarioComune || '' : '',
+      cc_intestatario_prov: client.ccIntestatarioTipo === 'DIVERSO' ? client.ccIntestatarioProv || '' : '',
+      cc_intestatario_doc_tipo: client.ccIntestatarioTipo === 'DIVERSO' ? client.ccIntestatarioDocTipo || '' : '',
+      cc_intestatario_doc_num: client.ccIntestatarioTipo === 'DIVERSO' ? client.ccIntestatarioDocNum || '' : '',
+      cc_intestatario_doc_emesso_da: client.ccIntestatarioTipo === 'DIVERSO' ? client.ccIntestatarioDocEmessoDa || '' : '',
+      cc_intestatario_doc_scadenza: client.ccIntestatarioTipo === 'DIVERSO' ? client.ccIntestatarioDocScadenza || '' : '',
       cittadinanza: client.cittadinanza || '',
       permesso_soggiorno_num: client.permessoSoggiornoNum || '',
       permesso_scad_gg: pScad.gg, permesso_scad_mm: pScad.mm, permesso_scad_aaaa: pScad.aaaa,
@@ -279,8 +290,26 @@ export function buildPrefill(
       referente_in_visura: Boolean(client.referenteInVisura),
       condominio_con_amm: Boolean(client.condominioConAmm),
       condominio_senza_amm: client.clientType === 'CONDOMINIUM' && !client.condominioConAmm,
-      cc_azienda_societa: client.ccIntestatarioTipo !== 'DITTA_PF',
-      cc_ditta_pf: client.ccIntestatarioTipo === 'DITTA_PF'
+      cc_azienda_societa: !['DITTA_PF', 'DIVERSO', 'COINTESTATO'].includes(client.ccIntestatarioTipo || ''),
+      cc_ditta_pf: client.ccIntestatarioTipo === 'DITTA_PF',
+      cc_diverso: client.ccIntestatarioTipo === 'DIVERSO',
+      cc_cointestato: client.ccIntestatarioTipo === 'COINTESTATO'
+    });
+    Object.assign(vals, {
+      cc_intestatario_nome: client.ccIntestatarioTipo === 'DIVERSO' ? client.ccIntestatarioNome || '' : '',
+      cc_intestatario_cf: client.ccIntestatarioTipo === 'DIVERSO' ? client.ccIntestatarioCf || '' : '',
+      cc_intestatario_relazione: client.ccIntestatarioTipo === 'DIVERSO' ? client.ccIntestatarioRelazione || '' : '',
+      cc_intestatario_via: client.ccIntestatarioTipo === 'DIVERSO' ? client.ccIntestatarioVia || '' : '',
+      cc_intestatario_civ: client.ccIntestatarioTipo === 'DIVERSO' ? client.ccIntestatarioCivico || '' : '',
+      cc_intestatario_cap: client.ccIntestatarioTipo === 'DIVERSO' ? client.ccIntestatarioCap || '' : '',
+      cc_intestatario_comune: client.ccIntestatarioTipo === 'DIVERSO' ? client.ccIntestatarioComune || '' : '',
+      cc_intestatario_prov: client.ccIntestatarioTipo === 'DIVERSO' ? client.ccIntestatarioProv || '' : '',
+      cc_intestatario_doc_tipo: client.ccIntestatarioTipo === 'DIVERSO' ? client.ccIntestatarioDocTipo || '' : '',
+      cc_intestatario_doc_num: client.ccIntestatarioTipo === 'DIVERSO' ? client.ccIntestatarioDocNum || '' : '',
+      cc_intestatario_doc_emesso_da: client.ccIntestatarioTipo === 'DIVERSO' ? client.ccIntestatarioDocEmessoDa || '' : '',
+      cc_intestatario_doc_scadenza: client.ccIntestatarioTipo === 'DIVERSO' ? client.ccIntestatarioDocScadenza || '' : '',
+      cc_secondo_nome: client.ccSecondoIntestatarioNome || '',
+      cc_secondo_cf: client.ccSecondoIntestatarioCf || ''
     });
     if (luceSp || gasSp) {
       const refSp = luceSp || gasSp!;

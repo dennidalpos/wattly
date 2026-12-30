@@ -240,6 +240,11 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
   const holderCf = up(isBusiness ? c.partita_iva || c.cf_azienda : c.codice_fiscale);
   const sepaNome = (ccTipo === 'STESSO' ? '' : up(c.cc_intestatario_nome)) || (holderIsClient ? intestatario : holderIsOwner ? rappNome || [nome, cognome].filter(Boolean).join(' ') : '');
   const sepaCf = (ccTipo === 'STESSO' ? '' : up(c.cc_intestatario_cf)) || (holderIsClient ? holderCf : holderIsOwner ? up(c.rapp_cf || c.codice_fiscale) : '');
+  const sepaVia = ccTipo === 'DIVERSO' ? up(c.cc_intestatario_via) : '';
+  const sepaCivico = ccTipo === 'DIVERSO' ? up(c.cc_intestatario_civico) : '';
+  const sepaCap = ccTipo === 'DIVERSO' ? raw(c.cc_intestatario_cap) : '';
+  const sepaComune = ccTipo === 'DIVERSO' ? up(c.cc_intestatario_comune) : '';
+  const sepaProv = ccTipo === 'DIVERSO' ? up(c.cc_intestatario_prov) : '';
   const bollettino = c.modalita_pagamento === 'BOLLETTINO';
   // I contatti di un'azienda si aggiornano in Anagrafica come email amministrativa e cellulare del referente
   const cellulare = raw(isBusiness ? c.rapp_cellulare || c.cellulare : c.cellulare || c.rapp_cellulare).replace(/\s+/g, '');
@@ -365,6 +370,17 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
     ...splitIban(raw(c.iban)),
     sepaNome,
     sepaCf,
+    sepaRelazione: ccTipo === 'DIVERSO' ? up(c.cc_intestatario_relazione) : '',
+    sepaVia,
+    sepaCivico,
+    sepaIndirizzo: joinAddr(sepaVia, sepaCivico),
+    sepaCap,
+    sepaComune,
+    sepaProv,
+    sepaDocTipo: ccTipo === 'DIVERSO' ? up(c.cc_intestatario_doc_tipo) : '',
+    sepaDocNum: ccTipo === 'DIVERSO' ? up(c.cc_intestatario_doc_num) : '',
+    sepaDocEmessoDa: ccTipo === 'DIVERSO' ? up(c.cc_intestatario_doc_emesso_da) : '',
+    sepaDocScadenza: ccTipo === 'DIVERSO' ? raw(c.cc_intestatario_doc_scadenza) : '',
     sepaCointNome: c.cc_intestatario_tipo === 'COINTESTATO' ? up(c.cc_secondo_intestatario_nome) : '',
     sepaCointCf: c.cc_intestatario_tipo === 'COINTESTATO' ? up(c.cc_secondo_intestatario_cf) : '',
     bollettaWeb: (c.bolletta_modalita || 'WEB') === 'WEB',
@@ -408,6 +424,7 @@ export function buildPdaData(ctx: PdaContext, opts: PdaContextOptions, user: Aut
     gasIndirizzoCompleto: gas ? fullAddr(ga.via, ga.civ, ga.cap, ga.comune, ga.prov) : '',
     gasConsumo: fmtNum(gas?.consumo_annuo),
     gasFornitore: up(gas?.fornitore_attuale),
+    gasDistributore: up(gas?.distributore),
     gasRemi: up(gas?.gas_remi),
     gasMatricola: up(gas?.gas_matricola),
     gasClasseContatore: up(gas?.gas_classe_calibro),
@@ -489,6 +506,14 @@ export const PDA_FIELD_LABELS: Array<{ key: string; label: string; group: string
   { key: 'iban', label: 'IBAN', group: 'Pagamento' },
   { key: 'sepaNome', label: 'Intestatario conto', group: 'Pagamento' },
   { key: 'sepaCf', label: 'CF / P.IVA intestatario conto', group: 'Pagamento' },
+  { key: 'sepaRelazione', label: 'Relazione intestatario conto', group: 'Pagamento' },
+  { key: 'sepaIndirizzo', label: 'Indirizzo intestatario conto', group: 'Pagamento' },
+  { key: 'sepaCap', label: 'CAP intestatario conto', group: 'Pagamento' },
+  { key: 'sepaComune', label: 'Comune intestatario conto', group: 'Pagamento' },
+  { key: 'sepaProv', label: 'Provincia intestatario conto', group: 'Pagamento' },
+  { key: 'sepaDocNum', label: 'Documento intestatario conto', group: 'Pagamento' },
+  { key: 'sepaCointNome', label: 'Secondo intestatario conto', group: 'Pagamento' },
+  { key: 'sepaCointCf', label: 'CF secondo intestatario conto', group: 'Pagamento' },
   { key: 'pagamentoSdd', label: 'Addebito diretto SDD', group: 'Pagamento', kind: 'bool' },
   { key: 'pagamentoBollettino', label: 'Bollettino postale', group: 'Pagamento', kind: 'bool' },
   { key: 'bollettaWeb', label: 'Bolletta digitale', group: 'Pagamento', kind: 'bool' },
@@ -515,6 +540,7 @@ export const PDA_FIELD_LABELS: Array<{ key: string; label: string; group: string
   { key: 'gasProv', label: 'Provincia fornitura gas', group: 'Gas' },
   { key: 'gasConsumo', label: 'Consumo annuo (Smc)', group: 'Gas' },
   { key: 'gasFornitore', label: 'Fornitore attuale gas', group: 'Gas' },
+  { key: 'gasDistributore', label: 'Distributore gas', group: 'Gas' },
   { key: 'gasRemi', label: 'REMI', group: 'Gas' },
   { key: 'gasMatricola', label: 'Matricola contatore', group: 'Gas' },
   { key: 'gasClasseContatore', label: 'Classe contatore (es. G4)', group: 'Gas' },

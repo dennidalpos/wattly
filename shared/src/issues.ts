@@ -77,8 +77,10 @@ export function clientIssues(c: Row, provincesOf?: ProvincesOf): Issue[] {
   const wrong = (code: WrongKey, ...values: Array<[unknown, (v: string) => boolean]>): Issue[] =>
     values.filter(([v, ok]) => text(v) && !ok(text(v))).map(([v]) => ({ code, level: 'correggere', area: 'cliente', ref: c.id, detail: text(v) }));
   const taxCode = (v: string) => (/^\d{11}$/.test(v) ? validatePIVA(v).ok : validateCF(v).ok);
+  const personCf = (v: string) => validateCF(v).ok;
+  const capFor = (cap: unknown, prov: unknown) => text(prov).toUpperCase() === 'EE' || !text(cap) || validateCAP(text(cap));
   return [
-    ...wrong('cfErrato', [c.codiceFiscale, taxCode], [c.cfAzienda, taxCode], [c.rappCf, taxCode]),
+    ...wrong('cfErrato', [c.codiceFiscale, priv ? personCf : taxCode], [c.cfAzienda, taxCode], [c.rappCf, personCf], [c.delegatoCf, personCf], [c.ccIntestatarioCf, taxCode], [c.ccSecondoIntestatarioCf, personCf]),
     ...one('cfDiverso', mismatch.length ? `${text(priv ? c.codiceFiscale : c.rappCf)} · ${mismatch.join(' · ')}` : null),
     ...one('comuneProvincia', wrongPlace(c.residenzaComune, c.residenzaProv, provincesOf)),
     ...one('dateDocumento', issued && expires && expires < issued ? `${issued} · ${expires}` : null),
@@ -86,8 +88,9 @@ export function clientIssues(c: Row, provincesOf?: ProvincesOf): Issue[] {
     ...wrong('ibanErrato', [c.iban, (v) => validateIBAN(v).ok]),
     ...wrong('telefonoErrato', [c.cellulare, validatePhone], [c.rappCellulare, validatePhone]),
     ...wrong('emailErrata', [c.email, validateEmail], [c.emailAmm, validateEmail], [c.pec, validateEmail]),
-    ...wrong('capErrato', [c.residenzaCap, validateCAP]),
-    ...wrong('provinciaErrata', [c.residenzaProv, validateProv]),
+    ...(!capFor(c.residenzaCap, c.residenzaProv) ? [{ code: 'capErrato' as WrongKey, level: 'correggere' as const, area: 'cliente' as const, ref: c.id, detail: text(c.residenzaCap) }] : []),
+    ...(!capFor(c.ccIntestatarioCap, c.ccIntestatarioProv) ? [{ code: 'capErrato' as WrongKey, level: 'correggere' as const, area: 'cliente' as const, ref: c.id, detail: text(c.ccIntestatarioCap) }] : []),
+    ...wrong('provinciaErrata', [c.residenzaProv, validateProv], [c.ccIntestatarioProv, validateProv]),
     ...missing(missingClient(c), 'cliente', c.id),
     ...(c.consensoPrivacy ? noFile('consensoSenzaModulo', 'completare', 'cliente', c.id, c.signedForm) : []),
     ...noFile('copiaDocumento', 'facoltativi', 'cliente', c.id, c.idCopy)
@@ -100,12 +103,13 @@ export function supplyIssues(sp: Row, client: Row, followsMain: boolean, provinc
   // Se vale l'indirizzo della scheda, il suo CAP è già controllato sul cliente
   const cap = followsMain ? '' : text(sp.cap);
   const bad = code && !(sp.commodity === 'GAS' ? validatePDR(code) : validatePOD(code));
+  const capBad = cap && text(sp.provincia).toUpperCase() !== 'EE' && !validateCAP(cap);
   // L'indirizzo che manca nella scheda è già segnalato sul cliente
   const keys = missingSupply(sp, client, followsMain).filter((k) => !(k === 'indirizzoFornitura' && followsMain));
   return [
     ...(bad ? [{ code: 'codiceUtenzaErrato', level: 'correggere', area: 'utenza', ref: sp.id, detail: code } as Issue] : []),
     ...(place ? [{ code: 'comuneProvinciaFornitura', level: 'correggere', area: 'utenza', ref: sp.id, detail: place } as Issue] : []),
-    ...(cap && !validateCAP(cap) ? [{ code: 'capFornituraErrato', level: 'correggere', area: 'utenza', ref: sp.id, detail: cap } as Issue] : []),
+    ...(capBad ? [{ code: 'capFornituraErrato', level: 'correggere', area: 'utenza', ref: sp.id, detail: cap } as Issue] : []),
     ...missing(keys, 'utenza', sp.id)
   ];
 }

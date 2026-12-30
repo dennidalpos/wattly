@@ -7,7 +7,7 @@ import { localDayOf } from './local-day.js';
 
 type Row = Record<string, any>;
 
-export type JourneyStep = 'dati' | 'utenza' | 'verifica' | 'pda' | 'pratica' | 'esito';
+export type JourneyStep = 'dati' | 'utenza' | 'pda' | 'pratica' | 'esito';
 type JourneyState = 'done' | 'todo' | 'neutral';
 /**
  * nuova: nessuna pratica · ko · rinnovo: fornitura in scadenza o scaduta · bozza: da firmare · invio: firmata, da caricare
@@ -88,7 +88,6 @@ export function clientJourney(data: { client: Row; supplyPoints: Row[]; contract
   const steps: Record<JourneyStep, JourneyState> = {
     dati: missing ? 'todo' : 'done',
     utenza: supplyPoints.length ? 'done' : lacking,
-    verifica: 'neutral',
     pda: pda ? 'done' : pdaAvailable ? lacking : 'neutral',
     pratica: preparing || situation === 'bozza' ? 'todo' : 'done',
     esito: situation === 'ko' || situation === 'invio' || situation === 'attesa' || situation === 'scadenza' ? 'todo' : situation === 'ok' ? 'done' : 'neutral'

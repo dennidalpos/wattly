@@ -4,6 +4,7 @@ import { openSteps, type StepKey } from '@shared/first-steps';
 import { api } from '../api/client';
 import { FirstStepList, stepsToShow, WorkAloneButton, type FirstStepsData } from '../components/steps/FirstSteps';
 import { Button, CardHeader, cardClass, LoadError, Notice, PageHeader, PageSkeleton, useToast } from '../components/ui';
+import { Breadcrumbs } from '../components/layout/Breadcrumbs';
 import { tr } from '../i18n';
 
 const PROGRESS: Array<[StepKey, string]> = [['dati', tr('Dati')], ['mandato', tr('Mandato')], ['cliente', tr('Primo cliente')], ['fornitura', tr('Prima fornitura')], ['pratica', tr('Prima pratica')]];
@@ -28,6 +29,7 @@ export function FirstStepsPage() {
   const left = openSteps(data.admin) + openSteps(data.agent);
   return (
     <div className="space-y-4 max-w-4xl">
+      <Breadcrumbs currentLabel={tr('Primi passi')} fallbackBack={{ path: '/', label: tr('Oggi') }} />
       <PageHeader title={tr('Primi passi')} subtitle={tr('Cosa serve per iniziare. Nulla è bloccato: puoi seguire l\'ordine che preferisci.')} />
       {left === 0 && <Notice tone="success">{tr('Tutto pronto: i passi necessari sono fatti.')}</Notice>}
       {left > 0 && !stepsToShow(data) && <Notice tone="success">{tr('Hai già completato i primi passi. Qui vedi solo ciò che oggi manca.')}</Notice>}

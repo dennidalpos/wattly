@@ -101,6 +101,7 @@ export function issueGroups(user: AuthUser, scope: Scope, clientId?: number): Is
   };
   const who = 'cl.display_name AS name, cl.assigned_agent_id AS agent_id';
   twins('clienteDoppio', 'cliente', rows(`SELECT cl.id AS client_id, ${compact('cl.codice_fiscale')} || '|' || (cl.client_type = 'PRIVATE') AS code, ${who} FROM clients cl WHERE TRIM(COALESCE(cl.codice_fiscale, '')) <> ''`));
+  twins('clienteDoppio', 'cliente', rows(`SELECT cl.id AS client_id, ${compact('cl.cf_azienda')} AS code, ${who} FROM clients cl WHERE TRIM(COALESCE(cl.cf_azienda, '')) <> ''`));
   twins('clienteDoppio', 'cliente', rows(`SELECT cl.id AS client_id, REPLACE(${compact('cl.partita_iva')}, 'IT', '') AS code, ${who} FROM clients cl WHERE TRIM(COALESCE(cl.partita_iva, '')) <> ''`));
   twins('utenzaDoppia', 'utenza', rows(`SELECT sp.id, sp.client_id, ${compact('sp.code')} AS code, ${who} FROM supply_points sp JOIN clients cl ON cl.id = sp.client_id WHERE TRIM(COALESCE(sp.code, '')) <> ''`));
   return [...groups.values()].map((g) => ({ ...g, keys: [...new Set(g.keys)] }));

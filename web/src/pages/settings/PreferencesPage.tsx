@@ -1,5 +1,6 @@
 import { RotateCcw } from 'lucide-react';
-import { saveLanguage, usePreferenceKeys } from '../../context/PreferencesContext';
+import { saveLanguage, usePreference, usePreferenceKeys } from '../../context/PreferencesContext';
+import { DISMISSED_WARNINGS_KEY } from '../../components/records/AgentWarningsBanner';
 import { LanguageSelect } from '../../components/layout/LanguageSelect';
 import { LookControls } from '../../components/layout/LookControls';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
@@ -20,6 +21,8 @@ export function PreferencesPage() {
   const toast = useToast();
   const confirm = useConfirm();
   const { keys, removeWhere } = usePreferenceKeys();
+  const [dismissedWarnings, setDismissedWarnings] = usePreference<string[]>(DISMISSED_WARNINGS_KEY, []);
+  const dismissedCount = Array.isArray(dismissedWarnings) ? dismissedWarnings.length : 0;
   const filterCount = keys.filter((k) => k.startsWith('filter.')).length;
   const layoutCount = keys.filter((k) => k.startsWith('columns.') || k.startsWith('sort.')).length;
 
@@ -90,6 +93,11 @@ export function PreferencesPage() {
             <Button onClick={resetLayout} disabled={layoutCount === 0} icon={<RotateCcw className="w-3.5 h-3.5" />}>
               {tr('Ripristina colonne e ordinamenti ({{n}})', { n: layoutCount })}
             </Button>
+            {dismissedCount > 0 && (
+              <Button onClick={() => { setDismissedWarnings([]); toast.success(tr('Avvisi ripristinati.')); }} icon={<RotateCcw className="w-3.5 h-3.5" />}>
+                {tr('Ripristina avvisi nascosti ({{n}})', { n: dismissedCount })}
+              </Button>
+            )}
           </div>
         </div>
       </section>

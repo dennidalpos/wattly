@@ -188,9 +188,19 @@ export const clients = sqliteTable('clients', {
   modalitaPagamento: text('modalita_pagamento').default('SDD'), // 'SDD' | 'BOLLETTINO'
   bollettaModalita: text('bolletta_modalita').default('WEB'), // 'WEB' | 'CARTACEA' | 'SOLO_SDI'
   iban: text('iban'),
-  ccIntestatarioTipo: text('cc_intestatario_tipo').default('STESSO'), // 'STESSO' | 'DIVERSO' | 'COINTESTATO'
+  ccIntestatarioTipo: text('cc_intestatario_tipo').default('STESSO'), // 'STESSO' | 'DIVERSO' | 'COINTESTATO' | 'DITTA_PF'
   ccIntestatarioNome: text('cc_intestatario_nome'),
   ccIntestatarioCf: text('cc_intestatario_cf'),
+  ccIntestatarioRelazione: text('cc_intestatario_relazione'),
+  ccIntestatarioVia: text('cc_intestatario_via'),
+  ccIntestatarioCivico: text('cc_intestatario_civico'),
+  ccIntestatarioCap: text('cc_intestatario_cap'),
+  ccIntestatarioComune: text('cc_intestatario_comune'),
+  ccIntestatarioProv: text('cc_intestatario_prov'),
+  ccIntestatarioDocTipo: text('cc_intestatario_doc_tipo'),
+  ccIntestatarioDocNum: text('cc_intestatario_doc_num'),
+  ccIntestatarioDocEmessoDa: text('cc_intestatario_doc_emesso_da'),
+  ccIntestatarioDocScadenza: text('cc_intestatario_doc_scadenza'),
   ccSecondoIntestatarioNome: text('cc_secondo_intestatario_nome'),
   ccSecondoIntestatarioCf: text('cc_secondo_intestatario_cf'),
 
@@ -313,6 +323,9 @@ export const contracts = sqliteTable('contracts', {
   earlyExecution: integer('early_execution', { mode: 'boolean' }), // richiesta di esecuzione anticipata; vuoto = vale la scheda cliente
   summarySheetDate: text('summary_sheet_date'), // Scheda sintetica consegnata il
   contractCopyDate: text('contract_copy_date'), // copia del contratto firmato consegnata il
+  cteModulisticaId: integer('cte_modulistica_id'), // → modulistica_items.id (riferimento origine)
+  hasPenalties: integer('has_penalties', { mode: 'boolean' }), // NULL=da verificare, 0=no, 1=sì
+  penaltiesNotes: text('penalties_notes'),
   prevHolderName: text('prev_holder_name'),
   prevHolderCfPiva: text('prev_holder_cf_piva'),
   sourceSection: text('source_section').default('MANUAL'),

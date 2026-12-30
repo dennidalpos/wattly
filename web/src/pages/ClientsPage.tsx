@@ -68,7 +68,7 @@ function SupplyAddressCell({ c }: { c: ClientListRow }) {
   );
 }
 
-const EMPTY_CLIENT = { clientType: 'PRIVATE', cognome: '', nome: '', ragioneSociale: '', codiceFiscale: '', partitaIva: '', cellulare: '', email: '' };
+const EMPTY_CLIENT = { clientType: 'PRIVATE', cognome: '', nome: '', ragioneSociale: '', codiceFiscale: '', partitaIva: '', cfAzienda: '', cellulare: '', email: '' };
 
 export function ClientsPage() {
   const nav = useNavigate();
@@ -203,9 +203,16 @@ export function ClientsPage() {
     e.preventDefault();
     setFieldErr(null);
     // Cambiando tipologia restano scritti campi che non si vedono più: non vanno inviati
-    const { cognome, nome, codiceFiscale, ragioneSociale, partitaIva, ...common } = newForm;
+    const { cognome, nome, codiceFiscale, ragioneSociale, partitaIva, cfAzienda, cellulare, email, ...common } = newForm;
     if (!(await confirmMissing(missingLabels(missingIdentity(newForm)), { note: tr('Senza nome la scheda si chiama «Cliente da completare».') }))) return;
-    const body = { ...common, ...(newForm.clientType === 'PRIVATE' ? { cognome, nome, codiceFiscale } : { ragioneSociale, partitaIva }) };
+    const body = {
+      ...common,
+      ...(newForm.clientType === 'PRIVATE'
+        ? { cognome, nome, codiceFiscale, cellulare, email }
+        : newForm.clientType === 'CONDOMINIUM'
+          ? { ragioneSociale, cfAzienda, partitaIva, rappCellulare: cellulare, emailAmm: email }
+          : { ragioneSociale, partitaIva, cfAzienda, rappCellulare: cellulare, emailAmm: email })
+    };
     try {
       const res = await api<{ client: { id: number } }>('/api/clients', {
         method: 'POST',
@@ -224,7 +231,7 @@ export function ClientsPage() {
       }
       if (dupId) return;
       const field = ex instanceof ApiError && typeof ex.data.field === 'string' ? ex.data.field : '';
-      const fieldMap: Record<string, string> = { codiceFiscale: 'codiceFiscale', partitaIva: 'partitaIva', email: 'email' };
+      const fieldMap: Record<string, string> = { codiceFiscale: 'codiceFiscale', cfAzienda: 'cfAzienda', partitaIva: 'partitaIva', email: 'email', cellulare: 'cellulare' };
       if (fieldMap[field]) setFieldErr({ field: fieldMap[field], text: (ex as Error).message });
       else if (ex instanceof ApiError && ex.data.code === 'CLIENTE_ALTRO_AGENTE') {
         setFieldErr({ field: newForm.clientType === 'PRIVATE' ? 'codiceFiscale' : 'partitaIva', text: ex.message });
@@ -342,6 +349,15 @@ export function ClientsPage() {
                   <Input placeholder={EXAMPLE.codiceFiscale} value={newForm.codiceFiscale} onChange={(e) => setNew('codiceFiscale', e.target.value.toUpperCase())} className={inputCls('codiceFiscale', 'font-mono')} />
                 </Field>
               </>
+            ) : newForm.clientType === 'CONDOMINIUM' ? (
+              <>
+                <Field className="col-span-2" label={tr('Denominazione condominio')}>
+                  <Input placeholder={EXAMPLE.ragioneSociale} value={newForm.ragioneSociale} onChange={(e) => setNewForm({ ...newForm, ragioneSociale: e.target.value.toUpperCase() })} />
+                </Field>
+                <Field className="col-span-2" label={tr('Codice fiscale condominio')} error={fieldErr?.field === 'cfAzienda' && fieldErr.text}>
+                  <Input placeholder={EXAMPLE.cfAzienda} value={newForm.cfAzienda || ''} onChange={(e) => setNew('cfAzienda', e.target.value.toUpperCase())} className={inputCls('cfAzienda', 'font-mono')} />
+                </Field>
+              </>
             ) : (
               <>
                 <Field className="col-span-2" label={tr('Ragione sociale o denominazione')}>
@@ -352,8 +368,8 @@ export function ClientsPage() {
                 </Field>
               </>
             )}
-            <Field label={tr('Cellulare')}>
-              <Input placeholder={EXAMPLE.cellulare} value={newForm.cellulare} onChange={(e) => setNewForm({ ...newForm, cellulare: e.target.value })} />
+            <Field label={tr('Cellulare')} error={fieldErr?.field === 'cellulare' && fieldErr.text}>
+              <Input placeholder={EXAMPLE.cellulare} value={newForm.cellulare} onChange={(e) => setNew('cellulare', e.target.value)} className={inputCls('cellulare')} />
             </Field>
             <Field label={tr('Email')} error={fieldErr?.field === 'email' && fieldErr.text}>
                   <Input type="email" placeholder={EXAMPLE.email} value={newForm.email} onChange={(e) => setNew('email', e.target.value)} className={inputCls('email')} />

@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { usePortal } from '../../context/PortalContext';
 import { StepBar, type Step } from '../../components/steps/StepBar';
 import { HubTabs, TabHub, type HubTab } from '../../components/layout/TabHub';
+import { Breadcrumbs } from '../../components/layout/Breadcrumbs';
 import { LoadError } from '../../components/ui';
 import { isWebAddress } from '@shared/validators';
 import { MandateDataProvider, useMandateData } from './data';
@@ -83,7 +84,10 @@ function MandateSteps({ title, tabs }: { title: string; tabs: HubTab[] }) {
 export function MandatesHub({ base, title, tabs }: { base: string; title: string; tabs: HubTab[] }) {
   return (
     <MandateDataProvider>
-      <TabHub base={base} title={title} tabs={tabs} nav={<MandateSteps title={title} tabs={tabs} />} />
+      <div className="space-y-3">
+        <Breadcrumbs currentLabel={title} />
+        <TabHub base={base} title={title} tabs={tabs} nav={<MandateSteps title={title} tabs={tabs} />} />
+      </div>
     </MandateDataProvider>
   );
 }

@@ -454,9 +454,9 @@ try {
       await p.click('button', 'Salva');
       await p.until("!__t.button('Salva')", 'scheda salvata di nuovo');
       check((await saved()).cellulare === '3337654322', 'scheda cliente: stessi dati mancanti, la domanda non si ripete');
-      // Passi: il numero resta anche quando il passo è fatto
-      check(await p.eval("[...document.querySelectorAll('nav[aria-label] ol li a > span:first-child')].map((x) => x.textContent.trim()).join() === '1,2,3,4,5'"), 'passi della scheda: numeri sempre visibili');
-      check(await p.eval("![...document.querySelectorAll('nav[aria-label] ol li a')].some((x) => x.textContent.includes('PDA'))"), 'passi della scheda: senza modelli PDA quel passo non c\'è');
+      // Scheda cliente: solo linguette sulla stessa pagina (niente stepper separato)
+      check(await p.eval("[...document.querySelectorAll('main [aria-label=\"Scheda cliente\"] button')].map((x) => x.textContent.trim().replace(/\\s*\\(\\d+\\)$/, '')).join() === 'Anagrafica,Forniture,Pratiche,Note e cronologia,Tutti gli allegati'"), 'linguette della scheda: navigazione unica sulla stessa pagina');
+      check(await p.eval("!document.querySelector('main nav[aria-label=\"Passi della pratica\"]')"), 'scheda cliente: stepper rimosso');
       // Pratica nuova: fornitore da scegliere, stato vuoto salvato come bozza
       await p.goto(`${srv.base}/clienti/${id}/pratiche`);
       await p.click('button', 'Nuova pratica');
@@ -477,7 +477,7 @@ try {
       await p.click('button', 'Salva comunque');
       await p.until(`/^\\/clienti\\/\\d+$/.test(location.pathname) && location.pathname !== '/clienti/${id}'`, 'scheda senza nome aperta');
       await p.see('CLIENTE DA COMPLETARE');
-      await p.see('Manca il nome');
+      await p.see('Da sistemare');
       const blank = await p.eval("Number(location.pathname.split('/').pop())");
       const named = (await A.call('PUT', `/api/clients/${blank}`, { cognome: 'Trovato', nome: 'Dopo' })).body.client;
       check(named.displayName === 'TROVATO DOPO', 'scheda senza nome: il nome scritto dopo sostituisce quello provvisorio', named.displayName);
@@ -489,6 +489,7 @@ try {
       await p.fill('Provvigione attesa €', '1234.5');
       await p.fill('Note', 'Nota di collaudo');
       await p.click('button', 'Salva');
+      await p.until("!document.querySelector('dialog[open]')", 'pannello di modifica chiuso');
       await p.see('Pratica aggiornata.');
       const row = (await contracts()).find((x) => x.notes === 'Nota di collaudo');
       check(row?.commissionExpected === 1234.5 && row.clientName === first, 'modifica rapida: importo e note salvati sulla pratica giusta', `${first} ${row?.clientName}`);
@@ -694,7 +695,7 @@ try {
       const { media } = (await A.call('GET', `/api/clients/${id}`)).body;
       check(media.some((m) => m.originalName === 'Bolletta perché è di prova.pdf'), 'allegato caricato, nome con accenti intatto');
       await p.click('button', 'Anteprima Bolletta');
-      const type = await p.eval("fetch(document.querySelector('dialog iframe').src).then((r) => r.status + ' ' + r.headers.get('content-type'))");
+      const type = await p.eval("fetch(document.querySelector('dialog [data-pdf-src]').getAttribute('data-pdf-src')).then((r) => r.status + ' ' + r.headers.get('content-type'))");
       check(type === '200 application/pdf', 'anteprima PDF: finestra aperta e file servito', type);
       await p.press('Escape');
       // Foto HEIC: al posto dell'immagine che il browser non disegna, quella convertita; se è danneggiata, il motivo.
@@ -1305,7 +1306,7 @@ try {
       const kind = "document.querySelector('main select[aria-label=\"Documento da caricare\"]')";
       await p.until(`!!${kind}`, 'scelta del documento');
       const offered = await p.eval(`[...${kind}.options].map((o) => o.textContent).join() + ' / ' + ${kind}.value + ' / ' + (${kind}.tabIndex >= 0)`);
-      check(offered === 'Contratto firmato,Scheda sintetica / PDA_FIRMATA / true', 'documenti della pratica: scelta tra contratto firmato e Scheda sintetica, da tastiera', offered);
+      check(offered === 'Contratto firmato,PDA da firmare,CTE da firmare,CTE firmata,Scheda sintetica / PDA_FIRMATA / true', 'documenti della pratica: scelta tra contratto firmato, PDA, CTE e Scheda sintetica, da tastiera', offered);
       await p.eval(`__t.choose(${kind}, 'SCHEDA_SINTETICA')`);
       // L'Anagrafica resta nella pagina, nascosta, con i suoi campi di caricamento: serve quello accanto alla scelta
       await p.upload('main span:has(> select[aria-label="Documento da caricare"]) > input[type=file]', [paper]);
@@ -1329,7 +1330,7 @@ try {
       // Fine del termine di 14 o 30 giorni dalla firma (20 giorni fa): può spostarsi al giorno lavorativo successivo
       const { withdrawalPeriod } = await import(pathToFileURL(path.join(APP, 'server', 'dist', 'shared', 'src', 'withdrawal.js')).href);
       const ends = (contactType, signDate = localDay(-20)) => withdrawalPeriod({ clientType: 'PRIVATE', contactType, signDate, status: 'ATTIVO' }).lastDay.split('-').reverse().join('/');
-      const note = () => p.eval(`[...${panel}.querySelectorAll('p')].map((x) => x.textContent).filter((x) => /ripens/i.test(x)).join(' ')`);
+      const note = () => p.eval(`[...${panel}.querySelectorAll('p')].map((x) => x.textContent).filter((x) => /ripens/i.test(x)).map((x) => x.replace(/\\s*Diritto di ripensamento \\(Cod\\. consumo art\\. 52\\)$/, '').trim()).filter(Boolean).join(' ')`);
       const sheet = await p.eval("[...document.querySelectorAll('main a')].find((x) => x.textContent.includes('Scheda raccolta dati'))?.getAttribute('href')");
       check(sheet === `/offerte/moduli?modulo=scheda&clientId=${id}&pratica=${(await card()).contracts[0].id}`, 'pratica in bozza: la Scheda raccolta dati si apre con i suoi valori', sheet);
       const notes = [await note()];
@@ -1359,16 +1360,17 @@ try {
         await p.settled();
         const wide = await p.eval(`[document.documentElement.scrollWidth - innerWidth, ...[...${panel}.querySelectorAll('select, input, p')].map((e) => e.getBoundingClientRect().right - innerWidth)].filter((x) => x > 1).length`);
         check(wide === 0, `pratica: campi e avviso del ripensamento dentro la pagina a ${w} px`, wide);
-        const source = await p.eval(`[...${panel}.querySelectorAll('a')].filter((a) => a.textContent === 'Fonte').map((a) => [a.getAttribute('href'), a.target, a.getBoundingClientRect().right <= innerWidth].join()).join(';')`);
+        const source = await p.eval(`[...${panel}.querySelectorAll('a')].filter((a) => a.getAttribute('href')?.startsWith('/impostazioni/informazioni#riferimenti/')).map((a) => [a.getAttribute('href'), a.target, a.getBoundingClientRect().right <= innerWidth].join()).join(';')`);
         check(source === '/impostazioni/informazioni#riferimenti/ripensamento,,true;/impostazioni/informazioni#riferimenti/scheda-sintetica,,true', `pratica: collegamenti alle fonti di ripensamento e Scheda sintetica a ${w} px`, source);
       }
       // La fonte non fa perdere le modifiche senza chiedere
-      await p.click('link', 'Fonte');
+      await p.click('link', 'Diritto di ripensamento (Cod. consumo art. 52)');
       await p.see('Modifiche non salvate');
       await p.click('button', 'Annulla');
       await p.until(`!!${panel} && location.pathname.endsWith('/pratiche')`, 'pannello rimasto aperto');
       await p.size(1280, 800);
       await p.click('button', 'Salva');
+      await p.until("!document.querySelector('dialog[open]')", 'pannello di modifica chiuso');
       await p.see('Pratica aggiornata.');
       const saved = (await card()).contracts[0];
       check(saved.contactType === 'VISITA_NON_RICHIESTA' && saved.earlyExecution === true, 'pratica: tipo di contatto ed esecuzione anticipata salvati', JSON.stringify([saved.contactType, saved.earlyExecution]));
@@ -1406,6 +1408,7 @@ try {
       await p.fill('Motivo del KO', 'Dati errati');
       await p.fill('Offerta / CTE', 'Offerta corretta');
       await p.click('button', 'Salva');
+      await p.until("!document.querySelector('dialog[open]')", 'pannello di modifica chiuso');
       await p.see('Pratica aggiornata.');
       const k = (await card()).contracts[0];
       check(k.koReason === 'Dati errati' && k.offerName === 'Offerta corretta' && k.supplierId === suppliers[0].id, 'pratica: offerta e motivo del KO modificati', JSON.stringify([k.koReason, k.offerName]));
@@ -1797,8 +1800,8 @@ try {
       check(uploaded.status === 201, 'spazio: documento di prova caricato', JSON.stringify(uploaded.body));
       await p.goto(`${srv.base}/fornitori/agenzie/a:${nord.id}/documenti`);
       await p.click('button', 'Apri Scheda dello spazio');
-      await p.until("!!document.querySelector('dialog[open] iframe')", 'anteprima aperta nello spazio');
-      const served = await p.eval("fetch(document.querySelector('dialog iframe').src).then((r) => r.status + ' ' + r.headers.get('content-type') + ' ' + r.headers.get('content-disposition').split(';')[0])");
+      await p.until("!!document.querySelector('dialog[open] [data-pdf-src]')", 'anteprima aperta nello spazio');
+      const served = await p.eval("fetch(document.querySelector('dialog [data-pdf-src]').getAttribute('data-pdf-src')).then((r) => r.status + ' ' + r.headers.get('content-type') + ' ' + r.headers.get('content-disposition').split(';')[0])");
       check(served === '200 application/pdf inline', 'spazio: anteprima del documento dalla scheda Documenti', served);
       await p.press('Escape');
       await p.until("!document.querySelector('dialog[open]')", 'anteprima chiusa');
@@ -3067,7 +3070,7 @@ try {
       await q.click('button', 'Salva i miei dati');
       await q.see('I tuoi dati sono salvati');
       await q.goto(`${srv.base}/primi-passi`);
-      const texts = "[...document.querySelectorAll('main ol > li')].map((x) => x.textContent)";
+      const texts = "[...document.querySelectorAll('main section ol > li')].map((x) => x.textContent)";
       check((await q.eval(texts))[0].includes('Manca: Inquadramento'), 'primi passi: senza inquadramento i propri dati restano da completare', (await q.eval(texts))[0]);
       const figure = await arrived.call('PATCH', '/api/users/me', { agentFigure: 'DIPENDENTE', birthDate: '1980-01-01', birthPlace: 'MILANO', birthProv: 'MI', indirizzoVia: 'VIA ROMA', indirizzoCiv: '1', indirizzoCap: '46100', indirizzoComune: 'MANTOVA', indirizzoProv: 'MN', workMethods: ['VISITA_RICHIESTA', 'UFFICIO'] });
       check(figure.status === 200 && figure.body.missingFields?.length === 0, 'primi passi: profilo completo', JSON.stringify(figure.body.missingFields ?? figure.body));
@@ -3145,7 +3148,7 @@ try {
         await p.fill(AGAIN, PASSWORD);
         await p.press('Enter');
         await p.see('Preparare Wattly');
-        const first = "document.querySelector('main ol > li')";
+        const first = "document.querySelector('main section ol > li')";
         check(await p.eval(`location.pathname === '/primi-passi' && ${FITS} && ${first}.innerText.includes('Primo agente') && !!__t.button('Lavoro da solo') && ${first}.contains(__t.link('Crea l\\'agente'))`), 'prima password: si entra subito, sul primo agente o «Lavoro da solo»', await p.eval(`${first}.innerText`));
         await late.fill(PASS, 'DaFuori2027');
         await late.fill(AGAIN, 'DaFuori2027');
@@ -3913,7 +3916,7 @@ try {
       await p.fill('Cerca nei documenti', 'Offerta di prova');
       await p.until("document.querySelector('main tbody img')?.naturalWidth > 100", 'miniatura disegnata', 30000);
       await p.click('button', 'Apri Offerta di prova');
-      const shown = await p.eval("fetch(document.querySelector('dialog iframe').src).then((r) => r.status + ' ' + r.headers.get('content-type') + ' ' + r.headers.get('content-disposition').split(';')[0])");
+      const shown = await p.eval("fetch(document.querySelector('dialog [data-pdf-src]').getAttribute('data-pdf-src')).then((r) => r.status + ' ' + r.headers.get('content-type') + ' ' + r.headers.get('content-disposition').split(';')[0])");
       check(shown === '200 application/pdf inline', 'modulistica: miniatura e anteprima dalla copia locale', shown);
       await p.press('Escape');
       await p.until("!document.querySelector('dialog[open]')", 'anteprima chiusa');

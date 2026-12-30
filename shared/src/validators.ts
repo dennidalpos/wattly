@@ -355,6 +355,7 @@ export function computePdfValidationState(
     }
   };
 
+  const capOk = (cap: string | undefined, prov: string | undefined) => (prov || '').trim().toUpperCase() === 'EE' || validateCAP(cap);
   if (mode === 'privati') {
     check('codice_fiscale', 'Codice Fiscale', validateCF(values.codice_fiscale).ok, 'Codice Fiscale formalmente non valido');
     check('cc_intestatario_cf', 'CF Intestatario C/C', validateCF(values.cc_intestatario_cf).ok, 'CF Intestatario C/C non valido');
@@ -364,14 +365,15 @@ export function computePdfValidationState(
     check('email', 'Email', validateEmail(values.email), 'Email non valida');
     check('cellulare', 'Cellulare', validatePhone(values.cellulare), 'Numero di cellulare non valido');
     check('telefono_fisso', 'Telefono Fisso', validatePhone(values.telefono_fisso), 'Numero di telefono non valido');
-    check('residenza_cap', 'CAP Residenza', validateCAP(values.residenza_cap), 'CAP deve avere 5 cifre');
+    check('residenza_cap', 'CAP Residenza', capOk(values.residenza_cap, values.residenza_prov), 'CAP deve avere 5 cifre');
     check('residenza_prov', 'Prov. Residenza', validateProv(values.residenza_prov), 'Provincia inesistente: usa la sigla, es. MN');
     check('prov_nascita', 'Prov. Nascita', validateProv(values.prov_nascita), 'Provincia inesistente: usa la sigla, es. MN');
-    check('fornitura_cap', 'CAP Fornitura', validateCAP(values.fornitura_cap), 'CAP deve avere 5 cifre');
+    check('fornitura_cap', 'CAP Fornitura', capOk(values.fornitura_cap, values.fornitura_prov), 'CAP deve avere 5 cifre');
     check('fornitura_prov', 'Prov. Fornitura', validateProv(values.fornitura_prov), 'Provincia inesistente: usa la sigla, es. MN');
   } else {
     check('partita_iva', 'Partita IVA', validatePIVA(values.partita_iva).ok, 'Partita IVA non valida (11 cifre)');
     check('cf_azienda', 'CF Azienda', (values.cf_azienda || '').trim().length === 11 ? validatePIVA(values.cf_azienda).ok : validateCF(values.cf_azienda).ok, 'Codice Fiscale Azienda non valido');
+    check('cc_intestatario_cf', 'CF/P.IVA Intestatario C/C', (values.cc_intestatario_cf || '').trim().length === 11 ? validatePIVA(values.cc_intestatario_cf).ok : validateCF(values.cc_intestatario_cf).ok, 'CF/P.IVA Intestatario C/C non valido');
     check('codice_ateco', 'Codice ATECO', validateATECO(values.codice_ateco), 'Formato ATECO atteso es. 47.11 o 47.11.10');
     check('codice_sdi', 'Codice SDI', validateSDI(values.codice_sdi), 'SDI: 7 caratteri tra lettere e cifre, 6 per la pubblica amministrazione');
     check('pec_aziendale', 'PEC Aziendale', validateEmail(values.pec_aziendale), 'PEC non valida');
@@ -380,16 +382,18 @@ export function computePdfValidationState(
     check('rapp_cf', 'CF Legale Rapp.', validateCF(values.rapp_cf).ok, 'CF Legale Rappresentante non valido');
     check('rapp_cellulare', 'Cellulare Leg. Rapp.', validatePhone(values.rapp_cellulare), 'Cellulare non valido');
     check('rapp_prov_nascita', 'Prov. Nascita Rapp.', validateProv(values.rapp_prov_nascita), 'Provincia inesistente: usa la sigla, es. MN');
-    check('rapp_res_cap', 'CAP Residenza Rapp.', validateCAP(values.rapp_res_cap), 'CAP deve avere 5 cifre');
+    check('rapp_res_cap', 'CAP Residenza Rapp.', capOk(values.rapp_res_cap, values.rapp_res_prov), 'CAP deve avere 5 cifre');
     check('rapp_res_prov', 'Prov. Residenza Rapp.', validateProv(values.rapp_res_prov), 'Provincia inesistente: usa la sigla, es. MN');
-    check('sede_legale_cap', 'CAP Sede Legale', validateCAP(values.sede_legale_cap), 'CAP deve avere 5 cifre');
+    check('sede_legale_cap', 'CAP Sede Legale', capOk(values.sede_legale_cap, values.sede_legale_prov), 'CAP deve avere 5 cifre');
     check('sede_legale_prov', 'Prov. Sede Legale', validateProv(values.sede_legale_prov), 'Provincia inesistente: usa la sigla, es. MN');
-    check('sede_forn_cap', 'CAP Sede Fornitura', validateCAP(values.sede_forn_cap), 'CAP deve avere 5 cifre');
+    check('sede_forn_cap', 'CAP Sede Fornitura', capOk(values.sede_forn_cap, values.sede_forn_prov), 'CAP deve avere 5 cifre');
     check('sede_forn_prov', 'Prov. Sede Fornitura', validateProv(values.sede_forn_prov), 'Provincia inesistente: usa la sigla, es. MN');
     check('iban_aziendale', 'IBAN Aziendale', validateIBAN(values.iban_aziendale).ok, 'IBAN non valido');
   }
 
-  check('fatt_cap', 'CAP Fatturazione', validateCAP(values.fatt_cap), 'CAP deve avere 5 cifre');
+  check('cc_intestatario_cap', 'CAP Intestatario C/C', capOk(values.cc_intestatario_cap, values.cc_intestatario_prov), 'CAP deve avere 5 cifre');
+  check('cc_intestatario_prov', 'Prov. Intestatario C/C', validateProv(values.cc_intestatario_prov), 'Provincia inesistente: usa la sigla, es. MN');
+  check('fatt_cap', 'CAP Fatturazione', capOk(values.fatt_cap, values.fatt_prov), 'CAP deve avere 5 cifre');
   check('fatt_prov', 'Prov. Fatturazione', validateProv(values.fatt_prov), 'Provincia inesistente: usa la sigla, es. MN');
   check('luce_pod', 'Codice POD', validatePOD(values.luce_pod), 'POD non valido: formato IT + 3 cifre + E + 8 cifre (es. IT001E12345678); per Areti (Roma) IT002E + 7 cifre + una lettera.');
   check('gas_pdr', 'Codice PDR', validatePDR(values.gas_pdr), 'PDR non valido (attese 14 cifre)');

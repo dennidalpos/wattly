@@ -18,8 +18,8 @@ import { ClientMediaTab } from './client/ClientMediaTab';
 import { ClientSupplyTab } from './client/ClientSupplyTab';
 import { ClientTimelineTab } from './client/ClientTimelineTab';
 import { ClientIssues } from './client/ClientIssues';
-import { ClientSteps } from './client/ClientSteps';
 import { PageNotFound } from '../components/layout/PageNotFound';
+import { useFromHere, useNavigationTrail } from '../context/NavigationTrailContext';
 import { usePortal } from '../context/PortalContext';
 import { tr } from '../i18n';
 
@@ -145,6 +145,11 @@ export function ClientDetailPage() {
   useUnsavedChanges(`client-${id}`, dirty, `/clienti/${id}`, tr('Anagrafica'));
   // Linguette con modifiche non salvate (D16): pallino accanto al nome; i moduli dichiarano il nome della linguetta
   const unsaved = useUnsavedLabels();
+  const fromHere = useFromHere();
+  const { setCurrentLabel } = useNavigationTrail();
+  useEffect(() => {
+    if (data?.client?.displayName) setCurrentLabel(data.client.displayName);
+  }, [data?.client?.displayName]); // eslint-disable-line react-hooks/exhaustive-deps -- aggiorna solo il titolo breadcrumb
 
   if (tabParam && tabParam !== tab) return <PageNotFound />;
   if (error) {
@@ -196,6 +201,7 @@ export function ClientDetailPage() {
           </Button>
           <Link
             to={sheetTo}
+            state={fromHere(data.client.displayName)}
             onClick={(e) => guardLink(e, sheetTo)}
             className={buttonClass('secondary')}
           >
@@ -208,25 +214,26 @@ export function ClientDetailPage() {
         </div>
       </div>
 
-      <ClientSteps clientId={clientId} data={data} tab={tab} />
       <ClientIssues clientId={clientId} data={data} />
 
-      {/* Linguette */}
+      {/* Linguette uniche nella stessa pagina, con stato rapido al posto dello stepper */}
       <TabBar role="navigation" aria-label={tr('Scheda cliente')}>
         {[
-          { key: 'anagrafica', name: tr('Anagrafica'), label: tr('Anagrafica') },
-          { key: 'utenze', name: tr('Forniture'), label: tr('Forniture ({{n}})', { n: data.supplyPoints.length }) },
-          { key: 'pratiche', name: tr('Pratiche'), label: tr('Pratiche ({{n}})', { n: data.contracts.length }) },
-          { key: 'cronologia', name: tr('Cronologia'), label: tr('Note e cronologia') },
-          { key: 'allegati', name: tr('Allegati'), label: tr('Tutti gli allegati ({{n}})', { n: data.media.length }) }
+          { key: 'anagrafica', name: tr('Anagrafica'), label: tr('Anagrafica'), state: journey.steps.dati },
+          { key: 'utenze', name: tr('Forniture'), label: tr('Forniture ({{n}})', { n: data.supplyPoints.length }), state: journey.steps.utenza },
+          { key: 'pratiche', name: tr('Pratiche'), label: tr('Pratiche ({{n}})', { n: data.contracts.length }), state: journey.steps.pratica === 'done' && journey.steps.esito === 'todo' ? 'todo' : journey.steps.pratica },
+          { key: 'cronologia', name: tr('Cronologia'), label: tr('Note e cronologia'), state: 'neutral' as const },
+          { key: 'allegati', name: tr('Allegati'), label: tr('Tutti gli allegati ({{n}})', { n: data.media.length }), state: data.media.some((m) => String(m.category).startsWith('PDA_') || String(m.category).startsWith('CTE_')) ? 'done' : 'neutral' as const }
         ].map((t) => (
           <button
             key={t.key}
             onClick={() => setTab(t.key as ClientTab)}
             aria-current={tab === t.key ? 'page' : undefined}
-            className={tabClass(tab === t.key)}
+            className={`${tabClass(tab === t.key)} inline-flex items-center gap-1.5`}
           >
             {t.label}
+            {t.state === 'done' && <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500" title={tr('Completo')} aria-hidden="true" />}
+            {t.state === 'todo' && <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500" title={tr('Da completare')} aria-hidden="true" />}
             {unsaved.has(t.name) && <span title={tr('Modifiche non salvate')}><span aria-hidden="true"> •</span><span className="sr-only"> {tr('(modifiche non salvate)')}</span></span>}
           </button>
         ))}
@@ -256,7 +263,7 @@ export function ClientDetailPage() {
       <div hidden={tab !== 'cronologia'}>
         <ClientTimelineTab key={clientId} clientId={clientId} timeline={data.timeline} supplyPoints={data.supplyPoints} onChanged={reload} />
       </div>
-      {tab === 'allegati' && <ClientMediaTab clientId={clientId} media={data.media} supplyPoints={data.supplyPoints} contracts={data.contracts} onChanged={reload} />}
+      {tab === 'allegati' && <ClientMediaTab clientId={clientId} media={data.media} supplyPoints={data.supplyPoints} contracts={data.contracts} suppliers={suppliers} onChanged={reload} />}
     </div>
   );
 }

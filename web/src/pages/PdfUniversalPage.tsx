@@ -5,10 +5,12 @@ import { missingDataForm } from '@shared/missing-data';
 import { computeCF, computePdfValidationState, validateCF } from '@shared/validators';
 import { api, apiDownloadBlob, ApiError } from '../api/client';
 import { HubHeader } from '../components/layout/TabHub';
+import { Breadcrumbs } from '../components/layout/Breadcrumbs';
 import { useConfirm } from '../components/ui/ConfirmDialog';
 import { missingLabels, useConfirmMissing } from '../components/records/useConfirmMissing';
 import { clientTypeLabel } from '../components/records/StatusBadge';
 import { AddressSearch } from '../components/address/AddressSearch';
+import { DistributorSelect } from '../components/forms/DistributorSelect';
 import { ComuneAutocomplete, type ComuneHit } from '../components/address/ComuneAutocomplete';
 import { fieldToneClass, ValidationBadge } from '../components/records/ValidationBadge';
 import { Checkbox, choiceClass, Button, buttonClass, Field, fieldErrorClass, Input, Notice, Select, useAllowLeave, useFormSnapshot, useToast, CardHeader, cardClass } from '../components/ui';
@@ -35,7 +37,10 @@ const EXCLUSIVE = [
   ['contatto_appuntamento', 'contatto_porta', 'contatto_cliente'],
   ['accise_si', 'accise_no'],
   ['iva_ordinaria', 'iva_agevolata', 'iva_esente'],
-  ['condominio_con_amm', 'condominio_senza_amm']
+  ['condominio_con_amm', 'condominio_senza_amm'],
+  ['pag_sdd', 'pag_bollettino'],
+  ['cc_stesso_cliente', 'cc_diverso', 'cc_cointestato'],
+  ['cc_azienda_societa', 'cc_ditta_pf', 'cc_diverso', 'cc_cointestato']
 ];
 
 /** Caselle «Modalità contatto» del modulo, con il valore che hanno sulla scheda cliente: nello stesso ordine in cui le legge il server. */
@@ -494,8 +499,13 @@ export function PdfUniversalPage() {
   const { supply: fornPrefix, same: sameKey } = placeOf(mode);
   const sameAsMain = Boolean(checkboxes[sameKey]);
 
+  const selectedClientName = clients.find((c) => String(c.id) === selectedClientId)?.displayName;
   return (
     <div className="space-y-5">
+      <Breadcrumbs
+        currentLabel={tr('Scheda raccolta dati')}
+        fallbackBack={selectedClientId ? { path: `/clienti/${selectedClientId}`, label: selectedClientName || tr('Scheda cliente') } : null}
+      />
       <HubHeader actions={(
         <Button onClick={() => download(`/api/pdf-forms/templates/${mode}/blank`, `modulo-${mode}-vuoto-v3.pdf`)}>
           <Download className="w-4 h-4" /> {tr('Scarica PDF vuoto ({{v}})', { v: mode === 'privati' ? tr('Privati') : tr('Aziende') })}
@@ -708,6 +718,42 @@ export function PdfUniversalPage() {
               {vInput({ k: 'residenza_prov', label: tr('Prov.'), upper: true, maxLength: 2 })}
               {vInput({ k: 'iban', label: 'IBAN', mono: true, upper: true, span: 'md:col-span-2' })}
             </div>
+            <div className="rounded-md border border-line bg-slate-50/60 p-3 space-y-3">
+              <div className="flex flex-wrap gap-4 text-xs">
+                <span className="font-semibold text-slate-800">{tr('Pagamento e intestatario C/C:')}</span>
+                {chk('pag_sdd', tr('SDD (IBAN)'))}
+                {chk('pag_bollettino', tr('Bollettino'))}
+                {chk('cc_stesso_cliente', tr('Stesso cliente'))}
+                {chk('cc_diverso', tr('Intestatario C/C diverso'))}
+                {chk('cc_cointestato', tr('Cointestato'))}
+              </div>
+              {(checkboxes.cc_diverso || checkboxes.cc_cointestato) && (
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                  {vInput({ k: 'cc_intestatario_nome', label: tr('Nome / Rag. sociale intestatario C/C'), upper: true, span: 'md:col-span-2' })}
+                  {vInput({ k: 'cc_intestatario_cf', label: tr('CF intestatario C/C'), mono: true, upper: true })}
+                  {vInput({ k: 'cc_intestatario_relazione', label: tr('Relazione / qualifica') })}
+                  {checkboxes.cc_diverso && (
+                    <>
+                      {vInput({ k: 'cc_intestatario_via', label: tr('Via intestatario C/C'), upper: true, span: 'md:col-span-2' })}
+                      {vInput({ k: 'cc_intestatario_civ', label: tr('Civico') })}
+                      {vInput({ k: 'cc_intestatario_cap', label: 'CAP', mono: true, maxLength: 5 })}
+                      {vInput({ k: 'cc_intestatario_comune', label: tr('Comune'), upper: true, span: 'md:col-span-2' })}
+                      {vInput({ k: 'cc_intestatario_prov', label: tr('Prov.'), upper: true, maxLength: 2 })}
+                      {vInput({ k: 'cc_intestatario_doc_tipo', label: tr('Tipo doc. intestatario C/C'), upper: true })}
+                      {vInput({ k: 'cc_intestatario_doc_num', label: tr('N. doc. intestatario C/C'), mono: true, upper: true })}
+                      {vInput({ k: 'cc_intestatario_doc_emesso_da', label: tr('Rilasciato da') })}
+                      {vInput({ k: 'cc_intestatario_doc_scadenza', label: tr('Scadenza doc.') })}
+                    </>
+                  )}
+                  {checkboxes.cc_cointestato && (
+                    <>
+                      {vInput({ k: 'cc_secondo_nome', label: tr('2° intestatario C/C'), upper: true, span: 'md:col-span-2' })}
+                      {vInput({ k: 'cc_secondo_cf', label: tr('CF 2° intestatario'), mono: true, upper: true, span: 'md:col-span-2' })}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
             <div className="flex flex-wrap gap-4 pt-1">
               {chk('doc_ci', tr('C.I. / CIE'))}{chk('doc_patente', tr('Patente'))}{chk('doc_passaporto', tr('Passaporto'))}
               {chk('tessera_sanitaria_si', tr('Tessera sanitaria'))}
@@ -756,6 +802,43 @@ export function PdfUniversalPage() {
               {vInput({ k: 'rea_number', label: tr('REA / CCIAA'), upper: true })}
               {vInput({ k: 'studio_amm_nome', label: tr('Studio amm. (se condominio)'), upper: true })}
             </div>
+            <div className="rounded-md border border-line bg-slate-50/60 p-3 space-y-3">
+              <div className="flex flex-wrap gap-4 text-xs">
+                <span className="font-semibold text-slate-800">{tr('Pagamento e intestatario C/C:')}</span>
+                {chk('pag_sdd', tr('SDD (IBAN)'))}
+                {chk('pag_bollettino', tr('Bollettino'))}
+                {chk('cc_azienda_societa', tr('Società'))}
+                {chk('cc_ditta_pf', tr('Titolare ditta ind.'))}
+                {chk('cc_diverso', tr('Intestatario C/C diverso'))}
+                {chk('cc_cointestato', tr('Cointestato'))}
+              </div>
+              {(checkboxes.cc_diverso || checkboxes.cc_cointestato) && (
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                  {vInput({ k: 'cc_intestatario_nome', label: tr('Nome / Rag. sociale intestatario C/C'), upper: true, span: 'md:col-span-2' })}
+                  {vInput({ k: 'cc_intestatario_cf', label: tr('CF / P.IVA intestatario C/C'), mono: true, upper: true })}
+                  {vInput({ k: 'cc_intestatario_relazione', label: tr('Relazione / qualifica') })}
+                  {checkboxes.cc_diverso && (
+                    <>
+                      {vInput({ k: 'cc_intestatario_via', label: tr('Via intestatario C/C'), upper: true, span: 'md:col-span-2' })}
+                      {vInput({ k: 'cc_intestatario_civ', label: tr('Civico') })}
+                      {vInput({ k: 'cc_intestatario_cap', label: 'CAP', mono: true, maxLength: 5 })}
+                      {vInput({ k: 'cc_intestatario_comune', label: tr('Comune'), upper: true, span: 'md:col-span-2' })}
+                      {vInput({ k: 'cc_intestatario_prov', label: tr('Prov.'), upper: true, maxLength: 2 })}
+                      {vInput({ k: 'cc_intestatario_doc_tipo', label: tr('Tipo doc. intestatario C/C'), upper: true })}
+                      {vInput({ k: 'cc_intestatario_doc_num', label: tr('N. doc. intestatario C/C'), mono: true, upper: true })}
+                      {vInput({ k: 'cc_intestatario_doc_emesso_da', label: tr('Rilasciato da') })}
+                      {vInput({ k: 'cc_intestatario_doc_scadenza', label: tr('Scadenza doc.') })}
+                    </>
+                  )}
+                  {checkboxes.cc_cointestato && (
+                    <>
+                      {vInput({ k: 'cc_secondo_nome', label: tr('2° intestatario C/C'), upper: true, span: 'md:col-span-2' })}
+                      {vInput({ k: 'cc_secondo_cf', label: tr('CF 2° intestatario'), mono: true, upper: true, span: 'md:col-span-2' })}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
             <div className="flex flex-wrap gap-4 pt-1">
               {chk('timbro_disponibile', tr('Timbro disponibile'))}
               {chk('referente_in_visura', tr('Referente in visura'))}
@@ -770,13 +853,19 @@ export function PdfUniversalPage() {
           {vInput({ k: 'luce_pod', label: tr('Codice POD (Luce)'), mono: true, upper: true })}
           {vInput({ k: 'luce_fornitore_uscente', label: tr('Fornitore uscente luce') })}
           {vInput({ k: 'luce_consumo_annuo', label: tr('Consumo luce (kWh/anno)') })}
+          <Field label={tr('Distributore luce')}>
+            <DistributorSelect commodity="LUCE" value={values.luce_distributore || ''} onChange={(v) => setV('luce_distributore', v)} />
+          </Field>
           {vInput({ k: 'gas_pdr', label: tr('Codice PDR (Gas)'), mono: true, maxLength: 14 })}
           {vInput({ k: 'gas_fornitore_uscente', label: tr('Fornitore uscente gas') })}
           {vInput({ k: 'gas_consumo_annuo', label: tr('Consumo gas (Smc/anno)') })}
+          <Field label={tr('Distributore gas')}>
+            <DistributorSelect commodity="GAS" value={values.gas_distributore || ''} onChange={(v) => setV('gas_distributore', v)} />
+          </Field>
           {mode === 'privati' ? (
             vInput({ k: 'gas_remi', label: tr('Codice REMI gas'), mono: true, upper: true })
           ) : (
-            vInput({ k: 'gas_distributore_remi', label: tr('Distributore o REMI gas'), upper: true })
+            vInput({ k: 'gas_distributore_remi', label: tr('REMI gas'), upper: true })
           )}
           {vInput({ k: 'gas_profilo_prelievo', label: tr('Profilo di prelievo gas (4 car.)'), mono: true, upper: true, maxLength: 4 })}
           <div className="md:col-span-4 pt-1">{chk(sameKey, mode === 'privati' ? tr('Fornitura allo stesso indirizzo di residenza') : tr('Fornitura allo stesso indirizzo della sede legale'))}</div>
@@ -797,14 +886,25 @@ export function PdfUniversalPage() {
           {vInput({ k: `${fornPrefix}_prov`, label: tr('Prov. di fornitura'), upper: true, maxLength: 2, disabled: sameAsMain })}
           {vInput({ k: 'fascia_oraria_qc', label: tr('Fascia oraria per la quality call') })}
           {vInput({ k: 'firma_luogo_data', label: tr('Luogo e data della firma') })}
-          <div className="md:col-span-3 flex items-end gap-4 pb-1 flex-wrap">
-            {chk('contatto_appuntamento', tr('Appuntamento'))}
-            {chk('contatto_porta', tr('Porta a porta'))}
-            {chk('contatto_cliente', tr('Contatto cliente'))}
-            {chk('consenso_privacy', tr('Consenso privacy'))}
-            {chk('consenso_marketing', tr('Consenso marketing'))}
-            {chk('consenso_profilazione', tr('Consenso profilazione'))}
-            {chk('rinuncia_ripensamento', tr('Richiesta di esecuzione anticipata'))}
+          <div className="md:col-span-3 space-y-2 pb-1">
+            <div className="flex items-center gap-4 flex-wrap">
+              {chk('contatto_appuntamento', tr('Appuntamento'))}
+              {chk('contatto_porta', tr('Porta a porta'))}
+              {chk('contatto_cliente', tr('Contatto cliente'))}
+              {chk('rinuncia_ripensamento', tr('Richiesta di esecuzione anticipata'))}
+            </div>
+            <div className={`rounded-md border px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 ${checkboxes.consenso_privacy ? 'border-emerald-200 bg-emerald-50/40' : 'border-rose-300 bg-rose-50/60'}`}>
+              {chk('consenso_privacy', tr('Consenso privacy contrattuale'))}
+              <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${checkboxes.consenso_privacy ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
+                {tr('Obbligatorio')}
+              </span>
+            </div>
+            <div className="flex items-center gap-4 flex-wrap text-slate-700">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">{tr('Facoltativi:')}</span>
+              {chk('consenso_marketing', tr('Consenso marketing'))}
+              {chk('consenso_profilazione', tr('Consenso profilazione'))}
+              {chk('consenso_terzi', tr('Consenso a terzi'))}
+            </div>
             {contractId && <p className="w-full text-xs text-muted">{tr('Tipo di contatto ed esecuzione anticipata valgono per questo modulo: nella pratica si cambiano da «Modifica pratica».')}</p>}
           </div>
         </div>

@@ -318,7 +318,7 @@ export function applyContent(moduleName: string, file: ModuleFile, content: Modu
       if (same || (here && !useFile)) continue;
       // Se il file è lo stesso, o nel pacchetto manca, resta quello di qui
       const stored = d.file && !sameContent
-        ? placer.place(d.file, 'modulistica', cleanFileName(d.file_name, d.remote_file_id), docSubdirs(d.supplier_slug, d.supplier_label, d.folder_path))
+        ? placer.place(d.file, 'modulistica', cleanFileName(d.file_name), docSubdirs(d.supplier_slug, d.supplier_label, d.folder_path))
         : here?.local_path ?? null;
       if (here?.local_path && stored !== here.local_path) gone.push(['modulistica', here.local_path]);
       const slug = d.supplier_slug?.trim() || null;

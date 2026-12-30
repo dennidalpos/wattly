@@ -126,11 +126,21 @@ CREATE TABLE IF NOT EXISTS clients (
   cc_intestatario_tipo TEXT DEFAULT 'STESSO',
   cc_intestatario_nome TEXT,
   cc_intestatario_cf TEXT,
+  cc_intestatario_relazione TEXT,
+  cc_intestatario_via TEXT,
+  cc_intestatario_civico TEXT,
+  cc_intestatario_cap TEXT,
+  cc_intestatario_comune TEXT,
+  cc_intestatario_prov TEXT,
+  cc_intestatario_doc_tipo TEXT,
+  cc_intestatario_doc_num TEXT,
+  cc_intestatario_doc_emesso_da TEXT,
+  cc_intestatario_doc_scadenza TEXT,
   cc_secondo_intestatario_nome TEXT,
   cc_secondo_intestatario_cf TEXT,
   fascia_oraria_qc TEXT,
   modalita_contatto TEXT,
-  consenso_privacy INTEGER NOT NULL DEFAULT 1,
+  consenso_privacy INTEGER NOT NULL DEFAULT 0,
   consenso_marketing INTEGER NOT NULL DEFAULT 0,
   consenso_profilazione INTEGER NOT NULL DEFAULT 0,
   rinuncia_ripensamento INTEGER NOT NULL DEFAULT 0,
@@ -243,7 +253,10 @@ CREATE TABLE IF NOT EXISTS contracts (
   contact_type TEXT,
   early_execution INTEGER,
   summary_sheet_date TEXT,
-  contract_copy_date TEXT
+  contract_copy_date TEXT,
+  cte_modulistica_id INTEGER REFERENCES modulistica_items(id) ON DELETE SET NULL,
+  has_penalties INTEGER,
+  penalties_notes TEXT
 );
 
 CREATE TABLE IF NOT EXISTS timeline_events (

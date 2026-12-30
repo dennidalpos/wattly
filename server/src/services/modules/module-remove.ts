@@ -7,9 +7,9 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DATA_DIR, MODULES_DIR, MODULISTICA_DIR, PORTAL_FILES_DIR, sqlite, UPLOADS_DIR } from '../../db/connection.js';
+import { DATA_DIR, MODULES_DIR, MODULISTICA_DIR, PORTAL_FILES_DIR, sqlite, TEMPLATES_DIR, UPLOADS_DIR } from '../../db/connection.js';
 import { HttpError } from '../../middleware/auth.js';
-import { activeModules } from '../../plugins/index.js';
+import { activeModules, pdaTemplates } from '../../plugins/index.js';
 import { forgetFailure, ID_RE, moduleRows, scanModules } from '../../plugins/loader.js';
 import { hasRun } from '../../plugins/start-guard.js';
 import { asidePath, recordFilesOf } from '../files/removed-files.js';
@@ -71,9 +71,27 @@ function removeRows(id: string): Removed {
   const { runs: _runs, records: documentsOfSuppliers, ...counted } = rows;
   const counts = Object.fromEntries(Object.entries(counted).map(([k, list]) => [k, list.length])) as Removed['counts'];
   counts.documents += documentsOfSuppliers.length;
+  const pdaDir = path.join(TEMPLATES_DIR, 'pda');
+  const goneSlugs = new Set(suppliers.map((s) => String(s.slug).toLowerCase()));
+  const activePdaFiles = new Set(pdaTemplates().map((t) => t.file.toLowerCase()));
+  const unusedPdaTemplates: string[] = [];
+  if (goneSlugs.size > 0 && fs.existsSync(pdaDir)) {
+    for (const entry of fs.readdirSync(pdaDir)) {
+      const lower = entry.toLowerCase();
+      if (!lower.endsWith('.pdf') || activePdaFiles.has(lower)) continue;
+      if ([...goneSlugs].some((sl) => lower.includes(sl))) {
+        const f = realFileInside(pdaDir, entry);
+        if (f) unusedPdaTemplates.push(f.at);
+      }
+    }
+  }
   return {
     counts, kept: kept.map((s) => String(s.name)).sort((a, b) => a.localeCompare(b, 'it')), ids: [rows, kept],
-    files: [...unusedFiles(MODULISTICA_DIR, rows.documents, 'SELECT local_path AS file FROM modulistica_items'), ...unusedFiles(PORTAL_FILES_DIR, rows.plans, 'SELECT pdf_path AS file FROM commission_plans')],
+    files: [
+      ...unusedFiles(MODULISTICA_DIR, rows.documents, 'SELECT local_path AS file FROM modulistica_items'),
+      ...unusedFiles(PORTAL_FILES_DIR, rows.plans, 'SELECT pdf_path AS file FROM commission_plans'),
+      ...unusedPdaTemplates
+    ],
     aside: [...new Set(records)].flatMap((r) => (realFileInside(UPLOADS_DIR, r) ? asidePath(r) ?? [] : []))
   };
 }

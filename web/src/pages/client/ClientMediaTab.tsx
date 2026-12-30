@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Download, Eye, FileArchive, Trash2, Upload } from 'lucide-react';
+import { CheckCircle2, Download, Eye, FileArchive, FileStack, FileText, Trash2, Upload } from 'lucide-react';
 import { localDayOf } from '@shared/local-day';
 import { api } from '../../api/client';
 import { categoryLabel, MEDIA_CATEGORIES, MediaPreview, useRemoveMedia } from '../../components/files/Attachments';
+import { PdfComposerModal } from '../../components/files/PdfComposerModal';
+import { AttachCteModal } from '../../components/files/AttachCteModal';
 import { ColumnPicker } from '../../components/ui/ColumnPicker';
 import { Button, buttonClass, DataTable, DateText, Field, Select, useDataTable, useToast, type DataColumn, cardClass } from '../../components/ui';
 import { useDownload } from '../../components/files/useDownload';
@@ -15,11 +17,12 @@ type Row = Record<string, any>;
  * Gli stessi file compaiono anche accanto ai dati a cui si riferiscono (documento in Anagrafica, bollette nelle Forniture,
  * contratto firmato nelle Pratiche): qui si caricano gli altri e si sceglie a quale utenza o pratica collegarli.
  */
-export function ClientMediaTab({ clientId, media, supplyPoints, contracts, onChanged }: {
+export function ClientMediaTab({ clientId, media, supplyPoints, contracts, suppliers, onChanged }: {
   clientId: number;
   media: Row[];
   supplyPoints: Row[];
   contracts: Row[];
+  suppliers: Array<{ id: number; name: string }>;
   onChanged: () => Promise<void> | void;
 }) {
   const toast = useToast();
@@ -28,6 +31,18 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, onCha
   const [catFilter, setCatFilter] = useState('');
   const [uploading, setUploading] = useState(false);
   const [preview, setPreview] = useState<Row | null>(null);
+  const [showComposer, setShowComposer] = useState(false);
+  const [showAttachCte, setShowAttachCte] = useState(false);
+
+  const markSigned = async (m: Row) => {
+    try {
+      await api(`/api/media/${m.id}/mark-signed`, { method: 'POST', body: JSON.stringify({ keepCopy: true }) });
+      toast.success(tr('Versione firmata creata (copia precompilata conservata in storico).'));
+      await onChanged();
+    } catch (e) {
+      toast.error(tr('Operazione non riuscita: {{message}}', { message: (e as Error).message }));
+    }
+  };
 
   const upload = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
@@ -106,6 +121,12 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, onCha
           {MEDIA_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
         </Select>
         <ColumnPicker cols={table.cols} />
+        <Button onClick={() => setShowAttachCte(true)} variant="secondary">
+          <FileText className="w-4 h-4" aria-hidden="true" /> {tr('Allega CTE')}
+        </Button>
+        <Button onClick={() => setShowComposer(true)} variant="secondary" disabled={media.length === 0}>
+          <FileStack className="w-4 h-4" aria-hidden="true" /> {tr('Crea PDF unico')}
+        </Button>
         <Button onClick={() => download(`/api/media/client/${clientId}/bundle.zip`, `Fascicolo_${clientId}.zip`)}>
           <FileArchive className="w-4 h-4" aria-hidden="true" /> {tr('Scarica tutto (ZIP)')}
         </Button>
@@ -117,7 +138,10 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, onCha
           caption={tr('Allegati del cliente')}
           rowActions={(m) => (
             <span className="space-x-1 whitespace-nowrap">
-              <Button onClick={() => setPreview(m)} aria-label={tr('Anteprima {{originalName}}', { originalName: m.originalName })} title={tr('Anteprima')} size="xs"><Eye className="w-3.5 h-3.5" aria-hidden="true" /></Button>
+              <Button onClick={() => setPreview(m)} aria-label={tr('Anteprima {{originalName}}', { originalName: m.originalName })} title={tr('Anteprima / Modifica')} size="xs"><Eye className="w-3.5 h-3.5" aria-hidden="true" /></Button>
+              {(m.category === 'PDA_PRECOMPILATA' || m.category === 'CTE_PRECOMPILATA') && (
+                <Button onClick={() => void markSigned(m)} aria-label={tr('Marca {{originalName}} come firmata', { originalName: m.originalName })} title={tr('Marca firmata')} size="xs"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" /></Button>
+              )}
               <Button onClick={() => download(`/api/media/${m.id}/download`, m.originalName)} aria-label={tr('Scarica {{originalName}}', { originalName: m.originalName })} title={tr('Scarica')} size="xs"><Download className="w-3.5 h-3.5" aria-hidden="true" /></Button>
               <Button onClick={() => void remove(m)} aria-label={tr('Elimina {{originalName}}', { originalName: m.originalName })} title={tr('Elimina')} variant="dangerOutline" size="xs"><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /></Button>
             </span>
@@ -125,7 +149,9 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, onCha
           empty={<div className="px-4 py-6 text-center text-muted">{tr('Nessun allegato.')}</div>}
         />
       </div>
-      {preview && <MediaPreview item={preview} onClose={() => setPreview(null)} />}
+      {preview && <MediaPreview item={preview} onChanged={onChanged} onClose={() => setPreview(null)} />}
+      {showComposer && <PdfComposerModal clientId={clientId} media={media} contracts={contracts} onSaved={onChanged} onClose={() => setShowComposer(false)} />}
+      {showAttachCte && <AttachCteModal clientId={clientId} suppliers={suppliers} onDone={onChanged} onClose={() => setShowAttachCte(false)} />}
     </div>
   );
 }

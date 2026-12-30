@@ -517,6 +517,37 @@ const MIGRATIONS: Migration[] = [
       const cols = sqlite.prepare('PRAGMA table_info(contracts)').all() as Array<{ name: string }>;
       if (cols.some((c) => c.name === 'legacy_file_ref')) sqlite.exec('ALTER TABLE contracts DROP COLUMN legacy_file_ref');
     }
+  },
+  {
+    version: 33,
+    name: 'Full different bank account holder fields, contract CTE link and penalties',
+    up: () => {
+      const clientCols = new Set((sqlite.prepare('PRAGMA table_info(clients)').all() as Array<{ name: string }>).map((c) => c.name));
+      const newClientCols: Array<[string, string]> = [
+        ['cc_intestatario_relazione', 'TEXT'],
+        ['cc_intestatario_via', 'TEXT'],
+        ['cc_intestatario_civico', 'TEXT'],
+        ['cc_intestatario_cap', 'TEXT'],
+        ['cc_intestatario_comune', 'TEXT'],
+        ['cc_intestatario_prov', 'TEXT'],
+        ['cc_intestatario_doc_tipo', 'TEXT'],
+        ['cc_intestatario_doc_num', 'TEXT'],
+        ['cc_intestatario_doc_emesso_da', 'TEXT'],
+        ['cc_intestatario_doc_scadenza', 'TEXT']
+      ];
+      for (const [name, type] of newClientCols) {
+        if (!clientCols.has(name)) sqlite.exec(`ALTER TABLE clients ADD COLUMN ${name} ${type}`);
+      }
+      const contractCols = new Set((sqlite.prepare('PRAGMA table_info(contracts)').all() as Array<{ name: string }>).map((c) => c.name));
+      const newContractCols: Array<[string, string]> = [
+        ['cte_modulistica_id', 'INTEGER REFERENCES modulistica_items(id) ON DELETE SET NULL'],
+        ['has_penalties', 'INTEGER'],
+        ['penalties_notes', 'TEXT']
+      ];
+      for (const [name, type] of newContractCols) {
+        if (!contractCols.has(name)) sqlite.exec(`ALTER TABLE contracts ADD COLUMN ${name} ${type}`);
+      }
+    }
   }
 ];
 

@@ -63,7 +63,7 @@ test('normalizeImportedFolders riordina modulistica e piani provvigionali in alb
   assert.deepEqual(res, { docsMoved: 1, plansMoved: 1, dirsRemoved: 2 });
 
   const docPath = (sqlite.prepare('SELECT local_path FROM modulistica_items WHERE id = ?').get(docId) as { local_path: string }).local_path;
-  assert.equal(docPath, 'enel/cte/luce-2026/r123_CTE_Luce.pdf');
+  assert.equal(docPath, 'enel/CTE/Luce 2026/CTE Luce.pdf');
   assert.equal(fs.readFileSync(path.join(MODULISTICA_DIR, ...docPath.split('/')), 'utf8'), 'pdf-doc-content');
   assert.equal(fs.existsSync(docOldDir), false);
 

@@ -71,6 +71,60 @@ interface ModulisticaDbRow {
 
 const resolveModulisticaPath = (localPath: string | null): string | null => fileInside(MODULISTICA_DIR, localPath);
 
+/** Elenco offerte CTE valide e scaricate per un fornitore (usato dal menu a tendina in Nuova pratica e Allega CTE). */
+modulisticaRouter.get('/cte-options', (req, res) => {
+  const supplierId = req.query.supplierId ? Number(req.query.supplierId) : null;
+  const supplierSlugParam = String(req.query.supplierSlug || '').trim().toLowerCase();
+  const commodity = String(req.query.commodity || '').trim().toUpperCase();
+  const includeExpired = req.query.includeExpired === '1';
+
+  let slug = supplierSlugParam;
+  if (!slug && supplierId) {
+    const sup = sqlite.prepare('SELECT slug FROM suppliers WHERE id = ?').get(supplierId) as { slug: string } | undefined;
+    if (sup?.slug) slug = sup.slug.toLowerCase();
+  }
+
+  const where: string[] = ["category = 'CTE'", includeExpired ? 'removed_at IS NULL' : availableDocument()];
+  const params: Array<string | number> = [];
+  if (slug) {
+    where.push("LOWER(COALESCE(supplier_slug, '')) = ?");
+    params.push(slug);
+  }
+  const rows = sqlite
+    .prepare(
+      `SELECT id, supplier_label, supplier_slug, folder_path, file_name, category, file_type,
+              expiry_date, offer_status, local_path, portal_id, updated_date, synced_at,
+              ${documentOrigin('modulistica_items')} as origin
+       FROM modulistica_items
+       WHERE ${where.join(' AND ')} AND ${visibleDocument()}${documentFilter(scopeOf(req), viewerOf(req))}
+       ORDER BY (CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END) ASC, expiry_date ASC, synced_at DESC, file_name ASC`
+    )
+    .all(...params) as unknown as ModulisticaDbRow[];
+
+  const filtered = rows
+    .filter((r) => {
+      if (!commodity || commodity === 'DUAL') return true;
+      const hay = `${r.folder_path || ''} ${r.file_name || ''}`.toUpperCase();
+      if (commodity === 'LUCE') return !(/\bGAS\b/.test(hay) && !/\bLUCE\b|\bDUAL\b|\bELETT/.test(hay));
+      if (commodity === 'GAS') return !(/\bLUCE\b|\bELETT/.test(hay) && !/\bGAS\b|\bDUAL\b/.test(hay));
+      return true;
+    })
+    .map((r) => ({
+      id: r.id,
+      fileName: r.file_name,
+      folderPath: r.folder_path,
+      supplierLabel: r.supplier_label,
+      supplierSlug: r.supplier_slug,
+      expiryDate: r.expiry_date,
+      offerStatus: computeOfferStatus(r.expiry_date, r.offer_status),
+      sourceLabel: r.portal_id ? (r.origin || 'Portale') : 'Manuale',
+      hasLocalFile: Boolean(resolveModulisticaPath(r.local_path)),
+      updatedAt: r.updated_date || r.synced_at
+    }));
+
+  res.json({ options: filtered });
+});
+
 /** I documenti che si possono usare o, con `storico=1`, solo quelli superati: ritirati dal portale e CTE scadute, ognuno con il suo perché. */
 modulisticaRouter.get('/', (req, res) => {
   const history = req.query.storico === '1';

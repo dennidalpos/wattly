@@ -275,7 +275,7 @@ function _validateField(rule) {
   } else if (rule === 'iban') {
     var ri = _isValidIBAN(val); event.value = val.toUpperCase().replace(/\\s+/g, ''); _markField.call(this, f, ri.ok, true);
   } else if (rule === 'sdi') {
-    event.value = val.toUpperCase().replace(/\\s+/g, ''); _markField.call(this, f, /^[A-Z0-9]{7}$/.test(event.value), true);
+    event.value = val.toUpperCase().replace(/\\s+/g, ''); _markField.call(this, f, /^[A-Z0-9]{6,7}$/.test(event.value), true);
   } else if (rule === 'pod') {
     event.value = val.toUpperCase().replace(/\\s+/g, ''); _markField.call(this, f, /^IT(?:\\d{3}E\\d{8}[A-Z0-9]?|002E\\d{7}[A-Z])$/.test(event.value), true);
   } else if (rule === 'pdr') {
@@ -283,7 +283,8 @@ function _validateField(rule) {
   } else if (rule === 'cap') {
     _markField.call(this, f, /^\\d{5}$/.test(val), true);
   } else if (rule === 'prov') {
-    event.value = val.toUpperCase(); _markField.call(this, f, /^[A-Z]{2}$/.test(event.value), true);
+    var _provs = 'AG|AL|AN|AO|AP|AQ|AR|AT|AV|BA|BG|BI|BL|BN|BO|BR|BS|BT|BZ|CA|CB|CE|CH|CL|CN|CO|CR|CS|CT|CZ|EE|EN|FC|FE|FG|FI|FM|FR|GE|GO|GR|IM|IS|KR|LC|LE|LI|LO|LT|LU|MB|MC|ME|MI|MN|MO|MS|MT|NA|NO|NU|OR|PA|PC|PD|PE|PG|PI|PN|PO|PR|PT|PU|PV|PZ|RA|RC|RE|RG|RI|RM|RN|RO|SA|SI|SO|SP|SR|SS|SU|SV|TA|TE|TN|TO|TP|TR|TS|TV|UD|VA|VB|VC|VE|VI|VR|VT|VV';
+    event.value = val.toUpperCase(); _markField.call(this, f, new RegExp('^(' + _provs + ')$').test(event.value), true);
   } else if (rule === 'email') {
     _markField.call(this, f, /^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(val), true);
   } else if (rule === 'ateco') {
@@ -643,7 +644,21 @@ function buildPrivatiHtml(cfg) {
       </div>
       <div class="row" style="grid-template-columns: 1fr 85mm;">
         <div class="f"><div class="f-head"><span class="lbl">INTESTATARIO C/C</span></div>${textHtml('cc_intestatario_nome', 'Intestatario C/C', 'upper', 'upper')}</div>
-        <div class="f"><div class="f-head"><span class="lbl">C.F. INTESTATARIO C/C</span>${hintHtml('cc_intestatario_cf')}</div>${combHtml('cc_intestatario_cf', 16, 'CF intestatario', 'alnum_upper', 'note', 'cf', [3, 6, 11, 15])}</div>
+        <div class="f"><div class="f-head"><span class="lbl">C.F. / P.IVA INTESTATARIO C/C</span>${hintHtml('cc_intestatario_cf')}</div>${combHtml('cc_intestatario_cf', 16, 'CF intestatario', 'alnum_upper', 'cc_intestatario_relazione', 'pivacf', [3, 6, 11, 15])}</div>
+      </div>
+      <div class="row" style="grid-template-columns: 0.9fr 1.1fr 0.45fr 0.55fr 0.9fr 0.4fr;">
+        <div class="f"><div class="f-head"><span class="lbl">RELAZIONE C/C DIVERSO</span></div>${textHtml('cc_intestatario_relazione', 'Relazione intestatario C/C', '', '')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">VIA INTESTATARIO C/C</span></div>${textHtml('cc_intestatario_via', 'Via intestatario C/C', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">CIV.</span></div>${textHtml('cc_intestatario_civ', 'Civico intestatario C/C', '', '')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">CAP</span></div>${textHtml('cc_intestatario_cap', 'CAP intestatario C/C', 'digits', 'cap')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">COMUNE</span></div>${textHtml('cc_intestatario_comune', 'Comune intestatario C/C', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">PROV.</span></div>${textHtml('cc_intestatario_prov', 'Prov. intestatario C/C', 'upper', 'prov')}</div>
+      </div>
+      <div class="row" style="grid-template-columns: 0.7fr 1fr 1fr 0.8fr;">
+        <div class="f"><div class="f-head"><span class="lbl">TIPO DOC. INTEST. C/C</span></div>${textHtml('cc_intestatario_doc_tipo', 'Tipo doc. intestatario C/C', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">N° DOC. INTEST. C/C</span></div>${textHtml('cc_intestatario_doc_num', 'Numero doc. intestatario C/C', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">EMESSO DA</span></div>${textHtml('cc_intestatario_doc_emesso_da', 'Ente emissione doc. intestatario C/C', '', '')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">SCADENZA DOC.</span></div>${textHtml('cc_intestatario_doc_scadenza', 'Scadenza doc. intestatario C/C', '', '')}</div>
       </div>
     </div>
   </div>
@@ -722,7 +737,7 @@ function buildPrivatiHtml(cfg) {
         <div class="f"><div class="f-head"><span class="lbl">MODALITÀ CONTATTO</span></div><div class="chk-box compact">${chkHtml('contatto_appuntamento', 'Appuntamento', exclusiveJs(contattoGrp, 'contatto_appuntamento'))}${chkHtml('contatto_porta', 'Porta a Porta', exclusiveJs(contattoGrp, 'contatto_porta'))}${chkHtml('contatto_cliente', 'Contatto Cliente', exclusiveJs(contattoGrp, 'contatto_cliente'))}</div></div>
       </div>
       <div class="row" style="grid-template-columns: 1fr;">
-        <div class="f"><div class="f-head"><span class="lbl">CONSENSI PRIVACY &amp; DIRITTO DI RIPENSAMENTO</span></div><div class="chk-box compact">${chkHtml('consenso_privacy', 'Privacy Contrattuale (Obbl.)')}${chkHtml('consenso_marketing', 'Marketing Fornitore')}${chkHtml('consenso_profilazione', 'Profilazione / Terzi')}${chkHtml('rinuncia_ripensamento', 'Richiesta di esecuzione anticipata')}</div></div>
+        <div class="f"><div class="f-head"><span class="lbl">CONSENSI PRIVACY &amp; DIRITTO DI RIPENSAMENTO</span></div><div class="chk-box compact">${chkHtml('consenso_privacy', 'Privacy Contrattuale (OBBLIGATORIO)')}${chkHtml('consenso_marketing', 'Marketing Fornitore')}${chkHtml('consenso_profilazione', 'Profilazione')}${chkHtml('consenso_terzi', 'Terzi')}${chkHtml('rinuncia_ripensamento', 'Richiesta di esecuzione anticipata')}</div></div>
       </div>
       <div class="row" style="grid-template-columns: 1fr;">
         <div class="f"><div class="f-head"><span class="lbl">NOTE / ANNOTAZIONI PRATICA</span></div><div class="box note" data-field="note" data-type="multiline" data-tu="Note"></div></div>
@@ -762,7 +777,7 @@ function buildBusinessHtml(cfg) {
   const gUtGrp = ['gas_utenza_comm', 'gas_utenza_ind', 'gas_utenza_cond'];
   const pagGrp = ['pag_sdd', 'pag_bollettino'];
   const condGrp = ['condominio_con_amm', 'condominio_senza_amm'];
-  const ccTipoGrp = ['cc_azienda_societa', 'cc_ditta_pf'];
+  const ccTipoGrp = ['cc_azienda_societa', 'cc_ditta_pf', 'cc_diverso', 'cc_cointestato'];
   const contattoGrp = ['contatto_appuntamento', 'contatto_porta', 'contatto_cliente'];
 
   const copySedeJs = `if(event.target.value!=='Off'){['via','civ','cap','comune','prov'].forEach(function(k){var s=this.getField('sede_legale_'+k),d=this.getField('sede_forn_'+k);if(s&&d)d.value=s.value;},this);}`;
@@ -960,11 +975,31 @@ function buildBusinessHtml(cfg) {
   <div class="card">
     <div class="card-hdr"><span class="card-hdr-title">6. VISURA CAMERALE, TIMBRO, REFERENTE QC &amp; INTESTAZIONE C/C</span></div>
     <div class="card-body">
-      <div class="row" style="grid-template-columns: 47mm 0.85fr 1fr 1.15fr;">
+      <div class="row" style="grid-template-columns: 47mm 1fr 1fr;">
         <div class="f"><div class="f-head"><span class="lbl">DATA VISURA (&lt;4/6 MESI)</span>${hintHtml('visura_aaaa', true)}</div>${dateCombHtml('visura', 'Data visura', 'rea_number')}</div>
         <div class="f"><div class="f-head"><span class="lbl">N° REA / CCIAA</span></div>${textHtml('rea_number', 'REA/CCIAA', 'upper', 'upper')}</div>
         <div class="f"><div class="f-head"><span class="lbl">TIMBRO &amp; REFERENTE</span></div><div class="chk-box compact">${chkHtml('timbro_disponibile', 'Timbro Disp.')}${chkHtml('referente_in_visura', 'Ref. in Visura')}</div></div>
-        <div class="f"><div class="f-head"><span class="lbl">INTESTAZIONE C/C</span></div><div class="chk-box compact">${chkHtml('cc_azienda_societa', 'Società', exclusiveJs(ccTipoGrp, 'cc_azienda_societa'))}${chkHtml('cc_ditta_pf', 'Titolare Ditta Ind.', exclusiveJs(ccTipoGrp, 'cc_ditta_pf'))}</div></div>
+      </div>
+      <div class="row" style="grid-template-columns: 1fr;">
+        <div class="f"><div class="f-head"><span class="lbl">INTESTAZIONE C/C</span></div><div class="chk-box compact">${chkHtml('cc_azienda_societa', 'Società', exclusiveJs(ccTipoGrp, 'cc_azienda_societa'))}${chkHtml('cc_ditta_pf', 'Titolare Ditta', exclusiveJs(ccTipoGrp, 'cc_ditta_pf'))}${chkHtml('cc_diverso', 'Diverso', exclusiveJs(ccTipoGrp, 'cc_diverso'))}${chkHtml('cc_cointestato', 'Cointest.', exclusiveJs(ccTipoGrp, 'cc_cointestato'))}</div></div>
+      </div>
+      <div class="row" style="grid-template-columns: 1fr 85mm;">
+        <div class="f"><div class="f-head"><span class="lbl">INTESTATARIO C/C DIVERSO / COINTESTATARIO</span></div>${textHtml('cc_intestatario_nome', 'Intestatario C/C diverso', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">C.F. / P.IVA INTESTATARIO C/C</span>${hintHtml('cc_intestatario_cf')}</div>${textHtml('cc_intestatario_cf', 'CF/P.IVA intestatario C/C', 'alnum_upper', 'pivacf')}</div>
+      </div>
+      <div class="row" style="grid-template-columns: 0.9fr 1.1fr 0.45fr 0.55fr 0.9fr 0.4fr;">
+        <div class="f"><div class="f-head"><span class="lbl">RELAZIONE / QUALIFICA</span></div>${textHtml('cc_intestatario_relazione', 'Relazione intestatario C/C', '', '')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">VIA INTESTATARIO C/C</span></div>${textHtml('cc_intestatario_via', 'Via intestatario C/C', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">CIV.</span></div>${textHtml('cc_intestatario_civ', 'Civico intestatario C/C', '', '')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">CAP</span></div>${textHtml('cc_intestatario_cap', 'CAP intestatario C/C', 'digits', 'cap')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">COMUNE</span></div>${textHtml('cc_intestatario_comune', 'Comune intestatario C/C', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">PROV.</span></div>${textHtml('cc_intestatario_prov', 'Prov. intestatario C/C', 'upper', 'prov')}</div>
+      </div>
+      <div class="row" style="grid-template-columns: 0.7fr 1fr 1fr 0.8fr;">
+        <div class="f"><div class="f-head"><span class="lbl">TIPO DOC. INTEST. C/C</span></div>${textHtml('cc_intestatario_doc_tipo', 'Tipo doc. intestatario C/C', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">N° DOC. INTEST. C/C</span></div>${textHtml('cc_intestatario_doc_num', 'Numero doc. intestatario C/C', 'upper', 'upper')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">EMESSO DA</span></div>${textHtml('cc_intestatario_doc_emesso_da', 'Ente emissione doc. intestatario C/C', '', '')}</div>
+        <div class="f"><div class="f-head"><span class="lbl">SCADENZA DOC.</span></div>${textHtml('cc_intestatario_doc_scadenza', 'Scadenza doc. intestatario C/C', '', '')}</div>
       </div>
     </div>
   </div>
@@ -1005,7 +1040,7 @@ function buildBusinessHtml(cfg) {
         <div class="f"><div class="f-head"><span class="lbl">MODALITÀ CONTATTO</span></div><div class="chk-box compact">${chkHtml('contatto_appuntamento', 'Appuntamento', exclusiveJs(contattoGrp, 'contatto_appuntamento'))}${chkHtml('contatto_porta', 'Porta a Porta', exclusiveJs(contattoGrp, 'contatto_porta'))}${chkHtml('contatto_cliente', 'Contatto Cliente', exclusiveJs(contattoGrp, 'contatto_cliente'))}</div></div>
       </div>
       <div class="row" style="grid-template-columns: 1fr;">
-        <div class="f"><div class="f-head"><span class="lbl">CONSENSI PRIVACY &amp; DIRITTO DI RIPENSAMENTO</span></div><div class="chk-box compact">${chkHtml('consenso_privacy', 'Privacy Contrattuale (Obbl.)')}${chkHtml('consenso_marketing', 'Marketing Fornitore')}${chkHtml('consenso_profilazione', 'Profilazione / Terzi')}${chkHtml('rinuncia_ripensamento', 'Richiesta di esecuzione anticipata')}</div></div>
+        <div class="f"><div class="f-head"><span class="lbl">CONSENSI PRIVACY &amp; DIRITTO DI RIPENSAMENTO</span></div><div class="chk-box compact">${chkHtml('consenso_privacy', 'Privacy Contrattuale (OBBLIGATORIO)')}${chkHtml('consenso_marketing', 'Marketing Fornitore')}${chkHtml('consenso_profilazione', 'Profilazione')}${chkHtml('consenso_terzi', 'Terzi')}${chkHtml('rinuncia_ripensamento', 'Richiesta di esecuzione anticipata')}</div></div>
       </div>
       <div class="row" style="grid-template-columns: 1fr;">
         <div class="f"><div class="f-head"><span class="lbl">NOTE / ANNOTAZIONI PRATICA</span></div><div class="box note" data-field="note" data-type="multiline" data-tu="Note"></div></div>

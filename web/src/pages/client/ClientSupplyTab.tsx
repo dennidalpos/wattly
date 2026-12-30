@@ -8,6 +8,7 @@ import { AttachmentBox } from '../../components/files/Attachments';
 import { CommodityBadge } from '../../components/records/CommodityBadge';
 import { AddressSearch } from '../../components/address/AddressSearch';
 import { ComuneAutocomplete } from '../../components/address/ComuneAutocomplete';
+import { DistributorSelect } from '../../components/forms/DistributorSelect';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { missingLabels, useConfirmMissing } from '../../components/records/useConfirmMissing';
 import { fieldToneClass, ValidationBadge } from '../../components/records/ValidationBadge';
@@ -266,7 +267,7 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
                 <Field label={tr('Comune fornitura')}>
                   <ComuneAutocomplete value={spForm.comune} onChange={(v) => set({ comune: v })} onSelect={(c) => set({ comune: c.nome, provincia: c.prov })} />
                 </Field>
-                {text('cap', 'CAP', { placeholder: EXAMPLE.cap, maxLength: 5, className: fieldToneClass(spForm.cap, validateCAP(spForm.cap)) })}
+                {text('cap', 'CAP', { placeholder: EXAMPLE.cap, maxLength: 5, className: fieldToneClass(spForm.cap, spForm.provincia?.toUpperCase() === 'EE' || validateCAP(spForm.cap)) })}
                 {text('provincia', tr('Provincia'), { placeholder: EXAMPLE.provincia, maxLength: 2, className: `uppercase ${fieldToneClass(spForm.provincia, validateProv(spForm.provincia))}` })}
               </div>
             )}
@@ -275,7 +276,9 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
           <fieldset>
             <legend className="text-sm font-semibold text-slate-900 mb-2">{tr('Dati tecnici')}</legend>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {text('distributore', tr('Distributore'), { placeholder: EXAMPLE.distributore })}
+              <Field label={tr('Distributore')} error={errOf('distributore')}>
+                <DistributorSelect commodity={spForm.commodity} value={spForm.distributore || ''} onChange={(v) => set({ distributore: v })} />
+              </Field>
               {isLuce ? (
                 <>
                   {number('potenzaImpegnataKw', tr('Potenza impegnata (kW)'), EXAMPLE.potenza)}

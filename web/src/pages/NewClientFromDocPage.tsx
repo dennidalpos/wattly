@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, FileUp, Loader2, Plus, Save, Trash2 } from 'lucide-react';
 import { AddressSearch } from '../components/address/AddressSearch';
+import { DistributorSelect } from '../components/forms/DistributorSelect';
+import { PdfInteractiveViewer } from '../components/files/PdfInteractiveViewer';
+import { ImageView } from '../components/files/ImageView';
 import { api, ApiError, can } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useAgentView } from '../context/AgentViewContext';
@@ -98,6 +101,7 @@ export function NewClientFromDocPage() {
   const [agents, setAgents] = useState<Array<{ id: number; fullName: string; role: string }>>([]);
   const [agentId, setAgentId] = useState('');
   const [busy, setBusy] = useState(false);
+  const [docZoom, setDocZoom] = useState(100);
   const [err, setErr] = useState('');
   /** Fase 22: scheda già esistente (stesso C.F./P.IVA) e campo segnalato dal server, per l'errore vicino al campo. */
   const [dupId, setDupId] = useState<number | null>(null);
@@ -197,10 +201,12 @@ export function NewClientFromDocPage() {
   const setSp = (i: number, k: keyof SpDraft, v: string) => setSps((p) => p.map((s, j) => (j === i ? { ...s, [k]: v } : s)));
 
   const checks = useMemo(() => {
-    const cf = validateCF(client.codiceFiscale);
+    const isPrivate = client.clientType === 'PRIVATE';
+    const rawCf = (client.codiceFiscale || '').trim();
+    const cf = isPrivate ? validateCF(rawCf) : (rawCf.length === 11 ? validatePIVA(rawCf) : validateCF(rawCf));
     const piva = validatePIVA(client.partitaIva);
     const iban = validateIBAN(client.iban);
-    return { cf: cf.empty || cf.ok, piva: piva.empty || piva.ok, iban: iban.empty || iban.ok };
+    return { cf: !rawCf || cf.ok, piva: piva.empty || piva.ok, iban: iban.empty || iban.ok };
   }, [client]);
 
   const isPriv = client.clientType === 'PRIVATE';
@@ -457,6 +463,13 @@ export function NewClientFromDocPage() {
                       {spInp(i, 'provincia', tr('Prov.'), '', EXAMPLE.provincia)}
                       {spInp(i, 'comune', tr('Comune'), 'col-span-2 md:col-span-3', EXAMPLE.comune)}
                       {spInp(i, 'fornitoreAttuale', tr('Fornitore attuale'), 'col-span-2 md:col-span-3', EXAMPLE.fornitore)}
+                      <Field className="col-span-2 md:col-span-3" label={tr('Distributore')}>
+                        <DistributorSelect
+                          commodity={s.commodity}
+                          value={s.distributore || ''}
+                          onChange={(v) => setSp(i, 'distributore', v)}
+                        />
+                      </Field>
                       {s.commodity === 'LUCE' ? spInp(i, 'potenzaImpegnataKw', tr('Potenza kW'), '', EXAMPLE.potenza) : spInp(i, 'gasRemi', 'REMI', '', EXAMPLE.remi)}
                       {spInp(i, 'consumoAnnuo', s.commodity === 'LUCE' ? tr('Consumo kWh/anno') : tr('Consumo Smc/anno'), '', s.commodity === 'LUCE' ? EXAMPLE.consumoLuce : EXAMPLE.consumoGas)}
                       {s.commodity === 'GAS' && spInp(i, 'gasMatricola', tr('Matricola'), 'col-span-2', EXAMPLE.matricola)}
@@ -484,13 +497,20 @@ export function NewClientFromDocPage() {
             </div>
           </div>
 
-          <div className={`${cardClass} overflow-hidden min-h-[480px] xl:sticky xl:top-4 self-start`}>
+          <div className={`${cardClass} overflow-hidden min-h-[480px] h-[80vh] flex flex-col xl:sticky xl:top-4 self-start`}>
             {unseen ? (
               <div role="status" className="p-4 text-slate-600">{unseen}</div>
             ) : preview && file?.type === 'application/pdf' ? (
-              <iframe title={tr('Anteprima documento')} src={preview} className="w-full h-[80vh]" />
+              <PdfInteractiveViewer src={preview} />
             ) : preview ? (
-              <img src={preview} onError={() => setUnseen(tr('Il browser non mostra questo formato: aprire la foto dal PC per confrontare i dati.'))} alt={tr('Anteprima documento')} className="w-full object-contain max-h-[80vh]" />
+              <ImageView
+                src={preview}
+                name={tr('Anteprima documento')}
+                zoom={docZoom}
+                rotation={0}
+                onZoomChange={setDocZoom}
+                onState={(st) => { if (st === 'failed') setUnseen(tr('Il browser non mostra questo formato: aprire la foto dal PC per confrontare i dati.')); }}
+              />
             ) : file ? (
               <div role="status" className="p-4 text-slate-600">{tr('Preparazione dell\'anteprima…')}</div>
             ) : null}

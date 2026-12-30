@@ -164,7 +164,7 @@ try {
     await p.eval('__copied.length = 0; true');
     await p.click('button', 'Copia');
     await p.until('window.__copied.length === 1', 'collegamento copiato');
-    check(/\/api\/media\/\d+\/view$/.test(await p.eval('__copied[0]')) && await p.eval("!__t.button('Aumenta zoom') && !!__t.button('Stampa')"), 'PDF: copia il collegamento, zoom del suo visualizzatore', await p.eval('__copied[0]'));
+    check(/\/api\/media\/\d+\/view$/.test(await p.eval('__copied[0]')) && await p.eval("!!__t.button('Aumenta zoom') && !!__t.button('Stampa')"), 'PDF: copia il collegamento, zoom nativo e stampa', await p.eval('__copied[0]'));
     check(p.errors.length === 0, 'anteprima: nessun errore nella pagina', p.errors.join(' | '));
   });
 
@@ -267,8 +267,8 @@ try {
     await q.press('Escape');
     await q.until("!document.querySelector('dialog[open]')", 'chiusa');
     await open(q, 'documento.pdf');
-    const onPdf = await q.eval("(() => { const r = document.querySelector('dialog[open] iframe').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()");
-    const under = `document.elementFromPoint(${onPdf.x}, ${onPdf.y}).tagName`;
+    const onPdf = await q.eval("(() => { const r = document.querySelector('dialog[open] [data-pdf-src]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()");
+    const under = `document.elementFromPoint(${onPdf.x}, ${onPdf.y})?.closest('[data-pdf-src]') ? 'PDF' : document.elementFromPoint(${onPdf.x}, ${onPdf.y})?.tagName`;
     await mouse(q, 'mouseMoved', onPdf.x, onPdf.y - 60);
     const held = await q.eval(under);
     for (const step of [1, 2]) {
@@ -278,7 +278,7 @@ try {
       await mouse(q, 'mouseMoved', onPdf.x, onPdf.y + 20 * step);
       await sleep(100);
     }
-    check(held === 'IFRAME' && await q.eval(under) === 'IFRAME' && !(await q.eval(VEIL)), 'velo: leggere un PDF conta come attività, e dopo il gesto il PDF riprende il mouse', held);
+    check(held === 'PDF' && await q.eval(under) === 'PDF' && !(await q.eval(VEIL)), 'velo: leggere un PDF conta come attività, e dopo il gesto il PDF riprende il mouse', held);
     await dim(q);
     check(await q.eval(VEIL), 'velo: con un PDF aperto e nessun gesto si oscura');
     await mouse(q, 'mouseMoved', onPdf.x, onPdf.y);

@@ -11,6 +11,7 @@ import { checkPdaVersion, resolvePdaTemplateFile } from '../pda/pda-version.js';
 import { pdaTemplates } from '../plugins/index.js';
 import type { PdaTemplate } from '../pda/pda-types.js';
 import { assertAgentCanCreateWork } from '../services/system/agent-rules.js';
+import { applyPdfEdits } from '../services/documents/pdf-ops.js';
 import { localDay, localDayOf } from '../../../shared/src/local-day.js';
 
 export const pdaRouter = Router();
@@ -119,6 +120,17 @@ pdaRouter.post('/fill', async (req, res, next) => {
     res.setHeader('X-Pda-Filled', String(result.filled));
     res.setHeader('X-Pda-Warnings', encodeURIComponent(JSON.stringify([...result.warnings, ...result.missingFields.map((f) => `Campo non trovato: ${f}`)])));
 
+    const reqContractId = b.contractId ? Number(b.contractId) : null;
+    const rawLuceSp = b.luceSpId && b.luceSpId !== 'auto' && b.luceSpId !== 'none' ? b.luceSpId : b.luceSupplyPointId;
+    const rawGasSp = b.gasSpId && b.gasSpId !== 'auto' && b.gasSpId !== 'none' ? b.gasSpId : b.gasSupplyPointId;
+    const reqSupplyPointId = rawLuceSp ? Number(rawLuceSp) : rawGasSp ? Number(rawGasSp) : null;
+    const validContractId = reqContractId && ctx.contracts.some((c) => Number(c.id) === reqContractId) ? reqContractId : null;
+    const validSpId = reqSupplyPointId && ctx.supplyPoints.some((s) => Number(s.id) === reqSupplyPointId) ? reqSupplyPointId : null;
+
+    if (b.edits) {
+      result.bytes = await applyPdfEdits(result.bytes, b.edits);
+    }
+
     if (b.save) {
       const clientDir = path.join(UPLOADS_DIR, String(clientId));
       fs.mkdirSync(clientDir, { recursive: true });
@@ -130,8 +142,8 @@ pdaRouter.post('/fill', async (req, res, next) => {
         .insert(mediaFiles)
         .values({
           clientId,
-          supplyPointId: null,
-          contractId: null,
+          supplyPointId: validSpId,
+          contractId: validContractId,
           category: 'PDA_PRECOMPILATA',
           originalName: fileName,
           storedPath: path.relative(UPLOADS_DIR, absPath),
@@ -144,6 +156,8 @@ pdaRouter.post('/fill', async (req, res, next) => {
         .returning({ id: mediaFiles.id });
       await db.insert(timelineEvents).values({
         clientId,
+        supplyPointId: validSpId,
+        contractId: validContractId,
         eventDate: localDayOf(now),
         eventType: 'PDF_GENERATO',
         supplierName: template.supplierLabel,
