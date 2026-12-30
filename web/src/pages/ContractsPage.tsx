@@ -10,7 +10,7 @@ import { ColumnPicker } from '../components/ui/ColumnPicker';
 import { HubHeader } from '../components/layout/TabHub';
 import { useConfirm } from '../components/ui/ConfirmDialog';
 import { useAuth } from '../context/AuthContext';
-import { Button, buttonClass, DataTable, EmptyState, FilterBar, LoadError, Select, useDataTable, useToast, type FilterDef, cardClass } from '../components/ui';
+import { Button, buttonClass, DataTable, TableExport, EmptyState, FilterBar, LoadError, Select, useDataTable, useToast, type FilterDef, cardClass } from '../components/ui';
 import { contractColumns, ContractEditPanel, NO_MANDATE, type ContractRow } from './contracts/shared';
 import { countContracts } from '../lib/format';
 import { useLatest } from '../lib/useLatest';
@@ -201,7 +201,7 @@ export function ContractsPage() {
         resultCount={sorted.length}
         onReset={resetFilters}
       >
-        <ColumnPicker cols={table.cols} />
+        <ColumnPicker cols={table.cols} /><TableExport table={table} name={tr('Pratiche')} />
       </FilterBar>
 
       <ReversalNotice />

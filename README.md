@@ -270,7 +270,7 @@ installations already in use keep the value they had. On update, the expiries al
   a block. With photos, scans or dates that cannot be found, the check asks you to look at it yourself.
   The rules and zones of the chosen mandate's agency apply; without a mandate, those of the only agency (or direct mandate) through which the agent sells the supplier, otherwise
   the supplier's own, with a notice if something differs for that agent.
-- **Tables**: click the headers to sort; **Columns** chooses what to show (in *Expiries* the status is hidden at first). On a phone, rows become cards.
+- **Tables**: click the headers to sort; **Columns** chooses what to show (in *Expiries* the status is hidden at first). **Export table**, beside it, saves the filtered rows with the columns you see as Excel or CSV. On a phone, rows become cards.
 
 **Missing data**: clients, supplies, contracts, PDAs and data collection forms can be saved incomplete. Wattly first lists what is missing and asks for
 confirmation; the client record keeps pointing it out. Wrong codes and duplicate clients stay blocked. A contract always needs a client and a supplier. In the client details, **Save** appears only when there are changes to save.

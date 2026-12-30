@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, can } from '../api/client';
 import { ColumnPicker } from '../components/ui/ColumnPicker';
-import { Button, choiceClass, DataTable, FilterBar, LoadError, Notice, useDataTable, useToast, type DataColumn, type FilterDef, InfoTip, cardClass } from '../components/ui';
+import { Button, choiceClass, DataTable, TableExport, FilterBar, LoadError, Notice, useDataTable, useToast, type DataColumn, type FilterDef, InfoTip, cardClass } from '../components/ui';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { PortalEmptyHint } from '../components/suppliers/PortalEmptyHint';
 import { statusLabel } from '../components/records/StatusBadge';
@@ -247,7 +247,7 @@ export function PortalContractsPage() {
         resultCount={rows.length}
         onReset={() => { setQ(''); setAgency(''); setState(''); }}
       >
-        <ColumnPicker cols={table.cols} />
+        <ColumnPicker cols={table.cols} /><TableExport table={table} name={tr('Stato sul portale')} />
       </FilterBar>
       {linked.length > 0 && (
         <div className="text-xs text-muted flex items-center gap-1">

@@ -313,7 +313,7 @@ Se il fornitore chiede una bolletta recente, la data si legge dai PDF allegati a
 Con foto, scansioni o date che non si trovano, la verifica chiede di guardarla a mano.
 Valgono le regole e le zone dell'agenzia del mandato scelto; senza mandato, quelle dell'unica agenzia (o del mandato diretto) con cui l'agente vende il fornitore, altrimenti quelle del fornitore, con un avviso se per lui cambia qualcosa.
 
-Le tabelle si ordinano cliccando le intestazioni; nelle principali il pulsante **Colonne** sceglie cosa mostrare e
+Le tabelle si ordinano cliccando le intestazioni; **Esporta tabella** scarica in Excel o CSV le righe filtrate con le colonne che si vedono; nelle principali il pulsante **Colonne** sceglie cosa mostrare e
 la scelta viene ricordata per ogni utente (in *Scadenze* lo stato all'inizio è nascosto). Su telefono le righe diventano schede, con il menu **Ordina per** al posto delle intestazioni. In *Scadenze* e *Tutte*
 **Modifica** apre un pannello laterale per le modifiche rapide, senza perdere l'elenco.
 

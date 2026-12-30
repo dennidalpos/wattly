@@ -2827,5 +2827,9 @@
   "Già presente": "Already there",
   "Aggiungi {{name}}": "Add {{name}}",
   "Primi {{n}} di {{total}}: scrivi il nome per trovare gli altri.": "First {{n}} of {{total}}: type the name to find the others.",
-  "ARERA pubblica l'elenco dei venditori di energia elettrica e di gas naturale, con ragione sociale, partita IVA e contatti.": "ARERA publishes the list of electricity and natural gas sellers, with company name, VAT number and contacts."
+  "ARERA pubblica l'elenco dei venditori di energia elettrica e di gas naturale, con ragione sociale, partita IVA e contatti.": "ARERA publishes the list of electricity and natural gas sellers, with company name, VAT number and contacts.",
+  "Excel, righe e colonne che vedi": "Excel, the rows and columns you see",
+  "CSV, righe e colonne che vedi": "CSV, the rows and columns you see",
+  "Riepilogo provvigioni": "Commission summary",
+  "Esporta tabella": "Export table"
 }

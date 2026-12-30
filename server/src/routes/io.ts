@@ -152,6 +152,21 @@ ioRouter.get('/export/xlsx', async (req, res, next) => {
   }
 });
 
+/** Un elenco come si vede nella pagina: righe filtrate e colonne scelte le manda la pagina, che le ha già; qui diventano un file. */
+ioRouter.post('/export/table', async (req, res) => {
+  const { name, format, columns, rows } = (req.body ?? {}) as Record<string, unknown>;
+  const isCell = (v: unknown) => v === null || typeof v === 'string' || (typeof v === 'number' && Number.isFinite(v));
+  if (typeof name !== 'string' || !name.trim() || !Array.isArray(columns) || !columns.length || columns.length > 100 || !columns.every((c) => typeof c === 'string')
+    || !Array.isArray(rows) || rows.length > 100_000 || !rows.every((r) => Array.isArray(r) && r.length === columns.length && r.every(isCell))) throw new HttpError(400, 'Elenco da esportare non valido');
+  // Niente segni vietati nei nomi dei fogli e dei file
+  const title = name.replace(/[^\p{L}\p{N} _-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 31) || 'Elenco';
+  const cols = (columns as string[]).map((label, i) => ({ key: String(i), label, width: Math.min(60, Math.max(label.length + 2, ...(rows as unknown[][]).slice(0, 200).map((r) => String(r[i] ?? '').length + 2))) }));
+  const list = (rows as unknown[][]).map((r) => Object.fromEntries(r.map((v, i) => [String(i), v])));
+  const file = `${title.toLowerCase().replaceAll(' ', '_')}_${localDay()}`;
+  if (format === 'csv') sendCsv(res, `${file}.csv`, cols, list);
+  else await sendXlsx(res, `${file}.xlsx`, [{ name: title, columns: cols, rows: list }]);
+});
+
 ioRouter.get('/export/csv', (req, res) => {
   const user = req.user!;
   const all = canAccessAll(user);

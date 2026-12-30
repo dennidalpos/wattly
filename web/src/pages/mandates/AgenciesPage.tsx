@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ExternalLink, Plus } from 'lucide-react';
 import { isWebAddress } from '@shared/validators';
 import { HubHeader } from '../../components/layout/TabHub';
-import { Button, CardHeader, cardClass, DataTable, EmptyState, LoadError, PageSkeleton, useDataTable, type DataColumn } from '../../components/ui';
+import { Button, CardHeader, cardClass, DataTable, TableExport, EmptyState, LoadError, PageSkeleton, useDataTable, type DataColumn } from '../../components/ui';
 import { ColumnPicker } from '../../components/ui/ColumnPicker';
 import { usePortal } from '../../context/PortalContext';
 import { countMandates } from '../../lib/format';
@@ -61,7 +61,7 @@ export function AgenciesPage() {
       <div className={`${cardClass} overflow-hidden text-xs`}>
         <CardHeader title={tr('Agenzie e terzisti')} count={rows.length}
           info={<>{tr('Elenco condiviso: un\'agenzia inserita da un agente è disponibile per tutti.')} {hasPortals ? tr('Gli importi sono quelli di Provvigioni → Importi: le righe lette dal portale e, dove non c\'è un portale che legge i dati, quelli delle pratiche.') : tr('Gli importi sono quelli di Provvigioni → Importi.')}</>}
-          actions={rows.length > 0 && <><ColumnPicker cols={table.cols} />{add}</>} />
+          actions={rows.length > 0 && <><ColumnPicker cols={table.cols} /><TableExport table={table} name={tr('Agenzie')} />{add}</>} />
         <DataTable table={table} scroll={false} caption={tr('Agenzie con le loro cifre')} rowClassName={(a) => (a.agency?.active === false ? 'opacity-60' : '')}
           empty={<EmptyState title={tr('Nessuna agenzia inserita.')} description={tr('Serve solo se lavori tramite un\'agenzia o un terzista.')} action={add} />} />
       </div>

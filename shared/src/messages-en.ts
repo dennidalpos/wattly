@@ -728,6 +728,7 @@ const MESSAGES: Record<string, string> = {
   'Nota non trovata': 'Note not found',
   'File non riconosciuto: serve quello dei venditori di luce o di gas scaricato da ARERA, senza cambiargli nome': 'File not recognised: it must be the list of electricity or gas sellers downloaded from ARERA, without renaming it',
   'Il sito di ARERA non risponde o è cambiato: scarica tu i due file e caricali qui': 'The ARERA site is not answering or has changed: download the two files yourself and upload them here',
+  'Elenco da esportare non valido': 'Invalid list to export',
   'Esiste già un fornitore con questo nome: se sono lo stesso, usa Unisci': 'A supplier with this name already exists: if they are the same, use Merge',
   'Regola non valida: controlla il valore scritto.': 'Rule not valid: check the value entered.',
   'Nessun file ricevuto': 'No file received',

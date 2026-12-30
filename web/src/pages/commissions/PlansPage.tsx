@@ -8,7 +8,7 @@ import { ColumnPicker } from '../../components/ui/ColumnPicker';
 import { agencyText, mandateName, MandatePlansSection, type ManualPlansData, type PlansFilter } from '../../components/suppliers/MandatePlansSection';
 import { PortalEmptyHint } from '../../components/suppliers/PortalEmptyHint';
 import { FilePreview } from '../../components/files/FilePreview';
-import { Button, CardHeader, cardClass, DataTable, LoadError, PageSkeleton, SearchInput, Select, useDataTable } from '../../components/ui';
+import { Button, CardHeader, cardClass, DataTable, TableExport, LoadError, PageSkeleton, SearchInput, Select, useDataTable } from '../../components/ui';
 import { tr } from '../../i18n';
 import { PLAN_COLUMNS } from './columns';
 import { useCommissions, type CommissionsData } from './data';
@@ -130,7 +130,7 @@ function PortalPlans({ data: all, error, load, filter, show }: ReturnType<typeof
                   </Select>
                 )}
                 <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Cerca offerta…')} label={tr('Cerca offerta')} />
-                <ColumnPicker cols={planTable.cols} />
+                <ColumnPicker cols={planTable.cols} /><TableExport table={planTable} name={tr('Piani')} />
                 {pdfPlan && (
                   <Button
                     size="sm"

@@ -8,7 +8,7 @@ import { consentOf, ContactBar } from '../components/records/ContactLinks';
 import { ColumnPicker } from '../components/ui/ColumnPicker';
 import { EndingRecords, type EndingRecordsData } from '../components/records/EndingRecords';
 import { OWN_FILTERS } from '../components/layout/TabHub';
-import { Button, choiceClass, buttonClass, DataTable, EmptyState, FilterBar, LoadError, useDataTable, type FilterDef, cardClass } from '../components/ui';
+import { Button, choiceClass, buttonClass, DataTable, TableExport, EmptyState, FilterBar, LoadError, useDataTable, type FilterDef, cardClass } from '../components/ui';
 import { daysUntil } from '../lib/format';
 import { contractColumns, ContractEditPanel, type ContractRow } from './contracts/shared';
 import { tr } from '../i18n';
@@ -126,7 +126,7 @@ export function ExpiriesPage() {
         resultCount={rows.length}
         onReset={reset}
       >
-        <ColumnPicker cols={table.cols} />
+        <ColumnPicker cols={table.cols} /><TableExport table={table} name={tr('Scadenze')} />
       </FilterBar>
 
       <ContractEditPanel contract={editing} onClose={() => setEditing(null)} onSaved={load} />

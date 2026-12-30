@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useRememberedFilter } from '../../context/PreferencesContext';
 import { ColumnPicker } from '../../components/ui/ColumnPicker';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
-import { Checkbox, Button, CardHeader, cardClass, DataTable, EmptyState, IconButton, Select, useDataTable, useToast, type DataColumn } from '../../components/ui';
+import { Checkbox, Button, CardHeader, cardClass, DataTable, TableExport, EmptyState, IconButton, Select, useDataTable, useToast, type DataColumn } from '../../components/ui';
 import { RecordFilesPanel } from '../../components/files/RecordFiles';
 import { MandatePanel } from './forms';
 import { MandateStatus, useMandateData, type Mandate } from './data';
@@ -91,7 +91,7 @@ export function MandatesPage() {
               </Select>
             )}
             {ceased > 0 && <Checkbox checked={showCeased} onChange={(e) => setCeasedPref(e.target.checked ? '1' : '')} className="gap-1 text-slate-600">{tr('mostra cessati')} ({ceased})</Checkbox>}
-            {visible.length > 0 && <ColumnPicker cols={table.cols} />}
+            {visible.length > 0 && <><ColumnPicker cols={table.cols} /><TableExport table={table} name={tr('Mandati')} /></>}
             {visible.length > 0 && add}
           </>
         }

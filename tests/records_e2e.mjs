@@ -36,6 +36,14 @@ try {
   const [U1, U2] = [await agent('uno'), await agent('due')];
   const refused = async (what, call, field, status = 400) => { const r = await call; check(r.status === status && r.body.field === field, `rifiutato: ${what}`, `${r.status} ${JSON.stringify(r.body).slice(0, 160)}`); };
 
+  // Un elenco esportato dalla pagina: testo e numeri come scritti, una formula resta testo, dati malformati rifiutati
+  const list = { name: 'Elenco: [prova]/1', format: 'csv', columns: ['Nome', 'Importo'], rows: [['=1+1', 12.5], ['Rossi; "M"', null]] };
+  const csv = await fetch(`${srv.base}/api/io/export/table`, { method: 'POST', headers: { ...U1.headers?.(), 'Content-Type': 'application/json' }, body: JSON.stringify(list) });
+  check(csv.status === 401, 'esporta elenco: serve l\'accesso', csv.status);
+  const sent = await U1.call('POST', '/api/io/export/table', list);
+  check(sent.status === 200 && String(sent.body?.text ?? sent.body).includes('"\'=1+1";"12,5"'), 'esporta elenco: la formula resta testo, l\'importo ha la virgola', JSON.stringify(sent.body).slice(0, 200));
+  for (const bad of [{ ...list, rows: [['una sola']] }, { ...list, columns: [] }, { ...list, rows: [[{ a: 1 }, 1]] }]) check((await U1.call('POST', '/api/io/export/table', bad)).status === 400, 'esporta elenco: dati malformati rifiutati');
+
   // Controlli dell'anagrafica: solo su ciò che è nuovo o cambiato
   const cl = (await U1.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'ROSSI', nome: 'MARIO' })).body.client;
   check(cl.consensoPrivacy === false || cl.consensoPrivacy === 0, 'privacy: il consenso non si presume', cl.consensoPrivacy);

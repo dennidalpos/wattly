@@ -14,7 +14,7 @@ import { consentOf, ContactBar, EmailLink, PhoneLinks } from '../components/reco
 import { callNumber } from '@shared/contact';
 import { ColumnPicker } from '../components/ui/ColumnPicker';
 import { useAuth } from '../context/AuthContext';
-import { Button, buttonClass, DataTable, DateText, EmptyState, Field, fieldErrorClass, FilterBar, Input, LoadError, Select, SidePanel, useAllowLeave, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
+import { Button, buttonClass, DataTable, TableExport, DateText, EmptyState, Field, fieldErrorClass, FilterBar, Input, LoadError, Select, SidePanel, useAllowLeave, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
 import { EXAMPLE } from '../lib/examples';
 import { countClients, countContracts, countSupplies } from '../lib/format';
 import { useLatest } from '../lib/useLatest';
@@ -326,7 +326,7 @@ export function ClientsPage() {
         resultCount={table.rows.length}
         onReset={resetFilters}
       >
-        <ColumnPicker cols={table.cols} />
+        <ColumnPicker cols={table.cols} /><TableExport table={table} name={tr('Clienti')} />
       </FilterBar>
 
       {loadError ? <LoadError message={loadError} onRetry={load} /> : <div className={`${cardClass} overflow-hidden`}>

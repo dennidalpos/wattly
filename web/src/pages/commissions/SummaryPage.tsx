@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Button, CardHeader, cardClass, DataTable, EmptyState, IconButton, LoadError, PageSkeleton, useDataTable, type DataColumn } from '../../components/ui';
+import { Button, CardHeader, cardClass, DataTable, TableExport, EmptyState, IconButton, LoadError, PageSkeleton, useDataTable, type DataColumn } from '../../components/ui';
 import { ColumnPicker } from '../../components/ui/ColumnPicker';
 import { channelLabel } from '../../components/records/StatusBadge';
 import { originDetail, originName, type ScopeChoice } from '../../context/ScopeContext';
@@ -91,7 +91,7 @@ export function SummaryPage() {
           actions={tree.length > 0 && (
             <>
               {inside.length > 0 && <Button onClick={() => showAll(!allOpen)}>{allOpen ? tr('Chiudi tutto') : tr('Apri tutto')}</Button>}
-              <ColumnPicker cols={table.cols} />
+              <ColumnPicker cols={table.cols} /><TableExport table={table} name={tr('Riepilogo provvigioni')} />
             </>
           )} />
         <DataTable table={table} scroll={false} caption={tr('Per agenzia, mandato e fornitore')} rowClassName={(r) => (r.level === 0 ? 'bg-slate-50' : '')}

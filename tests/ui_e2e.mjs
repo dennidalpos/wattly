@@ -582,6 +582,26 @@ try {
     }),
 
     group('Piani e azioni degli elenchi', async () => {
+      {
+        // «Esporta tabella»: tutte le righe filtrate, con le colonne che si vedono, come sono scritte
+        const p = await browser.newPage();
+        await p.signIn(srv.base, 'colori', PASSWORD);
+        for (const [url, minimum] of [['/clienti', 2], ['/pratiche', 2], ['/fornitori/mandati', 1]]) {
+          await p.goto(`${srv.base}${url}`);
+          await p.see('Esporta tabella');
+          await p.settled();
+          await p.eval("window.__sent = null; if (!window.__fetch) { window.__fetch = window.fetch; window.fetch = async (u, o) => { const r = await window.__fetch(u, o); if (String(u).includes('/export/table')) window.__sent = { ...JSON.parse(o.body), status: r.status, type: r.headers.get('content-type') }; return r; }; } true");
+          await p.click('button', 'Esporta tabella');
+          await p.click('button', 'Excel, righe e colonne che vedi');
+          await p.until('window.__sent', `${url}: file esportato`);
+          const got = await p.eval(`(() => {
+            const heads = [...document.querySelectorAll('main table:not([hidden]) thead th')].map((x) => x.innerText.trim()).filter(Boolean);
+            const first = [...document.querySelectorAll('main table:not([hidden]) tbody tr')][0].innerText.replace(/\\s+/g, ' ');
+            return { ok: __sent.status === 200 && __sent.type.includes('spreadsheet'), columns: __sent.columns.every((x) => heads.includes(x)) && __sent.columns.length > 2, rows: __sent.rows.length, shown: document.querySelectorAll('main table:not([hidden]) tbody tr').length, name: first.includes(String(__sent.rows[0].find((x) => typeof x === 'string' && x.length > 3)).split(' ')[0]), left: !document.querySelector('main table[hidden]') };
+          })()`);
+          check(got.ok && got.columns && got.rows >= got.shown && got.rows >= minimum && got.name && got.left, `${url}: «Esporta tabella» scarica righe e colonne che si vedono`, JSON.stringify(got));
+        }
+      }
       await A.call('POST', '/api/users', { username: 'capoazioni', password: 'AgenteProva2027', fullName: 'Capo Azioni', roleId: await roleId(A, 'admin') });
       for (const [username, role] of [['agenteazioni', 'agent'], ['ufficioazioni', 'backoffice']]) await A.call('POST', '/api/users', { username, password: 'AgenteProva2027', fullName: username, roleId: await roleId(A, role) });
       for (const username of ['capoazioni', 'agenteazioni', 'ufficioazioni']) {

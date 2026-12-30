@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ColumnPicker } from '../../components/ui/ColumnPicker';
 import { PortalEmptyHint } from '../../components/suppliers/PortalEmptyHint';
 import { usePortal } from '../../context/PortalContext';
-import { CardHeader, cardClass, DataTable, EmptyState, LoadError, PageSkeleton, Stat, StatRow, useDataTable } from '../../components/ui';
+import { CardHeader, cardClass, DataTable, TableExport, EmptyState, LoadError, PageSkeleton, Stat, StatRow, useDataTable } from '../../components/ui';
 import { fmtDate, fmtEuro } from '../../lib/format';
 import { locale, tr } from '../../i18n';
 import { REVERSAL_COLUMNS, SUPPLIER_COLUMNS } from './columns';
@@ -98,7 +98,7 @@ export function CommissionAmountsPage() {
             </section>
 
             <section className={cardClass}>
-              <CardHeader title={tr('Per fornitore')} actions={rows.length > 0 && <ColumnPicker cols={supplierTable.cols} />} />
+              <CardHeader title={tr('Per fornitore')} actions={rows.length > 0 && <><ColumnPicker cols={supplierTable.cols} /><TableExport table={supplierTable} name={tr('Provvigioni per fornitore')} /></>} />
               <div className="overflow-x-auto">
                 <DataTable table={supplierTable} scroll={false} cards={false} caption={tr('Provvigioni per fornitore')} empty={<div className="p-4 text-muted">{tr('Nessuna pratica con provvigione.')}</div>} />
               </div>
