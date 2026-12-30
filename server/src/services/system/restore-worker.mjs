@@ -160,7 +160,7 @@ function foldersInBase(base) {
 
 const sourceFolders = (folder) => foldersInBase(path.join(folder, 'file'));
 
-const hasSlotDirs = (folder) => entries(folder).some(({ name, s }) => s?.isDirectory() && SLOT_RE.test(name) && Boolean(stat(path.join(folder, name, 'wattly.db'))?.isFile()));
+const hasSlotDirs = (folder) => entries(folder).some(({ name, s }) => s?.isDirectory() && SLOT_RE.test(name) && entries(path.join(folder, name)).some((e) => e.name === 'wattly.db' && (!e.s || e.s.isFile())));
 
 /** Percorso vero della cartella, dopo aver controllato che si possa usare. `typed`: scritta a mano, non quella impostata. */
 function openFolder({ dir, typed, data }) {
@@ -184,8 +184,9 @@ function listCopies(folder) {
     if (!m) return [];
     const slotDir = path.join(folder, name);
     const dbPath = path.join(slotDir, 'wattly.db');
-    const ds = stat(dbPath);
-    if (!ds?.isFile()) return [];
+    const dbEntry = entries(slotDir).find((e) => e.name === 'wattly.db');
+    if (!dbEntry || (dbEntry.s && !dbEntry.s.isFile())) return [];
+    const ds = dbEntry.s ?? { size: 0, mtimeMs: 0 };
     const [, slotStr, y, mo, d, h, mi, sec] = m;
     const rawFolders = foldersInBase(slotDir);
     const folderSummary = rawFolders.map(({ name: fn, files }) => ({ name: fn, files: files.length, bytes: files.reduce((n, x) => n + x.bytes, 0) }));
@@ -243,11 +244,13 @@ async function look(job) {
     folders: rest.format === 2 ? rest.folders : legacyFolders,
     hasKey: rest.format === 2 ? rest.hasKey : legacyKeys.some((k) => k.own)
   }));
+  const firstSlot = copies.find((c) => c.format === 2);
+  const summaryFolders = firstSlot ? firstSlot.folders : legacyFolders;
   await send({
     folder: {
       path: folder,
       hasKey: legacyKeys.some((k) => k.own) || copies.some((c) => c.format === 2 && c.hasKey),
-      folders: legacyFolders,
+      folders: summaryFolders,
       copies: publicCopies
     }
   });

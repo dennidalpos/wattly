@@ -60,9 +60,10 @@ try {
   await pause(1100);
   await A.call('POST', '/api/io/backup/run');
   await client('CLIENTE ARRIVATO DOPO');
-  const db = path.join(`${data}_backup`, 'db');
-  const copy = fs.readdirSync(db)[0];
-  fs.writeFileSync(path.join(db, 'wattly_2027-01-01_090000.db'), fs.readFileSync(path.join(db, copy)).subarray(0, 50_000));
+  const copy = fs.readdirSync(`${data}_backup`).find((f) => /^backup_\d{2,3}_/.test(f));
+  const damagedSlot = path.join(`${data}_backup`, 'backup_91_2027-01-01_090000');
+  fs.mkdirSync(damagedSlot, { recursive: true });
+  fs.writeFileSync(path.join(damagedSlot, 'wattly.db'), fs.readFileSync(path.join(`${data}_backup`, copy, 'wattly.db')).subarray(0, 50_000));
 
   browser = await openBrowser();
   const admin = await browser.newPage();
@@ -107,7 +108,7 @@ try {
   // La copia di un'installazione ancora vuota è spesso la più recente: si dice nell'elenco e prima di confermare
   const bare = path.join(`${data}_tmp`, 'vuota');
   fs.mkdirSync(path.join(bare, 'db'), { recursive: true });
-  fs.copyFileSync(path.join(db, copy), path.join(bare, 'db', 'wattly_2027-01-02_090000.db'));
+  fs.copyFileSync(path.join(`${data}_backup`, copy, 'wattly.db'), path.join(bare, 'db', 'wattly_2027-01-02_090000.db'));
   const none = new DatabaseSync(path.join(bare, 'db', 'wattly_2027-01-02_090000.db'));
   none.exec('PRAGMA foreign_keys = OFF; DELETE FROM clients');
   none.close();
@@ -124,10 +125,8 @@ try {
   await admin.until("__t.text().includes('Clienti: 1 · Pratiche: 0')", 'di nuovo la cartella impostata', SLOW);
 
   // Due richieste perse (rete che va e viene) mentre si prepara, e la copia di sicurezza non riesce: non è un riavvio, e si dice perché
-  const key = path.join(`${data}_backup`, 'chiave');
-  if (fs.existsSync(key)) fs.renameSync(key, `${key}_via`);
-  fs.writeFileSync(key, 'al posto della cartella');
-  fs.writeFileSync(path.join(data, '.secret.key'), Buffer.alloc(32, 7).toString('base64'));
+  const liveKey = path.join(data, '.secret.key');
+  fs.mkdirSync(liveKey);
   const patch = (answer) => admin.eval(`(() => { const real = window.fetch; window.__perse = 0; window.fetch = (url, o) => (String(url).endsWith('/api/system/restore') && (o?.method ?? 'GET') === 'GET' ? (${answer})(() => real(url, o)) : real(url, o)); })()`);
   const start = async () => {
     await admin.click('button', 'Ripristina la copia del');
@@ -149,8 +148,7 @@ try {
   await admin.reload();
   await admin.see('Ripristino non riuscito il');
   check(await admin.eval("__t.text().includes('copia di sicurezza dei dati di adesso non è riuscita') && !document.querySelector('dialog[open]')"), 'accesso finito durante la preparazione: si ricarica, e l\'ultimo non riuscito resta scritto nella sezione');
-  fs.rmSync(key);
-  for (const f of fs.readdirSync(db)) if (f !== copy && !f.startsWith('wattly_2027')) fs.rmSync(path.join(db, f)); // quelle dei due tentativi: si ripristina la prima
+  fs.rmSync(liveKey, { recursive: true });
   await admin.click('button', 'Cerca le copie');
   await admin.until("__t.text().includes('Utilizzabile')", 'copia controllata', SLOW);
 
@@ -167,7 +165,7 @@ try {
   const notice = await admin.eval("[...document.querySelectorAll('[role=\"status\"]')].map((e) => e.innerText).join('\\n')");
   check(notice.includes(copy) && notice.includes(`${path.basename(data)}_prima_del_ripristino_`), 'dopo l\'accesso: quale copia, e dove sono i dati di prima', notice);
   const { body: now } = await (async () => { const s = session(base, 'Ripristino/1.0'); await s.login('admin', PASSWORD); return s.call('GET', '/api/system/restore'); })();
-  check(now.last.safety && fs.existsSync(path.join(db, now.last.safety)) && notice.includes(now.last.safety) && notice.includes('registro delle attività'), 'e come tornare indietro, con il nome della copia fatta appena prima', `${now.last.safety} ${notice}`);
+  check(now.last.safety && fs.existsSync(path.join(`${data}_backup`, now.last.safety, 'wattly.db')) && notice.includes(now.last.safety) && notice.includes('registro delle attività'), 'e come tornare indietro, con il nome della copia fatta appena prima', `${now.last.safety} ${notice}`);
   await admin.goto(`${base}/fornitori/accessi`);
   await admin.see('Letture automatiche dei portali in pausa dopo un ripristino');
   check(await admin.eval("/Prossimo automatico: in pausa dopo un ripristino/.test(__t.text())"), 'pagina dei portali: la prossima lettura è in pausa, e si dice chi la fa ripartire');
@@ -202,8 +200,10 @@ try {
 
   // Telefono: un'altra cartella, con una copia che non si apre
   copyDir(`${data}_backup`, other);
-  for (const f of fs.readdirSync(path.join(other, 'db'))) if (f !== copy) fs.rmSync(path.join(other, 'db', f));
-  const bad = new DatabaseSync(path.join(other, 'db', copy));
+  const copyStamp = copy.replace(/^backup_\d{2,3}_/, '');
+  const otherCopy = fs.readdirSync(other).find((f) => /^backup_\d{2,3}_/.test(f) && f.endsWith(copyStamp));
+  for (const f of fs.readdirSync(other)) if (/^backup_\d{2,3}_/.test(f) && f !== otherCopy) fs.rmSync(path.join(other, f), { recursive: true, force: true });
+  const bad = new DatabaseSync(path.join(other, otherCopy, 'wattly.db'));
   bad.exec(`ALTER TABLE db_version RENAME TO versioni; CREATE TABLE db_version (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL, CONSTRAINT fermata_di_prova CHECK (version <= 20));
     INSERT INTO db_version SELECT version, name, applied_at FROM versioni WHERE version <= 20; DROP TABLE versioni`);
   bad.close();

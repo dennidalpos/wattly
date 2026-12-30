@@ -385,20 +385,26 @@ export function runBackup(trigger = 'manuale'): BackupResult {
       fs.rmSync(path.join(dir, existingSlots[0].name), { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
     }
 
-    // Sposta gli slot esistenti dal fondo verso il basso (k -> k+1)
-    for (let i = toKeep.length - 1; i >= 0; i--) {
-      const entry = toKeep[i];
-      const nextSlot = i + 2;
+    // Sposta gli slot esistenti dal fondo verso il basso (k -> k+1): lo slot in ripristino non viene mai eliminato, ma può essere rinumerato evitando duplicati
+    const retained: SlotEntry[] = [];
+    for (const entry of toKeep) {
       const oldPath = path.join(dir, entry.name);
-      if (nextSlot > keep) {
-        if (restoring && sameOnDisk(restoring, oldPath)) continue;
+      const protectedSlot = Boolean(restoring && sameOnDisk(restoring, oldPath));
+      if (retained.length + 2 <= keep || protectedSlot) {
+        retained.push(entry);
+      } else {
         fs.rmSync(oldPath, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
         result.removedSnapshots++;
-        continue;
       }
-      const nextName = slotName(nextSlot, entry.stampPart, keep);
+    }
+    const widthBase = Math.max(keep, retained.length + 1);
+    for (let i = retained.length - 1; i >= 0; i--) {
+      const entry = retained[i];
+      const nextSlot = i + 2;
+      const oldPath = path.join(dir, entry.name);
+      const nextName = slotName(nextSlot, entry.stampPart, widthBase);
       const nextPath = path.join(dir, nextName);
-      if (oldPath !== nextPath && !(restoring && sameOnDisk(restoring, oldPath))) {
+      if (oldPath !== nextPath) {
         fs.renameSync(oldPath, nextPath);
         updateSlotMeta(nextPath, nextSlot);
       }

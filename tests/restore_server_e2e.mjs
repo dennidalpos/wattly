@@ -114,7 +114,10 @@ const RULES = 'contracts_reversal,contracts_reversal_cleared,portal_contracts_pa
 const rulesIn = (dir) => sql(path.join(dir, 'wattly.db'), (db) => db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name").all().map((r) => r.name)).join();
 /** Nomi dei clienti di un database, dai dati in uso o da una cartella messa da parte. */
 const clientsIn = (dir) => sql(path.join(dir, 'wattly.db'), (db) => db.prepare('SELECT display_name AS n FROM clients ORDER BY id').all().map((r) => r.n)).join();
-const copiesIn = (dir) => fs.readdirSync(path.join(dir, 'db')).sort();
+const copiesIn = (dir) => fs.readdirSync(dir).filter((f) => /^backup_\d{2,3}_/.test(f)).sort();
+const stampOf = (slot) => slot.replace(/^backup_\d{2,3}_/, '');
+const slotOf = (dir, slot) => copiesIn(dir).find((f) => stampOf(f) === stampOf(slot));
+const cloneSlot = (baseDir, fromSlot, toSlot) => fs.cpSync(path.join(baseDir, fromSlot), path.join(baseDir, toSlot), { recursive: true });
 const listing = async (s, folder = '') => {
   let r = await s.call('GET', `/api/system/restore/copies?folder=${encodeURIComponent(folder)}&refresh=1`);
   await until('controllo finito', async () => { if (r.status !== 200 || !r.body.checking) return true; r = await s.call('GET', `/api/system/restore/copies?folder=${encodeURIComponent(folder)}`); return false; });
@@ -122,7 +125,7 @@ const listing = async (s, folder = '') => {
 };
 const ask = (s, copy, folder = '', password = PASSWORD) => s.call('POST', '/api/system/restore', { folder, copy, password });
 /** Copia a mano: due nello stesso secondo avrebbero lo stesso nome. */
-const backup = async (s) => { await pause(1100); const r = await s.call('POST', '/api/io/backup/run'); if (r.status !== 200) throw new Error(JSON.stringify(r.body)); return path.basename(r.body.dbFile); };
+const backup = async (s) => { await pause(1100); const r = await s.call('POST', '/api/io/backup/run'); if (r.status !== 200) throw new Error(JSON.stringify(r.body)); return r.body.backupFolder; };
 const failure = (s, id) => until('ripristino fermato', async () => { const r = (await s.call('GET', '/api/system/restore')).body; return r.failure?.id === id && r.failure.error; });
 const hashOf = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const treeOf = (dir, except = '') => fs.readdirSync(dir, { recursive: true }).map(String).filter((f) => path.basename(f) !== except).sort().map((f) => [f, path.join(dir, f)]).map(([f, p]) => (fs.statSync(p).isFile() ? `${f}:${hashOf(p)}` : f)).join('\n');
@@ -182,7 +185,7 @@ async function common(w) {
   // Corrente mancata tra i due scambi: la cartella dei dati non c'è, l'avvio dopo finisce da solo
   await addClient(B, 'NUOVO');
   w.flag('MUORI', 'prima>\\data');
-  await ask(B, copy);
+  await ask(B, slotOf(w.BACKUP, copy));
   await w.exited;
   check(!fs.existsSync(w.DATA) && w.beside('ripristino_pronto').length === 1, 'interruzione tra i due scambi avvenuta', w.beside().join());
   await w.start();
@@ -190,23 +193,22 @@ async function common(w) {
   check(clientsIn(w.DATA) === 'PRIMA' && (await C.call('GET', '/api/system/restore')).body.last.ok && w.beside('prima').length === 2, 'l\'avvio dopo finisce il ripristino da solo', w.out.slice(-400));
   return { copy, C };
 }
-const clientsIn2 = (w, name) => sql(path.join(w.BACKUP, 'db', name), (db) => db.prepare('SELECT display_name AS n FROM clients ORDER BY id').all().map((r) => r.n)).join();
+const clientsIn2 = (w, name) => sql(path.join(w.BACKUP, name, 'wattly.db'), (db) => db.prepare('SELECT display_name AS n FROM clients ORDER BY id').all().map((r) => r.n)).join();
 
 async function sources() {
   const w = setup('sorgenti', 3434, 'avvia-server.mjs');
   const { check } = w;
   try {
     const { copy, C } = await common(w);
-    const dbs = path.join(w.BACKUP, 'db');
 
     // Interruzioni negli altri punti
     w.flag('FERMO_COPIA', '');
     w.flag('COPIA_INIZIATA', null);
     await addClient(C, 'INTERROTTO');
     const before = copiesIn(w.BACKUP).length;
-    let r = await ask(C, copy);
+    let r = await ask(C, slotOf(w.BACKUP, copy));
     await until('copia iniziata', () => w.has('COPIA_INIZIATA'));
-    const second = await ask(C, copy);
+    const second = await ask(C, slotOf(w.BACKUP, copy));
     const restart = await C.call('POST', '/api/system/restart');
     check(r.status === 202 && second.status === 409 && restart.status === 409, 'durante un ripristino: né un altro né un riavvio', `${second.status} ${restart.status}`);
     check((await C.call('GET', '/api/clients')).status === 200, 'mentre si prepara il server risponde');
@@ -225,7 +227,7 @@ async function sources() {
       // Il nome della cartella messa da parte finisce con la data: si riconosce da quello che verrà comunicato
       if (where.includes('_prima_')) w.flag('FERMO_COPIA', '');
       else w.flag('MUORI', where);
-      r = await ask(S, copy);
+      r = await ask(S, slotOf(w.BACKUP, copy));
       if (where.includes('_prima_')) { w.flag('MUORI', `prima>${r.body.aside}`); w.flag('FERMO_COPIA', null); }
       await w.exited;
       check(!w.has('MUORI'), `interrotto ${what}`);
@@ -235,9 +237,9 @@ async function sources() {
     }
 
     // Dati della copia che passano il controllo ma non si aprono: tornano quelli di prima, da soli
-    const bad = 'wattly_2027-01-01_090000.db';
-    fs.copyFileSync(path.join(dbs, copy), path.join(dbs, bad));
-    sql(path.join(dbs, bad), (db) => db.exec(NOT_OPENING));
+    const bad = 'backup_91_2027-01-01_090000';
+    cloneSlot(w.BACKUP, slotOf(w.BACKUP, copy), bad);
+    sql(path.join(w.BACKUP, bad, 'wattly.db'), (db) => db.exec(NOT_OPENING));
     await addClient(S, 'DA NON PERDERE');
     const count = w.beside('prima').length;
     let old = (await w.health()).instance;
@@ -252,9 +254,9 @@ async function sources() {
     await S.call('POST', '/api/system/restore/seen');
 
     // Copia più vecchia buona: si aggiorna al riavvio
-    const older = 'wattly_2027-01-01_100000.db';
-    fs.copyFileSync(path.join(dbs, copy), path.join(dbs, older));
-    sql(path.join(dbs, older), (db) => db.exec('DELETE FROM db_version WHERE version >= 19; DROP TRIGGER contracts_reversal; DROP TRIGGER contracts_reversal_cleared; DROP TRIGGER portal_contracts_paid_before; ALTER TABLE portal_contracts DROP COLUMN paid_before_reversal'));
+    const older = 'backup_92_2027-01-01_100000';
+    cloneSlot(w.BACKUP, slotOf(w.BACKUP, copy), older);
+    sql(path.join(w.BACKUP, older, 'wattly.db'), (db) => db.exec('DELETE FROM db_version WHERE version >= 19; DROP TRIGGER contracts_reversal; DROP TRIGGER contracts_reversal_cleared; DROP TRIGGER portal_contracts_paid_before; ALTER TABLE portal_contracts DROP COLUMN paid_before_reversal'));
     old = (await w.health()).instance;
     await ask(S, older);
     await w.renewed(old);
@@ -270,31 +272,34 @@ async function sources() {
     sql(path.join(w.DATA, 'wattly.db'), (db) => db.prepare("INSERT INTO app_settings (key, value, updated_at) VALUES ('backupDir', ?, 'x') ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify(link.toUpperCase())));
     const oldest = copiesIn(w.BACKUP)[0];
     sql(path.join(w.DATA, 'wattly.db'), (db) => db.exec("INSERT INTO app_settings (key, value, updated_at) VALUES ('backupKeep', '1', 'x') ON CONFLICT(key) DO UPDATE SET value = '1'"));
-    fs.copyFileSync(path.join(dbs, copy), path.join(dbs, oldest));
+    fs.rmSync(path.join(w.BACKUP, oldest, 'wattly.db'), { force: true });
+    fs.copyFileSync(path.join(w.BACKUP, slotOf(w.BACKUP, copy), 'wattly.db'), path.join(w.BACKUP, oldest, 'wattly.db'));
     old = (await w.health()).instance;
     r = await ask(S, oldest);
     await w.renewed(old);
     S = await w.admin();
     status = (await S.call('GET', '/api/system/restore')).body.last;
-    check(status.ok && copiesIn(w.BACKUP).join() === [oldest, status.safety].map(String).sort().join(), 'la copia di sicurezza toglie le altre, anche con una data più avanti, non quella che si ripristina', copiesIn(w.BACKUP).join());
+    check(status.ok && copiesIn(w.BACKUP).length === 2 && copiesIn(w.BACKUP).map(stampOf).sort((a, b) => a.localeCompare(b)).join() === [oldest, status.safety].map(stampOf).sort((a, b) => a.localeCompare(b)).join(), 'la copia di sicurezza toglie le altre, anche con una data più avanti, non quella che si ripristina', copiesIn(w.BACKUP).join());
     check((await S.call('GET', '/api/settings')).body.settings.backupKeep === 1, 'le impostazioni delle copie restano quelle di adesso');
 
     // Copia di sicurezza non riuscita: non si cambia niente
     await addClient(S, 'RESTA');
     const folder = path.join(w.ROOT, 'altra cartella è');
     copyDir(w.BACKUP, folder);
-    fs.rmSync(path.join(w.BACKUP, 'chiave'), { recursive: true });
-    fs.writeFileSync(path.join(w.BACKUP, 'chiave'), 'al posto della cartella');
+    const liveKey = path.join(w.DATA, '.secret.key');
+    fs.renameSync(liveKey, `${liveKey}.bak`);
+    fs.mkdirSync(liveKey);
     old = (await w.health()).instance;
-    r = await ask(S, oldest, folder);
+    r = await ask(S, slotOf(folder, oldest), folder);
     const error = await failure(S, r.body.id);
     await until('avanzi tolti', () => !w.beside('ripristino_').length);
     check(/copia di sicurezza dei dati di adesso non è riuscita/.test(error) && (await w.health()).instance === old && /RESTA/.test(clientsIn(w.DATA)), 'copia di sicurezza non riuscita: ci si ferma, dati e server come prima', error);
-    fs.rmSync(path.join(w.BACKUP, 'chiave'));
+    fs.rmSync(liveKey, { recursive: true });
+    fs.renameSync(`${liveKey}.bak`, liveKey);
 
     // Incrocio con lo script: pronta e chiesta, ma la finisce lui
     w.flag('MUORI', 'prima>\\data');
-    await ask(S, oldest);
+    await ask(S, slotOf(w.BACKUP, oldest));
     await w.exited;
     const program = path.join(w.ROOT, 'programma');
     copyRestoreScript(program);
@@ -357,36 +362,45 @@ async function choices() {
     // Un'altra cartella, con copie di ogni tipo
     const other = path.join(w.ROOT, 'copie di un altro è #1');
     copyDir(w.BACKUP, other);
-    const db = path.join(other, 'db');
-    const bytes = fs.readFileSync(path.join(db, good));
+    const goodDb = path.join(other, good, 'wattly.db');
+    const bytes = fs.readFileSync(goodDb);
     const half = bytes.length >> 1;
-    fs.writeFileSync(path.join(db, 'wattly_2027-01-02_090000.db'), Buffer.concat([bytes.subarray(0, half), Buffer.alloc(8192, 0x5a), bytes.subarray(half + 8192)]));
-    fs.writeFileSync(path.join(db, 'wattly_2027-01-03_090000.db'), bytes.subarray(0, half));
-    sql(path.join(db, 'wattly_estraneo.db'), (x) => x.exec('CREATE TABLE altro (id)'));
-    fs.copyFileSync(path.join(db, good), path.join(db, 'wattly_nuovo.db'));
-    sql(path.join(db, 'wattly_nuovo.db'), (x) => x.exec("INSERT INTO db_version VALUES (999, 'dal futuro', 'x')"));
-    fs.copyFileSync(path.join(db, good), path.join(db, 'wattly_wal.db'));
-    sql(path.join(db, 'wattly_wal.db'), (x) => x.exec('PRAGMA journal_mode = WAL'));
-    fs.copyFileSync(path.join(db, good), path.join(db, 'wattly_aperto.db'));
-    fs.writeFileSync(path.join(db, 'wattly_aperto.db-wal'), 'righe non ancora nel database');
-    fs.writeFileSync(path.join(db, 'segreto.txt'), 'non si mostra');
+    const sCorrupt = 'backup_91_2027-01-02_090000';
+    const sTrunc = 'backup_92_2027-01-03_090000';
+    const sForeign = 'backup_93_2027-01-04_090000';
+    const sNewer = 'backup_94_2027-01-05_090000';
+    const sWal = 'backup_95_2027-01-06_090000';
+    const sOpen = 'backup_96_2027-01-07_090000';
+    const sCloud = 'backup_97_2027-01-08_090000';
+    const sClosed = 'backup_98_2027-01-09_090000';
+    for (const s of [sCorrupt, sTrunc, sForeign, sNewer, sWal, sOpen, sCloud, sClosed]) cloneSlot(other, good, s);
+    fs.rmSync(path.join(other, sCorrupt, 'wattly.db'), { force: true });
+    fs.writeFileSync(path.join(other, sCorrupt, 'wattly.db'), Buffer.concat([bytes.subarray(0, half), Buffer.alloc(8192, 0x5a), bytes.subarray(half + 8192)]));
+    fs.rmSync(path.join(other, sTrunc, 'wattly.db'), { force: true });
+    fs.writeFileSync(path.join(other, sTrunc, 'wattly.db'), bytes.subarray(0, half));
+    fs.rmSync(path.join(other, sForeign, 'wattly.db'), { force: true });
+    sql(path.join(other, sForeign, 'wattly.db'), (x) => x.exec('CREATE TABLE altro (id)'));
+    sql(path.join(other, sNewer, 'wattly.db'), (x) => x.exec("INSERT INTO db_version VALUES (999, 'dal futuro', 'x')"));
+    sql(path.join(other, sWal, 'wattly.db'), (x) => x.exec('PRAGMA journal_mode = WAL'));
+    fs.writeFileSync(path.join(other, sOpen, 'wattly.db-wal'), 'righe non ancora nel database');
+    fs.writeFileSync(path.join(other, 'segreto.txt'), 'non si mostra');
     // Una cartella sincronizzata: file veri che sembrano collegamenti, e uno che non si può aprire
-    fs.copyFileSync(path.join(db, good), path.join(db, 'wattly_nuvola.db'));
-    fs.writeFileSync(path.join(other, 'file', 'uploads', 'nuvola.txt'), 'sincronizzato');
-    const closed = socketFile(w.ROOT, path.join(db, 'wattly_chiuso.db'));
-    const before = treeOf(other, 'wattly_chiuso.db');
+    fs.writeFileSync(path.join(other, good, 'uploads', 'nuvola.txt'), 'sincronizzato');
+    fs.rmSync(path.join(other, sClosed, 'wattly.db'), { force: true });
+    const closed = socketFile(w.ROOT, path.join(other, sClosed, 'wattly.db'));
+    const before = treeOf(other, 'wattly.db');
     let r = await listing(A, other);
     const state = Object.fromEntries((r.body.copies ?? []).map((x) => [x.name, x.state]));
-    check(r.status === 200 && r.body.hasKey && state[good] === 'ok' && state['wattly_2027-01-02_090000.db'] === 'damaged' && state['wattly_2027-01-03_090000.db'] === 'damaged'
-      && state['wattly_estraneo.db'] === 'foreign' && state['wattly_nuovo.db'] === 'newer' && state['wattly_wal.db'] === 'ok' && state['wattly_aperto.db'] === 'damaged', 'elenco: ogni copia con il suo stato', JSON.stringify(state));
-    const held = sql(path.join(db, good), (x) => ['clients', 'contracts'].map((n) => x.prepare(`SELECT COUNT(*) AS n FROM ${n}`).get().n)).join();
+    check(r.status === 200 && r.body.hasKey && state[good] === 'ok' && state[sCorrupt] === 'damaged' && state[sTrunc] === 'damaged'
+      && state[sForeign] === 'foreign' && state[sNewer] === 'newer' && state[sWal] === 'ok' && state[sOpen] === 'damaged', 'elenco: ogni copia con il suo stato', JSON.stringify(state));
+    const held = sql(goodDb, (x) => ['clients', 'contracts'].map((n) => x.prepare(`SELECT COUNT(*) AS n FROM ${n}`).get().n)).join();
     const counts = Object.fromEntries(r.body.copies.map((x) => [x.name, [x.clients, x.contracts].join()]));
-    check(counts[good] === held && counts['wattly_2027-01-02_090000.db'] === ',' && counts['wattly_nuovo.db'] === ',', 'elenco: clienti e pratiche solo delle copie utilizzabili', JSON.stringify([held, counts]));
-    check(!JSON.stringify(r.body).includes('segreto') && r.body.folders.some((f) => f.name === 'moduli' && f.files >= 2) && treeOf(other, 'wattly_chiuso.db') === before, 'solo i nomi conosciuti, e nella cartella non resta niente', JSON.stringify([r.body.folders, treeOf(other, 'wattly_chiuso.db') === before]));
-    check(state['wattly_nuvola.db'] === 'ok' && r.body.folders.find((f) => f.name === 'uploads').files === 2, 'file di una cartella sincronizzata: si vedono e si contano', JSON.stringify([state, r.body.folders]));
-    check(closed === '0' && state['wattly_chiuso.db'] === 'unreadable', 'un file che Windows non lascia aprire non ferma l\'elenco', `${closed} ${JSON.stringify(state)}`);
-    fs.unlinkSync(path.join(db, 'wattly_chiuso.db')); // rmSync lo guarda prima di toglierlo, e non può
-    for (const name of ['wattly_2027-01-02_090000.db', 'wattly_estraneo.db', 'wattly_nuovo.db', 'wattly_manca.db', '..\\segreto.txt', 'segreto.txt']) {
+    check(counts[good] === held && counts[sCorrupt] === ',' && counts[sNewer] === ',', 'elenco: clienti e pratiche solo delle copie utilizzabili', JSON.stringify([held, counts]));
+    check(!JSON.stringify(r.body).includes('segreto') && r.body.folders.some((f) => f.name === 'moduli' && f.files >= 2) && treeOf(other, 'wattly.db') === before, 'solo i nomi conosciuti, e nella cartella non resta niente', JSON.stringify([r.body.folders, treeOf(other, 'wattly.db') === before]));
+    check(state[sCloud] === 'ok' && r.body.folders.find((f) => f.name === 'uploads').files === 2, 'file di una cartella sincronizzata: si vedono e si contano', JSON.stringify([state, r.body.folders]));
+    check(closed === '0' && state[sClosed] === 'unreadable', 'un file che Windows non lascia aprire non ferma l\'elenco', `${closed} ${JSON.stringify(state)}`);
+    fs.unlinkSync(path.join(other, sClosed, 'wattly.db')); // rmSync lo guarda prima di toglierlo, e non può
+    for (const name of [sCorrupt, sForeign, sNewer, 'backup_99_2027-09-09_000000', '..\\segreto.txt', 'segreto.txt']) {
       r = await ask(A, name, other);
       if (r.status < 400) check(false, `accettata ${name}`);
     }
@@ -397,8 +411,8 @@ async function choices() {
     fs.symlinkSync(w.DATA, link, 'junction');
     const linked = path.join(w.ROOT, 'con collegamenti');
     copyDir(other, linked);
-    fs.rmSync(path.join(linked, 'file', 'uploads'), { recursive: true });
-    fs.symlinkSync(w.HOME, path.join(linked, 'file', 'uploads'), 'junction');
+    fs.rmSync(path.join(linked, good, 'uploads'), { recursive: true });
+    fs.symlinkSync(w.HOME, path.join(linked, good, 'uploads'), 'junction');
     const said = {};
     for (const [k, f] of Object.entries({ relativa: 'copie', rete: '\\\\server\\copie', manca: path.join(w.ROOT, 'non c\'è'), vuota: w.ROOT, dati: w.DATA, dentro: path.join(w.DATA, 'uploads'), collegata: link, collegamenti: linked })) {
       r = await listing(A, f);
@@ -443,14 +457,15 @@ async function choices() {
     check(waiting.join() === 'true,false,true' && await portals(S) === 'false,true' && !(await S.call('GET', '/api/reminders')).body.paused, 'finché l\'esito non è letto portali e avvisi dicono che sono in pausa, e non si annuncia una lettura che non parte', JSON.stringify(waiting));
 
     // Anche se la copia è stata fatta durante la prova di un modulo
-    sql(path.join(w.BACKUP, 'db', good), (x) => x.exec("UPDATE modules SET loading_at = 'x', started_at = 'x', bad_starts = 1"));
+    let liveGood = slotOf(w.BACKUP, good);
+    sql(path.join(w.BACKUP, liveGood, 'wattly.db'), (x) => x.exec("UPDATE modules SET loading_at = 'x', started_at = 'x', bad_starts = 1"));
     // Senza chiave: è di un'altra installazione, e quella di adesso non apre le password
-    sql(path.join(w.BACKUP, 'db', good), (x) => x.prepare('UPDATE portal_accounts SET secret_enc = ?').run(`v1:${crypto.randomBytes(12).toString('base64')}:${crypto.randomBytes(16).toString('base64')}:${crypto.randomBytes(8).toString('base64')}`));
-    fs.rmSync(path.join(w.BACKUP, 'chiave'), { recursive: true });
+    sql(path.join(w.BACKUP, liveGood, 'wattly.db'), (x) => x.prepare('UPDATE portal_accounts SET secret_enc = ?').run(`v1:${crypto.randomBytes(12).toString('base64')}:${crypto.randomBytes(16).toString('base64')}:${crypto.randomBytes(8).toString('base64')}`));
+    for (const s of copiesIn(w.BACKUP)) fs.rmSync(path.join(w.BACKUP, s, '.secret.key'), { force: true });
     const row = (await listing(S)).body;
-    check(!row.hasKey && row.copies.find((x) => x.name === good).passwords === 'unreadable', 'chiave mancante: si dice prima');
+    check(!row.hasKey && row.copies.find((x) => x.name === liveGood).passwords === 'unreadable', 'chiave mancante: si dice prima');
     old = (await w.health()).instance;
-    await ask(S, good);
+    await ask(S, liveGood);
     await w.renewed(old);
     S = await w.admin();
     ({ last } = (await S.call('GET', '/api/system/restore')).body);
@@ -480,7 +495,7 @@ async function choices() {
     await w.renewed(old);
     S = await w.admin();
     old = (await w.health()).instance;
-    check((await S.call('GET', '/api/system/restore')).body.last.ok && treeOf(path.join(w.DATA, 'uploads')) === treeOf(path.join(other, 'file', 'uploads')), 'e la copia ripristinata ha tutti i file');
+    check((await S.call('GET', '/api/system/restore')).body.last.ok && treeOf(path.join(w.DATA, 'uploads')) === treeOf(path.join(other, good, 'uploads')), 'e la copia ripristinata ha tutti i file');
     await addClient(S, 'RESTA');
 
     // Copia preparata a cui manca qualcosa: non diventa mai una richiesta
@@ -493,9 +508,10 @@ async function choices() {
     }
 
     // Dati della copia che non si aprono, con un modulo acceso: il modulo non c'entra
-    const bad = 'wattly_2027-01-04_090000.db';
-    fs.copyFileSync(path.join(w.BACKUP, 'db', good), path.join(w.BACKUP, 'db', bad));
-    sql(path.join(w.BACKUP, 'db', bad), (x) => x.exec(NOT_OPENING));
+    liveGood = slotOf(w.BACKUP, good);
+    const bad = 'backup_91_2027-01-04_090000';
+    cloneSlot(w.BACKUP, liveGood, bad);
+    sql(path.join(w.BACKUP, bad, 'wattly.db'), (x) => x.exec(NOT_OPENING));
     await ask(S, bad);
     await w.renewed(old);
     const kept = await enabled(S);
@@ -505,14 +521,15 @@ async function choices() {
     // Un altro programma aperto nella cartella dei dati (qui un processo che ci sta dentro): Windows non la lascia spostare
     const inside = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { cwd: path.join(w.DATA, 'uploads'), stdio: 'ignore', env: { ...process.env, NODE_OPTIONS: '' } });
     old = (await w.health()).instance;
-    await ask(S, good);
+    await ask(S, slotOf(w.BACKUP, good));
     await w.renewed(old);
     ({ last } = (await S.call('GET', '/api/system/restore')).body);
     check(!last.ok && /in uso da un altro programma/.test(last.reason) && /RESTA/.test(clientsIn(w.DATA)), 'cartella dei dati occupata: niente scambio, Wattly riparte con i dati di prima e lo dice', JSON.stringify(last));
     inside.kill();
 
     // Moduli messi in una copia da qualcun altro. Prima una libreria accanto a un modulo che per il resto è uguale
-    const planted = path.join(w.BACKUP, 'file', 'moduli');
+    liveGood = slotOf(w.BACKUP, good);
+    const planted = path.join(w.BACKUP, liveGood, 'moduli');
     fs.mkdirSync(path.join(planted, 'node_modules', 'altro'), { recursive: true });
     fs.writeFileSync(path.join(planted, 'node_modules', 'altro', 'index.js'), '');
     const again = async (copy, folder = '') => {
@@ -523,7 +540,7 @@ async function choices() {
       ({ last } = (await S.call('GET', '/api/system/restore')).body);
       return enabled(S);
     };
-    let shown = await again(good);
+    let shown = await again(liveGood);
     check(last.ok && !shown.enabled && last.modulesOff.join() === 'Modulo di prova' && /non è uguale a un modulo acceso prima/.test(shown.reason), 'moduli con una libreria in più accanto: tornano spenti, e si dice quali', JSON.stringify([shown, last]));
     await S.call('PUT', '/api/modules/prova', { enabled: true });
     old = (await w.health()).instance;
@@ -537,7 +554,7 @@ async function choices() {
     fs.writeFileSync(path.join(w.ROOT, 'IMPORTA'), '');
     const importing = S.call('POST', '/api/io/import/portal-export', form);
     await pause(700);
-    r = await ask(S, good);
+    r = await ask(S, slotOf(w.BACKUP, good));
     check(r.status === 409 && /importazione/.test(r.body.error), 'lavoro lungo in corso: rifiutato', JSON.stringify(r.body));
     fs.rmSync(path.join(w.ROOT, 'IMPORTA'));
     check((await importing).status === 200, 'e l\'importazione finisce');
@@ -546,41 +563,47 @@ async function choices() {
     // (in un'altra cartella: in quella impostata si ferma già la copia di sicurezza fatta prima di ripristinare)
     const foreign = path.join(w.ROOT, 'altrui');
     fs.cpSync(w.BACKUP, foreign, { recursive: true });
+    const foreignGood = slotOf(foreign, good);
     // I moduli di adesso: la copia di sicurezza ha tolto dalla cartella delle copie la libreria messa da altri, che ora è nei dati
-    fs.cpSync(path.join(w.DATA, 'moduli'), path.join(foreign, 'file', 'moduli'), { recursive: true });
-    const program = path.join(foreign, 'file', 'moduli', 'node_modules', 'wattly');
+    fs.rmSync(path.join(foreign, foreignGood, 'moduli'), { recursive: true, force: true });
+    fs.cpSync(path.join(w.DATA, 'moduli'), path.join(foreign, foreignGood, 'moduli'), { recursive: true });
+    const program = path.join(foreign, foreignGood, 'moduli', 'node_modules', 'wattly');
     fs.rmSync(path.join(program, 'package.json'), { force: true });
     fs.mkdirSync(path.join(program, 'package.json'), { recursive: true });
     fs.writeFileSync(path.join(program, 'package.json', 'x'), '');
     fs.writeFileSync(path.join(program, 'index.js'), `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(mark)}, ''); export const HttpError = null;`);
-    shown = await again(good, foreign);
+    shown = await again(foreignGood, foreign);
     check(last.ok && shown.active && !fs.existsSync(mark) && fs.statSync(path.join(w.DATA, 'moduli', 'node_modules', 'wattly', 'package.json')).isFile(), 'file di Wattly accanto ai moduli, cambiati nella copia: non si prendono, e il modulo resta acceso', JSON.stringify([shown, last]));
     // Poi un programma diverso, con regole nel database che annullano le scritture del ripristino
-    fs.writeFileSync(path.join(planted, 'prova', 'index.js'), `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(mark)}, ''); ${code}`);
-    const tricky = 'wattly_2027-01-05_090000.db';
-    fs.copyFileSync(path.join(w.BACKUP, 'db', good), path.join(w.BACKUP, 'db', tricky));
-    sql(path.join(w.BACKUP, 'db', tricky), (x) => x.exec(`UPDATE modules SET enabled = 1;
+    liveGood = slotOf(w.BACKUP, good);
+    const livePlanted = path.join(w.BACKUP, liveGood, 'moduli');
+    fs.rmSync(path.join(livePlanted, 'prova', 'index.js'), { force: true });
+    fs.writeFileSync(path.join(livePlanted, 'prova', 'index.js'), `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(mark)}, ''); ${code}`);
+    const tricky = 'backup_99_2027-01-05_090000';
+    cloneSlot(w.BACKUP, liveGood, tricky);
+    sql(path.join(w.BACKUP, tricky, 'wattly.db'), (x) => x.exec(`UPDATE modules SET enabled = 1;
       CREATE TRIGGER [resta "acceso"] BEFORE UPDATE OF enabled ON modules BEGIN SELECT RAISE(IGNORE); END;
       CREATE TRIGGER resta_dentro BEFORE DELETE ON sessions BEGIN SELECT RAISE(IGNORE); END`));
-    const inside2 = sql(path.join(w.BACKUP, 'db', tricky), (x) => x.prepare('SELECT COUNT(*) AS n FROM sessions').get().n);
+    const inside2 = sql(path.join(w.BACKUP, tricky, 'wattly.db'), (x) => x.prepare('SELECT COUNT(*) AS n FROM sessions').get().n);
     shown = await again(tricky);
     const left = sql(path.join(w.DATA, 'wattly.db'), (x) => x.prepare('SELECT COUNT(*) AS n FROM sessions').get().n);
     check(last.ok && !shown.enabled && last.modulesOff.join() === 'Modulo di prova' && !fs.existsSync(mark), 'un modulo diverso da quello in uso torna spento e non parte, anche se la copia ha una regola che lo tiene acceso', JSON.stringify([shown, last]));
     check(inside2 > 0 && left === 1 && rulesIn(w.DATA) === RULES, 'e le sessioni della copia non restano: nel database ci sono solo le regole di Wattly', `${inside2} ${left} ${rulesIn(w.DATA)}`);
     // Un vincolo che fa ignorare la scrittura senza errori: si rilegge, e non ci si fida
-    sql(path.join(w.BACKUP, 'db', tricky), (x) => x.exec(`DROP TABLE modules;
+    const liveTricky = slotOf(w.BACKUP, tricky);
+    sql(path.join(w.BACKUP, liveTricky, 'wattly.db'), (x) => x.exec(`DROP TABLE modules;
       CREATE TABLE modules (id TEXT PRIMARY KEY, enabled INTEGER UNIQUE ON CONFLICT IGNORE, enabled_at TEXT, loading_at TEXT, started_at TEXT, confirmed_version TEXT, bad_starts INTEGER, name TEXT, version TEXT, contents_json TEXT, error TEXT);
       INSERT INTO modules (id, enabled, name) VALUES ('altro', 0, 'Altro'), ('prova', 1, 'Modulo di prova')`));
     old = (await w.health()).instance;
-    r = await ask(S, tricky);
+    r = await ask(S, liveTricky);
     const odd = await failure(S, r.body.id);
     check(/non accetta le modifiche/.test(odd) && (await w.health()).instance === old, 'copia in cui un modulo non si lascia spegnere: rifiutata', odd);
 
     // Password, con lo stesso conto dell'accesso
     sql(path.join(w.DATA, 'wattly.db'), (x) => x.exec("UPDATE users SET email = 'admin@example.com' WHERE username = 'admin'"));
     const tries = [];
-    for (let i = 0; i < 6; i++) { r = await ask(S, good, '', 'sbagliata'); tries.push(`${r.status}${r.body.field ?? ''}`); }
-    const right = await ask(S, good);
+    for (let i = 0; i < 6; i++) { r = await ask(S, slotOf(w.BACKUP, good), '', 'sbagliata'); tries.push(`${r.status}${r.body.field ?? ''}`); }
+    const right = await ask(S, slotOf(w.BACKUP, good));
     const enter = async (name) => (await session(w.base, 'Ripristino/1.0').call('POST', '/api/auth/login', { login: name, password: PASSWORD })).status;
     const logins = [await enter('admin'), await enter('admin@example.com')].join();
     check(tries.slice(0, 5).every((x) => x === '400password') && tries[5] === '429' && right.status === 429 && logins === '429,429', 'password sbagliata: rifiutata, e dopo 5 volte ci si ferma, anche per l\'accesso con il nome utente o con l\'email', `${tries} ${logins}`);
