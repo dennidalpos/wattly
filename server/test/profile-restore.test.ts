@@ -1,0 +1,268 @@
+// Profilo di un utente (.wattly-profilo): che cosa torna, che cosa non deve mescolarsi, ripetizioni, errori a metà e file scritti da altri.
+// Cartella temporanea, dati inventati.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Readable } from 'node:stream';
+import { after, before, beforeEach, test } from 'node:test';
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_profilo_'));
+const dir = path.join(root, 'data');
+process.env.APP_DATA_DIR = dir;
+const { PORTAL_FILES_DIR, sqlite, UPLOADS_DIR } = await import('../src/db/connection.js');
+const { initDatabase } = await import('../src/db/init.js');
+const { saveSettings } = await import('../src/services/system/settings.js');
+const { decryptSecret, encryptSecret } = await import('../src/services/system/secrets.js');
+const { exportProfile } = await import('../src/services/system/profile-file.js');
+const { confirmProfileRestore, openProfile, receiveProfile } = await import('../src/services/system/profile-restore.js');
+const { writeModuleFile } = await import('../src/services/modules/module-file.js');
+const { contractIssues, issueKey, issueKeyParts, supplyIssues } = await import('../../shared/src/issues.js');
+const { ZipReader } = await import('../src/services/modules/zip-reader.js');
+
+type Value = string | number | null;
+type Choices = Parameters<typeof confirmProfileRestore>[2];
+type Json = Record<string, any>;
+const DAY = '2026-01-10T08:00:00.000Z';
+const signal = new AbortController().signal;
+const rows = (sql: string, ...p: Value[]) => sqlite.prepare(sql).all(...p) as Json[];
+const one = (sql: string, ...p: Value[]) => Object.values(rows(sql, ...p)[0] ?? { x: undefined })[0];
+function add(table: string, values: Record<string, Value>): number {
+  const cols = rows(`PRAGMA table_info(${table})`).filter((c) => c.name in values || (c.notnull && c.dflt_value === null && !c.pk));
+  return Number(sqlite.prepare(`INSERT INTO ${table} (${cols.map((c) => c.name).join()}) VALUES (${cols.map(() => '?').join()})`)
+    .run(...cols.map((c): Value => (c.name in values ? values[c.name] : c.name.endsWith('_at') ? DAY : /INT|REAL/.test(c.type) ? 1 : 'prova'))).lastInsertRowid);
+}
+const put = (base: string, rel: string, content: string) => { fs.mkdirSync(path.dirname(path.join(base, rel)), { recursive: true }); fs.writeFileSync(path.join(base, rel), content); };
+/** Tutti i file sotto `uploads` e `portale`, con il loro contenuto. */
+const disk = () => [UPLOADS_DIR, PORTAL_FILES_DIR].flatMap((base) => (fs.existsSync(base) ? fs.readdirSync(base, { recursive: true, withFileTypes: true }).filter((e) => e.isFile())
+  .map((e) => [path.relative(base, path.join(e.parentPath, e.name)).replaceAll(path.sep, '/'), fs.readFileSync(path.join(e.parentPath, e.name), 'utf8')]) : [])).sort((a, b) => a[0].localeCompare(b[0]));
+
+let admin = 0;
+let anna = 0;
+let bruno = 0;
+let alfa = 0;
+let uno = 0;
+const user = (username: string, name: string, role = 'agent') => add('users', { username, email: `${username}@example.com`, full_name: name, role: role === 'admin' ? 'admin' : 'agent', role_id: Number(one('SELECT id FROM roles WHERE slug = ?', role)), own_clients: 1, active: 1, notes: `nota su ${name}` });
+const portal = (slug: string, adapter = 'tipo-uno') => add('portals', { slug, name: slug, adapter, base_url: `https://${slug}.example.com`, config_json: '{}', active: 1 });
+const count = (id = anna) => ({
+  clients: one('SELECT COUNT(*) FROM clients WHERE assigned_agent_id = ?', id), supplies: one('SELECT COUNT(*) FROM supply_points s JOIN clients c ON c.id = s.client_id WHERE c.assigned_agent_id = ?', id),
+  contracts: one('SELECT COUNT(*) FROM contracts WHERE assigned_agent_id = ?', id), mandates: one('SELECT COUNT(*) FROM agent_mandates WHERE user_id = ?', id),
+  mandatePlans: one('SELECT COUNT(*) FROM mandate_plans p JOIN agent_mandates m ON m.id = p.mandate_id WHERE m.user_id = ?', id), documents: one('SELECT COUNT(*) FROM record_files f JOIN agent_mandates m ON m.id = f.mandate_id WHERE m.user_id = ?', id),
+  media: one('SELECT COUNT(*) FROM media_files f JOIN clients c ON c.id = f.client_id WHERE c.assigned_agent_id = ?', id), events: one('SELECT COUNT(*) FROM timeline_events e JOIN clients c ON c.id = e.client_id WHERE c.assigned_agent_id = ?', id),
+  lines: one('SELECT COUNT(*) FROM portal_contracts WHERE user_id = ?', id), plans: one('SELECT COUNT(*) FROM commission_plans WHERE user_id = ?', id)
+});
+const FULL = { clients: 4, supplies: 2, contracts: 3, mandates: 2, mandatePlans: 1, documents: 1, media: 1, events: 1, lines: 2, plans: 2 };
+
+/** Un'agente con tutto: due mandati dello stesso fornitore, due clienti con lo stesso codice fiscale, dati senza codici, righe e piani del portale. */
+function fill(owner: number): void {
+  const old = add('agent_mandates', { user_id: owner, kind: 'DIRETTO', supplier_id: alfa, agency_id: null, start_date: '2020-01-01', end_date: '2023-01-01', status: 'CESSATO', agent_code: 'V1' });
+  const now = add('agent_mandates', { user_id: owner, kind: 'DIRETTO', supplier_id: alfa, agency_id: null, start_date: '2024-01-01', status: 'ATTIVO', agent_code: 'V2' });
+  add('mandate_plans', { mandate_id: now, supplier_id: alfa, client_type: null, commodity: 'LUCE', offer_name: 'Casa', amount: 50, level: null, valid_from: null });
+  put(UPLOADS_DIR, `mandati/${old}/lettera.pdf`, 'lettera');
+  add('record_files', { mandate_id: old, agency_id: null, supplier_id: null, original_name: 'lettera.pdf', stored_path: `mandati/${old}/lettera.pdf`, size_bytes: 7, uploaded_by_user_id: owner, expiry_date: null });
+  const client = (name: string, more: Record<string, Value> = {}) => add('clients', { assigned_agent_id: owner, client_type: 'PRIVATE', display_name: name, ...more });
+  const contract = (clientId: number, supplier: string, more: Record<string, Value> = {}) => add('contracts', { client_id: clientId, assigned_agent_id: owner, supplier_id: alfa, supplier_name: supplier, commodity: 'LUCE', supply_point_id: null, mandate_id: now, status: 'ATTIVO', ...more });
+  const rossi = client('ROSSI ANNA', { codice_fiscale: 'RSSNNA80A41H501X' });
+  client('ROSSI ANNA MARIA', { codice_fiscale: 'RSSNNA80A41H501X' });
+  const supply = add('supply_points', { client_id: rossi, commodity: 'LUCE', code: 'IT001E00000001' });
+  const k1 = contract(rossi, 'Di Rossi', { crm_contract_code: 'R1', supply_point_id: supply, expiry_date: '2025-01-01' });
+  put(UPLOADS_DIR, `${rossi}/pda.pdf`, 'pda di Rossi');
+  add('media_files', { client_id: rossi, contract_id: k1, supply_point_id: null, original_name: 'pda.pdf', stored_path: `${rossi}/pda.pdf`, size_bytes: 12, uploaded_by_user_id: owner, issue_date: null, expiry_date: null });
+  add('timeline_events', { client_id: rossi, contract_id: k1, supply_point_id: null, event_date: '2026-01-01', title: 'Firma', created_by_user_id: owner });
+  // Senza codice fiscale, senza POD, senza codice pratica: niente per riconoscerli se non quando sono stati creati
+  const verdi = client('VERDI DA COMPLETARE');
+  add('supply_points', { client_id: verdi, commodity: 'GAS', code: null });
+  const k2 = contract(verdi, 'Di Verdi', { expiry_date: '2025-02-02' });
+  const neri = client('NERI SRL', { client_type: 'BUSINESS', partita_iva: '00000000000' });
+  contract(neri, 'Di Neri');
+  add('accepted_issues', { client_id: verdi, issue_key: `praticaScaduta:${k2}:2025-02-02`, user_id: owner });
+  const line = (key: string, clientId: number, contractId: number | null, check: number | null = null) => add('portal_contracts', { portal_id: uno, user_id: owner, line_key: key, client_id: clientId, contract_id: contractId, check_contract_id: check });
+  line('riga-rossi', rossi, k1);
+  line('riga-verdi', verdi, null, k2);
+  put(PORTAL_FILES_DIR, `uno/${owner}/provvigioni/piano.pdf`, 'piano');
+  for (const offer of ['Casa', 'Ufficio']) add('commission_plans', { portal_id: uno, user_id: owner, gestore: 'Alfa', offerta: offer, importo: 10, pdf_path: `uno/${owner}/provvigioni/piano.pdf` });
+  add('portal_accounts', { portal_id: uno, user_id: owner, username: 'codice-anna', secret_enc: encryptSecret('segreta'), auto_sync: 1, portal_display_name: null, last_error: null });
+  add('user_preferences', { user_id: owner, pref_key: 'colonne', value_json: '["a"]' });
+}
+function clear(): void {
+  for (const t of ['accepted_issues', 'portal_contracts', 'portal_accounts', 'commission_plans', 'clients', 'record_files', 'agent_mandates', 'user_preferences', 'portals']) sqlite.exec(`DELETE FROM ${t}`);
+  sqlite.prepare('DELETE FROM users WHERE id <> ?').run(admin);
+  for (const base of [UPLOADS_DIR, PORTAL_FILES_DIR]) for (const f of fs.existsSync(base) ? fs.readdirSync(base) : []) fs.rmSync(path.join(base, f), { recursive: true, force: true });
+}
+
+before(async () => {
+  await initDatabase();
+  saveSettings({ backupDir: path.join(root, 'copie'), backupKeep: 2 });
+  admin = Number(one('SELECT id FROM users'));
+  alfa = add('suppliers', { slug: 'alfa', name: 'Alfa', rules_json: '{}', module_id: null });
+});
+after(() => { sqlite.close(); fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+beforeEach(() => {
+  clear();
+  anna = user('anna', 'Anna Prova');
+  bruno = user('bruno', 'Bruno Prova');
+  uno = portal('uno');
+  fill(anna);
+});
+
+async function exported(id: number, opts: Partial<Parameters<typeof exportProfile>[1]> = {}): Promise<Buffer> {
+  const out = await exportProfile(id, { includePortalPassword: false, filePassword: '', adminView: true, ...opts }, signal);
+  try { return fs.readFileSync(out.path); } finally { await out.remove(); }
+}
+async function open(file: Buffer, password = '') {
+  const { code } = await receiveProfile(admin, Readable.from([file]), file.length, signal);
+  return openProfile(admin, code, password, signal);
+}
+async function restore(file: Buffer, choices: Partial<Choices> = {}, password = '') {
+  const p = await open(file, password);
+  return confirmProfileRestore(admin, p.code, { mode: 'existing', targetUserId: anna, strategy: 'merge', ...choices }, () => {});
+}
+const CREATE: Partial<Choices> = { mode: 'create', newUsername: 'nuova', newPassword: 'Provvisoria-1' };
+/** Lo stesso file, con i dati cambiati da `change`: impronte ed elenco tornano, come in un file scritto apposta. */
+async function forged(file: Buffer, change: (p: Json) => void): Promise<Buffer> {
+  const [from, to] = ['da.zip', `a-${Math.random()}.zip`].map((n) => path.join(root, n));
+  fs.writeFileSync(from, file);
+  const zip = await ZipReader.open(from);
+  try {
+    const data = JSON.parse((await zip.buffer(zip.entries.get('profile.json')!, 1e8)).toString('utf8'));
+    change(data);
+    await writeModuleFile(to, '', { wattly: '1.0.0', module: { id: 'x', name: 'x', version: '1.0.0' } }, signal, async (w) => {
+      await w.text('profile.json', JSON.stringify(data));
+      for (const e of zip.entries.values()) if (e.name.startsWith('file/')) { const f = path.join(root, 'pezzo'); fs.writeFileSync(f, await zip.buffer(e, 1e8)); await w.file(e.name, f, e.name); }
+      return {};
+    });
+  } finally { await zip.close(); }
+  return fs.readFileSync(to);
+}
+/** Di chi è la pratica a cui porta ogni riga del portale, e l'avviso accettato. */
+const links = (id: number) => ({
+  lines: rows('SELECT pc.line_key AS l, k.supplier_name AS linked, h.supplier_name AS checked, c.display_name AS client FROM portal_contracts pc LEFT JOIN contracts k ON k.id = pc.contract_id LEFT JOIN contracts h ON h.id = pc.check_contract_id LEFT JOIN clients c ON c.id = pc.client_id WHERE pc.user_id = ? ORDER BY l', id).map((r) => Object.values(r)),
+  accepted: rows("SELECT k.supplier_name AS s FROM accepted_issues a JOIN clients c ON c.id = a.client_id JOIN contracts k ON a.issue_key = 'praticaScaduta:' || k.id || ':' || k.expiry_date AND k.client_id = c.id WHERE c.assigned_agent_id = ?", id).map((r) => r.s)
+});
+const LINKS = { lines: [['riga-rossi', 'Di Rossi', null, 'ROSSI ANNA'], ['riga-verdi', null, 'Di Verdi', 'VERDI DA COMPLETARE']], accepted: ['Di Verdi'] };
+
+test('su un utente nuovo torna tutto, e ogni riga ritrova la pratica del suo cliente', async () => {
+  const file = await exported(anna);
+  // Un altro PC: altri id, altre schede
+  clear();
+  uno = portal('uno');
+  bruno = user('bruno', 'Bruno Prova');
+  add('clients', { assigned_agent_id: bruno, client_type: 'PRIVATE', display_name: 'DI BRUNO' });
+  const r = await restore(file, CREATE);
+  assert.equal(r.createdUser, true);
+  assert.deepEqual(count(r.targetUserId), FULL);
+  assert.deepEqual(links(r.targetUserId), LINKS);
+  assert.equal(count(bruno).clients, 1);
+  assert.deepEqual(disk().map(([, content]) => content).sort(), ['lettera', 'pda di Rossi', 'piano'], 'ogni file una volta');
+  for (const [p, base] of [['SELECT stored_path FROM media_files', UPLOADS_DIR], ['SELECT stored_path FROM record_files', UPLOADS_DIR], ['SELECT pdf_path FROM commission_plans', PORTAL_FILES_DIR]]) {
+    for (const x of rows(p)) assert.ok(fs.existsSync(path.join(base, String(Object.values(x)[0]))));
+  }
+});
+
+test('unire due volte lo stesso profilo non fa doppioni e non cambia ciò che c\'è', async () => {
+  const file = await exported(anna);
+  sqlite.exec("UPDATE mandate_plans SET amount = 70; UPDATE portal_accounts SET username = 'codice-nuovo'; UPDATE user_preferences SET value_json = '[\"b\"]'; UPDATE commission_plans SET importo = 20, offerta = offerta || ' 2026'");
+  const files = disk();
+  for (let i = 0; i < 2; i++) {
+    const r = await restore(file);
+    assert.deepEqual(Object.values(r.restored).filter(Boolean), []);
+    assert.deepEqual([count(), links(anna), disk()], [FULL, LINKS, files]);
+  }
+  assert.deepEqual([one('SELECT amount FROM mandate_plans'), one('SELECT username FROM portal_accounts'), one('SELECT value_json FROM user_preferences'), one('SELECT SUM(importo) FROM commission_plans')], [70, 'codice-nuovo', '["b"]', 40]);
+});
+
+test('unire rimette ciò che manca, anche dentro un cliente e un mandato che ci sono', async () => {
+  const file = await exported(anna);
+  sqlite.exec("DELETE FROM record_files; DELETE FROM timeline_events; DELETE FROM media_files; DELETE FROM contracts WHERE supplier_name = 'Di Verdi'; DELETE FROM agent_mandates WHERE status = 'CESSATO'; DELETE FROM clients WHERE display_name = 'ROSSI ANNA MARIA'; DELETE FROM portal_contracts; DELETE FROM accepted_issues");
+  await restore(file);
+  assert.deepEqual([count(), links(anna)], [FULL, LINKS]);
+  assert.deepEqual(rows('SELECT status FROM agent_mandates ORDER BY status').map((r) => r.status), ['ATTIVO', 'CESSATO']);
+});
+
+test('sostituire: via i dati e i file di prima di quella persona, quelli degli altri restano', async () => {
+  const file = await exported(anna);
+  put(UPLOADS_DIR, '999/di-bruno.pdf', 'di Bruno');
+  const other = add('clients', { assigned_agent_id: bruno, client_type: 'PRIVATE', display_name: 'DI BRUNO' });
+  add('media_files', { client_id: other, contract_id: null, supply_point_id: null, original_name: 'di-bruno.pdf', stored_path: '999/di-bruno.pdf', uploaded_by_user_id: bruno });
+  add('clients', { assigned_agent_id: anna, client_type: 'PRIVATE', display_name: 'NON NEL FILE' });
+  await restore(file, { strategy: 'replace' });
+  assert.deepEqual([count(), links(anna), count(bruno).clients, count(bruno).media], [FULL, LINKS, 1, 1]);
+  const here = disk().filter(([p]) => !p.startsWith('_eliminati/')).map(([, content]) => content).sort();
+  assert.deepEqual(here, ['di Bruno', 'lettera', 'pda di Rossi', 'piano'], 'nessun file di prima resta tra quelli in uso');
+});
+
+test('un errore a metà: database e file come prima', async () => {
+  const file = await forged(await exported(anna), (p) => { delete p.commissionPlans[1].data.synced_at; });
+  sqlite.exec('DELETE FROM media_files; DELETE FROM record_files; DELETE FROM commission_plans');
+  const [files, had] = [disk(), count()];
+  await assert.rejects(restore(file), (e: Error & { status?: number }) => e.status === 400);
+  assert.deepEqual([disk(), count()], [files, had]);
+  await assert.rejects(restore(file, { strategy: 'replace' }), (e: Error & { status?: number }) => e.status === 400);
+  assert.deepEqual([disk(), count()], [files, had]);
+});
+
+test('un file non dà permessi: mai un Amministratore nuovo, e il profilo di un agente non si propone per un Amministratore', async () => {
+  const file = await forged(await exported(anna), (p) => { p.user.roleSlug = 'admin'; p.user.roleName = 'Agente'; });
+  const r = await restore(file, CREATE);
+  assert.deepEqual([one('SELECT role FROM users WHERE id = ?', r.targetUserId), one('SELECT r.slug FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ?', r.targetUserId)], ['agent', 'agent']);
+  assert.ok(r.warnings.some((w) => w.includes('ruolo')));
+  const mine = String(one('SELECT username FROM users WHERE id = ?', admin));
+  const p = await open(await forged(await exported(anna), (x) => { x.user.username = mine; x.user.email = null; x.user.full_name = 'Nessuno'; }));
+  assert.deepEqual([p.matchedUserId, p.defaultMode], [null, 'create']);
+});
+
+test('file scritti da altri: riferimenti e colonne che non sono dati non passano, forme sbagliate si rifiutano', async () => {
+  const good = await exported(anna);
+  const other = add('clients', { assigned_agent_id: bruno, client_type: 'PRIVATE', display_name: 'DI BRUNO' });
+  const theirs = add('contracts', { client_id: other, assigned_agent_id: bruno, supplier_id: null, supply_point_id: null, mandate_id: null, commodity: 'LUCE' });
+  const r = await restore(await forged(good, (p) => {
+    p.clients[0].data.id = 7777;
+    p.clients[0].data.assigned_agent_id = bruno;
+    p.clients[0].data['display_name) VALUES (1); --'] = 'x';
+    p.portalContracts[0].data.check_contract_id = theirs;
+    p.commissionPlans[0].data.pdf_path = '../wattly.db';
+  }), CREATE);
+  assert.deepEqual([count(r.targetUserId).clients, count(bruno).clients, one('SELECT COUNT(*) FROM clients WHERE id = 7777'), one('SELECT COUNT(*) FROM portal_contracts WHERE check_contract_id = ?', theirs), one("SELECT COUNT(*) FROM commission_plans WHERE pdf_path LIKE '..%'")], [4, 1, 0, 0, 0]);
+  const wrong: Array<[string, (p: Json) => void]> = [
+    ['manca un elenco', (p) => { delete p.clients[0].contracts; }], ['un oggetto al posto di un testo', (p) => { p.clients[0].data.display_name = { a: 1 }; }], ['preferenza che non si legge', (p) => { p.preferences[0].valueJson = '{'; }],
+    ['file che non c\'è', (p) => { p.clients[0].media[0].file = 'file/000099'; }], ['percorso', (p) => { p.clients[0].media[0].file = '../../wattly.db'; }], ['senza utente', (p) => { delete p.user; }], ['versione più nuova', (p) => { p.dbVersion = 9999; }]
+  ];
+  for (const [what, change] of wrong) await assert.rejects(open(await forged(good, change)), (e: Error & { status?: number }) => e.status === 400, what);
+});
+
+test('due portali dello stesso tipo: righe, piani e accessi non finiscono su quello sbagliato', async () => {
+  const file = await exported(anna);
+  clear();
+  portal('due');
+  portal('tre');
+  const r = await restore(file, CREATE);
+  assert.deepEqual([count(r.targetUserId).lines, count(r.targetUserId).plans, one('SELECT COUNT(*) FROM portal_accounts')], [0, 0, 0]);
+  assert.equal(r.warnings.filter((w) => w.startsWith('Portale')).length, 1);
+});
+
+test('password: del file sbagliata si riprova, dei portali solo sullo stesso sito; le note dell\'Amministratore non escono per un agente', async () => {
+  const file = await exported(anna, { includePortalPassword: true, filePassword: 'Finestra-Verde-88 ', adminView: false });
+  for (const secret of ['segreta', 'ROSSI', 'nota su']) assert.equal(file.includes(secret), false);
+  const { code, locked } = await receiveProfile(admin, Readable.from([file]), file.length, signal);
+  assert.equal(locked, true);
+  await assert.rejects(openProfile(admin, code, 'Finestra-Verde-88', signal), (e: Error & { details?: Json }) => e.details?.field === 'filePassword');
+  await openProfile(admin, code, 'Finestra-Verde-88 ', signal);
+  await assert.rejects(confirmProfileRestore(anna, code, { mode: 'existing', targetUserId: anna, strategy: 'merge' }, () => {}), (e: Error & { status?: number }) => e.status === 410);
+  const r = await confirmProfileRestore(admin, code, { ...CREATE, strategy: 'merge' } as Choices, () => {});
+  const secretOf = (id: number) => decryptSecret(one('SELECT secret_enc FROM portal_accounts WHERE user_id = ?', id) as string | null);
+  assert.deepEqual([secretOf(r.targetUserId), one('SELECT notes FROM users WHERE id = ?', r.targetUserId)], ['segreta', null]);
+  sqlite.exec("UPDATE portals SET base_url = 'https://altro.example.com'");
+  const r2 = await restore(file, { ...CREATE, newUsername: 'nuova2' }, 'Finestra-Verde-88 ');
+  assert.equal(secretOf(r2.targetUserId), null);
+});
+
+test('un nome utente che è l\'email di un altro non si può usare', async () => {
+  sqlite.prepare("UPDATE users SET email = 'nuova' WHERE id = ?").run(bruno);
+  await assert.rejects(restore(await exported(anna), CREATE), (e: Error & { status?: number }) => e.status === 409);
+});
+
+test('avvisi accettati: dalla chiave si sa se parlano della fornitura o della pratica', () => {
+  const found = [...supplyIssues({ id: 5, commodity: 'LUCE', code: 'x', cap: 'x', comune: 'Roma', provincia: 'MI' }, {}, false, () => ['RM']), ...supplyIssues({ id: 5 }, {}, false), ...contractIssues({ id: 5, status: 'ATTIVO', expiryDate: '2020-01-01', signedForm: false }, '2026-01-01')];
+  assert.ok(found.length > 10);
+  for (const i of found) assert.deepEqual(issueKeyParts(issueKey(i)), { code: i.code, ref: 5, detail: i.detail, area: i.area });
+});

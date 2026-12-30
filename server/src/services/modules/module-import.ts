@@ -8,8 +8,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Transform, type Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
+import type { Readable } from 'node:stream';
 import { DATA_DIR, MODULES_DIR, sqlite } from '../../db/connection.js';
 import { HttpError } from '../../middleware/auth.js';
 import { activeModules } from '../../plugins/index.js';
@@ -20,11 +19,8 @@ import { applyContent, type Choices, type HashCache, type Outcome, type Placer }
 import { type BothTotals, changeTogether, exists, type Note, removeTemp, settleBefore, tempPath, tryOut, unsettled } from './module-change.js';
 import { agentKey, type FileAgent, type ModuleContent, readContent } from './module-content.js';
 import { GROUP_IDS, type GroupId } from './module-export.js';
-import { MAX_BYTES } from './module-file.js';
-import { decryptFile, type ModuleFile, needsPassword, unpack } from './module-reader.js';
+import { decryptFile, explained, type ModuleFile, needsPassword, saveUpload, unpack } from './module-reader.js';
 
-/** Il file caricato può avere qualche byte in più dei dati: testata, elenco, indice. */
-const MAX_UPLOAD = MAX_BYTES + 64 * 1024 ** 2;
 const EXPIRES_MS = 30 * 60_000;
 
 // ---- Una importazione per volta, di un utente ----
@@ -64,16 +60,10 @@ async function working<T>(s: Session, run: () => Promise<T> | T): Promise<T> {
     if (current === s) s.expires = setTimeout(() => { void discard(s); }, EXPIRES_MS).unref();
   }
 }
-/** Disco pieno: si dice, invece di un errore generico. */
-function explained(e: unknown): unknown {
-  return (e as NodeJS.ErrnoException)?.code === 'ENOSPC' ? new HttpError(507, 'Spazio sul disco esaurito: liberane e riprova') : e;
-}
-
 const uploadOf = (s: Session) => path.join(s.dir, 'caricato');
 
 /** Salva il file caricato, un pezzo per volta. Prende il posto di quello che la stessa persona aveva caricato prima. */
 export async function receiveModule(userId: number, source: Readable, declared: number, signal: AbortSignal): Promise<{ code: string; locked: boolean }> {
-  if (declared > MAX_UPLOAD) throw new HttpError(413, 'File o dati troppo grandi');
   const before = current;
   if (before && (before.busy || before.userId !== userId)) throw new HttpError(409, 'È già in corso un\'importazione: riprova quando è finita');
   const code = crypto.randomBytes(16).toString('hex');
@@ -84,12 +74,7 @@ export async function receiveModule(userId: number, source: Readable, declared: 
       if (before) await discard(before);
       settleBefore();
       fs.mkdirSync(s.dir, { recursive: true, mode: 0o700 });
-      let bytes = 0;
-      const limit = new Transform({ transform(piece: Buffer, _enc, done) {
-        bytes += piece.length;
-        if (bytes > MAX_UPLOAD) done(new HttpError(413, 'File o dati troppo grandi')); else done(null, piece);
-      } });
-      await pipeline(source, limit, fs.createWriteStream(uploadOf(s), { flags: 'wx', mode: 0o600 }), { signal });
+      await saveUpload(source, uploadOf(s), declared, signal);
       return { code, locked: await needsPassword(uploadOf(s)) };
     } catch (e) {
       await discard(s);

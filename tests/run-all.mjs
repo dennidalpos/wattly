@@ -40,6 +40,7 @@ const steps = [
   { name: 'Ripristino da una copia', args: ['tests/restore_e2e.mjs'], expect: 'RIPRISTINO E2E: TUTTO OK' },
   { name: 'Ripristino chiesto dalla pagina: server e interruzioni', args: ['tests/restore_server_e2e.mjs'], expect: 'RIPRISTINO DAL SERVER E2E: TUTTO OK' },
   { name: 'Ripristino chiesto dalla pagina: interfaccia', args: ['tests/restore_page_e2e.mjs'], expect: 'PAGINA RIPRISTINO E2E: TUTTO OK' },
+  { name: 'Profilo di un utente: esportazione e ripristino', args: ['tests/profile_e2e.mjs'], expect: 'PROFILO E2E: TUTTO OK' },
   { name: 'Moduli: accesi, spenti, rotti e aggiornati', args: ['tests/modules_e2e.mjs'], expect: 'MODULI E2E: TUTTO OK' },
   { name: 'Moduli: esportazione in un file', args: ['tests/module_file_e2e.mjs'], expect: 'FILE DEL MODULO E2E: TUTTO OK' },
   { name: 'Moduli: importazione da un file', args: ['tests/module_import_e2e.mjs'], expect: 'IMPORTAZIONE DEL MODULO E2E: TUTTO OK' },

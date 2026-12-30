@@ -13,7 +13,8 @@ const { MODULES_DIR, MODULISTICA_DIR, PORTAL_FILES_DIR, sqlite, UPLOADS_DIR } = 
 const { initDatabase } = await import('../src/db/init.js');
 const { saveSettings } = await import('../src/services/system/settings.js');
 const { listSnapshots, runBackup } = await import('../src/services/system/backup.js');
-const { confirmProfileRestore, exportProfile, openProfile, receiveProfile } = await import('../src/services/system/profile-backup.js');
+const { exportProfile } = await import('../src/services/system/profile-file.js');
+const { confirmProfileRestore, openProfile, receiveProfile } = await import('../src/services/system/profile-restore.js');
 
 const DAY = '2026-01-10T08:00:00.000Z';
 let adminId = 0;

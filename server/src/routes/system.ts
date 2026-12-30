@@ -7,7 +7,8 @@ import { canRestart, INSTANCE, restartServer } from '../services/system/launcher
 import { isAdminRole } from '../services/system/permissions.js';
 import { listCopies, refuseRestart, restoreStatus, startRestore } from '../services/system/restore.js';
 import { automaticsPaused, automaticsWaiting, lastRestore, markRestoreSeen } from '../services/system/restore-outcome.js';
-import { cancelProfileImport, confirmProfileRestore, exportProfile, openProfile, receiveProfile } from '../services/system/profile-backup.js';
+import { exportProfile } from '../services/system/profile-file.js';
+import { cancelProfileImport, confirmProfileRestore, openProfile, receiveProfile } from '../services/system/profile-restore.js';
 import { auditNow } from '../middleware/security.js';
 
 export const systemRouter = Router();
@@ -73,7 +74,7 @@ systemRouter.post('/profiles/export', async (req, res, next) => {
       throw new HttpError(400, 'La password del file deve avere almeno 10 caratteri', { field: 'filePassword' });
     }
     if (includePortalPassword) askPassword(req);
-    const out = await exportProfile(requestedId, { includePortalPassword, filePassword }, stop.signal);
+    const out = await exportProfile(requestedId, { includePortalPassword, filePassword, adminView: isAdmin }, stop.signal);
     auditNow(req, res, `user=${requestedId}&pwd=${includePortalPassword ? 1 : 0}`);
     res.setHeader('X-Wattly-Profile-Counts', JSON.stringify(out.counts));
     res.download(out.path, out.name, { dotfiles: 'allow' }, (err) => {

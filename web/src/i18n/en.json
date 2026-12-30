@@ -2774,6 +2774,7 @@
   "— scegli l'utente —": "— choose the user —",
   "Crea un nuovo utente con i dati originali del profilo": "Create a new user with the original profile details",
   "Username del nuovo utente": "New user's username",
+  "Ruolo: {{role}}. Si cambia in Impostazioni → Utenti → Elenco degli utenti.": "Role: {{role}}. Change it in Settings → Users → User list.",
   "Come applicare i dati": "How to apply the data",
   "Unisci ai dati già presenti (aggiunge ciò che manca)": "Merge with existing data (adds what is missing)",
   "Sostituisci interamente i dati di questo utente (non tocca gli altri)": "Fully replace this user's data (does not affect other users)",

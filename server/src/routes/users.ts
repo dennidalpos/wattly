@@ -6,6 +6,7 @@ import { activeAssignee, type AuthUser, can, canAccessAll, HttpError, requireAut
 import { recordFilesOf, setAsideFiles } from '../services/files/removed-files.js';
 import { visiblePortal } from '../services/modules/module-scope.js';
 import { transferPortfolio } from '../services/clients/portfolio.js';
+import { loginTaken, usernameRule } from '../services/system/logins.js';
 import { isValidTaxCode } from '../services/clients/client-identity.js';
 import { validateIBAN, validatePIVA } from '../../../shared/src/validators.js';
 import {
@@ -107,21 +108,9 @@ function getUser(id: number) {
   return r ? decorate(r) : null;
 }
 
-function loginTaken(value: string, exceptId?: number): boolean {
-  // Lo username è accettato come login al posto dell'email: unicità su entrambi i campi
-  const row = sqlite.prepare('SELECT id FROM users WHERE username = ? OR email = ?').get(value, value) as { id: number } | undefined;
-  return Boolean(row && row.id !== exceptId);
-}
-
 function portfolioSize(id: number): number {
   return Number((sqlite.prepare('SELECT COUNT(*) as n FROM clients WHERE assigned_agent_id = ?').get(id) as { n: number }).n);
 }
-
-const usernameRule = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .regex(/^[a-z0-9._-]{3,40}$/, 'Username: 3-40 caratteri tra lettere, numeri, punto, trattino');
 
 const opt = z.string().optional().nullable();
 const profileSchema = z.object(Object.fromEntries(Object.keys(PROFILE_COLS).map((k) => [k, opt])) as Record<string, typeof opt>);

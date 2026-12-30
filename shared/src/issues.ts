@@ -130,3 +130,13 @@ export function contractIssues(ct: Row, today: string): Issue[] {
 }
 
 export const issueKey = (i: Pick<Issue, 'code' | 'ref' | 'detail'>): string => `${i.code}:${i.ref}:${i.detail}`;
+
+const AREAS: Record<Exclude<IssueArea, 'cliente'>, Set<string>> = {
+  utenza: new Set<IssueCode>(['codiceUtenzaErrato', 'comuneProvinciaFornitura', 'capFornituraErrato', 'utenzaDoppia', 'indirizzoNonTrovato', 'indirizzoSoloVia', 'codiceUtenza', 'indirizzoFornitura', 'fornitoreAttuale', 'consumo']),
+  pratica: new Set<IssueCode>(['praticaScaduta', 'contrattoFirmato', 'mandato', 'utenza', 'stato', 'offerta', 'dataFirma'])
+};
+/** Le parti di una chiave, con che cosa è `ref`: chi copia i dati altrove deve scriverci l'id nuovo. */
+export function issueKeyParts(key: string): { code: string; ref: number; detail: string; area: IssueArea } | null {
+  const [, code, ref, detail] = /^(\w+):(\d+):(.*)$/s.exec(key) ?? [];
+  return code ? { code, ref: Number(ref), detail, area: AREAS.utenza.has(code) ? 'utenza' : AREAS.pratica.has(code) ? 'pratica' : 'cliente' } : null;
+}

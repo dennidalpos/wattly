@@ -6,7 +6,7 @@ import { messageToEnglish } from '../../../shared/src/messages-en.js';
  * Si traducono solo i campi di testo pensati per la lettura; nomi, codici, note e valori salvati non cambiano,
  * così rimandare indietro una risposta non modifica i dati.
  */
-const TEXT_FIELDS = new Set(['error', 'message', 'detail', 'title', 'description', 'label', 'note', 'how', 'snippet', 'reason', 'warnings', 'roleName']);
+const TEXT_FIELDS = new Set(['error', 'message', 'detail', 'title', 'description', 'label', 'note', 'how', 'snippet', 'reason', 'warnings', 'roleName', 'newRole']);
 
 function translate(value: unknown, field = ''): unknown {
   if (typeof value === 'string') return TEXT_FIELDS.has(field) ? messageToEnglish(value) : value;

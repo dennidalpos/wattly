@@ -22,7 +22,8 @@ interface ProfileCounts {
 }
 interface ProfilePreview {
   code: string;
-  originalUser: { username: string | null; email: string | null; fullName: string; roleSlug: string; roleName: string };
+  originalUser: { username: string | null; email: string | null; fullName: string; roleName: string };
+  newRole: string;
   createdAt: string;
   counts: ProfileCounts;
   matchedUserId: number | null;
@@ -64,7 +65,7 @@ export function ExportProfileForm({ targetUserId, defaultLabel }: { targetUserId
           body: JSON.stringify({
             userId: targetUserId,
             includePortalPassword: withPortalSecrets,
-            filePassword: filePassword.trim(),
+            filePassword,
             password: withPortalSecrets ? password : ''
           })
         },
@@ -355,6 +356,7 @@ export function ProfileBackupSection() {
                 </label>
                 {mode === 'create' && (
                   <div className="grid sm:grid-cols-2 gap-3 pl-5 max-w-xl">
+                    <p className="sm:col-span-2 text-muted">{tr('Ruolo: {{role}}. Si cambia in Impostazioni → Utenti → Elenco degli utenti.', { role: preview.newRole })}</p>
                     <Field label={tr('Username del nuovo utente')} error={err?.field === 'newUsername' && err.text}>
                       <Input required value={newUsername} onChange={(e) => setNewUsername(e.target.value)} />
                     </Field>

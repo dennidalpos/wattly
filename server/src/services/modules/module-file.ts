@@ -42,11 +42,15 @@ export const deriveKey = (password: string, salt: Buffer, { log2N, r, p }: typeo
 /** Nomi che su Windows non si possono scrivere, o si scriverebbero altrove. */
 export const BAD_NAME = /[\\:*?"<>|\u0000-\u001f]|[. ]$|^(con|prn|aux|nul|conin\$|conout\$|com[\d¹²³]|lpt[\d¹²³]) *(\.|$)/i; // eslint-disable-line no-control-regex
 
+/** Un altro archivio di Wattly con questa stessa forma (i profili) ha la sua sigla e il suo avviso di file troppo grande. */
+export interface FileKind { magic: string; tooLarge: string }
+export const MODULE_KIND: FileKind = { magic: MAGIC, tooLarge: 'Troppi dati per un file solo (al massimo 3 GB): togli «CTE e documenti» e riprova' };
+
 /** Cifra ciò che passa, con la testata davanti e l'etichetta in fondo. */
-async function sealWith(password: string): Promise<(source: AsyncIterable<Buffer>) => AsyncGenerator<Buffer>> {
+async function sealWith(password: string, magic: string): Promise<(source: AsyncIterable<Buffer>) => AsyncGenerator<Buffer>> {
   const { log2N, r, p } = SCRYPT;
   const [salt, iv] = [crypto.randomBytes(16), crypto.randomBytes(12)];
-  const header = Buffer.concat([Buffer.from(MAGIC, 'latin1'), Buffer.from([FORMAT, log2N, r, p]), salt, iv]);
+  const header = Buffer.concat([Buffer.from(magic, 'latin1'), Buffer.from([FORMAT, log2N, r, p]), salt, iv]);
   const key = await deriveKey(password, salt, SCRYPT);
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv).setAAD(header);
   return async function* seal(source) {
@@ -57,12 +61,11 @@ async function sealWith(password: string): Promise<(source: AsyncIterable<Buffer
 }
 
 /** Prima di cominciare: un file che poi non si potrebbe rileggere non si scrive. */
-export function refuseTooLarge(bytes: number, entries: number): void {
-  if (bytes > MAX_BYTES || entries > MAX_ENTRIES) throw new HttpError(413, 'Troppi dati per un file solo (al massimo 3 GB): togli «CTE e documenti» e riprova');
+export function refuseTooLarge(bytes: number, entries: number, kind = MODULE_KIND): void {
+  if (bytes > MAX_BYTES || entries > MAX_ENTRIES) throw new HttpError(413, kind.tooLarge);
 }
 
-interface ModuleHead { wattly: string; module: { id: string; name: string; version: string } }
-interface ModuleFileWriter {
+export interface ModuleFileWriter {
   text(name: string, content: string): Promise<void>;
   /** `label` = come si chiama per l'utente. Falso se il file non c'è più: la voce non si scrive. */
   file(name: string, from: string, label: string): Promise<boolean>;
@@ -72,10 +75,10 @@ interface ModuleFileWriter {
  * Scrive il file in `target`, un pezzo per volta. `fill` aggiunge le voci e restituisce le quantità dei gruppi. Con un errore, o con `signal`, si
  * ferma tutto: ciò che resta in `target` è da buttare.
  */
-export async function writeModuleFile(target: string, password: string, head: ModuleHead, signal: AbortSignal, fill: (w: ModuleFileWriter) => Promise<Record<string, object>>): Promise<void> {
+export async function writeModuleFile(target: string, password: string, head: object, signal: AbortSignal, fill: (w: ModuleFileWriter) => Promise<Record<string, object>>, kind = MODULE_KIND): Promise<void> {
   const stop = new AbortController();
   const zip = new ZipArchive({ zlib: { level: 6 } });
-  const seal = password ? await sealWith(password) : null;
+  const seal = password ? await sealWith(password, kind.magic) : null;
   const out = fs.createWriteStream(target, { flags: 'wx', mode: 0o600 });
   const options = { signal: AbortSignal.any([signal, stop.signal]) };
   const written = seal ? pipeline(zip, seal, out, options) : pipeline(zip, out, options);
@@ -86,14 +89,14 @@ export async function writeModuleFile(target: string, password: string, head: Mo
   let total = 0;
 
   async function add(name: string, content: AsyncIterable<Buffer> | Buffer[]): Promise<void> {
-    refuseTooLarge(total, files.length + 1);
+    refuseTooLarge(total, files.length + 1, kind);
     const hash = crypto.createHash('sha256');
     let bytes = 0;
     const source = Readable.from((async function* measured() {
       for await (const chunk of content) {
         hash.update(chunk);
         bytes += chunk.length;
-        refuseTooLarge(total + bytes, 0);
+        refuseTooLarge(total + bytes, 0, kind);
         yield chunk;
       }
     })(), { objectMode: false });
