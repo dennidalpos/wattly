@@ -25,7 +25,7 @@ if (!fs.existsSync(path.join(ELECTRON, 'electron.exe'))) throw new Error(`WATTLY
 
 const t = checker();
 const { check } = t;
-const PORT = 3500;
+const PORT = Number(process.env.WATTLY_DESKTOP_PORT) || 3500;
 const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_finestra_'));
 const PROGRAM = path.join(ROOT, 'programma');
 /**
@@ -40,6 +40,13 @@ const until = async (what, fn, seconds = 180) => {
   throw new Error(`non successo in ${seconds} s: ${what}`);
 };
 const has = (list, ...words) => words.some((w) => list.includes(w)); // Windows in italiano o in inglese
+/** Chi sta ascoltando su `port` in questo momento (PID, nome e riga di comando), per capire un conflitto di porta. */
+function portOwner(port) {
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-Command',
+    `@(Get-NetTCPConnection -LocalPort ${Number(port)} -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique) | ForEach-Object { $p = Get-CimInstance Win32_Process -Filter "ProcessId=$_" -ErrorAction SilentlyContinue; if ($p) { "PID $_ $($p.Name) $($p.CommandLine)" } else { "PID $_" } }`
+  ], { encoding: 'utf8', windowsHide: true });
+  return (r.stdout || '').trim() || 'nessun processo in ascolto';
+}
 
 // ---------------- Il programma come lo prepara l'installatore ----------------
 
@@ -158,7 +165,8 @@ function place(name, port = PORT, program = PROGRAM) {
     const exit = new Promise((resolve) => { proc.once('exit', (code) => { for (const w of waiting.values()) w.no(new Error('programma uscito')); resolve({ code, at: Date.now() }); }); });
     /** Che cosa mostra il programma, quando non fa quello che ci si aspetta. */
     const state = async () => JSON.stringify(await app.in('return [P.tip, question(), P.window.questionOpen(), e.BrowserWindow.getAllWindows().map((x) => [x.webContents.getURL().slice(0, 80), x.webContents.isLoading()])]').catch((e) => e.message))
-      + (() => { try { return `\n${fs.readFileSync(path.join(LOCAL, 'Wattly', 'finestra', 'finestra.log'), 'utf8').slice(-600)}`; } catch { return ''; } })();
+      + (() => { try { return `\n${fs.readFileSync(path.join(LOCAL, 'Wattly', 'finestra', 'finestra.log'), 'utf8').slice(-600)}`; } catch { return ''; } })()
+      + `\nporta ${port}: ${portOwner(port)}`;
     const app = {
       proc, get out() { return out; },
       /** Con un limite, più lungo di quello che si dà il programma: altrimenti una chiusura che non finisce fermerebbe la prova. */
@@ -174,8 +182,13 @@ function place(name, port = PORT, program = PROGRAM) {
       page: (js) => app.in(`return page(${JSON.stringify(js)})`),
       question: (...words) => until(`domanda «${words[0]}»`, async () => { const q = await app.in('return question()'); return q && has(`${q.message} ${q.detail}`, ...words) && q; }),
       answer: (n) => app.in(`answer(${n})`),
-      loaded: () => until('pagina di Wattly', () => app.in(`return Boolean(win()?.webContents.getURL().includes(':${port}')) && !win().webContents.isLoading() && page("document.querySelector('#root')?.children.length > 0")`).catch(() => false))
-        .catch(async (e) => { throw new Error(`${e.message}: ${await state()}`); }),
+      loaded: () => until('pagina di Wattly', async () => {
+        const r = await app.in(`const q = question(); if (q) return { q }; const w = win(); return { ok: Boolean(w?.webContents.getURL().includes(':${port}')) && !w.webContents.isLoading() && Boolean(await page("document.querySelector('#root')?.children.length > 0")) };`).catch(() => null);
+        if (r?.q && has(`${r.q.message} ${r.q.detail}`, 'già usata da un altro programma', 'already used by another program')) {
+          throw new Error(`porta ${port} già occupata (${portOwner(port)}): ${r.q.detail}`);
+        }
+        return Boolean(r?.ok);
+      }).catch(async (e) => { throw new Error(`${e.message}: ${await state()}`); }),
       goto: async (where) => { await app.in(`await win().loadURL(${JSON.stringify(base + where)})`); await app.loaded(); }
     };
     return app;
