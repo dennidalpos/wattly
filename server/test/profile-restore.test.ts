@@ -266,3 +266,38 @@ test('avvisi accettati: dalla chiave si sa se parlano della fornitura o della pr
   assert.ok(found.length > 10);
   for (const i of found) assert.deepEqual(issueKeyParts(issueKey(i)), { code: i.code, ref: 5, detail: i.detail, area: i.area });
 });
+
+test('file di profilo di una versione precedente: senza dbVersion/ref, con colonne nuove mancanti e colonne vecchie rimosse', async () => {
+  const current = await exported(anna);
+  const older = await forged(current, (p) => {
+    delete p.dbVersion;
+    p.clients = p.clients.map((c: Json) => ({
+      ...c,
+      data: { ...Object.fromEntries(Object.entries(c.data).filter(([k]) => k !== 'notes')), old_removed_col: 'vecchio' },
+      supplyPoints: c.supplyPoints.map((s: Json) => ({ ...s, data: { ...s.data, legacy_meter_note: 'vecchio' } })),
+      contracts: c.contracts.map((k: Json) => ({ ...k, data: { ...Object.fromEntries(Object.entries(k.data).filter(([key]) => key !== 'notes')), legacy_flag: 1 } })),
+      acceptedIssues: c.acceptedIssues.map((a: Json) => ({ issueKey: a.issueKey, acceptedAt: a.acceptedAt }))
+    }));
+    p.user = { ...p.user, legacy_user_col: 'obsoleto' };
+  });
+  clear();
+  portal('uno');
+  // 1) Creazione di un utente nuovo da archivio di versione precedente
+  const created = await restore(older, CREATE);
+  assert.equal(created.createdUser, true);
+  assert.deepEqual(count(created.targetUserId), FULL);
+  assert.deepEqual(links(created.targetUserId), {
+    lines: [['riga-rossi', 'Di Rossi', null, 'ROSSI ANNA'], ['riga-verdi', null, 'Di Verdi', 'VERDI DA COMPLETARE']],
+    accepted: ['Di Verdi']
+  });
+  // 2) Merge ripetuto sullo stesso utente: nessun duplicato
+  const merged = await restore(older, { mode: 'existing', targetUserId: created.targetUserId, strategy: 'merge' });
+  assert.equal(merged.restored.clients, 0);
+  assert.equal(merged.restored.contracts, 0);
+  assert.equal(merged.restored.supplyPoints, 0);
+  assert.deepEqual(count(created.targetUserId), FULL);
+  // 3) Archivio con dbVersion precedente esplicita (es. v26) si apre e si ripristina
+  const v26 = await forged(current, (p) => { p.dbVersion = 26; });
+  const r26 = await restore(v26, { ...CREATE, newUsername: 'vecchia26' });
+  assert.deepEqual(count(r26.targetUserId), FULL);
+});
