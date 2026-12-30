@@ -30,6 +30,12 @@ test('dati personali: codici sbagliati non bastano, la partita IVA vale quanto i
   assert.deepEqual(profileGaps({ ...profile, email: 'anna', cellulare: '12' }), ['cellulare', 'email']);
 });
 
+test('inquadramento: chiesto quando blocca le pratiche, poi si chiedono i dati della figura scelta', () => {
+  assert.deepEqual(states({ blockedBy: ['agentFigure'] }).dati, ['inquadramento']);
+  assert.deepEqual(states({ blockedBy: ['iban', 'sciaDate'] }).dati, ['datiInquadramento']);
+  assert.deepEqual(states({ blockedBy: [] }).dati, [], 'tolleranza o deroga: il passo non si riapre');
+});
+
 test('mandato: attivo, nelle date e con un fornitore; il codice agente mancante è solo un avviso', () => {
   assert.deepEqual(states({ mandates: [{ ...mandate, status: 'SOSPESO' }] }).mandato, ['mandatoNonAttivo']);
   assert.deepEqual(states({ mandates: [{ ...mandate, endDate: '2026-06-30' }] }).mandato, ['mandatoFuoriDate']);

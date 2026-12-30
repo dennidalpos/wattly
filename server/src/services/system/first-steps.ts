@@ -5,6 +5,7 @@ import { can, type AuthUser } from '../../middleware/auth.js';
 import { supplyAddressParts } from '../clients/address.js';
 import { visiblePortal, visibleSupplier } from '../modules/module-scope.js';
 import { agencySupplierList, listMandates } from '../suppliers/mandates.js';
+import { evaluateAgentStatus } from './agent-rules.js';
 import { isAdminRole } from './permissions.js';
 import { getSettings } from './settings.js';
 import { localDay } from '../../../../shared/src/local-day.js';
@@ -25,7 +26,9 @@ function stepsOfAgent(userId: number, needsMandate: boolean, allClients: boolean
   const mine = allClients ? '' : ` AND cl.assigned_agent_id = ${Number(userId)}`;
   const supplies = rows(`SELECT sp.*, cl.residenza_via, cl.residenza_civ, cl.residenza_cap, cl.residenza_comune, cl.residenza_prov
     FROM supply_points sp JOIN clients cl ON cl.id = sp.client_id WHERE 1=1${mine} ${RECENT}`);
+  const status = evaluateAgentStatus(userId);
   return agentSteps({
+    blockedBy: status.blockedForNewWork ? status.missing.map((m) => m.field) : [],
     // Senza le note, che sono dell'amministratore
     profile: rows('SELECT nome, cognome, ragione_sociale, codice_fiscale, vat_number, cellulare, email FROM users WHERE id = ?', userId)[0] ?? {},
     needsMandate,

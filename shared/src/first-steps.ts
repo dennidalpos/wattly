@@ -12,7 +12,7 @@ export type StepKey = 'organizzazione' | 'copie' | 'fornitori' | 'agenzie' | 'mo
 export type StepState = 'fatto' | 'daFare' | 'facoltativo';
 /** Ciò che manca a un passo, oltre ai dati mancanti già noti di clienti e forniture. */
 export type StepGap =
-  | MissingKey | 'nomeCompleto' | 'codiceFiscaleOPiva' | 'cellulare' | 'email' | 'datiErrati'
+  | MissingKey | 'inquadramento' | 'datiInquadramento' | 'nomeCompleto' | 'codiceFiscaleOPiva' | 'cellulare' | 'email' | 'datiErrati'
   | 'mandatoNonAttivo' | 'mandatoFuoriDate' | 'mandatoSenzaFornitori' | 'codiceAgente';
 export interface FirstStep { key: StepKey; state: StepState; missing: StepGap[]; /** Cliente su cui continuare. */ clientId?: number }
 
@@ -21,6 +21,8 @@ interface MandateFacts { status: string; startDate: string | null; endDate: stri
 /** Riga di cliente, fornitura e pratica con i nomi dei campi delle API; `followsMain`: fornitura all'indirizzo della scheda. */
 export interface AgentFacts {
   profile: Row;
+  /** Dati del profilo che oggi impediscono nuove pratiche e PDA; vuoto con la tolleranza o la deroga. */
+  blockedBy?: string[];
   /** Falso per chi lavora su tutti i clienti senza mandati propri (backoffice). */
   needsMandate: boolean;
   mandates: MandateFacts[];
@@ -45,13 +47,16 @@ function closest<T>(rows: T[], gaps: (row: T) => StepGap[]): { row: T; gaps: Ste
   return best;
 }
 
-export function profileGaps(p: Row): StepGap[] {
+export function profileGaps(p: Row, blockedBy: string[] = []): StepGap[] {
   const cf = String(p.codiceFiscale ?? '').trim(), piva = String(p.vatNumber ?? '').trim();
   return ([
+    ['inquadramento', !blockedBy.includes('agentFigure')],
     ['nomeCompleto', (has(p.nome) && has(p.cognome)) || has(p.ragioneSociale)],
     ['codiceFiscaleOPiva', (has(cf) && (/^\d{11}$/.test(cf) ? validatePIVA(cf).ok : validateCF(cf).ok)) || (has(piva) && validatePIVA(piva).ok)],
     ['cellulare', has(p.cellulare) && validatePhone(String(p.cellulare))],
-    ['email', has(p.email) && validateEmail(String(p.email))]
+    ['email', has(p.email) && validateEmail(String(p.email))],
+    // Scelto l'inquadramento, ogni figura chiede altri dati: senza, la prima pratica viene rifiutata
+    ['datiInquadramento', blockedBy.length === 0 || blockedBy.includes('agentFigure')]
   ] as Array<[StepGap, boolean]>).filter(([, ok]) => !ok).map(([k]) => k);
 }
 
@@ -103,7 +108,7 @@ export function agentSteps(f: AgentFacts, today: string): FirstStep[] {
   // Il codice agente si può avere anche dopo: si segnala senza tenere aperto il passo
   const noCode = mandate?.length === 0 && !f.mandates.some((m) => mandateGaps(m, today).length === 0 && m.codes > 0);
   return [
-    step('dati', profileGaps(f.profile)),
+    step('dati', profileGaps(f.profile, f.blockedBy)),
     ...(f.needsMandate ? [{ ...step('mandato', mandate), ...(noCode ? { missing: ['codiceAgente' as const] } : {}) }] : []),
     { ...step('cliente', client?.gaps ?? null), ...(client ? { clientId: Number(client.row.id) } : {}) },
     { ...step('fornitura', supply?.gaps ?? null), ...on(supply?.row.supply.clientId) },

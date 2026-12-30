@@ -18,6 +18,7 @@ export interface FirstStepsData {
 }
 
 const GAP: Record<Exclude<StepGap, keyof typeof MISSING_LABEL>, string> = {
+  inquadramento: tr('Inquadramento'), datiInquadramento: tr('Gli altri dati richiesti dal tuo inquadramento'),
   nomeCompleto: tr('Nome e cognome, o ragione sociale'), codiceFiscaleOPiva: tr('Codice fiscale o partita IVA validi'), cellulare: tr('Cellulare'), email: tr('Email'),
   datiErrati: tr('Un dato da correggere: lo trovi in Da sistemare'), mandatoNonAttivo: tr('Mandato sospeso o cessato'), mandatoFuoriDate: tr('Mandato fuori dalle sue date'),
   mandatoSenzaFornitori: tr('Nessun fornitore nell\'agenzia del mandato'), codiceAgente: tr('Codice agente: aggiungilo quando lo ricevi')
@@ -32,7 +33,7 @@ const STEP: Record<StepKey, { title: string; text: string; to: string; cta: stri
   modulo: { title: tr('Modulo dell\'agenzia'), text: tr('Se l\'agenzia ti ha dato un file .wattly-modulo, importalo e accendilo: porta le sue regole e i suoi documenti.'), to: '/impostazioni/moduli', cta: tr('Apri i moduli') },
   portale: { title: tr('Portale dell\'agenzia'), text: tr('Abbina il portale all\'agenzia che lo usa: arrivano da soli stati, provvigioni e modulistica.'), to: '/fornitori/agenzie', cta: tr('Abbina il portale') },
   agente: { title: tr('Primo agente'), text: tr('Crea l\'utente e consegnagli nome utente e password provvisoria. Se segui tu i clienti, scegli «Lavoro da solo».'), to: '/impostazioni/utenti?nuovo=1#elenco', cta: tr('Crea l\'agente') },
-  dati: { title: tr('I miei dati'), text: tr('Nome, codice fiscale o partita IVA, cellulare ed email.'), to: '/impostazioni/profilo#account', cta: tr('Completa i miei dati') },
+  dati: { title: tr('I miei dati'), text: tr('Inquadramento, nome, codice fiscale o partita IVA, cellulare ed email.'), to: '/impostazioni/profilo#account', cta: tr('Completa i miei dati') },
   mandato: { title: tr('Il mio mandato'), text: tr('Con quali fornitori o agenzie lavori, e con quale codice agente.'), to: '/fornitori/mandati', cta: tr('Aggiungi un mandato') },
   cliente: { title: tr('Primo cliente'), text: tr('A mano, da una bolletta o importando l\'elenco che usavi finora.'), to: '/clienti?nuovo=1', cta: tr('Nuovo cliente'), extra: { to: '/clienti/importa', label: tr('Importa da Excel/CSV') } },
   fornitura: { title: tr('Prima fornitura'), text: tr('POD o PDR valido e indirizzo completo.'), to: '/clienti', cta: tr('Aggiungi la fornitura') },

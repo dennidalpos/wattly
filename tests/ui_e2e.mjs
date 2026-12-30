@@ -3038,7 +3038,8 @@ try {
       await p.click('button', 'Crea utente');
       await p.see('Utente creato: cosa consegnargli');
       check(await p.eval("['nuovoagente', 'Provvisoria2027', 'Primi passi'].every((x) => document.querySelector('main').textContent.includes(x))"), 'primi passi: creato l\'agente si vede cosa consegnargli');
-      await session(srv.base, 'UiTest/1.0').login('nuovoagente', 'Provvisoria2027', PASSWORD);
+      const arrived = session(srv.base, 'UiTest/1.0');
+      await arrived.login('nuovoagente', 'Provvisoria2027', PASSWORD);
       const q = await browser.newPage();
       await q.signIn(srv.base, 'nuovoagente', PASSWORD);
       await q.see('0 di ');
@@ -3053,6 +3054,10 @@ try {
       await q.see('I tuoi dati sono salvati');
       await q.goto(`${srv.base}/primi-passi`);
       const texts = "[...document.querySelectorAll('main ol > li')].map((x) => x.textContent)";
+      check((await q.eval(texts))[0].includes('Manca: Inquadramento'), 'primi passi: senza inquadramento i propri dati restano da completare', (await q.eval(texts))[0]);
+      const figure = await arrived.call('PATCH', '/api/users/me', { agentFigure: 'DIPENDENTE', birthDate: '1980-01-01', birthPlace: 'MILANO', birthProv: 'MI', indirizzoVia: 'VIA ROMA', indirizzoCiv: '1', indirizzoCap: '46100', indirizzoComune: 'MANTOVA', indirizzoProv: 'MN', workMethods: ['VISITA_RICHIESTA', 'UFFICIO'] });
+      check(figure.status === 200 && figure.body.missingFields?.length === 0, 'primi passi: profilo completo', JSON.stringify(figure.body.missingFields ?? figure.body));
+      await q.goto(`${srv.base}/primi-passi`);
       check(/I miei dati · fatto/.test((await q.eval(texts))[0]) && !(await q.eval("document.querySelector('main').textContent")).includes('Preparare Wattly'), 'primi passi: i propri dati validi chiudono il passo; l\'agente non vede quelli dell\'amministratore', JSON.stringify(await q.eval(texts)));
       // «Nascondi» è salvato sul server: senza la memoria del browser resta
       const guide = "!!document.querySelector('#primi-passi')";

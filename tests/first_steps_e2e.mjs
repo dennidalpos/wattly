@@ -82,6 +82,23 @@ try {
   check(f.agentCompleted && open(f.agent) === 'mandato', 'mandato scaduto, da un altro PC: restano completati', JSON.stringify(f.agent));
   check(!(await steps(two)).agentCompleted, 'l\'altro agente ha ancora i suoi');
 
+  // Senza deroga (#341): il passo «I miei dati» resta da fare finché il profilo farebbe rifiutare la prima pratica
+  const third = ok(await A.call('POST', '/api/users', { username: 'agente3', fullName: 'agente3', password: 'Provvisoria1' }), 'agente3').user;
+  const three = session(srv.base, 'PrimiPassi/1.0');
+  await three.login('agente3', 'Provvisoria1', 'AgenteProva2027');
+  ok(await three.call('PATCH', '/api/users/me', { nome: 'Luca', cognome: 'Prova', codiceFiscale: 'RSSMRA80A01F205X', cellulare: '3331234568', email: 'luca@example.com' }), 'dati senza inquadramento');
+  const data = async () => (await steps(three)).agent.find((s) => s.key === 'dati');
+  let d = await data();
+  check(d.state === 'daFare' && d.missing.join() === 'inquadramento', 'manca l\'inquadramento: il passo dei dati resta da fare', JSON.stringify(d));
+  const own = ok(await three.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'VERDI', nome: 'ANNA', cellulare: '3337654321' }), 'cliente di agente3').client;
+  check((await three.call('POST', '/api/contracts', { clientId: own.id, supplierId: supplier.id, supplierName: supplier.name, commodity: 'LUCE' })).status === 403, 'la pratica sarebbe rifiutata');
+  ok(await three.call('PATCH', '/api/users/me', { agentFigure: 'PROCACCIATORE' }), 'inquadramento scelto');
+  d = await data();
+  check(d.state === 'daFare' && d.missing.join() === 'datiInquadramento', 'mancano i dati della figura scelta', JSON.stringify(d));
+  ok(await A.call('PATCH', `/api/users/${third.id}`, { profileUnlocked: true }), 'deroga');
+  d = await data();
+  check(d.state === 'fatto', 'con la deroga il passo è fatto', JSON.stringify(d));
+
   // «Nascondi» vale per l'utente, da ogni browser
   await hide(one); await hide(A);
   check((await steps(elsewhere)).hidden && !(await steps(two)).hidden, 'nascosti per l\'utente da ogni browser, non per gli altri');
