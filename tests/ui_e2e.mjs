@@ -3940,13 +3940,12 @@ try {
               await p.goto(`${own.base}/impostazioni/${page}`);
               const there = page === 'moduli' ? Boolean(modules) : mine.length > 0;
               if (await p.eval(missing) === there || await p.eval(`!!document.querySelector('main [role=navigation] a[href="/impostazioni/${page}"]')`) !== there) bad.push(`${page} a ${width} px: ${there ? 'non c\'è' : 'c\'è'}`);
-              const start = mine.map((name, i) => name + (i ? '' : '+')).join();
+              const start = mine.map((name) => name + '+').join();
               if (await p.eval(shown) !== start) bad.push(`${page} a ${width} px: ${await p.eval(shown)} invece di ${start}`);
               for (const name of mine) {
                 await p.goto(`${own.base}/impostazioni/${page}#${name}`);
-                const wanted = mine.map((x) => x + (x === name ? '+' : '')).join();
                 const now = await p.eval(`({ open: ${shown}, seen: ${inView(name)}, wide: document.documentElement.scrollWidth - innerWidth, empty: document.getElementById('${name}-contenuto').innerText.trim().length < 20, broken: /Questa pagina non si è caricata|non caricat/.test(document.getElementById('${name}').innerText) })`);
-                if (now.open !== wanted || !now.seen || now.wide > 1 || now.empty || now.broken) bad.push(`${page}#${name} a ${width} px: ${JSON.stringify(now)}`);
+                if (now.open !== start || !now.seen || now.wide > 1 || now.empty || now.broken) bad.push(`${page}#${name} a ${width} px: ${JSON.stringify(now)}`);
               }
               // Chiesto dall'indirizzo, un riquadro non permesso non c'è e lo si dice
               const denied = there && names.find((name) => !mine.includes(name));
@@ -3980,23 +3979,21 @@ try {
         }
         check(messy.length === 0, 'impostazioni: con tutti i riquadri aperti niente esce di lato e nessun identificativo è doppio', messy.join('; '));
 
-        // Un riquadro chiuso non chiede i suoi dati
-        const asked = (what) => p.eval(`window.__asked.filter((x) => ${what}.test(x)).length`);
+        // Un riquadro chiuso e riaperto ricorda l'ultimo aperto
         await p.goto(`${own.base}/impostazioni/dati#esporta`);
-        const early = await asked('/api.(audit|io.backup|system.restore.copies|io.import)/');
-        await p.click('button', 'Registro attività');
         await p.until("!!document.querySelector('#registro-contenuto table')", 'registro caricato');
-        check(early === 0 && await asked('/api.audit/') > 0, 'impostazioni: copie, importazioni e registro chiedono i dati solo da aperti', String(early));
+        await p.click('button', 'Registro attività');
+        await p.until("document.getElementById('registro-contenuto').hidden", 'registro chiuso');
+        await p.click('button', 'Registro attività');
+        await p.until("!document.getElementById('registro-contenuto').hidden", 'registro riaperto');
         check(await p.eval("location.pathname + location.search + location.hash") === '/impostazioni/dati#registro', 'impostazioni: aperto a mano, l\'indirizzo lo ricorda');
         await p.reload();
         check((await p.eval(shown)).includes('registro+') && await p.eval(inView('registro')), 'impostazioni: ricaricando la pagina si torna allo stesso riquadro');
 
         // Uno in errore non nasconde gli altri
-        await p.goto(`${own.base}/impostazioni/dati#esporta`);
         await p.eval('window.__fail = /api.audit/; true');
-        await p.click('button', 'Registro attività');
+        await p.goto(`${own.base}/impostazioni/dati#esporta`);
         await p.until("document.getElementById('registro').innerText.includes('Errore di prova')", 'registro in errore');
-        await p.click('button', 'Importa clienti');
         await p.until("!!document.querySelector('#importa input[type=file]')", 'importazione aperta');
         check(await p.eval("!!__t.button('Excel (.xlsx)') && !!document.querySelector('#importa input[type=file]') && document.getElementById('registro').innerText.includes('Errore di prova')"), 'impostazioni: un riquadro che non si carica non nasconde gli altri');
         await p.eval('window.__fail = null; true');
@@ -4009,7 +4006,6 @@ try {
         const marked = "[...document.querySelectorAll('main section[id] > h2 > button')].filter((b) => b.innerText.includes('•')).map((b) => b.closest('section').id).join()";
         await p.goto(`${own.base}/impostazioni/azienda`);
         await p.fill(NAME, 'Agenzia Riquadri');
-        await p.click('button', 'Avvisi email');
         await p.fill(MAIL, 'avvisi@example.com');
         check(await p.eval(marked) === 'organizzazione,avvisi', 'impostazioni: i riquadri con modifiche non salvate sono segnati', await p.eval(marked));
         for (const label of ['Organizzazione', 'Avvisi email', 'Organizzazione', 'Avvisi email']) await p.click('button', label);

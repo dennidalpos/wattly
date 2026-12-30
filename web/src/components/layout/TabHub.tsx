@@ -25,7 +25,7 @@ export interface HubTab {
 export const OWN_FILTERS = { ownFilters: true };
 
 /** La prima pagina che l'utente può aprire. */
-export const firstOf = (tabs: HubTab[]): HubTab | undefined => tabs.find((t) => !t.hidden);
+const firstOf = (tabs: HubTab[]): HubTab | undefined => tabs.find((t) => !t.hidden);
 const isOpen = (pathname: string, to: string) => matchPath(to, pathname) !== null;
 
 /** Linguette di una sezione, uguali su PC e telefono. */

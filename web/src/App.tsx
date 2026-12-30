@@ -1,16 +1,17 @@
 import React, { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { UserInfo } from './api/client';
 import { createBrowserRouter, Link, RouterProvider, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import { ChevronDown, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { AuthProvider, roleLabel, START_DONE_KEY, useAuth } from './context/AuthContext';
 import { PortalProvider } from './context/PortalContext';
 import { PreferencesProvider, usePreferencesReady, usePreferencesSynced } from './context/PreferencesContext';
 import { clearLook, useApplyUiPrefs, useUiPrefs, WIDTH_CLASS } from './lib/ui-prefs';
+import { sideMenu, toggleClosed } from './lib/side-menu';
 import { SINGLE_PAGES, useSiteMap, type SiteSection } from './lib/site-map';
 import { OrgLogo } from './components/layout/OrgLogo';
 import { FirstSetupPage } from './pages/FirstSetupPage';
 import { LoginPage } from './pages/LoginPage';
-import { firstOf, TabHub } from './components/layout/TabHub';
+import { TabHub } from './components/layout/TabHub';
 import { PageNotFound } from './components/layout/PageNotFound';
 import { ForcedPasswordChange } from './components/layout/ChangePasswordForm';
 import { TopBar } from './components/layout/TopBar';
@@ -28,9 +29,11 @@ import { PageSkeleton, ToastProvider, UnsavedChangesProvider, useGuardedLink } f
 import { useIsNarrow } from './components/ui/DataTable';
 import { tr } from './i18n';
 
+/** Colori di una voce del menu laterale: la pagina aperta ha il fondo, la sezione che la contiene (`true`) solo il testo. */
+const stateClass = (current?: 'page' | 'true') => `rounded-md text-sm transition-colors ${current === 'page' ? 'bg-sky-100 font-semibold text-brand-strong'
+  : current ? 'font-semibold text-brand-strong hover:bg-slate-100' : 'font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900'}`;
 /** Riga del menu laterale. */
-const rowClass = (active: boolean) =>
-  `flex shrink-0 items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors ${active ? 'bg-sky-100 font-semibold text-brand-strong' : 'font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900'}`;
+const rowClass = (current?: 'page' | 'true') => `flex shrink-0 items-center gap-2.5 px-3 py-2 ${stateClass(current)}`;
 
 /** Accesso, primo avvio e cambio della password; dentro, il programma. */
 function Shell() {
@@ -59,19 +62,17 @@ function Frame({ user }: { user: UserInfo }) {
   // Menu più alto dello schermo: la voce aperta resta in vista
   const menuRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    menuRef.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+    menuRef.current?.querySelector('[aria-current=page]')?.scrollIntoView({ block: 'nearest' });
   }, [location.pathname, user.id]);
   const [navOpen, setNavOpen] = useState(false);
   const guardLink = useGuardedLink();
-  const { navMini, setNavMini } = useUiPrefs();
+  const { navMini, setNavMini, navClosed, setNavClosed } = useUiPrefs();
   // Solo icone: su telefono il menu si apre sopra la pagina e resta intero
   const mini = !useIsNarrow() && navMini;
   const [searchOpen, setSearchOpen] = useState(false);
   useSearchShortcut(() => { setNavOpen(false); setSearchOpen(true); });
 
-  // Una voce senza pagine da mostrare a questo utente non c'è; le altre si aprono sulla prima
-  const menu = sections.flatMap((s) => { const first = firstOf(s.pages); return first ? [{ ...s, to: first.to }] : []; });
-  const isHere = (s: SiteSection) => location.pathname === s.base || (s.base !== '/' && location.pathname.startsWith(`${s.base}/`));
+  const menu = sideMenu(sections, location.pathname, { closed: navClosed, mini });
   const firstSteps = { to: '/primi-passi', label: tr('Primi passi') };
   const pages: PageLink[] = [
     ...sections.flatMap((s) => s.pages.filter((t) => !t.hidden).flatMap((t) => [
@@ -104,25 +105,46 @@ function Frame({ user }: { user: UserInfo }) {
           <nav ref={menuRef} className="flex-1 overflow-y-auto scroll-box p-3 flex flex-col gap-0.5" aria-label={tr('Menu principale')}>
             {menu.map((s) => {
               const Icon = s.icon;
-              const here = isHere(s);
+              const list = `menu-${s.base.slice(1)}`;
               return (
-                <Link
-                  key={s.base}
-                  to={s.to}
-                  title={mini ? s.label : undefined}
-                  aria-current={here ? 'page' : undefined}
-                  onClick={(e) => { setNavOpen(false); guardLink(e, s.to); }}
-                  className={`${rowClass(here)} ${s.base === '/impostazioni' ? 'mt-auto' : ''}`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span className={mini ? 'sr-only' : 'flex-1'}>{s.label}</span>
-                  {!mini && s.pages.map((t) => <MenuCount key={t.to} to={t.to} />)}
-                </Link>
+                <div key={s.base} className={`shrink-0 ${s.base === '/impostazioni' ? 'mt-auto' : ''}`}>
+                  <div className="relative">
+                    <Link
+                      to={s.to}
+                      title={mini ? s.label : undefined}
+                      aria-current={s.current}
+                      onClick={(e) => { setNavOpen(false); guardLink(e, s.to); }}
+                      className={`${rowClass(s.current)} ${s.entries.length ? 'pr-10' : ''}`}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span className={mini ? 'sr-only' : 'flex-1'}>{s.label}</span>
+                      {!mini && s.pages.map((t) => <MenuCount key={t.to} to={t.to} />)}
+                    </Link>
+                    {s.entries.length > 0 && (
+                      <button type="button" aria-expanded={s.open} aria-controls={list} aria-label={tr('Pagine di {{name}}', { name: s.label })} onClick={() => setNavClosed(toggleClosed(navClosed, s.base))}
+                        className="absolute inset-y-0 right-0.5 my-auto h-8 w-8 flex items-center justify-center rounded-md text-muted hover:text-slate-900 cursor-pointer">
+                        <ChevronDown className={`w-4 h-4 transition-transform ${s.open ? '' : '-rotate-90'}`} aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                  {s.entries.length > 0 && (
+                    <ul id={list} hidden={!s.open} className="mt-0.5 mb-1 ml-5 pl-2 border-l border-line space-y-0.5">
+                      {s.entries.map((t) => (
+                        <li key={t.to}>
+                          <Link to={t.to} aria-current={t.current ? 'page' : undefined} onClick={(e) => { setNavOpen(false); guardLink(e, t.to); }}
+                            className={`flex items-center gap-2 px-2.5 py-1 max-md:py-2 ${stateClass(t.current ? 'page' : undefined)}`}>
+                            <span className="flex-1">{t.label}</span><MenuCount to={t.to} />
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               );
             })}
           </nav>
           <div className="max-md:hidden border-t border-line p-3">
-            <button type="button" onClick={() => setNavMini(!mini)} aria-label={mini ? tr('Allarga il menu') : tr('Riduci il menu a icone')} title={mini ? tr('Allarga il menu') : undefined} className={`${rowClass(false)} w-full cursor-pointer`}>
+            <button type="button" onClick={() => setNavMini(!mini)} aria-label={mini ? tr('Allarga il menu') : tr('Riduci il menu a icone')} title={mini ? tr('Allarga il menu') : undefined} className={`${rowClass()} w-full cursor-pointer`}>
               {mini ? <PanelLeftOpen className="w-4 h-4 shrink-0" aria-hidden="true" /> : <><PanelLeftClose className="w-4 h-4 shrink-0" aria-hidden="true" /> {tr('Riduci il menu')}</>}
             </button>
           </div>

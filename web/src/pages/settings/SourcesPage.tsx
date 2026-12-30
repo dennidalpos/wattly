@@ -1,10 +1,10 @@
-import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
 import { SOURCES, SOURCES_CHECKED_ON, SOURCE_SUBJECTS, textStatus, type SourceText } from '@shared/sources';
 import { localDay } from '@shared/local-day';
 import { CardHeader, cardClass } from '../../components/ui';
 import { fmtDate } from '../../lib/format';
+import { useKeepInView } from '../../lib/useKeepInView';
 import { tr } from '../../i18n';
 
 const STATUS = { 'in vigore': tr('in vigore oggi'), 'non ancora in vigore': tr('non ancora in vigore'), 'non più in vigore': tr('non più in vigore') };
@@ -21,7 +21,7 @@ export function SourcesPage() {
   const open = hash.split('/')[1];
   const today = localDay();
   const date = fmtDate(SOURCES_CHECKED_ON);
-  useEffect(() => { document.getElementById(`fonte-${open}`)?.scrollIntoView({ block: 'center' }); }, [open, visit]);
+  useKeepInView(open && `fonte-${open}`, visit, 'center');
 
   return (
     <div className="space-y-4 max-w-3xl page-measure">

@@ -22,6 +22,7 @@ const UI_KEYS = {
   startPage: 'ui.startPage',
   pageSize: 'ui.pageSize',
   navMini: 'ui.navMini',
+  navClosed: 'ui.navClosed',
   idleDimMinutes: 'ui.idleDimMinutes'
 } as const;
 
@@ -84,6 +85,8 @@ export function useUiPrefs() {
   const [startPage, setStartPage] = usePreference<string>(UI_KEYS.startPage, '/');
   const [pageSize, setPageSize] = usePreference<number>(UI_KEYS.pageSize, 50);
   const [navMini, setNavMini] = usePreference<boolean>(UI_KEYS.navMini, false);
+  /** Sezioni del menu laterale chiuse (il loro `base`). */
+  const [navClosed, setNavClosed] = usePreference<string[]>(UI_KEYS.navClosed, []);
   const [idleDimMinutes, setIdleDimMinutes] = usePreference<number>(UI_KEYS.idleDimMinutes, 0);
   const safeIdle = typeof idleDimMinutes === 'number' && Number.isFinite(idleDimMinutes) && idleDimMinutes >= 0 && idleDimMinutes <= 120 ? idleDimMinutes : 0;
   return {
@@ -96,6 +99,7 @@ export function useUiPrefs() {
     startPage: typeof startPage === 'string' && startPage.startsWith('/') ? startPage : '/', setStartPage,
     pageSize: (PAGE_SIZES as readonly number[]).includes(pageSize) ? pageSize : 50, setPageSize,
     navMini: navMini === true, setNavMini,
+    navClosed: Array.isArray(navClosed) ? navClosed : [], setNavClosed,
     idleDimMinutes: safeIdle, setIdleDimMinutes
   };
 }

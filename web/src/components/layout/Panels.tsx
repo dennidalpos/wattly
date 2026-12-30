@@ -1,7 +1,8 @@
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { cardClass, Notice, PageSkeleton, UnsavedPlace, useUnsavedLabels } from '../ui';
+import { useKeepInView } from '../../lib/useKeepInView';
 import { tr } from '../../i18n';
 import { ErrorBoundary } from './ErrorBoundary';
 import type { HubTab } from './TabHub';
@@ -23,8 +24,8 @@ export function panelsPage(all: Panel[]): Pick<HubTab, 'element' | 'hidden' | 'c
 const idOf = (p: Panel) => p.link.split('#')[1];
 
 /**
- * Riquadri uno sotto l'altro, da aprire e chiudere: all'inizio è aperto quello dell'indirizzo, o il primo. Uno mai aperto non chiede i suoi
- * dati; uno chiuso resta in pagina, con quello che vi si è scritto.
+ * Riquadri uno sotto l'altro, all'inizio tutti aperti: l'indirizzo porta al suo, riaprendolo se è chiuso. Uno chiuso resta in pagina, con quello
+ * che vi si è scritto.
  */
 function Panels({ panels }: { panels: Panel[] }) {
   const { hash, key, state } = useLocation();
@@ -32,22 +33,21 @@ function Panels({ panels }: { panels: Panel[] }) {
   const unsaved = useUnsavedLabels();
   const [name, detail] = hash.slice(1).split('/');
   const target = panels.map(idOf).find((id) => id === name);
-  /** Aperto o chiuso; manca chi non è mai stato aperto. */
-  const [open, setOpen] = useState<Record<string, boolean>>({ [target ?? idOf(panels[0])]: true });
+  const [closed, setClosed] = useState<Record<string, boolean>>({});
   const [arrival] = useState(key);
   const [seen, setSeen] = useState(key);
   if (seen !== key) {
     setSeen(key);
-    if (target && !open[target]) setOpen({ ...open, [target]: true });
+    if (target && closed[target]) setClosed({ ...closed, [target]: false });
   }
   // Aperto a mano è già sotto gli occhi, salvo arrivando (pagina ricaricata, Indietro). Con un dettaglio nell'indirizzo è il riquadro a portare in vista la voce chiesta
   const follow = !detail && (key === arrival || !state?.byHand) ? target : undefined;
-  useEffect(() => { if (follow) document.getElementById(follow)?.scrollIntoView(); }, [follow, key]);
+  useKeepInView(follow, key);
 
   const toggle = (id: string) => {
-    setOpen((now) => ({ ...now, [id]: !now[id] }));
+    setClosed((now) => ({ ...now, [id]: !now[id] }));
     // L'indirizzo ricorda l'ultimo aperto: ricaricando la pagina si torna lì
-    if (!open[id]) void navigate({ hash: id }, { replace: true, state: { byHand: true } });
+    if (closed[id]) void navigate({ hash: id }, { replace: true, state: { byHand: true } });
   };
 
   return (
@@ -55,11 +55,11 @@ function Panels({ panels }: { panels: Panel[] }) {
       {name && !target && <Notice tone="warning">{tr('La parte di pagina chiesta non c\'è, oppure il tuo ruolo non la comprende. Se ti serve, chiedi a un amministratore.')}</Notice>}
       {panels.map((p) => {
         const id = idOf(p);
-        const shown = Boolean(open[id]);
+        const shown = !closed[id];
         return (
           <section key={id} id={id} aria-labelledby={`${id}-titolo`} className="scroll-mt-4">
             <h2>
-              <button id={`${id}-titolo`} type="button" aria-expanded={shown} aria-controls={id in open ? `${id}-contenuto` : undefined} onClick={() => toggle(id)}
+              <button id={`${id}-titolo`} type="button" aria-expanded={shown} aria-controls={`${id}-contenuto`} onClick={() => toggle(id)}
                 className={`${cardClass} w-full px-4 py-3 flex items-center gap-2 text-left text-sm font-semibold text-slate-900 cursor-pointer hover:bg-slate-50 transition-colors focus-ring`}>
                 <ChevronDown className={`w-4 h-4 shrink-0 text-muted transition-transform ${shown ? '' : '-rotate-90'}`} aria-hidden="true" />
                 <span className="min-w-0">
@@ -68,13 +68,11 @@ function Panels({ panels }: { panels: Panel[] }) {
                 </span>
               </button>
             </h2>
-            {id in open && (
-              <div id={`${id}-contenuto`} hidden={!shown} className="pt-3 pb-2">
-                <UnsavedPlace value={p.label}>
-                  <ErrorBoundary><Suspense fallback={<PageSkeleton />}>{p.element}</Suspense></ErrorBoundary>
-                </UnsavedPlace>
-              </div>
-            )}
+            <div id={`${id}-contenuto`} hidden={!shown} className="pt-3 pb-2">
+              <UnsavedPlace value={p.label}>
+                <ErrorBoundary><Suspense fallback={<PageSkeleton />}>{p.element}</Suspense></ErrorBoundary>
+              </UnsavedPlace>
+            </div>
           </section>
         );
       })}
