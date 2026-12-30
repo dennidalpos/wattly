@@ -258,7 +258,7 @@ try {
   const [first, other] = o.body.agents.map((x) => x.key);
   const twins = await preview(A, o, { agents: { [first]: o.body.users[0].id, [other]: o.body.users[0].id } });
   const nobody = await preview(A, o, { agents: {} });
-  check(twins.status === 400 && twins.body.field === 'agents' && !nobody.body.outcome.groups.pratiche && nobody.body.outcome.left.some((x) => x.why === 'agents' && x.n === 4), 'due agenti del file alla stessa persona: rifiutato; «Non importare»: righe e piani restano fuori', JSON.stringify([twins.body, nobody.body.outcome]));
+  check(twins.status === 400 && twins.body.field === 'agents' && !nobody.body.outcome.groups.pratiche && nobody.body.outcome.left.some((x) => x.why === 'agents' && x.n === 5), 'due agenti del file alla stessa persona: rifiutato; «Non importare»: righe, piani e accessi restano fuori', JSON.stringify([twins.body, nobody.body.outcome]));
 
   // ---- Copia di sicurezza che non riesce ----
   const before = state(DST);
