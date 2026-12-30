@@ -1,3 +1,4 @@
+import { plainRuleValue, RULE_FIELD_OF } from '../../../shared/src/supplier-rule-fields.js';
 import { sqlite } from './connection.js';
 
 type Rules = Record<string, unknown>;
@@ -23,6 +24,51 @@ export function placeHandChanges(supplierId: number, moduleId: string, hand: Rul
   if (agencies.length) return;
   const saved = JSON.parse((sqlite.prepare('SELECT rules_json as rules FROM suppliers WHERE id = ?').get(supplierId) as { rules: string }).rules) as Rules;
   sqlite.prepare('UPDATE suppliers SET rules_json = ? WHERE id = ?').run(JSON.stringify({ ...saved, ...pick(hand, (k) => win || !(k in saved)) }), supplierId);
+}
+
+/** Regole iniziali di un fornitore inserito a mano (uguali a `defaultSupplierRules` in mandates.ts, qui per evitare import circolari). */
+const DEFAULT_SUPPLIER_RULES: Rules = {
+  allowedProfiles: ['PRIVATE', 'BUSINESS', 'CONDOMINIUM'],
+  allowedOperations: ['SWITCH', 'VOLTURA', 'SUBENTRO', 'PRIMA_ATTIVAZIONE', 'RINNOVO'],
+  allowVolturaGasWithBonusSociale: true,
+  borderlineNotes: ['Fornitore inserito da un agente: regole di vendibilità ancora da completare.']
+};
+const isPlaceholderRules = (rules: Rules): boolean => {
+  if (Object.keys(rules).every((k) => OWN.includes(k))) return true;
+  return Object.keys(rules).every((k) => OWN.includes(k) || RULE_FIELD_OF.has(k))
+    && [...RULE_FIELD_OF].every(([k, f]) => JSON.stringify(plainRuleValue(f, rules[k])) === JSON.stringify(plainRuleValue(f, DEFAULT_SUPPLIER_RULES[k])));
+};
+
+/**
+ * Prima agenzia collegata al portale di un modulo (#338): finché il modulo non aveva un'agenzia, le modifiche scritte a mano sul fornitore
+ * valevano sopra quelle del modulo. Collegando la prima agenzia le copiamo nelle sue eccezioni (senza toccare il fornitore né sovrascrivere
+ * eventuali eccezioni già presenti), così non spariscono dietro il modulo. Per una seconda agenzia non si fa nulla.
+ */
+export function preserveSupplierOverridesForFirstAgency(portalId: number, agencyId: number): void {
+  const portal = sqlite.prepare('SELECT module_id as moduleId FROM portals WHERE id = ?').get(portalId) as { moduleId: string | null } | undefined;
+  if (!portal?.moduleId) return;
+  const others = Number((sqlite.prepare('SELECT COUNT(*) as n FROM agencies a JOIN portals p ON p.id = a.portal_id WHERE p.module_id = ? AND a.id <> ?').get(portal.moduleId, agencyId) as { n: number }).n);
+  if (others > 0) return;
+  const modRows = sqlite.prepare('SELECT supplier_id as supplierId, rules_json as rules FROM supplier_module_rules WHERE module_id = ?').all(portal.moduleId) as Array<{ supplierId: number; rules: string }>;
+  const now = new Date().toISOString();
+  for (const mr of modRows) {
+    const sup = sqlite.prepare('SELECT rules_json as rules FROM suppliers WHERE id = ?').get(mr.supplierId) as { rules: string } | undefined;
+    if (!sup) continue;
+    const saved = JSON.parse(sup.rules) as Rules;
+    if (isPlaceholderRules(saved)) continue;
+    const modRules = JSON.parse(mr.rules) as Rules;
+    const diffs: Rules = {};
+    for (const [k, f] of RULE_FIELD_OF) {
+      if (!(k in saved)) continue;
+      if (JSON.stringify(plainRuleValue(f, saved[k])) !== JSON.stringify(plainRuleValue(f, modRules[k]))) diffs[k] = saved[k];
+    }
+    if (!Object.keys(diffs).length) continue;
+    const here = sqlite.prepare('SELECT rules_json as rules FROM affiliation_supplier_rules WHERE supplier_id = ? AND agency_id = ?').get(mr.supplierId, agencyId) as { rules: string } | undefined;
+    const existing = here ? JSON.parse(here.rules) as Rules : {};
+    const merged = JSON.stringify({ ...diffs, ...existing });
+    if (here) sqlite.prepare('UPDATE affiliation_supplier_rules SET rules_json = ?, updated_at = ? WHERE supplier_id = ? AND agency_id = ?').run(merged, now, mr.supplierId, agencyId);
+    else sqlite.prepare('INSERT INTO affiliation_supplier_rules (agency_id, supplier_id, rules_json, updated_at) VALUES (?, ?, ?, ?)').run(agencyId, mr.supplierId, merged, now);
+  }
 }
 
 /**

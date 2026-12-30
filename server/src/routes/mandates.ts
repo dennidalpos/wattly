@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { inTransaction, sqlite } from '../db/connection.js';
+import { preserveSupplierOverridesForFirstAgency } from '../db/rule-levels.js';
 import { isWebAddress, parseDateFlexible } from '../../../shared/src/validators.js';
 import { companyContacts } from '../services/suppliers/company-checks.js';
 import { recordFilesOf, setAsideFiles } from '../services/files/removed-files.js';
@@ -272,6 +273,7 @@ mandatesRouter.post('/agencies', (req, res) => {
       .run(name, c.partitaIva ?? null, str(b.referente), c.email ?? null, c.telefono ?? null, website, portalId, str(b.notes), user.id, now, now).lastInsertRowid
   );
   setAgencySuppliers(id, b.supplierIds);
+  if (portalId !== null) preserveSupplierOverridesForFirstAgency(portalId, id);
   res.status(201).json({ agency: agencyRows(user).find((a) => a.id === id) });
 });
 
@@ -287,13 +289,15 @@ mandatesRouter.put('/agencies/:id', (req, res) => {
   const c = companyContacts(b, { partitaIva: cur.partita_iva, email: cur.email, telefono: cur.telefono });
   const contact = (k: 'partitaIva' | 'email' | 'telefono', col: string) => (c[k] !== undefined ? c[k]! : (cur[col] as string | null));
   const now = new Date().toISOString();
+  const newPortalId = portalFor(user, b.portalId, row.portalId);
   sqlite
     .prepare(
       `UPDATE agencies SET name = ?, partita_iva = ?, referente = ?, email = ?, telefono = ?, website = ?, portal_id = ?, notes = ?, active = ?, updated_at = ? WHERE id = ?`
     )
     .run(name, contact('partitaIva', 'partita_iva'), pick('referente', 'referente'), contact('email', 'email'), contact('telefono', 'telefono'),
-      websiteFor(b.website, cur.website as string | null), portalFor(user, b.portalId, row.portalId), pick('notes', 'notes'), b.active !== undefined ? (b.active ? 1 : 0) : Number(cur.active), now, row.id);
+      websiteFor(b.website, cur.website as string | null), newPortalId, pick('notes', 'notes'), b.active !== undefined ? (b.active ? 1 : 0) : Number(cur.active), now, row.id);
   setAgencySuppliers(row.id, b.supplierIds);
+  if (newPortalId !== null && newPortalId !== row.portalId) preserveSupplierOverridesForFirstAgency(newPortalId, row.id);
   // Nome del canale aggiornato sulle pratiche già collegate
   sqlite.prepare("UPDATE contracts SET mandate_channel = ? WHERE mandate_id IN (SELECT id FROM agent_mandates WHERE agency_id = ?)").run(name, row.id);
   res.json({ agency: agencyRows(user).find((a) => a.id === row.id) });

@@ -634,6 +634,34 @@ describe('database', () => {
     assert.deepEqual([zones('agenzia-28', 'a:928'), zones('agenzia-28', 'a:929'), zones('tutti-28', 'a:929')], [1, 0, 1]);
     sqlite.exec("DELETE FROM territorial_rules WHERE supplier_slug LIKE '%-28'; DELETE FROM suppliers WHERE id IN (928, 929, 930); DELETE FROM agencies WHERE id IN (928, 929); DELETE FROM portals WHERE id = 928");
   });
+  test('prima agenzia collegata a un modulo (#338): le regole scritte a mano sul fornitore restano sull\'agenzia, la seconda eredita il modulo', async () => {
+    const { sqlite } = await import('../src/db/connection.js');
+    const { preserveSupplierOverridesForFirstAgency } = await import('../src/db/rule-levels.js');
+    const { rulesLevel, saveDifferences } = await import('../src/services/suppliers/affiliations.js');
+    const { defaultSupplierRules } = await import('../src/services/suppliers/mandates.js');
+    sqlite.exec(`INSERT INTO portals (id, slug, name, base_url, adapter, module_id, created_at, updated_at) VALUES (938, 'p-338', 'Portale 338', 'https://p338.example.com', 'p-338', 'mod-338', 'x', 'x');
+      INSERT INTO suppliers (id, slug, name, rules_json, updated_at) VALUES (938, 'sup-338', 'Sup 338', '{"slug":"sup-338","name":"Sup 338","maxAgeYears":70}', 'x');
+      INSERT INTO supplier_module_rules (supplier_id, module_id, rules_json, updated_at) VALUES (938, 'mod-338', '{"maxAgeYears":80,"requireColorId":true}', 'x');
+      INSERT INTO agencies (id, name, portal_id, created_at, updated_at) VALUES (938, 'Prima 338', 938, 'x', 'x');`);
+    sqlite.prepare('INSERT INTO suppliers (id, slug, name, rules_json, updated_at) VALUES (940, ?, ?, ?, ?)').run('sup-338-vuoto', 'Vuoto 338', JSON.stringify(defaultSupplierRules('sup-338-vuoto', 'Vuoto 338')), 'x');
+    sqlite.exec(`INSERT INTO supplier_module_rules (supplier_id, module_id, rules_json, updated_at) VALUES (940, 'mod-338', '{"allowedProfiles":["PRIVATE"],"maxAgeYears":80}', 'x')`);
+    // Finché non viene preservata la voce manuale, il modulo vince sull'agenzia; con preserveSupplierOverridesForFirstAgency resta 70
+    preserveSupplierOverridesForFirstAgency(938, 938);
+    assert.deepEqual([rulesLevel(938, 'a:938').rules.maxAgeYears, rulesLevel(938, 'a:938').rules.requireColorId], [70, true]);
+    // Un fornitore con sole regole segnaposto NON crea eccezioni finte sull'agenzia
+    assert.deepEqual(rulesLevel(940, 'a:938').rules.allowedProfiles, ['PRIVATE']);
+    assert.equal(sqlite.prepare('SELECT COUNT(*) as n FROM affiliation_supplier_rules WHERE supplier_id = 940').get()!.n, 0);
+    // Il fornitore mantiene la propria regola manuale
+    assert.equal(rulesLevel(938).rules.maxAgeYears, 70);
+    // Rimuovendo l'eccezione dall'agenzia, torna a valere la regola del modulo (80)
+    saveDifferences(938, 938, rulesLevel(938, 'a:938').base, {});
+    assert.equal(rulesLevel(938, 'a:938').rules.maxAgeYears, 80);
+    // Una seconda agenzia sullo stesso portale/modulo NON eredita il override scritto sul fornitore
+    sqlite.exec("INSERT INTO agencies (id, name, portal_id, created_at, updated_at) VALUES (939, 'Seconda 338', 938, 'x', 'x')");
+    preserveSupplierOverridesForFirstAgency(938, 939);
+    assert.equal(rulesLevel(938, 'a:939').rules.maxAgeYears, 80);
+    sqlite.exec("DELETE FROM affiliation_supplier_rules WHERE supplier_id IN (938, 940); DELETE FROM supplier_module_rules WHERE supplier_id IN (938, 940); DELETE FROM agencies WHERE id IN (938, 939); DELETE FROM portals WHERE id = 938; DELETE FROM suppliers WHERE id IN (938, 940)");
+  });
   test('migrazione 20: righe del portale da controllare, nessuna tra quelle già lette', async () => {
     const { applyVersionedMigrations, checkSchema } = await import('../src/db/versions.js');
     const { sqlite } = await import('../src/db/connection.js');

@@ -1,4 +1,5 @@
 import { sqlite } from '../../db/connection.js';
+import { preserveSupplierOverridesForFirstAgency } from '../../db/rule-levels.js';
 import { HttpError } from '../../middleware/auth.js';
 import { assertSupplierVisible, visiblePortal, visibleSupplier } from '../modules/module-scope.js';
 import { parseDateFlexible } from '../../../../shared/src/validators.js';
@@ -291,6 +292,7 @@ export function ensurePortalMandate(userId: number, portalId: number, create = t
         .run(p.name, portalId, 'Creata al primo accesso: completare ragione sociale e fornitori.', userId, ts, ts).lastInsertRowid
     );
     agency = { id, name: p.name };
+    preserveSupplierOverridesForFirstAgency(portalId, id);
   }
   const existing = sqlite
     .prepare("SELECT id FROM agent_mandates WHERE user_id = ? AND agency_id = ? ORDER BY CASE status WHEN 'ATTIVO' THEN 0 ELSE 1 END, id LIMIT 1")
