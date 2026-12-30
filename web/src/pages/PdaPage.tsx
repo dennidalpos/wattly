@@ -4,6 +4,7 @@ import { AlertTriangle, Download, Eye, RotateCcw, Save } from 'lucide-react';
 import { missingPda } from '@shared/missing-data';
 import { api, baseHeaders, request } from '../api/client';
 import { SupplierLogo } from '../components/suppliers/SupplierLogo';
+import { FilePreview } from '../components/files/FilePreview';
 import { useConfirmMissing } from '../components/records/useConfirmMissing';
 import { affiliationName, type Affiliation } from '../lib/affiliations';
 import { EXAMPLE } from '../lib/examples';
@@ -100,6 +101,8 @@ export function PdaPage() {
   /** Errori di caricamento dei dati; gli esiti di anteprima, scarico e salvataggio sono notifiche. */
   const [err, setErr] = useState('');
   const [warnings, setWarnings] = useState<string[]>([]);
+  const [preview, setPreview] = useState<{ url: string; name: string } | null>(null);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
 
   useEffect(() => {
     api<{ templates: PdaTemplateMeta[] }>('/api/pda/templates').then((r) => setTemplates(r.templates)).catch((e) => setErr(e.message));
@@ -254,21 +257,22 @@ export function PdaPage() {
       setWarnings(readWarnings(res));
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
+      const disp = res.headers.get('content-disposition') || '';
+      const m = disp.match(/filename="?([^";]+)"?/i);
+      const fileName = m ? m[1] : `PDA_${templateId}.pdf`;
       if (action === 'preview') {
-        window.open(url, '_blank', 'noopener');
+        setPreview({ url, name: fileName });
       } else {
-        const disp = res.headers.get('content-disposition') || '';
-        const m = disp.match(/filename="?([^";]+)"?/i);
         const a = document.createElement('a');
         a.href = url;
-        a.download = m ? m[1] : `PDA_${templateId}.pdf`;
+        a.download = fileName;
         document.body.appendChild(a);
         a.click();
         a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
       }
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
       if (action === 'download') markSaved(overrides);
-      toast.success(action === 'preview' ? tr('Anteprima aperta in una nuova scheda.') : tr('PDA scaricata.'));
+      toast.success(action === 'preview' ? tr('Anteprima aperta.') : tr('PDA scaricata.'));
     } catch (e) {
       toast.error(tr('PDA non compilata: {{message}}', { message: (e as Error).message }));
     } finally {
@@ -494,6 +498,15 @@ export function PdaPage() {
             )}
           </div>
         </div>
+      )}
+      {preview && (
+        <FilePreview
+          name={preview.name}
+          viewUrl={preview.url}
+          downloadUrl={preview.url}
+          pdf
+          onClose={() => setPreview(null)}
+        />
       )}
     </div>
   );

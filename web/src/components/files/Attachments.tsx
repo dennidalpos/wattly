@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Download, Eye, FileText, Image as ImageIcon, Paperclip, Trash2, Upload } from 'lucide-react';
 import { api } from '../../api/client';
 import { useConfirm } from '../ui/ConfirmDialog';
@@ -39,36 +39,17 @@ const isPdf = (m: Row) => isPdfName(String(m.originalName || '')) || String(m.mi
 const isImage = (m: Row) => isImageName(String(m.originalName || ''));
 const isHeic = (m: Row) => /\.heic$/i.test(String(m.originalName || ''));
 
-/** Foto HEIC: i browser non la disegnano, il server ne prepara una copia JPEG (qualche secondo) o spiega perché non può. */
-function HeicImage({ item }: { item: Row }) {
-  const [src, setSrc] = useState('');
-  const [error, setError] = useState('');
-  useEffect(() => {
-    const left = new AbortController();
-    let url = '';
-    setSrc('');
-    setError('');
-    api<Response>(`/api/media/${item.id}/preview`, { signal: left.signal })
-      .then((r) => r.blob())
-      .then((b) => {
-        if (left.signal.aborted) return;
-        url = URL.createObjectURL(b);
-        setSrc(url);
-      })
-      .catch((e) => { if (!left.signal.aborted) setError((e as Error).message); });
-    return () => { left.abort(); if (url) URL.revokeObjectURL(url); };
-  }, [item.id]);
-  if (error) return <div role="alert" className="text-sm text-slate-600">{error}</div>;
-  if (!src) return <div role="status" className="text-sm text-slate-600">{tr('Preparazione dell\'anteprima…')}</div>;
-  return <img src={src} alt={item.originalName} className="max-h-[75vh] object-contain rounded shadow" />;
-}
-
-/** Finestra di anteprima di un allegato (PDF o immagine). */
+/** Finestra di anteprima di un allegato (PDF o immagine, incluse foto HEIC convertite dal server). */
 export function MediaPreview({ item, onClose }: { item: Row; onClose: () => void }) {
   return (
-    <FilePreview name={item.originalName} pdf={isPdf(item)} viewUrl={`/api/media/${item.id}/view`} downloadUrl={`/api/media/${item.id}/download`} onClose={onClose}>
-      {isHeic(item) ? <HeicImage item={item} /> : undefined}
-    </FilePreview>
+    <FilePreview
+      name={item.originalName}
+      pdf={isPdf(item)}
+      viewUrl={`/api/media/${item.id}/view`}
+      downloadUrl={`/api/media/${item.id}/download`}
+      heicPreviewUrl={isHeic(item) ? `/api/media/${item.id}/preview` : undefined}
+      onClose={onClose}
+    />
   );
 }
 

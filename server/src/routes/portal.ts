@@ -332,7 +332,7 @@ portalRouter.get('/plans/:id/pdf', (req, res, next) => {
   assertPortalVisible(row.portal_id);
   const full = fileInside(PORTAL_FILES_DIR, row.pdf_path);
   if (!full) { res.status(404).json({ error: 'PDF non disponibile' }); return; }
-  sendStoredFile(res, next, full, 'application/pdf', contentDisposition('inline', path.basename(full)));
+  sendStoredFile(res, next, full, 'application/pdf', contentDisposition(req.query.download === '1' ? 'attachment' : 'inline', path.basename(full)));
 });
 
 // ---------------- Amministrazione portali ----------------

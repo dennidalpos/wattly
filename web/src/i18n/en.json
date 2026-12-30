@@ -2685,5 +2685,21 @@
   "Le CTE scadute e i documenti ritirati dal fornitore arrivano qui da soli.": "Expired CTEs and documents withdrawn by the supplier arrive here on their own.",
   "La PDA di {{name}} non è disponibile": "The {{name}} PDA is not available",
   "1 PDA non disponibile: il documento del fornitore è cambiato": "1 PDA not available: the supplier's document has changed",
-  "{{n}} PDA non disponibili: i documenti dei fornitori sono cambiati": "{{n}} PDAs not available: the suppliers' documents have changed"
+  "{{n}} PDA non disponibili: i documenti dei fornitori sono cambiati": "{{n}} PDAs not available: the suppliers' documents have changed",
+  "Riduci zoom": "Zoom out",
+  "Aumenta zoom": "Zoom in",
+  "Adatta alla finestra": "Fit to window",
+  "Ruota 90°": "Rotate 90°",
+  "Copia": "Copy",
+  "Stampa": "Print",
+  "Ripristina dimensione": "Restore size",
+  "Ingrandisci finestra": "Maximize window",
+  "Trascina per ridimensionare": "Drag to resize",
+  "Immagine copiata negli appunti.": "Image copied to clipboard.",
+  "Nome del documento copiato.": "Document name copied.",
+  "Collegamento al documento copiato.": "Document link copied.",
+  "Impossibile copiare negli appunti.": "Unable to copy to clipboard.",
+  "Anteprima non disponibile per questo formato: usa Salva.": "Preview not available for this format: use Save.",
+  "Anteprima aperta.": "Preview opened.",
+  "Anteprima ({{v}})": "Preview ({{v}})"
 }

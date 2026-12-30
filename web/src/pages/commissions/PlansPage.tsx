@@ -7,7 +7,8 @@ import { useRememberedFilter } from '../../context/PreferencesContext';
 import { ColumnPicker } from '../../components/ui/ColumnPicker';
 import { MandatePlansSection, type ManualPlansData } from '../../components/suppliers/MandatePlansSection';
 import { PortalEmptyHint } from '../../components/suppliers/PortalEmptyHint';
-import { buttonClass, CardHeader, cardClass, DataTable, LoadError, PageSkeleton, SearchInput, Select, useDataTable } from '../../components/ui';
+import { FilePreview } from '../../components/files/FilePreview';
+import { Button, CardHeader, cardClass, DataTable, LoadError, PageSkeleton, SearchInput, Select, useDataTable } from '../../components/ui';
 import { tr } from '../../i18n';
 import { PLAN_COLUMNS } from './columns';
 import { useCommissions } from './data';
@@ -50,6 +51,7 @@ function PortalPlans({ show }: { show: boolean }) {
   const [savedGestore, setGestore] = useRememberedFilter('commissions.gestore');
   const [savedProfilo, setProfiloFilter] = useRememberedFilter('commissions.profilo');
   const [q, setQ] = useState('');
+  const [pdfPreview, setPdfPreview] = useState<{ id: number; name: string } | null>(null);
   const gestori = useMemo(() => [...new Set((data?.plans || []).map((p) => p.gestore))], [data]);
   // Mandante salvato non più presente (es. piano tolto dal portale): si mostra il primo disponibile
   const gestore = gestori.includes(savedGestore) ? savedGestore : gestori[0] || '';
@@ -92,9 +94,13 @@ function PortalPlans({ show }: { show: boolean }) {
                 <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Cerca offerta…')} label={tr('Cerca offerta')} />
                 <ColumnPicker cols={planTable.cols} />
                 {pdfPlan && (
-                  <a href={`/api/portal/plans/${pdfPlan.id}/pdf`} target="_blank" rel="noreferrer" className={buttonClass('secondary', 'sm')}>
-                    <FileText className="w-3.5 h-3.5" /> {tr('PDF')}
-                  </a>
+                  <Button
+                    size="sm"
+                    onClick={() => setPdfPreview({ id: pdfPlan.id, name: `Provvigioni_${pdfPlan.gestore}.pdf` })}
+                    icon={<FileText className="w-3.5 h-3.5" aria-hidden="true" />}
+                  >
+                    {tr('PDF')}
+                  </Button>
                 )}
               </>
             )}
@@ -106,6 +112,15 @@ function PortalPlans({ show }: { show: boolean }) {
             </div>
           )}
         </section>
+      )}
+      {pdfPreview && (
+        <FilePreview
+          name={pdfPreview.name}
+          viewUrl={`/api/portal/plans/${pdfPreview.id}/pdf`}
+          downloadUrl={`/api/portal/plans/${pdfPreview.id}/pdf?download=1`}
+          pdf
+          onClose={() => setPdfPreview(null)}
+        />
       )}
     </div>
   );

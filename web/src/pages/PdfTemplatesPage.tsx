@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Download, RefreshCw } from 'lucide-react';
+import { Download, Eye, RefreshCw } from 'lucide-react';
 import { api } from '../api/client';
 import { Button, CardHeader, cardClass, Field, Input, LoadError, PageSkeleton, useFormSnapshot, useToast } from '../components/ui';
+import { FilePreview } from '../components/files/FilePreview';
 import { useDownload } from '../components/files/useDownload';
 import { tr } from '../i18n';
 
@@ -12,6 +13,7 @@ export function PdfTemplatesPage() {
   const [f, setF] = useState<TemplateSettings | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<'privati' | 'aziende' | null>(null);
   const toast = useToast();
   const download = useDownload();
   const { markSaved } = useFormSnapshot('pdf-templates', f, { enabled: f != null });
@@ -38,7 +40,7 @@ export function PdfTemplatesPage() {
   };
   const field = (k: keyof TemplateSettings, label: string) => <Field label={label}><Input value={f[k] || ''} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></Field>;
   return (
-    <form onSubmit={save} className={`${cardClass} max-w-3xl`}>
+    <form onSubmit={save} className={`${cardClass} max-w-3xl page-measure`}>
       <CardHeader level={3} title={tr('Intestazione dei PDF')} info={tr('Vale per la scheda raccolta dati, versione privati e versione aziende. Salvando si rigenerano tutte e due.')} />
       <div className="p-4 space-y-4 text-xs">
         <div className="grid sm:grid-cols-2 gap-3">
@@ -50,12 +52,26 @@ export function PdfTemplatesPage() {
         <div className="flex flex-wrap gap-2">
           <Button type="submit" loading={busy} variant="primary" icon={<RefreshCw className="w-4 h-4" />}>{tr('Salva e rigenera i due PDF')}</Button>
           {(['privati', 'aziende'] as const).map((m) => (
-            <Button key={m} onClick={() => download(`/api/pdf-forms/templates/${m}/blank`, `modulo-${m}-vuoto-v3.pdf`)} icon={<Download className="w-4 h-4" />}>
-              {tr('Scarica PDF vuoto ({{v}})', { v: m === 'privati' ? tr('Privati') : tr('Aziende') })}
-            </Button>
+            <span key={m} className="inline-flex items-center gap-1">
+              <Button onClick={() => setPreview(m)} icon={<Eye className="w-4 h-4" />}>
+                {tr('Anteprima ({{v}})', { v: m === 'privati' ? tr('Privati') : tr('Aziende') })}
+              </Button>
+              <Button onClick={() => download(`/api/pdf-forms/templates/${m === 'aziende' ? 'business' : 'privati'}/blank`, `modulo-${m}-vuoto-v3.pdf`)} icon={<Download className="w-4 h-4" />}>
+                {tr('Scarica PDF vuoto ({{v}})', { v: m === 'privati' ? tr('Privati') : tr('Aziende') })}
+              </Button>
+            </span>
           ))}
         </div>
       </div>
+      {preview && (
+        <FilePreview
+          name={`modulo-${preview}-vuoto-v3.pdf`}
+          viewUrl={`/api/pdf-forms/templates/${preview === 'aziende' ? 'business' : 'privati'}/blank?inline=1`}
+          downloadUrl={`/api/pdf-forms/templates/${preview === 'aziende' ? 'business' : 'privati'}/blank`}
+          pdf
+          onClose={() => setPreview(null)}
+        />
+      )}
     </form>
   );
 }

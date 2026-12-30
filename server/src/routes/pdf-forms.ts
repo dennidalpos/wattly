@@ -69,15 +69,20 @@ pdfFormsRouter.put('/templates/settings', requirePermission('settings.manage'), 
   }
 });
 
-pdfFormsRouter.get('/templates/:mode/blank', async (req, res) => {
+pdfFormsRouter.get('/templates/:mode/blank', async (req, res, next) => {
   await templatesReady();
   const mode = req.params.mode === 'business' ? 'business' : 'privati';
   const filePath = getTemplatePath(mode);
+  const name = mode === 'business' ? 'modulo-aziende-universale-v3.pdf' : 'modulo-privati-universale-v3.pdf';
   if (!fs.existsSync(filePath)) {
     res.status(404).json({ error: 'Template PDF non ancora generato' });
     return;
   }
-  res.download(filePath, mode === 'business' ? 'modulo-aziende-universale-v3.pdf' : 'modulo-privati-universale-v3.pdf', { dotfiles: 'allow' });
+  if (req.query.inline === '1') {
+    res.sendFile(filePath, { dotfiles: 'allow', headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${name}"` } }, (err) => { if (err && !res.headersSent) next(err); });
+    return;
+  }
+  res.download(filePath, name, { dotfiles: 'allow' });
 });
 
 pdfFormsRouter.get('/prefill/:clientId', async (req, res, next) => {
