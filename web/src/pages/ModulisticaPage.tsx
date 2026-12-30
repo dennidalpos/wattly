@@ -13,6 +13,7 @@ import { OriginTag } from '../context/ScopeContext';
 import { SupplierLogo } from '../components/suppliers/SupplierLogo';
 import { Button, buttonClass, choiceClass, DataTable, DateText, EmptyState, Field, FilterBar, Input, LoadError, Select, SidePanel, Stat, StatRow, useDataTable, useFormSnapshot, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
 import { fmtDateTime, fmtDayOf } from '../lib/format';
+import { runEach } from '../lib/bulk';
 import { useDownload } from '../components/files/useDownload';
 import { usePortal } from '../context/PortalContext';
 import { localDay } from '@shared/local-day';
@@ -140,6 +141,15 @@ export function ModulisticaPage() {
   }, [confirm, toast, load]);
 
   const canManage = can(user, 'modulistica.manage');
+  const handleDeleteMany = async (list: ModulisticaItem[], clear: () => void) => {
+    const message = list.slice(0, 8).map((it) => `• ${it.fileName}`).join('\n') + (list.length > 8 ? `\n${tr('e altri {{n}}', { n: list.length - 8 })}` : '');
+    if (!(await confirm({ title: list.length === 1 ? tr('Eliminare "{{fileName}}" dall\'archivio interno?', { fileName: list[0].fileName }) : tr('Eliminare {{n}} documenti dall\'archivio interno?', { n: list.length }), message, confirmLabel: tr('Elimina'), danger: true }))) return;
+    const r = await runEach(list, (it) => api(`/api/modulistica/${it.id}`, { method: 'DELETE' }), (it) => it.fileName);
+    if (r.ok) toast.success(r.ok === 1 ? tr('Documento rimosso.') : tr('{{n}} documenti rimossi.', { n: r.ok }));
+    if (r.failed.length) toast.error(tr('Non rimossi: {{list}}', { list: r.failed.map((f) => `${f.name} (${f.message})`).join('; ') }));
+    clear();
+    await load();
+  };
   const filters: FilterDef[] = [
     { key: 'supplier', label: tr('Fornitore'), value: supplierSlug, onChange: setSupplierSlug, allLabel: tr('Tutti i fornitori'), primary: true, options: supplierOptions.map((s) => ({ value: s.slug, label: s.label })) },
     { key: 'category', label: tr('Categoria'), value: category, onChange: setCategory, allLabel: tr('Tutte le categorie'), primary: true, options: CATEGORIES },
@@ -284,6 +294,9 @@ export function ModulisticaPage() {
           table={table}
           loading={!data}
           caption={tr('Documenti e CTE')}
+          bulkActions={canManage ? (rows, clear) => (
+            <Button size="sm" variant="dangerOutline" onClick={() => void handleDeleteMany(rows, clear)}><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Elimina')}</Button>
+          ) : undefined}
           empty={supplierSlug || category || (history ? reason : statusFilter) || fileTypeFilter || q.trim() ? (
             <EmptyState
               title={tr('Nessun documento con questa ricerca o questi filtri')}

@@ -12,6 +12,7 @@ import { OWN_FILTERS } from '../components/layout/TabHub';
 import { Button, choiceClass, buttonClass, DataTable, TableExport, EmptyState, FilterBar, LoadError, useDataTable, type FilterDef, cardClass } from '../components/ui';
 import { daysUntil } from '../lib/format';
 import { contractColumns, ContractEditPanel, type ContractRow } from './contracts/shared';
+import { BulkMandate } from './contracts/BulkMandate';
 import { tr } from '../i18n';
 
 /**
@@ -139,6 +140,7 @@ export function ExpiriesPage() {
           table={table}
           loading={loading}
           caption={tr('Scadenze')}
+          bulkActions={(chosen, clear) => <BulkMandate ids={chosen.map((c) => c.id)} onDone={load} clear={clear} />}
           rowActions={(c) => (
             <span className="inline-flex max-md:flex-wrap items-center justify-end gap-x-2">
               <ContactBar clientId={c.clientId} name={c.clientName} consent={consentOf(c)} phone={c.contactPhone} landline={c.contactLandline} email={c.contactEmail} />

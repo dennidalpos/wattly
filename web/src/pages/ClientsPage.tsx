@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Plus, RotateCcw, Upload, UserPlus, Users } from 'lucide-react';
+import { ChevronDown, Copy, Download, FileSpreadsheet, FileText, FileUp, Plus, RotateCcw, Trash2, Upload, UserPlus, Users } from 'lucide-react';
 import { missingIdentity } from '@shared/missing-data';
 import { validateCF, validateEmail, validatePhone, validatePIVA } from '@shared/validators';
 import { api, ApiError, can } from '../api/client';
@@ -22,6 +22,8 @@ import { Button, buttonClass, DataTable, TableExport, DateText, EmptyState, Fiel
 import { EXAMPLE } from '../lib/examples';
 import { countClients, countContracts, countSupplies } from '../lib/format';
 import { useLatest } from '../lib/useLatest';
+import { copyText } from '../lib/clipboard';
+import { runEach } from '../lib/bulk';
 import { HubHeader } from '../components/layout/TabHub';
 import { tr } from '../i18n';
 import { localDay } from '@shared/local-day';
@@ -275,6 +277,26 @@ export function ClientsPage() {
   ];
   const resetFilters = () => { setQ(''); setType(''); setAgentFilter(''); setExpiryFilter(''); };
 
+  /** Azioni sui clienti scelti con le caselle: copiare i recapiti, eliminare. */
+  const copyContacts = async (rows: ClientListRow[]) => {
+    const lines = rows.map((c) => [c.displayName, c.contactPhone || c.contactLandline || '', c.contactEmail || ''].filter(Boolean).join(' · '));
+    if (await copyText(lines.join('\n'))) toast.success(rows.length === 1 ? tr('Recapiti copiati.') : tr('Recapiti di {{n}} clienti copiati.', { n: rows.length }));
+    else toast.error(tr('Copia non riuscita: il browser non l\'ha permessa.'));
+  };
+  const removeClients = async (rows: ClientListRow[], clear: () => void) => {
+    const message = [
+      tr('Con ogni cliente vengono eliminate forniture, pratiche, note e allegati.'),
+      tr('Non si può annullare. I file degli allegati restano sul server, nella cartella degli allegati eliminati.'),
+      rows.slice(0, 8).map((c) => `• ${c.displayName}`).join('\n') + (rows.length > 8 ? `\n${tr('e altri {{n}}', { n: rows.length - 8 })}` : '')
+    ].join('\n');
+    if (!(await confirm({ title: rows.length === 1 ? tr('Eliminare {{name}}?', { name: rows[0].displayName }) : tr('Eliminare {{n}} clienti?', { n: rows.length }), message, confirmLabel: tr('Elimina'), danger: true }))) return;
+    const r = await runEach(rows, (c) => api(`/api/clients/${c.id}`, { method: 'DELETE' }), (c) => c.displayName);
+    if (r.ok) toast.success(r.ok === 1 ? tr('Cliente eliminato.') : tr('{{n}} clienti eliminati.', { n: r.ok }));
+    if (r.failed.length) toast.error(tr('Non eliminati: {{list}}', { list: r.failed.map((f) => `${f.name} (${f.message})`).join('; ') }));
+    clear();
+    await load();
+  };
+
   const handlePdfFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     // Azzera il campo così lo stesso file può essere scelto di nuovo.
@@ -427,6 +449,12 @@ export function ClientsPage() {
           table={table}
           loading={loading}
           caption={tr('Clienti')}
+          bulkActions={(rows, clear) => (
+            <>
+              <Button size="sm" onClick={() => void copyContacts(rows)}><Copy className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Copia recapiti')}</Button>
+              <Button size="sm" variant="dangerOutline" onClick={() => void removeClients(rows, clear)}><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Elimina')}</Button>
+            </>
+          )}
           empty={filtersActive ? (
             <EmptyState
               title={tr('Nessun cliente con questa ricerca o questi filtri')}

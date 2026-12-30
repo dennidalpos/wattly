@@ -3830,6 +3830,12 @@ try {
       await pick('Ripristina aspetto');
       await p.until(`${root}.theme === 'light' && ${root}.accent === 'sky' && ${root}.text === 'md' && ${root}.density === 'normal'`, 'aspetto di partenza');
       check(true, 'aspetto: colori e disposizione cambiano subito e si ripristinano');
+      // Temi e colori in più, spigoli, barra laterale e carattere: attributi su <html>, scelte salvate, ripristino
+      await pick('OLED'); await pick('Fucsia'); await pick('Nitidi'); await pick('Scura'); await pick('Monospazio');
+      await p.until(`${root}.theme === 'dark' && ${root}.variant === 'oled' && ${root}.accent === 'fuchsia' && ${root}.corners === 'sharp' && ${root}.sidebar === 'dark' && ${root}.font === 'mono'`, 'nuovi temi, colori e opzioni applicati');
+      await pick('Ripristina aspetto');
+      await p.until(`${root}.variant === 'none' && ${root}.accent === 'sky' && ${root}.corners === 'normal' && ${root}.sidebar === 'neutral' && ${root}.font === 'system'`, 'nuove opzioni ripristinate');
+      check(true, 'aspetto: temi, colori e opzioni in più si applicano e si ripristinano');
       await p.press('Escape');
 
       const width = "document.querySelector('.app-sidebar').offsetWidth";

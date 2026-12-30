@@ -123,7 +123,7 @@ export function CreditsPage() {
           count={rows.length}
           info={tr('Le librerie usate direttamente (e quelle indirette che chiedono di essere citate), con la versione installata e la licenza del pacchetto. Ognuna porta con sé altre librerie minori, elencate nei file package-lock.json del codice sorgente.')}
         />
-        <DataTable table={table} caption={tr('Librerie open source')} />
+        <DataTable table={table} caption={tr('Librerie open source')} selectable={false} />
       </section>
 
       <p className="text-xs text-muted">{tr('Grazie a chi sviluppa e mantiene queste librerie.')}</p>

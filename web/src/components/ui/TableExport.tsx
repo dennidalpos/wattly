@@ -30,11 +30,13 @@ function valueOf(text: string, value: unknown): string | number {
  * «Esporta tabella», accanto a «Colonne»: scarica le righe filtrate, tutte, con le colonne che si vedono e nello stesso ordine.
  * Le celle si leggono come sono scritte nella pagina: per un attimo si disegna, nascosto, tutto l'elenco.
  */
-export function TableExport<T, K extends string>({ table, name }: { table: DataTableState<T, K>; /** Nome dell'elenco: titolo del foglio e del file. */ name: string }) {
+export function TableExport<T, K extends string>({ table, name, only, label }: { table: DataTableState<T, K>; /** Nome dell'elenco: titolo del foglio e del file. */ name: string; /** Solo queste righe (le selezionate), invece di tutte. */ only?: T[]; label?: string }) {
   const toast = useToast();
   const [format, setFormat] = useState<'xlsx' | 'csv' | null>(null);
   const body = useRef<HTMLTableSectionElement>(null);
-  const { rows, visible, rowKey } = table;
+  const { visible, rowKey } = table;
+  const rows = only ?? table.rows;
+  const title = label ?? tr('Esporta tabella');
   useEffect(() => {
     if (!format || !body.current) return;
     const cells = [...body.current.rows].map((tr, r) => [...tr.cells].map((td, c) => valueOf(textOf(td), visible[c].sortValue?.(rows[r]))));
@@ -46,7 +48,7 @@ export function TableExport<T, K extends string>({ table, name }: { table: DataT
   if (rows.length === 0) return null;
   return (
     <>
-      <Menu label={tr('Esporta tabella')} variant="secondary" size="md" trigger={<><Download className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Esporta tabella')}</>}>
+      <Menu label={title} variant="secondary" size="md" trigger={<><Download className="w-3.5 h-3.5" aria-hidden="true" /> {title}</>}>
         <MenuItem onClick={() => setFormat('xlsx')}>{tr('Excel, righe e colonne che vedi')}</MenuItem>
         <MenuItem onClick={() => setFormat('csv')}>{tr('CSV, righe e colonne che vedi')}</MenuItem>
       </Menu>

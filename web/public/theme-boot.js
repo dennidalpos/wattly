@@ -5,8 +5,8 @@
   try {
     var saved = JSON.parse(localStorage.getItem('ui.boot') || 'null');
     if (!saved) return;
-    if (saved.system) saved['data-theme'] = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    ['data-theme', 'data-accent', 'data-density', 'data-text', 'data-width'].forEach(function (k) {
+    if (saved.system) { saved['data-theme'] = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; saved['data-variant'] = 'none'; }
+    ['data-theme', 'data-variant', 'data-accent', 'data-density', 'data-text', 'data-width', 'data-corners', 'data-sidebar', 'data-font', 'data-zebra', 'data-motion'].forEach(function (k) {
       if (typeof saved[k] === 'string') document.documentElement.setAttribute(k, saved[k]);
     });
   } catch { /* copia locale assente o illeggibile: aspetto di base */ }

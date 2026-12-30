@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react';
-import { ACCENTS, DENSITIES, TEXT_SIZES, THEMES, WIDTHS, useUiPrefs } from '../../lib/ui-prefs';
+import { ACCENTS, CORNERS, DENSITIES, FONTS, SIDEBAR_STYLES, TEXT_SIZES, THEMES, TOGGLES, WIDTHS, useUiPrefs } from '../../lib/ui-prefs';
 import { choiceClass } from '../ui';
 import { tr } from '../../i18n';
 
@@ -31,9 +31,12 @@ function Choice<T extends string>({ label, value, options, onChange, compact }: 
   );
 }
 
-/** Tema, colore, testo, righe e larghezza: gli stessi comandi in Preferenze e, con `compact`, nel menu Aspetto della barra in alto. */
+/** Tema, colore, testo, righe, larghezza, spigoli, barra laterale e carattere: gli stessi comandi in Preferenze e, con `compact`, nel menu Aspetto della barra in alto. */
 export function LookControls({ compact = false }: { compact?: boolean }) {
   const p = useUiPrefs();
+  const toggle = (label: string, on: boolean, set: (v: boolean) => void) => (
+    <Choice<'on' | 'off'> compact={compact} label={label} value={on ? 'on' : 'off'} options={TOGGLES} onChange={(v) => set(v === 'on')} />
+  );
   return (
     <>
       <Choice compact={compact} label={tr('Tema')} value={p.theme} options={THEMES} onChange={p.setTheme} />
@@ -67,6 +70,12 @@ export function LookControls({ compact = false }: { compact?: boolean }) {
       <div className={compact ? 'max-md:hidden' : undefined}>
         <Choice compact={compact} label={tr('Larghezza delle pagine')} value={p.width} options={compact ? WIDTHS.map((w) => ({ ...w, label: w.label.replace(/ \(.*\)$/, '') })) : WIDTHS} onChange={p.setWidth} />
       </div>
+      <Choice compact={compact} label={tr('Spigoli')} value={p.corners} options={CORNERS} onChange={p.setCorners} />
+      <Choice compact={compact} label={tr('Barra laterale')} value={p.sidebar} options={SIDEBAR_STYLES} onChange={p.setSidebar} />
+      <Choice compact={compact} label={tr('Carattere')} value={p.font} options={FONTS} onChange={p.setFont} />
+      {toggle(tr('Righe alternate nelle tabelle'), p.zebra, p.setZebra)}
+      {toggle(tr('Numero di riga nelle tabelle'), p.rowNumbers, p.setRowNumbers)}
+      {toggle(tr('Meno animazioni'), p.reduceMotion, p.setReduceMotion)}
     </>
   );
 }

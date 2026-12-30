@@ -94,7 +94,7 @@ export function SummaryPage() {
               <ColumnPicker cols={table.cols} /><TableExport table={table} name={tr('Riepilogo provvigioni')} />
             </>
           )} />
-        <DataTable table={table} scroll={false} caption={tr('Per agenzia, mandato e fornitore')} rowClassName={(r) => (r.level === 0 ? 'bg-slate-50' : '')}
+        <DataTable table={table} scroll={false} selectable={false} caption={tr('Per agenzia, mandato e fornitore')} rowClassName={(r) => (r.level === 0 ? 'bg-slate-50' : '')}
           empty={<EmptyState title={tr('Ancora nessuna provvigione')} description={tr('Arrivano dalle pratiche e dai mandati che inserisci.')} />} />
       </section>
     </div>

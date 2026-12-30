@@ -10,6 +10,7 @@ import { useAgentView } from '../context/AgentViewContext';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { Button, cardClass, Checkbox, DataTable, EmptyState, FilterBar, LoadError, PageSkeleton, useDataTable, useToast, type DataColumn, type FilterDef } from '../components/ui';
 import { countClients } from '../lib/format';
+import { runEach } from '../lib/bulk';
 import { acceptIssue, byKind, issueDetail, issueLabel, issueTo, type IssueGroup } from '../lib/issues';
 import { HubHeader } from '../components/layout/TabHub';
 import { tr } from '../i18n';
@@ -70,6 +71,15 @@ function LevelSection({ level, issues, wide, onAccept }: { level: (typeof LEVELS
     ...(wide ? [{ key: 'agent' as const, card: 'inline' as const, label: tr('Agente'), className: 'md:w-48 text-slate-600', sortValue: (r: ClientIssueRow) => r.agentName || '', render: (r: ClientIssueRow) => r.agentName || '—' }] : [])
   ], [wide, onAccept]);
   const table = useDataTable({ rows, columns, rowKey: (r) => r.clientId, sortPersistKey: `issues.${level.key}`, defaultSort: { key: 'client' } });
+  const toast = useToast();
+  /** «Va bene così» (o «Rimetti in elenco») per tutti i problemi dei clienti scelti. */
+  const acceptMany = async (chosen: ClientIssueRow[], clear: () => void) => {
+    const groups = chosen.flatMap((r) => r.issues);
+    const r = await runEach(groups, (g) => acceptIssue(g, !g.accepted), (g) => `${g.clientName}: ${issueLabel(g.code)}`);
+    if (r.ok) toast.success(tr('{{n}} voci aggiornate.', { n: r.ok }));
+    if (r.failed.length) toast.error(tr('Non aggiornate: {{list}}', { list: r.failed.map((f) => `${f.name} (${f.message})`).join('; ') }));
+    clear();
+  };
   const id = `sanare-${level.key}`;
   return (
     <section className={`${cardClass} overflow-hidden`}>
@@ -89,6 +99,9 @@ function LevelSection({ level, issues, wide, onAccept }: { level: (typeof LEVELS
           <DataTable
             table={table}
             caption={level.title}
+            bulkActions={(chosen, clear) => (
+              <Button size="sm" onClick={() => void acceptMany(chosen, clear)}>{chosen.every((r) => r.issues.every((g) => g.accepted)) ? tr('Rimetti in elenco') : tr('Va bene così')}</Button>
+            )}
             empty={<EmptyState title={tr('Niente da sistemare qui')} />}
           />
         </div>

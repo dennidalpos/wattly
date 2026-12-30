@@ -9,6 +9,8 @@ import { AttachCteModal } from '../../components/files/AttachCteModal';
 import { ColumnPicker } from '../../components/ui/ColumnPicker';
 import { Button, buttonClass, DataTable, DateText, Select, useDataTable, useToast, type DataColumn, cardClass } from '../../components/ui';
 import { useDownload } from '../../components/files/useDownload';
+import { useConfirm } from '../../components/ui/ConfirmDialog';
+import { runEach } from '../../lib/bulk';
 import { tr } from '../../i18n';
 
 type Row = Record<string, any>;
@@ -27,6 +29,7 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, suppl
   onChanged: () => Promise<void> | void;
 }) {
   const toast = useToast();
+  const confirm = useConfirm();
   const download = useDownload();
   const [category, setCategory] = useState('');
   const [customLabel, setCustomLabel] = useState('');
@@ -91,6 +94,19 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, suppl
     ...supplyPoints.filter((sp) => sp.id === m.supplyPointId).map(spName),
     ...contracts.filter((c) => c.id === m.contractId).map(ctName)
   ]);
+  /** Elimina più allegati scelti con le caselle, con una sola conferma. */
+  const removeMany = async (list: Row[], clear: () => void) => {
+    const message = [
+      tr('Verranno tolti dalla scheda del cliente. I file restano sul server, nella cartella degli allegati eliminati.'),
+      list.slice(0, 8).map((m) => `• ${m.originalName}`).join('\n') + (list.length > 8 ? `\n${tr('e altri {{n}}', { n: list.length - 8 })}` : '')
+    ].join('\n');
+    if (!(await confirm({ title: list.length === 1 ? tr('Eliminare questo allegato?') : tr('Eliminare {{n}} allegati?', { n: list.length }), message, confirmLabel: tr('Elimina'), danger: true }))) return;
+    const r = await runEach(list, (m) => api(`/api/media/${m.id}`, { method: 'DELETE' }), (m) => String(m.originalName));
+    if (r.ok) toast.success(r.ok === 1 ? tr('Allegato eliminato.') : tr('{{n}} allegati eliminati.', { n: r.ok }));
+    if (r.failed.length) toast.error(tr('Non eliminati: {{list}}', { list: r.failed.map((f) => `${f.name} (${f.message})`).join('; ') }));
+    clear();
+    await onChanged();
+  };
   const linkValue = (m: Row) => (m.supplyPointId ? `sp:${m.supplyPointId}` : m.contractId ? `ct:${m.contractId}` : '');
 
   const rows = useMemo(() => media.filter((m) => !catFilter || m.category === catFilter), [media, catFilter]);
@@ -161,6 +177,9 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, suppl
         <DataTable
           table={table}
           caption={tr('Allegati del cliente')}
+          bulkActions={(rows, clear) => (
+            <Button size="sm" variant="dangerOutline" onClick={() => void removeMany(rows, clear)}><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Elimina')}</Button>
+          )}
           rowActions={(m) => (
             <span className="space-x-1 whitespace-nowrap">
               <Button onClick={() => setPreview(m)} aria-label={tr('Anteprima {{originalName}}', { originalName: m.originalName })} title={tr('Anteprima / Modifica')} size="xs"><Eye className="w-3.5 h-3.5" aria-hidden="true" /></Button>

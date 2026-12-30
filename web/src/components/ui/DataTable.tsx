@@ -8,6 +8,7 @@ import { Select } from './Field';
 import { tr } from '../../i18n';
 import { useUiPrefs } from '../../lib/ui-prefs';
 import { SCROLL_BOX_TABLE } from './ScrollBox';
+import { TableExport } from './TableExport';
 
 /**
  * Tabella unica del gestionale (lotto v13, D10).
@@ -26,6 +27,8 @@ import { SCROLL_BOX_TABLE } from './ScrollBox';
  * - su schermi larghi la tabella sta in un riquadro alto quanto lo schermo, con scorrimento interno e intestazione fissa
  *   (Preferenze → "Riquadri a scorrimento"; `scroll={false}` per le tabelle piccole).
  * - tabella più larga del riquadro: la colonna delle azioni resta fissa a destra, così Modifica si raggiunge senza scorrere.
+ * - ogni riga ha la sua casella di selezione (salvo `selectable={false}`): le scelte si possono esportare ("Esporta selezionati") e, dove la pagina
+ *   passa `bulkActions`, usare per un'azione sola su più righe. Una pagina con una selezione sua (`selection`) la mantiene com'è.
  * Le chiavi `persistKey` già usate prima del lotto v13 sono state mantenute: le scelte salvate restano valide.
  */
 export interface DataColumn<T, K extends string = string> {
@@ -122,7 +125,14 @@ export function useDataTable<T, K extends string>(opts: {
   const byKey = useMemo(() => new Map(columns.map((c) => [c.key, c] as const)), [columns]);
   const visible = visibleKeys.map((k) => byKey.get(k)).filter(Boolean) as DataColumn<T, K>[];
   const sortable = columns.filter((c) => c.sortValue);
-  return { rows: sorted, visible, sortable, cols, sort, toggleSort, setSort, rowKey, hasPicker: Boolean(persistKey) };
+  // Selezione delle righe: resta in piedi solo ciò che c'è ancora (un filtro o un ricaricamento tolgono righe)
+  const [picked, setPicked] = useState<Set<RowId>>(new Set());
+  const selected = useMemo(() => {
+    if (picked.size === 0) return picked;
+    const present = new Set(sorted.map(rowKey));
+    return [...picked].every((id) => present.has(id)) ? picked : new Set([...picked].filter((id) => present.has(id)));
+  }, [picked, sorted, rowKey]);
+  return { rows: sorted, visible, sortable, cols, sort, toggleSort, setSort, rowKey, hasPicker: Boolean(persistKey), selected, setSelected: setPicked };
 }
 
 export type DataTableState<T, K extends string> = ReturnType<typeof useDataTable<T, K>>;
@@ -144,7 +154,10 @@ export function DataTable<T, K extends string>({
   table,
   loading = false,
   empty,
-  selection,
+  selection: ownSelection,
+  selectable = true,
+  bulkActions,
+  exportName,
   rowActions,
   actionsLabel = tr('Azioni'),
   rowClassName,
@@ -161,6 +174,12 @@ export function DataTable<T, K extends string>({
   /** Contenuto quando non ci sono righe (es. <EmptyState/>). */
   empty?: React.ReactNode;
   selection?: DataTableSelection<T>;
+  /** false: niente caselle di selezione (elenchi gerarchici o di sola lettura). */
+  selectable?: boolean;
+  /** Azioni sulle righe selezionate, accanto a "Esporta selezionati". `clear` toglie la selezione. */
+  bulkActions?: (rows: T[], clear: () => void) => React.ReactNode;
+  /** Nome dell'elenco nei file esportati (default: la descrizione della tabella). */
+  exportName?: string;
   rowActions?: (row: T) => React.ReactNode;
   actionsLabel?: string;
   rowClassName?: (row: T) => string;
@@ -179,12 +198,25 @@ export function DataTable<T, K extends string>({
 }) {
   const { rows: allRows, visible, sortable, sort, toggleSort, setSort, rowKey } = table;
   // Righe mostrate all'inizio e aggiunte ogni volta: gli elenchi lunghi restano veloci e scorribili
-  const { pageSize, scrollBoxes } = useUiPrefs();
+  const { pageSize, scrollBoxes, rowNumbers } = useUiPrefs();
   const [limit, setLimit] = useState(pageSize);
   useEffect(() => { setLimit(pageSize); }, [pageSize]);
   const rows = allRows.length > limit ? allRows.slice(0, limit) : allRows;
   const narrow = useIsNarrow();
   const { ref: boxRef, wide } = useOverflowsX(Boolean(rowActions) && !(cards && narrow));
+  const internal = !ownSelection && selectable && allRows.length > 0;
+  const selection: DataTableSelection<T> | undefined = ownSelection ?? (internal ? { selected: table.selected, onChange: (s) => table.setSelected(s) } : undefined);
+  const showNumbers = numbered && rowNumbers;
+  const chosen = internal ? allRows.filter((r) => table.selected.has(rowKey(r))) : [];
+  const clearChosen = () => table.setSelected(new Set());
+  const selectionBar = () => chosen.length > 0 && (
+    <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 px-3 py-2 border-b border-brand bg-white text-xs" role="region" aria-label={tr('Righe selezionate')}>
+      <span className="font-semibold text-brand-strong" role="status">{chosen.length === 1 ? tr('1 riga selezionata') : tr('{{n}} righe selezionate', { n: chosen.length })}</span>
+      <TableExport table={table} name={exportName || caption || tr('Elenco')} only={chosen} label={tr('Esporta selezionati')} />
+      {bulkActions?.(chosen, clearChosen)}
+      <Button variant="link" onClick={clearChosen} className="ml-auto px-3 py-1.5 text-slate-600">{tr('Annulla selezione')}</Button>
+    </div>
+  );
   const pinned = wide ? 'sticky right-0 border-l border-line' : '';
   const ids = rows.map(rowKey);
   const selectedVisible = selection ? ids.filter((id) => selection.selected.has(id)) : [];
@@ -202,11 +234,11 @@ export function DataTable<T, K extends string>({
     if (n.has(id)) n.delete(id); else n.add(id);
     selection.onChange(n);
   };
-  const colCount = visible.length + (selection ? 1 : 0) + (numbered ? 1 : 0) + (rowActions ? 1 : 0);
+  const colCount = visible.length + (selection ? 1 : 0) + (showNumbers ? 1 : 0) + (rowActions ? 1 : 0);
   const primary = visible.find((c) => c.primary) ?? visible[0];
 
-  const rowCls = (r: T, id: RowId) => [
-    selection?.selected.has(id) ? 'bg-sky-50/60' : 'hover:bg-slate-50',
+  const rowCls = (r: T, id: RowId, idx = 0) => [
+    selection?.selected.has(id) ? 'bg-sky-50/60' : idx % 2 === 1 ? 'zebra-row hover:bg-slate-50' : 'hover:bg-slate-50',
     onRowClick ? 'cursor-pointer focus-ring-inset' : '',
     rowClassName?.(r) ?? ''
   ].join(' ');
@@ -238,7 +270,7 @@ export function DataTable<T, K extends string>({
                 <label className={CHECK_AREA}><input type="checkbox" checked={allSelected} onChange={toggleAll} disabled={ids.length === 0} aria-label={tr('Seleziona tutte le righe visualizzate')} className="cursor-pointer" /></label>
               </th>
             )}
-            {numbered && (
+            {showNumbers && (
               <th className="pl-3 pr-1.5 py-2.5 w-8 text-right font-medium text-muted tabular-nums" aria-label={tr('Numero riga')}>#</th>
             )}
             {visible.map((c) =>
@@ -263,13 +295,13 @@ export function DataTable<T, K extends string>({
           ) : rows.map((r, idx) => {
             const id = rowKey(r);
             return (
-              <tr key={id} className={`align-top ${rowCls(r, id)}`} onClick={clickRow(r)} {...rowKeyProps(r)}>
+              <tr key={id} className={`align-top ${rowCls(r, id, idx)}`} onClick={clickRow(r)} {...rowKeyProps(r)}>
                 {selection && (
                   <td className="pl-3 pr-1 py-2">
                     <label className={CHECK_AREA}><input type="checkbox" checked={selection.selected.has(id)} onChange={() => toggleOne(id)} aria-label={selection.label?.(r) ?? tr('Seleziona la riga')} className="cursor-pointer" /></label>
                   </td>
                 )}
-                {numbered && (
+                {showNumbers && (
                   <td className="pl-3 pr-1.5 py-2 text-right font-mono text-[11px] text-muted tabular-nums select-none">{idx + 1}</td>
                 )}
                 {visible.map((c) => <td key={c.key} className={`px-3 py-2 ${ALIGN[c.align || 'left']} ${c.className || ''}`}>{c.render(r)}</td>)}
@@ -290,7 +322,7 @@ export function DataTable<T, K extends string>({
     </div>
   );
 
-  if (!cards || !narrow) return <div className={className}>{tableView()}{moreBar()}</div>;
+  if (!cards || !narrow) return <div className={className}>{selectionBar()}{tableView()}{moreBar()}</div>;
 
   const cardView = () => (
     <div className="divide-y divide-line text-xs" role="list" aria-label={caption}>
@@ -312,10 +344,10 @@ export function DataTable<T, K extends string>({
             const plain = (c: DataColumn<T, K>) => <React.Fragment key={c.key}><span className="sr-only">{c.label}: </span>{c.render(r)}</React.Fragment>;
             const rest = at(undefined);
             return (
-              <div key={id} role="listitem" className={`p-3 space-y-2 ${rowCls(r, id)}`} onClick={clickRow(r)} {...rowKeyProps(r)}>
+              <div key={id} role="listitem" className={`p-3 space-y-2 ${rowCls(r, id, idx)}`} onClick={clickRow(r)} {...rowKeyProps(r)}>
                 <div className="flex items-start gap-2">
                   {selection && <input type="checkbox" checked={selection.selected.has(id)} onChange={() => toggleOne(id)} aria-label={selection.label?.(r) ?? tr('Seleziona la riga')} className="mt-0.5 cursor-pointer" />}
-                  {numbered && <span className="shrink-0 font-mono text-[11px] text-muted tabular-nums pt-0.5">#{idx + 1}</span>}
+                  {numbered && rowNumbers && <span className="shrink-0 font-mono text-[11px] text-muted tabular-nums pt-0.5">#{idx + 1}</span>}
                   <div className="flex-1 min-w-0 text-sm">{primary?.render(r)}</div>
                   {at('aside').map((c) => <div key={c.key} className="shrink-0 text-right">{plain(c)}</div>)}
                 </div>
@@ -364,6 +396,7 @@ export function DataTable<T, K extends string>({
 
   return (
     <div className={className}>
+      {selectionBar()}
       {!loading && rows.length > 1 && sortOptions.length > 1 && sortBar()}
       {cardView()}
       {moreBar()}
