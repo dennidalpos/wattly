@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Download, Eye, RotateCcw, Save } from 'lucide-react';
 import { missingPda } from '@shared/missing-data';
-import { api, baseHeaders, request } from '../api/client';
+import { api, baseHeaders, request, saveAs } from '../api/client';
 import { SupplierLogo } from '../components/suppliers/SupplierLogo';
 import { FilePreview } from '../components/files/FilePreview';
 import { useConfirmMissing } from '../components/records/useConfirmMissing';
@@ -263,16 +263,13 @@ export function PdaPage() {
       if (action === 'preview') {
         setPreview({ url, name: fileName });
       } else {
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = fileName;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
+        saveAs(url, fileName);
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
       }
-      if (action === 'download') markSaved(overrides);
-      toast.success(action === 'preview' ? tr('Anteprima aperta.') : tr('PDA scaricata.'));
+      if (action === 'download') {
+        markSaved(overrides);
+        toast.success(tr('PDA scaricata.'));
+      }
     } catch (e) {
       toast.error(tr('PDA non compilata: {{message}}', { message: (e as Error).message }));
     } finally {

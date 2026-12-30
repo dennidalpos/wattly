@@ -46,6 +46,7 @@ const steps = [
   { name: 'Moduli: eliminazione con i dati', args: ['tests/module_remove_e2e.mjs'], expect: 'ELIMINAZIONE DEL MODULO E2E: TUTTO OK' },
   { name: 'Modulo del portale tolto: nessuna pagina lo nomina', args: ['tests/no_portal_e2e.mjs'], expect: 'SENZA PORTALE E2E: TUTTO OK' },
   { name: 'Documenti e PDA superati: solo nello Storico', args: ['tests/superseded_documents_e2e.mjs'], expect: 'DOCUMENTI SUPERATI E2E: TUTTO OK' },
+  { name: 'Anteprima dei documenti, accesso, velo e console', args: ['tests/viewer_look_e2e.mjs'], expect: 'ANTEPRIMA E ASPETTO E2E: TUTTO OK' },
   { name: 'Interfaccia nel browser', args: ['tests/ui_e2e.mjs'], expect: 'INTERFACCIA E2E: TUTTO OK' }
 ];
 

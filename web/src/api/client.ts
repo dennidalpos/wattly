@@ -120,6 +120,16 @@ export async function api<T = unknown>(url: string, options: RequestInit = {}): 
   return res as unknown as T;
 }
 
+/** Fa salvare al browser un indirizzo, anche `blob:`, con il nome indicato. */
+export function saveAs(url: string, filename: string): void {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
 /** Scarica la risposta come file; restituisce le intestazioni, per chi ci legge altro. */
 export async function apiDownloadBlob(url: string, options: RequestInit = {}, defaultFilename = 'download.bin'): Promise<Headers> {
   const isFormData = options.body instanceof FormData;
@@ -135,12 +145,9 @@ export async function apiDownloadBlob(url: string, options: RequestInit = {}, de
   // `filename*` porta il nome completo di accenti; `filename` può avere "?" al loro posto
   const m = disp.match(/filename\*=UTF-8''([^;]+)/i) || disp.match(/filename="?([^";]+)"?/i);
   const filename = m ? decodeURIComponent(m[1]) : defaultFilename;
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  const saved = URL.createObjectURL(blob);
+  saveAs(saved, filename);
+  setTimeout(() => URL.revokeObjectURL(saved), 1000);
   return res.headers;
 }
 
