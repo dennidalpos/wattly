@@ -44,7 +44,8 @@ type Col = 'agency' | 'mandate' | 'agent' | 'supplier' | 'offer' | 'level' | 'cl
 
 /** Voci dei piani scritti a mano: qui e nello spazio di un'affiliazione. L'agente serve a chi vede i mandati di tutti. */
 export const manualPlanColumns = (canAll: boolean): DataColumn<ManualPlan, Col>[] => [
-  { key: 'agency', label: tr('Agenzia'), sortValue: (p) => agencyText({ affiliation: p.affiliation, label: p.mandateLabel }), render: (p) => agencyText({ affiliation: p.affiliation, label: p.mandateLabel }) },
+  // Nascosta all'inizio: il nome del mandato dice già l'agenzia, e a 1280 px copriva la validità
+  { key: 'agency', label: tr('Agenzia'), defaultVisible: false, sortValue: (p) => agencyText({ affiliation: p.affiliation, label: p.mandateLabel }), render: (p) => agencyText({ affiliation: p.affiliation, label: p.mandateLabel }) },
   { key: 'mandate', label: tr('Mandato'), sortValue: (p) => mandateName(p.mandateLabel, p.mandateCode), render: (p) => mandateName(p.mandateLabel, p.mandateCode) },
   { key: 'agent', label: tr('Agente'), defaultVisible: canAll, sortValue: (p) => p.userName || '', render: (p) => p.userName || '—' },
   { key: 'supplier', label: tr('Fornitore'), required: true, primary: true, className: 'font-semibold', sortValue: (p) => p.supplierName, render: (p) => <span className="font-semibold">{p.supplierName}</span> },

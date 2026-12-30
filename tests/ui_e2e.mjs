@@ -1979,6 +1979,72 @@ try {
       check(p.errors.length === 0, 'selezione: nessun errore JavaScript', p.errors[0]);
     }),
 
+    group('Azioni in blocco', async () => {
+      const B = session(srv.base, 'UiTest/1.0');
+      await B.login('admin', PASSWORD);
+      const p = await browser.newPage({ width: 1280, height: 900 });
+      await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: CONTROL });
+      await p.signIn(srv.base, 'admin', PASSWORD);
+      const bar = `document.querySelector('[role=region][aria-label="Righe selezionate"]')`;
+      const pick = async (text) => {
+        const row = `[...document.querySelectorAll('main tbody tr')].find((r) => r.textContent.includes('${text}'))`;
+        await p.until(`!!${row}`, `riga ${text}`);
+        await p.eval(`${row}.querySelector('input[type=checkbox]').click()`);
+      };
+      const press = (name) => p.eval(`[...${bar}.querySelectorAll('button')].find((b) => b.textContent.trim() === '${name}').click()`);
+      const confirm = async () => {
+        await p.until("!!document.querySelector('dialog[open]')", 'conferma');
+        await p.click('button', await p.eval("[...document.querySelectorAll('dialog[open] button')].at(-1).textContent.trim()"));
+        await p.until("!document.querySelector('dialog[open]')", 'conferma chiusa');
+      };
+      const client = (await B.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'BLOCCO', nome: 'PROVA' })).body.client;
+      // Scadenze: collega solo le pratiche scelte
+      const { mandate } = (await B.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: suppliers[0].id })).body;
+      const deals = [];
+      for (const code of ['BLOCCO-1', 'BLOCCO-2', 'BLOCCO-3']) {
+        deals.push((await B.call('POST', '/api/contracts', { clientId: client.id, supplierId: suppliers[0].id, commodity: 'LUCE', status: 'ATTIVO', crmContractCode: code, signDate: localDay(-300), activationDate: localDay(-280), expiryDate: localDay(20 + deals.length) })).body.contract.id);
+      }
+      const linked = async () => { const all = (await B.call('GET', '/api/contracts?onlySchedule=1')).body.contracts; return deals.map((id) => all.find((x) => x.id === id).mandateId ?? null); };
+      const start = await linked();
+      await p.goto(`${srv.base}/pratiche/scadenze`);
+      await p.until("document.querySelectorAll('main tbody input[type=checkbox]').length > 2", 'scadenze');
+      await p.fill('Cerca', 'BLOCCO').catch(() => {});
+      const chooseTwo = () => p.eval("[...document.querySelectorAll('main tbody tr')].filter((r) => r.textContent.includes('BLOCCO PROVA')).slice(0, 2).forEach((r) => r.querySelector('input[type=checkbox]').click())");
+      await p.until("[...document.querySelectorAll('main tbody tr')].filter((r) => r.textContent.includes('BLOCCO PROVA')).length === 3", 'tre pratiche in scadenza');
+      await chooseTwo();
+      await p.until(`${bar}?.innerText.includes('2 righe selezionate') && !!${bar}.querySelector('option[value="${mandate.id}"]')`, 'due pratiche scelte');
+      await p.choose('Mandato a cui collegare', String(mandate.id));
+      await press('Collega al mandato');
+      await confirm();
+      await p.until(`!${bar}`, 'collegamento concluso');
+      const after = await linked();
+      check(after.filter((m) => m === mandate.id).length === 2 + start.filter((m) => m === mandate.id).length, 'scadenze in blocco: collegate solo le due scelte', JSON.stringify([start, after]));
+      // Eliminazioni con un errore a metà: si toglie il resto e il messaggio dice quale file è rimasto
+      const partial = async (label, names, failing, there) => {
+        await p.eval(`window.__fail = new RegExp('DELETE .*/${failing}$'); true`);
+        for (const n of names) await pick(n);
+        await p.until(`${bar}?.innerText.includes('2 righe selezionate')`, `${label}: due scelti`);
+        await press('Elimina');
+        await confirm();
+        await p.until(`!${bar} && __t.text().includes('Errore di prova')`, `${label}: esito`);
+        const left = await there();
+        check(left.includes(names[0]) && !left.includes(names[1]) && await p.eval(`__t.text().includes('${names[0]} (Errore di prova)')`), `${label}: un errore non ferma gli altri e viene detto`, JSON.stringify(left));
+      };
+      const files = ['blocco-uno.csv', 'blocco-due.csv'];
+      const docs = [];
+      for (const name of files) {
+        const form = new FormData();
+        for (const [k, v] of Object.entries({ supplierSlug: 'generale', supplierLabel: 'Generale', category: 'CTE' })) form.append(k, v);
+        form.append('file', new Blob([name]), name);
+        docs.push((await B.call('POST', '/api/modulistica/upload', form)).body.id);
+      }
+      await p.goto(`${srv.base}/offerte`);
+      await p.fill('Cerca nei documenti', 'blocco-');
+      await partial('documenti in blocco', files, docs[0], async () => JSON.stringify((await B.call('GET', '/api/modulistica')).body));
+      await B.call('DELETE', `/api/modulistica/${docs[0]}`);
+      check(p.errors.length === 0, 'azioni in blocco: nessun errore JavaScript', p.errors[0]);
+    }),
+
     group('Da completare', async () => {
       const p = await browser.newPage({ width: 1280, height: 900 });
       // Utente suo: i filtri si ricordano, e altri gruppi aprono la stessa pagina
