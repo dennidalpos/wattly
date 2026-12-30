@@ -14,6 +14,7 @@ import { DATA_DIR, MODULES_DIR, sqlite } from '../../db/connection.js';
 import { HttpError } from '../../middleware/auth.js';
 import { activeModules } from '../../plugins/index.js';
 import { moduleRows, newer, scanModules } from '../../plugins/loader.js';
+import { freePath, isLeftover } from '../files/folder-cleanup.js';
 import { moduleTree, runBackup } from '../system/backup.js';
 import { applyContent, type Choices, type HashCache, type Outcome, type Placer } from './module-apply.js';
 import { type BothTotals, changeTogether, exists, type Note, removeTemp, settleBefore, tempPath, tryOut, unsettled } from './module-change.js';
@@ -194,22 +195,15 @@ function agentsOf(content: ModuleContent): AgentInFile[] {
   for (const acc of content.accesso?.accounts ?? []) if (acc.agent) add(acc.agent, 'accounts');
   return [...out.values()];
 }
-/** Abbinamento proposto: prima per email, poi per nome completo univoco (case-insensitive). */
-function proposedAgents(content: ModuleContent): Map<string, number> {
-  const allUsers = activeUsers();
-  const byEmail = new Map(allUsers.flatMap((u) => (u.email ? [[u.email.trim().toLowerCase(), u.id]] : [])));
-  const byName = new Map<string, number[]>();
-  for (const u of allUsers) {
-    const n = u.name.trim().toLowerCase();
-    if (n) byName.set(n, [...(byName.get(n) ?? []), u.id]);
-  }
+/** Abbinamento proposto: chi ha la stessa email, poi chi ha lo stesso nome se è di uno solo sia qui sia nel file. Chi importa lo vede e lo conferma. */
+export function proposedAgents(content: ModuleContent): Map<string, number> {
+  const users = activeUsers();
+  const agents = agentsOf(content);
+  const same = (a: string | null, b: string | null) => Boolean(a?.trim()) && a!.trim().toLowerCase() === b?.trim().toLowerCase();
   const out = new Map<string, number>();
-  for (const a of agentsOf(content)) {
-    const emailId = byEmail.get(a.email?.trim().toLowerCase() ?? '');
-    const nameMatches = byName.get(a.name?.trim().toLowerCase() ?? '') ?? [];
-    const id = emailId ?? (nameMatches.length === 1 ? nameMatches[0] : undefined);
-    if (id !== undefined && ![...out.values()].includes(id)) out.set(a.key, id);
-  }
+  const propose = (key: string, found: typeof users) => { if (found.length === 1 && !out.has(key) && ![...out.values()].includes(found[0].id)) out.set(key, found[0].id); };
+  for (const a of agents) propose(a.key, users.filter((u) => same(u.email, a.email)));
+  for (const a of agents) if (agents.filter((x) => same(x.name, a.name)).length === 1) propose(a.key, users.filter((u) => same(u.name, a.name)));
   return out;
 }
 
@@ -294,51 +288,26 @@ function write(s: Session, choices: Choices, seen: ImportPreview): void {
   }
 }
 
-/** I file che servono si preparano nell'alberatura canonica di `modulistica/` o `portale/` e si spostano uno a uno (mai `importati_<hash>`). */
-function placerOf(s: Session, note: Note): Placer {
+/** I file che servono si preparano nella cartella provvisoria, ognuno con il percorso che avrà in `modulistica/` o `portale/`, e poi si spostano uno a uno. */
+export function placerOf(s: Pick<Session, 'code' | 'dir'>, note: Note): Placer {
   const placed = new Map<string, string>();
-  const usedTargets = new Set<string>();
-  let replacedIdx = 0;
+  const taken = new Set<string>();
   return {
     place(entry, base, name, subdirs = []) {
-      const folderRel = subdirs.join('/');
-      const key = `${base}|${folderRel}|${entry}|${name.toLowerCase()}`;
+      const key = [base, ...subdirs, entry, name].join('|').toLowerCase();
       const known = placed.get(key);
       if (known) return known;
-      const ext = path.extname(name);
-      const stem = name.slice(0, name.length - ext.length) || 'file';
-      let targetName = name;
-      let stored = [...subdirs, targetName].join('/');
-      for (let i = 2; usedTargets.has(`${base}|${stored.toLowerCase()}`) || (exists(path.join(DATA_DIR, base, ...stored.split('/'))) && !note.moves.some((m) => m.to === path.join(base, ...stored.split('/')))); i++) {
-        // Se il file già sul disco ha lo stesso identico contenuto non serve duplicarlo
-        const existingFull = path.join(DATA_DIR, base, ...stored.split('/'));
-        const fromFull = path.join(s.dir, ...entry.split('/'));
-        if (!usedTargets.has(`${base}|${stored.toLowerCase()}`) && exists(existingFull)) {
-          try {
-            if (fs.statSync(existingFull).size === fs.statSync(fromFull).size && fs.readFileSync(existingFull).equals(fs.readFileSync(fromFull))) {
-              placed.set(key, stored);
-              usedTargets.add(`${base}|${stored.toLowerCase()}`);
-              return stored;
-            }
-          } catch { /* si genera un nome distinto */ }
-        }
-        targetName = `${stem}_${i}${ext}`;
-        stored = [...subdirs, targetName].join('/');
-      }
-      usedTargets.add(`${base}|${stored.toLowerCase()}`);
-      const stagedRel = tempPath(s.code, base, ...subdirs, targetName);
-      const stagedFull = path.join(DATA_DIR, stagedRel);
-      fs.mkdirSync(path.dirname(stagedFull), { recursive: true });
       const from = path.join(s.dir, ...entry.split('/'));
-      try { fs.linkSync(from, stagedFull); } catch { fs.copyFileSync(from, stagedFull); }
-      const destRel = path.join(base, ...subdirs, targetName);
-      const destFull = path.join(DATA_DIR, destRel);
-      if (exists(destFull)) {
-        const backupRel = tempPath(s.code, 'sostituiti', String(++replacedIdx));
-        note.moves.push({ from: destRel, to: backupRel });
-      }
-      note.moves.push({ from: stagedRel, to: destRel });
+      const at = (rel: string) => path.join(base, ...rel.split('/'));
+      const stored = freePath(subdirs, name, (rel) => !taken.has(at(rel).toLowerCase()) && (!exists(path.join(DATA_DIR, at(rel))) || isLeftover(base, rel, from)));
+      taken.add(at(stored).toLowerCase());
       placed.set(key, stored);
+      if (exists(path.join(DATA_DIR, at(stored)))) return stored;
+      const staged = tempPath(s.code, at(stored));
+      fs.mkdirSync(path.dirname(path.join(DATA_DIR, staged)), { recursive: true });
+      // Un secondo nome, non uno spostamento: se la scrittura non riesce il riepilogo resta buono e si può riprovare
+      try { fs.linkSync(from, path.join(DATA_DIR, staged)); } catch { fs.copyFileSync(from, path.join(DATA_DIR, staged)); } // non tutti i dischi hanno i nomi doppi
+      note.moves.push({ from: staged, to: at(stored) });
       return stored;
     },
     drop(at) { const rel = path.relative(DATA_DIR, at); if (!note.drop.includes(rel)) note.drop.push(rel); }

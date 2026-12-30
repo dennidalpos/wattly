@@ -12,6 +12,7 @@ import { dayOrNull } from '../services/documents/form-dates.js';
 import { documentFilter, documentOrigin, scopeOf } from '../services/clients/data-scope.js';
 import { assertDocumentVisible, assertSupplierVisible, availableDocument, visibleDocument } from '../services/modules/module-scope.js';
 import { DOCUMENT_EXTS, fileInside, safeBase } from '../services/files/stored-files.js';
+import { usesOf } from '../services/files/folder-cleanup.js';
 import { dropThumbnails, hasThumbnail, thumbnail } from '../services/files/thumbnails.js';
 import { localDayOf } from '../../../shared/src/local-day.js';
 
@@ -298,9 +299,8 @@ modulisticaRouter.delete('/:id', requirePermission('modulistica.manage'), (req, 
   assertDocumentVisible(id);
 
   const resolved = resolveModulisticaPath(row.local_path);
-  if (resolved && fs.existsSync(resolved)) {
-    fs.unlinkSync(resolved);
-  }
+  // Un'importazione può aver dato lo stesso file a due documenti: lo toglie l'ultimo
+  if (resolved && usesOf('modulistica', row.local_path!) <= 1) fs.unlinkSync(resolved);
   dropThumbnails(id);
   sqlite.prepare('DELETE FROM modulistica_items WHERE id = ?').run(id);
   res.json({ ok: true });

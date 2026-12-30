@@ -215,7 +215,7 @@ async function together() {
     // Copia di sicurezza con la cartella dei moduli
     await A.call('PUT', '/api/settings', { backupDir: BACKUP });
     const backup = await A.call('POST', '/api/io/backup/run');
-    check(backup.body.ok && ['modulo.json', 'index.js', 'altro.js'].every((f) => fs.existsSync(path.join(BACKUP, 'file', 'moduli', 'uno', f))), 'copia di sicurezza: ci sono i moduli', JSON.stringify(backup.body));
+    check(backup.body.ok && ['modulo.json', 'index.js', 'altro.js'].every((f) => { const saved = path.join(backup.body.dir, backup.body.backupFolder, 'moduli', 'uno', f); return fs.existsSync(saved) && fs.readFileSync(saved).equals(fs.readFileSync(path.join(DATA, 'moduli', 'uno', f))); }), 'copia di sicurezza: ci sono i moduli', JSON.stringify(backup.body));
 
     // «due» aggiornato, «uno» spento
     DUE.suppliers[0].rules = { ...base, maxAgeYears: 77, requireStampForBusiness: true, maxBillAgeMonths: 6, requireColorId: true, sources: source('2026-06-06') };

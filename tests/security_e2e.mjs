@@ -120,6 +120,20 @@ try {
   const strays = fs.readdirSync(DATA, { recursive: true }).map(String).filter((f) => f.endsWith('fuori.pdf') && !f.startsWith('modulistica'));
   check(slug.status < 500 && strays.length === 0, 'modulistica: nessun file fuori dalla sua cartella', strays.join());
 
+  // Due documenti sullo stesso file (li può creare un'importazione): eliminarne uno non lo toglie all'altro
+  {
+    const pair = new DatabaseSync(path.join(DATA, 'wattly.db'));
+    pair.exec('PRAGMA busy_timeout = 5000');
+    const first = pair.prepare("SELECT id, local_path AS p FROM modulistica_items WHERE file_name = 'fuori.pdf'").get();
+    const twin = Number(pair.prepare("INSERT INTO modulistica_items (supplier_label, folder_path, file_name, category, is_local, local_path, synced_at) VALUES ('x', '', 'gemello.pdf', 'CTE', 1, ?, 'x')").run(first.p).lastInsertRowid);
+    pair.close();
+    const shared = path.join(DATA, 'modulistica', first.p);
+    await A.call('DELETE', `/api/modulistica/${first.id}`);
+    const still = fs.existsSync(shared);
+    await A.call('DELETE', `/api/modulistica/${twin}`);
+    check(still && !fs.existsSync(shared), 'documento eliminato: il file resta finché lo usa un altro, poi va via', `${still} ${fs.existsSync(shared)}`);
+  }
+
   // Indirizzi già presenti: solo quelli dei propri clienti
   await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'RISERVATO', nome: 'UNO', residenzaVia: 'VIA RISERVATA', residenzaCiv: '9', residenzaComune: 'MANTOVA', residenzaProv: 'MN' });
   const savedFor = async (who) => (await who.call('GET', '/api/map/saved?q=VIA%20RISERV')).body.suggestions.length;

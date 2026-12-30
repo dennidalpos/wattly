@@ -13,7 +13,7 @@ import { MODULISTICA_DIR, PORTAL_FILES_DIR, sqlite } from '../../db/connection.j
 import { isWebAddress } from '../../../../shared/src/validators.js';
 import { computeOfferStatus } from '../documents/offer-status.js';
 import { fileInside, PORTAL_DOCUMENT_EXTS } from '../files/stored-files.js';
-import { cleanFileName, docSubdirs, planFileName, planSubdirs } from '../files/folder-cleanup.js';
+import { type Archive, cleanFileName, docSubdirs, planFileName, planSubdirs, usesOf } from '../files/folder-cleanup.js';
 import { freeSlug, TO_COMPLETE } from '../portals/module-portals.js';
 import { getAccount, LINK_ONLY, loginSite, type PortalRow } from '../portals/portal-accounts.js';
 import { scheduleOf } from '../portals/portal-schedule.js';
@@ -267,7 +267,7 @@ export function applyContent(moduleName: string, file: ModuleFile, content: Modu
   // ---- Documenti ----
 
   interface Doc { id: number; portal_id: number | null; supplier_slug: string | null; folder_path: string; file_name: string; local_path: string | null; remote_file_id: string | null }
-  const gone: Array<[string, string]> = [];
+  const gone: Array<[Archive, string]> = [];
   const documenti = wanted('documenti');
   if (documenti) applyDocuments(documenti.documents);
 
@@ -411,9 +411,8 @@ export function applyContent(moduleName: string, file: ModuleFile, content: Modu
 
   // I file sostituiti si tolgono solo se nessuna riga li usa ancora
   for (const [base, stored] of gone) {
-    const [folder, query] = base === 'modulistica' ? [MODULISTICA_DIR, 'SELECT 1 FROM modulistica_items WHERE local_path = ?'] : [PORTAL_FILES_DIR, 'SELECT 1 FROM commission_plans WHERE pdf_path = ?'];
-    const at = fileInside(folder, stored);
-    if (at && !sqlite.prepare(query).get(stored)) placer.drop(at);
+    const at = fileInside(base === 'modulistica' ? MODULISTICA_DIR : PORTAL_FILES_DIR, stored);
+    if (at && !usesOf(base, stored)) placer.drop(at);
   }
   outcome.left = [...why].map(([reason, x]) => ({ why: reason, n: x.n, names: [...x.names].filter(Boolean) }));
   return outcome;

@@ -355,21 +355,12 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
   const mandate = o.mandateId ? resolveContractMandate(o.mandateId, o.agentId) : null;
   const suppliers = sqlite.prepare('SELECT id, name FROM suppliers').all() as Array<{ id: number; name: string }>;
 
-  // Mappa utenti attivi per assegnazione riga per riga tramite colonna Agente (solo se autorizzati)
-  const activeUsersByKey = new Map<string, number>();
+  // Colonna Agente, solo per chi può assegnare ad altri: nome utente, email o nome di una sola persona attiva
+  const agentIds = new Map<string, Set<number>>();
   if (o.canAssignAny) {
-    const usersList = sqlite.prepare('SELECT id, full_name, username, email FROM users WHERE active = 1').all() as Array<{ id: number; full_name: string; username: string | null; email: string | null }>;
-    const uniqueInsert = (raw: string | null, id: number, taken: Map<string, number[]>) => {
-      const k = raw ? raw.trim().toLowerCase() : '';
-      if (k) taken.set(k, [...(taken.get(k) ?? []), id]);
-    };
-    const taken = new Map<string, number[]>();
-    for (const u of usersList) {
-      uniqueInsert(u.username, u.id, taken);
-      uniqueInsert(u.email, u.id, taken);
-      uniqueInsert(u.full_name, u.id, taken);
+    for (const u of sqlite.prepare('SELECT id, full_name, username, email FROM users WHERE active = 1').all() as Array<{ id: number; full_name: string; username: string | null; email: string | null }>) {
+      for (const k of [u.username, u.email, u.full_name]) if (k?.trim()) agentIds.set(k.trim().toLowerCase(), (agentIds.get(k.trim().toLowerCase()) ?? new Set()).add(u.id));
     }
-    for (const [k, ids] of taken) if (ids.length === 1) activeUsersByKey.set(k, ids[0]);
   }
 
   const get = (r: string[], k: string) => filled(m[k] === undefined ? '' : r[m[k]]);
@@ -431,8 +422,8 @@ export function importTable(table: ParsedTable, o: ImportOptions): ImportSummary
       let rowAgentId = o.agentId;
       const rawAgent = get(r, 'agentName');
       if (o.canAssignAny && rawAgent) {
-        const foundAgent = activeUsersByKey.get(rawAgent.trim().toLowerCase());
-        if (foundAgent !== undefined) rowAgentId = foundAgent;
+        const found = agentIds.get(rawAgent.trim().toLowerCase());
+        if (found?.size === 1) [rowAgentId] = found;
         else warnings.push(`Agente «${rawAgent}» non trovato: assegnato all'agente predefinito`);
       }
       const { createdByKey, uncoded, usedNames, usedWords } = portfolioOf(rowAgentId);
