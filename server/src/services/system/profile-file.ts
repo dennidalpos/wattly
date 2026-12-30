@@ -32,7 +32,9 @@ export const removeQuietly = (p: string) => fs.promises.rm(p, { recursive: true,
 const ADMIN_COLS = ['notes'];
 export const PROFILE_USER_COLS = [
   'username', 'email', 'full_name', 'nome', 'cognome', 'ragione_sociale', 'codice_fiscale', 'vat_number', 'pec', 'phone', 'cellulare', 'birth_date', 'birth_place', 'birth_prov',
-  'indirizzo_via', 'indirizzo_civ', 'indirizzo_cap', 'indirizzo_comune', 'indirizzo_prov', 'iban', 'enasarco', 'own_clients', ...ADMIN_COLS
+  'indirizzo_via', 'indirizzo_civ', 'indirizzo_cap', 'indirizzo_comune', 'indirizzo_prov', 'iban', 'enasarco', 'own_clients',
+  'agent_figure', 'subject_type', 'has_vat', 'tax_regime', 'sdi', 'ateco', 'mandate_scope', 'rea_number', 'rea_prov', 'scia_date', 'has_collaborators',
+  'legal_form', 'legal_rep', 'company_kind', 'incarico_date', 'badge_number', 'badge_expiry', 'incaricato_mode', 'work_methods_json', ...ADMIN_COLS
 ];
 
 /** Colonne che si possono portare da un database all'altro: senza l'id e senza i riferimenti ad altre righe, che qui sarebbero di qualcun altro. */

@@ -12,6 +12,7 @@ import { useFreshData } from '../lib/useFreshData';
 import { usePortal } from '../context/PortalContext';
 import { tr } from '../i18n';
 import { channelLabel } from '../components/records/StatusBadge';
+import { AgentProfileFields, profileApiToForm, profileFormToApi, type AgentProfileFormValue } from '../components/records/AgentProfileFields';
 
 /**
  * Utenti, ruoli e permessi (Fase 32).
@@ -35,6 +36,12 @@ interface UserRow {
   birthDate: string | null; birthPlace: string | null; birthProv: string | null;
   indirizzoVia: string | null; indirizzoCiv: string | null; indirizzoCap: string | null; indirizzoComune: string | null; indirizzoProv: string | null;
   iban: string | null; enasarco: string | null; notes: string | null;
+  agentFigure?: string | null; subjectType?: string | null; hasVat?: boolean | null; taxRegime?: string | null;
+  sdi?: string | null; ateco?: string | null; mandateScope?: string | null; reaNumber?: string | null;
+  reaProv?: string | null; sciaDate?: string | null; hasCollaborators?: boolean | null; legalForm?: string | null;
+  legalRep?: string | null; companyKind?: string | null; incaricoDate?: string | null; badgeNumber?: string | null;
+  badgeExpiry?: string | null; incaricatoMode?: string | null; workMethods?: string[];
+  missingFields?: string[];
   ownClients: boolean;
   active: boolean;
   mustChangePassword: boolean;
@@ -51,13 +58,7 @@ interface RoleRow { id: number; slug: string; name: string; description: string 
 
 type UserCol = 'user' | 'role' | 'codes' | 'portfolio' | 'portal' | 'status' | 'actions';
 
-const PROFILE_KEYS = [
-  'nome', 'cognome', 'ragioneSociale', 'codiceFiscale', 'vatNumber', 'email', 'pec', 'phone', 'cellulare',
-  'birthDate', 'birthPlace', 'birthProv', 'indirizzoVia', 'indirizzoCiv', 'indirizzoCap', 'indirizzoComune', 'indirizzoProv',
-  'iban', 'enasarco', 'notes'
-] as const;
-type ProfileKey = (typeof PROFILE_KEYS)[number];
-type UserForm = Record<ProfileKey, string> & { username: string; roleId: string; password: string; ownClients: boolean };
+type UserForm = AgentProfileFormValue & { notes: string; username: string; roleId: string; password: string; ownClients: boolean };
 
 function tempPassword(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
@@ -65,9 +66,14 @@ function tempPassword(): string {
 }
 
 function formOf(u: UserRow | null, defaultRoleId: string): UserForm {
-  const f = { username: u?.username || '', roleId: u?.roleId ? String(u.roleId) : defaultRoleId, password: u ? '' : tempPassword(), ownClients: u ? u.ownClients : defaultRoleId !== '' } as UserForm;
-  for (const k of PROFILE_KEYS) f[k] = (u?.[k] as string | null) || '';
-  return f;
+  return {
+    ...profileApiToForm((u ?? {}) as unknown as Record<string, unknown>),
+    notes: u?.notes || '',
+    username: u?.username || '',
+    roleId: u?.roleId ? String(u.roleId) : defaultRoleId,
+    password: u ? '' : tempPassword(),
+    ownClients: u ? u.ownClients : defaultRoleId !== ''
+  };
 }
 
 /** Pannello di creazione/modifica di un utente. */
@@ -91,8 +97,13 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); setErr(null);
-    const body: Record<string, unknown> = { username: f.username, roleId: Number(f.roleId), ownClients: f.ownClients };
-    for (const k of PROFILE_KEYS) body[k] = f[k];
+    const body: Record<string, unknown> = {
+      ...profileFormToApi(f),
+      notes: f.notes,
+      username: f.username,
+      roleId: Number(f.roleId),
+      ownClients: f.ownClients
+    };
     if (!user) body.password = f.password;
     try {
       await api(user ? `/api/users/${user.id}` : '/api/users', { method: user ? 'PATCH' : 'POST', body: JSON.stringify(body) });
@@ -103,10 +114,6 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
       setErr({ field, text: (e2 as Error).message });
     } finally { setBusy(false); }
   };
-
-  const txt = (k: ProfileKey, label: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}, className = '') => (
-    <Field label={label} error={errOf(k)} className={className}><Input value={f[k]} onChange={set(k)} {...extra} /></Field>
-  );
 
   return (
     <SidePanel
@@ -140,48 +147,23 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
               <Input required minLength={8} value={f.password} onChange={set('password')} className="font-mono" />
             </Field>
           )}
-          {txt('email', tr('Email (facoltativa, vale anche per l\'accesso)'), { type: 'email' })}
+          <Field label={tr('Email (facoltativa, vale anche per l\'accesso)')} error={errOf('email')}>
+            <Input type="email" value={f.email} onChange={set('email')} />
+          </Field>
           <Checkbox checked={f.ownClients} onChange={(e) => setF({ ...f, ownClients: e.target.checked })} className="items-start sm:col-span-2">
             <span>{tr('Segue clienti propri')}<span className="block text-muted">{tr('Vale con qualsiasi ruolo: anche un Amministratore può essere un agente. In Primi passi si vede a che punto è.')}</span></span>
           </Checkbox>
         </fieldset>
 
-        <fieldset className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <legend className="font-semibold text-sm text-slate-800 mb-2">{tr('Anagrafica')}</legend>
-          {txt('nome', tr('Nome'))}
-          {txt('cognome', tr('Cognome'))}
-          {txt('ragioneSociale', tr('Ragione sociale (se lavora come ditta o società)'), {}, 'sm:col-span-2')}
-          {txt('codiceFiscale', tr('Codice fiscale'), { className: 'font-mono uppercase', maxLength: 16 })}
-          {txt('vatNumber', tr('Partita IVA'), { className: 'font-mono', maxLength: 13 })}
-          {txt('birthDate', tr('Data di nascita'), { type: 'date' })}
-          <div className="grid grid-cols-[1fr_5rem] gap-2">
-            {txt('birthPlace', tr('Luogo di nascita'))}
-            {txt('birthProv', tr('Prov.'), { maxLength: 2, className: 'uppercase' })}
-          </div>
-        </fieldset>
+        <AgentProfileFields
+          value={f}
+          onChange={(next) => setF({ ...f, ...next })}
+          errOf={errOf}
+          hideEmail
+          idPrefix={`user-${user?.id ?? 'new'}`}
+        />
 
-        <fieldset className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <legend className="font-semibold text-sm text-slate-800 mb-2">{tr('Contatti')}</legend>
-          {txt('cellulare', tr('Cellulare'), { type: 'tel' })}
-          {txt('phone', tr('Telefono'), { type: 'tel' })}
-          {txt('pec', 'PEC', { type: 'email' })}
-        </fieldset>
-
-        <fieldset className="grid grid-cols-2 sm:grid-cols-6 gap-3">
-          <legend className="font-semibold text-sm text-slate-800 mb-2">{tr('Indirizzo')}</legend>
-          {txt('indirizzoVia', tr('Via / piazza'), {}, 'col-span-2 sm:col-span-4')}
-          {txt('indirizzoCiv', tr('Civico'), {}, 'sm:col-span-2')}
-          {txt('indirizzoCap', 'CAP', { inputMode: 'numeric', maxLength: 5 }, 'sm:col-span-1')}
-          {txt('indirizzoComune', tr('Comune'), {}, 'sm:col-span-4')}
-          {txt('indirizzoProv', tr('Prov.'), { maxLength: 2, className: 'uppercase' }, 'sm:col-span-1')}
-        </fieldset>
-
-        <fieldset className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <legend className="font-semibold text-sm text-slate-800 mb-2">{tr('Altri dati')}</legend>
-          {txt('iban', tr('IBAN (per le provvigioni)'), { className: 'font-mono uppercase' })}
-          {txt('enasarco', tr('Posizione Enasarco'))}
-          <Field label={tr('Note')} className="sm:col-span-2" error={errOf('notes')}><Textarea rows={2} value={f.notes} onChange={set('notes')} /></Field>
-        </fieldset>
+        <Field label={tr('Note')} error={errOf('notes')}><Textarea rows={2} value={f.notes} onChange={set('notes')} /></Field>
 
         {user && (
           <div className="space-y-1.5">

@@ -33,7 +33,27 @@ export const users = sqliteTable('users', {
   iban: text('iban'),
   enasarco: text('enasarco'),
   notes: text('notes'),
-  ownClients: integer('own_clients', { mode: 'boolean' }).notNull().default(false) // segue clienti propri, anche da Amministratore
+  ownClients: integer('own_clients', { mode: 'boolean' }).notNull().default(false), // segue clienti propri, anche da Amministratore
+  // colonne aggiunte dalla migrazione 29 (#228): inquadramento fiscale e metodo di lavoro
+  agentFigure: text('agent_figure'),
+  subjectType: text('subject_type'),
+  hasVat: integer('has_vat', { mode: 'boolean' }),
+  taxRegime: text('tax_regime'),
+  sdi: text('sdi'),
+  ateco: text('ateco'),
+  mandateScope: text('mandate_scope'),
+  reaNumber: text('rea_number'),
+  reaProv: text('rea_prov'),
+  sciaDate: text('scia_date'),
+  hasCollaborators: integer('has_collaborators', { mode: 'boolean' }),
+  legalForm: text('legal_form'),
+  legalRep: text('legal_rep'),
+  companyKind: text('company_kind'),
+  incaricoDate: text('incarico_date'),
+  badgeNumber: text('badge_number'),
+  badgeExpiry: text('badge_expiry'),
+  incaricatoMode: text('incaricato_mode'),
+  workMethodsJson: text('work_methods_json')
 });
 
 // Ruoli e permessi (RBAC, migrazione 8): i ruoli di sistema non si eliminano; l'Amministratore ha sempre tutti i permessi

@@ -8,7 +8,20 @@ import { visiblePortal } from '../services/modules/module-scope.js';
 import { transferPortfolio } from '../services/clients/portfolio.js';
 import { loginTaken, usernameRule } from '../services/system/logins.js';
 import { isValidTaxCode } from '../services/clients/client-identity.js';
-import { validateIBAN, validatePIVA } from '../../../shared/src/validators.js';
+import {
+  AGENT_FIGURES,
+  COMPANY_KINDS,
+  INCARICATO_MODES,
+  MANDATE_SCOPES,
+  missingProfileFields,
+  parseWorkMethods,
+  profileCfMismatches,
+  SUBJECT_TYPES,
+  TAX_REGIMES,
+  WORK_METHOD_CODES,
+  type AgentProfileData
+} from '../../../shared/src/agent-profile.js';
+import { formatATECO, parseDateFlexible, validateATECO, validateIBAN, validatePhone, validatePIVA, validateProv, validateSDI } from '../../../shared/src/validators.js';
 import {
   activeAdminsExcept,
   ALL_PERMISSIONS,
@@ -52,7 +65,26 @@ const PROFILE_COLS: Record<string, string> = {
   indirizzoProv: 'indirizzo_prov',
   iban: 'iban',
   enasarco: 'enasarco',
-  notes: 'notes'
+  notes: 'notes',
+  agentFigure: 'agent_figure',
+  subjectType: 'subject_type',
+  hasVat: 'has_vat',
+  taxRegime: 'tax_regime',
+  sdi: 'sdi',
+  ateco: 'ateco',
+  mandateScope: 'mandate_scope',
+  reaNumber: 'rea_number',
+  reaProv: 'rea_prov',
+  sciaDate: 'scia_date',
+  hasCollaborators: 'has_collaborators',
+  legalForm: 'legal_form',
+  legalRep: 'legal_rep',
+  companyKind: 'company_kind',
+  incaricoDate: 'incarico_date',
+  badgeNumber: 'badge_number',
+  badgeExpiry: 'badge_expiry',
+  incaricatoMode: 'incaricato_mode',
+  workMethods: 'work_methods_json'
 };
 
 const USER_SQL = `
@@ -61,6 +93,12 @@ const USER_SQL = `
          u.pec, u.phone, u.cellulare, u.birth_date as birthDate, u.birth_place as birthPlace, u.birth_prov as birthProv,
          u.indirizzo_via as indirizzoVia, u.indirizzo_civ as indirizzoCiv, u.indirizzo_cap as indirizzoCap,
          u.indirizzo_comune as indirizzoComune, u.indirizzo_prov as indirizzoProv, u.iban, u.enasarco, u.notes,
+         u.agent_figure as agentFigure, u.subject_type as subjectType, u.has_vat as hasVat, u.tax_regime as taxRegime,
+         u.sdi, u.ateco, u.mandate_scope as mandateScope, u.rea_number as reaNumber, u.rea_prov as reaProv,
+         u.scia_date as sciaDate, u.has_collaborators as hasCollaborators, u.legal_form as legalForm,
+         u.legal_rep as legalRep, u.company_kind as companyKind, u.incarico_date as incaricoDate,
+         u.badge_number as badgeNumber, u.badge_expiry as badgeExpiry, u.incaricato_mode as incaricatoMode,
+         u.work_methods_json as workMethodsJson,
          u.active, u.own_clients as ownClients, u.must_change_password as mustChangePassword, u.created_at as createdAt,
          (SELECT COUNT(*) FROM clients c WHERE c.assigned_agent_id = u.id) as clients,
          (SELECT COUNT(*) FROM contracts k WHERE k.assigned_agent_id = u.id) as contracts,
@@ -87,10 +125,27 @@ function mandatesCount(userId: number): number {
   return Number((sqlite.prepare("SELECT COUNT(*) as n FROM agent_mandates WHERE user_id = ? AND status <> 'CESSATO'").get(userId) as { n: number }).n);
 }
 
+const triBool = (v: unknown): boolean | null => (v === null || v === undefined ? null : Boolean(Number(v)));
+
+function profileChecks(p: AgentProfileData) {
+  return {
+    missingFields: missingProfileFields(p),
+    cfMismatches: profileCfMismatches(p)
+  };
+}
+
 function decorate(r: Row) {
   const id = Number(r.id);
+  const { workMethodsJson, ...rest } = r;
+  const profile: Row = {
+    ...rest,
+    hasVat: triBool(r.hasVat),
+    hasCollaborators: triBool(r.hasCollaborators),
+    workMethods: parseWorkMethods(workMethodsJson)
+  };
   return {
-    ...r,
+    ...profile,
+    ...profileChecks(profile as AgentProfileData),
     id,
     active: Boolean(r.active),
     ownClients: Boolean(r.ownClients),
@@ -112,31 +167,95 @@ function portfolioSize(id: number): number {
   return Number((sqlite.prepare('SELECT COUNT(*) as n FROM clients WHERE assigned_agent_id = ?').get(id) as { n: number }).n);
 }
 
-const opt = z.string().optional().nullable();
-const profileSchema = z.object(Object.fromEntries(Object.keys(PROFILE_COLS).map((k) => [k, opt])) as Record<string, typeof opt>);
+const STRING_PROFILE_KEYS = [
+  'nome', 'cognome', 'ragioneSociale', 'codiceFiscale', 'vatNumber', 'email', 'pec', 'phone', 'cellulare',
+  'birthDate', 'birthPlace', 'birthProv', 'indirizzoVia', 'indirizzoCiv', 'indirizzoCap', 'indirizzoComune', 'indirizzoProv',
+  'iban', 'enasarco', 'notes',
+  'agentFigure', 'subjectType', 'taxRegime', 'sdi', 'ateco', 'mandateScope', 'reaNumber', 'reaProv', 'sciaDate',
+  'legalForm', 'legalRep', 'companyKind', 'incaricoDate', 'badgeNumber', 'badgeExpiry', 'incaricatoMode'
+] as const;
 
-/** Dati anagrafici puliti e controllati (solo i campi presenti nel body). */
-function profileFrom(body: Row, field: (name: string, msg: string) => never): Record<string, string | null> {
+const opt = z.string().optional().nullable();
+const boolOpt = z.union([z.boolean(), z.literal(0), z.literal(1), z.literal(''), z.literal('true'), z.literal('false')]).optional().nullable();
+const profileSchema = z.object({
+  ...(Object.fromEntries(STRING_PROFILE_KEYS.map((k) => [k, opt])) as Record<string, typeof opt>),
+  hasVat: boolOpt,
+  hasCollaborators: boolOpt,
+  workMethods: z.array(z.string()).optional().nullable()
+});
+
+const ENUM_CHECKS: Array<[string, readonly string[], string]> = [
+  ['agentFigure', AGENT_FIGURES, 'Inquadramento non valido'],
+  ['subjectType', SUBJECT_TYPES, 'Forma del soggetto non valida'],
+  ['taxRegime', TAX_REGIMES, 'Regime fiscale non valido'],
+  ['mandateScope', MANDATE_SCOPES, 'Scelta mono/plurimandatario non valida'],
+  ['companyKind', COMPANY_KINDS, 'Tipo di società non valido'],
+  ['incaricatoMode', INCARICATO_MODES, 'Modalità incaricato non valida']
+];
+
+const parseTriBool = (v: unknown): number | null => {
+  if (v === null || v === '') return null;
+  if (v === true || v === 1 || v === 'true') return 1;
+  if (v === false || v === 0 || v === 'false') return 0;
+  return null;
+};
+
+/** Dati anagrafici e fiscali puliti e controllati solo nella forma (solo i campi presenti nel body). */
+function profileFrom(body: Row, field: (name: string, msg: string) => never): Record<string, string | number | null> {
   const parsed = profileSchema.safeParse(body);
   if (!parsed.success) field('', 'Dati anagrafici non validi');
-  const out: Record<string, string | null> = {};
-  for (const [k, v] of Object.entries(parsed.data as Record<string, string | null | undefined>)) {
+  const out: Record<string, string | number | null> = {};
+  const data = parsed.data as Record<string, unknown>;
+  for (const k of STRING_PROFILE_KEYS) {
+    const v = data[k];
     if (v === undefined) continue;
     let s = v === null ? '' : String(v).trim();
-    if (['codiceFiscale', 'iban'].includes(k)) s = s.toUpperCase().replace(/\s+/g, '');
+    if (['codiceFiscale', 'iban', 'sdi'].includes(k)) s = s.toUpperCase().replace(/\s+/g, '');
     if (k === 'vatNumber') s = s.toUpperCase().replace(/\s+/g, '').replace(/^IT/, '');
+    if (k === 'ateco' && s) s = formatATECO(s);
     if (['email', 'pec'].includes(k)) s = s.toLowerCase();
-    if (['birthProv', 'indirizzoProv'].includes(k)) s = s.toUpperCase();
-    if (['nome', 'cognome', 'ragioneSociale', 'notes', 'indirizzoVia', 'indirizzoComune', 'birthPlace'].includes(k) && s.length > 200) field(k, 'Testo troppo lungo');
+    if (['birthProv', 'indirizzoProv', 'reaProv'].includes(k)) s = s.toUpperCase();
+    if (['agentFigure', 'subjectType', 'taxRegime', 'mandateScope', 'companyKind', 'incaricatoMode'].includes(k)) s = s.toUpperCase();
+    if (['nome', 'cognome', 'ragioneSociale', 'notes', 'indirizzoVia', 'indirizzoComune', 'birthPlace', 'legalForm', 'legalRep'].includes(k) && s.length > 200) field(k, 'Testo troppo lungo');
+    if (['enasarco', 'badgeNumber'].includes(k) && s.length > 40) field(k, 'Massimo 40 caratteri');
     out[k] = s === '' ? null : s;
   }
-  if (out.codiceFiscale && !isValidTaxCode(out.codiceFiscale)) field('codiceFiscale', 'Codice fiscale non valido');
-  if (out.vatNumber && !validatePIVA(out.vatNumber).ok) field('vatNumber', 'Partita IVA non valida');
-  if (out.iban && !validateIBAN(out.iban).ok) field('iban', 'IBAN non valido');
-  for (const k of ['email', 'pec']) if (out[k] && !z.string().email().safeParse(out[k]).success) field(k, k === 'pec' ? 'PEC non valida' : 'Email non valida');
-  if (out.birthDate && !/^\d{4}-\d{2}-\d{2}$/.test(out.birthDate)) field('birthDate', 'Data di nascita non valida');
-  for (const k of ['birthProv', 'indirizzoProv']) if (out[k] && !/^[A-Z]{2}$/.test(out[k]!)) field(k, 'Provincia: due lettere (es. MN)');
-  if (out.indirizzoCap && !/^\d{5}$/.test(out.indirizzoCap)) field('indirizzoCap', 'CAP di 5 cifre');
+  for (const bk of ['hasVat', 'hasCollaborators'] as const) {
+    if (data[bk] !== undefined) out[bk] = parseTriBool(data[bk]);
+  }
+  if (data.workMethods !== undefined) {
+    if (data.workMethods === null) {
+      out.workMethods = null;
+    } else {
+      const allowed = new Set<string>(WORK_METHOD_CODES);
+      const list = data.workMethods as string[];
+      if (list.some((x) => !allowed.has(x))) field('workMethods', 'Metodo di lavoro non valido');
+      const unique = [...new Set(list)];
+      out.workMethods = unique.length ? JSON.stringify(unique) : null;
+    }
+  }
+  for (const [key, allowed, msg] of ENUM_CHECKS) {
+    if (typeof out[key] === 'string' && !allowed.includes(out[key] as string)) field(key, msg);
+  }
+  if (typeof out.codiceFiscale === 'string' && !isValidTaxCode(out.codiceFiscale)) field('codiceFiscale', 'Codice fiscale non valido');
+  if (typeof out.vatNumber === 'string' && !validatePIVA(out.vatNumber).ok) field('vatNumber', 'Partita IVA non valida');
+  if (typeof out.iban === 'string' && !validateIBAN(out.iban).ok) field('iban', 'IBAN non valido');
+  if (typeof out.sdi === 'string' && !validateSDI(out.sdi)) field('sdi', 'Codice destinatario SDI non valido (6 o 7 caratteri)');
+  if (typeof out.ateco === 'string' && !validateATECO(out.ateco)) field('ateco', 'Codice ATECO non valido (es. 46.18.96)');
+  if (typeof out.reaNumber === 'string' && !/^[A-Z0-9\-\s/]{1,30}$/i.test(out.reaNumber)) field('reaNumber', 'Numero REA non valido');
+  for (const k of ['email', 'pec']) if (typeof out[k] === 'string' && !z.string().email().safeParse(out[k]).success) field(k, k === 'pec' ? 'PEC non valida' : 'Email non valida');
+  for (const k of ['cellulare', 'phone']) if (typeof out[k] === 'string' && !validatePhone(out[k] as string)) field(k, k === 'cellulare' ? 'Numero di cellulare non valido' : 'Numero di telefono non valido');
+  const dateLabels: Array<[string, string]> = [
+    ['birthDate', 'Data di nascita non valida'],
+    ['sciaDate', 'Data SCIA non valida'],
+    ['incaricoDate', 'Data dell\'incarico non valida'],
+    ['badgeExpiry', 'Scadenza tesserino non valida']
+  ];
+  for (const [k, msg] of dateLabels) {
+    if (typeof out[k] === 'string' && parseDateFlexible(out[k] as string)?.iso !== out[k]) field(k, msg);
+  }
+  for (const k of ['birthProv', 'indirizzoProv', 'reaProv']) if (typeof out[k] === 'string' && !validateProv(out[k] as string)) field(k, 'Provincia: due lettere (es. MN)');
+  if (typeof out.indirizzoCap === 'string' && !/^\d{5}$/.test(out.indirizzoCap)) field('indirizzoCap', 'CAP di 5 cifre');
   return out;
 }
 
@@ -153,7 +272,7 @@ function displayName(nome: unknown, cognome: unknown, ragione: unknown, typed: u
 /** Colonne da aggiornare con i dati anagrafici del body, nome mostrato compreso. */
 function profileChanges(b: Row, target: Row): Record<string, unknown> {
   const profile = profileFrom(b, fieldError);
-  if (profile.email && loginTaken(profile.email, Number(target.id))) throw new HttpError(409, 'Esiste già un utente con questa email', { field: 'email' });
+  if (typeof profile.email === 'string' && loginTaken(profile.email, Number(target.id))) throw new HttpError(409, 'Esiste già un utente con questa email', { field: 'email' });
   const set: Record<string, unknown> = Object.fromEntries(Object.entries(profile).map(([k, v]) => [PROFILE_COLS[k], v]));
   const now = { ...target, ...set };
   const name = displayName(now.nome, now.cognome, now.ragione_sociale, b.fullName ?? target.full_name);
@@ -216,18 +335,25 @@ usersRouter.get('/', requirePermission('clients.all', 'clients.assign', 'users.m
   res.json({ users: can(req.user, 'users.manage') ? users : users.map(summary) });
 });
 
-/** I propri dati anagrafici: chiunque vede e cambia solo i suoi, mai nome utente, ruolo, stato o note dell'amministratore. */
+/** I propri dati anagrafici e fiscali: chiunque vede e cambia solo i suoi, mai nome utente, ruolo, stato o note dell'amministratore. */
 const OWN_KEYS = Object.keys(PROFILE_COLS).filter((k) => k !== 'notes');
 const ownProfile = (id: number) => {
   const r = sqlite.prepare('SELECT * FROM users WHERE id = ?').get(id) as Row;
-  return Object.fromEntries(OWN_KEYS.map((k) => [k, r[PROFILE_COLS[k]] ?? null]));
+  const profile: Record<string, unknown> = {};
+  for (const k of OWN_KEYS) {
+    const raw = r[PROFILE_COLS[k]];
+    if (k === 'workMethods') profile[k] = parseWorkMethods(raw);
+    else if (k === 'hasVat' || k === 'hasCollaborators') profile[k] = triBool(raw);
+    else profile[k] = raw ?? null;
+  }
+  return { profile, ...profileChecks(profile as AgentProfileData) };
 };
-usersRouter.get('/me', requireAuth, (req, res) => { res.json({ profile: ownProfile(req.user!.id) }); });
+usersRouter.get('/me', requireAuth, (req, res) => { res.json(ownProfile(req.user!.id)); });
 usersRouter.patch('/me', requireAuth, (req, res) => {
   const id = req.user!.id, body = (req.body || {}) as Row;
   const own = Object.fromEntries(OWN_KEYS.filter((k) => k in body).map((k) => [k, body[k]]));
   updateUser(id, profileChanges(own, sqlite.prepare('SELECT * FROM users WHERE id = ?').get(id) as Row));
-  res.json({ profile: ownProfile(id) });
+  res.json(ownProfile(id));
 });
 
 usersRouter.get('/:id', requirePermission('users.manage'), (req, res) => {
@@ -246,7 +372,7 @@ usersRouter.post('/', requirePermission('users.manage'), (req, res) => {
   const fullName = displayName(profile.nome, profile.cognome, profile.ragioneSociale, b.fullName);
   if (fullName.length < 2) fieldError('nome', 'Scrivi nome e cognome (o la ragione sociale)');
   if (loginTaken(username.data)) throw new HttpError(409, 'Username già in uso', { field: 'username' });
-  if (profile.email && loginTaken(profile.email)) throw new HttpError(409, 'Esiste già un utente con questa email', { field: 'email' });
+  if (typeof profile.email === 'string' && loginTaken(profile.email)) throw new HttpError(409, 'Esiste già un utente con questa email', { field: 'email' });
   const roleId = resolveRole(b) ?? roleIdBySlug('agent')!;
   assertAssignable(req.user!, roleId);
   const profileOfRole = baseProfileOfRole(roleId);

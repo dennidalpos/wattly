@@ -217,7 +217,7 @@ installations already in use keep the value they had. On update, the expiries al
   with the same name as another one, or the same words in another order, is created with a possible duplicate warning. By hand, a
   POD/PDR already in another record can be added only by confirming a change of holder. An email or phone number already written for another client
   does not block: the record says so under the field, naming only the clients you can see.
-- **Users, roles and permissions**: each user has a role; each role has its own permissions. A role without permissions sees only
+- **Users, roles and permissions**: each user has a role and a personal record with tax profile and way of working (commercial agent, business finder, door-to-door representative, employee or internal staff); Wattly checks only the format of the fields and does not replace your accountant. Each role has its own permissions. A role without permissions sees only
   its own clients. Only an Administrator changes roles; others manage only users and roles without permissions they lack, and set a new
   password for another user only if they see all clients. New password, deactivation and deletion are in the *More actions* (⋯) menu next to *Record*. In the user list only those who manage users see contacts, tax code, IBAN and notes. Agent codes belong to mandates, not to users.
 - **Client handover**: shown to those with the permission to reassign clients (Backoffice included), the only ones who can change a client's agent;

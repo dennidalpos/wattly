@@ -457,7 +457,37 @@ const MIGRATIONS: Migration[] = [
       loaded_at TEXT NOT NULL,
       PRIMARY KEY (commodity, vat_number)
     );`);
-  } }
+  } },
+  {
+    version: 29,
+    name: 'Agent fiscal profile: figure, tax regime, company/registration fields and work methods',
+    up: () => {
+      const have = new Set((sqlite.prepare('PRAGMA table_info(users)').all() as Array<{ name: string }>).map((c) => c.name));
+      const cols: Array<[string, string]> = [
+        ['agent_figure', 'TEXT'],
+        ['subject_type', 'TEXT'],
+        ['has_vat', 'INTEGER'],
+        ['tax_regime', 'TEXT'],
+        ['sdi', 'TEXT'],
+        ['ateco', 'TEXT'],
+        ['mandate_scope', 'TEXT'],
+        ['rea_number', 'TEXT'],
+        ['rea_prov', 'TEXT'],
+        ['scia_date', 'TEXT'],
+        ['has_collaborators', 'INTEGER'],
+        ['legal_form', 'TEXT'],
+        ['legal_rep', 'TEXT'],
+        ['company_kind', 'TEXT'],
+        ['incarico_date', 'TEXT'],
+        ['badge_number', 'TEXT'],
+        ['badge_expiry', 'TEXT'],
+        ['incaricato_mode', 'TEXT'],
+        ['work_methods_json', 'TEXT']
+      ];
+      // Gli utenti già presenti restano senza inquadramento e non perdono alcun dato
+      for (const [name, type] of cols) if (!have.has(name)) sqlite.exec(`ALTER TABLE users ADD COLUMN ${name} ${type}`);
+    }
+  }
 ];
 
 /** Version of the database this program works with. */

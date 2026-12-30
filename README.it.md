@@ -210,7 +210,9 @@ Indietro del browser) riceve una domanda di conferma: vale per tutti i moduli (s
 raccolta dati, impostazioni, mandati).
 
 **Utenti, ruoli e permessi**: in *Impostazioni → Utenti* ogni utente ha una scheda con i dati anagrafici in campi
-separati (nome, cognome, C.F., P.IVA, contatti, indirizzo, IBAN…) e un ruolo. In *Impostazioni → Utenti → Ruoli e permessi* si
+separati (nome, cognome, C.F., P.IVA, contatti, indirizzo, IBAN…), inquadramento fiscale e metodo di lavoro (agente di commercio,
+procacciatore d'affari, incaricato alla vendita a domicilio, dipendente o interno) e un ruolo. Wattly controlla solo la forma dei dati
+e non sostituisce il commercialista. In *Impostazioni → Utenti → Ruoli e permessi* si
 scelgono i permessi di ogni ruolo e se ne creano di nuovi; l'Amministratore ha sempre tutti i permessi, un ruolo senza
 permessi vede solo i propri clienti. Solo un Amministratore cambia i ruoli; gli altri gestiscono solo utenti e
 ruoli senza permessi che a loro mancano, e danno una nuova password a un altro utente solo se vedono tutti i clienti. Nuova password, disattivazione ed eliminazione sono nel menu *Altre azioni* (⋯) accanto a *Scheda*. Nell'elenco degli utenti
