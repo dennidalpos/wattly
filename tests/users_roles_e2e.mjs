@@ -401,6 +401,11 @@ try {
     const ofPortal = today.ko.filter((k) => k.source === 'portale');
     return { today: today.koCount, menu: menu.ko, onPortal: menu.koOnPortal, shown: ofPortal.length, page: page.rows.length, chip: page.counts.gestire, codes: page.rows.map((x) => x.contractCode).sort().join(), counts: page.counts };
   };
+  // Senza agenzia né account il portale non è configurato: le sue righe non si contano da nessuna parte, e la pagina dice quante sono
+  const unset = await numbers(agent.s), { notSetUp } = (await agent.s.call('GET', '/api/portal/contracts')).body;
+  check([unset.today, unset.menu, unset.page, unset.chip].join() === '1,1,0,0' && notSetUp.length === 1 && notSetUp[0].rows === 7 && !notSetUp[0].agency, 'KO: portale non configurato, resta solo la pratica di Wattly e le righe fuori elenco sono dette', JSON.stringify({ unset, notSetUp }));
+  sql(`INSERT INTO agencies (name, portal_id, created_at, updated_at) VALUES ('Agenzia Passaggio', ${portalId}, 'x', 'x')`);
+  sql(`INSERT OR IGNORE INTO portal_accounts (user_id, portal_id, username, secret_enc, created_at, updated_at) VALUES (${agent.id}, ${portalId}, 'ko', 'x', 'x', 'x')`);
   const ofAgent = await numbers(agent.s);
   check([ofAgent.today, ofAgent.menu, ofAgent.page, ofAgent.chip].join() === '4,4,4,4' && ofAgent.onPortal && ofAgent.codes === 'cambiata,con-pratica,firmata,stornata', 'KO, agente: stesso numero in Oggi, nel menu e in Stato sul portale; fuori le vecchie e i codici sostituiti', JSON.stringify(ofAgent));
   const before4 = await numbers(previous.s);

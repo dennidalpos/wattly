@@ -34,13 +34,16 @@ async function walkMenu(name, portalOn) {
   for (const [label, size] of [['PC', undefined], ['telefono', { width: 375, height: 780, mobile: true }]]) {
     const p = await pageOf(name, size);
     const bad = [];
-    const menu = "[...document.querySelectorAll('.app-sidebar nav a')].map((a) => a.querySelector('span').textContent).join()";
-    if (await p.eval(menu) !== Object.keys(TABS).join()) bad.push(`menu: ${await p.eval(menu)}`);
+    const menu = "[...document.querySelectorAll('.app-sidebar nav > div')].map((d) => [...d.querySelectorAll('a')].map((a) => a.querySelector('span').textContent).join('|')).join()";
+    // Sotto ogni sezione le sue pagine, le stesse delle linguette; con una pagina sola niente sottovoci
+    const pagesOf = (all) => all.filter((t) => !HIDDEN[name].includes(t) && (portalOn || !ONLY_PORTAL.includes(t)));
+    const entries = Object.entries(TABS).map(([s, all]) => [s, ...(pagesOf(all).length > 1 ? pagesOf(all) : [])].join('|')).join();
+    if (await p.eval(menu) !== entries) bad.push(`menu: ${await p.eval(menu)} invece di ${entries}`);
     for (const [section, all] of Object.entries(TABS)) {
-      const wanted = all.filter((t) => !HIDDEN[name].includes(t) && (portalOn || !ONLY_PORTAL.includes(t)));
+      const wanted = pagesOf(all);
       if (size) await p.click('button', 'Apri menu');
       await p.click('link', section);
-      await p.until(`document.querySelector('.app-sidebar nav [aria-current=page] span')?.textContent === '${section}' && document.querySelector('h1')?.innerText.trim() === '${section}'`, `${name}, ${label}: ${section}`);
+      await p.until(`document.querySelector('.app-sidebar nav > div > div > a[aria-current] span')?.textContent === '${section}' && document.querySelector('h1')?.innerText.trim() === '${section}'`, `${name}, ${label}: ${section}`);
       await p.settled();
       // Con i passi ancora da fare, Fornitori e agenzie ha la barra dei passi al posto delle linguette
       const row = "(document.querySelector('main nav[aria-label=\"Passi da seguire\"]') || document.querySelector('main [role=navigation]'))";

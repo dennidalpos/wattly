@@ -121,7 +121,7 @@ export function AuditLogPage() {
         <CardHeader level={3} title={tr('Eventi registrati')} info={tr('Salvataggi, eliminazioni, accessi e importazioni. Le password non vengono mai registrate.')} actions={
           <>
             <ColumnPicker cols={table.cols} />
-            <Menu label={tr('Esporta')} variant="secondary" size="xs" trigger={<><Download className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Esporta')} <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" /></>}>
+            <Menu label={tr('Esporta')} variant="secondary" trigger={<><Download className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Esporta')} <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" /></>}>
               <MenuItem onClick={() => void exportAs('xlsx')} icon={<FileSpreadsheet className="w-4 h-4" aria-hidden="true" />}>{tr('Esporta in Excel')}</MenuItem>
               <MenuItem onClick={() => void exportAs('csv')} icon={<Download className="w-4 h-4" aria-hidden="true" />}>{tr('Esporta in CSV')}</MenuItem>
             </Menu>
