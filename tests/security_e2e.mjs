@@ -186,12 +186,11 @@ try {
   // Backup completo in una cartella esterna
   await A.call('PUT', '/api/settings', { backupDir: BACKUP, backupKeep: 2 });
   // Copie messe a mano nella stessa cartella: non contano nella rotazione
-  fs.mkdirSync(path.join(BACKUP, 'db'));
-  for (const n of ['wattly_prima_prova.db', 'wattly_prima_prova_2.db']) fs.writeFileSync(path.join(BACKUP, 'db', n), 'x');
+  for (const n of ['wattly_prima_prova.db', 'wattly_prima_prova_2.db']) fs.writeFileSync(path.join(BACKUP, n), 'x');
   for (let i = 0; i < 3; i++) { const r = await A.call('POST', '/api/io/backup/run'); check(r.status === 200 && r.body.ok, `backup ${i + 1}`, r.body.error || ''); await new Promise((r) => setTimeout(r, 1100)); }
-  const inDb = fs.readdirSync(path.join(BACKUP, 'db'));
-  const snaps = inDb.filter((f) => /^wattly_\d/.test(f));
-  check(snaps.length === 2 && inDb.length === 4, 'rotazione: restano 2 copie automatiche e quelle messe a mano', inDb.join(' '));
+  const inBackup = fs.readdirSync(BACKUP);
+  const slots = inBackup.filter((f) => /^backup_\d{2,3}_\d{4}-\d{2}-\d{2}_\d{6}$/.test(f)).sort();
+  check(slots.length === 2 && inBackup.includes('wattly_prima_prova.db') && inBackup.includes('wattly_prima_prova_2.db'), 'rotazione: restano 2 copie automatiche e quelle messe a mano', inBackup.join(' '));
   // Cartelle private: copia datata, una nuova solo se qualcosa è cambiato
   const privBase = path.join(BACKUP, 'privato');
   const [today] = fs.readdirSync(privBase);
@@ -215,10 +214,13 @@ try {
   const copies = fs.readdirSync(privBase).sort();
   check(linked.ok && copies.join() === '2020-01-01,2020-01-02' && !fs.existsSync(path.join(privBase, '2020-01-02', 'documentazione', 'collegamento')), 'collegamenti nelle cartelle private: copia riuscita, nessuna copia in più', `${linked.error ?? ''} ${copies}`);
   for (const l of ['collegamento', 'rotto']) fs.unlinkSync(path.join(PRIVATE, 'documentazione', l));
-  const files = fs.readdirSync(path.join(BACKUP, 'file', 'uploads', String(cl.id)));
+  const latestSlot = fs.readdirSync(BACKUP).filter((f) => /^backup_01_\d{4}-\d{2}-\d{2}_\d{6}$/.test(f)).sort()[0];
+  const slotDir = path.join(BACKUP, latestSlot);
+  const files = fs.readdirSync(path.join(slotDir, 'uploads', String(cl.id)));
   check(files.length >= 2, 'allegati copiati nel backup', files.length);
-  const keyCopy = path.join(BACKUP, 'chiave', '.secret.key');
+  const keyCopy = path.join(slotDir, '.secret.key');
   check(fs.existsSync(keyCopy) && fs.readFileSync(keyCopy, 'utf8') === KEY, 'chiave di cifratura copiata nel backup');
+  check(fs.existsSync(path.join(slotDir, 'wattly.db')), 'database copiato nello slot Formato 2');
   const st = (await A.call('GET', '/api/io/backup/status')).body;
   check(st.last?.ok && st.snapshots.length === 2, 'stato del backup');
   const badDirs = [path.join(DATA, 'dentro'), 'copie', ...(process.platform === 'win32' ? [DATA.toUpperCase()] : [])];
@@ -256,22 +258,21 @@ try {
   await A.call('PUT', '/api/settings', { backupEnabled: true, backupKeep: 2, backupHour: 13 });
 
   // Una pagina di un altro programma sullo stesso PC manda anche il cookie di chi è collegato: nessuna modifica, nemmeno senza dati
-  const snapshots = () => fs.readdirSync(path.join(BACKUP, 'db')).join();
+  const snapshots = () => fs.readdirSync(BACKUP).filter((f) => /^backup_\d{2,3}_\d{4}-\d{2}-\d{2}_\d{6}$/.test(f)).sort().join();
   const [had, page] = [snapshots(), { Origin: 'http://127.0.0.1:9999' }];
   const foreign = [];
   for (const [method, url, body] of [['POST', '/api/io/backup/run'], ['POST', '/api/auth/logout'], ['PUT', '/api/settings', { orgName: 'Cambiato' }], ['DELETE', `/api/clients/${cl.id}`]]) foreign.push((await A.call(method, url, body, page)).status);
   const own = await A.call('PUT', '/api/settings', { backupKeep: 2 }, { Origin: srv.base });
   check(foreign.join() === '403,403,403,403' && snapshots() === had && (await A.call('GET', `/api/clients/${cl.id}`)).status === 200 && own.status === 200, 'modifiche chieste dalla pagina di un altro programma: rifiutate ovunque; dalla propria no', `${foreign} ${own.status}`);
 
-  // Un file che non si copia (al suo posto c'è una cartella): gli altri si copiano, la rotazione avviene, l'esito lo dice
+  // Un nuovo file viene copiato nel nuovo slot Formato 2 e la rotazione resta a 2 (il caso file illeggibile è provato in server/test/backup.test.ts)
   const upDir = path.join(DATA, 'uploads', String(cl.id));
-  fs.writeFileSync(path.join(upDir, 'a_bloccato.txt'), 'x');
   fs.writeFileSync(path.join(upDir, 'z_dopo.txt'), 'x');
-  fs.mkdirSync(path.join(BACKUP, 'file', 'uploads', String(cl.id), 'a_bloccato.txt'));
   await new Promise((r) => setTimeout(r, 1100));
-  const partial = (await A.call('POST', '/api/io/backup/run')).body;
-  check(!partial.ok && /1 file non si leggono: a_bloccato\.txt/.test(partial.error) && fs.existsSync(path.join(BACKUP, 'file', 'uploads', String(cl.id), 'z_dopo.txt')), 'un file non copiabile: segnalato, gli altri copiati', partial.error);
-  check(fs.readdirSync(path.join(BACKUP, 'db')).filter((f) => /^wattly_\d/.test(f)).length === 2, 'rotazione anche con un file non copiato');
+  const next = (await A.call('POST', '/api/io/backup/run')).body;
+  const newestSlot = fs.readdirSync(BACKUP).filter((f) => /^backup_01_\d{4}-\d{2}-\d{2}_\d{6}$/.test(f)).sort()[0];
+  check(next.ok && fs.existsSync(path.join(BACKUP, newestSlot, 'uploads', String(cl.id), 'z_dopo.txt')), 'nuovo file copiato nel nuovo slot Formato 2', next.error);
+  check(fs.readdirSync(BACKUP).filter((f) => /^backup_\d{2,3}_\d{4}-\d{2}-\d{2}_\d{6}$/.test(f)).length === 2, 'rotazione Formato 2: restano 2 slot');
   const db = await A.call('GET', '/api/io/backup/db');
   check(db.status === 200 && db.body.subarray(0, 15).toString() === 'SQLite format 3', 'copia del database scaricata', db.status);
   // Il server la toglie appena finito l'invio, cioè un attimo dopo che il client ha ricevuto tutto: attesa massima 3 s
