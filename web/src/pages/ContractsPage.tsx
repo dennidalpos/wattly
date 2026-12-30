@@ -191,7 +191,7 @@ export function ContractsPage() {
     <div className="space-y-4">
       <HubHeader
         subtitle={countContracts(sorted.length)}
-        actions={<ListActions to="/impostazioni/dati#stati" label={tr('Aggiorna stati')} icon={RefreshCw} />}
+        actions={<ListActions to="/pratiche/aggiorna-da-file" label={tr('Aggiorna da file')} icon={RefreshCw} />}
       />
 
       <FilterBar

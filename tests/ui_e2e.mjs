@@ -310,10 +310,7 @@ try {
       await p.settled();
       await p.click('link', 'Impostazioni');
       await p.until("location.pathname === '/impostazioni/profilo' && !!__t.button('Preferenze')", 'sezione Impostazioni aperta');
-      check(await p.eval("!document.querySelector('a[href=\"/impostazioni/utenti\"], a[href=\"/impostazioni/azienda\"], a[href=\"/impostazioni/moduli\"]') && !!__t.button('Preferenze')"), 'agente: niente voci di amministrazione');
-      await p.click('link', 'Dati');
-      await p.until("location.pathname === '/impostazioni/dati' && !document.getElementById('stati-contenuto')?.hidden && __t.button('Aggiorna stati da file').getAttribute('aria-expanded') === 'true'", 'agente: Dati si apre sul primo riquadro che può vedere');
-      check(await p.eval("!__t.button('Copie di sicurezza') && !__t.button('Registro attività')"), 'agente: in Dati niente copie né registro');
+      check(await p.eval("!document.querySelector('a[href=\"/impostazioni/utenti\"], a[href=\"/impostazioni/azienda\"], a[href=\"/impostazioni/moduli\"], a[href=\"/impostazioni/dati\"]') && !!__t.button('Preferenze')"), 'agente: niente voci di amministrazione né Dati');
       await p.goto(`${srv.base}/clienti`);
       await p.see('Ancora nessun cliente');
       check(true, 'agente nuovo: elenco vuoto spiegato');
@@ -613,7 +610,7 @@ try {
           const wide = "Math.max(document.documentElement.scrollWidth, ...[...document.querySelectorAll('main h1 ~ *, main button, main a')].filter((x) => x.checkVisibility() && x.closest('.contents')).map((x) => x.getBoundingClientRect().right)) - innerWidth > 1";
           for (const [url, label, to, wanted] of [
             ['/clienti', 'Importa', '/clienti/importa', mobile ? 'Altre azioni,Scheda PDF,Da bolletta,Nuovo cliente' : 'Importa,Esporta,Scheda PDF,Da bolletta,Nuovo cliente'],
-            ['/pratiche', 'Aggiorna stati', '/impostazioni/dati#stati', 'Aggiorna stati,Esporta']
+            ['/pratiche', 'Aggiorna da file', '/pratiche/aggiorna-da-file', 'Aggiorna da file,Esporta']
           ]) {
             await p.goto(srv.base + url);
             const shown = await p.eval(head);
@@ -629,6 +626,14 @@ try {
             await p.settled();
             if (await p.eval("/Pagina non trovata|Non puoi aprire/.test(__t.text())")) bad.push(`${to}: non si apre`);
           }
+          // Stato sul portale ha «Aggiorna da file» che riporta indietro lì
+          await p.goto(`${srv.base}/pratiche/portale`);
+          if (await p.eval("!!__t.link('Aggiorna da file')")) {
+            await p.click('link', 'Aggiorna da file');
+            await p.until("location.pathname === '/pratiche/aggiorna-da-file' && location.search === '?da=portale'", 'Aggiorna da file da Stato sul portale');
+            await p.settled();
+            if (!(await p.eval("!!__t.link('Torna allo stato sul portale')"))) bad.push(`/pratiche/portale a ${width} px: manca il link di ritorno`);
+          }
           // Piani: una pagina sola, divisa per origine
           await p.goto(`${srv.base}/provvigioni/piani`);
           const titles = () => p.eval("[...document.querySelectorAll('main h2')].map((x) => x.textContent).join()");
@@ -636,7 +641,7 @@ try {
           if (await p.eval(wide)) bad.push(`Piani a ${width} px: scorre di lato`);
           if (p.errors.length) bad.push(p.errors[0]);
         }
-        check(bad.length === 0, `${username}: Importa, Aggiorna stati ed Esporta dagli elenchi e i piani per origine, su PC e a 375 px`, bad.join('; '));
+        check(bad.length === 0, `${username}: Importa, Aggiorna da file ed Esporta dagli elenchi e i piani per origine, su PC e a 375 px`, bad.join('; '));
       }
       // Una parte che non si carica non nasconde l'altra
       const p = await controlledPage('capoazioni');
@@ -917,9 +922,11 @@ try {
       fs.writeFileSync(file, 'Codice pratica;Stato;Provvigione;Avanzamento\r\nUI-1;Liquidata;45,50;uno\r\nUI-2;Liquidata;;due\r\nUI-9;KO;;tre');
       const p = await browser.newPage();
       await p.signIn(srv.base, 'statifile', PASSWORD);
-      await p.goto(`${srv.base}/impostazioni/dati#stati`);
-      await p.until("__t.field('Agenzia o fornitori diretti da cui viene il file')?.value === 'diretti'", 'affiliazione unica già scelta');
-      await p.upload('#stati input[type=file]', [file]);
+      await p.goto(`${srv.base}/pratiche`);
+      await p.click('link', 'Aggiorna da file');
+      await p.until("location.pathname === '/pratiche/aggiorna-da-file' && __t.field('Agenzia o fornitori diretti da cui viene il file')?.value === 'diretti'", 'affiliazione unica già scelta');
+      check(await p.eval("!!__t.link('Torna alle pratiche') && /quando il modulo non c'è o non funziona|per aggiornare gli stati e i dati/.test(__t.text())"), 'stati da file: titolo, spiegazione e ritorno alle pratiche');
+      await p.upload('main input[type=file]', [file]);
       await p.see('Stati ancora da scegliere: 1');
       check(await p.eval("__t.field('Codice pratica / contratto').value === '0' && __t.field('Stato').value === '1' && __t.field('«KO» (1 righe)').value === 'KO' && __t.field('«Liquidata» (2 righe)').value === '' && __t.button('1. Simula').disabled"),
         'stati da file: colonne e stati proposti, senza tutti gli stati non si va avanti');
@@ -931,7 +938,7 @@ try {
       await p.choose('«Liquidata» (2 righe)', 'PAGATO');
       await p.click('button', '1. Simula');
       await p.see('Simulazione (nulla è stato salvato): 3 righe · 1 pratiche aggiornate · 1 cambi di stato · 1 già a posto · 1 righe non applicate');
-      const text = await p.eval("document.querySelector('#stati [role=status]').innerText.replace(/\\s+/g, ' ')");
+      const text = await p.eval("document.querySelector('main [role=status]').innerText.replace(/\\s+/g, ' ')");
       check(text.includes('Stato: In lavorazione → Pagato · Provvigione pagata: — → 45,50 €') && text.includes('resta Attivo, nel file è Pagato') && text.includes('riga 4: — · UI-9 nessuna pratica corrispondente'),
         'stati da file: la simulazione dice cosa cambia, cosa resta e cosa non si applica', text);
       check((await now(open)).status === 'IN_LAVORAZIONE', 'stati da file: la simulazione non salva');
@@ -948,7 +955,7 @@ try {
       const saved = await now(open);
       check(saved.status === 'PAGATO' && saved.commissionPaid === 45.5 && (await now(active)).status === 'ATTIVO', 'stati da file: pratica aggiornata', JSON.stringify(saved));
       // La volta dopo colonne e stati sono già scelti
-      await p.upload('#stati input[type=file]', [file]);
+      await p.upload('main input[type=file]', [file]);
       await p.until("__t.field('«Liquidata» (2 righe)')?.value === 'PAGATO' && !__t.button('1. Simula').disabled", 'stati ricordati');
       check(p.errors.length === 0, 'stati da file: scelte ricordate, nessun errore JavaScript', p.errors[0]);
       // Affiliazione letta da un modulo acceso: si carica il file e basta, come prima
@@ -963,24 +970,24 @@ try {
           return real(url, o);
         };
       })()` });
-      await p.goto(`${srv.base}/impostazioni/dati#stati`);
+      await p.goto(`${srv.base}/pratiche/aggiorna-da-file`);
       await p.until("!!__t.field('Agenzia o fornitori diretti da cui viene il file')", 'scelta dell\'affiliazione');
-      check(await p.eval("!document.querySelector('#stati input[type=file]')"), 'stati da file: con più affiliazioni prima si sceglie');
+      check(await p.eval("!document.querySelector('main input[type=file]')"), 'stati da file: con più affiliazioni prima si sceglie');
       await p.choose('Agenzia o fornitori diretti da cui viene il file', 'a:77');
-      await p.until("!!document.querySelector('#stati input[type=file]')", 'caricamento del file');
-      await p.upload('#stati input[type=file]', [file]);
+      await p.until("!!document.querySelector('main input[type=file]')", 'caricamento del file');
+      await p.upload('main input[type=file]', [file]);
       await p.see('Import completato: 7 righe · 5 pratiche aggiornate · 1 nuove · 2 cambi di stato.');
       check(await p.eval("!!__t.link('Stato sul portale') && __t.text().includes('Da controllare: 3.') && [...document.querySelectorAll('main a')].some((x) => x.getAttribute('href') === '/pratiche/portale?gruppo=controllo')"), 'file letto dal modulo: righe da controllare, con il collegamento');
       check(await p.eval('window.__portal') === '77', 'stati da file: con il modulo acceso legge lui, come prima');
       // Mentre simula non si cambia niente: la risposta varrebbe per altre scelte
       await p.choose('Agenzia o fornitori diretti da cui viene il file', 'diretti');
-      await p.until("!document.querySelector('#stati [role=status]')", 'altra affiliazione');
-      await p.upload('#stati input[type=file]', [file]);
+      await p.until("!document.querySelector('main [role=status]')", 'altra affiliazione');
+      await p.upload('main input[type=file]', [file]);
       await p.until("__t.field('«Liquidata» (2 righe)')?.value === 'PAGATO' && !__t.button('1. Simula').disabled", 'colonne lette');
       await p.choose('«Liquidata» (2 righe)', 'DA_FATTURARE');
       await p.click('button', '1. Simula');
       await p.until('!!window.__answer', 'simulazione in corso');
-      check(await p.eval("[...document.querySelectorAll('#stati select, #stati input[type=file]')].every((e) => e.disabled) && __t.button('2. Aggiorna le pratiche').disabled"), 'stati da file: durante la simulazione file, colonne, stati e affiliazione sono fermi');
+      check(await p.eval("[...document.querySelectorAll('main select, main input[type=file]')].every((e) => e.disabled) && __t.button('2. Aggiorna le pratiche').disabled"), 'stati da file: durante la simulazione file, colonne, stati e affiliazione sono fermi');
       await p.eval('window.__answer()');
       await p.until("!__t.button('2. Aggiorna le pratiche').disabled", 'simulazione finita');
       // Scelte cambiate a mano e non ancora usate: prima di cambiare affiliazione si chiede
@@ -2593,9 +2600,10 @@ try {
       await p.until("!!document.querySelector('dialog[open]')", 'anteprima aperta');
       await p.click('button', 'Salva');
       await p.until("document.querySelector('dialog[open]')?.textContent.includes('«scarico.pdf» non scaricato: Errore di prova')", 'errore del download nell\'anteprima');
-      await p.goto(`${srv.base}/impostazioni/dati#esporta`);
+      await p.goto(`${srv.base}/pratiche`);
       await fail('/export/');
-      await p.click('button', 'CSV');
+      await p.click('button', 'Esporta');
+      await p.click('button', 'Esporta in CSV');
       await p.see('«wattly_scadenze.csv» non scaricato: Errore di prova');
       check(p.errors.length === 0, 'download non riusciti: lo dice una notifica', p.errors[0]);
 
@@ -2879,8 +2887,6 @@ try {
         ['clienti in Excel', () => exportMenu('/clienti'), press('Esporta in Excel'), 'wattly_export.xlsx'],
         ['clienti in CSV', () => exportMenu('/clienti'), press('Esporta in CSV'), 'wattly_scadenze.csv'],
         ['pratiche in CSV', () => exportMenu(), press('Esporta in CSV'), 'wattly_scadenze.csv'],
-        ['Esporta, Excel', open('/impostazioni/dati#esporta'), press('Excel (.xlsx)'), 'wattly_export.xlsx'],
-        ['Esporta, CSV', open('/impostazioni/dati#esporta'), press('CSV'), 'wattly_scadenze.csv'],
         ['documento in Modulistica', open('/offerte'), moduleRow, 'fonte-scarico.csv'],
         ['fonte delle regole', rules, press('fonte-scarico.csv'), 'fonte-scarico.csv'],
         ['PDF vuoto nei modelli', open('/impostazioni/azienda#modelli'), press('Scarica PDF vuoto (Privati)'), 'modulo-privati-vuoto-v3.pdf'],
@@ -3207,9 +3213,9 @@ try {
         await p.see('Copia completata');
         check(copies() > already, 'base vuota: senza una cartella scelta la pagina lo dice e la copia si fa accanto ai dati');
 
-        await p.goto(`${empty.base}/impostazioni/dati#stati`);
+        await p.goto(`${empty.base}/pratiche/aggiorna-da-file`);
         await p.see('Ancora nessuna agenzia');
-        check(await p.eval("!!__t.link('Vai ai mandati') && !document.querySelector('#stati input[type=file]')"), 'installazione vuota: per gli stati da file si parte dai mandati');
+        check(await p.eval("!!__t.link('Vai ai mandati') && !document.querySelector('main input[type=file]')"), 'installazione vuota: per gli stati da file si parte dai mandati');
         await p.goto(`${empty.base}/`);
         await p.click('link', 'Fornitori e agenzie');
         await p.see('Nessun fornitore inserito.');
@@ -4000,9 +4006,9 @@ try {
         const O = await adminSession(own.base, 'UiTest/1.0');
         const ALL = {
           profilo: ['account', 'preferenze'], azienda: ['organizzazione', 'modelli', 'avvisi'], utenti: ['elenco', 'ruoli', 'passaggio'],
-          dati: ['copie', 'stati', 'esporta', 'registro'], moduli: [], informazioni: ['crediti', 'riferimenti']
+          dati: ['copie', 'registro'], moduli: [], informazioni: ['crediti', 'riferimenti']
         };
-        const EVERYONE = ['profilo#account', 'profilo#preferenze', 'dati#stati', 'dati#esporta', 'informazioni#crediti', 'informazioni#riferimenti'];
+        const EVERYONE = ['profilo#account', 'profilo#preferenze', 'informazioni#crediti', 'informazioni#riferimenti'];
         const everything = Object.entries(ALL).flatMap(([page, names]) => names.map((name) => `${page}#${name}`));
         const only = (permission) => ({ permission, sees: [] });
         const roles = {
@@ -4072,7 +4078,7 @@ try {
         check(messy.length === 0, 'impostazioni: con tutti i riquadri aperti niente esce di lato e nessun identificativo è doppio', messy.join('; '));
 
         // Un riquadro chiuso e riaperto ricorda l'ultimo aperto
-        await p.goto(`${own.base}/impostazioni/dati#esporta`);
+        await p.goto(`${own.base}/impostazioni/dati#copie`);
         await p.until("!!document.querySelector('#registro-contenuto table')", 'registro caricato');
         await p.click('button', 'Registro attività');
         await p.until("document.getElementById('registro-contenuto').hidden", 'registro chiuso');
@@ -4083,12 +4089,12 @@ try {
         check((await p.eval(shown)).includes('registro+') && await p.eval(inView('registro')), 'impostazioni: ricaricando la pagina si torna allo stesso riquadro');
 
         // Uno in errore non nasconde gli altri
-        await p.goto(`${own.base}/impostazioni/dati#esporta`);
+        await p.goto(`${own.base}/impostazioni/dati#copie`);
         await p.until("!!document.querySelector('#registro table')", 'registro caricato prima dell\'errore');
         await p.eval('window.__fail = /api.audit/; document.querySelector("#registro form").requestSubmit(); true');
         await p.until("document.getElementById('registro').innerText.includes('Errore di prova')", 'registro in errore');
-        await p.until("!document.getElementById('stati-contenuto')?.hidden && !!document.querySelector('#stati h3')", 'stati aperto');
-        check(await p.eval("!!__t.button('Excel (.xlsx)') && !!document.querySelector('#stati h3') && document.getElementById('registro').innerText.includes('Errore di prova')"), 'impostazioni: un riquadro che non si carica non nasconde gli altri');
+        await p.until("!document.getElementById('copie-contenuto')?.hidden && !!document.querySelector('#copie h3')", 'copie aperto');
+        check(await p.eval("!!document.querySelector('#copie h3') && document.getElementById('registro').innerText.includes('Errore di prova')"), 'impostazioni: un riquadro che non si carica non nasconde gli altri');
         await p.eval('window.__fail = null; true');
         await p.click('button', 'Riprova');
         await p.until("!!document.querySelector('#registro table')", 'registro riletto');
@@ -4271,8 +4277,6 @@ try {
       check(await p.eval("__t.text().includes('Vedi solo: Senza mandato')"), 'selettore: scelta ricordata tra le pagine');
       await p.goto(`${srv.base}/clienti`);
       check(!(await p.eval("__t.text().includes('Vedi solo:')")), 'selettore: i clienti restano tutti');
-      await p.goto(`${srv.base}/impostazioni/dati#esporta`);
-      check(await p.eval("document.getElementById('esporta').innerText.includes('Vedi solo: Senza mandato')"), 'selettore: Esporta dice che cosa comprende il file');
       await p.goto(`${srv.base}/pratiche`);
       await p.click('button', 'Mostra tutti');
       await p.until("!__t.text().includes('Vedi solo:')", 'di nuovo tutti');

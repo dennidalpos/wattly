@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Upload } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Upload } from 'lucide-react';
 import { api } from '../../api/client';
 import { StatusImportPanel } from '../../components/records/StatusImportPanel';
-import { Notice, buttonClass, CardHeader, cardClass, EmptyState, Field, LoadError, PageSkeleton, Select, useConfirmLeave } from '../../components/ui';
+import { Notice, PageHeader, buttonClass, CardHeader, cardClass, EmptyState, Field, LoadError, PageSkeleton, Select, useConfirmLeave, useGuardedLink } from '../../components/ui';
 import { affiliationName } from '../../lib/affiliations';
 import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
@@ -11,14 +11,20 @@ import { tr } from '../../i18n';
 /** `portalId`: portale letto da un modulo acceso, che legge anche il file. */
 interface Source { key: string; name: string; portalId: number | null }
 
-/** Impostazioni → Dati → Aggiorna stati da file: aggiorna le pratiche già presenti dal file di un portale scaricato a mano. */
+/** Pratiche → Aggiorna da file: aggiorna le pratiche già presenti dal file di un portale scaricato a mano. */
 export function ImportStatusPage() {
   const { hasPortals } = usePortal();
+  const [searchParams] = useSearchParams();
+  // Da Stato sul portale si torna lì; altrimenti alle pratiche
+  const fromPortal = searchParams.get('da') === 'portale';
+  const backTo = fromPortal ? '/pratiche/portale' : '/pratiche';
+  const backLabel = fromPortal ? tr('Torna allo stato sul portale') : tr('Torna alle pratiche');
   const [sources, setSources] = useState<Source[] | null>(null);
   const [loadErr, setLoadErr] = useState('');
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
   const confirmLeave = useConfirmLeave();
+  const guardLink = useGuardedLink();
   /** Con un abbinamento cambiato a mano e non ancora usato, prima si chiede. */
   const choose = async (next: string) => { if (await confirmLeave('import-status')) setKey(next); };
   const load = useCallback(() => {
@@ -27,32 +33,44 @@ export function ImportStatusPage() {
   }, []);
   useEffect(load, [load]);
 
-  if (loadErr) return <LoadError message={loadErr} onRetry={load} />;
-  if (!sources) return <PageSkeleton />;
   // Con un'affiliazione sola non c'è niente da scegliere
-  const source = sources.length === 1 ? sources[0] : sources.find((s) => s.key === key);
+  const source = sources ? (sources.length === 1 ? sources[0] : sources.find((s) => s.key === key)) : undefined;
 
   return (
-    <div className={cardClass}>
-      <CardHeader level={3}
-        title={hasPortals ? tr('Stati delle pratiche da un file del portale') : tr('Stati delle pratiche da un file')}
-        info={hasPortals ? tr('Va bene l\'elenco delle pratiche scaricato da qualsiasi portale. Se il portale si aggiorna da solo, di solito non serve.') : tr('Va bene l\'elenco delle pratiche ricevuto o scaricato da chi le gestisce.')}
-      />
-      {sources.length === 0 ? (
-        <EmptyState
-          title={tr('Ancora nessuna agenzia')}
-          description={tr('Per leggere un file serve sapere con chi sono state fatte le pratiche: registra un mandato con un\'agenzia o diretto con un fornitore, poi collega le pratiche al mandato.')}
-          action={<Link to="/fornitori/mandati" className={buttonClass('primary')}>{tr('Vai ai mandati')}</Link>}
+    <div className="space-y-4 max-w-5xl">
+      <div className="space-y-2">
+        <Link to={backTo} onClick={(e) => guardLink(e, backTo)} className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 tap-link">
+          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+          {backLabel}
+        </Link>
+        <PageHeader
+          title={tr('Aggiorna da file')}
+          subtitle={hasPortals ? tr('Carica l\'Excel o il CSV scaricato a mano dal portale quando il modulo non c\'è o non funziona.') : tr('Carica un Excel o un CSV per aggiornare gli stati e i dati delle pratiche già presenti.')}
         />
-      ) : (
-        <div className="p-4 space-y-4">
-          <Field label={tr('Agenzia o fornitori diretti da cui viene il file')} className="max-w-sm">
-            <Select value={source?.key || ''} disabled={busy || sources.length === 1} onChange={(e) => void choose(e.target.value)}>
-              {sources.length > 1 && <option value="">{tr('— scegli —')}</option>}
-              {sources.map((s) => <option key={s.key} value={s.key}>{affiliationName(s)}</option>)}
-            </Select>
-          </Field>
-          {source && (source.portalId === null ? <StatusImportPanel key={source.key} affiliation={source.key} busy={busy} setBusy={setBusy} /> : <PortalFile key={source.key} portalId={source.portalId} importing={busy} setImporting={setBusy} />)}
+      </div>
+      {loadErr ? <LoadError message={loadErr} onRetry={load} /> : !sources ? <PageSkeleton /> : (
+        <div className={cardClass}>
+          <CardHeader level={3}
+            title={hasPortals ? tr('Stati delle pratiche da un file del portale') : tr('Stati delle pratiche da un file')}
+            info={hasPortals ? tr('Va bene l\'elenco delle pratiche scaricato a mano dal portale quando il modulo manca o non funziona.') : tr('Va bene l\'elenco delle pratiche ricevuto o scaricato da chi le gestisce.')}
+          />
+          {sources.length === 0 ? (
+            <EmptyState
+              title={tr('Ancora nessuna agenzia')}
+              description={tr('Per leggere un file serve sapere con chi sono state fatte le pratiche: registra un mandato con un\'agenzia o diretto con un fornitore, poi collega le pratiche al mandato.')}
+              action={<Link to="/fornitori/mandati" className={buttonClass('primary')}>{tr('Vai ai mandati')}</Link>}
+            />
+          ) : (
+            <div className="p-4 space-y-4">
+              <Field label={tr('Agenzia o fornitori diretti da cui viene il file')} className="max-w-sm">
+                <Select value={source?.key || ''} disabled={busy || sources.length === 1} onChange={(e) => void choose(e.target.value)}>
+                  {sources.length > 1 && <option value="">{tr('— scegli —')}</option>}
+                  {sources.map((s) => <option key={s.key} value={s.key}>{affiliationName(s)}</option>)}
+                </Select>
+              </Field>
+              {source && (source.portalId === null ? <StatusImportPanel key={source.key} affiliation={source.key} busy={busy} setBusy={setBusy} /> : <PortalFile key={source.key} portalId={source.portalId} importing={busy} setImporting={setBusy} />)}
+            </div>
+          )}
         </div>
       )}
     </div>

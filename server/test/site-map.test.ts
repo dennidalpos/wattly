@@ -61,11 +61,11 @@ test('elenco: gli indirizzi della mappa del sito, senza doppioni', () => {
   assert.deepEqual(chosen.filter((a) => !fixed.includes(a)), []);
   assert.deepEqual(['/affiliazioni', '/da-sanare', '/mappa', '/pratiche/contratti', '/mandati/portali', '/strumenti/importa', '/fornitori/regole', '/fornitori/agenzie/cifre', '/impostazioni/profilo/preferenze', '/impostazioni/azienda/modelli', '/impostazioni/azienda/avvisi',
     '/impostazioni/utenti/ruoli', '/impostazioni/utenti/passaggio?da=1', ...['copie', 'importa', 'stati', 'esporta', 'registro'].map((p) => `/impostazioni/dati/${p}`), '/impostazioni/informazioni/riferimenti#ripensamento',
-    '/impostazioni/dati#sparito'].filter(exists), [], 'gli indirizzi vecchi non ci sono');
+    '/impostazioni/dati#stati', '/impostazioni/dati#esporta', '/impostazioni/dati#importa', '/impostazioni/dati#sparito'].filter(exists), [], 'gli indirizzi vecchi non ci sono');
 });
 
 test('parti di una pagina, trovate dalla ricerca: il collegamento porta a una pagina dell\'elenco', () => {
-  assert.ok(links.length >= 19, `parti: ${links.join()}`);
+  assert.ok(links.length >= 17, `parti: ${links.join()}`);
   assert.deepEqual(links.filter((a) => !exists(a)), []);
   assert.equal(new Set(links).size, links.length, 'parti senza doppioni');
 });

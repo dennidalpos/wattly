@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { RefreshCw } from 'lucide-react';
 import { api, can } from '../api/client';
+import { HubHeader } from '../components/layout/TabHub';
 import { ColumnPicker } from '../components/ui/ColumnPicker';
-import { Button, choiceClass, DataTable, TableExport, FilterBar, LoadError, Notice, useDataTable, useToast, type DataColumn, type FilterDef, InfoTip, cardClass } from '../components/ui';
+import { Button, buttonClass, choiceClass, DataTable, TableExport, FilterBar, LoadError, Notice, useDataTable, useToast, type DataColumn, type FilterDef, InfoTip, cardClass } from '../components/ui';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { PortalEmptyHint } from '../components/suppliers/PortalEmptyHint';
 import { statusLabel } from '../components/records/StatusBadge';
@@ -229,6 +231,9 @@ export function PortalContractsPage() {
 
   return (
     <div className="space-y-3">
+      <HubHeader
+        actions={<Link to="/pratiche/aggiorna-da-file?da=portale" className={buttonClass('secondary')}><RefreshCw className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Aggiorna da file')}</Link>}
+      />
       <div className="flex flex-wrap items-center gap-2">
         {groups.map((g) => (
           <button

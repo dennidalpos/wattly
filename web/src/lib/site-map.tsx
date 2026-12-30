@@ -23,7 +23,6 @@ const FeasibilityPage = lazy(() => import('../pages/FeasibilityPage').then((m) =
 const PdfTemplatesPage = lazy(() => import('../pages/PdfTemplatesPage').then((m) => ({ default: m.PdfTemplatesPage })));
 const ImportClientsPage = lazy(() => import('../pages/ImportClientsPage').then((m) => ({ default: m.ImportClientsPage })));
 const ImportStatusPage = lazy(() => import('../pages/tools/ImportStatusPage').then((m) => ({ default: m.ImportStatusPage })));
-const ExportPage = lazy(() => import('../pages/tools/ExportPage').then((m) => ({ default: m.ExportPage })));
 const RolesPage = lazy(() => import('../pages/UsersAdminPage').then((m) => ({ default: m.RolesPage })));
 const TransfersPage = lazy(() => import('../pages/settings/TransfersPage').then((m) => ({ default: m.TransfersPage })));
 const MandatesHub = lazy(() => import('../pages/mandates/MandatesHub').then((m) => ({ default: m.MandatesHub })));
@@ -75,6 +74,7 @@ export const SINGLE_PAGES = [
   { to: '/primi-passi', element: <FirstStepsPage /> },
   { to: '/clienti/nuovo-da-documento', element: <NewClientFromDocPage /> },
   { to: '/clienti/importa', element: <ImportClientsPage /> },
+  { to: '/pratiche/aggiorna-da-file', element: <ImportStatusPage /> },
   { to: '/clienti/:id/:tab?', element: <ClientRoute /> },
   { to: '/fornitori/agenzie/:key/:tab?', element: <AgencyRoute /> }
 ];
@@ -170,8 +170,6 @@ export function useSiteMap(): SiteSection[] {
           to: '/impostazioni/dati', label: tr('Dati'),
           ...panelsPage([
             { link: '/impostazioni/dati#copie', label: tr('Copie di sicurezza e ripristino'), element: <BackupSettingsPage />, hidden: !can(user, 'backup.manage') },
-            { link: '/impostazioni/dati#stati', label: tr('Aggiorna stati da file'), element: <ImportStatusPage /> },
-            { link: '/impostazioni/dati#esporta', label: tr('Esporta'), element: <ExportPage /> },
             { link: '/impostazioni/dati#registro', label: tr('Registro attività'), element: <AuditLogPage />, hidden: !can(user, 'audit.view') }
           ])
         },

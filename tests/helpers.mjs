@@ -14,7 +14,7 @@ export const requireServer = createRequire(path.join(APP, 'server', 'package.jso
 /** Le pagine di Wattly, per le prove che le aprono tutte: `server/test/site-map.test.ts` controlla che siano quelle dell'elenco del programma. */
 export const PAGES = [
   '/', '/clienti', '/clienti/nuovo-da-documento', '/clienti/importa', '/clienti/mappa', '/clienti/da-sistemare',
-  '/pratiche', '/pratiche/scadenze', '/pratiche/portale',
+  '/pratiche', '/pratiche/scadenze', '/pratiche/portale', '/pratiche/aggiorna-da-file',
   '/provvigioni', '/provvigioni/riepilogo', '/provvigioni/piani',
   '/offerte', '/offerte/verifica', '/offerte/moduli',
   '/fornitori', '/fornitori/agenzie', '/fornitori/mandati', '/fornitori/accessi',
@@ -25,7 +25,7 @@ export const PARTS = [
   '/offerte/moduli?modulo=scheda', '/offerte?vista=storico',
   ...Object.entries({
     profilo: ['account', 'preferenze'], azienda: ['organizzazione', 'modelli', 'avvisi'], utenti: ['elenco', 'ruoli', 'passaggio'],
-    dati: ['copie', 'stati', 'esporta', 'registro'], informazioni: ['crediti', 'riferimenti']
+    dati: ['copie', 'registro'], informazioni: ['crediti', 'riferimenti']
   }).flatMap(([page, panels]) => panels.map((name) => `/impostazioni/${page}#${name}`))
 ];
 
