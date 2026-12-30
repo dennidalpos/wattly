@@ -117,7 +117,8 @@ if (-not $Elenco) {
 }
 
 $slotRe = '^backup_(\d{2,3})_(\d{4}-\d{2}-\d{2}_\d{6})$'
-$slots = @(Get-ChildItem $Backup -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match $slotRe -and (Test-Path (Join-Path $_.FullName 'wattly.db')) } | Sort-Object Name)
+# Dalla più recente. Con due uguali di numero (una era in uso mentre si rinumeravano) vale la data
+$slots = @(Get-ChildItem $Backup -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match $slotRe -and (Test-Path (Join-Path $_.FullName 'wattly.db')) } | Sort-Object { [int]($_.Name -split '_')[1] }, @{ Expression = { ($_.Name -split '_', 3)[2] }; Descending = $true })
 $dbDir = Join-Path $Backup 'db'
 $legacyCopies = if (Test-Path $dbDir) { @(Get-ChildItem $dbDir -Filter 'wattly_*.db' | Sort-Object Name -Descending) } else { @() }
 if (-not $slots -and -not (Test-Path $dbDir)) { Write-Host "Cartella non valida: mancano le cartelle backup_XX_... e $dbDir" -ForegroundColor Red; exit 1 }

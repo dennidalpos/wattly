@@ -389,6 +389,7 @@ const MESSAGES: Record<string, string> = {
   'I ruoli di sistema non si eliminano': 'System roles cannot be deleted',
   'Il ruolo è assegnato a {0} utenti: assegna loro un altro ruolo prima di eliminarlo': 'The role is assigned to {0} users: give them another role before deleting it',
   'Backup già in corso': 'Backup already in progress',
+  'È in corso un ripristino: la copia si può fare quando è finito': 'A restore is in progress: you can make a backup when it is finished',
   'La cartella di backup non può stare dentro la cartella dei dati': 'The backup folder cannot be inside the data folder',
   '{0} è già nella scheda «{1}». Apri quella scheda invece di crearne un\'altra.': '{0} is already in the record “{1}”. Open that record instead of creating another one.',
   '{0} è già presente in una scheda di un altro agente: chiedi all\'amministrazione di assegnartela.': '{0} is already in another agent\'s record: ask the administration to assign it to you.',

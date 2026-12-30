@@ -15,7 +15,7 @@ import { DATA_DIR, DB_PATH, sqlite } from '../../db/connection.js';
 import { moveFolder, removeCopy, writeNote, type RestoreNote } from '../../db/restore-exchange.js';
 import { LATEST_VERSION } from '../../db/versions.js';
 import { HttpError } from '../../middleware/auth.js';
-import { backupDir, holdForRestore, runBackup, SLOT_RE, stamp } from './backup.js';
+import { backupDir, BEFORE_RESTORE, holdForRestore, runBackup, SLOT_RE, stamp } from './backup.js';
 import { canRestart, restartServer } from './launcher.js';
 import { refuseDuringLongWork } from './long-work.js';
 import { leftoversGone, settingsOfThisPc } from './restore-outcome.js';
@@ -244,7 +244,7 @@ async function prepare(current: RestoreJob, note: RestoreNote, folder: string): 
   current.step = 'salvataggio';
   // Occupa il server finché non ha finito: prima si lascia leggere alla pagina a che punto è
   await new Promise((r) => { setTimeout(r, 1200); });
-  const saved = runBackup('prima di un ripristino');
+  const saved = runBackup(BEFORE_RESTORE);
   if (!saved.ok && /malformed|not a database/i.test(saved.error ?? '')) {
     throw new HttpError(500, 'I dati di adesso sono danneggiati e non se ne può fare una copia di sicurezza, quindi da qui non si ripristina nulla. Chiudi Wattly e usa scripts\\windows\\ripristina_backup.ps1, che li mette da parte come sono: il README spiega come');
   }

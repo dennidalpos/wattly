@@ -2,6 +2,7 @@
 import { Router } from 'express';
 import { askPassword } from '../middleware/ask-password.js';
 import { HttpError, requireAuth } from '../middleware/auth.js';
+import { currentName } from '../services/system/backup.js';
 import { canRestart, INSTANCE, restartServer } from '../services/system/launcher.js';
 import { isAdminRole } from '../services/system/permissions.js';
 import { listCopies, refuseRestart, restoreStatus, startRestore } from '../services/system/restore.js';
@@ -30,6 +31,7 @@ systemRouter.use('/restore', (req, _res, next) => {
 /** A che punto è un ripristino, ed esito dell'ultimo. */
 systemRouter.get('/restore', (_req, res) => {
   const last = lastRestore();
+  if (last?.safety) last.safety = currentName(last.safety);
   res.json({ canRestart: canRestart(), ...restoreStatus(), last, waiting: Boolean(last) && automaticsPaused() && automaticsWaiting() });
 });
 

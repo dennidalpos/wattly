@@ -152,6 +152,33 @@ const scenarios = {
     check(!/controllate solo/.test(r.out), 'controllo completo eseguito', r);
     check(!/password salvate/.test(r.out), 'nessuna password salvata: nessun avviso sulle chiavi', r);
   },
+  async 'copie numerate'(sh, check) {
+    // Due con lo stesso numero: la più vecchia era in uso mentre si rinumeravano. Accanto ci sono ancora le copie del formato di prima
+    const [newest, busy, older] = ['backup_01_2027-01-13_130000', 'backup_01_2027-01-12_130000', 'backup_02_2027-01-11_130000'];
+    const numbered = () => {
+      const s = setup(sh);
+      for (const [slot, name] of [[newest, 'nuova'], [busy, 'vecchia'], [older, 'wal']]) {
+        const dir = path.join(s.backup, slot);
+        fs.cpSync(path.join(s.backup, 'file'), dir, { recursive: true });
+        fs.copyFileSync(path.join(s.backup, 'chiave', '.secret.key'), path.join(dir, '.secret.key'));
+        fs.copyFileSync(good(name), path.join(dir, 'wattly.db'));
+      }
+      write(path.join(s.backup, 'chiave', '.secret.key'), 'chiave di un altro formato');
+      write(path.join(s.backup, 'backup_01_2027-01-14_130000', 'foto.txt'), 'non è una copia');
+      return s;
+    };
+    let s = numbered();
+    const copies = state(s.backup);
+    let r = await run(s);
+    check(r.code === 0 && restored(s, 'nuova') && state(s.backup) === copies, 'senza scegliere: la numero 01 più recente, con la sua chiave e i suoi file', r);
+    s = numbered();
+    fs.writeFileSync(path.join(s.backup, newest, 'wattly.db'), BAD.pagine);
+    r = await run(s);
+    check(r.code === 0 && restored(s, 'vecchia') && r.out.includes(newest), 'danneggiata: si passa a quella prima, e lo si dice', r);
+    s = numbered();
+    r = await run(s, ['-Copia', older]);
+    check(r.code === 0 && restored(s, 'wal'), 'quella indicata con -Copia', r);
+  },
   async 'più chiavi nella cartella delle copie'(sh, check) {
     const [last, first, now, lost] = Array.from({ length: 4 }, () => crypto.randomBytes(32));
     const OTHER = '.secret_2027-01-10_090000.key';

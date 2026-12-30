@@ -11,7 +11,7 @@ process.env.APP_DATA_DIR = path.join(dir, 'data');
 const { DB_PATH, MODULES_DIR, sqlite, UPLOADS_DIR } = await import('../src/db/connection.js');
 const { removeAside, removeOldAsides } = await import('../src/db/restore-exchange.js');
 const { initDatabase } = await import('../src/db/init.js');
-const { listSnapshots, runBackup, SLOT_RE, snapshotDatabase } = await import('../src/services/system/backup.js');
+const { currentName, holdForRestore, listSnapshots, runBackup, SLOT_RE, snapshotDatabase } = await import('../src/services/system/backup.js');
 const { saveSettings } = await import('../src/services/system/settings.js');
 const { programVersion, scanModules } = await import('../src/plugins/loader.js');
 await initDatabase();
@@ -21,7 +21,7 @@ saveSettings({ backupDir: backup, backupKeep: 2 });
 mock.timers.enable({ apis: ['Date'] });
 /** Copia automatica nel giorno (di maggio 2026) e all'ora indicati. */
 const run = (day: number, hour: number) => { mock.timers.setTime(new Date(2026, 4, day, hour).getTime()); return runBackup('automatico'); };
-beforeEach(() => { for (const d of [backup, UPLOADS_DIR, MODULES_DIR]) fs.rmSync(d, { recursive: true, force: true }); });
+beforeEach(() => { saveSettings({ backupKeep: 2 }); for (const d of [backup, UPLOADS_DIR, MODULES_DIR]) fs.rmSync(d, { recursive: true, force: true }); });
 const write = (d: string, files: Record<string, string>) => {
   for (const [f, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), text); }
 };
@@ -149,6 +149,146 @@ test('moduli: ogni slot Formato 2 fotografa esattamente lo stato installato di q
   assert.equal(fs.existsSync(path.join(slot1, 'moduli', 'tolto')), false, 'il nuovo slot rispecchia lo stato pulito attuale');
 });
 
+/** Contenuto di un file in ogni copia conservata, dalla più recente. */
+const inSlots = (rel: string) => slots().map((s) => { try { return fs.readFileSync(path.join(backup, s, rel), 'utf8'); } catch { return null; } });
+/** Sostituisce una funzione di `fs` finché dura `body`: `fail` dice quando deve andare in errore, e quale. */
+function failing(name: 'copyFileSync' | 'renameSync' | 'rmSync', fail: (from: string, to: string) => string | false, body: () => void) {
+  const real = fs[name] as (...a: unknown[]) => unknown;
+  const m = mock.method(fs, name, ((...a: unknown[]) => {
+    const code = fail(String(a[0]), String(a[1]));
+    if (code) throw Object.assign(new Error(`${code}: prova`), { code });
+    return real(...a);
+  }) as never);
+  try { body(); } finally { m.mock.restore(); }
+}
+
+test('nomi doppi: solo tra le copie, mai con i dati in uso; un file riscritto o corretto subito dopo entra nella copia nuova e basta', () => {
+  const doc = path.join(UPLOADS_DIR, 'doc.txt');
+  const fixed = path.join(UPLOADS_DIR, 'fermo.txt');
+  write(UPLOADS_DIR, { 'doc.txt': 'prima', 'fermo.txt': 'fermo' });
+  fs.utimesSync(doc, 1000, 1000);
+  assert.ok(run(1, 13).ok);
+  assert.equal(fs.statSync(doc).nlink, 1);
+  // Stessa lunghezza, un secondo dopo
+  fs.writeFileSync(doc, 'dopo!');
+  fs.utimesSync(doc, 1001, 1001);
+  const r = run(2, 13);
+  assert.ok(r.ok, r.error);
+  assert.deepEqual([r.filesCopied, r.filesLinked], [1, 1]);
+  assert.deepEqual(['backup_01_2026-05-01_130000', 'backup_01_2025-01-01_130000', 'wattly_a.db'].map(currentName), ['backup_02_2026-05-01_130000', 'backup_01_2025-01-01_130000', 'wattly_a.db']);
+  assert.deepEqual(inSlots('uploads/doc.txt'), ['dopo!', 'prima']);
+  assert.equal(fs.statSync(path.join(backup, slots()[0], 'uploads', 'fermo.txt')).nlink, 2);
+  assert.equal(fs.statSync(fixed).nlink, 1);
+  // La rotazione toglie un nome, non il file delle altre copie
+  assert.ok(run(3, 13).ok && run(4, 13).ok);
+  assert.deepEqual(inSlots('uploads/fermo.txt'), ['fermo', 'fermo']);
+});
+
+test('disco delle copie pieno: la copia non riuscita non resta e non scalza quelle buone', () => {
+  write(UPLOADS_DIR, { 'a.txt': 'a' });
+  assert.ok(run(1, 13).ok && run(2, 13).ok);
+  const good = slots();
+  write(UPLOADS_DIR, { 'nuovo.txt': 'n' });
+  failing('copyFileSync', (from) => from.endsWith('nuovo.txt') && 'ENOSPC', () => {
+    const r = run(3, 13);
+    assert.ok(!r.ok && r.backupFolder === undefined && /ENOSPC/.test(r.error ?? ''), r.error);
+  });
+  assert.deepEqual(slots(), good);
+  assert.deepEqual(fs.readdirSync(backup).filter((f) => f.startsWith('_')), []);
+});
+
+test('una copia buona dello stesso giorno non si toglie quando riesce il tentativo dopo un errore', () => {
+  mock.timers.setTime(new Date(2026, 4, 1, 9).getTime());
+  assert.ok(runBackup('manuale').ok);
+  failing('renameSync', (from) => from.endsWith('.parziale') && 'EIO', () => assert.equal(run(1, 13).ok, false));
+  assert.ok(run(1, 14).ok);
+  assert.deepEqual(slots(), ['backup_01_2026-05-01_140000', 'backup_02_2026-05-01_090000']);
+});
+
+test('un file che non si legge più: nelle copie nuove resta quello dell\'ultima volta, per quante ne passino', () => {
+  write(UPLOADS_DIR, { '1/rovinato.txt': 'buono', '1/altro.txt': 'x' });
+  assert.ok(run(1, 13).ok);
+  fs.writeFileSync(path.join(UPLOADS_DIR, '1', 'rovinato.txt'), 'cambiato e poi rovinato');
+  failing('copyFileSync', (from) => from.endsWith('rovinato.txt') && 'EIO', () => {
+    for (const day of [2, 3, 4]) assert.match(run(day, 13).error ?? '', /1 file non si leggono: rovinato\.txt/);
+  });
+  assert.deepEqual(inSlots('uploads/1/rovinato.txt'), ['buono', 'buono']);
+  // Lo stesso per una cartella intera che non si apre
+  const real = fs.readdirSync;
+  const closed = mock.method(fs, 'readdirSync', ((d: string, o?: never) => {
+    if (d === path.join(UPLOADS_DIR, '1')) throw Object.assign(new Error('EPERM: prova'), { code: 'EPERM' });
+    return real(d, o);
+  }) as never);
+  try {
+    const r = run(5, 13);
+    assert.ok(!r.ok && r.backupFolder, r.error);
+  } finally { closed.mock.restore(); }
+  assert.deepEqual(inSlots('uploads/1/altro.txt'), ['x', 'x']);
+});
+
+test('una copia vecchia in uso non ferma quella nuova, e quella tolta a metà non resta in elenco', () => {
+  write(UPLOADS_DIR, { 'a.txt': 'a' });
+  assert.ok(run(1, 13).ok && run(2, 13).ok);
+  failing('renameSync', (from) => from.endsWith('2026-05-02_130000') && 'EPERM', () => {
+    const r = run(3, 13);
+    assert.ok(r.ok, r.error);
+  });
+  assert.deepEqual(listSnapshots().map((s) => s.createdAt.slice(0, 10)), ['2026-05-03', '2026-05-02']);
+  // Numeri di nuovo in ordine alla copia dopo; di quella più vecchia si riesce a togliere solo una parte
+  failing('rmSync', (p) => /2026-05-02/.test(p) && 'EBUSY', () => assert.ok(run(4, 13).ok));
+  assert.deepEqual(slots(), ['backup_01_2026-05-04_130000', 'backup_02_2026-05-03_130000']);
+  assert.ok(run(5, 13).ok);
+  assert.deepEqual(fs.readdirSync(backup).filter((f) => f.startsWith('_')), []);
+});
+
+test('interrotta mentre la copia nuova prende il suo posto: con una sola da tenere resta quella buona', () => {
+  saveSettings({ backupKeep: 1 });
+  try {
+    assert.ok(run(1, 13).ok);
+    failing('renameSync', (from) => path.basename(from).startsWith('_backup_in_corso_') && 'EIO', () => assert.equal(run(2, 13).ok, false));
+    assert.deepEqual(listSnapshots().map((s) => s.createdAt.slice(0, 10)), ['2026-05-01']);
+    assert.ok(run(3, 13).ok);
+    assert.deepEqual(slots(), ['backup_01_2026-05-03_130000']);
+  } finally { saveSettings({ backupKeep: 2 }); }
+});
+
+test('la rotazione non tocca le copie del formato di prima né ciò che non è una copia', () => {
+  write(backup, { 'db/wattly_2026-01-01_130000.db': 'x', 'file/uploads/a.txt': 'x', 'chiave/.secret.key': 'x', 'backup_07_2020-01-01_000000/foto.jpg': 'mia', 'backup_vecchio/wattly.db': 'x' });
+  const mine = tree(backup);
+  for (const day of [1, 2, 3, 4]) assert.ok(run(day, 13).ok);
+  assert.deepEqual(tree(backup).filter((f) => !/^(backup_0[12]_2026|ultimo_backup)/.test(f)), mine);
+  assert.deepEqual(listSnapshots().map((s) => [s.slot, s.format]), [[1, 2], [2, 2], [null, 1]]);
+});
+
+test('allegati di sola lettura: si copiano, e la rotazione riesce a toglierli', () => {
+  write(UPLOADS_DIR, { 'sola.txt': 'x' });
+  fs.chmodSync(path.join(UPLOADS_DIR, 'sola.txt'), 0o444);
+  try {
+    for (const day of [1, 2, 3, 4]) { const r = run(day, 13); assert.ok(r.ok, r.error); }
+    assert.equal(slots().length, 2);
+    assert.deepEqual(inSlots('uploads/sola.txt'), ['x', 'x']);
+  } finally { fs.chmodSync(path.join(UPLOADS_DIR, 'sola.txt'), 0o666); }
+});
+
+test('più copie nello stesso secondo: ognuna resta, fino al numero impostato', () => {
+  for (let i = 0; i < 4; i++) { const r = run(1, 13); assert.ok(r.ok, r.error); }
+  assert.equal(new Set(listSnapshots().map((s) => s.createdAt)).size, 2);
+  assert.deepEqual(listSnapshots().map((s) => s.slot), [1, 2]);
+});
+
+test('mentre si ripristina una copia non se ne fanno altre, che le cambierebbero il nome sotto', () => {
+  assert.ok(run(1, 13).ok);
+  holdForRestore(path.join(backup, slots()[0]));
+  try {
+    const r = run(2, 13);
+    assert.ok(!r.ok && /ripristino/.test(r.error ?? ''), r.error);
+    assert.deepEqual(slots(), ['backup_01_2026-05-01_130000']);
+    const safety = runBackup('prima di un ripristino');
+    assert.ok(safety.ok, safety.error);
+    assert.deepEqual(slots(), ['backup_01_2026-05-02_130000', 'backup_02_2026-05-01_130000']);
+  } finally { holdForRestore(null); }
+});
+
 test('cartella da scegliere: la copia automatica si fa lo stesso, accanto ai dati', () => {
   saveSettings({ backupDir: '' });
   const r = run(20, 13);
@@ -172,6 +312,10 @@ test('cartelle di sicurezza ripristino: removeAside valida nomi/collegamenti e r
   write(external, { 'e.txt': 'intatto' });
   fs.symlinkSync(external, path.join(dir, linkName), 'junction');
 
+  // Un nome che comincia e finisce nello stesso modo ma è di qualcun altro
+  const similar = 'data_prima_del_ripristino_mia_prima_del_ripristino_2026-05-01_100000';
+  write(path.join(dir, similar), { 'f.txt': 'mia' });
+  assert.equal(await removeAside(dataDir, similar), false);
   assert.equal(await removeAside(dataDir, 'altro_nome'), false);
   assert.equal(await removeAside(dataDir, `../${targetName}`), false);
   assert.equal(await removeAside(dataDir, linkName), false);
@@ -187,5 +331,5 @@ test('cartelle di sicurezza ripristino: removeAside valida nomi/collegamenti e r
   assert.equal(fs.existsSync(path.join(dir, recentName)), true);
   assert.equal(fs.existsSync(external), true);
   fs.unlinkSync(path.join(dir, linkName));
-  for (const n of [keepOldName, recentName, 'esterno_non_toccare']) fs.rmSync(path.join(dir, n), { recursive: true, force: true });
+  for (const n of [keepOldName, recentName, similar, 'esterno_non_toccare']) fs.rmSync(path.join(dir, n), { recursive: true, force: true });
 });
