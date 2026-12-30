@@ -2505,7 +2505,7 @@ try {
       await fail('/download|export/');
       await p.click('button', 'Anteprima scarico.pdf');
       await p.until("!!document.querySelector('dialog[open]')", 'anteprima aperta');
-      await p.click('button', 'Scarica');
+      await p.click('button', 'Salva');
       await p.until("document.querySelector('dialog[open]')?.textContent.includes('«scarico.pdf» non scaricato: Errore di prova')", 'errore del download nell\'anteprima');
       await p.goto(`${srv.base}/impostazioni/dati#esporta`);
       await fail('/export/');
@@ -2787,7 +2787,7 @@ try {
         ['riquadro allegati', open(card), press('Scarica documento-scarico.pdf'), 'documento-scarico.pdf'],
         ['riga degli allegati', open(`${card}/allegati`), press('Scarica altro-scarico.pdf'), 'altro-scarico.pdf'],
         ['fascicolo ZIP', open(`${card}/allegati`), press('Scarica tutto (ZIP)'), `Fascicolo_${cl.id}.zip`],
-        ['anteprima', preview, press('Scarica'), 'altro-scarico.pdf'],
+        ['anteprima', preview, press('Salva'), 'altro-scarico.pdf'],
         ['file del messaggio', contact, () => p.click('link', 'Apri WhatsApp'), 'altro-scarico.pdf'],
         ['pratiche in Excel', () => exportMenu(), press('Esporta in Excel'), 'wattly_export.xlsx'],
         ['clienti in Excel', () => exportMenu('/clienti'), press('Esporta in Excel'), 'wattly_export.xlsx'],
@@ -3109,7 +3109,7 @@ try {
         await p.goto(`${empty.base}/impostazioni/dati#copie`);
         await p.see('Cartella da scegliere');
         // Dopo le 13, un minuto dopo l'avvio, parte da sola anche quella automatica: si conta solo quella chiesta qui
-        const copies = () => { const db = path.join(`${dir}_backup`, 'db'); return fs.existsSync(db) ? fs.readdirSync(db).length : 0; };
+        const copies = () => { const bk = `${dir}_backup`; return fs.existsSync(bk) ? fs.readdirSync(bk).filter((f) => /^backup_\d{2,3}_/.test(f)).length : 0; };
         const already = copies();
         await p.click('button', 'Esegui copia ora');
         await p.see('Copia completata');

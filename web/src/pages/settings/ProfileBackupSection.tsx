@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Download, Upload, UserCheck } from 'lucide-react';
 import { api, apiDownloadBlob, ApiError, fieldErrorOf, type FieldError } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import { usePortal } from '../../context/PortalContext';
 import { Button, buttonClass, CardHeader, cardClass, Checkbox, Field, Input, Notice, Select, useToast } from '../../components/ui';
 import { fmtDateTime, fmtNumber } from '../../lib/format';
 import { tr } from '../../i18n';
@@ -39,16 +40,18 @@ interface ProfileRestoreResult {
 /** Pulsante/riquadro riusabile per esportare un profilo completo `.wattly-profilo`. */
 export function ExportProfileForm({ targetUserId, defaultLabel }: { targetUserId: number; defaultLabel: string }) {
   const toast = useToast();
+  const { hasPortals } = usePortal();
   const [filePassword, setFilePassword] = useState('');
   const [includePortalPassword, setIncludePortalPassword] = useState(false);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<FieldError | null>(null);
+  const withPortalSecrets = hasPortals && includePortalPassword;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr(null);
-    if (includePortalPassword && filePassword.length < 10) {
+    if (withPortalSecrets && filePassword.length < 10) {
       setErr({ field: 'filePassword', text: tr('Per includere le password dei portali serve una password del file di almeno 10 caratteri') });
       return;
     }
@@ -60,9 +63,9 @@ export function ExportProfileForm({ targetUserId, defaultLabel }: { targetUserId
           method: 'POST',
           body: JSON.stringify({
             userId: targetUserId,
-            includePortalPassword,
+            includePortalPassword: withPortalSecrets,
             filePassword: filePassword.trim(),
-            password: includePortalPassword ? password : ''
+            password: withPortalSecrets ? password : ''
           })
         },
         `profilo-${targetUserId}.wattly-profilo`
@@ -78,27 +81,29 @@ export function ExportProfileForm({ targetUserId, defaultLabel }: { targetUserId
 
   return (
     <form onSubmit={(e) => void submit(e)} className="space-y-3 text-xs">
-      <Checkbox
-        checked={includePortalPassword}
-        onChange={(e) => setIncludePortalPassword(e.target.checked)}
-        className="items-start"
-      >
-        <span>{tr('Includi le password salvate dei portali (richiede password del file)')}</span>
-      </Checkbox>
+      {hasPortals && (
+        <Checkbox
+          checked={includePortalPassword}
+          onChange={(e) => setIncludePortalPassword(e.target.checked)}
+          className="items-start"
+        >
+          <span>{tr('Includi le password salvate dei portali (richiede password del file)')}</span>
+        </Checkbox>
+      )}
       <Field
-        label={includePortalPassword ? tr('Password del file') : tr('Password del file (facoltativa)')}
+        label={withPortalSecrets ? tr('Password del file') : tr('Password del file (facoltativa)')}
         hint={tr('Almeno 10 caratteri')}
         error={err?.field === 'filePassword' && err.text}
       >
         <Input
           type="password"
           autoComplete="new-password"
-          required={includePortalPassword}
+          required={withPortalSecrets}
           value={filePassword}
           onChange={(e) => setFilePassword(e.target.value)}
         />
       </Field>
-      {includePortalPassword && (
+      {withPortalSecrets && (
         <Field label={tr('La tua password di Wattly')} error={err?.field === 'password' && err.text}>
           <Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </Field>
