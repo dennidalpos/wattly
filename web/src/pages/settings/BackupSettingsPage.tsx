@@ -7,12 +7,15 @@ import { useAuth } from '../../context/AuthContext';
 import { usePortal } from '../../context/PortalContext';
 import { locale, tr } from '../../i18n';
 import { RestoreSection } from './RestoreSection';
+import { ProfileBackupSection } from './ProfileBackupSection';
 
 interface BackupResult {
   at: string; ok: boolean; dir: string; dbFile?: string; dbBytes?: number;
-  filesCopied: number; filesChecked: number; removedSnapshots: number; durationMs: number; error?: string; trigger: string;
+  filesCopied: number; filesLinked?: number; filesChecked: number; removedSnapshots: number; durationMs: number; error?: string; trigger: string;
+  slot?: number; format?: 2 | 1; backupFolder?: string;
 }
-interface BackupStatus { dir: string; /** Cartella scelta, non quella accanto ai dati. */ chosen: boolean; last: BackupResult | null; snapshots: Array<{ name: string; bytes: number }> }
+interface SnapshotInfo { name: string; bytes: number; totalBytes?: number; slot?: number | null; format?: 2 | 1; createdAt?: string }
+interface BackupStatus { dir: string; /** Cartella scelta, non quella accanto ai dati. */ chosen: boolean; last: BackupResult | null; snapshots: SnapshotInfo[] }
 interface BackupSettings { backupEnabled: boolean; backupHour: number; backupDir: string; backupKeep: number }
 
 const pick = (s: BackupSettings): BackupSettings => ({ backupEnabled: s.backupEnabled, backupHour: s.backupHour, backupDir: s.backupDir, backupKeep: s.backupKeep });
@@ -76,7 +79,9 @@ export function BackupSettingsPage() {
           {last ? (
             <Notice tone={last.ok ? 'success' : 'error'} title={<>{last.ok ? tr('Riuscita') : tr('Non riuscita')} · {when(last.at)} · {tr(last.trigger)}</>}>
               {last.ok
-                ? <div>{tr('Database {{dbBytes}} · {{filesCopied}} file copiati su {{filesChecked}} controllati', { dbBytes: mb(last.dbBytes), filesCopied: last.filesCopied, filesChecked: last.filesChecked })}</div>
+                ? <div>{last.filesLinked
+                    ? tr('Database {{dbBytes}} · {{filesCopied}} copiati, {{filesLinked}} collegati (hardlink) su {{filesChecked}} controllati', { dbBytes: mb(last.dbBytes), filesCopied: last.filesCopied, filesLinked: last.filesLinked, filesChecked: last.filesChecked })
+                    : tr('Database {{dbBytes}} · {{filesCopied}} file copiati su {{filesChecked}} controllati', { dbBytes: mb(last.dbBytes), filesCopied: last.filesCopied, filesChecked: last.filesChecked })}</div>
                 : <div>{last.error}</div>}
             </Notice>
           ) : <Notice tone="warning">{tr('Nessuna copia eseguita finora.')}</Notice>}
@@ -93,9 +98,19 @@ export function BackupSettingsPage() {
             {err && <div role="alert" className="text-xs text-rose-800">{err}</div>}
           {status.snapshots.length > 0 && (
             <details open className="text-xs">
-              <summary className="cursor-pointer font-semibold text-slate-700">{tr('Copie del database conservate ({{n}})', { n: status.snapshots.length })}</summary>
-              <ul className="mt-2 space-y-0.5 font-mono text-slate-600">
-                {status.snapshots.map((x) => <li key={x.name}>{x.name} · {mb(x.bytes)}</li>)}
+              <summary className="cursor-pointer font-semibold text-slate-700">{tr('Copie conservate ({{n}})', { n: status.snapshots.length })}</summary>
+              <ul className="mt-2 space-y-1 font-mono text-slate-600">
+                {status.snapshots.map((x) => (
+                  <li key={x.name} className="flex flex-wrap items-center gap-2">
+                    {x.slot != null && (
+                      <span className="px-1.5 py-0.5 rounded bg-sky-100 text-brand font-semibold">
+                        #{String(x.slot).padStart(2, '0')}
+                      </span>
+                    )}
+                    <span className="break-all">{x.name}</span>
+                    <span className="text-muted">· DB {mb(x.bytes)}{x.totalBytes && x.totalBytes > x.bytes ? ` / ${mb(x.totalBytes)}` : ''}</span>
+                  </li>
+                ))}
               </ul>
             </details>
           )}
@@ -127,6 +142,7 @@ export function BackupSettingsPage() {
       </form>
 
       <RestoreSection dir={status.dir} />
+      <ProfileBackupSection />
     </div>
   );
 }

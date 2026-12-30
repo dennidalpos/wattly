@@ -5,6 +5,7 @@ import { ChangePasswordForm } from '../../components/layout/ChangePasswordForm';
 import { AddressSearch } from '../../components/address/AddressSearch';
 import { Button, CardHeader, cardClass, Field, Input, LoadError, PageSkeleton, useFormSnapshot, useToast } from '../../components/ui';
 import { roleLabel, useAuth } from '../../context/AuthContext';
+import { ExportProfileForm } from './ProfileBackupSection';
 import { tr } from '../../i18n';
 
 type Profile = Record<string, string>;
@@ -72,15 +73,25 @@ function ProfileForm() {
 export function AccountPage() {
   const { user } = useAuth();
   return (
-    <div className="grid lg:grid-cols-[2fr_1fr] items-start gap-4 max-w-5xl page-measure">
-      <section className={cardClass}><CardHeader level={3} title={tr('I miei dati')} /><ProfileForm /></section>
-      <section className={cardClass}>
-        <CardHeader level={3} title={tr('Accesso')} />
-        <div className="p-4 space-y-3">
-          <div className="text-xs text-slate-600">{tr('Utente:')} <strong className="font-mono">{user?.username}</strong> · {user && roleLabel(user)}</div>
-          <ChangePasswordForm />
-        </div>
-      </section>
+    <div className="space-y-4 max-w-5xl page-measure">
+      <div className="grid lg:grid-cols-[2fr_1fr] items-start gap-4">
+        <section className={cardClass}><CardHeader level={3} title={tr('I miei dati')} /><ProfileForm /></section>
+        <section className={cardClass}>
+          <CardHeader level={3} title={tr('Accesso')} />
+          <div className="p-4 space-y-3">
+            <div className="text-xs text-slate-600">{tr('Utente:')} <strong className="font-mono">{user?.username}</strong> · {user && roleLabel(user)}</div>
+            <ChangePasswordForm />
+          </div>
+        </section>
+      </div>
+      {user && (
+        <section className={cardClass}>
+          <CardHeader level={3} title={tr('Esporta il mio profilo')} info={tr('Salva una copia completa dei tuoi dati (anagrafica, preferenze, mandati, clienti, pratiche e allegati) in un file .wattly-profilo.')} />
+          <div className="p-4">
+            <ExportProfileForm targetUserId={user.id} defaultLabel={user.fullName} />
+          </div>
+        </section>
+      )}
     </div>
   );
 }

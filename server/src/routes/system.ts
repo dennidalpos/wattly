@@ -6,6 +6,8 @@ import { canRestart, INSTANCE, restartServer } from '../services/system/launcher
 import { isAdminRole } from '../services/system/permissions.js';
 import { listCopies, refuseRestart, restoreStatus, startRestore } from '../services/system/restore.js';
 import { automaticsPaused, automaticsWaiting, lastRestore, markRestoreSeen } from '../services/system/restore-outcome.js';
+import { cancelProfileImport, confirmProfileRestore, exportProfile, openProfile, receiveProfile } from '../services/system/profile-backup.js';
+import { auditNow } from '../middleware/security.js';
 
 export const systemRouter = Router();
 systemRouter.use(requireAuth);
@@ -48,5 +50,88 @@ systemRouter.post('/restore', async (req, res) => {
 /** Esito letto: avvisi email e letture automatiche dei portali ripartono. */
 systemRouter.post('/restore/seen', (_req, res) => {
   markRestoreSeen();
+  res.json({ ok: true });
+});
+
+// ---------------- Backup e ripristino singoli profili (.wattly-profilo) ----------------
+
+/** Esporta un singolo profilo completo: un utente esporta il proprio, un Amministratore qualsiasi profilo. */
+systemRouter.post('/profiles/export', async (req, res, next) => {
+  const stop = new AbortController();
+  res.on('close', () => { if (!res.writableEnded) stop.abort(); });
+  try {
+    const requestedId = req.body?.userId ? Number(req.body.userId) : req.user!.id;
+    const isAdmin = isAdminRole(req.user!.roleId);
+    if (requestedId !== req.user!.id && !isAdmin) {
+      throw new HttpError(403, 'Puoi esportare solo il tuo profilo');
+    }
+    const includePortalPassword = req.body?.includePortalPassword === true;
+    const filePassword = String(req.body?.filePassword ?? '');
+    if (filePassword && filePassword.length < 10) {
+      throw new HttpError(400, 'La password del file deve avere almeno 10 caratteri', { field: 'filePassword' });
+    }
+    if (includePortalPassword) askPassword(req);
+    const out = await exportProfile(requestedId, { includePortalPassword, filePassword }, stop.signal);
+    auditNow(req, res, `user=${requestedId}&pwd=${includePortalPassword ? 1 : 0}`);
+    res.setHeader('X-Wattly-Profile-Counts', JSON.stringify(out.counts));
+    res.download(out.path, out.name, { dotfiles: 'allow' }, (err) => {
+      void out.remove();
+      if (err && !res.headersSent) next(err);
+    });
+  } catch (err) {
+    if (!stop.signal.aborted) next(err);
+  }
+});
+
+systemRouter.use('/profiles/import', (_req, _res, next) => {
+  if (!isAdminRole(_req.user!.roleId)) throw new HttpError(403, 'Solo un Amministratore può ripristinare un profilo');
+  next();
+});
+
+systemRouter.post('/profiles/import', async (req, res, next) => {
+  const stop = new AbortController();
+  res.on('close', () => { if (!res.writableEnded) stop.abort(); });
+  try {
+    const declared = Number(req.headers['content-length'] || 0);
+    const r = await receiveProfile(req.user!.id, req, declared, stop.signal);
+    res.json(r);
+  } catch (err) {
+    if (!stop.signal.aborted) next(err);
+  }
+});
+
+systemRouter.post('/profiles/import/open', async (req, res, next) => {
+  const stop = new AbortController();
+  res.on('close', () => { if (!res.writableEnded) stop.abort(); });
+  try {
+    const code = String(req.body?.code || '');
+    const filePassword = String(req.body?.filePassword || '');
+    res.json(await openProfile(req.user!.id, code, filePassword, stop.signal));
+  } catch (err) {
+    if (!stop.signal.aborted) next(err);
+  }
+});
+
+systemRouter.post('/profiles/import/confirm', async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const code = String(b.code || '');
+    const mode = b.mode === 'create' ? 'create' : 'existing';
+    const strategy = b.strategy === 'replace' ? 'replace' : 'merge';
+    const result = await confirmProfileRestore(req.user!.id, code, {
+      mode,
+      targetUserId: b.targetUserId ? Number(b.targetUserId) : null,
+      newUsername: b.newUsername ? String(b.newUsername) : undefined,
+      newPassword: b.newPassword ? String(b.newPassword) : undefined,
+      strategy
+    }, () => askPassword(req));
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+systemRouter.post('/profiles/import/cancel', async (req, res) => {
+  await cancelProfileImport(req.user!.id, String(req.body?.code || ''));
   res.json({ ok: true });
 });

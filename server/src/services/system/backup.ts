@@ -1,15 +1,16 @@
 /**
- * Backup automatico completo (audit 19/12/2026).
+ * Backup automatico completo con numerazione per retention (Formato 2):
  * Nella cartella di backup (Impostazioni → Dati → Copie di sicurezza; predefinita `app/backup`, meglio un disco esterno o di rete):
- *   db/wattly_<data_ora>.db   copie coerenti del database (VACUUM INTO), le più vecchie oltre il numero impostato vengono tolte
- *   chiave/.secret.key            chiave che decifra le password del portale salvate
- *   file/uploads|modulistica|templates|portale|moduli|https   copia speculare dei file: si copiano solo quelli nuovi o cambiati
- *   privato/<data>/               cartelle private dell'installazione (codice e note fuori da Git), se ci sono: una copia
- *                                 datata solo nei giorni in cui sono cambiate, così resta anche la versione precedente
- *   ultimo_backup.json            esito dell'ultima esecuzione
- * La rotazione toglie solo le copie automatiche: un file .db messo a mano nella cartella `db` non si conta e non si tocca.
- * I file eliminati nel gestionale restano nella copia (prudenza): si possono togliere a mano. Solo nelle cartelle dei moduli si toglie ciò che
- * nel modulo installato non c'è più: con un file in più la copia non sarebbe uguale, e dopo un ripristino il modulo tornerebbe spento.
+ *   backup_01_AAAA-MM-GG_HHMMSS/   copia più recente, con struttura pulita identica a `data/`:
+ *     wattly.db                     copia coerente del database (VACUUM INTO)
+ *     .secret.key                   chiave che decifra le password salvate
+ *     uploads|modulistica|templates|portale|moduli|https/
+ *     backup.json                   metadati dello slot (formato, numero, data, conteggi)
+ *   backup_02_... .. backup_NN_...  copie precedenti fino al limite impostato (`backupKeep`).
+ *   I file invariati rispetto allo slot precedente usano hardlink NTFS (con fallback a copia) per non duplicare spazio su disco.
+ *   privato/<data>/                 cartelle private dell'installazione (codice e note fuori da Git), se presenti
+ *   ultimo_backup.json              esito dell'ultima esecuzione
+ * Retrocompatibilità: `listSnapshots()` e il ripristino leggono anche le vecchie copie Formato 1 (`db/wattly_*.db`, `chiave/`, `file/`).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,11 +25,24 @@ export interface BackupResult {
   dbFile?: string;
   dbBytes?: number;
   filesCopied: number;
+  filesLinked?: number;
   filesChecked: number;
   removedSnapshots: number;
   durationMs: number;
   error?: string;
   trigger: string;
+  slot?: number;
+  format?: 2 | 1;
+  backupFolder?: string;
+}
+
+export interface SnapshotInfo {
+  name: string;
+  bytes: number;
+  totalBytes: number;
+  slot: number | null;
+  format: 2 | 1;
+  createdAt: string;
 }
 
 export function backupDir(): string {
@@ -40,8 +54,13 @@ export function backupDir(): string {
   return path.resolve(DATA_DIR) === path.resolve(standardData) ? path.join(APP_ROOT, 'backup') : `${path.resolve(DATA_DIR)}_backup`;
 }
 
-/** Nome delle copie automatiche del database: le altre nella stessa cartella sono dell'utente. */
-const SNAPSHOT_RE = /^wattly_\d{4}-\d{2}-\d{2}_\d{6}\.db$/;
+/** Nome delle copie automatiche Formato 1 (solo retrocompatibilità). */
+const SNAPSHOT_RE = /^wattly_(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})(\d{2})\.db$/;
+/** Cartelle numerate per retention (Formato 2): `backup_01_2026-12-30_130000`. */
+export const SLOT_RE = /^backup_(\d{2,3})_(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})(\d{2})$/;
+const STAGING_PREFIX = '_backup_in_corso_';
+/** File che Wattly riscrive a ogni avvio accanto ai moduli: esclusi dalle copie. */
+const REWRITTEN_MODULE_RE = /^(package\.json|node_modules[\\/]wattly)([\\/]|$)/i;
 
 /** Copia ancora da finire: prende il nome definitivo solo se riesce, quindi non conta mai come copia. */
 const PARTIAL = '.parziale';
@@ -71,24 +90,24 @@ let running = false;
 let restoring: string | null = null;
 export const holdForRestore = (copy: string | null): void => { restoring = copy; };
 
-/**
- * La chiave di un'altra installazione nella stessa cartella (PC cambiato, dati ripristinati da altrove) decifra le password delle copie di prima:
- * si mette accanto con la data, invece di sostituirla. Nomi letti anche da restore-worker.mjs.
- */
-function copyKey(key: string, dir: string) {
-  const target = path.join(dir, '.secret.key');
-  fs.mkdirSync(dir, { recursive: true });
-  if (fs.existsSync(target) && !fs.readFileSync(target).equals(fs.readFileSync(key))) fs.renameSync(target, path.join(dir, `.secret_${stamp()}.key`));
-  fs.copyFileSync(key, target);
-}
-
 export function stamp(d = new Date()) {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 
-/** Giorno locale di una copia del database, dal suo nome (wattly_AAAA-MM-GG). */
-const snapshotDay = (file: string) => path.basename(file).slice(0, 17);
+/** Giorno locale (AAAA-MM-GG) dal nome di uno slot o di uno snapshot. */
+function dayOfName(file: string): string {
+  const base = path.basename(file);
+  const slot = SLOT_RE.exec(base);
+  if (slot) return `${slot[2]}-${slot[3]}-${slot[4]}`;
+  const snap = SNAPSHOT_RE.exec(base);
+  if (snap) return `${snap[1]}-${snap[2]}-${snap[3]}`;
+  return '';
+}
+
+function dateIsoFromStamp(y: string, mo: string, d: string, h: string, mi: string, s: string): string {
+  return new Date(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), Number(s)).toISOString();
+}
 
 function sameFile(s: string, d: string): boolean {
   const ss = fs.statSync(s);
@@ -96,17 +115,17 @@ function sameFile(s: string, d: string): boolean {
 }
 
 /**
- * Lo stesso file, anche se il percorso è scritto in un altro modo: maiuscole, nomi brevi, collegamenti, dischi di rete. Nel dubbio sì: qui
- * serve a non eliminarlo.
+ * Lo stesso file o cartella, anche se il percorso è scritto in un altro modo: maiuscole, nomi brevi, collegamenti, dischi di rete.
+ * Nel dubbio sì: qui serve a non eliminarlo.
  */
 function sameOnDisk(a: string, b: string): boolean {
   const real = (p: string) => (process.platform === 'win32' ? fs.realpathSync.native(p).toLowerCase() : fs.realpathSync.native(p));
   try { return real(a) === real(b); } catch { return true; }
 }
 
-interface Copied { copied: number; checked: number; failed: string[] }
+interface Copied { copied: number; linked: number; checked: number; failed: string[] }
 
-/** Copia speculare incrementale: copia solo se il file manca o dimensione/data sono diverse. Un file che non si legge non ferma gli altri. */
+/** Copia speculare incrementale (per `privato/`): copia solo se il file manca o dimensione/data sono diverse. */
 function mirror(src: string, dst: string, acc: Copied) {
   if (!fs.existsSync(src)) return;
   fs.mkdirSync(dst, { recursive: true });
@@ -130,6 +149,46 @@ function mirror(src: string, dst: string, acc: Copied) {
   }
 }
 
+/**
+ * Copia una cartella dentro un nuovo slot Formato 2:
+ * se lo slot precedente ha già lo stesso file (stessa dimensione e data), usa un hardlink NTFS per non duplicare spazio;
+ * altrimenti (o se il disco non supporta gli hardlink) copia il file.
+ */
+function mirrorIntoSlot(src: string, dst: string, prev: string | null, acc: Copied, skip?: (rel: string) => boolean, rel = ''): void {
+  if (!fs.existsSync(src)) return;
+  fs.mkdirSync(dst, { recursive: true });
+  for (const { name, s: found, error } of entriesOf(src)) {
+    const childRel = rel ? path.join(rel, name) : name;
+    if (skip?.(childRel)) continue;
+    const s = path.join(src, name);
+    const d = path.join(dst, name);
+    const p = prev ? path.join(prev, name) : null;
+    if (found?.isDirectory()) {
+      mirrorIntoSlot(s, d, p && fs.existsSync(p) ? p : null, acc, skip, childRel);
+      continue;
+    }
+    if (found && !found.isFile()) continue;
+    acc.checked++;
+    try {
+      if (error) throw error;
+      if (p && fs.existsSync(p) && sameFile(s, p)) {
+        try {
+          fs.linkSync(p, d);
+          acc.linked++;
+          continue;
+        } catch { /* fallback a copia su filesystem senza hardlink */ }
+      }
+      const ss = fs.statSync(s);
+      fs.copyFileSync(s, d);
+      fs.utimesSync(d, ss.atime, ss.mtime);
+      acc.copied++;
+    } catch (err) {
+      console.error('[Backup]', (err as Error).message);
+      acc.failed.push(name);
+    }
+  }
+}
+
 /** File e cartelle di un modulo: percorso → è una cartella. Si ferma se c'è un collegamento o qualcosa che non si può guardare. */
 export function moduleTree(dir: string, rel = '', out = new Map<string, boolean>()): Map<string, boolean> {
   for (const { name, s, error } of entriesOf(path.join(dir, rel))) {
@@ -140,43 +199,6 @@ export function moduleTree(dir: string, rel = '', out = new Map<string, boolean>
     if (s.isDirectory()) moduleTree(dir, f, out);
   }
   return out;
-}
-
-/**
- * Toglie dalla copia di un modulo ciò che in quello installato non c'è più. Prima di copiare: un file può essere diventato una cartella, o aver
- * cambiato maiuscole. Se il modulo non si legge tutto, contenuto dei file nuovi compreso, non si toglie niente.
- */
-function dropGone(src: string, dst: string): void {
-  if (!fs.lstatSync(dst, { throwIfNoEntry: false })?.isDirectory()) return;
-  let now: Map<string, boolean>;
-  try {
-    now = moduleTree(src);
-    for (const [f, folder] of now) if (!folder && !sameFile(path.join(src, f), path.join(dst, f))) fs.readFileSync(path.join(src, f));
-  } catch (e) { console.error('[Backup]', (e as Error).message); return; }
-  if (!now.size) return;
-  const clean = (rel: string) => {
-    for (const { name, s } of entriesOf(path.join(dst, rel))) {
-      const f = path.join(rel, name);
-      if (!s || s.isSymbolicLink()) continue;
-      if (now.get(f) !== s.isDirectory()) fs.rmSync(path.join(dst, f), { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
-      else if (s.isDirectory()) clean(f);
-    }
-  };
-  clean('');
-}
-
-/** I moduli, e le librerie accanto a loro (`node_modules`). Una cartella tolta dall'installazione resta nella copia, come gli altri file. */
-function mirrorModules(src: string, dst: string, acc: Copied): void {
-  if (fs.existsSync(src)) {
-    for (const { name, s } of entriesOf(src)) {
-      if (!s?.isDirectory()) continue;
-      try { dropGone(path.join(src, name), path.join(dst, name)); } catch (e) {
-        console.error('[Backup]', (e as Error).message);
-        acc.failed.push(name);
-      }
-    }
-  }
-  mirror(src, dst, acc);
 }
 
 /** I file di una cartella, anche quelli che non si possono guardare: a dirlo è `mirror`, che come qui non segue i collegamenti. */
@@ -226,54 +248,175 @@ function removePartials(dir: string) {
   }
 }
 
+function cleanupStaging(dir: string) {
+  try {
+    for (const f of fs.readdirSync(dir)) {
+      if (f.startsWith(STAGING_PREFIX)) fs.rmSync(path.join(dir, f), { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    }
+  } catch { /* cartella non ancora leggibile */ }
+}
+
+interface SlotEntry { name: string; slot: number; stampPart: string; createdAt: string }
+
+function readSlots(dir: string): SlotEntry[] {
+  if (!fs.existsSync(dir)) return [];
+  return entriesOf(dir).flatMap(({ name, s }) => {
+    if (!s?.isDirectory()) return [];
+    const m = SLOT_RE.exec(name);
+    if (!m) return [];
+    const stampPart = `${m[2]}-${m[3]}-${m[4]}_${m[5]}${m[6]}${m[7]}`;
+    return [{ name, slot: Number(m[1]), stampPart, createdAt: dateIsoFromStamp(m[2], m[3], m[4], m[5], m[6], m[7]) }];
+  }).sort((a, b) => a.slot - b.slot || b.stampPart.localeCompare(a.stampPart));
+}
+
+function updateSlotMeta(slotDir: string, slot: number): void {
+  const metaFile = path.join(slotDir, 'backup.json');
+  try {
+    const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8')) as Record<string, unknown>;
+    meta.slot = slot;
+    fs.writeFileSync(metaFile, JSON.stringify(meta, null, 2));
+  } catch { /* metadati opzionali */ }
+}
+
+function folderBytes(dir: string): number {
+  let total = 0;
+  try {
+    for (const { name, s } of entriesOf(dir)) {
+      if (!s) continue;
+      if (s.isDirectory()) total += folderBytes(path.join(dir, name));
+      else if (s.isFile()) total += s.size;
+    }
+  } catch { /* illeggibile */ }
+  return total;
+}
+
+function slotName(slot: number, stampPart: string, keep: number): string {
+  const width = Math.max(2, String(keep).length);
+  return `backup_${String(slot).padStart(width, '0')}_${stampPart}`;
+}
+
 export function runBackup(trigger = 'manuale'): BackupResult {
   const t0 = Date.now();
   const dir = backupDir();
-  const result: BackupResult = { at: new Date().toISOString(), ok: false, dir, filesCopied: 0, filesChecked: 0, removedSnapshots: 0, durationMs: 0, trigger };
+  const nowStamp = stamp();
+  const result: BackupResult = {
+    at: new Date().toISOString(),
+    ok: false,
+    dir,
+    filesCopied: 0,
+    filesLinked: 0,
+    filesChecked: 0,
+    removedSnapshots: 0,
+    durationMs: 0,
+    trigger,
+    format: 2
+  };
   if (running) return { ...result, error: 'Backup già in corso' };
   running = true;
+  const staging = path.join(dir, `${STAGING_PREFIX}${nowStamp}`);
   try {
     const problem = backupDirProblem(dir);
     if (problem) throw new Error(problem);
-    // 1. Database
-    const dbFile = path.join(dir, 'db', `wattly_${stamp()}.db`);
+    fs.mkdirSync(dir, { recursive: true });
+    cleanupStaging(dir);
+    fs.mkdirSync(staging, { recursive: true });
+
+    const existingSlots = readSlots(dir);
+    const prevSlotDir = existingSlots[0] ? path.join(dir, existingSlots[0].name) : null;
+
+    // 1. Database pulito (`wattly.db`) dentro lo slot
+    const dbFile = path.join(staging, 'wattly.db');
     snapshotDatabase(dbFile);
-    result.dbFile = dbFile;
     result.dbBytes = fs.statSync(dbFile).size;
-    // I tentativi automatici ripetuti dopo un errore lasciano una sola copia del database al giorno: non devono scalzare quelle dei giorni prima
-    const prev = lastBackup();
-    if (trigger === 'automatico' && prev && !prev.ok && prev.trigger === trigger && prev.dbFile && prev.dbFile !== dbFile && path.dirname(prev.dbFile) === path.dirname(dbFile) && snapshotDay(prev.dbFile) === snapshotDay(dbFile)) {
-      fs.rmSync(prev.dbFile, { force: true });
-    }
 
-    // 2. Chiave di cifratura
+    // 2. Chiave di cifratura nella stessa posizione di data/
     const key = path.join(DATA_DIR, '.secret.key');
-    if (fs.existsSync(key)) copyKey(key, path.join(dir, 'chiave'));
+    if (fs.existsSync(key)) fs.copyFileSync(key, path.join(staging, '.secret.key'));
 
-    // 3. File (copia incrementale)
-    const acc: Copied = { copied: 0, checked: 0, failed: [] };
-    for (const [src, name] of [[UPLOADS_DIR, 'uploads'], [MODULISTICA_DIR, 'modulistica'], [TEMPLATES_DIR, 'templates'], [PORTAL_FILES_DIR, 'portale'], [path.join(DATA_DIR, 'https'), 'https']] as const) {
-      mirror(src, path.join(dir, 'file', name), acc);
+    // 3. Alberatura pulita identica a data/ con hardlink NTFS per file invariati
+    const acc: Copied = { copied: 0, linked: 0, checked: 0, failed: [] };
+    for (const [src, name] of [
+      [UPLOADS_DIR, 'uploads'],
+      [MODULISTICA_DIR, 'modulistica'],
+      [TEMPLATES_DIR, 'templates'],
+      [PORTAL_FILES_DIR, 'portale'],
+      [path.join(DATA_DIR, 'https'), 'https']
+    ] as const) {
+      mirrorIntoSlot(src, path.join(staging, name), prevSlotDir ? path.join(prevSlotDir, name) : null, acc);
     }
-    mirrorModules(MODULES_DIR, path.join(dir, 'file', 'moduli'), acc);
+    mirrorIntoSlot(
+      MODULES_DIR,
+      path.join(staging, 'moduli'),
+      prevSlotDir ? path.join(prevSlotDir, 'moduli') : null,
+      acc,
+      (rel) => REWRITTEN_MODULE_RE.test(rel)
+    );
     backupPrivateFolders(dir, acc);
     result.filesCopied = acc.copied;
+    result.filesLinked = acc.linked;
     result.filesChecked = acc.checked;
 
-    // 4. Rotazione delle copie del database
+    const clients = Number((sqlite.prepare('SELECT COUNT(*) as n FROM clients').get() as { n: number }).n);
+    const contracts = Number((sqlite.prepare('SELECT COUNT(*) as n FROM contracts').get() as { n: number }).n);
+    fs.writeFileSync(path.join(staging, 'backup.json'), JSON.stringify({
+      format: 2,
+      slot: 1,
+      createdAt: result.at,
+      trigger,
+      dbBytes: result.dbBytes,
+      filesCopied: acc.copied,
+      filesLinked: acc.linked,
+      filesChecked: acc.checked,
+      clients,
+      contracts
+    }, null, 2));
+
+    // 4. Promozione atomica dello slot e rinumerazione retention (01 = più recente)
     const keep = Math.max(1, getSettings().backupKeep);
-    // Quella appena fatta conta e resta sempre, anche se altre hanno una data più avanti (orologio sbagliato per un giorno, copie di un altro PC)
-    const others = fs.readdirSync(path.join(dir, 'db')).filter((f) => SNAPSHOT_RE.test(f) && f !== path.basename(dbFile)).sort();
-    for (const old of others.slice(0, Math.max(0, others.length - (keep - 1)))) {
-      if (restoring && sameOnDisk(restoring, path.join(dir, 'db', old))) continue;
-      fs.unlinkSync(path.join(dir, 'db', old));
-      result.removedSnapshots++;
+    const prev = lastBackup();
+    const replaceNewest = Boolean(
+      trigger === 'automatico' && prev && !prev.ok && prev.trigger === trigger
+      && existingSlots[0] && dayOfName(existingSlots[0].name) === nowStamp.slice(0, 10)
+      && !(restoring && sameOnDisk(restoring, path.join(dir, existingSlots[0].name)))
+    );
+
+    const toKeep = replaceNewest ? existingSlots.slice(1) : existingSlots;
+    if (replaceNewest && existingSlots[0]) {
+      fs.rmSync(path.join(dir, existingSlots[0].name), { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
     }
+
+    // Sposta gli slot esistenti dal fondo verso il basso (k -> k+1)
+    for (let i = toKeep.length - 1; i >= 0; i--) {
+      const entry = toKeep[i];
+      const nextSlot = i + 2;
+      const oldPath = path.join(dir, entry.name);
+      if (nextSlot > keep) {
+        if (restoring && sameOnDisk(restoring, oldPath)) continue;
+        fs.rmSync(oldPath, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+        result.removedSnapshots++;
+        continue;
+      }
+      const nextName = slotName(nextSlot, entry.stampPart, keep);
+      const nextPath = path.join(dir, nextName);
+      if (oldPath !== nextPath && !(restoring && sameOnDisk(restoring, oldPath))) {
+        fs.renameSync(oldPath, nextPath);
+        updateSlotMeta(nextPath, nextSlot);
+      }
+    }
+
+    const finalName = slotName(1, nowStamp, keep);
+    const finalDir = path.join(dir, finalName);
+    fs.renameSync(staging, finalDir);
+    result.slot = 1;
+    result.backupFolder = finalName;
+    result.dbFile = path.join(finalDir, 'wattly.db');
+
     if (acc.failed.length) throw new Error(`Database copiato, ma ${acc.failed.length} file non si leggono: ${acc.failed.slice(0, 5).join(', ')}`);
     result.ok = true;
   } catch (e) {
     result.error = (e as Error).message;
     console.error('[Backup]', result.error);
+    try { if (fs.existsSync(staging)) fs.rmSync(staging, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }); } catch { /* si ripulisce al prossimo backup */ }
   } finally {
     running = false;
     result.durationMs = Date.now() - t0;
@@ -285,7 +428,7 @@ export function runBackup(trigger = 'manuale'): BackupResult {
       .prepare("INSERT INTO app_settings (key, value, updated_at) VALUES ('_lastBackup', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
       .run(JSON.stringify(result), result.at);
   }
-  if (result.ok) console.log(`[Backup] completato in ${dir} (${result.filesCopied} file nuovi, ${Math.round(result.durationMs / 1000)}s)`);
+  if (result.ok) console.log(`[Backup] completato in ${dir}\\${result.backupFolder} (${result.filesCopied} copiati, ${result.filesLinked ?? 0} collegati, ${Math.round(result.durationMs / 1000)}s)`);
   return result;
 }
 
@@ -294,10 +437,45 @@ export function lastBackup(): BackupResult | null {
   try { return r ? (JSON.parse(r.value) as BackupResult) : null; } catch { return null; }
 }
 
-export function listSnapshots(): Array<{ name: string; bytes: number }> {
-  const d = path.join(backupDir(), 'db');
-  if (!fs.existsSync(d)) return [];
-  return fs.readdirSync(d).filter((f) => SNAPSHOT_RE.test(f)).sort().reverse().map((name) => ({ name, bytes: fs.statSync(path.join(d, name)).size }));
+/** Restituisce gli slot Formato 2 (`backup_01_*` .. `backup_NN_*`) più eventuali vecchie copie Formato 1 (`db/wattly_*.db`). */
+export function listSnapshots(): SnapshotInfo[] {
+  const dir = backupDir();
+  const slots: SnapshotInfo[] = readSlots(dir).flatMap((s) => {
+    const slotDir = path.join(dir, s.name);
+    const dbFile = path.join(slotDir, 'wattly.db');
+    if (!fs.existsSync(dbFile)) return [];
+    const bytes = fs.statSync(dbFile).size;
+    return [{
+      name: s.name,
+      bytes,
+      totalBytes: folderBytes(slotDir),
+      slot: s.slot,
+      format: 2 as const,
+      createdAt: s.createdAt
+    }];
+  });
+
+  const legacyDir = path.join(dir, 'db');
+  const legacy: SnapshotInfo[] = fs.existsSync(legacyDir)
+    ? fs.readdirSync(legacyDir)
+        .filter((f) => SNAPSHOT_RE.test(f))
+        .sort()
+        .reverse()
+        .map((name) => {
+          const m = SNAPSHOT_RE.exec(name)!;
+          const bytes = fs.statSync(path.join(legacyDir, name)).size;
+          return {
+            name,
+            bytes,
+            totalBytes: bytes,
+            slot: null,
+            format: 1 as const,
+            createdAt: dateIsoFromStamp(m[1], m[2], m[3], m[4], m[5], m[6])
+          };
+        })
+    : [];
+
+  return [...slots, ...legacy];
 }
 
 /**

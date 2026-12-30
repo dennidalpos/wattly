@@ -15,15 +15,25 @@ import { DATA_DIR, DB_PATH, sqlite } from '../../db/connection.js';
 import { moveFolder, removeCopy, writeNote, type RestoreNote } from '../../db/restore-exchange.js';
 import { LATEST_VERSION } from '../../db/versions.js';
 import { HttpError } from '../../middleware/auth.js';
-import { backupDir, holdForRestore, runBackup, stamp } from './backup.js';
+import { backupDir, holdForRestore, runBackup, SLOT_RE, stamp } from './backup.js';
 import { canRestart, restartServer } from './launcher.js';
 import { refuseDuringLongWork } from './long-work.js';
 import { leftoversGone, settingsOfThisPc } from './restore-outcome.js';
 
 export type CopyState = 'checking' | 'ok' | 'damaged' | 'foreign' | 'newer' | 'unreadable';
+interface FolderCount { name: string; files: number; bytes: number }
 interface Checked { state: CopyState; version: number | null; passwords: 'ok' | 'unreadable' | 'none'; clients?: number; contracts?: number }
-interface CopyFile { name: string; bytes: number; at: string }
-interface Folder { path: string; hasKey: boolean; folders: Array<{ name: string; files: number; bytes: number }>; copies: CopyFile[] }
+interface CopyFile {
+  name: string;
+  bytes: number;
+  at: string;
+  slot?: number | null;
+  format?: 2 | 1;
+  hasKey?: boolean;
+  folders?: FolderCount[];
+  totalBytes?: number;
+}
+interface Folder { path: string; hasKey: boolean; folders: FolderCount[]; copies: CopyFile[] }
 interface Prepared { modulesOff: string[]; passwords: Checked['passwords']; sizes: { db: number; key: number } }
 
 const WORKER = fileURLToPath(new URL('./restore-worker.mjs', import.meta.url));
@@ -43,7 +53,7 @@ function refusal(code: string): HttpError {
     case 'unreadable': return new HttpError(409, 'Questa copia non si legge: forse la sta usando un altro programma. Riprova tra poco');
     case 'incomplete': return new HttpError(409, 'La copia preparata non è completa: mancano dei file, o sono cambiati mentre si copiavano. Riprova');
     case 'odd': return new HttpError(409, 'Questa copia non accetta le modifiche che servono per ripristinarla: scegline un\'altra');
-    default: return new HttpError(400, 'In questa cartella non ci sono copie di Wattly: indica quella che contiene la cartella «db»', { field: 'folder' });
+    default: return new HttpError(400, 'In questa cartella non ci sono copie di Wattly: indica quella che contiene le cartelle «backup_01_…» o «db»', { field: 'folder' });
   }
 }
 
@@ -113,7 +123,8 @@ const sizeOf = (file: string) => fs.statSync(file, { throwIfNoEntry: false })?.s
 
 /** Spazio per la copia pronta, per la copia che Wattly fa prima di aggiornare un database vecchio, e per quella di sicurezza dei dati di adesso. */
 function space(folder: Folder, copy: CopyFile, version: number | null): { needed: number; free: number } {
-  const files = folder.folders.reduce((n, f) => n + f.bytes, 0);
+  const fileList = copy.format === 2 ? (copy.folders ?? []) : folder.folders;
+  const files = fileList.reduce((n, f) => n + f.bytes, 0);
   const safety = sizeOf(DB_PATH) + sizeOf(`${DB_PATH}-wal`);
   return { needed: copy.bytes * (version === LATEST_VERSION ? 1 : 2) + files + safety + MARGIN, free: freeBytes(path.dirname(DATA_DIR)) };
 }
@@ -127,7 +138,18 @@ const describe = (l: Look) => {
     free: freeBytes(path.dirname(DATA_DIR)),
     copies: folder.copies.map((c) => {
       const r = l.results.get(c.name) ?? { state: l.ended ? 'unreadable' : 'checking', version: null, passwords: 'none' } as Checked;
-      return { name: c.name, bytes: c.bytes, at: c.at, ...r, needed: space(folder, c, r.version).needed };
+      return {
+        name: c.name,
+        bytes: c.bytes,
+        totalBytes: c.totalBytes ?? c.bytes,
+        slot: c.slot ?? null,
+        format: c.format ?? 1,
+        hasKey: c.hasKey ?? folder.hasKey,
+        folders: c.folders ?? folder.folders,
+        at: c.at,
+        ...r,
+        needed: space(folder, c, r.version).needed
+      };
     })
   };
 };
@@ -185,7 +207,7 @@ export async function startRestore(folder: string, copy: string, by: string): Pr
     const { needed, free } = space(found, file, version);
     if (free < needed) throw new HttpError(507, `Spazio insufficiente sul disco: servono ${gigabytes(needed)} GB, ce ne sono ${gigabytes(free)}`);
     // Prima di copiare tutto: se il disco delle copie non c'è, quella di sicurezza non riuscirebbe
-    try { fs.mkdirSync(path.join(backupDir(), 'db'), { recursive: true }); } catch {
+    try { fs.mkdirSync(backupDir(), { recursive: true }); } catch {
       throw new HttpError(409, 'La cartella impostata per le copie non è raggiungibile: prima di ripristinare Wattly deve salvarci i dati di adesso');
     }
     const note: RestoreNote = {
@@ -209,7 +231,7 @@ const gigabytes = (n: number) => (n / 1024 ** 3).toFixed(1).replace('.', ',');
 const half = `${DATA_DIR}_ripristino_in_corso`;
 
 async function prepare(current: RestoreJob, note: RestoreNote, folder: string): Promise<void> {
-  holdForRestore(path.join(note.folder, 'db', note.copy));
+  holdForRestore(SLOT_RE.test(note.copy) ? path.join(note.folder, note.copy) : path.join(note.folder, 'db', note.copy));
   current.step = 'copia';
   await Promise.all([leftoversGone(), removing]);
   let prepared: Prepared | null = null;
@@ -233,7 +255,7 @@ async function prepare(current: RestoreJob, note: RestoreNote, folder: string): 
   if (!canRestart()) throw new HttpError(409, 'Wattly non si può più riavviare da qui');
   const { sizes, ...found } = prepared as Prepared | null ?? { sizes: null };
   if (!sizes?.db || sizeOf(path.join(half, 'wattly.db')) !== sizes.db || sizeOf(path.join(half, '.secret.key')) !== sizes.key) throw refusal('incomplete');
-  writeNote(half, { ...note, ...found, state: 'chiesto', requestedAt: new Date().toISOString(), safety: saved.dbFile && path.basename(saved.dbFile), keep: settingsOfThisPc() });
+  writeNote(half, { ...note, ...found, state: 'chiesto', requestedAt: new Date().toISOString(), safety: saved.backupFolder ?? (saved.dbFile && path.basename(saved.dbFile)), keep: settingsOfThisPc() });
   await moveFolder(half, `${DATA_DIR}_ripristino_pronto`);
   // Da qui la richiesta vale: si chiude subito. Chi sta ancora salvando scrive nei dati di adesso, che vengono messi da parte
   current.step = 'riavvio';

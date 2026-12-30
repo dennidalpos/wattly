@@ -116,30 +116,56 @@ if (-not $Elenco) {
   }
 }
 
+$slotRe = '^backup_(\d{2,3})_(\d{4}-\d{2}-\d{2}_\d{6})$'
+$slots = @(Get-ChildItem $Backup -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match $slotRe -and (Test-Path (Join-Path $_.FullName 'wattly.db')) } | Sort-Object Name)
 $dbDir = Join-Path $Backup 'db'
-if (-not (Test-Path $dbDir)) { Write-Host "Cartella non valida: manca $dbDir" -ForegroundColor Red; exit 1 }
-$copie = Get-ChildItem $dbDir -Filter 'wattly_*.db' | Sort-Object Name -Descending
-if (-not $copie) { Write-Host 'Nessuna copia del database nel backup' -ForegroundColor Red; exit 1 }
+$legacyCopies = if (Test-Path $dbDir) { @(Get-ChildItem $dbDir -Filter 'wattly_*.db' | Sort-Object Name -Descending) } else { @() }
+if (-not $slots -and -not (Test-Path $dbDir)) { Write-Host "Cartella non valida: mancano le cartelle backup_XX_... e $dbDir" -ForegroundColor Red; exit 1 }
+if (-not $slots -and -not $legacyCopies) { Write-Host 'Nessuna copia del database nel backup' -ForegroundColor Red; exit 1 }
 if ($Elenco) {
   $stati = $motivo + @{ ok = 'utilizzabile'; parziale = 'da verificare (solo controllo rapido)' }
-  $copie | Select-Object Name, @{ n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } }, @{ n = 'Stato'; e = { $stati[(Test-Copia $_.FullName)] } } | Format-Table -AutoSize -Wrap
+  $rows = @()
+  foreach ($s in $slots) {
+    $dbPath = Join-Path $s.FullName 'wattly.db'
+    $rows += [pscustomobject]@{ Name = $s.Name; Formato = 'v2'; MB = [math]::Round((Get-Item $dbPath).Length / 1MB, 1); Stato = $stati[(Test-Copia $dbPath)] }
+  }
+  foreach ($c in $legacyCopies) {
+    $rows += [pscustomobject]@{ Name = $c.Name; Formato = 'v1'; MB = [math]::Round($c.Length / 1MB, 1); Stato = $stati[(Test-Copia $c.FullName)] }
+  }
+  $rows | Format-Table -AutoSize -Wrap
   exit 0
 }
-# Senza -Copia si prende l'ultima copia automatica: i file .db messi a mano nella cartella si usano solo indicandoli
-$automatiche = @($copie | Where-Object Name -match '^wattly_\d{4}-\d{2}-\d{2}_\d{6}\.db$')
+# Senza -Copia si preferisce lo slot Formato 2 più recente, altrimenti l'ultima copia automatica Formato 1
+$automatiche = @($legacyCopies | Where-Object Name -match '^wattly_\d{4}-\d{2}-\d{2}_\d{6}\.db$')
 $scelta = $null
+$sceltaSlot = $null
 $esito = ''
 if ($Copia) {
-  $scelta = $copie | Where-Object Name -eq $Copia
-  if ($scelta) { $esito = Test-Copia $scelta.FullName }
+  $slotMatch = $slots | Where-Object Name -eq $Copia | Select-Object -First 1
+  if ($slotMatch) {
+    $sceltaSlot = $slotMatch
+    $scelta = Get-Item (Join-Path $slotMatch.FullName 'wattly.db')
+    $esito = Test-Copia $scelta.FullName
+  } else {
+    $scelta = $legacyCopies | Where-Object Name -eq $Copia | Select-Object -First 1
+    if ($scelta) { $esito = Test-Copia $scelta.FullName }
+  }
   if ($motivo[$esito]) { Write-Host "La copia $Copia non è utilizzabile: $($motivo[$esito]). Indicarne un'altra (elenco con -Elenco)" -ForegroundColor Red; exit 1 }
 } else {
-  foreach ($c in $automatiche) {
-    $esito = Test-Copia $c.FullName
-    if (-not $motivo[$esito]) { $scelta = $c; break }
-    Write-Host "Copia $($c.Name) non utilizzabile ($($motivo[$esito])): si passa alla precedente" -ForegroundColor Yellow
+  foreach ($s in $slots) {
+    $dbItem = Get-Item (Join-Path $s.FullName 'wattly.db')
+    $esito = Test-Copia $dbItem.FullName
+    if (-not $motivo[$esito]) { $sceltaSlot = $s; $scelta = $dbItem; break }
+    Write-Host "Copia $($s.Name) non utilizzabile ($($motivo[$esito])): si passa alla precedente" -ForegroundColor Yellow
   }
-  if ($automatiche -and -not $scelta) { Write-Host 'Nessuna copia automatica utilizzabile nel backup' -ForegroundColor Red; exit 1 }
+  if (-not $scelta) {
+    foreach ($c in $automatiche) {
+      $esito = Test-Copia $c.FullName
+      if (-not $motivo[$esito]) { $scelta = $c; break }
+      Write-Host "Copia $($c.Name) non utilizzabile ($($motivo[$esito])): si passa alla precedente" -ForegroundColor Yellow
+    }
+  }
+  if (($slots -or $automatiche) -and -not $scelta) { Write-Host 'Nessuna copia automatica utilizzabile nel backup' -ForegroundColor Red; exit 1 }
 }
 if (-not $scelta -and -not $Copia) { Write-Host 'Nessuna copia automatica: indicare quale usare con -Copia (elenco con -Elenco)' -ForegroundColor Red; exit 1 }
 if (-not $scelta) { Write-Host "Copia $Copia non trovata (usa -Elenco)" -ForegroundColor Red; exit 1 }
@@ -149,7 +175,7 @@ if (-not $regole) { Write-Host "Mancano dei file del programma in ${app}: reinst
 if (-not (Test-Node)) { Write-Host 'Per ripristinare serve Node.js 22.13 o successivo, lo stesso di Wattly: installarlo, poi rilanciare. Nessun dato è stato toccato.' -ForegroundColor Red; exit 1 }
 if ($esito -eq 'parziale') { Write-Host 'Controllo completo della copia non possibile (copia occupata): controllate solo intestazione e dimensione.' -ForegroundColor Yellow }
 $stamp = Get-Date -Format 'yyyy-MM-dd_HHmmss'
-Write-Host "Ripristino da: $($scelta.FullName)"
+Write-Host "Ripristino da: $(if ($sceltaSlot) { $sceltaSlot.FullName } else { $scelta.FullName })"
 $ok = Read-Host 'Confermi? La cartella dati attuale verrà rinominata (non cancellata). Scrivi SI'
 if ($ok -ne 'SI') { Write-Host 'Annullato.'; exit 0 }
 Stop-SeAcceso # acceso nel frattempo
@@ -166,11 +192,20 @@ try {
   Remove-Resti # di un ripristino interrotto
   New-Item -ItemType Directory $nuovi | Out-Null
   Copy-Item $scelta.FullName (Join-Path $nuovi 'wattly.db')
-  $chiave = Join-Path $Backup 'chiave\.secret.key'
-  if (Test-Path $chiave) { Copy-Item $chiave (Join-Path $nuovi '.secret.key') }
-  foreach ($n in 'uploads', 'modulistica', 'templates', 'portale', 'moduli', 'https') {
-    $src = Join-Path $Backup "file\$n"
-    if (Test-Path $src) { Copy-Item $src (Join-Path $nuovi $n) -Recurse; Write-Host "Ripristinati i file: $n" }
+  if ($sceltaSlot) {
+    $chiave = Join-Path $sceltaSlot.FullName '.secret.key'
+    if (Test-Path $chiave) { Copy-Item $chiave (Join-Path $nuovi '.secret.key') }
+    foreach ($n in 'uploads', 'modulistica', 'templates', 'portale', 'moduli', 'https') {
+      $src = Join-Path $sceltaSlot.FullName $n
+      if (Test-Path $src) { Copy-Item $src (Join-Path $nuovi $n) -Recurse; Write-Host "Ripristinati i file: $n" }
+    }
+  } else {
+    $chiave = Join-Path $Backup 'chiave\.secret.key'
+    if (Test-Path $chiave) { Copy-Item $chiave (Join-Path $nuovi '.secret.key') }
+    foreach ($n in 'uploads', 'modulistica', 'templates', 'portale', 'moduli', 'https') {
+      $src = Join-Path $Backup "file\$n"
+      if (Test-Path $src) { Copy-Item $src (Join-Path $nuovi $n) -Recurse; Write-Host "Ripristinati i file: $n" }
+    }
   }
   $preparata = Set-Regole
   $spenti = @($preparata.modulesOff)

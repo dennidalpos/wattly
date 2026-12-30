@@ -8,7 +8,10 @@ import { tr } from '../../i18n';
 import { fmtDateTime, fmtNumber } from '../../lib/format';
 
 type CopyState = 'checking' | 'ok' | 'damaged' | 'foreign' | 'newer' | 'unreadable';
-interface Copy { name: string; at: string; bytes: number; state: CopyState; version: number | null; passwords: 'ok' | 'unreadable' | 'none'; needed: number; clients?: number; contracts?: number }
+interface Copy {
+  name: string; at: string; bytes: number; totalBytes?: number; slot?: number | null; format?: 2 | 1;
+  state: CopyState; version: number | null; passwords: 'ok' | 'unreadable' | 'none'; needed: number; clients?: number; contracts?: number;
+}
 interface Listing {
   aside: string; folder: string; hasKey: boolean; checking: boolean; latest: number; free: number;
   folders: Array<{ name: string; files: number; bytes: number }>; copies: Copy[];
@@ -116,8 +119,12 @@ export function RestoreSection({ dir }: { dir: string }) {
                 {list.copies.map((c) => (
                   <li key={c.name} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                     <div className="min-w-0">
-                      <div className="font-semibold text-slate-900">{fmtDateTime(c.at)}</div>
-                      <div className="text-slate-600">{size(c.bytes)}{c.version !== null && ` · ${tr('database versione {{n}}', { n: c.version })}`}</div>
+                      <div className="font-semibold text-slate-900 flex flex-wrap items-center gap-1.5">
+                        {c.slot != null && <span className="px-1.5 py-0.5 rounded bg-sky-100 text-brand font-mono text-xs">#{String(c.slot).padStart(2, '0')}</span>}
+                        <span>{fmtDateTime(c.at)}</span>
+                        {c.format === 1 && <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-normal">v1</span>}
+                      </div>
+                      <div className="text-slate-600">{size(c.totalBytes && c.totalBytes > c.bytes ? c.totalBytes : c.bytes)}{c.version !== null && ` · ${tr('database versione {{n}}', { n: c.version })}`}</div>
                       {c.clients !== undefined && <div className={isEmpty(c) ? 'text-amber-800 font-medium' : 'text-slate-600'}>{isEmpty(c) ? tr('Vuota: nessun cliente e nessuna pratica') : contents(c)}</div>}
                       <div className={c.state === 'ok' ? 'text-emerald-800' : c.state === 'checking' ? 'text-muted' : 'text-rose-700'}>{stateText(c, list.latest)}</div>
                     </div>
