@@ -946,6 +946,16 @@ async function history() {
   /** La domanda che compare, o null: senza, si va avanti con le altre prove. */
   const next = async (from) => until('domanda', async () => await asked() > from && app.in('return question()'), 30).catch(() => null);
 
+  // L'uso del PC, anche in altri programmi, arriva alla pagina, che riaccende la vista oscurata; a PC fermo non arriva niente
+  const hears = async (idle) => {
+    // La prova non mostra finestre, e il programma avvisa solo quelle visibili
+    await app.in(`win().isVisible = () => true; e.powerMonitor.getSystemIdleTime = () => ${idle}`);
+    await pause(1500);
+    return app.page("new Promise((done) => { window.addEventListener('wattly:pc-activity', () => done(true), { once: true }); setTimeout(() => done(false), 3000); })");
+  };
+  const activity = [await hears(500), await hears(0)];
+  check(activity.join() === 'false,true', 'uso del PC: arriva alla pagina solo quando c\'è', activity.join());
+
   // Due documenti diversi: l'elenco, poi la scheda caricata da capo
   await app.goto('/clienti');
   for (const [what, go] of [['Alt+Freccia', back], ['pulsante del mouse', () => side('back')]]) {
