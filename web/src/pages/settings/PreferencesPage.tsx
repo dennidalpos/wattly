@@ -4,7 +4,7 @@ import { LanguageSelect } from '../../components/layout/LanguageSelect';
 import { LookControls } from '../../components/layout/LookControls';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 import { Checkbox, Button, CardHeader, Field, Select, cardClass, useToast } from '../../components/ui';
-import { PAGE_SIZES, useUiPrefs } from '../../lib/ui-prefs';
+import { IDLE_DIM_OPTIONS, PAGE_SIZES, useUiPrefs } from '../../lib/ui-prefs';
 import { useSiteMap } from '../../lib/site-map';
 import { tr } from '../../i18n';
 
@@ -46,6 +46,19 @@ export function PreferencesPage() {
               <span className="block text-muted">{tr('Il menu a sinistra mostra solo le icone e lascia più spazio alle pagine.')}</span>
             </span>
           </Checkbox>
+          <Field
+            label={tr('Oscuramento vista per inattività')}
+            hint={tr('Dopo questo tempo senza attività sul PC la vista si oscura; torna luminosa appena riprendi a usarlo.')}
+            className="max-w-xs"
+          >
+            <Select value={String(p.idleDimMinutes)} onChange={(e) => p.setIdleDimMinutes(Number(e.target.value))}>
+              {IDLE_DIM_OPTIONS.map((m) => (
+                <option key={m} value={m}>
+                  {m === 0 ? tr('Spento') : m === 1 ? tr('1 minuto') : tr('{{n}} minuti', { n: m })}
+                </option>
+              ))}
+            </Select>
+          </Field>
         </div>
       </section>
 

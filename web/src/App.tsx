@@ -16,6 +16,7 @@ import { ForcedPasswordChange } from './components/layout/ChangePasswordForm';
 import { TopBar } from './components/layout/TopBar';
 import { RestoreOutcomeNotice } from './components/layout/RestoreOutcomeNotice';
 import { ServerNotice } from './components/layout/ServerNotice';
+import { IdleDimmer } from './components/layout/IdleDimmer';
 import { ContactDialogProvider } from './components/records/ContactDialog';
 import { AddressMapProvider } from './components/address/AddressMap';
 import { ConfirmProvider } from './components/ui/ConfirmDialog';
@@ -84,6 +85,7 @@ function Frame({ user }: { user: UserInfo }) {
     <ScopeProvider>
     <MenuCountsProvider>
       <UiPrefsEffects sections={sections} />
+      <IdleDimmer />
       {searchOpen && <GlobalSearch menu={[...menu, firstSteps]} pages={pages} onClose={() => setSearchOpen(false)} />}
       <div className="min-h-screen flex bg-page">
         {navOpen && <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setNavOpen(false)} aria-hidden="true" />}

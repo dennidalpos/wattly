@@ -2,7 +2,7 @@
 // preload, nessun messaggio tra pagina e programma), quindi una pagina qui può fare quello che farebbe in un browser, e niente di più.
 // Le altre regole: indirizzi esterni nel browser di Windows e solo di quattro tipi, nessun permesso oltre alla copia negli appunti,
 // in HTTPS solo il certificato di questo server. Con modifiche non salvate Electron non chiude e non dice perché: qui lo si chiede.
-import { app, BrowserWindow, dialog, Menu, nativeTheme, screen, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, Menu, nativeTheme, powerMonitor, screen, session, shell } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { text } from '../scripts/tieni-acceso.mjs';
@@ -460,6 +460,23 @@ export function prepare({ icon, dir, onLastClosed }) {
       if (state === 'interrupted') void ask({ type: 'warning', buttons: ['OK'], message: text('Il file non è stato salvato', 'The file was not saved'), detail: item.getFilename() });
     });
   });
+
+  // Rileva l'attività globale su tutto il PC (senza preload né canali IPC verso il programma) per riaccendere la vista oscurata
+  let lastIdle = 0;
+  const idleTimer = setInterval(() => {
+    const visible = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.isVisible() && sameSite(w.webContents.getURL()) && !stateOf(w).waiting);
+    if (!visible.length) return;
+    let idle;
+    try { idle = powerMonitor.getSystemIdleTime(); } catch { return; }
+    if (idle < 2 || idle < lastIdle) {
+      for (const w of visible) {
+        w.webContents.mainFrame.executeJavaScript("window.dispatchEvent(new CustomEvent('wattly:pc-activity'))").catch(() => undefined);
+      }
+    }
+    lastIdle = idle;
+  }, 1000);
+  idleTimer.unref?.();
+  app.on('will-quit', () => { clearInterval(idleTimer); });
 
   const page = (/** @type {(p: Electron.WebContents) => void} */ fn) => (_item, w) => { if (w) fn(w.webContents); };
   const history = (/** @type {'back' | 'forward'} */ way) => (_item, w) => { if (w) travel(w, way); };

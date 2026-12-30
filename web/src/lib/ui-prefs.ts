@@ -21,7 +21,8 @@ const UI_KEYS = {
   scrollBoxes: 'ui.scrollBoxes',
   startPage: 'ui.startPage',
   pageSize: 'ui.pageSize',
-  navMini: 'ui.navMini'
+  navMini: 'ui.navMini',
+  idleDimMinutes: 'ui.idleDimMinutes'
 } as const;
 
 /** Le scelte del menu Aspetto: «Ripristina aspetto» toglie queste. */
@@ -65,6 +66,7 @@ export const WIDTHS: Array<{ value: PageWidth; label: string }> = [
 ];
 
 export const PAGE_SIZES = [25, 50, 100, 200] as const;
+export const IDLE_DIM_OPTIONS = [0, 1, 2, 5, 10, 15, 30, 60] as const;
 
 /** Classe della larghezza massima del contenuto. */
 export const WIDTH_CLASS: Record<PageWidth, string> = { normal: 'max-w-[1440px]', wide: 'max-w-[1920px]', full: 'max-w-none' };
@@ -82,6 +84,8 @@ export function useUiPrefs() {
   const [startPage, setStartPage] = usePreference<string>(UI_KEYS.startPage, '/');
   const [pageSize, setPageSize] = usePreference<number>(UI_KEYS.pageSize, 50);
   const [navMini, setNavMini] = usePreference<boolean>(UI_KEYS.navMini, false);
+  const [idleDimMinutes, setIdleDimMinutes] = usePreference<number>(UI_KEYS.idleDimMinutes, 0);
+  const safeIdle = typeof idleDimMinutes === 'number' && Number.isFinite(idleDimMinutes) && idleDimMinutes >= 0 && idleDimMinutes <= 120 ? idleDimMinutes : 0;
   return {
     theme: pick(theme, THEMES, 'light'), setTheme,
     accent: pick(accent, ACCENTS, 'sky'), setAccent,
@@ -91,7 +95,8 @@ export function useUiPrefs() {
     scrollBoxes: scrollBoxes !== false, setScrollBoxes,
     startPage: typeof startPage === 'string' && startPage.startsWith('/') ? startPage : '/', setStartPage,
     pageSize: (PAGE_SIZES as readonly number[]).includes(pageSize) ? pageSize : 50, setPageSize,
-    navMini: navMini === true, setNavMini
+    navMini: navMini === true, setNavMini,
+    idleDimMinutes: safeIdle, setIdleDimMinutes
   };
 }
 

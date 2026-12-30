@@ -2701,5 +2701,10 @@
   "Impossibile copiare negli appunti.": "Unable to copy to clipboard.",
   "Anteprima non disponibile per questo formato: usa Salva.": "Preview not available for this format: use Save.",
   "Anteprima aperta.": "Preview opened.",
-  "Anteprima ({{v}})": "Preview ({{v}})"
+  "Anteprima ({{v}})": "Preview ({{v}})",
+  "Oscuramento vista per inattività": "Screen dimming on inactivity",
+  "Dopo questo tempo senza attività sul PC la vista si oscura; torna luminosa appena riprendi a usarlo.": "After this time without PC activity the app view dims; it lights back up as soon as you resume using it.",
+  "1 minuto": "1 minute",
+  "{{n}} minuti": "{{n}} minutes",
+  "Vista oscurata per inattività · Muovi il mouse o premi un tasto": "View dimmed due to inactivity · Move the mouse or press a key"
 }
