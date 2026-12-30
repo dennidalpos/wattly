@@ -5,7 +5,7 @@
  */
 
 /** Giorno dell'ultimo controllo di collegamenti e testi. */
-export const SOURCES_CHECKED_ON = '2026-12-28';
+export const SOURCES_CHECKED_ON = '2026-12-30';
 
 export const SOURCE_SUBJECTS = { clienti: 'Contratti con i clienti', rinnovi: 'Rinnovi e nuove condizioni', agenti: 'Agenti', fornitori: 'Fornitori' } as const;
 
@@ -91,7 +91,7 @@ const LIST = {
     subject: 'agenti',
     rule: 'Chi è nel regime forfettario non subisce la ritenuta d\'acconto sulle provvigioni, e il regime ha requisiti di accesso e cause di uscita.',
     links: [
-      { act: 'L. 190/2014, art. 1, commi 54, 67 e 71', url: nir('legge:2014-12-23;190', '1'), to: UNTIL_2026 },
+      { act: 'L. 190/2014, art. 1, commi 54, 67 e 71', url: `${nir('legge:2014-12-23;190', '1')}!vig=2026-12-27`, to: UNTIL_2026 },
       { act: 'D.Lgs. 117/2026, art. 232', url: impostaRedditi('232'), from: FROM_2027 },
       { act: 'D.Lgs. 117/2026, art. 235', url: impostaRedditi('235'), from: FROM_2027 },
       { act: 'D.Lgs. 117/2026, art. 238', url: impostaRedditi('238'), from: FROM_2027 }

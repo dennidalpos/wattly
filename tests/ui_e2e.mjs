@@ -163,37 +163,37 @@ try {
   const A = await adminSession(srv.base, 'UiTest/1.0');
   const { clients, suppliers } = await createDemoData(A);
   portalData(clients);
-  await A.call('POST', '/api/users', { username: 'agente', password: 'AgenteProva2027', fullName: 'Agente Prova' });
+  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'agente', password: 'AgenteProva2027', fullName: 'Agente Prova' });
   // Utente a parte per le preferenze, così i gruppi non si cambiano menu e filtri a vicenda
-  await A.call('POST', '/api/users', { username: 'aspetto', password: 'AgenteProva2027', fullName: 'Aspetto Prova', roleId: await roleId(A, 'admin') });
+  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'aspetto', password: 'AgenteProva2027', fullName: 'Aspetto Prova', roleId: await roleId(A, 'admin') });
   await session(srv.base, 'UiTest/1.0').login('aspetto', 'AgenteProva2027', PASSWORD);
-  await A.call('POST', '/api/users', { username: 'colori', password: 'AgenteProva2027', fullName: 'Colori Prova', roleId: await roleId(A, 'admin') });
+  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'colori', password: 'AgenteProva2027', fullName: 'Colori Prova', roleId: await roleId(A, 'admin') });
   await session(srv.base, 'UiTest/1.0').login('colori', 'AgenteProva2027', PASSWORD);
-  await A.call('POST', '/api/users', { username: 'imprevisti', password: 'AgenteProva2027', fullName: 'Imprevisti Prova', roleId: await roleId(A, 'admin') });
+  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'imprevisti', password: 'AgenteProva2027', fullName: 'Imprevisti Prova', roleId: await roleId(A, 'admin') });
   const X = session(srv.base, 'UiTest/1.0');
   await X.login('imprevisti', 'AgenteProva2027', PASSWORD);
   // Il mandato scelto vale per tutte le pagine di un utente: chi lo cambia ne usa uno suo
-  await A.call('POST', '/api/users', { username: 'modifiche', password: 'AgenteProva2027', fullName: 'Modifiche Prova', roleId: await roleId(A, 'admin') });
+  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'modifiche', password: 'AgenteProva2027', fullName: 'Modifiche Prova', roleId: await roleId(A, 'admin') });
   const M = session(srv.base, 'UiTest/1.0');
   await M.login('modifiche', 'AgenteProva2027', PASSWORD);
   // Vende lo stesso fornitore con due agenzie
-  await A.call('POST', '/api/users', { username: 'affiliato', password: 'AgenteProva2027', fullName: 'Affiliato Prova', roleId: await roleId(A, 'admin') });
+  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'affiliato', password: 'AgenteProva2027', fullName: 'Affiliato Prova', roleId: await roleId(A, 'admin') });
   const F = session(srv.base, 'UiTest/1.0');
   await F.login('affiliato', 'AgenteProva2027', PASSWORD);
   // Agente con una sola pratica KO, arrivata dal portale: il totale delle righe del portale non cambia
-  await A.call('POST', '/api/users', { username: 'soloportale', password: 'AgenteProva2027', fullName: 'Portale Solo' });
+  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'soloportale', password: 'AgenteProva2027', fullName: 'Portale Solo' });
   await session(srv.base, 'UiTest/1.0').login('soloportale', 'AgenteProva2027', PASSWORD);
   const owner = new DatabaseSync(path.join(DATA, 'wattly.db'));
   owner.exec('PRAGMA busy_timeout = 5000;');
   owner.exec("UPDATE portal_contracts SET user_id = (SELECT id FROM users WHERE username = 'soloportale') WHERE line_key = 'riga-1'");
   owner.close();
   // Agente per la prova con più di 30 KO: le sue righe si aggiungono alla fine, per non cambiare i numeri degli altri gruppi
-  await A.call('POST', '/api/users', { username: 'tanteko', password: 'AgenteProva2027', fullName: 'Tante Pratiche' });
+  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'tanteko', password: 'AgenteProva2027', fullName: 'Tante Pratiche' });
   const K = session(srv.base, 'UiTest/1.0');
   await K.login('tanteko', 'AgenteProva2027', PASSWORD);
   // Gestisce gli utenti senza essere Amministratore
   const { role: managers } = (await A.call('POST', '/api/roles', { name: 'Gestore utenti', permissions: ['users.manage'] })).body;
-  await A.call('POST', '/api/users', { username: 'gestore', password: 'AgenteProva2027', fullName: 'Gestore Prova', roleId: managers.id });
+  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'gestore', password: 'AgenteProva2027', fullName: 'Gestore Prova', roleId: managers.id });
   await session(srv.base, 'UiTest/1.0').login('gestore', 'AgenteProva2027', PASSWORD);
   browser = await openBrowser();
   const contracts = async () => (await A.call('GET', '/api/contracts')).body.contracts;
@@ -346,7 +346,7 @@ try {
 
     group('Backoffice', async () => {
       const add = async (username, fullName, role) => {
-        const { user } = (await A.call('POST', '/api/users', { username, password: 'AgenteProva2027', fullName, roleId: await roleId(A, role) })).body;
+        const { user } = (await A.call('POST', '/api/users', { profileUnlocked: true, username, password: 'AgenteProva2027', fullName, roleId: await roleId(A, role) })).body;
         const s = session(srv.base, 'UiTest/1.0');
         await s.login(username, 'AgenteProva2027', PASSWORD);
         return Object.assign(s, { id: user.id });
@@ -599,8 +599,8 @@ try {
           check(got.ok && got.columns && got.rows >= got.shown && got.rows >= minimum && got.name && got.left, `${url}: «Esporta tabella» scarica righe e colonne che si vedono`, JSON.stringify(got));
         }
       }
-      await A.call('POST', '/api/users', { username: 'capoazioni', password: 'AgenteProva2027', fullName: 'Capo Azioni', roleId: await roleId(A, 'admin') });
-      for (const [username, role] of [['agenteazioni', 'agent'], ['ufficioazioni', 'backoffice']]) await A.call('POST', '/api/users', { username, password: 'AgenteProva2027', fullName: username, roleId: await roleId(A, role) });
+      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'capoazioni', password: 'AgenteProva2027', fullName: 'Capo Azioni', roleId: await roleId(A, 'admin') });
+      for (const [username, role] of [['agenteazioni', 'agent'], ['ufficioazioni', 'backoffice']]) await A.call('POST', '/api/users', { profileUnlocked: true, username, password: 'AgenteProva2027', fullName: username, roleId: await roleId(A, role) });
       for (const username of ['capoazioni', 'agenteazioni', 'ufficioazioni']) {
         await session(srv.base, 'UiTest/1.0').login(username, 'AgenteProva2027', PASSWORD);
         const bad = [];
@@ -910,7 +910,7 @@ try {
     }),
     group('Stati da file', async () => {
       // Un agente suo, con i soli fornitori diretti: gli altri gruppi non cambiano le sue pratiche
-      await A.call('POST', '/api/users', { username: 'statifile', password: 'AgenteProva2027', fullName: 'Stati Prova' });
+      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'statifile', password: 'AgenteProva2027', fullName: 'Stati Prova' });
       const S = session(srv.base, 'UiTest/1.0');
       await S.login('statifile', 'AgenteProva2027', PASSWORD);
       const { mandate } = (await S.call('POST', '/api/mandates', { kind: 'DIRETTO', supplierId: suppliers[0].id })).body;
@@ -1512,7 +1512,7 @@ try {
       await outdated('verifica dalla pratica', '/validate-rules/', () => p.click('button', 'Verifica regole'), () => p.choose('Mandato', String(mandates[1].id)), 'Regole di Agenzia');
       // Vede tutti i clienti ma non gestisce i mandati: sul cliente di un altro sceglie tra quelli del suo agente, non tra i propri
       const { role: viewer } = (await A.call('POST', '/api/roles', { name: 'Vede tutti', permissions: ['clients.all'] })).body;
-      await A.call('POST', '/api/users', { username: 'vedetutti', password: 'AgenteProva2027', fullName: 'Vede Tutti', roleId: viewer.id });
+      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'vedetutti', password: 'AgenteProva2027', fullName: 'Vede Tutti', roleId: viewer.id });
       const V = session(srv.base, 'UiTest/1.0');
       await V.login('vedetutti', 'AgenteProva2027', PASSWORD);
       await V.call('POST', '/api/mandates', { kind: 'AGENZIA', agencyId: agencies[1].id });
@@ -1607,7 +1607,7 @@ try {
 
     group('Spazi delle affiliazioni', async () => {
       const own = async (username) => {
-        const { user } = (await A.call('POST', '/api/users', { username, password: 'AgenteProva2027', fullName: `Prova ${username}` })).body;
+        const { user } = (await A.call('POST', '/api/users', { profileUnlocked: true, username, password: 'AgenteProva2027', fullName: `Prova ${username}` })).body;
         const s = session(srv.base, 'UiTest/1.0');
         await s.login(username, 'AgenteProva2027', PASSWORD);
         return { s, id: user.id };
@@ -2097,7 +2097,7 @@ try {
 
     group('Risposte in ritardo ed errori in vista', async () => {
       const own = async (username, role) => {
-        const { body } = await A.call('POST', '/api/users', { username, password: 'AgenteProva2027', fullName: `Prova ${username}`, roleId: await roleId(A, role) });
+        const { body } = await A.call('POST', '/api/users', { profileUnlocked: true, username, password: 'AgenteProva2027', fullName: `Prova ${username}`, roleId: await roleId(A, role) });
         const s = session(srv.base, 'UiTest/1.0');
         await s.login(username, 'AgenteProva2027', PASSWORD);
         return { s, id: body.user.id };
@@ -2206,7 +2206,7 @@ try {
     group('Recapiti, cronologia, utenti', async () => {
       // Un agente suo, così gli elenchi hanno solo questi clienti, e un amministratore per la tabella degli utenti
       const make = async (username, role) => {
-        const { user } = (await A.call('POST', '/api/users', { username, password: 'AgenteProva2027', fullName: `Prova ${username}`, roleId: await roleId(A, role) })).body;
+        const { user } = (await A.call('POST', '/api/users', { profileUnlocked: true, username, password: 'AgenteProva2027', fullName: `Prova ${username}`, roleId: await roleId(A, role) })).body;
         const s = session(srv.base, 'UiTest/1.0');
         await s.login(username, 'AgenteProva2027', PASSWORD);
         return { s, id: user.id };
@@ -2456,7 +2456,7 @@ try {
       const longRole = (await A.call('POST', '/api/roles', { name: 'Responsabile commerciale dell\'area Lombardia orientale', permissions: [] })).body.role;
       const longName = 'Utente Di Prova Con Un Nome Molto Lungo Per La Tabella Degli Utenti';
       const longMail = 'indirizzo.di.prova.molto.lungo.per.la.tabella.degli.utenti@example.com';
-      const long = (await A.call('POST', '/api/users', { username: 'utente.di_prova_con_nome_lungo_0001', password: 'AgenteProva2027', fullName: longName, email: longMail, codiceFiscale: 'RSSMRA80A01F205X', roleId: longRole.id })).body.user;
+      const long = (await A.call('POST', '/api/users', { profileUnlocked: true, username: 'utente.di_prova_con_nome_lungo_0001', password: 'AgenteProva2027', fullName: longName, email: longMail, codiceFiscale: 'RSSMRA80A01F205X', roleId: longRole.id })).body.user;
       const longMandate = (await A.call('POST', '/api/mandates', { userId: long.id, kind: 'DIRETTO', supplierId: suppliers[0].id, codes: [{ code: 'AGENZIA-MANTOVA-000000123456789012' }] })).status;
       check(Boolean(long) && longMandate < 300, 'utenti: utente con dati lunghi di prova', String(longMandate));
       const openLong = async (width) => {
@@ -2631,7 +2631,7 @@ try {
       check((await p.eval(lines)).join() === others.join(), 'da sistemare: aggiornamento non riuscito, l\'elenco resta');
 
       // Utenti: la password provvisoria resta anche se l'elenco non si ricarica
-      await A.call('POST', '/api/users', { username: 'smemorato', password: 'AgenteProva2027', fullName: 'Ugo Smemorato' });
+      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'smemorato', password: 'AgenteProva2027', fullName: 'Ugo Smemorato' });
       await p.goto(`${srv.base}/impostazioni/utenti`);
       await fail('/^GET .api.users$/');
       await p.click('button', 'Altre azioni per Ugo Smemorato');
@@ -3340,7 +3340,7 @@ try {
         check(await p.eval('location.search') === '?supplier=diretto-prova', 'fornitori: quello scelto si ritrova tornando indietro', await p.eval('location.href'));
 
         // Un agente aggiunge fornitori e legge tutto, ma non vede pulsanti che non può usare
-        await E.call('POST', '/api/users', { username: 'agente', password: 'AgenteProva2027', fullName: 'Agente Prova' });
+        await E.call('POST', '/api/users', { profileUnlocked: true, username: 'agente', password: 'AgenteProva2027', fullName: 'Agente Prova' });
         await session(empty.base, 'UiTest/1.0').login('agente', 'AgenteProva2027', PASSWORD);
         const q = await browser.newPage();
         await q.signIn(empty.base, 'agente', PASSWORD);
@@ -3784,7 +3784,7 @@ try {
 
     group('Aspetto e menu a icone', async () => {
       const own = session(srv.base, 'UiTest/1.0');
-      await A.call('POST', '/api/users', { username: 'icone', password: 'AgenteProva2027', fullName: 'Icone Prova', roleId: await roleId(A, 'admin') });
+      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'icone', password: 'AgenteProva2027', fullName: 'Icone Prova', roleId: await roleId(A, 'admin') });
       await own.login('icone', 'AgenteProva2027', PASSWORD);
       const p = await browser.newPage({ width: 1280, height: 800 });
       await p.signIn(srv.base, 'icone', PASSWORD);
@@ -3825,7 +3825,7 @@ try {
     group('Pagina iniziale', async () => {
       // Scelta su un altro PC: vale già al primo accesso da un browser senza copia delle preferenze
       const own = session(srv.base, 'UiTest/1.0');
-      await A.call('POST', '/api/users', { username: 'avvio', password: 'AgenteProva2027', fullName: 'Avvio Prova', roleId: await roleId(A, 'admin') });
+      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'avvio', password: 'AgenteProva2027', fullName: 'Avvio Prova', roleId: await roleId(A, 'admin') });
       await own.login('avvio', 'AgenteProva2027', PASSWORD);
       await own.call('PUT', '/api/preferences/ui.startPage', { value: '/pratiche' });
       const p = await browser.newPage();
@@ -3834,7 +3834,7 @@ try {
       check(true, 'pagina iniziale: vale anche al primo accesso da un altro browser');
       // Una pagina che non c'è più, o che il ruolo non fa vedere: si apre Oggi, senza un errore
       const agent = session(srv.base, 'UiTest/1.0');
-      await A.call('POST', '/api/users', { username: 'avvioagente', password: 'AgenteProva2027', fullName: 'Avvio Agente' });
+      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'avvioagente', password: 'AgenteProva2027', fullName: 'Avvio Agente' });
       await agent.login('avvioagente', 'AgenteProva2027', PASSWORD);
       const starts = [];
       for (const value of ['/impostazioni/azienda', '/pratiche/contratti']) {
@@ -3915,7 +3915,7 @@ try {
     group('Barra e portali', async () => {
       // Due portali con l'accesso di un utente solo: uno riuscito, uno no
       const own = session(srv.base, 'UiTest/1.0');
-      await A.call('POST', '/api/users', { username: 'portali', password: 'AgenteProva2027', fullName: 'Portali Prova', roleId: await roleId(A, 'admin') });
+      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'portali', password: 'AgenteProva2027', fullName: 'Portali Prova', roleId: await roleId(A, 'admin') });
       await own.login('portali', 'AgenteProva2027', PASSWORD);
       const me = (await own.call('GET', '/api/auth/me')).body.user.id;
       const add = (name, hour) => addDataPortal(DATA, { name, config: { schedule: { enabled: true, hour } } });
@@ -4020,7 +4020,7 @@ try {
         };
         for (const [username, { slug, permission }] of Object.entries(roles)) {
           const id = slug ? await roleId(O, slug) : (await O.call('POST', '/api/roles', { name: `Solo ${username}`, permissions: [permission] })).body.role.id;
-          await O.call('POST', '/api/users', { username, password: 'AgenteProva2027', fullName: `Prova ${username}`, roleId: id });
+          await O.call('POST', '/api/users', { profileUnlocked: true, username, password: 'AgenteProva2027', fullName: `Prova ${username}`, roleId: id });
           await session(own.base, 'UiTest/1.0').login(username, 'AgenteProva2027', PASSWORD);
         }
 
@@ -4143,7 +4143,7 @@ try {
         check(await value('Copie di sicurezza da tenere') === '21' && await p.eval(marked) === 'copie', 'copie di sicurezza: «Esegui copia ora» non perde le impostazioni non salvate');
 
         // Utenti: quello che cambia in un riquadro si vede negli altri già aperti
-        const added = (await O.call('POST', '/api/users', { username: 'lascia', password: 'AgenteProva2027', fullName: 'Lascia Prova', roleId: await roleId(O, 'agent') })).body.user;
+        const added = (await O.call('POST', '/api/users', { profileUnlocked: true, username: 'lascia', password: 'AgenteProva2027', fullName: 'Lascia Prova', roleId: await roleId(O, 'agent') })).body.user;
         const L = session(own.base, 'UiTest/1.0');
         await L.login('lascia', 'AgenteProva2027', PASSWORD);
         await L.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'ORFANO', nome: 'PROVA' });
@@ -4375,7 +4375,7 @@ try {
 
   // Righe del portale che dopo un cambio di agente possono essere una pratica già in archivio: le segna il modulo, qui sono scritte a mano
   await group('Righe del portale da controllare', async () => {
-    await A.call('POST', '/api/users', { username: 'subentro', password: 'AgenteProva2027', fullName: 'Agente Subentrato' });
+    await A.call('POST', '/api/users', { profileUnlocked: true, username: 'subentro', password: 'AgenteProva2027', fullName: 'Agente Subentrato' });
     const N = session(srv.base, 'UiTest/1.0');
     await N.login('subentro', 'AgenteProva2027', PASSWORD);
     const client = (await N.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'PASSATO', nome: 'DI MANO' })).body.client;
@@ -4442,7 +4442,7 @@ try {
 
   // Alla fine: aggiunge una riga che chi vede tutto conterebbe tra le KO
   await group('Storni solo sul portale', async () => {
-    await A.call('POST', '/api/users', { username: 'storni', password: 'AgenteProva2027', fullName: 'Agente Storni' });
+    await A.call('POST', '/api/users', { profileUnlocked: true, username: 'storni', password: 'AgenteProva2027', fullName: 'Agente Storni' });
     const S = session(srv.base, 'UiTest/1.0');
     await S.login('storni', 'AgenteProva2027', PASSWORD);
     const client = (await S.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'STORNATA', nome: 'PROVA' })).body.client;
@@ -4479,7 +4479,7 @@ try {
 
   // Preavviso di 100 giorni: la scadenza tra 90 è vicina, anche per chi non apre le impostazioni
   await group('Preavviso delle scadenze', async () => {
-    await A.call('POST', '/api/users', { username: 'preavviso', password: 'AgenteProva2027', fullName: 'Agente Preavviso' });
+    await A.call('POST', '/api/users', { profileUnlocked: true, username: 'preavviso', password: 'AgenteProva2027', fullName: 'Agente Preavviso' });
     const S = session(srv.base, 'UiTest/1.0');
     await S.login('preavviso', 'AgenteProva2027', PASSWORD);
     const client = (await S.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'PREAVVISO', nome: 'LUNGO' })).body.client;

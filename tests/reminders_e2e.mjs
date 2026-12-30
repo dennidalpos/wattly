@@ -52,7 +52,7 @@ const text = (m) => {
 try {
   await srv.ready();
   const A = await adminSession(srv.base);
-  const agent = async (username, email) => (await A.call('POST', '/api/users', { username, fullName: `Agente ${username}`, password: 'Provvisoria1', email })).body;
+  const agent = async (username, email) => (await A.call('POST', '/api/users', { profileUnlocked: true, username, fullName: `Agente ${username}`, password: 'Provvisoria1', email })).body;
   await agent('uno', 'uno@example.com');
   await agent('due', 'due@example.com');
   await agent('tre', '');

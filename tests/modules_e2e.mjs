@@ -100,7 +100,7 @@ async function together() {
     check((await suppliersOf(A)).size === 0 && !fs.existsSync(path.join(DATA, 'moduli', 'node_modules')), 'spenti: nessun fornitore, nessun codice caricato');
 
     // Permessi
-    await A.call('POST', '/api/users', { username: 'agente', fullName: 'Agente Prova', password: 'AgenteProva2027', roleId: await roleId(A, 'agent') });
+    await A.call('POST', '/api/users', { profileUnlocked: true, username: 'agente', fullName: 'Agente Prova', password: 'AgenteProva2027', roleId: await roleId(A, 'agent') });
     const G = session(srv.base, 'Agente/1.0');
     await G.login('agente', 'AgenteProva2027', 'AgenteProva2028');
     const denied = [await G.call('GET', '/api/modules'), await turn(G, 'uno', true), await session(srv.base).call('GET', '/api/modules')].map((r) => r.status);

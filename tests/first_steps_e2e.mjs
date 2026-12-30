@@ -28,7 +28,7 @@ try {
   check(open((await steps(A)).admin) === 'organizzazione,fornitori', 'chi lavora da solo ha il passo dell\'agente fatto');
   ok(await A.call('PUT', '/api/settings', { worksAlone: false }), 'ci saranno agenti');
   const none = (await A.call('GET', '/api/suppliers')).body.suppliers.length;
-  for (const username of ['agente1', 'agente2']) ok(await A.call('POST', '/api/users', { username, fullName: username, password: 'Provvisoria1' }), username);
+  for (const username of ['agente1', 'agente2']) ok(await A.call('POST', '/api/users', { profileUnlocked: true, username, fullName: username, password: 'Provvisoria1' }), username);
   check(none === 0 && open((await steps(A)).admin) === 'organizzazione,fornitori', 'agenti creati con il catalogo dei fornitori vuoto');
 
   // Il passo degli agenti guarda chi segue clienti propri, non il ruolo: un agente diventato Amministratore conta ancora
@@ -57,7 +57,7 @@ try {
 
   // La cartella delle copie la sceglie solo l'Amministratore: a chi ha soltanto il permesso delle impostazioni quel passo non si propone
   const manager = ok(await A.call('POST', '/api/roles', { name: 'Impostazioni', permissions: ['settings.manage'] }), 'ruolo con le impostazioni').role;
-  ok(await A.call('POST', '/api/users', { username: 'gestore', fullName: 'Prova Gestore', password: 'Provvisoria1', roleId: manager.id }), 'gestore');
+  ok(await A.call('POST', '/api/users', { profileUnlocked: true, username: 'gestore', fullName: 'Prova Gestore', password: 'Provvisoria1', roleId: manager.id }), 'gestore');
   const M = session(srv.base, 'PrimiPassi/1.0');
   await M.login('gestore', 'Provvisoria1', 'GestoreProva2027');
   f = await steps(M);

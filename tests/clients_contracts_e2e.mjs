@@ -173,7 +173,7 @@ try {
   check(fs.existsSync(path.join(uploads, kept)), 'gli allegati degli altri clienti restano');
 
   // Allegato eliminato dalla scheda: solo da chi vede il cliente, esce dall'elenco e il file si mette da parte
-  await A.call('POST', '/api/users', { username: 'estraneo', fullName: 'Agente Estraneo', password: 'Provvisoria1' });
+  await A.call('POST', '/api/users', { profileUnlocked: true, username: 'estraneo', fullName: 'Agente Estraneo', password: 'Provvisoria1' });
   const outsider = session(srv.base, 'ClientsTest/1.0');
   await outsider.login('estraneo', 'Provvisoria1', 'AgenteProva2027');
   const mediaOf = async () => (await A.call('GET', `/api/clients/${q.id}`)).body.media;
@@ -252,7 +252,7 @@ try {
   const agencyOf = async (name) => (await A.call('POST', '/api/mandates/agencies', { name, supplierIds: [X.id] })).body.agency;
   const [uno, due, tre] = [await agencyOf('Agenzia Uno'), await agencyOf('Agenzia Due'), await agencyOf('Agenzia Tre')];
   const agentOf = async (username, ...agencies) => {
-    await A.call('POST', '/api/users', { username, fullName: `Agente ${username}`, password: 'Provvisoria1' });
+    await A.call('POST', '/api/users', { profileUnlocked: true, username, fullName: `Agente ${username}`, password: 'Provvisoria1' });
     const s = session(srv.base, 'ClientsTest/1.0');
     await s.login(username, 'Provvisoria1', 'AgenteProva2027');
     const mandates = [];

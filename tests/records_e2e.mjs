@@ -29,7 +29,7 @@ try {
   await srv.ready();
   let A = await adminSession(srv.base, 'Archivi/1.0');
   const agent = async (username) => {
-    const id = (await A.call('POST', '/api/users', { username, fullName: `Agente ${username}`, password: 'Provvisoria1' })).body.user?.id;
+    const id = (await A.call('POST', '/api/users', { profileUnlocked: true, username, fullName: `Agente ${username}`, password: 'Provvisoria1' })).body.user?.id;
     const s = session(srv.base); await s.login(username, 'Provvisoria1', 'AgenteProva2027');
     return Object.assign(s, { id: id ?? query('SELECT id FROM users WHERE username = ?', username)[0].id });
   };

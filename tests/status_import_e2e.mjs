@@ -47,7 +47,7 @@ try {
 
   const people = {};
   for (const username of ['uno', 'due']) {
-    const { user } = (await A.call('POST', '/api/users', { username, password: 'AgenteProva2027', fullName: `Agente ${username}` })).body;
+    const { user } = (await A.call('POST', '/api/users', { profileUnlocked: true, username, password: 'AgenteProva2027', fullName: `Agente ${username}` })).body;
     const s = session(srv.base, 'StatiTest/1.0');
     await s.login(username, 'AgenteProva2027', 'AgenteProva2028');
     people[username] = { id: user.id, s };
@@ -313,7 +313,7 @@ try {
   check(en.body.error === 'Agency or direct mandate not available: choose one from the list', 'messaggi in inglese', en.body.error);
 
   // Storni: cifra a parte nei tre posti, da modifica a mano, da file e da chi scrive nel database da sé come i moduli
-  const { user: third } = (await A.call('POST', '/api/users', { username: 'tre', password: 'AgenteProva2027', fullName: 'Agente tre' })).body;
+  const { user: third } = (await A.call('POST', '/api/users', { profileUnlocked: true, username: 'tre', password: 'AgenteProva2027', fullName: 'Agente tre' })).body;
   const T = session(srv.base, 'StatiTest/1.0');
   await T.login('tre', 'AgenteProva2027', 'AgenteProva2028');
   const east = await agency('Agenzia Est');

@@ -36,7 +36,7 @@ try {
   browser = await openBrowser();
   const A = await adminSession(srv.base, 'Superati/1.0');
   for (const [username, role] of [['agente', 'agent'], ['ufficio', 'backoffice']]) {
-    await A.call('POST', '/api/users', { username, password: 'Provvisoria1', fullName: `Prova ${username}`, roleId: await roleId(A, role) });
+    await A.call('POST', '/api/users', { profileUnlocked: true, username, password: 'Provvisoria1', fullName: `Prova ${username}`, roleId: await roleId(A, role) });
     await session(srv.base).login(username, 'Provvisoria1', PASSWORD);
   }
   const G = session(srv.base);
