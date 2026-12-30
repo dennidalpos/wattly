@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, Download, Eye, FileArchive, FileStack, FileText, Trash2, Upload } from 'lucide-react';
+import { CheckCircle2, Download, Eye, FileArchive, FileStack, FileText, Pencil, Trash2, Upload } from 'lucide-react';
 import { localDayOf } from '@shared/local-day';
 import { api } from '../../api/client';
 import { categoryLabel, MEDIA_CATEGORIES, MediaPreview, useRemoveMedia } from '../../components/files/Attachments';
+import { ClassifyUploadModal, DocumentClassifyFields } from '../../components/files/ClassifyUploadModal';
 import { PdfComposerModal } from '../../components/files/PdfComposerModal';
 import { AttachCteModal } from '../../components/files/AttachCteModal';
 import { ColumnPicker } from '../../components/ui/ColumnPicker';
-import { Button, buttonClass, DataTable, DateText, Field, Select, useDataTable, useToast, type DataColumn, cardClass } from '../../components/ui';
+import { Button, buttonClass, DataTable, DateText, Select, useDataTable, useToast, type DataColumn, cardClass } from '../../components/ui';
 import { useDownload } from '../../components/files/useDownload';
 import { tr } from '../../i18n';
 
@@ -14,8 +15,8 @@ type Row = Record<string, any>;
 
 /**
  * Scheda cliente → Allegati: tutti i file del cliente in un posto solo.
- * Gli stessi file compaiono anche accanto ai dati a cui si riferiscono (documento in Anagrafica, bollette nelle Forniture,
- * contratto firmato nelle Pratiche): qui si caricano gli altri e si sceglie a quale utenza o pratica collegarli.
+ * Prima del caricamento va scelta la classificazione obbligatoria; opzionalmente si aggiunge testo libero
+ * e si può rinominare/riclassificare anche un allegato già presente.
  */
 export function ClientMediaTab({ clientId, media, supplyPoints, contracts, suppliers, onChanged }: {
   clientId: number;
@@ -27,10 +28,12 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, suppl
 }) {
   const toast = useToast();
   const download = useDownload();
-  const [category, setCategory] = useState('ALTRO');
+  const [category, setCategory] = useState('');
+  const [customLabel, setCustomLabel] = useState('');
   const [catFilter, setCatFilter] = useState('');
   const [uploading, setUploading] = useState(false);
   const [preview, setPreview] = useState<Row | null>(null);
+  const [renaming, setRenaming] = useState<Row | null>(null);
   const [showComposer, setShowComposer] = useState(false);
   const [showAttachCte, setShowAttachCte] = useState(false);
 
@@ -46,15 +49,22 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, suppl
 
   const upload = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
+    if (!category) {
+      toast.error(tr('Scegli prima il tipo di documento dal menu a tendina.'));
+      return;
+    }
     const count = fileList.length;
     setUploading(true);
     try {
       const fd = new FormData();
       fd.append('clientId', String(clientId));
       fd.append('category', category);
+      fd.append('customLabel', customLabel);
+      fd.append('renameStandard', '1');
       Array.from(fileList).forEach((f) => fd.append('files', f));
       await api('/api/media/upload', { method: 'POST', body: fd });
-      toast.success(count === 1 ? tr('Allegato caricato.') : tr('{{n}} allegati caricati.', { n: count }));
+      setCustomLabel('');
+      toast.success(count === 1 ? tr('Allegato classificato e caricato.') : tr('{{n}} allegati classificati e caricati.', { n: count }));
       await onChanged();
     } catch (e) {
       toast.error(tr('Allegato non caricato: {{message}}', { message: (e as Error).message }));
@@ -106,30 +116,45 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, suppl
 
   return (
     <div className="space-y-4">
-      <div className={`${cardClass} p-4 flex flex-wrap items-end gap-3 text-xs`}>
-        <Field label={tr('Tipo di documento')}><Select value={category} onChange={(e) => setCategory(e.target.value)} className="w-auto ">
+      <div className={`${cardClass} p-4 space-y-3 text-xs`}>
+        <DocumentClassifyFields
+          category={category}
+          onCategoryChange={setCategory}
+          customLabel={customLabel}
+          onCustomLabelChange={setCustomLabel}
+          compact
+        />
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          <label
+            className={`${buttonClass(category ? 'primary' : 'secondary')} ${!category ? 'opacity-60 cursor-not-allowed' : ''}`}
+            aria-disabled={!category}
+          >
+            <Upload className="w-4 h-4" aria-hidden="true" /> {uploading ? tr('Caricamento…') : tr('Carica file')}
+            <input
+              type="file"
+              multiple
+              disabled={!category || uploading}
+              accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.bmp,.doc,.docx,.xlsx"
+              className="sr-only"
+              onChange={(e) => { void upload(e.target.files); e.target.value = ''; }}
+            />
+          </label>
+          <div className="flex-1" />
+          <Select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} aria-label={tr('Mostra tipo')} className="w-auto">
+            <option value="">{tr('Tutti i tipi')}</option>
             {MEDIA_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
           </Select>
-        </Field>
-        <label className={buttonClass('primary')}>
-          <Upload className="w-4 h-4" aria-hidden="true" /> {uploading ? tr('Caricamento…') : tr('Carica file')}
-          <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.bmp,.doc,.docx,.xlsx" className="sr-only" onChange={(e) => { void upload(e.target.files); e.target.value = ''; }} />
-        </label>
-        <div className="flex-1" />
-        <Select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} aria-label={tr('Mostra tipo')} className="w-auto">
-          <option value="">{tr('Tutti i tipi')}</option>
-          {MEDIA_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-        </Select>
-        <ColumnPicker cols={table.cols} />
-        <Button onClick={() => setShowAttachCte(true)} variant="secondary">
-          <FileText className="w-4 h-4" aria-hidden="true" /> {tr('Allega CTE')}
-        </Button>
-        <Button onClick={() => setShowComposer(true)} variant="secondary" disabled={media.length === 0}>
-          <FileStack className="w-4 h-4" aria-hidden="true" /> {tr('Crea PDF unico')}
-        </Button>
-        <Button onClick={() => download(`/api/media/client/${clientId}/bundle.zip`, `Fascicolo_${clientId}.zip`)}>
-          <FileArchive className="w-4 h-4" aria-hidden="true" /> {tr('Scarica tutto (ZIP)')}
-        </Button>
+          <ColumnPicker cols={table.cols} />
+          <Button onClick={() => setShowAttachCte(true)} variant="secondary">
+            <FileText className="w-4 h-4" aria-hidden="true" /> {tr('Allega CTE')}
+          </Button>
+          <Button onClick={() => setShowComposer(true)} variant="secondary" disabled={media.length === 0}>
+            <FileStack className="w-4 h-4" aria-hidden="true" /> {tr('Crea PDF unico')}
+          </Button>
+          <Button onClick={() => download(`/api/media/client/${clientId}/bundle.zip`, `Fascicolo_${clientId}.zip`)}>
+            <FileArchive className="w-4 h-4" aria-hidden="true" /> {tr('Scarica tutto (ZIP)')}
+          </Button>
+        </div>
       </div>
 
       <div className={`${cardClass} overflow-hidden`}>
@@ -139,6 +164,7 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, suppl
           rowActions={(m) => (
             <span className="space-x-1 whitespace-nowrap">
               <Button onClick={() => setPreview(m)} aria-label={tr('Anteprima {{originalName}}', { originalName: m.originalName })} title={tr('Anteprima / Modifica')} size="xs"><Eye className="w-3.5 h-3.5" aria-hidden="true" /></Button>
+              <Button onClick={() => setRenaming(m)} aria-label={tr('Rinomina {{originalName}}', { originalName: m.originalName })} title={tr('Rinomina / Riclassifica')} size="xs"><Pencil className="w-3.5 h-3.5" aria-hidden="true" /></Button>
               {(m.category === 'PDA_PRECOMPILATA' || m.category === 'CTE_PRECOMPILATA') && (
                 <Button onClick={() => void markSigned(m)} aria-label={tr('Marca {{originalName}} come firmata', { originalName: m.originalName })} title={tr('Marca firmata')} size="xs"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" /></Button>
               )}
@@ -150,6 +176,15 @@ export function ClientMediaTab({ clientId, media, supplyPoints, contracts, suppl
         />
       </div>
       {preview && <MediaPreview item={preview} onChanged={onChanged} onClose={() => setPreview(null)} />}
+      {renaming && (
+        <ClassifyUploadModal
+          mode="rename"
+          clientId={clientId}
+          item={renaming}
+          onDone={onChanged}
+          onClose={() => setRenaming(null)}
+        />
+      )}
       {showComposer && <PdfComposerModal clientId={clientId} media={media} contracts={contracts} onSaved={onChanged} onClose={() => setShowComposer(false)} />}
       {showAttachCte && <AttachCteModal clientId={clientId} suppliers={suppliers} onDone={onChanged} onClose={() => setShowAttachCte(false)} />}
     </div>

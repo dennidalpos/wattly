@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { findComuneByBelfiore, findComuneByName, findStatoEsteroByName, searchComuni } from '../../../shared/src/comuni-belfiore.js';
+import { findComuneByBelfiore, findComuneByName, findStatoEsteroByName, provincesOfComune, searchComuni } from '../../../shared/src/comuni-belfiore.js';
+import { isPastProvince, validateProv } from '../../../shared/src/validators.js';
 import { requireAuth } from '../middleware/auth.js';
 import { checkVies } from '../services/clients/vies.js';
 
@@ -21,6 +22,48 @@ utilsRouter.get('/comuni/by-belfiore/:code', (req, res) => {
 utilsRouter.get('/comuni/by-name', (req, res) => {
   const name = String(req.query.name || '').trim();
   res.json({ comune: findComuneByName(name) || findStatoEsteroByName(name) });
+});
+
+/** Verifica autorevole offline ISTAT/Belfiore di comuni/province e codici Belfiore dei CF. */
+utilsRouter.post('/validate-places', (req, res) => {
+  const rawPlaces = Array.isArray(req.body?.places) ? req.body.places : [];
+  const rawBelf = Array.isArray(req.body?.belfiore) ? req.body.belfiore : [];
+  const places: Record<string, { known: boolean; ok: boolean; expectedProvs: string[] }> = {};
+  for (const item of rawPlaces.slice(0, 30)) {
+    const key = String(item?.key || '').trim();
+    if (!key) continue;
+    const comune = String(item?.comune || '').trim();
+    const prov = String(item?.prov || '').trim().toUpperCase();
+    if (!comune) {
+      places[key] = { known: false, ok: true, expectedProvs: [] };
+      continue;
+    }
+    if (prov === 'EE') {
+      const est = findStatoEsteroByName(comune);
+      places[key] = { known: Boolean(est), ok: true, expectedProvs: est ? ['EE'] : [] };
+      continue;
+    }
+    const provs = provincesOfComune(comune);
+    if (provs.length === 0) {
+      const est = findStatoEsteroByName(comune);
+      if (est) {
+        places[key] = { known: true, ok: !prov || prov === 'EE', expectedProvs: ['EE'] };
+      } else {
+        places[key] = { known: false, ok: true, expectedProvs: [] };
+      }
+      continue;
+    }
+    const ok = !prov || !validateProv(prov) || isPastProvince(prov) || provs.includes(prov);
+    places[key] = { known: true, ok, expectedProvs: provs };
+  }
+  const belfiore: Record<string, { belf: string; nome: string; prov: string } | null> = {};
+  for (const raw of rawBelf.slice(0, 10)) {
+    const code = String(raw || '').trim().toUpperCase();
+    if (!/^[A-Z]\d{3}$/.test(code)) continue;
+    const found = findComuneByBelfiore(code);
+    belfiore[code] = found ? { belf: found.belf, nome: found.nome, prov: found.prov } : null;
+  }
+  res.json({ places, belfiore });
 });
 
 /** Solo su richiesta dell'utente (pulsante "Verifica" accanto alla partita IVA). */

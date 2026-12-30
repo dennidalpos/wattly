@@ -1,4 +1,31 @@
 // Validatori condivisi (client + server) coerenti con backup-v2.0 e normative Italia ARERA/SII
+// Nessun import esterno: importabile direttamente anche da Node nei test E2E.
+
+/** Principali prefissi ARERA del codice POD (prime 3 cifre dopo "IT"). */
+export const POD_DISTRIBUTOR_PREFIX: Record<string, string> = {
+  '001': 'e-distribuzione',
+  '002': 'Areti',
+  '003': 'Unareti',
+  '004': 'Ireti',
+  '005': 'Inrete Distribuzione Energia',
+  '006': 'AcegasApsAmga',
+  '007': 'Megareti',
+  '008': 'V-Reti',
+  '010': 'Deval',
+  '012': 'Edyna',
+  '013': 'Set Distribuzione',
+  '014': 'ASM Terni',
+  '015': 'RetiPiù',
+  '016': 'LD Reti'
+};
+
+/** Estrae il distributore noto dal prefisso del codice POD (es. IT001E... -> e-distribuzione). */
+export function distributorFromPod(pod?: string | null): string | null {
+  const s = String(pod ?? '').trim().toUpperCase().replace(/\s+/g, '');
+  const m = /^IT(\d{3})E/.exec(s);
+  if (!m) return null;
+  return POD_DISTRIBUTOR_PREFIX[m[1]] || null;
+}
 
 interface CfResult {
   empty: boolean;
@@ -9,6 +36,7 @@ interface CfResult {
   yyyy?: number;
   sex?: 'M' | 'F';
   belf?: string;
+  reason?: 'format' | 'checkdigit' | 'date';
 }
 
 const CF_ODD: Record<string, number> = {
@@ -115,13 +143,24 @@ export function ownerFromBusinessName(name: string, cf: string): { cognome: stri
 }
 
 /** Dato della scheda che non torna con il codice fiscale. */
-export type CfMismatch = 'cognome' | 'nome' | 'sesso' | 'nascita';
+export type CfMismatch = 'cognome' | 'nome' | 'sesso' | 'nascita' | 'luogoNascita';
 
 /**
  * Dati della persona che non corrispondono a un codice fiscale valido; quelli vuoti non si confrontano. Quale dei due
  * sia giusto lo sa solo chi ha il documento in mano: si segnala, non si blocca.
  */
-export function cfMismatches(cf: string | null | undefined, p: { cognome?: string | null; nome?: string | null; sesso?: string | null; birthDate?: string | null }): CfMismatch[] {
+export function cfMismatches(
+  cf: string | null | undefined,
+  p: {
+    cognome?: string | null;
+    nome?: string | null;
+    sesso?: string | null;
+    birthDate?: string | null;
+    birthPlace?: string | null;
+    birthProv?: string | null;
+  },
+  belfioreLookup?: (belf: string) => { nome: string; prov: string } | null
+): CfMismatch[] {
   const r = validateCF(cf);
   if (!r.ok || r.empty || !r.cf) return [];
   const out: CfMismatch[] = [];
@@ -132,6 +171,15 @@ export function cfMismatches(cf: string | null | undefined, p: { cognome?: strin
   const b = parseDateFlexible(p.birthDate);
   // Nel codice ci sono solo le ultime due cifre dell'anno
   if (b && (b.dd !== r.dd || b.mm !== r.mm || b.yyyy % 100 !== r.yyyy! % 100)) out.push('nascita');
+  if (belfioreLookup && r.belf && (has(p.birthPlace) || has(p.birthProv))) {
+    const found = belfioreLookup(r.belf);
+    if (found) {
+      const placeMismatch = has(p.birthPlace) && normIt(p.birthPlace!) !== normIt(found.nome);
+      const provNorm = String(p.birthProv || '').trim().toUpperCase();
+      const provMismatch = !placeMismatch && provNorm && !isPastProvince(provNorm) && provNorm !== found.prov.toUpperCase();
+      if (placeMismatch || provMismatch) out.push('luogoNascita');
+    }
+  }
   return out;
 }
 
@@ -139,10 +187,10 @@ export function validateCF(v?: string | null): CfResult {
   const cf = String(v || '').trim().toUpperCase().replace(/\s+/g, '');
   if (!cf) return { empty: true, ok: true };
   if (!/^[A-Z]{6}[0-9LMNPQRSTUV]{2}[ABCDEHLMPRST][0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{3}[A-Z]$/.test(cf)) {
-    return { empty: false, ok: false };
+    return { empty: false, ok: false, reason: 'format' };
   }
   if (cf[15] !== cfCheckDigit(cf.slice(0, 15))) {
-    return { empty: false, ok: false };
+    return { empty: false, ok: false, reason: 'checkdigit' };
   }
   const dec = (c: string) => OMO_MAP[c] || c;
   const yy = parseInt(dec(cf[6]) + dec(cf[7]), 10);
@@ -150,10 +198,23 @@ export function validateCF(v?: string | null): CfResult {
   let dd = parseInt(dec(cf[9]) + dec(cf[10]), 10);
   const sex: 'M' | 'F' = dd > 40 ? 'F' : 'M';
   if (dd > 40) dd -= 40;
-  if (dd < 1 || dd > 31) return { empty: false, ok: false };
+  if (dd < 1 || dd > 31) return { empty: false, ok: false, reason: 'date' };
   // Il codice fiscale ha solo due cifre dell'anno: chi nel 2000 sarebbe minorenne è nato nel 1900
   const yyyy = new Date(2018 + yy, mm - 1, dd) > new Date() ? 1900 + yy : 2000 + yy;
+  const dt = new Date(yyyy, mm - 1, dd);
+  // Controllo data reale di calendario (29/02 ammesso negli anni bisestili per le due cifre dell'anno)
+  const validCalendarDate = dt.getFullYear() === yyyy && dt.getMonth() === mm - 1 && dt.getDate() === dd;
+  const leapEdge = mm === 2 && dd === 29 && yy % 4 === 0;
+  if (!validCalendarDate && !leapEdge) return { empty: false, ok: false, reason: 'date' };
   return { empty: false, ok: true, cf, dd, mm, yyyy, sex, belf: cf.slice(11, 15) };
+}
+
+/** Verifica codice fiscale con controllo opzionale di esistenza del codice Belfiore (ISTAT / Stati Esteri). */
+export function validateCfAuthoritative(v?: string | null, belfioreExists?: (belf: string) => boolean): CfResult & { belfioreUnknown?: boolean } {
+  const res = validateCF(v);
+  if (!res.ok || res.empty || !res.belf || !belfioreExists) return res;
+  if (!belfioreExists(res.belf)) return { ...res, ok: false, belfioreUnknown: true };
+  return res;
 }
 
 export function validatePIVA(v?: string | null): { empty: boolean; ok: boolean } {
@@ -173,13 +234,35 @@ export function validatePIVA(v?: string | null): { empty: boolean; ok: boolean }
   return { empty: false, ok: check === parseInt(p[10], 10) };
 }
 
-export function validateIBAN(v?: string | null): { empty: boolean; ok: boolean; normalized?: string } {
+/** Calcola il carattere di controllo CIN italiano (standard ABI) sui 22 caratteri di ABI+CAB+CC. */
+export function computeItalianCin(bban22: string): string {
+  let sum = 0;
+  for (let i = 0; i < bban22.length; i++) {
+    const ch = bban22[i];
+    // Posizioni dispari 1-based (i % 2 === 0) usano la tabella dispari (uguale a quella del codice fiscale)
+    sum += (i % 2 === 0) ? (CF_ODD[ch] ?? 0) : (CF_EVEN[ch] ?? 0);
+  }
+  return String.fromCharCode(65 + (sum % 26));
+}
+
+export function validateIBAN(v?: string | null): {
+  empty: boolean;
+  ok: boolean;
+  normalized?: string;
+  reason?: 'format' | 'abi_cab' | 'cin' | 'mod97';
+  abi?: string;
+  cab?: string;
+} {
   const ib = String(v || '').trim().toUpperCase().replace(/\s+/g, '');
   if (!ib) return { empty: true, ok: true };
   if (ib.startsWith('IT')) {
-    if (!/^IT\d{2}[A-Z]\d{10}[A-Z0-9]{12}$/.test(ib)) return { empty: false, ok: false };
+    if (!/^IT\d{2}[A-Z]\d{10}[A-Z0-9]{12}$/.test(ib)) return { empty: false, ok: false, reason: 'format' };
+    const abi = ib.slice(5, 10);
+    const cab = ib.slice(10, 15);
+    if (abi === '00000' || cab === '00000') return { empty: false, ok: false, reason: 'abi_cab', abi, cab };
+    if (ib[4] !== computeItalianCin(ib.slice(5))) return { empty: false, ok: false, reason: 'cin', abi, cab };
   } else if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(ib)) {
-    return { empty: false, ok: false };
+    return { empty: false, ok: false, reason: 'format' };
   }
   const rearr = ib.slice(4) + ib.slice(0, 4);
   let rem = 0;
@@ -188,20 +271,158 @@ export function validateIBAN(v?: string | null): { empty: boolean; ok: boolean; 
     if (code >= 48 && code <= 57) rem = (rem * 10 + (code - 48)) % 97;
     else rem = (rem * 100 + (code - 55)) % 97;
   }
-  return { empty: false, ok: rem === 1, normalized: ib };
+  if (rem !== 1) return { empty: false, ok: false, reason: 'mod97' };
+  return {
+    empty: false,
+    ok: true,
+    normalized: ib,
+    ...(ib.startsWith('IT') ? { abi: ib.slice(5, 10), cab: ib.slice(10, 15) } : {})
+  };
 }
 
-/** IT + 3 cifre + E + 8 cifre, con un eventuale carattere di controllo; quelli di Areti (Roma, 002) hanno 7 cifre e una lettera. */
+/** IT + 3 cifre (diverso da 000) + E + 8 cifre, con eventuale carattere di controllo; quelli di Areti (Roma, 002) hanno 7 cifre e una lettera. */
 export function validatePOD(v?: string | null): boolean {
   const s = String(v || '').trim().toUpperCase().replace(/\s+/g, '');
   if (!s) return true;
+  if (s.startsWith('IT000E')) return false;
   return /^IT(?:\d{3}E\d{8}[A-Z0-9]?|002E\d{7}[A-Z])$/.test(s);
+}
+
+/** Validazione POD con riconoscimento del codice e del nome del distributore ARERA. */
+export function validatePODInfo(v?: string | null): { empty: boolean; ok: boolean; distributorCode?: string; distributorName?: string | null } {
+  const s = String(v || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!s) return { empty: true, ok: true };
+  if (!validatePOD(s)) return { empty: false, ok: false };
+  const distributorCode = s.slice(2, 5);
+  return { empty: false, ok: true, distributorCode, distributorName: distributorFromPod(s) };
 }
 
 export function validatePDR(v?: string | null): boolean {
   const s = String(v || '').trim().replace(/\s+/g, '');
   if (!s) return true;
-  return /^\d{14}$/.test(s);
+  if (!/^\d{14}$/.test(s)) return false;
+  if (/^0{4}/.test(s) || /^0+$/.test(s)) return false;
+  return true;
+}
+
+/** Codice REMI gas (standard Snam / ARERA: 8 caratteri alfanumerici, non tutti zeri). */
+export function validateRemi(v?: string | null): boolean {
+  const s = String(v || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!s) return true;
+  return /^[A-Z0-9]{8}$/.test(s) && !/^0+$/.test(s);
+}
+
+/** Valore numerico strettamente positivo (vuoto ammesso). */
+export function validatePositiveNumber(v?: unknown): boolean {
+  const s = String(v ?? '').trim().replace(',', '.');
+  if (!s) return true;
+  const n = Number(s);
+  return Number.isFinite(n) && n > 0;
+}
+
+/** Numero REA (es. MN-123456 o MI 1234567): sigla provincia italiana + da 1 a 7 cifre. */
+export function validateREA(v?: string | null): boolean {
+  const s = String(v || '').trim().toUpperCase();
+  if (!s) return true;
+  const m = /^([A-Z]{2})[-\s]?(\d{1,7})$/.exec(s);
+  if (!m) return false;
+  return validateProv(m[1]) && m[1] !== 'EE' && Number(m[2]) > 0;
+}
+
+/** Numero documento d'identità coerente con la tipologia (CI / CIE, Patente, Passaporto). */
+export function validateDocNumber(docType?: string | null, value?: string | null): boolean {
+  const s = String(value || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!s) return true;
+  if (s.length < 5 || s.length > 15 || !/^[A-Z0-9/-]+$/.test(s)) return false;
+  const t = String(docType || '').trim().toUpperCase();
+  if (t === 'CI') {
+    return /^[A-Z]{2}\d{5}[A-Z]{2}$/.test(s) || /^[A-Z]{2}\d{6,7}$/.test(s) || /^[A-Z0-9]{7,9}$/.test(s);
+  }
+  if (t === 'PATENTE') {
+    return /^[A-Z0-9]{8,10}$/.test(s);
+  }
+  if (t === 'PASSAPORTO') {
+    return /^[A-Z0-9]{6,10}$/.test(s);
+  }
+  return true;
+}
+
+/** Domini email consumer notoriamente NON PEC. */
+const NON_PEC_DOMAINS = new Set([
+  'gmail.com', 'googlemail.com', 'yahoo.it', 'yahoo.com', 'hotmail.it', 'hotmail.com',
+  'outlook.it', 'outlook.com', 'live.it', 'live.com', 'libero.it', 'virgilio.it',
+  'tiscali.it', 'icloud.com', 'me.com', 'tin.it', 'alice.it', 'fastwebnet.it',
+  'tim.it', 'windtre.it', 'vodafone.it', 'msn.com', 'proton.me', 'protonmail.com'
+]);
+
+/** Verifica indirizzo PEC: email sintatticamente valida ed esclusione domini consumer non-PEC. */
+export function validatePEC(v?: string | null): boolean {
+  const s = String(v || '').trim().toLowerCase();
+  if (!s) return true;
+  if (!validateEmail(s)) return false;
+  const domain = s.split('@')[1] || '';
+  return !NON_PEC_DOMAINS.has(domain);
+}
+
+/** Stato di una data rispetto a vincoli (formato, non futura, non scaduta, data minima). */
+export function validateDateStatus(
+  value?: string | null,
+  opts: { today?: string; notFuture?: boolean; notExpired?: boolean; minDate?: string | null } = {}
+): { empty: boolean; ok: boolean; reason?: 'format' | 'future' | 'expired' | 'before_min'; iso?: string } {
+  const raw = String(value || '').trim();
+  if (!raw) return { empty: true, ok: true };
+  const parsed = parseDateFlexible(raw);
+  if (!parsed || parsed.yyyy < 1900) return { empty: false, ok: false, reason: 'format' };
+  const today = opts.today || new Date().toISOString().slice(0, 10);
+  if (opts.minDate) {
+    const min = parseDateFlexible(opts.minDate);
+    if (min && parsed.iso < min.iso) return { empty: false, ok: false, reason: 'before_min', iso: parsed.iso };
+  }
+  if (opts.notFuture && parsed.iso > today) return { empty: false, ok: false, reason: 'future', iso: parsed.iso };
+  if (opts.notExpired && parsed.iso < today) return { empty: false, ok: false, reason: 'expired', iso: parsed.iso };
+  return { empty: false, ok: true, iso: parsed.iso };
+}
+
+/** Verifica validità temporale della visura camerale (massimo 6 mesi). */
+export function validateVisuraFreshness(
+  visuraDate?: string | null,
+  today?: string
+): { empty: boolean; ok: boolean; reason?: 'format' | 'future' | 'stale' } {
+  const raw = String(visuraDate || '').trim();
+  if (!raw) return { empty: true, ok: true };
+  const parsed = parseDateFlexible(raw);
+  if (!parsed || parsed.yyyy < 1900) return { empty: false, ok: false, reason: 'format' };
+  const ref = parseDateFlexible(today || new Date().toISOString().slice(0, 10));
+  if (!ref) return { empty: false, ok: true };
+  if (parsed.iso > ref.iso) return { empty: false, ok: false, reason: 'future' };
+  const refDate = new Date(ref.yyyy, ref.mm - 1, ref.dd);
+  const visDate = new Date(parsed.yyyy, parsed.mm - 1, parsed.dd);
+  const diffMonths = (refDate.getTime() - visDate.getTime()) / (1000 * 60 * 60 * 24 * 30.4375);
+  if (diffMonths > 6.1) return { empty: false, ok: false, reason: 'stale' };
+  return { empty: false, ok: true };
+}
+
+/** Cittadinanze italiane / UE / SEE / microstati che non richiedono permesso di soggiorno. */
+const EU_EEA_CITIZENSHIPS = new Set([
+  'IT', 'ITA', 'ITALIA', 'ITALIANA', 'ITALIANO', 'UE', 'EU', 'COMUNITARIA', 'COMUNITARIO',
+  'AT', 'AUSTRIA', 'AUSTRIACA', 'AUSTRIACO', 'BE', 'BELGIO', 'BELGA', 'BG', 'BULGARIA', 'BULGARA', 'BULGARO',
+  'CY', 'CIPRO', 'CIPRIOTA', 'HR', 'CROAZIA', 'CROATA', 'CROATO', 'DK', 'DANIMARCA', 'DANESE',
+  'EE', 'ESTONIA', 'ESTONE', 'FI', 'FINLANDIA', 'FINLANDESE', 'FR', 'FRANCIA', 'FRANCESE',
+  'DE', 'GERMANIA', 'TEDESCA', 'TEDESCO', 'GR', 'GRECIA', 'GRECA', 'GRECO', 'IE', 'IRLANDA', 'IRLANDESE',
+  'LV', 'LETTONIA', 'LETTONE', 'LT', 'LITUANIA', 'LITUANA', 'LITUANO', 'LU', 'LUSSEMBURGO', 'LUSSEMBURGHESE',
+  'MT', 'MALTA', 'MALTESE', 'NL', 'PAESI BASSI', 'OLANDA', 'OLANDESE', 'PL', 'POLONIA', 'POLACCA', 'POLACCO',
+  'PT', 'PORTOGALLO', 'PORTOGHESE', 'CZ', 'REPUBBLICA CECA', 'CECA', 'CECO', 'RO', 'ROMANIA', 'RUMENA', 'RUMENO', 'ROMENA', 'ROMENO',
+  'SK', 'SLOVACCHIA', 'SLOVACCA', 'SLOVACCO', 'SI', 'SLOVENIA', 'SLOVENA', 'SLOVENO',
+  'ES', 'SPAGNA', 'SPAGNOLA', 'SPAGNOLO', 'SE', 'SVEZIA', 'SVEDESE', 'HU', 'UNGHERIA', 'UNGHERESE',
+  'IS', 'ISLANDA', 'ISLANDESE', 'LI', 'LIECHTENSTEIN', 'NO', 'NORVEGIA', 'NORVEGESE',
+  'CH', 'SVIZZERA', 'SVIZZERO', 'SM', 'SAN MARINO', 'SAMMARINESE', 'VA', 'VATICANO'
+]);
+
+/** True solo se la cittadinanza è esplicitamente compilata ed extra-UE/SEE. */
+export function isExtraEuCitizenship(cittadinanza?: string | null): boolean {
+  const s = normIt(cittadinanza || '').replace(/\s+/g, ' ').trim();
+  if (!s) return false;
+  return !EU_EEA_CITIZENSHIPS.has(s);
 }
 
 /** Codice destinatario della fattura elettronica: 7 caratteri, 6 per gli uffici della pubblica amministrazione. */
@@ -220,13 +441,52 @@ export function formatATECO(v: string): string {
 export function validateATECO(v?: string | null): boolean {
   const s = String(v || '').trim();
   if (!s) return true;
-  return /^\d{2}(\.\d{2}(\.\d{1,2})?)?$/.test(s);
+  if (!/^\d{2}(\.\d{2}(\.\d{1,2})?)?$/.test(s)) return false;
+  return !s.startsWith('00');
 }
+
+/** Prefissi CAP ufficiali (prime 2 cifre) per tutte le 107 province italiane. */
+export const PROV_CAP_PREFIXES: Record<string, readonly string[]> = {
+  RM: ['00'], VT: ['01'], RI: ['02'], FR: ['03'], LT: ['04'], TR: ['05'], PG: ['06'],
+  SS: ['07', '08'], NU: ['08', '09'], CA: ['09'], OR: ['09'], SU: ['09'],
+  TO: ['10'], AO: ['11'], CN: ['12'], VC: ['13'], BI: ['13'], AT: ['14'], AL: ['15'],
+  GE: ['16'], SV: ['17'], IM: ['18'], SP: ['19'],
+  MI: ['20'], MB: ['20'], VA: ['21'], CO: ['22'], SO: ['23'], LC: ['23'], BG: ['24'],
+  BS: ['25'], CR: ['26'], LO: ['26'], PV: ['27'], NO: ['28'], VB: ['28'], PC: ['29'],
+  VE: ['30'], TV: ['31'], BL: ['32'], UD: ['33'], PN: ['33'], TS: ['34'], GO: ['34'],
+  PD: ['35'], VI: ['36'], VR: ['37'], TN: ['38'], BZ: ['39'],
+  BO: ['40'], MO: ['41'], RE: ['42'], PR: ['43'], FE: ['44'], RO: ['45'], MN: ['46'],
+  FC: ['47'], RN: ['47', '61'], RA: ['48'],
+  FI: ['50'], PT: ['51'], AR: ['52'], SI: ['53'], MS: ['54'], LU: ['55'], PI: ['56'],
+  LI: ['57'], GR: ['58'], PO: ['59'],
+  AN: ['60'], PU: ['61'], MC: ['62'], AP: ['63'], FM: ['63'], TE: ['64'], PE: ['65'],
+  CH: ['66'], AQ: ['67'],
+  BA: ['70'], FG: ['71'], BR: ['72'], LE: ['73'], TA: ['74'], MT: ['75'], BT: ['76'],
+  NA: ['80'], CE: ['81'], BN: ['82'], AV: ['83'], SA: ['84'], PZ: ['85'], CB: ['86'],
+  IS: ['86'], CS: ['87'], CZ: ['88'], KR: ['88'], RC: ['89'], VV: ['89'],
+  PA: ['90'], TP: ['91'], AG: ['92'], CL: ['93'], EN: ['94'], CT: ['95'], SR: ['96'],
+  RG: ['97'], ME: ['98']
+};
 
 export function validateCAP(v?: string | null): boolean {
   const s = String(v || '').trim();
   if (!s) return true;
-  return /^\d{5}$/.test(s);
+  if (!/^\d{5}$/.test(s)) return false;
+  const n = Number(s);
+  return n >= 10 && n <= 98168;
+}
+
+/** Verifica CAP coerente con la sigla provincia italiana (esente per EE e province soppresse). */
+export function validateCAPForProv(cap?: string | null, prov?: string | null): boolean {
+  const c = String(cap || '').trim();
+  if (!c) return true;
+  const p = String(prov || '').trim().toUpperCase();
+  if (p === 'EE') return true;
+  if (!validateCAP(c)) return false;
+  if (!p || isPastProvince(p)) return true;
+  const prefixes = PROV_CAP_PREFIXES[p];
+  if (!prefixes) return true;
+  return prefixes.includes(c.slice(0, 2));
 }
 
 /** Sigle delle province italiane, "EE" per l'estero. */
@@ -355,66 +615,75 @@ export function computePdfValidationState(
     }
   };
 
-  const capOk = (cap: string | undefined, prov: string | undefined) => (prov || '').trim().toUpperCase() === 'EE' || validateCAP(cap);
+  const capOk = (cap: string | undefined, prov: string | undefined) => (prov || '').trim().toUpperCase() === 'EE' || validateCAPForProv(cap, prov);
+  const today = new Date().toISOString().slice(0, 10);
   if (mode === 'privati') {
     check('codice_fiscale', 'Codice Fiscale', validateCF(values.codice_fiscale).ok, 'Codice Fiscale formalmente non valido');
     check('cc_intestatario_cf', 'CF Intestatario C/C', validateCF(values.cc_intestatario_cf).ok, 'CF Intestatario C/C non valido');
     check('cc_secondo_cf', 'CF 2° Intestatario', validateCF(values.cc_secondo_cf).ok, 'CF 2° Intestatario non valido');
     check('delegato_cf', 'CF Delegato', validateCF(values.delegato_cf).ok, 'CF Delegato non valido');
-    check('iban', 'IBAN', validateIBAN(values.iban).ok, 'IBAN non valido');
+    check('iban', 'IBAN', validateIBAN(values.iban).ok, 'IBAN non valido (controlla CIN e cifre)');
     check('email', 'Email', validateEmail(values.email), 'Email non valida');
     check('cellulare', 'Cellulare', validatePhone(values.cellulare), 'Numero di cellulare non valido');
     check('telefono_fisso', 'Telefono Fisso', validatePhone(values.telefono_fisso), 'Numero di telefono non valido');
-    check('residenza_cap', 'CAP Residenza', capOk(values.residenza_cap, values.residenza_prov), 'CAP deve avere 5 cifre');
+    check('residenza_cap', 'CAP Residenza', capOk(values.residenza_cap, values.residenza_prov), 'CAP non valido o non coerente con la provincia');
     check('residenza_prov', 'Prov. Residenza', validateProv(values.residenza_prov), 'Provincia inesistente: usa la sigla, es. MN');
     check('prov_nascita', 'Prov. Nascita', validateProv(values.prov_nascita), 'Provincia inesistente: usa la sigla, es. MN');
-    check('fornitura_cap', 'CAP Fornitura', capOk(values.fornitura_cap, values.fornitura_prov), 'CAP deve avere 5 cifre');
+    check('fornitura_cap', 'CAP Fornitura', capOk(values.fornitura_cap, values.fornitura_prov), 'CAP non valido o non coerente con la provincia');
     check('fornitura_prov', 'Prov. Fornitura', validateProv(values.fornitura_prov), 'Provincia inesistente: usa la sigla, es. MN');
+    check('doc_rilascio', 'Data rilascio documento', validateDateStatus(values.doc_rilascio, { today, notFuture: true }).ok, 'Data di rilascio non valida o futura');
+    check('doc_scadenza', 'Data scadenza documento', validateDateStatus(values.doc_scadenza, { today, notExpired: true, minDate: values.doc_rilascio }).ok, 'Documento scaduto o scadenza prima del rilascio');
   } else if (mode === 'condomini') {
     check('cf_azienda', 'CF Condominio', (values.cf_azienda || '').trim().length === 11 ? validatePIVA(values.cf_azienda).ok : validateCF(values.cf_azienda).ok, 'Codice Fiscale Condominio non valido');
     check('studio_amm_piva', 'P.IVA/CF Studio Amministratore', (values.studio_amm_piva || '').trim().length === 11 ? validatePIVA(values.studio_amm_piva).ok : validateCF(values.studio_amm_piva).ok, 'P.IVA/CF Studio non valido');
     check('cc_intestatario_cf', 'CF/P.IVA Intestatario C/C', (values.cc_intestatario_cf || '').trim().length === 11 ? validatePIVA(values.cc_intestatario_cf).ok : validateCF(values.cc_intestatario_cf).ok, 'CF/P.IVA Intestatario C/C non valido');
     check('codice_sdi', 'Codice SDI', validateSDI(values.codice_sdi), 'SDI: 7 caratteri tra lettere e cifre, 6 per la pubblica amministrazione');
-    check('pec_aziendale', 'PEC Condominio / Studio', validateEmail(values.pec_aziendale), 'PEC non valida');
+    check('pec_aziendale', 'PEC Condominio / Studio', validatePEC(values.pec_aziendale), 'PEC non valida o dominio email ordinario');
     check('email_amm', 'Email Amministrazione', validateEmail(values.email_amm), 'Email non valida');
     check('tel_aziendale', 'Telefono Studio', validatePhone(values.tel_aziendale), 'Telefono non valido');
     check('rapp_cf', 'CF Amministratore', validateCF(values.rapp_cf).ok, 'CF Amministratore non valido');
     check('rapp_cellulare', 'Cellulare Amministratore', validatePhone(values.rapp_cellulare), 'Cellulare non valido');
     check('rapp_prov_nascita', 'Prov. Nascita Amm.', validateProv(values.rapp_prov_nascita), 'Provincia inesistente: usa la sigla, es. MN');
-    check('rapp_res_cap', 'CAP Residenza Amm.', capOk(values.rapp_res_cap, values.rapp_res_prov), 'CAP deve avere 5 cifre');
+    check('rapp_res_cap', 'CAP Residenza Amm.', capOk(values.rapp_res_cap, values.rapp_res_prov), 'CAP non valido o non coerente con la provincia');
     check('rapp_res_prov', 'Prov. Residenza Amm.', validateProv(values.rapp_res_prov), 'Provincia inesistente: usa la sigla, es. MN');
-    check('sede_legale_cap', 'CAP Condominio', capOk(values.sede_legale_cap, values.sede_legale_prov), 'CAP deve avere 5 cifre');
+    check('sede_legale_cap', 'CAP Condominio', capOk(values.sede_legale_cap, values.sede_legale_prov), 'CAP non valido o non coerente con la provincia');
     check('sede_legale_prov', 'Prov. Condominio', validateProv(values.sede_legale_prov), 'Provincia inesistente: usa la sigla, es. MN');
-    check('sede_forn_cap', 'CAP Fornitura', capOk(values.sede_forn_cap, values.sede_forn_prov), 'CAP deve avere 5 cifre');
+    check('sede_forn_cap', 'CAP Fornitura', capOk(values.sede_forn_cap, values.sede_forn_prov), 'CAP non valido o non coerente con la provincia');
     check('sede_forn_prov', 'Prov. Fornitura', validateProv(values.sede_forn_prov), 'Provincia inesistente: usa la sigla, es. MN');
-    check('iban_aziendale', 'IBAN Condominio', validateIBAN(values.iban_aziendale).ok, 'IBAN non valido');
+    check('iban_aziendale', 'IBAN Condominio', validateIBAN(values.iban_aziendale).ok, 'IBAN non valido (controlla CIN e cifre)');
+    check('rapp_doc_rilascio', 'Data rilascio doc. amm.', validateDateStatus(values.rapp_doc_rilascio, { today, notFuture: true }).ok, 'Data di rilascio non valida o futura');
+    check('rapp_doc_scadenza', 'Data scadenza doc. amm.', validateDateStatus(values.rapp_doc_scadenza, { today, notExpired: true, minDate: values.rapp_doc_rilascio }).ok, 'Documento scaduto o scadenza prima del rilascio');
   } else {
     check('partita_iva', 'Partita IVA', validatePIVA(values.partita_iva).ok, 'Partita IVA non valida (11 cifre)');
     check('cf_azienda', 'CF Azienda', (values.cf_azienda || '').trim().length === 11 ? validatePIVA(values.cf_azienda).ok : validateCF(values.cf_azienda).ok, 'Codice Fiscale Azienda non valido');
     check('cc_intestatario_cf', 'CF/P.IVA Intestatario C/C', (values.cc_intestatario_cf || '').trim().length === 11 ? validatePIVA(values.cc_intestatario_cf).ok : validateCF(values.cc_intestatario_cf).ok, 'CF/P.IVA Intestatario C/C non valido');
     check('codice_ateco', 'Codice ATECO', validateATECO(values.codice_ateco), 'Formato ATECO atteso es. 47.11 o 47.11.10');
     check('codice_sdi', 'Codice SDI', validateSDI(values.codice_sdi), 'SDI: 7 caratteri tra lettere e cifre, 6 per la pubblica amministrazione');
-    check('pec_aziendale', 'PEC Aziendale', validateEmail(values.pec_aziendale), 'PEC non valida');
+    check('rea_number', 'Numero REA', validateREA(values.rea_number), 'Formato REA atteso es. MN-123456');
+    check('pec_aziendale', 'PEC Aziendale', validatePEC(values.pec_aziendale), 'PEC non valida o dominio email ordinario');
     check('email_amm', 'Email Amministrazione', validateEmail(values.email_amm), 'Email non valida');
     check('tel_aziendale', 'Telefono Aziendale', validatePhone(values.tel_aziendale), 'Telefono non valido');
     check('rapp_cf', 'CF Legale Rapp.', validateCF(values.rapp_cf).ok, 'CF Legale Rappresentante non valido');
     check('rapp_cellulare', 'Cellulare Leg. Rapp.', validatePhone(values.rapp_cellulare), 'Cellulare non valido');
     check('rapp_prov_nascita', 'Prov. Nascita Rapp.', validateProv(values.rapp_prov_nascita), 'Provincia inesistente: usa la sigla, es. MN');
-    check('rapp_res_cap', 'CAP Residenza Rapp.', capOk(values.rapp_res_cap, values.rapp_res_prov), 'CAP deve avere 5 cifre');
+    check('rapp_res_cap', 'CAP Residenza Rapp.', capOk(values.rapp_res_cap, values.rapp_res_prov), 'CAP non valido o non coerente con la provincia');
     check('rapp_res_prov', 'Prov. Residenza Rapp.', validateProv(values.rapp_res_prov), 'Provincia inesistente: usa la sigla, es. MN');
-    check('sede_legale_cap', 'CAP Sede Legale', capOk(values.sede_legale_cap, values.sede_legale_prov), 'CAP deve avere 5 cifre');
+    check('sede_legale_cap', 'CAP Sede Legale', capOk(values.sede_legale_cap, values.sede_legale_prov), 'CAP non valido o non coerente con la provincia');
     check('sede_legale_prov', 'Prov. Sede Legale', validateProv(values.sede_legale_prov), 'Provincia inesistente: usa la sigla, es. MN');
-    check('sede_forn_cap', 'CAP Sede Fornitura', capOk(values.sede_forn_cap, values.sede_forn_prov), 'CAP deve avere 5 cifre');
+    check('sede_forn_cap', 'CAP Sede Fornitura', capOk(values.sede_forn_cap, values.sede_forn_prov), 'CAP non valido o non coerente con la provincia');
     check('sede_forn_prov', 'Prov. Sede Fornitura', validateProv(values.sede_forn_prov), 'Provincia inesistente: usa la sigla, es. MN');
-    check('iban_aziendale', 'IBAN Aziendale', validateIBAN(values.iban_aziendale).ok, 'IBAN non valido');
+    check('iban_aziendale', 'IBAN Aziendale', validateIBAN(values.iban_aziendale).ok, 'IBAN non valido (controlla CIN e cifre)');
+    check('rapp_doc_rilascio', 'Data rilascio doc. rapp.', validateDateStatus(values.rapp_doc_rilascio, { today, notFuture: true }).ok, 'Data di rilascio non valida o futura');
+    check('rapp_doc_scadenza', 'Data scadenza doc. rapp.', validateDateStatus(values.rapp_doc_scadenza, { today, notExpired: true, minDate: values.rapp_doc_rilascio }).ok, 'Documento scaduto o scadenza prima del rilascio');
   }
 
-  check('cc_intestatario_cap', 'CAP Intestatario C/C', capOk(values.cc_intestatario_cap, values.cc_intestatario_prov), 'CAP deve avere 5 cifre');
+  check('cc_intestatario_cap', 'CAP Intestatario C/C', capOk(values.cc_intestatario_cap, values.cc_intestatario_prov), 'CAP non valido o non coerente con la provincia');
   check('cc_intestatario_prov', 'Prov. Intestatario C/C', validateProv(values.cc_intestatario_prov), 'Provincia inesistente: usa la sigla, es. MN');
-  check('fatt_cap', 'CAP Fatturazione', capOk(values.fatt_cap, values.fatt_prov), 'CAP deve avere 5 cifre');
+  check('fatt_cap', 'CAP Fatturazione', capOk(values.fatt_cap, values.fatt_prov), 'CAP non valido o non coerente con la provincia');
   check('fatt_prov', 'Prov. Fatturazione', validateProv(values.fatt_prov), 'Provincia inesistente: usa la sigla, es. MN');
   check('luce_pod', 'Codice POD', validatePOD(values.luce_pod), 'POD non valido: formato IT + 3 cifre + E + 8 cifre (es. IT001E12345678); per Areti (Roma) IT002E + 7 cifre + una lettera.');
-  check('gas_pdr', 'Codice PDR', validatePDR(values.gas_pdr), 'PDR non valido (attese 14 cifre)');
+  check('gas_pdr', 'Codice PDR', validatePDR(values.gas_pdr), 'PDR non valido (attese 14 cifre, prefisso diverso da 0000)');
+  check('gas_remi', 'Codice REMI', validateRemi(values.gas_remi), 'Codice REMI non valido (8 caratteri alfanumerici)');
   check('gas_profilo_prelievo', 'Profilo Prelievo Gas', validateGasProfile(values.gas_profilo_prelievo), 'Profilo prelievo 4 caratteri es. C3E1');
 
   return { validFields, invalidFields, issues };

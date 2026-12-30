@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Plus, RotateCcw, Upload, UserPlus, Users } from 'lucide-react';
 import { missingIdentity } from '@shared/missing-data';
+import { validateCF, validateEmail, validatePhone, validatePIVA } from '@shared/validators';
 import { api, ApiError, can } from '../api/client';
+import { fieldToneClass, ValidationBadge } from '../components/records/ValidationBadge';
 import { useConfirm } from '../components/ui/ConfirmDialog';
 import { ListActions } from '../components/records/ListActions';
 import { missingLabels, useConfirmMissing } from '../components/records/useConfirmMissing';
@@ -252,8 +254,6 @@ export function ClientsPage() {
     setNewForm((f) => ({ ...f, [k]: v }));
     if (fieldErr?.field === k) setFieldErr(null);
   };
-  const inputCls = (k: string, extra = '') =>
-    `${extra} ${fieldErr?.field === k ? fieldErrorClass : ''}`;
 
   const filtersActive = Boolean(q.trim() || type || agentFilter || expiryFilter);
   const filters: FilterDef[] = [
@@ -354,41 +354,41 @@ export function ClientsPage() {
             </Field>
             {newForm.clientType === 'PRIVATE' ? (
               <>
-                <Field label={tr('Cognome')}>
-                  <Input placeholder={EXAMPLE.cognome} value={newForm.cognome} onChange={(e) => setNewForm({ ...newForm, cognome: e.target.value.toUpperCase() })} />
+                <Field label={<>{tr('Cognome')}<ValidationBadge value={newForm.cognome} isValid={Boolean(newForm.cognome.trim())} required /></>}>
+                  <Input placeholder={EXAMPLE.cognome} value={newForm.cognome} onChange={(e) => setNewForm({ ...newForm, cognome: e.target.value.toUpperCase() })} className={fieldToneClass(newForm.cognome, Boolean(newForm.cognome.trim()), { required: true })} />
                 </Field>
-                <Field label={tr('Nome')}>
-                  <Input placeholder={EXAMPLE.nome} value={newForm.nome} onChange={(e) => setNewForm({ ...newForm, nome: e.target.value.toUpperCase() })} />
+                <Field label={<>{tr('Nome')}<ValidationBadge value={newForm.nome} isValid={Boolean(newForm.nome.trim())} required /></>}>
+                  <Input placeholder={EXAMPLE.nome} value={newForm.nome} onChange={(e) => setNewForm({ ...newForm, nome: e.target.value.toUpperCase() })} className={fieldToneClass(newForm.nome, Boolean(newForm.nome.trim()), { required: true })} />
                 </Field>
-                <Field className="col-span-2" label={tr('Codice fiscale')} error={fieldErr?.field === 'codiceFiscale' && fieldErr.text}>
-                  <Input placeholder={EXAMPLE.codiceFiscale} value={newForm.codiceFiscale} onChange={(e) => setNew('codiceFiscale', e.target.value.toUpperCase())} className={inputCls('codiceFiscale', 'font-mono')} />
+                <Field className="col-span-2" label={<>{tr('Codice fiscale')}<ValidationBadge value={newForm.codiceFiscale} isValid={validateCF(newForm.codiceFiscale).ok} /></>} error={fieldErr?.field === 'codiceFiscale' && fieldErr.text}>
+                  <Input placeholder={EXAMPLE.codiceFiscale} value={newForm.codiceFiscale} onChange={(e) => setNew('codiceFiscale', e.target.value.toUpperCase())} className={`font-mono ${fieldErr?.field === 'codiceFiscale' ? fieldErrorClass : fieldToneClass(newForm.codiceFiscale, validateCF(newForm.codiceFiscale).ok)}`} />
                 </Field>
               </>
             ) : newForm.clientType === 'CONDOMINIUM' ? (
               <>
-                <Field className="col-span-2" label={tr('Denominazione condominio')}>
-                  <Input placeholder={EXAMPLE.ragioneSociale} value={newForm.ragioneSociale} onChange={(e) => setNewForm({ ...newForm, ragioneSociale: e.target.value.toUpperCase() })} />
+                <Field className="col-span-2" label={<>{tr('Denominazione condominio')}<ValidationBadge value={newForm.ragioneSociale} isValid={Boolean(newForm.ragioneSociale.trim())} required /></>}>
+                  <Input placeholder={EXAMPLE.ragioneSociale} value={newForm.ragioneSociale} onChange={(e) => setNewForm({ ...newForm, ragioneSociale: e.target.value.toUpperCase() })} className={fieldToneClass(newForm.ragioneSociale, Boolean(newForm.ragioneSociale.trim()), { required: true })} />
                 </Field>
-                <Field className="col-span-2" label={tr('Codice fiscale condominio')} error={fieldErr?.field === 'cfAzienda' && fieldErr.text}>
-                  <Input placeholder={EXAMPLE.cfAzienda} value={newForm.cfAzienda || ''} onChange={(e) => setNew('cfAzienda', e.target.value.toUpperCase())} className={inputCls('cfAzienda', 'font-mono')} />
+                <Field className="col-span-2" label={<>{tr('Codice fiscale condominio')}<ValidationBadge value={newForm.cfAzienda} isValid={(newForm.cfAzienda || '').trim().length === 11 ? validatePIVA(newForm.cfAzienda).ok : validateCF(newForm.cfAzienda).ok} /></>} error={fieldErr?.field === 'cfAzienda' && fieldErr.text}>
+                  <Input placeholder={EXAMPLE.cfAzienda} value={newForm.cfAzienda || ''} onChange={(e) => setNew('cfAzienda', e.target.value.toUpperCase())} className={`font-mono ${fieldErr?.field === 'cfAzienda' ? fieldErrorClass : fieldToneClass(newForm.cfAzienda, (newForm.cfAzienda || '').trim().length === 11 ? validatePIVA(newForm.cfAzienda).ok : validateCF(newForm.cfAzienda).ok)}`} />
                 </Field>
               </>
             ) : (
               <>
-                <Field className="col-span-2" label={tr('Ragione sociale o denominazione')}>
-                  <Input placeholder={EXAMPLE.ragioneSociale} value={newForm.ragioneSociale} onChange={(e) => setNewForm({ ...newForm, ragioneSociale: e.target.value.toUpperCase() })} />
+                <Field className="col-span-2" label={<>{tr('Ragione sociale o denominazione')}<ValidationBadge value={newForm.ragioneSociale} isValid={Boolean(newForm.ragioneSociale.trim())} required /></>}>
+                  <Input placeholder={EXAMPLE.ragioneSociale} value={newForm.ragioneSociale} onChange={(e) => setNewForm({ ...newForm, ragioneSociale: e.target.value.toUpperCase() })} className={fieldToneClass(newForm.ragioneSociale, Boolean(newForm.ragioneSociale.trim()), { required: true })} />
                 </Field>
-                <Field className="col-span-2" label={tr('Partita IVA')} error={fieldErr?.field === 'partitaIva' && fieldErr.text}>
-                  <Input placeholder={EXAMPLE.partitaIva} value={newForm.partitaIva} onChange={(e) => setNew('partitaIva', e.target.value)} className={inputCls('partitaIva', 'font-mono')} />
+                <Field className="col-span-2" label={<>{tr('Partita IVA')}<ValidationBadge value={newForm.partitaIva} isValid={validatePIVA(newForm.partitaIva).ok} /></>} error={fieldErr?.field === 'partitaIva' && fieldErr.text}>
+                  <Input placeholder={EXAMPLE.partitaIva} value={newForm.partitaIva} onChange={(e) => setNew('partitaIva', e.target.value)} className={`font-mono ${fieldErr?.field === 'partitaIva' ? fieldErrorClass : fieldToneClass(newForm.partitaIva, validatePIVA(newForm.partitaIva).ok)}`} />
                 </Field>
               </>
             )}
-            <Field label={tr('Cellulare')} error={fieldErr?.field === 'cellulare' && fieldErr.text}>
-              <Input placeholder={EXAMPLE.cellulare} value={newForm.cellulare} onChange={(e) => setNew('cellulare', e.target.value)} className={inputCls('cellulare')} />
+            <Field label={<>{tr('Cellulare')}<ValidationBadge value={newForm.cellulare} isValid={validatePhone(newForm.cellulare)} /></>} error={fieldErr?.field === 'cellulare' && fieldErr.text}>
+              <Input placeholder={EXAMPLE.cellulare} value={newForm.cellulare} onChange={(e) => setNew('cellulare', e.target.value)} className={fieldErr?.field === 'cellulare' ? fieldErrorClass : fieldToneClass(newForm.cellulare, validatePhone(newForm.cellulare))} />
             </Field>
-            <Field label={tr('Email')} error={fieldErr?.field === 'email' && fieldErr.text}>
-                  <Input type="email" placeholder={EXAMPLE.email} value={newForm.email} onChange={(e) => setNew('email', e.target.value)} className={inputCls('email')} />
-                </Field>
+            <Field label={<>{tr('Email')}<ValidationBadge value={newForm.email} isValid={validateEmail(newForm.email)} /></>} error={fieldErr?.field === 'email' && fieldErr.text}>
+              <Input type="email" placeholder={EXAMPLE.email} value={newForm.email} onChange={(e) => setNew('email', e.target.value)} className={fieldErr?.field === 'email' ? fieldErrorClass : fieldToneClass(newForm.email, validateEmail(newForm.email))} />
+            </Field>
         </form>
       </SidePanel>
 

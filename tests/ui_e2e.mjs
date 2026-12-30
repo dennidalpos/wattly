@@ -690,11 +690,13 @@ try {
       fs.writeFileSync(bill, await fakeBillPdf({ name: 'ADA ALLEGATI', cf: '', pod: 'IT001E99887766', pdr: '00889988776655' }));
       const id = clients[2].id;
       await p.goto(`${srv.base}/clienti/${id}/allegati`);
+      await p.choose('Tipo di documento', 'BOLLETTA_LUCE');
+      await p.fill('Testo aggiuntivo nel nome file (facoltativo)', 'perché è di prova');
       await p.upload('main input[type=file][accept*=xlsx]', [bill]);
-      await p.until("__t.text().includes('Bolletta perché è di prova.pdf')", 'allegato in elenco');
+      await p.until("__t.text().includes('BOLLETTA_LUCE - perché è di prova.pdf')", 'allegato in elenco');
       const { media } = (await A.call('GET', `/api/clients/${id}`)).body;
-      check(media.some((m) => m.originalName === 'Bolletta perché è di prova.pdf'), 'allegato caricato, nome con accenti intatto');
-      await p.click('button', 'Anteprima Bolletta');
+      check(media.some((m) => m.originalName === 'BOLLETTA_LUCE - perché è di prova.pdf'), 'allegato caricato, nome standard con accenti intatto');
+      await p.click('button', 'Anteprima BOLLETTA_LUCE');
       const type = await p.eval("fetch(document.querySelector('dialog [data-pdf-src]').getAttribute('data-pdf-src')).then((r) => r.status + ' ' + r.headers.get('content-type'))");
       check(type === '200 application/pdf', 'anteprima PDF: finestra aperta e file servito', type);
       await p.press('Escape');
@@ -703,23 +705,26 @@ try {
       const [photo, broken] = [path.join(DATA, 'Foto di prova.heic'), path.join(DATA, 'Rotta di prova.heic')];
       fs.writeFileSync(photo, fakeHeic());
       fs.writeFileSync(broken, 'non una foto vera');
+      await p.choose('Tipo di documento', 'ALTRO');
+      await p.fill('Testo aggiuntivo nel nome file (facoltativo)', 'HEIC di prova');
       await p.upload('main input[type=file][accept*=xlsx]', [photo, broken]);
-      await p.until("__t.text().includes('Foto di prova.heic') && __t.text().includes('Rotta di prova.heic')", 'foto HEIC in elenco');
-      await p.click('button', 'Anteprima Foto di prova.heic');
+      await p.until("__t.text().includes('ALTRO - HEIC di prova (1).heic') && __t.text().includes('ALTRO - HEIC di prova (2).heic')", 'foto HEIC in elenco');
+      await p.click('button', 'Anteprima ALTRO - HEIC di prova (1).heic');
       await p.until("document.querySelector('dialog img')?.naturalWidth === 160", 'foto HEIC disegnata', 90000);
       check(true, 'foto HEIC: anteprima disegnata nella finestra');
       await p.press('Escape');
       await p.until("!document.querySelector('dialog[open]')", 'anteprima chiusa');
-      await p.click('button', 'Anteprima Rotta di prova.heic');
+      await p.click('button', 'Anteprima ALTRO - HEIC di prova (2).heic');
       await p.until("document.querySelector('dialog [role=alert]')?.textContent.includes('danneggiata')", 'spiegazione della foto danneggiata', 90000);
       check(!(await p.eval("!!document.querySelector('dialog img')")), 'foto HEIC danneggiata: spiegazione, niente immagine rotta');
       await p.press('Escape');
       await p.goto(`${srv.base}/clienti/nuovo-da-documento`);
+      check(await p.eval("document.querySelector('main input[type=file]').disabled === true"), 'nuovo cliente da documento: importazione disabilitata finché non si sceglie il tipo');
+      await p.choose('Tipo di documento', 'BOLLETTA_LUCE');
       await p.upload('main input[type=file]', [bill]);
       await p.until("[...document.querySelectorAll('main input')].some((e) => e.value === 'IT001E99887766')", 'POD letto dalla bolletta', 60000);
       check(p.errors.length === 0, 'nuovo cliente da bolletta: POD letto e proposto', p.errors[0]);
-      check(!(await p.eval("!!__t.field('Che documento è?')")), 'bolletta riconosciuta: non si chiede che documento è');
-      // Carta d'identità di un cliente che c'è già: allegata alla sua scheda non diventa una bolletta
+      // Carta d'identità di un cliente che c'è già: allegata alla sua scheda con nome standard
       const holder = clients.filter((x) => x.clientType === 'PRIVATE' && x.codiceFiscale).at(-1);
       const { PDFDocument, StandardFonts } = requireServer('pdf-lib');
       const card = await PDFDocument.create();
@@ -729,13 +734,14 @@ try {
       const identity = path.join(DATA, 'identita-di-prova.pdf');
       fs.writeFileSync(identity, await card.save());
       await p.goto(`${srv.base}/clienti/nuovo-da-documento`);
+      await p.choose('Tipo di documento', 'CI_FRONTE_RETRO');
+      await p.fill('Testo aggiuntivo nel nome file (facoltativo)', 'Fronte retro 2026');
       await p.upload('main input[type=file]', [identity]);
       await p.until("!!__t.button('Allega il documento a questa scheda')", 'carta d\'identità di un cliente presente', 60000);
-      check(!(await p.eval("!!__t.field('Che documento è?')")), 'carta d\'identità riconosciuta: non si chiede che documento è');
       await p.click('button', 'Allega il documento a questa scheda');
       await p.see('Documento allegato alla scheda esistente.');
-      const attached = (await A.call('GET', `/api/clients/${holder.id}`)).body.media.find((m) => m.originalName === 'identita-di-prova.pdf');
-      check(attached?.category === 'CI_FRONTE_RETRO', 'carta d\'identità allegata: tra i documenti d\'identità', attached?.category);
+      const attached = (await A.call('GET', `/api/clients/${holder.id}`)).body.media.find((m) => m.originalName === 'CARTA_IDENTITA - Fronte retro 2026.pdf');
+      check(attached?.category === 'CI_FRONTE_RETRO', 'carta d\'identità allegata: classificata e rinominata standard', attached?.category);
       // Cliente nuovo dalla carta d'identità, con la fornitura scritta a mano: resta un documento d'identità
       const fresh = await PDFDocument.create();
       const sheet = fresh.addPage([595, 842]);
@@ -744,6 +750,7 @@ try {
       const newCard = path.join(DATA, 'identita-nuova.pdf');
       fs.writeFileSync(newCard, await fresh.save());
       await p.goto(`${srv.base}/clienti/nuovo-da-documento`);
+      await p.choose('Tipo di documento', 'CI_FRONTE_RETRO');
       await p.upload('main input[type=file]', [newCard]);
       await p.until("!!__t.field('Fornitura 1: codice')", 'modulo del nuovo cliente', 60000);
       await p.fill('Cognome', 'Documentato');
@@ -753,7 +760,7 @@ try {
       await p.until("/^\\/clienti\\/\\d+$/.test(location.pathname)", 'scheda creata');
       const newId = Number(await p.eval("location.pathname.split('/')[2]"));
       const filed = (await A.call('GET', `/api/clients/${newId}`)).body.media[0];
-      check(filed?.category === 'CI_FRONTE_RETRO' && !filed.supplyPointId, 'cliente nuovo da carta d\'identità: archiviata tra i documenti d\'identità', `${filed?.category} ${filed?.supplyPointId}`);
+      check(filed?.category === 'CI_FRONTE_RETRO' && filed?.originalName === 'CARTA_IDENTITA.pdf' && !filed.supplyPointId, 'cliente nuovo da carta d\'identità: archiviata standard tra i documenti d\'identità', `${filed?.category} ${filed?.originalName} ${filed?.supplyPointId}`);
       await A.call('DELETE', `/api/clients/${newId}`);
     }),
 
@@ -775,10 +782,10 @@ try {
       const note = await letter('appunti-di-prova.pdf', words);
       const unread = path.join(DATA, 'foto-illeggibile.jpg');
       fs.writeFileSync(unread, 'non una foto vera');
-      const ASK = "!!__t.field('Che documento è?')";
-      const named = async (q) => (await A.call('GET', `/api/clients?q=${q}`)).body.clients;
-      const open = async (file) => {
+      const open = async (file, category = 'ALTRO', label = '') => {
         await p.goto(`${srv.base}/clienti/nuovo-da-documento`);
+        if (category) await p.choose('Tipo di documento', category);
+        if (label) await p.fill('Testo aggiuntivo nel nome file (facoltativo)', label);
         await p.upload('main input[type=file]', [file]);
         await p.until("!!__t.field('Fornitura 1: codice')", 'modulo del nuovo cliente', 60000);
       };
@@ -792,8 +799,9 @@ try {
         return { media: media[0], supplyPoints };
       };
 
-      await open(note);
-      check(await p.eval(ASK), 'documento non riconosciuto: si chiede che documento è');
+      await p.goto(`${srv.base}/clienti/nuovo-da-documento`);
+      check(await p.eval("document.querySelector('main input[type=file]').disabled === true"), 'documento non classificato: caricamento disabilitato');
+      await open(note, 'ALTRO');
       // Modulo pieno: al telefono e al computer niente scorrimento di lato; al telefono i campi dell'anagrafica restano larghi abbastanza
       for (const type of ['BUSINESS', 'PRIVATE']) {
         await p.choose('Tipo cliente', type);
@@ -814,47 +822,41 @@ try {
       await p.size(1280, 800);
       await p.fill('Cognome', 'Nonriconosciuto');
       await p.fill('Fornitura 1: codice', 'IT001E55556666');
+      await p.choose('Tipo di documento', '');
       await p.click('button', 'Crea cliente e archivia il documento');
-      await p.until("!!document.querySelector('dialog[open]') || __t.text().includes('Scegliere che documento è')", 'risposta al salvataggio');
-      const stopped = await p.eval("!document.querySelector('dialog[open]') && __t.field('Che documento è?')?.getAttribute('aria-invalid') === 'true' && document.querySelectorAll('main [role=alert]').length >= 2");
-      check(stopped && !(await named('nonriconosciuto')).length, 'senza risposta non si salva: errore sul campo e in alto, nessun cliente');
-      await p.choose('Che documento è?', 'ALTRO');
+      await p.until("!!document.querySelector('dialog[open]') || __t.text().includes('Scegliere prima il tipo')", 'risposta al salvataggio');
+      const stopped = await p.eval("!document.querySelector('dialog[open]') && __t.field('Tipo di documento')?.getAttribute('aria-invalid') === 'true'");
+      check(stopped && !(await named('nonriconosciuto')).length, 'senza classificazione non si salva: errore sul menu a tendina, nessun cliente');
+      await p.choose('Tipo di documento', 'ALTRO');
       const other = await create();
-      check(other.media?.category === 'ALTRO', 'risposta «Altro documento»: archiviato in Altro, non tra le bollette', other.media?.category);
+      check(other.media?.category === 'ALTRO' && other.media?.originalName === 'ALTRO.pdf', 'scelta «Altro»: archiviato standard in Altro', `${other.media?.category} ${other.media?.originalName}`);
 
-      // Foto che non si legge: «Bolletta» con la sola fornitura gas va tra le bollette del gas
-      await open(unread);
-      check(await p.eval(ASK), 'documento illeggibile: si chiede che documento è');
-      await p.choose('Che documento è?', 'ALTRO');
-      await p.upload('main input[type=file]', [note]);
-      await p.until("__t.text().includes('Documento letto') && __t.field('Che documento è?')?.value === ''", 'altro file: risposta azzerata', 60000);
-      check(true, 'altro file scelto: la risposta si chiede di nuovo');
-      await open(unread);
+      // Foto che non si legge: scelta «BOLLETTA_GAS» con la sola fornitura gas va tra le bollette del gas
+      await open(unread, 'BOLLETTA_GAS');
       await p.choose('Fornitura 1: luce o gas', 'GAS');
       await p.fill('Fornitura 1: codice', '00889988776600');
-      await p.choose('Che documento è?', 'BOLLETTA');
       const gas = await create();
-      check(gas.media?.category === 'BOLLETTA_GAS' && gas.media.supplyPointId === gas.supplyPoints[0].id, 'risposta «Bolletta» con il solo gas: bolletta gas della fornitura', `${gas.media?.category} ${gas.media?.supplyPointId}`);
-      await open(unread);
+      check(gas.media?.category === 'BOLLETTA_GAS' && gas.media.supplyPointId === gas.supplyPoints[0].id, 'scelta «Bolletta gas» con il solo gas: collegata alla fornitura', `${gas.media?.category} ${gas.media?.supplyPointId}`);
+      await open(unread, 'TESSERA_SANITARIA');
       await p.fill('Fornitura 1: codice', 'IT001E55557777');
-      await p.choose('Che documento è?', 'TESSERA_SANITARIA');
       const health = await create();
       check(health.media?.category === 'TESSERA_SANITARIA' && !health.media.supplyPointId, 'tessera sanitaria: del cliente, non della fornitura', `${health.media?.category} ${health.media?.supplyPointId}`);
 
-      // Allegato a un cliente che c'è già: stessa domanda
+      // Allegato a un cliente che c'è già: classificazione scelta prima dell'importazione
       const holder = clients.filter((x) => x.clientType === 'PRIVATE' && x.codiceFiscale).at(-2);
       const known = await letter('appunti-di-un-cliente.pdf', [...words, `Codice fiscale: ${holder.codiceFiscale}`]);
-      const attached = async () => (await A.call('GET', `/api/clients/${holder.id}`)).body.media.find((m) => m.originalName === 'appunti-di-un-cliente.pdf');
-      await open(known);
+      const attached = async () => (await A.call('GET', `/api/clients/${holder.id}`)).body.media.find((m) => m.originalName === 'PATENTE - Guida prova.pdf');
+      await open(known, 'PATENTE', 'Guida prova');
+      await p.choose('Tipo di documento', '');
       await p.click('button', 'Allega il documento a questa scheda');
-      await p.see('Scegliere che documento è');
+      await p.see('Scegliere prima il tipo');
       await p.settled();
-      check(!(await attached()), 'allegare senza risposta: non si allega nulla');
-      await p.choose('Che documento è?', 'PATENTE');
+      check(!(await attached()), 'allegare senza classificazione: non si allega nulla');
+      await p.choose('Tipo di documento', 'PATENTE');
       await p.click('button', 'Allega il documento a questa scheda');
       await p.see('Documento allegato alla scheda esistente.');
       const licence = await attached();
-      check(licence?.category === 'PATENTE', 'allegato a una scheda con il tipo scelto', licence?.category);
+      check(licence?.category === 'PATENTE' && licence?.originalName === 'PATENTE - Guida prova.pdf', 'allegato a una scheda con tipo scelto e nome standard', `${licence?.category} ${licence?.originalName}`);
       if (licence) await A.call('DELETE', `/api/media/${licence.id}`);
       check(p.errors.length === 0, 'documento non riconosciuto: nessun errore JavaScript', p.errors[0]);
     }),
@@ -1264,9 +1266,11 @@ try {
       await p.until(consent, 'consenso senza modulo firmato in Da sistemare');
       const signed = path.join(DATA, 'privacy.pdf');
       fs.writeFileSync(signed, '%PDF-1.4 prova');
-      await p.eval("[...document.querySelectorAll('main form h3')].find((h) => h.textContent === 'Consensi firmati').parentElement.querySelector('input[type=file]').id = 'privacy-file'");
-      await p.upload('#privacy-file', [signed]);
-      await p.see('Allegato caricato.');
+      await p.eval("[...document.querySelectorAll('main form h3')].find((h) => h.textContent === 'Consensi firmati').parentElement.querySelector('button').click()");
+      await p.until("!!document.querySelector('dialog[open] input[type=file]')", 'finestra classificazione privacy');
+      await p.upload('dialog[open] input[type=file]', [signed]);
+      await p.click('button', 'Carica e archivia');
+      await p.see('Allegato classificato e caricato.');
       await p.until(`!${consent}`, 'modulo caricato: segnalazione tolta');
       const after = await card();
       check(after.media.some((x) => x.category === 'PRIVACY_FIRMATA') && Boolean(after.client.consensoPrivacy), 'privacy firmata caricata accanto ai consensi: segnalazione tolta, consenso invariato');
@@ -1303,21 +1307,23 @@ try {
       const paper = path.join(DATA, 'sintetica-prova.pdf');
       fs.writeFileSync(paper, '%PDF-1.4\n%%EOF\n');
       await p.goto(`${srv.base}/clienti/${owner}/pratiche`);
-      const kind = "document.querySelector('main select[aria-label=\"Documento da caricare\"]')";
-      await p.until(`!!${kind}`, 'scelta del documento');
-      const offered = await p.eval(`[...${kind}.options].map((o) => o.textContent).join() + ' / ' + ${kind}.value + ' / ' + (${kind}.tabIndex >= 0)`);
-      check(offered === 'Contratto firmato,PDA da firmare,CTE da firmare,CTE firmata,Scheda sintetica / PDA_FIRMATA / true', 'documenti della pratica: scelta tra contratto firmato, PDA, CTE e Scheda sintetica, da tastiera', offered);
+      const uploadBtn = "document.querySelector('main button[aria-label=\"Carica: contratto firmato\"]')";
+      await p.until(`!!${uploadBtn}`, 'pulsante carica documenti pratica');
+      await p.eval(`${uploadBtn}.click()`);
+      await p.until("!!document.querySelector('dialog[open] input[type=file]')", 'finestra classificazione pratica');
+      const kind = "document.querySelector('dialog[open] select')";
+      const offered = await p.eval(`[...${kind}.options].filter((o) => o.value).map((o) => o.textContent).join() + ' / ' + ${kind}.value + ' / ' + (${kind}.tabIndex >= 0)`);
+      check(offered === 'Scheda sintetica,Contratto firmato,PDA da firmare,CTE da firmare,CTE firmata / PDA_FIRMATA / true', 'documenti della pratica: scelta tra contratto firmato, PDA, CTE e Scheda sintetica, da tastiera', offered);
       await p.eval(`__t.choose(${kind}, 'SCHEDA_SINTETICA')`);
-      // L'Anagrafica resta nella pagina, nascosta, con i suoi campi di caricamento: serve quello accanto alla scelta
-      await p.upload('main span:has(> select[aria-label="Documento da caricare"]) > input[type=file]', [paper]);
-      await p.see('Allegato caricato.');
-      await p.until(`${kind}.value === 'PDA_FIRMATA'`, 'di nuovo il contratto firmato');
+      await p.upload('dialog[open] input[type=file]', [paper]);
+      await p.click('button', 'Carica e archivia');
+      await p.see('Allegato classificato e caricato.');
       const linked = (await M.call('GET', `/api/clients/${owner}`)).body.media.map((m) => `${m.category} ${m.contractId === deal}`).join();
       check(linked === 'SCHEDA_SINTETICA true', 'Scheda sintetica caricata dal riquadro della pratica, già collegata', linked);
       for (const [w, h, m] of [[390, 780, true], [1280, 800, false]]) {
         await p.size(w, h, 1, m);
         await p.settled();
-        const wide = await p.eval(`[document.documentElement.scrollWidth - innerWidth, ${kind}.parentElement.getBoundingClientRect().right - innerWidth].filter((x) => x > 1).length`);
+        const wide = await p.eval(`[document.documentElement.scrollWidth - innerWidth, ${uploadBtn}.getBoundingClientRect().right - innerWidth].filter((x) => x > 1).length`);
         check(wide === 0, `documenti della pratica: dentro la pagina a ${w} px`, wide);
       }
       // Pratica: offerta e motivo del KO dal pannello, poi eliminata

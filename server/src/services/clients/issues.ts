@@ -1,6 +1,6 @@
 /** Raccoglie le segnalazioni di "Da sistemare" per i clienti che l'utente può vedere (regole in shared/src/issues.ts). */
 import { clientIssues, contractIssues, ID_COPY_CATEGORIES, issueKey, mapIssues, SIGNED_CATEGORIES, supplyIssues, type Issue, type IssueArea, type IssueCode, type IssueLevel } from '../../../../shared/src/issues.js';
-import { provincesOfComune } from '../../../../shared/src/comuni-belfiore.js';
+import { findComuneByBelfiore, provincesOfComune } from '../../../../shared/src/comuni-belfiore.js';
 import { sqlite } from '../../db/connection.js';
 import { canAccessAll, type AuthUser } from '../../middleware/auth.js';
 import { formatAddress, supplyAddressParts } from './address.js';
@@ -42,7 +42,15 @@ export function issueGroups(user: AuthUser, scope: Scope, clientId?: number): Is
   const mine = `${all ? '' : ` AND cl.assigned_agent_id = ${Number(user.id)}`}${clientId ? ` AND cl.id = ${Number(clientId)}` : ''}`;
   const rows = (sql: string) => (sqlite.prepare(sql).all() as Row[]).map(camel);
   const clients = new Map(rows(`SELECT cl.*, u.full_name AS agent_name,
-    ${hasFile(SIGNED_CATEGORIES)} AS signed_form, ${hasFile(ID_COPY_CATEGORIES)} AS id_copy FROM clients cl LEFT JOIN users u ON u.id = cl.assigned_agent_id WHERE 1=1${mine}`).map((c) => [Number(c.id), c]));
+    ${hasFile(SIGNED_CATEGORIES)} AS signed_form,
+    ${hasFile(ID_COPY_CATEGORIES)} AS id_copy,
+    ${hasFile(['VISURA_CAMERALE'])} AS has_visura,
+    ${hasFile(['NOMINA_AMMINISTRATORE'])} AS has_nomina_amm,
+    ${hasFile(['DOC_INTESTATARIO_CC'])} AS has_cc_holder_doc,
+    ${hasFile(['PERMESSO_SOGGIORNO'])} AS has_permesso,
+    ${hasFile(['DELEGA_TITOLO_IMMOBILE'])} AS has_delega,
+    EXISTS (SELECT 1 FROM contracts ct WHERE ct.client_id = cl.id AND ct.operation_type <> 'STORICO_BOLLETTA' AND ct.status NOT IN ('KO', 'SUPERATO', 'CHIUSO')) AS has_active_contract
+    FROM clients cl LEFT JOIN users u ON u.id = cl.assigned_agent_id WHERE 1=1${mine}`).map((c) => [Number(c.id), c]));
   const accepted = new Set((sqlite.prepare('SELECT client_id, issue_key FROM accepted_issues').all() as Array<{ client_id: number; issue_key: string }>).map((a) => `${a.client_id}|${a.issue_key}`));
   const today = localDay();
 
@@ -68,14 +76,18 @@ export function issueGroups(user: AuthUser, scope: Scope, clientId?: number): Is
   };
 
   const maps = getSettings().mapsEnabled;
-  for (const [id, c] of clients) add(id, clientIssues(c, provincesOfComune));
-  for (const sp of rows(`SELECT sp.* FROM supply_points sp JOIN clients cl ON cl.id = sp.client_id WHERE 1=1${mine}`)) {
+  for (const [id, c] of clients) add(id, clientIssues(c, provincesOfComune, { today, belfioreLookup: findComuneByBelfiore }));
+  for (const sp of rows(`SELECT sp.*,
+    EXISTS (SELECT 1 FROM media_files m WHERE m.supply_point_id = sp.id AND m.category IN ('BOLLETTA_LUCE', 'BOLLETTA_GAS')) AS has_bill,
+    (EXISTS (SELECT 1 FROM contracts ct WHERE ct.supply_point_id = sp.id AND ct.operation_type = 'PRIMA_ATTIVAZIONE')
+      AND NOT EXISTS (SELECT 1 FROM contracts ct WHERE ct.supply_point_id = sp.id AND ct.operation_type <> 'PRIMA_ATTIVAZIONE')) AS only_prima_attivazione
+    FROM supply_points sp JOIN clients cl ON cl.id = sp.client_id WHERE 1=1${mine}`)) {
     const c = clients.get(Number(sp.clientId))!;
     const own = { sameAsMain: sp.indirizzoUgualePrincipale, via: sp.via, civico: sp.civico, cap: sp.cap, comune: sp.comune, provincia: sp.provincia };
     const main = { via: c.residenzaVia, civico: c.residenzaCiv, cap: c.residenzaCap, comune: c.residenzaComune, provincia: c.residenzaProv };
     const parts = supplyAddressParts(own, main);
     const label = sp.code || sp.commodity;
-    add(c.id, supplyIssues(sp, c, parts === main, provincesOfComune), label);
+    add(c.id, supplyIssues({ ...sp, requiresBill: !sp.onlyPrimaAttivazione }, c, parts === main, provincesOfComune), label);
     // Senza via l'indirizzo è già segnalato come mancante
     const address = formatAddress(parts), place = maps && parts.via ? placeOf(address) : null;
     const pos = place && storedPosition(place);

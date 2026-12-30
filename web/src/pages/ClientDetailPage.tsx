@@ -254,6 +254,7 @@ export function ClientDetailPage() {
           // Un recapito cambiato e non ancora salvato non ha più l'avviso di prima
           contactWarnings={(data.contactWarnings || []).filter((w) => form[w.field] === data.client[w.field])}
           media={data.media}
+          hasActiveContract={data.contracts.some((c) => c.operationType !== 'STORICO_BOLLETTA' && !['KO', 'SUPERATO', 'CHIUSO'].includes(c.status))}
           onMediaChanged={reload}
         />
       </div>

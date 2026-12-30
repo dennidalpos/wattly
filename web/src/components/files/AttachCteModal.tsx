@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { FileText, Upload, X } from 'lucide-react';
+import { formatStandardMediaName } from '@shared/media-naming';
 import { api } from '../../api/client';
-import { Button, Checkbox, Dialog, Field, IconButton, Select, useToast } from '../ui';
+import { Button, Checkbox, Dialog, Field, IconButton, Input, Select, useToast } from '../ui';
 import { tr } from '../../i18n';
 
 interface CteOption {
@@ -41,6 +42,7 @@ export function AttachCteModal({
   const [category, setCategory] = useState<'CTE_PRECOMPILATA' | 'CTE_FIRMATA'>('CTE_PRECOMPILATA');
   const [autoPrefill, setAutoPrefill] = useState(true);
   const [file, setFile] = useState<File | null>(null);
+  const [customLabel, setCustomLabel] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -88,6 +90,8 @@ export function AttachCteModal({
       const fd = new FormData();
       fd.append('clientId', String(clientId));
       fd.append('category', category);
+      fd.append('customLabel', customLabel);
+      fd.append('renameStandard', '1');
       if (contractId) fd.append('contractId', String(contractId));
       if (supplyPointId) fd.append('supplyPointId', String(supplyPointId));
       fd.append('files', file);
@@ -158,7 +162,21 @@ export function AttachCteModal({
             )}
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-3">
+            <Field label={tr('Testo aggiuntivo nel nome file (facoltativo)')}>
+              <Input
+                value={customLabel}
+                onChange={(e) => setCustomLabel(e.target.value)}
+                placeholder={tr('Es. Offerta Fix 12 mesi')}
+                maxLength={80}
+              />
+            </Field>
+            <div className="rounded border border-line bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-700">
+              {tr('Nome file archiviato:')}{' '}
+              <code className="font-mono font-semibold text-slate-900">
+                {formatStandardMediaName(category, customLabel, file?.name || 'offerta.pdf')}
+              </code>
+            </div>
             <label className="flex flex-col items-center justify-center rounded-md border border-dashed border-field bg-slate-50 px-4 py-6 cursor-pointer hover:bg-slate-100">
               <Upload className="w-5 h-5 text-muted mb-1" aria-hidden="true" />
               <span className="font-medium text-slate-700">{file ? file.name : tr('Scegli PDF della CTE…')}</span>

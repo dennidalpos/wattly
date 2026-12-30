@@ -57,3 +57,5 @@ export function isKnownDistributor(value: string | null | undefined, commodity?:
   const needle = value.trim().toLowerCase();
   return distributorsForCommodity(commodity).some((d) => d.toLowerCase() === needle);
 }
+
+export { POD_DISTRIBUTOR_PREFIX, distributorFromPod } from './validators.js';

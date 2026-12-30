@@ -151,6 +151,7 @@ export function DataTable<T, K extends string>({
   onRowClick,
   caption,
   cards = true,
+  numbered = true,
   maxHeightClass,
   scroll = true,
   className = ''
@@ -168,6 +169,8 @@ export function DataTable<T, K extends string>({
   caption?: string;
   /** false per tenere la tabella anche su telefono (tabelle molto piccole). */
   cards?: boolean;
+  /** Numerazione progressiva delle righe (#1, #2, …). Default: true. */
+  numbered?: boolean;
   /** Altezza massima con scorrimento interno e intestazione fissa (es. 'max-h-[70vh]'). */
   maxHeightClass?: string;
   /** false: niente riquadro a scorrimento interno anche se l'utente lo preferisce (tabelle di poche righe). */
@@ -199,7 +202,7 @@ export function DataTable<T, K extends string>({
     if (n.has(id)) n.delete(id); else n.add(id);
     selection.onChange(n);
   };
-  const colCount = visible.length + (selection ? 1 : 0) + (rowActions ? 1 : 0);
+  const colCount = visible.length + (selection ? 1 : 0) + (numbered ? 1 : 0) + (rowActions ? 1 : 0);
   const primary = visible.find((c) => c.primary) ?? visible[0];
 
   const rowCls = (r: T, id: RowId) => [
@@ -235,6 +238,9 @@ export function DataTable<T, K extends string>({
                 <label className={CHECK_AREA}><input type="checkbox" checked={allSelected} onChange={toggleAll} disabled={ids.length === 0} aria-label={tr('Seleziona tutte le righe visualizzate')} className="cursor-pointer" /></label>
               </th>
             )}
+            {numbered && (
+              <th className="pl-3 pr-1.5 py-2.5 w-8 text-right font-medium text-muted tabular-nums" aria-label={tr('Numero riga')}>#</th>
+            )}
             {visible.map((c) =>
               c.sortValue ? (
                 <SortableTh key={c.key} label={c.label} sortKey={c.key} sort={sort} onSort={toggleSort} align={c.align} />
@@ -254,7 +260,7 @@ export function DataTable<T, K extends string>({
             ))
           ) : rows.length === 0 ? (
             <tr><td colSpan={colCount}>{empty ?? <div className="px-4 py-8 text-center text-muted">{tr('Nessun dato.')}</div>}</td></tr>
-          ) : rows.map((r) => {
+          ) : rows.map((r, idx) => {
             const id = rowKey(r);
             return (
               <tr key={id} className={`align-top ${rowCls(r, id)}`} onClick={clickRow(r)} {...rowKeyProps(r)}>
@@ -262,6 +268,9 @@ export function DataTable<T, K extends string>({
                   <td className="pl-3 pr-1 py-2">
                     <label className={CHECK_AREA}><input type="checkbox" checked={selection.selected.has(id)} onChange={() => toggleOne(id)} aria-label={selection.label?.(r) ?? tr('Seleziona la riga')} className="cursor-pointer" /></label>
                   </td>
+                )}
+                {numbered && (
+                  <td className="pl-3 pr-1.5 py-2 text-right font-mono text-[11px] text-muted tabular-nums select-none">{idx + 1}</td>
                 )}
                 {visible.map((c) => <td key={c.key} className={`px-3 py-2 ${ALIGN[c.align || 'left']} ${c.className || ''}`}>{c.render(r)}</td>)}
                 {rowActions && <td className={`px-3 py-2 text-right whitespace-nowrap ${wide ? `${pinned} bg-white` : ''}`}>{rowActions(r)}</td>}
@@ -296,7 +305,7 @@ export function DataTable<T, K extends string>({
               <input type="checkbox" checked={allSelected} onChange={toggleAll} className="cursor-pointer" /> {tr('Seleziona tutte ({{n}})', { n: ids.length })}
             </label>
           )}
-          {rows.map((r) => {
+          {rows.map((r, idx) => {
             const id = rowKey(r);
             const others = visible.filter((c) => c !== primary && !c.hideOnCard);
             const at = (place: DataColumn<T, K>['card']) => others.filter((c) => c.card === place);
@@ -306,6 +315,7 @@ export function DataTable<T, K extends string>({
               <div key={id} role="listitem" className={`p-3 space-y-2 ${rowCls(r, id)}`} onClick={clickRow(r)} {...rowKeyProps(r)}>
                 <div className="flex items-start gap-2">
                   {selection && <input type="checkbox" checked={selection.selected.has(id)} onChange={() => toggleOne(id)} aria-label={selection.label?.(r) ?? tr('Seleziona la riga')} className="mt-0.5 cursor-pointer" />}
+                  {numbered && <span className="shrink-0 font-mono text-[11px] text-muted tabular-nums pt-0.5">#{idx + 1}</span>}
                   <div className="flex-1 min-w-0 text-sm">{primary?.render(r)}</div>
                   {at('aside').map((c) => <div key={c.key} className="shrink-0 text-right">{plain(c)}</div>)}
                 </div>

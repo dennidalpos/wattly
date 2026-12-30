@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { validateCAP, validateGasProfile, validatePDR, validatePOD, validateProv } from '@shared/validators';
+import {
+  distributorFromPod, validateCAPForProv, validateGasProfile, validatePDR, validatePOD,
+  validatePositiveNumber, validateProv, validateRemi
+} from '@shared/validators';
 import { missingSupply } from '@shared/missing-data';
 import { api, ApiError, fieldErrorOf, type FieldError } from '../../api/client';
 import { MapButton } from '../../components/address/AddressMap';
@@ -146,6 +149,23 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
   const [spForm, setSpForm] = useState<Row>(EMPTY_SUPPLY);
   const [panel, setPanel] = useState<'new' | number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [placeOk, setPlaceOk] = useState<{ known: boolean; ok: boolean; expectedProvs: string[] } | null>(null);
+  useEffect(() => {
+    if (panel === null || spForm.sameAddress || !String(spForm.comune || '').trim()) {
+      setPlaceOk(null);
+      return;
+    }
+    let active = true;
+    const t = window.setTimeout(() => {
+      api<{ places: Record<string, { known: boolean; ok: boolean; expectedProvs: string[] }> }>('/api/utils/validate-places', {
+        method: 'POST',
+        body: JSON.stringify({ places: [{ key: 'sp', comune: spForm.comune, prov: spForm.provincia }] })
+      })
+        .then((r) => { if (active) setPlaceOk(r.places?.sp || null); })
+        .catch(() => { if (active) setPlaceOk(null); });
+    }, 300);
+    return () => { active = false; window.clearTimeout(t); };
+  }, [panel, spForm.sameAddress, spForm.comune, spForm.provincia]);
   // D14: pannello aperto con dati scritti e non salvati (confronto con il modulo com'era all'apertura)
   const { dirty, markSaved } = useFormSnapshot(`client-${clientId}-sp`, spForm, { enabled: panel !== null, scope: `/clienti/${clientId}`, label: tr('Forniture') });
   const openPanel = (sp: Row | null) => {
@@ -162,10 +182,21 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
   const isLuce = spForm.commodity === 'LUCE';
   const savedUse = supplyPoints.find((sp) => sp.id === panel)?.tipologiaCliente;
   const codeOk = isLuce ? validatePOD(spForm.code) : validatePDR(spForm.code);
+  const podDist = isLuce && codeOk ? distributorFromPod(spForm.code) : null;
+  const podDistConflict = Boolean(podDist && spForm.distributore && podDist.toLowerCase() !== String(spForm.distributore).trim().toLowerCase());
+  const capOk = validateCAPForProv(spForm.cap, spForm.provincia);
+  const provOk = validateProv(spForm.provincia) && (placeOk ? placeOk.ok : true);
+  const pImp = Number(spForm.potenzaImpegnataKw);
+  const pDisp = Number(spForm.potenzaDisponibileKw);
+  const powerCoherent = !(isLuce && String(spForm.potenzaImpegnataKw || '').trim() && String(spForm.potenzaDisponibileKw || '').trim() && Number.isFinite(pImp) && Number.isFinite(pDisp) && pImp > 0 && pDisp > 0 && pDisp < pImp);
   const text = (key: string, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <Field label={label} error={errOf(key)}><Input {...props} value={spForm[key]} onChange={(e) => set({ [key]: e.target.value })} className={errOf(key) ? fieldErrorClass : props.className} /></Field>
   );
-  const number = (key: string, label: string, placeholder: string) => text(key, label, { type: 'number', min: 0, step: 'any', placeholder });
+  const number = (key: string, label: string, placeholder: string, valid = true, invalidText?: string) => (
+    <Field label={<>{label}<ValidationBadge value={spForm[key]} isValid={valid} invalidText={invalidText} /></>} error={errOf(key)}>
+      <Input type="number" min={0} step="any" placeholder={placeholder} value={spForm[key]} onChange={(e) => set({ [key]: e.target.value })} className={errOf(key) ? fieldErrorClass : fieldToneClass(spForm[key], valid)} />
+    </Field>
+  );
   const choice = (key: string, label: string, options: Array<[string, string]>) => (
     <Field label={label} error={errOf(key)}><Choice value={spForm[key]} options={options} onChange={(e) => set({ [key]: e.target.value })} /></Field>
   );
@@ -242,14 +273,17 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
                 </Select>
               </Field>
             )}
-            <Field label={<>{panel === 'new' ? tr('Codice POD / PDR') : isLuce ? tr('Codice POD') : tr('Codice PDR')}<ValidationBadge value={spForm.code} isValid={codeOk} /></>} error={errOf('code')}>
-              <Input placeholder={isLuce ? EXAMPLE.pod : EXAMPLE.pdr} value={spForm.code} onChange={(e) => set({ code: e.target.value.toUpperCase() })} className={`font-mono ${errOf('code') ? fieldErrorClass : fieldToneClass(spForm.code, codeOk)}`} />
-            </Field>
+            <div>
+              <Field label={<>{panel === 'new' ? tr('Codice POD / PDR') : isLuce ? tr('Codice POD') : tr('Codice PDR')}<ValidationBadge value={spForm.code} isValid={codeOk} validText={podDist ? tr('Valido · {{d}}', { d: podDist }) : tr('Valido')} invalidText={isLuce ? tr('POD non valido') : tr('PDR non valido')} /></>} error={errOf('code')}>
+                <Input placeholder={isLuce ? EXAMPLE.pod : EXAMPLE.pdr} value={spForm.code} onChange={(e) => set({ code: e.target.value.toUpperCase() })} className={`font-mono ${errOf('code') ? fieldErrorClass : fieldToneClass(spForm.code, codeOk)}`} />
+              </Field>
+              {podDistConflict && <p role="status" className="mt-1 text-[11px] text-amber-800">{tr('Il prefisso POD indica {{d}}, diverso dal distributore scelto.', { d: podDist! })}</p>}
+            </div>
             {text('fornitoreAttuale', tr('Fornitore attuale'), { placeholder: EXAMPLE.fornitore })}
             {choice('mercatoAttuale', tr('Mercato'), ['LIBERO', 'TUTELA', 'STG', 'VULNERABILE', 'SALVAGUARDIA'].map((v) => [v, tr(v)]))}
             {choice('tipologiaCliente', tr('Tipologia / Uso'), [...USE_TYPES, ...GAS_USE_TYPES.filter(([k]) => !isLuce || k === savedUse)])}
-            {number('consumoAnnuo', isLuce ? tr('Consumo annuo (kWh)') : tr('Consumo annuo (Smc)'), isLuce ? EXAMPLE.consumoLuce : EXAMPLE.consumoGas)}
-            {number('spesaAnnua', tr('Spesa annua (€)'), EXAMPLE.spesa)}
+            {number('consumoAnnuo', isLuce ? tr('Consumo annuo (kWh)') : tr('Consumo annuo (Smc)'), isLuce ? EXAMPLE.consumoLuce : EXAMPLE.consumoGas, validatePositiveNumber(spForm.consumoAnnuo), tr('Deve essere > 0'))}
+            {number('spesaAnnua', tr('Spesa annua (€)'), EXAMPLE.spesa, validatePositiveNumber(spForm.spesaAnnua), tr('Deve essere > 0'))}
           </div>
 
           <fieldset className="space-y-3">
@@ -264,11 +298,15 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
                 </Field>
                 {text('civico', tr('Civico'), { placeholder: EXAMPLE.civico })}
                 {text('scalaInterno', tr('Scala / interno'), { placeholder: EXAMPLE.scalaInterno })}
-                <Field label={tr('Comune fornitura')}>
+                <Field label={<>{tr('Comune fornitura')}{placeOk?.known && <ValidationBadge value={spForm.comune} isValid={placeOk.ok} validText={tr('Comune ISTAT verificato')} invalidText={tr('Prov. attesa: {{p}}', { p: placeOk.expectedProvs.join('/') })} />}</>}>
                   <ComuneAutocomplete value={spForm.comune} onChange={(v) => set({ comune: v })} onSelect={(c) => set({ comune: c.nome, provincia: c.prov })} />
                 </Field>
-                {text('cap', 'CAP', { placeholder: EXAMPLE.cap, maxLength: 5, className: fieldToneClass(spForm.cap, spForm.provincia?.toUpperCase() === 'EE' || validateCAP(spForm.cap)) })}
-                {text('provincia', tr('Provincia'), { placeholder: EXAMPLE.provincia, maxLength: 2, className: `uppercase ${fieldToneClass(spForm.provincia, validateProv(spForm.provincia))}` })}
+                <Field label={<>CAP<ValidationBadge value={spForm.cap} isValid={capOk} invalidText={tr('CAP non coerente')} /></>} error={errOf('cap')}>
+                  <Input placeholder={EXAMPLE.cap} maxLength={5} value={spForm.cap} onChange={(e) => set({ cap: e.target.value })} className={`font-mono ${errOf('cap') ? fieldErrorClass : fieldToneClass(spForm.cap, capOk)}`} />
+                </Field>
+                <Field label={<>{tr('Provincia')}<ValidationBadge value={spForm.provincia} isValid={provOk} invalidText={placeOk && !placeOk.ok ? tr('Non corrisponde al comune') : tr('Non valida')} /></>} error={errOf('provincia')}>
+                  <Input placeholder={EXAMPLE.provincia} maxLength={2} value={spForm.provincia} onChange={(e) => set({ provincia: e.target.value.toUpperCase() })} className={`uppercase ${errOf('provincia') ? fieldErrorClass : fieldToneClass(spForm.provincia, provOk)}`} />
+                </Field>
               </div>
             )}
           </fieldset>
@@ -281,16 +319,20 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
               </Field>
               {isLuce ? (
                 <>
-                  {number('potenzaImpegnataKw', tr('Potenza impegnata (kW)'), EXAMPLE.potenza)}
-                  {number('potenzaDisponibileKw', tr('Potenza disponibile (kW)'), EXAMPLE.potenzaDisponibile)}
+                  {number('potenzaImpegnataKw', tr('Potenza impegnata (kW)'), EXAMPLE.potenza, validatePositiveNumber(spForm.potenzaImpegnataKw) && powerCoherent, tr('Controlla potenze'))}
+                  {number('potenzaDisponibileKw', tr('Potenza disponibile (kW)'), EXAMPLE.potenzaDisponibile, validatePositiveNumber(spForm.potenzaDisponibileKw) && powerCoherent, tr('Deve essere ≥ impegnata'))}
                   {choice('tensione', tr('Tensione'), [['', '—'], ['BT_230', tr('Bassa tensione 230 V')], ['BT_400', tr('Bassa tensione 400 V')], ['MT', tr('Media tensione')]])}
                   {choice('fasi', tr('Fasi'), [['', '—'], ['MONOFASE', tr('Monofase')], ['TRIFASE', tr('Trifase')]])}
                 </>
               ) : (
                 <>
-                  {text('gasRemi', tr('Codice REMI'), { placeholder: EXAMPLE.remi })}
+                  <Field label={<>{tr('Codice REMI')}<ValidationBadge value={spForm.gasRemi} isValid={validateRemi(spForm.gasRemi)} invalidText={tr('8 caratteri alfanum.')} /></>} error={errOf('gasRemi')}>
+                    <Input placeholder={EXAMPLE.remi} maxLength={8} value={spForm.gasRemi} onChange={(e) => set({ gasRemi: e.target.value.toUpperCase() })} className={`font-mono uppercase ${fieldToneClass(spForm.gasRemi, validateRemi(spForm.gasRemi))}`} />
+                  </Field>
                   {text('gasMatricola', tr('Matricola contatore'), { placeholder: EXAMPLE.matricola })}
-                  {text('gasProfiloPrelievo', tr('Profilo di prelievo'), { placeholder: EXAMPLE.profilo, className: `uppercase ${fieldToneClass(spForm.gasProfiloPrelievo, validateGasProfile(spForm.gasProfiloPrelievo))}` })}
+                  <Field label={<>{tr('Profilo di prelievo')}<ValidationBadge value={spForm.gasProfiloPrelievo} isValid={validateGasProfile(spForm.gasProfiloPrelievo)} invalidText={tr('Es. C3E1')} /></>} error={errOf('gasProfiloPrelievo')}>
+                    <Input placeholder={EXAMPLE.profilo} value={spForm.gasProfiloPrelievo} onChange={(e) => set({ gasProfiloPrelievo: e.target.value.toUpperCase() })} className={`uppercase ${fieldToneClass(spForm.gasProfiloPrelievo, validateGasProfile(spForm.gasProfiloPrelievo))}`} />
+                  </Field>
                   {text('gasLettura', tr('Lettura contatore'), { placeholder: EXAMPLE.lettura })}
                 </>
               )}
@@ -327,10 +369,11 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
         <div className={cardClass}><EmptyState title={tr('Ancora nessuna fornitura')} description={tr('Aggiungi il POD o il PDR: serve per la PDA e per la pratica.')} /></div>
       )}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {supplyPoints.map((sp) => (
+        {supplyPoints.map((sp, spIdx) => (
           <div key={sp.id} className={`${cardClass} px-4 pb-4 space-y-2 text-xs`}>
             <div className="flex items-center justify-between -mx-4 mb-3 px-4 py-2 bg-head border-b border-line rounded-t-[7px]">
               <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] text-muted tabular-nums">#{spIdx + 1}</span>
                 <CommodityBadge commodity={sp.commodity} />
                 <span className="font-mono font-semibold text-sm text-slate-900">{sp.code || tr('Codice da inserire')}</span>
               </div>
@@ -347,7 +390,17 @@ export function ClientSupplyTab({ client, supplyPoints, media, onChanged }: { cl
             </div>
             {sp.notes && <div className="text-muted italic">{sp.notes}</div>}
             <SupplyPdaFields sp={sp} onSaved={onChanged} />
-            <AttachmentBox clientId={clientId} title={tr('Bollette')} items={media.filter((m) => m.supplyPointId === sp.id)} uploadCategory={sp.commodity === 'GAS' ? 'BOLLETTA_GAS' : 'BOLLETTA_LUCE'} supplyPointId={sp.id} linkedTo={`${tr(sp.commodity === 'GAS' ? 'Gas' : 'Luce')} ${sp.code || tr('senza codice')}`} onChanged={onChanged} />
+            <AttachmentBox
+              clientId={clientId}
+              title={tr('Bollette')}
+              items={media.filter((m) => m.supplyPointId === sp.id)}
+              uploadCategory={sp.commodity === 'GAS' ? 'BOLLETTA_GAS' : 'BOLLETTA_LUCE'}
+              supplyPointId={sp.id}
+              linkedTo={`${tr(sp.commodity === 'GAS' ? 'Gas' : 'Luce')} ${sp.code || tr('senza codice')}`}
+              required={Boolean(String(sp.code || '').trim())}
+              requiredReason={tr('Bolletta obbligatoria per la fornitura')}
+              onChanged={onChanged}
+            />
           </div>
         ))}
       </div>

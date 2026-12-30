@@ -25,18 +25,29 @@ export interface IssueGroup {
 const WRONG: Record<WrongKey | MapKey | AttachmentKey, string> = {
   cfDiverso: tr('Codice fiscale e dati della persona non corrispondono'), comuneProvincia: tr('Comune e provincia non corrispondono'),
   comuneProvinciaFornitura: tr('Comune e provincia della fornitura non corrispondono'), dateDocumento: tr('Documento: la scadenza è prima del rilascio'),
+  documentoScaduto: tr('Documento scaduto'), pecNonValida: tr('PEC non valida (dominio email ordinario)'),
+  reaErrato: tr('Numero REA errato'), atecoErrato: tr('Codice ATECO errato'), sdiErrato: tr('Codice SDI errato'),
+  remiErrato: tr('Codice REMI errato'), profiloGasErrato: tr('Profilo di prelievo gas errato'),
+  visuraScaduta: tr('Visura camerale oltre 6 mesi'), capProvincia: tr('CAP non coerente con la provincia'),
+  potenzaIncoerente: tr('Potenza disponibile inferiore alla potenza impegnata'), belfioreNonTrovato: tr('Codice Belfiore nel codice fiscale non trovato'),
   cfErrato: tr('Codice fiscale errato'), pivaErrata: tr('Partita IVA errata'), ibanErrato: tr('IBAN errato'), telefonoErrato: tr('Telefono errato'),
   emailErrata: tr('Email errata'), capErrato: tr('CAP errato'), capFornituraErrato: tr('CAP della fornitura errato'), provinciaErrata: tr('Provincia errata'), codiceUtenzaErrato: tr('POD / PDR errato'),
   clienteDoppio: tr('Possibile cliente doppio'), utenzaDoppia: tr('POD / PDR anche in un\'altra scheda'), praticaScaduta: tr('Contratto scaduto: da rinnovare o chiudere'),
   indirizzoNonTrovato: tr('Indirizzo di fornitura non trovato sulla mappa'), indirizzoSoloVia: tr('Civico della fornitura non trovato sulla mappa'),
   consensoSenzaModulo: tr('Privacy firmata o contratto firmato (consenso privacy già spuntato)'),
-  contrattoFirmato: tr('Contratto firmato della pratica'), copiaDocumento: tr('Copia del documento d\'identità')
+  contrattoFirmato: tr('Contratto firmato della pratica'), copiaDocumento: tr('Copia del documento d\'identità'),
+  visuraCamerale: tr('Visura camerale obbligatoria (azienda)'),
+  docIntestatarioCc: tr('Documento intestatario C/C diverso'),
+  permessoSoggiorno: tr('Permesso di soggiorno'),
+  delegaImmobile: tr('Delega / titolo immobile'),
+  nominaAmministratore: tr('Nomina amministratore / delibera condominio'),
+  bollettaFornitura: tr('Bolletta della fornitura')
 };
 
 export const issueLabel = (code: IssueCode): string => (code in WRONG ? WRONG[code as keyof typeof WRONG] : MISSING_LABEL[code as keyof typeof MISSING_LABEL]);
 
 /** Dati della persona che il codice fiscale smentisce. */
-export const CF_PARTS: Record<CfMismatch, string> = { cognome: tr('cognome'), nome: tr('nome'), nascita: tr('data di nascita'), sesso: tr('sesso') };
+export const CF_PARTS: Record<CfMismatch, string> = { cognome: tr('cognome'), nome: tr('nome'), nascita: tr('data di nascita'), sesso: tr('sesso'), luogoNascita: tr('luogo di nascita') };
 
 /** Prima i campi errati, poi quelli vuoti, gli allegati e ciò che va solo controllato. */
 export const byKind = (a: IssueGroup, b: IssueGroup): number => ISSUE_KINDS.indexOf(issueKind(a.code)) - ISSUE_KINDS.indexOf(issueKind(b.code));

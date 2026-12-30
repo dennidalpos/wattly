@@ -16,6 +16,7 @@ import { resolveStoredFile, safeBase, sendStoredFile } from '../services/files/s
 import { applyPdfEdits, copyModulisticaToClientMedia, mergeMediaToSinglePdf } from '../services/documents/pdf-ops.js';
 import { dropThumbnails } from '../services/files/thumbnails.js';
 import { localDayOf } from '../../../shared/src/local-day.js';
+import { CATEGORY_STANDARD_PREFIX, formatStandardMediaName, isValidMediaCategory, uniqueStandardMediaName } from '../../../shared/src/media-naming.js';
 
 export const mediaRouter = Router();
 mediaRouter.use(requireAuth);
@@ -81,7 +82,13 @@ mediaRouter.post('/upload', upload.array('files', 15), async (req, res, next) =>
     let contractId: number | null = null;
     let issueDate: string | null = null;
     let expiryDate: string | null = null;
+    const rawCategory = String(req.body?.category || '').trim();
+    const customLabel = String(req.body?.customLabel || '').trim();
+    const renameStandard = req.body?.renameStandard === '1' || req.body?.renameStandard === 'true';
     try {
+      if (rawCategory && !isValidMediaCategory(rawCategory)) {
+        throw new HttpError(400, `Tipo di documento non valido: ${rawCategory}`);
+      }
       supplyPointId = assertSupplyPointOfClient(req.body?.supplyPointId, clientId);
       contractId = assertContractOfClient(req.body?.contractId, clientId);
       issueDate = dayOrNull(req.body?.issueDate, 'issueDate');
@@ -91,20 +98,44 @@ mediaRouter.post('/upload', upload.array('files', 15), async (req, res, next) =>
       throw e;
     }
 
+    const category = rawCategory || 'ALTRO';
+    const shouldRename = renameStandard || customLabel !== '';
+    const existingRows = shouldRename
+      ? await db.select({ originalName: mediaFiles.originalName }).from(mediaFiles).where(eq(mediaFiles.clientId, clientId))
+      : [];
+    const existingNames = new Set(existingRows.map((r) => String(r.originalName || '').trim().toLowerCase()));
+
     const now = new Date().toISOString();
     const created: Array<typeof mediaFiles.$inferSelect> = [];
     try {
-      for (const f of files) {
+      for (let idx = 0; idx < files.length; idx++) {
+        const f = files[idx];
+        let finalOriginalName = f.originalname;
+        let finalPath = f.path;
+        if (shouldRename) {
+          const candidate = formatStandardMediaName(category, customLabel, f.originalname, files.length > 1 ? idx + 1 : undefined);
+          finalOriginalName = uniqueStandardMediaName(candidate, existingNames);
+          existingNames.add(finalOriginalName.toLowerCase());
+          const ext = path.extname(finalOriginalName).toLowerCase();
+          const newStored = path.join(path.dirname(f.path), `${Date.now()}_${crypto.randomBytes(4).toString('hex')}_${safeBase(finalOriginalName) || 'documento'}${ext}`);
+          try {
+            fs.renameSync(f.path, newStored);
+            finalPath = newStored;
+            f.path = newStored;
+          } catch {
+            // Se rename fallisce si mantiene il percorso originale già scritto da multer
+          }
+        }
         const inserted = await db
           .insert(mediaFiles)
           .values({
             clientId,
             supplyPointId,
             contractId,
-            category: req.body?.category || 'ALTRO',
-            originalName: f.originalname,
-            storedPath: path.relative(UPLOADS_DIR, f.path),
-            mimeType: safeFileType(f.originalname).type,
+            category,
+            originalName: finalOriginalName,
+            storedPath: path.relative(UPLOADS_DIR, finalPath),
+            mimeType: safeFileType(finalOriginalName).type,
             sizeBytes: f.size,
             issueDate,
             expiryDate,
@@ -211,6 +242,18 @@ mediaRouter.patch('/:id', async (req, res, next) => {
     if (!client) { res.status(403).json({ error: 'Accesso negato' }); return; }
 
     const b = req.body || {};
+    if (b.category !== undefined && !isValidMediaCategory(String(b.category))) {
+      res.status(400).json({ error: `Tipo di documento non valido: ${String(b.category)}` });
+      return;
+    }
+    const nextCategory = b.category !== undefined ? String(b.category) : rows[0].category;
+    let nextOriginalName = rows[0].originalName;
+    if (b.customLabel !== undefined || b.renameStandard === true || b.renameStandard === '1') {
+      const siblingRows = await db.select({ id: mediaFiles.id, originalName: mediaFiles.originalName }).from(mediaFiles).where(eq(mediaFiles.clientId, rows[0].clientId));
+      const existingNames = siblingRows.filter((r) => r.id !== id).map((r) => r.originalName);
+      const candidate = formatStandardMediaName(nextCategory, b.customLabel !== undefined ? String(b.customLabel) : '', rows[0].originalName);
+      nextOriginalName = uniqueStandardMediaName(candidate, existingNames);
+    }
     // Fase 33: l'allegato si può collegare (o scollegare) a un'utenza o a una pratica dello stesso cliente
     const supplyPointId = b.supplyPointId !== undefined ? assertSupplyPointOfClient(b.supplyPointId || null, rows[0].clientId) : rows[0].supplyPointId;
     const contractId = b.contractId !== undefined ? assertContractOfClient(b.contractId || null, rows[0].clientId) : rows[0].contractId;
@@ -221,7 +264,8 @@ mediaRouter.patch('/:id', async (req, res, next) => {
       .set({
         supplyPointId,
         contractId,
-        category: b.category ?? rows[0].category,
+        category: nextCategory,
+        originalName: nextOriginalName,
         issueDate: day('issueDate'),
         expiryDate: day('expiryDate'),
         notes: b.notes !== undefined ? (b.notes || null) : rows[0].notes
@@ -275,7 +319,9 @@ mediaRouter.get('/client/:clientId/bundle.zip', async (req, res, next) => {
     for (const r of rows) {
       const fp = resolveStoredFile(r);
       if (fp) {
-        let entryName = `${r.category}_${r.originalName}`.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const prefix = CATEGORY_STANDARD_PREFIX[r.category] || r.category;
+        const alreadyPrefixed = r.originalName.toUpperCase().startsWith(prefix.toUpperCase());
+        let entryName = (alreadyPrefixed ? r.originalName : `${r.category}_${r.originalName}`).replace(/[^a-zA-Z0-9._-]/g, '_');
         if (usedNames.has(entryName)) entryName = `${r.id}_${entryName}`;
         usedNames.add(entryName);
         archive.file(fp, { name: entryName });

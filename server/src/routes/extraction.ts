@@ -17,6 +17,7 @@ import { readSupplyFields } from './supply-points.js';
 import { checkClientIdentity, checkSupplyCode, normalizeClientFields } from '../services/clients/client-identity.js';
 import { ID_COPY_CATEGORIES } from '../../../shared/src/issues.js';
 import { localDayOf } from '../../../shared/src/local-day.js';
+import { formatStandardMediaName, isValidMediaCategory } from '../../../shared/src/media-naming.js';
 
 export const extractionRouter = Router();
 extractionRouter.use(requireAuth);
@@ -176,26 +177,36 @@ extractionRouter.post('/create-client', memUpload.single('file'), async (req, re
         spCreated.push(Number(r.lastInsertRowid));
       }
       if (req.file) {
+        const rawCategory = String(req.body?.category || '').trim();
+        const customLabel = String(req.body?.customLabel || '').trim();
+        if (rawCategory && !isValidMediaCategory(rawCategory)) {
+          throw new HttpError(400, `Tipo di documento non valido: ${rawCategory}`);
+        }
+        const commodities = new Set((payload.supplyPoints || []).map((s) => (s.commodity === 'GAS' ? 'GAS' : 'LUCE')));
+        const category = rawCategory || (commodities.size === 1 && commodities.has('GAS') ? 'BOLLETTA_GAS' : commodities.size ? 'BOLLETTA_LUCE' : 'ALTRO');
+        const finalName = formatStandardMediaName(category, customLabel, req.file.originalname);
         const dir = path.join(UPLOADS_DIR, String(clientId));
         fs.mkdirSync(dir, { recursive: true });
-        const ext = path.extname(req.file.originalname).toLowerCase();
-        const safeBase = path.basename(req.file.originalname, ext).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 60);
+        const ext = path.extname(finalName).toLowerCase();
+        const safeBase = path.basename(finalName, ext).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 60);
         stored = path.join(dir, `${Date.now()}_${crypto.randomBytes(4).toString('hex')}_${safeBase}${ext}`);
         fs.writeFileSync(stored, req.file.buffer);
-        const commodities = new Set((payload.supplyPoints || []).map((s) => (s.commodity === 'GAS' ? 'GAS' : 'LUCE')));
-        const category = String(req.body?.category || (commodities.size === 1 && commodities.has('GAS') ? 'BOLLETTA_GAS' : commodities.size ? 'BOLLETTA_LUCE' : 'ALTRO'));
         const m = sqlite
           .prepare(
             `INSERT INTO media_files (client_id, supply_point_id, category, original_name, stored_path, mime_type, size_bytes, uploaded_by_user_id, created_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           // Un documento d'identità (anche la tessera sanitaria) è del cliente, non di una fornitura
-          .run(clientId, spCreated.length === 1 && ![...ID_COPY_CATEGORIES, 'TESSERA_SANITARIA'].includes(category) ? spCreated[0] : null, category, req.file.originalname, path.relative(UPLOADS_DIR, stored), req.file.mimetype || 'application/octet-stream', req.file.size, user.id, now);
+          .run(clientId, spCreated.length === 1 && ![...ID_COPY_CATEGORIES, 'TESSERA_SANITARIA'].includes(category) ? spCreated[0] : null, category, finalName, path.relative(UPLOADS_DIR, stored), req.file.mimetype || 'application/octet-stream', req.file.size, user.id, now);
         mediaId = Number(m.lastInsertRowid);
+        sqlite
+          .prepare("INSERT INTO timeline_events (client_id, event_date, event_type, title, description, document_ref, created_by_user_id, created_at) VALUES (?, ?, 'NOTA', ?, ?, ?, ?, ?)")
+          .run(clientId, localDayOf(now), 'Creazione scheda cliente da documento', `Cliente creato da ${user.fullName} con la lettura assistita del documento "${finalName}" (${spCreated.length} forniture).`, finalName, user.id, now);
+      } else {
+        sqlite
+          .prepare("INSERT INTO timeline_events (client_id, event_date, event_type, title, description, document_ref, created_by_user_id, created_at) VALUES (?, ?, 'NOTA', ?, ?, ?, ?, ?)")
+          .run(clientId, localDayOf(now), 'Creazione scheda cliente da documento', `Cliente creato da ${user.fullName} con la lettura assistita del documento (${spCreated.length} forniture).`, null, user.id, now);
       }
-      sqlite
-        .prepare("INSERT INTO timeline_events (client_id, event_date, event_type, title, description, document_ref, created_by_user_id, created_at) VALUES (?, ?, 'NOTA', ?, ?, ?, ?, ?)")
-        .run(clientId, localDayOf(now), 'Creazione scheda cliente da documento', `Cliente creato da ${user.fullName} con la lettura assistita del documento${req.file ? ` "${req.file.originalname}"` : ''} (${spCreated.length} forniture).`, req.file?.originalname || null, user.id, now);
       sqlite.exec('COMMIT');
     } catch (e) {
       sqlite.exec('ROLLBACK');

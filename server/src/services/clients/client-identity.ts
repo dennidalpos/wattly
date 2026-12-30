@@ -14,7 +14,7 @@
 import { sqlite } from '../../db/connection.js';
 import { canAccessAll, HttpError, type AuthUser } from '../../middleware/auth.js';
 import {
-  formatATECO, parseDateFlexible, validateATECO, validateCAP, validateCF, validateEmail, validateIBAN, validatePDR, validatePhone, validatePIVA, validatePOD, validateProv, validateSDI
+  formatATECO, parseDateFlexible, validateATECO, validateCAP, validateCF, validateEmail, validateIBAN, validatePDR, validatePhone, validatePIVA, validatePOD, validateProv, validateREA, validateSDI
 } from '../../../../shared/src/validators.js';
 import { assertSupplierVisible } from '../modules/module-scope.js';
 import { localDay } from '../../../../shared/src/local-day.js';
@@ -104,6 +104,7 @@ function checkClientFormats(f: Fields, prev: Fields | null, changed: (k: string)
   }
   if (changed('sdi') && !validateSDI(String(f.sdi))) throw new HttpError(400, 'Codice SDI non valido: 7 caratteri tra lettere e cifre, 6 per la pubblica amministrazione.', { field: 'sdi' });
   if (changed('ateco') && !validateATECO(String(f.ateco))) throw new HttpError(400, 'Codice ATECO non valido (es. 47.11.10).', { field: 'ateco' });
+  if (changed('reaNumber') && !validateREA(String(f.reaNumber))) throw new HttpError(400, 'Numero REA non valido: formato sigla provincia + numero (es. MN-123456).', { field: 'reaNumber' });
   if (changed('numUnitaImmobiliari') && !(Number.isInteger(f.numUnitaImmobiliari) && Number(f.numUnitaImmobiliari) >= 0)) {
     throw new HttpError(400, 'Numero di unità non valido: serve un numero intero.', { field: 'numUnitaImmobiliari' });
   }
@@ -174,7 +175,18 @@ export function checkClientIdentity(f: Fields, opts: { user: AuthUser; clientId?
   for (const [k, label] of [['partitaIva', 'Partita IVA'], ['studioAmmPiva', 'Partita IVA dello studio amministratore']] as const) {
     if (changed(k) && !validatePIVA(String(f[k])).ok) throw new HttpError(400, `${label} non valida: servono 11 cifre con la cifra di controllo corretta.`, { field: k });
   }
-  if (changed('iban') && !validateIBAN(String(f.iban)).ok) throw new HttpError(400, 'IBAN non valido: controlla le cifre.', { field: 'iban' });
+  if (changed('iban')) {
+    const ibRes = validateIBAN(String(f.iban));
+    if (!ibRes.ok) {
+      throw new HttpError(
+        400,
+        ibRes.reason === 'cin'
+          ? 'IBAN non valido: controlla la lettera CIN o le cifre del conto.'
+          : 'IBAN non valido: controlla le cifre.',
+        { field: 'iban' }
+      );
+    }
+  }
   checkClientFormats(f, prev, changed);
 
   const find = (sql: string, ...p: Array<string | number>) =>

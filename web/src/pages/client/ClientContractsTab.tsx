@@ -2,9 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom';
 import { FileStack, Plus, ShieldCheck, FileText, Paperclip } from 'lucide-react';
 import { clientJourney } from '@shared/client-journey';
+import { formatStandardMediaName } from '@shared/media-naming';
 import { missingContract } from '@shared/missing-data';
 import { contactTypeFromClient } from '@shared/withdrawal';
 import { api, ApiError } from '../../api/client';
+import { fieldToneClass, ValidationBadge } from '../../components/records/ValidationBadge';
 import { useFromHere } from '../../context/NavigationTrailContext';
 import { AgentWarningsBanner } from '../../components/records/AgentWarningsBanner';
 import { AttachmentBox } from '../../components/files/Attachments';
@@ -64,6 +66,7 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
   const [levelMissing, setLevelMissing] = useState(false);
   const [cteOptions, setCteOptions] = useState<Array<{ id: number; fileName: string; expiryDate: string | null; sourceLabel: string; hasLocalFile: boolean }>>([]);
   const [manualCteFile, setManualCteFile] = useState<File | null>(null);
+  const [manualCteLabel, setManualCteLabel] = useState('');
   const [attachCteContract, setAttachCteContract] = useState<Row | null>(null);
   const [composerContractId, setComposerContractId] = useState<number | null>(null);
   const [showComposer, setShowComposer] = useState(false);
@@ -217,6 +220,8 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
         const fd = new FormData();
         fd.append('clientId', String(clientId));
         fd.append('category', 'CTE_PRECOMPILATA');
+        fd.append('customLabel', manualCteLabel);
+        fd.append('renameStandard', '1');
         fd.append('contractId', String(res.contract.id));
         if (ctForm.supplyPointId) fd.append('supplyPointId', String(ctForm.supplyPointId));
         fd.append('files', manualCteFile);
@@ -226,6 +231,7 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
       const next = emptyContract(client);
       setCtForm(next);
       setManualCteFile(null);
+      setManualCteLabel('');
       ctSnap.markSaved(next);
       ctSaved.current = next;
       setShowCtForm(false);
@@ -283,23 +289,31 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
     { key: 'status', label: tr('Stato'), sortValue: (c) => c.status || '', render: (c) => <StatusBadge status={c.status} /> },
     // Fase 33: contratto firmato e altri documenti della pratica accanto alla pratica (le bollette stanno nelle Forniture)
     {
-      key: 'docs', label: tr('Documenti'), render: (c) => (
-        <div className="space-y-1">
-          <AttachmentBox compact clientId={clientId} title={tr('contratto firmato')} uploadCategory="PDA_FIRMATA" otherCategories={['PDA_PRECOMPILATA', 'CTE_PRECOMPILATA', 'CTE_FIRMATA', 'SCHEDA_SINTETICA']} contractId={c.id} onChanged={onChanged}
-            linkedTo={tr('Pratica {{supplierName}} {{commodity}}{{v}}', { supplierName: c.supplierName, commodity: tr(c.commodity), v: c.signDate ? ` (${String(c.signDate).slice(0, 4)})` : '' })}
-            items={media.filter((m) => m.contractId === c.id && !String(m.category).startsWith('BOLLETTA_'))} />
-          <div className="flex flex-wrap items-center gap-2 text-[11px]">
-            <button type="button" onClick={() => setAttachCteContract(c)} className="inline-flex items-center gap-0.5 font-medium text-brand hover:underline cursor-pointer">
-              <Paperclip className="w-3 h-3" aria-hidden="true" /> {tr('Allega CTE')}
-            </button>
-            {media.some((m) => m.contractId === c.id) && (
-              <button type="button" onClick={() => { setComposerContractId(c.id); setShowComposer(true); }} className="inline-flex items-center gap-0.5 font-medium text-slate-600 hover:text-brand hover:underline cursor-pointer">
-                <FileStack className="w-3 h-3" aria-hidden="true" /> {tr('PDF unico')}
+      key: 'docs', label: tr('Documenti'), render: (c) => {
+        const ctMedia = media.filter((m) => m.contractId === c.id && !String(m.category).startsWith('BOLLETTA_'));
+        const needsSigned = c.operationType !== 'STORICO_BOLLETTA' && !['BOZZA', 'KO', 'SUPERATO', 'CHIUSO'].includes(c.status);
+        const hasSigned = ctMedia.some((m) => m.category === 'PDA_FIRMATA');
+        return (
+          <div className="space-y-1">
+            <AttachmentBox compact clientId={clientId} title={tr('contratto firmato')} uploadCategory="PDA_FIRMATA" otherCategories={['PDA_PRECOMPILATA', 'CTE_PRECOMPILATA', 'CTE_FIRMATA', 'SCHEDA_SINTETICA']} contractId={c.id} onChanged={onChanged}
+              linkedTo={tr('Pratica {{supplierName}} {{commodity}}{{v}}', { supplierName: c.supplierName, commodity: tr(c.commodity), v: c.signDate ? ` (${String(c.signDate).slice(0, 4)})` : '' })}
+              required={needsSigned}
+              satisfied={hasSigned}
+              requiredReason={tr('Contratto firmato mancante')}
+              items={ctMedia} />
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <button type="button" onClick={() => setAttachCteContract(c)} className="inline-flex items-center gap-0.5 font-medium text-brand hover:underline cursor-pointer">
+                <Paperclip className="w-3 h-3" aria-hidden="true" /> {tr('Allega CTE')}
               </button>
-            )}
+              {media.some((m) => m.contractId === c.id) && (
+                <button type="button" onClick={() => { setComposerContractId(c.id); setShowComposer(true); }} className="inline-flex items-center gap-0.5 font-medium text-slate-600 hover:text-brand hover:underline cursor-pointer">
+                  <FileStack className="w-3 h-3" aria-hidden="true" /> {tr('PDF unico')}
+                </button>
+              )}
+            </div>
           </div>
-        </div>
-      )
+        );
+      }
     },
     {
       // Note lunghe (spesso importate) su due righe; il testo intero compare passando sopra
@@ -357,8 +371,8 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
               </Field>
               {mandates.length === 0 && <Link to="/fornitori/mandati" className="text-sky-700 tap-link hover:underline">{tr('Aggiungi i mandati dell\'agente')}</Link>}
             </div>
-            <Field label={tr('Fornitore')}>
-              <Select required value={ctForm.supplierId} onChange={(e) => setCtForm({ ...ctForm, supplierId: e.target.value })}>
+            <Field label={<>{tr('Fornitore')}<ValidationBadge value={ctForm.supplierId} isValid={Boolean(ctForm.supplierId)} required /></>}>
+              <Select required value={ctForm.supplierId} onChange={(e) => setCtForm({ ...ctForm, supplierId: e.target.value })} className={fieldToneClass(ctForm.supplierId, Boolean(ctForm.supplierId), { required: true })}>
                 <option value="">{tr('Scegli il fornitore')}</option>
                 {(() => {
                   const m = mandates.find((x) => String(x.id) === String(ctForm.mandateId));
@@ -391,8 +405,8 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
                 <option value="LUCE">{tr('LUCE')}</option><option value="GAS">{tr('GAS')}</option><option value="DUAL">{tr('DUAL (Luce+Gas)')}</option>
               </Select>
             </Field>
-            <Field className="col-span-2" label={tr('Stato')}>
-              <Select value={ctForm.status} onChange={(e) => setCtForm({ ...ctForm, status: e.target.value })}>
+            <Field className="col-span-2" label={<>{tr('Stato')}<ValidationBadge value={ctForm.status} isValid={Boolean(ctForm.status)} required /></>}>
+              <Select value={ctForm.status} onChange={(e) => setCtForm({ ...ctForm, status: e.target.value })} className={fieldToneClass(ctForm.status, Boolean(ctForm.status), { required: true })}>
                 <option value="">{tr('Scegli lo stato')}</option>
                 {CONTRACT_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
               </Select>
@@ -428,7 +442,17 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
             )}
             <Field className="col-span-2" label={tr('Offerta / CTE')}><Input placeholder={EXAMPLE.offerta} value={ctForm.offerName} onChange={(e) => setCtForm({ ...ctForm, offerName: e.target.value })} /></Field>
             <Field className="col-span-2" label={tr('Oppure carica CTE manuale (PDF)')}>
-              <input type="file" accept=".pdf,application/pdf" onChange={(e) => setManualCteFile(e.target.files?.[0] || null)} className="block w-full text-xs text-slate-600 file:mr-2 file:rounded file:border file:border-field file:bg-slate-50 file:px-2 file:py-1 file:text-xs file:font-medium hover:file:bg-slate-100" />
+              <div className="space-y-2">
+                <input type="file" accept=".pdf,application/pdf" onChange={(e) => setManualCteFile(e.target.files?.[0] || null)} className="block w-full text-xs text-slate-600 file:mr-2 file:rounded file:border file:border-field file:bg-slate-50 file:px-2 file:py-1 file:text-xs file:font-medium hover:file:bg-slate-100" />
+                {manualCteFile && (
+                  <>
+                    <Input value={manualCteLabel} onChange={(e) => setManualCteLabel(e.target.value)} placeholder={tr('Testo aggiuntivo (es. Offerta Fix 12 mesi)')} maxLength={80} />
+                    <p className="text-[11px] text-slate-600">
+                      {tr('Nome archiviato:')} <code className="font-mono font-semibold">{formatStandardMediaName('CTE_PRECOMPILATA', manualCteLabel, manualCteFile.name)}</code>
+                    </p>
+                  </>
+                )}
+              </div>
             </Field>
             <Field label={tr('Penali di contratto')}>
               <Select value={ctForm.hasPenalties} onChange={(e) => setCtForm({ ...ctForm, hasPenalties: e.target.value })}>
@@ -440,7 +464,9 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
             <Field label={tr('Dettagli penali')}>
               <Input disabled={ctForm.hasPenalties !== '1'} placeholder={tr('Es. importo o vincolo mesi')} value={ctForm.penaltiesNotes} onChange={(e) => setCtForm({ ...ctForm, penaltiesNotes: e.target.value })} />
             </Field>
-            <Field label={tr('Durata (mesi)')}><Input type="number" placeholder={EXAMPLE.durata} value={ctForm.durationMonths} onChange={(e) => setCtForm({ ...ctForm, durationMonths: e.target.value ? Number(e.target.value) : '' })} /></Field>
+            <Field label={<>{tr('Durata (mesi)')}<ValidationBadge value={String(ctForm.durationMonths ?? '')} isValid={!ctForm.durationMonths || Number(ctForm.durationMonths) > 0} /></>}>
+              <Input type="number" placeholder={EXAMPLE.durata} value={ctForm.durationMonths} onChange={(e) => setCtForm({ ...ctForm, durationMonths: e.target.value ? Number(e.target.value) : '' })} className={fieldToneClass(String(ctForm.durationMonths ?? ''), !ctForm.durationMonths || Number(ctForm.durationMonths) > 0)} />
+            </Field>
             <Field label={tr('Data firma')}><Input type="date" value={ctForm.signDate} onChange={(e) => setCtForm({ ...ctForm, signDate: e.target.value })} /></Field>
             <ContactFields value={ctForm} onChange={(v) => setCtForm({ ...ctForm, ...v })} />
             <WithdrawalNote className="col-span-2" clientType={client.clientType} contract={{ ...ctForm, status: ctForm.status || 'BOZZA' }} />

@@ -1,37 +1,19 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { CheckCircle2, Download, Eye, FileText, Image as ImageIcon, Paperclip, Trash2, Upload } from 'lucide-react';
+import { MEDIA_CATEGORIES as RAW_MEDIA_CATEGORIES } from '@shared/media-naming';
 import { api } from '../../api/client';
 import { useConfirm } from '../ui/ConfirmDialog';
 import { FilePreview, isImageName, isPdfName } from './FilePreview';
-import { Button, IconButton, Select, useToast } from '../ui';
+import { ClassifyUploadModal } from './ClassifyUploadModal';
+import { AttachmentValidationBadge } from '../records/ValidationBadge';
+import { Button, IconButton, useToast } from '../ui';
 import { useDownload } from './useDownload';
 import { tr } from '../../i18n';
 
 type Row = Record<string, any>;
 
 /** Categorie degli allegati (valore salvato → nome mostrato). */
-export const MEDIA_CATEGORIES = [
-  { value: 'CI_FRONTE_RETRO', label: tr('Carta d\'identità') },
-  { value: 'PATENTE', label: tr('Patente') },
-  { value: 'PASSAPORTO', label: tr('Passaporto') },
-  { value: 'PERMESSO_SOGGIORNO', label: tr('Permesso di soggiorno') },
-  { value: 'TESSERA_SANITARIA', label: tr('Tessera sanitaria') },
-  { value: 'VISURA_CAMERALE', label: tr('Visura camerale') },
-  { value: 'BOLLETTA_LUCE', label: tr('Bolletta luce') },
-  { value: 'BOLLETTA_GAS', label: tr('Bolletta gas') },
-  { value: 'SCHEDA_SINTETICA', label: tr('Scheda sintetica') },
-  { value: 'PDA_FIRMATA', label: tr('Contratto firmato') },
-  { value: 'PRIVACY_FIRMATA', label: tr('Privacy firmata') },
-  { value: 'PDA_PRECOMPILATA', label: tr('PDA da firmare') },
-  { value: 'CTE_PRECOMPILATA', label: tr('CTE da firmare') },
-  { value: 'CTE_FIRMATA', label: tr('CTE firmata') },
-  { value: 'CTE_RINNOVO_PMU', label: tr('CTE / rinnovo') },
-  { value: 'DOC_INTESTATARIO_CC', label: tr('Documento intestatario C/C diverso') },
-  { value: 'MODULO_IVA_ACCISE', label: tr('Modulo IVA / accise') },
-  { value: 'DELEGA_TITOLO_IMMOBILE', label: tr('Delega / titolo immobile') },
-  { value: 'MODULO_UNIVERSALE_PDF', label: tr('Scheda raccolta dati') },
-  { value: 'ALTRO', label: tr('Altro') }
-];
+export const MEDIA_CATEGORIES = RAW_MEDIA_CATEGORIES.map((c) => ({ value: c.value, label: tr(c.label) }));
 export const categoryLabel = (v: string) => MEDIA_CATEGORIES.find((c) => c.value === v)?.label || v;
 
 /** Documenti d'identità: compaiono accanto ai dati del documento in Anagrafica. */
@@ -92,16 +74,34 @@ export function useRemoveMedia(onChanged: () => Promise<void> | void): (m: Row, 
 
 /**
  * Allegati accanto ai dati a cui si riferiscono (Fase 33): documento d'identità accanto ai suoi campi,
- * bollette accanto all'utenza, contratto firmato accanto alla pratica. Elenco breve, "Carica" ed "Elimina".
+ * bollette accanto all'utenza, contratto firmato accanto alla pratica.
+ * Il caricamento apre la classificazione obbligatoria + testo libero opzionale prima dell'archiviazione.
  */
-export function AttachmentBox({ clientId, items, title, uploadCategory, otherCategories, supplyPointId, contractId, linkedTo, onChanged, compact }: {
+export function AttachmentBox({
+  clientId,
+  items,
+  title,
+  uploadCategory,
+  otherCategories,
+  allowedCategories,
+  supplyPointId,
+  contractId,
+  linkedTo,
+  onChanged,
+  compact,
+  required = false,
+  requiredReason,
+  satisfied
+}: {
   clientId: number;
   items: Row[];
   title: string;
-  /** Categoria con cui salvare i file caricati da qui */
+  /** Categoria pre-suggerita nel modale di classificazione */
   uploadCategory: string;
-  /** Altre categorie che si caricano da qui: nella versione in riga un elenco le fa scegliere, con `uploadCategory` già scelta */
+  /** Altre categorie consentite in questo riquadro */
   otherCategories?: string[];
+  /** Elenco esplicito delle categorie consentite nel menu a tendina del modale */
+  allowedCategories?: readonly string[];
   supplyPointId?: number | null;
   contractId?: number | null;
   /** Nome della fornitura o della pratica di questo elenco, per la conferma di eliminazione */
@@ -109,49 +109,28 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, otherCat
   onChanged: () => Promise<void> | void;
   /** Versione in riga (tabelle): solo icone */
   compact?: boolean;
+  /** Vero se l'allegato è obbligatorio in questo contesto */
+  required?: boolean;
+  /** Spiegazione sintetica del perché l'allegato è obbligatorio */
+  requiredReason?: string;
+  /** Override per considerare soddisfatto l'obbligo (es. privacy soddisfatta anche da contratto firmato) */
+  satisfied?: boolean;
 }) {
   const toast = useToast();
   const download = useDownload();
   const removeMedia = useRemoveMedia(onChanged);
-  const input = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<Row | null>(null);
-  const [category, setCategory] = useState(uploadCategory);
+  const [uploadOpen, setUploadOpen] = useState(false);
   const sorted = [...items].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
-
-  const upload = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
-    const count = files.length;
-    setBusy(true);
-    try {
-      const fd = new FormData();
-      fd.append('clientId', String(clientId));
-      fd.append('category', category);
-      if (supplyPointId) fd.append('supplyPointId', String(supplyPointId));
-      if (contractId) fd.append('contractId', String(contractId));
-      Array.from(files).forEach((f) => fd.append('files', f));
-      await api('/api/media/upload', { method: 'POST', body: fd });
-      // Il caricamento dopo riparte dalla categoria di sempre
-      setCategory(uploadCategory);
-      toast.success(count === 1 ? tr('Allegato caricato.') : tr('{{n}} allegati caricati.', { n: count }));
-      await onChanged();
-    } catch (e) {
-      toast.error(tr('Allegato non caricato: {{message}}', { message: (e as Error).message }));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const present = satisfied !== undefined ? satisfied : sorted.length > 0;
+  const missingRequired = required && !present;
+  const modalAllowed = allowedCategories || (otherCategories ? [uploadCategory, ...otherCategories] : undefined);
 
   const remove = (m: Row) => removeMedia(m, [
     ...(linkedTo ? [linkedTo] : []),
     ...(m.supplyPointId && !supplyPointId ? [tr('una fornitura')] : []),
     ...(m.contractId && !contractId ? [tr('una pratica')] : [])
   ]);
-
-  const picker = (
-    <input ref={input} type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.bmp" className="sr-only" tabIndex={-1} aria-hidden="true"
-      onChange={(e) => { void upload(e.target.files); e.target.value = ''; }} />
-  );
 
   const markSigned = async (m: Row) => {
     try {
@@ -165,7 +144,6 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, otherCat
   const canMarkSigned = (m: Row) => m.category === 'PDA_PRECOMPILATA' || m.category === 'CTE_PRECOMPILATA';
 
   if (compact) {
-    const uploadTitle = otherCategories ? categoryLabel(category).toLowerCase() : title;
     return (
       <span className="inline-flex flex-wrap items-center gap-1">
         {sorted.map((m) => (
@@ -186,32 +164,65 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, otherCat
             </button>
           </span>
         ))}
-        {otherCategories && (
-          <Select aria-label={tr('Documento da caricare')} value={category} onChange={(e) => setCategory(e.target.value)} className="w-auto max-w-40 py-0.5 text-xs">
-            {[uploadCategory, ...otherCategories].map((c) => <option key={c} value={c}>{categoryLabel(c)}</option>)}
-          </Select>
+        {missingRequired && (
+          <AttachmentValidationBadge present={false} required missingText={requiredReason || tr('Obbligatorio mancante')} />
         )}
-        <button type="button" disabled={busy} onClick={() => input.current?.click()} title={tr('Carica: {{title}}', { title: uploadTitle })} aria-label={tr('Carica: {{title}}', { title: uploadTitle })}
-          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-dashed border-field text-muted hover:text-brand hover:border-sky-400 cursor-pointer">
+        <button type="button" onClick={() => setUploadOpen(true)} title={tr('Carica: {{title}}', { title })} aria-label={tr('Carica: {{title}}', { title })}
+          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-dashed cursor-pointer ${
+            missingRequired
+              ? 'border-rose-400 bg-rose-50 text-rose-800 hover:bg-rose-100'
+              : 'border-field text-muted hover:text-brand hover:border-sky-400'
+          }`}>
           <Upload className="w-3.5 h-3.5" aria-hidden="true" />{sorted.length === 0 && tr(' Carica')}
         </button>
-        {picker}
+        {uploadOpen && (
+          <ClassifyUploadModal
+            mode="upload"
+            clientId={clientId}
+            title={tr('Carica: {{title}}', { title })}
+            defaultCategory={uploadCategory}
+            allowedCategories={modalAllowed}
+            supplyPointId={supplyPointId}
+            contractId={contractId}
+            onDone={onChanged}
+            onClose={() => setUploadOpen(false)}
+          />
+        )}
         {preview && <MediaPreview item={preview} onChanged={onChanged} onClose={() => setPreview(null)} />}
       </span>
     );
   }
 
   return (
-    <div className="rounded-md border border-line bg-head p-3 text-xs space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-semibold text-slate-700 inline-flex items-center gap-1"><Paperclip className="w-3.5 h-3.5" aria-hidden="true" /> {title}</span>
-        <Button disabled={busy} onClick={() => input.current?.click()} variant="secondary" size="xs">
-          <Upload className="w-3.5 h-3.5" aria-hidden="true" /> {busy ? tr('Caricamento…') : tr('Carica')}
+    <div className={`rounded-md border p-3 text-xs space-y-2 ${
+      missingRequired
+        ? 'border-rose-400 bg-rose-50/40'
+        : present && required
+          ? 'border-emerald-300 bg-emerald-50/20'
+          : 'border-line bg-head'
+    }`}>
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <span className="font-semibold text-slate-700 inline-flex items-center gap-1">
+          <Paperclip className="w-3.5 h-3.5" aria-hidden="true" /> {title}
+        </span>
+        <Button onClick={() => setUploadOpen(true)} variant="secondary" size="xs">
+          <Upload className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Carica')}
         </Button>
-        {picker}
       </div>
+      {(required || present) && (
+        <div>
+          <AttachmentValidationBadge
+            present={present}
+            required={required}
+            missingText={requiredReason || tr('Allegato obbligatorio mancante')}
+            presentText={tr('Allegato presente')}
+          />
+        </div>
+      )}
       {sorted.length === 0 ? (
-        <p className="text-muted">{tr('Nessun file.')}</p>
+        <p className={missingRequired ? 'text-rose-700 font-medium' : 'text-muted'}>
+          {missingRequired ? (requiredReason || tr('Nessun file: allegato obbligatorio.')) : tr('Nessun file.')}
+        </p>
       ) : (
         <ul className="space-y-1">
           {sorted.map((m) => (
@@ -229,6 +240,19 @@ export function AttachmentBox({ clientId, items, title, uploadCategory, otherCat
             </li>
           ))}
         </ul>
+      )}
+      {uploadOpen && (
+        <ClassifyUploadModal
+          mode="upload"
+          clientId={clientId}
+          title={tr('Carica: {{title}}', { title })}
+          defaultCategory={uploadCategory}
+          allowedCategories={modalAllowed}
+          supplyPointId={supplyPointId}
+          contractId={contractId}
+          onDone={onChanged}
+          onClose={() => setUploadOpen(false)}
+        />
       )}
       {preview && <MediaPreview item={preview} onChanged={onChanged} onClose={() => setPreview(null)} />}
     </div>

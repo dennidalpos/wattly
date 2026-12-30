@@ -9,11 +9,17 @@ import { api, ApiError, can } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useAgentView } from '../context/AgentViewContext';
 import { missingClient, type MissingKey } from '@shared/missing-data';
-import { validateCF, validateIBAN, validatePIVA } from '@shared/validators';
+import {
+  cfMismatches, distributorFromPod, validateCAPForProv, validateCF, validateEmail,
+  validateIBAN, validatePDR, validatePEC, validatePhone, validatePIVA, validatePOD,
+  validateProv, validateRemi
+} from '@shared/validators';
 import { missingLabels, useConfirmMissing } from '../components/records/useConfirmMissing';
+import { fieldToneClass, ValidationBadge } from '../components/records/ValidationBadge';
+import { DocumentClassifyFields } from '../components/files/ClassifyUploadModal';
 import { Notice, Button, Field, fieldErrorClass, IconButton, Input, Select, useAllowLeave, useToast, useUnsavedChanges, CardHeader, PageHeader, cardClass } from '../components/ui';
 import { EXAMPLE } from '../lib/examples';
-import { categoryLabel, ID_DOC_CATEGORY_OF } from '../components/files/Attachments';
+import { ID_DOC_CATEGORY_OF } from '../components/files/Attachments';
 import { tr } from '../i18n';
 
 interface SpDraft {
@@ -96,8 +102,9 @@ export function NewClientFromDocPage() {
   const [client, setClient] = useState<Record<string, string>>(EMPTY_CLIENT);
   const [conf, setConf] = useState<Record<string, number>>({});
   const [sps, setSps] = useState<SpDraft[]>([]);
-  /** Risposta a "Che documento è?", chiesta solo se il documento non è riconosciuto. */
+  /** Classificazione obbligatoria scelta prima di importare il documento + testo opzionale per rinomina standard. */
   const [docType, setDocType] = useState('');
+  const [customLabel, setCustomLabel] = useState('');
   const [agents, setAgents] = useState<Array<{ id: number; fullName: string; role: string }>>([]);
   const [agentId, setAgentId] = useState('');
   const [busy, setBusy] = useState(false);
@@ -152,12 +159,16 @@ export function NewClientFromDocPage() {
   useEffect(() => () => reading.current?.abort(), []);
 
   const onFile = async (f: File | null) => {
+    if (f && !docType) {
+      setErr(tr('Scegli prima il tipo di documento dal menu a tendina.'));
+      setErrField('category');
+      return;
+    }
     reading.current?.abort();
     reading.current = null;
     setErr('');
     setRes(null);
     setProgress(null);
-    setDocType('');
     setDupId(null);
     setErrField('');
     setFile(f);
@@ -206,20 +217,33 @@ export function NewClientFromDocPage() {
     const cf = isPrivate ? validateCF(rawCf) : (rawCf.length === 11 ? validatePIVA(rawCf) : validateCF(rawCf));
     const piva = validatePIVA(client.partitaIva);
     const iban = validateIBAN(client.iban);
-    return { cf: !rawCf || cf.ok, piva: piva.empty || piva.ok, iban: iban.empty || iban.ok };
+    const email = validateEmail(client.email);
+    const pec = validatePEC(client.pec);
+    const phone = validatePhone(client.cellulare);
+    const cap = validateCAPForProv(client.residenzaCap, client.residenzaProv);
+    const prov = validateProv(client.residenzaProv);
+    const birthProv = validateProv(client.birthProv);
+    return {
+      cf: !rawCf || cf.ok,
+      piva: piva.empty || piva.ok,
+      iban: iban.empty || iban.ok,
+      ibanReason: iban.reason,
+      email,
+      pec,
+      phone,
+      cap,
+      prov,
+      birthProv,
+      mismatch: isPrivate ? cfMismatches(rawCf, client) : []
+    };
   }, [client]);
 
   const isPriv = client.clientType === 'PRIVATE';
-  /** Categoria con cui si archivia un documento d'identità riconosciuto */
-  const idCategory = () => ID_DOC_CATEGORY_OF[client.docTipo] || 'CI_FRONTE_RETRO';
-
-  // Documento non riconosciuto (o illeggibile): che cos'è lo dice chi lo carica, non si indovina
-  const kind = res?.analysis?.docKind;
-  const unknownDoc = !!res && !!file && kind !== 'BOLLETTA' && kind !== 'CARTA_IDENTITA';
-  const chosenCategory = () => (docType === 'BOLLETTA' ? billCategory(sps.filter(hasData)) : docType);
+  /** Categoria con cui si archivia il documento (obbligatoria dal menu a tendina). */
+  const effectiveCategory = () => docType || (res?.analysis?.docKind === 'CARTA_IDENTITA' ? (ID_DOC_CATEGORY_OF[client.docTipo] || 'CI_FRONTE_RETRO') : billCategory(sps.filter(hasData)));
   const askDocType = () => {
-    if (!unknownDoc || docType) return false;
-    setErr(tr('Scegliere che documento è'));
+    if (!file || docType) return false;
+    setErr(tr('Scegliere prima il tipo di documento dal menu a tendina.'));
     setErrField('category');
     return true;
   };
@@ -237,10 +261,12 @@ export function NewClientFromDocPage() {
     setBusy(true);
     try {
       const fd = new FormData();
-      if (file) fd.append('file', file);
-      // Un documento d'identità si archivia come tale, anche con forniture scritte a mano
-      if (kind === 'CARTA_IDENTITA') fd.append('category', idCategory());
-      else if (unknownDoc) fd.append('category', chosenCategory());
+      if (file) {
+        fd.append('file', file);
+        fd.append('category', effectiveCategory());
+        fd.append('customLabel', customLabel);
+        fd.append('renameStandard', '1');
+      }
       const body: Record<string, string> = {};
       for (const [k, v] of Object.entries(client)) if (v !== '') body[k] = v;
       if (!isPriv) { delete body.cognome; delete body.nome; }
@@ -266,8 +292,9 @@ export function NewClientFromDocPage() {
     try {
       const fd = new FormData();
       fd.append('clientId', String(clientId));
-      // Un documento d'identità non è una bolletta
-      fd.append('category', kind === 'CARTA_IDENTITA' ? idCategory() : unknownDoc ? chosenCategory() : billCategory(sps.filter((s) => s.code)));
+      fd.append('category', effectiveCategory());
+      fd.append('customLabel', customLabel);
+      fd.append('renameStandard', '1');
       fd.append('files', file);
       await api('/api/media/upload', { method: 'POST', body: fd });
       toast.success(tr('Documento allegato alla scheda esistente.'));
@@ -280,20 +307,27 @@ export function NewClientFromDocPage() {
     }
   };
 
-  const inp = (k: string, label: string, opts: { bad?: boolean; type?: string; w?: string; ex?: string } = {}) => (
-    <Field className={opts.w || ''} error={errField === k && err} label={<>{label}
-        {conf[k] !== undefined && client[k] && <span className={`ml-1 text-xs font-medium ${conf[k] >= 85 ? 'text-emerald-700' : 'text-amber-700'}`}>{tr('letto')}</span>}
+  const inp = (k: string, label: string, opts: { bad?: boolean; ok?: boolean; required?: boolean; invalidText?: string; type?: string; w?: string; ex?: string } = {}) => {
+    const val = client[k] || '';
+    const isValid = opts.bad !== undefined ? !opts.bad : (opts.ok ?? true);
+    const hasBadge = opts.bad !== undefined || opts.ok !== undefined || opts.required;
+    return (
+      <Field className={opts.w || ''} error={errField === k && err} label={<>
+        {label}
+        {hasBadge && <ValidationBadge value={val} isValid={isValid} required={opts.required} invalidText={opts.invalidText} />}
+        {conf[k] !== undefined && val && <span className={`ml-1 text-xs font-medium ${conf[k] >= 85 ? 'text-emerald-700' : 'text-amber-700'}`}>{tr('letto')}</span>}
       </>}>
-      <Input
-        type={opts.type || 'text'}
-        placeholder={opts.ex}
-        value={client[k] || ''}
-        onChange={(e) => setC(k, e.target.value)}
-        className={opts.bad || errField === k ? fieldErrorClass : conf[k] !== undefined && client[k] ? 'border-emerald-300 bg-emerald-50/40' : ''}
-        aria-invalid={opts.bad || errField === k || undefined}
-      />
-    </Field>
-  );
+        <Input
+          type={opts.type || 'text'}
+          placeholder={opts.ex}
+          value={val}
+          onChange={(e) => setC(k, e.target.value)}
+          className={errField === k ? fieldErrorClass : hasBadge ? fieldToneClass(val, isValid, { required: opts.required }) : (conf[k] !== undefined && val ? 'border-emerald-300 bg-emerald-50/40' : '')}
+          aria-invalid={opts.bad || errField === k || undefined}
+        />
+      </Field>
+    );
+  };
 
   const spInp = (i: number, k: keyof SpDraft, label: string, w = '', ex?: string) => (
     <Field className={w} label={label}>
@@ -317,11 +351,40 @@ export function NewClientFromDocPage() {
         <PageHeader title={tr('Nuovo cliente da bolletta')} info={tr('I dati letti dal documento riempiono il modulo: controllali e salva. Con foto e scansioni qualche carattere può essere sbagliato.')} />
       </div>
 
-      <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-lg border-2 border-dashed border-brand bg-white hover:bg-sky-50 cursor-pointer">
-        {busy && !res ? <Loader2 className="w-6 h-6 text-sky-700 animate-spin" /> : <FileUp className="w-6 h-6 text-sky-700" />}
-        <span className="font-semibold text-brand-strong">{file ? file.name : tr('Scegli la bolletta (PDF) o la foto del documento')}</span>
-        <span className="text-muted" aria-live="polite">{busy && !res ? progressText(progress) : tr('PDF, JPG, PNG, HEIC, BMP fino a 25 MB')}</span>
-        <input type="file" accept=".pdf,.jpg,.jpeg,.png,.heic,.bmp,.webp" className="hidden" onChange={(e) => onFile(e.target.files?.[0] || null)} />
+      <div className={`${cardClass} p-4`}>
+        <DocumentClassifyFields
+          category={docType}
+          onCategoryChange={(v) => { setDocType(v); if (errField === 'category') { setErrField(''); setErr(''); } }}
+          customLabel={customLabel}
+          onCustomLabelChange={setCustomLabel}
+          sampleFilename={file?.name || 'documento.pdf'}
+          errorText={errField === 'category' && err}
+          compact
+        />
+      </div>
+
+      <label
+        className={`flex flex-col items-center justify-center gap-2 p-6 rounded-lg border-2 border-dashed ${
+          docType
+            ? 'border-brand bg-white hover:bg-sky-50 cursor-pointer'
+            : 'border-slate-300 bg-slate-100 text-muted cursor-not-allowed'
+        }`}
+        onClick={(e) => {
+          if (!docType) {
+            e.preventDefault();
+            setErr(tr('Scegli prima il tipo di documento dal menu a tendina.'));
+            setErrField('category');
+          }
+        }}
+      >
+        {busy && !res ? <Loader2 className="w-6 h-6 text-sky-700 animate-spin" /> : <FileUp className={`w-6 h-6 ${docType ? 'text-sky-700' : 'text-muted'}`} />}
+        <span className={`font-semibold ${docType ? 'text-brand-strong' : 'text-slate-600'}`}>{file ? file.name : tr('Scegli la bolletta (PDF) o la foto del documento')}</span>
+        <span className="text-muted" aria-live="polite">
+          {!docType
+            ? tr('Seleziona prima il tipo di documento qui sopra per abilitare l\'importazione.')
+            : busy && !res ? progressText(progress) : tr('PDF, JPG, PNG, HEIC, BMP fino a 25 MB')}
+        </span>
+        <input type="file" disabled={!docType} accept=".pdf,.jpg,.jpeg,.png,.heic,.bmp,.webp" className="hidden" onChange={(e) => onFile(e.target.files?.[0] || null)} />
       </label>
 
       {err && (
@@ -373,19 +436,6 @@ export function NewClientFromDocPage() {
               </Notice>
             )}
 
-            {unknownDoc && (
-              <div className={`${cardClass} p-4`}>
-                <Field label={tr('Che documento è?')} error={errField === 'category' && err}>
-                  <Select value={docType} onChange={(e) => { setDocType(e.target.value); if (errField === 'category') { setErrField(''); setErr(''); } }} className={errField === 'category' ? fieldErrorClass : ''}>
-                    <option value="">{tr('Scegli…')}</option>
-                    <option value="BOLLETTA">{tr('Bolletta')}</option>
-                    {['CI_FRONTE_RETRO', 'PATENTE', 'PASSAPORTO', 'TESSERA_SANITARIA'].map((v) => <option key={v} value={v}>{categoryLabel(v)}</option>)}
-                    <option value="ALTRO">{tr('Altro documento')}</option>
-                  </Select>
-                </Field>
-              </div>
-            )}
-
             <div className={cardClass}>
               <CardHeader
                 title={tr('Anagrafica')}
@@ -401,35 +451,38 @@ export function NewClientFromDocPage() {
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                   {isPriv ? (
                     <>
-                      {inp('cognome', tr('Cognome'), { ex: EXAMPLE.cognome, w: 'col-span-2' })}
-                      {inp('nome', tr('Nome'), { ex: EXAMPLE.nome, w: 'col-span-2' })}
+                      {inp('cognome', tr('Cognome'), { ex: EXAMPLE.cognome, required: true, w: 'col-span-2' })}
+                      {inp('nome', tr('Nome'), { ex: EXAMPLE.nome, required: true, w: 'col-span-2' })}
                     </>
                   ) : (
-                    inp('ragioneSociale', tr('Ragione sociale'), { ex: EXAMPLE.ragioneSociale, w: 'col-span-2 md:col-span-4' })
+                    inp('ragioneSociale', tr('Ragione sociale'), { ex: EXAMPLE.ragioneSociale, required: true, w: 'col-span-2 md:col-span-4' })
                   )}
                   {inp('codiceFiscale', tr('Codice fiscale'), { ex: EXAMPLE.codiceFiscale, bad: !checks.cf, w: 'col-span-2' })}
                   {inp('partitaIva', tr('Partita IVA'), { ex: EXAMPLE.partitaIva, bad: !checks.piva, w: 'col-span-2' })}
                   {isPriv && (
                     <>
-                      {inp('sesso', tr('Sesso (M/F)'), { ex: EXAMPLE.sesso })}
+                      {inp('sesso', tr('Sesso (M/F)'), { ex: EXAMPLE.sesso, ok: !client.sesso || ['M', 'F'].includes(client.sesso.toUpperCase()) })}
                       {inp('birthDate', tr('Data di nascita'), { type: 'date' })}
                       {inp('birthPlace', tr('Luogo di nascita'), { ex: EXAMPLE.comune })}
-                      {inp('birthProv', tr('Prov.'), { ex: EXAMPLE.provincia })}
+                      {inp('birthProv', tr('Prov.'), { ex: EXAMPLE.provincia, ok: checks.birthProv })}
                     </>
                   )}
-                  {inp('email', tr('Email'), { ex: EXAMPLE.email, w: 'col-span-2' })}
-                  {inp('cellulare', tr('Cellulare'), { ex: EXAMPLE.cellulare })}
-                  {inp('pec', 'PEC', { ex: EXAMPLE.pec })}
-                  {inp('iban', 'IBAN', { ex: EXAMPLE.iban, bad: !checks.iban, w: 'col-span-2 md:col-span-4' })}
+                  {inp('email', tr('Email'), { ex: EXAMPLE.email, ok: checks.email, w: 'col-span-2' })}
+                  {inp('cellulare', tr('Cellulare'), { ex: EXAMPLE.cellulare, ok: checks.phone })}
+                  {inp('pec', 'PEC', { ex: EXAMPLE.pec, ok: checks.pec, invalidText: tr('PEC non valida') })}
+                  {inp('iban', 'IBAN', { ex: EXAMPLE.iban, bad: !checks.iban, invalidText: checks.ibanReason === 'cin' ? tr('CIN IBAN errato') : tr('IBAN non valido'), w: 'col-span-2 md:col-span-4' })}
                   <Field className="col-span-2 md:col-span-4" label={tr('Residenza: via')}>
                     <AddressSearch placeholder={EXAMPLE.via} value={{ via: client.residenzaVia, civico: client.residenzaCiv, cap: client.residenzaCap, comune: client.residenzaComune, provincia: client.residenzaProv }} onVia={(v) => setC('residenzaVia', v)}
                       onPick={(a) => setClient((p) => ({ ...p, residenzaVia: a.via, residenzaCiv: a.civico, residenzaCap: a.cap, residenzaComune: a.comune, residenzaProv: a.provincia }))} />
                   </Field>
                   {inp('residenzaCiv', tr('Civico'), { ex: EXAMPLE.civico })}
-                  {inp('residenzaCap', 'CAP', { ex: EXAMPLE.cap })}
+                  {inp('residenzaCap', 'CAP', { ex: EXAMPLE.cap, ok: checks.cap, invalidText: tr('CAP non coerente') })}
                   {inp('residenzaComune', tr('Comune'), { ex: EXAMPLE.comune, w: 'col-span-2 md:col-span-3' })}
-                  {inp('residenzaProv', tr('Prov.'), { ex: EXAMPLE.provincia })}
+                  {inp('residenzaProv', tr('Prov.'), { ex: EXAMPLE.provincia, ok: checks.prov })}
                 </div>
+                {checks.mismatch.length > 0 && (
+                  <p role="status" className="text-rose-700 font-medium">{tr('Attenzione: il codice fiscale non corrisponde a {{list}}.', { list: checks.mismatch.join(', ') })}</p>
+                )}
                 {conf.residenzaVia !== undefined && (
                   <p className="text-xs text-muted">{tr('Residenza presa dal recapito della bolletta: verificala con il cliente.')}</p>
                 )}
@@ -447,11 +500,20 @@ export function NewClientFromDocPage() {
                 {sps.map((s, i) => (
                   <div key={i} className="border border-line rounded-md p-3 space-y-2">
                     <div className="flex flex-wrap items-center gap-2 md:flex-nowrap">
+                      <span className="font-mono text-[11px] text-muted tabular-nums">#{i + 1}</span>
                       <Select aria-label={tr('Fornitura {{n}}: luce o gas', { n: i + 1 })} value={s.commodity} onChange={(e) => setSp(i, 'commodity', e.target.value)} className="w-auto font-semibold">
                         <option value="LUCE">{tr('Luce (POD)')}</option>
                         <option value="GAS">{tr('Gas (PDR)')}</option>
                       </Select>
-                      <Input aria-label={tr('Fornitura {{n}}: codice', { n: i + 1 })} value={s.code} onChange={(e) => setSp(i, 'code', e.target.value.toUpperCase())} placeholder={s.commodity === 'LUCE' ? EXAMPLE.pod : EXAMPLE.pdr} className="order-last font-mono md:order-none md:min-w-0 md:flex-1" />
+                      <div className="order-last md:order-none md:min-w-0 md:flex-1 flex items-center gap-1.5">
+                        <Input aria-label={tr('Fornitura {{n}}: codice', { n: i + 1 })} value={s.code} onChange={(e) => setSp(i, 'code', e.target.value.toUpperCase())} placeholder={s.commodity === 'LUCE' ? EXAMPLE.pod : EXAMPLE.pdr} className={`font-mono flex-1 ${fieldToneClass(s.code, s.commodity === 'LUCE' ? validatePOD(s.code) : validatePDR(s.code))}`} />
+                        <ValidationBadge
+                          value={s.code}
+                          isValid={s.commodity === 'LUCE' ? validatePOD(s.code) : validatePDR(s.code)}
+                          validText={s.commodity === 'LUCE' && distributorFromPod(s.code) ? tr('Valido · {{d}}', { d: distributorFromPod(s.code)! }) : tr('Valido')}
+                          invalidText={s.commodity === 'LUCE' ? tr('POD errato') : tr('PDR errato')}
+                        />
+                      </div>
                       <IconButton onClick={() => setSps((p) => p.filter((_, j) => j !== i))} danger label={tr('Rimuovi')} className="ml-auto md:ml-0"><Trash2 className="w-4 h-4" /></IconButton>
                     </div>
                     <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
@@ -459,8 +521,12 @@ export function NewClientFromDocPage() {
                         <AddressSearch placeholder={EXAMPLE.via} value={s} onVia={(v) => setSp(i, 'via', v)} onPick={(a) => setSps((p) => p.map((x, j) => (j === i ? { ...x, ...a } : x)))} />
                       </Field>
                       {spInp(i, 'civico', tr('Civico'), '', EXAMPLE.civico)}
-                      {spInp(i, 'cap', 'CAP', '', EXAMPLE.cap)}
-                      {spInp(i, 'provincia', tr('Prov.'), '', EXAMPLE.provincia)}
+                      <Field label={<>CAP<ValidationBadge value={s.cap} isValid={validateCAPForProv(s.cap, s.provincia)} /></>}>
+                        <Input placeholder={EXAMPLE.cap} maxLength={5} value={s.cap} onChange={(e) => setSp(i, 'cap', e.target.value)} className={fieldToneClass(s.cap, validateCAPForProv(s.cap, s.provincia))} />
+                      </Field>
+                      <Field label={<>{tr('Prov.')}<ValidationBadge value={s.provincia} isValid={validateProv(s.provincia)} /></>}>
+                        <Input placeholder={EXAMPLE.provincia} maxLength={2} value={s.provincia} onChange={(e) => setSp(i, 'provincia', e.target.value.toUpperCase())} className={`uppercase ${fieldToneClass(s.provincia, validateProv(s.provincia))}`} />
+                      </Field>
                       {spInp(i, 'comune', tr('Comune'), 'col-span-2 md:col-span-3', EXAMPLE.comune)}
                       {spInp(i, 'fornitoreAttuale', tr('Fornitore attuale'), 'col-span-2 md:col-span-3', EXAMPLE.fornitore)}
                       <Field className="col-span-2 md:col-span-3" label={tr('Distributore')}>
@@ -470,7 +536,11 @@ export function NewClientFromDocPage() {
                           onChange={(v) => setSp(i, 'distributore', v)}
                         />
                       </Field>
-                      {s.commodity === 'LUCE' ? spInp(i, 'potenzaImpegnataKw', tr('Potenza kW'), '', EXAMPLE.potenza) : spInp(i, 'gasRemi', 'REMI', '', EXAMPLE.remi)}
+                      {s.commodity === 'LUCE' ? spInp(i, 'potenzaImpegnataKw', tr('Potenza kW'), '', EXAMPLE.potenza) : (
+                        <Field label={<>REMI<ValidationBadge value={s.gasRemi} isValid={validateRemi(s.gasRemi)} /></>}>
+                          <Input placeholder={EXAMPLE.remi} value={s.gasRemi} onChange={(e) => setSp(i, 'gasRemi', e.target.value.toUpperCase())} className={`font-mono ${fieldToneClass(s.gasRemi, validateRemi(s.gasRemi))}`} />
+                        </Field>
+                      )}
                       {spInp(i, 'consumoAnnuo', s.commodity === 'LUCE' ? tr('Consumo kWh/anno') : tr('Consumo Smc/anno'), '', s.commodity === 'LUCE' ? EXAMPLE.consumoLuce : EXAMPLE.consumoGas)}
                       {s.commodity === 'GAS' && spInp(i, 'gasMatricola', tr('Matricola'), 'col-span-2', EXAMPLE.matricola)}
                       {s.commodity === 'GAS' && spInp(i, 'gasClasseCalibro', tr('Classe'), '', EXAMPLE.classe)}
