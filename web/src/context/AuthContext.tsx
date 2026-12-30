@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { api, dataRestored, PASSWORD_CHANGE_EVENT, type UserInfo } from '../api/client';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { api, dataRestored, LOCK_EVENT, PASSWORD_CHANGE_EVENT, sessionLocked, setSessionLocked, type UserInfo } from '../api/client';
 import { tr } from '../i18n';
 
 const ROLE_LABEL: Record<string, string> = { agent: tr('Agente'), backoffice: tr('Backoffice'), admin: tr('Amministratore') };
@@ -36,6 +36,8 @@ interface OrgInfo {
 
 interface AuthCtx {
   user: UserInfo | null;
+  /** Nome di chi ha la sessione bloccata per inattività, quando la pagina si apre già bloccata */
+  lockedName: string;
   org: OrgInfo;
   loading: boolean;
   login: (login: string, password: string) => Promise<void>;
@@ -51,6 +53,7 @@ const DEFAULT_ORG: OrgInfo = { orgName: 'Wattly', ownName: '', orgSubtitle: '', 
 
 const AuthContext = createContext<AuthCtx>({
   user: null,
+  lockedName: '',
   org: DEFAULT_ORG,
   loading: true,
   login: async () => {},
@@ -62,6 +65,9 @@ const AuthContext = createContext<AuthCtx>({
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserInfo | null>(null);
+  const [lockedName, setLockedName] = useState('');
+  const here = useRef(user);
+  here.current = user;
   const [org, setOrg] = useState<OrgInfo>(DEFAULT_ORG);
   const [loading, setLoading] = useState(true);
 
@@ -83,18 +89,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refresh = async () => {
     try {
-      const data = await api<{ user: UserInfo }>('/api/auth/me');
+      const data = await api<{ user: UserInfo; locked?: boolean }>('/api/auth/me');
+      setSessionLocked(Boolean(data.locked));
+      if (data.locked) { setLockedName(data.user.fullName); return; }
       setUser(data.user);
+      setLockedName('');
     } catch {
       setUser(null);
+      setLockedName('');
+      setSessionLocked(false);
     }
   };
 
   useEffect(() => {
     // Insieme: senza sapere se manca la prima password comparirebbe per un attimo la pagina di accesso
     void Promise.all([loadOrg(), refresh()]).then(() => setLoading(false));
+    // Pagina aperta già bloccata: dopo lo sblocco, anche da un'altra finestra, si caricano utente e dati
+    const onLock = () => { if (!sessionLocked() && !here.current) void refresh(); };
     window.addEventListener(PASSWORD_CHANGE_EVENT, refresh);
-    return () => window.removeEventListener(PASSWORD_CHANGE_EVENT, refresh);
+    window.addEventListener(LOCK_EVENT, onLock);
+    return () => { window.removeEventListener(PASSWORD_CHANGE_EVENT, refresh); window.removeEventListener(LOCK_EVENT, onLock); };
   }, []);
 
   const login = async (loginName: string, password: string) => {
@@ -102,6 +116,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       method: 'POST',
       body: JSON.stringify({ login: loginName, password })
     });
+    setSessionLocked(false);
     rememberLastLogin(data.user.username || loginName);
     forgetAgentView();
     // Pagina rimasta aperta durante un ripristino: riparte con i dati di adesso, altrimenti non potrebbe salvare
@@ -121,10 +136,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try { sessionStorage.removeItem(START_DONE_KEY); } catch { /* non disponibile */ }
     forgetAgentView();
     setUser(null);
+    setLockedName('');
+    setSessionLocked(false);
   };
 
   return (
-    <AuthContext.Provider value={{ user, org, loading, login, enter, logout, refresh: async () => { await loadOrg(); await refresh(); }, reloadOrg: loadOrg }}>
+    <AuthContext.Provider value={{ user, lockedName, org, loading, login, enter, logout, refresh: async () => { await loadOrg(); await refresh(); }, reloadOrg: loadOrg }}>
       {children}
     </AuthContext.Provider>
   );

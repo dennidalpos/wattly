@@ -12,7 +12,8 @@ import { activeModules } from '../plugins/index.js';
 import { allOff, contentsOf, failureOf, type ModuleContents, moduleRows, programVersion, scanModules, setModuleEnabled } from '../plugins/loader.js';
 import { cancelImport, confirmImport, openModule, previewImport, receiveModule } from '../services/modules/module-import.js';
 import { knownModules, modulesWithData, previewRemoval, removeModule } from '../services/modules/module-remove.js';
-import { exportChoices, type ExportedFile, exportModule, GROUP_IDS } from '../services/modules/module-export.js';
+import { exportChoices, exportModule, GROUP_IDS } from '../services/modules/module-export.js';
+import { work } from '../services/system/jobs.js';
 import { countImport } from '../services/system/long-work.js';
 import { isAdminRole } from '../services/system/permissions.js';
 import { refuseRestart } from '../services/system/restore.js';
@@ -99,20 +100,20 @@ modulesRouter.post('/:id/export', async (req, res, next) => {
   if (filePassword !== filePasswordAgain) throw new HttpError(400, 'Le due password del file non sono uguali', { field: 'filePasswordAgain' });
   if (groups.includes('accesso')) askPassword(req);
 
-  const left = new AbortController();
-  res.once('close', () => { left.abort(); });
-  let file: ExportedFile;
-  try { file = await exportModule(String(req.params.id), req.user!.id, { groups, password: filePassword }, left.signal); } catch (e) {
-    if (left.signal.aborted) return; // pagina chiusa: nessuno a cui rispondere
-    throw e;
-  }
-  if (left.signal.aborted) { await file.remove(); return; }
-  auditNow(req, res, `contenuto=${['programma', ...file.groups].join(',')}&password=${filePassword ? 'si' : 'no'}`);
-  res.setHeader('X-Wattly-Export', JSON.stringify({ missing: file.missing, unreadable: file.unreadable }));
-  // dotfiles: la cartella dati può stare in un percorso con cartelle che iniziano con un punto
-  res.sendFile(file.path, { dotfiles: 'allow', acceptRanges: false, etag: false, lastModified: false, cacheControl: false, headers: { 'Cache-Control': 'no-store', 'Content-Type': 'application/octet-stream', 'Content-Disposition': contentDisposition('attachment', file.name) } }, (err) => {
-    void file.remove();
-    if (err && !res.headersSent) next(err);
+  const id = String(req.params.id);
+  await work(req, res, { kind: 'module-export', about: id, stoppable: true }, async (c) => {
+    const file = await exportModule(id, req.user!.id, { groups, password: filePassword }, c.signal);
+    if (c.signal.aborted) { await file.remove(); throw new HttpError(409, 'Esportazione fermata'); }
+    auditNow(req, res, `contenuto=${['programma', ...file.groups].join(',')}&password=${filePassword ? 'si' : 'no'}`);
+    c.file({ name: file.name, path: file.path, type: 'application/octet-stream', remove: () => file.remove() });
+    return { missing: file.missing, unreadable: file.unreadable };
+  }, (result, file) => {
+    res.setHeader('X-Wattly-Export', JSON.stringify(result));
+    // dotfiles: la cartella dati può stare in un percorso con cartelle che iniziano con un punto
+    res.sendFile(file!.path!, { dotfiles: 'allow', acceptRanges: false, etag: false, lastModified: false, cacheControl: false, headers: { 'Cache-Control': 'no-store', 'Content-Type': 'application/octet-stream', 'Content-Disposition': contentDisposition('attachment', file!.name) } }, (err) => {
+      void file!.remove!();
+      if (err && !res.headersSent) next(err);
+    });
   });
 });
 
@@ -155,7 +156,7 @@ modulesRouter.post('/import', (req, _res, next) => { refuseRestart(); if (!req.i
 
 modulesRouter.post('/import/open', alone, (req: Request, res: Response) => {
   const d = read(openSchema, req.body);
-  return whileOpen(res, (signal) => openModule(req.user!.id, d.code, d.filePassword, signal));
+  return work(req, res, { kind: 'module-open', stoppable: true, holdsRestart: true, resume: { code: d.code } }, (c) => openModule(req.user!.id, d.code, d.filePassword, c.signal));
 });
 
 modulesRouter.post('/import/preview', async (req, res) => {
@@ -165,9 +166,11 @@ modulesRouter.post('/import/preview', async (req, res) => {
 
 modulesRouter.post('/import/confirm', alone, async (req: Request, res: Response) => {
   const d = read(confirmSchema, req.body);
-  const done = await confirmImport(req.user!.id, d.code, d, () => { askPassword(req); });
-  auditNow(req, res, `modulo=${done.module.id}&versione=${done.module.version}&contenuto=${['programma', ...done.choices.groups].join(',')}&scelta=${done.choices.keep === 'mine' ? 'miei' : 'file'}`);
-  res.json(done);
+  await work(req, res, { kind: 'module-import', holdsRestart: true, resume: { code: d.code } }, async () => {
+    const done = await confirmImport(req.user!.id, d.code, d, () => { askPassword(req); });
+    auditNow(req, res, `modulo=${done.module.id}&versione=${done.module.version}&contenuto=${['programma', ...done.choices.groups].join(',')}&scelta=${done.choices.keep === 'mine' ? 'miei' : 'file'}`);
+    return done;
+  });
 });
 
 modulesRouter.post('/import/cancel', async (req, res) => {
@@ -187,7 +190,9 @@ modulesRouter.get('/:id/removal', removal, (req: Request, res: Response) => { re
 
 modulesRouter.delete('/:id', removal, alone, async (req: Request, res: Response) => {
   const d = read(z.object({ check: z.string().max(100) }), req.body);
-  const done = await removeModule(String(req.params.id), d.check, () => { askPassword(req); });
-  auditNow(req, res, `versione=${done.module.version}&eliminati=${Object.entries(done.counts).map(([k, n]) => `${k}:${n}`).join(',')}`);
-  res.json(done);
+  await work(req, res, { kind: 'module-remove', about: String(req.params.id), holdsRestart: true }, async () => {
+    const done = await removeModule(String(req.params.id), d.check, () => { askPassword(req); });
+    auditNow(req, res, `versione=${done.module.version}&eliminati=${Object.entries(done.counts).map(([k, n]) => `${k}:${n}`).join(',')}`);
+    return done;
+  });
 });

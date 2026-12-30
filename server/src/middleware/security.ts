@@ -81,20 +81,24 @@ export function contentDisposition(kind: 'inline' | 'attachment', fileName: stri
 
 /** Errori: i messaggi delle eccezioni applicative arrivano all'utente, i dettagli tecnici restano nel registro del server. */
 export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction) {
-  if (err instanceof HttpError) {
-    res.status(err.status).json({ ...err.details, error: err.message });
-    return;
-  }
+  const { status, body } = describeError(err, `${req.method} ${req.originalUrl}`);
+  res.status(status).json(body);
+}
+
+/** Stato e corpo della risposta per un errore; `where` va nel registro del server insieme agli errori inattesi. */
+export function describeError(err: unknown, where: string): { status: number; body: Record<string, unknown> } {
+  const say = (code: number, error: string) => ({ status: code, body: { error } });
+  if (err instanceof HttpError) return { status: err.status, body: { ...err.details, error: err.message } };
   const e = err as { status?: number; statusCode?: number; type?: string; code?: string; message?: string };
   const status = e?.status || e?.statusCode;
-  if (e?.type === 'entity.parse.failed') { res.status(400).json({ error: 'Dati inviati non validi' }); return; }
-  if (e?.type === 'entity.too.large' || e?.code === 'LIMIT_FILE_SIZE') { res.status(413).json({ error: 'File o dati troppo grandi' }); return; }
-  if (e?.code && String(e.code).startsWith('LIMIT_')) { res.status(400).json({ error: 'Caricamento non valido' }); return; }
+  if (e?.type === 'entity.parse.failed') return say(400, 'Dati inviati non validi');
+  if (e?.type === 'entity.too.large' || e?.code === 'LIMIT_FILE_SIZE') return say(413, 'File o dati troppo grandi');
+  if (e?.code && String(e.code).startsWith('LIMIT_')) return say(400, 'Caricamento non valido');
   // Il messaggio di sistema contiene il percorso del file sul server
-  if (e?.code === 'ENOENT' && status === 404) { res.status(404).json({ error: 'File non trovato' }); return; }
-  if (status && status >= 400 && status < 500) { res.status(status).json({ error: e.message || 'Richiesta non valida' }); return; }
-  console.error(`[API ERROR] ${req.method} ${req.originalUrl}`, err);
-  res.status(500).json({ error: 'Errore interno del server: riprovare; se si ripete, avvisare l\'amministratore' });
+  if (e?.code === 'ENOENT' && status === 404) return say(404, 'File non trovato');
+  if (status && status >= 400 && status < 500) return say(status, e.message || 'Richiesta non valida');
+  console.error(`[API ERROR] ${where}`, err);
+  return say(500, 'Errore interno del server: riprovare; se si ripete, avvisare l\'amministratore');
 }
 
 // ---------------- Registro attività ----------------
@@ -116,7 +120,7 @@ export function ensureAuditTable() {
 }
 
 // La ricerca di una posizione sulla mappa e il riepilogo di un modulo da importare non modificano dati dell'agenzia: tante righe coprirebbero le altre
-const SKIP_AUDIT = [/^\/api\/preferences/, /^\/api\/health/, /^\/api\/map\/(locate|suggest)$/, /^\/api\/modules\/import\/preview$/];
+const SKIP_AUDIT = [/^\/api\/preferences/, /^\/api\/health/, /^\/api\/map\/(locate|suggest)$/, /^\/api\/modules\/import\/preview$/, /^\/api\/jobs\//];
 
 function insertAudit(req: Request, name: string | null, url: string, status: number): void {
   sqlite
@@ -138,6 +142,12 @@ function writeAudit(req: Request, name: string | null, url: string, status: numb
 export function auditNow(req: Request, res: Response, choice: string): void {
   writeAudit(req, req.user?.fullName ?? null, `${req.baseUrl}${req.path}?${choice}`, 200);
   res.locals.audited = true;
+  res.locals.auditedChoice = true;
+}
+
+/** Esito di un lavoro che continua dopo la risposta, se la rotta non l'ha già registrato con la sua scelta. */
+export function auditJob(req: Request, res: Response, status: number): void {
+  if (!res.locals.auditedChoice) writeAudit(req, req.user?.fullName ?? null, `${req.baseUrl}${req.path}`, status);
 }
 
 /** Come auditNow per chi cancella dal registro stesso: la modifica e la sua riga si salvano insieme, oppure nessuna delle due. */

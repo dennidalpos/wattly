@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Upload } from 'lucide-react';
 import { api } from '../../api/client';
-import { StatusImportPanel } from '../../components/records/StatusImportPanel';
+import { useJobRunner, useResumedJob } from '../../api/jobs';
+import { StatusImportPanel, SummaryBox, type Summary } from '../../components/records/StatusImportPanel';
 import { Notice, PageHeader, buttonClass, CardHeader, cardClass, EmptyState, Field, LoadError, PageSkeleton, Select, useConfirmLeave, useGuardedLink } from '../../components/ui';
 import { affiliationName } from '../../lib/affiliations';
 import { usePortal } from '../../context/PortalContext';
@@ -23,6 +24,14 @@ export function ImportStatusPage() {
   const [loadErr, setLoadErr] = useState('');
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
+  const jobs = useJobRunner();
+  /** Esito di un aggiornamento lasciato andare avanti da un'altra pagina */
+  const [resumed, setResumed] = useState<Summary | null>(null);
+  const [resumeErr, setResumeErr] = useState('');
+  useResumedJob(['status-import'], (job) => {
+    setBusy(true); setResumeErr('');
+    jobs.follow<Summary>(job.id).then(setResumed).catch((e) => setResumeErr((e as Error).message)).finally(() => setBusy(false));
+  });
   const confirmLeave = useConfirmLeave();
   const guardLink = useGuardedLink();
   /** Con un abbinamento cambiato a mano e non ancora usato, prima si chiede. */
@@ -48,6 +57,8 @@ export function ImportStatusPage() {
           subtitle={hasPortals ? tr('Carica l\'Excel o il CSV scaricato a mano dal portale quando il modulo non c\'è o non funziona.') : tr('Carica un Excel o un CSV per aggiornare gli stati e i dati delle pratiche già presenti.')}
         />
       </div>
+      {resumeErr && <Notice tone="error">{resumeErr}</Notice>}
+      {resumed && <SummaryBox summary={resumed} final />}
       {loadErr ? <LoadError message={loadErr} onRetry={load} /> : !sources ? <PageSkeleton /> : (
         <div className={cardClass}>
           <CardHeader level={3}
@@ -81,6 +92,7 @@ export function ImportStatusPage() {
 function PortalFile({ portalId, importing, setImporting }: { portalId: number; importing: boolean; setImporting: (importing: boolean) => void }) {
   const [result, setResult] = useState<{ rows: number; updatedContracts: number; createdContracts: number; statusChanges: number; toCheck?: number } | null>(null);
   const [error, setError] = useState('');
+  const jobs = useJobRunner();
 
   const handleImportCrm = async (file: File | undefined) => {
     if (!file) return;
@@ -91,7 +103,7 @@ function PortalFile({ portalId, importing, setImporting }: { portalId: number; i
       const fd = new FormData();
       fd.append('file', file);
       fd.append('portalId', String(portalId));
-      const res = await api<{ rows: number; updatedContracts: number; createdContracts: number; statusChanges: number; toCheck?: number }>('/api/io/import/portal-export', {
+      const res = await jobs.run<{ rows: number; updatedContracts: number; createdContracts: number; statusChanges: number; toCheck?: number }>('/api/io/import/portal-export', {
         method: 'POST',
         body: fd
       });

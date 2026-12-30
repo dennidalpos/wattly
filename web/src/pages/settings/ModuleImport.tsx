@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Upload } from 'lucide-react';
 import { api, ApiError, fieldErrorOf, type FieldError } from '../../api/client';
+import { type JobInfo, useJobRunner } from '../../api/jobs';
 import { Button, buttonClass, Checkbox, Field, Input, Notice, SidePanel, Select } from '../../components/ui';
 import { RestartButton } from '../../components/layout/RestartButton';
 import { tr } from '../../i18n';
@@ -52,7 +53,8 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 }
 
 /** Importazione di un modulo da un file di «Esporta»: file, riepilogo con le scelte, conferma. Solo per il ruolo Amministratore: lo stesso controllo è sul server. */
-export function ModuleImport({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+export function ModuleImport({ job, onClose, onDone }: { /** Controllo o importazione già avviati, da riprendere */ job?: JobInfo; onClose: () => void; onDone: () => void }) {
+  const jobs = useJobRunner();
   const [code, setCode] = useState('');
   const [locked, setLocked] = useState(false);
   const [data, setData] = useState<Preview | null>(null);
@@ -62,7 +64,7 @@ export function ModuleImport({ onClose, onDone }: { onClose: () => void; onDone:
   const [f, setF] = useState({ filePassword: '', password: '', trust: false, older: false });
   const errOf = (k: string) => err?.field === k && err.text;
 
-  /** Chiudere il pannello ferma il caricamento e toglie subito il file dal server. */
+  /** Chiudere il pannello ferma il caricamento e il controllo e toglie subito il file dal server; cambiare pagina invece li lascia finire. */
   const running = useRef<AbortController | null>(null);
   const open = useRef('');
   const drop = useCallback(() => {
@@ -70,10 +72,15 @@ export function ModuleImport({ onClose, onDone }: { onClose: () => void; onDone:
     if (open.current) void api('/api/modules/import/cancel', { method: 'POST', body: JSON.stringify({ code: open.current }) }).catch(() => { /* scade da solo */ });
     open.current = '';
   }, []);
-  useEffect(() => drop, [drop]);
+  const working = useRef('');
+  working.current = busy;
+  useEffect(() => () => { if (!working.current) drop(); }, [drop]);
+  /** Dalla conferma in poi il modulo si importa comunque. */
+  const confirming = useRef(false);
+  const close = () => { if (!confirming.current) { jobs.stop(); drop(); } onClose(); };
   const send = <T,>(step: string, body: object) => {
-    running.current = new AbortController();
-    return api<T>(`/api/modules/import/${step}`, { method: 'POST', body: JSON.stringify(body), signal: running.current.signal });
+    const options = { method: 'POST', body: JSON.stringify(body) };
+    return step === 'preview' ? api<T>(`/api/modules/import/${step}`, options) : jobs.run<T>(`/api/modules/import/${step}`, options);
   };
 
   /** Il server ha buttato il file (rovinato, o scaduto): si ricomincia dalla scelta. */
@@ -112,15 +119,36 @@ export function ModuleImport({ onClose, onDone }: { onClose: () => void; onDone:
   const confirm = async () => {
     if (!data) return;
     setErr(null); setBusy(tr('Importo…'));
+    confirming.current = true;
     try {
       const r = await send<Preview>('confirm', { code, choices: data.choices, check: data.check, trust: f.trust, older: f.older, password: f.password });
       open.current = '';
       setDone(r); onDone();
     } catch (e) {
+      confirming.current = false;
       fail(e, true);
       if (e instanceof ApiError && e.data.code === 'RIEPILOGO_CAMBIATO') await send<Preview>('preview', { code, choices: data.choices }).then(setData).catch(() => { /* resta l'avviso */ });
     } finally { setBusy(''); }
   };
+  // Ripreso dall'elenco dei lavori: si aspetta l'esito, o lo si mostra se c'è già
+  useEffect(() => {
+    if (!job) return;
+    const id = job.resume?.code ?? '';
+    open.current = id;
+    setCode(id);
+    const importing = job.kind === 'module-import';
+    confirming.current = importing;
+    setBusy(importing ? tr('Importo…') : tr('Controllo il file…'));
+    jobs.follow<Preview>(job.id).then((r) => {
+      if (importing) { open.current = ''; setDone(r); onDone(); } else setData(r);
+    }).catch((e) => {
+      confirming.current = false;
+      const again = fieldErrorOf(e).field === 'filePassword';
+      setLocked(again);
+      fail(e, again);
+    }).finally(() => setBusy(''));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [job?.id]);
   const submit = (e: React.FormEvent) => { e.preventDefault(); void (data ? confirm() : unlock(code, f.filePassword)); };
 
   const different = data ? Object.values(data.outcome.groups).some((g) => Object.values(g).some((t) => t.different > 0)) : false;
@@ -133,10 +161,10 @@ export function ModuleImport({ onClose, onDone }: { onClose: () => void; onDone:
       width="max-w-2xl"
       title={tr('Importa modulo')}
       subtitle={(done ?? data)?.module.name}
-      onClose={onClose}
-      footer={done ? <><Button onClick={onClose}>{tr('Chiudi')}</Button><RestartButton /></> : (
+      onClose={close}
+      footer={done ? <><Button onClick={close}>{tr('Chiudi')}</Button><RestartButton /></> : (
         <>
-          <Button onClick={onClose}>{tr('Annulla')}</Button>
+          <Button onClick={close}>{tr('Annulla')}</Button>
           {(data || locked) && <Button type="submit" form="module-import-form" variant="primary" loading={Boolean(busy)}>{busy || (data ? tr('Importa') : tr('Apri il file'))}</Button>}
         </>
       )}

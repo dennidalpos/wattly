@@ -3,7 +3,8 @@ import { sqlite } from '../db/connection.js';
 import { canAccessAll, HttpError, requireAuth, type AuthUser } from '../middleware/auth.js';
 import { viewerOf } from '../services/clients/data-scope.js';
 import { formatAddress, inheritedAddressFrom, SUPPLY_ADDRESS_COLUMNS, supplyPartsFromRow, type AddressParts } from '../services/clients/address.js';
-import { knownPosition, locate, needsQuickUpdate, placeByHand, placeKey, placeOf, suggest } from '../services/clients/geocoding.js';
+import { runningJob, work } from '../services/system/jobs.js';
+import { assertMapsOn, knownPosition, locate, needsQuickUpdate, placeByHand, placeKey, placeOf, suggest } from '../services/clients/geocoding.js';
 
 export const mapRouter = Router();
 mapRouter.use(requireAuth);
@@ -81,10 +82,10 @@ mapRouter.get('/saved', (req, res) => {
 });
 
 /** Indirizzi delle forniture visibili all'utente, uno per posto. Legge solo le posizioni già conservate: non chiede nulla fuori. */
-mapRouter.get('/supplies', (req, res) => {
+function placesFor(user: AuthUser) {
   const places = new Map<string, Row & { supplies: unknown[] }>();
   let withoutAddress = 0;
-  for (const { row: r, address } of supplies(viewerOf(req))) {
+  for (const { row: r, address } of supplies(user)) {
     const place = placeOf(address);
     if (!place) { withoutAddress++; continue; }
     const key = placeKey(place);
@@ -96,5 +97,35 @@ mapRouter.get('/supplies', (req, res) => {
     }
     p.supplies.push({ clientId: r.clientId, clientName: r.clientName, clientType: r.clientType, commodity: r.commodity, code: r.code, inherited: inheritedAddressFrom(r, r.clientType) });
   }
-  res.json({ places: [...places.values()], withoutAddress });
+  return { places: [...places.values()], withoutAddress };
+}
+mapRouter.get('/supplies', (req, res) => { res.json(placesFor(viewerOf(req))); });
+
+/** Quanti indirizzi di fila senza risposta prima di fermarsi: uno solo può essere un momento di rete assente. */
+const MAX_FAILURES = 3;
+
+/** Cerca le posizioni che mancano (`quick`) o le ricontrolla tutte, una al secondo, anche dopo aver chiuso la pagina. Una ricerca per utente. */
+mapRouter.post('/update', async (req, res) => {
+  const mode = req.body?.mode;
+  if (mode !== 'quick' && mode !== 'full') throw new HttpError(400, 'Dati inviati non validi');
+  if (runningJob(req.user!.id, 'map-update')) throw new HttpError(409, 'La ricerca degli indirizzi è già in corso');
+  assertMapsOn();
+  // Il punto messo a mano non si ricontrolla
+  const todo = placesFor(viewerOf(req)).places.filter((p) => (mode === 'quick' ? p.quick : p.source !== 'manuale')).map((p) => String(p.address));
+  await work(req, res, { kind: 'map-update', stoppable: true, summary: (r: Record<string, number>) => r }, async (c) => {
+    let found = 0, absent = 0, failed = 0, inARow = 0;
+    for (const [i, address] of todo.entries()) {
+      c.progress(i, todo.length);
+      if (c.signal.aborted) throw new HttpError(409, 'Ricerca fermata');
+      try {
+        if (await locate(address, { refresh: true })) found++; else absent++;
+        inARow = 0;
+      } catch (e) {
+        failed++;
+        if (++inARow >= MAX_FAILURES || !(e instanceof HttpError) || e.status !== 502) throw e;
+      }
+    }
+    c.progress(todo.length, todo.length);
+    return { found, absent, failed };
+  });
 });

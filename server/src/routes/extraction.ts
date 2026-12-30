@@ -12,6 +12,7 @@ import { FIELD_LABELS } from '../services/documents/doc-extract.js';
 import { heicPreview } from '../services/files/heic-preview.js';
 import { analyzeDocument, findDuplicates, suggestFromAnalysis } from '../services/documents/extraction.js';
 import type { OcrProgress } from '../services/documents/ocr.js';
+import { work } from '../services/system/jobs.js';
 import { pickClientFields } from './clients.js';
 import { readSupplyFields } from './supply-points.js';
 import { checkClientIdentity, checkSupplyCode, normalizeClientFields } from '../services/clients/client-identity.js';
@@ -57,40 +58,39 @@ extractionRouter.get('/progress/:id', (req, res) => {
 });
 
 // 5B.2 — lettura di una bolletta (o C.I.) caricata, senza salvare nulla
-extractionRouter.post('/analyze', memUpload.single('file'), async (req, res, next) => {
+extractionRouter.post('/analyze', memUpload.single('file'), async (req, res) => {
   const key = req.body?.readId ? readingKey(req.user!.id, req.body.readId) : null;
-  // Pagina chiusa o altro file scelto: la lettura si ferma e non fa aspettare i documenti degli altri
-  const gone = new AbortController();
-  res.on('close', () => { if (!res.writableFinished) gone.abort(); });
-  try {
-    const f = req.file;
-    if (!f) { res.status(400).json({ error: 'File mancante' }); return; }
-    const ext = path.extname(f.originalname).toLowerCase();
-    let analysis: Awaited<ReturnType<typeof analyzeDocument>> | null = null;
+  const f = req.file;
+  if (!f) { res.status(400).json({ error: 'File mancante' }); return; }
+  const user = req.user!;
+  const ext = path.extname(f.originalname).toLowerCase();
+  const resume = { category: String(req.body?.category || '').slice(0, 40), customLabel: String(req.body?.customLabel || '').slice(0, 120) };
+  // Altro file scelto, o lettura fermata: non fa aspettare i documenti degli altri
+  await work(req, res, { kind: 'document-read', about: f.originalname, stoppable: true, resume }, async (c) => {
+    // Chi riprende da un'altra pagina ritrova anche il documento
+    c.file({ name: f.originalname, data: f.buffer });
     try {
-      analysis = await analyzeDocument(new Uint8Array(f.buffer), ext, {}, { signal: gone.signal, onProgress: (p) => { if (key) readings.set(key, p); } });
-    } catch (e) {
-      if (gone.signal.aborted) return;
-      // PDF difettoso: errore come prima. Una foto che non si legge si può comunque archiviare compilando a mano
-      if (ext === '.pdf') throw e;
-      console.warn('[OCR] Document not read:', (e as Error).message);
+      let analysis: Awaited<ReturnType<typeof analyzeDocument>> | null = null;
+      try {
+        analysis = await analyzeDocument(new Uint8Array(f.buffer), ext, {}, { signal: c.signal, onProgress: (p) => { if (key) readings.set(key, p); if (p.ahead === 0) c.progress(p.page, p.pages); } });
+      } catch (e) {
+        // PDF difettoso: errore come prima. Una foto che non si legge si può comunque archiviare compilando a mano
+        if (c.signal.aborted || ext === '.pdf') throw e;
+        console.warn('[OCR] Document not read:', (e as Error).message);
+      }
+      if (!analysis || analysis.isScan) {
+        return { isScan: true, analysis, suggestion: null, duplicates: [], message: 'Il testo non si legge: compilare i dati a mano guardando il documento, o riprovare con una foto più nitida.' };
+      }
+      const suggestion = suggestFromAnalysis(analysis);
+      const duplicates = findDuplicates(suggestion).map((d) => {
+        const visible = canAccessAll(user) || d.agentId === user.id;
+        return { clientId: visible ? d.clientId : null, displayName: visible ? d.displayName : 'Cliente di un altro agente', reason: d.reason };
+      });
+      return { isScan: false, analysis, suggestion, duplicates, labels: FIELD_LABELS };
+    } finally {
+      if (key) readings.delete(key);
     }
-    if (!analysis || analysis.isScan) {
-      res.json({ isScan: true, analysis, suggestion: null, duplicates: [], message: 'Il testo non si legge: compilare i dati a mano guardando il documento, o riprovare con una foto più nitida.' });
-      return;
-    }
-    const suggestion = suggestFromAnalysis(analysis);
-    const user = req.user!;
-    const dups = findDuplicates(suggestion).map((d) => {
-      const visible = canAccessAll(user) || d.agentId === user.id;
-      return { clientId: visible ? d.clientId : null, displayName: visible ? d.displayName : 'Cliente di un altro agente', reason: d.reason };
-    });
-    res.json({ isScan: false, analysis, suggestion, duplicates: dups, labels: FIELD_LABELS });
-  } catch (err) {
-    next(err);
-  } finally {
-    if (key) readings.delete(key);
-  }
+  });
 });
 
 /** Foto HEIC appena scelta, non ancora archiviata: JPEG da mostrare accanto ai dati letti. Non si salva nulla. */

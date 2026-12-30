@@ -6,6 +6,7 @@ import { DistributorSelect } from '../components/forms/DistributorSelect';
 import { PdfInteractiveViewer } from '../components/files/PdfInteractiveViewer';
 import { ImageView } from '../components/files/ImageView';
 import { api, ApiError, can } from '../api/client';
+import { dismissJob, useJobRunner, useResumedJob } from '../api/jobs';
 import { useAuth } from '../context/AuthContext';
 import { useAgentView } from '../context/AgentViewContext';
 import { missingClient, type MissingKey } from '@shared/missing-data';
@@ -154,10 +155,44 @@ export function NewClientFromDocPage() {
     return () => { left.abort(); if (url) URL.revokeObjectURL(url); };
   }, [file]);
 
-  /** A che punto è la lettura; il server la ferma se si sceglie un altro file o si lascia la pagina. */
+  /** A che punto è la lettura; si ferma scegliendo un altro file; lasciando la pagina continua, e si riprende dall'elenco in alto. */
   const [progress, setProgress] = useState<ReadProgress | null>(null);
   const reading = useRef<AbortController | null>(null);
-  useEffect(() => () => reading.current?.abort(), []);
+  const jobs = useJobRunner();
+
+  const showRead = (r: AnalyzeResponse) => {
+    setRes(r);
+    const s = r.suggestion;
+    setClient({ ...EMPTY_CLIENT, ...s?.client });
+    setConf(s?.confidence || {});
+    setSps(
+      s && s.supplyPoints.length
+        ? s.supplyPoints.map((p) => ({ ...emptySp(p.commodity), code: p.code, ...Object.fromEntries(Object.entries(p.fields).map(([k, v]) => [k, String(v)])) }) as SpDraft)
+        : [emptySp()]
+    );
+  };
+  // Lettura lasciata andare avanti da un'altra pagina: tornano il documento, il suo tipo e i dati letti
+  useResumedJob(['document-read'], (job) => {
+    setErr(''); setRes(null); setBusy(true);
+    setDocType(job.resume?.category ?? '');
+    setCustomLabel(job.resume?.customLabel ?? '');
+    const mine = new AbortController();
+    reading.current = mine;
+    void (async () => {
+      try {
+        const r = await jobs.follow<AnalyzeResponse>(job.id, true);
+        const blob = await (await api<Response>(`/api/jobs/${job.id}/file`)).blob();
+        if (reading.current !== mine) return;
+        setFile(new File([blob], job.about, { type: blob.type }));
+        showRead(r);
+        void dismissJob(job.id);
+      } catch (e) {
+        if (reading.current === mine) setErr((e as Error).message);
+      } finally {
+        if (reading.current === mine) { reading.current = null; setBusy(false); }
+      }
+    })();
+  });
 
   const onFile = async (f: File | null) => {
     if (f && !docType) {
@@ -165,7 +200,7 @@ export function NewClientFromDocPage() {
       setErrField('category');
       return;
     }
-    reading.current?.abort();
+    if (reading.current) { reading.current.abort(); jobs.stop(); }
     reading.current = null;
     setErr('');
     setRes(null);
@@ -186,18 +221,12 @@ export function NewClientFromDocPage() {
     try {
       const fd = new FormData();
       fd.append('readId', readId);
+      fd.append('category', docType);
+      fd.append('customLabel', customLabel);
       fd.append('file', f);
-      const r = await api<AnalyzeResponse>('/api/extraction/analyze', { method: 'POST', body: fd, signal: mine.signal });
+      const r = await jobs.run<AnalyzeResponse>('/api/extraction/analyze', { method: 'POST', body: fd });
       if (reading.current !== mine) return;
-      setRes(r);
-      const s = r.suggestion;
-      setClient({ ...EMPTY_CLIENT, ...s?.client });
-      setConf(s?.confidence || {});
-      setSps(
-        s && s.supplyPoints.length
-          ? s.supplyPoints.map((p) => ({ ...emptySp(p.commodity), code: p.code, ...Object.fromEntries(Object.entries(p.fields).map(([k, v]) => [k, String(v)])) }) as SpDraft)
-          : [emptySp()]
-      );
+      showRead(r);
     } catch (e) {
       if (reading.current === mine) setErr((e as Error).message);
     } finally {

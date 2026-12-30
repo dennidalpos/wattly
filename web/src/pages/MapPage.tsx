@@ -1,8 +1,10 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { MapPinned, RefreshCw } from 'lucide-react';
 import { api } from '../api/client';
-import { locateAddress, type Kind, type Position } from '../components/address/AddressMap';
+import { startJob, stopJob } from '../api/jobs';
+import { useJobs } from '../context/JobsContext';
+import { type Kind, type Position } from '../components/address/AddressMap';
 import type { MapPoint } from '../components/address/LeafletMap';
 import { useConfirm } from '../components/ui/ConfirmDialog';
 import { Button, buttonClass, cardClass, EmptyState, InfoTip, LoadError, Notice, PageSkeleton, SearchInput } from '../components/ui';
@@ -30,15 +32,16 @@ export function MapPage() {
   const [error, setError] = useState('');
   const [searchError, setSearchError] = useState('');
   const [q, setQ] = useState('');
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const stop = useRef(false);
+  const { jobs, lastFinishedAt } = useJobs();
+  const job = jobs.find((j) => j.kind === 'map-update' && j.status === 'running');
 
   const load = () => {
     setError('');
     api<{ places: Place[]; withoutAddress: number }>('/api/map/supplies').then((r) => { setPlaces(r.places); setWithout(r.withoutAddress); }).catch((e) => setError((e as Error).message));
   };
-  // Cambiando pagina la ricerca si ferma: si riprende da dove era arrivata
-  useEffect(() => { stop.current = false; load(); return () => { stop.current = true; }; }, []);
+  // La ricerca va avanti sul server anche da un'altra pagina: qui i punti si rileggono ogni tanto, e alla fine
+  const step = Math.floor((job?.done ?? 0) / 10);
+  useEffect(load, [step, lastFinishedAt]);
 
   const shown = useMemo(() => {
     const n = q.trim().toLowerCase();
@@ -90,20 +93,12 @@ export function MapPage() {
     const minutes = Math.max(1, Math.ceil(todo.length * 1.5 / 60));
     const ok = await confirm({
       title: full ? tr('Ricontrollare tutti i {{n}} indirizzi?', { n: todo.length }) : tr('Cercare {{n}} indirizzi?', { n: todo.length }),
-      message: `${tr('Gli indirizzi vengono inviati a OpenStreetMap uno al secondo, senza nomi né codici. Durata: circa {{m}} minuti, tenendo aperta questa pagina.', { m: minutes })} ${full ? tr('I punti messi a mano non cambiano. OpenStreetMap chiede di non ripetere spesso le stesse ricerche: usalo solo se serve.') : tr('Quelli già trovati al civico esatto si saltano.')}`,
+      message: `${tr('Gli indirizzi vengono inviati a OpenStreetMap uno al secondo, senza nomi né codici. Durata: circa {{m}} minuti, anche se cambi pagina o chiudi la finestra.', { m: minutes })} ${full ? tr('I punti messi a mano non cambiano. OpenStreetMap chiede di non ripetere spesso le stesse ricerche: usalo solo se serve.') : tr('Quelli già trovati al civico esatto si saltano.')}`,
       confirmLabel: full ? tr('Ricontrolla tutto') : tr('Cerca gli indirizzi')
     });
     if (!ok) return;
-    stop.current = false;
     setSearchError('');
-    for (let i = 0; i < todo.length && !stop.current; i++) {
-      setProgress({ done: i, total: todo.length });
-      try {
-        const pos = (await locateAddress(todo[i].address, true)).position;
-        setPlaces((list) => list!.map((p) => (p.key === todo[i].key ? { ...p, ...pos, quick: false, state: pos ? 'trovato' : 'assente' } : p)));
-      } catch (e) { setSearchError((e as Error).message); break; }
-    }
-    setProgress(null);
+    try { await startJob('/api/map/update', { method: 'POST', body: JSON.stringify({ mode: full ? 'full' : 'quick' }) }); } catch (e) { setSearchError((e as Error).message); }
   };
 
   return (
@@ -113,11 +108,11 @@ export function MapPage() {
         <EmptyState title={tr('Nessuna fornitura con un indirizzo')} description={tr('Qui compaiono le forniture dei clienti con almeno il comune.')} action={<Link to="/clienti" className={buttonClass('primary')}>{tr('Vai ai clienti')}</Link>} />
       ) : (
         <>
-          {progress ? (
+          {job ? (
             <div role="status" className={`${cardClass} p-3 flex flex-wrap items-center gap-3 text-xs`}>
-              <progress className="flex-1 min-w-40" max={progress.total} value={progress.done} aria-label={tr('Ricerca degli indirizzi')} />
-              <span className="tabular-nums">{tr('{{done}} di {{total}}', progress)}</span>
-              <Button size="xs" onClick={() => { stop.current = true; }}>{tr('Ferma')}</Button>
+              <progress className="flex-1 min-w-40" max={job.total || 1} value={job.done} aria-label={tr('Ricerca degli indirizzi')} />
+              <span className="tabular-nums">{tr('{{done}} di {{total}}', { done: job.done, total: job.total })}</span>
+              <Button size="xs" disabled={!job.canStop} onClick={() => { stopJob(job.id).catch((e: Error) => setSearchError(e.message)); }}>{tr('Ferma')}</Button>
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-3 text-xs">

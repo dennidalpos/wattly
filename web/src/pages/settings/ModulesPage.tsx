@@ -9,6 +9,8 @@ import { PausedNotice } from '../../components/layout/RestoreOutcomeNotice';
 import { useAuth } from '../../context/AuthContext';
 import { usePortal } from '../../context/PortalContext';
 import { ModuleExport } from './ModuleExport';
+import { type JobInfo, useResumedJob } from '../../api/jobs';
+import { useJobs } from '../../context/JobsContext';
 import { ModuleImport } from './ModuleImport';
 import { ModuleRemove } from './ModuleRemove';
 import { ModulePortals, useModulePortals } from './ModulePortal';
@@ -63,6 +65,10 @@ export function ModulesPage() {
   const [busy, setBusy] = useState('');
   const [exporting, setExporting] = useState<ModuleInfo | null>(null);
   const [importing, setImporting] = useState(false);
+  /** Importazione lasciata andare avanti da un'altra pagina */
+  const [resumed, setResumed] = useState<JobInfo>();
+  useResumedJob(['module-open', 'module-import'], (job) => { setResumed(job); setImporting(true); });
+  const { lastFinishedAt } = useJobs();
   const [removing, setRemoving] = useState<ModuleInfo | null>(null);
   const admin = useAuth().user?.role === 'admin';
   const { paused } = usePortal();
@@ -71,7 +77,7 @@ export function ModulesPage() {
   const toast = useToast();
   const download = useDownload();
   const load = () => { api<ModuleList>('/api/modules').then((r) => { setData(r); setError(''); }).catch((e) => setError((e as Error).message)); };
-  useEffect(load, []);
+  useEffect(load, [lastFinishedAt]);
 
   const turn = async (m: ModuleInfo, enabled: boolean) => {
     const ok = await confirm(enabled ? {
@@ -169,7 +175,7 @@ export function ModulesPage() {
       {removing && <ModuleRemove id={removing.id} name={removing.name} onExport={removing.usable ? () => setExporting(removing) : undefined} onClose={() => setRemoving(null)} onDone={() => { setRemoving(null); load(); }} />}
       {/* Dopo: si apre anche sopra «Elimina» */}
       {exporting && <ModuleExport id={exporting.id} name={exporting.name} onClose={() => setExporting(null)} />}
-      {importing && <ModuleImport onClose={() => setImporting(false)} onDone={load} />}
+      {importing && <ModuleImport key={resumed?.id} job={resumed} onClose={() => { setImporting(false); setResumed(undefined); }} onDone={load} />}
     </div>
   );
 }

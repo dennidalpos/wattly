@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { db, sqlite } from '../db/connection.js';
 import { sessions, users } from '../db/schema.js';
 import { completeSetup, hashPassword, INITIAL_PASSWORD, setupPending, verifyPassword } from '../db/init.js';
-import { createSession, deleteSession, requireAuth, SESSION_COOKIE_NAME, tokenHash } from '../middleware/auth.js';
+import { createSession, deleteSession, requireAuth, SESSION_COOKIE_NAME, setSessionLocked, tokenHash, tokenOf } from '../middleware/auth.js';
+import { askPassword } from '../middleware/ask-password.js';
 import { countConfirm, countLogin, forgetAllFailures, refuseLockedName } from '../middleware/login-attempts.js';
 import { isThisPc } from '../middleware/this-pc.js';
 import { getOrgLogo, getSettings } from '../services/system/settings.js';
@@ -149,7 +150,22 @@ authRouter.post('/logout', async (req, res, next) => {
 });
 
 authRouter.get('/me', requireAuth, (req, res) => {
+  // Da bloccata si dice solo di chi è: chi si siede al PC non deve leggere altro
+  if (req.sessionLocked) { res.json({ locked: true, user: { fullName: req.user!.fullName } }); return; }
   res.json({ user: req.user });
+});
+
+/** Blocca la sessione, in tutte le finestre che la usano: la pagina lo chiede dopo l'inattività scelta in Preferenze. */
+authRouter.post('/lock', requireAuth, async (req, res) => {
+  if (!req.sessionLocked) await setSessionLocked(tokenOf(req), true);
+  res.json({ ok: true });
+});
+
+/** Sblocca con la propria password, con lo stesso conto dei tentativi dell'accesso. */
+authRouter.post('/unlock', requireAuth, async (req, res) => {
+  askPassword(req);
+  await setSessionLocked(tokenOf(req), false);
+  res.json({ ok: true });
 });
 
 authRouter.post('/change-password', requireAuth, async (req, res, next) => {

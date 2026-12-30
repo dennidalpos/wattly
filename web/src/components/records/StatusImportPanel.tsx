@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Upload } from 'lucide-react';
 import { api, ApiError } from '../../api/client';
+import { useJobRunner } from '../../api/jobs';
 import { useConfirm } from '../ui/ConfirmDialog';
 import { Button, buttonClass, Field, Notice, ScrollBox, Select, useFormSnapshot } from '../ui';
 import { countContracts, fmtDate, fmtEuro } from '../../lib/format';
@@ -19,7 +20,7 @@ interface Outcome {
   changes: Array<{ field: string; from: string | number | null; to: string | number | null }>;
   kept?: { from: string; to: string }; reason?: string; warnings: string[];
 }
-interface Summary { rows: number; updated: number; statusChanges: number; kept: number; unchanged: number; skipped: number; outcomes: Outcome[] }
+export interface Summary { rows: number; updated: number; statusChanges: number; kept: number; unchanged: number; skipped: number; outcomes: Outcome[] }
 
 const CHANGED: Record<string, string> = {
   status: tr('Stato'), partnerOutcome: tr('Esito'), koReason: tr('Motivo KO'), commissionExpected: tr('Provvigione attesa'), commissionPaid: tr('Provvigione pagata'), commissionReversed: tr('Provvigione stornata'),
@@ -54,7 +55,7 @@ function RowList({ title, rows, detail }: { title: string; rows: Outcome[]; deta
   );
 }
 
-function SummaryBox({ summary: s, final }: { summary: Summary; final: boolean }) {
+export function SummaryBox({ summary: s, final }: { summary: Summary; final: boolean }) {
   const changed = s.outcomes.filter((o) => o.action === 'aggiornata');
   return (
     <Notice role="status" tone={final ? 'success' : 'info'} className="space-y-2">
@@ -78,6 +79,7 @@ function SummaryBox({ summary: s, final }: { summary: Summary; final: boolean })
  */
 export function StatusImportPanel({ affiliation, busy, setBusy }: { affiliation: string; busy: boolean; setBusy: (busy: boolean) => void }) {
   const confirm = useConfirm();
+  const jobs = useJobRunner();
   const [file, setFile] = useState<File | null>(null);
   const [cols, setCols] = useState<Columns | null>(null);
   /** Foglio predefinito che non si legge: si mostrano i fogli del file per sceglierne un altro */
@@ -148,7 +150,8 @@ export function StatusImportPanel({ affiliation, busy, setBusy }: { affiliation:
     fd.append('mapping', JSON.stringify(mapping));
     fd.append('states', JSON.stringify(states));
     fd.append('dryRun', String(dryRun));
-    return api<Summary>('/api/io/import/status', { method: 'POST', body: fd });
+    const options = { method: 'POST', body: fd };
+    return dryRun ? api<Summary>('/api/io/import/status', options) : jobs.run<Summary>('/api/io/import/status', options);
   };
 
   const simulate = async () => {

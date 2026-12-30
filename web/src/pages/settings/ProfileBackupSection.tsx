@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Download, Upload, UserCheck } from 'lucide-react';
-import { api, apiDownloadBlob, ApiError, fieldErrorOf, type FieldError } from '../../api/client';
+import { useJobRunner, useResumedJob } from '../../api/jobs';
+import { api, ApiError, fieldErrorOf, type FieldError } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { usePortal } from '../../context/PortalContext';
 import { Button, buttonClass, CardHeader, cardClass, Checkbox, Field, Input, Notice, Select, useToast } from '../../components/ui';
@@ -41,6 +42,7 @@ interface ProfileRestoreResult {
 /** Pulsante/riquadro riusabile per esportare un profilo completo `.wattly-profilo`. */
 export function ExportProfileForm({ targetUserId, defaultLabel }: { targetUserId: number; defaultLabel: string }) {
   const toast = useToast();
+  const jobs = useJobRunner();
   const { hasPortals } = usePortal();
   const [filePassword, setFilePassword] = useState('');
   const [includePortalPassword, setIncludePortalPassword] = useState(false);
@@ -58,7 +60,7 @@ export function ExportProfileForm({ targetUserId, defaultLabel }: { targetUserId
     }
     setBusy(true);
     try {
-      await apiDownloadBlob(
+      await jobs.download(
         '/api/system/profiles/export',
         {
           method: 'POST',
@@ -68,8 +70,7 @@ export function ExportProfileForm({ targetUserId, defaultLabel }: { targetUserId
             filePassword,
             password: withPortalSecrets ? password : ''
           })
-        },
-        `profilo-${targetUserId}.wattly-profilo`
+        }
       );
       toast.success(tr('Profilo «{{name}}» esportato.', { name: defaultLabel }));
       setPassword('');
@@ -139,6 +140,9 @@ export function ProfileBackupSection() {
   const [err, setErr] = useState<FieldError | null>(null);
   const [result, setResult] = useState<ProfileRestoreResult | null>(null);
   const activeCode = useRef('');
+  const jobs = useJobRunner();
+  const working = useRef('');
+  working.current = busy;
 
   useEffect(() => {
     if (!admin) return;
@@ -151,14 +155,39 @@ export function ProfileBackupSection() {
   }, [admin, selectedUserId]);
 
   useEffect(() => () => {
-    if (activeCode.current) {
+    // Un controllo o un ripristino in corso continua: l'esito si trova nell'elenco in alto
+    if (activeCode.current && !working.current) {
       void api('/api/system/profiles/import/cancel', { method: 'POST', body: JSON.stringify({ code: activeCode.current }) }).catch(() => {});
     }
   }, []);
 
+  const applyPreview = (p: ProfilePreview) => {
+    setPreview(p);
+    setMode(p.defaultMode);
+    setTargetUserId(p.matchedUserId ? String(p.matchedUserId) : '');
+    setNewUsername(p.originalUser.username || '');
+  };
+  // Lasciato andare avanti da un'altra pagina: si aspetta l'esito, o lo si mostra se c'è già
+  useResumedJob(['profile-open', 'profile-import'], (job) => {
+    const restoring = job.kind === 'profile-import';
+    activeCode.current = job.resume?.code ?? '';
+    setCode(activeCode.current);
+    setErr(null);
+    setBusy(restoring ? tr('Ripristino in corso…') : tr('Controllo il file…'));
+    const over = () => { activeCode.current = ''; setCode(''); };
+    jobs.follow<ProfilePreview | ProfileRestoreResult>(job.id).then((r) => {
+      if (restoring) { over(); setResult(r as ProfileRestoreResult); } else applyPreview(r as ProfilePreview);
+    }).catch((ex) => {
+      const fe = fieldErrorOf(ex);
+      setErr(fe);
+      if (fe.field === 'filePassword') setLocked(true); else over();
+    }).finally(() => setBusy(''));
+  });
+
   if (!admin) return null;
 
   const resetImport = () => {
+    jobs.stop();
     if (activeCode.current) {
       void api('/api/system/profiles/import/cancel', { method: 'POST', body: JSON.stringify({ code: activeCode.current }) }).catch(() => {});
       activeCode.current = '';
@@ -172,23 +201,17 @@ export function ProfileBackupSection() {
     setNewPassword('');
   };
 
-  const applyPreview = (p: ProfilePreview) => {
-    setPreview(p);
-    setMode(p.defaultMode);
-    setTargetUserId(p.matchedUserId ? String(p.matchedUserId) : '');
-    setNewUsername(p.originalUser.username || '');
-  };
-
   const openUploaded = async (id: string, pwd: string) => {
     setErr(null);
     setBusy(tr('Controllo il file…'));
     try {
-      const p = await api<ProfilePreview>('/api/system/profiles/import/open', {
+      const p = await jobs.run<ProfilePreview>('/api/system/profiles/import/open', {
         method: 'POST',
         body: JSON.stringify({ code: id, filePassword: pwd })
       });
       applyPreview(p);
     } catch (ex) {
+      if ((ex as Error).name === 'AbortError') return;
       const fe = fieldErrorOf(ex);
       setErr(fe);
       if (fe.field !== 'filePassword' || (ex instanceof ApiError && ex.status === 410)) {
@@ -230,7 +253,7 @@ export function ProfileBackupSection() {
     setErr(null);
     setBusy(tr('Ripristino in corso…'));
     try {
-      const r = await api<ProfileRestoreResult>('/api/system/profiles/import/confirm', {
+      const r = await jobs.run<ProfileRestoreResult>('/api/system/profiles/import/confirm', {
         method: 'POST',
         body: JSON.stringify({
           code: preview.code,

@@ -983,11 +983,14 @@ try {
       await p.cmd('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
         const real = window.fetch;
         const json = (x) => new Response(JSON.stringify(x), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        // Il server risponde con un lavoro, e la pagina ne aspetta l'esito
+        const job = { id: 'finto', kind: 'portal-file', about: '', status: 'ok', done: 0, total: 0, result: { rows: 7, updatedContracts: 5, createdContracts: 1, statusChanges: 2, toCheck: 3 } };
         window.fetch = async (url, o) => {
           const at = String(url?.url || url);
           if (at.endsWith('/api/io/import/status') && o?.method === 'POST') await new Promise((r) => { window.__answer = r; });
           else if (at.endsWith('/api/io/import/status')) return json({ affiliations: [{ key: 'a:77', name: 'Agenzia Modulo', portalId: 77 }, { key: 'diretti', name: 'Fornitori diretti', portalId: null }] });
-          if (at.endsWith('/api/io/import/portal-export')) { window.__portal = o.body.get('portalId'); return json({ rows: 7, updatedContracts: 5, createdContracts: 1, statusChanges: 2, toCheck: 3 }); }
+          if (at.endsWith('/api/io/import/portal-export')) { window.__portal = o.body.get('portalId'); return json({ job: { ...job, status: 'running' } }); }
+          if (at.endsWith('/api/jobs/finto')) return json({ job });
           return real(url, o);
         };
       })()` });

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { usePreference, usePreferencesReady } from '../context/PreferencesContext';
 import { tr } from '../i18n';
+import { LOGIN_SCENES, rememberScene, type SceneChoice } from './login-scene';
 
 /**
  * Preferenze di aspetto e di lavoro dell'utente (Impostazioni → Profilo → Preferenze), salvate come le altre per ogni utente.
@@ -28,18 +29,20 @@ const UI_KEYS = {
   zebra: 'ui.zebra',
   rowNumbers: 'ui.rowNumbers',
   reduceMotion: 'ui.reduceMotion',
+  loginScene: 'ui.loginScene',
   scrollBoxes: 'ui.scrollBoxes',
   startPage: 'ui.startPage',
   pageSize: 'ui.pageSize',
   navMini: 'ui.navMini',
   navClosed: 'ui.navClosed',
-  idleDimMinutes: 'ui.idleDimMinutes'
+  idleDimMinutes: 'ui.idleDimMinutes',
+  idleLock: 'ui.idleLock'
 } as const;
 
 /** Le scelte del menu Aspetto: «Ripristina aspetto» toglie queste. */
 export const LOOK_KEYS: readonly string[] = [
   UI_KEYS.theme, UI_KEYS.accent, UI_KEYS.density, UI_KEYS.text, UI_KEYS.width,
-  UI_KEYS.corners, UI_KEYS.sidebar, UI_KEYS.font, UI_KEYS.zebra, UI_KEYS.rowNumbers, UI_KEYS.reduceMotion
+  UI_KEYS.corners, UI_KEYS.sidebar, UI_KEYS.font, UI_KEYS.zebra, UI_KEYS.rowNumbers, UI_KEYS.reduceMotion, UI_KEYS.loginScene
 ];
 
 export const THEMES: Array<{ value: Theme; label: string }> = [
@@ -135,6 +138,7 @@ export function useUiPrefs() {
   const [zebra, setZebra] = usePreference<boolean>(UI_KEYS.zebra, false);
   const [rowNumbers, setRowNumbers] = usePreference<boolean>(UI_KEYS.rowNumbers, true);
   const [reduceMotion, setReduceMotion] = usePreference<boolean>(UI_KEYS.reduceMotion, false);
+  const [loginScene, setLoginScene] = usePreference<SceneChoice>(UI_KEYS.loginScene, 'grid');
   const [scrollBoxes, setScrollBoxes] = usePreference<boolean>(UI_KEYS.scrollBoxes, true);
   const [startPage, setStartPage] = usePreference<string>(UI_KEYS.startPage, '/');
   const [pageSize, setPageSize] = usePreference<number>(UI_KEYS.pageSize, 50);
@@ -142,6 +146,8 @@ export function useUiPrefs() {
   /** Sezioni del menu laterale chiuse (il loro `base`). */
   const [navClosed, setNavClosed] = usePreference<string[]>(UI_KEYS.navClosed, []);
   const [idleDimMinutes, setIdleDimMinutes] = usePreference<number>(UI_KEYS.idleDimMinutes, 0);
+  /** Dopo l'oscuramento si chiede la password */
+  const [idleLock, setIdleLock] = usePreference<boolean>(UI_KEYS.idleLock, false);
   return {
     theme: pick(theme, THEMES, 'light'), setTheme,
     accent: pick(accent, ACCENTS, 'sky'), setAccent,
@@ -154,12 +160,14 @@ export function useUiPrefs() {
     zebra: zebra === true, setZebra,
     rowNumbers: rowNumbers !== false, setRowNumbers,
     reduceMotion: reduceMotion === true, setReduceMotion,
+    loginScene: pick(loginScene, LOGIN_SCENES, 'grid'), setLoginScene,
     scrollBoxes: scrollBoxes !== false, setScrollBoxes,
     startPage: typeof startPage === 'string' && startPage.startsWith('/') ? startPage : '/', setStartPage,
     pageSize: (PAGE_SIZES as readonly number[]).includes(pageSize) ? pageSize : 50, setPageSize,
     navMini: navMini === true, setNavMini,
     navClosed: Array.isArray(navClosed) ? navClosed : [], setNavClosed,
-    idleDimMinutes: (IDLE_DIM_OPTIONS as readonly number[]).includes(idleDimMinutes) ? idleDimMinutes : 0, setIdleDimMinutes
+    idleDimMinutes: (IDLE_DIM_OPTIONS as readonly number[]).includes(idleDimMinutes) ? idleDimMinutes : 0, setIdleDimMinutes,
+    idleLock: idleLock === true, setIdleLock
   };
 }
 
@@ -220,6 +228,7 @@ export function useApplyUiPrefs(): void {
       'data-corners': p.corners, 'data-sidebar': p.sidebar, 'data-font': p.font, 'data-zebra': p.zebra ? 'on' : 'off', 'data-motion': p.reduceMotion ? 'reduced' : 'normal'
     };
     for (const [k, v] of Object.entries(attrs)) document.documentElement.setAttribute(k, v);
+    rememberScene(p.loginScene, p.reduceMotion);
     try { localStorage.setItem(BOOT_KEY, JSON.stringify({ ...attrs, system: p.theme === 'system' })); } catch { /* memoria del browser non disponibile */ }
-  }, [ready, base.theme, base.variant, p.theme, p.accent, p.density, p.text, p.width, p.corners, p.sidebar, p.font, p.zebra, p.reduceMotion]);
+  }, [ready, base.theme, base.variant, p.theme, p.accent, p.density, p.text, p.width, p.corners, p.sidebar, p.font, p.zebra, p.reduceMotion, p.loginScene]);
 }

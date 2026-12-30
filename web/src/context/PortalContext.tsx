@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { api, AUTOMATICS_RESUMED_EVENT } from '../api/client';
+import { api, AUTOMATICS_RESUMED_EVENT, sessionLocked } from '../api/client';
 import { tr } from '../i18n';
 
 interface SyncJobInfo {
@@ -78,6 +78,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   const wasRunning = useRef(false);
 
   const reload = useCallback(async () => {
+    if (sessionLocked()) return;
     try {
       const r = await api<{ portals: PortalInfo[]; paused: boolean }>('/api/portal');
       setPortals(r.portals);

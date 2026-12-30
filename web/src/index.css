@@ -109,6 +109,8 @@ html[data-width='full'] .page-measure { max-width: none; }
 
 /* Vicino all'oscuramento per inattività il primo gesto sopra un PDF arriva alla pagina (`IdleDimmer`). */
 html[data-idle-listening] iframe { pointer-events: none; }
+/* Vista bloccata: sotto resta tutto com'era, ma non si vede, non si trova con Ctrl+F e non si stampa */
+html[data-locked] body > :not([data-lock-view]), html[data-locked] body > :not([data-lock-view]) * { visibility: hidden !important; }
 
 /* Riquadri a scorrimento interno: barra sottile, visibile, che segue i colori del tema. */
 .scroll-box {

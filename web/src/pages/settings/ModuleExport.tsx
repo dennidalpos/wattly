@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { api, apiDownloadBlob, fieldErrorOf, type FieldError } from '../../api/client';
+import React, { useEffect, useState } from 'react';
+import { api, fieldErrorOf, type FieldError } from '../../api/client';
+import { useJobRunner } from '../../api/jobs';
 import { Button, Checkbox, Field, Input, LoadError, Notice, SidePanel, Skeleton, useToast } from '../../components/ui';
 import { tr } from '../../i18n';
 import { fmtNumber } from '../../lib/format';
@@ -31,9 +32,9 @@ export function ModuleExport({ id, name, onClose }: { id: string; name: string; 
   const [err, setErr] = useState<FieldError | null>(null);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
-  /** Chiudere il pannello ferma l'esportazione, anche sul server. */
-  const running = useRef<AbortController | null>(null);
-  useEffect(() => () => { running.current?.abort(); }, []);
+  /** Chiudere il pannello ferma l'esportazione; cambiando pagina il file si trova poi nell'elenco in alto. */
+  const jobs = useJobRunner();
+  const close = () => { jobs.stop(); onClose(); };
 
   const url = `/api/modules/${encodeURIComponent(id)}/export`;
   const load = () => { setLoadErr(''); api<Choices>(url).then(setData).catch((e) => setLoadErr((e as Error).message)); };
@@ -46,17 +47,15 @@ export function ModuleExport({ id, name, onClose }: { id: string; name: string; 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr(null); setBusy(true);
-    const stop = new AbortController();
-    running.current = stop;
     try {
-      const headers = await apiDownloadBlob(url, { method: 'POST', signal: stop.signal, body: JSON.stringify({ groups, ...f, password: account ? f.password : '' }) }, `${id}.wattly-modulo`);
-      const { missing, unreadable } = JSON.parse(headers.get('X-Wattly-Export') || '{}') as { missing?: number; unreadable?: number };
+      const { missing, unreadable } = await jobs.download<{ missing: number; unreadable: number }>(url, { method: 'POST', body: JSON.stringify({ groups, ...f, password: account ? f.password : '' }) });
       toast.success(tr('Modulo «{{name}}» esportato.', { name }));
       if (missing) toast.info(missingText(missing));
       if (unreadable) toast.info(unreadableText);
       onClose();
     } catch (e2) {
-      if (!stop.signal.aborted) { setErr(fieldErrorOf(e2)); setBusy(false); }
+      setBusy(false);
+      if ((e2 as Error).name !== 'AbortError') setErr(fieldErrorOf(e2));
     }
   };
 
@@ -66,10 +65,10 @@ export function ModuleExport({ id, name, onClose }: { id: string; name: string; 
       width="max-w-lg"
       title={tr('Esporta modulo')}
       subtitle={name}
-      onClose={onClose}
+      onClose={close}
       footer={
         <>
-          <Button onClick={onClose}>{tr('Annulla')}</Button>
+          <Button onClick={close}>{tr('Annulla')}</Button>
           <Button type="submit" form="module-export-form" variant="primary" loading={busy} disabled={!data}>{busy ? tr('Preparo il file…') : tr('Esporta')}</Button>
         </>
       }

@@ -9,6 +9,7 @@ import { saveLanguage, usePreferenceKeys } from '../../context/PreferencesContex
 import { LOOK_KEYS } from '../../lib/ui-prefs';
 import { tr } from '../../i18n';
 import { LanguageSelect } from './LanguageSelect';
+import { JobsMenu } from './JobsMenu';
 import { LookControls } from './LookControls';
 import { Menu, menuItemClass, useGuardedLink } from '../ui';
 
@@ -96,6 +97,7 @@ export function TopBar({ user, onMenu, onSearch, onLogout }: { user: { name: str
           <Item to="/clienti?nuovo=1" icon={UserPlus}>{tr('Cliente')}</Item>
           <Item to="/clienti/nuovo-da-documento" icon={FileUp}>{tr('Cliente da bolletta')}</Item>
         </Menu>
+        <JobsMenu />
         <LookMenu />
         <AlertsMenu />
         <Menu label={tr('Utente: {{name}}', { name: user.name })} trigger={<><CircleUserRound className="w-4 h-4" aria-hidden="true" /> <span className="max-xl:hidden max-w-40 truncate">{user.name}</span></>}>

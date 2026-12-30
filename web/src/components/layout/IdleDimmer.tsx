@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Moon } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { lockSession, onOtherWindows, tellOtherWindows } from '../../lib/session-lock';
+import { sessionLocked } from '../../api/client';
 import { useUiPrefs } from '../../lib/ui-prefs';
 import { locale, tr } from '../../i18n';
 import { useTopDialog } from '../ui/Dialog';
@@ -13,14 +15,15 @@ const GESTURES = ['pointermove', 'pointerdown', 'pointerup', 'pointercancel', 'c
 
 /**
  * Oscura la vista dopo i minuti senza attività scelti in Preferenze. È solo un velo: niente uscita, niente password, e ciò che si stava
- * scrivendo resta dov'è. Il gesto che riaccende non arriva alla pagina: premerebbe un pulsante o chiuderebbe una finestra che non si vede.
+ * scrivendo resta dov'è. Con «Chiedi la password allo sblocco» invece blocca la sessione (`useIdleLock`). Il gesto che riaccende non arriva alla pagina: premerebbe un pulsante o chiuderebbe una finestra che non si vede.
  */
 export function IdleDimmer() {
-  const { idleDimMinutes } = useUiPrefs();
+  const { idleDimMinutes, idleLock } = useUiPrefs();
+  useIdleLock(idleLock ? idleDimMinutes : 0);
   const [dimmed, setDimmed] = useState(false);
 
   useEffect(() => {
-    if (!idleDimMinutes) return;
+    if (!idleDimMinutes || idleLock) return;
     let last = Date.now();
     let dark = false;
     let pressed = false;
@@ -72,9 +75,63 @@ export function IdleDimmer() {
       document.removeEventListener('visibilitychange', onVisible);
       setDimmed(false);
     };
-  }, [idleDimMinutes]);
+  }, [idleDimMinutes, idleLock]);
 
   return dimmed ? <DimmedView /> : null;
+}
+
+/** Ogni quanto una finestra dice alle altre che la si sta usando. */
+const TELL_MS = 5000;
+/**
+ * Blocco dopo i minuti scelti. Le finestre dello stesso accesso si bloccano insieme, quindi conta l'uso di tutte. Il primo gesto dopo il tempo
+ * scaduto (il PC si è appena risvegliato) blocca, non riaccende.
+ */
+function useIdleLock(minutes: number): void {
+  useEffect(() => {
+    if (!minutes) return;
+    const limit = minutes * 60_000;
+    let last = Date.now();
+    let told = 0;
+    const over = () => Date.now() - last >= limit;
+    const listenOverFrames = (on: boolean) => { document.documentElement.toggleAttribute('data-idle-listening', on); };
+    /** Falso se la vista è, o si è appena, bloccata. */
+    const active = (): boolean => {
+      if (sessionLocked()) return false;
+      if (over()) { lockSession(); return false; }
+      last = Date.now();
+      listenOverFrames(false);
+      if (last - told > TELL_MS) { told = last; tellOtherWindows('active'); }
+      return true;
+    };
+    const onGesture = (e: Event) => {
+      const before = sessionLocked();
+      if (active() || before) return;
+      if (e.type !== 'wheel') e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    const onUse = () => { active(); };
+    const onVisible = () => { if (!document.hidden) active(); };
+    for (const type of GESTURES) window.addEventListener(type, onGesture, { capture: true, passive: type === 'wheel' });
+    window.addEventListener(PC_ACTIVITY_EVENT, onUse);
+    window.addEventListener('focus', onUse);
+    document.addEventListener('visibilitychange', onVisible);
+    const off = onOtherWindows((what) => { if (what === 'active' && !over()) last = Date.now(); });
+    const timer = window.setInterval(() => {
+      // Dopo lo sblocco il tempo riparte da capo
+      if (sessionLocked()) { last = Date.now(); return; }
+      if (over()) lockSession();
+      else if (Date.now() - last >= limit / 2) listenOverFrames(true);
+    }, 1000);
+    return () => {
+      clearInterval(timer);
+      off();
+      listenOverFrames(false);
+      for (const type of GESTURES) window.removeEventListener(type, onGesture, { capture: true });
+      window.removeEventListener(PC_ACTIVITY_EVENT, onUse);
+      window.removeEventListener('focus', onUse);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [minutes]);
 }
 
 /** Il velo: un popover, che sta sopra anche alle finestre aperte, dentro quella in primo piano perché il resto della pagina è fermo. */

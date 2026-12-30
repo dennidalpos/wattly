@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Download, Upload } from 'lucide-react';
 import { api, ApiError, can } from '../../api/client';
+import { useJobRunner, useResumedJob } from '../../api/jobs';
 import { useAuth } from '../../context/AuthContext';
 import { useAgentView } from '../../context/AgentViewContext';
 import { useDownload } from '../files/useDownload';
@@ -51,6 +52,13 @@ export function TableImportPanel() {
   const [done, setDone] = useState<Summary | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const jobs = useJobRunner();
+  /** Esito di un'importazione lasciata andare avanti da un'altra pagina */
+  const [resumed, setResumed] = useState<Summary | null>(null);
+  useResumedJob(['table-import'], (job) => {
+    setBusy(true); setErr('');
+    jobs.follow<Summary>(job.id).then(setResumed).catch((e) => setErr((e as Error).message)).finally(() => setBusy(false));
+  });
   // 5S.4: abbinamento delle colonne cambiato a mano e non ancora importato
   const mapSnap = useFormSnapshot('import-table', mapping, { enabled: Boolean(cols) });
 
@@ -67,7 +75,7 @@ export function TableImportPanel() {
     return () => { stale = true; };
   }, [agentId]);
 
-  const reset = () => { setPreview(null); setDone(null); setErr(''); };
+  const reset = () => { setResumed(null); setPreview(null); setDone(null); setErr(''); };
 
   /** Legge le colonne; con `sheet` si cambia foglio nello stesso file e, se non si legge, resta quello di prima. */
   const readColumns = async (f: File, sheet?: string) => {
@@ -107,7 +115,8 @@ export function TableImportPanel() {
     if (mandateId) fd.append('mandateId', mandateId);
     fd.append('mergeExisting', String(mergeExisting));
     fd.append('dryRun', String(dryRun));
-    return api<Summary>('/api/io/import/table', { method: 'POST', body: fd });
+    const options = { method: 'POST', body: fd };
+    return dryRun ? api<Summary>('/api/io/import/table', options) : jobs.run<Summary>('/api/io/import/table', options);
   };
 
   const simulate = async () => {
@@ -157,6 +166,7 @@ export function TableImportPanel() {
 
   return (
     <div className={cardClass}>
+      {resumed && <div className="p-4 text-xs">{summaryBox(resumed, true)}</div>}
       <CardHeader
         title={tr('Importa clienti e pratiche da Excel o CSV')}
         info={tr('Va bene qualsiasi foglio con una riga per cliente o per fornitura. Scegli le colonne, guarda la simulazione, poi importa. I clienti già presenti non vengono duplicati.')}

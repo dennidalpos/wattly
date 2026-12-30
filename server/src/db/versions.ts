@@ -548,6 +548,14 @@ const MIGRATIONS: Migration[] = [
         if (!contractCols.has(name)) sqlite.exec(`ALTER TABLE contracts ADD COLUMN ${name} ${type}`);
       }
     }
+  },
+  {
+    version: 34,
+    name: 'Sessions locked after inactivity until the password is typed again',
+    up: () => {
+      const have = (sqlite.prepare('PRAGMA table_info(sessions)').all() as Array<{ name: string }>).some((c) => c.name === 'locked_at');
+      if (!have) sqlite.exec('ALTER TABLE sessions ADD COLUMN locked_at TEXT');
+    }
   }
 ];
 

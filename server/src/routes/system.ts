@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { askPassword } from '../middleware/ask-password.js';
 import { HttpError, requireAuth } from '../middleware/auth.js';
 import { currentName } from '../services/system/backup.js';
+import { work } from '../services/system/jobs.js';
 import { canRestart, INSTANCE, restartServer } from '../services/system/launcher.js';
 import { isAdminRole } from '../services/system/permissions.js';
 import { listCopies, refuseRestart, restoreStatus, startRestore } from '../services/system/restore.js';
@@ -60,30 +61,26 @@ systemRouter.post('/restore/seen', async (_req, res) => {
 
 /** Esporta un singolo profilo completo: un utente esporta il proprio, un Amministratore qualsiasi profilo. */
 systemRouter.post('/profiles/export', async (req, res, next) => {
-  const stop = new AbortController();
-  res.on('close', () => { if (!res.writableEnded) stop.abort(); });
-  try {
-    const requestedId = req.body?.userId ? Number(req.body.userId) : req.user!.id;
-    const isAdmin = isAdminRole(req.user!.roleId);
-    if (requestedId !== req.user!.id && !isAdmin) {
-      throw new HttpError(403, 'Puoi esportare solo il tuo profilo');
-    }
-    const includePortalPassword = req.body?.includePortalPassword === true;
-    const filePassword = String(req.body?.filePassword ?? '');
-    if (filePassword && filePassword.length < 10) {
-      throw new HttpError(400, 'La password del file deve avere almeno 10 caratteri', { field: 'filePassword' });
-    }
-    if (includePortalPassword) askPassword(req);
-    const out = await exportProfile(requestedId, { includePortalPassword, filePassword, adminView: isAdmin }, stop.signal);
+  const requestedId = req.body?.userId ? Number(req.body.userId) : req.user!.id;
+  const isAdmin = isAdminRole(req.user!.roleId);
+  if (requestedId !== req.user!.id && !isAdmin) throw new HttpError(403, 'Puoi esportare solo il tuo profilo');
+  const includePortalPassword = req.body?.includePortalPassword === true;
+  const filePassword = String(req.body?.filePassword ?? '');
+  if (filePassword && filePassword.length < 10) throw new HttpError(400, 'La password del file deve avere almeno 10 caratteri', { field: 'filePassword' });
+  if (includePortalPassword) askPassword(req);
+  await work(req, res, { kind: 'profile-export', stoppable: true }, async (c) => {
+    const out = await exportProfile(requestedId, { includePortalPassword, filePassword, adminView: isAdmin }, c.signal);
+    if (c.signal.aborted) { await out.remove(); throw new HttpError(409, 'Esportazione fermata'); }
     auditNow(req, res, `user=${requestedId}&pwd=${includePortalPassword ? 1 : 0}`);
-    res.setHeader('X-Wattly-Profile-Counts', JSON.stringify(out.counts));
-    res.download(out.path, out.name, { dotfiles: 'allow' }, (err) => {
-      void out.remove();
+    c.file({ name: out.name, path: out.path, type: 'application/octet-stream', remove: async () => { await out.remove(); } });
+    return out.counts;
+  }, (counts, file) => {
+    res.setHeader('X-Wattly-Profile-Counts', JSON.stringify(counts));
+    res.download(file!.path!, file!.name, { dotfiles: 'allow' }, (err) => {
+      void file!.remove!();
       if (err && !res.headersSent) next(err);
     });
-  } catch (err) {
-    if (!stop.signal.aborted) next(err);
-  }
+  });
 });
 
 systemRouter.use('/profiles/import', (_req, _res, next) => {
@@ -103,16 +100,9 @@ systemRouter.post('/profiles/import', async (req, res, next) => {
   }
 });
 
-systemRouter.post('/profiles/import/open', async (req, res, next) => {
-  const stop = new AbortController();
-  res.on('close', () => { if (!res.writableEnded) stop.abort(); });
-  try {
-    const code = String(req.body?.code || '');
-    const filePassword = String(req.body?.filePassword || '');
-    res.json(await openProfile(req.user!.id, code, filePassword, stop.signal));
-  } catch (err) {
-    if (!stop.signal.aborted) next(err);
-  }
+systemRouter.post('/profiles/import/open', (req, res) => {
+  const code = String(req.body?.code || '');
+  return work(req, res, { kind: 'profile-open', stoppable: true, resume: { code } }, (c) => openProfile(req.user!.id, code, String(req.body?.filePassword || ''), c.signal));
 });
 
 systemRouter.post('/profiles/import/confirm', async (req, res, next) => {
@@ -121,14 +111,13 @@ systemRouter.post('/profiles/import/confirm', async (req, res, next) => {
     const code = String(b.code || '');
     const mode = b.mode === 'create' ? 'create' : 'existing';
     const strategy = b.strategy === 'replace' ? 'replace' : 'merge';
-    const result = await confirmProfileRestore(req.user!.id, code, {
+    await work(req, res, { kind: 'profile-import', holdsRestart: true, resume: { code } }, () => confirmProfileRestore(req.user!.id, code, {
       mode,
       targetUserId: b.targetUserId ? Number(b.targetUserId) : null,
       newUsername: b.newUsername ? String(b.newUsername) : undefined,
       newPassword: b.newPassword ? String(b.newPassword) : undefined,
       strategy
-    }, () => askPassword(req));
-    res.json(result);
+    }, () => askPassword(req)));
   } catch (err) {
     next(err);
   }

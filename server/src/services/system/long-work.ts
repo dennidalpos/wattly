@@ -7,6 +7,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { sqlite } from '../../db/connection.js';
 import { HttpError } from '../../middleware/auth.js';
 import { isUpdating } from '../portals/connectors.js';
+import { jobsHoldRestart } from './jobs.js';
 import { sendingReminders } from './reminders.js';
 
 let imports = 0;
@@ -24,6 +25,6 @@ export function refuseDuringLongWork(): void {
   // Un modulo che non sa dire se sta leggendo (null) non blocca il riavvio: può essere proprio ciò che serve a rimetterlo a posto
   const reading = accounts.find((a) => isUpdating(a.userId, a.portalId));
   if (reading) throw new HttpError(409, `Wattly sta leggendo i dati del portale «${reading.name}»: riprova quando ha finito`);
-  if (imports > 0) throw new HttpError(409, 'È in corso un\'importazione da file: riprova quando è finita');
+  if (imports > 0 || jobsHoldRestart()) throw new HttpError(409, 'È in corso un\'importazione da file: riprova quando è finita');
   if (sendingReminders()) throw new HttpError(409, 'Wattly sta mandando gli avvisi email: riprova tra qualche minuto');
 }

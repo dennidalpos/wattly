@@ -84,6 +84,8 @@ export const sessions = sqliteTable('sessions', {
   userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   uaHash: text('ua_hash'),
   lastSeenAt: text('last_seen_at'),
+  /** Bloccata per inattività: finché non arriva la password, `requireAuth` rifiuta tutto */
+  lockedAt: text('locked_at'),
   expiresAt: text('expires_at').notNull(),
   createdAt: text('created_at').notNull()
 });

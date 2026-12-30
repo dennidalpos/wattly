@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
 import { api, ApiError, fieldErrorOf, type FieldError } from '../../api/client';
+import { useJobRunner } from '../../api/jobs';
 import { Button, Field, Input, LoadError, Notice, SidePanel, Skeleton, useToast } from '../../components/ui';
 import { tr } from '../../i18n';
 import { fmtNumber } from '../../lib/format';
@@ -23,6 +24,7 @@ export function ModuleRemove({ id, name, onExport, onClose, onDone }: {
   onExport?: () => void;
   onClose: () => void; onDone: () => void;
 }) {
+  const jobs = useJobRunner();
   const [data, setData] = useState<Preview | null>(null);
   const [loadErr, setLoadErr] = useState('');
   const [password, setPassword] = useState('');
@@ -38,7 +40,7 @@ export function ModuleRemove({ id, name, onExport, onClose, onDone }: {
     if (!data) return;
     setErr(null); setBusy(true);
     try {
-      await api(url, { method: 'DELETE', body: JSON.stringify({ check: data.check, password }) });
+      await jobs.run(url, { method: 'DELETE', body: JSON.stringify({ check: data.check, password }) });
       toast.success(tr('Modulo «{{name}}» eliminato.', { name }));
       onDone();
     } catch (e2) {

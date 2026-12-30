@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { assertPortalVisible } from '../services/modules/module-scope.js';
+import { work } from '../services/system/jobs.js';
 import { connectorFor } from '../services/portals/connectors.js';
 import { listPortals } from '../services/portals/portal-accounts.js';
 import { Router } from 'express';
@@ -207,6 +208,9 @@ ioRouter.get('/export/csv', (req, res) => {
   sendCsv(res, `wattly_scadenze_${localDay()}.csv`, columns, rows.map(withContractTerms));
 });
 
+/** Le quantità di un'importazione, per l'elenco dei lavori. */
+const numbersOf = (r: object): Record<string, number> => Object.fromEntries(Object.entries(r).filter((x): x is [string, number] => typeof x[1] === 'number'));
+
 // Import manuale dell'export Excel "pratiche" scaricato dal portale (alternativa alla sincronizzazione automatica)
 ioRouter.post('/import/portal-export', memUpload.single('file'), countImport, async (req, res, next) => {
   try {
@@ -220,8 +224,11 @@ ioRouter.post('/import/portal-export', memUpload.single('file'), countImport, as
     if (portalId) assertPortalVisible(portalId);
     if (!connector) { res.status(400).json({ error: 'Nessun portale configurato' }); return; }
     if (!connector.importContractsFile) { res.status(409).json({ error: 'Il modulo di questo portale non legge i file' }); return; }
-    const summary = (await connector.importContractsFile(portalId, req.user!.id, req.file.buffer, `upload:${req.file.originalname}`)) as { changes?: unknown[] };
-    res.json({ ok: true, ...summary, changes: (summary.changes || []).slice(0, 100) });
+    const read = connector.importContractsFile.bind(connector), { buffer, originalname } = req.file;
+    await work(req, res, { kind: 'portal-file', about: originalname, holdsRestart: true, summary: numbersOf }, async () => {
+      const summary = (await read(portalId, req.user!.id, buffer, `upload:${originalname}`)) as { changes?: unknown[] };
+      return { ok: true, ...summary, changes: (summary.changes || []).slice(0, 100) };
+    });
   } catch (err) {
     next(err);
   }
@@ -244,14 +251,15 @@ ioRouter.post('/import/status', memUpload.single('file'), countImport, async (re
   try {
     if (!req.file) { res.status(400).json({ error: 'Carica un file .xlsx o .csv' }); return; }
     const t = await parseTable(req.file.buffer, req.file.originalname, String(req.body?.sheet || ''));
-    res.json(importStatuses(t, {
+    const { originalname } = req.file;
+    await work(req, res, { kind: 'status-import', about: originalname, holdsRestart: true, summary: numbersOf }, () => importStatuses(t, {
       affiliation: String(req.body?.affiliation || ''),
       mapping: jsonObject(req.body?.mapping) as Record<string, number>,
       states: jsonObject(req.body?.states),
       dryRun: req.body?.dryRun === 'true',
       user: req.user!,
       viewer: viewerOf(req),
-      fileName: req.file.originalname.slice(0, 120)
+      fileName: originalname.slice(0, 120)
     }));
   } catch (err) {
     next(err);
@@ -287,7 +295,9 @@ ioRouter.post('/import/table', memUpload.single('file'), countImport, async (req
     const user = req.user!;
     const agentId = resolveAssignee(user, req.body?.agentId || viewerOf(req).id);
     const t = await parseTable(req.file.buffer, req.file.originalname, String(req.body?.sheet || ''));
-    const summary = importTable(t, {
+    const { originalname } = req.file;
+    await work(req, res, { kind: 'table-import', about: originalname, holdsRestart: true, summary: numbersOf }, () => {
+      const summary = importTable(t, {
       mapping,
       agentId,
       canAssignAny: canAccessAll(user),
@@ -296,9 +306,10 @@ ioRouter.post('/import/table', memUpload.single('file'), countImport, async (req
       dryRun: req.body?.dryRun === 'true',
       userId: user.id,
       userName: user.fullName,
-      fileName: req.file.originalname.slice(0, 120)
+      fileName: originalname.slice(0, 120)
+      });
+      return { ...summary, outcomes: summary.outcomes.filter((x, i) => i < 300 || x.warnings) };
     });
-    res.json({ ...summary, outcomes: summary.outcomes.filter((x, i) => i < 300 || x.warnings) });
   } catch (err) {
     next(err);
   }

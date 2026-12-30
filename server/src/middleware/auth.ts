@@ -24,6 +24,8 @@ declare global {
   namespace Express {
     interface Request {
       user?: AuthUser;
+      /** Sessione bloccata per inattività: arriva solo alle rotte di `OPEN_WHEN_LOCKED` */
+      sessionLocked?: boolean;
     }
   }
 }
@@ -60,14 +62,22 @@ export async function createSession(userId: number, userAgent?: string | null): 
   return token;
 }
 
+/** Con la sessione bloccata si può solo sapere di chi è e sbloccarla; l'uscita non passa da `requireAuth`. */
+const OPEN_WHEN_LOCKED = new Set(['/me', '/lock', '/unlock']);
+export async function setSessionLocked(token: string, locked: boolean): Promise<void> {
+  await db.update(sessions).set({ lockedAt: locked ? new Date().toISOString() : null }).where(eq(sessions.token, tokenHash(token)));
+}
+
 export async function deleteSession(token: string): Promise<void> {
   if (!token) return;
   await db.delete(sessions).where(eq(sessions.token, tokenHash(token)));
 }
 
+export const tokenOf = (req: Request): string => String(req.cookies?.[SESSION_COOKIE_NAME] || req.headers.authorization?.replace(/^Bearer\s+/i, '') || '');
+
 export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const token = req.cookies?.[SESSION_COOKIE_NAME] || req.headers.authorization?.replace(/^Bearer\s+/i, '');
+    const token = tokenOf(req);
     if (!token) {
       res.status(401).json({ error: 'Non autenticato' });
       return;
@@ -89,7 +99,8 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
         roleId: users.roleId,
         roleName: roles.name,
         uaHash: sessions.uaHash,
-        lastSeenAt: sessions.lastSeenAt
+        lastSeenAt: sessions.lastSeenAt,
+        lockedAt: sessions.lockedAt
       })
       .from(sessions)
       .innerJoin(users, eq(sessions.userId, users.id))
@@ -137,6 +148,11 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       vatNumber: row.vatNumber,
       phone: row.phone
     };
+    req.sessionLocked = Boolean(row.lockedAt);
+    if (req.sessionLocked && !(req.baseUrl === '/api/auth' && OPEN_WHEN_LOCKED.has(req.path))) {
+      res.status(423).json({ error: 'Vista bloccata per inattività: scrivi la password per continuare', code: 'SESSION_LOCKED' });
+      return;
+    }
     if (req.user.mustChangePassword && req.baseUrl !== '/api/auth') {
       res.status(403).json({ error: 'Cambio password obbligatorio prima di continuare', code: 'PASSWORD_CHANGE_REQUIRED' });
       return;

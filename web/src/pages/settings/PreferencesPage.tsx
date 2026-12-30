@@ -62,6 +62,14 @@ export function PreferencesPage() {
               ))}
             </Select>
           </Field>
+          <Checkbox checked={p.idleLock} disabled={p.idleDimMinutes === 0} onChange={(e) => p.setIdleLock(e.target.checked)} className="items-start text-xs">
+            <span>
+              <span className="font-semibold text-slate-800">{tr('Chiedi la password allo sblocco')}</span>
+              <span className="block text-muted">{p.idleDimMinutes === 0
+                ? tr('Prima scegli dopo quanto tempo oscurare la vista.')
+                : tr('Quando la vista si oscura tutte le finestre aperte con questo accesso si bloccano, e per continuare serve la tua password. Ciò che stavi scrivendo resta, e i lavori già avviati continuano.')}</span>
+            </span>
+          </Checkbox>
         </div>
       </section>
 

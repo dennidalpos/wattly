@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   ua_hash TEXT,
   last_seen_at TEXT,
+  locked_at TEXT,
   expires_at TEXT NOT NULL,
   created_at TEXT NOT NULL
 );

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Download, Upload } from 'lucide-react';
 import { api, can } from '../../api/client';
+import { useJobRunner } from '../../api/jobs';
 import { SourceLink } from '../../components/records/SourceLink';
 import { Button, EmptyState, SearchInput, SidePanel, useToast } from '../../components/ui';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
@@ -34,12 +35,13 @@ export function SupplierCatalogPanel({ onClose, onChanged }: { onClose: () => vo
     return () => { on = false; clearTimeout(t); };
   }, [q, load]);
 
+  const jobs = useJobRunner();
   const run = async (what: string, work: () => Promise<string>) => {
     setBusy(what);
     try { toast.success(await work()); } catch (e) { toast.error((e as Error).message); } finally { setBusy(''); }
   };
   const download = () => run('download', async () => {
-    await api('/api/supplier-catalog/download', { method: 'POST' });
+    await jobs.run('/api/supplier-catalog/download', { method: 'POST' });
     await load(q);
     return tr('Elenco aggiornato.');
   });

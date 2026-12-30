@@ -70,13 +70,35 @@ export async function serverInstance(): Promise<string | null> {
   } catch { return null; }
 }
 
+/** Evento della finestra quando la sessione si blocca o si sblocca (vedi LockView). */
+export const LOCK_EVENT = 'wattly:lock';
+let locked = false;
+let unlockWaiters: Array<() => void> = [];
+export const sessionLocked = (): boolean => locked;
+export function setSessionLocked(value: boolean): void {
+  if (locked === value) return;
+  locked = value;
+  window.dispatchEvent(new Event(LOCK_EVENT));
+  if (!value) { const list = unlockWaiters; unlockWaiters = []; for (const go of list) go(); }
+}
+const unlocked = () => new Promise<void>((go) => { if (locked) unlockWaiters.push(go); else go(); });
+
 /** `fetch` che, se il server non risponde, lo dice con parole comprensibili invece di «Failed to fetch». */
 export async function request(url: string, options: RequestInit): Promise<Response> {
-  try { return seeData(await fetch(url, options)); } catch (e) {
+  // Con la vista bloccata le richieste aspettano la password e poi partono da sole: chi stava salvando non perde niente
+  const waits = !url.startsWith('/api/auth/');
+  if (locked && waits) await unlocked();
+  let res: Response;
+  try { res = seeData(await fetch(url, options)); } catch (e) {
     if (!(e instanceof TypeError)) throw e; // richiesta annullata dalla pagina
     window.dispatchEvent(new Event(SERVER_LOST_EVENT));
     throw new Error(tr('Wattly non risponde: forse si sta riavviando. Riprova tra qualche secondo.'), { cause: e });
   }
+  if (res.status !== 423) return res;
+  setSessionLocked(true);
+  if (!waits) return res;
+  await unlocked();
+  return request(url, options);
 }
 
 /** Errore della risposta con il messaggio del server, se c'è. */

@@ -4,6 +4,7 @@ import { createBrowserRouter, Link, RouterProvider, Route, Routes, useLocation, 
 import { ChevronDown, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { AuthProvider, roleLabel, START_DONE_KEY, useAuth } from './context/AuthContext';
 import { PortalProvider } from './context/PortalContext';
+import { JobsProvider } from './context/JobsContext';
 import { PreferencesProvider, usePreferencesReady, usePreferencesSynced } from './context/PreferencesContext';
 import { clearLook, useApplyUiPrefs, useUiPrefs, WIDTH_CLASS } from './lib/ui-prefs';
 import { sideMenu, toggleClosed } from './lib/side-menu';
@@ -17,6 +18,8 @@ import { ForcedPasswordChange } from './components/layout/ChangePasswordForm';
 import { TopBar } from './components/layout/TopBar';
 import { RestoreOutcomeNotice } from './components/layout/RestoreOutcomeNotice';
 import { ServerNotice } from './components/layout/ServerNotice';
+import { LockPage, LockView } from './components/layout/LockView';
+import { useSessionLocked } from './lib/session-lock';
 import { IdleDimmer } from './components/layout/IdleDimmer';
 import { ContactDialogProvider } from './components/records/ContactDialog';
 import { AddressMapProvider } from './components/address/AddressMap';
@@ -39,7 +42,8 @@ const rowClass = (current?: 'page' | 'true') => `flex shrink-0 items-center gap-
 
 /** Accesso, primo avvio e cambio della password; dentro, il programma. */
 function Shell() {
-  const { user, org, loading, logout, refresh } = useAuth();
+  const { user, lockedName, org, loading, logout, refresh } = useAuth();
+  const locked = useSessionLocked();
   // Pagina di accesso (scura) e cambio password obbligatorio: aspetto di base, messo prima di disegnare la pagina
   const inside = Boolean(user && !user.mustChangePassword);
   const login = !loading && !user;
@@ -51,9 +55,10 @@ function Shell() {
   }, [loading, inside, login]);
 
   if (loading) return <div className="min-h-screen flex items-center justify-center text-slate-500 text-sm">{tr('Avvio…')}</div>;
+  if (!user && lockedName) return <LockPage name={lockedName} />;
   if (!user) return org.setup ? <FirstSetupPage allowed={org.setup.allowed} /> : <LoginPage />;
   if (user.mustChangePassword) return <ForcedPasswordChange name={user.fullName} onDone={refresh} onLogout={logout} />;
-  return <PortalProvider><Frame user={user} /></PortalProvider>;
+  return <PortalProvider><JobsProvider><Frame user={user} />{locked && <LockView name={user.fullName} />}</JobsProvider></PortalProvider>;
 }
 
 /** Menu, barra in alto e pagine. */

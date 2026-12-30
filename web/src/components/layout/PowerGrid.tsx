@@ -87,7 +87,7 @@ function buildTraces(length: number, width: number, rough: number, branches: num
  * Sfondo della pagina di accesso: una rete elettrica con i nodi che oscillano piano e seguono il puntatore. Le scariche saltano di nodo in nodo
  * verso il puntatore, che lancia archi sui nodi vicini; un clic o un tocco fa partire un paio di fulmini ramificati. Con «riduci movimento» nel sistema la rete resta disegnata e ferma.
  */
-export function PowerGrid() {
+export function PowerGrid({ still: frozen = false, box = false }: { /** Un disegno solo, fermo */ still?: boolean; /** Dentro il suo contenitore, senza seguire il puntatore */ box?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -306,7 +306,7 @@ export function PowerGrid() {
     };
     const run = () => {
       cancelAnimationFrame(frame);
-      if (still.matches) { sparks = []; bolts = []; waves = []; mouse.on = false; mouse.power = 0; draw(); return; }
+      if (still.matches || frozen) { sparks = []; bolts = []; waves = []; mouse.on = false; mouse.power = 0; draw(); return; }
       last = performance.now();
       frame = requestAnimationFrame(tick);
     };
@@ -330,7 +330,7 @@ export function PowerGrid() {
     };
 
     const move = (e: PointerEvent) => {
-      if (still.matches) return;
+      if (still.matches || frozen || box) return;
       mouse.toX = e.clientX;
       mouse.toY = e.clientY;
       // Appena entra parte da dove si trova, non dall'ultimo punto lasciato
@@ -339,7 +339,7 @@ export function PowerGrid() {
     };
     const leave = () => { mouse.on = false; };
     const press = (e: PointerEvent) => {
-      if (still.matches) return;
+      if (still.matches || frozen || box) return;
       move(e);
       aim(nearest(e.clientX, e.clientY));
       waves.push({ x: e.clientX, y: e.clientY, r: 0 });
@@ -375,7 +375,7 @@ export function PowerGrid() {
       window.removeEventListener('pointercancel', leave);
       document.documentElement.removeEventListener('pointerleave', leave);
     };
-  }, []);
+  }, [frozen, box]);
 
-  return <canvas ref={ref} aria-hidden="true" className="fixed inset-0 w-full h-full pointer-events-none" />;
+  return <canvas ref={ref} aria-hidden="true" data-scene="grid" className={`${box ? 'absolute' : 'fixed'} inset-0 w-full h-full pointer-events-none`} />;
 }

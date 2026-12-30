@@ -140,9 +140,9 @@ export async function openBrowser() {
     ws.send(JSON.stringify({ id, method, params, sessionId }));
   });
 
-  /** Pagina con cookie e memoria propri (come una finestra in incognito). */
-  async function newPage({ width = 1280, height = 800, scale = 1, mobile = false } = {}) {
-    const { browserContextId } = await send('Target.createBrowserContext');
+  /** Pagina con cookie e memoria propri (come una finestra in incognito); con `beside` è un'altra scheda di quella pagina, con lo stesso accesso. */
+  async function newPage({ width = 1280, height = 800, scale = 1, mobile = false, beside } = {}) {
+    const browserContextId = beside?.contextId ?? (await send('Target.createBrowserContext')).browserContextId;
     const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
     const cmd = (method, params) => send(method, params, sessionId);
@@ -173,6 +173,7 @@ export async function openBrowser() {
     await cmd('Page.addScriptToEvaluateOnNewDocument', { source: `(${pageHelpers})()` });
 
     const page = {
+      contextId: browserContextId,
       errors,
       cmd,
       size: (w, h, s = 1, m = false) => cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: s, mobile: m }),
