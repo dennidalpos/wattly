@@ -3,6 +3,17 @@ import { api, dataRestored, PASSWORD_CHANGE_EVENT, type UserInfo } from '../api/
 import { tr } from '../i18n';
 
 const ROLE_LABEL: Record<string, string> = { agent: tr('Agente'), backoffice: tr('Backoffice'), admin: tr('Amministratore') };
+/** Chiave locale per ricordare l'ultimo ID utente entrato in questo browser (mai la password). */
+export const LAST_LOGIN_KEY = 'wattly.lastLogin';
+/** Pagina iniziale scelta in Preferenze: si apre una volta per sessione del browser, entrando da "/". */
+export const START_DONE_KEY = 'wattly.startPageDone';
+
+function rememberLastLogin(value: string): void {
+  const clean = value.trim();
+  if (!clean) return;
+  try { localStorage.setItem(LAST_LOGIN_KEY, clean); } catch { /* memoria del browser non disponibile */ }
+}
+
 /** Ruolo dell'utente, da mostrare. */
 export const roleLabel = (user: UserInfo): string => user.roleName || ROLE_LABEL[user.role];
 
@@ -88,15 +99,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       method: 'POST',
       body: JSON.stringify({ login: loginName, password })
     });
+    rememberLastLogin(data.user.username || loginName);
     // Pagina rimasta aperta durante un ripristino: riparte con i dati di adesso, altrimenti non potrebbe salvare
     if (dataRestored()) { window.location.reload(); return; }
     setUser(data.user);
   };
 
-  const enter = (u: UserInfo) => { setUser(u); void loadOrg(); };
+  const enter = (u: UserInfo) => {
+    rememberLastLogin(u.username || u.email || '');
+    setUser(u);
+    void loadOrg();
+  };
 
   const logout = async () => {
     await api('/api/auth/logout', { method: 'POST' });
+    try { sessionStorage.removeItem(START_DONE_KEY); } catch { /* non disponibile */ }
     setUser(null);
   };
 

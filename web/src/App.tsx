@@ -2,7 +2,7 @@ import React, { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'r
 import type { UserInfo } from './api/client';
 import { createBrowserRouter, Link, RouterProvider, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
-import { AuthProvider, roleLabel, useAuth } from './context/AuthContext';
+import { AuthProvider, roleLabel, START_DONE_KEY, useAuth } from './context/AuthContext';
 import { PortalProvider } from './context/PortalContext';
 import { PreferencesProvider, usePreferencesReady, usePreferencesSynced } from './context/PreferencesContext';
 import { clearLook, useApplyUiPrefs, useUiPrefs, WIDTH_CLASS } from './lib/ui-prefs';
@@ -26,9 +26,6 @@ import { MenuCount, MenuCountsProvider } from './context/MenuCounts';
 import { PageSkeleton, ToastProvider, UnsavedChangesProvider, useGuardedLink } from './components/ui';
 import { useIsNarrow } from './components/ui/DataTable';
 import { tr } from './i18n';
-
-/** Pagina iniziale scelta in Preferenze: si apre una volta per sessione del browser, entrando da "/". */
-const START_DONE_KEY = 'wattly.startPageDone';
 
 /** Riga del menu laterale. */
 const rowClass = (active: boolean) =>

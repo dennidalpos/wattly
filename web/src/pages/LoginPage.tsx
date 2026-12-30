@@ -1,14 +1,19 @@
 import React, { useState } from 'react';
 import { Lock, User } from 'lucide-react';
 import { LoginFrame } from '../components/layout/LoginFrame';
-import { useAuth } from '../context/AuthContext';
+import { LAST_LOGIN_KEY, useAuth } from '../context/AuthContext';
 import { LanguageSelect, pickLangBeforeLogin } from '../components/layout/LanguageSelect';
 import { tr } from '../i18n';
 import { Notice, Button, Input } from '../components/ui';
 
+function readLastLogin(): string {
+  try { return localStorage.getItem(LAST_LOGIN_KEY) || ''; } catch { return ''; }
+}
+
 export function LoginPage() {
   const { login } = useAuth();
-  const [loginName, setLoginName] = useState('');
+  const [initialLogin] = useState<string>(() => readLastLogin());
+  const [loginName, setLoginName] = useState(initialLogin);
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -35,7 +40,7 @@ export function LoginPage() {
             <User className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
             <Input
               className="pl-9 bg-(--wl-slate-950)/60"
-              autoFocus
+              autoFocus={!initialLogin}
               required
               autoComplete="username"
               value={loginName}
@@ -50,6 +55,7 @@ export function LoginPage() {
             <Input
               className="pl-9 bg-(--wl-slate-950)/60"
               type="password"
+              autoFocus={Boolean(initialLogin)}
               required
               autoComplete="current-password"
               value={password}
