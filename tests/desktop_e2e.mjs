@@ -203,6 +203,8 @@ function place(name, port = PORT, program = PROGRAM) {
     said: () => { try { return fs.readFileSync(env.PROVA_DOMANDE, 'utf8').split('\n').slice(0, -1); } catch { return []; } },
     own: (name) => path.join(LOCAL, 'Wattly', 'finestra', name),
     /** Chiuso davvero: nessuno risponde e il database è stato chiuso in ordine. */
+    /** Quale server risponde. Un PC lento può superare il limite di una richiesta sola. */
+    instance: () => until('server che risponde', async () => (await health())?.instance),
     off: async () => !(await health()) && !fs.existsSync(path.join(DATA, 'wattly.db-wal'))
   };
 }
@@ -339,7 +341,7 @@ async function everyDay() {
   const labels = await app.in('return P.menu.items.map((i) => i.label + i.enabled)');
   check(has(labels.join(), 'Apritrue,Riavviatrue,true,Escitrue', 'Opentrue,Restarttrue,true,Exittrue') && await app.in('return P.tip') === 'Wattly', 'menu dell\'icona', JSON.stringify(labels));
   await dirty(app, id);
-  const old = (await w.health()).instance;
+  const old = await w.instance();
   await app.in('tray(1)');
   let q = await app.question('Riavviare Wattly', 'Restart Wattly');
   await app.answer(1);
@@ -429,7 +431,7 @@ async function everyDay() {
   app = w.start();
   await app.loaded();
   const slow = await halfRequest(PORT);
-  const first = await until('server che risponde', async () => (await w.health())?.instance);
+  const first = await w.instance();
   await app.in('tray(2)');
   await app.question('Uscire da Wattly', 'Exit Wattly');
   await app.answer(0);
@@ -687,12 +689,11 @@ async function closings() {
   // Riavvio confermato dall'icona mentre la pagina ne ha già fatto partire uno
   await app.in('tray(1)');
   await app.question('Riavviare Wattly', 'Restart Wattly');
-  const old = (await w.health()).instance;
+  const old = await w.instance();
   const servers = await app.in('return P.servers');
   await A.call('POST', '/api/system/restart');
-  await until('server nuovo avviato', () => app.in(`return P.servers > ${servers}`));
-  const tip = await app.in('return P.tip');
-  await app.answer(0);
+  // Tutto dentro il programma: su un PC lento, chiedendo da fuori, il primo riavvio finiva prima della risposta e il secondo era giusto farlo
+  const tip = await app.in(`while (P.servers <= ${servers}) await new Promise((r) => { setTimeout(r, 5); }); const tip = P.tip; answer(0); return tip`);
   // Anche fermo per sempre, se il server nuovo è stato spento prima che rispondesse
   await until('riavviato', async () => has(await app.in('return P.tip'), 'fermo', 'stopped') || (await w.health())?.instance);
   await pause(1500);
@@ -843,7 +844,7 @@ async function troubles() {
   fs.appendFileSync(logs[1], 'x'.repeat(1_200_000));
   await app.in('P.every.forEach((f) => f())');
   const kept = fs.statSync(w.own('avvio.prima.log'), { throwIfNoEntry: false })?.size ?? 0;
-  const old = (await w.health()).instance;
+  const old = await w.instance();
   await app.in('tray(1)');
   await app.question('Riavviare Wattly', 'Restart Wattly');
   await app.answer(0);
