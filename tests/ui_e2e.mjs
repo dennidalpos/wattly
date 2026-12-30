@@ -612,7 +612,7 @@ try {
           const head = "[...document.querySelector('main h1').parentElement.parentElement.parentElement.querySelectorAll('a, button')].filter((x) => x.checkVisibility() && !x.closest('[popover]')).map((x) => x.getAttribute('aria-label') || x.textContent.trim()).join()";
           const wide = "Math.max(document.documentElement.scrollWidth, ...[...document.querySelectorAll('main h1 ~ *, main button, main a')].filter((x) => x.checkVisibility() && x.closest('.contents')).map((x) => x.getBoundingClientRect().right)) - innerWidth > 1";
           for (const [url, label, to, wanted] of [
-            ['/clienti', 'Importa', '/clienti/importa', mobile ? 'Altre azioni,Da bolletta,Nuovo cliente' : 'Importa,Esporta,Da bolletta,Nuovo cliente'],
+            ['/clienti', 'Importa', '/clienti/importa', mobile ? 'Altre azioni,Scheda PDF,Da bolletta,Nuovo cliente' : 'Importa,Esporta,Scheda PDF,Da bolletta,Nuovo cliente'],
             ['/pratiche', 'Aggiorna stati', '/impostazioni/dati#stati', 'Aggiorna stati,Esporta']
           ]) {
             await p.goto(srv.base + url);
@@ -1095,6 +1095,32 @@ try {
       await p.eval(`__t.choose(${list}, '${two.id}')`);
       await p.settled();
       check((await value('Cognome')) === two.cognome && (await chosen()) === String(two.id), 'modulo: due clienti di fila, dati dell\'ultimo', await value('Cognome'));
+      // Dalla pagina Clienti: menu Scheda PDF (moduli vuoti e importazione PDF compilato verso il modulo)
+      const clientsBefore = (await A.call('GET', '/api/clients')).body.clients.length;
+      await p.size(390, 780);
+      await p.goto(`${srv.base}/clienti`);
+      await p.see('Scheda PDF');
+      await p.settled();
+      await p.click('button', 'Scheda PDF');
+      await p.until("!!__t.button('Scarica vuota — Privati') && !!__t.button('Scarica vuota — Aziende e condomini') && !!__t.button('Importa scheda compilata')", 'voci menu Scheda PDF');
+      const mobileFit = await p.eval("(() => { const pop = document.querySelector('main [popover]:popover-open').getBoundingClientRect(); return { pageOk: document.documentElement.scrollWidth <= innerWidth + 1, popOk: pop.left >= 0 && pop.right <= innerWidth + 1 }; })()");
+      check(mobileFit.pageOk && mobileFit.popOk, 'clienti a 390 px: menu Scheda PDF senza scorrimento laterale', JSON.stringify(mobileFit));
+      await p.press('Escape');
+      await p.size(1280, 780);
+      await p.eval("window.__pdfDl = []; if (!window.__pdfFetch) { window.__pdfFetch = window.fetch; window.fetch = async (u, o) => { const r = await window.__pdfFetch(u, o); if (String(u).includes('/api/pdf-forms/templates/')) window.__pdfDl.push({ url: String(u), status: r.status, type: r.headers.get('content-type') || '' }); return r; }; } true");
+      for (const [label, kind] of [['Scarica vuota — Privati', 'privati'], ['Scarica vuota — Aziende e condomini', 'business']]) {
+        await p.click('button', 'Scheda PDF');
+        await p.click('button', label);
+        await p.until(`window.__pdfDl.some((x) => x.url.includes('/templates/${kind}/blank'))`, `scarico modulo vuoto ${kind}`);
+      }
+      const dls = await p.eval('window.__pdfDl');
+      check(dls.length === 2 && dls.every((x) => x.status === 200 && x.type.includes('application/pdf')), 'clienti: scarico moduli vuoti Privati e Aziende e condomini', JSON.stringify(dls));
+      await p.upload('main input[type=file][accept*=pdf]', [sheet]);
+      await p.until("location.pathname === '/offerte/moduli' && location.search.includes('modulo=scheda') && __t.field('Cognome')?.value === 'TIENE'", 'scheda aperta con i dati del PDF', 60000);
+      const dupShown = await p.eval("__t.text().includes('Clienti che potrebbero essere già in archivio:') && __t.text().includes('TIENE')");
+      const stateCleared = await p.eval('!history.state?.usr?.importPdfFile');
+      const clientsAfter = (await A.call('GET', '/api/clients')).body.clients.length;
+      check(dupShown && stateCleared && clientsAfter === clientsBefore, 'clienti: import scheda PDF apre il modulo con avviso doppione, state pulito e senza creare subito il cliente', JSON.stringify({ dupShown, stateCleared, clientsBefore, clientsAfter }));
       check(p.errors.length === 0, 'modulo: nessun errore JavaScript', p.errors[0]);
     }),
 

@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { FileSpreadsheet, FileUp, Plus, RotateCcw, Upload, UserPlus, Users } from 'lucide-react';
+import { ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Plus, RotateCcw, Upload, UserPlus, Users } from 'lucide-react';
 import { missingIdentity } from '@shared/missing-data';
 import { api, ApiError, can } from '../api/client';
 import { useConfirm } from '../components/ui/ConfirmDialog';
@@ -14,7 +14,8 @@ import { consentOf, ContactBar, EmailLink, PhoneLinks } from '../components/reco
 import { callNumber } from '@shared/contact';
 import { ColumnPicker } from '../components/ui/ColumnPicker';
 import { useAuth } from '../context/AuthContext';
-import { Button, buttonClass, DataTable, TableExport, DateText, EmptyState, Field, fieldErrorClass, FilterBar, Input, LoadError, Select, SidePanel, useAllowLeave, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
+import { useDownload } from '../components/files/useDownload';
+import { Button, buttonClass, DataTable, TableExport, DateText, EmptyState, Field, fieldErrorClass, FilterBar, Input, LoadError, Menu, MenuItem, Select, SidePanel, useAllowLeave, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, type FilterDef, cardClass } from '../components/ui';
 import { EXAMPLE } from '../lib/examples';
 import { countClients, countContracts, countSupplies } from '../lib/format';
 import { useLatest } from '../lib/useLatest';
@@ -73,6 +74,8 @@ export function ClientsPage() {
   const confirm = useConfirm();
   const confirmMissing = useConfirmMissing();
   const toast = useToast();
+  const download = useDownload();
+  const pdfInputRef = useRef<HTMLInputElement>(null);
   const { user } = useAuth();
   const [clients, setClients] = useState<ClientListRow[]>([]);
   const [q, setQ] = useState('');
@@ -253,6 +256,13 @@ export function ClientsPage() {
   ];
   const resetFilters = () => { setQ(''); setType(''); setAgentFilter(''); setExpiryFilter(''); };
 
+  const handlePdfFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    // Azzera il campo così lo stesso file può essere scelto di nuovo.
+    e.target.value = '';
+    if (file) void nav('/offerte/moduli?modulo=scheda', { state: { importPdfFile: file } });
+  };
+
   return (
     <div className="space-y-4">
       <HubHeader
@@ -260,6 +270,34 @@ export function ClientsPage() {
         actions={
           <>
             <ListActions to="/clienti/importa" label={tr('Importa')} icon={Upload} compact />
+            <Menu
+              label={tr('Scheda PDF')}
+              variant="secondary"
+              size="md"
+              trigger={<><FileText className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Scheda PDF')} <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" /></>}
+            >
+              <MenuItem
+                icon={<Download className="w-4 h-4" aria-hidden="true" />}
+                onClick={() => void download('/api/pdf-forms/templates/privati/blank', 'modulo-privati-vuoto-v3.pdf')}
+              >
+                {tr('Scarica vuota — Privati')}
+              </MenuItem>
+              <MenuItem
+                icon={<Download className="w-4 h-4" aria-hidden="true" />}
+                onClick={() => void download('/api/pdf-forms/templates/business/blank', 'modulo-business-vuoto-v3.pdf')}
+              >
+                {tr('Scarica vuota — Aziende e condomini')}
+              </MenuItem>
+              <div className="my-1 border-t border-line" />
+              <MenuItem
+                icon={<FileUp className="w-4 h-4" aria-hidden="true" />}
+                onClick={() => pdfInputRef.current?.click()}
+              >
+                {tr('Importa scheda compilata')}
+              </MenuItem>
+            </Menu>
+            {/* Fuori dal popover del Menu: chiudendolo, un input interno sparirebbe prima di ricevere il file. */}
+            <input ref={pdfInputRef} type="file" accept=".pdf,application/pdf" className="hidden" onChange={handlePdfFile} />
             <Link to="/clienti/nuovo-da-documento" className={buttonClass('secondary')}><FileUp className="w-3.5 h-3.5" /> {tr('Da bolletta')}</Link>
             <Button onClick={() => setShowNew(true)} variant="primary"><UserPlus className="w-3.5 h-3.5" /> {tr('Nuovo cliente')}</Button>
           </>

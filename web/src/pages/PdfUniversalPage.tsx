@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Download, FileCheck2, FileUp, Save, UserPlus } from 'lucide-react';
 import { missingDataForm } from '@shared/missing-data';
 import { computeCF, computePdfValidationState, validateCF } from '@shared/validators';
@@ -93,6 +93,7 @@ function readCheckboxes({ mode, values, checkboxes }: Form): Record<string, bool
 /** Scheda raccolta dati: compilazione, lettura da un PDF già compilato, creazione o aggiornamento del cliente. */
 export function PdfUniversalPage() {
   const nav = useNavigate();
+  const location = useLocation();
   const confirm = useConfirm();
   const confirmMissing = useConfirmMissing();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -162,6 +163,7 @@ export function PdfUniversalPage() {
 
   /** Ultimo caricamento chiesto (scheda o PDF): le risposte più vecchie si scartano. */
   const loadSeq = useRef(0);
+  const importStarted = useRef(false);
 
   const loadFromClient = async (cid: string) => {
     if (!cid) return;
@@ -190,8 +192,16 @@ export function PdfUniversalPage() {
   };
 
   useEffect(() => {
+    const file = (location.state as { importPdfFile?: File } | null)?.importPdfFile;
+    if (file && !importStarted.current) {
+      importStarted.current = true;
+      // Rimuove il file dallo state della cronologia così ricaricando la pagina non viene riletto.
+      setSearchParams({ modulo: 'scheda' }, { replace: true, state: null });
+      void handleParseUploadedPdf(file);
+      return;
+    }
     if (opened.clientId) void loadFromClient(opened.clientId);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- solo il cliente indicato nell'indirizzo all'apertura
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- solo il cliente o il PDF indicati all'apertura
 
   const setV = (k: string, val: string) => {
     setValues((p) => ({ ...p, [k]: val }));
