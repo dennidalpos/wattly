@@ -6,7 +6,7 @@
     var saved = JSON.parse(localStorage.getItem('ui.boot') || 'null');
     if (!saved) return;
     if (saved.system) saved['data-theme'] = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    ['data-theme', 'data-accent', 'data-density', 'data-text'].forEach(function (k) {
+    ['data-theme', 'data-accent', 'data-density', 'data-text', 'data-width'].forEach(function (k) {
       if (typeof saved[k] === 'string') document.documentElement.setAttribute(k, saved[k]);
     });
   } catch { /* copia locale assente o illeggibile: aspetto di base */ }

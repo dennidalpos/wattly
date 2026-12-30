@@ -85,16 +85,27 @@
   }
 }
 
-/* Preferenze di aspetto (Impostazioni → Preferenze): dimensione del testo e spazio delle righe di tabelle ed elenchi.
+/* Preferenze di aspetto (Impostazioni → Preferenze): dimensione del testo, spazio delle righe e larghezza delle pagine.
    Tutto è in rem, quindi la dimensione del testo ingrandisce o rimpicciolisce l'intera interfaccia. */
 html[data-text='sm'] { font-size: 87.5%; }
 html[data-text='lg'] { font-size: 112.5%; }
 html[data-text='xl'] { font-size: 125%; }
 html[data-density='compact'] main td,
-html[data-density='compact'] main th { padding-top: 0.25rem; padding-bottom: 0.25rem; }
-html[data-density='compact'] .scroll-box.divide-y > * { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+html[data-density='compact'] main th,
+html[data-density='compact'] dialog td,
+html[data-density='compact'] dialog th { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+html[data-density='compact'] main .divide-y > *,
+html[data-density='compact'] dialog .divide-y > *,
+html[data-density='compact'] main [role='listitem'] { padding-top: 0.375rem; padding-bottom: 0.375rem; }
 html[data-density='comfortable'] main td,
-html[data-density='comfortable'] main th { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+html[data-density='comfortable'] main th,
+html[data-density='comfortable'] dialog td,
+html[data-density='comfortable'] dialog th { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+html[data-density='comfortable'] main .divide-y > *,
+html[data-density='comfortable'] dialog .divide-y > *,
+html[data-density='comfortable'] main [role='listitem'] { padding-top: 0.875rem; padding-bottom: 0.875rem; }
+html[data-width='wide'] .page-measure { max-width: 1600px; }
+html[data-width='full'] .page-measure { max-width: none; }
 
 /* Riquadri a scorrimento interno: barra sottile, visibile, che segue i colori del tema. */
 .scroll-box {

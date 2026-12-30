@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { History, Loader2, Search } from 'lucide-react';
 import { api, ApiError, fieldErrorOf, RESTARTING_EVENT, serverInstance, type FieldError } from '../../api/client';
-import { Button, CardHeader, cardClass, Dialog, Field, Input, Notice } from '../../components/ui';
+import { Button, CardHeader, cardClass, Dialog, Field, Input, Notice, ScrollBox } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
@@ -111,19 +111,21 @@ export function RestoreSection({ dir }: { dir: string }) {
                 ? tr('File salvati: {{list}}.', { list: files.map((f) => `${f.name} (${f.files})`).join(', ') })
                 : tr('Nessun file salvato oltre al database.')}
             </div>
-            <ul className="divide-y divide-line border border-line rounded-md max-h-96 overflow-y-auto" aria-label={tr('Copie trovate')}>
-              {list.copies.map((c) => (
-                <li key={c.name} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                  <div className="min-w-0">
-                    <div className="font-semibold text-slate-900">{fmtDateTime(c.at)}</div>
-                    <div className="text-slate-600">{size(c.bytes)}{c.version !== null && ` · ${tr('database versione {{n}}', { n: c.version })}`}</div>
-                    {c.clients !== undefined && <div className={isEmpty(c) ? 'text-amber-800 font-medium' : 'text-slate-600'}>{isEmpty(c) ? tr('Vuota: nessun cliente e nessuna pratica') : contents(c)}</div>}
-                    <div className={c.state === 'ok' ? 'text-emerald-800' : c.state === 'checking' ? 'text-muted' : 'text-rose-700'}>{stateText(c, list.latest)}</div>
-                  </div>
-                  {c.state === 'ok' && <Button disabled={status?.canRestart === false} onClick={() => setChosen(c)} aria-label={tr('Ripristina la copia del {{at}}', { at: fmtDateTime(c.at) })} icon={<History className="w-4 h-4" aria-hidden="true" />}>{tr('Ripristina…')}</Button>}
-                </li>
-              ))}
-            </ul>
+            <ScrollBox height="md" className="border border-line rounded-md">
+              <ul className="divide-y divide-line" aria-label={tr('Copie trovate')}>
+                {list.copies.map((c) => (
+                  <li key={c.name} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-slate-900">{fmtDateTime(c.at)}</div>
+                      <div className="text-slate-600">{size(c.bytes)}{c.version !== null && ` · ${tr('database versione {{n}}', { n: c.version })}`}</div>
+                      {c.clients !== undefined && <div className={isEmpty(c) ? 'text-amber-800 font-medium' : 'text-slate-600'}>{isEmpty(c) ? tr('Vuota: nessun cliente e nessuna pratica') : contents(c)}</div>}
+                      <div className={c.state === 'ok' ? 'text-emerald-800' : c.state === 'checking' ? 'text-muted' : 'text-rose-700'}>{stateText(c, list.latest)}</div>
+                    </div>
+                    {c.state === 'ok' && <Button disabled={status?.canRestart === false} onClick={() => setChosen(c)} aria-label={tr('Ripristina la copia del {{at}}', { at: fmtDateTime(c.at) })} icon={<History className="w-4 h-4" aria-hidden="true" />}>{tr('Ripristina…')}</Button>}
+                  </li>
+                ))}
+              </ul>
+            </ScrollBox>
           </div>
         )}
       </div>

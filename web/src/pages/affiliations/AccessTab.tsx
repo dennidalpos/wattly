@@ -22,19 +22,30 @@ function PortalCard({ agency, portal }: { agency: Agency; portal?: PortalOpt }) 
   const p = portals.find((x) => x.id === agency.portalId);
   const linked = Boolean(p?.account?.username);
   const state = !p ? tr('Portale non attivo') : linked ? tr('Portale collegato') : tr('Portale non collegato');
+  const consoleLines = p?.job ? p.job.log : (p?.lastRun?.log ?? []);
   return (
     <section className={cardClass}>
       <CardHeader title={tr('Portale')} actions={portal && <Link to="/fornitori/accessi" className={buttonClass('secondary', 'sm')}>{tr('Apri I miei accessi')}</Link>} />
       {!portal ? <p className="p-4 text-slate-700">{tr('Questa agenzia non ha un portale: pratiche e importi si inseriscono a mano.')}</p> : (
-        <Lines rows={[
-          [tr('Nome del portale'), portal.name],
-          [tr('Indirizzo'), isWebAddress(portal.baseUrl) && <a href={portal.baseUrl} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-center gap-1 text-brand tap-link hover:underline"><ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> {portal.baseUrl}</a>],
-          [tr('Il tuo accesso'), state],
-          ...(linked ? [
-            [tr('Ultimo aggiornamento'), fmtDateTime(p!.account!.lastSyncAt)],
-            [tr('Esito'), syncResultText(p!.account!.lastSyncStatus)]
-          ] as Array<[string, ReactNode]> : [])
-        ]} />
+        <>
+          <Lines rows={[
+            [tr('Nome del portale'), portal.name],
+            [tr('Indirizzo'), isWebAddress(portal.baseUrl) && <a href={portal.baseUrl} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-center gap-1 text-brand tap-link hover:underline"><ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> {portal.baseUrl}</a>],
+            [tr('Il tuo accesso'), state],
+            ...(linked ? [
+              [tr('Ultimo aggiornamento'), fmtDateTime(p!.account!.lastSyncAt)],
+              [tr('Esito'), syncResultText(p!.account!.lastSyncStatus)]
+            ] as Array<[string, ReactNode]> : [])
+          ]} />
+          {linked && (p?.job || consoleLines.length > 0) && (
+            <details open={p?.job?.status === 'running'} className="px-4 pb-4 pt-2 border-t border-line space-y-2">
+              <summary className="cursor-pointer font-semibold text-slate-700">{tr('Console portale')}</summary>
+              <pre className="portal-console mt-2 text-xs leading-relaxed rounded-md p-3 max-h-48 overflow-y-auto whitespace-pre-wrap font-mono">
+                {consoleLines.length > 0 ? consoleLines.join('\n') : '…'}
+              </pre>
+            </details>
+          )}
+        </>
       )}
     </section>
   );

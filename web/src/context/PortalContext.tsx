@@ -37,7 +37,7 @@ export interface PortalInfo {
     lastError: string | null;
   };
   job: SyncJobInfo | null;
-  lastRun: null | { status: string; started_at: string; finished_at: string | null; summary: SyncJobInfo['result'] | null };
+  lastRun: null | { status: string; started_at: string; finished_at: string | null; summary: SyncJobInfo['result'] | null; log?: string[] };
 }
 
 /** Esito dell'ultimo aggiornamento di un accesso. */

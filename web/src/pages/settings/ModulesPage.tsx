@@ -96,7 +96,7 @@ export function ModulesPage() {
   if (!data) return <PageSkeleton />;
   const readsPortal = (m: ModuleInfo) => m.active && Boolean(m.contents?.portal);
   return (
-    <div className="space-y-4 max-w-3xl text-xs">
+    <div className="space-y-4 max-w-3xl page-measure text-xs">
       {data.allOff && <Notice tone="warning">{tr('Wattly è stato avviato senza moduli (WATTLY_NO_PRIVATE=1): sono tutti fermi, anche quelli accesi.')}</Notice>}
       {!data.allOff && data.modules.some(isPending) && <Notice tone="warning" title={tr('Da riavviare')}>
         <p>{tr('Riavvia Wattly per applicare le modifiche. Fino ad allora tutto resta com\'è.')}</p>

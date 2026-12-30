@@ -72,7 +72,7 @@ function ProfileForm() {
 export function AccountPage() {
   const { user } = useAuth();
   return (
-    <div className="grid lg:grid-cols-[2fr_1fr] items-start gap-4 max-w-5xl">
+    <div className="grid lg:grid-cols-[2fr_1fr] items-start gap-4 max-w-5xl page-measure">
       <section className={cardClass}><CardHeader level={3} title={tr('I miei dati')} /><ProfileForm /></section>
       <section className={cardClass}>
         <CardHeader level={3} title={tr('Accesso')} />

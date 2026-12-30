@@ -8,7 +8,7 @@ import { tr } from '../../i18n';
 export function ExportPage() {
   const { excel, csv } = useExports();
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-2xl page-measure">
       <ScopeLine />
       <div className={cardClass}>
         <CardHeader level={3} title={tr('Scarica i dati')} info={tr('Contiene i clienti e le pratiche che puoi vedere.')} />

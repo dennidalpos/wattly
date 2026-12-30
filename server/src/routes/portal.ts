@@ -63,7 +63,17 @@ portalRouter.get('/', (req, res) => {
           }
         : null,
       job: publicJob(user.id, p.id),
-      lastRun: run ? { ...run, summary: run.summary_json ? JSON.parse(String(run.summary_json)) : null, summary_json: undefined } : null
+      lastRun: run
+        ? {
+            id: run.id,
+            trigger_kind: run.trigger_kind,
+            status: run.status,
+            started_at: run.started_at,
+            finished_at: run.finished_at,
+            summary: run.summary_json ? JSON.parse(String(run.summary_json)) : null,
+            log: run.log_text ? String(run.log_text).split(/\r?\n/).filter(Boolean).slice(-120) : []
+          }
+        : null
     };
   });
   const readers = readableAdapters();

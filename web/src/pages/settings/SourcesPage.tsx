@@ -24,7 +24,7 @@ export function SourcesPage() {
   useEffect(() => { document.getElementById(`fonte-${open}`)?.scrollIntoView({ block: 'center' }); }, [open, visit]);
 
   return (
-    <div className="space-y-4 max-w-3xl">
+    <div className="space-y-4 max-w-3xl page-measure">
       <p className="text-xs text-muted">{tr('Questi riferimenti aiutano a controllare il gestionale: non sono una consulenza legale o fiscale. Ultimo controllo: {{date}}.', { date })}</p>
       {Object.entries(SOURCE_SUBJECTS).map(([subject, title]) => (
         <section key={subject} className={cardClass}>

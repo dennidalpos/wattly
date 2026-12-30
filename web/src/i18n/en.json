@@ -2706,5 +2706,11 @@
   "Dopo questo tempo senza attività sul PC la vista si oscura; torna luminosa appena riprendi a usarlo.": "After this time without PC activity the app view dims; it lights back up as soon as you resume using it.",
   "1 minuto": "1 minute",
   "{{n}} minuti": "{{n}} minutes",
-  "Vista oscurata per inattività · Muovi il mouse o premi un tasto": "View dimmed due to inactivity · Move the mouse or press a key"
+  "Vista oscurata per inattività · Muovi il mouse o premi un tasto": "View dimmed due to inactivity · Move the mouse or press a key",
+  "Console portale": "Portal console",
+  "Copia log": "Copy log",
+  "Log copiato negli appunti.": "Log copied to clipboard.",
+  "Nessuna esecuzione registrata finora. Premi «Aggiorna ora» per avviare la lettura.": "No run recorded yet. Click “Update now” to start reading.",
+  "Normale (1152 px)": "Normal (1152 px)",
+  "Larga (1600 px)": "Wide (1600 px)"
 }

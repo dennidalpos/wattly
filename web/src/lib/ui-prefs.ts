@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { usePreference, usePreferencesReady } from '../context/PreferencesContext';
 import { tr } from '../i18n';
 
@@ -60,8 +60,8 @@ export const TEXT_SIZES: Array<{ value: TextSize; label: string }> = [
 ];
 
 export const WIDTHS: Array<{ value: PageWidth; label: string }> = [
-  { value: 'normal', label: tr('Normale (1440 px)') },
-  { value: 'wide', label: tr('Larga (1920 px)') },
+  { value: 'normal', label: tr('Normale (1152 px)') },
+  { value: 'wide', label: tr('Larga (1600 px)') },
   { value: 'full', label: tr('Tutto lo schermo') }
 ];
 
@@ -69,7 +69,7 @@ export const PAGE_SIZES = [25, 50, 100, 200] as const;
 export const IDLE_DIM_OPTIONS = [0, 1, 2, 5, 10, 15, 30, 60] as const;
 
 /** Classe della larghezza massima del contenuto. */
-export const WIDTH_CLASS: Record<PageWidth, string> = { normal: 'max-w-[1440px]', wide: 'max-w-[1920px]', full: 'max-w-none' };
+export const WIDTH_CLASS: Record<PageWidth, string> = { normal: 'max-w-6xl', wide: 'max-w-[1600px]', full: 'max-w-none' };
 
 const pick = <T extends string>(v: unknown, allowed: readonly { value: T }[], fallback: T): T =>
   allowed.some((a) => a.value === v) ? (v as T) : fallback;
@@ -100,21 +100,23 @@ export function useUiPrefs() {
   };
 }
 
-/** true se il sistema operativo chiede il tema scuro. */
+/** true se il sistema operativo chiede il tema scuro; reagisce subito quando il sistema cambia tema. */
 function useSystemDark(enabled: boolean): boolean {
   const query = '(prefers-color-scheme: dark)';
-  const get = () => typeof window !== 'undefined' && window.matchMedia(query).matches;
+  const read = () => typeof window !== 'undefined' && window.matchMedia(query).matches;
+  const [dark, setDark] = useState(read);
   useEffect(() => {
     if (!enabled) return;
     const mq = window.matchMedia(query);
-    const on = () => document.documentElement.setAttribute('data-theme', mq.matches ? 'dark' : 'light');
+    setDark(mq.matches);
+    const on = (e: MediaQueryListEvent) => setDark(e.matches);
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
   }, [enabled]);
-  return enabled && get();
+  return enabled && dark;
 }
 
-const LOOK_ATTRS = ['data-theme', 'data-accent', 'data-density', 'data-text'] as const;
+const LOOK_ATTRS = ['data-theme', 'data-accent', 'data-density', 'data-text', 'data-width'] as const;
 /** Ultimo aspetto usato in questo browser: lo legge `public/theme-boot.js` prima che parta l'interfaccia. */
 const BOOT_KEY = 'ui.boot';
 
@@ -142,8 +144,8 @@ export function useApplyUiPrefs(): void {
   const effective = p.theme === 'system' ? (systemDark ? 'dark' : 'light') : p.theme;
   useEffect(() => {
     if (!ready) return;
-    const attrs: Record<(typeof LOOK_ATTRS)[number], string> = { 'data-theme': effective, 'data-accent': p.accent, 'data-density': p.density, 'data-text': p.text };
+    const attrs: Record<(typeof LOOK_ATTRS)[number], string> = { 'data-theme': effective, 'data-accent': p.accent, 'data-density': p.density, 'data-text': p.text, 'data-width': p.width };
     for (const [k, v] of Object.entries(attrs)) document.documentElement.setAttribute(k, v);
     try { localStorage.setItem(BOOT_KEY, JSON.stringify({ ...attrs, system: p.theme === 'system' })); } catch { /* memoria del browser non disponibile */ }
-  }, [ready, effective, p.theme, p.accent, p.density, p.text]);
+  }, [ready, effective, p.theme, p.accent, p.density, p.text, p.width]);
 }

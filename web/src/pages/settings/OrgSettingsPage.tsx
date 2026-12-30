@@ -47,7 +47,7 @@ export function OrgSettingsPage() {
   if (loadError) return <LoadError message={loadError} onRetry={load} />;
   if (!s) return <PageSkeleton />;
   return (
-    <div className="space-y-4 max-w-3xl">
+    <div className="space-y-4 max-w-3xl page-measure">
       <form onSubmit={save} className={cardClass}>
         <CardHeader level={3} title={tr('Dati dell\'organizzazione')} />
         <div className="p-4 space-y-3">

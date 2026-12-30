@@ -54,6 +54,6 @@ export function getAccount(userId: number, portalId: number): PortalAccountRow |
 
 export function lastRun(userId: number, portalId: number): Record<string, unknown> | undefined {
   return sqlite
-    .prepare('SELECT id, trigger_kind, status, started_at, finished_at, summary_json FROM portal_sync_runs WHERE user_id = ? AND portal_id = ? ORDER BY id DESC LIMIT 1')
+    .prepare('SELECT id, trigger_kind, status, started_at, finished_at, summary_json, log_text FROM portal_sync_runs WHERE user_id = ? AND portal_id = ? ORDER BY id DESC LIMIT 1')
     .get(userId, portalId) as Record<string, unknown> | undefined;
 }

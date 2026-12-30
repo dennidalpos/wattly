@@ -88,7 +88,7 @@ export function CreditsPage() {
   const table = useDataTable({ rows, columns, rowKey: (r) => `${r.name}|${r.where}` });
 
   return (
-    <div className="space-y-4 max-w-5xl">
+    <div className="space-y-4 max-w-5xl page-measure">
       <div className="grid md:grid-cols-3 gap-4">
         <section className={cardClass}>
           <CardHeader level={3} title="Wattly" />

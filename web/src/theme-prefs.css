@@ -217,6 +217,7 @@ html[data-theme='dark'] {
   --color-rose-100: var(--wl-rose-900);
   --color-rose-200: var(--wl-rose-800);
   --color-rose-300: var(--wl-rose-700);
+  --color-rose-400: var(--wl-rose-600);
   --color-rose-500: var(--wl-rose-500);
   --color-rose-600: var(--wl-rose-400);
   --color-rose-700: var(--wl-rose-300);
@@ -226,6 +227,8 @@ html[data-theme='dark'] {
   --color-amber-100: var(--wl-amber-900);
   --color-amber-200: var(--wl-amber-800);
   --color-amber-300: var(--wl-amber-700);
+  --color-amber-400: var(--wl-amber-500);
+  --color-amber-500: var(--wl-amber-400);
   --color-amber-600: var(--wl-amber-400);
   --color-amber-700: var(--wl-amber-300);
   --color-amber-800: var(--wl-amber-200);
@@ -378,6 +381,7 @@ html[data-theme='dark'] {
   --fill-sky-700: var(--wl-sky-700);
 }
 html[data-theme='dark'] .bg-slate-900, html[data-theme='dark'] .hover\:bg-slate-900:hover { background-color: var(--wl-slate-900); }
+html[data-theme='dark'] .bg-slate-900 .text-slate-100, html[data-theme='dark'] .bg-slate-900.text-slate-100 { color: var(--wl-slate-100); }
 html[data-theme='dark'] .bg-sky-600, html[data-theme='dark'] .hover\:bg-sky-600:hover { background-color: var(--fill-sky-600); }
 html[data-theme='dark'] .bg-sky-700, html[data-theme='dark'] .hover\:bg-sky-700:hover { background-color: var(--fill-sky-700); }
 html[data-theme='dark'] .bg-rose-500, html[data-theme='dark'] .hover\:bg-rose-500:hover { background-color: var(--wl-rose-500); }
@@ -396,7 +400,14 @@ html[data-theme='dark'] .bg-brand-strong, html[data-theme='dark'] .hover\:bg-bra
 html[data-theme='dark'] .bg-sky-100.text-brand { color: var(--color-brand-strong); }
 html[data-theme='dark'] img:not(.keep-colors) { filter: brightness(0.92); }
 
-/* Alto contrasto: testi secondari e bordi più scuri */
+/* Console del portale: sempre scura e leggibile in ogni tema */
+.portal-console {
+  background-color: var(--wl-slate-950);
+  color: var(--wl-slate-100);
+  border: 1px solid var(--wl-slate-700);
+}
+
+/* Alto contrasto: testi secondari, testate e bordi più scuri */
 html[data-theme='contrast'] {
   --color-slate-300: var(--wl-slate-500);
   --color-slate-400: var(--wl-slate-600);
@@ -404,8 +415,9 @@ html[data-theme='contrast'] {
   --color-slate-600: var(--wl-slate-800);
   --color-slate-700: var(--wl-slate-900);
   --color-muted: var(--wl-slate-800);
-  --color-field: var(--wl-slate-700);
-  --color-line: var(--wl-slate-500);
+  --color-field: var(--wl-slate-800);
+  --color-line: var(--wl-slate-600);
+  --color-head: var(--wl-slate-200);
   --color-page: var(--wl-slate-300);
 }
 html[data-theme='contrast'] :focus-visible { outline: 3px solid var(--wl-amber-500); outline-offset: 2px; }

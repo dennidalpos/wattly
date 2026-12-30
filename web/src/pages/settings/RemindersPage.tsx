@@ -71,7 +71,7 @@ export function RemindersPage() {
   const ready = Boolean(status.settings.host && status.settings.from);
 
   return (
-    <div className="space-y-4 max-w-3xl">
+    <div className="space-y-4 max-w-3xl page-measure">
       {status.paused && status.settings.enabled && <PausedNotice title={tr('Avvisi automatici in pausa dopo un ripristino')} />}
       <form onSubmit={save} className={cardClass}>
         <CardHeader level={3}

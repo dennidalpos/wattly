@@ -69,7 +69,7 @@ export function BackupSettingsPage() {
   const last = status.last;
 
   return (
-    <div className="space-y-5 max-w-3xl text-sm">
+    <div className="space-y-5 max-w-3xl page-measure text-sm">
       <section className={cardClass}>
         <CardHeader level={3} title={tr('Ultima copia di sicurezza')} />
         <div className="p-4 space-y-3">
