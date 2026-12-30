@@ -102,6 +102,7 @@ test('modulo del portale spento: totali e provenienze uguali, senza il nome del 
 });
 
 test('pratiche KO da gestire: la somma delle voci è uguale a "Tutti"', () => {
+  const account = add('portal_accounts', { user_id: ids.anna, portal_id: ids.portal, username: 'anna-portal', secret_enc: 'x' });
   const ko = (id: number, all: boolean, k: string | null) => toHandle(user(id, all), k).ko as unknown as Array<{ source: string; contractId: number | null }>;
   const today = localDay();
   const client = Number(sqlite.prepare('SELECT id FROM clients LIMIT 1').get()!.id);
@@ -123,6 +124,7 @@ test('pratiche KO da gestire: la somma delle voci è uguale a "Tutti"', () => {
   try { assert.deepEqual(new Set(ko(1, true, null).map((k) => `${k.source} ${k.contractId}`)), new Set([`gestionale ${linked}`, `gestionale ${own}`])); } finally { activeModules.push(...on); }
   sqlite.prepare("DELETE FROM portal_contracts WHERE stato = 'KO'").run();
   sqlite.prepare('DELETE FROM portal_contracts WHERE id = ?').run(row);
+  sqlite.prepare('DELETE FROM portal_accounts WHERE id = ?').run(account);
   sqlite.prepare('DELETE FROM contracts WHERE id IN (?, ?)').run(linked, own);
 });
 
@@ -137,6 +139,8 @@ test('Oggi dopo un cambio di agente: chi vede tutto conta la pratica una volta, 
   };
   const boss = person('admin', 'capo-prova'), before = person('agent', 'prima-prova'), after = person('agent', 'dopo-prova');
   const portal = add('portals', { slug: 'cambio', name: 'Portale Cambio', adapter: 'filament-report' });
+  const portalAgency = add('agencies', { name: 'Agenzia Cambio', portal_id: portal });
+  const portalAccount = add('portal_accounts', { user_id: after, portal_id: portal, username: 'dopo-portal', secret_enc: 'x' });
   const client = add('clients', { display_name: 'Passato', client_type: 'PRIVATE', assigned_agent_id: after });
   const today = localDay();
   const made: number[] = [];
@@ -202,6 +206,8 @@ test('Oggi dopo un cambio di agente: chi vede tutto conta la pratica una volta, 
     for (const id of made) sqlite.prepare('DELETE FROM contracts WHERE id = ?').run(id);
     sqlite.prepare('DELETE FROM clients WHERE id = ?').run(client);
     for (const id of [boss, before, after]) { sqlite.prepare('DELETE FROM sessions WHERE user_id = ?').run(id); sqlite.prepare('DELETE FROM users WHERE id = ?').run(id); }
+    sqlite.prepare('DELETE FROM portal_accounts WHERE id = ?').run(portalAccount);
+    sqlite.prepare('DELETE FROM agencies WHERE id = ?').run(portalAgency);
     sqlite.prepare('DELETE FROM portals WHERE id = ?').run(portal);
   }
 });
@@ -264,7 +270,9 @@ test('righe del portale: «Non pagato» è in lavorazione e una riga RID vale co
   const { portalRouter } = await import('../src/routes/portal.js');
   const { dashboardRouter } = await import('../src/routes/dashboard.js');
   const portal = add('portals', { slug: 'stati', name: 'Portale Stati', adapter: 'filament-report' });
+  const portalAgency = add('agencies', { name: 'Agenzia Stati', portal_id: portal });
   const admin = add('users', { full_name: 'Carla', username: 'carla-prova', role_id: Number(sqlite.prepare("SELECT id FROM roles WHERE slug = 'admin'").get()!.id), must_change_password: 0, active: 1 });
+  const portalAccount = add('portal_accounts', { user_id: admin, portal_id: portal, username: 'carla-portal', secret_enc: 'x' });
   sqlite.prepare("INSERT INTO sessions (token, user_id, expires_at, created_at) VALUES (?, ?, '2999-01-01', 'x')").run(crypto.createHash('sha256').update('righe').digest('hex'), admin);
   const now = new Date().toISOString();
   const rows = [['Power', 'Pagato', 100], ['Power', 'Non pagato', 10], ['Gas', 'Non ancora pagato', 20], ['Luce', 'Impagato', 40], ['Gas', 'Da Fatturare', 5], ['Power', 'Ko-Credito', 7], ['Power Ibrido', 'In Lavorazione', 1],
@@ -273,7 +281,7 @@ test('righe del portale: «Non pagato» è in lavorazione e una riga RID vale co
   const http = express().use('/portal', portalRouter).use('/dashboard', dashboardRouter).listen(0, '127.0.0.1');
   try {
     await new Promise((r) => { http.once('listening', r); });
-    const get = async (url: string) => (await fetch(`http://127.0.0.1:${(http.address() as { port: number }).port}${url}`, { headers: { Authorization: 'Bearer righe', 'X-Wattly-Scope': `p:${portal}` } })).json() as Promise<any>;
+    const get = async (url: string) => (await fetch(`http://127.0.0.1:${(http.address() as { port: number }).port}${url}`, { headers: { Authorization: 'Bearer righe', 'X-Wattly-Scope': `a:${portalAgency}` } })).json() as Promise<any>;
     const amounts = async (query: string) => (await get(`/portal/contracts?${query}`)).rows.map((r: { provvigione: number }) => r.provvigione).sort((a: number, b: number) => a - b);
     assert.deepEqual(await amounts('group=pagato'), [100]);
     assert.deepEqual(await amounts('group=lavorazione'), [1, 10, 20, 40]);
@@ -289,8 +297,10 @@ test('righe del portale: «Non pagato» è in lavorazione e una riga RID vale co
   } finally {
     http.close();
     for (const id of rows) sqlite.prepare('DELETE FROM portal_contracts WHERE id = ?').run(id);
+    sqlite.prepare('DELETE FROM portal_accounts WHERE id = ?').run(portalAccount);
     sqlite.prepare('DELETE FROM sessions WHERE user_id = ?').run(admin);
     sqlite.prepare('DELETE FROM users WHERE id = ?').run(admin);
+    sqlite.prepare('DELETE FROM agencies WHERE id = ?').run(portalAgency);
     sqlite.prepare('DELETE FROM portals WHERE id = ?').run(portal);
   }
 });

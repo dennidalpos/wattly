@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, can } from '../api/client';
-import { OriginTag } from '../context/ScopeContext';
 import { ColumnPicker } from '../components/ui/ColumnPicker';
-import { Button, choiceClass, DataTable, LoadError, Notice, SearchInput, useDataTable, useToast, type DataColumn, InfoTip, cardClass } from '../components/ui';
+import { Button, choiceClass, DataTable, FilterBar, LoadError, Notice, useDataTable, useToast, type DataColumn, type FilterDef, InfoTip, cardClass } from '../components/ui';
 import { useRememberedFilter } from '../context/PreferencesContext';
 import { PortalEmptyHint } from '../components/suppliers/PortalEmptyHint';
 import { statusLabel } from '../components/records/StatusBadge';
 
-type PortalCol = 'cliente' | 'gestore' | 'offerta' | 'podPdr' | 'dataContratto' | 'stato' | 'esito' | 'provvigione' | 'agente';
+type PortalCol = 'cliente' | 'agenzia' | 'gestore' | 'offerta' | 'podPdr' | 'dataContratto' | 'stato' | 'esito' | 'provvigione' | 'agente';
 import { useAuth } from '../context/AuthContext';
 import { fmtDate, fmtDateTime, fmtEuro, usePortal } from '../context/PortalContext';
 import { fmtDayOf } from '../lib/format';
@@ -17,7 +16,6 @@ import { tr } from '../i18n';
 import { portalGroup } from '../../../shared/src/portal-rows';
 
 interface Row {
-  origin: string;
   id: number;
   contractCode: string | null;
   dataContratto: string | null;
@@ -37,6 +35,8 @@ interface Row {
   dataPagamento: string | null;
   clientId: number | null;
   agente: string;
+  /** Quella da cui viene lo stato */
+  agenzia: string | null;
   portale: string;
   /** Riga da controllare: la pratica che può essere la stessa sotto un altro codice. null se non c'è niente da decidere. */
   checkContractId: number | null;
@@ -51,8 +51,14 @@ interface Row {
   countedAgent: string | null;
 }
 
+/** Righe di un portale senza agenzia o senza nessun account collegato: non sono in elenco. */
+interface NotSetUp { portal: string; agency: number; account: number; rows: number }
+interface Listed { rows: Row[]; counts: Record<string, number>; agencies: Array<{ id: number; name: string }>; states: string[]; notSetUp: NotSetUp[] }
+const NOTHING: Listed = { rows: [], counts: {}, agencies: [], states: [], notSetUp: [] };
+
+const ALL_GROUP = { key: '', label: tr('Tutte') };
+/** Gruppi degli stati, nell'ordine in cui si mostrano: solo quelli che hanno righe. */
 const GROUPS = [
-  { key: '', label: tr('Tutte') },
   { key: 'lavorazione', label: tr('In lavorazione') },
   { key: 'ko', label: 'KO' },
   { key: 'storno', label: tr('Storni') },
@@ -103,6 +109,30 @@ function LeftOutRow({ row }: { row: Row }) {
   );
 }
 
+/** Le righe che l'elenco lascia fuori: quante sono, che cosa manca al loro portale e dove si sistema. */
+function NotSetUpNotice({ portals }: { portals: NotSetUp[] }) {
+  const { user } = useAuth();
+  const n = portals.reduce((sum, p) => sum + p.rows, 0);
+  if (!n) return null;
+  const names = (list: NotSetUp[]) => list.map((p) => p.portal).join(' · ');
+  const [noAgency, noAccount] = [portals.filter((p) => !p.agency), portals.filter((p) => !p.account)];
+  const link = 'font-semibold underline';
+  return (
+    <Notice tone="warning" role="status" title={n === 1 ? tr('1 riga non è in elenco: il suo portale è da completare') : tr('{{n}} righe non sono in elenco: il loro portale è da completare', { n })}>
+      {noAgency.length > 0 && (
+        <p className="mt-1">
+          {tr('Senza agenzia: {{names}}.', { names: names(noAgency) })}{' '}
+          {can(user, 'mandates.manage')
+            ? <>{tr('Scegli il portale nei dati della sua agenzia.')} <Link to="/fornitori/agenzie" className={link}>{tr('Vai alle agenzie')}</Link></>
+            : tr('Chiedi all\'amministrazione di abbinarlo a un\'agenzia.')}
+        </p>
+      )}
+      {noAccount.length > 0 && <p className="mt-1">{tr('Senza un account collegato: {{names}}.', { names: names(noAccount) })} <Link to="/fornitori/accessi" className={link}>{tr('Vai ai miei accessi')}</Link></p>}
+      <p className="mt-1">{tr('Le righe restano salvate e contano nelle provvigioni, ma non in Oggi e nei numeri del menu.')}</p>
+    </Notice>
+  );
+}
+
 export function PortalContractsPage() {
   const { user } = useAuth();
   const { portals, lastFinishedAt } = usePortal();
@@ -110,10 +140,12 @@ export function PortalContractsPage() {
   const [params, setParams] = useSearchParams();
   // Gruppo ricordato (lotto v10): un link con ?gruppo=… (es. da Oggi) vale solo per la visita
   const [group, setGroupSaved] = useRememberedFilter('portal.group', params.get('gruppo'));
-  const setGroup = (g: string) => { setGroupSaved(g); if (params.get('gruppo')) setParams({}); };
+  // Lo stato scelto può non esserci nel gruppo o nell'agenzia nuovi: si riparte da tutti
+  const setGroup = (g: string) => { setGroupSaved(g); setState(''); if (params.get('gruppo')) setParams({}); };
+  const [agency, setAgency] = useState('');
+  const [state, setState] = useState('');
   const [q, setQ] = useState('');
-  const [rows, setRows] = useState<Row[]>([]);
-  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [{ rows, counts, agencies, states, notSetUp }, setListed] = useState(NOTHING);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -127,14 +159,16 @@ export function PortalContractsPage() {
     const t = setTimeout(() => {
       const qs = new URLSearchParams();
       if (group) qs.set('group', group);
+      if (agency) qs.set('agency', agency);
+      if (state) qs.set('state', state);
       if (q.trim()) qs.set('q', q.trim());
-      api<{ rows: Row[]; counts: Record<string, number> }>(`/api/portal/contracts?${qs}`)
-        .then((r) => { if (!stale) { setRows(r.rows); setCounts(r.counts || {}); setError(''); } })
+      api<Listed>(`/api/portal/contracts?${qs}`)
+        .then((r) => { if (!stale) { setListed(r); setError(''); } })
         .catch((e) => { if (!stale) setError((e as Error).message); })
         .finally(() => { if (!stale) { setLoading(false); setAnswering(false); } });
     }, 250);
     return () => { stale = true; clearTimeout(t); };
-  }, [group, q, lastFinishedAt, retry]);
+  }, [group, agency, state, q, lastFinishedAt, retry]);
 
   const answer = useCallback(async (row: Row, same: boolean) => {
     setAnswering(true);
@@ -149,8 +183,12 @@ export function PortalContractsPage() {
   }, [toast, setRetry]);
 
   const toCheck = counts.controllo ?? 0;
-  // Finita l'ultima, il gruppo resta visibile finché è quello scelto
-  const groups = [...GROUPS, ...[TO_HANDLE_GROUP, CHECK_GROUP, LEFT_OUT_GROUP].filter((g) => (counts[g.key] ?? 0) > 0 || group === g.key)];
+  // Finita l'ultima riga, il gruppo resta visibile finché è quello scelto
+  const groups = [ALL_GROUP, ...[...GROUPS, TO_HANDLE_GROUP, CHECK_GROUP, LEFT_OUT_GROUP].filter((g) => (counts[g.key] ?? 0) > 0 || group === g.key)];
+  const filters: FilterDef[] = [
+    ...(agencies.length > 0 || agency ? [{ key: 'agency', label: tr('Agenzia'), value: agency, onChange: (v: string) => { setAgency(v); setState(''); }, allLabel: tr('Tutte le agenzie'), options: agencies.map((a) => ({ value: String(a.id), label: a.name })) }] : []),
+    ...(states.length > 0 || state ? [{ key: 'state', label: tr('Stato'), value: state, onChange: setState, allLabel: tr('Tutti gli stati'), options: states.map((s) => ({ value: s, label: s })) }] : [])
+  ];
   const countFor = (k: string) => (k === '' ? counts.totale : counts[k]) ?? 0;
 
   // Tabella unica (lotto v13): chiave 'portal-contracts' mantenuta per colonne e ordinamento salvati
@@ -166,7 +204,8 @@ export function PortalContractsPage() {
         </>
       )
     },
-    { key: 'gestore', label: tr('Fornitore / tipo'), sortValue: (r) => r.gestore || '', render: (r) => <>{r.gestore}<div className="text-xs text-muted">{[r.profilo, r.tipologia].filter(Boolean).join(' · ')}</div><OriginTag origin={r.origin} /></> },
+    { key: 'gestore', label: tr('Fornitore / tipo'), sortValue: (r) => r.gestore || '', render: (r) => <>{r.gestore}<div className="text-xs text-muted">{[r.profilo, r.tipologia].filter(Boolean).join(' · ')}</div></> },
+    { key: 'agenzia', label: tr('Agenzia'), required: true, className: 'text-slate-600', sortValue: (r) => r.agenzia || '', render: (r) => r.agenzia || '—' },
     { key: 'offerta', label: tr('Offerta'), defaultVisible: false, className: 'max-w-[220px] truncate', sortValue: (r) => r.offerta || '', render: (r) => <span title={r.offerta || ''}>{r.offerta || '—'}</span> },
     { key: 'podPdr', label: tr('POD/PDR'), className: 'font-mono', sortValue: (r) => r.podPdr || '', render: (r) => r.podPdr || '—' },
     { key: 'dataContratto', label: tr('Data contratto'), className: 'whitespace-nowrap', sortValue: (r) => r.dataContratto || '', render: (r) => fmtDate(r.dataContratto) },
@@ -201,9 +240,15 @@ export function PortalContractsPage() {
             {g.label} <span className="ml-1 font-normal tabular-nums">{countFor(g.key)}</span>
           </button>
         ))}
-        <SearchInput className="ml-auto" label={tr('Cerca pratiche')} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Cliente, POD/PDR, codice, CF…')} />
-        <ColumnPicker cols={table.cols} />
       </div>
+      <FilterBar
+        search={{ value: q, onChange: setQ, placeholder: tr('Cliente, POD/PDR, codice, CF…'), label: tr('Cerca pratiche') }}
+        filters={filters}
+        resultCount={rows.length}
+        onReset={() => { setQ(''); setAgency(''); setState(''); }}
+      >
+        <ColumnPicker cols={table.cols} />
+      </FilterBar>
       {linked.length > 0 && (
         <div className="text-xs text-muted flex items-center gap-1">
           {tr('Ultimo aggiornamento:')} {linked.map((p) => (linked.length > 1 ? `${p.name} ${fmtDateTime(p.account!.lastSyncAt)}` : fmtDateTime(p.account!.lastSyncAt))).join(' · ')}
@@ -213,6 +258,8 @@ export function PortalContractsPage() {
 
       {group === 'gestire' && <p className="text-xs text-muted">{tr('Le stesse di Oggi: KO e storni senza pratica, con contratto degli ultimi 120 giorni o cambiati negli ultimi 7. Gli altri sono in «KO» e «Storni».')}</p>}
       {!['storno', 'gestire'].includes(group) && <ReversalNotice onOpen={() => setGroup('storno')} />}
+
+      {!error && <NotSetUpNotice portals={notSetUp} />}
 
       {toCheck > 0 && !error && (
         <Notice tone="warning" role="status" title={toCheck === 1 ? tr('1 riga da controllare') : tr('{{n}} righe da controllare', { n: toCheck })}>
@@ -225,8 +272,10 @@ export function PortalContractsPage() {
           table={table}
           loading={loading && rows.length === 0}
           caption={tr('Stato delle pratiche sul portale')}
-          empty={group || q.trim() || (counts.totale ?? 0) > 0 ? (
+          empty={group || agency || state || q.trim() || (counts.totale ?? 0) > 0 ? (
             <p className="px-3 py-6 text-center text-muted">{tr('Nessuna pratica con questa ricerca o in questo gruppo.')}</p>
+          ) : notSetUp.length > 0 ? (
+            <p className="px-3 py-6 text-center text-muted">{tr('Nessuna pratica da mostrare finché il portale non è completo.')}</p>
           ) : (
             <PortalEmptyHint what={tr('le pratiche')} manual={<>{tr('Le pratiche inserite a mano sono in')} <Link to="/pratiche" className="font-semibold text-brand underline">{tr('Pratiche → Tutte')}</Link>.</>} />
           )}

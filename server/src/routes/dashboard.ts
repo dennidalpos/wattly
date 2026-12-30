@@ -4,8 +4,8 @@ import { sqlite } from '../db/connection.js';
 import { can, canAccessAll, requireAuth, type AuthUser } from '../middleware/auth.js';
 import { endingMandates, endingRecordFiles } from '../services/suppliers/supplier-info.js';
 import { getSettings } from '../services/system/settings.js';
-import { contractFilter, contractOrigin, documentFilter, portalRowFilter, portalRowOrigin, scopeOf, visibleClient, visibleContract, type Scope } from '../services/clients/data-scope.js';
-import { availableDocument, visibleDocument, visiblePortal } from '../services/modules/module-scope.js';
+import { contractFilter, contractOrigin, documentFilter, listedPortalRow, portalRowFilter, portalRowOrigin, scopeOf, visibleClient, visibleContract, type Scope } from '../services/clients/data-scope.js';
+import { availableDocument, visibleDocument } from '../services/modules/module-scope.js';
 import { issueGroups } from '../services/clients/issues.js';
 import { commissionSummary, heldRows, koToHandle } from '../services/contracts/commissions.js';
 import { localDay } from '../../../shared/src/local-day.js';
@@ -122,8 +122,11 @@ dashboardRouter.get('/', (req, res) => {
  */
 const PORTAL_ROWS = `WITH ${heldRows('NOT portal_is_pay(pc.tipologia)')}`;
 const ownRows = (all: boolean) => (all ? ' AND pc.conta' : ' AND pc.user_id = ?');
-/** Con il modulo spento le righe del suo portale non si vedono; quelle con una pratica restano come pratica, con il suo stato. */
-const PORTAL_ON = `EXISTS (SELECT 1 FROM portals vp WHERE vp.id = pc.portal_id AND ${visiblePortal('vp')})`;
+/**
+ * Con il modulo spento, o con un portale senza agenzia o senza account, le righe non si vedono, come in Stato sul portale che dice quante sono;
+ * quelle con una pratica restano come pratica, con il suo stato.
+ */
+const PORTAL_ON = listedPortalRow('pc');
 
 /** Pratiche KO da gestire (recenti dal portale e tutte quelle del gestionale) e forniture da ricontattare: Oggi e contatori del menu. */
 export function toHandle(user: AuthUser, scope: Scope) {

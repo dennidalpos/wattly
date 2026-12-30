@@ -28,12 +28,25 @@ export const scopeOf = (req: Request): Scope => parseScope(req.get('X-Wattly-Sco
 
 const mandateKey = (id: string) => `(SELECT CASE WHEN sm.agency_id IS NOT NULL THEN 'a:' || sm.agency_id WHEN sm.supplier_id IS NOT NULL THEN '${DIRECT}' END FROM agent_mandates sm WHERE sm.id = ${id})`;
 /** Agenzia di un portale. Se più agenzie lo usano, la prima attiva: la stessa regola di ensurePortalMandate. */
-const portalKey = (id: string) => `COALESCE((SELECT 'a:' || sa.id FROM agencies sa WHERE sa.portal_id = ${id} ORDER BY sa.active DESC, sa.id LIMIT 1), 'p:' || ${id})`;
+const portalAgency = (id: string) => `(SELECT sa.id FROM agencies sa WHERE sa.portal_id = ${id} ORDER BY sa.active DESC, sa.id LIMIT 1)`;
+const portalKey = (id: string) => `COALESCE('a:' || ${portalAgency(id)}, 'p:' || ${id})`;
 
 /** Provenienza di una pratica (`t` = nome o alias della tabella contracts): il suo mandato. */
 export const contractOrigin = (t: string) => `COALESCE(${mandateKey(`${t}.mandate_id`)}, 'none')`;
 /** Provenienza di una riga di portale (`t` = portal_contracts): il mandato della pratica collegata, altrimenti l'agenzia del portale. */
 export const portalRowOrigin = (t: string) => `COALESCE(${mandateKey(`(SELECT sc.mandate_id FROM contracts sc WHERE sc.id = ${t}.contract_id)`)}, ${portalKey(`${t}.portal_id`)})`;
+/** Id dell'agenzia di una riga di portale: come `portalRowOrigin`, ma con una pratica di un mandato diretto vale quella del portale, da cui viene lo stato. */
+export const portalRowAgency = (t: string) =>
+  `COALESCE((SELECT sm.agency_id FROM contracts sc JOIN agent_mandates sm ON sm.id = sc.mandate_id WHERE sc.id = ${t}.contract_id), ${portalAgency(`${t}.portal_id`)})`;
+/**
+ * Portale configurato (`t` = portals): abbinato a un'agenzia e con un account collegato. Basta quello di un agente qualsiasi: le righe di un collega,
+ * o passate con il portafoglio, restano in vista anche se chi le ha lette non ha più il suo.
+ */
+export const portalHasAgency = (t: string) => `EXISTS (SELECT 1 FROM agencies sa WHERE sa.portal_id = ${t}.id)`;
+export const portalHasAccount = (t: string) => `EXISTS (SELECT 1 FROM portal_accounts sp WHERE sp.portal_id = ${t}.id)`;
+/** Riga di portale in elenco e nei numeri di Oggi, del menu e di Stato sul portale: il suo portale si vede ed è configurato. Le provvigioni non la usano. */
+export const listedPortalRow = (t: string) =>
+  `EXISTS (SELECT 1 FROM portals vp WHERE vp.id = ${t}.portal_id AND ${visiblePortal('vp')} AND ${portalHasAgency('vp')} AND ${portalHasAccount('vp')})`;
 /** Provenienza di ciò che si scarica da un portale (documenti, piani); NULL per un documento caricato a mano. */
 export const documentOrigin = (t: string) => `CASE WHEN ${t}.portal_id IS NOT NULL THEN ${portalKey(`${t}.portal_id`)} END`;
 

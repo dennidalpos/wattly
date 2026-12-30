@@ -14,7 +14,7 @@ import { getAccount, getPortal, lastRun, LINK_ONLY, listPortals, loginSite } fro
 import { nextRunFor, scheduleOf } from '../services/portals/portal-schedule.js';
 import { ensurePortalMandate } from '../services/suppliers/mandates.js';
 import { commissionFilter, commissionRows, heldRows, koToHandle, portalTotals } from '../services/contracts/commissions.js';
-import { portalRowFilter, portalRowOrigin, scopeOf, visibleClient, visibleContract } from '../services/clients/data-scope.js';
+import { listedPortalRow, portalHasAccount, portalHasAgency, portalRowAgency, portalRowFilter, portalRowOrigin, scopeOf, visibleClient, visibleContract } from '../services/clients/data-scope.js';
 import { assertPortalVisible, visiblePortal } from '../services/modules/module-scope.js';
 import { portalPlansOf } from '../services/portals/portal-plans.js';
 import { fileInside, sendStoredFile } from '../services/files/stored-files.js';
@@ -171,12 +171,14 @@ const toCheck = (user: AuthUser) => `pc.contract_id IS NULL AND EXISTS (SELECT 1
  * Elenca tutte le righe. Per chi vede tutto, quelle che non contano nei totali (dell'agente di prima, o con un codice poi sostituito) hanno in
  * `notCounted` il perché, e non sono nei conteggi, uguali così a quelli di Oggi. Il filtro per stato elenca solo ciò che conta, tante righe quante ne
  * dice il suo numero; quelle segnate si vedono con tutte le altre o nel loro gruppo, `escluse`. Le righe di un solo agente contano tutte.
+ * Si elencano solo i portali configurati (`listedPortalRow`): delle righe degli altri `notSetUp` dice quante sono e che cosa manca. `agencies` e `states`
+ * sono quelli delle righe che si vedono, gli unici che i filtri offrono.
  * `gestire` sono le KO che Oggi e il menu contano e che aprono qui: solo le recenti, storni senza pratica compresi (`koToHandle`).
  */
 portalRouter.get('/contracts', (req, res) => {
   const user = req.user!;
   const all = canAccessAll(user);
-  const where: string[] = [`EXISTS (SELECT 1 FROM portals vp WHERE vp.id = pc.portal_id AND ${visiblePortal('vp')})`];
+  const where: string[] = [req.query.includePay === '1' ? '1=1' : 'NOT portal_is_pay(pc.tipologia)'];
   const params: Array<string | number> = [];
   if (!all) { where.push('pc.user_id = ?'); params.push(user.id); }
   const agent = Number(req.query.agentId);
@@ -185,7 +187,19 @@ portalRouter.get('/contracts', (req, res) => {
   const toHandle = (t: string) => koToHandle(all ? agent || null : user.id, t);
   const scope = scopeOf(req);
   if (scope) where.push(portalRowFilter(scope).slice(5));
-  // I conteggi seguono agente e portale o mandato scelti, non il gruppo e la ricerca
+  const notSetUp = sqlite
+    .prepare(
+      `SELECT p.name as portal, ${portalHasAgency('p')} as agency, ${portalHasAccount('p')} as account, COUNT(*) as rows FROM portal_contracts pc JOIN portals p ON p.id = pc.portal_id
+       WHERE ${where.join(' AND ')} AND ${visiblePortal('p')} AND NOT ${listedPortalRow('pc')} GROUP BY p.id ORDER BY p.name`
+    )
+    .all(...params);
+  where.push(listedPortalRow('pc'));
+  const agencies = sqlite
+    .prepare(`SELECT id, name FROM agencies WHERE id IN (SELECT ${portalRowAgency('pc')} FROM portal_contracts pc WHERE ${where.join(' AND ')}) ORDER BY name COLLATE NOCASE`)
+    .all(...params);
+  const agency = Number(req.query.agency);
+  if (agency) { where.push(`${portalRowAgency('pc')} = ?`); params.push(agency); }
+  // I conteggi seguono agente, agenzia e portale o mandato scelti, non il gruppo, lo stato e la ricerca
   const countWhere = [...where];
   const countParams = [...params];
   const group = String(req.query.group || '');
@@ -193,22 +207,26 @@ portalRouter.get('/contracts', (req, res) => {
   if (group === 'gestire') where.push(toHandle('held'));
   if (group === 'escluse') where.push(`${notCounted('held')} IS NOT NULL`);
   if (group === 'controllo') where.push(toCheck(user));
+  // Le righe Pay restano fuori dalla scelta, come in Oggi
+  const held = `WITH ${heldRows('NOT portal_is_pay(pc.tipologia)')}`;
+  const states = (sqlite
+    .prepare(`${held} SELECT DISTINCT pc.stato FROM portal_contracts pc LEFT JOIN lette held ON held.id = pc.id WHERE ${where.join(' AND ')} AND TRIM(pc.stato) <> '' ORDER BY pc.stato COLLATE NOCASE`)
+    .all(...params) as Array<{ stato: string }>).map((s) => s.stato);
+  const state = String(req.query.state || '');
+  if (state) { where.push('pc.stato = ?'); params.push(state); }
   const q = String(req.query.q || '').trim().toLowerCase();
   if (q) {
     where.push(`(LOWER(COALESCE(pc.ragione_sociale,'')) ${LIKE_TEXT} OR LOWER(COALESCE(pc.pod_pdr,'')) ${LIKE_TEXT} OR LOWER(COALESCE(pc.contract_code,'')) ${LIKE_TEXT} OR LOWER(COALESCE(pc.cf_piva,'')) ${LIKE_TEXT})`);
     const like = likeContains(q);
     params.push(like, like, like, like);
   }
-  if (req.query.includePay !== '1') where.push('NOT portal_is_pay(pc.tipologia)');
-  // Le righe Pay restano fuori dalla scelta, come in Oggi
-  const held = `WITH ${heldRows('NOT portal_is_pay(pc.tipologia)')}`;
   const rows = sqlite
     .prepare(
       `${held}
        SELECT pc.id, pc.contract_code as contractCode, pc.data_contratto as dataContratto, pc.ragione_sociale as cliente, pc.cf_piva as cfPiva,
               pc.gestore, pc.profilo, pc.tipologia, pc.offerta, pc.pod_pdr as podPdr, pc.stato, pc.previous_stato as statoPrecedente,
               pc.status_changed_at as statoCambiatoIl, pc.esito_partner as esitoPartner, pc.note, pc.provvigione, pc.data_pagamento as dataPagamento,
-              ${visibleClient(user)} as clientId, ${visibleContract(user)} as contractId, pc.last_seen_at as lastSeenAt, u.full_name as agente, p.name as portale, ${portalRowOrigin('pc')} as origin,
+              ${visibleClient(user)} as clientId, ${visibleContract(user)} as contractId, pc.last_seen_at as lastSeenAt, u.full_name as agente, (SELECT name FROM agencies WHERE id = ${portalRowAgency('pc')}) as agenzia, p.name as portale, ${portalRowOrigin('pc')} as origin,
               k.id as checkContractId, k.client_id as checkClientId, k.crm_contract_code as checkCode, k.sign_date as checkDate, k.status as checkStatus,
               kcl.display_name as checkClient, ku.full_name as checkAgent, ${notCounted('held')} as notCounted, hu.full_name as countedAgent
        FROM portal_contracts pc LEFT JOIN lette held ON held.id = pc.id LEFT JOIN users hu ON hu.id = held.titolare AND ${notCounted('held')} = 'agente' JOIN users u ON u.id = pc.user_id JOIN portals p ON p.id = pc.portal_id
@@ -231,7 +249,7 @@ portalRouter.get('/contracts', (req, res) => {
        FROM contate`
     )
     .get(...countParams);
-  res.json({ rows, counts });
+  res.json({ rows, counts, agencies, states, notSetUp });
 });
 
 /**
