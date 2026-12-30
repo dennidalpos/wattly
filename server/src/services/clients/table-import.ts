@@ -11,6 +11,7 @@ import { getComuniList } from '../../../../shared/src/comuni-belfiore.js';
 import { addMonthsIso, cleanCompanyName, ownerFromBusinessName, parseDateFlexible, validateCAP, validateCF, validateIBAN, validatePDR, validatePIVA, validatePOD } from '../../../../shared/src/validators.js';
 import { localDayOf } from '../../../../shared/src/local-day.js';
 import { portalGroup, withoutUnpaid, withoutWaiting } from '../../../../shared/src/portal-rows.js';
+import type { ExportSheet } from '../system/table-export.js';
 
 interface ImportField { key: string; label: string; group: 'Cliente' | 'Fornitura' | 'Pratica'; hints: string[]; /** Sinonimi validi solo se sono tutta l'intestazione */ exact?: string[] }
 
@@ -120,7 +121,9 @@ export async function parseTable(buf: Buffer, fileName: string, wanted = ''): Pr
     try { await wb.xlsx.load(buf as unknown as ArrayBuffer); } catch { throw new HttpError(400, 'File Excel non leggibile: salvarlo di nuovo come .xlsx'); }
     const withData = wb.worksheets.filter((w) => w.actualRowCount > 1);
     sheets = withData.map((w) => w.name);
-    const ws = wanted ? wb.worksheets.find((w) => w.name === wanted) : withData[0] || wb.worksheets[0];
+    // Nel modello scaricabile i dati sono nel foglio «Dati»: lo preferiamo a «Istruzioni» o «Esempi»
+    const preferred = withData.find((w) => w.name === 'Dati');
+    const ws = wanted ? wb.worksheets.find((w) => w.name === wanted) : preferred || withData[0] || wb.worksheets[0];
     if (!ws) throw new HttpError(400, wanted ? `Il file non contiene il foglio «${wanted}»` : 'Il file non contiene fogli');
     sheet = ws.name;
     grid = [];
@@ -146,18 +149,19 @@ export async function parseTable(buf: Buffer, fileName: string, wanted = ''): Pr
   return { sheet, sheets, headers, rows: data.map((r) => headers.map((_, i) => (r.cells[i] ?? '').trim())), rowNumbers: data.map((r) => r.n) };
 }
 
-/** Abbinamento proposto: intestazione uguale a uno dei sinonimi del campo, o che lo contiene; quelli di 4 lettere solo come parola intera ("prov" non è "provvigione"). */
-export function suggestMapping(headers: string[], rows: string[][] = [], fields: Array<Pick<ImportField, 'key' | 'hints' | 'exact'>> = IMPORT_FIELDS): Record<string, number> {
+/** Abbinamento proposto: prima l'etichetta esatta del modello, poi i sinonimi esatti, infine quelli parziali (quelli di 4 lettere solo come parola intera: "prov" non è "provvigione"). */
+export function suggestMapping(headers: string[], rows: string[][] = [], fields: Array<Pick<ImportField, 'key' | 'hints' | 'exact'> & { label?: string }> = IMPORT_FIELDS): Record<string, number> {
   const out: Record<string, number> = {};
   const used = new Set<number>();
-  // Prima i riconoscimenti esatti, poi quelli parziali
-  for (const exact of [true, false]) {
+  for (const pass of ['label', 'exact', 'partial'] as const) {
     for (const f of fields) {
       if (out[f.key] !== undefined) continue;
       const idx = headers.findIndex((h, i) => {
         if (used.has(i)) return false;
         const n = norm(h);
-        return (exact && f.exact?.includes(n)) || f.hints.some((x) => (exact ? n === norm(x) : norm(x).length > 4 ? n.includes(norm(x)) : norm(x).length === 4 && words(h).includes(norm(x))));
+        if (pass === 'label') return Boolean(f.label) && n === norm(f.label!);
+        if (pass === 'exact') return Boolean(f.exact?.includes(n)) || f.hints.some((x) => n === norm(x));
+        return f.hints.some((x) => (norm(x).length > 4 ? n.includes(norm(x)) : norm(x).length === 4 && words(h).includes(norm(x))));
       });
       // "Tipo" da solo (come nelle nostre esportazioni) può essere altro, per esempio privato o azienda: valgono i dati
       if (idx >= 0 && f.key === 'ctPriceType' && norm(headers[idx]) === 'tipo' && !rows.some((r) => toPriceType(r[idx] ?? ''))) continue;
@@ -165,6 +169,107 @@ export function suggestMapping(headers: string[], rows: string[][] = [], fields:
     }
   }
   return out;
+}
+
+const TEMPLATE_INSTRUCTIONS: Record<string, { required: string; format: string; values: string }> = {
+  displayName: { required: 'Almeno uno tra Nome, Cognome, CF o P.IVA', format: 'Testo', values: 'Se compilato ha la precedenza su Cognome + Nome' },
+  cognome: { required: 'Alternativo a Nome completo', format: 'Testo', values: 'Usato insieme a Nome (e come cognome del referente per le aziende)' },
+  nome: { required: 'Alternativo a Nome completo', format: 'Testo', values: 'Usato insieme a Cognome (e come nome del referente per le aziende)' },
+  codiceFiscale: { required: 'Alternativo al nome (consigliato)', format: '16 caratteri (o 11 cifre P.IVA)', values: 'Usato per riconoscere clienti già presenti; eventuali errori di controllo vengono segnalati' },
+  partitaIva: { required: 'Alternativo al nome (consigliato)', format: '11 cifre (eventuale prefisso IT)', values: 'Gli zeri iniziali persi da Excel sono ripristinati se validi; implica azienda se tipo vuoto' },
+  clientType: { required: 'Facoltativo', format: 'Testo', values: 'privato, azienda, condominio (riconosce anche domestico, business, impresa, PMI). Se vuoto si deduce da P.IVA o nome' },
+  email: { required: 'Facoltativo', format: 'Indirizzo email', values: 'Es. nome@example.com' },
+  pec: { required: 'Facoltativo', format: 'Indirizzo PEC', values: 'Es. nome@example.com' },
+  cellulare: { required: 'Facoltativo', format: 'Telefono', values: 'Numero di cellulare del cliente' },
+  telefonoFisso: { required: 'Facoltativo', format: 'Telefono', values: 'Salvato come telefono fisso (privato/condominio) o aziendale (azienda)' },
+  residenzaVia: { required: 'Facoltativo', format: 'Testo', values: 'Via o piazza di residenza o sede' },
+  residenzaCiv: { required: 'Facoltativo', format: 'Testo', values: 'Numero civico (es. 12 o 12/A)' },
+  residenzaCap: { required: 'Facoltativo', format: '5 cifre', values: 'Gli zeri iniziali persi da Excel (3-4 cifre) vengono ripristinati' },
+  residenzaComune: { required: 'Facoltativo', format: 'Testo', values: 'Nome del comune di residenza o sede' },
+  residenzaProv: { required: 'Facoltativo', format: 'Sigla 2 lettere o nome', values: 'Es. MI, RM, MN oppure Milano, Roma (anche tra parentesi)' },
+  iban: { required: 'Facoltativo', format: 'IBAN (spazi ammessi)', values: 'Verificato secondo lo standard IBAN; se non valido viene salvato nelle note' },
+  clientNotes: { required: 'Facoltativo', format: 'Testo', values: 'Note libere sulla scheda cliente' },
+  agentName: { required: 'Facoltativo', format: 'Nome, email o username', values: 'Usato solo da chi può assegnare clienti ad altri utenti; deve corrispondere a un utente attivo' },
+  spCode: { required: 'Facoltativo (crea fornitura)', format: 'POD o PDR', values: 'POD: IT + 3 cifre + E + 8 cifre (IT002E ammette 7 cifre + 1 lettera). PDR: 14 cifre (zeri iniziali ripristinati se 11-13 cifre)' },
+  spCommodity: { required: 'Facoltativo', format: 'Testo', values: 'luce, gas, dual (anche elettrico, metano, luce e gas). Con POD/PDR la fornitura si deduce dal codice; dual vale solo senza POD/PDR' },
+  spConsumo: { required: 'Facoltativo', format: 'Numero positivo', values: 'Virgola decimale italiana e suffissi kWh/Smc ammessi (es. 2.700 kWh)' },
+  spFornitoreAttuale: { required: 'Facoltativo', format: 'Testo', values: 'Fornitore attuale o uscente della fornitura' },
+  ctSupplier: { required: 'Obbligatorio per creare la pratica', format: 'Testo', values: 'Abbinato al catalogo fornitori se riconosciuto, altrimenti salvato come testo' },
+  ctOffer: { required: 'Facoltativo', format: 'Testo', values: 'Nome commerciale dell\'offerta' },
+  ctPriceType: { required: 'Facoltativo', format: 'Testo', values: 'FIX (fisso), VAR (variabile/indicizzato), MISTA (ibrido), TUTELA, STG (tutele graduali). Predefinito: FIX' },
+  ctStatus: { required: 'Facoltativo', format: 'Testo', values: 'Firmato (predefinito), In lavorazione, Attivo, Da fatturare, Pagato, Scaduto, Chiuso, Superato, KO (stornato = KO)' },
+  ctSignDate: { required: 'Facoltativo', format: 'GG/MM/AAAA o AAAA-MM-GG', values: 'Accetta anche celle data Excel' },
+  ctActivationDate: { required: 'Facoltativo', format: 'GG/MM/AAAA o AAAA-MM-GG', values: 'Accetta anche celle data Excel; usata con Durata per calcolare la scadenza se vuota' },
+  ctExpiryDate: { required: 'Facoltativo', format: 'GG/MM/AAAA o AAAA-MM-GG', values: 'Se vuota e sono presenti Data attivazione e Durata, viene calcolata in automatico' },
+  ctDurationMonths: { required: 'Facoltativo', format: 'Intero positivo (mesi)', values: 'Es. 12 o 24 (suffisso «mesi» ammesso)' },
+  ctCode: { required: 'Facoltativo', format: 'Testo', values: 'Codice esterno o CRM della pratica: evita duplicati reimportando lo stesso file' },
+  ctNotes: { required: 'Facoltativo', format: 'Testo', values: 'Note libere sulla pratica' }
+};
+
+/** Modello Excel scaricabile a 3 fogli: «Dati» vuoto da compilare, «Istruzioni» per ogni colonna ed «Esempi» con righe inventate. */
+export function buildImportTemplateSheets(): ExportSheet[] {
+  const dataColumns = IMPORT_FIELDS.map((f) => ({
+    key: f.key,
+    label: f.label,
+    width: Math.max(18, Math.min(34, f.label.length + 4))
+  }));
+  const instructions = IMPORT_FIELDS.map((f) => {
+    const info = TEMPLATE_INSTRUCTIONS[f.key];
+    return {
+      column: f.label,
+      group: f.group,
+      required: info?.required ?? 'Facoltativo',
+      format: info?.format ?? 'Testo',
+      values: info?.values ?? ''
+    };
+  });
+  const examples: Array<Record<string, string>> = [
+    {
+      displayName: 'ROSSI MARIO', cognome: 'ROSSI', nome: 'MARIO', codiceFiscale: 'RSSMRA80A01H501U', partitaIva: '',
+      clientType: 'privato', email: 'mario.rossi@example.com', pec: '', cellulare: '3330001122', telefonoFisso: '0600001122',
+      residenzaVia: 'Via Roma', residenzaCiv: '10', residenzaCap: '00100', residenzaComune: 'Roma', residenzaProv: 'RM',
+      iban: 'IT60X0542811101000000123456', clientNotes: 'Cliente privato luce', agentName: '',
+      spCode: 'IT001E12345678', spCommodity: 'luce', spConsumo: '2700', spFornitoreAttuale: 'Fornitore Esempio',
+      ctSupplier: 'Fornitore Alfa', ctOffer: 'Offerta Fissa Casa', ctPriceType: 'FIX', ctStatus: 'Attivo',
+      ctSignDate: '15/01/2026', ctActivationDate: '01/03/2026', ctExpiryDate: '28/02/2027', ctDurationMonths: '12',
+      ctCode: 'PRAT-ES-001', ctNotes: 'Riga di esempio privato luce'
+    },
+    {
+      displayName: 'OFFICINA VERDI SRL', cognome: '', nome: '', codiceFiscale: '', partitaIva: '12345678903',
+      clientType: 'azienda', email: 'officina.verdi@example.com', pec: 'officina.verdi.pec@example.com', cellulare: '3470003344', telefonoFisso: '0200003344',
+      residenzaVia: 'Corso Milano', residenzaCiv: '25/A', residenzaCap: '20100', residenzaComune: 'Milano', residenzaProv: 'MI',
+      iban: '', clientNotes: 'Cliente azienda gas', agentName: '',
+      spCode: '00881234567890', spCommodity: 'gas', spConsumo: '1800', spFornitoreAttuale: 'Fornitore Precedente',
+      ctSupplier: 'Fornitore Beta', ctOffer: 'Offerta Variabile Impresa', ctPriceType: 'VAR', ctStatus: 'In lavorazione',
+      ctSignDate: '10/02/2026', ctActivationDate: '01/04/2026', ctExpiryDate: '', ctDurationMonths: '24',
+      ctCode: 'PRAT-ES-002', ctNotes: 'Scadenza calcolata da attivazione + durata'
+    },
+    {
+      displayName: 'BIANCHI LUISA', cognome: 'BIANCHI', nome: 'LUISA', codiceFiscale: 'BNCLSU85M41F205A', partitaIva: '',
+      clientType: 'privato', email: 'luisa.bianchi@example.com', pec: '', cellulare: '3200005566', telefonoFisso: '',
+      residenzaVia: 'Viale delle Alpi', residenzaCiv: '4', residenzaCap: '46100', residenzaComune: 'Mantova', residenzaProv: 'MN',
+      iban: '', clientNotes: 'Solo anagrafica senza fornitura', agentName: '',
+      spCode: '', spCommodity: '', spConsumo: '', spFornitoreAttuale: '',
+      ctSupplier: '', ctOffer: '', ctPriceType: '', ctStatus: '',
+      ctSignDate: '', ctActivationDate: '', ctExpiryDate: '', ctDurationMonths: '',
+      ctCode: '', ctNotes: ''
+    }
+  ];
+  return [
+    { name: 'Dati', columns: dataColumns, rows: [] },
+    {
+      name: 'Istruzioni',
+      columns: [
+        { key: 'column', label: 'Colonna', width: 32 },
+        { key: 'group', label: 'Sezione', width: 14 },
+        { key: 'required', label: 'Obbligatorio', width: 30 },
+        { key: 'format', label: 'Formato', width: 30 },
+        { key: 'values', label: 'Valori ammessi / note', width: 64 }
+      ],
+      rows: instructions
+    },
+    { name: 'Esempi', columns: dataColumns, rows: examples }
+  ];
 }
 
 /** Rifiuta un abbinamento con campi o colonne che non esistono. */

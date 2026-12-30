@@ -259,7 +259,7 @@ export function ClientsPage() {
         subtitle={countClients(table.rows.length)}
         actions={
           <>
-            <ListActions to="/impostazioni/dati#importa" label={tr('Importa')} icon={Upload} compact />
+            <ListActions to="/clienti/importa" label={tr('Importa')} icon={Upload} compact />
             <Link to="/clienti/nuovo-da-documento" className={buttonClass('secondary')}><FileUp className="w-3.5 h-3.5" /> {tr('Da bolletta')}</Link>
             <Button onClick={() => setShowNew(true)} variant="primary"><UserPlus className="w-3.5 h-3.5" /> {tr('Nuovo cliente')}</Button>
           </>
@@ -348,7 +348,7 @@ export function ClientsPage() {
                 <div className="flex flex-wrap justify-center gap-2">
                   <Button onClick={() => setShowNew(true)} variant="primary"><UserPlus className="w-4 h-4" /> {tr('Nuovo cliente')}</Button>
                   <Link to="/clienti/nuovo-da-documento" className={buttonClass('secondary')}><FileUp className="w-4 h-4" /> {tr('Da bolletta')}</Link>
-                  <Link to="/impostazioni/dati#importa" className={buttonClass('secondary')}><FileSpreadsheet className="w-4 h-4" /> {tr('Importa da Excel/CSV')}</Link>
+                  <Link to="/clienti/importa" className={buttonClass('secondary')}><FileSpreadsheet className="w-4 h-4" /> {tr('Importa da Excel/CSV')}</Link>
                 </div>
               }
             />

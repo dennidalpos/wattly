@@ -312,7 +312,7 @@ try {
       await p.until("location.pathname === '/impostazioni/profilo' && !!__t.button('Preferenze')", 'sezione Impostazioni aperta');
       check(await p.eval("!document.querySelector('a[href=\"/impostazioni/utenti\"], a[href=\"/impostazioni/azienda\"], a[href=\"/impostazioni/moduli\"]') && !!__t.button('Preferenze')"), 'agente: niente voci di amministrazione');
       await p.click('link', 'Dati');
-      await p.until("location.pathname === '/impostazioni/dati' && !!document.querySelector('#importa input[type=file]') && __t.button('Importa clienti').getAttribute('aria-expanded') === 'true'", 'agente: Dati si apre sul primo riquadro che può vedere');
+      await p.until("location.pathname === '/impostazioni/dati' && !document.getElementById('stati-contenuto')?.hidden && __t.button('Aggiorna stati da file').getAttribute('aria-expanded') === 'true'", 'agente: Dati si apre sul primo riquadro che può vedere');
       check(await p.eval("!__t.button('Copie di sicurezza') && !__t.button('Registro attività')"), 'agente: in Dati niente copie né registro');
       await p.goto(`${srv.base}/clienti`);
       await p.see('Ancora nessun cliente');
@@ -612,7 +612,7 @@ try {
           const head = "[...document.querySelector('main h1').parentElement.parentElement.parentElement.querySelectorAll('a, button')].filter((x) => x.checkVisibility() && !x.closest('[popover]')).map((x) => x.getAttribute('aria-label') || x.textContent.trim()).join()";
           const wide = "Math.max(document.documentElement.scrollWidth, ...[...document.querySelectorAll('main h1 ~ *, main button, main a')].filter((x) => x.checkVisibility() && x.closest('.contents')).map((x) => x.getBoundingClientRect().right)) - innerWidth > 1";
           for (const [url, label, to, wanted] of [
-            ['/clienti', 'Importa', '/impostazioni/dati#importa', mobile ? 'Altre azioni,Da bolletta,Nuovo cliente' : 'Importa,Esporta,Da bolletta,Nuovo cliente'],
+            ['/clienti', 'Importa', '/clienti/importa', mobile ? 'Altre azioni,Da bolletta,Nuovo cliente' : 'Importa,Esporta,Da bolletta,Nuovo cliente'],
             ['/pratiche', 'Aggiorna stati', '/impostazioni/dati#stati', 'Aggiorna stati,Esporta']
           ]) {
             await p.goto(srv.base + url);
@@ -848,8 +848,8 @@ try {
       await wb.xlsx.writeFile(xlsx);
       const p = await browser.newPage();
       await p.signIn(srv.base, 'admin', PASSWORD);
-      await p.goto(`${srv.base}/impostazioni/dati#importa`);
-      await p.upload('#importa input[type=file]', [xlsx]);
+      await p.goto(`${srv.base}/clienti/importa`);
+      await p.upload('main input[type=file]', [xlsx]);
       await p.see('Foglio «Primo»');
       check(await p.eval("__t.field('Nome completo / Ragione sociale').value === '0'"), 'importazione: foglio predefinito, colonne abbinate');
       await p.choose('Foglio da importare', 'Secondo');
@@ -864,7 +864,7 @@ try {
       wbLong.addWorksheet('Pochi').addRows([['Note', 'Cliente'], ['x', 'FOGLIO SCELTO']]);
       const xlsxLong = path.join(DATA, 'fogli-lungo.xlsx');
       await wbLong.xlsx.writeFile(xlsxLong);
-      await p.upload('#importa input[type=file]', [xlsxLong]);
+      await p.upload('main input[type=file]', [xlsxLong]);
       await p.see('Il foglio ha 5001 righe di dati');
       await p.see('Il foglio «Archivio» non si può importare');
       check(await p.eval("__t.field('Foglio da importare').value === 'Archivio' && !__t.button('1. Simula importazione')"), 'importazione: primo foglio troppo lungo, motivo e scelta del foglio');
@@ -886,14 +886,14 @@ try {
           return real(url, o);
         };
       })()`);
-      const still = "[...document.querySelectorAll('#importa select, #importa input[type=file], #importa input[type=checkbox]')].every((e) => e.disabled)";
+      const still = "[...document.querySelectorAll('main select, main input[type=file], main input[type=checkbox]')].every((e) => e.disabled)";
       const answer = () => p.eval('(() => { window.__answer(); window.__answer = null; })()');
       await p.click('button', '1. Simula importazione');
       await p.until('!!window.__answer', 'simulazione in corso');
       check(await p.eval(still), 'importazione: durante la simulazione file, foglio, colonne, portafoglio e mandato sono fermi');
       await answer();
       await p.until("!__t.button('2. Importa').disabled", 'simulazione finita');
-      check(await p.eval("!document.querySelector('#importa input[type=file]').disabled"), 'importazione: finita la simulazione si può scegliere un altro file');
+      check(await p.eval("!document.querySelector('main input[type=file]').disabled"), 'importazione: finita la simulazione si può scegliere un altro file');
       await p.click('button', '2. Importa');
       await p.see('Importare i dati?');
       await p.click('button', 'Importa');
@@ -2116,8 +2116,8 @@ try {
       }
       const csv = path.join(DATA, 'portafogli.csv');
       fs.writeFileSync(csv, 'Cliente\nRIGA DI PROVA\n');
-      await p.goto(`${srv.base}/impostazioni/dati#importa`);
-      await p.upload('#importa input[type=file]', [csv]);
+      await p.goto(`${srv.base}/clienti/importa`);
+      await p.upload('main input[type=file]', [csv]);
       await p.until(`[...(__t.field('Portafoglio di')?.options || [])].some((o) => o.value === '${agents[1].id}')`, 'elenco dei portafogli');
       const offered = "[...__t.field('Mandato delle pratiche').options].map((o) => o.textContent).join()";
       await late('importazione', `/api.mandates.choices.userId=${agents[0].id}$/`, () => p.choose('Portafoglio di', String(agents[0].id)), () => p.choose('Portafoglio di', String(agents[1].id)),
@@ -3974,9 +3974,9 @@ try {
         const O = await adminSession(own.base, 'UiTest/1.0');
         const ALL = {
           profilo: ['account', 'preferenze'], azienda: ['organizzazione', 'modelli', 'avvisi'], utenti: ['elenco', 'ruoli', 'passaggio'],
-          dati: ['copie', 'importa', 'stati', 'esporta', 'registro'], moduli: [], informazioni: ['crediti', 'riferimenti']
+          dati: ['copie', 'stati', 'esporta', 'registro'], moduli: [], informazioni: ['crediti', 'riferimenti']
         };
-        const EVERYONE = ['profilo#account', 'profilo#preferenze', 'dati#importa', 'dati#stati', 'dati#esporta', 'informazioni#crediti', 'informazioni#riferimenti'];
+        const EVERYONE = ['profilo#account', 'profilo#preferenze', 'dati#stati', 'dati#esporta', 'informazioni#crediti', 'informazioni#riferimenti'];
         const everything = Object.entries(ALL).flatMap(([page, names]) => names.map((name) => `${page}#${name}`));
         const only = (permission) => ({ permission, sees: [] });
         const roles = {
@@ -4061,8 +4061,8 @@ try {
         await p.until("!!document.querySelector('#registro table')", 'registro caricato prima dell\'errore');
         await p.eval('window.__fail = /api.audit/; document.querySelector("#registro form").requestSubmit(); true');
         await p.until("document.getElementById('registro').innerText.includes('Errore di prova')", 'registro in errore');
-        await p.until("!!document.querySelector('#importa input[type=file]')", 'importazione aperta');
-        check(await p.eval("!!__t.button('Excel (.xlsx)') && !!document.querySelector('#importa input[type=file]') && document.getElementById('registro').innerText.includes('Errore di prova')"), 'impostazioni: un riquadro che non si carica non nasconde gli altri');
+        await p.until("!document.getElementById('stati-contenuto')?.hidden && !!document.querySelector('#stati h3')", 'stati aperto');
+        check(await p.eval("!!__t.button('Excel (.xlsx)') && !!document.querySelector('#stati h3') && document.getElementById('registro').innerText.includes('Errore di prova')"), 'impostazioni: un riquadro che non si carica non nasconde gli altri');
         await p.eval('window.__fail = null; true');
         await p.click('button', 'Riprova');
         await p.until("!!document.querySelector('#registro table')", 'registro riletto');

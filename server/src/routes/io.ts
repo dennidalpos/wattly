@@ -8,7 +8,7 @@ import multer from 'multer';
 import { DATA_DIR, sqlite } from '../db/connection.js';
 import { canAccessAll, HttpError, requireAuth, requirePermission, resolveAssignee } from '../middleware/auth.js';
 import { contractFilter, scopeOf } from '../services/clients/data-scope.js';
-import { IMPORT_FIELDS, importTable, parseTable, suggestMapping } from '../services/clients/table-import.js';
+import { buildImportTemplateSheets, IMPORT_FIELDS, importTable, parseTable, suggestMapping } from '../services/clients/table-import.js';
 import { reversedContracts } from '../services/contracts/commissions.js';
 import { describeStatusFile, importStatuses, statusSources } from '../services/contracts/status-import.js';
 import { backupDir, lastBackup, listSnapshots, runBackup, snapshotDatabase } from '../services/system/backup.js';
@@ -252,6 +252,15 @@ ioRouter.post('/import/status', memUpload.single('file'), countImport, async (re
       user: req.user!,
       fileName: req.file.originalname.slice(0, 120)
     }));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Modello Excel a 3 fogli per l'importazione senza abbinamento manuale delle colonne
+ioRouter.get('/import/template', async (_req, res, next) => {
+  try {
+    await sendXlsx(res, 'modello_import_clienti.xlsx', buildImportTemplateSheets());
   } catch (err) {
     next(err);
   }

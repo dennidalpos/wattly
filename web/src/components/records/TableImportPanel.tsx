@@ -1,10 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Upload } from 'lucide-react';
+import { ChevronDown, ChevronRight, Download, Upload } from 'lucide-react';
 import { api, ApiError, can } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import { useDownload } from '../files/useDownload';
 import { useConfirm } from '../ui/ConfirmDialog';
 import { Notice, Checkbox, Button, buttonClass, Field, Select, useFormSnapshot, CardHeader, cardClass } from '../ui';
 import { tr } from '../../i18n';
+
+/** Normalizza intestazione/etichetta come fa il server per riconoscere il modello Wattly. */
+const normHeader = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[_\-.]+/g, ' ').replace(/\s+/g, ' ').trim();
+const isTemplateMatch = (c: Columns) =>
+  c.fields.length > 0 &&
+  c.headers.length === c.fields.length &&
+  c.fields.every((f) => {
+    const idx = c.mapping[f.key];
+    return idx !== undefined && normHeader(c.headers[idx] ?? '') === normHeader(f.label);
+  });
 
 interface Field { key: string; label: string; group: string }
 interface Columns { sheet: string; /** Fogli con dati (vuoto per i CSV) */ sheets: string[]; headers: string[]; sample: string[][]; rows: number; fields: Field[]; mapping: Record<string, number> }
@@ -20,12 +31,15 @@ interface MandateOpt { id: number; label: string }
 export function TableImportPanel() {
   const { user } = useAuth();
   const confirm = useConfirm();
+  const download = useDownload();
   const canAll = can(user, 'clients.all');
   const [file, setFile] = useState<File | null>(null);
   const [cols, setCols] = useState<Columns | null>(null);
   /** Foglio predefinito che non si legge: si mostrano i fogli del file per sceglierne un altro */
   const [unread, setUnread] = useState<Pick<Columns, 'sheet' | 'sheets'> | null>(null);
   const [mapping, setMapping] = useState<Record<string, number>>({});
+  const [templateMatched, setTemplateMatched] = useState(false);
+  const [showMapping, setShowMapping] = useState(true);
   const [users, setUsers] = useState<UserOpt[]>([]);
   const [agentId, setAgentId] = useState<string>(user ? String(user.id) : '');
   const [mandates, setMandates] = useState<MandateOpt[]>([]);
@@ -61,8 +75,11 @@ export function TableImportPanel() {
       fd.append('file', f);
       if (sheet) fd.append('sheet', sheet);
       const r = await api<Columns>('/api/io/import/table/columns', { method: 'POST', body: fd });
+      const matched = isTemplateMatch(r);
       setCols(r); setUnread(null);
       setMapping(r.mapping);
+      setTemplateMatched(matched);
+      setShowMapping(!matched);
       mapSnap.markSaved(r.mapping);
     } catch (e) {
       setErr((e as Error).message);
@@ -74,7 +91,7 @@ export function TableImportPanel() {
 
   const pickFile = async (f: File | undefined) => {
     if (!f) return;
-    setCols(null); setUnread(null); setFile(f);
+    setCols(null); setUnread(null); setTemplateMatched(false); setShowMapping(true); setFile(f);
     await readColumns(f);
   };
 
@@ -138,11 +155,20 @@ export function TableImportPanel() {
 
   return (
     <div className={cardClass}>
-      <CardHeader level={3}
+      <CardHeader
         title={tr('Importa clienti e pratiche da Excel o CSV')}
         info={tr('Va bene qualsiasi foglio con una riga per cliente o per fornitura. Scegli le colonne, guarda la simulazione, poi importa. I clienti già presenti non vengono duplicati.')}
       />
       <div className="p-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-slate-50 p-3 text-xs">
+          <p className="text-slate-600 max-w-2xl">
+            {tr('Compilando il foglio «Dati» del modello Excel puoi importare subito senza abbinare le colonne a mano. Puoi comunque caricare qualsiasi file Excel o CSV e abbinare le colonne manualmente.')}
+          </p>
+          <Button variant="secondary" disabled={busy} onClick={() => void download('/api/io/import/template', 'modello_import_clienti.xlsx')}>
+            <Download className="w-4 h-4" aria-hidden="true" />
+            {tr('Scarica il modello Excel')}
+          </Button>
+        </div>
         <label className={buttonClass('primary', 'md', busy ? 'opacity-50' : '')}>
           <Upload className="w-4 h-4" aria-hidden="true" />
           {busy && !cols ? tr('Lettura file…') : file ? tr('File: {{name}}', { name: file.name }) : tr('Seleziona file (.xlsx o .csv)')}
@@ -154,7 +180,16 @@ export function TableImportPanel() {
           <div className="space-y-4 text-xs">
             <div className="text-slate-600">{tr('Foglio «{{sheet}}» · {{rows}} righe di dati · {{n}} colonne', { sheet: cols.sheet, rows: cols.rows, n: cols.headers.length })}</div>
             {sheetSelect(cols, tr('Cambiando foglio le colonne si abbinano di nuovo.'))}
-            {groups.map(([group, fields]) => (
+            {templateMatched && (
+              <Notice role="status" tone="success" className="flex flex-wrap items-center justify-between gap-2">
+                <span>{tr('Modello Wattly riconosciuto: tutte le {{n}} colonne sono abbinate automaticamente.', { n: cols.fields.length })}</span>
+                <Button variant="link" aria-expanded={showMapping} onClick={() => setShowMapping((v) => !v)} className="inline-flex items-center gap-1">
+                  {showMapping ? <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" /> : <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />}
+                  {showMapping ? tr('Nascondi abbinamento colonne') : tr('Mostra abbinamento colonne')}
+                </Button>
+              </Notice>
+            )}
+            {showMapping && groups.map(([group, fields]) => (
               <fieldset key={group} className="border border-line rounded-md p-3">
                 <legend className="px-1 font-semibold text-slate-700">{tr(group)}{group !== 'Cliente' ? tr(' (facoltativo)') : ''}</legend>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">

@@ -455,6 +455,41 @@ try {
   check((await kPut('VAR')).body.contract?.priceType === 'VAR' && (await kPut('FIX/VAR')).body.contract?.priceType === 'MISTA', 'pratica modificata: FIX/VAR diventa MISTA');
   check((await kPut('A sorpresa')).status === 400 && (await A.call('POST', '/api/contracts', { clientId: bianchi.id, supplierName: 'Alfa Energia', priceType: 'A sorpresa' })).status === 400, 'tipo prezzo sconosciuto: errore chiaro, niente salvato');
 
+  // Modello Excel scaricabile a 3 fogli: compilando «Dati» si importa senza abbinamento manuale
+  const tplRes = await fetch(`${srv.base}/api/io/import/template`, { headers: { Cookie: A.cookie, 'User-Agent': 'ImportTest/1.0' } });
+  check(tplRes.status === 200 && /modello_import_clienti\.xlsx/.test(tplRes.headers.get('content-disposition') || ''), 'modello Excel scaricabile', tplRes.status);
+  const tplBuf = Buffer.from(await tplRes.arrayBuffer());
+  const tplWb = new ExcelJS.Workbook();
+  await tplWb.xlsx.load(tplBuf);
+  check(tplWb.worksheets.map((w) => w.name).join(',') === 'Dati,Istruzioni,Esempi', 'modello: 3 fogli Dati, Istruzioni, Esempi', tplWb.worksheets.map((w) => w.name).join(','));
+  const datiSheet = tplWb.getWorksheet('Dati');
+  const datiHeaders = datiSheet.getRow(1).values.slice(1);
+  const newRow = datiHeaders.map((h) => (
+    h === 'Nome completo / Ragione sociale' ? 'VERDI CLARA PROVA' :
+      h === 'Codice fiscale' ? 'VRDCLR90A41H501G' :
+        h === 'Tipo cliente (privato/azienda)' ? 'privato' :
+          h === 'Email' ? 'clara.verdi@example.com' :
+            h === 'POD / PDR' ? 'IT001E99988877' :
+              h === 'Luce o gas' ? 'luce' :
+                h === 'Fornitore della pratica' ? 'Alfa Energia' :
+                  h === 'Tipo prezzo' ? 'FIX' :
+                    h === 'Stato pratica' ? 'Attivo' :
+                      h === 'Codice pratica / contratto' ? 'TPL-1' : ''
+  ));
+  datiSheet.addRow(newRow);
+  const filledBuf = await tplWb.xlsx.writeBuffer();
+  const tplColsFd = new FormData();
+  tplColsFd.append('file', new Blob([filledBuf]), 'modello_compilato.xlsx');
+  const tplCols = await A.call('POST', '/api/io/import/table/columns', tplColsFd);
+  check(tplCols.status === 200 && tplCols.body.sheet === 'Dati' && tplCols.body.rows === 1, 'modello compilato: foglio Dati scelto in automatico', JSON.stringify({ s: tplCols.body.sheet, r: tplCols.body.rows }));
+  check(Object.keys(tplCols.body.mapping || {}).length === tplCols.body.fields.length, 'modello compilato: tutte le colonne abbinate automaticamente');
+  const tplImpFd = new FormData();
+  tplImpFd.append('file', new Blob([filledBuf]), 'modello_compilato.xlsx');
+  tplImpFd.append('mapping', JSON.stringify(tplCols.body.mapping));
+  tplImpFd.append('dryRun', 'false');
+  const tplImp = await A.call('POST', '/api/io/import/table', tplImpFd);
+  check(tplImp.status === 200 && tplImp.body.newClients === 1 && tplImp.body.supplyPoints === 1 && tplImp.body.contracts === 1, 'modello compilato: cliente, fornitura e pratica importati', JSON.stringify({ ...tplImp.body, outcomes: undefined }));
+
   // Unione fornitori doppi
   const sups = (await A.call('GET', '/api/suppliers')).body.suppliers;
   const nuovo = sups.find((s) => s.name === 'Fornitore Nuovo Spa');

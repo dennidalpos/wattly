@@ -34,7 +34,7 @@ const STEP: Record<StepKey, { title: string; text: string; to: string; cta: stri
   agente: { title: tr('Primo agente'), text: tr('Crea l\'utente e consegnagli nome utente e password provvisoria. Se segui tu i clienti, scegli «Lavoro da solo».'), to: '/impostazioni/utenti?nuovo=1#elenco', cta: tr('Crea l\'agente') },
   dati: { title: tr('I miei dati'), text: tr('Nome, codice fiscale o partita IVA, cellulare ed email.'), to: '/impostazioni/profilo#account', cta: tr('Completa i miei dati') },
   mandato: { title: tr('Il mio mandato'), text: tr('Con quali fornitori o agenzie lavori, e con quale codice agente.'), to: '/fornitori/mandati', cta: tr('Aggiungi un mandato') },
-  cliente: { title: tr('Primo cliente'), text: tr('A mano, da una bolletta o importando l\'elenco che usavi finora.'), to: '/clienti?nuovo=1', cta: tr('Nuovo cliente'), extra: { to: '/impostazioni/dati#importa', label: tr('Importa da Excel/CSV') } },
+  cliente: { title: tr('Primo cliente'), text: tr('A mano, da una bolletta o importando l\'elenco che usavi finora.'), to: '/clienti?nuovo=1', cta: tr('Nuovo cliente'), extra: { to: '/clienti/importa', label: tr('Importa da Excel/CSV') } },
   fornitura: { title: tr('Prima fornitura'), text: tr('POD o PDR valido e indirizzo completo.'), to: '/clienti', cta: tr('Aggiungi la fornitura') },
   pratica: { title: tr('Prima pratica'), text: tr('Collegata al mandato e alla fornitura.'), to: '/clienti', cta: tr('Aggiungi la pratica') }
 };
