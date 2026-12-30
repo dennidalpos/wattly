@@ -532,7 +532,7 @@ try {
         await p.settled();
         await p.press('k', { ctrl: true });
       }
-      await p.fill('Cerca nel gestionale', 'registro');
+      await p.fill('Cerca nel gestionale', 'registro attività');
       await p.until("document.querySelector('dialog [role=option]')?.textContent.startsWith('Registro attività')", 'pagina trovata');
       await p.fill('Cerca nel gestionale', 'zzz niente');
       await p.see('Nessun risultato per «zzz niente».');
