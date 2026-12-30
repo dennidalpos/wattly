@@ -3,7 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Plus, ShieldCheck } from 'lucide-react';
 import { missingContract } from '@shared/missing-data';
 import { contactTypeFromClient } from '@shared/withdrawal';
-import { api } from '../../api/client';
+import { api, ApiError } from '../../api/client';
+import { AgentWarningsBanner } from '../../components/records/AgentWarningsBanner';
 import { AttachmentBox } from '../../components/files/Attachments';
 import { CommodityBadge } from '../../components/records/CommodityBadge';
 import { ColumnPicker } from '../../components/ui/ColumnPicker';
@@ -16,7 +17,7 @@ import { EXAMPLE } from '../../lib/examples';
 import type { RulesOf } from '../../lib/affiliations';
 import { fmtEuro } from '../../lib/format';
 import { useLatest } from '../../lib/useLatest';
-import { Button, DataTable, DateText, Field, Input, FilterBar, Select, SidePanel, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, cardClass } from '../../components/ui';
+import { Button, DataTable, DateText, Field, Input, FilterBar, Notice, Select, SidePanel, useDataTable, useFormSnapshot, usePanelClose, useToast, type DataColumn, cardClass } from '../../components/ui';
 import { ContactFields, ContractEditPanel, SupplierCell, type ContractRow } from '../contracts/shared';
 import { tr } from '../../i18n';
 import { localDay } from '@shared/local-day';
@@ -57,6 +58,7 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
   const [planAmount, setPlanAmount] = useState<number | null>(null);
   const [levelMissing, setLevelMissing] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [blockError, setBlockError] = useState<{ message: string; link: string } | null>(null);
   const [ruleReport, setRuleReport] = useState<RuleReport | null>(null);
   const [ruleSources, setRuleSources] = useState<RuleSourcesInfo | null>(null);
   const [ruleSupplierName, setRuleSupplierName] = useState('');
@@ -171,6 +173,7 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
     if (!sup) { toast.error(tr('Scegli prima il fornitore.')); return; }
     if (!(await confirmMissing(missingLabels(missingContract(ctForm))))) return;
     setCreating(true);
+    setBlockError(null);
     try {
       const res = await api<{ commissionFromPlan: number | null }>('/api/contracts', {
         method: 'POST',
@@ -192,6 +195,12 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
       setShowCtForm(false);
       dropCheck();
     } catch (ex) {
+      if (ex instanceof ApiError && ex.status === 403 && ex.data.code === 'AGENT_PROFILE_INCOMPLETE') {
+        setBlockError({
+          message: ex.message,
+          link: typeof ex.data.link === 'string' ? ex.data.link : '/impostazioni/profilo#account'
+        });
+      }
       toast.error(tr('Pratica non creata: {{message}}', { message: (ex as Error).message }));
       return;
     } finally {
@@ -263,6 +272,12 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
         }
       >
         <div className="space-y-4">
+          {blockError && (
+            <Notice tone="error" role="alert">
+              <span>{blockError.message}</span>{' '}
+              <Link to={blockError.link} className="font-semibold underline tap-link">{tr('Completa il profilo')}</Link>
+            </Notice>
+          )}
           {/* L'esito della verifica sta in alto: si vede appena arriva, senza scorrere */}
           {ruleReport && <RuleChecklistPanel report={ruleReport} supplierName={ruleSupplierName} rulesOf={rulesOf} sources={ruleSources} />}
           <form id="new-contract" onSubmit={handleCreateContract} className="grid grid-cols-2 gap-3 text-xs">
@@ -337,6 +352,8 @@ export function ClientContractsTab({ clientId, client, contracts, supplyPoints, 
           </form>
         </div>
       </SidePanel>
+
+      <AgentWarningsBanner />
 
       <FilterBar
         search={{ value: ctSearch, onChange: setCtSearch, placeholder: tr('Filtra fornitore, offerta, note, CRM...'), label: tr('Cerca pratiche') }}

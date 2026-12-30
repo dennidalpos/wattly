@@ -31,6 +31,7 @@ const steps = [
   { name: 'Piani provvigionali dei mandati senza portale', args: ['tests/commission_plans_e2e.mjs'], expect: 'PIANI PROVVIGIONALI E2E: TUTTO OK' },
   { name: 'Utenti, ruoli e permessi, codici agente', args: ['tests/users_roles_e2e.mjs'], expect: 'RUOLI E2E: TUTTO OK' },
   { name: 'Profilo fiscale agente e metodo di lavoro', args: ['tests/agent_profile_e2e.mjs'], expect: 'PROFILO AGENTE E2E: TUTTO OK' },
+  { name: 'Regole operative e avvisi del profilo agente', args: ['tests/agent_rules_e2e.mjs'], expect: 'REGOLE AGENTE E2E: TUTTO OK' },
   { name: 'Primi passi salvati sul server', args: ['tests/first_steps_e2e.mjs'], expect: 'PRIMI PASSI E2E: TUTTO OK' },
   { name: 'Avvio dai sorgenti', args: ['tests/source_start_e2e.mjs'], expect: 'AVVIO SORGENTI E2E: TUTTO OK' },
   { name: 'Avvio e chiusura della versione installata', args: ['tests/installed_start_e2e.mjs'], expect: 'AVVIO INSTALLATO E2E: TUTTO OK' },

@@ -487,6 +487,18 @@ const MIGRATIONS: Migration[] = [
       // Gli utenti già presenti restano senza inquadramento e non perdono alcun dato
       for (const [name, type] of cols) if (!have.has(name)) sqlite.exec(`ALTER TABLE users ADD COLUMN ${name} ${type}`);
     }
+  },
+  {
+    version: 30,
+    name: 'Agent profile grace period and admin unlock',
+    up: () => {
+      const have = new Set((sqlite.prepare('PRAGMA table_info(users)').all() as Array<{ name: string }>).map((c) => c.name));
+      if (!have.has('profile_grace_until')) {
+        sqlite.exec('ALTER TABLE users ADD COLUMN profile_grace_until TEXT');
+        sqlite.prepare('UPDATE users SET profile_grace_until = ?').run(localDay(30));
+      }
+      if (!have.has('profile_unlocked')) sqlite.exec('ALTER TABLE users ADD COLUMN profile_unlocked INTEGER NOT NULL DEFAULT 0');
+    }
   }
 ];
 

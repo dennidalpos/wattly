@@ -74,7 +74,7 @@ try {
     && (await A.call('GET', '/api/dashboard/today')).status === 200, 'existing installation: normal work after the change');
 
   // Agent with a temporary password
-  const u = await A.call('POST', '/api/users', { username: 'mario', fullName: 'Mario Agente', password: 'Provvisoria1' });
+  const u = await A.call('POST', '/api/users', { username: 'mario', fullName: 'Mario Agente', password: 'Provvisoria1', profileUnlocked: true });
   check(u.status === 201 && u.body.user.mustChangePassword === true, 'agent created with temporary password', JSON.stringify(u.body));
 
   // No module in the public project, so no portal
@@ -182,7 +182,7 @@ try {
   check((await M.call('POST', '/api/contracts/bulk-mandate', { contractIds: [], mandateId: agMandate.body.mandate.id })).status === 400, 'empty list rejected');
 
   // Isolation: another agent sees nothing of Mario's
-  await A.call('POST', '/api/users', { username: 'luigi', fullName: 'Luigi', password: 'Provvisoria2' });
+  await A.call('POST', '/api/users', { username: 'luigi', fullName: 'Luigi', password: 'Provvisoria2', profileUnlocked: true });
   const L = session(srv.base, 'AuthTest/1.0');
   await L.login('luigi', 'Provvisoria2', 'LuigiPass2027');
   check((await L.call('GET', '/api/clients')).body.clients.length === 0, 'other agent: no clients');

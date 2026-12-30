@@ -34,6 +34,7 @@ import {
   roleIdBySlug,
   syncBaseProfiles
 } from '../services/system/permissions.js';
+import { evaluateAgentStatus } from '../services/system/agent-rules.js';
 
 export const usersRouter = Router();
 export const rolesRouter = Router();
@@ -99,6 +100,7 @@ const USER_SQL = `
          u.legal_rep as legalRep, u.company_kind as companyKind, u.incarico_date as incaricoDate,
          u.badge_number as badgeNumber, u.badge_expiry as badgeExpiry, u.incaricato_mode as incaricatoMode,
          u.work_methods_json as workMethodsJson,
+         u.profile_grace_until as profileGraceUntil, u.profile_unlocked as profileUnlocked,
          u.active, u.own_clients as ownClients, u.must_change_password as mustChangePassword, u.created_at as createdAt,
          (SELECT COUNT(*) FROM clients c WHERE c.assigned_agent_id = u.id) as clients,
          (SELECT COUNT(*) FROM contracts k WHERE k.assigned_agent_id = u.id) as contracts,
@@ -149,6 +151,8 @@ function decorate(r: Row) {
     id,
     active: Boolean(r.active),
     ownClients: Boolean(r.ownClients),
+    profileGraceUntil: r.profileGraceUntil ? String(r.profileGraceUntil) : null,
+    profileUnlocked: Boolean(r.profileUnlocked),
     mustChangePassword: Boolean(r.mustChangePassword),
     clients: Number(r.clients || 0),
     contracts: Number(r.contracts || 0),
@@ -349,6 +353,7 @@ const ownProfile = (id: number) => {
   return { profile, ...profileChecks(profile as AgentProfileData) };
 };
 usersRouter.get('/me', requireAuth, (req, res) => { res.json(ownProfile(req.user!.id)); });
+usersRouter.get('/me/status', requireAuth, (req, res) => { res.json(evaluateAgentStatus(req.user!.id)); });
 usersRouter.patch('/me', requireAuth, (req, res) => {
   const id = req.user!.id, body = (req.body || {}) as Row;
   const own = Object.fromEntries(OWN_KEYS.filter((k) => k in body).map((k) => [k, body[k]]));
@@ -376,13 +381,17 @@ usersRouter.post('/', requirePermission('users.manage'), (req, res) => {
   const roleId = resolveRole(b) ?? roleIdBySlug('agent')!;
   assertAssignable(req.user!, roleId);
   const profileOfRole = baseProfileOfRole(roleId);
+  if (b.profileUnlocked !== undefined && !isAdminRole(req.user!.roleId)) {
+    throw new HttpError(403, 'Solo un Amministratore può sbloccare o bloccare la deroga profilo incompleto', { field: 'profileUnlocked' });
+  }
+  const profileUnlocked = b.profileUnlocked !== undefined ? (b.profileUnlocked ? 1 : 0) : 0;
   const cols = Object.keys(profile).map((k) => PROFILE_COLS[k]);
   const info = sqlite
     .prepare(
-      `INSERT INTO users (username, password_hash, must_change_password, full_name, role, role_id, own_clients, active, created_at${cols.map((c) => ', ' + c).join('')})
-       VALUES (?, ?, 1, ?, ?, ?, ?, 1, ?${cols.map(() => ', ?').join('')})`
+      `INSERT INTO users (username, password_hash, must_change_password, full_name, role, role_id, own_clients, profile_unlocked, active, created_at${cols.map((c) => ', ' + c).join('')})
+       VALUES (?, ?, 1, ?, ?, ?, ?, ?, 1, ?${cols.map(() => ', ?').join('')})`
     )
-    .run(username.data, hashPassword(password), fullName, profileOfRole, roleId, Number(typeof b.ownClients === 'boolean' ? b.ownClients : profileOfRole === 'agent'), new Date().toISOString(), ...Object.values(profile));
+    .run(username.data, hashPassword(password), fullName, profileOfRole, roleId, Number(typeof b.ownClients === 'boolean' ? b.ownClients : profileOfRole === 'agent'), profileUnlocked, new Date().toISOString(), ...Object.values(profile));
   res.status(201).json({ user: getUser(Number(info.lastInsertRowid)) });
 });
 
@@ -417,6 +426,12 @@ usersRouter.patch('/:id', requirePermission('users.manage'), (req, res) => {
   if (losesAdmin && activeAdminsExcept(id) === 0) throw new HttpError(400, 'Deve restare almeno un amministratore attivo');
   if (newRole !== undefined) { set.role_id = newRole; set.role = baseProfileOfRole(newRole); }
   // Resta com'è cambiando ruolo: un agente che diventa Amministratore continua a seguire i suoi clienti
+  if (b.profileUnlocked !== undefined) {
+    if (!isAdminRole(req.user!.roleId)) {
+      throw new HttpError(403, 'Solo un Amministratore può sbloccare o bloccare la deroga profilo incompleto', { field: 'profileUnlocked' });
+    }
+    set.profile_unlocked = b.profileUnlocked ? 1 : 0;
+  }
   if (typeof b.ownClients === 'boolean') set.own_clients = b.ownClients ? 1 : 0;
   else if (set.role === 'agent' && target.role !== 'agent') set.own_clients = 1;
   if (active !== undefined) set.active = active ? 1 : 0;

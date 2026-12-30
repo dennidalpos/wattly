@@ -11,6 +11,7 @@ import type { FirstStep } from '@shared/first-steps';
 import { portalGroup } from '@shared/portal-rows';
 import { FirstStepList, NextStep, stepsToShow, WorkAloneButton, type FirstStepsData } from '../components/steps/FirstSteps';
 import { EndingRecords, type EndingRecordsData } from '../components/records/EndingRecords';
+import { AgentWarningsBanner } from '../components/records/AgentWarningsBanner';
 import { operationLabel } from '../components/records/StatusBadge';
 import { Notice, Button, buttonClass, LoadError, PageSkeleton, Stat, StatRow, CardHeader, cardClass, ScrollBox, useToast } from '../components/ui';
 import { HubHeader } from '../components/layout/TabHub';
@@ -133,6 +134,8 @@ export function TodayPage() {
       />
 
       {steps && <GettingStarted steps={steps} onHide={() => void hide()} onChange={load} />}
+
+      <AgentWarningsBanner />
 
       {news.map((n) => (
         <Notice key={n.id}>

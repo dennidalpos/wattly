@@ -2910,5 +2910,15 @@
   "Excel, righe e colonne che vedi": "Excel, the rows and columns you see",
   "CSV, righe e colonne che vedi": "CSV, the rows and columns you see",
   "Riepilogo provvigioni": "Commission summary",
-  "Esporta tabella": "Export table"
+  "Esporta tabella": "Export table",
+  "Profilo incompleto: creazione di nuove pratiche e PDA bloccata": "Incomplete profile: creating new contracts and PDAs is blocked",
+  "Campi mancanti ({{n}}): {{list}}.": "Missing fields ({{n}}): {{list}}.",
+  "Completa il profilo": "Complete profile",
+  "Apri profilo": "Open profile",
+  "Profilo dipendente o interno: le soglie fiscali e gli avvisi da lavoratore autonomo non si applicano al tuo account.": "Employee or internal profile: self-employed tax thresholds and warnings do not apply to your account.",
+  "Sblocca creazione pratiche e PDA (deroga profilo incompleto)": "Unlock contract and PDA creation (incomplete profile override)",
+  "Permette all'utente di creare pratiche e PDA anche se il profilo fiscale non è ancora completo.": "Allows the user to create contracts and PDAs even if the fiscal profile is not yet complete.",
+  "Deroga attiva": "Override active",
+  "Profilo incompleto": "Incomplete profile",
+  "Profilo completo": "Complete profile"
 }

@@ -10,6 +10,7 @@ import { applyOverrides, buildPdaData, contractAffiliation, loadPdaContext, PDA_
 import { checkPdaVersion, resolvePdaTemplateFile } from '../pda/pda-version.js';
 import { pdaTemplates } from '../plugins/index.js';
 import type { PdaTemplate } from '../pda/pda-types.js';
+import { assertAgentCanCreateWork } from '../services/system/agent-rules.js';
 import { localDay, localDayOf } from '../../../shared/src/local-day.js';
 
 export const pdaRouter = Router();
@@ -96,6 +97,7 @@ pdaRouter.post('/fill', async (req, res, next) => {
     const clientId = Number(b.clientId);
     const client = await assertClientAccess(clientId, req.user!);
     if (!client) { res.status(404).json({ error: 'Cliente non trovato o accesso negato' }); return; }
+    assertAgentCanCreateWork(req.user!, client.assignedAgentId);
     const template = pdaTemplates().find((t) => t.id === b.templateId);
     if (!template) { res.status(400).json({ error: 'PDA non riconosciuta' }); return; }
     const file = resolvePdaTemplateFile(template);

@@ -42,6 +42,8 @@ interface UserRow {
   legalRep?: string | null; companyKind?: string | null; incaricoDate?: string | null; badgeNumber?: string | null;
   badgeExpiry?: string | null; incaricatoMode?: string | null; workMethods?: string[];
   missingFields?: string[];
+  profileGraceUntil?: string | null;
+  profileUnlocked?: boolean;
   ownClients: boolean;
   active: boolean;
   mustChangePassword: boolean;
@@ -58,7 +60,7 @@ interface RoleRow { id: number; slug: string; name: string; description: string 
 
 type UserCol = 'user' | 'role' | 'codes' | 'portfolio' | 'portal' | 'status' | 'actions';
 
-type UserForm = AgentProfileFormValue & { notes: string; username: string; roleId: string; password: string; ownClients: boolean };
+type UserForm = AgentProfileFormValue & { notes: string; username: string; roleId: string; password: string; ownClients: boolean; profileUnlocked: boolean };
 
 function tempPassword(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
@@ -72,12 +74,13 @@ function formOf(u: UserRow | null, defaultRoleId: string): UserForm {
     username: u?.username || '',
     roleId: u?.roleId ? String(u.roleId) : defaultRoleId,
     password: u ? '' : tempPassword(),
-    ownClients: u ? u.ownClients : defaultRoleId !== ''
+    ownClients: u ? u.ownClients : defaultRoleId !== '',
+    profileUnlocked: Boolean(u?.profileUnlocked)
   };
 }
 
 /** Pannello di creazione/modifica di un utente. */
-function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; roles: RoleRow[]; onClose: () => void; onSaved: (msg: string, created?: { username: string; password: string; agent: boolean }) => void }) {
+function UserPanel({ user, roles, isAdmin, onClose, onSaved }: { user: UserRow | null; roles: RoleRow[]; isAdmin: boolean; onClose: () => void; onSaved: (msg: string, created?: { username: string; password: string; agent: boolean }) => void }) {
   const confirm = useConfirm();
   /** Vuoto se chi crea non può dare il ruolo Agente: per un utente nuovo il ruolo va allora scelto a mano */
   const agentRoleId = String(roles.find((r) => r.slug === 'agent')?.id || '');
@@ -102,7 +105,8 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
       notes: f.notes,
       username: f.username,
       roleId: Number(f.roleId),
-      ownClients: f.ownClients
+      ownClients: f.ownClients,
+      ...(isAdmin ? { profileUnlocked: f.profileUnlocked } : {})
     };
     if (!user) body.password = f.password;
     try {
@@ -153,6 +157,11 @@ function UserPanel({ user, roles, onClose, onSaved }: { user: UserRow | null; ro
           <Checkbox checked={f.ownClients} onChange={(e) => setF({ ...f, ownClients: e.target.checked })} className="items-start sm:col-span-2">
             <span>{tr('Segue clienti propri')}<span className="block text-muted">{tr('Vale con qualsiasi ruolo: anche un Amministratore può essere un agente. In Primi passi si vede a che punto è.')}</span></span>
           </Checkbox>
+          {isAdmin && (
+            <Checkbox checked={f.profileUnlocked} onChange={(e) => setF({ ...f, profileUnlocked: e.target.checked })} className="items-start sm:col-span-2">
+              <span>{tr('Sblocca creazione pratiche e PDA (deroga profilo incompleto)')}<span className="block text-muted">{tr('Permette all\'utente di creare pratiche e PDA anche se il profilo fiscale non è ancora completo.')}</span></span>
+            </Checkbox>
+          )}
         </fieldset>
 
         <AgentProfileFields
@@ -425,10 +434,17 @@ export function UsersAdminPage() {
     {
       key: 'status', label: tr('Stato'), sortValue: (u) => (u.active ? 0 : 1),
       render: (u) => (
-        <>
+        <div className="space-y-0.5">
           <span className={`px-2 py-0.5 rounded font-semibold ${u.active ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>{u.active ? tr('Attivo') : tr('Disattivato')}</span>
-          {u.mustChangePassword && <div className="text-xs text-amber-700 mt-0.5">{tr('password provvisoria')}</div>}
-        </>
+          {u.mustChangePassword && <div className="text-xs text-amber-700">{tr('password provvisoria')}</div>}
+          {u.profileUnlocked ? (
+            <div><span className="px-1.5 py-0.5 rounded text-[11px] font-medium bg-sky-100 text-sky-800">{tr('Deroga attiva')}</span></div>
+          ) : u.missingFields && u.missingFields.length > 0 && (u.ownClients || u.role === 'agent') ? (
+            <div><span className="px-1.5 py-0.5 rounded text-[11px] font-medium bg-amber-100 text-amber-800">{tr('Profilo incompleto')}</span></div>
+          ) : u.agentFigure ? (
+            <div><span className="px-1.5 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700">{tr('Profilo completo')}</span></div>
+          ) : null}
+        </div>
       )
     }
   ];
@@ -500,6 +516,7 @@ export function UsersAdminPage() {
           key={panel.user?.id ?? 'new'}
           user={panel.user}
           roles={rolesFor(panel.user)}
+          isAdmin={me?.role === 'admin'}
           onClose={() => setPanel(null)}
           onSaved={(m, created) => { setPanel(null); flash(created ? '' : m); setHandover(created ?? null); }}
         />

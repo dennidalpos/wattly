@@ -9,6 +9,7 @@ import { affiliationChoices, scopeChoices } from '../services/clients/data-scope
 import { assertPortalVisible, assertSupplierVisible, hiddenSupplier, visiblePortal } from '../services/modules/module-scope.js';
 import { affiliationFigures } from '../services/contracts/commissions.js';
 import { agencySupplierList, directSuppliers, getMandate, listMandates, MANDATE_STATUSES, setMandateCodes, setMandateLevels, visibleOnly } from '../services/suppliers/mandates.js';
+import { assertSingleMandateAllowed } from '../services/system/agent-rules.js';
 
 /**
  * Mandati degli agenti e anagrafica agenzie / terzisti (lotto v7).
@@ -131,6 +132,7 @@ mandatesRouter.post('/', (req, res) => {
   const userId = targetUser(user, b.userId);
   const f = mandateFields(b);
   assertNoDuplicateMandate(userId, f);
+  assertSingleMandateAllowed(userId, f.status);
   const now = new Date().toISOString();
   const id = inTransaction(() => {
     const newId = Number(sqlite
@@ -151,6 +153,7 @@ mandatesRouter.put('/:id', (req, res) => {
   const m = assertMandateAccess(user, Number(req.params.id));
   const f = mandateFields({ ...m, ...req.body }, m.supplierId);
   assertNoDuplicateMandate(m.userId, f, m.id);
+  assertSingleMandateAllowed(m.userId, f.status, m.id);
   const now = new Date().toISOString();
   const updated = inTransaction(() => {
     sqlite

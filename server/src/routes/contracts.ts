@@ -22,6 +22,7 @@ import { getSettings } from '../services/system/settings.js';
 import { latestBillDate } from '../services/documents/bill-date.js';
 import { toPriceType } from '../services/contracts/price-type.js';
 import { checkContractFields, supplierNameOf, yesNo } from '../services/contracts/contract-checks.js';
+import { assertAgentCanCreateWork } from '../services/system/agent-rules.js';
 import { localDay, localDayOf } from '../../../shared/src/local-day.js';
 import { contactTypeFromClient } from '../../../shared/src/withdrawal.js';
 
@@ -254,6 +255,7 @@ contractsRouter.post('/', async (req, res, next) => {
 
     const client = await assertClientAccess(clientId, user);
     if (!client) { res.status(404).json({ error: 'Cliente non trovato o accesso negato' }); return; }
+    assertAgentCanCreateWork(user, client.assignedAgentId);
 
     const supplierId = b.supplierId ? Number(b.supplierId) : null;
     const listName = supplierNameOf(supplierId);

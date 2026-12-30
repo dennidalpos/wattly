@@ -126,6 +126,17 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     await srv.ready();
     const admin = await adminSession(srv.base, 'Demo/1.0');
+    const { computeCF } = await import('../shared/src/validators.ts');
+    await admin.call('PATCH', '/api/users/me', {
+      nome: 'Marco', cognome: 'Demo', codiceFiscale: computeCF('Demo', 'Marco', 'M', '1982-04-12', 'L781'),
+      birthDate: '1982-04-12', birthPlace: 'Verona', birthProv: 'VR',
+      indirizzoVia: 'Via Mazzini', indirizzoCiv: '15', indirizzoCap: '37121', indirizzoComune: 'Verona', indirizzoProv: 'VR',
+      cellulare: '3330009999', email: 'agente.demo@example.com', workMethods: ['VISITA_RICHIESTA', 'UFFICIO'],
+      agentFigure: 'AGENTE', subjectType: 'PERSONA_FISICA', vatNumber: vatNumber(9876500), pec: 'agente.demo@example.com',
+      sdi: 'ABC1234', ateco: '46.18.96', taxRegime: 'ORDINARIO', iban: 'IT60X0542811101000000123456',
+      mandateScope: 'PLURIMANDATARIO', reaNumber: 'VR-123456', reaProv: 'VR', sciaDate: localDay(-400),
+      enasarco: 'EN-90001', hasCollaborators: false
+    });
     await createDemoOffers(admin, await createDemoData(admin));
     console.log(`Dati inventati pronti: ${srv.base}\nUtente admin, password AdminProva2027. Ctrl+C per chiudere e cancellare tutto.`);
     // Resta aperto finché non si chiude

@@ -16,7 +16,7 @@ try {
   const A = await adminSession(srv.base, 'PianiTest/1.0');
   const agents = [];
   for (const u of ['piani1', 'piani2']) {
-    await A.call('POST', '/api/users', { username: u, password: 'AgenteProva2027', fullName: `Agente ${u}` });
+    await A.call('POST', '/api/users', { username: u, password: 'AgenteProva2027', fullName: `Agente ${u}`, profileUnlocked: true });
     const s = session(srv.base, 'PianiTest/1.0');
     await s.login(u, 'AgenteProva2027', 'AgenteProva2028');
     agents.push(s);

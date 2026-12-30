@@ -852,7 +852,22 @@ const MESSAGES: Record<string, string> = {
   'nel file questo codice è su più POD/PDR, nessuno certo per questa pratica': 'in the file this code is on several POD/PDR, none certain for this contract',
   'Data attivazione non salvata: {0} è dopo la scadenza della pratica': 'Activation date not saved: {0} is after the contract\'s expiry',
   'Pratica aggiornata da file': 'Contract updated from a file',
-  'Aggiornata da {0} dal file "{1}" (riga {2})': 'Updated by {0} from the file "{1}" (row {2})'
+  'Aggiornata da {0} dal file "{1}" (riga {2})': 'Updated by {0} from the file "{1}" (row {2})',
+  'Completa il tuo profilo agente prima di creare nuove pratiche o PDA.': 'Complete your agent profile before creating new contracts or PDAs.',
+  'Il profilo è impostato come agente monomandatario: non è possibile avere più di un mandato attivo o sospeso.': 'The profile is set as a single-mandate agent: it is not possible to have more than one active or suspended mandate.',
+  'Solo un Amministratore può sbloccare o bloccare la deroga profilo incompleto': 'Only an Administrator can unlock or lock the incomplete profile override',
+  'Profilo incompleto: resta 1 giorno per completarlo prima del blocco di nuove pratiche e PDA.': 'Incomplete profile: 1 day left to complete it before new contracts and PDAs are blocked.',
+  'Profilo incompleto: restano {0} giorni per completarlo prima del blocco di nuove pratiche e PDA.': 'Incomplete profile: {0} days left to complete it before new contracts and PDAs are blocked.',
+  'Hai superato 5.000 euro di compensi nel {0} ({1} €): per la vendita a domicilio occasionale verifica la soglia con il commercialista (L. 173/2005, art. 3).': 'You have exceeded 5,000 euros in earnings in {0} ({1} €): for occasional door-to-door sales, verify the threshold with your accountant (L. 173/2005, art. 3).',
+  'Sei vicino a 5.000 euro di compensi nel {0} ({1} €): per la vendita a domicilio occasionale verifica la soglia con il commercialista (L. 173/2005, art. 3).': 'You are close to 5,000 euros in earnings in {0} ({1} €): for occasional door-to-door sales, verify the threshold with your accountant (L. 173/2005, art. 3).',
+  'Hai superato 5.000 euro di compensi nel {0} ({1} €): oltre questa soglia si applicano i contributi INPS gestione separata (DL 269/2003, art. 44, comma 2).': 'You have exceeded 5,000 euros in earnings in {0} ({1} €): above this threshold INPS separate management contributions apply (DL 269/2003, art. 44, para. 2).',
+  'Sei vicino a 5.000 euro di compensi nel {0} ({1} €): oltre questa soglia si applicano i contributi INPS gestione separata (DL 269/2003, art. 44, comma 2).': 'You are close to 5,000 euros in earnings in {0} ({1} €): above this threshold INPS separate management contributions apply (DL 269/2003, art. 44, para. 2).',
+  'Hai pratiche in {0} mesi diversi negli ultimi 12 mesi per {1}: un rapporto continuativo può essere considerato agenzia. Verifica con il commercialista.': 'You have contracts in {0} distinct months over the last 12 months for {1}: a continuous relationship may be considered agency. Check with your accountant.',
+  'Il tesserino di riconoscimento è scaduto il {0}: aggiornalo nel profilo.': 'Your identification badge expired on {0}: update it in your profile.',
+  'Il tesserino di riconoscimento scade il {0}: ricordati di rinnovarlo.': 'Your identification badge expires on {0}: remember to renew it.',
+  'Hai superato 100.000 euro di provvigioni nel {0} ({1} €): uscita immediata dal regime forfettario. Contatta subito il commercialista.': 'You have exceeded 100,000 euros in commissions in {0} ({1} €): immediate exit from the flat-rate tax regime. Contact your accountant immediately.',
+  'Hai superato 85.000 euro di provvigioni nel {0} ({1} €): verifica con il commercialista l\'uscita dal regime forfettario dall\'anno successivo.': 'You have exceeded 85,000 euros in commissions in {0} ({1} €): check with your accountant about exiting the flat-rate tax regime from next year.',
+  'Sei vicino alla soglia di 85.000 euro di provvigioni nel {0} ({1} €) per il regime forfettario: verifica con il commercialista.': 'You are close to the 85,000 euro threshold in commissions in {0} ({1} €) for the flat-rate tax regime: check with your accountant.'
 };
 
 interface Pattern { re: RegExp; order: number[]; target: string }

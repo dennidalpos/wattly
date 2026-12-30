@@ -4,13 +4,14 @@ import { Save } from 'lucide-react';
 import { api, fieldErrorOf, type FieldError } from '../../api/client';
 import { ChangePasswordForm } from '../../components/layout/ChangePasswordForm';
 import { AgentProfileFields, profileApiToForm, profileFormToApi, type AgentProfileFormValue } from '../../components/records/AgentProfileFields';
+import { AgentWarningsBanner } from '../../components/records/AgentWarningsBanner';
 import { Button, CardHeader, cardClass, LoadError, PageSkeleton, useFormSnapshot, useToast } from '../../components/ui';
 import { roleLabel, useAuth } from '../../context/AuthContext';
 import { ExportProfileForm } from './ProfileBackupSection';
 import { tr } from '../../i18n';
 
 /** Propri dati anagrafici e fiscali: nome utente e ruolo li cambia solo l'amministratore. */
-function ProfileForm() {
+function ProfileForm({ onSaved }: { onSaved: () => void }) {
   const { refresh } = useAuth();
   const toast = useToast();
   const [searchParams] = useSearchParams();
@@ -43,6 +44,7 @@ function ProfileForm() {
       });
       show(res.profile);
       toast.success(tr('I tuoi dati sono salvati.'));
+      onSaved();
       void refresh();
     } catch (e2) {
       const fe = fieldErrorOf(e2);
@@ -72,10 +74,12 @@ function ProfileForm() {
 /** Impostazioni → Profilo → Il mio account: propri dati e password. */
 export function AccountPage() {
   const { user } = useAuth();
+  const [statusVersion, setStatusVersion] = useState(0);
   return (
     <div className="space-y-4 max-w-5xl page-measure">
+      <AgentWarningsBanner refreshKey={statusVersion} />
       <div className="grid lg:grid-cols-[2fr_1fr] items-start gap-4">
-        <section className={cardClass}><CardHeader level={3} title={tr('I miei dati')} /><ProfileForm /></section>
+        <section className={cardClass}><CardHeader level={3} title={tr('I miei dati')} /><ProfileForm onSaved={() => setStatusVersion((v) => v + 1)} /></section>
         <section className={cardClass}>
           <CardHeader level={3} title={tr('Accesso')} />
           <div className="p-4 space-y-3">

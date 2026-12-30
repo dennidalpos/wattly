@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Download, Eye, RotateCcw, Save } from 'lucide-react';
 import { missingPda } from '@shared/missing-data';
-import { api, baseHeaders, request, saveAs } from '../api/client';
+import { api, ApiError, baseHeaders, request, saveAs } from '../api/client';
+import { AgentWarningsBanner } from '../components/records/AgentWarningsBanner';
 import { SupplierLogo } from '../components/suppliers/SupplierLogo';
 import { FilePreview } from '../components/files/FilePreview';
 import { useConfirmMissing } from '../components/records/useConfirmMissing';
@@ -100,6 +101,7 @@ export function PdaPage() {
   const confirmMissing = useConfirmMissing();
   /** Errori di caricamento dei dati; gli esiti di anteprima, scarico e salvataggio sono notifiche. */
   const [err, setErr] = useState('');
+  const [blockError, setBlockError] = useState<{ message: string; link: string } | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [preview, setPreview] = useState<{ url: string; name: string } | null>(null);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
@@ -238,7 +240,7 @@ export function PdaPage() {
   const fill = async (action: 'preview' | 'download' | 'save') => {
     if (!clientId || !template) return;
     if (!(await confirmMissing(essentialMissing, { confirmLabel: tr('Genera comunque'), note: tr('Sul modulo questi spazi restano vuoti.'), once: `${clientId} ${templateId}` }))) return;
-    setBusy(true); setWarnings([]);
+    setBusy(true); setWarnings([]); setBlockError(null);
     try {
       const body = JSON.stringify({ clientId, templateId, luceSpId, gasSpId, contractId: source?.id, affiliation: chosenAffiliation, overrides, flatten, save: action === 'save' });
       if (action === 'save') {
@@ -251,8 +253,12 @@ export function PdaPage() {
       const res = await request('/api/pda/fill', { method: 'POST', credentials: 'include', headers: baseHeaders(), body });
       if (!res.ok) {
         let m = tr('Errore {{status}}', { status: res.status });
-        try { const d = await res.json(); if (d?.error) m = d.error; } catch { /* ignore */ }
-        throw new Error(m);
+        let data: Record<string, unknown> = {};
+        try {
+          data = (await res.json()) || {};
+          if (data?.error) m = String(data.error);
+        } catch { /* ignore */ }
+        throw new ApiError(res.status, m, data);
       }
       setWarnings(readWarnings(res));
       const blob = await res.blob();
@@ -271,6 +277,12 @@ export function PdaPage() {
         toast.success(tr('PDA scaricata.'));
       }
     } catch (e) {
+      if (e instanceof ApiError && e.status === 403 && e.data.code === 'AGENT_PROFILE_INCOMPLETE') {
+        setBlockError({
+          message: e.message,
+          link: typeof e.data.link === 'string' ? e.data.link : '/impostazioni/profilo#account'
+        });
+      }
       toast.error(tr('PDA non compilata: {{message}}', { message: (e as Error).message }));
     } finally {
       setBusy(false);
@@ -287,6 +299,13 @@ export function PdaPage() {
 
   return (
     <div className="space-y-5">
+      <AgentWarningsBanner />
+      {blockError && (
+        <Notice tone="error" role="alert">
+          <span>{blockError.message}</span>{' '}
+          <Link to={blockError.link} className="font-semibold underline tap-link">{tr('Completa il profilo')}</Link>
+        </Notice>
+      )}
       {err && <div className="rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">{err}</div>}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

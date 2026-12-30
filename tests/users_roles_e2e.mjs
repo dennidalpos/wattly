@@ -375,7 +375,7 @@ try {
   // KO del portale: Oggi, il menu e Stato sul portale aperto da lì danno lo stesso numero
   const people = [];
   for (const username of ['ko.prima', 'ko.adesso']) {
-    const { user } = (await A.call('POST', '/api/users', { username, password: 'Provvisoria1', fullName: `Prova ${username}`, roleId: role('agent').id })).body;
+    const { user } = (await A.call('POST', '/api/users', { username, password: 'Provvisoria1', fullName: `Prova ${username}`, roleId: role('agent').id, profileUnlocked: true })).body;
     const s = session(srv.base, UA);
     await s.login(username, 'Provvisoria1', 'AgenteKo2027');
     people.push({ id: user.id, s });

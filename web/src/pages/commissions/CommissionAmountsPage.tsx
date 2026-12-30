@@ -2,8 +2,11 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ColumnPicker } from '../../components/ui/ColumnPicker';
 import { PortalEmptyHint } from '../../components/suppliers/PortalEmptyHint';
+import { can } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
+import { useAgentStatus } from '../../components/records/AgentWarningsBanner';
 import { usePortal } from '../../context/PortalContext';
-import { CardHeader, cardClass, DataTable, TableExport, EmptyState, LoadError, PageSkeleton, Stat, StatRow, useDataTable } from '../../components/ui';
+import { CardHeader, cardClass, DataTable, TableExport, EmptyState, LoadError, Notice, PageSkeleton, Stat, StatRow, useDataTable } from '../../components/ui';
 import { fmtDate, fmtEuro } from '../../lib/format';
 import { locale, tr } from '../../i18n';
 import { REVERSAL_COLUMNS, SUPPLIER_COLUMNS } from './columns';
@@ -18,6 +21,8 @@ const fmtMese = (m: string) => {
 /** Provvigioni → Importi: quanto è stato pagato, quanto è da fatturare e quanto è atteso, sempre di tutte le agenzie e di tutti i mandati. */
 export function CommissionAmountsPage() {
   const { data, error, load } = useCommissions('all');
+  const { user } = useAuth();
+  const agentStatus = useAgentStatus();
   const { hasPortals } = usePortal();
   const rows = useMemo(() => data?.bySupplier || [], [data]);
   const supplierTable = useDataTable({ rows, columns: SUPPLIER_COLUMNS, rowKey: (s) => s.gestore, persistKey: 'commissions-suppliers', defaultSort: { key: 'pagate', dir: 'desc' } });
@@ -31,6 +36,11 @@ export function CommissionAmountsPage() {
 
   return (
     <div className="space-y-5">
+          {agentStatus?.isEmployee && !can(user, 'clients.all') && (
+            <Notice tone="info">
+              {tr('Profilo dipendente o interno: le soglie fiscali e gli avvisi da lavoratore autonomo non si applicano al tuo account.')}
+            </Notice>
+          )}
           {data.bySupplier.length === 0 && (
             <section className={cardClass}>
               {hasPortals ? <PortalEmptyHint what={tr('gli importi delle provvigioni')} manual={<>{tr('Per i mandati senza portale gli importi si scrivono in')} {toPlans}.</>} />

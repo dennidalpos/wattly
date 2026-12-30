@@ -53,7 +53,10 @@ export const users = sqliteTable('users', {
   badgeNumber: text('badge_number'),
   badgeExpiry: text('badge_expiry'),
   incaricatoMode: text('incaricato_mode'),
-  workMethodsJson: text('work_methods_json')
+  workMethodsJson: text('work_methods_json'),
+  // colonne aggiunte dalla migrazione 30 (#229): tolleranza e sblocco dell'amministratore
+  profileGraceUntil: text('profile_grace_until'),
+  profileUnlocked: integer('profile_unlocked', { mode: 'boolean' }).notNull().default(false)
 });
 
 // Ruoli e permessi (RBAC, migrazione 8): i ruoli di sistema non si eliminano; l'Amministratore ha sempre tutti i permessi
