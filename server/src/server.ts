@@ -49,6 +49,7 @@ import { firstStepsRouter } from './routes/first-steps.js';
 import { remindersRouter } from './routes/reminders.js';
 import { startReminderScheduler } from './services/system/reminders.js';
 import { startBackupScheduler } from './services/system/backup.js';
+import { startAuditCleanup } from './services/system/audit-log.js';
 import { refuseRestart } from './services/system/restore.js';
 import { recordRestore, restoreArrived } from './services/system/restore-outcome.js';
 import { INSTANCE, listenToLauncher, tellClosing, tellLauncher } from './services/system/launcher.js';
@@ -231,6 +232,7 @@ async function bootstrap() {
     startPortalScheduler();
     startBackupScheduler();
     startReminderScheduler();
+    startAuditCleanup();
     ensureUniversalTemplates();
   });
 }

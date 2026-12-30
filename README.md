@@ -192,7 +192,7 @@ installations already in use keep the value they had. On update, the expiries al
 
 - Server log: `data/logs/server_YYYY-MM-DD.log` (kept for 30 days).
 - Wattly window (installed version): `finestra.log` and `avvio.log` in `%LOCALAPPDATA%\Wattly\finestra`.
-- Activity log (who saved, deleted or imported what, and the outcome): **Settings → Data → Activity log**. Map searches are not listed.
+- Activity log (who saved, deleted or imported what, and the outcome): **Settings → Data → Activity log**. Map searches are not listed. Events are kept for 12 months; an Administrator can choose from 6 to 24, or delete a period. The log can be exported to Excel or CSV with the filters in use.
 - At startup the server checks that the database structure matches the expected one and writes the result to the log.
 
 ## What it does

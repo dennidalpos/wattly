@@ -1,15 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ChevronDown, Download, FileSpreadsheet } from 'lucide-react';
 import { api } from '../../api/client';
 import { ColumnPicker } from '../../components/ui/ColumnPicker';
+import { useDownload } from '../../components/files/useDownload';
 import { useRememberedFilter } from '../../context/PreferencesContext';
-import { LoadError, Checkbox, Button, DataTable, Field, Input, useDataTable, type DataColumn, CardHeader, cardClass } from '../../components/ui';
+import { LoadError, Checkbox, Button, DataTable, Field, Input, useDataTable, type DataColumn, CardHeader, cardClass, Menu, MenuItem } from '../../components/ui';
 import { usePortal } from '../../context/PortalContext';
 import { locale, tr } from '../../i18n';
+import { countEvents, fmtDate } from '../../lib/format';
+import { AuditPeriodDialog } from './AuditPeriodDialog';
+import { AuditRetention, type Retention } from './AuditRetention';
 import { MODULE_COUNTS } from './module-groups';
 
 interface AuditRow { id: number; at: string; userId: number | null; userName: string | null; method: string; path: string; status: number; ip: string | null }
 
-const METHOD_LABEL: Record<string, string> = { POST: tr('Crea / esegue'), PUT: tr('Modifica'), PATCH: tr('Modifica'), DELETE: tr('Elimina') };
+const METHOD_LABEL: Record<string, string> = { GET: tr('Esporta'), POST: tr('Crea / esegue'), PUT: tr('Modifica'), PATCH: tr('Modifica'), DELETE: tr('Elimina') };
 
 /** Che cosa è andato nel file di un modulo, o ne è entrato, o è stato eliminato con lui: la rotta lo scrive dopo il «?» dell'indirizzo. */
 const EXPORTED: Record<string, string> = { programma: tr('programma'), regole: tr('regole'), documenti: tr('documenti'), impostazioni: tr('impostazioni'), pratiche: tr('pratiche lette'), accesso: tr('accesso salvato') };
@@ -23,10 +28,24 @@ function choice(query: string): string {
   return `(${[...list, q.get('password') === 'si' ? tr('con password') : tr('senza password')].join(', ')})`;
 }
 
+/** Che cosa è stato fatto sul registro stesso: durata, cancellazione di un periodo, esportazione. */
+function onLog(sub: string, query: string): string {
+  const q = new URLSearchParams(query);
+  const n = Number(q.get('cancellati'));
+  const deleted = n ? tr('cancellati: {{count}}', { count: countEvents(n) }) : '';
+  const what: Record<string, string> = { retention: tr('Durata del registro'), period: tr('Cancella un periodo'), export: tr('Esporta') };
+  const days = sub === 'period' && q.has('dal') ? tr('dal {{from}} al {{to}}', { from: fmtDate(q.get('dal')), to: fmtDate(q.get('al')) }) : '';
+  const months = q.has('mesi') ? tr('{{n}} mesi', { n: q.get('mesi')! }) : '';
+  const exported = q.has('righe') ? countEvents(Number(q.get('righe'))) : '';
+  const details = [months, days, deleted, exported].filter(Boolean).join(', ');
+  return [tr('Registro attività'), what[sub] ?? sub].filter(Boolean).join(' · ') + (details ? ` (${details})` : '');
+}
+
 /** Descrizione leggibile dell'indirizzo chiamato (es. /api/clients/12 → Clienti #12). */
 function describe(path: string, hasPortals: boolean): string {
   const [p, query] = path.replace(/^\/api\//, '').split('?');
   const [area, id, sub] = p.split('/');
+  if (area === 'audit') return onLog(id ?? '', query ?? '');
   const AREA: Record<string, string> = {
     clients: tr('Clienti'), contracts: tr('Pratiche'), 'supply-points': tr('Forniture'), media: tr('Allegati'), auth: tr('Accesso'),
     users: tr('Utenti'), mandates: tr('Mandati'), settings: tr('Impostazioni'), system: tr('Sistema'), io: tr('Import / Export'), portal: hasPortals ? tr('Portale') : tr('Accessi salvati'),
@@ -47,7 +66,7 @@ const auditColumns = (hasPortals: boolean): DataColumn<AuditRow, 'at' | 'user' |
   { key: 'status', label: tr('Esito'), sortValue: (r) => r.status, render: (r) => <span className={`font-semibold ${r.status >= 400 ? 'text-rose-700' : 'text-emerald-700'}`}>{esito(r.status)}</span> }
 ];
 
-/** Impostazioni → Dati → Registro attività (solo amministratore): ogni modifica fatta nel gestionale, con utente ed esito. */
+/** Impostazioni → Dati → Registro attività (chi ha il permesso): ogni modifica fatta nel gestionale, con utente ed esito. */
 export function AuditLogPage() {
   const [rows, setRows] = useState<AuditRow[]>([]);
   const [q, setQ] = useState('');
@@ -56,16 +75,26 @@ export function AuditLogPage() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [err, setErr] = useState('');
+  const [retention, setRetention] = useState<Retention | null>(null);
+  // I filtri dell'elenco in pagina, non ciò che si sta ancora scrivendo: l'esportazione contiene gli stessi eventi
+  const [applied, setApplied] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const download = useDownload();
   const [loading, setLoading] = useState(false);
 
   const load = async () => {
     setLoading(true); setErr('');
-    const p = new URLSearchParams({ limit: '500' });
+    const p = new URLSearchParams();
     if (q.trim()) p.set('q', q.trim());
     if (errorsOnly) p.set('errors', '1');
     if (from) p.set('from', from);
     if (to) p.set('to', to);
-    try { setRows((await api<{ rows: AuditRow[] }>(`/api/audit?${p}`)).rows); }
+    const filters = String(p);
+    p.set('limit', '500');
+    try {
+      const r = await api<{ rows: AuditRow[]; retention: Retention }>(`/api/audit?${p}`);
+      setRows(r.rows); setRetention(r.retention); setApplied(filters);
+    }
     catch (e) { setErr((e as Error).message); }
     finally { setLoading(false); }
   };
@@ -74,8 +103,12 @@ export function AuditLogPage() {
   const columns = useMemo(() => auditColumns(hasPortals), [hasPortals]);
   const table = useDataTable({ rows, columns, rowKey: (r) => r.id, persistKey: 'audit', defaultSort: { key: 'at', dir: 'desc' } });
 
+  const exportAs = async (format: 'xlsx' | 'csv') => { await download(`/api/audit/export/${format}?${applied}`, `wattly_registro.${format}`); void load(); };
+
   return (
     <div className="space-y-3 text-xs">
+      {retention && <AuditRetention key={retention.months} retention={retention} onChanged={() => void load()} onDeletePeriod={() => setDeleting(true)} />}
+      {deleting && <AuditPeriodDialog initialFrom={from} initialTo={to} onClose={() => setDeleting(false)} onDeleted={() => { setDeleting(false); void load(); }} />}
       <form onSubmit={(e) => { e.preventDefault(); void load(); }} className={`${cardClass} p-3 flex flex-wrap items-end gap-2`}>
         <Field label={tr('Cerca utente o area')}><Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Es. clients, mario')} className="w-auto" /></Field>
         <Field label={tr('Dal')}><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-auto" /></Field>
@@ -85,7 +118,15 @@ export function AuditLogPage() {
       </form>
       {err && <LoadError message={err} onRetry={() => void load()} />}
       <div className={`${cardClass} overflow-hidden`}>
-        <CardHeader level={3} title={tr('Eventi registrati')} info={tr('Salvataggi, eliminazioni, accessi e importazioni degli ultimi due anni. Le password non vengono mai registrate.')} actions={<ColumnPicker cols={table.cols} />} />
+        <CardHeader level={3} title={tr('Eventi registrati')} info={tr('Salvataggi, eliminazioni, accessi e importazioni. Le password non vengono mai registrate.')} actions={
+          <>
+            <ColumnPicker cols={table.cols} />
+            <Menu label={tr('Esporta')} variant="secondary" size="xs" trigger={<><Download className="w-3.5 h-3.5" aria-hidden="true" /> {tr('Esporta')} <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" /></>}>
+              <MenuItem onClick={() => void exportAs('xlsx')} icon={<FileSpreadsheet className="w-4 h-4" aria-hidden="true" />}>{tr('Esporta in Excel')}</MenuItem>
+              <MenuItem onClick={() => void exportAs('csv')} icon={<Download className="w-4 h-4" aria-hidden="true" />}>{tr('Esporta in CSV')}</MenuItem>
+            </Menu>
+          </>
+        } />
         <DataTable
           table={table}
           loading={loading && rows.length === 0}
@@ -94,7 +135,7 @@ export function AuditLogPage() {
           empty={<div className="px-3 py-6 text-center text-muted">{tr('Nessuna attività trovata.')}</div>}
         />
       </div>
-      {rows.length >= 500 && <p className="text-muted">{tr('Mostrate le 500 più recenti: restringere le date per vedere le precedenti.')}</p>}
+      {rows.length >= 500 && <p className="text-muted">{tr('Mostrate le 500 più recenti: restringere le date per vedere le precedenti. L\'esportazione le contiene tutte.')}</p>}
     </div>
   );
 }

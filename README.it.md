@@ -181,7 +181,7 @@ quelle già in uso tengono il valore che avevano. Aggiornando, le scadenze già 
 
 - Registro del server: `data/logs/server_AAAA-MM-GG.log` (conservati 30 giorni).
 - Finestra di Wattly (versione installata): `finestra.log` e `avvio.log` in `%LOCALAPPDATA%\Wattly\finestra`.
-- Registro attività (chi ha salvato, eliminato, importato, con esito): **Impostazioni → Dati → Registro attività**. Le ricerche sulla mappa non vi compaiono.
+- Registro attività (chi ha salvato, eliminato, importato, con esito): **Impostazioni → Dati → Registro attività**. Le ricerche sulla mappa non vi compaiono. Gli eventi restano 12 mesi; un Amministratore può scegliere da 6 a 24 o cancellare un periodo. Il registro si esporta in Excel o CSV con i filtri attivi.
 - Al riavvio il server controlla che la struttura del database corrisponda a quella attesa e lo scrive nel registro.
 
 ## Flusso di lavoro dell'agente

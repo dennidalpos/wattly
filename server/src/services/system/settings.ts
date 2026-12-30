@@ -21,7 +21,11 @@ interface AppSettings {
   mapsEnabled: boolean;
   /** L'amministratore segue da solo i clienti: nei primi passi non serve creare un agente. */
   worksAlone: boolean;
+  /** Registro attività: per quanti mesi si tengono gli eventi. Si cambia dalla sua pagina (routes/audit.ts). */
+  auditMonths: number;
 }
+
+export const AUDIT_MONTHS = { min: 6, max: 24, initial: 12 };
 
 const DEFAULTS: AppSettings = {
   orgName: '',
@@ -37,7 +41,8 @@ const DEFAULTS: AppSettings = {
   backupKeep: 14,
   orgLogo: '',
   mapsEnabled: true,
-  worksAlone: false
+  worksAlone: false,
+  auditMonths: AUDIT_MONTHS.initial
 };
 
 /** Impostazioni delle copie di sicurezza: le vede e le salva anche chi ha solo il permesso delle copie, gli altri ruoli no. */

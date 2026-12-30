@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import ExcelJS from 'exceljs';
 import { assertPortalVisible } from '../services/modules/module-scope.js';
 import { connectorFor } from '../services/portals/connectors.js';
 import { listPortals } from '../services/portals/portal-accounts.js';
@@ -15,6 +14,7 @@ import { describeStatusFile, importStatuses, statusSources } from '../services/c
 import { backupDir, lastBackup, listSnapshots, runBackup, snapshotDatabase } from '../services/system/backup.js';
 import { countImport } from '../services/system/long-work.js';
 import { getSettings } from '../services/system/settings.js';
+import { sendCsv, sendXlsx } from '../services/system/table-export.js';
 import { localDay } from '../../../shared/src/local-day.js';
 import type { ContactType } from '../../../shared/src/contract-values.js';
 
@@ -86,80 +86,67 @@ ioRouter.get('/export/xlsx', async (req, res, next) => {
       )
       .all(...agentParams) as Array<Record<string, unknown>>;
 
-    const wb = new ExcelJS.Workbook();
-    wb.creator = 'Wattly';
     const termColumns = [
-      { header: 'Tipo di contatto', key: 'contact_type', width: 30 },
-      { header: 'Esecuzione anticipata', key: 'early_execution', width: 22 },
-      { header: 'Scheda sintetica consegnata il', key: 'summary_sheet_date', width: 28 },
-      { header: 'Copia del contratto consegnata il', key: 'contract_copy_date', width: 30 }
+      { label: 'Tipo di contatto', key: 'contact_type', width: 30 },
+      { label: 'Esecuzione anticipata', key: 'early_execution', width: 22 },
+      { label: 'Scheda sintetica consegnata il', key: 'summary_sheet_date', width: 28 },
+      { label: 'Copia del contratto consegnata il', key: 'contract_copy_date', width: 30 }
     ];
 
-    const ws1 = wb.addWorksheet('Scadenze Datate');
-    ws1.columns = [
-      { header: 'Scadenza CE', key: 'expiry_date', width: 14 },
-      { header: 'Cliente', key: 'display_name', width: 32 },
-      { header: 'Profilo', key: 'client_type', width: 13 },
-      { header: 'Utenza', key: 'commodity', width: 10 },
-      { header: 'POD / PDR', key: 'pod_pdr', width: 20 },
-      { header: 'Tipo', key: 'price_type', width: 10 },
-      { header: 'Fornitore', key: 'supplier_name', width: 20 },
-      { header: 'Offerta / CTE', key: 'offer_name', width: 26 },
-      { header: 'Stato', key: 'status', width: 16 },
-      { header: 'Agente', key: 'agent_name', width: 22 },
-      { header: 'Note', key: 'notes', width: 45 },
+    const datedColumns = [
+      { label: 'Scadenza CE', key: 'expiry_date', width: 14 },
+      { label: 'Cliente', key: 'display_name', width: 32 },
+      { label: 'Profilo', key: 'client_type', width: 13 },
+      { label: 'Utenza', key: 'commodity', width: 10 },
+      { label: 'POD / PDR', key: 'pod_pdr', width: 20 },
+      { label: 'Tipo', key: 'price_type', width: 10 },
+      { label: 'Fornitore', key: 'supplier_name', width: 20 },
+      { label: 'Offerta / CTE', key: 'offer_name', width: 26 },
+      { label: 'Stato', key: 'status', width: 16 },
+      { label: 'Agente', key: 'agent_name', width: 22 },
+      { label: 'Note', key: 'notes', width: 45 },
       ...termColumns
     ];
-    ws1.addRows(contractRows.filter((r) => r.expiry_date));
-    ws1.getRow(1).font = { bold: true };
-    ws1.views = [{ state: 'frozen', ySplit: 1 }];
 
-    const ws2 = wb.addWorksheet('Da Attivazione & Lavorazione');
-    ws2.columns = [
-      { header: 'Stipula', key: 'sign_date', width: 14 },
-      { header: 'Cliente', key: 'display_name', width: 32 },
-      { header: 'Utenza', key: 'commodity', width: 10 },
-      { header: 'POD / PDR', key: 'pod_pdr', width: 20 },
-      { header: 'Tipo', key: 'price_type', width: 10 },
-      { header: 'Fornitore', key: 'supplier_name', width: 20 },
-      { header: 'Offerta', key: 'offer_name', width: 26 },
-      { header: 'Durata (m)', key: 'duration_months', width: 12 },
-      { header: 'Stato', key: 'status', width: 16 },
-      { header: 'Cod. CRM', key: 'crm_contract_code', width: 18 },
-      { header: 'Provv. Attesa €', key: 'commission_expected', width: 15 },
-      { header: 'Provv. Pagata €', key: 'commission_paid', width: 15 },
-      { header: 'Data Pagamento', key: 'payment_date', width: 15 },
-      { header: 'Storno €', key: 'commission_reversed', width: 12 },
-      { header: 'Data Storno', key: 'reversal_date', width: 13 },
+    const undatedColumns = [
+      { label: 'Stipula', key: 'sign_date', width: 14 },
+      { label: 'Cliente', key: 'display_name', width: 32 },
+      { label: 'Utenza', key: 'commodity', width: 10 },
+      { label: 'POD / PDR', key: 'pod_pdr', width: 20 },
+      { label: 'Tipo', key: 'price_type', width: 10 },
+      { label: 'Fornitore', key: 'supplier_name', width: 20 },
+      { label: 'Offerta', key: 'offer_name', width: 26 },
+      { label: 'Durata (m)', key: 'duration_months', width: 12 },
+      { label: 'Stato', key: 'status', width: 16 },
+      { label: 'Cod. CRM', key: 'crm_contract_code', width: 18 },
+      { label: 'Provv. Attesa €', key: 'commission_expected', width: 15 },
+      { label: 'Provv. Pagata €', key: 'commission_paid', width: 15 },
+      { label: 'Data Pagamento', key: 'payment_date', width: 15 },
+      { label: 'Storno €', key: 'commission_reversed', width: 12 },
+      { label: 'Data Storno', key: 'reversal_date', width: 13 },
       ...termColumns
     ];
-    ws2.addRows(contractRows.filter((r) => !r.expiry_date));
-    ws2.getRow(1).font = { bold: true };
-    ws2.views = [{ state: 'frozen', ySplit: 1 }];
 
-    const ws3 = wb.addWorksheet('Anagrafica Clienti');
-    ws3.columns = [
-      { header: 'ID', key: 'id', width: 8 },
-      { header: 'Cliente / Ragione Sociale', key: 'display_name', width: 34 },
-      { header: 'Profilo', key: 'client_type', width: 14 },
-      { header: 'Codice Fiscale', key: 'codice_fiscale', width: 20 },
-      { header: 'Partita IVA', key: 'partita_iva', width: 16 },
-      { header: 'Cellulare', key: 'cellulare', width: 16 },
-      { header: 'Email', key: 'email', width: 26 },
-      { header: 'PEC', key: 'pec', width: 26 },
-      { header: 'IBAN', key: 'iban', width: 30 },
-      { header: 'Comune', key: 'residenza_comune', width: 20 },
-      { header: 'Prov', key: 'residenza_prov', width: 8 },
-      { header: 'Agente', key: 'agent_name', width: 22 }
+    const clientColumns = [
+      { label: 'ID', key: 'id', width: 8 },
+      { label: 'Cliente / Ragione Sociale', key: 'display_name', width: 34 },
+      { label: 'Profilo', key: 'client_type', width: 14 },
+      { label: 'Codice Fiscale', key: 'codice_fiscale', width: 20 },
+      { label: 'Partita IVA', key: 'partita_iva', width: 16 },
+      { label: 'Cellulare', key: 'cellulare', width: 16 },
+      { label: 'Email', key: 'email', width: 26 },
+      { label: 'PEC', key: 'pec', width: 26 },
+      { label: 'IBAN', key: 'iban', width: 30 },
+      { label: 'Comune', key: 'residenza_comune', width: 20 },
+      { label: 'Prov', key: 'residenza_prov', width: 8 },
+      { label: 'Agente', key: 'agent_name', width: 22 }
     ];
-    ws3.addRows(clientRows);
-    ws3.getRow(1).font = { bold: true };
-    ws3.views = [{ state: 'frozen', ySplit: 1 }];
 
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename="wattly_export_${localDay()}.xlsx"`);
-    await wb.xlsx.write(res);
-    res.end();
+    await sendXlsx(res, `wattly_export_${localDay()}.xlsx`, [
+      { name: 'Scadenze Datate', columns: datedColumns, rows: contractRows.filter((r) => r.expiry_date) },
+      { name: 'Da Attivazione & Lavorazione', columns: undatedColumns, rows: contractRows.filter((r) => !r.expiry_date) },
+      { name: 'Anagrafica Clienti', columns: clientColumns, rows: clientRows }
+    ]);
   } catch (err) {
     next(err);
   }
@@ -181,23 +168,28 @@ ioRouter.get('/export/csv', (req, res) => {
     )
     .all(...(all ? [] : [user.id])) as Array<Record<string, unknown>>, all ? null : user.id);
 
-  // Importi con la virgola (Excel in italiano legge "12.5" come una data); un testo che Excel eseguirebbe come formula resta testo
-  const esc = (v: unknown) => {
-    const s = typeof v === 'number' ? String(v).replace('.', ',') : String(v ?? '');
-    const formula = typeof v !== 'number' && (/^[=@\t]/.test(s) || (/^[+-]/.test(s) && !/^[+-][\d\s.,/()-]*$/.test(s)));
-    return `"${formula ? "'" : ''}${s.replace(/"/g, '""')}"`;
-  };
-  const headers = ['Scadenza', 'Stipula', 'Cliente', 'Profilo', 'Utenza', 'POD_PDR', 'Fornitore', 'Offerta', 'Tipo', 'Stato', 'Cod_CRM', 'Provvigione_Pagata', 'Storno', 'Data_Storno', 'Note', 'Tipo_Contatto', 'Esecuzione_Anticipata', 'Scheda_Sintetica_Consegnata', 'Copia_Contratto_Consegnata'];
-  const lines = [headers.map(esc).join(';')];
-  for (const r of rows.map(withContractTerms) as Array<Record<string, unknown>>) {
-    lines.push([
-      r.expiry_date, r.sign_date, r.display_name, r.client_type, r.commodity, r.pod_pdr,
-      r.supplier_name, r.offer_name, r.price_type, r.status, r.crm_contract_code, r.commission_paid, r.commission_reversed, r.reversal_date, r.notes, r.contact_type, r.early_execution, r.summary_sheet_date, r.contract_copy_date
-    ].map(esc).join(';'));
-  }
-  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename="wattly_scadenze_${localDay()}.csv"`);
-  res.send('\uFEFF' + lines.join('\r\n'));
+  const columns = [
+    { label: 'Scadenza', key: 'expiry_date' },
+    { label: 'Stipula', key: 'sign_date' },
+    { label: 'Cliente', key: 'display_name' },
+    { label: 'Profilo', key: 'client_type' },
+    { label: 'Utenza', key: 'commodity' },
+    { label: 'POD_PDR', key: 'pod_pdr' },
+    { label: 'Fornitore', key: 'supplier_name' },
+    { label: 'Offerta', key: 'offer_name' },
+    { label: 'Tipo', key: 'price_type' },
+    { label: 'Stato', key: 'status' },
+    { label: 'Cod_CRM', key: 'crm_contract_code' },
+    { label: 'Provvigione_Pagata', key: 'commission_paid' },
+    { label: 'Storno', key: 'commission_reversed' },
+    { label: 'Data_Storno', key: 'reversal_date' },
+    { label: 'Note', key: 'notes' },
+    { label: 'Tipo_Contatto', key: 'contact_type' },
+    { label: 'Esecuzione_Anticipata', key: 'early_execution' },
+    { label: 'Scheda_Sintetica_Consegnata', key: 'summary_sheet_date' },
+    { label: 'Copia_Contratto_Consegnata', key: 'contract_copy_date' }
+  ];
+  sendCsv(res, `wattly_scadenze_${localDay()}.csv`, columns, rows.map(withContractTerms));
 });
 
 // Import manuale dell'export Excel "pratiche" scaricato dal portale (alternativa alla sincronizzazione automatica)

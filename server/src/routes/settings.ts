@@ -8,9 +8,9 @@ import { BACKUP_SETTINGS, getSettings, saveSettings, LOGO_DATA_URL_RE, LOGO_MAX_
 export const settingsRouter = Router();
 settingsRouter.use(requireAuth);
 
-/** Il logo non viaggia con le impostazioni (è grande): si legge da /api/auth/org-logo, qui basta sapere se c'è. */
+/** Il logo non viaggia con le impostazioni (è grande): si legge da /api/auth/org-logo, qui basta sapere se c'è. La durata del registro è in /api/audit. */
 function publicSettings(req: Request) {
-  const { orgLogo, ...rest } = getSettings();
+  const { orgLogo, auditMonths: _auditMonths, ...rest } = getSettings();
   const s: Record<string, unknown> = { ...rest, hasLogo: Boolean(orgLogo) };
   if (!can(req.user, 'settings.manage') && !can(req.user, 'backup.manage')) for (const k of BACKUP_SETTINGS) delete s[k];
   return s;

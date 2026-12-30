@@ -4,7 +4,8 @@
  */
 import path from 'node:path';
 import type { NextFunction, Request, Response } from 'express';
-import { sqlite } from '../db/connection.js';
+import { inTransaction, sqlite } from '../db/connection.js';
+import { pruneAudit } from '../services/system/audit-log.js';
 import { HttpError } from './auth.js';
 
 /** Intestazioni per tutte le risposte. La CSP vale per l'interfaccia (script solo dal server stesso). */
@@ -110,19 +111,21 @@ export function ensureAuditTable() {
     ip TEXT
   );
   CREATE INDEX IF NOT EXISTS idx_audit_at ON audit_log(at);`);
-  // Conservazione: 2 anni
-  const limit = new Date(Date.now() - 730 * 86400000).toISOString();
-  sqlite.prepare('DELETE FROM audit_log WHERE at < ?').run(limit);
+  const old = pruneAudit();
+  if (old) console.log(`[Registro attività] Cancellati ${old} eventi più vecchi della durata scelta`);
 }
 
 // La ricerca di una posizione sulla mappa e il riepilogo di un modulo da importare non modificano dati dell'agenzia: tante righe coprirebbero le altre
 const SKIP_AUDIT = [/^\/api\/preferences/, /^\/api\/health/, /^\/api\/map\/(locate|suggest)$/, /^\/api\/modules\/import\/preview$/];
 
+function insertAudit(req: Request, name: string | null, url: string, status: number): void {
+  sqlite
+    .prepare('INSERT INTO audit_log (at, user_id, user_name, method, path, status, ip) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(new Date().toISOString(), req.user?.id ?? null, name, req.method, url.slice(0, 300), status, req.ip || null);
+}
 function writeAudit(req: Request, name: string | null, url: string, status: number): void {
   try {
-    sqlite
-      .prepare('INSERT INTO audit_log (at, user_id, user_name, method, path, status, ip) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(new Date().toISOString(), req.user?.id ?? null, name, req.method, url.slice(0, 300), status, req.ip || null);
+    insertAudit(req, name, url, status);
   } catch (e) {
     console.error('[Registro attività] scrittura non riuscita:', (e as Error).message);
   }
@@ -135,6 +138,17 @@ function writeAudit(req: Request, name: string | null, url: string, status: numb
 export function auditNow(req: Request, res: Response, choice: string): void {
   writeAudit(req, req.user?.fullName ?? null, `${req.baseUrl}${req.path}?${choice}`, 200);
   res.locals.audited = true;
+}
+
+/** Come auditNow per chi cancella dal registro stesso: la modifica e la sua riga si salvano insieme, oppure nessuna delle due. */
+export function auditWith<T>(req: Request, res: Response, change: () => { choice: string; result: T }): T {
+  const result = inTransaction(() => {
+    const done = change();
+    insertAudit(req, req.user?.fullName ?? null, `${req.baseUrl}${req.path}?${done.choice}`, 200);
+    return done.result;
+  });
+  res.locals.audited = true;
+  return result;
 }
 
 /** Registra ogni operazione che modifica dati (POST/PUT/PATCH/DELETE) con utente ed esito; mai il contenuto inviato. */
