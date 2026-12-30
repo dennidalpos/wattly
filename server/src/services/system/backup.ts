@@ -12,9 +12,12 @@
  *   _backup_in_corso_<...>          copia da finire, o da finire di togliere: non conta mai, e la copia successiva la elimina
  *   privato/<data>/                 cartelle private dell'installazione (codice e note fuori da Git), se presenti
  *   ultimo_backup.json              esito dell'ultima esecuzione
+ * Più installazioni possono usare la stessa cartella: ognuna numera, conta e toglie solo le proprie copie (`owner` in backup.json).
  * Retrocompatibilità: `listSnapshots()` e il ripristino leggono anche le vecchie copie Formato 1 (`db/wattly_*.db`, `chiave/`, `file/`).
  */
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { APP_ROOT, DATA_DIR, MODULES_DIR, MODULISTICA_DIR, PORTAL_FILES_DIR, sqlite, TEMPLATES_DIR, UPLOADS_DIR } from '../../db/connection.js';
 import { entriesOf } from '../files/entries.js';
@@ -45,6 +48,8 @@ export interface SnapshotInfo {
   slot: number | null;
   format: 2 | 1;
   createdAt: string;
+  /** Nome del PC, solo se la copia è di un'altra installazione. */
+  otherPc?: string;
 }
 
 export function backupDir(): string {
@@ -61,6 +66,10 @@ const SNAPSHOT_RE = /^wattly_(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})(\d{2})\.db$/
 /** Cartelle numerate per retention (Formato 2): `backup_01_2026-12-30_130000`. */
 export const SLOT_RE = /^backup_(\d{2,3})_(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})(\d{2})$/;
 const STAGING_PREFIX = '_backup_in_corso_';
+/** Questa installazione: il PC e la sua cartella dei dati. Non sta nei dati, che un ripristino porta anche su un altro PC. */
+const OWNER = createHash('sha256').update(`${os.hostname()}|${path.resolve(DATA_DIR)}`.toLowerCase()).digest('hex').slice(0, 12);
+/** Nome del PC di una copia di un'altra installazione. Le copie senza proprietario sono di prima: valgono come proprie. */
+export const otherPcOf = (c: { owner?: unknown; computer?: unknown }): string | undefined => (typeof c.owner === 'string' && c.owner !== OWNER ? String(c.computer || '?') : undefined);
 /** File che Wattly riscrive a ogni avvio accanto ai moduli: esclusi dalle copie. */
 const REWRITTEN_MODULE_RE = /^(package\.json|node_modules[\\/]wattly)([\\/]|$)/i;
 
@@ -260,7 +269,9 @@ function removePartials(dir: string) {
 
 /** Avanzi di copie da finire o da finire di togliere: quelli ancora in uso li elimina una copia dopo. */
 function cleanupStaging(dir: string) {
-  for (const f of fs.readdirSync(dir)) if (f.startsWith(STAGING_PREFIX)) removeFolder(path.join(dir, f));
+  // Quelle con il segno di un'altra installazione possono essere in corso proprio adesso
+  const others = new RegExp(`^${STAGING_PREFIX}(?!${OWNER}_)[0-9a-f]{12}_`);
+  for (const f of fs.readdirSync(dir)) if (f.startsWith(STAGING_PREFIX) && !others.test(f)) removeFolder(path.join(dir, f));
 }
 function removeFolder(dir: string): void {
   try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }); } catch (e) { console.error('[Backup] Cartella non ancora eliminata:', (e as Error).message); }
@@ -268,7 +279,7 @@ function removeFolder(dir: string): void {
 
 /** Toglie una copia. Prima perde il nome: un'eliminazione interrotta non deve lasciare in elenco una copia con metà dei file. */
 function dropSlot(dir: string, name: string): boolean {
-  const gone = path.join(dir, `${STAGING_PREFIX}tolta_${name}`);
+  const gone = path.join(dir, `${STAGING_PREFIX}${OWNER}_tolta_${name}`);
   try { fs.renameSync(path.join(dir, name), gone); } catch (e) { console.error('[Backup] Copia vecchia in uso, si toglie la prossima volta:', (e as Error).message); return false; }
   removeFolder(gone);
   return true;
@@ -284,9 +295,9 @@ function settleName(from: string, to: string): void {
   }
 }
 
-interface SlotEntry { name: string; slot: number; stampPart: string; createdAt: string }
+interface SlotEntry { name: string; slot: number; stampPart: string; createdAt: string; totalBytes: number | null; otherPc?: string }
 
-/** Copie numerate, dalla più recente. Una cartella con quel nome ma senza database non è una copia: non si rinumera e non si toglie. */
+/** Copie numerate, prima le proprie e dalla più recente. Una cartella con quel nome ma senza database non è una copia: non si rinumera e non si toglie. */
 function readSlots(dir: string): SlotEntry[] {
   if (!fs.existsSync(dir)) return [];
   return entriesOf(dir).flatMap(({ name, s }) => {
@@ -294,8 +305,8 @@ function readSlots(dir: string): SlotEntry[] {
     const m = SLOT_RE.exec(name);
     if (!m || !fs.existsSync(path.join(dir, name, 'wattly.db'))) return [];
     const stampPart = `${m[2]}-${m[3]}-${m[4]}_${m[5]}${m[6]}${m[7]}`;
-    return [{ name, slot: Number(m[1]), stampPart, createdAt: dateIsoFromStamp(m[2], m[3], m[4], m[5], m[6], m[7]) }];
-  }).sort((a, b) => a.slot - b.slot || b.stampPart.localeCompare(a.stampPart));
+    return [{ name, slot: Number(m[1]), stampPart, createdAt: dateIsoFromStamp(m[2], m[3], m[4], m[5], m[6], m[7]), ...savedInfo(path.join(dir, name)) }];
+  }).sort((a, b) => (a.otherPc ?? '').localeCompare(b.otherPc ?? '') || a.slot - b.slot || b.stampPart.localeCompare(a.stampPart));
 }
 
 function slotName(slot: number, stampPart: string, keep: number): string {
@@ -325,7 +336,7 @@ export function runBackup(trigger = 'manuale'): BackupResult {
   // Rinumerare le copie toglierebbe di sotto quella che si sta leggendo; quella di sicurezza arriva a lettura finita
   if (restoring && trigger !== BEFORE_RESTORE) return { ...result, error: 'È in corso un ripristino: la copia si può fare quando è finito' };
   running = true;
-  const staging = path.join(dir, `${STAGING_PREFIX}${stamp()}`);
+  const staging = path.join(dir, `${STAGING_PREFIX}${OWNER}_${stamp()}`);
   try {
     const problem = backupDirProblem(dir);
     if (problem) throw new Error(problem);
@@ -333,10 +344,11 @@ export function runBackup(trigger = 'manuale'): BackupResult {
     cleanupStaging(dir);
     fs.mkdirSync(staging, { recursive: true });
 
-    const existingSlots = readSlots(dir);
+    const allSlots = readSlots(dir);
+    const existingSlots = allSlots.filter((e) => !e.otherPc);
     // Due copie nello stesso secondo: la data nel nome distingue una copia dall'altra anche quando cambiano i numeri
     const at = new Date();
-    while (existingSlots.some((e) => e.stampPart === stamp(at))) at.setSeconds(at.getSeconds() + 1);
+    while (allSlots.some((e) => e.stampPart === stamp(at))) at.setSeconds(at.getSeconds() + 1);
     const nowStamp = stamp(at);
     const prevSlotDir = existingSlots[0] ? path.join(dir, existingSlots[0].name) : null;
 
@@ -376,6 +388,8 @@ export function runBackup(trigger = 'manuale'): BackupResult {
     const contracts = Number((sqlite.prepare('SELECT COUNT(*) as n FROM contracts').get() as { n: number }).n);
     fs.writeFileSync(path.join(staging, 'backup.json'), JSON.stringify({
       format: 2,
+      owner: OWNER,
+      computer: os.hostname(),
       createdAt: result.at,
       trigger,
       dbBytes: result.dbBytes,
@@ -418,7 +432,7 @@ export function runBackup(trigger = 'manuale'): BackupResult {
     const legacyDir = path.join(dir, 'db');
     if (fs.existsSync(legacyDir)) {
       const legacyFiles = fs.readdirSync(legacyDir).filter((f) => SNAPSHOT_RE.test(f)).sort().reverse();
-      const allowedLegacy = Math.max(0, keep - readSlots(dir).length);
+      const allowedLegacy = Math.max(0, keep - readSlots(dir).filter((e) => !e.otherPc).length);
       for (const name of legacyFiles.slice(allowedLegacy)) {
         const legacyPath = path.join(legacyDir, name);
         if (restoring && (sameOnDisk(restoring, legacyPath) || path.basename(restoring) === name)) continue;
@@ -459,9 +473,12 @@ export function currentName(name: string): string {
   return (day && readSlots(backupDir()).find((e) => e.name.endsWith(day))?.name) || name;
 }
 
-/** Quanto pesa una copia, scritto quando è stata fatta: contarne i file ogni volta fermerebbe il server, con anni di allegati su un disco di rete. */
-function savedBytes(slotDir: string): number | null {
-  try { return Number((JSON.parse(fs.readFileSync(path.join(slotDir, 'backup.json'), 'utf8')) as { totalBytes?: number }).totalBytes) || null; } catch { return null; }
+/** Di chi è e quanto pesa una copia, scritto quando è stata fatta: contarne i file ogni volta fermerebbe il server, con anni di allegati su un disco di rete. */
+function savedInfo(slotDir: string): { totalBytes: number | null; otherPc?: string } {
+  try {
+    const c = JSON.parse(fs.readFileSync(path.join(slotDir, 'backup.json'), 'utf8')) as { totalBytes?: number; owner?: string; computer?: string };
+    return { totalBytes: Number(c.totalBytes) || null, otherPc: otherPcOf(c) };
+  } catch { return { totalBytes: null }; }
 }
 
 /** Restituisce gli slot Formato 2 (`backup_01_*` .. `backup_NN_*`) più eventuali vecchie copie Formato 1 (`db/wattly_*.db`). */
@@ -475,10 +492,11 @@ export function listSnapshots(): SnapshotInfo[] {
     return [{
       name: s.name,
       bytes,
-      totalBytes: savedBytes(slotDir) ?? bytes,
+      totalBytes: s.totalBytes ?? bytes,
       slot: s.slot,
       format: 2 as const,
-      createdAt: s.createdAt
+      createdAt: s.createdAt,
+      otherPc: s.otherPc
     }];
   });
 

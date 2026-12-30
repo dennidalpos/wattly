@@ -191,8 +191,12 @@ function listCopies(folder) {
     const rawFolders = foldersInBase(slotDir);
     const folderSummary = rawFolders.map(({ name: fn, files }) => ({ name: fn, files: files.length, bytes: files.reduce((n, x) => n + x.bytes, 0) }));
     const totalBytes = ds.size + folderSummary.reduce((n, x) => n + x.bytes, 0);
+    let made = {};
+    try { made = JSON.parse(fs.readFileSync(path.join(slotDir, 'backup.json'), 'utf8')) ?? {}; } catch { /* manca o non si legge: non si sa di quale PC è */ }
     return [{
       name,
+      owner: made.owner,
+      computer: made.computer,
       slot: Number(slotStr),
       format: 2,
       slotDir,

@@ -2847,6 +2847,7 @@
   "Accessi: {{n}}": "Sign-ins: {{n}}",
   "Database {{dbBytes}} · {{filesCopied}} copiati, {{filesLinked}} collegati (hardlink) su {{filesChecked}} controllati": "Database {{dbBytes}} · {{filesCopied}} copied, {{filesLinked}} hardlinked out of {{filesChecked}} checked",
   "Copie conservate ({{n}})": "Stored backups ({{n}})",
+  "Di un'altra installazione: {{name}}": "From another installation: {{name}}",
   "Esporta il mio profilo": "Export my profile",
   "Salva una copia completa dei tuoi dati (anagrafica, preferenze, mandati, clienti, pratiche e allegati) in un file .wattly-profilo.": "Save a complete copy of your data (details, preferences, mandates, clients, contracts and attachments) in a .wattly-profilo file.",
   "Per includere le password dei portali serve una password del file di almeno 10 caratteri": "To include portal passwords you need a file password of at least 10 characters",

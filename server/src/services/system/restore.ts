@@ -15,7 +15,7 @@ import { DATA_DIR, DB_PATH, sqlite } from '../../db/connection.js';
 import { moveFolder, removeCopy, writeNote, type RestoreNote } from '../../db/restore-exchange.js';
 import { LATEST_VERSION } from '../../db/versions.js';
 import { HttpError } from '../../middleware/auth.js';
-import { backupDir, BEFORE_RESTORE, holdForRestore, runBackup, SLOT_RE, stamp } from './backup.js';
+import { backupDir, BEFORE_RESTORE, holdForRestore, otherPcOf, runBackup, SLOT_RE, stamp } from './backup.js';
 import { canRestart, restartServer } from './launcher.js';
 import { refuseDuringLongWork } from './long-work.js';
 import { leftoversGone, settingsOfThisPc } from './restore-outcome.js';
@@ -27,6 +27,8 @@ interface CopyFile {
   name: string;
   bytes: number;
   at: string;
+  owner?: string;
+  computer?: string;
   slot?: number | null;
   format?: 2 | 1;
   hasKey?: boolean;
@@ -143,6 +145,7 @@ const describe = (l: Look) => {
         bytes: c.bytes,
         totalBytes: c.totalBytes ?? c.bytes,
         slot: c.slot ?? null,
+        otherPc: otherPcOf(c),
         format: c.format ?? 1,
         hasKey: c.hasKey ?? folder.hasKey,
         folders: c.folders ?? folder.folders,

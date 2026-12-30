@@ -12,7 +12,7 @@ const { DB_PATH, MODULES_DIR, sqlite, UPLOADS_DIR } = await import('../src/db/co
 const { removeAside, removeOldAsides } = await import('../src/db/restore-exchange.js');
 const { initDatabase } = await import('../src/db/init.js');
 const { BEFORE_RESTORE, currentName, holdForRestore, listSnapshots, runBackup, SLOT_RE, snapshotDatabase } = await import('../src/services/system/backup.js');
-const { saveSettings } = await import('../src/services/system/settings.js');
+const { getSettings, saveSettings } = await import('../src/services/system/settings.js');
 const { programVersion, scanModules } = await import('../src/plugins/loader.js');
 await initDatabase();
 const backup = path.join(dir, 'copie');
@@ -128,6 +128,18 @@ test('cartelle sincronizzate: file veri che per Windows sembrano collegamenti si
     assert.ok(fs.existsSync(path.join(slotDir, 'moduli', 'sincronizzato', 'nuvola', 'nuvola.js')) && !fs.existsSync(path.join(slotDir, 'moduli', 'collegato', 'giunzione')));
     assert.deepEqual(scanModules().map((m) => [m.folder, /è un collegamento/.test(m.problem ?? '') || m.problem]), [['collegato', true], ['collegato-sotto', true], ['sincronizzato', null]]);
   } finally { like.mock.restore(); }
+});
+
+test('due installazioni nella stessa cartella: ognuna numera e toglie solo le proprie copie', () => {
+  const foreign = 'backup_01_2026-05-01_120000';
+  const going = '_backup_in_corso_0123456789ab_2026-05-01_120000';
+  write(backup, { [`${foreign}/wattly.db`]: 'x', [`${foreign}/backup.json`]: JSON.stringify({ owner: '0123456789ab', computer: 'PC-DUE', totalBytes: 7 }), [`${going}/wattly.db`]: 'x' });
+  for (const day of [1, 2, 3, 4]) assert.ok(run(day, 13).ok);
+  assert.ok(fs.existsSync(path.join(backup, foreign, 'wattly.db')) && fs.existsSync(path.join(backup, going)), 'le copie dell\'altro PC restano com\'erano');
+  const keep = getSettings().backupKeep;
+  const own = listSnapshots().filter((s) => !s.otherPc);
+  assert.deepEqual(own.map((s) => s.slot), Array.from({ length: Math.min(4, keep) }, (_, i) => i + 1));
+  assert.deepEqual(listSnapshots().filter((s) => s.otherPc).map((s) => [s.name, s.otherPc, s.totalBytes]), [[foreign, 'PC-DUE', 7]]);
 });
 
 test('moduli: ogni slot Formato 2 fotografa esattamente lo stato installato di quel momento', () => {

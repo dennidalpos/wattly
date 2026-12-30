@@ -14,7 +14,7 @@ interface BackupResult {
   filesCopied: number; filesLinked?: number; filesChecked: number; removedSnapshots: number; durationMs: number; error?: string; trigger: string;
   slot?: number; format?: 2 | 1; backupFolder?: string;
 }
-interface SnapshotInfo { name: string; bytes: number; totalBytes?: number; slot?: number | null; format?: 2 | 1; createdAt?: string }
+interface SnapshotInfo { name: string; bytes: number; totalBytes?: number; slot?: number | null; format?: 2 | 1; createdAt?: string; otherPc?: string }
 interface BackupStatus { dir: string; /** Cartella scelta, non quella accanto ai dati. */ chosen: boolean; last: BackupResult | null; snapshots: SnapshotInfo[] }
 interface BackupSettings { backupEnabled: boolean; backupHour: number; backupDir: string; backupKeep: number }
 
@@ -109,6 +109,7 @@ export function BackupSettingsPage() {
                     )}
                     <span className="break-all">{x.name}</span>
                     <span className="text-muted">· DB {mb(x.bytes)}{x.totalBytes && x.totalBytes > x.bytes ? ` / ${mb(x.totalBytes)}` : ''}</span>
+                    {x.otherPc && <span className="font-sans text-amber-800">{tr('Di un\'altra installazione: {{name}}', { name: x.otherPc })}</span>}
                   </li>
                 ))}
               </ul>
