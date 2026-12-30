@@ -2391,7 +2391,7 @@
   "Copia ripristinata il {{at}}": "Backup restored on {{at}}",
   "Ripristino non riuscito: i dati sono quelli di prima": "Restore failed: the data are the ones from before",
   "Copia {{copy}} della cartella {{folder}}, chiesta da {{by}}.": "Backup {{copy}} from the folder {{folder}}, requested by {{by}}.",
-  "I dati di prima sono accanto a quelli in uso, nella cartella {{aside}}. Quando non servono più puoi eliminarla.": "The previous data are next to the ones in use, in the folder {{aside}}. You can delete it when you no longer need them.",
+  "I dati di prima sono accanto a quelli in uso, nella cartella {{aside}}. Verrà eliminata automaticamente quando clicchi «Ho letto» (resta comunque la copia di sicurezza nella cartella backup).": "The previous data are next to the ones in use, in the folder {{aside}}. It will be deleted automatically when you click \"Got it\" (the safety backup remains in the backup folder).",
   "Motivo: {{reason}}": "Reason: {{reason}}",
   "Le password salvate dei portali e della posta non si leggono, perché manca la loro chiave: vanno inserite di nuovo.": "The saved passwords of the portals and of the mailbox cannot be read, because their key is missing: enter them again.",
   "Per tornare indietro ripristina {{safety}}, la copia fatta appena prima: è nella cartella impostata per le copie di sicurezza.": "To go back, restore {{safety}}, the backup made just before: it is in the folder set for the backups.",

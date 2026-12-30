@@ -6,7 +6,7 @@
  */
 import { DATA_DIR, inTransaction, sqlite } from '../../db/connection.js';
 import { visiblePortal } from '../modules/module-scope.js';
-import { forgetNote, removeLeftovers, settled, type RestoreNote } from '../../db/restore-exchange.js';
+import { forgetNote, removeAside, removeLeftovers, removeOldAsides, settled, type RestoreNote } from '../../db/restore-exchange.js';
 
 interface RestoreOutcome {
   id: string;
@@ -44,9 +44,18 @@ export function lastRestore(): RestoreOutcome | null {
   try { return JSON.parse(read(KEY) ?? 'null') as RestoreOutcome | null; } catch { return null; }
 }
 
-export function markRestoreSeen(): void {
+export async function markRestoreSeen(): Promise<void> {
   const last = lastRestore();
-  if (last) write(KEY, JSON.stringify({ ...last, seen: true }));
+  if (!last) return;
+  write(KEY, JSON.stringify({ ...last, seen: true }));
+  if (last.ok && last.aside) {
+    try {
+      const removed = await removeAside(DATA_DIR, last.aside);
+      if (removed) console.log(`[Ripristino] Cartella di sicurezza rimossa dopo conferma: ${last.aside}`);
+    } catch (e) {
+      console.error('[Ripristino] Cartella di sicurezza non rimossa:', (e as Error).message);
+    }
+  }
 }
 
 /** Avvisi email e letture automatiche dei portali aspettano che qualcuno legga l'esito. */
@@ -100,7 +109,13 @@ export function recordRestore(): void {
 let cleaning: Promise<void> = Promise.resolve();
 export function restoreArrived(): void {
   forgetNote(DATA_DIR);
-  cleaning = removeLeftovers(DATA_DIR).catch((e) => { console.error('[Ripristino] Avanzi non tolti:', (e as Error).message); });
+  const last = lastRestore();
+  const keepName = last && !last.seen ? last.aside : null;
+  cleaning = (async () => {
+    await removeLeftovers(DATA_DIR);
+    const removedOld = await removeOldAsides(DATA_DIR, 7, keepName);
+    if (removedOld.length > 0) console.log(`[Ripristino] Rimosse ${removedOld.length} vecchie cartelle di sicurezza (> 7 giorni): ${removedOld.join(', ')}`);
+  })().catch((e) => { console.error('[Ripristino] Avanzi non tolti:', (e as Error).message); });
 }
 /** Finisce quando gli avanzi del ripristino di prima non ci sono più. */
 export const leftoversGone = (): Promise<void> => cleaning;

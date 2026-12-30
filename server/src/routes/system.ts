@@ -47,9 +47,9 @@ systemRouter.post('/restore', async (req, res) => {
   res.status(202).json({ ...started, instance: INSTANCE });
 });
 
-/** Esito letto: avvisi email e letture automatiche dei portali ripartono. */
-systemRouter.post('/restore/seen', (_req, res) => {
-  markRestoreSeen();
+/** Esito letto: avvisi email e letture automatiche dei portali ripartono e la cartella di sicurezza viene rimossa. */
+systemRouter.post('/restore/seen', async (_req, res) => {
+  await markRestoreSeen();
   res.json({ ok: true });
 });
 

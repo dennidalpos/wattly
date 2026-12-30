@@ -39,7 +39,7 @@ export function RestoreOutcomeNotice() {
     >
       <ul className="mt-1.5 space-y-1 list-disc pl-5 wrap-anywhere">
         <li>{tr('Copia {{copy}} della cartella {{folder}}, chiesta da {{by}}.', { copy: last.copy, folder: last.folder, by: last.by })}</li>
-        {last.aside && <li>{tr('I dati di prima sono accanto a quelli in uso, nella cartella {{aside}}. Quando non servono più puoi eliminarla.', { aside: last.aside })}</li>}
+        {last.aside && <li>{tr('I dati di prima sono accanto a quelli in uso, nella cartella {{aside}}. Verrà eliminata automaticamente quando clicchi «Ho letto» (resta comunque la copia di sicurezza nella cartella backup).', { aside: last.aside })}</li>}
         {last.ok && last.safety && <li>{tr('Per tornare indietro ripristina {{safety}}, la copia fatta appena prima: è nella cartella impostata per le copie di sicurezza.', { safety: last.safety })}</li>}
         {last.ok && <li>{tr('Anche il registro delle attività è quello della copia: ciò che è stato fatto dopo è nella copia fatta appena prima.')}</li>}
         {last.reason && <li>{tr('Motivo: {{reason}}', { reason: last.reason })}</li>}

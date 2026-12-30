@@ -193,6 +193,7 @@ try {
   await admin.see('Avvisi automatici in pausa dopo un ripristino');
   await admin.click('button', 'Ho letto');
   await admin.until("!__t.text().includes('Copia ripristinata il') && !__t.text().includes('in pausa dopo un ripristino')", 'esito letto, e gli avvisi non sono più in pausa');
+  check(!fs.existsSync(path.join(path.dirname(data), now.last.aside)), 'cartella di sicurezza rimossa automaticamente al clic su «Ho letto»', now.last.aside);
   await admin.goto(`${base}/clienti`);
   await admin.reload();
   await admin.see('CLIENTE DELLA COPIA');

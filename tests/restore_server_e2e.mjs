@@ -180,7 +180,7 @@ async function common(w) {
   old = (await w.health()).instance;
   await B.call('POST', '/api/system/restart');
   await w.renewed(old);
-  check(clientsIn(w.DATA) === 'PRIMA' && w.beside('prima').length === 1 && (await B.call('GET', '/api/auth/me')).status === 200, 'un riavvio dopo non cambia più i dati');
+  check(clientsIn(w.DATA) === 'PRIMA' && w.beside('prima').length === 0 && (await B.call('GET', '/api/auth/me')).status === 200, 'un riavvio dopo non cambia più i dati e la cartella di sicurezza confermata è stata rimossa');
 
   // Corrente mancata tra i due scambi: la cartella dei dati non c'è, l'avvio dopo finisce da solo
   await addClient(B, 'NUOVO');
@@ -190,7 +190,7 @@ async function common(w) {
   check(!fs.existsSync(w.DATA) && w.beside('ripristino_pronto').length === 1, 'interruzione tra i due scambi avvenuta', w.beside().join());
   await w.start();
   const C = await w.admin();
-  check(clientsIn(w.DATA) === 'PRIMA' && (await C.call('GET', '/api/system/restore')).body.last.ok && w.beside('prima').length === 2, 'l\'avvio dopo finisce il ripristino da solo', w.out.slice(-400));
+  check(clientsIn(w.DATA) === 'PRIMA' && (await C.call('GET', '/api/system/restore')).body.last.ok && w.beside('prima').length === 1, 'l\'avvio dopo finisce il ripristino da solo', w.out.slice(-400));
   return { copy, C };
 }
 const clientsIn2 = (w, name) => sql(path.join(w.BACKUP, name, 'wattly.db'), (db) => db.prepare('SELECT display_name AS n FROM clients ORDER BY id').all().map((r) => r.n)).join();

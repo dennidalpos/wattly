@@ -265,3 +265,42 @@ export async function removeCopy(dir: string): Promise<void> {
   for (const f of await fs.promises.readdir(dir).catch(() => [])) if (f !== NOTE_FILE) await fs.promises.rm(path.join(dir, f), { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
   await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
 }
+
+const ASIDE_STAMP_RE = /_prima_del_ripristino_(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})(\d{2})$/;
+
+/** Elimina in sicurezza una singola cartella `<dati>_prima_del_ripristino_<data>` (mai collegamenti o nomi fuori schema). */
+export async function removeAside(data: string, asideName: string): Promise<boolean> {
+  const prefix = `${path.basename(data)}_prima_del_ripristino_`;
+  if (!asideName || path.basename(asideName) !== asideName || !asideName.startsWith(prefix) || !ASIDE_STAMP_RE.test(asideName)) return false;
+  const target = path.join(path.dirname(data), asideName);
+  const st = fs.lstatSync(target, { throwIfNoEntry: false });
+  if (!st?.isDirectory()) return false;
+  await fs.promises.rm(target, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+  return true;
+}
+
+/** Elimina all'avvio le cartelle `<dati>_prima_del_ripristino_<data>` più vecchie di `maxAgeDays` giorni (escludendo `keepName`). */
+export async function removeOldAsides(data: string, maxAgeDays = 7, keepName?: string | null): Promise<string[]> {
+  const parent = path.dirname(data);
+  const prefix = `${path.basename(data)}_prima_del_ripristino_`;
+  const maxAgeMs = maxAgeDays * 86_400_000;
+  const removed: string[] = [];
+  for (const name of await fs.promises.readdir(parent).catch(() => [])) {
+    if (!name.startsWith(prefix)) continue;
+    if (keepName && name === keepName) continue;
+    const m = ASIDE_STAMP_RE.exec(name);
+    if (!m) continue;
+    const createdMs = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6])).getTime();
+    if (!Number.isFinite(createdMs) || Date.now() - createdMs < maxAgeMs) continue;
+    const target = path.join(parent, name);
+    const st = fs.lstatSync(target, { throwIfNoEntry: false });
+    if (!st?.isDirectory()) continue;
+    try {
+      await fs.promises.rm(target, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+      removed.push(name);
+    } catch (e) {
+      console.error('[Ripristino] Vecchia cartella di sicurezza non rimossa:', name, (e as Error).message);
+    }
+  }
+  return removed;
+}

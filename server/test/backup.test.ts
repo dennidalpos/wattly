@@ -9,6 +9,7 @@ import { after, beforeEach, mock, test } from 'node:test';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_copie_'));
 process.env.APP_DATA_DIR = path.join(dir, 'data');
 const { DB_PATH, MODULES_DIR, sqlite, UPLOADS_DIR } = await import('../src/db/connection.js');
+const { removeAside, removeOldAsides } = await import('../src/db/restore-exchange.js');
 const { initDatabase } = await import('../src/db/init.js');
 const { listSnapshots, runBackup, SLOT_RE, snapshotDatabase } = await import('../src/services/system/backup.js');
 const { saveSettings } = await import('../src/services/system/settings.js');
@@ -154,4 +155,37 @@ test('cartella da scegliere: la copia automatica si fa lo stesso, accanto ai dat
   assert.deepEqual([r.ok, r.dir], [true, path.join(dir, 'data_backup')], r.error);
   assert.deepEqual(listSnapshots().map((s) => s.name), [r.backupFolder]);
   saveSettings({ backupDir: backup });
+});
+
+test('cartelle di sicurezza ripristino: removeAside valida nomi/collegamenti e removeOldAsides pulisce oltre 7 giorni', async () => {
+  const dataDir = path.join(dir, 'data');
+  const oldName = 'data_prima_del_ripristino_2026-05-01_100000';
+  const keepOldName = 'data_prima_del_ripristino_2026-05-02_100000';
+  const recentName = 'data_prima_del_ripristino_2026-05-18_100000';
+  const targetName = 'data_prima_del_ripristino_2026-05-19_100000';
+  const linkName = 'data_prima_del_ripristino_2026-05-03_100000';
+  const external = path.join(dir, 'esterno_non_toccare');
+  write(path.join(dir, oldName), { 'a.txt': 'vecchia' });
+  write(path.join(dir, keepOldName), { 'b.txt': 'da tenere' });
+  write(path.join(dir, recentName), { 'c.txt': 'recente' });
+  write(path.join(dir, targetName), { 'd.txt': 'confermata' });
+  write(external, { 'e.txt': 'intatto' });
+  fs.symlinkSync(external, path.join(dir, linkName), 'junction');
+
+  assert.equal(await removeAside(dataDir, 'altro_nome'), false);
+  assert.equal(await removeAside(dataDir, `../${targetName}`), false);
+  assert.equal(await removeAside(dataDir, linkName), false);
+  assert.equal(await removeAside(dataDir, targetName), true);
+  assert.equal(fs.existsSync(path.join(dir, targetName)), false);
+  assert.equal(fs.existsSync(external), true);
+
+  mock.timers.setTime(new Date(2026, 4, 20, 12).getTime());
+  const removed = await removeOldAsides(dataDir, 7, keepOldName);
+  assert.deepEqual(removed, [oldName]);
+  assert.equal(fs.existsSync(path.join(dir, oldName)), false);
+  assert.equal(fs.existsSync(path.join(dir, keepOldName)), true);
+  assert.equal(fs.existsSync(path.join(dir, recentName)), true);
+  assert.equal(fs.existsSync(external), true);
+  fs.unlinkSync(path.join(dir, linkName));
+  for (const n of [keepOldName, recentName, 'esterno_non_toccare']) fs.rmSync(path.join(dir, n), { recursive: true, force: true });
 });
