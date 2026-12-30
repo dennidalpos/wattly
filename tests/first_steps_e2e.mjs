@@ -21,7 +21,7 @@ try {
 
   let f = await steps(A);
   check(!f.adminCompleted && !f.hidden && open(f.admin) === 'agente,organizzazione,fornitori', 'gestionale nuovo: preparazione da fare, prima l\'agente', JSON.stringify(f));
-  check(f.admin.map((s) => `${s.key}:${s.state}`).join().endsWith('fornitori:daFare,copie:facoltativo'), 'copie facoltative, nessun passo del portale senza un modulo', JSON.stringify(f.admin));
+  check(f.admin.map((s) => `${s.key}:${s.state}`).join().endsWith('fornitori:daFare,agenzie:facoltativo,modulo:facoltativo,copie:facoltativo'), 'copie facoltative, nessun passo del portale senza un modulo', JSON.stringify(f.admin));
 
   // «Lavoro da solo», o il primo agente, prima dei fornitori
   ok(await A.call('PUT', '/api/settings', { worksAlone: true }), 'lavoro da solo');

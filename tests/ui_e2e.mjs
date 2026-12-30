@@ -886,14 +886,14 @@ try {
           return real(url, o);
         };
       })()`);
-      const still = "[...document.querySelectorAll('main select, main input[type=file], main input[type=checkbox]')].every((e) => e.disabled)";
+      const still = "[...document.querySelectorAll('#importa select, #importa input[type=file], #importa input[type=checkbox]')].every((e) => e.disabled)";
       const answer = () => p.eval('(() => { window.__answer(); window.__answer = null; })()');
       await p.click('button', '1. Simula importazione');
       await p.until('!!window.__answer', 'simulazione in corso');
       check(await p.eval(still), 'importazione: durante la simulazione file, foglio, colonne, portafoglio e mandato sono fermi');
       await answer();
       await p.until("!__t.button('2. Importa').disabled", 'simulazione finita');
-      check(await p.eval("!document.querySelector('main input[type=file]').disabled"), 'importazione: finita la simulazione si può scegliere un altro file');
+      check(await p.eval("!document.querySelector('#importa input[type=file]').disabled"), 'importazione: finita la simulazione si può scegliere un altro file');
       await p.click('button', '2. Importa');
       await p.see('Importare i dati?');
       await p.click('button', 'Importa');
@@ -931,7 +931,7 @@ try {
       await p.choose('«Liquidata» (2 righe)', 'PAGATO');
       await p.click('button', '1. Simula');
       await p.see('Simulazione (nulla è stato salvato): 3 righe · 1 pratiche aggiornate · 1 cambi di stato · 1 già a posto · 1 righe non applicate');
-      const text = await p.eval("document.querySelector('main [role=status]').innerText.replace(/\\s+/g, ' ')");
+      const text = await p.eval("document.querySelector('#stati [role=status]').innerText.replace(/\\s+/g, ' ')");
       check(text.includes('Stato: In lavorazione → Pagato · Provvigione pagata: — → 45,50 €') && text.includes('resta Attivo, nel file è Pagato') && text.includes('riga 4: — · UI-9 nessuna pratica corrispondente'),
         'stati da file: la simulazione dice cosa cambia, cosa resta e cosa non si applica', text);
       check((await now(open)).status === 'IN_LAVORAZIONE', 'stati da file: la simulazione non salva');
@@ -948,7 +948,7 @@ try {
       const saved = await now(open);
       check(saved.status === 'PAGATO' && saved.commissionPaid === 45.5 && (await now(active)).status === 'ATTIVO', 'stati da file: pratica aggiornata', JSON.stringify(saved));
       // La volta dopo colonne e stati sono già scelti
-      await p.upload('main input[type=file]', [file]);
+      await p.upload('#stati input[type=file]', [file]);
       await p.until("__t.field('«Liquidata» (2 righe)')?.value === 'PAGATO' && !__t.button('1. Simula').disabled", 'stati ricordati');
       check(p.errors.length === 0, 'stati da file: scelte ricordate, nessun errore JavaScript', p.errors[0]);
       // Affiliazione letta da un modulo acceso: si carica il file e basta, come prima
@@ -974,13 +974,13 @@ try {
       check(await p.eval('window.__portal') === '77', 'stati da file: con il modulo acceso legge lui, come prima');
       // Mentre simula non si cambia niente: la risposta varrebbe per altre scelte
       await p.choose('Agenzia o fornitori diretti da cui viene il file', 'diretti');
-      await p.until("!document.querySelector('main [role=status]')", 'altra affiliazione');
-      await p.upload('main input[type=file]', [file]);
+      await p.until("!document.querySelector('#stati [role=status]')", 'altra affiliazione');
+      await p.upload('#stati input[type=file]', [file]);
       await p.until("__t.field('«Liquidata» (2 righe)')?.value === 'PAGATO' && !__t.button('1. Simula').disabled", 'colonne lette');
       await p.choose('«Liquidata» (2 righe)', 'DA_FATTURARE');
       await p.click('button', '1. Simula');
       await p.until('!!window.__answer', 'simulazione in corso');
-      check(await p.eval("[...document.querySelectorAll('main select, main input[type=file]')].every((e) => e.disabled) && __t.button('2. Aggiorna le pratiche').disabled"), 'stati da file: durante la simulazione file, colonne, stati e affiliazione sono fermi');
+      check(await p.eval("[...document.querySelectorAll('#stati select, #stati input[type=file]')].every((e) => e.disabled) && __t.button('2. Aggiorna le pratiche').disabled"), 'stati da file: durante la simulazione file, colonne, stati e affiliazione sono fermi');
       await p.eval('window.__answer()');
       await p.until("!__t.button('2. Aggiorna le pratiche').disabled", 'simulazione finita');
       // Scelte cambiate a mano e non ancora usate: prima di cambiare affiliazione si chiede
@@ -2821,7 +2821,7 @@ try {
       await A.call('POST', '/api/suppliers', { name: 'Fonte Scarico' });
       const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
       db.exec('PRAGMA busy_timeout = 5000;');
-      db.prepare("UPDATE suppliers SET slug = 'fonte-scarico', rules_json = ? WHERE name = 'Fonte Scarico'").run(JSON.stringify({ sources: [{ file: 'fonte-scarico.csv', docDate: '2026-12-01', readAt: '2026-12-01' }] }));
+      db.prepare("UPDATE suppliers SET slug = 'fonte-scarico', rules_json = ? WHERE name = 'Fonte Scarico'").run(JSON.stringify({ maxBillAgeMonths: 3, sources: [{ file: 'fonte-scarico.csv', docDate: '2026-12-01', readAt: '2026-12-01' }] }));
       db.close();
 
       const p = await controlledPage('imprevisti');
