@@ -6,6 +6,7 @@
  * - `checkSchema()` compares the tables described in `schema.ts` (Drizzle) with the real database: a described column
  *   that is missing is reported at startup instead of failing while the app is in use.
  */
+import { createEarningsTables } from './earnings-migration.js';
 import { splitRuleLevels } from './rule-levels.js';
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -498,6 +499,13 @@ const MIGRATIONS: Migration[] = [
         sqlite.prepare('UPDATE users SET profile_grace_until = ?').run(localDay(30));
       }
       if (!have.has('profile_unlocked')) sqlite.exec('ALTER TABLE users ADD COLUMN profile_unlocked INTEGER NOT NULL DEFAULT 0');
+    }
+  },
+  {
+    version: 31,
+    name: 'Earnings register and quarterly commission statements',
+    up: () => {
+      createEarningsTables();
     }
   }
 ];

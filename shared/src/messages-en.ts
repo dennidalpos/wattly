@@ -867,7 +867,32 @@ const MESSAGES: Record<string, string> = {
   'Il tesserino di riconoscimento scade il {0}: ricordati di rinnovarlo.': 'Your identification badge expires on {0}: remember to renew it.',
   'Hai superato 100.000 euro di provvigioni nel {0} ({1} €): uscita immediata dal regime forfettario. Contatta subito il commercialista.': 'You have exceeded 100,000 euros in commissions in {0} ({1} €): immediate exit from the flat-rate tax regime. Contact your accountant immediately.',
   'Hai superato 85.000 euro di provvigioni nel {0} ({1} €): verifica con il commercialista l\'uscita dal regime forfettario dall\'anno successivo.': 'You have exceeded 85,000 euros in commissions in {0} ({1} €): check with your accountant about exiting the flat-rate tax regime from next year.',
-  'Sei vicino alla soglia di 85.000 euro di provvigioni nel {0} ({1} €) per il regime forfettario: verifica con il commercialista.': 'You are close to the 85,000 euro threshold in commissions in {0} ({1} €) for the flat-rate tax regime: check with your accountant.'
+  'Sei vicino alla soglia di 85.000 euro di provvigioni nel {0} ({1} €) per il regime forfettario: verifica con il commercialista.': 'You are close to the 85,000 euro threshold in commissions in {0} ({1} €) for the flat-rate tax regime: check with your accountant.',
+  'Non puoi accedere ai compensi di un altro utente': 'You cannot access another user\'s earnings',
+  'Utente non valido': 'Invalid user',
+  'Anno non valido': 'Invalid year',
+  'Voce di compenso non trovata': 'Earnings entry not found',
+  'Estratto conto non trovato': 'Commission statement not found',
+  'I dipendenti o interni non hanno esportazione fiscale autonoma dei compensi': 'Employees or internal staff do not have an autonomous fiscal earnings export',
+  'Nessun allegato per questa voce': 'No attachment for this entry',
+  'Mandato non valido per questo utente': 'Mandate not valid for this user',
+  'Indica il mandante o preponente': 'Specify the principal or payer',
+  'Mandato non valido': 'Invalid mandate',
+  'Tipo documento non valido': 'Invalid document type',
+  'La data di inizio periodo deve precedere quella di fine': 'The period start date must precede the end date',
+  'Importo non valido: {0}': 'Invalid amount: {0}',
+  'Stato non valido': 'Invalid status',
+  'Trimestre non valido': 'Invalid quarter',
+  'Inserisci l\'importo dell\'estratto conto': 'Enter the statement amount',
+  'Wattly registra i tuoi compensi senza calcolare tasse o contributi e non sostituisce il commercialista.': 'Wattly records your earnings without calculating taxes or contributions and does not replace your accountant.',
+  'Data di incasso mancante': 'Collection date missing',
+  'Numero documento mancante': 'Document number missing',
+  'Data documento mancante': 'Document date missing',
+  'Allegato mancante': 'Attachment missing',
+  'Campo del profilo fiscale agente da completare': 'Agent fiscal profile field to complete',
+  'Voce #{0} non incassata: non rientra nei totali fiscali del {1}': 'Entry #{0} uncollected: excluded from {1} fiscal totals',
+  'Incassato il {0}': 'Collected on {0}',
+  'Nessun file caricato per questa voce': 'No file uploaded for this entry'
 };
 
 interface Pattern { re: RegExp; order: number[]; target: string }

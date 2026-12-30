@@ -117,7 +117,7 @@ function checkedPayload(data: unknown, files: Set<string>): ProfilePayload {
   const parsed = payloadSchema.safeParse(data);
   if (!parsed.success) throw damaged('profilo');
   const p = parsed.data;
-  const named = [...p.mandates.flatMap((m) => m.files), ...p.clients.flatMap((c) => c.media), ...p.commissionPlans].map((x) => x.file);
+  const named = [...p.mandates.flatMap((m) => m.files), ...p.clients.flatMap((c) => c.media), ...p.commissionPlans, ...p.earningsEntries].map((x) => x.file);
   if (named.some((f) => f && !files.has(f))) throw damaged('file');
   try { for (const x of p.preferences) JSON.parse(x.valueJson); } catch { throw damaged('preferenze'); }
   return p;
@@ -256,11 +256,14 @@ function createUser(u: ProfilePayload['user'], username: string, password: strin
 function clearUser(userId: number): { uploads: string[]; plans: string[] } {
   const paths = (sql: string) => all(sql, userId).map((r) => String(r.p));
   const out = {
-    uploads: [...paths('SELECT stored_path AS p FROM media_files WHERE client_id IN (SELECT id FROM clients WHERE assigned_agent_id = ?)'),
-      ...paths('SELECT stored_path AS p FROM record_files WHERE mandate_id IN (SELECT id FROM agent_mandates WHERE user_id = ?)')],
+    uploads: [
+      ...paths('SELECT stored_path AS p FROM media_files WHERE client_id IN (SELECT id FROM clients WHERE assigned_agent_id = ?)'),
+      ...paths('SELECT stored_path AS p FROM record_files WHERE mandate_id IN (SELECT id FROM agent_mandates WHERE user_id = ?)'),
+      ...paths('SELECT attachment_path AS p FROM earnings_entries WHERE user_id = ? AND attachment_path IS NOT NULL')
+    ],
     plans: paths('SELECT DISTINCT pdf_path AS p FROM commission_plans WHERE user_id = ? AND pdf_path IS NOT NULL')
   };
-  for (const [table, column] of [['user_preferences', 'user_id'], ['commission_plans', 'user_id'], ['portal_contracts', 'user_id'], ['portal_accounts', 'user_id'], ['clients', 'assigned_agent_id'], ['agent_mandates', 'user_id']]) {
+  for (const [table, column] of [['user_preferences', 'user_id'], ['commission_statements', 'user_id'], ['earnings_entries', 'user_id'], ['commission_plans', 'user_id'], ['portal_contracts', 'user_id'], ['portal_accounts', 'user_id'], ['clients', 'assigned_agent_id'], ['agent_mandates', 'user_id']]) {
     sqlite.prepare(`DELETE FROM ${table} WHERE ${column} = ?`).run(userId);
   }
   return out;
@@ -270,7 +273,7 @@ function clearUser(userId: number): { uploads: string[]; plans: string[] } {
 function addProfile(payload: ProfilePayload, userId: number, warnings: Set<string>, place: (base: string, entry: string | null, subdirs: string[], name: string) => string | null): ProfileCounts {
   const now = new Date().toISOString();
   const find = finder(warnings);
-  const added = countsOf({ ...payload, preferences: [], mandates: [], clients: [], portalAccounts: [], portalContracts: [], commissionPlans: [] });
+  const added = countsOf({ ...payload, preferences: [], mandates: [], clients: [], portalAccounts: [], portalContracts: [], commissionPlans: [], earningsEntries: [], commissionStatements: [] });
 
   const preference = sqlite.prepare('INSERT INTO user_preferences (user_id, pref_key, value_json, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, pref_key) DO NOTHING');
   for (const p of payload.preferences) added.preferences += Number(preference.run(userId, p.key, p.valueJson, now).changes);
@@ -396,6 +399,48 @@ function addProfile(payload: ProfilePayload, userId: number, warnings: Set<strin
     insert('commission_plans', p.data, { user_id: userId, portal_id: portal.id, pdf_path: pdfs.get(pdf) });
     added.commissionPlans++;
   }
+
+  // Registro compensi ed estratti conto trimestrali (#230)
+  const existingEarnings = all('SELECT * FROM earnings_entries WHERE user_id = ? ORDER BY id', userId);
+  const knownEarnings = pair(
+    payload.earningsEntries.map((e) => e.data),
+    existingEarnings,
+    by('source_key'),
+    by('collection_date', 'doc_number', 'principal_name'),
+    by('created_at', 'principal_name', 'net_amount')
+  );
+  payload.earningsEntries.forEach((e, i) => {
+    if (knownEarnings[i] !== null) return;
+    const storedPath = e.file
+      ? place(UPLOADS_DIR, e.file, ['compensi', String(userId)], cleanFileName(String(e.data.attachment_name || 'allegato')))
+      : null;
+    insert(
+      'earnings_entries',
+      {
+        ...e.data,
+        attachment_name: storedPath ? e.data.attachment_name : null,
+        attachment_mime: storedPath ? e.data.attachment_mime : null,
+        attachment_size: storedPath ? e.data.attachment_size : null
+      },
+      {
+        user_id: userId,
+        mandate_id: e.mandateRef ? mandateIds.get(e.mandateRef) ?? null : null,
+        attachment_path: storedPath
+      }
+    );
+    added.earningsEntries++;
+  });
+  const insStmt = sqlite.prepare(
+    `INSERT OR IGNORE INTO commission_statements (user_id, mandate_id, year, quarter, statement_amount, statement_date, payment_due_date, notes, created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?)`
+  );
+  for (const s of payload.commissionStatements) {
+    const mandateId = mandateIds.get(s.mandateRef);
+    if (!mandateId) continue;
+    added.commissionStatements += Number(
+      insStmt.run(userId, mandateId, s.year, s.quarter, s.statementAmount, s.statementDate, s.paymentDueDate, s.notes, s.createdAt, s.updatedAt).changes
+    );
+  }
   return added;
 }
 
@@ -422,7 +467,11 @@ export async function confirmProfileRestore(actorUserId: number, code: string, c
       const saved = runBackup('prima di ripristinare un profilo');
       if (!saved.ok) throw new HttpError(500, `La copia di sicurezza non è riuscita, quindi non si ripristina nulla: ${saved.error}`);
       const warnings = new Set<string>();
-      const lost = [...payload.mandates.flatMap((m) => m.files), ...payload.clients.flatMap((c) => c.media)].filter((f) => !f.file).length;
+      const lost = [
+        ...payload.mandates.flatMap((m) => m.files),
+        ...payload.clients.flatMap((c) => c.media),
+        ...payload.earningsEntries.filter((e) => e.data.attachment_name)
+      ].filter((f) => !f.file).length;
       if (lost) warnings.add(`Allegati che mancavano già quando il profilo è stato esportato: ${lost}`);
       const { user, restored, old } = inTransaction(() => {
         const user_ = 'id' in target ? target : createUser(payload.user, target.username, target.password, warnings);

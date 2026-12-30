@@ -21,7 +21,7 @@ export function asidePath(stored: string): { from: string; to: string } | null {
   if (!stored || path.isAbsolute(stored)) return null;
   const from = path.resolve(base, stored);
   if (!from.startsWith(base + path.sep) || !fs.existsSync(from)) return null;
-  if (sqlite.prepare('SELECT 1 FROM media_files WHERE stored_path = ? UNION ALL SELECT 1 FROM record_files WHERE stored_path = ? LIMIT 1').get(stored, stored)) return null;
+  if (sqlite.prepare('SELECT 1 FROM media_files WHERE stored_path = ? UNION ALL SELECT 1 FROM record_files WHERE stored_path = ? UNION ALL SELECT 1 FROM earnings_entries WHERE attachment_path = ? LIMIT 1').get(stored, stored, stored)) return null;
   return { from, to: path.join(base, REMOVED_DIR, path.relative(base, from)) };
 }
 

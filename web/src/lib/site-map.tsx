@@ -18,6 +18,7 @@ const IssuesPage = lazy(() => import('../pages/IssuesPage').then((m) => ({ defau
 const MapPage = lazy(() => import('../pages/MapPage').then((m) => ({ default: m.MapPage })));
 const ExpiriesPage = lazy(() => import('../pages/ExpiriesPage').then((m) => ({ default: m.ExpiriesPage })));
 const CommissionAmountsPage = lazy(() => import('../pages/commissions/CommissionAmountsPage').then((m) => ({ default: m.CommissionAmountsPage })));
+const EarningsRegisterPage = lazy(() => import('../pages/commissions/EarningsRegisterPage').then((m) => ({ default: m.EarningsRegisterPage })));
 const PlansPage = lazy(() => import('../pages/commissions/PlansPage').then((m) => ({ default: m.PlansPage })));
 const FeasibilityPage = lazy(() => import('../pages/FeasibilityPage').then((m) => ({ default: m.FeasibilityPage })));
 const PdfTemplatesPage = lazy(() => import('../pages/PdfTemplatesPage').then((m) => ({ default: m.PdfTemplatesPage })));
@@ -114,6 +115,7 @@ export function useSiteMap(): SiteSection[] {
       pages: [
         { to: '/provvigioni', label: tr('Importi'), element: <CommissionAmountsPage /> },
         { to: '/provvigioni/riepilogo', label: tr('Riepilogo'), element: <SummaryPage /> },
+        { to: '/provvigioni/compensi', label: tr('Registro compensi'), element: <EarningsRegisterPage /> },
         {
           to: '/provvigioni/piani', label: tr('Piani'), element: <PlansPage />,
           contains: [{ link: '/provvigioni/piani', label: tr('Piani scritti a mano') }, ...(hasPortals ? [{ link: '/provvigioni/piani#portale', label: tr('Piani dal portale') }] : [])]

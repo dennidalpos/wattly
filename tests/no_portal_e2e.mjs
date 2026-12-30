@@ -21,7 +21,7 @@ const INVITE = "/Collega il tuo account|Collega il portale/.test(__t.text())";
 
 /** Le linguette di ogni voce del menu, come le vede un Amministratore; `portal` quelle che ci sono solo con un portale in funzione. */
 const TABS = {
-  Oggi: [], Clienti: ['Elenco', 'Mappa', 'Da sistemare'], Pratiche: ['Tutte', 'Scadenze', 'Stato sul portale'], Provvigioni: ['Importi', 'Riepilogo', 'Piani'],
+  Oggi: [], Clienti: ['Elenco', 'Mappa', 'Da sistemare'], Pratiche: ['Tutte', 'Scadenze', 'Stato sul portale'], Provvigioni: ['Importi', 'Riepilogo', 'Registro compensi', 'Piani'],
   Offerte: ['Documenti e CTE', 'Verifica', 'Moduli da compilare'], 'Fornitori e agenzie': ['Fornitori', 'Agenzie', 'Mandati', 'I miei accessi'],
   Impostazioni: ['Profilo', 'Azienda', 'Utenti', 'Dati', 'Moduli', 'Informazioni']
 };
@@ -74,7 +74,7 @@ try {
   browser = await openBrowser();
   const A = await adminSession(srv.base, 'SenzaPortale/1.0');
   const user = async (username, role) => {
-    const { id } = (await A.call('POST', '/api/users', { username, password: 'Provvisoria1', fullName: `Prova ${username}`, roleId: await roleId(A, role) })).body.user;
+    const { id } = (await A.call('POST', '/api/users', { username, password: 'Provvisoria1', fullName: `Prova ${username}`, roleId: await roleId(A, role), profileUnlocked: true })).body.user;
     const s = session(srv.base, 'SenzaPortale/1.0');
     await s.login(username, 'Provvisoria1', PASSWORD);
     return { s, id };

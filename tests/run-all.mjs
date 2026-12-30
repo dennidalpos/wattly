@@ -29,6 +29,7 @@ const steps = [
   { name: 'Clienti e pratiche dopo le modifiche', args: ['tests/clients_contracts_e2e.mjs'], expect: 'CLIENTI E PRATICHE E2E: TUTTO OK' },
   { name: 'Eliminazioni, documenti dei mandati, fornitori e controlli', args: ['tests/records_e2e.mjs'], expect: 'ARCHIVI E2E: TUTTO OK' },
   { name: 'Piani provvigionali dei mandati senza portale', args: ['tests/commission_plans_e2e.mjs'], expect: 'PIANI PROVVIGIONALI E2E: TUTTO OK' },
+  { name: 'Registro compensi ed estratti conto trimestrali', args: ['tests/earnings_e2e.mjs'], expect: 'COMPENSI E2E: TUTTO OK' },
   { name: 'Utenti, ruoli e permessi, codici agente', args: ['tests/users_roles_e2e.mjs'], expect: 'RUOLI E2E: TUTTO OK' },
   { name: 'Profilo fiscale agente e metodo di lavoro', args: ['tests/agent_profile_e2e.mjs'], expect: 'PROFILO AGENTE E2E: TUTTO OK' },
   { name: 'Regole operative e avvisi del profilo agente', args: ['tests/agent_rules_e2e.mjs'], expect: 'REGOLE AGENTE E2E: TUTTO OK' },

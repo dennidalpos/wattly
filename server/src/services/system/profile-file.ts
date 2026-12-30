@@ -80,13 +80,26 @@ export const payloadSchema = z.object({
   })),
   portalAccounts: z.array(z.object({ ...portal, site: text, username: text, autoSync: z.boolean(), portalDisplayName: some, password: some })),
   portalContracts: z.array(z.object({ ...portal, clientRef: refOrNone, contractRef: refOrNone, checkClientRef: refOrNone, checkContractRef: refOrNone, data: row })),
-  commissionPlans: z.array(z.object({ ...portal, data: row, file }))
+  commissionPlans: z.array(z.object({ ...portal, data: row, file })),
+  earningsEntries: z.array(z.object({ mandateRef: refOrNone, data: row, file })).default([]),
+  commissionStatements: z.array(z.object({
+    mandateRef: ref,
+    year: z.number().int(),
+    quarter: z.number().int().min(1).max(4),
+    statementAmount: z.number(),
+    statementDate: some,
+    paymentDueDate: some,
+    notes: some,
+    createdAt: text,
+    updatedAt: text
+  })).default([])
 });
 export type ProfilePayload = z.output<typeof payloadSchema>;
 
 export interface ProfileCounts {
   clients: number; supplyPoints: number; contracts: number; mediaFiles: number; mandates: number; mandateFiles: number;
   portalAccounts: number; portalContracts: number; commissionPlans: number; preferences: number;
+  earningsEntries: number; commissionStatements: number;
 }
 const sum = <T>(list: T[], n: (x: T) => number) => list.reduce((t, x) => t + n(x), 0);
 export const countsOf = (p: ProfilePayload): ProfileCounts => ({
@@ -99,7 +112,9 @@ export const countsOf = (p: ProfilePayload): ProfileCounts => ({
   portalAccounts: p.portalAccounts.length,
   portalContracts: p.portalContracts.length,
   commissionPlans: p.commissionPlans.length,
-  preferences: p.preferences.length
+  preferences: p.preferences.length,
+  earningsEntries: p.earningsEntries.length,
+  commissionStatements: p.commissionStatements.length
 });
 
 // ---- Esportazione ----
@@ -181,6 +196,29 @@ function profileOf(userId: number, withPortalPasswords: boolean, adminView: bool
   });
   const [lineCols, planCols] = ['portal_contracts', 'commission_plans'].map(dataColumns);
   planCols.delete('pdf_path');
+  const earningCols = dataColumns('earnings_entries');
+  earningCols.delete('attachment_path');
+  const earningsEntries = all('SELECT * FROM earnings_entries WHERE user_id = ? ORDER BY id', userId).map((e) =>
+    withFile(
+      { mandateRef: mandateRefs.get(Number(e.mandate_id)), data: pick(e, earningCols) },
+      UPLOADS_DIR,
+      e.attachment_path,
+      String(e.attachment_name || `Compenso ${String(e.id)}`)
+    )
+  );
+  const commissionStatements = all('SELECT * FROM commission_statements WHERE user_id = ? ORDER BY id', userId)
+    .filter((s) => mandateRefs.has(Number(s.mandate_id)))
+    .map((s) => ({
+      mandateRef: mandateRefs.get(Number(s.mandate_id))!,
+      year: Number(s.year),
+      quarter: Number(s.quarter),
+      statementAmount: Number(s.statement_amount),
+      statementDate: s.statement_date,
+      paymentDueDate: s.payment_due_date,
+      notes: s.notes,
+      createdAt: s.created_at,
+      updatedAt: s.updated_at
+    }));
   const payload = {
     format: FORMAT, dbVersion: LATEST_VERSION, createdAt: new Date().toISOString(),
     user: { ...pick(user, PROFILE_USER_COLS.filter((c) => adminView || !ADMIN_COLS.includes(c))), roleSlug: String(user.role_slug || user.role), roleName: String(user.role_name || user.role) },
@@ -195,7 +233,9 @@ function profileOf(userId: number, withPortalPasswords: boolean, adminView: bool
       // Il numero della pratica vale solo insieme al suo cliente
       return { clientRef: linked?.client ?? clientRefs.get(Number(r.client_id)), contractRef: linked?.contract, checkClientRef: toCheck?.client, checkContractRef: toCheck?.contract, data: pick(r, lineCols) };
     }),
-    commissionPlans: onPortal('commission_plans', (p) => withFile({ data: pick(p, planCols) }, PORTAL_FILES_DIR, p.pdf_path, `Provvigioni ${String(p.gestore)}.pdf`))
+    commissionPlans: onPortal('commission_plans', (p) => withFile({ data: pick(p, planCols) }, PORTAL_FILES_DIR, p.pdf_path, `Provvigioni ${String(p.gestore)}.pdf`)),
+    earningsEntries,
+    commissionStatements
   };
   return { payload: payload as unknown as ProfilePayload, files: [...files.values()] };
 }

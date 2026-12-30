@@ -759,6 +759,58 @@ export const portalSyncRuns = sqliteTable('portal_sync_runs', {
   logText: text('log_text')
 });
 
+// Registro compensi ed estratti conto trimestrali (#230, #226)
+export const earningsEntries = sqliteTable(
+  'earnings_entries',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    mandateId: integer('mandate_id').references(() => agentMandates.id, { onDelete: 'set null' }),
+    principalName: text('principal_name').notNull(),
+    docType: text('doc_type').notNull().default('FATTURA'),
+    docNumber: text('doc_number'),
+    docDate: text('doc_date'),
+    periodFrom: text('period_from'),
+    periodTo: text('period_to'),
+    taxableAmount: real('taxable_amount').notNull().default(0),
+    vatAmount: real('vat_amount').notNull().default(0),
+    withholdingAmount: real('withholding_amount').notNull().default(0),
+    enasarcoAmount: real('enasarco_amount').notNull().default(0),
+    otherDeductions: real('other_deductions').notNull().default(0),
+    reversalsAmount: real('reversals_amount').notNull().default(0),
+    netAmount: real('net_amount').notNull().default(0),
+    collectionDate: text('collection_date'),
+    status: text('status').notNull().default('PROPOSTA'),
+    attachmentName: text('attachment_name'),
+    attachmentPath: text('attachment_path'),
+    attachmentMime: text('attachment_mime'),
+    attachmentSize: integer('attachment_size'),
+    sourceKey: text('source_key'),
+    notes: text('notes'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull()
+  },
+  (t) => [index('idx_earnings_user_collection').on(t.userId, t.collectionDate)]
+);
+
+export const commissionStatements = sqliteTable(
+  'commission_statements',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    mandateId: integer('mandate_id').notNull().references(() => agentMandates.id, { onDelete: 'cascade' }),
+    year: integer('year').notNull(),
+    quarter: integer('quarter').notNull(),
+    statementAmount: real('statement_amount').notNull(),
+    statementDate: text('statement_date'),
+    paymentDueDate: text('payment_due_date'),
+    notes: text('notes'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull()
+  },
+  (t) => [uniqueIndex('commission_statements_user_mandate_period').on(t.userId, t.mandateId, t.year, t.quarter)]
+);
+
 export const userPreferences = sqliteTable(
   'user_preferences',
   {

@@ -44,6 +44,7 @@ import { confirmStart, orderlyStop } from './plugins/start-guard.js';
 import { startPortalScheduler } from './services/portals/portal-scheduler.js';
 import { mandatesRouter } from './routes/mandates.js';
 import { commissionPlansRouter } from './routes/commission-plans.js';
+import { earningsRouter } from './routes/earnings.js';
 import { issuesRouter } from './routes/issues.js';
 import { mapRouter } from './routes/map.js';
 import { firstStepsRouter } from './routes/first-steps.js';
@@ -192,6 +193,7 @@ async function bootstrap() {
   app.use('/api/preferences', preferencesRouter);
   app.use('/api/mandates', mandatesRouter);
   app.use('/api/commission-plans', commissionPlansRouter);
+  app.use('/api/earnings', earningsRouter);
   app.use('/api/reminders', remindersRouter);
   app.use('/api/issues', issuesRouter);
   app.use('/api/map', mapRouter);

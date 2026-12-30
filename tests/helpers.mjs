@@ -15,7 +15,7 @@ export const requireServer = createRequire(path.join(APP, 'server', 'package.jso
 export const PAGES = [
   '/', '/clienti', '/clienti/nuovo-da-documento', '/clienti/importa', '/clienti/mappa', '/clienti/da-sistemare',
   '/pratiche', '/pratiche/scadenze', '/pratiche/portale', '/pratiche/aggiorna-da-file',
-  '/provvigioni', '/provvigioni/riepilogo', '/provvigioni/piani',
+  '/provvigioni', '/provvigioni/riepilogo', '/provvigioni/compensi', '/provvigioni/piani',
   '/offerte', '/offerte/verifica', '/offerte/moduli',
   '/fornitori', '/fornitori/agenzie', '/fornitori/mandati', '/fornitori/accessi',
   '/impostazioni/profilo', '/impostazioni/azienda', '/impostazioni/utenti', '/impostazioni/dati', '/impostazioni/moduli', '/impostazioni/informazioni'

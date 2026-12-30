@@ -217,7 +217,7 @@ installations already in use keep the value they had. On update, the expiries al
   with the same name as another one, or the same words in another order, is created with a possible duplicate warning. By hand, a
   POD/PDR already in another record can be added only by confirming a change of holder. An email or phone number already written for another client
   does not block: the record says so under the field, naming only the clients you can see.
-- **Users, roles and permissions**: each user has a role and a personal record with tax profile and way of working (commercial agent, business finder, door-to-door representative, employee or internal staff); Wattly checks only the format of the fields and does not replace your accountant. Each role has its own permissions. A role without permissions sees only
+- **Users, roles and permissions**: each user has a role and a personal record with tax profile and way of working (commercial agent, business finder, door-to-door representative, employee or internal staff). Existing users get 30 days from upgrade to complete the profile before creating new contracts and PDAs is blocked (the data collection form and edits to existing contracts stay allowed); the Administrator can grant an override. Legal threshold warnings never block. Wattly checks only the format of the fields and does not replace your accountant. Each role has its own permissions. A role without permissions sees only
   its own clients. Only an Administrator changes roles; others manage only users and roles without permissions they lack, and set a new
   password for another user only if they see all clients. New password, deactivation and deletion are in the *More actions* (⋯) menu next to *Record*. In the user list only those who manage users see contacts, tax code, IBAN and notes. Agent codes belong to mandates, not to users.
 - **Client handover**: shown to those with the permission to reassign clients (Backoffice included), the only ones who can change a client's agent;
@@ -267,6 +267,7 @@ installations already in use keep the value they had. On update, the expiries al
   the mandate, for all suppliers or one by one, with its start date: the level in force on the signing date counts, and changing it does not
   touch contracts already entered. An amount without a level applies to all. *Copy from another mandate* copies the amounts of a plan.
   These amounts are for following contracts: Wattly does not work out withholding tax, Enasarco contributions or taxes, and prepares no documents for the tax return.
+- **Commissions → Earnings register**: proposals from paid commissions, entries grouped by collection date, attachments, quarterly principal statement comparison with explaining contracts, and a four-sheet Italian Excel export for the accountant (no tax or contribution calculation; Wattly does not replace your accountant).
 - **Rule checks**: an identity document is valid through its expiry date; for companies and condominiums the representative's document counts.
   When a supplier asks for a recent bill, the date is read from the PDFs attached to the supply: one that is too old gives a warning, never
   a block. With photos, scans or dates that cannot be found, the check asks you to look at it yourself.
