@@ -163,7 +163,7 @@ try {
   const files = (d) => fs.readdirSync(at(DIR, d), { recursive: true }).map(String).filter((f) => f.endsWith('.pdf')).map((f) => f.replaceAll('\\', '/')).sort();
   check(same(others(), were), 'clienti, pratiche, mandati e utenti: identici');
   const rest = sql(DIR, (d) => [d.prepare('SELECT slug, module_id FROM suppliers').all(), d.prepare('SELECT supplier_slug AS s FROM territorial_rules').all(), d.prepare('SELECT file_name AS f FROM modulistica_items').all(), d.prepare("SELECT name, portal_id FROM agencies WHERE name = 'Agenzia Inventata'").all()]);
-  check(same(rest, [[{ slug: 'beta-inventata', module_id: null }], [{ s: 'beta-inventata' }], [{ f: 'Beta.pdf' }], [{ name: 'Agenzia Inventata', portal_id: null }]]), 'il fornitore usato è dell\'utente, con zone e documento; l\'agenzia resta', JSON.stringify(rest));
+  check(same(rest, [[{ slug: 'beta-inventata', module_id: null }], [{ s: 'beta-inventata' }, { s: 'beta-inventata' }], [{ f: 'Beta.pdf' }], [{ name: 'Agenzia Inventata', portal_id: null }]]), 'il fornitore usato è dell\'utente, con le zone di ognuna delle due agenzie e il documento; l\'agenzia resta', JSON.stringify(rest));
   check(same([files('modulistica'), files('portale'), files('uploads')], [['prova/beta.pdf'], [], ['_eliminati/fornitori/visura.pdf']]), 'file: tolti i suoi, tenuti gli altri', JSON.stringify([files('modulistica'), files('portale'), files('uploads')]));
   check(!(await listed(A)) && (await summary(A)).status === 404 && (await remove(A, 'x')).status === 404, 'il modulo non si vede più, eliminarlo di nuovo: non trovato');
 

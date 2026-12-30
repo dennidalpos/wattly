@@ -14,9 +14,12 @@ import { forgetFailure, ID_RE, moduleRows, scanModules } from '../../plugins/loa
 import { hasRun } from '../../plugins/start-guard.js';
 import { asidePath, recordFilesOf } from '../files/removed-files.js';
 import { realFileInside } from '../files/stored-files.js';
+import { affiliationKey, isPlaceholder, rulesLevel, saveDifferences, SUPPLIER_KEYS } from '../suppliers/affiliations.js';
 import { UNUSED_SUPPLIERS } from '../suppliers/supplier-info.js';
+import { RULE_FIELD_OF, withDifferences } from '../../../../shared/src/supplier-rule-fields.js';
 import { runBackup } from '../system/backup.js';
 import { type BothTotals, changeTogether, exists, type Note, removeTemp, settleBefore, tempPath, tryOut, unsettled } from './module-change.js';
+import { ZONE } from './module-export.js';
 import { importing } from './module-import.js';
 
 type Row = Record<string, string | number | null>;
@@ -47,6 +50,8 @@ function removeRows(id: string): Removed {
   const drop = (table: string, where: string, values: string[], extra = '') => all(`DELETE FROM ${table} WHERE ${where} RETURNING id${extra}`, ...values);
 
   const records = suppliers.flatMap((s) => recordFilesOf('supplier', Number(s.id)));
+  // Prima dei portali, che dicono di quali agenzie sono le regole del modulo
+  keepRules(id, new Set(suppliers.map((s) => Number(s.id))));
   const rows = {
     accounts: drop('portal_accounts', `portal_id IN (${portals})`, [id]),
     rows: drop('portal_contracts', `portal_id IN (${portals})`, [id]),
@@ -60,8 +65,6 @@ function removeRows(id: string): Removed {
     portals: drop('portals', 'module_id = ?', [id])
   };
   sqlite.prepare('DELETE FROM supplier_logos WHERE slug IN (SELECT LOWER(value) FROM json_each(?))').run(slugs);
-  // Senza il modulo le regole in vigore sono dell'utente, anche quelle di un fornitore inserito a mano che le seguiva
-  sqlite.prepare('DELETE FROM supplier_module_rules WHERE module_id = ? OR supplier_id IN (SELECT id FROM suppliers WHERE module_id = ?)').run(id, id);
   const kept = all('UPDATE suppliers SET module_id = NULL WHERE module_id = ? RETURNING id, name', id);
   sqlite.prepare('DELETE FROM modules WHERE id = ?').run(id);
 
@@ -73,6 +76,36 @@ function removeRows(id: string): Removed {
     files: [...unusedFiles(MODULISTICA_DIR, rows.documents, 'SELECT local_path AS file FROM modulistica_items'), ...unusedFiles(PORTAL_FILES_DIR, rows.plans, 'SELECT pdf_path AS file FROM commission_plans')],
     aside: [...new Set(records)].flatMap((r) => (realFileInside(UPLOADS_DIR, r) ? asidePath(r) ?? [] : []))
   };
+}
+
+/** Senza il modulo le regole e le zone in vigore sono dell'utente: passano a mano alle agenzie che le seguivano o, se nessuna ha il suo portale, al fornitore. Le zone
+ * tengono il segno del modulo, che tornando le riprende (`returnToModule`). `gone` = fornitori che se ne vanno con lui. */
+function keepRules(id: string, gone: Set<number>): void {
+  const agencies = all('SELECT a.id FROM agencies a JOIN portals p ON p.id = a.portal_id WHERE p.module_id = ? ORDER BY a.id', id).map((a) => Number(a.id));
+  const every = (rules: Record<string, unknown>) => Object.fromEntries([...RULE_FIELD_OF.keys()].map((k) => [k, rules[k] ?? null]));
+  for (const { supplier_id: s } of all('SELECT supplier_id FROM supplier_module_rules WHERE module_id = ?', id)) {
+    const supplierId = Number(s);
+    if (gone.has(supplierId)) continue;
+    const before = agencies.map((a) => rulesLevel(supplierId, affiliationKey(a)).rules);
+    const { module } = rulesLevel(supplierId);
+    if (!agencies.length && module?.moduleId === id) {
+      const saved = JSON.parse(String(all('SELECT rules_json FROM suppliers WHERE id = ?', String(supplierId))[0].rules_json)) as Record<string, unknown>;
+      const [own, hand] = [true, false].map((of) => Object.fromEntries(Object.entries(saved).filter(([k]) => SUPPLIER_KEYS.has(k) === of)));
+      const others = Object.fromEntries(Object.entries(hand).filter(([k]) => !RULE_FIELD_OF.has(k)));
+      sqlite.prepare('UPDATE suppliers SET rules_json = ? WHERE id = ?').run(JSON.stringify({ ...own, ...(isPlaceholder(saved) ? module.rules : { ...withDifferences(module.rules, hand), ...others }) }), supplierId);
+    }
+    sqlite.prepare('DELETE FROM supplier_module_rules WHERE module_id = ? AND supplier_id = ?').run(id, supplierId);
+    agencies.forEach((a, i) => saveDifferences(supplierId, a, rulesLevel(supplierId, 'diretti').base, every(before[i])));
+  }
+  const zone = [...ZONE, 'supplier_slug', 'module_id', 'updated_at'].join(', ');
+  const stay = 't.supplier_slug NOT IN (SELECT slug FROM suppliers WHERE id IN (SELECT value FROM json_each(?)))';
+  const away = JSON.stringify([...gone]);
+  for (const a of agencies) {
+    sqlite.prepare(`INSERT INTO territorial_rules (agency_id, direct, ${zone}) SELECT ?, 0, ${zone} FROM territorial_rules t WHERE t.module_id = ? AND t.agency_id IS NULL AND ${stay}
+      AND NOT EXISTS (SELECT 1 FROM territorial_rules o WHERE o.agency_id = ? AND o.supplier_slug = t.supplier_slug AND o.rule_kind = t.rule_kind)`).run(a, id, away, a);
+  }
+  if (agencies.length) sqlite.prepare(`DELETE FROM territorial_rules AS t WHERE t.module_id = ? AND t.agency_id IS NULL AND ${stay}`).run(id, away);
+  else sqlite.prepare('UPDATE territorial_rules SET module_id = NULL WHERE module_id = ?').run(id);
 }
 
 /** I file delle righe tolte che nessuna di quelle rimaste (`others`) usa: solo file veri dentro la loro cartella. */

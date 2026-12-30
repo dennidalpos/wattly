@@ -228,8 +228,9 @@ installations already in use keep the value they had. On update, the expiries al
   linked: merge the supplier into another one (*More actions*), hand the clients over to another agent. Those who see only their own clients delete only their own.
 - **A supplier**: its page, in *Suppliers and agencies → Suppliers*, keeps contacts, logo, documents and rules together. *Edit rules* sets what *Offers → Check* checks: allowed clients and
   operations, excluded regions, provinces and postcodes, age, payment, contacts. An empty item blocks nothing.
-  When the same supplier is sold through several agencies, *Rules of* shows and edits what differs for each of them and for *Direct suppliers*: the general rules
-  apply to everything else, also when they are corrected. An item set for an agency stays its own until you go back to the general rule. If someone else changed the same rules in the meantime, saving stops with a notice and the page shows the new ones.
+  *Rules of*, at the top, chooses the level: the **supplier** (its official rules, empty until you write them), an **agency** (the rules its module brings, plus your changes) or the
+  **other mandates** (direct ones and agencies without a module, by hand). Each level keeps only what differs from the one above and has its own sources and zones; every item says where it
+  comes from, and *Remove the change* goes back to the level below. With no rules at any level the check says so, and never that the contract is fine. The list can be filtered by agency. If someone else changed the same rules in the meantime, saving stops with a notice and the page shows the new ones.
 - **Documents of mandates, agencies and suppliers**: the paperclip of each mandate, the *Documents* tab of each agency and the *Documents* box of each supplier keep appointment letters, price
   lists and conditions. With an expiry date they appear in *Today*, in *Expiries* and in the email notices, like the end of the mandate.
   The documents of a mandate are visible only to its agent and to those who manage all mandates.
@@ -268,7 +269,7 @@ installations already in use keep the value they had. On update, the expiries al
   When a supplier asks for a recent bill, the date is read from the PDFs attached to the supply: one that is too old gives a warning, never
   a block. With photos, scans or dates that cannot be found, the check asks you to look at it yourself.
   The rules and zones of the chosen mandate's agency apply; without a mandate, those of the only agency (or direct mandate) through which the agent sells the supplier, otherwise
-  the general ones, with a notice if something differs for that agent.
+  the supplier's own, with a notice if something differs for that agent.
 - **Tables**: click the headers to sort; **Columns** chooses what to show (in *Expiries* the status is hidden at first). On a phone, rows become cards.
 
 **Missing data**: clients, supplies, contracts, PDAs and data collection forms can be saved incomplete. Wattly first lists what is missing and asks for
@@ -369,7 +370,7 @@ and restart Wattly. The page shows the exact folder, what each module brings and
 already on stays on when its folder is replaced. Only those who can manage the settings see the page. Alternatively an Administrator imports a file made with *Export*, see below.
 **A module is a program that runs on this PC and can read and change all data: use only modules from people you trust.**
 
-- **Several modules** work together. If two bring the same supplier, its general rules come from the one turned on first, and the supplier's page says so. If two read
+- **Several modules** work together. A module's rules and zones apply to the agencies linked to its portal; until one is linked they apply to everyone. If two bring the same supplier, each agency follows its own. If two read
   the same kind of portal or have a PDA with the same id, the one turned on later stays out.
 - **Rules**: what you change by hand stays when the module is updated; the other items follow the new version. A supplier you added by hand takes the module's rules only if you never wrote any. The supplier's page shows the items that differ from the
   module and takes them back to its value one at a time. A supplier you deleted does not come back.

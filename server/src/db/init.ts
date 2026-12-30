@@ -102,8 +102,9 @@ export async function initDatabase(): Promise<void> {
   await settleAtStart();
   // Modules turned on, then the suppliers and the portal they bring (the public project starts with an empty catalog)
   await loadModules();
-  applyModuleRules(activeModules);
+  // I portali prima: dicono di quale agenzia sono le regole di un modulo
   applyModulePortals(activeModules);
+  applyModuleRules(activeModules);
 
   // First installation: only the administrator, who cannot sign in until the password is chosen (POST /api/auth/setup)
   if (!sqlite.prepare('SELECT id FROM users LIMIT 1').get()) {

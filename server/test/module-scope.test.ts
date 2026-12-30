@@ -29,7 +29,7 @@ export default { suppliers: [${suppliers.map((s) => `{ slug: '${s}', name: 'Forn
 }
 const supplier = (slug: string, moduleId: string | null) => {
   const id = Number(sqlite.prepare("INSERT INTO suppliers (slug, name, rules_json, module_id, updated_at) VALUES (?, ?, '{}', ?, ?)").run(slug, slug, moduleId, NOW).lastInsertRowid);
-  if (moduleId) sqlite.prepare("INSERT INTO supplier_module_rules (supplier_id, module_id, rules_json, hand_json, updated_at) VALUES (?, ?, '{}', '{}', ?)").run(id, moduleId, NOW);
+  if (moduleId) sqlite.prepare("INSERT INTO supplier_module_rules (supplier_id, module_id, rules_json, updated_at) VALUES (?, ?, '{}', ?)").run(id, moduleId, NOW);
 };
 const portal = (adapter: string) => Number(sqlite.prepare("INSERT INTO portals (slug, name, base_url, adapter, created_at, updated_at) VALUES (?, ?, 'https://portale.example.com', ?, ?, ?)").run(adapter, adapter, adapter, NOW, NOW).lastInsertRowid);
 const document = (name: string, slug: string | null, portalId: number | null) => {

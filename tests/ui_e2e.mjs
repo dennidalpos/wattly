@@ -1409,44 +1409,50 @@ try {
       // Regole di una sola affiliazione: si parte da quelle generali, le voci diverse lo dicono
       await p.goto(`${srv.base}/fornitori?fornitore=${sold.id}`);
       const options = await p.eval("[...__t.field('Regole di').options].map((o) => o.text).join()");
-      check(options === 'Generali,Agenzia Rossa,Agenzia Verde,Agenzia Portale Dati,Fornitori diretti', 'regole: scelta tra generali e affiliazioni', options);
+      check(options === 'Fornitore (regole ufficiali),Agenzia Rossa,Agenzia Verde,Agenzia Portale Dati,Fornitori diretti', 'regole: scelta tra il fornitore e le affiliazioni', options);
+      const top = await p.eval("[__t.field('Regole di'), __t.button('Modifica regole'), document.querySelector('main dl'), __t.button('Modifica dati')].map((x) => x.getBoundingClientRect().top).every((y, i, all) => !i || y > all[i - 1])");
+      check(top, 'fornitore: prima di chi sono le regole, poi le regole, poi i dati');
+      const inList = () => p.eval("[...document.querySelectorAll('main button[class*=text-left]')].filter((x) => x.innerText.includes('prat.')).length");
+      const everyone = await inList();
+      await p.choose('Agenzia', `a:${agencies[0].id}`);
+      check(await inList() >= 1 && await inList() <= everyone && await p.eval("[...document.querySelectorAll('main button[class*=text-left]')].filter((x) => x.innerText.includes('prat.')).every((x) => x.innerText.includes('Agenzia Rossa') || x.innerText.includes('altre'))"), 'fornitori: filtro per agenzia, con le agenzie in ogni riga', String(await inList()));
+      await p.choose('Agenzia', '');
       await p.choose('Regole di', `a:${agencies[0].id}`);
-      await p.see('Nessuna differenza: valgono le regole generali.');
+      await p.see('Nessuna differenza: valgono le regole del fornitore.');
       await p.click('button', 'Modifica regole');
       await p.see('regole di Agenzia Rossa');
       await openAll();
       check(await p.eval("__t.field('Età massima del cliente (anni)').value === '60' && !__t.text().includes('Diversa.')"), 'regole di un\'affiliazione: i campi partono dalle generali');
       await p.fill('Età massima del cliente (anni)', '75');
-      await p.see('Diversa. Regola generale: 60');
+      await p.see('Diversa. Senza la modifica: 60');
       await p.fill('Frequenza di fatturazione', 'Bimestrale');
-      await p.see('Diversa. Regola generale: Mensile');
-      await p.click('button', 'Torna alla regola generale: Frequenza di fatturazione');
-      await p.until("!__t.text().includes('Regola generale: Mensile') && __t.field('Frequenza di fatturazione').value === 'Mensile'", 'voce tornata alla regola generale');
+      await p.see('Diversa. Senza la modifica: Mensile');
+      await p.click('button', 'Togli la modifica: Frequenza di fatturazione');
+      await p.until("!__t.text().includes('Senza la modifica: Mensile') && __t.field('Frequenza di fatturazione').value === 'Mensile'", 'voce tornata alla regola generale');
       check(await p.eval("document.activeElement === __t.field('Frequenza di fatturazione')"), 'ritorno alla regola generale: il cursore resta sul campo');
       await p.click('button', 'Salva regole');
-      await p.see('Cosa cambia rispetto alle regole generali');
-      await p.see('Regola generale: 60');
+      await p.see('1 voce cambia rispetto alle regole del fornitore.');
       check(JSON.stringify(await differences()) === '{"maxAgeYears":75}', 'salvata solo la voce diversa', JSON.stringify(await differences()));
-      check(await p.eval("[...document.querySelectorAll('main dd')].filter((d) => d.textContent.endsWith('diversa')).length === 1"), 'regole: la riga diversa lo dice a parole');
+      check(await p.eval("[...document.querySelectorAll('main dd')].filter((d) => d.textContent.endsWith('a mano')).length === 1 && [...document.querySelectorAll('main dd')].some((d) => d.textContent.endsWith('dal fornitore'))"), 'regole: ogni riga dice da quale livello arriva');
       // La scelta resta nell'indirizzo: il collegamento apre le regole di quell'agenzia
       const link = await p.eval('location.pathname + location.search');
       check(link === `/fornitori?supplier=${sold.slug}&affiliazione=a%3A${agencies[0].id}`, 'regole di un\'agenzia: hanno il loro indirizzo', link);
       await p.goto(srv.base + link);
       check(await p.eval(`__t.field('Regole di').value === 'a:${agencies[0].id}' && __t.text().includes('oltre 75 anni')`), 'collegamento diretto: aperte le regole di quell\'agenzia');
       await p.choose('Regole di', '');
-      await p.until("!__t.text().includes('Cosa cambia rispetto alle regole generali')", 'regole generali');
+      await p.until("!__t.text().includes('rispetto alle regole del fornitore')", 'regole del fornitore');
       check(await p.eval("__t.text().includes('oltre 60 anni') && !__t.text().includes('oltre 75 anni')"), 'le regole generali non cambiano');
       // Dalla pratica: vale il mandato scelto
       await p.goto(`${srv.base}/clienti/${old.id}/pratiche?nuova=1`);
       const verdict = async (mandate, text) => {
         await p.choose('Mandato', String(mandate?.id ?? ''));
-        await p.until("!__t.text().includes('Regole di Agenzia') && !__t.text().includes('Regole generali')", 'esito di prima tolto');
+        await p.until("!__t.text().includes('Regole di Agenzia') && !__t.text().includes('Regole del fornitore')", 'esito di prima tolto');
         await p.choose('Fornitore', String(sold.id));
         await p.click('button', 'Verifica regole');
         await p.see(text);
         return p.eval("/60 anni/.test(document.querySelector('dialog[open]').innerText)");
       };
-      const blocked = [await verdict(mandates[0], 'Regole di Agenzia Rossa'), await verdict(mandates[1], 'Regole di Agenzia Verde'), await verdict(null, 'Regole generali')];
+      const blocked = [await verdict(mandates[0], 'Regole di Agenzia Rossa'), await verdict(mandates[1], 'Regole di Agenzia Verde'), await verdict(null, 'Regole del fornitore')];
       check(blocked.join() === 'false,true,true', 'verifica dalla pratica: regole del mandato scelto, senza mandato le generali', blocked.join());
       await p.choose('Mandato', String(mandates[0].id));
       await outdated('verifica dalla pratica', '/validate-rules/', () => p.click('button', 'Verifica regole'), () => p.choose('Mandato', String(mandates[1].id)), 'Regole di Agenzia');
@@ -1466,7 +1472,7 @@ try {
       check(offered === 'Nessun mandato,Agenzia Rossa,Agenzia Verde' && await v.eval("__t.field('Mandato').value === ''"), 'cliente di un altro agente: si sceglie tra i mandati del suo agente', offered);
       await v.choose('Fornitore', String(sold.id));
       await v.click('button', 'Verifica regole');
-      await v.see('Regole generali');
+      await v.see('Regole del fornitore');
       // Anche correggendo la pratica dall'elenco e collegandone più di una
       const theirs = (await F.call('POST', '/api/contracts', { clientId: old.id, supplierId: sold.id, commodity: 'LUCE', status: 'BOZZA' })).body.contract;
       await v.goto(`${srv.base}/clienti/${old.id}/pratiche?pratica=${theirs.id}`);
@@ -1512,20 +1518,20 @@ try {
       db.close();
       await p.goto(`${srv.base}/fornitori?fornitore=${sold.id}`);
       await p.choose('Regole di', `a:${agencies[0].id}`);
-      await p.see('Nessuna differenza: valgono le regole generali.');
-      check(await p.eval("!__t.text().includes('con differenze') && ![...document.querySelectorAll('main dd')].some((d) => d.textContent.endsWith('diversa'))"), 'voce fissata ma uguale alla generale: nessun segno nella pagina');
+      await p.see('Nessuna differenza: valgono le regole del fornitore.');
+      check(await p.eval("![...document.querySelectorAll('main dd')].some((d) => d.textContent.endsWith('a mano'))"), 'voce fissata ma uguale alla generale: nessun segno nella pagina');
       await p.click('button', 'Modifica regole');
       await openAll();
       await p.see('Fissata per questa agenzia.');
       await p.fill('CAP esclusi', '46100');
-      await p.see("Vale tutto l'elenco: ciò che si aggiunge a quello generale non arriva qui.");
+      await p.see("Vale tutto l'elenco: ciò che si aggiunge a quello sotto non arriva qui.");
       await p.click('button', 'Salva regole');
-      await p.see('Cosa cambia rispetto alle regole generali');
+      await p.see('1 voce cambia rispetto alle regole del fornitore.');
       const kept = await differences();
       check(kept.maxAgeYears === 75 && kept.excludedCaps?.join() === '46100', 'salvando altro, la voce fissata resta', JSON.stringify(kept));
       await p.click('button', 'Modifica regole');
       await openAll();
-      await p.click('button', 'Torna alla regola generale: Età massima del cliente (anni)');
+      await p.click('button', 'Togli la modifica: Età massima del cliente (anni)');
       await p.until("!__t.text().includes('Fissata per questa agenzia.')", 'voce non più fissata');
       await p.click('button', 'Salva regole');
       await p.until("!document.querySelector('dialog[open]')", 'pannello chiuso');
@@ -1534,9 +1540,9 @@ try {
       await p.goto(`${srv.base}/fornitori?fornitore=${sold.id}`);
       await p.choose('Regole di', `a:${agencies[0].id}`);
       await p.click('button', 'Modifica regole');
-      await p.click('button', 'Torna a tutte le regole generali');
+      await p.click('button', 'Togli tutte le modifiche');
       await p.click('button', 'Salva regole');
-      await p.see('Nessuna differenza: valgono le regole generali.');
+      await p.see('Nessuna differenza: valgono le regole del fornitore.');
       check(JSON.stringify(await differences()) === '{}', 'tornate tutte le regole generali');
       await p.goto(`${srv.base}/offerte/verifica?clientId=${old.id}`);
       await p.choose('Fornitore', String(sold.id));
@@ -1635,7 +1641,7 @@ try {
       const asked = async (part) => p.eval(`window.__asked.filter(([u]) => u.includes(${JSON.stringify(part)})).map(([, k]) => k).join()`);
       check(/^diretti(,diretti)*$/.test(await asked('/api/portal/commissions')) && await p.eval("__t.text().includes('Offerta Spaziale')"), 'spazio: le richieste usano la sua affiliazione', await asked('/api/portal/commissions'));
       await p.click('link', 'Fornitori e regole');
-      await p.see('Regola generale: 60');
+      await p.see('Regola del fornitore: 60');
       await p.click('link', 'Apri le regole di Spazio Tre');
       await p.until("__t.field('Regole di')?.value === 'diretti'", 'regole aperte su quella affiliazione');
       check(await p.eval("location.pathname === '/fornitori' && document.querySelector('main button[aria-current=true]')?.textContent.includes('Spazio Tre') && __t.text().includes('oltre 75 anni') && !__t.text().includes('oltre 60 anni')"), 'spazio: il collegamento apre le regole del fornitore per quella affiliazione');
@@ -3281,7 +3287,7 @@ try {
         await q.signIn(empty.base, 'agente', PASSWORD);
         await q.goto(`${empty.base}/fornitori?supplier=diretto-prova`);
         const commands = "[...document.querySelectorAll('main button')].map((x) => x.getAttribute('aria-label') || x.innerText.trim()).filter((x) => /^(Nuov|Modifica|Altre|Unisci|Elimina|Carica|Cambia|Prendi|Togli|Loghi)/.test(x)).join('|')";
-        check(await q.eval(commands) === 'Nuovo fornitore' && await q.eval("['rita@example.com', 'Nota da tenere', 'Documenti', 'Nessun mandato registrato'].every((x) => __t.text().includes(x)) && document.querySelectorAll('main section h3').length > 0"), 'fornitore, agente: legge recapiti, documenti e regole; può solo aggiungerne', await q.eval(commands));
+        check(await q.eval(commands) === 'Nuovo fornitore' && await q.eval("['rita@example.com', 'Nota da tenere', 'Documenti', 'Nessun mandato registrato'].every((x) => __t.text().includes(x)) && __t.text().includes('Nessuna regola registrata')"), 'fornitore, agente: legge recapiti, documenti e regole; può solo aggiungerne', await q.eval(commands));
         await q.goto(`${empty.base}/fornitori/agenzie`);
         check(await q.eval(commands) === 'Nuova agenzia', 'agenzie, agente: può solo aggiungerne', await q.eval(commands));
         await q.click('link', 'Agenzia Prova');
@@ -3292,10 +3298,10 @@ try {
         for (const [who, page] of [['amministratore', p], ['agente', q]]) {
           await page.size(375, 780, 1, true);
           await page.goto(`${empty.base}/fornitori`);
-          const list = await page.eval("[!!__t.field('Filtra fornitore...'), !!document.querySelector('main a[href^=\"/offerte/verifica\"]')].join()");
+          const list = await page.eval("[!!__t.field('Filtra fornitore...'), [...document.querySelectorAll('main a[href^=\"/offerte/verifica\"]')].some((x) => x.offsetParent)].join()");
           await page.click('button', 'Offerto Prova');
           await page.until("!!__t.link('Tutti i fornitori') && !__t.field('Filtra fornitore...')", 'fornitore aperto sul telefono');
-          const top = await page.eval("__t.link('Verifica').getBoundingClientRect().top");
+          const top = await page.eval("document.querySelector('main a[href^=\"/offerte/verifica\"]').getBoundingClientRect().top");
           const over = [];
           for (const url of ['/fornitori', '/fornitori?supplier=diretto-prova', '/fornitori/agenzie', `/fornitori/agenzie/a:${agency.id}`]) {
             await page.goto(empty.base + url);
@@ -3304,7 +3310,7 @@ try {
           }
           await page.goto(`${empty.base}/fornitori?supplier=offerto-prova`);
           await page.click('link', 'Tutti i fornitori');
-          await page.until("location.search === '' && !!__t.field('Filtra fornitore...') && !document.querySelector('main a[href^=\"/offerte/verifica\"]')", 'ritorno all\'elenco');
+          await page.until("location.search === '' && !!__t.field('Filtra fornitore...') && ![...document.querySelectorAll('main a[href^=\"/offerte/verifica\"]')].some((x) => x.offsetParent)", 'ritorno all\'elenco');
           check(list === 'true,false' && top > 40 && top < 400 && over.length === 0, `fornitori a 375 px, ${who}: prima l'elenco, poi il fornitore scelto, e ritorno`, JSON.stringify([list, top, over]));
           await page.size(1280, 800);
         }

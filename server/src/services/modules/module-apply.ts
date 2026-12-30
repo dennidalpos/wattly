@@ -18,7 +18,8 @@ import { freeSlug, TO_COMPLETE } from '../portals/module-portals.js';
 import { getAccount, LINK_ONLY, loginSite, type PortalRow } from '../portals/portal-accounts.js';
 import { scheduleOf } from '../portals/portal-schedule.js';
 import { linkBySupplyAndDay, linkerByCode, type WaitingRow } from '../portals/row-links.js';
-import { canonical, saveOrigin } from '../suppliers/module-rules.js';
+import { adoptZones, placeHandChanges } from '../../db/rule-levels.js';
+import { canonical, saveModuleRules } from '../suppliers/module-rules.js';
 import { MANDATE_TO_CONFIGURE } from '../suppliers/supplier-info.js';
 import { packLogos, replaceLogos } from '../suppliers/supplier-logos.js';
 import { decryptSecret, encryptSecret } from '../system/secrets.js';
@@ -100,6 +101,8 @@ export function applyContent(moduleName: string, file: ModuleFile, content: Modu
   const agencyOf = (name: string) => { const found = agencies.get(clean(name)); return found?.length === 1 ? found[0] : null; };
 
   const regole = wanted('regole');
+  /** Voci cambiate a mano di un file di prima: di quali agenzie sono si sa solo con i portali a posto */
+  const hands: Array<{ id: number; hand: FileSupplier['rules'] }> = [];
   if (regole) for (const s of regole.suppliers) applySupplier(s);
 
   function applySupplier(s: FileSupplier): void {
@@ -116,22 +119,30 @@ export function applyContent(moduleName: string, file: ModuleFile, content: Modu
       count('regole', 'suppliers', 'fresh');
       id = Number(insertInto('suppliers', ['slug', 'name', 'category', 'priority_rank', 'is_active_mandate', 'rules_json', 'notes', 'module_id', 'updated_at'])
         .run(s.slug, s.name.trim(), s.category === 'MANDATE_AVAILABLE' ? s.category : MANDATE_TO_CONFIGURE, s.priority_rank, s.is_active_mandate, rules, s.notes, moduleId, now).lastInsertRowid);
-      if (origin) saveOrigin(id, moduleId, origin.rules, origin.hand);
+      if (origin) { saveModuleRules(id, moduleId, origin.rules); hands.push({ id, hand: origin.hand }); }
     } else {
       id = found.id;
-      const hand = all<{ hand: string }>('SELECT hand_json as hand FROM supplier_module_rules WHERE supplier_id = ? AND module_id = ?', id, moduleId)[0]?.hand;
       const same = canonical(found.rules) === canonical(rules) && (found.notes ?? '') === (s.notes ?? '') && found.rank === s.priority_rank && found.active === s.is_active_mandate
-        && (!origin || byKey(JSON.parse(hand ?? '{}') as object) === byKey(origin.hand));
+        && (!origin || handHere(id, origin.hand));
       count('regole', 'suppliers', same ? 'same' : 'different');
       if (!same && useFile) {
         sqlite.prepare('UPDATE suppliers SET rules_json = ?, notes = ?, priority_rank = ?, is_active_mandate = ?, updated_at = ? WHERE id = ?').run(rules, s.notes, s.priority_rank, s.is_active_mandate, now, id);
-        if (origin) saveOrigin(id, moduleId, origin.rules, origin.hand);
-        else sqlite.prepare('DELETE FROM supplier_module_rules WHERE supplier_id = ?').run(id);
+        if (origin) { saveModuleRules(id, moduleId, origin.rules); hands.push({ id, hand: origin.hand }); }
+        else sqlite.prepare('DELETE FROM supplier_module_rules WHERE supplier_id = ? AND module_id = ?').run(id, moduleId);
       }
     }
     applyAgencyRules(id, s);
     applyZones(s);
     applyLogos(s);
+  }
+
+  /** Le voci cambiate a mano di un file di prima sono già in tutte le agenzie del modulo, o sul fornitore se non ne ha. */
+  function handHere(id: number, hand: FileSupplier['rules']): boolean {
+    if (!Object.keys(hand).length) return true;
+    const agencies = all<{ rules: string | null }>(`SELECT r.rules_json as rules FROM agencies a JOIN portals p ON p.id = a.portal_id
+      LEFT JOIN affiliation_supplier_rules r ON r.agency_id = a.id AND r.supplier_id = ? WHERE p.module_id = ?`, id, moduleId);
+    const saved = agencies.length ? agencies.map((a) => a.rules) : all<{ rules: string }>('SELECT rules_json as rules FROM suppliers WHERE id = ?', id).map((s) => s.rules);
+    return saved.every((json) => { const here = JSON.parse(json ?? '{}') as Record<string, unknown>; return Object.entries(hand).every(([k, v]) => JSON.stringify(here[k] ?? null) === JSON.stringify(v)); });
   }
 
   /** Come le zone, quelli di un fornitore si tengono o si sostituiscono tutti insieme: aggiungerne uno del portale coprirebbe quello messo a mano. */
@@ -168,13 +179,15 @@ export function applyContent(moduleName: string, file: ModuleFile, content: Modu
       set.rows.push(pick(z, ZONE));
       sets.set(key, set);
     }
+    // Quelle portate da un altro modulo per lo stesso fornitore sono sue; tra le generali e quelle di questo decide `adoptZones`, con i portali a posto
+    const mine = '(module_id IS NULL OR module_id = ?)';
     const insert = insertInto('territorial_rules', ['supplier_slug', 'agency_id', 'direct', 'updated_at', ...ZONE]);
     for (const { agencyId, direct, rows } of sets.values()) {
-      const here = all<object>(`SELECT ${ZONE.join(', ')} FROM territorial_rules WHERE supplier_slug = ? AND agency_id IS ? AND direct = ?`, s.slug, agencyId, direct).map((r) => pick(r, ZONE));
+      const here = all<object>(`SELECT ${ZONE.join(', ')} FROM territorial_rules WHERE supplier_slug = ? AND agency_id IS ? AND direct = ? AND ${mine}`, s.slug, agencyId, direct, moduleId).map((r) => pick(r, ZONE));
       const same = here.length > 0 && sorted(here) === sorted(rows);
       count('regole', 'zones', !here.length ? 'fresh' : same ? 'same' : 'different', rows.length);
       if (same || (here.length && !useFile)) continue;
-      sqlite.prepare('DELETE FROM territorial_rules WHERE supplier_slug = ? AND agency_id IS ? AND direct = ?').run(s.slug, agencyId, direct);
+      sqlite.prepare(`DELETE FROM territorial_rules WHERE supplier_slug = ? AND agency_id IS ? AND direct = ? AND ${mine}`).run(s.slug, agencyId, direct, moduleId);
       for (const r of rows) insert.run(s.slug, agencyId, direct, now, ...r);
     }
   }
@@ -241,6 +254,9 @@ export function applyContent(moduleName: string, file: ModuleFile, content: Modu
       else if (a.portalId === null) { sqlite.prepare('UPDATE agencies SET portal_id = ?, updated_at = ? WHERE id = ?').run(p.id, now, a.id); a.portalId = p.id; }
     }
   }
+
+  for (const { id, hand } of hands) placeHandChanges(id, moduleId, hand, useFile);
+  if (regole) adoptZones();
 
   function updatePortal(p: PortalRow, f: FilePortal): PortalRow {
     const stored = JSON.parse(p.config_json || '{}') as Record<string, unknown>;

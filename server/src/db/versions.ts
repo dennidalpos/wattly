@@ -6,6 +6,7 @@
  * - `checkSchema()` compares the tables described in `schema.ts` (Drizzle) with the real database: a described column
  *   that is missing is reported at startup instead of failing while the app is in use.
  */
+import { splitRuleLevels } from './rule-levels.js';
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { getTableConfig, type SQLiteTable } from 'drizzle-orm/sqlite-core';
@@ -441,7 +442,8 @@ const MIGRATIONS: Migration[] = [
       sqlite.exec(`UPDATE users SET own_clients = 1 WHERE role = 'agent' OR EXISTS (SELECT 1 FROM agent_mandates m WHERE m.user_id = users.id)
         OR EXISTS (SELECT 1 FROM clients c WHERE c.assigned_agent_id = users.id)`);
     }
-  }
+  },
+  { version: 28, name: 'Supplier rules on three levels: supplier, agency with its module, changes by hand', up: splitRuleLevels }
 ];
 
 /** Version of the database this program works with. */

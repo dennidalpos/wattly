@@ -23,9 +23,12 @@ export interface Supplier extends Sup, SupplierForm {
   /** Fornitore precaricato per cui non è ancora stato registrato un mandato */
   mandateToConfigure: boolean;
   sources: RuleSourcesInfo;
+  /** Il fornitore ha regole sue; senza, vedi quelle delle affiliazioni */
+  hasRules: boolean;
+  territorialSources: Array<{ file: string; date: string }>;
   /** Modulo da cui vengono le regole; null se scritte a mano o per chi non le gestisce */
   rulesOrigin: RulesOrigin | null;
-  /** Agenzie e fornitori diretti che l'utente può leggere, con ciò che cambia rispetto a `rules`, che sono le regole generali */
+  /** Agenzie e fornitori diretti che l'utente può leggere, con le loro regole; `rules` sono quelle del fornitore */
   affiliations: SupplierAffiliation[];
   stats: { total: number; koCount: number; okCount: number };
   cte?: { expiring: number; total: number };

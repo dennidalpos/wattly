@@ -4,16 +4,14 @@ import { BookOpen, ChevronDown, Merge, Pencil, Plus, ShieldCheck, Trash2 } from 
 import { can } from '../../api/client';
 import { RecordFiles } from '../../components/files/RecordFiles';
 import { ModuleRules } from '../../components/suppliers/ModuleRules';
-import { RuleDifferencesList } from '../../components/suppliers/RuleDifferencesList';
 import { RuleSources, toRecheck } from '../../components/suppliers/RuleSources';
 import { SupplierLogo } from '../../components/suppliers/SupplierLogo';
 import { OtherSupplierLogos, SupplierLogoEditor } from '../../components/suppliers/SupplierLogoEditor';
-import { Button, buttonClass, CardHeader, cardClass, EmptyState, Field, Menu, MenuItem, Notice, PageSkeleton, ScrollBox, SearchInput, Select } from '../../components/ui';
+import { Button, buttonClass, CardHeader, cardClass, EmptyState, Field, Menu, MenuItem, PageSkeleton, ScrollBox, SearchInput, Select } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
-import { affiliationName, hasDifferences, type SupplierAffiliation } from '../../lib/affiliations';
+import { affiliationName, changesFrom, rulesInForce, type SupplierAffiliation } from '../../lib/affiliations';
 import { fmtDate } from '../../lib/format';
 import { describeRules } from '../../lib/supplier-rules';
-import { onlyDifferences, withDifferences } from '@shared/supplier-rule-fields';
 import { MergePanel, RulesPanel, SupplierContacts, SupplierPanel, useRemoveSupplier } from '../suppliers/forms';
 import { useMandateData, type Supplier, type SupplierMandate } from './data';
 import { tr } from '../../i18n';
@@ -43,7 +41,7 @@ type Panel = { kind: 'new' } | { kind: 'data' | 'merge'; s: Supplier } | { kind:
 
 /**
  * Fornitori e agenzie → Fornitori: a sinistra l'elenco, a destra il fornitore scelto con recapiti, documenti e regole; sul telefono uno alla volta.
- * L'indirizzo dice quale fornitore (`supplier` = nome breve, `fornitore` = numero) e di chi sono le regole (`affiliazione`, vuoto = generali).
+ * L'indirizzo dice quale fornitore (`supplier` = nome breve, `fornitore` = numero) e di chi sono le regole (`affiliazione`, vuoto = del fornitore).
  */
 export function SuppliersPage() {
   const { user } = useAuth();
@@ -51,6 +49,7 @@ export function SuppliersPage() {
   const { suppliers, loading, error, reload } = useMandateData();
   const [search, setSearch] = useState('');
   const [mandate, setMandate] = useState('');
+  const [agency, setAgency] = useState('');
   const [sort, setSort] = useState<'name' | 'total' | 'ko'>('total');
   const [panel, setPanel] = useState<Panel | null>(null);
   const [params, setParams] = useSearchParams();
@@ -68,11 +67,12 @@ export function SuppliersPage() {
     detail.current?.scrollIntoView();
   }, [asked?.id]);
 
+  const agencies = useMemo(() => [...new Map(suppliers.flatMap((s) => s.affiliations.map((a) => [a.key, affiliationName(a)] as const)))].sort((a, b) => a[1].localeCompare(b[1], 'it')), [suppliers]);
   const shown = useMemo(() => {
     const text = search.trim().toLowerCase();
-    return suppliers.filter((s) => (!mandate || (s.mandate?.status === 'ATTIVO') === (mandate === 'active')) && s.name.toLowerCase().includes(text))
+    return suppliers.filter((s) => (!agency || s.affiliations.some((a) => a.key === agency)) && (!mandate || (s.mandate?.status === 'ATTIVO') === (mandate === 'active')) && s.name.toLowerCase().includes(text))
       .sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name, 'it') : sort === 'ko' ? b.stats.koCount - a.stats.koCount : b.stats.total - a.stats.total));
-  }, [suppliers, mandate, search, sort]);
+  }, [suppliers, agency, mandate, search, sort]);
 
   if (loading) return <PageSkeleton />;
   // Dati non arrivati: lo dice la testata, con Riprova
@@ -92,6 +92,12 @@ export function SuppliersPage() {
             <CardHeader title={tr('Fornitori')} count={suppliers.length} info={tr('Elenco condiviso: un fornitore inserito da un agente è disponibile per tutti.')} actions={add} />
             <div className="p-3 border-b border-line bg-head space-y-2 text-xs">
               <SearchInput label={tr('Filtra fornitore...')} value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr('Filtra fornitore...')} />
+              {agencies.length > 1 && (
+                <Select aria-label={tr('Agenzia')} value={agency} onChange={(e) => setAgency(e.target.value)}>
+                  <option value="">{tr('Tutte le agenzie')}</option>
+                  {agencies.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+                </Select>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 <Select aria-label={tr('Mandato')} value={mandate} onChange={(e) => setMandate(e.target.value)} className="w-auto">
                   <option value="">{tr('Tutti i fornitori')}</option>
@@ -107,6 +113,7 @@ export function SuppliersPage() {
               {canManage && <OtherSupplierLogos />}
             </div>
             <ScrollBox height="screen" className="divide-y divide-line">
+              {shown.length === 0 && <EmptyState title={tr('Nessun fornitore con questi filtri')} />}
               {shown.map((s) => <SupplierRow key={s.id} s={s} active={selected.id === s.id} onOpen={() => open(s.slug)} />)}
             </ScrollBox>
           </div>
@@ -125,7 +132,15 @@ export function SuppliersPage() {
   );
 }
 
+/** Agenzie con cui si vende: le prime due per nome, delle altre il numero. */
+function agencyNames(s: Supplier): string {
+  const names = s.affiliations.filter((a) => a.key !== 'diretti').map(affiliationName);
+  return names.length > 3 ? tr('{{names}} e altre {{n}}', { names: names.slice(0, 2).join(' · '), n: names.length - 2 }) : names.join(' · ');
+}
+
 function SupplierRow({ s, active, onOpen }: { s: Supplier; active: boolean; onOpen: () => void }) {
+  const levels = [s, ...s.affiliations];
+  const stopped = levels.map((l) => l.rulesOrigin).find((o) => o && o.state !== 'ON');
   return (
     <button type="button" onClick={onOpen} aria-current={active ? 'true' : undefined}
       className={`w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-slate-50 transition cursor-pointer focus-ring-inset ${active ? 'lg:bg-sky-50 lg:shadow-[inset_3px_0_0_var(--color-brand)]' : ''}`}>
@@ -133,8 +148,9 @@ function SupplierRow({ s, active, onOpen }: { s: Supplier; active: boolean; onOp
       <div className="flex-1 min-w-0">
         <div className="font-semibold text-sm text-slate-900 break-words">{s.name}</div>
         <div className="text-xs text-muted">{mandateLabel(s)}</div>
-        {s.rulesOrigin && s.rulesOrigin.state !== 'ON' && <div className="text-xs text-amber-800">{s.rulesOrigin.state === 'DROPPED' ? tr('Non più nel suo modulo') : s.rulesOrigin.state === 'PROBLEM' ? tr('Il suo modulo non funziona') : tr('Modulo spento')}</div>}
-        {toRecheck(s.sources) && <div className="text-xs font-medium text-amber-800">{tr('Regole da ricontrollare')}</div>}
+        {agencyNames(s) && <div className="text-xs text-muted break-words">{agencyNames(s)}</div>}
+        {stopped && <div className="text-xs text-amber-800">{stopped.state === 'DROPPED' ? tr('Non più nel suo modulo') : stopped.state === 'PROBLEM' ? tr('Il suo modulo non funziona') : tr('Modulo spento')}</div>}
+        {levels.some((l) => toRecheck(l.sources)) && <div className="text-xs font-medium text-amber-800">{tr('Regole da ricontrollare')}</div>}
       </div>
       <div className="text-right text-xs">
         <div className="font-semibold text-slate-800">{tr('{{total}} prat.', { total: s.stats.total })}</div>
@@ -147,20 +163,74 @@ function SupplierRow({ s, active, onOpen }: { s: Supplier; active: boolean; onOp
   );
 }
 
-/** Un fornitore: dati, documenti e regole, generali o di un'agenzia (`rulesKey`; null = non ancora scelto). */
+/** Livello di regole scelto: il fornitore stesso o un'affiliazione. Fonti, origine, zone e regole seguono la scelta. */
+function RuleLevel({ s, chosen, canManage, onEdit, onSaved }: { s: Supplier; chosen: SupplierAffiliation | null; canManage: boolean; onEdit: () => void; onSaved: () => void }) {
+  const level = chosen ?? s;
+  const r = (chosen ? rulesInForce(chosen) : s.rules) as Record<string, any>;
+  const linesOf = (rules: object) => new Set(describeRules(rules).flatMap((sec) => sec.lines.map((l) => `${sec.title}|${l.label}|${l.value}`)));
+  const [ofSupplier, underHand] = [linesOf(s.rules), linesOf(chosen ? chosen.base : s.rules)];
+  const same = (a: unknown, b: unknown) => JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
+  /** Da quale livello arriva una voce; niente per il fornitore stesso e per ciò che nessuno ha limitato */
+  const from = (inSupplier: boolean, inBase: boolean) => {
+    if (!chosen || (inSupplier && !s.hasRules)) return null;
+    const text = inSupplier ? tr('dal fornitore') : inBase ? tr('dal modulo') : tr('a mano');
+    return <span className={`ml-1.5 inline-block rounded px-1.5 text-xs font-semibold ${inSupplier ? 'bg-slate-200 text-slate-700' : inBase ? 'bg-sky-100 text-sky-900' : 'bg-amber-100 text-amber-900'}`}>{text}</span>;
+  };
+  const changes = chosen ? Object.keys(changesFrom(s.rules, chosen)).length : 0;
+  return (
+    <div className="space-y-3">
+      {level.hasRules && <RuleSources sources={level.sources} />}
+      {level.rulesOrigin && <ModuleRules key={`${s.id}|${chosen?.key ?? ''}`} id={s.id} rules={r} rulesVersion={level.rulesVersion} affiliation={chosen} origin={level.rulesOrigin} onSaved={onSaved} />}
+      {level.territorialSources.length > 0 && <p className="text-slate-700 break-words"><b>{tr('Comuni e REMI')}</b>: {level.territorialSources.map((t) => (t.file ? tr('{{file}} del {{date}}', { file: t.file, date: fmtDate(t.date) }) : fmtDate(t.date))).join(' · ')}</p>}
+      {chosen && level.hasRules && <p className="text-muted">{changes === 0 ? tr('Nessuna differenza: valgono le regole del fornitore.') : changes === 1 ? tr('1 voce cambia rispetto alle regole del fornitore.') : tr('{{n}} voci cambiano rispetto alle regole del fornitore.', { n: changes })}</p>}
+      {canManage && level.hasRules && <Button size="sm" onClick={onEdit}><Pencil className="w-3.5 h-3.5" /> {tr('Modifica regole')}</Button>}
+      {!level.hasRules ? (
+        <EmptyState title={tr('Nessuna regola registrata')}
+          description={chosen ? tr('Né il fornitore né {{name}} hanno regole: la verifica non può dire se una pratica va bene.', { name: affiliationName(chosen) }) : tr('Qui vanno le regole ufficiali del fornitore. Finché mancano valgono solo quelle dell\'agenzia o del mandato.')}
+          action={canManage && <Button variant="primary" onClick={onEdit}><Pencil className="w-4 h-4" /> {tr('Modifica regole')}</Button>} />
+      ) : (
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-x-6 gap-y-4">
+          {describeRules(r).map((sec) => (
+            <section key={sec.title}>
+              <h3 className="font-semibold text-slate-900 mb-1">{sec.title}</h3>
+              <dl className="divide-y divide-line">
+                {sec.lines.map((l) => {
+                  const id = `${sec.title}|${l.label}|${l.value}`;
+                  return (
+                    <div key={l.label} className="grid grid-cols-[9.5rem_1fr] gap-2 py-1">
+                      <dt className="text-muted">{l.label}</dt>
+                      <dd className={`font-medium break-words ${l.tone === 'stop' ? 'text-rose-700' : 'text-slate-800'}`}>{l.value}{from(ofSupplier.has(id), underHand.has(id))}</dd>
+                    </div>
+                  );
+                })}
+              </dl>
+            </section>
+          ))}
+          {r.borderlineNotes?.length > 0 && (
+            <section>
+              <h3 className="font-semibold text-slate-900 mb-1">{tr('Casi particolari e note')}{from(same(r.borderlineNotes, s.rules.borderlineNotes), same(r.borderlineNotes, chosen?.base.borderlineNotes))}</h3>
+              <ul className="list-disc pl-4 space-y-1 text-slate-800">{r.borderlineNotes.map((n: string) => <li key={n}>{tr(n).replaceAll('->', '→')}</li>)}</ul>
+            </section>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Un fornitore: prima di chi sono le regole (`rulesKey`; null = non ancora scelto) e le regole, poi dati e documenti. */
 function SupplierDetail({ s, canManage, canMerge, rulesKey, onRulesOf, onEdit, onRemove, onSaved }: {
   s: Supplier; canManage: boolean; canMerge: boolean; rulesKey: string | null;
   onRulesOf: (key: string) => void; onEdit: (panel: Panel) => void; onRemove: () => void; onSaved: () => void;
 }) {
   // Senza agenzie e senza regole o zone proprie non c'è niente da scegliere
   const affiliations = s.affiliations.some((a) => a.key !== 'diretti' || a.ownZones || Object.keys(a.differences).length > 0) ? s.affiliations : [];
-  // Chi vende il fornitore in un modo solo vede le sue regole; chi le gestisce parte dalle generali
-  const byDefault = !canManage && affiliations.length === 1 ? affiliations[0].key : '';
+  // Chi vende il fornitore in un modo solo vede le sue regole; senza regole del fornitore si parte da chi ne ha, prima i propri mandati
+  const written = affiliations.filter((a) => a.hasRules);
+  const byDefault = !canManage && affiliations.length === 1 ? affiliations[0].key : s.hasRules ? '' : (written.find((a) => a.own) || written[0])?.key ?? '';
   const chosen = affiliations.find((a) => a.key === (rulesKey ?? byDefault)) || null;
-  const r: Record<string, any> = chosen ? withDifferences(s.rules, chosen.differences) : s.rules;
-  const generalLines = new Set(describeRules(s.rules).flatMap((sec) => sec.lines.map((l) => `${sec.title}|${l.label}|${l.value}`)));
-  const changed = onlyDifferences(s.rules, chosen?.differences || {});
-  const mark = <span className="ml-1.5 inline-block rounded bg-amber-100 px-1.5 text-xs font-semibold text-amber-900">{tr('diversa')}</span>;
+  const option = (a: SupplierAffiliation) => <option key={a.key} value={a.key}>{a.hasRules ? affiliationName(a) : tr('{{name}} (nessuna regola)', { name: affiliationName(a) })}</option>;
+  const [withModule, others] = [affiliations.filter((a) => a.fromModule), affiliations.filter((a) => !a.fromModule)];
   return (
     <div className={cardClass}>
       <CardHeader
@@ -174,68 +244,36 @@ function SupplierDetail({ s, canManage, canMerge, rulesKey, onRulesOf, onEdit, o
         }
       />
       <div className="p-4 space-y-4 text-xs">
-        {canManage && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" onClick={() => onEdit({ kind: 'rules', s, affiliation: chosen })}><Pencil className="w-3.5 h-3.5" /> {tr('Modifica regole')}</Button>
-            <Button size="sm" onClick={() => onEdit({ kind: 'data', s })}><Pencil className="w-3.5 h-3.5" /> {tr('Modifica dati')}</Button>
-            {(canMerge || s.canDelete) && (
-              <Menu label={tr('Altre azioni')} variant="secondary" trigger={<>{tr('Altre azioni')} <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" /></>}>
-                {canMerge && <MenuItem onClick={() => onEdit({ kind: 'merge', s })} icon={<Merge className="w-4 h-4" aria-hidden="true" />}>{tr('Unisci a un altro fornitore')}</MenuItem>}
-                {s.canDelete && <MenuItem danger onClick={onRemove} icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}>{tr('Elimina fornitore')}</MenuItem>}
-              </Menu>
-            )}
-          </div>
+        {affiliations.length > 0 && (
+          <Field label={tr('Regole di')} hint={tr('Ogni livello tiene solo ciò che cambia da quello sopra: fornitore, agenzia con il suo modulo, modifiche a mano.')} className="max-w-md">
+            <Select value={chosen?.key || ''} onChange={(e) => onRulesOf(e.target.value)}>
+              <option value="">{s.hasRules ? tr('Fornitore (regole ufficiali)') : tr('Fornitore (nessuna regola)')}</option>
+              {withModule.length > 0 && <optgroup label={tr('Agenzie con un modulo')}>{withModule.map(option)}</optgroup>}
+              {others.length > 0 && <optgroup label={tr('Altri mandati')}>{others.map(option)}</optgroup>}
+            </Select>
+          </Field>
         )}
-        <SupplierContacts s={s} />
-        {canManage && <SupplierLogoEditor slug={s.slug} name={s.name} />}
-        <div className="space-y-2 pb-3 border-b border-line">
-          <RuleSources sources={s.sources} />
-          {s.rulesOrigin && <ModuleRules key={s.id} s={s} origin={s.rulesOrigin} onSaved={onSaved} />}
+        <RuleLevel s={s} chosen={chosen} canManage={canManage} onEdit={() => onEdit({ kind: 'rules', s, affiliation: chosen })} onSaved={onSaved} />
+        <div className="space-y-3 border-t border-line pt-4">
           <p className="text-slate-700">
-            {s.mandate ? mandateDetail(s.mandate) : s.mandateToConfigure ? tr('Le regole ci sono già: per lavorare con questo fornitore registra il mandato.') : tr('Nessun mandato registrato per questo fornitore.')}{' '}
+            {s.mandate ? mandateDetail(s.mandate) : s.mandateToConfigure && affiliations.some((a) => a.hasRules) ? tr('Le regole ci sono già: per lavorare con questo fornitore registra il mandato.') : tr('Nessun mandato registrato per questo fornitore.')}{' '}
             <Link to="/fornitori/mandati" className="font-semibold text-brand underline">{tr('Apri i mandati')}</Link>
           </p>
-        </div>
-        <RecordFiles owner="supplier" ownerId={s.id} canEdit={canManage} />
-        {affiliations.length > 0 && (
-          <div className="space-y-2">
-            <Field label={tr('Regole di')} className="w-72 max-w-full">
-              <Select value={chosen?.key || ''} onChange={(e) => onRulesOf(e.target.value)}>
-                <option value="">{tr('Generali')}</option>
-                {affiliations.map((a) => <option key={a.key} value={a.key}>{hasDifferences(a, s.rules) ? tr('{{name}} (con differenze)', { name: affiliationName(a) }) : affiliationName(a)}</option>)}
-              </Select>
-            </Field>
-            {chosen && !hasDifferences(chosen, s.rules) && <p className="text-muted">{tr('Nessuna differenza: valgono le regole generali.')}</p>}
-            {chosen && hasDifferences(chosen, s.rules) && (
-              <Notice role="note" tone="warning" title={tr('Cosa cambia rispetto alle regole generali')}>
-                <RuleDifferencesList general={s.rules} affiliation={chosen} className="mt-1.5" />
-              </Notice>
-            )}
-          </div>
-        )}
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-x-6 gap-y-4">
-          {describeRules(r).map((sec) => (
-            <section key={sec.title}>
-              <h3 className="font-semibold text-slate-900 mb-1">{sec.title}</h3>
-              <dl className="divide-y divide-line">
-                {sec.lines.map((l) => (
-                  <div key={l.label} className="grid grid-cols-[9.5rem_1fr] gap-2 py-1">
-                    <dt className="text-muted">{l.label}</dt>
-                    <dd className={`font-medium break-words ${l.tone === 'stop' ? 'text-rose-700' : 'text-slate-800'}`}>{l.value}{chosen && !generalLines.has(`${sec.title}|${l.label}|${l.value}`) && mark}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          ))}
-          {(r.borderlineNotes?.length > 0 || s.notes) && (
-            <section>
-              <h3 className="font-semibold text-slate-900 mb-1">{tr('Casi particolari e note')}{'borderlineNotes' in changed && mark}</h3>
-              <ul className="list-disc pl-4 space-y-1 text-slate-800">
-                {(r.borderlineNotes || []).map((n: string) => <li key={n}>{tr(n).replaceAll('->', '→')}</li>)}
-                {s.notes && <li>{s.notes}</li>}
-              </ul>
-            </section>
+          <SupplierContacts s={s} />
+          {s.notes && <p className="text-slate-800 break-words"><b>{tr('Note')}</b>: {s.notes}</p>}
+          {canManage && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" onClick={() => onEdit({ kind: 'data', s })}><Pencil className="w-3.5 h-3.5" /> {tr('Modifica dati')}</Button>
+              {(canMerge || s.canDelete) && (
+                <Menu label={tr('Altre azioni')} variant="secondary" trigger={<>{tr('Altre azioni')} <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" /></>}>
+                  {canMerge && <MenuItem onClick={() => onEdit({ kind: 'merge', s })} icon={<Merge className="w-4 h-4" aria-hidden="true" />}>{tr('Unisci a un altro fornitore')}</MenuItem>}
+                  {s.canDelete && <MenuItem danger onClick={onRemove} icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}>{tr('Elimina fornitore')}</MenuItem>}
+                </Menu>
+              )}
+            </div>
           )}
+          {canManage && <SupplierLogoEditor slug={s.slug} name={s.name} />}
+          <RecordFiles owner="supplier" ownerId={s.id} canEdit={canManage} />
         </div>
       </div>
     </div>

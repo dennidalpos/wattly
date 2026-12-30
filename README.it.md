@@ -231,7 +231,7 @@ file e permette di collegarlo a una fornitura o a una pratica. Un allegato si el
 Un fornitore con pratiche o mandati (anche solo con un livello provvigionale scritto in un mandato), o scritto nel consenso di un cliente, o un utente con clienti, non si elimina finché sono collegati: il fornitore si unisce a un altro (*Altre azioni → Unisci a un altro fornitore*), i clienti si passano a un altro agente. Chi vede solo i propri clienti elimina solo i propri.
 
 **Un fornitore**: la sua pagina, in *Fornitori e agenzie → Fornitori*, tiene insieme recapiti, logo, documenti e regole. *Modifica regole* scrive ciò che *Offerte → Verifica* controlla: clienti e operazioni ammessi, regioni, province e CAP esclusi, età, pagamento, contatti. Una voce vuota non blocca nulla.
-Se lo stesso fornitore si vende con più agenzie, *Regole di* mostra e modifica ciò che cambia per ognuna e per i *Fornitori diretti*: sulle altre voci valgono le regole generali, anche quando vengono corrette. Una voce scritta per un'agenzia resta sua finché non si torna alla regola generale. Se intanto qualcun altro ha cambiato le stesse regole, il salvataggio si ferma con un avviso e la pagina mostra quelle nuove.
+Se lo stesso fornitore si vende con più agenzie, *Regole di*, in alto, sceglie il livello: il **fornitore** (le sue regole ufficiali, vuote finché non si scrivono), un'**agenzia** (le regole portate dal suo modulo, più le modifiche a mano) o gli **altri mandati** (diretti e agenzie senza modulo, a mano). Ogni livello tiene solo ciò che cambia da quello sopra e ha le sue fonti e zone; ogni voce dice da dove arriva, e *Togli la modifica* torna al livello sotto. Senza regole a nessun livello la verifica lo dice, e non risponde mai che va bene. L'elenco si filtra per agenzia. Se intanto qualcun altro ha cambiato le stesse regole, il salvataggio si ferma con un avviso e la pagina mostra quelle nuove.
 
 **Documenti di mandati, agenzie e fornitori**: la graffetta di ogni mandato, la linguetta *Documenti* di ogni agenzia e il riquadro *Documenti* di ogni fornitore tengono lettere d'incarico, listini e condizioni. Con una scadenza compaiono in *Oggi*, in *Scadenze* e negli avvisi email, come la fine del mandato. Quelli di un mandato li vede solo il suo agente e chi gestisce tutti i mandati.
 
@@ -311,7 +311,7 @@ Gli importi servono a seguire le pratiche: Wattly non calcola ritenute, contribu
 **Verifica delle regole**: il documento d'identità vale fino al giorno della scadenza compreso; per aziende e condomini conta quello di chi li rappresenta.
 Se il fornitore chiede una bolletta recente, la data si legge dai PDF allegati alla fornitura e una troppo vecchia dà un avviso, mai un blocco.
 Con foto, scansioni o date che non si trovano, la verifica chiede di guardarla a mano.
-Valgono le regole e le zone dell'agenzia del mandato scelto; senza mandato, quelle dell'unica agenzia (o del mandato diretto) con cui l'agente vende il fornitore, altrimenti le generali, con un avviso se per lui cambia qualcosa.
+Valgono le regole e le zone dell'agenzia del mandato scelto; senza mandato, quelle dell'unica agenzia (o del mandato diretto) con cui l'agente vende il fornitore, altrimenti quelle del fornitore, con un avviso se per lui cambia qualcosa.
 
 Le tabelle si ordinano cliccando le intestazioni; nelle principali il pulsante **Colonne** sceglie cosa mostrare e
 la scelta viene ricordata per ogni utente (in *Scadenze* lo stato all'inizio è nascosto). Su telefono le righe diventano schede, con il menu **Ordina per** al posto delle intestazioni. In *Scadenze* e *Tutte*
@@ -395,7 +395,7 @@ accenderlo e riavviare Wattly. La pagina mostra la cartella esatta, che cosa por
 acceso resta acceso quando si sostituisce la sua cartella. La pagina la vede solo chi gestisce le impostazioni. In alternativa un Amministratore importa un file preso da *Esporta*, vedi sotto.
 **Un modulo è un programma che gira su questo PC e può leggere e cambiare tutti i dati: usare solo moduli di persone fidate.**
 
-- **Più moduli** lavorano insieme. Se due portano lo stesso fornitore, le regole generali sono quelle del primo acceso, e la pagina del fornitore lo dice. Se due leggono lo
+- **Più moduli** lavorano insieme. Le regole e le zone di un modulo valgono per le agenzie collegate al suo portale; finché nessuna è collegata valgono per tutti. Se due portano lo stesso fornitore, ogni agenzia segue il suo. Se due leggono lo
   stesso tipo di portale o hanno una PDA con lo stesso id, resta fuori quello acceso dopo.
 - **Regole**: ciò che si cambia a mano resta quando il modulo si aggiorna; le altre voci seguono la versione nuova. Un fornitore aggiunto a mano prende le regole del modulo solo se non ne sono mai state scritte. La pagina del fornitore mostra le voci diverse dal modulo
   e le riporta al suo valore una per volta. Un fornitore eliminato non torna.

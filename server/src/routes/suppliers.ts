@@ -5,8 +5,8 @@ import { suppliers } from '../db/schema.js';
 import { can, canAccessAll, HttpError, requireAuth, requirePermission } from '../middleware/auth.js';
 import { checkTerritorialSellability } from '../services/suppliers/territorial.js';
 import { MANDATE_TO_CONFIGURE, ruleSourcesInfo, supplierMandates, territorialSources, UNUSED_SUPPLIERS } from '../services/suppliers/supplier-info.js';
-import { affiliationKey, agencyOfKey, agentAffiliations, assertRulesVersion, mergeDifferences, rulesFor, rulesVersion, saveDifferences, savedDifferences, visibleAffiliations, zoneAffiliations } from '../services/suppliers/affiliations.js';
-import { rulesAfterEdit, rulesOrigins } from '../services/suppliers/module-rules.js';
+import { affiliationKey, agencyOfKey, agentAffiliations, assertRulesVersion, hasRules, isPlaceholder, mergeDifferences, rulesFor, rulesLevel, rulesVersion, saveDifferences, savedDifferences, visibleAffiliations, zoneAffiliations } from '../services/suppliers/affiliations.js';
+import { rulesOrigins } from '../services/suppliers/module-rules.js';
 import { activeModules } from '../plugins/index.js';
 import { RULES_TO_COMPLETE, defaultSupplierRules, refreshCodesText, uniqueSupplierSlug } from '../services/suppliers/mandates.js';
 import { LOGO_DATA_URL_RE } from '../services/system/settings.js';
@@ -15,7 +15,7 @@ import { getSupplierLogo, isKnownSupplier, listSupplierLogos, mergeSupplierLogos
 import { companyContacts } from '../services/suppliers/company-checks.js';
 import { assertNotHiddenName, assertSupplierVisible, availableDocument, visibleDocument, visibleSupplier } from '../services/modules/module-scope.js';
 import { recordFilesOf, setAsideFiles } from '../services/files/removed-files.js';
-import { readRuleValue, RULE_FIELD_OF, type RuleField } from '../../../shared/src/supplier-rule-fields.js';
+import { onlyDifferences, readRuleValue, RULE_FIELD_OF, type RuleField } from '../../../shared/src/supplier-rule-fields.js';
 import { localDay } from '../../../shared/src/local-day.js';
 
 export const suppliersRouter = Router();
@@ -71,23 +71,32 @@ suppliersRouter.get('/', async (req, res, next) => {
     const territorial = territorialSources();
     const origins = can(user, 'suppliers.manage') ? rulesOrigins(activeModules) : null;
     const unused = new Set(can(user, 'suppliers.manage') ? (sqlite.prepare(UNUSED_SUPPLIERS).all() as Array<{ id: number }>).map((s) => s.id) : []);
-    /** Affiliazioni del fornitore che l'utente può leggere, con le voci fissate al posto di quelle generali; `own` = la vende anche l'utente */
+    /** Affiliazioni del fornitore che l'utente può leggere, con ciò che vale prima delle modifiche a mano (`base`) e le modifiche; `own` = la vende anche l'utente */
     const affiliations = (s: (typeof list)[number]) => {
       const visible = visibleAffiliations(user, s);
       if (!visible.length) return [];
       const [differences, zones] = [savedDifferences(s.id), zoneAffiliations(s.slug)];
       const own = agentAffiliations(user.id, s.slug);
-      return visible.map((a) => ({ ...a, own: own.some((o) => o.key === a.key), differences: differences.get(a.key) || {}, rulesVersion: rulesVersion(JSON.parse(s.rulesJson), differences.get(a.key) || {}), ownZones: zones.has(a.key), territorialSources: territorial(s.slug, a.key) }));
+      return visible.map((a) => {
+        const { base, rules, module } = rulesLevel(s.id, a.key);
+        const [hand, tables] = [differences.get(a.key) || {}, territorial(s.slug, a.key)];
+        return {
+          ...a, own: own.some((o) => o.key === a.key), base, differences: hand, fromModule: module !== null, hasRules: hasRules(rules), rulesVersion: rulesVersion(base, hand),
+          rulesOrigin: origins?.(s.slug, module, hand) ?? null, sources: ruleSourcesInfo(s.slug, rules, tables), ownZones: zones.has(a.key), territorialSources: tables
+        };
+      });
     };
 
     res.json({
-      suppliers: list.map((s) => ({
+      suppliers: list.map((s) => ({ s, level: rulesLevel(s.id) })).map(({ s, level }) => ({
         ...s,
-        rules: JSON.parse(s.rulesJson),
-        rulesVersion: rulesVersion(JSON.parse(s.rulesJson)),
-        /** Modulo da cui vengono le regole, per chi le gestisce; null = scritte a mano */
-        rulesOrigin: origins?.get(s.id) ?? null,
-        sources: ruleSourcesInfo(s.slug, JSON.parse(s.rulesJson)),
+        /** Regole del fornitore, il livello più generale: vuote finché non si scrivono */
+        rules: level.rules,
+        hasRules: hasRules(level.rules),
+        rulesVersion: rulesVersion(level.rules),
+        /** Modulo che non è di nessuna agenzia da cui vengono le regole, per chi le gestisce; null = scritte a mano */
+        rulesOrigin: origins?.(s.slug, level.module, writtenRules(s.rulesJson, level.base)) ?? null,
+        sources: ruleSourcesInfo(s.slug, level.rules, territorial(s.slug)),
         mandate: mandates.get(s.id) || null,
         mandateToConfigure: s.category === MANDATE_TO_CONFIGURE && !mandates.has(s.id),
         territorialSources: territorial(s.slug),
@@ -189,17 +198,22 @@ suppliersRouter.put('/:id', requirePermission('suppliers.manage'), async (req, r
     }
     // Voci per cui l'utente è tornato al valore del modulo
     const fromModule = Array.isArray(b.fromModule) ? b.fromModule.filter((k): k is string => typeof k === 'string') : [];
-    const edits = Boolean(rules && typeof rules === 'object') || fromModule.length > 0;
-    if (edits) assertRulesVersion(b.rulesVersion, savedRules);
-    const after = edits ? rulesAfterEdit(id, editedRules(savedRules, (rules || {}) as Record<string, unknown>), fromModule) : null;
-    if (after || update.name) update.rulesJson = JSON.stringify({ ...(after?.rules ?? savedRules), name });
+    const edited = (rules && typeof rules === 'object' ? rules : null) as Record<string, unknown> | null;
+    if (edited || fromModule.length) {
+      const level = rulesLevel(id);
+      assertRulesVersion(b.rulesVersion, level.rules);
+      // Si salva solo ciò che cambia rispetto a quello che c'è sotto: senza un modulo, le voci scritte
+      const written = writtenRules(existing.rulesJson, level.base);
+      for (const k of fromModule) delete written[k];
+      const kept = Object.fromEntries(Object.entries(savedRules).filter(([k]) => !RULE_FIELD_OF.has(k)));
+      update.rulesJson = JSON.stringify({ ...kept, ...onlyDifferences(level.base, { ...written, ...readRules(edited ?? {}) }, written), name });
+    } else if (update.name) update.rulesJson = JSON.stringify({ ...savedRules, name });
     sqlite.exec('BEGIN');
     try {
       // Dentro la transazione solo istruzioni sincrone: `db` è asincrono
       const next = { ...existing, ...update };
       sqlite.prepare('UPDATE suppliers SET name = ?, is_active_mandate = ?, rules_json = ?, notes = ?, partita_iva = ?, referente = ?, email = ?, pec = ?, telefono = ?, updated_at = ? WHERE id = ?')
         .run(next.name, next.isActiveMandate ? 1 : 0, next.rulesJson, next.notes, next.partitaIva, next.referente, next.email, next.pec, next.telefono, now, id);
-      after?.saveOrigin();
       // Le pratiche collegate mostrano il nome nuovo; "Diretto …" è il canale dei mandati con il fornitore
       if (update.name) {
         sqlite.prepare('UPDATE contracts SET supplier_name = ? WHERE supplier_id = ?').run(name, id);
@@ -211,31 +225,27 @@ suppliersRouter.put('/:id', requirePermission('suppliers.manage'), async (req, r
       throw e;
     }
     const updated = await db.select().from(suppliers).where(eq(suppliers.id, id)).limit(1);
-    res.json({ supplier: { ...updated[0], rules: JSON.parse(updated[0].rulesJson) } });
+    res.json({ supplier: { ...updated[0], rules: rulesLevel(id).rules } });
   } catch (err) {
     next(err);
   }
 });
 
 /**
- * Voci fissate per un'affiliazione al posto di quelle generali: l'elenco inviato sostituisce quello salvato. Una voce non inviata, o
- * uguale alla generale senza essere già salvata così, segue la regola generale; una inviata vuota resta vuota anche se la generale ha un valore.
+ * Modifiche a mano di un'affiliazione, rispetto alle regole del fornitore e del modulo della sua agenzia: l'elenco inviato sostituisce quello salvato. Una voce
+ * non inviata, o uguale a quella sotto senza essere già salvata così, la segue; una inviata vuota resta vuota anche se sotto c'è un valore.
  */
 suppliersRouter.put('/:id/affiliations/:key', requirePermission('suppliers.manage'), (req, res) => {
   const id = Number(req.params.id);
-  const s = sqlite.prepare('SELECT rules_json as rules FROM suppliers WHERE id = ?').get(id) as { rules: string } | undefined;
-  if (!s) throw new HttpError(404, 'Fornitore non trovato');
+  if (!sqlite.prepare('SELECT 1 FROM suppliers WHERE id = ?').get(id)) throw new HttpError(404, 'Fornitore non trovato');
   assertSupplierVisible('id', id);
   const agencyId = agencyOfKey(String(req.params.key));
   if (agencyId !== null && !sqlite.prepare('SELECT 1 FROM agencies WHERE id = ?').get(agencyId)) throw new HttpError(404, 'Agenzia non trovata');
   const edited = req.body?.rules as Record<string, unknown> | undefined;
   if (!edited || typeof edited !== 'object' || Array.isArray(edited)) throw new HttpError(400, 'Dati inviati non validi');
-  const values: Record<string, unknown> = {};
-  for (const [k, field] of RULE_FIELD_OF) if (k in edited) values[k] = checkedRule(k, field, edited[k]) ?? null;
-  if (Array.isArray(values.borderlineNotes)) values.borderlineNotes = written(values.borderlineNotes);
-  const general = JSON.parse(s.rules) as object;
-  assertRulesVersion(req.body.rulesVersion, general, savedDifferences(id).get(affiliationKey(agencyId)) || {});
-  res.json({ differences: inTransaction(() => saveDifferences(id, agencyId, general, values)) });
+  const { base } = rulesLevel(id, affiliationKey(agencyId));
+  assertRulesVersion(req.body.rulesVersion, base, savedDifferences(id).get(affiliationKey(agencyId)) || {});
+  res.json({ differences: inTransaction(() => saveDifferences(id, agencyId, base, readRules(edited))) });
 });
 
 function checkedRule(key: string, field: RuleField, value: unknown): unknown {
@@ -243,19 +253,17 @@ function checkedRule(key: string, field: RuleField, value: unknown): unknown {
   if (v === null) throw new HttpError(400, 'Regola non valida: controlla il valore scritto.', { field: key });
   return v;
 }
-/** Regole scritte: l'avviso messo alla creazione non serve più */
-const written = (notes: unknown[]) => notes.filter((n) => n !== RULES_TO_COMPLETE);
-
-/** Regole salvate con le voci arrivate dal modulo, controllate; quelle che il modulo non conosce restano com'erano. */
-function editedRules(saved: Record<string, unknown>, edited: Record<string, unknown>): Record<string, unknown> {
-  const out = { ...saved };
-  for (const [k, field] of RULE_FIELD_OF) {
-    if (!(k in edited)) continue;
-    const v = checkedRule(k, field, edited[k]);
-    if (v === undefined) delete out[k]; else out[k] = v;
-  }
-  if (Object.keys(edited).length && Array.isArray(out.borderlineNotes)) out.borderlineNotes = written(out.borderlineNotes);
-  return out;
+/** Voci arrivate dalla pagina, controllate; vuota = `null`. L'avviso messo alla creazione del fornitore non serve più. */
+function readRules(edited: Record<string, unknown>): Record<string, unknown> {
+  const values: Record<string, unknown> = {};
+  for (const [k, field] of RULE_FIELD_OF) if (k in edited) values[k] = checkedRule(k, field, edited[k]) ?? null;
+  if (Array.isArray(values.borderlineNotes)) { const notes = values.borderlineNotes.filter((n) => n !== RULES_TO_COMPLETE); values.borderlineNotes = notes.length ? notes : null; }
+  return values;
+}
+/** Voci scritte a mano sul fornitore; quelle date alla creazione, mai toccate, non sono scritte da nessuno. */
+function writtenRules(json: string, base: object): Record<string, unknown> {
+  const saved = JSON.parse(json) as Record<string, unknown>;
+  return isPlaceholder(saved) ? {} : onlyDifferences(base, saved, saved);
 }
 
 /** Un fornitore del catalogo iniziale tolto dall'utente non torna al prossimo avvio. */
@@ -302,7 +310,7 @@ suppliersRouter.post('/:id/merge-into/:targetId', requirePermission('suppliers.m
   const toId = Number(req.params.targetId);
   if (!fromId || !toId || fromId === toId) { res.status(400).json({ error: 'Scegliere due fornitori diversi' }); return; }
   const from = sqlite.prepare('SELECT id, slug, name FROM suppliers WHERE id = ?').get(fromId) as { id: number; slug: string; name: string } | undefined;
-  const to = sqlite.prepare('SELECT id, slug, name, rules_json as rules FROM suppliers WHERE id = ?').get(toId) as { id: number; slug: string; name: string; rules: string } | undefined;
+  const to = sqlite.prepare('SELECT id, slug, name FROM suppliers WHERE id = ?').get(toId) as { id: number; slug: string; name: string } | undefined;
   if (!from || !to) { res.status(404).json({ error: 'Fornitore non trovato' }); return; }
   for (const s of [from, to]) assertSupplierVisible('id', s.id);
   const now = new Date().toISOString();
@@ -323,7 +331,7 @@ suppliersRouter.post('/:id/merge-into/:targetId', requirePermission('suppliers.m
     for (const c of coded) refreshCodesText(Number(c.id));
     sqlite.prepare('INSERT OR IGNORE INTO agency_suppliers (agency_id, supplier_id) SELECT agency_id, ? FROM agency_suppliers WHERE supplier_id = ?').run(to.id, from.id);
     counts.agenzie = Number(sqlite.prepare('DELETE FROM agency_suppliers WHERE supplier_id = ?').run(from.id).changes);
-    mergeDifferences(from.id, to.id, JSON.parse(to.rules));
+    mergeDifferences(from.id, to.id);
     counts.regoleTerritoriali = Number(sqlite.prepare('UPDATE territorial_rules SET supplier_slug = ? WHERE supplier_slug = ?').run(to.slug, from.slug).changes);
     counts.modulistica = Number(sqlite.prepare('UPDATE modulistica_items SET supplier_slug = ?, supplier_label = ? WHERE supplier_slug = ?').run(to.slug, to.name, from.slug).changes);
     mergeSupplierLogos(from.slug, to.slug);

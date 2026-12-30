@@ -68,15 +68,16 @@ function rules(moduleId: string): Group {
   const counts = { suppliers: suppliers.length, agencyRules: 0, zones: 0, logos: 0 };
   const parsed = ({ rules: json, ...r }: Row): Row => ({ ...r, rules: JSON.parse(String(json)) });
   const list = suppliers.map(({ id, ...s }) => {
-    const own = all('SELECT module_id, rules_json as rules, hand_json as hand FROM supplier_module_rules WHERE supplier_id = ?', Number(id))[0];
+    const own = all('SELECT module_id, rules_json as rules FROM supplier_module_rules WHERE supplier_id = ? AND module_id = ?', Number(id), moduleId)[0];
     const agencies = all(`SELECT a.name as agency, r.agency_id IS NULL as direct, r.rules_json as rules FROM affiliation_supplier_rules r LEFT JOIN agencies a ON a.id = r.agency_id
       WHERE r.supplier_id = ? ORDER BY r.id`, Number(id)).map(parsed);
-    const zones = all(`SELECT a.name as agency, t.direct, ${columns(ZONE, 't')} FROM territorial_rules t LEFT JOIN agencies a ON a.id = t.agency_id WHERE t.supplier_slug = ? ORDER BY t.id`, String(s.slug));
+    const zones = all(`SELECT a.name as agency, t.direct, ${columns(ZONE, 't')} FROM territorial_rules t LEFT JOIN agencies a ON a.id = t.agency_id
+      WHERE t.supplier_slug = ? AND (t.module_id IS NULL OR t.module_id = ?) ORDER BY t.id`, String(s.slug), moduleId);
     counts.agencyRules += agencies.length;
     counts.zones += zones.length;
     const logos = packLogos(String(s.slug));
     counts.logos += logos.filter((l) => l.data !== null).length;
-    return { ...parsed(s), module: own ? { ...parsed(own), hand: JSON.parse(String(own.hand)) } : null, agencies, zones, logos };
+    return { ...parsed(s), module: own ? parsed(own) : null, agencies, zones, logos };
   });
   return { counts, data: { suppliers: list }, files: [], missing: 0, unreadable: 0 };
 }

@@ -31,7 +31,7 @@ export function moduleData(dir, admin) {
     const file = (base, p) => (p ? sha(fs.readFileSync(path.resolve(at(dir, base), p))) : null);
     return {
       suppliers: q("SELECT slug, name, rules_json AS r, notes, priority_rank, is_active_mandate, module_id FROM suppliers ORDER BY slug").map((s) => ({ ...s, r: Object.entries(JSON.parse(s.r)).sort(([a], [b]) => (a < b ? -1 : 1)) })),
-      hand: q('SELECT s.slug, m.module_id, m.hand_json FROM supplier_module_rules m JOIN suppliers s ON s.id = m.supplier_id ORDER BY s.slug'),
+      hand: q('SELECT s.slug, m.module_id, m.rules_json FROM supplier_module_rules m JOIN suppliers s ON s.id = m.supplier_id ORDER BY s.slug, m.module_id'),
       agencyRules: q('SELECT s.slug, a.name, r.rules_json FROM affiliation_supplier_rules r JOIN suppliers s ON s.id = r.supplier_id LEFT JOIN agencies a ON a.id = r.agency_id ORDER BY s.slug, a.name'),
       zones: q('SELECT z.supplier_slug, a.name, z.direct, z.rule_kind, z.comune_display, z.provincia FROM territorial_rules z LEFT JOIN agencies a ON a.id = z.agency_id ORDER BY z.comune_display'),
       logos: q('SELECT slug, origin, source, version, data IS NULL AS removed FROM supplier_logos ORDER BY slug, origin'),

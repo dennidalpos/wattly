@@ -435,7 +435,7 @@ describe('database', () => {
     assert.deepEqual(checkSchema(), []);
     assert.deepEqual(rows(), before);
     assert.equal(sqlite.prepare('SELECT COUNT(*) as c FROM supplier_module_rules').get()!.c, 0, 'l\'origine si scrive quando un modulo si accende');
-    sqlite.prepare("INSERT INTO supplier_module_rules VALUES ((SELECT id FROM suppliers WHERE slug = 'sedici'), 'prova', '{}', '{}', 'x')").run();
+    sqlite.prepare("INSERT INTO supplier_module_rules VALUES ((SELECT id FROM suppliers WHERE slug = 'sedici'), 'prova', '{}', 'x')").run();
     sqlite.exec("DELETE FROM suppliers WHERE slug = 'sedici'");
     assert.equal(sqlite.prepare('SELECT COUNT(*) as c FROM supplier_module_rules').get()!.c, 0, 'fornitore eliminato: via anche la sua origine');
   });
@@ -568,7 +568,7 @@ describe('database', () => {
         (929, 'Con righe lette', 928, 'x', 'x'), (930, 'Con portale', 929, 'x', 'x'), (931, 'Senza', NULL, 'x', 'x');
       INSERT INTO portal_contracts (portal_id, user_id, line_key, first_seen_at, last_seen_at) VALUES (928, ${user}, 'riga-26', 'x', 'x');
       INSERT INTO suppliers (id, slug, name, rules_json, updated_at) VALUES (926, 'del-modulo-26', 'DEL MODULO', '{}', 'x'), (927, 'a-mano-26', 'A MANO', '{}', 'x');
-      INSERT INTO supplier_module_rules VALUES (926, 'm-prova', '{}', '{}', 'x');
+      INSERT INTO supplier_module_rules VALUES (926, 'm-prova', '{}', 'x');
       INSERT INTO users (id, username, password_hash, full_name, role, created_at) VALUES (926, 'uno-26', 'x', 'Uno', 'agent', 'x'), (927, 'due-26', 'x', 'Due', 'agent', 'x'), (928, 'tre-26', 'x', 'Tre', 'agent', 'x'), (929, 'capo-26', 'x', 'Capo', 'admin', 'x'), (930, 'ufficio-26', 'x', 'Ufficio', 'backoffice', 'x');
       INSERT INTO user_preferences (user_id, pref_key, value_json, updated_at) VALUES (926, 'ui.startPage', '"/da-sanare"', 'x'), (927, 'ui.startPage', '"/pratiche/scadenze"', 'x'), (928, 'ui.startPage', '"/pratiche/contratti"', 'x'),
         (926, 'filter.prova', '"/da-sanare"', 'x');
@@ -604,6 +604,35 @@ describe('database', () => {
     for (const t of tables) assert.deepEqual(after.get(t), before.get(t)!.map(expected[t] ?? ((r) => r)), t);
     sqlite.exec(`DELETE FROM portal_contracts WHERE portal_id = 928; DELETE FROM agent_mandates WHERE id IN (926, 927, 928); DELETE FROM agencies WHERE id BETWEEN 926 AND 931; DELETE FROM portals WHERE id BETWEEN 926 AND 930;
       DELETE FROM suppliers WHERE id IN (926, 927); DELETE FROM users WHERE id BETWEEN 926 AND 930; DELETE FROM modules WHERE id = 'm-prova'`);
+  });
+  test('migrazione 28: le regole del modulo lasciano il fornitore e vanno alle sue agenzie, con le voci cambiate a mano e le zone', async () => {
+    const { applyVersionedMigrations, checkSchema } = await import('../src/db/versions.js');
+    const { sqlite } = await import('../src/db/connection.js');
+    const { rulesLevel, zoneCondition } = await import('../src/services/suppliers/affiliations.js');
+    sqlite.exec(`DROP TABLE supplier_module_rules; ALTER TABLE territorial_rules DROP COLUMN module_id; DELETE FROM db_version WHERE version >= 28;
+      CREATE TABLE supplier_module_rules (supplier_id INTEGER PRIMARY KEY REFERENCES suppliers(id) ON DELETE CASCADE, module_id TEXT NOT NULL, rules_json TEXT NOT NULL, hand_json TEXT NOT NULL, updated_at TEXT NOT NULL);
+      INSERT INTO portals (id, slug, name, base_url, adapter, module_id, created_at, updated_at) VALUES (928, 'p-28', 'Portale', 'https://p.example.com', 'p-28', 'con-portale', 'x', 'x');
+      INSERT INTO agencies (id, name, portal_id, created_at, updated_at) VALUES (928, 'Con modulo', 928, 'x', 'x'), (929, 'Senza modulo', NULL, 'x', 'x');
+      INSERT INTO suppliers (id, slug, name, rules_json, updated_at) VALUES
+        (928, 'agenzia-28', 'A', '{"slug":"agenzia-28","name":"A","maxAgeYears":70,"maxBusinessKwh":3,"requireVisuraForBusiness":true,"sources":[]}', 'x'),
+        (929, 'tutti-28', 'T', '{"slug":"tutti-28","name":"T","maxAgeYears":75}', 'x'), (930, 'mano-28', 'M', '{"slug":"mano-28","name":"M","maxAgeYears":60}', 'x');
+      INSERT INTO supplier_module_rules VALUES (928, 'con-portale', '{"maxAgeYears":80,"maxBusinessKwh":3,"requireColorId":true,"sources":[]}', '{"maxAgeYears":70,"requireColorId":null,"requireVisuraForBusiness":true}', 'x'),
+        (929, 'senza-portale', '{"maxAgeYears":80,"requireColorId":true}', '{"maxAgeYears":75,"requireColorId":null}', 'x');
+      INSERT INTO affiliation_supplier_rules (agency_id, supplier_id, rules_json, updated_at) VALUES (928, 928, '{"requireVisuraForBusiness":null}', 'x'), (929, 928, '{"maxAgeYears":65}', 'x');
+      INSERT INTO territorial_rules (supplier_slug, rule_kind, updated_at) VALUES ('agenzia-28', 'ZONA', 'x'), ('tutti-28', 'ZONA', 'x')`);
+    applyVersionedMigrations();
+    assert.deepEqual(checkSchema(), []);
+    const written = (id: number) => JSON.parse(String(sqlite.prepare('SELECT rules_json as r FROM suppliers WHERE id = ?').get(id)!.r));
+    assert.deepEqual(written(928), { slug: 'agenzia-28', name: 'A' }, 'il livello del fornitore è vuoto, da compilare');
+    assert.deepEqual(written(930), { slug: 'mano-28', name: 'M', maxAgeYears: 60 }, 'scritto a mano: resta com\'è');
+    const seen = (id: number, key?: string) => { const r = rulesLevel(id, key).rules; return [r.maxAgeYears, r.maxBusinessKwh, r.requireColorId, r.requireVisuraForBusiness]; };
+    assert.deepEqual(seen(928, 'a:928'), [70, 3, undefined, undefined], 'per la sua agenzia le stesse regole di prima, e la voce fissata per lei vince');
+    assert.deepEqual(seen(928, 'a:929'), [65, undefined, undefined, undefined], 'le altre agenzie tengono solo le loro');
+    assert.deepEqual(seen(928, 'diretti'), [undefined, undefined, undefined, undefined]);
+    assert.deepEqual([seen(929), seen(929, 'a:929')], [[75, undefined, undefined, undefined], [75, undefined, undefined, undefined]], 'un modulo senza portale vale per tutti, come prima');
+    const zones = (slug: string, key: string) => sqlite.prepare(`SELECT COUNT(*) as c FROM territorial_rules WHERE supplier_slug = ? AND rule_kind = 'ZONA' AND ${zoneCondition('ZONA', key)}`).get(slug)!.c;
+    assert.deepEqual([zones('agenzia-28', 'a:928'), zones('agenzia-28', 'a:929'), zones('tutti-28', 'a:929')], [1, 0, 1]);
+    sqlite.exec("DELETE FROM territorial_rules WHERE supplier_slug LIKE '%-28'; DELETE FROM suppliers WHERE id IN (928, 929, 930); DELETE FROM agencies WHERE id IN (928, 929); DELETE FROM portals WHERE id = 928");
   });
   test('migrazione 20: righe del portale da controllare, nessuna tra quelle già lette', async () => {
     const { applyVersionedMigrations, checkSchema } = await import('../src/db/versions.js');
@@ -916,10 +945,10 @@ describe('fonti delle regole dei fornitori', () => {
     const rules = { sources: [{ file: 'Vademecum Alfa.pdf', docDate: '2026-03-01', readAt: '2026-04-10' }] };
     const id = add('Vademecum Alfa.pdf', 'VADEMECUM', '2026-03-01');
     add('CTE Alfa.pdf', 'CTE', '2026-06-01');
-    assert.deepEqual(ruleSourcesInfo('alfa', rules), { items: [{ ...rules.sources[0], documentId: id, removedDate: null }], newer: null, withdrawnZones: [] }, 'una CTE nuova non cambia le regole');
+    assert.deepEqual(ruleSourcesInfo('alfa', rules, []), { items: [{ ...rules.sources[0], documentId: id, removedDate: null }], newer: null, withdrawnZones: [] }, 'una CTE nuova non cambia le regole');
     const id2 = add('Vademecum Alfa 2.pdf', 'VADEMECUM', '2026-05-02');
-    assert.deepEqual(ruleSourcesInfo('alfa', rules).newer, { documentId: id2, file: 'Vademecum Alfa 2.pdf', date: '2026-05-02' });
-    assert.deepEqual(ruleSourcesInfo('alfa', {}), { items: [], newer: null, withdrawnZones: [] }, 'senza fonte registrata');
+    assert.deepEqual(ruleSourcesInfo('alfa', rules, []).newer, { documentId: id2, file: 'Vademecum Alfa 2.pdf', date: '2026-05-02' });
+    assert.deepEqual(ruleSourcesInfo('alfa', {}, []), { items: [], newer: null, withdrawnZones: [] }, 'senza fonte registrata');
   });
   test('documento ritirato: la fonte si apre ancora, le tabelle delle zone restano e sono da ricontrollare', async () => {
     const { ruleSourcesInfo, territorialSources } = await import('../src/services/suppliers/supplier-info.js');
@@ -931,11 +960,11 @@ describe('fonti delle regole dei fornitori', () => {
     const source = add('Vademecum Beta.pdf', '2026-05-03T12:00:00.000Z');
     const rules = { sources: [{ file: 'Vademecum Beta.pdf', docDate: '2026-03-01', readAt: '2026-04-10' }] };
     const withdrawn = [{ documentId: zones, file: 'Zone Beta.xlsx', date: '2026-05-02' }];
-    assert.deepEqual(ruleSourcesInfo('beta', rules), { items: [{ ...rules.sources[0], documentId: source, removedDate: '2026-05-03' }], newer: null, withdrawnZones: withdrawn });
-    assert.deepEqual(ruleSourcesInfo('beta', {}).withdrawnZones, withdrawn, 'anche senza una fonte scritta nelle regole');
+    assert.deepEqual(ruleSourcesInfo('beta', rules, territorialSources()('beta')), { items: [{ ...rules.sources[0], documentId: source, removedDate: '2026-05-03' }], newer: null, withdrawnZones: withdrawn });
+    assert.deepEqual(ruleSourcesInfo('beta', {}, territorialSources()('beta')).withdrawnZones, withdrawn, 'anche senza una fonte scritta nelle regole');
     assert.equal(territorialSources()('beta').length, 1, 'le tabelle valgono ancora');
     add('Zone Beta.xlsx', null, '2026-06-01');
-    assert.deepEqual(ruleSourcesInfo('beta', rules).withdrawnZones, [], 'ripubblicato: niente da ricontrollare');
+    assert.deepEqual(ruleSourcesInfo('beta', rules, territorialSources()('beta')).withdrawnZones, [], 'ripubblicato: niente da ricontrollare');
     assert.equal(territorialSources()('beta')[0].date, '2026-06-01');
   });
   test('stato del mandato in base alle date', async () => {
@@ -971,19 +1000,18 @@ describe('moduli', () => {
   test('regole mai scritte di un fornitore aggiunto a mano: prende quelle del modulo; con una voce toccata restano', async () => {
     const { applyModuleRules } = await import('../src/services/suppliers/module-rules.js');
     const { defaultSupplierRules } = await import('../src/services/suppliers/mandates.js');
+    const { rulesLevel } = await import('../src/services/suppliers/affiliations.js');
     turnedOn('sano');
     const add = (slug: string, change: object) => sqlite.prepare("INSERT INTO suppliers (slug, name, category, priority_rank, is_active_mandate, rules_json, notes, updated_at) VALUES (?, 'Mio', 'MANDATE_ACTIVE', 99, 1, ?, 'Nota', 'x')")
       .run(slug, JSON.stringify({ ...defaultSupplierRules(slug, 'Mio'), ...change }));
     add('mod-vuoto', {});
     add('mod-toccato', { allowedProfiles: ['PRIVATE', 'BUSINESS'] });
     applyModuleRules([module('sano', { suppliers: ['mod-vuoto', 'mod-toccato'].map((slug) => ({ slug, name: 'X', rules })) })]);
-    const read = (slug: string) => {
-      const r = sqlite.prepare('SELECT s.name, s.rules_json as rules, o.hand_json as hand FROM suppliers s JOIN supplier_module_rules o ON o.supplier_id = s.id WHERE slug = ?').get(slug) as { name: string; rules: string; hand: string };
-      return { name: r.name, rules: JSON.parse(r.rules), hand: Object.keys(JSON.parse(r.hand)).sort() };
-    };
-    assert.deepEqual(read('mod-vuoto'), { name: 'Mio', hand: [], rules: { ...rules, slug: 'mod-vuoto', name: 'Mio', priorityRank: 99, isActiveMandate: true } });
-    const touched = read('mod-toccato');
-    assert.deepEqual([touched.rules.allowedProfiles, touched.hand], [['PRIVATE', 'BUSINESS'], ['allowVolturaGasWithBonusSociale', 'allowedOperations', 'allowedProfiles', 'borderlineNotes', 'maxAgeYears']], 'nel dubbio è una scelta a mano');
+    const level = (slug: string) => { const { id, rules: saved } = sqlite.prepare('SELECT id, rules_json as rules FROM suppliers WHERE slug = ?').get(slug) as { id: number; rules: string }; return { saved, now: rulesLevel(id).rules }; };
+    assert.deepEqual(level('mod-vuoto').now, { ...rules, slug: 'mod-vuoto', name: 'Mio', priorityRank: 99, isActiveMandate: true });
+    const touched = level('mod-toccato');
+    assert.deepEqual([touched.now.allowedProfiles, touched.now.maxAgeYears], [['PRIVATE', 'BUSINESS'], 80], 'la voce scritta resta, le altre arrivano dal modulo');
+    assert.ok(!('maxAgeYears' in JSON.parse(touched.saved)), 'sul fornitore resta scritto solo ciò che è a mano');
     clean();
   });
 
@@ -1000,7 +1028,7 @@ describe('moduli', () => {
     // Il catalogo delle prime versioni dava una priorità, quello dopo una categoria: non sempre aveva i documenti delle regole
     sqlite.exec("UPDATE suppliers SET priority_rank = 10 WHERE slug = 'mod-primo'; UPDATE suppliers SET category = 'MANDATE_TO_CONFIGURE' WHERE slug = 'mod-seme'");
     const suppliers = ['mod-catalogo', 'mod-mano', 'mod-nuovo', 'mod-primo', 'mod-seme'].map((slug) => ({ slug, name: 'X', rules }));
-    const owners = () => sqlite.prepare("SELECT s.module_id as m, o.module_id as r FROM suppliers s LEFT JOIN supplier_module_rules o ON o.supplier_id = s.id WHERE slug LIKE 'mod-%' ORDER BY slug").all().map((x) => [x.m, x.r]);
+    const owners = () => sqlite.prepare("SELECT s.module_id as m, (SELECT GROUP_CONCAT(module_id, ' ') FROM supplier_module_rules o WHERE o.supplier_id = s.id) as r FROM suppliers s WHERE slug LIKE 'mod-%' ORDER BY slug").all().map((x) => [x.m, x.r]);
     applyModuleRules([module('primo', { suppliers })]);
     assert.deepEqual(owners(), [['primo', 'primo'], [null, 'primo'], ['primo', 'primo'], ['primo', 'primo'], ['primo', 'primo']]);
     // Al secondo avvio le regole di quello inserito a mano hanno le parti del modulo: resta comunque dell'utente
@@ -1008,7 +1036,7 @@ describe('moduli', () => {
     assert.deepEqual(owners(), [['primo', 'primo'], [null, 'primo'], ['primo', 'primo'], ['primo', 'primo'], ['primo', 'primo']]);
     sqlite.exec("UPDATE modules SET enabled = 0 WHERE id = 'primo'");
     applyModuleRules([module('secondo', { suppliers })]);
-    assert.deepEqual(owners(), [['secondo', 'secondo'], [null, 'secondo'], ['secondo', 'secondo'], ['secondo', 'secondo'], ['secondo', 'secondo']]);
+    assert.deepEqual(owners(), [['secondo', 'primo secondo'], [null, 'primo secondo'], ['secondo', 'primo secondo'], ['secondo', 'primo secondo'], ['secondo', 'primo secondo']]);
     clean();
   });
 

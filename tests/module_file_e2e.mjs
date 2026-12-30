@@ -182,7 +182,7 @@ try {
     if (groups[0] === 'regole') {
       check(same(json(files, 'regole.json').suppliers[0].logos, [{ origin: 'PORTALE', source: null, data: null }, { origin: 'MANUALE', source: null, data: Buffer.from('logo-del-fornitore').toString('base64') }]), 'regole: i loghi del fornitore, e il segno di quello del portale tolto a mano');
       const s = json(files, 'regole.json').suppliers[0];
-      check(s.module?.module_id === 'lettore' && same(s.agencies.map((a) => [a.agency, a.direct]), [[null, 1], ['Agenzia Inventata', 0]]) && s.zones[0].direct === 0 && s.rules.maxAgeYears === 80, 'regole: del modulo, dei fornitori diretti, delle agenzie per nome e zone', JSON.stringify(s));
+      check(s.module?.module_id === 'lettore' && same(s.agencies.map((a) => [a.agency, a.direct]), [[null, 1], ['Agenzia Inventata', 0]]) && s.zones[0].direct === 0 && s.module.rules.maxAgeYears === 80 && !('maxAgeYears' in s.rules), 'regole: del modulo, dei fornitori diretti, delle agenzie per nome e zone', JSON.stringify(s));
     }
     if (groups[0] === 'pratiche') {
       const rows = json(files, 'pratiche.json').rows;

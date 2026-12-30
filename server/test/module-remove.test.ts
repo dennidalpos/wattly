@@ -61,7 +61,7 @@ test('un fornitore usato resta e diventa dell\'utente, con regole, zone e docume
   for (const slug of ['pratica', 'nessuno']) {
     add('territorial_rules', { supplier_slug: slug });
     add('affiliation_supplier_rules', { supplier_id: ids.get(slug)!, agency_id: null });
-    add('supplier_module_rules', { supplier_id: ids.get(slug)!, module_id: 'uno', rules_json: '{}', hand_json: '{}' });
+    add('supplier_module_rules', { supplier_id: ids.get(slug)!, module_id: 'uno', rules_json: '{}' });
     add('modulistica_items', { supplier_slug: slug, file_name: `${slug}.pdf`, local_path: `a/${slug}.pdf` });
     add('supplier_logos', { slug, origin: 'MANUALE' });
     put(at('modulistica', 'a', `${slug}.pdf`));
@@ -69,8 +69,8 @@ test('un fornitore usato resta e diventa dell\'utente, con regole, zone e docume
   put(at('uploads', 'fornitori', 'visura.pdf'), 'anagrafica');
   add('record_files', { supplier_id: unused, stored_path: 'fornitori/visura.pdf' });
   // Dell'utente, ma con le regole del modulo; di un altro modulo; inserito a mano
-  add('supplier_module_rules', { supplier_id: supplier('mio', { module_id: null }), module_id: 'uno', rules_json: '{}', hand_json: '{}' });
-  add('supplier_module_rules', { supplier_id: supplier('altrui', { module_id: 'due' }), module_id: 'due', rules_json: '{}', hand_json: '{}' });
+  add('supplier_module_rules', { supplier_id: supplier('mio', { module_id: null }), module_id: 'uno', rules_json: '{}' });
+  add('supplier_module_rules', { supplier_id: supplier('altrui', { module_id: 'due' }), module_id: 'due', rules_json: '{}' });
   const rules = () => rows("SELECT slug, rules_json FROM suppliers WHERE slug <> 'nessuno' ORDER BY slug");
   const kept = rules();
   const others = () => ['clients', 'contracts', 'agencies', 'agent_mandates', 'mandate_codes', 'mandate_plans', 'mandate_levels'].map((t) => rows(`SELECT * FROM ${t}`));

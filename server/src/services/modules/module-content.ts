@@ -2,6 +2,7 @@
  * Che cosa dicono i gruppi di un file da importare (la forma è in module-export.ts), controllato: tipi, lunghezze e quantità. Di ogni voce passano
  * solo i campi conosciuti, copiati uno per uno in un oggetto nuovo: una chiave come `__proto__` non arriva da nessuna parte.
  */
+import { defaultSupplierRules } from '../suppliers/mandates.js';
 import { z } from 'zod';
 import { HttpError } from '../../middleware/auth.js';
 import { ID_RE, SUPPLIER_SLUG_RE, wrongRule } from '../../plugins/loader.js';
@@ -48,6 +49,11 @@ function fullRules(slug: string, raw: Rules): Rules {
   }
   return out;
 }
+/** Regole scritte sul fornitore: anche nessuna, e allora clienti e operazioni non ci sono. */
+function supplierRules(slug: string, raw: Rules): Rules {
+  const out = fullRules(slug, { ...defaultSupplierRules('', ''), ...raw });
+  return Object.fromEntries(Object.entries(out).filter(([k]) => Object.hasOwn(raw, k)));
+}
 /** Solo alcune voci: quelle cambiate a mano o fissate per un'agenzia. Null = voce vuota. */
 function someRules(slug: string, raw: Rules): RuleDifferences {
   const out: RuleDifferences = {};
@@ -69,7 +75,8 @@ const logo = z.object({
 
 const supplier = z.object({
   slug: z.string().max(100).regex(SUPPLIER_SLUG_RE), name: named(200), category: text(40), priority_rank: z.number().int().min(0).max(100_000), is_active_mandate: flag, notes: some(20_000), rules,
-  module: z.object({ module_id: text(40), rules, hand: rules }).nullable(),
+  // `hand` = voci cambiate a mano, nei file fatti quando le regole del modulo erano scritte sul fornitore: allora `rules` è una copia di quelle in vigore
+  module: z.object({ module_id: text(40), rules, hand: rules.optional() }).nullable(),
   agencies: z.array(z.object({ agency: some(200), direct: flag, rules })).max(5000),
   zones: z.array(z.object({
     agency: some(200), direct: flag, rule_kind: named(40), comune_norm: some(200), comune_display: some(200), provincia: some(100), regione: some(100), cap: some(20), belfiore: some(20), remi_code: some(60),
@@ -77,8 +84,8 @@ const supplier = z.object({
   })).max(200_000),
   logos: z.array(logo).max(LOGO_ORIGINS.length).refine((list) => new Set(list.map((l) => l.origin)).size === list.length).default([])
 }).transform((s) => ({
-  ...s, rules: fullRules(s.slug, s.rules), agencies: s.agencies.map((a) => ({ ...a, rules: someRules(s.slug, a.rules) })),
-  module: s.module && { module_id: s.module.module_id, rules: fullRules(s.slug, s.module.rules), hand: someRules(s.slug, s.module.hand) }
+  ...s, rules: s.module?.hand ? {} : supplierRules(s.slug, s.rules), agencies: s.agencies.map((a) => ({ ...a, rules: someRules(s.slug, a.rules) })),
+  module: s.module && { module_id: s.module.module_id, rules: fullRules(s.slug, s.module.rules), hand: someRules(s.slug, s.module.hand ?? {}) }
 }));
 
 // ---- Documenti, impostazioni, righe lette, accesso ----

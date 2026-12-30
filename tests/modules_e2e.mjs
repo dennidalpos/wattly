@@ -73,6 +73,14 @@ const modulesOf = async (s) => (await s.call('GET', '/api/modules')).body;
 const find = (list, id) => list.modules.find((m) => m.id === id);
 const turn = (s, id, enabled) => s.call('PUT', `/api/modules/${id}`, { enabled });
 const suppliersOf = async (s) => new Map((await s.call('GET', '/api/suppliers')).body.suppliers.map((x) => [x.slug, x]));
+/** Il livello dell'agenzia di un modulo per un fornitore: regole che valgono, origine, versione. Senza agenzie, quello del fornitore. */
+const levelOf = (s, moduleId) => {
+  const a = s.affiliations.find((x) => x.rulesOrigin?.moduleId === moduleId);
+  if (!a) return s;
+  const rules = { ...a.base, ...a.differences };
+  for (const k of Object.keys(rules)) if (rules[k] === null) delete rules[k];
+  return { ...a, rules };
+};
 
 /** Due moduli insieme, poi cambi a mano, aggiornamento, spegnimento, tutto spento. */
 async function together() {
@@ -114,15 +122,24 @@ async function together() {
 
     // Fornitori e origine delle regole
     let s = await suppliersOf(A);
-    const alfa = s.get('alfa');
-    check(same([...s.keys()].sort((x, y) => x.localeCompare(y)), ['alfa', 'beta', 'comune', 'tolto', 'unito']) && s.get('beta').rules.maxAgeYears === 75 && !('inventata' in s.get('beta').rules) && s.get('beta').rules.isActiveMandate === false, 'fornitori dei due moduli insieme, senza le voci che Wattly non conosce');
-    check(alfa.name === 'Alfa Mia' && alfa.notes === 'Nota mia' && alfa.rules.maxAgeYears === 70 && alfa.rules.maxBillAgeMonths === 2 && same(alfa.rulesOrigin.changed, { maxAgeYears: 80, maxBillAgeMonths: null }) && alfa.rules.sources[0].docDate === '2025-05-05',
+    const alfa = levelOf(s.get('alfa'), 'uno');
+    check(same([...s.keys()].sort((x, y) => x.localeCompare(y)), ['alfa', 'beta', 'comune', 'tolto', 'unito']) && levelOf(s.get('beta'), 'due').rules.maxAgeYears === 75 && !('inventata' in levelOf(s.get('beta'), 'due').rules) && s.get('beta').rules.isActiveMandate === false, 'fornitori dei due moduli insieme, senza le voci che Wattly non conosce');
+    check(s.get('alfa').name === 'Alfa Mia' && s.get('alfa').notes === 'Nota mia' && alfa.rules.maxAgeYears === 70 && alfa.rules.maxBillAgeMonths === 2 && same(alfa.rulesOrigin.changed, { maxAgeYears: 80, maxBillAgeMonths: null }) && alfa.rules.sources[0].docDate === '2026-01-01',
       'regole già in archivio: le diverse sono cambiate a mano e restano, le uguali sono del modulo', JSON.stringify([alfa.rules, alfa.rulesOrigin]));
+    check(levelOf(s.get('comune'), 'uno').rules.maxAgeYears === 81 && s.get('comune').rulesOrigin.moduleId === 'uno', 'moduli senza agenzia: le regole valgono per tutti, del primo acceso', JSON.stringify(s.get('comune').rulesOrigin));
+    // Da qui ogni portale ha la sua agenzia: le regole di un modulo valgono solo per lei
+    const readers = (await A.call('GET', '/api/portal/admin/portals')).body.portals;
+    for (const [name, adapter] of [['Portale Uno', 'finto-uno'], ['Portale Due', 'finto-due']]) {
+      const made = await A.call('POST', '/api/mandates/agencies', { name, portalId: readers.find((p) => p.adapter === adapter)?.id });
+      check(made.status < 300, `agenzia collegata al portale di ${adapter}`, JSON.stringify(made.body));
+    }
+    s = await suppliersOf(A);
     const shared = s.get('comune');
-    check(shared.rules.maxAgeYears === 81 && shared.rulesOrigin.moduleId === 'uno' && same(shared.rulesOrigin.alsoIn, ['Modulo due']) && !shared.rules.requireColorId, 'fornitore in due moduli: valgono le regole del primo acceso, e si dice', JSON.stringify(shared.rulesOrigin));
+    const both = ['uno', 'due'].map((id) => levelOf(shared, id));
+    check(same(both.map((x) => [x.rules.maxAgeYears, Boolean(x.rules.requireColorId)]), [[81, false], [60, true]]) && both[0].key !== both[1].key && !shared.hasRules, 'fornitore in due moduli: ogni agenzia segue il suo, e il fornitore resta da compilare', JSON.stringify(shared.affiliations));
     const G2 = session(srv.base, 'Agente/1.0');
     await G2.login('agente', 'AgenteProva2028');
-    check((await suppliersOf(G2)).get('alfa').rulesOrigin === null, 'l\'origine delle regole si dice solo a chi le gestisce');
+    check((await suppliersOf(G2)).get('alfa').affiliations.every((a) => a.rulesOrigin === null), 'l\'origine delle regole si dice solo a chi le gestisce');
 
     // PDA, bollette e zone
     const templates = (await A.call('GET', '/api/pda/templates')).body.templates;
@@ -197,18 +214,24 @@ async function together() {
     fs.rmSync(outsideDir, { recursive: true, force: true });
 
     // Voci cambiate a mano e ritorno al valore del modulo, una per volta
-    const save = async (slug, body) => { const x = (await suppliersOf(A)).get(slug); return A.call('PUT', `/api/suppliers/${x.id}`, { rulesVersion: x.rulesVersion, ...body }); };
-    const edit = async (slug, change) => save(slug, { rules: { ...(await suppliersOf(A)).get(slug).rules, ...change } });
+    const of = { alfa: 'uno', beta: 'due' };
+    const level = async (slug) => levelOf((await suppliersOf(A)).get(slug), of[slug]);
+    const save = async (slug, change, back = []) => {
+      const [x, l] = [(await suppliersOf(A)).get(slug), await level(slug)];
+      return A.call('PUT', `/api/suppliers/${x.id}/affiliations/${l.key}`, { rulesVersion: l.rulesVersion, rules: Object.fromEntries(Object.entries({ ...l.differences, ...change }).filter(([k]) => !back.includes(k))) });
+    };
+    const edit = save;
     await edit('beta', { maxAgeYears: 66, requireStampForBusiness: null });
-    let beta = (await suppliersOf(A)).get('beta');
+    let beta = await level('beta');
+    await edit('alfa', { maxAgeYears: 70, maxBillAgeMonths: 4 });
     check(same(beta.rulesOrigin.changed, { maxAgeYears: 75, requireStampForBusiness: true }) && beta.rules.maxAgeYears === 66 && !beta.rules.requireStampForBusiness, 'voci cambiate dalla pagina: segnate, con il valore del modulo', JSON.stringify(beta.rulesOrigin));
     await edit('beta', { maxAgeYears: 75 });
-    check(same(Object.keys((await suppliersOf(A)).get('beta').rulesOrigin.changed), ['requireStampForBusiness']), 'riscritta uguale al modulo: torna del modulo');
+    check(same(Object.keys((await level('beta')).rulesOrigin.changed), ['requireStampForBusiness']), 'riscritta uguale al modulo: torna del modulo');
     await edit('beta', { maxAgeYears: 66 });
-    const old = await A.call('PUT', `/api/suppliers/${beta.id}`, { rulesVersion: 'vecchia', fromModule: ['maxAgeYears'] });
-    await save('alfa', { fromModule: ['maxBillAgeMonths'] });
+    const old = await A.call('PUT', `/api/suppliers/${(await suppliersOf(A)).get('beta').id}/affiliations/${beta.key}`, { rulesVersion: 'vecchia', rules: {} });
+    await save('alfa', {}, ['maxBillAgeMonths']);
     s = await suppliersOf(A);
-    check(old.status === 409 && s.get('beta').rules.maxAgeYears === 66 && s.get('alfa').rules.maxBillAgeMonths === undefined && same(s.get('alfa').rulesOrigin.changed, { maxAgeYears: 80 }), 'ritorno al modulo: solo la voce chiesta, mai su regole cambiate intanto', JSON.stringify([old.status, s.get('alfa').rulesOrigin]));
+    check(old.status === 409 && levelOf(s.get('beta'), 'due').rules.maxAgeYears === 66 && levelOf(s.get('alfa'), 'uno').rules.maxBillAgeMonths === 2 && same(levelOf(s.get('alfa'), 'uno').rulesOrigin.changed, { maxAgeYears: 80 }), 'modifica tolta: solo la voce chiesta, che torna al livello sotto, mai su regole cambiate intanto', JSON.stringify([old.status, s.get('alfa')]));
     check((await A.call('DELETE', `/api/suppliers/${s.get('tolto').id}`)).status === 200, 'fornitore di un modulo eliminato');
     check((await A.call('POST', `/api/suppliers/${s.get('unito').id}/merge-into/${s.get('beta').id}`)).status === 200, 'fornitore di un modulo unito a un altro');
 
@@ -227,13 +250,18 @@ async function together() {
     A = await restart();
     list = await modulesOf(A);
     s = await suppliersOf(A);
-    beta = s.get('beta');
+    beta = levelOf(s.get('beta'), 'due');
     check(find(list, 'due').active && !find(list, 'due').runningVersion && !find(list, 'uno').active && find(list, 'uno').contents.pda === 1, 'dopo il riavvio: uno spento, due aggiornato e ancora acceso');
     check(beta.rules.maxAgeYears === 66 && !beta.rules.requireStampForBusiness && beta.rules.maxBillAgeMonths === 6 && beta.rules.requireColorId === true && same(beta.rulesOrigin.changed, { maxAgeYears: 77, requireStampForBusiness: true }) && beta.rules.sources[0].docDate === '2026-06-06',
       'modulo aggiornato: le voci a mano restano, le altre lo seguono', JSON.stringify([beta.rules, beta.rulesOrigin]));
-    const inDb = (slug) => sql(DATA, (db) => JSON.parse(db.prepare('SELECT rules_json AS r FROM suppliers WHERE slug = ?').get(slug).r));
+    /** Regole scritte a mano sull'agenzia del modulo, e quelle che il modulo ha lasciato nel database */
+    const inDb = (slug) => sql(DATA, (db) => {
+      const row = (q) => JSON.parse(db.prepare(q).get(slug).r);
+      return { ...row(`SELECT r.rules_json AS r FROM supplier_module_rules r JOIN suppliers s ON s.id = r.supplier_id WHERE s.slug = ? AND r.module_id = '${of[slug]}'`),
+        ...row(`SELECT r.rules_json AS r FROM affiliation_supplier_rules r JOIN suppliers s ON s.id = r.supplier_id JOIN agencies a ON a.id = r.agency_id JOIN portals p ON p.id = a.portal_id WHERE s.slug = ? AND p.module_id = '${of[slug]}'`) };
+    });
     check(!s.has('alfa') && inDb('alfa').maxAgeYears === 70 && inDb('alfa').requireColorId === true, 'modulo spento: il suo fornitore non si vede, le regole restano salvate', JSON.stringify(inDb('alfa')));
-    check(s.get('comune').rulesOrigin.moduleId === 'due' && s.get('comune').rules.maxAgeYears === 60 && !s.has('tolto') && !s.has('unito'), 'fornitore in comune: passa al modulo rimasto acceso', JSON.stringify(s.get('comune').rulesOrigin));
+    check(levelOf(s.get('comune'), 'due').rulesOrigin?.state === 'ON' && levelOf(s.get('comune'), 'due').rules.maxAgeYears === 60 && !s.has('tolto') && !s.has('unito'), 'fornitore in comune: resta con il modulo acceso', JSON.stringify(s.get('comune').affiliations));
     z = await zones(A);
     check((await A.call('GET', '/api/pda/templates')).body.templates.length === 1 && z.warnings.length === 1 && await readBill('uno') !== 'Letto da uno', 'modulo spento: niente PDA, zone e bollette sue');
     const after = (await A.call('GET', '/api/portal')).body.portals.map((p) => p.id);
@@ -263,7 +291,7 @@ async function together() {
     list = await modulesOf(A);
     s = await suppliersOf(A);
     check(!s.has('tolto') && !s.has('unito') && !s.has('beta'), 'fornitori eliminati o uniti a un altro: non tornano nemmeno con il loro modulo di nuovo acceso');
-    check(find(list, 'due').reason === 'La cartella del modulo non c\'è più' && find(list, 'uno').active && s.get('comune').rulesOrigin.state === 'PROBLEM' && s.get('comune').rulesOrigin.moduleId === 'due' && s.get('alfa').rules.maxAgeYears === 70, 'cartella tolta: il motivo si vede, le regole restano', JSON.stringify([list, s.get('comune').rulesOrigin]));
+    check(find(list, 'due').reason === 'La cartella del modulo non c\'è più' && find(list, 'uno').active && levelOf(s.get('comune'), 'due').rulesOrigin?.state === 'PROBLEM' && levelOf(s.get('alfa'), 'uno').rules.maxAgeYears === 70, 'cartella tolta: il motivo si vede, le regole restano', JSON.stringify([list, s.get('comune').affiliations]));
     list = (await turn(A, 'due', false)).body;
     check(find(list, 'due').enabled === false && find(list, 'due').removable && !find(list, 'uno').removable, 'modulo senza cartella: si può spegnere e, finché restano i suoi dati, eliminare', JSON.stringify(list.modules));
   } finally { await srv.stop(); await removeData(DATA); }

@@ -8,15 +8,14 @@ import { SUPPLY_ADDRESS_COLUMNS, SUPPLY_ADDRESS_SQL, supplyAddressFromRow, suppl
 
 const DEFAULT_MANDATE_CHANNEL = 'Portale mandante';
 import { addMonthsIso } from '../../../shared/src/validators.js';
-import { withDifferences } from '../../../shared/src/supplier-rule-fields.js';
 import { evaluateSupplierRules, type SupplierRulesConfig } from '../../../shared/src/supplier-rules-engine.js';
 import { checkTerritorialSellability } from '../services/suppliers/territorial.js';
 import { contractFilter, contractOrigin, scopeOf } from '../services/clients/data-scope.js';
 import { CONTACT_COLUMNS } from '../services/clients/client-contact.js';
 import { assertSupplierVisible } from '../services/modules/module-scope.js';
-import { rulesFor, savedDifferences } from '../services/suppliers/affiliations.js';
+import { hasRules, rulesFor, rulesLevel } from '../services/suppliers/affiliations.js';
 import { getMandate, resolveContractMandate } from '../services/suppliers/mandates.js';
-import { endingMandates, endingRecordFiles, ruleSourcesInfo } from '../services/suppliers/supplier-info.js';
+import { endingMandates, endingRecordFiles, ruleSourcesInfo, territorialSources } from '../services/suppliers/supplier-info.js';
 import { reversedContracts } from '../services/contracts/commissions.js';
 import { findPlan } from '../services/contracts/mandate-plans.js';
 import { getSettings } from '../services/system/settings.js';
@@ -190,7 +189,7 @@ contractsRouter.post('/validate-rules', async (req, res, next) => {
     // Regole dell'affiliazione della pratica: il mandato si controlla come al salvataggio
     const mandate = resolveContractMandate(b.mandateId, agentId);
     const { rulesOf, note } = rulesFor({ user: req.user!, supplier: supRow, agentId, mandate: mandate && getMandate(mandate.id), asked: b.affiliation });
-    const rules = withDifferences(JSON.parse(supRow.rulesJson) as SupplierRulesConfig, (rulesOf.key && savedDifferences(supRow.id).get(rulesOf.key)) || {});
+    const rules = rulesLevel(supRow.id, rulesOf.key).rules as unknown as SupplierRulesConfig;
     const commodity = b.commodity || spObj?.commodity || 'LUCE';
     const billDate = b.latestBillDate || (clientId && rules.maxBillAgeMonths ? await latestBillDate(clientId, commodity, spObj?.id ?? null, rules.maxBillAgeMonths) : null);
     const report = evaluateSupplierRules({
@@ -229,10 +228,18 @@ contractsRouter.post('/validate-rules', async (req, res, next) => {
       report.status = report.blockers.length > 0 ? 'BLOCKED' : report.warnings.length > 0 ? 'WARNING' : 'OK';
     }
 
+    // Senza regole non si può dire che va bene: si dice che mancano
+    if (!hasRules(rules)) {
+      report.warnings.unshift({
+        severity: 'WARNING', code: 'NESSUNA_REGOLA', title: 'Nessuna regola registrata per questo fornitore',
+        detail: rulesOf.key ? 'Né il fornitore né l\'agenzia o il mandato scelti hanno regole: controlla sui documenti del fornitore.' : 'Il fornitore non ha regole sue: scegli l\'agenzia o il mandato, oppure controlla sui documenti del fornitore.'
+      });
+      if (report.status === 'OK') report.status = 'WARNING';
+    }
     // Solo un avviso: l'esito resta quello delle regole
     if (note) report.info.unshift(note);
 
-    res.json({ supplier: { id: supRow.id, name: supRow.name, slug: supRow.slug }, rulesOf, report, territorial: terr, sources: ruleSourcesInfo(supRow.slug, rules) });
+    res.json({ supplier: { id: supRow.id, name: supRow.name, slug: supRow.slug }, rulesOf, report, territorial: terr, sources: ruleSourcesInfo(supRow.slug, rules, territorialSources()(supRow.slug, rulesOf.key ?? undefined)) });
   } catch (err) {
     next(err);
   }

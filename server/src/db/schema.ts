@@ -376,14 +376,13 @@ export const modules = sqliteTable('modules', {
   error: text('error') // perché l'ha spento Wattly
 });
 
-/** Da quale modulo vengono le regole generali di un fornitore: i suoi valori e le voci cambiate a mano. Vedi services/suppliers/module-rules.ts */
+/** Regole che un modulo porta per un fornitore, con le loro fonti: valgono per le agenzie del suo portale. Vedi services/suppliers/affiliations.ts */
 export const supplierModuleRules = sqliteTable('supplier_module_rules', {
-  supplierId: integer('supplier_id').primaryKey().references(() => suppliers.id, { onDelete: 'cascade' }),
+  supplierId: integer('supplier_id').notNull().references(() => suppliers.id, { onDelete: 'cascade' }),
   moduleId: text('module_id').notNull(),
   rulesJson: text('rules_json').notNull(),
-  handJson: text('hand_json').notNull(),
   updatedAt: text('updated_at').notNull()
-});
+}, (t) => [primaryKey({ columns: [t.supplierId, t.moduleId] })]);
 
 export const pdfTemplateSettings = sqliteTable('pdf_template_settings', {
   id: integer('id').primaryKey(),
@@ -416,10 +415,12 @@ export const territorialRules = sqliteTable('territorial_rules', {
   /** Affiliazione per cui vale la riga: un'agenzia, i fornitori diretti (`direct`) o, senza nessuna delle due, tutte. */
   agencyId: integer('agency_id'),
   direct: integer('direct', { mode: 'boolean' }).notNull().default(false),
+  /** Modulo che le porta: valgono per le agenzie del suo portale */
+  moduleId: text('module_id'),
   updatedAt: text('updated_at').notNull()
 });
 
-/** Regole di un fornitore diverse da quelle generali (`suppliers.rules_json`) per un'agenzia o, senza agenzia, per i fornitori diretti. */
+/** Modifiche a mano alle regole di un fornitore, rispetto al livello sopra (`rulesLevel` in services/suppliers/affiliations.ts), per un'agenzia o, senza agenzia, per i fornitori diretti. */
 export const affiliationSupplierRules = sqliteTable('affiliation_supplier_rules', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   agencyId: integer('agency_id'),

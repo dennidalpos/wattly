@@ -1,7 +1,7 @@
 import { sqlite } from '../../db/connection.js';
 import type { RuleSource } from '../../../../shared/src/supplier-rules-engine.js';
 import { isRuleSource } from '../../../../shared/src/supplier-rule-fields.js';
-import { affiliationKey } from './affiliations.js';
+import { affiliationKey, MODULES_OF_AGENCIES } from './affiliations.js';
 import { visibleDocument, visibleSupplier } from '../modules/module-scope.js';
 import { listMandates, type MandateRow } from './mandates.js';
 import { localDay, localDayOf } from '../../../../shared/src/local-day.js';
@@ -17,10 +17,10 @@ export interface RuleSourcesInfo {
 
 interface DocRow { id: number; file: string; category: string; date: string | null; removedAt: string | null }
 
-/** Fonti delle regole di un fornitore, confrontate con i documenti presenti in Modulistica. */
-export function ruleSourcesInfo(slug: string, rules: { sources?: RuleSource[] }): RuleSourcesInfo {
+/** Fonti delle regole di un livello, con i file delle sue tabelle di zone, confrontate con i documenti presenti in Modulistica. */
+export function ruleSourcesInfo(slug: string, rules: { sources?: RuleSource[] }, zones: Array<{ file: string }>): RuleSourcesInfo {
   const sources = Array.isArray(rules.sources) ? rules.sources.filter(isRuleSource) : [];
-  const zoneFiles = (sqlite.prepare('SELECT DISTINCT source_file as file FROM territorial_rules WHERE LOWER(supplier_slug) = LOWER(?) AND source_file IS NOT NULL ORDER BY 1').all(slug) as Array<{ file: string }>).map((r) => r.file);
+  const zoneFiles = zones.map((z) => z.file).filter(Boolean);
   if (!sources.length && !zoneFiles.length) return { items: [], newer: null, withdrawnZones: [] };
   // Anche i ritirati: dicono da dove vengono le regole. Prima quelli ancora pubblicati, poi i più recenti
   const all = sqlite
@@ -128,23 +128,26 @@ interface TerritorialSource { file: string; date: string }
 
 /**
  * Tabelle di comuni e REMI caricate per un fornitore, con il file di origine e la data: le generali o, per un'affiliazione, quelle
- * che valgono per lei (`zoneCondition`: le sue al posto delle generali dello stesso tipo).
+ * che valgono per lei (`zoneCondition`: per ogni tipo le sue, altrimenti quelle del modulo della sua agenzia, altrimenti le generali).
  */
 export function territorialSources(): (slug: string, affiliation?: string) => TerritorialSource[] {
   const rows = sqlite
     .prepare(
-      `SELECT t.supplier_slug as slug, t.rule_kind as kind, t.agency_id as agencyId, t.direct, t.source_file as file, MAX(t.updated_at) as loadedAt,
+      `SELECT t.supplier_slug as slug, t.rule_kind as kind, t.agency_id as agencyId, t.direct, t.module_id as moduleId, t.source_file as file, MAX(t.updated_at) as loadedAt,
               (SELECT m.updated_date FROM modulistica_items m WHERE m.supplier_slug = t.supplier_slug AND m.file_name = t.source_file
                ORDER BY m.removed_at IS NOT NULL, m.updated_date DESC LIMIT 1) as docDate
-       FROM territorial_rules t GROUP BY t.supplier_slug, t.rule_kind, t.agency_id, t.direct, t.source_file ORDER BY t.source_file`
+       FROM territorial_rules t GROUP BY t.supplier_slug, t.rule_kind, t.agency_id, t.direct, t.module_id, t.source_file ORDER BY t.source_file`
     )
-    .all() as Array<{ slug: string; kind: string; agencyId: number | null; direct: number; file: string | null; loadedAt: string; docDate: string | null }>;
+    .all() as Array<{ slug: string; kind: string; agencyId: number | null; direct: number; moduleId: string | null; file: string | null; loadedAt: string; docDate: string | null }>;
+  const moduleOf = new Map((sqlite.prepare('SELECT a.id, p.module_id as moduleId FROM agencies a JOIN portals p ON p.id = a.portal_id WHERE p.module_id IS NOT NULL').all() as Array<{ id: number; moduleId: string }>).map((r) => [affiliationKey(r.id), r.moduleId]));
+  const owned = new Set((sqlite.prepare(MODULES_OF_AGENCIES).all() as Array<{ module_id: string }>).map((r) => r.module_id));
   return (slug, affiliation) => {
     const mine = rows.filter((r) => r.slug === slug);
-    const isGeneral = (r: (typeof rows)[number]) => r.agencyId === null && !r.direct;
-    const own = mine.filter((r) => !isGeneral(r) && affiliationKey(r.agencyId) === affiliation);
+    const isOwn = (r: (typeof rows)[number]) => r.agencyId !== null || Boolean(r.direct);
+    const own = mine.filter((r) => isOwn(r) && affiliationKey(r.agencyId) === affiliation);
+    const module = mine.filter((r) => !isOwn(r) && r.moduleId !== null && r.moduleId === moduleOf.get(affiliation || '') && !own.some((o) => o.kind === r.kind));
     const files = new Map<string, { loadedAt: string; docDate: string | null }>();
-    for (const r of [...own, ...mine.filter((x) => isGeneral(x) && !own.some((o) => o.kind === x.kind))]) {
+    for (const r of [...own, ...module, ...mine.filter((x) => !isOwn(x) && (x.moduleId === null || !owned.has(x.moduleId)) && ![...own, ...module].some((o) => o.kind === x.kind))]) {
       const cur = files.get(r.file || '');
       if (!cur || cur.loadedAt < r.loadedAt) files.set(r.file || '', r);
     }
