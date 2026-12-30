@@ -146,8 +146,11 @@ const TOGETHER = Math.max(1, Number(process.env.GRUPPI_INSIEME) || os.cpus().len
 let running = 0;
 const queue = [];
 
+/** Mentre si corregge una prova: SOLO_GRUPPI='Colori|Forniture' esegue solo quei gruppi. L'esito lo dice, per non scambiarlo per la prova intera. */
+const ONLY = process.env.SOLO_GRUPPI ? new RegExp(`^(?:${process.env.SOLO_GRUPPI})$`) : null;
 /** Ogni gruppo ha la sua pagina con cookie propri: ne girano alcuni insieme e un errore in uno non ferma gli altri. */
 async function group(name, run) {
+  if (ONLY && !ONLY.test(name)) return;
   // Chi finisce passa il posto al primo in coda, senza liberarlo
   if (running < TOGETHER) running++;
   else await new Promise((go) => { queue.push(go); });
@@ -558,12 +561,12 @@ try {
       const p = await browser.newPage();
       await p.signIn(srv.base, 'admin', PASSWORD);
       await p.goto(`${srv.base}/pratiche/portale`);
-      const rows = () => p.eval("document.querySelectorAll('main tbody tr td:first-child .font-semibold').length");
-      await p.until("document.querySelectorAll('main tbody tr td:first-child .font-semibold').length === 50", 'prime 50 righe del portale');
+      const rows = () => p.eval("document.querySelectorAll('main tbody tr td:nth-child(3) .font-semibold').length");
+      await p.until("document.querySelectorAll('main tbody tr td:nth-child(3) .font-semibold').length === 50", 'prime 50 righe del portale');
       // Altri gruppi aggiungono intanto righe loro, anche KO: la ricerca sul codice lascia solo quelle di portalData
       await p.fill('Cerca pratiche', 'PRT-');
       await p.click('button', 'KO');
-      await p.until("document.querySelectorAll('main tbody tr td:first-child .font-semibold').length === 15", 'solo le KO');
+      await p.until("document.querySelectorAll('main tbody tr td:nth-child(3) .font-semibold').length === 15", 'solo le KO');
       check(await p.eval("__t.text().includes('prima: In lavorazione')"), 'pratiche del portale: elenco, filtro KO e stato precedente', await rows());
       await p.goto(`${srv.base}/provvigioni/piani`);
       const mandante = `document.querySelector('select[aria-label="Fornitore"]')`;
@@ -693,7 +696,7 @@ try {
       await p.choose('Tipo di documento', 'BOLLETTA_LUCE');
       await p.fill('Testo aggiuntivo nel nome file (facoltativo)', 'perché è di prova');
       await p.upload('main input[type=file][accept*=xlsx]', [bill]);
-      await p.until("__t.text().includes('BOLLETTA_LUCE - perché è di prova.pdf')", 'allegato in elenco');
+      await p.until("[...document.querySelectorAll('main tbody')].some((b) => b.textContent.includes('BOLLETTA_LUCE - perché è di prova.pdf'))", 'allegato in elenco');
       const { media } = (await A.call('GET', `/api/clients/${id}`)).body;
       check(media.some((m) => m.originalName === 'BOLLETTA_LUCE - perché è di prova.pdf'), 'allegato caricato, nome standard con accenti intatto');
       await p.click('button', 'Anteprima BOLLETTA_LUCE');
@@ -789,6 +792,7 @@ try {
         await p.upload('main input[type=file]', [file]);
         await p.until("!!__t.field('Fornitura 1: codice')", 'modulo del nuovo cliente', 60000);
       };
+      const named = async (q) => (await A.call('GET', `/api/clients?q=${q}`)).body.clients;
       const create = async () => {
         await p.click('button', 'Crea cliente e archivia il documento');
         await p.click('button', 'Salva comunque');
@@ -1127,19 +1131,19 @@ try {
       await p.see('Scheda PDF');
       await p.settled();
       await p.click('button', 'Scheda PDF');
-      await p.until("!!__t.button('Scarica vuota — Privati') && !!__t.button('Scarica vuota — Aziende e condomini') && !!__t.button('Importa scheda compilata')", 'voci menu Scheda PDF');
+      await p.until("!!__t.button('Scarica vuota — Privati') && !!__t.button('Scarica vuota — Condomini') && !!__t.button('Scarica vuota — Aziende / P.IVA') && !!__t.button('Importa scheda compilata')", 'voci menu Scheda PDF');
       const mobileFit = await p.eval("(() => { const pop = document.querySelector('main [popover]:popover-open').getBoundingClientRect(); return { pageOk: document.documentElement.scrollWidth <= innerWidth + 1, popOk: pop.left >= 0 && pop.right <= innerWidth + 1 }; })()");
       check(mobileFit.pageOk && mobileFit.popOk, 'clienti a 390 px: menu Scheda PDF senza scorrimento laterale', JSON.stringify(mobileFit));
       await p.press('Escape');
       await p.size(1280, 780);
       await p.eval("window.__pdfDl = []; if (!window.__pdfFetch) { window.__pdfFetch = window.fetch; window.fetch = async (u, o) => { const r = await window.__pdfFetch(u, o); if (String(u).includes('/api/pdf-forms/templates/')) window.__pdfDl.push({ url: String(u), status: r.status, type: r.headers.get('content-type') || '' }); return r; }; } true");
-      for (const [label, kind] of [['Scarica vuota — Privati', 'privati'], ['Scarica vuota — Aziende e condomini', 'business']]) {
+      for (const [label, kind] of [['Scarica vuota — Privati', 'privati'], ['Scarica vuota — Condomini', 'condomini'], ['Scarica vuota — Aziende / P.IVA', 'business']]) {
         await p.click('button', 'Scheda PDF');
         await p.click('button', label);
         await p.until(`window.__pdfDl.some((x) => x.url.includes('/templates/${kind}/blank'))`, `scarico modulo vuoto ${kind}`);
       }
       const dls = await p.eval('window.__pdfDl');
-      check(dls.length === 2 && dls.every((x) => x.status === 200 && x.type.includes('application/pdf')), 'clienti: scarico moduli vuoti Privati e Aziende e condomini', JSON.stringify(dls));
+      check(dls.length === 3 && dls.every((x) => x.status === 200 && x.type.includes('application/pdf')), 'clienti: scarico moduli vuoti Privati, Condomini e Aziende', JSON.stringify(dls));
       await p.upload('main input[type=file][accept*=pdf]', [sheet]);
       await p.until("location.pathname === '/offerte/moduli' && location.search.includes('modulo=scheda') && __t.field('Cognome')?.value === 'TIENE'", 'scheda aperta con i dati del PDF', 60000);
       const dupShown = await p.eval("__t.text().includes('Clienti che potrebbero essere già in archivio:') && __t.text().includes('TIENE')");
@@ -1161,7 +1165,7 @@ try {
       check(await p.eval(`__t.field('${same}').checked && !__t.field('Civico')?.closest('#supply-form')`), 'utenza nuova: indirizzo della residenza già scelto');
       await p.eval(`__t.field('${same}').click()`);
       await p.fill('Codice POD / PDR', 'IT001E99998888');
-      const inForm = (label, value) => p.eval(`(() => { const l = [...document.querySelectorAll('#supply-form label')].find((x) => x.textContent.trim() === ${JSON.stringify(label)}); const el = document.getElementById(l.htmlFor); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+      const inForm = (label, value) => p.eval(`(() => { const l = [...document.querySelectorAll('#supply-form label')].find((x) => x.textContent.trim().startsWith(${JSON.stringify(label)})); const el = document.getElementById(l.htmlFor); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
       await inForm('Via', 'VIA PO');
       await inForm('Civico', '12');
       await inForm('Comune fornitura', 'GOITO');
@@ -1239,20 +1243,20 @@ try {
       const card = async () => (await M.call('GET', `/api/clients/${id}`)).body;
       // Campo rifiutato dentro "Altri dati": la sezione si apre e l'errore sta sotto il campo
       await p.goto(`${srv.base}/clienti/${id}`);
-      check(await p.eval("!document.querySelector('main form details').open"), 'Altri dati: chiusi finché non servono');
-      await p.eval("document.querySelector('main form details').open = true");
+      check(await p.eval("!document.querySelector('main form details.group').open"), 'Altri dati: chiusi finché non servono');
+      await p.eval("document.querySelector('main form details.group').open = true");
       // Senza @ lo rifiuta il browser, prima del server: la sezione si apre lo stesso
       await p.fill('PEC', 'senzachiocciola');
-      await p.eval("document.querySelector('main form details').open = false");
+      await p.eval("document.querySelector('main form details.group').open = false");
       await p.click('button', 'Salva');
-      await p.until("document.querySelector('main form details').open && document.activeElement === __t.field('PEC')", 'PEC senza @ in Altri dati: sezione aperta e cursore sul campo');
+      await p.until("document.querySelector('main form details.group').open && document.activeElement === __t.field('PEC')", 'PEC senza @ in Altri dati: sezione aperta e cursore sul campo');
       check(true, 'PEC senza @ in Altri dati chiusi: la sezione si apre con il cursore sul campo');
       await p.fill('PEC', 'pec@sbagliata');
-      await p.eval("document.querySelector('main form details').open = false");
+      await p.eval("document.querySelector('main form details.group').open = false");
       await p.click('button', 'Salva');
       if (await p.eval("!!__t.button('Salva comunque')")) await p.click('button', 'Salva comunque');
       await p.see('Email non valida: scrivila per intero');
-      check(await p.eval("document.querySelector('main form details').open && document.activeElement === __t.field('PEC')"), 'errore in Altri dati: sezione aperta e cursore sul campo');
+      check(await p.eval("document.querySelector('main form details.group').open && document.activeElement === __t.field('PEC')"), 'errore in Altri dati: sezione aperta e cursore sul campo');
       await p.fill('PEC', '');
       await p.click('button', 'Annulla modifiche');
       // Codice fiscale di un'altra persona: avviso mentre si scrive
@@ -1384,7 +1388,7 @@ try {
       await p.until(`document.querySelector('main table, main').textContent.includes('Il cliente può ripensarci fino al ${ends('VISITA_NON_RICHIESTA')}')`, 'termine anche nell\'elenco');
       // Scheda cliente cambiata senza ricaricare: la pratica nuova parte dai valori di adesso
       await p.click('button', 'Anagrafica');
-      await p.eval("document.querySelector('main form details').open = true");
+      await p.eval("document.querySelector('main form details.group').open = true");
       await p.choose('Come è stato contattato', 'CONTATTO_CLIENTE');
       await p.eval("__t.field('Richiesta di esecuzione anticipata').click()");
       for (const [w, h, m] of [[390, 780, true], [1280, 800, false]]) {
@@ -1701,7 +1705,7 @@ try {
       await p.goto(`${srv.base}/fornitori/agenzie`);
       await p.see('Totale di tutte le agenzie');
       // L'elenco è di tutti: anche le agenzie con cui questo agente non ha niente, con le cifre a zero
-      const listed = await p.eval("[...document.querySelectorAll('main tbody tr')].map((r) => r.innerText.replace(/\\s+/g, ' '))");
+      const listed = await p.eval("[...document.querySelectorAll('main tbody tr')].map((r) => r.innerText.replace(/\\s+/g, ' ').replace(/^ ?\\d+ /, ''))");
       const others = ['Fornitori diretti Tutti i mandati diretti', 'Portale Spaiato Portale senza agenzia', 'Senza mandato Pratiche da collegare a un mandato'];
       check([nord.name, sud.name, empty.name, ...others].every((x) => listed.filter((r) => r.startsWith(x)).length === 1) && listed.find((r) => r.startsWith(empty.name)).includes('0,00') && await p.eval("__t.text().includes('80,85')"),
         'pagina Agenzie: un solo elenco con le cifre, i fornitori diretti, le altre provenienze con la loro spiegazione e il totale', JSON.stringify(listed));
@@ -1757,7 +1761,7 @@ try {
       await p.goto(`${srv.base}/provvigioni/riepilogo`);
       check((await shown()).split('|').length === 5, 'Riepilogo: una riga per affiliazione', await shown());
       // Agenzia → mandato → fornitore: i mandati in vista, i fornitori aprendoli
-      const parts = () => p.eval(`[...${block}.querySelectorAll('tbody tr')].map((r) => r.cells[0].innerText.split('\\n')[0].trim() + ' ' + r.cells[2].innerText.split('\\n')[0].replace(/\\s/g, ' '))`);
+      const parts = () => p.eval(`[...${block}.querySelectorAll('tbody tr')].map((r) => r.cells[1].innerText.split('\\n')[0].trim() + ' ' + r.cells[3].innerText.split('\\n')[0].replace(/\\s/g, ' '))`);
       const closed = await parts();
       check(closed.includes('Mandato di Prova spazi 0,10 €') && closed.includes('Diretto Spazio Tre 20,15 €') && !closed.includes('Spazio Uno 0,10 €'), 'Riepilogo: i mandati sotto la loro agenzia', closed.join('; '));
       await p.click('button', 'Apri tutto');
@@ -1858,6 +1862,7 @@ try {
       fs.writeFileSync(scan, await three.save());
       fs.writeFileSync(pdf, await fakeBillPdf({ name: 'ANNA VERDI', cf: 'VRDNNA85A41F205X' }));
       await p.goto(`${srv.base}/clienti/nuovo-da-documento`);
+      await p.choose('Tipo di documento', 'BOLLETTA_LUCE');
       await p.upload('main input[type=file]', [scan]);
       await p.until("/Lettura della pagina \\d di 3/.test(__t.text())", 'pagina in lettura', 60000);
       check(true, 'lettura di una scansione: pagina X di 3');
@@ -1889,11 +1894,87 @@ try {
         await p.until(`document.documentElement.dataset.theme === '${theme}'`, `tema ${label}`);
         await contrast(p, pages, label);
       }
+      // Ogni colore con ogni tema, variante e barra laterale: si cambiano gli attributi di <html>, senza ricaricare
+      const accents = await p.eval("[...document.styleSheets].flatMap((x) => [...x.cssRules]).map((r) => /^(?:html|:root)?\\[data-accent=[\"']?(\\w+)/.exec(r.selectorText || '')?.[1]).filter(Boolean)");
+      const names = [...new Set(['sky', ...accents])];
+      check(names.length === 15, 'colori principali trovati nel foglio di stile', names.join());
+      for (const url of ['/', '/clienti', '/impostazioni/profilo#preferenze']) {
+        await p.goto(srv.base + url);
+        const faint = await p.eval(`(async () => {
+          const still = new CSSStyleSheet();
+          still.replaceSync('*, *::before, *::after { transition: none !important; animation: none !important; }');
+          document.adoptedStyleSheets = [still];
+          const bad = new Map();
+          for (const [theme, variant] of [['light', 'none'], ['light', 'warm'], ['dark', 'none'], ['dark', 'graphite'], ['dark', 'oled'], ['contrast', 'none']])
+            for (const accent of ${JSON.stringify(names)})
+              for (const sidebar of ['neutral', 'tint', 'dark']) {
+                Object.assign(document.documentElement.dataset, { theme, variant, accent, sidebar });
+                await new Promise((ok) => setTimeout(ok));
+                for (const b of __t.lowContrast()) { const at = bad.get(b) ?? []; at.push([theme, variant, accent, sidebar].join('/')); bad.set(b, at); }
+              }
+          return [...bad].map(([b, at]) => b + ' in ' + at.length + ': ' + at.slice(0, 4).join(', '));
+        })()`);
+        check(faint.length === 0, `contrasto dei testi in ${url}: ogni colore, variante e barra laterale`, faint.slice(0, 40).join('\n     '));
+      }
+    }),
+
+    group('Selezione delle righe', async () => {
+      const p = await browser.newPage({ width: 1280, height: 900 });
+      await p.signIn(srv.base, 'aspetto', PASSWORD);
+      const made = [];
+      for (const nome of ['UNO', 'DUE', 'TRE']) made.push((await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'SCELTARIGHE', nome, email: `${nome.toLowerCase()}@example.com` })).body.client);
+      await p.goto(`${srv.base}/clienti?q=SCELTARIGHE`);
+      const boxes = "[...document.querySelectorAll('main tbody input[type=checkbox]')]";
+      const bar = `document.querySelector('[role=region][aria-label="Righe selezionate"]')`;
+      if (!(await p.eval(`${boxes}.length === 3`))) { await p.eval("(() => { const i = document.querySelector('main input[type=search]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'SCELTARIGHE'); i.dispatchEvent(new Event('input', { bubbles: true })); })()"); }
+      await p.until(`${boxes}.length === 3`, 'tre clienti trovati');
+      check(!(await p.eval(`!!${bar}`)), 'selezione: senza righe scelte niente barra');
+      await p.eval(`${boxes}[0].click()`);
+      await p.until(`${bar}?.innerText.includes('1 riga selezionata')`, 'una riga scelta');
+      await p.eval("document.querySelector('main thead input[type=checkbox]').click()");
+      await p.until(`${bar}?.innerText.includes('3 righe selezionate')`, 'tutte scelte');
+      check(await p.eval(`['Esporta selezionati', 'Copia recapiti', 'Elimina'].every((t) => ${bar}.innerText.includes(t))`), 'selezione: esportazione e azioni in blocco nella barra');
+      await p.click('button', 'Annulla selezione');
+      await p.until(`!${bar} && ${boxes}.every((b) => !b.checked)`, 'selezione tolta');
+      // Eliminazione in blocco: solo le righe scelte, dopo una sola conferma
+      const rowOf = (nome) => `[...document.querySelectorAll('main tbody tr')].find((r) => r.textContent.includes('${nome}'))`;
+      for (const nome of ['UNO', 'DUE']) await p.eval(`${rowOf(`SCELTARIGHE ${nome}`)}.querySelector('input[type=checkbox]').click()`);
+      await p.until(`${bar}?.innerText.includes('2 righe selezionate')`, 'due righe scelte');
+      await p.eval(`[...${bar}.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Elimina').click()`);
+      await p.until("!!document.querySelector('dialog[open]')", 'conferma');
+      const still = () => Promise.all(made.map(async (x) => (await A.call('GET', `/api/clients/${x.id}`)).status));
+      check((await still()).every((x) => x === 200), 'eliminazione in blocco: prima della conferma non cambia nulla');
+      await p.eval("[...document.querySelectorAll('dialog[open] button')].find((b) => /^(Elimina|Sposta)/.test(b.textContent.trim())).click()");
+      await p.until(`${boxes}.length === 1 && !${bar}`, 'resta una riga');
+      check(await p.eval(`!!${rowOf('SCELTARIGHE TRE')}`), 'eliminazione in blocco: tolte solo le righe scelte');
+      // Telefono: una casella in ogni scheda e quella per tutte
+      await p.size(390, 800, 1, true);
+      await p.until("document.querySelectorAll('main [role=listitem] input[type=checkbox]').length === 1 && __t.text().includes('Seleziona tutte (1)')", 'caselle nelle schede');
+      await p.eval("document.querySelector('main [role=listitem] input[type=checkbox]').click()");
+      await p.until(`${bar}?.innerText.includes('1 riga selezionata')`, 'scheda scelta');
+      check(await p.eval('document.documentElement.scrollWidth <= innerWidth'), 'telefono: la barra della selezione non allarga la pagina');
+      // «Va bene così» in blocco: le voci del cliente scelto passano tra le accettate, poi tornano
+      await p.size(1280, 900);
+      await p.goto(`${srv.base}/clienti/da-sistemare`);
+      const issues = async () => (await A.call('GET', `/api/issues?clientId=${made[2].id}`)).body.issues;
+      const mine = "[...document.querySelectorAll('main tbody tr')].find((r) => r.textContent.includes('SCELTARIGHE TRE'))";
+      const before = await issues();
+      await p.until(`!!${mine}`, 'cliente da sistemare');
+      await p.eval(`${mine}.querySelector('input[type=checkbox]').click()`);
+      await p.until(`!!${bar}`, 'barra della selezione');
+      await p.eval(`[...${bar}.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Va bene così').click()`);
+      await p.until(`!${bar}`, 'selezione conclusa');
+      const after = await issues();
+      check(before.every((i) => !i.accepted) && after.some((i) => i.accepted), '«Va bene così» in blocco: voci accettate', JSON.stringify(after.map((i) => [i.code, i.accepted])));
+      check(p.errors.length === 0, 'selezione: nessun errore JavaScript', p.errors[0]);
     }),
 
     group('Da sistemare', async () => {
       const p = await browser.newPage({ width: 1280, height: 900 });
-      await p.signIn(srv.base, 'colori', PASSWORD);
+      // Utente suo: i filtri si ricordano, e altri gruppi aprono la stessa pagina
+      await A.call('POST', '/api/users', { profileUnlocked: true, username: 'sanare', password: 'AgenteProva2027', fullName: 'Sanare Prova', roleId: await roleId(A, 'admin') });
+      await session(srv.base, 'UiTest/1.0').login('sanare', 'AgenteProva2027', PASSWORD);
+      await p.signIn(srv.base, 'sanare', PASSWORD);
       const { client } = (await A.call('POST', '/api/clients', { clientType: 'PRIVATE', cognome: 'SANARE', nome: 'PROVA', email: 'sanare@example.com' })).body;
       await A.call('POST', '/api/supply-points', { clientId: client.id, commodity: 'LUCE' });
       await p.goto(`${srv.base}/clienti/da-sistemare`);
@@ -1908,9 +1989,14 @@ try {
       check(await p.eval(`${found}.every((x) => x.textContent.includes('Campo mancante'))`), 'da sistemare: ogni voce dice che manca un campo');
       await p.choose('Tipo', 'allegato');
       await p.until(`${found}.length === 0`, 'filtro sugli allegati');
-      await p.click('button', 'Facoltativi');
-      await p.until(`${found}.length === 1 && ${found}[0].textContent.includes('Allegato mancante') && ${found}[0].textContent.includes('Copia del documento')`, 'allegato mancante tra i facoltativi');
-      await p.click('button', 'Facoltativi');
+      // Con i dati del documento scritti la copia diventa necessaria
+      check((await A.call('PUT', `/api/clients/${client.id}`, { docNumero: 'CA12345AA' })).status === 200, 'da sistemare: dati del documento scritti');
+      await p.reload();
+      await p.fill('Cerca tra le cose da sistemare', 'sanare prova');
+      await p.until(`${found}.length === 1 && ${found}[0].textContent.includes('Allegato mancante') && ${found}[0].textContent.includes('Copia del documento')`, 'allegato mancante');
+      await A.call('PUT', `/api/clients/${client.id}`, { docNumero: '' });
+      await p.reload();
+      await p.fill('Cerca tra le cose da sistemare', 'sanare prova');
       await p.choose('Tipo', '');
       await p.until(`${found}.length === 3`, 'filtro tolto');
       await p.eval("[...document.querySelectorAll('main tbody li')].find((r) => r.textContent.includes('Codice fiscale')).querySelector('button').click()");
@@ -2074,9 +2160,9 @@ try {
       check(await a.eval("[...document.querySelectorAll('main a')].filter((x) => /Pratiche KO da gestire|Vedi tutte/.test(x.textContent)).map((x) => x.getAttribute('href')).join() === '/pratiche/portale?gruppo=gestire,/pratiche/portale?gruppo=gestire'"), 'KO solo dal portale: Oggi porta al portale');
       check(await menuCounts(a) === '-,Pratiche KO: 1', 'KO solo dal portale: il numero sta su Stato sul portale, non su Tutte', await menuCounts(a));
       await alert(a, 'Pratiche KO');
-      const portal = () => a.eval("location.pathname + location.search + ' ' + document.querySelectorAll('main tbody tr td:first-child .font-semibold').length + ' ' + __t.button('KO da gestire')?.getAttribute('aria-pressed')");
+      const portal = () => a.eval("location.pathname + location.search + ' ' + document.querySelectorAll('main tbody tr td:nth-child(3) .font-semibold').length + ' ' + __t.button('KO da gestire')?.getAttribute('aria-pressed')");
       // La pagina si carica a parte: su un PC lento può sembrare ferma prima che le righe siano arrivate
-      await a.until("document.querySelector('main tbody tr td:first-child .font-semibold')", 'righe del portale').catch(() => undefined);
+      await a.until("document.querySelector('main tbody tr td:nth-child(3) .font-semibold')", 'righe del portale').catch(() => undefined);
       check(await portal() === '/pratiche/portale?gruppo=gestire 1 true', 'KO solo dal portale: l\'avviso apre l\'elenco con la riga', await portal());
       await a.goto(`${srv.base}/pratiche/portale`);
       await a.click('button', 'Tutte');
@@ -2559,14 +2645,14 @@ try {
       }
       await p.fill('Cellulare', '333 1010101');
       check((await p.eval(notes)) === '', 'recapito ripetuto: cambiando il campo l\'avviso sparisce');
-      await p.eval("document.querySelector('main form details').open = true");
+      await p.eval("document.querySelector('main form details.group').open = true");
       await p.fill('PEC', 'ripetuta@example.com');
       await p.click('button', 'Salva');
       await p.click('button', 'Salva comunque');
       const after = await p.until(notes, 'avviso dopo il salvataggio', 5000).catch((e) => e.message);
       check(after === 'ripetuta@example.com è usato anche da altri clienti che non puoi vedere.', 'recapito ripetuto: detto dopo il salvataggio, senza nomi', after);
       await p.goto(`${srv.base}/clienti/${mobile.id}`);
-      check(await p.until("document.querySelector('main form details')?.open && __t.text().includes('ripetuta@example.com è usato')", 'Altri dati aperti', 5000).then(() => true, () => false), 'recapito ripetuto in «Altri dati»: riaprendo la scheda si vede senza aprirli');
+      check(await p.until("document.querySelector('main form details.group')?.open && __t.text().includes('ripetuta@example.com è usato')", 'Altri dati aperti', 5000).then(() => true, () => false), 'recapito ripetuto in «Altri dati»: riaprendo la scheda si vede senza aprirli');
       await A.call('DELETE', `/api/clients/${stranger.id}`);
       await F.call('DELETE', `/api/clients/${twin.id}`);
 
@@ -2964,6 +3050,8 @@ try {
       const attach = async () => {
         await p.click('button', 'Tutti gli allegati');
         await p.until("!!document.querySelector('main label input[type=file]')", 'linguetta allegati');
+        await p.choose('Tipo di documento', 'BOLLETTA_LUCE');
+        await p.fill('Testo aggiuntivo nel nome file (facoltativo)', 'allegato-rilettura');
         await p.upload('main label input[type=file][accept*=xlsx]', [bill]);
       };
       const pda = async (option) => {
@@ -4344,7 +4432,7 @@ try {
       await p.until("document.documentElement.dataset.theme === 'dark'", 'tema scuro');
       await p.goto(`${srv.base}/impostazioni/informazioni`);
       check(await p.eval("document.documentElement.dataset.theme === 'dark'"), 'tema scuro ricordato');
-      check(await p.eval("[...document.querySelectorAll('main tbody tr')].slice(0, 4).map((r) => r.cells[0].textContent.trim()).join()") === 'Electron,Node.js,OpenStreetMap,SQLite', 'crediti: prima la piattaforma');
+      check(await p.eval("[...document.querySelectorAll('main tbody tr')].slice(0, 4).map((r) => r.cells[1].textContent.trim()).join()") === 'Electron,Node.js,OpenStreetMap,SQLite', 'crediti: prima la piattaforma');
       // Riferimenti: la voce chiesta nell'indirizzo, con i testi ufficiali che si aprono a parte
       for (const [w, h, m] of [[390, 780, true], [1280, 800, false]]) {
         await p.size(w, h, 1, m);
@@ -4547,5 +4635,5 @@ try {
   mapServer.close();
   await removeData(DATA);
 }
-console.log(c.ok ? 'INTERFACCIA E2E: TUTTO OK' : 'INTERFACCIA E2E: ERRORI');
+console.log(ONLY ? `INTERFACCIA E2E: solo ${process.env.SOLO_GRUPPI}, ${c.ok ? 'nessun errore' : 'ERRORI'}` : c.ok ? 'INTERFACCIA E2E: TUTTO OK' : 'INTERFACCIA E2E: ERRORI');
 process.exitCode = c.ok ? 0 : 1;

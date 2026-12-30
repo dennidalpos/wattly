@@ -23,7 +23,7 @@ import { CONSENT_ORIGINS } from '../../../../shared/src/contact.js';
 type Fields = Record<string, unknown>;
 
 const compact = (v: unknown) => String(v ?? '').trim().toUpperCase().replace(/\s+/g, '');
-const pivaDigits = (v: unknown) => compact(v).replace(/^IT/, '');
+const pivaDigits = (v: unknown) => compact(v).replace(/^IT(?=\d)/, '');
 
 const CF_KEYS = ['codiceFiscale', 'cfAzienda', 'rappCf', 'delegatoCf', 'ccIntestatarioCf', 'ccSecondoIntestatarioCf'];
 const PIVA_KEYS = ['partitaIva', 'studioAmmPiva'];
@@ -172,8 +172,10 @@ export function checkClientIdentity(f: Fields, opts: { user: AuthUser; clientId?
       throw new HttpError(400, `${label} non valido: controlla i caratteri (16 per una persona, 11 cifre per una società).`, { field: k });
     }
   }
-  for (const [k, label] of [['partitaIva', 'Partita IVA'], ['studioAmmPiva', 'Partita IVA dello studio amministratore']] as const) {
-    if (changed(k) && !validatePIVA(String(f[k])).ok) throw new HttpError(400, `${label} non valida: servono 11 cifre con la cifra di controllo corretta.`, { field: k });
+  if (changed('partitaIva') && !validatePIVA(String(f.partitaIva)).ok) throw new HttpError(400, 'Partita IVA non valida: servono 11 cifre con la cifra di controllo corretta.', { field: 'partitaIva' });
+  // Un amministratore senza partita IVA ha il codice fiscale: lo ammettono anche la scheda e il modulo PDF
+  if (changed('studioAmmPiva') && !isValidTaxCode(String(f.studioAmmPiva))) {
+    throw new HttpError(400, 'Partita IVA o codice fiscale dello studio amministratore non validi: controlla i caratteri (11 cifre, o 16 per una persona).', { field: 'studioAmmPiva' });
   }
   if (changed('iban')) {
     const ibRes = validateIBAN(String(f.iban));

@@ -262,7 +262,7 @@ test('un nome utente che è l\'email di un altro non si può usare', async () =>
 });
 
 test('avvisi accettati: dalla chiave si sa se parlano della fornitura o della pratica', () => {
-  const found = [...supplyIssues({ id: 5, commodity: 'LUCE', code: 'x', cap: 'x', comune: 'Roma', provincia: 'MI' }, {}, false, () => ['RM']), ...supplyIssues({ id: 5 }, {}, false), ...contractIssues({ id: 5, status: 'ATTIVO', expiryDate: '2020-01-01', signedForm: false }, '2026-01-01')];
+  const found = [...supplyIssues({ id: 5, commodity: 'LUCE', code: 'x', cap: 'x', comune: 'Roma', provincia: 'MI' }, {}, false, () => ['RM']), ...supplyIssues({ id: 5, commodity: 'GAS', cap: '20121', provincia: 'RM', gasRemi: 'x', gasProfiloPrelievo: 'x' }, {}, false), ...supplyIssues({ id: 5 }, {}, false), ...contractIssues({ id: 5, status: 'ATTIVO', expiryDate: '2020-01-01', signedForm: false }, '2026-01-01')];
   assert.ok(found.length > 10);
   for (const i of found) assert.deepEqual(issueKeyParts(issueKey(i)), { code: i.code, ref: 5, detail: i.detail, area: i.area });
 });

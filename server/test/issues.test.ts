@@ -50,6 +50,21 @@ test('dati validi che si contraddicono: segnalati, non bloccati', async () => {
   // Un comune fuori elenco (soppresso, estero, frazione) non si giudica
   assert.ok(!of({ residenzaComune: 'FRAZIONE INVENTATA', residenzaProv: 'PA' }).includes('comuneProvincia' as never));
 });
+test('luogo di nascita: si segnala solo ciò che il codice fiscale smentisce davvero', async () => {
+  const { findComuneByBelfiore, provincesOfComune } = await import('../../shared/src/comuni-belfiore.js');
+  const { cfCheckDigit } = await import('../../shared/src/validators.js');
+  const of = (belf: string, birthPlace: string, birthProv: string) => {
+    const cf = `RSSMRA70A01${belf}`;
+    const row = { id: 7, clientType: 'PRIVATE', cognome: 'ROSSI', nome: 'MARIO', codiceFiscale: cf + cfCheckDigit(cf), birthPlace, birthProv };
+    return clientIssues(row, provincesOfComune, { today: '2026-12-30', belfioreLookup: findComuneByBelfiore }).filter((i) => ['cfDiverso', 'belfioreNonTrovato', 'cfErrato'].includes(i.code));
+  };
+  // Monza era in provincia di Milano, la città estera non è nel codice, i nomi si scrivono anche in breve
+  for (const [b, place, prov] of [['F704', 'Monza', 'MI'], ['F704', 'Monza', 'MB'], ['Z129', 'Bucarest', 'EE'], ['H223', 'Reggio Emilia', 'RE'], ['H501', 'Roma (RM)', 'RM']]) assert.deepEqual(of(b, place, prov), [], `${place} ${prov}`);
+  for (const [b, place, prov] of [['F205', 'Verona', 'VR'], ['F205', 'Milano', 'RM'], ['Z129', 'Roma', 'RM']]) assert.deepEqual(of(b, place, prov).map((i) => i.code), ['cfDiverso'], `${place} ${prov}`);
+  // Corteolona, comune soppresso: il codice è giusto, si fa solo controllare
+  const gone = of('D067', 'Corteolona', 'PV');
+  assert.deepEqual(gone.map((i) => [i.code, i.level, issueKind(i.code)]), [['belfioreNonTrovato', 'facoltativi', 'verificare']]);
+});
 test('consenso privacy: segnalato solo se spuntato e senza un allegato firmato', () => {
   const find = (clientId: number) => issueGroups(user(ids.anna, true), null, clientId).find((g) => g.code === 'consensoSenzaModulo');
   const attach = (category: string) => add('media_files', { client_id: ids.due, category, original_name: 'a.pdf', stored_path: `${category}.pdf`, mime_type: 'application/pdf' });
@@ -69,19 +84,19 @@ test('consenso privacy: segnalato solo se spuntato e senza un allegato firmato',
 });
 test('ogni voce dice se è un campo errato, un campo vuoto o un allegato', () => {
   const kinds = (c: object) => Object.fromEntries(clientIssues({ id: 7, clientType: 'PRIVATE', nome: 'B', ...c }).map((i) => [i.code, issueKind(i.code)]));
-  const k = kinds({ codiceFiscale: 'SBAGLIATO', consensoPrivacy: 1, signedForm: 0, idCopy: 0 });
+  const k = kinds({ codiceFiscale: 'SBAGLIATO', consensoPrivacy: 1, signedForm: 0, idCopy: 0, hasActiveContract: 1 });
   assert.deepEqual([k.cfErrato, k.cognome, k.documento, k.consensoSenzaModulo, k.copiaDocumento], ['errato', 'mancante', 'mancante', 'allegato', 'allegato']);
   assert.deepEqual(['clienteDoppio', 'praticaScaduta', 'indirizzoSoloVia'].map((c) => issueKind(c as never)), ['verificare', 'verificare', 'verificare']);
 });
-test('copia del documento e contratto firmato: facoltativi, tolti dall\'allegato giusto', () => {
+test('copia del documento e contratto firmato: da completare con una pratica in corso, tolti dall\'allegato giusto', () => {
   const cid = add('clients', { client_type: 'PRIVATE', display_name: 'TRE', assigned_agent_id: ids.anna, consenso_privacy: 0 });
   const contract = (status: string, operation = 'SWITCH') => add('contracts', { client_id: cid, supplier_name: 'ALFA', commodity: 'LUCE', operation_type: operation, status });
   const [signed, draft] = [contract('IN_LAVORAZIONE'), contract('BOZZA')];
   contract('KO'); contract('ATTIVO', 'STORICO_BOLLETTA');
   const attach = (category: string, contractId: number | null = null) => add('media_files', { client_id: cid, contract_id: contractId, category, original_name: 'a.pdf', stored_path: `${category}-${contractId}.pdf`, mime_type: 'application/pdf' });
   const find = (code: string) => issueGroups(user(ids.anna, true), null, cid).find((g) => g.code === code);
-  assert.deepEqual([find('contrattoFirmato')?.refs, find('contrattoFirmato')?.level], [[signed], 'facoltativi'], 'non in bozza, KO o storico');
-  assert.equal(find('copiaDocumento')?.level, 'facoltativi');
+  assert.deepEqual([find('contrattoFirmato')?.refs, find('contrattoFirmato')?.level], [[signed], 'completare'], 'non in bozza, KO o storico');
+  assert.equal(find('copiaDocumento')?.level, 'completare');
   attach('PDA_FIRMATA', draft); attach('TESSERA_SANITARIA');
   assert.ok(find('contrattoFirmato') && find('copiaDocumento'), 'file di un\'altra pratica e tessera sanitaria non bastano');
   attach('PDA_FIRMATA', signed); attach('CI_FRONTE_RETRO');

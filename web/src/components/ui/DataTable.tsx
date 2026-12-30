@@ -271,7 +271,7 @@ export function DataTable<T, K extends string>({
               </th>
             )}
             {showNumbers && (
-              <th className="pl-3 pr-1.5 py-2.5 w-8 text-right font-medium text-muted tabular-nums" aria-label={tr('Numero riga')}>#</th>
+              <th className={`${selection ? 'pl-1' : 'pl-3'} pr-1 py-2.5 w-6 text-right font-medium text-muted tabular-nums`} aria-label={tr('Numero riga')}>#</th>
             )}
             {visible.map((c) =>
               c.sortValue ? (
@@ -302,7 +302,7 @@ export function DataTable<T, K extends string>({
                   </td>
                 )}
                 {showNumbers && (
-                  <td className="pl-3 pr-1.5 py-2 text-right font-mono text-[11px] text-muted tabular-nums select-none">{idx + 1}</td>
+                  <td className={`${selection ? 'pl-1' : 'pl-3'} pr-1 py-2 text-right font-mono text-muted tabular-nums select-none`}>{idx + 1}</td>
                 )}
                 {visible.map((c) => <td key={c.key} className={`px-3 py-2 ${ALIGN[c.align || 'left']} ${c.className || ''}`}>{c.render(r)}</td>)}
                 {rowActions && <td className={`px-3 py-2 text-right whitespace-nowrap ${wide ? `${pinned} bg-white` : ''}`}>{rowActions(r)}</td>}
@@ -347,7 +347,7 @@ export function DataTable<T, K extends string>({
               <div key={id} role="listitem" className={`p-3 space-y-2 ${rowCls(r, id, idx)}`} onClick={clickRow(r)} {...rowKeyProps(r)}>
                 <div className="flex items-start gap-2">
                   {selection && <input type="checkbox" checked={selection.selected.has(id)} onChange={() => toggleOne(id)} aria-label={selection.label?.(r) ?? tr('Seleziona la riga')} className="mt-0.5 cursor-pointer" />}
-                  {numbered && rowNumbers && <span className="shrink-0 font-mono text-[11px] text-muted tabular-nums pt-0.5">#{idx + 1}</span>}
+                  {numbered && rowNumbers && <span className="shrink-0 font-mono text-muted tabular-nums pt-0.5">#{idx + 1}</span>}
                   <div className="flex-1 min-w-0 text-sm">{primary?.render(r)}</div>
                   {at('aside').map((c) => <div key={c.key} className="shrink-0 text-right">{plain(c)}</div>)}
                 </div>

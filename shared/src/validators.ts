@@ -142,6 +142,25 @@ export function ownerFromBusinessName(name: string, cf: string): { cognome: stri
   return pick.length === 1 ? { cognome: pick[0].cognome, nome: pick[0].nome } : null;
 }
 
+/** Province nate dopo altre: chi è nato prima ha sui documenti la sigla di allora (Monza, oggi MB, era MI). */
+const EARLIER_PROVINCES: Record<string, string[]> = {
+  PN: ['UD'], IS: ['CB'], OR: ['CA', 'NU'], BI: ['VC'], KR: ['CZ'], VV: ['CZ'], LC: ['CO', 'BG'], LO: ['MI'], PO: ['FI'], RN: ['FC', 'PU'], VB: ['NO'],
+  MB: ['MI'], FM: ['AP'], BT: ['BA', 'FG'], SU: ['CA', 'NU', 'OR'], SS: ['NU'], NU: ['SS', 'OR']
+};
+
+/** Vera se `prov` è la provincia di nascita di oggi o quella di allora: le sigle di ieri non si giudicano. */
+export function birthProvinceOk(prov: string, today: string[]): boolean {
+  const p = prov.trim().toUpperCase();
+  return !p || isPastProvince(p) || today.some((t) => t === p || EARLIER_PROVINCES[t]?.includes(p));
+}
+
+/** Stesso luogo anche se scritto in breve o con la provincia: "Reggio Emilia" e "Reggio nell'Emilia", "Roma (RM)" e "Roma". */
+function samePlace(a: string, b: string): boolean {
+  const words = (s: string) => normIt(s.replace(/['’]/g, ' ')).split(/[^A-Z0-9]+/).filter(Boolean);
+  const [x, y] = [words(a), words(b)];
+  return x.every((w) => y.includes(w)) || y.every((w) => x.includes(w));
+}
+
 /** Dato della scheda che non torna con il codice fiscale. */
 export type CfMismatch = 'cognome' | 'nome' | 'sesso' | 'nascita' | 'luogoNascita';
 
@@ -174,9 +193,11 @@ export function cfMismatches(
   if (belfioreLookup && r.belf && (has(p.birthPlace) || has(p.birthProv))) {
     const found = belfioreLookup(r.belf);
     if (found) {
-      const placeMismatch = has(p.birthPlace) && normIt(p.birthPlace!) !== normIt(found.nome);
       const provNorm = String(p.birthProv || '').trim().toUpperCase();
-      const provMismatch = !placeMismatch && provNorm && !isPastProvince(provNorm) && provNorm !== found.prov.toUpperCase();
+      // Chi è nato all'estero può avere scritta la città: il codice fiscale dice solo lo Stato
+      const abroad = found.prov === 'EE' && provNorm === 'EE';
+      const placeMismatch = !abroad && has(p.birthPlace) && !samePlace(p.birthPlace!, found.nome);
+      const provMismatch = !placeMismatch && !birthProvinceOk(provNorm, [found.prov.toUpperCase()]);
       if (placeMismatch || provMismatch) out.push('luogoNascita');
     }
   }
@@ -207,14 +228,6 @@ export function validateCF(v?: string | null): CfResult {
   const leapEdge = mm === 2 && dd === 29 && yy % 4 === 0;
   if (!validCalendarDate && !leapEdge) return { empty: false, ok: false, reason: 'date' };
   return { empty: false, ok: true, cf, dd, mm, yyyy, sex, belf: cf.slice(11, 15) };
-}
-
-/** Verifica codice fiscale con controllo opzionale di esistenza del codice Belfiore (ISTAT / Stati Esteri). */
-export function validateCfAuthoritative(v?: string | null, belfioreExists?: (belf: string) => boolean): CfResult & { belfioreUnknown?: boolean } {
-  const res = validateCF(v);
-  if (!res.ok || res.empty || !res.belf || !belfioreExists) return res;
-  if (!belfioreExists(res.belf)) return { ...res, ok: false, belfioreUnknown: true };
-  return res;
 }
 
 export function validatePIVA(v?: string | null): { empty: boolean; ok: boolean } {
@@ -364,6 +377,12 @@ export function validatePEC(v?: string | null): boolean {
   return !NON_PEC_DOMAINS.has(domain);
 }
 
+/** Oggi secondo l'orologio del PC, come `local-day.ts` (questo file non importa altri file): `toISOString` dopo mezzanotte darebbe ieri. */
+function todayIso(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 /** Stato di una data rispetto a vincoli (formato, non futura, non scaduta, data minima). */
 export function validateDateStatus(
   value?: string | null,
@@ -373,7 +392,7 @@ export function validateDateStatus(
   if (!raw) return { empty: true, ok: true };
   const parsed = parseDateFlexible(raw);
   if (!parsed || parsed.yyyy < 1900) return { empty: false, ok: false, reason: 'format' };
-  const today = opts.today || new Date().toISOString().slice(0, 10);
+  const today = opts.today || todayIso();
   if (opts.minDate) {
     const min = parseDateFlexible(opts.minDate);
     if (min && parsed.iso < min.iso) return { empty: false, ok: false, reason: 'before_min', iso: parsed.iso };
@@ -392,7 +411,7 @@ export function validateVisuraFreshness(
   if (!raw) return { empty: true, ok: true };
   const parsed = parseDateFlexible(raw);
   if (!parsed || parsed.yyyy < 1900) return { empty: false, ok: false, reason: 'format' };
-  const ref = parseDateFlexible(today || new Date().toISOString().slice(0, 10));
+  const ref = parseDateFlexible(today || todayIso());
   if (!ref) return { empty: false, ok: true };
   if (parsed.iso > ref.iso) return { empty: false, ok: false, reason: 'future' };
   const refDate = new Date(ref.yyyy, ref.mm - 1, ref.dd);
@@ -449,7 +468,7 @@ export function validateATECO(v?: string | null): boolean {
 export const PROV_CAP_PREFIXES: Record<string, readonly string[]> = {
   RM: ['00'], VT: ['01'], RI: ['02'], FR: ['03'], LT: ['04'], TR: ['05'], PG: ['06'],
   SS: ['07', '08'], NU: ['08', '09'], CA: ['09'], OR: ['09'], SU: ['09'],
-  TO: ['10'], AO: ['11'], CN: ['12'], VC: ['13'], BI: ['13'], AT: ['14'], AL: ['15'],
+  TO: ['10'], AO: ['11'], CN: ['12', '18'], VC: ['13'], BI: ['13'], AT: ['14'], AL: ['15'],
   GE: ['16'], SV: ['17'], IM: ['18'], SP: ['19'],
   MI: ['20'], MB: ['20'], VA: ['21'], CO: ['22'], SO: ['23'], LC: ['23'], BG: ['24'],
   BS: ['25'], CR: ['26'], LO: ['26'], PV: ['27'], NO: ['28'], VB: ['28'], PC: ['29'],
@@ -616,7 +635,7 @@ export function computePdfValidationState(
   };
 
   const capOk = (cap: string | undefined, prov: string | undefined) => (prov || '').trim().toUpperCase() === 'EE' || validateCAPForProv(cap, prov);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIso();
   if (mode === 'privati') {
     check('codice_fiscale', 'Codice Fiscale', validateCF(values.codice_fiscale).ok, 'Codice Fiscale formalmente non valido');
     check('cc_intestatario_cf', 'CF Intestatario C/C', validateCF(values.cc_intestatario_cf).ok, 'CF Intestatario C/C non valido');

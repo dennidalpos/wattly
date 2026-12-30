@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { findComuneByBelfiore, findComuneByName, findStatoEsteroByName, provincesOfComune, searchComuni } from '../../../shared/src/comuni-belfiore.js';
-import { isPastProvince, validateProv } from '../../../shared/src/validators.js';
+import { birthProvinceOk, isPastProvince, validateProv } from '../../../shared/src/validators.js';
 import { requireAuth } from '../middleware/auth.js';
 import { checkVies } from '../services/clients/vies.js';
 
@@ -53,7 +53,7 @@ utilsRouter.post('/validate-places', (req, res) => {
       }
       continue;
     }
-    const ok = !prov || !validateProv(prov) || isPastProvince(prov) || provs.includes(prov);
+    const ok = !prov || !validateProv(prov) || isPastProvince(prov) || (item?.birth === true ? birthProvinceOk(prov, provs) : provs.includes(prov));
     places[key] = { known: true, ok, expectedProvs: provs };
   }
   const belfiore: Record<string, { belf: string; nome: string; prov: string } | null> = {};

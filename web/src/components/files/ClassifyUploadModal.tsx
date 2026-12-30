@@ -7,26 +7,26 @@ import { Button, Dialog, Field, IconButton, Input, Select, useToast } from '../u
 import { tr } from '../../i18n';
 
 const PLACEHOLDER_BY_CATEGORY: Record<string, string> = {
-  CI_FRONTE_RETRO: 'Fronte retro 2026',
-  PATENTE: 'Scadenza 2031',
-  PASSAPORTO: 'Pagina anagrafica',
-  PERMESSO_SOGGIORNO: 'Rinnovo questura',
-  TESSERA_SANITARIA: 'Fronte retro',
-  VISURA_CAMERALE: 'Aggiornata Q4 2026',
-  NOMINA_AMMINISTRATORE: 'Delibera assemblea 2026',
-  BOLLETTA_LUCE: 'Enel bimestre ott-nov 2026',
-  BOLLETTA_GAS: 'Consumo annuo',
-  PRIVACY_FIRMATA: 'Consenso 2026',
-  PDA_FIRMATA: 'Switch luce',
-  CTE_PRECOMPILATA: 'Offerta Fix 12 mesi',
-  CTE_FIRMATA: 'Offerta Fix 12 mesi',
-  DOC_INTESTATARIO_CC: 'CI coniuge',
-  DELEGA_TITOLO_IMMOBILE: 'Contratto affitto',
-  MODULO_IVA_ACCISE: 'Agevolata 10%'
+  CI_FRONTE_RETRO: tr('Fronte retro 2026'),
+  PATENTE: tr('Scadenza 2031'),
+  PASSAPORTO: tr('Pagina anagrafica'),
+  PERMESSO_SOGGIORNO: tr('Rinnovo questura'),
+  TESSERA_SANITARIA: tr('Fronte retro'),
+  VISURA_CAMERALE: tr('Aggiornata Q4 2026'),
+  NOMINA_AMMINISTRATORE: tr('Delibera assemblea 2026'),
+  BOLLETTA_LUCE: tr('Enel bimestre ott-nov 2026'),
+  BOLLETTA_GAS: tr('Consumo annuo'),
+  PRIVACY_FIRMATA: tr('Consenso 2026'),
+  PDA_FIRMATA: tr('Switch luce'),
+  CTE_PRECOMPILATA: tr('Offerta Fix 12 mesi'),
+  CTE_FIRMATA: tr('Offerta Fix 12 mesi'),
+  DOC_INTESTATARIO_CC: tr('CI coniuge'),
+  DELEGA_TITOLO_IMMOBILE: tr('Contratto affitto'),
+  MODULO_IVA_ACCISE: tr('Agevolata 10%')
 };
 
 export function customLabelPlaceholder(category: string): string {
-  return tr(PLACEHOLDER_BY_CATEGORY[category] || 'Es. descrizione breve');
+  return PLACEHOLDER_BY_CATEGORY[category] ?? tr('Es. descrizione breve');
 }
 
 /** Campi riutilizzabili per classificazione obbligatoria + testo opzionale + anteprima nome file standard. */

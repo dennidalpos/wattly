@@ -19,6 +19,7 @@ import { fieldToneClass, ValidationBadge } from '../components/records/Validatio
 import { DocumentClassifyFields } from '../components/files/ClassifyUploadModal';
 import { Notice, Button, Field, fieldErrorClass, IconButton, Input, Select, useAllowLeave, useToast, useUnsavedChanges, CardHeader, PageHeader, cardClass } from '../components/ui';
 import { EXAMPLE } from '../lib/examples';
+import { CF_PARTS } from '../lib/issues';
 import { ID_DOC_CATEGORY_OF } from '../components/files/Attachments';
 import { tr } from '../i18n';
 
@@ -481,7 +482,7 @@ export function NewClientFromDocPage() {
                   {inp('residenzaProv', tr('Prov.'), { ex: EXAMPLE.provincia, ok: checks.prov })}
                 </div>
                 {checks.mismatch.length > 0 && (
-                  <p role="status" className="text-rose-700 font-medium">{tr('Attenzione: il codice fiscale non corrisponde a {{list}}.', { list: checks.mismatch.join(', ') })}</p>
+                  <p role="status" className="text-rose-700 font-medium">{tr('Attenzione: il codice fiscale non corrisponde a {{list}}.', { list: checks.mismatch.map((x) => CF_PARTS[x]).join(', ') })}</p>
                 )}
                 {conf.residenzaVia !== undefined && (
                   <p className="text-xs text-muted">{tr('Residenza presa dal recapito della bolletta: verificala con il cliente.')}</p>

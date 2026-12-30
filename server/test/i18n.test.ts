@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import type { Request, Response } from 'express';
 import { responseLanguage } from '../src/middleware/language.js';
 import { messageSources, messageToEnglish } from '../../shared/src/messages-en.js';
+import { MEDIA_CATEGORIES } from '../../shared/src/media-naming.js';
 import { computePdfValidationState } from '../../shared/src/validators.js';
 import { HOLE, readLiteral } from './source-text.js';
 
@@ -23,12 +24,14 @@ function sources(dir: string, ext = /\.tsx?$/): string[] {
 /** Messaggi di errore e di avviso scritti nel codice del server e nelle regole condivise (moduli privati esclusi). */
 function serverMessages(): Array<{ where: string; text: string }> {
   const out: Array<{ where: string; text: string }> = [];
-  const starts = /(?:new HttpError\(\s*\d+\s*,|(?<=[{,]\s*)(?:error|message|detail|reason|warnings?)\s*:)\s*(?=['"`])/g;
+  const starts = /(?:new HttpError\(\s*\d+\s*,|(?<=[{,]\s*)(error|message|detail|reason|warnings?)\s*:)\s*(?=['"`])/g;
   for (const file of [...sources(path.join(ROOT, 'server', 'src'), /\.(ts|mjs)$/), ...sources(path.join(ROOT, 'shared', 'src'))]) {
     if (file.endsWith('messages-en.ts')) continue;
     const src = fs.readFileSync(file, 'utf8');
     for (const m of src.matchAll(starts)) {
       const { text } = readLiteral(src, m.index + m[0].length);
+      // `reason: 'mod97'` è un codice per il programma, non un testo da leggere
+      if (m[1] === 'reason' && /^[a-z0-9_]+$/.test(text)) continue;
       if (/[a-zàèéìòù]{3}/i.test(text.replaceAll(HOLE, ''))) out.push({ where: `${path.basename(file)}:${src.slice(0, m.index).split('\n').length}`, text });
     }
   }
@@ -54,6 +57,8 @@ test('ogni testo passato a tr() è nel dizionario inglese', () => {
       if (!(key in en)) missing.push(`${path.basename(file)}: ${key}`);
     }
   }
+  // I nomi dei tipi di allegato arrivano a tr() da un elenco condiviso
+  for (const c of MEDIA_CATEGORIES) if (!(c.label in en)) missing.push(`media-naming.ts: ${c.label}`);
   assert.ok(found > 1000, `testi trovati: ${found}`);
   assert.deepEqual(missing, []);
 });
@@ -67,6 +72,14 @@ test('POD errato: il messaggio cita i due formati ammessi, in italiano e in ingl
   const [issue] = computePdfValidationState('privati', { luce_pod: 'IT001X12345678' }).issues;
   assert.match(issue.message, /8 cifre.*IT002E \+ 7 cifre \+ una lettera/);
   assert.match(messageToEnglish(issue.message), /8 digits.*IT002E \+ 7 digits \+ a letter/);
+});
+
+test('modulo PDF: nomi dei campi e messaggi dei controlli hanno l\'inglese', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'shared', 'src', 'validators.ts'), 'utf8');
+  const checks = [...src.matchAll(/^\s+check\('\w+', '((?:[^'\\]|\\.)*)'.*, '((?:[^'\\]|\\.)*)'\);$/gm)];
+  assert.ok(checks.length > 50, `controlli trovati: ${checks.length}`);
+  const missing = checks.flatMap((m) => [m[1], m[2]]).filter((t) => !['IBAN', 'Email'].includes(t) && messageToEnglish(t) === t);
+  assert.deepEqual([...new Set(missing)], []);
 });
 
 test('messaggi del server: fissi, con parti variabili, annidati, sconosciuti', () => {

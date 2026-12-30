@@ -777,6 +777,11 @@ html[data-theme='dark'][data-variant='graphite'] {
   --color-line: oklch(41% 0.012 260);
   --color-muted: oklch(77% 0.012 260);
 }
+/* Grafite ha i fondi più chiari dello scuro: l'indaco di partenza ci si legge male (4,4:1) */
+html[data-theme='dark'][data-variant='graphite'][data-accent='indigo'] {
+  --color-sky-600: color-mix(in oklab, var(--wl-indigo-400), var(--wl-indigo-300) 35%);
+  --color-brand: color-mix(in oklab, var(--wl-indigo-400), var(--wl-indigo-300) 35%);
+}
 html[data-theme='dark'][data-variant='oled'] {
   --color-page: #000;
   --color-surface: #0b0b0c;

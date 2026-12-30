@@ -401,7 +401,7 @@ export function UsersAdminPage() {
       key: 'user', label: tr('Utente'), required: true, primary: true, sortValue: (u) => u.fullName,
       render: (u) => (
         // Nomi, utenze ed email lunghi vanno a capo anche dentro la parola: la tabella non deve allargarsi
-        <div className="min-w-32 [overflow-wrap:anywhere]">
+        <div className="min-w-24 xl:min-w-32 [overflow-wrap:anywhere]">
           {manageable(u)
             ? <Button variant="link" onClick={() => setPanel({ user: u })} className="text-slate-900 hover:text-brand text-left">{u.fullName}</Button>
             : <span className="font-medium text-slate-900">{u.fullName}</span>}
@@ -416,7 +416,7 @@ export function UsersAdminPage() {
         <div className="inline-flex items-center gap-1 max-w-full">
           <Shield className="hidden 2xl:block w-3.5 h-3.5 shrink-0 text-sky-700" />
           {/* Larghezza fissa: un ruolo dal nome lungo non allarga la tabella, per intero è nel suggerimento */}
-          <Select value={u.roleId ?? ''} title={roleName(u)} disabled={u.id === me?.id || !manageable(u)} aria-label={tr('Ruolo di {{fullName}}', { fullName: u.fullName })} onChange={(e) => patch(u, { roleId: Number(e.target.value) }, tr('Ruolo di {{fullName}} aggiornato.', { fullName: u.fullName }))} className="w-36 max-md:w-52 2xl:w-52 max-w-full py-1 text-ellipsis">
+          <Select value={u.roleId ?? ''} title={roleName(u)} disabled={u.id === me?.id || !manageable(u)} aria-label={tr('Ruolo di {{fullName}}', { fullName: u.fullName })} onChange={(e) => patch(u, { roleId: Number(e.target.value) }, tr('Ruolo di {{fullName}} aggiornato.', { fullName: u.fullName }))} className="w-32 max-md:w-52 xl:w-36 2xl:w-52 max-w-full py-1 text-ellipsis">
             {rolesFor(u).map((r) => <option key={r.id} value={r.id}>{r.isSystem ? tr(r.name) : r.name}</option>)}
           </Select>
         </div>

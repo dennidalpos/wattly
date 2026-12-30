@@ -171,6 +171,11 @@ try {
   check(badIbanRes.status === 400 && /CIN/i.test(badIbanRes.body.error), 'Server rifiuta IBAN con CIN errato');
   const badReaRes = await A.call('POST', '/api/clients', { clientType: 'BUSINESS', ragioneSociale: 'Rea Err', reaNumber: 'XX-123' });
   check(badReaRes.status === 400 && /REA/i.test(badReaRes.body.error), 'Server rifiuta REA con provincia inesistente');
+  // 9. Studio dell'amministratore: partita IVA o codice fiscale di una persona
+  const studio = (studioAmmPiva) => A.call('POST', '/api/clients', { clientType: 'CONDOMINIUM', ragioneSociale: `Condominio ${studioAmmPiva}`, studioAmmPiva });
+  const [withCf, withVat, withBad] = [await studio(validCf), await studio('IT12345678903'), await studio('12345678900')];
+  check(withCf.status === 201 && withCf.body.client.studioAmmPiva === validCf && withVat.body.client?.studioAmmPiva === '12345678903' && withBad.status === 400 && withBad.body.field === 'studioAmmPiva',
+    'Studio amministratore: accetta CF e P.IVA, rifiuta un codice errato', JSON.stringify([withCf.status, withVat.status, withBad.status, withBad.body]));
 } finally {
   srv.stop();
   await removeData(DATA);

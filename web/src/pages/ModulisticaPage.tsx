@@ -175,14 +175,14 @@ export function ModulisticaPage() {
 
   // Tabella unica (lotto v13): chiave 'modulistica' mantenuta (anche la colonna Azioni, già nelle preferenze salvate)
   const columns = useMemo<DataColumn<ModulisticaItem, ModCol>[]>(() => [
-    { key: 'supplierLabel', label: tr('Fornitore'), className: 'font-semibold text-slate-800 whitespace-nowrap', sortValue: (it) => it.supplierLabel, render: (it) => <span className="inline-flex items-center gap-2"><SupplierLogo slug={it.supplierSlug} name={it.supplierLabel} />{it.supplierLabel}</span> },
-    { key: 'category', label: tr('Categoria'), className: 'whitespace-nowrap', sortValue: (it) => it.category, render: (it) => it.category },
+    { key: 'supplierLabel', label: tr('Fornitore'), className: `font-semibold text-slate-800 ${history ? '' : 'whitespace-nowrap'}`, sortValue: (it) => it.supplierLabel, render: (it) => <span className="inline-flex items-center gap-2"><SupplierLogo slug={it.supplierSlug} name={it.supplierLabel} />{it.supplierLabel}</span> },
+    { key: 'category', label: tr('Categoria'), className: history ? '' : 'whitespace-nowrap', sortValue: (it) => it.category, render: (it) => it.category },
     {
       key: 'fileName', label: tr('Documento'), required: true, primary: true, sortValue: (it) => it.fileName,
       render: (it) => <DocumentCell it={it} onOpen={setPreview} />
     },
-    { key: 'updatedDate', label: tr('Data documento'), className: 'whitespace-nowrap', sortValue: (it) => it.updatedDate || '', render: (it) => <DateText value={it.updatedDate} /> },
-    { key: 'origin', label: tr('Origine'), className: 'md:max-w-32', sortValue: (it) => (it.fromPortal ? 0 : 1), render: (it) => <><div>{it.fromPortal ? tr('Portale agenzia') : tr('Archivio interno')}</div><OriginTag origin={it.origin} /><div className="text-xs text-muted">{it.fromPortal ? tr('sincronizzato il {{date}}', { date: fmtDayOf(it.syncedAt) }) : tr('caricato il {{date}}', { date: fmtDayOf(it.syncedAt) })}</div></> },
+    { key: 'updatedDate', label: history ? tr('Data') : tr('Data documento'), className: 'whitespace-nowrap', sortValue: (it) => it.updatedDate || '', render: (it) => <DateText value={it.updatedDate} /> },
+    { key: 'origin', label: tr('Origine'), className: history ? 'md:max-w-28' : 'md:max-w-32', sortValue: (it) => (it.fromPortal ? 0 : 1), render: (it) => <><div>{it.fromPortal ? tr('Portale agenzia') : tr('Archivio interno')}</div><OriginTag origin={it.origin} /><div className="text-xs text-muted">{it.fromPortal ? tr('sincronizzato il {{date}}', { date: fmtDayOf(it.syncedAt) }) : tr('caricato il {{date}}', { date: fmtDayOf(it.syncedAt) })}</div></> },
     { key: 'sizeKb', label: tr('Dim.'), defaultVisible: false, align: 'right', className: 'font-mono text-slate-600 whitespace-nowrap', sortValue: (it) => it.sizeKb, render: (it) => tr('{{sizeKb}} KB', { sizeKb: it.sizeKb }) },
     ...(history ? [] : [{ key: 'expiryDate', label: tr('Scadenza'), className: 'whitespace-nowrap', sortValue: (it) => it.expiryDate || '9999-12-31', render: (it) => <DateText value={it.expiryDate} relative warnDays={30} /> } as DataColumn<ModulisticaItem, ModCol>]),
     history ? {

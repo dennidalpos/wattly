@@ -95,13 +95,15 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
     setFieldErr((fe) => (fe?.field === k ? null : fe));
   };
   const formRef = useRef<HTMLFormElement>(null);
+  /** «Altri dati»: nella scheda ci sono altri riquadri che si aprono, come il riepilogo dei controlli. */
+  const moreRef = useRef<HTMLDetailsElement>(null);
   // Verifica autorevole offline ISTAT/Belfiore di comuni, province e codice Belfiore del CF
   useEffect(() => {
     const places = [
       { key: 'residenza', comune: form.residenzaComune, prov: form.residenzaProv },
-      { key: 'birth', comune: form.birthPlace, prov: form.birthProv },
+      { key: 'birth', comune: form.birthPlace, prov: form.birthProv, birth: true },
       { key: 'fatturazione', comune: form.fatturazioneComune, prov: form.fatturazioneProv },
-      { key: 'rappBirth', comune: form.rappBirthPlace, prov: form.rappBirthProv },
+      { key: 'rappBirth', comune: form.rappBirthPlace, prov: form.rappBirthProv, birth: true },
       { key: 'rappRes', comune: form.rappResComune, prov: form.rappResProv },
       { key: 'cc', comune: form.ccIntestatarioComune, prov: form.ccIntestatarioProv }
     ].filter((p) => String(p.comune || '').trim());
@@ -217,7 +219,9 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
   const personCfVal = isPriv ? form.codiceFiscale : form.rappCf;
   const personCfParsed = validateCF(personCfVal);
   const personCfBelfKnown = !personCfParsed.belf || !(personCfParsed.belf in belfMap) || belfMap[personCfParsed.belf] !== null;
-  const personCfOk = personCfParsed.ok && personCfBelfKnown;
+  const personCfOk = personCfParsed.ok;
+  // Un comune soppresso non è nell'elenco di oggi: il codice resta valido
+  const personCfText = personCfBelfKnown ? tr('Valido · Belfiore verificato') : tr('Valido · comune di nascita non in elenco');
   const mismatches = isPriv
     ? cfMismatches(form.codiceFiscale, form, belfLookup)
     : cfMismatches(form.rappCf, { cognome: form.rappCognome, nome: form.rappNome, sesso: form.rappSesso, birthDate: form.rappBirthDate, birthPlace: form.rappBirthPlace, birthProv: form.rappBirthProv }, belfLookup);
@@ -278,7 +282,7 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
   if (isPriv) {
     if (!String(form.cognome || '').trim()) summaryErrors.push({ label: tr('Cognome'), detail: tr('Obbligatorio') });
     if (!String(form.nome || '').trim()) summaryErrors.push({ label: tr('Nome'), detail: tr('Obbligatorio') });
-    if (!personCfOk) summaryErrors.push({ label: tr('Codice fiscale'), detail: personCfBelfKnown ? tr('Non valido') : tr('Codice Belfiore inesistente') });
+    if (!personCfOk) summaryErrors.push({ label: tr('Codice fiscale'), detail: tr('Non valido') });
     if (mismatches.length > 0) summaryErrors.push({ label: tr('Codice fiscale / Dati anagrafici'), detail: mismatches.map((x) => CF_PARTS[x]).join(', ') });
   } else if (isCondo) {
     if (!companyName(form)) summaryErrors.push({ label: tr('Denominazione condominio'), detail: tr('Obbligatorio') });
@@ -327,7 +331,7 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
   // Fisso e PEC stanno in "Altri dati": l'avviso non deve restare nascosto
   const hiddenShared = contactWarnings.some((w) => ['telefonoFisso', 'telAziendale', 'pec'].includes(w.field));
   useEffect(() => {
-    if (hiddenShared) formRef.current?.querySelector('details')?.setAttribute('open', '');
+    if (hiddenShared) moreRef.current?.setAttribute('open', '');
   }, [hiddenShared]);
 
   return (
@@ -348,7 +352,7 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
             <F label={tr('Cognome')} badge={<ValidationBadge value={form.cognome} isValid={Boolean(String(form.cognome || '').trim())} required />} error={errorOf('cognome')}><Input placeholder={EXAMPLE.cognome} value={form.cognome || ''} onChange={(e) => setF('cognome', e.target.value.toUpperCase())} className={tone('cognome', form.cognome, Boolean(String(form.cognome || '').trim()), { required: true })} /></F>
             <F label={tr('Nome')} badge={<ValidationBadge value={form.nome} isValid={Boolean(String(form.nome || '').trim())} required />} error={errorOf('nome')}><Input placeholder={EXAMPLE.nome} value={form.nome || ''} onChange={(e) => setF('nome', e.target.value.toUpperCase())} className={tone('nome', form.nome, Boolean(String(form.nome || '').trim()), { required: true })} /></F>
             <div>
-              <F label={tr('Codice fiscale')} badge={<ValidationBadge value={form.codiceFiscale} isValid={personCfOk && mismatches.length === 0} validText={tr('Valido · Belfiore verificato')} invalidText={!personCfBelfKnown ? tr('Belfiore inesistente') : mismatches.length > 0 ? tr('Non corrisponde ai dati') : tr('Non valido')} />} error={errorOf('codiceFiscale')}>
+              <F label={tr('Codice fiscale')} badge={<ValidationBadge value={form.codiceFiscale} isValid={personCfOk && mismatches.length === 0} validText={personCfText} invalidText={mismatches.length > 0 ? tr('Non corrisponde ai dati') : tr('Non valido')} />} error={errorOf('codiceFiscale')}>
               <Input placeholder={EXAMPLE.codiceFiscale} value={form.codiceFiscale || ''} onChange={(e) => setF('codiceFiscale', e.target.value.toUpperCase())} className={`${tone('codiceFiscale', form.codiceFiscale, personCfOk && mismatches.length === 0)} font-mono`} />
               </F>
               <div className="mt-1 flex gap-3">
@@ -503,7 +507,7 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
             <F label={tr('Cognome')} error={errorOf('rappCognome')}><Input placeholder={EXAMPLE.cognome} value={form.rappCognome || ''} onChange={(e) => setF('rappCognome', e.target.value.toUpperCase())} /></F>
             <F label={tr('Nome')} error={errorOf('rappNome')}><Input placeholder={EXAMPLE.nome} value={form.rappNome || ''} onChange={(e) => setF('rappNome', e.target.value.toUpperCase())} /></F>
             <div className="md:col-span-2">
-              <F label={tr('Codice fiscale')} badge={<ValidationBadge value={form.rappCf} isValid={personCfOk && mismatches.length === 0} validText={tr('Valido · Belfiore verificato')} invalidText={!personCfBelfKnown ? tr('Belfiore inesistente') : mismatches.length > 0 ? tr('Non corrisponde ai dati') : tr('Non valido')} />} error={errorOf('rappCf')}>
+              <F label={tr('Codice fiscale')} badge={<ValidationBadge value={form.rappCf} isValid={personCfOk && mismatches.length === 0} validText={personCfText} invalidText={mismatches.length > 0 ? tr('Non corrisponde ai dati') : tr('Non valido')} />} error={errorOf('rappCf')}>
                 <Input placeholder={EXAMPLE.rappCf} value={form.rappCf || ''} onChange={(e) => setF('rappCf', e.target.value.toUpperCase())} className={`${tone('rappCf', form.rappCf, personCfOk && mismatches.length === 0)} font-mono`} />
               </F>
               {mismatches.length > 0 && <p role="status" className="mt-1 text-amber-800">{tr('Non corrisponde a: {{list}}. Controlla il codice o i dati.', { list: mismatches.map((x) => CF_PARTS[x]).join(', ') })}</p>}
@@ -730,7 +734,7 @@ export function ClientAnagraficaTab({ suppliers, clientId, form, setForm, dirty,
       </Block>
 
       {/* Dati chiesti solo da alcune PDA: chiusi finché non servono, o finché il browser rifiuta un campo (da chiusi non può mostrare perché) */}
-      <details onInvalidCapture={(e) => { e.currentTarget.open = true; }} className="group border-t border-line">
+      <details ref={moreRef} onInvalidCapture={(e) => { e.currentTarget.open = true; }} className="group border-t border-line">
         <summary className="cursor-pointer list-none px-4 py-2.5 bg-head text-sm font-semibold text-slate-900 flex items-center gap-1.5 group-open:border-b group-open:border-line">
           <ChevronDown className="w-4 h-4 transition group-open:rotate-180" aria-hidden="true" /> {tr('Altri dati (chiesti solo da alcuni fornitori)')}
           {otherSectionErrors.length > 0 && (

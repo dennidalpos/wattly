@@ -18,7 +18,7 @@ export type WrongKey =
   | 'ibanErrato' | 'telefonoErrato' | 'emailErrata' | 'capErrato' | 'capFornituraErrato' | 'provinciaErrata'
   | 'codiceUtenzaErrato' | 'clienteDoppio' | 'utenzaDoppia' | 'praticaScaduta'
   | 'documentoScaduto' | 'pecNonValida' | 'reaErrato' | 'atecoErrato' | 'sdiErrato'
-  | 'remiErrato' | 'profiloGasErrato' | 'visuraScaduta' | 'capProvincia' | 'potenzaIncoerente' | 'belfioreNonTrovato';
+  | 'remiErrato' | 'profiloGasErrato' | 'visuraScaduta' | 'capProvincia' | 'capProvinciaFornitura' | 'potenzaIncoerente' | 'belfioreNonTrovato';
 /** Indirizzo di fornitura cercato sulla mappa e non trovato con esattezza. */
 export type MapKey = 'indirizzoNonTrovato' | 'indirizzoSoloVia';
 /** File che mancano tra gli allegati obbligatori (solo dove necessario il documento). */
@@ -35,10 +35,11 @@ const KIND: Record<WrongKey | MapKey | AttachmentKey, IssueKind> = {
   cfErrato: 'errato', pivaErrata: 'errato', ibanErrato: 'errato', telefonoErrato: 'errato', emailErrata: 'errato', capErrato: 'errato', capFornituraErrato: 'errato', provinciaErrata: 'errato',
   codiceUtenzaErrato: 'errato', cfDiverso: 'errato', comuneProvincia: 'errato', comuneProvinciaFornitura: 'errato', dateDocumento: 'errato',
   documentoScaduto: 'errato', pecNonValida: 'errato', reaErrato: 'errato', atecoErrato: 'errato', sdiErrato: 'errato',
-  remiErrato: 'errato', profiloGasErrato: 'errato', visuraScaduta: 'errato', capProvincia: 'errato', potenzaIncoerente: 'errato', belfioreNonTrovato: 'errato',
+  remiErrato: 'errato', profiloGasErrato: 'errato', visuraScaduta: 'errato', capProvincia: 'errato', capProvinciaFornitura: 'errato', potenzaIncoerente: 'errato',
   consensoSenzaModulo: 'allegato', contrattoFirmato: 'allegato', copiaDocumento: 'allegato',
   visuraCamerale: 'allegato', docIntestatarioCc: 'allegato', permessoSoggiorno: 'allegato', delegaImmobile: 'allegato',
   nominaAmministratore: 'allegato', bollettaFornitura: 'allegato',
+  belfioreNonTrovato: 'verificare',
   clienteDoppio: 'verificare', utenzaDoppia: 'verificare', praticaScaduta: 'verificare', indirizzoNonTrovato: 'verificare', indirizzoSoloVia: 'verificare'
 };
 /** Un codice che non è tra gli altri è un dato di `missing-data.ts`: un campo vuoto. */
@@ -136,7 +137,8 @@ export function clientIssues(
 
   return [
     ...wrong('cfErrato', [c.codiceFiscale, priv ? personCf : taxCode], [c.cfAzienda, taxCode], [c.rappCf, personCf], [c.delegatoCf, personCf], [c.ccIntestatarioCf, taxCode], [c.ccSecondoIntestatarioCf, personCf]),
-    ...one('belfioreNonTrovato', belfUnknown),
+    // L'elenco ha solo i comuni di oggi: chi è nato in un comune soppresso ha un codice giusto che non c'è. Si fa controllare, non è un errore
+    ...one('belfioreNonTrovato', belfUnknown).map((i): Issue => ({ ...i, level: 'facoltativi' })),
     ...one('cfDiverso', mismatch.length ? `${text(personCfVal)} · ${mismatch.join(' · ')}` : null),
     ...one('comuneProvincia', wrongPlace(c.residenzaComune, c.residenzaProv, provincesOf)),
     ...one('dateDocumento', issued && expires && expires < issued ? `${issued} · ${expires}` : null),
@@ -188,7 +190,7 @@ export function supplyIssues(sp: Row, client: Row, followsMain: boolean, provinc
     ...(bad ? [{ code: 'codiceUtenzaErrato', level: 'correggere', area: 'utenza', ref: sp.id, detail: code } as Issue] : []),
     ...(place ? [{ code: 'comuneProvinciaFornitura', level: 'correggere', area: 'utenza', ref: sp.id, detail: place } as Issue] : []),
     ...(capBad ? [{ code: 'capFornituraErrato', level: 'correggere', area: 'utenza', ref: sp.id, detail: cap } as Issue] : []),
-    ...(capProvBad ? [{ code: 'capProvincia', level: 'correggere', area: 'utenza', ref: sp.id, detail: `${cap} (${text(sp.provincia).toUpperCase()})` } as Issue] : []),
+    ...(capProvBad ? [{ code: 'capProvinciaFornitura', level: 'correggere', area: 'utenza', ref: sp.id, detail: `${cap} (${text(sp.provincia).toUpperCase()})` } as Issue] : []),
     ...(remiBad ? [{ code: 'remiErrato', level: 'correggere', area: 'utenza', ref: sp.id, detail: text(sp.gasRemi) } as Issue] : []),
     ...(profiloBad ? [{ code: 'profiloGasErrato', level: 'correggere', area: 'utenza', ref: sp.id, detail: text(sp.gasProfiloPrelievo) } as Issue] : []),
     ...(powerBad ? [{ code: 'potenzaIncoerente', level: 'correggere', area: 'utenza', ref: sp.id, detail: `${pImp} / ${pDisp} kW` } as Issue] : []),
@@ -220,7 +222,7 @@ export const issueKey = (i: Pick<Issue, 'code' | 'ref' | 'detail'>): string => `
 
 const AREAS: Record<Exclude<IssueArea, 'cliente'>, Set<string>> = {
   utenza: new Set<IssueCode>([
-    'codiceUtenzaErrato', 'comuneProvinciaFornitura', 'capFornituraErrato', 'utenzaDoppia',
+    'codiceUtenzaErrato', 'comuneProvinciaFornitura', 'capFornituraErrato', 'capProvinciaFornitura', 'utenzaDoppia',
     'indirizzoNonTrovato', 'indirizzoSoloVia', 'codiceUtenza', 'indirizzoFornitura',
     'fornitoreAttuale', 'consumo', 'remiErrato', 'profiloGasErrato', 'potenzaIncoerente', 'bollettaFornitura'
   ]),
