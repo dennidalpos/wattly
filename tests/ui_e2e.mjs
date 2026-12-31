@@ -1872,6 +1872,7 @@ try {
       await p.eval(`${row('Mandato diretto')}.querySelector('button').click()`);
       await p.click('button', 'Aggiungi livello');
       await p.fill('Livello 1', '4.5');
+      await p.until("__t.field('Livello 1')?.value === '4.5'", 'livello scritto nel campo');
       await p.click('button', 'Salva mandato');
       await p.see('Mandato salvato.');
       const direct = (await A.call('GET', '/api/mandates')).body.mandates.find((m) => m.kind === 'DIRETTO');

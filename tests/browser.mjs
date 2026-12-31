@@ -239,9 +239,24 @@ export async function openBrowser() {
       async fill(label, value) {
         const find = `__t.field(${JSON.stringify(label)})`;
         await page.until(`!!${find}`, `campo "${label}"`);
-        await page.eval(`(() => { const e = ${find}; e.focus(); e.select?.(); })()`);
+        const focusField = async () => {
+          await page.eval(`(() => { const e = ${find}; e.scrollIntoView?.({ block: 'center' }); e.focus(); e.select?.(); })()`);
+          await page.until(`(() => { const e = ${find}; return !!e && document.activeElement === e; })()`, `focus "${label}"`, 5000);
+        };
+        await focusField();
         if (value === '') await page.press('Delete');
-        else await cmd('Input.insertText', { text: value });
+        else {
+          await cmd('Input.insertText', { text: value });
+          // Alcuni campi (es. etichette con virgola) svuotano il testo subito dopo l'inserimento
+          if (!/[,;]/.test(value)) {
+            const hasText = `(() => { const e = ${find}; return !!e && e.value !== ''; })()`;
+            const ok = await page.until(hasText, `testo "${label}"`, 1000).then(() => true, () => false);
+            if (!ok) {
+              await focusField();
+              await cmd('Input.insertText', { text: value });
+            }
+          }
+        }
       },
       async choose(label, value) {
         const find = `__t.field(${JSON.stringify(label)})`;
