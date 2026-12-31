@@ -370,7 +370,9 @@ export function runBackup(trigger = 'manuale'): BackupResult {
       [PORTAL_FILES_DIR, 'portale'],
       [path.join(DATA_DIR, 'https'), 'https']
     ] as const) {
-      mirrorIntoSlot(src, path.join(staging, name), prevSlotDir ? path.join(prevSlotDir, name) : null, acc);
+      mirrorIntoSlot(src, path.join(staging, name), prevSlotDir ? path.join(prevSlotDir, name) : null, acc,
+        // Modello PDF che si sta scrivendo adesso (build-moduli-v3.mjs): tra un attimo cambia nome, e si rifà comunque all'avvio
+        name === 'templates' ? (rel) => rel.endsWith('.pdf.tmp') : undefined);
     }
     mirrorIntoSlot(
       MODULES_DIR,

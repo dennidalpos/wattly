@@ -8,7 +8,7 @@ import { after, beforeEach, mock, test } from 'node:test';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wattly_copie_'));
 process.env.APP_DATA_DIR = path.join(dir, 'data');
-const { DB_PATH, MODULES_DIR, sqlite, UPLOADS_DIR } = await import('../src/db/connection.js');
+const { DB_PATH, MODULES_DIR, sqlite, TEMPLATES_DIR, UPLOADS_DIR } = await import('../src/db/connection.js');
 const { removeAside, removeOldAsides } = await import('../src/db/restore-exchange.js');
 const { initDatabase } = await import('../src/db/init.js');
 const { BEFORE_RESTORE, currentName, holdForRestore, listSnapshots, runBackup, SLOT_RE, snapshotDatabase } = await import('../src/services/system/backup.js');
@@ -215,6 +215,23 @@ test('una copia buona dello stesso giorno non si toglie quando riesce il tentati
   failing('renameSync', (from) => from.endsWith('.parziale') && 'EIO', () => assert.equal(run(1, 13).ok, false));
   assert.ok(run(1, 14).ok);
   assert.deepEqual(slots(), ['backup_01_2026-05-01_140000', 'backup_02_2026-05-01_090000']);
+});
+
+test('copia mentre si preparano i modelli PDF: il file a metà non entra e non la fa fallire', () => {
+  write(TEMPLATES_DIR, { 'modulo.pdf': 'intero', 'modulo.pdf.tmp': 'a metà' });
+  write(UPLOADS_DIR, { '1/contratto.pdf.tmp': 'allegato' });
+  try {
+    // Rinominato tra l'elenco e la copia: non c'è più
+    failing('copyFileSync', (from) => from === path.join(TEMPLATES_DIR, 'modulo.pdf.tmp') && 'ENOENT', () => {
+      const r = run(1, 13);
+      assert.ok(r.ok, r.error);
+    });
+    const [slot] = slots();
+    assert.deepEqual(fs.readdirSync(path.join(backup, slot, 'templates')).filter((f) => f.startsWith('modulo')), ['modulo.pdf']);
+    assert.ok(fs.existsSync(path.join(backup, slot, 'uploads', '1', 'contratto.pdf.tmp')), 'un allegato con quel nome si copia');
+  } finally {
+    for (const f of ['modulo.pdf', 'modulo.pdf.tmp']) fs.rmSync(path.join(TEMPLATES_DIR, f), { force: true });
+  }
 });
 
 test('un file che non si legge più: nelle copie nuove resta quello dell\'ultima volta, per quante ne passino', () => {

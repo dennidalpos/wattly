@@ -92,6 +92,8 @@ function setup(name, port, script, args = [], more = {}) {
     flag: (f, text) => { if (text === null) fs.rmSync(path.join(ROOT, f), { force: true }); else fs.writeFileSync(path.join(ROOT, f), text); },
     has: (f) => fs.existsSync(path.join(ROOT, f)),
     async admin() { const s = session(base, 'Ripristino/1.0'); await s.login('admin', PASSWORD); return s; },
+    /** Quale server risponde: su un PC lento può metterci un po'. */
+    instance: async () => (await until('server acceso', health)).instance,
     renewed: (old) => until('server nuovo', async () => { const h = await health(); return h && h.instance !== old && h.instance; }),
     beside: (s = '') => fs.readdirSync(w.HOME).filter((f) => f.startsWith(`data_${s}`) && f !== 'data_backup').sort(),
     log: () => fs.readdirSync(path.join(DATA, 'logs')).map((f) => fs.readFileSync(path.join(DATA, 'logs', f), 'utf8')).join(''),
@@ -150,7 +152,7 @@ async function seed(w) {
 async function common(w) {
   const { check } = w;
   const { A, copy } = await seed(w);
-  let old = (await w.health()).instance;
+  let old = await w.instance();
   const page = session(w.base, 'Ripristino/1.0'); // la pagina di un collega aperta prima
   await page.login('admin', PASSWORD);
   const r = await ask(A, copy);
@@ -177,7 +179,7 @@ async function common(w) {
   check((await B.call('GET', '/api/system/restore')).body.last.seen, 'esito letto');
 
   // Un riavvio qualunque non rifà niente
-  old = (await w.health()).instance;
+  old = await w.instance();
   await B.call('POST', '/api/system/restart');
   await w.renewed(old);
   check(clientsIn(w.DATA) === 'PRIMA' && w.beside('prima').length === 0 && (await B.call('GET', '/api/auth/me')).status === 200, 'un riavvio dopo non cambia più i dati e la cartella di sicurezza confermata è stata rimossa');
@@ -245,7 +247,7 @@ async function sources() {
     sql(path.join(w.BACKUP, bad, 'wattly.db'), (db) => db.exec(NOT_OPENING));
     await addClient(S, 'DA NON PERDERE');
     const count = w.beside('prima').length;
-    let old = (await w.health()).instance;
+    let old = await w.instance();
     const listed = (await listing(S)).body.copies.find((c) => c.name === bad);
     check(listed?.state === 'ok' && listed.version === 20, 'copia più vecchia: utilizzabile, con la sua versione', JSON.stringify(listed));
     await ask(S, bad);
@@ -260,7 +262,7 @@ async function sources() {
     const older = 'backup_92_2027-01-01_100000';
     cloneSlot(w.BACKUP, slotOf(w.BACKUP, copy), older);
     sql(path.join(w.BACKUP, older, 'wattly.db'), (db) => db.exec('DELETE FROM db_version WHERE version >= 19; DROP TRIGGER contracts_reversal; DROP TRIGGER contracts_reversal_cleared; DROP TRIGGER portal_contracts_paid_before; DROP TRIGGER contracts_status_changed; DROP TRIGGER contracts_status_start; ALTER TABLE portal_contracts DROP COLUMN paid_before_reversal'));
-    old = (await w.health()).instance;
+    old = await w.instance();
     await ask(S, older);
     await w.renewed(old);
     S = await w.admin();
@@ -277,7 +279,7 @@ async function sources() {
     sql(path.join(w.DATA, 'wattly.db'), (db) => db.exec("INSERT INTO app_settings (key, value, updated_at) VALUES ('backupKeep', '1', 'x') ON CONFLICT(key) DO UPDATE SET value = '1'"));
     fs.rmSync(path.join(w.BACKUP, oldest, 'wattly.db'), { force: true });
     fs.copyFileSync(path.join(w.BACKUP, slotOf(w.BACKUP, copy), 'wattly.db'), path.join(w.BACKUP, oldest, 'wattly.db'));
-    old = (await w.health()).instance;
+    old = await w.instance();
     r = await ask(S, oldest);
     await w.renewed(old);
     S = await w.admin();
@@ -292,11 +294,11 @@ async function sources() {
     const liveKey = path.join(w.DATA, '.secret.key');
     fs.renameSync(liveKey, `${liveKey}.bak`);
     fs.mkdirSync(liveKey);
-    old = (await w.health()).instance;
+    old = await w.instance();
     r = await ask(S, slotOf(folder, oldest), folder);
     const error = await failure(S, r.body.id);
     await until('avanzi tolti', () => !w.beside('ripristino_').length);
-    check(/copia di sicurezza dei dati di adesso non è riuscita/.test(error) && (await w.health()).instance === old && /RESTA/.test(clientsIn(w.DATA)), 'copia di sicurezza non riuscita: ci si ferma, dati e server come prima', error);
+    check(/copia di sicurezza dei dati di adesso non è riuscita/.test(error) && await w.instance() === old && /RESTA/.test(clientsIn(w.DATA)), 'copia di sicurezza non riuscita: ci si ferma, dati e server come prima', error);
     fs.rmSync(liveKey, { recursive: true });
     fs.renameSync(`${liveKey}.bak`, liveKey);
 
@@ -342,7 +344,7 @@ async function choices() {
     fs.writeFileSync(path.join(w.DATA, 'moduli', 'prova', 'index.js'), code);
     await A.call('GET', '/api/modules');
     const on = await A.call('PUT', '/api/modules/prova', { enabled: true });
-    let old = (await w.health()).instance;
+    let old = await w.instance();
     await A.call('POST', '/api/system/restart');
     await w.renewed(old);
     const enabled = async (s) => (await s.call('GET', '/api/modules')).body.modules.find((m) => m.id === 'prova');
@@ -442,7 +444,7 @@ async function choices() {
     const both = await Promise.all([ask(A, good, other), ask(A, good, other)]);
     check(both.map((x) => String(x.status)).sort().join() === '202,409', 'due richieste insieme: ne passa una', both.map((x) => x.status).join());
     await until('copia iniziata', () => w.has('COPIA_INIZIATA'));
-    old = (await w.health()).instance;
+    old = await w.instance();
     await addClient(A, 'DURANTE');
     w.flag('FERMO_COPIA', null);
     await w.renewed(old);
@@ -467,7 +469,7 @@ async function choices() {
     for (const s of copiesIn(w.BACKUP)) fs.rmSync(path.join(w.BACKUP, s, '.secret.key'), { force: true });
     const row = (await listing(S)).body;
     check(!row.hasKey && row.copies.find((x) => x.name === liveGood).passwords === 'unreadable', 'chiave mancante: si dice prima');
-    old = (await w.health()).instance;
+    old = await w.instance();
     await ask(S, liveGood);
     await w.renewed(old);
     S = await w.admin();
@@ -477,12 +479,12 @@ async function choices() {
     // Disco pieno a metà della preparazione
     await addClient(S, 'RESTA');
     w.flag('DISCO_PIENO', '');
-    old = (await w.health()).instance;
+    old = await w.instance();
     r = await ask(S, good, other);
     const full = await failure(S, r.body.id);
     w.flag('DISCO_PIENO', null);
     await until('avanzi tolti', () => !w.beside('ripristino_').length);
-    check(/Spazio sul disco esaurito/.test(full) && (await w.health()).instance === old && /RESTA/.test(clientsIn(w.DATA)), 'disco pieno durante la preparazione: ci si ferma, dati e server come prima, nessun avanzo', full);
+    check(/Spazio sul disco esaurito/.test(full) && await w.instance() === old && /RESTA/.test(clientsIn(w.DATA)), 'disco pieno durante la preparazione: ci si ferma, dati e server come prima, nessun avanzo', full);
 
     // Una richiesta mentre si sta ancora togliendo la copia a metà di quella di prima: la aspetta, altrimenti le toglierebbe i file
     w.flag('DISCO_PIENO', '');
@@ -497,7 +499,7 @@ async function choices() {
     w.flag('NON_TOGLIE', null);
     await w.renewed(old);
     S = await w.admin();
-    old = (await w.health()).instance;
+    old = await w.instance();
     check((await S.call('GET', '/api/system/restore')).body.last.ok && treeOf(path.join(w.DATA, 'uploads')) === treeOf(path.join(other, good, 'uploads')), 'e la copia ripristinata ha tutti i file');
     await addClient(S, 'RESTA');
 
@@ -507,7 +509,7 @@ async function choices() {
       r = await ask(S, good, other);
       const lost = await failure(S, r.body.id);
       w.flag(flag, null);
-      check(/non è completa/.test(lost) && (await w.health()).instance === old && /RESTA/.test(clientsIn(w.DATA)), `${what}: ci si ferma, dati e server come prima`, lost);
+      check(/non è completa/.test(lost) && await w.instance() === old && /RESTA/.test(clientsIn(w.DATA)), `${what}: ci si ferma, dati e server come prima`, lost);
     }
 
     // Dati della copia che non si aprono, con un modulo acceso: il modulo non c'entra
@@ -523,7 +525,7 @@ async function choices() {
 
     // Un altro programma aperto nella cartella dei dati (qui un processo che ci sta dentro): Windows non la lascia spostare
     const inside = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { cwd: path.join(w.DATA, 'uploads'), stdio: 'ignore', env: { ...process.env, NODE_OPTIONS: '' } });
-    old = (await w.health()).instance;
+    old = await w.instance();
     await ask(S, slotOf(w.BACKUP, good));
     await w.renewed(old);
     ({ last } = (await S.call('GET', '/api/system/restore')).body);
@@ -536,7 +538,7 @@ async function choices() {
     fs.mkdirSync(path.join(planted, 'node_modules', 'altro'), { recursive: true });
     fs.writeFileSync(path.join(planted, 'node_modules', 'altro', 'index.js'), '');
     const again = async (copy, folder = '') => {
-      old = (await w.health()).instance;
+      old = await w.instance();
       await ask(S, copy, folder);
       await w.renewed(old);
       S = await w.admin();
@@ -546,7 +548,7 @@ async function choices() {
     let shown = await again(liveGood);
     check(last.ok && !shown.enabled && last.modulesOff.join() === 'Modulo di prova' && /non è uguale a un modulo acceso prima/.test(shown.reason), 'moduli con una libreria in più accanto: tornano spenti, e si dice quali', JSON.stringify([shown, last]));
     await S.call('PUT', '/api/modules/prova', { enabled: true });
-    old = (await w.health()).instance;
+    old = await w.instance();
     await S.call('POST', '/api/system/restart');
     await w.renewed(old);
     check((await enabled(S)).active, 'li riaccende chi amministra');
@@ -597,10 +599,10 @@ async function choices() {
     sql(path.join(w.BACKUP, liveTricky, 'wattly.db'), (x) => x.exec(`DROP TABLE modules;
       CREATE TABLE modules (id TEXT PRIMARY KEY, enabled INTEGER UNIQUE ON CONFLICT IGNORE, enabled_at TEXT, loading_at TEXT, started_at TEXT, confirmed_version TEXT, bad_starts INTEGER, name TEXT, version TEXT, contents_json TEXT, error TEXT);
       INSERT INTO modules (id, enabled, name) VALUES ('altro', 0, 'Altro'), ('prova', 1, 'Modulo di prova')`));
-    old = (await w.health()).instance;
+    old = await w.instance();
     r = await ask(S, liveTricky);
     const odd = await failure(S, r.body.id);
-    check(/non accetta le modifiche/.test(odd) && (await w.health()).instance === old, 'copia in cui un modulo non si lascia spegnere: rifiutata', odd);
+    check(/non accetta le modifiche/.test(odd) && await w.instance() === old, 'copia in cui un modulo non si lascia spegnere: rifiutata', odd);
 
     // Password, con lo stesso conto dell'accesso
     sql(path.join(w.DATA, 'wattly.db'), (x) => x.exec("UPDATE users SET email = 'admin@example.com' WHERE username = 'admin'"));
