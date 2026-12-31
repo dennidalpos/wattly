@@ -119,6 +119,12 @@ html[data-locked] body > :not([data-lock-view]), html[data-locked] body > :not([
   overscroll-behavior: contain;
 }
 
+/* Altezza dinamica della TopBar fissa (aggiornata via ResizeObserver da TopBarContext). */
+:root { --topbar-h: 52px; }
+html { scroll-padding-top: calc(var(--topbar-h, 52px) + 0.5rem); }
+.top-under-bar { top: var(--topbar-h, 52px); }
+.scroll-mt-bar { scroll-margin-top: calc(var(--topbar-h, 52px) + 1rem); }
+
 /* Mappa: il colore dice il tipo di cliente (come nei moduli), il riempimento la precisione: pieno = civico, chiaro = via, vuoto = comune.
    Le immagini della mappa sono sempre chiare. */
 .map-dot { --a: #334155; --a-soft: #cbd5e1; --b: var(--a); --b-soft: var(--a-soft); display: block; width: 18px; height: 18px; border-radius: 9999px; border: 3px solid; border-color: var(--a) var(--b) var(--b) var(--a); box-shadow: 0 0 0 2px #fff, 0 1px 4px 2px #0f172a66; }

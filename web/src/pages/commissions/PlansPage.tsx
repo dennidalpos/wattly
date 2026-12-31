@@ -117,7 +117,7 @@ function PortalPlans({ data: all, error, load, filter, show }: ReturnType<typeof
 
   const title = tr('Piani dal portale');
   return (
-    <div ref={box} className="scroll-mt-16">
+    <div ref={box} className="scroll-mt-bar">
       {error ? <FailedSection title={title} message={error} onRetry={load} /> : !data ? <PageSkeleton /> : (
         <section className={cardClass}>
           <CardHeader

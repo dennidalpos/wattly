@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { can } from '../../api/client';
 import { HubTabs, TabHub, type HubTab } from '../../components/layout/TabHub';
+import { Breadcrumbs } from '../../components/layout/Breadcrumbs';
 import { useAuth } from '../../context/AuthContext';
 import { originDetail, originName } from '../../context/ScopeContext';
 import { buttonClass, cardClass, EmptyState, LoadError, Notice, PageHeader, PageSkeleton } from '../../components/ui';
@@ -16,8 +17,6 @@ import { RulesTab } from './RulesTab';
 import { FiguresRow, useFollow } from './shared';
 import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
-
-const BackLink = () => <Link to="/fornitori/agenzie" className="inline-block text-xs font-semibold text-brand tap-link hover:underline">{tr('Tutte le agenzie')}</Link>;
 
 /** Dati che non hanno ancora un'affiliazione: si dice perché e dove si sistema. */
 function Loose({ a }: { a: AffiliationRow }) {
@@ -76,26 +75,27 @@ function Space({ origin }: { origin: string }) {
   }
   const title = <span className="wrap-anywhere">{originName(a)}</span>;
   const summary = (
-    <>
-      <div className="-mt-3 flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted wrap-anywhere">{originDetail(a)}{agency && !agency.active && ` · ${tr('non attiva')}`}</p>
         {agency && <AgencyActions agency={agency} onSaved={load} />}
       </div>
       {seen && <FiguresRow figures={a.figures} />}
-    </>
+    </div>
   );
+  const crumbs = <Breadcrumbs fallbackBack={{ path: '/fornitori/agenzie', label: tr('Agenzie') }} currentLabel={originName(a)} />;
   // Un'agenzia con cui l'utente non ha niente: solo i suoi dati, che sono di tutti
   if (!seen) {
     return (
       <div className="space-y-4">
-        <BackLink /><PageHeader title={title} />{summary}
+        {crumbs}<PageHeader title={title} />{summary}
         <p className="text-xs text-slate-700">{tr('Nessun mandato e nessuna pratica da mostrare con questa agenzia: cifre, provvigioni e regole compaiono qui quando ci sono.')}</p>
         <AgencyDetails agency={agency!} /><AgencyFiles agency={agency} />
       </div>
     );
   }
   if (a.kind === 'nessuno' || a.kind === 'portale' || a.kind === 'letto') {
-    return <div className="space-y-4"><BackLink /><PageHeader title={title} />{summary}<Loose a={a} /></div>;
+    return <div className="space-y-4">{crumbs}<PageHeader title={title} />{summary}<Loose a={a} /></div>;
   }
   const base = agencyPage(a.key);
   const tabs: HubTab[] = [
@@ -105,8 +105,8 @@ function Space({ origin }: { origin: string }) {
     { to: `${base}/documenti`, label: tr('Documenti'), element: <DocumentsTab a={a} agency={agency} /> }
   ];
   return (
-    <div className="space-y-2">
-      <BackLink />
+    <div className="space-y-3">
+      {crumbs}
       <TabHub base={base} title={originName(a)} heading={title} tabs={tabs} nav={<>{summary}<HubTabs title={originName(a)} tabs={tabs} /></>} />
     </div>
   );

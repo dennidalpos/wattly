@@ -581,7 +581,7 @@ export function NewClientFromDocPage() {
             </div>
           </div>
 
-          <div className={`${cardClass} overflow-hidden min-h-[480px] h-[80vh] flex flex-col xl:sticky xl:top-4 self-start`}>
+          <div className={`${cardClass} overflow-hidden min-h-[480px] h-[80vh] flex flex-col xl:sticky self-start`} style={{ top: 'calc(var(--topbar-h, 52px) + 1rem)' }}>
             {unseen ? (
               <div role="status" className="p-4 text-slate-600">{unseen}</div>
             ) : preview && file?.type === 'application/pdf' ? (

@@ -1,5 +1,7 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
+import { useTopBar } from '../../context/TopBarContext';
 import { InfoTip } from './InfoTip';
 
 /** Aspetto di un riquadro, per gli elementi che non possono essere un `Card` (moduli, sezioni). */
@@ -29,8 +31,25 @@ export function CardHeader({ title, count, info, actions, level = 2, id }: { tit
   );
 }
 
-/** Intestazione di pagina: titolo, spiegazione in ⓘ, riga di dati (conteggi, data) e azioni. `beside` è un posto accanto al titolo, riempito dalla pagina aperta (`HubHeader`). */
-export function PageHeader({ title, info, beside, subtitle, actions }: { title: React.ReactNode; info?: React.ReactNode; beside?: React.ReactNode; subtitle?: React.ReactNode; actions?: React.ReactNode }) {
+/** Intestazione di pagina: proiettata automaticamente nella TopBar condivisa quando disponibile (salvo `inline`). */
+export function PageHeader({ title, info, beside, subtitle, actions, inline = false }: { title: React.ReactNode; info?: React.ReactNode; beside?: React.ReactNode; subtitle?: React.ReactNode; actions?: React.ReactNode; inline?: boolean }) {
+  const topBar = useTopBar();
+  if (topBar && !inline) {
+    return (
+      <>
+        {topBar.title && createPortal(
+          <div className="flex items-center gap-1.5 min-w-0">
+            <h1 className="text-base md:text-lg font-semibold leading-tight text-slate-900 truncate">{title}</h1>
+            {info && <InfoTip about={typeof title === 'string' ? title : ''}>{info}</InfoTip>}
+            {beside}
+          </div>,
+          topBar.title
+        )}
+        {subtitle && topBar.subtitle && createPortal(<div className="text-xs text-muted truncate">{subtitle}</div>, topBar.subtitle)}
+        {actions && topBar.actions && createPortal(<div className="flex flex-wrap max-md:flex-nowrap items-center gap-1.5">{actions}</div>, topBar.actions)}
+      </>
+    );
+  }
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">

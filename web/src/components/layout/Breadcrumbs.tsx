@@ -1,21 +1,26 @@
+import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { labelForPath, useNavigationTrail, type TrailEntry } from '../../context/NavigationTrailContext';
+import { useTopBar } from '../../context/TopBarContext';
 import { useGuardedLink } from '../ui';
 import { tr } from '../../i18n';
 
-/** Barra breadcrumb compatta con pulsante «Torna indietro», protetta dal controllo modifiche non salvate. */
+/** Barra breadcrumb compatta con pulsante «Torna indietro», proiettata nella TopBar quando disponibile (salvo `inline`). */
 export function Breadcrumbs({
   fallbackBack,
   currentLabel,
   showAlways = false,
+  inline = false,
   className = ''
 }: {
   fallbackBack?: TrailEntry | null;
   currentLabel?: string;
   showAlways?: boolean;
+  inline?: boolean;
   className?: string;
 }) {
+  const topBar = useTopBar();
   const location = useLocation();
   const guardLink = useGuardedLink();
   const { previous, trail } = useNavigationTrail();
@@ -41,6 +46,43 @@ export function Breadcrumbs({
     }
   }
   const activeLabel = currentLabel || labelForPath(currentPath);
+
+  if (topBar?.breadcrumb && !inline) {
+    return createPortal(
+      <nav aria-label={tr('Percorso di navigazione')} className={`flex items-center gap-1.5 min-w-0 text-[11px] leading-tight text-muted ${className}`}>
+        {backTarget && (
+          <Link
+            to={backTarget.path}
+            onClick={(e) => guardLink(e, backTarget.path)}
+            title={tr('Torna a {{label}}', { label: tr(backTarget.label || labelForPath(backTarget.path)) })}
+            aria-label={tr('Torna a {{label}}', { label: tr(backTarget.label || labelForPath(backTarget.path)) })}
+            className="inline-flex items-center gap-1 rounded px-1 py-0.5 font-semibold text-slate-600 hover:text-brand hover:bg-slate-100 shrink-0 focus-ring"
+          >
+            <ArrowLeft className="w-3 h-3" aria-hidden="true" />
+            <span className="max-sm:hidden truncate max-w-32">{tr(backTarget.label || labelForPath(backTarget.path))}</span>
+          </Link>
+        )}
+        {items.length > 0 && (
+          <ol className="flex items-center gap-0.5 min-w-0 overflow-hidden max-sm:hidden">
+            {items.map((item) => (
+              <li key={item.path} className="inline-flex items-center gap-0.5 min-w-0">
+                <Link
+                  to={item.path}
+                  onClick={(e) => guardLink(e, item.path)}
+                  className="hover:text-brand hover:underline truncate max-w-32"
+                >
+                  {tr(item.label)}
+                </Link>
+                <ChevronRight className="w-3 h-3 shrink-0 opacity-70" aria-hidden="true" />
+              </li>
+            ))}
+            <li aria-current="page" className="font-medium text-slate-700 truncate max-w-44">{tr(activeLabel)}</li>
+          </ol>
+        )}
+      </nav>,
+      topBar.breadcrumb
+    );
+  }
 
   return (
     <nav aria-label={tr('Percorso di navigazione')} className={`flex flex-wrap items-center gap-2 text-xs text-slate-600 ${className}`}>

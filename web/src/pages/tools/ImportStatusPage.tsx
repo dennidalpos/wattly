@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Upload } from 'lucide-react';
+import { Upload } from 'lucide-react';
 import { api } from '../../api/client';
 import { useJobRunner, useResumedJob } from '../../api/jobs';
 import { StatusImportPanel, SummaryBox, type Summary } from '../../components/records/StatusImportPanel';
-import { Notice, PageHeader, buttonClass, CardHeader, cardClass, EmptyState, Field, LoadError, PageSkeleton, Select, useConfirmLeave, useGuardedLink } from '../../components/ui';
+import { Notice, PageHeader, buttonClass, CardHeader, cardClass, EmptyState, Field, LoadError, PageSkeleton, Select, useConfirmLeave } from '../../components/ui';
+import { Breadcrumbs } from '../../components/layout/Breadcrumbs';
 import { affiliationName } from '../../lib/affiliations';
 import { usePortal } from '../../context/PortalContext';
 import { tr } from '../../i18n';
@@ -19,7 +20,7 @@ export function ImportStatusPage() {
   // Da Pratiche dal portale si torna lì; altrimenti alle pratiche
   const fromPortal = searchParams.get('da') === 'portale';
   const backTo = fromPortal ? '/portali/pratiche' : '/pratiche';
-  const backLabel = fromPortal ? tr('Torna allo stato sul portale') : tr('Torna alle pratiche');
+  const backLabel = fromPortal ? tr('Pratiche dal portale') : tr('Pratiche');
   const [sources, setSources] = useState<Source[] | null>(null);
   const [loadErr, setLoadErr] = useState('');
   const [key, setKey] = useState('');
@@ -33,7 +34,6 @@ export function ImportStatusPage() {
     jobs.follow<Summary>(job.id).then(setResumed).catch((e) => setResumeErr((e as Error).message)).finally(() => setBusy(false));
   });
   const confirmLeave = useConfirmLeave();
-  const guardLink = useGuardedLink();
   /** Con un abbinamento cambiato a mano e non ancora usato, prima si chiede. */
   const choose = async (next: string) => { if (await confirmLeave('import-status')) setKey(next); };
   const load = useCallback(() => {
@@ -47,16 +47,11 @@ export function ImportStatusPage() {
 
   return (
     <div className="space-y-4 max-w-5xl">
-      <div className="space-y-2">
-        <Link to={backTo} onClick={(e) => guardLink(e, backTo)} className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 tap-link">
-          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-          {backLabel}
-        </Link>
-        <PageHeader
-          title={tr('Aggiorna da file')}
-          subtitle={hasPortals ? tr('Carica l\'Excel o il CSV scaricato a mano dal portale quando il modulo non c\'è o non funziona.') : tr('Carica un Excel o un CSV per aggiornare gli stati e i dati delle pratiche già presenti.')}
-        />
-      </div>
+      <Breadcrumbs fallbackBack={{ path: backTo, label: backLabel }} currentLabel={tr('Aggiorna da file')} />
+      <PageHeader
+        title={tr('Aggiorna da file')}
+        subtitle={hasPortals ? tr('Carica l\'Excel o il CSV scaricato a mano dal portale quando il modulo non c\'è o non funziona.') : tr('Carica un Excel o un CSV per aggiornare gli stati e i dati delle pratiche già presenti.')}
+      />
       {resumeErr && <Notice tone="error">{resumeErr}</Notice>}
       {resumed && <SummaryBox summary={resumed} final />}
       {loadErr ? <LoadError message={loadErr} onRetry={load} /> : !sources ? <PageSkeleton /> : (

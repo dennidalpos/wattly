@@ -57,7 +57,7 @@ function Panels({ panels }: { panels: Panel[] }) {
         const id = idOf(p);
         const shown = !closed[id];
         return (
-          <section key={id} id={id} aria-labelledby={`${id}-titolo`} className="scroll-mt-4">
+          <section key={id} id={id} aria-labelledby={`${id}-titolo`} className="scroll-mt-bar">
             <h2>
               <button id={`${id}-titolo`} type="button" aria-expanded={shown} aria-controls={`${id}-contenuto`} onClick={() => toggle(id)}
                 className={`${cardClass} w-full px-4 py-3 flex items-center gap-2 text-left text-sm font-semibold text-slate-900 cursor-pointer hover:bg-slate-50 transition-colors focus-ring`}>

@@ -30,6 +30,7 @@ import { AgentViewNotice, AgentViewProvider, useAgentView } from './context/Agen
 import { ScopeNotice, ScopeProvider, useScope } from './context/ScopeContext';
 import { NavigationTrailProvider } from './context/NavigationTrailContext';
 import { MenuCount, MenuCountsProvider, SectionCount } from './context/MenuCounts';
+import { TopBarProvider } from './context/TopBarContext';
 import { PageSkeleton, ToastProvider, UnsavedChangesProvider, useGuardedLink } from './components/ui';
 import { useIsNarrow } from './components/ui/DataTable';
 import { tr } from './i18n';
@@ -166,6 +167,7 @@ function Frame({ user }: { user: UserInfo }) {
           </div>
         </aside>
 
+        <TopBarProvider>
         <div className="flex-1 flex flex-col min-w-0">
           <TopBar user={{ name: user.fullName, role: roleLabel(user) }} onMenu={() => setNavOpen(true)} onSearch={() => setSearchOpen(true)} onLogout={logout} />
 
@@ -189,6 +191,7 @@ function Frame({ user }: { user: UserInfo }) {
             </ErrorBoundary>
           </MainArea>
         </div>
+        </TopBarProvider>
       </div>
     </MenuCountsProvider>
     </AgentScope>
@@ -218,7 +221,7 @@ function Moved({ to }: { to: string }) {
 /** Area del contenuto, larga quanto scelto in Preferenze. */
 function MainArea({ children }: { children: React.ReactNode }) {
   const { width } = useUiPrefs();
-  return <main className={`flex-1 p-4 md:p-6 w-full mx-auto ${WIDTH_CLASS[width]}`}>{children}</main>;
+  return <main className={`flex-1 p-4 md:px-6 md:py-5 w-full mx-auto ${WIDTH_CLASS[width]}`}>{children}</main>;
 }
 
 /** Applica tema e aspetto scelti in Preferenze e apre la pagina iniziale scelta, una volta per sessione. Se non c'è più, o non è per questo utente, resta Oggi. */

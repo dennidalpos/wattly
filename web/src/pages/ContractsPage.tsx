@@ -222,7 +222,7 @@ export function ContractsPage() {
       <ContractEditPanel contract={editing} onClose={() => setEditing(null)} onSaved={load} />
 
       {selectedVisible.length > 0 && (
-        <div className="sticky top-0 z-20 bg-white border border-brand rounded-lg p-3 flex flex-wrap items-center gap-2 text-xs shadow-sm">
+        <div className="sticky top-under-bar z-20 bg-white border border-brand rounded-lg p-3 flex flex-wrap items-center gap-2 text-xs shadow-sm">
           <span className="font-semibold text-brand-strong">{selectedVisible.length === 1 ? tr('1 pratica selezionata') : tr('{{n}} pratiche selezionate', { n: selectedVisible.length })}</span>
           <Select value={bulkMandate} onChange={(e) => setBulkMandate(e.target.value)} aria-label={tr('Mandato a cui collegare')} className="w-auto min-w-[220px]">
             <option value="">{tr('Scegli il mandato…')}</option>

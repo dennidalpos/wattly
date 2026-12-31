@@ -123,7 +123,7 @@ export function SuppliersPage() {
             </ScrollBox>
           </div>
 
-          <div ref={detail} tabIndex={-1} className={`lg:col-span-2 min-w-0 space-y-2 scroll-mt-16 outline-none ${asked ? '' : 'max-lg:hidden'}`}>
+          <div ref={detail} tabIndex={-1} className={`lg:col-span-2 min-w-0 space-y-2 scroll-mt-bar outline-none ${asked ? '' : 'max-lg:hidden'}`}>
             <Link to="/fornitori" className="lg:hidden inline-block text-xs font-semibold text-brand tap-link hover:underline">{tr('Tutti i fornitori')}</Link>
             <SupplierDetail s={selected} canManage={canManage} canMerge={suppliers.length > 1} rulesKey={params.get('affiliazione')}
               onRulesOf={(key) => setParams({ supplier: selected.slug, affiliazione: key }, { replace: true })} onEdit={setPanel} onRemove={() => void remove(selected)} onSaved={() => void reload()} />

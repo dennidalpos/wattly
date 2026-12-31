@@ -477,7 +477,7 @@ export function UsersAdminPage() {
     <div className="space-y-5">
       {/* Resta in vista scorrendo: contiene la password provvisoria da comunicare */}
       {(msg || err) && (
-        <Notice role="status" tone={err ? 'error' : 'success'} className="sticky top-2 z-20 shadow-sm flex items-start gap-3">
+        <Notice role="status" tone={err ? 'error' : 'success'} className="sticky z-20 shadow-sm flex items-start gap-3" style={{ top: 'calc(var(--topbar-h, 52px) + 0.5rem)' }}>
           <span className="flex-1 select-all">{err || msg}</span>
           {orphanOf != null && can(me, 'clients.assign') && can(me, 'clients.all') && <Link to={`/impostazioni/utenti?da=${orphanOf}#passaggio`} className="tap-link underline">{tr('Trasferisci i clienti')}</Link>}
           <IconButton label={tr('Chiudi')} onClick={() => flash('')}><X className="w-4 h-4" /></IconButton>

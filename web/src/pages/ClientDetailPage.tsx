@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, ChevronDown, Copy, FileText, Trash2 } from 'lucide-react';
 import { api } from '../api/client';
@@ -8,6 +9,8 @@ import { callNumber } from '@shared/contact';
 import { clientJourney } from '@shared/client-journey';
 import { localDay } from '@shared/local-day';
 import { ClientTypeLabel } from '../components/records/StatusBadge';
+import { Breadcrumbs } from '../components/layout/Breadcrumbs';
+import { useTopBar } from '../context/TopBarContext';
 import { Menu, MenuItem, Button, buttonClass, LoadError, PageSkeleton, TabBar, tabClass, useAllowLeave, useGuardedLink, useToast, useUnsavedChanges, useUnsavedLabels } from '../components/ui';
 import { fmtDate } from '../lib/format';
 import { copyText } from '../lib/clipboard';
@@ -55,6 +58,7 @@ export function ClientDetailPage() {
   const clientId = Number(id);
   const navigate = useNavigate();
   const guardLink = useGuardedLink();
+  const topBar = useTopBar();
   const [data, setData] = useState<ClientDetailResponse | null>(null);
   const [form, setForm] = useState<Record<string, any>>({});
   /** Ultima versione salvata del cliente, per riconoscere i campi modificati quando si ricarica. */
@@ -176,73 +180,97 @@ export function ClientDetailPage() {
   const shownPhone = callNumber(phone, landline) || phone || landline;
   const email = data.client.email || data.client.emailAmm;
 
+  const clientTabs = [
+    { key: 'anagrafica', name: tr('Anagrafica'), label: tr('Anagrafica'), state: anagraficaTodo ? 'todo' : 'done' },
+    { key: 'utenze', name: tr('Forniture'), label: tr('Forniture ({{n}})', { n: data.supplyPoints.length }), state: journey.steps.utenza },
+    { key: 'pratiche', name: tr('Pratiche'), label: tr('Pratiche ({{n}})', { n: data.contracts.length }), state: journey.steps.pratica === 'done' && journey.steps.esito === 'todo' ? 'todo' : journey.steps.pratica },
+    { key: 'allegati', name: tr('Allegati'), label: tr('Tutti gli allegati ({{n}})', { n: data.media.length }), state: 'neutral' as const },
+    { key: 'cronologia', name: tr('Cronologia'), label: tr('Note e cronologia'), state: 'neutral' as const }
+  ];
+
+  const tabBarEl = (
+    <TabBar role="navigation" aria-label={tr('Scheda cliente')} className={topBar?.tabs ? 'border-b-0 -mb-px' : ''}>
+      {clientTabs.map((t) => (
+        <button
+          key={t.key}
+          onClick={() => setTab(t.key as ClientTab)}
+          aria-current={tab === t.key ? 'page' : undefined}
+          className={`${tabClass(tab === t.key)} ${topBar?.tabs ? 'py-1.5 mb-0' : ''} inline-flex items-center gap-1.5`}
+        >
+          {t.label}
+          {t.state === 'done' && <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500" title={tr('Completo')} aria-hidden="true" />}
+          {t.state === 'todo' && <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500" title={tr('Da completare')} aria-hidden="true" />}
+          {unsaved.has(t.name) && <span title={tr('Modifiche non salvate')}><span aria-hidden="true"> •</span><span className="sr-only"> {tr('(modifiche non salvate)')}</span></span>}
+        </button>
+      ))}
+    </TabBar>
+  );
+
+  const actionsEl = (
+    <div className="flex flex-wrap max-md:flex-nowrap items-center gap-1.5">
+      <Button
+        size="sm"
+        onClick={copyForPortal}
+        title={hasPortals ? tr('Copia i dati principali per incollarli nel portale del fornitore') : tr('Copia i dati principali per incollarli dove servono')}
+      >
+        {copiedCrm ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+        {copiedCrm ? tr('Copiato') : hasPortals ? tr('Copia dati per il portale') : tr('Copia dati cliente')}
+      </Button>
+      <Link
+        to={sheetTo}
+        state={fromHere(data.client.displayName)}
+        onClick={(e) => guardLink(e, sheetTo)}
+        className={buttonClass('secondary', 'sm')}
+      >
+        <FileText className="w-3.5 h-3.5" />
+        {tr('Scheda raccolta dati')}
+      </Link>
+      <Menu label={tr('Altre azioni')} variant="secondary" size="sm" trigger={<>{tr('Altre azioni')} <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" /></>}>
+        <MenuItem danger onClick={() => void removeClient()} icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}>{tr('Elimina cliente')}</MenuItem>
+      </Menu>
+    </div>
+  );
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-3 min-w-0">
-          <Link to="/clienti" onClick={(e) => guardLink(e, '/clienti')} aria-label={tr('Torna all\'elenco clienti')} title={tr('Torna all\'elenco clienti')} className="p-2 rounded-md border border-field bg-white hover:bg-slate-50 text-slate-700 focus-ring">
-            <ArrowLeft className="w-4 h-4" />
-          </Link>
-          <div className="min-w-0">
-            <h1 className="text-xl font-semibold text-slate-900 break-words">{data.client.displayName}</h1>
-            <p className="text-xs text-muted">
-              <ClientTypeLabel type={data.client.clientType} /> · {tr('Agente titolare:')} {data.agent?.fullName || 'N/D'}
-            </p>
-            <div className="text-xs flex flex-wrap items-center gap-x-3">
-              {shownPhone && <span><PhoneLinks value={shownPhone} client={{ clientId, name: data.client.displayName, consent: data.client, onLogged: () => void reload() }} /></span>}
-              <EmailLink value={email} />
-              <span className="-ml-1.5 max-md:-ml-2"><ContactBar clientId={clientId} name={data.client.displayName} consent={data.client} phone={phone} landline={landline} email={email} onLogged={() => void reload()} /></span>
+      <Breadcrumbs fallbackBack={{ path: '/clienti', label: tr('Clienti') }} currentLabel={data.client.displayName} />
+      {topBar?.title ? createPortal(
+        <div className="flex items-center gap-2 min-w-0">
+          <h1 className="text-base md:text-lg font-semibold leading-tight text-slate-900 truncate" title={data.client.displayName}>{data.client.displayName}</h1>
+          <span className="max-sm:hidden text-xs text-muted truncate shrink-0">
+            <ClientTypeLabel type={data.client.clientType} /> · {tr('Agente titolare:')} {data.agent?.fullName || 'N/D'}
+          </span>
+        </div>,
+        topBar.title
+      ) : (
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <Link to="/clienti" onClick={(e) => guardLink(e, '/clienti')} aria-label={tr('Torna all\'elenco clienti')} title={tr('Torna all\'elenco clienti')} className="p-2 rounded-md border border-field bg-white hover:bg-slate-50 text-slate-700 focus-ring">
+              <ArrowLeft className="w-4 h-4" />
+            </Link>
+            <div className="min-w-0">
+              <h1 className="text-xl font-semibold text-slate-900 break-words">{data.client.displayName}</h1>
+              <p className="text-xs text-muted">
+                <ClientTypeLabel type={data.client.clientType} /> · {tr('Agente titolare:')} {data.agent?.fullName || 'N/D'}
+              </p>
             </div>
           </div>
+          {actionsEl}
         </div>
+      )}
+      {topBar?.actions && createPortal(actionsEl, topBar.actions)}
+      {topBar?.tabs ? createPortal(tabBarEl, topBar.tabs) : tabBarEl}
 
-        <div className="flex flex-wrap gap-2">
-          <Button
-            onClick={copyForPortal}
-            title={hasPortals ? tr('Copia i dati principali per incollarli nel portale del fornitore') : tr('Copia i dati principali per incollarli dove servono')}
-          >
-            {copiedCrm ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
-            {copiedCrm ? tr('Copiato') : hasPortals ? tr('Copia dati per il portale') : tr('Copia dati cliente')}
-          </Button>
-          <Link
-            to={sheetTo}
-            state={fromHere(data.client.displayName)}
-            onClick={(e) => guardLink(e, sheetTo)}
-            className={buttonClass('secondary')}
-          >
-            <FileText className="w-4 h-4" />
-            {tr('Scheda raccolta dati')}
-          </Link>
-          <Menu label={tr('Altre azioni')} variant="secondary" size="md" trigger={<>{tr('Altre azioni')} <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" /></>}>
-            <MenuItem danger onClick={() => void removeClient()} icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}>{tr('Elimina cliente')}</MenuItem>
-          </Menu>
-        </div>
+      <div className="text-xs flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="sm:hidden text-muted">
+          <ClientTypeLabel type={data.client.clientType} /> · {tr('Agente titolare:')} {data.agent?.fullName || 'N/D'}
+        </span>
+        {shownPhone && <span><PhoneLinks value={shownPhone} client={{ clientId, name: data.client.displayName, consent: data.client, onLogged: () => void reload() }} /></span>}
+        <EmailLink value={email} />
+        <span className="-ml-1.5 max-md:-ml-2"><ContactBar clientId={clientId} name={data.client.displayName} consent={data.client} phone={phone} landline={landline} email={email} onLogged={() => void reload()} /></span>
       </div>
 
       <ClientIssues clientId={clientId} data={data} />
-
-      {/* Linguette uniche nella stessa pagina, con stato rapido al posto dello stepper */}
-      <TabBar role="navigation" aria-label={tr('Scheda cliente')}>
-        {[
-          { key: 'anagrafica', name: tr('Anagrafica'), label: tr('Anagrafica'), state: anagraficaTodo ? 'todo' : 'done' },
-          { key: 'utenze', name: tr('Forniture'), label: tr('Forniture ({{n}})', { n: data.supplyPoints.length }), state: journey.steps.utenza },
-          { key: 'pratiche', name: tr('Pratiche'), label: tr('Pratiche ({{n}})', { n: data.contracts.length }), state: journey.steps.pratica === 'done' && journey.steps.esito === 'todo' ? 'todo' : journey.steps.pratica },
-          { key: 'allegati', name: tr('Allegati'), label: tr('Tutti gli allegati ({{n}})', { n: data.media.length }), state: 'neutral' as const },
-          { key: 'cronologia', name: tr('Cronologia'), label: tr('Note e cronologia'), state: 'neutral' as const }
-        ].map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key as ClientTab)}
-            aria-current={tab === t.key ? 'page' : undefined}
-            className={`${tabClass(tab === t.key)} inline-flex items-center gap-1.5`}
-          >
-            {t.label}
-            {t.state === 'done' && <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500" title={tr('Completo')} aria-hidden="true" />}
-            {t.state === 'todo' && <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500" title={tr('Da completare')} aria-hidden="true" />}
-            {unsaved.has(t.name) && <span title={tr('Modifiche non salvate')}><span aria-hidden="true"> •</span><span className="sr-only"> {tr('(modifiche non salvate)')}</span></span>}
-          </button>
-        ))}
-      </TabBar>
 
       <div hidden={tab !== 'anagrafica'}>
         <ClientAnagraficaTab suppliers={suppliers}
