@@ -1,6 +1,10 @@
 // Blocco della vista dopo l'inattività, con la password per continuare: lo decide il server, quindi ricaricare non lo aggira.
 // Solo dati inventati e cartella temporanea. Uso: node tests/lock_e2e.mjs
+import crypto from 'node:crypto';
+import fs from 'node:fs';
 import http from 'node:http';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { openBrowser } from './browser.mjs';
 import { adminSession, checker, removeData, session, startServer, tempDataDir } from './helpers.mjs';
 
@@ -126,6 +130,166 @@ try {
     await q.click('button', 'Esci e cambia utente');
     await q.until("!!__t.field('Utente o email')", 'pagina di accesso');
     check(true, 'dal blocco si può uscire');
+
+    const cookieOf = async (page) => {
+      const { cookies } = await page.cmd('Network.getCookies', { urls: [srv2.base] });
+      return {
+        header: cookies.map((x) => `${x.name}=${x.value}`).join('; '),
+        token: cookies.find((x) => x.name === 'wattly_session')?.value ?? '',
+        ua: await page.eval('navigator.userAgent')
+      };
+    };
+    const clientsStatus = async (sess) => (await fetch(`${srv2.base}/api/clients`, { headers: { Cookie: sess.header, 'User-Agent': sess.ua } })).status;
+    const waitStatus = async (sess, expected, label, timeout = 15000) => {
+      let last = 0;
+      for (const end = Date.now() + timeout; Date.now() < end; await sleep(150)) {
+        last = await clientsStatus(sess);
+        if (last === expected) return true;
+      }
+      throw new Error(`stato ${expected} non raggiunto per: ${label} (ultimo=${last})`);
+    };
+    const expireInDb = (rawToken) => {
+      const hash = crypto.createHash('sha256').update(rawToken).digest('hex');
+      const db = new DatabaseSync(path.join(DATA, 'wattly.db'));
+      try {
+        const res = db.prepare("UPDATE sessions SET expires_at = '2000-01-01T00:00:00.000Z' WHERE token = ?").run(hash);
+        if (!res.changes) throw new Error('riga sessione non trovata nel DB');
+      } finally { db.close(); }
+    };
+
+    // ---- Server irraggiungibile al momento del blocco: copre subito e riprova finché il server blocca ----
+    const r = await browser.newPage({ width: 1280, height: 800 });
+    await r.signIn(srv2.base, 'admin', PASSWORD);
+    await r.goto(`${srv2.base}/clienti`);
+    await r.see('SEGRETINI');
+    const rCookie = await cookieOf(r);
+    await r.cmd('Network.setBlockedURLs', { urls: ['*openstreetmap.org*', '*/api/auth/lock'] });
+    await wait(r, 1.1);
+    await r.until(LOCK, 'blocco immediato anche con server irraggiungibile');
+    const stillOpenBeforeRetry = await clientsStatus(rCookie);
+    await r.cmd('Network.setBlockedURLs', { urls: ['*openstreetmap.org*'] });
+    await waitStatus(rCookie, 423, 'blocco sul server dopo il ripristino');
+    check(stillOpenBeforeRetry === 200, 'con /api/auth/lock irraggiungibile la vista si copre subito e il retry blocca il server', `prima=${stillOpenBeforeRetry}`);
+    await r.cmd('Page.reload');
+    await sleep(400);
+    await r.until("document.body.innerText.includes('Vista bloccata per inattività') && !document.querySelector('.app-sidebar')", 'blocco mantenuto dopo reload');
+    check(!(await r.eval("document.documentElement.innerHTML.includes('SEGRETINI')")), 'dopo il retry e il ricaricamento la sessione resta bloccata');
+    await r.fill('Password', PASSWORD);
+    await r.press('Enter');
+    await r.until("!!document.querySelector('.app-sidebar nav')", 'sblocco dopo retry');
+    await r.see('SEGRETINI');
+    check(r.errors.length === 0, 'retry blocco: nessun errore JavaScript', r.errors.join(' | '));
+
+    // ---- Vista telefono + tasto Indietro mentre è bloccata ----
+    const m = await browser.newPage({ width: 390, height: 780, mobile: true });
+    await m.signIn(srv2.base, 'admin', PASSWORD);
+    await m.goto(`${srv2.base}/clienti`);
+    await m.see('SEGRETINI');
+    await m.eval("window.__sameDoc = true; true");
+    await m.click('link', 'SEGRETINI ANNA');
+    await m.until(`location.pathname === '/clienti/${client.id}'`, 'scheda cliente su telefono');
+    const mCookie = await cookieOf(m);
+    await wait(m, 1.1);
+    await m.until(LOCK, 'blocco su telefono');
+    await waitStatus(mCookie, 423, 'sessione mobile bloccata');
+    const { currentIndex, entries } = await m.cmd('Page.getNavigationHistory');
+    const prev = entries[currentIndex - 1];
+    check(Boolean(prev && new URL(prev.url).pathname === '/clienti'), 'cronologia telefono ha /clienti prima', JSON.stringify(entries.map((e) => e.url)));
+    await m.cmd('Page.navigateToHistoryEntry', { entryId: prev.id });
+    await sleep(300);
+    const mobileAfterBack = await m.eval(`(() => ({ open: ${LOCK}, sameDoc: window.__sameDoc === true, vis: getComputedStyle(document.querySelector('main')).visibility, found: window.find('SEGRETINI'), path: location.pathname }))()`);
+    check(mobileAfterBack.open && mobileAfterBack.vis === 'hidden' && !mobileAfterBack.found && mobileAfterBack.path === '/clienti',
+      'su telefono il tasto Indietro non chiude né aggira il blocco', JSON.stringify(mobileAfterBack));
+    await m.eval('history.forward(); true');
+    await m.until(`location.pathname === '/clienti/${client.id}'`, 'avanti su scheda cliente bloccata');
+    await m.eval('history.back(); true');
+    await m.until("location.pathname === '/clienti'", 'indietro con history.back()');
+    await sleep(250);
+    check(await m.eval(`${LOCK} && window.__sameDoc === true && getComputedStyle(document.querySelector('main')).visibility === 'hidden'`), 'anche history.back() lascia il blocco aperto e i dati nascosti');
+    await type(m, PASSWORD);
+    await m.press('Enter');
+    await m.until("!document.querySelector('[data-lock-view]')", 'sblocco su telefono');
+    await m.until("getComputedStyle(document.querySelector('main')).visibility === 'visible'", 'main visibile dopo sblocco mobile');
+    await m.see('SEGRETINI');
+    check(m.errors.length === 0, 'vista telefono + Indietro: nessun errore JavaScript', m.errors.join(' | '));
+
+    // ---- Sessione scaduta mentre è bloccata: invio password e keepAlive riportano all'accesso ----
+    const s = await browser.newPage({ width: 1280, height: 800 });
+    await s.signIn(srv2.base, 'admin', PASSWORD);
+    await s.goto(`${srv2.base}/clienti`);
+    await s.see('SEGRETINI');
+    const sCookie = await cookieOf(s);
+    await wait(s, 1.1);
+    await s.until(LOCK, 'blocco prima della scadenza');
+    await waitStatus(sCookie, 423, 'sessione bloccata prima della scadenza');
+    expireInDb(sCookie.token);
+    await type(s, PASSWORD);
+    await s.press('Enter');
+    await s.until("!!__t.field('Utente o email')", 'ritorno all\'accesso dopo invio password su sessione scaduta');
+    check(await s.eval("!document.querySelector('[data-lock-view]') && !document.documentElement.innerHTML.includes('SEGRETINI')"), 'sessione scaduta (submit): nessun dato trapelato');
+    check(s.errors.length === 0, 'sessione scaduta (submit): nessun errore JavaScript', s.errors.join(' | '));
+
+    const s2 = await browser.newPage({ width: 1280, height: 800 });
+    await s2.cmd('Page.addScriptToEvaluateOnNewDocument', {
+      source: '(() => { const orig = window.setInterval; window.__keepAliveCbs = []; window.setInterval = (fn, ms, ...a) => { if (ms === 300000) window.__keepAliveCbs.push(fn); return orig.call(window, fn, ms, ...a); }; })()'
+    });
+    await s2.signIn(srv2.base, 'admin', PASSWORD);
+    await s2.goto(`${srv2.base}/clienti`);
+    await s2.see('SEGRETINI');
+    const s2Cookie = await cookieOf(s2);
+    await wait(s2, 1.1);
+    await s2.until(LOCK, 'blocco prima della scadenza keepAlive');
+    await waitStatus(s2Cookie, 423, 'sessione bloccata prima di keepAlive');
+    // Attende che anche il browser abbia ricevuto la risposta di POST /api/auth/lock (pending = false in session-lock.ts)
+    await s2.until("performance.getEntriesByType('resource').some((e) => e.name.endsWith('/api/auth/lock'))", 'risposta /api/auth/lock nel browser');
+    await sleep(50);
+    expireInDb(s2Cookie.token);
+    const ranKeepAlive = await s2.eval('(() => { const n = window.__keepAliveCbs.length; window.__keepAliveCbs.forEach((f) => f()); return n; })()');
+    check(ranKeepAlive > 0, 'callback keepAlive catturato', String(ranKeepAlive));
+    await s2.until("!!__t.field('Utente o email')", 'ritorno all\'accesso dopo keepAlive 401');
+    check(await s2.eval("!document.querySelector('[data-lock-view]') && !document.documentElement.innerHTML.includes('SEGRETINI')"), 'sessione scaduta (keepAlive): nessun dato trapelato');
+    check(s2.errors.length === 0, 'sessione scaduta (keepAlive): nessun errore JavaScript', s2.errors.join(' | '));
+
+    // ---- Pagina che aspetta l'esito di un lavoro (waitJob) mentre la vista è bloccata ----
+    const csvPath = path.join(DATA, 'import_lock_test.csv');
+    const csvRows = ['Cognome;Nome;Comune'];
+    for (let i = 1; i <= 25; i++) csvRows.push(`LAVORINI;PROVA${i};MANTOVA`);
+    fs.writeFileSync(csvPath, csvRows.join('\n'), 'utf8');
+    const j = await browser.newPage({ width: 1280, height: 800 });
+    await j.signIn(srv2.base, 'admin', PASSWORD);
+    const jCookie = await cookieOf(j);
+    await j.goto(`${srv2.base}/clienti/importa`);
+    await j.upload('input[type="file"]', [csvPath]);
+    await j.until("!!__t.button('1. Simula importazione') && !__t.button('1. Simula importazione').disabled", 'pulsante simula pronto');
+    await j.click('button', '1. Simula importazione');
+    await j.see('Simulazione (nulla è stato salvato)');
+    await j.click('button', '2. Importa');
+    await j.until("!!document.querySelector('dialog[open]') && !!__t.button('Importa')", 'conferma importazione');
+    await j.click('button', 'Importa');
+    // Attende che il lavoro compaia sul server, poi blocca subito la vista mentre waitJob sta ancora aspettando
+    let importJobId = '';
+    for (const end = Date.now() + 10000; Date.now() < end && !importJobId; await sleep(15)) {
+      const jobsList = (await B.call('GET', '/api/jobs')).body.jobs ?? [];
+      importJobId = jobsList.find((x) => x.kind === 'table-import')?.id ?? '';
+    }
+    await j.eval("(() => { const now = Date.now; Date.now = () => now() + 66500; window.dispatchEvent(new PointerEvent('pointermove')); return true; })()");
+    await j.until(LOCK, 'blocco mentre waitJob è in attesa');
+    await waitStatus(jCookie, 423, 'sessione bloccata durante waitJob');
+    check(Boolean(importJobId), 'lavoro table-import avviato dalla UI', importJobId);
+    // Verifica da un'altra sessione dello stesso utente che il lavoro termini sul server mentre j è bloccata
+    let finishedWhileLocked = false;
+    for (const end = Date.now() + 15000; Date.now() < end; await sleep(100)) {
+      const found = ((await B.call('GET', '/api/jobs')).body.jobs ?? []).find((x) => x.id === importJobId);
+      if (found && found.status === 'ok') { finishedWhileLocked = true; break; }
+    }
+    check(finishedWhileLocked, 'il lavoro table-import finisce sul server mentre la vista è bloccata');
+    await sleep(300); // lascia che il polling di waitJob incontri il blocco/423
+    await type(j, PASSWORD);
+    await j.press('Enter');
+    await j.until("!document.querySelector('[data-lock-view]')", 'sblocco dopo fine lavoro');
+    await j.see('Importazione completata');
+    await j.see('LAVORINI');
+    check(j.errors.length === 0, 'waitJob durante blocco: nessun errore JavaScript', j.errors.join(' | '));
   } finally { await browser?.close(); srv2.stop(); }
 } catch (e) {
   check(false, 'prova interrotta', e.stack);

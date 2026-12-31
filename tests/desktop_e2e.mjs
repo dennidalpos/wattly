@@ -947,15 +947,75 @@ async function history() {
   /** La domanda che compare, o null: senza, si va avanti con le altre prove. */
   const next = async (from) => until('domanda', async () => await asked() > from && app.in('return question()'), 30).catch(() => null);
 
-  // L'uso del PC, anche in altri programmi, arriva alla pagina, che riaccende la vista oscurata; a PC fermo non arriva niente
-  const hears = async (idle) => {
-    // La prova non mostra finestre, e il programma avvisa solo quelle visibili
-    await app.in(`win().isVisible = () => true; e.powerMonitor.getSystemIdleTime = () => ${idle}`);
+  // L'uso del PC, anche in altri programmi, arriva alla pagina visibile di Wattly (non a finestre nascoste, in attesa o di altre origini) e riaccende il velo idle
+  const mainWin = 'e.BrowserWindow.getAllWindows().sort((a, b) => a.id - b.id)[0]';
+  const resetCount = (wc) => app.in(`return ${wc}.executeJavaScript(${JSON.stringify('window.__pcAct = 0; if (!window.__pcActFn) { window.__pcActFn = () => { window.__pcAct++; }; window.addEventListener("wattly:pc-activity", window.__pcActFn); } 1')}, true)`);
+  const readCount = (wc) => app.in(`return ${wc}.executeJavaScript('window.__pcAct || 0', true)`);
+  await app.in(`P.__origIdle ??= e.powerMonitor.getSystemIdleTime.bind(e.powerMonitor); ${mainWin}.isVisible = () => true; e.powerMonitor.getSystemIdleTime = () => 500`);
+  await pause(1500);
+  await resetCount(`${mainWin}.webContents`);
+  await pause(2500);
+  const stillCount = await readCount(`${mainWin}.webContents`);
+  // idle scende da 500 a 10 (resta >= 2): deve arrivare lo stesso (idle < lastIdle)
+  await resetCount(`${mainWin}.webContents`);
+  await app.in('e.powerMonitor.getSystemIdleTime = () => 10');
+  const dropOk = await until('attività su calo idle', async () => (await readCount(`${mainWin}.webContents`)) > 0, 5).then(() => true, () => false);
+  // Finestra nascosta: non riceve niente nemmeno con idle = 0
+  await app.in(`${mainWin}.isVisible = () => false; e.powerMonitor.getSystemIdleTime = () => 0`);
+  await pause(1500);
+  await resetCount(`${mainWin}.webContents`);
+  await pause(2500);
+  const hiddenCount = await readCount(`${mainWin}.webContents`);
+  // Altra origine e finestra in stato waiting: solo la finestra Wattly visibile e pronta riceve wattly:pc-activity
+  const otherSrv = http.createServer((_r, res) => { res.setHeader('Content-Type', 'text/html'); res.end('<script>window.__pcAct=0;window.addEventListener("wattly:pc-activity",()=>window.__pcAct++)</script><title>altro</title>'); });
+  await new Promise((ok) => { otherSrv.listen(0, '127.0.0.1', ok); });
+  let waitDialogShown = false;
+  let otherOriginCount = -1;
+  let waitingCount = -1;
+  let visibleWithOthers = 0;
+  let otherWinDestroyed = false;
+  try {
+    const otherUrl = `http://127.0.0.1:${otherSrv.address().port}/`;
+    await app.in(`P.__otherWin = new e.BrowserWindow({ show: false, webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false } });
+      P.__otherWin.isVisible = () => true;
+      await P.__otherWin.loadURL(${JSON.stringify(otherUrl)});
+      P.__waitWin = new e.BrowserWindow({ show: false, webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false } });
+      P.__waitWin.isVisible = () => true;
+      await P.__waitWin.loadURL(${JSON.stringify(`${w.base}/`)});
+      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => setTimeout(r, 200));
+      await P.__waitWin.webContents.executeJavaScript('window.__pcAct = 0; window.addEventListener("wattly:pc-activity", () => window.__pcAct++); 1', true);
+      P.__waitWin.webContents.loadURL = () => Promise.resolve();
+      P.__waitWin.webContents.emit('did-fail-load', {}, -200, 'ERR_CERT_AUTHORITY_INVALID', P.__waitWin.webContents.getURL(), true);
+      ${mainWin}.isVisible = () => true;
+      e.powerMonitor.getSystemIdleTime = () => 500;`);
+    waitDialogShown = await until('finestra in attesa', async () => has((await app.in('return question()'))?.message ?? '', 'non si apre', 'does not open'), 15).then(() => true, () => false);
     await pause(1500);
-    return app.page("new Promise((done) => { window.addEventListener('wattly:pc-activity', () => done(true), { once: true }); setTimeout(() => done(false), 3000); })");
-  };
-  const activity = [await hears(500), await hears(0)];
-  check(activity.join() === 'false,true', 'uso del PC: arriva alla pagina solo quando c\'è', activity.join());
+    await resetCount(`${mainWin}.webContents`);
+    await app.in('await P.__otherWin.webContents.executeJavaScript("window.__pcAct = 0; 1", true); await P.__waitWin.webContents.executeJavaScript("window.__pcAct = 0; 1", true); e.powerMonitor.getSystemIdleTime = () => 0');
+    visibleWithOthers = await until('attività su finestra principale', async () => { const n = await readCount(`${mainWin}.webContents`); return n >= 2 && n; }, 10).catch(() => 0);
+    otherOriginCount = await readCount('P.__otherWin.webContents');
+    waitingCount = await readCount('P.__waitWin.webContents');
+  } finally {
+    await app.in('P.__otherWin?.destroy(); P.__waitWin?.destroy(); P.__otherWin = null; P.__waitWin = null; P.window.dropQuestion();').catch(() => undefined);
+    otherWinDestroyed = await until('finestre ausiliarie chiuse', () => app.in('return e.BrowserWindow.getAllWindows().length === 1'), 10).then(() => true, () => false);
+    otherSrv.close();
+  }
+  check(stillCount === 0 && dropOk && hiddenCount === 0 && waitDialogShown && visibleWithOthers >= 2 && otherOriginCount === 0 && waitingCount === 0 && otherWinDestroyed,
+    'uso del PC: arriva solo alla pagina Wattly visibile e pronta (calo idle compreso), non a finestre nascoste, in attesa o di altre origini',
+    JSON.stringify({ stillCount, dropOk, hiddenCount, waitDialogShown, visibleWithOthers, otherOriginCount, waitingCount, otherWinDestroyed }));
+  // Riaccende il velo idle (IdleDimmer)
+  await app.page("Promise.all([fetch('/api/preferences/ui.idleDimMinutes', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value: 1 }) }), fetch('/api/preferences/ui.idleLock', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value: false }) })]).then((rs) => rs.every((r) => r.ok))");
+  await app.goto('/clienti');
+  await app.in(`${mainWin}.isVisible = () => true; e.powerMonitor.getSystemIdleTime = () => 500`);
+  await pause(1500);
+  await app.page('window.__origDateNow = Date.now; Date.now = () => window.__origDateNow() + 61000; 1');
+  const dimmed = await until('velo idle', () => app.page("Boolean(document.querySelector('[data-idle-dimmer]'))").catch(() => false), 10).then(() => true, () => false);
+  await app.in('e.powerMonitor.getSystemIdleTime = () => 0');
+  const woken = dimmed && await until('velo idle spento da attività PC', () => app.page("!document.querySelector('[data-idle-dimmer]')").catch(() => false), 10).then(() => true, () => false);
+  check(dimmed && woken, 'uso del PC: riaccende il velo idle', JSON.stringify({ dimmed, woken }));
+  await app.page("(() => { if (window.__origDateNow) { Date.now = window.__origDateNow; delete window.__origDateNow; } return fetch('/api/preferences/ui.idleDimMinutes', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value: 0 }) }).then((r) => r.ok); })()").catch(() => undefined);
+  await app.in(`delete ${mainWin}.isVisible; if (P.__origIdle) e.powerMonitor.getSystemIdleTime = P.__origIdle;`).catch(() => undefined);
 
   // Due documenti diversi: l'elenco, poi la scheda caricata da capo
   await app.goto('/clienti');
